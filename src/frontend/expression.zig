@@ -1,0 +1,623 @@
+//! The value of an expression: its text and the names in scope in, a number
+//! out, read and computed in one pass. No tree is kept: a deck evaluates each
+//! of its expressions once per different set of parameters, and reading a
+//! handful of words again costs less than a tree would to build.
+//! A parameter is evaluated when it is first asked for, so that cards may
+//! define them in any order, and once.
+//! Cites: ngspice 47 `frontend/numparam/xpressn.c`: `formula` (binding from
+//! the tightest: `^`, then `* / % \`, `+ -`, comparisons, `&&`, `||`, `?:`,
+//! each to the left; `-2^2` is `0 - 2^2`), `operate` (`x^y` is `|x|^y`),
+//! `mathfunction`, and its dictionary, which looks a name up in the caller's
+//! body where the called one does not define it. ESpice
+//! `docs/using/dialects.md`: the statistical functions give their nominal value.
+//!
+//! Contents:
+//! - `pub const State = enum(u8)`: how far a parameter is.
+//! - `pub const Argument = struct`: a name and its value.
+//! - `pub const Frame = struct`: the parameters of one body, called once.
+//!     - `pub fn init(arena: Allocator, outline: *const Outline, scope: u32, up: ?*Frame, state: State) Allocator.Error!Frame`
+//! - `pub const Caller = struct`: where an evaluator stood.
+//! - `pub const Evaluator = struct`
+//!     - `pub fn value(evaluator: *Evaluator, cursor: *Cursor) Error!f64`
+//!     - `pub fn parameter(evaluator: *Evaluator, name: Key, place: Place) Error!f64`
+//!     - `pub fn knowsModel(evaluator: *const Evaluator, name: Key) bool`
+//!     - `pub fn enter(evaluator: *Evaluator, frame: *Frame) Caller`
+//!     - `pub fn leave(evaluator: *Evaluator, caller: Caller) void`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const cursors = @import("cursor.zig");
+const names = @import("names.zig");
+const number = @import("number.zig");
+const outlines = @import("outline.zig");
+const Notes = @import("notes.zig").Notes;
+const Cursor = cursors.Cursor;
+const Place = cursors.Place;
+const Key = names.Key;
+const Outline = outlines.Outline;
+const Error = Notes.Error;
+
+/// How far a parameter of a frame is. `withheld` ones differ from call to
+/// call, and whoever asks for one asks too early.
+pub const State = enum(u8) { unread, reading, known, withheld };
+
+/// A name and what it is worth.
+pub const Argument = struct { name: Key, value: f64 };
+
+/// The parameters of one body as one call of it sees them, or a function's
+/// arguments; what it does not define, the frame that called it may.
+pub const Frame = struct {
+    /// The row of `Outline.scopes`, or `none` for a function's arguments.
+    scope: u32,
+    up: ?*Frame,
+    values: []f64 = &.{},
+    states: []State = &.{},
+    arguments: []const Argument = &.{},
+
+    /// The frame of a call of `scope`, every parameter in `state`.
+    pub fn init(arena: Allocator, outline: *const Outline, scope: u32, up: ?*Frame, state: State) Allocator.Error!Frame {
+        const count = outline.scopes.items[scope].parameters.count();
+        const frame: Frame = .{ .scope = scope, .up = up, .values = try arena.alloc(f64, count), .states = try arena.alloc(State, count) };
+        @memset(frame.states, state);
+        return frame;
+    }
+};
+
+/// The frames an evaluator stood in before it entered another.
+pub const Caller = struct { frame: *Frame, watched: ?*Frame };
+
+/// Reads expressions in the names of a frame.
+pub const Evaluator = struct {
+    outline: *const Outline,
+    notes: *Notes,
+    arena: Allocator,
+    frame: *Frame,
+    /// In degrees Celsius: what `temper` is.
+    temperature: f64 = 27,
+    /// How many expressions enclose the one at hand.
+    depth: u32 = 0,
+    /// The frame whose outside is watched: what a name not its own was
+    /// worth goes to `outside`.
+    watched: ?*Frame = null,
+    outside: std.ArrayList(Argument) = .empty,
+
+    /// The value at the cursor, which moves past it: a number, a name, or an
+    /// expression in braces, in quotes or bare. A bare one goes on over an
+    /// operator that touches what is before it or stands between blanks, so
+    /// that in `0.1 -0.2` there are two values.
+    pub fn value(evaluator: *Evaluator, cursor: *Cursor) Error!f64 {
+        const place = cursor.place();
+        const close: u8 = switch (cursor.peek()) {
+            '{' => '}',
+            '\'' => '\'',
+            '"' => '"',
+            else => return evaluator.formula(cursor, false),
+        };
+        cursor.at += 1;
+        const result = try evaluator.formula(cursor, true);
+        if (!cursor.take(close)) return evaluator.refuse(place, "the expression has no closing {c}, or something in it that is no operator", .{close});
+        return result;
+    }
+
+    /// What `name` is worth in the evaluator's frame, `place` being where it is asked for.
+    pub fn parameter(evaluator: *Evaluator, name: Key, place: Place) Error!f64 {
+        var out = false;
+        var at: ?*Frame = evaluator.frame;
+        while (at) |frame| : (at = frame.up) {
+            for (frame.arguments) |argument| if (argument.name == name) return argument.value;
+            const row = if (frame.scope == outlines.none) null else evaluator.outline.scopes.items[frame.scope].parameters.getIndex(name);
+            if (row) |found| {
+                const result = try evaluator.settle(frame, found, place);
+                if (out) try evaluator.outside.append(evaluator.arena, .{ .name = name, .value = result });
+                return result;
+            }
+            out = out or frame == evaluator.watched;
+        }
+        if (name == comptime names.of("temper")) return evaluator.temperature;
+        return evaluator.notes.refuse(&evaluator.outline.files, .unknown, place, "no parameter is called '{s}'", .{evaluator.spelled(place)});
+    }
+
+    /// Whether `name` is a `.model`, or the bins of one, to the evaluator's frame.
+    pub fn knowsModel(evaluator: *const Evaluator, name: Key) bool {
+        var at: ?*Frame = evaluator.frame;
+        while (at) |frame| : (at = frame.up) {
+            if (frame.scope != outlines.none and evaluator.outline.scopes.items[frame.scope].models.contains(name)) return true;
+        }
+        return false;
+    }
+
+    /// Reads in the names of `frame` from here on, until `leave` is given what
+    /// this returns. What is asked for outside the watched frame is no
+    /// longer watched: it is the same whoever asks.
+    pub fn enter(evaluator: *Evaluator, frame: *Frame) Caller {
+        const caller: Caller = .{ .frame = evaluator.frame, .watched = evaluator.watched };
+        if (frame != evaluator.watched) evaluator.watched = null;
+        evaluator.frame = frame;
+        return caller;
+    }
+
+    /// Goes back to where `enter` left.
+    pub fn leave(evaluator: *Evaluator, caller: Caller) void {
+        evaluator.frame = caller.frame;
+        evaluator.watched = caller.watched;
+    }
+
+    // ---- private ----
+
+    /// The value of row `row` of `frame`, evaluated in that frame when nobody asked before.
+    fn settle(evaluator: *Evaluator, frame: *Frame, row: usize, place: Place) Error!f64 {
+        switch (frame.states[row]) {
+            .known => return frame.values[row],
+            .withheld => return evaluator.refuse(place, "'{s}' differs from call to call of its subcircuit, and is asked for before any", .{evaluator.spelled(place)}),
+            .reading => return evaluator.refuse(place, "'{s}' is defined by itself", .{evaluator.spelled(place)}),
+            .unread => {},
+        }
+        frame.states[row] = .reading;
+        const caller = evaluator.enter(frame);
+        defer evaluator.leave(caller);
+        var cursor = evaluator.outline.files.at(evaluator.outline.scopes.items[frame.scope].parameters.values()[row]);
+        frame.values[row] = try evaluator.value(&cursor);
+        frame.states[row] = .known;
+        return frame.values[row];
+    }
+
+    fn formula(evaluator: *Evaluator, cursor: *Cursor, closed: bool) Error!f64 {
+        evaluator.depth += 1;
+        defer evaluator.depth -= 1;
+        if (evaluator.depth > depth_max) return evaluator.refuse(cursor.place(), "expressions are nested or parameters chained more than {d} deep", .{depth_max});
+        const condition = try evaluator.operations(cursor, closed, .either, true);
+        if (operatorAt(cursor, closed) != .question) return condition;
+        cursor.at += 1;
+        const yes = try evaluator.formula(cursor, closed);
+        if (!cursor.take(':')) return evaluator.refuse(cursor.place(), "a '?' without its ':'", .{});
+        const no = try evaluator.formula(cursor, closed);
+        return if (condition != 0) yes else no;
+    }
+
+    /// The operations that bind at least as tightly as `loosest`, from the
+    /// left. `opening`: an expression may open with a sign, which stands
+    /// between a zero and what follows.
+    fn operations(evaluator: *Evaluator, cursor: *Cursor, closed: bool, loosest: Binding, opening: bool) Error!f64 {
+        const sign = cursor.peek();
+        var left = if (opening and (sign == '-' or sign == '+')) 0 else try evaluator.operand(cursor);
+        while (true) {
+            const operator = operatorAt(cursor, closed);
+            const binding = operator.binding() orelse return left;
+            if (@backingInt(binding) > @backingInt(loosest)) return left;
+            if (!closed and (operator == .remainder or operator == .whole)) {
+                return evaluator.refuse(cursor.place(), "ngspice reads the number before this alone: put the expression in braces", .{});
+            }
+            cursor.at += operator.bytes();
+            const right = if (binding == .power)
+                try evaluator.operand(cursor)
+            else
+                try evaluator.operations(cursor, closed, @fromBackingInt(@backingInt(binding) - 1), false);
+            left = apply(operator, left, right);
+        }
+    }
+
+    fn operand(evaluator: *Evaluator, cursor: *Cursor) Error!f64 {
+        // A run of signs is no nesting: each is taken here.
+        var negative = false;
+        var inverted: ?bool = null;
+        const result = while (true) switch (cursor.peek()) {
+            '-' => {
+                negative = !negative;
+                cursor.at += 1;
+            },
+            '+' => cursor.at += 1,
+            '!' => {
+                if (negative) return evaluator.refuse(cursor.place(), "a '!' after a '-'", .{});
+                inverted = !(inverted orelse false);
+                cursor.at += 1;
+            },
+            '(' => {
+                cursor.at += 1;
+                const inner = try evaluator.formula(cursor, true);
+                if (!cursor.take(')')) return evaluator.refuse(cursor.place(), "a '(' without its ')'", .{});
+                break inner;
+            },
+            '{', '\'' => break try evaluator.value(cursor),
+            '0'...'9', '.' => break number.read(cursor.text, &cursor.at) orelse return evaluator.refuse(cursor.place(), "a point without a digit", .{}),
+            else => break try evaluator.named(cursor),
+        };
+        const signed = if (negative) -result else result;
+        return if (inverted) |odd| @floatFromInt(@intFromBool((signed == 0) == odd)) else signed;
+    }
+
+    /// A parameter, or a call.
+    fn named(evaluator: *Evaluator, cursor: *Cursor) Error!f64 {
+        const place = cursor.place();
+        const start = cursor.at;
+        while (isName(cursor.text[cursor.at], cursor.at == start)) cursor.at += 1;
+        if (cursor.at == start) return evaluator.refuse(place, "a value is missing", .{});
+        const name = names.key(cursor.text, start, cursor.at);
+        if (cursor.text[cursor.at] != '(' and (cursor.peek() != '(' or !isFunction(evaluator, name))) return evaluator.parameter(name, place);
+        assert(cursor.take('('));
+        var arguments: [arguments_max]f64 = undefined;
+        var count: usize = 0;
+        while (!cursor.take(')')) {
+            if (count > 0 and !cursor.take(',')) return evaluator.refuse(cursor.place(), "a call without its ')'", .{});
+            if (count == arguments_max) return evaluator.refuse(cursor.place(), "a call of more than {d} arguments", .{arguments_max});
+            arguments[count] = try evaluator.formula(cursor, true);
+            count += 1;
+        }
+        return evaluator.call(name, arguments[0..count], place);
+    }
+
+    fn isFunction(evaluator: *Evaluator, name: Key) bool {
+        return builtin(name) != null or evaluator.function(name) != null;
+    }
+
+    fn call(evaluator: *Evaluator, name: Key, arguments: []const f64, place: Place) Error!f64 {
+        const written = evaluator.spelled(place);
+        const own = evaluator.function(name) orelse {
+            const known = builtin(name) orelse return evaluator.notes.refuse(&evaluator.outline.files, .unknown, place, "no function is called '{s}'", .{written});
+            const least, const most = known.takes();
+            if (arguments.len < least or arguments.len > most) return evaluator.refuse(place, "'{s}' takes {d} arguments, not {d}", .{ written, least, arguments.len });
+            return known.of(arguments);
+        };
+        if (own.arguments.len != arguments.len) return evaluator.refuse(place, "'{s}' takes {d} arguments, not {d}", .{ written, own.arguments.len, arguments.len });
+        var given: [arguments_max]Argument = undefined;
+        for (given[0..arguments.len], own.arguments, arguments) |*into, argument, worth| into.* = .{ .name = argument, .value = worth };
+        var frame: Frame = .{ .scope = outlines.none, .up = evaluator.frame, .arguments = given[0..arguments.len] };
+        const caller = evaluator.frame;
+        defer evaluator.frame = caller;
+        evaluator.frame = &frame;
+        evaluator.depth += 1;
+        defer evaluator.depth -= 1;
+        var body = evaluator.outline.files.at(own.body);
+        return evaluator.value(&body);
+    }
+
+    /// The `.func` of `name` that the evaluator's frame reaches.
+    fn function(evaluator: *Evaluator, name: Key) ?outlines.Function {
+        var at: ?*Frame = evaluator.frame;
+        while (at) |frame| : (at = frame.up) {
+            if (frame.scope == outlines.none) continue;
+            if (evaluator.outline.scopes.items[frame.scope].functions.get(name)) |found| return found;
+        }
+        return null;
+    }
+
+    fn refuse(evaluator: *Evaluator, place: Place, comptime format: []const u8, arguments: anytype) Error {
+        return evaluator.notes.refuse(&evaluator.outline.files, .expression, place, format, arguments);
+    }
+
+    /// The name at `place` as the deck writes it.
+    fn spelled(evaluator: *Evaluator, place: Place) []const u8 {
+        const cursor = evaluator.outline.files.at(place);
+        var end = cursor.at;
+        while (isName(cursor.text[end], end == cursor.at)) end += 1;
+        return cursor.text[cursor.at..end];
+    }
+};
+
+/// C's, as ngspice calls it: Zig's own is off by more in the last place.
+extern "c" fn pow(x: f64, y: f64) f64;
+
+/// The most expressions inside each other, parameters that name each other
+/// counted: each takes about a kilobyte of stack.
+const depth_max = 500;
+
+/// The most arguments of a call.
+const arguments_max = 16;
+
+/// How tightly an operator binds, the tightest first.
+const Binding = enum(u8) { power, product, sum, comparison, both, either };
+
+const Operator = enum {
+    power,
+    times,
+    over,
+    remainder,
+    whole,
+    plus,
+    minus,
+    equal,
+    unequal,
+    less,
+    greater,
+    at_most,
+    at_least,
+    both,
+    either,
+    question,
+    none,
+
+    fn binding(operator: Operator) ?Binding {
+        return switch (operator) {
+            .power => .power,
+            .times, .over, .remainder, .whole => .product,
+            .plus, .minus => .sum,
+            .equal, .unequal, .less, .greater, .at_most, .at_least => .comparison,
+            .both => .both,
+            .either => .either,
+            .question, .none => null,
+        };
+    }
+
+    /// The bytes of its spelling; `^` is the one of two.
+    fn bytes(operator: Operator) u32 {
+        return switch (operator) {
+            .equal, .unequal, .at_most, .at_least, .both, .either => 2,
+            else => 1,
+        };
+    }
+};
+
+/// ngspice's functions. The last six draw at random there; here they give
+/// their nominal value, their first argument.
+const Builtin = enum {
+    sqr,
+    sqrt,
+    sin,
+    cos,
+    exp,
+    ln,
+    arctan,
+    abs,
+    pow,
+    pwr,
+    max,
+    min,
+    int,
+    log,
+    log10,
+    sinh,
+    cosh,
+    tanh,
+    ternary_fcn,
+    sgn,
+    ceil,
+    floor,
+    asin,
+    acos,
+    atan,
+    asinh,
+    acosh,
+    atanh,
+    tan,
+    nint,
+    agauss,
+    gauss,
+    unif,
+    aunif,
+    limit,
+
+    fn takes(function: Builtin) [2]usize {
+        return switch (function) {
+            .pow, .pwr, .unif, .aunif, .limit => .{ 2, 2 },
+            // ESpice takes more than two of these; ngspice reads two.
+            .max, .min => .{ 2, arguments_max },
+            .ternary_fcn, .agauss, .gauss => .{ 3, 3 },
+            else => .{ 1, 1 },
+        };
+    }
+
+    fn of(function: Builtin, given: []const f64) f64 {
+        const x = given[0];
+        return switch (function) {
+            .sqr => x * x,
+            .sqrt => @sqrt(x),
+            .sin => @sin(x),
+            .cos => @cos(x),
+            .exp => @exp(x),
+            .ln, .log => @log(x),
+            .log10 => @log10(x),
+            .arctan, .atan => std.math.atan(x),
+            .abs => @abs(x),
+            .pow => pow(x, given[1]),
+            .pwr => pow(@abs(x), given[1]),
+            .max, .min => extreme: {
+                var found = x;
+                for (given[1..]) |other| found = if ((other > found) == (function == .max)) other else found;
+                break :extreme found;
+            },
+            .int => @trunc(x),
+            .nint => nearest(x),
+            .sinh => std.math.sinh(x),
+            .cosh => std.math.cosh(x),
+            .tanh => std.math.tanh(x),
+            .ternary_fcn => if (x != 0) given[1] else given[2],
+            .sgn => if (x > 0) 1 else if (x == 0) 0 else -1,
+            .ceil => @ceil(x),
+            .floor => @floor(x),
+            .asin => std.math.asin(x),
+            .acos => std.math.acos(x),
+            .asinh => std.math.asinh(x),
+            .acosh => std.math.acosh(x),
+            .atanh => std.math.atanh(x),
+            .tan => @tan(x),
+            .agauss, .gauss, .unif, .aunif, .limit => x,
+        };
+    }
+};
+
+// ---- private ----
+
+/// The operator at the cursor, which moves past the blanks before it and,
+/// for `**`, past its first star; it stays where it is where there is none.
+/// In a bare expression one that a blank parts from what is before it and
+/// not from what follows opens a new value.
+fn operatorAt(from: *Cursor, closed: bool) Operator {
+    var copy = from.*;
+    const cursor = &copy;
+    const parted = cursor.text[cursor.at] <= ' ';
+    const byte = cursor.peek();
+    const next = if (byte == 0) 0 else cursor.text[cursor.at + 1];
+    const operator: Operator = switch (byte) {
+        '^' => .power,
+        '*' => if (next == '*') .power else .times,
+        '/' => .over,
+        '%' => .remainder,
+        '\\' => .whole,
+        '+' => .plus,
+        '-' => .minus,
+        '=' => if (next == '=') .equal else .none,
+        '!' => if (next == '=') .unequal else .none,
+        '<' => if (next == '=') .at_most else if (next == '>') .unequal else .less,
+        '>' => if (next == '=') .at_least else .greater,
+        '&' => if (next == '&') .both else .none,
+        '|' => if (next == '|') .either else .none,
+        '?' => .question,
+        else => .none,
+    };
+    const starred = byte == '*' and operator == .power;
+    const after = cursor.text[cursor.at + operator.bytes() + @intFromBool(starred)];
+    // Only a sign can open a value.
+    if (operator == .none or (!closed and parted and after > ' ' and (operator == .plus or operator == .minus))) return .none;
+    cursor.at += @intFromBool(starred);
+    from.* = copy;
+    return operator;
+}
+
+fn apply(operator: Operator, x: f64, y: f64) f64 {
+    return switch (operator) {
+        .power => pow(@abs(x), y),
+        .times => x * y,
+        .over => x / y,
+        .remainder => x - y * @trunc(x / y),
+        .whole => @trunc(@abs(x / y)),
+        .plus => x + y,
+        .minus => x - y,
+        .equal => truth(x == y),
+        .unequal => truth(x != y),
+        .less => truth(x < y),
+        .greater => truth(x > y),
+        .at_most => truth(x <= y),
+        .at_least => truth(x >= y),
+        .both => truth(x != 0 and y != 0),
+        .either => truth(x != 0 or y != 0),
+        .question, .none => unreachable,
+    };
+}
+
+fn truth(holds: bool) f64 {
+    return @floatFromInt(@intFromBool(holds));
+}
+
+fn builtin(name: Key) ?Builtin {
+    return std.meta.stringToEnum(Builtin, names.spelled(&name));
+}
+
+/// To the nearest whole number, a half to the even one.
+fn nearest(x: f64) f64 {
+    const down = @floor(x);
+    const above = x - down;
+    if (above != 0.5) return @round(x);
+    return if (@mod(down, 2) == 0) down else down + 1;
+}
+
+/// A byte of a name; its first is no digit and no point.
+fn isName(byte: u8, first: bool) bool {
+    return std.ascii.isAlphabetic(byte) or byte == '_' or (!first and (std.ascii.isDigit(byte) or std.mem.findScalar(u8, ".#@[]$", byte) != null));
+}
+
+// ---- tests ----
+
+const testing = std.testing;
+const exec = @import("exec");
+const walk = @import("walk.zig").walk;
+
+/// A deck in memory walked, for the tests: its outline and what was said.
+const Walked = struct {
+    arena: std.heap.ArenaAllocator,
+    notes: Notes,
+    outline: Outline = .{},
+
+    fn init(walked: *Walked, body: []const u8) !void {
+        walked.* = .{ .arena = .init(testing.allocator), .notes = .init(testing.allocator) };
+        errdefer walked.deinit();
+        var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
+        defer pool.deinit(testing.allocator);
+        const arena = walked.arena.allocator();
+        try walk(&walked.outline, arena, testing.io, &pool, &walked.notes, try walked.outline.files.add(arena, &pool, "deck", body));
+    }
+
+    fn deinit(walked: *Walked) void {
+        walked.notes.deinit();
+        walked.arena.deinit();
+    }
+
+    /// The value of the deck's parameter `name`.
+    fn worth(walked: *Walked, name: []const u8) !f64 {
+        const arena = walked.arena.allocator();
+        var frame: Frame = try .init(arena, &walked.outline, 0, null, .unread);
+        var evaluator: Evaluator = .{ .outline = &walked.outline, .notes = &walked.notes, .arena = arena, .frame = &frame };
+        return evaluator.parameter(names.of(name), .{ .at = 0, .file = 0 });
+    }
+};
+
+test "expressions bind and round as ngspice's formula does" {
+    // Oracle: each value worked by hand from `xpressn.c`, and ngspice 47's own
+    // but for three of them (`research/frontend/expressions.py`).
+    const cases = [_]struct { []const u8, f64 }{
+        .{ "{1+2*3}", 7 },               .{ "{(1+2)*3}", 9 },           .{ "'2^3^2'", 64 },
+        .{ "{-2^2}", -4 },               .{ "{2*-3}", -6 },             .{ "{2**3}", 8 },
+        .{ "{(-2)^3}", 8 },              .{ "{pow(-2,3)}", -8 },        .{ "{pwr(-2,3)}", 8 },
+        .{ "{7%4}", 3 },                 .{ "{-7\\2}", -3 },            .{ "{1k+1}", 1001 },
+        .{ "{1 ? 2 : 3}", 2 },           .{ "{0 ? 1 : 0 ? 2 : 3}", 3 }, .{ "{1<2 && 2<1 || 1}", 1 },
+        .{ "{!0+1}", 2 },                .{ "{max(1,2)-min(1,2)}", 1 }, .{ "{ternary_fcn(1,5,6)}", 5 },
+        .{ "{nint(2.5)+nint(3.5)}", 6 }, .{ "{int(-1.7)}", -1 },        .{ "{sgn(-3)}", -1 },
+        .{ "{agauss(5,1,3)}", 5 },       .{ "2*k", 6 },                 .{ "k*2", 6 },
+        .{ "k * 2", 6 },                 .{ "{k == 3}", 1 },            .{ "{k != 3}", 0 },
+        .{ "{twice(k)+later}", 13 },     .{ "{twice(twice(1))}", 4 },   .{ "{temper}", 27 },
+        .{ "{sum(1, 2)}", 3 },           .{ "{1.5meg/1k}", 1500 },      .{ "{ln(exp(2))}", 2 },
+        .{ "{1 +\n+ 2}", 3 },            .{ "{sqrt(16)*(2 > 1)}", 4 },  .{ "1u", 1e-6 },
+    };
+    for (cases) |case| {
+        const body = try std.mem.concat(testing.allocator, u8, &.{ "t\n.param x=", case[0], " y=1\n.param k = 3\n.func twice(a) {2*a}\n.param sum(a,b)='a+b'\n.param later={k+4}\n" });
+        defer testing.allocator.free(body);
+        var walked: Walked = undefined;
+        try walked.init(body);
+        defer walked.deinit();
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        try testing.expectEqual(case[1], try walked.worth("x"));
+        try testing.expectEqual(@as(f64, 1), try walked.worth("y"));
+    }
+}
+
+test "bare values part where a blank stands before a sign and none after it" {
+    // Oracle: ngspice's own reading of `.dc v1 2 -2 -0.5` and `pwl(0 -1 1n -2)`: a value a word.
+    var walked: Walked = undefined;
+    try walked.init("t\n.param x=2 -2 -0.5*2 +3 -(1+1) 7\n");
+    defer walked.deinit();
+    const arena = walked.arena.allocator();
+    var frame: Frame = try .init(arena, &walked.outline, 0, null, .unread);
+    var evaluator: Evaluator = .{ .outline = &walked.outline, .notes = &walked.notes, .arena = arena, .frame = &frame };
+    var cursor = walked.outline.files.at(.{ .at = 11, .file = 0 });
+    for ([_]f64{ 2, -2, -1, 3, -2, 7 }) |wanted| try testing.expectEqual(wanted, try evaluator.value(&cursor));
+    try testing.expectEqual(@as(u8, 0), cursor.peek());
+}
+
+test "what cannot be evaluated is refused with its place" {
+    // Oracle: by hand; ngspice stops at each of these too.
+    const cases = [_]struct { []const u8, @import("notes.zig").Code }{
+        .{ "{1+}", .expression },  .{ "{(1+2}", .expression }, .{ "{1 2}", .expression },      .{ "{nobody}", .unknown },
+        .{ "{x+1}", .expression }, .{ "{f(1)}", .unknown },    .{ "{sin(1,2)}", .expression }, .{ "{1 ? 2}", .expression },
+    };
+    for (cases) |case| {
+        const body = try std.mem.concat(testing.allocator, u8, &.{ "t\n\n.param x=", case[0], "\n" });
+        defer testing.allocator.free(body);
+        var walked: Walked = undefined;
+        try walked.init(body);
+        defer walked.deinit();
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        try testing.expectError(error.Refused, walked.worth("x"));
+        try testing.expectEqual(case[1], walked.notes.rows.items[0].code);
+        try testing.expectEqual(@as(u32, 3), walked.notes.rows.items[0].line);
+    }
+}
+
+test "expressions as deep as a file is long are refused, not a stack overflow" {
+    // Oracle: the depth is ten thousand by construction.
+    const opens: [10_000]u8 = @splat('(');
+    const body = try std.mem.concat(testing.allocator, u8, &.{ "t\n.param x={", &opens, "1}\n" });
+    defer testing.allocator.free(body);
+    var walked: Walked = undefined;
+    try walked.init(body);
+    defer walked.deinit();
+    try testing.expectError(error.Refused, walked.worth("x"));
+}

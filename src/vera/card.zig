@@ -12,7 +12,7 @@
 //! - `pub fn Card(comptime V: type) type`: the card entries of device `V`.
 //!     - `pub fn initialize(card: [*]f64) callconv(.c) void`
 //!     - `pub fn set(card: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) abi.Status`
-//!     - `pub fn finish(card: [*]f64) callconv(.c) abi.Status`, `pub fn finishOutside(card: [*]f64) callconv(.c) abi.Status`
+//!     - `pub fn finish(card: [*]f64) callconv(.c) abi.Status`
 //!     - `pub fn value(card: [*]const f64, name: [*]const u8, name_len: usize, into: *f64) callconv(.c) abi.Status`
 //!     - `pub fn same(a: [*]const f64, b: [*]const f64) callconv(.c) bool`
 //!     - `pub fn setGmin(card: [*]f64, siemens: f64) callconv(.c) void`
@@ -25,6 +25,12 @@ const std = @import("std");
 const vera = @import("contract");
 const abi = @import("vera_abi");
 const tables = @import("tables.zig");
+
+/// What the simulator tells a device, by Verilog-A's names for it, and VerA's
+/// fields for them: the device's temperature in kelvin, the one the models
+/// were measured at in degrees Celsius, and `gmin` in siemens. `setGmin` stays
+/// beside its name for the ladder, which steps the `gmin` of finished cards.
+const simulator = .{ .{ "$temperature", "temperature__" }, .{ "$tnom", "nom_temp__" }, .{ "$gmin", "gmin__" } };
 
 /// The card entries of device `V`. A card is `Tables(V).word_count` words
 /// holding VerA's `Model`.
@@ -43,9 +49,15 @@ pub fn Card(comptime V: type) type {
         }
 
         /// Sets the parameter `name` (any case) to `to`: an integer
-        /// parameter takes only an integral value that fits it.
+        /// parameter takes only an integral value that fits it. One of the
+        /// simulator's own values is set by its name in `simulator`, and is
+        /// no error on a device that reads none.
         pub fn set(card: [*]f64, name: [*]const u8, name_len: usize, to: f64) callconv(.c) abi.Status {
             const model = modelOf(card);
+            inline for (simulator) |pair| if (std.mem.eql(u8, name[0..name_len], pair[0])) {
+                if (@hasField(V.Model, pair[1])) @field(model, pair[1]) = to;
+                return .ok;
+            };
             inline for (parameters) |pair| if (std.ascii.eqlIgnoreCase(name[0..name_len], pair[0])) {
                 const Field = @FieldType(V.Model, pair[1]);
                 if (@typeInfo(Field) == .int) {
@@ -64,20 +76,11 @@ pub fn Card(comptime V: type) type {
         /// Runs VerA's card-time hooks in order; the first check that
         /// refuses the card answers.
         pub fn finish(card: [*]f64) callconv(.c) abi.Status {
-            return prepare(card, true);
-        }
-
-        /// `finish` that takes a card outside the ranges the model declares.
-        pub fn finishOutside(card: [*]f64) callconv(.c) abi.Status {
-            return prepare(card, false);
-        }
-
-        fn prepare(card: [*]f64, comptime ranged: bool) abi.Status {
             const model = modelOf(card);
             if (@hasDecl(V, "derive")) V.derive(Bare, model);
             if (@hasDecl(V, "checkShape") and V.checkShape(model) != null) return .shape;
             if (@hasDecl(V, "checkCard") and V.checkCard(model) != null) return .out_of_range;
-            if (ranged and @hasDecl(V, "checkRange") and V.checkRange(model) != null) return .out_of_range;
+            if (@hasDecl(V, "checkRange") and V.checkRange(model) != null) return .out_of_range;
             if (@hasDecl(V, "setup")) V.setup(Bare, model);
             return .ok;
         }
@@ -119,7 +122,7 @@ pub fn Card(comptime V: type) type {
                 const status = set(card, parameter.name.ptr, parameter.name.len, parameter.value);
                 if (status != .ok) return status;
             };
-            return finishOutside(card);
+            return finish(card);
         }
 
         /// Sets instance field `name` (any case) of the layout's fields.
@@ -147,8 +150,13 @@ pub fn Card(comptime V: type) type {
             const pattern = vera.dcPattern(V, .{ .collapse_applied = true }, modelOf(@constCast(card)), &V.Instance{});
             var roots: [n]u8 = undefined;
             collapse(card, &roots);
+            @memset(rows[0..n], 0);
+            // VerA leaves out the partials that are constants, which it reads without a lane.
+            inline for (comptime vera.jacConst(V)) |entry| {
+                if (entry.g != 0 and vera.jacConstApplies(V, entry, modelOf(@constCast(card)), true)) rows[@backingInt(entry.row)] |= @as(u64, 1) << @backingInt(entry.col);
+            }
             for (rows[0..n], pattern) |*row, mask| {
-                row.* = @as(u64, mask) & T.all;
+                row.* |= @as(u64, mask) & T.all;
                 for (0..n) |unknown| for (0..n) |other| {
                     if (roots[unknown] == roots[other] and row.* >> @intCast(unknown) & 1 != 0) row.* |= @as(u64, 1) << @intCast(other);
                 };

@@ -1,0 +1,100 @@
+# Reference
+
+## A deck
+
+```text
+Title                              always the first line
+* comment
+elements and cards, in any order
+.end                               may be left out
+```
+
+`+` continues a line. `*` and `#` open a comment line, `;` and `//` end a line, `$` after a blank does too. Case does not matter.
+
+## Elements
+
+| Card | |
+|---|---|
+| `Rname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp=]` | also `r=value` |
+| `Cname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp=]` | |
+| `Lname a b value\|model [tc1= tc2= m= scale= temp= dtemp=]` | |
+| `Vname + - [dc] value [ac mag [phase]] [shape]` | |
+| `Iname from to [dc] value [ac mag [phase]] [shape] [m=]` | the current leaves the second node |
+| `Ename + - c+ c- gain` | |
+| `Gname from to c+ c- siemens [m=]` | |
+| `Fname from to Vname gain [m=]` | |
+| `Hname + - Vname ohms` | |
+| `Dname anode cathode model [area] [m=]` | |
+| `Qname c b e [s] model [area] [m=]` | |
+| `Mname d g s b model [w= l= m= nf= ad= as= pd= ps= nrd= nrs= sa= sb= sd= ...]` | `vdmos`: no `b` |
+| `Jname d g s model [area] [m=]`, `Zname d g s model [area] [m=]` | |
+| `Xname nodes... subcircuit [key=value ...] [m=]` | |
+
+## Shapes
+
+```text
+pulse(low high [delay rise fall width period])
+sin(offset amplitude [frequency delay damping phase])
+pwl(t1 v1 t2 v2 ...) [td=delay]
+```
+
+## Structure
+
+| Card | |
+|---|---|
+| `.param name=value ...`, `.param f(a,b)='expression'` | |
+| `.func f(a,b) {expression}` | |
+| `.subckt name nodes... [key=default ...]` ... `.ends` | also `.macro` ... `.eom` |
+| `.model name type [(] key=value ... [)]` | `name.1`, `name.2` are bins |
+| `.global node ...` | |
+| `.include "file"` | |
+| `.lib "file" section`; in the file `.lib section` ... `.endl` | |
+| `.if (condition)` `.elseif (condition)` `.else` `.endif` | |
+
+## Analyses
+
+| Card | |
+|---|---|
+| `.op` | |
+| `.dc name start stop step [name start stop step]` | a source, R, C, L, a parameter or `temp` |
+| `.ac dec\|oct\|lin points from to` | |
+| `.tran step stop [start [longest]] [uic]` | |
+| `.noise v(out) source dec\|oct\|lin points from to` | |
+| `.tf v(out)\|i(source) source` | |
+| `.sens v(out)\|i(source)` | |
+| `.pz` | the circuit's poles |
+| `.pz in+ in- out 0 vol pol\|zer\|pz`, `.pz v(out) source` | of a transfer from a voltage source |
+| `.ic v(node)=value ...` | with `uic` |
+| `.nodeset v(node)=value ...` | |
+| `.temp degrees [degrees ...]`, `.option key=value ...` | [the options](7-analyses.md#options) |
+
+## Runs and results
+
+| Card | |
+|---|---|
+| `.step [lin\|dec\|oct] [param] name start stop step`, `.step [param] name list value ...` | `dec` and `oct`: the last number is points a decade or octave |
+| `.save v(a) v(a,b) i(v1) node v1#branch` | |
+| `.meas tran\|ac\|dc name trig ... targ ...` | `trig v(a) val=x rise\|fall\|cross=n\|last [td=]`, or `at=x` |
+| `.meas ... name find q at=x`, `find q when q=x` | |
+| `.meas ... name when q=x\|q [rise= fall= cross= td=]` | |
+| `.meas ... name avg\|rms\|min\|max\|min_at\|max_at\|pp\|integ q [from= to=]` | |
+| `.meas ... name deriv q at=x` | |
+| `.meas ... name param='expression'` | of earlier results and parameters |
+| any `x`, `[from= to= td=]` | a number, an expression, or one of earlier results |
+
+`q` is `v(a)`, `v(a,b)`, `i(source)`, `par('expression')`, and for `ac` `vm vdb vp vr vi`.
+
+Read and ignored: `.end .title .print .plot .probe .graph .width .protect .unprotect .csparam`, and options about printing.
+
+## Names of results
+
+| Name | |
+|---|---|
+| `v(node)`, `v(x1.node)` | a voltage, inside a call with its path |
+| `i(v1)`, `i(l1)`, `i(e1)`, `i(h1)` | the current that enters the first node |
+| `time`, `frequency` | the axis of `.tran`, and of `.ac` and `.noise` |
+| `v(v-sweep)`, `i(i-sweep)`, `temp-sweep`, `res-sweep`, the parameter's name | the axis of a `.dc` |
+| `onoise_spectrum`, `inoise_spectrum`, `onoise_r1_thermal`; `onoise_total`, `inoise_total` | `.noise` |
+| `transfer_function`, `output_impedance_at_v(out)`, `v1#input_impedance` | `.tf` |
+| `r1`, `v1`, `x1.r3` | `.sens` |
+| `pole(1)`, `zero(1)` | `.pz` |
