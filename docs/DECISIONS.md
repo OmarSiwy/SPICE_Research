@@ -2606,6 +2606,19 @@ one chunk's of hundreds, included; every deck keeps its bytes; the library compi
 `logic_1k` 1.00, `ecl_chain_1k` 1.00; two rows read 1.004, `opamp_macromodel` and `charge_pump`, which never have a chunk of one, where a program against itself reads 0.997 to 0.999. All 157 decks keep their bytes.
 A lone element after whole vectors (5 of a card) still goes as a pair.
 
+**VK16. Kernels for MOS1, MOS2 and MOS3. (The line below was committed before any shape and any run, 24 December 2026.)**
+On `meyer-charge` the five old levels sum each of Meyer's charges from point to point, so they hold a state, and every accepted step evaluates the whole model once more for it:
+12,170 evaluations for 8,119 factors in `ab_integ`. By region on one core, 50ffdbd1, all through VerA: evaluation is 79% of `ab_integ`, 82% of `mux8`, 80% of `nand`, 74% of `add20`,
+76% of `hussamp`, 63% of `schmitfast.dc` (MOS2, 270 to 440 ns a transistor), 87% of `jge` (MOS3, 273 ns), 64% of `ldo_load_step.tran` (MOS1, 186 ns). A kernel that cost nothing would take these to 0.2 to 0.4.
+MOS1's limiter needs the threshold at the last iterate, which a kernel's cannot have; the model's own limits for it.
+*The line.*
+- 5,000 points a shape, half on ties, terminals within 5 V of ground: nothing that is not finite, every value, partial and kept state within 1e-12 of VerA's own, relative to the largest of its plane, widths 1 and 4.
+- By pairs on one core against 50ffdbd1: `add20`, `mux8`, `nand` and `ab_integ` at most 0.50; `jge`, `ldo_load_step.tran` and `logic_10k_mos1` 0.60; `schmitfast.dc` 0.70; no row with one of the three above 1.00.
+- Steps and iterations within 1%, or within what the tree without the kernels does itself when a card's value moves by 1e-14.
+- A deck without one of the three keeps its bytes.
+- At most 40 s more of compiling, objects and the programs that write them.
+- The held-out decks (`ring`, `voter`, `pump`, `mosrect`, `cram`, `e1480`, `sram`, `ram2k`, `add32`, `toronto`) give no shape a card and no limit a number. They are looked at once, at the end. (The regions of `ring` and `voter` were seen before this line, and what their cards give by name.)
+
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
 **KR1. Each model has its own SIMD width, and the factor has its own.**
