@@ -12,7 +12,7 @@ Ryzen 9 3950X through `timed.sh`, undisturbed unless said; "prototype" is `resea
 - **4,578 code lines. The plan said 3,000, and to stop at 4,000.** What it had not counted: 250 of measurements, 200 of steps and sweeps, some 150 that make
   current sources, F and H out of what the core has, and the refusals. There is one path for everything; what could go is a feature.
 - **`logic_10k` (10,444 transistors) is read and built in 4.1 ms** on one core, 3.5 on four. Its run to 0.36 ns takes 337 ms from the deck and 331 from the dump (medians
-  of 5; the deck's holds the 2.5 ms of building and every node's curve, the dump's some of them). Reading is 1.2% of that run; the plan's line was 1%.
+  of 5; the deck's holds the 2.5 ms of building, and where the other 3.5 go was not looked into). Reading is 1.2% of that run; the plan's line was 1%.
 
 ## 2. What was measured
 
@@ -28,7 +28,7 @@ The reader itself, milliseconds, best of 20 (2 for the last), 24 December, undis
 | `ibmpg6`: one of 1.6 million, and 1.6 million sources | 175 MB | 216 | 1,323 | 143 | 1,156 |
 
 ESpice reads `smult20` in 80 to 117 ms and makes the problem in 70 to 127 more (four runs on a busy machine). In the three CircuitSim90 decks `ld` below 0 and `mj` above 1 were changed, which `mos2` does not take.
-Most of a grid's build is one thread filling the core's `Builder`: shards for the names (nl-shards) are the next step, when somebody's deck asks for it.
+A grid's build hardly gains from cores: numbering the names and filling the core's `Builder` are one thread's work. The prototype's shards for the names (nl-shards) are not built; they wait for somebody's deck of 10 MB.
 
 ### Before it was built, by the prototype
 
@@ -53,7 +53,7 @@ Milliseconds, best of 15 (3 for the largest). "Plain" is the same job with std's
 
 ## 3. What of the language runs
 
-[The guide](frontend/README.md) says all of it, [its last page](frontend/9-refusals.md) what is refused. **Nothing is dropped in silence.** Of ESpice's 1,097 decks
+[The guide](frontend/README.md) says all of it, [its last page](frontend/9-refusals.md) what is refused. **Nothing is dropped in silence** but cards and options about printing (`.print`, `.plot`, `.probe`). Of ESpice's 1,097 decks
 (`research/frontend/corpus.py`, every model built):
 
 | Verdict | Decks | |
@@ -103,7 +103,7 @@ const told = try deck.simulate(&memory, arena, io, &pool, &notes, machine, setup
 
 Pieces of text are counted from the input's size, never from the workers, so 1 and N workers give the same bytes.
 
-## 6. The techniques you asked for, each with its verdict
+## 6. The techniques the owner asked for, each with its verdict
 
 | Technique | Where | Verdict |
 |---|---|---|
@@ -111,8 +111,8 @@ Pieces of text are counted from the input's size, never from the workers, so 1 a
 | Data-oriented | one array a field, `u32` numbers, no tree, no string kept | yes |
 | SIMD | finding words: 2 to 3 GB/s; names as 16-byte vectors | yes |
 | Branchless | comments, continuations, offsets written eight at a time, new or known name as a select | yes. Next to try: sort a piece's cards by letter, so that `smult20`'s mix (1.5 GB/s) reads as fast as a grid (2.6) |
-| Threads | text in pieces, names in shards, cards | text 3.1x on 4 cores at 175 MB. Names lose below about 10 MB, so small decks use one shard |
-| Prefetch | the name table | **left out**: 7% faster to 10% slower. Shards that fit the cache did the job: 302 to 264 ms on one core, 107 on four |
+| Threads | text in pieces, cards; names in shards in the prototype only | text 3.1x on 4 cores at 175 MB. Shards of names lose below about 10 MB and are not built |
+| Prefetch | the name table | **left out**: 7% faster to 10% slower. What helped is a table that starts small and grows: 5.5 to 4.1 ms for `logic_10k` |
 | A graphics card | none | no: text is short, dependent work, and the whole of it is a fraction of one start of a driver |
 
 ## 7. Tests
@@ -125,7 +125,7 @@ Pieces of text are counted from the input's size, never from the workers, so 1 a
 | **The circuit** | the core's own dump: 60 random circuits in the suite, the 36 of `compare.py` in `same.py`, bit for bit |
 | Meaning | closed forms; ngspice 47's printed digits; `corpus.py`, every deck with a verdict |
 | The guide | `tests/frontend/guide.zig` runs every deck of it and compares what the page prints |
-| Bad input | 400 damaged decks: a refusal with file and line or a circuit, no panic, no leak; each kind of fault by name |
+| Bad input | 1,500 damaged decks: a refusal with file and line or a circuit, no panic, no leak; each kind of fault by name |
 | Threads | one worker's circuit |
 
 ## 8. Left out, until a user's deck needs it
