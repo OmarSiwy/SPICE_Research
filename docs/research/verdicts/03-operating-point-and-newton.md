@@ -194,7 +194,7 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **What it is.** Extrapolate the next sweep point from the last two.
 - **Reasoning.** Saves 0.012 evaluations a point and moves answers by 0.95 of the acceptance bound; in the core it saved nothing.
 - **Assumed; does it still hold?** Holds.
-- **Improve or reopen.** None.
+- **Improve or reopen.** None. Looked at again on 24 December 2026, since ESpice and ngspice both do it: six sweeps in the core, 0.91 to 1.01 of the iterations.
 - **Evidence.** prototype and core. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates).
 
 ### r3-pred Linear prediction of the next time point: TAKEN
@@ -366,6 +366,15 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Judged by** ngspice's own transient, not by its operating point, which starts from what its source stepping left: 3e-9 V against 0.25 mV on an inverter; on three layouts ngspice holds our points still for 20 us and moves its own.
 - **What would improve it.** A sweep pays some 100 steps a point; settling from the last point keeps its charge and would do, but then the answer depends on the way.
 - **Evidence.** [DECISIONS C13](../../DECISIONS.md), `tests/late_rungs.zig`, `tests/frontend/root.zig`.
+
+### es-sweep-heads The first points of a sweep's pieces in order: OPEN
+
+- **What it is.** The pieces of a sweep start from zero today, each on its own, and the seam check has those behind a switched trigger solved again. Solve the first point of every piece in order instead, each from the one before, and start the pieces from those.
+- **Reasoning.** `schmitfast` takes 7,499 iterations against ngspice's 4,127 at the same two a solve: 1,320 solves too many. `bandgap` 769 against 582, `schmitt_sweep` 1,427 against 1,061. The heads follow the way of the sweep at a coarse step, so most pieces begin on the right branch, and a warm head is cheaper than a cold one.
+- **What it assumes.** That a coarse step passes the same switching points; the seam check stays, so a wrong branch costs time and never an answer.
+- **What would kill it.** The heads are serial: over 5% lost at 16 workers on `dc_sweep_1024`.
+- **Not the reason:** ESpice's straight-line guess ([r5s-D12](#r5s-d12-linear-predictor-along-a-sweep-discarded)).
+- **Evidence.** [race](../../../research/espice/README.md).
 
 ### rv-linear First solve of a step without an evaluation: OPEN
 
