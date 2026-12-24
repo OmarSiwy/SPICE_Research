@@ -25,6 +25,8 @@ const Builder = core.circuit.Builder;
 const ground = core.circuit.ground;
 const cards = circuits.cards;
 const ac_fixture: AcFixture = @import("fixtures/ngspice_ac.zon");
+/// Rows over the bench's n card and what ngspice says of each, null where it runs.
+const fatals: []const struct { card: []const u8, parameters: []const device.Parameter, refused: ?[]const u8 } = @import("fixtures/ngspice_fatals.zon");
 
 /// The shape of `fixtures/ngspice_ac.zon`.
 const AcFixture = struct {
@@ -173,6 +175,44 @@ fn difference(kind: device.Kind, card: []const f64, in: [columns_max]f64, output
     return (high[0][at] - low[0][at]) / (2 * h);
 }
 
+/// Expects every partial of `kind` on `card` to be the slope of its value at 64 random biases, and at the point each
+/// remembers; of a model with a gap `known`, one at least not to be.
+fn expectSlopes(kind: device.Kind, card: []const f64, known: ?@TypeOf(known_partials[0])) !void {
+    // Its own points, whichever models are built beside it.
+    var prng: std.Random.DefaultPrng = .init(0x5eed);
+    const record = device.layoutOf(kind);
+    var roots: [64]u8 = undefined;
+    _ = device.mergesOf(kind, card, roots[0..record.unknown_count]);
+    var smooth: u32 = 0;
+    var wrong: u32 = 0;
+    for (0..64) |_| {
+        var in: [1][columns_max]f64 = undefined;
+        inputs(record, &in, prng.random());
+        for (in[0][0..record.unknown_count], 0..) |*value, unknown| value.* = in[0][roots[unknown]];
+        switch (partialsAt(kind, card, in, &roots)) {
+            .straddles => {},
+            .right => smooth += 1,
+            .wrong => |found| {
+                smooth += 1;
+                wrong += 1;
+                if (known == null) return disagree(kind, "at a random point", found);
+            },
+        }
+        if (record.state_count == 0) continue;
+        var accepted: [1][columns_max]f64 = undefined;
+        call(device.entriesOf(kind).accept, card, &in, inputCount(record), &accepted, record.state_count);
+        @memcpy(in[0][inputCount(record) - record.state_count ..][0..record.state_count], accepted[0][0..record.state_count]);
+        switch (partialsAt(kind, card, in, &roots)) {
+            .straddles, .right => {},
+            .wrong => |found| if (known == null or known.?.remembered) return disagree(kind, "at the point it remembers", found),
+        }
+    }
+    errdefer std.debug.print("{t}: {d} of 64 points away from a boundary, {d} wrong\n", .{ kind, smooth, wrong });
+    try testing.expect(3 * smooth >= 2 * 64);
+    errdefer std.debug.print("{t}: right at every point, take it out of `known_partials`\n", .{kind});
+    if (known != null) try testing.expect(wrong > 0);
+}
+
 /// The position among `residual`'s outputs of `linearize`'s output `index`, an `f` or a `q`.
 fn residualPosition(record: *const abi.Layout, index: usize) usize {
     var position: usize = 0;
@@ -274,45 +314,63 @@ test "every production model's derivatives match a central finite difference at 
     // A model of `known_partials` must fail at some point, or it is no gap any more.
     const gpa = testing.allocator;
     for (production) |kind| {
-        // Its own points, whichever models are built beside it.
-        var prng: std.Random.DefaultPrng = .init(0x5eed);
-        const record = device.layoutOf(kind);
-        const card = try defaultCard(gpa, kind);
-        defer gpa.free(card);
-        var roots: [64]u8 = undefined;
-        _ = device.mergesOf(kind, card, roots[0..record.unknown_count]);
         const known = for (known_partials) |gap| {
             if (std.mem.eql(u8, gap.name, @tagName(kind))) break gap;
         } else null;
-        var smooth: u32 = 0;
-        var wrong: u32 = 0;
-        for (0..64) |_| {
-            var in: [1][columns_max]f64 = undefined;
-            inputs(record, &in, prng.random());
-            for (in[0][0..record.unknown_count], 0..) |*value, unknown| value.* = in[0][roots[unknown]];
-            switch (partialsAt(kind, card, in, &roots)) {
-                .straddles => {},
-                .right => smooth += 1,
-                .wrong => |found| {
-                    smooth += 1;
-                    wrong += 1;
-                    if (known == null) return disagree(kind, "at a random point", found);
-                },
-            }
-            if (record.state_count == 0) continue;
-            var accepted: [1][columns_max]f64 = undefined;
-            call(device.entriesOf(kind).accept, card, &in, inputCount(record), &accepted, record.state_count);
-            @memcpy(in[0][inputCount(record) - record.state_count ..][0..record.state_count], accepted[0][0..record.state_count]);
-            switch (partialsAt(kind, card, in, &roots)) {
-                .straddles, .right => {},
-                .wrong => |found| if (known == null or known.?.remembered) return disagree(kind, "at the point it remembers", found),
-            }
-        }
-        errdefer std.debug.print("{t}: {d} of 64 points away from a boundary, {d} wrong\n", .{ kind, smooth, wrong });
-        try testing.expect(3 * smooth >= 2 * 64);
-        errdefer std.debug.print("{t}: right at every point, take it out of `known_partials`\n", .{kind});
-        if (known != null) try testing.expect(wrong > 0);
+        const card = try defaultCard(gpa, kind);
+        defer gpa.free(card);
+        try expectSlopes(kind, card, known);
     }
+}
+
+test "BSIM4's derivatives are its values' slopes under the settings its default card leaves out" {
+    // Oracle: as above. Whatever `b4ld.c` stamps: a model's currents and charges are its definition, and
+    // its partials are their slopes (DECISIONS M13).
+    const gpa = testing.allocator;
+    for ([_][]const device.Parameter{
+        &.{.{ .name = "vtl", .value = 1e5 }},
+        &.{ .{ .name = "rgatemod", .value = 2 }, .{ .name = "rshg", .value = 5 } },
+        &.{ .{ .name = "rgatemod", .value = 3 }, .{ .name = "rshg", .value = 5 }, .{ .name = "cgso", .value = 1e-10 }, .{ .name = "cgdo", .value = 1e-10 } },
+        &.{ .{ .name = "rsh", .value = 20 }, .{ .name = "nrd", .value = 3 }, .{ .name = "nrs", .value = 1 } },
+        &.{ .{ .name = "rdsmod", .value = 1 }, .{ .name = "agidl", .value = 1e-9 }, .{ .name = "ngate", .value = 1e20 } },
+    }) |setting| {
+        const said = try std.mem.concat(gpa, device.Parameter, &.{ &.{ .{ .name = "w", .value = 1e-6 }, .{ .name = "l", .value = 1e-7 } }, setting });
+        defer gpa.free(said);
+        const card = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, said);
+        defer gpa.free(card);
+        errdefer std.debug.print("with {s} {d}\n", .{ setting[0].name, setting[0].value });
+        try expectSlopes(.bsim4va, card, null);
+    }
+}
+
+test "the old MOS levels' derivatives are their values' slopes with a body effect and short-channel terms" {
+    // Oracle: as above. A default card has `gamma` 0, and a bulk junction at a volt conducts so much that no slope of
+    // the channel shows beside it: these cards have the first and hardly any of the second. A body biased forward,
+    // where the root of the body effect goes on as a straight line, is among the biases (DECISIONS M13).
+    const gpa = testing.allocator;
+    const P = device.Parameter;
+    const every = [_]P{ .{ .name = "w", .value = 1e-5 }, .{ .name = "l", .value = 2e-6 }, .{ .name = "vto", .value = 0.4 }, .{ .name = "gamma", .value = 0.5 }, .{ .name = "phi", .value = 0.7 }, .{ .name = "tox", .value = 2e-8 }, .{ .name = "is", .value = 1e-30 } };
+    const short = [_]P{ .{ .name = "nsub", .value = 1e16 }, .{ .name = "nfs", .value = 1e11 }, .{ .name = "delta", .value = 1 }, .{ .name = "xj", .value = 3e-7 }, .{ .name = "vmax", .value = 1e5 } };
+    const third = short ++ [_]P{ .{ .name = "theta", .value = 0.1 }, .{ .name = "eta", .value = 0.5 }, .{ .name = "kappa", .value = 0.3 } };
+    var wrong: u32 = 0;
+    for ([_]struct { []const u8, []const P }{
+        .{ "mos1", &.{.{ .name = "lambda", .value = 0.05 }} },
+        .{ "mos2", &(short ++ [_]P{ .{ .name = "ucrit", .value = 1e4 }, .{ .name = "uexp", .value = 0.1 }, .{ .name = "neff", .value = 2 } }) },
+        .{ "mos3", &third },
+        .{ "mos6", &.{ .{ .name = "gamma1", .value = 0.05 }, .{ .name = "sigma", .value = 0.05 }, .{ .name = "lambda0", .value = 0.05 }, .{ .name = "lambda1", .value = 0.01 } } },
+        .{ "mos9", &third },
+    }) |case| {
+        const kind = std.meta.stringToEnum(device.Kind, case[0]) orelse continue;
+        const said = try std.mem.concat(gpa, P, &.{ &every, case[1] });
+        defer gpa.free(said);
+        const card = try device.prepare(gpa, kind, said, &.{});
+        defer gpa.free(card);
+        expectSlopes(kind, card, null) catch |err| {
+            if (err == error.OutOfMemory) return err;
+            wrong += 1;
+        };
+    }
+    try testing.expectEqual(0, wrong);
 }
 
 test "the residual-only mode equals the values of the full evaluation, bitwise" {
@@ -518,13 +576,12 @@ test "BSIM4's cold start is ngspice's MODEINITJCT in each card's polarity" {
 }
 
 test "a card is refused through the library for a name, a fraction or a range the model does not take" {
-    // Oracle: bsim4va.va's own declarations: no parameter `vth9`; `capmod` an
-    // integer; `u0` from 0 to 1 (in m^2/Vs; 300 is a card in cm^2/Vs); and
-    // its instance has `mfactor` but no `vth9`.
+    // Oracle: the models' own declarations. bsim4va.va: no parameter `vth9`; `capmod` an
+    // integer; its instance has `mfactor` but no `vth9`. diode.va: `n` above zero.
     const gpa = testing.allocator;
     try testing.expectError(error.UnknownParameter, device.prepare(gpa, .bsim4va, &.{.{ .name = "vth9", .value = 0.3 }}, &.{}));
     try testing.expectError(error.NotAnInteger, device.prepare(gpa, .bsim4va, &.{.{ .name = "capmod", .value = 1.5 }}, &.{}));
-    try testing.expectError(error.OutOfRange, device.prepare(gpa, .bsim4va, &.{.{ .name = "u0", .value = 300 }}, &.{}));
+    try testing.expectError(error.OutOfRange, device.prepare(gpa, .diode, &.{.{ .name = "n", .value = 0 }}, &.{}));
     const card = try device.prepare(gpa, .bsim4va, &.{.{ .name = "U0", .value = 0.03 }}, &.{});
     defer gpa.free(card);
     var builder: Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 1, .batches = 1 });
@@ -533,6 +590,29 @@ test "a card is refused through the library for a name, a fraction or a range th
     const batch = try device.productionCard(&builder, .bsim4va, card, 2);
     try testing.expectError(error.UnknownParameter, batch.instance(&builder, &.{ a, a, a, a }, &.{.{ .name = "vth9", .value = 1 }}));
     try batch.instance(&builder, &.{ a, a, a, a }, &.{.{ .name = "MFACTOR", .value = 2 }});
+}
+
+test "a BSIM4 card is refused where ngspice calls it fatal, and nowhere else" {
+    // Oracle: ngspice 47, asked row by row (the fixture): on the card's own number, on the number of the size at hand, on
+    // what the model works out, and cards beside them that it runs.
+    const gpa = testing.allocator;
+    var off: u32 = 0;
+    for (fatals) |row| {
+        const size = [_]device.Parameter{ .{ .name = "w", .value = 1e-6 }, .{ .name = "l", .value = 1e-7 } };
+        const said = try std.mem.concat(gpa, device.Parameter, &.{ &size, row.parameters });
+        defer gpa.free(said);
+        const taken = if (device.prepare(gpa, .bsim4va, circuits.cards.bsim4_nch.parameters, said)) |card| taken: {
+            gpa.free(card);
+            break :taken true;
+        } else |failure| refused: {
+            try testing.expectEqual(error.OutOfRange, failure);
+            break :refused false;
+        };
+        if (taken == (row.refused == null)) continue;
+        off += 1;
+        std.debug.print("{s}: {s} here, ngspice: {s}\n", .{ row.card, if (taken) "taken" else "refused", row.refused orelse "runs" });
+    }
+    try testing.expectEqual(0, off);
 }
 
 test "every production model's layout passes the start check, and a record that disagrees with this core is refused" {

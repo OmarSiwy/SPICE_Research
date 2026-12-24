@@ -153,7 +153,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
 /// Errors: `OutOfMemory`. Asserts one lane's planes.
 pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []const f64, volts: []const f64, x: []f64) Allocator.Error!bool {
     const circuit = context.circuit;
-    const layout = context.layout;
+    const layout = context.layout.opened();
     const pool = context.pool;
     const width = context.width;
     const site = context.site;

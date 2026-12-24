@@ -23,4 +23,5 @@ python3 -I research/frontend/corpus.py <folder>/bin/circuit-spice <Conformance-S
 With `known=` it ends with 1 only where a verdict is worse than the recorded one: a pass that is none any more, or anything that is now wrong. What got better is printed.
 Through `busy.sh`; the corpus takes 13 seconds. Its last line is the count of each verdict.
 **`wrong` counts what was answered, called complete and off**, by the corpus's oracle. Some of its oracles are older than
-ngspice 47: a deck is the core's fault only when ngspice 47 itself agrees with the oracle.
+ngspice 47: a deck is the core's fault only when ngspice 47 itself agrees with the oracle. Where ngspice itself is off,
+the verdict says `kept` and why (`OURS` in the script, docs/DECISIONS.md M13).

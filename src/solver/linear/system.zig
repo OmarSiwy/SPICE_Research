@@ -29,6 +29,8 @@ pub const Values = struct {
     iterate: []const f64 = &.{},
     unknowns: ?[]const u32 = null,
     passive: ?Passive = null,
+    /// The plane that devices closed over their inner nodes gave their entries from (`reduction.Own`): the way back reads it.
+    devices: []const f64 = &.{},
     /// The lanes whose solve goes on; null for all. A member that learns
     /// from its solves must not see a lane's after its end: how many there
     /// are depends on the lanes beside it.

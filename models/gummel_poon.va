@@ -475,10 +475,9 @@ module gummel_poon(c, b, e, s);
         I(bi, ei) <+ flicker_noise(m * kf * pow(abs(ibn / m), af), 1.0, "flicker");
 
         // ---- bias-dependent base resistance ---------------------------------
-        // rbb is stamped frozen, gx = 1/rbb with no d(rbb) term, as ngspice
-        // does in DC and AC (ngspice-45 bjtload.c:619-626, bjtacld.c:64-85).
-        // The DC fixed point is the same; the Jacobian, and so the AC small
-        // signal, follow ngspice, under which PDK cards (gf180 vnpn) were fitted.
+        // ngspice stamps gx = 1/rbb without rbb's own slope (bjtload.c:619-626,
+        // bjtacld.c:64-85), so its AC gain is not the slope of its DC curve. A
+        // partial here is the slope of its current (docs/DECISIONS.md M13).
         if (rbtot > 0.0) begin
             if (xjrb > 0.0) begin
                 // Current-crowding form; ngspice floors ib/(irb*A) at 1e-9 so
@@ -486,9 +485,9 @@ module gummel_poon(c, b, e, s);
                 tmp  = max(ibn / xjrb, 1e-9);
                 zc   = (sqrt(1.0 + 14.59025 * tmp) - 1.0) / (2.4317 * sqrt(tmp));
                 tanz = tan(zc);
-                (* vera_nodiff *) rbb  = rbpr + 3.0 * rbpi * (tanz - zc) / (zc * tanz * tanz);
+                rbb  = rbpr + 3.0 * rbpi * (tanz - zc) / (zc * tanz * tanz);
             end else begin
-                (* vera_nodiff *) rbb = rbpr + rbpi / qb;
+                rbb = rbpr + rbpi / qb;
             end
             I(b, bi) <+ V(b, bi) / rbb;
             // Thermal noise on the modulated gx (bjtnoise.c).

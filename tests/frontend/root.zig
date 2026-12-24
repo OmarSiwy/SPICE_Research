@@ -598,11 +598,11 @@ test "a device runs at the circuit's temperature, at one of its own, or so much 
 
 test "what a card says of noise counts where the deck asks for one" {
     // Oracle: ngspice 47 `b4set.c`: TNOIMOD 1 makes two nodes inside a transistor where the deck has a `.noise`, else
-    // none, whichever analyses stand beside it; LINTNOI and IDOVVDS are read in `b4noi.c` alone.
+    // none, whichever analyses stand beside it; IDOVVDS is read in `b4noi.c` alone. The engine's model has LINTNOI.
     const deck = "t\nv1 d 0 1 ac 1\nm1 d d 0 0 n l=1u w=1u\n.model n nmos level=14 {s}\n.op\n.ac dec 1 1 10\n{s}";
     const noise = ".noise v(d) v1 dec 1 1 10\n";
     for ([_]struct { []const u8, []const u8, u32 }{
-        .{ "tnoimod=0", noise, 0 },
+        .{ "tnoimod=0 lintnoi=1n", noise, 0 },
         .{ "tnoimod=1", noise, 2 },
         .{ "tnoimod=1 lintnoi=1n idovvds=1n", "", 0 },
     }) |case| {

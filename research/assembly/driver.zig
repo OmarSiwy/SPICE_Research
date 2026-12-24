@@ -80,7 +80,7 @@ const Class = enum { inner, source_row, source_column, source_both };
 /// nanoseconds an assembly.
 fn time(init: std.process.Init, name: []const u8, circuit: *const Circuit, layout: assembly.Layout, system: *technique.System, lanes: u32, workers: u32, rounds: u32) !void {
     const gpa = init.gpa;
-    if (!try technique.reduce(system, gpa, circuit)) return error.NothingToTakeOut;
+    if (!try technique.reduce(system, gpa, circuit, layout)) return error.NothingToTakeOut;
     var random: std.Random.DefaultPrng = .init(0xa55e);
     var pool: exec.Pool = try .init(gpa, init.io, workers);
     defer pool.deinit(gpa);

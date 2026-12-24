@@ -27,7 +27,8 @@ const fixture: Fixture = @import("fixtures/ngspice_defaults.zon");
 
 /// The fixture: per bias every terminal's volts and its current, at rest and as a phasor.
 const Fixture = struct { hertz: f64, cards: []const Card };
-const Card = struct { name: []const u8, model: []const u8, polarity: f64, parameters: []const device.Parameter, points: []const Point };
+/// `on_bench`: the parameters are over the bench's own card.
+const Card = struct { name: []const u8, model: []const u8, on_bench: bool, polarity: f64, parameters: []const device.Parameter, points: []const Point };
 const Point = struct { volts: []const f64, rest: []const f64, by_second: []const f64, by_first: []const f64 };
 
 /// How far a current may be from ngspice's, of the largest of its bias. What
@@ -45,9 +46,15 @@ const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 
 // ---- private ----
 
+fn columnOf(result: core.Result, name: []const u8) usize {
+    return for (result.varnames, 0..) |varname, index| {
+        if (std.mem.eql(u8, varname, name)) break index;
+    } else unreachable;
+}
+
 /// One device a bias, each terminal on a source of its own that hangs, for the first two, on the small signal's.
 fn build(gpa: Allocator, card: Card, kind: device.Kind) !Circuit {
-    const base: []const device.Parameter = if (kind != .bsim4va) &.{} else if (card.polarity > 0) bench_cards.bsim4_nch.parameters else bench_cards.bsim4_pch.parameters;
+    const base: []const device.Parameter = if (!card.on_bench) &.{} else if (card.polarity > 0) bench_cards.bsim4_nch.parameters else bench_cards.bsim4_pch.parameters;
     const prepared = try device.prepare(gpa, kind, base, card.parameters);
     defer gpa.free(prepared);
     const copies: u32 = @intCast(card.points.len);
@@ -78,9 +85,7 @@ fn build(gpa: Allocator, card: Card, kind: device.Kind) !Circuit {
 /// Expects the currents of `result`, `parts` numbers each, to be `wanted`'s; prints each bias that is off. Returns how many are.
 fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: []const u8, parts: usize) !u32 {
     const terminals = card.points[0].volts.len;
-    const start = for (result.varnames, 0..) |name, index| {
-        if (std.mem.eql(u8, name, "i(v2)")) break index;
-    } else return error.NoCurrent;
+    const start = columnOf(result, "i(v2)");
     var off: u32 = 0;
     for (card.points, 0..) |point, copy| {
         const theirs = @field(point, wanted);
@@ -149,4 +154,48 @@ test "a card that leaves things out draws what it draws in ngspice, at rest and 
     }
     if (compared == 0) return error.SkipZigTest;
     try testing.expectEqual(0, failures);
+}
+
+test "a bipolar's gain is the slope of its own curve, where its base resistance moves with its current" {
+    // Oracle: the central difference of the core's own DC curve, a tenth of a millivolt to
+    // either side; and ngspice 47's of its curve, whose AC is 12% off it (-1.26458 and
+    // -0.223556), for it leaves the base resistance's slope out (DECISIONS M13).
+    const kind = std.meta.stringToEnum(device.Kind, "gummel_poon") orelse return error.SkipZigTest;
+    const gpa = testing.allocator;
+    const common = [_]device.Parameter{ .{ .name = "is", .value = 1e-15 }, .{ .name = "bf", .value = 100 }, .{ .name = "rb", .value = 100 }, .{ .name = "rbm", .value = 20 } };
+    for ([_]struct { device.Parameter, f64 }{ .{ .{ .name = "irb", .value = 1e-4 }, -1.41352020 }, .{ .{ .name = "ikf", .value = 0.01 }, -0.254023117 } }) |case| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const card = try device.prepare(gpa, kind, &common, &.{case[0]});
+        defer gpa.free(card);
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 2, .voltage_sources = 2, .batches = 1 });
+        errdefer b.deinit();
+        const base = b.node("b");
+        const collector = b.node("c");
+        b.voltageSource(base, ground, 0.85);
+        b.voltageSource(collector, ground, 2);
+        const batch = try device.productionCard(&b, kind, card, 1);
+        try batch.instance(&b, &.{ collector, base, ground, ground }, &.{});
+        var circuit = try b.finish();
+        defer circuit.deinit();
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var ledger: probe.Ledger = try .init(gpa, 1, 2);
+        defer ledger.deinit(gpa);
+        const step = 1e-4;
+        const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &circuit,
+            .queries = &.{ .{ .analysis = run.tagOf("ac"), .params = 0 }, .{ .analysis = run.tagOf("dc"), .params = 0 } },
+            .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = .{ .scale = .linear, .points = 1, .start = 1, .stop = 1 } }}, .dc = &.{.{ .swept = .{ .source = .from(0) }, .start = 0.85 - step, .stop = 0.85 + step, .step = step }} },
+            .accuracy = solved,
+            .machine = &machine,
+        });
+        for (report.statuses) |status| try testing.expectEqual(sched.Status.complete, status);
+        const gain = report.results[0].data[2 * columnOf(report.results[0], "i(v1)")];
+        const curve = report.results[1];
+        const at = columnOf(curve, "i(v1)");
+        const slope = (curve.data[2 * curve.varnames.len + at] - curve.data[at]) / (2 * step);
+        try testing.expectApproxEqRel(slope, gain, 1e-5);
+        try testing.expectApproxEqRel(case[1], gain, 1e-5);
+    }
 }
