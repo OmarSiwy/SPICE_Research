@@ -78,3 +78,4 @@ Their text is in [DECISIONS](../../DECISIONS.md).
 | NL10 | a card's values are in ngspice's units, which depend on its `version` | none: a rule of the language |
 | NL13 | the kits' own benches hold the reader, every point of every curve; a call's values in ngspice's order; a doubt about a bin is told | none: a rule of the tests and of the language |
 | NL11 | an EXP source is a shape of its own in the table of sources | corners made by the reader: 71 an edge at 1e-4, 707 at 1e-6, each landed on; two damped sines in series: exact, but an unknown and a node nobody wrote |
+| NL12 | a switch follows the side its control was last on, and a step ends where that changes | ngspice's form, the position by the iterate at hand: the core's models see no iterate, and without one a switch that moves its own control has no solution at the level |

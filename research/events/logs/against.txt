@@ -1,0 +1,43 @@
+# against.py on e5095351: the runs that only now finish, or finish in few points, against a converged run by the same program
+pump reltol=1e-5: careful run 63126 points to 1.000 of the end
+   ngspice     9362 points, error v(out) 1.575e-05, v(m) 9.160e-05
+   now         8038 points, error v(out) 9.423e-06, v(m) 4.616e-05
+pump reltol=1e-6 vntol=1e-9 abstol=1e-13 trtol=1: careful run 63126 points to 1.000 of the end
+   ngspice    19404 points, error v(out) 4.183e-05, v(m) 1.906e-04
+   now        18077 points, error v(out) 1.394e-06, v(m) 3.121e-06
+pwm reltol=1e-6 vntol=1e-9 abstol=1e-13 trtol=1: careful run 811057 points to 1.000 of the end
+   ngspice    49553 points, error v(out) 1.727e-03, i(l1) 7.187e-04
+   now        46458 points, error v(out) 7.334e-06, i(l1) 1.560e-05
+ripple reltol=1e-6: careful run 1612410 points to 1.000 of the end
+   ngspice    69409 points, error v(out) 2.812e-03, i(l1) 2.841e-02
+   now        67437 points, error v(out) 4.489e-04, i(l1) 4.563e-03
+ripple reltol=1e-5 vntol=1e-9 abstol=1e-13 trtol=1: careful run 1612410 points to 1.000 of the end
+   ngspice    64111 points, error v(out) 3.386e-03, i(l1) 3.417e-02
+   now        61323 points, error v(out) 2.152e-03, i(l1) 2.174e-02
+ripple reltol=1e-6 vntol=1e-9 abstol=1e-13 trtol=1: careful run 1612410 points to 1.000 of the end
+   ngspice   112473 points, error v(out) 1.187e-02, i(l1) 1.192e-01
+   now       107895 points, error v(out) 3.604e-03, i(l1) 3.636e-02
+
+# where both programs go as the longest step shrinks, reltol=1e-6, last values of shortened runs (39fa8a53, before the watch was mended; none of the three circuits changed with it)
+pwm     ngspice  step 4n       20939 points to   60.000 us: v(out) 7.5651384, i(l1) 0.011042922
+pwm     ngspice  step 1n       64017 points to   60.000 us: v(out) 7.5645999, i(l1) 0.010721631
+pwm     ngspice  step 0.25n   243987 points to   60.000 us: v(out) 7.5662992, i(l1) 0.010518325
+pwm     ngspice  step 0.0625n   963462 points to   60.000 us: v(out) 7.5671468, i(l1) 0.010483736
+pwm     ours     step 4n       20244 points to   60.000 us: v(out) 7.5674879, i(l1) 0.010953817
+pwm     ours     step 1n       63888 points to   60.000 us: v(out) 7.5674395, i(l1) 0.01060798
+pwm     ours     step 0.25n   243613 points to   60.000 us: v(out) 7.5674162, i(l1) 0.010459763
+pwm     ours     step 0.0625n   963335 points to   60.000 us: v(out) 7.5674128, i(l1) 0.010447248
+ripple  ngspice  step 4n        7633 points to   30.000 us: v(out) 8.4205563, i(l1) -0.022695387
+ripple  ngspice  step 1n       30089 points to   30.000 us: v(out) 8.420137, i(l1) -0.022937552
+ripple  ngspice  step 0.25n   120091 points to   30.000 us: v(out) 8.4205109, i(l1) -0.022725456
+ripple  ngspice  step 0.0625n   480088 points to   30.000 us: v(out) 8.42061, i(l1) -0.02266866
+ripple  ours     step 4n        7651 points to   30.000 us: v(out) 8.4206408, i(l1) -0.022641593
+ripple  ours     step 1n       30123 points to   30.000 us: v(out) 8.4206402, i(l1) -0.022647203
+ripple  ours     step 0.25n   120119 points to   30.000 us: v(out) 8.4206398, i(l1) -0.022650755
+ripple  ours     step 0.0625n   480117 points to   30.000 us: v(out) 8.4206397, i(l1) -0.022651382
+pump    ngspice  step 4n         277 points to    0.506 us: v(out) 4.9956279e-17, v(m) 2.2211213e-08
+pump    ngspice  step 1n         604 points to    0.506 us: v(out) 4.9956498e-17, v(m) 2.2210908e-08
+pump    ngspice  step 0.25n    81064 points to   20.000 us: v(out) 5.1336332, v(m) 3.9695576
+pump    ours     step 4n        6742 points to   20.000 us: v(out) 5.1336344, v(m) 3.9695579
+pump    ours     step 1n       21084 points to   20.000 us: v(out) 5.1336332, v(m) 3.9695576
+pump    ours     step 0.25n    80960 points to   20.000 us: v(out) 5.1336332, v(m) 3.9695576

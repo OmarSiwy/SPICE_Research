@@ -79,8 +79,8 @@ const benches = [_]Bench{
     .{ .name = "mos3", .model = "mos3", .flicker = ".flicker", .sources = &.{ .{ .node = .a, .volts = 5 }, .{ .node = .c, .volts = 2 } }, .resistors = &.{.{ .ends = .{ .a, .b }, .ohms = 40e3 }}, .terminals = &.{ .b, .c, .none, .none }, .card = &.{ .{ .name = "vto", .value = 0.7 }, .{ .name = "kp", .value = 50e-6 }, .{ .name = "tox", .value = 20e-9 }, .{ .name = "gamma", .value = 0.5 }, .{ .name = "phi", .value = 0.7 }, .{ .name = "theta", .value = 0.05 }, .{ .name = "kappa", .value = 0.2 }, .{ .name = "nsub", .value = 1e16 }, .{ .name = "vmax", .value = 1e5 }, .{ .name = "kf", .value = 1e-26 }, .{ .name = "af", .value = 1 }, .{ .name = "w", .value = 10e-6 }, .{ .name = "l", .value = 2e-6 } } },
     .{ .name = "vbic", .model = "vbic13_4t", .flicker = "Ibei flicker noise", .sources = &.{ .{ .node = .a, .volts = 2 }, .{ .node = .c, .volts = 0.82 } }, .resistors = &.{.{ .ends = .{ .a, .b }, .ohms = 500 }}, .terminals = &.{ .b, .c, .none, .none }, .card = &.{ .{ .name = "is", .value = 5e-18 }, .{ .name = "ibei", .value = 2e-20 }, .{ .name = "iben", .value = 1e-17 }, .{ .name = "ibci", .value = 1e-20 }, .{ .name = "cje", .value = 3e-13 }, .{ .name = "cjc", .value = 8e-14 }, .{ .name = "rcx", .value = 8 }, .{ .name = "rbx", .value = 12 }, .{ .name = "re", .value = 20 }, .{ .name = "rs", .value = 20 }, .{ .name = "tf", .value = 1.2e-12 }, .{ .name = "kfn", .value = 1e-9 } } },
     .{ .name = "jfet2", .model = "jfet2", .flicker = ".flicker", .sources = &.{ .{ .node = .a, .volts = 5 }, .{ .node = .c, .volts = -0.5 } }, .resistors = &.{.{ .ends = .{ .a, .b }, .ohms = 1e3 }}, .terminals = &.{ .b, .c, .none }, .card = &.{ .{ .name = "vto", .value = -2 }, .{ .name = "beta", .value = 1e-3 }, .{ .name = "lambda", .value = 0.02 }, .{ .name = "rd", .value = 20 }, .{ .name = "rs", .value = 30 }, .{ .name = "is", .value = 1e-14 }, .{ .name = "kf", .value = 1e-17 }, .{ .name = "af", .value = 1 } } },
-    .{ .name = "sky130_n", .model = "bsim4va", .flicker = ".flicker", .sources = &.{ .{ .node = .a, .volts = 1.8 }, .{ .node = .c, .volts = 0.7 } }, .resistors = &.{.{ .ends = .{ .a, .b }, .ohms = 10e3 }}, .terminals = &.{ .b, .c, .none, .none }, .card = model_cards.sky130_nfet_01v8.parameters ++ sky130.nfet[0..8] },
-    .{ .name = "sky130_p", .model = "bsim4va", .flicker = ".flicker", .sources = &.{ .{ .node = .a, .volts = 1.8 }, .{ .node = .c, .volts = 0.8 } }, .resistors = &.{.{ .ends = .{ .b, .none }, .ohms = 10e3 }}, .terminals = &.{ .b, .c, .a, .a }, .card = model_cards.sky130_pfet_01v8.parameters ++ sky130.pfet[0..8] },
+    .{ .name = "sky130_n", .model = "bsim4va", .flicker = ".flicker", .sources = &.{ .{ .node = .a, .volts = 1.8 }, .{ .node = .c, .volts = 0.7 } }, .resistors = &.{.{ .ends = .{ .a, .b }, .ohms = 10e3 }}, .terminals = &.{ .b, .c, .none, .none }, .card = model_cards.sky130_nfet_01v8.parameters ++ sky130.nfet(false)[0..8] },
+    .{ .name = "sky130_p", .model = "bsim4va", .flicker = ".flicker", .sources = &.{ .{ .node = .a, .volts = 1.8 }, .{ .node = .c, .volts = 0.8 } }, .resistors = &.{.{ .ends = .{ .b, .none }, .ohms = 10e3 }}, .terminals = &.{ .b, .c, .a, .a }, .card = model_cards.sky130_pfet_01v8.parameters ++ sky130.pfet(false)[0..8] },
 };
 
 // ---- private ----
@@ -181,7 +181,6 @@ fn noiseOf(gpa: Allocator, arena: Allocator, circuit: *const Circuit, output: u3
     defer ledger.deinit(gpa);
     const row: noise.Params = .{ .output = .from(output), .source = .from(source), .sweep = .{ .scale = .decade, .points = per_decade, .start = 1, .stop = 1e9 } };
     const report = try run.run(gpa, arena, testing.io, &pool, &ledger, .{ .circuit = circuit, .queries = &.{.{ .analysis = run.tagOf("noise"), .params = 0 }}, .parameters = .{ .op = &.{.{}}, .noise = &.{row} }, .accuracy = solved, .machine = &machine });
-    if (report.refusals[0] != null) return error.Refused;
     try testing.expectEqual(sched.Status.complete, report.statuses[0]);
     // White and flicker are all these models have, so nothing is left out.
     try testing.expectEqual(0, report.omitted_noise[0].len);
@@ -247,10 +246,8 @@ test "the noise of the models once silent, and of two that read a slope, is ngsp
     var failures: u32 = 0;
     inline for (benches) |bench| if (std.meta.stringToEnum(device.Kind, bench.model)) |kind| {
         compared += 1;
-        // A known gap: Meyer's gate charge is refused off the operating point until it is right (request 60, DECISIONS M6).
-        const compared_now = compare(gpa, bench, kind, @field(fixture, bench.name));
         // Every deck speaks, not the first that fails alone.
-        if (comptime std.mem.eql(u8, bench.model, "mos3")) try testing.expectError(error.Refused, compared_now) else compared_now catch |failed| {
+        compare(gpa, bench, kind, @field(fixture, bench.name)) catch |failed| {
             std.debug.print("{s}: {t}\n", .{ bench.name, failed });
             failures += 1;
         };
