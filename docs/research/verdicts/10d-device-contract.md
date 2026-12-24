@@ -271,7 +271,6 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** A step control for these devices that asks for the accuracy Newton's failures give today by chance.
 - **Best number.** 26% fewer iterations for an error 1 to 8 times today's, which is ngspice's (measured). **Where:** `research/partials/`, `tests/models.zig`.
 - **On a card.** The same partials.
-### core-finfet BSIM-CMG: the FinFET's model: OPEN
 ### core-finfet BSIM-CMG: the FinFET's model: TAKEN
 
 - **What it is.** The model every process under 20 nm speaks. It lay in `models/` and no build took it, for one word it leaves in its instance when a card gives a length of zero.

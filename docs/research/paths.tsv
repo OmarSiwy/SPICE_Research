@@ -507,5 +507,4 @@ event-first-step	closed, measured: its verdict	does not apply: which step is tak
 event-landing	closed, measured: its verdict	does not apply: which step is taken is the host's
 NG-StepRows	closed, measured: a tenth more error for 1.6% fewer steps	closed, argued: the same steps on a card
 core-partials	closed, measured: no other model hides one; the marks of hfet1, hfet2 and mesa stay	closed, argued: the same partials on a card
-core-finfet	open, the owner's: right at 0.28 of ngspice's speed without a kernel, 2,000 operations with one	open: the same kernel, once there is one
 core-finfet	built: right, and at 0.28 of ngspice's speed until it has a kernel	open: the same kernel, once there is one
