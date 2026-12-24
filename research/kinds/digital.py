@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verdict 5 of README.md: TR-BDF2 against the trapezoid at equal error.
 
-    python3 digital.py run <out.jsonl> [name ...]      environment as run.py's
+    python3 digital.py run <out.jsonl> [name ...]      environment as arms.py's
     python3 digital.py judge <out.jsonl> [without=<name>,...]
 """
 import collections
@@ -30,7 +30,7 @@ def digital(core, level):
 
 
 def one(job):
-    import run
+    import arms as run
     name, arm, level, nudge = job
     c, row = run.circuit_of(name), {"circuit": name, "arm": arm, "level": level, "nudge": nudge}
     with tempfile.TemporaryDirectory(dir="/dev/shm") as work:
@@ -106,7 +106,7 @@ def judge():
 def main():
     if sys.argv[1] == "judge":
         return judge()
-    import run
+    import arms as run
     names = sys.argv[3:] or [r["circuit"] for r in run.TABLE]
     had = {json.loads(line)["circuit"] for line in open(sys.argv[2])} if os.path.exists(sys.argv[2]) else set()
     with multiprocessing.Pool(run.JOBS) as pool:

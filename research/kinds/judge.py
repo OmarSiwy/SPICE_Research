@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The verdicts of README.md from the runs of run.py.   python3 judge.py <runs.jsonl> [circuits] [without=<name>,...]
+"""The verdicts of README.md from the runs of arms.py.   python3 judge.py <runs.jsonl> [circuits] [without=<name>,...]
 
 Prints, of each ratio of arms, the mean over all families, by kind, and every circuit over 1.10 or 1.02 with its standard error; with
 `circuits` every circuit. Standard errors are of the runs, twenty blocks of neighbours: they say how sure a circuit's number is, not

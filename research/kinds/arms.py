@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The runs of README.md: every arm of every circuit at the same moved tolerances, one JSON line a run.
 
-    python3 run.py nodes                          decks and fine references of the circuits with nodes of their own (`n_...`)
-    python3 run.py errors <out.jsonl> [name ...]  the runs; circuits already in <out.jsonl> are passed over. $ARMS=C,D runs those alone
-    python3 run.py admits [name ...]              which arm runs at all, without an error read or printed
+    python3 arms.py nodes                          decks and fine references of the circuits with nodes of their own (`n_...`)
+    python3 arms.py errors <out.jsonl> [name ...]  the runs; circuits already in <out.jsonl> are passed over. $ARMS=C,D runs those alone
+    python3 arms.py admits [name ...]              which arm runs at all, without an error read or printed
 
 $TESTBED_DATA holds the testbed's cases, $COVERAGE the coverage decks and references, $DRIVER the core, $NGSPICE ngspice 47.
 """

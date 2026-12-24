@@ -33,7 +33,7 @@ Known before: verdict 1 has 1.28 on `ring_1k` (one run, against 47), so it falls
 
 `n_logic_100` was in the list and left it before any error was read: ngspice finishes its reference at no tolerance. `logic_1k_resistive` stands for that family.
 
-**Found while checking which arms run, before any error was read** (`run.py admits`). `linear=held_factor` pinned ends ten circuits' runs as `failed`, where other pins that do not apply are refused by name: five with a coil (`logic_1k_coil`, `logic_10k_coil`, `lc_vco`, `crystal_oscillator`, `load_switch`), `logic_1k_ammeter`, `opamp_macromodel`, `hussamp`, `ab_opamp`, `ab_integ`. They have no arm D at 719563d0. Since HF13 nine of them run; `opamp_macromodel` still ends as `failed`. The plan never chooses it there. The core's iteration count stops at 65,535.
+**Found while checking which arms run, before any error was read** (`arms.py admits`). `linear=held_factor` pinned ends ten circuits' runs as `failed`, where other pins that do not apply are refused by name: five with a coil (`logic_1k_coil`, `logic_10k_coil`, `lc_vco`, `crystal_oscillator`, `load_switch`), `logic_1k_ammeter`, `opamp_macromodel`, `hussamp`, `ab_opamp`, `ab_integ`. They have no arm D at 719563d0. Since HF13 nine of them run; `opamp_macromodel` still ends as `failed`. The plan never chooses it there. The core's iteration count stops at 65,535.
 Several 10,000-transistor decks and the layouts take ngspice over 5 s, so there default over 47 stands against one run of ngspice.
 
 Bipolar circuits wait for the operating point `espice` is mending. The nine circuits held out by the coverage list are not touched.
