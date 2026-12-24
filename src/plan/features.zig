@@ -66,6 +66,9 @@ pub const ModelCount = struct {
     /// file, as the model library sizes its chunks by (`kernel.library`). 0
     /// when not counted.
     outputs: u32 = 0,
+    /// Whether a terminal steers it and draws no DC current, as a gate does (`device.gated`):
+    /// at DC such devices part a circuit into small components, and a base does not.
+    gated: bool = false,
     /// The model a kernel serves the cards of: its row prices the kernel
     /// while the kernel has none. Empty for a model.
     model: []const u8 = "",

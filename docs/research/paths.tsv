@@ -472,6 +472,9 @@ ES-zero-skip	closed, measured: 3 to 11% of a solve lost	closed: a branch on data
 ES-pair	closed, measured: nothing on the columns we still walk	closed: a thread has no loop overhead to halve
 ES-stacked	closed, argued: twice the multiplies, four times the indices	closed: the same count holds, and indices cost more there
 coil-start	built: nodes joined over coils in a search that runs once	the start is the host's; a card saves the same exact factors
+held-blind	built: one comparison an unknown and factor	the same test; a card in f64 does not need it
+held-shape	open: nodes with two branches taken out as currents are	the same, on the host, once a topology
+taken-short	closed: up to 7% slower	not tried
 held-stall	built: fewer lines than before	the same rule; on a card a factor of a solve's own matrix is dear and its sweeps serial, so there the exact factor may come first (not priced)
 replay-inner	open: 50 kept partials a transistor for 18, a block of 36 entries for 16	the same trade; its memory a transistor matters more there
 kernel-real-cards	planned: lines of `build/shapes.zig`, an object a shape in the model library	the card's kernels are made from the same shapes, so it lacks them too

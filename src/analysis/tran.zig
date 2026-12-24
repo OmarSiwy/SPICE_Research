@@ -266,6 +266,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
         .held = heldRow(row),
         .held_volts = row.volts,
         .start = startOf(context.system.unknown_count, lanes, 0, row, outcome),
+        .given = row.start == .initial,
         .crossings = row.crossings,
         .lanes = context.window,
         .published = .updated,
@@ -333,6 +334,10 @@ fn Batch(comptime T: type) type {
         flags: [3][]bool,
         /// Newton iterations each lane has run.
         iterations: []u32,
+        /// Lanes that start from voltages the caller gave, and the scratch
+        /// their first step's balance works in; empty where there are none.
+        given: []bool,
+        room: []f64,
         /// The key of the batch's factor, which stands while no lane's step
         /// weight moves (no device), and each lane's restamps.
         cache: solver.linear.cache.Cache,
@@ -420,6 +425,9 @@ fn Batch(comptime T: type) type {
             self.cache = try .init(own, count);
             // Last, and from `gpa`: a factor may allocate as the loop runs.
             self.numeric = try .init(gpa, context.linear, count);
+            self.given = try own.alloc(bool, count);
+            for (self.given, 0..) |*given, lane| given.* = table[lanes.parameterRow(lane)].start == .initial;
+            self.room = if (std.mem.findScalar(bool, self.given, true) == null) &.{} else try own.alloc(f64, solver.nonlinear.balance.roomOf(context));
             @memset(self.iterations, 0);
             @memset(self.stamped, std.math.nan(f64));
             @memset(unknown_planes[0 .. 2 * (plane + count)], 0);
@@ -533,7 +541,7 @@ fn Batch(comptime T: type) type {
             const renewed = context.circuit.batches.len != 0 or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] });
             // The updated point is moved by the last iteration, so both run where it is published.
             const options: newton.Options = if (!renewed and self.cache.confirmed and std.mem.findScalar(Published, self.published, .updated) == null) .linear else .of(context.accuracy);
-            for (0..context.accuracy.itl4) |iteration| {
+            for (0..if (self.room.len > 0) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4) |iteration| {
                 if (!self.state.running()) break;
                 for (self.flags[1], self.state.verdicts) |*running, verdict| running.* = verdict == .active;
                 assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
@@ -554,10 +562,25 @@ fn Batch(comptime T: type) type {
                 const iterating: u64 = std.mem.countScalar(newton.Verdict, self.state.verdicts, .active);
                 assembly.limitedLanes(context.circuit, context.layout, self.stage, self.state.limited);
                 newton.accept(&self.state, unknowns, self.dx, context.system.voltage, options, context.pool, context.width);
+                if (self.room.len > 0) self.refuseUnbalanced(context, @intCast(iteration + 1));
                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, iterating);
             }
             if (renewed) self.cache.confirmed = std.mem.max(u16, self.state.iterations) <= 2 and std.mem.findScalar(newton.Verdict, self.state.verdicts, .failed) == null;
             for (self.iterations, self.state.iterations, self.clock.column(.status)) |*total, taken, status| total.* += if (status == .running) taken else 0;
+        }
+
+        /// Takes back what converged in iteration `iteration` without
+        /// balancing, in a lane's first step from given voltages (DECISIONS
+        /// C12): the devices are limited from those there, and no solve made
+        /// them. Every later step starts from a point that balanced. Such a
+        /// lane passed ngspice's test and may go on to `itl1`: a shorter step
+        /// would start from the same voltages.
+        fn refuseUnbalanced(self: *Self, context: Context(T), iteration: u16) void {
+            for (self.state.verdicts, self.state.iterations, self.given, self.clock.column(.accepted), 0..) |verdict, taken, given, accepted, lane| {
+                if (!given or accepted > 0 or verdict != .converged or taken != iteration) continue;
+                self.state.limits[lane] = @max(context.accuracy.itl1, context.accuracy.itl4);
+                solver.nonlinear.balance.refuse(self.room, context, .{ .lanes = self.lane_count, .x = self.x, .planes = &self.planes, .cells = self.stage.cells, .residual = self.planes.residual }, &self.state, self.dx, lane);
+            }
         }
 
         /// The new point's charges and rates and each lane's bound,

@@ -209,6 +209,42 @@ test "a period of shooting stays at the operating point from any start, or says 
     try testing.expect(reached > 0);
 }
 
+test "a transient from given voltages runs through points that balance, or says that it failed" {
+    // Oracle: the trigger has no charge and constant sources, so every time point is its
+    // operating point. Without the check start 339 of this seed publishes points of 1e9 V one
+    // step at a time, and start 237 of 1e14 V in a window of steps.
+    const tran = @import("analyses").Module(.tran);
+    const gpa = testing.allocator;
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    var cold = try bench.cold();
+    defer cold.deinit(gpa);
+    const n = bench.circuit.unknown_count;
+    var prng: std.Random.DefaultPrng = .init(0xba1a);
+    var reached: u32 = 0;
+    for (0..420) |k| {
+        const starts = try trigger.startAnywhere(gpa, prng.random());
+        defer gpa.free(starts);
+        if (k < 230) continue;
+        const given = try gpa.alloc(f64, n);
+        defer gpa.free(given);
+        @memset(given, 0);
+        @memcpy(given[0..trigger.nodes], starts[0..trigger.nodes]);
+        for ([_]u16{ 1, 6 }) |steps| {
+            var arena: std.heap.ArenaAllocator = .init(gpa);
+            defer arena.deinit();
+            const report = try run.run(gpa, arena.allocator(), testing.io, &bench.pool, &bench.ledger, .{ .circuit = &bench.circuit, .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }}, .parameters = .{ .tran = &[_]tran.Params{.{ .end = 1e-9, .print_step = 1e-11, .start = .{ .initial = given } }} }, .machine = &machine, .overrides = .{ .window = steps } });
+            if (report.statuses[0] != .complete) continue;
+            reached += 1;
+            const result = report.results[0];
+            errdefer std.debug.print("start {d}, window {d}\n", .{ k, steps });
+            for (1..result.npoints) |point| try trigger.expectPoint(cold.x, .{}, result.data[point * result.varnames.len + 1 ..][0..n], 0, 1);
+        }
+    }
+    try testing.expect(reached > 10);
+}
+
 test "harmonic balance from any guess ends at the operating point, or says that it failed" {
     // Oracle: as for shooting: every sample is the operating point. The mean conductance takes
     // another pivot order from one iteration to the next here, which the factor must follow.

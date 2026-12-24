@@ -67,7 +67,7 @@ class Deck:
     def add(self, kind, nodes, *values):
         self.items.append((kind, [self.node(n) for n in nodes], values))
 
-    # Sources: `shape` is ("dc", v), ("pulse", v1, v2, delay, rise, fall, width, period), ("sin", offset, amplitude, hertz) or ("pwl", [(t, v), ...]).
+    # Sources: `shape` is ("dc", v), ("pulse", v1, v2, delay, rise, fall, width, period), ("sin", offset, amplitude, hertz), ("exp", from, to, delay, rise, delay, fall) or ("pwl", [(t, v), ...]).
     def v(self, name, plus, minus, shape, ac=None): self.add("v", (plus, minus), name, shape, ac)
     def i(self, name, plus, minus, shape): self.add("i", (plus, minus), name, shape)
     def r(self, a, b, ohms): self.add("r", (a, b), ohms)
@@ -137,6 +137,11 @@ class Deck:
             if what == "sin":
                 values = (list(values) + [0, 0, 0])[:6]
                 return f"vsine {plus} {minus} {' '.join(map(num, values))}"
+            if what == "exp":  # what is left out or zero is ngspice's: the step, and the fall a step after the rise
+                step = self.analysis[1] if self.analysis[0] == "tran" else 1.0
+                low, high, rise_at, rise, fall_at, fall = (list(values) + [0] * 4)[:6]
+                rise_at = rise_at or step
+                return f"vexp {plus} {minus} {' '.join(map(num, (low, high, rise_at, rise or step, fall_at or rise_at + step, fall or step)))}"
             if what != "pwl":
                 raise Unsupported(f"a source of the shape {what.upper()}")
             return f"vpwl {plus} {minus} {' '.join(num(t) + ' ' + num(v) for t, v in values[0])}"
