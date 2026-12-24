@@ -60,7 +60,7 @@ pub const Known = struct {
 /// Whether an option can be picked. Its order is the order of preference.
 pub const Standing = enum(u8) {
     runs,
-    /// Its time rests on a card's price nobody measured, or on a model: shown, never picked.
+    /// Its time rests on a model: shown, never picked.
     not_measured,
     /// This build plans it and does not run it (docs/REQUESTS.md request 45).
     not_built,
@@ -195,7 +195,7 @@ const Situation = struct {
             told.* = .{ .planned = row, .plan = placed, .extent = extent, .forecast = null };
             const where = &told.plan.where;
             if (where.card) |card| {
-                standing = if (forecast.cardMeasured(&machine.cards[card], &row.features) and here) .not_built else .not_measured;
+                standing = .not_built;
                 backend = machine.cards[card].backend;
             }
             if (row.query.analysis == run.tagOf("tran")) {

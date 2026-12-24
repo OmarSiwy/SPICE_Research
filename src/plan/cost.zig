@@ -11,7 +11,6 @@
 //!
 //! Contents:
 //! - `pub const margin: f64`: how far a card must beat the host.
-//! - `pub const factor_kernel_form`: the memory form this build's batched factor kernel uses.
 //! - `pub const default_nanoseconds_per_output`: the price of a model nobody measured.
 //!     - `pub const in_lanes`, `alone`: by how it is evaluated.
 //! - `pub const ModelPrice = struct`, `pub fn modelPrice(host: *const Host, model: *const ModelCount) ModelPrice`
@@ -28,8 +27,6 @@
 //! - `pub fn modelWidth(host: *const Host, model: *const ModelCount) ?exec.Width`
 //! - `pub const BothSides = struct`, `pub fn evaluateBothSides(...) ?BothSides`
 //! - `pub const FactorCosts = struct`, `pub fn factorCosts(card: *const Card, features: *const Features) ?FactorCosts`
-//! - `pub fn cardFactor(card: *const Card, features: *const Features, lanes: u32) ?f64`
-//! - `pub fn busMicroseconds(bytes: u64, gigabytes_per_second: f64) f64`
 //! - `pub const LanePrice = struct`, `pub fn lanePrice(card: *const Card, family: Family, lanes: u32) ?LanePrice`
 
 const std = @import("std");
@@ -40,7 +37,6 @@ const describing = @import("features.zig");
 const Basis = @import("plan.zig").Basis;
 const FactorPrice = @import("factor_price.zig").FactorPrice;
 const Host = machine.Host;
-const Card = machine.Card;
 const TimeRow = machine.TimeRow;
 const ScalingRow = machine.ScalingRow;
 const Features = describing.Features;
@@ -51,11 +47,6 @@ const ModelCount = describing.ModelCount;
 /// card's time by this factor. 1.3 is the run-to-run wander ESpice measured
 /// on its walls, so a win inside it is a tie, and a tie stays on the host.
 pub const margin: f64 = 1.3;
-
-/// The memory form of this build's batched factor kernel: the key of the
-/// pair-lane row that prices it. The 24-byte form is the one measured on
-/// cards; whoever builds the kernel in another form changes this with it.
-pub const factor_kernel_form: machine.KernelForm = .bytes_24;
 
 /// The price of a model with no row, nanoseconds per output an instance
 /// stages: a guess of the right size, never zero, so that an unmeasured
@@ -76,41 +67,6 @@ pub const ModelPrice = struct {
 
 /// Host threads to run a query on, and whether a measured row chose them.
 pub const Threads = struct { count: u32, measured: bool };
-
-/// One evaluation pass priced on both sides, over the models both sides
-/// have rows for.
-pub const BothSides = struct {
-    /// Host microseconds per pass of one lane, at the thread count asked for.
-    host: f64,
-    /// Card microseconds per pass of the whole batch beyond the fixed cost of the round trip.
-    card_kernels: f64,
-    /// Models priced. The others stay on the host either way and are left out of both sums.
-    priced: u32,
-};
-
-/// One refactor with both solves on each side, and the price of moving a pivot epoch.
-pub const FactorCosts = struct {
-    /// Host microseconds on one thread.
-    host: f64,
-    /// Microseconds of one card call.
-    card: f64,
-    /// Microseconds paid once per pivot epoch that moves.
-    build: f64,
-};
-
-/// A lane family's whole batch on each side, from measured lane rows.
-pub const LanePrice = struct {
-    card_seconds: f64,
-    host_seconds: f64,
-    /// The part of the card path that runs on the host, where the rows carry it.
-    host_part_seconds: ?f64,
-};
-
-/// One evaluation pass of one lane's instances of `model` on `card`, the
-/// round trip included, and what it rests on; `covers` says whether it is
-/// the whole pass or a floor under it. Null where the card has no row of
-/// this very kernel: no other row stands in on a card.
-pub const CardPrice = struct { microseconds: f64, basis: Basis, covers: machine.Coverage };
 
 /// The outputs a model whose features do not count them is taken to stage: a transistor kernel's.
 const uncounted_outputs = 20;
@@ -145,18 +101,6 @@ pub fn modelPrice(host: *const Host, model: *const ModelCount) ModelPrice {
     const each = if (model.in_lanes) default_nanoseconds_per_output.in_lanes else default_nanoseconds_per_output.alone;
     const outputs: f64 = @floatFromInt(if (model.outputs == 0) uncounted_outputs else model.outputs);
     return .{ .microseconds = toFloat(model.instances) * outputs * each * 1e-3, .basis = .class_default, .scaling = scaling };
-}
-
-/// The price of `instances` of `model`, instances times lanes, on `card`.
-/// Asserts that there is an instance.
-pub fn cardModelPrice(card: *const Card, model: *const ModelCount, instances: u64) ?CardPrice {
-    assert(instances >= 1);
-    const rows = cardModel(card, model.kernel) orelse return null;
-    if (rows.evaluate.len == 0) return null;
-    if (interpolate(rows.evaluate, instances)) |time| return .{ .microseconds = time, .basis = .measured, .covers = rows.covers };
-    // A launch costs the same however few the instances, so below the rows the smallest stands.
-    const time = if (instances < rows.evaluate[0].size) rows.evaluate[0].microseconds else inProportion(rows.evaluate, instances);
-    return .{ .microseconds = time, .basis = .nearest_row, .covers = rows.covers };
 }
 
 /// The time at `size` on the line between the two rows that bracket it, or
@@ -285,135 +229,10 @@ pub fn modelWidth(host: *const Host, model: *const ModelCount) ?exec.Width {
     return if (rows.width) |known| known.value else null;
 }
 
-/// One evaluation pass on the host (one lane, `threads` threads) and on
-/// `card` (the whole batch of `lanes` lanes), summed over the models both
-/// sides have rows for. Null when `card` has no fixed-cost row or no model
-/// is priced on both sides.
-pub fn evaluateBothSides(host: *const Host, card: *const Card, features: *const Features, threads: u32, lanes: u32) ?BothSides {
-    assert(lanes >= 1);
-    const fixed = (card.evaluate_fixed_microseconds orelse return null).value;
-    var sides: BothSides = .{ .host = 0, .card_kernels = 0, .priced = 0 };
-    for (features.models) |model| {
-        const host_rows = hostModel(host, model.kernel) orelse continue;
-        const on_host = interpolate(host_rows.evaluate, model.instances) orelse continue;
-        const priced = cardModelPrice(card, &model, @as(u64, model.instances) * lanes) orelse continue;
-        // Only a whole pass, measured at this size, may move work.
-        if (priced.basis != .measured or priced.covers != .pass) continue;
-        const on_card = priced.microseconds;
-        sides.host += on_host / threadGain(host_rows.scaling, threads);
-        sides.card_kernels += @max(0, on_card - fixed);
-        sides.priced += 1;
-    }
-    if (sides.priced == 0) return null;
-    assert(sides.priced <= features.models.len);
-    return sides;
-}
-
-/// The costs of this problem's factor on `card` and on its host, on the
-/// line through the two factor rows nearest its thickness (pairs per
-/// unknown, by ratio; the earlier row wins a tie). Null with fewer than two
-/// rows, two rows of one size, or a factor outside the two rows' sizes.
-pub fn factorCosts(card: *const Card, features: *const Features) ?FactorCosts {
-    if (features.factor_pairs == 0) return null;
-    const wanted = features.pairsPerUnknown();
-    var nearest: [2]?*const machine.FactorRow = .{ null, null };
-    var distance: [2]f64 = .{ std.math.inf(f64), std.math.inf(f64) };
-    for (card.factors) |*row| {
-        const thickness = @as(f64, @floatFromInt(row.pairs)) / @as(f64, @floatFromInt(row.unknowns));
-        const far = if (thickness > wanted) thickness / wanted else wanted / thickness;
-        assert(far >= 1);
-        if (far < distance[0]) {
-            nearest[1] = nearest[0];
-            distance[1] = distance[0];
-            nearest[0] = row;
-            distance[0] = far;
-        } else if (far < distance[1]) {
-            nearest[1] = row;
-            distance[1] = far;
-        }
-    }
-    const first = nearest[0] orelse return null;
-    const second = nearest[1] orelse return null;
-    if (first.pairs == second.pairs) return null;
-    if (features.factor_pairs < @min(first.pairs, second.pairs)) return null;
-    if (features.factor_pairs > @max(first.pairs, second.pairs)) return null;
-    const along = (toFloat(features.factor_pairs) - toFloat(first.pairs)) / (toFloat(second.pairs) - toFloat(first.pairs));
-    assert(along >= 0);
-    assert(along <= 1);
-    return .{
-        .host = first.host_microseconds + along * (second.host_microseconds - first.host_microseconds),
-        .card = first.card_microseconds + along * (second.card_microseconds - first.card_microseconds),
-        .build = first.build_microseconds + along * (second.build_microseconds - first.build_microseconds),
-    };
-}
-
-/// Microseconds of one batched refactor of `lanes` lanes on `card`: the
-/// larger of the single-call time and the bytes the lanes move,
-/// `lanes x pairs x price of one pair-lane`. Below the knee where the two
-/// meet, more lanes are free; past it they cost in proportion. The
-/// single-call time is the factor rows' card time, or, without them, the
-/// chain: critical-path depth times the latency of one dependent step.
-/// Null when the card has neither, or no pair-lane row for this build's
-/// kernel form.
-pub fn cardFactor(card: *const Card, features: *const Features, lanes: u32) ?f64 {
-    assert(lanes >= 1);
-    const single_call = if (factorCosts(card, features)) |costs|
-        costs.card
-    else if (card.chain_step_microseconds) |step|
-        toFloat(features.critical_path_depth) * step.value
-    else
-        return null;
-    const pair = for (card.pair_lanes) |row| {
-        if (row.form == factor_kernel_form) break row;
-    } else return null;
-    const by_bytes = toFloat(lanes) * toFloat(features.factor_pairs) * pair.picoseconds * 1e-6;
-    assert(by_bytes >= 0);
-    return @max(single_call, by_bytes);
-}
-
-/// The whole batch of `lanes` lanes of `family` on each side, on the line
-/// between the two measured lane rows that bracket `lanes`. Null when the
-/// family has no row on `card` or `lanes` lies outside its rows.
-pub fn lanePrice(card: *const Card, family: Family, lanes: u32) ?LanePrice {
-    var lower: ?*const machine.LaneRow = null;
-    for (card.lanes) |*upper| {
-        if (upper.family != family) continue;
-        defer lower = upper;
-        if (lanes > upper.lanes) continue;
-        if (lanes == upper.lanes) return .{
-            .card_seconds = upper.card_seconds,
-            .host_seconds = upper.host_seconds,
-            .host_part_seconds = upper.host_part_seconds,
-        };
-        const below = lower orelse return null;
-        assert(below.lanes < lanes);
-        assert(lanes < upper.lanes);
-        const along = toFloat(lanes - below.lanes) / toFloat(upper.lanes - below.lanes);
-        const host_part: ?f64 = if (below.host_part_seconds) |low| (if (upper.host_part_seconds) |high| low + along * (high - low) else null) else null;
-        return .{
-            .card_seconds = below.card_seconds + along * (upper.card_seconds - below.card_seconds),
-            .host_seconds = below.host_seconds + along * (upper.host_seconds - below.host_seconds),
-            .host_part_seconds = host_part,
-        };
-    }
-    return null;
-}
-
-/// Microseconds to move `bytes` over a pinned bus of `gigabytes_per_second`.
-pub fn busMicroseconds(bytes: u64, gigabytes_per_second: f64) f64 {
-    assert(gigabytes_per_second > 0);
-    return @as(f64, @floatFromInt(bytes)) / (gigabytes_per_second * 1e3);
-}
-
 // ---- private ----
 
 fn hostModel(host: *const Host, kernel: []const u8) ?*const machine.HostModel {
     for (host.models) |*model| if (std.mem.eql(u8, model.kernel, kernel)) return model;
-    return null;
-}
-
-fn cardModel(card: *const Card, kernel: []const u8) ?*const machine.CardModel {
-    for (card.models) |*model| if (std.mem.eql(u8, model.kernel, kernel)) return model;
     return null;
 }
 
@@ -608,23 +427,6 @@ test modelPrice {
     try std.testing.expectEqual(Basis.model_row, evaluateBasis(&host_fixture, &mixed));
 }
 
-test cardModelPrice {
-    // Oracle: the fixture's card rows, and by hand past them. A floor under a pass and a
-    // price outside the rows are prices, and move nothing.
-    const heavy = &features_fixture.models[0];
-    const rows = card_fixture.models[0].evaluate;
-    const first = cardModelPrice(&card_fixture, heavy, rows[0].size).?;
-    try std.testing.expectEqual(CardPrice{ .microseconds = rows[0].microseconds, .basis = .measured, .covers = .pass }, first);
-    const last = rows[rows.len - 1];
-    const past = cardModelPrice(&card_fixture, heavy, 2 * last.size).?;
-    try std.testing.expectEqual(CardPrice{ .microseconds = 2 * last.microseconds, .basis = .nearest_row, .covers = .pass }, past);
-    try std.testing.expectEqual(@as(?CardPrice, null), cardModelPrice(&card_fixture, &.{ .kernel = "heavy_shape", .instances = 1, .model = "heavy" }, 1));
-    try std.testing.expect(evaluateBothSides(&host_fixture, &card_fixture, &features_fixture, 1, 1).?.priced > 0);
-    var floor = card_fixture;
-    floor.models = &.{.{ .kernel = "heavy", .covers = .kernel, .evaluate = card_fixture.models[0].evaluate }};
-    try std.testing.expectEqual(@as(?BothSides, null), evaluateBothSides(&host_fixture, &floor, &features_fixture, 1, 1));
-}
-
 test bindingModel {
     // Oracle: by hand. The heavy model's 70.4 us are more than the cheap one's 2; a kernel
     // without a row binds at its model's price, and takes no width from that model's row.
@@ -639,104 +441,3 @@ test bindingModel {
     try std.testing.expectEqual(@as(?*const ModelCount, null), bindingModel(&host_fixture, &shaped));
 }
 
-const card_fixture: Card = .{
-    .name = "fixture card",
-    .backend = .cuda,
-    .evaluate_fixed_microseconds = .{ .value = 40, .evidence = .measured },
-    .chain_step_microseconds = .{ .value = 0.5, .evidence = .measured },
-    .pair_lanes = &.{.{ .form = .bytes_24, .picoseconds = 10, .evidence = .measured_on_card }},
-    .models = &.{.{ .kernel = "heavy", .evaluate = &.{
-        .{ .size = 1024, .microseconds = 56, .evidence = .measured },
-        .{ .size = 16384, .microseconds = 176, .evidence = .measured },
-    } }},
-    .factors = &.{
-        .{ .unknowns = 10_000, .pairs = 40_000_000, .host_microseconds = 200_000, .card_microseconds = 15_100, .build_microseconds = 480_000, .evidence = .espice_measured },
-        .{ .unknowns = 20_000, .pairs = 80_000_000, .host_microseconds = 400_000, .card_microseconds = 30_200, .build_microseconds = 960_000, .evidence = .espice_measured },
-        .{ .unknowns = 10_000, .pairs = 1_000_000, .host_microseconds = 5_000, .card_microseconds = 1_500, .build_microseconds = 12_000, .evidence = .espice_measured },
-        .{ .unknowns = 20_000, .pairs = 2_000_000, .host_microseconds = 10_000, .card_microseconds = 3_000, .build_microseconds = 24_000, .evidence = .espice_measured },
-    },
-    .lanes = &.{
-        .{ .family = .transient, .lanes = 1024, .card_seconds = 3.4, .host_seconds = 1.8, .evidence = .espice_measured },
-        .{ .family = .transient, .lanes = 8192, .card_seconds = 9.5, .host_seconds = 14.6, .host_part_seconds = 2.4, .evidence = .espice_measured },
-    },
-};
-
-test evaluateBothSides {
-    // Oracle: hand arithmetic. Only the heavy model has rows on both sides: 70.4 us on the
-    // host, 56 - 40 = 16 us of kernel on the card. At four lanes the card evaluates 4,096
-    // instances: 56 + 120 * 3072 / 15360 = 80 us, 40 beyond the fixed cost.
-    const single = evaluateBothSides(&host_fixture, &card_fixture, &features_fixture, 1, 1).?;
-    try std.testing.expectApproxEqRel(@as(f64, 70.4), single.host, 1e-12);
-    try std.testing.expectApproxEqRel(@as(f64, 16), single.card_kernels, 1e-12);
-    try std.testing.expectEqual(@as(u32, 1), single.priced);
-    const laned = evaluateBothSides(&host_fixture, &card_fixture, &features_fixture, 1, 4).?;
-    try std.testing.expectApproxEqRel(@as(f64, 40), laned.card_kernels, 1e-12);
-
-    var cheap_only = features_fixture;
-    cheap_only.models = features_fixture.models[1..];
-    try std.testing.expectEqual(@as(?BothSides, null), evaluateBothSides(&host_fixture, &card_fixture, &cheap_only, 1, 1));
-    var no_fixed = card_fixture;
-    no_fixed.evaluate_fixed_microseconds = null;
-    try std.testing.expectEqual(@as(?BothSides, null), evaluateBothSides(&host_fixture, &no_fixed, &features_fixture, 1, 1));
-}
-
-test factorCosts {
-    // Oracle: ESpice's hand-built rows (`lu_price.zig`, `rows_fixture`) and its hand
-    // arithmetic: halfway between the two rows of thickness 4,000 (15,000 unknowns, 60M
-    // pairs) the host costs 300,000 us on one thread, the card 22,650 and the build 720,000.
-    var thick = features_fixture;
-    thick.unknowns = 15_000;
-    thick.factor_pairs = 60_000_000;
-    const costs = factorCosts(&card_fixture, &thick).?;
-    try std.testing.expectApproxEqRel(@as(f64, 300_000), costs.host, 1e-12);
-    try std.testing.expectApproxEqRel(@as(f64, 22_650), costs.card, 1e-12);
-    try std.testing.expectApproxEqRel(@as(f64, 720_000), costs.build, 1e-12);
-
-    // The thin class is priced by its own two rows, not by the thick ones.
-    var thin = features_fixture;
-    thin.unknowns = 10_000;
-    thin.factor_pairs = 1_000_000;
-    try std.testing.expectApproxEqRel(@as(f64, 1_500), factorCosts(&card_fixture, &thin).?.card, 1e-12);
-
-    // Past the larger row of its class there is no price, nor with one row, nor with none.
-    thick.factor_pairs = 80_000_001;
-    try std.testing.expectEqual(@as(?FactorCosts, null), factorCosts(&card_fixture, &thick));
-    var one_row = card_fixture;
-    one_row.factors = card_fixture.factors[0..1];
-    thick.factor_pairs = 40_000_000;
-    try std.testing.expectEqual(@as(?FactorCosts, null), factorCosts(&one_row, &thick));
-    one_row.factors = &.{};
-    try std.testing.expectEqual(@as(?FactorCosts, null), factorCosts(&one_row, &thick));
-}
-
-test "cardFactor is flat up to the free lanes and proportional past them" {
-    // Oracle: the brief's rule, free lanes = single-call time / (F x price), by hand. With
-    // no factor row in range the single call is the chain: 300 steps of 0.5 us = 150 us.
-    // One lane moves 200,000 pairs at 10 ps = 2 us, so 75 lanes are free.
-    try std.testing.expectApproxEqRel(@as(f64, 150), cardFactor(&card_fixture, &features_fixture, 1).?, 1e-12);
-    try std.testing.expectApproxEqRel(@as(f64, 150), cardFactor(&card_fixture, &features_fixture, 75).?, 1e-12);
-    try std.testing.expectApproxEqRel(@as(f64, 152), cardFactor(&card_fixture, &features_fixture, 76).?, 1e-12);
-    try std.testing.expectApproxEqRel(@as(f64, 2_000), cardFactor(&card_fixture, &features_fixture, 1_000).?, 1e-12);
-
-    var no_pair_row = card_fixture;
-    no_pair_row.pair_lanes = &.{.{ .form = .bytes_8, .picoseconds = 3, .evidence = .espice_model }};
-    try std.testing.expectEqual(@as(?f64, null), cardFactor(&no_pair_row, &features_fixture, 8));
-    var no_single_call = card_fixture;
-    no_single_call.chain_step_microseconds = null;
-    try std.testing.expectEqual(@as(?f64, null), cardFactor(&no_single_call, &features_fixture, 8));
-}
-
-test lanePrice {
-    // Oracle: hand arithmetic on the two transient rows. Halfway (4,608 lanes) the card
-    // path is 6.45 s and the host path 8.2 s; the host part is known at one row only.
-    const at_row = lanePrice(&card_fixture, .transient, 8192).?;
-    try std.testing.expectEqual(@as(f64, 9.5), at_row.card_seconds);
-    try std.testing.expectEqual(@as(?f64, 2.4), at_row.host_part_seconds);
-    const halfway = lanePrice(&card_fixture, .transient, 4608).?;
-    try std.testing.expectApproxEqRel(@as(f64, 6.45), halfway.card_seconds, 1e-12);
-    try std.testing.expectApproxEqRel(@as(f64, 8.2), halfway.host_seconds, 1e-12);
-    try std.testing.expectEqual(@as(?f64, null), halfway.host_part_seconds);
-    try std.testing.expectEqual(@as(?LanePrice, null), lanePrice(&card_fixture, .transient, 1023));
-    try std.testing.expectEqual(@as(?LanePrice, null), lanePrice(&card_fixture, .transient, 8193));
-    try std.testing.expectEqual(@as(?LanePrice, null), lanePrice(&card_fixture, .frequency, 4096));
-}

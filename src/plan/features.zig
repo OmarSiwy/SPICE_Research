@@ -193,11 +193,6 @@ pub const Features = struct {
 
     /// One entry per device batch, in any order.
     models: []const ModelCount = &.{},
-    /// Bytes that cross the bus per evaluation pass when device evaluation
-    /// runs on a card and the factor stays on the host.
-    transfer_bytes: u64 = 0,
-    /// Bytes one lane holds on a card: its planes and its factor values.
-    device_bytes_per_lane: u64 = 0,
 
     /// g: iterations a preconditioned Krylov solve is expected to take.
     krylov_iterations: ?u32 = null,

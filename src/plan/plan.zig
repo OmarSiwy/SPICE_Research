@@ -100,7 +100,7 @@ pub const Placement = struct {
     ordering: Ordering,
     /// Where device evaluation runs. For a lane batch this is where the whole batch runs.
     evaluate: exec.Backend,
-    /// Where the sparse factor and its solves run, once `factor_buy_after` refactors have passed.
+    /// Where the sparse factor and its solves run.
     factor: exec.Backend,
     solve_form: SolveForm,
     /// The float type of a preconditioner's factor; `.double` when the linear solver has none.
@@ -125,10 +125,6 @@ pub const Placement = struct {
     /// The card of the machine file that `evaluate` and `factor` name, as an
     /// index into `Machine.cards`; null when both are the CPU.
     card: ?u8,
-    /// Refactors of one pivot epoch that run on the host before the epoch
-    /// moves to `factor`: the rent paid before buying. 0 when `factor` is
-    /// the CPU, when it was pinned, or when a lane batch runs whole on a card.
-    factor_buy_after: u32,
 };
 
 /// One choice of a plan: a field of `Combination` or of `Placement`, by the
@@ -184,26 +180,10 @@ pub const Reason = enum(u8) {
     hint_linear,
     /// The machine file lists no card.
     no_card,
-    /// The card has not passed the bitwise oracle of this core's kernels.
-    oracle_not_passed,
-    /// No device model has enough instances per launch to beat one host core.
-    no_batch_dimension,
-    /// The batch does not fit the card's memory.
-    exceeds_device_memory,
     /// A row the price needs is missing from the machine file, or the problem lies outside the rows' range.
     rows_absent,
-    /// The work that stays on the host caps the gain below the margin, whatever the card.
-    host_ceiling,
-    /// The card does not repay its launches, its transfers and the driver start by the margin.
-    host_cheaper,
-    /// The card repays its launches, its transfers and the driver start by the margin.
-    card_cheaper,
-    /// The pivot epoch moves to the card once the rent paid on the host reaches the margin times the price of moving.
-    rent_or_buy,
     /// A lane batch goes whole to one side.
     whole_batch,
-    /// Enough right-hand sides share the factor on a card.
-    right_hand_sides,
     /// The scaled condition number keeps a single-precision preconditioner's error below one.
     condition_guard,
     /// Each point of a sweep starts from the one before it, as ngspice's sweep does.
@@ -240,16 +220,8 @@ pub const Reason = enum(u8) {
             .replay_not_judged => "replay was not judged with the method, grid, crossings, window or model state here",
             .hint_linear => "the circuit is hinted linear",
             .no_card => "the machine file lists no card",
-            .oracle_not_passed => "the card has not passed the bitwise oracle",
-            .no_batch_dimension => "no model has enough instances per launch",
-            .exceeds_device_memory => "the batch does not fit the card's memory",
             .rows_absent => "the machine file has no rows that price this",
-            .host_ceiling => "the work that stays on the host caps the gain below the margin",
-            .host_cheaper => "the card does not repay its fixed costs by the margin",
-            .card_cheaper => "the card repays its fixed costs by the margin",
-            .rent_or_buy => "the epoch moves once the rent paid reaches the margin times the price",
             .whole_batch => "a lane batch goes whole to one side",
-            .right_hand_sides => "enough right-hand sides share the factor",
             .condition_guard => "the scaled condition number admits single precision",
             .previous_point => "each point starts from the one before, as ngspice's sweep",
             .rows_alike => "the thin factor's rows repeat enough to run in lanes",
@@ -372,9 +344,6 @@ pub const Plan = struct {
             if (field == .evaluate or field == .factor) if (plan.where.card) |card| if (value != .cpu) {
                 column += try printCounted(writer, " card {d}", .{card});
             };
-            if (field == .factor and plan.where.factor_buy_after > 0) {
-                column += try printCounted(writer, " after {d}", .{plan.where.factor_buy_after});
-            }
             try writer.splatByteAll(' ', value_width -| column);
             try writer.print(" {s:<10} {s}\n", .{ @tagName(plan.classOf(field)), plan.reasonOf(field).text() });
         }
@@ -403,7 +372,7 @@ comptime {
         assert(@hasField(Combination, @tagName(field)) != @hasField(Placement, @tagName(field)));
         assert(@hasField(Overrides, @tagName(field)));
     }
-    assert(@typeInfo(Combination).@"struct".field_names.len + @typeInfo(Placement).@"struct".field_names.len == field_count + 2);
+    assert(@typeInfo(Combination).@"struct".field_names.len + @typeInfo(Placement).@"struct".field_names.len == field_count + 1);
     assert(@typeInfo(Overrides).@"struct".field_names.len == field_count);
 }
 
@@ -444,8 +413,8 @@ test "Plan.print writes one line per choice and one per priced region" {
         \\sweep          none                         exact      the reference path
         \\unknowns       whole                        exact      the reference path
         \\ordering       minimum_degree               exact      the reference path
-        \\evaluate       cuda card 0                  exact      the card repays its fixed costs by the margin
-        \\factor         cuda card 0 after 45         exact      the epoch moves once the rent paid reaches the margin times the price
+        \\evaluate       cuda card 0                  exact      pinned by the caller
+        \\factor         cuda card 0                  exact      pinned by the caller
         \\solve_form     replay                       exact      the reference path
         \\preconditioner double                       exact      the reference path
         \\lane_width     w4                           exact      the reference path
@@ -456,7 +425,7 @@ test "Plan.print writes one line per choice and one per priced region" {
         \\estimate factor           1.250 ms
         \\
     , text.written());
-    try std.testing.expectEqual(Reason.rent_or_buy, plan.reasonOf(.factor));
+    try std.testing.expectEqual(Reason.pinned, plan.reasonOf(.factor));
     try std.testing.expectEqual(@as(?f64, null), plan.estimate(.solve));
 }
 
@@ -500,7 +469,7 @@ test "a transient nobody counted for wakes at most eight workers, another analys
     try std.testing.expectEqual(16, plan.workers(16));
 }
 
-/// A plan with a card, a rent-or-buy factor and two priced regions.
+/// A plan pinned to a card, with two priced regions.
 fn samplePlan() Plan {
     var plan: Plan = .{
         .what = .{
@@ -525,15 +494,14 @@ fn samplePlan() Plan {
             .threads = 8,
             .window = 1,
             .card = 0,
-            .factor_buy_after = 45,
         },
         .evaluate_basis = .measured,
         .classes = @splat(.exact),
         .reasons = @splat(.incumbent),
         .estimate_nanoseconds = @splat(null),
     };
-    plan.reasons[@backingInt(Field.evaluate)] = .card_cheaper;
-    plan.reasons[@backingInt(Field.factor)] = .rent_or_buy;
+    plan.reasons[@backingInt(Field.evaluate)] = .pinned;
+    plan.reasons[@backingInt(Field.factor)] = .pinned;
     plan.reasons[@backingInt(Field.steady)] = .not_applicable;
     plan.estimate_nanoseconds[@backingInt(probe.Region.evaluate)] = 2.5e9;
     plan.estimate_nanoseconds[@backingInt(probe.Region.factor)] = 1_250_000;

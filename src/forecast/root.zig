@@ -10,7 +10,7 @@
 //! - rounds (`rounds.zig`): `Range`, `Kind`, `Span`, `Extent`, `Habits`, `Rounds`, `leastSteps`, `least`, `inWindow`
 //! - the machine's stage rows (`stages.zig`): `Stages`, `Row`, `Wire`, `RatioRow`, `Evaluation`, `Count`,
 //!   `Basis`, `Price`, `run_regions`, `countOf`, `sizeOf`, `wiresOf`
-//! - the forecast (`forecast.zig`): `Asked`, `Term`, `Forecast`, `RegionSet`, `of`, `cardMeasured`
+//! - the forecast (`forecast.zig`): `Asked`, `Term`, `Forecast`, `RegionSet`, `of`
 
 const rounds = @import("rounds.zig");
 const stages = @import("stages.zig");
@@ -47,7 +47,6 @@ pub const Term = forecast.Term;
 pub const Forecast = forecast.Forecast;
 pub const RegionSet = forecast.RegionSet;
 pub const of = forecast.of;
-pub const cardMeasured = forecast.cardMeasured;
 
 // ---- tests ----
 

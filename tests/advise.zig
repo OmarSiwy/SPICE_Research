@@ -200,29 +200,18 @@ test "a card this build cannot run on, or nobody measured, is shown and never pi
     defer arena.deinit();
     var circuit = try chain(2);
     defer circuit.deinit();
-    const host_only = try calibrationOf(arena.allocator(), &circuit, &.{});
-    for ([_]struct { plan.machine.Evidence, advise.Standing }{ .{ .measured, .not_built }, .{ .published, .not_measured } }) |case| {
-        const models = try arena.allocator().alloc(plan.machine.CardModel, host_only.machine.host.models.len);
-        for (host_only.machine.host.models, models) |host_model, *model| model.* = .{ .kernel = host_model.kernel, .evaluate = &.{
-            .{ .size = 1, .microseconds = 0.002, .evidence = .measured },
-            .{ .size = 1000, .microseconds = 0.003, .evidence = .measured },
-        } };
-        const constant: plan.machine.Known(f64) = .{ .value = 0.001, .evidence = case[0] };
+    {
         const calibration = try calibrationOf(arena.allocator(), &circuit, &.{.{
             .name = "fixture card",
             .backend = .cuda,
             .oracle_passed = true,
             .memory_bytes = .{ .value = 1 << 34, .evidence = .published },
-            .driver_start_milliseconds = constant,
-            .evaluate_fixed_microseconds = constant,
-            .bus_gigabytes_per_second = constant,
-            .models = models,
         }});
         const answer = try advise.ask(gpa, arena.allocator(), testing.io, operatingPoint(&circuit, &calibration.machine), .{ .calibration = &calibration, .hardware = hardware });
         try testing.expectEqual(exec.Backend.cpu, answer.pick().?.backend);
         const last = answer.options[answer.options.len - 1];
         try testing.expectEqual(exec.Backend.cuda, last.backend);
-        try testing.expectEqual(case[1], last.standing);
+        try testing.expectEqual(advise.Standing.not_built, last.standing);
     }
 }
 

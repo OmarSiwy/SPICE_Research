@@ -18,7 +18,6 @@
 //!     - `pub fn pricedStages(forecast: *const Forecast, steps: u64, iterations: u64) [stages_file.run_regions.len]f64`
 //! - `pub const RegionSet`: a set of stages.
 //! - `pub fn of(asked: Asked) Forecast`
-//! - `pub fn cardMeasured(card: *const Card, features: *const Features) bool`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -147,32 +146,7 @@ pub fn of(asked: Asked) Forecast {
     return forecast;
 }
 
-/// Whether every row that prices this circuit's evaluation on `card` was
-/// measured on a card, over the whole pass, the fixed costs included. A card that is not
-/// measured never wins a pick, whatever its estimate (docs/DECISIONS.md FC6).
-pub fn cardMeasured(card: *const Card, features: *const Features) bool {
-    for ([_]?plan.machine.Known(f64){ card.evaluate_fixed_microseconds, card.driver_start_milliseconds, card.bus_gigabytes_per_second }) |known| {
-        if (!byMeasurement((known orelse return false).evidence)) return false;
-    }
-    for (features.models) |*model| {
-        // A price of the kernel alone is a least time, and one from another size is stretched.
-        const price = plan.cost.cardModelPrice(card, model, model.instances) orelse return false;
-        if (price.covers != .pass or price.basis != .measured) return false;
-        for (card.models) |row| if (std.mem.eql(u8, row.kernel, model.kernel)) {
-            for (row.evaluate) |time| if (!byMeasurement(time.evidence)) return false;
-        };
-    }
-    return true;
-}
-
 // ---- private ----
-
-fn byMeasurement(evidence: plan.machine.Evidence) bool {
-    return switch (evidence) {
-        .measured, .measured_on_card => true,
-        .espice_measured, .espice_model, .published, .argued => false,
-    };
-}
 
 /// A transient whose steps are iterated a window at a time: in each round a
 /// worker evaluates, assembles, factors and solves the steps it owns, at one
@@ -275,21 +249,14 @@ fn underOrdering(asked: Asked) Features {
 }
 
 /// The device evaluation: on the host the bare pass of the machine file
-/// times what a run of this kind makes of it; on a card the planner's own
-/// estimate of the pass, its launch and its transfer.
+/// times what a run of this kind makes of it; no row prices a card's.
 fn evaluationOf(asked: Asked) ?Price {
     const features = asked.features;
     if (features.models.len == 0) return .{ .nanoseconds = 0, .basis = .measured };
-    if (asked.plan.where.evaluate == .cpu) {
-        const bare = plan.cost.hostEvaluate(&asked.machine.host, features, 1);
-        const ratio = asked.stages.evaluationRatio(asked.extent, asked.threads, stages_file.sizeOf(.evaluate, features)) orelse return null;
-        return .{ .nanoseconds = bare * 1e3 * ratio, .basis = basisOf(plan.cost.evaluateBasis(&asked.machine.host, features)) };
-    }
-    const passes: f64 = @floatFromInt(@max(features.passes(), 1));
-    var sum = asked.plan.estimate(.evaluate) orelse return null;
-    for ([_]Region{ .launch_sync, .transfer }) |region| sum += asked.plan.estimate(region) orelse return null;
-    const card = &asked.machine.cards[asked.plan.where.card.?];
-    return .{ .nanoseconds = sum / passes, .basis = if (cardMeasured(card, features)) .measured else .assumed };
+    if (asked.plan.where.evaluate != .cpu) return null;
+    const bare = plan.cost.hostEvaluate(&asked.machine.host, features, 1);
+    const ratio = asked.stages.evaluationRatio(asked.extent, asked.threads, stages_file.sizeOf(.evaluate, features)) orelse return null;
+    return .{ .nanoseconds = bare * 1e3 * ratio, .basis = basisOf(plan.cost.evaluateBasis(&asked.machine.host, features)) };
 }
 
 // ---- tests ----
@@ -455,28 +422,4 @@ test "a window's time is a model of its rounds on the workers that own its steps
     // Another machine's pace says nothing of a window, nor does the loop's.
     asked.pace = .{ .ratio = .exactly(9), .runs = 5 };
     try testing.expectApproxEqRel(@as(f64, 4004.7e-6), of(asked).seconds.middle, 1e-4);
-}
-
-test "a card is measured only when every row it is priced by was" {
-    // Oracle: a table of hand-made cards: one published constant, one absent model, one modelled row.
-    const fixed: plan.machine.Known(f64) = .{ .value = 40, .evidence = .measured };
-    var card: Card = .{
-        .name = "fixture card",
-        .backend = .cuda,
-        .evaluate_fixed_microseconds = fixed,
-        .driver_start_milliseconds = fixed,
-        .bus_gigabytes_per_second = fixed,
-        .models = &.{.{ .kernel = "device", .evaluate = &.{timeRow(100, 50)} }},
-    };
-    try testing.expect(cardMeasured(&card, &features_fixture));
-    card.bus_gigabytes_per_second = .{ .value = 25, .evidence = .published };
-    try testing.expect(!cardMeasured(&card, &features_fixture));
-    card.bus_gigabytes_per_second = fixed;
-    card.models = &.{.{ .kernel = "device", .evaluate = &.{.{ .size = 100, .microseconds = 50, .evidence = .espice_model }} }};
-    try testing.expect(!cardMeasured(&card, &features_fixture));
-    // A row of the kernel alone is a floor under the pass, never its price.
-    card.models = &.{.{ .kernel = "device", .covers = .kernel, .evaluate = &.{timeRow(100, 50)} }};
-    try testing.expect(!cardMeasured(&card, &features_fixture));
-    card.models = &.{};
-    try testing.expect(!cardMeasured(&card, &features_fixture));
 }

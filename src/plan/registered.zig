@@ -80,8 +80,6 @@ pub const Item = enum(u8) {
     /// Y5c with mx-incomplete). Tolerance. Admitted by a transient whose
     /// exact factor costs more than the directions that replace it.
     held_factor,
-    /// H1, the host-ceiling gate: a rule of the planner itself. Exact. Always admitted.
-    host_ceiling_gate,
     /// `ce-budget`: a transistor keeps its linear model while its terminals
     /// stay inside a budget. Tolerance. Admitted by a transient of enough
     /// transistors that can replay and that asks for nothing replay was not judged with (`Features.replay_bar`).
@@ -90,7 +88,7 @@ pub const Item = enum(u8) {
     /// The class this item is registered under.
     pub fn class(item: Item) Class {
         return switch (item) {
-            .nested_dissection, .bit_equal_bypass, .host_ceiling_gate => .exact,
+            .nested_dissection, .bit_equal_bypass => .exact,
             .torn_krylov, .held_factor, .replay_budget => .tolerance,
             .wave_order_start => .mode,
             .adjoint_sampled_noise, .warped_envelope => .analysis,
@@ -111,7 +109,6 @@ pub const Item = enum(u8) {
             .replay_budget => features.family == .transient and features.replay_bar == .none and judgedForReplay(features),
             .wave_order_start => features.family == .operating_point and dearEvaluation(features),
             .warped_envelope => features.family == .transient and features.hints.oscillatory,
-            .host_ceiling_gate => true,
         };
     }
 };
@@ -248,7 +245,6 @@ test "Item.class is the class the brief registers each item under" {
         .{ .wave_order_start, .mode },
         .{ .warped_envelope, .analysis },
         .{ .held_factor, .tolerance },
-        .{ .host_ceiling_gate, .exact },
     };
     for (expected) |pair| try std.testing.expectEqual(pair[1], pair[0].class());
     try std.testing.expectEqual(expected.len, @typeInfo(Item).@"enum".field_names.len);
@@ -312,7 +308,6 @@ test "Item.admits follows the features each item is registered for" {
         .{ .features = cheap, .item = .wave_order_start, .expected = false },
         .{ .features = dear, .item = .wave_order_start, .expected = true },
         .{ .features = mixed, .item = .wave_order_start, .expected = false },
-        .{ .features = mixed, .item = .host_ceiling_gate, .expected = true },
     };
     for (cases) |case| try std.testing.expectEqual(case.expected, case.item.admits(&case.features));
 }

@@ -10,11 +10,7 @@
 //! placement. A wrong price therefore costs time and never changes which
 //! combination runs.
 //!
-//! The gates of a card, in order: the card passed the bitwise oracle; a
-//! batch dimension exists; the batch fits the card's memory; the rows that
-//! price the path exist; the work left on the host does not cap the gain
-//! below the margin; the card repays its launches, transfers and driver
-//! start by the margin.
+//! Nothing prices work on a card: only a pin places it there.
 //! Cites: build brief 4.9 and decisions 6.1, 6.3 and 6.12; ESpice
 //! `docs/perf_research/08-placement.md` (Rule 1, the cost model, rent or
 //! buy), `src/analysis/price.zig` and `lu_price.zig` on `development`;
@@ -43,7 +39,6 @@ const factoring = @import("factoring.zig");
 const Choice = factoring.Choice;
 const Machine = machine_file.Machine;
 const Host = machine_file.Host;
-const Card = machine_file.Card;
 const SolveFormRow = machine_file.SolveFormRow;
 const Features = describing.Features;
 const ModelCount = describing.ModelCount;
@@ -90,10 +85,6 @@ const window_instances_min = 100;
 /// loop on the same team at 16 real cores on four of eight busy cases. Not
 /// yet run (docs/DECISIONS.md TW9); the pin runs it whatever this says.
 const window_proven = false;
-
-/// Whether a card takes a part of the query, and how much host time that
-/// saves beyond the margin, in microseconds.
-const Verdict = struct { wins: bool, reason: Reason, saving: f64 = 0 };
 
 /// Plans one query, or one lane batch as a whole.
 /// Returns an error for a pin the plan cannot honour; `refusal` names it.
@@ -173,7 +164,6 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
     const on_a_card = plan.where.evaluate != .cpu or plan.where.factor != .cpu;
     if (on_a_card) assert(plan.where.card != null);
     if (!on_a_card) assert(plan.where.card == null);
-    if (plan.where.factor == .cpu) assert(plan.where.factor_buy_after == 0);
     if (plan.what.linear != .torn_krylov) assert(plan.where.preconditioner == .double);
 }
 
@@ -263,7 +253,6 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     const host = &machine.host;
     var located: Decided(planning.Placement) = undefined;
     located.values.card = null;
-    located.values.factor_buy_after = 0;
 
     // The factor's matrix first: every price after it reads its counts.
     at.* = .unknowns;
@@ -286,7 +275,6 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     else
         .{ .value = measured.count, .reason = if (measured.measured) .measured_row else .unmeasured_default };
     set(&located, .threads, thread_choice);
-    const threads = located.values.threads;
 
     at.* = .window;
     set(&located, .window, try window(host, features, contract, overrides.window));
@@ -310,23 +298,13 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
         .{ .value = width_choice.value, .reason = .not_applicable };
     set(&located, .model_width, model_choice);
 
+    const unpriced: Choice(exec.Backend) = .{ .value = .cpu, .reason = if (machine.cards.len == 0) .no_card else .rows_absent };
     at.* = .evaluate;
     if (overrides.evaluate) |pin| {
         located.values.card = try pinnedCard(machine, contract, pin);
         set(&located, .evaluate, Choice(exec.Backend){ .value = pin, .class = backendClass(machine, located.values.card), .reason = .pinned });
     } else {
-        var chosen: ?u8 = null;
-        var verdict: Verdict = .{ .wins = false, .reason = .no_card };
-        for (machine.cards, 0..) |*card, index| {
-            const moves_factor = features.lanes == 1 and overrides.factor != .cpu and factorVerdict(host, card, features, threads, true).wins;
-            const candidate = if (features.lanes > 1) laneVerdict(host, card, features) else evaluateVerdict(host, card, features, threads, moves_factor);
-            if (index != 0 and !(candidate.wins and (!verdict.wins or candidate.saving > verdict.saving))) continue;
-            verdict = candidate;
-            chosen = if (candidate.wins) @intCast(index) else null;
-        }
-        located.values.card = chosen;
-        const backend: exec.Backend = if (chosen) |index| machine.cards[index].backend else .cpu;
-        set(&located, .evaluate, Choice(exec.Backend){ .value = backend, .reason = verdict.reason });
+        set(&located, .evaluate, unpriced);
     }
     const evaluate_card = located.values.card;
 
@@ -343,33 +321,16 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
         if (card != null) located.values.card = card;
         set(&located, .factor, Choice(exec.Backend){ .value = pin, .class = backendClass(machine, card), .reason = .pinned });
     } else {
-        var chosen: ?u8 = null;
-        var verdict: Verdict = .{ .wins = false, .reason = .no_card };
-        var considered = false;
-        for (machine.cards, 0..) |*card, index| {
-            if (evaluate_card) |fixed| if (fixed != index) continue;
-            const candidate = factorVerdict(host, card, features, threads, evaluate_card != null);
-            if (considered and !candidate.wins) continue;
-            considered = true;
-            verdict = candidate;
-            if (!candidate.wins) continue;
-            chosen = @intCast(index);
-            located.values.factor_buy_after = buyAfter(host, card, features, threads, evaluate_card != null);
-            break;
-        }
-        if (chosen != null) located.values.card = chosen;
-        const backend: exec.Backend = if (chosen) |index| machine.cards[index].backend else .cpu;
-        set(&located, .factor, Choice(exec.Backend){ .value = backend, .reason = verdict.reason });
+        set(&located, .factor, unpriced);
     }
 
     at.* = .solve_form;
-    const on_card: ?*const Card = if (located.values.factor != .cpu) &machine.cards[located.values.card.?] else null;
     const form_choice: Choice(planning.SolveForm) = if (overrides.solve_form) |pin| blk: {
         const class: Class = if (pin == .replay) .exact else .rounding;
         if (!contract.allows(class)) return error.PinForbidden;
         if (pin != .replay and what.linear == .held_factor) return error.PinNotApplicable;
         break :blk .{ .value = pin, .class = class, .reason = .pinned };
-    } else solveForm(&machine.host, on_card, features, contract);
+    } else if (located.values.factor != .cpu) .{ .value = .replay, .reason = .rows_absent } else solveForm(host, features, contract);
     set(&located, .solve_form, form_choice);
     // Lanes of rows run on the host and replay; a card or a form takes the order made for its fill.
     if (located.values.ordering == .independent_sets and (located.values.factor != .cpu or located.values.solve_form != .replay)) {
@@ -518,135 +479,21 @@ fn backendClass(machine: *const Machine, card: ?u8) Class {
     return if (machine.cards[index].oracle_passed) .exact else .tolerance;
 }
 
-/// The gates every card path passes before any price: the oracle and memory.
-fn refusedOutright(card: *const Card, features: *const Features) ?Reason {
-    if (!card.oracle_passed) return .oracle_not_passed;
-    const memory = card.memory_bytes orelse return .rows_absent;
-    const needed = std.math.mul(u64, features.device_bytes_per_lane, features.lanes) catch return .exceeds_device_memory;
-    if (needed > memory.value) return .exceeds_device_memory;
-    return null;
-}
-
-/// Device evaluation of one circuit on `card`. `moves_factor` says the
-/// factor can follow, which leaves less work on the host.
-fn evaluateVerdict(host: *const Host, card: *const Card, features: *const Features, threads: u32, moves_factor: bool) Verdict {
-    assert(features.lanes == 1);
-    if (!card.oracle_passed) return .{ .wins = false, .reason = .oracle_not_passed };
-    if (card.evaluate_instances_min) |least| {
-        var widest: u32 = 0;
-        for (features.models) |model| widest = @max(widest, model.instances);
-        if (@as(f64, @floatFromInt(widest)) < least.value) return .{ .wins = false, .reason = .no_batch_dimension };
-    }
-    if (refusedOutright(card, features)) |reason| return .{ .wins = false, .reason = reason };
-
-    const sides = cost.evaluateBothSides(host, card, features, threads, 1) orelse return .{ .wins = false, .reason = .rows_absent };
-    const start = card.driver_start_milliseconds orelse return .{ .wins = false, .reason = .rows_absent };
-    const bus = card.bus_gigabytes_per_second;
-    if (features.transfer_bytes > 0 and bus == null) return .{ .wins = false, .reason = .rows_absent };
-
-    // The host-ceiling gate: with the movable work free, the query speeds
-    // up by total over what stays. Below the margin no card can win.
-    const all_models = cost.hostEvaluate(host, features, threads);
-    if (cost.hostFactor(host, features, threads)) |factor| if (cost.hostSolve(host, features)) |solve| {
-        const total = all_models + factor + solve;
-        const stays = (all_models - sides.host) + (if (moves_factor) 0 else factor + solve);
-        if (total < cost.margin * stays) return .{ .wins = false, .reason = .host_ceiling };
-    };
-
-    const transfer = if (bus) |rate| cost.busMicroseconds(features.transfer_bytes, rate.value) else 0;
-    const on_card = card.evaluate_fixed_microseconds.?.value + sides.card_kernels + transfer;
-    const passes: f64 = @floatFromInt(features.passes());
-    const saving = passes * (sides.host - cost.margin * on_card) - start.value * 1e3;
-    return .{ .wins = saving > 0, .reason = if (saving > 0) .card_cheaper else .host_cheaper, .saving = saving };
-}
-
-/// A lane batch on `card`, whole. Measured lane rows of the family decide
-/// when the card has them; otherwise the composed price does: evaluation
-/// from the model rows, the batched refactor from the larger of its
-/// single-call time and the bytes its lanes move, against the host at its
-/// best, every core busy with one lane.
-fn laneVerdict(host: *const Host, card: *const Card, features: *const Features) Verdict {
-    assert(features.lanes > 1);
-    if (refusedOutright(card, features)) |reason| return .{ .wins = false, .reason = reason };
-
-    const has_rows = for (card.lanes) |row| {
-        if (row.family == features.family) break true;
-    } else false;
-    if (has_rows) {
-        const price = cost.lanePrice(card, features.family, features.lanes) orelse return .{ .wins = false, .reason = .rows_absent };
-        if (price.host_part_seconds) |stays| if (price.host_seconds < cost.margin * stays) return .{ .wins = false, .reason = .host_ceiling };
-        const saving = (price.host_seconds - cost.margin * price.card_seconds) * 1e6;
-        return .{ .wins = saving > 0, .reason = if (saving > 0) .card_cheaper else .host_cheaper, .saving = saving };
-    }
-
-    const absent: Verdict = .{ .wins = false, .reason = .rows_absent };
-    const sides = cost.evaluateBothSides(host, card, features, 1, features.lanes) orelse return absent;
-    if (sides.priced != features.models.len) return absent;
-    const batch_factor = cost.cardFactor(card, features, features.lanes) orelse return absent;
-    const host_factor = cost.hostFactor(host, features, 1) orelse return absent;
-    const host_solve = cost.hostSolve(host, features) orelse return absent;
-    const cores = host.cores orelse return absent;
-    const start = card.driver_start_milliseconds orelse return absent;
-
-    const lanes: f64 = @floatFromInt(features.lanes);
-    const on_host = lanes * (sides.host + host_factor + host_solve) / @as(f64, @floatFromInt(cores.value));
-    const on_card = card.evaluate_fixed_microseconds.?.value + sides.card_kernels + batch_factor;
-    const passes: f64 = @floatFromInt(features.passes());
-    const saving = passes * (on_host - cost.margin * on_card) - start.value * 1e3;
-    return .{ .wins = saving > 0, .reason = if (saving > 0) .card_cheaper else .host_cheaper, .saving = saving };
-}
-
-/// The sparse factor of one circuit on `card`, by rent or buy: it wins when
-/// a card call is cheaper than a host refactor, and then moves only after
-/// `buyAfter` refactors of one pivot epoch.
-fn factorVerdict(host: *const Host, card: *const Card, features: *const Features, threads: u32, driver_up: bool) Verdict {
-    assert(features.lanes == 1);
-    if (refusedOutright(card, features)) |reason| return .{ .wins = false, .reason = reason };
-    const costs = cost.factorCosts(card, features) orelse return .{ .wins = false, .reason = .rows_absent };
-    if (!driver_up and card.driver_start_milliseconds == null) return .{ .wins = false, .reason = .rows_absent };
-    const on_host = costs.host / cost.threadGain(host.factor.scaling, threads);
-    if (on_host <= costs.card) return .{ .wins = false, .reason = .host_cheaper };
-    return .{ .wins = true, .reason = .rent_or_buy, .saving = on_host - costs.card };
-}
-
-/// Refactors of one pivot epoch that stay on the host before it moves: the
-/// first count at which the rent paid, `count x (host - card)`, reaches the
-/// margin times the price of moving (the table build, and the driver start
-/// while the driver is down). At most 1 + margin times the best choice in
-/// hindsight, with no guess of how long the pivot sequence lives.
-/// Asserts that `factorVerdict` let the factor win.
-fn buyAfter(host: *const Host, card: *const Card, features: *const Features, threads: u32, driver_up: bool) u32 {
-    const costs = cost.factorCosts(card, features).?;
-    const rent = costs.host / cost.threadGain(host.factor.scaling, threads) - costs.card;
-    assert(rent > 0);
-    const start = if (driver_up) 0 else card.driver_start_milliseconds.?.value * 1e3;
-    const count = @ceil(cost.margin * (costs.build + start) / rent);
-    assert(count >= 0);
-    return if (count >= std.math.maxInt(u32)) std.math.maxInt(u32) else @max(1, @as(u32, @intFromFloat(count)));
-}
-
 /// The solve form when no pin names one. On the host, the measured row of
 /// the factor's thickness with the largest gain whose count the right-hand
-/// sides sharing one lane's factor reach, else replay; on a card, a level
-/// schedule over inverted supernode blocks once enough right-hand sides
-/// share the factor. A rounding-class form needs the contract's leave.
-fn solveForm(host: *const Host, card: ?*const Card, features: *const Features, contract: Contract) Choice(planning.SolveForm) {
-    const on_card = card orelse {
-        const rows = host.factor.solve_forms;
-        if (rows.len == 0) return .{ .value = .replay, .reason = .incumbent };
-        var best: ?SolveFormRow = null;
-        for (rows) |row| {
-            if (row.thick != features.thick() or features.sharedRightHandSides() < row.right_hand_sides_min) continue;
-            if (best == null or row.gain > best.?.gain) best = row;
-        }
-        const chosen = best orelse return .{ .value = .replay, .reason = .measured_row };
-        if (!contract.allows(.rounding)) return .{ .value = .replay, .reason = .contract_forbids };
-        return .{ .value = chosen.form, .class = .rounding, .reason = .measured_row };
-    };
-    const least = on_card.inverted_blocks_right_hand_sides_min orelse return .{ .value = .replay, .reason = .rows_absent };
-    if (features.rightHandSides() < least.value) return .{ .value = .replay, .reason = .features_do_not_admit };
+/// sides sharing one lane's factor reach, else replay. A rounding-class
+/// form needs the contract's leave.
+fn solveForm(host: *const Host, features: *const Features, contract: Contract) Choice(planning.SolveForm) {
+    const rows = host.factor.solve_forms;
+    if (rows.len == 0) return .{ .value = .replay, .reason = .incumbent };
+    var best: ?SolveFormRow = null;
+    for (rows) |row| {
+        if (row.thick != features.thick() or features.sharedRightHandSides() < row.right_hand_sides_min) continue;
+        if (best == null or row.gain > best.?.gain) best = row;
+    }
+    const chosen = best orelse return .{ .value = .replay, .reason = .measured_row };
     if (!contract.allows(.rounding)) return .{ .value = .replay, .reason = .contract_forbids };
-    return .{ .value = .inverted_blocks, .class = .rounding, .reason = .right_hand_sides };
+    return .{ .value = chosen.form, .class = .rounding, .reason = .measured_row };
 }
 
 // ---- tests ----
@@ -691,7 +538,6 @@ test "place with nothing known keeps the incumbent on one host thread" {
         .threads = 1,
         .window = 1,
         .card = null,
-        .factor_buy_after = 0,
     }, plan.where);
     try std.testing.expectEqual(Reason.no_card, plan.reasonOf(.evaluate));
     try std.testing.expectEqual(Reason.unmeasured_default, plan.reasonOf(.threads));

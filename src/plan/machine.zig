@@ -16,10 +16,9 @@
 //! - `pub const Evidence = enum(u8)`: what a number rests on.
 //! - `pub const Sample = struct`: the runs a measured number is the median of.
 //! - `pub const Calibration = struct`: when and by what a file was measured.
-//! - `pub const TimeRow`, `ScalingRow`, `PairRow`, `FactorRow`, `LaneRow`, `WidthRow`, `SolveFormRow`: measured rows.
-//! - `pub const KernelForm = enum(u8)`: the memory form of a batched factor kernel.
+//! - `pub const TimeRow`, `ScalingRow`, `WidthRow`, `SolveFormRow`: measured rows.
 //! - `pub const HostModel`, `HostFactor`, `Host`: the host side.
-//! - `pub const Coverage`, `CardModel`, `Card`: one card.
+//! - `pub const Card`: one card.
 //! - `pub const Machine = struct`: one host and its cards.
 //! - `pub const Flaw = enum(u8)`: why a machine cannot be planned on.
 //! - `pub const ParseError`: why `parse` refused.
@@ -87,57 +86,6 @@ pub const ScalingRow = struct {
     threads: u32,
     /// Time on one thread over time on `threads` threads.
     gain: f64,
-    evidence: Evidence,
-    sample: ?Sample = null,
-};
-
-/// How a batched factor kernel lays out what it reads per multiply-subtract pair.
-pub const KernelForm = enum(u8) {
-    /// Value, row index and destination index per pair: 24 bytes. The form measured on cards.
-    bytes_24,
-    /// Values only, the indices folded into the schedule: 8 bytes. Never run on a card.
-    bytes_8,
-};
-
-/// The price of one multiply-subtract pair of one lane in a saturated
-/// batched refactor: bytes per pair over the card's stream rate.
-pub const PairRow = struct {
-    form: KernelForm,
-    picoseconds: f64,
-    evidence: Evidence,
-    sample: ?Sample = null,
-};
-
-/// One sparse factor timed on both sides: the host and a card, on the same
-/// matrix. Two rows of one thickness class price the rent-or-buy of a pivot
-/// epoch between their sizes.
-pub const FactorRow = struct {
-    /// Unknowns of the measured matrix.
-    unknowns: u32,
-    /// Multiply-add pairs of one refactor of it.
-    pairs: u64,
-    /// Host refactor and both solves, on one thread.
-    host_microseconds: f64,
-    /// One card call: refactor and both solves, upload to download.
-    card_microseconds: f64,
-    /// What moving one pivot epoch to the card costs once: its table build.
-    build_microseconds: f64,
-    evidence: Evidence,
-    sample: ?Sample = null,
-};
-
-/// One lane family timed whole on both sides at one batch size. A list of
-/// these is sorted by family, then by `lanes` strictly ascending.
-pub const LaneRow = struct {
-    family: Family,
-    /// Points in the measured batch.
-    lanes: u32,
-    /// The whole batch on the card path, its host part and the driver start included.
-    card_seconds: f64,
-    /// The whole batch on the host path, at the host's cores.
-    host_seconds: f64,
-    /// The part of `card_seconds` that runs on the host whatever the card, when it was timed apart.
-    host_part_seconds: ?f64 = null,
     evidence: Evidence,
     sample: ?Sample = null,
 };
@@ -218,24 +166,6 @@ pub const Host = struct {
     models: []const HostModel = &.{},
 };
 
-/// What the evaluation rows of a card's model time.
-pub const Coverage = enum(u8) {
-    /// A whole pass of the device stage, as the host's rows time it.
-    pass,
-    /// The evaluation kernel's launch and its wait alone, without limiting,
-    /// gathering and pulling: a floor under a pass. It may say how long at
-    /// least; it never places work.
-    kernel,
-};
-
-/// One device model on a card.
-pub const CardModel = struct {
-    kernel: []const u8,
-    covers: Coverage = .pass,
-    /// One evaluation pass, or the part of it `covers` names, the fixed cost of the round trip included, by instance count.
-    evaluate: []const TimeRow = &.{},
-};
-
 /// One card. `backend` is never `.cpu`.
 pub const Card = struct {
     /// The card model, as a record.
@@ -246,38 +176,7 @@ pub const Card = struct {
     oracle_passed: bool = false,
     /// The driver the card was measured under, as its tools print it.
     driver: ?[]const u8 = null,
-    /// FP32 throughput over FP64 throughput: about 2 on a datacenter card, 49 to 64 on a consumer one.
-    fp32_per_fp64: ?Known(f64) = null,
     memory_bytes: ?Known(u64) = null,
-    /// One-time driver start a process pays before its first launch.
-    driver_start_milliseconds: ?Known(f64) = null,
-    /// One launch with a spinning sync.
-    launch_microseconds: ?Known(f64) = null,
-    /// The fixed cost of one device-evaluation round trip: its launches and the one host wait.
-    evaluate_fixed_microseconds: ?Known(f64) = null,
-    /// Host-to-card transfer rate of the copies the core makes: the slower
-    /// direction, from pageable memory, as `exec.DeviceColumn` copies (G4).
-    bus_gigabytes_per_second: ?Known(f64) = null,
-    /// Stream copy rate of device memory.
-    stream_terabytes_per_second: ?Known(f64) = null,
-    /// The L2 cache, and the copy rate of a working set that fits it.
-    cache_bytes: ?Known(u64) = null,
-    cache_terabytes_per_second: ?Known(f64) = null,
-    /// The latency of one step of a chain of dependent steps.
-    chain_step_microseconds: ?Known(f64) = null,
-    /// Threads the card executes as one wave or warp.
-    wave_width: ?Known(u32) = null,
-    /// Tensor-core rate, for the exact-product front kernel.
-    tensor_teraflops: ?Known(f64) = null,
-    /// Instances of one model per launch below which one host core is faster.
-    evaluate_instances_min: ?Known(f64) = null,
-    /// Right-hand sides from which a level schedule over inverted supernode blocks beats replay on this card.
-    inverted_blocks_right_hand_sides_min: ?Known(u32) = null,
-    /// One row per kernel form at most.
-    pair_lanes: []const PairRow = &.{},
-    models: []const CardModel = &.{},
-    factors: []const FactorRow = &.{},
-    lanes: []const LaneRow = &.{},
 };
 
 /// One host and the cards priced against it.
@@ -421,38 +320,7 @@ fn scalingFlaw(rows: []const ScalingRow) ?Flaw {
 
 fn cardFlaw(card: *const Card) ?Flaw {
     if (card.backend == .cpu) return .card_on_cpu;
-    const rates = [_]?Known(f64){
-        card.fp32_per_fp64,               card.driver_start_milliseconds, card.launch_microseconds,
-        card.evaluate_fixed_microseconds, card.bus_gigabytes_per_second,  card.stream_terabytes_per_second,
-        card.cache_terabytes_per_second,  card.chain_step_microseconds,   card.tensor_teraflops,
-        card.evaluate_instances_min,
-    };
-    for (rates) |rate| if (rate) |known| if (!positive(known.value)) return .value_not_positive;
-    for ([_]?Known(u64){ card.memory_bytes, card.cache_bytes }) |size| if (size) |known| if (known.value == 0) return .value_not_positive;
-    for ([_]?Known(u32){ card.wave_width, card.inverted_blocks_right_hand_sides_min }) |count| {
-        if (count) |known| if (known.value == 0) return .value_not_positive;
-    }
-    for (card.pair_lanes, 0..) |row, index| {
-        if (!positive(row.picoseconds)) return .value_not_positive;
-        for (card.pair_lanes[0..index]) |earlier| if (earlier.form == row.form) return .key_repeated;
-    }
-    for (card.models, 0..) |model, index| {
-        for (card.models[0..index]) |earlier| if (std.mem.eql(u8, earlier.kernel, model.kernel)) return .key_repeated;
-        if (timeFlaw(model.evaluate)) |found| return found;
-    }
-    for (card.factors) |row| {
-        if (row.unknowns == 0 or row.pairs == 0) return .value_not_positive;
-        if (!positive(row.host_microseconds) or !positive(row.card_microseconds)) return .value_not_positive;
-        if (!std.math.isFinite(row.build_microseconds) or row.build_microseconds < 0) return .value_not_positive;
-    }
-    for (card.lanes, 0..) |row, index| {
-        if (row.lanes == 0 or !positive(row.card_seconds) or !positive(row.host_seconds)) return .value_not_positive;
-        if (row.host_part_seconds) |part| if (!positive(part)) return .value_not_positive;
-        if (index == 0) continue;
-        const earlier = card.lanes[index - 1];
-        if (@backingInt(earlier.family) > @backingInt(row.family)) return .rows_unsorted;
-        if (earlier.family == row.family and earlier.lanes >= row.lanes) return .rows_unsorted;
-    }
+    if (card.memory_bytes) |known| if (known.value == 0) return .value_not_positive;
     return null;
 }
 
@@ -478,12 +346,6 @@ const test_machine: Machine = .{
         .backend = .cuda,
         .driver = "580.00",
         .memory_bytes = .{ .value = 8 << 30, .evidence = .published },
-        .launch_microseconds = .{ .value = 7.5, .evidence = .measured, .sample = .{ .repeats = 200, .spread = 0.4 } },
-        .pair_lanes = &.{.{ .form = .bytes_24, .picoseconds = 12, .evidence = .measured_on_card }},
-        .lanes = &.{
-            .{ .family = .transient, .lanes = 1024, .card_seconds = 3.4, .host_seconds = 1.8, .evidence = .espice_measured },
-            .{ .family = .transient, .lanes = 8192, .card_seconds = 9.5, .host_seconds = 14.6, .host_part_seconds = 2.4, .evidence = .espice_measured },
-        },
     }},
     .calibration = .{ .date = "2026-12-20", .tool = "calibrate 0123abc" },
 };
@@ -498,7 +360,6 @@ test "write then parse gives the machine back, and unknown fields stay absent" {
     defer text.deinit();
     try write(test_machine, &text.writer);
     try std.testing.expect(std.mem.find(u8, text.written(), "sockets") == null);
-    try std.testing.expect(std.mem.find(u8, text.written(), "chain_step_microseconds") == null);
 
     const source = try arena_state.allocator().dupeSentinel(u8, text.written(), 0);
     var diagnostics: std.zon.parse.Diagnostics = undefined;
@@ -544,18 +405,7 @@ test flaw {
             .expected = .value_not_positive,
         },
         .{
-            .source = ".{ .host = .{ .name = \"h\" }, .cards = .{ .{ .name = \"c\", .backend = .hip, .lanes = .{" ++
-                " .{ .family = .transient, .lanes = 8, .card_seconds = 1, .host_seconds = 1, .evidence = .measured }," ++
-                " .{ .family = .operating_point, .lanes = 8, .card_seconds = 1, .host_seconds = 1, .evidence = .measured } } } } }",
-            .expected = .rows_unsorted,
-        },
-        .{
             .source = ".{ .host = .{ .name = \"h\", .cores = .{ .value = 2, .evidence = .measured, .sample = .{ .repeats = 0, .spread = 0 } } } }",
-            .expected = .sample_invalid,
-        },
-        .{
-            .source = ".{ .host = .{ .name = \"h\" }, .cards = .{ .{ .name = \"c\", .backend = .cuda, .models = .{ .{ .kernel = \"m\", .evaluate = .{" ++
-                " .{ .size = 1, .microseconds = 9, .evidence = .measured, .sample = .{ .repeats = 5, .spread = -0.1 } } } } } } } }",
             .expected = .sample_invalid,
         },
     };

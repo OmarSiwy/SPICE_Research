@@ -17,7 +17,6 @@ const exec = @import("exec");
 const plan = @import("plan");
 const machines = @import("machines.zig");
 const Machine = plan.machine.Machine;
-const Card = plan.machine.Card;
 const Features = plan.Features;
 
 /// A small transient on one circuit; each test changes what it is about.
@@ -63,22 +62,6 @@ const thick_dissected: Features = blk: {
 /// Every registered item the planner chooses among.
 const all_proven: plan.ItemSet = .initMany(&.{ .nested_dissection, .multilevel_monte_carlo, .torn_krylov, .bit_equal_bypass, .wave_order_start });
 
-/// One circuit whose evaluation a card does almost for nothing, on a host
-/// where 10,000 instances cost 2,000 us a pass and a pair 0.5 ns.
-const fast_card: Machine = blk: {
-    var card = machines.a100.cards[0];
-    card.oracle_passed = true;
-    card.driver_start_milliseconds = .{ .value = 300, .evidence = .argued };
-    card.evaluate_fixed_microseconds = .{ .value = 40, .evidence = .argued };
-    card.models = &.{.{ .kernel = "bsim4", .evaluate = &.{.{ .size = 10_000, .microseconds = 50, .evidence = .argued }} }};
-    break :blk machines.withCard(.{ .host = .{
-        .name = "test host",
-        .cores = .{ .value = 8, .evidence = .argued },
-        .factor = .{ .nanoseconds_per_pair = .{ .value = 0.5, .evidence = .argued } },
-        .models = &.{.{ .kernel = "bsim4", .evaluate = &.{.{ .size = 10_000, .microseconds = 2_000, .evidence = .argued }} }},
-    } }, card);
-};
-
 // ---- private ----
 
 fn lanesOf(family: plan.Family, lanes: u32) Features {
@@ -91,49 +74,6 @@ fn lanesOf(family: plan.Family, lanes: u32) Features {
 fn expectRefused(field: plan.Field, cause: plan.Error, machine: *const Machine, features: *const Features, contract: plan.Contract, overrides: plan.Overrides) !void {
     try testing.expectError(cause, plan.place(machine, features, contract, overrides));
     try testing.expectEqual(@as(?plan.Refusal, .{ .field = field, .cause = cause }), plan.refusal(machine, features, contract, overrides));
-}
-
-test "a tiny deck stays on the host" {
-    // Oracle: build brief 2.2, "tiny decks CPU" (0.004 to 0.064 s on the host against
-    // 0.26 to 0.46 s more on the card). On ESpice's fixture the price says so; on the
-    // brief's own laptop file the five instances are under the 100 a launch needs.
-    var features = small;
-    features.models = &.{ .{ .kernel = "mos1", .instances = 5 }, .{ .kernel = "vsource", .instances = 1 } };
-    const priced = try plan.place(&machines.espice_fixture, &features, .{}, .{});
-    try testing.expectEqual(exec.Backend.cpu, priced.where.evaluate);
-    try testing.expectEqual(plan.Reason.host_cheaper, priced.reasonOf(.evaluate));
-    try testing.expectEqual(@as(?u8, null), priced.where.card);
-
-    const gated = try plan.place(&machines.laptop_proven, &features, .{}, .{});
-    try testing.expectEqual(exec.Backend.cpu, gated.where.evaluate);
-    try testing.expectEqual(plan.Reason.no_batch_dimension, gated.reasonOf(.evaluate));
-}
-
-test "the driver start is repaid only by enough passes" {
-    // Oracle: hand arithmetic on ESpice's fixture rows for the 4k inverter chain. A pass
-    // costs 2 x 276.13 + 0.10 = 552.37 us on the host; on the card 40 us fixed, 2 x 40.66
-    // + 3.5 us of kernels and 106 us of transfer, 230.83 us, which the margin makes 300.08.
-    // Each pass saves 252.29 us, so the 350 ms driver start is repaid from 1,388 passes on.
-    var features = small;
-    features.models = &.{
-        .{ .kernel = "mos1", .instances = 4_000 },
-        .{ .kernel = "mos1", .instances = 4_000 },
-        .{ .kernel = "vsource", .instances = 2 },
-    };
-    features.factor_pairs = 0;
-    features.transfer_bytes = 106 * 11_000;
-    features.time_steps = 1;
-    for ([_]struct { passes: u32, backend: exec.Backend }{
-        .{ .passes = 1_300, .backend = .cpu },
-        .{ .passes = 1_387, .backend = .cpu },
-        .{ .passes = 1_388, .backend = .cuda },
-        .{ .passes = 1_500, .backend = .cuda },
-    }) |case| {
-        errdefer std.debug.print("passes {d}\n", .{case.passes});
-        features.newton_iterations = case.passes;
-        const placed = try plan.place(&machines.espice_fixture, &features, .{}, .{});
-        try testing.expectEqual(case.backend, placed.where.evaluate);
-    }
 }
 
 test "a thick post-layout deck: nested dissection and the torn solver are named, and chosen only once proven" {
@@ -255,11 +195,11 @@ test "the ordering follows its counts on the objective that binds, and its count
     try testing.expectEqual(plan.Ordering.minimum_degree, kept.where.ordering);
     try testing.expectEqual(plan.Reason.incumbent_counts_lower, kept.reasonOf(.ordering));
 
-    const on_card = try plan.place(&machines.a100, &level, .{}, .{ .factor = .cuda });
+    const on_card = try plan.place(&machines.laptop, &level, .{}, .{ .factor = .cuda });
     try testing.expectEqual(plan.Ordering.nested_dissection, on_card.where.ordering);
     var deep = thick_dissected;
     deep.dissected.?.depth = 2_000;
-    const deep_on_card = try plan.place(&machines.a100, &deep, .{}, .{ .factor = .cuda });
+    const deep_on_card = try plan.place(&machines.laptop, &deep, .{}, .{ .factor = .cuda });
     try testing.expectEqual(plan.Ordering.minimum_degree, deep_on_card.where.ordering);
     try testing.expectEqual(plan.Reason.incumbent_counts_lower, deep_on_card.reasonOf(.ordering));
 }
@@ -356,247 +296,18 @@ test "the factor's width and each model's are chosen apart, and a kernel without
     try testing.expectEqual(exec.Width.w1, both_pinned.where.model_width);
 }
 
-test "an LU-bound deck: the factor moves to the card by rent or buy" {
-    // Oracle: ESpice's hand-built factor rows (`lu_price.zig`) with the arithmetic redone
-    // by hand at a margin of 1.3. At 10,000 unknowns and 40M pairs the host refactor costs
-    // 200,000 us on one thread and 29,000 on eight; a card call 15,100; a table build
-    // 480,000; the driver start 350,000.
-    // - Eight threads, driver down: rent 13,900; 1.3 x 830,000 = 1,079,000;
-    //   77 x 13,900 = 1,070,300 still rents, 78 x 13,900 = 1,084,200 buys.
-    // - Evaluation pinned to the card, so the driver is up: 1.3 x 480,000 = 624,000;
-    //   44 x 13,900 = 611,600 rents, 45 x 13,900 = 625,500 buys.
-    // - One thread: rent 184,900; 5 x 184,900 = 924,500 rents, 6 x 184,900 = 1,109,400 buys.
-    var features = small;
-    features.unknowns = 10_000;
-    features.factor_pairs = 40_000_000;
-    features.time_steps = 370;
-    const machine = &machines.espice_fixture;
-
-    const placed = try plan.place(machine, &features, .{}, .{});
-    try testing.expectEqual(@as(u32, 8), placed.where.threads);
-    try testing.expectEqual(exec.Backend.cuda, placed.where.factor);
-    try testing.expectEqual(plan.Reason.rent_or_buy, placed.reasonOf(.factor));
-    try testing.expectEqual(plan.Class.exact, placed.classOf(.factor));
-    try testing.expectEqual(@as(u32, 78), placed.where.factor_buy_after);
-    try testing.expectEqual(@as(?u8, 0), placed.where.card);
-    try testing.expectEqual(exec.Backend.cpu, placed.where.evaluate);
-    // 1,110 refactors: 78 on the host, then the build and 1,032 card calls.
-    const microseconds = 78.0 * 29_000.0 + 480_000.0 + 1_032.0 * 15_100.0;
-    try testing.expectApproxEqRel(microseconds * 1e3, placed.estimate(.factor).?, 1e-9);
-
-    const driver_up = try plan.place(machine, &features, .{}, .{ .evaluate = .cuda });
-    try testing.expectEqual(@as(u32, 45), driver_up.where.factor_buy_after);
-    const one_thread = try plan.place(machine, &features, .{}, .{ .threads = 1 });
-    try testing.expectEqual(@as(u32, 6), one_thread.where.factor_buy_after);
-}
-
-test "rent or buy never moves a factor the host refactors faster, nor one outside the rows" {
-    // Oracle: ESpice's rule, "never if h <= d", on its thin rows: at 100 pairs per unknown
-    // the host takes 5,000 / 6.9 = 725 us on eight threads against a card call of 1,500.
-    // A factor of 100M pairs is past the larger thick row (80M), so nothing prices it.
-    var thin = small;
-    thin.unknowns = 10_000;
-    thin.factor_pairs = 1_000_000;
-    const kept = try plan.place(&machines.espice_fixture, &thin, .{}, .{});
-    try testing.expectEqual(exec.Backend.cpu, kept.where.factor);
-    try testing.expectEqual(plan.Reason.host_cheaper, kept.reasonOf(.factor));
-    try testing.expectEqual(@as(u32, 0), kept.where.factor_buy_after);
-
-    var beyond = small;
-    beyond.unknowns = 25_000;
-    beyond.factor_pairs = 100_000_000;
-    const unpriced = try plan.place(&machines.espice_fixture, &beyond, .{}, .{});
-    try testing.expectEqual(exec.Backend.cpu, unpriced.where.factor);
-    try testing.expectEqual(plan.Reason.rows_absent, unpriced.reasonOf(.factor));
-}
-
-test "a transient lane sweep on the laptop: the host below the crossover, the card above it" {
-    // Oracle: the verdicts measured on the laptop (build brief 2.2): transient lanes lose
-    // at 1,024 points (0.51 times) and win at 8,192 (1.54 times). Between them the affine
-    // fit crosses, with the margin of 1.3, at 1.3 x 2.54 / (0.00178 - 1.3 x 0.000844) =
-    // 4,836 points, the "near 4,800" of ESpice's own arithmetic.
-    const cases = [_]struct { lanes: u32, backend: exec.Backend, reason: plan.Reason }{
-        .{ .lanes = 1_024, .backend = .cpu, .reason = .host_cheaper },
-        .{ .lanes = 4_800, .backend = .cpu, .reason = .host_cheaper },
-        .{ .lanes = 4_900, .backend = .cuda, .reason = .card_cheaper },
-        .{ .lanes = 8_192, .backend = .cuda, .reason = .card_cheaper },
-        // Outside the measured sizes nothing is extrapolated.
-        .{ .lanes = 1_023, .backend = .cpu, .reason = .rows_absent },
-        .{ .lanes = 8_193, .backend = .cpu, .reason = .rows_absent },
-    };
-    for (cases) |case| {
-        errdefer std.debug.print("lanes {d}\n", .{case.lanes});
-        const features = lanesOf(.transient, case.lanes);
-        const placed = try plan.place(&machines.laptop_proven, &features, .{}, .{});
-        try testing.expectEqual(case.backend, placed.where.evaluate);
-        try testing.expectEqual(case.reason, placed.reasonOf(.evaluate));
-        // A lane batch goes whole to one side.
-        try testing.expectEqual(case.backend, placed.where.factor);
-        try testing.expectEqual(plan.Reason.whole_batch, placed.reasonOf(.factor));
-        try testing.expectEqual(@as(u32, 0), placed.where.factor_buy_after);
-    }
-}
-
-test "a lane family without lane rows stays on the host" {
-    // Oracle: the brief's rule that an absent row is never guessed. The laptop file has
-    // rows for transient lanes only, so the other three families cannot be priced.
-    for ([_]plan.Family{ .operating_point, .periodic, .frequency }) |family| {
-        const features = lanesOf(family, 8_192);
-        const placed = try plan.place(&machines.laptop_proven, &features, .{}, .{});
-        try testing.expectEqual(exec.Backend.cpu, placed.where.evaluate);
-        try testing.expectEqual(plan.Reason.rows_absent, placed.reasonOf(.evaluate));
-    }
-}
-
-test "on a datacenter card a lane batch is priced by depth and bytes, on each side of its crossover" {
-    // Oracle: the brief's lane rule by hand, time = max(single call, lanes x F x price).
-    // One lane: 500 us of evaluation, 1M pairs at 0.5 ns = 500 us of factor and 100,000
-    // solve pairs = 50 us, so 1,050 us on the host; eight cores run `lanes x 1,050 / 8`.
-    // The card: 40 us fixed, 5 us of kernel per lane, and a refactor of
-    // max(400 steps x 0.85 us = 340 us, lanes x 1M x 12.3 ps = 12.3 us per lane).
-    // - 2 lanes: host 262.5 us a pass; card 40 + 10 + 340 = 390, times 1.3 = 507. Host.
-    // - 8 lanes: host 1,050; card 40 + 40 + 340 = 420, times 1.3 = 546; 30,000 passes
-    //   save 15.12 s against a 0.3 s driver start. Card.
-    // - 100 lanes are past the 27 free lanes: the refactor costs 1,230 us a pass.
-    var features = small;
-    features.unknowns = 5_000;
-    features.factor_pairs = 1_000_000;
-    features.factor_nonzeros = 100_000;
-    features.critical_path_depth = 400;
-    features.time_steps = 10_000;
-    features.models = &.{.{ .kernel = "bsim4", .instances = 1_000 }};
-    features.device_bytes_per_lane = 2_000_000;
-
-    features.lanes = 2;
-    const few = try plan.place(&machines.datacenter, &features, .{}, .{});
-    try testing.expectEqual(exec.Backend.cpu, few.where.evaluate);
-    try testing.expectEqual(plan.Reason.host_cheaper, few.reasonOf(.evaluate));
-
-    features.lanes = 8;
-    const many = try plan.place(&machines.datacenter, &features, .{}, .{});
-    try testing.expectEqual(exec.Backend.cuda, many.where.evaluate);
-    try testing.expectEqual(plan.Reason.card_cheaper, many.reasonOf(.evaluate));
-    try testing.expectApproxEqRel(@as(f64, 30_000 * 340e3), many.estimate(.factor).?, 1e-9);
-    try testing.expectApproxEqRel(@as(f64, 30_000 * 40e3), many.estimate(.evaluate).?, 1e-9);
-    try testing.expectApproxEqRel(@as(f64, 300e6 + 30_000 * 40e3), many.estimate(.launch_sync).?, 1e-9);
-
-    features.lanes = 100;
-    const past_knee = try plan.place(&machines.datacenter, &features, .{}, .{});
-    try testing.expectEqual(exec.Backend.cuda, past_knee.where.evaluate);
-    try testing.expectApproxEqRel(@as(f64, 30_000 * 1_230e3), past_knee.estimate(.factor).?, 1e-9);
-
-    // 100,000 lanes of 2 MB each do not fit 80 GB.
-    features.lanes = 100_000;
-    const too_big = try plan.place(&machines.datacenter, &features, .{}, .{});
-    try testing.expectEqual(exec.Backend.cpu, too_big.where.evaluate);
-    try testing.expectEqual(plan.Reason.exceeds_device_memory, too_big.reasonOf(.evaluate));
-}
-
-test "a host-bound lane family loses on any card" {
-    // Oracle: the host-ceiling gate by hand, and the brief's argument that host-bound
-    // lanes lose on any card. The host path takes 2.0 s and 1.9 s of the card path stay
-    // on the host, so no card can gain more than 2.0 / 1.9 = 1.05 times, under the margin.
-    // The verdict must not move with the card or with its speed, down to a card that
-    // costs nothing at all. With 0.5 s left on the host the same rows let a card win.
-    const features = lanesOf(.frequency, 4_096);
-    for ([_]Card{ machines.laptop.cards[0], machines.a100.cards[0], machines.h100.cards[0] }) |shipped| {
-        for ([_]f64{ 1.9, 2.5, 6.0 }) |card_seconds| {
-            var card = shipped;
-            card.oracle_passed = true;
-            card.memory_bytes = .{ .value = 80_000_000_000, .evidence = .argued };
-            const rows = [_]plan.machine.LaneRow{.{
-                .family = .frequency,
-                .lanes = 4_096,
-                .card_seconds = card_seconds,
-                .host_seconds = 2.0,
-                .host_part_seconds = 1.9,
-                .evidence = .argued,
-            }};
-            card.lanes = &rows;
-            const cards = [_]Card{card};
-            const machine: Machine = .{ .host = machines.laptop.host, .cards = &cards };
-            const placed = try plan.place(&machine, &features, .{}, .{});
-            try testing.expectEqual(exec.Backend.cpu, placed.where.evaluate);
-            try testing.expectEqual(plan.Reason.host_ceiling, placed.reasonOf(.evaluate));
-
-            var free_rows = rows;
-            free_rows[0].host_part_seconds = 0.5;
-            free_rows[0].card_seconds = 1.0;
-            card.lanes = &free_rows;
-            const free_cards = [_]Card{card};
-            const free_machine: Machine = .{ .host = machines.laptop.host, .cards = &free_cards };
-            const unbound = try plan.place(&free_machine, &features, .{}, .{});
-            try testing.expectEqual(card.backend, unbound.where.evaluate);
-        }
-    }
-}
-
-test "the host ceiling keeps one circuit's evaluation on the host when the factor cannot move" {
-    // Oracle: the gate by hand, and the brief's nine decks it decided ("the two logic 10k
-    // decks with the LU on the host, ceilings 1.07 to 1.25"). A pass costs 2,000 us of
-    // evaluation; 14M pairs cost 7,000 us of factor and 2M solve pairs 1,000 us. With the
-    // factor on the host the gain is capped at 10,000 / 8,000 = 1.25, under 1.3, though
-    // the card evaluates for 50 us. With 6M pairs the cap is 6,000 / 4,000 = 1.5 and the
-    // price decides. With factor rows that let the factor follow, nothing caps it.
-    var features = small;
-    features.unknowns = 10_000;
-    features.factor_pairs = 14_000_000;
-    features.factor_nonzeros = 2_000_000;
-    features.models = &.{.{ .kernel = "bsim4", .instances = 10_000 }};
-
-    const capped = try plan.place(&fast_card, &features, .{}, .{});
-    try testing.expectEqual(exec.Backend.cpu, capped.where.evaluate);
-    try testing.expectEqual(plan.Reason.host_ceiling, capped.reasonOf(.evaluate));
-
-    var lighter = features;
-    lighter.factor_pairs = 6_000_000;
-    const priced = try plan.place(&fast_card, &lighter, .{}, .{});
-    try testing.expectEqual(exec.Backend.cuda, priced.where.evaluate);
-    try testing.expectEqual(plan.Reason.card_cheaper, priced.reasonOf(.evaluate));
-
-    var card = fast_card.cards[0];
-    card.factors = &.{
-        .{ .unknowns = 10_000, .pairs = 10_000_000, .host_microseconds = 5_000, .card_microseconds = 1_000, .build_microseconds = 100_000, .evidence = .argued },
-        .{ .unknowns = 20_000, .pairs = 20_000_000, .host_microseconds = 10_000, .card_microseconds = 2_000, .build_microseconds = 200_000, .evidence = .argued },
-    };
-    const cards = [_]Card{card};
-    const with_factor: Machine = .{ .host = fast_card.host, .cards = &cards };
-    const followed = try plan.place(&with_factor, &features, .{}, .{});
-    try testing.expectEqual(exec.Backend.cuda, followed.where.evaluate);
-    try testing.expectEqual(exec.Backend.cuda, followed.where.factor);
-    try testing.expectEqual(plan.Reason.rent_or_buy, followed.reasonOf(.factor));
-}
-
-test "a card that has not passed its oracle is never chosen, and a pin to it is tolerance class" {
-    // Oracle: the rule itself, checked as a metamorphic pair. The laptop's 8,192-point
-    // sweep goes to the card once the flag is set (the case above); with the flag clear,
-    // as every shipped file has it, the same inputs stay on the host for that reason.
+test "only a pin places work on a card, and one that has not passed its oracle is tolerance class" {
+    // Oracle: the rule itself. Without a pin the host has the work; a pin to a card whose
+    // kernels were never compared says tolerance, and a reference run refuses it.
     const sweep = lanesOf(.transient, 8_192);
-    var unproven_card = machines.laptop_proven.cards[0];
-    unproven_card.oracle_passed = false;
-    const cards = [_]Card{unproven_card};
-    const unproven: Machine = .{ .host = machines.laptop.host, .cards = &cards };
-    const placed = try plan.place(&unproven, &sweep, .{}, .{});
+    const placed = try plan.place(&machines.laptop_proven, &sweep, .{}, .{});
     try testing.expectEqual(exec.Backend.cpu, placed.where.evaluate);
-    try testing.expectEqual(plan.Reason.oracle_not_passed, placed.reasonOf(.evaluate));
-    try testing.expectEqual(exec.Backend.cuda, (try plan.place(&machines.laptop_proven, &sweep, .{}, .{})).where.evaluate);
-
-    var circuit = small;
-    circuit.models = &.{.{ .kernel = "bsim4", .instances = 10_000 }};
-    for ([_]Machine{ machines.laptop, machines.a100, machines.h100 }) |shipped| {
-        const on_host = try plan.place(&shipped, &circuit, .{}, .{});
-        try testing.expectEqual(exec.Backend.cpu, on_host.where.evaluate);
-        try testing.expectEqual(plan.Reason.oracle_not_passed, on_host.reasonOf(.evaluate));
-        try testing.expectEqual(exec.Backend.cpu, on_host.where.factor);
-    }
-
-    // The caller may still pin it, which is how the oracle itself gets run; the plan
-    // then says what class that is. A reference run refuses.
-    const pinned = try plan.place(&unproven, &sweep, .{}, .{ .evaluate = .cuda });
+    try testing.expectEqual(plan.Reason.rows_absent, placed.reasonOf(.evaluate));
+    const pinned = try plan.place(&machines.laptop, &sweep, .{}, .{ .evaluate = .cuda });
     try testing.expectEqual(exec.Backend.cuda, pinned.where.evaluate);
     try testing.expectEqual(plan.Class.tolerance, pinned.classOf(.evaluate));
     try testing.expectEqual(plan.Reason.pinned, pinned.reasonOf(.evaluate));
-    try expectRefused(.evaluate, error.PinForbidden, &unproven, &sweep, .reference, .{ .evaluate = .cuda });
+    try expectRefused(.evaluate, error.PinForbidden, &machines.laptop, &sweep, .reference, .{ .evaluate = .cuda });
     const proven_pin = try plan.place(&machines.laptop_proven, &sweep, .reference, .{ .evaluate = .cuda });
     try testing.expectEqual(plan.Class.exact, proven_pin.classOf(.evaluate));
 }
@@ -666,11 +377,11 @@ test "a pin the plan cannot honour is an error that names its field, never a fal
     past_dense.unknowns = 65_536;
     try expectRefused(.linear, error.PinNotApplicable, laptop, &past_dense, .{}, .{ .linear = .dense_lu });
     try expectRefused(.evaluate, error.PinUnavailable, laptop, &small, .{}, .{ .evaluate = .hip });
-    try expectRefused(.factor, error.PinUnavailable, &machines.a100, &small, .{}, .{ .factor = .hip });
+    try expectRefused(.factor, error.PinUnavailable, laptop, &small, .{}, .{ .factor = .hip });
     try expectRefused(.threads, error.PinUnavailable, laptop, &small, .{}, .{ .threads = 0 });
     try expectRefused(.threads, error.PinUnavailable, laptop, &small, .{}, .{ .threads = 9 });
     const sweep = lanesOf(.transient, 8_192);
-    try expectRefused(.factor, error.PinNotApplicable, &machines.laptop_proven, &sweep, .{}, .{ .factor = .cpu });
+    try expectRefused(.factor, error.PinNotApplicable, &machines.laptop_proven, &sweep, .{}, .{ .evaluate = .cuda, .factor = .cpu });
 
     const pinned = try plan.place(laptop, &thick, .{}, .{ .linear = .torn_krylov, .threads = 4, .lane_width = .w2, .ordering = .nested_dissection, .solve_form = .inverse_products });
     try testing.expectEqual(plan.Linear.torn_krylov, pinned.what.linear);
@@ -681,36 +392,6 @@ test "a pin the plan cannot honour is an error that names its field, never a fal
     try testing.expectEqual(plan.SolveForm.inverse_products, pinned.where.solve_form);
     try testing.expectEqual(plan.Class.rounding, pinned.classOf(.solve_form));
     for ([_]plan.Field{ .linear, .threads, .lane_width, .ordering, .solve_form }) |field| try testing.expectEqual(plan.Reason.pinned, pinned.reasonOf(field));
-}
-
-test "the solve form follows the right-hand-side count on a card and stays replay on the host" {
-    // Oracle: brief 4.6 and decision 6.12. One right-hand side stays in replay; on a card
-    // a batch large enough takes inverted supernode blocks, a rounding-class form that a
-    // reference run may not hold. The count where the form changes is a per-kernel row;
-    // 64 here is the top of the stand-in range the brief quotes.
-    var card = machines.laptop_proven.cards[0];
-    card.inverted_blocks_right_hand_sides_min = .{ .value = 64, .evidence = .argued };
-    const cards = [_]Card{card};
-    const machine: Machine = .{ .host = machines.laptop.host, .cards = &cards };
-    const sweep = lanesOf(.transient, 8_192);
-
-    const batched = try plan.place(&machine, &sweep, .{}, .{});
-    try testing.expectEqual(exec.Backend.cuda, batched.where.factor);
-    try testing.expectEqual(plan.SolveForm.inverted_blocks, batched.where.solve_form);
-    try testing.expectEqual(plan.Class.rounding, batched.classOf(.solve_form));
-    try testing.expectEqual(plan.Reason.right_hand_sides, batched.reasonOf(.solve_form));
-
-    const reference = try plan.place(&machine, &sweep, .reference, .{});
-    try testing.expectEqual(plan.SolveForm.replay, reference.where.solve_form);
-    try testing.expectEqual(plan.Reason.contract_forbids, reference.reasonOf(.solve_form));
-
-    const unmeasured = try plan.place(&machines.laptop_proven, &sweep, .{}, .{});
-    try testing.expectEqual(plan.SolveForm.replay, unmeasured.where.solve_form);
-    try testing.expectEqual(plan.Reason.rows_absent, unmeasured.reasonOf(.solve_form));
-
-    const single = try plan.place(&machine, &small, .{}, .{});
-    try testing.expectEqual(plan.SolveForm.replay, single.where.solve_form);
-    try testing.expectEqual(plan.Reason.incumbent, single.reasonOf(.solve_form));
 }
 
 test "on the host the solve form follows the measured rows by thickness and by the right-hand sides one factor serves" {
