@@ -5503,6 +5503,8 @@ core or four; (3) at most 10 lines in `src/`.
 *Second line, written before its run: 128 KB of factors.* (1) as before; (2) on one core `ac_amp_100` at most 0.75, `lna_sige` 0.90, `grid_ac_1k`
 0.50, `filter_bank_1k` 0.67, and no open AC deck over 1.03 on one core or four; (3) as before. A miss ends it at the first form's
 record.
+*Result: held.* On one core `ac_amp_100` 0.735, `lna_sige` 0.860, `grid_ac_1k` 0.466, `filter_bank_1k` 0.654; on four 0.753, 0.904, 0.345 and
+0.318; the five others 0.985 to 1.022. The same bytes on 1, 4 and 16 workers, 10 lines in `src/`.
 
 **TN1. The noise of a transient at an instant: `tnoise`, a sweep back over the published run.** (In; the line was written before its first run.)
 A6's sweep (SS11) reads a store the transient never filled, under backward

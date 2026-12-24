@@ -171,6 +171,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What it is.** Each worker takes 64 frequencies through fill, factor and solve before the next 64.
 - **Reasoning.** Planes for all frequencies at once left cache and cost page faults. Noise and S-parameters never got it and pay 94 + 39 and 93 + 78 us.
 - **Lesson.** Fixed in one analysis and not in its siblings.
+- **64 was too many past a hundred unknowns** (24 December 2026, found in the race against ESpice). At 1,042 nodes 64 factors are 24 MB. A segment now holds as many frequencies as keep their factors under 128 KB, 8 to 64: 0.47 of the time there, 0.74 at 104 unknowns, the same bytes. 512 KB was tried first and missed its line by 0.01 on the smaller one: values, phasors and working rows share the cache ([SS14](../../DECISIONS.md)).
 - **What would improve or reopen it.** Give noise, S-parameters and sensitivity the same driver (planned).
 - **Evidence.** [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost), [PLAN](../sources/lead/PLAN.md#step-4-the-linear-solver). Code: `analysis/ac.zig`; PLAN step 4.
 
