@@ -62,6 +62,7 @@
 //! - `pub fn assembleTransient(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, companion: Companion, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn restingJacobian(system: *const System, stage: assembly.Stage, planes: *Planes) void`
 //! - `pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.Layout, stage: *assembly.Stage, planes: *Planes, step: []const f64, x: []f64, charge: []f64, moved: []f64, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn isRounding(system: *const System, planes: *const Planes, x: []const f64, step: Companion, accuracy: core.Accuracy, lane: usize, magnitude: []f64) bool`
 //! - `pub fn assembleAhead(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, weights: []const f64, jacobian_step: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn stampSources(system: *const System, planes: *Planes, base: []const f64, volts: []const f64) void`
 //! - `pub fn charges(system: *const System, stage: assembly.Stage, planes: *const Planes, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void`
@@ -518,6 +519,31 @@ pub fn assembleTransient(
     pull(system, stage, planes, x, .step, step, pool, width);
     const slots = system.conductance.pattern.slotCount() + system.capacitance.pattern.slotCount() + 2 * system.unknown_count;
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots) * lane_count);
+}
+
+/// Whether lane `lane`'s residual at `x`, as the last `assembleTransient` of `step` left it, is no more than the
+/// rounding of what it was summed from (DECISIONS SC18): on every row under 1e-12 of those terms' magnitudes, beside
+/// `abstol` on a node and `vntol` on a branch. A step can be so short that one last digit of a voltage is a large
+/// current in a capacitor, and no iteration brings two iterates closer. A NaN is none. `magnitude` is scratch, one
+/// value an unknown. Allocates nothing. Asserts its size and that of `x`.
+pub fn isRounding(system: *const System, planes: *const Planes, x: []const f64, step: Companion, accuracy: core.Accuracy, lane: usize, magnitude: []f64) bool {
+    const lanes = planes.lane_count;
+    assert(x.len == @as(usize, system.unknown_count) * lanes);
+    assert(magnitude.len == system.unknown_count);
+    for (magnitude, 0..) |*sum, row| {
+        const at = laneIndex(row, lane, lanes);
+        sum.* = @abs(planes.offset[at]) + @abs(step.weights[lane] * planes.charge[at]) + @abs(step.history[at]);
+    }
+    const pattern = system.conductance.pattern;
+    for (0..system.unknown_count) |column| {
+        const value = x[laneIndex(column, lane, lanes)];
+        for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+            magnitude[pattern.row_of[slot].index()] += @abs(step.jacobian_step[laneIndex(slot, lane, lanes)] * value);
+        }
+    }
+    return for (magnitude, system.voltage, 0..) |sum, node, row| {
+        if (!(@abs(planes.residual[laneIndex(row, lane, lanes)]) <= 1e-12 * sum + if (node) accuracy.abstol else accuracy.vntol)) break false;
+    } else true;
 }
 
 /// The parts of `assembleTransient` that a step's past does not enter, for

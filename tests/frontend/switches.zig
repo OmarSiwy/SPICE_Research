@@ -185,3 +185,17 @@ test "a sweep over a switch that remembers is refused by its name, and one over 
     const points: Points = .{ .result = answers.results[0] };
     for (0..11) |point| try testing.expectEqual(point >= 5, points.value(point, try points.column("v(a)")) < 0.5);
 }
+
+test "a converter runs on at tight tolerances, through steps where one last digit on its capacitor is a current" {
+    // Oracle: ngspice 47 finishes this run, and comes to 8.3738 V and 2.3274 A with a longest step of 1 ns (8.3724 V with
+    // its own; its switch turns at the end of a step). Before SC18 the run stopped at 36 of its 45 us.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const answers = try answer(arena.allocator(), "step-down converter\nvin in 0 12\nvg g 0 pulse(0 5 0 20n 20n 850n 2u)\ns1 in sw g 0 sm\nd1 0 sw df\nl1 sw out 10u\nc1 out e 22u\nr1 e 0 20m\nrl out 0 5\n" ++
+        ".model sm sw(vt=2.5 vh=0.5 ron=50m roff=1e8)\n.model df d(is=1e-7 n=1.05 rs=30m cjo=200p tt=0)\n.options reltol=1e-6 vntol=1e-9 abstol=1e-13 trtol=1\n.tran 20n 45u uic\n");
+    const points: Points = .{ .result = answers.results[0] };
+    const last = points.result.npoints - 1;
+    try testing.expectApproxEqRel(45e-6, points.value(last, 0), 1e-9);
+    try testing.expectApproxEqRel(8.3738, points.value(last, try points.column("v(out)")), 1e-3);
+    try testing.expectApproxEqRel(2.3274, points.value(last, try points.column("i(l1)")), 1e-3);
+}
