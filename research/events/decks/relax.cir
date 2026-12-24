@@ -1,0 +1,8 @@
+relaxation oscillator: 1k into 1n, shorted by 10 ohm between 3.5 and 1.5 V
+v1 in 0 5
+r1 in c 1k
+c1 c 0 1n
+s1 c 0 c 0 sm
+.model sm sw(vt=2.5 vh=1 ron=10 roff=1e12)
+.tran 10n 100u uic
+.end

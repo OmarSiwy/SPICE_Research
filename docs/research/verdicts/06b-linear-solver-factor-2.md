@@ -149,6 +149,13 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **What would improve or reopen it.** Next: log pairs of every fallback against the ordering's count on the busy set's operating points. Build if any exceeds 2x.
 - **Evidence.** [ESpice 04 C8](../sources/espice/04-levers-cpu.md#c8-the-operating-point), [ESpice 18](../sources/espice/18-lever-verdicts.md#verdicts), [DECISIONS K6](../../DECISIONS.md#the-sparse-lu)
 
+### es-subtree-chunks Chunks of a parallel replay cut by subtree: OPEN
+
+- **What it is.** ESpice hands a worker whole subtrees of the elimination tree; ours hands out chunks of equal work.
+- **Reasoning.** It is worth 0.15 ms of a factor, and a run that holds its factor makes only a few.
+- **What would reopen it.** A circuit that factors at every step on many cores.
+- **Evidence.** [race](../../../research/espice/README.md).
+
 ### ES-N9 Pivoted full factors on every core: DISCARDED
 
 **2026-12-22, campaign, both paths.** On a card: closed: fresh pivoted factors belong to the start of a run, on the host; none is left on twelve of thirteen cases, and a card inverts blocks without pivots.

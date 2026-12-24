@@ -145,9 +145,16 @@ fn expectSame(arena: Allocator, circuit: *const Circuit, asked: Asked) !run.Repo
     return reduced;
 }
 
-/// Fails unless two step records count the same.
+/// Fails unless two step records count the same. An event is a root of what
+/// was solved and moves by a rounding with it, and so do the steps after it:
+/// how many of them are the same number as the one before (`restamps`) is not
+/// compared then. What still holds the two runs together is every other count,
+/// steps taken and sent back, iterations, factors and events among them, and
+/// `expectNear`: the same number of points, and every value at each of them.
 fn expectSteps(want: registry.analysis.Steps, got: registry.analysis.Steps) !void {
-    try testing.expectEqualSlices(u8, std.mem.asBytes(&want), std.mem.asBytes(&got));
+    var counted = got;
+    if (want.events > 0) counted.restamps = want.restamps;
+    try testing.expectEqualSlices(u8, std.mem.asBytes(&want), std.mem.asBytes(&counted));
 }
 
 /// Fails unless `got` has `want`'s points, each value within `share` of its
