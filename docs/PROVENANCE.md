@@ -45,7 +45,7 @@ Run the proofs from the root of this repository.
 
 | Here | From (ESpice `main` 9578555) | How | Proof |
 |---|---|---|---|
-| `src/output/` (25 files: 13 at the top, 12 in `measure/`) | `src/output/` | copied, byte-identical but for the passes a card's lanes would run (DECISIONS G9): `measure/device_scans.zig`, `Dev`, `Program`, `DevColumns` and `Find` of `passes.zig`, `deviceScans` and `adoptScans` of `Stream.zig` are out | `diff -r $ESPICE/src/output src/output` prints nothing. Without a checkout: `git rev-parse HEAD:src/output` prints `93e2e5bb865ff3c5a56a069f62cd90872fb31fe1`, the id `git -C $ESPICE rev-parse 9578555:src/output` prints |
+| `src/output/` (26 files: 13 at the top, 13 in `measure/`) | `src/output/` | copied, byte-identical | `diff -r $ESPICE/src/output src/output` prints nothing. Without a checkout: `git rev-parse HEAD:src/output` prints `93e2e5bb865ff3c5a56a069f62cd90872fb31fe1`, the id `git -C $ESPICE rev-parse 9578555:src/output` prints |
 | `src/core/result.zig` | `src/core/result.zig` | copied, byte-identical | `cmp $ESPICE/src/core/result.zig src/core/result.zig`; blob `9ec7d0ac0bdc5e5b176d9dcd1bc2444f8b29f430` in both |
 | `src/core/measure_card.zig` | `src/core/measure_card.zig` | copied, byte-identical | `cmp $ESPICE/src/core/measure_card.zig src/core/measure_card.zig`; blob `ca0895b1bb342f858631b1cc6ce1ceda05680eb7` in both |
 | `src/core/normal.zig` | `src/core/normal.zig` | copied, byte-identical | `cmp $ESPICE/src/core/normal.zig src/core/normal.zig`; blob `3f0dfbd1f6379e80815e41c8d71a80a2fe266174` in both |
@@ -56,11 +56,11 @@ Run the proofs from the root of this repository.
 | `build/modules.zon`, entries `measure` and `output` | `build.zig` lines 398, 466, 472 and 566 | the same three modules with the same imports; libc for the tests | |
 | `tests/output_round_trip.zig`, `docs/OUTPUT.md` | nothing | new | |
 
-The 25 files of `src/output/`: `ascii_raw.zig`, `citifile.zig`, `csv.zig`,
+The 26 files of `src/output/`: `ascii_raw.zig`, `citifile.zig`, `csv.zig`,
 `fsdb.zig`, `plot.zig`, `psf.zig`, `rawfile.zig`, `root.zig`, `session.zig`,
 `spice_print.zig`, `sst2.zig`, `touchstone.zig`, `write.zig`, and in
 `measure/`: `Scan.zig`, `Stream.zig`, `Wave.zig`, `card.zig`, `checks.zig`,
-`column.zig`, `json.zig`, `listing.zig`, `passes.zig`,
+`column.zig`, `device_scans.zig`, `json.zig`, `listing.zig`, `passes.zig`,
 `root.zig`, `rule.zig`, `sci.zig`.
 
 **Patch 1, `src/core/sss.zig`.** ESpice's `numerics.zig` re-exports the

@@ -1,8 +1,9 @@
 //! `.meas` evaluation, ported from ngspice 45 com_measure2.c: a deck's
 //! cards and a finished result in, the same event counting, linear
 //! interpolation and quadrature, printed in the same lines, out; `Stream`
-//! measures the same cards row by row while a transient runs. Aggregation
-//! only: the files below never import this one.
+//! measures the same cards row by row while a transient runs, and
+//! `passes` (passes.zig) runs them on the GPU lanes. Aggregation only: the
+//! files below never import this one.
 //! Cites: ngspice 45 com_measure2.c, measure.c; HSPICE [CR .MEASURE].
 //!
 //! Contents:
@@ -15,7 +16,7 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
-/// The one-sample-at-a-time passes.
+/// The one-sample-at-a-time passes, shared with the GPU lanes.
 pub const passes = @import("passes.zig");
 pub const Stream = @import("Stream.zig");
 pub const markColumns = @import("rule.zig").markColumns;
@@ -58,5 +59,6 @@ test {
     _ = @import("rule.zig");
     _ = @import("Scan.zig");
     _ = Stream;
+    _ = @import("device_scans.zig");
     _ = passes;
 }

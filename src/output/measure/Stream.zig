@@ -23,11 +23,14 @@
 //!   `saved`, `recorded`, `rows`, `abort_card`
 //! - `pub const Card = struct` with `pub fn resolved(Card) bool`
 //! - `pub const none: u32`
+//! - `pub const DeviceScans = struct { scans: []scan.Dev, cols: []scan.DevColumns }`
 //! - `pub fn init(gpa: Allocator, measures: []const core.Measure, names: []const []const u8, nodes: []const u32, recorded: []const []const u8) Allocator.Error!Stream`
 //! - `pub fn deinit(s: *Stream) void`
 //! - `pub fn feed(s: *Stream, t: f64, x: []const f64, data: []const f64) void`
 //! - `pub fn unresolved(s: Stream) bool`
 //! - `pub fn measured(s: *Stream, gpa: Allocator) Allocator.Error![]core.Measured`
+//! - `pub fn deviceScans(s: *const Stream, gpa: Allocator) Allocator.Error!?DeviceScans`
+//! - `pub fn adoptScans(s: *Stream, scans: []const scan.Dev) void`
 //! - `pub fn wave(s: Stream) Wave`, `pub fn close(s: *Stream, i: usize) void`
 
 const std = @import("std");
@@ -39,6 +42,7 @@ const scan = @import("passes.zig");
 const columns = @import("column.zig");
 const card = @import("card.zig");
 const rule = @import("rule.zig");
+const device = @import("device_scans.zig");
 const sci = @import("sci.zig");
 const Wave = @import("Wave.zig");
 const Scan = @import("Scan.zig");
@@ -104,6 +108,10 @@ pub const Card = struct {
     }
 };
 
+/// The open cards' passes as device passes and what each reads, in card
+/// then pass order. Caller owns both slices.
+pub const DeviceScans = struct { scans: []scan.Dev, cols: []scan.DevColumns };
+
 /// The `recorded` entry of a column no card reads.
 pub const none = std.math.maxInt(u32);
 
@@ -163,8 +171,8 @@ pub fn init(gpa: Allocator, measures: []const core.Measure, names: []const []con
     return s;
 }
 
-/// Frees everything `init` allocated; a slice from `measured` is the
-/// caller's and survives it.
+/// Frees everything `init` allocated; slices from `measured` and
+/// `deviceScans` are the caller's and survive it.
 pub fn deinit(s: *Stream) void {
     s.arena.deinit();
     s.* = undefined;
@@ -219,6 +227,31 @@ pub fn measured(s: *Stream, gpa: Allocator) Allocator.Error![]core.Measured {
         for (c.scans[0..c.n], o.found[0..c.n]) |*sc, *f| f.* = sc.found();
     }
     return out;
+}
+
+/// Returns every pass of the open `.tran` cards as a device pass and what
+/// it reads, in card then pass order, so a GPU lane can measure without
+/// the host seeing a row (performance TODO 06 6.8); a FIND/DERIV ... WHEN
+/// card still at its WHEN adds a `.find` pass after it. Null when a card
+/// needs more than one row at a time: one that is not `.scan`, an
+/// ERR/EM_AVG pass, or a `par()` waveform past `scan.Program.max` ops.
+pub fn deviceScans(s: *const Stream, gpa: Allocator) Allocator.Error!?DeviceScans {
+    return device.handOut(s, gpa);
+}
+
+/// Takes back the passes `deviceScans` handed out, as the device left
+/// them, and resolves each card they finish, as `feed` would have at the
+/// row that finished it. Asserts that `scans` is what `deviceScans` gave.
+pub fn adoptScans(s: *Stream, scans: []const scan.Dev) void {
+    device.takeBack(s, scans);
+    for (&s.live) |*list| {
+        var kept: usize = 0;
+        for (list.items) |k| if (!s.cards[k].done) {
+            list.items[kept] = k;
+            kept += 1;
+        };
+        list.shrinkRetainingCapacity(kept);
+    }
 }
 
 /// Returns the current row as a one-row result, which the scans' columns read.
@@ -335,7 +368,7 @@ fn catchUp(s: *Stream, c: *Card, data: []const f64) void {
 /// ring, and starts scan 1 at scan 0's event.
 fn next(s: *Stream, c: *Card, data: []const f64) void {
     if (c.stage == .none) return;
-    if (c.ring_y) |y| scan.push(&c.ring, &c.ring_len, .{ s.row[0], y.get(0) });
+    if (c.ring_y) |y| scan.Find.push(&c.ring, &c.ring_len, .{ s.row[0], y.get(0) });
     if (!c.scans[0].over) return;
     const event = c.scans[0].found();
     const stage = c.stage;
@@ -437,6 +470,98 @@ fn expectStreamed(cards: []const core.Measure, early: bool) !usize {
     try std.testing.expectEqualSlices(u64, @ptrCast(want), @ptrCast(got));
     try std.testing.expectEqualStrings(want_text.written(), got_text.written());
     return n;
+}
+
+test "Stream's device passes, fed outside it, resolve and measure as feeding it does, to the bit" {
+    const gpa = std.testing.allocator;
+    const last = core.measure_last;
+    const sum: []const core.MeasureOp = &.{ .{ .vector = "v(a)" }, .{ .vector = "v(b)" }, .add };
+    const scaled: []const core.MeasureOp = &.{ .{ .vector = "v(b)" }, .{ .vector = "v(b)" }, .mul, .neg, .{ .num = 0.5 }, .mul };
+    const slope_t: []const core.MeasureOp = &.{ .{ .vector = "time" }, .{ .num = 0.1 }, .mul, .{ .vector = "v(a)" }, .sub, .{ .measure = 0 }, .{ .num = 3 }, .div, .add };
+    const cards = [_]core.Measure{
+        .{ .analysis = .tran, .name = "w", .func = .when, .first = .{ .vec = "v(a)", .val = 0.2, .rise = 2 } },
+        .{ .analysis = .tran, .name = "wv", .func = .when, .first = .{ .vec = "v(a)", .vec2 = "v(b)", .cross = 3, .td = 1 } },
+        .{ .analysis = .tran, .name = "wl", .func = .when, .first = .{ .vec = "v(a)", .val = 0.2, .fall = last, .to = 15 } },
+        .{ .analysis = .tran, .name = "wn", .func = .when, .first = .{ .vec = "v(a)", .val = 9, .to = 20 } },
+        .{ .analysis = .tran, .name = "tt", .func = .trig_targ, .first = .{ .vec = "v(a)", .val = 0.2, .rise = 1 }, .second = .{ .vec = "v(b)", .val = 0, .fall = 1 } },
+        .{ .analysis = .tran, .name = "fa", .func = .find, .first = .{ .vec = "v(b)", .at = 4.321 } },
+        .{ .analysis = .tran, .name = "da", .func = .deriv, .first = .{ .vec = "v(a)", .at = 7.5 } },
+        .{ .analysis = .tran, .name = "mx", .func = .max, .first = .{ .vec = "v(a)", .from = 1, .to = 6 } },
+        .{ .analysis = .tran, .name = "mn", .func = .min_at, .first = .{ .vec = "v(a)", .from = 1, .to = 6 } },
+        .{ .analysis = .tran, .name = "av", .func = .avg, .first = .{ .vec = "v(b)", .from = 2, .to = 9 } },
+        .{ .analysis = .tran, .name = "pp", .func = .pp, .first = .{ .vec = "v(b)", .to = 12 } },
+        .{ .analysis = .tran, .name = "ig", .func = .integ, .first = .{ .vec = "v(a)", .from = 0.7, .to = 8.3 } },
+        .{ .analysis = .tran, .name = "rm", .func = .rms, .first = .{ .vec = "v(a)", .to = 21 } },
+        // Stages and `par()` waveforms (the scale, an earlier card's NaN).
+        .{ .analysis = .tran, .name = "fw", .func = .find, .first = .{ .vec = "v(b)" }, .second = .{ .vec = "v(a)", .val = -0.3, .fall = 2 } },
+        .{ .analysis = .tran, .name = "dw", .func = .deriv, .first = .{ .ops = sum }, .second = .{ .vec = "v(a)", .val = 0.1, .cross = 4 } },
+        .{ .analysis = .tran, .name = "fp", .func = .find, .first = .{ .vec = "v(b)" }, .second = .{ .vec = "v(a)", .val = 0.05, .rise = 1 } },
+        .{ .analysis = .tran, .name = "fn", .func = .find, .first = .{ .vec = "v(b)" }, .second = .{ .vec = "v(a)", .val = 9, .rise = 1, .to = 5 } },
+        .{ .analysis = .tran, .name = "pa", .func = .avg, .first = .{ .ops = sum, .to = 9 } },
+        .{ .analysis = .tran, .name = "pw", .func = .when, .first = .{ .ops = sum, .ops2 = scaled, .vec2 = "v(b)", .cross = 2 } },
+        .{ .analysis = .tran, .name = "pt", .func = .max, .first = .{ .ops = slope_t, .to = 14 } },
+    };
+    const names: []const []const u8 = &.{ "time", "v(a)", "v(b)" };
+    const rows = 400;
+    for ([_]bool{ false, true }) |early| {
+        var host: Stream = try .init(gpa, &cards, names, &.{ 0, 1 }, &.{"time"});
+        defer host.deinit();
+        var dev: Stream = try .init(gpa, &cards, names, &.{ 0, 1 }, &.{"time"});
+        defer dev.deinit();
+        const got = (try dev.deviceScans(gpa)).?;
+        defer gpa.free(got.scans);
+        defer gpa.free(got.cols);
+        var t: f64 = 0;
+        var rec: std.ArrayList(f64) = .empty;
+        defer rec.deinit(gpa);
+        var stop_host: ?usize = null;
+        var stop_dev: ?usize = null;
+        for (0..rows) |i| {
+            const x = [_]f64{ @sin(t) + 0.5 * @sin(3.1 * t), 0.3 * @cos(0.7 * t) };
+            if (stop_host == null) {
+                try rec.append(gpa, t);
+                host.feed(t, &x, rec.items);
+                if (early and host.open == 0) stop_host = i;
+            }
+            if (stop_dev == null) {
+                var all = true;
+                const at = struct {
+                    v: *const [2]f64,
+                    pub fn at(c: @This(), u: u32) f64 {
+                        return c.v[u];
+                    }
+                }{ .v = &x };
+                for (got.scans, got.cols, 0..) |*d, c, k| {
+                    const y = c.read(t, at);
+                    d.feed(&got.scans[k -| 1], t, y[0], y[1]);
+                    all = all and d.over;
+                }
+                if (early and all) stop_dev = i;
+            }
+            t += 0.05 + 0.04 * @abs(@sin(11 * t));
+        }
+        try std.testing.expectEqual(stop_host, stop_dev);
+        try std.testing.expect(!early or stop_dev != null);
+        dev.adoptScans(got.scans);
+        try std.testing.expectEqual(host.open, dev.open);
+        try std.testing.expectEqualSlices(u64, @ptrCast(host.values), @ptrCast(dev.values));
+        const mh = try host.measured(gpa);
+        defer gpa.free(mh);
+        const md = try dev.measured(gpa);
+        defer gpa.free(md);
+        try std.testing.expectEqualSlices(u8, std.mem.sliceAsBytes(mh), std.mem.sliceAsBytes(md));
+    }
+    // A card that reads two rows at a time, or a power, keeps the host's rows.
+    const pow: []const core.MeasureOp = &.{ .{ .vector = "v(a)" }, .{ .num = 2 }, .pow };
+    const host_only = [_]core.Measure{
+        .{ .analysis = .tran, .name = "e1", .func = .err1, .first = .{ .vec = "v(a)", .vec2 = "v(b)", .to = 9 } },
+        .{ .analysis = .tran, .name = "pw", .func = .max, .first = .{ .ops = pow, .to = 9 } },
+    };
+    for (0..host_only.len) |k| {
+        var s: Stream = try .init(gpa, host_only[k..][0..1], names, &.{ 0, 1 }, &.{"time"});
+        defer s.deinit();
+        try std.testing.expect(try s.deviceScans(gpa) == null);
+    }
 }
 
 test "Stream measures each card as the whole recording does, to the bit, early stop too" {
