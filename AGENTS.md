@@ -189,6 +189,8 @@ governs.
   `docs/REQUESTS.md`, never an edit to their file.
 - Every borrow from ESpice, VerA, Gompute or the research scripts is a row in
   `docs/PROVENANCE.md`.
+- Every idea tried, better or worse, is a row of `docs/research/ideas.tsv` with its verdict for CPU and card in
+  `paths.tsv` and its reasoning in `verdicts/`, before the branch is offered; `python3 docs/research/check.py` exits 0.
 - A production model is a `.va` file in `models/`, copied byte for byte,
   chosen with `-Dmodels` (docs/DECISIONS.md M2). Everything that names VerA
   is the model library's (`src/vera/`), compiled once per model,

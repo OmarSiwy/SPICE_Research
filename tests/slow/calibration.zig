@@ -33,7 +33,9 @@ test "a calibration covers every analysis and stage here, survives its text, and
     try testing.expectEqualDeep(measured, read);
     try testing.expectError(error.ParseZon, advise.calibration.parse(gpa, arena, ".{ .hardware = 3 }"));
 
-    const hardware = try advise.hardwareNow(gpa, arena, testing.io);
+    var hardware = try advise.hardwareNow(gpa, arena, testing.io);
+    // How many cores a process may use can change while it runs; the record keeps those it was measured on.
+    hardware.cores = read.hardware.cores;
     try testing.expect(read.hardware.same(hardware));
     for (std.enums.values(forecast.Kind)) |kind| {
         try testing.expect(read.stages.measuredAt(kind, 1));

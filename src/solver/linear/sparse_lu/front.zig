@@ -92,47 +92,27 @@ const chunk_steps = 16;
 /// Applies `run` to the target held in `planes.work` (lanes `first ..
 /// first + width` of a batch of `lane_count`): for each step `k` of the run,
 /// in order, its value `x_k` is the work entry at `k`, which is cleared and
-/// written to `values` (when `values` is not void, as a factor's U does;
-/// a solve keeps it in the work plane), and the block rows below `k` lose
+/// written to `values`, a factor's U, and the block rows below `k` lose
 /// `L(row, k) x_k`; then each row below the supernode loses
 /// `L(row, k) x_k` for every step of the run, in step order. `tables`
 /// holds the factor's `lower_starts` and `lower_steps`, `planes` its
 /// `lower` and `work`. Bitwise the column walk over the same steps.
-/// Asserts that the run lies inside its supernode.
+/// Asserts that the run has two steps or more inside one supernode.
 pub fn subtract(comptime E: type, tables: anytype, planes: anytype, values: anytype, run: Run, lane_count: usize, first: usize) void {
     const F = E.Lane;
-    assert(run.length >= 1);
+    assert(run.length >= 2);
     assert(run.first_step + run.length - 1 <= run.last_step);
-    const keeps_values = @TypeOf(values) != void;
     const work = planes.work;
     const lower = planes.lower;
     const last: usize = run.last_step;
-
-    // A run of one step is the column walk itself: no row is reused.
-    if (run.length == 1) {
-        const step: usize = run.first_step;
-        const at = laneIndex(step, first, lane_count);
-        const x = E.load(work, at);
-        if (keeps_values) {
-            E.store(work, at, E.zero());
-            E.store(values, laneIndex(run.value_entry, first, lane_count), x);
-        }
-        for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |below| {
-            const target = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
-            E.store(work, target, E.sub(E.load(work, target), E.mul(E.load(lower, laneIndex(below, first, lane_count)), x)));
-        }
-        return;
-    }
 
     // The triangle: each step's value, then the block rows below it.
     for (0..run.length) |offset| {
         const step = run.first_step + offset;
         const at = laneIndex(step, first, lane_count);
         const x = E.load(work, at);
-        if (keeps_values) {
-            E.store(work, at, E.zero());
-            E.store(values, laneIndex(run.value_entry + offset, first, lane_count), x);
-        }
+        E.store(work, at, E.zero());
+        E.store(values, laneIndex(run.value_entry + offset, first, lane_count), x);
         const column = tables.lower_starts[step];
         for (0..last - step) |below| {
             const target = laneIndex(step + 1 + below, first, lane_count);
@@ -153,7 +133,7 @@ pub fn subtract(comptime E: type, tables: anytype, planes: anytype, values: anyt
         for (bases[0..count], xs[0..count], 0..) |*base, *x, offset| {
             const step = run.first_step + done + offset;
             base.* = tables.lower_starts[step] + (last - step);
-            x.* = if (keeps_values) E.load(values, laneIndex(run.value_entry + done + offset, first, lane_count)) else E.load(work, laneIndex(step, first, lane_count));
+            x.* = E.load(values, laneIndex(run.value_entry + done + offset, first, lane_count));
         }
         if (comptime F.width == 1 and E.kind == .real) if (lane_count == 1) {
             rectangleRows(Lanes(F.Scalar, 4), planes, rows, bases[0..count], xs[0..count]);
@@ -232,9 +212,9 @@ pub fn tileRectangle(comptime T: type, comptime width: comptime_int, comptime ma
 /// every column when `masked` is false): a rounded product, then a
 /// rounded difference, never one fused operation.
 pub inline fn subtractMasked(comptime T: type, comptime width: comptime_int, comptime masked: bool, row: @Vector(width, T), l: T, x: @Vector(width, T), mask: @Int(.unsigned, width)) @Vector(width, T) {
-    const difference = row - @as(@Vector(width, T), @splat(l)) * x;
-    if (!masked) return difference;
-    return @select(T, @as(@Vector(width, bool), @bitCast(mask)), difference, row);
+    const product = @as(@Vector(width, T), @splat(l)) * x;
+    // A zero taken away keeps every bit. A select of the difference instead ends as a masked store, microcode on AVX2.
+    return row - if (masked) @select(T, @as(@Vector(width, bool), @bitCast(mask)), product, @as(@Vector(width, T), @splat(0))) else product;
 }
 
 comptime {

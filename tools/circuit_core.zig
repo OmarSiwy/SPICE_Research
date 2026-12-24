@@ -206,8 +206,10 @@ fn simulate(init: std.process.Init, arguments: Arguments, store: []const u8, wri
     defer pool.deinit(gpa);
     var ledger: probe.Ledger = try .init(gpa, pick.threads, @intCast(pick.queries.len));
     defer ledger.deinit(gpa);
+    var memory: run.Memory = .init(gpa, io);
+    defer memory.deinit();
     const started: std.Io.Timestamp = .now(io, .awake);
-    const report = try run.run(gpa, arena, io, &pool, &ledger, session);
+    const report = try run.run(memory.allocator(), arena, io, &pool, &ledger, session);
     const seconds = since(io, started);
     if (advise.record(&answer, pick, session, known, &report, &ledger, seconds)) |record| {
         var line: std.Io.Writer.Allocating = .init(arena);

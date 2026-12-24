@@ -305,7 +305,7 @@ the worker count.
 | `pub fn points(arena: Allocator, size: Size) Allocator.Error![]const <analysis>.Params` | the queries to run, one per parameter row; the runner checks the row type, naming the file, since the registry cannot see the analyses |
 | `pub const expected_binding: probe.Region` | the region the research says should bind |
 | `pub const evidence: []const u8` | what that rests on, citing the brief or a report |
-| `pub const status: registry.case.Status` | `.runnable`, or `.{ .gap = "<the missing piece>" }` |
+| `pub fn transient(arena: Allocator, size: Size) Allocator.Error!tran.Params` | optional: the run a query of `points` reads (`tnoise`), row 0 of the session's `tran` table |
 
 For 6.2 to 6.4 the check is `src/registry/`: a missing declaration or one of
 the wrong kind fails the build with
@@ -373,7 +373,7 @@ growing and Fiduccia-Mattheyses refinement into vertex separators, leaves of
 at most 128 by minimum degree, DECISIONS K14) or `minimum_degree`. Every
 stored L and U column ascends by pivot step, so a fundamental supernode's
 columns are a dense triangle over shared rows and the supernodal path
-(`refactorSupernodes`, `solveSupernodes`, the dense-front kernel
+(`refactorSupernodes`, the dense-front kernel
 `front.zig`) subtracts into each entry in the column walk's order: the same
 bits (K11). The host runs it where a supernode is at least
 `front.wide_supernode` (16) steps wide, the column walk in step order
@@ -690,10 +690,6 @@ is docs/TESTING.md; the rows above are the foundation's and the slice's.
 - The production models run on the CPU at width 1, one library call per
   chunk (DECISIONS ML1, ML2); widths 4 and 8 for the `batch_ok` models are
   not built (V6, request 44 to VerA).
-- One bench case waits for a piece that has no row in the table:
-  `noise_one_instant` runs plain noise at the operating point, where
-  `tnoise` now gives the noise of its transient (DECISIONS TN1); the
-  bench hands a case one table of parameters, and it needs two.
 - What a run does outside every region is the probe's own clock reads,
   about 33 ns per region call (DECISIONS V4): 15% to 19% of wall on the
   small transient and periodic cases with 60,000 to 80,000 region calls
@@ -943,7 +939,6 @@ distance from two ceilings and the weakest region out (docs/BENCH.md).
 |---|---|---|---|
 | the case | which known problem runs | fourteen files | generated enum, `inline for` once per case in `tools/bench.zig` |
 | a region's machine rate | which region the machine file prices | `factor`, `evaluate` | closed enum `probe.Region`, exhaustive switch in `ratesOf` |
-| a case's status | runs today or waits for a piece | runnable, gap | closed `union(enum)`, one switch in the verdict |
 
 ## 17. The time loop, events and the registered items
 

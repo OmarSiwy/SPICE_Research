@@ -28,6 +28,7 @@
 //! - `pub const lane_use_min`: the share of a tile's lane-pairs its columns must use.
 //! - `pub fn pays(symbolic: *const Symbolic) bool`: whether a structure is thick enough to plan tiles for.
 //! - `pub fn refactor(comptime T: type, comptime width: comptime_int, tables: *const Symbolic, plan: *const Plan(width), values: []const T, planes: anytype, condition: []T, growth: []T, relative: f64, absolute: f64) bool`
+//! - `pub inline fn replayUnit(...)`: one unit of it, for a crew too (`crew.zig`).
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -197,15 +198,20 @@ pub fn refactor(comptime T: type, comptime width: comptime_int, tables: *const S
     @memset(planes.work, 0);
     @memset(planes.tile, 0);
     var estimates: replay.Estimates(F) = .{};
-    for (0..plan.unitCount()) |unit| {
-        const start = plan.unit_starts[unit];
-        if (plan.unit_starts[unit + 1] - start == 1) {
-            replay.columnByRuns(F, tables, values, planes, &estimates, start, 1, 0, relative, absolute);
-        } else {
-            tileStep(T, width, tables, plan, values, planes, &estimates, unit, relative, absolute);
-        }
-    }
+    for (0..plan.unitCount()) |unit| replayUnit(T, width, tables, plan, values, planes, &estimates, unit, replay.NoWait{}, relative, absolute);
     return estimates.finish(condition, growth, 0);
+}
+
+/// Unit `unit` of `refactor`. Calls `ready.wait(step)` before it reads a run
+/// of finished steps, with the run's last, so that others may still be
+/// making them. `planes.work` and `planes.tile` are zero before it and after.
+pub inline fn replayUnit(comptime T: type, comptime width: comptime_int, tables: *const Symbolic, plan: *const Plan(width), values: []const T, planes: anytype, estimates: *replay.Estimates(Lanes(T, 1)), unit: usize, ready: anytype, relative: f64, absolute: f64) void {
+    const start = plan.unit_starts[unit];
+    if (plan.unit_starts[unit + 1] - start == 1) {
+        replay.columnByRuns(Lanes(T, 1), tables, values, planes, estimates, start, ready, 1, 0, relative, absolute);
+    } else {
+        tileStep(T, width, tables, plan, values, planes, estimates, unit, ready, relative, absolute);
+    }
 }
 
 // ---- private ----
@@ -215,7 +221,7 @@ pub fn refactor(comptime T: type, comptime width: comptime_int, tables: *const S
 /// plane; every source run in step order (`run`); then its own steps in
 /// order, each finishing its column (pivot, L, test) and, as a source of
 /// the tile's later columns, subtracted from them.
-fn tileStep(comptime T: type, comptime width: comptime_int, tables: *const Symbolic, plan: *const Plan(width), values: []const T, planes: anytype, estimates: *replay.Estimates(Lanes(T, 1)), unit: usize, relative: f64, absolute: f64) void {
+fn tileStep(comptime T: type, comptime width: comptime_int, tables: *const Symbolic, plan: *const Plan(width), values: []const T, planes: anytype, estimates: *replay.Estimates(Lanes(T, 1)), unit: usize, ready: anytype, relative: f64, absolute: f64) void {
     const V = @Vector(width, T);
     const tile = planes.tile;
     const start = plan.unit_starts[unit];
@@ -239,7 +245,7 @@ fn tileStep(comptime T: type, comptime width: comptime_int, tables: *const Symbo
         while (at + length < sources.len and tables.supernode_of_step[sources[at + length]] == supernode) length += 1;
         // A column names a suffix of each supernode before it, so a run's steps are consecutive.
         assert(sources[at + length - 1] - sources[at] == length - 1);
-        run(T, width, tables, planes, estimates, &cursors, sources[at..][0..length], masks[at..][0..length], tables.supernode_starts[supernode + 1] - 1);
+        run(T, width, tables, planes, estimates, &cursors, ready, sources[at..][0..length], masks[at..][0..length], tables.supernode_starts[supernode + 1] - 1);
         at += length;
     }
     for (0..columns) |offset| {
@@ -276,7 +282,7 @@ fn tileStep(comptime T: type, comptime width: comptime_int, tables: *const Symbo
 /// plane (after the steps before it), cleared and written to U, then
 /// subtracted from the supernode's rows below it (the triangle); then the
 /// rows below the supernode through the dense-front kernel's rectangle.
-fn run(comptime T: type, comptime width: comptime_int, tables: *const Symbolic, planes: anytype, estimates: *replay.Estimates(Lanes(T, 1)), cursors: *[width]u32, steps: []const u32, masks: []const Plan(width).Mask, last: u32) void {
+fn run(comptime T: type, comptime width: comptime_int, tables: *const Symbolic, planes: anytype, estimates: *replay.Estimates(Lanes(T, 1)), cursors: *[width]u32, ready: anytype, steps: []const u32, masks: []const Plan(width).Mask, last: u32) void {
     const V = @Vector(width, T);
     const full = std.math.maxInt(Plan(width).Mask);
     const tile = planes.tile;
@@ -284,6 +290,8 @@ fn run(comptime T: type, comptime width: comptime_int, tables: *const Symbolic, 
     var done: usize = 0;
     while (done < steps.len) {
         const count = @min(staged_steps, steps.len - done);
+        // Stage by stage: in a dense trunk the run is every step before the tile, the last of them just being made.
+        ready.wait(steps[done + count - 1]);
         var xs: [staged_steps]V = undefined;
         var bases: [staged_steps]usize = undefined;
         var every = true;

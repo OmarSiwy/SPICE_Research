@@ -115,6 +115,8 @@ pub const Layout = extern struct {
     reference: u8 = no_row,
     /// The unknowns that float with `reference`, itself included: one bit each.
     floating: u64 = 0,
+    /// The internal unknowns that are a branch's current, one bit each; every other unknown is a node's potential.
+    flows: u64,
     /// The unknowns a cold start sets (`seed`), a subset of those `limit`
     /// may move; zero for a model that sets none.
     seeds: u64,

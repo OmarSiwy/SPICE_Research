@@ -60,8 +60,11 @@ pub const quick: Sizes = .{ .machine = calibrate.quick, .reference = reference.q
 /// nothing on return. Errors: `calibrate.measure`'s and `reference.measure`'s.
 pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, sizes: Sizes) !Calibration {
     const machine = try calibrate.measure(gpa, arena, io, sizes.machine);
+    var hardware = try calibrate.hardware.now(gpa, arena, io);
+    // The cores it was measured on: how many a process may use can change meanwhile.
+    hardware.cores = machine.host.cores.?.value;
     return .{
-        .hardware = try calibrate.hardware.now(gpa, arena, io),
+        .hardware = hardware,
         .machine = machine,
         .stages = try reference.measure(gpa, arena, io, &machine, sizes.reference),
     };

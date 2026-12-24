@@ -38,6 +38,7 @@ pub const all = [_]Shape{
     .{ .name = "bsim4va_bench", .model = "bsim4va", .reference = "s", .units = true, .cards = &bench, .on_card = true },
     .{ .name = "bsim4va_bare", .model = "bsim4va", .reference = "s", .units = true, .cards = &bare },
     .{ .name = "bsim4va_ptm45", .model = "bsim4va", .reference = "s", .units = true, .cards = &ptm45 },
+    .{ .name = "bsim4va_ends_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ends },
     .{ .name = "bsim4va_bench_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bench },
     .{ .name = "bsim4va_bare_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bare },
     .{ .name = "bsim4va_ptm45_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ptm45 },
@@ -49,6 +50,12 @@ const bench = [_]Shape.Card{
     .{ .path = "bench/cards/bsim4_nch.zon", .parameters = mos("0.4e-6", "0.1e-6", junctions("0.1e-12", "1.3e-6")) },
     .{ .path = "bench/cards/bsim4_pch.zon", .parameters = mos("0.8e-6", "0.1e-6", junctions("0.2e-12", "2.1e-6")) },
 };
+/// The bench cards with a square of resistive diffusion at each end: a drain and a source node inside.
+const ends = [_]Shape.Card{
+    .{ .path = "bench/cards/bsim4_nch.zon", .parameters = mos("0.4e-6", "0.1e-6", junctions("0.1e-12", "1.3e-6") ++ resistive) },
+    .{ .path = "bench/cards/bsim4_pch.zon", .parameters = mos("0.8e-6", "0.1e-6", junctions("0.2e-12", "2.1e-6") ++ resistive) },
+};
+const resistive = " .{ .name = \"rdsmod\", .value = 1 }, .{ .name = \"rsh\", .value = 5 }, .{ .name = \"nrd\", .value = 1 }, .{ .name = \"nrs\", .value = 1 },";
 /// The same cards with no junction area: `eval` skips both diodes, so it is another shape.
 const bare = [_]Shape.Card{
     .{ .path = "bench/cards/bsim4_nch.zon", .parameters = mos("0.4e-6", "0.1e-6", "") },

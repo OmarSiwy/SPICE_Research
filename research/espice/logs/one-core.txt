@@ -1,0 +1,241 @@
+sram_100          ours:order                       setup 7.5 fill 244 pairs 353
+sram_100          ours:dissection                  setup 10.6 fill 244 pairs 353
+sram_100          ours:batch8                      refactor 2.2 solve 0.6
+sram_100          ours:minimum_degree              setup 12.6 first 1.4 pivoted 10.6 refactor 0.9 solve 0.3 residual 5.7e-16 fill 244 pairs 353 refused 0
+sram_100          ours:lanes                       setup 16.7 first 0.9 pivoted 0.8 refactor 0.5 solve 0.2 residual 3.2e-16 fill 268 pairs 601 refused 0
+sram_100          espice:main                      setup 12.5 first 5.3 refactor 0.6 solve 0.3 residual 4.9e-16 fill 244 pairs 353 refused 0
+sram_100          espice:order                     setup 8.8 fill 244 pairs 353 blocks 1 largest 34
+sram_100          espice:same                      refactor 0.0
+sram_100          noskip:main                      setup 12.4 first 5.4 refactor 0.6 solve 0.2 residual 4.9e-16 fill 244 pairs 353 refused 0
+sram_100          noskip:order                     setup 8.8 fill 244 pairs 353 blocks 1 largest 34
+sram_100          noskip:same                      refactor 0.0
+sram_100          unpaired:main                    setup 12.6 first 5.3 refactor 0.6 solve 0.3 residual 4.9e-16 fill 244 pairs 353 refused 0
+sram_100          unpaired:order                   setup 8.8 fill 244 pairs 353 blocks 1 largest 34
+sram_100          unpaired:same                    refactor 0.0
+sram_100          development:runs                 setup 11.9 first 5.1 refactor 0.6 solve 0.3 residual 4.9e-16 fill 244 pairs 353 refused 0
+sram_100          development:order                setup 9.6 fill 244 pairs 353 blocks 1 largest 34
+sram_100          development:dissection           setup 9.3 fill 244 pairs 353 blocks 1 largest 34
+sram_100          development:same                 refactor 0.0
+sram_100          klu:klu                          setup 6.6 first 4.3 refactor 1.2 solve 0.3 residual 4.6e-16 fill 244 pairs 406 blocks 1
+ring_100          ours:order                       setup 5.9 fill 218 pairs 170
+ring_100          ours:dissection                  setup 8.8 fill 218 pairs 170
+ring_100          ours:batch8                      refactor 1.9 solve 1.1
+ring_100          ours:minimum_degree              setup 12.9 first 1.2 pivoted 15.5 refactor 0.7 solve 0.5 residual 7.4e-16 fill 218 pairs 170 refused 0
+ring_100          ours:lanes                       setup 14.8 first 0.8 pivoted 0.7 refactor 0.4 solve 0.2 residual 2.9e-15 fill 272 pairs 390 refused 0
+ring_100          espice:main                      setup 9.8 first 5.2 refactor 0.5 solve 0.5 residual 3.1e-16 fill 218 pairs 170 refused 0
+ring_100          espice:order                     setup 7.6 fill 218 pairs 170 blocks 2 largest 24
+ring_100          espice:same                      refactor 0.0
+ring_100          noskip:main                      setup 9.2 first 4.5 refactor 0.5 solve 0.5 residual 3.1e-16 fill 218 pairs 170 refused 0
+ring_100          noskip:order                     setup 7.6 fill 218 pairs 170 blocks 2 largest 24
+ring_100          noskip:same                      refactor 0.0
+ring_100          unpaired:main                    setup 9.1 first 4.3 refactor 0.5 solve 0.5 residual 3.1e-16 fill 218 pairs 170 refused 0
+ring_100          unpaired:order                   setup 7.7 fill 218 pairs 170 blocks 2 largest 24
+ring_100          unpaired:same                    refactor 0.0
+ring_100          development:runs                 setup 9.9 first 4.3 refactor 0.5 solve 0.5 residual 3.1e-16 fill 218 pairs 170 refused 0
+ring_100          development:order                setup 8.3 fill 218 pairs 170 blocks 2 largest 24
+ring_100          development:dissection           setup 8.2 fill 218 pairs 170 blocks 2 largest 24
+ring_100          development:same                 refactor 0.0
+ring_100          klu:klu                          setup 6.0 first 4.2 refactor 1.0 solve 0.5 residual 3.2e-16 fill 218 pairs 213 blocks 2
+logic_1k          ours:order                       setup 204.6 fill 6.36e+03 pairs 3.98e+04
+logic_1k          ours:dissection                  setup 1019.2 fill 8.18e+03 pairs 6.44e+04
+logic_1k          ours:batch8                      refactor 119.3 solve 16.2
+logic_1k          ours:minimum_degree              setup 316.6 first 201.3 pivoted 632.9 refactor 36.9 solve 5.5 residual 9.3e-16 fill 6.36e+03 pairs 3.98e+04 refused 0
+logic_1k          ours:lanes                       setup 1167.1 first 46.0 pivoted 41.6 refactor 37.5 solve 4.8 residual 1.2e-15 fill 6.97e+03 pairs 5.84e+04 refused 0
+logic_1k          espice:main                      setup 343.3 first 185.1 refactor 35.7 solve 5.7 residual 1.3e-15 fill 6.3e+03 pairs 3.8e+04 refused 0
+logic_1k          espice:order                     setup 288.2 fill 6.3e+03 pairs 3.8e+04 blocks 5 largest 517
+logic_1k          espice:same                      refactor 0.4
+logic_1k          espice:bbd-bbd                   blocks 167 largest 16 border 128 refactor 108.9 solve 12.4 residual 7.4e-15
+logic_1k          noskip:main                      setup 340.3 first 187.6 refactor 36.4 solve 5.1 residual 1.3e-15 fill 6.3e+03 pairs 3.8e+04 refused 0
+logic_1k          noskip:order                     setup 287.3 fill 6.3e+03 pairs 3.8e+04 blocks 5 largest 517
+logic_1k          noskip:same                      refactor 0.4
+logic_1k          noskip:bbd-bbd                   blocks 167 largest 16 border 128 refactor 110.0 solve 12.8 residual 7.4e-15
+logic_1k          unpaired:main                    setup 341.3 first 181.7 refactor 38.1 solve 5.9 residual 1.3e-15 fill 6.3e+03 pairs 3.8e+04 refused 0
+logic_1k          unpaired:order                   setup 285.9 fill 6.3e+03 pairs 3.8e+04 blocks 5 largest 517
+logic_1k          unpaired:same                    refactor 0.5
+logic_1k          unpaired:bbd-bbd                 blocks 167 largest 16 border 128 refactor 110.5 solve 12.7 residual 7.4e-15
+logic_1k          development:runs                 setup 347.2 first 224.0 refactor 35.9 solve 5.6 residual 1.3e-15 fill 6.3e+03 pairs 3.8e+04 refused 0
+logic_1k          development:order                setup 296.8 fill 6.3e+03 pairs 3.8e+04 blocks 5 largest 517
+logic_1k          development:dissection           setup 734.8 fill 1.02e+04 pairs 1.19e+05 blocks 5 largest 517
+logic_1k          development:same                 refactor 0.4
+logic_1k          development:bbd-bbd              blocks 167 largest 16 border 128 refactor 110.7 solve 12.6 residual 7.4e-15
+logic_1k          klu:klu                          setup 171.2 first 185.6 refactor 49.5 solve 7.0 residual 1e-15 fill 6.41e+03 pairs 4.26e+04 blocks 5
+sram_1k           ours:order                       setup 127.5 fill 3.18e+03 pairs 9.57e+03
+sram_1k           ours:dissection                  setup 639.3 fill 4.48e+03 pairs 2.63e+04
+sram_1k           ours:batch8                      refactor 42.6 solve 7.8
+sram_1k           ours:minimum_degree              setup 167.9 first 59.2 pivoted 206.0 refactor 14.6 solve 2.6 residual 1.6e-15 fill 3.18e+03 pairs 9.57e+03 refused 0
+sram_1k           ours:lanes                       setup 267.6 first 9.9 pivoted 9.2 refactor 8.5 solve 1.8 residual 2.4e-15 fill 3.19e+03 pairs 1.21e+04 refused 0
+sram_1k           espice:main                      setup 204.0 first 68.3 refactor 12.2 solve 2.9 residual 1.3e-15 fill 3.18e+03 pairs 9.57e+03 refused 0
+sram_1k           espice:order                     setup 164.8 fill 3.18e+03 pairs 9.57e+03 blocks 1 largest 356
+sram_1k           espice:same                      refactor 0.4
+sram_1k           espice:bbd-bbd                   blocks 10 largest 34 border 16 refactor 163.7 solve 9.4 residual 7e-16
+sram_1k           noskip:main                      setup 210.3 first 64.3 refactor 12.2 solve 2.6 residual 1.3e-15 fill 3.18e+03 pairs 9.57e+03 refused 0
+sram_1k           noskip:order                     setup 169.8 fill 3.18e+03 pairs 9.57e+03 blocks 1 largest 356
+sram_1k           noskip:same                      refactor 0.3
+sram_1k           noskip:bbd-bbd                   blocks 10 largest 34 border 16 refactor 172.4 solve 9.8 residual 7e-16
+sram_1k           unpaired:main                    setup 209.2 first 63.2 refactor 11.9 solve 2.8 residual 1.3e-15 fill 3.18e+03 pairs 9.57e+03 refused 0
+sram_1k           unpaired:order                   setup 167.2 fill 3.18e+03 pairs 9.57e+03 blocks 1 largest 356
+sram_1k           unpaired:same                    refactor 0.3
+sram_1k           unpaired:bbd-bbd                 blocks 10 largest 34 border 16 refactor 167.0 solve 9.4 residual 7e-16
+sram_1k           development:runs                 setup 208.5 first 62.3 refactor 12.3 solve 2.8 residual 1.3e-15 fill 3.18e+03 pairs 9.57e+03 refused 0
+sram_1k           development:order                setup 185.4 fill 3.18e+03 pairs 9.57e+03 blocks 1 largest 356
+sram_1k           development:dissection           setup 177.8 fill 3.18e+03 pairs 9.57e+03 blocks 1 largest 356
+sram_1k           development:same                 refactor 0.4
+sram_1k           development:bbd-bbd              blocks 10 largest 34 border 16 refactor 166.4 solve 9.5 residual 7e-16
+sram_1k           klu:klu                          setup 95.5 first 71.0 refactor 18.1 solve 3.2 residual 9.4e-16 fill 3.18e+03 pairs 1.03e+04 blocks 1
+mesh_100          ours:order                       setup 154.9 fill 9.87e+03 pairs 8.71e+04
+mesh_100          ours:dissection                  setup 671.5 fill 1.27e+04 pairs 1.58e+05
+mesh_100          ours:batch8                      refactor 222.1 solve 21.9
+mesh_100          ours:minimum_degree              setup 326.0 first 225.3 pivoted 787.8 refactor 56.0 solve 7.5 residual 4.8e-16 fill 9.87e+03 pairs 8.71e+04 refused 0
+mesh_100          espice:main                      setup 297.0 first 301.8 refactor 76.6 solve 7.8 residual 4.4e-16 fill 1e+04 pairs 9.11e+04 refused 0
+mesh_100          espice:order                     setup 239.3 fill 1e+04 pairs 9.11e+04 blocks 1 largest 414
+mesh_100          espice:same                      refactor 0.3
+mesh_100          noskip:main                      setup 300.7 first 302.6 refactor 76.6 solve 7.2 residual 4.4e-16 fill 1e+04 pairs 9.11e+04 refused 0
+mesh_100          noskip:order                     setup 241.4 fill 1e+04 pairs 9.11e+04 blocks 1 largest 414
+mesh_100          noskip:same                      refactor 0.4
+mesh_100          unpaired:main                    setup 292.7 first 294.5 refactor 76.4 solve 7.8 residual 4.4e-16 fill 1e+04 pairs 9.11e+04 refused 0
+mesh_100          unpaired:order                   setup 239.3 fill 1e+04 pairs 9.11e+04 blocks 1 largest 414
+mesh_100          unpaired:same                    refactor 0.3
+mesh_100          development:runs                 setup 301.4 first 353.6 refactor 75.8 solve 7.8 residual 4.4e-16 fill 1e+04 pairs 9.11e+04 refused 0
+mesh_100          development:order                setup 251.6 fill 1e+04 pairs 9.11e+04 blocks 1 largest 414
+mesh_100          development:dissection           setup 243.3 fill 1e+04 pairs 9.11e+04 blocks 1 largest 414
+mesh_100          development:same                 refactor 0.4
+mesh_100          klu:klu                          setup 166.3 first 259.3 refactor 81.6 solve 8.6 residual 6.9e-16 fill 9.86e+03 pairs 8.92e+04 blocks 1
+sram_10k          ours:order                       setup 2366.3 fill 3.27e+04 pairs 2.49e+05
+sram_10k          ours:dissection                  setup 4472.4 fill 4.56e+04 pairs 6.14e+05
+sram_10k          ours:batch8                      refactor 887.5 solve 91.0
+sram_10k          ours:minimum_degree              setup 2762.0 first 663.8 pivoted 2242.6 refactor 205.5 solve 25.6 residual 5.1e-15 fill 3.27e+04 pairs 2.49e+05 refused 0
+sram_10k          ours:lanes                       setup 6332.4 first 253.9 pivoted 199.4 refactor 182.0 solve 19.1 residual 5.7e-15 fill 3.28e+04 pairs 2.76e+05 refused 0
+sram_10k          espice:main                      setup 3274.0 first 639.5 refactor 212.9 solve 28.2 residual 4.6e-15 fill 3.27e+04 pairs 2.49e+05 refused 0
+sram_10k          espice:order                     setup 3015.8 fill 3.27e+04 pairs 2.49e+05 blocks 1 largest 3.44e+03
+sram_10k          espice:same                      refactor 3.7
+sram_10k          espice:bbd-bbd                   blocks 364 largest 53 border 64 refactor 4934.0 solve 125.2 residual 8.2e-15
+sram_10k          noskip:main                      setup 3247.3 first 659.1 refactor 212.7 solve 26.4 residual 4.6e-15 fill 3.27e+04 pairs 2.49e+05 refused 0
+sram_10k          noskip:order                     setup 3038.0 fill 3.27e+04 pairs 2.49e+05 blocks 1 largest 3.44e+03
+sram_10k          noskip:same                      refactor 3.6
+sram_10k          noskip:bbd-bbd                   blocks 364 largest 53 border 64 refactor 4943.0 solve 126.7 residual 8.2e-15
+sram_10k          unpaired:main                    setup 3183.8 first 644.8 refactor 212.3 solve 27.9 residual 4.6e-15 fill 3.27e+04 pairs 2.49e+05 refused 0
+sram_10k          unpaired:order                   setup 3010.7 fill 3.27e+04 pairs 2.49e+05 blocks 1 largest 3.44e+03
+sram_10k          unpaired:same                    refactor 3.6
+sram_10k          unpaired:bbd-bbd                 blocks 364 largest 53 border 64 refactor 4969.4 solve 125.3 residual 8.2e-15
+sram_10k          development:runs                 setup 3732.0 first 720.6 refactor 219.8 solve 28.6 residual 4.6e-15 fill 3.27e+04 pairs 2.49e+05 refused 0
+sram_10k          development:order                setup 3545.2 fill 3.27e+04 pairs 2.49e+05 blocks 1 largest 3.44e+03
+sram_10k          development:dissection           setup 6663.4 fill 3.68e+04 pairs 5.39e+05 blocks 1 largest 3.44e+03
+sram_10k          development:same                 refactor 3.6
+sram_10k          development:bbd-bbd              blocks 364 largest 53 border 64 refactor 4967.8 solve 126.0 residual 8.2e-15
+sram_10k          klu:klu                          setup 1548.0 first 706.0 refactor 287.3 solve 32.6 residual 4.6e-15 fill 3.27e+04 pairs 2.56e+05 blocks 1
+ALONE on 4-7 (others: 56% of a core)
+digital_pll       ours:order                       setup 4088.5 fill 1.69e+05 pairs 5.55e+06
+digital_pll       ours:dissection                  setup 14836.8 fill 1.8e+05 pairs 5.47e+06
+digital_pll       ours:batch8                      refactor 11685.4 solve 901.7
+digital_pll       ours:minimum_degree              setup 7118.2 first 3837.0 pivoted 15521.6 refactor 1561.6 solve 131.9 residual 1.5e-15 fill 1.69e+05 pairs 5.55e+06 refused 0
+digital_pll       espice:main                      setup 4365.8 first 7091.7 refactor 3988.8 solve 134.1 residual 2.2e-15 fill 1.74e+05 pairs 6.11e+06 refused 0
+digital_pll       espice:order                     setup 3744.0 fill 1.74e+05 pairs 6.11e+06 blocks 1 largest 4.09e+03
+digital_pll       espice:same                      refactor 4.0
+digital_pll       noskip:main                      setup 4355.9 first 7342.9 refactor 4047.7 solve 126.8 residual 2.2e-15 fill 1.74e+05 pairs 6.11e+06 refused 0
+digital_pll       noskip:order                     setup 3740.3 fill 1.74e+05 pairs 6.11e+06 blocks 1 largest 4.09e+03
+digital_pll       noskip:same                      refactor 4.0
+digital_pll       unpaired:main                    setup 4362.8 first 7210.9 refactor 4498.2 solve 133.2 residual 2.2e-15 fill 1.74e+05 pairs 6.11e+06 refused 0
+digital_pll       unpaired:order                   setup 3768.1 fill 1.74e+05 pairs 6.11e+06 blocks 1 largest 4.09e+03
+digital_pll       unpaired:same                    refactor 4.0
+digital_pll       development:runs                 setup 4664.0 first 8759.7 refactor 1944.1 solve 130.9 residual 2.2e-15 fill 1.74e+05 pairs 6.11e+06 refused 0
+digital_pll       development:order                setup 3878.2 fill 1.74e+05 pairs 6.11e+06 blocks 1 largest 4.09e+03
+digital_pll       development:dissection           setup 14856.7 fill 3.26e+05 pairs 2.11e+07 blocks 1 largest 4.09e+03
+digital_pll       development:same                 refactor 4.0
+digital_pll       klu:klu                          setup 2169.7 first 7238.9 refactor 4674.4 solve 183.2 residual 1.6e-15 fill 1.74e+05 pairs 6.15e+06 blocks 1
+caravel_clocking  ours:order                       setup 4740.7 fill 1.8e+05 pairs 5.1e+06
+caravel_clocking  ours:dissection                  setup 19413.9 fill 1.95e+05 pairs 4.64e+06
+caravel_clocking  ours:batch8                      refactor 10603.9 solve 892.4
+caravel_clocking  ours:minimum_degree              setup 8091.8 first 4102.5 pivoted 16002.4 refactor 1579.3 solve 147.4 residual 3e-14 fill 1.8e+05 pairs 5.1e+06 refused 0
+caravel_clocking  espice:main                      setup 4909.2 first 7455.8 refactor 3243.3 solve 138.9 residual 1.2e-14 fill 1.75e+05 pairs 4.57e+06 refused 0
+caravel_clocking  espice:order                     setup 4202.9 fill 1.75e+05 pairs 4.57e+06 blocks 1 largest 5.14e+03
+caravel_clocking  espice:same                      refactor 4.9
+caravel_clocking  noskip:main                      setup 4924.2 first 7702.9 refactor 3214.1 solve 133.7 residual 1.2e-14 fill 1.75e+05 pairs 4.57e+06 refused 0
+caravel_clocking  noskip:order                     setup 4263.0 fill 1.75e+05 pairs 4.57e+06 blocks 1 largest 5.14e+03
+caravel_clocking  noskip:same                      refactor 4.9
+caravel_clocking  unpaired:main                    setup 4879.0 first 7395.6 refactor 3357.6 solve 143.2 residual 1.2e-14 fill 1.75e+05 pairs 4.57e+06 refused 0
+caravel_clocking  unpaired:order                   setup 4212.9 fill 1.75e+05 pairs 4.57e+06 blocks 1 largest 5.14e+03
+caravel_clocking  unpaired:same                    refactor 4.9
+caravel_clocking  development:runs                 setup 5296.6 first 8505.7 refactor 1740.8 solve 137.9 residual 1.2e-14 fill 1.75e+05 pairs 4.57e+06 refused 0
+caravel_clocking  development:order                setup 4392.4 fill 1.75e+05 pairs 4.57e+06 blocks 1 largest 5.14e+03
+caravel_clocking  development:dissection           setup 15005.7 fill 3.5e+05 pairs 1.99e+07 blocks 1 largest 5.14e+03
+caravel_clocking  development:same                 refactor 4.7
+caravel_clocking  klu:klu                          setup 2467.5 first 7219.6 refactor 4379.6 solve 172.7 residual 3.3e-14 fill 1.78e+05 pairs 4.93e+06 blocks 1
+logic_10k         ours:order                       setup 4168.1 fill 3.16e+05 pairs 3.34e+07
+logic_10k         ours:dissection                  setup 20069.5 fill 3.29e+05 pairs 2.31e+07
+logic_10k         ours:batch8                      refactor 68492.5 solve 2486.3
+logic_10k         ours:minimum_degree              setup 9647.9 first 9044.5 pivoted 42013.1 refactor 5267.5 solve 237.9 residual 5e-15 fill 3.16e+05 pairs 3.34e+07 refused 0
+logic_10k         espice:main                      setup 4735.6 first 16828.2 refactor 15871.5 solve 232.2 residual 2.4e-15 fill 2.98e+05 pairs 2.88e+07 refused 0
+logic_10k         espice:order                     setup 3804.2 fill 2.98e+05 pairs 2.88e+07 blocks 16 largest 5.19e+03
+logic_10k         espice:same                      refactor 3.8
+logic_10k         noskip:main                      setup 4718.8 first 17457.2 refactor 15866.9 solve 226.2 residual 2.4e-15 fill 2.98e+05 pairs 2.88e+07 refused 0
+logic_10k         noskip:order                     setup 3822.2 fill 2.98e+05 pairs 2.88e+07 blocks 16 largest 5.19e+03
+logic_10k         noskip:same                      refactor 3.7
+logic_10k         unpaired:main                    setup 4718.1 first 16732.9 refactor 17101.5 solve 270.6 residual 2.4e-15 fill 2.98e+05 pairs 2.88e+07 refused 0
+logic_10k         unpaired:order                   setup 3827.5 fill 2.98e+05 pairs 2.88e+07 blocks 16 largest 5.19e+03
+logic_10k         unpaired:same                    refactor 3.9
+logic_10k         development:runs                 setup 4845.6 first 19545.2 refactor 6465.5 solve 230.3 residual 2.4e-15 fill 2.98e+05 pairs 2.88e+07 refused 0
+logic_10k         development:order                setup 4002.2 fill 2.98e+05 pairs 2.88e+07 blocks 16 largest 5.19e+03
+logic_10k         development:dissection           setup 15411.5 fill 5.12e+05 pairs 5.71e+07 blocks 16 largest 5.19e+03
+logic_10k         development:same                 refactor 4.0
+logic_10k         klu:klu                          setup 2098.7 first 23946.5 refactor 19897.0 solve 246.3 residual 3.6e-15 fill 3.08e+05 pairs 3.16e+07 blocks 16
+ALONE on 4-7 (others: 47% of a core)
+ring_10k          ours:order                       setup 574.5 fill 2.4e+04 pairs 1.88e+04
+ring_10k          ours:dissection                  setup 1063.5 fill 2.4e+04 pairs 1.88e+04
+ring_10k          ours:batch8                      refactor 232.5 solve 132.2
+ring_10k          ours:minimum_degree              setup 941.1 first 77.7 pivoted 762.3 refactor 77.4 solve 48.3 residual 3.6e-16 fill 2.4e+04 pairs 1.88e+04 refused 0
+ring_10k          ours:lanes                       setup 2047.7 first 32.9 pivoted 31.9 refactor 31.5 solve 15.6 residual 1e-15 fill 2.41e+04 pairs 1.43e+04 refused 0
+ring_10k          espice:main                      setup 943.6 first 369.0 refactor 64.0 solve 50.3 residual 4.6e-16 fill 2.4e+04 pairs 1.88e+04 refused 0
+ring_10k          espice:order                     setup 816.1 fill 2.4e+04 pairs 1.88e+04 blocks 186 largest 32
+ring_10k          espice:same                      refactor 2.1
+ring_10k          espice:bbd-bbd                   blocks 186 largest 32 border 0 refactor 363.8 solve 104.6 residual 1.5e-15
+ring_10k          noskip:main                      setup 929.8 first 325.9 refactor 64.1 solve 47.8 residual 4.6e-16 fill 2.4e+04 pairs 1.88e+04 refused 0
+ring_10k          noskip:order                     setup 814.2 fill 2.4e+04 pairs 1.88e+04 blocks 186 largest 32
+ring_10k          noskip:same                      refactor 2.1
+ring_10k          noskip:bbd-bbd                   blocks 186 largest 32 border 0 refactor 380.8 solve 110.5 residual 1.5e-15
+ring_10k          unpaired:main                    setup 946.2 first 325.7 refactor 61.3 solve 49.9 residual 4.6e-16 fill 2.4e+04 pairs 1.88e+04 refused 0
+ring_10k          unpaired:order                   setup 802.8 fill 2.4e+04 pairs 1.88e+04 blocks 186 largest 32
+ring_10k          unpaired:same                    refactor 2.2
+ring_10k          unpaired:bbd-bbd                 blocks 186 largest 32 border 0 refactor 363.4 solve 104.8 residual 1.5e-15
+ring_10k          development:runs                 setup 994.6 first 336.7 refactor 64.9 solve 50.0 residual 4.6e-16 fill 2.4e+04 pairs 1.88e+04 refused 0
+ring_10k          development:order                setup 884.7 fill 2.4e+04 pairs 1.88e+04 blocks 186 largest 32
+ring_10k          development:dissection           setup 885.5 fill 2.4e+04 pairs 1.88e+04 blocks 186 largest 32
+ring_10k          development:same                 refactor 2.2
+ring_10k          development:bbd-bbd              blocks 186 largest 32 border 0 refactor 369.1 solve 104.7 residual 1.5e-15
+ring_10k          klu:klu                          setup 584.6 first 502.5 refactor 111.8 solve 61.0 residual 4.5e-16 fill 2.4e+04 pairs 2.35e+04 blocks 186
+tran_chain_10k    ours:order                       setup 445.8 fill 1.5e+04 pairs 5e+03
+tran_chain_10k    ours:dissection                  setup 4317.7 fill 2.49e+04 pairs 1.99e+04
+tran_chain_10k    ours:batch8                      refactor 166.0 solve 134.3
+tran_chain_10k    ours:minimum_degree              setup 644.7 first 55.7 pivoted 406.9 refactor 55.4 solve 54.3 residual 1.9e-16 fill 1.5e+04 pairs 5e+03 refused 0
+tran_chain_10k    ours:lanes                       setup 2017.4 first 33.6 pivoted 32.4 refactor 32.4 solve 15.4 residual 3.4e-16 fill 2.52e+04 pairs 1.6e+04 refused 0
+tran_chain_10k    espice:main-tridiagonal          setup 26.4 first 85.2 refactor 23.9 solve 31.6 residual 1.9e-16
+tran_chain_10k    espice:order                     setup 519.6 fill 1.5e+04 pairs 5e+03 blocks 1 largest 5e+03
+tran_chain_10k    espice:same                      refactor 2.3
+tran_chain_10k    noskip:main-tridiagonal          setup 26.6 first 85.7 refactor 23.7 solve 31.7 residual 1.9e-16
+tran_chain_10k    noskip:order                     setup 535.4 fill 1.5e+04 pairs 5e+03 blocks 1 largest 5e+03
+tran_chain_10k    noskip:same                      refactor 2.4
+tran_chain_10k    unpaired:main-tridiagonal        setup 27.1 first 84.0 refactor 23.8 solve 31.7 residual 1.9e-16
+tran_chain_10k    unpaired:order                   setup 527.7 fill 1.5e+04 pairs 5e+03 blocks 1 largest 5e+03
+tran_chain_10k    unpaired:same                    refactor 2.3
+tran_chain_10k    development:order                setup 575.6 fill 1.5e+04 pairs 5e+03 blocks 1 largest 5e+03
+tran_chain_10k    development:dissection           setup 1690.2 fill 2.48e+04 pairs 1.97e+04 blocks 1 largest 5e+03
+tran_chain_10k    development:same                 refactor 2.4
+tran_chain_10k    klu:klu                          setup 537.7 first 362.6 refactor 83.6 solve 56.5 residual 1.8e-16 fill 1.5e+04 pairs 7.5e+03 blocks 1
+tran_post_2k      ours:order                       setup 988.3 fill 3.3e+04 pairs 1.1e+04
+tran_post_2k      ours:dissection                  setup 8894.2 fill 5.48e+04 pairs 4.37e+04
+tran_post_2k      ours:batch8                      refactor 357.9 solve 298.4
+tran_post_2k      ours:minimum_degree              setup 1397.2 first 122.4 pivoted 878.5 refactor 123.1 solve 120.6 residual 2.1e-16 fill 3.3e+04 pairs 1.1e+04 refused 0
+tran_post_2k      ours:lanes                       setup 4797.8 first 91.3 pivoted 78.8 refactor 73.2 solve 34.6 residual 4.8e-16 fill 5.52e+04 pairs 3.37e+04 refused 0
+tran_post_2k      espice:main-tridiagonal          setup 57.1 first 245.5 refactor 52.4 solve 69.8 residual 1.9e-16
+tran_post_2k      espice:order                     setup 1151.3 fill 3.3e+04 pairs 1.1e+04 blocks 1 largest 1.1e+04
+tran_post_2k      espice:same                      refactor 6.2
+tran_post_2k      noskip:main-tridiagonal          setup 58.1 first 242.0 refactor 52.3 solve 69.8 residual 1.9e-16
+tran_post_2k      noskip:order                     setup 1182.1 fill 3.3e+04 pairs 1.1e+04 blocks 1 largest 1.1e+04
+tran_post_2k      noskip:same                      refactor 5.2
+tran_post_2k      unpaired:main-tridiagonal        setup 56.8 first 242.8 refactor 52.4 solve 70.0 residual 1.9e-16
+tran_post_2k      unpaired:order                   setup 1153.3 fill 3.3e+04 pairs 1.1e+04 blocks 1 largest 1.1e+04
+tran_post_2k      unpaired:same                    refactor 5.4
+tran_post_2k      development:order                setup 1278.2 fill 3.3e+04 pairs 1.1e+04 blocks 1 largest 1.1e+04
+tran_post_2k      development:dissection           setup 4055.0 fill 5.48e+04 pairs 4.37e+04 blocks 1 largest 1.1e+04
+tran_post_2k      development:same                 refactor 5.3
+tran_post_2k      klu:klu                          setup 1237.4 first 844.7 refactor 186.8 solve 124.4 residual 1.7e-16 fill 3.3e+04 pairs 1.65e+04 blocks 1
+ALONE on 4-7 (others: 53% of a core)

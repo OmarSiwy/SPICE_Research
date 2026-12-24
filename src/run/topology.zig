@@ -84,7 +84,7 @@ pub const Topology = struct {
         const pattern = topology.factored();
         const unknowns: ?[]const u32 = if (topology.system.reduced) |*reduced| reduced.split.unknowns else null;
         for (0..pattern.unknownCount()) |row| {
-            // A branch current or a device's internal unknown: no node, so no branch of the held matrix.
+            // A current: no node, so no branch of the held matrix.
             if (!topology.system.voltage[if (unknowns) |own| own[row] else row]) return;
         }
         if (session.overrides.linear == null and !admission.holdingMayPay(pattern, topology.sparse.counts, topology.laneCounts())) return;
