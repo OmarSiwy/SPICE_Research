@@ -52,8 +52,8 @@ module mos2(d, g, s, b);
     parameter real as   = 0.0    from [0:inf);   // source area            [m2]
     parameter real pd   = 0.0    from [0:inf);   // drain perimeter         [m]
     parameter real ps   = 0.0    from [0:inf);   // source perimeter        [m]
-    parameter real nrd  = 0.0    from [0:inf);   // drain squares
-    parameter real nrs  = 0.0    from [0:inf);   // source squares
+    parameter real nrd  = 1.0    from [0:inf);   // drain squares
+    parameter real nrs  = 1.0    from [0:inf);   // source squares
 
     // ---- channel (Grove-Frohman) ---------------------------------------
     parameter real vto    = 0.0;                 // zero-bias threshold      [V]
@@ -337,9 +337,10 @@ module mos2(d, g, s, b);
             xn  = 1.0;
             von = vth;
         end
-        // mos2load.c's vgsx = max(vgs, von); at vgseff == vth the current
-        // vanishes, so this clamp is the cutoff region.
-        vgseff = max(vgsx, von);
+        // mos2load.c's vgsx: max(vgs, von) with surface states, else vgs itself. Below von the saturation
+        // voltage then falls to zero, and the current with it: at von where the bulk is reverse biased,
+        // but further down where it is forward biased, sarg being guarded there.
+        vgseff = (nfs > 0.0) ? max(vgsx, von) : vgsx;
 
         // Surface-mobility degradation (UCRIT / UEXP):
         //   mu_eff = mu0*(UCRIT*eps_si/(Cox'*(vgs - von)))^UEXP
@@ -407,12 +408,9 @@ module mos2(d, g, s, b);
         xleff  = leff - dl;
         clfact = xleff/leff;
         if (xleff < xwb) begin
-            xleff  = xwb/(1.0 + (dl - xld)/xwb);
+            xleff  = xwb/(1.0 + (dl - xld)/xwb);         // positive: dl > xld here
             clfact = xleff/leff;
         end
-        // ponytail: hard floor instead of mos2load.c's derivative-side
-        // fixups - clfact -> 0 would make beta infinite.
-        clfact = max(clfact, 0.05);
         beta   = beta0*ufact/clfact;
 
         // The full bulk-charge expression. bargd is barg at min(vds, vdsat)
@@ -425,8 +423,9 @@ module mos2(d, g, s, b);
             bargd = sqphit/(1.0 + 0.5*(vbx - vdson)/phit);
         body = bargd*bargd*bargd - sarg3;
         id   = beta*((vgseff - vbin - eta*vdson*0.5)*vdson - gamasd*body/1.5);
-        if ((nfs > 0.0) && (vgsx < von))
-            id = id*exp(max((vgsx - von)/(vt*xn), -80.0));
+        if (nfs > 0.0) begin
+            if (vgsx < von) id = id*exp(max((vgsx - von)/(vt*xn), -80.0));
+        end else if (vgsx <= vbin) id = 0.0;             // mos2load.c's cutoff region
 
         // ============ junction and gate charges ===========================
         qbs = qdep(vbs, czbs, pbt, mj, fc) + qdep(vbs, czbssw, pbt, mjsw, fc);
