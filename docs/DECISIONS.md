@@ -1857,8 +1857,9 @@ them; its list is `research/kernels/logs/bsim4va-ranges.txt`). The tests were br
 gate's resistance at `rgatemod = 2` counts once; at `rgatemod = 3` the overlaps' charge reaches the gate's middle node; GIDL and GISL at `rdsmod = 1` take the depleted gate's volts. And `lintnoi`, which the file did not have and 637 of the 918 cards set: the flicker noise is of a channel `Leff - 2 lintnoi`; without it
 SkyWater's 1.8 V n had 2.06 times ngspice's noise at low frequency and the p 3.15 times (`tests/device_noise.zig`, every decade within 0.1% now). *Held* by three cards, n and p, of `tests/fixtures/ngspice_defaults.zon`,
 each seen red. Every kernel keeps its bits at 5,000 points.
-*What stays different.* 39 cards that set `vtl` (3 ESD, 36 radio n) differ by up to 5e-4 in one conductance and 1e-3 in one capacitance, and in no current: C and the port each hold a factor of the source's velocity limit fixed in its derivative, and
-neither is the slope of its own current (some 3e-4 off on the card looked at). Without `vtl` all agree. Five cards of the 16 V n agree with 45.2 within 2.4e-14 A one bias at a time; in one deck ngspice stops short.
+*What stays different.* 39 cards that set `vtl` (3 ESD, 36 radio n) differ by up to 5e-4 in one conductance and 1e-3 in one capacitance, and in no current. The matrix is what is off, here and in ngspice: the file marks one factor of the source's velocity
+limit `vera_nodiff`, as `b4ld.c` holds it fixed, and its conductances are up to 7.5e-4 off the slope of their own current (ngspice's 2.5e-4 on the card where both were taken). Without the mark they are the slope, and on the corpus' three
+decks with `vtl = 1e4` the gain is 0.9% off ngspice's. The mark stays until it is decided which of the two counts. Without `vtl` all agree. Five cards of the 16 V n agree with 45.2 within 2.4e-14 A one bias at a time; in one deck ngspice stops short.
 *Alternatives:* the ranges bent to C's numbers, which refused two cards of the fixture that ngspice runs and let twenty pass that it refuses; the model's messages through `--display=record` or `$fatal`, both of which keep state in the device, so no card would have a kernel.
 
 ## The model library (production models precompiled)

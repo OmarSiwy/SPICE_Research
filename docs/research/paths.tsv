@@ -478,8 +478,7 @@ inner-closed	built: dense elimination of up to five rows a transistor, four side
 held-own-g	closed: more directions on three decks of four	the same counts
 held-apart	closed: 5% fewer directions on one deck, 2% more on another	the same counts
 kernel-real-cards	built: four lines of `build/shapes.zig`, an object a shape in the model library	the card's kernels are made from the same shapes
-replay-inner	open: 50 kept partials a transistor for 18, a block of 36 entries for 16	the same trade; its memory a transistor matters more there
-kernel-real-cards	planned: lines of `build/shapes.zig`, an object a shape in the model library	the card's kernels are made from the same shapes, so it lacks them too
+noise-total	closed: ours is nearer the truth	no difference
 ES-C3	taken, measured: 1.31x on an RC circuit of a million steps, 1.21 to 1.26 on other linear lines, the same bytes (SC16); not with inductors	nothing there: a circuit without devices needs no time loop on a card (ES-LCONF)
 nl-masks	built: 2 to 3 GB/s a core, pieces of 256 KB side by side	closed, argued: a read is a few milliseconds of dependent byte work beside a driver's start of tens
 nl-keys	built	closed, argued: a hash table built by first appearance is a chain
