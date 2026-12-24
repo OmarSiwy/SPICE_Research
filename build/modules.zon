@@ -97,6 +97,7 @@
         .{ .name = "lanes-driver", .path = "research/factor/lanes.zig" },
         .{ .name = "ordering-driver", .path = "research/ordering/driver.zig" },
         .{ .name = "espice-driver", .path = "research/espice/ours.zig" },
+        .{ .name = "espice-sweep", .path = "research/espice/sweep.zig" },
         .{ .name = "thin-crew", .path = "research/thin-crew/crew.zig" },
         .{ .name = "window-added", .path = "research/window/added.zig" },
         .{ .name = "window-memory", .path = "research/window/memory.zig" },

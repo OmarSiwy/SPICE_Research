@@ -170,6 +170,22 @@ ESpice reads the decks written for ngspice. Seconds with set-up, median of three
 | `ring_10k` | 4.11 | 0.321 | 4.59 | 12.8 | 1.085, 1.053, 1.085 |
 | `digital_pll` | 4.79 | 0.525 | 6.03 | 9.1 | 0.318, 0.287, 0.318 |
 
+### Whole programs, one core and four (`logs/whole-f94d8910.txt`)
+
+`main` f94d8910 against the same build of ESpice and ngspice 47's KLU: medians of three, alone on the cores, the lead's runs. Times are of our core.
+
+| Deck | ESpice, 1 core | ngspice, 1 | ESpice, 4 cores | ngspice, 4 |
+|---|---|---|---|---|
+| `logic_1k` | 10.3 | 7.6 | 6.5 | 5.7 |
+| `sram_10k` | 8.5 | 11.6 | 12.2 | 21.2 |
+| `ring_10k` | 12.4 | 16.0 | 18.7 | 31.7 |
+| `digital_pll` | 8.8 | 12.3 | 13.9 | 24.2 |
+| `logic_10k` | 30.7 | 40.6 | 37.6 | 65.0 |
+
+On `logic_1k` alone ESpice gains more from four cores than we do (2.6 times against 1.7). It shares out nothing that we do not: its evaluation
+goes 1,150 to 419 ms (2.75 times), ours 105 to 42 (2.53), and neither factor gains at 542 unknowns (69 to 81 ms and 54 to 53). Evaluation is three quarters of its run and half
+of ours, so the part that shares out weighs more there. (Its `dev/integration` 6ff136e5 and our probing build of the morning, one lock window, best of three.) What is left to share in ours is the factor, 53 of 130 ms, the solve, 13, and the step control, 11.
+
 ## The lines, read
 
 1. ESpice's refactor and solve took 0.79 of ours on `logic_1k`, 0.76 on `sram_1k` and 0.90 on `sram_10k` before: over the line. What made the difference
