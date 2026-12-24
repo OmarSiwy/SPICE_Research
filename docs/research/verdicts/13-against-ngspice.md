@@ -98,6 +98,14 @@
 - **On a card.** One reduction more over the devices, in the launch that evaluates them.
 - **Best number.** 2 of 940 iterations (measured on ngspice). **Where:** none.
 
+### NG-FirstPrint ngspice's corner at the first print step: OPEN
+
+- **What it is.** With `uic` ngspice sets a breakpoint at the print step (`dctran.c`: "to reduce ringing of current in devices"), so a run from given values has a short step there and three points more. The core has none.
+- **What it costs.** `pll_1k`, a PLL in transistors: 463 mV rms where ngspice 47 has 14.66. With a source on an idle node that has its one corner there: 14.65. `ring_pss_1k` 69.0 mV, 65.9 with it, ngspice 66.2. `lc_vco` and `crystal_oscillator` do not care.
+- **Lesson.** The difference was known and written down as three points more. *Do:* give a named difference its price on a circuit that remembers its start.
+- **On a card.** The host chooses the step.
+- **Best number.** 463 to 14.65 mV rms (measured in core, the corner given from outside). **Where:** none; [log](../../../research/kinds/logs/first-print-corner.txt).
+
 ### NG-Restart Keep the order and step after an edge: DISCARDED
 
 **2026-12-22, campaign (worse).** Reopened under the trapezoid, which may cross a corner at second order. The restart is worth its steps: it is what keeps ngspice accurate behind an edge. See [c-corner](04a-steps-and-skipping.md#c-corner-through-a-corner-without-a-restart-discarded). [report](../../../research/campaign/steps/REPORT.md).

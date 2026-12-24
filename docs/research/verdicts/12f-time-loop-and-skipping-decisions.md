@@ -72,6 +72,8 @@
 
 ### D-T10 TR-BDF2 with events and defect audit (B5): OPEN: re-judge
 
+**2026-12-23, judged on kinds of circuit (falls as a default).** With an idle divider in every deck, so that the plan takes it: 1.58 times the trapezoid's iterations at equal rms error on the mean of 48 families, logic 1.81, wires 1.99, rings 1.38, layouts 1.44; at defaults 0.34 of the error for 2.66 times the iterations. Time not measured. Card: the same, more dependent solves for the same error. [report](../../../research/kinds/README.md).
+
 - **What it is.** Two stages a step, error-estimated, dense output.
 - **Reasoning.** TR-BDF2 takes two solves a step, needs no history and so does not restart after an edge. At equal accuracy it took 1.53 to 1.91x fewer steps at 1.01 to 1.36x the iterations. The integrator is chosen when the circuit holds digital blocks.
 - **What it assumed.** Judged by iterations, because an iteration was the cost. With kernels, lanes and replay an iteration is cheap and each step's fixed work (bound, history, output, prediction) is a larger share, so fewer steps are worth more. And the comparison was against a loop that restarts on every edge: busy logic is all edges.
@@ -180,7 +182,9 @@
 - **What would improve or reopen it.** Replay makes the second iteration nearly free.
 - **Evidence.** One-iterate accept fired on at most 10% of steps in round 3 and breaks ngspice's published point. Best number: at most 10% of steps. [03-rspice, Mechanisms that transfer](../sources/espice/03-rspice.md#mechanisms-that-transfer), [r3 audit, 5.4](../sources/r3/audit/AUDIT.md#54-dead-measured-and-reproduced-here-unless-marked). Code: none.
 
-### RS-Volt Bound the voltage a device may move in a step: TAKEN (an option for accuracy)
+### RS-Volt Bound the voltage a device may move in a step: DISCARDED (not pursued: RSpice's licence)
+
+**2026-12-23, the lead, to whom the owner left it.** Not pursued. The rule came from RSpice, whose present licence forbids such use, and everything from RSpice is left alone. No new run; the numbers below stay as they were measured on 22 December. This is no verdict on the idea's worth.
 
 **2026-12-22, campaign (no worse).** At 0.4 V a step, one setting: iterations 0.96 to 1.0x of ngspice's on seven of eight small cases (1.09x fewer on pulse trains), errors 0.31 to 1.0 of ngspice's on all of them, never above. It passes its line (1.58x at equal error on sampler_100, 1.35x over the busy group) but as a default it buys accuracy, not speed. It costs a pass over the terminals. Card: the same grid, so nothing gained or lost. [report](../../../research/campaign/steps/REPORT.md).
 

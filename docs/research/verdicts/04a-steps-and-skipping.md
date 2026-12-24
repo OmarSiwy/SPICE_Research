@@ -388,7 +388,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 ### rv-gap A step at most a fraction of the gap between two corners: OPEN
 
 - **What it is.** Between two corners no step is longer than a quarter of the gap (VACASK, `tran_fbr`), so a ramp always has four steps or more.
-- **Reasoning.** VACASK errs 0.22 to 0.41 of ngspice 45.2's rms on the SRAMs with 1.17 to 1.30 times the steps. Moving this option alone, from a third to an eighth: rms 0.35 to 0.71 of the error for 1.02 to 1.38 times the steps on five circuits (untimed, one run each).
-- **What it assumes.** That ramps, not the quiet stretches, hold the error on our grid too. [RS-Volt](12f-time-loop-and-skipping-decisions.md#rs-volt-bound-the-voltage-a-device-may-move-in-a-step-taken-an-option-for-accuracy) bounds the same ramps by volts.
-- **What would improve or reopen it.** Beside [NG-Equal](13-against-ngspice.md#ng-equal-two-equal-steps-before-a-corner-taken), which is built, and RS-Volt on our grid, by pairs, rings included. Dead if RS-Volt gives the same error for fewer steps.
+- **Reasoning.** VACASK errs 0.22 to 0.41 of ngspice 45.2's rms on the SRAMs with 1.17 to 1.30 times the steps. Moving this option alone, from a third to an eighth: rms 0.35 to 0.71 of the error for 1.02 to 1.38 times the steps on five circuits (untimed, one run each). Against ngspice 47, which has the equal steps: 0.34 to 0.64 on the SRAMs, 0.91 to 6.4 on seventeen others.
+- **What it assumes.** That ramps, not the quiet stretches, hold the error on our grid too.
+- **What would improve or reopen it.** Beside [NG-Equal](13-against-ngspice.md#ng-equal-two-equal-steps-before-a-corner-taken), which is built, on our grid, by 60 pairs over all kinds of circuit, rings included. Dead if a smaller `trtol` or a shorter longest step gives the same error for fewer steps. From VACASK alone (AGPL: the idea, no code); RSpice's rule of volts a step stays out.
 - **Evidence.** [rivals](../../../research/rivals/README.md).

@@ -11,14 +11,15 @@
 //! - a new length of step leans on the nearest factor within `near` of it and
 //!   gets its own once the directions beyond that factor's mean have cost
 //!   what a factor does;
-//! - a solve that has spent the price of a factor makes one of its own
-//!   matrix and goes on with it; that one serves its length of step until a
-//!   solve costs more than its mean, itself included;
+//! - a solve that has spent the price of a factor, or whose directions no
+//!   longer shrink, makes one of its own matrix and goes on with it; that one
+//!   serves its length of step until a solve costs more than its mean, itself
+//!   included, or stalls in its turn;
 //! - with a `Price`, a length whose solves come out dearer than an exact
 //!   factor is solved exactly from then on, and so is a longer one that is
 //!   met later next to it, which would take more directions;
-//! - a solve that stagnates in f32 is done again in f64, and one that
-//!   does so again is solved by the exact factor, which keeps its pivot test.
+//! - a solve that stalls behind a factor of its own matrix is solved by the
+//!   exact one, which keeps its pivot test.
 //! Cites: `research/campaign/matrix/REPORT.md` (Y5c, mx-incomplete,
 //! mx-whole, leaning, the stop); `research/testbed/engine/held_linear.hpp`
 //! and `stale.cpp`; docs/DECISIONS.md HF1 to HF6.
@@ -164,8 +165,6 @@ pub const Numeric = struct {
 const Lane = struct {
     shelf: shelf.Shelf = .{},
     space: gcr.Space(f32),
-    /// The vectors of the second try, made when it is first needed.
-    precise: ?gcr.Space(f64) = null,
     /// The workers of its solves, one unless it is the batch's only lane.
     crew: Crew,
     /// Per step: where its unknown stands in the iterate; empty until the first solve.
@@ -189,11 +188,11 @@ const Lane = struct {
 
     /// A run of directions behind the factor in use, by as many workers as
     /// the solve's own pool and the matrix say, whoever made the factor.
-    fn run(lane: *Lane, comptime T: type, space: *gcr.Space(T), solving: *const Solving, asked: gcr.Asked) Allocator.Error!gcr.Ending {
+    fn run(lane: *Lane, solving: *const Solving, asked: gcr.Asked) Allocator.Error!gcr.Ending {
         const size = if (asked.system.lanes > 1) 1 else crewSize(solving.symbolic, solving.pool);
         const layout = try lane.shelf.sweeps().layoutFor(solving.gpa, solving.symbolic.structure, solving.pool, size);
         lane.crew.begin(solving.pool, @min(size, layout.shares.units));
-        return space.solve(solving.gpa, solving.pool, &lane.crew, solving.symbolic.structure, layout, asked);
+        return lane.space.solve(solving.gpa, solving.pool, &lane.crew, solving.symbolic.structure, layout, asked);
     }
 
     /// Adds the last run of directions to what the lane counts and learns.
@@ -207,7 +206,6 @@ const Lane = struct {
     fn deinit(lane: *Lane, gpa: Allocator) void {
         lane.shelf.deinit(gpa);
         lane.space.deinit(gpa);
-        if (lane.precise) |*space| space.deinit(gpa);
         if (lane.exact) |*made| made.deinit(gpa);
         gpa.free(lane.exact_values);
         gpa.free(lane.exact_rhs);
@@ -273,7 +271,7 @@ pub fn fit(gpa: Allocator, pattern: core.pattern.Pattern, structure: *Structure,
 /// Solves `A x = rhs` in place for every running lane, `A` the matrix of the
 /// last `factor`; a lane whose exact factor is singular gets NaN. Allocates
 /// where a lane needs more directions than ever before, a factor of its own
-/// matrix, a second try or its first exact factor. Errors: `OutOfMemory`,
+/// matrix, or its first exact factor. Errors: `OutOfMemory`,
 /// after which the lanes' results are not to be used. Asserts the size of `rhs`.
 pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void {
     const lanes = numeric.lanes.len;
@@ -350,27 +348,20 @@ fn iterate(solving: *const Solving, lane: *Lane, index: usize) Allocator.Error!b
         .relative = numeric.accuracy.reltol,
         .absolute = numeric.accuracy.vntol,
     };
-    const renews = lane.shelf.using == .held and options.renew > 0;
+    const renews = options.renew > 0;
     var asked: gcr.Asked = .{ .system = given, .stop = options.stop, .limit = if (renews) options.renew else gcr.directions_max };
-    var ending = try lane.run(f32, &lane.space, solving, asked);
+    var ending = try lane.run(solving, asked);
     if (ending == .unsound) return false;
     lane.count(structure);
-    if (renews and ending == .spent) {
-        // It has cost what a factor does: one of this very matrix, and on from here.
-        if (try lane.shelf.own(gpa, structure, options, values, index)) lane.totals.own_factors += 1;
+    // It has cost what a factor does, or does not shrink and never will behind this one: a factor of this very matrix, and on from here.
+    if (renews and ending != .solved and try lane.shelf.own(gpa, structure, options, values, index)) {
+        lane.totals.own_factors += 1;
         asked.limit = gcr.directions_max;
         asked.resumed = true;
-        ending = try lane.run(f32, &lane.space, solving, asked);
+        ending = try lane.run(solving, asked);
         lane.count(structure);
     }
-    lane.shelf.settle();
-    if (ending == .solved) return true;
-    lane.totals.second_tries += 1;
-    if (lane.precise == null) lane.precise = try .init(gpa, structure);
-    asked = .{ .system = given, .stop = .{ .share = options.stop.share, .loose = 0 }, .limit = gcr.directions_max };
-    ending = try lane.run(f64, &lane.precise.?, solving, asked);
-    if (ending == .unsound) return false;
-    lane.totals.iterations += lane.precise.?.used;
+    lane.shelf.settle(ending == .solved);
     return ending == .solved;
 }
 

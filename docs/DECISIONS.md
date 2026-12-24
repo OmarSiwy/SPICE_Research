@@ -1354,6 +1354,7 @@ point's alone, 2.25e-3 V at both, and its own is 2.7e-4 V. The test asserts fewe
 iterations: B5 solves twice a step. Both integrators locate the 7
 crossings of a tight reference within 2.5e-7 s (incumbent) and 4.1e-7 s
 (B5) at reltol 1e-3, each event an accepted time.
+*Judged again on kinds of circuit* (23 December, `research/kinds/README.md`, verdict 5): it falls as a default. The plan takes B5 for any transient with one digital block; with an idle divider added to 82 circuits it needs 1.58 times the incumbent's iterations at equal error on the mean of 48 families, cheaper on three circuits. At defaults: 0.34 of the error for 2.66 times the iterations. T11's own decks are slow pulses that settle, and stand for those. What follows is the lead's to decide.
 
 **T12. The first iterate is ngspice's MODEINITPRED.**
 Newton starts each attempt at `from + factor (from - behind)`: the last
@@ -2164,8 +2165,10 @@ a PSP103 card runs VerA's evaluation, as before.
   has to be measured on real cores. Not started.
 - *Open: a wave of one n and one p transistor* costs two calls of a kernel
   at width 1; one call at width 2 would do.
-- *Open: which other shapes real cards need.* A card outside the built
-  shapes runs as before, ten times slower.
+- *Which other shapes real cards need.* A card outside the built shapes runs
+  as before, ten times slower. All 921 transistor cards of SkyWater's 130 nm
+  process are outside, and none of them even loads (request 57): `kernel-real-cards`
+  in the research index names what keeps them out.
 
 **VK9. The VerA that writes kernels is pinned like any package, and a run says which path evaluated its devices.**
 The core's additions to VerA are published on its repository as the branch
@@ -3889,7 +3892,7 @@ On each of these the core then stands within 1% of 47's own error, so what a rin
 *What it costs* (`cost.txt`, pairs, Zen 2): 1.003 of the time on one worker and 1.001 on four over 15 decks; `logic_10k` 1.04, for its points.
 *Against 47.* "ngspice's steps" (SC12) means the current release, so the oracle and every fixture moved from 45.2 to 47, no tolerance changed. In ngspice's mode 14 of the 17 generated decks have 47's points, rejections and iterations, with times to 1e-22 s and volts to between 1e-14 and 8e-7; `logic_1k` and `sram_10k` have its points and one iteration more, and volts to 2e-6.
 `ring_1k`'s rms, 0.452 mV for 0.352, is not its steps: they are the same to the bit, 508 iterations in both, and in ngspice's mode the volts agree to 1.3e-10. It is the published point (SC7, RB3), Newton's last update taken. With smaller errors of the steps that point shows: 0.103 for 0.095 on `tran_chain_1k`, 0.478 for 0.495 on `ring_10k`, equal elsewhere.
-*What stays different, by name:* `logic_10k` has one point more in ngspice, whose step ends on a corner but for the last bit and is halved, where ours lands (`resolution`). A run from given unknowns has three more there: with `uic` ngspice sets a corner at the first print step (`dctran.c`, 45.2 too).
+*What stays different, by name:* `logic_10k` has one point more in ngspice, whose step ends on a corner but for the last bit and is halved, where ours lands (`resolution`). A run from given unknowns has three more there: with `uic` ngspice sets a corner at the first print step (`dctran.c`, 45.2 too). That can cost much: `pll_1k` has 463 mV rms for ngspice's 14.66, and 14.65 with the corner (`research/kinds/logs/first-print-corner.txt`).
 *What else 47 changed, and moves results.* (1) Newton goes on until every device's own current has settled (0638aaa16, new in 47). With BSIM4 it asked for nothing on the decks tried; on the MOS level 1 chain it takes 942 iterations for our 938 and one step is 0.07 ps shorter, so that deck's points are a known gap (`settled_device_currents`).
 (2) **BSIM4 is wrong under stress in 47** (the change came with 46): with `ku0` set and `sa`, `sb` given the drain current is 17.1 uA; 45.2 has 27.90563 and so has the core with VerA's model, digit for digit, and the head since 51741af74 has 27.905 (`research/vs-ngspice/stress.py`, `stress.txt`). **Nothing is to be mended on our side:** a card with `ku0` is judged by 45.2. (3) By its source, not run: `SFFM` takes FC and FM in the other order, and a pulse of width 0 is one.
 (4) As released it does not compile without XSPICE, our build: one line is taken out (`flake.nix`, `research/vs-ngspice/source.sh`). Operating points, sweeps, AC and noise of every fixture are the same digits in both.
@@ -4526,8 +4529,9 @@ own cells; this is read ten times a run and only factored.
 **HF3. The stop is the campaign's, 1e-5 of the update's reach in Newton's units.**
 f32 throughout, sixteen rows a slice, sums in a fixed order of fixed width on
 every host, no fused multiply-add. A solve whose update reaches past three
-tests stops at 1e-3 of the test. Stagnation in f32 is tried again in f64, then
-solved by the exact factor, whose pivot test stands.
+tests stops at 1e-3 of the test. A solve that stagnates gets a factor of its
+own matrix, then the exact one, whose pivot test stands (HF14).
+*Judged again on kinds of circuit* (`research/kinds/README.md`, at becf724b): 1.000 of the rms and worst error over an exact factor on 83 of 85 circuits, and on seven with nodes of their own (HF12). `load_switch` moves with its steps (0.90). `ab_opamp`, pinned, has single points up to 3 mV off, its worst error 8.3 times; the plan takes the exact factor there.
 
 **HF4. What a lane learns, it learns from its own counts.**
 Leaning within 2.1 of a length until 40 extra directions are spent; a factor
@@ -4720,9 +4724,24 @@ coil's place it takes 2. With the start point given, the coil's transient alone 
 `logic_10k`, as they are and with every time of the deck 30 times as long, with and without the wires. (a) No deck takes over 1.05 of its time with `linear=sparse_lu` pinned, at
 one worker and at four. (b) No single solve takes over twice the time of an exact factor and solve of the same matrix, in the median of three runs. (c) The report counts every way
 back a solve took: a factor of its own matrix, a second try in f64, the exact factor.
+*What came of it* (`research/flows/logs/worst.txt`, after HF14, which it brought about). (a) At one worker every deck holds, at most 1.02, and the 10,000 take 0.18 to 0.35. At four the
+10,000 take 0.22 to 0.49, and three of the four decks of 1,000 *miss*: 1.06, 1.06 and 1.08, since the exact factor's crew has drawn level there and the planner's prices know no
+crew. (b) Holds on the plain 10,000, at 0.77 of an exact solve. *Missed* on the others: one solve of 1,247 with ten coils stalls behind its own factor too and costs 3.5 exact ones; on 1,000
+transistors, where an exact solve is 50 us, one that has to make a held factor costs 10 and the one that stalls 18. (c) Holds: `own_factors`, `fallbacks`, `chosen_exact`; the f64 try is gone.
 *The price.* 2 to 3% of a run on one core, serial: on 1,000 transistors and four workers, where held and exact are level, a deck with such an unknown is 4 to 7% slower than behind the exact factor.
 *Not taken:* a stop that knows of the currents. A current is read through its node's conductance, so 1e-5 of a node's test can be many of the picoampere Newton tests a
 quiet one on, and a nearly linear circuit asked for one iteration of 126 more. The stop tightened for that gave the same iterations on four real decks for up to 0.7 directions a solve more.
+
+**HF14. A solve that stalls gets a factor of its own matrix at once, then the exact one; there is no second try in f64.**
+On `logic_10k` with every time 30 times as long 41 of 739 solves stalled, each went through f64 and each ended in the exact factor. The f64 run stopped after as many directions
+as the f32 one every time: what stood in the way was not rounding but a factor too far from the matrix, mostly one made for an earlier solve of the same length of step and stale since.
+Only a solve that ran out of its 25 directions behind the held factor was given one of its own, and needed 2 more. Now a stall is treated alike, behind either kind; the new factor takes
+the stale one's place; a solve that stalls behind its own goes to the exact factor, and its length of step remembers that price (HF4).
+*Measured* (Ryzen 9 3950X, against `main` 1e71024c): that deck 0.85 of the time at one worker and at four, none of its solves exact, the worst 3.8 ms where one that went to the exact factor took 8 to 12; `logic_1k` stretched alike 1.01 and
+0.97. Decks that never stall keep their bytes and their time (0.995 to 1.002 on four). Of the shared decks one moved, `digital_pll_use`, where f64 had saved one solve: 3,069 iterations for 3,070, answers within 1.2 nV of the
+exact factor's as before, 1.01 of the time.
+*The f64 try* was walked on none of 21 decks with the member pinned. After the mend it was tried twice on the four stretched decks: once in vain, once for 1.1 ms where an exact solve takes 0.1. `gcr.Space` keeps its type parameter, now
+always f32, until the branch `align`, which works on that file, is in.
 
 ## Replay on a budget (`ce-budget`; branch `replay`)
 
@@ -4780,9 +4799,8 @@ method or with crossings; beside the step machine or a window over one step it
 is refused (`PinNotApplicable`): the window used to be dropped without a word.
 The planner counts the transistors that replay takes by asking replay
 (`assembly.canReplay`), not by the model's name: a BSIM4 card with nodes
-of its own is evaluated whole. A session that asks the noise of a transient (`tnoise`, TN1) is
-in the list: it is linear about the run's points, and no run with replay was
-compared with a refined one as it reads them. Steps report the evaluations of
+of its own is evaluated whole. The noise of a transient (`tnoise`) was in the
+list until it was judged (TN1). Steps report the evaluations of
 their own lane; a batch of several used to report all of them on each.
 It starts at 500 transistors. Speed would allow 200, the fewest timed; it stays
 because under it the accuracy of the published point was the worry.
@@ -4799,6 +4817,7 @@ two is up to 33 mV from the truth in the worst one (`docs/BENCH.md` section 35).
 *Whoever needs ngspice's own point* asks for `published = .linearised`, and
 gets no replay; `bypass=none` turns it off by itself.
 What was not judged steps back by name (RB5).
+*Judged again on kinds of circuit* (23 December, `research/kinds/README.md`, against ngspice 47): replay itself adds nothing, 0.999 of the rms error on the mean of 50 families and no circuit over 1.02. The updated point falls by the line set for it: 1.010 on the mean, but `adder_monte_carlo` 1.30, `ring_1k` 1.28, `ring_100` 1.23, `w_ring_many` 1.14. By default only `ring_1k` of these gets it. What follows is the lead's to decide.
 
 **RB7. A step moves nothing it need not, and pulls every row's charge once.**
 Three changes, the same bytes: (1) an accepted step moves no lane that is not flagged
@@ -5068,6 +5087,14 @@ interval, so the densities are shared out over the pool, for `noise` and `pnoise
 *It replaces A6's first form* (SS11), which nothing called: `adjoint_noise.variance`,
 the trajectory store it read and their fixtures are out, and `tnoise` is the
 file of registered item 3.
+*Its run may replay* (`research/tnoise_replay/trial.py`, its line committed before its first run).
+Against runs refined to 1 ps and reltol 1e-6, on `logic_1k`, `sram_1k`,
+`sampler_1k` and `ring_1k`, three outputs and four instants each: the standard
+deviation is off by 1.1e-4 in the middle with replay and without, and by 8.8%
+at most with and without: a node of the ring on its edge, where the run's own
+timing decides. Replay moves it by 9e-7 in the middle, by 3.7e-3 at most. The
+line's fourth clause, that replay ran, failed as it was written: it read the
+plan of `tnoise`, not of its transient; the transients' plans were read after.
 *Held* (`tests/tran_noise.zig`). The first run failed every row: the sweep's
 matrices were in farads and `pivtol` is in siemens; they are divided by the
 step now.

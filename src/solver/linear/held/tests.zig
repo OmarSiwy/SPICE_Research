@@ -502,6 +502,8 @@ fn agree(gpa: Allocator, grid: *const Grid) !void {
     defer gpa.free(out);
     const together = try play(gpa, grid, symbolic, lanes, &seeds, &steps, 3, out);
     try testing.expect(together.own_factors > 0);
+    // A solve that stalls gets a factor of its own matrix, also in the place of an older one, before the exact factor: here that is enough.
+    try testing.expectEqual(@as(u64, 0), together.fallbacks);
     try testing.expect(together.held_factors > lanes);
     const alone = try gpa.alloc(f64, steps.len * n);
     defer gpa.free(alone);

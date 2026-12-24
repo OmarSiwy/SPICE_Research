@@ -1,0 +1,572 @@
+# judge.py on the runs of 23 December 2026, core 719563d0 with the coverage reader of 48a28319, ngspice 47; every circuit
+
+== 1. published point: B over A
+rms   mean over 50 families 1.0099 +- 0.0011  FALLS; over 1.1 on 4 of 86 circuits
+      logic 1.012 wires 1.003 memory 1.025 amplifier 0.991 sampler 1.001 ring 1.035 resonator 1.001 power 0.972 layout 1.006
+worst mean over 50 families 1.0100 +- 0.0014  FALLS; over 1.1 on 2 of 86 circuits
+      logic 1.013 wires 1.005 memory 1.018 amplifier 1.007 sampler 1.000 ring 1.026 resonator 1.002 power 0.964 layout 1.009
+   adder_monte_carlo      logic     rms 1.300+-0.000 worst 1.345+-0.000  of 0.0882 and 1.058 mV, 60 pairs
+   ring_1k                ring      rms 1.284+-0.000 worst 1.013+-0.000  of 0.3522 and 5.033 mV, 60 pairs
+   ring_100               ring      rms 1.226+-0.000 worst 1.013+-0.000  of 0.3995 and 5.033 mV, 60 pairs
+   w_ring_many            ring      rms 1.142+-0.000 worst 1.123+-0.000  of 11.2012 and 86.635 mV, 60 pairs
+   v_ring_long            ring      rms 1.080+-0.000 worst 1.098+-0.000  of 1.9451 and 25.510 mV, 60 pairs
+   latch                  memory    rms 1.091+-0.000 worst 1.093+-0.000  of 0.6209 and 5.615 mV, 60 pairs
+   tran_chain_1k          logic     rms 1.083+-0.000 worst 0.981+-0.000  of 0.0948 and 2.049 mV, 60 pairs
+   v_ring_0v8             ring      rms 0.905+-0.000 worst 1.058+-0.000  of 0.1138 and 2.826 mV, 60 pairs
+   w_ring_wires           ring      rms 1.050+-0.000 worst 0.992+-0.000  of 0.4329 and 6.141 mV, 60 pairs
+   caravel_clocking_use   layout    rms 1.022+-0.000 worst 1.037+-0.000  of 0.0816 and 3.152 mV, 60 pairs
+   sense_amp_column       memory    rms 1.036+-0.000 worst 1.003+-0.000  of 0.6011 and 3.804 mV, 60 pairs
+   opamp_loop             amplifier rms 0.943+-0.000 worst 1.035+-0.000  of 0.0240 and 0.293 mV, 60 pairs
+   sleeper                logic     rms 1.030+-0.000 worst 1.027+-0.000  of 0.2842 and 4.771 mV, 60 pairs
+   u_ring_0v7             ring      rms 0.997+-0.000 worst 1.029+-0.000  of 0.0121 and 0.601 mV, 60 pairs
+   tran_chain_100         logic     rms 1.027+-0.000 worst 1.014+-0.000  of 0.5302 and 6.028 mV, 60 pairs
+   logic_10k_awake        logic     rms 1.026+-0.000 worst 1.002+-0.000  of 2.4226 and 8.780 mV, 60 pairs
+   v_mixed_chain          logic     rms 1.024+-0.000 worst 1.000+-0.000  of 0.1947 and 9.830 mV, 60 pairs
+   gm6                    logic     rms 1.017+-0.004 worst 1.013+-0.000  of 81.6045 and 505.918 mV, 60 pairs
+   tran_post_200          wires     rms 1.015+-0.000 worst 1.017+-0.000  of 0.1260 and 1.776 mV, 60 pairs
+   u_logic_1v0            logic     rms 1.015+-0.000 worst 1.000+-0.000  of 0.5446 and 12.245 mV, 60 pairs
+   ldo_load_step          amplifier rms 1.012+-0.000 worst 1.015+-0.000  of 0.8604 and 5.692 mV, 60 pairs
+   hussamp                amplifier rms 1.013+-0.000 worst 1.014+-0.000  of 0.6614 and 2.333 mV, 60 pairs
+   v_ring_wires           ring      rms 1.013+-0.000 worst 1.002+-0.000  of 0.4837 and 5.510 mV, 60 pairs
+   crowd                  logic     rms 1.008+-0.000 worst 1.012+-0.000  of 0.2794 and 5.009 mV, 60 pairs
+   ring_10k               ring      rms 0.965+-0.000 worst 1.012+-0.000  of 0.4953 and 4.632 mV, 60 pairs
+   w_ring_0v9             ring      rms 0.913+-0.000 worst 1.009+-0.000  of 0.2958 and 5.133 mV, 60 pairs
+   w_wired_mesh           wires     rms 0.994+-0.000 worst 1.009+-0.000  of 0.7147 and 4.600 mV, 60 pairs
+   u_wired_mesh           wires     rms 0.995+-0.000 worst 1.009+-0.000  of 0.6158 and 4.593 mV, 60 pairs
+   mesh_600               wires     rms 0.998+-0.000 worst 1.009+-0.000  of 0.7482 and 4.808 mV, 60 pairs
+   bus_32                 wires     rms 1.008+-0.000 worst 1.005+-0.000  of 2.2556 and 10.822 mV, 60 pairs
+   mesh_100               wires     rms 0.997+-0.000 worst 1.007+-0.000  of 0.8783 and 4.832 mV, 60 pairs
+   w_mixed_chain          logic     rms 1.007+-0.000 worst 0.953+-0.000  of 0.2103 and 4.355 mV, 60 pairs
+   charge_pump            power     rms 1.007+-0.000 worst 1.000+-0.000  of 2.4618 and 25.292 mV, 60 pairs
+   w_tank                 resonator rms 1.004+-0.000 worst 1.006+-0.000  of 0.3812 and 2.843 mV, 60 pairs
+   sampler_100            sampler   rms 1.005+-0.000 worst 0.999+-0.000  of 1.0084 and 19.593 mV, 60 pairs
+   logic_100_rc           wires     rms 1.004+-0.000 worst 1.000+-0.000  of 1.3518 and 27.324 mV, 60 pairs
+   crossing               sampler   rms 0.999+-0.000 worst 1.003+-0.000  of 0.1426 and 6.687 mV, 60 pairs
+   strongarm_offset       memory    rms 1.002+-0.000 worst 0.996+-0.000  of 0.3302 and 0.745 mV, 60 pairs
+   sampler_100_t50        sampler   rms 1.002+-0.000 worst 0.999+-0.000  of 1.5297 and 20.264 mV, 60 pairs
+   v_logic_0v8            logic     rms 1.002+-0.000 worst 1.000+-0.000  of 0.3268 and 8.443 mV, 60 pairs
+   sampler_1k_t50         sampler   rms 1.002+-0.000 worst 0.999+-0.000  of 1.6022 and 21.094 mV, 60 pairs
+   w_logic_wires_1v0      wires     rms 1.002+-0.000 worst 1.002+-0.000  of 0.6462 and 9.197 mV, 60 pairs
+   logic_1k_coil          wires     rms 1.002+-0.000 worst 1.000+-0.000  of 0.9421 and 11.278 mV, 60 pairs
+   u_logic_2k             logic     rms 1.001+-0.000 worst 1.001+-0.000  of 0.6224 and 7.219 mV, 60 pairs
+   logic_100              logic     rms 1.001+-0.000 worst 1.000+-0.000  of 1.6688 and 27.467 mV, 60 pairs
+   logic_1k_rc            wires     rms 1.001+-0.000 worst 1.001+-0.000  of 0.6111 and 10.681 mV, 60 pairs
+   sram_100               memory    rms 1.001+-0.000 worst 1.001+-0.000  of 2.4520 and 45.273 mV, 60 pairs
+   u_sram_500             memory    rms 1.001+-0.000 worst 1.001+-0.000  of 1.5272 and 42.501 mV, 60 pairs
+   v_logic_wires          wires     rms 0.997+-0.000 worst 1.001+-0.000  of 0.7338 and 17.188 mV, 60 pairs
+   v_logic_1v2            logic     rms 1.001+-0.000 worst 1.000+-0.000  of 0.5124 and 13.649 mV, 60 pairs
+   v_sram_0v8             memory    rms 1.001+-0.000 worst 1.000+-0.000  of 0.8806 and 19.153 mV, 60 pairs
+   logic_1k_pwl           logic     rms 1.001+-0.000 worst 1.001+-0.000  of 0.7407 and 8.326 mV, 60 pairs
+   logic_10k_coil         wires     rms 1.001+-0.000 worst 1.000+-0.000  of 0.0319 and 0.351 mV, 60 pairs
+   digital_pll_use        layout    rms 1.001+-0.000 worst 0.998+-0.000  of 0.1233 and 3.552 mV, 60 pairs
+   sampler_1k             sampler   rms 1.001+-0.000 worst 0.999+-0.000  of 1.1113 and 20.136 mV, 60 pairs
+   pulse_train            logic     rms 1.000+-0.000 worst 0.999+-0.000  of 3.9239 and 20.937 mV, 60 pairs
+   caravel_clocking       layout    rms 1.000+-0.000 worst 1.000+-0.000  of 0.1020 and 1.717 mV, 60 pairs
+   w_logic_2k             logic     rms 1.000+-0.000 worst 1.000+-0.000  of 1.1283 and 17.533 mV, 60 pairs
+   sram_1k                memory    rms 1.000+-0.000 worst 1.000+-0.000  of 2.0233 and 37.588 mV, 60 pairs
+   u_logic_wires          wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8158 and 24.382 mV, 60 pairs
+   pll_1k                 ring      rms 1.000+-0.000 worst 1.000+-0.000  of 463.2103 and 1287.783 mV, 60 pairs
+   w_sram_1v1             memory    rms 1.000+-0.000 worst 1.000+-0.000  of 1.2533 and 29.746 mV, 60 pairs
+   u_ring_600             ring      rms 0.999+-0.000 worst 1.000+-0.000  of 0.7224 and 8.959 mV, 60 pairs
+   logic_1k_ammeter       wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8325 and 10.468 mV, 60 pairs
+   soi_ring               ring      rms 1.000+-0.000 worst 1.000+-0.000  of 36.7654 and 788.227 mV, 60 pairs
+   t_tank                 resonator rms 1.000+-0.000 worst 1.000+-0.000  of 0.7208 and 2.410 mV, 60 pairs
+   logic_100_t50          logic     rms 1.000+-0.000 worst 0.998+-0.000  of 3.1425 and 60.113 mV, 60 pairs
+   logic_10k              logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.0612 and 1.102 mV, 60 pairs
+   lc_vco                 resonator rms 1.000+-0.000 worst 1.000+-0.000  of 544.9432 and 994.397 mV, 60 pairs
+   crystal_oscillator     resonator rms 1.000+-0.000 worst 1.000+-0.000  of 126.4793 and 312.085 mV, 60 pairs
+   opamp_macromodel       amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 1.7854 and 10.774 mV, 60 pairs
+   ab_integ               amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 65.3366 and 113.177 mV, 60 pairs
+   digital_pll            layout    rms 1.000+-0.000 worst 1.000+-0.000  of 0.2302 and 3.038 mV, 60 pairs
+   ab_opamp               amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 0.0419 and 0.101 mV, 60 pairs
+   logic_1k               logic     rms 0.994+-0.000 worst 1.000+-0.000  of 0.5817 and 24.142 mV, 60 pairs
+   sram_10k               memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.5603 and 20.234 mV, 60 pairs
+   logic_1k_t50           logic     rms 0.999+-0.000 worst 1.000+-0.000  of 0.8266 and 24.405 mV, 60 pairs
+   ring_pss_1k            ring      rms 1.000+-0.000 worst 1.000+-0.000  of 69.0206 and 1304.667 mV, 60 pairs
+   chain_analog           amplifier rms 0.998+-0.000 worst 0.999+-0.000  of 5.7372 and 157.237 mV, 60 pairs
+   v_logic_5k             logic     rms 0.996+-0.000 worst 0.980+-0.000  of 0.2426 and 9.888 mV, 60 pairs
+   cell_corners           logic     rms 0.993+-0.000 worst 0.991+-0.000  of 0.7437 and 3.225 mV, 60 pairs
+   opamp_open             amplifier rms 0.992+-0.000 worst 0.991+-0.000  of 0.0303 and 0.175 mV, 60 pairs
+   v_wired_mesh           wires     rms 0.987+-0.000 worst 0.992+-0.000  of 0.4315 and 2.671 mV, 60 pairs
+   load_switch            power     rms 0.938+-0.050 worst 0.929+-0.062  of 223.2351 and 9054.656 mV, 60 pairs
+   snap                   logic     rms 0.832+-0.000 worst 0.925+-0.000  of 0.9848 and 5.386 mV, 60 pairs
+   u_mixed_chain          logic     rms 0.835+-0.000 worst 0.846+-0.000  of 0.3228 and 8.921 mV, 60 pairs
+   under the floor: logic_10k_asleep tran_chain_10k tran_post_2k u_feedback_chain v_feedback_chain w_feedback_chain opamp_two_stage filter_bank_1k v_ring_0v6 
+   not judged: none
+
+== 2. replay: C over B
+rms   mean over 50 families 0.9993 +- 0.0007  stands; over 1.1 on 0 of 86 circuits
+      logic 1.000 wires 1.000 memory 1.000 amplifier 1.000 sampler 1.000 ring 1.000 resonator 1.000 power 0.984 layout 1.000
+worst mean over 50 families 0.9997 +- 0.0008  stands; over 1.1 on 0 of 86 circuits
+      logic 1.000 wires 1.000 memory 1.000 amplifier 1.000 sampler 1.000 ring 1.000 resonator 1.000 power 0.992 layout 1.000
+   w_tank                 resonator rms 1.001+-0.000 worst 1.001+-0.000  of 0.3826 and 2.861 mV, 60 pairs
+   v_ring_0v8             ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.1030 and 2.991 mV, 60 pairs
+   u_ring_0v7             ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.0121 and 0.619 mV, 60 pairs
+   latch                  memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.6773 and 6.136 mV, 60 pairs
+   w_ring_0v9             ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.2699 and 5.180 mV, 60 pairs
+   charge_pump            power     rms 1.000+-0.000 worst 1.000+-0.000  of 2.4779 and 25.297 mV, 60 pairs
+   cell_corners           logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.7388 and 3.197 mV, 60 pairs
+   chain_analog           amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 5.7241 and 157.005 mV, 60 pairs
+   tran_chain_1k          logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.1027 and 2.009 mV, 60 pairs
+   caravel_clocking       layout    rms 1.000+-0.000 worst 1.000+-0.000  of 0.1020 and 1.717 mV, 60 pairs
+   w_logic_wires_1v0      wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.6475 and 9.216 mV, 60 pairs
+   ab_opamp               amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 0.0419 and 0.101 mV, 60 pairs
+   logic_1k_rc            wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.6114 and 10.696 mV, 60 pairs
+   v_ring_wires           ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.4898 and 5.519 mV, 60 pairs
+   digital_pll            layout    rms 1.000+-0.000 worst 1.000+-0.000  of 0.2301 and 3.038 mV, 60 pairs
+   v_logic_wires          wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.7318 and 17.206 mV, 60 pairs
+   logic_1k               logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.5783 and 24.141 mV, 60 pairs
+   v_logic_5k             logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.2416 and 9.687 mV, 60 pairs
+   u_ring_600             ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.7216 and 8.961 mV, 60 pairs
+   sense_amp_column       memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.6226 and 3.813 mV, 60 pairs
+   ring_1k                ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.4522 and 5.096 mV, 60 pairs
+   crowd                  logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.2816 and 5.071 mV, 60 pairs
+   ring_100               ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.4899 and 5.096 mV, 60 pairs
+   v_ring_long            ring      rms 1.000+-0.000 worst 1.000+-0.000  of 2.1002 and 28.019 mV, 60 pairs
+   logic_10k_coil         wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.0319 and 0.352 mV, 60 pairs
+   w_ring_wires           ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.4544 and 6.093 mV, 60 pairs
+   sleeper                logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.2927 and 4.898 mV, 60 pairs
+   logic_10k              logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.0612 and 1.102 mV, 60 pairs
+   u_logic_wires          wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8160 and 24.382 mV, 60 pairs
+   w_logic_2k             logic     rms 1.000+-0.000 worst 1.000+-0.000  of 1.1287 and 17.533 mV, 60 pairs
+   snap                   logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8192 and 4.983 mV, 60 pairs
+   ring_10k               ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.4779 and 4.687 mV, 60 pairs
+   u_mixed_chain          logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.2695 and 7.549 mV, 60 pairs
+   v_logic_0v8            logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.3275 and 8.440 mV, 60 pairs
+   w_mixed_chain          logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.2118 and 4.152 mV, 60 pairs
+   sram_10k               memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.5602 and 20.232 mV, 60 pairs
+   u_sram_500             memory    rms 1.000+-0.000 worst 1.000+-0.000  of 1.5290 and 42.527 mV, 60 pairs
+   sampler_1k             sampler   rms 1.000+-0.000 worst 1.000+-0.000  of 1.1119 and 20.114 mV, 60 pairs
+   sampler_100            sampler   rms 1.000+-0.000 worst 1.000+-0.000  of 1.0137 and 19.567 mV, 60 pairs
+   v_wired_mesh           wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.4260 and 2.649 mV, 60 pairs
+   tran_post_200          wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.1278 and 1.806 mV, 60 pairs
+   u_logic_1v0            logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.5530 and 12.244 mV, 60 pairs
+   w_sram_1v1             memory    rms 1.000+-0.000 worst 1.000+-0.000  of 1.2536 and 29.750 mV, 60 pairs
+   crystal_oscillator     resonator rms 1.000+-0.000 worst 1.000+-0.000  of 126.4795 and 312.086 mV, 60 pairs
+   pulse_train            logic     rms 1.000+-0.000 worst 1.000+-0.000  of 3.9252 and 20.914 mV, 60 pairs
+   lc_vco                 resonator rms 1.000+-0.000 worst 1.000+-0.000  of 544.9479 and 994.402 mV, 60 pairs
+   crossing               sampler   rms 1.000+-0.000 worst 1.000+-0.000  of 0.1424 and 6.705 mV, 60 pairs
+   hussamp                amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 0.6698 and 2.365 mV, 60 pairs
+   soi_ring               ring      rms 1.000+-0.000 worst 1.000+-0.000  of 36.7675 and 788.166 mV, 60 pairs
+   opamp_macromodel       amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 1.7854 and 10.774 mV, 60 pairs
+   gm6                    logic     rms 1.000+-0.000 worst 1.000+-0.000  of 82.9970 and 512.639 mV, 60 pairs
+   ab_integ               amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 65.3366 and 113.177 mV, 60 pairs
+   ldo_load_step          amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 0.8711 and 5.778 mV, 60 pairs
+   logic_100              logic     rms 1.000+-0.000 worst 1.000+-0.000  of 1.6713 and 27.474 mV, 60 pairs
+   v_sram_0v8             memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.8813 and 19.161 mV, 60 pairs
+   logic_100_rc           wires     rms 1.000+-0.000 worst 1.000+-0.000  of 1.3571 and 27.324 mV, 60 pairs
+   sram_100               memory    rms 1.000+-0.000 worst 1.000+-0.000  of 2.4551 and 45.301 mV, 60 pairs
+   logic_1k_t50           logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8255 and 24.402 mV, 60 pairs
+   tran_chain_100         logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.5446 and 6.110 mV, 60 pairs
+   sampler_100_t50        sampler   rms 1.000+-0.000 worst 1.000+-0.000  of 1.5330 and 20.247 mV, 60 pairs
+   logic_1k_ammeter       wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8326 and 10.467 mV, 60 pairs
+   mesh_100               wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8757 and 4.868 mV, 60 pairs
+   w_wired_mesh           wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.7101 and 4.639 mV, 60 pairs
+   v_logic_1v2            logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.5129 and 13.647 mV, 60 pairs
+   logic_1k_coil          wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.9438 and 11.277 mV, 60 pairs
+   sampler_1k_t50         sampler   rms 1.000+-0.000 worst 1.000+-0.000  of 1.6056 and 21.067 mV, 60 pairs
+   u_wired_mesh           wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.6125 and 4.633 mV, 60 pairs
+   sram_1k                memory    rms 1.000+-0.000 worst 1.000+-0.000  of 2.0239 and 37.598 mV, 60 pairs
+   mesh_600               wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.7470 and 4.849 mV, 60 pairs
+   bus_32                 wires     rms 1.000+-0.000 worst 1.000+-0.000  of 2.2746 and 10.871 mV, 60 pairs
+   v_mixed_chain          logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.1994 and 9.829 mV, 60 pairs
+   logic_10k_awake        logic     rms 1.000+-0.000 worst 1.000+-0.000  of 2.4858 and 8.800 mV, 60 pairs
+   pll_1k                 ring      rms 1.000+-0.000 worst 1.000+-0.000  of 463.2959 and 1288.076 mV, 60 pairs
+   opamp_loop             amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 0.0226 and 0.303 mV, 60 pairs
+   w_ring_many            ring      rms 1.000+-0.000 worst 1.000+-0.000  of 12.7973 and 97.258 mV, 60 pairs
+   ring_pss_1k            ring      rms 1.000+-0.000 worst 1.000+-0.000  of 69.0119 and 1304.201 mV, 60 pairs
+   t_tank                 resonator rms 1.000+-0.000 worst 1.000+-0.000  of 0.7208 and 2.410 mV, 60 pairs
+   logic_100_t50          logic     rms 1.000+-0.000 worst 1.000+-0.000  of 3.1426 and 59.970 mV, 60 pairs
+   logic_1k_pwl           logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.7411 and 8.332 mV, 60 pairs
+   caravel_clocking_use   layout    rms 1.000+-0.000 worst 1.000+-0.000  of 0.0834 and 3.268 mV, 60 pairs
+   adder_monte_carlo      logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.1146 and 1.423 mV, 60 pairs
+   u_logic_2k             logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.6229 and 7.230 mV, 60 pairs
+   strongarm_offset       memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.3310 and 0.742 mV, 60 pairs
+   digital_pll_use        layout    rms 1.000+-0.000 worst 1.000+-0.000  of 0.1234 and 3.544 mV, 60 pairs
+   opamp_open             amplifier rms 0.999+-0.000 worst 0.999+-0.000  of 0.0300 and 0.174 mV, 60 pairs
+   load_switch            power     rms 0.968+-0.033 worst 0.984+-0.038  of 209.4595 and 8410.354 mV, 60 pairs
+   under the floor: logic_10k_asleep tran_chain_10k tran_post_2k u_feedback_chain v_feedback_chain w_feedback_chain opamp_two_stage filter_bank_1k v_ring_0v6 
+   not judged: none
+
+== 3. held factor: D over C
+rms   mean over 44 families 1.0000 +- 0.0000  stands; over 1.1 on 0 of 76 circuits
+      logic 1.000 wires 1.000 memory 1.000 amplifier 1.000 sampler 1.000 ring 1.000 resonator 1.000 power 1.000 layout 1.000
+worst mean over 44 families 1.0000 +- 0.0000  stands; over 1.1 on 0 of 76 circuits
+      logic 1.000 wires 1.000 memory 1.000 amplifier 1.000 sampler 1.000 ring 1.000 resonator 1.000 power 1.000 layout 1.000
+   charge_pump            power     rms 1.000+-0.000 worst 1.000+-0.000  of 2.4780 and 25.297 mV, 60 pairs
+   ldo_load_step          amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 0.8711 and 5.778 mV, 60 pairs
+   strongarm_offset       memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.3310 and 0.742 mV, 60 pairs
+   chain_analog           amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 5.7241 and 157.007 mV, 60 pairs
+   sense_amp_column       memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.6226 and 3.813 mV, 60 pairs
+   v_ring_0v8             ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.1030 and 2.991 mV, 60 pairs
+   w_ring_0v9             ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.2699 and 5.180 mV, 60 pairs
+   gm6                    logic     rms 1.000+-0.000 worst 1.000+-0.000  of 82.9970 and 512.639 mV, 60 pairs
+   adder_monte_carlo      logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.1146 and 1.423 mV, 60 pairs
+   opamp_loop             amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 0.0226 and 0.303 mV, 60 pairs
+   v_wired_mesh           wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.4260 and 2.649 mV, 60 pairs
+   t_tank                 resonator rms 1.000+-0.000 worst 1.000+-0.000  of 0.7208 and 2.410 mV, 60 pairs
+   w_wired_mesh           wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.7101 and 4.639 mV, 60 pairs
+   cell_corners           logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.7388 and 3.197 mV, 60 pairs
+   mesh_100               wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8757 and 4.868 mV, 60 pairs
+   u_logic_1v0            logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.5530 and 12.244 mV, 60 pairs
+   u_wired_mesh           wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.6125 and 4.633 mV, 60 pairs
+   logic_100              logic     rms 1.000+-0.000 worst 1.000+-0.000  of 1.6712 and 27.474 mV, 60 pairs
+   logic_100_rc           wires     rms 1.000+-0.000 worst 1.000+-0.000  of 1.3571 and 27.324 mV, 60 pairs
+   ring_10k               ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.4779 and 4.687 mV, 60 pairs
+   v_mixed_chain          logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.1994 and 9.829 mV, 60 pairs
+   logic_1k               logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.5783 and 24.141 mV, 60 pairs
+   v_logic_0v8            logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.3275 and 8.440 mV, 60 pairs
+   logic_1k_t50           logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8255 and 24.402 mV, 60 pairs
+   tran_chain_100         logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.5446 and 6.110 mV, 60 pairs
+   logic_1k_pwl           logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.7411 and 8.332 mV, 60 pairs
+   sampler_1k_t50         sampler   rms 1.000+-0.000 worst 1.000+-0.000  of 1.6056 and 21.067 mV, 60 pairs
+   v_logic_wires          wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.7318 and 17.206 mV, 60 pairs
+   sampler_100            sampler   rms 1.000+-0.000 worst 1.000+-0.000  of 1.0137 and 19.567 mV, 60 pairs
+   u_logic_2k             logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.6229 and 7.229 mV, 60 pairs
+   digital_pll            layout    rms 1.000+-0.000 worst 1.000+-0.000  of 0.2301 and 3.038 mV, 60 pairs
+   digital_pll_use        layout    rms 1.000+-0.000 worst 1.000+-0.000  of 0.1233 and 3.543 mV, 60 pairs
+   sampler_1k             sampler   rms 1.000+-0.000 worst 1.000+-0.000  of 1.1119 and 20.114 mV, 60 pairs
+   u_logic_wires          wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8160 and 24.382 mV, 60 pairs
+   bus_32                 wires     rms 1.000+-0.000 worst 1.000+-0.000  of 2.2746 and 10.871 mV, 60 pairs
+   u_ring_0v7             ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.0121 and 0.619 mV, 60 pairs
+   v_logic_5k             logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.2416 and 9.687 mV, 60 pairs
+   sram_100               memory    rms 1.000+-0.000 worst 1.000+-0.000  of 2.4551 and 45.301 mV, 60 pairs
+   v_logic_1v2            logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.5129 and 13.647 mV, 60 pairs
+   crowd                  logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.2816 and 5.071 mV, 60 pairs
+   sampler_100_t50        sampler   rms 1.000+-0.000 worst 1.000+-0.000  of 1.5330 and 20.247 mV, 60 pairs
+   w_logic_wires_1v0      wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.6475 and 9.216 mV, 60 pairs
+   ring_pss_1k            ring      rms 1.000+-0.000 worst 1.000+-0.000  of 69.0118 and 1304.197 mV, 60 pairs
+   logic_1k_rc            wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.6114 and 10.696 mV, 60 pairs
+   soi_ring               ring      rms 1.000+-0.000 worst 1.000+-0.000  of 36.7675 and 788.166 mV, 60 pairs
+   ring_100               ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.4899 and 5.096 mV, 60 pairs
+   ring_1k                ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.4522 and 5.096 mV, 60 pairs
+   pll_1k                 ring      rms 1.000+-0.000 worst 1.000+-0.000  of 463.2955 and 1288.075 mV, 60 pairs
+   w_logic_2k             logic     rms 1.000+-0.000 worst 1.000+-0.000  of 1.1287 and 17.533 mV, 60 pairs
+   pulse_train            logic     rms 1.000+-0.000 worst 1.000+-0.000  of 3.9252 and 20.914 mV, 60 pairs
+   v_sram_0v8             memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.8813 and 19.161 mV, 60 pairs
+   w_mixed_chain          logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.2118 and 4.152 mV, 60 pairs
+   caravel_clocking       layout    rms 1.000+-0.000 worst 1.000+-0.000  of 0.1020 and 1.717 mV, 60 pairs
+   u_sram_500             memory    rms 1.000+-0.000 worst 1.000+-0.000  of 1.5290 and 42.527 mV, 60 pairs
+   w_sram_1v1             memory    rms 1.000+-0.000 worst 1.000+-0.000  of 1.2536 and 29.750 mV, 60 pairs
+   logic_10k_awake        logic     rms 1.000+-0.000 worst 1.000+-0.000  of 2.4858 and 8.800 mV, 60 pairs
+   logic_10k              logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.0612 and 1.102 mV, 60 pairs
+   sram_10k               memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.5602 and 20.232 mV, 60 pairs
+   crossing               sampler   rms 1.000+-0.000 worst 1.000+-0.000  of 0.1424 and 6.705 mV, 60 pairs
+   sram_1k                memory    rms 1.000+-0.000 worst 1.000+-0.000  of 2.0239 and 37.598 mV, 60 pairs
+   mesh_600               wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.7470 and 4.849 mV, 60 pairs
+   snap                   logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8192 and 4.983 mV, 60 pairs
+   logic_100_t50          logic     rms 1.000+-0.000 worst 1.000+-0.000  of 3.1425 and 59.969 mV, 60 pairs
+   v_ring_wires           ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.4898 and 5.519 mV, 60 pairs
+   caravel_clocking_use   layout    rms 1.000+-0.000 worst 1.000+-0.000  of 0.0834 and 3.268 mV, 60 pairs
+   v_ring_long            ring      rms 1.000+-0.000 worst 1.000+-0.000  of 2.1002 and 28.019 mV, 60 pairs
+   w_ring_wires           ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.4544 and 6.093 mV, 60 pairs
+   tran_chain_1k          logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.1027 and 2.009 mV, 60 pairs
+   u_ring_600             ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.7216 and 8.961 mV, 60 pairs
+   w_ring_many            ring      rms 1.000+-0.000 worst 1.000+-0.000  of 12.7973 and 97.257 mV, 60 pairs
+   sleeper                logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.2927 and 4.898 mV, 60 pairs
+   tran_post_200          wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.1278 and 1.806 mV, 60 pairs
+   u_mixed_chain          logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.2695 and 7.549 mV, 60 pairs
+   opamp_open             amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 0.0300 and 0.174 mV, 60 pairs
+   latch                  memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.6774 and 6.136 mV, 60 pairs
+   w_tank                 resonator rms 1.000+-0.000 worst 1.000+-0.000  of 0.3830 and 2.863 mV, 60 pairs
+   under the floor: logic_10k_asleep tran_chain_10k tran_post_2k u_feedback_chain v_feedback_chain w_feedback_chain opamp_two_stage filter_bank_1k v_ring_0v6 
+   not judged: logic_1k_coil logic_10k_coil logic_1k_ammeter opamp_macromodel hussamp ab_opamp ab_integ lc_vco crystal_oscillator load_switch
+
+== 4. held factor, circuits with nodes of their own: D over C
+rms   mean over 7 families 1.0000 +- 0.0000  stands; over 1.1 on 0 of 7 circuits
+      nodes 1.000
+worst mean over 7 families 1.0000 +- 0.0000  stands; over 1.1 on 0 of 7 circuits
+      nodes 1.000
+   n_opamp_loop           nodes     rms 1.000+-0.000 worst 1.000+-0.000  of 0.0226 and 0.305 mV, 60 pairs
+   n_tran_post_200        nodes     rms 1.000+-0.000 worst 1.000+-0.000  of 0.1288 and 1.794 mV, 60 pairs
+   n_sram_100             nodes     rms 1.000+-0.000 worst 1.000+-0.000  of 1.5893 and 24.788 mV, 60 pairs
+   n_sampler_100          nodes     rms 1.000+-0.000 worst 1.000+-0.000  of 365.7973 and 1213.164 mV, 60 pairs
+   n_ring_100             nodes     rms 1.000+-0.000 worst 1.000+-0.000  of 0.5135 and 4.628 mV, 60 pairs
+   logic_1k_resistive     nodes     rms 1.000+-0.000 worst 1.000+-0.000  of 0.9570 and 11.903 mV, 60 pairs
+   n_t_tank               nodes     rms 1.000+-0.000 worst 1.000+-0.000  of 2.7210 and 12.670 mV, 60 pairs
+   under the floor: none 
+   not judged: none
+
+== the paper's: default over 47: default over 47
+rms   mean over 50 families 1.2456 +- 0.0013  FALLS; over 1.1 on 5 of 86 circuits
+      logic 1.174 wires 1.000 memory 1.007 amplifier 2.310 sampler 1.000 ring 1.573 resonator 1.000 power 1.016 layout 1.013
+worst mean over 50 families 1.1679 +- 0.0012  FALLS; over 1.1 on 5 of 86 circuits
+      logic 1.076 wires 1.001 memory 1.001 amplifier 1.926 sampler 1.000 ring 1.412 resonator 1.000 power 1.005 layout 1.011
+   ab_integ               amplifier rms 62090.580+-0.000 worst 52777.390+-0.000  of 0.0011 and 0.002 mV, 60 pairs
+   ab_opamp               amplifier rms 49.069+-0.000 worst 2.414+-0.000  of 0.0009 and 0.042 mV, 60 pairs
+   pll_1k                 ring      rms 31.604+-0.000 worst 12.808+-0.000  of 14.6595 and 100.566 mV, ngspice once
+   gm6                    logic     rms 9.109+-0.034 worst 2.999+-0.002  of 8.9591 and 168.703 mV, 60 pairs
+   ring_1k                ring      rms 1.284+-0.000 worst 1.013+-0.000  of 0.3522 and 5.033 mV, 60 pairs
+   load_switch            power     rms 1.048+-0.056 worst 1.194+-0.061  of 212.9153 and 7581.075 mV, 60 pairs
+   soi_ring               ring      rms 1.032+-0.008 worst 1.115+-0.010  of 35.6168 and 706.664 mV, 60 pairs
+   ring_pss_1k            ring      rms 1.043+-0.000 worst 1.103+-0.000  of 66.1555 and 1182.845 mV, 60 pairs
+   tran_chain_1k          logic     rms 1.083+-0.000 worst 0.981+-0.000  of 0.0948 and 2.049 mV, 60 pairs
+   w_ring_wires           ring      rms 1.050+-0.000 worst 0.992+-0.000  of 0.4329 and 6.141 mV, 60 pairs
+   ldo_load_step          amplifier rms 1.040+-0.000 worst 1.044+-0.000  of 0.8272 and 5.451 mV, 60 pairs
+   sense_amp_column       memory    rms 1.036+-0.000 worst 1.003+-0.000  of 0.6011 and 3.804 mV, ngspice once
+   caravel_clocking_use   layout    rms 1.027+-0.000 worst 1.035+-0.000  of 0.0811 and 3.159 mV, ngspice once
+   logic_10k_awake        logic     rms 1.026+-0.000 worst 1.002+-0.000  of 2.4226 and 8.780 mV, 60 pairs
+   v_mixed_chain          logic     rms 1.024+-0.000 worst 1.000+-0.000  of 0.1947 and 9.830 mV, 60 pairs
+   hussamp                amplifier rms 1.023+-0.000 worst 0.917+-0.000  of 0.6464 and 2.543 mV, 60 pairs
+   u_logic_1v0            logic     rms 1.015+-0.000 worst 1.000+-0.000  of 0.5446 and 12.245 mV, 60 pairs
+   digital_pll_use        layout    rms 1.013+-0.000 worst 1.010+-0.000  of 0.1218 and 3.507 mV, ngspice once
+   crowd                  logic     rms 1.008+-0.000 worst 1.012+-0.000  of 0.2794 and 5.009 mV, 60 pairs
+   ring_10k               ring      rms 0.965+-0.000 worst 1.012+-0.000  of 0.4953 and 4.632 mV, ngspice once
+   digital_pll            layout    rms 1.009+-0.000 worst 1.000+-0.000  of 0.2281 and 3.038 mV, ngspice once
+   mesh_600               wires     rms 0.998+-0.000 worst 1.009+-0.000  of 0.7482 and 4.808 mV, 60 pairs
+   w_mixed_chain          logic     rms 1.007+-0.000 worst 0.953+-0.000  of 0.2103 and 4.355 mV, 60 pairs
+   caravel_clocking       layout    rms 1.004+-0.000 worst 1.000+-0.000  of 0.1016 and 1.717 mV, ngspice once
+   v_logic_0v8            logic     rms 1.002+-0.000 worst 1.000+-0.000  of 0.3268 and 8.443 mV, 60 pairs
+   sampler_1k_t50         sampler   rms 1.002+-0.000 worst 0.999+-0.000  of 1.6022 and 21.094 mV, 60 pairs
+   w_logic_wires_1v0      wires     rms 1.002+-0.000 worst 1.002+-0.000  of 0.6462 and 9.197 mV, 60 pairs
+   crystal_oscillator     resonator rms 1.000+-0.000 worst 1.002+-0.000  of 126.4504 and 311.460 mV, 60 pairs
+   logic_1k_coil          wires     rms 1.002+-0.000 worst 1.000+-0.000  of 0.9420 and 11.278 mV, 60 pairs
+   logic_10k_coil         wires     rms 1.002+-0.000 worst 1.000+-0.000  of 0.0318 and 0.351 mV, ngspice once
+   u_logic_2k             logic     rms 1.001+-0.000 worst 1.001+-0.000  of 0.6224 and 7.219 mV, 60 pairs
+   logic_1k_rc            wires     rms 1.001+-0.000 worst 1.001+-0.000  of 0.6111 and 10.681 mV, 60 pairs
+   u_sram_500             memory    rms 1.001+-0.000 worst 1.001+-0.000  of 1.5272 and 42.501 mV, 60 pairs
+   v_logic_wires          wires     rms 0.997+-0.000 worst 1.001+-0.000  of 0.7338 and 17.188 mV, 60 pairs
+   v_logic_1v2            logic     rms 1.001+-0.000 worst 1.000+-0.000  of 0.5124 and 13.649 mV, 60 pairs
+   v_sram_0v8             memory    rms 1.001+-0.000 worst 1.000+-0.000  of 0.8806 and 19.153 mV, 60 pairs
+   logic_1k_pwl           logic     rms 1.001+-0.000 worst 1.001+-0.000  of 0.7407 and 8.326 mV, 60 pairs
+   sampler_1k             sampler   rms 1.001+-0.000 worst 0.999+-0.000  of 1.1113 and 20.136 mV, 60 pairs
+   w_logic_2k             logic     rms 1.000+-0.000 worst 1.000+-0.000  of 1.1283 and 17.533 mV, ngspice once
+   sram_1k                memory    rms 1.000+-0.000 worst 1.000+-0.000  of 2.0233 and 37.588 mV, 60 pairs
+   u_logic_wires          wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8158 and 24.382 mV, 60 pairs
+   w_sram_1v1             memory    rms 1.000+-0.000 worst 1.000+-0.000  of 1.2533 and 29.746 mV, 60 pairs
+   u_ring_600             ring      rms 0.999+-0.000 worst 1.000+-0.000  of 0.7224 and 8.959 mV, 60 pairs
+   logic_1k_ammeter       wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8325 and 10.468 mV, 60 pairs
+   v_wired_mesh           wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.4315 and 2.671 mV, 60 pairs
+   bus_32                 wires     rms 1.000+-0.000 worst 1.000+-0.000  of 2.2556 and 10.822 mV, 60 pairs
+   logic_10k              logic     rms 0.996+-0.000 worst 1.000+-0.000  of 0.0614 and 1.102 mV, ngspice once
+   logic_100_t50          logic     rms 1.000+-0.000 worst 1.000+-0.000  of 3.1425 and 60.112 mV, 60 pairs
+   logic_100              logic     rms 1.000+-0.000 worst 1.000+-0.000  of 1.6688 and 27.467 mV, 60 pairs
+   u_ring_0v7             ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.0121 and 0.601 mV, 60 pairs
+   sram_100               memory    rms 1.000+-0.000 worst 1.000+-0.000  of 2.4520 and 45.273 mV, 60 pairs
+   v_ring_wires           ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.4837 and 5.510 mV, 60 pairs
+   w_tank                 resonator rms 1.000+-0.000 worst 1.000+-0.000  of 0.3812 and 2.843 mV, 60 pairs
+   v_ring_long            ring      rms 1.000+-0.000 worst 1.000+-0.000  of 1.9451 and 25.510 mV, 60 pairs
+   w_ring_many            ring      rms 1.000+-0.000 worst 1.000+-0.000  of 11.2012 and 86.635 mV, 60 pairs
+   sleeper                logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.2842 and 4.771 mV, 60 pairs
+   t_tank                 resonator rms 1.000+-0.000 worst 1.000+-0.000  of 0.7208 and 2.410 mV, 60 pairs
+   tran_post_200          wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.1260 and 1.776 mV, 60 pairs
+   snap                   logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.9848 and 5.386 mV, 60 pairs
+   ring_100               ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.3995 and 5.033 mV, 60 pairs
+   opamp_loop             amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 0.0240 and 0.293 mV, 60 pairs
+   v_ring_0v8             ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.1138 and 2.826 mV, 60 pairs
+   w_ring_0v9             ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.2958 and 5.133 mV, 60 pairs
+   pulse_train            logic     rms 1.000+-0.000 worst 1.000+-0.000  of 3.9239 and 20.937 mV, 60 pairs
+   opamp_macromodel       amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 1.7854 and 10.774 mV, 60 pairs
+   logic_100_rc           wires     rms 1.000+-0.000 worst 1.000+-0.000  of 1.3518 and 27.324 mV, 60 pairs
+   sampler_100_t50        sampler   rms 1.000+-0.000 worst 1.000+-0.000  of 1.5297 and 20.264 mV, 60 pairs
+   sampler_100            sampler   rms 1.000+-0.000 worst 1.000+-0.000  of 1.0084 and 19.593 mV, 60 pairs
+   crossing               sampler   rms 1.000+-0.000 worst 1.000+-0.000  of 0.1426 and 6.687 mV, 60 pairs
+   tran_chain_100         logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.5302 and 6.028 mV, 60 pairs
+   cell_corners           logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.7437 and 3.225 mV, 60 pairs
+   adder_monte_carlo      logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.0882 and 1.058 mV, 60 pairs
+   latch                  memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.6209 and 5.615 mV, 60 pairs
+   opamp_open             amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 0.0303 and 0.175 mV, 60 pairs
+   u_wired_mesh           wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.6158 and 4.593 mV, 60 pairs
+   mesh_100               wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8783 and 4.832 mV, 60 pairs
+   chain_analog           amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 5.7379 and 157.238 mV, 60 pairs
+   w_wired_mesh           wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.7147 and 4.600 mV, 60 pairs
+   logic_1k               logic     rms 0.994+-0.000 worst 1.000+-0.000  of 0.5817 and 24.142 mV, 60 pairs
+   strongarm_offset       memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.3302 and 0.745 mV, 60 pairs
+   logic_1k_t50           logic     rms 0.999+-0.000 worst 1.000+-0.000  of 0.8266 and 24.405 mV, 60 pairs
+   sram_10k               memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.5603 and 20.234 mV, ngspice once
+   lc_vco                 resonator rms 0.999+-0.000 worst 1.000+-0.000  of 545.2194 and 994.786 mV, 60 pairs
+   v_logic_5k             logic     rms 0.996+-0.000 worst 0.980+-0.000  of 0.2426 and 9.888 mV, ngspice once
+   charge_pump            power     rms 0.985+-0.000 worst 0.845+-0.001  of 2.4995 and 29.916 mV, 60 pairs
+   u_mixed_chain          logic     rms 0.835+-0.000 worst 0.846+-0.000  of 0.3228 and 8.921 mV, 60 pairs
+   under the floor: logic_10k_asleep tran_chain_10k tran_post_2k u_feedback_chain v_feedback_chain w_feedback_chain opamp_two_stage filter_bank_1k v_ring_0v6 
+   not judged: none
+
+== beside it: A over 47: A over 47
+rms   mean over 50 families 1.2413 +- 0.0013  FALLS; over 1.1 on 4 of 86 circuits
+      logic 1.171 wires 1.000 memory 1.000 amplifier 2.310 sampler 1.000 ring 1.554 resonator 1.000 power 1.016 layout 1.008
+worst mean over 50 families 1.1689 +- 0.0012  FALLS; over 1.1 on 5 of 86 circuits
+      logic 1.082 wires 1.000 memory 1.000 amplifier 1.926 sampler 1.000 ring 1.411 resonator 1.000 power 1.005 layout 1.003
+   ab_integ               amplifier rms 62090.580+-0.000 worst 52777.390+-0.000  of 0.0011 and 0.002 mV, 60 pairs
+   ab_opamp               amplifier rms 49.069+-0.000 worst 2.414+-0.000  of 0.0009 and 0.042 mV, 60 pairs
+   pll_1k                 ring      rms 31.598+-0.000 worst 12.805+-0.000  of 14.6595 and 100.566 mV, ngspice once
+   gm6                    logic     rms 9.109+-0.034 worst 2.999+-0.002  of 8.9591 and 168.703 mV, 60 pairs
+   load_switch            power     rms 1.048+-0.056 worst 1.194+-0.061  of 212.9153 and 7581.075 mV, 60 pairs
+   soi_ring               ring      rms 1.032+-0.008 worst 1.115+-0.010  of 35.6168 and 706.664 mV, 60 pairs
+   ring_pss_1k            ring      rms 1.043+-0.000 worst 1.103+-0.000  of 66.1555 and 1182.845 mV, 60 pairs
+   ldo_load_step          amplifier rms 1.040+-0.000 worst 1.044+-0.000  of 0.8272 and 5.451 mV, 60 pairs
+   hussamp                amplifier rms 1.023+-0.000 worst 0.917+-0.000  of 0.6464 and 2.543 mV, 60 pairs
+   digital_pll_use        layout    rms 1.012+-0.000 worst 1.013+-0.000  of 0.1218 and 3.507 mV, ngspice once
+   digital_pll            layout    rms 1.009+-0.000 worst 1.000+-0.000  of 0.2281 and 3.038 mV, ngspice once
+   caravel_clocking_use   layout    rms 1.005+-0.000 worst 0.998+-0.000  of 0.0811 and 3.159 mV, ngspice once
+   caravel_clocking       layout    rms 1.004+-0.000 worst 1.000+-0.000  of 0.1016 and 1.717 mV, ngspice once
+   crystal_oscillator     resonator rms 1.000+-0.000 worst 1.002+-0.000  of 126.4504 and 311.460 mV, 60 pairs
+   logic_10k_coil         wires     rms 1.001+-0.000 worst 1.000+-0.000  of 0.0318 and 0.351 mV, ngspice once
+   logic_1k_coil          wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.9420 and 11.278 mV, 60 pairs
+   logic_1k_t50           logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8266 and 24.405 mV, 60 pairs
+   logic_100_t50          logic     rms 1.000+-0.000 worst 1.000+-0.000  of 3.1425 and 60.112 mV, 60 pairs
+   logic_100              logic     rms 1.000+-0.000 worst 1.000+-0.000  of 1.6688 and 27.467 mV, 60 pairs
+   logic_1k_ammeter       wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8325 and 10.468 mV, 60 pairs
+   u_logic_2k             logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.6224 and 7.219 mV, 60 pairs
+   logic_1k_pwl           logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.7407 and 8.326 mV, 60 pairs
+   logic_1k_rc            wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.6111 and 10.681 mV, 60 pairs
+   u_ring_0v7             ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.0121 and 0.601 mV, 60 pairs
+   sram_100               memory    rms 1.000+-0.000 worst 1.000+-0.000  of 2.4520 and 45.273 mV, 60 pairs
+   w_ring_wires           ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.4329 and 6.141 mV, 60 pairs
+   v_ring_wires           ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.4837 and 5.510 mV, 60 pairs
+   w_tank                 resonator rms 1.000+-0.000 worst 1.000+-0.000  of 0.3812 and 2.843 mV, 60 pairs
+   u_ring_600             ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.7224 and 8.959 mV, 60 pairs
+   v_ring_long            ring      rms 1.000+-0.000 worst 1.000+-0.000  of 1.9451 and 25.510 mV, 60 pairs
+   w_ring_many            ring      rms 1.000+-0.000 worst 1.000+-0.000  of 11.2012 and 86.635 mV, 60 pairs
+   sleeper                logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.2842 and 4.771 mV, 60 pairs
+   w_logic_2k             logic     rms 1.000+-0.000 worst 1.000+-0.000  of 1.1283 and 17.533 mV, ngspice once
+   sram_10k               memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.5603 and 20.234 mV, ngspice once
+   t_tank                 resonator rms 1.000+-0.000 worst 1.000+-0.000  of 0.7208 and 2.410 mV, 60 pairs
+   ring_1k                ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.3522 and 5.033 mV, 60 pairs
+   tran_post_200          wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.1260 and 1.776 mV, 60 pairs
+   v_logic_1v2            logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.5124 and 13.649 mV, 60 pairs
+   snap                   logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.9848 and 5.386 mV, 60 pairs
+   u_logic_1v0            logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.5446 and 12.245 mV, 60 pairs
+   ring_100               ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.3995 and 5.033 mV, 60 pairs
+   v_logic_wires          wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.7338 and 17.188 mV, 60 pairs
+   sense_amp_column       memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.6011 and 3.804 mV, ngspice once
+   logic_10k              logic     rms 0.996+-0.000 worst 1.000+-0.000  of 0.0614 and 1.102 mV, ngspice once
+   w_logic_wires_1v0      wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.6462 and 9.197 mV, 60 pairs
+   opamp_loop             amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 0.0240 and 0.293 mV, 60 pairs
+   v_ring_0v8             ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.1138 and 2.826 mV, 60 pairs
+   u_logic_wires          wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8158 and 24.382 mV, 60 pairs
+   v_logic_5k             logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.2426 and 9.888 mV, ngspice once
+   w_ring_0v9             ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.2958 and 5.133 mV, 60 pairs
+   pulse_train            logic     rms 1.000+-0.000 worst 1.000+-0.000  of 3.9239 and 20.937 mV, 60 pairs
+   opamp_macromodel       amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 1.7854 and 10.774 mV, 60 pairs
+   logic_1k               logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.5817 and 24.142 mV, 60 pairs
+   u_sram_500             memory    rms 1.000+-0.000 worst 1.000+-0.000  of 1.5272 and 42.501 mV, 60 pairs
+   sram_1k                memory    rms 1.000+-0.000 worst 1.000+-0.000  of 2.0233 and 37.588 mV, 60 pairs
+   logic_100_rc           wires     rms 1.000+-0.000 worst 1.000+-0.000  of 1.3518 and 27.324 mV, 60 pairs
+   w_sram_1v1             memory    rms 1.000+-0.000 worst 1.000+-0.000  of 1.2533 and 29.746 mV, 60 pairs
+   sampler_100_t50        sampler   rms 1.000+-0.000 worst 1.000+-0.000  of 1.5297 and 20.264 mV, 60 pairs
+   sampler_100            sampler   rms 1.000+-0.000 worst 1.000+-0.000  of 1.0084 and 19.593 mV, 60 pairs
+   sampler_1k             sampler   rms 1.000+-0.000 worst 1.000+-0.000  of 1.1113 and 20.136 mV, 60 pairs
+   logic_10k_awake        logic     rms 1.000+-0.000 worst 1.000+-0.000  of 2.4226 and 8.780 mV, 60 pairs
+   v_sram_0v8             memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.8806 and 19.153 mV, 60 pairs
+   v_logic_0v8            logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.3268 and 8.443 mV, 60 pairs
+   crowd                  logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.2794 and 5.009 mV, 60 pairs
+   sampler_1k_t50         sampler   rms 1.000+-0.000 worst 1.000+-0.000  of 1.6022 and 21.094 mV, 60 pairs
+   ring_10k               ring      rms 1.000+-0.000 worst 1.000+-0.000  of 0.4953 and 4.632 mV, ngspice once
+   crossing               sampler   rms 1.000+-0.000 worst 1.000+-0.000  of 0.1426 and 6.687 mV, 60 pairs
+   v_mixed_chain          logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.1947 and 9.830 mV, 60 pairs
+   bus_32                 wires     rms 1.000+-0.000 worst 1.000+-0.000  of 2.2556 and 10.822 mV, 60 pairs
+   mesh_600               wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.7482 and 4.808 mV, 60 pairs
+   mesh_100               wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8783 and 4.832 mV, 60 pairs
+   u_wired_mesh           wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.6158 and 4.593 mV, 60 pairs
+   w_wired_mesh           wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.7147 and 4.600 mV, 60 pairs
+   tran_chain_100         logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.5302 and 6.028 mV, 60 pairs
+   u_mixed_chain          logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.3228 and 8.921 mV, 60 pairs
+   cell_corners           logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.7437 and 3.225 mV, 60 pairs
+   v_wired_mesh           wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.4315 and 2.671 mV, 60 pairs
+   w_mixed_chain          logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.2103 and 4.355 mV, 60 pairs
+   tran_chain_1k          logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.0948 and 2.049 mV, 60 pairs
+   adder_monte_carlo      logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.0882 and 1.058 mV, 60 pairs
+   latch                  memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.6209 and 5.615 mV, 60 pairs
+   opamp_open             amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 0.0303 and 0.175 mV, 60 pairs
+   chain_analog           amplifier rms 1.000+-0.000 worst 1.000+-0.000  of 5.7379 and 157.238 mV, 60 pairs
+   strongarm_offset       memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.3302 and 0.745 mV, 60 pairs
+   lc_vco                 resonator rms 0.999+-0.000 worst 1.000+-0.000  of 545.2194 and 994.786 mV, 60 pairs
+   charge_pump            power     rms 0.985+-0.000 worst 0.845+-0.001  of 2.4995 and 29.916 mV, 60 pairs
+   under the floor: logic_10k_asleep tran_chain_10k tran_post_2k u_feedback_chain v_feedback_chain w_feedback_chain opamp_two_stage filter_bank_1k v_ring_0v6 
+   not judged: none
+
+== beside it: D over A: D over A
+rms   mean over 44 families 1.0126 +- 0.0001  FALLS; over 1.1 on 4 of 76 circuits
+      logic 1.012 wires 1.004 memory 1.026 amplifier 0.986 sampler 1.001 ring 1.035 resonator 1.002 power 1.007 layout 1.005
+worst mean over 44 families 1.0130 +- 0.0000  FALLS; over 1.1 on 2 of 76 circuits
+      logic 1.013 wires 1.006 memory 1.018 amplifier 1.010 sampler 1.000 ring 1.026 resonator 1.004 power 1.000 layout 1.009
+   adder_monte_carlo      logic     rms 1.300+-0.000 worst 1.345+-0.000  of 0.0882 and 1.058 mV, 60 pairs
+   ring_1k                ring      rms 1.284+-0.000 worst 1.013+-0.000  of 0.3522 and 5.033 mV, 60 pairs
+   ring_100               ring      rms 1.226+-0.000 worst 1.013+-0.000  of 0.3995 and 5.033 mV, 60 pairs
+   w_ring_many            ring      rms 1.142+-0.000 worst 1.123+-0.000  of 11.2012 and 86.635 mV, 60 pairs
+   v_ring_long            ring      rms 1.080+-0.000 worst 1.098+-0.000  of 1.9451 and 25.510 mV, 60 pairs
+   latch                  memory    rms 1.091+-0.000 worst 1.093+-0.000  of 0.6209 and 5.615 mV, 60 pairs
+   tran_chain_1k          logic     rms 1.083+-0.000 worst 0.981+-0.000  of 0.0948 and 2.049 mV, 60 pairs
+   v_ring_0v8             ring      rms 0.905+-0.000 worst 1.058+-0.000  of 0.1138 and 2.826 mV, 60 pairs
+   w_ring_wires           ring      rms 1.050+-0.000 worst 0.992+-0.000  of 0.4329 and 6.141 mV, 60 pairs
+   caravel_clocking_use   layout    rms 1.022+-0.000 worst 1.037+-0.000  of 0.0816 and 3.152 mV, 60 pairs
+   sense_amp_column       memory    rms 1.036+-0.000 worst 1.003+-0.000  of 0.6011 and 3.804 mV, 60 pairs
+   opamp_loop             amplifier rms 0.943+-0.000 worst 1.035+-0.000  of 0.0240 and 0.293 mV, 60 pairs
+   sleeper                logic     rms 1.030+-0.000 worst 1.027+-0.000  of 0.2842 and 4.771 mV, 60 pairs
+   u_ring_0v7             ring      rms 0.997+-0.000 worst 1.029+-0.000  of 0.0121 and 0.601 mV, 60 pairs
+   tran_chain_100         logic     rms 1.027+-0.000 worst 1.014+-0.000  of 0.5302 and 6.028 mV, 60 pairs
+   logic_10k_awake        logic     rms 1.026+-0.000 worst 1.002+-0.000  of 2.4226 and 8.780 mV, 60 pairs
+   v_mixed_chain          logic     rms 1.024+-0.000 worst 1.000+-0.000  of 0.1947 and 9.830 mV, 60 pairs
+   gm6                    logic     rms 1.017+-0.004 worst 1.013+-0.000  of 81.6045 and 505.918 mV, 60 pairs
+   tran_post_200          wires     rms 1.015+-0.000 worst 1.017+-0.000  of 0.1260 and 1.776 mV, 60 pairs
+   u_logic_1v0            logic     rms 1.015+-0.000 worst 1.000+-0.000  of 0.5446 and 12.245 mV, 60 pairs
+   ldo_load_step          amplifier rms 1.013+-0.000 worst 1.015+-0.000  of 0.8604 and 5.692 mV, 60 pairs
+   v_ring_wires           ring      rms 1.013+-0.000 worst 1.002+-0.000  of 0.4837 and 5.510 mV, 60 pairs
+   crowd                  logic     rms 1.008+-0.000 worst 1.012+-0.000  of 0.2794 and 5.009 mV, 60 pairs
+   ring_10k               ring      rms 0.965+-0.000 worst 1.012+-0.000  of 0.4953 and 4.632 mV, 60 pairs
+   w_ring_0v9             ring      rms 0.913+-0.000 worst 1.009+-0.000  of 0.2958 and 5.133 mV, 60 pairs
+   w_wired_mesh           wires     rms 0.994+-0.000 worst 1.009+-0.000  of 0.7147 and 4.600 mV, 60 pairs
+   u_wired_mesh           wires     rms 0.995+-0.000 worst 1.009+-0.000  of 0.6158 and 4.593 mV, 60 pairs
+   mesh_600               wires     rms 0.998+-0.000 worst 1.009+-0.000  of 0.7482 and 4.808 mV, 60 pairs
+   bus_32                 wires     rms 1.008+-0.000 worst 1.005+-0.000  of 2.2556 and 10.822 mV, 60 pairs
+   mesh_100               wires     rms 0.997+-0.000 worst 1.007+-0.000  of 0.8783 and 4.832 mV, 60 pairs
+   w_mixed_chain          logic     rms 1.007+-0.000 worst 0.953+-0.000  of 0.2103 and 4.355 mV, 60 pairs
+   w_tank                 resonator rms 1.005+-0.000 worst 1.007+-0.000  of 0.3812 and 2.843 mV, 60 pairs
+   charge_pump            power     rms 1.007+-0.000 worst 1.000+-0.000  of 2.4618 and 25.292 mV, 60 pairs
+   sampler_100            sampler   rms 1.005+-0.000 worst 0.999+-0.000  of 1.0084 and 19.593 mV, 60 pairs
+   logic_100_rc           wires     rms 1.004+-0.000 worst 1.000+-0.000  of 1.3518 and 27.324 mV, 60 pairs
+   crossing               sampler   rms 0.999+-0.000 worst 1.003+-0.000  of 0.1426 and 6.687 mV, 60 pairs
+   strongarm_offset       memory    rms 1.002+-0.000 worst 0.996+-0.000  of 0.3302 and 0.745 mV, 60 pairs
+   sampler_100_t50        sampler   rms 1.002+-0.000 worst 0.999+-0.000  of 1.5297 and 20.264 mV, 60 pairs
+   v_logic_0v8            logic     rms 1.002+-0.000 worst 1.000+-0.000  of 0.3268 and 8.443 mV, 60 pairs
+   sampler_1k_t50         sampler   rms 1.002+-0.000 worst 0.999+-0.000  of 1.6022 and 21.094 mV, 60 pairs
+   w_logic_wires_1v0      wires     rms 1.002+-0.000 worst 1.002+-0.000  of 0.6462 and 9.197 mV, 60 pairs
+   logic_100              logic     rms 1.001+-0.000 worst 1.000+-0.000  of 1.6688 and 27.467 mV, 60 pairs
+   u_logic_2k             logic     rms 1.001+-0.000 worst 1.001+-0.000  of 0.6224 and 7.219 mV, 60 pairs
+   logic_1k_rc            wires     rms 1.001+-0.000 worst 1.001+-0.000  of 0.6111 and 10.681 mV, 60 pairs
+   sram_100               memory    rms 1.001+-0.000 worst 1.001+-0.000  of 2.4520 and 45.273 mV, 60 pairs
+   u_sram_500             memory    rms 1.001+-0.000 worst 1.001+-0.000  of 1.5272 and 42.501 mV, 60 pairs
+   v_logic_wires          wires     rms 0.997+-0.000 worst 1.001+-0.000  of 0.7338 and 17.188 mV, 60 pairs
+   v_logic_1v2            logic     rms 1.001+-0.000 worst 1.000+-0.000  of 0.5124 and 13.649 mV, 60 pairs
+   v_sram_0v8             memory    rms 1.001+-0.000 worst 1.000+-0.000  of 0.8806 and 19.153 mV, 60 pairs
+   logic_1k_pwl           logic     rms 1.001+-0.000 worst 1.001+-0.000  of 0.7407 and 8.326 mV, 60 pairs
+   sampler_1k             sampler   rms 1.001+-0.000 worst 0.999+-0.000  of 1.1113 and 20.136 mV, 60 pairs
+   digital_pll_use        layout    rms 1.000+-0.000 worst 0.998+-0.000  of 0.1233 and 3.552 mV, 60 pairs
+   pulse_train            logic     rms 1.000+-0.000 worst 0.999+-0.000  of 3.9239 and 20.937 mV, 60 pairs
+   caravel_clocking       layout    rms 1.000+-0.000 worst 1.000+-0.000  of 0.1020 and 1.717 mV, 60 pairs
+   w_logic_2k             logic     rms 1.000+-0.000 worst 1.000+-0.000  of 1.1283 and 17.533 mV, 60 pairs
+   sram_1k                memory    rms 1.000+-0.000 worst 1.000+-0.000  of 2.0233 and 37.588 mV, 60 pairs
+   u_logic_wires          wires     rms 1.000+-0.000 worst 1.000+-0.000  of 0.8158 and 24.382 mV, 60 pairs
+   pll_1k                 ring      rms 1.000+-0.000 worst 1.000+-0.000  of 463.2103 and 1287.783 mV, 60 pairs
+   w_sram_1v1             memory    rms 1.000+-0.000 worst 1.000+-0.000  of 1.2533 and 29.746 mV, 60 pairs
+   u_ring_600             ring      rms 0.999+-0.000 worst 1.000+-0.000  of 0.7224 and 8.959 mV, 60 pairs
+   soi_ring               ring      rms 1.000+-0.000 worst 1.000+-0.000  of 36.7654 and 788.227 mV, 60 pairs
+   t_tank                 resonator rms 1.000+-0.000 worst 1.000+-0.000  of 0.7208 and 2.410 mV, 60 pairs
+   logic_10k              logic     rms 1.000+-0.000 worst 1.000+-0.000  of 0.0612 and 1.102 mV, 60 pairs
+   logic_100_t50          logic     rms 1.000+-0.000 worst 0.998+-0.000  of 3.1425 and 60.113 mV, 60 pairs
+   digital_pll            layout    rms 1.000+-0.000 worst 1.000+-0.000  of 0.2302 and 3.038 mV, 60 pairs
+   logic_1k               logic     rms 0.994+-0.000 worst 1.000+-0.000  of 0.5817 and 24.142 mV, 60 pairs
+   sram_10k               memory    rms 1.000+-0.000 worst 1.000+-0.000  of 0.5603 and 20.234 mV, 60 pairs
+   logic_1k_t50           logic     rms 0.999+-0.000 worst 1.000+-0.000  of 0.8266 and 24.405 mV, 60 pairs
+   ring_pss_1k            ring      rms 1.000+-0.000 worst 1.000+-0.000  of 69.0206 and 1304.667 mV, 60 pairs
+   chain_analog           amplifier rms 0.998+-0.000 worst 0.999+-0.000  of 5.7372 and 157.237 mV, 60 pairs
+   v_logic_5k             logic     rms 0.996+-0.000 worst 0.980+-0.000  of 0.2426 and 9.888 mV, 60 pairs
+   cell_corners           logic     rms 0.993+-0.000 worst 0.991+-0.000  of 0.7437 and 3.225 mV, 60 pairs
+   v_wired_mesh           wires     rms 0.987+-0.000 worst 0.992+-0.000  of 0.4315 and 2.671 mV, 60 pairs
+   opamp_open             amplifier rms 0.991+-0.000 worst 0.990+-0.000  of 0.0303 and 0.175 mV, 60 pairs
+   snap                   logic     rms 0.832+-0.000 worst 0.925+-0.000  of 0.9848 and 5.386 mV, 60 pairs
+   u_mixed_chain          logic     rms 0.835+-0.000 worst 0.846+-0.000  of 0.3228 and 8.921 mV, 60 pairs
+   under the floor: logic_10k_asleep tran_chain_10k tran_post_2k u_feedback_chain v_feedback_chain w_feedback_chain opamp_two_stage filter_bank_1k v_ring_0v6 
+   not judged: logic_1k_coil logic_10k_coil logic_1k_ammeter opamp_macromodel hussamp ab_opamp ab_integ lc_vco crystal_oscillator load_switch
+
+refused:
+   logic_1k_coil D: {'failed': 60}
+   logic_10k_coil D: {'failed': 60}
+   logic_1k_ammeter D: {'failed': 60}
+   opamp_macromodel D: {'failed': 60}
+   hussamp D: {'failed': 60}
+   ab_opamp D: {'failed': 60}
+   ab_integ D: {'failed': 60}
+   lc_vco D: {'failed': 60}
+   crystal_oscillator D: {'failed': 60}
+   load_switch D: {'failed': 60}
