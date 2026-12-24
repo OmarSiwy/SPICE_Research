@@ -16,6 +16,33 @@ The CPU's side is the newest driver of `main` on the same host, at the best of 4
 
 Why these: 0.40 is 2.5 times faster, the middle of the estimate against four cores. At over 0.67 a card that costs some ninety times a core buys less than half the time saved, and the RTX 3070 on the desk already gives 0.79.
 
+## What it will probably read (estimate, 23 December 2026, before the run)
+
+**How fast are such hosts on our program?** Commit 4e65e1b6 was timed on GitHub's servers (`research/vs-ngspice/logs/fastest-4e65e1b6`). The same commit, built and run here with the same pins, decks and steps, ALONE: whole run, the server's time over this Ryzen's (a 3950X, Zen 2).
+
+| Server | One core | Two cores | Circuits |
+|---|---|---|---|
+| Xeon 6975P-C, 6973P-C | 0.68 to 0.71 | 0.82 to 0.88 | both layouts in use, `logic_10k` |
+| EPYC 9V74 | 0.76 | 0.77 to 0.80 | `digital_pll`, `logic_10k` |
+| Xeon 8573C | 0.87 | 1.00 to 1.02 | `digital_pll`, `caravel_clocking` |
+| EPYC 7763 | 1.00 to 1.06 | 1.05 to 1.08 | all four layouts |
+| Xeon 8370C | 1.46 | 1.37 | `logic_10k` |
+
+So a server is faster on one core, but little of that is left on several. What stands beside Modal's H100 is not known: the container hides the name, shows AVX-512 and 2.0 to 3.1 GHz, and its speed differed by up to 1.7 between containers (`docs/research/sources/r4/gpu2/REPORT.md`).
+
+**The processor's side.** `main` 719563d0 here, ALONE: 2.34 s on one core and 1.00 on four for `digital_pll_use`, 3.10 and 1.28 for `caravel_clocking_use`. A fast host takes 0.69 of that, and at its best count gains from cores as much as this one or a good deal less (1.67 times in all, for 2.35); a slow one takes 1.05 to 1.4 of the four-core time.
+**The card's side.** Section 6 of `../README.md` on `card-core`: 0.18 to 0.33 s of card for `digital_pll_use`, 1.28 times that for the other, by the RTX 3070's busy time; the host's own part scaled with the host.
+
+| | The CPU | The card path | Ratio |
+|---|---|---|---|
+| `digital_pll_use`, fast host | 0.69 to 0.97 s | 0.24 to 0.43 s | 0.24 to 0.63 |
+| `digital_pll_use`, slow host | 1.05 to 1.40 | 0.28 to 0.50 | 0.20 to 0.48 |
+| `caravel_clocking_use`, fast host | 0.88 to 1.28 | 0.30 to 0.55 | 0.24 to 0.63 |
+| `caravel_clocking_use`, slow host | 1.34 to 1.79 | 0.36 to 0.64 | 0.20 to 0.48 |
+
+**The ranges cross 0.40 and end just under 0.67, with their middles at 0.32 to 0.40.** A flat no is unlikely, a yes about as likely as "between". So the run decides something.
+Guessed, not measured: that what `main` gained since 4e65e1b6 carries over to those hosts, how much 4 to 16 cores give there, and the card's range itself.
+
 ## What only this run can say
 
 | Question | Read from | What it changes |
