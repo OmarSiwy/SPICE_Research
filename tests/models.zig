@@ -48,13 +48,17 @@ const columns_max = 1024;
 
 /// The card each model's own claims are checked at: BSIM4's from the
 /// round-4 deck, and the model's defaults for the others, with a 1 um
-/// square channel where the model has one. Caller frees it with `gpa`.
+/// square channel where the model has one, and an oxide where the default
+/// MOS1 and MOS6 have none and so no gate charge. Caller frees it with `gpa`.
 fn defaultCard(gpa: std.mem.Allocator, kind: device.Kind) ![]f64 {
     if (device.inLanes(kind)) return device.example(gpa, kind); // a kernel's own card
     const geometry: []const device.Parameter = &.{ .{ .name = "w", .value = 1e-6 }, .{ .name = "l", .value = 1e-6 } };
+    for ([_][]const u8{ "mos1", "mos2", "mos3", "mos6", "mos9" }) |name| {
+        if (std.mem.eql(u8, @tagName(kind), name)) return device.prepare(gpa, kind, &.{.{ .name = "tox", .value = 2e-8 }}, geometry);
+    }
     return switch (kind) {
         .bsim4va => device.prepare(gpa, kind, cards.bsim4_nch.parameters, geometry),
-        .psp103, .mos1 => device.prepare(gpa, kind, &.{}, geometry),
+        .psp103 => device.prepare(gpa, kind, &.{}, geometry),
         else => device.prepare(gpa, kind, &.{}, &.{}),
     };
 }
@@ -333,6 +337,46 @@ test "a chunk of points equals each point alone, bitwise, in every entry" {
             }
         }
     }
+}
+
+test "a point a device accepts moves none of its own charges" {
+    // Oracle: a charge is a function of the path to a point, and accepting the point adds
+    // nothing to the path. A device that remembered the point before, a step late, would
+    // answer with another charge, which over the next step is a current that grows as the
+    // step shrinks (DECISIONS M6). Four points one after another, from the default state.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0xacce);
+    var remembering: u32 = 0;
+    for (production) |kind| {
+        const record = device.layoutOf(kind);
+        if (record.state_count == 0) continue;
+        remembering += 1;
+        const card = try defaultCard(gpa, kind);
+        defer gpa.free(card);
+        const state = @as(usize, record.unknown_count) + record.field_count;
+        for (0..16) |_| {
+            var in: [1][columns_max]f64 = undefined;
+            inputs(record, &in, prng.random());
+            for (0..4) |_| {
+                for (in[0][0..record.unknown_count]) |*value| value.* = 5 * prng.random().float(f64);
+                var before: [1][columns_max]f64 = undefined;
+                var after: [1][columns_max]f64 = undefined;
+                var accepted: [1][columns_max]f64 = undefined;
+                call(device.entriesOf(kind).linearize, card, &in, inputCount(record), &before, record.linearize_count);
+                call(device.entriesOf(kind).accept, card, &in, inputCount(record), &accepted, record.state_count);
+                @memcpy(in[0][state..][0..record.state_count], accepted[0][0..record.state_count]);
+                call(device.entriesOf(kind).linearize, card, &in, inputCount(record), &after, record.linearize_count);
+                for (record.outputs[0..record.linearize_count], 0..) |output, index| if (output.plane == .q) {
+                    testing.expectApproxEqAbs(before[0][index], after[0][index], 1e-12 * @abs(before[0][index]) + 1e-26) catch |failure| {
+                        std.debug.print("{t}: charge {d}\n", .{ kind, output.row });
+                        return failure;
+                    };
+                };
+            }
+        }
+    }
+    // MOS1's gate charge at the least.
+    try testing.expect(remembering >= 1);
 }
 
 test "a production model's DC pattern holds every DC partial at random biases, and BSIM4's gate carries none" {
