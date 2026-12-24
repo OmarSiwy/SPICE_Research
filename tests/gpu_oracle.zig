@@ -827,5 +827,5 @@ test "gpu oracle: newton_update" {
 
 test {
     // The kernels of a window of time steps, over one view: a file of their own.
-    _ = @import("gpu_oracle/window.zig");
+    _ = @import("card_oracle.zig");
 }

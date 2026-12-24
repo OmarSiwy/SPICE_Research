@@ -92,6 +92,7 @@ pub fn main(init: std.process.Init) !void {
         };
         if (turn == 0) {
             first = try arena.dupe(f64, points.items);
+            std.debug.print("hash of the points: {x}\n", .{std.hash.Wyhash.hash(0, std.mem.sliceAsBytes(first))});
         } else std.debug.print("bytes of the first run: {}\n", .{std.mem.eql(u8, std.mem.sliceAsBytes(first), std.mem.sliceAsBytes(points.items))});
     }
     if (!checks) return;

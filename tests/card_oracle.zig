@@ -56,84 +56,6 @@ const Transistor = exec.group.Elements("bsim4va_bench_window", abi.Window, abi.w
 
 const every = kernels.all ++ [_]type{Transistor};
 
-test "window_rows" {
-    try expectSame(kernels.Rows, 3, .{});
-}
-test "window_entries" {
-    try expectSame(kernels.Entries, 14, .{});
-}
-test "window_system" {
-    try expectSame(kernels.System, 3, .{});
-}
-test "window_dots" {
-    try expectSame(kernels.Dots, 4 * view_file.parts, .{ .index = 3 });
-}
-test "window_update" {
-    try expectSame(kernels.Update, 2, .{ .index = 3 });
-}
-test "window_right" {
-    for (0..2) |stage| try expectSame(kernels.Right, 2, .{ .index = 2, .stage = @intCast(stage) });
-}
-test "window_held" {
-    for (0..2) |stage| for (0..2) |up| for (0..inverses) |held| {
-        try expectSame(kernels.Held, held_groups, .{ .index = @intCast(up), .stage = @intCast(stage), .held = @intCast(held), .first = @intCast(held * held_groups) });
-    };
-}
-test "window_correct" {
-    for (0..2) |stage| try expectSame(kernels.Correct, 2, .{ .index = 2, .stage = @intCast(stage) });
-}
-test "window_apply" {
-    try expectSame(kernels.Apply, 3, .{ .index = 2 });
-}
-test "window_solution" {
-    try expectSame(kernels.Solution, 3, .{ .index = 4 });
-}
-test "window_close" {
-    try expectSame(kernels.Close, 3, .{});
-}
-test "window_sites" {
-    try expectSame(kernels.Sites, 4, .{});
-}
-test "window_place" {
-    try expectSame(kernels.Place, 3, .{});
-}
-test "window_publish" {
-    try expectSame(kernels.Publish, 1, .{ .index = 4 });
-}
-
-test "every kernel of the window has a test here" {
-    // Oracle: the list of the kernels' own file against the names of this file's tests.
-    const source = @embedFile("window.zig");
-    for (0..kernels.all.len) |index| {
-        const name = names[index];
-        var buffer: [64]u8 = undefined;
-        try testing.expect(std.mem.find(u8, source, try std.fmt.bufPrint(&buffer, "test \"{s}\"", .{name})) != null);
-    }
-}
-
-test "bsim4va_bench_window" {
-    // Oracle: the library's width-1 kernel, its limiter and the carry to the iterate, on 37 transistors at six steps:
-    // iterates in -0.2 V to 1.2 V, some from the point last evaluated and some from another step's iterate.
-    const gpa = testing.allocator;
-    const kind = std.meta.stringToEnum(device.Kind, "bsim4va_bench") orelse return error.SkipZigTest;
-    const record = device.layoutOf(kind);
-    const words = try device.example(gpa, kind);
-    defer gpa.free(words);
-    const table = words[device.layoutOf(device.modelOfKernel(kind)).word_count + 1 ..][0..record.word_count];
-    var host: Side(.cpu) = undefined;
-    try host.init(gpa);
-    defer host.queue.deinit();
-    const on_host = try transistors(&host, table);
-    if (!exec.capability(.cuda).available()) return noCard();
-    var there: Side(.cuda) = undefined;
-    try there.init(gpa);
-    defer there.queue.deinit();
-    const on_card = try transistors(&there, table);
-    inline for (on_host, on_card, 0..) |want, got, which| try expectBits(@typeInfo(@TypeOf(want)).pointer.child, want, got, ([_][]const u8{ "cells", "partials", "last", "limited" })[which]);
-}
-
-// ---- private ----
-
 const names = list: {
     var list: [kernels.all.len][]const u8 = undefined;
     for (&list, kernels.all) |*name, K| name.* = K.name;
@@ -142,6 +64,8 @@ const names = list: {
 
 /// Groups of pieces of one held product: rows of one to three pieces, 32 pieces a group.
 const held_groups = 3;
+
+// ---- private ----
 
 /// A queue on `backend` with the random view on it.
 fn Side(comptime backend: exec.Backend) type {
@@ -363,4 +287,82 @@ fn transistors(side: anytype, table: []const f64) !struct { []const f64, []const
 /// Without a card a test proves that its launch compiles: enough for `zig build test`, a failure of the installed oracle.
 fn noCard() error{NoCudaDevice}!void {
     if (!@hasDecl(@import("root"), "runs_on_any_host")) return error.NoCudaDevice;
+}
+
+// ---- tests ----
+
+test "window_rows" {
+    try expectSame(kernels.Rows, 3, .{});
+}
+test "window_entries" {
+    try expectSame(kernels.Entries, 14, .{});
+}
+test "window_system" {
+    try expectSame(kernels.System, 3, .{});
+}
+test "window_dots" {
+    try expectSame(kernels.Dots, 4 * view_file.parts, .{ .index = 3 });
+}
+test "window_update" {
+    try expectSame(kernels.Update, 2, .{ .index = 3 });
+}
+test "window_right" {
+    for (0..2) |stage| try expectSame(kernels.Right, 2, .{ .index = 2, .stage = @intCast(stage) });
+}
+test "window_held" {
+    for (0..2) |stage| for (0..2) |up| for (0..inverses) |held| {
+        try expectSame(kernels.Held, held_groups, .{ .index = @intCast(up), .stage = @intCast(stage), .held = @intCast(held), .first = @intCast(held * held_groups) });
+    };
+}
+test "window_correct" {
+    for (0..2) |stage| try expectSame(kernels.Correct, 2, .{ .index = 2, .stage = @intCast(stage) });
+}
+test "window_apply" {
+    try expectSame(kernels.Apply, 3, .{ .index = 2 });
+}
+test "window_solution" {
+    try expectSame(kernels.Solution, 3, .{ .index = 4 });
+}
+test "window_close" {
+    try expectSame(kernels.Close, 3, .{});
+}
+test "window_sites" {
+    try expectSame(kernels.Sites, 4, .{});
+}
+test "window_place" {
+    try expectSame(kernels.Place, 3, .{});
+}
+test "window_publish" {
+    try expectSame(kernels.Publish, 1, .{ .index = 4 });
+}
+
+test "every kernel of the window has a test here" {
+    // Oracle: the list of the kernels' own file against the names of this file's tests.
+    const source = @embedFile("card_oracle.zig");
+    for (0..kernels.all.len) |index| {
+        const name = names[index];
+        var buffer: [64]u8 = undefined;
+        try testing.expect(std.mem.find(u8, source, try std.fmt.bufPrint(&buffer, "test \"{s}\"", .{name})) != null);
+    }
+}
+
+test "bsim4va_bench_window" {
+    // Oracle: the library's width-1 kernel, its limiter and the carry to the iterate, on 37 transistors at six steps:
+    // iterates in -0.2 V to 1.2 V, some from the point last evaluated and some from another step's iterate.
+    const gpa = testing.allocator;
+    const kind = std.meta.stringToEnum(device.Kind, "bsim4va_bench") orelse return error.SkipZigTest;
+    const record = device.layoutOf(kind);
+    const words = try device.example(gpa, kind);
+    defer gpa.free(words);
+    const table = words[device.layoutOf(device.modelOfKernel(kind)).word_count + 1 ..][0..record.word_count];
+    var host: Side(.cpu) = undefined;
+    try host.init(gpa);
+    defer host.queue.deinit();
+    const on_host = try transistors(&host, table);
+    if (!exec.capability(.cuda).available()) return noCard();
+    var there: Side(.cuda) = undefined;
+    try there.init(gpa);
+    defer there.queue.deinit();
+    const on_card = try transistors(&there, table);
+    inline for (on_host, on_card, 0..) |want, got, which| try expectBits(@typeInfo(@TypeOf(want)).pointer.child, want, got, ([_][]const u8{ "cells", "partials", "last", "limited" })[which]);
 }
