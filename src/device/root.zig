@@ -20,7 +20,8 @@
 //!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `entriesOf`; from the VerA mapping
 //!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
 //! - batches (`batch.zig`): `Card`, `card`, `prepare`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `setGmin`, `sameCard`, `ProductionCard`,
-//!   `productionCard`, `kindOf`, `chargeOfPath`, `hasHysteresis`, `holdsDigitalState`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`, `plane`, `classFields`
+//!   `productionCard`, `kindOf`, `chargeOfPath`, `hasHysteresis`, `holdsDigitalState`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`,
+//!   `insideOf`, `Points`, `inside`, `plane`, `classFields`
 //! - what noise leaves out (`omitted_noise.zig`): `Carried`, `Omission`, `omittedNoise`
 
 const models = @import("models.zig");
@@ -108,6 +109,12 @@ pub const mergesOf = batch.mergesOf;
 pub const dcPatternOf = batch.dcPatternOf;
 /// Whether some terminal steers a batch's devices without DC current of its own.
 pub const gated = batch.gated;
+/// The values a batch's model names of itself: `id`, `gm`, `vth`.
+pub const insideOf = batch.insideOf;
+/// Solved points of a circuit, as a result holds them.
+pub const Points = batch.Points;
+/// The values inside one instance at them.
+pub const inside = batch.inside;
 /// The value plane a model stamps.
 pub const plane = batch.plane;
 /// The instance fields that determine an evaluation of a model.

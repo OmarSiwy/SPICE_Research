@@ -76,6 +76,8 @@ Their text is in [DECISIONS](../../DECISIONS.md).
 | NL8 | temperature, `$tnom` and `$gmin` are values of a card, by name | none: it kept the library's interface as it was |
 | NL9 | nothing is answered without a word: a parameter the model lacks is refused, one of noise alone is read for a noise | none: a rule of the language |
 | NL10 | a card's values are in ngspice's units, which depend on its `version` | none: a rule of the language |
+| NL14 | a value inside a device is the model's own word, worked out after the run from the points it solved | the stamps, which mix the channel with junctions; the entry in the model's own object, 719 to 881 ns for one nobody calls |
+| NL15 | a voltage in products with a zero is no voltage; `noisy=0` is a source over its own nodes | none: the first part of formulas by voltage, `research/expressions/README.md` on its branch |
 | NL13 | the kits' own benches hold the reader, every point of every curve; a call's values in ngspice's order; a doubt about a bin is told | none: a rule of the tests and of the language |
 | NL11 | an EXP source is a shape of its own in the table of sources | corners made by the reader: 71 an edge at 1e-4, 707 at 1e-6, each landed on; two damped sines in series: exact, but an unknown and a node nobody wrote |
 | NL12 | a switch follows the side its control was last on, and a step ends where that changes | ngspice's form, the position by the iterate at hand: the core's models see no iterate, and without one a switch that moves its own control has no solution at the level |
