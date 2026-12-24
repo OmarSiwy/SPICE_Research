@@ -66,7 +66,7 @@ opamp_two_stage	noise	user		8	10	0.00404	Sparse	0.00404	Sparse	0.0005	0.0005	8.0
 opamp_two_stage	op	user		8	10	0.00199	Sparse	0.0013	Sparse, 4	0.000375	0.000375	5.3	3.47			2.6e-15	1.2e-15	exact; 8 bsim4va		
 opamp_two_stage	tran	user		8	10	0.0383	Sparse	0.0222	Sparse, 4	0.0248	0.0243	1.54	0.912	2008	2007	8.8e-05	8.8e-05	exact; 8 bsim4va		
 lc_vco	tran	user		5	15	0.0276	Sparse	0.0235	Sparse, 4	0.0183	0.0183	1.51	1.28	2012	2013	0.55	0.55	exact; 2 lrs (hand_written) + 2 diode (vera) + 3 bsim4va		
-pll_with_loop	tran	user	holdout	113	76	9.02	Sparse	3.58	KLU, 4	2.22	2.22	4.07	1.62	21330	21350	0.33	0.46	thin; 113 bsim4va		
+pll_with_loop	tran	user	holdout	113	76	8.65	Sparse	3.34	Sparse, 4	2.2	2.19	3.93	1.52	21335	21352	0.3	0.29	thin; 113 bsim4va		
 buck_converter	tran	user	holdout	2	15	0.131	Sparse	0.131	Sparse	0.091	0.0909	1.44	1.44	14360	13876	0.081	0.039	exact; 1 lrs (hand_written) + 1 diode (vera) + 1 vdmos (vera)		
 gilbert_mixer	noise	user	holdout	6	37	0.0011	Sparse	0.0011	Sparse	0.000405	0.000389	2.73	2.84			3e-07	2.5e-05	exact; 2 lrs (hand_written) + 6 gummel_poon (vera)		
 gilbert_mixer	tran	user	holdout	6	37	0.0421	Sparse	0.0421	Sparse	0.0628	0.0628	0.671	0.671	4008	4007	0.00063	0.0096	exact; 2 lrs (hand_written) + 6 gummel_poon (vera)		
@@ -103,6 +103,7 @@ logic_1k_switch	tran	built		1046		1.56	KLU	0.66	KLU, 4					441		0.008			core: no
 logic_1k_line	tran	built		1046		13.2	KLU	7.02	Sparse, 4					5731		0.00092			core: no way in: a transmission line: no model of one builds	
 logic_1k_psp	tran	built		1046	1587										3872			thin; 1046 psp103 (vera)	core: failed; ngspice: doAnalyses: TRAN:  Timestep too small; time = 3.56e-11, timestep = 1.25e-23: trouble with node "g0_0"; tran simulation(s) aborted	
 chain_1k_psp	tran	built		1000	1504	5.18	Sparse	2.07	KLU, 4	1.86	0.588	2.79	3.51	234	233			thin; 1000 psp103 (vera)		
+logic_10k_mos1	tran	built		10444	5240	149	KLU	149	KLU	14.3	5.43	10.5	27.5	179	557	0.035	0.048	held; 10444 mos1 (vera)		
 ecl_chain_1k	op	built		1002	4348	0.659	KLU	0.659	KLU	0.869	0.41	0.758	1.61			3.7e-14	1.5e-14	exact; by device_gmin; 1002 gummel_poon (vera)		
 ecl_chain_1k	tran	built		1002	4348	1.58	KLU	1.58	KLU	2.01	0.846	0.786	1.87	355	396	0.13	0.11	thin; 1002 gummel_poon (vera)		
 logic_10k_asleep	tran	built		10444	5240	10.1	KLU	8.97	KLU, 4	0.216	0.115	46.9	78.1	72	71	0.0022	0.0022	replay, held; 10444 bsim4va		
@@ -119,7 +120,6 @@ adder_monte_carlo	op	built		224	116	0.00708	Sparse	0.00343	Sparse, 4	0.000667	0.
 adder_monte_carlo	tran	built		224	116	0.0904	Sparse	0.0368	Sparse, 4	0.0173	0.0173	5.22	2.13	170	169	0.0014	0.0014	thin; 224 bsim4va		
 grid_ac_1k	ac	built		512	1060	0.0621	KLU	0.0606	KLU, 4	0.0456	0.0407	1.36	1.49			1.1e-14	1.1e-13	exact; 16 lrs (hand_written) + 512 bsim4va		
 ring_pss_1k	tran	built		1002	503	0.507	Sparse	0.197	KLU, 4	0.0223	0.0154	22.8	12.8	132	127	0.13	0.14	replay, thin; 1002 bsim4va		
-pll_1k	tran	built		1073	556	9.7	Sparse	3.88	KLU, 4	0.797	0.456	12.2	8.5	3206	3203	0.021	0.51	replay, thin; 1073 bsim4va		
 bus_32	tran	built		128	322	0.471	KLU	0.391	KLU, 4	0.098	0.0966	4.81	4.05	365	364	0.0025	0.0025	held; 128 bsim4va		
 load_switch	tran	built		2	12	0.00859	Sparse	0.00854	Sparse, 4	0.00863	0.00861	0.996	0.991	2207	2298	0.00013	2e-05	exact; 1 lrs (hand_written) + 1 diode (vera) + 1 vdmos (vera)		
 opamp_macromodel	ac	built		2	14	0.000427	Sparse	0.000417	Sparse, 4	0.00014	0.00014	3.06	2.98			2e-16	1.8e-15	exact; 2 diode (vera) + 1 vccs (vera) + 2 vcvs (vera)		
@@ -130,6 +130,7 @@ colpitts	tran	built		1	11	0.0105	Sparse	0.0105	Sparse	0.0137	0.0137	0.764	0.764	
 ab_integ	tran	user		31	32	0.148	Sparse	0.148	Sparse	0.198	0.198	0.748	0.748	4050	4049	3.5e-05	2.3	exact; 31 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both
 ab_opamp	tran	user		31	31	0.0761	Sparse	0.0761	Sparse	0.104	0.103	0.734	0.736	2008	2007	7.7e-06	0.02	exact; 31 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both
 add20	tran	user		958	2479	1.58	KLU	1.58	KLU					428	252	0.0044		thin; 958 mos2 (vera)	core: failed	mos2 ld=-8.3e-08 (out of the core's range) made 0 in both; mos2 ld=-2.3e-08 (out of the core's range) made 0 in both
+add32	tran	user	holdout	1984	1124	99.8	KLU	96.9	KLU, 4	136	48.7	0.732	1.99	8282	20820	0.019	0.11	thin; 1984 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both
 arom	tran	user	holdout	116		0.403	Sparse	0.403	Sparse					1337		0.0081			core: no way in: a source of the shape EXP	
 cram	tran	user	holdout	60	44	0.107	Sparse	0.107	Sparse	0.115	0.115	0.929	0.929	1122	1171	0.0017	0.03	exact; 60 mos2 (vera)		
 dac	tran	user		2635	6366	4.28	KLU	4.28	KLU					134		0.00019			core: cancelled	mos2 mj=1.067 (out of the core's range) made 0.99 in both
