@@ -350,20 +350,20 @@ fn iterate(solving: *const Solving, lane: *Lane, index: usize) Allocator.Error!b
         .relative = numeric.accuracy.reltol,
         .absolute = numeric.accuracy.vntol,
     };
-    const renews = lane.shelf.using == .held and options.renew > 0;
+    const renews = options.renew > 0;
     var asked: gcr.Asked = .{ .system = given, .stop = options.stop, .limit = if (renews) options.renew else gcr.directions_max };
     var ending = try lane.run(f32, &lane.space, solving, asked);
     if (ending == .unsound) return false;
     lane.count(structure);
-    if (renews and ending == .spent) {
-        // It has cost what a factor does: one of this very matrix, and on from here.
-        if (try lane.shelf.own(gpa, structure, options, values, index)) lane.totals.own_factors += 1;
+    // It has cost what a factor does, or does not shrink and never will behind this one: a factor of this very matrix, and on from here.
+    if (renews and ending != .solved and try lane.shelf.own(gpa, structure, options, values, index)) {
+        lane.totals.own_factors += 1;
         asked.limit = gcr.directions_max;
         asked.resumed = true;
         ending = try lane.run(f32, &lane.space, solving, asked);
         lane.count(structure);
     }
-    lane.shelf.settle();
+    lane.shelf.settle(ending == .solved);
     if (ending == .solved) return true;
     lane.totals.second_tries += 1;
     if (lane.precise == null) lane.precise = try .init(gpa, structure);
