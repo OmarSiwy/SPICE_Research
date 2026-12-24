@@ -10,6 +10,7 @@ What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan
 | `corpus.py`, `verdicts.tsv` | runs `circuit-spice` on ESpice's decks with known answers (Scouren/Conformance-Suite, `tests/netlist`) and gives each a verdict: `pass`, `refused` and why, `wrong`, `failed` (stopped), `crashed`, `unjudged` |
 | `kits.py`, `kits-*.tsv` | runs a process kit's own test benches through the engine and ngspice and compares every point of every curve: SkyWater's 179 devices, with the number the kit has on record, and GlobalFoundries' 58 |
 | `schematic.py` | reads a flat xschem drawing as data and gives its netlist, for `kits.py`: GlobalFoundries' benches are drawings |
+| `forms.py`, `forms.md` | counts the forms of the values that follow a voltage or a current, in the decks the reader refuses and in the devices of both kits it refuses for them |
 | `missing.py` | holds the reader's list of refused parameters against ngspice's model tables and the engine's models; ends with 1 where they differ |
 | `expressions.py` | asks ngspice for every expression of the test in `src/frontend/expression.zig`; three differ, on purpose |
 | `prototype.zig` | the throwaway the plan's timings come from: the masks, the names in one table and in shards, with and without prefetch, beside a plain reader |
