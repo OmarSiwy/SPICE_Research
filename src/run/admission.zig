@@ -26,8 +26,8 @@
 //! - `pub fn dissectionThatPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, refactors: u64) sparse_lu.Error!?sparse_lu.Pivots`
 //! - `pub fn tearingMayPay(blocks: core.classes.Blocks, incumbent: sparse_lu.Counts) bool`
 //! - `pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) bool`
-//! - `pub fn holdingMayPay(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool`
-//! - `pub fn holdsWhateverOrder(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts, entries: u64, overrides: plan.Overrides, queries: []const core.Query) bool`
+//! - `pub fn holdingMayPay(linear: bool, pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool`
+//! - `pub fn holdsWhateverOrder(linear: bool, pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts, entries: u64, overrides: plan.Overrides, queries: []const core.Query) bool`
 //! - `pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *solver.linear.held.Structure, currents: ?*const solver.linear.held.taken.Taken, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64`
 //! - `pub const Trial = struct`: what N2's trial solve measured.
 //! - `pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, torn: *const torn_krylov.Symbolic, accuracy: core.Accuracy, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?Trial`
@@ -300,9 +300,9 @@ pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, s
 
 /// Whether a session may solve a transient behind a held factor: one it
 /// pins, or one its contract may choose; never without a transient, on a
-/// card, or on a linear circuit, whose exact factor stands anyway.
+/// card, or on a circuit with no device, whose exact factor stands anyway.
 pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) bool {
-    if ((overrides.factor orelse .cpu) != .cpu or circuit.isLinear()) return false;
+    if ((overrides.factor orelse .cpu) != .cpu or circuit.batches.len == 0) return false;
     if (!contract.allows(plan.Item.held_factor.class())) return false;
     if (overrides.linear) |pin| {
         if (pin != .held_factor) return false;
@@ -315,19 +315,19 @@ pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: pla
 
 /// Whether the exact factor counted leaves a held one a chance at no entries
 /// of its own. No other order's counts enter: one that would close the case is not made yet.
-pub fn holdingMayPay(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool {
-    return plan.holding.mayPay(&holdingFeatures(pattern, incumbent, lanes, null));
+pub fn holdingMayPay(linear: bool, pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool {
+    return plan.holding.mayPay(&holdingFeatures(linear, pattern, incumbent, lanes, null));
 }
 
 /// Whether every query of the session is a transient that will run behind
 /// the held factor of `entries` entries, whatever nested dissection would
 /// save the exact one. That one is then a fallback and keeps minimum
 /// degree's order, and no other is made. Asserts what `mayHold` says of the session.
-pub fn holdsWhateverOrder(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts, entries: u64, overrides: plan.Overrides, queries: []const core.Query) bool {
+pub fn holdsWhateverOrder(linear: bool, pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts, entries: u64, overrides: plan.Overrides, queries: []const core.Query) bool {
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
         inline else => |tag| if (analyses.Module(tag).family != .transient) return false,
     };
-    return overrides.linear == .held_factor or plan.holding.paysWhateverOrder(&holdingFeatures(pattern, incumbent, lanes, entries));
+    return overrides.linear == .held_factor or plan.holding.paysWhateverOrder(&holdingFeatures(linear, pattern, incumbent, lanes, entries));
 }
 
 /// The entries of a held factor of this circuit: the devices linearised at
@@ -360,10 +360,11 @@ pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Lay
 // ---- private ----
 
 /// What the choice of a held factor reads of a transient's features, `entries` its own where they are known.
-fn holdingFeatures(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts, entries: ?u64) plan.Features {
+fn holdingFeatures(linear: bool, pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts, entries: ?u64) plan.Features {
     return .{
         .family = .transient,
         .unknowns = pattern.unknownCount(),
+        .linear = linear,
         .devices = 0,
         .jacobian_nonzeros = pattern.slotCount(),
         .newton_iterations = 1,

@@ -84,6 +84,7 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
     const features: plan.Features = .{
         .family = analysis.family,
         .unknowns = factored.unknownCount(),
+        .linear = circuit.isLinear(),
         .devices = devices,
         .jacobian_nonzeros = factored.slotCount(),
         .factor_nonzeros = counts.nonzeros,

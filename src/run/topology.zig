@@ -94,7 +94,7 @@ pub const Topology = struct {
         if (!admission.mayHold(session.circuit, session.overrides, session.contract, session.queries)) return;
         const pattern = topology.factored();
         const order = topology.sparse.column_of_step;
-        if (session.overrides.linear == null and !admission.holdingMayPay(pattern, topology.sparse.counts, topology.laneCounts())) return;
+        if (session.overrides.linear == null and !admission.holdingMayPay(session.circuit.isLinear(), pattern, topology.sparse.counts, topology.laneCounts())) return;
         const unknowns: ?[]const u32 = if (topology.system.reduced) |*reduced| reduced.split.unknowns else null;
         const ideal_end = session.circuit.nodeCount() + @as(u32, @intCast(session.circuit.voltage_sources.volts.len));
         switch (try solver.linear.held.taken.Taken.init(gpa, pattern, unknowns, topology.system.voltage, ideal_end)) {
@@ -125,7 +125,7 @@ pub const Topology = struct {
     pub fn extend(topology: *Topology, gpa: Allocator, session: Session) sparse_lu.Error!void {
         if (topology.put_off) {
             const entries = if (topology.held) |held| held.entries else null;
-            const idle = if (entries) |count| admission.holdsWhateverOrder(topology.factored(), topology.sparse.counts, topology.laneCounts(), count, session.overrides, session.queries) else false;
+            const idle = if (entries) |count| admission.holdsWhateverOrder(session.circuit.isLinear(), topology.factored(), topology.sparse.counts, topology.laneCounts(), count, session.overrides, session.queries) else false;
             if (!idle) topology.dissected = try admission.dissectedOf(gpa, session.circuit.isLinear(), topology.factored(), &topology.sparse, session.overrides, session.contract, session.queries);
             topology.put_off = false;
         }
