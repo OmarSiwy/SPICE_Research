@@ -139,19 +139,11 @@ pub const Elaborator = struct {
 
     // ---- private ----
 
-    /// The variant of the body `scope` for a call with `given`, evaluated in the caller's frame.
-    fn call(elaborator: *Elaborator, scope: u32, given: []const expression.Argument, parallel: f64, place: Place) Error!u32 {
+    /// The variant of the body of `frame`, whose known parameters are what its caller gives.
+    fn call(elaborator: *Elaborator, frame: *Frame, parallel: f64, place: Place) Error!u32 {
         const evaluator = &elaborator.evaluator;
         const caller = evaluator.frame;
-        const frame = try elaborator.arena.create(Frame);
-        frame.* = try .init(elaborator.arena, elaborator.outline, scope, caller, .unread);
-        const parameters = &elaborator.outline.scopes.items[scope].parameters;
-        for (given) |argument| {
-            // `callAt` left out those the body does not define.
-            const row = parameters.getIndex(argument.name).?;
-            frame.values[row] = argument.value;
-            frame.states[row] = .known;
-        }
+        const scope = frame.scope;
         var hash = [2]std.hash.Wyhash{ .init(@bitCast(parallel)), .init(~@as(u64, @bitCast(parallel))) };
         for (frame.states, frame.values) |state, value| if (state == .known) {
             for (&hash) |*half| half.update(std.mem.asBytes(&value));
@@ -504,7 +496,11 @@ pub const Elaborator = struct {
         const scope = elaborator.outline.subcircuit(from, cursor.nodeName()) orelse return elaborator.refuse(.unknown, named, "no .subckt is called this", .{});
         const body = &elaborator.outline.scopes.items[scope];
         if (body.ports.len != nodes) return elaborator.refuse(.form, place, "this call names {d} nodes and its subcircuit {d}", .{ nodes, body.ports.len });
-        var given: std.ArrayList(expression.Argument) = .empty;
+        const frame = try elaborator.arena.create(Frame);
+        frame.* = try .init(elaborator.arena, elaborator.outline, scope, evaluator.frame, .absent);
+        // What stands on this card for each of the body's parameters.
+        const given = try elaborator.arena.alloc(?Place, frame.states.len);
+        @memset(given, null);
         var together = parallel;
         while (cursor.item()) |item| {
             if (item.key == 0) {
@@ -522,9 +518,30 @@ pub const Elaborator = struct {
                 cursor.skipValue();
                 continue;
             }
-            try given.append(elaborator.arena, .{ .name = item.key, .value = try evaluator.value(&cursor) });
+            given[body.parameters.getIndex(item.key).?] = cursor.place();
+            cursor.skipValue();
         }
-        return elaborator.call(scope, given.items, together, place);
+        // ngspice's order (`nupa_subcktcall`): the plain numbers, the body's own defaults among them; then what is computed, in
+        // the order of the body's parameters. Each names those before it, whatever the caller calls so, and else the caller's.
+        for (given, body.parameters.values(), frame.values, frame.states) |here, default, *value, *state| {
+            value.* = files.at(here orelse default).plainNumber() orelse continue;
+            state.* = .known;
+        }
+        {
+            const caller = evaluator.frame;
+            defer evaluator.frame = caller;
+            evaluator.frame = frame;
+            for (given, frame.values, frame.states) |here, *value, *state| if (state.* == .absent) {
+                var value_at = files.at(here orelse continue);
+                value.* = try evaluator.value(&value_at);
+                state.* = .known;
+            };
+        }
+        // The rest is the body's to work out, when it is asked for.
+        for (given, frame.states) |here, *state| {
+            if (here == null) state.* = .unread;
+        }
+        return elaborator.call(frame, together, place);
     }
 
     fn refuse(elaborator: *Elaborator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error {

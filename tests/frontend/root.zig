@@ -398,6 +398,33 @@ test "a resistor and a capacitor given by their size have ngspice's value, and t
     try testing.expectEqualStrings("a model of type r has no parameter 'tref': left out", read.notes.rows.items[0].text);
 }
 
+test "the values of a call name each other as ngspice has it" {
+    // Oracle: ngspice 47's `print -1/i(v1)` of each deck, the sizes worked back by hand from 1000 w + 100 l + a.
+    const Case = struct { []const u8, []const u8, f64 };
+    for ([_]Case{
+        // Its own name before the caller's, in whatever order the card and the body have them; a default counts.
+        .{ "a=7 w=5 l=3", "x1 1 s a='w/l' w=8 l=2", 8204 },
+        .{ "a=7 w=5 l=3", "x1 1 s w=8 a='w/l'", 8302.0 + 2.0 / 3.0 },
+        .{ "a=7 w=5 l=3\n.param w=50", "x1 1 s a='w*2' l=1", 50200 },
+        // What is computed comes in the body's order, and one after it is the caller's: here 50.
+        .{ "w=5 l=3 a=7", "x1 1 s w=8 l='w*2' a='l+1'", 9617 },
+        .{ "w=5 a=7 l=3", "x1 1 s w=8 l='w*2' a='l+1'", 9651 },
+        // So is a default that is computed, wherever it stands.
+        .{ "w=5 l='w*2' a=7", "x1 1 s w=8 a='l+1'", 9651 },
+        .{ "w=5 l='w*2' a=7", "x1 1 s w=8", 9607 },
+        // Its own name means the caller's while it is worked out.
+        .{ "w=5 l=3 a=7", "x1 1 s l='l*2'", 15007 },
+        .{ "w=5 l=3 a=7", "x1 1 s w='l' l='w'", 50000 + 5000 + 7 },
+    }) |case| {
+        errdefer std.debug.print("{s} | {s}\n", .{ case[0], case[1] });
+        var buffer: [256]u8 = undefined;
+        var read: Read = undefined;
+        try read.init(testing.allocator, try std.fmt.bufPrint(&buffer, "t\n.param l=50\nv1 1 0 1\n.subckt s p {s}\nr1 p 0 {{1000*w+100*l+a}}\n.ends\n{s}\n.op\n", .{ case[0], case[1] }), 1);
+        defer read.deinit(testing.allocator);
+        try testing.expectApproxEqRel(case[2], 1 / read.job.built.circuit.resistors.siemens[0], 1e-12);
+    }
+}
+
 test "a library gives its section, and files are found beside the one that names them" {
     // Oracle: the cards written in place.
     try expectEqualDecks("files\n.lib 'frontend/corners.lib' fast\n.include \"frontend/load.inc\"\nr1 in out {speed}\nv1 in 0 1\n.op\n", "flat\nr9 out 0 5\nr1 in out 2\nv1 in 0 1\n.op\n");

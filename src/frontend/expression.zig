@@ -39,8 +39,9 @@ const Outline = outlines.Outline;
 const Error = Notes.Error;
 
 /// How far a parameter of a frame is. `withheld` ones differ from call to
-/// call, and whoever asks for one asks too early.
-pub const State = enum(u8) { unread, reading, known, withheld };
+/// call, and whoever asks for one asks too early. An `absent` one is not
+/// there yet for the values its body is called with: they mean the caller's.
+pub const State = enum(u8) { unread, reading, known, withheld, absent };
 
 /// A name and what it is worth.
 pub const Argument = struct { name: Key, value: f64 };
@@ -109,11 +110,11 @@ pub const Evaluator = struct {
         while (at) |frame| : (at = frame.up) {
             for (frame.arguments) |argument| if (argument.name == name) return argument.value;
             const row = if (frame.scope == outlines.none) null else evaluator.outline.scopes.items[frame.scope].parameters.getIndex(name);
-            if (row) |found| {
+            if (row) |found| if (frame.states[found] != .absent) {
                 const result = try evaluator.settle(frame, found, place);
                 if (out) try evaluator.outside.append(evaluator.arena, .{ .name = name, .value = result });
                 return result;
-            }
+            };
             out = out or frame == evaluator.watched;
         }
         if (name == comptime names.of("temper")) return evaluator.temperature;
@@ -154,6 +155,7 @@ pub const Evaluator = struct {
             .withheld => return evaluator.refuse(place, "'{s}' differs from call to call of its subcircuit, and is asked for before any", .{evaluator.spelled(place)}),
             .reading => return evaluator.refuse(place, "'{s}' is defined by itself", .{evaluator.spelled(place)}),
             .unread => {},
+            .absent => unreachable, // `parameter` passed it by
         }
         frame.states[row] = .reading;
         const caller = evaluator.enter(frame);

@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
-"""A process kit's own test benches, run by the engine and by ngspice: SkyWater's 130 nm kit brings a bench a kind of
-device, a list of devices and the number ngspice gave for each (`libs.tech/combined/test`).
+"""A process kit's own test benches, run by the engine and by ngspice. SkyWater's 130 nm kit brings a bench a kind of
+device, a list of devices and the number ngspice gave for each (`libs.tech/combined/test`); GlobalFoundries' 180 nm kit a
+drawing a device (`libs.tech/xschem/tests`), which schematic.py reads.
 
-Usage: python3 -I kits.py <circuit-spice with every model> <ngspice> <kit, e.g. ~/.ciel/sky130A> [out=<tsv>] [kept=<folder>]
+Usage: python3 -I kits.py <circuit-spice with every model> <ngspice> <kit: .../sky130A or .../gf180mcuD> [out=<tsv>] [kept=<folder>]
        [known=<tsv>] [<part of a device's name>...]
 `kept` holds ngspice's answers from run to run, each beside the deck it answers. `known` is an earlier run's `out`: every
 verdict that changed is printed, and the script ends with 1 only where one is worse than it was.
 Every bench is the kit's file with its names filled in, as its own script fills them. ngspice runs its control block;
-the engine, which runs none, is given the block's `dc` and `op` lines as cards. Both are asked for the same accuracy.
+the engine, which runs none, is given the block's `dc`, `op` and `tran` lines as cards. Both are asked for the same accuracy.
 Per device one line: the verdict; the furthest any sampled current is from ngspice's, over the curve's largest current
 and over itself where it is above a millionth of that; the number the kit's script takes from the curves, of both; and
-the number the kit has on record. Verdicts: `same`, every current within `NEAR` of the curve's largest and the number
+the number the kit has on record, `-` where the kit has none. A transient's voltages count too, at ngspice's times. Verdicts: `same`, every current within `NEAR` of the curve's largest and the number
 within `NEAR`; `kit`, the number is the kit's record to its last digit, which today's ngspice is not (it writes the
 stress on a transistor's mobility over with `mulu0`, `b4temp.c`, since a release after the kit); `off`; `refused` and why; `failed` (the engine stopped); `ngspice` (it gave no answer in its time); `neither`.
 The kit's files are data: its lists and sizes are read out of its script's text, which is never run.
 """
 import ast
+import bisect
 import collections
 import concurrent.futures
 import math
@@ -28,6 +30,7 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import schematic  # noqa: E402
 from corpus import plots_of  # noqa: E402
 
 NEAR = 1e-3
@@ -35,10 +38,9 @@ NEAR = 1e-3
 LIMIT = 30
 # From the best verdict to the worst.
 WORTH = {"same": 3, "kit": 3, "ngspice": 2, "neither": 2, "refused": 1, "failed": 1, "off": 0}
-# `wnflag`: what the kit's `spinit` has ngspice do by `ngbehavior=hsa`, said to both.
-TIGHT = ".option reltol=1e-6 abstol=1e-15 vntol=1e-9 wnflag=1\n"
+TIGHT = ".option reltol=1e-6 abstol=1e-15 vntol=1e-9"
 # What ngspice is asked where it finds no way at the accuracy above: its own.
-LOOSE = ".option wnflag=1\n"
+LOOSE = ".option"
 # What the name of a device begins with, and its bench: `do_for_device`'s order.
 KINDS = [
     ("ind", "inductor_test"), ("cap_mim", "mimcap_test"), ("cap", "capval_test"), ("model__parasitic__cap", "cap2termval_test"),
@@ -49,8 +51,12 @@ KINDS = [
 ]
 
 
-class Kit:
-    """The benches of one kit, filled in as its script does it."""
+class SkyWater:
+    """The benches of SkyWater's kit, filled in as its script does it."""
+
+    # What the kit's `spinit` has ngspice do by `ngbehavior=hsa`, said to both.
+    options = " wnflag=1"
+    mode = ["-D", "ngbehavior=hsa"]
 
     def __init__(self, folder):
         self.tests = folder / "libs.tech/combined/test"
@@ -75,25 +81,46 @@ class Kit:
         return kind, text
 
 
-def decks(text):
+class GlobalFoundries:
+    """The drawings of GlobalFoundries' kit, one device each. It says nothing of how ngspice is to be started."""
+
+    options = ""
+    mode = []
+    recorded = {}
+
+    def __init__(self, folder):
+        self.drawings = folder / "libs.tech/xschem"
+        self.library = folder / "libs.tech/ngspice/sm141064.ngspice"
+        # `0_top` is a page of links to the others.
+        self.devices = sorted(path.stem.removeprefix("test_") for path in (self.drawings / "tests").glob("test_*.sch"))
+
+    def bench(self, device):
+        lines, code = schematic.netlist(self.drawings / f"tests/test_{device}.sch", self.drawings)
+        text = "\n".join([f"* {device}", *lines, *code]).replace("$::180MCU_MODELS", str(self.library.parent))
+        if "$" in text or "tcleval" in text:
+            raise ValueError(f"{device}: a script in the drawing")
+        return re.sub(r"_.*", "", device), "\n".join(line.strip() for line in text.splitlines()) + "\n.end\n"
+
+
+def decks(text, options):
     """The bench for the engine, its control block as cards; and for ngspice, which writes what each run gives."""
     title, rest = text.split("\n", 1)
     before, block, after = re.fullmatch(r"(.*)^\.control\n(.*)^\.endc\n(.*)", rest, re.S | re.M).groups()
     cards, commands, runs = [], ["set filetype=binary"], 0
     for line in block.splitlines():
         word = (line.split() or [""])[0].lower()
-        if word == "wrdata":
+        if word in ("wrdata", "write"):
             continue
-        if word in ("dc", "op"):
-            cards.append(f".{line}" if word == "dc" else ".op")
+        if word in ("dc", "op", "tran"):
+            cards.append(".op" if word == "op" else f".{line}")
         # `run` after an `op` of its own runs nothing: the deck has no card.
         if word == "run" and cards:
             continue
         commands.append(line)
-        if word in ("dc", "op", "run"):
+        if word in ("dc", "op", "tran", "run"):
             commands.append(f"write run{runs}.raw")
             runs += 1
-    head = f"{title}\n{TIGHT}{before}"
+    head = f"{title}\n{TIGHT}{options}\n{before}{after.removesuffix('.end' + chr(10))}"
     return head + "\n".join(cards) + "\n.end\n", head + ".control\n" + "\n".join(commands) + "\n.endc\n.end\n", runs
 
 
@@ -101,6 +128,17 @@ def curve(plot, name):
     name = next(n for n in (name, f"v({name})", f"i({name})") if n in plot[1])
     k = plot[1].index(name)
     return [plot[2].at(row, k) for row in range(len(plot[2]))]
+
+
+def at_times(plot, name, times):
+    """The curve `name` at `times`, on the line between its neighbours."""
+    own, values = [t.real for t in curve(plot, "time")], curve(plot, name)
+    found = []
+    for time in times:
+        k = min(max(bisect.bisect_left(own, time), 1), len(own) - 1)
+        share = (time - own[k - 1]) / (own[k] - own[k - 1])
+        found.append(values[k - 1] + (values[k] - values[k - 1]) * min(max(share, 0), 1))
+    return found
 
 
 def number(kind, plots):
@@ -131,7 +169,7 @@ def distance(mine, theirs):
     return max(off, default=0) / top, max((o / abs(b) for o, b in zip(off, theirs) if abs(b) > 1e-6 * top), default=0)
 
 
-def theirs_of(ngspice, folder, deck, runs):
+def theirs_of(ngspice, folder, deck, runs, mode):
     """ngspice's plot of each run of `deck`, None for one it did not end, and its seconds; `folder` keeps them."""
     folder.mkdir(parents=True, exist_ok=True)
     asked, took = folder / "theirs.sp", folder / "seconds"
@@ -142,7 +180,7 @@ def theirs_of(ngspice, folder, deck, runs):
         for text in (deck, deck.replace(TIGHT, LOOSE)):
             (folder / "run.sp").write_text(text)
             try:
-                subprocess.run([ngspice, "-D", "ngbehavior=hsa", "-b", "run.sp"], capture_output=True, cwd=folder, timeout=LIMIT)
+                subprocess.run([ngspice, *mode, "-b", "run.sp"], capture_output=True, cwd=folder, timeout=LIMIT)
                 break
             except subprocess.TimeoutExpired:
                 for part in folder.glob("run*.raw"):
@@ -155,14 +193,14 @@ def theirs_of(ngspice, folder, deck, runs):
 
 def judge(spice, ngspice, kit, kept, device):
     kind, text = kit.bench(device)
-    mine, theirs, runs = decks(text)
+    mine, theirs, runs = decks(text, kit.options)
     with tempfile.TemporaryDirectory() as made:
         folder = pathlib.Path(made)
         (folder / "mine.sp").write_text(mine)
         began = time.monotonic()
         told = subprocess.run([spice, "mine.sp", "out=mine.raw", "format=raw", "threads=1"], capture_output=True, text=True, cwd=folder)
         times = f"{time.monotonic() - began:.2f}"
-        known, seconds = theirs_of(ngspice, (kept or folder) / device, theirs, runs)
+        known, seconds = theirs_of(ngspice, (kept or folder) / device, theirs, runs, kit.mode)
         times += f"\t{seconds}"
         answered = None not in known
         if told.returncode or not (folder / "mine.raw").exists():
@@ -171,19 +209,20 @@ def judge(spice, ngspice, kit, kept, device):
         if not answered:
             return "ngspice", kind, f"no answer in {LIMIT} s, twice", times
         ours = plots_of((folder / "mine.raw").read_bytes())
-        if [len(p[2]) for p in ours] != [len(p[2]) for p in known]:
+        moving = "time" in known[0][1]
+        if not moving and [len(p[2]) for p in ours] != [len(p[2]) for p in known]:
             return "failed", kind, f"{[len(p[2]) for p in ours]} points, ngspice {[len(p[2]) for p in known]}", times
         far = own = 0
         for a, b in zip(ours, known):
             for name in b[1]:
-                source = re.fullmatch(r"i\((v\w+)\)", name)
-                if source is None:
+                # Its voltages move with time alone; in a sweep they are the sources', but for one behind a resistor.
+                if not re.fullmatch(r"i\((v\w+)\)|v\(\w+\)" if moving else r"i\((v\w+)\)", name) or name not in a[1]:
                     continue
-                one, two = distance(curve(a, name), curve(b, name))
+                one, two = distance(at_times(a, name, [t.real for t in curve(b, "time")]) if moving else curve(a, name), curve(b, name))
                 # The current of a source nobody loads is zero and its rounding.
                 if max(map(abs, curve(b, name))) > 1e-15:
                     far, own = max(far, one), max(own, two)
-        got, want = number(kind, ours), number(kind, known)
+        got, want = (number(kind, ours), number(kind, known)) if kit.recorded else (0, 0)
         same = far <= NEAR and abs(got - want) <= NEAR * abs(want)
         recorded = f"{got:.6e}" == kit.recorded.get(device)
         return "same" if same else "kit" if recorded else "off", kind, f"{far:.1e}\t{own:.1e}\t{got:.6e}\t{want:.6e}\t{kit.recorded.get(device, '-')}", times
@@ -193,7 +232,8 @@ def main():
     if len(sys.argv) < 4:
         raise SystemExit(__doc__)
     spice, ngspice = (os.path.abspath(p) for p in sys.argv[1:3])
-    kit = Kit(pathlib.Path(sys.argv[3]).expanduser().resolve())
+    folder = pathlib.Path(sys.argv[3]).expanduser().resolve()
+    kit = (SkyWater if (folder / "libs.tech/combined").exists() else GlobalFoundries)(folder)
     told = dict(a.split("=", 1) for a in sys.argv[4:] if "=" in a)
     parts = [a for a in sys.argv[4:] if "=" not in a]
     devices = [d for d in kit.devices if not parts or any(p in d for p in parts)]
