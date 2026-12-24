@@ -3898,6 +3898,14 @@ On each of these the core then stands within 1% of 47's own error, so what a rin
 (4) As released it does not compile without XSPICE, our build: one line is taken out (`flake.nix`, `research/vs-ngspice/source.sh`). Operating points, sweeps, AC and noise of every fixture are the same digits in both.
 *On a card* nothing: which step is taken is the host's.
 
+**SC14. A step of a circuit without a device is one solve, once its factor has been confirmed. (The line below was committed before any code and any run, 23 December 2026.)**
+Newton's rule never accepts a first iteration, so each step of a linear circuit is solved twice, the second time only to find that nothing moves (ES-C3). A transient whose circuit has no device batch will run that second iteration on the first attempt with a new factor, where it tests the factor, and accept the first solve of every later attempt with the same one. A run that publishes the updated point keeps both, since its point is moved by the second.
+*The line.*
+- Every published byte (times and unknowns) and the accepted and rejected steps equal those of `main` 6c8c5d54, on: VACASK's `rc`; the coverage decks `rc`, `ladder_20` and `rlc`; a line of 1,000 resistors and capacitors, a net of 30 by 30 with inductors, and a line whose values spread over twelve decades, each driven by pulses; each on one worker and on four, with ngspice's steps and with TR-BDF2 where it is admitted.
+- Decks with devices (`latch`, `ring_100`, `sram_100`): the same bytes and the same iterations.
+- `rc` over a million steps on one core at least 1.2 times faster by pairs; no deck of the list slower.
+One byte that differs and the idea dies.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
