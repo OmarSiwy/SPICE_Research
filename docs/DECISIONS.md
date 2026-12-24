@@ -4116,8 +4116,11 @@ component past `block_max` holds over half the unknowns, P4's registered line.
 **ST3. `Features.mesh_share` is gone.** It kept P4 off meshes; ST1 removes the reason.
 
 **ST4. Where no ideal source holds a rail, the start is a guess with a bounded cost.**
-(An inductor costs `logic_10k` 97 iterations for 2 and, since HF13, most of its run: `coil-start` in the research index.)
-A rail on a source follower, a regulating loop, an inductor or a current
+*A coil is no such case any more* (24 December 2026, `coil-start` in the research index): it is a wire at rest, so the nodes that coils join are one to the search
+for supplies and to the test that frees a node, and a coil's row gives the farther one's voltage as a source's does. `logic_10k` behind 1 nH and 0.1 ohm finds its operating point in 2 iterations for 97, and its run takes 0.39 of the
+time at one core and 0.35 at four. A coil is known by its shape, two terminals and a current whose row holds a flux; its series resistance is not looked at. The loaded grid below behind a coil of 1 or 10 kohm of its own
+starts at the wrong voltage: at 0.55 V in Newton gives the start up, 35 and 36 iterations for 25 and 26 from zero, at 0 V in it takes 5 and 4 for them; the point is the same.
+A rail on a source follower, a regulating loop or a current
 sink is a net no source reaches, or one a load alone ties to the other
 rail. The first leaves the stages in one component, which refuses the start
 (ST2); the second is held at the wrong rail, and Newton gives it up after
@@ -4125,9 +4128,9 @@ rail. The first leaves the stages in one component, which refuses the start
 had been no start. `tests/wave_order.zig` checks all four, at two inputs,
 against the rail solved by hand and the ladder's own point. On a 6 by 6 BSIM4 grid with 10 kohm
 loads the Newton iterations from zero and with the start, at 0 V and
-0.55 V in, are 14, 8 and 15, 25 on the follower; 18, 28 and 17, 27 on the
-regulating loop; 16, 16 and 12, 12 on the inductor; 12, 22 and 12, 22 on
-the sink. So on a loaded regulated rail, an ordinary block behind an LDO,
+0.55 V in, are 8, 8 and 17, 27 on the follower; 8, 18 and 17, 27 on the
+regulating loop; 7, 2 and 15, 2 on the inductor; 7, 17 and 8, 18 on
+the sink (24 December 2026). So on a loaded regulated rail, an ordinary block behind an LDO,
 the start is a loss of 10 iterations. Kept: no wrong point, and the cost has
 a bound. To be revisited with a real regulator deck; an early sign, such as
 a third update that does not contract, was not looked for.

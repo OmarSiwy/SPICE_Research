@@ -111,10 +111,18 @@ pub const Graph = struct {
         const site = pass.site;
         const built = probe.begin(site.io);
         defer probe.end(built, site.io, site.ledger, site.worker, site.query, .symbolic, pattern.slotCount());
-        // A torn node's row reads nothing but the node.
+        // A severed node's row reads nothing but the node.
         for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
             const row = pattern.row_of[slot].index();
-            dc[slot] = dc[slot] and (row == column or !supplies.torn(row));
+            dc[slot] = dc[slot] and (row == column or !supplies.severed(row));
+        };
+        // A coil that joins held nodes gives the farther one's voltage, whatever its resistance: its row does not read
+        // its current, nor does the row of the node that stands for them.
+        for (supplies.coils) |coil| if (coil.node != none and supplies.origin[coil.node] != none) {
+            for (pattern.column_starts[coil.current]..pattern.column_starts[coil.current + 1]) |slot| {
+                const row = pattern.row_of[slot].index();
+                dc[slot] = dc[slot] and row != coil.current and row != coil.node;
+            }
         };
         var waves = Waves.init(gpa, pattern, dc) catch |failure| switch (failure) {
             error.OutOfMemory => return error.OutOfMemory,
