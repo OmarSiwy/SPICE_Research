@@ -62,8 +62,8 @@ pub fn carryCharges(circuit: *const Circuit, layout: Layout, stage: *Stage) void
 /// Moves the staged charges of every batch along their staged capacitances
 /// by `step`, a displacement of the unknowns laid out as `linearize`'s `x`,
 /// ground's entry zero: `q + c step`, the charges of the linear models of
-/// the last `linearize` at the point `step` away. A constant capacitance
-/// stages no charge and is left to its reader (`StepCharges.read`).
+/// the last `linearize` at the point `step` away. A batch of constant partials
+/// keeps its charges at zero volts and is left to its reader (`StepCharges.read`).
 /// Allocates nothing. Asserts the plane's length.
 /// A batch that replays has its charges read off its transistors' own lines
 /// there (`replay.moveCharges`), across `pool`.
@@ -71,7 +71,8 @@ pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step:
     assert(step.len == @as(usize, layout.entry_count) * stage.lane_count);
     // The currents stay behind where they were.
     if (stage.kept != null) replay.moveCharges(circuit, layout, stage, step, pool, width);
-    for (0..circuit.batches.len) |index| {
+    for (circuit.batches, 0..) |batch, index| {
+        if (batch.plane == .step_size) continue;
         if (stage.kept) |kept| if (kept.replays(index)) continue;
         moveBatch(circuit, layout, stage, index, ByStep{ .entries = layout.entries, .step = step, .lanes = stage.lane_count });
     }

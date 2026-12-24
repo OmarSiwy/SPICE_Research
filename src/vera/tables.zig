@@ -118,6 +118,7 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         .seeds = T.seed_writes,
         .word_count = T.word_count,
         .state_count = T.state_fields.len,
+        .constant = isConstant(V),
         .linearize_count = T.outputs.len,
         .residual_count = T.residual_count,
         .q_stamp_count = stamps.len,
@@ -201,6 +202,14 @@ fn remembered(comptime V: type) []const []const u8 {
         if (!ofTimer(field)) list = list ++ .{"staged__" ++ field};
     }
     return list;
+}
+
+/// VerA's `constant`, over the Jacobians `V` has: a device without a charge
+/// site says nothing of `c`, and one whose currents depend on no unknown,
+/// a source, may say nothing at all.
+fn isConstant(comptime V: type) bool {
+    const said = if (@hasDecl(V, "constant")) V.constant else .{ .g = std.mem.allEqual(u64, &V.jac_pattern, 0), .c = false };
+    return said.g and (said.c or chargeSites(V).len == 0) and !@hasDecl(V, "limit") and remembered(V).len == 0;
 }
 
 /// Whether VerA made `field` for an `@(timer())`, by the name it gives them.
