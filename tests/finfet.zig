@@ -164,6 +164,7 @@ test "a chain of four inverters switches when ngspice's does" {
 
 test "a card that the model stops on is refused by the parameter that does it" {
     // Oracle: `bsimcmg.va`, "Fatal: Leff = %g is not positive.": 20 nm less twice 15. ngspice stops there too.
+    if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var said: std.ArrayList(u8) = .empty;
