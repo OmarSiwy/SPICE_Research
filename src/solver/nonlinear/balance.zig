@@ -19,7 +19,8 @@
 //!
 //! Contents:
 //! - `pub const Missing = struct`: a row that does not balance.
-//! - `pub fn missing(gpa: Allocator, context: anytype, point: anytype, lane: usize) Allocator.Error!?Missing`
+//! - `pub fn roomOf(context: anytype) usize`: the scratch `missing` works in.
+//! - `pub fn missing(room: []f64, context: anytype, point: anytype, lane: usize) ?Missing`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -31,15 +32,22 @@ const laneIndex = core.lanes.laneIndex;
 /// they sum to, in amperes (volts).
 pub const Missing = struct { unknown: u32, amount: f64 };
 
+/// How many numbers `missing` works in on the circuit of `context`.
+pub fn roomOf(context: anytype) usize {
+    var instances: usize = 0;
+    for (context.layout.offsets) |of| instances += of.instance_count;
+    return 3 * @as(usize, context.system.unknown_count) + instances;
+}
+
 /// The row of `lane` that misses the most of its tolerance, with what it
 /// misses, or null where none misses too much. `context` names the circuit,
 /// its layout, its system and the accuracy; `point` is `.{ .lanes, .x,
 /// .planes, .cells, .residual }`: the unknowns, the technique's planes and
 /// the devices' staged cells as the assembly left them, and every row's
 /// residual, a time step's or a period's with what its charges move. A NaN
-/// misses. Allocates scratch from `gpa` and frees it before it returns.
-/// Errors: `OutOfMemory`. Asserts a lane of the batch.
-pub fn missing(gpa: Allocator, context: anytype, point: anytype, lane: usize) Allocator.Error!?Missing {
+/// misses. Works in `room`, `roomOf` numbers long, which the caller keeps.
+/// Asserts a lane of the batch.
+pub fn missing(room: []f64, context: anytype, point: anytype, lane: usize) ?Missing {
     const system = context.system;
     const lanes: u32 = point.lanes;
     const n: usize = system.unknown_count;
@@ -47,10 +55,7 @@ pub fn missing(gpa: Allocator, context: anytype, point: anytype, lane: usize) Al
     const pattern = system.conductance.pattern;
     const currents = system.currents.iteration;
     const offsets = context.layout.offsets;
-    var instances: usize = 0;
-    for (offsets) |of| instances += of.instance_count;
-    const memory = try gpa.alloc(f64, 3 * n + instances);
-    defer gpa.free(memory);
+    const memory = room[0..roomOf(context)];
     @memset(memory, 0);
     // Per row, the currents that meet there by size and their sum, and the node's conductance.
     const met = memory[0..n];
