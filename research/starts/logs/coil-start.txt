@@ -1,0 +1,7 @@
+coil-start: a coil is a wire where the operating point looks for supplies. The line, written before any code ran, 24 December 2026.
+
+What: nodes joined by coils count as one node in `src/operating_point/supplies.zig`; one of them carries what the resistors say, the others take it through the coils' rows.
+Taken if, at the defaults and one worker,
+1. `logic_10k` behind 1 nH and 0.1 ohm finds its operating point in at most 4 iterations, two more than with 1 mohm in the coil's place (2); today 97. The kill line of the index is 10.
+2. no rail behind a coil that is no supply's (a converter's output, an amplifier's load, a tank) takes more iterations from this start than the ladder takes from zero, plus `itl4` where the start is given up, and none ends at another point.
+3. every deck without a coil keeps its bytes, and its start its time.
