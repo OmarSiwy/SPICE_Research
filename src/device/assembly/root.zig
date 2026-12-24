@@ -235,8 +235,7 @@ pub fn linearize(
         probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, shared.elements);
     }
     if (shared.others) for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
-        if (batch.plane != plane or goesShared(stage, batch, index, starting)) continue;
-        if (stage.kept) |kept| if (kept.replays(index)) continue;
+        if (wayOf(stage, asked, batch, index) != .alone) continue;
         const scope = probe.begin(site.io);
         const record = device.layoutOf(device.kindOf(batch));
         run.gather(record.unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
@@ -404,11 +403,9 @@ fn share(circuit: *const Circuit, layout: Layout, stage: *Stage, asked: planes.A
     const made = &stage.shared;
     var columns = stage.columns[stage.columns.len / 2 ..];
     for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
-        if (batch.plane != asked.plane) continue;
-        if (!goesShared(stage, batch, index, asked.starting)) {
-            made.others = made.others or !asked.replays or !stage.kept.?.replays(index);
-            continue;
-        }
+        const way = wayOf(stage, asked, batch, index);
+        made.others = made.others or way == .alone;
+        if (way != .shared) continue;
         const elements = @as(usize, batch.instance_count) * stage.lane_count;
         stage.shares[made.count] = run.shareOf(columns, batch, offsets, stage, .{ .first = 0, .end = elements }, .moved, layout.widthOf(index, asked.width));
         columns = columns[planes.columnsNeeded(batch)..];
@@ -420,13 +417,13 @@ fn share(circuit: *const Circuit, layout: Layout, stage: *Stage, asked: planes.A
     }
 }
 
-/// Whether `linearize` evaluates batch `index` in the run it shares out over
-/// batches: one that goes through its library, whole and at its own iterate.
-fn goesShared(stage: *const Stage, batch: Batch, index: usize, starting: bool) bool {
-    if (stage.bypass != null) return false;
-    if (stage.kept) |kept| if (kept.replays(index)) return false;
+/// How `linearize` evaluates batch `index`, but for one it does not or that replays: in the run shared out over batches,
+/// where it goes through its library whole and at its own iterate, or alone.
+fn wayOf(stage: *const Stage, asked: planes.Asked, batch: Batch, index: usize) ?enum { shared, alone } {
+    if (batch.plane != asked.plane or (asked.replays and stage.kept.?.replays(index))) return null;
     const kind = device.kindOf(batch);
-    return device.handWrittenOf(kind) == null and !(starting and device.layoutOf(kind).limits);
+    const alone = stage.bypass != null or device.handWrittenOf(kind) != null or (asked.starting and device.layoutOf(kind).limits);
+    return if (alone) .alone else .shared;
 }
 
 /// Gathers the unknowns of instances `first .. end` of batch `index` from

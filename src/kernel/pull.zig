@@ -124,10 +124,10 @@ fn systemAt(comptime W: usize, comptime dynamics: Dynamics, pool: *exec.Pool, co
             const end = cutAt(shared.order.work, index + 1, shared.active);
             const refs = shared.order.refs[cutAt(shared.order.work, index, shared.active)..end];
             // One lane, as nearly every run has, is compiled for itself: no loop over lanes, no product in an index.
-            if (shared.lane_count == 1) {
-                shared.lane_count = 1;
-                for (refs) |ref| either(W, dynamics, &shared, ref);
-            } else for (refs) |ref| either(W, dynamics, &shared, ref);
+            inline for ([_]bool{ true, false }) |one_lane| if (one_lane == (given.lane_count == 1)) {
+                if (one_lane) shared.lane_count = 1;
+                for (refs) |ref| if (ref.rows) chunk(W, dynamics, .residual, &shared, ref.chunk) else chunk(W, dynamics, .matrix, &shared, ref.chunk);
+            };
         }
     }.share);
 }
@@ -145,11 +145,6 @@ fn cutAt(work: []const u64, index: u32, active: u32) usize {
         if (passed * active < 2 * index * (work[work.len - 1] - work[0])) low = middle + 1 else high = middle;
     }
     return low;
-}
-
-/// Chunk `ref` of either table.
-inline fn either(comptime W: usize, comptime dynamics: Dynamics, shared: *const Context, ref: Order.Ref) void {
-    if (ref.rows) chunk(W, dynamics, .residual, shared, ref.chunk) else chunk(W, dynamics, .matrix, shared, ref.chunk);
 }
 
 /// Chunk `index` of `plane`'s table: its stretches, then its runs, the
