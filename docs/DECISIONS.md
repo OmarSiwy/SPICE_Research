@@ -2438,6 +2438,15 @@ Its reference is the emitter: measured from the substrate, which most decks tie 
 - The model library takes at most 30 s of processor time more.
 What the rows are worth against ngspice 47 afterwards is measured and said, and is no part of the line: 3 is asked, about 1.5 is expected.
 
+**VK13. The reference's row and column only where the model has them. (The line below was committed before its code, 24 December 2026.)**
+A kernel stages nothing for its reference (VK3); the core restores its row and column as minus the sum of the others', for every partial. Where
+the reference stands behind a resistance, nearly all those sums are zero by the model's own structure: of a bipolar's, only the inner emitter's
+row and the emitter's own are not. They are stored, added and eliminated all the same. With VK12's kernels the assembly of `ecl_chain_1k` went from 224 to 310 ms and a factor of
+`mcnc_opampal` from 3,940 pairs to 4,957. The model's record knows its entries, so the kernel's says which of the reference's exist.
+*The line.* By pairs on one core against the commit before it (VK12's kernels): `mcnc_opampal` at most 0.87, `ecl_chain_1k` 0.88, `mcnc_latch` 0.93; `logic_1k_resistive`, whose BSIM4
+has a drain and a source inside, at most 1.00. A device without an inner node keeps its entries, so every deck of plain BSIM4 keeps its bytes. The others keep
+their steps, and their iterations within 1%. No model compiles more code. One miss and it does not go in.
+
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
 **KR1. Each model has its own SIMD width, and the factor has its own.**
