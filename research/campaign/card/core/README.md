@@ -258,6 +258,14 @@ A miss of 1 or 4 keeps it out. A miss of 2 or 3 goes to the lead with its number
 
 **Part 3, the size of a circuit.** `layout_100k` on the RTX 3070: whether it fits 8 GB, and its time over four cores'. No line: a question.
 
+**Part 3, the index (24 December 2026, before its code).** Counted on the host first: `layout_100k` leaves 152,974 unknowns in the matrix, its held inverse 6.8 to 7.3 million entries (45 to 48 a row, the longest column 105), and its columns but the inverses take 1.73 GB for 12 steps. So it is the 16-bit index that refuses it, not the memory. Proposed: a piece of a row carries the upper half of its columns' numbers, and a row is cut where that half changes; an entry stays 6 bytes. It goes in if:
+
+1. circuits under 65,536 unknowns keep their bytes, and `digital_pll_use` and `caravel_clocking_use` take at most 1.01 of their time before on the RTX 3070;
+2. a circuit wider than 65,536 takes the steps of the host's window and stands within its tolerances, in a test seen red with the upper half left out;
+3. it costs at most 12 lines of `src/`.
+
+If 1 fails, four bytes an index are measured in its place; if both do, the limit stays and the refusal names it.
+
 ## 9. In the core: what held
 
 **Part 1 holds.** Merged on `main` at 1bd95cf9; ALONE on four cores of one group.
