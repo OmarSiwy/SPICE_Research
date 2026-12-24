@@ -12,9 +12,8 @@
 //! which `i` cancels. Where the source's other end is held already
 //! (`reduction.zig`), its node leaves the matrix as ground does. Both are
 //! exact, so the held factor and the matrix it steers the solve of are made
-//! the same way, and nothing the held solver does knows of a current but its
-//! stop: a current is read through its node's conductance, and Newton tests
-//! one near zero on a picoampere, so there the volts have to be better.
+//! the same way, and nothing the held solver does knows of a current. A
+//! current is as good as the volts it is read from; Newton's own test of it stands.
 //! Refused, by the current's number: one whose row reads another current or
 //! a third node (coupled coils, controlled sources), and a loop of sources.
 //! Cites: docs/DECISIONS.md HF13; Ho, Ruehli and Brennan (1975), whose
@@ -33,7 +32,6 @@
 //!     - `pub fn init(gpa: Allocator, taken: *const Taken, lanes: usize) Allocator.Error!Space`, `pub fn deinit(space: *Space, gpa: Allocator) void`
 //!     - `pub fn enter(space: *Space, values: system.Values) system.Values`
 //!     - `pub fn enterSide(space: *Space, plane: []const f64, rhs: []const f64) []f64`
-//!     - `pub fn least(space: *const Space, values: system.Values, accuracy: core.Accuracy, share: f64, lane: usize) f64`
 //!     - `pub fn leave(space: *Space, plane: []const f64, lane: usize, rhs: []f64) void`
 
 const std = @import("std");
@@ -181,7 +179,6 @@ pub const Taken = struct {
         for (0..n) |column| for (matrix.column_starts[column]..matrix.column_starts[column + 1]) |slot| {
             const k = source_of[matrix.row_of[slot].index()];
             if (k == none or slot == sources.items[k].branch.into[sources.items[k].gone]) continue;
-            if (sources.items[k].node() == column) sources.items[k].diagonal = @intCast(slot);
             row_starts[k + 1] += 1;
             try row_slots.append(gpa, .{ .source = k, .slot = @intCast(slot), .column = @intCast(column) });
         };
@@ -360,24 +357,6 @@ pub const Space = struct {
         return out;
     }
 
-    /// How little lane `lane`'s update may be taken to reach, in units of
-    /// Newton's test, so that a stop at `share` of it leaves every current a
-    /// tenth of its own test: one, or less where a current is small.
-    /// `values` are the matrix's own. A node's row is taken for three times its diagonal.
-    pub fn least(space: *const Space, values: system.Values, accuracy: core.Accuracy, share: f64, lane: usize) f64 {
-        const taken = space.taken;
-        const lanes = space.lanes;
-        var highest: f64 = 0;
-        for (taken.unknowns) |unknown| highest = @max(highest, @abs(values.iterate[laneIndex(unknown, lane, lanes)]));
-        const volts = share * (accuracy.reltol * highest + accuracy.vntol);
-        var reach: f64 = 1;
-        for (taken.coils) |*coil| reach = @min(reach, spare * testOf(values, accuracy, &coil.branch, lane, lanes) * @abs(values.jacobian[laneIndex(coil.branch.diagonal, lane, lanes)]) / (2 * volts));
-        for (taken.sources) |*source| if (source.diagonal != none) {
-            reach = @min(reach, spare * testOf(values, accuracy, &source.branch, lane, lanes) / (3 * volts * @abs(values.jacobian[laneIndex(source.diagonal, lane, lanes)])));
-        };
-        return reach;
-    }
-
     /// Lane `lane`'s whole solution in the place of its right-hand side in
     /// `rhs`, from the nodes' that the held solver left in what `enterSide` gave.
     pub fn leave(space: *Space, plane: []const f64, lane: usize, rhs: []f64) void {
@@ -438,8 +417,6 @@ const Source = struct {
     branch: Branch,
     gone: u1 = 0,
     on: u32 = none,
-    /// The slot of the gone node's diagonal.
-    diagonal: u32 = none,
 
     fn node(source: *const Source) u32 {
         return source.branch.nodes[source.gone];
@@ -479,14 +456,6 @@ fn hang(gpa: Allocator, sources: []Source, unknown_count: usize) Allocator.Error
         if (hung == before) known[sources[hung].branch.nodes[0]] = true;
     }
     return null;
-}
-
-/// The share of a current's test that the solve may leave it off by.
-const spare = 0.1;
-
-/// Newton's test of `branch`'s current at the iterate, in amperes.
-fn testOf(values: system.Values, accuracy: core.Accuracy, branch: *const Branch, lane: usize, lanes: usize) f64 {
-    return accuracy.reltol * @abs(values.iterate[laneIndex(branch.number, lane, lanes)]) + accuracy.abstol;
 }
 
 fn numberOf(numbers: ?[]const u32, unknown: usize) u32 {

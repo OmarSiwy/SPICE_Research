@@ -351,9 +351,7 @@ fn iterate(solving: *const Solving, lane: *Lane, index: usize) Allocator.Error!b
         .absolute = numeric.accuracy.vntol,
     };
     const renews = lane.shelf.using == .held and options.renew > 0;
-    var stop = options.stop;
-    if (numeric.space) |*space| stop.least = space.least(numeric.given, numeric.accuracy, stop.share, index);
-    var asked: gcr.Asked = .{ .system = given, .stop = stop, .limit = if (renews) options.renew else gcr.directions_max };
+    var asked: gcr.Asked = .{ .system = given, .stop = options.stop, .limit = if (renews) options.renew else gcr.directions_max };
     var ending = try lane.run(f32, &lane.space, solving, asked);
     if (ending == .unsound) return false;
     lane.count(structure);
@@ -368,7 +366,7 @@ fn iterate(solving: *const Solving, lane: *Lane, index: usize) Allocator.Error!b
     lane.shelf.settle();
     if (ending == .solved) return true;
     if (lane.precise == null) lane.precise = try .init(gpa, structure);
-    asked = .{ .system = given, .stop = .{ .share = stop.share, .loose = 0, .least = stop.least }, .limit = gcr.directions_max };
+    asked = .{ .system = given, .stop = .{ .share = options.stop.share, .loose = 0 }, .limit = gcr.directions_max };
     ending = try lane.run(f64, &lane.precise.?, solving, asked);
     if (ending == .unsound) return false;
     lane.totals.iterations += lane.precise.?.used;

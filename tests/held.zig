@@ -48,10 +48,10 @@ fn solve(arena: Allocator, circuit: *const Circuit, queries: []const core.Query,
 }
 
 /// Runs one transient behind a held factor and with exact ones. Fails unless
-/// both completed with the same steps and iterations and every value of the
+/// both completed with the same steps, the first with at most `more` iterations beside the second's, and every value of the
 /// first lies within `share` of its column's greatest of the second's.
 /// Returns what the held solves did.
-fn expectSame(arena: Allocator, circuit: *const Circuit, params: tran.Params, pins: plan.Overrides, share: f64) !registry.analysis.Krylov {
+fn expectSame(arena: Allocator, circuit: *const Circuit, params: tran.Params, pins: plan.Overrides, share: f64, more: u64) !registry.analysis.Krylov {
     var held = pins;
     held.linear = .held_factor;
     var exact = pins;
@@ -66,7 +66,7 @@ fn expectSame(arena: Allocator, circuit: *const Circuit, params: tran.Params, pi
     try testing.expectEqual(.complete, want.statuses[0]);
     try testing.expectEqual(want.steps[0].accepted, got.steps[0].accepted);
     try testing.expectEqual(want.steps[0].rejected, got.steps[0].rejected);
-    try testing.expectEqual(want.steps[0].iterations, got.steps[0].iterations);
+    try testing.expect(got.steps[0].iterations >= want.steps[0].iterations and got.steps[0].iterations <= want.steps[0].iterations + more);
     const stride = want.results[0].varnames.len;
     try testing.expectEqual(want.results[0].data.len, got.results[0].data.len);
     for (0..stride) |column| {
@@ -139,7 +139,7 @@ test "a transient behind a held factor takes the exact one's steps to its answer
         .{ .circuit = &chain, .params = .{ .end = 1.2e-9, .print_step = 10e-12, .method = .gear2 }, .factors_max = 60 },
         .{ .circuit = &ring, .params = .{ .end = 5e-9, .print_step = 50e-12, .start = .{ .initial = start } }, .factors_max = 60 },
     }) |case| {
-        const did = try expectSame(arena.allocator(), case.circuit, case.params, .{}, 1e-5);
+        const did = try expectSame(arena.allocator(), case.circuit, case.params, .{}, 1e-5, 0);
         try testing.expect(did.solves > 100);
         try testing.expect(did.held_factors >= 1);
         try testing.expect(did.held_factors + did.own_factors <= case.factors_max);
@@ -155,7 +155,7 @@ test "a window of steps behind held factors publishes the same on one worker and
     var chain = try circuits.cmosChain(testing.allocator, .bsim4va, .{ .stages = 7, .segments = 2, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
     defer chain.deinit();
     const params: tran.Params = .{ .end = 1.2e-9, .print_step = 20e-12, .published = .updated };
-    _ = try expectSame(arena.allocator(), &chain, params, .{ .window = 4 }, 1e-5);
+    _ = try expectSame(arena.allocator(), &chain, params, .{ .window = 4 }, 1e-5, 0);
     const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{params} };
     const pins: plan.Overrides = .{ .window = 4, .linear = .held_factor };
     const one = try solve(arena.allocator(), &chain, &one_tran, parameters, pins, .{}, 1);
@@ -198,13 +198,15 @@ test "each lane of a supply sweep behind held factors has the bytes of its run a
 test "a coil and two ammeters leave a circuit its held factor, and two sources across one pair of nodes are named" {
     // Oracle: the same run with sparse LU pinned, every current's column included, as in the first
     // test; and by hand: the second of three sources' currents, or the third, which close a loop, is
-    // the unknown the report names, since no solver takes either out.
+    // the unknown the report names, since no solver takes either out. The circuit is all but
+    // linear, so an exact step ends with its second iteration; behind the held factor the ammeters'
+    // currents, tested on a picoampere, may ask for a third now and then.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var circuit = try tangle(testing.allocator, 400, 3, .taken);
     defer circuit.deinit();
     const params: tran.Params = .{ .end = 40e-12, .print_step = 2e-12 };
-    const did = try expectSame(arena.allocator(), &circuit, params, .{}, 1e-5);
+    const did = try expectSame(arena.allocator(), &circuit, params, .{}, 1e-5, 4);
     try testing.expectEqual(@as(u64, 0), did.fallbacks + did.chosen_exact);
     const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{params} };
     const chosen = try solve(arena.allocator(), &circuit, &one_tran, parameters, .{}, .{}, 1);
