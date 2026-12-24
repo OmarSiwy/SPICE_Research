@@ -60,6 +60,14 @@ Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig`,
 - **Best number.** 50 more decks of ESpice's corpus pass, 369 before it and 419 after (counted). **Where:** `src/frontend/place.zig`.
 - **On a card.** The same rows on a card; a table is the better answer there too.
 
+### core-expression Values that follow a voltage, as a tape: OPEN
+
+- **What it is.** The reader drops what a zero makes a constant, and writes the rest of a formula as a list of operations that `models/bsource.va` runs.
+- **Reasoning.** A kernel a formula is 4 ns faster than a tape over lanes in a step of 28, and serves no B source; a compiled `.va` costs every user a compiler.
+- **What would improve or reopen it.** The lead's choice. A device of our own for the tape where these evaluations are over a tenth of a run.
+- **Best number.** 4.7 ns an evaluation as a tape over lanes for 181 by `bsource.va`; 15 devices of gf180 open by folding alone (measured). **Where:** `research/expressions/README.md`.
+- **On a card.** Open: one order of operations a batch suits it; no production model has an entry there.
+
 ## The decisions, and where each comes from
 
 Their text is in [DECISIONS](../../DECISIONS.md).
