@@ -59,13 +59,17 @@ pub const Taken = struct {
     /// Per unknown of the matrix, the one it is among those that stay: a node
     /// a source ties to another is that one; `none` for a current and for a node tied to a held one.
     at: []const u32,
-    /// Per slot of the matrix the entry it adds to, or `none`.
-    into: []const u32,
+    /// Per entry that stays the slot it is, then what else feeds some, and the ones no slot does.
+    from: []const u32,
+    more: []const Feed,
+    unfed: []const u32,
     coils: []const Coil,
     /// In an order in which a source's staying end is known before it.
     sources: []const Source,
-    /// The gone nodes' rows without their sources' currents, source by source, each by columns.
-    reads: []const Read,
+    /// Source `k`'s gone node's row without the source's current: `row_starts[k] .. row_starts[k + 1]`.
+    row_starts: []const u32,
+    row_slots: []const u32,
+    row_columns: []const u32,
 
     /// Sorts the currents of `matrix`, whose unknown `k` is `numbers[k]` of
     /// the whole system (or `k`), a node where `voltage` says so, by the whole
@@ -150,20 +154,43 @@ pub const Taken = struct {
         for (coils.items, 0..) |*coil, k| for (0..4) |place| {
             coil.entries[place / 2][place % 2] = located.slots[slot_count + 4 * k + place];
         };
-        const into = try memory.dupe(u32, located.slots[0..slot_count]);
+        const from = try memory.alloc(u32, located.pattern.slotCount());
+        @memset(from, none);
+        var more: std.ArrayList(Feed) = .empty;
+        for (located.slots[0..slot_count], 0..) |entry, slot| {
+            if (entry == none) continue;
+            if (from[entry] == none) from[entry] = @intCast(slot) else try more.append(memory, .{ .entry = entry, .slot = @intCast(slot) });
+        }
+        var unfed: std.ArrayList(u32) = .empty;
+        for (from, 0..) |*slot, entry| if (slot.* == none) {
+            slot.* = 0;
+            try unfed.append(memory, @intCast(entry));
+        };
 
         // The rows of the nodes that leave, from which their sources' currents are read.
         const source_of = branch_of;
         @memset(source_of, none);
         for (sources.items, 0..) |*source, k| source_of[source.node()] = @intCast(k);
         for (sources.items) |*source| source.on = stayOf(source_of, source.branch.nodes[1 - source.gone]);
-        var reads: std.ArrayList(Read) = .empty;
+        const row_starts = try memory.alloc(u32, sources.items.len + 1);
+        @memset(row_starts, 0);
+        var row_slots: std.MultiArrayList(struct { source: u32, slot: u32, column: u32 }) = .empty;
+        defer row_slots.deinit(gpa);
         for (0..n) |column| for (matrix.column_starts[column]..matrix.column_starts[column + 1]) |slot| {
             const k = source_of[matrix.row_of[slot].index()];
             if (k == none or slot == sources.items[k].branch.into[sources.items[k].gone]) continue;
-            try reads.append(memory, .{ .source = k, .slot = @intCast(slot), .column = @intCast(column) });
+            row_starts[k + 1] += 1;
+            try row_slots.append(gpa, .{ .source = k, .slot = @intCast(slot), .column = @intCast(column) });
         };
-        std.sort.block(Read, reads.items, {}, Read.before);
+        for (row_starts[1..], row_starts[0..sources.items.len]) |*end, start| end.* += start;
+        const lists = try memory.alloc(u32, 2 * row_slots.len);
+        const cursors = try gpa.dupe(u32, row_starts[0..sources.items.len]);
+        defer gpa.free(cursors);
+        for (row_slots.items(.source), row_slots.items(.slot), row_slots.items(.column)) |k, slot, column| {
+            lists[cursors[k]] = slot;
+            lists[row_slots.len + cursors[k]] = column;
+            cursors[k] += 1;
+        }
         // Last: the arena is copied into the result, so nothing may allocate after it.
         return .{ .taken = .{
             .arena = arena,
@@ -171,10 +198,14 @@ pub const Taken = struct {
             .pattern = located.pattern,
             .unknowns = unknowns,
             .at = at,
-            .into = into,
+            .from = from,
+            .more = more.items,
+            .unfed = unfed.items,
             .coils = coils.items,
             .sources = sources.items,
-            .reads = reads.items,
+            .row_starts = row_starts,
+            .row_slots = lists[0..row_slots.len],
+            .row_columns = lists[row_slots.len..],
         } };
     }
 
@@ -211,11 +242,14 @@ pub const Taken = struct {
     /// matrix's pattern, `lanes` adjacent ones an entry in both.
     pub fn enter(taken: *const Taken, plane: []const f64, lanes: usize, out: []f64) void {
         assert(plane.len == taken.matrix.slotCount() * lanes);
-        assert(out.len == taken.pattern.slotCount() * lanes);
-        @memset(out, 0);
-        // Scalar: two slots may go to one entry. The test fails at the currents' slots alone.
-        for (taken.into, 0..) |entry, slot| if (entry != none) for (0..lanes) |lane| {
-            out[laneIndex(entry, lane, lanes)] += plane[laneIndex(slot, lane, lanes)];
+        assert(out.len == taken.from.len * lanes);
+        // Scalar: the slots are loads by index, which no target here gathers faster.
+        for (taken.from, 0..) |slot, entry| for (0..lanes) |lane| {
+            out[entry * lanes + lane] = plane[slot * lanes + lane];
+        };
+        for (taken.unfed) |entry| @memset(out[entry * lanes ..][0..lanes], 0);
+        for (taken.more) |feed| for (0..lanes) |lane| {
+            out[laneIndex(feed.entry, lane, lanes)] += plane[laneIndex(feed.slot, lane, lanes)];
         };
         for (taken.coils) |*coil| for (0..lanes) |lane| {
             const ohms = plane[laneIndex(coil.branch.diagonal, lane, lanes)];
@@ -264,7 +298,7 @@ pub const Space = struct {
 
     /// The vectors of `lanes` lanes on `taken`, which it borrows. Caller owns it and must `deinit` it with `gpa`.
     pub fn init(gpa: Allocator, taken: *const Taken, lanes: usize) Allocator.Error!Space {
-        const sizes = [_]usize{ taken.pattern.slotCount() * lanes, taken.unknowns.len * lanes, taken.sources.len * lanes, taken.at.len };
+        const sizes = [_]usize{ taken.from.len * lanes, taken.unknowns.len * lanes, taken.sources.len * lanes, taken.at.len };
         const memory = try gpa.alloc(f64, sizes[0] + sizes[1] + sizes[2] + sizes[3]);
         const after = memory[sizes[0]..];
         return .{ .taken = taken, .lanes = lanes, .memory = memory, .plane = memory[0..sizes[0]], .side = after[0..sizes[1]], .offsets = after[sizes[1]..][0..sizes[2]], .aside = after[sizes[1] + sizes[2] ..] };
@@ -339,17 +373,13 @@ pub const Space = struct {
             x[coil.branch.current] = volts / plane[laneIndex(coil.branch.diagonal, lane, lanes)];
         }
         // The last source first: the row of a node reads the currents of the sources that hang on it.
-        var reads = taken.reads;
         var k = taken.sources.len;
         while (k > 0) {
             k -= 1;
             const source = &taken.sources[k];
             var amperes = rhs[laneIndex(source.node(), lane, lanes)];
-            var row = reads.len;
-            while (row > 0 and reads[row - 1].source == k) row -= 1;
-            for (reads[row..]) |read| amperes -= plane[laneIndex(read.slot, lane, lanes)] * x[read.column];
+            for (taken.row_starts[k]..taken.row_starts[k + 1]) |entry| amperes -= plane[laneIndex(taken.row_slots[entry], lane, lanes)] * x[taken.row_columns[entry]];
             x[source.branch.current] = amperes / plane[laneIndex(source.branch.into[source.gone], lane, lanes)];
-            reads = reads[0..row];
         }
         for (x, 0..) |value, unknown| rhs[laneIndex(unknown, lane, lanes)] = value;
     }
@@ -393,16 +423,8 @@ const Source = struct {
     }
 };
 
-/// Slot `slot` of the matrix, at `column` of the row of source `source`'s gone node.
-const Read = struct {
-    source: u32,
-    slot: u32,
-    column: u32,
-
-    fn before(_: void, one: Read, two: Read) bool {
-        return one.source < two.source;
-    }
-};
+/// Slot `slot` of the matrix, added to entry `entry` of what stays.
+const Feed = struct { entry: u32, slot: u32 };
 
 /// A node that is ground, held or not there; an unknown without an entry.
 const none = std.math.maxInt(u32);
