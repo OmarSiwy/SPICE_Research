@@ -23,6 +23,7 @@
 //! - `pub const NoiseKind = enum(u8)`: how its density goes with frequency.
 //! - `pub const Omitted = extern struct`: a noise source no entry gives.
 //! - `pub const no_row: u8`: a generator with no return row.
+//! - `pub const Coupling = extern struct`: which entries the reference unknown has.
 //! - `pub const Layout = extern struct`: what one model declares.
 //! - `pub const Chunk = extern struct`: one range of one batch's columns.
 //! - `pub const Window = extern struct`, `pub const window_group`, `pub const no_seed`: what a kernel reads of a window of steps on a card.
@@ -38,7 +39,7 @@ const std = @import("std");
 /// The ABI's version. It is part of every symbol, so a core and a library
 /// built from different versions of this file do not link, and every
 /// layout records it, so a library that links is checked at start.
-pub const version: u32 = 6;
+pub const version: u32 = 7;
 
 /// What a card or instance entry answers.
 pub const Status = enum(u8) {
@@ -84,6 +85,10 @@ pub const Omitted = extern struct { name: [*:0]const u8 };
 /// The return row of a generator drawn from no row.
 pub const no_row: u8 = std.math.maxInt(u8);
 
+/// The entries of the reference unknown in one plane, one bit an unknown:
+/// the columns of its own row, and the rows of its own column.
+pub const Coupling = extern struct { columns: u64 = 0, rows: u64 = 0 };
+
 /// What one model declares, as plain data: the counts the core sizes its
 /// tables from and the lists it stamps and starts state from. The pointers
 /// are the library's constants and live as long as the program. A record
@@ -115,6 +120,10 @@ pub const Layout = extern struct {
     reference: u8 = no_row,
     /// The unknowns that float with `reference`, itself included: one bit each.
     floating: u64 = 0,
+    /// Which of the reference's entries the model has, of `G` and of `C`. Where it has none those sums are zero
+    /// by its structure, and nothing is to be stored for them.
+    conductive: Coupling = .{},
+    capacitive: Coupling = .{},
     /// The internal unknowns that are a branch's current, one bit each; every other unknown is a node's potential.
     flows: u64,
     /// The unknowns a cold start sets (`seed`), a subset of those `limit`

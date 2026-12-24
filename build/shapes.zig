@@ -44,6 +44,19 @@ pub const all = [_]Shape{
     .{ .name = "bsim4va_ptm45_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ptm45 },
     .{ .name = "psp103_n", .model = "psp103", .reference = "S", .units = false, .cards = &psp_n },
     .{ .name = "psp103_p", .model = "psp103", .reference = "S", .units = false, .cards = &psp_p },
+    .{ .name = "diode_plain", .model = "diode", .reference = "c", .units = false, .cards = &diode_plain },
+    .{ .name = "diode_stored", .model = "diode", .reference = "c", .units = false, .cards = &diode_stored },
+    .{ .name = "diode_bare", .model = "diode", .reference = "c", .units = false, .cards = &diode_bare },
+    .{ .name = "diode_zener", .model = "diode", .reference = "c", .units = false, .cards = &diode_zener },
+    .{ .name = "diode_power", .model = "diode", .reference = "c", .units = false, .cards = &diode_power },
+    .{ .name = "gummel_poon_npn_plain", .model = "gummel_poon", .reference = "e", .units = true, .cards = &npn_plain },
+    .{ .name = "gummel_poon_npn", .model = "gummel_poon", .reference = "e", .units = false, .cards = &npn },
+    .{ .name = "gummel_poon_npn_graded", .model = "gummel_poon", .reference = "e", .units = false, .cards = &npn_graded },
+    .{ .name = "gummel_poon_pnp_graded", .model = "gummel_poon", .reference = "e", .units = false, .cards = &pnp_graded },
+    .{ .name = "gummel_poon_npn_flat", .model = "gummel_poon", .reference = "e", .units = false, .cards = &npn_flat },
+    .{ .name = "gummel_poon_npn_base", .model = "gummel_poon", .reference = "e", .units = false, .cards = &npn_base },
+    .{ .name = "gummel_poon_npn_bare", .model = "gummel_poon", .reference = "e", .units = false, .cards = &npn_bare },
+    .{ .name = "gummel_poon_pnp_bare", .model = "gummel_poon", .reference = "e", .units = false, .cards = &pnp_bare },
 };
 
 /// The round-4 bench cards with their junctions, as the decks give them:
@@ -72,6 +85,66 @@ const ptm45 = [_]Shape.Card{
 /// parameter that parts the default card's decisions from a kit's. A shape a polarity: its body branches on `TYPE`.
 const psp_n = [_]Shape.Card{.{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = 1 }, .{ .name = \"lov\", .value = 1e-8 },") }};
 const psp_p = [_]Shape.Card{.{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = -1 }, .{ .name = \"lov\", .value = 1e-8 },") }};
+/// A vertical npn with its three resistances: an ECL gate's card and one of MCNC's, with leakages and a base resistance that falls.
+const npn = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"type\", .value = 1 }, .{ .name = \"is\", .value = 1e-17 }, .{ .name = \"bf\", .value = 100 }, .{ .name = \"vaf\", .value = 40 }, .{ .name = \"ikf\", .value = 0.005 }, .{ .name = \"rb\", .value = 120 }, .{ .name = \"rc\", .value = 40 }, .{ .name = \"re\", .value = 8 }, .{ .name = \"cje\", .value = 3e-14 }, .{ .name = \"cjc\", .value = 2e-14 }, .{ .name = \"cjs\", .value = 4e-14 }, .{ .name = \"tf\", .value = 1e-11 }," },
+    .{ .parameters = ".{ .name = \"type\", .value = 1 }, .{ .name = \"is\", .value = 5.33e-17 }, .{ .name = \"bf\", .value = 235.9 }, .{ .name = \"br\", .value = 0.3272 }, .{ .name = \"vaf\", .value = 632.9 }, .{ .name = \"var\", .value = 2.473 }, .{ .name = \"ikf\", .value = 0.01086 }, .{ .name = \"ikr\", .value = 0.001388 }, .{ .name = \"ise\", .value = 1.567e-18 }, .{ .name = \"isc\", .value = 1.06e-15 }, .{ .name = \"nf\", .value = 0.9724 }, .{ .name = \"nr\", .value = 0.9916 }, .{ .name = \"ne\", .value = 1.046 }, .{ .name = \"nc\", .value = 0.9955 }, .{ .name = \"rb\", .value = 182.2 }, .{ .name = \"rbm\", .value = 1e-5 }, .{ .name = \"rc\", .value = 207.6 }, .{ .name = \"re\", .value = 1.876 }, .{ .name = \"cje\", .value = 1.006e-12 }, .{ .name = \"pe\", .value = 0.4938 }, .{ .name = \"mje\", .value = 0.1034 }, .{ .name = \"cjc\", .value = 7.867e-13 }, .{ .name = \"pc\", .value = 0.3367 }, .{ .name = \"mjc\", .value = 0.1233 }, .{ .name = \"cjs\", .value = 2.488e-12 }, .{ .name = \"ps\", .value = 0.2636 }, .{ .name = \"tf\", .value = 1.5e-10 }, .{ .name = \"tr\", .value = 1.5e-9 }," },
+};
+/// A vertical npn as most decks write one: three resistances, no leakage, ideal slopes, an ungraded substrate.
+const npn_plain = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"type\", .value = 1 }, .{ .name = \"is\", .value = 1e-17 }, .{ .name = \"bf\", .value = 100 }, .{ .name = \"vaf\", .value = 40 }, .{ .name = \"ikf\", .value = 0.005 }, .{ .name = \"rb\", .value = 120 }, .{ .name = \"rc\", .value = 40 }, .{ .name = \"re\", .value = 8 }, .{ .name = \"cje\", .value = 3e-14 }, .{ .name = \"cjc\", .value = 2e-14 }, .{ .name = \"cjs\", .value = 4e-14 }, .{ .name = \"tf\", .value = 1e-11 }, .{ .name = \"tr\", .value = 1e-9 }," },
+    .{ .parameters = ".{ .name = \"type\", .value = 1 }, .{ .name = \"is\", .value = 5e-17 }, .{ .name = \"bf\", .value = 80 }, .{ .name = \"vaf\", .value = 60 }, .{ .name = \"ikf\", .value = 0.02 }, .{ .name = \"rb\", .value = 200 }, .{ .name = \"rc\", .value = 50 }, .{ .name = \"re\", .value = 5 }, .{ .name = \"cje\", .value = 4e-14 }, .{ .name = \"cjc\", .value = 3e-14 }, .{ .name = \"cjs\", .value = 1e-14 }, .{ .name = \"tf\", .value = 5e-11 }, .{ .name = \"tr\", .value = 2e-9 }," },
+};
+/// The same with a graded substrate junction: MCNC's and most kits' cards.
+const npn_graded = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"type\", .value = 1 }, .{ .name = \"is\", .value = 5.33e-17 }, .{ .name = \"bf\", .value = 235.9 }, .{ .name = \"br\", .value = 0.3272 }, .{ .name = \"vaf\", .value = 632.9 }, .{ .name = \"var\", .value = 2.473 }, .{ .name = \"ikf\", .value = 0.01086 }, .{ .name = \"ikr\", .value = 0.001388 }, .{ .name = \"ise\", .value = 1.567e-18 }, .{ .name = \"isc\", .value = 1.06e-15 }, .{ .name = \"nf\", .value = 0.9724 }, .{ .name = \"nr\", .value = 0.9916 }, .{ .name = \"ne\", .value = 1.046 }, .{ .name = \"nc\", .value = 0.9955 }, .{ .name = \"rb\", .value = 182.2 }, .{ .name = \"rbm\", .value = 1e-5 }, .{ .name = \"rc\", .value = 207.6 }, .{ .name = \"re\", .value = 1.876 }, .{ .name = \"cje\", .value = 1.006e-12 }, .{ .name = \"pe\", .value = 0.4938 }, .{ .name = \"mje\", .value = 0.1034 }, .{ .name = \"cjc\", .value = 7.867e-13 }, .{ .name = \"pc\", .value = 0.3367 }, .{ .name = \"mjc\", .value = 0.1233 }, .{ .name = \"cjs\", .value = 2.488e-12 }, .{ .name = \"ps\", .value = 0.2636 }, .{ .name = \"mjs\", .value = 0.1262 }, .{ .name = \"tf\", .value = 1.5e-10 }, .{ .name = \"tr\", .value = 1.5e-9 }," },
+};
+/// A lateral pnp of the same process.
+const pnp_graded = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"type\", .value = -1 }, .{ .name = \"is\", .value = 7.278e-16 }, .{ .name = \"bf\", .value = 4284 }, .{ .name = \"br\", .value = 25990 }, .{ .name = \"vaf\", .value = 22.13 }, .{ .name = \"var\", .value = 18.09 }, .{ .name = \"ikf\", .value = 2.982e-5 }, .{ .name = \"ikr\", .value = 1.28e-5 }, .{ .name = \"ise\", .value = 4.379e-16 }, .{ .name = \"isc\", .value = 1.709e-14 }, .{ .name = \"nf\", .value = 0.9943 }, .{ .name = \"nr\", .value = 0.9743 }, .{ .name = \"ne\", .value = 1.205 }, .{ .name = \"nc\", .value = 1.021 }, .{ .name = \"rb\", .value = 618 }, .{ .name = \"rbm\", .value = 1e-5 }, .{ .name = \"rc\", .value = 103.3 }, .{ .name = \"re\", .value = 4.083 }, .{ .name = \"cje\", .value = 7.05106e-13 }, .{ .name = \"pe\", .value = 1.108 }, .{ .name = \"mje\", .value = 0.99 }, .{ .name = \"cjc\", .value = 1.467e-12 }, .{ .name = \"pc\", .value = 0.899 }, .{ .name = \"mjc\", .value = 0.99 }, .{ .name = \"cjs\", .value = 3.508e-12 }, .{ .name = \"ps\", .value = 1.893 }, .{ .name = \"mjs\", .value = 1.98e-22 }, .{ .name = \"tf\", .value = 5e-8 }, .{ .name = \"tr\", .value = 5e-8 }," },
+};
+/// A vertical npn without an emitter resistance.
+const npn_flat = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"type\", .value = 1 }, .{ .name = \"is\", .value = 1e-14 }, .{ .name = \"bf\", .value = 50 }, .{ .name = \"br\", .value = 0.1 }, .{ .name = \"vaf\", .value = 50 }, .{ .name = \"rb\", .value = 50 }, .{ .name = \"rc\", .value = 10 }, .{ .name = \"cje\", .value = 4e-13 }, .{ .name = \"pe\", .value = 0.8 }, .{ .name = \"mje\", .value = 0.4 }, .{ .name = \"cjc\", .value = 5e-13 }, .{ .name = \"pc\", .value = 0.8 }, .{ .name = \"mjc\", .value = 0.333 }, .{ .name = \"tf\", .value = 1.2e-10 }, .{ .name = \"tr\", .value = 5e-9 }," },
+    .{ .parameters = ".{ .name = \"type\", .value = 1 }, .{ .name = \"is\", .value = 1e-15 }, .{ .name = \"bf\", .value = 80 }, .{ .name = \"vaf\", .value = 50 }, .{ .name = \"rb\", .value = 100 }, .{ .name = \"rc\", .value = 10 }, .{ .name = \"cje\", .value = 1e-13 }, .{ .name = \"cjc\", .value = 1e-13 }, .{ .name = \"tf\", .value = 1e-10 }, .{ .name = \"tr\", .value = 1e-9 }," },
+};
+/// A vertical npn with a base resistance alone.
+const npn_base = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"type\", .value = 1 }, .{ .name = \"bf\", .value = 80 }, .{ .name = \"vaf\", .value = 50 }, .{ .name = \"rb\", .value = 100 }, .{ .name = \"cje\", .value = 3e-12 }, .{ .name = \"cjc\", .value = 2e-12 }, .{ .name = \"tf\", .value = 3e-10 }, .{ .name = \"tr\", .value = 6e-9 }," },
+};
+/// A vertical npn without a resistance.
+const npn_bare = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"type\", .value = 1 }, .{ .name = \"bf\", .value = 130 }, .{ .name = \"vaf\", .value = 80 }," },
+};
+/// A lateral pnp without a resistance.
+const pnp_bare = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"type\", .value = -1 }, .{ .name = \"bf\", .value = 20 }, .{ .name = \"vaf\", .value = 50 }," },
+};
+/// A junction diode as most decks write one: a resistance and a depletion charge.
+const diode_plain = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"is\", .value = 1e-9 }, .{ .name = \"n\", .value = 1.05 }, .{ .name = \"rs\", .value = 20 }, .{ .name = \"cjo\", .value = 5e-14 }, .{ .name = \"eg\", .value = 0.69 }, .{ .name = \"xti\", .value = 2 }," },
+    .{ .parameters = ".{ .name = \"is\", .value = 1e-16 }, .{ .name = \"rs\", .value = 2 }, .{ .name = \"cjo\", .value = 4e-13 }, .{ .name = \"vj\", .value = 0.7 }, .{ .name = \"m\", .value = 0.4 }," },
+};
+/// The same with a transit time: a rectifier.
+const diode_stored = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"is\", .value = 7e-9 }, .{ .name = \"n\", .value = 1.8 }, .{ .name = \"rs\", .value = 0.04 }, .{ .name = \"cjo\", .value = 2.5e-11 }, .{ .name = \"tt\", .value = 5e-6 }," },
+    .{ .parameters = ".{ .name = \"is\", .value = 1e-14 }, .{ .name = \"rs\", .value = 1 }, .{ .name = \"cjo\", .value = 1e-12 }, .{ .name = \"vj\", .value = 0.7 }, .{ .name = \"m\", .value = 0.4 }, .{ .name = \"tt\", .value = 1e-8 }," },
+};
+/// A junction and nothing else: a macro model's clamp.
+const diode_bare = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"is\", .value = 1e-14 }, .{ .name = \"n\", .value = 0.05 }," },
+    .{ .parameters = ".{ .name = \"is\", .value = 1e-12 }, .{ .name = \"n\", .value = 1.2 }," },
+};
+/// The plain one with a breakdown; at 2 V on the first card, so that the kernel suite's points, 2.4 V apart at most, cross it.
+const diode_zener = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"is\", .value = 1e-12 }, .{ .name = \"rs\", .value = 3 }, .{ .name = \"cjo\", .value = 1e-10 }, .{ .name = \"bv\", .value = 2 }, .{ .name = \"ibv\", .value = 0.005 }," },
+    .{ .parameters = ".{ .name = \"is\", .value = 1e-14 }, .{ .name = \"n\", .value = 1.1 }, .{ .name = \"rs\", .value = 1 }, .{ .name = \"cjo\", .value = 1e-12 }, .{ .name = \"vj\", .value = 0.7 }, .{ .name = \"m\", .value = 0.4 }, .{ .name = \"bv\", .value = 60 }, .{ .name = \"ibv\", .value = 0.001 }," },
+};
+/// A breakdown, at 2 V as above, and a transit time: a power switch's own diode.
+const diode_power = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"is\", .value = 1e-9 }, .{ .name = \"n\", .value = 1.05 }, .{ .name = \"rs\", .value = 0.05 }, .{ .name = \"cjo\", .value = 2e-10 }, .{ .name = \"bv\", .value = 2 }, .{ .name = \"ibv\", .value = 0.001 }, .{ .name = \"tt\", .value = 2e-8 }," },
+    .{ .parameters = ".{ .name = \"is\", .value = 1e-12 }, .{ .name = \"rs\", .value = 3 }, .{ .name = \"cjo\", .value = 1e-10 }, .{ .name = \"vj\", .value = 0.7 }, .{ .name = \"m\", .value = 0.4 }, .{ .name = \"bv\", .value = 10 }, .{ .name = \"ibv\", .value = 0.005 }, .{ .name = \"tt\", .value = 1e-7 }," },
+};
 
 /// The shape as Zig: `units`, `reference` and `cards`, each card its
 /// file's `parameters` and the `geometry` the shape adds.

@@ -489,6 +489,10 @@ coil-start	planned: an edge more in a search that runs once	the start is the hos
 held-stall	built: fewer lines than before	the same rule; on a card a factor of a solve's own matrix is dear and its sweeps serial, so there the exact factor may come first (not priced)
 replay-inner	open: 50 kept partials a transistor for 18, a block of 36 entries for 16	the same trade; its memory a transistor matters more there
 kernel-real-cards	planned: lines of `build/shapes.zig`, an object a shape in the model library	the card's kernels are made from the same shapes, so it lacks them too
+kernel-bipolar	taken	taken: the card's kernels are made from the same shapes; not timed there
+reference-entries	taken	taken: the card's pattern is built from the same record, so it stores and eliminates the fewer entries too; not timed there
+kernel-diode	taken	taken: the card's kernels are made from the same shapes; not timed there
+kernel-one	taken	does not apply: a card pads no vector
 ES-C3	taken, measured: 1.31x on an RC circuit of a million steps, 1.21 to 1.26 on other linear lines, the same bytes (SC16); not with inductors	nothing there: a circuit without devices needs no time loop on a card (ES-LCONF)
 nl-masks	built: 2 to 3 GB/s a core, pieces of 256 KB side by side	closed, argued: a read is a few milliseconds of dependent byte work beside a driver's start of tens
 nl-keys	built	closed, argued: a hash table built by first appearance is a chain
@@ -501,6 +505,7 @@ rv-gap	not built, the lead's decision: ngspice's steps (SC12), `trtol` for more 
 rob-one-book	open: one evaluation a step of batches with state	open: the same, state lives on the host today
 rob-all-models	taken	taken: the oracle runs the card's kernels against the host's
 CORE-CUT	taken: the same bytes on 13 circuits at 1 and 4 workers and the same clock (1.005, inside the spread); an estimate opens no driver, 282 to 5 ms	taken: nothing ran there; the window of steps on `card-core` uses none of it, and a sweep would bring back about 580 of the lines (ES-JG)
+rob-card-defaults	taken	taken: the card's kernels are made from the same files
 core-K26	taken: no time where no pivot is refused, a second factor and a solve where one is	priced: the test is one more solve of the same schedule, and only lanes that `pivtol` refused take it; not built there
 NG-Coverage	taken	the same circuits judge a card; none has run on one
 NG-StepRows	closed, measured: a tenth more error for 1.6% fewer steps	closed, argued: the same steps on a card

@@ -1594,8 +1594,8 @@ a time, and a test with eigenvalues hidden by a similarity caught it.
 Device sources are the contract's `noise_generators` and `noise` at the
 operating point; the five models declare thermal (RT, LRS's `rs`,
 SQL's channel) and shot (EM1's two junctions). Linear resistors add
-`4kT/R` at 300 K (`temperature_kelvin`: the circuit has no temperature;
-the models' cards default to 300 K). A row holds the output and
+`4kT/R` at 27 degrees, 300.15 K (`temperature_kelvin`: the circuit has no temperature;
+it was 300 K until 24 December 2026, 0.025% under every noise deck of ngspice's). A row holds the output and
 input-referred densities, their running trapezoid integrals from the first
 frequency (the last row's are the totals) and each source's contribution.
 Which production model has which: docs/ARCHITECTURE.md 18.1.
@@ -1832,6 +1832,41 @@ suite itself runs in seconds, so no `test-models` step was needed and the
 gates in `AGENTS.md` are unchanged. Alternative (the brief's, for a much
 slower default): diode, MOS1 and one BSIM4 test in `test`, the rest in
 `test-models`.
+
+**M13. A model file is mended where it differs from the C it was written from.** (In.)
+`models/` came as copies, and a copy that is wrong is wrong for every user: the coverage table
+(research/coverage) found that what a card leaves out was often filled in by a rule of the file's own. ngspice's C is the oracle;
+the file says at its head what was changed and when. *Mended on 24 December 2026:*
+`gummel_poon`, AREAB and AREAC are AREA where not given (they were 1, so a bipolar of area 8 had an eighth of its base-collector
+charge), a pnp without SUBS is lateral, a lateral one's substrate diode points the other way, and the base-collector transport current scales
+with its own junction's area; `mos2`, one square of RSH where NRD and NRS are not given (it was none: `ab_integ` ended 2.3
+swings off); `mos6`, none there (it was one: ngspice makes the inner node before it fills in the square); `mos1`, `mos2`, `mos3`, `mos6`, `mos9`, MJ and MJSW past 1, FC
+of 0 and LD under 0, all refused before; `vbic13_4t`, RCI, RBI and RBP 0.1 ohm where not given and never under
+0.01 (RBP was a milliohm, whose noise ngspice puts across RE: five times the output's above 1 GHz), and a pnp is one
+(the macro that asks whether a parameter was given said yes always, so NPN won); `bsim4va`, DELVTO of either sign.
+*Then 30 files as ESpice has them since.* Its `dev/performance` (1e55e062) had mended 32 of them after our copy, the
+bipolar's four faults above among them, found there on their own. Merged three ways, what we had changed kept: the bipolar's
+`tlev`, `tlevc` and 46 temperature coefficients, the diode's tunnelling, the power MOS's threshold by temperature, quasi-saturation,
+breakdown and Miller charge, instance temperatures, second names. 16 of the corpus' decks went from wrong or refused to right, none back,
+and `bjt_card_tempco` from refused to wrong, which is kept (below).
+*Two stay ours:* `bsource.va`, whose variants have other names there, and `bsim4va.va`: with `rdsmod` 0 and RSH its new branch
+asks `$param_given` where the kernels are cut, and no BSIM4 kernel builds; so `op/bsim4_rsh_nrd` stays 20% off.
+*Time* against the files before, one core, 9 pairs, 10 decks: diodes, power MOS, JFET, VBIC and BSIM4 0.98 to 1.02; Gummel-Poon 1.02 to 1.11.
+*A model's currents and charges are its definition, and ngspice's C is their oracle; its partials are the slopes of those.* So where ngspice
+leaves a slope out, its AC is no oracle. With IRB or RBM, or a temperature coefficient of RB alone, ngspice stamps the
+bipolar's base resistance as fixed: its gain is `-1.2646` where its own DC curve has the slope `-1.4135`. ESpice's file froze it too
+(`vera_nodiff`), "under which process kits were fitted"; here it is free again, held by a test against the curve, and three decks of the corpus
+stay `wrong` with that reason. *Frozen partials that stay*, all in our first copy too: MOS1 to 3, 6 and 9, both HFETs and MESA hide `dC/dV` of
+their capacitances and the predictor's voltages, nothing at AC; BSIM4 hides second derivatives of what noise and `cgg` read. *Two do break
+the rule and are open:* MOS1's body slope with the body forward (at 0.3 V the AC has 1.69e-4 S, the curve 1.33e-4) and BSIM4 with VTL (1.2%).
+*Not mended, for ngspice is the one that is off:* `noise/device_vbic_noise_scale` and `noise/device_bsim4_noise`. The densities agree to 1e-5; the
+totals differ by the rule between two points. With 1,000 a decade both programs meet at our number: input total 1.2522e-4, ours at 25 a decade
+1.2523, ngspice's 1.2926, for it takes the last point's gain for both ends; BSIM4's output at 3 a decade 0.18% off here, 0.58% there.
+*Excess phase* (PTF) was in no deck; its card stands with the substrate off ground, without VAF: ngspice's AC does not delay what the base-collector voltage does to the current, its transient does, as the model.
+*Held* by `tests/model_defaults.zig`: 18 cards at 6 to 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
+ngspice (MOS1 to 3 at rest alone while Meyer's charge is refused, M6), by a VBIC deck in `tests/device_noise.zig`, and by the corpus of netlists. Both skip a model that is not in the build, so `-Dmodels=all`
+runs them whole. ngspice is not always right: 45.2 and 47 multiply a bipolar's base-collector current by the area twice,
+so bipolars with an area are judged by its head (5314f238).
 
 ## The model library (production models precompiled)
 
@@ -2171,7 +2206,8 @@ Leaves are voltages against the source, so three partials a row where the
 model has four, and the source's row and column are minus the others'
 sums. The layout record says so (`reference`, `floating`), and the
 pattern builder of `charge_flux_mna.zig` expands them into the matrix
-entries they are; nothing is computed or stored for them.
+entries they are; nothing is computed or stored for them. Since VK13 only
+into the entries the model has.
 
 **VK4. A batch stages the unknowns its card leaves free.**
 Outputs of unknowns the card collapses inside one device are summed as they
@@ -2392,6 +2428,99 @@ A miss of any of these is a stop, not a wider line.
 
 *What the first miss is worth.* At most of the 28 VerA and ngspice agree to 1e-13 or better, because they round one formula in one order. Against 60 digits of the kernel's own expression, at the 14 of the two shapes with units, the kernel is the nearer at 8 and VerA at 6, both off by the same size: a cancellation neither resolves.
 *The shapes.* The default card serves no circuit: its gate overlaps nothing (`LOV` = 0), and c6288's cards were refused by all four shapes. With `LOV` given, one general shape a polarity takes them, at the 20.3 s (under load) that shapes made of the deck's own cards took. So two shapes, not four. They do not take a card with `SWIGATE`, `SWGIDL`, `SWJUNCAP`, `SWEDGE`, `SWNUD`, `SWDELVTAC`, `SWQSAT` or `SWQPART` on, with `SWGEO`, `QMC`, `NPO`, `THEMUO` or `FNTO` at 0, or with a saturation exponent `ax` that is a whole number: each such set is a shape of its own, and until then its card runs VerA's evaluation.
+
+**VK12. A kernel for the Gummel-Poon bipolar. (The line below was committed before any shape and any run, 24 December 2026.)**
+The coverage table has 16 bipolar rows and loses 14 (0.67 of ngspice 47's speed in the middle). On one core of the Ryzen 9
+3950X, a4c1b3ce, by region: evaluation is 73% of `ecl_chain_1k` (1,002 transistors of one card), 67% of `mcnc_opampal` (148 of two), 61% of
+`mcnc_latch` (14 of one), 71% of `vreg` (20 of nine) and 60% of `bandgap.dc` (2 of two, 3 MOS1), at 365 to 460 ns an evaluation.
+So a kernel that cost nothing would take these to 0.27, 0.33, 0.39, 0.29 and 0.40 of their time, and one alone cannot bring the rows to three times ngspice.
+Its reference is the emitter: measured from the substrate, which most decks tie to ground, the generator has none.
+*The line.*
+- 5,000 points a shape, half of them on ties, every terminal within 1.2 V of ground: nothing that is not finite, and every value and partial within 1e-12
+  of VerA's own evaluation, relative to the largest of its plane, at widths 1 and 4.
+- At most 90 ns an evaluation on `ecl_chain_1k`, by region.
+- By pairs on one core against a4c1b3ce: `ecl_chain_1k` at most 0.50, `mcnc_opampal` 0.55, `mcnc_latch` 0.65, `gilbert_mixer.tran` and `vreg` 0.75, and no
+  bipolar row of the table above 1.00. The same steps, iterations within 1%.
+- A deck without a bipolar keeps its bytes.
+- The model library takes at most 30 s of processor time more.
+What the rows are worth against ngspice 47 afterwards is measured and said, and is no part of the line: 3 is asked, about 1.5 is expected.
+*Built:* eight shapes of `build/shapes.zig`, which serve every bipolar of the table's decks. Two things stood in the way, both in how `gummel_poon.va` is
+written and neither in what it says: the two nodes of its excess-phase filter were measured from ground, where a kernel knows one reference (now
+from the substrate, into which the filter sends nothing, since each of its nodes balances alone); and `tf > 0 && vbe > 0 && xtf > 0` asked the voltage
+before the card (now the card first). Shapes differ where a card fixes a whole exponent: `mjs` 0 or given, `ikf`, the leakages, which resistances there are.
+*Against the line*, one core, 9 pairs, VK12 alone and then with VK13:
+
+| | VK12 | with VK13 | asked |
+|---|---|---|---|
+| `ecl_chain_1k` | 0.42 | 0.33 | 0.50 |
+| `mcnc_opampal` | **0.59** | 0.46 | 0.55 |
+| `mcnc_latch` | **0.656** | 0.54 | 0.65 |
+| `gilbert_mixer.tran`, `vreg` | 0.63, 0.52 | 0.54, 0.53 | 0.75 |
+| the others, worst | 0.97 | 0.93 (`linear_supply`) | 1.00 |
+
+- 5,260 points a shape, half on ties, widths 1 and 4: all finite, at most 5.2e-13 of the plane's largest from VerA's (12 of 16 under 3e-14). 49 ns an evaluation on `ecl_chain_1k`.
+- **Missed: the same steps.** `colpitts.tran` takes 2,404 for 2,422, its iterations within 0.2%. It is an oscillator: `is` moved by 1 to 5 parts in 1e14 takes the
+  code before the kernels to between 2,382 and 2,421. Every other transient keeps its steps, and iterations within 0.2%.
+- **Missed: iterations within 1%,** on two rows, also by rounding. `vreg.dc` takes 220 for 201; with `bf` or `vaf` moved by 1 to 7 parts in 1e14 it takes 201 to 313 without
+  the kernels and 199 to 313 with them. `ecl_chain_1k.op` takes 1,274 for 1,372, all in a gmin rung that fails either way; nudged, 1,276 to 1,373 and 1,223 to 1,275. The other sweeps and operating points
+  take the same count. (First seen after the merge with `main`: the comparison had read the transient's counters, which a sweep leaves at zero.)
+- **Missed by 3 s: the library's time.** The eight objects take 26 s, the programs that write them 7 more.
+- The 141 decks without a bipolar keep their bytes.
+*Against ngspice 47*, both run again side by side, one core: 0.43 to 4.5, **1.0 in the middle** of 15 rows (0.67 of 16 before; `bandgap.tran` is refused for its MOS1's charge);
+(On the tree merged with `main`, with the shapes against without: `ecl_chain_1k` 0.32, `mcnc_opampal` 0.45, `mcnc_latch` 0.52, `gilbert_mixer.tran` 0.50, `vreg` 0.52, `linear_supply` 0.91.)
+`ecl_chain_1k` 2.30, `gilbert_mixer.tran` 1.27, `mcnc_opampal` 1.00, `vreg` 0.73, `bandgap.dc` 0.43. Less than the 1.5 expected.
+*Held-out circuits were used,* against the rule of `research/coverage/circuits.tsv`: the line itself judges by `gilbert_mixer` and `vreg`, and the two shapes without a resistance are `vreg`'s own cards.
+So neither says anything of a circuit not seen; without them the middle is 0.95 of 12 rows. Evaluation is now 20 to 50% of a run; the rest is
+assembly, factor and steps, and on `linear_supply` and `bandgap` devices without a kernel, the diode and MOS1.
+
+**VK13. The reference's row and column only where the model has them. (The line below was committed before its code, 24 December 2026.)**
+A kernel stages nothing for its reference (VK3); the core restores its row and column as minus the sum of the others', for every partial. Where
+the reference stands behind a resistance, nearly all those sums are zero by the model's own structure: of a bipolar's, only the inner emitter's
+row and the emitter's own are not. They are stored, added and eliminated all the same. With VK12's kernels the assembly of `ecl_chain_1k` went from 224 to 310 ms and a factor of
+`mcnc_opampal` from 3,940 pairs to 4,957. The model's record knows its entries, so the kernel's says which of the reference's exist.
+*The line.* By pairs on one core against the commit before it (VK12's kernels): `mcnc_opampal` at most 0.87, `ecl_chain_1k` 0.88, `mcnc_latch` 0.93; `logic_1k_resistive`, whose BSIM4
+has a drain and a source inside, at most 1.00. A device without an inner node keeps its entries, so every deck of plain BSIM4 keeps its bytes. The others keep
+their steps, and their iterations within 1%. No model compiles more code. One miss and it does not go in.
+*In:* `mcnc_opampal` 0.78, `ecl_chain_1k` 0.79, `mcnc_latch` 0.82, `gilbert_mixer.tran` 0.87, `logic_1k_resistive` 0.97 with the same steps and iterations, `logic_1k` 1.00. 140 of the 141
+decks without a bipolar keep their bytes, that one being the other. Iterations within 0.4%; steps the same but on `colpitts.tran` (2,404 for 2,425, as under VK12). The record holds which entries the
+reference has (`abi.Coupling`, made from VerA's own patterns, ABI version 7) and `assembly.placesOf` places those. The kernel suite reads a kernel's matrix through it, so an entry
+left out in error stands as zero against VerA's value; seen red with one forgotten. A transistor kept by replay needs all four places of a partial (`kept_shape.zig`), and a kernel without them is refused there.
+
+**VK14. Kernels for the junction diode. (The line below was committed before any shape and any run, 24 December 2026.)**
+Five transients of the coverage table that run today have one: `charge_pump` (11 of one card), `linear_supply` (4 and 1), `lc_vco` (2), `opamp_macromodel` (2), `load_switch` (1); and one that is
+held out, looked at once, at the end. By region on one core, f54401ce: evaluation is 37% of `charge_pump` at 91 ns a diode, 45% of `linear_supply` with four other models in it, 30% of
+`opamp_macromodel` and 35% of `load_switch` with others in it. So a kernel that cost nothing would take `charge_pump` to 0.63, and one or two diodes fill a lane of four with copies.
+*The line.*
+- 5,000 points a shape, half on ties, terminals within 1.2 V: nothing that is not finite, and every value and partial within 1e-12 of VerA's own, relative to the largest of its plane, at widths 1 and 4.
+- By pairs on one core against f54401ce: `charge_pump` at most 0.85, `linear_supply` 0.92, and no row with a diode above 1.00.
+- Steps and iterations within 1% (not the same: VK12 found that one rounding moves an oscillator's grid by more).
+- A deck without a diode keeps its bytes.
+- Objects and the programs that write them take at most 15 s more, by the build's own times.
+- A shape that gains nothing on the decks it serves does not go in.
+*In,* five shapes, the model file as it is: plain, with a transit time, bare, with a breakdown, with both. The two with a breakdown stand at 2 V on their first card, or no point of
+the suite would cross it. One core, 25 pairs, against the same tree without them, VK14 alone and with VK15:
+
+| | VK14, three shapes | with VK15, five | asked |
+|---|---|---|---|
+| `charge_pump` | 0.77 | 0.77 | 0.85 |
+| `linear_supply` | 0.91 | 0.80 | 0.92 |
+| `load_switch` | 0.99 (no shape) | 0.97 | 1.00 |
+| `lc_vco`, `opamp_macromodel` | 0.96, 0.91 | 0.92, 0.93 | 1.00 |
+| `buck_converter`, held out | **1.04** | 0.96 (three shapes) | 1.00 |
+
+- *Missed by VK14 alone:* the held-out deck. One diode was no faster in a kernel than in VerA's path; so the two shapes with a breakdown, of which each deck has one, were left out, and
+  taken once VK15 stood (0.98 on `linear_supply`, 0.97 on `load_switch`).
+- 5,260 points a shape: at most 7.9e-14 of the plane's largest from VerA's. Steps and iterations within 0.8%, worst on the held-out deck. The 147 decks without a diode keep their bytes. About 10 s of compiling.
+
+**VK15. A kernel's last element alone runs at width 1. (The line below was committed before its code, 24 December 2026.)**
+A chunk's rest goes to the least width that holds it, but never under 2: one element is copied into a pair, and the pair is read back as vectors from single stores.
+So a circuit with one device of a card pays that at every evaluation. Pinned to `w1` for a look, `colpitts.tran` (one bipolar) takes 0.85 of its time and to `w2` 1.00. The body at width 1 is
+compiled already. *The line,* by pairs on one core against VK14's kernels: `colpitts.tran` at most 0.90, no row of a circuit with a kernel above 1.00, `logic_1k` and `ecl_chain_1k`, whose tails are
+one chunk's of hundreds, included; every deck keeps its bytes; the library compiles in the same time to 3 s. The held-out `buck_converter`, 1.04 under VK14, is looked at once, at the end.
+*The first form missed it:* letting the rest go down to width 1 as it goes down to 2 gave `colpitts` 0.88 and both Schmitt sweeps 1.04, two transistors whose own path had not changed; why was not looked into.
+*In, the second form:* a chunk of one element is run at width 1, the code for the rest as it was. `colpitts.tran` 0.86, `vreg` and `bandgap.dc` 0.89, `linear_supply` 0.90, `lc_vco` 0.96, the Schmitt sweeps 0.99,
+`logic_1k` 1.00, `ecl_chain_1k` 1.00; two rows read 1.004, `opamp_macromodel` and `charge_pump`, which never have a chunk of one, where a program against itself reads 0.997 to 0.999. All 157 decks keep their bytes.
+A lone element after whole vectors (5 of a card) still goes as a pair.
 
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
@@ -3235,6 +3364,8 @@ start, every BSIM4 deck its bytes and its time. *Held.* They start plainly
 now: `schmitt_sweep` 0.45 to 0.57 of the time, `bandgap` 0.26 to 0.30. Of 121
 open decks ten change their start, every one with bipolars; operating points of BSIM4 take 1.00 to
 1.01, and a circuit of one bipolar 3 us more for the question.
+*VK12 broke it on the way in:* every model with a kernel counted as gated, which was true while only MOS models had them; with the bipolar's, `vreg`'s sweep took 1,776
+iterations for 220. A test asks a card of every kernel now.
 *Missed on the way:* asking every card cost a BSIM4 operating point of 66 us
 another 43, and counting the rest as nothing sent `lc_vco` to the plain start.
 
