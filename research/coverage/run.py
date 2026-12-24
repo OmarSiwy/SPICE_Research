@@ -11,6 +11,8 @@ working  runs ngspice once on each and says what its nodes do: a circuit that do
 $COVERAGE is /home/omare/Documents/Projects/Ongoing/spice-work/coverage by default, $NGSPICE the serial build of the oracle."""
 import bisect
 import csv
+import glob
+import gzip
 import json
 import math
 import os
@@ -32,7 +34,7 @@ import user  # noqa: E402
 ROOT = os.environ.get("COVERAGE", "/home/omare/Documents/Projects/Ongoing/spice-work/coverage")
 ORACLE = os.environ.get("ORACLE", "/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/r4/oracle")
 CIRCUITS = list(csv.DictReader(open(os.path.join(HERE, "circuits.tsv")), delimiter="\t"))
-OSDI = {"psp103": os.path.join(ROOT, "osdi", "psp103.osdi")}
+OSDI = {"psp103": os.path.join(ROOT, "osdi", "psp103.osdi"), "bsimcmg": "/nix/store/w0z7nrbnj1f04qkk9kkig8r1s6ibfjaz-bsimcmg-osdi/bsimcmg.osdi"}
 def layout_100k():
     d = deck.of_text(os.path.join(ROOT, "layout", "cases", "RAM128.txt"), "RAM128, its supply up and everything else at rest")
     d.starts, d.analysis = [("vdd", 1.2)], ("tran", 10e-12, 0.3e-9)
@@ -55,17 +57,24 @@ MORE = {
     "ecl_chain_1k": {"op": ("op",)}, "soi_ring": {"op": ("op",)}, "schmitt_sweep": {"down": ("dc", "vin", 4.0, 0.0, -0.01)}, "adder_monte_carlo": {"op": ("op",)}, "colpitts": {"op": ("op",)},
 }
 
+# The testbed's cases as research/testbed/cases.py and campaign/matrix write them.
+CASES = os.environ.get("TESTBED_DATA", "/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/testbed-data") + "/cases"
+
 
 def decks(name):
     """(word, Deck) per analysis of a circuit, its own first; none if it is not written yet."""
-    row = next((c for c in CIRCUITS if c["name"] == name and c["set"] != "have"), {"source": ""})
+    row = next((c for c in CIRCUITS if c["name"] == name), {"source": "", "set": ""})
     make = fetched.circuitsim90(name) if row["source"].startswith("CircuitSim90") else FETCHED.get(name) or getattr(blocks, name, None) or getattr(user, name, None)
+    if row["set"] == "have":
+        make = lambda: deck.of(compare.CASES[name](), name) if name in compare.CASES else deck.of_text(os.path.join(CASES, name + ".txt"), name)
     if make is None:
         return
     d = make()
+    d.bring_inside()
     yield d.analysis[0], d
     for word, analysis in MORE.get(name, {}).items():
         d = make()
+        d.bring_inside()
         d.analysis = analysis
         if analysis[0] in ("op", "ac", "noise"):
             d.starts = []
@@ -73,7 +82,7 @@ def decks(name):
 
 
 def names():
-    return sys.argv[2:] or [c["name"] for c in CIRCUITS if c["set"] != "have"]
+    return sys.argv[2:] or [c["name"] for c in CIRCUITS]
 
 
 def ngspice(d, stem, binary="ng", seconds=600, **how):
@@ -166,12 +175,29 @@ def cap_of(d):
     return own[0] if own else min(step, end / 50)
 
 
-def careful(d, stem, **how):
-    """ngspice with tolerances a hundredth, and in time steps of at most a tenth of its own longest."""
-    fine = dict(options="reltol=1e-5 vntol=1e-8 abstol=1e-14 chgtol=1e-16 trtol=1", solver="klu")
-    if d.analysis[0] == "tran":
-        fine["step_max"] = cap_of(d) / 10
-    return ngspice(d, stem, seconds=3000, **fine, **how)
+def whole(d, rows):
+    """Whether the rows reach the end of what was asked."""
+    return bool(rows) and (d.analysis[0] != "tran" or rows[-1][0] > 0.999 * d.analysis[2])
+
+
+# From the most careful to the least; a run that stops on its way (at a corner of a source, with tolerances this tight) goes to the next.
+CAREFUL = ("reltol=1e-5 vntol=1e-8 abstol=1e-14 chgtol=1e-16 trtol=1", "reltol=1e-5 vntol=1e-7 trtol=1", "reltol=1e-4 vntol=1e-7 trtol=1", "trtol=1", "")
+
+
+def careful(d, stem):
+    """ngspice at the first of CAREFUL that reaches the end, in time steps of at most a tenth of its own longest: its KLU, then
+    Sparse, for KLU does no noise and stops on a coil that starts at zero. The options come back as a fourth."""
+    short = {"step_max": cap_of(d) / 10} if d.analysis[0] == "tran" else {}
+    best = (None, [], "", "")
+    for options in CAREFUL:
+        for solver in ("klu", "") if d.analysis[0] != "noise" else ("",):
+            done = (*ngspice(d, stem, seconds=1500, options=options, solver=solver, **short), f"{options} {solver}".strip())
+            if whole(d, done[1]):
+                return done
+            best = max(best, done, key=lambda run: len(run[1]))
+            if done[0] is None:
+                return best
+    return best
 
 
 def fine():
@@ -183,12 +209,15 @@ def fine():
             if os.path.exists(stem + ".json"):
                 continue
             try:
-                spent, rows, log = careful(d, stem)
+                spent, rows, log, how = careful(d, stem)
             except deck.Unsupported as error:
                 continue
             with open(stem + ".json", "w") as file:
-                json.dump({"seconds": spent, "rows": rows, "said": "" if rows else log[-600:]}, file)
-            print(f"{name}.{word}: {spent} s, {len(rows)} rows", flush=True)
+                json.dump({"seconds": spent, "rows": rows, "options": how, "whole": whole(d, rows), "said": "" if rows else log[-600:]}, file)
+            for end in (".cir", ".data"):
+                if os.path.exists(stem + end):
+                    os.remove(stem + end)
+            print(f"{name}.{word}: {spent} s, {len(rows)} rows, whole {whole(d, rows)}, {how}", flush=True)
 
 
 def core(text, stem, workers, repeats, pins=()):
@@ -199,8 +228,9 @@ def core(text, stem, workers, repeats, pins=()):
         file.write(text)
     if os.path.exists(answers):
         os.remove(answers)
+    os.sched_setaffinity(0, cores(workers))
     try:
-        done = subprocess.run(["taskset", "-c", cpus(workers), program, stem + ".txt", answers, f"workers={workers}", f"repeats={repeats}", *pins], capture_output=True, text=True, timeout=LIMIT)
+        done = subprocess.run([program, stem + ".txt", answers, f"workers={workers}", f"repeats={repeats}", *pins], capture_output=True, text=True, timeout=LIMIT)
     except subprocess.TimeoutExpired:
         return {"status": f"over {LIMIT} s", "rows": []}
     finally:
@@ -213,25 +243,26 @@ def core(text, stem, workers, repeats, pins=()):
     return out
 
 
-def cpus(count):
-    first = int(os.environ.get("CPUS", "0-3").split("-")[0])
-    return str(first) if count == 1 else f"{first}-{first + count - 1}"
+def cores(count):
+    """The first `count` of the cores `timed.sh` gave."""
+    first = int(os.environ["CPUS"].split("-")[0])
+    return set(range(first, first + count))
 
 
-def apart(d, rows, truth, watch):
+def apart(kind, rows, truth):
     """How far `rows` are from the careful run: the most and the root mean square, over each node's own swing, the worst node's.
     A transient is read at 400 even times on the line between points; a sweep and an operating point row by row."""
     if not rows or not truth or len(rows[0]) != len(truth[0]):
         return None
     worst = [0.0, 0.0]
     columns, fine_columns = list(zip(*rows)), list(zip(*truth))
-    times = [truth[0][0] + (truth[-1][0] - truth[0][0]) * (k + 0.5) / 400 for k in range(400)] if d.analysis[0] == "tran" else None
+    times = [truth[0][0] + (truth[-1][0] - truth[0][0]) * (k + 0.5) / 400 for k in range(400)] if kind == "tran" else None
     if times is None and len(rows) != len(truth):
         return None
     for k in range(1, len(columns)):
         a, b = (at(columns, k, times), at(fine_columns, k, times)) if times else (columns[k], fine_columns[k])
-        swing = max(max(fine_columns[k]) - min(fine_columns[k]), 1e-3 if d.analysis[0] != "noise" else max(fine_columns[k]))
-        if d.analysis[0] == "op":
+        swing = max(max(fine_columns[k]) - min(fine_columns[k]), 1e-3 if kind != "noise" else max(fine_columns[k]))
+        if kind == "op":
             swing = 1.0  # volts
         off = [abs(x - y) / swing for x, y in zip(a, b)]
         worst = [max(worst[0], max(off)), max(worst[1], math.sqrt(sum(v * v for v in off) / len(off)))]
@@ -263,13 +294,13 @@ def rows_of_core(d, out):
     return [[row[0]] + [row[parts * k + p] for k in places for p in range(parts)] for row in out["rows"]]
 
 
-def once(name, word, d, folder):
+def once(name, word, d):
     stem = os.path.join("/dev/shm", f"coverage.{name}.{word}")
     record = {"transistors": d.transistors(), "nodes": len(d.nodes), "ngspice": {}, "core": {}, "stood in": []}
     for tag, solver, binary, threads in (("Sparse", "", "ng", 0), ("KLU", "klu", "ng", 0), ("Sparse, 4", "", "ng-omp", 4), ("KLU, 4", "klu", "ng-omp", 4)):
         taken = [r["seconds"] for r in record["ngspice"].values() if r["seconds"]]
         try:
-            os.sched_setaffinity(0, eval(f"set(range({cpus(4).replace('-', ',')}+1))") if threads else {int(cpus(1))})
+            os.sched_setaffinity(0, cores(threads or 1))
             runs, spent = [], 1.0
             for _ in range(3):
                 spent, rows, log = ngspice(d, stem, binary=binary, solver=solver, threads=threads, seconds=LIMIT)
@@ -280,8 +311,7 @@ def once(name, word, d, folder):
             record["ngspice"] = {"refused": {"seconds": None, "said": str(error)}}
             break
         said = [line.strip() for line in log.splitlines() if re.search(r"error|too small|no convergence|aborted|stopped", line, re.I)]
-        record["ngspice"][tag] = {"seconds": min(runs) if None not in runs else None, "steps": steps_of(log), "said": "; ".join(said)[:200], "error": apart(d, rows, truth_of(name, word), d.watch) if tag in ("Sparse", "KLU") else None}
-    os.sched_setaffinity(0, range(os.cpu_count()))
+        record["ngspice"][tag] = {"seconds": min(runs) if None not in runs else None, "steps": steps_of(log), "said": "; ".join(said)[:200], "whole": whole(d, rows), "rows": rows if tag == "Sparse" else []}
     try:
         text = d.core_text()
         if d.analysis[0] != "op" and d.analysis[0] != "tran" or len(d.watch) > 64:
@@ -294,7 +324,7 @@ def once(name, word, d, folder):
                 out = core(text, stem, workers, 5, pins)
             rows = rows_of_core(d, out)
             record["core"][str(workers)] = {"status": out["status"], "seconds": (min(out["run_ns"]) + out["build_ns"]) / 1e9 if "run_ns" in out else None, "steps": out.get("steps"), "unknowns": out.get("unknowns"),
-                                            "krylov": out.get("krylov"), "continuation": out.get("continuation"), "evaluations": out.get("evaluations"), "plan": out.get("plan"), "error": apart(d, rows, truth_of(name, word), d.watch)}
+                                            "krylov": out.get("krylov"), "continuation": out.get("continuation"), "evaluations": out.get("evaluations"), "plan": out.get("plan"), "rows": rows}
             if out["status"].startswith("over"):
                 break
     except deck.Unsupported as error:
@@ -321,12 +351,54 @@ def timed():
             if time.time() - began > 300:
                 print("more to do", flush=True)
                 return
-            record = once(name, word, d, folder)
+            record = once(name, word, d)
+            waves = {side: {tag: r.pop("rows", []) for tag, r in record[side].items()} for side in ("ngspice", "core")}
+            with gzip.open(path[:-4] + "waves.gz", "wt", compresslevel=1) as file:
+                json.dump(waves, file)
             with open(path, "w") as file:
                 json.dump(record, file, indent=1)
-            fast = lambda side: min((r["seconds"] for r in side.values() if r["seconds"]), default=None)
+            fast = lambda side: (least(side) or ("", {"seconds": None}))[1]["seconds"]
             print(f"{name}.{word}: ngspice {fast(record['ngspice'])}, core {fast(record['core'])} ({record['core'].get('1', {}).get('status')})", flush=True)
     print("all done", flush=True)
+
+
+def least(side, tags=None):
+    """(tag, record) of the fastest whole run among `tags`, or None."""
+    ran = [(tag, r) for tag, r in side.items() if (tags is None or tag in tags) and r["seconds"] and r.get("whole", True)]
+    return min(ran, key=lambda pair: pair[1]["seconds"], default=None)
+
+
+def paths(r):
+    """What ran, from the driver's own report."""
+    plan = {line.split()[0]: line.split()[1] for line in r.get("plan") or []}
+    out = [f"{e['instances']} {e['model']} {e['path']}" for e in r.get("evaluations") or []]
+    out += [plan[k] for k in ("integrator", "bypass", "linear", "ordering") if plan.get(k) not in (None, "none", "trapezoid_gear2", "sparse_lu", "minimum_degree")]
+    out += [w for w in (r.get("krylov") or "").split() if w.startswith("held") and not w.endswith("=0")]
+    out += ["ladder: " + " ".join(w for w in line.split() if not w.endswith("=0")) for line in r.get("continuation") or [] if not line.startswith("plain")]
+    return "; ".join(out)
+
+
+def table():
+    """research/coverage/table.tsv from $COVERAGE/results: a row an analysis, seconds and errors to three digits."""
+    show = lambda v, digits=3: "" if v is None else f"{v:.{digits}g}"
+    out = ["circuit\tanalysis\tset\theld out\ttransistors\tunknowns\tngspice 1\tby\tngspice 4\tby\tcore 1\tcore 4\tgain 1\tgain 4\tngspice steps\tcore steps\tngspice error\tcore error\tran\tsaid\tstood in"]
+    for c in CIRCUITS:
+        for path in sorted(glob.glob(os.path.join(ROOT, "results", c["name"] + ".*.json"))):
+            r, word = json.load(open(path)), os.path.basename(path).split(".")[1]
+            waves, truth = json.load(gzip.open(path[:-4] + "waves.gz", "rt")), truth_of(c["name"], word)
+            one, four = least(r["ngspice"], ("Sparse", "KLU")), least(r["ngspice"])
+            core = {k: v for k, v in r["core"].items() if v["status"] == "complete"}
+            mine, wide = core.get("1"), least(core)
+            first = r["core"]["1"]
+            said = [] if mine else ["core: " + first["status"]]
+            said += [] if one else ["ngspice: " + (next((v["said"] for v in r["ngspice"].values() if v["said"]), "") or "stops")]
+            gain = lambda theirs, ours: show(theirs[1]["seconds"] / ours["seconds"]) if theirs and ours else ""
+            error = lambda e: show(e[1], 2) if e else ""
+            out.append("\t".join(map(str, (c["name"], word, c["set"], c["held out"], r["transistors"], first.get("unknowns") or "", show(one and one[1]["seconds"]), one[0] if one else "", show(four and four[1]["seconds"]),
+                       four[0] if four else "", show(mine and mine["seconds"]), show(wide and wide[1]["seconds"]), gain(one, mine), gain(four, wide and wide[1]), one[1]["steps"][0] or "" if one else "", (first.get("steps") or {}).get("accepted") or "",
+                       error(apart(word, waves["ngspice"].get("Sparse"), truth)), error(apart(word, waves["core"]["1"], truth)), paths(first), "; ".join(said), "; ".join(r["stood in"])))))
+    with open(os.path.join(HERE, "table.tsv"), "w") as file:
+        file.write("\n".join(out) + "\n")
 
 
 def working():
@@ -363,4 +435,4 @@ def write():
 
 
 if __name__ == "__main__":
-    {"tags": tags, "decks": write, "reader": reader, "working": working, "fine": fine, "time": timed}[sys.argv[1]]()
+    {"tags": tags, "decks": write, "reader": reader, "working": working, "fine": fine, "time": timed, "table": table}[sys.argv[1]]()

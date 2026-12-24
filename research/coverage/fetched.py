@@ -12,7 +12,7 @@ LEVELS = {1: "mos1", 2: "mos2", 3: "mos3"}
 # The state `off` picks for a latch, which the core has no word for: ngspice's own operating point of the original.
 STATE = {"todd3": [("3", 5.0), ("4", 0.0), ("5", 0.0)]}
 # Parameters of a card that ngspice reads and that are no number of the model's equations.
-NOT_EQUATIONS = {"level", "tnom", "acm", "capop", "lref", "wref"}
+NOT_EQUATIONS = {"level", "tnom", "utra", "acm", "capop", "lref", "wref"}
 
 
 def number(text):

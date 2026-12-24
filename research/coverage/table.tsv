@@ -1,0 +1,15 @@
+circuit	analysis	set	held out	transistors	unknowns	ngspice 1	by	ngspice 4	by	core 1	core 4	gain 1	gain 4	ngspice steps	core steps	ngspice error	core error	ran	said	stood in
+dc_sweep_64	dc	have		100	54	0.0206	Sparse	0.00827	Sparse, 4	0.00291	0.00119	7.08	6.96					100 bsim4va kernel; independent_sets; ladder: null		
+ac_cs_1001	ac	have		1	5	0.00133	Sparse	0.00133	Sparse	0.000266	0.000232	4.99	5.71					1 bsim4va kernel; ladder: null		
+rlc	tran	have		0	5	0.000382	Sparse	0.000364	Sparse, 4	0.000203	0.000203	1.88	1.79	123	124			1 lrs hand_written; ladder: null		
+line_driver	tran	user	holdout	10		0.0557	Sparse	0.0409	Sparse, 4					3632		0.00061			core: no way in: a transmission line: no model of one builds	
+lna_sige	ac	user		2	38	0.000674	Sparse	0.000654	Sparse, 4	0.000437	0.000314	1.54	2.09			1.5e-10	9.9e-07	3 lrs hand_written; 2 vbic13_4t vera; ladder: null		
+lna_sige	noise	user		2	38	0.00098	Sparse	0.00098	Sparse	0.000325	0.000314	3.01	3.12			2.5e-10	1.6	3 lrs hand_written; 2 vbic13_4t vera; ladder: null		
+lna_sige	op	user		2	38	0.000145	Sparse	0.000145	Sparse	0.000185	0.000185	0.783	0.783			0	0	3 lrs hand_written; 2 vbic13_4t vera		
+jfet_preamp	ac	user		2	16	0.000401	Sparse	0.000401	Sparse	0.000187	0.000159	2.15	2.52			2.5e-09	2.5e-09	2 jfet vera; ladder: null		
+jfet_preamp	noise	user		2	16	0.000742	Sparse	0.000742	Sparse	0.000134	0.000134	5.53	5.53			1.1e-09	7.7e-05	2 jfet vera; ladder: null		
+jfet_preamp	op	user		2	16	8.73e-05	Sparse	8.73e-05	Sparse	9.57e-05	9.57e-05	0.912	0.912			1.4e-08	1.4e-08	2 jfet vera		
+jfet_preamp	tran	user		2	16	0.00648	Sparse	0.00648	Sparse	0.0064	0.00639	1.01	1.01	2008	2007	0.00012	0.00012	2 jfet vera; ladder: null		
+schmitt_sweep	dc	built		2	13	0.00143	KLU	0.00139	Sparse, 4	0.00666	0.00283	0.215	0.493			4.2e-06	5.5e+04	2 gummel_poon vera; ladder: null		
+schmitt_sweep	down	built		2	13	0.00156	Sparse	0.00149	Sparse, 4	0.00619	0.00242	0.252	0.613			3.8e-06	0.32	2 gummel_poon vera; ladder: null		
+nand	tran	user		25	19	0.0344	Sparse	0.0344	Sparse					1029	1082	0.0014	20	25 mos2 vera; ladder: null	core: failed	mos2 mj=1.067 (out of the core's range) made 0.99 in both

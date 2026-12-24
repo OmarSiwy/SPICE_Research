@@ -35,6 +35,10 @@ KINDS = {
 }
 
 
+# What the core's file calls a parameter that ngspice's card calls otherwise.
+NAMES = {"gummel_poon": {"vje": "pe", "vjc": "pc", "vjs": "ps"}, "jfet": {"type": "jtype"}, "vdmos": {"type": "ty"}, "diode": {"mj": "m"}}
+# What the core's files take of a parameter for which ngspice takes more: the value brought inside, for both programs.
+INSIDE = {"mos2": {"mj": (0.0, 0.99), "ld": (0.0, 1.0)}, "mos3": {"fc": (1e-6, 1.0)}}
 # `unmapped` of build/models.zig, and HICUM L2, which is not on that list and does not compile (evaluate.zig, a comptime branch quota).
 NOT_BUILT = {"bsimcmg", "asmhemt", "hicumL2_va"}
 
@@ -97,6 +101,14 @@ class Deck:
 
     # ---- the core ----
 
+    def bring_inside(self):
+        for kind, parameters in self.models.values():
+            for name, (low, high) in INSIDE.get(kind, {}).items():
+                value = parameters.get(name, low)
+                if not low <= value <= high:
+                    parameters[name] = min(max(value, low), high)
+                    self.stand_in(f"{kind} {name}={value:g} (out of the core's range) made {parameters[name]:g} in both")
+
     def core_text(self, step_max=0):
         coils = {values[1]: (nodes, values[0]) for kind, nodes, values in self.items if kind == "l" and values[1]}
         wound = {}
@@ -144,7 +156,8 @@ class Deck:
                     lines.append(source(extra[-1], "0", values[1]))
                     x("vccs", {"gain": 1.0}, {}, 1, [*nodes, extra[-1], "0"])
             elif kind in "rc":
-                lines.append(f"{kind} {nodes[0]} {nodes[1]} {num(values[0])}")
+                if nodes[0] != nodes[1]:  # one with both ends on a node says nothing, and the core asserts there is none
+                    lines.append(f"{kind} {nodes[0]} {nodes[1]} {num(values[0])}")
             elif kind == "l":
                 if values[1] not in wound:
                     lines.append(f"l {nodes[0]} {nodes[1]} {num(values[0])}")
@@ -169,7 +182,12 @@ class Deck:
                 core_kind, parameters = self.models[values[0]]
                 if core_kind in NOT_BUILT:
                     raise Unsupported(f"{core_kind}: the model does not build into the core")
-                x(core_kind, parameters, values[1], values[2], nodes)
+                if "delvto" in parameters:
+                    self.stand_in("delvto (the core's range is 0 to 1) added to vth0 for the core")
+                    parameters = dict(parameters)
+                    parameters["vth0"] += parameters.pop("delvto")
+                names = NAMES.get(core_kind, {})
+                x(core_kind, {names.get(k, k): v for k, v in parameters.items()}, values[1], values[2], nodes)
             elif kind == "toggle":
                 lines.append(f"toggle {nodes[0]} {nodes[1]}")
             elif kind in ("line", "switch"):
@@ -273,14 +291,16 @@ def of(description, title):
         d.node(n)
     d.bsim4("nch", "nch")
     d.bsim4("pch", "pch")
-    for name, plus, minus, (kind, values), _ in description.sources:
-        d.v(name, plus, minus, ("dc", values) if kind == "dc" else ("pulse", *values))
+    for name, plus, minus, (kind, values), amplitude in description.sources:
+        d.v(name, plus, minus, ("dc", values) if kind == "dc" else ("pulse", *values), amplitude)
+    for a, b, henries in description.inductors:
+        d.add("l", (a, b), henries, None)
     for a, b, ohms in description.resistors:
         d.r(a, b, ohms)
     for a, b, farads in description.capacitors:
         d.c(a, b, farads)
     for name, *ends in description.transistors:
-        d.x(compare.card_of(name), *ends, **compare.GEOMETRY[name])
+        d.x(compare.card_of(name), *ends, m=description.multiplier, **compare.GEOMETRY[name])
     d.analysis, d.watch, d.nodesets = tuple(description.analysis), list(description.watch or []), list(description.nodesets)
     return d
 
