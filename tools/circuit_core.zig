@@ -231,14 +231,13 @@ fn simulate(init: std.process.Init, arguments: Arguments, store: []const u8, wri
 fn runJson(pick: *const advise.Option, session: run.Session, report: *const run.Report, ledger: *const probe.Ledger, seconds: f64, writer: *std.Io.Writer) !void {
     const told = &pick.queries[0];
     const one = &(told.forecast orelse return error.Refused);
-    const took = advise.roundsOf(told.extent.?, session.circuit, ledger, .from(0), report.steps[0], report.iterations[0]);
+    const took = advise.roundsOf(told.extent.?, session.circuit, if (told.plan.what.bypass == .budget) &told.planned.features else null, ledger, .from(0), report.steps[0], report.iterations[0]);
     try std.json.Stringify.value(.{
         .status = report.statuses[0],
         .told_seconds = pick.seconds,
         .taken_seconds = seconds,
         .threads = pick.threads,
         .rounds = took,
-        .evaluated = ledger.totals(.from(0), .evaluate).items,
         .devices = forecast.sizeOf(.evaluate, &pick.queries[0].planned.features),
         .unknowns = pick.queries[0].planned.features.unknowns,
         .plan = pick.queries[0].plan.what,

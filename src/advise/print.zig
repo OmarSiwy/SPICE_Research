@@ -238,6 +238,8 @@ fn optionJson(option: *const Option, json: *std.json.Stringify) std.json.Stringi
         try json.write(one.rounds.steps);
         try json.objectField("iterations");
         try json.write(one.rounds.iterations);
+        try json.objectField("awake");
+        try json.write(if (told.plan.what.bypass == .budget) @as(?forecast.Range, one.habits.awake) else null);
         try json.objectField("logged_runs");
         try json.write(one.habits.runs);
         try json.objectField("pace");
