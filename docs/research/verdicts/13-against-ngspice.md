@@ -159,3 +159,13 @@
 - **Evidence.** Round 4 said to do it "before ranking bypass or multirate"; its card's gates hardly switch. Best number: evidence, not speed. [build brief, 6. Open decisions](../sources/lead/circuit-core-build-prompt.md#6-open-decisions-take-the-default-log-it), [r4 oracle, 2. Decks](../sources/r4/oracle/REPORT.md#2-decks). Code: missing.
 
 **2026-12-22, campaign (machine).** Take. Every ranking of ideas that skip work rests on one card family whose gates hardly switch. The kernel for the 45 nm card is built already, so a second card costs two decks: `logic_1k` and `sram_1k` on ptm45hp. Its other kernel shape would also have shown that a kernel without a row in the machine file is priced at nothing. [report](../../../research/campaign/machine/REPORT.md)
+
+### NG-Coverage Circuits of every category against ngspice: TAKEN
+
+**2026-12-24, on becf724b against ngspice 47, Zen 2** ([table](../../../research/coverage/table.tsv), [how it is made](../../../research/coverage/README.md)).
+
+- **What it is.** 10 axes of what a user can bring, 38 pairs of them that send the core down another path, each with the line of `src/` that decides it, and 146 circuits to fill them. 21 are held out and tune nothing.
+- **What it found.** 135 of 162 rows finish in both programs. With BSIM4: 79 rows, ngspice's time over ours 5.2 in the middle on one core, none lost. Without it: 56 rows, 0.94, 31 lost. Gummel-Poon 0.67, level 1 0.62, level 2 0.74, level 3 0.82. 15 rows were wrong and said `complete`, 10 stop where ngspice finishes, 10 are refused.
+- **Reasoning.** The models that lose have no kernel and are evaluated by the general path; the wrong rows were mostly defaults of model files (a bipolar's `areab`, a level 2 transistor's `nrd`) and sweeps over a hysteresis, not the solver.
+- **What it assumed.** That a careful ngspice run is the truth. It is not for bipolars of an area over 1 (47 multiplies the base-collector current by the area twice), nor for a circuit whose latches start undecided: two PLLs looked 25 times worse than ngspice until their decks gave each latch a side.
+- **What would improve or reopen it.** A new engine: the table is dated and names its commit, and only the core's side has to run again.

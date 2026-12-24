@@ -295,6 +295,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### bott-1 Chunks sized by cost: TAKEN
 
+**2026-12-24, re-sized on bare metal (Ryzen 9 3950X; DECISIONS KR9).** All production batches now go as one run, a piece a worker. At four workers about 100 transistors take 0.56 of the time and 1,000 without replay 0.46; one worker is unchanged. It missed two numbers of its line, 0.459 for 0.45 and `mesh_600` 0.704 for 0.65. A piece is worth its meeting from 24 outputs of a whole vector on, so two workers share from three vectors of BSIM4 on: arithmetic had said 48 outputs, and the clock said less. What stands below is the form before.
+
 - **What it is.** 8,192 over the outputs per element, 57 for BSIM4.
 - **Reasoning.** BSIM4 batches under 4,096 elements never split.
 - **What it assumed.** 1 us an evaluation. At 76 ns a chunk of 57 is 4 us, five barriers.
