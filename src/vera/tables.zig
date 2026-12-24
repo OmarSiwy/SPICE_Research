@@ -184,18 +184,28 @@ fn chargeSites(comptime V: type) []const u64 {
 
 /// The names of the fields VerA remembers across accepted points, when it
 /// declares `updateState`: each field of `Instance` the host does not
-/// write, then each field of `State` as `staged__<name>`.
+/// write, then each field of `State` as `staged__<name>`. Not a timer's next
+/// firing, start and period: they answer `pendingBreakpoint` alone, which the
+/// core never asks (its corners are `waveform.breakpoints`), and a source of
+/// 68 timers would carry 408 values.
 fn remembered(comptime V: type) []const []const u8 {
-    @setEvalBranchQuota(100_000);
+    @setEvalBranchQuota(1_000_000);
     var list: []const []const u8 = &.{};
     if (!@hasDecl(V, "updateState")) return list;
     for (@typeInfo(V.Instance).@"struct".field_names) |field| {
         for (host_fields) |host| {
             if (std.mem.eql(u8, host, field)) break;
-        } else list = list ++ .{field};
+        } else if (!ofTimer(field)) list = list ++ .{field};
     }
-    for (@typeInfo(V.State).@"struct".field_names) |field| list = list ++ .{"staged__" ++ field};
+    for (@typeInfo(V.State).@"struct".field_names) |field| {
+        if (!ofTimer(field)) list = list ++ .{"staged__" ++ field};
+    }
     return list;
+}
+
+/// Whether VerA made `field` for an `@(timer())`, by the name it gives them.
+fn ofTimer(comptime field: []const u8) bool {
+    return std.mem.find(u8, field, "__analog_op__timer__") != null;
 }
 
 /// VerA's default of each field of `field_names`, as `f64`s: an `Instance`
