@@ -202,7 +202,8 @@ WORTH = {"pass": 2, "refused": 1, "failed": 1, "unjudged": 1, "wrong": 0, "crash
 # Decks where ngspice is the one that is off, and why (docs/DECISIONS.md M13): their verdict stays `wrong` and says so.
 SLOPE = "ngspice's AC leaves out the base resistance's own slope; ours is the slope of its DC curve"
 OURS = {"regression/bjt_rbb_irb_ac.sp": SLOPE, "regression/bjt_rbb_rbm_ac.sp": SLOPE, "regression/bjt_card_tempco.sp": SLOPE,
-        "noise/device_vbic_noise_scale.sp": "ngspice's total at 25 points a decade; at 1,000 it is ours", "noise/device_bsim4_noise.sp": "ngspice's total at 3 points a decade; at 1,000 it is ours"}
+        "noise/device_vbic_noise_scale.sp": "ngspice's total at 25 points a decade; at 1,000 it is ours", "noise/device_bsim4_noise.sp": "ngspice's total at 3 points a decade; at 1,000 it is ours",
+        "noise/behavioural_resistor_noiseless.sp": "ngspice's rule, that a resistor whose value names a voltage makes no noise; ours has a resistor's (docs/DECISIONS.md NL15)"}
 
 
 def main():

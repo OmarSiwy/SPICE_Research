@@ -20,7 +20,7 @@ refused	sky130_fd_pr__pfet_01v8	pfet_vth	continuous/models_fet.spice:31460: refu
 refused	sky130_fd_pr__pfet_01v8_hvt	pfet_vth	continuous/models_fet.spice:21820: refused: bsim4va refuses this element's card: OutOfRange, binunit=2e0
 refused	sky130_fd_pr__pfet_01v8_lvt	pfet_vth	continuous/models_fet.spice:27246: refused: bsim4va refuses this element's card: OutOfRange, binunit=2e0
 refused	sky130_fd_pr__pfet_01v8_mvt	pfet_vth	sky130_fd_pr__pfet_01v8_mvt.pm3.spice:35: refused: bsim4va refuses this element's card: OutOfRange, binunit=2e0
-refused	sky130_fd_pr__pfet_20v0	pfet_vth	continuous/models_fet.spice:21145: refused: a value that follows a voltage or a current of the circuit is not built
+refused	sky130_fd_pr__pfet_20v0	pfet_vth	continuous/models_fet.spice:21137: refused: bsim4va refuses this element's card: OutOfRange, binunit=2e0
 refused	sky130_fd_pr__pfet_g5v0d10v5	pfet_vth	continuous/models_fet.spice:36922: refused: bsim4va refuses this element's card: OutOfRange, binunit=2e0
 refused	sky130_fd_pr__pfet_g5v0d16v0	pfet_vth	continuous/models_fet.spice:20916: refused: bsim4va refuses this element's card: OutOfRange, binunit=2e0
 same	sky130_fd_pr__diode_pd2nw_05v5	diode_vth
@@ -59,12 +59,12 @@ same	sky130_fd_pr__res_high_po_0p69	resval_test
 same	sky130_fd_pr__res_high_po_1p41	resval_test
 same	sky130_fd_pr__res_high_po_2p85	resval_test
 same	sky130_fd_pr__res_high_po_5p73	resval_test
-refused	sky130_fd_pr__res_xhigh_po	resval_test	continuous/models_resistors.spice:191: refused: a value that follows a voltage or a current of the circuit is not built
-refused	sky130_fd_pr__res_xhigh_po_0p35	resval_test	continuous/models_resistors.spice:191: refused: a value that follows a voltage or a current of the circuit is not built
-refused	sky130_fd_pr__res_xhigh_po_0p69	resval_test	continuous/models_resistors.spice:191: refused: a value that follows a voltage or a current of the circuit is not built
-refused	sky130_fd_pr__res_xhigh_po_1p41	resval_test	continuous/models_resistors.spice:191: refused: a value that follows a voltage or a current of the circuit is not built
-refused	sky130_fd_pr__res_xhigh_po_2p85	resval_test	continuous/models_resistors.spice:191: refused: a value that follows a voltage or a current of the circuit is not built
-refused	sky130_fd_pr__res_xhigh_po_5p73	resval_test	continuous/models_resistors.spice:191: refused: a value that follows a voltage or a current of the circuit is not built
+refused	sky130_fd_pr__res_xhigh_po	resval_test	continuous/models_resistors.spice:192: refused: a value that follows a voltage or a current of the circuit is not built
+refused	sky130_fd_pr__res_xhigh_po_0p35	resval_test	continuous/models_resistors.spice:192: refused: a value that follows a voltage or a current of the circuit is not built
+refused	sky130_fd_pr__res_xhigh_po_0p69	resval_test	continuous/models_resistors.spice:192: refused: a value that follows a voltage or a current of the circuit is not built
+refused	sky130_fd_pr__res_xhigh_po_1p41	resval_test	continuous/models_resistors.spice:192: refused: a value that follows a voltage or a current of the circuit is not built
+refused	sky130_fd_pr__res_xhigh_po_2p85	resval_test	continuous/models_resistors.spice:192: refused: a value that follows a voltage or a current of the circuit is not built
+refused	sky130_fd_pr__res_xhigh_po_5p73	resval_test	continuous/models_resistors.spice:192: refused: a value that follows a voltage or a current of the circuit is not built
 same	sky130_fd_pr__special_nfet_latch	nfet_vth
 same	sky130_fd_pr__special_nfet_pass	nfet_vth
 same	sky130_fd_pr__special_nfet_pass_flash	nfet_vth

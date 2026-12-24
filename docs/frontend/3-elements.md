@@ -25,13 +25,17 @@ The first letter of a name chooses the element. `[x]` may be left out. `key=valu
 ## R, C, L
 
 ```text
-r1 a b 1k [tc1=0.001 tc2=1e-6] [m=2] [scale=1] [dtemp=0] [temp=27]
+r1 a b 1k [tc1=0.001 tc2=1e-6] [m=2] [scale=1] [dtemp=0] [temp=27] [noisy=1]
 r2 a b mymodel w=1u l=10u
 c1 a b 1p
 l1 a b 1n
 ```
 
 The value at temperature T is `value * (1 + tc1 (T - 27) + tc2 (T - 27)^2)`. `m=2` is two of them side by side. With a `.model` of type `r`, a resistance comes from a sheet resistance and a size: `rsh * l / w`. A capacitor does the same with `cj` and `cjsw`.
+
+`noisy=0` gives a resistor that makes no thermal noise: a load you want left out of a `.noise`.
+
+A value may not follow a voltage or a current yet: `r='100+v(a,b)'` is refused. Where the voltage stands only in products with a zero it is gone and the value is a number, as in the resistors of GlobalFoundries' 180 nm kit, `r='r0*(1+k1*v(a,b))'` with `k1=0`. A `.step` that gives `k1` another value is refused.
 
 A coil's current is an answer you can ask for: `i(l1)`. A resistor's is not; divide its voltage, or put a 0 V source in series.
 
