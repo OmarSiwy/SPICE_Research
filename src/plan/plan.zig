@@ -98,10 +98,8 @@ pub const Combination = struct {
 pub const Placement = struct {
     unknowns: Unknowns = .whole,
     ordering: Ordering,
-    /// Where device evaluation runs. For a lane batch this is where the whole batch runs.
+    /// Where the query runs. A card only by a pin, which this build refuses to run.
     evaluate: exec.Backend,
-    /// Where the sparse factor and its solves run.
-    factor: exec.Backend,
     solve_form: SolveForm,
     /// The float type of a preconditioner's factor; `.double` when the linear solver has none.
     preconditioner: core.precision.Precision,
@@ -122,9 +120,6 @@ pub const Placement = struct {
     /// move within the acceptance test, and by this number alone, never by
     /// the threads free when it runs.
     window: u32,
-    /// The card of the machine file that `evaluate` and `factor` name, as an
-    /// index into `Machine.cards`; null when both are the CPU.
-    card: ?u8,
 };
 
 /// One choice of a plan: a field of `Combination` or of `Placement`, by the
@@ -142,7 +137,6 @@ pub const Field = enum(u8) {
     unknowns,
     ordering,
     evaluate,
-    factor,
     solve_form,
     preconditioner,
     lane_width,
@@ -178,12 +172,8 @@ pub const Reason = enum(u8) {
     replay_not_judged,
     /// The circuit is hinted linear, where few harmonics carry the response.
     hint_linear,
-    /// The machine file lists no card.
-    no_card,
-    /// A row the price needs is missing from the machine file, or the problem lies outside the rows' range.
-    rows_absent,
-    /// A lane batch goes whole to one side.
-    whole_batch,
+    /// This build runs nothing on a graphics card, whatever the machine has.
+    card_not_built,
     /// The scaled condition number keeps a single-precision preconditioner's error below one.
     condition_guard,
     /// Each point of a sweep starts from the one before it, as ngspice's sweep does.
@@ -219,9 +209,7 @@ pub const Reason = enum(u8) {
             .ngspice_point_asked => "a query asks for ngspice's own point, which replay does not publish",
             .replay_not_judged => "replay was not judged with the method, grid, crossings, window or model state here",
             .hint_linear => "the circuit is hinted linear",
-            .no_card => "the machine file lists no card",
-            .rows_absent => "the machine file has no rows that price this",
-            .whole_batch => "a lane batch goes whole to one side",
+            .card_not_built => "this build runs nothing on a graphics card",
             .condition_guard => "the scaled condition number admits single precision",
             .previous_point => "each point starts from the one before, as ngspice's sweep",
             .rows_alike => "the thin factor's rows repeat enough to run in lanes",
@@ -275,7 +263,6 @@ pub const Overrides = struct {
     unknowns: ?Unknowns = null,
     ordering: ?Ordering = null,
     evaluate: ?exec.Backend = null,
-    factor: ?exec.Backend = null,
     solve_form: ?SolveForm = null,
     preconditioner: ?core.precision.Precision = null,
     /// Pins the models' width too, unless `model_width` pins that.
@@ -340,10 +327,7 @@ pub const Plan = struct {
             const name = @tagName(field);
             const value = if (@hasField(Combination, name)) @field(plan.what, name) else @field(plan.where, name);
             try writer.print("{s:<15}", .{name});
-            var column = try printValue(writer, value);
-            if (field == .evaluate or field == .factor) if (plan.where.card) |card| if (value != .cpu) {
-                column += try printCounted(writer, " card {d}", .{card});
-            };
+            const column = try printValue(writer, value);
             try writer.splatByteAll(' ', value_width -| column);
             try writer.print(" {s:<10} {s}\n", .{ @tagName(plan.classOf(field)), plan.reasonOf(field).text() });
         }
@@ -372,7 +356,7 @@ comptime {
         assert(@hasField(Combination, @tagName(field)) != @hasField(Placement, @tagName(field)));
         assert(@hasField(Overrides, @tagName(field)));
     }
-    assert(@typeInfo(Combination).@"struct".field_names.len + @typeInfo(Placement).@"struct".field_names.len == field_count + 1);
+    assert(@typeInfo(Combination).@"struct".field_names.len + @typeInfo(Placement).@"struct".field_names.len == field_count);
     assert(@typeInfo(Overrides).@"struct".field_names.len == field_count);
 }
 
@@ -413,8 +397,7 @@ test "Plan.print writes one line per choice and one per priced region" {
         \\sweep          none                         exact      the reference path
         \\unknowns       whole                        exact      the reference path
         \\ordering       minimum_degree               exact      the reference path
-        \\evaluate       cuda card 0                  exact      pinned by the caller
-        \\factor         cuda card 0                  exact      pinned by the caller
+        \\evaluate       cuda                         exact      pinned by the caller
         \\solve_form     replay                       exact      the reference path
         \\preconditioner double                       exact      the reference path
         \\lane_width     w4                           exact      the reference path
@@ -425,7 +408,7 @@ test "Plan.print writes one line per choice and one per priced region" {
         \\estimate factor           1.250 ms
         \\
     , text.written());
-    try std.testing.expectEqual(Reason.pinned, plan.reasonOf(.factor));
+    try std.testing.expectEqual(Reason.pinned, plan.reasonOf(.evaluate));
     try std.testing.expectEqual(@as(?f64, null), plan.estimate(.solve));
 }
 
@@ -486,14 +469,12 @@ fn samplePlan() Plan {
         .where = .{
             .ordering = .minimum_degree,
             .evaluate = .cuda,
-            .factor = .cuda,
             .solve_form = .replay,
             .preconditioner = .double,
             .lane_width = .w4,
             .model_width = .w8,
             .threads = 8,
             .window = 1,
-            .card = 0,
         },
         .evaluate_basis = .measured,
         .classes = @splat(.exact),
@@ -501,7 +482,6 @@ fn samplePlan() Plan {
         .estimate_nanoseconds = @splat(null),
     };
     plan.reasons[@backingInt(Field.evaluate)] = .pinned;
-    plan.reasons[@backingInt(Field.factor)] = .pinned;
     plan.reasons[@backingInt(Field.steady)] = .not_applicable;
     plan.estimate_nanoseconds[@backingInt(probe.Region.evaluate)] = 2.5e9;
     plan.estimate_nanoseconds[@backingInt(probe.Region.factor)] = 1_250_000;

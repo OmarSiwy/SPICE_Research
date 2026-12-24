@@ -5,7 +5,7 @@
 //! give the same forecast. The set-up is not in it: a caller that has
 //! planned the query has just timed it.
 //! Cites: docs/DECISIONS.md FC1 to FC6, FC10; `plan.cost` (the prices of the
-//! models, the pairs and the cards).
+//! models and the pairs).
 //!
 //! Contents:
 //! - `pub const Asked = struct`: everything a forecast reads.
@@ -248,11 +248,10 @@ fn underOrdering(asked: Asked) Features {
 }
 
 /// The device evaluation: on the host the bare pass of the machine file
-/// times what a run of this kind makes of it; no row prices a card's.
+/// times what a run of this kind makes of it.
 fn evaluationOf(asked: Asked) ?Price {
     const features = asked.features;
     if (features.models.len == 0) return .{ .nanoseconds = 0, .basis = .measured };
-    if (asked.plan.where.evaluate != .cpu) return null;
     const bare = plan.cost.hostEvaluate(&asked.machine.host, features, 1);
     const ratio = asked.stages.evaluationRatio(asked.extent, asked.threads, stages_file.sizeOf(.evaluate, features)) orelse return null;
     return .{ .nanoseconds = bare * 1e3 * ratio, .basis = basisOf(plan.cost.evaluateBasis(&asked.machine.host, features)) };
@@ -278,7 +277,6 @@ const features_fixture: Features = .{
     .factor_nonzeros = 300,
     .newton_iterations = 300,
     .factor_pairs = 1_000,
-    .critical_path_depth = 10,
     .widest_front = 4,
     .models = &.{.{ .kernel = "device", .instances = 100, .outputs = 8 }},
 };
@@ -335,7 +333,7 @@ test "the factor priced is the one the plan's ordering and solver make" {
     // nested dissection it has 300 entries and 400 pairs, 3.4 us. The torn solver factors no pairs, 3 us, and its
     // solve of 2 us makes 2 x 5 + 4 = 14 passes over 300 entries at 1 ns more, 6.2 us.
     var features = features_fixture;
-    features.dissected = .{ .nonzeros = 300, .pairs = 400, .depth = 5, .widest_front = 4, .wide_front_share = 0 };
+    features.dissected = .{ .nonzeros = 300, .pairs = 400, .widest_front = 4, .wide_front_share = 0 };
     features.krylov_iterations = 5;
     var placed = try plan.place(&machine_fixture, &features_fixture, .{}, .{});
     var asked = askedOf(&placed);

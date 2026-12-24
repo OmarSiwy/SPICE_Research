@@ -29,7 +29,6 @@ const small: Features = .{
     .newton_iterations = 3,
     .time_steps = 1_000,
     .factor_pairs = 100_000,
-    .critical_path_depth = 50,
     .widest_front = 20,
 };
 
@@ -44,7 +43,6 @@ const thick: Features = .{
     .time_steps = 1_000,
     .linear_parasitic_share = 0.8,
     .factor_pairs = 146_000_000,
-    .critical_path_depth = 1_103,
     .widest_front = 615,
     .models = &.{.{ .kernel = "bsim4", .instances = 10_000 }},
     .krylov_iterations = 30,
@@ -55,7 +53,7 @@ const thick: Features = .{
 /// shallower chain.
 const thick_dissected: Features = blk: {
     var dissected = thick;
-    dissected.dissected = .{ .nonzeros = 1_300_000, .pairs = 73_000_000, .depth = 450, .widest_front = 640, .wide_front_share = 0.9 };
+    dissected.dissected = .{ .nonzeros = 1_300_000, .pairs = 73_000_000, .widest_front = 640, .wide_front_share = 0.9 };
     break :blk dissected;
 };
 
@@ -194,14 +192,6 @@ test "the ordering follows its counts on the objective that binds, and its count
     const kept = try plan.place(laptop, &level, .{}, .{});
     try testing.expectEqual(plan.Ordering.minimum_degree, kept.where.ordering);
     try testing.expectEqual(plan.Reason.incumbent_counts_lower, kept.reasonOf(.ordering));
-
-    const on_card = try plan.place(&machines.laptop, &level, .{}, .{ .factor = .cuda });
-    try testing.expectEqual(plan.Ordering.nested_dissection, on_card.where.ordering);
-    var deep = thick_dissected;
-    deep.dissected.?.depth = 2_000;
-    const deep_on_card = try plan.place(&machines.laptop, &deep, .{}, .{ .factor = .cuda });
-    try testing.expectEqual(plan.Ordering.minimum_degree, deep_on_card.where.ordering);
-    try testing.expectEqual(plan.Reason.incumbent_counts_lower, deep_on_card.reasonOf(.ordering));
 }
 
 test "rows laid out in lanes order a thin circuit's factor by its analysis, never by the lane count" {
@@ -296,20 +286,17 @@ test "the factor's width and each model's are chosen apart, and a kernel without
     try testing.expectEqual(exec.Width.w1, both_pinned.where.model_width);
 }
 
-test "only a pin places work on a card, and one that has not passed its oracle is tolerance class" {
-    // Oracle: the rule itself. Without a pin the host has the work; a pin to a card whose
-    // kernels were never compared says tolerance, and a reference run refuses it.
+test "only a pin leaves the host, and a card is tolerance class" {
+    // Oracle: the rule itself. The machine file says nothing of a card.
     const sweep = lanesOf(.transient, 8_192);
-    const placed = try plan.place(&machines.laptop_proven, &sweep, .{}, .{});
+    const placed = try plan.place(&machines.laptop, &sweep, .{}, .{});
     try testing.expectEqual(exec.Backend.cpu, placed.where.evaluate);
-    try testing.expectEqual(plan.Reason.rows_absent, placed.reasonOf(.evaluate));
+    try testing.expectEqual(plan.Reason.card_not_built, placed.reasonOf(.evaluate));
     const pinned = try plan.place(&machines.laptop, &sweep, .{}, .{ .evaluate = .cuda });
     try testing.expectEqual(exec.Backend.cuda, pinned.where.evaluate);
     try testing.expectEqual(plan.Class.tolerance, pinned.classOf(.evaluate));
     try testing.expectEqual(plan.Reason.pinned, pinned.reasonOf(.evaluate));
     try expectRefused(.evaluate, error.PinForbidden, &machines.laptop, &sweep, .reference, .{ .evaluate = .cuda });
-    const proven_pin = try plan.place(&machines.laptop_proven, &sweep, .reference, .{ .evaluate = .cuda });
-    try testing.expectEqual(plan.Class.exact, proven_pin.classOf(.evaluate));
 }
 
 test "the reference setting keeps the incumbent with exact levers; the default takes every proven item" {
@@ -376,12 +363,8 @@ test "a pin the plan cannot honour is an error that names its field, never a fal
     var past_dense = thick;
     past_dense.unknowns = 65_536;
     try expectRefused(.linear, error.PinNotApplicable, laptop, &past_dense, .{}, .{ .linear = .dense_lu });
-    try expectRefused(.evaluate, error.PinUnavailable, laptop, &small, .{}, .{ .evaluate = .hip });
-    try expectRefused(.factor, error.PinUnavailable, laptop, &small, .{}, .{ .factor = .hip });
     try expectRefused(.threads, error.PinUnavailable, laptop, &small, .{}, .{ .threads = 0 });
     try expectRefused(.threads, error.PinUnavailable, laptop, &small, .{}, .{ .threads = 9 });
-    const sweep = lanesOf(.transient, 8_192);
-    try expectRefused(.factor, error.PinNotApplicable, &machines.laptop_proven, &sweep, .{}, .{ .evaluate = .cuda, .factor = .cpu });
 
     const pinned = try plan.place(laptop, &thick, .{}, .{ .linear = .torn_krylov, .threads = 4, .lane_width = .w2, .ordering = .nested_dissection, .solve_form = .inverse_products });
     try testing.expectEqual(plan.Linear.torn_krylov, pinned.what.linear);
@@ -426,7 +409,6 @@ test "on the host the solve form follows the measured rows by thickness and by t
         try testing.expectEqual(row.thick, features.thick());
         features.parameters = row.parameters;
         const placed = try plan.place(&machine, &features, .{ .proven = all_proven }, .{});
-        try testing.expectEqual(exec.Backend.cpu, placed.where.factor);
         try testing.expectEqual(row.form, placed.where.solve_form);
         try testing.expectEqual(row.reason, placed.reasonOf(.solve_form));
         try testing.expectEqual(if (row.form == .replay) plan.Class.exact else plan.Class.rounding, placed.classOf(.solve_form));

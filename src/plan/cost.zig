@@ -1,8 +1,7 @@
 //! The cost model: machine rows and problem features in, microseconds out,
 //! or null where a row is missing. Every price is a measured row times a
 //! count, taken at the term that binds; no peak rate enters. Nothing is
-//! extrapolated: a size outside a row list's range has no price, and the
-//! caller keeps that work on the host. No function here reads a clock, a
+//! extrapolated: a size outside a row list's range has no price. No function here reads a clock, a
 //! file or a global.
 //! Cites: build brief 4.9 ("Price from measured rows and the binding term",
 //! "max(single-call time, W x F x price)"); ESpice `src/analysis/price.zig`
@@ -10,11 +9,10 @@
 //! section 2 (docs/PROVENANCE.md).
 //!
 //! Contents:
-//! - `pub const margin: f64`: how far a card must beat the host.
+//! - `pub const margin: f64`: how much quicker counts as quicker.
 //! - `pub const default_nanoseconds_per_output`: the price of a model nobody measured.
 //!     - `pub const in_lanes`, `alone`: by how it is evaluated.
 //! - `pub const ModelPrice = struct`, `pub fn modelPrice(host: *const Host, model: *const ModelCount) ModelPrice`
-//! - `pub const CardPrice = struct`, `pub fn cardModelPrice(card: *const Card, model: *const ModelCount, instances: u64) ?CardPrice`
 //! - `pub fn interpolate(rows: []const TimeRow, size: u64) ?f64`
 //! - `pub fn threadGain(rows: []const ScalingRow, threads: u32) f64`
 //! - `pub fn hostEvaluate(host: *const Host, features: *const Features, threads: u32) f64`
@@ -25,9 +23,6 @@
 //! - `pub const Threads = struct`, `pub fn bestThreads(host: *const Host, features: *const Features) Threads`
 //! - `pub fn bindingModel(host: *const Host, features: *const Features) ?*const ModelCount`
 //! - `pub fn modelWidth(host: *const Host, model: *const ModelCount) ?exec.Width`
-//! - `pub const BothSides = struct`, `pub fn evaluateBothSides(...) ?BothSides`
-//! - `pub const FactorCosts = struct`, `pub fn factorCosts(card: *const Card, features: *const Features) ?FactorCosts`
-//! - `pub const LanePrice = struct`, `pub fn lanePrice(card: *const Card, family: Family, lanes: u32) ?LanePrice`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -42,9 +37,8 @@ const ScalingRow = machine.ScalingRow;
 const Features = describing.Features;
 const ModelCount = describing.ModelCount;
 
-/// M: a card takes work only when the host time it replaces exceeds the
-/// card's time by this factor. 1.3 is the run-to-run wander ESpice measured
-/// on its walls, so a win inside it is a tie, and a tie stays on the host.
+/// 1.3 is the run-to-run wander ESpice measured on its walls: a gain inside
+/// it is a tie, and a tie changes nothing.
 pub const margin: f64 = 1.3;
 
 /// The price of a model with no row, nanoseconds per output an instance
@@ -336,7 +330,6 @@ const features_fixture: Features = .{
     .newton_iterations = 3,
     .time_steps = 100,
     .factor_pairs = 200_000,
-    .critical_path_depth = 300,
     .widest_front = 40,
     .models = &.{ .{ .kernel = "heavy", .instances = 1024 }, .{ .kernel = "cheap", .instances = 100 } },
 };

@@ -83,8 +83,6 @@ pub const Factor = struct {
     nonzeros: u64,
     /// F: multiply-add pairs of one refactor.
     pairs: u64,
-    /// Columns on the longest dependency chain.
-    depth: u32,
     /// Order of the widest front.
     widest_front: u32,
     /// The share of F in wide fronts, 0 to 1.
@@ -103,7 +101,7 @@ pub const FixedNodes = enum(u8) {
     mesh_may_tear,
     /// The contract allows no rounding class.
     contract_forbids,
-    /// The pinned solver, or a card, takes the whole matrix.
+    /// The pinned solver takes the whole matrix.
     other_solver,
 };
 
@@ -165,8 +163,6 @@ pub const Features = struct {
 
     /// F: multiply-add pairs of one numeric refactor.
     factor_pairs: u64,
-    /// Columns on the longest dependency chain of the factor.
-    critical_path_depth: u32,
     /// Order of the widest front.
     widest_front: u32,
     /// The share of F in wide fronts, once known.
@@ -245,7 +241,6 @@ pub const Features = struct {
         var priced = features;
         priced.factor_nonzeros = factor.nonzeros;
         priced.factor_pairs = factor.pairs;
-        priced.critical_path_depth = factor.depth;
         priced.widest_front = factor.widest_front;
         priced.wide_front_share = factor.wide_front_share;
         return priced;
@@ -279,7 +274,6 @@ test "Features derives its work counts from the symbols" {
         .parameters = 2,
         .lanes = 8,
         .factor_pairs = 600_000,
-        .critical_path_depth = 40,
         .widest_front = 30,
     };
     try std.testing.expectEqual(@as(u64, 300), features.passes());
@@ -290,7 +284,6 @@ test "Features derives its work counts from the symbols" {
     var thin = features;
     thin.factor_pairs = 499_999;
     try std.testing.expect(!thin.thick());
-    const dissected = features.withFactor(.{ .nonzeros = 30_000, .pairs = 300_000, .depth = 12, .widest_front = 40, .wide_front_share = 0 });
+    const dissected = features.withFactor(.{ .nonzeros = 30_000, .pairs = 300_000, .widest_front = 40, .wide_front_share = 0 });
     try std.testing.expectEqual(@as(f64, 300), dissected.pairsPerUnknown());
-    try std.testing.expectEqual(@as(u32, 12), dissected.critical_path_depth);
 }

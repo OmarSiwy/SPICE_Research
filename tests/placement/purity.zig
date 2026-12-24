@@ -31,7 +31,6 @@ const Input = struct {
 const machine_set = [_]*const Machine{
     &.{ .host = .{ .name = "bare" } },
     &machines.laptop,
-    &machines.laptop_proven,
     &machines.host_calibrated,
 };
 
@@ -104,7 +103,6 @@ fn generate(random: std.Random, models: *[3]plan.ModelCount) Features {
         .linear_parasitic_share = random.float(f64),
         .duplicate_state_fraction = if (random.boolean()) 0 else random.float(f64),
         .factor_pairs = @as(u64, unknowns) * pairs_per_unknown,
-        .critical_path_depth = random.uintAtMost(u32, 7_000),
         .widest_front = random.uintAtMost(u32, 3_600),
         .models = models[0..model_count],
         .krylov_iterations = if (random.boolean()) null else random.intRangeAtMost(u32, 1, 80),
@@ -140,7 +138,6 @@ fn problem(family: plan.Family, lanes: u32, models: []const plan.ModelCount) Fea
         .time_steps = 2_000,
         .lanes = lanes,
         .factor_pairs = 1_000_000,
-        .critical_path_depth = 400,
         .widest_front = 40,
         .models = models,
     };
@@ -159,7 +156,6 @@ fn thickProblem(unknowns: u32, pairs: u64) Features {
         .time_steps = 370,
         .linear_parasitic_share = 0.8,
         .factor_pairs = pairs,
-        .critical_path_depth = 1_103,
         .widest_front = 615,
         .krylov_iterations = 30,
         .scaled_condition = 1.8e6,
@@ -196,7 +192,7 @@ test "place gives the same bytes at compile time, at run time, and from a copy o
     // price, the registered items, and a refused pin.
     const gpa = testing.allocator;
     const inputs = comptime [_]Input{
-        .{ .machine = &machines.laptop_proven, .features = problem(.transient, 8_192, &.{}) },
+        .{ .machine = &machines.laptop, .features = problem(.transient, 8_192, &.{}) },
         .{ .machine = &machines.laptop, .features = thickProblem(73_000, 146_000_000), .contract = .{ .proven = .full } },
         .{ .machine = &machines.laptop, .features = thickProblem(73_000, 146_000_000), .contract = .reference, .overrides = .{ .linear = .torn_krylov } },
     };

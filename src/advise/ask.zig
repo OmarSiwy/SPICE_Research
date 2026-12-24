@@ -62,15 +62,12 @@ pub const Standing = enum(u8) {
     runs,
     /// Its time rests on a model: shown, never picked.
     not_measured,
-    /// This build plans it and does not run it (docs/REQUESTS.md request 45).
-    not_built,
 
     /// The standing as a clause a person can read; empty for one that runs.
     pub fn text(standing: Standing) []const u8 {
         return switch (standing) {
             .runs => "",
             .not_measured => "its time was not measured, so it is not picked",
-            .not_built => "this build does not run circuits there yet",
         };
     }
 };
@@ -90,8 +87,6 @@ pub const Option = struct {
     pins: plan.Overrides,
     /// The workers of the pool to run on. The spine wakes every worker it is given.
     threads: u32,
-    /// Where the devices are evaluated.
-    backend: exec.Backend,
     queries: []const Told,
     /// Seconds of the whole run, its set-up included.
     seconds: Range,
@@ -137,8 +132,6 @@ pub const Answer = struct {
     bytes: u64,
     /// Whether some query is of an analysis no forecast covers, and so not in any time.
     uncovered: bool,
-    /// Why the planner left the devices on the host; null when it did not.
-    card_refused: ?plan.Reason,
     /// The noise sources of the devices that the session's noise queries leave out.
     omitted_noise: []const device.Omission,
 
@@ -182,22 +175,15 @@ const Situation = struct {
         const band = Basis.measured.band();
         const setup = situation.setup_seconds;
         var seconds: Range = .{ .low = setup / band, .middle = setup, .high = setup * band };
-        var backend: exec.Backend = .cpu;
         var standing: Standing = .runs;
         var point: ?Published = null;
         for (situation.preview.rows, situation.extents, queries) |*row, extent, *told| {
             var own = row.pins;
-            own.evaluate = pins.evaluate;
-            own.factor = pins.factor;
             own.threads = pins.threads;
             if (row.features.family == .transient) own.window = pins.window;
             const placed = plan.place(machine, &row.features, situation.session.contract, own) catch return null;
             told.* = .{ .planned = row, .plan = placed, .extent = extent, .forecast = null };
             const where = &told.plan.where;
-            if (where.card) |card| {
-                standing = .not_built;
-                backend = machine.cards[card].backend;
-            }
             if (row.query.analysis == run.tagOf("tran")) {
                 const asked = situation.session.parameters.tran[row.query.params].published;
                 point = published.publishedBy(asked, where.window, told.plan.what.bypass == .budget) orelse return null;
@@ -221,13 +207,13 @@ const Situation = struct {
             });
             seconds = seconds.plus(told.forecast.?.seconds);
         }
-        return .{ .pins = pins, .threads = threads, .backend = backend, .queries = queries, .seconds = seconds, .standing = standing, .published = point };
+        return .{ .pins = pins, .threads = threads, .queries = queries, .seconds = seconds, .standing = standing, .published = point };
     }
 };
 
 /// Plans `session` as `run.run` would, on `known`'s machine file in place of
 /// the session's own, and forecasts every way to run it: the host on each
-/// thread count the calibration timed, each card of the machine file, and a
+/// thread count the calibration timed, and a
 /// window of steps where the planner would admit one. A pin of the session is
 /// kept by every option. The answer lives in `arena`; it costs the set-up of a
 /// run. Errors: `run.preview`'s.
@@ -235,13 +221,10 @@ pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, k
     const machine = &known.calibration.machine;
     var asked = session;
     asked.machine = machine;
-    // Plan on the host first: it always runs, and a card's plan needs nothing but these features.
-    if (session.overrides.evaluate == null) asked.overrides.evaluate = .cpu;
-    if (session.overrides.factor == null and asked.overrides.evaluate == .cpu) asked.overrides.factor = .cpu;
     const started: std.Io.Timestamp = .now(io, .awake);
     const preview = try run.preview(gpa, arena, io, asked);
     const setup_seconds = @as(f64, @floatFromInt(started.durationTo(.now(io, .awake)).nanoseconds)) * 1e-9;
-    var answer: Answer = .{ .options = &.{}, .refusal = preview.refusal, .setup_seconds = setup_seconds, .bytes = 0, .uncovered = false, .card_refused = null, .omitted_noise = &.{} };
+    var answer: Answer = .{ .options = &.{}, .refusal = preview.refusal, .setup_seconds = setup_seconds, .bytes = 0, .uncovered = false, .omitted_noise = &.{} };
     for (try run.omittedNoise(arena, session)) |list| if (list.len > 0) {
         answer.omitted_noise = list;
     };
@@ -262,23 +245,8 @@ pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, k
         pins.threads = threads;
         if (try situation.option(arena, pins, threads)) |made| try options.append(arena, made);
     }
-    // The preview placed these pins, so the host runs them.
+    // The preview placed these pins.
     assert(options.items.len >= 1);
-    if (session.overrides.evaluate == null) {
-        const first = &preview.rows[0];
-        var free = first.pins;
-        free.evaluate = null;
-        free.factor = session.overrides.factor;
-        const unpinned = plan.place(machine, &first.features, session.contract, free) catch first.plan;
-        if (unpinned.where.evaluate == .cpu) answer.card_refused = unpinned.reasonOf(.evaluate);
-        for (machine.cards) |*card| {
-            var pins = asked.overrides;
-            pins.evaluate = card.backend;
-            pins.factor = session.overrides.factor;
-            // A card the contract or the problem forbids is no option; `card_refused` says why.
-            if (try situation.option(arena, pins, options.items[0].threads)) |made| try options.append(arena, made);
-        }
-    }
     if (session.overrides.window == null) for (options.items[0].queries) |*told| {
         // The planner's own rule admits a window here, and waits for its proof on real cores.
         if (told.plan.reasonOf(.window) != .oracle_pending) continue;

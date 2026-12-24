@@ -152,7 +152,6 @@ fn calibrate(init: std.process.Init, arguments: Arguments, store: []const u8, wr
     defer folder.close(io);
     try folder.writeFile(io, .{ .sub_path = calibration_name, .data = text.written() });
     try writer.print("Done in {f}.\n{s}, {d} cores", .{ advise.Duration{ .seconds = since(io, started) }, measured.hardware.cpu, measured.hardware.cores });
-    if (measured.hardware.card) |card| try writer.print("\n{s}", .{card.name});
     try writer.print("\nSaved in {s}\n", .{store});
 }
 

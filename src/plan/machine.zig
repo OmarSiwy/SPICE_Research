@@ -1,4 +1,4 @@
-//! The machine file: what a planner may know about one host and its cards.
+//! The machine file: what a planner may know about one host.
 //! In: the file's text, written once per machine by a calibration tool. Out:
 //! a `Machine`, and the text of a `Machine`. The format is ZON, so a person
 //! can read and diff it and the reader and writer are the standard library's.
@@ -6,8 +6,7 @@
 //! Two rules shape the schema. Every number carries the evidence it rests
 //! on, and a number nobody measured is absent, never a default: an optional
 //! field left out is `null`, a row list left out is empty, and the planner
-//! refuses to price a path whose rows are missing. A card is priced only
-//! against the host it is listed under.
+//! refuses to price a path whose rows are missing.
 //! Cites: build brief 4.9 ("Machine file") and 2.0 (the evidence labels);
 //! ESpice `src/analysis/machine.zig` on `development` (the constants, the
 //! model, LU and lane rows; docs/PROVENANCE.md); round-4 audit item 36.
@@ -18,8 +17,7 @@
 //! - `pub const Calibration = struct`: when and by what a file was measured.
 //! - `pub const TimeRow`, `ScalingRow`, `WidthRow`, `SolveFormRow`: measured rows.
 //! - `pub const HostModel`, `HostFactor`, `Host`: the host side.
-//! - `pub const Card`: one card.
-//! - `pub const Machine = struct`: one host and its cards.
+//! - `pub const Machine = struct`: one host and its calibration.
 //! - `pub const Flaw = enum(u8)`: why a machine cannot be planned on.
 //! - `pub const ParseError`: why `parse` refused.
 //! - `pub fn Known(comptime T: type) type`: a value with its evidence.
@@ -38,8 +36,6 @@ const SolveForm = @import("plan.zig").SolveForm;
 pub const Evidence = enum(u8) {
     /// Measured by this core's calibration on this machine.
     measured,
-    /// Measured on the card with stand-in kernels, or kernels of this core outside it (research round 4, `research/campaign/card/kernel`).
-    measured_on_card,
     /// Measured by ESpice on this machine.
     espice_measured,
     /// Predicted by ESpice's card model; its own error is up to 30% of a deck's wall time.
@@ -61,7 +57,7 @@ pub const Sample = struct {
 };
 
 /// When and by what a machine file was measured: the record every row with
-/// a `Sample` shares, beside the host's and each card's name.
+/// a `Sample` shares, beside the host's name.
 pub const Calibration = struct {
     /// The day the calibration ran, `YYYY-MM-DD` in UTC.
     date: []const u8,
@@ -150,7 +146,7 @@ pub const HostFactor = struct {
     solve_forms: []const SolveFormRow = &.{},
 };
 
-/// The host: the machine every card is priced against.
+/// The host.
 pub const Host = struct {
     /// The CPU model, as a record.
     name: []const u8,
@@ -165,31 +161,15 @@ pub const Host = struct {
     models: []const HostModel = &.{},
 };
 
-/// One card. `backend` is never `.cpu`.
-pub const Card = struct {
-    /// The card model, as a record.
-    name: []const u8,
-    backend: exec.Backend,
-    /// Whether this core's emitted kernels matched the host bit for bit on
-    /// this card. Until it is set, no plan places a kernel here on its own.
-    oracle_passed: bool = false,
-    /// The driver the card was measured under, as its tools print it.
-    driver: ?[]const u8 = null,
-    memory_bytes: ?Known(u64) = null,
-};
-
-/// One host and the cards priced against it.
+/// One host, and when it was measured.
 pub const Machine = struct {
     host: Host,
-    cards: []const Card = &.{},
     /// Set when the calibration tool wrote the file.
     calibration: ?Calibration = null,
 };
 
 /// Why a machine cannot be planned on. `flaw` returns the first one.
 pub const Flaw = enum(u8) {
-    /// A card names the CPU as its backend.
-    card_on_cpu,
     /// A time, a gain, a rate or a size is not finite and positive.
     value_not_positive,
     /// A row list is not sorted the way its type's doc requires.
@@ -268,7 +248,6 @@ pub fn flaw(machine: *const Machine) ?Flaw {
             for (model.widths[0..at]) |earlier| if (earlier.width == row.width) return .key_repeated;
         }
     }
-    for (machine.cards) |*card| if (cardFlaw(card)) |found| return found;
     if (!samplesValid(machine.*)) return .sample_invalid;
     return null;
 }
@@ -317,12 +296,6 @@ fn scalingFlaw(rows: []const ScalingRow) ?Flaw {
     return null;
 }
 
-fn cardFlaw(card: *const Card) ?Flaw {
-    if (card.backend == .cpu) return .card_on_cpu;
-    if (card.memory_bytes) |known| if (known.value == 0) return .value_not_positive;
-    return null;
-}
-
 // ---- tests ----
 
 const test_machine: Machine = .{
@@ -340,12 +313,6 @@ const test_machine: Machine = .{
             .scaling = &.{.{ .threads = 8, .gain = 3.3, .evidence = .espice_measured }},
         }},
     },
-    .cards = &.{.{
-        .name = "test card",
-        .backend = .cuda,
-        .driver = "580.00",
-        .memory_bytes = .{ .value = 8 << 30, .evidence = .published },
-    }},
     .calibration = .{ .date = "2026-12-20", .tool = "calibrate 0123abc" },
 };
 
@@ -365,7 +332,6 @@ test "write then parse gives the machine back, and unknown fields stay absent" {
     const read = try parse(gpa, arena_state.allocator(), source, &diagnostics);
     try std.testing.expectEqualDeep(test_machine, read);
     try std.testing.expectEqual(@as(?Known(u32), null), read.host.sockets);
-    try std.testing.expectEqual(false, read.cards[0].oracle_passed);
 }
 
 test "parse refuses a field the schema does not know" {
@@ -384,7 +350,6 @@ test flaw {
     var arena_state: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena_state.deinit();
     const cases = [_]struct { source: [:0]const u8, expected: Flaw }{
-        .{ .source = ".{ .host = .{ .name = \"h\" }, .cards = .{ .{ .name = \"c\", .backend = .cpu } } }", .expected = .card_on_cpu },
         .{
             .source = ".{ .host = .{ .name = \"h\", .factor = .{ .nanoseconds_per_pair = .{ .value = 0, .evidence = .argued } } } }",
             .expected = .value_not_positive,
@@ -399,10 +364,6 @@ test flaw {
             .expected = .key_repeated,
         },
         .{ .source = ".{ .host = .{ .name = \"h\", .cores = .{ .value = 0, .evidence = .measured } } }", .expected = .value_not_positive },
-        .{
-            .source = ".{ .host = .{ .name = \"h\" }, .cards = .{ .{ .name = \"c\", .backend = .cuda, .memory_bytes = .{ .value = 0, .evidence = .published } } } }",
-            .expected = .value_not_positive,
-        },
         .{
             .source = ".{ .host = .{ .name = \"h\", .cores = .{ .value = 2, .evidence = .measured, .sample = .{ .repeats = 0, .spread = 0 } } } }",
             .expected = .sample_invalid,

@@ -10,7 +10,8 @@
 //! placement. A wrong price therefore costs time and never changes which
 //! combination runs.
 //!
-//! Nothing prices work on a card: only a pin places it there.
+//! Nothing prices work on a card: only a pin places it there, and
+//! `run.unbuilt` refuses to run it.
 //! Cites: build brief 4.9 and decisions 6.1, 6.3 and 6.12; ESpice
 //! `docs/perf_research/08-placement.md` (Rule 1, the cost model, rent or
 //! buy), `src/analysis/price.zig` and `lu_price.zig` on `development`;
@@ -57,9 +58,9 @@ pub const Error = error{
     PinForbidden,
     /// The pinned field does not apply to this query (dense LU on a system
     /// past its size), or the pin contradicts another choice of the same
-    /// plan (a lane batch goes whole to one side).
+    /// plan.
     PinNotApplicable,
-    /// The machine file cannot serve the pin: no card of that backend, no
+    /// The machine file cannot serve the pin: no
     /// threads, or more threads than the host has cores.
     PinUnavailable,
 };
@@ -138,7 +139,6 @@ fn Decided(comptime Values: type) type {
 /// `at` names the field being decided when an error returns.
 fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Features, contract: Contract, overrides: Overrides) Error!void {
     assert(machine_file.flaw(machine) == null);
-    assert(machine.cards.len <= std.math.maxInt(u8));
     assert(features.lanes >= 1);
     assert(features.time_steps >= 1);
     assert(features.samples >= 1);
@@ -161,9 +161,6 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
     plan.estimate_nanoseconds = estimating.nanoseconds(plan.what.linear, plan.where, machine, &priced);
     plan.evaluate_basis = cost.evaluateBasis(&machine.host, &priced);
 
-    const on_a_card = plan.where.evaluate != .cpu or plan.where.factor != .cpu;
-    if (on_a_card) assert(plan.where.card != null);
-    if (!on_a_card) assert(plan.where.card == null);
     if (plan.what.linear != .torn_krylov) assert(plan.where.preconditioner == .double);
 }
 
@@ -182,7 +179,7 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
     if (overrides.linear == .dense_lu and !contract.allows(.rounding)) return error.PinForbidden;
     if (overrides.linear == .dense_lu and features.unknowns > dense_unknowns_max) return error.PinNotApplicable;
     // The held factor is a transient's, on the host, on a matrix the trial found one for.
-    const holds = overrides.linear == .held_factor or overrides.linear == null and contract.chooses(.held_factor, features) and (overrides.factor orelse .cpu) == .cpu;
+    const holds = overrides.linear == .held_factor or overrides.linear == null and contract.chooses(.held_factor, features);
     if (overrides.linear == .held_factor) {
         if (!contract.allows(Item.held_factor.class())) return error.PinForbidden;
         if (family != .transient or features.held_entries == null) return error.PinNotApplicable;
@@ -252,14 +249,13 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
 fn locate(at: *Field, what: planning.Combination, machine: *const Machine, problem: *const Features, contract: Contract, overrides: Overrides) Error!Decided(planning.Placement) {
     const host = &machine.host;
     var located: Decided(planning.Placement) = undefined;
-    located.values.card = null;
 
     // The factor's matrix first: every price after it reads its counts.
     at.* = .unknowns;
     set(&located, .unknowns, try factoring.unknownsOf(problem, overrides));
     at.* = .ordering;
     const registered_ordering = try registeredOr(planning.Ordering, overrides.ordering, .minimum_degree, .nested_dissection, .nested_dissection, problem, contract);
-    const filling = factoring.orderingByCounts(registered_ordering, problem, overrides.factor);
+    const filling = factoring.orderingByCounts(registered_ordering, problem);
     set(&located, .ordering, try factoring.orderingInLanes(filling, what, problem, contract, overrides));
     const priced = factoring.pricedUnder(problem, located.values.ordering);
     const features = &priced;
@@ -298,31 +294,12 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
         .{ .value = width_choice.value, .reason = .not_applicable };
     set(&located, .model_width, model_choice);
 
-    const unpriced: Choice(exec.Backend) = .{ .value = .cpu, .reason = if (machine.cards.len == 0) .no_card else .rows_absent };
     at.* = .evaluate;
-    if (overrides.evaluate) |pin| {
-        located.values.card = try pinnedCard(machine, contract, pin);
-        set(&located, .evaluate, Choice(exec.Backend){ .value = pin, .class = backendClass(machine, located.values.card), .reason = .pinned });
-    } else {
-        set(&located, .evaluate, unpriced);
-    }
-    const evaluate_card = located.values.card;
-
-    at.* = .factor;
-    if (what.linear == .held_factor) {
-        if ((overrides.factor orelse .cpu) != .cpu) return error.PinNotApplicable;
-        set(&located, .factor, Choice(exec.Backend){ .value = .cpu, .reason = if (overrides.factor == null) .not_applicable else .pinned });
-    } else if (features.lanes > 1) {
-        if (overrides.factor) |pin| if (pin != located.values.evaluate) return error.PinNotApplicable;
-        set(&located, .factor, Choice(exec.Backend){ .value = located.values.evaluate, .class = located.classes[comptime positionIn(planning.Placement, .evaluate)], .reason = .whole_batch });
-    } else if (overrides.factor) |pin| {
-        const card = try pinnedCard(machine, contract, pin);
-        if (card != null and evaluate_card != null and card != evaluate_card) return error.PinUnavailable;
-        if (card != null) located.values.card = card;
-        set(&located, .factor, Choice(exec.Backend){ .value = pin, .class = backendClass(machine, card), .reason = .pinned });
-    } else {
-        set(&located, .factor, unpriced);
-    }
+    const backend = overrides.evaluate orelse .cpu;
+    // No kernel of a card was held against the host's here, so a card is tolerance class.
+    const backend_class: Class = if (backend == .cpu) .exact else .tolerance;
+    if (!contract.allows(backend_class)) return error.PinForbidden;
+    set(&located, .evaluate, Choice(exec.Backend){ .value = backend, .class = backend_class, .reason = if (overrides.evaluate == null) .card_not_built else .pinned });
 
     at.* = .solve_form;
     const form_choice: Choice(planning.SolveForm) = if (overrides.solve_form) |pin| blk: {
@@ -330,10 +307,10 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
         if (!contract.allows(class)) return error.PinForbidden;
         if (pin != .replay and what.linear == .held_factor) return error.PinNotApplicable;
         break :blk .{ .value = pin, .class = class, .reason = .pinned };
-    } else if (located.values.factor != .cpu) .{ .value = .replay, .reason = .rows_absent } else solveForm(host, features, contract);
+    } else solveForm(host, features, contract);
     set(&located, .solve_form, form_choice);
-    // Lanes of rows run on the host and replay; a card or a form takes the order made for its fill.
-    if (located.values.ordering == .independent_sets and (located.values.factor != .cpu or located.values.solve_form != .replay)) {
+    // Lanes of rows replay; a form takes the order made for its fill.
+    if (located.values.ordering == .independent_sets and located.values.solve_form != .replay) {
         at.* = .ordering;
         if (overrides.ordering != null) return error.PinNotApplicable;
         set(&located, .ordering, filling);
@@ -460,25 +437,6 @@ fn registeredOr(comptime T: type, pin: ?T, incumbent: T, alternative: T, item: I
     return .{ .value = alternative, .class = class, .reason = .registered };
 }
 
-/// The card a pinned backend names: null for the CPU, else the first card
-/// of that backend. A card that has not passed the oracle is tolerance
-/// class at best, and the contract must allow that.
-fn pinnedCard(machine: *const Machine, contract: Contract, backend: exec.Backend) Error!?u8 {
-    if (backend == .cpu) return null;
-    const index: u8 = for (machine.cards, 0..) |card, at| {
-        if (card.backend == backend) break @intCast(at);
-    } else return error.PinUnavailable;
-    if (!contract.allows(backendClass(machine, index))) return error.PinForbidden;
-    return index;
-}
-
-/// The class of running on `card`: exact once its kernels matched the host
-/// bit for bit, tolerance until then. The host is the reference.
-fn backendClass(machine: *const Machine, card: ?u8) Class {
-    const index = card orelse return .exact;
-    return if (machine.cards[index].oracle_passed) .exact else .tolerance;
-}
-
 /// The solve form when no pin names one. On the host, the measured row of
 /// the factor's thickness with the largest gain whose count the right-hand
 /// sides sharing one lane's factor reach, else replay. A rounding-class
@@ -499,8 +457,8 @@ fn solveForm(host: *const Host, features: *const Features, contract: Contract) C
 // ---- tests ----
 
 test "place with nothing known keeps the incumbent on one host thread" {
-    // Oracle: the rule that an absent row is never guessed. A machine with no rows and no
-    // card must give the reference combination on the host, one thread, nothing priced.
+    // Oracle: the rule that an absent row is never guessed. A machine with no rows
+    // must give the reference combination on the host, one thread, nothing priced.
     const bare: Machine = .{ .host = .{ .name = "bare" } };
     const features: Features = .{
         .family = .transient,
@@ -511,7 +469,6 @@ test "place with nothing known keeps the incumbent on one host thread" {
         .newton_iterations = 3,
         .time_steps = 50,
         .factor_pairs = 2_000,
-        .critical_path_depth = 12,
         .widest_front = 6,
         .models = &.{.{ .kernel = "diode", .instances = 40 }},
     };
@@ -530,16 +487,14 @@ test "place with nothing known keeps the incumbent on one host thread" {
     try std.testing.expectEqual(planning.Placement{
         .ordering = .minimum_degree,
         .evaluate = .cpu,
-        .factor = .cpu,
         .solve_form = .replay,
         .preconditioner = .double,
         .lane_width = exec.width_suggested,
         .model_width = exec.width_suggested,
         .threads = 1,
         .window = 1,
-        .card = null,
     }, plan.where);
-    try std.testing.expectEqual(Reason.no_card, plan.reasonOf(.evaluate));
+    try std.testing.expectEqual(Reason.card_not_built, plan.reasonOf(.evaluate));
     try std.testing.expectEqual(Reason.unmeasured_default, plan.reasonOf(.threads));
     for (plan.classes) |class| try std.testing.expectEqual(Class.exact, class);
     // Nothing but the diodes has a price, and the plan says that it is a default.

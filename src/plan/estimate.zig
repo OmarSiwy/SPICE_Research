@@ -38,7 +38,7 @@ pub fn nanoseconds(linear: planning.Linear, where: planning.Placement, machine: 
         const solve = 1e-3 * holding.directionsNanoseconds(features, features.held_entries.?);
         microseconds[@backingInt(probe.Region.solve)] = refactors * lanes * solve;
         microseconds[@backingInt(probe.Region.factor)] = lanes * holding.factors_a_run * holding.directions_a_factor * solve / holding.directions_a_solve;
-    } else if (where.factor == .cpu) {
+    } else {
         if (host_factor) |one| microseconds[@backingInt(probe.Region.factor)] = refactors * lanes * one;
         if (host_solve) |one| microseconds[@backingInt(probe.Region.solve)] = refactors * lanes * one;
     }

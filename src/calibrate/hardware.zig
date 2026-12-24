@@ -1,12 +1,11 @@
 //! What this machine says it is: the operating system's description of the
-//! processor and the driver's of its first CUDA card in; a record to save
+//! processor in; a record to save
 //! beside a calibration, and to hold a saved one against, out. It names the
 //! hardware and measures nothing.
 //! Cites: docs/DECISIONS.md G6 and FC8; docs/REQUESTS.md request 18.
 //!
 //! Contents:
-//! - `pub const CardName = struct`: a card, as its driver describes it.
-//! - `pub const Hardware = struct`: a processor, its cores and its card.
+//! - `pub const Hardware = struct`: a processor and its cores.
 //!     - `pub fn same(a: Hardware, b: Hardware) bool`
 //!     - `pub fn hash(hardware: Hardware) u64`
 //! - `pub fn now(gpa: Allocator, arena: Allocator, io: std.Io) Allocator.Error!Hardware`
@@ -17,24 +16,16 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
-const exec = @import("exec");
 
-/// A card, as its driver describes it.
-pub const CardName = struct { name: []const u8, memory_bytes: u64, compute_capability: u32 };
-
-/// A processor, the cores the process may use, and the first CUDA card.
+/// A processor and the cores the process may use.
 pub const Hardware = struct {
     cpu: []const u8,
     cores: u32,
-    card: ?CardName = null,
 
     /// Whether what was measured on `a` holds on `b`: the same processor by
-    /// name, as many cores, and the same card or none on both.
+    /// name, and as many cores.
     pub fn same(a: Hardware, b: Hardware) bool {
-        if (a.cores != b.cores or !std.mem.eql(u8, a.cpu, b.cpu)) return false;
-        const one = a.card orelse return b.card == null;
-        const other = b.card orelse return false;
-        return std.mem.eql(u8, one.name, other.name) and one.memory_bytes == other.memory_bytes and one.compute_capability == other.compute_capability;
+        return a.cores == b.cores and std.mem.eql(u8, a.cpu, b.cpu);
     }
 
     /// One number for the same hardware, on every run and every machine.
@@ -42,27 +33,15 @@ pub const Hardware = struct {
         var state: std.hash.Wyhash = .init(0);
         state.update(hardware.cpu);
         state.update(std.mem.asBytes(&std.mem.nativeToLittle(u32, hardware.cores)));
-        if (hardware.card) |card| {
-            state.update(card.name);
-            state.update(std.mem.asBytes(&std.mem.nativeToLittle(u64, card.memory_bytes)));
-        }
         return state.final();
     }
 };
 
-/// This machine. Its strings live in `arena`. Loads the CUDA driver where
-/// there is one; a card its driver cannot describe counts as none.
+/// This machine. Its strings live in `arena`.
 pub fn now(gpa: Allocator, arena: Allocator, io: std.Io) Allocator.Error!Hardware {
     const text = cpuinfo(gpa, io);
     defer if (text) |bytes| gpa.free(bytes);
-    var hardware: Hardware = .{ .cpu = try cpuName(arena, text), .cores = coreCount(text) };
-    if (exec.capability(.cuda).available()) {
-        if (exec.describe(.cuda, 0) catch null) |card| hardware.card = .{
-            .name = try arena.dupe(u8, card.name()),
-            .memory_bytes = card.memory_bytes,
-            .compute_capability = card.compute_capability,
-        };
-    }
+    const hardware: Hardware = .{ .cpu = try cpuName(arena, text), .cores = coreCount(text) };
     assert(hardware.cores >= 1);
     return hardware;
 }
@@ -162,17 +141,14 @@ test "cpuName falls back to the vendor, family and model where the model name is
     try testing.expectEqualStrings("unknown", try cpuName(a, "processor\t: 0\n"));
 }
 
-test "hardware is the same by its names, cores and card, and the hash follows" {
+test "hardware is the same by its name and cores, and the hash follows" {
     // Oracle: a table of machines that differ in one thing each.
-    const card: CardName = .{ .name = "card", .memory_bytes = 1 << 30, .compute_capability = 90 };
-    const machine: Hardware = .{ .cpu = "cpu", .cores = 8, .card = card };
-    try testing.expect(machine.same(.{ .cpu = "cpu", .cores = 8, .card = card }));
-    try testing.expectEqual(machine.hash(), (Hardware{ .cpu = "cpu", .cores = 8, .card = card }).hash());
+    const machine: Hardware = .{ .cpu = "cpu", .cores = 8 };
+    try testing.expect(machine.same(.{ .cpu = "cpu", .cores = 8 }));
+    try testing.expectEqual(machine.hash(), (Hardware{ .cpu = "cpu", .cores = 8 }).hash());
     for ([_]Hardware{
-        .{ .cpu = "cpu", .cores = 4, .card = card },
-        .{ .cpu = "other", .cores = 8, .card = card },
-        .{ .cpu = "cpu", .cores = 8 },
-        .{ .cpu = "cpu", .cores = 8, .card = .{ .name = "card", .memory_bytes = 2 << 30, .compute_capability = 90 } },
+        .{ .cpu = "cpu", .cores = 4 },
+        .{ .cpu = "other", .cores = 8 },
     }) |other| {
         try testing.expect(!machine.same(other));
         try testing.expect(!other.same(machine));

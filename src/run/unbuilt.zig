@@ -28,10 +28,6 @@ pub fn unbuilt(placed: plan.Plan) ?plan.Field {
         .cpu => {},
         .cuda, .hip => return .evaluate,
     }
-    switch (placed.where.factor) {
-        .cpu => {},
-        .cuda, .hip => return .factor,
-    }
     switch (placed.where.solve_form) { .replay, .inverted_blocks, .inverse_products => {} }
     return null;
 }

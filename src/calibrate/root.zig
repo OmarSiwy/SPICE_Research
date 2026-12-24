@@ -1,7 +1,5 @@
-//! The `calibrate` module: this machine and the first CUDA card it opens
-//! in; a machine file of every row the schema has that the core's own code
-//! can measure here out, each row with its evidence (`measured`, or
-//! `published` for the driver's own figures), its sample (runs and spread)
+//! The `calibrate` module: this machine in; a machine file of every row the schema has that the core's own code
+//! can measure here out, each row with its evidence, its sample (runs and spread)
 //! and the file's calibration record (date, tool). A row it cannot measure
 //! is left out, never guessed: the planner then refuses to price the path
 //! that needs it. Imports `core`, `probe`, `exec`, `device`, `kernel`,
@@ -62,12 +60,8 @@ pub const quick: Options = .{
     .tool = "zig build calibrate",
 };
 
-/// Measures this machine: the first CUDA card first, so that its start is
-/// the process's first driver call, then the host, then the card's rows
-/// against the host's. A machine with no CUDA card gets a file of its host
-/// alone. Every slice of the result lives in `arena`; `gpa` holds nothing
-/// on return.
-/// Errors: allocation, a pool that does not start, the driver's once a card opened.
+/// Measures this machine. Every slice of the result lives in `arena`; `gpa`
+/// holds nothing on return. Errors: allocation, a pool that does not start.
 pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, options: Options) !Machine {
     assert(options.tool.len > 0);
     const measured_host = try host.measure(gpa, arena, io, options.host);
@@ -96,8 +90,7 @@ const testing = std.testing;
 
 test "a quick calibration writes a file the planner accepts and leaves unmeasured rows out" {
     // Oracle: the schema's own check (`flaw`) and the rules of the header: every
-    // measured number carries a sample, no lane row is invented, and without a CUDA
-    // card the file holds the host alone.
+    // measured number carries a sample.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();

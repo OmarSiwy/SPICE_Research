@@ -4,7 +4,6 @@
 // brief gives a range, the end that favours the host is taken, so a wrong
 // price keeps work on the host. A number the brief does not give is absent:
 // no card memory, no model times, no factor rows, no lane width.
-// `oracle_passed` is false: no kernel of this core has run on this card.
 .{
     .host = .{
         .name = "Intel Core i9-14900HX",
@@ -18,13 +17,6 @@
             // "CPU evaluation threads: 3.3x on BSIM4 and 1.8x on PSP103 at 8 threads".
             .{ .kernel = "bsim4", .scaling = .{.{ .threads = 8, .gain = 3.3, .evidence = .espice_measured }} },
             .{ .kernel = "psp103", .scaling = .{.{ .threads = 8, .gain = 1.8, .evidence = .espice_measured }} },
-        },
-    },
-    .cards = .{
-        .{
-            .name = "NVIDIA GeForce RTX 4060 Laptop GPU",
-            .backend = .cuda,
-            .oracle_passed = false,
         },
     },
 }

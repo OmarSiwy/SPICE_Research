@@ -5,7 +5,7 @@
 //! `programs` and the steps that run one optimizes the core.
 //!
 //! Contents:
-//! - `pub fn build(b: *std.Build) void`: `check`, `test`, `test-<root>`, `programs`, `bench`, `calibrate`, `hotpath`, `oracle`, and a step for each program of research/.
+//! - `pub fn build(b: *std.Build) void`: `check`, `test`, `test-<root>`, `programs`, `bench`, `calibrate`, `hotpath`, and a step for each program of research/.
 
 const std = @import("std");
 const gompute_build = @import("gompute");
@@ -109,7 +109,7 @@ pub fn build(b: *std.Build) void {
 
     const gompute = b.dependency("gompute", .{ .target = target, .optimize = optimize });
     const kernels = gompute_build.addKernels(b, gompute, .{
-        .root_source_file = b.path("scratch_kernel.zig"),
+        .root_source_file = b.path("src/kernel/root.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &deviceImports,
@@ -190,7 +190,7 @@ fn deviceImports(b: *std.Build, target: Target, optimize: std.lang.Optimize, con
     made.put(b.graph.arena, "gompute", gompute.module("gompute_device")) catch @panic("OOM");
     made.put(b.graph.arena, "vera_abi", b.createModule(.{ .root_source_file = b.path("src/vera/abi.zig"), .target = target, .optimize = optimize })) catch @panic("OOM");
     made.put(b.graph.arena, "production", b.createModule(.{ .root_source_file = production_models.noNames(b) })) catch @panic("OOM");
-    return resolve(b, &made, &.{ "core", "exec", "device", "solver" }, .make, target, optimize);
+    return resolve(b, &made, &.{ "core", "exec", "device" }, .make, target, optimize);
 }
 
 /// A root outside the graph that may import every module of `instance`.
@@ -244,7 +244,7 @@ fn addTests(b: *std.Build, check: *std.Build.Step, tests: *std.Build.Step, filte
 
 /// What `test` holds beside tests: files that must not compile,
 /// assertions that must abort, abstractions that must leave no
-/// instruction behind, and entries the GPU image must hold.
+/// instruction behind, and the entry the GPU image must hold.
 fn addChecks(shared: Shared, tests: *std.Build.Step, own: *const Modules, target: Target, optimize: std.lang.Optimize, ptx_target: []const u8) void {
     const b = shared.b;
     for (graph.compile_fail) |spec| {

@@ -25,7 +25,7 @@
         // `vera_abi` and `production` are made by build.zig: the model library's ABI and the
         // production models' names (build/models.zig, docs/DECISIONS.md ML1).
         .{ .name = "device", .path = "src/device/root.zig", .imports = .{ "core", "exec", "vera_abi", "production" } },
-        .{ .name = "kernel", .path = "src/kernel/root.zig", .imports = .{ "core", "exec", "device", "solver" } },
+        .{ .name = "kernel", .path = "src/kernel/root.zig", .imports = .{ "core", "exec", "device" } },
         // The device stage of the spine: where the device kernels are driven and their regions open.
         .{ .name = "assembly", .path = "src/device/assembly/root.zig", .imports = .{ "core", "probe", "exec", "events", "device", "kernel", "solver" } },
         .{ .name = "registry", .path = "src/registry/root.zig", .imports = .{ "core", "probe", "exec", "solver", "assembly" } },
@@ -203,7 +203,8 @@
         "dense_solve_w4=NEGATIVE",      "replay_solve_w4=NEGATIVE",
     },
 
-    .ptx = .{},
+    // What the kernels' PTX must hold: the sample kernel's entry, and its 64-bit divide.
+    .ptx = .{ ".entry sample_exponential(", "div.rn.f64" },
 
     // Files that must fail to compile. The case passes only when one error
     // line ends with `message`.

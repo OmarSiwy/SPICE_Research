@@ -82,7 +82,7 @@ pub fn print(answer: *const Answer, known: Known, writer: *std.Io.Writer) std.Io
         if (next.unpriced().count() == 0) try writer.print(", {f}\n", .{said(next.seconds.middle)}) else try writer.writeAll(", no price\n");
         if (next.standing != .runs) try writer.print("  {s}\n", .{next.standing.text()});
     }
-    if (answer.card_refused) |why| try writer.print("No graphics card: {s}\n", .{why.text()});
+    if (best.queries[0].plan.reasonOf(.evaluate) == .card_not_built) try writer.writeAll("This build runs nothing on a graphics card\n");
 
     try writer.writeAll("\nRests on\n");
     try printBasis(best, known, writer);
@@ -110,8 +110,6 @@ pub fn printJson(answer: *const Answer, known: Known, writer: *std.Io.Writer) st
     try json.write(answer.bytes);
     try json.objectField("not_covered");
     try json.write(answer.uncovered);
-    try json.objectField("no_card_because");
-    try json.write(if (answer.card_refused) |why| @as(?[]const u8, @tagName(why)) else null);
     // Where this list is not empty the noise of the run is too low.
     try json.objectField("omitted_noise");
     try json.write(answer.omitted_noise);
@@ -130,9 +128,8 @@ fn said(seconds: f64) Duration {
     return .{ .seconds = seconds };
 }
 
-/// `CPU, 2 threads` or `card (cuda)`.
+/// `the CPU, 2 threads`, and how many steps at once.
 fn printWhere(option: *const Option, writer: *std.Io.Writer) std.Io.Writer.Error!void {
-    if (option.backend != .cpu) return writer.print("the card ({t})", .{option.backend});
     const window = option.queries[0].plan.where.window;
     if (window > 1) try writer.print("{d} steps at once on ", .{window});
     try writer.print("the CPU, {d} thread{s}", .{ option.threads, if (option.threads == 1) "" else "s" });
@@ -201,7 +198,7 @@ fn optionJson(option: *const Option, json: *std.json.Stringify) std.json.Stringi
     try json.objectField("standing");
     try json.write(option.standing);
     try json.objectField("backend");
-    try json.write(option.backend);
+    try json.write(option.queries[0].plan.where.evaluate);
     try json.objectField("threads");
     try json.write(option.threads);
     try json.objectField("advised_threads");

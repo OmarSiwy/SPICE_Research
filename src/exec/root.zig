@@ -8,7 +8,7 @@
 //!
 //! Contents:
 //! - namespaces: `device` (the GPU vocabulary), `math` (device-safe libm)
-//! - backends (`backend.zig`): `Backend`, `Error`, `Capability`, `capability`, `Description`, `describe`
+//! - backends (`backend.zig`): `Backend`, `Error`, `Capability`, `capability`
 //! - the team (`pool.zig`): `Pool`, `Block`, `blockOf`; its point-to-point flags (`flag.zig`): `Flag`, `line_pair`
 //! - the CPU run (`run.zig`): `chunk_len`, `Width`, `width_suggested`, `HostArgs`, `map`, `mapRange`
 
@@ -27,8 +27,6 @@ pub const Backend = backend.Backend;
 pub const Error = backend.Error;
 pub const Capability = backend.Capability;
 pub const capability = backend.capability;
-pub const Description = backend.Description;
-pub const describe = backend.describe;
 
 pub const Pool = pool.Pool;
 pub const Block = pool.Block;

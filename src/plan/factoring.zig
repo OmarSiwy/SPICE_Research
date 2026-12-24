@@ -9,7 +9,7 @@
 //! Contents:
 //! - `pub fn Choice(comptime T: type) type`: one choice as it is decided.
 //! - `pub fn unknownsOf(features: *const Features, overrides: Overrides) Error!Choice(planning.Unknowns)`
-//! - `pub fn orderingByCounts(choice: Choice(planning.Ordering), features: *const Features, factor_pin: ?exec.Backend) Choice(planning.Ordering)`
+//! - `pub fn orderingByCounts(choice: Choice(planning.Ordering), features: *const Features) Choice(planning.Ordering)`
 //! - `pub fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combination, features: *const Features, contract: Contract, overrides: Overrides) Error!Choice(planning.Ordering)`
 //! - `pub fn pricedUnder(features: *const Features, ordering: planning.Ordering) Features`
 
@@ -48,19 +48,15 @@ pub fn unknownsOf(features: *const Features, overrides: Overrides) Error!Choice(
     } };
 }
 
-/// The registered choice of ordering, kept only where its counts beat the
-/// incumbent's on the objective that binds: depth when the factor is
-/// pinned to a card (a dependent chain's latency binds there, brief 2.5,
-/// "The rule for H2"), else the pairs a host refactor streams. A pin is
-/// kept whatever its counts; an admitted alternative with no counts loses.
-pub fn orderingByCounts(choice: Choice(planning.Ordering), features: *const Features, factor_pin: ?exec.Backend) Choice(planning.Ordering) {
+/// The registered choice of ordering, kept only where a refactor streams
+/// fewer pairs than under the incumbent. A pin is kept whatever its counts;
+/// an admitted alternative with no counts loses.
+pub fn orderingByCounts(choice: Choice(planning.Ordering), features: *const Features) Choice(planning.Ordering) {
     if (choice.reason != .registered) return choice;
     assert(choice.value == .nested_dissection);
     const incumbent: Choice(planning.Ordering) = .{ .value = .minimum_degree, .reason = .features_do_not_admit };
     const dissected = features.dissected orelse return incumbent;
-    const on_card = if (factor_pin) |pin| pin != .cpu else false;
-    const better = if (on_card) dissected.depth < features.critical_path_depth else dissected.pairs < features.factor_pairs;
-    if (!better) return .{ .value = .minimum_degree, .reason = .incumbent_counts_lower };
+    if (dissected.pairs >= features.factor_pairs) return .{ .value = .minimum_degree, .reason = .incumbent_counts_lower };
     return choice;
 }
 
@@ -76,7 +72,7 @@ pub fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combin
     if (overrides.ordering != null and !pinned) return filling;
     const steps = features.family == .operating_point or features.family == .transient;
     const repeats = features.family == .transient or what.sweep == .warm;
-    const replayed = (overrides.solve_form orelse .replay) == .replay and (overrides.factor orelse .cpu) == .cpu;
+    const replayed = (overrides.solve_form orelse .replay) == .replay;
     const admitted = features.rows_in_lanes and (repeats or pinned and steps) and replayed and (what.linear == .sparse_lu or what.linear == .held_factor);
     // A session's pin says nothing to its analyses that never step a real factor.
     if (pinned and !steps) return .{ .value = .minimum_degree, .reason = .not_applicable };
