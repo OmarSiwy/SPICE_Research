@@ -314,7 +314,7 @@ By this desk's price the card would take 0.023 ms an unknown and 54 ms a round. 
 | **On the card** | **2,794** | **3,315** | **3,837** | **4,359** |
 | Pinned on the host | 209 | 411 | 514 | 524 |
 
-So 8 GB hold it whole at every width, under the 6 GB kept free for the desktop, with nothing given up. An H100's 80 GB hold some 18 of it.
+So 8 GB hold it whole at every width, and under the 6 GB we allow ourselves beside the desktop, with nothing given up. An H100's 80 GB hold some 18 of it.
 
 **The index, by the bytes read.** An application reads both orders of an inverse once: 13.7 million entries, 82 MB at six bytes, 109 at eight. That is 0.18 against 0.24 ms at the RTX 3070's 448 GB/s, 0.025 against 0.033 at an H100's 3.35 TB/s. The upper half stands once a piece (section 9), so the 16 bits stay and nothing smaller pays for them.
 
