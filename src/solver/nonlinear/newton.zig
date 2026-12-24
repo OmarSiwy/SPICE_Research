@@ -22,6 +22,7 @@
 //!
 //! Contents:
 //! - `pub const Options = struct`: the tolerances and the step scale.
+//!     - `pub const linear: Options`: of a solve that one step ends.
 //!     - `pub fn of(accuracy: core.Accuracy) Options`
 //! - `pub const Verdict = enum(u8)`: where a lane stands.
 //! - `pub const State = struct`: the verdict, iteration count, limit and limiting of every lane.
@@ -58,6 +59,14 @@ pub const Options = struct {
     /// it (DECISIONS SC8). False where the caller moves more than the
     /// unknowns with it, as a transient does its charges, or wants ngspice's point.
     keeps_last_step: bool = false,
+    /// Whether the first iteration of a solve may be the last. ngspice's never is.
+    first_counts: bool = false,
+
+    /// The options of a solve whose equations are linear, on a factor known
+    /// good: its one step lands on the solution, so it is taken and accepted
+    /// whatever its length, as long as it is a number (DECISIONS SC14).
+    /// `reltol` is zero and not small: times an infinite step it is a NaN, which fails.
+    pub const linear: Options = .{ .reltol = 0, .abstol = std.math.floatMax(f64), .vntol = std.math.floatMax(f64), .keeps_last_step = true, .first_counts = true };
 
     /// The options of a solve under `accuracy`.
     /// Asserts that the tolerances are positive.
@@ -176,7 +185,8 @@ const alone_chunk = 4 * exec.chunk_len;
 /// The converge stage of one Newton iteration: decides every active lane
 /// from its iterate `x`, its Newton step `step` and `state.limited`, and
 /// moves each lane that is still active to `x + options.scale * step`. A
-/// lane on the first iteration of its solve, or limited, is not accepted.
+/// lane limited, or on the first iteration of its solve unless
+/// `options.first_counts`, is not accepted.
 /// A lane that converges keeps `x`, or with `options.keeps_last_step` takes
 /// its last step too; one still active once its solve has
 /// taken its limit fails; each active lane counts the iteration. `voltage`
@@ -187,7 +197,7 @@ pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool,
     const lane_count: u32 = @intCast(state.verdicts.len);
     assert(x.len == voltage.len * lane_count);
     assert(step.len == x.len);
-    assert(options.reltol > 0);
+    assert(options.reltol >= 0);
     const Context = struct { state: *State, x: []f64, step: []const f64, voltage: []const bool, options: Options };
     const context: Context = .{ .state = state, .x = x, .step = step, .voltage = voltage, .options = options };
     if (lane_count == 1) return acceptAlone(state, x, step, voltage, options, pool, width);
@@ -200,7 +210,7 @@ pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool,
                 const at = first + lane;
                 active = F.either(active, maskOf(F, lane, shared.state.verdicts[at] == .active));
                 // ngspice's `noncon`: a limited load, or the first iteration of a solve.
-                refused = F.either(refused, maskOf(F, lane, shared.state.limited[at] or shared.state.iterations[at] == 0));
+                refused = F.either(refused, maskOf(F, lane, shared.state.limited[at] or (shared.state.iterations[at] == 0 and !shared.options.first_counts)));
             }
             const converged = update(F, shared.x.ptr, shared.step.ptr, shared.voltage, lanes, first, active, refused, shared.options);
             for (0..F.width) |lane| shared.state.count(first + lane, bitOf(F, converged, lane));
@@ -255,7 +265,7 @@ fn acceptAlone(state: *State, x: []f64, step: []const f64, voltage: []const bool
     assert(state.verdicts.len == 1);
     if (state.verdicts[0] != .active) return;
     const Context = struct { x: []f64, step: []const f64, voltage: []const bool, options: Options, moved: std.atomic.Value(bool) };
-    var context: Context = .{ .x = x, .step = step, .voltage = voltage, .options = options, .moved = .init(state.limited[0] or state.iterations[0] == 0) };
+    var context: Context = .{ .x = x, .step = step, .voltage = voltage, .options = options, .moved = .init(state.limited[0] or (state.iterations[0] == 0 and !options.first_counts)) };
     if (!context.moved.load(.monotonic)) elements.runIn(alone_chunk, pool, width, 1, x.len, &context, struct {
         fn pass(comptime G: type, of: *Context, _: usize, first: usize, end: usize) void {
             const F = G.F;
@@ -423,4 +433,29 @@ test "a lane takes the step it converges on where the caller asks, and is then o
     try testing.expectApproxEqRel(2.124e-6, after[1][0] - root, 1e-3);
     try testing.expectEqual(after[0][1], after[1][1]);
     try testing.expectEqual(after[1][0], after[1][1]);
+}
+
+test "a linear solve is accepted at its first step, however long, and never on one that is no number" {
+    // Oracle: a linear system's first Newton step is its solution, so the lane stands at
+    // x + step; a step that is infinite or a NaN solves nothing. Alone and among lanes.
+    const testing = std.testing;
+    var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
+    defer pool.deinit(testing.allocator);
+    for ([_]f64{ 1e30, 0, std.math.inf(f64), -std.math.inf(f64), std.math.nan(f64) }) |long| for ([_]u32{ 1, 4 }) |lanes| for (std.enums.values(exec.Width)) |width| {
+        if (width.lanes() > lanes and lanes > 1) continue;
+        var state: State = try .init(testing.allocator, lanes, 10);
+        defer state.deinit(testing.allocator);
+        var x: [12]f64 = @splat(2);
+        var step: [12]f64 = @splat(-1);
+        // The last unknown of the first lane.
+        step[2 * lanes] = long;
+        accept(&state, x[0 .. 3 * lanes], step[0 .. 3 * lanes], &.{ true, false, true }, .linear, &pool, width);
+        try testing.expectEqual(@as(Verdict, if (std.math.isFinite(long)) .converged else .active), state.verdicts[0]);
+        try testing.expectEqual(@as(f64, 1), x[0]);
+        if (std.math.isFinite(long)) try testing.expectEqual(2 + long, x[2 * lanes]);
+        for (state.verdicts[1..], x[1..lanes]) |verdict, at| {
+            try testing.expectEqual(Verdict.converged, verdict);
+            try testing.expectEqual(@as(f64, 1), at);
+        }
+    };
 }

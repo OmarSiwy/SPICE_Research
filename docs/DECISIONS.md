@@ -3906,6 +3906,19 @@ Newton's rule never accepts a first iteration, so each step of a linear circuit 
 - `rc` over a million steps on one core at least 1.2 times faster by pairs; no deck of the list slower.
 One byte that differs and the idea dies.
 
+*The result: met, and built.* 24 December 2026 (`research/rivals/once.py`, `logs/once.txt`, `logs/once-times.txt`). The same bytes and the same steps in all 50 runs: ten decks, each on one worker, on four, with TR-BDF2, with Gear 2, and publishing the updated point.
+| Deck, one core, alone, medians of 7 pairs | Before | After | |
+|---|---|---|---|
+| `rc`, a million steps | 983 ms | 727 ms | 1.35 times; 2,012,030 iterations to 1,013,582 |
+| a line of 1,000 sections | 9.08 | 7.66 | 1.19 |
+| a line spread over twelve decades | 3.21 | 2.68 | 1.20 |
+| `ladder_20` | 0.243 | 0.194 | 1.25 |
+| a net of 900 nodes with inductors | 27.8 | 27.7 | 1.00: untouched |
+
+ngspice 47 takes 1.90 s on `rc` in the same turn: 2.6 times ours, 1.9 before.
+*How.* `Newton.Options.linear` accepts a first step that is finite; the factor's cache holds whether its first solve stood when it was tested once more. A factor that needed a third iteration is never trusted. TR-BDF2 changes its weight at every stage, so it gains 1 to 5% of its iterations.
+*What stays out.* An inductor is a device batch, so a circuit with one iterates as before, though it is as linear; its flux is read from the last evaluation, which one solve would leave a point behind. Windows of several steps have a loop of their own (`window/pass.zig`) and are untouched.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**

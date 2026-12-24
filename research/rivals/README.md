@@ -52,7 +52,7 @@ Xyce as an initial condition: by `.nodeset` it starts `sram_100` in the opposite
 these four turns had others' builds beside them (load 20 to 40). On a quieter machine, three turns with ngspice's
   head: 50.9, 79.8 (1.6x) and 102.3 s (2.0x). Our plan runs PSP103 one transistor at a time and skips none; its kernel, 180 ns against 1,440, waits for request 48 (r5-eval-PSP).
 - **A few transistors**: `pulse_train` 1.1 times ngspice, `opamp_open` 1.6, `opamp_loop` and `crossing` 1.8, `latch` 3.1. BSIM4's evaluation is 52 to 65% of the first four.
-- **A linear circuit**: an RC over a million steps (VACASK's `rc`), 1.04 s ours, 1.29 VACASK, 1.88 ngspice. It takes two solves a step, of which ES-C3 spares one with the same bits.
+- **A linear circuit**: an RC over a million steps (VACASK's `rc`), 1.04 s ours, 1.29 VACASK, 1.88 ngspice. It took two solves a step; since SC14 one, the same bytes: 0.73 s (`once.py`).
 
 ## Who starts, finishes and is right (`robust.py`, `logs/robust.txt`)
 
