@@ -4052,6 +4052,20 @@ iterations, so those segments keep 32. The cut depends on the sweep and the
 plan alone. Replay along a segment (plan item 1C) goes where `solveNext`
 starts from the last point.
 
+**ST12. A sweep is joined only where both sides of a seam are one solution.** (The line, written before the code.)
+A sweep means that every point starts from the one before it (ngspice's
+`dctrcurv.c`), so where a circuit has two solutions the way there picks one.
+ST9's segments each start afresh and are joined unchecked: `schmitt_sweep`
+publishes its unstable middle solution from 1.33 to 2.15 V going up and from
+2.11 to 1.29 V going down, 62 and 76 of 401 points. From here a segment also
+solves the next one's first point from its own last; where the two are not one
+solution by the acceptance test at twice its tolerance, the next segment is
+solved again, in order, from there. The line: (1) all 401 points of
+`schmitt_sweep`, up and down, equal ngspice 47's own sweep within that test,
+seen red first; (2) a sweep without hysteresis keeps its bytes at every worker
+count, and its time grows by no more than the seams' solves; (3) no sweep
+publishes a solution that its own order does not reach.
+
 **ST10. What plan step 3 leaves open** (held by the owner's call: architecture research first).
 (1) Both sweeps miss their line, 3 times ngspice, on one worker; the model
 is 86% of them and waits for 1A and 1C. (2) A loaded rail behind a
