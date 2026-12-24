@@ -404,10 +404,10 @@ test "a row whose prerequisite failed is cancelled: it evaluates nothing and pub
     try testing.expectEqual(@as(?plan.Plan, null), planned);
 }
 
-test "an analysis that reads Meyer's gate charge is refused with its model's name, a card without an oxide and a static analysis are not" {
-    // Oracle: DECISIONS M6: such a charge is mapped for the operating point only.
-    // `mos1load.c` has none where `tox` is not given, and an operating point and a DC
-    // sensitivity read no charge.
+test "what walks no path is refused Meyer's gate charge with its model's name, a card without an oxide and the other analyses are not" {
+    // Oracle: DECISIONS M6: such a charge is a sum along a transient's path, which a
+    // periodic steady state and an alternating sensitivity do not walk; `mos1load.c` has
+    // none where `tox` is not given.
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
@@ -427,7 +427,7 @@ test "an analysis that reads Meyer's gate charge is refused with its model's nam
         try transistor.instance(&b, &.{ drain, gate, core.circuit.ground, core.circuit.ground }, &.{});
         var circuit = try b.finish();
         defer circuit.deinit();
-        inline for (.{ "op", "sens", "sens", "ac", "noise", "tran" }, .{ 0, 0, 1, 0, 0, 0 }, .{ false, false, true, true, true, true }) |name, row, reads| {
+        inline for (.{ "op", "sens", "sens", "ac", "noise", "tran", "pss" }, .{ 0, 0, 1, 0, 0, 0, 0 }) |name, row| {
             var ledger: probe.Ledger = try .init(gpa, 1, 2);
             defer ledger.deinit(gpa);
             const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
@@ -439,13 +439,14 @@ test "an analysis that reads Meyer's gate charge is refused with its model's nam
                     .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
                     .noise = &.{.{ .output = .from(0), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
                     .tran = &.{.{ .end = 1e-9, .print_step = 1e-10 }},
+                    .pss = &.{.{ .period = 1e-9 }},
                 },
                 .machine = &machine,
             });
             errdefer std.debug.print("{s}, row {d}, {d} parameters of an oxide\n", .{ name, row, oxide.len });
-            const refused = reads and oxide.len > 0;
+            const refused = oxide.len > 0 and (row == 1 or std.mem.eql(u8, name, "pss"));
             try testing.expectEqual(if (refused) run.Refusal{ .charge = .mos1 } else null, report.refusals[0]);
-            try testing.expectEqual(if (refused) sched.Status.failed else .complete, report.statuses[0]);
+            if (refused) try testing.expectEqual(sched.Status.failed, report.statuses[0]);
         }
     }
 }

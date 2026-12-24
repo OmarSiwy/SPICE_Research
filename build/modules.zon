@@ -125,6 +125,8 @@
         .{ .path = "advise.zig", .probe = .both },
         // Netlists: the circuits they build against ones built by hand, their answers, what is refused, workers, memory.
         .{ .path = "frontend/root.zig", .probe = .both },
+        // A netlist's switches: where they stand and turn, an oscillator against its closed form, what is refused.
+        .{ .path = "frontend/switches.zig" },
         // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
         .{ .path = "frontend/guide.zig" },
         .{ .path = "placement/root.zig" },

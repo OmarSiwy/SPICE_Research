@@ -1,0 +1,32 @@
+nfet_01v8__tt             180 cards, 180 within the declared ranges; kernels {'bsim4va_sky130_n_ends': 82, 'bsim4va_sky130_n_ends_flags': 98}; outside: 
+nfet_01v8_lvt__tt          88 cards, 88 within the declared ranges; kernels {'bsim4va_sky130_n_ends_flags': 88}; outside: 
+nfet_g5v0d10v5__tt         88 cards, 88 within the declared ranges; kernels {'None': 88}; outside: 
+pfet_01v8__tt             108 cards, 108 within the declared ranges; kernels {'bsim4va_sky130_p_ends': 75, 'None': 6, 'bsim4va_sky130_p_ends_flags': 27}; outside: 
+pfet_01v8_hvt__tt         198 cards, 198 within the declared ranges; kernels {'None': 24, 'bsim4va_sky130_p_ends_flags': 174}; outside: 
+pfet_01v8_lvt__tt          48 cards, 48 within the declared ranges; kernels {'None': 48}; outside: 
+pfet_g5v0d10v5__tt         88 cards, 88 within the declared ranges; kernels {'bsim4va_sky130_p_ends_flags': 88}; outside: 
+special_nfet_01v8__tt       2 cards, 2 within the declared ranges; kernels {'bsim4va_sky130_n_ends': 2}; outside: 
+special_pfet_01v8_hvt__tt    1 cards, 1 within the declared ranges; kernels {'bsim4va_sky130_p_ends_flags': 1}; outside: 
+esd_nfet_01v8               3 cards, 3 within the declared ranges; kernels {'refused: error: OutOfRange': 3}; outside: 
+esd_nfet_05v0_nvt           3 cards, 3 within the declared ranges; kernels {'refused: error: OutOfRange': 3}; outside: 
+esd_nfet_g5v0d10v5         11 cards, 11 within the declared ranges; kernels {'refused: error: OutOfRange': 11}; outside: 
+esd_pfet_g5v0d10v5          8 cards, 8 within the declared ranges; kernels {'refused: error: OutOfRange': 8}; outside: 
+nfet_03v3_nvt               9 cards, 9 within the declared ranges; kernels {'refused: error: OutOfRange': 9}; outside: 
+nfet_05v0_nvt              11 cards, 11 within the declared ranges; kernels {'refused: error: OutOfRange': 11}; outside: 
+nfet_g5v0d16v0              5 cards, 5 within the declared ranges; kernels {'refused: error: OutOfRange': 5}; outside: 
+pfet_01v8_mvt               2 cards, 2 within the declared ranges; kernels {'refused: error: OutOfRange': 2}; outside: 
+pfet_g5v0d16v0              2 cards, 2 within the declared ranges; kernels {'refused: error: OutOfRange': 2}; outside: 
+rf_nfet_01v8                0 cards, 0 within the declared ranges; kernels {}; outside: 
+rf_nfet_01v8_b             18 cards, 18 within the declared ranges; kernels {'refused: error: OutOfRange': 18}; outside: 
+rf_nfet_01v8_lvt            0 cards, 0 within the declared ranges; kernels {}; outside: 
+rf_nfet_01v8_lvt_b         18 cards, 18 within the declared ranges; kernels {'refused: error: OutOfRange': 18}; outside: 
+rf_nfet_g5v0d10v5           0 cards, 0 within the declared ranges; kernels {}; outside: 
+rf_nfet_g5v0d10v5_b         8 cards, 8 within the declared ranges; kernels {'refused: error: OutOfRange': 8}; outside: 
+rf_pfet_01v8                0 cards, 0 within the declared ranges; kernels {}; outside: 
+rf_pfet_01v8_b             18 cards, 18 within the declared ranges; kernels {'refused: error: OutOfRange': 18}; outside: 
+rf_pfet_01v8_mvt            0 cards, 0 within the declared ranges; kernels {}; outside: 
+special_nfet_latch          1 cards, 1 within the declared ranges; kernels {'None': 1}; outside: 
+special_nfet_pass           1 cards, 1 within the declared ranges; kernels {'None': 1}; outside: 
+special_nfet_pass_flash     2 cards, 2 within the declared ranges; kernels {'refused: error: OutOfRange': 1, 'None': 1}; outside: 
+special_nfet_pass_lvt       1 cards, 1 within the declared ranges; kernels {'refused: error: OutOfRange': 1}; outside: 
+special_pfet_latch          2 cards, 2 within the declared ranges; kernels {'None': 2}; outside: 

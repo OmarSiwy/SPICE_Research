@@ -12,12 +12,14 @@
 //!   vpwl <plus> <minus> <seconds> <volts> [<seconds> <volts>]...
 //!   x <card> <mfactor> <node>...            (an instance of a `card` of any model, its terminals in the model's order)
 //!   toggle <clock> <out>                    (the core's own divider by two, `device.card(.toggle)`)
+//!   turn <node> <volts> <band>              (a level a transient ends a step at: `tran.Crossing`)
 //! A `card` line may name any model of the build (`-Dmodels`); one that is not in it is `error.UnknownModel`.
 //!
 //! Contents:
 //! - `pub const Deck = struct`: a circuit's text, read.
 //! - `pub fn parse(arena: Allocator, text: []const u8) !Deck`
 //! - `pub fn build(gpa: Allocator, deck: Deck) !Circuit`
+//! - `pub fn turns(comptime Crossing: type, arena: Allocator, deck: Deck) ![]const Crossing`: the levels its transient watches.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -38,7 +40,7 @@ pub const Deck = struct {
 const session_heads = [_][]const u8{ "node", "nodeset", "start", "op", "tran", "dc", "ac", "watch" };
 
 /// Every line's head.
-const Head = enum { node, nodeset, start, op, tran, dc, ac, watch, card, vdc, vpulse, vsine, vexp, vpwl, r, c, l, m, x, toggle };
+const Head = enum { node, nodeset, start, op, tran, dc, ac, watch, card, vdc, vpulse, vsine, vexp, vpwl, r, c, l, m, x, toggle, turn };
 
 /// Reads one line's fields.
 const Reader = struct {
@@ -163,6 +165,23 @@ pub fn build(gpa: Allocator, deck: Deck) !Circuit {
         }
     }
     return builder.finish();
+}
+
+/// The levels of the `turn` lines, in `arena`. Errors: `BadLine`, `UnknownNode`.
+pub fn turns(comptime Crossing: type, arena: Allocator, deck: Deck) ![]const Crossing {
+    var list: std.ArrayList(Crossing) = .empty;
+    var lines = std.mem.tokenizeScalar(u8, deck.text, '\n');
+    while (lines.next()) |line| if (std.mem.eql(u8, headOf(line), "turn")) {
+        var fields = std.mem.tokenizeScalar(u8, line, ' ');
+        _ = fields.next();
+        const name = fields.next() orelse return error.BadLine;
+        const node = for (deck.description.names, 0..) |known, row| {
+            if (std.mem.eql(u8, known, name)) break row;
+        } else return error.UnknownNode;
+        const at: Reader = .{ .fields = &fields, .nodes = undefined };
+        try list.append(arena, .{ .node = .from(@intCast(node)), .threshold = try at.number(), .band = try at.number() });
+    };
+    return list.items;
 }
 
 // ---- private ----

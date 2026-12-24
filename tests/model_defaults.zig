@@ -93,7 +93,9 @@ fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: [
         try testing.expectEqual(theirs.len, ours.len);
         var largest: f64 = 0;
         var worst: f64 = 0;
-        for (theirs, ours) |a, b| {
+        for (theirs, ours, 0..) |a, b, index| {
+            // ngspice's slopes of level 3 are not its current's own (`mos3load.c` holds vdsat still): its charges alone are compared.
+            if (parts == 2 and index % 2 == 0 and std.mem.eql(u8, card.model, "mos3")) continue;
             largest = @max(largest, @abs(a));
             worst = @max(worst, @abs(a - b));
         }
@@ -123,17 +125,9 @@ fn check(gpa: Allocator, card: Card, kind: device.Kind) !u32 {
         .accuracy = solved,
         .machine = &machine,
     });
-    // A known gap: Meyer's gate charge is refused off the operating point until it is right (request 60, DECISIONS M6).
-    const meyer = for ([_][]const u8{ "mos1", "mos2", "mos3" }) |name| {
-        if (std.mem.eql(u8, card.model, name)) break true;
-    } else false;
-    for (report.statuses, report.refusals, 0..) |status, refusal, query| {
-        if (meyer and query > 0) {
-            try testing.expectEqual(kind, (refusal orelse return error.NotRefused).charge);
-        } else try testing.expectEqual(sched.Status.complete, status);
-    }
+    for (report.statuses) |status| try testing.expectEqual(sched.Status.complete, status);
     var off = try compare(card, "at rest", report.results[0], "rest", 1);
-    if (responds and !meyer) {
+    if (responds) {
         off += try compare(card, "by its second terminal", report.results[1], "by_second", 2);
         off += try compare(card, "by its first terminal", report.results[2], "by_first", 2);
     }

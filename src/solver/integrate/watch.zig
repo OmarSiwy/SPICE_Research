@@ -34,8 +34,10 @@ const laneIndex = core.lanes.laneIndex;
 
 /// A level whose crossing by a node's voltage is an event: located on the
 /// accepted step's dense output, checked by one device evaluation, and
-/// settled by cutting the step there or landing a retry on it.
-pub const Crossing = struct { node: core.circuit.NodeId, threshold: f64 };
+/// settled by cutting the step there or landing a retry on it. A node above
+/// the level is below it again once it has fallen `band` volts under it:
+/// a Schmitt trigger's memory, for a device that has one.
+pub const Crossing = struct { node: core.circuit.NodeId, threshold: f64, band: f64 = 0 };
 
 /// Which side of its level a watched node stands on: the sign of `v - threshold`.
 pub const Side = enum(i8) { below = -1, above = 1 };
@@ -56,6 +58,7 @@ pub const Watch = struct {
         starts[0] = 0;
         for (lists, 0..) |list, lane| starts[lane + 1] = starts[lane] + @as(u32, @intCast(list.len));
         const sides = try gpa.alloc(Side, starts[lists.len]);
+        @memset(sides, .below);
         assert(sides.len == starts[lists.len]);
         return .{ .lists = lists, .sides = sides, .starts = starts };
     }
@@ -73,7 +76,9 @@ pub const Watch = struct {
         const count = watch.lists.len;
         assert(lane < count);
         for (watch.lists[lane], watch.sides[watch.starts[lane]..watch.starts[lane + 1]]) |crossing, *side| {
-            side.* = sideOf(x[laneIndex(crossing.node.index(), lane, count)], crossing.threshold);
+            // A step sent to a level ends a little to either side of it, and the node may turn back there.
+            const slack = 5e-7 * crossing.band * @as(f64, @floatFromInt(@backingInt(side.*)));
+            side.* = sideOf(x[laneIndex(crossing.node.index(), lane, count)], levelOf(crossing, side.*) + slack);
         }
     }
 
@@ -90,10 +95,18 @@ pub const Watch = struct {
         var first: ?f64 = null;
         for (watch.lists[lane], watch.sides[watch.starts[lane]..watch.starts[lane + 1]]) |crossing, side| {
             const node = crossing.node.index();
-            if (sideOf(ends.x_new[laneIndex(node, lane, count)], crossing.threshold) == side) continue;
-            const cubic = dense_output.cubicOf(ends, node, lane, crossing.threshold);
+            const level = levelOf(crossing, side);
+            const old = ends.x_old[laneIndex(node, lane, count)];
+            const new = ends.x_new[laneIndex(node, lane, count)];
+            if (sideOf(new, level) == side) continue;
+            const cubic = dense_output.cubicOf(ends, node, lane, level);
             if (cubic[0] == 0) continue;
-            const at = events.locate.earliest(cubic) orelse continue;
+            // What a trigger turns often sets its own node: after a jump the trapezoid's slope there holds the
+            // rounding of the shortest step since, which it never damps. A cubic that such slopes bend back (they
+            // are not both within 0 to 3 times the secant's, Fritsch and Carlson 1980) gives way to the secant.
+            const slopes = [2]f64{ cubic[1] / (new - old), (cubic[1] + 2 * cubic[2] + 3 * cubic[3]) / (new - old) };
+            const bends = @min(slopes[0], slopes[1]) < 0 or @max(slopes[0], slopes[1]) > 3;
+            const at = if (crossing.band > 0 and bends) (level - old) / (new - old) else events.locate.earliest(cubic) orelse continue;
             if (at <= minimum) continue;
             first = if (first) |earlier| @min(earlier, at) else at;
         }
@@ -122,6 +135,13 @@ pub fn passes(static: []const f64, dynamic: []const f64, voltage: []const bool, 
         if (!(@abs(static[at] + dynamic[at]) <= accuracy.reltol * @max(@abs(static[at]), @abs(dynamic[at])) + floor)) return false;
     }
     return true;
+}
+
+// ---- private ----
+
+/// The level that ends a stay on `side` of `crossing`.
+fn levelOf(crossing: Crossing, side: Side) f64 {
+    return if (side == .above) crossing.threshold - crossing.band else crossing.threshold;
 }
 
 // ---- tests ----
@@ -160,6 +180,27 @@ test "a crossing at the step's start, an ulp short of the last cut, is passed ov
     const ends: dense_output.Ends = .{ .x_old = &.{0.9 + 1e-15}, .x_new = &.{0.7}, .rate_old = &.{-0.2}, .rate_new = &.{-0.2}, .step = &.{1} };
     try testing.expectApproxEqAbs(@as(f64, 0.5), watch.earliest(ends, 0, 1e-12).?, 1e-12);
     try testing.expect(watch.earliest(ends, 0, 0).? < 1e-12);
+}
+
+test "a node with a band is past its level until it has fallen through the band, and may turn back on landing" {
+    // Oracle: a Schmitt trigger by hand: level 3, band 1, each step a straight line. 2.5 to 3.5 crosses 3 halfway; back to
+    // 2.5 crosses nothing; 2.5 to 1.5 crosses 2 halfway, and is sent there, but ends 1e-7 above it: it is past it all the
+    // same, so the way up to 4 crosses 3 halfway. A slope at the end 1e6 times the line's, which bends the cubic back,
+    // moves no crossing.
+    const gpa = testing.allocator;
+    const lists = [_][]const Crossing{&.{.{ .node = .from(0), .threshold = 3, .band = 1 }}};
+    var watch: Watch = try .init(gpa, &lists);
+    defer watch.deinit(gpa);
+    watch.settle(0, &.{2.5});
+    const landed = 2 + 1e-7;
+    for ([_]struct { f64, f64, ?f64, f64 }{ .{ 2.5, 3.5, 0.5, 3.5 }, .{ 3.5, 2.5, null, 2.5 }, .{ 2.5, 1.5, 0.5, landed }, .{ landed, 4, 0.5, 4 } }) |case| {
+        const from, const to, const wanted, const ends = case;
+        for ([_]f64{ 1, 1e6 }) |bend| {
+            const found = watch.earliest(.{ .x_old = &.{from}, .x_new = &.{to}, .rate_old = &.{to - from}, .rate_new = &.{bend * (to - from)}, .step = &.{1} }, 0, 0);
+            if (wanted) |theta| try testing.expectApproxEqAbs(theta, found.?, 1e-6) else try testing.expectEqual(null, found);
+        }
+        watch.settle(0, &.{ends});
+    }
 }
 
 test "the check passes a residual within the row test and fails one past it, or NaN" {

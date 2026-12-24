@@ -225,11 +225,15 @@ const Asker = struct {
                 if (minus == core.circuit.ground) values[plus.index()] = volts;
                 if (plus == core.circuit.ground) values[minus.index()] = -volts;
             }
+            for (asker.built.turns) |turn| values[turn.node.index()] = turn.start;
             for (asker.initial.items) |told_node| values[told_node.node.index()] = told_node.volts;
             row.start = .{ .initial = values };
         } else if (asker.initial.items.len != 0) {
             return asker.refuse(.unsupported, control.card, "an .ic without 'uic' on this card holds the nodes while the start is solved, which is not built", .{});
         }
+        const crossings = try asker.arena.alloc(@typeInfo(@FieldType(Row("tran"), "crossings")).pointer.child, asker.built.turns.len);
+        for (crossings, asker.built.turns) |*crossing, turn| crossing.* = .{ .node = turn.node, .threshold = turn.volts, .band = turn.band };
+        row.crossings = crossings;
         try asker.tran.append(asker.arena, row);
         try asker.query("tran", asker.tran.items.len - 1);
         asker.asks.items[asker.asks.items.len - 1].from = from;
