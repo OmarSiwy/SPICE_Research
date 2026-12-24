@@ -21,6 +21,7 @@ const run = @import("run");
 const sched = @import("sched");
 const periodic = @import("periodic");
 const op = @import("analyses").Module(.op);
+const dc = @import("analyses").Module(.dc);
 const technique = @import("techniques").Module(.charge_flux_mna);
 const Topology = @import("fixtures/topology.zig").Topology;
 const trigger = @import("fixtures/trigger.zig");
@@ -212,6 +213,63 @@ test "harmonic balance from any guess ends at the operating point, or says that 
         for (0..samples) |sample| try trigger.expectPoint(cold.x, context.accuracy, tones.solution(), sample, samples);
     }
     try testing.expect(reached > 0);
+}
+
+test "a sweep through hysteresis follows its own branch, up and down, joined from segments on any workers" {
+    // Oracle: what a sweep is (ngspice's `dctrcurv.c`): every point solved from the one before
+    // it, here one after the other. Between the trigger's two thresholds the way up and the way
+    // down are two solutions, and a segment that starts afresh there finds a third between them.
+    const gpa = testing.allocator;
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    const context = bench.context();
+    const n = bench.circuit.unknown_count;
+    const count = 401;
+    var ways: [2][]f64 = undefined;
+    for (&ways) |*way| way.* = try gpa.alloc(f64, count * n);
+    defer for (ways) |way| gpa.free(way);
+    for (ways, [_]dc.Params{ .{ .swept = .{ .source = .from(1) }, .start = 0, .stop = 4, .step = 0.01 }, .{ .swept = .{ .source = .from(1) }, .start = 4, .stop = 0, .step = -0.01 } }) |way, sweep| {
+        try testing.expectEqual(count, sweep.count());
+        var batch: op.Batch(technique) = try .init(gpa, context, 1);
+        defer batch.deinit(gpa);
+        try batch.prepare(gpa, context, &.{.{ .source = .from(1), .volts = sweep.value(0) }});
+        batch.stampStepSize(context);
+        try batch.solve(gpa, context);
+        const last = try gpa.alloc(f64, batch.x.len);
+        defer gpa.free(last);
+        for (0..count) |k| {
+            if (k > 0) {
+                @memcpy(last, batch.x);
+                try batch.solveNext(gpa, context, .{ .source = .from(1), .volts = sweep.value(@intCast(k)) }, last);
+            }
+            try testing.expectEqual(newton.Verdict.converged, batch.state.verdicts[0]);
+            @memcpy(way[k * n ..][0..n], batch.x[0..n]);
+        }
+        var published: ?[]const f64 = null;
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        for ([_]u32{ 1, 3 }) |workers| {
+            var pool: exec.Pool = try .init(gpa, testing.io, workers);
+            defer pool.deinit(gpa);
+            var ledger: probe.Ledger = try .init(gpa, workers, 1);
+            defer ledger.deinit(gpa);
+            const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &bench.circuit, .queries = &.{.{ .analysis = run.tagOf("dc"), .params = 0 }}, .parameters = .{ .dc = &.{sweep} }, .machine = &machine, .overrides = .{ .initialiser = .wave_order } });
+            try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+            const data = report.results[0].data;
+            for (0..count) |k| for (0..trigger.nodes) |node| {
+                const volts = way[k * n + node];
+                errdefer std.debug.print("input {d}, node {d}\n", .{ sweep.value(@intCast(k)), node });
+                try testing.expectApproxEqAbs(volts, data[k * (n + 1) + 1 + node], 2 * (context.accuracy.reltol * @abs(volts) + context.accuracy.vntol));
+            };
+            if (published) |first| try testing.expectEqualSlices(u64, @ptrCast(first), @ptrCast(data));
+            published = data;
+        }
+    }
+    // The two ways part between the thresholds: collector 2 a volt and more.
+    var parted: u32 = 0;
+    for (0..count) |k| parted += @intFromBool(@abs(ways[0][k * n + 3] - ways[1][(count - 1 - k) * n + 3]) > 1);
+    try testing.expect(parted > 20);
 }
 
 test "the trigger of Gummel-Poon transistors stands where ngspice has it at every input, from the wave-order start too" {
