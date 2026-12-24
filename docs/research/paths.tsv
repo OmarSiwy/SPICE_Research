@@ -474,7 +474,7 @@ coil-start	planned: an edge more in a search that runs once	the start is the hos
 held-stall	built: fewer lines than before	the same rule; on a card a factor of a solve's own matrix is dear and its sweeps serial, so there the exact factor may come first (not priced)
 replay-inner	open: 50 kept partials a transistor for 18, a block of 36 entries for 16	the same trade; its memory a transistor matters more there
 kernel-real-cards	planned: lines of `build/shapes.zig`, an object a shape in the model library	the card's kernels are made from the same shapes, so it lacks them too
-ES-C3	taken, measured: 1.35x on an RC circuit of a million steps, 1.19 to 1.25 on other linear lines, the same bytes (SC16); not with inductors	nothing there: a circuit without devices needs no time loop on a card (ES-LCONF)
+ES-C3	taken, measured: 1.31x on an RC circuit of a million steps, 1.21 to 1.26 on other linear lines, the same bytes (SC16); not with inductors	nothing there: a circuit without devices needs no time loop on a card (ES-LCONF)
 rv-gap	not built, the lead's decision: ngspice's steps (SC12), `trtol` for more care; VACASK 0.22 of the error for 1.17 times the steps, `trtol` 3.5 0.37 for 1.2 times the iterations (sram_10k)	the same steps on a card, so the same answer
 rob-one-book	open: one evaluation a step of batches with state	open: the same, state lives on the host today
 rob-all-models	taken	taken: the oracle runs the card's kernels against the host's

@@ -3990,17 +3990,17 @@ Newton's rule never accepts a first iteration, so each step of a linear circuit 
 - `rc` over a million steps on one core at least 1.2 times faster by pairs; no deck of the list slower.
 One byte that differs and the idea dies.
 
-*The result: met, and built.* 24 December 2026 (`research/rivals/once.py`, `logs/once.txt`, `logs/once-times.txt`). The same bytes and the same steps in all 50 runs: ten decks, each on one worker, on four, with TR-BDF2, with Gear 2, and publishing the updated point.
+*The result: met, and built.* 24 December 2026 (`research/rivals/once.py`). Against `main` 6c8c5d54 the same bytes and the same steps in all 50 runs (`logs/once.txt`): ten decks, each on one worker, on four, with TR-BDF2, with Gear 2, and publishing the updated point. Merged with `main` 106e4978 (SC14, and SC15 without TR-BDF2) and compared with it again: 40 of 40 (`logs/once-main.txt`). The times are of that second comparison (`logs/once-times.txt`); against 6c8c5d54 `rc` gave 1.35.
 | Deck, one core, alone, medians of 7 pairs | Before | After | |
 |---|---|---|---|
-| `rc`, a million steps | 983 ms | 727 ms | 1.35 times; 2,012,030 iterations to 1,013,582 |
-| a line of 1,000 sections | 9.08 | 7.66 | 1.19 |
-| a line spread over twelve decades | 3.21 | 2.68 | 1.20 |
-| `ladder_20` | 0.243 | 0.194 | 1.25 |
-| a net of 900 nodes with inductors | 27.8 | 27.7 | 1.00: untouched |
+| `rc`, a million steps | 925 ms | 708 ms | 1.31 times (1.14 to 1.44); 2,012,030 iterations to 1,013,582 |
+| a line of 1,000 sections | 8.97 | 7.44 | 1.21 |
+| a line spread over twelve decades | 3.16 | 2.60 | 1.22 |
+| `ladder_20` | 0.237 | 0.188 | 1.26 |
+| a net of 900 nodes with inductors | 27.9 | 27.5 | untouched: 1.01 |
 
-ngspice 47 takes 1.90 s on `rc` in the same turn: 2.6 times ours, 1.9 before.
-*How.* `Newton.Options.linear` accepts a first step that is finite; the factor's cache holds whether its first solve stood when it was tested once more. A factor that needed a third iteration is never trusted. TR-BDF2 changes its weight at every stage, so it gains 1 to 5% of its iterations.
+ngspice 47 takes 1.88 s on `rc` in the same turn: 2.7 times ours, 2.0 before.
+*How.* `Newton.Options.linear` accepts a first step that is finite; the factor's cache holds whether its first solve stood when it was tested once more. A factor that needed a third iteration is never trusted.
 *What stays out.* An inductor is a device batch, so a circuit with one iterates as before, though it is as linear; its flux is read from the last evaluation, which one solve would leave a point behind. Windows of several steps have a loop of their own (`window/pass.zig`) and are untouched.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)

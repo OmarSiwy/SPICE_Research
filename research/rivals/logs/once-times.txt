@@ -1,7 +1,7 @@
-base6c 972.6565 once 719.7202 base6c 970.7350 once 726.6352 base6c 980.7035 once 728.2764 base6c 1024.8100 once 763.8543 base6c 983.3164 once 724.8954 base6c 985.3369 once 736.9370 base6c 985.0851 once 724.5490  rc.txt
-base6c 9.0735 once 7.6558 base6c 9.1033 once 7.6948 base6c 9.0801 once 7.6408 base6c 9.0389 once 7.6310 base6c 9.0099 once 7.6648 base6c 9.0760 once 7.6608 base6c 9.1271 once 7.6964  line_1000.txt
-base6c 3.2160 once 2.6852 base6c 3.2131 once 2.6732 base6c 3.2156 once 2.6829 base6c 3.2124 once 2.6790 base6c 3.2090 once 2.6804 base6c 3.2060 once 2.6906 base6c 3.2212 once 2.6843  line_spread.txt
-base6c 27.8034 once 27.7214 base6c 27.8009 once 27.7455 base6c 27.8024 once 27.7771 base6c 27.7957 once 27.6563 base6c 27.7875 once 27.6722 base6c 27.8021 once 27.6787 base6c 27.7792 once 27.6277  net_30.txt
-base6c 0.2430 once 0.1947 base6c 0.2446 once 0.1940 base6c 0.2453 once 0.1930 base6c 0.2433 once 0.1927 base6c 0.2427 once 0.1940 base6c 0.2425 once 0.1939 base6c 0.2424 once 0.1934  ladder_20.tran.txt
-Total analysis time (seconds) = 1.91311 Total analysis time (seconds) = 1.87169 Total analysis time (seconds) = 1.90367 ngspice 47
-ALONE on 0-3 (others: 25% of a core)
+base6c 923.7574 once 707.7400 base6c 943.6723 once 697.4334 base6c 925.4002 once 695.0678 base6c 924.9739 once 706.2267 base6c 918.1499 once 805.4572 base6c 923.1431 once 724.3654 base6c 1023.2665 once 708.4017  rc.txt
+base6c 8.9551 once 7.4396 base6c 8.9895 once 7.4368 base6c 8.9398 once 7.4389 base6c 9.0111 once 7.4654 base6c 9.0088 once 7.4354 base6c 8.9682 once 7.4475 base6c 8.9527 once 7.4191  line_1000.txt
+base6c 3.1748 once 2.6103 base6c 3.1726 once 2.6011 base6c 3.1728 once 2.6094 base6c 3.1546 once 2.5977 base6c 3.1649 once 2.5979 base6c 3.1538 once 2.5912 base6c 3.1404 once 2.5806  line_spread.txt
+base6c 27.6891 once 27.5311 base6c 27.9049 once 27.4043 base6c 27.9007 once 27.4969 base6c 28.0717 once 27.7589 base6c 27.8475 once 27.5872 base6c 28.0374 once 27.5542 base6c 27.9184 once 27.5240  net_30.txt
+base6c 0.2368 once 0.1872 base6c 0.2367 once 0.1875 base6c 0.2373 once 0.1881 base6c 0.2370 once 0.1874 base6c 0.2367 once 0.1871 base6c 0.2373 once 0.1886 base6c 0.2373 once 0.1878  ladder_20.tran.txt
+Total analysis time (seconds) = 1.91686 Total analysis time (seconds) = 1.87541 Total analysis time (seconds) = 1.87607 ngspice 47
+ALONE on 0-3 (others: 13% of a core)

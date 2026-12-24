@@ -139,7 +139,7 @@
 
 ### ES-C3 One solve a step for linear circuits: TAKEN
 
-**2026-12-24, built (DECISIONS SC16).** The second iteration runs on a new factor alone, where it tests something. Equal bytes in 50 of 50 runs; `rc` over a million steps 1.35 times faster on one core (2.6 times ngspice 47, from 1.9), other circuits of resistors and capacitors 1.19 to 1.25. Open: a circuit with inductors, which count as a device.
+**2026-12-24, built (DECISIONS SC16).** The second iteration runs on a new factor alone, where it tests something. Equal bytes in 90 of 90 runs; `rc` over a million steps 1.31 times faster on one core (2.7 times ngspice 47, from 2.0), other circuits of resistors and capacitors 1.21 to 1.26. Open: a circuit with inductors, which count as a device.
 
 **2026-12-23, a circuit that asks for it.** VACASK's `rc`, a million steps of one resistor and one capacitor: 0.94 s ours, 1.26 VACASK, 1.82 ngspice 45.2 (one core), at two solves a step, so 1.9 times ngspice where 3 is the floor; against 47 1.04, 1.29 and 1.88 s, 1.8 times. Still not built. [rivals](../../../research/rivals/README.md).
 
