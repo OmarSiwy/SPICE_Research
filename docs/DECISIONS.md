@@ -3891,7 +3891,7 @@ On each of these the core then stands within 1% of 47's own error, so what a rin
 *What it costs* (`cost.txt`, pairs, Zen 2): 1.003 of the time on one worker and 1.001 on four over 15 decks; `logic_10k` 1.04, for its points.
 *Against 47.* "ngspice's steps" (SC12) means the current release, so the oracle and every fixture moved from 45.2 to 47, no tolerance changed. In ngspice's mode 14 of the 17 generated decks have 47's points, rejections and iterations, with times to 1e-22 s and volts to between 1e-14 and 8e-7; `logic_1k` and `sram_10k` have its points and one iteration more, and volts to 2e-6.
 `ring_1k`'s rms, 0.452 mV for 0.352, is not its steps: they are the same to the bit, 508 iterations in both, and in ngspice's mode the volts agree to 1.3e-10. It is the published point (SC7, RB3), Newton's last update taken. With smaller errors of the steps that point shows: 0.103 for 0.095 on `tran_chain_1k`, 0.478 for 0.495 on `ring_10k`, equal elsewhere.
-*What stays different, by name:* `logic_10k` has one point more in ngspice, whose step ends on a corner but for the last bit and is halved, where ours lands (`resolution`). A run from given unknowns has three more there: with `uic` ngspice sets a corner at the first print step (`dctran.c`, 45.2 too).
+*What stays different, by name:* `logic_10k` has one point more in ngspice, whose step ends on a corner but for the last bit and is halved, where ours lands (`resolution`). A run from given unknowns has three more there: with `uic` ngspice sets a corner at the first print step (`dctran.c`, 45.2 too). That can cost much: `pll_1k` has 463 mV rms for ngspice's 14.66, and 14.65 with the corner (`research/kinds/logs/first-print-corner.txt`).
 *What else 47 changed, and moves results.* (1) Newton goes on until every device's own current has settled (0638aaa16, new in 47). With BSIM4 it asked for nothing on the decks tried; on the MOS level 1 chain it takes 942 iterations for our 938 and one step is 0.07 ps shorter, so that deck's points are a known gap (`settled_device_currents`).
 (2) **BSIM4 is wrong under stress in 47** (the change came with 46): with `ku0` set and `sa`, `sb` given the drain current is 17.1 uA; 45.2 has 27.90563 and so has the core with VerA's model, digit for digit, and the head since 51741af74 has 27.905 (`research/vs-ngspice/stress.py`, `stress.txt`). **Nothing is to be mended on our side:** a card with `ku0` is judged by 45.2. (3) By its source, not run: `SFFM` takes FC and FM in the other order, and a pulse of width 0 is one.
 (4) As released it does not compile without XSPICE, our build: one line is taken out (`flake.nix`, `research/vs-ngspice/source.sh`). Operating points, sweeps, AC and noise of every fixture are the same digits in both.
@@ -4530,6 +4530,7 @@ f32 throughout, sixteen rows a slice, sums in a fixed order of fixed width on
 every host, no fused multiply-add. A solve whose update reaches past three
 tests stops at 1e-3 of the test. A solve that stagnates gets a factor of its
 own matrix, then the exact one, whose pivot test stands (HF14).
+*Judged again on kinds of circuit* (`research/kinds/README.md`, at becf724b): 1.000 of the rms and worst error over an exact factor on 83 of 85 circuits, and on seven with nodes of their own (HF12). `load_switch` moves with its steps (0.90). `ab_opamp`, pinned, has single points up to 3 mV off, its worst error 8.3 times; the plan takes the exact factor there.
 
 **HF4. What a lane learns, it learns from its own counts.**
 Leaning within 2.1 of a length until 40 extra directions are spent; a factor
@@ -4816,6 +4817,7 @@ two is up to 33 mV from the truth in the worst one (`docs/BENCH.md` section 35).
 *Whoever needs ngspice's own point* asks for `published = .linearised`, and
 gets no replay; `bypass=none` turns it off by itself.
 What was not judged steps back by name (RB5).
+*Judged again on kinds of circuit* (23 December, `research/kinds/README.md`, against ngspice 47): replay itself adds nothing, 0.999 of the rms error on the mean of 50 families and no circuit over 1.02. The updated point falls by the line set for it: 1.010 on the mean, but `adder_monte_carlo` 1.30, `ring_1k` 1.28, `ring_100` 1.23, `w_ring_many` 1.14. By default only `ring_1k` of these gets it. What follows is the lead's to decide.
 
 **RB7. A step moves nothing it need not, and pulls every row's charge once.**
 Three changes, the same bytes: (1) an accepted step moves no lane that is not flagged

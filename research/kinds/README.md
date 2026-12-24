@@ -33,28 +33,31 @@ Known before: verdict 1 has 1.28 on `ring_1k` (one run, against 47), so it falls
 
 `n_logic_100` was in the list and left it before any error was read: ngspice finishes its reference at no tolerance. `logic_1k_resistive` stands for that family.
 
-**Found while checking which arms run, before any error was read** (`run.py admits`). `linear=held_factor` pinned ends ten circuits' runs as `failed`, where other pins that do not apply are refused by name: five with a coil (`logic_1k_coil`, `logic_10k_coil`, `lc_vco`, `crystal_oscillator`, `load_switch`), `logic_1k_ammeter`, `opamp_macromodel`, `hussamp`, `ab_opamp`, `ab_integ`. They have no arm D. The plan never chooses it there. The core's iteration count stops at 65,535.
+**Found while checking which arms run, before any error was read** (`run.py admits`). `linear=held_factor` pinned ends ten circuits' runs as `failed`, where other pins that do not apply are refused by name: five with a coil (`logic_1k_coil`, `logic_10k_coil`, `lc_vco`, `crystal_oscillator`, `load_switch`), `logic_1k_ammeter`, `opamp_macromodel`, `hussamp`, `ab_opamp`, `ab_integ`. They have no arm D at 719563d0. Since HF13 nine of them run; `opamp_macromodel` still ends as `failed`. The plan never chooses it there. The core's iteration count stops at 65,535.
 Several 10,000-transistor decks and the layouts take ngspice over 5 s, so there default over 47 stands against one run of ngspice.
 
 Bipolar circuits wait for the operating point `espice` is mending. The nine circuits held out by the coverage list are not touched.
 
 ## Result (23 December 2026)
 
-102 circuits, 35,982 runs, ngspice 47 ([every circuit](logs/verdicts.txt)). Nine circuits are under the floor. Ratios are rms, worst error; the means' standard errors are at most 0.0015.
+102 circuits, 35,982 runs of the core at 719563d0, ngspice 47 ([every circuit](logs/verdicts.txt)). Arms C and D once more, 12,240 runs, at becf724b, since the held factor changed that evening (HF13, HF14; [log](logs/held-again.txt)): C has the same bits on all 102 circuits. Nine circuits are under the floor. Ratios are rms, worst error; the means' standard errors are at most 0.0015.
 
 | Verdict | Mean over families | Circuits over 1.10 | |
 |---|---|---|---|
 | 1. published point, B over A | 1.010, 1.010 | 4 of 86 | **falls**, on single circuits, not on the mean |
 | 2. replay's budget, C over B | 0.999, 1.000 | none of 86 | stands |
-| 3. held factor, D over C | 1.000, 1.000 | none of 76 | stands |
-| 4. held factor with nodes of their own | 1.000, 1.000 | none of 7 | stands |
+| 3. held factor, D over C, 719563d0 | 1.000, 1.000 | none of 76, ten did not run | stood |
+| 3. the same, becf724b | 0.999, 1.012 | 1 of 85, one did not run | **falls** on one circuit's worst error |
+| 4. held factor with nodes of their own | 1.000, 1.000 | none of 7 | stands, on both |
 
 **Verdict 1, by kind** (rms): logic 1.012, wires 1.003, memory 1.025, amplifier 0.991, sampler 1.001, ring 1.035, resonator 1.001, power 0.972, layout 1.006.
 Over 1.10 in two kinds: `adder_monte_carlo` 1.30 (0.088 to 0.115 mV); the rings `ring_1k` 1.28, `ring_100` 1.23, `w_ring_many` 1.14. From 1.05 to 1.10: `latch`, `tran_chain_1k`, `v_ring_long`, `w_ring_wires`.
 Better by more than 5%: `snap` 0.83, `u_mixed_chain` 0.84, `v_ring_0v8` 0.91, `w_ring_0v9` 0.91, `load_switch` 0.94, `opamp_loop` 0.94. It goes both ways: the point is nearer the step's own solution, and the error of the steps, which it does not touch, decides the total.
 By default a circuit gets this point only where replay is on, from 500 transistors: `ring_1k` is then the one over 1.10.
 
-**Verdicts 2 and 3 were really tried:** replay on in every run of C, the held factor in every run of D, no circuit bit-equal to the arm before. The largest effect of replay on a circuit whose steps do not move is 0.14% (`opamp_open`), of the held factor 0.01%.
+**Verdict 3 falls on `ab_opamp`**, a level 2 amplifier that the held factor could not take before HF13: worst error 8.3 +- 1.0 times the exact factor's, rms 1.14 (0.10 to between 0.11 and 3.0 mV over the 60 runs). The harm is in single points, 7 of 2,008 over 0.1 mV and other ones at other tolerances, at steps of 100 ns; so some solves end too early there, which is a reading of the pattern and not shown. The same with its deck mended (2 points, 0.22 mV). Only the pin takes it there: the plan chooses the exact factor.
+
+**Verdicts 2 and 3 were really tried:** replay on in every run of C, the held factor in every run of D, no circuit bit-equal to the arm before. The largest effect of replay on a circuit whose steps do not move is 0.14% (`opamp_open`), of the held factor 0.01% but for `ab_opamp`; `load_switch` and `charge_pump` change with every step.
 
 **Pairs mattered on four circuits**, whose steps move with the tolerances: `gm6`, `soi_ring`, `charge_pump`, `load_switch`. On the others a run repeats.
 

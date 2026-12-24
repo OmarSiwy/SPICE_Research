@@ -2,7 +2,7 @@
 """The runs of README.md: every arm of every circuit at the same moved tolerances, one JSON line a run.
 
     python3 run.py nodes                          decks and fine references of the circuits with nodes of their own (`n_...`)
-    python3 run.py errors <out.jsonl> [name ...]  the runs; circuits already in <out.jsonl> are passed over
+    python3 run.py errors <out.jsonl> [name ...]  the runs; circuits already in <out.jsonl> are passed over. $ARMS=C,D runs those alone
     python3 run.py admits [name ...]              which arm runs at all, without an error read or printed
 
 $TESTBED_DATA holds the testbed's cases, $COVERAGE the coverage decks and references, $DRIVER the core, $NGSPICE ngspice 47.
@@ -188,11 +188,12 @@ def main():
         for name in sys.argv[3:] or names:
             if name in had:
                 continue
-            first = one((name, "47", 1.))
-            arms = [*ARMS, *(["47"] if first["seconds"] < SLOW and "refused" not in first else [])]
+            some = os.environ.get("ARMS")
+            first = one((name, "47", 1.)) if not some else None
+            arms = some.split(",") if some else [*ARMS, *(["47"] if first["seconds"] < SLOW and "refused" not in first else [])]
             rows = pool.map(one, [(name, a, s) for s in SCALES for a in arms], 1)
             with open(out, "a") as file:
-                file.write("".join(json.dumps(r) + "\n" for r in [*rows, {**first, "arm": "47 once"}]))
+                file.write("".join(json.dumps(r) + "\n" for r in [*rows, *([{**first, "arm": "47 once"}] if first else [])]))
             print(name, len(rows), "runs", flush=True)
 
 
