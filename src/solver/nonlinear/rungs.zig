@@ -43,6 +43,9 @@ pub const Rung = enum(u8) {
 pub const Record = struct {
     /// The row that kept the lane from its last refused point; null where none was.
     unbalanced: ?balance.Missing = null,
+    /// Whether the circuit has nodes without a DC path, whose charge alone
+    /// says where they stand, or nothing where the lane failed (DECISIONS C13).
+    adrift: bool = false,
     /// The rung the lane converged on; null while it has not.
     converged_on: ?Rung = null,
     /// Newton iterations each rung took; a nodeset hold's are plain Newton's.

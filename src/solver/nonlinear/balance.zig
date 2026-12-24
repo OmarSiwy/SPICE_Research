@@ -46,7 +46,8 @@ pub fn roomOf(context: anytype) usize {
 /// its layout, its system and the accuracy; `point` is `.{ .lanes, .x,
 /// .planes, .cells, .residual }`: the unknowns, the technique's planes and
 /// the devices' staged cells as the assembly left them, and every row's
-/// residual, a time step's or a period's with what its charges move. A NaN
+/// residual, a time step's or a period's with what its charges move. With a
+/// field `strict` a row may miss its tolerance once and no more. A NaN
 /// misses. Works in `room`, `roomOf` numbers long, which the caller keeps.
 /// Asserts a lane of the batch.
 pub fn missing(room: []f64, context: anytype, point: anytype, lane: usize) ?Missing {
@@ -105,7 +106,7 @@ pub fn missing(room: []f64, context: anytype, point: anytype, lane: usize) ?Miss
 
     const accuracy = context.accuracy;
     var found: ?Missing = null;
-    var worst: f64 = 1 / @sqrt(accuracy.reltol);
+    var worst: f64 = if (@hasField(@TypeOf(point), "strict")) 1 else 1 / @sqrt(accuracy.reltol);
     for (met, sums, conductances, 0..) |size, sum, conductance, row| {
         const residual = point.residual[laneIndex(row, lane, lanes)];
         const floor = if (system.voltage[row]) accuracy.abstol + accuracy.vntol * @abs(conductance) else accuracy.vntol;

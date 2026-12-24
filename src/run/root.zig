@@ -47,6 +47,7 @@ const registry = @import("registry");
 const techniques = @import("techniques");
 const analyses = @import("analyses");
 const sched = @import("sched");
+const operating_point = @import("operating_point");
 const small_signal = @import("small_signal");
 const plan = @import("plan");
 const features = @import("features.zig");
@@ -113,6 +114,10 @@ pub const Report = struct {
     /// The current that kept the session's transients from a held factor its matrix is
     /// large enough for: it cannot be taken out of it (DECISIONS HF13), and `writeCurrent` names its element. Null for none.
     held_refused: ?core.UnknownId,
+    /// The nodes no DC current reaches, ascending, where a query's operating
+    /// point needed them: they stand where their charge puts them, having
+    /// started without any, or nowhere, and the query failed (DECISIONS C13).
+    adrift: []const core.UnknownId,
     /// The times of the events each transient query settled.
     events: [][]const f64,
     /// The point of its converged steps each transient published
@@ -370,7 +375,7 @@ const Spine = struct {
                     .dense_lu => .{ .dense_lu = &topology.dense.? },
                     .torn_krylov => .{ .torn_krylov = .{ .symbolic = &topology.torn.?, .precision = placed.where.preconditioner } },
                     // A pinned one holds whatever it costs; a chosen one leaves a length of step that comes out dearer.
-                    .held_factor => .{ .held_factor = .{ .structure = &topology.held.?.structure, .taken = if (topology.held.?.currents) |*taken| taken else null, .exact = exact, .price = if (placed.reasonOf(.linear) == .pinned) null else heldPrice(&problem) } },
+                    .held_factor => .{ .held_factor = .{ .structure = &topology.held.?.structure, .taken = if (topology.held.?.currents) |*taken| taken else null, .exact = exact, .price = if (placed.reasonOf(.linear) == .pinned) null else admission.heldPrice(&problem) } },
                 };
                 assert(placed.what.technique == .charge_flux_mna);
                 // The caller's pool is the most a run may use; the plan says how much of it this batch wakes.
@@ -585,6 +590,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .krylov = try arena.alloc(registry.analysis.Krylov, query_count),
         .small_pivots = try arena.alloc(?core.UnknownId, query_count),
         .held_refused = if (spine.topology) |*topology| topology.held_refused else null,
+        .adrift = if (spine.structurally_singular or for (spine.continuation) |record| (if (record.adrift) break true) else false) try operating_point.adrift.of(arena, session.circuit) else &.{},
         .events = try arena.alloc([]const f64, query_count),
         .published = try arena.alloc(?publishing.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
@@ -658,12 +664,6 @@ fn request(requests: *sched.Requests, session: Session, query: core.Query) core.
 fn tagByName(name: []const u8) u16 {
     for (std.enums.values(analyses.Tag)) |tag| if (std.mem.eql(u8, @tagName(tag), name)) return @backingInt(tag);
     unreachable;
-}
-
-/// The held factor's prices of the matrix `problem` counts, as the solver takes them to choose for a length of step.
-fn heldPrice(problem: *const plan.Features) solver.linear.held.Price {
-    const price = plan.holding.price(problem);
-    return .{ .exact = price.exact, .sweep_entry = price.sweep_entry, .matrix_entry = price.matrix_entry, .vector_entry = plan.holding.vector_entry_alone };
 }
 
 /// Whether analysis `A` on its default technique needs a code that the
