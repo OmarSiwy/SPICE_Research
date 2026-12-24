@@ -1354,7 +1354,7 @@ point's alone, 2.25e-3 V at both, and its own is 2.7e-4 V. The test asserts fewe
 iterations: B5 solves twice a step. Both integrators locate the 7
 crossings of a tight reference within 2.5e-7 s (incumbent) and 4.1e-7 s
 (B5) at reltol 1e-3, each event an accepted time.
-*Judged again on kinds of circuit* (23 December, `research/kinds/README.md`, verdict 5): it falls as a default. The plan takes B5 for any transient with one digital block; with an idle divider added to 73 circuits it needs 1.58 times the incumbent's iterations at equal error on the mean of 48 families, cheaper on three circuits. At defaults: 0.34 of the error for 2.66 times the iterations. T11's own decks are slow pulses that settle, and stand for those. What follows is the lead's to decide.
+*Judged again on kinds of circuit* (23 December, `research/kinds/README.md`, verdict 5): it falls as a default. The plan takes B5 for any transient with one digital block; with an idle divider added to 82 circuits it needs 1.58 times the incumbent's iterations at equal error on the mean of 48 families, cheaper on three circuits. At defaults: 0.34 of the error for 2.66 times the iterations. T11's own decks are slow pulses that settle, and stand for those. What follows is the lead's to decide.
 
 **T12. The first iterate is ngspice's MODEINITPRED.**
 Newton starts each attempt at `from + factor (from - behind)`: the last

@@ -91,7 +91,7 @@ The plan takes the step machine for every transient with a digital share above z
 
 ## Result: it falls (23 December 2026)
 
-4,284 runs at becf724b ([log](logs/step-machine.txt)). Judged 79 circuits, 73 of them in the means below, which leave the kind `nodes` out; the others are the four that say nothing, nine under the floor, and `gm6`, which fails at some levels in both arms. The plan took TR-BDF2 in every run of arm S.
+4,284 runs at becf724b ([log](logs/step-machine.txt)). Judged 88 circuits, 82 of them in the means below, which leave the kind `nodes` out; the others are the four that say nothing, nine under the floor, and `gm6`, which fails at some levels in both arms. The plan took TR-BDF2 in every run of arm S.
 
 | S over T, geometric means | All | logic | wires | memory | amplifier | sampler | ring | resonator | power | layout |
 |---|---|---|---|---|---|---|---|---|---|---|
