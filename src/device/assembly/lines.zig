@@ -212,10 +212,11 @@ pub const Lines = struct {
         var slopes = [2]f64{ -std.math.inf(f64), std.math.inf(f64) };
         var reach: f64 = 0;
         for (std.sort.partitionPoint(f64, known, then + merge, reached)..known.len) |at| {
-            const step = known[at] - then;
-            if (step > horizon) break;
-            const rise = lines.waves[lane].items[at * 2 * lines.all.len + 2 * index + 1 - end] - here;
+            // The end of the step is asked as the points before it are: a bend may be the last of them.
+            const step = @min(known[at] - then, horizon);
+            const rise = lines.arriving(index, end, lane, then + step) - here;
             if (rise < slopes[0] * step or rise > slopes[1] * step) return reach;
+            if (step == horizon) break;
             slopes = .{ @max(slopes[0], (rise - tolerance) / step), @min(slopes[1], (rise + tolerance) / step) };
             reach = step;
         }
