@@ -81,7 +81,7 @@ Operating Point: 1 point
 | `\|\|` | |
 | `a ? b : c` | `b` when `a` is not 0, else `c` |
 
-`!x` is 1 when `x` is 0. Two rules surprise, and are ngspice's: `x^y` is the power of the **absolute** value, so `(-2)^3` is 8 (write `pow(-2,3)` for -8), and a minus is of the power behind it, so `-2^2` is -4 and `2*-3^2` is -18.
+`!x` is 1 when `x` is 0. Two rules surprise, and are ngspice's: `x^y` is the power of the **absolute** value, so `(-2)^3` is 8 (write `pow(-2,3)` for -8; in the formula of a source, which is another part of ngspice, `(-2)^3`, `pow(-2,3)` and `pwr(-2,3)` are all -8), and a minus is of the power behind it, so `-2^2` is -4 and `2*-3^2` is -18.
 
 Functions of one value: `sqrt sqr abs exp ln log log10 sin cos tan asin acos atan arctan sinh cosh tanh asinh acosh atanh int nint floor ceil sgn`. `log` is the natural logarithm, like `ln`. Of two: `pow(x,y)`, `pwr(x,y)` (power of the absolute value), `min(a,b)`, `max(a,b)`. Of three: `ternary_fcn(a,b,c)`, the same as `a ? b : c`. Angles are in radians.
 
