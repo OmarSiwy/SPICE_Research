@@ -10,6 +10,8 @@ used, and the script stops at a device whose answer, to the bench as it now is, 
 verdict that changed is printed, and the script ends with 1 only where one is worse than it was.
 Every bench is the kit's file with its names filled in, as its own script fills them. ngspice runs its control block;
 the engine, which runs none, is given the block's `dc`, `op` and `tran` lines as cards. Both are asked for the same accuracy.
+A transistor's bench is run a second time with its drain and source exchanged, for the kits drive the drain above the
+source alone; its verdict is the lower of the two, and what the second gave stands behind `reversed`.
 Per device one line: the verdict; the furthest any sampled current is from ngspice's, over the curve's largest current
 and over itself where it is above a millionth of that; the number the kit's script takes from the curves, of both; and
 the number the kit has on record, `-` where the kit has none. A transient's voltages count too, at ngspice's times. Verdicts: `same`, every current within `NEAR` of the curve's largest and the number
@@ -35,10 +37,13 @@ import schematic  # noqa: E402
 from corpus import plots_of  # noqa: E402
 
 NEAR = 1e-3
+# The kit has no number for a transistor reversed. Where ngspice's own fault keeps it from the kit's number (`kit`), it has to
+# be as far from ours the other way too, by no more than this; without the fault both ways are ours (docs/DECISIONS.md NL21).
+SAME_FAULT = 5e-3
 # Seconds ngspice has for a bench: it needs 3 to 7, and never ends on most diodes at this accuracy.
 LIMIT = 30
 # From the best verdict to the worst.
-WORTH = {"same": 3, "kit": 3, "ngspice": 2, "neither": 2, "refused": 1, "failed": 1, "off": 0}
+WORTH = {"same": 3, "kit": 3, "4.8": 3, "ngspice": 2, "neither": 2, "refused": 1, "failed": 1, "off": 0}
 # Devices where ngspice is the one that is off, and why: their verdict stays `off` and says so.
 ROUNDED = ("ngspice's drain current is not its supply's: the kit's parasitic diodes have under 1e-10 ohm in series, whose conductance "
            "rounds the current away; without that resistance every point is ours within 2e-6 (docs/DECISIONS.md NL16)")
@@ -180,7 +185,9 @@ def theirs_of(ngspice, folder, deck, runs, mode):
     """ngspice's plot of each run of `deck`, None for one it did not end, and its seconds; `folder` keeps them."""
     folder.mkdir(parents=True, exist_ok=True)
     asked, took = folder / "theirs.sp", folder / "seconds"
-    if not took.exists() or asked.read_text() != deck:
+    # Where the kit lies is no part of the question.
+    known, wanted = (re.sub(r"/\S*?/(?=libs\.(?:tech|ref)/)", "", text) for text in (asked.read_text() if asked.exists() else "", deck))
+    if not took.exists() or known != wanted:
         if ngspice is None:
             raise SystemExit(f"{folder}: no answer of ngspice to this bench is kept: run once with ngspice")
         for old in folder.iterdir():
@@ -200,8 +207,29 @@ def theirs_of(ngspice, folder, deck, runs, mode):
     return [plots_of(file.read_bytes())[0] if file.exists() else None for file in files], took.read_text()
 
 
+def reversed_deck(text):
+    """The bench with the transistor's drain and source exchanged on its card: the channel runs the other way."""
+    turned, count = re.subn(r"^(X\S*\s+)(\S+)(\s+\S+\s+)(\S+)(\s+\S+\s.*fet_)", r"\1\4\3\2\5", text, flags=re.M | re.I)
+    if count != 1:
+        raise ValueError(f"{count} transistors in a bench of one")
+    return turned
+
+
 def judge(spice, ngspice, kit, kept, device):
+    """The verdict on `device`; on a transistor the lower of two, for its bench drives the drain above the source alone."""
     kind, text = kit.bench(device)
+    forth = judge_deck(spice, ngspice, kit, kept, device, kind, text)
+    if not kind.startswith(("nfet", "pfet")):
+        return forth
+    back = judge_deck(spice, ngspice, kit, kept, f"{device}.reversed", kind, reversed_deck(text))
+    if forth[0] == "kit" and back[0] == "off" and abs(float(back[2].split("\t")[0]) - float(forth[2].split("\t")[0])) <= SAME_FAULT:
+        back = ("kit", *back[1:])
+    verdict = min(forth[0], back[0], key=WORTH.get)
+    times = "\t".join(f"{float(a) + float(b):.2f}" for a, b in zip(forth[3].split("\t"), back[3].split("\t")))
+    return verdict, kind, forth[2] if back[0] == forth[0] == "refused" else f"{forth[2]}\treversed: {back[0]}, {back[2]}", times
+
+
+def judge_deck(spice, ngspice, kit, kept, device, kind, text):
     mine, theirs, runs = decks(text, kit.options)
     with tempfile.TemporaryDirectory() as made:
         folder = pathlib.Path(made)
@@ -239,15 +267,16 @@ def judge(spice, ngspice, kit, kept, device):
         return verdict, kind, f"{far:.1e}\t{own:.1e}\t{got:.6e}\t{want:.6e}\t{kit.recorded.get(device, '-')}{why}", times
 
 
-def main():
+def main(judge=judge, listed=lambda kit: kit.devices, told=__doc__):
+    """Judges by `judge` everything that is `listed` of the kit, and compares with what is known. Other benches run through it too."""
     if len(sys.argv) < 4:
-        raise SystemExit(__doc__)
+        raise SystemExit(told)
     spice, ngspice = os.path.abspath(sys.argv[1]), None if sys.argv[2] == "-" else os.path.abspath(sys.argv[2])
     folder = pathlib.Path(sys.argv[3]).expanduser().resolve()
     kit = (SkyWater if (folder / "libs.tech/combined").exists() else GlobalFoundries)(folder)
     told = dict(a.split("=", 1) for a in sys.argv[4:] if "=" in a)
     parts = [a for a in sys.argv[4:] if "=" not in a]
-    devices = [d for d in kit.devices if not parts or any(p in d for p in parts)]
+    devices = [d for d in listed(kit) if not parts or any(p in d for p in parts)]
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         kept = pathlib.Path(told["kept"]).resolve() if "kept" in told else None
         verdicts = list(pool.map(lambda device: judge(spice, ngspice, kit, kept, device), devices))

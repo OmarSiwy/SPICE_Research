@@ -42,7 +42,6 @@ test "each registered item's file declares the planner's tag and class, and ever
         try testing.expectEqual(item.class(), @field(plan.Class, @tagName(file.class)));
         try testing.expect(@TypeOf(file.requires) == core.requirements.Set);
         try seen.append(testing.allocator, @tagName(item));
-        if (item == .held_factor) try seen.append(testing.allocator, @tagName(plan.Item.host_ceiling_gate));
     }
     const names = std.meta.fieldNames(plan.Item);
     try testing.expectEqual(names.len, seen.items.len);

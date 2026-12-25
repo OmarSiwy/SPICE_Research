@@ -2,22 +2,17 @@
 //! unknown's values as a column out, so an evaluation kernel reads its
 //! terminals as plain columns. A terminal on ground names the plane's zero
 //! entry, so no element tests for ground. Elements are independent: chunks
-//! across the pool on the host, one thread per lane of an instance on a GPU.
+//! across the pool.
 //! Cites: build brief 4.3; the `spice-engine` skill, step 1 (the `gath`
 //! tape and its trash row); docs/ARCHITECTURE.md section 6.1.
 //!
 //! Contents:
-//! - `pub const name`: the GPU entry's exported name.
 //! - `pub fn run(pool: *exec.Pool, plane: []const f64, lane_count: u32, entries: []const u32, column: []f64) void`
-//! - `pub fn entry(...) callconv(exec.device.entry_callconv) void`: the width-1 GPU form.
 
 const std = @import("std");
 const assert = std.debug.assert;
 const exec = @import("exec");
 const laneIndex = @import("core").lanes.laneIndex;
-
-/// The exported name of the GPU entry.
-pub const name = "gather";
 
 /// Copies entry `entries[i]` of `plane` to element `i` of `column`, all
 /// `lane_count` lanes of it, for every instance `i`. Both hold the lanes of
@@ -54,20 +49,6 @@ pub fn run(pool: *exec.Pool, plane: []const f64, lane_count: u32, entries: []con
             }
         }
     }.chunk);
-}
-
-/// The GPU entry: one thread per lane of an instance. `count` is instances
-/// times `lane_count`.
-pub fn entry(
-    entries: exec.device.Global(u32),
-    plane: exec.device.Global(f64),
-    column: exec.device.Global(f64),
-    count: u64,
-    lane_count: u64,
-) callconv(exec.device.entry_callconv) void {
-    const element = exec.device.globalIndex();
-    if (element >= count) return;
-    column[element] = plane[laneIndex(entries[element / lane_count], element % lane_count, lane_count)];
 }
 
 // ---- tests ----

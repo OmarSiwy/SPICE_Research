@@ -8,19 +8,21 @@
 //!
 //! Contents:
 //! - namespaces: `device` (the GPU vocabulary), `math` (device-safe libm)
-//! - backends (`backend.zig`): `Backend`, `Error`, `Capability`, `capability`, `Description`, `describe`
+//! - backends (`backend.zig`): `Backend`, `Error`, `Capability`, `capability`
 //! - the team (`pool.zig`): `Pool`, `Block`, `blockOf`; its point-to-point flags (`flag.zig`): `Flag`, `line_pair`, `coresAllowed`
 //! - the CPU run (`run.zig`): `chunk_len`, `Width`, `width_suggested`, `HostArgs`, `map`, `mapRange`
-//! - the GPU launch (`launch.zig`): `DeviceColumn`, `DeviceArgs`, `EntryLaunch`, `Launch`
+//! - a queue of group kernels, on a card or the host (`queue.zig`): `Queue`, `Room`, `host_room`
 
 const backend = @import("backend.zig");
 const pool = @import("pool.zig");
 const flag = @import("flag.zig");
 const run = @import("run.zig");
-const launch = @import("launch.zig");
+const queue = @import("queue.zig");
 
 /// The names a hand-written GPU entry needs.
 pub const device = @import("device.zig");
+/// Kernels whose threads work in groups, and their run on the host.
+pub const group = @import("group.zig");
 /// Transcendental functions that give the same bits on the CPU at every
 /// lane width, on a GPU and at comptime. Each takes a scalar or a vector.
 pub const math = @import("gompute").math;
@@ -29,8 +31,6 @@ pub const Backend = backend.Backend;
 pub const Error = backend.Error;
 pub const Capability = backend.Capability;
 pub const capability = backend.capability;
-pub const Description = backend.Description;
-pub const describe = backend.describe;
 
 pub const Pool = pool.Pool;
 pub const Block = pool.Block;
@@ -47,11 +47,9 @@ pub const HostArgs = run.HostArgs;
 pub const map = run.map;
 pub const mapRange = run.mapRange;
 
-pub const DeviceColumn = launch.DeviceColumn;
-pub const DeviceArgs = launch.DeviceArgs;
-pub const EntryLaunch = launch.EntryLaunch;
-pub const Launch = launch.Launch;
-
+pub const Queue = queue.Queue;
+pub const Room = queue.Room;
+pub const host_room = &queue.host_room;
 // ---- tests ----
 
 test {

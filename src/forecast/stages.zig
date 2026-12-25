@@ -1,7 +1,7 @@
 //! What one round of each stage costs on one machine: the measured rows of
 //! a calibration in, the price of a stage at a circuit's size out, with
 //! what that price rests on. The planner's machine file prices the device
-//! models, the factor's pairs and the cards; these rows price the stages
+//! models and the factor's pairs; these rows price the stages
 //! it has no row for, and say what the evaluation inside a run takes for
 //! the bare pass the machine file times. Plain data, read as ZON.
 //! Cites: docs/DECISIONS.md FC3, FC4 and FC14; docs/ARCHITECTURE.md section 3 (the
@@ -169,8 +169,7 @@ pub const Stages = struct {
 
 /// The stages of a run a forecast prices, in the order they are shown.
 /// Planning and the symbolic step are part of the set-up, which the
-/// caller's own preview has timed; a card's launches and transfers are
-/// priced with its evaluation.
+/// caller's own preview has timed.
 pub const run_regions = [_]Region{ .evaluate, .assemble, .factor, .solve, .converge, .stamp_linear, .step_control, .commit_snapshot, .schedule, .output };
 
 /// What `region` repeats with in a run of `kind`.

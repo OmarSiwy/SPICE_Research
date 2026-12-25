@@ -32,6 +32,7 @@ const probe = @import("probe");
 const exec = @import("exec");
 const device = @import("device");
 const kernel = @import("kernel");
+const exponential = @import("fixtures/exponential.zig");
 const solver = @import("solver");
 
 /// Four `f64` lanes: the hand side of every width-4 pair.
@@ -111,11 +112,11 @@ export fn scalar_body(voltage: [*]const f64, scale: [*]const f64, current: [*]f6
 }
 
 /// The sample body over whole `W`-wide steps of the columns, as `exec.map` applies it.
-inline fn applyBody(comptime W: usize, voltage: []const f64, scale: []const f64, current: []f64, params: kernel.exponential.Params) void {
+inline fn applyBody(comptime W: usize, voltage: []const f64, scale: []const f64, current: []f64, params: exponential.Params) void {
     const F = core.lanes.Lanes(f64, W);
     var element: usize = 0;
     while (element + W <= voltage.len) : (element += W) {
-        const out = kernel.exponential.body(F, .{ F.load(voltage, element), F.load(scale, element) }, params);
+        const out = exponential.body(F, .{ F.load(voltage, element), F.load(scale, element) }, params);
         F.store(current, element, out[0]);
     }
 }
@@ -157,8 +158,8 @@ export fn hand_rt_residual_w4(p: [*]const f64, n: [*]const f64, r0: [*]const f64
 }
 
 export fn gen_exponential_w4(voltage: [*]const f64, scale: [*]const f64, current: [*]f64, len: usize, first: usize, end: usize, thermal_voltage: f64, slope: f64, limit: f64) void {
-    const params: kernel.exponential.Params = .{ .thermal_voltage = thermal_voltage, .slope = slope, .limit = limit };
-    exec.mapRange(kernel.exponential, 4, .{ voltage[0..len], scale[0..len] }, .{current[0..len]}, params, first, end);
+    const params: exponential.Params = .{ .thermal_voltage = thermal_voltage, .slope = slope, .limit = limit };
+    exec.mapRange(exponential, 4, .{ voltage[0..len], scale[0..len] }, .{current[0..len]}, params, first, end);
 }
 
 export fn hand_exponential_w4(voltage: [*]const f64, scale: [*]const f64, current: [*]f64, len: usize, first: usize, end: usize, thermal_voltage: f64, slope: f64, limit: f64) void {
