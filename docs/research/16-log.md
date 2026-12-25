@@ -142,6 +142,13 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| planned: the runs of a Monte Carlo side by side, one a thread | measured as four programs of a quarter of the runs: 2.1 to 2.4 times today's four threads, the same bytes; 80 kB a transistor and run | `research/frontend/runs-side-by-side.md` |
+| planned: `T`, `O`, `Y`, `P`, lines with inductance | wait for the core's table of lines; what each card means in ngspice 47, its defaults and what the reader will hand over are written down | `research/frontend/coils-and-lines.md` |
+| left out: HSPICE's `sweep monte=n` | 5 decks of the corpus; `.mc n` is the same, and the guide says so | `docs/frontend/9-refusals.md` |
+| found: SkyWater writes the spread of its sheet resistances as `GAUSS(0, 0.035, 1)`, a share of zero | a Monte Carlo of a SkyWater resistor has its mismatch and next to no process, in ngspice as here; the kit is read as it is written | `research/frontend/monte-carlo.md` |
+| not as ngspice: `m=2` on a call with coupled coils inside is two transformers side by side | ngspice halves the coils and keeps `M`: twice the voltage, and beyond `k` = 0.5 more energy than it takes | NL24 |
+| not as ngspice: a group of couplings that no coils can have is refused | ngspice warns and runs, to 1e62 V | NL24 |
+| not as ngspice: a card's words that are left over are refused, a node too many on a second call too | ngspice drops them without a word, `c1 a 0 1u 5` is 5 farads there | NL22, `docs/frontend/9-refusals.md` |
 | in: `U`, a line of R and C, as the ladder of ordinary elements ngspice makes of it | ngspice 47 within 1e-9 at 100 MHz, its own choice of steps and diodes among four lines | NL26 |
 | measured: SkyWater's five BSIM3 devices, the memory cells among them, with their charges | all 16 capacitances at 102 points, both ways round: four of the five within 7e-16 of ngspice's, the fifth 1.8e-4 | `research/frontend/beyond-sky130A.tsv` |
 | fault of ngspice: a BSIM3 card of version 3.2 has its junctions taken to the temperature again at every analysis (`b3v32temp.c:116`, `*=`) | 0.24% less a time at 27 degrees for a card of 30; 9% after the 102 points of a loop. The bench asks these at 30 | `beyond.py` |
