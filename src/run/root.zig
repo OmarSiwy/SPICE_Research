@@ -129,7 +129,7 @@ pub const Report = struct {
     /// The plan of each query's lane batch, or null for a query that was
     /// never planned: cancelled, or refused before its plan.
     plans: []?plan.Plan,
-    /// Why each query's batch did not run, or null.
+    /// Why each query's batch did not run, or that of what it waited for and was cancelled with; or null.
     refusals: []?Refusal,
     /// The noise sources of the devices that each noise query leaves out:
     /// not empty, its densities are too small wherever those matter (NO1).
@@ -617,11 +617,11 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.continuation[query] = spine.continuation[row.index()];
         report.steps[query] = spine.steps[row.index()];
         report.krylov[query] = spine.krylov[row.index()];
-        report.small_pivots[query] = smallPivotOf(&schedule, spine.small_pivots, row);
+        report.small_pivots[query] = inherited(&schedule, spine.small_pivots, row);
         report.events[query] = try arena.dupe(f64, spine.waveforms[row.index()].events.items);
         report.published[query] = spine.published[row.index()];
         report.plans[query] = spine.plans[row.index()];
-        report.refusals[query] = spine.refusals[row.index()];
+        report.refusals[query] = inherited(&schedule, spine.refusals, row);
         const points = spine.waveforms[row.index()].points.items;
         // An analysis that publishes its own shape (a sweep's scale, complex
         // values, a table of its own columns) names its columns; the
@@ -680,12 +680,12 @@ fn unmet(comptime A: type, provides: core.requirements.Set) bool {
     return !required.subsetOf(T.provides.unionWith(provides));
 }
 
-/// Row `row`'s small pivot, or that of a row it needed first.
-fn smallPivotOf(schedule: *const sched.Schedule, small_pivots: []const ?core.UnknownId, row: core.QueryId) ?core.UnknownId {
-    if (small_pivots[row.index()]) |unknown| return unknown;
+/// What `values` has of row `row`, or of the first row it needed that has something.
+fn inherited(schedule: *const sched.Schedule, values: anytype, row: core.QueryId) @TypeOf(values[0]) {
+    if (values[row.index()]) |own| return own;
     if (schedule.prerequisite_starts.len == 0) return null;
     for (schedule.prerequisites[schedule.prerequisite_starts[row.index()]..schedule.prerequisite_starts[row.index() + 1]]) |needed| {
-        if (smallPivotOf(schedule, small_pivots, needed)) |unknown| return unknown;
+        if (inherited(schedule, values, needed)) |value| return value;
     }
     return null;
 }
