@@ -62,6 +62,16 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 - **What would reopen it.** A circuit whose rounds mostly begin near their answer.
 - **Evidence.** [Report](../../../research/campaign/card/wait/README.md).
 
+### card-f32-basis The window's GMRES basis in f32: DISCARDED
+
+**2026-12-25.** Counted on `layout_rw`, RTX 3070; its time was not measured.
+
+- **What it is.** The basis and the vector in the making are kept in f32; dot products are still summed in f64. Half the bytes of `Dots` and `Update`.
+- **Counted** at three stops within 2% of each other: 5,342 applications for 5,188 on the mean, 1.030 where 1.02 was the line, and 17.7 inverses for 8.3. The same steps, the right word each time.
+- **Reasoning.** The inverses are the larger loss, some 0.6 s of the host each. More solves run past 25 applications; one pass of orthogonalisation in f32 is the likely cause, not looked into.
+- **What would reopen it.** A second pass, or f64 for the first vectors alone, at no inverse more.
+- **Evidence.** [Report](../../../research/campaign/card/wait/README.md).
+
 ### card-slices Held products a thread an entry: OPEN
 
 **2026-12-25.** A bench outside the program, on a machine that was not quiet.

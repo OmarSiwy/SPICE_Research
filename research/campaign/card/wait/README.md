@@ -79,3 +79,22 @@ One miss and it is out.
 
 - *Applications.* Base and change each run `layout_rw` at three stops that lie close together, 0.98e-3, 1e-3 and 1.02e-3; the mean of the change's applications is at most 1.02 of the mean of the base's. The spread over the three, of applications, rounds and inverses, is the error of any count on this deck.
 - *Time.* The change is in every `Dots`, `Update` and `Right`. Each launch waited for, ALONE, base and change: the time of each by the number of vectors before it, the change's less the base's, over the launches of the base's own run at 5,016 applications. That is at least 1.5 s. The whole runs, in turns, stand beside it, with their applications and inverses.
+
+**The verdict: out, by clause 1** (`f32.diff`, 25 December 2026, `layout_rw`, RTX 3070).
+
+| Stop | Base: applications, rounds, inverses | f32: applications, rounds, inverses | f32's farthest watched node from the base at 1e-3 |
+|---|---|---|---|
+| 0.98e-3 | 5,241, 533, 8 | 5,460, 526, 19 | 1.5e-5 V |
+| 1e-3 | 5,016, 542, 9 | 5,334, 533, 19 | 2.2e-5 V |
+| 1.02e-3 | 5,307, 527, 8 | 5,233, 535, 15 | 1.1e-5 V |
+| Mean | 5,188, 534, 8.3 | 5,342, 531, 17.7 | |
+
+- Applications 1.030 of the base's where 1.02 was the line.
+- **Twice the inverses, which no line asked about, is the larger loss:** 8 to 11 solves of a run pass 25 applications and have the inverses made again, for 2 or 3 on the base, at some 0.6 s of the host an inverse. Why is not looked into; one pass of orthogonalisation on a basis in f32 is the first guess.
+- Every run took 1,015 steps and read 0xa5a5a5a5.
+- *Not judged:* the time saved and the same bytes twice. Those three runs ended without an answer, the repeat for want of memory on the card, and were not taken again. The small four were not run.
+- The clause of 1e-5 V could not have judged either: the base at 0.98e-3 stands 1.6e-5 V from itself at 1e-3.
+
+**The error of a count on this deck.** The base over three stops within 2%: 5,016 to 5,307 applications (5.8%), 527 to 542 rounds (2.8%), 8 or 9 inverses. So one run of `layout_rw` tells nothing under some 6% of applications.
+
+A lead, not tried: f32 with a second pass of orthogonalisation, or f64 for the first vectors alone.
