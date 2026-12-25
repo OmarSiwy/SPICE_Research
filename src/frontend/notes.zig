@@ -14,6 +14,7 @@
 //!     - `pub fn fault(notes: *Notes, files: *const Files, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Allocator.Error!void`
 //!     - `pub fn warn(notes: *Notes, files: *const Files, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Allocator.Error!void`
 //!     - `pub fn once(notes: *Notes, files: *const Files, code: Code, place: Place, text: []const u8) Allocator.Error!void`
+//!     - `pub fn take(notes: *Notes, others: *const Notes) Allocator.Error!void`
 //!     - `pub fn settled(notes: *const Notes) error{Refused}!void`
 //!     - `pub fn write(notes: *const Notes, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 
@@ -103,6 +104,21 @@ pub const Notes = struct {
     pub fn once(notes: *Notes, files: *const Files, code: Code, place: Place, text: []const u8) Allocator.Error!void {
         for (notes.rows.items) |note| if (std.mem.eql(u8, note.text, text)) return;
         try notes.warn(files, code, place, "{s}", .{text});
+    }
+
+    /// Takes over what `others`, of a later run of the deck, say and these do not yet.
+    pub fn take(notes: *Notes, others: *const Notes) Allocator.Error!void {
+        const arena = notes.arena.allocator();
+        for (others.rows.items) |other| {
+            for (notes.rows.items) |known| {
+                if (known.line == other.line and std.mem.eql(u8, known.text, other.text) and std.mem.eql(u8, known.path, other.path)) break;
+            } else {
+                const count = if (other.refused) &notes.refusals else &notes.warnings;
+                count.* += 1;
+                if (count.* > kept_max) continue;
+                try notes.rows.append(arena, .{ .code = other.code, .refused = other.refused, .path = try arena.dupe(u8, other.path), .line = other.line, .text = try arena.dupe(u8, other.text) });
+            }
+        }
     }
 
     /// The end of a stage: an error when anything was refused in it.

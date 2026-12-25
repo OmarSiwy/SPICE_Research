@@ -139,6 +139,50 @@ test "a run is itself: on any workers, alone, and beside other cards" {
     try testing.expect(differ);
 }
 
+test "runs side by side come to the same bytes at any number, a table, waves, steps and what is said" {
+    // Oracle: one worker, one run after the other. Bit for bit, names and notes with them.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const cell = "side\n.param r=1k\n.subckt cell a\nr1 a b {agauss(r,50,1)}\nc1 b 0 {agauss(1n,30p,1)}\n.ends\nv1 a 0 pulse(0 1 0 1p 1p 1 2) ac 1\nx1 a cell\nx2 a cell\nd1 a 0 dd\n.model dd d is=1e-14 cjo={agauss(1p,100f,1)}\n";
+    for ([_][]const u8{
+        ".op\n.tran 20n 2u\n.meas tran half when v(x1.b)=0.5 rise=1\n.mc 37\n",
+        ".tran 100n 1u\n.mc 19\n",
+        ".op\n.mc 11 seed=5\n.step param r list 1k 2k 3k\n.save v(x2.b) @d1[id] v(nobody)\n",
+        ".dc temp 0 50 25\n.step param r 1k 7k 1k\n",
+        ".ac dec 3 1k 1meg\n.mc 1\n",
+    }) |cards| {
+        errdefer std.debug.print("{s}\n", .{cards});
+        const text = try std.mem.concat(arena.allocator(), u8, &.{ cell, cards });
+        var said: frontend.Notes = .init(testing.allocator);
+        defer said.deinit();
+        const alone = try answerWith(arena.allocator(), &said, 1, text);
+        for ([_]u32{ 4, 16 }) |workers| {
+            var notes: frontend.Notes = .init(testing.allocator);
+            defer notes.deinit();
+            const beside = try answerWith(arena.allocator(), &notes, workers, text);
+            try testing.expectEqual(alone.results.len, beside.results.len);
+            for (alone.results, beside.results) |one, other| {
+                try testing.expectEqualStrings(one.plotname, other.plotname);
+                try testing.expectEqual(one.varnames.len, other.varnames.len);
+                for (one.varnames, other.varnames) |name, same| try testing.expectEqualStrings(name, same);
+                try testing.expectEqualSlices(u64, @ptrCast(one.data), @ptrCast(other.data));
+            }
+            try testing.expectEqualDeep(said.rows.items, notes.rows.items);
+            try testing.expectEqual(said.warnings, notes.warnings);
+        }
+    }
+    // The first run that is refused ends them all, with what was said before it.
+    var first: ?[]const u8 = null;
+    for ([_]u32{ 1, 4, 16 }) |workers| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, workers, "below\nv1 a 0 1\nr1 a 0 {agauss(10,6,1)}\n.op\n.mc 200\n"));
+        try testing.expectEqual(1, notes.rows.items.len);
+        const told = try arena.allocator().dupe(u8, notes.rows.items[0].text);
+        if (first) |known| try testing.expectEqualStrings(known, told) else first = told;
+    }
+}
+
 test "measurements are gathered, a row a run, and a sweep of all elements by one sigma" {
     // Oracle: by hand. The time to half of a step through R and C is R C ln 2, and so is its spread by R's; ESpice's
     // `.mc runs sigma` moves each element by that share of itself: a source of 1 V by 0.05 V.

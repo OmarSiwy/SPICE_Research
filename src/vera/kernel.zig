@@ -47,7 +47,7 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         for (K.unknowns[0..terminal_count], 0..) |unknown, terminal| if (unknown != terminal) @compileError("kernel " ++ name ++ " merges a terminal");
         for (K.roots[terminal_count..T.terminal_count]) |root| if (root != abi.no_row) @compileError("kernel " ++ name ++ " leaves out a terminal before one it has");
         assert(T.instance_fields.len == 1); // `mfactor`, which the kernel applies
-        assert(K.limits == @hasDecl(V, "limit"));
+        assert(!K.limits or @hasDecl(V, "limit"));
     }
     // The kernel's unknown each unknown of the device is, `no_row` for one at ground.
     const place = comptime places: {
@@ -79,6 +79,7 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             record.floating = K.floating;
             record.conductive = coupled(.g);
             record.capacitive = coupled(.c);
+            record.bounding_states = boundingStates();
             record.flows = flows();
             record.seeds = seeds();
             record.word_count = K.constant_count;
@@ -142,10 +143,23 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         }
 
         /// Inputs: the iterate, the previous point, the multiplier.
-        /// Outputs: the point to evaluate at.
+        /// Outputs: the point to evaluate at. A model whose limiter reads what its last solve
+        /// left (MOS1's threshold) has none in its kernel and limits itself, one element at a time.
         pub fn limit(chunk: *const abi.Chunk) callconv(.c) void {
-            if (comptime !K.limits) unreachable;
-            run(.limit, 2 * n, n, chunk);
+            if (comptime !@hasDecl(V, "limit")) unreachable;
+            if (comptime K.limits) return run(.limit, 2 * n, n, chunk);
+            for (chunk.first..chunk.end) |element| {
+                var points: [2][T.unknown_count]f64 = undefined;
+                for (&points, 0..) |*point, which| for (point, place) |*value, unknown| {
+                    value.* = chunk.inputs[which * n + unknown][element];
+                };
+                const result = V.limit(Bare, modelOf(chunk.card), &V.Instance{}, points[0], points[1], sim);
+                for (chunk.outputs[0..n], chunk.inputs[0..n]) |column, given| column[element] = given[element];
+                // Of merged unknowns it moves one: the node behind the drain, not the drain.
+                for (result.x, points[0], place) |moved, value, unknown| {
+                    if (moved != value) chunk.outputs[unknown][element] = moved;
+                }
+            }
         }
 
         /// Inputs: unknowns, multiplier, latches. Outputs: the latches an
@@ -280,6 +294,18 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
                 set |= @as(u64, 1) << place[unknown];
             };
             return set;
+        }
+
+        /// Where the old MOS levels keep Meyer's three gate charges (`mos1.va` and its like): all of them or none.
+        fn boundingStates() [3]u8 {
+            var fields: [3]u8 = @splat(abi.no_row);
+            for (&fields, [_][]const u8{ "__held__qmgs", "__held__qmgd", "__held__qmgb" }) |*field, kept| {
+                for (K.latches, 0..) |latch, at| if (std.mem.endsWith(u8, latch, kept)) {
+                    field.* = at;
+                };
+                if (field.* == abi.no_row) return @splat(abi.no_row);
+            }
+            return fields;
         }
 
         /// The reference's entries the model itself has in `plane`, over the kernel's unknowns.

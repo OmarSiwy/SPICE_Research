@@ -40,7 +40,7 @@ const std = @import("std");
 /// The ABI's version. It is part of every symbol, so a core and a library
 /// built from different versions of this file do not link, and every
 /// layout records it, so a library that links is checked at start.
-pub const version: u32 = 9;
+pub const version: u32 = 10;
 
 /// What a card or instance entry answers.
 pub const Status = enum(u8) {
@@ -139,6 +139,9 @@ pub const Layout = extern struct {
     word_count: u32,
     /// Committed state fields: one column each, defaults in `state_defaults`.
     state_count: u32,
+    /// For a kernel, whose charges are its nodes' sums: the state fields its model keeps the charges in that
+    /// ngspice bounds a step by, the gate's three of the old MOS levels. `no_row` where there are none.
+    bounding_states: [3]u8 = @splat(no_row),
     /// Outputs of `linearize`, in staging order: `f` per row, `g` per row
     /// and column, `q` per site, `c` per site and column.
     linearize_count: u32,

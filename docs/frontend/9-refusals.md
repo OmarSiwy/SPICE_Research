@@ -37,7 +37,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | `E` or `G` with `table`, `poly`, `laplace` | `value=` ([elements](3-elements.md#b-and-values-that-follow-the-circuit)); Verilog-A models, built into the engine |
 | a value that follows a current or the time; a source's, an inductor's or a parameter's that follows a voltage | a B, an E, a G, an R or a C by voltages ([elements](3-elements.md#b-and-values-that-follow-the-circuit)) |
 | `.dc` over a switch with `vh` | a slow ramp and `.tran` |
-| `T`, `O`, `U`, `P`, `Y`, lines | a ladder of L and C |
+| `T`, `O`, `P`, `Y`, lines with inductance | a ladder of L and C; `U` for one of R and C |
 | `sffm`, `am`, `trnoise` sources; `pwl` that repeats; `pulse` with a count | `pwl` |
 | the noise of ports (`.sp ... 1`) | `.noise` with the port as its source |
 | `.meas fft` | the figures `.fft` gives by itself |
@@ -74,6 +74,7 @@ Of several values on one `.param` card, `.param b=1 a=b * 2`, the second ends at
 - `.option scale` applies to a BSIM4 transistor's `sa`, `sb` and `sd` as to its other lengths. ngspice does so for cards of `version` 4.5 and below, and not above, where `sa=0.28` is then 28 centimetres.
 - Every BSIM4 card runs by the equations of version 4.8. On SkyWater's cards, which say 4.5, that is at most 0.4% of the current and 0.5% of the largest capacitance.
 - A level 2 transistor with `vmax` and without `nfs` carries nothing under its threshold. ngspice lets it carry up to 0.3 mA there. The deck's reader names such a card.
+- A level 2 transistor with `vmax` and neither `gamma` nor `nsub` has its velocity limit at every gate voltage. ngspice gives such a one NaN or, by a rounding, one of two laws, with the limit or without. The reader names such a card.
 - Three rules of a diode are those of ngspice's own source since release 47: recombination (`isr`) grows with the reverse voltage, `ibv` counts per `area`, and `m` counts once beside `w` and `l` at level 3. The reader names a card that one of them moves.
 - An HFET, of level 5 or 6, carries the same current when its drain and source are exchanged. ngspice gives a reversed one the gate voltage of the wrong end; its own MESA, a transistor of the same kind, has it right. No message says so, for it depends on the voltages and not on the card.
 - A MESFET of level 2 whose gate stands at its flat band, some 0.87 V, has no small signal and no transient here: the run says `NOT COMPLETE`. ngspice goes on with ten million farads at the gate, for its formula divides by a depth that is 0 there. With 10 ohms at source and drain (`rs`, `rd`) or 50 at the gate (`rg`) both programs answer, and alike to four digits.
@@ -84,5 +85,5 @@ Of several values on one `.param` card, `.param b=1 a=b * 2`, the second ends at
 - `.end` does not end the deck: cards after it are read, as in ngspice.
 - Results named `i(...)` exist for V, L, E and H.
 - `@m1[gm]`, a value inside a device, is there for the models that name one ([test benches](8-test-benches.md)); BSIM3 and MOS levels 1, 2, 3, 6 and 9 name none. A `.save` of one that is not there says so and gives the rest.
-- Under `uic` a bipolar's substrate junction starts at the volts its nodes are given. ngspice starts it at 0 V whatever they are, so a collector given 2 V falls to about 1 V in the first picosecond where the card has `cjs`. And the excess phase of a card with `ptf` starts empty here, in ngspice with the current the bipolar has: a transistor that conducts from its given volts on is off for some ten times `tf`.
+- Under `uic` a bipolar's substrate junction starts at the volts its nodes are given. ngspice starts it at 0 V whatever they are, so a collector given 2 V falls to about 1 V in the first picosecond where the card has `cjs`.
 - `@m1[gm]` is always the slope of `@m1[id]`. ngspice's strays from it by up to 1% where a BSIM4 card limits the velocity (`vtl`).

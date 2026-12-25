@@ -1,0 +1,86 @@
+NVIDIA GeForce RTX 3070, 620.73.04, 2100 MHz, 8192 MiB
+model name	: AMD Ryzen 9 3950X 16-Core Processor
+16
+### long
+@ layout_rw workers=16 window=12 evaluate=cuda run_ns 57121622478 56922803668 status complete steps accepted 1015 rejected 1 iterations 6289 factors 6289 rounds 525 moves 152  rows ee09fff45700cb8a
+ 19.40 ns  a5a5a5a5, 0 bits off their level
+### long: exit 0, 114.4 s
+### regions
+@ layout_rw workers=16 window=12 evaluate=cuda run_ns 56282978406 status complete steps accepted 1015 rejected 1 iterations 6289 factors 6289 rounds 525 moves 152  rows ee09fff45700cb8a
+region plan 1 1 22850
+region schedule 3 25 368512166
+region symbolic 2 1112604 681858242
+region stamp_linear 10 6969716 18925716
+region transfer 0 0 0
+region launch_sync 6558 6558 45975982811
+region evaluate 10 1628900 109225188
+region assemble 16 27827760 112107913
+region factor 14 2141636 8345410431
+region solve 525 5505 43878806925
+region converge 0 0 0
+region step_control 0 0 0
+region events 0 0 0
+region commit_snapshot 0 0 0
+region output 1 1224528 5875069
+@ layout_100k workers=16 window=12 evaluate=cuda run_ns 11504725741 status complete steps accepted 78 rejected 1 iterations 450 factors 450 rounds 40 moves 140  rows 870af84e0fdd34f0
+region plan 1 1 27990
+region schedule 3 25 344626376
+region symbolic 2 1112604 673646252
+region stamp_linear 4 6969440 17505590
+region transfer 0 0 0
+region launch_sync 762 762 5636613263
+region evaluate 4 651560 67143476
+region assemble 4 6956940 38288515
+region factor 7 1070818 4387441444
+region solve 40 679 5447722768
+region converge 0 0 0
+region step_control 0 0 0
+region events 0 0 0
+region commit_snapshot 0 0 0
+region output 1 1224528 6288227
+### regions: exit 0, 68.3 s
+### short
+@ layout_100k workers=4 window=12 evaluate=cuda run_ns 13692032244 13481377520 status complete steps accepted 78 rejected 1 iterations 450 factors 450 rounds 40 moves 140  rows 870af84e0fdd34f0
+@ layout_100k workers=16 window=12 evaluate=cuda run_ns 11598026664 11404804993 status complete steps accepted 78 rejected 1 iterations 450 factors 450 rounds 40 moves 140  rows 870af84e0fdd34f0
+### short: exit 0, 50.8 s
+NVIDIA GeForce RTX 3070, 620.73.04, 2100 MHz, 8192 MiB
+model name	: AMD Ryzen 9 3950X 16-Core Processor
+16
+### cpu
+@ layout_100k workers=4  run_ns 9451436911 status complete steps accepted 78 rejected 1 iterations 193 factors 193 rounds 193 moves 0  rows a888f023fbbcce3a
+@ layout_100k workers=16  run_ns 6517763592 status complete steps accepted 78 rejected 1 iterations 193 factors 193 rounds 193 moves 0  rows a888f023fbbcce3a
+@ layout_100k workers=8  run_ns 6234263005 status complete steps accepted 78 rejected 1 iterations 193 factors 193 rounds 193 moves 0  rows a888f023fbbcce3a
+@ layout_100k workers=1  run_ns 16503943348 status complete steps accepted 78 rejected 1 iterations 193 factors 193 rounds 193 moves 0  rows a888f023fbbcce3a
+### cpu: exit 0, 39.6 s
+### control
+@ digital_pll_use workers=4 window=12 evaluate=cuda run_ns 1099371026 788085666 784349776 785012975 785292807 785228592 status complete steps accepted 1017 rejected 0 iterations 3875 factors 3875 rounds 325 moves 0  rows 2d15c782c6a02c92
+@ caravel_clocking_use workers=4 window=12 evaluate=cuda run_ns 1173482591 1019467464 1018481621 1021129158 1021253257 1021636803 status complete steps accepted 1401 rejected 0 iterations 4866 factors 4866 rounds 407 moves 0  rows 17748412de74ba7e
+@ logic_10k workers=4 window=12 evaluate=cuda run_ns 355087110 198597661 197439770 198717690 197865157 197821977 status complete steps accepted 105 rejected 0 iterations 432 factors 432 rounds 37 moves 13  rows e59412afb10557f3
+@ sram_10k workers=4 window=12 evaluate=cuda run_ns 367812021 218791978 217996545 217950703 216413975 218910434 status complete steps accepted 140 rejected 2 iterations 483 factors 483 rounds 43 moves 59  rows 999c7512a6e3444a
+### control: exit 0, 14.6 s
+            layout_rw 16 workers window=12 evaluate=cuda    first   57.122 s, next   56.923; 1015+1 steps, 525 rounds, complete, rows ee09fff45700cb8a
+            layout_rw 16 workers window=12 evaluate=cuda    first   56.283 s, next        -; 1015+1 steps, 525 rounds, complete, rows ee09fff45700cb8a
+          layout_100k 16 workers window=12 evaluate=cuda    first   11.505 s, next        -; 78+1 steps, 40 rounds, complete, rows 870af84e0fdd34f0
+          layout_100k  4 workers window=12 evaluate=cuda    first   13.692 s, next   13.481; 78+1 steps, 40 rounds, complete, rows 870af84e0fdd34f0
+          layout_100k 16 workers window=12 evaluate=cuda    first   11.598 s, next   11.405; 78+1 steps, 40 rounds, complete, rows 870af84e0fdd34f0
+          layout_100k  4 workers on the CPU                 first    9.451 s, next        -; 78+1 steps, 193 rounds, complete, rows a888f023fbbcce3a
+          layout_100k 16 workers on the CPU                 first    6.518 s, next        -; 78+1 steps, 193 rounds, complete, rows a888f023fbbcce3a
+          layout_100k  8 workers on the CPU                 first    6.234 s, next        -; 78+1 steps, 193 rounds, complete, rows a888f023fbbcce3a
+          layout_100k  1 workers on the CPU                 first   16.504 s, next        -; 78+1 steps, 193 rounds, complete, rows a888f023fbbcce3a
+      digital_pll_use  4 workers window=12 evaluate=cuda    first    1.099 s, next    0.785; 1017+0 steps, 325 rounds, complete, rows 2d15c782c6a02c92
+ caravel_clocking_use  4 workers window=12 evaluate=cuda    first    1.173 s, next    1.021; 1401+0 steps, 407 rounds, complete, rows 17748412de74ba7e
+            logic_10k  4 workers window=12 evaluate=cuda    first    0.355 s, next    0.198; 105+0 steps, 37 rounds, complete, rows e59412afb10557f3
+             sram_10k  4 workers window=12 evaluate=cuda    first    0.368 s, next    0.218; 140+2 steps, 43 rounds, complete, rows 999c7512a6e3444a
+== answers
+the rows of the desk's RTX 3070: layout_rw the same, layout_rw the same, layout_100k the same, layout_100k the same, layout_100k the same, digital_pll_use the same, caravel_clocking_use the same, logic_10k the same, sram_10k the same
+the word read back: [('a5a5a5a5', '0')]
+== where the time goes: one run of a process, with the probe
+layout_rw: 56.28 s, 45.98 waiting for the card, 8.35 the host making 14 inverses, 1.96 the host's rest
+layout_100k: 11.50 s, 5.64 waiting for the card, 4.39 the host making 7 inverses, 1.48 the host's rest
+== the line
+layout_rw: the card 56.28 s, the desk's four cores 136.0: 2.42 times faster
+layout_100k: the card 11.40 s, the desk's four cores 7.9: 0.69 times faster; its own host's best 6.23 s on 8 cores: 0.55 times
+control digital_pll_use: 785 ms, 1.99 of the morning's 395
+control caravel_clocking_use: 1021 ms, 2.22 of the morning's 460
+control logic_10k: 198 ms, 1.48 of the morning's 134
+control sram_10k: 218 ms, 1.52 of the morning's 143
