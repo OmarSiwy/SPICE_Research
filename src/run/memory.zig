@@ -34,8 +34,6 @@ pub const Memory = struct {
     /// The block pieces are cut from, and where in it the next one starts.
     current: u32 = 0,
     end: usize = 0,
-    /// Up to where the first block's pages are in place (`place`).
-    placed: usize = 0,
     /// The freed pieces of each length, the last freed first.
     freed: [class_count]?*Piece = @splat(null),
     /// Pieces handed out and not freed.
@@ -120,7 +118,6 @@ pub const Memory = struct {
             const at = std.mem.alignForward(usize, memory.end, @min(len, page));
             if (at + len <= block.len) {
                 memory.end = at + len;
-                memory.place();
                 return block.ptr + at;
             }
             if (memory.current + 1 == memory.block_count) break;
@@ -129,28 +126,13 @@ pub const Memory = struct {
         if (memory.block_count == blocks_max) return null;
         const longest = std.mem.alignForward(usize, @max(len, lengthOf(memory.blocks[0..memory.block_count])), huge_page);
         const block = memory.system.alignedAlloc(u8, .fromByteUnits(huge_page), longest) catch return null;
-        // Whole huge pages, of nobody else's memory. A kernel without them, or one that refuses, leaves it as it was. A first block of
-        // one has small ones (`place`).
-        const small = memory.block_count == 0 and longest == huge_page;
-        if (builtin.os.tag == .linux and !small) std.posix.madvise(block.ptr, block.len, std.os.linux.MADV.HUGEPAGE) catch {};
-        memory.placed = if (small) 0 else longest;
+        // Whole huge pages, of nobody else's memory. A kernel without them, or one that refuses, leaves it as it was.
+        if (builtin.os.tag == .linux) std.posix.madvise(block.ptr, block.len, std.os.linux.MADV.HUGEPAGE) catch {};
         memory.current = memory.block_count;
         memory.blocks[memory.current] = block;
         memory.block_count += 1;
         memory.end = len;
-        memory.place();
         return block.ptr;
-    }
-
-    /// Has the kernel put the pages of a first block of small ones in place up to what is cut from it, twice as many each time: it
-    /// clears a huge page whole at its first touch, 60 to 100 us where a small circuit runs for 200 and uses 50 KB, and a fault for each
-    /// small one costs a run of 500 KB more than that. A kernel that cannot leaves them to fault.
-    fn place(memory: *Memory) void {
-        if (memory.current > 0 or memory.end <= memory.placed) return;
-        const block = memory.blocks[0];
-        const until = @min(block.len, std.mem.alignForward(usize, @max(memory.end, 2 * memory.placed, placed_min), page));
-        if (builtin.os.tag == .linux) std.posix.madvise(@alignCast(block.ptr + memory.placed), until - memory.placed, populate_write) catch {};
-        memory.placed = until;
     }
 
     fn resize(_: *anyopaque, bytes: []u8, alignment: Alignment, new_len: usize, _: usize) bool {
@@ -176,10 +158,6 @@ pub const Memory = struct {
 
 /// Shortest piece: a cache line, so that no two workers' pieces share one.
 const piece_min = 64;
-/// The least of a first block that is put in place at once.
-const placed_min = 64 << 10;
-/// Linux's `MADV_POPULATE_WRITE`, of 5.14 on, which the standard library does not name.
-const populate_write = 23;
 /// The most alignment a request may ask for.
 const page = 4096;
 /// How a block is aligned, what it is a multiple of, and the shortest one, which is never given back between runs: the

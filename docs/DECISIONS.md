@@ -5338,7 +5338,7 @@ run; pages nobody writes are never mapped. Blocks double, so there are few.
 
 **KM3. The blocks go back when a run used under a quarter of them.**
 All of them, and the next run asks for what it needs: a rule with one number
-in place of one that picks blocks. The smallest always stays: 2 MiB (KM5, KM7).
+in place of one that picks blocks. The smallest always stays: 2 MiB, one huge page (KM5).
 `settle` is a call and not a guess at "nothing is in use", which also holds
 in the middle of a caller's own work.
 
@@ -5385,7 +5385,7 @@ a list that grows holds them up to 1.5 times over, the report's copy once more.
 Not on: keeping the points in single precision or on the disk (all of it is still written at memory's speed; what nobody asked for is better not written).
 `vs-driver` names what its deck watches. The netlist reader knows the names of `.save`, `.print`, `.plot` and `.meas` and does not pass them yet (request 77).
 
-**KM7. The first block has small pages.** (Line written before the run, 25 December 2026.)
+**KM7. Small pages in the first block: tried in two forms, out.** (Line written before the run, 25 December 2026.)
 KM5 asks huge pages for every block, and the kernel clears one whole, 2 MiB, at its first touch, whatever the run uses of it. Seen before the code, by switching huge pages off for the process
 (Ryzen 9 3950X, `vs-driver` at 1acd50ab, one core, 15 pairs, ALONE): the first run of six circuits of up to 7 transistors 250 to 364 us with them and 171 to 307 without, their second run the same to 2 us.
 *The line* (the lead's), first runs, a process each, against main 63cb59e1 and a second copy of it as control, one core:
@@ -5396,6 +5396,9 @@ KM5 asks huge pages for every block, and the kernel clears one whole, 2 MiB, at 
 *First form, missed:* the first block in small pages that fault one by one, 201 rounds of the 50 rows, ALONE: 0.996 in the median (operating points 0.87 to 0.89, AC and noise 1.17 to 1.33), and the control 0.955,
 for the copy lay in memory and the programs on disk. Counted by faults: an operating point or a small transient touches 32 to 100 KB of the 2 MiB, an AC run 300 to 570 KB, and a fault costs about 1 us.
 *Second form* (this line before its run, the four above as they stand, all three programs copied to one place): the kernel puts the small pages in place in one call a stretch, 64 KB first and then as much again each time.
+*Second form, missed, and the change is out* (f1f427d1 against 9a05da98, 201 rounds, ALONE, control 1.006): 1.044 in the median of the 50 rows, 1.4 to 2.0 on AC and noise, 0.83 to 1.00 on the best four. A page of 4 KB costs 1 to 2 us however it is had, one of 2 MiB 60 to 100 us, so from some
+60 of the small ones on the huge one is the cheaper, and an AC run has over 100. *What the first form seemed to win* on operating points, 11 to 13%, was in part the place of the programs: the control had 4.5% by it. Rows over 10 ms were not finished, for the first line had fallen. A first block of 64 KB before the huge one is not tried:
+it would help the circuits that fit it, some of the operating points, by 50 us at most, and no lost row would turn.
 
 ## The assembly (round 5, plan step 2)
 
