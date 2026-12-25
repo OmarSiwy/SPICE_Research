@@ -9,6 +9,7 @@
 //! Contents:
 //! - `pub const Type = struct`: what a `.model`'s type says.
 //! - `pub const unread`: what ngspice's models do not read of a card, by model.
+//! - `pub const since_3_2`: what ngspice's BSIM3 of 3.1 leaves out of a card.
 //! - `pub const noisy`: what acts only where the deck asks for a noise, by model.
 //! - `pub fn typeOf(word: []const u8) ?Type`
 //! - `pub fn nameOf(letter: u8, level: f64) ?[]const u8`
@@ -33,6 +34,10 @@ pub const unread = [_][3][]const u8{
     // `inp2q.c` ties the fifth node to ground where a transistor names four.
     .{ "vbic13_4t", "rth", " for a transistor of four nodes: ngspice heats one that names a fifth, its temperature, and none can here" },
 };
+
+/// What ngspice's BSIM3 of 3.1 (`b3v1.c`) does not know of a card and 3.2.4's does: it leaves them out with a warning.
+pub const since_3_2 = "acde alpha1 ijth lacde lalpha1 llc lmoin lnoff lvfb lvoffcv lwc lwlc moin noff pacde palpha1 pmoin pnoff pvfb pvoffcv " ++
+    "tcj tcjsw tcjswg toxm tpb tpbsw tpbswg vfb voffcv wacde walpha1 wlc wmoin wnoff wvfb wvoffcv wwc wwlc xl xw";
 
 /// A model and a parameter that ngspice 47 reads in a noise analysis alone (`b4noi.c`), or for one: `b4set.c` makes
 /// the two nodes of TNOIMOD 1 only where the deck has a `.noise`, and the engine's model makes them for every card
@@ -78,7 +83,7 @@ const levels = [_]struct { u8, f64, []const u8 }{
 /// source has one of them); `*` is any model, asked last.
 const synonyms = [_][2][]const u8{
     .{ "diode", "tref=tnom trs1=trs cj0=cjo cj=cjo pb=vj ik=ikf nz=nbv ctc=cta tvj=tpb vb=bv vrb=bv var=bv ib=ibv tbv1=tcv" },
-    .{ "gummel_poon", "tref=tnom va=vaf ik=ikf vb=var vje=pe me=mje vjc=pc mc=mjc csub=cjs ccs=cjs vjs=ps ms=mjs trb=trb1 trc=trc1 tre=tre1 nk=nkf" },
+    .{ "gummel_poon", "c2=ise c4=isc tref=tnom va=vaf ik=ikf vb=var vje=pe me=mje vjc=pc mc=mjc csub=cjs ccs=cjs vjs=ps ms=mjs trb=trb1 trc=trc1 tre=tre1 nk=nkf" },
     // One model for both: the control of a W is its amperes as volts (`place.zig`).
     .{ "ideal_switch", "it=vt ih=vh" },
     .{ "vbic13_4t", "tref=tnom v0=vo cbe0=cbeo cbc0=cbco qc0=qco xv0=xvo" },
@@ -96,11 +101,10 @@ const synonyms = [_][2][]const u8{
 /// are in that script. A dependence on length or width needs no row.
 const missing = [_][2][]const u8{
     .{ "diode", "rsw ttt1 ttt2 vp" },
-    .{ "gummel_poon", "ibc ibe rco" },
     .{ "hfet1", "delf fgds kappa rf ri" },
     .{ "mos6", "nvth" },
     .{ "vdmos", "vp" },
-    .{ "bsim3", "acm lmlt" },
+    .{ "bsim3", "lmlt" },
     .{ "b3soifd", "shmod" },
     .{ "b3soidd", "shmod" },
     .{ "bsim4va", "gidlclamp idovvds ketac lketac pketac wketac" },
@@ -221,7 +225,7 @@ test "types and levels name ngspice's models" {
 
 test "a second spelling is the parameter ngspice gives the same number" {
     // Oracle: ngspice 47 `dio.c`, `bjt.c` and `mos1.c`, by hand: `vb` is a breakdown in one and an Early voltage in the other.
-    try testing.expect(isMissing("gummel_poon", "IBC") and isMissing("diode", "rsw") and !isMissing("diode", "is"));
+    try testing.expect(isMissing("vdmos", "VP") and isMissing("diode", "rsw") and !isMissing("diode", "is"));
     try testing.expectEqualStrings("bv", synonymOf("diode", "VB").?);
     try testing.expectEqualStrings("var", synonymOf("gummel_poon", "vb").?);
     // `vdmos.c:121`: a card's `m` is the body diode's grading.
