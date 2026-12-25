@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| decided, before its numbers: which form a line with loss gets | with a hundred of them beside `logic_10k` the form that keeps the held factor and costs at most 1.3 of ideal lines there; if both do, the fewer lines of code in `src/` and the reader together; if neither, the terms inside `Lines` | T18, `research/lines/README.md` |
 | fault: the forecast took a longest step of its own | it did not know that a line holds the steps to half its delay, and gave 50 steps for the 154 there are at the least; the clock and the forecast now ask one function | `tests/advise.zig`, T17 |
 | fault: one line cost a large circuit its held factor | 6.5 times the instructions a point on `logic_10k`; said to be 1.26, for the deck had a coil in the line's place, whose letter that driver reads for `l`; what an end reads of the other is zero in time and is now left out | T17, `tests/held.zig` |
 | measured: lines without loss where nobody had tried them | 3,000 from one source: ngspice 47's 3,206 points within 6.7e-15 V, 6.3 s on one core for 45, 2.6 on four, the same bytes on 1, 4 and 16 (single runs, the machine shared); behind a BSIM4 driver 32 to 60 mV from a fine run where ngspice is 36 to 53, at 10 ps to 1 ns, and at 1 ps ngspice stops; chains of 10 and 100 and a sine of 100 periods 1.4 to 3.5 mV where ngspice is 1.4 to 3.2; an edge of 1 ns into 1 and 10 ps at most 0.08 mV where ngspice is 49 and 15 | T17, `research/lines/README.md` |
