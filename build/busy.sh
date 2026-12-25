@@ -3,6 +3,7 @@
 # of 4 that a timed run holds at the moment (it is moved off them, and back). Start as many as you need: Zig's cache is
 # shared and safe to use at once (NICE=0 is the merges' alone); no command sees the graphics card unless CUDA_VISIBLE_DEVICES=0 stands before it; two builds of one thing become one. `timed.sh all` stops it for a while.
 d=$(cd "$(dirname "$0")" && pwd); . "$d/cores.sh"
+mkdir -p "$d/slots" "$d/busy" "$d/used"
 # At most 5 at once beside the merge (NICE=0): ten cold builds took 54 GB and swapped 30 on 24 December. The wrapper alone holds
 # the slot, so it is free when the command ends. A busy.sh inside a busy.sh takes none.
 if [ "${NICE:-10}" != 0 ] && [ -z "${BUSY_SLOT-}" ]; then
