@@ -2019,7 +2019,7 @@ Found by random cards of `steps` that stand at both directions of the channel. T
 
 SkyWater's now agree to 1e-8. Three of GlobalFoundries' stay 4e-4 to 7e-4 away in either direction: their cards say `version=4.5`, and ngspice runs that version's own code; from 4.6 on it draws what this file draws, to ten digits.
 *Held* by `sky130_reversed`, `sky130_reversed_drawn`, `sky130_5v_reversed`, `gf180_3v_reversed`, `gf180_6v_reversed` and `bsim4_tunnel_reversed_bare` of `tests/fixtures/ngspice_defaults.zon`: n and p, four currents at rest and at 1 MHz driven at the gate and at the drain, their sum at
-rest nothing, each by the model and by the kernel that takes the card; SkyWater's plain and drawn ones have one.
+rest nothing, each by the model and by the kernel that takes the card; SkyWater's plain and drawn ones have one. ngspice judges them by its 4.8 code, whatever version the kit's card asks for.
 *Of our published comparisons* only decks with SkyWater's cards can have met it: they are being compared before and after. The bench's cards have no `alpha0`, so `sram_10k`, `logic_10k`, `layout_100k`, the layouts of `caravel_clocking`, `digital_pll` and RAM128 and the other 80 decks draw what they drew.
 
 ## The model library (production models precompiled)
