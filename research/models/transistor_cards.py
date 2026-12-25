@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Random cards of a transistor model, ours against ngspice: every terminal's current at rest and its capacitive part at 1 MHz.
 
-Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <model> <cards> <seed> [always=<name>,...] [without=<name>,...] [smallest=<cards at most>]
-Models: mos1 mos2 mos3 mos6 mos9 jfet jfet2 gummel_poon bsim4va bsim3 bsim3v32. The bipolar is judged by ngspice's head, which mended what release 47 has wrong there.
+Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <model> <cards> <seed> [always=<name>,...] [without=<name>,...] [smallest=<cards at most>] [apart=<ratio>]
+Models: mos1 mos2 mos3 mos6 mos9 jfet jfet2 gummel_poon vbic13_4t bsim4va bsim4v5 bsim4v6 bsim4v7 bsim3 bsim3v32. The bipolars are judged by ngspice's head, which mended what release 47 has wrong there.
 
 Every parameter of the level and of its element is there with a chance of 0.1, 0.3 or 0.6 a card, those of `always` in each and never 0, and
 those of `without` in none (`binned`: no length, width or product version),
@@ -11,7 +11,7 @@ sources of its own; its terminals but one are driven together, each by another s
 judged: ours are the slopes of the currents, ngspice's here and there a formula of its own. So 1 MHz counts where no resistance
 in series mixes the two, not for level 6, which has no small signal in ngspice, and not for the second JFET's traps and heat with
 the channel reversed, where `jfet2acld.c` hands on voltages of one end and slopes of the other. A current over 1 A is judged nowhere: no transistor
-carries it, and the exponents are cut at different places. Prints each card that is off by more than 2e-4, the parameters commoner among those than
+carries it, and the exponents are cut at different places. Prints each card that is off by more than `apart` (2e-4), the parameters commoner among those than
 among all, and their number. `smallest` strikes out of each card that is off, those of `always` aside, whatever it stays off without, and prints what is left, by how often.
 """
 import math
@@ -133,8 +133,13 @@ def mos(level, table):
     return Model(("nmos", "pmos"), {"level": level}, table, MOS_ELEMENT, "m", "dgsb", MOS_BIASES, (0.7, 1, 0, 0.4), small=level != 6)
 
 
+def possibly_none(table):
+    """The names whose range holds 0."""
+    return frozenset(name for name, values in table.items() if values[0] <= 0 <= values[-1])
+
+
 def thin(names, table, element, binned, supply=1, small=True):
-    zero = frozenset(name for name, values in (table | element).items() if values[0] <= 0 <= values[-1])
+    zero = possibly_none(table | element)
     return Model(("nmos", "pmos"), names, drawn(table, binned), drawn(element) | TEMPERATURE, "m", "dgsb", [tuple(supply * volts for volts in bias) for bias in THIN_BIASES], (0.7, 1, 0, 0.4), zero, small)
 
 
@@ -163,7 +168,10 @@ MODELS = {
         "xc": between(0, 1), "acgam": power(-3, -1),
     }),
     "gummel_poon": Model(("npn", "pnp"), {}, BIPOLAR, BIPOLAR_ELEMENT, "q", "cbes", BIPOLAR_BIASES, (0.7, 1, 0, 0.4)),
+    "vbic13_4t": Model(("npn", "pnp"), {"level": 4}, drawn(card_tables.VBIC), drawn(card_tables.VBIC_ELEMENT) | TEMPERATURE, "q", "cbes", BIPOLAR_BIASES, (0.7, 1, 0, 0.4), possibly_none(card_tables.VBIC)),
     "bsim4va": thin({"level": 14, "version": 4.8}, card_tables.BSIM4, card_tables.BSIM4_ELEMENT, card_tables.BSIM4_BINNED),
+    **{f"bsim4v{digit}": thin({"level": 14, "version": f"4.{digit}"}, *({name: value for name, value in table.items() if name not in later} for table in (card_tables.BSIM4, card_tables.BSIM4_ELEMENT)), card_tables.BSIM4_BINNED)
+       for digit, later in card_tables.BSIM4_LATER.items()},
     "bsim3": thin({"level": 8, "version": "3.3.0"}, card_tables.BSIM3, card_tables.BSIM3_ELEMENT, card_tables.BSIM3_BINNED, 2.5, False),
     "bsim3v32": thin({"level": 8, "version": "3.2.4"}, card_tables.BSIM3, card_tables.BSIM3_ELEMENT, card_tables.BSIM3_BINNED, 2.5, False),
 }
@@ -189,9 +197,12 @@ def card(kind, seed, number, always, never):
     return of.types[down], of.names | kept(model), kept(element)
 
 
+def spelled(values, digits=6):
+    return " ".join(f"{name}={value}" if isinstance(value, str) else f"{name}={value:.{digits}g}" for name, value in values.items())
+
+
 def deck(kind, cards, tail):
     """One transistor a card and bias, each on sources of its own."""
-    spelled = lambda values: " ".join(f"{name}={value}" if isinstance(value, str) else f"{name}={value:.6g}" for name, value in values.items())
     lines, of = [f"* random {kind}"], MODELS[kind]
     for number, (channel, model, element) in cards.items():
         lines.append(f".model m{number} {channel}({spelled(model)})")
@@ -212,7 +223,7 @@ def places(kind, number):
 
 def purely(kind, model):
     """Whether the part out of phase is the capacitances' alone."""
-    return MODELS[kind].small and not {"rd", "rs", "rsh", "rb", "rc", "re", "rdsmod", "rgatemod", "rbodymod"} & {name for name, value in model.items() if value}
+    return MODELS[kind].small and kind != "vbic13_4t" and not {"rd", "rs", "rsh", "rb", "rc", "re", "rco", "rdsmod", "rgatemod", "rbodymod"} & {name for name, value in model.items() if value}
 
 
 def ngspice(program, kind, folder, cards):
@@ -307,9 +318,11 @@ def smallest(programs, kind, whole, always):
 
 def main():
     lists = {word.split("=")[0]: word.split("=")[1].split(",") for word in sys.argv[6:]}
-    if len(sys.argv) < 6 or sys.argv[3] not in MODELS or set(lists) - {"always", "without", "smallest"}:
+    if len(sys.argv) < 6 or sys.argv[3] not in MODELS or set(lists) - {"always", "without", "smallest", "apart"}:
         sys.stderr.write(__doc__)
         return 2
+    global APART
+    APART = float(lists.get("apart", [APART])[0])
     programs, kind, count, seed = sys.argv[1:3], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
     cards = {number: card(kind, seed, number, lists.get("always", ()), lists.get("without", ())) for number in range(count)}
     parts = [{number: cards[number] for number in range(first, min(first + 10, count))} for first in range(0, count, 10)]
@@ -331,7 +344,7 @@ def main():
             sets[" ".join([*sorted(set(model) - set(MODELS[kind].names)), *(name + "=" for name in sorted(element))])].append((row[0], channel, model, element))
         for names, found in sorted(sets.items(), key=lambda pair: -len(pair[1])):
             number, channel, model, element = found[0]
-            print(f"  {len(found):3} with {names or 'nothing'}: {number} {channel} " + " ".join(f"{name}={value:.4g}" for name, value in (model | element).items()))
+            print(f"  {len(found):3} with {names or 'nothing'}: {number} {channel} " + spelled(model | element, 4))
     without = lambda who: sum(row[1] == who for row in silent)
     print(f"{kind}: {len(off)} of {count} cards off by more than {APART}; without an answer: {without('ngspice')} of ngspice's, {without('ours')} of ours {[row[0] for row in silent][:12]}")
     return 0

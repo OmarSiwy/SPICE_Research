@@ -3,6 +3,19 @@
 One line a trial, taken or not, with where its numbers stand; the reasons are in the verdicts. It is for the question "did we ever try that, and when", and for what has no row of its own. Newest first. Whoever ends a trial adds its line in the same commit.
 The words: **in** (built, in `main`), **out** (measured and not taken), **fault** (something of ours or of another program was wrong), **open** (a lead with a number, not built), **measured** (a number worth finding again). A branch is named where `main` has not the thing yet.
 
+## 25 December 2026
+
+### Faults, ours and others'
+
+| What | Result | Where |
+|---|---|---|
+| fault: a bipolar's C2 and C4 were parameters of their own | second names of ISE and ISC in C: of two on a card the later holds; 14 of 60 wrong cards; branch `cards-bipolar` | M13, `models/gummel_poon.va` |
+| in: the bipolar's epitaxial layer and its junctions' own currents | 7 of 851 random cards off, the five looked at by ngspice's own stopping short; no card at hand asks for them; branch `cards-bipolar` | M13 |
+| fault of ngspice 47: a bipolar's base-collector current times its area twice, ISS at a temperature by NR, the epitaxial layer's slope and area | 173 of 400 random cards against 24 by its head, which mended all three; branch `cards-bipolar` | M13, c071439 |
+| fault, open: BSIM4 never reads `vbx` | 0.29 of the current in weak inversion; found by random cards, handed to its owner; branch `cards-bipolar` | M13, [the list](../../research/models/logs/cards-bsim4va.txt) |
+| measured: BSIM4's versions, one set of equations for all | on SkyWater's and PTM's cards nothing at rest, under 1e-3 at 1 MHz; on random cards at 4.5 157 of 400 over 1% | M13, NL10 |
+| measured: a test that compared nothing | a suite skips a model that is not in the build, and `gummel_poon` is not in the default one: green, and no card looked at. Count what was compared | M13 |
+
 ## 24 December 2026
 
 ### Speed

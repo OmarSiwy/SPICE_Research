@@ -78,3 +78,22 @@ BSIM3_BINNED = """
     uc uc1 u0 ute voff delta rdsw prwg prwb prt eta0 etab pclm pdiblc1 pdiblc2 pdiblcb pscbe1 pscbe2 pvag wr dwg dwb b0 b1 alpha0 alpha1 beta0 vfb elm cgsl cgdl ckappa cf clc cle vfbcv acde moin noff
     voffcv
 """.split()
+
+# What came after a version, which ngspice's code of it does not read.
+BSIM4_LATER = {
+    5: "ucs ucste bgisl cgisl egisl aigs bigs cigs aigd bigd cigd njtsd njtsswd njtsswgd phig epsrgate easub epsrsub ni0sub bg0sub tbgasub tbgbsub eot ados bdos dvtp2 dvtp3 dvtp4 dvtp5 tnfactor teta0 tvoffcv voffcvl minvcv agisl fgidl rgidl kgidl jtweff tnjtsd tnjtsswd tnjtsswgd dlcigd leffeot weffeot tempeot vddeot cvchargemod mtrlmod mtrlcompatmod gidlmod".split(),
+    6: "dvtp2 dvtp3 dvtp4 dvtp5 tnfactor teta0 tvoffcv fgidl rgidl kgidl mtrlcompatmod gidlmod".split(),
+    7: "".split(),
+}
+
+VBIC = around("""
+    nf=1.02 nr=1.02 fc=0.8 pe=0.75 me=0.33 aje=-0.5 pc=0.7 mc=0.33 ajc=-0.5 ps=0.7 ms=0.33 ajs=-0.5 nfp=1.02 ncip=1.02 ncnp=2 nei=1.02 nen=2 nci=1.02 ncn=2 ea=1.12 eaie=1.12 eaic=1.12 eais=1.12 eane=1.12
+    eanc=1.12 eans=1.12 eap=1.12 xis=3 xii=3 xin=3 art=0.1 nkf=0.5 isrr=1 hrcf=1 avc2=12 nbbe=1
+""") | ranges("""
+    is 1e-18 1e-14  ibei 1e-20 1e-16  iben 1e-17 1e-13  ibci 1e-20 1e-16  ibcn 1e-17 1e-13  isp 1e-19 1e-15  ibeip 1e-21 1e-17  ibenp 1e-19 1e-15  ibcip 1e-21 1e-17  ibcnp 1e-19 1e-15  vef 10 200  ver 1 20
+    ikf 1e-3 1  ikr 1e-4 0.2  ikp 1e-5 1e-2  rcx 0.5 100  rci 0.5 200  vo 0.5 10  gamm 1e-13 1e-9  rbx 0.5 100  rbi 0.5 300  re 0.1 10  rs 0.5 100  rbp 0.5 100  cbeo 1e-16 1e-13  cje 1e-15 1e-12  cbco 1e-16 1e-13
+    cjc 1e-15 1e-12  qco 1e-15 1e-12  cjep 1e-15 1e-12  cjcp 1e-15 1e-12  ccso 1e-16 1e-13  avc1 0 3  tf 1e-12 1e-9  qtf 0 0.1  xtf 0.1 30  vtf 0.5 10  itf 1e-3 1  tr 1e-11 1e-8  td 1e-12 1e-10  xre -1 2  xrbi -1 2
+    xrci -1 2  xrs -1 2  xvo -1 2  tnf -1e-3 1e-3  tavc -5e-3 5e-3  vrt 0 5  xikf -1 1  xrcx -1 2  xrbx -1 2  xrbp -1 2  xisr -1 1  dear -0.05 0.05  wbe 0 1  wsp 0 1  vbbe 4 7  ibbe 1e-7 1e-5  tvbbe1 -1e-3 1e-3
+    tvbbe2 -1e-5 1e-5  tnbbe -1e-3 1e-3  ebbe 0 1e-3  tnom 15 60
+""") | switches("qbm=0,1")
+VBIC_ELEMENT = ranges("area 0.3 10") | switches("m=2,3")
