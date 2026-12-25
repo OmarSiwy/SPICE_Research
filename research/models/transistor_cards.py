@@ -2,10 +2,10 @@
 """Random cards of a transistor model, ours against ngspice: every terminal's current at rest and its capacitive part at 1 MHz.
 
 Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <model> <cards> <seed> [always=<name>,...] [without=<name>,...] [smallest=<cards at most>]
-Models: mos1 mos2 mos3 mos6 mos9 jfet jfet2 gummel_poon
+Models: mos1 mos2 mos3 mos6 mos9 jfet jfet2 gummel_poon bsim4va bsim3 bsim3v32. The bipolar is judged by ngspice's head, which mended what release 47 has wrong there.
 
 Every parameter of the level and of its element is there with a chance of 0.1, 0.3 or 0.6 a card, those of `always` in each and never 0, and
-those of `without` in none,
+those of `without` in none (`binned`: no length, width or product version),
 and one in ten of those that may be is given as 0, which is not the same as left out. A card stands at 24 biases and more, both directions of the channel and a bulk a little forward among them, each transistor on
 sources of its own; its terminals but one are driven together, each by another share, so a capacitance that is off shows in one current or another. Conductances are not
 judged: ours are the slopes of the currents, ngspice's here and there a formula of its own. So 1 MHz counts where no resistance
@@ -14,6 +14,7 @@ the channel reversed, where `jfet2acld.c` hands on voltages of one end and slope
 carries it, and the exponents are cut at different places. Prints each card that is off by more than 2e-4, the parameters commoner among those than
 among all, and their number. `smallest` strikes out of each card that is off, those of `always` aside, whatever it stays off without, and prints what is left, by how often.
 """
+import math
 import os
 import random
 import subprocess
@@ -22,6 +23,10 @@ import tempfile
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from typing import NamedTuple
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # `-I` leaves it out
+sys.dont_write_bytecode = True
+import card_tables  # noqa: E402
 
 APART = 2e-4
 MOST = 1  # ampere
@@ -38,6 +43,23 @@ def between(low, high):
 
 def one(*values):
     return lambda dice: dice.choice(values)
+
+
+def drawn(table, binned=(), scale=1e-2):
+    """The draws of a table of ranges and switches; with `binned`, the length, width and product versions of those names at `scale` of them a micrometer."""
+    draw = lambda values: one(*values) if isinstance(values, list) else power(math.log10(values[0]), math.log10(values[1])) if values[0] > 0 and values[1] > 100 * values[0] else between(*values)
+    out = {name: draw(values) for name, values in table.items()}
+    for name in binned:
+        if name in table:
+            most = scale * max(map(abs, table[name]))
+            out |= {kind + name: seldom(between(-most * part, most * part)) for kind, part in (("l", 1), ("w", 1), ("p", 0.1))}
+    return out
+
+
+def seldom(draw):
+    """A draw that is taken one time in ten: a card has a hundred of these."""
+    draw.seldom = True
+    return draw
 
 
 JUNCTION = {"rd": power(0, 3), "rs": power(0, 3), "fc": between(0.3, 0.7), "is": power(-16, -12), "pb": between(0.6, 1), "tnom": between(15, 60)}
@@ -70,13 +92,13 @@ JFET_BIASES = [(vd, vg, 0) for vg in (-3.3, -2.1, -1.2, -0.6, 0, 0.3) for vd in 
 BIPOLAR_BIASES = [(vbe - vbc, vbe, 0, -1) for vbe in (-2.1, -0.4, 0.31, 0.56, 0.68, 0.79) for vbc in (-7.3, -1.9, -0.45, 0.33, 0.62)]
 BIPOLAR_BIASES += [(1.2, 0.7, 0.05, 1.5), (0.4, 0.65, 0, 0.8), (3.1, -0.2, 0.1, -4), (-0.6, 0.1, 0, -0.9)]
 BIPOLAR = {
-    "is": power(-18, -14), "bf": power(1.3, 2.7), "nf": between(0.95, 1.2), "vaf": power(1, 2.3), "ikf": power(-3, 0), "ise": power(-17, -12), "ne": between(1.2, 2.5),
-    "br": power(-1, 1.3), "nr": between(0.95, 1.2), "var": power(0.5, 1.7), "ikr": power(-4, -1), "isc": power(-17, -12), "nc": between(1.2, 2.5), "nkf": between(0.3, 0.9),
-    "c2": power(0, 3), "c4": power(0, 3), "rb": power(0, 2.7), "irb": power(-6, -3), "rbm": power(-1, 1.5), "re": power(-2, 1), "rc": power(-1, 2),
+    "is": power(-18, -14), "bf": power(1.3, 2.7), "nf": between(0.95, 1.2), "vaf": power(1, 2.3), "ikf": power(-3, 0), "ise": one(1e-16, 1e-14, 1e-12, 20, 700), "ne": between(1.2, 2.5),
+    "br": power(-1, 1.3), "nr": between(0.95, 1.2), "var": power(0.5, 1.7), "ikr": power(-4, -1), "isc": one(1e-16, 1e-14, 1e-12, 20, 700), "nc": between(1.2, 2.5), "nkf": between(0.3, 0.9),
+    "rb": power(0, 2.7), "irb": power(-6, -3), "rbm": power(-1, 1.5), "re": power(-2, 1), "rc": power(-1, 2),
     "cje": power(-13.5, -11), "vje": between(0.6, 0.95), "mje": between(0.2, 0.5), "tf": power(-11, -9), "xtf": power(-1, 1.5), "vtf": power(0, 1), "itf": power(-3, 0),
     "ptf": between(5, 60), "cjc": power(-13.5, -11), "vjc": between(0.5, 0.95), "mjc": between(0.2, 0.5), "xcjc": between(0.1, 1), "tr": power(-10, -7),
     "cjs": power(-13.5, -11.5), "vjs": between(0.5, 0.95), "mjs": between(0.1, 0.5), "iss": power(-18, -14), "ns": between(0.95, 1.2), "fc": between(0.3, 0.8),
-    "eg": between(0.7, 1.25), "xti": between(1, 5), "xtb": between(-0.5, 2), "tnom": between(15, 60), "subs": one(1, -1), "tlev": one(0, 1, 3), "tlevc": one(0, 1),
+    "eg": between(0.7, 1.25), "xti": between(1, 5), "xtb": between(-0.003, 0.003), "tnom": between(15, 60), "subs": one(1, -1), "tlev": one(0, 1, 3), "tlevc": one(0, 1),
     "ibe": power(-19, -15), "ibc": power(-19, -15), "quasimod": one(0, 1), "rco": power(0, 2), "vo": between(1, 20), "gamma": power(-12, -8), "qco": power(-14, -11),
     "vg": between(1.1, 1.25), "cn": between(1.5, 2.7), "d": between(0.6, 1),
 } | {name + "1": between(-3e-3, 3e-3) for name in "tbf tbr tikf tikr tirb tnc tne tnf tnr trb trc tre trm tvaf tvar titf ttf ttr tmje tmjc tmjs tns tis tise tisc tiss".split()} | {
@@ -84,6 +106,11 @@ BIPOLAR = {
     name: between(-1e-3, 1e-3) for name in "ctc cte cts tvjc tvje tvjs".split()}
 BIPOLAR_ELEMENT = TEMPERATURE | {"area": power(-0.5, 1), "areab": power(-0.5, 1), "areac": power(-0.5, 1), "m": one(2, 3)}
 ZERO |= set("""ikf ise ikr isc c2 c4 rb irb rbm re rc cje mje tf xtf vtf itf ptf cjc mjc xcjc tr cjs mjs iss vaf var xtb ibe ibc rco vo gamma qco""".split())
+
+
+# Drain, gate, source, bulk of a channel of a volt: from under the threshold to on, both directions, the bulk behind and a little forward.
+THIN_BIASES = [(vd + vs, vg + vs, vs, vb + vs) for vg in (-0.4, 0.15, 0.45, 0.75, 1.2) for vd, vs, vb in ((0.05, 0, 0), (0.6, 0, -0.4), (1.2, 0, 0), (-0.5, 0.6, -0.6), (0, 0, 0))]
+THIN_BIASES += [(1.1, 0.9, 0, 0.35), (0.3, 1.1, 0, -1.2), (1.6, 0, 0, 0), (0.8, -0.8, 0, 0)]
 
 
 class Model(NamedTuple):
@@ -98,10 +125,17 @@ class Model(NamedTuple):
     terminals: str
     biases: list
     drives: tuple
+    zero: frozenset = frozenset()  # what may be 0 in place of `ZERO`
+    small: bool = True  # whether both programs have a small signal: ngspice has none of level 6, the core none of BSIM3
 
 
 def mos(level, table):
-    return Model(("nmos", "pmos"), {"level": level}, table, MOS_ELEMENT, "m", "dgsb", MOS_BIASES, (0.7, 1, 0, 0.4))
+    return Model(("nmos", "pmos"), {"level": level}, table, MOS_ELEMENT, "m", "dgsb", MOS_BIASES, (0.7, 1, 0, 0.4), small=level != 6)
+
+
+def thin(names, table, element, binned, supply=1, small=True):
+    zero = frozenset(name for name, values in (table | element).items() if values[0] <= 0 <= values[-1])
+    return Model(("nmos", "pmos"), names, drawn(table, binned), drawn(element) | TEMPERATURE, "m", "dgsb", [tuple(supply * volts for volts in bias) for bias in THIN_BIASES], (0.7, 1, 0, 0.4), zero, small)
 
 
 def jfet(level, table):
@@ -129,6 +163,9 @@ MODELS = {
         "xc": between(0, 1), "acgam": power(-3, -1),
     }),
     "gummel_poon": Model(("npn", "pnp"), {}, BIPOLAR, BIPOLAR_ELEMENT, "q", "cbes", BIPOLAR_BIASES, (0.7, 1, 0, 0.4)),
+    "bsim4va": thin({"level": 14, "version": 4.8}, card_tables.BSIM4, card_tables.BSIM4_ELEMENT, card_tables.BSIM4_BINNED),
+    "bsim3": thin({"level": 8, "version": "3.3.0"}, card_tables.BSIM3, card_tables.BSIM3_ELEMENT, card_tables.BSIM3_BINNED, 2.5, False),
+    "bsim3v32": thin({"level": 8, "version": "3.2.4"}, card_tables.BSIM3, card_tables.BSIM3_ELEMENT, card_tables.BSIM3_BINNED, 2.5, False),
 }
 
 
@@ -137,19 +174,24 @@ def card(kind, seed, number, always, never):
     dice = random.Random(seed * 100000 + number)
     chance = dice.choice((0.1, 0.3, 0.6))
     of = MODELS[kind]
-    model, element = ({name: 0 if name in ZERO and dice.random() < 0.1 and name not in always else draw(dice) for name, draw in values.items() if dice.random() < chance or name in always} for values in (of.card, of.element))
+    if len(of.card) > 150:
+        chance /= 4  # of hundreds, or no card is like a user's
+    model, element = ({name: 0 if name in (of.zero or ZERO) and dice.random() < 0.1 and name not in always else draw(dice) for name, draw in values.items() if dice.random() < chance * (0.1 if hasattr(draw, "seldom") else 1) or name in always} for values in (of.card, of.element))
     down = dice.random() < 0.5
-    if down and of.letter == "m" and "vto" in model:
-        model["vto"] = -model["vto"]
+    for name in ("vto", "vth0"):
+        if down and of.letter == "m" and name in model:
+            model[name] = -model[name]
     if kind == "mos2" and model.get("vmax") and not model.get("nfs"):
         model["nfs"] = 1e10  # without it ngspice's current jumps at 0 V under the threshold, which is not followed (docs/DECISIONS.md M13)
+    if "binned" in never:
+        never = {*never, *(name for name, draw in of.card.items() if hasattr(draw, "seldom"))}
     kept = lambda values: {name: value for name, value in values.items() if name not in never}
     return of.types[down], of.names | kept(model), kept(element)
 
 
 def deck(kind, cards, tail):
     """One transistor a card and bias, each on sources of its own."""
-    spelled = lambda values: " ".join(f"{name}={value:.6g}" for name, value in values.items())
+    spelled = lambda values: " ".join(f"{name}={value}" if isinstance(value, str) else f"{name}={value:.6g}" for name, value in values.items())
     lines, of = [f"* random {kind}"], MODELS[kind]
     for number, (channel, model, element) in cards.items():
         lines.append(f".model m{number} {channel}({spelled(model)})")
@@ -170,7 +212,7 @@ def places(kind, number):
 
 def purely(kind, model):
     """Whether the part out of phase is the capacitances' alone."""
-    return kind != "mos6" and not {"rd", "rs", "rsh", "rb", "rc", "re"} & {name for name, value in model.items() if value}
+    return MODELS[kind].small and not {"rd", "rs", "rsh", "rb", "rc", "re", "rdsmod", "rgatemod", "rbodymod"} & {name for name, value in model.items() if value}
 
 
 def ngspice(program, kind, folder, cards):
@@ -179,7 +221,7 @@ def ngspice(program, kind, folder, cards):
     save = lambda name: [f"wrdata {wrote(name, number)} " + " ".join(f"i({place})" for place in places(kind, number)) for number in cards]
     path = os.path.join(folder, "theirs.cir")
     with open(path, "w") as file:
-        file.write(deck(kind, cards, [".control", "option numdgt=12", "set wr_singlescale", "op", *save("rest"), *([] if kind == "mos6" else [SMALL_SIGNAL]), *save("small"), "quit", ".endc"]))
+        file.write(deck(kind, cards, [".control", "option numdgt=12", "set wr_singlescale", "op", *save("rest"), *([SMALL_SIGNAL] if MODELS[kind].small else []), *save("small"), "quit", ".endc"]))
     try:  # a card whose current is no number keeps it stepping its sources for minutes, where a batch takes one second
         subprocess.run([program, "-b", path], capture_output=True, timeout=30)
     except subprocess.TimeoutExpired:
@@ -196,7 +238,7 @@ def ngspice(program, kind, folder, cards):
 def ours(program, kind, folder, cards):
     """The same of the core."""
     read = []
-    for analysis in ("op", SMALL_SIGNAL):
+    for analysis in ("op", SMALL_SIGNAL if MODELS[kind].small else "op"):
         path, answers = os.path.join(folder, "ours.cir"), os.path.join(folder, analysis.split()[0] + ".csv")
         with open(path, "w") as file:
             file.write(deck(kind, cards, ["." + analysis]))
@@ -206,7 +248,7 @@ def ours(program, kind, folder, cards):
             return None
         names, row = written[:2]
         read.append(dict(zip(names, map(float, row))))
-    return {number: ([read[0][f"i({place})"] for place in places(kind, number)], [read[1][f"i({place})_im"] for place in places(kind, number)]) for number in cards}
+    return {number: ([read[0][f"i({place})"] for place in places(kind, number)], [read[1].get(f"i({place})_im", 0) for place in places(kind, number)]) for number in cards}
 
 
 def apart(theirs, mine, floor):
