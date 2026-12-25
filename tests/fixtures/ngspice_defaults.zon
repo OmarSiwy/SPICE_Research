@@ -1852,6 +1852,7 @@
             .on_bench = false,
             .polarity = 1,
             .parameters = .{
+                .{ .name = "level", .value = 2.0 },
                 .{ .name = "phib", .value = 0.55 },
                 .{ .name = "phib1", .value = 2e-05 },
                 .{ .name = "tlambda", .value = 900.0 },
@@ -2542,6 +2543,7 @@
             .on_bench = false,
             .polarity = 1,
             .parameters = .{
+                .{ .name = "level", .value = 3.0 },
                 .{ .name = "rd", .value = 5.0 },
                 .{ .name = "rs", .value = 5.0 },
                 .{ .name = "l", .value = 1e-06 },
