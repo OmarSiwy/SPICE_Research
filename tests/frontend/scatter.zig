@@ -88,7 +88,7 @@ test "each function draws with ngspice's spread" {
     }
     for (try column(arena.allocator(), table, "v(e)")) |value| try testing.expect(value == 1.7 or value == 2.3);
     for (try column(arena.allocator(), table, "v(c)")) |value| try testing.expect(@abs(value - 2) <= 0.3);
-    for (try column(arena.allocator(), table, "run"), 1..) |value, due| try testing.expectEqual(@as(f64, @floatFromInt(due)), value);
+    for (try column(arena.allocator(), table, "run"), 0..) |value, due| try testing.expectEqual(@as(f64, @floatFromInt(due)), value);
 }
 
 test "a parameter of the deck is drawn once a run, one of a subcircuit once a call" {
@@ -126,7 +126,7 @@ test "a run is itself: on any workers, alone, and beside other cards" {
     const one = (try answerWith(arena.allocator(), &notes, 1, try text(arena.allocator(), deck, ".mc 40\n"))).results[0];
     const eight = (try answerWith(arena.allocator(), &notes, 8, try text(arena.allocator(), deck, ".mc 40\n"))).results[0];
     try testing.expectEqualSlices(f64, one.data, eight.data);
-    const alone = (try answerWith(arena.allocator(), &notes, 1, try text(arena.allocator(), deck, ".mc 1 first=17\n"))).results[0];
+    const alone = (try answerWith(arena.allocator(), &notes, 1, try text(arena.allocator(), deck, ".mc 1 first=16\n"))).results[0];
     try testing.expectEqualSlices(f64, one.data[16 * one.varnames.len ..][0..one.varnames.len], alone.data);
     const other = (try answerWith(arena.allocator(), &notes, 1, try text(arena.allocator(), deck, ".mc 40 seed=2\n"))).results[0];
     try testing.expect(!std.mem.eql(f64, one.data, other.data));
