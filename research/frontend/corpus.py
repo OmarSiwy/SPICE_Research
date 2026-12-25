@@ -167,6 +167,7 @@ def verdict(spice, deck):
         if states:
             return "failed", states[0][:200]
         plots = plots_of(open(raw, "rb").read())
+        every = list(plots)
         for want in expect.get("plots", []):
             found = next((p for p in plots if p[0].lower() == want["name"].lower()), None)
             if found is None:
@@ -183,6 +184,22 @@ def verdict(spice, deck):
                 wrong = unlike(check["poles"], roots(found, "pole("), check) or unlike(check["zeros"], roots(found, "zero("), check)
                 if wrong:
                     return "wrong", wrong
+                continue
+            if check["kind"] == "selected_values":
+                found = next((p for p in every if p[0].lower() == check["plot"].lower()), None)
+                along, col = (column(found[1], check[key]) if found else None for key in ("axis", "column"))
+                if along is None or col is None:
+                    return "wrong", f"no {check['column']} over {check['axis']}"
+                turn = check.get("period") or math.inf
+                for x, wanted in zip(check["coordinates"], check["values"]):
+                    off = abs(at_axis(found[2], along, col, x).real - wanted) % turn
+                    if not min(off, turn - off) <= check["atol"]:
+                        return "wrong", f"{check['column']} at {x} is off by {min(off, turn - off):.3g}"
+                continue
+            if check["kind"] == "fourier_thd":
+                found = next((p for p in every if p[0].lower() == "total harmonic distortion in percent"), None)
+                if found is None or not check["percent_min"] <= found[2].at(0, 0).real <= check["percent_max"]:
+                    return "wrong", "the distortion"
                 continue
             if check["kind"] != "measure":
                 return "unjudged", check["kind"]
