@@ -45,21 +45,34 @@ The reference is our own run at `reltol` 1e-6. ngspice's careful run is within 2
 - Otherwise the marks stay, and the page says what the error costs each way.
 Beside it, for whoever decides what error is asked: without the marks at `trtol` 7, whether each circuit's error is at most 1.02 of ngspice 47's as it comes.
 
-*The result: missed* (`steps.py`, 25 December 2026). Complete partials reach today's error at no `trtol` on three of the six, so by the line the marks stay. What the sweep shows besides:
+*The result: missed* (`steps.py`, 25 December 2026; the same after `hfet2`'s mend). Complete partials reach today's error at no `trtol` on three of the six, so by the line the marks stay. What the sweep shows besides:
 - **`trtol` hardly speaks here.** The deck's print step bounds the steps: some 520 to 530 for 500 prints. On the MESFET ring every `trtol` from 7 to 1 gives the same 516 steps, bit for bit. A step bound of the devices' own has nothing to hold.
 - **The error is lateness, not shape.** Every swing is right within 0.11% either way.
+- **One run says little.** Where the points fall moves the error twofold and more, so the table is of 40 runs each way, all tolerances moved together by 0.8 to 1.25 (`moved.py`, on models with `hfet2`'s mend of 033e5beb). The middle run; in brackets the least and the most:
 
-| Circuit | iterations with the marks | complete | late with the marks | complete | ngspice |
-|---|---|---|---|---|---|
-| `mesa` ring, period of 346 ps | 1,504 | 1,513 | +0.73% | +0.70% | +0.74% |
-| `mesa` chain, its two edges | 1,112 | 1,111 | +1.6, +1.2 ps | +1.6, +1.2 ps | +1.7, +1.2 ps |
-| `hfet1` chain | 1,743 | 1,280 | -0.4, -1.3 ps | -6.9, -2.0 ps | -6.8, -3.7 ps |
-| `hfet2` chain | 1,953 | 1,463 | -3.4, +2.1 ps | -8.8, -3.4 ps | -8.8, -3.7 ps |
-| `hfet2` ring, period of 1,204 ps | 3,910 | 2,397 | +0.26% | -0.87% | -0.85% |
-| `hfet1`, 200 loaded, the fifth node's edge | 2,164 | 1,024 | 0.0 ps | -2.1 ps | -4.0 ps |
+| Circuit | iterations: marks | complete | ngspice | rms error, V: marks | complete | ngspice |
+|---|---|---|---|---|---|---|
+| `mesa` ring | 1,504 | 1,513 | 1,949 | 0.0369 | 0.0358 | 0.0373 |
+| `mesa` chain | 1,113 | 1,112 | 1,324 | 0.0017 | 0.0017 | 0.0017 |
+| `hfet1` chain | 1,786 | 1,281 | 2,026 | 0.0089 (0.0044, 0.0098) | 0.0129 (0.0114, 0.0160) | 0.0137 (0.0120, 0.0163) |
+| `hfet2` chain | 1,887 | 1,472 | 1,932 | 0.0088 (0.0047, 0.0150) | 0.0164 (0.0089, 0.0220) | 0.0163 (0.0141, 0.0184) |
+| `hfet2` ring | 3,904 | 2,397 | 3,278 | 0.0151 (0.0072, 0.0221) | 0.1129 | 0.1120 |
+| `hfet1`, 200 loaded | 2,166 | 1,018 | 2,336 | 0.0020 (0.0019, 0.0024) | 0.0084 (0.0045, 0.0108) | 0.0092 (0.0075, 0.0108) |
 
-- **Complete partials are as good as ngspice:** at most 1.008 of its rms error on each of the six, 0.64 on the last, at 0.47 to 1.01 of today's iterations. The marks are better than ngspice only where Newton fails and cuts a step below the print step, on the HEMTs; the MESFETs get nothing from them.
-- **ngspice 47 does not solve the last circuit.** Its outputs rest at -0.28 and 0.00 V under a supply of 2 V, and nothing switches: its HFET1 never resets the flag of a reversed channel, so every transistor after one is taken as reversed. Its head (5314f238) starts at 1.96 and 0.21 V, as ours does. Its row above is the head's; on the other five both releases give the same.
+  The ring's 0.11 V is a period 0.86% short, ngspice's 0.85%, with the marks 0.24% long.
+- **Complete partials have ngspice's error:** pair by pair 0.96, 0.96, 0.96, 1.03, 1.01 and 0.99 of it, at 0.47 to 1.01 of today's iterations. The line beside, 1.02 on each, is missed by `hfet2`'s chain.
+- **The marks' smaller error is Newton's failures cutting a step below the print step, and it goes with the print step.** At a half and a quarter of it both ways have the same error:
+
+| Circuit | at the print step: marks, complete | half | a quarter |
+|---|---|---|---|
+| `hfet1` chain | 0.0040, 0.0131 | 0.0067, 0.0057 | 0.0030, 0.0027 |
+| `hfet2` chain | 0.0081, 0.0218 | 0.0066, 0.0067 | 0.0035, 0.0032 |
+| `hfet2` ring | 0.018, 0.113 | 0.038, 0.040 | 0.017, 0.017 |
+| `hfet1`, 200 loaded | 0.0019, 0.0049 | 0.0034, 0.0044 | 0.0026, 0.0026 |
+
+  A user who halves the step with the marks gets a worse answer on three of these four; with complete partials the error falls every time.
+- **Where the iterations go** (200 loaded): 433 steps tried at 5.0 iterations with the marks, 332 at 3.1 without. Of the 1,140 saved some 830 are passes a step and 310 are steps.
+- **ngspice 47 does not solve the last circuit.** Its outputs rest at -0.28 and 0.00 V under a supply of 2 V, and nothing switches: its HFET1 never resets the flag of a reversed channel, so every transistor after one is taken as reversed. Its head (5314f238) starts at 1.96 and 0.21 V, as ours does. Its rows above are the head's; on the other five both releases give the same.
 
 *The clock against a release that solves it.* The 200 inverters, analysis alone, one quiet core, three turns that agree within 1%:
 
@@ -70,7 +83,7 @@ Beside it, for whoever decides what error is asked: without the marks at `trtol`
 | ngspice's head | 665 ms | 548 ms |
 | ngspice 47, a wrong answer | 378 ms | 240 ms |
 
-What is open is which error is asked. If ngspice's will do, the marks go, for 0.60 and 0.77 of the time here.
+What is open is which error is asked at a user's own print step. If ngspice's will do, the marks go, for 0.60 and 0.77 of the time here, and halving the step then halves the error.
 
 ## The survey: no other model hides one
 
