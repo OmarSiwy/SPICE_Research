@@ -15,3 +15,25 @@ Expected: the held factor kept on all four; one direction or two more a solve, 1
 Kill lines: over 1.05 of the deck without the source on any of the four, one worker or four, ALONE, the deck over itself within 0.005 of one; over 150 lines in `src/` without tests; a byte moved on any deck that has no such source;
 an answer further from the exact factor's than the deck's without the source is.
 Not asked: a source that reads another's current by value (H), a loop of them. They go the exact way, as today.
+
+What came out (25 December). Directions, and the largest distance of the watched nodes from the run with the exact factor pinned, one worker, 029e462b:
+
+logic_10k      as it is              1,627   1.50e-11 V
+               E                     1,627   1.50e-11
+               F                     1,632   3.71e-11   (missed: no further than without was asked)
+               10, 100, 1,000 E      1,628, 1,627, 1,634   1.21e-11, 1.12e-11, 0.91e-11
+               amplifier, 1e5        1,686   4.94e-11   (inverts through two resistors)
+               follower, 1e5         1,729   1.93e-10   (reads g0_6, drives the four gates it drove)
+               4 coupled coils       2,304 at k 0.5, 2,770 at 0.999   1.72e-9, 3.66e-9
+drawn_10k      as it is              3,992   2.82e-10
+               E, F                  3,992, 3,537   2.80e-10, 1.44e-10
+
+Bytes: of 157 decks 87 run by both programs, 87 the same, against main 2dcd1acd. Lines in src/ without tests: 150.
+Netlists through circuit-spice, the largest distance from the exact way's run of main: E 4.27e-9 V, F 4.15e-9, B v= 3.38e-9; without a source the same bytes; H the exact way in both.
+
+The clock, over the deck without, 15 to 31 turns; "itself" is that deck over its own second run, and a run counts where it is ALONE and that is within 0.005 of one.
+one worker     62b2fa40  logic_10k E 1.02, F 1.02 (itself 1.000); drawn_10k 1.01, 1.03 (0.997)
+four workers   c6746e70  the matrix copied an entry at a time: 1.08, 1.07; 1.01, 1.06 (1.009, 0.954: does not count)
+               the copy shared by the workers: 1.08, 1.07; 1.04, 1.06 (1.001, 1.006: the second does not count by 0.001)
+               62b2fa40  whole stretches copied: 1.07, 1.05 (0.997); 1.04, 1.09 (1.004)
+               092b31ca  one lane known beforehand: logic_10k 1.05, 1.04 (0.997)

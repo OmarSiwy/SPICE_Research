@@ -499,9 +499,10 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Reasoning.** The elimination is exact whatever the gain is, so nothing after it knows of the source. The held factor must stay one of branches, so it is made without the gains, and GCR sees them in the matrix it multiplies by, as it sees a transconductance.
 - **What was hard.** The order. Which node leaves is a tree's question, and a third node must stay: a tree is rooted there. When a source may leave is another: after all it reads. As one step the coupled coils were refused, for a tree rooted at its first source; as two they go. The second goes back along what a source waits for, one visit each: 0.4 s for chains of 5, 20 and 50 thousand numbered at random, where passes over all took 4.1 s for the first two (a build without optimization).
 - **What the gate caught.** Two sources from one node to ground, a loop, read past an array in the shortened walk; my own filter had left that suite out.
-- **Counted.** 1,627 directions on `logic_10k` with and without `E`, 1,632 with `F`, 1,686 with a gain of 100,000 in feedback.
+- **Counted.** 1,627 directions on `logic_10k` with and without `E`, 1,632 with `F`, 1,686 with a gain of 100,000 in feedback; 1,628, 1,627 and 1,634 with 10, 100 and 1,000 `E`. No count up to there stops the held way from paying.
 - **Cost on the way.** Copied an entry at a time, the matrix made a run with `E` 1.08 of the deck without on four workers; shared by the workers 1.08 still, a meeting and the lines it moved ate the gain. In whole stretches it is most of the way to nothing on one worker, since almost all entries stand as they stood.
 - **Result.** The clock is being measured.
+- **What came along.** `B v=`: its partials move at each iteration, and so do the weights. It refused the factor as `E` did.
 - **What it does not do.** `H`, and with it a netlist's `K`, whose coils are sensed by `H`. With `F` in that place they would go, as four coupled coils written so do.
 - **Evidence.** [the lines and their result](../../../research/kernels/logs/controlled.txt); tests in `src/solver/linear/held/tests.zig` and `tests/held.zig`.
 
