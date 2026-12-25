@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: a line shorter than the longest step | each end then reads past the last known point and rounding grows from echo to echo: 959,009 points for 20 ns on a linear deck, no end at all behind a BSIM4 driver at 1 ps, where ngspice 47 stops with 'Timestep too small'; the longest step is now half the shortest delay at most, and the same deck takes under 3,000 | `tests/lines.zig`, T17 |
 | in: a line without loss (`T`) in the core | ngspice 47's points to the last bit matched, open and shorted; the staircase and the two-port by hand; beside ten thousand transistors 1.26 times the instructions, the held factor stays | T17, `research/lines/README.md` |
 | open: the parabola over a corner of a line's wave | exact where a step lands on what was stored; after a jump it swings by an eighth of it for two steps, in ngspice too; three points on one side of the corner would not | T17 |
 | measured: the gmin rung creeps where every solve is called slow | the test's `itl2=2` makes each converged solve one of over three quarters of it, so the step's factor falls to its least, 1.00005, and 460,000 solves lead to the bottom; ngspice's own rule (`cktop.c`), and with its `itl2=50` it takes 38 iterations a solve to get there; the only bound is the assertion on the whole climb | `tests/late_rungs.zig`, C2 |
