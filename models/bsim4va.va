@@ -54,6 +54,7 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // - with the drain below the source the ionised current leaves the source, and the channel's two tunnelling currents change ends (b4ld.c);
 // - what a card leaves out is b4set.c's: wlpeb and plpeb zero and not wlpe0 and plpe0; aigbacc 1.36e-2, lwn 1, phig 4.05, tempeot 300.15 K,
 //   leffeot 1 and weffeot 10; ua, uc and uc1 of mobmod 5 and 6 those of 1 and 2; l and w 5 um. research/models/defaults.py compares the 835 both have;
+// - dlcigd left out is dlcig, not lint (b4set.c); the drain's junction is set up where the source's has no current too (b4temp.c);
 // - tunnelling through the gate goes with the volts at the gate, Vgs and Vgs - Vbs, not with those behind its depleted layer (b4ld.c);
 // - with a metal gate the oxide's thickness is worked out from the device's own threshold, delvto and stress in it, not the model's (b4temp.c);
 // - ucs follows the temperature by ucste, and ud by ud1 under every tempmod, not under 3 alone (b4temp.c);
@@ -3167,7 +3168,7 @@ module bsim4va(d, g, s, b);
             if (!$param_given(dlcig))
                 BSIM4dlcig = BSIM4Lint;
             if (!$param_given(dlcigd))
-                BSIM4dlcigd = BSIM4Lint;
+                BSIM4dlcigd = BSIM4dlcig;
             if (!$param_given(dwj))
                 BSIM4dwj = BSIM4dwc;
 
@@ -5367,17 +5368,18 @@ module bsim4va(d, g, s, b);
                     default:
                     $strobe("Specified dioMod = %d not matched\n", BSIM4dioMod);
                 endcase
-
-                Nvtmd = BSIM4vtm * BSIM4DjctEmissionCoeff;
-                if ((BSIM4Adeff <= 0.0) && (BSIM4Pdeff <= 0.0))
-                    /* DrainSatCurrent = 1.0e-14; v4.7 */
-                    DrainSatCurrent = 0.0;
-                else
-                    DrainSatCurrent = BSIM4Adeff * BSIM4DjctTempSatCurDensity
-                        + BSIM4Pdeff * BSIM4DjctSidewallTempSatCurDensity
-                        + BSIM4weffCJ * BSIM4nf
-                        * BSIM4DjctGateSidewallTempSatCurDensity;
             end
+
+            // The drain's junction stands beside the source's and not inside it (b4temp.c): as=0 ps=0 left it without its forward current.
+            Nvtmd = BSIM4vtm * BSIM4DjctEmissionCoeff;
+            if ((BSIM4Adeff <= 0.0) && (BSIM4Pdeff <= 0.0))
+                /* DrainSatCurrent = 1.0e-14; v4.7 */
+                DrainSatCurrent = 0.0;
+            else
+                DrainSatCurrent = BSIM4Adeff * BSIM4DjctTempSatCurDensity
+                    + BSIM4Pdeff * BSIM4DjctSidewallTempSatCurDensity
+                    + BSIM4weffCJ * BSIM4nf
+                    * BSIM4DjctGateSidewallTempSatCurDensity;
 
             if (DrainSatCurrent > 0.0) begin
                 case (BSIM4dioMod)

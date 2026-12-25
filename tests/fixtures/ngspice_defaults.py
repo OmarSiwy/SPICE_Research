@@ -30,6 +30,7 @@ def reversed_at(supply):
     return [tuple(round(part * supply, 6) for part in (-below, gate - below, -below)) for below in (0.5, 1.0) for gate in (0.4, 0.6, 1.0)]
 
 
+FORWARD = [(0.0, 0.0, 0.5), (0.0, 0.0, 0.7), (-0.6, -0.6, 0.0)]  # the body over the drain
 BIPOLAR = list(itertools.product((0.1, 0.6, 3.0), (0.3, 0.6, 0.75, 0.85)))
 DIODE = [(volts, 0.0) for volts in (-6.05, -5.95, -3.0, -0.5, -0.09, -0.06, 0.2, 0.4, 0.55, 0.7)]
 JUNCTIONS = "cj=3e-4 cjsw=2e-10 pb=0.8"
@@ -107,6 +108,9 @@ CARDS = {
     "bsim4_channel_tunnel_depleted_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=2 ngate=5e19 toxe=1e-9", "w=1e-6 l=5e-6", SHORT, ""),
     "bsim4_body_tunnel_depleted_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igbmod=1 ngate=5e19 toxe=1.8e-9", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_ends_no_pitch_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=16.88 rgeomod=7 dmcgt=3.59e-8", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_tunnel_ends_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 dlcig=2e-9 toxe=1e-9", "w=1e-6 l=1e-7", SHORT, ""),
+    # A transistor that shares its source with its neighbour, as extracted ones do: the area is counted once.
+    "bsim4_source_shared_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2", "w=1e-6 l=1e-7 ad=1e-13 pd=1.2e-6 as=0 ps=0", FORWARD, ""),
     "bsim4_vbx_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 vbx=-1.9", "w=1e-6 l=1e-7", SHORT, ""),
     # Off its nominal temperature: the laws of two parameters of the mobility, the second under each tempmod that forgot it.
     "bsim4_warm_ucs_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=3 ud=0.5 ucste=-1 tnom=60", "w=1e-6 l=1e-7", SHORT, ""),
