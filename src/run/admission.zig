@@ -23,7 +23,7 @@
 //! - `pub fn readsNoCharge(queries: []const core.Query) bool`
 //! - `pub fn dissectedOf(gpa: Allocator, linear: bool, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?sparse_lu.Symbolic`
 //! - `pub fn expectedRefactors(queries: []const core.Query) u64`
-//! - `pub fn layingOf(queries: []const core.Query) Technique.Laying`
+//! - `pub fn layingOf(session: Session) Technique.Laying`
 //! - `pub fn blocksOf(overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Technique.Blocks`
 //! - `pub fn dissectionThatPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, refactors: u64) sparse_lu.Error!?sparse_lu.Pivots`
 //! - `pub fn tearingMayPay(blocks: core.classes.Blocks, incumbent: sparse_lu.Counts) bool`
@@ -46,6 +46,7 @@ const techniques = @import("techniques");
 const analyses = @import("analyses");
 const plan = @import("plan");
 const features = @import("features.zig");
+const Session = @import("root.zig").Session;
 const sparse_lu = solver.linear.sparse_lu;
 const torn_krylov = solver.linear.torn_krylov;
 const nested_dissection = sparse_lu.nested_dissection;
@@ -188,16 +189,18 @@ pub fn expectedRefactors(queries: []const core.Query) u64 {
 
 /// How the assembly's tables are laid for the session of `queries`:
 /// grouped where a row is expected to take the iterations that repay the
-/// sorting (docs/DECISIONS.md GA3). The bytes are the same either way.
-pub fn layingOf(queries: []const core.Query) Technique.Laying {
-    return if (expectedRefactors(queries) >= grouped_iterations_min) .grouped else .listed;
+/// sorting (docs/DECISIONS.md GA3), a sweep's over all its points. The bytes are the same either way.
+pub fn layingOf(session: Session) Technique.Laying {
+    var iterations = expectedRefactors(session.queries);
+    for (session.parameters.dc) |sweep| iterations = @max(iterations, @as(u64, sweep.count()) * analyses.Module(.dc).iterations_estimate);
+    return if (iterations >= grouped_iterations_min) .grouped else .listed;
 }
 
 /// Whether the session's system may hold the tables that a step of a stage
 /// that replays reads (docs/DECISIONS.md GA4): where a pin asks for replay, or the planner may choose it.
 pub fn blocksOf(overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Technique.Blocks {
     const may = if (overrides.bypass) |pin| pin == .budget else contract.allows(.tolerance) and contract.proven.contains(.replay_budget);
-    return if (may and layingOf(queries) == .grouped) .where_less else .never;
+    return if (may and expectedRefactors(queries) >= grouped_iterations_min) .where_less else .never;
 }
 
 /// Nested dissection's pivot sequence for `pattern`, which the caller owns,
