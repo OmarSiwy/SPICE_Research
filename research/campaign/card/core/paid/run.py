@@ -6,12 +6,12 @@
 Makes the image (compiles everything, no card), then takes one H100 with 16 cores once. MODAL_IMAGE_BUILDER_VERSION=2025.06 goes before the command. One log, whole after every part, its verdict at its end:
     modal volume get cc-card layout results && python3 judge.py results/H100-layout.txt
 
-    python3 run.py --dry <folder of run.sh image> <log>      the same parts by the same loop here, no Modal
+    python3 run.py --dry <folder of run.sh image> <log> [part ...]      the same parts, or these, by the same loop here, no Modal
 """
 import os, subprocess, sys, time
 
 # (name, seconds it may take), in the order of what they decide. A part may start until 30 s before the cap.
-PARTS = [("long", 200), ("short", 100), ("control", 60), ("regions", 120), ("cpu", 120), ("wide", 100)]
+PARTS = [("long", 200), ("regions", 120), ("short", 100), ("cpu", 120), ("control", 60)]
 BRANCH, OUT, HERE = "run/layout", "/opt/layout", "research/campaign/card/core/paid"
 CAP = 540
 
@@ -43,6 +43,7 @@ def session(folder, out, log, keep=lambda: None):
 
 if __name__ == "__main__" and "--dry" in sys.argv:
     at = sys.argv.index("--dry")
+    PARTS = [part for part in PARTS if len(sys.argv) < at + 4 or part[0] in sys.argv[at + 3:]]
     print(session(os.path.dirname(os.path.abspath(__file__)), sys.argv[at + 1], sys.argv[at + 2]), "of", len(PARTS), "parts went through"); sys.exit()
 
 import modal  # noqa: E402

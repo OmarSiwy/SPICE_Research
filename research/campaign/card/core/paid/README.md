@@ -35,14 +35,15 @@ The method holds here: it gives 44.1 s for the RTX 3070's solves on `layout_rw`,
 
 ## The parts, by what they decide
 
+If it is cut off early, what it cost has bought the most it could: the long deck's whole time, its word and its rows first, then how that time falls to card and host, then the short deck.
+
 | Part | Seconds at most | What |
 |---|---|---|
 | `long` | 200 | `layout_rw` twice in one process, its word |
+| `regions` | 120 | both decks once with the probe, the long one first: what the card takes and what the host |
 | `short` | 100 | `layout_100k` twice, 4 host cores and 16 |
-| `control` | 60 | the first run's four circuits by today's program |
-| `regions` | 120 | both decks once with the probe: where the time goes |
 | `cpu` | 120 | the host's own time on `layout_100k`, 4, 16, 8 and 1 cores |
-| `wide` | 100 | `layout_rw` at 16 steps at once |
+| `control` | 60 | the first run's four circuits by today's program |
 
 Expected some 5 minutes in all; cut off at 9.
 
@@ -63,4 +64,4 @@ An image that is cut off costs its share and starts no card. The first run was e
 
 `python3 run.py --dry` on the desk's RTX 3070, from a clean clone of e84ded5c, 25 December 2026, 01:39 to 01:59. The image took 11.5 minutes from empty caches. The word was read back; both decks and the four circuits gave the rows of `rows.txt`, which are also those of the program built for this processor alone. **Its times are void: seven other jobs ran beside it.** `short` and `cpu` ran out of their time for that, and `wide` had none left.
 
-**`wide` has not run here yet. It runs in the next dry run, on a quiet machine, or it leaves this script:** a part that never ran does not belong into a paid run.
+**Sixteen steps at once are out of the script.** They ran here on 25 December: 471 rounds for 525, but 7,490 evaluations for 6,289, and 114 s for 91 on the same busy machine.
