@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault of ours: a BSIM1 whose drain runs out to 0 V never ends | ngspice stops at 45 ps and says so; the model's current jumps by 2.8 uA there in both programs | `research/stranger/transient/faults.txt`; probably the alternation at the shortest step that `steps` has with a sqrt load, not traced |
 | fault of ours, silent: VBIC with `aje`, `ajc` or `ajs` over 0 has release 1.3's junction, ngspice 1.2's | 2.425 pF for 1.563 at 0.6 V, `cje=1p aje=0.5`, by hand too; at the usual -0.5 the same | `research/stranger/transient/faults.txt`, `models/vbic13_4t.va` 444 |
 | fault of ours, silent: a HICUM card of level 8 without `flcomp` loses its `hjei` | 10.70 uA at the collector for 6.10 at `hjei=2` and for 17.13 at 0.5; with `flcomp=2.3` both agree | `research/stranger/transient/faults.txt`, `models/hicumL2_v320.va` 449: 3.2 reads the old name only up to `flcomp` 300 and has 310 itself |
 | fault of ngspice 47: BSIM3 3.1 raises a drain's perimeter to the width for one transistor of each size | of three alike 0.070, 0.070 and 3.775 fC in the bulk; all alike here | `research/stranger/transient/faults.txt`, `b3v1temp.c` 524 asks once a size |
