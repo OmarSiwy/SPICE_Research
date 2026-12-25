@@ -1,0 +1,30 @@
+Scattering and noise of an amplifier with four ports
+.model nch nmos level=14 version=4.8.2 toxe=4n vth0=0.45
+vdd vdd 0 1.8
+vp1 p1 0 dc 0.9 ac 1 portnum 1 z0 50
+vp2 p2 0 dc 0.9 ac 1 portnum 2 z0 50
+vp3 p3 0 dc 0.9 ac 1 portnum 3 z0 50
+vp4 p4 0 dc 0.9 ac 1 portnum 4 z0 50
+c1 p1 g1 1p
+rb1 g1 bias 10k
+m1 d1 g1 0 0 nch w=20u l=0.18u
+rl1 vdd d1 500
+cc1 d1 p2 0.2p
+c2 p2 g2 1p
+rb2 g2 bias 10k
+m2 d2 g2 0 0 nch w=20u l=0.18u
+rl2 vdd d2 500
+cc2 d2 p3 0.2p
+c3 p3 g3 1p
+rb3 g3 bias 10k
+m3 d3 g3 0 0 nch w=20u l=0.18u
+rl3 vdd d3 500
+cc3 d3 p4 0.2p
+c4 p4 g4 1p
+rb4 g4 bias 10k
+m4 d4 g4 0 0 nch w=20u l=0.18u
+rl4 vdd d4 500
+cc4 d4 p1 0.2p
+vb bias 0 0.7
+.sp dec 40 1meg 100g 1
+.end

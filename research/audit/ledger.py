@@ -119,9 +119,11 @@ def measure(line, build):
         seen = os.environ | {"LD_LIBRARY_PATH": "/run/opengl-driver/lib"} if line["card"] else None
         done = subprocess.run([sys.executable, "-I", "-c", WATCH, peak, tool("perf"), "stat", "-x,", "-o", stat, "-e", "instructions:u", *words], capture_output=True, text=True, errors="replace", cwd=folder, env=seen)
         counts, answers = told(line, out, done.stdout)
-        found = re.search(r"^(\d+),,instructions", open(stat).read(), re.M)
+        found = re.search(r"^(\d+),,instructions", open(stat).read(), re.M) if os.path.exists(stat) else None
+        if not found or int(found[1]) == 0:
+            raise RuntimeError(f"{line['name']}: {words[0]} did not run: {done.stderr[-300:]}")
         ran = re.search(r"^run_ns (.*)$", open(out).read(), re.M) if line["card"] and os.path.exists(out) else None
-        return {"instructions": min(map(int, ran[1].split())) if ran else int(found[1]) if found else 0, "memory": int(open(peak).read()) / 1024, "counts": counts | {"exit": done.returncode}, "answers": answers}
+        return {"instructions": min(map(int, ran[1].split())) if ran else int(found[1]), "memory": int(open(peak).read()) / 1024, "counts": counts | {"exit": done.returncode}, "answers": answers}
 
 
 
@@ -168,6 +170,9 @@ def blame(line, rows):
 
 def counts(old, new, asked):
     was, now, rows, red = record(old, asked), record(new, asked), carried(), 0
+    both = was.keys() & now.keys()
+    if not both:
+        sys.exit("no line has run on both sides")
     for line in lines(asked):
         a, b = was.get(line["name"]), now.get(line["name"])
         if not a or not b:
@@ -178,12 +183,13 @@ def counts(old, new, asked):
         if not line["held"]:
             said += [f"memory {a['memory']:.0f} to {b['memory']:.0f} MB"] * (abs(room) > ROOM) + ["ask the clock"] * (abs(more) > (CARD if line["card"] else MORE + max(a.get("spread", 0), b.get("spread", 0))))
         bad = bool(said)
-        said += [f"(expected, and in the baseline: {a['expected']})"] * ("expected" in a)
+        if "expected" in a:
+            said.append(f"(expected, and in the baseline: {a['expected']})")
         print(f"{'RED ' if bad else 'ok  '} {line['name']:34} {'nanoseconds ' if line['card'] else 'instructions'} {'not compared' if line['held'] else f'{100 * more:+.2f}%'}  {'; '.join(said) or 'answers ' + b['answers']}", flush=True)
         if bad:
             red += 1
             blame(line, rows)
-    print(f"{red} red of {len(now)} lines")
+    print(f"{red} red of {len(both)} lines")
     return red > 0
 
 
@@ -278,7 +284,7 @@ def mapped(build, asked):
 
 
 def main():
-    words = sys.argv[1:]
+    words = [os.path.abspath(word) if at in (1, 2) and os.path.exists(word) else word for at, word in enumerate(sys.argv[1:])]
     if len(words) < 2 or words[0] not in ("counts", "clock", "record", "map", "expect"):
         sys.exit(__doc__)
     if words[0] == "clock" and "CPUS" not in os.environ or words[0] != "clock" and "BUSY_SLOT" not in os.environ:
