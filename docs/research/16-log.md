@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| open: a pattern of its own for the operating point under a transient | each factor there carries the transient's pattern, 7 ms for 0.29 on `logic_10k`; but 12 of 104 open transients climb a ladder at all, and the point is 0.1 to 7% of the run on eight of them, 18 and 19% on `v_ring_0v6` and `mcnc_opampal`, 31% on one: 30 to 60 lines, a lead | branch `load-start` |
 | decided: every part is tried by one who has not written it, before the cleanup | one hour on the transmission line and what it touches found five faults, three of them silent and in main, that 657 netlists, two kits and all suites had not | `tools/desk/SHARED.md` |
 | fault: two elements of one name are both taken | `r1 a b 1k` and `r1 b 0 1k` give an answer and exit 0; ngspice 47 stops, `device already exists` | `src/frontend`, with c6 |
 | fault: an element's `ic=` under `uic` is dropped without a word where `.tran` names a start and a longest step | `.tran 5p 1n 0 5p uic` with `c1 b 0 1p ic=0.4` stays at 0 V where ngspice 47 starts at 0.4; `.tran 5p 1n uic` is refused as the guide says | `src/frontend/options.zig`, with c6 |
