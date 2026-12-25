@@ -479,8 +479,6 @@ held-blind	built: one comparison an unknown and factor	the same test; a card in 
 held-shape	open: nodes with two branches taken out as currents are	the same, on the host, once a topology
 taken-short	closed: up to 7% slower	not tried
 held-stall	built: fewer lines than before	the same rule; on a card a factor of a solve's own matrix is dear and its sweeps serial, so there the exact factor may come first (not priced)
-replay-inner	open: 50 kept partials a transistor for 18, a block of 36 entries for 16	the same trade; its memory a transistor matters more there
-kernel-real-cards	planned: lines of `build/shapes.zig`, an object a shape in the model library	the card's kernels are made from the same shapes, so it lacks them too
 kernel-bipolar	taken	taken: the card's kernels are made from the same shapes; not timed there
 reference-entries	taken	taken: the card's pattern is built from the same record, so it stores and eliminates the fewer entries too; not timed there
 kernel-diode	taken	taken: the card's kernels are made from the same shapes; not timed there
@@ -493,10 +491,6 @@ held-own-g	closed: more directions on three decks of four	the same counts
 held-apart	closed: 5% fewer directions on one deck, 2% more on another	the same counts
 kernel-real-cards	built: four lines of `build/shapes.zig`, an object a shape in the model library	the card's kernels are made from the same shapes
 noise-total	closed: ours is nearer the truth	no difference
-kernel-bipolar	taken	taken: the card's kernels are made from the same shapes; not timed there
-reference-entries	taken	taken: the card's pattern is built from the same record, so it stores and eliminates the fewer entries too; not timed there
-kernel-diode	taken	taken: the card's kernels are made from the same shapes; not timed there
-kernel-one	taken	does not apply: a card pads no vector
 ES-C3	taken, measured: 1.31x on an RC circuit of a million steps, 1.21 to 1.26 on other linear lines, the same bytes (SC16); not with inductors	nothing there: a circuit without devices needs no time loop on a card (ES-LCONF)
 nl-masks	built: 2 to 3 GB/s a core, pieces of 256 KB side by side	closed, argued: a read is a few milliseconds of dependent byte work beside a driver's start of tens
 nl-keys	built	closed, argued: a hash table built by first appearance is a chain
