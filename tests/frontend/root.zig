@@ -1603,6 +1603,7 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1 ac 1\n.ac dec 1 1 10 sweep x 1 2 1\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nd1 a 0 d\n.model d d rsw=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 ketac=1\n.op\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 mult_i=1.2\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nr1 a 0 r='1+i(v1)'\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 r='1+1e-30*i(v1)'\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 r='1+i(v1)-i(v1)'\n.op\n", .unsupported, 3 },
@@ -1612,6 +1613,9 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nr1 a 0 {1+0*v(a}\n.op\n", .expression, 3 },
         .{ "t\nv1 a 0 1\nc1 a 0 mc l=1u w=1u\n.model mc c thick=1n\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nr1 a 0 {\"1\n.op\n", .expression, 3 },
+        // A channel whose charge comes late, on the card or on the element, which has the last word.
+        .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=54 trnqsmod=1\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u ACNQSMOD=1\n.model n nmos level=54\n.op\n", .unsupported, 3 },
         // A value that is no number, wherever it stands.
         .{ "t\nv1 a 0 {sqrt(-4)}\nr1 a 0 1\n.op\n", .value, 2 },
         .{ "t\nv1 a 0 1e400\nr1 a 0 1\n.op\n", .value, 2 },
