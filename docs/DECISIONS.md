@@ -2116,7 +2116,7 @@ a ring of that pair over time. *Lines:* at most 1 in 100 cards off by over 2e-4,
 | a memory cell, two writes and two reads, same steps | it turns at 7.08814466 ns in both, and a read lifts the side at 0 by 251.61593 mV in both |
 | a ring of 11 inverters of the 0.25 um pair | the period within 1e-6 (line 1e-3) |
 
-*ngspice's own at 3.1, not followed:* `gmin` counts twice at the bulk; the ionised current leaves the source instead of the drain (`alpha0`; 3.2 has it right); the first transistor of the list alone gets a sidewall where the perimeter is under the width. `capmod` 3, which 3.1 has not and for which ngspice gives the channel no charge, is refused.
+*ngspice's own at 3.1, not followed:* `gmin` counts twice at the bulk; the ionised current leaves the source instead of the drain (`alpha0`; 3.2 and 3.3 have it right, reversed too; the lead's yes to the third kind of M13, 25 December; the reader says it); the first transistor of the list alone gets a sidewall where the perimeter is under the width. `capmod` 3, which 3.1 has not and for which ngspice gives the channel no charge, is refused.
 *One slope is written otherwise than in the C's way:* the charge layer's smoothed thickness as a quotient, for the sum's derivative is a number of e^34 times (1 - 1) under a strong gate (M14).
 
 **ML1. Two link paths, one core: a development build links the model library, a release build compiles the models inline.**

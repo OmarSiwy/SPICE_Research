@@ -517,6 +517,7 @@ test "a BSIM3 card's version chooses its equations, and what a version has not i
     defer arena.deinit();
     for ([_]struct { []const u8, f64, usize }{
         .{ "version=3.1 capmod=2 xl=5e-8", -1.833709617e-3, 1 },
+        .{ "version=3.1 alpha0=1e-30", -1.833709617e-3, 1 }, // that the ionised current is the drain's here, and the source's there
         .{ "version=3.2.2 capmod=2 xl=5e-8", -1.703880931e-3, 0 },
         .{ "version=3.3.0 capmod=2 xl=5e-8", -1.703880931e-3, 0 },
         .{ "xl=5e-8", -1.703880931e-3, 0 },

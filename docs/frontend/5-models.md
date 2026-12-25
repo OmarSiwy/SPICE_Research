@@ -53,6 +53,7 @@ ngspice 47 is what the models here are held against. These places are left on pu
 - **VBIC:** `gmin` lies between the inner nodes of the collector alone, as in ngspice's later source. Not told.
 - **VBIC:** no difference, but worth knowing: a transistor with four nodes does not heat itself in ngspice, whatever `rth` says, nor here, where `rth` is left out with a warning. One with a fifth node, its temperature, is refused.
 - **BSIM4:** `dtemp` warms the transistor. ngspice reads it and leaves the transistor cold.
+- **BSIM3, version 3.1 with `alpha0`:** the ionised current leaves the drain, into which the carriers run. ngspice's 3.1 takes it from the source, its later versions from the drain.
 - **BSIM3SOI, level 56:** equal transistors draw equal currents. In ngspice only the first of each size has the leakage that holds its body, and the second draws up to 2% less under its threshold.
 - **BSIM3SOI, level 56:** `xdif` is the temperature exponent of the diffusion current, as its name says. ngspice stores it as `xbjt`. Not told.
 

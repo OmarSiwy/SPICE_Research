@@ -74,6 +74,10 @@ pub const Model = struct {
         }
         // `b3soiddtemp.c` works a size out once, and gives it to the transistor it does it for.
         if (std.mem.eql(u8, name, "b3soidd")) return "ngspice gives the leakage that holds a floating body to the first transistor of each size alone, so that a second equal one draws up to 2% less under its threshold; here equal ones are equal";
+        if (std.mem.eql(u8, name, "bsim3")) {
+            if ((model.worth("version") orelse 3.3) >= 3.15 or (model.worth("alpha0") orelse 0) <= 0) return null;
+            return "ngspice's BSIM3 of version 3.1 takes the ionised current (alpha0) from the source, and its later ones from the drain, which the carriers run into; here it is the drain's at every version";
+        }
         const bipolar = std.mem.eql(u8, name, "gummel_poon");
         if (!bipolar and !std.mem.eql(u8, name, "diode")) return null;
         var area: f64 = 1;
