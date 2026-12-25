@@ -231,7 +231,7 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, given: Values, accuracy: co
     const weights = given.weights.?;
     assert(weights.len == lanes);
     assert(given.jacobian.len == @as(usize, symbolic.whole()[1]) * lanes);
-    const values = if (numeric.space) |*space| space.enter(pool, given) else given;
+    const values = if (numeric.space) |*space| space.enter(given) else given;
     numeric.given = given;
     numeric.values = values;
     numeric.accuracy = accuracy;

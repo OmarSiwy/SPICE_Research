@@ -26,12 +26,12 @@
 //!     - `pub fn init(gpa: Allocator, matrix: Pattern, numbers: ?[]const u32, voltage: []const bool, ideal_end: u32) Allocator.Error!Found`
 //!     - `pub fn deinit(taken: *Taken) void`
 //!     - `pub fn order(taken: *const Taken, gpa: Allocator, unknown_of: []const u32) Allocator.Error![]u32`
-//!     - `pub fn enter(taken: *const Taken, pool: *exec.Pool, plane: []const f64, lanes: usize, coupled: bool, weights: []f64, out: []f64) void`
+//!     - `pub fn enter(taken: *const Taken, plane: []const f64, lanes: usize, coupled: bool, weights: []f64, out: []f64) void`
 //! - `pub const Passive = struct`: a matrix without the devices' state, of the nodes that stay.
 //!     - `pub fn of(passive: *const Passive) system.Passive`
 //! - `pub const Space = struct`: one batch's matrix and vectors.
 //!     - `pub fn init(gpa: Allocator, taken: *const Taken, lanes: usize) Allocator.Error!Space`, `pub fn deinit(space: *Space, gpa: Allocator) void`
-//!     - `pub fn enter(space: *Space, pool: *exec.Pool, values: system.Values) system.Values`
+//!     - `pub fn enter(space: *Space, values: system.Values) system.Values`
 //!     - `pub fn enterSide(space: *Space, plane: []const f64, rhs: []const f64) []f64`
 //!     - `pub fn leave(space: *Space, plane: []const f64, lane: usize, rhs: []f64) void`
 
@@ -60,8 +60,8 @@ pub const Taken = struct {
     /// Per unknown of the matrix, the one it is among those that stay: a node
     /// a source ties to another is that one; `none` for a current and for a node tied to a held one.
     at: []const u32,
-    /// Per entry that stays the slot it is, then what else feeds some, and the ones no slot does.
-    from: []const u32,
+    /// The stretches of slots that are entries as they stand, then what else feeds some, and the ones no slot does.
+    runs: []const Run,
     more: []const Feed,
     unfed: []const u32,
     coils: []const Coil,
@@ -149,12 +149,12 @@ pub const Taken = struct {
             count += 1;
         };
         assert(count == unknowns.len);
-        var shares: Shares = .{ .memory = memory, .at = at, .source_of = source_of, .sources = sources.items };
+        var shares: Shares = .{ .slot_count = matrix.slotCount(), .memory = memory, .at = at, .source_of = source_of, .sources = sources.items };
         for (sources.items) |*source| try shares.of(source, thirds.items);
 
         // Every slot goes to the entry of its two ends, or by their shares; a coil brings four more.
-        const slot_count: usize = matrix.slotCount();
-        const ends = try gpa.alloc(UnknownId, 2 * (slot_count + 4 * coils.items.len));
+        const slot_count = matrix.slotCount();
+        const ends = try gpa.alloc(UnknownId, 2 * @as(usize, slot_count));
         defer gpa.free(ends);
         const rows = ends[0 .. ends.len / 2];
         const columns = ends[ends.len / 2 ..];
@@ -163,17 +163,11 @@ pub const Taken = struct {
             columns[slot] = idOf(at[column]);
             if (thirds.items.len > 0) try shares.feed(@intCast(slot), matrix.row_of[slot].index(), @intCast(column));
         };
-        for (coils.items, 0..) |*coil, k| for (0..4) |place| {
-            rows[slot_count + 4 * k + place] = idOf(stayOf(at, coil.branch.nodes[place / 2]));
-            columns[slot_count + 4 * k + place] = idOf(stayOf(at, coil.branch.nodes[place % 2]));
-            try shares.feed(@intCast(slot_count + 4 * k + place), coil.branch.nodes[place / 2], coil.branch.nodes[place % 2]);
-        };
+        for (coils.items, 0..) |*coil, k| for (0..4) |place| try shares.feed(@intCast(slot_count + 4 * k + place), coil.branch.nodes[place / 2], coil.branch.nodes[place % 2]);
         const located = try core.pattern.locate(memory, gpa, count, .{ .{ .rows = rows, .columns = columns }, .{ .rows = shares.rows.items, .columns = shares.columns.items } });
         defer gpa.free(located.slots);
-        for (coils.items, 0..) |*coil, k| for (0..4) |place| {
-            coil.entries[place / 2][place % 2] = located.slots[slot_count + 4 * k + place];
-        };
-        const from = try memory.alloc(u32, located.pattern.slotCount());
+        const from = try gpa.alloc(u32, located.pattern.slotCount());
+        defer gpa.free(from);
         @memset(from, none);
         var more: std.ArrayList(Feed) = .empty;
         for (located.slots[0..slot_count], 0..) |entry, slot| {
@@ -181,11 +175,12 @@ pub const Taken = struct {
             if (from[entry] == none) from[entry] = @intCast(slot) else try more.append(memory, .{ .entry = entry, .slot = @intCast(slot) });
         }
         var unfed: std.ArrayList(u32) = .empty;
-        for (from, 0..) |*slot, entry| if (slot.* == none) {
-            slot.* = 0;
-            try unfed.append(memory, @intCast(entry));
-        };
-
+        var runs: std.ArrayList(Run) = .empty;
+        for (from, 0..) |slot, at_entry| {
+            const entry: u32 = @intCast(at_entry);
+            const last = if (runs.items.len > 0) &runs.items[runs.items.len - 1] else null;
+            if (slot == none) try unfed.append(memory, entry) else if (last != null and last.?.slot + last.?.count == slot and last.?.entry + last.?.count == entry) last.?.count += 1 else try runs.append(memory, .{ .entry = entry, .slot = slot, .count = 1 });
+        }
         for (shares.scaled.items, located.slots[ends.len / 2 ..]) |*scaled, entry| scaled.entry = entry;
 
         // The rows of the nodes that leave, from which their sources' currents are read.
@@ -216,7 +211,7 @@ pub const Taken = struct {
             .pattern = located.pattern,
             .unknowns = unknowns,
             .at = at,
-            .from = from,
+            .runs = runs.items,
             .more = more.items,
             .unfed = unfed.items,
             .coils = coils.items,
@@ -261,25 +256,13 @@ pub const Taken = struct {
     /// The values of the nodes that stay into `out`, of `plane`'s on the
     /// matrix's pattern, `lanes` adjacent ones an entry in both; and the weights
     /// of the terms, nothing for those of third nodes where it is not `coupled`.
-    pub fn enter(taken: *const Taken, pool: *exec.Pool, plane: []const f64, lanes: usize, coupled: bool, weights: []f64, out: []f64) void {
+    pub fn enter(taken: *const Taken, plane: []const f64, lanes: usize, coupled: bool, weights: []f64, out: []f64) void {
         assert(plane.len == taken.matrix.slotCount() * lanes);
-        assert(out.len == taken.from.len * lanes);
-        // Scalar: the slots are loads by index, which no target here gathers faster. Shared, for it is the whole matrix at every iteration.
-        const Copy = struct { from: []const u32, plane: []const f64, lanes: usize, out: []f64 };
-        pool.run(@intCast(@divCeil(taken.from.len, entries_a_part)), &Copy{ .from = taken.from, .plane = plane, .lanes = lanes, .out = out }, struct {
-            fn part(copy: *const Copy, index: u32, _: u32) void {
-                const first = @as(usize, index) * entries_a_part;
-                for (copy.from[first..@min(first + entries_a_part, copy.from.len)], first..) |slot, entry| for (0..copy.lanes) |lane| {
-                    copy.out[entry * copy.lanes + lane] = copy.plane[slot * copy.lanes + lane];
-                };
-            }
-        }.part);
+        assert(out.len == taken.pattern.slotCount() * lanes);
+        for (taken.runs) |run| @memcpy(out[run.entry * lanes ..][0 .. run.count * lanes], plane[run.slot * lanes ..][0 .. run.count * lanes]);
         for (taken.unfed) |entry| @memset(out[entry * lanes ..][0..lanes], 0);
         for (taken.more) |feed| for (0..lanes) |lane| {
             out[laneIndex(feed.entry, lane, lanes)] += plane[laneIndex(feed.slot, lane, lanes)];
-        };
-        for (taken.coils) |*coil| for (0..lanes) |lane| for (coil.entries, 0..) |row, into| for (row, 0..) |entry, across| {
-            if (entry != none) out[laneIndex(entry, lane, lanes)] -= coil.siemens(plane, lane, lanes, into, across);
         };
         for (0..lanes) |lane| {
             for (taken.terms, 0..) |*term, k| {
@@ -318,7 +301,7 @@ pub const Passive = struct {
         defer gpa.free(values);
         const plane = values[0..passive.taken.matrix.slotCount()];
         try passive.inner.fill(passive.inner.context, gpa, pool, lane, weight, plane);
-        passive.taken.enter(pool, plane, 1, false, values[plane.len..], out);
+        passive.taken.enter(plane, 1, false, values[plane.len..], out);
     }
 };
 
@@ -339,7 +322,7 @@ pub const Space = struct {
 
     /// The vectors of `lanes` lanes on `taken`, which it borrows. Caller owns it and must `deinit` it with `gpa`.
     pub fn init(gpa: Allocator, taken: *const Taken, lanes: usize) Allocator.Error!Space {
-        const sizes = [_]usize{ taken.from.len * lanes, taken.unknowns.len * lanes, taken.sources.len * lanes, taken.at.len, taken.terms.len * lanes };
+        const sizes = [_]usize{ taken.pattern.slotCount() * lanes, taken.unknowns.len * lanes, taken.sources.len * lanes, taken.at.len, taken.terms.len * lanes };
         const memory = try gpa.alloc(f64, sizes[0] + sizes[1] + sizes[2] + sizes[3] + sizes[4]);
         const after = memory[sizes[0]..];
         return .{ .taken = taken, .lanes = lanes, .memory = memory, .plane = memory[0..sizes[0]], .side = after[0..sizes[1]], .offsets = after[sizes[1]..][0..sizes[2]], .aside = after[sizes[1] + sizes[2] ..][0..sizes[3]], .weights = after[sizes[1] + sizes[2] + sizes[3] ..] };
@@ -352,11 +335,11 @@ pub const Space = struct {
     }
 
     /// `values`, on the matrix's pattern, as those of the nodes that stay. Valid until the next, or until `space` moves.
-    pub fn enter(space: *Space, pool: *exec.Pool, values: system.Values) system.Values {
+    pub fn enter(space: *Space, values: system.Values) system.Values {
         var own = values;
         own.jacobian = space.plane;
         own.unknowns = space.taken.unknowns;
-        space.taken.enter(pool, values.jacobian, space.lanes, true, space.weights, space.plane);
+        space.taken.enter(values.jacobian, space.lanes, true, space.weights, space.plane);
         if (values.passive) |inner| {
             space.passive = .{ .taken = space.taken, .inner = inner };
             own.passive = space.passive.of();
@@ -438,9 +421,6 @@ pub const Space = struct {
     }
 };
 
-/// What a worker copies at a time: some microseconds, for a meeting costs one.
-const entries_a_part = 1 << 14;
-
 /// A branch whose current is an unknown.
 const Branch = struct {
     current: u32,
@@ -466,10 +446,9 @@ const Branch = struct {
     }
 };
 
-/// A branch with a diagonal, and the entries its conductance enters, by the row's end and the column's.
+/// A branch with a diagonal.
 const Coil = struct {
     branch: Branch,
-    entries: [2][2]u32 = undefined,
     /// What the volts at its end `across` take from the row of its end `into`.
     fn siemens(coil: *const Coil, plane: []const f64, lane: usize, lanes: usize, into: usize, across: usize) f64 {
         return plane[laneIndex(coil.branch.into[into], lane, lanes)] * plane[laneIndex(coil.branch.across[across], lane, lanes)] / plane[laneIndex(coil.branch.diagonal, lane, lanes)];
@@ -502,6 +481,7 @@ const Scaled = struct { slot: u32, terms: [2]u32, entry: u32 = none };
 
 /// The shares of what leaves, as they are found.
 const Shares = struct {
+    slot_count: u32,
     memory: Allocator,
     at: []u32,
     source_of: []const u32,
@@ -547,13 +527,13 @@ const Shares = struct {
         return if (span[0] + k < span[1]) .{ shares.terms.items[span[0] + k].stay, span[0] + k } else null;
     }
 
-    /// Slot `slot`, of row `row` and column `column`, by their shares, where one of the two has a term.
+    /// Slot `slot`, of row `row` and column `column`, by their shares, where it is a coil's or one of the two has a term.
     fn feed(shares: *Shares, slot: u32, row: u32, column: u32) Allocator.Error!void {
         var i: u32 = 0;
         while (shares.get(row, false, i)) |a| : (i += 1) {
             var j: u32 = 0;
             while (shares.get(column, true, j)) |b| : (j += 1) {
-                if (a[1] == none and b[1] == none) return;
+                if (slot < shares.slot_count and a[1] == none and b[1] == none) return;
                 try shares.scaled.append(shares.memory, .{ .slot = slot, .terms = .{ a[1], b[1] } });
                 try shares.rows.append(shares.memory, .from(a[0]));
                 try shares.columns.append(shares.memory, .from(b[0]));
@@ -561,6 +541,9 @@ const Shares = struct {
         }
     }
 };
+
+/// `count` slots of the matrix from `slot` on, the entries from `entry` on.
+const Run = struct { entry: u32, slot: u32, count: u32 };
 
 /// Slot `slot` of the matrix, added to entry `entry` of what stays.
 const Feed = struct { entry: u32, slot: u32 };
@@ -570,10 +553,9 @@ const none = std.math.maxInt(u32);
 
 // ---- private ----
 
-/// Puts `sources` in an order in which each hangs on a node known before it:
-/// the ones with an end that is held, then what hangs on those, then, tree by
-/// tree, the rest on one node each that stays, a third node before another; one whose third node
-/// is open waits a turn. Returns the number of the current that closes a loop, or null.
+/// Says which node each of `sources` takes and puts them in an order in which each comes after those that took the nodes it hangs on,
+/// reads or feeds. The ones with an end that is held go first, then what hangs on those, then, tree by
+/// tree, the rest on one node each that stays, a third node before another. Returns the number of the current of a source that closes a loop, or null.
 fn hang(gpa: Allocator, sources: []Source, thirds: []const Third, unknown_count: usize) Allocator.Error!?u32 {
     // The sources at each node, as lists: a source's next at its first end, then at its second.
     const words = try gpa.alloc(u32, unknown_count + 2 * sources.len);
@@ -587,50 +569,61 @@ fn hang(gpa: Allocator, sources: []Source, thirds: []const Third, unknown_count:
     };
     const known = try gpa.alloc(bool, unknown_count);
     defer gpa.free(known);
-    for (known, first_at) |*own, link| own.* = link == none;
+    @memset(known, false);
     const placed = try gpa.alloc(bool, sources.len);
     defer gpa.free(placed);
     @memset(placed, false);
     var hung: std.ArrayList(Source) = try .initCapacity(gpa, sources.len);
     defer hung.deinit(gpa);
-    // Every known end first, then a tree for each node that stays: whatever hangs on what was placed is placed next. The first turn may only say which nodes stay.
-    for (0..sources.len + 1) |turn| {
-        const before = hung.items.len;
-        if (before == sources.len) break;
-        for (0..2 * sources.len + thirds.len) |root| {
-            const stays = if (root < sources.len or root >= sources.len + thirds.len) none else thirds[root - sources.len].node;
-            const k = if (stays == none) root % (sources.len + thirds.len) else first_at[stays] / 2;
-            if (k >= sources.len or placed[k]) continue;
-            const nodes = sources[k].branch.nodes;
-            if ((nodes[1] == none or known[nodes[0]] or known[nodes[1]]) != (root < sources.len)) continue;
-            if (root >= sources.len) known[if (stays == none) nodes[0] else stays] = true;
-            var looked = hung.items.len;
-            if (hangOne(sources, k, thirds, placed, known, &hung)) |loop| return loop;
-            while (looked < hung.items.len) : (looked += 1) {
-                for (hung.items[looked].branch.nodes) |node| {
-                    if (node == none) continue;
-                    var link = first_at[node];
-                    while (link != none) : (link = next_at[link]) {
-                        if (!placed[link / 2]) if (hangOne(sources, link / 2, thirds, placed, known, &hung)) |loop| return loop;
-                    }
+    // Every held end first, then a tree for each node that stays: whatever hangs on what was placed is placed next.
+    for (0..2 * sources.len + thirds.len) |root| {
+        const on_held = root < sources.len;
+        const stays = if (on_held or root >= sources.len + thirds.len) none else thirds[root - sources.len].node;
+        const k = if (stays == none) root % (sources.len + thirds.len) else first_at[stays] / 2;
+        if (k >= sources.len or placed[k] or (sources[k].branch.nodes[1] == none) != on_held) continue;
+        if (!on_held) known[if (stays == none) sources[k].branch.nodes[0] else stays] = true;
+        var looked = hung.items.len;
+        if (hangOne(sources, k, placed, known, &hung)) |loop| return loop;
+        while (looked < hung.items.len) : (looked += 1) {
+            for (hung.items[looked].branch.nodes) |node| {
+                if (node == none) continue;
+                var link = first_at[node];
+                while (link != none) : (link = next_at[link]) {
+                    if (!placed[link / 2]) if (hangOne(sources, link / 2, placed, known, &hung)) |loop| return loop;
                 }
             }
         }
-        if (turn > 0 and hung.items.len == before) return sources[std.mem.findScalar(bool, placed, false).?].branch.number;
     }
-    @memcpy(sources, hung.items);
+    // A node is open until its taker has its place; a turn more for each source that waits for a later one.
+    const open = known;
+    @memset(open, false);
+    for (hung.items) |*source| open[source.node()] = true;
+    @memset(placed, false);
+    var count: usize = 0;
+    while (count < sources.len) {
+        const before = count;
+        next: for (hung.items, placed) |source, *has_place| {
+            const partner = source.branch.nodes[1 - source.gone];
+            if (has_place.* or partner != none and open[partner]) continue;
+            var at = source.branch.third;
+            while (at != none) : (at = thirds[at].next) if (open[thirds[at].node]) continue :next;
+            has_place.* = true;
+            open[source.node()] = false;
+            sources[count] = source;
+            count += 1;
+        }
+        if (count == before) return hung.items[std.mem.findScalar(bool, placed, false).?].branch.number;
+    }
     return null;
 }
 
-/// Hangs source `k` on its known end: its other node goes, and is known; not yet where a third node is open. Returns its current's number where both are.
-fn hangOne(sources: []Source, k: usize, thirds: []const Third, placed: []bool, known: []bool, hung: *std.ArrayList(Source)) ?u32 {
+/// Hangs source `k` on its known end: its other node goes, and is known. Returns its current's number where both are.
+fn hangOne(sources: []Source, k: usize, placed: []bool, known: []bool, hung: *std.ArrayList(Source)) ?u32 {
     const nodes = sources[k].branch.nodes;
     const first = known[nodes[0]];
     const second = nodes[1] == none or known[nodes[1]];
     if (first and second) return sources[k].branch.number;
     assert(first or second);
-    var at = sources[k].branch.third;
-    while (at != none) : (at = thirds[at].next) if (!known[thirds[at].node]) return null;
     placed[k] = true;
     var source = sources[k];
     source.gone = @intFromBool(first);
