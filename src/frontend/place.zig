@@ -119,7 +119,7 @@ pub const Turn = struct { node: NodeId, volts: f64, band: f64 = 0, start: f64 = 
 
 const Wire = struct { behind: NodeId, volts: NodeId, minus: NodeId, place: Place };
 
-const Sizes = struct { resistors: u64 = 0, capacitors: u64 = 0, coils: u64 = 0, sources: u64 = 0, waveforms: u64 = 0 };
+const Sizes = struct { resistors: u64 = 0, capacitors: u64 = 0, coils: u64 = 0, lines: u64 = 0, sources: u64 = 0, waveforms: u64 = 0 };
 
 const Placer = struct {
     arena: Allocator,
@@ -128,6 +128,7 @@ const Placer = struct {
     builder: *Builder,
     cards: []const engine.ProductionCard,
     coil: ?engine.Card(.lrs),
+    line: ?engine.Card(.line),
     globals: []NodeId,
     touched: []const bool,
     /// The nodes handed to the calls that are open, the innermost last.
@@ -142,7 +143,7 @@ const Placer = struct {
     resistors: std.ArrayList([]const u8) = .empty,
     grounded: std.ArrayList([]const u8) = .empty,
     coupling: std.ArrayList([]const u8) = .empty,
-    /// Per card the names of its elements, and last the coils'.
+    /// Per card the names of its elements, and last the coils' and the lines'.
     lists: []std.ArrayList([]const u8) = &.{},
     parted: bool = false,
     turns: std.ArrayList(Turn) = .empty,
@@ -204,15 +205,20 @@ const Placer = struct {
             placer.coil.?.instance(placer.builder, ends, .{ .l = henries, .rs = 0 });
             // The current of a coupled coil is its wire's, what the coil in it carries no one's.
             const name = try placer.nameAt(place);
-            try placer.lists[placer.lists.len - 1].append(placer.elaborator.kept, if (rank == outlines.none) name else try placer.elaborator.kept.print("{c}{s}", .{ hidden, name }));
+            try placer.lists[placer.cards.len].append(placer.elaborator.kept, if (rank == outlines.none) name else try placer.elaborator.kept.print("{c}{s}", .{ hidden, name }));
         }
         for (coupled.shares) |share| {
             const wire, const volts = .{ placer.wires.items[share.coil], placer.wires.items[share.other].volts };
             const ends: [2]NodeId = if (share.amount > 0) .{ wire.minus, wire.behind } else .{ wire.behind, wire.minus };
             try placer.device(.{ .card = coupled.source, .parallel = @abs(share.amount) }, &.{ ends[0], ends[1], volts, core.circuit.ground }, wire.place, false);
         }
-        const lines = template.of('u');
-        for (lines.node, lines.tail, lines.place) |at, tail, place| try placer.putLadder(variant.ladders[tail], .{ nodes.of(at), nodes.of(at + 1) }, nodes.of(at + 2), place);
+        const ladders = template.of('u');
+        for (ladders.node, ladders.tail, ladders.place) |at, tail, place| try placer.putLadder(variant.ladders[tail], .{ nodes.of(at), nodes.of(at + 1) }, nodes.of(at + 2), place);
+        const lines = template.of('t');
+        for (lines.node, lines.tail, lines.place) |at, tail, place| {
+            placer.line.?.instance(placer.builder, nodes.pair(at) ++ nodes.pair(at + 2), variant.lines[tail]);
+            try placer.lists[placer.cards.len + 1].append(placer.elaborator.kept, try placer.nameAt(place));
+        }
         try placer.putSources(variant, nodes);
         for (elaborate.device_letters) |letter| try placer.putDevices(variant, letter, nodes);
 
@@ -520,7 +526,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
             counts[placed.card] += times;
         };
         for (variant.currents) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
-        for ("rclv", [_]*u64{ &sizes.resistors, &sizes.capacitors, &sizes.coils, &sizes.sources }) |letter, size| size.* += times * variant.template.of(letter).place.len;
+        for ("rcltv", [_]*u64{ &sizes.resistors, &sizes.capacitors, &sizes.coils, &sizes.lines, &sizes.sources }) |letter, size| size.* += times * variant.template.of(letter).place.len;
         for (variant.sources) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
     }
     var name_bytes = extents[top].bytes;
@@ -530,7 +536,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         name_bytes += if (is) global_bytes else 0;
     }
     if (node_count == 0) return notes.refuse(files, .form, elaborator.outline.scopes.items[0].place, "the circuit has no node but ground; an element on the first line is read as the title", .{});
-    var batches: u64 = @intFromBool(sizes.coils > 0);
+    var batches: u64 = @as(u64, @intFromBool(sizes.coils > 0)) + @intFromBool(sizes.lines > 0);
     for (counts) |count| batches += @intFromBool(count > 0);
     if (batches > std.math.maxInt(u16)) return notes.refuse(files, .card, elaborator.cards.rows.items[0].place, "{d} different device cards: the engine takes {d}", .{ batches, std.math.maxInt(u16) });
 
@@ -556,13 +562,14 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         .builder = &builder,
         .cards = cards,
         .coil = if (sizes.coils > 0) try engine.card(&builder, .lrs, .{}, try fit(sizes.coils)) else null,
+        .line = if (sizes.lines > 0) try engine.card(&builder, .line, .{}, try fit(sizes.lines)) else null,
         .globals = globals,
         .touched = touched,
     };
     const kept = elaborator.kept;
     try placer.sources.ensureTotalCapacity(kept, @intCast(sizes.sources));
     try placer.signals.ensureTotalCapacity(kept, @intCast(sizes.sources));
-    placer.lists = try gpa.alloc(std.ArrayList([]const u8), counts.len + 1);
+    placer.lists = try gpa.alloc(std.ArrayList([]const u8), counts.len + 2);
     defer gpa.free(placer.lists);
     @memset(placer.lists, .empty);
     try placer.put(top, 0);
@@ -575,11 +582,11 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
     try notes.settled();
     var circuit = try builder.finish();
     errdefer circuit.deinit();
-    // The batches as they were opened: every card an element uses, then the coils.
+    // The batches as they were opened: every card an element uses, then the coils, then the lines.
     const devices = try kept.alloc([]const []const u8, circuit.batches.len);
     var opened: usize = 0;
     for (placer.lists, 0..) |list, card| {
-        const is = if (card < counts.len) counts[card] > 0 else sizes.coils > 0;
+        const is = (if (card < counts.len) counts[card] else if (card == counts.len) sizes.coils else sizes.lines) > 0;
         if (is) devices[opened] = list.items;
         opened += @intFromBool(is);
     }

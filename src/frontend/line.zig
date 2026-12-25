@@ -3,10 +3,11 @@
 //! Cites: ngspice 47 `spicelib/parser/inp2t.c`, `devices/tra/{traparam,trasetup,tratemp}.c` (what a card may say, `nl / f`).
 //!
 //! Contents:
-//! - `pub const Line = struct`: one line as the core takes it.
+//! - `pub const Line`: one line as the core takes it.
 //! - `pub fn of(elaborator: *Elaborator, template: *const Template, parallel: f64) Error![]const Line`
 
 const std = @import("std");
+const device = @import("device");
 const names = @import("names.zig");
 const Code = @import("notes.zig").Code;
 const Elaborator = @import("elaborate.zig").Elaborator;
@@ -16,21 +17,12 @@ const Place = @import("cursor.zig").Place;
 const Template = @import("template.zig").Template;
 const Error = Notes.Error;
 
-/// The fields of the core's model, by its names. `relative` and `absolute` are null where the card leaves them out.
-pub const Line = struct {
-    ohms: f64 = 0,
-    seconds: f64 = 0,
-    volts_1: f64 = 0,
-    amperes_1: f64 = 0,
-    volts_2: f64 = 0,
-    amperes_2: f64 = 0,
-    relative: ?f64 = null,
-    absolute: ?f64 = null,
-};
+/// The core's own: what an instance of its model `line` has. A corner's two fields keep its defaults where the card says nothing.
+pub const Line = device.Device(.line).Instance;
 
 const Key = enum { z0, zo, td, f, nl, ic, v1, i1, v2, i2, rel, abs };
 
-/// Per different text of a line what it says, `parallel` of them side by side. A refused one is of zero ohms.
+/// Per different text of a line what it says, `parallel` of them side by side. A refused one is the core's example.
 pub fn of(elaborator: *Elaborator, template: *const Template, parallel: f64) Error![]const Line {
     const rows = template.of('t');
     const made = try elaborator.arena.alloc(Line, rows.first.len);
@@ -54,10 +46,11 @@ fn read(evaluator: *Evaluator, place: Place) Error!Line {
     const files = &evaluator.outline.files;
     var cursor = files.at(place);
     for (0..5) |_| _ = cursor.nodeName();
-    var line: Line = .{};
+    var line: Line = .{ .ohms = 0 };
     var hertz: ?f64 = null;
     var waves: f64 = 0.25;
     var delay: ?f64 = null;
+    var says_corner = false;
     while (cursor.item()) |item| {
         if (item.key == 0) return refuse(evaluator, .form, item.place, "a value without its name: a T is 'z0=' and 'td=', or 'z0=', 'f=' and 'nl='", .{});
         const key = std.meta.stringToEnum(Key, names.spelled(&item.key)) orelse return refuse(evaluator, .unsupported, item.place, "'{s}' of a T is not read", .{files.wordAt(item.place)});
@@ -72,8 +65,11 @@ fn read(evaluator: *Evaluator, place: Place) Error!Line {
             .i1 => line.amperes_1 = value,
             .v2 => line.volts_2 = value,
             .i2 => line.amperes_2 = value,
-            .rel => line.relative = value,
-            .abs => line.absolute = value,
+            .rel, .abs => {
+                if (value < 0) return refuse(evaluator, .value, item.place, "'{t}' of a line is not below zero", .{key});
+                (if (key == .rel) &line.relative else &line.absolute).* = value;
+                says_corner = true;
+            },
             .ic => {
                 line.volts_1 = value;
                 for ([_]*f64{ &line.amperes_1, &line.volts_2, &line.amperes_2 }) |next| {
@@ -87,8 +83,7 @@ fn read(evaluator: *Evaluator, place: Place) Error!Line {
     // With `z0` alone ngspice takes a quarter of a wave at 1 GHz, 0.25 ns, without a word.
     line.seconds = delay orelse waves / (hertz orelse return refuse(evaluator, .value, place, "a line needs its delay, 'td=', or 'f=' and 'nl='", .{}));
     if (!(line.seconds > 0) or !std.math.isFinite(line.seconds)) return refuse(evaluator, .value, place, "a line's delay is above zero, and this one's {e} s", .{line.seconds});
-    if ((line.relative orelse 0) < 0 or (line.absolute orelse 0) < 0) return refuse(evaluator, .value, place, "'rel' and 'abs' of a line are not below zero", .{});
-    if (line.relative == null and line.absolute == null) try evaluator.notes.once(files, .ignored, place, "a line sends an edge on where a slope changes by 0.9 of itself; ngspice's 1 can step over an edge that comes out of rest. 'rel=1' has it so");
+    if (!says_corner) try evaluator.notes.once(files, .ignored, place, "a line sends an edge on where a slope changes by 0.9 of itself; ngspice's 1 can step over an edge that comes out of rest. 'rel=1' has it so");
     return line;
 }
 
@@ -137,7 +132,7 @@ test "a line is its impedance and its delay, however the card says them" {
         inline for (@typeInfo(Line).@"struct".field_names) |field| {
             const due = @field(case[1], field);
             const got = @field(line, field);
-            if (@TypeOf(due) == f64) try testing.expectApproxEqAbs(due, got, 1e-12 * @abs(due)) else try testing.expectEqual(due, got);
+            try testing.expectApproxEqAbs(due, got, 1e-12 * @abs(due));
         }
         try testing.expectEqual(@as(usize, @intFromBool(case[2])), notes.rows.items.len);
     }

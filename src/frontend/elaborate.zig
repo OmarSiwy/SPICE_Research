@@ -240,7 +240,7 @@ pub const Elaborator = struct {
             error.OutOfMemory => return err,
         };
         for (template.letters, 'a'..) |rows, letter| {
-            if (std.mem.findScalar(u8, "rclvixku" ++ device_letters, @intCast(letter)) != null) continue;
+            if (std.mem.findScalar(u8, "rclvixkut" ++ device_letters, @intCast(letter)) != null) continue;
             for (rows.place[0..@min(rows.place.len, faults_max)]) |place| try elaborator.fault(.unsupported, place, "the engine has no '{c}' element", .{std.ascii.toUpper(@intCast(letter))});
         }
         made.ladders = try ladder.of(elaborator, template, parallel);

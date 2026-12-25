@@ -96,9 +96,8 @@ fn parted(arena: Allocator, names: *const Names, result: Result) Allocator.Error
 fn isCurrent(element: ?Names.Part) bool {
     const found = element orelse return false;
     if (found.drives) return false;
-    const leaf = found.name[if (std.mem.findScalarLast(u8, found.name, '.')) |point| point + 1 else 0..];
-    return switch (leaf[0]) {
-        'v', 'e', 'b' => true,
+    return switch (leafOf(found.name)) {
+        'v', 'e', 'b', 't' => true,
         // Its own, or that of the wire before a coupled one, whose second is the wire's volts'.
         'l' => std.mem.eql(u8, found.part, "0"),
         // Its first unknown is the current it follows.
@@ -107,12 +106,21 @@ fn isCurrent(element: ?Names.Part) bool {
     };
 }
 
+/// The letter of the element `name`, its path before it left out.
+fn leafOf(name: []const u8) u8 {
+    return name[if (std.mem.findScalarLast(u8, name, '.')) |point| point + 1 else 0];
+}
+
 /// The columns of a result with the deck's names in place of the core's numbers.
 fn rename(arena: Allocator, names: *const Names, columns: []const []const u8) Allocator.Error![]const []const u8 {
     const renamed = try arena.alloc([]const u8, columns.len);
     for (renamed, columns) |*into, column| {
         into.* = if (std.mem.cutPrefix(u8, column, "i(")) |rest|
-            if (names.of(std.mem.cutSuffix(u8, rest, ")") orelse rest)) |found| try arena.print("i({s})", .{found.name}) else try arena.dupe(u8, column)
+            if (names.of(std.mem.cutSuffix(u8, rest, ")") orelse rest)) |found|
+                // A line has a current at either end: ngspice's names for them.
+                if (leafOf(found.name) == 't') try arena.print("{s}#i{s}", .{ found.name, if (found.part[0] == '0') "1" else "2" }) else try arena.print("i({s})", .{found.name})
+            else
+                try arena.dupe(u8, column)
         else if (std.mem.cutSuffix(u8, column, "#input_impedance")) |source|
             try arena.print("{s}#input_impedance", .{if (names.of(source)) |found| found.name else source})
         else if (names.of(column)) |found|

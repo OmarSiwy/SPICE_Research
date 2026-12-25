@@ -1,0 +1,127 @@
+//! Suite: lines without loss, a netlist's T, from the deck to the answer: at rest, over frequency and in time against
+//! closed forms, side by side, from given values, and the analyses that cannot have one.
+//! Cites: docs/DECISIONS.md T17, NL28; research/lines/README.md.
+//!
+//! Contents:
+//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const exec = @import("exec");
+const frontend = @import("frontend");
+const plan = @import("plan");
+const run = @import("run");
+
+const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
+
+const Unpinned = struct {
+    pub fn prepare(_: Unpinned, _: *run.Session) void {}
+};
+
+// ---- private ----
+
+/// Everything the deck `text` asks for, run on one worker; in `arena`. What was said goes into `notes`.
+fn answer(arena: Allocator, notes: *frontend.Notes, text: []const u8) !frontend.Simulated {
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var deck = try frontend.readText(gpa, testing.io, &pool, notes, "deck", text);
+    defer deck.deinit();
+    var memory: run.Memory = .init(gpa, testing.io);
+    defer memory.deinit();
+    return deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, Unpinned{});
+}
+
+fn columnOf(result: core.Result, name: []const u8) !usize {
+    for (result.varnames, 0..) |column, at| if (std.mem.eql(u8, column, name)) return at;
+    return error.NoColumn;
+}
+
+// ---- tests ----
+
+test "at rest a line is a wire, and over frequency it turns" {
+    // Oracle: by hand. At rest 1 V over 50 and 100 ohms. With the angle a = 2 pi f td the far end is
+    // R / ((S + R) cos a + j (Z + S R / Z) sin a) of the source, S and R the resistors at either end.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try answer(arena.allocator(), &notes, "wire\nv1 s 0 1 ac 1\nr1 s a 50\nt1 a 0 b 0 z0=75 td=1n rel=0.9\nr2 b 0 100\n.op\n.ac lin 3 100meg 300meg\n");
+    const rest = told.results[0];
+    for ([_][]const u8{ "v(a)", "v(b)", "t1#i1", "t1#i2" }, [_]f64{ 1.0 / 1.5, 1.0 / 1.5, 1.0 / 150.0, -1.0 / 150.0 }) |name, due| {
+        errdefer std.debug.print("{s}\n", .{name});
+        try testing.expectApproxEqRel(due, rest.data[try columnOf(rest, name)], 1e-9);
+    }
+    const swing = told.results[1];
+    const at = 2 * try columnOf(swing, "v(b)");
+    for (0..3, [_]f64{ 1e8, 2e8, 3e8 }) |point, hertz| {
+        errdefer std.debug.print("{e} Hz\n", .{hertz});
+        const angle = 2 * std.math.pi * hertz * 1e-9;
+        const re = 150 * @cos(angle);
+        const im = (75.0 + 50.0 * 100.0 / 75.0) * @sin(angle);
+        const size = re * re + im * im;
+        const row = swing.data[point * 2 * swing.varnames.len ..];
+        try testing.expectApproxEqAbs(100 * re / size, row[at], 1e-9);
+        try testing.expectApproxEqAbs(-100 * im / size, row[at + 1], 1e-9);
+    }
+    try testing.expectEqual(0, notes.rows.items.len);
+}
+
+test "an edge goes back and forth on a line, one step of the staircase a delay" {
+    // Oracle: by hand. 1 V behind 10 ohms into 50: 5/6 V set out, double at the open end, and come back with -2/3 of
+    // themselves each time. Two lines of 100 ohms side by side, in one call or two, are the one of 50.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{
+        "t1 a 0 b 0 z0=50 td=1n",
+        "x1 a b half m=2\n.subckt half p q\nt1 p 0 q 0 z0=100 td=1n\n.ends",
+        "t1 a 0 b 0 z0=100 td=1n\nt2 a 0 b 0 zo=100 f=250meg",
+    }) |line| {
+        errdefer std.debug.print("{s}\n", .{line});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const text = try arena.allocator().print("stairs\nv1 s 0 pulse(0 1 0.1n 10p 10p 1 2)\nr1 s a 10\n{s}\nr2 b 0 1e9\n.tran 20p 10n\n", .{line});
+        const wave = (try answer(arena.allocator(), &notes, text)).results[0];
+        try testing.expectEqual(1, notes.rows.items.len);
+        const at = try columnOf(wave, "v(b)");
+        var seen: u32 = 0;
+        for (0..wave.npoints) |point| {
+            const row = wave.data[point * wave.varnames.len ..][0..wave.varnames.len];
+            // The edge that arrives last ends 10 ps after an odd number of delays.
+            const since = (row[0] - 0.1e-9) / 1e-9 - 1;
+            const arrived = @floor(since / 2);
+            if (since > -0.02 and since - 2 * arrived < 0.02) continue;
+            var due: f64 = 0;
+            var part: f64 = 5.0 / 3.0;
+            var edge: f64 = 0;
+            while (edge <= arrived) : (edge += 1) {
+                due += part;
+                part *= -2.0 / 3.0;
+            }
+            try testing.expectApproxEqAbs(due, row[at], 2e-4);
+            seen += 1;
+        }
+        try testing.expect(seen > 100);
+    }
+}
+
+test "a line starts from what its card says under uic, and an analysis without a delay names it" {
+    // Oracle: by hand. A line at 1 V along its length, both ends on its own impedance: each end falls to half at once, and to
+    // zero when the other's wave is through.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const wave = (try answer(arena.allocator(), &notes, "given\nr1 a 0 50\nt1 a 0 b 0 z0=50 td=1n ic=1,0,1,0 rel=0.9\nr2 b 0 50\n.tran 20p 3n uic\n")).results[0];
+    const at = try columnOf(wave, "v(b)");
+    for (1..wave.npoints) |point| {
+        const row = wave.data[point * wave.varnames.len ..][0..wave.varnames.len];
+        if (@abs(row[0] - 1e-9) < 30e-12) continue;
+        try testing.expectApproxEqAbs(@as(f64, if (row[0] < 1e-9) 0.5 else 0), row[at], 1e-3);
+    }
+    _ = try answer(arena.allocator(), &notes, "poles\nv1 a 0 1\nr1 a b 50\nt7 b 0 c 0 z0=50 td=1n rel=0.9\nr2 c 0 50\n.pz a 0 c 0 vol pz\n");
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "lines: t7") != null);
+}

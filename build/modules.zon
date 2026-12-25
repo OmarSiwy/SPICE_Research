@@ -138,6 +138,8 @@
         .{ .path = "frontend/periodic.zig" },
         // Coupled coils of a netlist.
         .{ .path = "frontend/coils.zig" },
+        // Lines without loss of a netlist.
+        .{ .path = "frontend/line.zig" },
         // Monte Carlo and mismatch: spreads against ngspice's formulas, a run that is itself however it is computed.
         .{ .path = "frontend/scatter.zig" },
         // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
