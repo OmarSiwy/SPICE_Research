@@ -61,7 +61,7 @@ Beside it, for whoever decides what error is asked: without the marks at `trtol`
 
   The ring's 0.11 V is a period 0.86% short, ngspice's 0.85%, with the marks 0.24% long.
 - **Complete partials have ngspice's error:** pair by pair 0.96, 0.96, 0.96, 1.03, 1.01 and 0.99 of it, at 0.47 to 1.01 of today's iterations. The line beside, 1.02 on each, is missed by `hfet2`'s chain.
-- **The marks' smaller error is Newton's failures cutting a step below the print step, and it goes with the print step.** At a half and a quarter of it both ways have the same error:
+- **The marks' smaller error is Newton's failures cutting a step below the print step, and it goes with the print step.** At a half and a quarter of it both ways have nearly the same error (one run each):
 
 | Circuit | at the print step: marks, complete | half | a quarter |
 |---|---|---|---|
@@ -70,7 +70,7 @@ Beside it, for whoever decides what error is asked: without the marks at `trtol`
 | `hfet2` ring | 0.018, 0.113 | 0.038, 0.040 | 0.017, 0.017 |
 | `hfet1`, 200 loaded | 0.0019, 0.0049 | 0.0034, 0.0044 | 0.0026, 0.0026 |
 
-  A user who halves the step with the marks gets a worse answer on three of these four; with complete partials the error falls every time.
+  In these runs halving the step with the marks gives a worse answer on three of the four; with complete partials the error falls every time.
 - **Where the iterations go** (200 loaded): 433 steps tried at 5.0 iterations with the marks, 332 at 3.1 without. Of the 1,140 saved some 830 are passes a step and 310 are steps.
 - **ngspice 47 does not solve the last circuit.** Its outputs rest at -0.28 and 0.00 V under a supply of 2 V, and nothing switches: its HFET1 never resets the flag of a reversed channel, so every transistor after one is taken as reversed. Its head (5314f238) starts at 1.96 and 0.21 V, as ours does. Its rows above are the head's; on the other five both releases give the same.
 
@@ -83,7 +83,7 @@ Beside it, for whoever decides what error is asked: without the marks at `trtol`
 | ngspice's head | 665 ms | 548 ms |
 | ngspice 47, a wrong answer | 378 ms | 240 ms |
 
-What is open is which error is asked at a user's own print step. If ngspice's will do, the marks go, for 0.60 and 0.77 of the time here, and halving the step then halves the error.
+What is open is which error is asked at a user's own print step. If ngspice's will do, the marks go, for 0.60 and 0.77 of the time here, and a smaller print step then always gives a smaller error.
 
 ## The survey: no other model hides one
 
