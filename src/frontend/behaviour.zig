@@ -94,7 +94,7 @@ pub fn quieted(elaborator: *Elaborator, rows: *const templates.Rows, ohms: []con
         // Placing a resistor of another value says what is wrong with it.
         if (!(ohms[row] > 0) or !std.math.isFinite(ohms[row])) continue;
         if (carried.len == 0) carried.* = try places(elaborator.arena, ohms.len);
-        carried.*[row].card = try elaborator.linear('g', 1 / ohms[row], rows.place[row], rows.place[row]);
+        carried.*[row].card = try elaborator.linear('g', 1 / ohms[row], 1, rows.place[row], rows.place[row]);
     }
 }
 

@@ -32,6 +32,15 @@ pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []c
     }
     var copy = try picked(arena, result, columns.items);
     if (std.mem.find(u8, result.plotname, "oise") != null or std.mem.find(u8, result.plotname, "NOISE") != null) copy = try parted(arena, names, copy);
+    if (std.mem.startsWith(u8, result.plotname, "Sensitivity")) {
+        // By the ohms a card says, where the core has it by those the resistor has.
+        const data = try arena.dupe(f64, copy.data);
+        for (copy.varnames, data) |column, *value| {
+            const row = std.fmt.parseInt(u32, std.mem.cutPrefix(u8, column, "r") orelse continue, 10) catch continue;
+            if (row < names.shares.len) value.* *= names.shares[row];
+        }
+        copy.data = data;
+    }
     copy.varnames = try rename(arena, names, copy.varnames);
     copy.plotname = try arena.dupe(u8, result.plotname);
     return copy;
@@ -117,7 +126,7 @@ fn rename(arena: Allocator, names: *const Names, columns: []const []const u8) Al
             try arena.print("{s}#input_impedance", .{if (names.of(source)) |found| found.name else source})
         else if (names.of(column)) |found|
             // A sensitivity: the element, or one of its values.
-            if (found.part.len == 0 or std.mem.startsWith(u8, column, "lrs.")) try arena.dupe(u8, found.name) else try arena.print("{s}:{s}", .{ found.name, found.part })
+            if (found.part.len == 0 or std.mem.startsWith(u8, column, "lrs.")) try arena.dupe(u8, found.name) else try arena.print("{s}_{s}", .{ found.name, found.part })
         else
             try arena.dupe(u8, column);
     }

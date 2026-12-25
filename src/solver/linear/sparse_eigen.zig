@@ -58,6 +58,11 @@ pub const Error = Allocator.Error || error{
     NoConvergence,
 };
 
+/// A `mu` under this share of the largest is taken for infinity's: an
+/// infinite eigenvalue on a chain of two comes out of rounding at about
+/// 1.5e-8. What is farther `pencil.zig` asks another shift for (DECISIONS SS15).
+pub const infinite_share = 1e-6;
+
 /// A complex number.
 const Complex = std.math.Complex(f64);
 const Eight = @Vector(8, f64);
@@ -211,11 +216,6 @@ const Search = struct {
         return true;
     }
 };
-
-/// A `mu` under this share of the largest is taken for infinity's: an
-/// infinite eigenvalue on a chain of two comes out of rounding at about
-/// 1.5e-8. What is farther `pencil.zig` asks another shift for (DECISIONS SS15).
-pub const infinite_share = 1e-6;
 
 /// The least a vector may have of its own beside those locked: less, and the digits of what is left are few.
 const own_share = 1e-3;

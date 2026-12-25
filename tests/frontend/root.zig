@@ -1378,6 +1378,43 @@ test "a nodeset picks the state a latch is swept in, as it picks its operating p
     };
 }
 
+test "a sensitivity is by what the card says, and a gain has one" {
+    // Oracle: ngspice 47's operating points of this deck with one number moved to either side by a thousandth, over the
+    // move, which leaves a millionth. Its own
+    // `.sens` agrees but for r3, where it counts the temperature twice, and g1, which it has 5e5 times too large.
+    const deck =
+        \\gains
+        \\v1 a 0 1
+        \\i1 0 c 1m m=3
+        \\r1 a 0 1k
+        \\e1 b 0 a 0 2
+        \\r2 b c 1k m=2 tc1=0.01
+        \\g1 0 c a 0 1m m=2
+        \\r3 c 0 1k temp=77 tc1=0.001
+        \\f1 0 c v1 0.5
+        \\h1 d 0 v1 100
+        \\r4 d c 3k
+        \\x1 c 0 half m=2
+        \\.subckt half p q
+        \\r5 p q 9k
+        \\g5 p q p q 0
+        \\.ends
+        \\.sens v(c)
+    ;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const result = (try answer(arena.allocator(), deck)).results[0];
+    for ([_]struct { []const u8, f64 }{
+        .{ "i1", 855.2036 },        .{ "r2", 2.3579374e-4 },   .{ "r3", 6.5526949e-4 },     .{ "r4", 7.961541e-5 },        .{ "x1.r5", 1.6988478e-5 },
+        .{ "e1_gain", 0.57013575 }, .{ "g1_gain", 570.13575 }, .{ "f1_gain", -0.28506787 }, .{ "h1_gain", -9.5022624e-5 }, .{ "x1.g5_gain", -1376.0652 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        try testing.expectApproxEqRel(case[1], try last(result, case[0]), 3e-6);
+    }
+    // What the reader made of its own, i1's gain, is no one's.
+    try testing.expectEqual(@as(usize, 12), result.varnames.len);
+}
+
 test "a node no DC current reaches is held while the rest climbs, where everything from zero does not settle" {
     // Oracle: by hand, two equal capacitors between 1.8 V and ground hold the wire between them at
     // 0.9 V; the diode's node is the one of the same deck without them, within SPICE's reltol for

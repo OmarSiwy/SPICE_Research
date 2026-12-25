@@ -137,7 +137,7 @@ Pole-Zero Analysis: 1 point
   pole(2)                  -1.005000e7 3.001662e7j
 ```
 
-A sensitivity is in volts per unit: `r1` says how many volts the output moves for one ohm. Poles are in radians a second. `.pz` alone gives the circuit's poles, `.pz v(out) vin` poles and zeros from a source to an output. ngspice's own form names the two nodes of the input, where a voltage source must stand, the two of the output, `vol`, and `pol`, `zer` or `pz`. Roots from millihertz to terahertz are all given. Where rounding may have made one, which takes a circuit that all but loses a pole, the plot's name says `in doubt` and which.
+A sensitivity is in volts per unit of what the card says: `r1` is how many volts the output moves for one ohm more on its card, whatever its `m=` or its temperature make of it, `v1` for one volt, `e1_gain` for a gain of one more, of a linear `E`, `F`, `G` or `H`. Poles are in radians a second. `.pz` alone gives the circuit's poles, `.pz v(out) vin` poles and zeros from a source to an output. ngspice's own form names the two nodes of the input, where a voltage source must stand, the two of the output, `vol`, and `pol`, `zer` or `pz`. Roots from millihertz to terahertz are all given. Where rounding may have made one, which takes a circuit that all but loses a pole, the plot's name says `in doubt` and which.
 
 ## .sp
 

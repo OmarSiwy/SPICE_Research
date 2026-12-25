@@ -52,6 +52,8 @@ pub const hidden = 1;
 pub const Names = struct {
     sources: []const Named,
     resistors: []const []const u8 = &.{},
+    /// Per resistor its ohms over those its card says.
+    shares: []const f64 = &.{},
     grounded: []const []const u8 = &.{},
     coupling: []const []const u8 = &.{},
     /// Per batch of the circuit its instances; empty for a batch nobody asks of.
@@ -140,6 +142,7 @@ const Placer = struct {
     signals: std.ArrayList(Source) = .empty,
     /// The names of the passive elements, where the settings ask for them.
     resistors: std.ArrayList([]const u8) = .empty,
+    shares: std.ArrayList(f64) = .empty,
     grounded: std.ArrayList([]const u8) = .empty,
     coupling: std.ArrayList([]const u8) = .empty,
     /// Per card the names of its elements, and last the coils'.
@@ -176,7 +179,9 @@ const Placer = struct {
                 try placer.fault(.unsupported, place, "{e} ohms: the engine takes a positive resistance", .{ohms});
             } else {
                 placer.builder.resistor(a, b, least);
-                if (placer.elaborator.settings.names) try placer.resistors.append(placer.elaborator.kept, try placer.nameAt(place));
+                if (!placer.elaborator.settings.names) continue;
+                try placer.resistors.append(placer.elaborator.kept, try placer.nameAt(place));
+                try placer.shares.append(placer.elaborator.kept, if (variant.shares.len > 0) variant.shares[which] else 1);
             }
         }
         const capacitors = template.of('c');
@@ -587,6 +592,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
     return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .turns = placer.turns.items, .ports = placer.impedances.items, .names = .{
         .sources = placer.sources.items,
         .resistors = placer.resistors.items,
+        .shares = placer.shares.items,
         .grounded = placer.grounded.items,
         .coupling = placer.coupling.items,
         .devices = devices,

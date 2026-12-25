@@ -132,7 +132,7 @@ pub const Asker = struct {
                 if (cursor.peek() != 0) return asker.refuse(.unsupported, cursor.place(), "the sensitivity of a small signal is not built", .{});
                 // What has charges is a transistor or a diode; the linear sources and the coils have none.
                 for (asker.built.circuit.batches) |batch| if (device.productionOf(device.kindOf(batch)) != null and device.layoutOf(device.kindOf(batch)).site_count > 0) break try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "the sensitivity to what a transistor's or a diode's card says is not given", .{});
-                try asker.sens.append(arena, .{ .output = output });
+                try asker.sens.append(arena, .{ .output = output, .devices = try gainsOf(arena, asker.built) });
                 try asker.query("sens", asker.sens.items.len - 1);
             },
             .pz => {
@@ -478,6 +478,25 @@ pub fn Row(comptime name: []const u8) type {
 }
 
 // ---- private ----
+
+/// The gains of the deck's linear E, F, G and H: parameters of cards, which a sensitivity gives to those that name them.
+fn gainsOf(arena: Allocator, built: *const Built) Allocator.Error!@FieldType(Row("sens"), "devices") {
+    var gains: std.ArrayList(std.meta.Child(@FieldType(Row("sens"), "devices"))) = .empty;
+    for (built.circuit.batches, built.names.devices, 0..) |batch, called, row| {
+        for ([_][]const u8{ "vcvs", "vccs", "cccs", "ccvs" }) |linear| {
+            if (std.mem.eql(u8, @tagName(device.modelOfKernel(device.kindOf(batch))), linear)) break;
+        } else continue;
+        // One of no gain has no size that says how far to move it, and any step is exact.
+        const none = (device.parameterOf(batch, "gain") catch unreachable) == 0;
+        for (called, 0..) |name, instance| {
+            const leaf = name[if (std.mem.findScalarLast(u8, name, '.')) |point| point + 1 else 0];
+            // The reader made the others: a current source's, a switch's, a coupling's.
+            if (std.mem.findScalar(u8, "efgh", leaf) == null) continue;
+            try gains.append(arena, .{ .batch = @intCast(row), .name = "gain", .instance = @intCast(instance), .step = if (none) 1 else null });
+        }
+    }
+    return gains.items;
+}
 
 /// Whether a card of `controls` asks for an analysis; an `.mc` alone does not.
 fn asksMore(controls: []const Control) bool {

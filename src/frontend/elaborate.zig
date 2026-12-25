@@ -18,7 +18,7 @@
 //! - `pub const Elaborator = struct`
 //!     - `pub fn run(elaborator: *Elaborator) Notes.Error!void`
 //!     - `pub fn places(elaborator: *Elaborator, count: usize) Error![]Placed`
-//!     - `pub fn linear(elaborator: *Elaborator, letter: u8, gain: f64, at: Place, place: Place) Error!u32`
+//!     - `pub fn linear(elaborator: *Elaborator, letter: u8, gain: f64, parallel: f64, at: Place, place: Place) Error!u32`
 //!     - `pub fn refuse(elaborator: *Elaborator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error`
 
 const std = @import("std");
@@ -116,6 +116,8 @@ pub const Variant = struct {
     next: u32 = outlines.none,
     /// Ohms, farads and henries of R, C and L.
     values: [3][]const f64 = @splat(&.{}),
+    /// Per resistor its ohms over those its card says, for a sensitivity; empty where none differ or none are asked for.
+    shares: []const f64 = &.{},
     /// Per resistor, capacitor and coil the card that stands for it, `none` for
     /// the others; empty where none is such: one whose value follows the
     /// circuit, or a resistor without noise in a deck that asks for one.
@@ -223,7 +225,7 @@ pub const Elaborator = struct {
         var made: Variant = .{ .template = template, .frame = frame, .caller = caller };
         const drawn = if (evaluator.dice) |dice| dice.count else 0;
         var quiet: std.ArrayList(u32) = .empty;
-        for ("rcl", &made.values, made.carried[0..3]) |letter, *values, *carried| values.* = try elaborator.passives(template, letter, parallel, &quiet, carried);
+        for ("rcl", &made.values, made.carried[0..3]) |letter, *values, *carried| values.* = try elaborator.passives(template, letter, parallel, &quiet, carried, &made.shares);
         made.sources = try elaborator.sourcesOf(template.of('v'));
         made.currents = try elaborator.sourcesOf(template.of('i'));
         try behaviour.portsOf(elaborator, template.of('v'), made.sources, &made.carried[3]);
@@ -283,12 +285,16 @@ pub const Elaborator = struct {
     }
 
     /// The values of R, C or L: the template's own column where every one is a plain number.
-    /// `quiet` gets the rows of those that make no noise, `carried` the cards of those that follow the circuit.
-    fn passives(elaborator: *Elaborator, template: *const Template, letter: u8, parallel: f64, quiet: *std.ArrayList(u32), carried: *[]Placed) Error![]const f64 {
+    /// `quiet` gets the rows of those that make no noise, `carried` the cards of those that follow the circuit,
+    /// `shares` a resistor's (`Variant.shares`).
+    fn passives(elaborator: *Elaborator, template: *const Template, letter: u8, parallel: f64, quiet: *std.ArrayList(u32), carried: *[]Placed, shares: *[]const f64) Error![]const f64 {
         const rows = template.of(letter);
         const are_astray = elaborator.strays();
         if (!rows.has_text and parallel == 1 and !are_astray) return rows.value;
         const values = try elaborator.arena.dupe(f64, rows.value);
+        const of_cards: []f64 = if (letter == 'r' and elaborator.settings.names) try elaborator.arena.alloc(f64, values.len) else &.{};
+        @memset(of_cards, 1);
+        if (of_cards.len > 0) shares.* = of_cards;
         for (values, rows.place, 0..) |*value, place, row| {
             var formula: Formula = .{};
             const before = elaborator.evaluator.drawFor(.element, names.of(elaborator.outline.files.wordAt(place)));
@@ -309,13 +315,16 @@ pub const Elaborator = struct {
                     continue;
                 }
                 value.* = read.amount;
+                if (of_cards.len > 0) of_cards[row] = read.share;
                 if (read.quiet) try quiet.append(elaborator.arena, @intCast(row));
             } else |err| switch (err) {
                 error.Refused => value.* = 1, // it is in the notes, and the next card may have more to say
                 error.OutOfMemory => return err,
             };
+            const alone = value.*;
             if (are_astray) value.* = elaborator.astray(value.*);
             value.* = if (letter == 'c') value.* * parallel else value.* / parallel;
+            if (of_cards.len > 0 and alone != 0) of_cards[row] *= value.* / alone;
         }
         return values;
     }
@@ -410,7 +419,7 @@ pub const Elaborator = struct {
         const switched = letter == 's' or letter == 'w';
         var placed: Placed = .{ .card = 0, .parallel = 1 };
         if (letter == 'w') placed.sensed = try elaborator.followed(template, third, place);
-        if (switched) placed.lead = try elaborator.linear(if (letter == 's') 'e' else 'h', 1, place, place);
+        if (switched) placed.lead = try elaborator.linear(if (letter == 's') 'e' else 'h', 1, 1, place, place);
         while (cursor.item()) |item| {
             if (item.key == 0) {
                 if (std.ascii.isAlphabetic(cursor.peek())) {
@@ -533,7 +542,7 @@ pub const Elaborator = struct {
         }
         // Side by side, voltages are one and currents add.
         const drives_current = letter == 'g' or letter == 'f';
-        placed.card = try elaborator.linear(letter, gain * if (drives_current) parallel else 1, at, place);
+        placed.card = try elaborator.linear(letter, gain, if (drives_current) parallel else 1, at, place);
         return placed;
     }
 
@@ -546,8 +555,8 @@ pub const Elaborator = struct {
         return elaborator.refuse(.unknown, place, "no voltage source of this body is called '{s}'", .{names.spelled(&called)});
     }
 
-    /// The card of a linear controlled source of `gain`, written at `at` of the element at `place`.
-    pub fn linear(elaborator: *Elaborator, letter: u8, gain: f64, at: Place, place: Place) Error!u32 {
+    /// The card of `parallel` linear controlled sources of `gain`, written at `at` of the element at `place`.
+    pub fn linear(elaborator: *Elaborator, letter: u8, gain: f64, parallel: f64, at: Place, place: Place) Error!u32 {
         const name = switch (letter) {
             'e' => "vcvs",
             'g' => "vccs",
@@ -555,8 +564,8 @@ pub const Elaborator = struct {
             else => "ccvs",
         };
         const kind = models.kindOf(name) orelse return elaborator.refuse(.unsupported, place, "this build has no model '{s}' (zig build -Dmodels=... names those it has)", .{name});
-        const parameters = try elaborator.arena.dupe(device.Parameter, &.{.{ .name = "gain", .value = gain }});
-        return elaborator.cards.add(try elaborator.cards.own(kind, letter, parameters, at), &.{}, place);
+        const parameters = try elaborator.arena.dupe(device.Parameter, &.{ .{ .name = "gain", .value = gain }, .{ .name = "m", .value = parallel } });
+        return elaborator.cards.add(try elaborator.cards.own(kind, letter, parameters[0..if (parallel == 1) 1 else 2], at), &.{}, place);
     }
 
     /// Per current source the card that turns its source's volts into amperes.
@@ -564,7 +573,7 @@ pub const Elaborator = struct {
         const made = try elaborator.arena.alloc(Placed, currents.len);
         for (made, currents, rows.place) |*into, current, place| {
             into.* = .{ .card = 0, .parallel = 1 };
-            into.card = elaborator.linear('g', parallel * current.parallel, place, place) catch |err| switch (err) {
+            into.card = elaborator.linear('g', parallel * current.parallel, 1, place, place) catch |err| switch (err) {
                 error.Refused => continue,
                 error.OutOfMemory => return err,
             };
