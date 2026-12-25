@@ -4943,6 +4943,14 @@ with huge pages asked for, 93.1 and 214.8 with nothing given back.
 *The price:* memory. A piece is a power of two and a page is 2 MiB, so a run holds more: `tran_chain_10k` 73 MB for 43, `logic_10k` 85 for 53, `digital_pll_use` 179 for 91.
 A caller's own allocator works as before. `vs-driver` and `circuit-core` are callers like any other.
 
+**KM6. A transient holds the unknowns its row names, and all of them only where it names none.**
+`tran.Params.kept` lists them; `Waveform.append` writes the time and those, and `publish` gives them their names. A row that another analysis
+reads (`tnoise` linearises about every unknown) must keep all, and `tnoise` asserts it. The points are the largest thing a long run of a large circuit holds, and
+a list that grows holds them up to 1.5 times over, the report's copy once more.
+*Measured*, busy machine, four workers: IBM's transient power grid, 238,573 unknowns at 1,425 points with one node watched: peak memory 10.38 to 1.45 GB, the writing of the points 4.2 s to 0.01.
+Not on: keeping the points in single precision or on the disk (all of it is still written at memory's speed; what nobody asked for is better not written).
+`vs-driver` names what its deck watches. The netlist reader knows the names of `.save`, `.print`, `.plot` and `.meas` and does not pass them yet (request 77).
+
 ## The assembly (round 5, plan step 2)
 
 **AS1. The nodes ideal sources tie to ground leave the matrix that is factored; nothing else moves.**
@@ -4992,6 +5000,21 @@ bench's figures of the campaign did so, hence their better ratio);
 eliminating sources inside the ordering (a pivot of 1 on the branch row does
 the same arithmetic, but the long rows are still scattered into the factor);
 a matrix per analysis (two symbolic steps and two factors to save one pull).
+
+**AS2. In a linear circuit the sources between two nodes leave the exact factor's matrix too.**
+A source between two nodes has a zero on its diagonal. The frozen order meets it as a pivot, the replay fails, and `pivot.factor`,
+one column after another on one core, serves the whole run. The power grid `ibmpg6` ties its layers by 836,239 sources of 0 V: it took 23 s in two such factors.
+`Topology.tied` takes them out exactly, as the held factor's `Taken` did for its own matrix: a source says that its ends differ by a known
+voltage, so of the nodes a tree of sources joins one stays, with the sum of their rows, and each current is what its node's row leaves over. What is left is
+a grid of resistors, whose diagonal is its pivots.
+*Where.* Linear circuits (SO12) whose matrix without the held nodes has no current but such sources': no coil (at rest its own
+diagonal is zero), no controlled source, no loop of sources (`Taken` refuses it and the pivoted factor says `structurally_singular` as before).
+A circuit with transistors keeps them in: there the held factor takes them out, and an exact factor has never been seen to fail on one.
+`unknowns=whole` leaves them in, which is how `tests/reduced.zig` judges it.
+*Cost.* The way to the solve that writes no copy (SO9) is not taken with them.
+*Measured* alone on the machine, before (0c326dec) and after with SO12 and ML13, the run without the reading of the deck: `ibmpg6` 42.5 to 4.1 s on four cores, 43.2 to 4.4 on one, 12.7 to 2.8 GB; `grid_1m`, which has no such source, 19.2 to 5.6 and 19.2 to 8.3 s, 9.5 to 2.9 GB (ML13's state is most of the memory); within 1.6e-13 V of the run before over 2.5 million unknowns
+and within 5.4e-6 V of the answer IBM published, over 1,670,491 nodes.
+*Hanging sources on each other* is one walk over their graph; before, each source looked through all others (`taken.hang`).
 
 **GA1. The assembly sums eight slots of one shape side by side.**
 Each slot of the matrix and each row of the residual sums a list of 1 to 18
@@ -5491,7 +5514,7 @@ Its partials and line lie together, a record of six cache lines, and its block, 
 SkyWater's two shapes were cut on cards without squares. A layout gives every gate a fraction of a square at either end; no kernel took such a card, its two ends joined the three nodes of the body network in the matrix, and `logic_10k` took 8.2 s where the bare one takes 1.6. Four shapes with ends
 (`build/shapes.zig`), an n and a p in two tiers, take 635 of the kit's 924 cards as drawn, the same as bare. Closing needed one thing: behind a resistance the reference has no charge, VerA then writes no return of any charge to it, and `Shape.rowOf` took that for a shape it does not know; all of them
 add up to zero, so it is minus their sum all the same. The step control reads the source's charge, which ngspice does not test, by the same missing return: it is the one node the reference reaches (`returnNode`).
-*Measured* (`research/kernels/logs/sky130-drawn.txt`): a chain has ngspice 47's 232 points and 620 iterations and its volts within 1.8e-11, the rounding of a volt across ends of 7 S. Against ngspice 47 with KLU 4.0 times on 1,000 transistors and 19.7 on 10,000 on one core, 4.9 on 1,000 on four.
+*Measured* (`research/kernels/logs/sky130-drawn.txt`): a chain has ngspice 47's 232 points and 620 iterations and its volts within 1.8e-11, the rounding of a volt across ends of 7 S. Against ngspice 47 with KLU 4.0 times on 1,000 transistors and 19.7 on 10,000 on one core; on four, with its OpenMP, 4.9 and 37.5 (0.572 s for 21.4).
 *Which are closed* (`Layout.closeInner`): a batch of three or more, and in a run that replays also every smaller one whose model replays. A batch is the transistors of one card and one geometry. Four are closed side by side, so one or two pay for four.
 Eight transistors in batches of `b`, all closed against none (`research/kernels/border.py`, one core, median of 15 pairs, twice):
 
