@@ -40,7 +40,7 @@ Two currents a line are unknowns, into the plus of either end; the reader names 
 | **Refused by name** | `.pz` (no polynomial), `.pss`, `.hb` and what rests on them, `.trannoise`, the window of steps, the card |
 | **The held factor** | takes its currents out as a coil's: in time the ends do not touch, and what one end reads of the other at rest is a zero that is left out |
 
-**The corner's default is not ngspice's.** It takes a corner where a slope changes by `rel` times the larger of the two plus `abs`, both 1 unless the card says so. From rest the change *is* the larger one, so an edge after a flat stretch, the commonest case, sets no corner and the step runs over it.
+**The corner's default is not ngspice's,** nor is that of `abs` (below, "What stands"). It takes a corner where a slope changes by `rel` times the larger of the two plus `abs`, both 1 unless the card says so. From rest the change *is* the larger one, so an edge after a flat stretch, the commonest case, sets no corner and the step runs over it.
 10 ohms into 50 ohms open at the end, an edge of 10 ps, `.tran 1n 30n`, against the staircase by hand:
 
 | | points | furthest off |
@@ -71,7 +71,7 @@ So a line's cost beside a large circuit is its points, and most of them are not 
 | points | 4,853 | 2,025 | 747 | 161 | 106 |
 | off, rms / worst, mV | 0.049 / 1.18 | 0.002 / 0.02 | 0.002 / 0.02 | 0.027 / 0.39 | 0.037 / 0.34 |
 
-*Open:* a false corner costs a point and accuracy, for the step after it is short and of the first order. With steps of at most half a delay a corner left out moves the wave by a sixteenth of its change of slope times the delay at most, so 16 `vntol` over the delay is a threshold that knows the line.
+*Taken (T17):* a false corner costs a point and accuracy, for the step after it is short and of the first order. With steps of at most half a delay a corner left out moves the wave by a sixteenth of its change of slope times the delay at most, so 16 `vntol` over the delay is a threshold that knows the line: 893 points here, 0.002 and 0.03 mV.
 
 *A jump* (a line that starts charged, a switch) is as long as the step it falls into, and the parabola over it swings for two steps more, by an eighth of the jump: in ngspice to the same digits.
 

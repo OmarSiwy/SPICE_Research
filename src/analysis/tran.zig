@@ -437,7 +437,7 @@ fn Batch(comptime T: type) type {
             self.unknowns = try .init(own, @intCast(n), count);
             self.bounding = try .init(own, context.circuit, context.layout, count);
             self.stage = try .init(own, context.circuit, context.layout, count, context.bypass);
-            self.lines = try .init(own, context.circuit, context.layout, &self.stage);
+            self.lines = try .init(own, context.circuit, context.layout, &self.stage, context.accuracy.vntol);
             if (context.bypass == .budget) try self.stage.replay(own, context.circuit, context.layout, .of(context.accuracy, longest), context.pool.workerCount());
             self.planes = try .init(own, context.system, count);
             self.state = try .init(own, count, context.accuracy.itl4);
