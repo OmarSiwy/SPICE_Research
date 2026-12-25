@@ -4,14 +4,16 @@
 //! filter text compiled every root again, and it runs a binary's tests in
 //! one process. This one chooses at run time: one compiled binary serves
 //! every filter, and several processes of it (`shard`) share its tests.
-//! Prints nothing for a test that passes, unless `verbose`.
+//! Prints nothing for a test that passes, unless `verbose`. With `every-model`,
+//! what the build passes for `-Dmodels=all`, a test that skips fails: there it
+//! has no model to miss, and one that compares nothing is not green.
 //! Cites: Zig 0.17.1 `lib/compiler/test_runner.zig` (`mainTerminal`), whose
 //! allocator, `std.testing.io` and log checks each test gets here too.
 //!
 //! Contents:
 //! - `pub const std_options`, `pub const panic`: what a compilation's root sets.
 //! - `pub const runs_on_any_host`: a test may pass without the hardware it is for.
-//! - `pub fn main(init: std.process.Init.Minimal) void`: `[filter=<text>]... [shard=<k>/<n>] [verbose]`.
+//! - `pub fn main(init: std.process.Init.Minimal) void`: `[filter=<text>]... [shard=<k>/<n>] [verbose] [every-model]`.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -35,6 +37,7 @@ const filters_max = 32;
 
 var running: []const u8 = "no test";
 var errors_logged: usize = 0;
+var every_model = false;
 
 /// Runs, of the tests whose names contain a filter (all without one), every
 /// `n`-th from the `k`-th on. Exits 1 when one fails, leaks or logs an
@@ -60,6 +63,8 @@ pub fn main(init: std.process.Init.Minimal) void {
             if (shard >= shard_count) return refuse(argument);
         } else if (std.mem.eql(u8, argument, "verbose")) {
             verbose = true;
+        } else if (std.mem.eql(u8, argument, "every-model")) {
+            every_model = true;
         } else return refuse(argument);
     }
 
@@ -99,7 +104,10 @@ fn passes(init: std.process.Init.Minimal, function: std.lang.TestFn, verbose: bo
     const clock = std.Io.Threaded.global_single_threaded.io();
     const started: std.Io.Timestamp = .now(clock, .awake);
     const verdict: []const u8 = if (function.func()) |_| "ok" else |failure| switch (failure) {
-        error.SkipZigTest => "skipped",
+        error.SkipZigTest => if (every_model) skipped: {
+            std.debug.print("{s}: skipped, though every model is in the build\n", .{function.name});
+            break :skipped "FAILED";
+        } else "skipped",
         else => failure: {
             if (@errorReturnTrace()) |trace| std.debug.dumpErrorReturnTrace(trace);
             std.debug.print("{s}: {t}\n", .{ function.name, failure });

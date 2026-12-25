@@ -1,0 +1,318 @@
+//! The held inverses of a card's run: a length of step in; the triangle of
+//! its held factor `L D L'` inverted, without its small entries, by rows and
+//! by columns as the card's two products read it, cut into pieces and
+//! uploaded, out. A column of `L^-1` is a walk up the factor from its own
+//! step; an entry under `thin` is left out and feeds nothing further.
+//! Columns do not read each other: workers take them as they come and the
+//! bytes depend on none.
+//! Cites: `research/campaign/card/core/README.md`, sections 1 and 5.
+//!
+//! Contents:
+//! - `pub const unknowns_max`: the widest matrix.
+//! - `pub fn Shelf(comptime Queue: type) type`: a run's inverses on its queue.
+//!     - `pub fn of(shelf: *Self, window: anytype, team: *exec.Pool, weight: f64) !u32`
+//!     - `pub fn put(shelf: *Self, made: *const Inverse, pivots: []const f32) !void`
+//! - `pub const Inverse = struct`
+//!     - `pub fn init(gpa: Allocator, pool: *exec.Pool, structure: *const Structure, lists: anytype) Allocator.Error!Inverse`
+//!     - `pub fn deinit(made: *Inverse, gpa: Allocator) void`
+
+const std = @import("std");
+const exec = @import("exec");
+const probe = @import("probe");
+const held = @import("solver").linear.held;
+const layout = @import("view.zig");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const Structure = held.Structure;
+
+/// The widest matrix: a row is cut where the upper half of its columns' numbers changes, for at most half a group's pieces.
+pub const unknowns_max = layout.group_pieces / 2 << 16;
+
+/// `L^-1`, its unit diagonal kept: by columns, then by rows.
+pub const Inverse = struct {
+    starts: [2][]u32,
+    others: [2][]u32,
+    values: [2][]f32,
+
+    /// `lists` holds each tree node's own columns, as the held factor keeps them. The caller owns the result.
+    pub fn init(gpa: Allocator, pool: *exec.Pool, structure: *const Structure, lists: anytype) Allocator.Error!Inverse {
+        const n = structure.n;
+        assert(n < unknowns_max);
+        const workers = pool.workerCount();
+        const found = try gpa.alloc(Found, workers);
+        defer gpa.free(found);
+        @memset(found, .{});
+        defer for (found) |*own| inline for (.{ &own.others, &own.values, &own.groups }) |list| list.deinit(gpa);
+        const counts = try gpa.alloc(u32, @as(usize, n) * workers);
+        defer gpa.free(counts);
+        var made: Inverse = .{ .starts = @splat(&.{}), .others = @splat(&.{}), .values = @splat(&.{}) };
+        errdefer made.deinit(gpa);
+        var making: Making(@TypeOf(lists)) = .{ .gpa = gpa, .structure = structure, .lists = lists, .found = found, .counts = counts, .parts = workers, .made = &made };
+        const Of = @TypeOf(making);
+        pool.run(workers, &making, Of.columns);
+        if (making.failed.load(.acquire)) return error.OutOfMemory;
+
+        for (&made.starts) |*starts| starts.* = try gpa.alloc(u32, n + 1);
+        made.starts[0][0] = 0;
+        for (counts[0..n], 0..) |count, j| made.starts[0][j + 1] = made.starts[0][j] + count;
+        const entries = made.starts[0][n];
+        for (&made.others, &made.values) |*others, *values| {
+            others.* = try gpa.alloc(u32, entries);
+            values.* = try gpa.alloc(f32, entries);
+        }
+        pool.run(workers, &making, Of.gather);
+        pool.run(workers, &making, Of.countRows);
+        // From counts to where each part's next entry of a row goes.
+        var at: u32 = 0;
+        for (0..n) |row| {
+            made.starts[1][row] = at;
+            for (0..workers) |part| {
+                const count = &counts[part * n + row];
+                const here = count.*;
+                count.* = at;
+                at += here;
+            }
+        }
+        made.starts[1][n] = at;
+        assert(at == entries);
+        pool.run(workers, &making, Of.turn);
+        return made;
+    }
+
+    /// Frees both orders.
+    pub fn deinit(made: *Inverse, gpa: Allocator) void {
+        inline for (.{ made.starts, made.others, made.values }) |both| for (both) |list| gpa.free(list);
+        made.* = undefined;
+    }
+};
+
+/// The smallest entry kept: the unit diagonal is 1.
+const thin = 1e-2;
+/// What the factor leaves out.
+const cut = 1e-5;
+/// Columns a worker takes at a time.
+const taken = 32;
+/// Entries in a piece of a row, but where the row would need over a group's.
+const piece_entries = 64;
+/// How far the inverses' weights lie apart, as a ratio: no step is over its root from one.
+const apart = 4.0;
+/// The most of a run: twice what one was ever seen to need.
+const inverses_max = 16;
+/// What one worker found, and where each group of columns lies in it.
+const Found = struct { others: std.ArrayList(u32) = .empty, values: std.ArrayList(f32) = .empty, groups: std.ArrayList([2]u32) = .empty };
+
+/// The inverses of a run, one a length of step, made when the first step of that length asks.
+pub fn Shelf(comptime Queue: type) type {
+    return struct {
+        gpa: Allocator,
+        queue: *Queue,
+        view: *layout.View,
+        /// Their weights, `count` of them, and either product's first group of each and of the next.
+        weights: [inverses_max]f64 = undefined,
+        count: u32 = 0,
+        groups: [inverses_max + 1][2]u32 = @splat(.{ 0, 0 }),
+        /// Entries and pieces taken by either product, and the room there is.
+        used: [2][2]usize = @splat(.{ 0, 0 }),
+        room: [2]usize = .{ 0, 0 },
+
+        const Self = @This();
+
+        /// The inverse a step of weight `weight` is solved behind. They stand a factor `apart` from one another, the
+        /// longest step's among them: most steps of a layout are that long. `window` has evaluated its start.
+        pub fn of(shelf: *Self, window: anytype, team: *exec.Pool, weight: f64) !u32 {
+            const longest = 2 / window.track.lane.grid.step_max;
+            const nearest = longest * std.math.pow(f64, apart, @round(std.math.log(f64, apart, weight / longest)));
+            if (std.mem.findScalar(f64, shelf.weights[0..shelf.count], nearest)) |index| return @intCast(index);
+            if (shelf.count == inverses_max) return error.Stopped;
+            const context = &window.context;
+            const lane = &window.lanes[0];
+            var symbolic = context.linear.member.held_factor;
+            symbolic.options.cut = cut;
+            symbolic.price = null;
+            const site = context.site;
+            const making = probe.begin(site.io);
+            defer probe.end(making, site.io, site.ledger, site.worker, site.query, .factor, symbolic.structure.n);
+            var numeric: held.Numeric = try .init(shelf.gpa, symbolic, 1);
+            defer numeric.deinit(shelf.gpa);
+            const linearised: @TypeOf(window.*).Technique.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &lane.stage, .planes = &lane.planes };
+            _ = try held.factor(symbolic, &numeric, .{ .jacobian = lane.planes.jacobian[0..symbolic.structure.slot_count], .jacobian_step = &.{}, .weights = &.{nearest}, .passive = linearised.passive() }, .{}, shelf.gpa, team, .w4);
+            const sweeps = numeric.lanes[0].shelf.sweeps();
+            var made: Inverse = try .init(shelf.gpa, team, symbolic.structure, sweeps.lists);
+            defer made.deinit(shelf.gpa);
+            try shelf.put(&made, sweeps.inverse);
+            shelf.weights[shelf.count] = nearest;
+            shelf.count += 1;
+            return shelf.count - 1;
+        }
+
+        /// Cuts `made` into pieces and uploads it, with one over the factor's pivots, behind those there are.
+        pub fn put(shelf: *Self, made: *const Inverse, pivots: []const f32) !void {
+            const gpa = shelf.gpa;
+            const view = shelf.view;
+            const queue = shelf.queue;
+            const n = pivots.len;
+            const index = shelf.count;
+            const entries = made.others[0].len;
+            const uppers = (n - 1) >> 16;
+            const kept = queue.pinned.items.len;
+            if (shelf.room[0] == 0) {
+                shelf.room = .{ inverses_max * entries * 5 / 4, inverses_max * (entries / piece_entries + (2 + uppers) * n) };
+                for (&view.products) |*product| product.* = .{
+                    .groups = try queue.column(u32, shelf.room[1] + 1),
+                    .pieces = try queue.column(layout.Piece, shelf.room[1]),
+                    .others = try queue.column(u16, shelf.room[0]),
+                    .values = try queue.column(f32, shelf.room[0]),
+                };
+                view.held_pivot = try queue.column(f32, inverses_max * n);
+            }
+            for (&view.products, 0..) |*product, up| {
+                // Down reads the inverse by rows, up by columns.
+                const order = 1 - up;
+                const at_entry, const at_piece = shelf.used[up];
+                var pieces: std.ArrayList(layout.Piece) = .empty;
+                defer pieces.deinit(gpa);
+                var cuts: std.ArrayList(u32) = .empty;
+                defer cuts.deinit(gpa);
+                try cuts.append(gpa, @intCast(at_piece));
+                var in_group: usize = 0;
+                for (made.starts[order][0..n], made.starts[order][1..], 0..) |from, to, row| {
+                    const size = @max(piece_entries, @divCeil(to - from, layout.group_pieces - uppers));
+                    const first = pieces.items.len;
+                    var start = from;
+                    while (start < to) {
+                        const upper = made.others[order][start] >> 16;
+                        var end = @min(to, start + size);
+                        while (made.others[order][end - 1] >> 16 != upper) end -= 1;
+                        try pieces.append(gpa, .{ .from = @intCast(at_entry + start), .to = @intCast(at_entry + end), .row = @intCast(row), .count = 0, .upper = @intCast(upper) });
+                        start = end;
+                    }
+                    const count = pieces.items.len - first;
+                    pieces.items[first].count = @intCast(count);
+                    if (in_group + count > layout.group_pieces) {
+                        try cuts.append(gpa, @intCast(at_piece + first));
+                        in_group = 0;
+                    }
+                    in_group += count;
+                }
+                try cuts.append(gpa, @intCast(at_piece + pieces.items.len));
+                if (at_entry + entries > shelf.room[0] or at_piece + pieces.items.len > shelf.room[1]) return error.Stopped;
+                try shelf.place(u32, product.groups + shelf.groups[index][up], cuts.items);
+                try shelf.place(layout.Piece, product.pieces + at_piece, pieces.items);
+                const lower = try queue.staging(u16, entries);
+                for (lower, made.others[order]) |*own, other| own.* = @truncate(other);
+                try queue.upload(u16, product.others + at_entry, lower);
+                try shelf.place(f32, product.values + at_entry, made.values[order]);
+                shelf.groups[index + 1][up] = shelf.groups[index][up] + @as(u32, @intCast(cuts.items.len - 1));
+                shelf.used[up] = .{ at_entry + entries, at_piece + pieces.items.len };
+            }
+            try shelf.place(f32, view.held_pivot + index * n, pivots);
+            try queue.release(kept);
+        }
+
+        /// Queues `values` to `to`.
+        fn place(shelf: *Self, comptime V: type, to: [*]V, values: []const V) !void {
+            const own = try shelf.queue.staging(V, values.len);
+            @memcpy(own, values);
+            try shelf.queue.upload(V, to, own);
+        }
+    };
+}
+
+// ---- private ----
+
+fn Making(comptime Lists: type) type {
+    return struct {
+        gpa: Allocator,
+        structure: *const Structure,
+        lists: Lists,
+        next: std.atomic.Value(u32) = .init(0),
+        found: []Found,
+        /// Entries a column; then, a worker's part of the columns after another, a row.
+        counts: []u32,
+        parts: u32,
+        made: *Inverse,
+        failed: std.atomic.Value(bool) = .init(false),
+
+        const Self = @This();
+
+        fn columns(making: *Self, _: u32, worker: u32) void {
+            making.walk(&making.found[worker]) catch making.failed.store(true, .release);
+        }
+
+        fn walk(making: *Self, found: *Found) Allocator.Error!void {
+            const count = making.structure.n;
+            const y = try making.gpa.alloc(f32, count);
+            defer making.gpa.free(y);
+            @memset(y, 0);
+            const met = try making.gpa.alloc(u64, @divCeil(count, 64));
+            defer making.gpa.free(met);
+            @memset(met, 0);
+            const tree = &making.structure.tree;
+            while (true) {
+                const index = making.next.fetchAdd(1, .monotonic);
+                const from = index * taken;
+                if (from >= count) return;
+                try found.groups.append(making.gpa, .{ index, @intCast(found.others.items.len) });
+                for (from..@min(count, from + taken)) |j| {
+                    const before = found.others.items.len;
+                    y[j] = 1;
+                    met[j / 64] |= @as(u64, 1) << @intCast(j % 64);
+                    for (met[j / 64 ..], j / 64..) |*word, w| while (word.* != 0) {
+                        const k = w * 64 + @ctz(word.*);
+                        word.* &= word.* - 1;
+                        const value = y[k];
+                        y[k] = 0;
+                        if (@abs(value) < thin) continue;
+                        try found.others.append(making.gpa, @intCast(k));
+                        try found.values.append(making.gpa, value);
+                        const node = tree.node_of[k];
+                        const own = &making.lists[node].own;
+                        const local = k - tree.nodes[node].rows.from;
+                        const first = own.starts.items[local];
+                        const end = own.starts.items[local + 1];
+                        for (own.others.items[first..end], own.values.items[first..end]) |i, l| {
+                            y[i] -= l * value;
+                            met[i / 64] |= @as(u64, 1) << @intCast(i % 64);
+                        }
+                    };
+                    making.counts[j] = @intCast(found.others.items.len - before);
+                }
+            }
+        }
+
+        /// Copies worker `w`'s columns to their places.
+        fn gather(making: *Self, w: u32, _: u32) void {
+            const found = &making.found[w];
+            for (found.groups.items, 0..) |entry, g| {
+                const end = if (g + 1 < found.groups.items.len) found.groups.items[g + 1][1] else found.others.items.len;
+                const to = making.made.starts[0][entry[0] * taken];
+                @memcpy(making.made.others[0][to..][0 .. end - entry[1]], found.others.items[entry[1]..end]);
+                @memcpy(making.made.values[0][to..][0 .. end - entry[1]], found.values.items[entry[1]..end]);
+            }
+        }
+
+        /// Part `part`'s columns, and its counts by row.
+        fn partOf(making: *const Self, part: u32) struct { [2]usize, []u32 } {
+            const count: usize = making.structure.n;
+            return .{ .{ count * part / making.parts, count * (part + 1) / making.parts }, making.counts[part * count ..][0..count] };
+        }
+
+        fn countRows(making: *Self, part: u32, _: u32) void {
+            const range, const own = making.partOf(part);
+            const starts = making.made.starts[0];
+            @memset(own, 0);
+            for (making.made.others[0][starts[range[0]]..starts[range[1]]]) |row| own[row] += 1;
+        }
+
+        fn turn(making: *Self, part: u32, _: u32) void {
+            const range, const own = making.partOf(part);
+            const made = making.made;
+            for (range[0]..range[1]) |j| for (made.starts[0][j]..made.starts[0][j + 1]) |p| {
+                const to = &own[made.others[0][p]];
+                made.others[1][to.*] = @intCast(j);
+                made.values[1][to.*] = made.values[0][p];
+                to.* += 1;
+            };
+        }
+    };
+}

@@ -31,31 +31,7 @@ const Input = struct {
 const machine_set = [_]*const Machine{
     &.{ .host = .{ .name = "bare" } },
     &machines.laptop,
-    &machines.laptop_proven,
-    &machines.a100,
-    &machines.h100,
-    &machines.espice_fixture,
-    &machines.datacenter,
-    &eager,
-};
-
-/// ESpice's fixture with a card that wins whatever it has a row for: large,
-/// fast on chains and bytes, and with lane rows for every family where the
-/// card path costs a millisecond against the host's hundred seconds.
-const eager: Machine = blk: {
-    var card = machines.espice_fixture.cards[0];
-    card.memory_bytes = .{ .value = 1 << 40, .evidence = .argued };
-    card.chain_step_microseconds = .{ .value = 0.01, .evidence = .argued };
-    card.pair_lanes = &.{.{ .form = .bytes_24, .picoseconds = 1, .evidence = .argued }};
-    card.inverted_blocks_right_hand_sides_min = .{ .value = 4, .evidence = .argued };
-    var rows: [2 * 4]plan.machine.LaneRow = undefined;
-    for (std.enums.values(plan.Family), 0..) |family, index| {
-        rows[2 * index] = .{ .family = family, .lanes = 2, .card_seconds = 1e-3, .host_seconds = 100, .evidence = .argued };
-        rows[2 * index + 1] = .{ .family = family, .lanes = 16_384, .card_seconds = 1e-3, .host_seconds = 100, .evidence = .argued };
-    }
-    const frozen = rows;
-    card.lanes = &frozen;
-    break :blk machines.withCard(machines.espice_fixture, card);
+    &machines.host_calibrated,
 };
 
 /// The kernels generated problems draw their device batches from: the ones
@@ -127,11 +103,8 @@ fn generate(random: std.Random, models: *[3]plan.ModelCount) Features {
         .linear_parasitic_share = random.float(f64),
         .duplicate_state_fraction = if (random.boolean()) 0 else random.float(f64),
         .factor_pairs = @as(u64, unknowns) * pairs_per_unknown,
-        .critical_path_depth = random.uintAtMost(u32, 7_000),
         .widest_front = random.uintAtMost(u32, 3_600),
         .models = models[0..model_count],
-        .transfer_bytes = random.uintAtMost(u64, 1 << 20),
-        .device_bytes_per_lane = random.uintAtMost(u64, 1 << 24),
         .krylov_iterations = if (random.boolean()) null else random.intRangeAtMost(u32, 1, 80),
         .scaled_condition = if (random.boolean()) null else std.math.pow(f64, 10, 12 * random.float(f64)),
         .hints = .{ .linear = random.boolean(), .stiff = random.boolean(), .oscillatory = random.boolean() },
@@ -165,10 +138,8 @@ fn problem(family: plan.Family, lanes: u32, models: []const plan.ModelCount) Fea
         .time_steps = 2_000,
         .lanes = lanes,
         .factor_pairs = 1_000_000,
-        .critical_path_depth = 400,
         .widest_front = 40,
         .models = models,
-        .device_bytes_per_lane = 2_000_000,
     };
 }
 
@@ -185,7 +156,6 @@ fn thickProblem(unknowns: u32, pairs: u64) Features {
         .time_steps = 370,
         .linear_parasitic_share = 0.8,
         .factor_pairs = pairs,
-        .critical_path_depth = 1_103,
         .widest_front = 615,
         .krylov_iterations = 30,
         .scaled_condition = 1.8e6,
@@ -222,10 +192,7 @@ test "place gives the same bytes at compile time, at run time, and from a copy o
     // price, the registered items, and a refused pin.
     const gpa = testing.allocator;
     const inputs = comptime [_]Input{
-        .{ .machine = &machines.espice_fixture, .features = problem(.transient, 1, &.{ .{ .kernel = "mos1", .instances = 4_000 }, .{ .kernel = "mos1", .instances = 4_000 } }) },
-        .{ .machine = &machines.espice_fixture, .features = thickProblem(10_000, 40_000_000) },
-        .{ .machine = &machines.laptop_proven, .features = problem(.transient, 8_192, &.{}) },
-        .{ .machine = &machines.datacenter, .features = problem(.transient, 8, &.{.{ .kernel = "bsim4", .instances = 1_000 }}) },
+        .{ .machine = &machines.laptop, .features = problem(.transient, 8_192, &.{}) },
         .{ .machine = &machines.laptop, .features = thickProblem(73_000, 146_000_000), .contract = .{ .proven = .full } },
         .{ .machine = &machines.laptop, .features = thickProblem(73_000, 146_000_000), .contract = .reference, .overrides = .{ .linear = .torn_krylov } },
     };

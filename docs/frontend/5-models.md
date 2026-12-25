@@ -42,6 +42,8 @@ vf                  =  6.887978e-01
 
 A parameter that neither ngspice's model nor this one has is left out, with a warning that names it; one that only ngspice's has is refused. Read those warnings: they are often a typing mistake. The second spellings of ngspice are understood (`vt0` for `vto`, `va` for `vaf`, `cj0` for `cjo`). What a BSIM4 card says for noise alone (`tnoimod`, `lintnoi`, `idovvds`) is read only in a deck with a `.noise`.
 
+**Give a transistor its `ad`, `as`, `pd` and `ps`**, the areas and perimeters of its drain and source. Without them it has no junctions to charge: a chain of five of SkyWater's inverters is then 15% too fast, here as in ngspice. For one finger of width `w` whose ends are 0.29 um long, `ad=as=0.29*w` and `pd=ps=2*(w+0.29)`, in um for that kit.
+
 Values are in ngspice's units. A BSIM4 card's `version` settles only one thing: from which size on `nsd` and `ngate` are per cubic metre (1e23 at 4.8, 1.000001e24 before). The equations are those of 4.8.2 for every version. A BSIM3 card's `version` settles which release's equations run, 3.3.0, 3.2.4 to 3.2 or 3.1, as in ngspice; 3.0 is refused, and so are `nqsmod=1` and `acm` over 0.
 
 ## Where a transistor or a diode differs from ngspice 47

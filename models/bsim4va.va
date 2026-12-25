@@ -54,6 +54,15 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // - with the drain below the source the ionised current leaves the source, and the channel's two tunnelling currents change ends (b4ld.c);
 // - what a card leaves out is b4set.c's: wlpeb and plpeb zero and not wlpe0 and plpe0; aigbacc 1.36e-2, lwn 1, phig 4.05, tempeot 300.15 K,
 //   leffeot 1 and weffeot 10; ua, uc and uc1 of mobmod 5 and 6 those of 1 and 2; l and w 5 um. research/models/defaults.py compares the 835 both have;
+// - dlcigd left out is dlcig, not lint (b4set.c); the drain's junction is set up where the source's has no current too (b4temp.c);
+// - the charge layer's thickness under a strong gate is written so that its slope does not cancel (b4ld.c writes the slope out);
+// - tunnelling through the gate goes with the volts at the gate, Vgs and Vgs - Vbs, not with those behind its depleted layer (b4ld.c);
+// - with a metal gate the oxide's thickness is worked out from the device's own threshold, delvto and stress in it, not the model's (b4temp.c);
+// - ucs follows the temperature by ucste, and ud by ud1 under every tempmod, not under 3 alone (b4temp.c);
+// - an end's resistance by rgeomod is none where dmcg and dmci are zero, not that of 0.2 um (b4geo.c);
+// - an overlap below zero, of cgsl or cgdl over dlc times coxe, stays: b4check.c sets the model's to zero after the device took its own;
+// - the threshold's slope takes the card's epsrsub under a metal gate, not silicon's (b4ld.c);
+// - vbx where the card gives it: a message stood under the test and the formula behind it, which then always ran (b4temp.c);
 // - nrd, nrs and nf are real, as in bsim4def.h: whole numbers here, they rounded a layout's 0.05 squares to none;
 // - the gate at rgatemod = 2: its resistance once, not a second time beside the series value that holds it;
 // - the gate at rgatemod = 3: the overlaps' charge at the middle node, which was summed (qgmid) and reached no contribution;
@@ -277,13 +286,8 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
                     Rend = Rsh * DMCG / (Weffcj * nuEnd); \
             end \
             3, 4, 6: begin \
-                if ((DMCG + DMCI) == 0.0) begin \
+                if ((DMCG + DMCI) == 0.0) \
                     $strobe("(DMCG + DMCI) can not be equal to zero\n"); \
-                    if (DMCG == 0.0) \
-                        DMCG = 0.2e-6; \
-                    if (DMCI == 0.0) \
-                        DMCI = 0.2e-6; \
-                end \
                 if ( (nuEnd == 0.0) || ((DMCG+DMCI)==0.0)) \
                     Rend = 0.0; \
                 else \
@@ -303,13 +307,8 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
                     Rend = Rsh * DMCG / (Weffcj * nuEnd); \
             end \
             2, 4, 8: begin \
-                if ((DMCG + DMCI) == 0.0) begin \
+                if ((DMCG + DMCI) == 0.0) \
                     $strobe("(DMCG + DMCI) can not be equal to zero\n"); \
-                    if (DMCG == 0.0) \
-                        DMCG = 0.2e-6; \
-                    if (DMCI == 0.0) \
-                        DMCI = 0.2e-6; \
-                end \
                 if ( (nuEnd == 0.0) || ((DMCG+DMCI)==0.0)) \
                     Rend = 0.0; \
                 else \
@@ -332,10 +331,8 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
                         Rend = Rsh * DMCG / (Weffcj * nuEnd); \
                 end \
                 3, 4, 6: begin \
-                    if (DMCG == 0.0) begin \
+                    if (DMCG == 0.0) \
                         $strobe("DMCG can not be equal to zero\n"); \
-                        DMCG = 0.2e-6; \
-                    end \
                     if (nuEnd == 0.0) \
                         Rend = 0.0; \
                     else \
@@ -354,10 +351,8 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
                         Rend = Rsh * DMCG / (Weffcj * nuEnd); \
                 end \
                 2, 4, 8: begin \
-                    if (DMCG == 0.0) begin \
+                    if (DMCG == 0.0) \
                         $strobe("DMCG can not be equal to zero\n"); \
-                        DMCG = 0.2e-6; \
-                    end \
                     if (nuEnd == 0.0) \
                         Rend = 0.0; \
                     else \
@@ -372,6 +367,8 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 
 `define BSIM4RdseffGeo(nf, geo, rgeo, minSD, Weffcj, Rsh, DMCG, DMCI, DMDG, Type, Rtot) \
     begin \
+        Rint = 0.0; \
+        Rend = 0.0; \
         if (geo < 9) begin \
             `BSIM4NumFingerDiff(nf, minSD, nuIntD, nuEndD, nuIntS, nuEndS) \
             if (Type == 1) begin \
@@ -3172,7 +3169,7 @@ module bsim4va(d, g, s, b);
             if (!$param_given(dlcig))
                 BSIM4dlcig = BSIM4Lint;
             if (!$param_given(dlcigd))
-                BSIM4dlcigd = BSIM4Lint;
+                BSIM4dlcigd = BSIM4dlcig;
             if (!$param_given(dwj))
                 BSIM4dwj = BSIM4dwc;
 
@@ -4546,8 +4543,10 @@ module bsim4va(d, g, s, b);
             T3 = 0.0;
             T4 = 0.0;
 
+            BSIM4ucs = BSIM4ucs * pow(TRatio, BSIM4ucste);
             if (BSIM4tempMod == 0) begin
                 BSIM4ua = BSIM4ua + BSIM4ua1 * T0;
+                BSIM4ud = BSIM4ud + BSIM4ud1 * T0;
                 BSIM4ub = BSIM4ub + BSIM4ub1 * T0;
                 BSIM4uc = BSIM4uc + BSIM4uc1 * T0;
                 BSIM4vsattemp = BSIM4vsat - BSIM4at * T0;
@@ -4576,6 +4575,7 @@ module bsim4va(d, g, s, b);
                     BSIM4ua = BSIM4ua * (1.0 + BSIM4ua1 * delTemp) ;
                     BSIM4ub = BSIM4ub * (1.0 + BSIM4ub1 * delTemp);
                     BSIM4uc = BSIM4uc * (1.0 + BSIM4uc1 * delTemp);
+                    BSIM4ud = BSIM4ud * (1.0 + BSIM4ud1 * delTemp);
                 end
                 BSIM4vsattemp = BSIM4vsat * (1.0 - BSIM4at * delTemp);
                 T10 = 1.0 + BSIM4prt * delTemp;
@@ -4738,8 +4738,7 @@ module bsim4va(d, g, s, b);
             end
             else begin
                 if (!$param_given(vbx))
-                    $strobe("\n RECALCULATION for no K1 or K2");
-                BSIM4vbx = BSIM4phi - 7.7348e-4 * BSIM4ndep * BSIM4xt * BSIM4xt;
+                    BSIM4vbx = BSIM4phi - 7.7348e-4 * BSIM4ndep * BSIM4xt * BSIM4xt;
 
                 if (BSIM4vbx > 0.0)
                     BSIM4vbx = -BSIM4vbx;
@@ -5275,7 +5274,7 @@ module bsim4va(d, g, s, b);
                 BSIM4sourceConductance = 1.0 / BSIM4sourceConductance;
             else begin
                 //if (BSIM4sourceConductance == 0.0 ) begin /*TODO: always keeps internal nodes,we used all full static nodes at setup.*/
-                if (BSIM4sourceConductance == 0.0 && (BSIM4rsh > 0
+                if (BSIM4sourceConductance <= 0.0 && (BSIM4rsh > 0
                     && (!$param_given(nrs) && BSIM4rgeoMod != 0)
                     || BSIM4rdsMod != 0 || BSIM4tnoiMod == 1) ) begin
                     BSIM4sourceConductance = 1.0e3; /* mho */
@@ -5297,7 +5296,7 @@ module bsim4va(d, g, s, b);
                 BSIM4drainConductance = 1.0 / BSIM4drainConductance;
             else begin
                 //if (BSIM4drainConductance == 0.0 ) begin /*TODO: need to remove internal nodes? but we used all full static nodes at setup.*/
-                if (BSIM4drainConductance == 0.0 && (BSIM4rsh > 0
+                if (BSIM4drainConductance <= 0.0 && (BSIM4rsh > 0
                     && (!$param_given(nrd) && BSIM4rgeoMod != 0)
                     || BSIM4rdsMod != 0 || BSIM4tnoiMod == 1 ) ) begin
                     BSIM4drainConductance = 1.0e3; /* mho */
@@ -5370,17 +5369,18 @@ module bsim4va(d, g, s, b);
                     default:
                     $strobe("Specified dioMod = %d not matched\n", BSIM4dioMod);
                 endcase
-
-                Nvtmd = BSIM4vtm * BSIM4DjctEmissionCoeff;
-                if ((BSIM4Adeff <= 0.0) && (BSIM4Pdeff <= 0.0))
-                    /* DrainSatCurrent = 1.0e-14; v4.7 */
-                    DrainSatCurrent = 0.0;
-                else
-                    DrainSatCurrent = BSIM4Adeff * BSIM4DjctTempSatCurDensity
-                        + BSIM4Pdeff * BSIM4DjctSidewallTempSatCurDensity
-                        + BSIM4weffCJ * BSIM4nf
-                        * BSIM4DjctGateSidewallTempSatCurDensity;
             end
+
+            // The drain's junction stands beside the source's and not inside it (b4temp.c): as=0 ps=0 left it without its forward current.
+            Nvtmd = BSIM4vtm * BSIM4DjctEmissionCoeff;
+            if ((BSIM4Adeff <= 0.0) && (BSIM4Pdeff <= 0.0))
+                /* DrainSatCurrent = 1.0e-14; v4.7 */
+                DrainSatCurrent = 0.0;
+            else
+                DrainSatCurrent = BSIM4Adeff * BSIM4DjctTempSatCurDensity
+                    + BSIM4Pdeff * BSIM4DjctSidewallTempSatCurDensity
+                    + BSIM4weffCJ * BSIM4nf
+                    * BSIM4DjctGateSidewallTempSatCurDensity;
 
             if (DrainSatCurrent > 0.0) begin
                 case (BSIM4dioMod)
@@ -5471,7 +5471,7 @@ module bsim4va(d, g, s, b);
                 * BSIM4ndep / (ni * ni));
                 phieot = Vtm0eot * ln(BSIM4ndep / ni)
                 + BSIM4phin + 0.4;
-                tmp2 = BSIM4vfb + phieot;
+                tmp2 = here_BSIM4vfb + phieot;
                 vddeotl = BSIM4type * BSIM4vddeot;
                 T0 = BSIM4epsrgate * `EPS0;
                 if ((BSIM4ngate > 1.0e18) && (BSIM4ngate < 1.0e25)
@@ -5526,7 +5526,7 @@ module bsim4va(d, g, s, b);
                 Vth_NarrowW = toxel * phieot
                 / (BSIM4weffeot + BSIM4w0);
                 Lpe_Vb = sqrt(1.0 + BSIM4lpeb / BSIM4leffeot);
-                Vth = BSIM4type * BSIM4vth0 +
+                Vth = BSIM4type * here_BSIM4vth0 +
                 (BSIM4k1ox - BSIM4k1)*sqrt(phieot)*Lpe_Vb
                 - Delt_vth - T2 + BSIM4k3 * Vth_NarrowW + T1;
 
@@ -5553,7 +5553,7 @@ module bsim4va(d, g, s, b);
                 end
                 Vgsteff = Vgs_eff-Vth;
                 /* calculating Toxp */
-                T3 = BSIM4type * BSIM4vth0 - BSIM4vfb - phieot;
+                T3 = BSIM4type * here_BSIM4vth0 - here_BSIM4vfb - phieot;
                 T4 = T3 + T3;
                 T5 = 2.5 * T3;
 
@@ -6090,12 +6090,10 @@ module bsim4va(d, g, s, b);
                 if (BSIM4cgdo < 0.0)
                 begin
                     $strobe("Warning: (instance X*) cgdo = %g is negative. Set to zero.\n", BSIM4cgdo);
-                    BSIM4cgdo = 0.0;
                 end
                 if (BSIM4cgso < 0.0)
                 begin
                     $strobe("Warning: (instance X*) cgso = %g is negative. Set to zero.\n", BSIM4cgso);
-                    BSIM4cgso = 0.0;
                 end
 
                 if (BSIM4tnoia < 0.0)
@@ -6799,7 +6797,7 @@ module bsim4va(d, g, s, b);
 `endif
 
         /* Calculate n */
-        tmp1 = `EPSSI / Xdep;
+        tmp1 = epssubl / Xdep;
         BSIM4nstar = BSIM4vtm / `Charge_q * (BSIM4coxe + tmp1 + BSIM4cit);
         tmp2 = BSIM4nfactor * tmp1;
         tmp3 = BSIM4cdsc + BSIM4cdscb * Vbseff + BSIM4cdscd * Vds;
@@ -8481,7 +8479,7 @@ module bsim4va(d, g, s, b);
             end
 
 
-            T2 = Vgs_eff * Vaux;
+            T2 = Vgs * Vaux;
             T11 = BSIM4Aechvb;
             T3 = BSIM4aigc * BSIM4cigc - BSIM4bigc;
             T4 = BSIM4bigc * BSIM4cigc;
@@ -8587,7 +8585,7 @@ module bsim4va(d, g, s, b);
                 Vaux = T0 * ln(1.0 + ExpVxNVt);
             end
 
-            T2 = (Vgs_eff - Vbseff) * Vaux;
+            T2 = (Vgs - Vbs) * Vaux;
             T11 = 4.97232e-7 * BSIM4weff * BSIM4leff * BSIM4ToxRatio;
             T12 = -7.45669e11 * toxel;
             T3 = BSIM4aigbacc * BSIM4cigbacc - BSIM4bigbacc;
@@ -8617,7 +8615,7 @@ module bsim4va(d, g, s, b);
                 Vaux = T0 * ln(1.0 + ExpVxNVt);
             end
 
-            T2 = (Vgs_eff - Vbseff) * Vaux;
+            T2 = (Vgs - Vbs) * Vaux;
             T11 = T11 * (0.75610);
             T12 = T12 * (1.31724);
             T3 = BSIM4aigbinv * BSIM4cigbinv - BSIM4bigbinv;
@@ -8829,9 +8827,9 @@ module bsim4va(d, g, s, b);
                         dVaux_dVg = -dVaux_dVb * dVgs_eff_dVg;
                     end
 
-                    T2 = (Vgs_eff - Vbseff) * Vaux;
-                    dT2_dVg = dVgs_eff_dVg * Vaux + (Vgs_eff - Vbseff) * dVaux_dVg;
-                    dT2_dVb = -Vaux + (Vgs_eff - Vbseff) * dVaux_dVb;
+                    T2 = (Vgs - Vbs) * Vaux;
+                    dT2_dVg = Vaux + (Vgs - Vbs) * dVaux_dVg;
+                    dT2_dVb = -Vaux + (Vgs - Vbs) * dVaux_dVb;
 
                     T11 = 4.97232e-7 * BSIM4weff * BSIM4leff * BSIM4ToxRatio;
                     T12 = -7.45669e11 * toxel;
@@ -8880,10 +8878,10 @@ module bsim4va(d, g, s, b);
                         dVaux_dVg = dVaux_dVg * (  dVoxdepinv_dVg);
                     end
 
-                    T2 = (Vgs_eff - Vbseff) * Vaux;
-                    dT2_dVg = dVgs_eff_dVg * Vaux + (Vgs_eff - Vbseff) * dVaux_dVg;
-                    dT2_dVd = (Vgs_eff - Vbseff) * dVaux_dVd;
-                    dT2_dVb = -Vaux + (Vgs_eff - Vbseff) * dVaux_dVb;
+                    T2 = (Vgs - Vbs) * Vaux;
+                    dT2_dVg = Vaux + (Vgs - Vbs) * dVaux_dVg;
+                    dT2_dVd = (Vgs - Vbs) * dVaux_dVd;
+                    dT2_dVb = -Vaux + (Vgs - Vbs) * dVaux_dVb;
 
                     T11 = T11 * 0.75610;
                     T12 = T12 * 1.31724;
@@ -9281,7 +9279,8 @@ module bsim4va(d, g, s, b);
                 LINK = 1.0e-3 * BSIM4toxp;
                 V3 = BSIM4ldeb - Tcen - LINK;
                 V4 = sqrt(V3 * V3 + 4.0 * LINK * BSIM4ldeb);
-                Tcen = BSIM4ldeb - 0.5 * (V3 + V4);
+                // b4ld.c's 0.5 * (V3 + V4) without the two cancelling: Tcen may be e^30 of ldeb, and the slope was a rounding of that.
+                Tcen = BSIM4ldeb - 2.0 * LINK * BSIM4ldeb / (V4 - V3);
 
                 Ccen = epssubl / Tcen;
                 T2 = Cox / (Cox + Ccen);

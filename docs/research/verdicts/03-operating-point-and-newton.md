@@ -367,6 +367,15 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **What would improve it.** A sweep pays some 100 steps a point; settling from the last point keeps its charge and would do, but then the answer depends on the way.
 - **Evidence.** [DECISIONS C13](../../DECISIONS.md), `tests/late_rungs.zig`, `tests/frontend/root.zig`.
 
+### op-metastable Tell an operating point that time would not hold: OPEN
+
+- **What it is.** A latch halfway between its states solves the DC equations, and Newton finds it as readily as the others. Compare the sign of the determinant of `G` with that of `G + C / h` at a short `h`: a real mode that grows lies between them and turns it.
+- **Reasoning.** Both signs are products of pivots' signs, there once the matrix is factored. On a point that fails, settle in time from a small push.
+- **Seen.** `caravel_clocking_use` from the held climb: 18 ns still in ngspice's transient, then 31 nodes fell by up to 1.3 V. ngspice's own `.op` has no such test.
+- **What it assumes.** One such latch, or an odd number. Two alike cancel.
+- **What would kill it.** Healthy circuits whose sign turns, oscillators at rest aside, or pairs being the common case.
+- **Evidence.** [DECISIONS C14](../../DECISIONS.md).
+
 ### es-sweep-heads The first points of a sweep's pieces in order: TAKEN
 
 - **What it is.** The first point of every piece is solved in order, each from the one before, and the pieces start from those. Before, each started from zero, and those behind a switched trigger were solved again.

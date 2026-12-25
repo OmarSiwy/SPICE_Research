@@ -362,6 +362,7 @@ test "the old MOS levels' derivatives are their values' slopes with a body effec
     const short = [_]P{ .{ .name = "nsub", .value = 1e16 }, .{ .name = "nfs", .value = 1e11 }, .{ .name = "delta", .value = 1 }, .{ .name = "xj", .value = 3e-7 }, .{ .name = "vmax", .value = 1e5 } };
     const third = short ++ [_]P{ .{ .name = "theta", .value = 0.1 }, .{ .name = "eta", .value = 0.5 }, .{ .name = "kappa", .value = 0.3 } };
     var wrong: u32 = 0;
+    var left_out = false;
     for ([_]struct { []const u8, []const P }{
         .{ "mos1", &.{.{ .name = "lambda", .value = 0.05 }} },
         .{ "mos2", &(short ++ [_]P{ .{ .name = "ucrit", .value = 1e4 }, .{ .name = "uexp", .value = 0.1 }, .{ .name = "neff", .value = 2 } }) },
@@ -369,7 +370,10 @@ test "the old MOS levels' derivatives are their values' slopes with a body effec
         .{ "mos6", &.{ .{ .name = "gamma1", .value = 0.05 }, .{ .name = "sigma", .value = 0.05 }, .{ .name = "lambda0", .value = 0.05 }, .{ .name = "lambda1", .value = 0.01 } } },
         .{ "mos9", &third },
     }) |case| {
-        const kind = std.meta.stringToEnum(device.Kind, case[0]) orelse continue;
+        const kind = std.meta.stringToEnum(device.Kind, case[0]) orelse {
+            left_out = true;
+            continue;
+        };
         const said = try std.mem.concat(gpa, P, &.{ &every, case[1] });
         defer gpa.free(said);
         const card = try device.prepare(gpa, kind, said, &.{});
@@ -380,6 +384,7 @@ test "the old MOS levels' derivatives are their values' slopes with a body effec
         };
     }
     try testing.expectEqual(0, wrong);
+    if (left_out) return error.SkipZigTest;
 }
 
 test "a SOI transistor's slopes with both ends of its channel at one voltage are those a nanovolt beside" {
@@ -635,6 +640,7 @@ test "a MESFET or a HEMT has a node inside for each resistance its card gives, a
     const rd: device.Parameter = .{ .name = "rd", .value = 20 };
     const rs: device.Parameter = .{ .name = "rs", .value = 20 };
     const rg: device.Parameter = .{ .name = "rg", .value = 5 };
+    var left_out = false;
     for ([_]Case{
         .{ "mesa", &.{}, 0 },
         .{ "mesa", &.{ rd, rs }, 2 },
@@ -643,7 +649,10 @@ test "a MESFET or a HEMT has a node inside for each resistance its card gives, a
         .{ "hfet1", &.{ rd, rs }, 2 },
         .{ "hfet1", &.{ rd, rs, rg }, 3 },
     }) |case| {
-        const kind = std.meta.stringToEnum(device.Kind, case[0]) orelse continue; // built with other models
+        const kind = std.meta.stringToEnum(device.Kind, case[0]) orelse {
+            left_out = true; // built with other models
+            continue;
+        };
         const card = try device.prepare(testing.allocator, kind, case[1], &.{});
         defer testing.allocator.free(card);
         const record = device.layoutOf(kind);
@@ -654,6 +663,7 @@ test "a MESFET or a HEMT has a node inside for each resistance its card gives, a
         errdefer std.debug.print("{s} with {d} resistances\n", .{ case[0], case[1].len });
         try testing.expectEqual(case[2], inside);
     }
+    if (left_out) return error.SkipZigTest;
 }
 
 test "a card is refused through the library for a name, a fraction or a range the model does not take" {
