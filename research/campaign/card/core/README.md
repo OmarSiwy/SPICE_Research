@@ -367,3 +367,10 @@ The CPU has had this rule from the start (`held/root.zig`: a factor of its own m
 | Made on the card, a row at a time | Out: 10,000 rows of 128 to 32,768 entries hold 6.0 of the 7.3 million. Only the columns are short, at most 105 |
 | Made on the card, from the factor before | Open: every entry of the factor improved at once by the others' last values (Chow and Patel's sweeps), then each column inverted by itself. Priced at some 0.1 s on this card and 0.02 on an H100 for the host's 1.05. Its convergence is not known |
 
+**The renewal in the core: its line (24 December 2026, before its code).** The first inverses stay as they are, from the matrix at the start with each card's mean. A solve of over 20 applications that also costs more than the mean since the inverses were made, their making counted as 100 applications, drops them; the next round makes what it needs from the matrix at the last published point, each transistor by its own conductance. It goes in if:
+
+1. `digital_pll_use`, `caravel_clocking_use`, `logic_10k` and `sram_10k` keep their bytes, for none of their solves passes 20, and their time within 1.01;
+2. `layout_rw` takes the CPU's steps, reads the word it wrote, gives the same bytes twice, and takes at most 0.6 of four cores' time on the RTX 3070;
+3. a test holds a circuit that needs it to the host window's steps in at most 5/4 of its rounds, seen red without it;
+4. it costs at most 50 lines of `src/`.
+
