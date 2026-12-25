@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| decided: a decision is logged when it is sent | `tools/desk/decided.sh` writes the line and commits it; check.py refuses two lines on one subject, which the joined merges of the log had left fifteen times | `tools/desk/decided.sh` |
 | decided: no speed is told without the share of transistors that switch | for 10,000 transistors `logic_10k_awake` is the number, 7.4 times ngspice 47 on one core and 14.9 on four; beside it `logic_10k` 42 and 80 with 7% switching, SkyWater's as drawn 21 and 41 with 21%, `tran_chain_10k` 67 and 83 with under 1%. Of 1,477 published speeds 916 lack one of four marks: circuit, waveform looked at, alone, commit; branch `rival-records` | `docs/paper/numbers.tsv` there |
 | in: the gate's steps side by side | 15 min 23 s on its first merge, with models changed and the machine shared, where the same steps sum to 36 min and those of the night took 24 to 58; check, style and records first, `bench` and `hotpath` alone at the end; six planted failures each stopped it | `tools/desk/merge.sh` |
 | decided: GitHub's gate before an offer, changes of models on one branch, the build cache at 110 GB | 27 minutes there and none here; one edit of a `.va` compiles 10 to 17 minutes for everybody; at 80 GB the cache was emptied every 70 minutes and all began from nothing | `tools/desk/SHARED.md` |
