@@ -1,0 +1,164 @@
+# The share of a circuit's transistors with a terminal that moves by half the supply (switching.py), 25 December 2026: the coverage set's decks (.tran), the testbed's cases, and decks timed by two_decks.py. A dash: no transistor, or the run did not end.
+deck	switching	transistors	supply	points	end	on
+rc.tran	-	no transistor
+rlc.tran	-	no transistor
+colpitts.tran	1.000	2	5 V	2412 points	to 1e-06 s
+one_transistor.tran	1.000	1	1.2 V	120 points	to 1e-09 s
+load_switch.tran	1.000	1	24 V	2293 points	to 0.0002 s
+jfet_preamp.tran	0.000	2	18 V	2008 points	to 0.02 s
+buck_converter.tran	1.000	1	12 V	13618 points	to 0.002 s
+opamp_macromodel.tran	0.000	3	12 V	645 points	to 6e-05 s
+schmitecl.tran	0.000	4	5 V	127 points	to 5e-07 s
+active_filter.tran	1.000	6	1 V	2013 points	to 0.02 s
+pulse_train.tran	1.000	2	1.2 V	476 points	to 5.2e-08 s
+charge_pump.tran	-	no transistor
+mcnc_rca.tran	0.000	11	15 V	262 points	to 1.25e-07 s
+crystal_oscillator.tran	1.000	2	1.2 V	30012 points	to 6e-05 s
+gilbert_mixer.tran	0.000	6	3.3 V	4008 points	to 2e-07 s
+ladder_20.tran	-	no transistor
+linear_supply.tran	0.667	3	325 V	1067 points	to 0.1 s
+snap.tran	1.000	12	1.2 V	173 points	to 1e-09 s
+mosrect.tran	0.333	6	10 V	1011 points	to 1e-06 s
+chain_analog.tran	0.875	16	1.2 V	420 points	to 4e-08 s
+mcnc_latch.tran	0.143	14	5 V	255 points	to 7.5e-08 s
+sleeper.tran	1.000	16	1.2 V	547 points	to 5e-09 s
+gm6.tran	0.800	5	5 V	224 points	to 1e-07 s
+lc_vco.tran	1.000	3	1.2 V	2012 points	to 2e-08 s
+bandgap.tran	1.000	5	3.3 V	1017 points	to 5e-05 s
+pump.tran	1.000	1	5 V	681 points	to 1e-07 s
+latch.tran	1.000	12	1.2 V	414 points	to 4e-09 s
+crossing.tran	0.667	6	1.2 V	512 points	to 4e-09 s
+opamp_open.tran	0.286	7	1.2 V	420 points	to 4e-08 s
+opamp_loop.tran	0.000	7	1.2 V	420 points	to 4e-09 s
+ldo_load_step.tran	0.000	8	3.3 V	2020 points	to 0.0002 s
+nand.tran	1.000	25	3 V	1029 points	to 1e-07 s
+ring.tran	1.000	34	3 V	1036 points	to 1e-07 s
+opamp_two_stage.tran	0.000	8	1.2 V	2008 points	to 2e-06 s
+strongarm_offset.tran	1.000	11	1.2 V	334 points	to 1.6e-09 s
+cell_corners.tran	0.786	28	1.2 V	260 points	to 2.4e-09 s
+tran_chain_100.tran	0.360	100	1.2 V	232 points	to 2e-09 s
+g1310.tran	1.000	14	10 V	197 points	to 2e-07 s
+ring_100.tran	0.804	92	1.2 V	214 points	to 2e-09 s
+gm17.tran	0.321	56	5 V	85 points	to 1.6e-08 s
+hussamp.tran	0.000	16	5 V	118 points	to 1e-07 s
+todd3.tran	0.231	13	5 V	119 points	to 2e-08 s
+slowlatch.tran	0.714	14	5 V	553 points	to 5e-08 s
+sampler_100.tran	0.365	104	1.2 V	259 points	to 2e-09 s
+logic_100.tran	0.847	98	1.2 V	423 points	to 2e-09 s
+logic_100_m4.tran	0.847	98	1.2 V	423 points	to 2e-09 s
+sampler_100_t50.tran	0.365	104	1.2 V	127 points	to 2e-09 s
+logic_100_t50.tran	0.847	98	1.2 V	339 points	to 2e-09 s
+mesh_16.tran	1.000	32	1.2 V	120 points	to 1e-09 s
+mesh_16_stiff.tran	1.000	32	1.2 V	120 points	to 1e-09 s
+cram.tran	0.867	60	5 V	1126 points	to 8e-07 s
+sram_100.tran	0.565	92	1.2 V	141 points	to 1e-09 s
+toronto.tran	0.586	58	5 V	362 points	to 2e-06 s
+pll_with_loop.tran	0.929	113	1.2 V	21356 points	to 2e-06 s
+mcnc_opampal.tran	0.000	148	35 V	1011 points	to 0.001 s
+logic_100_rc.tran	0.847	98	1.2 V	423 points	to 2e-09 s
+adder_monte_carlo.tran	0.192	224	1.2 V	170 points	to 1.5e-09 s
+ab_opamp.tran	0.000	31	5 V	2008 points	to 0.0002 s
+v_ring_0v6.tran	0.110	228	0.6 V	832 points	to 8e-09 s
+ab_integ.tran	0.000	31	5 V	4050 points	to 0.4 s
+e1480.tran	0.357	28	10 V	132 points	to 2e-07 s
+mux8.tran	1.000	64	5 V	5283 points	to 3e-05 s
+crowd.tran	0.048	840	1.2 V	344 points	to 3e-09 s
+mesh_100.tran	0.875	128	1.2 V	120 points	to 1e-09 s
+tran_chain_1k.tran	0.036	1000	1.2 V	232 points	to 2e-09 s
+ring_1k.tran	0.685	972	1.2 V	214 points	to 2e-09 s
+filter_bank_1k.tran	0.000	700	1.2 V	1008 points	to 1e-07 s
+sampler_1k.tran	0.369	962	1.2 V	259 points	to 2e-09 s
+sampler_1k_t50.tran	0.369	962	1.2 V	127 points	to 2e-09 s
+logic_1k_psp.tran	-	failed
+logic_1k.tran	0.376	1046	1.2 V	423 points	to 2e-09 s
+logic_1k_ammeter.tran	0.376	1046	1.2 V	423 points	to 2e-09 s
+logic_1k_flipflop.tran	0.376	1046	1.2 V	423 points	to 2e-09 s
+logic_1k_resistive.tran	0.378	1046	1.2 V	423 points	to 2e-09 s
+logic_1k_t50.tran	0.376	1046	1.2 V	341 points	to 2e-09 s
+chain_1k_psp.tran	0.544	1000	1.2 V	234 points	to 2e-09 s
+ring_pss_1k.tran	0.212	1002	1.2 V	132 points	to 1.2e-08 s
+sram_1k.tran	0.391	1032	1.2 V	141 points	to 1e-09 s
+logic_1k_coil.tran	0.376	1046	1.2 V	423 points	to 2e-09 s
+pll_1k.tran	0.992	1073	1.2 V	3209 points	to 3e-07 s
+soi_ring.tran	0.116	1002	1.2 V	94 points	to 5e-09 s
+logic_1k_pwl.tran	0.352	1046	1.2 V	454 points	to 2e-09 s
+tran_post_200.tran	0.040	200	1.2 V	232 points	to 2e-09 s
+tran_post_200_shuffled.tran	0.040	200	1.2 V	232 points	to 2e-09 s
+ecl_chain_1k.tran	0.000	1002	5.2 V	397 points	to 1e-08 s
+logic_1k_rc.tran	0.374	1046	1.2 V	423 points	to 2e-09 s
+sqrt.tran	0.896	1188	5 V	9252 points	to 9e-07 s
+jge.tran	0.882	348	4.54 V	5403 points	to 2e-07 s
+pchip.tran	0.622	942	5 V	4169 points	to 2.4e-05 s
+sram.tran	0.871	1008	3.3 V	12094 points	to 6.5e-06 s
+clock_tree.tran	1.000	1020	1.2 V	538 points	to 5e-09 s
+bus_32.tran	1.000	128	1.2 V	365 points	to 2e-09 s
+add20.tran	0.858	958	3 V	422 points	to 1.6e-07 s
+mesh_600.tran	0.389	648	1.2 V	120 points	to 1e-09 s
+add32.tran	0.994	1984	5 V	8113 points	to 1e-06 s
+tran_chain_10k.tran	0.004	10000	1.2 V	232 points	to 2e-09 s
+logic_10k_awake.tran	0.750	10000	1.2 V	105 points	to 6e-10 s
+sampler_10k.tran	0.350	9620	1.2 V	129 points	to 1e-09 s
+ring_10k.tran	0.352	10044	1.2 V	114 points	to 1e-09 s
+logic_10k_asleep.tran	0.010	10444	1.2 V	72 points	to 3.6e-10 s
+logic_10k_mos1.tran	0.357	10444	1.2 V	115 points	to 3.6e-10 s
+logic_10k.tran	0.102	10444	1.2 V	106 points	to 3.6e-10 s
+digital_pll_use.tran	-	cancelled
+digital_pll.tran	0.073	4343	1.2 V	165 points	to 1e-09 s
+sram_10k.tran	0.189	10216	1.2 V	141 points	to 1e-09 s
+logic_10k_coil.tran	0.101	10444	1.2 V	106 points	to 3.6e-10 s
+caravel_clocking_use.tran	0.405	4624	1.2 V	1398 points	to 1.33e-08 s
+caravel_clocking.tran	0.082	4624	1.2 V	165 points	to 1e-09 s
+sense_amp_column.tran	0.007	12360	1.2 V	226 points	to 2e-09 s
+tran_post_2k.tran	0.004	2000	1.2 V	232 points	to 2e-09 s
+dac.tran	0.000	2635	10 V	134 points	to 2e-07 s
+logic_100_rc	0.847	98	1.2 V	423 points	to 2e-09 s
+logic_100_t50	0.847	98	1.2 V	339 points	to 2e-09 s
+logic_100	0.847	98	1.2 V	423 points	to 2e-09 s
+logic_10k	0.102	10444	1.2 V	106 points	to 3.6e-10 s
+logic_1k_rc	0.374	1046	1.2 V	423 points	to 2e-09 s
+logic_1k_t50	0.376	1046	1.2 V	341 points	to 2e-09 s
+logic_1k	0.376	1046	1.2 V	423 points	to 2e-09 s
+ring_100	0.804	92	1.2 V	214 points	to 2e-09 s
+ring_10k	0.352	10044	1.2 V	114 points	to 1e-09 s
+ring_1k	0.685	972	1.2 V	214 points	to 2e-09 s
+sram_100	0.565	92	1.2 V	141 points	to 1e-09 s
+sram_10k	0.189	10216	1.2 V	141 points	to 1e-09 s
+sram_1k	0.391	1032	1.2 V	141 points	to 1e-09 s
+sampler_100_t50	0.365	104	1.2 V	127 points	to 2e-09 s
+sampler_100	0.365	104	1.2 V	259 points	to 2e-09 s
+sampler_1k_t50	0.369	962	1.2 V	127 points	to 2e-09 s
+sampler_1k	0.369	962	1.2 V	259 points	to 2e-09 s
+mesh_100	0.875	128	1.2 V	120 points	to 1e-09 s
+mesh_600	0.389	648	1.2 V	120 points	to 1e-09 s
+tran_chain_100	0.360	100	1.2 V	232 points	to 2e-09 s
+tran_chain_10k	0.004	10000	1.2 V	232 points	to 2e-09 s
+tran_chain_1k	0.036	1000	1.2 V	232 points	to 2e-09 s
+tran_post_200_shuffled	0.040	200	1.2 V	232 points	to 2e-09 s
+tran_post_200	0.040	200	1.2 V	232 points	to 2e-09 s
+tran_post_2k	0.004	2000	1.2 V	232 points	to 2e-09 s
+chain_analog	0.875	16	1.2 V	420 points	to 4e-08 s
+opamp_loop	0.000	7	1.2 V	420 points	to 4e-09 s
+opamp_open	0.286	7	1.2 V	420 points	to 4e-08 s
+pulse_train	1.000	2	1.2 V	476 points	to 5.2e-08 s
+logic_10k_2ns	0.233	10444	1.2 V	423 points	to 2e-09 s
+sky_1k	0.685	1046	1.8 V	423 points	to 2e-09 s
+sky_10k	0.214	10444	1.8 V	106 points	to 3.6e-10 s
+drawn_1k	0.685	1046	1.8 V	423 points	to 2e-09 s
+drawn_10k	0.213	10444	1.8 V	106 points	to 3.6e-10 s
+drawn_10k_2ns	0.584	10444	1.8 V	423 points	to 2e-09 s
+layout_100k.tran	0.934	162890	1.2 V	79 points	to 3e-10 s
+chip2.tran	0.714	18816	5 V	3367 points	to 5e-06 s
+pc_frame.tran	0.198	14265	5 V	172 points	to 1e-07 s
+smult20.tran	0.831	11559	3 V	1638 points	to 4e-07 s
+ram2k.tran	0.403	13880	3 V	1545 points	to 6e-07 s
+mem_plus.tran	0.836	7454	3.3 V	348 points	to 2e-07 s
+voter.tran	0.990	4243	5 V	2971 points	to 5e-07 s
+digital_pll	0.191	4343	1.2 V	168 points	to 1e-09 s	ngspice, from its settled start
+caravel_clocking	0.155	4624	1.2 V	168 points	to 1e-09 s	ngspice, from its settled start
+digital_pll_use	0.290	4343	1.2 V	1017 points	to 1e-08 s	ngspice, from its settled start
+caravel_clocking_use	0.337	4624	1.2 V	1401 points	to 1.33e-08 s	ngspice, from its settled start
+asap7_500, chains of 125	1.000	1000	0.7 V	220 points	to 1e-09 s
+asap7_2000, chains of 125	1.000	4000	0.7 V	220 points	to 1e-09 s
+asap7_500, one chain	0.286	1000	0.7 V	220 points	to 1e-09 s
+asap7_2000, one chain	0.071	4000	0.7 V	220 points	to 1e-09 s
+hfet1_loaded	0.177	400	2 V	329 points	to 3e-09 s
