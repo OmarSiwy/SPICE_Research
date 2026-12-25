@@ -111,7 +111,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| found: coupled coils need nothing new in the core: each coil behind a wire that is its current, and beside it a source of `M / L` of the other's | ngspice's `K` on ngspice's own time points, within 4e-11 V of 0.7, `k` = 1 among them; 200 coils with 3,429 couplings 0.45 s for 0.33. Not a card of the reader yet | `research/frontend/coils-and-lines.md` |
+| in: `K`, coupled coils, with nothing new in the core: each coil behind a wire that is its current, and beside it a source of `M / L` of the other's | ngspice's `K` on ngspice's own time points, within 4e-11 V of 0.7, `k` = 1 among them; 200 coils with 3,429 couplings 0.26 s for 0.31 | NL24, `research/frontend/coils-and-lines.md` |
 | out: the same through the inverse of the group's inductances | as exact, but `k` = 1 has none, and it fills up: 1.35 s for 0.22 at 100 coils | the same page |
 | in: Monte Carlo, `.mc`, every number a hash of what it is for | both kits' mismatch and process within the samples' errors of ngspice's own loop, SkyWater's process n 3.11 mV for 3.12; any run by itself, on any threads | NL23, `research/frontend/monte-carlo.md` |
 | fault of ngspice: a `.param` with a random function is drawn at every use | two equal SkyWater transistors on a chip uncorrelated by process | NL23 |

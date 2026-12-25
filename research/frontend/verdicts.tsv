@@ -38,8 +38,8 @@ pass	ac/floating_ac_source.sp
 pass	ac/hfet2_zero_vds_gds.sp	
 pass	ac/hicum2_collapsed_resistors.sp	
 refused	ac/inductor_coil_geometry.sp	'nt' of a model of type l is not built
-refused	ac/kinduc_k_exact.sp	the engine has no 'K' element
-refused	ac/kinduc_tempco.sp	the engine has no 'K' element
+failed	ac/kinduc_k_exact.sp	AC Analysis: NOT COMPLETE (cancelled), 0 points
+pass	ac/kinduc_tempco.sp	
 pass	ac/lane_tail_15.sp	
 pass	ac/lane_tail_16.sp	
 pass	ac/lane_tail_17.sp	
@@ -280,7 +280,7 @@ pass	hb/dc_offset.sp
 pass	hb/diode_clipper.sp	
 pass	hb/diode_rectifier_rc.sp	
 pass	hb/fast_rc.sp	
-refused	hb/kinduc_pair.sp	the engine has no 'K' element
+refused	hb/kinduc_pair.sp	'sweep' on this card is not read
 pass	hb/lc_oscillator.sp	
 pass	hb/negative_dc.sp	
 pass	hb/one_harmonic.sp	
@@ -787,7 +787,7 @@ pass	reference/bridge_op_10.sp
 pass	reference/bridge_op_100.sp	
 pass	reference/cmos_inverter_dc.sp	
 pass	reference/cmos_inverter_tran.sp	
-refused	reference/coupled_inductors_ac.sp	the engine has no 'K' element
+pass	reference/coupled_inductors_ac.sp	
 pass	reference/diode_charge_ac.sp	
 pass	reference/diode_high_injection.sp	
 pass	reference/diode_reverse_breakdown.sp	
@@ -969,7 +969,7 @@ wrong	tran/device_hfet_inverter.sp	Transient Analysis: v(3)[92] = 0.24764592, no
 pass	tran/device_ic_no_uic.sp	
 refused	tran/device_ic_uic.sp	an element's 'ic' under 'uic' is not built: give its nodes with .ic
 pass	tran/device_inductor.sp	
-refused	tran/device_kinduc.sp	the engine has no 'K' element
+pass	tran/device_kinduc.sp	
 refused	tran/device_lossy_tline.sp	the engine has no 'O' element
 pass	tran/device_mesa_oscillator.sp	
 unjudged	tran/device_mesa_oscillator_fast.sp	oscillation

@@ -1,6 +1,6 @@
 # Coupled coils and lines: the reader's half
 
-25 December 2026, before any code. The core's half is `research/lines/README.md`. What is measured here was measured with ngspice 47;
+25 December 2026, written before any code; `K` is built since (DECISIONS NL24). The core's half is `research/lines/README.md`. What is measured here was measured with ngspice 47;
 sizes in lines are estimates.
 
 **The short of it:** `K` and `U` need nothing of the core. `K` is written with parts it has, and gives ngspice's answer on ngspice's
@@ -60,7 +60,7 @@ nothing is inverted, so `k = 1` is exact and a coupling not given costs nothing.
 
 ### Measured against ngspice's K
 
-Written out by a script, run by today's program, not yet a card of the reader. A source of 10 MHz through 50 ohms, the second coil on
+Written out by a script before there was a card; the card gives the same, and 200 coils in 0.26 s, for all its couplings are one batch. A source of 10 MHz through 50 ohms, the second coil on
 100 ohms and 100 pF, 1 us, steps of 1 ns at most, `reltol=1e-6`; the largest difference anywhere:
 
 | | Points, ours and ngspice's | Apart |

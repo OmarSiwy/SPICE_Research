@@ -13,6 +13,7 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 |---|---|
 | no .model is called this | a typing mistake, or the `.lib` that defines it is missing |
 | the circuit has no node but ground | the only element stands on the first line, which is the title |
+| no coils are coupled so | a `K` above 1, or several that contradict each other |
 | no .subckt is called this | the same; or the call lists a parameter without its `=` |
 | this call names 4 nodes and its subcircuit 5 | a node forgotten on the `X` card |
 | no parameter is called 'x' | defined in another subcircuit, or misspelled |
@@ -26,7 +27,7 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 
 If the first element is missing, it stood on the first line, which is the title.
 
-`NOT COMPLETE` is not a refusal: the deck was read and the analysis gave up. Mostly no operating point was found. Look for a node that only capacitors or current sources hold, two voltage sources in parallel, or a feedback loop that needs a `.nodeset`.
+`NOT COMPLETE` is not a refusal: the deck was read and the analysis gave up. Mostly no operating point was found. Look for a node that only capacitors or current sources hold, two voltage sources in parallel, a voltage source straight across a coil (give the coil its resistance), or a feedback loop that needs a `.nodeset`.
 Where the engine would not run the analysis at all, the last line says why: `refused: its matrix is singular whatever its values` is, for one, two voltage sources across one node, whose currents nothing decides.
 
 ## Not built
@@ -35,7 +36,6 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 |---|---|
 | `E` or `G` with `table`, `poly`, `laplace` | `value=` ([elements](3-elements.md#b-and-values-that-follow-the-circuit)); Verilog-A models, built into the engine |
 | a value that follows a current or the time; a source's, an inductor's or a parameter's that follows a voltage | a B, an E, a G, an R or a C by voltages ([elements](3-elements.md#b-and-values-that-follow-the-circuit)) |
-| `K`, coupled coils | none |
 | `.dc` over a switch with `vh` | a slow ramp and `.tran` |
 | `T`, `O`, `U`, `P`, `Y`, lines | a ladder of L and C |
 | `sffm`, `am`, `trnoise` sources; `pwl` that repeats; `pulse` with a count | `pwl` |
@@ -70,6 +70,8 @@ Of several values on one `.param` card, `.param b=1 a=b * 2`, the second ends at
 
 - A resistor whose value names a voltage, only to multiply it with zero, has its thermal noise here. ngspice gives such a one none unless it says `noisy=1`. `noisy=0` takes it away in both.
 - `m=` on a call multiplies the `m=` of the elements inside. ngspice replaces it.
+- `m=2` on a call with coupled coils inside is two transformers side by side. ngspice halves the coils and keeps their mutual inductance, which gives twice the voltage.
+- Coupled coils that no real ones could be are refused. ngspice warns "not positive definite" and runs on, in one case to 1e62 V.
 - `.option scale` applies to a BSIM4 transistor's `sa`, `sb` and `sd` as to its other lengths. ngspice does so for cards of `version` 4.5 and below, and not above, where `sa=0.28` is then 28 centimetres.
 - Every BSIM4 card runs by the equations of version 4.8. On SkyWater's cards, which say 4.5, that is at most 0.4% of the current and 0.5% of the largest capacitance.
 - A level 2 transistor with `vmax` and without `nfs` carries nothing under its threshold. ngspice lets it carry up to 0.3 mA there. The deck's reader names such a card.
