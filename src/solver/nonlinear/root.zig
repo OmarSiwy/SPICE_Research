@@ -12,6 +12,7 @@
 //! - `pub const newton`: `Options`, `Verdict`, `State`, `accept`.
 //! - `pub const continuation`: `Rung`, `Record`, `Options`, `Ladder`: the ladder, per lane.
 //! - `pub const balance`: `Missing`, `missing`: whether an accepted point's currents balance.
+//! - `pub const undecided`: `find`: the cells of a point that stand between two states.
 //! - `pub const homotopy`: `Targets`, `Holds`, `load`: a rung's terms and the nodeset holds.
 //! - `pub const bypass`: P1 and P2, registered item 6: the selection of bit-equal bypass.
 //! - `pub const budget`: `ce-budget`, registered: when a transistor may keep its linear model.
@@ -23,6 +24,8 @@ pub const newton = @import("newton.zig");
 pub const continuation = @import("continuation.zig");
 /// Whether the currents of an accepted point balance (DECISIONS C12).
 pub const balance = @import("balance.zig");
+/// The cells of an operating point that stand between two states (DECISIONS C15).
+pub const undecided = @import("undecided.zig");
 /// The terms a rung and the nodesets load into one iteration's system.
 pub const homotopy = @import("homotopy.zig");
 /// P1 and P2, bypass at bit-equal keys: which elements to evaluate.
@@ -38,6 +41,7 @@ test {
     _ = newton;
     _ = continuation;
     _ = balance;
+    _ = undecided;
     _ = homotopy;
     _ = bypass;
     _ = budget;

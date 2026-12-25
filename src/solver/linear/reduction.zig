@@ -604,14 +604,14 @@ test "the reduced step is the whole system's, held nodes and branch currents inc
                 matrix[reduction.pattern.row_of[slot].index() * m + column] = plane[laneIndex(slot, lane, lanes)];
             };
             for (own, 0..) |*value, at| value.* = inner[laneIndex(at, lane, lanes)];
-            try dense_lu.solveDense(m, matrix, own);
+            _ = try dense_lu.solveDense(m, matrix, own);
             for (own, 0..) |value, at| inner[laneIndex(at, lane, lanes)] = value;
         }
         reduction.leave(plane, inner, step, &pool, .w2);
         for (0..lanes) |lane| {
             @memcpy(whole_matrix, dense[lane * n * n ..][0 .. n * n]);
             for (want, 0..) |*value, at| value.* = rhs[laneIndex(at, lane, lanes)];
-            try dense_lu.solveDense(n, whole_matrix, want);
+            _ = try dense_lu.solveDense(n, whole_matrix, want);
             for (want, 0..) |value, at| try testing.expectApproxEqAbs(value, step[laneIndex(at, lane, lanes)], 1e-12);
         }
     }

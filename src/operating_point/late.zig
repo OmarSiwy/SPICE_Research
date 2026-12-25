@@ -106,7 +106,9 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
     assert(!batch.state.running());
     const lanes = batch.lane_count;
     if (std.mem.allEqual(newton.Verdict, batch.state.verdicts, .converged)) return;
-    const nodes = if (batch.anchors.len > 0) &.{} else try adrift.of(gpa, context.circuit);
+    const nodes = for (batch.anchors.items) |anchor| {
+        if (!anchor.isHeld()) break &.{};
+    } else try adrift.of(gpa, context.circuit);
     defer gpa.free(nodes);
     for (0..lanes) |lane| {
         if (batch.state.verdicts[lane] == .converged) continue;
@@ -116,6 +118,10 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         inline for (.{ .{ alone.volts, batch.volts }, .{ alone.stage.fields, batch.stage.fields } }) |pair| {
             for (pair[0], 0..) |*value, entry| value.* = pair[1][laneIndex(entry, lane, lanes)];
         }
+        for (batch.anchors.items) |anchor| if (anchor.isHeld() and anchor.lane == lane) {
+            try alone.anchors.append(gpa, .{ .node = anchor.node, .volts = anchor.volts, .siemens = anchor.siemens });
+        };
+        const holds = alone.anchors.items.len > 0;
         alone.ladder.copyLane(0, &batch.ladder, lane);
         alone.state.verdicts[0] = .failed;
         @memset(alone.x, 0);
@@ -139,7 +145,9 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
                 try alone.iterate(gpa, if (asked != 0) stepped else context);
             }
         }
-        if (alone.state.verdicts[0] != .converged and nodes.len > 0) {
+        if (alone.state.verdicts[0] == .converged or holds) {
+            // Nothing comes to rest in time around a node that is held (DECISIONS C16).
+        } else if (nodes.len > 0) {
             // From zero, so that the nodes without a DC path start without charge; where a gate's
             // charge is summed along the path the sources are raised, for the slow rise is that
             // path (DECISIONS C14). No solve of the resting circuit can confirm the point.
@@ -149,7 +157,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             var rests = try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x, nodes, raised);
             if (!rests) {
                 // The rest of the circuit climbs with them held at 0 V, and they are let go from there.
-                alone.anchors = nodes;
+                for (nodes) |node| try alone.anchors.append(gpa, .{ .node = node });
                 alone.stands = false;
                 @memset(alone.x, 0);
                 alone.state.restart(0, alone.ladder.coldStart(0));
@@ -162,7 +170,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             alone.state.verdicts[0] = if (rests) .converged else .failed;
             if (rests and !climbed) alone.ladder.acceptSettled(0);
             if (!rests) alone.ladder.records[0].converged_on = null;
-        } else if (alone.state.verdicts[0] != .converged) {
+        } else {
             // From the last share of the sources that was solved, or from zero.
             @memcpy(alone.x[0..alone.ladder.saved.len], alone.ladder.saved);
             if (try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x, &.{}, false)) {
@@ -170,6 +178,13 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
                 assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
                 while (alone.state.running()) try alone.iterate(gpa, context);
             }
+        }
+        if (alone.state.verdicts[0] == .converged) {
+            // No Newton step ended at a settled point: its matrix is assembled there.
+            assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
+            assembly.linearize(.iteration, context.circuit, context.layout, &alone.stage, alone.x, context.pool, context.width, context.site);
+            T.assemble(context.system, alone.stage, &alone.planes, alone.x[0..context.system.unknown_count], context.pool, context.width, context.site);
+            try alone.judge(gpa, context, 0);
         }
         alone.nameSmallPivots(context);
         batch.ladder.copyLane(lane, &alone.ladder, 0);

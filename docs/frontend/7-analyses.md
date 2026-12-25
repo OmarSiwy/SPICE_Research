@@ -35,6 +35,8 @@ If no operating point is found, tell the solver where you expect one:
 
 A nodeset only starts the search there. It cannot change the answer of a circuit that has one, but it chooses between the two of a latch.
 
+A latch has a third answer, halfway between its states, where any push makes it fall. ngspice gives it without a word; here a warning counts such cells and names a node of one, and a `.nodeset` or `.ic` chooses. A latch built of ideal sources by formula is not seen.
+
 ## .dc
 
 `.dc name start stop step`. The name may be
