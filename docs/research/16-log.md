@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: a VBIC transistor with four nodes heated itself | 27.6 mA for 18.7 at RTH of 300, complete and silent; ngspice heats one that names its temperature as a fifth node. Of nine models that can heat themselves no other parts from ngspice in silence; branch `vbic-cold` | M13, `tests/frontend/root.zig` |
 | fault: BSIM4 with the drain below the source took the ionised current from the drain and not the source | all 200 cards of gf180 and 6,341 of SkyWater's 6,482, up to 8.3% of the drain's current; no kit bench drives a transistor so | M14, lesson 35 |
 | in: formulas (`bsource`, three models) in the default build | a cold `zig build test` 219.2 and 218.8 s with them, 212.4 and 214.7 without; ten seconds more was the line | NL19 |
 | measured: FinFETs against ngspice 47 in the same quiet run, one core, two pairs | 1,000 transistors 4.34 s for 4.98 and 5.06; 4,000 transistors 17.9 s for 27.5 and 26.2 | M16 |

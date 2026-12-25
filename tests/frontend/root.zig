@@ -912,6 +912,46 @@ test "a resistance that a temperature takes away takes its node with it, at that
     try testing.expect(!std.mem.eql(f64, without.results[0].data, swept.results[0].data));
 }
 
+test "a VBIC transistor heats itself where it names its temperature, and stays cold and is told so where it does not" {
+    // Oracle: ngspice 47 on the same deck, `print` with ten digits; its manual's way to heat one is a fifth node (7.3.5.2). With four it
+    // ties the fifth to ground (`inp2q.c`). `t` is the rise over the circuit's temperature, and 300 ohms from it halve the resistance.
+    if (!@hasField(device.Kind, "vbic13_4t")) return error.SkipZigTest;
+    const deck =
+        \\heat
+        \\.model warm npn level=4 is=1e-16 ibei=1e-18 ibci=1e-17 rcx=8 rth=300 selft=1
+        \\.model said npn level=4 is=1e-16 ibei=1e-18 ibci=1e-17 rcx=8 rth=300
+        \\.model cold npn level=4 is=1e-16 ibei=1e-18 ibci=1e-17 rcx=8 rth=300 selft=0
+        \\q1 a b 0 0 t1 warm
+        \\q2 c b 0 0 t2 said
+        \\q3 d b 0 0 t3 cold
+        \\q4 e b 0 0 t4 warm
+        \\r4 t4 0 300
+        \\q5 f b 0 0 warm
+        \\q6 g b 0 warm area=2
+        \\va a 0 3
+        \\vc c 0 3
+        \\vd d 0 3
+        \\ve e 0 3
+        \\vf f 0 3
+        \\vg g 0 3
+        \\vb b 0 0.8
+        \\.op
+        \\
+    ;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = (try answerWith(arena.allocator(), &notes, deck)).results[0];
+    for ([_]struct { []const u8, f64 }{
+        .{ "i(va)", -3.124733542e-3 }, .{ "i(vc)", -3.124733542e-3 }, .{ "i(vd)", -2.707845478e-3 }, .{ "i(ve)", -2.894370913e-3 }, .{ "i(vf)", -2.707845478e-3 },
+        .{ "i(vg)", -5.415690956e-3 }, .{ "v(t1)", 2.8200029723 },     .{ "v(t2)", 2.8200029723 },     .{ "v(t4)", 1.3059408616 },
+    }) |wanted| try testing.expectApproxEqRel(wanted[1], try last(told, wanted[0]), 1e-5);
+    try testing.expectApproxEqAbs(0, try last(told, "v(t3)"), 1e-9);
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "names a fifth") != null);
+}
+
 test "a HICUM transistor names its three nodes or four, and its temperature is its own" {
     // Oracle: VACASK with openvaf-r's build of the same HICUM/L2 3.2.0, the temperature's node at ground: the gain of a
     // stage with 1 kohm. ngspice 47 has release 2.4.0. With self-heating the gain is another.

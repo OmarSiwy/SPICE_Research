@@ -22,6 +22,7 @@ const core = @import("core");
 const engine = @import("device");
 const elaborate = @import("elaborate.zig");
 const extents_of = @import("extent.zig");
+const models = @import("models.zig");
 const names = @import("names.zig");
 const outlines = @import("outline.zig");
 const templates = @import("template.zig");
@@ -298,12 +299,12 @@ const Placer = struct {
                 continue;
             }
             // A card's nodes past the terminals of its model are ground; a terminal past those of its card is a temperature,
-            // ground too where the card does not heat itself.
+            // ground too where the card does not heat itself, or not without a name for it.
             const count = extents_of.terminalsOf(placer.elaborator, placed);
             var terminals: [5]NodeId = undefined;
             const written = @min(count, templates.references(letter));
             for (terminals[0..written], 0..) |*terminal, node| terminal.* = nodes.of(@intCast(at + node));
-            if (count > written) terminals[written] = if (placer.cards[placed.card].grounded >> @intCast(written) & 1 == 1) core.circuit.ground else try placer.own(place);
+            if (count > written) terminals[written] = if (placer.cards[placed.card].grounded >> @intCast(written) & 1 == 1 or models.isTied(@tagName(placer.elaborator.cards.rows.items[placed.card].model.kind.?))) core.circuit.ground else try placer.own(place);
             if (letter == 's') try placer.putSwitch(placed, terminals[0..2].*, terminals[2..4].*, place) else try placer.device(placed, terminals[0..count], place, letter == 'e');
         }
     }

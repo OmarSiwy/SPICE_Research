@@ -19,6 +19,7 @@
 //! - `pub fn inUnits(name: []const u8, version: f64, parameters: []device.Parameter) void`
 //! - `pub fn isShaped(name: []const u8) bool`
 //! - `pub fn isWarm(model: []const u8) bool`
+//! - `pub fn isTied(model: []const u8) bool`
 
 const std = @import("std");
 const device = @import("device");
@@ -93,7 +94,6 @@ const synonyms = [_][2][]const u8{
 const missing = [_][2][]const u8{
     .{ "diode", "rsw ttt1 ttt2 vp" },
     .{ "gummel_poon", "ibc ibe rco" },
-    .{ "vbic13_4t", "selft" },
     .{ "hfet1", "delf fgds kappa rf ri" },
     .{ "mos6", "nvth" },
     .{ "vdmos", "vp" },
@@ -104,9 +104,15 @@ const missing = [_][2][]const u8{
 };
 
 /// Whether the last terminal of `model` is its temperature, which an element need not name: a node of its own then,
-/// held at the circuit's temperature by a card without self-heating.
+/// held at the circuit's temperature by a card without self-heating, or by everyone where the model `isTied`.
 pub fn isWarm(model: []const u8) bool {
-    return std.mem.eql(u8, model, "bsimcmg") or std.mem.eql(u8, model, "hicumL2_va");
+    return std.mem.eql(u8, model, "bsimcmg") or std.mem.eql(u8, model, "hicumL2_va") or isTied(model);
+}
+
+/// Whether an element of `model` that does not name its temperature stays cold: ngspice ties the node to ground
+/// (`inp2q.c`), and only HICUM's set-up makes one of its own then.
+pub fn isTied(model: []const u8) bool {
+    return std.mem.eql(u8, model, "vbic13_4t");
 }
 
 /// The type `word`, in any case, names; null for one no card here takes.

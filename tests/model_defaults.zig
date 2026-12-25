@@ -72,7 +72,7 @@ fn build(gpa: Allocator, card: Card, kind: device.Kind, by_kernel: bool) !Circui
     b.voltageSource(second, ground, 0);
     const batch = try device.productionCard(&b, kind, prepared, copies);
     for (card.points, 0..) |point, copy| {
-        var ends: [4]NodeId = undefined;
+        var ends: [5]NodeId = @splat(ground); // past the element's own a temperature, where the model has a terminal for it
         for (point.volts, ends[0..terminals], 0..) |volts, *end, terminal| {
             var label: [8]u8 = undefined;
             end.* = b.node(try std.fmt.bufPrint(&label, "n{d}_{d}", .{ copy, terminal }));
@@ -82,7 +82,7 @@ fn build(gpa: Allocator, card: Card, kind: device.Kind, by_kernel: bool) !Circui
                 else => ground,
             }, volts);
         }
-        try batch.instance(&b, ends[0..terminals], &.{});
+        try batch.instance(&b, ends[0..device.layoutOf(kind).terminal_count], &.{});
     }
     return b.finish();
 }
