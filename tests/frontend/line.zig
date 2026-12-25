@@ -152,7 +152,7 @@ test "every analysis the guide names has the line, and the others name it" {
     try testing.expectApproxEqAbs(-@sqrt(0.5), ports.data[through + 1], 1e-9);
     try testing.expectApproxEqAbs(0, ports.data[2 * try columnOf(ports, "s_1_1")], 1e-9);
     try testing.expectEqual(0, notes.rows.items.len);
-    for ([_][]const u8{ ".hb v(b) 100meg\n", ".tran 0.1n 5n\n.trannoise v(b) time=1n\n" }) |card| {
+    for ([_][]const u8{ ".hb v(b) 1meg\n", ".tran 0.1n 5n\n.trannoise v(b) time=1n\n" }) |card| {
         errdefer std.debug.print("{s}\n", .{card});
         var others: frontend.Notes = .init(testing.allocator);
         defer others.deinit();
