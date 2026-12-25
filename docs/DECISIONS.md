@@ -4796,6 +4796,11 @@ of the median of three runs in at least 9 of 10. `kinds` is reported beside it, 
 4. The ordinary calibration at most 40 s on four cores (33 today). `size=full` ends within 5 minutes, or goes.
 5. `circuit-spice` says before a run told to last over 2 s how long it will take, at no more than 1% of that run, and nothing is measured on a short one.
 6. At most 90 code lines more in `src/` and `tools/`, tests aside.
+*Amended before any unseen deck was told a time, 24 December 2026.* `circuit-core` reads 3 of the 40 unseen decks (`research/forecast/unseen.txt`), so
+they are judged through `circuit-spice` on their netlists, patched to say what it tells and what the spine takes (`judge.sh`), with every model built in and
+calibrated so. A run over 60 s is cut off, one that stops is not judged, and both are named. Three of the forty are near relatives of a circuit of `kinds`
+(`tran_post_200_shuffled`, `mesh_16_stiff`, `sampler_10k`); they stay. The assumed share is not touched after this, whatever the result: chains with one edge
+in them (1 to 2% awake) are known to be told 1.5 to 3 times too long. Where nothing is logged the range is told and no number in its middle.
 
 ## A session's memory between its runs (the plan's step 2)
 

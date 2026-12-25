@@ -65,7 +65,9 @@ pub fn print(answer: *const Answer, known: Known, writer: *std.Io.Writer) std.Io
     const seconds = best.seconds;
     var missing = best.unpriced();
     if (missing.count() == 0 and !answer.uncovered) {
-        try writer.print("About {f}\n  between {f} and {f}\n", .{ said(seconds.middle), said(seconds.low), said(seconds.high) });
+        // Until runs here are logged the middle rests on what other circuits did: it is no answer by itself.
+        if (paceOf(best) != null) try writer.print("About {f}\n  between", .{said(seconds.middle)}) else try writer.writeAll("Between");
+        try writer.print(" {f} and {f}\n", .{ said(seconds.low), said(seconds.high) });
     } else {
         // A sum with a part missing is no estimate: only its low end means something.
         try writer.print("At least {f}. NOT AN ESTIMATE:\n", .{said(seconds.low)});
@@ -145,6 +147,11 @@ fn said(seconds: f64) Duration {
     return .{ .seconds = seconds };
 }
 
+/// Where runs like `option`'s landed here; null until enough are logged.
+fn paceOf(option: *const Option) ?forecast.history.Pace {
+    return if (option.queries[0].forecast) |one| one.pace else null;
+}
+
 /// `CPU, 2 threads` or `card (cuda)`.
 fn printWhere(option: *const Option, writer: *std.Io.Writer) std.Io.Writer.Error!void {
     if (option.backend != .cpu) return writer.print("the card ({t})", .{option.backend});
@@ -167,9 +174,8 @@ fn reasonOf(answer: *const Answer, best: *const Option) []const u8 {
 /// What the prices rest on, and what a missing calibration costs.
 fn printBasis(best: *const Option, known: Known, writer: *std.Io.Writer) std.Io.Writer.Error!void {
     const basis = best.basis();
-    const paced = if (best.queries[0].forecast) |one| one.pace else null;
     try writer.print("  prices {s}\n", .{basis.text()});
-    if (paced) |pace| try writer.print("  and by where {d} runs landed here\n", .{pace.runs});
+    if (paceOf(best)) |pace| try writer.print("  and by where {d} runs landed here\n", .{pace.runs});
     if (!known.measuredHere()) {
         try writer.print("  NOT CALIBRATED: each price may be off {d:.0}x,\n  not {d:.1}x. Calibrate this machine first.\n", .{ forecast.Basis.borrowed.band(), forecast.Basis.measured.band() });
     }

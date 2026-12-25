@@ -260,9 +260,17 @@ test "the answer in words fits a phone and says what is missing, and the JSON pa
     try advise.print(&answer, elsewhere, &text.writer);
     var lines = std.mem.splitScalar(u8, text.written(), '\n');
     while (lines.next()) |line| try testing.expect(line.len <= 60);
-    for ([_][]const u8{ "between", "Runs on the CPU, 2 threads", "Next: the CPU, 1 thread", "NOT CALIBRATED", "no such run is logged", "Change it with" }) |words| {
+    for ([_][]const u8{ "Between", "Runs on the CPU, 2 threads", "Next: the CPU, 1 thread", "NOT CALIBRATED", "no such run is logged", "Change it with" }) |words| {
         try testing.expect(std.mem.find(u8, text.written(), words) != null);
     }
+    // Nothing is logged, so no one number is told; with three runs of the machine there is a middle.
+    try testing.expect(std.mem.find(u8, text.written(), "About") == null);
+    const record: forecast.history.Record = .{ .kind = .tran, .circuit = 1, .hardware = hardware.hash(), .threads = 1, .unknowns = 6, .devices = 4, .least = 10, .steps = 10, .iterations = 20, .priced_seconds = 1, .simulated_seconds = 1, .taken_seconds = 1, .told_seconds = .exactly(1) };
+    const logged: advise.Known = .{ .calibration = &calibration, .hardware = hardware, .log = &.{ record, record, record } };
+    const paced = try advise.ask(gpa, arena.allocator(), testing.io, session, logged);
+    text.clearRetainingCapacity();
+    try advise.print(&paced, logged, &text.writer);
+    try testing.expect(std.mem.startsWith(u8, text.written(), "About"));
     // Without a price for the devices there is no estimate, and the first words say so.
     var hollow = calibration;
     const priced = try arena.allocator().dupe(forecast.Row, calibration.stages.rows);
