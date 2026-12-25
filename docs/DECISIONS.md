@@ -1940,6 +1940,16 @@ A node behind such a transistor has no operating point: with that law `mem_plus`
 *At rest*, under 1e-10 V between drain and source, ngspice sets the current to 0 and not the conductance, which is the linear region's: it holds the node behind a pass gate, and ours is the same.
 *Upstream* has since mended level 2's partials (dfbbc64, 7 October 2026) towards the slopes of its current, which ours are; its currents are 47's.
 *Held* by nine more cards, n and p, of `tests/fixtures/ngspice_defaults.zon`, all red before, and by a pass gate at rest between two nodes, at 100 MHz to 1e-6.
+*Defaults by polarity* (the same day, from `solver`'s comparison of both sources, `research/models/defaults.py`; each run in ngspice 47 before it was believed). Mended: a power MOS without VTO or KP is 3 V and 20 for an n, -3 and 10 for a p (it was 0 and 1); a p-type HFET has a threshold, mobility, velocity
+and ideality of its own in level 5 (they were the n's); BSIM2's PB and PBSW are 0.1 V (0.8); VBIC's HRCF is 1 (0). *Met by no card* of the corpus, of either kit or of a coverage deck. *No faults:* D2 and ETA2 of both HFETs, for their layer is read only where a card gives both; their knee M, 3 for either polarity, where the source's 1.0 is the number of devices of the same name.
+*A leak of the file's own:* BSIM1, BSIM2 and VBIC had 1e-12 S beside their junctions whatever GMIN was, as `mos6` had, and BSIM2 and HFET2 as much from drain to source, which ngspice has in neither. One test holds it for every model with a card in the fixture: its current grows with the circuit's GMIN.
+*BSIM1's charges* (`b1eval.c`) have four regions; the file had saturation's alone, in accumulation, under the threshold and in the triode region too, the forward formula for a junction in reverse, and its leak once where ngspice has it twice: 33 of its card's 72 rows off.
+*MESA's units:* a card gives PHIB and PHIB1 in electron-volts and four temperatures in Celsius, and `mesamparam.c` converts them; the file took joules and kelvin, so any card that named its barrier had no gate current.
+*The MESFETs and HFETs by random cards*, 400 each: `mes` 0 off, `hfet2` 1 (at 113 degrees the card's own KMU takes its mobility under 0, with which ngspice goes on), `hfet1` 0 and `mesa` 2, those where AG feeds the gate's current back into the drain's and a series resistance leaves two operating points. Not judged, for ngspice is off there: a reversed HFET1, which gets the gate voltage of the wrong end (`hfetload.c`, at its head too);
+the second analysis of a p-type HFET1 with a threshold, which `hfettemp.c:52` turns round in place each time; MESA with the gate over its pinch-off voltage, where the capacitance is divided by 0.
+*BSIM2's conductance* is cut at 0 in ngspice where the current of its own card falls with the drain (3.5193e-4 A at 1.00 V, 3.5190e-4 at 1.05); ours is the slope.
+*Not followed:* VBIC's nominal temperature, 27 in ngspice whatever `.options tnom` says, against its manual; BSIM2's AF, which `b2set.c` forgets, so that it is 0 there, against BSIM1 and the manual.
+*Held* by six more cards, n and p, of `tests/fixtures/ngspice_defaults.zon`, each red before in one polarity at least (the bare n-type HFET1 was right).
 *Not mended, for ngspice is the one that is off:* `noise/device_vbic_noise_scale` and `noise/device_bsim4_noise`. The densities agree to 1e-5; the
 totals differ by the rule between two points. With 1,000 a decade both programs meet at our number: input total 1.2522e-4, ours at 25 a decade
 1.2523, ngspice's 1.2926, for it takes the last point's gain for both ends; BSIM4's output at 3 a decade 0.18% off here, 0.58% there.
@@ -1947,16 +1957,18 @@ totals differ by the rule between two points. With 1,000 a decade both programs 
 sidewall's by its own `ikp`, which the file did not have: seven diodes of GlobalFoundries' kit up to 95% off, complete and silent. So `dioload.c`, `diotemp.c` and `diosetup.c` were read whole beside it, and random cards by
 the thousand, over 53 parameters of the model and 7 of the instance, held against ngspice at rest and at 1 MHz at 15 biases (`research/models/diode_cards.py`). Four more faults: no recombination in reverse,
 where it can be all of the leakage; a sidewall without `ns` broke down with the bottom, which in ngspice it does not; a level-3 plate without its oxide had 1 um where ngspice's default, 1e4 taken as metres, leaves none;
-and a resistance under a nano-ohm was raised to one, which SkyWater's diodes have (`res_generic_nd` 9.8e-1 off, a third of the current at 1.8 V). *Now* 8 of 4,000 fresh cards are off by more than 2e-4: one at the threshold of the
-breakdown's fixed point, which magnifies the last digits, the others where ngspice's own current is the last bit of the voltage across its resistance. Both kits' diodes are ngspice's to 1e-7.
-*Where ngspice's two versions part.* 47 is the oracle, left only where upstream has mended a fault of its own or the manual says otherwise. The diode has three such places, and the head is followed in all three:
+and a resistance under a nano-ohm was raised to one, which SkyWater's diodes have (`res_generic_nd` 9.8e-1 off, a third of the current at 1.8 V). *Now* 5 of 4,000 fresh cards are off by more than 2e-4, traced one by one: four where ngspice's own current is the last bit of the voltage across micro-ohms, and equal to every digit without them. The fifth was a fault: the breakdown voltage is
+solved to the run's `reltol` in ngspice, and no deck's tolerance reached a model here (`$reltol` in `src/vera/card.zig`), so that under a tight one the current was 0.9% off, where 1e-3 is right for both. Both kits' diodes are ngspice's to 1e-7.
+*When ngspice 47 is left.* It is the oracle, but for three kinds of place: where upstream has mended it, where its manual says otherwise, and where its result breaks what the device is (off carries nothing; a passive element gives no power; the currents of the terminals sum to zero).
+Then the reader says so where a card meets it, and a deck shows what it costs. The third kind needs the lead's word each time; so far it is one, level 2 under its threshold with VMAX and no NFS (below).
+*Where ngspice's two versions part.* The diode has three such places, and the head is followed in all three:
 recombination in reverse (`a69b65c`, 26 October 2026: 47 took it "only at the fixed voltage", "without the voltage dependence of the generation factor"): a depletion layer grows with the reverse voltage and generates with its volume, so the physics is with the head;
 `m` at level 3 with `w` and `l` (`8533ad9`, 24 August 2026, under its faults: "currents scaled with m^2"): the manual has `AREAeff = AREA m` (7.2.2), once, and so have two diodes side by side;
 the breakdown current with an area at level 1 (`e828574`, 23 October 2026, "consistent with level 3"): the manual has `IBVeff = IBV AREAeff`, and a junction twice as large carries twice the current at the same field. This one followed 47 for a day.
 The reader names every card one of them moves (`Model.unlikeRelease`), once a model.
 *Not here, refused by name:* `rsw`, `ttt1`, `ttt2`, `vp`. A card without the new terms keeps its bytes, the order of its operations included: the five kernels are made of the same lines. A card with a knee, an `isr` or a `jsw` has no kernel, before as now, and takes some 13% more an iteration (`charge_pump` with them, one core, in a disturbed batch).
 *Excess phase* (PTF) was in no deck; its card stands with the substrate off ground, without VAF: ngspice's AC does not delay what the base-collector voltage does to the current, its transient does, as the model.
-*Held* by `tests/model_defaults.zig`: 65 cards at 3 to 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
+*Held* by `tests/model_defaults.zig`: 84 cards at 3 to 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
 ngspice (of MOS3 at 1 MHz the charges alone: `mos3load.c` leaves the slope of vdsat out), by a VBIC deck in `tests/device_noise.zig`, and by the corpus of netlists. Both skip a model that is not in the build, so `-Dmodels=all`
 runs them whole. ngspice is not always right: 45.2 and 47 multiply a bipolar's base-collector current by the area twice,
 so bipolars with an area are judged by its head (5314f238).
@@ -2019,7 +2031,8 @@ Found by random cards of `steps` that stand at both directions of the channel. T
 
 SkyWater's now agree to 1e-8. Three of GlobalFoundries' stay 4e-4 to 7e-4 away in either direction: their cards say `version=4.5`, and ngspice runs that version's own code; from 4.6 on it draws what this file draws, to ten digits.
 *Held* by `sky130_reversed`, `sky130_reversed_drawn`, `sky130_5v_reversed`, `gf180_3v_reversed`, `gf180_6v_reversed` and `bsim4_tunnel_reversed_bare` of `tests/fixtures/ngspice_defaults.zon`: n and p, four currents at rest and at 1 MHz driven at the gate and at the drain, their sum at
-rest nothing, each by the model and by the kernel that takes the card; SkyWater's plain and drawn ones have one.
+rest nothing, each by the model and by the kernel that takes the card; SkyWater's plain and drawn ones have one. ngspice judges them by its 4.8 code, whatever version the kit's card asks for. GlobalFoundries' cards set `vtl`: the drain's conductance is held to
+1e-3 there, since ngspice's lies up to 8e-4 from the slope of its own current (5e-4 at 3 V with the body half a volt further down, where ours is that slope to eight digits).
 *Of our published comparisons* only decks with SkyWater's cards can have met it: they are being compared before and after. The bench's cards have no `alpha0`, so `sram_10k`, `logic_10k`, `layout_100k`, the layouts of `caravel_clocking`, `digital_pll` and RAM128 and the other 80 decks draw what they drew.
 
 ## The model library (production models precompiled)

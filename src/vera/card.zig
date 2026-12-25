@@ -29,9 +29,10 @@ const tables = @import("tables.zig");
 
 /// What the simulator tells a device, by Verilog-A's names for it, and VerA's
 /// fields for them: the device's temperature in kelvin, the one the models
-/// were measured at in degrees Celsius, and `gmin` in siemens. `setGmin` stays
-/// beside its name for the ladder, which steps the `gmin` of finished cards.
-const simulator = .{ .{ "$temperature", "temperature__" }, .{ "$tnom", "nom_temp__" }, .{ "$gmin", "gmin__" } };
+/// were measured at in degrees Celsius, `gmin` in siemens, and the relative
+/// tolerance, to which a diode's file solves for its breakdown voltage. `setGmin`
+/// stays beside its name for the ladder, which steps the `gmin` of finished cards.
+const simulator = .{ .{ "$temperature", "temperature__" }, .{ "$tnom", "nom_temp__" }, .{ "$gmin", "gmin__" }, .{ "$reltol", "reltol__" } };
 
 /// The card entries of device `V`. A card is `Tables(V).word_count` words
 /// holding VerA's `Model`.
