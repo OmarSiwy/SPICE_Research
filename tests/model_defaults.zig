@@ -94,8 +94,10 @@ fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: [
         var largest: f64 = 0;
         var worst: f64 = 0;
         for (theirs, ours, 0..) |a, b, index| {
-            // ngspice's slopes of level 3 are not its current's own (`mos3load.c` holds vdsat still): its charges alone are compared.
-            if (parts == 2 and index % 2 == 0 and std.mem.eql(u8, card.model, "mos3")) continue;
+            // ngspice's slopes of levels 3 and 9, and of 2 under VMAX, are not their current's own (`mos3load.c` holds vdsat still, `mos2load.c`
+            // moves it by another equation than it solves): their charges alone are compared.
+            const slopeless = std.mem.eql(u8, card.model, "mos3") or std.mem.eql(u8, card.model, "mos9") or std.mem.startsWith(u8, card.name, "mos2_vmax");
+            if (parts == 2 and index % 2 == 0 and slopeless) continue;
             largest = @max(largest, @abs(a));
             worst = @max(worst, @abs(a - b));
         }
@@ -154,6 +156,53 @@ test "a card that leaves things out draws what it draws in ngspice, at rest and 
     }
     if (compared == 0) return error.SkipZigTest;
     try testing.expectEqual(0, failures);
+}
+
+test "a node held by the channel of a pass gate alone stands where ngspice has it, at rest and in small signal" {
+    // Oracle: ngspice 47 on the same circuit, two cards of level 2 with VMAX, the second also with its gate 0.4 V over the source: the
+    // current is 0 there and the conductance is not (`mos2load.c:910`). 1 pF at each far end, 100 MHz.
+    const kind = std.meta.stringToEnum(device.Kind, "mos2") orelse return error.SkipZigTest;
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 6, .name_bytes = 6, .voltage_sources = 3, .capacitors = 3, .batches = 3 });
+    errdefer b.deinit();
+    const near, const high, const low = .{ b.node("a"), b.node("g"), b.node("l") };
+    b.voltageSource(near, ground, 2);
+    b.voltageSource(high, ground, 5);
+    b.voltageSource(low, ground, 2.4);
+    for ([_][]const u8{ "mos2_rest_nmos", "mos2_rest_states_nmos", "mos2_rest_states_nmos" }, [_]NodeId{ high, high, low }, [_][]const u8{ "b", "c", "d" }) |name, gate, label| {
+        const card = for (fixture.cards) |card| {
+            if (std.mem.eql(u8, card.name, name)) break card;
+        } else unreachable;
+        const overlap: f64 = if (std.mem.eql(u8, label, "b")) 3.54e-10 else 2.89e-10;
+        const prepared = try device.prepare(gpa, kind, card.parameters, &.{ .{ .name = "cgdo", .value = overlap }, .{ .name = "cgso", .value = overlap } });
+        defer gpa.free(prepared);
+        const far = b.node(label);
+        const batch = try device.productionCard(&b, kind, prepared, 1);
+        try batch.instance(&b, &.{ near, gate, far, ground }, &.{});
+        b.capacitor(far, ground, 1e-12);
+    }
+    var circuit = try b.finish();
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 2);
+    defer ledger.deinit(gpa);
+    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+        .circuit = &circuit,
+        .queries = &.{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("ac"), .params = 0 } },
+        .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = .{ .scale = .linear, .points = 1, .start = 1e8, .stop = 1e8 } }} },
+        .accuracy = solved,
+        .machine = &machine,
+    });
+    for (report.statuses) |status| try testing.expectEqual(sched.Status.complete, status);
+    const wanted = [_][2]f64{ .{ 3.453218569089e-01, -4.75473102046e-01 }, .{ 9.409330578460e-01, -2.35749948081e-01 }, .{ 6.485791081113e-01, -4.77414125517e-01 } };
+    for (wanted, [_][]const u8{ "v(b)", "v(c)", "v(d)" }) |volts, name| {
+        try testing.expectApproxEqAbs(2, report.results[0].data[columnOf(report.results[0], name)], 1e-7);
+        const at = 2 * columnOf(report.results[1], name);
+        for (volts, report.results[1].data[at..][0..2]) |theirs, ours| try testing.expectApproxEqAbs(theirs, ours, 1e-6);
+    }
 }
 
 test "a bipolar's gain is the slope of its own curve, where its base resistance moves with its current" {
