@@ -4290,6 +4290,7 @@ An ammeter is a source of 0 V in the drain of a transistor. Its current has no d
 symmetric: pivots left the plan at step after step, and the sequence they settled on filled five times over. Now the ordering sees the symmetric pattern, the node's row its own again, and the
 pair is put into the order behind it (`sparse_lu/pairs.zig`): the node with the source's row, then the current with the node's, both pivots 1. Which of the two nodes goes first decides
 whether `pivrel` keeps the plan; sources that share nodes are a tree and each node but the last leaves with one.
+Which node that is comes from the search that finds the zero-free diagonal, asked in the order's own sequence (`transversal.augment`); the first form had a walk of its own, 257 lines for 205, with the same plans to 0.3% of the instructions.
 *Measured*, one core, alone, 15 turns, each deck beside itself without ammeters, which run against itself reads 1.000 to 1.003 (`research/kernels/logs/ammeters.txt`): 1,000 transistors of logic, an ammeter in the drain of every p.
 
 | | before | paired | the source taken out |
