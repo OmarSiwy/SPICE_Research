@@ -134,6 +134,10 @@ fn worstRow(room: []f64, context: anytype, point: anytype, lane: usize, resting:
         for (conductances[first..][0..blocked.instance_count], own..) |*conductance, cell| conductance.* = point.cells[laneIndex(cell, lane, lanes)];
     };
 
+    // What holds a node gives it whatever current it needs.
+    if (@hasField(@TypeOf(point), "anchors")) for (point.anchors) |anchor| if (anchor.lane == lane and anchor.isHeld()) {
+        met[anchor.node.index()] = std.math.inf(f64);
+    };
     const accuracy = context.accuracy;
     var found: ?Missing = null;
     var worst: f64 = if (@hasField(@TypeOf(point), "strict")) 1 else 1 / @sqrt(accuracy.reltol);

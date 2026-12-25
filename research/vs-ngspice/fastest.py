@@ -260,6 +260,7 @@ def measure(name, cores, builds, runs, slow):
     record["core"] = {}
     for variant in CORES:
         ours = last[f"core {variant} {cores[0]}"]
+        c.refuse_still(name, theirs["rows"], ours["rows"])
         record["core"][variant] = {"steps": ours["steps"], "plan": ours["plan"], "evaluations": ours["evaluations"], "error": errors(circuit, ours["rows"]),
                                    "same_bits": all(last[f"core {variant} {n}"]["rows"] == ours["rows"] for n in cores),
                                    "apart": apart(circuit, ours["rows"], theirs["rows"])}

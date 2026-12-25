@@ -343,7 +343,7 @@ fn newtonStep(comptime T: type, pass: Pass(T), graph: *const Graph, scratch: *Sc
             }
             step[i] = sum + pulledSum(system.currents.iteration, row, cells, lane, lanes);
         }
-        solver.linear.dense_lu.solveDense(s, jacobian, step) catch continue;
+        _ = solver.linear.dense_lu.solveDense(s, jacobian, step) catch continue;
         var settled = true;
         for (unknowns, step) |unknown, change| {
             const at = laneIndex(unknown, lane, lanes);
