@@ -68,6 +68,15 @@ CARDS = {
     "bsim4_mulu0": ("bsim4va", "m", ("nmos", "pmos"), "saref=1e-6 sbref=1e-6 ku0=-3e-8 wpemod=1 ku0we=2e-3 scref=1e-6", "w=1e-6 l=1e-7 sa=3e-7 sb=3e-7 sca=20 scb=0.02 scc=0.002 mulu0=0.8", SHORT, "head"),
     # The physical oxide alone: the electrical one follows from it, and the fringe capacitance from that.
     "bsim4_oxide_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 toxp=1.5e-9 dtox=3e-10", "w=1e-6 l=1e-7", SHORT, ""),
+    # What a bare card leaves out, each where the default was another than `b4set.c`'s: the widths' terms beside others of their kind that are given;
+    # tunnelling to the body; a metal gate; two models of the mobility; a device without a size.
+    "bsim4_widths": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 binunit=2 wlpe0=-3.6e-14 plpe0=2e-21", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_width_of_length": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 lw=3e-15", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_body_tunnel": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 toxe=1.8e-9 igbmod=1", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_metal_gate": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mtrlmod=1 eot=1.2e-9 nsub=1e17", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_mobility_5": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=5", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_mobility_6": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=6", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_sizeless": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2", "", MOS, ""),
     "bsim4_gate": ("bsim4va", "m", ("nmos", "pmos"), "rgatemod=2 rshg=5", "w=1e-6 l=1e-7", SHORT, ""),
     "sky130_rf": ("bsim4va", "m", ("nmos", "pmos"), "sky130_rf_01v8_tt.sp", "w=1.65e-6 l=1.5e-7 nrd=0 nrs=0", SHORT, ""),
 }
