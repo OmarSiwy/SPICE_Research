@@ -305,6 +305,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: a constant power inside a source's formula had the parameter's rule | `v='pwr(-2,3)*v(c)'` gave 8 for ngspice's -8; every function of 219 forms asked in both of ngspice's worlds, the powers of a negative number are the only ones that differ. Found by one who tried each line of the guide | NL29, `powerInSource` |
 | fault: a minus behind an operator was taken before the power | `v=2*-v(a)**2` gave +0.32 for -0.32; no kit, no deck of the corpus and no bench writes it. Found by 8,400 formulas drawn at random | NL29, `Evaluator.operand` |
 | fault: a value that is no number went on | `{1/0}` counted as greater than all; refused where it is read | NL29, `Evaluator.read` |
 | fault: a size on the edge of two bins had the card that stands first | the bin that begins there now, HSPICE's rule; "the card defined last" was proposed first and is ngspice's only outside the mode SkyWater's kit sets | NL29, `research/frontend/edges.py` |
