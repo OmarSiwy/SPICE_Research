@@ -32,8 +32,9 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 
 | Not built | Instead |
 |---|---|
-| `B`, and `E` or `G` with `value=`, `table`, `poly`, `laplace` | linear `E`, `G`, `F`, `H`; Verilog-A models, built into the engine |
-| a value that follows a voltage or a current: `r='1k*(1+v(a))'` | none yet, but where a zero multiplies the voltage ([elements](3-elements.md)) |
+| `E` or `G` with `table`, `poly`, `laplace` | `value=` ([elements](3-elements.md#b-and-values-that-follow-the-circuit)); Verilog-A models, built into the engine |
+| `.nodeset` on a node whose volts a formula gives | the formula as a current into a resistor, `i=` in place of `v=`, for now |
+| a value that follows a current or the time; a source's, an inductor's or a parameter's that follows a voltage | a B, an E, a G, an R or a C by voltages ([elements](3-elements.md#b-and-values-that-follow-the-circuit)) |
 | `K`, coupled coils | none |
 | `.dc` over a switch with `vh` | a slow ramp and `.tran` |
 | `T`, `O`, `U`, `P`, `Y`, lines | a ladder of L and C |
