@@ -69,7 +69,7 @@ write every one down in `docs/research`, better or worse, with the reason.
 
 ## 3. The work, as of 24 December
 
-`main` is green at 9488e3ed (25 December, 05:46). Merge one at a time with `build/merge.sh <branch> "<message>"` (branch `handoff-files`): it merges, checks, runs the gate in a worktree of its own and pushes. It refuses a new
+`main` is green at 4b5ce207 (25 December, 07:52). Merge one at a time with `build/merge.sh <branch> "<message>"` (branch `handoff-files`): it merges, checks, runs the gate in a worktree of its own and pushes. It refuses a new
 decision that no row of `docs/research` names. The gate runs every suite with every model, 1,097 netlists (`research/frontend/corpus.py`) and both kits (`kits.py`), and stops where a verdict got worse.
 Several small branches go in as one (`batch-NN`), tried with `test-suites -Dmodels=all` before their turn: two branches that are green alone can break each other.
 

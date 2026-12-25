@@ -89,3 +89,44 @@ that gives is not measured, for the core has no lane with instance values yet.
 
 Not in it: `.dcmatch` (7 decks), which answers the same question for an operating point from one solve and the
 sensitivities (request 78); correlated draws; yield by importance sampling.
+
+## What came out, 25 December 2026
+
+Step 1 is built (DECISIONS NL23); runs are counted from 0, as ESpice's decks have them. The threshold of the smallest transistors, each a diode at 1 uA, `v(gate)` over the runs; ngspice 47
+by its own loop with `reset`. In brackets what a sigma of so many runs is known to.
+
+| sigma in mV | Ours | ngspice 47 |
+|---|---|---|
+| SkyWater 1.8 V, w 0.42 l 0.15, mismatch, n | 53.56, 53.80 (1.0%) | 53.92, 54.09 (1.0%) |
+| the same, p | 20.73, 20.28 | 20.16, 20.26 |
+| process, n | 3.11 (0.5%) | 3.13, 3.12 (0.7%) |
+| the same, p | 8.11 | 8.09, 8.17 |
+| GlobalFoundries 3.3 V, w 0.22 l 0.28, mismatch, n | 23.98, 23.80 (0.6%) | 24.55, 23.40 (1.3%) |
+| the same, p | 23.30, 23.12 | 23.07, 23.39 |
+| process, corner `statistical`, n | 33.25 (0.6%) | 33.64 (1.3%) |
+| the same, p | 43.19 | 43.43 |
+| SkyWater 1.8 V, w 0.42 l 0.3, the current at 0.7 V, mismatch, in nA | 269.4 (0.5%) | 269.4 (0.8%), 8,000 runs in four sessions |
+
+Two transistors of one kind side by side: by mismatch uncorrelated in both programs and kits. By process ours move together (+1.00) with
+both kits; ngspice's with GlobalFoundries' too, with SkyWater's not (-0.04 to +0.01), for the reason in NL23.
+
+*What a kit's own text does not do.* SkyWater gives its resistors' process as `GAUSS(0, 0.035, 1)`, a share of zero, which is zero: with
+`mc_pr_switch=1` the 3 to 5% of its sheets are missing. Measured, 200 runs, 1 by 10 um: `res_high_po` moves by 0.33% (its width does) in
+ours and 0.32% in ngspice, `res_xhigh_po` by nothing in either; by mismatch 0.8% and 1.6%, 0.9% and 1.5%. Ours reads the kit as it is written.
+
+What it costs, the machine alone (`timed.sh`, four cores), the whole program with the kit read once, SkyWater's inverters in a chain with
+mismatch on, the middle of three:
+
+| | 1 thread | 4 threads |
+|---|---|---|
+| 10 transistors at rest, 1 run | 20 ms | 19 ms |
+| the same, 1,000 runs | 3.3 s | 2.1 s |
+| 1,000 transistors at rest, 1 run | 0.73 s | 0.60 s |
+| the same, 10 runs | 4.2 s | 2.8 s |
+| 10 transistors, 2 ns, 1 run | 69 ms | 49 ms |
+| the same, 10 runs | 0.54 s | 0.32 s |
+
+So 1,000 runs of 1,000 transistors at rest are about 6 minutes on one thread and 4 on four, from the 0.38 and 0.24 s a further run takes
+(an estimate). Four threads give 1.6 times: runs go one after another, each on all threads. Runs side by side are step 2, not built.
+
+*For whoever compares again:* ngspice 47 keeps every run of a loop, and its time grows with the square: 2,000 runs took 41 s, 10,000 an hour, on a machine others used.

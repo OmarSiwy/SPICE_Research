@@ -167,7 +167,7 @@ pub fn list(evaluator: *Evaluator) Error![]const Pass {
 /// `.mc runs [sigma] [seed=n] [first=n]`: how many runs, and the first of them.
 fn scatterOf(evaluator: *Evaluator, control: Control) Error!struct { runs: u32, first: Draw } {
     var cursor = evaluator.outline.files.at(control.rest);
-    var draw: Draw = .{ .run = 1 };
+    var draw: Draw = .{ .run = 0 };
     var runs: u32 = 0;
     var numbers: usize = 0;
     while (cursor.item()) |item| {
@@ -179,7 +179,7 @@ fn scatterOf(evaluator: *Evaluator, control: Control) Error!struct { runs: u32, 
             if (!(value >= 0) or !std.math.isFinite(value)) return refuse(evaluator, item.place, "elements stray by a share of themselves, not by {d}", .{value});
             draw.sigma = value;
         } else {
-            if (!(value >= 1 and value <= std.math.maxInt(u32)) or value != @trunc(value) or numbers > 1) return refuse(evaluator, item.place, "it is '.mc runs [sigma] [seed=n] [first=n]', counted from 1", .{});
+            if (!(value >= 0 and value <= std.math.maxInt(u32)) or value != @trunc(value) or numbers > 1) return refuse(evaluator, item.place, "it is '.mc runs [sigma] [seed=n] [first=n]', the runs counted from 0", .{});
             switch (key) {
                 .seed => draw.seed = @intFromFloat(value),
                 .first => draw.run = @intFromFloat(value),

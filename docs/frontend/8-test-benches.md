@@ -192,14 +192,14 @@ c1 out 0 1n
 ```text
 Monte Carlo: 200 runs
                            mean           sigma          least (run)            greatest (run)
-  half                     1.388965e-6    2.977697e-8    1.297182e-6 (176)      1.450446e-6 (167)
+  half                     1.389030e-6    2.980487e-8    1.297182e-6 (176)      1.450446e-6 (167)
 ```
 
 - **Between two devices** (mismatch): draw inside the subcircuit, as here. Each call draws its own.
 - **Between two chips** (process): draw in a `.param` of the deck. It is drawn once a run, and every device that uses it moves together.
-- **With a kit,** switch its own statistics on: `.param mc_mm_switch=1` for mismatch and `mc_pr_switch=1` for process with SkyWater's, `sw_stat_mismatch=1` and `sw_stat_global=1` with GlobalFoundries'. Without them every run is the same, and a warning says so.
+- **With a kit,** switch its own statistics on: `.param mc_mm_switch=1` for mismatch and `mc_pr_switch=1` for process with SkyWater's, `sw_stat_mismatch=1` and `sw_stat_global=1` with GlobalFoundries', whose process moves in the corner `statistical` alone. Without them every run is the same, and a warning says so.
 - **What is collected:** the operating point and every `.meas`, a row a run; `out=` writes the table. With no `.meas` on it, each waveform is kept, with `(mc=17)` in its name.
-- **To look at one run,** the worst perhaps: `.mc 1 first=176` is run 176 again, alone. `seed=2` is another set of numbers.
+- **To look at one run,** the worst perhaps: `.mc 1 first=176` is run 176 again, alone; they are counted from 0. `seed=2` is another set of numbers.
 - **How many?** A sigma from `n` runs is known to 1 in `√(2n)`: 13% from 30, 5% from 200, 2% from 1,000. The mean is known sooner. To say something of 1 chip in 1,000 you need several thousand.
 
 `.mc 200 0.05`, with a second number, lets every resistor, capacitor, coil and source of a deck stray by 5% of itself: a quick look, with no expressions.
