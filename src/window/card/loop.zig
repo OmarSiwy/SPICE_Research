@@ -50,6 +50,9 @@ pub const Totals = struct { end: clock.State, rounds: u32 = 0, iterations: u32 =
 
 /// The residual a solve stops at, as a share of its first (`research/campaign/card/core/inverse.sh`).
 const stop = 1e-3;
+/// What making the inverses counts for, in applications: by the held solver's rule (`held/shelf.zig`) they are worn when a
+/// solve costs more than the mean, their making in it. From 200 to 400 the count is flat (`research/campaign/card/core/README.md`, section 10).
+const price = 200;
 /// The most rounds before a bug is assumed.
 const rounds_max = 1 << 24;
 /// The kernels of a queue.
@@ -79,7 +82,11 @@ pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, la
         assert(loop.totals.rounds < rounds_max);
         if (backend == .cpu and loop.totals.rounds == @import("../root.zig").card_on_host.?) return error.Stopped;
         try loop.send();
-        try loop.close(try loop.solve());
+        const used = try loop.solve();
+        try loop.close(used);
+        loop.solves += 1;
+        loop.spent += used;
+        if (used > window.context.linear.member.held_factor.options.renew and used * loop.solves > loop.spent) loop.renew();
         loop.totals.rounds += 1;
         loop.totals.end = try judging.judge(&loop) orelse continue;
         // The last points are still on the card.
@@ -115,6 +122,9 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         opening: Queue.Record,
         in_use: u32,
         recorded_live: u32,
+        /// Solves behind the inverses there are, and their applications, the making among them.
+        solves: u64,
+        spent: u64,
         /// The window, oldest step first; the last three published steps, newest first; the slots nobody reads.
         steps: [lanes_max]judging.Step,
         count: usize,
@@ -143,6 +153,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             loop.opening = .{};
             loop.in_use = 0;
             loop.recorded_live = 0;
+            loop.solves, loop.spent = .{ 0, price };
             loop.count = 0;
             loop.past = @splat(.{ .time = 0, .slot = 0 });
             loop.last_promoted = std.math.inf(f64);
@@ -187,6 +198,24 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             try loop.launch(kernels.Close, groupsOf(view.matrix_rows, lanes_max), .{ .view = view.* });
             try loop.launch(kernels.Sites, groupsOf(view.sites, lanes_max), .{ .view = view.* });
             try loop.wait();
+        }
+
+        /// Has the next round make its inverses again, of the matrix at the last point written down: they wear out as the
+        /// circuit leaves the point they are of.
+        fn renew(loop: *Self) void {
+            const window = loop.window;
+            const lane = &window.lanes[0];
+            var turn = loop.steps[0].turn;
+            turn.live, turn.front, turn.point = .{ true, true, lane.points[0] };
+            const points = window.waveform.points.items;
+            const x = turn.point.x[0..loop.made.row_of.len];
+            @memcpy(x, points[points.len - x.len ..]);
+            var context = window.context;
+            context.pool = loop.team;
+            lane.assemble(context, &window.charges, &turn);
+            loop.inverses.count, loop.inverses.used = .{ 0, @splat(.{ 0, 0 }) };
+            loop.in_use = 0;
+            loop.solves, loop.spent = .{ 0, price };
         }
 
         /// Clears what the card writes into the round.

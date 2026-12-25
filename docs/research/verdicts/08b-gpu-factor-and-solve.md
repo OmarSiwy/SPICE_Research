@@ -41,13 +41,14 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 - **What would improve or reopen it.** A time over 1.01 on the circuits under 65,536.
 - **Evidence.** [card report, section 9](../../../research/campaign/card/core/README.md).
 
-### card-renew A card's held inverses made again: TAKEN (as a trial)
+### card-renew A card's held inverses made again: TAKEN
 
-**2026-12-24, both paths.** On the CPU: the held solver does it from the start. On a card: a trial outside the core, to go in.
+**2026-12-24, both paths.** On the CPU: the held solver does it from the start. On a card: in the core (TW12).
 
-- **What it is.** The inverses are made of the matrix at the last published point, each transistor by its own conductance and not its card's mean, as soon as a solve took over 20 applications.
-- **Measured** on an extracted memory of 162,890 transistors that switches: 757 to 119 rounds, solves 253 to 12 s over 3.5 ns; a write and a read whole in 85 s for four cores' 198 (disturbed), the right word at the end of both.
-- **What would improve or reopen it.** 38 of the 85 s are the host making 35 inverses: card-sweeps.
+- **What it is.** The inverses are made again of the matrix at the last published point, when a solve takes over 25 applications and more than the mean since they were made, their making counted as 200.
+- **What was not the cause.** Each transistor's own conductance in place of its card's mean: 5,178 applications for 5,042.
+- **Measured** on an extracted memory of 162,890 transistors that switches: 757 to 119 rounds, solves 253 to 12 s over 3.5 ns; a write and a read whole in 57 to 59 s for four cores' 136, the right word at the end of both; the 300 ps deck 11.3 s for 7.9.
+- **What would improve or reopen it.** The host's making of 10 inverses is some 9 s of the 57: card-sweeps.
 - **Evidence.** [card report, section 10](../../../research/campaign/card/core/README.md).
 
 ### card-sweeps The held factor improved on the card: OPEN

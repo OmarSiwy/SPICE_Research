@@ -17,6 +17,7 @@
 //!     - `pub fn deinit(queue: *Self) void`
 //!     - `pub fn column(queue: *Self, comptime T: type, len: usize) (Error || Allocator.Error)![*]T`
 //!     - `pub fn staging(queue: *Self, comptime T: type, len: usize) (Error || Allocator.Error)![]T`
+//!     - `pub fn release(queue: *Self, kept: usize) Error!void`
 //!     - `pub fn upload(queue: *Self, comptime T: type, to: [*]T, from: []const T) Error!void`
 //!     - `pub fn download(queue: *Self, comptime T: type, to: []T, from: [*]const T) Error!void`
 //!     - `pub fn launch(queue: *Self, comptime K: type, groups: u32, args: K.Args) Error!void`
@@ -109,6 +110,12 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
             const bytes = try queue.context.allocPinned(count * @sizeOf(T));
             queue.pinned.appendAssumeCapacity(bytes);
             return @as([*]T, @ptrCast(@alignCast(bytes.ptr)))[0..len];
+        }
+
+        /// Waits, and frees the staging handed out after the first `kept` of it.
+        pub fn release(queue: *Self, kept: usize) Error!void {
+            try queue.wait();
+            if (!on_host) while (queue.pinned.items.len > kept) queue.context.freePinned(queue.pinned.pop().?);
         }
 
         /// Queues a copy of `from`, which is `staging` and stays as it is until the copy ran.

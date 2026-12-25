@@ -18,6 +18,7 @@
 
 const std = @import("std");
 const exec = @import("exec");
+const probe = @import("probe");
 const held = @import("solver").linear.held;
 const layout = @import("view.zig");
 const assert = std.debug.assert;
@@ -112,7 +113,7 @@ pub fn Shelf(comptime Queue: type) type {
         groups: [inverses_max + 1][2]u32 = @splat(.{ 0, 0 }),
         /// Entries and pieces taken by either product, and the room there is.
         used: [2][2]usize = @splat(.{ 0, 0 }),
-        room: [2]usize = undefined,
+        room: [2]usize = .{ 0, 0 },
 
         const Self = @This();
 
@@ -128,6 +129,9 @@ pub fn Shelf(comptime Queue: type) type {
             var symbolic = context.linear.member.held_factor;
             symbolic.options.cut = cut;
             symbolic.price = null;
+            const site = context.site;
+            const making = probe.begin(site.io);
+            defer probe.end(making, site.io, site.ledger, site.worker, site.query, .factor, symbolic.structure.n);
             var numeric: held.Numeric = try .init(shelf.gpa, symbolic, 1);
             defer numeric.deinit(shelf.gpa);
             const linearised: @TypeOf(window.*).Technique.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &lane.stage, .planes = &lane.planes };
@@ -150,7 +154,8 @@ pub fn Shelf(comptime Queue: type) type {
             const index = shelf.count;
             const entries = made.others[0].len;
             const uppers = (n - 1) >> 16;
-            if (index == 0) {
+            const kept = queue.pinned.items.len;
+            if (shelf.room[0] == 0) {
                 shelf.room = .{ inverses_max * entries * 5 / 4, inverses_max * (entries / piece_entries + (2 + uppers) * n) };
                 for (&view.products) |*product| product.* = .{
                     .groups = try queue.column(u32, shelf.room[1] + 1),
@@ -201,6 +206,7 @@ pub fn Shelf(comptime Queue: type) type {
                 shelf.used[up] = .{ at_entry + entries, at_piece + pieces.items.len };
             }
             try shelf.place(f32, view.held_pivot + index * n, pivots);
+            try queue.release(kept);
         }
 
         /// Queues `values` to `to`.
