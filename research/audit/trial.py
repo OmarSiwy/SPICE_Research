@@ -62,19 +62,41 @@ OUT = [
     ("Crossings only where sides changed", False, "src/solver/integrate/watch.zig", "            if (sideOf(new, level) == side) continue;\n            const cubic = dense_output.cubicOf(ends, node, lane, level);\n",
      "            const cubic = dense_output.cubicOf(ends, node, lane, level);\n            if (sideOf(new, level) == side) continue;\n"),
     ("Tied nodes joined before factoring", False, "src/run/topology.zig", "var tied = if (fixed == .taken_out and session.circuit.isLinear())", "var tied = if (fixed == .taken_out and session.circuit.isLinear() and session.circuit.batches.len > 1 << 30)"),
+    # The third draw, seed 49, among all rows without a check that no draw had, the card's apart, and no line of the ledger changed after it. Passed over, as no small edit removes them:
+    # the updated point, three weights a sleeper, long sums two at once, shapes by hash, the pattern dealt, the awake in packs, four closed side by side, planes from one block, narrow
+    # columns, keys at compile time.
+    ("Run values staged by chunks", False, "src/solver/linear/sparse_lu/", ("front.zig|pub const wide_supernode: u32 = chunk_steps;", "front.zig|const chunk_steps = 16;", "tile.zig|const staged_steps = 32;"),
+     ("pub const wide_supernode: u32 = 16;", "const chunk_steps = 1;", "const staged_steps = 1;")),
+    ("One element alone at width 1", False, "src/vera/kernel.zig", "switch (if (chunk.end - chunk.first == 1) 1 else chunk.width) {", "switch (chunk.width) {"),
+    ("Thin factor shared by four workers", False, "src/run/admission.zig", "const crew_max = 4;", "const crew_max = 1;"),
+    ("When tiles are worth planning", False, "src/solver/linear/sparse_lu/tile.zig", ("pub const lane_use_min = 0.5;", "const pairs_per_step_min = 16;"), ("pub const lane_use_min = 0.0;", "const pairs_per_step_min = 0;")),
+    ("16,384 unknowns before a second worker", False, "src/solver/nonlinear/newton.zig", "const alone_chunk = 4 * exec.chunk_len;", "const alone_chunk = exec.chunk_len;"),
+    ("Coupling capacitors lumped in the preconditioner", False, "src/run/topology.zig", "        defer gpa.free(lumped);\n", "        defer gpa.free(lumped);\n        @memset(lumped, false);\n"),
+    ("Tables only listed for short sessions", False, "src/run/admission.zig", "return if (expectedRefactors(queries) >= grouped_iterations_min) .grouped else .listed;", "return if (expectedRefactors(queries) >= 0) .grouped else .listed;"),
+    ("Dense rows kept out of the graph", False, "src/solver/linear/sparse_lu/minimum_degree.zig", "const dense_degree: u32 = @max(16, 10 * root);", "const dense_degree: u32 = @max(16, 10 * root) + 2 * n;"),
+    ("Rails' lists amended, not rewritten", False, "src/solver/linear/sparse_lu/independent_sets.zig", ("rail.* = if (degree >= least) count", "count += @intFromBool(degree >= least);"), ("rail.* = if (degree >= least and least > 1 << 31) count", "count += @intFromBool(degree >= least and least > 1 << 31);")),
+    ("Text on a cache line", False, "src/frontend/files.zig", '.@"64", ', '.@"1", '),
 ]
 
 
 def taken(tree, at):
-    """Takes number `at` out of `tree`; says what the file was."""
+    """Takes number `at` out of `tree`; says what the files were."""
     _, _, path, before, after = OUT[at]
-    whole = text = open(os.path.join(tree, path)).read()
+    whole = {}
     for a, b in zip((before,) if isinstance(before, str) else before, (after,) if isinstance(after, str) else after):
+        name, _, a = a.rpartition("|") if path.endswith("/") else ("", "", a)
+        full = os.path.join(tree, path + name)
+        text = open(full).read()
+        whole.setdefault(full, text)
         if a not in text:
-            sys.exit(f"{path}: {a[:60]!r} is not there")
-        text = text.replace(a, b)
-    open(os.path.join(tree, path), "w").write(text)
-    return path, whole
+            sys.exit(f"{path}{name}: {a[:60]!r} is not there")
+        open(full, "w").write(text.replace(a, b))
+    return whole
+
+
+def put_back(whole):
+    for full, text in whole.items():
+        open(full, "w").write(text)
 
 
 def zig(tree, *words):
@@ -83,13 +105,13 @@ def zig(tree, *words):
 
 def main():
     if sys.argv[2:3] == ["take"]:
-        print(taken(sys.argv[1], int(sys.argv[3]) - 1)[0], "is without:", OUT[int(sys.argv[3]) - 1][0])
+        print(*taken(sys.argv[1], int(sys.argv[3]) - 1), "without:", OUT[int(sys.argv[3]) - 1][0])
         return
     if sys.argv[2:3] == ["check"]:
         for at in [int(word) - 1 for word in sys.argv[3:]] or range(len(OUT)):
-            path, whole = taken(sys.argv[1], at)
+            whole = taken(sys.argv[1], at)
             built = zig(sys.argv[1], "check")
-            open(os.path.join(sys.argv[1], path), "w").write(whole)
+            put_back(whole)
             print(at + 1, OUT[at][0], "compiles" if built.returncode == 0 else built.stderr[-1200:], flush=True)
         return
     if len(sys.argv) < 4:
@@ -99,9 +121,8 @@ def main():
         name, held, *_ = OUT[at]
         new = os.path.join(builds, f"trial-{at + 1}")
         print(f"\n== {at + 1} {name} ({'a check holds it' if held else 'no check'})", flush=True)
-        path, whole = taken(tree, at)
+        whole, reader = taken(tree, at), OUT[at][2].startswith(("src/frontend/", "src/output/"))  # the driver has neither
         try:
-            reader = path.startswith(("src/frontend/", "src/output/"))  # the driver has neither
             for step in (["programs"],) if reader else (["vs-driver", "-Doptimize=ReleaseFast"], ["programs"]):
                 if os.path.exists(os.path.join(new, "bin", "circuit-spice" if step == ["programs"] else "vs-driver")):
                     continue  # of an earlier turn
@@ -114,7 +135,7 @@ def main():
                     continue
                 subprocess.run([sys.executable, os.path.join(HERE, "ledger.py"), "counts", old, new])
         finally:
-            open(os.path.join(tree, path), "w").write(whole)
+            put_back(whole)
 
 
 if __name__ == "__main__":
