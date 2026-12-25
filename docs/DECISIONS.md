@@ -2113,6 +2113,7 @@ a ring of that pair over time. *Lines:* at most 1 in 100 cards off by over 2e-4,
 | 200 cards near a 0.25 um pair with 118 and 85 length, width and product terms, version 3.2.2 | 0 of 170 |
 | 400 random cards, all four `capmod`: 3.2.4; 3.2.2 | 0 of 335; 0 of 335 |
 | the same at 3.3.0 | 11 of 335, the worst 1e-3; each was asked with ramps of 10, 1, 0.1 and 0.01 uV, and all go to ours: the judge's grain, 1e-7 of the bias's largest current |
+| the ionised current with two thirds of the drain's in it, forward and reversed, n and p, 3.3.0, 3.2.4, 3.2.2 | apart by 1e-13 |
 | a memory cell, two writes and two reads, same steps | it turns at 7.08814466 ns in both, and a read lifts the side at 0 by 251.61593 mV in both |
 | a ring of 11 inverters of the 0.25 um pair | the period within 1e-6 (line 1e-3) |
 
