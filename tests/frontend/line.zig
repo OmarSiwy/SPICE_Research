@@ -107,6 +107,39 @@ test "an edge goes back and forth on a line, one step of the staircase a delay" 
     }
 }
 
+test "a line whose reference is not ground: both ends on one node, and a cable over a floating shield" {
+    // Oracle: by hand between the edges, 0.8, 1.8 and 2.9 ns in; a tenth of the volt drives 30, 50 and 20 ohms at first, so
+    // the shared reference is at 1/5. Over frequency the two-ports' equations solved apart from this program (the admittances
+    // coth and csch of j w td over z0), which ngspice 47 meets to 1e-15.
+    const pulse = "v1 s 0 dc 0 ac 1 pulse(0 1 0.1n 0.2n 0.2n 2n 10n)\n";
+    const asked = ".tran 10p 3n 0 10p\n.ac lin 1 220meg 220meg\n";
+    for ([_]struct { []const u8, []const u8, [3]f64, [2]f64 }{
+        .{ "r1 s a 30\nt1 a r b r z0=50 td=1n rel=0.9\nr2 b r 80\nr3 r 0 20\n", "v(a)", .{ 7.0 / 10.0, 7.0 / 10.0, 9.0 / 130.0 }, .{ 0.6356308586692749, -0.025485545955093038 } },
+        .{ "r1 s a 30\nt1 a r b r z0=50 td=1n rel=0.9\nr2 b r 80\nr3 r 0 20\n", "v(b)", .{ 1.0 / 5.0, 53.0 / 65.0, 37.0 / 65.0 }, .{ 0.3582243390937496, -0.5874940980168233 } },
+        .{ "r1 s a 30\nt1 a r b r z0=50 td=1n rel=0.9\nr2 b r 80\nr3 r 0 20\n", "v(r)", .{ 1.0 / 5.0, 1.0 / 5.0, -3.0 / 65.0 }, .{ 0.24291276088715003, 0.016990363970062095 } },
+        .{ "r1 s a 50\nt1 a x b y z0=50 td=1n rel=0.9\nt2 x 0 y 0 z0=100 td=1.4n rel=0.9\nr2 b y 50\nr3 x 0 5\nr4 y 0 200\n", "v(b)", .{ 0, 71.0 / 132.0, 71.0 / 132.0 }, .{ 0.04482056334946012, -0.5311130835386086 } },
+        .{ "r1 s a 50\nt1 a x b y z0=50 td=1n rel=0.9\nt2 x 0 y 0 z0=100 td=1.4n rel=0.9\nr2 b y 50\nr3 x 0 5\nr4 y 0 200\n", "v(y)", .{ 0, 2.0 / 33.0, 2.0 / 33.0 }, .{ -0.04399648680656476, -0.061691454709606575 } },
+    }) |case| {
+        const cards, const name, const stretches, const swing = case;
+        errdefer std.debug.print("{s}{s}\n", .{ cards, name });
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "reference\n", pulse, cards, asked }));
+        const wave = told.results[0];
+        const at = try columnOf(wave, name);
+        for (stretches, [_]f64{ 0.8e-9, 1.8e-9, 2.9e-9 }) |due, moment| {
+            const row = for (0..wave.npoints) |point| {
+                if (wave.data[point * wave.varnames.len] >= moment) break point;
+            } else return error.TooShort;
+            try testing.expectApproxEqAbs(due, wave.data[row * wave.varnames.len + at], 1e-9);
+        }
+        const column = 2 * try columnOf(told.results[1], name);
+        for (swing, told.results[1].data[column..][0..2]) |due, got| try testing.expectApproxEqAbs(due, got, 1e-9);
+    }
+}
+
 test "a line starts from what its card says under uic, and an analysis without a delay names it" {
     // Oracle: by hand. A line at 1 V along its length, both ends on its own impedance: each end falls to half at once, and to
     // zero when the other's wave is through.
