@@ -38,7 +38,7 @@ The method holds here: it gives 44.1 s for the RTX 3070's solves on `layout_rw`,
 | Part | Seconds at most | What |
 |---|---|---|
 | `long` | 200 | `layout_rw` twice in one process, its word |
-| `short` | 60 | `layout_100k` three times, 4 host cores and 16 |
+| `short` | 100 | `layout_100k` twice, 4 host cores and 16 |
 | `control` | 60 | the first run's four circuits by today's program |
 | `regions` | 120 | both decks once with the probe: where the time goes |
 | `cpu` | 120 | the host's own time on `layout_100k`, 4, 16, 8 and 1 cores |
@@ -49,3 +49,7 @@ Expected some 5 minutes in all; cut off at 9.
 ## Cost
 
 An H100 with 16 cores and 32 GiB at $0.00147 a second (modal.com/pricing, 23 December 2026, the higher of its two pages): 5 minutes $0.44, 9 minutes $0.79. The image, 16 cores for up to 20 minutes without a card, $0.35. A quarter more where the region costs. **At most about $1.45, some $0.90 expected.**
+
+## The dry run
+
+`python3 run.py --dry` on the desk's RTX 3070, from a clean clone of e84ded5c, 25 December 2026, 01:39 to 01:59. The image took 11.5 minutes from empty caches. The word was read back; both decks and the four circuits gave the rows of `rows.txt`, which are also those of the program built for this processor alone. **Its times are void: seven other jobs ran beside it.** `short` and `cpu` ran out of their time for that, and `wide` had none left.

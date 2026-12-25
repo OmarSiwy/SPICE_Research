@@ -17,7 +17,7 @@ image)
 part)
   case $3 in
   long) drive plain layout_rw 2 "$cores" window=12 evaluate=cuda; python3 -I "$here/../ram128.py" read "$out/answers" | tail -1 ;;
-  short) for w in 4 "$cores"; do drive plain layout_100k 3 "$w" window=12 evaluate=cuda; done ;;
+  short) for w in 4 "$cores"; do drive plain layout_100k 2 "$w" window=12 evaluate=cuda; done ;;
   control) for d in digital_pll_use caravel_clocking_use logic_10k sram_10k; do drive plain $d 6 4 window=12 evaluate=cuda; done ;;
   cpu) for w in 4 "$cores" 8 1; do drive plain layout_100k 1 "$w"; done ;;
   regions) for d in layout_100k layout_rw; do drive probed $d 1 "$cores" window=12 evaluate=cuda; grep '^region' "$out/answers"; done ;;

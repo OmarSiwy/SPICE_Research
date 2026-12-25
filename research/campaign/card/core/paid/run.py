@@ -11,7 +11,7 @@ Makes the image (compiles everything, no card), then takes one H100 with 16 core
 import os, subprocess, sys, time
 
 # (name, seconds it may take), in the order of what they decide. A part may start until 30 s before the cap.
-PARTS = [("long", 200), ("short", 60), ("control", 60), ("regions", 120), ("cpu", 120), ("wide", 100)]
+PARTS = [("long", 200), ("short", 100), ("control", 60), ("regions", 120), ("cpu", 120), ("wide", 100)]
 BRANCH, OUT, HERE = "run/layout", "/opt/layout", "research/campaign/card/core/paid"
 CAP = 540
 
