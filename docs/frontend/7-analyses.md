@@ -165,6 +165,8 @@ SP Analysis: 1 point
 
 `s_2_1` is what comes out of port 2 for what goes into port 1; `y_2_1` and `z_2_1` likewise. There may be any number of ports, each with its own `z0`, and one need not stand on ground. Beside them stand the voltages and currents while the last port drives. Two ports joined by nothing but a resistor have no Z: its numbers are then not finite.
 
+`out=attenuator.s2p format=touchstone` writes the S-parameters as other RF programs read them, with the ports' impedances, and `format=citi` as a CITIfile. Such a file holds them all, whatever `.save` names, and nothing else of the deck; a second `.sp` or the next `.step` goes to `attenuator.s2p.2`.
+
 A port keeps its `z0` in series in every other analysis too, so `dc 1` gives half a volt into 50 ohms. That resistor makes no noise. The noise figure is not built.
 
 ## .four, .fft

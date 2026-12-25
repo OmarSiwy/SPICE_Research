@@ -21,15 +21,18 @@
 //! - `pub const Answers`: the results of a deck's passes as its writer knows them.
 //! - `pub const hidden`: opens the names of nodes the deck does not have.
 //! - `pub const Error`
+//! - `pub const Within = struct`: what one pass works the deck's cards out with.
 //! - `pub const Deck = struct`: a netlist read.
 //!     - `pub fn deinit(deck: *Deck) void`
 //!     - `pub fn title(deck: *const Deck) []const u8`
 //!     - `pub fn passes(deck: *Deck, arena: Allocator, notes: *Notes) Error![]const Pass`
-//!     - `pub fn measures(deck: *Deck, arena: Allocator, notes: *Notes) Error![]const core.Measure`
+//!     - `pub fn measures(deck: *Deck, arena: Allocator, notes: *Notes, pass: Pass) Error![]const core.Measure`
+//!     - `pub fn under(deck: *Deck, arena: Allocator, notes: *Notes, pass: Pass) Error!Within`
 //!     - `pub fn build(deck: *Deck, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!Job`
 //!     - `pub fn simulate(deck: *Deck, memory: *run.Memory, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, setup: anytype) (Error || run.Error)!Simulated`
+//! - `pub const groupsIn`: how many steps and runs a deck's passes are.
 //! - `pub const Simulated = struct`: a deck's answers.
-//!     - `pub fn printMeasures(simulated: *const Simulated, writer: *std.Io.Writer, cards: []const core.Measure) std.Io.Writer.Error!void`
+//!     - `pub fn printMeasures(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 //!     - `pub fn printSpreads(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 //!     - `pub fn write(simulated: *const Simulated, gpa: Allocator, io: std.Io, destination: output.Selection) output.Session.Error!void`
 //! - `pub const Spread = struct`: how a column of a Monte Carlo is spread.
@@ -56,19 +59,25 @@ const passes_module = @import("passes.zig");
 const place = @import("place.zig");
 const session = @import("session.zig");
 const runs = @import("runs.zig");
-const walk = @import("walk.zig").walk;
+const walk = @import("walk.zig");
 const Files = @import("files.zig").Files;
 const Template = @import("template.zig").Template;
+const Network = @import("ports.zig").Network;
 pub const Notes = @import("notes.zig").Notes;
 pub const Note = @import("notes.zig").Note;
 pub const Code = @import("notes.zig").Code;
 pub const Answers = @import("answers.zig").Answers;
 pub const hidden = place.hidden;
+/// How many steps and runs a deck's passes are.
+pub const groupsIn = runs.count;
 
 pub const Pass = passes_module.Pass;
 
 /// `Refused`, and the notes say why; or no memory.
 pub const Error = Notes.Error;
+
+/// What one pass works the deck's cards out with.
+pub const Within = struct { branch: Branch, evaluator: expression.Evaluator, asked: options.Asked };
 
 /// A netlist read: its text, its words and its structure. Building it reads
 /// what the analyses use of it.
@@ -78,6 +87,10 @@ pub const Deck = struct {
     outline: *outlines.Outline,
     /// Per body its elements, once it was called.
     templates: []?*const Template,
+    /// For the files that only a branch of an `.if` includes.
+    io: std.Io,
+    /// The deck as its other branches have it, those a pass took.
+    others: std.ArrayList(Branch) = .empty,
 
     /// Frees the deck. A job built from it lives on.
     pub fn deinit(deck: *Deck) void {
@@ -96,16 +109,77 @@ pub const Deck = struct {
         var frame: expression.Frame = try .init(arena, deck.outline, 0, null, .unread);
         var evaluator: expression.Evaluator = .{ .outline = deck.outline, .notes = notes, .arena = arena, .frame = &frame };
         try session.asksAny(&evaluator);
-        return passes_module.list(&evaluator);
+        return passes_module.list(&evaluator, deck);
     }
 
-    /// The deck's `.meas` cards, for `output.printMeasures`. In `arena`.
-    pub fn measures(deck: *Deck, arena: Allocator, notes: *Notes) Error![]const core.Measure {
-        var frame: expression.Frame = try .init(arena, deck.outline, 0, null, .unread);
-        var evaluator: expression.Evaluator = .{ .outline = deck.outline, .notes = notes, .arena = arena, .frame = &frame };
-        const cards = try measure.list(&evaluator, arena);
+    /// The deck's `.meas` cards as `pass` has them, for `output.printMeasures`. In `arena`.
+    pub fn measures(deck: *Deck, arena: Allocator, notes: *Notes, pass: Pass) Error![]const core.Measure {
+        var within = try deck.under(arena, notes, pass);
+        const cards = try measure.list(&within.evaluator, arena);
         try notes.settled();
         return cards;
+    }
+
+    /// The deck as `pass` has it: the branches of its `.if` cards, its options, and an evaluator in which a value is the
+    /// pass's. Every card is worked out with one of these, or it keeps the first step's values. In `arena`.
+    pub fn under(deck: *Deck, arena: Allocator, notes: *Notes, pass: Pass) Error!Within {
+        const dice = try arena.create(Dice);
+        dice.* = .{ .draw = pass.draw orelse .{ .run = 0 } };
+        const branch = try deck.branchOf(arena, notes, pass, dice);
+        const frame = try arena.create(expression.Frame);
+        frame.* = try .init(arena, branch.outline, 0, null, .unread);
+        passes_module.give(frame, branch.outline, pass.overrides);
+        var within: Within = .{
+            .branch = branch,
+            .evaluator = .{ .outline = branch.outline, .notes = notes, .arena = arena, .frame = frame, .dice = if (pass.draw != null) dice else null },
+            .asked = undefined,
+        };
+        within.asked = try options.read(&within.evaluator);
+        const settings = &within.asked.settings;
+        for (pass.overrides) |override| if (override.target == .temperature) {
+            settings.temperature = override.value;
+        };
+        if (!(settings.temperature > elaborate.absolute_zero)) return notes.refuse(&deck.outline.files, .value, deck.outline.scopes.items[0].place, "a temperature of {d} degrees", .{settings.temperature});
+        within.evaluator.temperature = settings.temperature;
+        return within;
+    }
+
+    /// The branch of the deck that `pass` takes: this deck's own, or one walked anew where a condition turns out otherwise.
+    /// `dice` counts what the conditions drew.
+    fn branchOf(deck: *Deck, arena: Allocator, notes: *Notes, pass: Pass, dice: *Dice) Error!Branch {
+        const own: Branch = .{ .outline = deck.outline, .templates = deck.templates };
+        const moves = for (pass.overrides) |override| {
+            if (override.target == .parameter) break true;
+        } else pass.draw != null;
+        if (!moves or deck.outline.turns.items.len == 0) return own;
+        // ponytail: a walk over the dot cards a pass; a look at the conditions alone if a kit with thousands of them is ever stepped.
+        const there = try deck.walked(arena, notes, pass);
+        dice.count += there.drawn;
+        const taken = there.turns.items;
+        if (std.mem.eql(bool, taken, deck.outline.turns.items)) return own;
+        for (deck.others.items) |other| if (std.mem.eql(bool, taken, other.outline.turns.items)) return other;
+        const kept = deck.arena.allocator();
+        const outline = try deck.walked(kept, notes, pass);
+        const mine, const theirs = .{ deck.outline.controls.items, outline.controls.items };
+        for (0..@max(mine.len, theirs.len)) |row| {
+            if (row < mine.len and row < theirs.len and mine[row].card == theirs[row].card) continue;
+            const card = if (row < theirs.len) theirs[row].card else mine[row].card;
+            return notes.refuse(&outline.files, .unsupported, card, "an analysis or option card in an .if that a step turns ({s}): these are the whole deck's, so put it outside, or make it two decks", .{pass.label});
+        }
+        const templates = try kept.alloc(?*const Template, outline.scopes.items.len);
+        @memset(templates, null);
+        try deck.others.append(kept, .{ .outline = outline, .templates = templates });
+        return deck.others.items[deck.others.items.len - 1];
+    }
+
+    /// The deck's structure as `pass` has it, in `arena`; its files are the deck's.
+    fn walked(deck: *const Deck, arena: Allocator, notes: *Notes, pass: Pass) Error!*outlines.Outline {
+        var pool = exec.Pool.init(arena, deck.io, 1) catch return error.OutOfMemory;
+        defer pool.deinit(arena);
+        const outline = try arena.create(outlines.Outline);
+        outline.* = .{ .files = try deck.outline.files.copied(arena) };
+        try walk.walkWithin(outline, arena, deck.io, &pool, notes, deck.outline.scopes.items[0].place.file, pass);
+        return outline;
     }
 
     /// The circuit of one pass of the deck and the session of its analysis
@@ -118,37 +192,26 @@ pub const Deck = struct {
         defer way.deinit();
         var kept: std.heap.ArenaAllocator = .init(gpa);
         errdefer kept.deinit();
-        var frame: expression.Frame = try .init(way.allocator(), deck.outline, 0, null, .unread);
-        for (pass.overrides) |override| if (override.target == .parameter) {
-            const row = deck.outline.scopes.items[0].parameters.getIndex(override.name).?;
-            frame.values[row] = override.value;
-            frame.states[row] = .known;
-        };
-        var dice: Dice = .{ .draw = pass.draw orelse .{ .run = 0 } };
+        const within = try deck.under(way.allocator(), notes, pass);
+        var asked = within.asked;
         var elaborator: elaborate.Elaborator = .{
             .arena = way.allocator(),
             .kept = kept.allocator(),
             .deck = deck.arena.allocator(),
             .gpa = gpa,
             .pool = pool,
-            .outline = deck.outline,
-            .templates = deck.templates,
-            .evaluator = .{ .outline = deck.outline, .notes = notes, .arena = way.allocator(), .frame = &frame, .dice = if (pass.draw != null) &dice else null },
+            .outline = within.branch.outline,
+            .templates = within.branch.templates,
+            .evaluator = within.evaluator,
             .settings = .{},
             .cards = .{ .arena = way.allocator() },
         };
-        var asked = try options.read(&elaborator.evaluator);
-        for (pass.overrides) |override| if (override.target == .temperature) {
-            asked.settings.temperature = override.value;
-        };
-        if (!(asked.settings.temperature > elaborate.absolute_zero)) return notes.refuse(&deck.outline.files, .value, deck.outline.scopes.items[0].place, "a temperature of {d} degrees Celsius", .{asked.settings.temperature});
         asked.settings.overrides = pass.overrides;
         asked.settings.rests = asked.settings.rests and pass.part != .moving;
         // A pass without a transient has its sources at rest.
         if (pass.part == .resting or pass.control != outlines.none) asked.settings.clock = null;
         elaborator.settings = asked.settings;
         elaborator.cards.noise = asked.settings.noise;
-        elaborator.evaluator.temperature = asked.settings.temperature;
         try elaborator.run();
         defer elaborator.cards.release(gpa);
         try elaborator.cards.prepare(gpa, pool, &elaborator.evaluator);
@@ -159,7 +222,7 @@ pub const Deck = struct {
         elaborator.evaluator.arena = kept.allocator();
         var asks, const cards, const initial = try session.session(&elaborator.evaluator, &asked, built, machine, pass);
         asks.title = try kept.allocator().dupe(u8, asks.title);
-        return .{ .arena = kept, .built = built, .session = asks, .asks = cards, .initial = initial, .pass = pass, .drawn = dice.count };
+        return .{ .arena = kept, .built = built, .session = asks, .asks = cards, .initial = initial, .pass = pass, .drawn = if (within.evaluator.dice) |dice| dice.count else 0 };
     }
 
     /// Runs every pass of the deck and returns its plots as its writer knows
@@ -167,20 +230,20 @@ pub const Deck = struct {
     /// that has nothing to add between. One that asks `advise` first builds
     /// the pass itself. The steps of a `.step` and the runs of an `.mc` go side
     /// by side (`runs.zig`), with the same bytes at any number of workers.
-    /// `setup` is given every job before it runs, to pin or change its session, by several workers at once; so are
+    /// `setup` is given every job before it runs, to pin or change its session, by several workers at once; where it has a
+    /// field `alone`, no run is given more workers than that, and the others are for runs beside it; so are
     /// `arena` and the system behind `memory` asked. `memory` keeps its blocks from run to run.
     pub fn simulate(deck: *Deck, memory: *run.Memory, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, setup: anytype) (Error || run.Error)!Simulated {
         var frame: expression.Frame = try .init(arena, deck.outline, 0, null, .unread);
         var evaluator: expression.Evaluator = .{ .outline = deck.outline, .notes = notes, .arena = arena, .frame = &frame };
         var answers: Answers = try .init(&evaluator, arena);
         const all = try deck.passes(arena, notes);
-        const measured: []const core.Measure = if (all[0].draw != null) try deck.measures(arena, notes) else &.{};
-        const drawn = try runs.all(deck, .{ .memory = memory, .arena = arena, .io = io, .pool = pool, .machine = machine, .measured = measured }, notes, setup, all, &answers);
+        const drawn = try runs.all(deck, .{ .memory = memory, .arena = arena, .io = io, .pool = pool, .machine = machine }, notes, setup, all, &answers);
         if (all[0].draw) |draw| if (drawn == 0 and draw.sigma == 0) {
             try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[all[0].scatter].card, "nothing is drawn in this deck, and every run is the same: a kit has a switch for it ('.param mc_mm_switch=1', 'sw_stat_mismatch=1')", .{});
         };
         const results = try answers.finish(&evaluator);
-        return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena), .refusal = answers.refusal };
+        return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena), .networks = try answers.networks(arena, results), .measures = try answers.measures(arena), .refusal = answers.refusal };
     }
 };
 
@@ -189,12 +252,16 @@ pub const Simulated = struct {
     title: []const u8,
     results: []core.Result,
     statuses: []const @typeInfo(@FieldType(run.Report, "statuses")).pointer.child,
+    /// Per plot what the `.meas` cards ask of it, by the values of its step.
+    measures: []const []const core.Measure,
+    /// The port parameters of every `.sp`, whole.
+    networks: []const Network,
     /// Why the engine did not run the first analysis it refused; `advise.printRefusal` says it in words.
     refusal: ?run.Refusal,
 
-    /// Prints what `cards` measure of each plot, as ngspice prints it.
-    pub fn printMeasures(simulated: *const Simulated, writer: *std.Io.Writer, cards: []const core.Measure) std.Io.Writer.Error!void {
-        for (simulated.results) |result| {
+    /// Prints what the deck measures of each plot, as ngspice prints it.
+    pub fn printMeasures(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+        for (simulated.results, simulated.measures) |result, cards| {
             const analysis = measure.analysisOf(result) orelse continue;
             for (cards) |card| if (card.analysis == analysis) break else {} else continue;
             if (std.mem.findScalar(u8, result.plotname, '(')) |at| try writer.print("{s}\n", .{result.plotname[at..]});
@@ -217,11 +284,17 @@ pub const Simulated = struct {
         }
     }
 
-    /// Writes every plot to `destination`, in order.
+    /// Writes every plot to `destination`, in order. Touchstone and CITI hold port parameters alone: they get those of
+    /// every `.sp`, and `NotSParameterData` says there is none.
     pub fn write(simulated: *const Simulated, gpa: Allocator, io: std.Io, destination: output.Selection) output.Session.Error!void {
         var writer: output.Session = try .init(gpa, destination);
         defer writer.deinit();
-        for (simulated.results) |result| try writer.publish(io, .{ .title = simulated.title, .result = result });
+        if (destination.format == .touchstone or destination.format == .citi) {
+            if (simulated.networks.len == 0) return error.NotSParameterData;
+            var plots: std.heap.ArenaAllocator = .init(gpa);
+            defer plots.deinit();
+            for (simulated.networks) |*network| try writer.publish(io, try network.plot(plots.allocator(), simulated.title));
+        } else for (simulated.results) |result| try writer.publish(io, .{ .title = simulated.title, .result = result });
         try writer.finish(io);
     }
 };
@@ -278,11 +351,14 @@ pub const Job = struct {
     }
 };
 
+/// A deck as the conditions of its `.if` cards leave it: its structure, and per body its elements, once it was called.
+const Branch = struct { outline: *outlines.Outline, templates: []?*const Template };
+
 /// Reads the netlist at `path` and every file it includes, on `pool`. The
 /// caller owns the deck and must `deinit` it. Errors: `Refused`, the notes
 /// say why; the system's where `path` itself cannot be read.
 pub fn read(gpa: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, path: []const u8) (Error || Files.Error)!Deck {
-    var deck = try begun(gpa);
+    var deck = try begun(gpa, io);
     errdefer deck.arena.deinit();
     const main = try deck.outline.files.open(deck.arena.allocator(), io, pool, path);
     try finish(&deck, io, pool, notes, main);
@@ -292,7 +368,7 @@ pub fn read(gpa: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, path: [
 /// The same for a netlist in memory, known as `path`, from whose folder it
 /// includes files. `text` is copied.
 pub fn readText(gpa: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, path: []const u8, text: []const u8) Error!Deck {
-    var deck = try begun(gpa);
+    var deck = try begun(gpa, io);
     errdefer deck.arena.deinit();
     const main = try deck.outline.files.add(deck.arena.allocator(), pool, path, text);
     try finish(&deck, io, pool, notes, main);
@@ -302,8 +378,8 @@ pub fn readText(gpa: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, pat
 // ---- private ----
 
 /// A deck of no file.
-fn begun(gpa: Allocator) Allocator.Error!Deck {
-    var deck: Deck = .{ .arena = .init(gpa), .outline = undefined, .templates = &.{} };
+fn begun(gpa: Allocator, io: std.Io) Allocator.Error!Deck {
+    var deck: Deck = .{ .arena = .init(gpa), .outline = undefined, .templates = &.{}, .io = io };
     errdefer deck.arena.deinit();
     deck.outline = try deck.arena.allocator().create(outlines.Outline);
     deck.outline.* = .{};
@@ -312,7 +388,7 @@ fn begun(gpa: Allocator) Allocator.Error!Deck {
 
 /// Walks file `main` of `deck` and makes room for what is read of each body.
 fn finish(deck: *Deck, io: std.Io, pool: *exec.Pool, notes: *Notes, main: u32) Error!void {
-    try walk(deck.outline, deck.arena.allocator(), io, pool, notes, main);
+    try walk.walk(deck.outline, deck.arena.allocator(), io, pool, notes, main);
     deck.templates = try deck.arena.allocator().alloc(?*const Template, deck.outline.scopes.items.len);
     @memset(deck.templates, null);
 }

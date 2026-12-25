@@ -224,7 +224,7 @@ fn buildAll(gpa: Allocator, deck: *frontend.Deck, pool: *exec.Pool, notes: *fron
         var job = try deck.build(gpa, pool, notes, &machine, pass);
         job.deinit();
     }
-    _ = try deck.measures(arena.allocator(), notes);
+    _ = try deck.measures(arena.allocator(), notes, .{});
 }
 
 // ---- tests ----
@@ -369,6 +369,9 @@ test "a transistor's bin is chosen by its whole width, by a finger's where the d
         .{ "m1 a a 0 0 n w=2u l=0.1u nf=4 wnflag=1\n", "n.1", false },
         .{ "m1 a a 0 0 n w=2u l=0.1u nf=4\n.option wnflag=0\n", "n.2", false },
         .{ "m1 a a 0 0 n w=8u l=0.1u nf=4\n", "n.2", false },
+        // On the edge of both: the one that begins there.
+        .{ "m1 a a 0 0 n w=1u l=0.1u\n", "n.2", false },
+        .{ "m1 a a 0 0 n w=4u l=1u nf=4\n.option wnflag=1\n", "n.2", false },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var buffer: [2][512]u8 = undefined;
@@ -383,6 +386,68 @@ test "a transistor's bin is chosen by its whole width, by a finger's where the d
         try two.init(testing.allocator, plain_card, 1);
         defer two.deinit(testing.allocator);
         try expectSame(&one.job.built.circuit, &two.job.built.circuit);
+    }
+}
+
+test "a minus is of the power behind it, in a source that follows the circuit as in a parameter" {
+    // Oracle: ngspice 47's operating points of these sources with 0.4 V at `a`, and the same worked by Python.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, f64 }{
+        .{ "b1 o 0 v=2*-v(a)**2", -0.32 },       .{ "b1 o 0 v=2*-v(a)^2", -0.32 },           .{ "b1 o 0 v=1+-v(a)**2", 0.84 },
+        .{ "b1 o 0 v=1--v(a)**2", 1.16 },        .{ "b1 o 0 v=1/-v(a)**2", -6.25 },          .{ "b1 o 0 v=2**-v(a)**2", 0.8950250709279725 },
+        .{ "b1 o 0 v=--v(a)**2", 0.16 },         .{ "b1 o 0 v=-v(a)**2", -0.16 },            .{ "b1 o 0 v=2*-sqrt(v(a))**2", -0.8 },
+        .{ "e1 o 0 vol='2*-v(a)**2*3'", -0.96 }, .{ "g1 0 o cur='2*-v(a)**2**2'", -0.0512 }, .{ "b1 0 o i=2*+v(a)**2", 0.32 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const told = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "sign\nv1 a 0 0.4\n", case[0], "\nr1 o 0 1\n.op\n" }));
+        try testing.expectApproxEqAbs(case[1], try last(told.results[0], "v(o)"), 1e-9);
+    }
+}
+
+test "a power of a negative number keeps its sign in a formula of the circuit, and loses it in a parameter" {
+    // Oracle: ngspice 47's operating points of these decks, one volt at `c`. Its sources and its parameters are two
+    // programs; an R belongs to the first where its formula asks for a voltage, if only times zero.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, f64 }{
+        .{ "b1 o 0 v='pwr(-2,3)*v(c)'", -8 },                              .{ "b1 o 0 v={pwr(-2,3)}*v(c)", -8 },
+        .{ "b1 o 0 v=pwr(-2,3)", -8 },                                     .{ "b1 o 0 v=(-2)**3", -8 },
+        .{ "b1 o 0 v={(-2)^3}", -8 },                                      .{ "b1 o 0 v=(-2)**-3*v(c)", -0.125 },
+        .{ "b1 o 0 v=(-2)**2.5*v(c)", 0 },                                 .{ "b1 o 0 v=pow(-2,2.5)", 0 },
+        .{ "b1 o 0 v=pwr(-2,0.5)*v(c)", -1.4142135623730951 },             .{ "b1 o 0 v=0**0+pow(0,0)+pwr(0,0)", 2 },
+        .{ "e1 o 0 value={pwr(-2,3)*v(c)}", -8 },                          .{ "g1 0 o cur='pwr(-2,3)'", -8 },
+        .{ ".func f(x) {pwr(x,3)}\nb1 o 0 v={f(-2)}*v(c)", -8 },           .{ ".param q=-2\nb1 o 0 v='q**3*v(c)'", -8 },
+        .{ ".param x={pwr(-2,3)}\nb1 o 0 v='x*v(c)'", 8 },                 .{ ".param x={(-2)**3}\nb1 o 0 v='x*v(c)'", 8 },
+        .{ "v2 o 0 {pwr(-2,3)}", 8 },                                      .{ "i2 0 o 1\nr3 o p r='20+(0-2)**3+0*v(c)-1'\nr4 p 0 0", 11.0 / 12.0 },
+        .{ "i2 0 o 12\nr3 o 0 r='pwr(-2,3)+9+0*v(c)'", 6 },                .{ "i2 0 o 18\nr3 o 0 r='pwr(-2,3)+9'", 17 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const told = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "sign\nv1 c 0 1\nr1 c 0 1\n", case[0], "\nr2 o 0 1\n.op\n" }));
+        try testing.expectApproxEqAbs(case[1], try last(told.results[0], "v(o)"), 1e-6);
+    }
+}
+
+test "a size on the edge of bins is of the one that begins there, whatever the order of the cards" {
+    // Oracle: ngspice 47 with `ngbehavior=hsa`, bins inside a subcircuit in both orders, 0.4196 mA each time, the second's
+    // (`subckt.c`: `l >= lmin && l < lmax`); on the outer edges the only bin there is.
+    const short = ".model n.1 nmos level=54 version=4.5 vth0=0.3 lmin=0.5u lmax=1u wmin=1u wmax=5u\n.model n.3 nmos level=54 version=4.5 vth0=0.4 lmin=0.5u lmax=1u wmin=5u wmax=10u\n";
+    const long = ".model n.2 nmos level=54 version=4.5 vth0=0.5 lmin=1u lmax=2u wmin=1u wmax=5u\n.model n.4 nmos level=54 version=4.5 vth0=0.6 lmin=1u lmax=2u wmin=5u wmax=10u\n";
+    for ([_][2][]const u8{ .{ short, long }, .{ long, short } }) |order| {
+        for ([_]struct { []const u8, []const u8 }{ .{ "w=2u l=1u", "n.2" }, .{ "w=5u l=0.7u", "n.3" }, .{ "w=5u l=1u", "n.4" }, .{ "w=1u l=0.5u", "n.1" }, .{ "w=10u l=2u", "n.4" }, .{ "w=10u l=1u", "n.4" } }) |case| {
+            errdefer std.debug.print("{s}{s}{s}\n", .{ order[0], order[1], case[0] });
+            var decks: [2]Read = undefined;
+            for ([_][]const u8{ "n", case[1] }, 0..) |name, at| {
+                const text = try testing.allocator.print("t\n{s}{s}v1 a 0 1\nm1 a a 0 0 {s} {s}\n.op\n", .{ order[0], order[1], name, case[0] });
+                defer testing.allocator.free(text);
+                decks[at].init(testing.allocator, text, 1) catch |failure| {
+                    if (at == 1) decks[0].deinit(testing.allocator);
+                    return failure;
+                };
+            }
+            defer for (&decks) |*deck| deck.deinit(testing.allocator);
+            try expectSame(&decks[0].job.built.circuit, &decks[1].job.built.circuit);
+        }
     }
 }
 
@@ -1266,7 +1331,7 @@ test "measurements are read as ngspice reads them" {
     var memory: run.Memory = .init(gpa, testing.io);
     defer memory.deinit();
     const told = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Unpinned{});
-    const cards = try deck.measures(arena.allocator(), &notes);
+    const cards = try deck.measures(arena.allocator(), &notes, .{});
     const values = try arena.allocator().alloc(f64, cards.len);
     output.measureValues(cards, .tran, told.results[0], values);
     for ([_]f64{ 1.5, 1.25, 0.5, 0.75, -0.25, 0.5, 16, 1.75, 0.6, 1.25 }, values, cards) |wanted, value, card| {
@@ -1453,6 +1518,31 @@ test "an operating point whose latches stand between their states says how many 
     };
 }
 
+test "a port that only a formula reads is a port, wherever it stands on the card" {
+    // Oracle: by hand, `gain (v(p) - v(n))` of volts that sources give, by each element that follows a formula; ngspice 47
+    // has the first at -20. The ports read are the last, the middle and the first ones, one is not used at all, and two
+    // calls cross their nodes.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const sources = "ports\nv1 a 0 1\nv2 b 0 3\n";
+    for ([_]struct { []const u8, []const u8, f64 }{
+        .{ "r0 o 0 1k\nx1 o a b s\n.subckt s o p n\nb1 o 0 v=10*(v(p)-v(n))\n.ends\n", "v(o)", -20 },
+        .{ "r0 o 0 1k\nx1 a b o s\n.subckt s p n o\nb1 o 0 v=10*(v(p)-v(n))\n.ends\n", "v(o)", -20 },
+        .{ "r0 o 0 1k\nx1 a o b s\n.subckt s p o n\ne1 o 0 vol='10*(v(p)-v(n))'\n.ends\n", "v(o)", -20 },
+        .{ "r0 o 0 1k\nx1 o a b s\n.subckt s o p n\ng1 0 o cur='1m*(v(p)-v(n))'\n.ends\n", "v(o)", -2 },
+        .{ "r0 a o 1k\nx1 o b a s\n.subckt s o p n\nr1 o 0 r='1k*v(p)'\n.ends\n", "v(o)", 0.75 },
+        .{ "r0 o 0 1k\nx1 o a b a s\n.subckt s o p n idle\nb1 o 0 v=10*(v(p)-v(n))\n.ends\n", "v(o)", -20 },
+        .{ "r0 o 0 1k\nr9 q 0 1k\nx1 o a b s\nx2 q b a s\n.subckt s o p n\nb1 o 0 v=10*(v(p)-v(n))\n.ends\n", "v(q)", 20 },
+        .{ "x1 a s\n.subckt s a\nb1 n 0 v=v(a)\nr1 n 0 1k\n.ends\n", "v(x1.n)", 1 },
+        .{ "r0 o 0 1k\nx1 o a b t\n.subckt t o p n\nx2 o n p s\n.ends\n.subckt s o p n\nb1 o 0 v=10*(v(p)-v(n))\n.ends\n", "v(o)", 20 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const told = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ sources, case[0], ".op\n" }));
+        try testing.expectEqual(.complete, told.statuses[0]);
+        try testing.expectApproxEqAbs(case[2], try last(told.results[0], case[1]), 1e-6);
+    }
+}
+
 test "what cannot run is refused by name and line" {
     // Oracle: by hand, the line and the kind of fault put into each deck.
     tells = false;
@@ -1491,11 +1581,26 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nr1 a 0 r='1+i(v1)-i(v1)'\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 r='1+0**v(a)'\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 r='-min(0,i(v1))'\n.op\n", .unsupported, 3 },
-        .{ "t\nv1 a 0 1\nr1 a 0 r='20+(0-2)**3+0*v(a)'\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\n.param x='v(a)'\nr1 a 0 {x}\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 {1+0*v(a}\n.op\n", .expression, 3 },
         .{ "t\nv1 a 0 1\nc1 a 0 mc l=1u w=1u\n.model mc c thick=1n\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nr1 a 0 {\"1\n.op\n", .expression, 3 },
+        // A value that is no number, wherever it stands.
+        .{ "t\nv1 a 0 {sqrt(-4)}\nr1 a 0 1\n.op\n", .value, 2 },
+        .{ "t\nv1 a 0 1e400\nr1 a 0 1\n.op\n", .value, 2 },
+        .{ "t\nv1 a 0 1\n.param x={ln(-1)}\nr1 a 0 {x>2?1k:3k}\n.op\n", .value, 3 },
+        // `uic` wherever it stands, for ngspice 47 starts from these.
+        .{ "t\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1p ic=0.4\n.tran 5p 1n uic\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1p ic=0.4\n.tran 5p 1n 0 uic\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1p ic=0.4\n.tran 5p 1n, {0} '5p' UIC\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nr1 a b 1k\nl1 b 0 1n ic=1m\n.tran 5p 1n 0 5p uic\n", .unsupported, 4 },
+        // A word behind a value that is passed over.
+        .{ "t\nv1 a 0 1\nm1 a a 0 0 n\n.model n nmos level=14 version=4.5 zz9 vth0=0.4\n.op\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nm1 a a 0 0 n ic=0.1, 2 zz9 l=1u\n.model n nmos level=1\n.op\n", .form, 3 },
+        .{ "t\nv1 a 0 1\nx1 a s foo=1 zz9\n.subckt s p\nr1 p 0 1\n.ends\n.op\n", .ignored, 3 },
+        // One name twice in a body, which ngspice 47 stops at too.
+        .{ "t\nv1 a 0 1\nr1 a b 1k\nR1 b 0 1k\n.op\n", .structure, 4 },
+        .{ "t\nv1 a 0 1\nx1 a s\n.subckt s p\nc_a_name_of_some_length p 0 1p\nr1 p 0 1\nC_a_name_of_some_Length p 0 1p\n.ends\n.op\n", .structure, 7 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
@@ -1770,7 +1875,7 @@ test "a measurement names a value inside a transistor, saved or not" {
     var memory: run.Memory = .init(gpa, testing.io);
     defer memory.deinit();
     const told = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Unpinned{});
-    const cards = try deck.measures(arena.allocator(), &notes);
+    const cards = try deck.measures(arena.allocator(), &notes, .{});
     var values: [3]f64 = undefined;
     output.measureValues(cards, .dc, told.results[0], &values);
     for ([_]f64{ 1.605353138998e-3, 5.798192100121e-3 / 1.605353138998e-3, 5.798192100121e-3 }, values) |wanted, value| try testing.expectApproxEqRel(wanted, value, 2e-6);

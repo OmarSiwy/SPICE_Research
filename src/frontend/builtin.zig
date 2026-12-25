@@ -7,8 +7,10 @@
 //! - `pub const Builtin = enum`
 //!     - `pub fn takes(function: Builtin) [2]usize`: the fewest and the most arguments.
 //!     - `pub fn of(function: Builtin, given: []const f64) f64`
+//! - `pub const Power = enum`: how a power is written.
 //! - `pub const arguments_max`
 //! - `pub extern "c" fn pow(x: f64, y: f64) f64`
+//! - `pub fn powerInSource(how: Power, x: f64, y: f64) f64`
 
 const std = @import("std");
 
@@ -100,11 +102,24 @@ pub const Builtin = enum {
     }
 };
 
+/// How a power is written: by `**` or `^`, by `pow` or by `pwr`.
+pub const Power = enum { operator, pow, pwr };
+
 /// The most arguments of a call.
 pub const arguments_max = 16;
 
 /// C's, as ngspice calls it: Zig's own is off by more in the last place.
 pub extern "c" fn pow(x: f64, y: f64) f64;
+
+/// `x` to the power `y` in a formula that follows the circuit: a negative number keeps its sign there,
+/// where a parameter has the absolute value's power (`ptfuncs.c` for `xpressn.c`).
+pub fn powerInSource(how: Power, x: f64, y: f64) f64 {
+    if (how == .pwr) return if (x < 0) -pow(-x, y) else pow(x, y);
+    if (how == .pow and x == 0) return 0;
+    if (x >= 0) return pow(x, y);
+    const whole = @round(y);
+    return if (@abs(whole - y) <= 10 * std.math.floatEps(f64) * @abs(y)) pow(x, whole) else 0;
+}
 
 // ---- private ----
 

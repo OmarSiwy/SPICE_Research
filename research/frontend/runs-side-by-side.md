@@ -62,6 +62,9 @@ A circuit so large that only one run fits goes as today.
 Built as above in 150 lines (`runs.zig`), the copying of answers in 60. The tables of the three decks are the old program's, bit for bit, at 1, 4 and 16
 workers, and in eight repeats at 16. In seconds, all other jobs halted (`timed.sh all`, which marks it DISTURBED: others had 83% of one core of the sixteen, its limit is 60):
 
+Both programs were told `threads=`; before, that was one run after another on so many threads. As a user types it the old one took one thread, some 11 and 26 s for the first
+two lines, and so did the new one until `mc-threads`.
+
 | | 4 workers, before | 4, now | 16, before | 16, now |
 |---|---|---|---|---|
 | 10 transistors at rest, 3,201 runs | 6.6 and 8.3 | 2.8 | 6.3 | **0.75** |

@@ -110,6 +110,34 @@ test "a parameter is saved by its bare name" {
     try expectNear(.init(-1.0 / 3.0, 0), try at(told.results[0], "s_1_1", 0), 1e-12);
 }
 
+test "the parameters of ports go to a file other programs read, whole and with the ports' impedances" {
+    // Oracle: by hand. 75 ohm at port 1 of 25: S11 = 50/100. 1 V behind it leaves 0.75 there, twice that behind 25 ohm into
+    // port 2 of 100: 1.2 V, so S21 = 2 * 1.2 * sqrt(25/100), S22 = -75/125, and nothing comes back. The lines and their order
+    // (S11 S21 S12 S22) are the Touchstone 2.0 specification's, with an impedance a port.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var folder = testing.tmpDir(.{});
+    defer folder.cleanup();
+    const told = try answer(arena.allocator(), "ports\nv1 a 0 portnum 1 z0 25\nr1 a 0 75\ne1 x 0 a 0 2\nr2 x b 25\nv2 b 0 portnum 2 z0 100\n.op\n.sp lin 1 1meg 1meg\n.save s_1_1\n");
+    const path = try std.fs.path.join(arena.allocator(), &.{ ".zig-cache", "tmp", &folder.sub_path, "two.s2p" });
+    try told.write(testing.allocator, testing.io, .{ .format = .touchstone, .path = path });
+    const text = try folder.dir.readFileAlloc(testing.io, "two.s2p", arena.allocator(), .limited(1 << 16));
+    const head = "! ports\n[Version] 2.0\n# Hz S RI R 25\n[Number of Ports] 2\n[Two-Port Data Order] 21_12\n[Number of Frequencies] 1\n[Reference] 25 100\n[Network Data]\n";
+    try testing.expectStringStartsWith(text, head);
+    var numbers = std.mem.tokenizeAny(u8, text[head.len..], " \n");
+    for ([_]f64{ 1e6, 0.5, 0, 1.2, 0, 0, 0, -0.6, 0 }) |due| {
+        try testing.expectApproxEqAbs(due, try std.fmt.parseFloat(f64, numbers.next().?), 1e-12 * @max(1, due));
+    }
+    try testing.expectEqualStrings("[End]", numbers.next().?);
+    // CITIfile A.01.01 names them `S[into,from]`.
+    try told.write(testing.allocator, testing.io, .{ .format = .citi, .path = path });
+    const citi = try folder.dir.readFileAlloc(testing.io, "two.s2p", arena.allocator(), .limited(1 << 16));
+    for ([_][]const u8{ "DATA S[1,1] RI", "DATA S[1,2] RI", "DATA S[2,1] RI", "DATA S[2,2] RI" }) |line| try testing.expect(std.mem.find(u8, citi, line) != null);
+    // A deck without ports has nothing for such a file.
+    const none = try answer(arena.allocator(), "none\nr1 a 0 1\n.op\n");
+    try testing.expectError(error.NotSParameterData, none.write(testing.allocator, testing.io, .{ .format = .citi, .path = path }));
+}
+
 test "a port has its impedance in series in every analysis, and that makes no noise" {
     // Oracle: by hand. 1 V behind 50 ohm into 50: half of it, and 10 mA. R1's noise sees both in parallel, so the
     // output's density is sqrt(4 k T 50 (1/2)^2) and the input's twice that.

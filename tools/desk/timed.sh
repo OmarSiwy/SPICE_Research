@@ -8,8 +8,10 @@
 d=$(cd "$(dirname "$0")" && pwd); . "$d/cores.sh"
 if [ "$1" = all ]; then
   shift; exec 7> "$d/group0.lock" 6> "$d/group1.lock" 8> "$d/whole.lock"; flock 7; flock 6; flock 8; cpus=0-15; set_=$(seq 0 31)
-  stopped=$(ls "$d/busy"); halt=$(date +%s); trap 'for s in $stopped; do pkill -CONT -s "$s"; done; echo "$halt $(date +%s)" >> "$d/halts"' EXIT
-  for s in $stopped; do pkill -STOP -s "$s"; done; sleep 0.3
+  stopped=$(ls "$d/busy"); halt=$(date +%s); trap 'for s in $stopped; do pkill -CONT -s "$s"; done; kill -CONT $strays 2>/dev/null; echo "$halt $(date +%s)" >> "$d/halts"' EXIT
+  for s in $stopped; do pkill -STOP -s "$s"; done
+  # And ours that were started past the queue, but for what belongs to this run.
+  strays=$(python3 -I "$d/strays.py" $stopped "$(ps -o sid= -p $$ | tr -d ' ')"); [ -z "$strays" ] || kill -STOP $strays; sleep 0.3
 else
   while :; do
     exec 7> "$d/group1.lock"; flock -n 7 && { group=1; cpus=4-7; set_="4 5 6 7 20 21 22 23"; break; }
@@ -21,7 +23,10 @@ export CPUS=$cpus
 work() { awk -v want=" $(echo $set_) " '/^cpu[0-9]/{if (index(want, " " substr($1, 4) " ")) s += $2 + $3 + $4 + $7 + $8} END {print s}' /proc/stat; }
 own() { awk '{print $16 + $17}' /proc/$$/stat; }
 a=$(work); t=$(date +%s%N); o=$(own)
+python3 -I "$d/who.py" $cpus "$(ps -o sid= -p $$ | tr -d ' ')" > "/tmp/who.$$" 6>&- 7>&- 8>&- & who=$!
 taskset -c $cpus "$@" 6>&- 7>&- 8>&-; code=$?
+kill $who; wait $who 2>/dev/null
 others=$(( $(work) - a - ($(own) - o) )); took=$(( ($(date +%s%N) - t) / 10000000 )); share=$(( took > 0 ? 100 * others / took : 0 ))
-[ $share -lt 60 ] && echo "ALONE on $cpus (others: $share% of a core)" || echo "DISTURBED on $cpus (others: $share% of a core): void"
+[ $share -lt 60 ] && echo "ALONE on $cpus (others: $share% of a core)" || echo "DISTURBED on $cpus (others: $share% of a core): void; $(cat "/tmp/who.$$")"
+rm -f "/tmp/who.$$"
 exit $code

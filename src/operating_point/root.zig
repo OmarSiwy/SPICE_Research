@@ -333,8 +333,14 @@ pub fn Batch(comptime T: type) type {
         /// zero (`evaluate`), then the linear elements and the lanes' source
         /// values stamped (`stamp_linear`). Allocates nothing.
         pub fn stampStepSize(batch: *Self, context: Context(T)) void {
+            // Whatever volts `prepare` starts from: what a constant device gives at a point other than zero would stay in every
+            // residual as an offset. The points wait in the residual's plane meanwhile, as in `small_signal.Linearized`.
+            const points = batch.x[0..batch.planes.residual.len];
+            @memcpy(batch.planes.residual, points);
+            @memset(points, 0);
             assembly.linearize(.step_size, context.circuit, context.layout, &batch.stage, batch.x, context.pool, context.width, context.site);
             T.stampLinear(context.system, context.circuit, batch.stage, &batch.planes, batch.volts, context.pool, context.width, context.site);
+            @memcpy(points, batch.planes.residual);
             batch.stands = false;
         }
 
@@ -426,8 +432,8 @@ pub fn Batch(comptime T: type) type {
         /// ground), if its last climb converged, else cold. With P4 a warm
         /// solve has `itl4` iterations, and a cold one starts from P4's
         /// pass; without it the warm solve has `itl2`, as ngspice's sweeps
-        /// do. The ladder from zero stands behind either. The step-size
-        /// plane is stamped again at zero for the new point. Allocates as
+        /// do. The ladder from zero stands behind either. Of the step-size
+        /// planes a source moves the offset alone, a field all. Allocates as
         /// `solve` does. Errors: `OutOfMemory`, after which the batch is not
         /// to be iterated.
         /// Asserts a batch of one lane whose climb has ended, and a point with no nodesets.
@@ -444,7 +450,7 @@ pub fn Batch(comptime T: type) type {
                 set.* = if (next.source != .none and next.source.index() == source) next.volts else volts;
             }
             @memset(batch.x, 0);
-            batch.stampStepSize(context);
+            if (batch.own_fields[0]) batch.stampStepSize(context) else T.stampOffset(context.system, batch.stage, &batch.planes, batch.volts, context.pool, context.width);
             const waved = context.initialiser == .wave_order;
             // Whether the lane still has P4's start to fall to.
             var waves_left = waved;
@@ -590,9 +596,11 @@ pub fn Batch(comptime T: type) type {
 
         /// The row of `lane` that does not balance where the last assembly stood (`solver.nonlinear.balance`).
         fn missing(batch: *const Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!?solver.nonlinear.balance.Missing {
+            const point = .{ .lanes = batch.lane_count, .x = batch.x, .planes = &batch.planes, .cells = batch.stage.padded(), .residual = batch.planes.residual, .anchors = batch.anchors.items };
+            if (solver.nonlinear.balance.holds(context, point, lane)) return null;
             const room = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(context));
             defer gpa.free(room);
-            return solver.nonlinear.balance.missing(room, context, .{ .lanes = batch.lane_count, .x = batch.x, .planes = &batch.planes, .cells = batch.stage.padded(), .residual = batch.planes.residual, .anchors = batch.anchors.items }, lane);
+            return solver.nonlinear.balance.missing(room, context, point, lane);
         }
 
         /// An operating point is published after Newton's last step.

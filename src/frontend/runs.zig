@@ -6,6 +6,7 @@
 //!
 //! Contents:
 //! - `pub const Setting = struct`: what the groups of a deck run with.
+//! - `pub fn count(passes: []const Pass) u32`: how many groups may go side by side.
 //! - `pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!u64`
 
 const std = @import("std");
@@ -16,7 +17,9 @@ const exec = @import("exec");
 const plan = @import("plan");
 const probe = @import("probe");
 const run = @import("run");
+const measure = @import("measure.zig");
 const periodic = @import("periodic.zig");
+const spectra = @import("spectra.zig");
 const starts = @import("starts.zig");
 const Answers = @import("answers.zig").Answers;
 const Deck = @import("root.zig").Deck;
@@ -24,6 +27,7 @@ const Job = @import("root.zig").Job;
 const Notes = @import("notes.zig").Notes;
 const Pass = @import("passes.zig").Pass;
 const Template = @import("template.zig").Template;
+
 /// `arena` keeps the answers. It and the system behind `memory` are asked by several workers at once.
 pub const Setting = struct {
     memory: *run.Memory,
@@ -31,8 +35,6 @@ pub const Setting = struct {
     io: std.Io,
     pool: *exec.Pool,
     machine: *const plan.machine.Machine,
-    /// What a Monte Carlo measures of a run.
-    measured: []const core.Measure,
 };
 
 const Error = Notes.Error || run.Error;
@@ -51,6 +53,13 @@ const Worker = struct { deck: Deck, memory: run.Memory, pool: exec.Pool, scratch
 /// What a group did that the next ones have to know.
 const Told = struct { drawn: u64 = 0, on_card: bool = false };
 
+/// How many steps and runs `passes` are: more than so many workers have nothing to do.
+pub fn count(passes: []const Pass) u32 {
+    var groups: u32 = 1;
+    for (passes[1..], passes[0 .. passes.len - 1]) |pass, before| groups += @intFromBool(pass.step != before.step);
+    return groups;
+}
+
 /// Runs `passes` and puts what they come to into `answers`. Returns how many random numbers were drawn. Errors: the first
 /// group's, in the deck's order, that failed, with what was said up to there in `notes`.
 pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!u64 {
@@ -61,13 +70,18 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
     var scratch: std.heap.ArenaAllocator = .init(system);
     defer scratch.deinit();
     var first = try answers.fresh(scratch.allocator());
-    const told = try group(deck, setting, notes, setup, groups[0], &first);
+    const threads = setting.pool.workerCount();
+    // What one run is best given, where the caller knows: the other workers are for the runs beside it.
+    const alone: u32 = if (@hasField(@TypeOf(setup), "alone")) @min(setup.alone, threads) else threads;
+    var few = setting.pool.first(alone);
+    var ahead = setting;
+    ahead.pool = &few;
+    const told = try group(deck, ahead, notes, setup, groups[0], &first);
     try answers.take(try first.settled(setting.arena, &.{}));
     var taken: u64 = scratch.queryCapacity();
     for (setting.memory.blocks[0..setting.memory.block_count]) |block| taken += block.len;
     const others = groups[1..];
 
-    const threads = setting.pool.workerCount();
     const wanted: u32 = @intCast(@min(threads, others.len));
     const free = if (freeBytes(setting.io)) |bytes| bytes / 2 else std.math.maxInt(u64);
     const fits: u32 = @intCast(std.math.clamp(free / @max(taken, 1), 1, wanted));
@@ -92,8 +106,8 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
         var own: std.heap.ArenaAllocator = .init(system);
         errdefer own.deinit();
         const templates = try own.allocator().dupe(?*const Template, deck.templates);
-        const pool = exec.Pool.init(system, setting.io, @max(1, threads / at_once)) catch return error.OutOfMemory;
-        worker.* = .{ .deck = .{ .arena = own, .outline = deck.outline, .templates = templates }, .memory = .init(system, setting.io), .pool = pool, .scratch = .init(system) };
+        const pool = exec.Pool.init(system, setting.io, @min(alone, @max(1, threads / at_once))) catch return error.OutOfMemory;
+        worker.* = .{ .deck = .{ .arena = own, .outline = deck.outline, .templates = templates, .io = setting.io }, .memory = .init(system, setting.io), .pool = pool, .scratch = .init(system) };
         ready += 1;
     }
     var context: Side(@TypeOf(setup)) = .{ .setting = setting, .setup = setup, .answers = answers, .groups = others, .slots = slots, .workers = workers };
@@ -172,6 +186,24 @@ fn freeBytes(io: std.Io) ?u64 {
 /// Runs the passes of one step or run, one after the other.
 fn group(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!Told {
     var told: Told = .{};
+    // What is asked of the waves afterwards, by the values of this step or run: those of its first pass, for the others are
+    // the points of its sweeps.
+    var way: std.heap.ArenaAllocator = .init(setting.memory.system);
+    defer way.deinit();
+    var measured: []const core.Measure = &.{};
+    var spectrums: std.ArrayList(spectra.Card) = .empty;
+    const asks_after = for (deck.outline.controls.items) |control| switch (control.kind) {
+        .measure, .four, .fft => break true,
+        else => {},
+    } else false;
+    if (asks_after) {
+        var within = try deck.under(way.allocator(), notes, passes[0]);
+        measured = try measure.list(&within.evaluator, setting.arena);
+        try notes.settled();
+        for (within.evaluator.outline.controls.items, 0..) |control, row| if (control.kind == .four or control.kind == .fft) {
+            try spectrums.append(way.allocator(), try spectra.read(&within.evaluator, setting.arena, @intCast(row)));
+        };
+    }
     for (passes) |whole| {
         var part = whole.part;
         while (true) {
@@ -190,7 +222,9 @@ fn group(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: [
         }
         setting.memory.settle();
     }
-    if (passes[0].draw != null) try answers.gather(passes[passes.len - 1], setting.measured);
+    if (passes[0].draw != null) try answers.gather(passes[passes.len - 1], measured);
+    for (spectrums.items) |*card| try answers.addSpectra(&deck.outline.files, notes, card);
+    for (answers.rows.items) |*row| row.measures = measured;
     return told;
 }
 

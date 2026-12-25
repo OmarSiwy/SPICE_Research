@@ -1,0 +1,266 @@
+=== ac-rc-dec
+rc lowpass
+v1 in 0 dc 0 ac 1
+r1 in out 1k
+c1 out 0 1u
+.ac dec 7 3 7k
+.meas ac f3 when vdb(out)=-3
+.meas ac g find vdb(out) at=159
+.meas ac ph find vp(out) at=159
+.meas ac pk max vm(out)
+.end
+=== ac-oct
+oct odd
+v1 in 0 ac 2 45
+r1 in out 1k
+c1 out 0 1u
+.ac oct 3 10 1000
+.end
+=== ac-lin
+lin even and odd
+v1 in 0 ac 1
+r1 in out 1k
+c1 out 0 1u
+.ac lin 7 10 1000
+.end
+=== ac-lin1
+one frequency by lin
+v1 in 0 ac 1
+r1 in out 1k
+c1 out 0 1u
+.ac lin 1 100 100
+.end
+=== ac-lin1b
+one point though the stop is another
+v1 in 0 ac 1
+r1 in out 1k
+c1 out 0 1u
+.ac lin 1 100 1000
+.end
+=== ac-lin2
+v1 in 0 ac 1
+v1 in 0 ac 1
+r1 in out 1k
+c1 out 0 1u
+.ac lin 2 100 1000
+.end
+=== ac-dec-same
+one frequency by dec
+v1 in 0 ac 1
+r1 in out 1k
+c1 out 0 1u
+.ac dec 10 100 100
+.end
+=== ac-dec1
+one a decade, the stop off the grid
+v1 in 0 ac 1
+r1 in out 1k
+c1 out 0 1u
+.ac dec 1 1 5e3
+.end
+=== ac-zero-lin
+from dc
+v1 in 0 dc 1 ac 1
+r1 in out 1k
+c1 out 0 1u
+l1 out x 1m
+r2 x 0 1k
+.ac lin 3 0 2k
+.end
+=== ac-isrc
+input on a current source, output a current
+i1 0 a dc 1m ac 1m 90
+r1 a 0 1k
+l1 a b 1m
+v2 b c 0
+c1 c 0 1n
+r2 c 0 10k
+.ac dec 5 1k 10meg
+.meas ac x find im(v2) at=100k
+.meas ac y find vm(a,b) at=100k
+.end
+=== ac-twosrc
+two sources with phases, floating
+v1 a b ac 1 0
+v2 b c dc 3 ac 1 180
+v3 c 0 dc -1 ac 0.5 -90
+r1 a 0 1k
+r2 b 0 1k
+r3 c a 1k
+c1 a b 1n
+.ac dec 3 1k 1meg
+.end
+=== ac-noac
+no source has an ac value
+v1 a 0 1
+r1 a b 1k
+c1 b 0 1n
+.ac dec 3 1k 1meg
+.end
+=== ac-two
+two of a kind
+v1 in 0 ac 1
+r1 in out 1k
+c1 out 0 1u
+.ac dec 2 1 100
+.ac lin 3 10 1000
+.meas ac g find vm(out) at=100
+.end
+=== ac-mos
+common source, level 1
+.model n nmos level=1 vto=0.5 kp=200u lambda=0.1 tox=10n cgso=1n cgdo=1n cbd=10f cbs=10f
+vdd vdd 0 1.8
+vin g 0 dc 0.8 ac 1
+rd vdd d 10k
+m1 d g 0 0 n w=10u l=1u
+cl d 0 100f
+.ac dec 5 1k 10g
+.end
+=== ac-bjt
+common emitter
+.model q npn bf=100 is=1e-16 vaf=50 tf=10p cje=1p cjc=0.5p rb=100 re=1 rc=10
+vcc c1 0 5
+vb b 0 dc 0.75 ac 1m
+rc c1 c 1k
+q1 c b 0 q
+.ac dec 5 1k 10g
+.end
+=== ac-diode
+.model
+.model d d is=1e-14 cjo=1p tt=1n rs=10
+v1 a 0 dc 0.7 ac 1
+r1 a b 1k
+d1 b 0 d
+.ac dec 4 1k 1g
+.end
+=== ac-coupled
+transformer
+v1 a 0 ac 1
+r1 a b 10
+l1 b 0 1u
+l2 c 0 4u
+k1 l1 l2 0.98
+r2 c 0 50
+.ac dec 5 10k 100meg
+.end
+=== ac-ctrl
+controlled sources of all kinds
+v1 a 0 dc 0.1 ac 1
+r1 a b 1k
+c1 b 0 1n
+e1 c 0 b 0 -5
+r2 c d 1k
+g1 0 e d 0 1m
+r3 e 0 2k
+f1 0 f v1 3
+r4 f 0 100
+h1 h 0 v1 50
+r5 h 0 1k
+c2 d 0 1n
+.ac dec 5 1k 10meg
+.end
+=== ac-negr
+negative elements
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 -1n
+l1 b c 1m
+r2 c 0 1k
+.ac dec 3 1k 1meg
+.end
+=== ac-zero-el
+zero elements
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 0
+l1 b c 0
+r2 c 0 1k
+.ac dec 3 1k 1meg
+.end
+=== ac-extreme
+extreme values
+v1 a 0 ac 1
+r1 a b 1e12
+c1 b 0 1e-18
+r2 b c 1e-3
+l1 c 0 1e-15
+r3 c 0 1e9
+.ac dec 2 1 1e15
+.end
+=== ac-temp
+.temp around it
+.temp 85
+v1 a 0 ac 1
+r1 a b 1k tc1=1m tc2=1u
+c1 b 0 1n
+.ac dec 3 1k 1meg
+.end
+=== ac-bsrc
+b source linearised
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+b1 c 0 v=v(b)*v(b)+0.5*v(a)
+r2 c 0 1k
+b2 0 d i=1m*v(c)*v(b)
+r3 d 0 1k
+.ac dec 3 1k 1meg
+.end
+=== ac-save-missing
+save what is not there
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 1n
+.save v(b) v(nothere) i(v1)
+.ac dec 3 1k 1meg
+.end
+=== ac-nodeset
+nodeset before
+.model n nmos level=1 vto=0.5 kp=200u
+.model p pmos level=1 vto=-0.5 kp=80u
+vdd vdd 0 1.8
+vi in 0 dc 0 ac 1
+mn1 q qb 0 0 n w=2u l=1u
+mp1 q qb vdd vdd p w=5u l=1u
+mn2 qb q 0 0 n w=2u l=1u
+mp2 qb q vdd vdd p w=5u l=1u
+ci in q 10f
+cq qb 0 10f
+.nodeset v(q)=1.8 v(qb)=0
+.ac dec 3 1meg 10g
+.end
+=== ac-ic
+an ic card and ac
+v1 in 0 ac 1
+r1 in out 1k
+c1 out 0 1u ic=2
+.ic v(out)=3
+.ac dec 1 1 100
+.op
+.end
+=== ac-op-tran
+op ac tran in one deck
+v1 in 0 dc 1 ac 1 sin(1 1 1k)
+r1 in out 1k
+c1 out 0 1u
+.tran 10u 1m
+.ac dec 1 1 100
+.op
+.end
+=== ac-ishort
+current source into a short
+i1 0 a ac 1
+v1 a 0 0
+l1 a b 1u
+c1 b 0 1n
+.ac dec 5 1meg 10meg
+.end
+=== ac-switch
+a switch in ac
+.model s sw(vt=0.5 vh=0 ron=10 roff=1meg)
+v1 a 0 dc 1 ac 1
+vc c 0 dc 1 ac 1
+s1 a b c 0 s
+c1 b 0 1n
+.ac dec 3 1k 100meg
+.end
