@@ -836,12 +836,13 @@ test "an operating point whose latches stand between their states says how many 
     // Oracle: by hand: two equal inverters in a loop rest at one voltage, where each has a gain over
     // one, so any push grows; ngspice 47 leaves them there too, by `.op` and through 20 ns, and says
     // nothing. Three in a loop swing instead, and their point is the only one. A nodeset chooses.
+    // The first node is the one the deck names first: a transistor's drain, `r0`.
     const models = "cells\n.model n nmos level=1 vto=0.5 kp=100u tox=1e-8\n.model p pmos level=1 vto=-0.5 kp=40u tox=1e-8\nvdd vdd 0 1.8\n";
     const Case = struct { loops: []const []const []const u8, more: []const u8 = "", says: ?[]const u8 };
     const three: []const []const []const u8 = &.{ &.{ "q0", "r0" }, &.{ "q1", "r1" }, &.{ "q2", "r2" } };
     for ([_]Case{
-        .{ .loops = three, .says = "3 cells of this operating point are balanced between two states (first: q0)" },
-        .{ .loops = three, .more = ".nodeset v(q0)=1.8 v(r0)=0 v(q2)=0 v(r2)=1.8\n", .says = "1 cell of this operating point is balanced between two states (first: q1)" },
+        .{ .loops = three, .says = "3 cells of this operating point are balanced between two states (first: r0)" },
+        .{ .loops = three, .more = ".nodeset v(q0)=1.8 v(r0)=0 v(q2)=0 v(r2)=1.8\n", .says = "1 cell of this operating point is balanced between two states (first: r1)" },
         .{ .loops = three, .more = ".nodeset v(q0)=1.8 v(r0)=0 v(q1)=1.8 v(r1)=0 v(q2)=0 v(r2)=1.8\n", .says = null },
         .{ .loops = &.{&.{ "a", "b", "c" }}, .says = null },
     }) |case| for ([_][]const u8{ ".op\n", ".dc vdd 1.8 1.7 -0.05\n", ".tran 10p 1n\n" }) |analysis| {
