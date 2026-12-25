@@ -3045,6 +3045,23 @@ MOS1's limiter needs the threshold at the last iterate, which a kernel's cannot 
 - *What holds `ab_integ` and `ab_opamp` at ngspice's own time* (by region, the least of seven runs beside other work): evaluation is still 73% of them, 353 and 346 ns a transistor where `nand`'s same model has 190, for 31 transistors stand on 19 cards and most compute alone in their vector; and a third of what is evaluated is what a transistor remembers after an accepted step.
   A solve of 94 unknowns takes 22.6 us, 16.4 of them evaluation; ngspice needs 18 in all. At `nand`'s 190 ns it would be 15. The shared vector over several cards, which was to give that, brought nothing on `jge` (`kernel-many-cards`).
 - *Values:* on eight grids the points, the iterations and the error against the careful run are the same on all ten open transients that have one, `ab_opamp`'s error 1.004.
+  `chip2`, with the kernels alone: complete on all eight, 3,206 to 3,547 points, errors 0.0008 to 0.0019. Two have no careful run, old against new: `mem_plus` the same 348 points and 1.3e-12 of a node's swing apart, `pchip` 4,174 and 4,169 points and 1.3% apart at the most, 0.08% rms.
+- *Held out, looked at once* (one core; the clock as above, or instructions in user space by `perf stat`, one run each):
+
+| | whole run by clock | by instructions | gain on ngspice 47 at 1acd50ab, and with it | error, before and after |
+|---|---|---|---|---|
+| `add32.tran` | 0.394 (one round) | 0.387 | 1.58, 4.0 | 0.0169, 0.0171 |
+| `sram.tran` | pending | 0.421 | 1.52, 3.6 by count | see below |
+| `cram.tran` | 0.427 | 0.422 | 0.93, 2.2 | 0.0024, 0.0024 |
+| `ram2k.tran` | pending | 0.451 | 2.14, 4.7 by count | 0.0022, 0.0022 |
+| `ring.tran` | pending | 0.467 | 42.6, 91 by count | 0.457, 0.385, its phase |
+| `mosrect.tran` | 0.621 | 0.588 | 1.03, 1.7 | 7.5e-5, 7.5e-5 |
+| `pump.tran` | 0.966 | 0.885 | 0.96, 1.0 | 0.094, 0.094 |
+| `voter.tran` | pending | 0.988 | ngspice stopped after 240 s | no careful run |
+| `e1480.tran` | 1.005 | 0.996 | ngspice does not end | 2.0e-5, 2.0e-5 |
+
+  The clock is 1 to 2% over the count, on `mosrect` and `pump`, both under 10 ms, 6 and 9%. So the line's `add32` is over 3 times ngspice by the clock and `sram` by the count alone; the four clocks come with the final measurement, for another program held a core through six pieces of a minute.
+  `sram`'s error went from 1.3e-4 to 3.0e-3 at the default, where ngspice's own default has 3.1e-3. That is the draw of the grid: over eight grids 3.1e-4 to 3.4e-3 before, 2.3e-4 to 3.5e-3 after, means 0.0016 and 0.0016. It is one sample of 400 on one edge of 4.87 V/ns; without it every run has 2e-5 to 7e-5, and all have 17 of 17 edges.
 *Built,* eight shapes: MOS1 with an oxide; MOS2 with squares at its ends, without a subthreshold slope, without perimeters, with resistances of its own; MOS3 with ends, without, and plain.
 *Three premises of other code fell,* each now with a test on every kernel, each seen red:
 - *The step's bound.* ngspice tests a level-1 to 3 transistor's three gate charges apart; a kernel has their sum at each terminal, and the rule counted sites, so it tested the body's charge alone and steps
