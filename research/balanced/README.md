@@ -5,20 +5,27 @@ states. `python3 study.py self` checks it on circuits by hand. It needs numpy an
 
 ## The study, 25 December 2026
 
-| Point | n | Real growing root above 1e7/s (oracle) | Cells turned |
+`study.py`'s test is `cells`: `G + 1e7 C`, each row matched to a column, is cut where an entry is under `eps` of its row's matched one; of each strongly connected part the determinant's sign
+is compared with that of `G + 1e15 C`. An odd number of real roots between the two shifts turns it. The oracle is an eigensolver, dense up to some 1,500 unknowns, Arnoldi above.
+
+| Point | n | Real growing roots over 1e7/s | Cells told |
 |---|---|---|---|
-| `caravel_clocking_use`, C14's dropped form: fell after 18 ns in ngspice | 5,166 | one, 1.198e9 | 1 |
-| `caravel_clocking_use` as it stands | 5,166 | none | 0 |
-| `caravel_clocking` | 5,166 | none | 0 |
-| `digital_pll`, both forms | 4,163 | none | 0, 0 |
-| `dac` | 6,366 | none | 0 |
+| `caravel_clocking_use`, C14's dropped form: fell after 18 ns in ngspice | 5,166 | 1, at 1.198e9 | 1 |
+| `mem_plus` as `vs-driver` finds it | 17,788 | not asked; 12 nodes in the middle | 6, those 12 nodes and no other |
+| `mem_plus` with every cell put in the middle, as `circuit-spice` finds it | 17,788 | not asked; 2,048 nodes in the middle | 1,024, those 2,048 nodes and no other |
+| `latches_1k`: "no input tells them which way" | 502 | 250, at 2.53e9 | 250 |
+| `mcnc_latch`, bipolars | 65 | 1, at 1.2e9 | 1 |
+| `caravel_clocking_use`, `caravel_clocking`, `digital_pll`, `dac` as they stand | 4,163 to 6,366 | none | 0 |
+| `smult20`, `pc_frame` as they stand | 28,759, 35,098 | not asked | 0 |
+| 112 more circuits, every open one of the coverage set and the decks of our own up to 60,000 unknowns | | none in the 12 asked | 0 |
 
-*Cells turned* is the test: the matrix `G + 1e7 C`, each row matched to a column, is cut where an entry is under `eps` of its row's matched one; of each strongly
-connected part the determinant's sign is compared with that of `G + 1e15 C`. An odd number of real roots between the two shifts turns it. The table is the same for `eps` 0.3, 0.1,
-0.03, 0.01 and 0.001. The root's own direction has its ten largest entries on the nodes of the cell told, `n1259` among them, which moved first in ngspice. exp(1.198e9 x 18 ns) is 2e9: a disturbance of
-a nanovolt reaches a volt in the time it stood.
+- `eps` from 0.003 to 1e-5 gives this table; at 1e-6 the seven large points still do. **From 0.01 up it misses `mem_plus`:** a series resistance of 0.02 S stands beside the 1e-4 S that closes the loop.
+- *Oscillators are told apart.* Two rings (137 and 124 growing pairs), a VCO and a Colpitts have growing roots that swing, and no cell is told: a pair turns no sign.
+- The root's own direction on `caravel_clocking_use` has its ten largest entries on the cell told, `n1259` among them, which moved first in ngspice. exp(1.198e9 x 18 ns) is 2e9: a nanovolt reaches a volt in the time it stood.
+- All of `mem_plus`, `latches_1k` and `mcnc_latch` came from plain Newton. A test kept for climbs that needed another rung would see none of them.
 
-*What does not work.* The sign of the whole determinant: equal cells cancel. Counting the pivots that change sign between the two shifts in one pivot order: 8 to 20 do on
-points that hold, in pairs within a cell, and 23 on the false one. Roots under 1e7/s are no latches here: a node without a DC path has a root at zero, which rounding puts at 1e3 to 2e6.
+*What fails.* The sign of the whole determinant: equal cells cancel. Counting the pivots that change sign in one order: 8 to 20 do on points that hold, in pairs within a cell, for 23 on the false one.
+A random push in every unknown and four linear time steps at each of five lengths (`push`): it tells 20 to 400 nodes on every point that holds, for a push grows on its way down a chain of gates, and
+more steps to outlast that cost more. Roots under 1e7/s are no latches here: a node without a DC path has a root at zero, which rounding puts at 1e3 to 2e6.
 
-*Not known yet:* `mem_plus`, the second false point; `smult20` and `pc_frame`; oscillators; what it costs in the core.
+*Not known yet:* what it costs in the core; two latches inside one cell cancel, seen nowhere so far.

@@ -3,7 +3,9 @@ Usage: PYTHONPATH=<numpy and scipy> python3 study.py <file>...   |   python3 stu
 For each file:
   roots   the oracle: eigenvalues s of (G + s C) v = 0 with Re s > 0, by scipy's Arnoldi at real shifts from 1e5 to 1e14 a second,
           real ones (one-sided growth: a latch between its states) apart from pairs (swinging: an oscillator)
-  cells   the matrix at a slow shift cut into strongly coupled cells: every row matched to a column (largest product), an entry kept where it is over
+  push    a random push in every unknown, then `STEPS` linear backward Euler steps at each length of a ladder: a root s > 0 multiplies its
+          own nodes by 1 / (1 - h s) a step, over 1.33 for h s from 0.25 to 1.75, and every stable root shrinks. Told: the nodes that grew so in each of the last two steps
+  cells   fails where a series resistance hides a loop (`mem_plus`): the matrix at a slow shift cut into strongly coupled cells: every row matched to a column (largest product), an entry kept where it is over
           EPS of its row's matched one, the strongly connected parts; the cells whose determinant has the other sign at a femtosecond
   flips   a first cheap test, which fails: pivots turn in pairs on good points. G + 1e3 C factored with pivoting, G + 1e15 C in the same order; the rows whose pivot has the other sign"""
 import sys, time
@@ -103,6 +105,28 @@ def cells(G, C, eps, sigma=SIGMA, slow=SLOW):
     return turned, int((np.diff(starts) > 1).sum()), largest
 
 
+LADDER = [1e-11 * 7 ** k for k in range(5)]  # h s in 0.25 to 1.75 for s from 1e7 to 1.75e11
+STEPS = 4
+
+
+def push(G, C, nodes, seed=1, ladder=LADDER, steps=STEPS):
+    """Per length: the nodes whose push grew by over 1.3 in each of the last two steps, and by how much at most. Unscaled matrices."""
+    start = np.random.default_rng(seed).uniform(-1, 1, G.shape[0]); start[nodes:] = 0
+    told, spent = [], 0.0
+    for h in ladder:
+        began = time.perf_counter()
+        A = C / h; lu = sla.splu((G + A).tocsc()); d = [start]
+        for _ in range(steps):
+            d.append(lu.solve(A @ d[-1]))
+        spent += time.perf_counter() - began
+        a, b, c = (v[:nodes] for v in d[-3:])
+        floor = 1e-6 * abs(start).max()
+        with np.errstate(all="ignore"):
+            grew = (abs(b) > 1.3 * abs(a)) & (abs(c) > 1.3 * abs(b)) & (abs(c) > floor) & ((c / b) * (b / a) > 0)
+            told.append((h, np.nonzero(grew)[0], float((abs(c[grew]) / abs(b[grew])).max()) if grew.any() else 0.0))
+    return told, spent
+
+
 def cell(k, unlike=0.0):
     """A cross-coupled pair with gain k, its loads 1 S and 1 F: roots k - 1 and -k - 1."""
     return np.array([[1.0, k], [k * (1 + unlike), 1.0]]), np.eye(2)
@@ -120,6 +144,9 @@ def self_test():
     assert tell([cell(3)]) % 2 == 1 and tell([cell(0.5)]) == 0
     assert tell([cell(3)] * 8, 1e-3) >= 8 and tell([cell(0.5)] * 8, 1e-3) == 0
     assert tell([ring(4)]) % 2 == 0, tell([ring(4)])
+    # The pair with k = 3 has a root at 2: at h = 0.25 it doubles a step; the ring with k = 4 has 1 + 3.46i, which turns.
+    P = lambda blocks, h: len(push(*[sp.csc_matrix(sp.block_diag([b[j] for b in blocks])) for j in (0, 1)], sum(len(b[0]) for b in blocks), ladder=[h], steps=12)[0][0][1])
+    assert P([cell(3)] * 8 + [cell(0.5)] * 3, 0.25) == 16 and P([cell(0.5)] * 3, 0.25) == 0
     M = lambda blocks: [sp.csc_matrix(sp.block_diag([b[j] for b in blocks])) for j in (0, 1)]
     assert len(cells(*M([cell(3)] * 8 + [cell(0.5)] * 3 + [ring(4)]), 1e-2, 1e6, 1e-3)[0]) == 8
     print("self test passed: pairs, eight pairs alike, a ring:", tell([cell(3)]), tell([cell(3)] * 8, 1e-3), tell([ring(4)]))
