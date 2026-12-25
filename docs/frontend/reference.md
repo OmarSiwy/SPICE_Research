@@ -77,7 +77,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.pac frequency dec\|oct\|lin points from to [sidebands]` | |
 | `.pnoise v(out) source dec\|oct\|lin points from to frequency` | |
 | `.trannoise v(out) [points=20] [time=]` | of the `.tran` above |
-| `.ic v(node)=value ...` | with `uic`, and where an oscillator starts |
+| `.ic v(node)=value ...` | where a transient starts, held while its operating point is solved; with `uic` without one |
 | `.nodeset v(node)=value ...` | |
 | `.temp degrees [degrees ...]`, `.option key=value ...` | [the options](7-analyses.md#options) |
 

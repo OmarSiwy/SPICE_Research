@@ -14,6 +14,7 @@ const exec = @import("exec");
 const plan = @import("plan");
 const Published = @import("solver").integrate.published.Published;
 const Fault = @import("small_signal").changed.Fault;
+const operating_point = @import("operating_point");
 
 /// Why a lane batch did not run. Its lanes are `failed`.
 pub const Refusal = union(enum) {
@@ -36,8 +37,8 @@ pub const Refusal = union(enum) {
     /// A sweep's points do not know one another, and this switch of the circuit has hysteresis:
     /// where it stands inside its band is what the points before left.
     hysteresis: device.Kind,
-    /// A row's point holds this node, which a source or a coil holds already: its current would carry the difference.
-    held: core.UnknownId,
+    /// A row's point holds this node at other volts than a source gives it, whose current would carry the difference.
+    held: operating_point.held.Clash,
     /// The circuit's matrix has no zero-free diagonal: it is singular
     /// whatever its values, and no factor exists.
     structurally_singular,

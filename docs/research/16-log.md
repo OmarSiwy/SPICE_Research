@@ -142,6 +142,10 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured: SkyWater's five BSIM3 devices, the memory cells among them, with their charges | all 16 capacitances at 102 points, both ways round: four of the five within 7e-16 of ngspice's, the fifth 1.8e-4 | `research/frontend/beyond-sky130A.tsv` |
+| fault of ngspice: a BSIM3 card of version 3.2 has its junctions taken to the temperature again at every analysis (`b3v32temp.c:116`, `*=`) | 0.24% less a time at 27 degrees for a card of 30; 9% after the 102 points of a loop. The bench asks these at 30 | `beyond.py` |
+| in: `.ic` without `uic`, the nodes held while the start is solved | a latch written to one side ends at ngspice 47's volts; a card that contradicts a source is refused, where ngspice runs 5e9 A | NL25, C16 |
+| in: a coil that shorts a source, or two side by side, is named where an operating point fails | the values of two side by side were right and called not complete | NL25, request 80 |
 | in: `K`, coupled coils, with nothing new in the core: each coil behind a wire that is its current, and beside it a source of `M / L` of the other's | ngspice's `K` on ngspice's own time points, within 4e-11 V of 0.7, `k` = 1 among them; 200 coils with 3,429 couplings 0.26 s for 0.31 | NL24, `research/frontend/coils-and-lines.md` |
 | out: the same through the inverse of the group's inductances | as exact, but `k` = 1 has none, and it fills up: 1.35 s for 0.22 at 100 coils | the same page |
 | measured: SkyWater's five BSIM3 devices, the memory cells among them, with their charges | all 16 capacitances at 102 points, both ways round: four of the five within 7e-16 of ngspice's, the fifth 1.8e-4 | `research/frontend/beyond-sky130A.tsv` |

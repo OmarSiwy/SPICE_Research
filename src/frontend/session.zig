@@ -30,6 +30,7 @@ const periodic = @import("periodic.zig");
 const place = @import("place.zig");
 const ports_module = @import("ports.zig");
 const spectra = @import("spectra.zig");
+const starts = @import("starts.zig");
 const Built = place.Built;
 const Code = @import("notes.zig").Code;
 const Cursor = @import("cursor.zig").Cursor;
@@ -48,7 +49,7 @@ const Control = outlines.Control;
 /// a run that drives one port the circuit's ports, in the order of their runs;
 /// what the core's result becomes; whether its period was an unknown; and what
 /// the nodes of a transient were told to start at, null for one that starts from rest.
-pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is, oscillates: bool = false, held: ?[]const Nodeset = null };
+pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is, oscillates: bool = false, is_silent: bool = false, held: ?[]const Nodeset = null };
 
 /// Turns analysis cards into rows and queries.
 pub const Asker = struct {
@@ -64,6 +65,8 @@ pub const Asker = struct {
     control: u32 = 0,
     nodesets: std.ArrayList(Nodeset) = .empty,
     initial: std.ArrayList(Nodeset) = .empty,
+    /// The last .ic card; asked for where there is one.
+    initial_card: Place = undefined,
     /// The circuit's nodes by name, filled when one is first looked up.
     nodes: std.AutoHashMapUnmanaged(names.Key, u32) = .empty,
     op: std.ArrayList(Row("op")) = .empty,
@@ -85,6 +88,9 @@ pub const Asker = struct {
     fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
         const evaluator = asker.evaluator;
         const arena = asker.arena;
+        if (asker.initial.items.len != 0 and (control.kind == .op or control.kind == .dc)) {
+            try evaluator.notes.warn(&evaluator.outline.files, .ignored, asker.initial_card, "an .ic is where a transient starts: .op and .dc are solved without it, as in ngspice", .{});
+        }
         switch (control.kind) {
             .op => try asker.query("op", 0),
             .dc => {
@@ -252,7 +258,12 @@ pub const Asker = struct {
             for (asker.initial.items) |told_node| values[told_node.node.index()] = told_node.volts;
             row.start = .{ .initial = values };
         } else if (asker.initial.items.len != 0) {
-            return asker.refuse(.unsupported, control.card, "an .ic without 'uic' on this card holds the nodes while the start is solved, which is not built", .{});
+            const held = try starts.last(asker.arena, asker.initial.items);
+            row.start = .{ .operating_point = @intCast(asker.op.items.len) };
+            try asker.op.append(asker.arena, .{ .nodesets = try starts.others(asker.arena, asker.nodesets.items, held), .held = held });
+            // Asked for by itself as well, for a transient that waits for a point says nothing of why there is none.
+            try asker.query("op", asker.op.items.len - 1);
+            asker.last().is_silent = true;
         }
         const crossings = try asker.arena.alloc(@typeInfo(@FieldType(Row("tran"), "crossings")).pointer.child, asker.built.turns.len);
         for (crossings, asker.built.turns) |*crossing, turn| crossing.* = .{ .node = turn.node, .threshold = turn.volts, .band = turn.band };
@@ -408,8 +419,7 @@ pub const Asker = struct {
     }
 };
 
-/// A node and the volts a card gives it.
-pub const Nodeset = @typeInfo(@FieldType(Row("op"), "nodesets")).pointer.child;
+pub const Nodeset = starts.Nodeset;
 
 /// The session of the analysis cards `pass` runs, in the deck's order, per
 /// query its card, and what the `.ic` cards hold. Its tables live in the evaluator's arena; it borrows
@@ -419,7 +429,10 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
     const controls = evaluator.outline.controls.items;
     for (controls) |control| {
         if (control.kind == .nodeset) try asker.told(control, &asker.nodesets);
-        if (control.kind == .initial) try asker.told(control, &asker.initial);
+        if (control.kind == .initial) {
+            try asker.told(control, &asker.initial);
+            asker.initial_card = control.card;
+        }
     }
     try asker.op.append(asker.arena, .{ .nodesets = asker.nodesets.items });
     for (controls, 0..) |control, row| {

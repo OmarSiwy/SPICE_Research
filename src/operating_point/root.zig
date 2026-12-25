@@ -66,6 +66,8 @@ const waves = @import("waves.zig");
 const late = @import("late.zig");
 /// The nodes no DC current reaches (`adrift.zig`).
 pub const adrift = @import("adrift.zig");
+/// Which of the nodes a point asks to be held need it (`held.zig`).
+pub const held = @import("held.zig");
 const Circuit = core.circuit.Circuit;
 
 /// A voltage source of the circuit: a row of its source table.
@@ -101,7 +103,7 @@ pub const Point = struct {
     /// The nodes this point's first solve holds; the caller owns them for the run.
     nodesets: []const Nodeset = &.{},
     /// The nodes it holds to its end, on every rung: what a transient that starts here lets go of (ngspice's `.ic`, DECISIONS
-    /// C16). None is a node that a source or a coil holds (`homotopy.canHold`); the caller owns them for the run.
+    /// C16). None is one that a source holds at other volts (`held.of`); the caller owns them for the run.
     held: []const Nodeset = &.{},
 };
 
@@ -309,7 +311,7 @@ pub fn Batch(comptime T: type) type {
                     const set = row.source != .none and row.source.index() == source;
                     batch.volts[laneIndex(source, lane, count)] = if (set) row.volts else volts;
                 }
-                const held = batch.holds.len;
+                const holds_before = batch.holds.len;
                 for (row.nodesets) |nodeset| {
                     assert(nodeset.node.index() < context.circuit.nodeCount());
                     const unknown = Circuit.unknownOf(nodeset.node).index();
@@ -319,8 +321,10 @@ pub fn Batch(comptime T: type) type {
                     const entry = if (context.linear.split) |split| split.entry_of[slot] else slot;
                     batch.holds.append(unknown, entry, @intCast(lane), nodeset.volts);
                 }
-                if (batch.holds.len > held) batch.ladder.hold(lane);
-                for (row.held) |hold| try batch.anchors.append(gpa, .{ .node = Circuit.unknownOf(hold.node), .lane = @intCast(lane), .volts = hold.volts, .siemens = homotopy.hold_siemens });
+                if (batch.holds.len > holds_before) batch.ladder.hold(lane);
+                const held_on = (try held.of(gpa, context, row)).free;
+                defer gpa.free(held_on);
+                for (held_on) |hold| try batch.anchors.append(gpa, .{ .node = Circuit.unknownOf(hold.node), .lane = @intCast(lane), .volts = hold.volts, .siemens = homotopy.hold_siemens });
             }
             assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
         }

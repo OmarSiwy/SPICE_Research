@@ -85,12 +85,18 @@ Results are complex. In `.meas`, `vm(x)` is the magnitude, `vdb(x)` the magnitud
 - `longest`: a limit of your own on the step. Lower it when a waveform looks angular.
 - `uic`: start from initial conditions instead of an operating point. Each node starts where an `.ic` card puts it, and every other at 0 V. A source that is not at 0 V then steps there at time zero, and the capacitors behind it feel that step; name its node in the `.ic` if they should not. The row at time zero holds what the `.ic` gives, and for everything else what the first step finds a hundredth of a print step later; ngspice prints no such row. A node inside a device, behind a series resistance, starts at the volts of its terminal.
 
+To start from volts of your own you have three ways:
+
 ```text
-.ic v(a)=0 v(b)=1.2
-.tran 1p 5n uic
+.ic v(q)=1.7 v(qb)=0.1
+.tran 1p 5n
 ```
 
-An oscillator needs this: its operating point is a balance it would never leave. A latch does not: `.nodeset v(q)=1.8 v(qb)=0` and a plain `.tran` start it on the side you name, from a true operating point.
+- **`.ic` and a plain `.tran`.** The nodes you name are held at those volts while everything else settles around them, and are let go when the transient starts. The way to write a memory cell, and to push an oscillator off its balance. A node that a source holds stays the source's: naming it with the same volts does nothing, with others it is refused.
+- **`.nodeset` and a plain `.tran`.** Only a hint of where to look for the operating point. A latch starts on the side you name, at rest.
+- **`.ic` and `uic`.** No operating point at all: what you do not name starts at 0 V. For a circuit that has none.
+
+`.op`, `.dc` and `.ac` do not use an `.ic`.
 
 ## .noise
 

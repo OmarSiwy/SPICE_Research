@@ -29,7 +29,6 @@
 //! - `pub const Planes = struct`: the planes one load writes and reads.
 //! - `pub fn diagonalSlot(pattern: core.pattern.Pattern, row: u32) ?u32`
 //! - `pub fn carriesCurrent(pattern: core.pattern.Pattern, voltage: []const bool, node: u32) bool`
-//! - `pub fn canHold(pattern: core.pattern.Pattern, voltage: []const bool, node: u32) bool`
 //! - `pub fn load(targets: Targets, holds: Holds, ladder: *const Ladder, planes: Planes, pool: *exec.Pool, width: exec.Width) u64`
 
 const std = @import("std");
@@ -173,11 +172,6 @@ pub fn carriesCurrent(pattern: core.pattern.Pattern, voltage: []const bool, node
         if (std.mem.findScalar(core.UnknownId, branch, .from(node)) != null) return true;
     }
     return false;
-}
-
-/// Whether a conductance to a voltage can hold `node`: not where a source or a coil does, whose current would carry the difference.
-pub fn canHold(pattern: core.pattern.Pattern, voltage: []const bool, node: u32) bool {
-    return diagonalSlot(pattern, node) != null and !carriesCurrent(pattern, voltage, node);
 }
 
 /// Loads each lane's rung terms and held nodesets into `planes`. Returns
