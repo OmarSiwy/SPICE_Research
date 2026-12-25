@@ -95,6 +95,10 @@ def decks(name):
 OSDI_NGSPICE = os.environ.get("OSDI_NGSPICE", "/nix/store/mclawsglbgvysxshnl8rx09d1k7ld8bn-ngspice-45/bin/ngspice")
 
 
+# ngspice's own source since release 47 (5314f238): it judges a bipolar with an area, whose base-collector current 47 multiplies by it twice (docs/DECISIONS.md M13).
+HEAD = os.environ.get("NGSPICE_HEAD", "/home/omare/Documents/Projects/Ongoing/spice-work/rivals/ng48/bin/ngspice")
+
+
 def names():
     return sys.argv[2:] or [c["name"] for c in CIRCUITS]
 
@@ -106,7 +110,7 @@ def ngspice(d, stem, binary="ng", seconds=600, **how):
         os.remove(out)
     with open(stem + ".cir", "w") as file:
         file.write(d.ngspice_text(out, osdi=[OSDI[k] for k, _ in d.models.values() if k in OSDI][:1], **how))
-    program = OSDI_NGSPICE if any(k in OSDI for k, _ in d.models.values()) else f"{ORACLE}/{binary}/bin/ngspice"
+    program = OSDI_NGSPICE if any(k in OSDI for k, _ in d.models.values()) else HEAD if binary == "head" else f"{ORACLE}/{binary}/bin/ngspice"
     try:
         # To a file of at most 400 MB, for a run full of NaN prints a line for each until it is stopped; in 24 GB, for Sparse fills a grid of a million nodes.
         with open(stem + ".log", "w") as told:
@@ -214,15 +218,16 @@ def careful(d, stem):
     Sparse, for KLU does no noise and stops on a coil that starts at zero. The options come back as a fourth."""
     short = {"step_max": cap_of(d) / 10} if d.analysis[0] == "tran" else {}
     best = (None, [], "", "")
+    short["binary"] = "head" if any(kind == "x" and d.models[v[0]][0] == "gummel_poon" and v[1].get("area", 1) != 1 for kind, _, v in d.items) else "ng"
     for options in CAREFUL:
         for solver in ("klu", "") if d.analysis[0] != "noise" else ("",):
-            done = (*ngspice(d, stem, seconds=1500, options=options, solver=solver, **short), f"{options} {solver}".strip())
+            done = (*ngspice(d, stem, seconds=1500, options=options, solver=solver, **short), f"{options} {solver}{' head' * (short['binary'] == 'head')}".strip())
             if whole(d, done[1]):
                 return done
             best = max(best, done, key=lambda run: len(run[1]))
             if done[0] is None:  # too large for that: ngspice as it comes, in a third of its longest step
                 rough = "trtol=1"
-                return (*ngspice(d, stem, seconds=3000, options=rough, solver="klu", **({"step_max": cap_of(d) / 3} if short else {})), rough + " klu, a third")
+                return (*ngspice(d, stem, seconds=3000, options=rough, solver="klu", **({"step_max": cap_of(d) / 3, "binary": short["binary"]} if "step_max" in short else {"binary": short["binary"]})), rough + " klu, a third")
     return best
 
 
@@ -247,7 +252,7 @@ def fine():
 
 
 def other():
-    """The careful transients from the core's operating point, by nodesets, for circuits whose memories nobody has written: `<name>.tran.other.json`.
+    """The careful transients from the core's operating point, by nodesets or `uic`, for circuits whose memories nobody has written: `<name>.tran.other.json`.
     Only where `currents_at.py` finds both points in balance; else one of them is no state of the circuit but an error."""
     for name in names():
         stem, d = os.path.join(ROOT, "fine", f"{name}.tran.other"), dict(decks(name))["tran"]
@@ -258,11 +263,16 @@ def other():
         subprocess.run([DRIVER, stem + ".txt", stem + ".out", "workers=1", "repeats=1"], check=True, capture_output=True)
         point = {k: v for k, v in currents_at.answers(stem + ".out").items() if k.startswith("v(")}
         d.nodesets = [(n, point[f"v({n.lower()})"]) for n in d.nodes if f"v({n.lower()})" in point]
+        distance = lambda rows: max(abs(a - point[f"v({n.lower()})"]) for a, n in zip(rows[0][1:], d.watch))
         spent, rows, _, how = careful(d, stem)
-        far = max(abs(a - point[f"v({n.lower()})"]) for a, n in zip(rows[0][1:], d.watch))
+        if not rows or distance(rows) > 1e-3:  # it left the point: held there, every node by `.ic` and `uic`
+            d.nodesets, d.starts = [], d.nodesets
+            spent, rows, _, how = careful(d, stem)
+            how += ", uic"
+        far = distance(rows)
         print(f"{name}: {spent} s, {len(rows)} rows, whole {whole(d, rows)}, starts within {far:.2g} V of the core's point, {how}", flush=True)
         with open(stem + ".json", "w") as file:
-            json.dump({"seconds": spent, "rows": rows, "options": how + ", nodesets at the core's point", "whole": whole(d, rows), "said": ""}, file)
+            json.dump({"seconds": spent, "rows": rows, "options": how + ", from the core's point", "whole": whole(d, rows), "said": ""}, file)
         for end in (".txt", ".out", ".cir", ".data"):
             if os.path.exists(stem + end):
                 os.remove(stem + end)
@@ -590,6 +600,7 @@ def summary():
             ends = collections.Counter()
             for row in of:
                 a, b, s, t = (max(number(row, side + " " + more) for more in names) for side, names in (("ngspice", ("error", "period")), ("core", ("error", "period")), ("ngspice", ("swing",)), ("core", ("swing",))))
+                s, t = (1, 1) if row["verdict"] == "both wrong" else (s, t)  # the table has two digits
                 ours, theirs = t > 0.1 or b > 5e-3 and b > 2 * a, s > 0.1 or a > 5e-3 and a > 2 * b
                 row["end"] = "neither ends" if not row["core 1"] and not row["ngspice 1"] else "only ngspice ends" if not row["core 1"] else "ours wrong" if ours and not theirs else "only ours ends" if not row["ngspice 1"] else "both wrong" if ours else "ngspice wrong" if theirs else "counted"
                 ends[row["end"]] += 1
