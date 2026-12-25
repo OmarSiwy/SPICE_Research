@@ -143,6 +143,8 @@ pub fn run(
         const row = table[lanes.parameterRow(lane)];
         assert(row.output.index() < n);
         const recorded = outcome.waveforms[lanes.prerequisite(lane, 0).index()].points.items;
+        // It is linearised about every unknown.
+        assert(outcome.waveforms[lanes.prerequisite(lane, 0).index()].kept.len == 0);
         const points = &outcome.waveforms[session_row.index()].points;
         outcome.iterations[session_row.index()] = 0;
         outcome.converged[session_row.index()] = for (row.instants) |instant| {
