@@ -690,6 +690,30 @@ test "under uic nothing moves where every terminal of a device with nodes of its
     };
 }
 
+test "under uic a resistance inside a device starts as one drawn outside whose inner end is given the outer volts" {
+    // Oracle: ngspice 47's start, `MOS1getic` and its like: a device has the volts of its outer nodes, without a drop.
+    // Drawn outside, with the inner ends given those volts, nothing is left for a rule to say. The devices conduct:
+    // at one voltage everywhere a node put anywhere on the way would pass.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const Case = struct { kind: []const u8, card: []const u8, inside: []const u8, within: []const u8, outside: []const u8 };
+    for ([_]Case{
+        .{ .kind = "diode", .card = "d(is=1e-14 cjo=1p tt=1n", .inside = "d1 g 0 n\n", .within = " rs=100", .outside = "rs g x 100\nd1 x 0 n\n.ic v(x)=0.9\n" },
+        .{ .kind = "mos1", .card = "nmos(level=1 vto=0.5 kp=100u tox=1e-8 cgdo=3e-10 cgso=3e-10", .inside = "m1 d g 0 0 n w=10u l=1u\n", .within = " rd=70 rs=50", .outside = "rd d x 70\nrs y 0 50\nm1 x g y 0 n w=10u l=1u\n.ic v(x)=2 v(y)=0\n" },
+        // Its channel conducts more at zero volts than either resistance.
+        .{ .kind = "jfet", .card = "njf(beta=10m vto=-2 cgs=1p cgd=1p", .inside = "j1 d g 0 n\n", .within = " rd=50 rs=50", .outside = "rd d x 50\nrs y 0 50\nj1 x g y n\n.ic v(x)=2 v(y)=0\n" },
+        .{ .kind = "gummel_poon", .card = "npn(is=1e-16 bf=100 cje=1p cjc=1p tf=10p", .inside = "q1 d g 0 n\n", .within = " rb=100 rc=50 re=1", .outside = "rc d x 50\nrb g y 100\nre z 0 1\nq1 x y z n\n.ic v(x)=2 v(y)=0.9 v(z)=0\n" },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case.kind});
+        if (std.meta.stringToEnum(device.Kind, case.kind) == null) continue; // `-Dmodels=all` has it
+        const text = "conducts\nv1 sup 0 2\nr1 sup d 1k\nr2 sup g 10k\ncg g 0 1p\n.ic v(sup)=2 v(d)=2 v(g)=0.9\n.options reltol=1e-6\n.tran 1p 100p uic\n.model n {s}{s})\n{s}";
+        const inside = try answer(arena.allocator(), try std.fmt.allocPrint(arena.allocator(), text, .{ case.card, case.within, case.inside }));
+        const outside = try answer(arena.allocator(), try std.fmt.allocPrint(arena.allocator(), text, .{ case.card, "", case.outside }));
+        try testing.expectEqual(.complete, inside.statuses[0]);
+        for ([_][]const u8{ "v(d)", "v(g)" }) |name| try testing.expectApproxEqAbs(try last(outside.results[0], name), try last(inside.results[0], name), 1e-5);
+    }
+}
+
 test "measurements are read as ngspice reads them" {
     // Oracle: a ramp of 1 V in 1 s from 1 s on, by hand; what each prints is the output layer's, tested there.
     const gpa = testing.allocator;

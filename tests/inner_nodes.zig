@@ -241,14 +241,14 @@ test "replay on transistors closed over their inner nodes stays within ngspice's
     }
 }
 
-test "a start given by its nodes alone puts the inner nodes where they rest, closed over or in the matrix" {
-    // Oracle: the operating point the nodes are taken from, which has the inner nodes too. The run given all of it and
-    // the run given the nodes with zeros for the rest take the same steps to the same answers.
+test "a start given by its nodes alone puts the inner nodes behind their terminals, closed over or in the matrix" {
+    // Oracle: the operating point the nodes are taken from, which has the inner nodes too, at their terminals' volts but
+    // for what a leak drops: no current flows in a chain at rest. The run given all of it and the run given the nodes with zeros for the rest take the same steps to the same answers.
     const gpa = testing.allocator;
-    const Case = enum { closed, drawn_out, whole, bipolars };
+    const Case = enum { closed, drawn_out, whole };
     for (std.enums.values(Case)) |case| {
-        if (case == .bipolars and !@hasField(device.Kind, "gummel_poon")) continue; // `-Dmodels=all` has it
-        var circuit = if (case == .bipolars) try bipolars(gpa, 2, 1) else try chain(gpa, 5, case == .drawn_out);
+        errdefer std.debug.print("{t}\n", .{case});
+        var circuit = try chain(gpa, 5, case == .drawn_out);
         defer circuit.deinit();
         const pins: plan.Overrides = if (case == .whole) .{ .unknowns = .whole } else .{};
         var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -265,6 +265,126 @@ test "a start given by its nodes alone puts the inner nodes where they rest, clo
         try testing.expectEqual(tight[0].steps[0].accepted, tight[1].steps[0].accepted);
         try expectNear(tight[0].results[0], tight[1].results[0], 1e-3);
     }
+}
+
+test "every inner node of every model starts at the terminal it lies behind, or at zero" {
+    // Oracle: the models themselves: with every resistance at zero a card collapses a node into the terminal it
+    // lies behind (`mergesOf` of a card of defaults). Where that names none, the source of the model, by hand, and why is said at the row.
+    const gpa = testing.allocator;
+    const P = device.Parameter;
+    const ends = [_]P{ .{ .name = "rd", .value = 50 }, .{ .name = "rs", .value = 50 } };
+    const sheet = [_]P{.{ .name = "rsh", .value = 70 }};
+    const squares = [_]P{ .{ .name = "nrd", .value = 1 }, .{ .name = "nrs", .value = 1 } };
+    const psp = [_]P{ .{ .name = "rgo", .value = 10 }, .{ .name = "rsh", .value = 70 }, .{ .name = "rbulko", .value = 50 }, .{ .name = "rwello", .value = 50 }, .{ .name = "rjunso", .value = 50 }, .{ .name = "rjundo", .value = 50 } };
+    // Per inner node, in the order of the model's unknowns and without its branch currents, the terminal's number, or `-` for one that starts at zero.
+    const Case = struct { kind: []const u8, card: []const P, geometry: []const P = &.{}, starts: []const u8 };
+    const cases = [_]Case{
+        .{ .kind = "mos1", .card = &ends, .starts = "02" },
+        .{ .kind = "mos2", .card = &ends, .starts = "02" },
+        .{ .kind = "mos3", .card = &ends, .starts = "02" },
+        .{ .kind = "mos6", .card = &ends, .starts = "02" },
+        .{ .kind = "mos9", .card = &ends, .starts = "02" },
+        .{ .kind = "bsim1", .card = &sheet, .geometry = &squares, .starts = "02" },
+        .{ .kind = "bsim2", .card = &sheet, .geometry = &squares, .starts = "02---" },
+        .{ .kind = "bsim3", .card = &sheet, .geometry = &squares, .starts = "02" },
+        .{ .kind = "b3soidd", .card = &sheet, .geometry = &squares, .starts = "02-" }, // the body floats
+        .{ .kind = "b3soifd", .card = &sheet, .geometry = &squares, .starts = "02" },
+        .{ .kind = "bsim4va", .card = &.{ .{ .name = "rsh", .value = 70 }, .{ .name = "rgatemod", .value = 3 }, .{ .name = "rshg", .value = 10 }, .{ .name = "rbodymod", .value = 1 } }, .geometry = &squares, .starts = "0211333" },
+        .{ .kind = "bsimcmg", .card = &.{ .{ .name = "rgatemod", .value = 1 }, .{ .name = "rdsmod", .value = 1 } }, .starts = "" },
+        // The noise's node, which only a noise current reaches.
+        .{ .kind = "psp103", .card = &psp, .geometry = &squares, .starts = "-1203333" },
+        .{ .kind = "psp103t", .card = &psp, .geometry = &squares, .starts = "-1203333" },
+        .{ .kind = "psp104", .card = &psp, .geometry = &squares, .starts = "-1203333" },
+        .{ .kind = "psp104t", .card = &psp, .geometry = &squares, .starts = "-1203333" },
+        .{ .kind = "l_utsoi", .card = &.{ .{ .name = "rg", .value = 10 }, .{ .name = "rse", .value = 70 }, .{ .name = "rde", .value = 70 }, .{ .name = "rwell", .value = 50 } }, .starts = "" },
+        .{ .kind = "jfet", .card = &ends, .starts = "02" },
+        .{ .kind = "jfet2", .card = &ends, .starts = "02---" }, // the filters of its traps and its heat
+        .{ .kind = "mes", .card = &ends, .starts = "02" },
+        .{ .kind = "hfet2", .card = &ends, .starts = "02" },
+        .{ .kind = "hfet1", .card = &(ends ++ .{P{ .name = "rg", .value = 10 }}), .starts = "021" },
+        .{ .kind = "mesa", .card = &(ends ++ .{ P{ .name = "rg", .value = 10 }, P{ .name = "ri", .value = 5 }, P{ .name = "rf", .value = 5 } }), .starts = "02102" },
+        .{ .kind = "vdmos", .card = &.{ .{ .name = "rd", .value = 0.1 }, .{ .name = "rs", .value = 0.1 }, .{ .name = "rg", .value = 10 }, .{ .name = "rb", .value = 0.1 } }, .starts = "0122" },
+        .{ .kind = "diode", .card = &.{.{ .name = "rs", .value = 10 }}, .starts = "0" },
+        .{ .kind = "diode_cmc", .card = &.{.{ .name = "rsbot", .value = 1e-10 }}, .starts = "1---" }, // its stored charges
+        .{ .kind = "gummel_poon", .card = &.{ .{ .name = "rb", .value = 100 }, .{ .name = "rc", .value = 50 }, .{ .name = "re", .value = 1 }, .{ .name = "tf", .value = 1e-11 }, .{ .name = "ptf", .value = 30 } }, .starts = "01233" },
+        // It collapses none of its resistances. The parasitic base lies behind the collector's; the last two are the excess phase.
+        .{ .kind = "vbic13_4t", .card = &.{ .{ .name = "rcx", .value = 10 }, .{ .name = "rci", .value = 60 }, .{ .name = "rbx", .value = 10 }, .{ .name = "rbi", .value = 40 }, .{ .name = "re", .value = 2 }, .{ .name = "rs", .value = 20 }, .{ .name = "rbp", .value = 40 } }, .starts = "0011203--" },
+        .{ .kind = "hicumL0", .card = &.{ .{ .name = "rbx", .value = 10 }, .{ .name = "rbi0", .value = 20 }, .{ .name = "rcx", .value = 10 }, .{ .name = "re", .value = 5 } }, .starts = "" },
+        .{ .kind = "hicumL2_va", .card = &.{ .{ .name = "rbx", .value = 10 }, .{ .name = "rbi0", .value = 20 }, .{ .name = "rcx", .value = 10 }, .{ .name = "re", .value = 5 }, .{ .name = "rsu", .value = 100 } }, .starts = "" },
+        // Their defaults are resistances already.
+        .{ .kind = "mextram", .card = &.{}, .starts = "21100-" },
+        .{ .kind = "mextram_t", .card = &.{}, .starts = "21100--" },
+        .{ .kind = "asmesd", .card = &.{}, .starts = "" },
+        .{ .kind = "asmesd_dio", .card = &.{}, .starts = "" },
+    };
+    var wrong: usize = 0;
+    for (std.enums.values(device.Kind)) |kind| {
+        if (device.handWrittenOf(kind) != null or device.modelOfKernel(kind) != kind) continue;
+        const record = device.layoutOf(kind);
+        if (record.constant or record.unknown_count == record.terminal_count + @popCount(record.flows)) continue;
+        errdefer std.debug.print("{s}\n", .{record.name});
+        const case = for (cases) |case| {
+            if (std.mem.eql(u8, case.kind, @tagName(kind))) break case;
+        } else {
+            std.debug.print("{t} has inner nodes and no row here\n", .{kind});
+            wrong += 1;
+            continue;
+        };
+        const plain = try device.prepare(gpa, kind, &.{}, &.{});
+        defer gpa.free(plain);
+        var buffer: [device.contract.unknowns_max]u8 = undefined;
+        const collapsed = device.mergesOf(kind, plain, buffer[0..record.unknown_count]).roots;
+        const card = try device.prepare(gpa, kind, case.card, case.geometry);
+        defer gpa.free(card);
+        var circuit = built: {
+            var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 8, .name_bytes = 64, .batches = 1 });
+            errdefer b.deinit();
+            var nodes: [8]core.circuit.NodeId = undefined;
+            for (nodes[0..record.terminal_count], 0..) |*node, terminal| node.* = b.node(&.{'0' + @as(u8, @intCast(terminal))});
+            const batch = try device.productionCard(&b, kind, card, 1);
+            batch.tie(nodes[0..record.terminal_count]);
+            try batch.instance(&b, nodes[0..record.terminal_count], &.{});
+            break :built try b.finish();
+        };
+        defer circuit.deinit();
+        var layout: assembly.Layout = try .init(gpa, &circuit);
+        defer layout.deinit(gpa);
+        var stage: assembly.Stage = try .init(gpa, &circuit, layout, 1, .none);
+        defer stage.deinit(gpa);
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var ledger: probe.Ledger = try .init(gpa, 1, 1);
+        defer ledger.deinit(gpa);
+        const x = try gpa.alloc(f64, layout.entry_count);
+        defer gpa.free(x);
+        @memset(x, 0);
+        assembly.seedLimits(&circuit, layout, &stage, x, &pool);
+        assembly.linearize(.iteration, &circuit, layout, &stage, x, &pool, .w1, .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) });
+        const own = circuit.batches[0];
+        try testing.expectEqual(kind, device.kindOf(own)); // no kernel, whose unknowns have numbers of their own
+        for (0..record.terminal_count) |terminal| {
+            const unknown = own.unknownOf(@intCast(terminal), 0);
+            if (unknown != .none) x[unknown.index()] = @floatFromInt(terminal + 1);
+        }
+        assembly.seed_inner.seed(&circuit, layout, &stage, x);
+        var starts: [device.contract.unknowns_max]u8 = undefined;
+        var count: usize = 0;
+        for (0..own.internal_count) |node| if (own.ownsInternal(@intCast(node)) and record.flows >> @intCast(own.terminal_count + node) & 1 == 0) {
+            const volts = x[own.internal(@intCast(node), 0).index()];
+            starts[count] = if (volts == 0) '-' else '0' + @as(u8, @intFromFloat(volts)) - 1;
+            const root = collapsed[own.terminal_count + node];
+            if (root < own.terminal_count and starts[count] != '0' + root) {
+                std.debug.print("{t}: inner node {d} starts at {c}, and collapses into {d}\n", .{ kind, node, starts[count], root });
+                wrong += 1;
+            }
+            count += 1;
+        };
+        if (!std.mem.eql(u8, case.starts, starts[0..count])) {
+            std.debug.print("{t}: starts {s}, expected {s}\n", .{ kind, starts[0..count], case.starts });
+            wrong += 1;
+        }
+    }
+    try testing.expectEqual(0, wrong);
 }
 
 test "one bipolar and two keep their inner nodes in the matrix, three and eight are closed over them, also beside a lone one, with the answers of the matrix that has them" {

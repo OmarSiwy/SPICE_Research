@@ -469,13 +469,17 @@ fn Batch(comptime T: type) type {
             assembly.linearize(.step_size, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
             T.stampLinear(context.system, context.circuit, self.stage, &self.planes, self.volts, context.pool, context.width, site);
             @memcpy(self.base, self.planes.offset);
+            // A start given by its nodes does not say where a transistor's own are: the devices at zero volts do.
+            const given = for (0..count) |lane| (if (table[lanes.parameterRow(lane)].start == .initial) break assembly.seed_inner.has(context.circuit)) else false;
+            if (given) {
+                assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
+                assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
+            }
             for (0..count) |lane| {
                 const values = startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome);
                 for (values, 0..) |value, unknown| self.x[laneIndex(unknown, lane, count)] = value;
             }
-            // A start given by its nodes does not say where a transistor's own are.
-            const given = for (0..count) |lane| (if (table[lanes.parameterRow(lane)].start == .initial) break true) else false;
-            if (given) assembly.settleInner(context.circuit, context.layout, &self.stage, self.x, self.dx, context.pool, context.width, site);
+            if (given) assembly.seed_inner.seed(context.circuit, context.layout, &self.stage, self.x);
             for (0..count) |lane| self.watch.settle(lane, self.x);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
             // The start point is accepted: device state is committed there before its charges are read.

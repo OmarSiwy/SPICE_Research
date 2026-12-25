@@ -11,10 +11,14 @@ node moved in 100 ps in ngspice, and in ours alone, two alike and three alike (w
 closed over their inner nodes, docs/DECISIONS.md DN4). Exits 1 where ours stopped or moved by 1 uV
 more than ngspice. BSIM3 is not here: the core has no charges of it, so no transient.
 
+Then each of them conducting, its control node 1 pF at half a volt or two of drive: how far its first two terminals are from ngspice's
+at 2, 10, 30 and 100 ps. Bipolars, but for HICUM, also without the capacitance of their substrate, which ngspice starts at 0 V whatever its nodes have.
+
 Then a ring of five inverters of each old level, its transistors with resistances, from given volts: when
 its first node crosses half the supply in the first two periods, and how far ours is from ngspice then, in parts of a period.
 """
 
+import bisect
 import csv
 import pathlib
 import re
@@ -128,6 +132,45 @@ def moved(folder, terminals, text, program, ngspice):
     return max(abs(float(value) - 2) for row in rows for value in row)
 
 
+def across(kind, line, terminals, card):
+    """The deck of one device that conducts from its start on."""
+    text = deck(line, terminals, card, 1)
+    if kind == "diode":
+        return text.replace("cc1 c1 0 5f", "vc1 c1 0 0").replace("v(c1)=2", "v(c1)=0").replace("v(a1)=2", "v(a1)=0.9")
+    drive, source = (0.85, 0) if line[0] == "q" else (0.5, 2) if "pfet" in kind else (0.3 if line[0] in "jz" else 1.5, 0)
+    text = text.replace("v(g1)=2", f"v(g1)={drive}").replace("cg1 g1 0 5f", "cg1 g1 0 1p")
+    for t in "sb":
+        text = text.replace(f"v({t}1)=2", f"v({t}1)={source}").replace(f"c{t}1 {t}1 0 5f", f"v{t}1 {t}1 0 {source}")
+    return text.replace("vd sup 0 2", "vd sup 0 0").replace("v(sup)=2", "v(sup)=0").replace("v(d1)=2", "v(d1)=0") if source else text
+
+
+def waves(folder, text, names, program, ngspice):
+    """The points of a run, time first, or None."""
+    path, out = folder / "deck.sp", folder / "out.csv"
+    out.unlink(missing_ok=True)
+    if ngspice:
+        path.write_text(text + f".control\nset wr_singlescale\nset wr_vecnames\noption numdgt=12\ntran 1p 100p uic\nwrdata {out} {' '.join(names)}\nquit\n.endc\n.end\n")
+        subprocess.run([program, *(["-D", "ngbehavior=hsa"] if "sky130" in text else []), "-b", str(path)], capture_output=True, timeout=60)
+        return [[float(value) for value in line.split()] for line in out.read_text().splitlines()[1:]] if out.exists() else None
+    path.write_text(text + ".tran 1p 100p uic\n.end\n")
+    said = subprocess.run([program, str(path), f"out={out}"], capture_output=True, text=True, timeout=60)
+    if "NOT COMPLETE" in said.stdout or not out.exists():
+        return None
+    table = list(csv.reader(out.open()))
+    return [[float(row[0])] + [float(row[table[0].index(name)]) for name in names] for row in table[1:]]
+
+
+def apart(a, b, time):
+    """The most volts two runs of the same nodes are apart at `time`, each on a line between its points."""
+    ends = []
+    for run in (a, b):
+        at = min(max(bisect.bisect([row[0] for row in run], time), 1), len(run) - 1)
+        before, after = run[at - 1], run[at]
+        share = (time - before[0]) / (after[0] - before[0])
+        ends.append([x + share * (y - x) for x, y in zip(before[1:], after[1:])])
+    return max(abs(x - y) for x, y in zip(*ends))
+
+
 def main():
     ours, ngspice, folder = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3]).resolve()
     folder.mkdir(parents=True, exist_ok=True)
@@ -138,6 +181,11 @@ def main():
         found += [moved(folder, terminals, deck(line, terminals, card, copies), ours, False) for copies in (1, 2, 3)]
         wrong += any(isinstance(volts, str) or volts > 1e-6 + (0 if isinstance(found[0], str) else found[0]) for volts in found[1:])
         print(f"{kind}: " + ", ".join(f"{who} {volts if isinstance(volts, str) else format(volts, '.2g')}" for who, volts in zip(("ngspice", "ours alone", "two alike", "three alike"), found)))
+    bare = {f"{kind}, no substrate": (line, terminals, re.sub(r" (cjs|cjcp|cjep)=\S+?(?=[ )])", "", card)) for kind, (line, terminals, card) in KINDS.items() if kind in ("bipolar", "vbic")}
+    for kind, (line, terminals, card) in (KINDS | bare | kits).items():
+        text, names = across(kind, line, terminals, card), [f"v({t}1)" for t in terminals[:2]]
+        want, got = waves(folder, text, names, ngspice, True), waves(folder, text, names, ours, False)
+        print(f"{kind}, conducting: " + ("ngspice has none" if not want else "ours stopped" if not got else "off by " + " ".join(f"{apart(want, got, time):.4f}" for time in (2e-12, 1e-11, 3e-11, 1e-10))))
     for level in (1, 2, 3, 6, 9):
         text = ring(level)
         want, got = crossings(folder, text, ngspice, True), crossings(folder, text, ours, False)
