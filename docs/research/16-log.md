@@ -130,6 +130,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault: a deck's `reltol` never reached a model | a diode's breakdown voltage is solved to it: 0.9% of the current at 1e-10; 6 corpus decks have a tolerance and a diode that reads it, no verdict changes, `dc/diode_area_sidewall` goes from 2e-6 beside ngspice's head to its twelfth digit | M13 |
 | fault: MESA took a card's electron-volts for joules and Celsius for kelvin | a card with PHIB had no gate current; 115 of 400 random cards off at rest | M13 |
 | fault of ngspice: a reversed HFET, of level 5 or 6, gets the gate voltage of the wrong end | `hfetload.c` and `hfet2load.c` ask `vds>0?vgs:vgd` after `vds=-vds`, at the head too; `mesaload.c` has it right; `hfet2.va` had copied it | M13 |
+| fault of ngspice: the small signal of the second JFET heats it by the drain's whole current | the gate's breakdown current is in it (`jfet2acld.c:51`), at rest and in time it is not (`psmodel.c:197`); one card of 4,000, 2% of the reactive current | M13 |
+| fault of ngspice: a reversed MESA's transconductance is not turned round | `mesaload.c:450` to 463; its currents and charges are right | M13 |
 | fault: a diode's GMIN counted M times | 1.6 times the leakage of three small diodes; the survey's floor was ten times GMIN | M13 |
 | fault of ngspice: a p-type HFET1's threshold changes its sign with every analysis of a run | `hfettemp.c:52` multiplies the model's own number by the type, at its head too | M13 |
 | fault: a leak that does not follow `.options gmin` | `bsim1`, `bsim2`, `vbic13_4t`, `mos6`; `bsim2` and `hfet2` had one from drain to source as well | M13 |

@@ -59,6 +59,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 - A level 2 transistor with `vmax` and without `nfs` carries nothing under its threshold. ngspice lets it carry up to 0.3 mA there. The deck's reader names such a card.
 - Three rules of a diode are those of ngspice's own source since release 47: recombination (`isr`) grows with the reverse voltage, `ibv` counts per `area`, and `m` counts once beside `w` and `l` at level 3. The reader names a card that one of them moves.
 - An HFET, of level 5 or 6, carries the same current when its drain and source are exchanged. ngspice gives a reversed one the gate voltage of the wrong end; its own MESA, a transistor of the same kind, has it right. No message says so, for it depends on the voltages and not on the card.
+- A MESFET of level 2 whose gate stands at its flat band, some 0.87 V, has no small signal and no transient here: the run says `NOT COMPLETE`. ngspice goes on with ten million farads at the gate, for its formula divides by a depth that is 0 there. With 10 ohms at source and drain (`rs`, `rd`) or 50 at the gate (`rg`) both programs answer, and alike to four digits.
 - `.options tnom` holds for VBIC too, and `af` is 1 where a BSIM2 card leaves it out, as ngspice's manual says; the program does neither.
 - `.step` is ESpice's; ngspice has no such card.
 - Statistical functions give their nominal value.

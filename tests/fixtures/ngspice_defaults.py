@@ -87,11 +87,12 @@ CARDS = {
     "bsim1_reversed": ("bsim1", "m", ("nmos", "pmos"), "level=4 vfb=-0.8 phi=0.75 k1=0.6 muz=500 mus=520 tox=0.02 vdd=5 n0=1.4", AREAS, MOS[24:], ""),
     "bsim2_reversed": ("bsim2", "m", ("nmos", "pmos"), "level=5 vfb=-0.8 phi=0.75 k1=0.6 mu0=500 tox=0.02 vdd=5 vgg=5 vbb=-5 n0=1.4", AREAS, MOS[24:], ""),
     # Drain and source exchanged beside the ordinary way. Without the second JFET's traps and heat, and without the HFETs, which ngspice has wrong there (docs/DECISIONS.md M13);
-    # MESA against the head, for 47 computes every transistor after a reversed one as reversed.
+    # MESA against the head, for 47 computes every transistor after a reversed one as reversed; without series resistances, which would mix the slopes of its
+    # reversed current, whose `gm` nobody turns round (`mesaload.c:450`), into its charges.
     "jfet_reversed": ("jfet", "j", ("njf", "pjf"), "is=1e-11 vto=-1.8 beta=1e-3 lambda=0.02 b=0.6 cgs=1e-12 cgd=5e-13 rd=5 rs=5", "area=2", EXCHANGED, ""),
     "jfet2_reversed": ("jfet2", "j", ("njf", "pjf"), "level=2 vto=-1.8 beta=1e-3 p=2.5 q=1.8 lambda=0.02 lfgam=0.05 lfg1=0.01 lfg2=0.02 cgs=1e-12 cgd=5e-13 cds=2e-13 vst=0.05", "area=2", EXCHANGED, ""),
     "mes_reversed": ("mes", "z", ("nmf", "pmf"), "level=1 is=1e-11 vto=-1.8 beta=2e-3 b=0.4 alpha=2.5 lambda=0.02 cgs=1e-12 cgd=5e-13", "area=2", EXCHANGED, ""),
-    "mesa_reversed": ("mesa", "z", ("nmf",), "level=3 rd=5 rs=5", "l=1e-6 w=2e-5", EXCHANGED, "head"),
+    "mesa_reversed": ("mesa", "z", ("nmf",), "level=3", "l=1e-6 w=2e-5", EXCHANGED, "head"),
     "vbic": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 cje=3e-14 cjc=8e-15 cjcp=1.5e-14 isp=1e-19 tf=1.2e-12 rcx=8 rbx=12 re=2 rs=20", "", BIPOLAR, ""),
     "bsim4_delvto": ("bsim4va", "m", ("nmos", "pmos"), "", "w=1e-6 l=1e-7 delvto=-0.05", [(d / 3, g / 4, b / 3) for d, g, b in MOS], ""),
     "bsim4_ends": ("bsim4va", "m", ("nmos", "pmos"), "rsh=20", "w=1e-6 l=1e-7 nrd=3 nrs=1", SHORT, ""),
