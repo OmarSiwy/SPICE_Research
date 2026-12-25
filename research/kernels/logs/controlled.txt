@@ -37,3 +37,6 @@ four workers   c6746e70  the matrix copied an entry at a time: 1.08, 1.07; 1.01,
                the copy shared by the workers: 1.08, 1.07; 1.04, 1.06 (1.001, 1.006: the second does not count by 0.001)
                62b2fa40  whole stretches copied: 1.07, 1.05 (0.997); 1.04, 1.09 (1.004)
                092b31ca  one lane known beforehand: logic_10k 1.05, 1.04 (0.997)
+               029e462b  the lead's window, everything of ours halted, 31 and 15 turns: logic_10k 1.053, 1.043 (1.001); drawn_10k 1.029, 1.054 (0.989: does not count);
+                         by the letter DISTURBED, another project of the owner on 0.83 of one core of sixteen
+Judged: the line of 1.05 missed on four workers by 0.003 (logic_10k, E) and 0.004 (drawn_10k, F), met on one. Taken by the lead, for it was 4.96 and 2.28.
