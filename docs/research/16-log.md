@@ -3,6 +3,13 @@
 One line a trial, taken or not, with where its numbers stand; the reasons are in the verdicts. It is for the question "did we ever try that, and when", and for what has no row of its own. Newest first. Whoever ends a trial adds its line in the same commit.
 The words: **in** (built, in `main`), **out** (measured and not taken), **fault** (something of ours or of another program was wrong), **open** (a lead with a number, not built), **measured** (a number worth finding again). A branch is named where `main` has not the thing yet.
 
+## 25 December 2026
+
+| What | Result | Where |
+|---|---|---|
+| in: formulas (`bsource`, three models) in the default build | a cold `zig build test` 219.2 and 218.8 s with them, 212.4 and 214.7 without; ten seconds more was the line | NL19 |
+| measured: FinFETs against ngspice 47 in the same quiet run, one core, two pairs | 1,000 transistors 4.34 s for 4.98 and 5.06; 4,000 transistors 17.9 s for 27.5 and 26.2 | M16 |
+
 ## 24 December 2026
 
 ### Speed
