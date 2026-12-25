@@ -53,3 +53,13 @@ A residual over its row's own diagonal does not bound the update. The update sti
 ## Held products in slices: a bench
 
 `held.cu`, one application's four products of one inverse, 46 processors, DISTURBED: today 2,605 us; eight loads asked for ahead of their sums 2,052; a thread an entry with the stage's steps side by side, long rows in chunks added by a second launch, 1,234, 1,037 and 1,090 at chunks 4, 16 and 64 deep. The largest difference from today's result is 4.6e-11 of 9.7e-5. Most of the gain is the long rows', which `card` writes.
+
+## Lever 2, the basis in f32: its line, before its code (25 December 2026)
+
+On top of `card-long-rows` (4a8439b9). The basis `v` and the vector in the making `w` in f32, their sums still in f64: `Apply` makes `w` in f32 as it is, `Right` reads `v` in f32 already, so what changes is how the basis is kept. It goes in if, on the RTX 3070:
+
+1. `layout_rw` takes at most 1.02 of the applications of the base, the same steps, reads 0xa5a5a5a5, and every node stands within 1e-5 V of the base; the same bytes from two runs;
+2. it saves at least 1.5 s of `layout_rw`, ALONE;
+3. `digital_pll_use`, `caravel_clocking_use`, `logic_10k` and `sram_10k` take at most 1.005 of their time, or less.
+
+One miss and it is out.
