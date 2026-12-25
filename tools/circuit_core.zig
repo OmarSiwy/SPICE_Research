@@ -207,9 +207,9 @@ fn simulate(init: std.process.Init, arguments: Arguments, store: []const u8, wri
     const report = try run.run(memory.allocator(), arena, io, &pool, &ledger, session);
     const seconds = since(io, started);
     if (report.refusals[0] != null) {
-        try writer.writeAll("Refused: ");
+        try writer.writeAll(if (arguments.json) "{\"refused\": \"" else "Refused: ");
         try advise.printRefusal(report.refusals[0], writer);
-        try writer.writeByte('\n');
+        try writer.writeAll(if (arguments.json) "\"}\n" else "\n");
         try writer.flush();
         return error.Refused;
     }
