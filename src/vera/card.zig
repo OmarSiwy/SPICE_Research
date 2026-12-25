@@ -19,7 +19,7 @@
 //!     - `pub fn fill(card: [*]f64, comptime given: anytype) abi.Status`: a shape's card.
 //!     - `pub fn as(comptime Own: type, given: *const V.Model) Own.Model`: a finished card for the device made of the same source for another use.
 //!     - `pub fn instance(fields: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) abi.Status`
-//!     - `pub fn collapse(card: [*]const f64, roots: [*]u8) callconv(.c) void`
+//!     - `pub fn collapse(card: [*]const f64, roots: [*]u8) callconv(.c) u64`
 //!     - `pub fn dcPattern(card: [*]const f64, rows: [*]u64) callconv(.c) void`
 
 const std = @import("std");
@@ -165,10 +165,15 @@ pub fn Card(comptime V: type) type {
         }
 
         /// Per unknown, the unknown VerA's `collapse` of the card merges it
-        /// into, or itself.
-        pub fn collapse(card: [*]const f64, roots: [*]u8) callconv(.c) void {
+        /// into, or itself. The unknowns its `collapse_ground` names, a bit each.
+        pub fn collapse(card: [*]const f64, roots: [*]u8) callconv(.c) u64 {
             const merged: [n]?u8 = if (@hasDecl(V, "collapse")) V.collapse(Bare, modelOf(@constCast(card)), &V.Instance{}) else @splat(null);
             for (roots[0..n], merged, 0..) |*root, into, unknown| root.* = into orelse @intCast(unknown);
+            var grounded: u64 = 0;
+            if (@hasDecl(V, "collapse_ground")) {
+                for (V.collapse_ground(Bare, modelOf(@constCast(card)), &V.Instance{}), 0..) |held, unknown| grounded |= @as(u64, @intFromBool(held)) << @intCast(unknown);
+            }
+            return grounded;
         }
 
         /// Per unknown's row, the unknowns its current depends on at DC with
@@ -180,7 +185,7 @@ pub fn Card(comptime V: type) type {
             var blank: V.Instance = .{};
             const pattern = vera.dcPattern(V, .{ .collapse_applied = true }, modelOf(@constCast(card)), &blank);
             var roots: [n]u8 = undefined;
-            collapse(card, &roots);
+            _ = collapse(card, &roots);
             @memset(rows[0..n], 0);
             // VerA leaves out the partials that are constants, which it reads without a lane.
             inline for (comptime vera.jacConst(V)) |entry| {

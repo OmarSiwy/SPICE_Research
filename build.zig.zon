@@ -15,8 +15,7 @@
         // VK9, VK10, NO3): branch `claude/straight-line-kernels`, 26 commits over
         // 0bc0092, the commit ESpice main pins.
         .vera = .{
-            .url = "git+https://github.com/Scouren/VerA#f1bd00a0c86669415433c940dade36c12add6574",
-            .hash = "vera-0.23.0-fzAu7GruSwEDbrriiD6H_624Urjq3rVawW9kOyrfFDm5",
+            .path = "../../../rivals/vera/VerA",
         },
     },
     .paths = .{

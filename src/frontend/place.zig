@@ -314,12 +314,13 @@ const Placer = struct {
         for (rows.node, rows.tail, rows.place) |at, tail, place| {
             const placed = variant.devices[letter - 'a'][tail];
             if (placed.sensed != outlines.none) continue; // placed with the source it follows
-            // A card's nodes past the terminals of its model are ground; a terminal past those of its card is a temperature.
+            // A card's nodes past the terminals of its model are ground; a terminal past those of its card is a temperature,
+            // ground too where the card does not heat itself.
             const count = terminalsOf(placer.elaborator, placed);
             var terminals: [5]NodeId = undefined;
             const written = @min(count, templates.references(letter));
             for (terminals[0..written], 0..) |*terminal, node| terminal.* = nodes.of(@intCast(at + node));
-            if (count > written) terminals[written] = try placer.own(place);
+            if (count > written) terminals[written] = if (placer.cards[placed.card].grounded >> @intCast(written) & 1 == 1) core.circuit.ground else try placer.own(place);
             if (letter == 's') try placer.putSwitch(placed, terminals[0..2].*, terminals[2..4].*, place) else try placer.device(placed, terminals[0..count], place, letter == 'e');
         }
     }
