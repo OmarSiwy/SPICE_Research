@@ -67,6 +67,8 @@ CARDS = {
     "vdmos_bare": ("vdmos", "mv", ("vdmos nchan", "vdmos pchan"), "", "", [(d, g) for d in (0.2, 2.0, 8.0) for g in (2.0, 4.0, 7.0)], ""),
     "hfet1_bare": ("hfet1", "z", ("nhfet", "phfet"), "level=5", "l=1e-6 w=2e-5", [(d, g) for d in (0.1, 0.8, 2.0) for g in (-0.2, 0.3, 0.7)], ""),
     "hfet2_bare": ("hfet2", "z", ("nhfet", "phfet"), "level=6", "l=1e-6 w=2e-5", [(d, g) for d in (0.1, 0.8, 2.0) for g in (-0.2, 0.3, 0.7)], ""),
+    # Electron-volts and Celsius on the card, joules and kelvin in the model.
+    "mesa_units": ("mesa", "z", ("nmf",), "level=2 phib=0.55 phib1=2e-5 tlambda=900 teta0=1200 teta1=20 tmu=40 xtm0=0.8 rd=5 rs=5", "l=1e-6 w=2e-5 ts=60 td=60", [(d, g) for d in (0.1, 0.8, 2.0) for g in (-0.8, -0.2, 0.4)], ""),
     # Its junctions' potentials are 0 where not given, which ngspice raises to 0.1.
     "bsim2_junctions": ("bsim2", "m", ("nmos", "pmos"), "level=5 vfb=-0.8 phi=0.75 k1=0.6 mu0=500 tox=0.02 vdd=5 vgg=5 vbb=-5 n0=1.4 cj=3e-4 cjsw=2e-10 mj=0.5 mjsw=0.33", AREAS, MOS, ""),
     "bsim1_junctions": ("bsim1", "m", ("nmos", "pmos"), "level=4 vfb=-0.8 phi=0.75 k1=0.6 muz=500 mus=520 tox=0.02 vdd=5 n0=1.4 cj=3e-4 cjsw=2e-10 mj=0.5 mjsw=0.33", AREAS, MOS, ""),
@@ -161,7 +163,7 @@ def main():
             on_bench = kind == "bsim4va" and text == card and not name.endswith("_bare")
             model = f".model dut {type_} {text}" if not on_bench else re.sub(r"^\.model\s+\S+", ".model dut", bsim4(polarity), flags=re.I).rstrip(")") + f" {text})"
             said = [pair.split("=") for pair in f"{text} {line}".split()]
-            parameters = [(POLARITY.get(kind, "type"), float(polarity))] * (not on_bench and kind != "diode") + [(key, float(value)) for key, value in said if key not in NOT_OURS or kind == "diode"]
+            parameters = [(POLARITY.get(kind, "type"), float(polarity))] * (not on_bench and kind not in ("diode", "mesa")) + [(key, float(value)) for key, value in said if key not in NOT_OURS or kind == "diode"]
             parameters = [(key, value * 1e-10 if key == "xom" else value) for key, value in parameters]  # a card's oxide is in angstrom, which the reader turns
             out += ["        .{", f'            .name = "{name}_{type_.replace(" ", "_")}",', f'            .model = "{kind}",', f"            .on_bench = {str(on_bench).lower()},", f"            .polarity = {polarity},",
                     "            .parameters = .{", *[f'                .{{ .name = "{key}", .value = {value!r} }},' for key, value in parameters], "            },", "            .points = .{"]

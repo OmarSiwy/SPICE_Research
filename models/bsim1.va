@@ -122,7 +122,7 @@ module bsim1(d, g, s, b);
     real gfac, afac, arg, beta0, beta, c1, c2, vc, kfac, vdsat;
     real vdse, argl1, argl2, idmain, nsub, wds, wgs, iw0, ilim, isub, id;
     real gmnoi, gmsub;
-    real vth0, vgst0, vgbf, chan, ent, tri, qgi, qbi, qdx, qbs, qbd, qdi;
+    real vth0, vgst0, vgbf, chan, ent, bow, qgi, qbi, qdx, qbs, qbd, qdi;
 
     // Bulk junction current. The exponent is tangent-continued above 80*vtx
     // so the restoring slope survives evaluations at unlimited v.
@@ -357,10 +357,10 @@ module bsim1(d, g, s, b);
             qdx = 0.0;
         end else if (chan < vgst0) begin
             ent = max(vgst0 - 0.5 * chan, 1.0e-8);
-            tri = chan / (12.0 * ent);
-            qgi = wlcox * (vgsx - vfbe - phie - 0.5 * vdsx + vdsx * tri);
-            qbi = wlcox * (vfbe + phie - vth0 + (vdsx - chan) * (0.5 - tri));
-            if (xpart != 0) qdx = -wlcox * (0.5 * vgst0 - 0.75 * chan + 1.5 * chan * tri);
+            bow = chan / (12.0 * ent);
+            qgi = wlcox * (vgsx - vfbe - phie - 0.5 * vdsx + vdsx * bow);
+            qbi = wlcox * (vfbe + phie - vth0 + (vdsx - chan) * (0.5 - bow));
+            if (xpart != 0) qdx = -wlcox * (0.5 * vgst0 - 0.75 * chan + 1.5 * chan * bow);
             else qdx = -wlcox * (0.5 * (vgst0 - chan) + chan * (vgst0 * vgst0 / 6.0 - 0.125 * chan * vgst0 + 0.025 * chan * chan) / (ent * ent));
         end else begin
             qgi = wlcox * (vgsx - vfbe - phie - vgst0 / (3.0 * afac));
