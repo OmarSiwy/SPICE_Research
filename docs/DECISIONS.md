@@ -1912,6 +1912,22 @@ stay `wrong` with that reason. *Frozen partials that stay*, all in our first cop
 their capacitances, nothing at AC; BSIM4 hides second derivatives of what noise and `cgg` read. *Two broke
 the rule and are mended:* MOS1's body slope with the body forward (at 0.3 V the AC had 1.69e-4 S, the curve 1.33e-4), which two frozen copies had held at `mos1load.c`'s; and BSIM4 with VTL (M14).
 The survey of partials had missed MOS1's, for it ran default cards, whose `gamma` is 0, beside a bulk junction at a volt that hides every slope of the channel. It runs the five old levels now with a body effect, short-channel terms and hardly a junction (`tests/models.zig`): MOS1 was the only one wrong.
+*That survey held each model against itself, and so did not see a current that is wrong* (the same day). `mos2.va` took four Newton steps to the saturation voltage under VMAX where `mos2load.c` solves Baum's quartic in closed form, and kept the unlimited one where they missed: the current
+jumped, up to five times off, on 53 of the 54 cards of `dac`, 112 of 231 of `mem_plus`, both of `schmitfast` and one of two of `add32`. Its partials were the slopes of that current, so every check of ours passed; of each level one card had been held against ngspice, none with VMAX, NFS, XJ or DELTA.
+So the load files were read beside ours and random cards held against ngspice 47, 24 biases each, every terminal's current at rest and its capacitive part at 1 MHz (`research/models/transistor_cards.py`). Off by more than 2e-4 before and since:
+| Level | before, of 200 | since, of 4,000 | what was wrong |
+|---|---|---|---|
+| `mos1` | 66 | 0 | PHI came from NSUB without TOX, where `mos1temp.c` leaves all of NSUB aside |
+| `mos2` | 83 | @MOS2@ | the quartic; the narrow-width term divided by M; the punch-through limit without NSUB; a junction's current under -3 vt; weak inversion, and rest, where Baum's root puts the saturation voltage under 0 |
+| `mos3` | 50 | 0 | the least saturation conductance was each device's, not that of all M |
+| `mos6` | 77 | 0 | GMIN was 1e-12 whatever the options said, and did not count M times; PHI as `mos1` |
+| `mos9` | 63 | 0 | JS decided for each junction, where ngspice decides for the pair; a GAMMA or VTO of 0 that is given was taken for not given |
+| `jfet` | 0 | 0 | |
+| `jfet2` | 141 | 0 | the gate current's temperature with N in it; the channel's potential not at temperature; HFGAM, HFE1 and HFE2; the traps off at small signal; the gate charge split by a ratio whose slope is no capacitance |
+(The first run of 200 counted a few cards at 1 MHz whose series resistance let ngspice's own slopes in; the script leaves those out now.) *The decks' own cards:* the 289 of the four decks are ngspice's at each of 441 biases with their series resistance out; with it six stay up to some percent apart where
+ngspice stops short, for its slopes under VMAX are not those of its current and it does not converge tighter. *Where ngspice has no answer:* its closed form gives a NaN for one card in twenty with VMAX, and ours keeps the unlimited voltage; an RD of 0 that is given beside RSH leaves its transistor with
+an open end, and RSH counts here; `jfet2acld.c` hands on voltages of one end and slopes of the other when the channel is reversed, 25,000 A at 1 V, and is not followed.
+*Held* by seven more cards, n and p, of `tests/fixtures/ngspice_defaults.zon`, all red before.
 *Not mended, for ngspice is the one that is off:* `noise/device_vbic_noise_scale` and `noise/device_bsim4_noise`. The densities agree to 1e-5; the
 totals differ by the rule between two points. With 1,000 a decade both programs meet at our number: input total 1.2522e-4, ours at 25 a decade
 1.2523, ngspice's 1.2926, for it takes the last point's gain for both ends; BSIM4's output at 3 a decade 0.18% off here, 0.58% there.

@@ -7,7 +7,7 @@
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
 // Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 are taken, as mos3temp.c takes them;
-// the least saturation conductance, 1e-12, is that of all M devices.
+// the least saturation conductance, 1e-12, is that of all M devices; a CBD or CBS of 0 that is given is none, whatever CJ says.
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 //
@@ -282,8 +282,8 @@ module mos3(d, g, s, b);
         cgbov = cgbo * leff * m;
 
         // Junction caps: absolute CBD/CBS if given, else CJ*area (+ CJSW*perim).
-        if (cbs > 0.0) czbs = cbs * cfb * m; else czbs = cj * cfb * as * m;
-        if (cbd > 0.0) czbd = cbd * cfb * m; else czbd = cj * cfb * ad * m;
+        if ($param_given(cbs)) czbs = cbs * cfb * m; else czbs = cj * cfb * as * m;
+        if ($param_given(cbd)) czbd = cbd * cfb * m; else czbd = cj * cfb * ad * m;
         czbssw = cjsw * cfsw * ps * m;
         czbdsw = cjsw * cfsw * pd * m;
 

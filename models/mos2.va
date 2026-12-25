@@ -27,8 +27,9 @@
 // Grove-Frohman value stood here, and where they missed the root the current
 // was up to five times off. The same day: the narrow-width term does not count
 // M, the punch-through limit without NSUB starts at the whole length, weak
-// inversion under a saturation voltage of 0 or less carries nothing, and a
-// junction under -3 vt carries its whole saturation current.
+// inversion under a saturation voltage of 0 or less carries nothing, a junction
+// under -3 vt carries its whole saturation current, and a CBD or CBS of 0 that
+// is given is none, whatever CJ says.
 
 `include "constants.vams"
 `include "disciplines.vams"
@@ -258,8 +259,8 @@ module mos2(d, g, s, b);
         // given: mos2load.c decides once for the pair, not per junction.
         isats  = ((js > 0.0) && (as > 0.0) && (ad > 0.0)) ? jst*as*m : ist*m;
         isatd  = ((js > 0.0) && (as > 0.0) && (ad > 0.0)) ? jst*ad*m : ist*m;
-        czbd   = ((cbd > 0.0) ? cbd : cj*ad)*m*cfb;
-        czbs   = ((cbs > 0.0) ? cbs : cj*as)*m*cfb;
+        czbd   = ($param_given(cbd) ? cbd : cj*ad)*m*cfb;
+        czbs   = ($param_given(cbs) ? cbs : cj*as)*m*cfb;
         czbdsw = cjsw*pd*m*cfsw;
         czbssw = cjsw*ps*m*cfsw;
 

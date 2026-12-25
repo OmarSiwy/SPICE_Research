@@ -8,7 +8,7 @@
 //   modified BSD license.
 // Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 and a negative LD are taken, as mos6temp.c takes them;
 // RSH without NRD or NRS is no resistance, as in ngspice, not one square's; GMIN is the circuit's and counts
-// M times; NSUB sets nothing without TOX, PHI neither.
+// M times; NSUB sets nothing without TOX, PHI neither; a CBD or CBS of 0 that is given is none.
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 //
@@ -250,9 +250,9 @@ module mos6(d, g, s, b);
             isatd = is * m * ist;
         end
 
-        if (cbs > 0.0) czbs = cbs * m * capf;
+        if ($param_given(cbs)) czbs = cbs * m * capf;
         else czbs = cj * as * m * capf;
-        if (cbd > 0.0) czbd = cbd * m * capf;
+        if ($param_given(cbd)) czbd = cbd * m * capf;
         else czbd = cj * ad * m * capf;
         // Written as an if (a phi) rather than a plain product: qdep's
         // `cz == 0.0` guard is a branch condition, and VerA re-expands a

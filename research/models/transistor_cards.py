@@ -3,8 +3,8 @@
 
 Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <mos1|mos2|mos3|mos6|mos9|jfet|jfet2> <cards> <seed> [always=<name>,...]
 
-Every parameter of the level and of its element is there with a chance of 0.1, 0.3 or 0.6 a card, those of `always` in each. A
-card stands at 24 biases, both directions of the channel and a bulk a little forward among them, each transistor on sources of its
+Every parameter of the level and of its element is there with a chance of 0.1, 0.3 or 0.6 a card, those of `always` in each, and
+one in ten of those that may be is given as 0, which is not the same as left out. A card stands at 24 biases, both directions of the channel and a bulk a little forward among them, each transistor on sources of its
 own; gate, drain and bulk are driven together, so a capacitance that is off shows in one current or another. Conductances are not
 judged: ours are the slopes of the currents, ngspice's here and there a formula of its own. So 1 MHz counts where no resistance
 in series mixes the two, not for level 6, which has no small signal in ngspice, and not for the second JFET's traps and heat with
@@ -72,6 +72,9 @@ MOS_ELEMENT = TEMPERATURE | {
     "nrs": power(-1, 1),
 }
 JFET_ELEMENT = TEMPERATURE | {"area": power(-1, 1), "m": one(2, 3)}
+# What ngspice takes at 0 too, and a user may write so.
+ZERO = set("""gamma vto cbd cbs cj cjsw js nss lambda lambda0 lambda1 gamma1 sigma kappa theta eta delta nfs vmax xj uexp cgso cgdo cgbo ld delvto wd xl xw ad as pd ps nrd nrs
+    cgs cgd cds hfgam lfgam hfeta hfe1 hfe2 hfg1 hfg2 lfg1 lfg2 taug taud xc mxi vst mvst acgam ibd tcv vtotc bex betatce xti""".split())
 # Drain, gate, source, bulk of an n channel.
 MOS_BIASES = [(vd + vs, vg + vs, vs, 0) for vg in (0.4, 1.1, 1.9, 3.1, 5.2) for vd, vs in ((0.13, 0), (1.7, 0), (5.1, 0), (-1.3, 2.1))]
 MOS_BIASES += [(2.3, 1.3, 0, 0.35), (0.4, 3.3, 0, 0.35), (-0.3, 2.7, 0, 0), (0, 2.2, 0, -1.7)]
@@ -85,7 +88,7 @@ def card(kind, seed, number, always):
     positive, negative, level, table = MODELS[kind]
     mos = kind.startswith("mos")
     draws = (table, MOS_ELEMENT if mos else JFET_ELEMENT)
-    model, element = ({name: draw(dice) for name, draw in values.items() if dice.random() < chance or name in always} for values in draws)
+    model, element = ({name: 0 if name in ZERO and dice.random() < 0.1 else draw(dice) for name, draw in values.items() if dice.random() < chance or name in always} for values in draws)
     down = dice.random() < 0.5
     if down and mos and "vto" in model:
         model["vto"] = -model["vto"]
@@ -127,7 +130,7 @@ def ngspice(program, kind, folder, cards):
     with open(path, "w") as file:
         file.write(deck(kind, cards, [".control", "option numdgt=12", "set wr_singlescale", "op", *save("rest"), *([] if kind == "mos6" else [SMALL_SIGNAL]), *save("small"), "quit", ".endc"]))
     subprocess.run([program, "-b", path], capture_output=True, timeout=300)
-    if not all(os.path.exists(wrote("small", number)) for number in cards):
+    if not all(os.path.exists(wrote(name, number)) for name in ("rest", "small") for number in cards):
         return None
     out = {}
     for number in cards:
@@ -153,7 +156,7 @@ def ours(program, kind, folder, cards):
 
 
 def apart(theirs, mine, floor):
-    if theirs != theirs or mine != mine:
+    if mine != mine:
         return 1
     return 0 if abs(theirs - mine) <= floor else abs(theirs - mine) / max(abs(theirs), abs(mine))
 
@@ -168,8 +171,11 @@ def compare(programs, kind, cards):
         names = list(cards)
         halves = [compare(programs, kind, {number: cards[number] for number in part}) for part in (names[:len(names) // 2], names[len(names) // 2:])]
         return halves[0][0] + halves[1][0], halves[0][1] + halves[1][1]
-    off = []
+    off, silent = [], []
     for number in cards:
+        if any(value != value for part in theirs[number] for value in part):
+            silent.append((number, "ngspice"))
+            continue
         worst = (0,)
         for which, where, floor in ((0, "at rest", 2e-13), (1, "at 1 MHz", 1e-17))[:1 + purely(kind, cards[number][1])]:
             first, second = theirs[number][which], mine[number][which]
@@ -179,7 +185,7 @@ def compare(programs, kind, cards):
             worst = max(worst, *rows, key=lambda row: row[0])
         if worst[0] > APART:
             off.append((number, *worst))
-    return off, []
+    return off, silent
 
 
 def main():

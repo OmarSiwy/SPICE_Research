@@ -9,7 +9,7 @@
 //   modified BSD license.
 // Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 and a negative LD are taken, as mos9temp.c takes them;
 // JS counts only where both areas are given, for both junctions or for none; a GAMMA or VTO of 0 that is given
-// stays 0 beside NSUB.
+// stays 0 beside NSUB, and a CBD or CBS beside CJ.
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 //
@@ -69,7 +69,7 @@ module mos9(d, g, s, b);
     // ---- bulk junctions ---------------------------------------------------
     parameter real    is     = 1.0e-14 from [0:inf);     // bulk junction sat current [A]
     parameter real    js     = 0.0 from [0:inf);         // sat current density [A/m^2]
-    parameter real    cbd    = 0.0 from [0:inf);         // b-d zero-bias cap (0: from cj) [F]
+    parameter real    cbd    = 0.0 from [0:inf);         // b-d zero-bias cap (from cj if left out) [F]
     parameter real    cbs    = 0.0 from [0:inf);         // b-s zero-bias cap [F]
     parameter real    cj     = 0.0 from [0:inf);         // bottom junction cap [F/m^2]
     parameter real    cjsw   = 0.0 from [0:inf);         // sidewall junction cap [F/m]
@@ -249,8 +249,8 @@ module mos9(d, g, s, b);
 
         isatd = (((js > 0.0) && (ad > 0.0) && (as > 0.0)) ? js * ad * m : is * m) * ist;
         isats = (((js > 0.0) && (ad > 0.0) && (as > 0.0)) ? js * as * m : is * m) * ist;
-        czbd = ((cbd > 0.0) ? cbd : cj * ad) * m * capf;
-        czbs = ((cbs > 0.0) ? cbs : cj * as) * m * capf;
+        czbd = ($param_given(cbd) ? cbd : cj * ad) * m * capf;
+        czbs = ($param_given(cbs) ? cbs : cj * as) * m * capf;
         czbdsw = cjsw * pd * m * capfsw;
         czbssw = cjsw * ps * m * capfsw;
 

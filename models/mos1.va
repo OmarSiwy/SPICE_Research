@@ -9,7 +9,7 @@
 //   modified BSD license.
 // Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 are taken, as mos1temp.c takes them;
 // the body effect's partial is the slope of the current with the body forward too (docs/DECISIONS.md M13);
-// NSUB sets nothing without TOX, PHI neither.
+// NSUB sets nothing without TOX, PHI neither; a CBD or CBS of 0 that is given is none, whatever CJ says.
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 //
@@ -254,8 +254,8 @@ module mos1(d, g, s, b);
             isats = ist * m;
         end
 
-        if (cbd > 0.0) czbd = cbd * cfb * m; else czbd = cj * cfb * ad * m;
-        if (cbs > 0.0) czbs = cbs * cfb * m; else czbs = cj * cfb * as * m;
+        if ($param_given(cbd)) czbd = cbd * cfb * m; else czbd = cj * cfb * ad * m;
+        if ($param_given(cbs)) czbs = cbs * cfb * m; else czbs = cj * cfb * as * m;
         czbdsw = cjsw * cfsw * pd * m;
         czbssw = cjsw * cfsw * ps * m;
 
