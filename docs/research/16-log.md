@@ -15,6 +15,10 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault, open: BSIM4 never reads `vbx` | 0.29 of the current in weak inversion; found by random cards, handed to its owner; branch `cards-bipolar` | M13, [the list](../../research/models/logs/cards-bsim4va.txt) |
 | measured: BSIM4's versions, one set of equations for all | on SkyWater's and PTM's cards nothing at rest, under 1e-3 at 1 MHz; on random cards at 4.5 157 of 400 over 1% | M13, NL10 |
 | measured: a test that compared nothing | a suite skips a model that is not in the build, and `gummel_poon` is not in the default one: green, and no card looked at. Count what was compared | M13 |
+| What | Result | Where |
+|---|---|---|
+| in: formulas (`bsource`, three models) in the default build | a cold `zig build test` 219.2 and 218.8 s with them, 212.4 and 214.7 without; ten seconds more was the line | NL19 |
+| measured: FinFETs against ngspice 47 in the same quiet run, one core, two pairs | 1,000 transistors 4.34 s for 4.98 and 5.06; 4,000 transistors 17.9 s for 27.5 and 26.2 | M16 |
 
 ## 24 December 2026
 
@@ -22,8 +26,13 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: 0 V branches of a card cost no unknown, to ground neither | 1,000 transistors of ASAP7 18.6 to 4.3 s on one core (ngspice 47: 5.5 for 4.8 in pairs), 15.3 to 1.15 on four; DIODE_CMC 9 unknowns inside to 3, MEXTRAM 14 to 10 | M16, core-zero-branches |
 | in, its line missed: a replayed run told by the share of its transistors awake | thirty unseen decks: 29 of 60 tellings within 1.5 times where 54 were asked; `kinds` 129 of 150 for 104; large circuits that replay 0.93 of the time on one thread for 0.52; branch `forecast-replay` | FC14, forecast-awake |
 | out: a middle told on a first day | a range alone where no run is logged, 5 to 12 times wide; branch `forecast-replay` | FC14 |
+| in: a MESFET's or HEMT's resistance of 0 is no node | 200 HEMT inverters 1.40 to 0.74 s, with resistances 1.34 to 0.95; ngspice 47 0.24 and 0.38 | M17 |
+| measured: where the HEMTs still lose, the evaluation (200 inverters with 60 ohm, one core) | 88% of the run is `hfet1`'s evaluation, but one takes 534 ns where ngspice 47's takes 780; matrix and solve 9% | M17 |
+| measured: the same, the passes | 2,895 evaluations of every transistor for ngspice's 1,371, which is all of the loss: 5.0 iterations a step for 4.1, and 0.34 evaluations an iteration for residuals alone | M17 |
+| measured: the same, the steps | 399 accepted and 34 rejected for ngspice's 324 and 1 | M17 |
 | in: the first points of a sweep's pieces walked in order, where P4 does not start them | `schmitfast` 0.56 of the time on one core, 0.30 on four, 0.23 on sixteen, and 1.02 of one piece; `bandgap` 0.85, 0.97, 1.55; seven sweeps in a table | ST13 |
 | in: an AC segment as long as its factors fit 128 KB | `grid_ac_1k` 0.47 of the time, `ac_amp_100` 0.74, the same bytes | SS14 |
 | out: the same at 512 KB | `ac_amp_100` 1.04 where 1.03 was allowed | SS14 |
@@ -80,6 +89,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 |---|---|---|
 | in: S-, Y- and Z-parameters, `.sp`, one small-signal run a port | 24 of the corpus' 28 decks with ports; a stage of SkyWater's transistor as ngspice 47 within 6.1e-8 up to 10 GHz | NL17 |
 | in: the spectrum of a transient, `.four` and `.fft` | 19 of 23 decks; a clipped sine's ten harmonics are ngspice 47's in every digit it prints | NL18 |
+| in: the periodic steady state and what rests on it, `.pss`, `.hb`, `.pac`, `.hbac`, `.pnoise`, `.hbnoise`, and `.trannoise` | 47 more decks right, 631 in all; sidebands within 1.3e-7 of a tone put in by hand | NL20 |
+| in: an oscillator started from a transient of forty guessed periods | a ring of five of SkyWater's inverters from a fifth to five times its frequency, within 7.9e-7 of its period; the corpus' four by `.hb` within 1.3e-6 and by `.pss` within 5.5e-5 and 2.6e-4 of their oracles, and as near ngspice 47's transients of twenty periods | NL20 |
+| out: a period solved with twice the harmonics asked and no floor | a rectifier asked for four: its first harmonic 6% off; 32 at least instead | NL20 |
 | out: the core's own `sp` for them | two ports of one impedance, `S` by way of `Y`; one factor for all ports is what it has over a run a port, not timed | NL17 |
 | in: values inside a device, `@m1[gm]`, from the model's own words | BSIM4, diodes and bipolars within 1.1e-11 of ngspice 47; no byte of the run's own code moved | NL14 |
 | in: a voltage in products with a zero is no voltage | 15 more of GlobalFoundries' devices as ngspice's, within 3e-14 | NL15 |
@@ -90,6 +102,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: `.tf`'s output resistance of a current was a conductance, negative | -2.7e-4 for 3,667 Ohm; the adjoint's entry at a branch is minus the loop's conductance. ngspice 47 prints 1e20 for each | `src/analysis/tf.zig` |
 | fault: two sizes of calibration, and both wrong about a circuit that sleeps | `size=quick` told 2.1 times too long, the ordinary one 0.52 on one thread; one is left, 21 s for 28; `full` ran over ten minutes for rows of a million devices that no price needed; branch `forecast-replay` | FC14 |
 | fault: a calibration on a disturbed machine could lose the price of a factor | the fit gave its pairs nothing, and nothing was read as not measured; `slow.calibration` failed so once in some forty runs; branch `forecast-replay` | FC14, `src/plan/cost.zig` |
 | fault, never in `main`: threads chosen on one machine file, the run planned on another | with a calibration of more cores than the shipped one every deck was refused, without a word; found by the judging tool's trial; branch `forecast-replay` | `tools/spice.zig` |
@@ -103,6 +116,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault of ngspice 47: its transient operating point starts where its source stepping gave up | 0.25 mV on an inverter's floating gate, up to 25 mV on layouts' leaky nodes | C13 |
 | out: every nodeset in the first iterate, as ngspice's | sent a latch of transistors to the wrong side: ours read that iterate, ngspice's do not | C5 |
 | in: B, E and G by value, R and C by formula | 43 formulas within 1e-9 of ngspice 47; 18 more decks of the corpus; SkyWater's kit 147 to 157 of 179 devices the same, gf180's 48 to 49 of 58, none refused in either | NL19 |
+| in: B, E and G by value, R and C by formula | 43 formulas within 1e-9 of ngspice 47; 18 more decks of the corpus; SkyWater's kit 147 to 157 of 179 devices the same, gf180's 48 to 50 of 58, none refused in either | NL19 |
 | fault of ngspice: a capacitor by formula is divided by its temperature factor, a formula's coefficients count from 27 degrees whatever `tnom` is, the slope of a power of a negative number | 1.1 pF is 0.909 at 127 degrees; -12 for a slope of 12 | NL19 |
 | fault: a `.param` value without quotes ends at the blank in ngspice, and is read on here | 6 mV of threshold in SkyWater's `nfet_20v0_nvt` | REQUESTS 76 |
 | in: every partial held beside its own row; no other model hides a wrong one behind its default card | 42,122 cards and 525 decks | branch `card-partials` |
@@ -121,6 +135,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault of ngspice: a transistor with RD of 0 given beside RSH carries nothing | `mos1set.c` makes the inner node, `mos1temp.c` gives it no conductance | M13 |
 | fault of ngspice: the second JFET at small signal with its channel reversed | `jfet2acld.c:52` hands on the voltages as they are and `jfet2load.c:205` has turned the slopes round: 25,000 A at 1 V with a heat time constant; the same at its head, 5314f238 | M13 |
 | fault: `bsim4va.va` | squares of diffusion and fingers as whole numbers, so that a layout's transistor conducted nothing; four equations; `lintnoi` missing, noise 2 to 3 times too high | M14 |
+| fault: the parts of a `.noise` had ngspice's names and were squares, where ngspice's are in the unit of the whole | `onoise_r1_thermal` 2.6e-19 for 5.1e-10; as ngspice 47's within 2e-6 now, and each element has its sum, `onoise_d1` | `tests/frontend/periodic.zig` |
+| fault: a wrong deck could go further off unseen, for the verdict is the same word | the judge counts tolerances now and stops at a move; of the 58 wrong decks 15 are ngspice 47's own answer and leave them | `research/frontend/corpus.py` |
+| fault: under `uic` the reader started a source's node at the source's value | a high pass answered a step with 0 V for the whole run, and said complete; every node starts at zero now, within 3.0e-14 of ngspice 47 on two capacitors in series, a high pass and a low pass; no deck of the corpus could show it, for those that pass start with their sources at 0 or have no capacitor | [the guide](../frontend/7-analyses.md#tran) |
 | fault: 30 other model files, most mended in ESpice since our copy | every VBIC pnp ran as an npn, a bipolar's area left out of its charge | M13 |
 | fault: the held solve in f32 does not see what holds two nodes a million times weaker than they hold each other | 0.12 mV, called complete, where that solver was pinned | HF15 |
 | fault: a switch turned unseen by the watch for its level | 1.68 A where the level was 0.4 | event-step, SC18 |

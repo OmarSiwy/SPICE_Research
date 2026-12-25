@@ -1,0 +1,280 @@
+//! Suite: a netlist's cards for circuits that repeat, from the deck to the
+//! answer: the periodic steady state in time (`.pss`) and by harmonics
+//! (`.hb`), small signals and noise about it (`.pac`, `.hbac`, `.pnoise`,
+//! `.hbnoise`), the noise of a transient (`.trannoise`), and what is refused
+//! by name.
+//! Cites: docs/DECISIONS.md P1 to P8 (the solvers, held by `tests/steady.zig`).
+//!
+//! Contents:
+//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const exec = @import("exec");
+const frontend = @import("frontend");
+const plan = @import("plan");
+const run = @import("run");
+const Complex = std.math.Complex(f64);
+
+const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
+
+const clipper =
+    \\.model d d is=1e-14 cjo=10p
+    \\v1 in 0 sin(0.1 1 1k) ac 1
+    \\r1 in out 1k
+    \\d1 out 0 d
+    \\r2 out 0 10k
+    \\c1 out 0 20n
+    \\
+;
+
+const Unpinned = struct {
+    pub fn prepare(_: Unpinned, _: *run.Session) void {}
+};
+
+// ---- private ----
+
+/// Everything the deck `text` asks for, run on one worker; in `arena`.
+fn answer(arena: Allocator, text: []const u8) !frontend.Simulated {
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
+    const told = try answerWith(arena, &notes, text);
+    for (told.statuses, told.results) |status, result| if (status != .complete) {
+        std.debug.print("{s}: {t}\n", .{ result.plotname, status });
+        return error.NotComplete;
+    };
+    return told;
+}
+
+/// `answer`, and into `notes` what was said on the way.
+fn answerWith(arena: Allocator, notes: *frontend.Notes, text: []const u8) !frontend.Simulated {
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var deck = try frontend.readText(gpa, testing.io, &pool, notes, "deck", text);
+    defer deck.deinit();
+    var memory: run.Memory = .init(gpa, testing.io);
+    defer memory.deinit();
+    return deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, Unpinned{});
+}
+
+/// Column `name` of `result` at `point`; a real result has no second part.
+fn at(result: core.Result, name: []const u8, point: usize) !Complex {
+    for (result.varnames, 0..) |column, row| if (std.mem.eql(u8, column, name)) {
+        const value = point * result.varnames.len + row;
+        return if (result.is_complex) .init(result.data[2 * value], result.data[2 * value + 1]) else .init(result.data[value], 0);
+    };
+    std.debug.print("no column '{s}' among", .{name});
+    for (result.varnames) |column| std.debug.print(" {s}", .{column});
+    std.debug.print("\n", .{});
+    return error.NoColumn;
+}
+
+fn expectNear(want: Complex, got: Complex, tolerance: f64) !void {
+    if (want.sub(got).magnitude() <= tolerance) return;
+    std.debug.print("{e} {e}j, not {e} {e}j\n", .{ got.re, got.im, want.re, want.im });
+    return error.TestExpectedApproxEqAbs;
+}
+
+// ---- tests ----
+
+test "the steady state in time and by harmonics" {
+    // Oracle: by hand, `v = A / sqrt(1 + x^2)` behind by `atan(x)`, `x = w R C`; a sine is `-j A` in the cosine's phase.
+    // x is 200 pi: a transient would take some 500 periods to settle. The trapezoid of 256 steps shifts the wave by
+    // (2 pi / 256)^2 / 12 of its size, 5e-5.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const x: f64 = 2 * std.math.pi * 1e3 * 100e3 * 1e-6;
+    const size = 1.0 / @sqrt(1.0 + x * x);
+    const in_time = try answer(arena.allocator(), "slow\nv1 in 0 sin(2 1 1k)\nr1 in out 100k\nc1 out 0 1u\n.pss 1k 256\n");
+    try testing.expectEqualStrings("Periodic Steady State", in_time.results[0].plotname);
+    try testing.expectEqual(257, in_time.results[0].npoints);
+    for ([_]usize{ 0, 37, 128, 200, 256 }) |point| {
+        const time = (try at(in_time.results[0], "time", point)).re;
+        try testing.expectApproxEqAbs(1e-3 * @as(f64, @floatFromInt(point)) / 256, time, 1e-15);
+        try expectNear(.init(2 + size * @sin(2 * std.math.pi * 1e3 * time - std.math.atan(x)), 0), try at(in_time.results[0], "v(out)", point), 1e-4 * size);
+    }
+    const by_harmonics = try answer(arena.allocator(), "slow\nv1 in 0 sin(2 1 1k)\nr1 in out 100k\nc1 out 0 1u\n.hb 1k 4\n");
+    const table = by_harmonics.results[0];
+    try testing.expectEqualStrings("Harmonic Balance", table.plotname);
+    try testing.expectEqual(5, table.npoints);
+    for (0..5) |harmonic| {
+        try expectNear(.init(1e3 * @as(f64, @floatFromInt(harmonic)), 0), try at(table, "frequency", harmonic), 1e-9);
+        const want: Complex = switch (harmonic) {
+            0 => .init(2, 0),
+            1 => .init(-x * size * size, -size * size),
+            else => .init(0, 0),
+        };
+        try expectNear(want, try at(table, "v(out)", harmonic), 1e-9);
+    }
+}
+
+test "the harmonics of a clipper are those of the transient it settles to" {
+    // Oracle: the transient, another solver: its twentieth period, 1 us steps at reltol 1e-6, summed by `.four`.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "clip\n" ++ clipper ++ ".option reltol=1e-6\n.hb 1k 48\n.tran 1u 20m\n.four 1k v(out)\n");
+    const balance = told.results[0];
+    const four = told.results[2];
+    for (0..8) |harmonic| {
+        errdefer std.debug.print("harmonic {d}\n", .{harmonic});
+        const bin = try at(balance, "v(out)", harmonic);
+        const size = (try at(four, "magnitude", harmonic)).re;
+        if (harmonic == 0) try expectNear(.init(size, 0), bin, 2e-5) else try testing.expectApproxEqAbs(size, bin.magnitude(), 2e-5);
+    }
+}
+
+test "few harmonics asked are few printed, not a rough solution" {
+    // Oracle: the same rectifier asked for a hundred. Its diode conducts in short pulses, which eight cannot draw.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "pulses\n.model d d is=1e-14\nv1 in 0 sin(0 2 1k)\nd1 in out d\nr1 out 0 10k\nc1 out 0 10u\n.option reltol=1e-6\n.hb 1k ";
+    const few = (try answer(arena.allocator(), deck ++ "4\n")).results[0];
+    const many = (try answer(arena.allocator(), deck ++ "100\n")).results[0];
+    try testing.expectEqual(5, few.npoints);
+    for (0..5) |harmonic| try expectNear(try at(many, "v(out)", harmonic), try at(few, "v(out)", harmonic), 1e-6);
+}
+
+test "a small signal about a period comes out at its sidebands" {
+    // Oracle: harmonic balance with 100 uV at a quarter of the tone put in beside it: with the quarter as the
+    // fundamental, its harmonics 1, 5 and 3 are the signal, the sum and the difference, the last turned round. A soft
+    // knee, for what 96 harmonics leave out of such a wave is large beside 100 uV if the wave is sharp.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const rest = "\n.model d d is=1e-9 n=2 cjo=10p\nr1 in out 1k\nd1 out 0 d\nr2 out 0 10k\nc1 out 0 20n\n.option reltol=1e-9 vntol=1e-15 abstol=1e-18\n";
+    const small = 1e-4;
+    const about = try answer(arena.allocator(), "about\nv1 in 0 sin(0.5 0.4 1k) ac 1" ++ rest ++ ".hb 1k 24\n.hbac lin 1 250 250\n");
+    try testing.expectEqualStrings("Harmonic Balance AC Analysis", about.results[1].plotname);
+    const both = (try answer(arena.allocator(), "beside\nv2 mid 0 sin(0 100u 250 0 0 90)\nv1 in mid sin(0.5 0.4 1k)" ++ rest ++ ".hb 250 96\n")).results[0];
+    for ([_][]const u8{ "v(out)_h0", "v(out)_h1", "v(out)_h-1" }, [_]usize{ 1, 5, 3 }) |name, harmonic| {
+        errdefer std.debug.print("{s}\n", .{name});
+        const bin = try at(both, "v(out)", harmonic);
+        const want: Complex = .init(bin.re / small, if (harmonic == 3) -bin.im / small else bin.im / small);
+        try testing.expect(want.magnitude() > 0.1);
+        try expectNear(want, try at(about.results[1], name, 0), 1e-6);
+    }
+}
+
+test "a ring finds its own period, in time and by harmonics" {
+    // Oracle: a transient of the same ring at 1/500 of a period and reltol 1e-6, its tenth to twentieth rise through the
+    // middle. The card's guess is a third too high on purpose. The two solvers have no code in common but the devices'.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const ring = "ring\n.model n nmos level=1 vto=0.5 kp=200u lambda=0.05\n.model p pmos level=1 vto=-0.5 kp=80u lambda=0.05\nvdd vdd 0 1.8\n" ++
+        ".subckt inv in out vdd\nmn out in 0 0 n w=2u l=1u\nmp out in vdd vdd p w=5u l=1u\ncl out 0 100f\n.ends\n" ++
+        "x1 a b vdd inv\nx2 b c vdd inv\nx3 c a vdd inv\n.option reltol=1e-6 vntol=1e-9 abstol=1e-15\n";
+    const waves = (try answer(arena.allocator(), ring ++ ".ic v(a)=1.8 v(b)=0 v(c)=0.9 v(vdd)=1.8\n.tran 5p 80n uic\n")).results[0];
+    var rises: [21]f64 = undefined;
+    var found: usize = 0;
+    for (1..waves.npoints) |point| {
+        const before = (try at(waves, "v(a)", point - 1)).re - 0.9;
+        const after = (try at(waves, "v(a)", point)).re - 0.9;
+        if (found == rises.len or !(before < 0 and after >= 0)) continue;
+        const start = (try at(waves, "time", point - 1)).re;
+        rises[found] = start - before / (after - before) * ((try at(waves, "time", point)).re - start);
+        found += 1;
+    }
+    try testing.expectEqual(rises.len, found);
+    const period = (rises[20] - rises[10]) / 10;
+    const guess = try arena.allocator().print("{e}", .{1.33 / period});
+    const in_time = (try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ ring, ".pss v(a) ", guess, " 1000\n" }))).results[0];
+    try testing.expectApproxEqRel(period, (try at(in_time, "time", 1000)).re, 5e-5);
+    const by_harmonics = (try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ ring, ".hb v(a) ", guess, " 24\n" }))).results[0];
+    try testing.expectApproxEqRel(1 / period, (try at(by_harmonics, "frequency", 1)).re, 5e-5);
+    const said = (try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ ring, ".hb v(a) ", guess, " 24\n.save v(a)\n" }))).results[1];
+    try testing.expectEqualStrings("Oscillation Frequency", said.plotname);
+    try testing.expectApproxEqRel(period, (try at(said, "period", 0)).re, 5e-5);
+    try testing.expectApproxEqRel(1 / period, (try at(said, "frequency", 0)).re, 5e-5);
+}
+
+test "about a circuit that does not bend, small signals and noise are those of rest" {
+    // Oracle: `.ac` and `.noise` of the same deck. The tone is there and changes nothing.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "straight\nv1 in 0 sin(0 1 1k) ac 2 30\nr1 in out 1k\nr2 out 0 3k\nc1 out 0 1u\n" ++
+        ".ac dec 2 10 1k\n.pac 1k dec 2 10 1k 2\n.noise v(out) v1 dec 2 10 1k\n.pnoise v(out) v1 dec 2 10 1k 1k 3\n.save v(out) onoise_spectrum\n");
+    const ac, const pac, const noise, const pnoise = .{ told.results[0], told.results[1], told.results[2], told.results[told.results.len - 1] };
+    try testing.expectEqualStrings("Periodic AC Analysis", pac.plotname);
+    try testing.expectEqualStrings("Periodic Noise Analysis", pnoise.plotname);
+    // The frequency and one output at five sidebands.
+    try testing.expectEqual(6, pac.varnames.len);
+    try testing.expectEqual(5, pac.npoints);
+    for (0..5) |point| {
+        try expectNear(try at(ac, "frequency", point), try at(pac, "frequency", point), 1e-6);
+        try expectNear(try at(ac, "v(out)", point), try at(pac, "v(out)_h0", point), 1e-9);
+        try expectNear(.init(0, 0), try at(pac, "v(out)_h1", point), 1e-9);
+        const density = (try at(noise, "onoise_spectrum", point)).re;
+        try expectNear(.init(density, 0), try at(pnoise, "onoise_spectrum", point), 1e-6 * density);
+    }
+}
+
+test "the parts of a noise are in its own unit, and each element has its whole" {
+    // Oracle: ngspice 47 on this deck, which has them so: a diode's `rs` and `id` and both, two resistors, the output.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const spectrum = (try answer(arena.allocator(), "parts\n.model d d is=1e-14 rs=100\nv1 in 0 0.8 ac 1\nr1 in a 1k\nd1 a out d\nr2 out 0 500\n.option reltol=1e-9 abstol=1e-18 vntol=1e-12\n.noise v(out) v1 lin 1 1k 1k 1\n")).results[0];
+    var squares: f64 = 0;
+    for ([_][]const u8{ "onoise_d1_rs", "onoise_d1_id" }) |name| squares += (try at(spectrum, name, 0)).squaredMagnitude();
+    const diode = (try at(spectrum, "onoise_d1", 0)).re;
+    try testing.expectApproxEqRel(@sqrt(squares), diode, 1e-12);
+    const whole = std.math.hypot(std.math.hypot(diode, (try at(spectrum, "onoise_r1", 0)).re), (try at(spectrum, "onoise_r2", 0)).re);
+    try testing.expectApproxEqRel((try at(spectrum, "onoise_spectrum", 0)).re, whole, 1e-9);
+    for ([_][]const u8{ "onoise_d1_rs", "onoise_d1_id", "onoise_d1", "onoise_r1_thermal", "onoise_r1", "onoise_r2" }, [_]f64{ 3.5602201144075604e-10, 3.6320147527603007e-10, 5.085931421804726e-10, 1.1258404533073134e-9, 1.1258404533073134e-9, 2.0828049981626e-9 }) |name, want| {
+        errdefer std.debug.print("{s}\n", .{name});
+        try testing.expectApproxEqRel(want, (try at(spectrum, name, 0)).re, 2e-6);
+    }
+}
+
+test "the noise of a transient at its moments, and what it leaves out is told" {
+    // Oracle: by hand. A resistor charges its capacitor with noise from none: (k T / C) (1 - exp(-2 t / R C)).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "rc\nr1 out 0 1k\nc1 out 0 1p\n.tran 5p 3n\n.trannoise v(out) points=3\n.trannoise v(out) time=0.5n\n");
+    for ([_]core.Result{ told.results[1], told.results[1], told.results[1], told.results[2] }, [_]usize{ 0, 1, 2, 0 }, [_]f64{ 1e-9, 2e-9, 3e-9, 0.5e-9 }) |result, point, time| {
+        try testing.expectApproxEqRel(time, (try at(result, "time", point)).re, 1e-9);
+        const want = @sqrt(1.380649e-23 * 300.15 / 1e-12 * -std.math.expm1(-2 * time / 1e-9));
+        try testing.expectApproxEqRel(want, (try at(result, "onoise", point)).re, 1e-3);
+    }
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    _ = try answerWith(arena.allocator(), &notes, "told\n.model n nmos level=1 vto=0.5 kp=200u kf=1e-24\nv1 g 0 sin(1 0.1 1meg)\nvd d 0 1\nr1 d o 1k\nm1 o g 0 0 n w=1u l=1u\nc1 o 0 1p\n.pnoise v(o) v1 lin 1 1k 1k 1meg\n");
+    for (notes.rows.items) |note| {
+        if (std.mem.find(u8, note.text, "flicker") != null or std.mem.find(u8, note.text, "1overf") != null) break;
+    } else {
+        for (notes.rows.items) |note| std.debug.print("said: {s}\n", .{note.text});
+        return error.NotTold;
+    }
+}
+
+test "what a circuit that repeats is not asked is refused by name" {
+    // Oracle: by hand.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const cases = [_][2][]const u8{
+        .{ ".pss 0\n", "frequency" },
+        .{ ".pss 1k 2\n", "points" },
+        .{ ".hb tones=1k 1.3k nharms=3 3\n", "one tone" },
+        .{ ".hb tones=1k nharms=3 subharms=2\n", "subharms" },
+        .{ ".hbac dec 3 1 10\n", ".hb" },
+        .{ ".pss 1k\n.hb 1k\n", "deck of its own" },
+        .{ "r2 b 0 1k\nc2 b 0 1n\n.pss v(b) 1k\n", "swing" },
+        .{ ".op\n.trannoise v(a)\n", ".tran" },
+        .{ ".tran 1u 1m\n.trannoise v(a) seed=3\n", "seed" },
+        .{ "r2 b 0 1k\nc2 b 0 1n\n.hb v(b) 1k\n.hbac dec 3 1 10\n", "oscillator" },
+    };
+    for (cases) |case| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "refused\nv1 a 0 sin(0 1 1k) ac 1\nr1 a 0 1k\n", case[0] })));
+        for (notes.rows.items) |note| {
+            if (std.mem.find(u8, note.text, case[1]) != null) break;
+        } else {
+            for (notes.rows.items) |note| std.debug.print("said: {s}\n", .{note.text});
+            return error.NotNamed;
+        }
+    }
+}

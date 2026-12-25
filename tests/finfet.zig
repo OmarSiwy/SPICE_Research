@@ -113,6 +113,91 @@ test "ASAP7's transistors draw ngspice's currents at rest, cold and heating them
     try testing.expect(@abs(fixture.n.warm[10] / fixture.n.drain[10] - 1) > 0.01);
 }
 
+test "a transistor of a cold card adds no unknown of its own, and a warm one two" {
+    // Oracle: by hand, from the published cards: no resistance of a gate, a drain or a source outside the channel's own
+    // current (rgatemod 0, rdsmod 0), no charge on its way (nqsmod 0), so nothing is left between its four nodes. Heat adds the
+    // temperature and the current of the branch that would hold it, an unknown wherever a branch may be either.
+    if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const gpa = testing.allocator;
+    for ([2]bool{ false, true }) |warm| {
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var notes: frontend.Notes = .init(gpa);
+        defer notes.deinit();
+        var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", try transistors(arena.allocator(), 1, warm, ".op"));
+        defer deck.deinit();
+        var job = try deck.build(gpa, &pool, &notes, &machine, .{});
+        defer job.deinit();
+        // Three sources a transistor, each a node and a current.
+        const count: u32 = @intCast(fixture.biases.len);
+        try testing.expectEqual(6 * count + @as(u32, if (warm) 2 * count else 0), job.built.circuit.unknown_count);
+    }
+}
+
+test "a cold card and a warm one in one circuit keep their own unknowns, and what is inside answers by name" {
+    // Oracle: the fixture, which has each card alone; the drain's current for the model's own word for it. Each card is a
+    // batch, so the one that merges its nodes and the one that keeps its temperature stand beside each other.
+    if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    var text: std.ArrayList(u8) = .empty;
+    const warm = try std.mem.replaceOwned(u8, memory, try heated(memory, true), "mos_rvt", "mos_hot");
+    try text.print(memory, "two cards\n{s}{s}{s}.save all @m2[ids] @mw2[ids]\n", .{ rest, cards, warm });
+    for (fixture.biases, 0..) |bias, k| for ([2][]const u8{ "", "w" }, [2][]const u8{ "rvt", "hot" }) |mark, name| {
+        try text.print(memory, "v{s}d{d} {s}d{d} 0 {d}\nv{s}g{d} {s}g{d} 0 {d}\nv{s}b{d} {s}b{d} 0 {d}\nm{s}{d} {s}d{d} {s}g{d} 0 {s}b{d} nmos_{s} l=20n nfin=3\n", .{
+            mark, k, mark, k, bias[0], mark, k, mark, k, bias[1], mark, k, mark, k, bias[2], mark, k, mark, k, mark, k, mark, k, name,
+        });
+    };
+    try text.appendSlice(memory, ".op\n.end\n");
+    const result = try only(memory, text.items);
+    for ([2][]const f64{ fixture.n.drain, fixture.n.warm }, [2][]const u8{ "", "w" }) |currents, mark| for (currents, 0..) |amperes, k| {
+        const found = try at(result, 0, try std.fmt.allocPrint(memory, "i(v{s}d{d})", .{ mark, k }));
+        try testing.expectApproxEqAbs(amperes, found[0], 1e-9 * @abs(amperes) + 1e-18);
+    };
+    for ([2][]const u8{ "@m2[ids]", "@mw2[ids]" }, [2][]const u8{ "i(vd2)", "i(vwd2)" }) |inside, outside| {
+        const amperes = -(try at(result, 0, outside))[0];
+        try testing.expectApproxEqRel(amperes, (try at(result, 0, inside))[0], 1e-4);
+    }
+}
+
+test "a sweep that switches self-heating on decides the nodes anew at each point" {
+    // Oracle: the fixture, whose cold and warm currents come of two cards. The card is one here, and its `shmod` the
+    // parameter that the sweep moves: at 0 the temperature's node is ground, at 1 it is an unknown.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    const cold = try transistors(memory, 1, false, ".param heat=0\n.step param heat list 0 1\n.op");
+    var said: std.ArrayList(u8) = .empty;
+    errdefer std.debug.print("{s}", .{said.items});
+    const answers = try answer(memory, try std.mem.replaceOwned(u8, memory, cold, "shmod   = 0", "shmod   = {heat}"), &said);
+    try testing.expectEqual(2, answers.results.len);
+    for ([2][]const f64{ fixture.n.drain, fixture.n.warm }, answers.results) |currents, result| for (currents, 0..) |amperes, k| {
+        const found = try at(result, 0, try std.fmt.allocPrint(memory, "i(vd{d})", .{k}));
+        try testing.expectApproxEqAbs(amperes, found[0], 1e-9 * @abs(amperes) + 1e-18);
+    };
+}
+
+test "a node at the temperature of a cold card is refused, and ground takes its place where the caller has no say" {
+    // Oracle: the source: `Temp(t) <+ 0` without self-heating, so a node there would be shorted to ground, and one that
+    // nothing else holds would have no equation.
+    if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
+    const gpa = testing.allocator;
+    const card = try device.prepare(gpa, .bsimcmg, &.{}, &.{});
+    defer gpa.free(card);
+    var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 5, .name_bytes = 5, .batches = 1 });
+    defer builder.deinit();
+    const batch = try device.productionCard(&builder, .bsimcmg, card, 1);
+    var nodes: [5]core.circuit.NodeId = undefined;
+    for (&nodes, "dgset") |*node, name| node.* = builder.node(&.{name});
+    try testing.expectError(error.GroundedTerminal, batch.instance(&builder, &nodes, &.{}));
+    batch.tie(&nodes);
+    try testing.expect(nodes[4] == core.circuit.ground and nodes[3] != core.circuit.ground);
+    try batch.instance(&builder, &nodes, &.{});
+}
+
 test "their small signals are ngspice's, at the drain and at the gate" {
     // Oracle: the fixture, 1 V at every gate at 1 GHz: the transconductance and the capacitances of 18 biases.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

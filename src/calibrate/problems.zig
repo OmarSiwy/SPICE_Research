@@ -145,7 +145,11 @@ pub fn models(gpa: Allocator, kind: device.Kind, count: u32) (Allocator.Error ||
         const batch = try device.productionCard(&builder, kind, card, count);
         for (0..count) |instance| {
             for (terminals[0..terminal_count], 0..) |*terminal, t| terminal.* = nodes[(instance + t) % node_count];
-            try batch.instance(&builder, terminals[0..terminal_count], &.{});
+            batch.tie(terminals[0..terminal_count]);
+            batch.instance(&builder, terminals[0..terminal_count], &.{}) catch |err| switch (err) {
+                error.GroundedTerminal => unreachable, // tied above
+                else => |refused| return refused,
+            };
         }
     }
     return builder.finish();
