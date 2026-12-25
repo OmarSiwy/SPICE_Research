@@ -22,30 +22,32 @@ def weights(loss, terms=12):
 
 
 def parts(name, ends, r, l, c, length, terms=12):
-    """The netlist of a line between `ends`, two pairs of nodes. A leak of 1e-9 R/L holds it together at rest."""
+    """The netlist of a line between `ends`, two pairs of nodes: resistors, capacitors, currents steered by volts, and two ideal lines, one a
+    direction, matched at both ends. A leak of 1e-9 R/L holds it together at rest."""
     a, z, delay = r / l, math.sqrt(l / c), length * math.sqrt(l * c)
-    leak, out = 1e-9 * a, []
-    k = math.exp(-leak * delay)
-    x, g, _, w = weights(a * delay, terms)
+    leak, k = 1e-9 * a, math.exp(-1e-9 * a * delay)
+    x, g, k0, w = weights(a * delay, terms)
+    out = []
 
-    def branch(kind, e, i, node, back, siemens):
-        farads = siemens / (x[i] * a)
-        m = f"{kind}{e}_{i}"
-        out.extend((f"r{m} {node} {m} {1 / siemens:.15g}", f"c{m} {m} {back} {farads:.15g}", f"rl{m} {m} {back} {1 / (farads * leak):.15g}"))
+    def source(name, into, out_of, plus, minus, siemens):
+        out.append(f"g{name} {out_of} {into} {plus} {minus} {siemens:.15g}")
 
     for i_end, (p, m) in enumerate(ends):
+        # j: where the wave b = 2 Iy - W is sent from; r: z times the wave that arrives; a: z W, what is left of it, which enters the port.
         e = f"{name}{i_end}"
-        out.append(f"vy{e} {p} q{e} 0")
+        out += [f"r{node}{e} {node}{e} 0 {z:.15g}" for node in "jra"]
+        source(f"w{e}", p, m, f"a{e}", "0", 1 / z)
+        source(f"b{e}", f"j{e}", "0", "0", f"a{e}", 2 / z)
+        source(f"k{e}", f"a{e}", "0", f"r{e}", "0", k * k0 / z)
         for i in range(len(x)):
-            branch("y", e, i, f"q{e}", m, g[i] / z)
-            if w[i] != 0:
-                branch("h", e, i, f"f{'p' if w[i] > 0 else 'n'}{e}", "0", abs(w[i]) / z)
-        # The ideal line's end j: v = z Iy + i/2, less what the leak took on the way. Out of it comes f = k (v - z It), and (f - i) / z enters the port.
-        out += [f"hj{e} j{e} u{e} vy{e} {z:.15g}", f"hu{e} u{e} n{e} vp{e} {z / 2:.15g}", f"hv{e} n{e} o{e} vn{e} {-z / 2:.15g}"]
-        out += [f"ek{e} o{e} 0 f{e} 0 {(1 / k - 1) / 2:.15g}", f"vt{e} j{e} i{e} 0", f"ef{e} g{e} 0 j{e} 0 {k:.15g}", f"hf{e} f{e} g{e} vt{e} {-z * k:.15g}"]
-        out += [f"vp{e} f{e} fp{e} 0", f"vn{e} f{e} fn{e} 0", f"rn{e} fn{e} 0 1e12"]
-        out += [f"ga{e} {m} {p} f{e} 0 {1 / z:.15g}", f"fp{e} {p} {m} vp{e} 1", f"fn{e} {m} {p} vn{e} 1"]
-    return "\n".join(out + [f"t{name} i{name}0 0 i{name}1 0 z0={z:.15g} td={delay:.15g} rel=0.9"]) + "\n"
+            y, h, farads = f"y{e}_{i}", f"h{e}_{i}", g[i] / (z * x[i] * a)
+            out += [f"ry{e}_{i} {p} {y} {z / g[i]:.15g}", f"cy{e}_{i} {y} {m} {farads:.15g}", f"rl{e}_{i} {y} {m} {1 / (farads * leak):.15g}"]
+            source(f"s{e}_{i}", f"j{e}", "0", p, y, 4 * g[i] / z)
+            farads = 1 / (z * x[i] * a)
+            out += [f"rh{e}_{i} {h} 0 {1 / (1 / z + farads * leak):.15g}", f"ch{e}_{i} {h} 0 {farads:.15g}"]
+            source(f"h{e}_{i}", h, "0", f"r{e}", "0", 1 / z)
+            source(f"a{e}_{i}", f"a{e}", "0", h, "0", k * w[i] / z)
+    return "\n".join(out + [f"t{name}{e} j{name}{e} 0 r{name}{1 - e} 0 z0={z:.15g} td={delay:.15g} rel=0.9" for e in (0, 1)]) + "\n"
 
 
 def exact(times, r, l, c, length, source, load, edge, start=1e-9):
@@ -62,14 +64,15 @@ def exact(times, r, l, c, length, source, load, edge, start=1e-9):
     return [np.interp(times, t, np.fft.irfft(v, n) * n / span * np.exp(damping * t)) for v in volts]
 
 
-def divided(loss, s, source, load, terms=None):
-    """The far end's share of a source, resistances in units of z, `s` in R/L: exact, or by the rule."""
+def divided(loss, s, source, load, terms=None, leak=1e-9):
+    """The far end's share of a source, resistances in units of z: by the telegraph equation, or by the rule. L and C are 1, G is `leak` and R is
+    1 + `leak`, so that R/L - G/C is the 1 that `s` counts in, and the length is `loss`."""
     if terms is None:
-        turn, y = loss * np.sqrt(s * (s + 1)), np.sqrt(s / (s + 1))
+        turn, y = loss * np.sqrt((1 + leak + s) * (leak + s)), np.sqrt((leak + s) / (1 + leak + s))
         arrives = np.exp(-turn)
     else:
         x, g, k0, w = weights(loss, terms)
-        s = s + 1e-9
+        s = s + leak
         y = (g * s[:, None] / (s[:, None] + x)).sum(1)
         arrives = np.exp(-loss * s) * (k0 + (w * x / (s[:, None] + x)).sum(1))
     own, other = y * (1 + arrives**2) / (1 - arrives**2), 2 * y * arrives / (1 - arrives**2)
@@ -77,9 +80,10 @@ def divided(loss, s, source, load, terms=None):
 
 
 if __name__ == "__main__":
-    s = 1j * np.logspace(-6, 5, 3000)
+    s = 1j * np.concatenate([[0], np.logspace(-6, 5, 3000)])
     for loss in (0.008, 0.1, 1.45, 6, 30):
-        off = max(abs(divided(loss, s, *ends) - divided(loss, s, *ends, terms=12)).max() for ends in ((1, 1), (1, 1e9), (0.01, 1e9), (20, 20)))
-        rest = abs(divided(loss, np.array([0j]), 1, 1, terms=12)[0] - 1 / (2 + loss))
-        print(f"loss {loss}: {len(weights(loss)[0])} terms, {off:.1e} off in frequency, {rest:.1e} at rest")
-        assert off < 5e-4 and rest < 1e-6
+        for leak in (1e-9, 0.01, 1, 100):
+            cases = [(divided(loss, s, *ends, leak=leak), divided(loss, s, *ends, terms=12, leak=leak)) for ends in ((1, 1), (1, 1e9), (0.01, 1e9), (20, 20))]
+            off, rest = max(abs(a - b).max() for a, b in cases), max(abs(a[0] - b[0]) for a, b in cases)
+            print(f"R/L - G/C times the delay {loss}, G/C {leak} of it: {len(weights(loss)[0])} terms, {off:.1e} off in frequency, {rest:.1e} at rest")
+            assert off < 5e-4 and rest < 2e-4
