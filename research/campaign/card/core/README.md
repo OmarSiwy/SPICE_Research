@@ -344,3 +344,26 @@ So over half of the run is the host's, and a faster card leaves that as it is.
 
 **ngspice 47 with KLU**, the same deck, one thread, beside other work: 1,015 s of analysis, 966 s of processor time, 858 s of it in the factor; 79 points, 186 iterations, 1.6 GB.
 
+**The kernels at this size** (each waited for, RTX 3070, 6.0 s in all): the held products 2.37 s in 6,056 launches, the transistors 1.41 (34 ms for 1.95 million, 17.6 ns each), dots 0.54, updates 0.39, `Correct` 0.37, `Apply` 0.30, `Right` 0.27, the sites 0.14, the rest 0.2. A held launch walks a whole inverse for the steps that use it, and 2.2 lengths are in use on average.
+
+**A deck that works, `layout_rw`** (`ram128.py`): the same circuit, its 45 pins driven by their names. 0xa5a5a5a5 is written to address 0x7f and read back in two cycles of 12 ns, 19.4 ns, 1,015 steps, 13 times the short deck. It judges itself: the word stands on Do0 at the end, every bit at its level, on the CPU and on the card. (At 1.25, 3 and 8 ns a cycle with a short low phase it does not: a read settles some 6 ns behind the clock, and the latches take a word while it is low.)
+
+**What it showed: the held inverses tire.** They are made from the matrix at the start, every transistor off, each conductance the mean of its card's (`technique/mna/passive.zig`), and never again. Over the first 3.5 ns of an earlier form of the deck, once the memory switches, the solve ends at its cap of 40 applications nearly every round:
+
+| First 3.5 ns | Steps | Rounds | Solves | Inverses made | Of them on the host |
+|---|---|---|---|---|---|
+| As it is | 283, 29 rejected | 757 | 253 s | 5 | 5 s |
+| Each transistor's own conductance, made again after a solve of over 20 applications | 205, 1 rejected | 119 | 12 s | 24 | 31 s |
+
+The CPU has had this rule from the start (`held/root.zig`: a factor of its own matrix, 324 of them in `layout_rw`'s 3,288 solves). The four small circuits and 300 ps never went far enough to miss it. A trial, not in the core. `layout_rw` whole with it: 1,015 steps and 1 rejected as the CPU's, 519 rounds, 5,034 applications, 17 renewals, 35 inverses; **85 s, 43 in solves and 38 in making inverses, for the CPU's 198 on four cores** (both beside other work: DISTURBED). ngspice by its 12.7 s a step: 3.6 hours, not run.
+
+**The inverses, by arithmetic.**
+
+| Way | Read or priced |
+|---|---|
+| Fewer lengths | Of 575 uses on the short deck the longest length has 290, then 175, 72, 34 and 4. A length that waits for 24 uses saves one inverse of five for 30% more applications; lengths 16 apart, or one inverse for all, cost 1.9 to 2.7 times the applications |
+| A thinner factor | A cut of 1e-3 in place of 1e-5: 0.3 s an inverse for 1.05, but 1.46 times the applications here and 1.6 on `digital_pll_use`; renewed five times as often |
+| Made while the card works | An inverse is good for some 12 to 30 rounds. Here that is as long as the host takes for one; on an H100 a round is some 20 ms and the inverse would be old before it is there |
+| Made on the card, a row at a time | Out: 10,000 rows of 128 to 32,768 entries hold 6.0 of the 7.3 million. Only the columns are short, at most 105 |
+| Made on the card, from the factor before | Open: every entry of the factor improved at once by the others' last values (Chow and Patel's sweeps), then each column inverted by itself. Priced at some 0.1 s on this card and 0.02 on an H100 for the host's 1.05. Its convergence is not known |
+

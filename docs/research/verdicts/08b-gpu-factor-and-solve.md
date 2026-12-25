@@ -41,6 +41,24 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 - **What would improve or reopen it.** A time over 1.01 on the circuits under 65,536.
 - **Evidence.** [card report, section 9](../../../research/campaign/card/core/README.md).
 
+### card-renew A card's held inverses made again: TAKEN (as a trial)
+
+**2026-12-24, both paths.** On the CPU: the held solver does it from the start. On a card: a trial outside the core, to go in.
+
+- **What it is.** The inverses are made of the matrix at the last published point, each transistor by its own conductance and not its card's mean, as soon as a solve took over 20 applications.
+- **Measured** on an extracted memory of 162,890 transistors that switches: 757 to 119 rounds, solves 253 to 12 s over 3.5 ns; a write and a read whole in 85 s for four cores' 198 (disturbed), the right word at the end of both.
+- **What would improve or reopen it.** 38 of the 85 s are the host making 35 inverses: card-sweeps.
+- **Evidence.** [card report, section 10](../../../research/campaign/card/core/README.md).
+
+### card-sweeps The held factor improved on the card: OPEN
+
+**2026-12-24.** Priced, not tried.
+
+- **What it is.** Every entry of the thinned factor is computed at once from the others' last values, a few sweeps from the factor before, which is close (Chow and Patel, fine-grained parallel incomplete factors, 2015). Each column of the inverse, at most 105 long on the largest layout, is then a small solve by itself.
+- **Reasoning.** A factor up the tree is a chain of levels. The sweeps have none, and the last inverse is a near start. A solve for each row (FSAI) does not fit: 10,000 rows of over 128 entries hold 6.0 of 7.3 million.
+- **Kill line.** More than 5 sweeps for a factor within 10% of the applications, counted on the host before any kernel.
+- **Evidence.** [card report, section 10](../../../research/campaign/card/core/README.md).
+
 ### CORE-LEVEL A card refactor scheduled by level or by column: DISCARDED (for blocks under GMRES)
 
 **2026-12-22, campaign, both paths.** On the CPU: cannot exist: it is how a card's threads share one factor; a processor's form is ES-subtree and r5-S5. On a card: closed, priced: for one circuit a launch a level is 490 launches a factor on logic_10k, 1.6 ms on an H100, against 0.51 ms for a round's whole solve in the card's loop, which factors no large matrix. For lanes the measured stand-in lost to one core at one lane and tied at 64. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
