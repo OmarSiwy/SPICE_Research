@@ -1,0 +1,41 @@
+compare	op_chain_100	02efbecd	0	ALONE on 0-3 (others: 7% of a core)	  evaluated by kernel: 100 bsim4va_bench
+compare	op_chain_1k	02efbecd	0	ALONE on 0-3 (others: 41% of a core)	  evaluated by kernel: 1000 bsim4va_bench
+compare	op_chain_10k	02efbecd	0	DISTURBED on 0-3 (others: 60% of a core): void	  evaluated by kernel: 10000 bsim4va_bench
+compare	op_chain_10k	02efbecd	0	ALONE on 4-7 (others: 39% of a core)	  evaluated by kernel: 10000 bsim4va_bench
+compare	tran_chain_100	02efbecd	0	ALONE on 4-7 (others: 5% of a core)	  evaluated by kernel: 100 bsim4va_bench
+compare	tran_chain_1k	02efbecd	0	ALONE on 4-7 (others: 47% of a core)	  evaluated by kernel: 1000 bsim4va_bench
+compare	tran_chain_10k	02efbecd	0	ALONE on 4-7 (others: 50% of a core)	  evaluated by kernel: 10000 bsim4va_bench
+compare	tran_post_200	02efbecd	0	ALONE on 4-7 (others: 9% of a core)	  evaluated by kernel: 200 bsim4va_bench
+compare	tran_post_2k	02efbecd	0	DISTURBED on 4-7 (others: 60% of a core): void	  evaluated by kernel: 2000 bsim4va_bench
+compare	tran_post_2k	02efbecd	0	ALONE on 4-7 (others: 35% of a core)	  evaluated by kernel: 2000 bsim4va_bench
+compare	dc_sweep_64	02efbecd	0	ALONE on 4-7 (others: 10% of a core)	  evaluated by kernel: 100 bsim4va_bench
+compare	dc_sweep_1024	02efbecd	0	DISTURBED on 4-7 (others: 66% of a core): void	  evaluated by kernel: 100 bsim4va_bench
+compare	dc_sweep_1024	02efbecd	0	ALONE on 4-7 (others: 24% of a core)	  evaluated by kernel: 100 bsim4va_bench
+compare	ac_cs_1001	02efbecd	0	ALONE on 4-7 (others: 7% of a core)	  evaluated by kernel: 1 bsim4va_bench
+compare	ac_amp_100	02efbecd	0	ALONE on 4-7 (others: 7% of a core)	  evaluated by kernel: 100 bsim4va_bench
+compare	op_mesh_1k	02efbecd	0	ALONE on 4-7 (others: 10% of a core)	  evaluated by kernel: 1152 bsim4va_bench
+compare	ring_100	02efbecd	0	ALONE on 4-7 (others: 8% of a core)	  evaluated by kernel: 92 bsim4va_bench
+compare	ring_1k	02efbecd	0	ALONE on 4-7 (others: 15% of a core)	  evaluated by kernel: 972 bsim4va_bench
+compare	ring_10k	02efbecd	0	DISTURBED on 4-7 (others: 142% of a core): void	  evaluated by kernel: 10044 bsim4va_bench
+compare	ring_10k	02efbecd	0	ALONE on 4-7 (others: 42% of a core)	  evaluated by kernel: 10044 bsim4va_bench
+compare	logic_100	02efbecd	0	ALONE on 4-7 (others: 40% of a core)	  evaluated by kernel: 98 bsim4va_bench
+compare	logic_1k	02efbecd	0	ALONE on 4-7 (others: 45% of a core)	  evaluated by kernel: 1046 bsim4va_bench
+compare	logic_10k	02efbecd	0	ALONE on 4-7 (others: 30% of a core)	  evaluated by kernel: 10444 bsim4va_bench
+compare	sram_100	02efbecd	0	ALONE on 4-7 (others: 14% of a core)	  evaluated by kernel: 92 bsim4va_bench
+compare	sram_1k	02efbecd	0	ALONE on 4-7 (others: 7% of a core)	  evaluated by kernel: 1032 bsim4va_bench
+compare	sram_10k	02efbecd	0	ALONE on 4-7 (others: 17% of a core)	  evaluated by kernel: 10216 bsim4va_bench
+compare	sampler_100	02efbecd	0	ALONE on 4-7 (others: 3% of a core)	  evaluated by kernel: 104 bsim4va_bench
+compare	sampler_1k	02efbecd	0	ALONE on 4-7 (others: 4% of a core)	  evaluated by kernel: 962 bsim4va_bench
+compare	sampler_10k	02efbecd	0	ALONE on 4-7 (others: 9% of a core)	  evaluated by kernel: 9620 bsim4va_bench
+compare	mesh_16	02efbecd	0	ALONE on 4-7 (others: 6% of a core)	  evaluated by kernel: 32 bsim4va_bench
+compare	mesh_16_stiff	02efbecd	0	ALONE on 4-7 (others: 26% of a core)	  evaluated by kernel: 32 bsim4va_bench
+compare	mesh_100	02efbecd	0	ALONE on 4-7 (others: 28% of a core)	  evaluated by kernel: 128 bsim4va_bench
+compare	mesh_600	02efbecd	0	ALONE on 4-7 (others: 31% of a core)	  evaluated by kernel: 648 bsim4va_bench
+compare	rc	02efbecd	0	ALONE on 4-7 (others: 21% of a core)	  evaluated by UNKNOWN PATH: this driver does not say; rebuild it (build.sh)
+compare	rlc	02efbecd	0	ALONE on 4-7 (others: 44% of a core)	  evaluated by hand_written: 1 lrs
+compare	ladder_20	02efbecd	0	ALONE on 4-7 (others: 16% of a core)	  evaluated by UNKNOWN PATH: this driver does not say; rebuild it (build.sh)
+compare	one_transistor	02efbecd	0	ALONE on 4-7 (others: 7% of a core)	  evaluated by kernel: 1 bsim4va_bench
+compare	logic_100_m4	02efbecd	0	DISTURBED on 4-7 (others: 94% of a core): void	  evaluated by kernel: 98 bsim4va_bench
+compare	logic_100_m4	02efbecd	0	ALONE on 4-7 (others: 26% of a core)	  evaluated by kernel: 98 bsim4va_bench
+compare	tran_post_200_shuffled	02efbecd	0	ALONE on 4-7 (others: 33% of a core)	  evaluated by kernel: 200 bsim4va_bench
+compare	op_mesh_1k_shuffled	02efbecd	0	ALONE on 4-7 (others: 42% of a core)	  evaluated by kernel: 1152 bsim4va_bench

@@ -26,7 +26,7 @@ If a result contradicts one of these, the paper says so.
 
 ## Needed from the campaign
 
-Every number from a script in `research/`, with its commit, machine and spread. Figures: cost by term before and after; speed-up against cores; time against error; the ablation chart; ideas by category and verdict.
+Every number from a script in `research/`, with its commit, machine and spread; the speeds against rivals stand in `numbers.tsv`, and one that `numbers.py` marks is not used. Figures: cost by term before and after; speed-up against cores; time against error; the ablation chart; ideas by category and verdict.
 
 ## Before submission
 

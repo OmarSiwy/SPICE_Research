@@ -71,6 +71,7 @@ if __name__ == "__main__":
                 r = testbed(case, "ideas=ci-relax-packed")
                 if "refused" in r: raise RuntimeError(r["refused"])
                 b.append(r["notes"]["loop_ms"] / 1e3)
+            cases.beside_ngspice(case, lambda word: testbed(case, "ideas=ci-relax-packed", word))
         except Exception as e:                                # a case one side cannot run is Newton's
             print(line, "not relaxed:", str(e)[:90], flush=True)
             if pick == "relax": wrong.append((case, s["devices"]))
