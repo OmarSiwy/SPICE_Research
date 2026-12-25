@@ -131,6 +131,8 @@
         .{ .path = "frontend/switches.zig" },
         // A netlist's cards for radio circuits: ports of any number, each against what is worked out by hand.
         .{ .path = "frontend/radio.zig" },
+        // A netlist's cards for circuits that repeat, against closed forms, a long transient and a tone put in by hand.
+        .{ .path = "frontend/periodic.zig" },
         // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
         .{ .path = "frontend/guide.zig" },
         // FinFETs: a published card in a user's deck, against ngspice with another compiler's build of the model.
