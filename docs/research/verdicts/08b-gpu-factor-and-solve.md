@@ -64,6 +64,16 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 - **Kill line.** More than 5 sweeps for a factor within 10% of the applications, counted on the host before any kernel.
 - **Evidence.** [card report, section 10](../../../research/campaign/card/core/README.md).
 
+### card-long-rows Long rows of a held inverse over several groups: OPEN
+
+**2026-12-25.** On the CPU: cannot exist. On a card: priced, not written.
+
+- **What it is.** The product down reads `L^-1` by rows, in pieces that one thread each walks. A row has at most the 32 pieces of one group, so a row of 99,798 entries has pieces of 3,300. It would go on into further groups with pieces of 64, and a second step adds the groups' sums.
+- **Measured** (RTX 3070, `layout_rw`): 779 us a launch down, 326 up, where columns end at 116 entries and the bytes are the same; 5.9 of 56 s. On `digital_pll_use` the longest piece is 127 and shorter ones gave nothing (1.002, 1.024).
+- **Argued.** On an H100 2.5 to 3.7 of 21 s: a chain of loads shrinks by about two between the cards, not by their memories' 7.5.
+- **Kill line.** Under 3 s gained on `layout_rw`, or over 1.01 of the time on the small layouts.
+- **Evidence.** [card report, section 11](../../../research/campaign/card/core/README.md).
+
 ### CORE-LEVEL A card refactor scheduled by level or by column: DISCARDED (for blocks under GMRES)
 
 **2026-12-22, campaign, both paths.** On the CPU: cannot exist: it is how a card's threads share one factor; a processor's form is ES-subtree and r5-S5. On a card: closed, priced: for one circuit a launch a level is 490 launches a factor on logic_10k, 1.6 ms on an H100, against 0.51 ms for a round's whole solve in the card's loop, which factors no large matrix. For lanes the measured stand-in lost to one core at one lane and tied at 64. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
