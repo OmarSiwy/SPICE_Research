@@ -1949,7 +1949,7 @@ and ideality of its own in level 5 (they were the n's); BSIM2's PB and PBSW are 
 the second analysis of a p-type HFET1 with a threshold, which `hfettemp.c:52` turns round in place each time; MESA with the gate over its pinch-off voltage, where the capacitance is divided by 0.
 *BSIM2's conductance* is cut at 0 in ngspice where the current of its own card falls with the drain (3.5193e-4 A at 1.00 V, 3.5190e-4 at 1.05); ours is the slope.
 *Not followed:* VBIC's nominal temperature, 27 in ngspice whatever `.options tnom` says, against its manual; BSIM2's AF, which `b2set.c` forgets, so that it is 0 there, against BSIM1 and the manual.
-*Held* by six more cards, n and p, of `tests/fixtures/ngspice_defaults.zon`, all red before.
+*Held* by six more cards, n and p, of `tests/fixtures/ngspice_defaults.zon`, each red before in one polarity at least (the bare n-type HFET1 was right).
 *Not mended, for ngspice is the one that is off:* `noise/device_vbic_noise_scale` and `noise/device_bsim4_noise`. The densities agree to 1e-5; the
 totals differ by the rule between two points. With 1,000 a decade both programs meet at our number: input total 1.2522e-4, ours at 25 a decade
 1.2523, ngspice's 1.2926, for it takes the last point's gain for both ends; BSIM4's output at 3 a decade 0.18% off here, 0.58% there.
