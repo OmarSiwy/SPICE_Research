@@ -102,8 +102,8 @@ def main():
         path, whole = taken(tree, at)
         try:
             reader = path.startswith(("src/frontend/", "src/output/"))  # the driver has neither
-            for step in (["programs"] if reader else ["vs-driver", "-Doptimize=ReleaseFast"],):
-                if os.path.exists(os.path.join(new, "bin", "circuit-spice" if reader else "vs-driver")):
+            for step in (["programs"],) if reader else (["vs-driver", "-Doptimize=ReleaseFast"], ["programs"]):
+                if os.path.exists(os.path.join(new, "bin", "circuit-spice" if step == ["programs"] else "vs-driver")):
                     continue  # of an earlier turn
                 built = zig(tree, *step, *os.environ.get("LEDGER_BUILD", "").split(), "--prefix", new)
                 if built.returncode:

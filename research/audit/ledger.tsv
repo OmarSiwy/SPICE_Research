@@ -11,6 +11,7 @@ typed.instants	command	instants.cir
 typed.measured	command	measured.cir	
 typed.cards	command	cards.cir	
 typed.coils	command	coils.cir	
+typed.vias	command	vias.cir	
 typed.names	command	names.cir	
 typed.found	command	found.cir	
 typed.measured, raw	command	measured.cir	format=raw
@@ -27,6 +28,8 @@ tran_chain_10k, 4 workers	driver	tran_chain_10k.txt	workers=4
 logic_1k_flipflop.tran	driver	logic_1k_flipflop.tran.txt	
 logic_1k, window	driver	logic_1k.txt	workers=4 window=16
 ring_1k, window	driver	ring_1k.txt	workers=4 window=16
+logic_1k, window on one	driver	logic_1k.txt	window=16
+ring_1k, window on one	driver	ring_1k.txt	window=16
 mesh_600, torn	driver	mesh_600.txt	linear=torn_krylov
 mesh_100, dense	driver	mesh_100.txt	linear=dense_lu
 logic_1k, bit-equal	driver	logic_1k.txt	bypass=bit_equal
@@ -84,6 +87,7 @@ mesh_600.tran	driver	mesh_600.tran.txt
 logic_1k_coil.tran	driver	logic_1k_coil.tran.txt	
 logic_10k_asleep.tran	driver	logic_10k_asleep.tran.txt	
 logic_10k_awake.tran	driver	logic_10k_awake.tran.txt	
+power_grid_ibm.op	driver	power_grid_ibm.op.txt	
 digital_pll_use, card	driver	digital_pll_use.txt	workers=4 window=12 evaluate=cuda
 logic_10k, card	driver	logic_10k.txt	workers=4 window=16 evaluate=cuda
 layout_rw_start, card	driver	layout_rw_start.txt	workers=4 window=12 evaluate=cuda
