@@ -147,7 +147,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
             const runs: f64 = @floatFromInt(passes.len);
             // This machine's own prices are read only where the wait may be long, and a deck runs without them.
             var own: ?advise.calibration.Calibration = null;
-            if (advice.pick()) |pick| if (pick.seconds.high * runs > told_from) {
+            if (advice.pick()) |pick| if (pick.unpriced().count() > 0 or pick.seconds.high * runs > told_from) {
                 own = circuit_core.calibrationIn(init, null) catch null;
             };
             if (own) |*calibration| {
@@ -157,7 +157,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
             if (advice.pick()) |pick| {
                 threads = pick.threads;
                 chosen.pins = pick.pins;
-                if (pick.seconds.middle * runs > told_from) {
+                if (pick.unpriced().count() == 0 and pick.seconds.middle * runs > told_from) {
                     // No run of a deck is logged, so the middle rests on what other circuits did: the range alone is told.
                     const told: [2]advise.Duration = .{ .{ .seconds = pick.seconds.low * runs }, .{ .seconds = pick.seconds.high * runs } };
                     try writer.print("between {f} and {f} on {d} thread{s}{s}\n", .{ told[0], told[1], threads, plural(threads), if (known.measuredHere()) "" else "; circuit-core calibrate measures this machine" });
