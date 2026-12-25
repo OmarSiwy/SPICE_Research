@@ -12,6 +12,9 @@ A deck may ask for as many as it likes. They run in the order of the cards, each
 | `.tf v(out) vin` | gain, input and output impedance at rest |
 | `.sens v(out)` | how much each element's value moves an output |
 | `.pz`, `.pz v(out) source`, `.pz in 0 out 0 vol pz` | poles; poles and zeros |
+| `.sp dec 20 1meg 10g` | S-, Y- and Z-parameters between ports |
+| `.four 1meg v(out)` | the harmonics and the distortion of a transient |
+| `.fft v(out) np=4096 window=hann` | its spectrum, and a converter's figures |
 | `.step param r list 1k 2k` | everything, once per value |
 
 ## .op
@@ -123,6 +126,85 @@ Pole-Zero Analysis: 1 point
 ```
 
 A sensitivity is in volts per unit: `r1` says how many volts the output moves for one ohm. Poles are in radians a second. `.pz` alone gives the circuit's poles, `.pz v(out) vin` poles and zeros from a source to an output. ngspice's own form names the two nodes of the input, where a voltage source must stand, the two of the output, `vol`, and `pol`, `zer` or `pz`.
+
+## .sp
+
+A voltage source with `portnum` is a port: `portnum` counts from 1, `z0` is its impedance, 50 ohms where none is given. `.sp` has the sweep of `.ac`.
+
+```spice
+An attenuator between 50 ohm ports
+v1 in 0 portnum 1 z0 50
+r1 in 0 150
+r2 in out 50
+r3 out 0 150
+v2 out 0 portnum 2 z0 50
+.sp lin 1 1meg 1meg
+.save s_1_1 s_2_1 z_1_1
+.end
+```
+
+```text
+SP Analysis: 1 point
+  frequency                1.000000e6 0.000000e0j
+  s_1_1                    5.000000e-2 0.000000e0j
+  s_2_1                    4.500000e-1 0.000000e0j
+  z_1_1                    8.571429e1 0.000000e0j
+```
+
+`s_2_1` is what comes out of port 2 for what goes into port 1; `y_2_1` and `z_2_1` likewise. There may be any number of ports, each with its own `z0`, and one need not stand on ground. Beside them stand the voltages and currents while the last port drives. Two ports joined by nothing but a resistor have no Z: its numbers are then not finite.
+
+A port keeps its `z0` in series in every other analysis too, so `dc 1` gives half a volt into 50 ohms. That resistor makes no noise. The noise figure is not built.
+
+## .four, .fft
+
+`.four 1k v(out)` looks at the last period of the transient: 200 samples, as in ngspice, and out come the mean and nine harmonics. Another number at the end asks for as many, and there may be several outputs.
+
+```spice
+A sine through a pair of diodes
+.model d d is=1e-14
+v1 in 0 sin(0 1 1k)
+r1 in out 1k
+d1 out 0 d
+d2 0 out d
+.option reltol=1e-6
+.tran 1u 3m
+.four 1k v(out)
+.end
+```
+
+```text
+Total Harmonic Distortion in Percent: 1 point
+  v(out)                   1.586140e1
+```
+
+The table itself, printed on the screen, has the frequency, the magnitude and the phase of each harmonic.
+
+`.fft v(out)` takes `np` samples (1024; another number becomes the next power of two) from `start=` to `stop=`, the whole run where they are left out.
+
+```spice
+What a data sheet says of a converter
+v1 a   0 sin(0 1 1k)
+v2 out a sin(0 1m 3k)
+r1 out 0 1k
+.tran 1u 10m
+.fft v(out) np=1024
+.end
+```
+
+```text
+FFT Figures v(out): 1 point
+  fundamental              1.000000e3
+  thd_percent              9.999747e-2
+  sndr_db                  6.000022e1
+  enob_bits                9.674455e0
+  sfdr_db                  6.000023e1
+```
+
+- `window=` is `rect`, `bart`, `hann`, `hamm`, `black`, `harris` or `kaiser` (with `alfa=`, 3). The figures are given for `rect` alone: let the stretch hold whole periods.
+- `format=unorm` leaves each bin at its own size in volts; otherwise the largest is one.
+- `freq=` names the fundamental of the figures, which is else the largest bin.
+
+A spectrum is as clean as the transient is fine. Between two points the curve is a straight line, which for a sine of `n` points a period is an error of `(2π/n)²/8`: 5 parts in a million for 1,000 points, 5 in 10,000 for 100. Choose the step of `.tran` by the distortion you want to see, and lower `reltol` with it.
 
 ## Options
 

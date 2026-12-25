@@ -38,7 +38,7 @@ const std = @import("std");
 /// The ABI's version. It is part of every symbol, so a core and a library
 /// built from different versions of this file do not link, and every
 /// layout records it, so a library that links is checked at start.
-pub const version: u32 = 7;
+pub const version: u32 = 8;
 
 /// What a card or instance entry answers.
 pub const Status = enum(u8) {
@@ -112,6 +112,10 @@ pub const Layout = extern struct {
     omitted_count: u8 = 0,
     /// Whether `limit` moves a point; when false the core never calls it.
     limits: bool,
+    /// Whether no partial depends on the unknowns and nothing is remembered: every
+    /// output is then its value at zero plus the partials times the unknowns, and is
+    /// staged once a step size.
+    constant: bool = false,
     /// The unknown whose current, charge and partials no output holds:
     /// they are minus the sum of the others' over `floating`, whose
     /// potentials enter the evaluation only as differences from its own.

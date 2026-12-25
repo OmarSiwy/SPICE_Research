@@ -4,7 +4,7 @@
 //!
 //! Contents:
 //! - `pub fn nfet(drawn: bool) [9]device.Parameter`, `pub fn pfet(drawn: bool) [9]device.Parameter`: the instance parameters of the inverter's two transistors.
-//! - `pub fn chain(gpa: Allocator, stages: u32, drawn: bool) !Circuit`
+//! - `pub fn chain(gpa: Allocator, stages: u32, drawn: bool) !Circuit`, `pub fn ownWidths(gpa: Allocator, stages: u32) !Circuit`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -27,30 +27,49 @@ pub fn pfet(drawn: bool) [9]device.Parameter {
 
 /// `stages` inverters in a row on a 1.8 V supply, 2 fF at each output, a pulse at the input.
 pub fn chain(gpa: Allocator, stages: u32, drawn: bool) !Circuit {
-    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = stages + 2, .name_bytes = 8 * (stages + 2), .voltage_sources = 2, .waveform_values = 7, .capacitors = stages, .batches = 2 });
+    return row(gpa, stages, drawn, stages);
+}
+
+/// The same as drawn, every transistor a little wider than the one before: a geometry, and so a batch, of its own.
+pub fn ownWidths(gpa: Allocator, stages: u32) !Circuit {
+    return row(gpa, stages, true, 1);
+}
+
+// ---- private ----
+
+/// `chain`, `alike` inverters in a row with the same two cards.
+fn row(gpa: Allocator, stages: u32, drawn: bool, alike: u32) !Circuit {
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = stages + 2, .name_bytes = 8 * (stages + 2), .voltage_sources = 2, .waveform_values = 7, .capacitors = stages, .batches = @intCast(2 * @divExact(stages, alike)) });
     errdefer b.deinit();
-    const pull_down = try device.prepare(gpa, .bsim4va, cards.sky130_nfet_01v8.parameters, &nfet(drawn));
-    defer gpa.free(pull_down);
-    const pull_up = try device.prepare(gpa, .bsim4va, cards.sky130_pfet_01v8.parameters, &pfet(drawn));
-    defer gpa.free(pull_up);
-    const downs = try device.productionCard(&b, .bsim4va, pull_down, stages);
-    const ups = try device.productionCard(&b, .bsim4va, pull_up, stages);
     const vdd = b.node("vdd");
     var gate = b.node("in");
     b.voltageSource(vdd, ground, 1.8);
     b.voltageWaveform(gate, ground, .{ .pulse = .{ .low = 0, .high = 1.8, .delay = 0.1e-9, .rise = 50e-12, .fall = 50e-12, .width = 0.45e-9, .period = 1e-9 } });
     var buffer: [8]u8 = undefined;
-    for (0..stages) |stage| {
-        const out = b.node(std.fmt.bufPrint(&buffer, "o{}", .{stage}) catch unreachable);
-        try downs.instance(&b, &.{ out, gate, ground, ground }, &.{});
-        try ups.instance(&b, &.{ out, gate, vdd, vdd }, &.{});
-        b.capacitor(out, ground, 2e-15);
-        gate = out;
+    for (0..@divExact(stages, alike)) |group| {
+        const pull_down = try cardOf(gpa, cards.sky130_nfet_01v8.parameters, nfet(drawn), group);
+        defer gpa.free(pull_down);
+        const pull_up = try cardOf(gpa, cards.sky130_pfet_01v8.parameters, pfet(drawn), group);
+        defer gpa.free(pull_up);
+        const downs = try device.productionCard(&b, .bsim4va, pull_down, alike);
+        const ups = try device.productionCard(&b, .bsim4va, pull_up, alike);
+        for (0..alike) |k| {
+            const out = b.node(std.fmt.bufPrint(&buffer, "o{}", .{group * alike + k}) catch unreachable);
+            try downs.instance(&b, &.{ out, gate, ground, ground }, &.{});
+            try ups.instance(&b, &.{ out, gate, vdd, vdd }, &.{});
+            b.capacitor(out, ground, 2e-15);
+            gate = out;
+        }
     }
     return b.finish();
 }
 
-// ---- private ----
+/// The model card of `parameters` at `size`, `group` ten-thousandths wider. The caller owns it.
+fn cardOf(gpa: Allocator, parameters: []const device.Parameter, size: [9]device.Parameter, group: usize) ![]f64 {
+    var wider = size;
+    wider[0].value *= 1 + 1e-4 * @as(f64, @floatFromInt(group));
+    return device.prepare(gpa, .bsim4va, parameters, &wider);
+}
 
 fn sized(width: f64, area: f64, perimeter: f64, squares: f64) [9]device.Parameter {
     return .{

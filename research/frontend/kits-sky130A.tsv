@@ -48,7 +48,7 @@ same	sky130_fd_pr__npn_05v5_W1p00L2p00	npn	4.4e-08	6.4e-08	3.526140e+01	3.526140
 same	sky130_fd_pr__npn_11v0_W1p00L1p00	npn	7.5e-08	9.6e-08	1.308106e+02	1.308106e+02	1.308114e+02	0.49	3.95
 neither	sky130_fd_pr__pnp_05v5_W0p68L0p68	pnp	mine.sp:10: refused: this call names 4 nodes and its subcircuit 3	0.01	2.93
 neither	sky130_fd_pr__pnp_05v5_W3p40L3p40	pnp	mine.sp:10: refused: this call names 4 nodes and its subcircuit 3	0.01	2.48
-off	sky130_fd_pr__res_generic_nd	resval_test	9.8e-01	9.8e-01	4.091514e-07	7.314478e-09	8.727922e+02	0.01	3.35
+same	sky130_fd_pr__res_generic_nd	resval_test	6.3e-15	6.3e-15	7.314478e-09	7.314478e-09	8.727922e+02	0.01	3.35
 same	sky130_fd_pr__res_generic_pd	resval_test	8.1e-05	8.1e-05	1.962151e+03	1.961993e+03	1.962151e+03	0.01	3.33
 same	sky130_fd_pr__res_generic_nd__hv	resval_test	6.4e-06	6.4e-06	2.683687e+02	2.683669e+02	1.116223e+03	0.01	2.30
 same	sky130_fd_pr__res_generic_pd__hv	resval_test	0.0e+00	0.0e+00	1.903287e+03	1.903287e+03	1.894603e+03	0.01	2.68
