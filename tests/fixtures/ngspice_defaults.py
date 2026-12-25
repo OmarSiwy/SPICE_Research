@@ -25,6 +25,7 @@ MOS = list(itertools.product((0.1, 1.0, 4.0), (0.3, 1.2, 2.0, 5.0), (0.0, -1.5))
 REST = [(0.0, g, b) for g in (0.2, 0.45, 0.6, 0.8, 1.5, 5.0) for b in (0.0, -1.5)]
 SHORT = list(itertools.product((0.1, 0.9, 1.8), (-1.0, 0.0, 0.6, 1.2), (0.0, -0.5)))  # of channels of 0.15 um and under, the gate below the source too
 JFET = list(itertools.product((0.1, 1.0, 4.0), (-1.5, -0.5, 0.2)))
+FORWARD = MOS[:24]
 EXCHANGED = [(d, g) for d in (-0.6, -0.2, 0.8) for g in (-1.5, -0.6, 0.0)]
 BIPOLAR = list(itertools.product((0.1, 0.6, 3.0), (0.3, 0.6, 0.75, 0.85)))
 DIODE = [(volts, 0.0) for volts in (-6.05, -5.95, -3.0, -0.5, -0.09, -0.06, 0.2, 0.4, 0.55, 0.7)]
@@ -71,15 +72,18 @@ CARDS = {
     # Electron-volts and Celsius on the card, joules and kelvin in the model.
     "mesa_units": ("mesa", "z", ("nmf",), "level=2 phib=0.55 phib1=2e-5 tlambda=900 teta0=1200 teta1=20 tmu=40 xtm0=0.8 rd=5 rs=5", "l=1e-6 w=2e-5 ts=60 td=60", [(d, g) for d in (0.1, 0.8, 2.0) for g in (-0.8, -0.2, 0.4)], ""),
     # Its junctions' potentials are 0 where not given, which ngspice raises to 0.1.
-    "bsim2_junctions": ("bsim2", "m", ("nmos", "pmos"), "level=5 vfb=-0.8 phi=0.75 k1=0.6 mu0=500 tox=0.02 vdd=5 vgg=5 vbb=-5 n0=1.4 cj=3e-4 cjsw=2e-10 mj=0.5 mjsw=0.33", AREAS, MOS, ""),
-    "bsim1_junctions": ("bsim1", "m", ("nmos", "pmos"), "level=4 vfb=-0.8 phi=0.75 k1=0.6 muz=500 mus=520 tox=0.02 vdd=5 n0=1.4 cj=3e-4 cjsw=2e-10 mj=0.5 mjsw=0.33", AREAS, MOS, ""),
-    "bsim1_partition": ("bsim1", "m", ("nmos", "pmos"), "level=4 vfb=-0.8 phi=0.75 k1=0.6 muz=500 mus=520 tox=0.02 vdd=5 n0=1.4 xpart=1", "w=2e-5 l=2e-6", MOS, ""),
+    "bsim2_junctions": ("bsim2", "m", ("nmos", "pmos"), "level=5 vfb=-0.8 phi=0.75 k1=0.6 mu0=500 tox=0.02 vdd=5 vgg=5 vbb=-5 n0=1.4 cj=3e-4 cjsw=2e-10 mj=0.5 mjsw=0.33", AREAS, FORWARD, ""),
+    "bsim1_junctions": ("bsim1", "m", ("nmos", "pmos"), "level=4 vfb=-0.8 phi=0.75 k1=0.6 muz=500 mus=520 tox=0.02 vdd=5 n0=1.4 cj=3e-4 cjsw=2e-10 mj=0.5 mjsw=0.33", AREAS, FORWARD, ""),
+    "bsim1_partition": ("bsim1", "m", ("nmos", "pmos"), "level=4 vfb=-0.8 phi=0.75 k1=0.6 muz=500 mus=520 tox=0.02 vdd=5 n0=1.4 xpart=1", "w=2e-5 l=2e-6", FORWARD, ""),
     # The collector's resistance under high current: HRCF is 1 where not given, and read where VO is.
     "vbic_drift": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 rci=300 vo=1 gamm=1e-11 vef=60", "", [(c, b) for c in (0.1, 0.6, 3.0) for b in (0.6, 0.75, 0.85)], ""),
+    # At rest alone: in reverse `b1ld.c` and `b2ld.c` keep the drain's capacitances from where nothing was put, and only the transient has them right.
+    "bsim1_reversed": ("bsim1", "m", ("nmos", "pmos"), "level=4 vfb=-0.8 phi=0.75 k1=0.6 muz=500 mus=520 tox=0.02 vdd=5 n0=1.4", AREAS, MOS[24:], ""),
+    "bsim2_reversed": ("bsim2", "m", ("nmos", "pmos"), "level=5 vfb=-0.8 phi=0.75 k1=0.6 mu0=500 tox=0.02 vdd=5 vgg=5 vbb=-5 n0=1.4", AREAS, MOS[24:], ""),
     # Drain and source exchanged beside the ordinary way. Without the second JFET's traps and heat, and without HFET1, which ngspice has wrong there (docs/DECISIONS.md M13).
-    "jfet_reversed": ("jfet", "j", ("njf", "pjf"), "vto=-1.8 beta=1e-3 lambda=0.02 b=0.6 cgs=1e-12 cgd=5e-13 rd=5 rs=5", "area=2", EXCHANGED, ""),
+    "jfet_reversed": ("jfet", "j", ("njf", "pjf"), "is=1e-11 vto=-1.8 beta=1e-3 lambda=0.02 b=0.6 cgs=1e-12 cgd=5e-13 rd=5 rs=5", "area=2", EXCHANGED, ""),
     "jfet2_reversed": ("jfet2", "j", ("njf", "pjf"), "level=2 vto=-1.8 beta=1e-3 p=2.5 q=1.8 lambda=0.02 lfgam=0.05 lfg1=0.01 lfg2=0.02 cgs=1e-12 cgd=5e-13 cds=2e-13 vst=0.05", "area=2", EXCHANGED, ""),
-    "mes_reversed": ("mes", "z", ("nmf", "pmf"), "level=1 vto=-1.8 beta=2e-3 b=0.4 alpha=2.5 lambda=0.02 cgs=1e-12 cgd=5e-13", "area=2", EXCHANGED, ""),
+    "mes_reversed": ("mes", "z", ("nmf", "pmf"), "level=1 is=1e-11 vto=-1.8 beta=2e-3 b=0.4 alpha=2.5 lambda=0.02 cgs=1e-12 cgd=5e-13", "area=2", EXCHANGED, ""),
     "hfet2_reversed": ("hfet2", "z", ("nhfet", "phfet"), "level=6 js=1e-3", "l=1e-6 w=2e-5", EXCHANGED, ""),
     "vbic": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 cje=3e-14 cjc=8e-15 cjcp=1.5e-14 isp=1e-19 tf=1.2e-12 rcx=8 rbx=12 re=2 rs=20", "", BIPOLAR, ""),
     "bsim4_delvto": ("bsim4va", "m", ("nmos", "pmos"), "", "w=1e-6 l=1e-7 delvto=-0.05", [(d / 3, g / 4, b / 3) for d, g, b in MOS], ""),
@@ -173,7 +177,7 @@ def main():
             parameters = [(key, value * 1e-10 if key == "xom" else value) for key, value in parameters]  # a card's oxide is in angstrom, which the reader turns
             out += ["        .{", f'            .name = "{name}_{type_.replace(" ", "_")}",', f'            .model = "{kind}",', f"            .on_bench = {str(on_bench).lower()},", f"            .polarity = {polarity},",
                     "            .parameters = .{", *[f'                .{{ .name = "{key}", .value = {value!r} }},' for key, value in parameters], "            },", "            .points = .{"]
-            for bias, rest, by_second, by_first in run(sys.argv[2 if judge == "head" else 1], letter, model, line, biases, polarity, kind != "mos6"):  # ngspice's level 6 has no AC
+            for bias, rest, by_second, by_first in run(sys.argv[2 if judge == "head" else 1], letter, model, line, biases, polarity, kind != "mos6" and name not in ("bsim1_reversed", "bsim2_reversed")):  # ngspice's level 6 has no AC
                 volts = [polarity * bias[0], polarity * bias[1], 0.0, polarity * bias[2] if len(bias) > 2 else 0.0][: len(rest)]
                 out.append(f"                .{{ .volts = .{{ {short(volts)} }}, .rest = .{{ {short(rest)} }}, .by_second = .{{ {short(by_second)} }}, .by_first = .{{ {short(by_first)} }} }},")
             out += ["            },", "        },"]
