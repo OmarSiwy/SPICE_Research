@@ -86,6 +86,23 @@ const Reader = struct {
         return made;
     }
 
+    /// Says where a measurement has nothing to measure: no such analysis, or a window that opens behind the transient's end.
+    fn weigh(reader: *Reader, card_at: Place, made: *const Measure) Error!void {
+        const outline = reader.evaluator.outline;
+        var end: ?f64 = null;
+        for (outline.controls.items) |control| switch (control.kind) {
+            .ac, .dc => if (control.kind == .ac and made.analysis == .ac or control.kind == .dc and made.analysis == .dc) return,
+            .tran => if (made.analysis == .tran) {
+                var cursor = outline.files.at(control.rest);
+                _ = try reader.evaluator.value(&cursor);
+                end = @max(end orelse 0, try reader.evaluator.value(&cursor));
+            },
+            else => {},
+        };
+        const last = end orelse return reader.evaluator.notes.warn(&outline.files, .ignored, card_at, "nothing to measure: the deck has no .{t}", .{made.analysis});
+        if (made.first.from > last) try reader.evaluator.notes.warn(&outline.files, .value, card_at, "the window opens at {e} s, and the transient ends at {e}: the 0 it gives, as ngspice does, is of no wave", .{ made.first.from, last });
+    }
+
     /// `[quantity[=level|=quantity]] [key=value ...]`, up to a word that is
     /// neither. `level`: the quantity is held against something.
     fn clause(reader: *Reader, cursor: *Cursor, is_ac: bool, into: *Clause, what: enum { value, level }) Error!void {
@@ -301,6 +318,7 @@ pub fn list(evaluator: *Evaluator, arena: Allocator) Error![]const Measure {
             error.Refused => continue, // it is in the notes, and the next card may have more to say
             error.OutOfMemory => return err,
         };
+        try reader.weigh(control.card, &read);
         try reader.measures.append(arena, read);
     };
     return reader.measures.items;

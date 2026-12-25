@@ -65,6 +65,8 @@ rl b 0 1k
 high                =  1.986338e+00 at=  4.254667e-07
 ```
 
+A coil of `0` is a wire whose current has a name, `i(l1)`; no `K` may name it.
+
 `k1 l1 l2 0.999` gives the two coils the mutual inductance `k * sqrt(l1 * l2)`. The dots are at their first nodes: both of `v(a)` and `v(b)` rise together, and a negative `k` turns one round. The voltage goes with the root of the inductances, so four times the henries are twice the volts.
 
 - Three coils and more on one card, `k1 l1 l2 l3 0.9`, couple every pair of them.
@@ -259,7 +261,7 @@ period              =  8.558716e-07 targ=  2.404898e-06 trig=  1.549026e-06
 
 By hand the period is 855.878 ns. A time step ends where a control passes its level, so the turn is not late by a step.
 
-A `W` follows the current of a voltage source as `F` does, and its `.model name csw(it= ih= ron= roff=)` takes amperes. `ron` is 1 ohm unless given, `roff` 1e12. `on` says how an operating point that finds the control between the two levels has the switch; without it, open. With `vh` negative a switch turns when its control enters the band, from either side, as ngspice's does.
+A `W` follows the current of a voltage source as `F` does, and its `.model name csw(it= ih= ron= roff=)` takes amperes. `ron` is 1 ohm unless given, `roff` 1e12. An operating point that finds the control between the two levels has the switch open; `on` closes an `S` there, and does nothing for a `W`, as in ngspice 47. With `vh` negative a switch turns when its control enters the band, from either side, as ngspice's does.
 
 Give a switch that moves its own control some `vh`: without it there is no answer to find. `.dc` over a switch with `vh` is refused, for the points of a sweep do not know where the one before left it.
 

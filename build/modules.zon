@@ -142,6 +142,8 @@
         .{ .path = "frontend/line.zig" },
         // Monte Carlo and mismatch: spreads against ngspice's formulas, a run that is itself however it is computed.
         .{ .path = "frontend/scatter.zig" },
+        // Each run of a deck with several values against the deck of its own.
+        .{ .path = "frontend/steps.zig" },
         // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
         .{ .path = "frontend/guide.zig" },
         // FinFETs: a published card in a user's deck, against ngspice with another compiler's build of the model.

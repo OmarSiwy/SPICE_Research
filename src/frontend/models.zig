@@ -10,6 +10,7 @@
 //! - `pub const Type = struct`: what a `.model`'s type says.
 //! - `pub const saturation_least`: the least saturation current of a diode.
 //! - `pub const unread`: what ngspice's models do not read of a card, by model.
+//! - `pub const idle`: what the engine's models take and do nothing with, by model.
 //! - `pub const since_3_2`: what ngspice's BSIM3 of 3.1 leaves out of a card.
 //! - `pub const manners`: the words that stand alone in an `ltra` model.
 //! - `pub const before_4_8`: what ngspice's older BSIM4 take otherwise of a card, by version.
@@ -43,6 +44,10 @@ pub const unread = [_][3][]const u8{
     // `inp2q.c` ties the fifth node to ground where a transistor names four.
     .{ "vbic13_4t", "rth", " for a transistor of four nodes: ngspice heats one that names a fifth, its temperature, and none can here" },
 };
+
+/// What the engine's model takes, on the card or on the element, and does nothing with, where ngspice's has another transistor:
+/// BSIM4's channel whose charge comes late, in time and in small signals. Refused where it is not zero.
+pub const idle = [_][2][]const u8{ .{ "bsim4va", "trnqsmod" }, .{ "bsim4va", "acnqsmod" } };
 
 /// What ngspice's BSIM3 of 3.1 (`b3v1.c`) does not know of a card and 3.2.4's does: it leaves them out with a warning.
 pub const since_3_2 = "acde alpha1 ijth lacde lalpha1 llc lmoin lnoff lvfb lvoffcv lwc lwlc moin noff pacde palpha1 pmoin pnoff pvfb pvoffcv " ++
@@ -136,7 +141,7 @@ const missing = [_][2][]const u8{
     .{ "bsim3", "lmlt" },
     .{ "b3soifd", "shmod" },
     .{ "b3soidd", "shmod" },
-    .{ "bsim4va", "gidlclamp idovvds ketac lketac pketac wketac" },
+    .{ "bsim4va", "gidlclamp idovvds ketac lketac pketac wketac mult_i mult_q" },
 };
 
 /// Whether the last terminal of `model` is its temperature, which an element need not name: a node of its own then,

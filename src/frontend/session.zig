@@ -112,7 +112,12 @@ pub const Asker = struct {
                     try asker.query("ac", asker.ac.items.len - 1);
                     asker.last().phase = signal.phase;
                 };
-                if (asker.ac.items.len == before) return asker.refuse(.form, control.card, "no source has a small signal ('ac 1')", .{});
+                if (asker.ac.items.len == before) {
+                    if (asker.built.signals.len == 0) return asker.refuse(.form, control.card, "no source has a small signal ('ac 1')", .{});
+                    try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "no source has a small signal ('ac 1'): every value is zero", .{});
+                    try asker.ac.append(arena, .{ .source = .from(0), .magnitude = 0, .sweep = sweep });
+                    try asker.query("ac", asker.ac.items.len - 1);
+                }
             },
             .tran => try asker.transient(control, cursor),
             .noise => {
@@ -336,7 +341,8 @@ pub const Asker = struct {
             names.of("lin") => .linear,
             else => return asker.refuse(.form, control.card, "a sweep is 'dec', 'oct' or 'lin', its points, and two frequencies", .{}),
         };
-        if (points >= 1 and points <= 1e8) sweep.points = @intFromFloat(points);
+        // A whole number, halves up, as ngspice reads one (`inpgval.c`).
+        if (points >= 0.5 and points <= 1e8) sweep.points = @intFromFloat(@floor(points + 0.5));
         if (!sweep.valid()) return asker.refuse(.value, control.card, "a sweep of {d} points from {e} to {e}", .{ points, from, to });
         return sweep;
     }

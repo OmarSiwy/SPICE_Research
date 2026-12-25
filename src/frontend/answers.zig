@@ -18,8 +18,10 @@
 //!     - `pub fn take(answers: *Answers, others: Answers) Allocator.Error!void`
 //!     - `pub fn add(answers: *Answers, job: *const Job, report: *const run.Report) Allocator.Error!void`
 //!     - `pub fn gather(answers: *Answers, pass: passes.Pass, cards: []const core.Measure) Allocator.Error!void`
+//!     - `pub fn addSpectra(answers: *Answers, files: *const Files, notes: *Notes, card: *const spectra.Card) Allocator.Error!void`
 //!     - `pub fn finish(answers: *Answers, evaluator: *Evaluator) Error![]core.Result`
 //!     - `pub fn networks(answers: *const Answers, arena: Allocator, results: []const Result) Allocator.Error![]const ports.Network`
+//!     - `pub fn measures(answers: *const Answers, arena: Allocator) Allocator.Error![]const []const core.Measure`
 //!     - `pub fn statuses(answers: *const Answers, arena: Allocator) Allocator.Error![]const Status`
 
 const std = @import("std");
@@ -35,6 +37,7 @@ const passes = @import("passes.zig");
 const periodic = @import("periodic.zig");
 const naming = @import("naming.zig");
 const Evaluator = @import("expression.zig").Evaluator;
+const Files = @import("files.zig").Files;
 const Job = @import("root.zig").Job;
 const Built = @import("place.zig").Built;
 const Notes = @import("notes.zig").Notes;
@@ -234,14 +237,23 @@ pub const Answers = struct {
         try table.data.appendSlice(arena, values.items);
     }
 
+    /// The spectra `card` asks of its transient, a set a step.
+    pub fn addSpectra(answers: *Answers, files: *const Files, notes: *Notes, card: *const spectra.Card) Allocator.Error!void {
+        for (0..answers.rows.items.len) |at| {
+            const row = answers.rows.items[at];
+            // One that broke off has no last period, and says so itself.
+            if (row.control != card.over or row.status != .complete) continue;
+            const made = try spectra.plots(answers.arena, card, row.result);
+            for (made) |plot| try answers.rows.append(answers.arena, .{ .step = row.step, .control = card.control, .label = row.label, .status = row.status, .result = plot });
+            if (made.len == 0) try notes.warn(files, .unknown, card.place, "no spectrum: the transient has no such output, or begins after the stretch does", .{});
+        }
+    }
+
     /// The plots of every pass added, steps first and then the deck's cards
     /// in order, each named with its step and holding what the `.save` cards
     /// name. A name they save and no plot has is said in the notes.
     pub fn finish(answers: *Answers, evaluator: *Evaluator) Error![]Result {
         const arena = answers.arena;
-        for (evaluator.outline.controls.items, 0..) |control, row| if (control.kind == .four or control.kind == .fft) {
-            try answers.addSpectra(evaluator, &try spectra.read(evaluator, arena, @intCast(row)));
-        };
         for (answers.tables.items) |table| try answers.rows.append(arena, .{
             .step = table.step,
             .control = table.control,
@@ -282,6 +294,13 @@ pub const Answers = struct {
             list.items[list.items.len - 1].table.plotname = named.plotname;
         };
         return list.items;
+    }
+
+    /// Per plot `finish` returns, in their order, what the deck measures by the values of its step.
+    pub fn measures(answers: *const Answers, arena: Allocator) Allocator.Error![]const []const core.Measure {
+        const list = try arena.alloc([]const core.Measure, answers.rows.items.len);
+        for (list, answers.rows.items) |*into, row| into.* = row.measures;
+        return list;
     }
 
     /// The statuses of the plots `finish` returns, in their order.
@@ -325,18 +344,6 @@ pub const Answers = struct {
             result.data = data;
         }
         return result;
-    }
-
-    /// The spectra `card` asks of its transient, a set a step.
-    fn addSpectra(answers: *Answers, evaluator: *Evaluator, card: *const spectra.Card) Error!void {
-        for (0..answers.rows.items.len) |at| {
-            const row = answers.rows.items[at];
-            // One that broke off has no last period, and says so itself.
-            if (row.control != card.over or row.status != .complete) continue;
-            const made = try spectra.plots(answers.arena, card, row.result);
-            for (made) |plot| try answers.rows.append(answers.arena, .{ .step = row.step, .control = card.control, .label = row.label, .status = row.status, .result = plot });
-            if (made.len == 0) try evaluator.notes.warn(&evaluator.outline.files, .unknown, card.place, "no spectrum: the transient has no such output, or begins after the stretch does", .{});
-        }
     }
 
     /// Puts the points of a sweep's pass behind those of its earlier ones.
@@ -383,6 +390,8 @@ const Row = struct {
     is_table: bool = false,
     /// An `.sp`'s: its ports' impedances.
     ohms: []const f64 = &.{},
+    /// What the deck measures, by the values of this step or run.
+    measures: []const core.Measure = &.{},
 
     /// Adds the response to another source, frequency by frequency.
     fn addTo(row: *Row, arena: Allocator, other: Result) Allocator.Error!void {

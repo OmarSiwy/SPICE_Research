@@ -27,8 +27,8 @@ const Error = Notes.Error;
 
 /// The circuit's temperature and the one its values are given at, in degrees
 /// Celsius, what `.option scale` makes of an element's length and width,
-/// and whether a transient starts from initial conditions.
-pub const Surroundings = struct { temperature: f64, nominal: f64, scale: f64, starts: bool };
+/// whether a transient starts from initial conditions, and what a sweep or a step has in place of the card's value.
+pub const Surroundings = struct { temperature: f64, nominal: f64, scale: f64, starts: bool, moved_to: ?f64 = null };
 
 /// In ohms, farads or henries, all counted. Where `amount` follows the circuit it is a row of the formula, and `factor`
 /// what is still to be multiplied with it. `quiet`: a resistor that makes no noise, `is_noisy`:
@@ -153,6 +153,10 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
             .ac => return refuse(evaluator, .unsupported, item.place, "a value of its own for small signals is not built", .{}),
             .tce => return refuse(evaluator, .unsupported, item.place, "an exponential temperature coefficient is not built", .{}),
         }
+    }
+    if (around.moved_to != null) {
+        if (is_charge or isFollowing(value orelse 0)) return refuse(evaluator, .unsupported, place, "a sweep of an element whose value follows the circuit is not built", .{});
+        value = around.moved_to;
     }
     const at_nominal = value orelse given.ofModel(letter, model) orelse return refuse(evaluator, .value, place, "neither this element nor a model gives it a value", .{});
     const nominal = worthOf(model, &.{"tnom"}) orelse around.nominal;
