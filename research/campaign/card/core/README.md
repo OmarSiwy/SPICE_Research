@@ -407,4 +407,4 @@ Inverting falls with every core. The factor stops at four: 85% of it is the tree
 
 Two things came out otherwise than the line said. **The limit is the held solver's own, 25 applications, the price a card's:** at the CPU's 25 the short deck makes 14 inverses for 5; from 200 to 400 the count is flat (`layout_rw`: 10 inverses and 5,178 or 5,533 applications; 15 and 5,227 at 25; 10 and 10,631 at 1,000). **A transistor's own conductance is not needed:** renewed with the cards' means, as at the start, the long deck takes 5,042 applications and 9 inverses for 5,178 and 10. What cures is that they are made again.
 
-**Where a card has no room the host runs it, silently for a script:** twice that night `layout_rw` came back with 3,287 rounds and the host's time, for another run held the card's memory. `Steps.on_card` says so; in `vs-driver`'s lines it shows as rounds equal to iterations.
+**Where a card had no room the host ran it, silently for a script:** twice that night `layout_rw` came back with 3,287 rounds and the host's time, for another run held the card's memory. Such a run is refused since, with the bytes it asked for and those that were free.

@@ -21,6 +21,7 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
+const exec = @import("exec");
 const solver = @import("solver");
 const conform = @import("conform.zig");
 
@@ -87,6 +88,8 @@ pub const Waveform = struct {
     /// settled (a step cut there, or landed on), in order; grown and freed
     /// the same way.
     events: std.ArrayList(f64) = .empty,
+    /// What a card had no room for, under a plan that names one; there is no point then.
+    lacked: exec.Room = .{},
 
     /// Appends one point: `time`, then lane `lane`'s value of every entry
     /// `kept`, of all where it is empty,
@@ -115,8 +118,6 @@ pub const Steps = struct {
     rounds: u32 = 0,
     /// Steps of a window moved in time while under iteration.
     moves: u32 = 0,
-    /// Whether a card ran it. False under a plan that names one where the card stopped and the host began again.
-    on_card: bool = false,
     /// Factors the row needed: one per iteration, or, where the matrix
     /// depends on the step weight alone (no device), one per change of its
     /// own weight (the factor cache); a batch may factor its other lanes too.

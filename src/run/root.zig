@@ -429,6 +429,8 @@ const Spine = struct {
                     .small_pivots = spine.small_pivots,
                 };
                 A.run(technique, spine.gpa, context, lanes, rows, outcome) catch return .out_of_memory;
+                // Every transient publishes its start, but one that a card did not run.
+                if (@hasField(@TypeOf(context), "backend") and spine.waveforms[first.index()].points.items.len == 0) return .{ .card = spine.waveforms[first.index()].lacked };
                 return null;
             },
         }

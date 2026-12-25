@@ -199,10 +199,9 @@ pub fn Context(comptime T: type) type {
         /// Whether the Newton iterations run bit-equal bypass (registered item 6)
         /// or replay linear models on a budget (`ce-budget`).
         bypass: assembly.Bypass = .none,
-        /// Consecutive steps iterated together, each on a worker of its own
-        /// (`window`); 1 solves one step at a time.
+        /// Consecutive steps iterated together (`window`), each on a worker of its own; 1 solves one at a time.
         window: u32 = 1,
-        /// Where such a window's rounds run.
+        /// Where such a window's rounds run: what a card is asked for runs there or not at all.
         backend: exec.Backend = .cpu,
     };
 }
@@ -230,7 +229,7 @@ pub fn run(
     assert(outcome.waveforms.len == outcome.converged.len);
     assert(outcome.steps.len == outcome.converged.len);
     for (lanes.rows, 0..) |row, lane| outcome.waveforms[row.index()].kept = table[lanes.parameterRow(lane)].kept;
-    if (try runWindow(T, gpa, context, lanes, table, outcome)) return;
+    if (try runWindow(T, gpa, context, lanes, table, outcome) or context.backend != .cpu) return;
 
     const gathered = probe.begin(site.io);
     var batch: Batch(T) = try .init(gpa, context, lanes, table);
@@ -289,10 +288,11 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
         .lanes = context.window,
         .published = .updated,
     }, &outcome.waveforms[id], outcome.values[id * context.system.unknown_count ..][0..context.system.unknown_count]);
-    const totals = if (ran == .ran) ran.ran else return false;
+    // What a card did not run is refused by the spine, not run here.
+    const totals = if (ran == .ran) ran.ran else return ran.refused == .card;
     outcome.converged[id] = totals.done;
     outcome.tellSolves(lanes.rows[0], totals.iterations, .{}, totals.small_pivot);
-    outcome.steps[id] = .{ .accepted = totals.accepted, .rejected = totals.rejected, .iterations = totals.iterations, .rounds = totals.rounds, .moves = totals.moves, .on_card = context.backend != .cpu, .events = totals.events, .factors = totals.iterations, .evaluations = assembly.evaluations(context.circuit, null, 0, totals.iterations) };
+    outcome.steps[id] = .{ .accepted = totals.accepted, .rejected = totals.rejected, .iterations = totals.iterations, .rounds = totals.rounds, .moves = totals.moves, .events = totals.events, .factors = totals.iterations, .evaluations = assembly.evaluations(context.circuit, null, 0, totals.iterations) };
     return true;
 }
 

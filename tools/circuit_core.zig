@@ -206,6 +206,13 @@ fn simulate(init: std.process.Init, arguments: Arguments, store: []const u8, wri
     const started: std.Io.Timestamp = .now(io, .awake);
     const report = try run.run(memory.allocator(), arena, io, &pool, &ledger, session);
     const seconds = since(io, started);
+    if (report.refusals[0] != null) {
+        try writer.writeAll("Refused: ");
+        try advise.printRefusal(report.refusals[0], writer);
+        try writer.writeByte('\n');
+        try writer.flush();
+        return error.Refused;
+    }
     if (advise.record(&answer, pick, session, known, &report, &ledger, seconds)) |record| {
         var line: std.Io.Writer.Allocating = .init(arena);
         try forecast.history.write(record, &line.writer);
@@ -213,7 +220,6 @@ fn simulate(init: std.process.Init, arguments: Arguments, store: []const u8, wri
     }
     if (arguments.json) return runJson(pick, session, &report, &ledger, seconds, writer);
     const inside = pick.seconds.holds(seconds);
-    if (pick.queries[0].plan.where.evaluate != .cpu and !report.steps[0].on_card) try writer.writeAll("The card stopped; the CPU ran it.\n");
     try writer.print("Took {f}: {s} the range,\n  {d:.2} of the middle. Status: {t}\n", .{ advise.Duration{ .seconds = seconds }, if (inside) "inside" else "OUTSIDE", seconds / pick.seconds.middle, report.statuses[0] });
 }
 

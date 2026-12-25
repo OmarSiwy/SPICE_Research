@@ -5593,7 +5593,9 @@ the start and the matrix without the devices from a window of one lane on the ho
 *What it takes:* one transient on ngspice's grid by the trapezoid, no crossing watched, behind a held factor without
 currents, its sources against ground, at most a million unknowns left in the matrix, every transistor on a kernel that has an image:
 today the bench's BSIM4 alone (`on_card` in `build/shapes.zig`). Any other pin is refused by its cause, as is one
-where no card opens. A card that stops midway leaves nothing behind: the host begins again, and `Steps.on_card` says so.
+where no card opens. A plan that names a card runs on it or is refused (`Refusal.card`): without the memory for a run it
+says what it asked for and what was free, and one that stops midway publishes nothing. At first the host began again and only a flag said so:
+a timed run read the host's 168 s as the card's (24 December). When a planner may choose a card, its front end takes the next way on that refusal and says so.
 *Answers* (RTX 3070, against the host's window of the same width, every unknown): the same steps on four circuits, at most
 5.0e-6 V and 2.2e-8 A apart, reltol being 1e-3; the same bytes run after run, and as the kernels give on the host
 (`tests/card_window.zig`, `tests/card_oracle.zig`). Tolerance class.

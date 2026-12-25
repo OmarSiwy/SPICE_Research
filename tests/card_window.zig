@@ -66,21 +66,26 @@ const RunningSum = struct {
 
 /// `params` on `circuit` under `pins`, its waveform in `arena`; from the operating point where `params` says so.
 fn ranWith(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, params: tran.Params, pins: plan.Overrides, workers: u32) !Ran {
+    const report = try reported(arena, circuit, params, pins, workers);
+    try testing.expectEqual(null, report.refusals[0]);
+    try testing.expectEqual(.complete, report.statuses[0]);
+    return .{ .data = report.results[0].data, .steps = report.steps[0] };
+}
+
+/// The report of that run, whatever became of it.
+fn reported(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, params: tran.Params, pins: plan.Overrides, workers: u32) !run.Report {
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, workers);
     defer pool.deinit(gpa);
     var ledger: probe.Ledger = try .init(gpa, workers, 2);
     defer ledger.deinit(gpa);
-    const report = try run.run(gpa, arena, testing.io, &pool, &ledger, .{
+    return run.run(gpa, arena, testing.io, &pool, &ledger, .{
         .circuit = circuit,
         .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
         .parameters = .{ .op = &.{.{}}, .tran = &.{params} },
         .machine = &machine,
         .overrides = pins,
     });
-    try testing.expectEqual(null, report.refusals[0]);
-    try testing.expectEqual(.complete, report.statuses[0]);
-    return .{ .data = report.results[0].data, .steps = report.steps[0] };
 }
 
 /// The chain from its operating point, or from voltages given: every node at rest at zero but the supply.
@@ -201,31 +206,40 @@ test "a card has the bytes of its kernels on the host" {
     const got = try ranWith(memory, &circuit, paramsOf(null), on_card, 1);
     windowed.card_on_host = std.math.maxInt(u32);
     defer windowed.card_on_host = null;
-    var want = try ranWith(memory, &circuit, paramsOf(null), as_a_card, 1);
-    try testing.expect(got.steps.on_card);
-    want.steps.on_card = true;
+    const want = try ranWith(memory, &circuit, paramsOf(null), as_a_card, 1);
     try testing.expectEqual(want.steps, got.steps);
     try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(want.data), std.mem.sliceAsBytes(got.data));
 }
 
-test "where a card stops the host begins again, one step at a time, and the report says so" {
-    // Oracle: the loop that solves one step at a time on its own, bitwise: nothing of the rounds before is left.
+test "a card that cannot run it, or stops, refuses by its cause and publishes nothing" {
+    // Oracle: the caller's own limits. 100,000 bytes hold the first tables of this chain and not its planes; five rounds are not its end;
+    // no card has 2^50 bytes. The host's rounds stand in for a card's.
     var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const memory = arena.allocator();
-    var alone = as_a_card;
-    alone.window = 1;
-    var params = paramsOf(null);
-    params.published = .updated;
-    const want = try ranWith(memory, &circuit, params, alone, 1);
     windowed.card_on_host = 5;
     defer windowed.card_on_host = null;
-    const got = try ranWith(memory, &circuit, params, as_a_card, 1);
-    try testing.expectEqual(want.steps, got.steps);
-    try testing.expect(!got.steps.on_card);
-    try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(want.data), std.mem.sliceAsBytes(got.data));
+    for ([_]u64{ 100_000, std.math.maxInt(u64) }) |room| {
+        exec.host_room.* = room;
+        defer exec.host_room.* = std.math.maxInt(u64);
+        const report = try reported(arena.allocator(), &circuit, paramsOf(null), as_a_card, 1);
+        const lacked = report.refusals[0].?.card;
+        if (room == 100_000) {
+            try testing.expectEqual(room, lacked.free);
+            try testing.expect(lacked.asked > room);
+        } else try testing.expectEqual(exec.Room{}, lacked);
+        try testing.expectEqual(.failed, report.statuses[0]);
+        try testing.expectEqual(0, report.results[0].npoints);
+    }
+    if (!exec.capability(.cuda).available()) return;
+    var queue: exec.Queue(.cuda, &.{}) = undefined;
+    try queue.init(testing.allocator, 0);
+    defer queue.deinit();
+    _ = try queue.column(u8, 4096);
+    if (queue.column(u8, 1 << 50)) |_| return error.TestUnexpectedResult else |_| {}
+    try testing.expectEqual((1 << 50) + 4096, queue.lacked.asked);
+    try testing.expect(queue.lacked.free > 4096 and queue.lacked.free < 1 << 50);
 }
 
 test "a pinned card is the way a front end is told to run, its window with it" {
