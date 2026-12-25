@@ -117,7 +117,7 @@ second              =  5.555556e-01
 - `t1#i1` and `t1#i2` are the currents into either end.
 - `ic=v1,i1,v2,i2` is what the ends stand at when a `.tran` starts with `uic`.
 - `rel=` and `abs=` say how much a slope has to change to be followed to the other end as an edge. Leave them out: the program takes 0.9, for ngspice's 1 can step over an edge that comes after a flat stretch, and says so once.
-- It works in `.op`, `.dc`, `.ac`, `.noise`, `.sp`, `.tf`, `.sens` and `.tran`, not in `.pz`, `.trannoise`, `.pss`, `.hb` and what rests on those two.
+- It works in `.op`, `.dc`, `.ac`, `.noise`, `.sp`, `.tf`, `.sens` at rest and `.tran`, not in `.pz`, `.trannoise`, `.pss`, `.hb` and what rests on those two.
 
 ## V and I
 
