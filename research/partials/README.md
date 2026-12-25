@@ -83,7 +83,16 @@ Beside it, for whoever decides what error is asked: without the marks at `trtol`
 | ngspice's head | 665 ms | 548 ms |
 | ngspice 47, a wrong answer | 378 ms | 240 ms |
 
-What is open is which error is asked at a user's own print step. If ngspice's will do, the marks go, for 0.60 and 0.77 of the time here, and a smaller print step then always gives a smaller error.
+*Taken* (25 December 2026, DECISIONS M18): ngspice's error is what the owner asks for, so the marks are out. An accuracy that is an accident is no property. By `ab.py`, nine pairs on one core, alone, a second copy of the old program within 0.005:
+
+| Circuit | before | after | |
+|---|---|---|---|
+| `mesa` ring, chain | 9.96, 7.21 ms | 10.22, 7.34 ms | 1.02, 1.02 |
+| `hfet1` chain | 14.95 ms | 11.84 ms | 0.79 |
+| `hfet2` chain, ring | 13.33, 26.41 ms | 11.08, 17.61 ms | 0.83, 0.67 |
+| `hfet1`, 200 loaded | 696 ms | 412 ms | 0.59 |
+
+The MESFETs save no iteration and compute a slope more. The sweep of `sweep.py` over the three (2,885 cards that run) names cards nobody writes, a permittivity of 1e-3 F/m or a velocity of 1 m/s, and no card of the corpus' 19.
 
 ## The survey: no other model hides one
 

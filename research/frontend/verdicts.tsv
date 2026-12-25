@@ -965,7 +965,7 @@ refused	tran/cpl_tran_sine_past_2048.sp	the engine has no 'P' element
 pass	tran/dc_only.sp	
 refused	tran/device_coupled_tlines.sp	the engine has no 'P' element
 pass	tran/device_cswitch.sp	
-wrong	tran/device_hfet_inverter.sp	Transient Analysis: v(3)[92] = 0.24764592, not 0.24567978284179, 2.6604 tolerances off
+wrong	tran/device_hfet_inverter.sp	Transient Analysis: v(3)[90] = 0.441630449, not 0.43877528389051, 2.16575 tolerances off
 pass	tran/device_ic_no_uic.sp	
 refused	tran/device_ic_uic.sp	an element's 'ic' under 'uic' is not built: give its nodes with .ic
 pass	tran/device_inductor.sp	
