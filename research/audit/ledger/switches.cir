@@ -1,0 +1,2007 @@
+Four hundred switches that turn at their own moments: every level is watched at every step
+.model sw1 sw vt=0.5 vh=0.05 ron=1k roff=1meg
+v1 c 0 sin(0.5 0.6 5meg)
+vdd vdd 0 1
+rd1 c g1 2k
+cg1 g1 0 2p
+s1 vdd o1 g1 0 sw1
+ro1 o1 0 10k
+co1 o1 0 0.1p
+rd2 c g2 3k
+cg2 g2 0 3p
+s2 vdd o2 g2 0 sw1
+ro2 o2 0 10k
+co2 o2 0 0.1p
+rd3 c g3 4k
+cg3 g3 0 4p
+s3 vdd o3 g3 0 sw1
+ro3 o3 0 10k
+co3 o3 0 0.1p
+rd4 c g4 5k
+cg4 g4 0 5p
+s4 vdd o4 g4 0 sw1
+ro4 o4 0 10k
+co4 o4 0 0.1p
+rd5 c g5 6k
+cg5 g5 0 1p
+s5 vdd o5 g5 0 sw1
+ro5 o5 0 10k
+co5 o5 0 0.1p
+rd6 c g6 7k
+cg6 g6 0 2p
+s6 vdd o6 g6 0 sw1
+ro6 o6 0 10k
+co6 o6 0 0.1p
+rd7 c g7 1k
+cg7 g7 0 3p
+s7 vdd o7 g7 0 sw1
+ro7 o7 0 10k
+co7 o7 0 0.1p
+rd8 c g8 2k
+cg8 g8 0 4p
+s8 vdd o8 g8 0 sw1
+ro8 o8 0 10k
+co8 o8 0 0.1p
+rd9 c g9 3k
+cg9 g9 0 5p
+s9 vdd o9 g9 0 sw1
+ro9 o9 0 10k
+co9 o9 0 0.1p
+rd10 c g10 4k
+cg10 g10 0 1p
+s10 vdd o10 g10 0 sw1
+ro10 o10 0 10k
+co10 o10 0 0.1p
+rd11 c g11 5k
+cg11 g11 0 2p
+s11 vdd o11 g11 0 sw1
+ro11 o11 0 10k
+co11 o11 0 0.1p
+rd12 c g12 6k
+cg12 g12 0 3p
+s12 vdd o12 g12 0 sw1
+ro12 o12 0 10k
+co12 o12 0 0.1p
+rd13 c g13 7k
+cg13 g13 0 4p
+s13 vdd o13 g13 0 sw1
+ro13 o13 0 10k
+co13 o13 0 0.1p
+rd14 c g14 1k
+cg14 g14 0 5p
+s14 vdd o14 g14 0 sw1
+ro14 o14 0 10k
+co14 o14 0 0.1p
+rd15 c g15 2k
+cg15 g15 0 1p
+s15 vdd o15 g15 0 sw1
+ro15 o15 0 10k
+co15 o15 0 0.1p
+rd16 c g16 3k
+cg16 g16 0 2p
+s16 vdd o16 g16 0 sw1
+ro16 o16 0 10k
+co16 o16 0 0.1p
+rd17 c g17 4k
+cg17 g17 0 3p
+s17 vdd o17 g17 0 sw1
+ro17 o17 0 10k
+co17 o17 0 0.1p
+rd18 c g18 5k
+cg18 g18 0 4p
+s18 vdd o18 g18 0 sw1
+ro18 o18 0 10k
+co18 o18 0 0.1p
+rd19 c g19 6k
+cg19 g19 0 5p
+s19 vdd o19 g19 0 sw1
+ro19 o19 0 10k
+co19 o19 0 0.1p
+rd20 c g20 7k
+cg20 g20 0 1p
+s20 vdd o20 g20 0 sw1
+ro20 o20 0 10k
+co20 o20 0 0.1p
+rd21 c g21 1k
+cg21 g21 0 2p
+s21 vdd o21 g21 0 sw1
+ro21 o21 0 10k
+co21 o21 0 0.1p
+rd22 c g22 2k
+cg22 g22 0 3p
+s22 vdd o22 g22 0 sw1
+ro22 o22 0 10k
+co22 o22 0 0.1p
+rd23 c g23 3k
+cg23 g23 0 4p
+s23 vdd o23 g23 0 sw1
+ro23 o23 0 10k
+co23 o23 0 0.1p
+rd24 c g24 4k
+cg24 g24 0 5p
+s24 vdd o24 g24 0 sw1
+ro24 o24 0 10k
+co24 o24 0 0.1p
+rd25 c g25 5k
+cg25 g25 0 1p
+s25 vdd o25 g25 0 sw1
+ro25 o25 0 10k
+co25 o25 0 0.1p
+rd26 c g26 6k
+cg26 g26 0 2p
+s26 vdd o26 g26 0 sw1
+ro26 o26 0 10k
+co26 o26 0 0.1p
+rd27 c g27 7k
+cg27 g27 0 3p
+s27 vdd o27 g27 0 sw1
+ro27 o27 0 10k
+co27 o27 0 0.1p
+rd28 c g28 1k
+cg28 g28 0 4p
+s28 vdd o28 g28 0 sw1
+ro28 o28 0 10k
+co28 o28 0 0.1p
+rd29 c g29 2k
+cg29 g29 0 5p
+s29 vdd o29 g29 0 sw1
+ro29 o29 0 10k
+co29 o29 0 0.1p
+rd30 c g30 3k
+cg30 g30 0 1p
+s30 vdd o30 g30 0 sw1
+ro30 o30 0 10k
+co30 o30 0 0.1p
+rd31 c g31 4k
+cg31 g31 0 2p
+s31 vdd o31 g31 0 sw1
+ro31 o31 0 10k
+co31 o31 0 0.1p
+rd32 c g32 5k
+cg32 g32 0 3p
+s32 vdd o32 g32 0 sw1
+ro32 o32 0 10k
+co32 o32 0 0.1p
+rd33 c g33 6k
+cg33 g33 0 4p
+s33 vdd o33 g33 0 sw1
+ro33 o33 0 10k
+co33 o33 0 0.1p
+rd34 c g34 7k
+cg34 g34 0 5p
+s34 vdd o34 g34 0 sw1
+ro34 o34 0 10k
+co34 o34 0 0.1p
+rd35 c g35 1k
+cg35 g35 0 1p
+s35 vdd o35 g35 0 sw1
+ro35 o35 0 10k
+co35 o35 0 0.1p
+rd36 c g36 2k
+cg36 g36 0 2p
+s36 vdd o36 g36 0 sw1
+ro36 o36 0 10k
+co36 o36 0 0.1p
+rd37 c g37 3k
+cg37 g37 0 3p
+s37 vdd o37 g37 0 sw1
+ro37 o37 0 10k
+co37 o37 0 0.1p
+rd38 c g38 4k
+cg38 g38 0 4p
+s38 vdd o38 g38 0 sw1
+ro38 o38 0 10k
+co38 o38 0 0.1p
+rd39 c g39 5k
+cg39 g39 0 5p
+s39 vdd o39 g39 0 sw1
+ro39 o39 0 10k
+co39 o39 0 0.1p
+rd40 c g40 6k
+cg40 g40 0 1p
+s40 vdd o40 g40 0 sw1
+ro40 o40 0 10k
+co40 o40 0 0.1p
+rd41 c g41 7k
+cg41 g41 0 2p
+s41 vdd o41 g41 0 sw1
+ro41 o41 0 10k
+co41 o41 0 0.1p
+rd42 c g42 1k
+cg42 g42 0 3p
+s42 vdd o42 g42 0 sw1
+ro42 o42 0 10k
+co42 o42 0 0.1p
+rd43 c g43 2k
+cg43 g43 0 4p
+s43 vdd o43 g43 0 sw1
+ro43 o43 0 10k
+co43 o43 0 0.1p
+rd44 c g44 3k
+cg44 g44 0 5p
+s44 vdd o44 g44 0 sw1
+ro44 o44 0 10k
+co44 o44 0 0.1p
+rd45 c g45 4k
+cg45 g45 0 1p
+s45 vdd o45 g45 0 sw1
+ro45 o45 0 10k
+co45 o45 0 0.1p
+rd46 c g46 5k
+cg46 g46 0 2p
+s46 vdd o46 g46 0 sw1
+ro46 o46 0 10k
+co46 o46 0 0.1p
+rd47 c g47 6k
+cg47 g47 0 3p
+s47 vdd o47 g47 0 sw1
+ro47 o47 0 10k
+co47 o47 0 0.1p
+rd48 c g48 7k
+cg48 g48 0 4p
+s48 vdd o48 g48 0 sw1
+ro48 o48 0 10k
+co48 o48 0 0.1p
+rd49 c g49 1k
+cg49 g49 0 5p
+s49 vdd o49 g49 0 sw1
+ro49 o49 0 10k
+co49 o49 0 0.1p
+rd50 c g50 2k
+cg50 g50 0 1p
+s50 vdd o50 g50 0 sw1
+ro50 o50 0 10k
+co50 o50 0 0.1p
+rd51 c g51 3k
+cg51 g51 0 2p
+s51 vdd o51 g51 0 sw1
+ro51 o51 0 10k
+co51 o51 0 0.1p
+rd52 c g52 4k
+cg52 g52 0 3p
+s52 vdd o52 g52 0 sw1
+ro52 o52 0 10k
+co52 o52 0 0.1p
+rd53 c g53 5k
+cg53 g53 0 4p
+s53 vdd o53 g53 0 sw1
+ro53 o53 0 10k
+co53 o53 0 0.1p
+rd54 c g54 6k
+cg54 g54 0 5p
+s54 vdd o54 g54 0 sw1
+ro54 o54 0 10k
+co54 o54 0 0.1p
+rd55 c g55 7k
+cg55 g55 0 1p
+s55 vdd o55 g55 0 sw1
+ro55 o55 0 10k
+co55 o55 0 0.1p
+rd56 c g56 1k
+cg56 g56 0 2p
+s56 vdd o56 g56 0 sw1
+ro56 o56 0 10k
+co56 o56 0 0.1p
+rd57 c g57 2k
+cg57 g57 0 3p
+s57 vdd o57 g57 0 sw1
+ro57 o57 0 10k
+co57 o57 0 0.1p
+rd58 c g58 3k
+cg58 g58 0 4p
+s58 vdd o58 g58 0 sw1
+ro58 o58 0 10k
+co58 o58 0 0.1p
+rd59 c g59 4k
+cg59 g59 0 5p
+s59 vdd o59 g59 0 sw1
+ro59 o59 0 10k
+co59 o59 0 0.1p
+rd60 c g60 5k
+cg60 g60 0 1p
+s60 vdd o60 g60 0 sw1
+ro60 o60 0 10k
+co60 o60 0 0.1p
+rd61 c g61 6k
+cg61 g61 0 2p
+s61 vdd o61 g61 0 sw1
+ro61 o61 0 10k
+co61 o61 0 0.1p
+rd62 c g62 7k
+cg62 g62 0 3p
+s62 vdd o62 g62 0 sw1
+ro62 o62 0 10k
+co62 o62 0 0.1p
+rd63 c g63 1k
+cg63 g63 0 4p
+s63 vdd o63 g63 0 sw1
+ro63 o63 0 10k
+co63 o63 0 0.1p
+rd64 c g64 2k
+cg64 g64 0 5p
+s64 vdd o64 g64 0 sw1
+ro64 o64 0 10k
+co64 o64 0 0.1p
+rd65 c g65 3k
+cg65 g65 0 1p
+s65 vdd o65 g65 0 sw1
+ro65 o65 0 10k
+co65 o65 0 0.1p
+rd66 c g66 4k
+cg66 g66 0 2p
+s66 vdd o66 g66 0 sw1
+ro66 o66 0 10k
+co66 o66 0 0.1p
+rd67 c g67 5k
+cg67 g67 0 3p
+s67 vdd o67 g67 0 sw1
+ro67 o67 0 10k
+co67 o67 0 0.1p
+rd68 c g68 6k
+cg68 g68 0 4p
+s68 vdd o68 g68 0 sw1
+ro68 o68 0 10k
+co68 o68 0 0.1p
+rd69 c g69 7k
+cg69 g69 0 5p
+s69 vdd o69 g69 0 sw1
+ro69 o69 0 10k
+co69 o69 0 0.1p
+rd70 c g70 1k
+cg70 g70 0 1p
+s70 vdd o70 g70 0 sw1
+ro70 o70 0 10k
+co70 o70 0 0.1p
+rd71 c g71 2k
+cg71 g71 0 2p
+s71 vdd o71 g71 0 sw1
+ro71 o71 0 10k
+co71 o71 0 0.1p
+rd72 c g72 3k
+cg72 g72 0 3p
+s72 vdd o72 g72 0 sw1
+ro72 o72 0 10k
+co72 o72 0 0.1p
+rd73 c g73 4k
+cg73 g73 0 4p
+s73 vdd o73 g73 0 sw1
+ro73 o73 0 10k
+co73 o73 0 0.1p
+rd74 c g74 5k
+cg74 g74 0 5p
+s74 vdd o74 g74 0 sw1
+ro74 o74 0 10k
+co74 o74 0 0.1p
+rd75 c g75 6k
+cg75 g75 0 1p
+s75 vdd o75 g75 0 sw1
+ro75 o75 0 10k
+co75 o75 0 0.1p
+rd76 c g76 7k
+cg76 g76 0 2p
+s76 vdd o76 g76 0 sw1
+ro76 o76 0 10k
+co76 o76 0 0.1p
+rd77 c g77 1k
+cg77 g77 0 3p
+s77 vdd o77 g77 0 sw1
+ro77 o77 0 10k
+co77 o77 0 0.1p
+rd78 c g78 2k
+cg78 g78 0 4p
+s78 vdd o78 g78 0 sw1
+ro78 o78 0 10k
+co78 o78 0 0.1p
+rd79 c g79 3k
+cg79 g79 0 5p
+s79 vdd o79 g79 0 sw1
+ro79 o79 0 10k
+co79 o79 0 0.1p
+rd80 c g80 4k
+cg80 g80 0 1p
+s80 vdd o80 g80 0 sw1
+ro80 o80 0 10k
+co80 o80 0 0.1p
+rd81 c g81 5k
+cg81 g81 0 2p
+s81 vdd o81 g81 0 sw1
+ro81 o81 0 10k
+co81 o81 0 0.1p
+rd82 c g82 6k
+cg82 g82 0 3p
+s82 vdd o82 g82 0 sw1
+ro82 o82 0 10k
+co82 o82 0 0.1p
+rd83 c g83 7k
+cg83 g83 0 4p
+s83 vdd o83 g83 0 sw1
+ro83 o83 0 10k
+co83 o83 0 0.1p
+rd84 c g84 1k
+cg84 g84 0 5p
+s84 vdd o84 g84 0 sw1
+ro84 o84 0 10k
+co84 o84 0 0.1p
+rd85 c g85 2k
+cg85 g85 0 1p
+s85 vdd o85 g85 0 sw1
+ro85 o85 0 10k
+co85 o85 0 0.1p
+rd86 c g86 3k
+cg86 g86 0 2p
+s86 vdd o86 g86 0 sw1
+ro86 o86 0 10k
+co86 o86 0 0.1p
+rd87 c g87 4k
+cg87 g87 0 3p
+s87 vdd o87 g87 0 sw1
+ro87 o87 0 10k
+co87 o87 0 0.1p
+rd88 c g88 5k
+cg88 g88 0 4p
+s88 vdd o88 g88 0 sw1
+ro88 o88 0 10k
+co88 o88 0 0.1p
+rd89 c g89 6k
+cg89 g89 0 5p
+s89 vdd o89 g89 0 sw1
+ro89 o89 0 10k
+co89 o89 0 0.1p
+rd90 c g90 7k
+cg90 g90 0 1p
+s90 vdd o90 g90 0 sw1
+ro90 o90 0 10k
+co90 o90 0 0.1p
+rd91 c g91 1k
+cg91 g91 0 2p
+s91 vdd o91 g91 0 sw1
+ro91 o91 0 10k
+co91 o91 0 0.1p
+rd92 c g92 2k
+cg92 g92 0 3p
+s92 vdd o92 g92 0 sw1
+ro92 o92 0 10k
+co92 o92 0 0.1p
+rd93 c g93 3k
+cg93 g93 0 4p
+s93 vdd o93 g93 0 sw1
+ro93 o93 0 10k
+co93 o93 0 0.1p
+rd94 c g94 4k
+cg94 g94 0 5p
+s94 vdd o94 g94 0 sw1
+ro94 o94 0 10k
+co94 o94 0 0.1p
+rd95 c g95 5k
+cg95 g95 0 1p
+s95 vdd o95 g95 0 sw1
+ro95 o95 0 10k
+co95 o95 0 0.1p
+rd96 c g96 6k
+cg96 g96 0 2p
+s96 vdd o96 g96 0 sw1
+ro96 o96 0 10k
+co96 o96 0 0.1p
+rd97 c g97 7k
+cg97 g97 0 3p
+s97 vdd o97 g97 0 sw1
+ro97 o97 0 10k
+co97 o97 0 0.1p
+rd98 c g98 1k
+cg98 g98 0 4p
+s98 vdd o98 g98 0 sw1
+ro98 o98 0 10k
+co98 o98 0 0.1p
+rd99 c g99 2k
+cg99 g99 0 5p
+s99 vdd o99 g99 0 sw1
+ro99 o99 0 10k
+co99 o99 0 0.1p
+rd100 c g100 3k
+cg100 g100 0 1p
+s100 vdd o100 g100 0 sw1
+ro100 o100 0 10k
+co100 o100 0 0.1p
+rd101 c g101 4k
+cg101 g101 0 2p
+s101 vdd o101 g101 0 sw1
+ro101 o101 0 10k
+co101 o101 0 0.1p
+rd102 c g102 5k
+cg102 g102 0 3p
+s102 vdd o102 g102 0 sw1
+ro102 o102 0 10k
+co102 o102 0 0.1p
+rd103 c g103 6k
+cg103 g103 0 4p
+s103 vdd o103 g103 0 sw1
+ro103 o103 0 10k
+co103 o103 0 0.1p
+rd104 c g104 7k
+cg104 g104 0 5p
+s104 vdd o104 g104 0 sw1
+ro104 o104 0 10k
+co104 o104 0 0.1p
+rd105 c g105 1k
+cg105 g105 0 1p
+s105 vdd o105 g105 0 sw1
+ro105 o105 0 10k
+co105 o105 0 0.1p
+rd106 c g106 2k
+cg106 g106 0 2p
+s106 vdd o106 g106 0 sw1
+ro106 o106 0 10k
+co106 o106 0 0.1p
+rd107 c g107 3k
+cg107 g107 0 3p
+s107 vdd o107 g107 0 sw1
+ro107 o107 0 10k
+co107 o107 0 0.1p
+rd108 c g108 4k
+cg108 g108 0 4p
+s108 vdd o108 g108 0 sw1
+ro108 o108 0 10k
+co108 o108 0 0.1p
+rd109 c g109 5k
+cg109 g109 0 5p
+s109 vdd o109 g109 0 sw1
+ro109 o109 0 10k
+co109 o109 0 0.1p
+rd110 c g110 6k
+cg110 g110 0 1p
+s110 vdd o110 g110 0 sw1
+ro110 o110 0 10k
+co110 o110 0 0.1p
+rd111 c g111 7k
+cg111 g111 0 2p
+s111 vdd o111 g111 0 sw1
+ro111 o111 0 10k
+co111 o111 0 0.1p
+rd112 c g112 1k
+cg112 g112 0 3p
+s112 vdd o112 g112 0 sw1
+ro112 o112 0 10k
+co112 o112 0 0.1p
+rd113 c g113 2k
+cg113 g113 0 4p
+s113 vdd o113 g113 0 sw1
+ro113 o113 0 10k
+co113 o113 0 0.1p
+rd114 c g114 3k
+cg114 g114 0 5p
+s114 vdd o114 g114 0 sw1
+ro114 o114 0 10k
+co114 o114 0 0.1p
+rd115 c g115 4k
+cg115 g115 0 1p
+s115 vdd o115 g115 0 sw1
+ro115 o115 0 10k
+co115 o115 0 0.1p
+rd116 c g116 5k
+cg116 g116 0 2p
+s116 vdd o116 g116 0 sw1
+ro116 o116 0 10k
+co116 o116 0 0.1p
+rd117 c g117 6k
+cg117 g117 0 3p
+s117 vdd o117 g117 0 sw1
+ro117 o117 0 10k
+co117 o117 0 0.1p
+rd118 c g118 7k
+cg118 g118 0 4p
+s118 vdd o118 g118 0 sw1
+ro118 o118 0 10k
+co118 o118 0 0.1p
+rd119 c g119 1k
+cg119 g119 0 5p
+s119 vdd o119 g119 0 sw1
+ro119 o119 0 10k
+co119 o119 0 0.1p
+rd120 c g120 2k
+cg120 g120 0 1p
+s120 vdd o120 g120 0 sw1
+ro120 o120 0 10k
+co120 o120 0 0.1p
+rd121 c g121 3k
+cg121 g121 0 2p
+s121 vdd o121 g121 0 sw1
+ro121 o121 0 10k
+co121 o121 0 0.1p
+rd122 c g122 4k
+cg122 g122 0 3p
+s122 vdd o122 g122 0 sw1
+ro122 o122 0 10k
+co122 o122 0 0.1p
+rd123 c g123 5k
+cg123 g123 0 4p
+s123 vdd o123 g123 0 sw1
+ro123 o123 0 10k
+co123 o123 0 0.1p
+rd124 c g124 6k
+cg124 g124 0 5p
+s124 vdd o124 g124 0 sw1
+ro124 o124 0 10k
+co124 o124 0 0.1p
+rd125 c g125 7k
+cg125 g125 0 1p
+s125 vdd o125 g125 0 sw1
+ro125 o125 0 10k
+co125 o125 0 0.1p
+rd126 c g126 1k
+cg126 g126 0 2p
+s126 vdd o126 g126 0 sw1
+ro126 o126 0 10k
+co126 o126 0 0.1p
+rd127 c g127 2k
+cg127 g127 0 3p
+s127 vdd o127 g127 0 sw1
+ro127 o127 0 10k
+co127 o127 0 0.1p
+rd128 c g128 3k
+cg128 g128 0 4p
+s128 vdd o128 g128 0 sw1
+ro128 o128 0 10k
+co128 o128 0 0.1p
+rd129 c g129 4k
+cg129 g129 0 5p
+s129 vdd o129 g129 0 sw1
+ro129 o129 0 10k
+co129 o129 0 0.1p
+rd130 c g130 5k
+cg130 g130 0 1p
+s130 vdd o130 g130 0 sw1
+ro130 o130 0 10k
+co130 o130 0 0.1p
+rd131 c g131 6k
+cg131 g131 0 2p
+s131 vdd o131 g131 0 sw1
+ro131 o131 0 10k
+co131 o131 0 0.1p
+rd132 c g132 7k
+cg132 g132 0 3p
+s132 vdd o132 g132 0 sw1
+ro132 o132 0 10k
+co132 o132 0 0.1p
+rd133 c g133 1k
+cg133 g133 0 4p
+s133 vdd o133 g133 0 sw1
+ro133 o133 0 10k
+co133 o133 0 0.1p
+rd134 c g134 2k
+cg134 g134 0 5p
+s134 vdd o134 g134 0 sw1
+ro134 o134 0 10k
+co134 o134 0 0.1p
+rd135 c g135 3k
+cg135 g135 0 1p
+s135 vdd o135 g135 0 sw1
+ro135 o135 0 10k
+co135 o135 0 0.1p
+rd136 c g136 4k
+cg136 g136 0 2p
+s136 vdd o136 g136 0 sw1
+ro136 o136 0 10k
+co136 o136 0 0.1p
+rd137 c g137 5k
+cg137 g137 0 3p
+s137 vdd o137 g137 0 sw1
+ro137 o137 0 10k
+co137 o137 0 0.1p
+rd138 c g138 6k
+cg138 g138 0 4p
+s138 vdd o138 g138 0 sw1
+ro138 o138 0 10k
+co138 o138 0 0.1p
+rd139 c g139 7k
+cg139 g139 0 5p
+s139 vdd o139 g139 0 sw1
+ro139 o139 0 10k
+co139 o139 0 0.1p
+rd140 c g140 1k
+cg140 g140 0 1p
+s140 vdd o140 g140 0 sw1
+ro140 o140 0 10k
+co140 o140 0 0.1p
+rd141 c g141 2k
+cg141 g141 0 2p
+s141 vdd o141 g141 0 sw1
+ro141 o141 0 10k
+co141 o141 0 0.1p
+rd142 c g142 3k
+cg142 g142 0 3p
+s142 vdd o142 g142 0 sw1
+ro142 o142 0 10k
+co142 o142 0 0.1p
+rd143 c g143 4k
+cg143 g143 0 4p
+s143 vdd o143 g143 0 sw1
+ro143 o143 0 10k
+co143 o143 0 0.1p
+rd144 c g144 5k
+cg144 g144 0 5p
+s144 vdd o144 g144 0 sw1
+ro144 o144 0 10k
+co144 o144 0 0.1p
+rd145 c g145 6k
+cg145 g145 0 1p
+s145 vdd o145 g145 0 sw1
+ro145 o145 0 10k
+co145 o145 0 0.1p
+rd146 c g146 7k
+cg146 g146 0 2p
+s146 vdd o146 g146 0 sw1
+ro146 o146 0 10k
+co146 o146 0 0.1p
+rd147 c g147 1k
+cg147 g147 0 3p
+s147 vdd o147 g147 0 sw1
+ro147 o147 0 10k
+co147 o147 0 0.1p
+rd148 c g148 2k
+cg148 g148 0 4p
+s148 vdd o148 g148 0 sw1
+ro148 o148 0 10k
+co148 o148 0 0.1p
+rd149 c g149 3k
+cg149 g149 0 5p
+s149 vdd o149 g149 0 sw1
+ro149 o149 0 10k
+co149 o149 0 0.1p
+rd150 c g150 4k
+cg150 g150 0 1p
+s150 vdd o150 g150 0 sw1
+ro150 o150 0 10k
+co150 o150 0 0.1p
+rd151 c g151 5k
+cg151 g151 0 2p
+s151 vdd o151 g151 0 sw1
+ro151 o151 0 10k
+co151 o151 0 0.1p
+rd152 c g152 6k
+cg152 g152 0 3p
+s152 vdd o152 g152 0 sw1
+ro152 o152 0 10k
+co152 o152 0 0.1p
+rd153 c g153 7k
+cg153 g153 0 4p
+s153 vdd o153 g153 0 sw1
+ro153 o153 0 10k
+co153 o153 0 0.1p
+rd154 c g154 1k
+cg154 g154 0 5p
+s154 vdd o154 g154 0 sw1
+ro154 o154 0 10k
+co154 o154 0 0.1p
+rd155 c g155 2k
+cg155 g155 0 1p
+s155 vdd o155 g155 0 sw1
+ro155 o155 0 10k
+co155 o155 0 0.1p
+rd156 c g156 3k
+cg156 g156 0 2p
+s156 vdd o156 g156 0 sw1
+ro156 o156 0 10k
+co156 o156 0 0.1p
+rd157 c g157 4k
+cg157 g157 0 3p
+s157 vdd o157 g157 0 sw1
+ro157 o157 0 10k
+co157 o157 0 0.1p
+rd158 c g158 5k
+cg158 g158 0 4p
+s158 vdd o158 g158 0 sw1
+ro158 o158 0 10k
+co158 o158 0 0.1p
+rd159 c g159 6k
+cg159 g159 0 5p
+s159 vdd o159 g159 0 sw1
+ro159 o159 0 10k
+co159 o159 0 0.1p
+rd160 c g160 7k
+cg160 g160 0 1p
+s160 vdd o160 g160 0 sw1
+ro160 o160 0 10k
+co160 o160 0 0.1p
+rd161 c g161 1k
+cg161 g161 0 2p
+s161 vdd o161 g161 0 sw1
+ro161 o161 0 10k
+co161 o161 0 0.1p
+rd162 c g162 2k
+cg162 g162 0 3p
+s162 vdd o162 g162 0 sw1
+ro162 o162 0 10k
+co162 o162 0 0.1p
+rd163 c g163 3k
+cg163 g163 0 4p
+s163 vdd o163 g163 0 sw1
+ro163 o163 0 10k
+co163 o163 0 0.1p
+rd164 c g164 4k
+cg164 g164 0 5p
+s164 vdd o164 g164 0 sw1
+ro164 o164 0 10k
+co164 o164 0 0.1p
+rd165 c g165 5k
+cg165 g165 0 1p
+s165 vdd o165 g165 0 sw1
+ro165 o165 0 10k
+co165 o165 0 0.1p
+rd166 c g166 6k
+cg166 g166 0 2p
+s166 vdd o166 g166 0 sw1
+ro166 o166 0 10k
+co166 o166 0 0.1p
+rd167 c g167 7k
+cg167 g167 0 3p
+s167 vdd o167 g167 0 sw1
+ro167 o167 0 10k
+co167 o167 0 0.1p
+rd168 c g168 1k
+cg168 g168 0 4p
+s168 vdd o168 g168 0 sw1
+ro168 o168 0 10k
+co168 o168 0 0.1p
+rd169 c g169 2k
+cg169 g169 0 5p
+s169 vdd o169 g169 0 sw1
+ro169 o169 0 10k
+co169 o169 0 0.1p
+rd170 c g170 3k
+cg170 g170 0 1p
+s170 vdd o170 g170 0 sw1
+ro170 o170 0 10k
+co170 o170 0 0.1p
+rd171 c g171 4k
+cg171 g171 0 2p
+s171 vdd o171 g171 0 sw1
+ro171 o171 0 10k
+co171 o171 0 0.1p
+rd172 c g172 5k
+cg172 g172 0 3p
+s172 vdd o172 g172 0 sw1
+ro172 o172 0 10k
+co172 o172 0 0.1p
+rd173 c g173 6k
+cg173 g173 0 4p
+s173 vdd o173 g173 0 sw1
+ro173 o173 0 10k
+co173 o173 0 0.1p
+rd174 c g174 7k
+cg174 g174 0 5p
+s174 vdd o174 g174 0 sw1
+ro174 o174 0 10k
+co174 o174 0 0.1p
+rd175 c g175 1k
+cg175 g175 0 1p
+s175 vdd o175 g175 0 sw1
+ro175 o175 0 10k
+co175 o175 0 0.1p
+rd176 c g176 2k
+cg176 g176 0 2p
+s176 vdd o176 g176 0 sw1
+ro176 o176 0 10k
+co176 o176 0 0.1p
+rd177 c g177 3k
+cg177 g177 0 3p
+s177 vdd o177 g177 0 sw1
+ro177 o177 0 10k
+co177 o177 0 0.1p
+rd178 c g178 4k
+cg178 g178 0 4p
+s178 vdd o178 g178 0 sw1
+ro178 o178 0 10k
+co178 o178 0 0.1p
+rd179 c g179 5k
+cg179 g179 0 5p
+s179 vdd o179 g179 0 sw1
+ro179 o179 0 10k
+co179 o179 0 0.1p
+rd180 c g180 6k
+cg180 g180 0 1p
+s180 vdd o180 g180 0 sw1
+ro180 o180 0 10k
+co180 o180 0 0.1p
+rd181 c g181 7k
+cg181 g181 0 2p
+s181 vdd o181 g181 0 sw1
+ro181 o181 0 10k
+co181 o181 0 0.1p
+rd182 c g182 1k
+cg182 g182 0 3p
+s182 vdd o182 g182 0 sw1
+ro182 o182 0 10k
+co182 o182 0 0.1p
+rd183 c g183 2k
+cg183 g183 0 4p
+s183 vdd o183 g183 0 sw1
+ro183 o183 0 10k
+co183 o183 0 0.1p
+rd184 c g184 3k
+cg184 g184 0 5p
+s184 vdd o184 g184 0 sw1
+ro184 o184 0 10k
+co184 o184 0 0.1p
+rd185 c g185 4k
+cg185 g185 0 1p
+s185 vdd o185 g185 0 sw1
+ro185 o185 0 10k
+co185 o185 0 0.1p
+rd186 c g186 5k
+cg186 g186 0 2p
+s186 vdd o186 g186 0 sw1
+ro186 o186 0 10k
+co186 o186 0 0.1p
+rd187 c g187 6k
+cg187 g187 0 3p
+s187 vdd o187 g187 0 sw1
+ro187 o187 0 10k
+co187 o187 0 0.1p
+rd188 c g188 7k
+cg188 g188 0 4p
+s188 vdd o188 g188 0 sw1
+ro188 o188 0 10k
+co188 o188 0 0.1p
+rd189 c g189 1k
+cg189 g189 0 5p
+s189 vdd o189 g189 0 sw1
+ro189 o189 0 10k
+co189 o189 0 0.1p
+rd190 c g190 2k
+cg190 g190 0 1p
+s190 vdd o190 g190 0 sw1
+ro190 o190 0 10k
+co190 o190 0 0.1p
+rd191 c g191 3k
+cg191 g191 0 2p
+s191 vdd o191 g191 0 sw1
+ro191 o191 0 10k
+co191 o191 0 0.1p
+rd192 c g192 4k
+cg192 g192 0 3p
+s192 vdd o192 g192 0 sw1
+ro192 o192 0 10k
+co192 o192 0 0.1p
+rd193 c g193 5k
+cg193 g193 0 4p
+s193 vdd o193 g193 0 sw1
+ro193 o193 0 10k
+co193 o193 0 0.1p
+rd194 c g194 6k
+cg194 g194 0 5p
+s194 vdd o194 g194 0 sw1
+ro194 o194 0 10k
+co194 o194 0 0.1p
+rd195 c g195 7k
+cg195 g195 0 1p
+s195 vdd o195 g195 0 sw1
+ro195 o195 0 10k
+co195 o195 0 0.1p
+rd196 c g196 1k
+cg196 g196 0 2p
+s196 vdd o196 g196 0 sw1
+ro196 o196 0 10k
+co196 o196 0 0.1p
+rd197 c g197 2k
+cg197 g197 0 3p
+s197 vdd o197 g197 0 sw1
+ro197 o197 0 10k
+co197 o197 0 0.1p
+rd198 c g198 3k
+cg198 g198 0 4p
+s198 vdd o198 g198 0 sw1
+ro198 o198 0 10k
+co198 o198 0 0.1p
+rd199 c g199 4k
+cg199 g199 0 5p
+s199 vdd o199 g199 0 sw1
+ro199 o199 0 10k
+co199 o199 0 0.1p
+rd200 c g200 5k
+cg200 g200 0 1p
+s200 vdd o200 g200 0 sw1
+ro200 o200 0 10k
+co200 o200 0 0.1p
+rd201 c g201 6k
+cg201 g201 0 2p
+s201 vdd o201 g201 0 sw1
+ro201 o201 0 10k
+co201 o201 0 0.1p
+rd202 c g202 7k
+cg202 g202 0 3p
+s202 vdd o202 g202 0 sw1
+ro202 o202 0 10k
+co202 o202 0 0.1p
+rd203 c g203 1k
+cg203 g203 0 4p
+s203 vdd o203 g203 0 sw1
+ro203 o203 0 10k
+co203 o203 0 0.1p
+rd204 c g204 2k
+cg204 g204 0 5p
+s204 vdd o204 g204 0 sw1
+ro204 o204 0 10k
+co204 o204 0 0.1p
+rd205 c g205 3k
+cg205 g205 0 1p
+s205 vdd o205 g205 0 sw1
+ro205 o205 0 10k
+co205 o205 0 0.1p
+rd206 c g206 4k
+cg206 g206 0 2p
+s206 vdd o206 g206 0 sw1
+ro206 o206 0 10k
+co206 o206 0 0.1p
+rd207 c g207 5k
+cg207 g207 0 3p
+s207 vdd o207 g207 0 sw1
+ro207 o207 0 10k
+co207 o207 0 0.1p
+rd208 c g208 6k
+cg208 g208 0 4p
+s208 vdd o208 g208 0 sw1
+ro208 o208 0 10k
+co208 o208 0 0.1p
+rd209 c g209 7k
+cg209 g209 0 5p
+s209 vdd o209 g209 0 sw1
+ro209 o209 0 10k
+co209 o209 0 0.1p
+rd210 c g210 1k
+cg210 g210 0 1p
+s210 vdd o210 g210 0 sw1
+ro210 o210 0 10k
+co210 o210 0 0.1p
+rd211 c g211 2k
+cg211 g211 0 2p
+s211 vdd o211 g211 0 sw1
+ro211 o211 0 10k
+co211 o211 0 0.1p
+rd212 c g212 3k
+cg212 g212 0 3p
+s212 vdd o212 g212 0 sw1
+ro212 o212 0 10k
+co212 o212 0 0.1p
+rd213 c g213 4k
+cg213 g213 0 4p
+s213 vdd o213 g213 0 sw1
+ro213 o213 0 10k
+co213 o213 0 0.1p
+rd214 c g214 5k
+cg214 g214 0 5p
+s214 vdd o214 g214 0 sw1
+ro214 o214 0 10k
+co214 o214 0 0.1p
+rd215 c g215 6k
+cg215 g215 0 1p
+s215 vdd o215 g215 0 sw1
+ro215 o215 0 10k
+co215 o215 0 0.1p
+rd216 c g216 7k
+cg216 g216 0 2p
+s216 vdd o216 g216 0 sw1
+ro216 o216 0 10k
+co216 o216 0 0.1p
+rd217 c g217 1k
+cg217 g217 0 3p
+s217 vdd o217 g217 0 sw1
+ro217 o217 0 10k
+co217 o217 0 0.1p
+rd218 c g218 2k
+cg218 g218 0 4p
+s218 vdd o218 g218 0 sw1
+ro218 o218 0 10k
+co218 o218 0 0.1p
+rd219 c g219 3k
+cg219 g219 0 5p
+s219 vdd o219 g219 0 sw1
+ro219 o219 0 10k
+co219 o219 0 0.1p
+rd220 c g220 4k
+cg220 g220 0 1p
+s220 vdd o220 g220 0 sw1
+ro220 o220 0 10k
+co220 o220 0 0.1p
+rd221 c g221 5k
+cg221 g221 0 2p
+s221 vdd o221 g221 0 sw1
+ro221 o221 0 10k
+co221 o221 0 0.1p
+rd222 c g222 6k
+cg222 g222 0 3p
+s222 vdd o222 g222 0 sw1
+ro222 o222 0 10k
+co222 o222 0 0.1p
+rd223 c g223 7k
+cg223 g223 0 4p
+s223 vdd o223 g223 0 sw1
+ro223 o223 0 10k
+co223 o223 0 0.1p
+rd224 c g224 1k
+cg224 g224 0 5p
+s224 vdd o224 g224 0 sw1
+ro224 o224 0 10k
+co224 o224 0 0.1p
+rd225 c g225 2k
+cg225 g225 0 1p
+s225 vdd o225 g225 0 sw1
+ro225 o225 0 10k
+co225 o225 0 0.1p
+rd226 c g226 3k
+cg226 g226 0 2p
+s226 vdd o226 g226 0 sw1
+ro226 o226 0 10k
+co226 o226 0 0.1p
+rd227 c g227 4k
+cg227 g227 0 3p
+s227 vdd o227 g227 0 sw1
+ro227 o227 0 10k
+co227 o227 0 0.1p
+rd228 c g228 5k
+cg228 g228 0 4p
+s228 vdd o228 g228 0 sw1
+ro228 o228 0 10k
+co228 o228 0 0.1p
+rd229 c g229 6k
+cg229 g229 0 5p
+s229 vdd o229 g229 0 sw1
+ro229 o229 0 10k
+co229 o229 0 0.1p
+rd230 c g230 7k
+cg230 g230 0 1p
+s230 vdd o230 g230 0 sw1
+ro230 o230 0 10k
+co230 o230 0 0.1p
+rd231 c g231 1k
+cg231 g231 0 2p
+s231 vdd o231 g231 0 sw1
+ro231 o231 0 10k
+co231 o231 0 0.1p
+rd232 c g232 2k
+cg232 g232 0 3p
+s232 vdd o232 g232 0 sw1
+ro232 o232 0 10k
+co232 o232 0 0.1p
+rd233 c g233 3k
+cg233 g233 0 4p
+s233 vdd o233 g233 0 sw1
+ro233 o233 0 10k
+co233 o233 0 0.1p
+rd234 c g234 4k
+cg234 g234 0 5p
+s234 vdd o234 g234 0 sw1
+ro234 o234 0 10k
+co234 o234 0 0.1p
+rd235 c g235 5k
+cg235 g235 0 1p
+s235 vdd o235 g235 0 sw1
+ro235 o235 0 10k
+co235 o235 0 0.1p
+rd236 c g236 6k
+cg236 g236 0 2p
+s236 vdd o236 g236 0 sw1
+ro236 o236 0 10k
+co236 o236 0 0.1p
+rd237 c g237 7k
+cg237 g237 0 3p
+s237 vdd o237 g237 0 sw1
+ro237 o237 0 10k
+co237 o237 0 0.1p
+rd238 c g238 1k
+cg238 g238 0 4p
+s238 vdd o238 g238 0 sw1
+ro238 o238 0 10k
+co238 o238 0 0.1p
+rd239 c g239 2k
+cg239 g239 0 5p
+s239 vdd o239 g239 0 sw1
+ro239 o239 0 10k
+co239 o239 0 0.1p
+rd240 c g240 3k
+cg240 g240 0 1p
+s240 vdd o240 g240 0 sw1
+ro240 o240 0 10k
+co240 o240 0 0.1p
+rd241 c g241 4k
+cg241 g241 0 2p
+s241 vdd o241 g241 0 sw1
+ro241 o241 0 10k
+co241 o241 0 0.1p
+rd242 c g242 5k
+cg242 g242 0 3p
+s242 vdd o242 g242 0 sw1
+ro242 o242 0 10k
+co242 o242 0 0.1p
+rd243 c g243 6k
+cg243 g243 0 4p
+s243 vdd o243 g243 0 sw1
+ro243 o243 0 10k
+co243 o243 0 0.1p
+rd244 c g244 7k
+cg244 g244 0 5p
+s244 vdd o244 g244 0 sw1
+ro244 o244 0 10k
+co244 o244 0 0.1p
+rd245 c g245 1k
+cg245 g245 0 1p
+s245 vdd o245 g245 0 sw1
+ro245 o245 0 10k
+co245 o245 0 0.1p
+rd246 c g246 2k
+cg246 g246 0 2p
+s246 vdd o246 g246 0 sw1
+ro246 o246 0 10k
+co246 o246 0 0.1p
+rd247 c g247 3k
+cg247 g247 0 3p
+s247 vdd o247 g247 0 sw1
+ro247 o247 0 10k
+co247 o247 0 0.1p
+rd248 c g248 4k
+cg248 g248 0 4p
+s248 vdd o248 g248 0 sw1
+ro248 o248 0 10k
+co248 o248 0 0.1p
+rd249 c g249 5k
+cg249 g249 0 5p
+s249 vdd o249 g249 0 sw1
+ro249 o249 0 10k
+co249 o249 0 0.1p
+rd250 c g250 6k
+cg250 g250 0 1p
+s250 vdd o250 g250 0 sw1
+ro250 o250 0 10k
+co250 o250 0 0.1p
+rd251 c g251 7k
+cg251 g251 0 2p
+s251 vdd o251 g251 0 sw1
+ro251 o251 0 10k
+co251 o251 0 0.1p
+rd252 c g252 1k
+cg252 g252 0 3p
+s252 vdd o252 g252 0 sw1
+ro252 o252 0 10k
+co252 o252 0 0.1p
+rd253 c g253 2k
+cg253 g253 0 4p
+s253 vdd o253 g253 0 sw1
+ro253 o253 0 10k
+co253 o253 0 0.1p
+rd254 c g254 3k
+cg254 g254 0 5p
+s254 vdd o254 g254 0 sw1
+ro254 o254 0 10k
+co254 o254 0 0.1p
+rd255 c g255 4k
+cg255 g255 0 1p
+s255 vdd o255 g255 0 sw1
+ro255 o255 0 10k
+co255 o255 0 0.1p
+rd256 c g256 5k
+cg256 g256 0 2p
+s256 vdd o256 g256 0 sw1
+ro256 o256 0 10k
+co256 o256 0 0.1p
+rd257 c g257 6k
+cg257 g257 0 3p
+s257 vdd o257 g257 0 sw1
+ro257 o257 0 10k
+co257 o257 0 0.1p
+rd258 c g258 7k
+cg258 g258 0 4p
+s258 vdd o258 g258 0 sw1
+ro258 o258 0 10k
+co258 o258 0 0.1p
+rd259 c g259 1k
+cg259 g259 0 5p
+s259 vdd o259 g259 0 sw1
+ro259 o259 0 10k
+co259 o259 0 0.1p
+rd260 c g260 2k
+cg260 g260 0 1p
+s260 vdd o260 g260 0 sw1
+ro260 o260 0 10k
+co260 o260 0 0.1p
+rd261 c g261 3k
+cg261 g261 0 2p
+s261 vdd o261 g261 0 sw1
+ro261 o261 0 10k
+co261 o261 0 0.1p
+rd262 c g262 4k
+cg262 g262 0 3p
+s262 vdd o262 g262 0 sw1
+ro262 o262 0 10k
+co262 o262 0 0.1p
+rd263 c g263 5k
+cg263 g263 0 4p
+s263 vdd o263 g263 0 sw1
+ro263 o263 0 10k
+co263 o263 0 0.1p
+rd264 c g264 6k
+cg264 g264 0 5p
+s264 vdd o264 g264 0 sw1
+ro264 o264 0 10k
+co264 o264 0 0.1p
+rd265 c g265 7k
+cg265 g265 0 1p
+s265 vdd o265 g265 0 sw1
+ro265 o265 0 10k
+co265 o265 0 0.1p
+rd266 c g266 1k
+cg266 g266 0 2p
+s266 vdd o266 g266 0 sw1
+ro266 o266 0 10k
+co266 o266 0 0.1p
+rd267 c g267 2k
+cg267 g267 0 3p
+s267 vdd o267 g267 0 sw1
+ro267 o267 0 10k
+co267 o267 0 0.1p
+rd268 c g268 3k
+cg268 g268 0 4p
+s268 vdd o268 g268 0 sw1
+ro268 o268 0 10k
+co268 o268 0 0.1p
+rd269 c g269 4k
+cg269 g269 0 5p
+s269 vdd o269 g269 0 sw1
+ro269 o269 0 10k
+co269 o269 0 0.1p
+rd270 c g270 5k
+cg270 g270 0 1p
+s270 vdd o270 g270 0 sw1
+ro270 o270 0 10k
+co270 o270 0 0.1p
+rd271 c g271 6k
+cg271 g271 0 2p
+s271 vdd o271 g271 0 sw1
+ro271 o271 0 10k
+co271 o271 0 0.1p
+rd272 c g272 7k
+cg272 g272 0 3p
+s272 vdd o272 g272 0 sw1
+ro272 o272 0 10k
+co272 o272 0 0.1p
+rd273 c g273 1k
+cg273 g273 0 4p
+s273 vdd o273 g273 0 sw1
+ro273 o273 0 10k
+co273 o273 0 0.1p
+rd274 c g274 2k
+cg274 g274 0 5p
+s274 vdd o274 g274 0 sw1
+ro274 o274 0 10k
+co274 o274 0 0.1p
+rd275 c g275 3k
+cg275 g275 0 1p
+s275 vdd o275 g275 0 sw1
+ro275 o275 0 10k
+co275 o275 0 0.1p
+rd276 c g276 4k
+cg276 g276 0 2p
+s276 vdd o276 g276 0 sw1
+ro276 o276 0 10k
+co276 o276 0 0.1p
+rd277 c g277 5k
+cg277 g277 0 3p
+s277 vdd o277 g277 0 sw1
+ro277 o277 0 10k
+co277 o277 0 0.1p
+rd278 c g278 6k
+cg278 g278 0 4p
+s278 vdd o278 g278 0 sw1
+ro278 o278 0 10k
+co278 o278 0 0.1p
+rd279 c g279 7k
+cg279 g279 0 5p
+s279 vdd o279 g279 0 sw1
+ro279 o279 0 10k
+co279 o279 0 0.1p
+rd280 c g280 1k
+cg280 g280 0 1p
+s280 vdd o280 g280 0 sw1
+ro280 o280 0 10k
+co280 o280 0 0.1p
+rd281 c g281 2k
+cg281 g281 0 2p
+s281 vdd o281 g281 0 sw1
+ro281 o281 0 10k
+co281 o281 0 0.1p
+rd282 c g282 3k
+cg282 g282 0 3p
+s282 vdd o282 g282 0 sw1
+ro282 o282 0 10k
+co282 o282 0 0.1p
+rd283 c g283 4k
+cg283 g283 0 4p
+s283 vdd o283 g283 0 sw1
+ro283 o283 0 10k
+co283 o283 0 0.1p
+rd284 c g284 5k
+cg284 g284 0 5p
+s284 vdd o284 g284 0 sw1
+ro284 o284 0 10k
+co284 o284 0 0.1p
+rd285 c g285 6k
+cg285 g285 0 1p
+s285 vdd o285 g285 0 sw1
+ro285 o285 0 10k
+co285 o285 0 0.1p
+rd286 c g286 7k
+cg286 g286 0 2p
+s286 vdd o286 g286 0 sw1
+ro286 o286 0 10k
+co286 o286 0 0.1p
+rd287 c g287 1k
+cg287 g287 0 3p
+s287 vdd o287 g287 0 sw1
+ro287 o287 0 10k
+co287 o287 0 0.1p
+rd288 c g288 2k
+cg288 g288 0 4p
+s288 vdd o288 g288 0 sw1
+ro288 o288 0 10k
+co288 o288 0 0.1p
+rd289 c g289 3k
+cg289 g289 0 5p
+s289 vdd o289 g289 0 sw1
+ro289 o289 0 10k
+co289 o289 0 0.1p
+rd290 c g290 4k
+cg290 g290 0 1p
+s290 vdd o290 g290 0 sw1
+ro290 o290 0 10k
+co290 o290 0 0.1p
+rd291 c g291 5k
+cg291 g291 0 2p
+s291 vdd o291 g291 0 sw1
+ro291 o291 0 10k
+co291 o291 0 0.1p
+rd292 c g292 6k
+cg292 g292 0 3p
+s292 vdd o292 g292 0 sw1
+ro292 o292 0 10k
+co292 o292 0 0.1p
+rd293 c g293 7k
+cg293 g293 0 4p
+s293 vdd o293 g293 0 sw1
+ro293 o293 0 10k
+co293 o293 0 0.1p
+rd294 c g294 1k
+cg294 g294 0 5p
+s294 vdd o294 g294 0 sw1
+ro294 o294 0 10k
+co294 o294 0 0.1p
+rd295 c g295 2k
+cg295 g295 0 1p
+s295 vdd o295 g295 0 sw1
+ro295 o295 0 10k
+co295 o295 0 0.1p
+rd296 c g296 3k
+cg296 g296 0 2p
+s296 vdd o296 g296 0 sw1
+ro296 o296 0 10k
+co296 o296 0 0.1p
+rd297 c g297 4k
+cg297 g297 0 3p
+s297 vdd o297 g297 0 sw1
+ro297 o297 0 10k
+co297 o297 0 0.1p
+rd298 c g298 5k
+cg298 g298 0 4p
+s298 vdd o298 g298 0 sw1
+ro298 o298 0 10k
+co298 o298 0 0.1p
+rd299 c g299 6k
+cg299 g299 0 5p
+s299 vdd o299 g299 0 sw1
+ro299 o299 0 10k
+co299 o299 0 0.1p
+rd300 c g300 7k
+cg300 g300 0 1p
+s300 vdd o300 g300 0 sw1
+ro300 o300 0 10k
+co300 o300 0 0.1p
+rd301 c g301 1k
+cg301 g301 0 2p
+s301 vdd o301 g301 0 sw1
+ro301 o301 0 10k
+co301 o301 0 0.1p
+rd302 c g302 2k
+cg302 g302 0 3p
+s302 vdd o302 g302 0 sw1
+ro302 o302 0 10k
+co302 o302 0 0.1p
+rd303 c g303 3k
+cg303 g303 0 4p
+s303 vdd o303 g303 0 sw1
+ro303 o303 0 10k
+co303 o303 0 0.1p
+rd304 c g304 4k
+cg304 g304 0 5p
+s304 vdd o304 g304 0 sw1
+ro304 o304 0 10k
+co304 o304 0 0.1p
+rd305 c g305 5k
+cg305 g305 0 1p
+s305 vdd o305 g305 0 sw1
+ro305 o305 0 10k
+co305 o305 0 0.1p
+rd306 c g306 6k
+cg306 g306 0 2p
+s306 vdd o306 g306 0 sw1
+ro306 o306 0 10k
+co306 o306 0 0.1p
+rd307 c g307 7k
+cg307 g307 0 3p
+s307 vdd o307 g307 0 sw1
+ro307 o307 0 10k
+co307 o307 0 0.1p
+rd308 c g308 1k
+cg308 g308 0 4p
+s308 vdd o308 g308 0 sw1
+ro308 o308 0 10k
+co308 o308 0 0.1p
+rd309 c g309 2k
+cg309 g309 0 5p
+s309 vdd o309 g309 0 sw1
+ro309 o309 0 10k
+co309 o309 0 0.1p
+rd310 c g310 3k
+cg310 g310 0 1p
+s310 vdd o310 g310 0 sw1
+ro310 o310 0 10k
+co310 o310 0 0.1p
+rd311 c g311 4k
+cg311 g311 0 2p
+s311 vdd o311 g311 0 sw1
+ro311 o311 0 10k
+co311 o311 0 0.1p
+rd312 c g312 5k
+cg312 g312 0 3p
+s312 vdd o312 g312 0 sw1
+ro312 o312 0 10k
+co312 o312 0 0.1p
+rd313 c g313 6k
+cg313 g313 0 4p
+s313 vdd o313 g313 0 sw1
+ro313 o313 0 10k
+co313 o313 0 0.1p
+rd314 c g314 7k
+cg314 g314 0 5p
+s314 vdd o314 g314 0 sw1
+ro314 o314 0 10k
+co314 o314 0 0.1p
+rd315 c g315 1k
+cg315 g315 0 1p
+s315 vdd o315 g315 0 sw1
+ro315 o315 0 10k
+co315 o315 0 0.1p
+rd316 c g316 2k
+cg316 g316 0 2p
+s316 vdd o316 g316 0 sw1
+ro316 o316 0 10k
+co316 o316 0 0.1p
+rd317 c g317 3k
+cg317 g317 0 3p
+s317 vdd o317 g317 0 sw1
+ro317 o317 0 10k
+co317 o317 0 0.1p
+rd318 c g318 4k
+cg318 g318 0 4p
+s318 vdd o318 g318 0 sw1
+ro318 o318 0 10k
+co318 o318 0 0.1p
+rd319 c g319 5k
+cg319 g319 0 5p
+s319 vdd o319 g319 0 sw1
+ro319 o319 0 10k
+co319 o319 0 0.1p
+rd320 c g320 6k
+cg320 g320 0 1p
+s320 vdd o320 g320 0 sw1
+ro320 o320 0 10k
+co320 o320 0 0.1p
+rd321 c g321 7k
+cg321 g321 0 2p
+s321 vdd o321 g321 0 sw1
+ro321 o321 0 10k
+co321 o321 0 0.1p
+rd322 c g322 1k
+cg322 g322 0 3p
+s322 vdd o322 g322 0 sw1
+ro322 o322 0 10k
+co322 o322 0 0.1p
+rd323 c g323 2k
+cg323 g323 0 4p
+s323 vdd o323 g323 0 sw1
+ro323 o323 0 10k
+co323 o323 0 0.1p
+rd324 c g324 3k
+cg324 g324 0 5p
+s324 vdd o324 g324 0 sw1
+ro324 o324 0 10k
+co324 o324 0 0.1p
+rd325 c g325 4k
+cg325 g325 0 1p
+s325 vdd o325 g325 0 sw1
+ro325 o325 0 10k
+co325 o325 0 0.1p
+rd326 c g326 5k
+cg326 g326 0 2p
+s326 vdd o326 g326 0 sw1
+ro326 o326 0 10k
+co326 o326 0 0.1p
+rd327 c g327 6k
+cg327 g327 0 3p
+s327 vdd o327 g327 0 sw1
+ro327 o327 0 10k
+co327 o327 0 0.1p
+rd328 c g328 7k
+cg328 g328 0 4p
+s328 vdd o328 g328 0 sw1
+ro328 o328 0 10k
+co328 o328 0 0.1p
+rd329 c g329 1k
+cg329 g329 0 5p
+s329 vdd o329 g329 0 sw1
+ro329 o329 0 10k
+co329 o329 0 0.1p
+rd330 c g330 2k
+cg330 g330 0 1p
+s330 vdd o330 g330 0 sw1
+ro330 o330 0 10k
+co330 o330 0 0.1p
+rd331 c g331 3k
+cg331 g331 0 2p
+s331 vdd o331 g331 0 sw1
+ro331 o331 0 10k
+co331 o331 0 0.1p
+rd332 c g332 4k
+cg332 g332 0 3p
+s332 vdd o332 g332 0 sw1
+ro332 o332 0 10k
+co332 o332 0 0.1p
+rd333 c g333 5k
+cg333 g333 0 4p
+s333 vdd o333 g333 0 sw1
+ro333 o333 0 10k
+co333 o333 0 0.1p
+rd334 c g334 6k
+cg334 g334 0 5p
+s334 vdd o334 g334 0 sw1
+ro334 o334 0 10k
+co334 o334 0 0.1p
+rd335 c g335 7k
+cg335 g335 0 1p
+s335 vdd o335 g335 0 sw1
+ro335 o335 0 10k
+co335 o335 0 0.1p
+rd336 c g336 1k
+cg336 g336 0 2p
+s336 vdd o336 g336 0 sw1
+ro336 o336 0 10k
+co336 o336 0 0.1p
+rd337 c g337 2k
+cg337 g337 0 3p
+s337 vdd o337 g337 0 sw1
+ro337 o337 0 10k
+co337 o337 0 0.1p
+rd338 c g338 3k
+cg338 g338 0 4p
+s338 vdd o338 g338 0 sw1
+ro338 o338 0 10k
+co338 o338 0 0.1p
+rd339 c g339 4k
+cg339 g339 0 5p
+s339 vdd o339 g339 0 sw1
+ro339 o339 0 10k
+co339 o339 0 0.1p
+rd340 c g340 5k
+cg340 g340 0 1p
+s340 vdd o340 g340 0 sw1
+ro340 o340 0 10k
+co340 o340 0 0.1p
+rd341 c g341 6k
+cg341 g341 0 2p
+s341 vdd o341 g341 0 sw1
+ro341 o341 0 10k
+co341 o341 0 0.1p
+rd342 c g342 7k
+cg342 g342 0 3p
+s342 vdd o342 g342 0 sw1
+ro342 o342 0 10k
+co342 o342 0 0.1p
+rd343 c g343 1k
+cg343 g343 0 4p
+s343 vdd o343 g343 0 sw1
+ro343 o343 0 10k
+co343 o343 0 0.1p
+rd344 c g344 2k
+cg344 g344 0 5p
+s344 vdd o344 g344 0 sw1
+ro344 o344 0 10k
+co344 o344 0 0.1p
+rd345 c g345 3k
+cg345 g345 0 1p
+s345 vdd o345 g345 0 sw1
+ro345 o345 0 10k
+co345 o345 0 0.1p
+rd346 c g346 4k
+cg346 g346 0 2p
+s346 vdd o346 g346 0 sw1
+ro346 o346 0 10k
+co346 o346 0 0.1p
+rd347 c g347 5k
+cg347 g347 0 3p
+s347 vdd o347 g347 0 sw1
+ro347 o347 0 10k
+co347 o347 0 0.1p
+rd348 c g348 6k
+cg348 g348 0 4p
+s348 vdd o348 g348 0 sw1
+ro348 o348 0 10k
+co348 o348 0 0.1p
+rd349 c g349 7k
+cg349 g349 0 5p
+s349 vdd o349 g349 0 sw1
+ro349 o349 0 10k
+co349 o349 0 0.1p
+rd350 c g350 1k
+cg350 g350 0 1p
+s350 vdd o350 g350 0 sw1
+ro350 o350 0 10k
+co350 o350 0 0.1p
+rd351 c g351 2k
+cg351 g351 0 2p
+s351 vdd o351 g351 0 sw1
+ro351 o351 0 10k
+co351 o351 0 0.1p
+rd352 c g352 3k
+cg352 g352 0 3p
+s352 vdd o352 g352 0 sw1
+ro352 o352 0 10k
+co352 o352 0 0.1p
+rd353 c g353 4k
+cg353 g353 0 4p
+s353 vdd o353 g353 0 sw1
+ro353 o353 0 10k
+co353 o353 0 0.1p
+rd354 c g354 5k
+cg354 g354 0 5p
+s354 vdd o354 g354 0 sw1
+ro354 o354 0 10k
+co354 o354 0 0.1p
+rd355 c g355 6k
+cg355 g355 0 1p
+s355 vdd o355 g355 0 sw1
+ro355 o355 0 10k
+co355 o355 0 0.1p
+rd356 c g356 7k
+cg356 g356 0 2p
+s356 vdd o356 g356 0 sw1
+ro356 o356 0 10k
+co356 o356 0 0.1p
+rd357 c g357 1k
+cg357 g357 0 3p
+s357 vdd o357 g357 0 sw1
+ro357 o357 0 10k
+co357 o357 0 0.1p
+rd358 c g358 2k
+cg358 g358 0 4p
+s358 vdd o358 g358 0 sw1
+ro358 o358 0 10k
+co358 o358 0 0.1p
+rd359 c g359 3k
+cg359 g359 0 5p
+s359 vdd o359 g359 0 sw1
+ro359 o359 0 10k
+co359 o359 0 0.1p
+rd360 c g360 4k
+cg360 g360 0 1p
+s360 vdd o360 g360 0 sw1
+ro360 o360 0 10k
+co360 o360 0 0.1p
+rd361 c g361 5k
+cg361 g361 0 2p
+s361 vdd o361 g361 0 sw1
+ro361 o361 0 10k
+co361 o361 0 0.1p
+rd362 c g362 6k
+cg362 g362 0 3p
+s362 vdd o362 g362 0 sw1
+ro362 o362 0 10k
+co362 o362 0 0.1p
+rd363 c g363 7k
+cg363 g363 0 4p
+s363 vdd o363 g363 0 sw1
+ro363 o363 0 10k
+co363 o363 0 0.1p
+rd364 c g364 1k
+cg364 g364 0 5p
+s364 vdd o364 g364 0 sw1
+ro364 o364 0 10k
+co364 o364 0 0.1p
+rd365 c g365 2k
+cg365 g365 0 1p
+s365 vdd o365 g365 0 sw1
+ro365 o365 0 10k
+co365 o365 0 0.1p
+rd366 c g366 3k
+cg366 g366 0 2p
+s366 vdd o366 g366 0 sw1
+ro366 o366 0 10k
+co366 o366 0 0.1p
+rd367 c g367 4k
+cg367 g367 0 3p
+s367 vdd o367 g367 0 sw1
+ro367 o367 0 10k
+co367 o367 0 0.1p
+rd368 c g368 5k
+cg368 g368 0 4p
+s368 vdd o368 g368 0 sw1
+ro368 o368 0 10k
+co368 o368 0 0.1p
+rd369 c g369 6k
+cg369 g369 0 5p
+s369 vdd o369 g369 0 sw1
+ro369 o369 0 10k
+co369 o369 0 0.1p
+rd370 c g370 7k
+cg370 g370 0 1p
+s370 vdd o370 g370 0 sw1
+ro370 o370 0 10k
+co370 o370 0 0.1p
+rd371 c g371 1k
+cg371 g371 0 2p
+s371 vdd o371 g371 0 sw1
+ro371 o371 0 10k
+co371 o371 0 0.1p
+rd372 c g372 2k
+cg372 g372 0 3p
+s372 vdd o372 g372 0 sw1
+ro372 o372 0 10k
+co372 o372 0 0.1p
+rd373 c g373 3k
+cg373 g373 0 4p
+s373 vdd o373 g373 0 sw1
+ro373 o373 0 10k
+co373 o373 0 0.1p
+rd374 c g374 4k
+cg374 g374 0 5p
+s374 vdd o374 g374 0 sw1
+ro374 o374 0 10k
+co374 o374 0 0.1p
+rd375 c g375 5k
+cg375 g375 0 1p
+s375 vdd o375 g375 0 sw1
+ro375 o375 0 10k
+co375 o375 0 0.1p
+rd376 c g376 6k
+cg376 g376 0 2p
+s376 vdd o376 g376 0 sw1
+ro376 o376 0 10k
+co376 o376 0 0.1p
+rd377 c g377 7k
+cg377 g377 0 3p
+s377 vdd o377 g377 0 sw1
+ro377 o377 0 10k
+co377 o377 0 0.1p
+rd378 c g378 1k
+cg378 g378 0 4p
+s378 vdd o378 g378 0 sw1
+ro378 o378 0 10k
+co378 o378 0 0.1p
+rd379 c g379 2k
+cg379 g379 0 5p
+s379 vdd o379 g379 0 sw1
+ro379 o379 0 10k
+co379 o379 0 0.1p
+rd380 c g380 3k
+cg380 g380 0 1p
+s380 vdd o380 g380 0 sw1
+ro380 o380 0 10k
+co380 o380 0 0.1p
+rd381 c g381 4k
+cg381 g381 0 2p
+s381 vdd o381 g381 0 sw1
+ro381 o381 0 10k
+co381 o381 0 0.1p
+rd382 c g382 5k
+cg382 g382 0 3p
+s382 vdd o382 g382 0 sw1
+ro382 o382 0 10k
+co382 o382 0 0.1p
+rd383 c g383 6k
+cg383 g383 0 4p
+s383 vdd o383 g383 0 sw1
+ro383 o383 0 10k
+co383 o383 0 0.1p
+rd384 c g384 7k
+cg384 g384 0 5p
+s384 vdd o384 g384 0 sw1
+ro384 o384 0 10k
+co384 o384 0 0.1p
+rd385 c g385 1k
+cg385 g385 0 1p
+s385 vdd o385 g385 0 sw1
+ro385 o385 0 10k
+co385 o385 0 0.1p
+rd386 c g386 2k
+cg386 g386 0 2p
+s386 vdd o386 g386 0 sw1
+ro386 o386 0 10k
+co386 o386 0 0.1p
+rd387 c g387 3k
+cg387 g387 0 3p
+s387 vdd o387 g387 0 sw1
+ro387 o387 0 10k
+co387 o387 0 0.1p
+rd388 c g388 4k
+cg388 g388 0 4p
+s388 vdd o388 g388 0 sw1
+ro388 o388 0 10k
+co388 o388 0 0.1p
+rd389 c g389 5k
+cg389 g389 0 5p
+s389 vdd o389 g389 0 sw1
+ro389 o389 0 10k
+co389 o389 0 0.1p
+rd390 c g390 6k
+cg390 g390 0 1p
+s390 vdd o390 g390 0 sw1
+ro390 o390 0 10k
+co390 o390 0 0.1p
+rd391 c g391 7k
+cg391 g391 0 2p
+s391 vdd o391 g391 0 sw1
+ro391 o391 0 10k
+co391 o391 0 0.1p
+rd392 c g392 1k
+cg392 g392 0 3p
+s392 vdd o392 g392 0 sw1
+ro392 o392 0 10k
+co392 o392 0 0.1p
+rd393 c g393 2k
+cg393 g393 0 4p
+s393 vdd o393 g393 0 sw1
+ro393 o393 0 10k
+co393 o393 0 0.1p
+rd394 c g394 3k
+cg394 g394 0 5p
+s394 vdd o394 g394 0 sw1
+ro394 o394 0 10k
+co394 o394 0 0.1p
+rd395 c g395 4k
+cg395 g395 0 1p
+s395 vdd o395 g395 0 sw1
+ro395 o395 0 10k
+co395 o395 0 0.1p
+rd396 c g396 5k
+cg396 g396 0 2p
+s396 vdd o396 g396 0 sw1
+ro396 o396 0 10k
+co396 o396 0 0.1p
+rd397 c g397 6k
+cg397 g397 0 3p
+s397 vdd o397 g397 0 sw1
+ro397 o397 0 10k
+co397 o397 0 0.1p
+rd398 c g398 7k
+cg398 g398 0 4p
+s398 vdd o398 g398 0 sw1
+ro398 o398 0 10k
+co398 o398 0 0.1p
+rd399 c g399 1k
+cg399 g399 0 5p
+s399 vdd o399 g399 0 sw1
+ro399 o399 0 10k
+co399 o399 0 0.1p
+rd400 c g400 2k
+cg400 g400 0 1p
+s400 vdd o400 g400 0 sw1
+ro400 o400 0 10k
+co400 o400 0 0.1p
+.tran 1n 1u
+.print tran v(o1) v(o400)
+.end
