@@ -474,7 +474,8 @@ module mos2(d, g, s, b);
         id   = beta*((vgseff - vbin - eta*vdson*0.5)*vdson - gamasd*body/1.5);
         if (nfs > 0.0) begin
             if (vgsx < von) id = ((vdsat > 0.0) || (vdsx <= 1.0e-10)) ? id*exp(max((vgsx - von)/(vt*xn), -80.0)) : 0.0;
-        end else if (vgsx <= vbin) id = 0.0;             // mos2load.c's cutoff region
+        // mos2load.c's cutoff region; at rest it ends at von, under which the linear region's slope is negative (:912).
+        end else if ((vgsx <= vbin) || ((vdsx <= 1.0e-10) && (vgsx <= von))) id = 0.0;
 
         // ============ junction and gate charges ===========================
         qbs = qdep(vbs, czbs, pbt, mj, fc) + qdep(vbs, czbssw, pbt, mjsw, fc);
