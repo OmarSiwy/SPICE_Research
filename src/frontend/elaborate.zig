@@ -434,7 +434,11 @@ pub const Elaborator = struct {
             const key = std.meta.stringToEnum(Size, names.spelled(&item.key)) orelse .other;
             if (key == .ic) {
                 if (elaborator.settings.starts) return elaborator.refuse(.unsupported, item.place, "an element's 'ic' under 'uic' is not built: give its nodes with .ic", .{});
-                cursor.skipValue();
+                // Up to four, with commas between them.
+                while (cursor.peek() != 0) {
+                    cursor.skipUnbroken();
+                    if (!cursor.take(',')) break;
+                }
                 continue;
             }
             const value = try evaluator.value(&cursor);

@@ -126,9 +126,15 @@ pub const Evaluator = struct {
         const outer = .{ evaluator.probe, evaluator.turn, evaluator.writes };
         defer evaluator.probe, evaluator.turn, evaluator.writes = outer;
         evaluator.probe, evaluator.turn, evaluator.writes = .{ null, null, into };
-        const result = if (closed) try evaluator.formula(cursor, true) else try evaluator.enclosed(cursor);
-        const probe = evaluator.probe orelse return result;
         const files = &evaluator.outline.files;
+        _ = cursor.peek();
+        const start = cursor.place();
+        const result = if (closed) try evaluator.formula(cursor, true) else try evaluator.enclosed(cursor);
+        // What follows the circuit is no finite number either, and has its own word below.
+        if (!isFollowing(result) and !formulas.isUnwritten(result) and !std.math.isFinite(result)) {
+            return evaluator.notes.refuse(files, .value, start, "this comes to {d}, and nothing can be worked out with that: a division by zero, a root or a logarithm that has no value, or a number past 1e308", .{result});
+        }
+        const probe = evaluator.probe orelse return result;
         if (isFollowing(result) and into == null) return evaluator.notes.refuse(files, .unsupported, probe, "a value that follows a voltage or a current of the circuit is not built here", .{});
         if (formulas.isUnwritten(result)) return evaluator.notes.refuse(files, .unsupported, probe, "a value that follows a current is not built", .{});
         // Beside a voltage ngspice computes by its sources' rules, by which (-2)^3 is -8 and not 8.
@@ -225,7 +231,9 @@ pub const Evaluator = struct {
         evaluator.depth += 1;
         defer evaluator.depth -= 1;
         if (evaluator.depth > depth_max) return evaluator.refuse(cursor.place(), "expressions are nested or parameters chained more than {d} deep", .{depth_max});
-        const condition = try evaluator.operations(cursor, closed, .either, true);
+        // A sign that opens it stands between a zero and all it is a product of: `-7\2` is -3, where `(-7)\2` is 3.
+        const sign = cursor.peek();
+        const condition = try evaluator.operations(cursor, closed, .either, if (sign == '-' or sign == '+') 0 else null);
         if (operatorAt(cursor, closed) != .question) return condition;
         cursor.at += 1;
         const yes = try evaluator.formula(cursor, closed);
@@ -236,11 +244,9 @@ pub const Evaluator = struct {
     }
 
     /// The operations that bind at least as tightly as `loosest`, from the
-    /// left. `opening`: an expression may open with a sign, which stands
-    /// between a zero and what follows.
-    fn operations(evaluator: *Evaluator, cursor: *Cursor, closed: bool, loosest: Binding, opening: bool) Error!f64 {
-        const sign = cursor.peek();
-        var left = if (opening and (sign == '-' or sign == '+')) 0 else try evaluator.operand(cursor);
+    /// left; the first operand is `given`, or the next.
+    fn operations(evaluator: *Evaluator, cursor: *Cursor, closed: bool, loosest: Binding, given: ?f64) Error!f64 {
+        var left = given orelse try evaluator.operand(cursor, closed);
         while (true) {
             const operator = operatorAt(cursor, closed);
             const binding = operator.binding() orelse return left;
@@ -257,20 +263,22 @@ pub const Evaluator = struct {
                 dice.zeros -= @intFromBool(is_moot);
             };
             const right = if (binding == .power)
-                try evaluator.operand(cursor)
+                try evaluator.operand(cursor, closed)
             else
-                try evaluator.operations(cursor, closed, @fromBackingInt(@backingInt(binding) - 1), false);
+                try evaluator.operations(cursor, closed, @fromBackingInt(@backingInt(binding) - 1), null);
             left = if (isFollowing(left) or isFollowing(right)) try evaluator.fold(operator, left, right, cursor.place()) else apply(operator, left, right);
         }
     }
 
-    fn operand(evaluator: *Evaluator, cursor: *Cursor) Error!f64 {
+    fn operand(evaluator: *Evaluator, cursor: *Cursor, closed: bool) Error!f64 {
         // A run of signs is no nesting: each is taken here.
         var negative = false;
+        var is_signed = false;
         var inverted: ?bool = null;
-        const result = while (true) switch (cursor.peek()) {
+        const plain = while (true) switch (cursor.peek()) {
             '-' => {
                 negative = !negative;
+                is_signed = true;
                 cursor.at += 1;
             },
             '+' => cursor.at += 1,
@@ -288,6 +296,13 @@ pub const Evaluator = struct {
             '{', '\'', '"' => break try evaluator.enclosed(cursor),
             '0'...'9', '.' => break number.read(cursor.text, &cursor.at) orelse return evaluator.refuse(cursor.place(), "a point without a digit", .{}),
             else => break try evaluator.named(cursor),
+        };
+        // A minus is of the power behind it, wherever it stands: `2*-3^2` is -18, as in ngspice's sources and in mathematics.
+        const result = if (!is_signed) plain else powers: {
+            evaluator.depth += 1;
+            defer evaluator.depth -= 1;
+            if (evaluator.depth > depth_max) return evaluator.refuse(cursor.place(), "expressions are nested or parameters chained more than {d} deep", .{depth_max});
+            break :powers try evaluator.operations(cursor, closed, .power, plain);
         };
         if (isFollowing(result)) {
             const signed = if (negative) try evaluator.followed(.minus, &.{result}) else result;
@@ -616,6 +631,10 @@ test "expressions bind and round as ngspice's formula does" {
     const cases = [_]struct { []const u8, f64 }{
         .{ "{1+2*3}", 7 },               .{ "{(1+2)*3}", 9 },           .{ "'2^3^2'", 64 },
         .{ "{-2^2}", -4 },               .{ "{2*-3}", -6 },             .{ "{2**3}", 8 },
+        .{ "{2*-3**2}", -18 },           .{ "{1+-3^2}", -8 },           .{ "{1--3**2}", 10 },
+        .{ "{1/-2**2}", -0.25 },         .{ "{2**-2**2}", 0.0625 },     .{ "{--3**2}", 9 },
+        .{ "{2*-3**2*3}", -54 },         .{ "{2*+3**2}", 18 },          .{ "{2**-1}", 0.5 },
+        .{ "{0 ? 1/0 : 4}", 4 },         .{ "{min(1/0, 5)}", 5 },       .{ "-3**2", -9 },
         .{ "{(-2)^3}", 8 },              .{ "{pow(-2,3)}", -8 },        .{ "{pwr(-2,3)}", 8 },
         .{ "{7%4}", 3 },                 .{ "{-7\\2}", -3 },            .{ "{1k+1}", 1001 },
         .{ "{1 ? 2 : 3}", 2 },           .{ "{0 ? 1 : 0 ? 2 : 3}", 3 }, .{ "{1<2 && 2<1 || 1}", 1 },
@@ -657,6 +676,8 @@ test "what cannot be evaluated is refused with its place" {
     const cases = [_]struct { []const u8, @import("notes.zig").Code }{
         .{ "{1+}", .expression },  .{ "{(1+2}", .expression }, .{ "{1 2}", .expression },      .{ "{nobody}", .unknown },
         .{ "{x+1}", .expression }, .{ "{f(1)}", .unknown },    .{ "{sin(1,2)}", .expression }, .{ "{1 ? 2}", .expression },
+        .{ "{ln(-1)}", .value },   .{ "{1/0}", .value },       .{ "{-1/(1-1)}", .value },      .{ "{sqrt(-4)}", .value },
+        .{ "{0/0}", .value },      .{ "1e400", .value },       .{ "{asin(2)}", .value },
     };
     for (cases) |case| {
         const body = try std.mem.concat(testing.allocator, u8, &.{ "t\n\n.param x=", case[0], "\n" });
@@ -674,10 +695,13 @@ test "what cannot be evaluated is refused with its place" {
 test "expressions as deep as a file is long are refused, not a stack overflow" {
     // Oracle: the depth is ten thousand by construction.
     const opens: [10_000]u8 = @splat('(');
-    const body = try std.mem.concat(testing.allocator, u8, &.{ "t\n.param x={", &opens, "1}\n" });
-    defer testing.allocator.free(body);
-    var walked: Walked = undefined;
-    try walked.init(body);
-    defer walked.deinit();
-    try testing.expectError(error.Refused, walked.worth("x"));
+    const signs: [10_000][4]u8 = @splat("1**-".*);
+    for ([_][]const u8{ &opens, std.mem.sliceAsBytes(&signs) }) |deep| {
+        const body = try std.mem.concat(testing.allocator, u8, &.{ "t\n.param x={", deep, "1}\n" });
+        defer testing.allocator.free(body);
+        var walked: Walked = undefined;
+        try walked.init(body);
+        defer walked.deinit();
+        try testing.expectError(error.Refused, walked.worth("x"));
+    }
 }
