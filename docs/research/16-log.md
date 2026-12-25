@@ -88,7 +88,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | What | Result | Where |
 |---|---|---|
 | in: HICUM/L2 from a deck, its fifth node tied as BSIM-CMG's | 4 more decks of the corpus; the gain of a stage as VACASK's with the same 3.2.0 source, within 1e-6 (ngspice 47 has 2.4.0) | M16 |
-| measured: 10,000 of SkyWater's transistors as drawn, against ngspice 47 with KLU, alone on the machine | four cores 0.572 s for 21.4 (its OpenMP), 37.5 times; one core 19.7; 1,000 of them 4.0 and 4.9 | `research/kernels/logs/sky130-drawn.txt` |
+| measured: 10,000 of SkyWater's transistors as drawn, against ngspice 47 with KLU, alone on the machine | again on 25 December at 6479fbbe, with the reversed channel mended: four cores 0.528 s for 21.7 (its OpenMP), 41.1 times; one core 1.15 s for 24.1, 20.9; 1,000 of them 5.6 and 4.0; the same iterations as before | `research/kernels/logs/sky130-drawn.txt` |
 | measured: `ibmpg6` at rest against the answer IBM published | 5.4e-6 V at most over 1,670,491 nodes | AS2 |
 | measured: ngspice 47 with KLU on IBM's transient grid, one core | not done after 3,600 s, 2.52 GB | `research/giants/logs/line.txt` |
 | measured: every category of circuit against ngspice 47, one core | with BSIM4 5.1 times in the median, none of 78 lost; without it 0.94, 31 of 56 lost; bipolars since then 1.20, 6 of 16 lost | [the table](../../research/coverage/table.tsv) |
