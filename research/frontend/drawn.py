@@ -150,11 +150,11 @@ class Deck:
         for name in NAMES[: 1 + draw.below(4)]:
             self.params.append((name, draw.formula(atoms_of(self.scope))))
             self.scope.append(name)
-        # A stepped name is a number of its own, and such a deck has no branch: which one holds is chosen once.
+        # A stepped name is a number of its own; a branch that asks it turns with the step.
         self.step = [draw.one((0.5, 1.5, 3, -2)) + row for row in range(3)] if draw.next() < 0.3 else [None]
         if self.step[0] is not None:
             self.params[0] = (self.scope[0], (f"{self.step[0]:g}", f"{self.step[0]:g}"))
-        # A branch asks a name of the deck that no body has one of its own for: in a called body ngspice asks the caller's.
+        # A branch asks a name of the deck that no body has one of its own for: the reader refuses another (docs/frontend/6-blocks.md).
         hidden = draw.some(NAMES, 0.7)
         asked = [name for name in self.scope if name not in hidden]
         for level in range(1 + draw.below(3)):
@@ -202,7 +202,7 @@ class Deck:
             if draw.next() < 0.75:
                 sent = {name: draw.formula(atoms) for name in draw.some(given, 0.6)}
                 made.append((f"x{len(made)}", "x", [draw.one(nodes + ["0"]) for _ in its_ports], (called, sent, draw.one((1, 1, 1, 2, 3)))))
-        if depth == 0 and self.step[0] is None and draw.next() < 0.6:
+        if depth == 0 and draw.next() < 0.6:
             spice, python = draw.formula(atoms_of(asked))
             made.append(("", "if", (f"{spice}>0.5", f"({python})>0.5"), [self.elements(names, nodes, depth=1) for _ in range(2)]))
         return made
