@@ -423,13 +423,150 @@ test "a model that solves for a value of its own does so to the deck's tolerance
     }
 }
 
+/// The resolvent cubic of level 2's saturation voltage and its closed form as `mos2load.c` has them, its angle by `atan` and `cos`: of a
+/// card at its reference temperature with VTO of 0 and PHI of 0.7.
+const Quartic = struct {
+    coefficients: [4]f64,
+    /// Over the bulk, in volts.
+    phi: f64,
+    /// Grove's and Frohman's voltage, which stays where none of the four factors holds a root.
+    unlimited: f64,
+    qs: f64,
+    qp: f64,
+
+    /// `bound`: how far the two forms may be from each other, in volts.
+    const Card = struct { gamma: f64, bulk: f64, vmax: f64, bound: f64 = 1e-12 };
+
+    fn at(card: Card, gate: f64) Quartic {
+        const phi = 0.7 - card.bulk;
+        const limit = card.vmax * 1e-6 / 0.06;
+        const v1 = gate + card.gamma * @sqrt(@as(f64, 0.7)) + phi;
+        const a, const b, const c = .{ card.gamma / 0.75, -2 * (v1 + limit), -2 * card.gamma * limit };
+        const d = 2 * v1 * (phi + limit) - phi * phi - 4.0 / 3.0 * card.gamma * phi * @sqrt(phi);
+        const r = -b * b / 3 + a * c - 4 * d;
+        const s = -2 * b * b * b / 27 + b * (a * c - 4 * d) / 3 - d * (a * a - 4 * b) - c * c;
+        return .{ .coefficients = .{ a, b, c, d }, .phi = phi, .unlimited = v1 - phi + card.gamma * card.gamma * (1 - @sqrt(1 + 4 * v1 / (card.gamma * card.gamma))) / 2, .qs = s, .qp = s * s / 4 + r * r * r / 27 };
+    }
+
+    /// The cosine of the angle.
+    fn cosine(self: Quartic) f64 {
+        return 0.5 * @abs(self.qs) / @sqrt(self.qs * self.qs / 4 - self.qp);
+    }
+
+    fn saturation(self: Quartic) f64 {
+        const a, const b, const c, const d = self.coefficients;
+        // Without a body effect it is a quadratic in the square, whose least root needs no cubic.
+        if (a == 0) return -b / 2 - @sqrt(b * b / 4 - d) - self.phi;
+        const angle = if (self.qs != 0) std.math.atan(-2 * @sqrt(-self.qp) / self.qs) else std.math.pi / 2.0;
+        const y = b / 3 + 2 * std.math.cbrt(@sqrt(self.qs * self.qs / 4 - self.qp)) * @cos(angle / 3);
+        const a3 = @sqrt(@max(a * a / 4 - b + y, 0));
+        const b3 = @sqrt(@max(y * y / 4 - d, 0));
+        var least: f64 = std.math.inf(f64);
+        for ([_]f64{ 1, -1, 1, -1 }, [_]f64{ 1, 1, -1, -1 }) |one, other| {
+            const half = (a / 2 + one * a3) / 2;
+            const under = half * half - y / 2 - other * b3;
+            if (under < 0) continue;
+            for ([_]f64{ -half + @sqrt(under), -half - @sqrt(under) }) |x| {
+                if (x > 0 and @abs((((x + a) * x + b) * x + c) * x + d) <= 1e-6) least = @min(least, x);
+            }
+        }
+        return if (std.math.isInf(least)) self.unlimited else least * least - self.phi;
+    }
+};
+
+test "level 2's saturation voltage under VMAX is its closed form's from one end of the angle to the other" {
+    // Oracle: `Quartic`, ngspice's formula with the `atan` and the cosine that the model takes by three Newton steps on 4 t^3 - 3 t = c.
+    // From 1 uV over the threshold to 100 V, two ordinary cards and the two ends of c: 0, where `qs` changes its sign, in steps of 1 nV,
+    // and 1, which no card reaches over its threshold: there `qp` is under 0 at every gamma from 0.01 to 5, 0.1 to 30 V over the bulk and
+    // limit from 0.1 mV to 10 kV (a scan of 700,000 points), and under it the voltage is cut at 0.
+    // Near 1 two roots of the quartic all but meet, and each form is up to 1.4e-7 V from the true one, taken to sixty digits; elsewhere 1.5e-13.
+    // The last two cards have no body effect: there `a3` is the root of a rounding, and ngspice takes the quartic's root at one gate, no limit
+    // at the next and NaN at a third (docs/DECISIONS.md M13). The quartic is a quadratic then.
+    if (!@hasField(@import("device").Kind, "mos2")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const turning: Quartic.Card = .{ .gamma = 5, .bulk = 0, .vmax = 600 };
+    var low: f64 = 9;
+    var high: f64 = 12;
+    try testing.expect(Quartic.at(turning, low).qs * Quartic.at(turning, high).qs < 0);
+    for (0..60) |_| {
+        const middle = 0.5 * (low + high);
+        if (Quartic.at(turning, low).qs * Quartic.at(turning, middle).qs > 0) low = middle else high = middle;
+    }
+    var least: f64 = 1;
+    var most: f64 = 0;
+    var apart: f64 = 0;
+    var rootless: u32 = 0;
+    errdefer std.debug.print("the cosine from {e} to 1 - {e}, the voltage at most {e} of its bound off, {d} points without a root\n", .{ least, 1 - most, apart, rootless });
+    for ([_]Quartic.Card{ .{ .gamma = 0.64, .bulk = 0, .vmax = 5e4 }, .{ .gamma = 1.5, .bulk = -2, .vmax = 2e4 }, turning, .{ .gamma = 0.01, .bulk = -4.3, .vmax = 6, .bound = 3e-7 }, .{ .gamma = 0, .bulk = 0, .vmax = 1.8e6, .bound = 1e-10 }, .{ .gamma = 0, .bulk = 0, .vmax = 5e4 } }) |card| {
+        const threshold = card.gamma * (@sqrt(0.7 - card.bulk) - @sqrt(@as(f64, 0.7)));
+        for (0..9) |decade| {
+            const over = std.math.pow(f64, 10, @as(f64, @floatFromInt(decade)) - 6);
+            const fine = decade == 8;
+            if (fine and card.gamma != turning.gamma) continue;
+            const first, const step = if (fine) .{ low - 2e-8, 1e-9 } else .{ threshold + over, over / 4 };
+            const deck = try std.fmt.allocPrint(arena.allocator(), "corner\n.model m nmos level=2 vto=0 gamma={d} phi=0.7 tox=1e-7 u0=600 vmax={d}\nvd d 0 12\nvg g 0 1\nvb b 0 {d}\nm1 d g 0 b m w=1e-5 l=1e-6\n.save v(g) @m1[vdsat]\n.dc vg {d:.17} {d:.17} {d:.17}\n", .{ card.gamma, card.vmax, card.bulk, first, first + 40 * step, step });
+            const told = (try answer(arena.allocator(), deck)).results[0];
+            const width = told.varnames.len;
+            try testing.expect(told.npoints >= 40 and width == 3);
+            for (0..told.npoints) |point| {
+                const gate = told.data[point * width + 1];
+                const here: Quartic = .at(card, gate);
+                try testing.expect(card.gamma == 0 or here.qp < 0);
+                if (card.gamma > 0) {
+                    least = @min(least, here.cosine());
+                    most = @max(most, here.cosine());
+                    rootless += @intFromBool(here.saturation() == here.unlimited);
+                }
+                apart = @max(apart, @abs(here.saturation() - told.data[point * width + 2]) / card.bound);
+            }
+        }
+    }
+    try testing.expect(least < 1e-8 and most > 1 - 1e-9);
+    try testing.expect(apart < 1);
+}
+
+test "level 2's saturation voltage without a body effect is what it goes to as GAMMA falls" {
+    // Oracle: ngspice 47 at GAMMA of 1e-3, 1e-4 and 1e-5, where its closed form has every digit but eight of sixteen; and that the distance from
+    // them to GAMMA 0 falls as GAMMA does, a tenth for a tenth, which a merely smooth choice would not do.
+    if (!@hasField(@import("device").Kind, "mos2")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const theirs = [3][3]f64{
+        .{ 3.61379273420879e-01, 6.66592789235070e-01, 7.75713064767295e-01 },
+        .{ 3.61495139820618e-01, 6.66659278789896e-01, 7.75736752822074e-01 },
+        .{ 3.61506729682048e-01, 6.66665928306092e-01, 7.75739121712500e-01 },
+    };
+    for ([_][]const u8{ "0.5", "2", "6" }, 0..) |gate, at| {
+        const deck = try std.mem.concat(arena.allocator(), u8, &.{
+            "falling\n.param l=1u\n",
+            ".model a nmos level=2 vto=0 nfs=1e10 phi=0.7 u0=600 tox=1e-7 vmax=5e4 gamma=1e-3\n.model b nmos level=2 vto=0 nfs=1e10 phi=0.7 u0=600 tox=1e-7 vmax=5e4 gamma=1e-4\n",
+            ".model c nmos level=2 vto=0 nfs=1e10 phi=0.7 u0=600 tox=1e-7 vmax=5e4 gamma=1e-5\n.model n nmos level=2 vto=0 nfs=1e10 phi=0.7 u0=600 tox=1e-7 vmax=5e4\n",
+            "vd d 0 12\nvg g 0 ",
+            gate,
+            "\nm1 d g 0 0 a w=1e-5 l=l\nm2 d g 0 0 b w=1e-5 l=l\nm3 d g 0 0 c w=1e-5 l=l\nm4 d g 0 0 n w=1e-5 l=l\n.save @m1[vdsat] @m2[vdsat] @m3[vdsat] @m4[vdsat]\n.op\n",
+        });
+        const told = (try answer(arena.allocator(), deck)).results[0];
+        const without = try last(told, "@m4[vdsat]");
+        var before: f64 = 0;
+        for (theirs, [_][]const u8{ "@m1[vdsat]", "@m2[vdsat]", "@m3[vdsat]" }, 0..) |row, name, step| {
+            errdefer std.debug.print("gate {s} V, {s}: {e}, ngspice {e}, without {e}\n", .{ gate, name, last(told, name) catch 0, row[at], without });
+            try testing.expectApproxEqAbs(row[at], try last(told, name), 2e-8);
+            const distance = @abs(row[at] - without);
+            if (step > 0) try testing.expectApproxEqRel(0.1, distance / before, 0.02);
+            before = distance;
+        }
+        try testing.expect(before < 3e-6 and before > 0);
+    }
+}
+
 // Oracle: `mos2load.c` of ngspice 47: the saturation voltage under VMAX is under 0 where the gate is under the threshold and no NFS is given, and nowhere else.
 test "a level 2 card whose transistors ngspice lets conduct under their threshold is named, once" {
     if (!@hasField(@import("device").Kind, "mos2")) return error.SkipZigTest;
     const deck =
         \\level 2
-        \\.model bare nmos level=2 vto=1 vmax=1e5
-        \\.model states nmos level=2 vto=1 vmax=1e5 nfs=1e11
+        \\.model bare nmos level=2 vto=1 vmax=1e5 gamma=0.5
+        \\.model states nmos level=2 vto=1 vmax=1e5 nfs=1e11 gamma=0.5
         \\.model slow nmos level=2 vto=1
         \\v1 a 0 0.6
         \\m1 a a 0 0 bare
@@ -449,6 +586,19 @@ test "a level 2 card whose transistors ngspice lets conduct under their threshol
 
 // Oracle: the source of ngspice 47 beside its head (`dioload.c`, `diotemp.c`, `diosetup.c`), where the two draw another current: once a model, and nothing of a
 // diode where they agree. And the manual, 7.2.2: `AREAeff = AREA m`, so two side by side carry twice one's current, at level 3 with sides too, where 47 has four times; gmin's 0.6 pA once (`dioload.c:578`).
+// Oracle: `Quartic` above: with VMAX and no body effect ngspice's saturation voltage hangs on a rounding, with GAMMA or NSUB it does not.
+test "a level 2 card with VMAX and no body effect is named" {
+    if (!@hasField(@import("device").Kind, "mos2")) return error.SkipZigTest;
+    inline for ([_]struct { []const u8, bool }{ .{ "", true }, .{ "gamma=0 nsub=1e15", true }, .{ "nsub=1e15", false }, .{ "gamma=0.4", false } }) |card| {
+        var read: Read = undefined;
+        try read.init(testing.allocator, "level 2\n.model m nmos level=2 vmax=1e5 nfs=1e11 " ++ card[0] ++ "\nv1 a 0 2\nm1 a a 0 0 m\n.op\n", 1);
+        defer read.deinit(testing.allocator);
+        errdefer std.debug.print("card '{s}'\n", .{card[0]});
+        try testing.expectEqual(@as(usize, @intFromBool(card[1])), read.notes.rows.items.len);
+        if (card[1]) try testing.expect(std.mem.find(u8, read.notes.rows.items[0].text, "no body effect") != null);
+    }
+}
+
 test "a diode that release 47 of ngspice treats otherwise than its own later source is named" {
     const deck =
         \\diodes
@@ -478,6 +628,15 @@ test "a diode that release 47 of ngspice treats otherwise than its own later sou
         try testing.expect(std.mem.find(u8, note.text, wanted[1]) != null);
     }
     try testing.expectApproxEqRel(2 * try last(told.results[0], "i(v2)") + 0.6e-12, try last(told.results[0], "i(v3)"), 1e-9);
+}
+
+test "a diode without a saturation current has ngspice's least" {
+    // Oracle: ngspice 47 on this deck (`diosetup.c`: whatever is below 1e-28 A is that).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "least\ni1 0 a 1m\nd1 a 0 none\ni2 0 b 1m\nd2 b 0 less area=2\n.model none d is=0\n.model less d is=1e-30\n.op\n");
+    try testing.expectApproxEqRel(1.488904446013, try last(told.results[0], "v(a)"), 1e-6);
+    try testing.expectApproxEqRel(1.470976251714, try last(told.results[0], "v(b)"), 1e-6);
 }
 
 test "a parameter's value is all that stands behind it, and on a card of several what stands before a blank" {
@@ -1055,6 +1214,26 @@ test "under uic a resistance inside a device starts as one drawn outside whose i
     }
 }
 
+test "under uic a bipolar's excess phase and the traps and the heat of a level 2 JFET start at rest" {
+    // Oracle: ngspice 47 on the same decks, the bipolars in steps of 0.02 and 0.1 ps, for its phase is a backward Euler step
+    // and 2.2 mV off at the 1 ps the core takes here: `bjtload.c` has the forward current in both of its past values at the
+    // first step (`cexbc`), `psmodel.c` the voltages and the power (`h = 0`). Empty at the start they are 6 mV, 0.61 V and 20 mV off after 100 ps.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const bipolar = "npn(is=1e-16 bf=100 rb=100 rc=50 re=1 cje=1p cjc=1p ";
+    const Case = struct { kind: []const u8, card: []const u8, more: []const u8, element: []const u8, volts: []const u8, after: [2]f64 };
+    for ([_]Case{
+        .{ .kind = "gummel_poon", .card = bipolar, .more = "tf=10p ptf=30", .element = "q1", .volts = "0.85", .after = .{ 1.768399, 1.505268 } },
+        .{ .kind = "gummel_poon", .card = bipolar, .more = "tf=100p ptf=30", .element = "q1", .volts = "0.85", .after = .{ 1.762476, 0.425495 } },
+        .{ .kind = "jfet2", .card = "njf(level=2 beta=1m vto=-2 rd=50 rs=50 cgs=1p cgd=1p ", .more = "lfgam=0.05 hfgam=0.1 hfeta=0.05 taug=1n delta=0.1 taud=1n", .element = "j1", .volts = "0.3", .after = .{ 1.951536, 1.509135 } },
+    }) |case| for ([_][]const u8{ "10p", "100p" }, case.after) |end, want| {
+        errdefer std.debug.print("{s} {s}, {s}\n", .{ case.kind, case.more, end });
+        if (std.meta.stringToEnum(device.Kind, case.kind) == null) continue; // `-Dmodels=all` has it
+        const text = try std.fmt.allocPrint(arena.allocator(), "phase\nv1 sup 0 2\nr1 sup d 1k\ncg g 0 1p\n{s} d g 0 n\n.model n {s}{s})\n.ic v(sup)=2 v(d)=2 v(g)={s}\n.tran 1p {s} uic\n", .{ case.element, case.card, case.more, case.volts, end });
+        try testing.expectApproxEqAbs(want, try last((try answer(arena.allocator(), text)).results[0], "v(d)"), 1e-3);
+    };
+}
+
 test "measurements are read as ngspice reads them" {
     // Oracle: a ramp of 1 V in 1 s from 1 s on, by hand; what each prints is the output layer's, tested there.
     const gpa = testing.allocator;
@@ -1439,6 +1618,24 @@ test "a HICUM transistor names its three nodes or four, and its temperature is i
     }
     for (gains[0..2]) |gain| try testing.expectApproxEqRel(-104.4039732869551, gain, 1e-6);
     try testing.expect(@abs(gains[2] / gains[0] - 1) > 1e-3);
+}
+
+test "a HICUM card of level 8 has its delay unless it names a release of 2.3 or later" {
+    // Oracle: ngspice 47 (`hicum2setup.c:477`) on the same stage, a step of 0.2 V at its base, `reltol=1e-5 trtol=1`: the collector 3 and 10 ps on.
+    // Its release is 2.4.0 and ours 3.2.0, which are 0.12 mV apart here; the delay is worth 96 and 87.
+    if (!@hasField(device.Kind, "hicumL2_va")) return error.SkipZigTest; // `-Dmodels=all` has it
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const late = [2]f64{ 2.91662, 2.39061 };
+    const prompt = [2]f64{ 2.82053, 2.30315 };
+    for ([_]struct { []const u8, [2]f64 }{ .{ "", late }, .{ "flnqs=0", late }, .{ "flcomp=2.1 flnqs=0", late }, .{ "flcomp=2.3", prompt }, .{ "flcomp=2.3 flnqs=1", late } }) |card| {
+        for ([_][]const u8{ "3p", "10p" }, card[1]) |end, wanted| {
+            const deck = try std.mem.concat(arena.allocator(), u8, &.{ "delay\n.model qm npn level=8 c10=2e-30 qp0=2e-14 t0=5e-12 alit=0.33 ", card[0], "\nvdd vdd 0 3\nv1 g 0 pulse(0.7 0.9 1p 1p 1p 1n 2n)\nrg g b 50\nrd vdd d 200\nq1 d b 0 0 qm\n.options reltol=1e-5 trtol=1\n.tran 0.05p ", end, " 0 0.05p\n" });
+            const told = try answer(arena.allocator(), deck);
+            errdefer std.debug.print("card '{s}' after {s}\n", .{ card[0], end });
+            try testing.expectApproxEqAbs(wanted, try last(told.results[0], "v(d)"), 3e-4);
+        }
+    }
 }
 
 test "a device runs at the circuit's temperature, at one of its own, or so much warmer" {

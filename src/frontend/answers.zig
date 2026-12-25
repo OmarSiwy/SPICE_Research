@@ -13,6 +13,9 @@
 //! - `pub const Answers = struct`
 //!     - `pub const scatter_plot`: what the table of a Monte Carlo is called.
 //!     - `pub fn init(evaluator: *Evaluator, arena: Allocator) Error!Answers`
+//!     - `pub fn fresh(answers: *const Answers, arena: Allocator) Allocator.Error!Answers`
+//!     - `pub fn settled(answers: *const Answers, arena: Allocator, known: []const Table) Allocator.Error!Answers`
+//!     - `pub fn take(answers: *Answers, others: Answers) Allocator.Error!void`
 //!     - `pub fn add(answers: *Answers, job: *const Job, report: *const run.Report) Allocator.Error!void`
 //!     - `pub fn gather(answers: *Answers, pass: passes.Pass, cards: []const core.Measure) Allocator.Error!void`
 //!     - `pub fn finish(answers: *Answers, evaluator: *Evaluator) Error![]core.Result`
@@ -29,11 +32,10 @@ const run = @import("run");
 const outlines = @import("outline.zig");
 const passes = @import("passes.zig");
 const periodic = @import("periodic.zig");
+const naming = @import("naming.zig");
 const Evaluator = @import("expression.zig").Evaluator;
 const Job = @import("root.zig").Job;
 const Built = @import("place.zig").Built;
-const Names = @import("place.zig").Names;
-const hidden = @import("place.zig").hidden;
 const Notes = @import("notes.zig").Notes;
 const spectra = @import("spectra.zig");
 const session = @import("session.zig");
@@ -62,6 +64,64 @@ pub const Answers = struct {
         return .{ .arena = arena, .saved = saved, .all = all };
     }
 
+    /// No answers yet, to the same questions, in `arena`: for a run beside others.
+    pub fn fresh(answers: *const Answers, arena: Allocator) Allocator.Error!Answers {
+        return .{ .arena = arena, .saved = try arena.dupe(Saved, answers.saved), .all = answers.all };
+    }
+
+    /// A copy of what these hold in `arena`. A table that `known` has already keeps no names of its own.
+    pub fn settled(answers: *const Answers, arena: Allocator, known: []const Table) Allocator.Error!Answers {
+        var copy = answers.*;
+        copy.arena = arena;
+        copy.saved = try arena.dupe(Saved, answers.saved);
+        copy.rows = .empty;
+        for (answers.rows.items) |row| {
+            var own = row;
+            own.label = try arena.dupe(u8, row.label);
+            own.gathered = .empty;
+            if (row.gathered.items.len != 0) try own.gathered.appendSlice(arena, row.gathered.items);
+            own.result.plotname = try arena.dupe(u8, row.result.plotname);
+            own.result.varnames = try namesIn(arena, row.result.varnames);
+            own.result.data = try arena.dupe(f64, row.result.data);
+            try copy.rows.append(arena, own);
+        }
+        copy.tables = .empty;
+        for (answers.tables.items) |table| {
+            var own = table;
+            own.data = .empty;
+            try own.data.appendSlice(arena, table.data.items);
+            for (known) |one| {
+                if (!std.mem.eql(u8, one.label, table.label)) continue;
+                own.label, own.varnames = .{ one.label, one.varnames };
+                break;
+            } else {
+                own.label = try arena.dupe(u8, table.label);
+                own.varnames = try namesIn(arena, table.varnames);
+            }
+            try copy.tables.append(arena, own);
+        }
+        return copy;
+    }
+
+    /// Puts `others`, what the passes after these came to, behind them. They live in the same arena.
+    pub fn take(answers: *Answers, others: Answers) Allocator.Error!void {
+        const arena = answers.arena;
+        answers.refusal = answers.refusal orelse others.refusal;
+        try answers.rows.appendSlice(arena, others.rows.items);
+        for (answers.saved, others.saved) |*one, other| {
+            one.found = one.found or other.found;
+            one.offers = one.offers orelse other.offers;
+        }
+        for (others.tables.items) |table| {
+            for (answers.tables.items) |*known| {
+                if (!std.mem.eql(u8, known.label, table.label)) continue;
+                assert(known.varnames.len == table.varnames.len);
+                try known.data.appendSlice(arena, table.data.items);
+                break;
+            } else try answers.tables.append(arena, table);
+        }
+    }
+
     /// Takes the results of one pass, whose data it copies.
     pub fn add(answers: *Answers, job: *const Job, report: *const run.Report) Allocator.Error!void {
         const arena = answers.arena;
@@ -70,7 +130,7 @@ pub const Answers = struct {
             if (ask.is_silent) continue;
             // The runs of one card's ports follow each other, and the last has them all behind it.
             if (ask.ports.len > 0 and query + 1 < job.asks.len and job.asks[query + 1].control == ask.control) continue;
-            var named = try shown(arena, &job.built.names, if (ask.held) |held| try begun(arena, result, held) else result, ask.without);
+            var named = try naming.shown(arena, &job.built.names, if (ask.held) |held| try begun(arena, result, held) else result, ask.without);
             if (ask.ports.len > 0) {
                 const parameters = try withParameters(arena, ask.ports, report.results[query + 1 - ask.ports.len ..][0..ask.ports.len], named);
                 var worst = status;
@@ -133,7 +193,7 @@ pub const Answers = struct {
                 var result = row.result;
                 if (row.gathered.items.len != 0) {
                     result.data = row.gathered.items;
-                    result.npoints = result.data.len / (result.varnames.len * width(result));
+                    result.npoints = result.data.len / (result.varnames.len * naming.width(result));
                 }
                 if (is_whole) if (std.mem.eql(u8, result.plotname, "Operating Point")) {
                     if (!answers.all) result = try kept(arena, result, answers.saved);
@@ -192,7 +252,7 @@ pub const Answers = struct {
         for (results, answers.rows.items) |*into, row| {
             into.* = row.result;
             if (row.gathered.items.len != 0) into.data = row.gathered.items;
-            into.npoints = if (into.varnames.len == 0) 0 else into.data.len / (into.varnames.len * width(into.*));
+            into.npoints = if (into.varnames.len == 0) 0 else into.data.len / (into.varnames.len * naming.width(into.*));
             if (!answers.all and !row.is_table) into.* = try kept(arena, into.*, answers.saved);
             if (row.label.len != 0) into.plotname = try arena.print("{s} ({s})", .{ into.plotname, row.label });
         }
@@ -333,80 +393,10 @@ const Saved = struct { column: []const u8, place: @import("cursor.zig").Place, f
 
 // ---- private ----
 
-/// The doubles of one value of a result.
-fn width(result: Result) usize {
-    return if (result.is_complex) 2 else 1;
-}
-
-/// A copy of `result` with the deck's names in place of the core's numbers
-/// and without the columns that are the reader's own or start with `without`.
-fn shown(arena: Allocator, names: *const Names, result: Result, without: []const u8) Allocator.Error!Result {
-    var columns: std.ArrayList(usize) = .empty;
-    for (result.varnames, 0..) |column, at| {
-        if (std.mem.findScalar(u8, column, hidden) != null) continue;
-        if (without.len > 0 and std.mem.startsWith(u8, column, without)) continue;
-        // A coil is its inductance: what else the core's has, its deck did not write.
-        if (std.mem.startsWith(u8, column, "lrs.") and !std.mem.endsWith(u8, column, ".l")) continue;
-        const inside = std.mem.cutSuffix(u8, std.mem.cutPrefix(u8, column, "i(") orelse "", ")") orelse "";
-        if (inside.len == 0 or isCurrent(names.of(inside))) try columns.append(arena, at);
-    }
-    var copy = try picked(arena, result, columns.items);
-    if (std.mem.find(u8, result.plotname, "oise") != null or std.mem.find(u8, result.plotname, "NOISE") != null) copy = try parted(arena, names, copy);
-    copy.varnames = try rename(arena, names, copy.varnames);
-    copy.plotname = try arena.dupe(u8, result.plotname);
-    return copy;
-}
-
-/// A noise with its parts as ngspice has them: the core's are squares, ngspice's in the unit of the whole; and behind
-/// them per element the whole of its parts, `onoise_d1`.
-fn parted(arena: Allocator, names: *const Names, result: Result) Allocator.Error!Result {
-    const stride = result.varnames.len;
-    // Per column the element it is a part of, counted from one.
-    const owners = try arena.alloc(usize, stride);
-    @memset(owners, 0);
-    var elements: std.StringArrayHashMapUnmanaged(void) = .empty;
-    const varnames = try arena.dupe([]const u8, result.varnames);
-    for (result.varnames, owners, varnames) |column, *owner, *varname| {
-        const found = names.of(std.mem.cutPrefix(u8, column, "onoise.") orelse column) orelse continue;
-        if (found.part.len == 0) continue;
-        owner.* = (try elements.getOrPut(arena, try arena.dupe(u8, found.name))).index + 1;
-        varname.* = try arena.print("onoise_{s}_{s}", .{ found.name, found.part });
-    }
-    const wide = stride + elements.count();
-    const data = try arena.alloc(f64, result.npoints * wide);
-    for (0..result.npoints) |point| {
-        const row = data[point * wide ..][0..wide];
-        @memcpy(row[0..stride], result.data[point * stride ..][0..stride]);
-        @memset(row[stride..], 0);
-        for (owners, 0..) |owner, column| if (owner > 0) {
-            row[stride + owner - 1] += row[column];
-            row[column] = @sqrt(row[column]);
-        };
-        for (row[stride..]) |*whole| whole.* = @sqrt(whole.*);
-    }
-    const wholes = try arena.alloc([]const u8, elements.count());
-    for (wholes, elements.keys()) |*whole, element| whole.* = try arena.print("onoise_{s}", .{element});
-    var copy = result;
-    copy.varnames = try std.mem.concat(arena, []const u8, &.{ varnames, wholes });
-    copy.data = data;
-    return copy;
-}
-
-/// Whether an unknown of `element` is a current its deck can ask for: that
-/// of a voltage source, of a coil, of an E, of a B that gives volts or of an H's output. What else a
-/// device solves for inside is its own.
-fn isCurrent(element: ?Names.Part) bool {
-    const found = element orelse return false;
-    if (found.drives) return false;
-    const leaf = found.name[if (std.mem.findScalarLast(u8, found.name, '.')) |point| point + 1 else 0..];
-    return switch (leaf[0]) {
-        'v', 'e', 'b' => true,
-        // Its own, or that of the wire before a coupled one, whose second is the wire's volts'.
-        'l' => std.mem.eql(u8, found.part, "0"),
-        // Its first unknown is the current it follows.
-        'h' => std.mem.eql(u8, found.part, "1"),
-        else => false,
-    };
+fn namesIn(arena: Allocator, names: []const []const u8) Allocator.Error![]const []const u8 {
+    const own = try arena.alloc([]const u8, names.len);
+    for (own, names) |*into, name| into.* = try arena.dupe(u8, name);
+    return own;
 }
 
 /// Turns every value but the frequency by `degrees`.
@@ -419,23 +409,6 @@ fn turn(result: Result, degrees: f64) void {
         const re, const im = data[2 * at ..][0..2].*;
         data[2 * at ..][0..2].* = .{ re * @cos(angle) - im * @sin(angle), re * @sin(angle) + im * @cos(angle) };
     }
-}
-
-/// The columns of a result with the deck's names in place of the core's numbers.
-fn rename(arena: Allocator, names: *const Names, columns: []const []const u8) Allocator.Error![]const []const u8 {
-    const renamed = try arena.alloc([]const u8, columns.len);
-    for (renamed, columns) |*into, column| {
-        into.* = if (std.mem.cutPrefix(u8, column, "i(")) |rest|
-            if (names.of(std.mem.cutSuffix(u8, rest, ")") orelse rest)) |found| try arena.print("i({s})", .{found.name}) else try arena.dupe(u8, column)
-        else if (std.mem.cutSuffix(u8, column, "#input_impedance")) |source|
-            try arena.print("{s}#input_impedance", .{if (names.of(source)) |found| found.name else source})
-        else if (names.of(column)) |found|
-            // A sensitivity: the element, or one of its values.
-            if (found.part.len == 0 or std.mem.startsWith(u8, column, "lrs.")) try arena.dupe(u8, found.name) else try arena.print("{s}:{s}", .{ found.name, found.part })
-        else
-            try arena.dupe(u8, column);
-    }
-    return renamed;
 }
 
 /// A transient whose nodes started where they were told, all others at zero:
@@ -455,7 +428,7 @@ fn begun(arena: Allocator, result: Result, held: []const session.Nodeset) Alloca
 
 /// `result` from the first point at `from` on.
 fn printed(result: Result, from: f64) Result {
-    const stride = result.varnames.len * width(result);
+    const stride = result.varnames.len * naming.width(result);
     var first: usize = 0;
     while (first < result.npoints and result.data[first * stride] < from) first += 1;
     var cut = result;
@@ -551,7 +524,7 @@ fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Result
     if (columns.items.len == 0) return result;
     const is_scale = result.npoints != 1 or !std.mem.eql(u8, result.plotname, "Operating Point");
     if (is_scale and columns.items[0] != 0) try columns.insert(arena, 0, 0);
-    return picked(arena, result, columns.items);
+    return naming.picked(arena, result, columns.items);
 }
 
 /// Whether `column`, a name read as a node's voltage, is of a column that is no voltage: `s_1_1`, `onoise_spectrum`.
@@ -562,20 +535,4 @@ fn isBare(name: []const u8, column: []const u8) bool {
 /// Whether `name` is `column` at one of its sidebands: `v(out)_h-1`.
 fn isSideband(name: []const u8, column: []const u8) bool {
     return std.mem.startsWith(u8, name, column) and std.mem.startsWith(u8, name[column.len..], "_h");
-}
-
-/// A copy of `result` that holds its columns `columns`, in that order.
-fn picked(arena: Allocator, result: Result, columns: []const usize) Allocator.Error!Result {
-    const each = width(result);
-    const stride = result.varnames.len * each;
-    const names = try arena.alloc([]const u8, columns.len);
-    const data = try arena.alloc(f64, result.npoints * names.len * each);
-    for (names, columns) |*name, at| name.* = result.varnames[at];
-    for (0..result.npoints) |point| for (columns, 0..) |at, into| {
-        @memcpy(data[(point * names.len + into) * each ..][0..each], result.data[point * stride + at * each ..][0..each]);
-    };
-    var copy = result;
-    copy.varnames = names;
-    copy.data = data;
-    return copy;
 }

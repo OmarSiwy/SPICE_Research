@@ -66,7 +66,9 @@ pub const Model = struct {
     pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64, warmer: f64) ?[]const u8 {
         const name = @tagName(model.kind.?);
         if (std.mem.eql(u8, name, "mos2")) {
-            if ((model.worth("vmax") orelse 0) == 0 or (model.worth("nfs") orelse 0) != 0) return null;
+            if ((model.worth("vmax") orelse 0) == 0) return null;
+            if ((model.worth("gamma") orelse model.worth("nsub") orelse 0) == 0) return "ngspice 47 gives this transistor NaN or, by a rounding, one of two laws at each gate voltage, for it has vmax and no body effect (gamma, nsub); here its velocity limit always holds";
+            if ((model.worth("nfs") orelse 0) != 0) return null;
             return "ngspice 47 lets this transistor conduct under its threshold, for it has vmax and no nfs, and its current then jumps at 0 V between drain and source; not here";
         }
         if (std.mem.eql(u8, name, "bsim4va")) {
@@ -217,9 +219,14 @@ pub const Cards = struct {
         }
         const made = try cards.arena.create(Model);
         made.* = .{ .letter = kind.letter, .kind = null, .parameters = list.items, .place = card, .hash = 0 };
-        if (std.mem.findScalar(u8, "rcl", kind.letter) == null) {
+        if (std.mem.findScalar(u8, "rclu", kind.letter) == null) {
             const name = kind.name orelse models.nameOf(kind.letter, level) orelse return refuse(evaluator, .unsupported, card, "no model of type {s} has level {d}", .{ word, level });
             made.kind = models.kindOf(name) orelse return refuse(evaluator, .unsupported, card, "this build has no model '{s}' (zig build -Dmodels=... names those it has)", .{name});
+            // ngspice's HICUM is 2.4: a card of a release under 2.3, or that names none, has its delay whatever its FLNQS says (hicum2setup.c:477).
+            if (kind.name == null and std.mem.eql(u8, name, "hicumL2_va") and (made.worth("flcomp") orelse 0) < 2.3) {
+                try list.append(cards.arena, .{ .name = "flnqs", .value = 1 });
+                made.parameters = list.items;
+            }
             if (models.polarityOf(name)) |sign| list.items[0].name = sign else if (list.items[0].value > 0) made.parameters = list.items[1..] else return refuse(evaluator, .unsupported, card, "'{s}' has no {s}", .{ name, word });
             made.parameters = without(made.parameters, name);
             if (!models.isShaped(name) and made.worth("m") != null) {

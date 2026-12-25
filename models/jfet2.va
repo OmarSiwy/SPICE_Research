@@ -215,13 +215,14 @@ module jfet2(d, g, s);
         vgd = jtype * $limit(V(g, di), "pnjlim", nvt, vcrit);
         vds = vgs - vgd;
 
-        // Trap filters: tau*dV/dt = v - V, i.e. V = v at rest.
+        // Trap filters: tau*dF/dt = v - F. The nodes hold F - v, zero at rest, so that a transient
+        // from given voltages, whose inner nodes start at zero, has them where psmodel.c does (h = 0).
         // jfet2trun.c truncates qgs and qgd only: the trap and thermal
         // lowpasses and the drain-source cap join no LTE check.
-        (* vera_lte = 0 *) I(ntgs) <+ (V(ntgs) - vgs) * 1.0 + ddt(taug * V(ntgs));
-        (* vera_lte = 0 *) I(ntgd) <+ (V(ntgd) - vgd) * 1.0 + ddt(taug * V(ntgd));
-        vgsf = V(ntgs);
-        vgdf = V(ntgd);
+        vgsf = V(ntgs) + vgs;
+        vgdf = V(ntgd) + vgd;
+        (* vera_lte = 0 *) I(ntgs) <+ V(ntgs) * 1.0 + ddt(taug * vgsf);
+        (* vera_lte = 0 *) I(ntgd) <+ V(ntgd) * 1.0 + ddt(taug * vgdf);
 
         // Source-drain reversal: work with vdse >= 0, flip the channel current.
         if (vds < 0.0) begin
@@ -275,8 +276,8 @@ module jfet2(d, g, s);
         if (vgt <= 0.0) idclm = 0.0;
 
         // Self-heating: filtered dissipation, then the thermal reduction.
-        (* vera_lte = 0 *) I(ntp) <+ (V(ntp) - vdse * idclm) * 1.0 + ddt(taud * V(ntp));
-        pbar = V(ntp);
+        pbar = V(ntp) + vdse * idclm;
+        (* vera_lte = 0 *) I(ntp) <+ V(ntp) * 1.0 + ddt(taud * pbar);
         id   = mode * idclm / (1.0 + pbar * delta / aeff);
 
         // Statz gate charge, each half added up from the last accepted point along its own voltage by the mean of the two

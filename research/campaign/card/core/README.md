@@ -433,3 +433,44 @@ A start from the matrix itself is 0.34 off and takes ten sweeps to 6e-3.
 
 *What kernels would save.* Only the renewed inverses: five of the eleven are wanted at the start, before there is a factor to improve. A sweep is 194 to 369 million products. On an H100 the run's prediction goes from 17 to 41 s down to 13 to 30; on the RTX 3070 beside four cores some 5 of 56 s.
 
+## 11. The H100 on the large layout: why 11.4 s, and what comes next
+
+The run and its line: `paid/README.md`. The card's part of `layout_rw` was priced at 4.6 to 9.5 s and took 11.43. Every kernel was timed for it on the RTX 3070, each launch waited for (25 December, by a trial build on `main` 8b200776, branch `card-kernel-timers`; 525 rounds, 5,505 applications, 70,076 launches, 6,558 waits).
+
+**None of the three suspects.** Launches at 1.2 us and waits at 6.9 (this card's first runs) are 0.13 s. All that the kernels read and write, counted, is some 5.7 TB: 1.7 s of an H100's 3.35 TB/s. The transistors take 1.1 s, at 1.10 ns each by the first run's widths of 6 and 16.
+
+**It is latency: threads that wait for one load after another.**
+
+| Seconds of `layout_rw` | RTX 3070, waited for | H100, by arithmetic | Shrinks by |
+|---|---|---|---|
+| Transistors, double precision | 18.1 | 1.1 | 16 |
+| The rest of a round | 4.4 | 0.6 to 1.3 | assumed, 3.4 to 7.5 |
+| **The longest pieces of the held product down** | **5.9** | **2.5 to 3.7** | 1.6 to 2.3 |
+| The other products and vectors | 21.7 | 5.9 to 6.3 | 3.4 to 3.7 |
+| Launches and waits | | 0.13 | |
+| In all | 50.0; 46.0 in graphs | 11.43 | 4.0 |
+
+The H100's column solves two equations, its two decks, for the two shrinks, with this card's kernels as weights; how it moves with the one assumption is the range. *It is arithmetic, not a measurement.* I had priced everything but the transistors at 3.5 to 7.5, the two memories' ratio, and those at 0.45 to 0.75 ns, though the first run's own log says 1.10.
+
+**The longest pieces.** The two held products read the same bytes, and the one down takes 779 us a launch for the 326 of the one up. A column of `L^-1` has at most 116 entries here; a row has up to 99,798. A row is cut into at most 32 pieces, those of one group, so its pieces are 3,300 entries long, and the whole launch waits for the thread that walks one. On `digital_pll_use` the longest piece is 127 entries and the two products take 24 and 17 us; so shorter pieces did nothing when they were tried there (1.002 and 1.024). The number of steps hardly moves a held product either: 390, 381, 418 and 443 us at 4, 8, 12 and 16.
+
+**The other products.** They shrink by 3.5 and not by the memory's 7.5. That is about how many more threads an H100 keeps in flight; this is my reading, not a measurement. A faster memory does not help a thread that waits.
+
+### The next levers, a number each
+
+Of 56.3 s on the RTX 3070 beside 16 cores (46.0 the card, 8.4 the inverses, 2.0 the rest) and 21.0 on the H100 (11.4, 7.6, 1.9). None is written.
+
+| | Lever | RTX 3070 | H100 | The number rests on |
+|---|---|---|---|---|
+| 1 | **Rows longer than a group's 32 pieces go on into further groups, and their sums are added after**: no piece over 64 entries | at most **5.9 s**, 10% | 2.5 to 3.7, 12 to 18% | the two products' difference, measured here; the H100 by the arithmetic above |
+| 2 | **Transistors that sleep are not evaluated**, as the CPU does it | at most **13.3 s**, 24% | at most 0.8, 4% | the CPU evaluates 26.6% of them on this deck (142 million of 535, counted). A card must test them, pack the awake, and keep the others' stamps; a window's guesses may wake more |
+| 3 | The inverses: a) the nine renewed ones by sweeps on the card | 5.4 s, 10% | 4.9, 23% | nine of 14 at 0.6 s. Up to 200 lines, and the odd count of section 10 |
+| | b) several lengths at once, a few cores each | 2.4 s, 4% | 2.2, 10% | the factor stops at four cores; five are wanted at the start, then groups of 1, 1, 2, 1, 2, 1, 1. Estimated |
+| | c) made beside the window, which goes on behind the worn ones | nothing | loses | in the 0.6 s of a making this card does 7 rounds, the H100 25, each with 15 to 20 applications too many: 0.5 and 0.7 s |
+| 4 | The basis in f32: half the bytes of dots and updates | 2.7 s, 5% | some 0.8, 4% | dots and updates 5.4 s here. Whether GMRES still reaches its stop at 1e-3 is not known |
+| 5 | Fewer applications | each tenth 2.7 s, 5% | 0.9, 4% | 5,505 of them. Nothing in hand would do it: a looser stop pays in rounds (mx-window), earlier renewals did not (section 10) |
+
+**1 first**: it is the smallest, it serves both cards, and it grows with the circuit. Then 2 for a card like this one, where double precision is 1/64 of single; an H100 gets little from it. With 1 and 2 whole, this card would take some 37 s and the H100 some 17.
+
+The two cards' ratio on the solve is 4.0 here (45.98 s for 11.43), not 5: 16 for the transistors, 1.6 to 2.3 for the long pieces, 3.4 to 3.7 for the rest.
+
