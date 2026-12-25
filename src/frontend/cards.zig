@@ -167,6 +167,7 @@ pub const Cards = struct {
         var level: f64 = 1;
         // ngspice's own where a card names none.
         var version: f64 = 4.8;
+        var released = false;
         while (cursor.item()) |item| {
             if (item.key == 0) {
                 const flag = cursor.word();
@@ -178,10 +179,12 @@ pub const Cards = struct {
                 if (flag.len == 0 or !std.ascii.isAlphabetic(flag[0])) return refuse(evaluator, .form, item.place, "a value without a name", .{});
                 return refuse(evaluator, .unsupported, item.place, "'{s}' in a .model is not read", .{flag});
             }
-            // Which release of ngspice's own code to run: there is one here, but `inUnits` asks. `4.8.2` is 4.8.
+            // Which release of ngspice's own code to run: BSIM3's card asks, and `inUnits`. `3.2.4` is 3.24.
             if (item.key == comptime names.of("version")) {
                 var at = cursor.at;
                 version = @import("number.zig").read(cursor.text, &at) orelse version;
+                if (cursor.text[at] == '.' and std.ascii.isDigit(cursor.text[at + 1])) version += @as(f64, @floatFromInt(cursor.text[at + 1] - '0')) / 100;
+                released = true;
                 cursor.skipValue();
                 continue;
             }
@@ -211,6 +214,7 @@ pub const Cards = struct {
                 if (std.mem.eql(u8, row[0], name)) made.parameters = dropped(made.parameters, row[1]);
             };
             models.inUnits(name, version, made.parameters);
+            if (released and std.mem.eql(u8, name, "bsim3")) made.parameters = try ofRelease(cards, evaluator, &outline.files, card, made.parameters, version);
         } else made.parameters = try passive.heard(evaluator, kind.letter, made.parameters, card, cards.noise);
         made.hash = hashOf(if (made.kind) |engine| @backingInt(engine) else 0, made.parameters);
         try cards.evaluated.put(cards.arena, found, made);
@@ -422,6 +426,18 @@ fn dropped(parameters: []device.Parameter, name: []const u8) []device.Parameter 
         kept += @intFromBool(!std.ascii.eqlIgnoreCase(parameter.name, name));
     }
     return parameters[0..kept];
+}
+
+/// The card of a BSIM3 with its `version` in it, and at 3.1 without what ngspice's of that release does not know.
+fn ofRelease(cards: *Cards, evaluator: *Evaluator, files: anytype, card: Place, parameters: []device.Parameter, version: f64) Error![]device.Parameter {
+    var kept = parameters;
+    var names_of = std.mem.tokenizeScalar(u8, models.since_3_2, ' ');
+    if (version < 3.15) while (names_of.next()) |name| {
+        const before = kept.len;
+        kept = dropped(kept, name);
+        if (kept.len != before) try evaluator.notes.warn(files, .ignored, card, "'{s}' of this .model is left out, as ngspice does at version 3.1", .{name});
+    };
+    return std.mem.concat(cards.arena, device.Parameter, &.{ kept, &.{.{ .name = "version", .value = version }} });
 }
 
 /// A hash of the names and bits of `parameters`, in their order.

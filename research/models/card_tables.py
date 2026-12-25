@@ -19,7 +19,7 @@ def around(text):
 
 def switches(text):
     """`name=value,value,...`"""
-    return {name: [int(value) for value in values.split(",")] for name, values in (word.split("=") for word in text.split())}
+    return {name: [float(value) if "." in value else int(value) for value in values.split(",")] for name, values in (word.split("=") for word in text.split())}
 
 
 BSIM4 = around("""
@@ -68,11 +68,14 @@ BSIM3 = around("""
 """) | ranges("""
     cdscb -1e-4 1e-4  cdscd 0 2e-4  cit 0 1e-3  ags 0 0.4  a1 0 0.05  ngate 1e19 5e20  gamma1 0.3 0.8  gamma2 0.05 0.3  vbx -2 -0.5  kt1l -1e-8 1e-8  k3b -5 5  dvt0w 0 1  rdsw 50 2000  prwg -0.1 0.1  prwb -0.1 0.1
     prt 0 50  pdiblcb -0.3 0  pvag 0 2  dwg -1e-8 1e-8  dwb -1e-8 1e-8  b0 0 1e-7  b1 0 1e-8  alpha0 0 1e-6  alpha1 0 1  cgsl 1e-11 3e-10  cgdl 1e-11 3e-10  cgso 1e-11 3e-10  cgdo 1e-11 3e-10  cgbo 1e-12 1e-10
-    voffcv -0.1 0.1  tcj 0 2e-3  tpb 0 2e-3  tcjsw 0 2e-3  tpbsw 0 2e-3  tcjswg 0 2e-3  tpbswg 0 2e-3  xpart 0 1  rsh 1 20  jsw 1e-13 1e-10  lint -1e-8 5e-8  wint -1e-8 5e-8  xl -1e-8 1e-8  xw -1e-8 1e-8
+    voffcv -0.1 0.1  tcj 0 2e-3  tpb 0 2e-3  tcjsw 0 2e-3  tpbsw 0 2e-3  tcjswg 0 2e-3  tpbswg 0 2e-3  rsh 1 20  jsw 1e-13 1e-10  lint -1e-8 5e-8  wint -1e-8 5e-8  xl -1e-8 1e-8  xw -1e-8 1e-8
     dlc 0 5e-8  dwc 0 5e-8  lw -1e-14 1e-14  ll -1e-14 1e-14  lwl -1e-21 1e-21  ww -1e-14 1e-14  wl -1e-14 1e-14  wwl -1e-21 1e-21  llc -1e-14 1e-14  lwc -1e-14 1e-14  lwlc -1e-21 1e-21  wlc -1e-14 1e-14
     wwc -1e-14 1e-14  wwlc -1e-21 1e-21  tnom 15 60
-""") | switches("mobmod=1,2,3 capmod=0,1,2,3 binunit=1,2")
+""") | switches("mobmod=1,2,3 capmod=0,1,2,3 binunit=1,2 xpart=0,0.5,1 paramchk=0,1")
 BSIM3_ELEMENT = ranges("l 2.5e-7 1e-5  w 5e-7 2e-5  ad 1e-13 1e-11  as 1e-13 1e-11  pd 1e-6 2e-5  ps 1e-6 2e-5  nrd 0.05 5  nrs 0.05 5  delvto -0.05 0.05  mulu0 0.8 1.2") | switches("m=2,3")
+# What 3.1 (`b3v1.c`) does not know; the reader leaves the same out (`since_3_2` in src/frontend/models.zig).
+BSIM3_SINCE_3_2 = """acde alpha1 ijth lacde lalpha1 llc lmoin lnoff lvfb lvoffcv lwc lwlc moin noff pacde palpha1 pmoin pnoff pvfb pvoffcv tcj tcjsw tcjswg toxm tpb tpbsw tpbswg
+    vfb voffcv wacde walpha1 wlc wmoin wnoff wvfb wvoffcv wwc wwlc xl xw delvto mulu0""".split()
 BSIM3_BINNED = """
     cdsc cdscb cdscd cit nfactor xj vsat a0 ags a1 a2 at keta nsub nch ngate gamma1 gamma2 vbx vbm xt k1 kt1 kt1l kt2 k2 k3 k3b nlx w0 dvt0 dvt1 dvt2 dvt0w dvt1w dvt2w drout dsub vth0 vtho ua ua1 ub ub1
     uc uc1 u0 ute voff delta rdsw prwg prwb prt eta0 etab pclm pdiblc1 pdiblc2 pdiblcb pscbe1 pscbe2 pvag wr dwg dwb b0 b1 alpha0 alpha1 beta0 vfb elm cgsl cgdl ckappa cf clc cle vfbcv acde moin noff

@@ -9,6 +9,7 @@
 //! Contents:
 //! - `pub const Type = struct`: what a `.model`'s type says.
 //! - `pub const unread`: what ngspice's models do not read of a card, by model.
+//! - `pub const since_3_2`: what ngspice's BSIM3 of 3.1 leaves out of a card.
 //! - `pub const noisy`: what acts only where the deck asks for a noise, by model.
 //! - `pub fn typeOf(word: []const u8) ?Type`
 //! - `pub fn nameOf(letter: u8, level: f64) ?[]const u8`
@@ -29,6 +30,10 @@ pub const Type = struct { letter: u8, polarity: f64 = 1, name: ?[]const u8 = nul
 
 /// A model and a parameter the engine's has and ngspice's does not read on a `.model`.
 pub const unread = [_][2][]const u8{ .{ "hfet1", "tnom" }, .{ "hfet2", "tnom" }, .{ "mesa", "tnom" }, .{ "bsim1", "temp" } };
+
+/// What ngspice's BSIM3 of 3.1 (`b3v1.c`) does not know of a card and 3.2.4's does: it leaves them out with a warning.
+pub const since_3_2 = "acde alpha1 ijth lacde lalpha1 llc lmoin lnoff lvfb lvoffcv lwc lwlc moin noff pacde palpha1 pmoin pnoff pvfb pvoffcv " ++
+    "tcj tcjsw tcjswg toxm tpb tpbsw tpbswg vfb voffcv wacde walpha1 wlc wmoin wnoff wvfb wvoffcv wwc wwlc xl xw";
 
 /// A model and a parameter that ngspice 47 reads in a noise analysis alone (`b4noi.c`), or for one: `b4set.c` makes
 /// the two nodes of TNOIMOD 1 only where the deck has a `.noise`, and the engine's model makes them for every card
@@ -96,7 +101,7 @@ const missing = [_][2][]const u8{
     .{ "hfet1", "delf fgds kappa rf ri" },
     .{ "mos6", "nvth" },
     .{ "vdmos", "vp" },
-    .{ "bsim3", "acm lmlt" },
+    .{ "bsim3", "lmlt" },
     .{ "b3soifd", "shmod" },
     .{ "b3soidd", "shmod" },
     .{ "bsim4va", "gidlclamp idovvds ketac lketac pketac wketac" },

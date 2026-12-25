@@ -1,4 +1,4 @@
-// BSIM3v3.3.0 MOSFET (ngspice netlist letter M, LEVEL 8/49): DC core.
+// BSIM3v3.3.0 MOSFET (ngspice netlist letter M, LEVEL 8/49), and 3.2.4 to 3.1 where they are another.
 //
 // Verilog-A implementation: Omar El-Sawy, University of Waterloo.
 // Based on: ngspice bsim3 (b3temp.c, b3ld.c, b3set.c), BSIM3v3.3.0 (released
@@ -11,14 +11,14 @@
 // Physical constants are b3temp.c's own #defines (KboQ 8.617087e-5, EPSSI
 // 1.03594e-10, ...), not CODATA, so the values match the C bit for bit.
 //
+// Changed here, 25 December 2026, from ngspice 47's b3ld.c, b3temp.c, b3set.c, b3check.c and their namesakes of bsim3v32 and bsim3v1:
+// the charges (capmod 0 to 3, xpart, overlaps, junctions), the length, width and product versions of 82 parameters, and three
+// places where a version is another (docs/DECISIONS.md M18). A2 over 1 is 1 where the card asks for the check.
+// The software is Berkeley's BSIM Research Group's: B3TERMS_OF_USE lets it be used, changed and passed on, with its notice kept.
+//
 // Not implemented:
-//   * Gm/Gds/Gmb, junction conductances and the hand-chained d*/dV of the C:
-//     AD differentiates the value chain below.
-//   * Intrinsic/overlap/junction charges (capMod 0-3), NQS. The
-//     b3ld.c capMod=3 charge section is the next block to add for .tran.
-//   * L/W/P binning families (l*/w*/p* card params) and binunit:
-//     pParam->X equals model->X.
-//   * ACM > 0 junction geometry, version < 3.3 behavior switches.
+//   * The hand-chained d*/dV of the C: AD differentiates the values below.
+//   * NQS (nqsmod, acnqsmod), ACM junction geometry, version 3.0: the reader refuses them by name.
 
 `include "constants.vams"
 `include "disciplines.vams"
@@ -31,6 +31,12 @@ module bsim3(d, g, s, b);
     // ---- model parameters (b3.c spellings, b3set.c defaults) --------------
     parameter real type = 1.0;           // +1 NMOS, -1 PMOS (builder-set)
     parameter integer mobmod = 1 from [1:3];
+    parameter integer paramchk = 0;
+    parameter integer binunit = 1;
+    parameter real version = 3.3 from [3.05:3.35]; // 3.24 for 3.2.4, as the reader writes it
+    parameter integer nqsmod = 0 from [0:0];
+    parameter integer acnqsmod = 0 from [0:0];
+    parameter integer acm = 0 from [0:0];
     parameter real tnom = $simparam("tnom");          // degC
     parameter real tox  = 150.0e-10;     // m
     parameter real toxm = 150.0e-10;     // m (default: tox)
@@ -137,8 +143,8 @@ module bsim3(d, g, s, b);
     parameter real noic = -1.4e-12;      // (default: type-dependent)
     parameter real em   = 4.1e7;         // V/m
     parameter real lintnoi = 0.0;        // m
-    // the channel charge the noise of noimod 2 and 4 is of
-    parameter integer capmod = 3 from [1:3];
+    // charges (b3set.c defaults)
+    parameter integer capmod = 3 from [0:3]; // (default: 2 at 3.1)
     parameter real dlc  = 0.0;           // m (default: lint)
     parameter real dwc  = 0.0;           // m (default: wint)
     parameter real llc  = 0.0;           // (default: ll, and so the others)
@@ -152,6 +158,117 @@ module bsim3(d, g, s, b);
     parameter real noff = 1.0;
     parameter real voffcv = 0.0;         // V
     parameter real moin = 15.0;
+    parameter real acde = 1.0;           // m/V
+    parameter real vfbcv = -1.0;         // V
+    parameter real elm = 5.0;            // of NQS alone
+    parameter real xpart = 0.0;
+    parameter real cgso = 0.0;           // F/m (default: derived, and so the next two)
+    parameter real cgdo = 0.0;
+    parameter real cgbo = 0.0;
+    parameter real cgsl = 0.0;           // F/m
+    parameter real cgdl = 0.0;
+    parameter real ckappa = 0.6;
+    parameter real cf = 0.0;             // F/m (default: derived)
+    parameter real cj = 5.0e-4;          // F/m^2
+    parameter real cjsw = 5.0e-10;       // F/m
+    parameter real cjswg = 5.0e-10;      // F/m (default: cjsw)
+    parameter real mj = 0.5;
+    parameter real mjsw = 0.33;
+    parameter real mjswg = 0.33;         // (default: mjsw)
+    parameter real pb = 1.0;             // V
+    parameter real pbsw = 1.0;
+    parameter real pbswg = 1.0;          // (default: pbsw)
+    parameter real tcj = 0.0;            // 1/K
+    parameter real tcjsw = 0.0;
+    parameter real tcjswg = 0.0;
+    parameter real tpb = 0.0;            // V/K
+    parameter real tpbsw = 0.0;
+    parameter real tpbswg = 0.0;
+
+    // Over the effective length, width and their product, in micrometers with binunit 1.
+    parameter real lcdsc = 0.0; parameter real wcdsc = 0.0; parameter real pcdsc = 0.0;
+    parameter real lcdscb = 0.0; parameter real wcdscb = 0.0; parameter real pcdscb = 0.0;
+    parameter real lcdscd = 0.0; parameter real wcdscd = 0.0; parameter real pcdscd = 0.0;
+    parameter real lcit = 0.0; parameter real wcit = 0.0; parameter real pcit = 0.0;
+    parameter real lnfactor = 0.0; parameter real wnfactor = 0.0; parameter real pnfactor = 0.0;
+    parameter real lxj = 0.0; parameter real wxj = 0.0; parameter real pxj = 0.0;
+    parameter real lvsat = 0.0; parameter real wvsat = 0.0; parameter real pvsat = 0.0;
+    parameter real la0 = 0.0; parameter real wa0 = 0.0; parameter real pa0 = 0.0;
+    parameter real lags = 0.0; parameter real wags = 0.0; parameter real pags = 0.0;
+    parameter real la1 = 0.0; parameter real wa1 = 0.0; parameter real pa1 = 0.0;
+    parameter real la2 = 0.0; parameter real wa2 = 0.0; parameter real pa2 = 0.0;
+    parameter real lat = 0.0; parameter real wat = 0.0; parameter real pat = 0.0;
+    parameter real lketa = 0.0; parameter real wketa = 0.0; parameter real pketa = 0.0;
+    parameter real lnsub = 0.0; parameter real wnsub = 0.0; parameter real pnsub = 0.0;
+    parameter real lnch = 0.0; parameter real wnch = 0.0; parameter real pnch = 0.0;
+    parameter real lngate = 0.0; parameter real wngate = 0.0; parameter real pngate = 0.0;
+    parameter real lgamma1 = 0.0; parameter real wgamma1 = 0.0; parameter real pgamma1 = 0.0;
+    parameter real lgamma2 = 0.0; parameter real wgamma2 = 0.0; parameter real pgamma2 = 0.0;
+    parameter real lvbx = 0.0; parameter real wvbx = 0.0; parameter real pvbx = 0.0;
+    parameter real lvbm = 0.0; parameter real wvbm = 0.0; parameter real pvbm = 0.0;
+    parameter real lxt = 0.0; parameter real wxt = 0.0; parameter real pxt = 0.0;
+    parameter real lk1 = 0.0; parameter real wk1 = 0.0; parameter real pk1 = 0.0;
+    parameter real lkt1 = 0.0; parameter real wkt1 = 0.0; parameter real pkt1 = 0.0;
+    parameter real lkt1l = 0.0; parameter real wkt1l = 0.0; parameter real pkt1l = 0.0;
+    parameter real lkt2 = 0.0; parameter real wkt2 = 0.0; parameter real pkt2 = 0.0;
+    parameter real lk2 = 0.0; parameter real wk2 = 0.0; parameter real pk2 = 0.0;
+    parameter real lk3 = 0.0; parameter real wk3 = 0.0; parameter real pk3 = 0.0;
+    parameter real lk3b = 0.0; parameter real wk3b = 0.0; parameter real pk3b = 0.0;
+    parameter real lnlx = 0.0; parameter real wnlx = 0.0; parameter real pnlx = 0.0;
+    parameter real lw0 = 0.0; parameter real ww0 = 0.0; parameter real pw0 = 0.0;
+    parameter real ldvt0 = 0.0; parameter real wdvt0 = 0.0; parameter real pdvt0 = 0.0;
+    parameter real ldvt1 = 0.0; parameter real wdvt1 = 0.0; parameter real pdvt1 = 0.0;
+    parameter real ldvt2 = 0.0; parameter real wdvt2 = 0.0; parameter real pdvt2 = 0.0;
+    parameter real ldvt0w = 0.0; parameter real wdvt0w = 0.0; parameter real pdvt0w = 0.0;
+    parameter real ldvt1w = 0.0; parameter real wdvt1w = 0.0; parameter real pdvt1w = 0.0;
+    parameter real ldvt2w = 0.0; parameter real wdvt2w = 0.0; parameter real pdvt2w = 0.0;
+    parameter real ldrout = 0.0; parameter real wdrout = 0.0; parameter real pdrout = 0.0;
+    parameter real ldsub = 0.0; parameter real wdsub = 0.0; parameter real pdsub = 0.0;
+    parameter real lvth0 = 0.0; parameter real wvth0 = 0.0; parameter real pvth0 = 0.0;
+    parameter real lua = 0.0; parameter real wua = 0.0; parameter real pua = 0.0;
+    parameter real lua1 = 0.0; parameter real wua1 = 0.0; parameter real pua1 = 0.0;
+    parameter real lub = 0.0; parameter real wub = 0.0; parameter real pub = 0.0;
+    parameter real lub1 = 0.0; parameter real wub1 = 0.0; parameter real pub1 = 0.0;
+    parameter real luc = 0.0; parameter real wuc = 0.0; parameter real puc = 0.0;
+    parameter real luc1 = 0.0; parameter real wuc1 = 0.0; parameter real puc1 = 0.0;
+    parameter real lu0 = 0.0; parameter real wu0 = 0.0; parameter real pu0 = 0.0;
+    parameter real lute = 0.0; parameter real wute = 0.0; parameter real pute = 0.0;
+    parameter real lvoff = 0.0; parameter real wvoff = 0.0; parameter real pvoff = 0.0;
+    parameter real ldelta = 0.0; parameter real wdelta = 0.0; parameter real pdelta = 0.0;
+    parameter real lrdsw = 0.0; parameter real wrdsw = 0.0; parameter real prdsw = 0.0;
+    parameter real lprwg = 0.0; parameter real wprwg = 0.0; parameter real pprwg = 0.0;
+    parameter real lprwb = 0.0; parameter real wprwb = 0.0; parameter real pprwb = 0.0;
+    parameter real lprt = 0.0; parameter real wprt = 0.0; parameter real pprt = 0.0;
+    parameter real leta0 = 0.0; parameter real weta0 = 0.0; parameter real peta0 = 0.0;
+    parameter real letab = 0.0; parameter real wetab = 0.0; parameter real petab = 0.0;
+    parameter real lpclm = 0.0; parameter real wpclm = 0.0; parameter real ppclm = 0.0;
+    parameter real lpdiblc1 = 0.0; parameter real wpdiblc1 = 0.0; parameter real ppdiblc1 = 0.0;
+    parameter real lpdiblc2 = 0.0; parameter real wpdiblc2 = 0.0; parameter real ppdiblc2 = 0.0;
+    parameter real lpdiblcb = 0.0; parameter real wpdiblcb = 0.0; parameter real ppdiblcb = 0.0;
+    parameter real lpscbe1 = 0.0; parameter real wpscbe1 = 0.0; parameter real ppscbe1 = 0.0;
+    parameter real lpscbe2 = 0.0; parameter real wpscbe2 = 0.0; parameter real ppscbe2 = 0.0;
+    parameter real lpvag = 0.0; parameter real wpvag = 0.0; parameter real ppvag = 0.0;
+    parameter real lwr = 0.0; parameter real wwr = 0.0; parameter real pwr = 0.0;
+    parameter real ldwg = 0.0; parameter real wdwg = 0.0; parameter real pdwg = 0.0;
+    parameter real ldwb = 0.0; parameter real wdwb = 0.0; parameter real pdwb = 0.0;
+    parameter real lb0 = 0.0; parameter real wb0 = 0.0; parameter real pb0 = 0.0;
+    parameter real lb1 = 0.0; parameter real wb1 = 0.0; parameter real pb1 = 0.0;
+    parameter real lalpha0 = 0.0; parameter real walpha0 = 0.0; parameter real palpha0 = 0.0;
+    parameter real lalpha1 = 0.0; parameter real walpha1 = 0.0; parameter real palpha1 = 0.0;
+    parameter real lbeta0 = 0.0; parameter real wbeta0 = 0.0; parameter real pbeta0 = 0.0;
+    parameter real lvfb = 0.0; parameter real wvfb = 0.0; parameter real pvfb = 0.0;
+    parameter real lelm = 0.0; parameter real welm = 0.0; parameter real pelm = 0.0;
+    parameter real lcgsl = 0.0; parameter real wcgsl = 0.0; parameter real pcgsl = 0.0;
+    parameter real lcgdl = 0.0; parameter real wcgdl = 0.0; parameter real pcgdl = 0.0;
+    parameter real lckappa = 0.0; parameter real wckappa = 0.0; parameter real pckappa = 0.0;
+    parameter real lcf = 0.0; parameter real wcf = 0.0; parameter real pcf = 0.0;
+    parameter real lclc = 0.0; parameter real wclc = 0.0; parameter real pclc = 0.0;
+    parameter real lcle = 0.0; parameter real wcle = 0.0; parameter real pcle = 0.0;
+    parameter real lvfbcv = 0.0; parameter real wvfbcv = 0.0; parameter real pvfbcv = 0.0;
+    parameter real lacde = 0.0; parameter real wacde = 0.0; parameter real pacde = 0.0;
+    parameter real lmoin = 0.0; parameter real wmoin = 0.0; parameter real pmoin = 0.0;
+    parameter real lnoff = 0.0; parameter real wnoff = 0.0; parameter real pnoff = 0.0;
+    parameter real lvoffcv = 0.0; parameter real wvoffcv = 0.0; parameter real pvoffcv = 0.0;
 
     // ---- instance parameters ---------------------------------------------
     parameter real l  = 5.0e-6 from (0:inf);
@@ -169,16 +286,28 @@ module bsim3(d, g, s, b);
     // bias-independent prep (b3temp.c)
     real tk, tnomk, tratio, vtnom, vt, eg0, eg, ni, cox, factor1, vt0, vcrit;
     real jst, jswt, jtmp;
-    real dl, dwx, leff, weff, uax, ubx, ucx, uc1x, u0x, u0temp, vsattemp, rds0;
+    real dl, dwx, leff, weff, uax, ubx, ucx, u0x, u0temp, vsattemp, rds0;
     real npeakx, ngatex, phi, sqrtphi, phis3, xdep0, litl, vbi, cdep0;
     real k1x, k2x, vbxx, vbmx, g1, g2, vbsc, vfbx, vth0x, vth0i, vfbi;
     real toxmx, k1ox, k2ox, dsubx, lt0, theta0vb0, thetarout;
-    real nvtmj, isats, isatd, vjsm, vjdm, isevjsm, isevjdm, gdrain, gsource, gminx;
+    real nvtmj, isats, isatd, vjsm, vjdm, isevjsm, isevjdm, ijthx, gdrain, gsource, gminx;
+    // a parameter at its length and width
+    real inv_l, inv_w, inv_lw, cdsc_at, cdscb_at, cdscd_at, cit_at, nfactor_at, xj_at, vsat_at,
+    a0_at, ags_at, a1_at, a2_at, at_at, keta_at, nsub_at, nch_at, ngate_at, gamma1_at, gamma2_at,
+    vbx_at, vbm_at, xt_at, k1_at, kt1_at, kt1l_at, kt2_at, k2_at, k3_at, k3b_at, nlx_at, w0_at,
+    dvt0_at, dvt1_at, dvt2_at, dvt0w_at, dvt1w_at, dvt2w_at, drout_at, dsub_at, vth0_at, ua_at,
+    ua1_at, ub_at, ub1_at, uc_at, uc1_at, u0_at, ute_at, voff_at, delta_at, rdsw_at, prwg_at,
+    prwb_at, prt_at, eta0_at, etab_at, pclm_at, pdiblc1_at, pdiblc2_at, pdiblcb_at, pscbe1_at,
+    pscbe2_at, pvag_at, wr_at, dwg_at, dwb_at, b0_at, b1_at, alpha0_at, alpha1_at, beta0_at, vfb_at,
+    cgsl_at, cgdl_at, ckappa_at, cf_at, clc_at, cle_at, vfbcv_at, acde_at, moin_at, noff_at,
+    voffcv_at;
+    real capmodx, clcx, cgsox, cgdox, cgbox, cfx, ldeb, acdex, abulkcvf, warmer, phib, phibsw, phibswg, mjswgx;
+    real cjx, cjswx, cjswgx, czbd, czbdsw, czbdswg, czbs, czbssw, czbsswg;
     // bias-dependent (b3ld.c)
     real vgs, vgd, vds, vbs, vbd, mode, vdsx, vgsx, vbsx;
     real vbseff, phis, sqrtphis, xdep, lt1, ltw, theta0, deltvth, dvthw;
     real tempratio, diblsft, vth, n, vgs_eff, vgst, vgsteff, expvgst;
-    real weffp, rds, abulk0, abulk, denomi, ueff, esat, esatl, lambda;
+    real weffp, rds, abulk0, abulk, denomi, ueff, esat, esatl, lambda, a1x, a2x;
     real wvcox, wvcoxrds, vgst2vtm, vdsat, vdseff, diffvds;
     real vasat, vaclm, vadibl, va, vascbe;
     real betax, fgche1, fgche2, gche, idl, idsa, id, isubst;
@@ -188,6 +317,8 @@ module bsim3(d, g, s, b);
     // noise
     real gsum, sid, fln, qinv, noian, noibn, noicn;
     real lnoi, delclm, n0, nl, ssi, swi;
+    // charges
+    real qgate, qbulk, qdrn, qsrc, qgdo, qgso, qgb, coxwl, vbseffcv, vfbq, vthq, vgstq, vfbeff, qac0, qsub0, arg1, alphaz;
     real leffcv, weffcv, abulkcv, vgstcv, vgdp, vfbzb, tcen, coxcv, vdsatcv, vdscv;
 
     // Junction diode current, b3ld.c lines 427-481: raw exponential with
@@ -206,6 +337,36 @@ module bsim3(d, g, s, b);
                 u = min(v / nvtmx, 80.0);
                 jcur = isat * (exp(u) * (1.0 + (v / nvtmx - u)) - 1.0) + gminy * v;
             end
+        end
+    endfunction
+
+    // Charge of a junction's part of capacitance c at 0 V: its power law in reverse, two terms of its series forward.
+    analog function real junction;
+        input v, c, phix, grading;
+        real v, c, phix, grading;
+        real arg;
+        begin
+            if (c <= 0.0) junction = 0.0;
+            else if (v < 0.0) begin
+                arg = 1.0 - v / phix;
+                junction = phix * c * (1.0 - arg * exp(-grading * ln(arg))) / (1.0 - grading);
+            end else junction = v * c * (1.0 + 0.5 * v * grading / phix);
+        end
+    endfunction
+
+    // Charge of the gate over one end: a plate c, and cl of a lightly doped end that empties under a negative gate.
+    analog function real overlap;
+        input v, c, cl, kappa, model;
+        real v, c, cl, kappa, model;
+        real u;
+        begin
+            u = v + 0.02;
+            u = 0.5 * (u - sqrt(u * u + 0.08));
+            if (model == 0.0) overlap = c * v;
+            else if (model == 1.0) begin
+                if (v < 0.0) overlap = c * v - 0.5 * cl * kappa * (sqrt(1.0 - 4.0 * v / kappa) - 1.0);
+                else overlap = (c + cl) * v;
+            end else overlap = (c + cl) * v - cl * (u + 0.5 * kappa * (sqrt(1.0 - 4.0 * u / kappa) - 1.0));
         end
     endfunction
 
@@ -253,59 +414,140 @@ module bsim3(d, g, s, b);
         if (leff < 1.0e-9) leff = 1.0e-9;
         if (weff < 1.0e-9) weff = 1.0e-9;
 
+        if (binunit == 1) begin
+            inv_l = 1.0e-6 / leff;
+            inv_w = 1.0e-6 / weff;
+            inv_lw = 1.0e-12 / (leff * weff);
+        end else begin
+            inv_l = 1.0 / leff;
+            inv_w = 1.0 / weff;
+            inv_lw = 1.0 / (leff * weff);
+        end
+        cdsc_at = cdsc + lcdsc * inv_l + wcdsc * inv_w + pcdsc * inv_lw;
+        cdscb_at = cdscb + lcdscb * inv_l + wcdscb * inv_w + pcdscb * inv_lw;
+        cdscd_at = cdscd + lcdscd * inv_l + wcdscd * inv_w + pcdscd * inv_lw;
+        cit_at = cit + lcit * inv_l + wcit * inv_w + pcit * inv_lw;
+        nfactor_at = nfactor + lnfactor * inv_l + wnfactor * inv_w + pnfactor * inv_lw;
+        xj_at = xj + lxj * inv_l + wxj * inv_w + pxj * inv_lw;
+        vsat_at = vsat + lvsat * inv_l + wvsat * inv_w + pvsat * inv_lw;
+        a0_at = a0 + la0 * inv_l + wa0 * inv_w + pa0 * inv_lw;
+        ags_at = ags + lags * inv_l + wags * inv_w + pags * inv_lw;
+        a1_at = a1 + la1 * inv_l + wa1 * inv_w + pa1 * inv_lw;
+        a2_at = a2 + la2 * inv_l + wa2 * inv_w + pa2 * inv_lw;
+        at_at = at + lat * inv_l + wat * inv_w + pat * inv_lw;
+        keta_at = keta + lketa * inv_l + wketa * inv_w + pketa * inv_lw;
+        nsub_at = nsub + lnsub * inv_l + wnsub * inv_w + pnsub * inv_lw;
+        nch_at = ((nch > 1.0e20) ? nch * 1.0e-6 : nch) + lnch * inv_l + wnch * inv_w + pnch * inv_lw;
+        ngate_at = ((ngate > 1.000001e24) ? ngate * 1.0e-6 : ngate) + lngate * inv_l + wngate * inv_w + pngate * inv_lw;
+        gamma1_at = gamma1 + lgamma1 * inv_l + wgamma1 * inv_w + pgamma1 * inv_lw;
+        gamma2_at = gamma2 + lgamma2 * inv_l + wgamma2 * inv_w + pgamma2 * inv_lw;
+        vbx_at = vbx + lvbx * inv_l + wvbx * inv_w + pvbx * inv_lw;
+        vbm_at = vbm + lvbm * inv_l + wvbm * inv_w + pvbm * inv_lw;
+        xt_at = xt + lxt * inv_l + wxt * inv_w + pxt * inv_lw;
+        k1_at = k1 + lk1 * inv_l + wk1 * inv_w + pk1 * inv_lw;
+        kt1_at = kt1 + lkt1 * inv_l + wkt1 * inv_w + pkt1 * inv_lw;
+        kt1l_at = kt1l + lkt1l * inv_l + wkt1l * inv_w + pkt1l * inv_lw;
+        kt2_at = kt2 + lkt2 * inv_l + wkt2 * inv_w + pkt2 * inv_lw;
+        k2_at = k2 + lk2 * inv_l + wk2 * inv_w + pk2 * inv_lw;
+        k3_at = k3 + lk3 * inv_l + wk3 * inv_w + pk3 * inv_lw;
+        k3b_at = k3b + lk3b * inv_l + wk3b * inv_w + pk3b * inv_lw;
+        nlx_at = nlx + lnlx * inv_l + wnlx * inv_w + pnlx * inv_lw;
+        w0_at = w0 + lw0 * inv_l + ww0 * inv_w + pw0 * inv_lw;
+        dvt0_at = dvt0 + ldvt0 * inv_l + wdvt0 * inv_w + pdvt0 * inv_lw;
+        dvt1_at = dvt1 + ldvt1 * inv_l + wdvt1 * inv_w + pdvt1 * inv_lw;
+        dvt2_at = dvt2 + ldvt2 * inv_l + wdvt2 * inv_w + pdvt2 * inv_lw;
+        dvt0w_at = dvt0w + ldvt0w * inv_l + wdvt0w * inv_w + pdvt0w * inv_lw;
+        dvt1w_at = dvt1w + ldvt1w * inv_l + wdvt1w * inv_w + pdvt1w * inv_lw;
+        dvt2w_at = dvt2w + ldvt2w * inv_l + wdvt2w * inv_w + pdvt2w * inv_lw;
+        drout_at = drout + ldrout * inv_l + wdrout * inv_w + pdrout * inv_lw;
+        dsub_at = ($param_given(dsub) ? dsub : drout) + ldsub * inv_l + wdsub * inv_w + pdsub * inv_lw;
+        vth0_at = vth0 + lvth0 * inv_l + wvth0 * inv_w + pvth0 * inv_lw;
+        ua_at = ua + lua * inv_l + wua * inv_w + pua * inv_lw;
+        ua1_at = ua1 + lua1 * inv_l + wua1 * inv_w + pua1 * inv_lw;
+        ub_at = ub + lub * inv_l + wub * inv_w + pub * inv_lw;
+        ub1_at = ub1 + lub1 * inv_l + wub1 * inv_w + pub1 * inv_lw;
+        uc_at = ($param_given(uc) ? uc : ((mobmod == 3) ? -0.0465 : -0.0465e-9)) + luc * inv_l + wuc * inv_w + puc * inv_lw;
+        uc1_at = ($param_given(uc1) ? uc1 : ((mobmod == 3) ? -0.056 : -0.056e-9)) + luc1 * inv_l + wuc1 * inv_w + puc1 * inv_lw;
+        u0_at = ($param_given(u0) ? u0 : ((type > 0.0) ? 0.067 : 0.025)) + lu0 * inv_l + wu0 * inv_w + pu0 * inv_lw;
+        ute_at = ute + lute * inv_l + wute * inv_w + pute * inv_lw;
+        voff_at = voff + lvoff * inv_l + wvoff * inv_w + pvoff * inv_lw;
+        delta_at = delta + ldelta * inv_l + wdelta * inv_w + pdelta * inv_lw;
+        rdsw_at = rdsw + lrdsw * inv_l + wrdsw * inv_w + prdsw * inv_lw;
+        prwg_at = prwg + lprwg * inv_l + wprwg * inv_w + pprwg * inv_lw;
+        prwb_at = prwb + lprwb * inv_l + wprwb * inv_w + pprwb * inv_lw;
+        prt_at = prt + lprt * inv_l + wprt * inv_w + pprt * inv_lw;
+        eta0_at = eta0 + leta0 * inv_l + weta0 * inv_w + peta0 * inv_lw;
+        etab_at = etab + letab * inv_l + wetab * inv_w + petab * inv_lw;
+        pclm_at = pclm + lpclm * inv_l + wpclm * inv_w + ppclm * inv_lw;
+        pdiblc1_at = pdiblc1 + lpdiblc1 * inv_l + wpdiblc1 * inv_w + ppdiblc1 * inv_lw;
+        pdiblc2_at = pdiblc2 + lpdiblc2 * inv_l + wpdiblc2 * inv_w + ppdiblc2 * inv_lw;
+        pdiblcb_at = pdiblcb + lpdiblcb * inv_l + wpdiblcb * inv_w + ppdiblcb * inv_lw;
+        pscbe1_at = pscbe1 + lpscbe1 * inv_l + wpscbe1 * inv_w + ppscbe1 * inv_lw;
+        pscbe2_at = pscbe2 + lpscbe2 * inv_l + wpscbe2 * inv_w + ppscbe2 * inv_lw;
+        pvag_at = pvag + lpvag * inv_l + wpvag * inv_w + ppvag * inv_lw;
+        wr_at = wr + lwr * inv_l + wwr * inv_w + pwr * inv_lw;
+        dwg_at = dwg + ldwg * inv_l + wdwg * inv_w + pdwg * inv_lw;
+        dwb_at = dwb + ldwb * inv_l + wdwb * inv_w + pdwb * inv_lw;
+        b0_at = b0 + lb0 * inv_l + wb0 * inv_w + pb0 * inv_lw;
+        b1_at = b1 + lb1 * inv_l + wb1 * inv_w + pb1 * inv_lw;
+        alpha0_at = alpha0 + lalpha0 * inv_l + walpha0 * inv_w + palpha0 * inv_lw;
+        alpha1_at = alpha1 + lalpha1 * inv_l + walpha1 * inv_w + palpha1 * inv_lw;
+        beta0_at = beta0 + lbeta0 * inv_l + wbeta0 * inv_w + pbeta0 * inv_lw;
+        vfb_at = vfb + lvfb * inv_l + wvfb * inv_w + pvfb * inv_lw;
+        cgsl_at = cgsl + lcgsl * inv_l + wcgsl * inv_w + pcgsl * inv_lw;
+        cgdl_at = cgdl + lcgdl * inv_l + wcgdl * inv_w + pcgdl * inv_lw;
+        ckappa_at = ckappa + lckappa * inv_l + wckappa * inv_w + pckappa * inv_lw;
+        cf_at = ($param_given(cf) ? cf : 2.0 * 3.453133e-11 / 3.14159265358979 * ln(1.0 + 0.4e-6 / tox)) + lcf * inv_l + wcf * inv_w + pcf * inv_lw;
+        clc_at = clc + lclc * inv_l + wclc * inv_w + pclc * inv_lw;
+        cle_at = cle + lcle * inv_l + wcle * inv_w + pcle * inv_lw;
+        vfbcv_at = vfbcv + lvfbcv * inv_l + wvfbcv * inv_w + pvfbcv * inv_lw;
+        acde_at = acde + lacde * inv_l + wacde * inv_w + pacde * inv_lw;
+        moin_at = moin + lmoin * inv_l + wmoin * inv_w + pmoin * inv_lw;
+        noff_at = noff + lnoff * inv_l + wnoff * inv_w + pnoff * inv_lw;
+        voffcv_at = voffcv + lvoffcv * inv_l + wvoffcv * inv_w + pvoffcv * inv_lw;
+
         // ============ parameter defaulting (b3temp.c) =====================
         // ---- mobility / velocity temperature
-        uax = ua + ua1 * (tratio - 1.0);
-        ubx = ub + ub1 * (tratio - 1.0);
-        if ($param_given(uc)) ucx = uc;
-        else if (mobmod == 3) ucx = -0.0465;
-        else ucx = -0.0465e-9;
-        if ($param_given(uc1)) uc1x = uc1;
-        else if (mobmod == 3) uc1x = -0.056;
-        else uc1x = -0.056e-9;
-        ucx = ucx + uc1x * (tratio - 1.0);
-        if ($param_given(u0)) u0x = u0;
-        else if (type > 0.0) u0x = 0.067;
-        else u0x = 0.025;
+        uax = ua_at + ua1_at * (tratio - 1.0);
+        ubx = ub_at + ub1_at * (tratio - 1.0);
+        ucx = uc_at + uc1_at * (tratio - 1.0);
+        u0x = u0_at;
         if (u0x > 1.0) u0x = u0x / 1.0e4;      // cm^2/Vs card value
-        u0temp = u0x * pow(tratio, ute) * mulu0;
-        vsattemp = vsat - at * (tratio - 1.0);
-        rds0 = (rdsw + prt * (tratio - 1.0)) / pow(weff * 1.0e6, wr);
+        u0temp = u0x * pow(tratio, ute_at) * mulu0;
+        vsattemp = vsat_at - at_at * (tratio - 1.0);
+        rds0 = (rdsw_at + prt_at * (tratio - 1.0)) / pow(weff * 1.0e6, wr_at);
 
         // ---- doping-derived quantities
-        if ($param_given(nch)) begin
-            npeakx = nch;
-            if (npeakx > 1.0e20) npeakx = npeakx * 1.0e-6;   // m^-3 card
-        end else if ($param_given(gamma1)) begin
-            t0 = gamma1 * cox;
+        npeakx = nch_at;
+        if (!$param_given(nch) && $param_given(gamma1)) begin
+            t0 = gamma1_at * cox;
             npeakx = 3.021e22 * t0 * t0;
-        end else npeakx = 1.7e17;
-        ngatex = ngate;
-        if (ngatex > 1.000001e24) ngatex = ngatex * 1.0e-6;
+        end
+        ngatex = ngate_at;
 
         phi = 2.0 * vtnom * ln(npeakx / ni);
         sqrtphi = sqrt(phi);
         phis3 = sqrtphi * phi;
         xdep0 = sqrt(2.0 * 1.03594e-10 / (1.60219e-19 * npeakx * 1.0e6)) * sqrtphi;
-        litl = sqrt(3.0 * xj * tox);
+        litl = sqrt(3.0 * xj_at * tox);
         vbi = vtnom * ln(1.0e20 * npeakx / (ni * ni));
         cdep0 = sqrt(1.60219e-19 * 1.03594e-10 * npeakx * 1.0e6 / 2.0 / phi);
 
         // k1/k2: given wins (missing one defaults); else derived from the
         // gamma1/gamma2/vbx/vbm ladder, b3temp.c:652-706.
-        vbmx = vbm;
+        vbmx = vbm_at;
         if ($param_given(k1) || $param_given(k2)) begin
-            if ($param_given(k1)) k1x = k1; else k1x = 0.53;
-            if ($param_given(k2)) k2x = k2; else k2x = -0.0186;
+            if ($param_given(k1)) k1x = k1_at; else k1x = 0.53;
+            if ($param_given(k2)) k2x = k2_at; else k2x = -0.0186;
         end else begin
-            if ($param_given(vbx)) vbxx = vbx;
-            else vbxx = phi - 7.7348e-4 * npeakx * xt * xt;
+            if ($param_given(vbx)) vbxx = vbx_at;
+            else vbxx = phi - 7.7348e-4 * npeakx * xt_at * xt_at;
             if (vbxx > 0.0) vbxx = -vbxx;
             if (vbmx > 0.0) vbmx = -vbmx;
-            if ($param_given(gamma1)) g1 = gamma1;
+            if ($param_given(gamma1)) g1 = gamma1_at;
             else g1 = 5.753e-12 * sqrt(npeakx) / cox;
-            if ($param_given(gamma2)) g2 = gamma2;
-            else g2 = 5.753e-12 * sqrt(nsub) / cox;
+            if ($param_given(gamma2)) g2 = gamma2_at;
+            else g2 = 5.753e-12 * sqrt(nsub_at) / cox;
             t0 = g1 - g2;
             t1 = sqrt(phi - vbxx) - sqrtphi;
             t2 = sqrt(phi * (phi - vbmx)) - phi;
@@ -322,11 +564,11 @@ module bsim3(d, g, s, b);
         if (vbsc > vbmx) vbsc = vbmx;
 
         // vfb/vth0 mutual defaults (signed vth0; type folds to NMOS frame)
-        if ($param_given(vfb)) vfbx = vfb;
+        if ($param_given(vfb)) vfbx = vfb_at;
         else if ($param_given(vth0))
-            vfbx = type * vth0 - phi - k1x * sqrtphi;
+            vfbx = type * vth0_at - phi - k1x * sqrtphi;
         else vfbx = -1.0;
-        if ($param_given(vth0)) vth0x = vth0;
+        if ($param_given(vth0)) vth0x = vth0_at;
         else vth0x = type * (vfbx + phi + k1x * sqrtphi);
         vth0i = vth0x + delvto;
         vfbi = vfbx + type * delvto;
@@ -335,12 +577,12 @@ module bsim3(d, g, s, b);
         k1ox = k1x * tox / toxmx;
         k2ox = k2x * tox / toxmx;
 
-        if ($param_given(dsub)) dsubx = dsub; else dsubx = drout;
+        dsubx = dsub_at;
         lt0 = factor1 * sqrt(xdep0);
         t0 = exp(-0.5 * dsubx * leff / lt0);
         theta0vb0 = t0 + 2.0 * t0 * t0;
-        t0 = exp(-0.5 * drout * leff / lt0);
-        thetarout = pdiblc1 * (t0 + 2.0 * t0 * t0) + pdiblc2;
+        t0 = exp(-0.5 * drout_at * leff / lt0);
+        thetarout = pdiblc1_at * (t0 + 2.0 * t0 * t0) + pdiblc2_at;
 
         // ============ junction sizing (b3temp.c) ==========================
         nvtmj = vt * nj;
@@ -358,6 +600,75 @@ module bsim3(d, g, s, b);
             vjdm = nvtmj * ln(ijth / isatd + 1.0);
             isevjdm = isatd * exp(vjdm / nvtmj);
         end
+        ijthx = ijth;
+        if (version < 3.15) begin // b3v1ld.c: a straight line from 0.5 V on
+            ijthx = 1.0;
+            vjsm = 0.5;
+            vjdm = 0.5;
+            isevjsm = isats * exp(0.5 / nvtmj);
+            isevjdm = isatd * exp(0.5 / nvtmj);
+        end
+
+        // ============ charges at this size and temperature (b3temp.c, b3set.c)
+        t0 = pow(l, lln);
+        t1 = pow(w, lwn);
+        leffcv = l + xl - 2.0 * (($param_given(dlc) ? dlc : lint)
+               + ($param_given(llc) ? llc : ll) / t0
+               + ($param_given(lwc) ? lwc : lw) / t1
+               + ($param_given(lwlc) ? lwlc : lwl) / (t0 * t1));
+        t2 = pow(l, wln);
+        t3 = pow(w, wwn);
+        t4 = $param_given(dwc) ? dwc : wint;
+        weffcv = w + xw - 2.0 * (t4
+               + ($param_given(wlc) ? wlc : wl) / t2
+               + ($param_given(wwc) ? wwc : ww) / t3
+               + ($param_given(wwlc) ? wwlc : wwl) / (t2 * t3));
+        if (leffcv < 1.0e-9) leffcv = 1.0e-9;
+        if (weffcv < 1.0e-9) weffcv = 1.0e-9;
+        coxwl = cox * weffcv * leffcv;
+        capmodx = ($param_given(capmod) || (version >= 3.15)) ? capmod : 2;
+        abulkcvf = 1.0 + pow(clc_at / ((version < 3.15) ? leff : leffcv), cle_at);
+        t0 = ($param_given(dlc) && (dlc > 0.0)) ? dlc * cox : -1.0;
+        t1 = 0.6 * xj * cox;
+        cgsox = $param_given(cgso) ? cgso : ((t0 > 0.0) ? t0 - cgsl : t1);
+        cgdox = $param_given(cgdo) ? cgdo : ((t0 > 0.0) ? t0 - cgdl : t1);
+        cgbox = $param_given(cgbo) ? cgbo : 2.0 * t4 * cox;
+        if (paramchk == 1) begin // b3check.c
+            cgsox = max(cgsox, 0.0);
+            cgdox = max(cgdox, 0.0);
+            cgbox = max(cgbox, 0.0);
+        end
+        cgsox = (cgsox + cf_at) * weffcv;
+        cgdox = (cgdox + cf_at) * weffcv;
+        cgbox = cgbox * leffcv;
+        ldeb = sqrt(1.03594e-10 * vtnom / (1.60219e-19 * npeakx * 1.0e6)) / 3.0;
+        acdex = acde_at * pow(npeakx / 2.0e16, -0.25);
+        // The flat band at no bias, which the thicker charge and, from 3.2 on, the others start from.
+        t0 = -0.5 * dvt1w_at * weff * leff / lt0;
+        t1 = (t0 > -34.0) ? exp(t0) : 1.713908431e-15;
+        t0 = -0.5 * dvt1_at * leff / lt0;
+        t2 = (t0 > -34.0) ? exp(t0) : 1.713908431e-15;
+        vfbzb = type * vth0i - (vbi - phi) * (dvt0w_at * t1 * (1.0 + 2.0 * t1)
+              + dvt0_at * t2 * (1.0 + 2.0 * t2))
+              + k3_at * tox * phi / (weff + w0_at)
+              + k1ox * (sqrt(1.0 + nlx_at / leff) - 1.0) * sqrtphi
+              + (kt1_at + kt1l_at / leff) * (tratio - 1.0) - phi - k1x * sqrtphi;
+        // Junctions: the edge along the gate apart from the field's.
+        warmer = tk - tnomk;
+        cjx = cj * max(1.0 + tcj * warmer, 0.0);
+        cjswx = cjsw * max(1.0 + tcjsw * warmer, 0.0);
+        cjswgx = ($param_given(cjswg) ? cjswg : cjsw) * max(1.0 + tcjswg * warmer, 0.0);
+        t0 = max(pbsw, 0.1);
+        phib = max(max(pb, 0.1) - tpb * warmer, 0.01);
+        phibsw = max(t0 - tpbsw * warmer, 0.01);
+        phibswg = max(($param_given(pbswg) ? max(pbswg, 0.1) : t0) - tpbswg * warmer, 0.01);
+        mjswgx = $param_given(mjswg) ? mjswg : mjsw;
+        czbd = cjx * ad;
+        czbs = cjx * as;
+        czbdsw = cjswx * max(pd - weff, 0.0);
+        czbssw = cjswx * max(ps - weff, 0.0);
+        czbdswg = cjswgx * min(pd, weff);
+        czbsswg = cjswgx * min(ps, weff);
 
         // ============ series resistance ===================================
         if ((rsh > 0.0) && (nrd > 0.0)) gdrain = m / (rsh * nrd);
@@ -384,8 +695,8 @@ module bsim3(d, g, s, b);
 
         // ============ bulk junctions (b3ld.c) =============================
         gminx = $simparam("gmin", 1.0e-12);
-        ibs = jcur(vbs, isats, nvtmj, vjsm, isevjsm, ijth, gminx);
-        ibd = jcur(vbd, isatd, nvtmj, vjdm, isevjdm, ijth, gminx);
+        ibs = jcur(vbs, isats, nvtmj, vjsm, isevjsm, ijthx, gminx);
+        ibd = jcur(vbd, isatd, nvtmj, vjdm, isevjdm, ijthx, gminx);
 
         // ============ mode swap ===========================================
         if (vds >= 0.0) begin
@@ -420,45 +731,45 @@ module bsim3(d, g, s, b);
         // ---- Vth
         t3 = sqrt(xdep);
 
-        t0 = dvt2 * vbseff;
+        t0 = dvt2_at * vbseff;
         if (t0 >= -0.5) t1 = 1.0 + t0;
         else t1 = (1.0 + 3.0 * t0) / (3.0 + 8.0 * t0);
         lt1 = factor1 * t3 * t1;
 
-        t0 = dvt2w * vbseff;
+        t0 = dvt2w_at * vbseff;
         if (t0 >= -0.5) t1 = 1.0 + t0;
         else t1 = (1.0 + 3.0 * t0) / (3.0 + 8.0 * t0);
         ltw = factor1 * t3 * t1;
 
-        t0 = -0.5 * dvt1 * leff / lt1;
+        t0 = -0.5 * dvt1_at * leff / lt1;
         if (t0 > -34.0) t1 = exp(t0);
         else t1 = 1.713908431e-15;
         theta0 = t1 * (1.0 + 2.0 * t1);
-        deltvth = dvt0 * theta0 * (vbi - phi);
+        deltvth = dvt0_at * theta0 * (vbi - phi);
 
-        t0 = -0.5 * dvt1w * weff * leff / ltw;
+        t0 = -0.5 * dvt1w_at * weff * leff / ltw;
         if (t0 > -34.0) t1 = exp(t0);
         else t1 = 1.713908431e-15;
-        dvthw = dvt0w * t1 * (1.0 + 2.0 * t1) * (vbi - phi);
+        dvthw = dvt0w_at * t1 * (1.0 + 2.0 * t1) * (vbi - phi);
 
         tempratio = tk / tnomk - 1.0;
-        t0 = sqrt(1.0 + nlx / leff);
+        t0 = sqrt(1.0 + nlx_at / leff);
         t5 = k1ox * (t0 - 1.0) * sqrtphi
-           + (kt1 + kt1l / leff + kt2 * vbseff) * tempratio;
-        tmp2 = tox * phi / (weff + w0);
+           + (kt1_at + kt1l_at / leff + kt2_at * vbseff) * tempratio;
+        tmp2 = tox * phi / (weff + w0_at);
 
-        t3 = eta0 + etab * vbseff;
+        t3 = eta0_at + etab_at * vbseff;
         if (t3 < 1.0e-4) t3 = (2.0e-4 - t3) / (3.0 - 2.0e4 * t3);
         diblsft = t3 * theta0vb0 * vdsx;
 
         vth = type * vth0i - k1x * sqrtphi + k1ox * sqrtphis
             - k2ox * vbseff - deltvth - dvthw
-            + (k3 + k3b * vbseff) * tmp2 + t5 - diblsft;
+            + (k3_at + k3b_at * vbseff) * tmp2 + t5 - diblsft;
 
         // ---- n (subthreshold swing)
-        tmp2 = nfactor * 1.03594e-10 / xdep;
-        tmp3 = cdsc + cdscb * vbseff + cdscd * vdsx;
-        tmp4 = (tmp2 + tmp3 * theta0 + cit) / cox;
+        tmp2 = nfactor_at * 1.03594e-10 / xdep;
+        tmp3 = cdsc_at + cdscb_at * vbseff + cdscd_at * vdsx;
+        tmp4 = (tmp2 + tmp3 * theta0 + cit_at) / cox;
         if (tmp4 >= -0.5) n = 1.0 + tmp4;
         else n = (1.0 + 3.0 * tmp4) / (3.0 + 8.0 * tmp4);
 
@@ -477,10 +788,10 @@ module bsim3(d, g, s, b);
 
         t10 = 2.0 * n * vt;
         t11 = vgst / t10;                       // VgstNVt
-        t9 = (2.0 * voff - vgst) / t10;         // ExpArg
+        t9 = (2.0 * voff_at - vgst) / t10;         // ExpArg
         if (t11 > 34.0) vgsteff = vgst;
         else if (t9 > 34.0) begin
-            t0 = (vgst - voff) / (n * vt);
+            t0 = (vgst - voff_at) / (n * vt);
             expvgst = exp(t0);
             vgsteff = vt * cdep0 / cox * expvgst;
         end else begin
@@ -492,31 +803,31 @@ module bsim3(d, g, s, b);
 
         // ---- Weff', Rds, Abulk
         t9 = sqrtphis - sqrtphi;
-        weffp = weff - 2.0 * (dwg * vgsteff + dwb * t9);
+        weffp = weff - 2.0 * (dwg_at * vgsteff + dwb_at * t9);
         if (weffp < 2.0e-8)
             weffp = 2.0e-8 * (4.0e-8 - weffp) / (6.0e-8 - 2.0 * weffp);
 
-        t0 = prwg * vgsteff + prwb * t9;
+        t0 = prwg_at * vgsteff + prwb_at * t9;
         if (t0 >= -0.9) rds = rds0 * (1.0 + t0);
         else rds = rds0 * (0.8 + t0) / (17.0 + 20.0 * t0);
 
         t1 = 0.5 * k1ox / sqrtphis;
-        t9 = sqrt(xj * xdep);
+        t9 = sqrt(xj_at * xdep);
         tmp1 = leff + 2.0 * t9;
         t5 = leff / tmp1;
-        tmp2 = a0 * t5;
-        tmp3 = weff + b1;
-        tmp4 = b0 / tmp3;
+        tmp2 = a0_at * t5;
+        tmp3 = weff + b1_at;
+        tmp4 = b0_at / tmp3;
         t2 = tmp2 + tmp4;
         t6 = t5 * t5;
         t7 = t5 * t6;
         abulk0 = 1.0 + t1 * t2;
-        t8 = ags * a0 * t7;
+        t8 = ags_at * a0_at * t7;
         abulk = abulk0 - t1 * t8 * vgsteff;
         if (abulk0 < 0.1) abulk0 = (0.2 - abulk0) / (3.0 - 20.0 * abulk0);
         if (abulk < 0.1) abulk = (0.2 - abulk) / (3.0 - 20.0 * abulk);
 
-        t2 = keta * vbseff;
+        t2 = keta_at * vbseff;
         if (t2 >= -0.9) t0 = 1.0 / (1.0 + t2);
         else t0 = (17.0 + 20.0 * t2) / (0.8 + t2);
         abulk = abulk * t0;
@@ -547,15 +858,24 @@ module bsim3(d, g, s, b);
         esat = 2.0 * vsattemp / ueff;
         esatl = esat * leff;
 
-        if (a1 == 0.0) lambda = a2;
-        else if (a1 > 0.0) begin
-            t0 = 1.0 - a2;
-            t1 = t0 - a1 * vgsteff - 0.0001;
+        a1x = a1_at;
+        a2x = a2_at;
+        if (paramchk == 1) begin // b3check.c
+            if (a2_at < 0.01) a2x = 0.01;
+            else if (a2_at > 1.0) begin
+                a2x = 1.0;
+                a1x = 0.0;
+            end
+        end
+        if (a1x == 0.0) lambda = a2x;
+        else if (a1x > 0.0) begin
+            t0 = 1.0 - a2x;
+            t1 = t0 - a1x * vgsteff - 0.0001;
             t2 = sqrt(t1 * t1 + 0.0004 * t0);
-            lambda = a2 + t0 - 0.5 * (t1 + t2);
+            lambda = a2x + t0 - 0.5 * (t1 + t2);
         end else begin
-            t1 = a2 + a1 * vgsteff - 0.0001;
-            t2 = sqrt(t1 * t1 + 0.0004 * a2);
+            t1 = a2x + a1x * vgsteff - 0.0001;
+            t2 = sqrt(t1 * t1 + 0.0004 * a2x);
             lambda = 0.5 * (t1 + t2);
         end
 
@@ -574,8 +894,8 @@ module bsim3(d, g, s, b);
         end
 
         // ---- Vdseff
-        t1 = vdsat - vdsx - delta;
-        t2 = sqrt(t1 * t1 + 4.0 * delta * vdsat);
+        t1 = vdsat - vdsx - delta_at;
+        t2 = sqrt(t1 * t1 + 4.0 * delta_at * vdsat);
         vdseff = vdsat - 0.5 * (t1 + t2);
         if (vdsx == 0.0) vdseff = 0.0;
 
@@ -591,8 +911,8 @@ module bsim3(d, g, s, b);
         diffvds = vdsx - vdseff;
 
         // ---- VACLM, VADIBL, VA, VASCBE
-        if ((pclm > 0.0) && (diffvds > 1.0e-10)) begin
-            t0 = 1.0 / (pclm * abulk * litl);
+        if ((pclm_at > 0.0) && (diffvds > 1.0e-10)) begin
+            t0 = 1.0 / (pclm_at * abulk * litl);
             t2 = vgsteff / esatl;
             t1 = leff * (abulk + t2);
             vaclm = t0 * t1 * diffvds;
@@ -603,22 +923,22 @@ module bsim3(d, g, s, b);
             t0 = vgst2vtm * t8;
             t1 = vgst2vtm + t8;
             vadibl = (vgst2vtm - t0 / t1) / thetarout;
-            t7 = pdiblcb * vbseff;
+            t7 = pdiblcb_at * vbseff;
             if (t7 >= -0.9) vadibl = vadibl / (1.0 + t7);
             else vadibl = vadibl * (17.0 + 20.0 * t7) / (0.8 + t7);
         end else vadibl = 5.834617425e14;
 
-        t8 = pvag / esatl;
+        t8 = pvag_at / esatl;
         t9 = t8 * vgsteff;
         if (t9 > -0.9) t0 = 1.0 + t9;
         else t0 = (0.8 + t9) / (17.0 + 20.0 * t9);
         t1 = vaclm * vadibl / (vaclm + vadibl);
         va = vasat + t0 * t1;
 
-        if (pscbe2 > 0.0) begin
-            if (diffvds > pscbe1 * litl / 34.0)
-                vascbe = leff * exp(pscbe1 * litl / diffvds) / pscbe2;
-            else vascbe = 5.834617425e14 * leff / pscbe2;
+        if (pscbe2_at > 0.0) begin
+            if (diffvds > pscbe1_at * litl / 34.0)
+                vascbe = leff * exp(pscbe1_at * litl / diffvds) / pscbe2_at;
+            else vascbe = 5.834617425e14 * leff / pscbe2_at;
         end else vascbe = 5.834617425e14;
 
         // ---- Ids chain
@@ -631,14 +951,155 @@ module bsim3(d, g, s, b);
         id = idsa * (1.0 + diffvds / vascbe);
 
         // ---- substrate (impact ionization) current
-        tmp1 = alpha0 + alpha1 * leff;
-        if ((tmp1 <= 0.0) || (beta0 <= 0.0)) isubst = 0.0;
+        tmp1 = alpha0_at + alpha1_at * leff;
+        if ((tmp1 <= 0.0) || (beta0_at <= 0.0)) isubst = 0.0;
         else begin
             t2 = tmp1 / leff;
-            if (diffvds > beta0 / 34.0)
-                t1 = t2 * diffvds * exp(-beta0 / diffvds);
+            if (diffvds > beta0_at / 34.0)
+                t1 = t2 * diffvds * exp(-beta0_at / diffvds);
             else t1 = t2 * 1.713908431e-15 * diffvds;
             isubst = t1 * idsa;
+        end
+
+        // ============ charges (b3ld.c:1245-2250) ==========================
+        // In the frame where the drain is above the source; nothing with xpart under 0.
+        qgate = 0.0;
+        qbulk = 0.0;
+        qdrn = 0.0;
+        qsrc = 0.0;
+        qinv = 0.0;
+        if (xpart >= 0.0) begin
+            abulkcv = abulk0 * abulkcvf;
+            if (capmodx == 0) begin
+                vbseffcv = (vbseff < 0.0) ? vbsx : phi - phis;
+                vgstq = vgs_eff - (vfbcv_at + phi + k1ox * sqrtphis);
+                arg1 = vgs_eff - vbseffcv - vfbcv_at;
+                if (arg1 <= 0.0) begin
+                    qgate = coxwl * arg1;
+                    qbulk = -qgate;
+                end else if (vgstq <= 0.0) begin
+                    t1 = 0.5 * k1ox;
+                    qgate = coxwl * k1ox * (sqrt(t1 * t1 + arg1) - t1);
+                    qbulk = -qgate;
+                end else begin
+                    vdsatcv = vgstq / abulkcv;
+                    if (vdsatcv <= vdsx) begin
+                        qgate = coxwl * (vgs_eff - vfbcv_at - phi - vdsatcv / 3.0);
+                        t2 = -2.0 / 3.0 * coxwl * vgstq;
+                        qbulk = -(qgate + t2);
+                        if (xpart > 0.5) qdrn = 0.0;
+                        else if (xpart < 0.5) qdrn = 0.4 * t2;
+                        else qdrn = 0.5 * t2;
+                    end else begin
+                        t1 = 2.0 * vdsatcv - vdsx;
+                        t2 = vdsx / (3.0 * t1);
+                        t3 = t2 * vdsx;
+                        t4 = 0.25 * coxwl * abulkcv;
+                        qgate = coxwl * (vgs_eff - vfbcv_at - phi - 0.5 * (vdsx - t3));
+                        qbulk = -(qgate - 2.0 * t4 * (t1 + t3));
+                        if (xpart > 0.5) begin
+                            qdrn = t4 * (2.0 * vdsx - t1 - 3.0 * t3);
+                            qbulk = -(qgate + qdrn + t4 * (t3 - t1 - 2.0 * vdsx));
+                        end else if (xpart < 0.5)
+                            qdrn = t4 * (vdsx - t1 - t2 / t1 * (8.0 * vdsatcv * vdsatcv - 6.0 * vdsatcv * vdsx + 1.2 * vdsx * vdsx));
+                        else qdrn = -t4 * (t1 + t3);
+                    end
+                    qinv = -(qgate + qbulk);
+                end
+                qsrc = -(qgate + qbulk + qdrn);
+            end else begin
+                vbseffcv = (vbseff < 0.0) ? vbseff : phi - phis;
+                // Its own threshold's smoothing.
+                t0 = vt * n * noff_at;
+                t1 = (vgst - voffcv_at) / t0;
+                if (t1 > 34.0) vgstcv = vgst - voffcv_at;
+                else if (t1 < -34.0) vgstcv = t0 * ln(1.0 + 1.713908431e-15);
+                else vgstcv = t0 * ln(1.0 + exp(t1));
+                vfbq = ((version < 3.15) && (capmodx != 3)) ? vth - phi - k1ox * sqrtphis : vfbzb;
+                coxcv = 1.0;
+                vgdp = vgstcv;
+                if (capmodx == 1) begin
+                    arg1 = vgs_eff - vbseffcv - vfbq - vgstcv;
+                    if (arg1 <= 0.0) qac0 = arg1;
+                    else begin
+                        t0 = 0.5 * k1ox;
+                        qac0 = k1ox * (sqrt(t0 * t0 + arg1) - t0);
+                    end
+                    qsub0 = 0.0;
+                    vdscv = min(vgstcv / abulkcv, vdsx);
+                end else begin
+                    t3 = vfbq - vgs_eff + vbseffcv - 0.02;
+                    t0 = sqrt(t3 * t3 + 0.08 * abs(vfbq));
+                    vfbeff = vfbq - 0.5 * (t3 + t0);
+                    if (capmodx == 3) begin
+                        // The charge lies under the oxide: a capacitor in series, one for accumulation and depletion, one for inversion.
+                        t1 = (vgs_eff - vbseffcv - vfbq) / (1.0e8 * tox) * acdex;
+                        t1 = min(max(t1, -34.0), 34.0);
+                        tcen = ldeb * exp(t1);
+                        t2 = 1.0e-3 * tox;
+                        t3 = ldeb - tcen - t2;
+                        tcen = ldeb - 0.5 * (t3 + sqrt(t3 * t3 + 4.0 * t2 * ldeb));
+                        coxcv = (1.03594e-10 / tcen) / (cox + 1.03594e-10 / tcen);
+                    end
+                    qac0 = coxcv * (vfbeff - vfbq);
+                    t0 = 0.5 * k1ox;
+                    t3 = vgs_eff - vfbeff - vbseffcv - vgstcv;
+                    if (k1ox == 0.0) t1 = 0.0;
+                    else if (t3 < 0.0) t1 = t0 + t3 / k1ox;
+                    else t1 = sqrt(t0 * t0 + t3);
+                    qsub0 = coxcv * k1ox * (t1 - t0);
+                    if (capmodx == 3) begin
+                        // The surface potential's rise over 2 phi.
+                        t0 = k1ox * sqrtphi;
+                        t1 = moin_at * vt * k1ox * k1ox;
+                        if (k1ox <= 0.0) begin
+                            t0 = 0.5 * sqrtphi;
+                            t1 = 0.25 * moin_at * vt;
+                        end
+                        vgdp = vgstcv - vt * ln(1.0 + (2.0 * t0 + vgstcv) * vgstcv / t1);
+                        if (version >= 3.27) begin
+                            t2 = vgdp - 0.001;
+                            vgdp = 0.5 * (t2 + sqrt(t2 * t2 + 0.004 * vgstcv));
+                        end
+                        t3 = 4.0 * (vth - vfbq - phi);
+                        t0 = (vgstcv + ((t3 >= 0.0) ? t3 : 1.0e-20)) / (2.0e8 * tox);
+                        tcen = 1.9e-9 / (1.0 + pow(t0, 0.7));
+                        coxcv = (1.03594e-10 / tcen) / (cox + 1.03594e-10 / tcen);
+                    end
+                    vdsatcv = vgdp / abulkcv;
+                    t0 = vdsatcv - vdsx - 0.02;
+                    vdscv = vdsatcv - 0.5 * (t0 + sqrt(t0 * t0 + 0.08 * vdsatcv));
+                end
+                // The inversion layer, whose end at the drain is where the channel saturates.
+                t0 = abulkcv * vdscv;
+                t1 = vgdp - 0.5 * t0 + 1.0e-20;
+                t3 = t0 * vdscv / (12.0 * t1);
+                t4 = coxcv * coxwl;
+                qinv = t4 * (vgdp - 0.5 * t0 + abulkcv * t3);
+                qgate = t4 * (vgdp - 0.5 * vdscv + t3);
+                qbulk = t4 * (1.0 - abulkcv) * (0.5 * vdscv - t3);
+                if (xpart > 0.5) qsrc = -t4 * (0.5 * vgdp + 0.25 * t0 - t0 * t0 / (24.0 * t1));
+                else if (xpart < 0.5)
+                    qsrc = -0.5 * t4 / (t1 * t1) * (vgdp * (2.0 * t0 * t0 / 3.0 + vgdp * (vgdp - 4.0 * t0 / 3.0)) - 2.0 * t0 * t0 * t0 / 15.0);
+                else qsrc = -0.5 * (qgate + qbulk);
+                qgate = qgate + coxwl * (qac0 + qsub0);
+                qbulk = qbulk - coxwl * (qac0 + qsub0);
+                qdrn = -(qgate + qbulk + qsrc);
+            end
+        end
+
+        // Overlaps, of the ends as they are named (b3ld.c:2497-2560).
+        qgdo = overlap(vgd, cgdox, weffcv * cgdl_at, ckappa_at, capmodx);
+        qgso = overlap(vgs, cgsox, weffcv * cgsl_at, ckappa_at, capmodx);
+        qgb = cgbox * (vgs - vbs);
+        qgate = qgate + qgdo + qgso + qgb;
+        qbulk = qbulk - qgb;
+        if (mode > 0.0) begin
+            qdrn = qdrn - qgdo;
+            qsrc = -(qgate + qbulk + qdrn);
+        end else begin
+            qsrc = qdrn - qgso;
+            qdrn = -(qgate + qbulk + qsrc);
         end
 
         // ============ contributions =======================================
@@ -646,6 +1107,12 @@ module bsim3(d, g, s, b);
         I(di, si) <+ type * mode * m * id;
         I(b, di) <+ type * m * ibd;
         I(b, si) <+ type * m * ibs;
+        I(g) <+ type * m * ddt(qgate);
+        I(b) <+ type * m * ddt(qbulk);
+        I(di) <+ type * m * ddt(qdrn);
+        I(si) <+ type * m * ddt(qsrc);
+        I(b, di) <+ type * m * ddt(junction(vbd, czbd, phib, mj) + junction(vbd, czbdsw, phibsw, mjsw) + junction(vbd, czbdswg, phibswg, mjswgx));
+        I(b, si) <+ type * m * ddt(junction(vbs, czbs, phib, mj) + junction(vbs, czbssw, phibsw, mjsw) + junction(vbs, czbsswg, phibswg, mjswgx));
         if (mode > 0.0) I(di, b) <+ type * m * isubst;
         else I(si, b) <+ type * m * isubst;
 
@@ -665,61 +1132,6 @@ module bsim3(d, g, s, b);
         if (gdrain > 0.0) I(d, di) <+ white_noise(4.0 * 1.38064852e-23 * tk * gdrain, "rd");
         if (gsource > 0.0) I(s, si) <+ white_noise(4.0 * 1.38064852e-23 * tk * gsource, "rs");
         if ((noimod == 2) || (noimod == 4)) begin
-            // The channel charge of b3ld.c's charge model at this bias.
-            t0 = pow(l, lln);
-            t1 = pow(w, lwn);
-            leffcv = l + xl - 2.0 * (($param_given(dlc) ? dlc : lint)
-                   + ($param_given(llc) ? llc : ll) / t0
-                   + ($param_given(lwc) ? lwc : lw) / t1
-                   + ($param_given(lwlc) ? lwlc : lwl) / (t0 * t1));
-            t2 = pow(l, wln);
-            t3 = pow(w, wwn);
-            weffcv = w + xw - 2.0 * (($param_given(dwc) ? dwc : wint)
-                   + ($param_given(wlc) ? wlc : wl) / t2
-                   + ($param_given(wwc) ? wwc : ww) / t3
-                   + ($param_given(wwlc) ? wwlc : wwl) / (t2 * t3));
-            abulkcv = abulk0 * (1.0 + pow(clc / leffcv, cle));
-            t0 = vt * n * noff;
-            t1 = (vgst - voffcv) / t0;
-            if (t1 > 34.0) vgstcv = vgst - voffcv;
-            else if (t1 < -34.0) vgstcv = t0 * ln(1.0 + 1.713908431e-15);
-            else vgstcv = t0 * ln(1.0 + exp(t1));
-            coxcv = cox;
-            vgdp = vgstcv;
-            if (capmod == 3) begin
-                // The charge's own thickness, and the surface potential's rise.
-                t0 = -0.5 * dvt1w * weff * leff / lt0;
-                t1 = (t0 > -34.0) ? exp(t0) : 1.713908431e-15;
-                t0 = -0.5 * dvt1 * leff / lt0;
-                t2 = (t0 > -34.0) ? exp(t0) : 1.713908431e-15;
-                vfbzb = type * vth0i - (vbi - phi) * (dvt0w * t1 * (1.0 + 2.0 * t1)
-                      + dvt0 * t2 * (1.0 + 2.0 * t2))
-                      + k3 * tox * phi / (weff + w0)
-                      + k1ox * (sqrt(1.0 + nlx / leff) - 1.0) * sqrtphi
-                      + (kt1 + kt1l / leff) * tempratio - phi - k1x * sqrtphi;
-                t0 = k1ox * sqrtphi;
-                t1 = moin * vt * k1ox * k1ox;
-                if (k1ox <= 0.0) begin
-                    t0 = 0.5 * sqrtphi;
-                    t1 = 0.25 * moin * vt;
-                end
-                t2 = vgstcv - vt * ln(1.0 + (2.0 * t0 + vgstcv) * vgstcv / t1) - 0.001;
-                vgdp = 0.5 * (t2 + sqrt(t2 * t2 + 0.004 * vgstcv));
-                t3 = 4.0 * (vth - vfbzb - phi);
-                t0 = (vgstcv + ((t3 >= 0.0) ? t3 : 1.0e-20)) / (2.0e8 * tox);
-                tcen = 1.9e-9 / (1.0 + pow(t0, 0.7));
-                coxcv = cox * (1.03594e-10 / tcen) / (cox + 1.03594e-10 / tcen);
-            end
-            vdsatcv = vgdp / abulkcv;
-            if (capmod == 1) vdscv = min(vdsatcv, vdsx);
-            else begin
-                t0 = vdsatcv - vdsx - 0.02;
-                vdscv = vdsatcv - 0.5 * (t0 + sqrt(t0 * t0 + 0.08 * vdsatcv));
-                if (vdsx == 0.0) vdscv = 0.0;
-            end
-            t0 = abulkcv * vdscv;
-            qinv = coxcv * weffcv * leffcv
-                 * (vgdp - 0.5 * t0 + t0 * t0 / (12.0 * (vgdp - 0.5 * t0 + 1.0e-20)));
             sid = m * ueff * qinv / (leff * leff + ueff * qinv * rds);
         end else begin
             gsum = abs((mode > 0.0) ? ddx(id, V(si)) : ddx(id, V(di)));
