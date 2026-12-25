@@ -42,7 +42,9 @@ WORTH = {"same": 3, "kit": 3, "ngspice": 2, "neither": 2, "refused": 1, "failed"
 # Devices where ngspice is the one that is off, and why: their verdict stays `off` and says so.
 ROUNDED = ("ngspice's drain current is not its supply's: the kit's parasitic diodes have under 1e-10 ohm in series, whose conductance "
            "rounds the current away; without that resistance every point is ours within 2e-6 (docs/DECISIONS.md NL16)")
-OURS = {"sky130_fd_pr__pfet_20v0": ROUNDED, "sky130_fd_pr__pfet_g5v0d16v0": f"{ROUNDED}; and its card says version 4.5"}
+OURS = {"sky130_fd_pr__pfet_20v0": ROUNDED, "sky130_fd_pr__pfet_g5v0d16v0": f"{ROUNDED}; and its card says version 4.5",
+        "sky130_fd_pr__nfet_20v0_nvt": "the kit writes `swx_vth0_mm = a * b*...` without quotes; ngspice ends the value at the blank, a threshold 6 mV higher, and ours reads on (docs/REQUESTS.md 76)",
+        "sky130_fd_pr__nfet_20v0_iso": "the bench drives the deep well's junction 3.3 V forward, to 4e10 A in ngspice; no answer to compare"}
 TIGHT = ".option reltol=1e-6 abstol=1e-15 vntol=1e-9"
 # What ngspice is asked where it finds no way at the accuracy above: its own.
 LOOSE = ".option"
