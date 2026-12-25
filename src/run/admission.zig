@@ -19,6 +19,7 @@
 //! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, operations: u64) bool`
 //! - `pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!plan.FixedNodes`
 //! - `pub fn mayClose(overrides: plan.Overrides, queries: []const core.Query, parameters: anytype) bool`
+//! - `pub fn mayReplay(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, parameters: anytype) bool`
 //! - `pub fn readsNoCharge(queries: []const core.Query) bool`
 //! - `pub fn dissectedOf(gpa: Allocator, linear: bool, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?sparse_lu.Symbolic`
 //! - `pub fn expectedRefactors(queries: []const core.Query) u64`
@@ -44,6 +45,7 @@ const assembly = @import("assembly");
 const techniques = @import("techniques");
 const analyses = @import("analyses");
 const plan = @import("plan");
+const features = @import("features.zig");
 const sparse_lu = solver.linear.sparse_lu;
 const torn_krylov = solver.linear.torn_krylov;
 const nested_dissection = sparse_lu.nested_dissection;
@@ -133,6 +135,18 @@ pub fn mayClose(overrides: plan.Overrides, queries: []const core.Query, paramete
         else => return false,
     };
     return true;
+}
+
+/// Whether the session's transients will replay their transistors, as the
+/// plan decides it (`plan.place`, `bypassOf`) once the matrix stands: one with inner nodes
+/// replays only closed, so that a lone one is closed there too.
+pub fn mayReplay(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, parameters: anytype) bool {
+    if (overrides.bypass) |pin| return pin == .budget;
+    if (parameters.tran.len == 0 or !contract.allows(plan.Item.replay_budget.class()) or !contract.proven.contains(.replay_budget)) return false;
+    for (parameters.tran) |row| if (features.replayBarOf(row) != .none) return false;
+    var instances: u64 = 0;
+    for (circuit.batches) |batch| instances += if (assembly.canReplay(batch)) batch.instance_count else 0;
+    return instances >= plan.replay_instances_min;
 }
 
 /// Whether every query reads no charge, as its analysis's file declares

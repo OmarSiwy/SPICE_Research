@@ -106,6 +106,7 @@
         .{ .name = "thin-crew", .path = "research/thin-crew/crew.zig" },
         .{ .name = "window-added", .path = "research/window/added.zig" },
         .{ .name = "window-memory", .path = "research/window/memory.zig" },
+        .{ .name = "card-slopes", .path = "research/partials/driver.zig" },
     },
 
     // The suites, files under tests/. Each may import every module above, and runs with the probe as `-Dprobe` sets it
@@ -127,8 +128,12 @@
         .{ .path = "frontend/root.zig", .probe = .both },
         // A netlist's switches: where they stand and turn, an oscillator against its closed form, what is refused.
         .{ .path = "frontend/switches.zig" },
+        // A netlist's cards for radio circuits: ports of any number, each against what is worked out by hand.
+        .{ .path = "frontend/radio.zig" },
         // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
         .{ .path = "frontend/guide.zig" },
+        // FinFETs: a published card in a user's deck, against ngspice with another compiler's build of the model.
+        .{ .path = "finfet.zig" },
         .{ .path = "placement/root.zig" },
         .{ .path = "spine.zig", .probe = .both },
         // The memory a session keeps between runs: the same bytes, no call to the system, two at once, sizes, a run that fails.

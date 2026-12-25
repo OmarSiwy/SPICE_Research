@@ -100,6 +100,9 @@ pub const Variant = struct {
     /// resistor is such.
     quiet: []const Placed = &.{},
     sources: []const source.Source = &.{},
+    /// Per voltage source the card of the impedance in series with it, `none`
+    /// for one that is no port; empty where no source is.
+    behind: []const Placed = &.{},
     /// The current sources, and per row the card that drives its current.
     currents: []const source.Source = &.{},
     drivers: []const Placed = &.{},
@@ -199,6 +202,8 @@ pub const Elaborator = struct {
         for ("rcl", &made.values) |letter, *values| values.* = try elaborator.passives(template.of(letter), letter, parallel, &quiet);
         made.sources = try elaborator.sourcesOf(template.of('v'));
         made.currents = try elaborator.sourcesOf(template.of('i'));
+        made.behind = try elaborator.portsOf(template.of('v'), made.sources);
+        for (made.currents, template.of('i').place) |current, place| if (current.port != 0) try elaborator.fault(.form, place, "a current source is no port: 'portnum' is a voltage source's", .{});
         made.drivers = try elaborator.driversOf(template.of('i'), made.currents, parallel);
         if (caller == null) for (elaborator.settings.overrides) |override| if (override.target == .element) try elaborator.put(&made, override);
         if (elaborator.settings.noise and quiet.items.len > 0) made.quiet = try elaborator.quieted(template.of('r'), made.values[0], quiet.items);
@@ -279,6 +284,16 @@ pub const Elaborator = struct {
             if (ohms[row] > 0 and std.math.isFinite(ohms[row])) made[row].card = try elaborator.linear('g', 1 / ohms[row], rows.place[row], rows.place[row]);
         }
         return made;
+    }
+
+    /// A port's impedance makes no noise in ngspice, so it is a resistor of the quiet kind.
+    fn portsOf(elaborator: *Elaborator, rows: *const templates.Rows, sources: []const source.Source) Error![]const Placed {
+        var ports: std.ArrayList(u32) = .empty;
+        for (sources, 0..) |one, row| if (one.port != 0) try ports.append(elaborator.arena, @intCast(row));
+        if (ports.items.len == 0) return &.{};
+        const ohms = try elaborator.arena.alloc(f64, sources.len);
+        for (ohms, sources) |*into, one| into.* = one.ohms;
+        return elaborator.quieted(rows, ohms, ports.items);
     }
 
     fn sourcesOf(elaborator: *Elaborator, rows: *const templates.Rows) Error![]const source.Source {
@@ -435,7 +450,7 @@ pub const Elaborator = struct {
         const layout = device.layoutOf(kind);
         if (settings.moves and layout.site_count == 0 and !switched) return elaborator.refuse(.unsupported, named, "{t} has no charges here, so it runs in .op, .dc, .tf and .sens only", .{kind});
         const terminals = layout.terminal_count;
-        if (terminals != nodes and !(letter == 'q' and terminals == 4) and !switched) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
+        if (terminals != nodes and !(letter == 'q' and terminals == 4) and !switched and !(models.isWarm(@tagName(kind)) and nodes + 1 == terminals)) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
         const together = placed.parallel * parallel;
         const counts = together != 1 and try elaborator.cards.countsItself(elaborator.gpa, model);
         if (counts) try geometry.append(elaborator.arena, .{ .name = "m", .value = together });

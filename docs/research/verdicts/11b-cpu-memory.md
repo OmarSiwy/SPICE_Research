@@ -328,7 +328,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 - **What it is.** A row names the unknowns it keeps, and each accepted point is written with those alone. Naming none keeps all, which another analysis that reads the transient needs.
 - **Reasoning.** An account of the largest run's memory, not of its time: 9 of its 10 GB were points, read by nobody but for one node.
-- **What it assumed.** That callers know beforehand what they want. A deck's `.save` and `.print` say so; the reader does not pass them on yet (request 74).
+- **What it assumed.** That callers know beforehand what they want. A deck's `.save` and `.print` say so; the reader does not pass them on yet (request 77).
 - **What would improve or reopen it.** A user who does want every node: blocks written to the disk as they fill.
 - **Evidence.** [DECISIONS KM6](../../DECISIONS.md). Code: `src/registry/analysis.zig` (`Waveform.append`); `tests/window.zig`.
 

@@ -45,6 +45,34 @@ fn solve(arena: Allocator, circuit: *const Circuit, queries: []const core.Query,
     return run.run(gpa, arena, testing.io, &pool, &ledger, .{ .circuit = circuit, .queries = queries, .parameters = .{ .op = &.{.{}}, .tran = &.{asked} }, .machine = &machine, .overrides = pins });
 }
 
+/// `alike` bipolars of one card in a row and `lone` of another, each a switch with 1 k at its collector and 5 k at its base; the test skips without the model.
+fn bipolars(gpa: Allocator, alike: u32, lone: u32) !Circuit {
+    const stages = alike + lone;
+    const kind = std.meta.stringToEnum(device.Kind, "gummel_poon") orelse return error.SkipZigTest;
+    const card = try device.prepare(gpa, kind, &.{ .{ .name = "bf", .value = 100 }, .{ .name = "is", .value = 1e-16 }, .{ .name = "rb", .value = 50 }, .{ .name = "rc", .value = 5 }, .{ .name = "re", .value = 1 }, .{ .name = "cje", .value = 1e-13 }, .{ .name = "cjc", .value = 5e-14 }, .{ .name = "tf", .value = 1e-11 } }, &.{});
+    defer gpa.free(card);
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2 * stages + 2, .name_bytes = 16 * (stages + 1), .voltage_sources = 2, .waveform_values = 7, .resistors = 2 * stages, .capacitors = stages, .batches = 2 });
+    errdefer b.deinit();
+    const supply = b.node("vcc");
+    var drive = b.node("in");
+    b.voltageSource(supply, ground, 3);
+    b.voltageWaveform(drive, ground, .{ .pulse = .{ .low = 0, .high = 3, .delay = 0.2e-9, .rise = 50e-12, .fall = 50e-12, .width = 2e-9, .period = 5e-9 } });
+    var buffer: [8]u8 = undefined;
+    for ([2]u32{ alike, lone }, [2]u32{ 0, alike }) |count, first| if (count > 0) {
+        const batch = try device.productionCard(&b, kind, card, count);
+        for (first..first + count) |stage| {
+            const base = b.node(std.fmt.bufPrint(&buffer, "b{}", .{stage}) catch unreachable);
+            const collector = b.node(std.fmt.bufPrint(&buffer, "c{}", .{stage}) catch unreachable);
+            b.resistor(drive, base, 5e3);
+            b.resistor(supply, collector, 1e3);
+            b.capacitor(collector, ground, 5e-14);
+            try batch.instance(&b, &.{ collector, base, ground, ground }, &.{});
+            drive = collector;
+        }
+    };
+    return b.finish();
+}
+
 /// Fails unless each value of `got` is within `share` of its column's greatest in `want`, and a floor.
 fn expectNear(want: core.Result, got: core.Result, share: f64) !void {
     try testing.expectEqual(want.data.len, got.data.len);
@@ -93,7 +121,7 @@ test "a Newton step with the inner nodes taken out inside each transistor is the
             var layout: assembly.Layout = try .init(gpa, &circuit);
             defer layout.deinit(gpa);
             if (closing) {
-                try layout.closeInner(&circuit);
+                try layout.closeInner(&circuit, true);
                 for (0..2) |batch| try testing.expectEqual(@as(u8, if (drawn_out) 5 else 3), layout.closedOf(batch).?.shape.node_count);
             }
             var system = try technique.systemOf(gpa, &circuit, layout, .{ .reduced = true });
@@ -236,18 +264,41 @@ test "a start given by its nodes alone puts the inner nodes where they rest" {
     }
 }
 
-test "a lone transistor keeps its inner nodes in the matrix, two are closed over them" {
-    // Oracle: the clock (DECISIONS DN4): four are closed side by side, so one alone pays for four.
+test "one bipolar and two keep their inner nodes in the matrix, three and eight are closed over them, also beside a lone one, with the answers of the matrix that has them" {
+    // Oracle: the clock (DECISIONS DN4) for which are closed: four are side by side, so one and two pay for four. For the
+    // answers the run with the whole matrix pinned, whose nodes all stay.
     const gpa = testing.allocator;
-    for ([_]u32{ 1, 2 }) |stages| {
-        var circuit = try chain(gpa, stages, true);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    for ([_]u32{ 0, 2, 3, 8 }, [_]u32{ 1, 0, 0, 1 }) |alike, lone| {
+        var circuit = try bipolars(gpa, alike, lone);
         defer circuit.deinit();
         var layout: assembly.Layout = try .init(gpa, &circuit);
         defer layout.deinit(gpa);
-        try layout.closeInner(&circuit);
-        try testing.expectEqual(stages == 2, layout.closedOf(0) != null);
-        try testing.expectEqual(stages == 2, assembly.canReplay(circuit.batches[0]));
+        try layout.closeInner(&circuit, true);
+        for (circuit.batches, 0..) |batch, index| try testing.expectEqual(batch.instance_count > 2, layout.closedOf(index) != null);
+        const asked: tran.Params = .{ .end = 4e-9, .print_step = 50e-12 };
+        const want = try solve(arena.allocator(), &circuit, &op_and_tran, asked, .{ .unknowns = .whole }, 1);
+        const got = try solve(arena.allocator(), &circuit, &op_and_tran, asked, .{}, 1);
+        for (0..2) |query| {
+            try testing.expectEqual(want.iterations[query], got.iterations[query]);
+            try expectNear(want.results[query], got.results[query], 1e-6);
+        }
     }
+}
+
+test "in a circuit that replays, transistors with a width each of their own replay too" {
+    // Oracle: the evaluations a run counts. A layout gives nearly every transistor a geometry of its own, which is a batch
+    // of its own: were a lone one left open, none would replay. The pulse passes a few of the 250 inverters
+    // in its nanosecond, and the others sleep.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try sky130.ownWidths(gpa, 250);
+    defer circuit.deinit();
+    const report = try solve(arena.allocator(), &circuit, op_and_tran[1..], .{ .end = 1e-9, .print_step = 20e-12 }, .{}, 1);
+    try testing.expectEqual(plan.Bypass.budget, report.plans[0].?.what.bypass);
+    try testing.expect(report.steps[0].evaluations < 500 * @as(u64, report.steps[0].iterations) / 2);
 }
 
 test "SkyWater's own transistors have kernels, which replay" {
@@ -255,7 +306,7 @@ test "SkyWater's own transistors have kernels, which replay" {
     // without one is right all the same and takes thirty times as long, so nothing else would tell.
     const gpa = testing.allocator;
     for ([_]bool{ false, true }) |drawn_out| {
-        var circuit = try chain(gpa, 2, drawn_out);
+        var circuit = try chain(gpa, 1, drawn_out);
         defer circuit.deinit();
         for (circuit.batches) |batch| {
             try testing.expect(std.mem.startsWith(u8, @tagName(device.kindOf(batch)), "bsim4va_sky130_"));

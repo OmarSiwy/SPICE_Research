@@ -83,10 +83,10 @@ pub const Params = struct {
     sweep: small_signal.Sweep,
 };
 
-/// The frequencies one segment of a sweep holds: one host chunk of lanes
-/// (`groups.lanes_per_chunk`), whose planes fit a core's cache on the
-/// bench's circuits; a constant, so the cut does not depend on the workers.
+/// The most frequencies one segment of a sweep holds, one host chunk of lanes (`groups.lanes_per_chunk`), and the bytes
+/// its factors stay under, a quarter of a core's second cache; constants, so the cut depends on neither the machine nor the workers.
 const segment_lanes = 64;
+const segment_bytes = 128 << 10;
 
 /// What a sweep publishes on `circuit`: the frequency, then every unknown, complex.
 pub fn schema(circuit: *const Circuit) core.QuerySchema {
@@ -180,7 +180,7 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 
 /// One lane's sweep at its operating point, lane `lane` of `linearized`:
 /// `G`'s own pivot order (`factor`), then the frequencies cut into
-/// segments of `segment_lanes`, which go to the workers in contiguous
+/// segments of one length, which go to the workers in contiguous
 /// blocks, each segment's `G + jwC` and phasors (`assemble`), complex
 /// factor (`factor`) and solve (`solve`) on a pool of one worker while its
 /// planes are in that worker's cache; the rows appended to `waveform` in
@@ -201,7 +201,8 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     // Per frequency, each unknown's real and imaginary parts.
     const phasors = try gpa.alloc(f64, 2 * n * frequencies);
     defer gpa.free(phasors);
-    const segment_count = @divCeil(frequencies, segment_lanes);
+    const length: u32 = @intCast(std.math.clamp(segment_bytes / (8 * 16 * context.linear.member.sparse_lu.symbolic.counts.nonzeros) * 8, 8, segment_lanes));
+    const segment_count = @divCeil(frequencies, length);
     const flags = try gpa.alloc(bool, 2 * @as(usize, segment_count));
     defer gpa.free(flags);
     @memset(flags, false);
@@ -222,6 +223,7 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
         .magnitude = row.magnitude,
         .omega = omega[0..frequencies],
         .phasors = phasors,
+        .segment_length = length,
         .singular = flags[0..segment_count],
         .failed = flags[segment_count..],
     };
@@ -258,6 +260,7 @@ fn Segments(comptime T: type) type {
         omega: []const f64,
         /// Per frequency, each unknown's real and imaginary parts.
         phasors: []f64,
+        segment_length: u32,
         /// Per segment: some frequency had no factor; memory ran out.
         singular: []bool,
         failed: []bool,
@@ -273,8 +276,8 @@ fn solveSegment(comptime T: type, shared: *const Segments(T), index: u32, worker
     const system = shared.context.system;
     const n: usize = system.unknown_count;
     const slots: usize = system.conductance.pattern.slotCount();
-    const first = @as(usize, index) * segment_lanes;
-    const lanes: u32 = @intCast(@min(segment_lanes, shared.omega.len - first));
+    const first = @as(usize, index) * shared.segment_length;
+    const lanes: u32 = @intCast(@min(shared.segment_length, shared.omega.len - first));
     assert(lanes >= 1);
     var solo: exec.Pool = try .init(gpa, shared.context.site.io, 1);
     defer solo.deinit(gpa);
