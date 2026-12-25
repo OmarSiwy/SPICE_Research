@@ -89,6 +89,8 @@ pub const Params = struct {
     /// The source the noise is referred to; `none` publishes no input-referred noise (NaN).
     source: SourceId = .none,
     sweep: small_signal.Sweep,
+    /// Rows of the circuit's resistors that make no noise: a port's own, or a user's `noisy=0`.
+    silent: []const u32 = &.{},
 };
 
 /// The columns of a row before the contributions: the frequency, the
@@ -169,6 +171,7 @@ pub fn run(
     linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, site);
     const densities = probe.begin(site.io);
     sources.evaluate(context.circuit, context.layout, linearized.x, context.pool);
+    for (0..count) |lane| sources.silence(context.circuit, lane, table[lanes.parameterRow(lane)].silent);
     probe.end(densities, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, sources.count) * count);
 
     for (lanes.rows, 0..) |session_row, lane| {
@@ -211,7 +214,8 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     const count = linearized.lane_count;
     const frequencies = row.sweep.count();
 
-    var factors: small_signal.Factors = try .init(gpa, context, linearized, lane, row.sweep);
+    var factors: small_signal.Factors = undefined;
+    try factors.init(gpa, context, linearized, lane, row.sweep);
     defer factors.deinit(gpa);
     const hertz = factors.hertz;
 
