@@ -504,6 +504,12 @@ pub const Elaborator = struct {
         if (settings.moves and layout.site_count == 0 and !switched) return elaborator.refuse(.unsupported, named, "{t} has no charges here, so it runs in .op, .dc, .tf and .sens only", .{kind});
         const terminals = layout.terminal_count;
         if (terminals != nodes and !(letter == 'q' and terminals == 4) and !switched and !(models.isWarm(@tagName(kind)) and (nodes + 1 == terminals or letter == 'q'))) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
+        for (models.idle) |row| if (std.mem.eql(u8, row[0], @tagName(kind))) {
+            const asked = for (geometry.items) |given| {
+                if (std.ascii.eqlIgnoreCase(given.name, row[1])) break given.value;
+            } else model.worth(row[1]) orelse 0;
+            if (asked != 0) return elaborator.refuse(.unsupported, place, "'{s}={d}' is not built: the engine's model takes the word and would leave out what it stands for", .{ row[1], asked });
+        };
         const together = placed.parallel * parallel;
         if (model.unlikeRelease(geometry.items, together, if (own == null) warmer else 0)) |what| try evaluator.notes.once(&elaborator.outline.files, .ignored, model.place, what);
         const counts = together != 1 and try elaborator.cards.countsItself(elaborator.gpa, model);

@@ -244,6 +244,7 @@ pub const Cards = struct {
             if (!cards.noise) for (models.noisy) |row| {
                 if (std.mem.eql(u8, row[0], name)) made.parameters = dropped(made.parameters, row[1]);
             };
+            if (version < 4.6 and std.mem.eql(u8, name, "bsim4va")) try cards.asBefore46(made);
             models.inUnits(name, version, made.parameters);
             if (std.mem.eql(u8, name, "bsim4va")) if (made.unlikeVersion(version)) |what| try evaluator.notes.once(&outline.files, .ignored, card, what);
             if (released and std.mem.eql(u8, name, "bsim3")) made.parameters = try ofRelease(cards, evaluator, &outline.files, card, made.parameters, version);
@@ -350,6 +351,22 @@ pub const Cards = struct {
         }
         if (plain) try cards.limits.put(cards.arena, first, list.items);
         return list.items;
+    }
+
+    /// Gives a BSIM4 card under 4.6 what ngspice's model of 4.5, which runs them all, takes where the card is silent: `ud` of 1e14 for
+    /// none (`b4v5set.c`; of 763 defaults the one that differs and acts alone). It has mobility 0 for the forms past 2, and in form 2
+    /// divides by the oxide twice before `ud` counts, so that it does nothing there (`b4v5ld.c`).
+    fn asBefore46(cards: *Cards, made: *Model) Allocator.Error!void {
+        const form = made.worth("mobmod") orelse 0;
+        if (form > 2) made.parameters = dropped(made.parameters, "mobmod");
+        if (form == 2) {
+            made.parameters = dropped(made.parameters, "ud");
+        } else if (made.worth("ud") == null) {
+            const whole = try cards.arena.alloc(device.Parameter, made.parameters.len + 1);
+            @memcpy(whole[0..made.parameters.len], made.parameters);
+            whole[made.parameters.len] = .{ .name = "ud", .value = 1e14 };
+            made.parameters = whole;
+        }
     }
 
     /// Whether the model `kind` has a parameter `name`.
