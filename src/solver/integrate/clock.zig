@@ -110,6 +110,8 @@ pub const Outcome = struct {
     promoted: f64,
     /// What an event located inside the attempt's step decided.
     event: events.locate.Decision = .none,
+    /// Whether it failed and left a value that is no number, which no further iteration mends.
+    lost: bool = false,
 };
 
 /// What a verdict did with a lane's attempt.
@@ -141,6 +143,8 @@ pub const State = struct {
     order: u8,
     /// Whether the attempt ends on a breakpoint.
     lands: bool = false,
+    /// Whether the attempt starts from the accepted point itself, for one that was carried on from it was lost.
+    unguessed: bool = false,
     /// Accepted steps; 0 before the first.
     accepted: u32 = 0,
     /// Rejected attempts.
@@ -316,7 +320,7 @@ pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { Stat
     const method: coefficients.Method = if (state.order == 1) .backward_euler else lane.method;
     const w = coefficients.weights(method, next.step, state.taken);
     // Before the first accepted step the point before is the start itself.
-    const predict = if (state.accepted == 0) 0 else next.step / state.taken;
+    const predict = if (state.accepted == 0 or state.unguessed) 0 else next.step / state.taken;
     return .{ next, .{ .current = w.current, .previous = w.previous, .before = w.before, .slope = w.slope, .predict = predict } };
 }
 
@@ -330,6 +334,12 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     var next = state;
     next.event_time = std.math.nan(f64);
     if (state.status != .running) return .{ next, .idle };
+    // A guess carried past a corner may lie where a device has no value, the root of less than zero: once more without it.
+    next.unguessed = outcome.lost;
+    if (outcome.lost and !state.unguessed) {
+        next.rejected += 1;
+        return .{ next, .rejected };
+    }
     const step = state.step;
     const first = state.accepted == 0;
     var judged: policy.Verdict = switch (lane.kind) {
@@ -476,6 +486,29 @@ test "a lane that keeps failing Newton fails under the shortest step; its neighb
     try testing.expectEqual(Status.failed, clock.column(.status)[0]);
     try testing.expectEqual(@as(u32, 0), clock.column(.accepted)[0]);
     try testing.expect(clock.column(.accepted)[1] >= attempts);
+}
+
+test "an attempt that ends in no number is tried again whole from the accepted point, and cut if that ends so too" {
+    // Oracle: by hand. After two steps the guess carries the last difference on, a factor over 0; the attempt after the
+    // one lost is as long and carries nothing on. Lost again it is a failure like any other, an eighth. A step that
+    // stands ends it: the next has its guess, and may be lost once more.
+    const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .gear2 };
+    const good: Outcome = .{ .converged = true, .bound = 1, .promoted = 1 };
+    const lost: Outcome = .{ .converged = false, .bound = 0, .promoted = 0, .lost = true };
+    var state: State = .init(lane, 10);
+    for (0..2) |_| state, _ = verdict(lane, &.{10}, (propose(lane, &.{10}, state))[0], good);
+    for (0..2) |_| {
+        const whole, const guessed = propose(lane, &.{10}, state);
+        try testing.expect(guessed.predict > 0);
+        state, const result = verdict(lane, &.{10}, whole, lost);
+        try testing.expectEqual(Result.rejected, result);
+        const again, const plain = propose(lane, &.{10}, state);
+        try testing.expectEqual(whole.step, again.step);
+        try testing.expectEqual(@as(f64, 0), plain.predict);
+        const cut, _ = verdict(lane, &.{10}, again, lost);
+        try testing.expectEqual(whole.step / 8, (propose(lane, &.{10}, cut))[0].step);
+        state, _ = verdict(lane, &.{10}, again, good);
+    }
 }
 
 test "a grid judged ahead on a copy leaves the state it started from, and the real one follows it" {
