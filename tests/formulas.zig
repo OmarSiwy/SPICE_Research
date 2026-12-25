@@ -1,0 +1,257 @@
+//! Suite: elements whose value follows the circuit, from the deck to the
+//! answer: B sources, E and G by value, resistors and capacitors by formula;
+//! every operation and function against ngspice 47, value and slope; the
+//! charge a capacitor keeps; what a card cannot hold, refused by name.
+//! Skips where the build has no `bsource` (`-Dmodels=all` has).
+//! Cites: `fixtures/ngspice_formulas.py`, which makes the numbers;
+//! docs/DECISIONS.md NL19.
+//!
+//! Contents:
+//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const device = @import("device");
+const exec = @import("exec");
+const frontend = @import("frontend");
+const plan = @import("plan");
+const run = @import("run");
+
+const fixture: struct {
+    version: []const u8,
+    points: []const [2]f64,
+    /// Per point the volts, and their slopes by x and by y.
+    values: []const struct { text: []const u8, found: []const [3]f64 },
+    currents: []const struct { card: []const u8, amperes: []const f64 },
+    charges: []const struct { text: []const u8, top: f64, left: f64 },
+} = @import("fixtures/ngspice_formulas.zon");
+const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
+const rest = ".options reltol=1e-9 abstol=1e-18 vntol=1e-12\n.param gain=2.5\n";
+
+const Unpinned = struct {
+    pub fn prepare(_: Unpinned, _: *run.Session) void {}
+};
+
+// ---- private ----
+
+/// Everything the deck `text` asks for, run on one worker; in `arena`. A refusal's words go into `said`.
+fn answer(arena: Allocator, text: []const u8, said: *std.ArrayList(u8)) !frontend.Simulated {
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    errdefer for (notes.rows.items) |note| said.print(arena, "{t}: {s}\n", .{ note.code, note.text }) catch {};
+    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text);
+    defer deck.deinit();
+    var memory: run.Memory = .init(gpa, testing.io);
+    defer memory.deinit();
+    return deck.simulate(&memory, arena, testing.io, &pool, &notes, &machine, Unpinned{});
+}
+
+/// The one result of `text`, a run that completed.
+fn only(arena: Allocator, text: []const u8) !core.Result {
+    if (!@hasField(device.Kind, "bsource")) return error.SkipZigTest;
+    var said: std.ArrayList(u8) = .empty;
+    errdefer std.debug.print("{s}\n", .{said.items});
+    const answers = try answer(arena, text, &said);
+    try testing.expectEqual(1, answers.results.len);
+    try testing.expectEqual(.complete, answers.statuses[0]);
+    return answers.results[0];
+}
+
+/// The real part of column `name` at `point`.
+fn at(result: core.Result, point: usize, name: []const u8) !f64 {
+    const parts: usize = if (result.is_complex) 2 else 1;
+    for (result.varnames, 0..) |named, column| if (std.mem.eql(u8, named, name)) return result.data[parts * (point * result.varnames.len + column)];
+    return error.NoColumn;
+}
+
+/// Every formula at every point: a subcircuit a formula, a call a point, 1 V of small signal at the source `moved`.
+fn values(arena: Allocator, moved: u8, analysis: []const u8) !core.Result {
+    var text: std.ArrayList(u8) = .empty;
+    try text.print(arena, "formulas\n{s}", .{rest});
+    for (fixture.points, 0..) |point, p| for (point, "xy") |volts, axis| {
+        try text.print(arena, "v{c}{d} {c}{d} 0 {d}{s}\n", .{ axis, p, axis, p, volts, if (axis == moved) " ac 1" else "" });
+    };
+    for (fixture.values, 0..) |value, k| {
+        try text.print(arena, ".subckt f{d} x y o\nb1 o 0 v={s}\nr1 o 0 1k\n.ends\n", .{ k, value.text });
+        for (0..fixture.points.len) |p| try text.print(arena, "x{d}_{d} x{d} y{d} o{d}_{d} f{d}\n", .{ k, p, p, p, k, p, k });
+    }
+    try text.print(arena, "{s}\n.end\n", .{analysis});
+    return only(arena, text.items);
+}
+
+fn refused(arena: Allocator, card: []const u8, words: []const u8) !void {
+    if (!@hasField(device.Kind, "bsource")) return error.SkipZigTest;
+    var said: std.ArrayList(u8) = .empty;
+    const text = try std.fmt.allocPrint(arena, "refused\nv1 a 0 1\nr9 a b 1k\nr8 b 0 1k\n{s}\n.op\n.end\n", .{card});
+    try testing.expectError(error.Refused, answer(arena, text, &said));
+    errdefer std.debug.print("{s}\n{s}\n", .{ card, said.items });
+    try testing.expect(std.mem.indexOf(u8, said.items, words) != null);
+}
+
+// ---- tests ----
+
+test "every operation and function has ngspice's value" {
+    // Oracle: the fixture, ngspice 47 on the same text.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const result = try values(arena.allocator(), 'x', ".op");
+    for (fixture.values, 0..) |value, k| for (value.found, 0..) |found, p| {
+        errdefer std.debug.print("{s} at point {d}\n", .{ value.text, p });
+        const volts = try at(result, 0, try std.fmt.allocPrint(arena.allocator(), "v(o{d}_{d})", .{ k, p }));
+        try testing.expectApproxEqAbs(found[0], volts, 1e-9 * @abs(found[0]) + 1e-12);
+    };
+}
+
+test "and its small signal is the slope of that value" {
+    // Oracle: the fixture, differences of ngspice's values over steps of 0.1 mV. Its own small signal is not the slope
+    // of its value where a negative number is raised to a power (DECISIONS M13, NL19).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ("xy", 1..) |axis, part| {
+        const result = try values(arena.allocator(), axis, ".ac lin 1 1 1");
+        for (fixture.values, 0..) |value, k| for (value.found, 0..) |found, p| {
+            errdefer std.debug.print("{s} by {c} at point {d}\n", .{ value.text, axis, p });
+            const slope = try at(result, 0, try std.fmt.allocPrint(arena.allocator(), "v(o{d}_{d})", .{ k, p }));
+            try testing.expectApproxEqAbs(found[part], slope, 1e-7 * @abs(found[part]) + 1e-10 * @max(1, @abs(found[0])));
+        };
+    }
+}
+
+test "resistors and sources of current by formula draw ngspice's currents" {
+    // Oracle: the fixture: temperature coefficients, devices side by side, ends off ground.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for (fixture.currents) |current| for (fixture.points, current.amperes) |point, amperes| {
+        errdefer std.debug.print("{s} at {any}\n", .{ current.card, point });
+        const text = try std.fmt.allocPrint(arena.allocator(), "current\n{s}vx x 0 {d}\nvy y 0 {d}\n{s}\n.op\n.end\n", .{ rest, point[0], point[1], current.card });
+        try testing.expectApproxEqAbs(amperes, try at(try only(arena.allocator(), text), 0, "i(vx)"), 1e-9 * @abs(amperes) + 1e-15);
+    };
+}
+
+test "temperature on an element by formula: its own is left out, a capacitor's factor multiplies, and both are said" {
+    // Oracle: ngspice 47 drops `dtemp` of a resistor by formula (measured, `inpcom.c`): 1.2 kohm at -2 V. For the farads
+    // ngspice's manual, equation 3.13, and its plain capacitor: 1.1 pF at 127 degrees with 1e-3; 47 gives 0.909 by formula.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    if (!@hasField(device.Kind, "bsource")) return error.SkipZigTest;
+    const a = arena.allocator();
+    const warm = try only(a, "warm\n" ++ rest ++ "vx x 0 -2\nr1 x 0 r='1k*(1+0.1*abs(v(x)))' dtemp=20 tc1=2m\n.op\n.end\n");
+    try testing.expectApproxEqRel(2.0 / 1200.0, try at(warm, 0, "i(vx)"), 1e-9);
+    const omega = 2 * std.math.pi * 1e9;
+    for ([_][]const u8{ "1p", "q='1p*v(a)'" }) |farads| {
+        const text = try std.fmt.allocPrint(a, "hot\n.temp 127\nr0 s a 1\nv1 s 0 0 ac 1\nc1 a 0 {s} tc1=1m\n.ac lin 1 1g 1g\n.end\n", .{farads});
+        const turn = omega * 1.1e-12;
+        try testing.expectApproxEqRel(1.0 / (1.0 + turn * turn), try at(try only(a, text), 0, "v(a)"), 1e-7);
+    }
+    for ([_][2][]const u8{
+        .{ "r1 a 0 '1k*(1+v(a))' dtemp=20", "'temp' and 'dtemp' of an element by formula are left out" },
+        .{ "c1 a 0 q='1p*v(a)' tc1=1m", "ngspice 47 divides by them" },
+        .{ ".model poly r tc1=1m\nr1 a 0 poly r='1k*(1+v(a))'", "coefficients of its .model do not reach" },
+        .{ "b1 a 0 i=1m*v(a) tc1=1m\n.options tnom=25", "count from tnom" },
+    }) |case| {
+        const deck = try std.fmt.allocPrint(a, "said\n.temp 127\nv1 a 0 1\n{s}\n.op\n.end\n", .{case[0]});
+        var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
+        defer pool.deinit(testing.allocator);
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        var read = try frontend.readText(testing.allocator, testing.io, &pool, &notes, "deck", deck);
+        defer read.deinit();
+        var memory: run.Memory = .init(testing.allocator, testing.io);
+        defer memory.deinit();
+        _ = try read.simulate(&memory, a, testing.io, &pool, &notes, &machine, Unpinned{});
+        errdefer for (notes.rows.items) |note| std.debug.print("{s}\n", .{note.text});
+        try testing.expect(for (notes.rows.items) |note| {
+            if (std.mem.find(u8, note.text, case[1]) != null) break true;
+        } else false);
+    }
+}
+
+test "an E by value gives volts in each of its spellings, and a B's current is an answer" {
+    // Oracle: by hand, v(x) = 1.5: twice its square is 4.5 V, into 1 kohm.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const result = try only(arena.allocator(), "volts\n" ++ rest ++ "vx x 0 1.5\ne1 a 0 value={2*v(x)*v(x)}\ne2 b 0 vol='2*v(x)^2'\nb3 c 0 v=2*v(x)^2\nra a 0 1k\nrb b 0 1k\nrc c 0 1k\n.op\n.end\n");
+    for ([_][]const u8{ "v(a)", "v(b)", "v(c)" }) |name| try testing.expectApproxEqRel(4.5, try at(result, 0, name), 1e-12);
+    for ([_][]const u8{ "i(e1)", "i(e2)", "i(b3)" }) |name| try testing.expectApproxEqRel(-4.5e-3, try at(result, 0, name), 1e-9);
+}
+
+test "a resistor that follows the circuit says that it makes no noise, and is refused where noise is asked of it" {
+    // Oracle: ngspice's rule for such a resistor (`inpcom.c`), whose silence is told (DECISIONS NL9).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    if (!@hasField(device.Kind, "bsource")) return error.SkipZigTest;
+    const deck = "noise\nv1 a 0 1 ac 1\nr1 a b 1k\nr2 b 0 '1k*(1+0.1*v(b))'{s}\n.noise v(b) v1 dec 1 1k 10k\n.end\n";
+    var said: std.ArrayList(u8) = .empty;
+    try testing.expectError(error.Refused, answer(arena.allocator(), try std.fmt.allocPrint(arena.allocator(), deck, .{" noisy=1"}), &said));
+    try testing.expect(std.mem.indexOf(u8, said.items, "the noise of a resistor that follows") != null);
+    const quiet = try answer(arena.allocator(), try std.fmt.allocPrint(arena.allocator(), deck, .{""}), &said);
+    // `r1` alone makes noise: 4 k T / 1k into its own conductance and the slope of `v / (1k (1 + 0.1 v))` at v, where
+    // `(1 - v) (1 + 0.1 v) = v`.
+    const v = (-1.9 + @sqrt(1.9 * 1.9 + 0.4)) / 0.2;
+    const conductance = 1e-3 + 1e-3 / ((1 + 0.1 * v) * (1 + 0.1 * v));
+    const wanted = @sqrt(4 * 1.380649e-23 * 300.15 * 1e-3) / conductance;
+    try testing.expectApproxEqRel(wanted, try at(quiet.results[0], 0, "onoise_spectrum"), 1e-5);
+}
+
+test "a capacitor by formula gives back the charge it took, written as a charge or as farads" {
+    // Oracle: the fixture for a charge; for farads by hand, the integral of the text over the voltage: 1p (v + 0.25 v^2)
+    // is 3 pC at 2 V and 1p (0.5 v + 0.15 (ln cosh(2 v - 1) - ln cosh 1)) is 1.28133 pC. Nothing is left at the end.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const Case = struct { text: []const u8, top: f64 };
+    var cases: std.ArrayList(Case) = .empty;
+    for (fixture.charges) |charge| try cases.append(arena.allocator(), .{ .text = charge.text, .top = charge.top });
+    const step = 0.5 * 2 + 0.15 * (@log(std.math.cosh(@as(f64, 3))) - @log(std.math.cosh(@as(f64, 1))));
+    try cases.appendSlice(arena.allocator(), &.{ .{ .text = "c='1p*(1+0.5*v(a))'", .top = 3e-12 }, .{ .text = "'1p*(0.5+0.3*tanh(2*v(a)-1))'", .top = step * 1e-12 }, .{ .text = "c='1p*(0.5+0.3*tanh(1-2*v(0,a)*(-1)))' m=2", .top = 2e-12 * (1 - 0.15 * (@log(std.math.cosh(@as(f64, 3))) - @log(std.math.cosh(@as(f64, 1))))) } });
+    for (cases.items) |case| {
+        errdefer std.debug.print("{s}\n", .{case.text});
+        // The current through `vm` runs into 1 pF: its volts are picocoulombs.
+        const text = try std.fmt.allocPrint(arena.allocator(), "charge\n.options reltol=1e-6 abstol=1e-16 vntol=1e-9 chgtol=1e-20\nva s 0 pulse(0 2 10n 50n 50n 40n 1)\nvm s a 0\nvk k 0 1.5\nrk k 0 1k\nc1 a 0 {s}\nf1 0 w vm 1\ncw w 0 1p\nrw w 0 1e11\n.tran 1n 200n\n.end\n", .{case.text});
+        const result = try only(arena.allocator(), text);
+        var top: f64 = 0;
+        for (0..result.npoints) |point| if (result.data[point * result.varnames.len] < 90e-9) {
+            top = try at(result, point, "v(w)");
+        };
+        try testing.expectApproxEqRel(case.top, 1e-12 * top, 1e-5);
+        try testing.expectApproxEqAbs(0, 1e-12 * try at(result, result.npoints - 1, "v(w)"), 1e-5 * case.top);
+    }
+}
+
+test "what no card of a formula holds is refused by name" {
+    // Oracle: `models/bsource.va`, by hand: 8 nodes, 64 operations, 32 numbers; no current, no time.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try refused(a, "b1 c 0 v=i(v1)\nr1 c 0 1", "follows a current");
+    try refused(a, "b1 c 0 v=v(nowhere)\nr1 c 0 1", "'nowhere'");
+    try refused(a, "b1 c 0 v=v(a)^v(b)\nr1 c 0 1", "a power to what follows");
+    var long: std.ArrayList(u8) = .empty;
+    try long.appendSlice(a, "r1 c 0 1\nb1 c 0 v=v(a)");
+    for (0..30) |_| try long.appendSlice(a, "+v(b)*v(a)");
+    try refused(a, long.items, "64 operations");
+    try refused(a, "c1 a 0 c='1p*exp(v(a))'", "write the charge itself");
+    try refused(a, "c1 a 0 c='1p*v(b)'", "write the charge itself");
+    try refused(a, "l1 a c '1m*v(b)'\nr1 c 0 1", "inductance");
+    try refused(a, "v2 c 0 dc '2*v(a)'\nr1 c 0 1", "not built here");
+    // Request 73: the start does not reach that node, and a latch would rest between its states.
+}
+
+test "a nodeset picks a latch's side even where a formula's source sets the node" {
+    // Oracle: by hand, x = tanh(3 x) has 0 and 0.9949 for its solutions, and the latch stays at 0
+    // only where nothing pushes it; ngspice 47 has 0.9949015 from a nodeset on both nodes or one,
+    // whose volts are its first iterate (`cktic.c`). The hold there moves only the source's current.
+    for ([_]struct { []const u8, f64 }{ .{ "", 0 }, .{ ".nodeset v(x)=1 v(y)=-1\n", 0.9949015 }, .{ ".nodeset v(x)=1\n", 0.9949015 }, .{ ".nodeset v(x)=-1 v(y)=1\n", -0.9949015 } }) |case| {
+        errdefer std.debug.print("with '{s}'\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const text = try std.mem.concat(arena.allocator(), u8, &.{ "latch\nb1 x 0 v=-tanh(3*v(y))\nb2 y 0 v=-tanh(3*v(x))\nr1 x 0 1k\nr2 y 0 1k\n", case[0], ".op\n.end\n" });
+        const result = try only(arena.allocator(), text);
+        try testing.expectApproxEqAbs(case[1], try at(result, 0, "v(x)"), 2e-6);
+        try testing.expectApproxEqAbs(-case[1], try at(result, 0, "v(y)"), 2e-6);
+    }
+}

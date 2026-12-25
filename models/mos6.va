@@ -7,7 +7,8 @@
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
 // Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 and a negative LD are taken, as mos6temp.c takes them;
-// RSH without NRD or NRS is no resistance, as in ngspice, not one square's.
+// RSH without NRD or NRS is no resistance, as in ngspice, not one square's; GMIN is the circuit's and counts
+// M times; NSUB sets nothing without TOX, PHI neither; a CBD or CBS of 0 that is given is none.
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 //
@@ -71,7 +72,7 @@ module mos6(d, g, s, b);
     parameter real    mj   = 0.5 from [0:inf) exclude 1.0;      // bottom grading
     parameter real    mjsw = 0.5 from [0:inf) exclude 1.0;      // sidewall grading
     parameter real    fc   = 0.5 from [0:1);      // forward-bias cap coefficient
-    parameter real    gmin = 1e-12 from [0:inf);  // junction conductance floor [S]
+    parameter real    gmin = $simparam("gmin") from [0:inf);  // junction conductance floor [S]
 
     // ---- gate overlap capacitance, oxide, geometry, temperature -------------
     parameter real    tox  = 0.0 from [0:inf);                         // oxide thickness [m]
@@ -169,22 +170,20 @@ module mos6(d, g, s, b);
         phix   = phi;
         gammax = gamma;
         vtox   = vto;
-        if ($param_given(nsub) && nsub * 1e6 > 1.45e16) begin
+        if ($param_given(nsub) && nsub * 1e6 > 1.45e16 && coxp > 0.0) begin
             if (!$param_given(phi)) phix = max(0.1, 2.0 * vtnom * ln(nsub * 1e6 / 1.45e16));
-            if (coxp > 0.0) begin   // both remaining overrides divide by Cox'
-                if (!$param_given(gamma))
-                    gammax = sqrt(2.0 * 11.7 * 8.854214871e-12
-                                  * 1.6021766208e-19 * nsub * 1e6) / coxp;
-                if (!$param_given(vto)) begin
-                    fermis = ty * 0.5 * phix;
-                    if (tpg != 0.0) begin
-                        fermig = tpg * ty * 0.5 * egnom;
-                        wkfng  = 3.25 + 0.5 * egnom - fermig;
-                    end else wkfng = 3.2;
-                    wkfngs = wkfng - (3.25 + 0.5 * egnom + fermis);
-                    vfb    = wkfngs - nss * 1e4 * 1.6021766208e-19 / coxp;
-                    vtox   = vfb + ty * (gammax * sqrt(phix) + phix);
-                end
+            if (!$param_given(gamma))
+                gammax = sqrt(2.0 * 11.7 * 8.854214871e-12
+                              * 1.6021766208e-19 * nsub * 1e6) / coxp;
+            if (!$param_given(vto)) begin
+                fermis = ty * 0.5 * phix;
+                if (tpg != 0.0) begin
+                    fermig = tpg * ty * 0.5 * egnom;
+                    wkfng  = 3.25 + 0.5 * egnom - fermig;
+                end else wkfng = 3.2;
+                wkfngs = wkfng - (3.25 + 0.5 * egnom + fermis);
+                vfb    = wkfngs - nss * 1e4 * 1.6021766208e-19 / coxp;
+                vtox   = vfb + ty * (gammax * sqrt(phix) + phix);
             end
         end
         // KC from TOX/U0 (note the extra 0.5 relative to MOS1's KP rule), only
@@ -251,9 +250,9 @@ module mos6(d, g, s, b);
             isatd = is * m * ist;
         end
 
-        if (cbs > 0.0) czbs = cbs * m * capf;
+        if ($param_given(cbs)) czbs = cbs * m * capf;
         else czbs = cj * as * m * capf;
-        if (cbd > 0.0) czbd = cbd * m * capf;
+        if ($param_given(cbd)) czbd = cbd * m * capf;
         else czbd = cj * ad * m * capf;
         // Written as an if (a phi) rather than a plain product: qdep's
         // `cz == 0.0` guard is a branch condition, and VerA re-expands a
@@ -312,8 +311,8 @@ module mos6(d, g, s, b);
         vbd = ty * $limit(V(b, di), "pnjlimds", vt, vcritd, ty);
 
         // ============ bulk junctions ======================================
-        ibs = jcur(vbs, isats, vt, gmin);
-        ibd = jcur(vbd, isatd, vt, gmin);
+        ibs = jcur(vbs, isats, vt, gmin * m);
+        ibd = jcur(vbd, isatd, vt, gmin * m);
 
         // ============ mode swap ===========================================
         if (vds >= 0.0) begin

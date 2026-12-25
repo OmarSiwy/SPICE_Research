@@ -6,7 +6,8 @@
 // depletion sharing, Meyer gate capacitances).
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
-// Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 are taken, as mos3temp.c takes them.
+// Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 are taken, as mos3temp.c takes them;
+// the least saturation conductance, 1e-12, is that of all M devices; a CBD or CBS of 0 that is given is none, whatever CJ says.
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 //
@@ -281,8 +282,8 @@ module mos3(d, g, s, b);
         cgbov = cgbo * leff * m;
 
         // Junction caps: absolute CBD/CBS if given, else CJ*area (+ CJSW*perim).
-        if (cbs > 0.0) czbs = cbs * cfb * m; else czbs = cj * cfb * as * m;
-        if (cbd > 0.0) czbd = cbd * cfb * m; else czbd = cj * cfb * ad * m;
+        if ($param_given(cbs)) czbs = cbs * cfb * m; else czbs = cj * cfb * as * m;
+        if ($param_given(cbd)) czbd = cbd * cfb * m; else czbd = cj * cfb * ad * m;
         czbssw = cjsw * cfsw * ps * m;
         czbdsw = cjsw * cfsw * pd * m;
 
@@ -418,7 +419,7 @@ module mos3(d, g, s, b);
             if (vdsx > vdsat) begin
                 if (vmax > 0.0) begin
                     // id == cdsat here (vdson was clamped to vdsat).
-                    gdsat = max(1e-12, id * (1.0 - fdrain) / max(vdsc, 1e-30));
+                    gdsat = max(1e-12 / m, id * (1.0 - fdrain) / max(vdsc, 1e-30));
                     emax  = kappa * id / (leff * gdsat);
                     arga  = 0.5 * emax * alph;
                     delxl = sqrt(arga * arga + kappa * alph * (vdsx - vdsat))
