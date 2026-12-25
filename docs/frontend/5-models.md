@@ -30,9 +30,9 @@ vf                  =  6.887978e-01
 
 | Type | For | `level` |
 |---|---|---|
-| `nmos`, `pmos` | M | 1, 2, 3, 6, 9: the classic models; 4, 5: BSIM1, 2; 8, 49: BSIM3, for `.op`, `.dc`, `.tf` and `.sens` only; 14, 54: BSIM4; 55, 56: BSIM-SOI FD, DD; 72: BSIM-CMG, FinFETs; 1040: PSP 103 |
+| `nmos`, `pmos` | M | 1, 2, 3, 6, 9: the classic models; 4, 5: BSIM1, 2; 8, 49: BSIM3, versions 3.1 to 3.3; 14, 54: BSIM4; 55, 56: BSIM-SOI FD, DD; 72: BSIM-CMG, FinFETs; 1040: PSP 103 |
 | `vdmos` | M with three nodes | none: power transistors |
-| `npn`, `pnp` | Q | 1, 2: Gummel-Poon; 4, 9: VBIC; 8: HICUM/L2 3.2.0, where ngspice 47 has 2.4.0 |
+| `npn`, `pnp` | Q | 1, 2: Gummel-Poon; 4, 9: VBIC, which does not heat itself (`rth` is left out: ngspice heats one that names its temperature as a fifth node, and here none can); 8: HICUM/L2 3.2.0, where ngspice 47 has 2.4.0 |
 | `d` | D | 1, 3: the junction diode; 6: JUNCAP |
 | `njf`, `pjf` | J | 1, 2 |
 | `nmf`, `pmf`, `nhfet`, `phfet` | Z | 1: MESFET; 2 to 4: MESA; 5, 6: HFET |
@@ -42,7 +42,21 @@ vf                  =  6.887978e-01
 
 A parameter that neither ngspice's model nor this one has is left out, with a warning that names it; one that only ngspice's has is refused. Read those warnings: they are often a typing mistake. The second spellings of ngspice are understood (`vt0` for `vto`, `va` for `vaf`, `cj0` for `cjo`). What a BSIM4 card says for noise alone (`tnoimod`, `lintnoi`, `idovvds`) is read only in a deck with a `.noise`.
 
-Values are in ngspice's units. A BSIM4 card's `version` settles only one thing: from which size on `nsd` and `ngate` are per cubic metre (1e23 at 4.8, 1.000001e24 before). The equations are those of 4.8.2 for every version.
+**Give a transistor its `ad`, `as`, `pd` and `ps`**, the areas and perimeters of its drain and source. Without them it has no junctions to charge: a chain of five of SkyWater's inverters is then 15% too fast, here as in ngspice. For one finger of width `w` whose ends are 0.29 um long, `ad=as=0.29*w` and `pd=ps=2*(w+0.29)`, in um for that kit.
+
+Values are in ngspice's units. A BSIM4 card's `version` settles only one thing: from which size on `nsd` and `ngate` are per cubic metre (1e23 at 4.8, 1.000001e24 before). The equations are those of 4.8.2 for every version. A BSIM3 card's `version` settles which release's equations run, 3.3.0, 3.2.4 to 3.2 or 3.1, as in ngspice; 3.0 is refused, and so are `nqsmod=1` and `acm` over 0.
+
+## Where a transistor or a diode differs from ngspice 47
+
+ngspice 47 is what the models here are held against. These places are left on purpose, because ngspice's own later source has mended them, its manual says otherwise, or its answer breaks what the device is. A deck that meets one is told so once.
+
+- **Diode:** recombination in reverse (`isr`) grows with the voltage; `ibv` counts for the area; `m` counts once beside `w` and `l`.
+- **Bipolar, level 1:** the area counts once in the base-collector current. Not told: `iss` over temperature goes by `ns`, and the epitaxial layer (`rco`) is that of ngspice's later source.
+- **VBIC:** `gmin` lies between the inner nodes of the collector alone, as in ngspice's later source. Not told.
+- **BSIM4:** `dtemp` warms the transistor. ngspice reads it and leaves the transistor cold.
+- **BSIM3, version 3.1 with `alpha0`:** the ionised current leaves the drain, into which the carriers run. ngspice's 3.1 takes it from the source, its later versions from the drain.
+- **BSIM3SOI, level 56:** equal transistors draw equal currents. In ngspice only the first of each size has the leakage that holds its body, and the second draws up to 2% less under its threshold.
+- **BSIM3SOI, level 56:** `xdif` is the temperature exponent of the diffusion current, as its name says. ngspice stores it as `xbjt`. Not told.
 
 ## Which to use
 
@@ -67,7 +81,7 @@ mn out in 0   0   nmos_rvt l=20n nfin=3
 
 A transistor names four nodes. Its temperature is a fifth of its own: with `shmod=1` on the card it heats itself.
 
-**The answers are right, and not yet fast.** Every other transistor here has code written for speed and this one has not yet: a chain of 500 ASAP7 inverters took 4.8 s where ngspice 47 took 5.5 (one core, 24 December 2026).
+**How fast.** ASAP7's cards have code written for speed: a chain of 500 inverters takes 0.40 s where ngspice 47 takes 5.2 (one core, 25 December 2026), at any temperature from -40 to 125 degrees and any length from 20 to 100 nm. A longer channel, and a card with other flags, with self-heating (`shmod=1`), or with a resistance at the gate or the ends (`rgatemod`, `rdsmod`) is evaluated some ten times slower, about as fast as in ngspice.
 
 ## Bins
 

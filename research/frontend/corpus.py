@@ -23,6 +23,7 @@ import json
 import math
 import os
 import re
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -278,6 +279,21 @@ def verdict(spice, deck):
                 if found is None or not check["percent_min"] <= found[2].at(0, 0).real <= check["percent_max"]:
                     return "wrong", "the distortion"
                 continue
+            if check["kind"] == "sample_moments":
+                found = next((p for p in every if p[0].lower() == check["plot"].lower()), None)
+                col = column(found[1], check["column"]) if found else None
+                if col is None or len(found[2]) != check["row_count"]:
+                    return "wrong", f"no {check['row_count']} rows of {check['column']}"
+                values = [found[2].at(row, col).real for row in range(len(found[2]))]
+                mean, sigma = statistics.fmean(values), statistics.stdev(values)
+                if not (check["mean_min"] <= mean <= check["mean_max"] and check["stddev_min"] <= sigma <= check["stddev_max"]):
+                    return "wrong", f"{check['column']} has a mean of {mean:.4g} and a sigma of {sigma:.4g}"
+                continue
+            if check["kind"] == "repeatability":
+                subprocess.run([spice, os.path.basename(deck), f"out={raw}", "format=raw"], capture_output=True, cwd=os.path.dirname(deck))
+                if [p[2].values for p in every] != [p[2].values for p in plots_of(open(raw, "rb").read())]:
+                    return "wrong", "a second run has other numbers"
+                continue
             if check["kind"] != "measure":
                 return "unjudged", check["kind"]
             line = next((line for line in done.stdout.splitlines() if line.lower().split("=")[0].strip() == check["name"].lower()), None)
@@ -297,7 +313,8 @@ WORTH = {"pass": 2, "other": 2, "refused": 1, "failed": 1, "unjudged": 1, "wrong
 SLOPE = "ngspice's AC leaves out the base resistance's own slope; ours is the slope of its DC curve"
 TOTAL = "ngspice's total at 3 points a decade; at 1,000 it is ours"
 VTL = "ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current"
-OURS = {"regression/bjt_rbb_irb_ac.sp": SLOPE, "regression/bjt_rbb_rbm_ac.sp": SLOPE, "regression/bjt_card_tempco.sp": SLOPE,
+OURS = {"dc/diode_area_sidewall.sp": "IBV counts per area at level 1 too, by the manual (7.2.2, IBVeff = IBV AREAeff) and ngspice's source since e828574, whose build says 2.684085039 as ours; 47 says 2.666334846, 45 the corpus' 2.356824272 (docs/DECISIONS.md M13)",
+        "regression/bjt_rbb_irb_ac.sp": SLOPE, "regression/bjt_rbb_rbm_ac.sp": SLOPE, "regression/bjt_card_tempco.sp": SLOPE,
         "noise/device_vbic_noise_scale.sp": "ngspice's total at 25 points a decade; at 1,000 it is ours", **{f"noise/device_bsim4_noise{deck}.sp": TOTAL for deck in ("", "_triode", "_tnoimod1", "_ad_body_bias", "_ad_multiplicity3", "_ad_n_forward", "_ad_n_reverse",
                                                                     "_ad_near_zero_forward", "_ad_near_zero_reverse", "_ad_nf4", "_ad_p_forward", "_ad_p_reverse", "_ad_tnoimod0")},
         **{f"noise/device_bsim4_noise_ad_velocity{deck}.sp": f"{VTL}; and {TOTAL}" for deck in ("", "_lc_explicit", "_lc_zero")},
@@ -307,17 +324,27 @@ OURS = {"regression/bjt_rbb_irb_ac.sp": SLOPE, "regression/bjt_rbb_rbm_ac.sp": S
         "invalid/hspice_brace_behavioural.sp": "HSPICE's rule, no braces after vol=; ngspice 47 takes them and says 2 V on this deck, as ours"}
 
 
+def record(path, names, whole):
+    """An earlier run's rows by name. Stops where they are no record of `names`: one that stands twice, and in a `whole` run one missing or too many."""
+    rows = [line.rstrip("\n").split("\t") for line in open(path)]
+    count = collections.Counter(row[1] for row in rows)
+    off = [f"{name} stands {times} times" for name, times in count.items() if times > 1]
+    if whole:
+        off += [f"{name} is missing" for name in names if name not in count] + [f"{name} is asked no more" for name in count if name not in set(names)]
+    if off:
+        raise SystemExit(f"{path} is no record of this run: {'; '.join(off[:9])}")
+    return {row[1]: row for row in rows}
+
+
 def main():
     if len(sys.argv) < 3:
         raise SystemExit(__doc__)
     spice, root = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
     told = dict(a.split("=", 1) for a in sys.argv[3:] if "=" in a)
     parts = [a for a in sys.argv[3:] if "=" not in a]
-    known = {}
-    if "known" in told:
-        known = {deck: (state, why) for state, deck, why in (line.rstrip("\n").split("\t") for line in open(told["known"]))}
     decks = sorted(os.path.relpath(d, root) for d in glob.glob(os.path.join(root, "**", "*.sp"), recursive=True) if os.path.exists(d[:-3] + ".expected.json"))
     decks = [d for d in decks if not parts or any(p in d for p in parts)]
+    known = {deck: (state, why) for deck, (state, _, why) in record(told["known"], decks, not parts).items()} if "known" in told else {}
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         verdicts = list(pool.map(lambda deck: verdict(spice, os.path.join(root, deck)), decks))
         ngspice = os.path.abspath(told["ngspice"]) if "ngspice" in told else None
@@ -334,7 +361,7 @@ def main():
     lines = [f"{state}\t{deck}\t{why}" + (f"; kept: {OURS[deck]}" if state == "wrong" and deck in OURS else "") for deck, (state, why) in zip(decks, verdicts)]
     if "out" in told:
         open(told["out"], "w").write("\n".join(lines) + "\n")
-    worse = [f"worse: {deck}, {known[deck][0]} before, is not in the corpus" for deck in known if not parts and deck not in decks]
+    worse = []
     better = []
     shifted = []
     for deck, line, (state, why) in zip(decks, lines, verdicts):

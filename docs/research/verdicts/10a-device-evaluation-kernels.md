@@ -347,7 +347,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Lesson.** Run what a branch brings once in a Debug build, over decks and not only tests.
 - **Open.** Which bound is right for these models, each gate charge (ngspice) or each node's (BSIM4's rule): errors 0.96 of the first's in the mean, on seven decks.
 - **On a card.** The same shapes; not timed.
-- **Evidence.** [DECISIONS VK16](../../DECISIONS.md).
+- **Evidence.** [DECISIONS VK17](../../DECISIONS.md).
 
 ### kernel-many-cards One vector over transistors of several cards: OPEN
 

@@ -362,6 +362,7 @@ test "the old MOS levels' derivatives are their values' slopes with a body effec
     const short = [_]P{ .{ .name = "nsub", .value = 1e16 }, .{ .name = "nfs", .value = 1e11 }, .{ .name = "delta", .value = 1 }, .{ .name = "xj", .value = 3e-7 }, .{ .name = "vmax", .value = 1e5 } };
     const third = short ++ [_]P{ .{ .name = "theta", .value = 0.1 }, .{ .name = "eta", .value = 0.5 }, .{ .name = "kappa", .value = 0.3 } };
     var wrong: u32 = 0;
+    var left_out = false;
     for ([_]struct { []const u8, []const P }{
         .{ "mos1", &.{.{ .name = "lambda", .value = 0.05 }} },
         .{ "mos2", &(short ++ [_]P{ .{ .name = "ucrit", .value = 1e4 }, .{ .name = "uexp", .value = 0.1 }, .{ .name = "neff", .value = 2 } }) },
@@ -369,7 +370,10 @@ test "the old MOS levels' derivatives are their values' slopes with a body effec
         .{ "mos6", &.{ .{ .name = "gamma1", .value = 0.05 }, .{ .name = "sigma", .value = 0.05 }, .{ .name = "lambda0", .value = 0.05 }, .{ .name = "lambda1", .value = 0.01 } } },
         .{ "mos9", &third },
     }) |case| {
-        const kind = std.meta.stringToEnum(device.Kind, case[0]) orelse continue;
+        const kind = std.meta.stringToEnum(device.Kind, case[0]) orelse {
+            left_out = true;
+            continue;
+        };
         const said = try std.mem.concat(gpa, P, &.{ &every, case[1] });
         defer gpa.free(said);
         const card = try device.prepare(gpa, kind, said, &.{});
@@ -380,6 +384,51 @@ test "the old MOS levels' derivatives are their values' slopes with a body effec
         };
     }
     try testing.expectEqual(0, wrong);
+    if (left_out) return error.SkipZigTest;
+}
+
+test "a SOI transistor's slopes with both ends of its channel at one voltage are those a nanovolt beside" {
+    // Oracle: the charges are smooth in vds on the forward side, so their slopes are continuous there. A drain-source voltage
+    // that rounding left at -1e-17 V met a clamp at 0, which kept the value and dropped its slope (DECISIONS M13).
+    const gpa = testing.allocator;
+    var left_out = false;
+    for ([_][]const u8{ "b3soifd", "b3soidd" }) |name| {
+        const kind = std.meta.stringToEnum(device.Kind, name) orelse {
+            left_out = true;
+            continue;
+        };
+        const card = try device.prepare(gpa, kind, &.{ .{ .name = "capmod", .value = 3 }, .{ .name = "k1", .value = 0.4964 } }, &.{ .{ .name = "w", .value = 3e-6 }, .{ .name = "l", .value = 1e-6 } });
+        defer gpa.free(card);
+        const record = device.layoutOf(kind);
+        var roots: [64]u8 = undefined;
+        _ = device.mergesOf(kind, card, roots[0..record.unknown_count]);
+        const drain = 0;
+        const source = 2;
+        for (0..64) |step| {
+            var in: [2][columns_max]f64 = undefined;
+            var prng: std.Random.DefaultPrng = .init(step);
+            inputs(record, in[0..1], prng.random());
+            in[0][source] = 0;
+            in[0][drain] = 0;
+            in[1] = in[0];
+            in[1][drain] = 1e-9;
+            for (&in) |*point| for (point[0..record.unknown_count], 0..) |*value, unknown| {
+                value.* = point[roots[unknown]];
+            };
+            var out: [2][columns_max]f64 = undefined;
+            call(device.entriesOf(kind).linearize, card, &in, inputCount(record), &out, record.linearize_count);
+            for (record.outputs[0..record.linearize_count], 0..) |output, index| {
+                if (output.plane != .c) continue;
+                var largest: f64 = 0;
+                for (record.outputs[0..record.linearize_count], out[1][0..record.linearize_count]) |other, value| {
+                    if (other.plane == .c and other.row == output.row) largest = @max(largest, @abs(value));
+                }
+                errdefer std.debug.print("{s}: {d} by {d} is {e}, beside it {e}\n", .{ name, output.row, output.column, out[0][index], out[1][index] });
+                try testing.expectApproxEqAbs(out[1][index], out[0][index], 1e-4 * largest);
+            }
+        }
+    }
+    if (left_out) return error.SkipZigTest;
 }
 
 test "the residual-only mode equals the values of the full evaluation, bitwise" {
@@ -591,6 +640,7 @@ test "a MESFET or a HEMT has a node inside for each resistance its card gives, a
     const rd: device.Parameter = .{ .name = "rd", .value = 20 };
     const rs: device.Parameter = .{ .name = "rs", .value = 20 };
     const rg: device.Parameter = .{ .name = "rg", .value = 5 };
+    var left_out = false;
     for ([_]Case{
         .{ "mesa", &.{}, 0 },
         .{ "mesa", &.{ rd, rs }, 2 },
@@ -599,7 +649,10 @@ test "a MESFET or a HEMT has a node inside for each resistance its card gives, a
         .{ "hfet1", &.{ rd, rs }, 2 },
         .{ "hfet1", &.{ rd, rs, rg }, 3 },
     }) |case| {
-        const kind = std.meta.stringToEnum(device.Kind, case[0]) orelse continue; // built with other models
+        const kind = std.meta.stringToEnum(device.Kind, case[0]) orelse {
+            left_out = true; // built with other models
+            continue;
+        };
         const card = try device.prepare(testing.allocator, kind, case[1], &.{});
         defer testing.allocator.free(card);
         const record = device.layoutOf(kind);
@@ -610,6 +663,7 @@ test "a MESFET or a HEMT has a node inside for each resistance its card gives, a
         errdefer std.debug.print("{s} with {d} resistances\n", .{ case[0], case[1].len });
         try testing.expectEqual(case[2], inside);
     }
+    if (left_out) return error.SkipZigTest;
 }
 
 test "a card is refused through the library for a name, a fraction or a range the model does not take" {
@@ -709,7 +763,6 @@ test "committed state: accept writes pending only, commit moves it, a snapshot r
     var stateful: u32 = 0;
     for (production) |kind| if (device.layoutOf(kind).state_count > 0) {
         stateful += 1;
-        const record = device.layoutOf(kind);
         const card = try defaultCard(gpa, kind);
         defer gpa.free(card);
         var circuit = built: {
@@ -717,9 +770,10 @@ test "committed state: accept writes pending only, commit moves it, a snapshot r
             errdefer builder.deinit();
             const batch = try device.productionCard(&builder, kind, card, 1);
             var terminals: [8]core.circuit.NodeId = undefined;
-            for (terminals[0..record.terminal_count], "abcdefgh"[0..record.terminal_count]) |*terminal, name| terminal.* = builder.node(&.{name});
-            batch.tie(terminals[0..record.terminal_count]);
-            try batch.instance(&builder, terminals[0..record.terminal_count], &.{});
+            const named = device.layoutOf(device.modelOfKernel(kind)).terminal_count;
+            for (terminals[0..named], "abcdefgh"[0..named]) |*terminal, name| terminal.* = builder.node(&.{name});
+            batch.tie(terminals[0..named]);
+            try batch.instance(&builder, terminals[0..named], &.{});
             break :built try builder.finish();
         };
         defer circuit.deinit();
@@ -776,7 +830,6 @@ test "at a step's end a rejected lane keeps its device state bit for bit, and an
     defer pool.deinit(gpa);
     var moved: u32 = 0;
     for (production) |kind| if (device.layoutOf(kind).state_count > 0) {
-        const record = device.layoutOf(kind);
         const card = try defaultCard(gpa, kind);
         defer gpa.free(card);
         var circuit = built: {
@@ -784,9 +837,10 @@ test "at a step's end a rejected lane keeps its device state bit for bit, and an
             errdefer builder.deinit();
             const batch = try device.productionCard(&builder, kind, card, 1);
             var terminals: [8]core.circuit.NodeId = undefined;
-            for (terminals[0..record.terminal_count], "abcdefgh"[0..record.terminal_count]) |*terminal, name| terminal.* = builder.node(&.{name});
-            batch.tie(terminals[0..record.terminal_count]);
-            try batch.instance(&builder, terminals[0..record.terminal_count], &.{});
+            const named = device.layoutOf(device.modelOfKernel(kind)).terminal_count;
+            for (terminals[0..named], "abcdefgh"[0..named]) |*terminal, name| terminal.* = builder.node(&.{name});
+            batch.tie(terminals[0..named]);
+            try batch.instance(&builder, terminals[0..named], &.{});
             break :built try builder.finish();
         };
         defer circuit.deinit();

@@ -17,19 +17,24 @@
 //! - `pub const Frame = struct`: the parameters of one body, called once.
 //!     - `pub fn init(arena: Allocator, outline: *const Outline, scope: u32, up: ?*Frame, state: State) Allocator.Error!Frame`
 //! - `pub const Caller = struct`: where an evaluator stood.
-//! - `pub const Builtin = enum`: ngspice's functions.
 //! - `pub const Evaluator = struct`
 //!     - `pub fn value(evaluator: *Evaluator, cursor: *Cursor) Error!f64`
 //!     - `pub fn formulaOf(evaluator: *Evaluator, cursor: *Cursor, into: *Formula, closed: bool) Error!f64`
+//!     - `pub fn noneLeft(evaluator: *Evaluator, cursor: *Cursor) Error!void`
 //!     - `pub fn parameter(evaluator: *Evaluator, name: Key, place: Place) Error!f64`
 //!     - `pub fn knowsModel(evaluator: *const Evaluator, name: Key) bool`
 //!     - `pub fn enter(evaluator: *Evaluator, frame: *Frame) Caller`
 //!     - `pub fn leave(evaluator: *Evaluator, caller: Caller) void`
+//!     - `pub fn drawFor(evaluator: *Evaluator, what: What, name: Key) ?Owner`: what is drawn next is for `name`.
+//!     - `pub fn giveBack(evaluator: *Evaluator, before: ?Owner) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const cursors = @import("cursor.zig");
+const Builtin = @import("builtin.zig").Builtin;
+const arguments_max = @import("builtin.zig").arguments_max;
+const pow = @import("builtin.zig").pow;
 const names = @import("names.zig");
 const number = @import("number.zig");
 const outlines = @import("outline.zig");
@@ -39,6 +44,9 @@ const Formula = formulas.Formula;
 const isFollowing = formulas.isFollowing;
 const unwritten = formulas.unwritten;
 const Cursor = cursors.Cursor;
+const Dice = @import("dice.zig").Dice;
+const Owner = @import("dice.zig").Owner;
+const What = @import("dice.zig").What;
 const Place = cursors.Place;
 const Key = names.Key;
 const Outline = outlines.Outline;
@@ -61,6 +69,8 @@ pub const Frame = struct {
     values: []f64 = &.{},
     states: []State = &.{},
     arguments: []const Argument = &.{},
+    /// The path of the call, for what is drawn in it (`dice.zig`).
+    path: u64 = 0,
 
     /// The frame of a call of `scope`, every parameter in `state`.
     pub fn init(arena: Allocator, outline: *const Outline, scope: u32, up: ?*Frame, state: State) Allocator.Error!Frame {
@@ -73,94 +83,6 @@ pub const Frame = struct {
 
 /// The frames an evaluator stood in before it entered another.
 pub const Caller = struct { frame: *Frame, watched: ?*Frame };
-
-/// ngspice's functions. The last six draw at random there; here they give
-/// their nominal value, their first argument.
-pub const Builtin = enum {
-    sqr,
-    sqrt,
-    sin,
-    cos,
-    exp,
-    ln,
-    arctan,
-    abs,
-    pow,
-    pwr,
-    max,
-    min,
-    int,
-    log,
-    log10,
-    sinh,
-    cosh,
-    tanh,
-    ternary_fcn,
-    sgn,
-    ceil,
-    floor,
-    asin,
-    acos,
-    atan,
-    asinh,
-    acosh,
-    atanh,
-    tan,
-    nint,
-    agauss,
-    gauss,
-    unif,
-    aunif,
-    limit,
-
-    fn takes(function: Builtin) [2]usize {
-        return switch (function) {
-            .pow, .pwr, .unif, .aunif, .limit => .{ 2, 2 },
-            // ESpice takes more than two of these; ngspice reads two.
-            .max, .min => .{ 2, arguments_max },
-            .ternary_fcn, .agauss, .gauss => .{ 3, 3 },
-            else => .{ 1, 1 },
-        };
-    }
-
-    fn of(function: Builtin, given: []const f64) f64 {
-        const x = given[0];
-        return switch (function) {
-            .sqr => x * x,
-            .sqrt => @sqrt(x),
-            .sin => @sin(x),
-            .cos => @cos(x),
-            .exp => @exp(x),
-            .ln, .log => @log(x),
-            .log10 => @log10(x),
-            .arctan, .atan => std.math.atan(x),
-            .abs => @abs(x),
-            .pow => pow(x, given[1]),
-            .pwr => pow(@abs(x), given[1]),
-            .max, .min => extreme: {
-                var found = x;
-                for (given[1..]) |other| found = if ((other > found) == (function == .max)) other else found;
-                break :extreme found;
-            },
-            .int => @trunc(x),
-            .nint => nearest(x),
-            .sinh => std.math.sinh(x),
-            .cosh => std.math.cosh(x),
-            .tanh => std.math.tanh(x),
-            .ternary_fcn => if (x != 0) given[1] else given[2],
-            .sgn => if (x > 0) 1 else if (x == 0) 0 else -1,
-            .ceil => @ceil(x),
-            .floor => @floor(x),
-            .asin => std.math.asin(x),
-            .acos => std.math.acos(x),
-            .asinh => std.math.asinh(x),
-            .acosh => std.math.acosh(x),
-            .atanh => std.math.atanh(x),
-            .tan => @tan(x),
-            .agauss, .gauss, .unif, .aunif, .limit => x,
-        };
-    }
-};
 
 /// Reads expressions in the names of a frame.
 pub const Evaluator = struct {
@@ -182,6 +104,8 @@ pub const Evaluator = struct {
     turn: ?Place = null,
     /// Where what follows the circuit is written down; null where a value may not follow it.
     writes: ?*Formula = null,
+    /// The numbers of this run of a Monte Carlo; null for a deck that has none.
+    dice: ?*Dice = null,
 
     /// The value at the cursor, which moves past it: a number, a name, or an
     /// expression in braces, in quotes or bare. A bare one goes on over an
@@ -286,8 +210,13 @@ pub const Evaluator = struct {
         frame.states[row] = .reading;
         const caller = evaluator.enter(frame);
         defer evaluator.leave(caller);
-        var cursor = evaluator.outline.files.at(evaluator.outline.scopes.items[frame.scope].parameters.values()[row]);
-        frame.values[row] = try evaluator.value(&cursor);
+        const parameters = &evaluator.outline.scopes.items[frame.scope].parameters;
+        const before = evaluator.drawFor(.parameter, parameters.keys()[row]);
+        defer evaluator.giveBack(before);
+        var cursor = evaluator.outline.files.at(parameters.values()[row]);
+        // All that stands behind it is its value: SkyWater writes `x = {nominal} + switch*agauss(..)`.
+        frame.values[row] = try evaluator.read(&cursor, null, true);
+        try evaluator.noneLeft(&cursor);
         frame.states[row] = .known;
         return frame.values[row];
     }
@@ -321,6 +250,12 @@ pub const Evaluator = struct {
             }
             if (operator == .power and left < 0) evaluator.turn = cursor.place();
             cursor.at += operator.bytes();
+            // What a zero multiplies is drawn, for a parameter keeps it, but it moves nothing.
+            const is_moot = operator == .times and left == 0;
+            if (evaluator.dice) |dice| dice.zeros += @intFromBool(is_moot);
+            defer if (evaluator.dice) |dice| {
+                dice.zeros -= @intFromBool(is_moot);
+            };
             const right = if (binding == .power)
                 try evaluator.operand(cursor)
             else
@@ -350,7 +285,7 @@ pub const Evaluator = struct {
                 if (!cursor.take(')')) return evaluator.refuse(cursor.place(), "a '(' without its ')'", .{});
                 break inner;
             },
-            '{', '\'' => break try evaluator.enclosed(cursor),
+            '{', '\'', '"' => break try evaluator.enclosed(cursor),
             '0'...'9', '.' => break number.read(cursor.text, &cursor.at) orelse return evaluator.refuse(cursor.place(), "a point without a digit", .{}),
             else => break try evaluator.named(cursor),
         };
@@ -413,19 +348,53 @@ pub const Evaluator = struct {
                 const into = evaluator.writes orelse return unwritten;
                 return try into.call(evaluator.arena, known, arguments) orelse evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "'{s}' of what follows the circuit is not built", .{written});
             };
-            return known.of(arguments);
+            return evaluator.drawn(known, arguments) orelse known.of(arguments);
         };
         if (own.arguments.len != arguments.len) return evaluator.refuse(place, "'{s}' takes {d} arguments, not {d}", .{ written, own.arguments.len, arguments.len });
         var given: [arguments_max]Argument = undefined;
         for (given[0..arguments.len], own.arguments, arguments) |*into, argument, worth| into.* = .{ .name = argument, .value = worth };
-        var frame: Frame = .{ .scope = outlines.none, .up = evaluator.frame, .arguments = given[0..arguments.len] };
+        var frame: Frame = .{ .scope = outlines.none, .up = evaluator.frame, .arguments = given[0..arguments.len], .path = evaluator.frame.path };
         const caller = evaluator.frame;
         defer evaluator.frame = caller;
         evaluator.frame = &frame;
         evaluator.depth += 1;
         defer evaluator.depth -= 1;
         var body = evaluator.outline.files.at(own.body);
-        return evaluator.enclosed(&body);
+        const result = try evaluator.formula(&body, true);
+        try evaluator.noneLeft(&body);
+        return result;
+    }
+
+    /// Refuses what stands behind a value that took all it could, unless that is the next `key=` of the card.
+    pub fn noneLeft(evaluator: *Evaluator, cursor: *Cursor) Error!void {
+        const left = cursor.item() orelse return;
+        const word = evaluator.outline.files.wordAt(left.place);
+        if (left.key == 0 and !std.ascii.startsWithIgnoreCase(word, "params")) return evaluator.refuse(left.place, "'{s}' stands behind a value and is no part of it", .{word});
+    }
+
+    /// What `known` draws, null where it is none that does or nothing is drawn. As in `xpressn.c`: a spread of zero
+    /// or less is none.
+    fn drawn(evaluator: *Evaluator, known: Builtin, given: []const f64) ?f64 {
+        const dice = evaluator.dice orelse return null;
+        const nominal = given[0];
+        return switch (known) {
+            .agauss => if (given[1] > 0 and given[2] > 0) nominal + given[1] / given[2] * dice.normal() else nominal,
+            .gauss => if (given[1] > 0 and given[2] > 0) nominal + nominal * given[1] / given[2] * dice.normal() else nominal,
+            .aunif => nominal + given[1] * dice.even(),
+            .unif => nominal + nominal * given[1] * dice.even(),
+            .limit => if (dice.even() > 0) nominal + given[1] else nominal - given[1],
+            else => null,
+        };
+    }
+
+    /// From here on what is drawn is for `name` of the evaluator's frame, until `giveBack` is given what this returns.
+    pub fn drawFor(evaluator: *Evaluator, what: What, name: Key) ?Owner {
+        return if (evaluator.dice) |dice| dice.own(evaluator.frame.path, what, name) else null;
+    }
+
+    /// What is drawn is for whoever it was for before.
+    pub fn giveBack(evaluator: *Evaluator, before: ?Owner) void {
+        if (evaluator.dice) |dice| dice.owner = before.?;
     }
 
     /// An operation on a value that follows the circuit: a row where it is written down, else what says that it follows.
@@ -485,15 +454,10 @@ pub const Evaluator = struct {
     }
 };
 
-/// C's, as ngspice calls it: Zig's own is off by more in the last place.
-extern "c" fn pow(x: f64, y: f64) f64;
-
 /// The most expressions inside each other, parameters that name each other
 /// counted: each takes about a kilobyte of stack.
 const depth_max = 500;
 
-/// The most arguments of a call.
-const arguments_max = 16;
 
 /// How tightly an operator binds, the tightest first.
 const Binding = enum(u8) { power, product, sum, comparison, both, either };
@@ -605,14 +569,6 @@ fn builtin(name: Key) ?Builtin {
     return std.meta.stringToEnum(Builtin, names.spelled(&name));
 }
 
-/// To the nearest whole number, a half to the even one.
-fn nearest(x: f64) f64 {
-    const down = @floor(x);
-    const above = x - down;
-    if (above != 0.5) return @round(x);
-    return if (@mod(down, 2) == 0) down else down + 1;
-}
-
 /// A byte of a name; its first is no digit and no point.
 fn isName(byte: u8, first: bool) bool {
     return std.ascii.isAlphabetic(byte) or byte == '_' or (!first and (std.ascii.isDigit(byte) or std.mem.findScalar(u8, ".#@[]$", byte) != null));
@@ -656,6 +612,7 @@ const Walked = struct {
 test "expressions bind and round as ngspice's formula does" {
     // Oracle: each value worked by hand from `xpressn.c`, and ngspice 47's own
     // but for three of them (`research/frontend/expressions.py`).
+    // `k * 2` stands before another value on its card, so it ends at the blank (NL22).
     const cases = [_]struct { []const u8, f64 }{
         .{ "{1+2*3}", 7 },               .{ "{(1+2)*3}", 9 },           .{ "'2^3^2'", 64 },
         .{ "{-2^2}", -4 },               .{ "{2*-3}", -6 },             .{ "{2**3}", 8 },
@@ -665,7 +622,7 @@ test "expressions bind and round as ngspice's formula does" {
         .{ "{!0+1}", 2 },                .{ "{max(1,2)-min(1,2)}", 1 }, .{ "{ternary_fcn(1,5,6)}", 5 },
         .{ "{nint(2.5)+nint(3.5)}", 6 }, .{ "{int(-1.7)}", -1 },        .{ "{sgn(-3)}", -1 },
         .{ "{agauss(5,1,3)}", 5 },       .{ "2*k", 6 },                 .{ "k*2", 6 },
-        .{ "k * 2", 6 },                 .{ "{k == 3}", 1 },            .{ "{k != 3}", 0 },
+        .{ "k * 2", 3 },                 .{ "{k == 3}", 1 },            .{ "{k != 3}", 0 },
         .{ "{twice(k)+later}", 13 },     .{ "{twice(twice(1))}", 4 },   .{ "{temper}", 27 },
         .{ "{sum(1, 2)}", 3 },           .{ "{1.5meg/1k}", 1500 },      .{ "{ln(exp(2))}", 2 },
         .{ "{1 +\n+ 2}", 3 },            .{ "{sqrt(16)*(2 > 1)}", 4 },  .{ "1u", 1e-6 },

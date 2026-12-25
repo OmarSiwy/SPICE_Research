@@ -18,7 +18,7 @@
 //!     - `pub fn spelling(template: *const Template, files: *const Files, node: u32) []const u8`
 //! - `pub fn references(letter: u8) u32`: the nodes a card of that letter names.
 //! - `pub fn isForm(name: Key) bool`: whether it opens a controlled source's other forms.
-//! - `pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool: *exec.Pool, notes: *Notes, scope: u32) Notes.Error!Template`
+//! - `pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool: *exec.Pool, notes: *Notes, scope: u32, apart: bool) Notes.Error!Template`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -233,9 +233,10 @@ pub fn isForm(name: Key) bool {
     return forms.has(names.spelled(&name));
 }
 
-/// Reads the cards of `scope`. The template lives in `arena`; what is not
-/// kept is asked of `scratch`. Errors: `Refused`, once every stretch was read, and `OutOfMemory`.
-pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool: *exec.Pool, notes: *Notes, scope: u32) Notes.Error!Template {
+/// Reads the cards of `scope`. `apart`: elements of one text are not one,
+/// for each is worked out with numbers of its own. The template lives in
+/// `arena`; what is not kept is asked of `scratch`. Errors: `Refused`, once every stretch was read, and `OutOfMemory`.
+pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool: *exec.Pool, notes: *Notes, scope: u32, apart: bool) Notes.Error!Template {
     const stretches = outline.scopes.items[scope].stretches.items;
     const tallies = try scratch.alloc(Tally, stretches.len);
     defer scratch.free(tallies);
@@ -277,8 +278,18 @@ pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool:
 
     for (&reader.letters, &reader.tails) |*rows, tails| if (tails.len != 0) {
         rows.tail = try arena.alloc(u32, tails.len);
-        rows.first = try rank(arena, scratch, &.{}, tails, rows.tail);
+        if (apart) {
+            for (rows.tail, 0..) |*tail, row| tail.* = @intCast(row);
+            rows.first = rows.tail;
+        } else rows.first = try rank(arena, scratch, &.{}, tails, rows.tail);
     };
+    // Calls that end in one text are read once, and the first alone is held against its subcircuit.
+    const calls = &reader.letters['x' - 'a'];
+    for (calls.value, calls.tail, calls.place) |count, tail, place| {
+        const before = calls.value[calls.first[tail]];
+        if (count != before) try notes.fault(&outline.files, .form, place, "this call names {d} nodes, and a call of the same before it {d}", .{ count, before });
+    }
+    try notes.settled();
     var fixed: std.ArrayList(Fixed) = .empty;
     defer fixed.deinit(scratch);
     for ([_][]const u8{ "0", "gnd", "ground" }) |name| try fixed.append(scratch, .{ names.of(name), ground });
@@ -357,7 +368,7 @@ fn readDeck(arena: Allocator, body: []const u8, workers: u32, scope: u32, notes:
     const outline = try arena.create(Outline);
     outline.* = .{};
     try walk(outline, arena, testing.io, &pool, notes, try outline.files.add(arena, &pool, "deck", body));
-    const template = try read(arena, testing.allocator, outline, &pool, notes, scope);
+    const template = try read(arena, testing.allocator, outline, &pool, notes, scope, false);
     if (template.named.len > 0) try testing.expectEqualStrings("Alpha", template.spelling(&outline.files, 0));
     return template;
 }

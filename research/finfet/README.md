@@ -71,11 +71,28 @@ So BSIM-CMG costs what BSIM4 costs: 150 to 200 ns for today's 3,300 (estimated f
 BSIM-BULK asks for `asinh` and `cosh` besides (a logarithm and a root, an exponential); BSIM-IMG for `sin`, `cos`, `tan`, `atan`, `sinh` and `cosh`, of which the first four have no lane form yet.
 A shape line here serves one combination of flags: ASAP7's eight cards share theirs (`igcmod 1 igbmod 0 gidlmod 1 geomod 1 rdsmod 0`), n and p apart.
 
+**The line for the kernel, written before its first run** (24 December 2026). ASAP7's n and p cards get a kernel each. It is taken if a chain of 500 ASAP7 inverters (`chain`, 1 ns, the run of part 3) takes 1.7 s or less on one core, where it takes 4.8 today, and if every current, charge and partial of the kernel is VerA's own evaluation's within 1e-9 of its row at the points of `tests/model_kernels.zig`, and `tests/finfet.zig` passes unchanged. *Expected:* some 2,000 operations, so 150 to 250 ns an evaluation for 3,300 to 3,900, and 1.0 to 1.2 s the run. No other model's generated text changes, device or kernel.
+
+*What an evaluation consisted of*, before the kernel: the same `evalQ` on ASAP7's n card in families that carry fewer partials, one quiet core. All 20 partials 3,690 ns; without the temperature's two 2,640; without the 13 this card does not use 2,390;
+no partial at all, the values alone, 1,750. Noise is not in it. So half is the values, and leaving out what nobody reads would have brought the run from 4.8 to some 3.1 s: not enough, and the kernel has none of them.
+
+*What came* (25 December 2026, DECISIONS VK16): the line is met, in two quiet pairs on one core (`/tmp/quiet-finkernel.sh`, both ALONE):
+
+| ASAP7 transistors | with the kernels | before them | ngspice 47 |
+|---|---|---|---|
+| 1,000 | 0.403 and 0.404 s | 4.60 and 4.58 s | 5.25 and 5.17 s |
+| 1,000, four cores | 0.125 and 0.123 s | 1.23 and 1.25 s | not run |
+| 4,000 | 1.79 and 1.79 s | 17.9 s, a run of its own | 28.7 and 28.2 s |
+
+The kernels agree with VerA's own evaluation within 1e-9 for currents and charges and 1e-6 for their partials, as every kernel but BSIM4's does, on their own cards and on 200 random ones of each polarity (`tests/model_kernels.zig`); `tests/finfet.zig` passed unchanged, and got 18 biases with the drain below the source, every terminal against ngspice 47, at rest and at 1 GHz. No other kernel's text changed, all 30 compared.
+*Where the forecast was wrong:* the evaluation, 150 to 250 ns expected, takes some 380. The kernel has 3,310 operations where the scratch copy had counted 1,996, with 44 exponentials and 31 logarithms; BSIM4's bench kernel has 1,691 with 14 and 8. The run is shorter than forecast all the same, for the matrix of four terminals costs nothing.
+*How many shapes a kit needs,* asked in the list of what I did not know: five for ASAP7, whose eight cards share their flags. An n card's `ucs` is an exponent that is 1 at 25 degrees and leaves the straight line there on either side; a p channel's short-channel term ends between 20 and 24 nm. From -40 to 125 degrees and from 20 to 100 nm every card has its kernel; at 240 nm an n card has none and runs by VerA's evaluation. A shape costs a build with BSIM-CMG 146 s of one processor and 1.7 MB of code; a default build has neither.
+
 ## 5. What the held factor and replay ask
 
 Both take a transistor of four terminals with at most five nodes inside and no current among its unknowns (`kept_shape.zig`); sky130 brings the closing of the inner nodes. BSIM-CMG has at most
 `di`, `si` with `rdsmod`, `ge`, `gi` with `rgatemod`, and `di1`, `si1` between; two of the last fall together. So with the kernel of part 4 it fits, its gate resistance included: a linear conductance inside, which closing takes as it takes BSIM4's body network.
-What does not fit is the fifth terminal, the temperature. Without self-heating it carries nothing and has to leave the kernel's record: some 20 lines in `vera_map.zig` and `batch.zig`. With `shmod 1` such a card keeps VerA's evaluation and the exact factor.
+The fifth terminal, the temperature, is not in a kernel's record where the card does not heat itself. With `shmod 1` such a card keeps VerA's evaluation and the exact factor. `src/device/assembly/inner.zig`, which closes inner nodes, has nothing to do for ASAP7: its cards leave none.
 
 *What it would come to* (estimated, not measured): the ASAP7 chain some 0.2 to 0.4 s for ngspice's 5.0. `logic_1k` in BSIM4, as many transistors at as many operations each, takes 0.18 s for 1,180 iterations; this chain has 836.
 
@@ -86,7 +103,7 @@ What does not fit is the fifth terminal, the temperature. Without self-heating i
 ## 7. Licences
 
 BSIM-CMG 112.1.0, BSIM-BULK 107.2.1, BSIM-IMG 103.1.0: ECL-2.0, University of California (`models/LICENSES.md`, licence and notice files beside them). ASAP7's cards: BSD 3-clause, Arizona State University; they may be kept here with their notice.
-They were fetched from `The-OpenROAD-Project/asap7_pdk_r1p7`, `models/hspice/7nm_TT_160803.pm`, sha256 `684708ee...`, and are not in this repository yet.
+They were fetched from `The-OpenROAD-Project/asap7_pdk_r1p7`, `models/hspice/7nm_TT_160803.pm`, sha256 `684708ee...`, the two `rvt` cards are in `tests/fixtures/frontend/asap7_rvt.pm` with the notice, and as `models/cards/asap7_*.zon` for the kernels.
 
 ## BSIM-BULK
 
@@ -100,5 +117,5 @@ contract stays as it is; some 20 lines in `src/vera/tables.zig` and `evaluate.zi
 
 ## What I do not know
 
-Whether the generator meets something after the list above once it makes right code; the scratch copy ends without a refusal, but it was not run. How many shapes a real kit's cards need. Whether AC and noise hold.
+Whether the generator meets something after the list above once it makes right code; the scratch copy ends without a refusal, but it was not run. Whether AC and noise hold.
 Decks and scripts: `spice-work/rivals/try/finfet/` (`fin.py`, `chain.py`), `rivals/try/psp/list.sh`.

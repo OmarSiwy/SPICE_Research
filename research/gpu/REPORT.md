@@ -1,5 +1,7 @@
 # GPU builder report (plan phase 6): the oracle on cards, the calibration tool, measured machine files
 
+The code measured here left the core on 24 December 2026 (DECISIONS G9). To repeat a run, check out 106e4978.
+
 Branch `gpu`, from `main` 3943b15, `main` merged at beb6b9c (the `perf`
 landing). Cards rented on Modal (workspace `omarsiwy`, environment
 `Claude`); every container is in `research/gpu/SPEND.md`. Decisions are

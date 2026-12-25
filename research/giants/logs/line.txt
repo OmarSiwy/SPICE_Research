@@ -37,3 +37,25 @@ What came of the operating points (24 December 2026, 20:29 to 20:36). `timed.sh 
 grid_1m   four cores 20.7 s, 9.46 GB -> 7.3 s, 2.87 GB (run 19.24 -> 5.63)   one core 20.7 s, 9.91 GB -> 9.7 s, 3.28 GB (run 19.22 -> 8.32)
 ibmpg6    four cores 45.0 s, 12.74 GB -> 6.8 s, 2.84 GB (run 42.53 -> 4.13)  one core 45.5 s, 12.84 GB -> 6.5 s, 2.91 GB (run 43.17 -> 4.40)
 Against the arithmetic above (the run without reading the file): grid_1m 8.3 and 5.6 s for 3.5 and 1.1, ibmpg6 4.4 and 4.1 for 3 and 1. Four cores give 1.48 and 1.07.
+
+The order of a grid at rest (written 25 December 2026, 03:10, before its run). Quiet, one core, seconds of the run: ibmpg6 4.40, of it the order 3.07 and the factor 1.15; grid_1m 8.32, order 3.50, factor 3.46. SO2 orders twice where the factor
+is thick, by two numberings, and says itself that the second repays in 15 factors; a linear circuit at rest takes one. Change: that one factor is ordered once. Expected: ibmpg6's order 1.7 s, its run 0.70 of today's; grid_1m's run 0.87, its factor
+up to 1.08. Kill line: ibmpg6's run over 0.85 of today's, or grid_1m's over 1.00, one core, in turns.
+
+What came of the single order (25 December 2026, 07:12 to 07:14, timed.sh, ALONE on 0-3, others 17% of a core; -Dprobe programs of 1acd50ab and cd6f01a2, one core, in turns; seconds):
+power_grid_ibm.op pins-main run 5.53 symbolic 3.67 factor 1.18
+power_grid_ibm.op one-order run 4.61 symbolic 2.80 factor 1.17
+power_grid_ibm.op one-order run 4.59 symbolic 2.76 factor 1.19
+power_grid_ibm.op pins-main run 5.54 symbolic 3.72 factor 1.15
+power_grid_ibm.op pins-main run 5.50 symbolic 3.69 factor 1.15
+power_grid_ibm.op one-order run 4.67 symbolic 2.83 factor 1.18
+power_grid_ibm.op: one-order over pins-main: run 0.833 symbolic 0.759 factor 1.025
+grid_1m.op pins-main run 8.99 symbolic 3.53 factor 5.04
+grid_1m.op one-order run 8.66 symbolic 3.14 factor 5.09
+grid_1m.op one-order run 9.11 symbolic 3.35 factor 5.30
+grid_1m.op pins-main run 9.22 symbolic 3.70 factor 5.08
+grid_1m.op pins-main run 9.26 symbolic 3.65 factor 5.17
+grid_1m.op one-order run 8.47 symbolic 3.07 factor 4.99
+grid_1m.op: one-order over pins-main: run 0.940 symbolic 0.860 factor 1.002
+ALONE on 0-3 (others: 17% of a core)
+Both lines are met. The order fell less than expected: 0.76 and 0.86 of it, not half.

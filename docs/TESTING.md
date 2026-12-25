@@ -109,16 +109,17 @@ Gate on the exit code, never on a piped tail.
 | A registered candidate drifting: P1 and P2 | every instance evaluated (bypass off, one worker, width 1), bitwise: the staged cells and limited points of one batch of every model of the build through iterates that move every node, one node or nothing, a lane's field set and state committed between, at 1 and 3 lanes, widths 1 and 4, 1 and 2 workers; op, dc and tran through the spine on an SRAM and a BSIM4 chain, every value, iteration and step count; the evaluations counted by hand on nine instances in three states; the selection's word compare at every length through three vector widths, its first-occurrence table against a quadratic scan, the widest gaps against a sort | `tests/bypass/stage.zig`, `tests/bypass/spine.zig`, `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | merge |
 | A registered candidate drifting: P4 | the unchanged acceptance test: the collection's operating point of the shared example; Newton's point from zero on a BSIM4 chain and the square-law chain, within the acceptance bound, in fewer Newton iterations; the waves of a chain by hand; the graph's matching and levels by hand (a torn rail, a cycle, parallel components, a cut edge, no zero-free diagonal); supply meshes that drop, and rails no ideal source holds, against the ladder and the rail by hand; the memo's copies counted by hand; a sweep on an allocator that hands out NaN; each lane of a batch bitwise its own run, at every width, 1 and 3 workers (`tests/wave_lanes.zig`) | `tests/wave_order.zig`, `src/solver/nonlinear/wave_order.zig` | merge |
 | A registered candidate drifting: S4 | brief 4.10's oracle: a closed-form envelope | known gaps, `tests/known_gaps/` | merge (expected failures) |
-| A registered item's declarations drift from the planner's | `plan.Item` and `Item.class`; every item but the host-ceiling gate has one file | `tests/registered.zig` | merge |
-| Wrong placement | table-driven cases including ESpice's `placement.tsv`; purity by types and compile-time evaluation | `tests/placement/` | merge |
-| A backend trusted before it is proven | the `oracle_passed` flag; the planner never auto-places without it | `tests/placement/cases.zig`, `tests/placement/machines.zig` | merge |
+| A registered item's declarations drift from the planner's | `plan.Item` and `Item.class`; every item has one file | `tests/registered.zig` | merge |
+| Wrong placement | table-driven cases; purity by types and compile-time evaluation | `tests/placement/` | merge |
+| A circuit placed where it cannot run | without a pin every plan stays on the host; a pin to a card whose kernels do not know the circuit is refused by the spine and by an estimate | `tests/placement/cases.zig`, `tests/advise.zig` | merge |
 | A non-conforming analysis, technique or device file | it fails to compile with the intended message; a new file is picked up | `build/modules.zon` (`compile_fail`), `tests/registry/pickup.py`, `tests/registry/lists.zig` | merge |
 | An unmet requirement code | a compile error naming the codes; the README matrix reproduced | `tests/compile_fail/requirement_unmet.zig`, `tests/spine.zig` | merge |
 | A missing assertion | death cases: the process aborts on the assertion | `tests/asserts.zig` | merge |
 | The probe costs something when off | zero-sized types and a FOLDED codegen pair | `tests/probe_off.zig`, `tests/codegen.zig` | merge |
 | A result garbled by the output layer | readers written from RFC 4180 and the ngspice manual | `tests/output_round_trip.zig`, `tests/spine.zig` | merge |
-| A kernel missing from the GPU image | the PTX holds every entry the slice launches | the PTX check in `build.zig` | merge |
-| A GPU kernel differs from the host | the width-1 host run, bitwise (a produced NaN equal as a class), on the card, one test per exported entry and a coverage test both ways | `tests/gpu_oracle.zig` (`zig build oracle` installs it as `gpu-oracle`; DECISIONS G1) | in `zig build test` (the card half skipped without a CUDA device); on a card host by `gpu-oracle`, passed on an L4, an A100 and an H100 (research/gpu/REPORT.md) |
+| A kernel missing from the GPU image | the PTX holds every entry of a window's kernels | the PTX check in `build.zig` | merge |
+| A card's kernel differs from the host | the same body run thread by thread on the host, bitwise, one test a kernel on random tables, and a coverage test | `tests/card_oracle.zig` | in `zig build test`, the card half where a CUDA device opens |
+| A card's rounds publish another transient | the host's window of the same width: its steps, every unknown within a hundredth of reltol, from an operating point and from given voltages; whole runs on the card the bytes of the host's kernels; a card that stops leaves the one-step loop's bytes | `tests/card_window.zig` | the same |
 | A known gap closes without anyone noticing, or a document lists stale ones | the gap runner; the table rendered into this file | `tests/known_gaps.zig` | merge |
 | A wrong complex factor or solve | dense Gaussian elimination with partial pivoting in complex arithmetic; the scaled residual against Higham's bound; `std.math.Complex` for each element operation | `src/solver/linear/sparse_lu/root.zig`, `element.zig` | merge |
 | A wrong transposed solve | the scaled residual of `A^T x = b` recomputed from `A`, real and complex | `src/solver/linear/sparse_lu/root.zig` | merge |
@@ -229,11 +230,7 @@ stub's error only, no body was run against it. B4 (item 4) is built, its
 estimator tested against plain Monte Carlo, its shared nominal factor too
 (`tests/shared_factor.zig`; docs/REQUESTS.md, request 19). P1 and P2 (item 6)
 and P4 (item 7) are built, their checks closed and turned into suites
-(`tests/bypass/`, `tests/wave_order.zig`). The host-ceiling gate (item 9) is a rule of `plan.place`,
-tested in `tests/placement/`.
-
-Conditions that are not gaps of a body: the GPU oracle compares only where
-a CUDA device opens (DECISIONS F14), and no card has `oracle_passed`.
+(`tests/bypass/`, `tests/wave_order.zig`).
 
 ## Exit criteria a script can check
 
@@ -241,5 +238,34 @@ a CUDA device opens (DECISIONS F14), and no card has `oracle_passed`.
 - The style gate exits 0.
 - The known-gap runner's open names equal the table's, and this file's
   block equals the table rendered.
-- Every backend a release claims has `oracle_passed` set from a run of the
-  GPU oracle on that card model.
+
+## Holding a device model against ngspice
+
+A model that is wrong but agrees with itself passes every test of its own slopes, so its values are held against a second program.
+Reading the C beside the file finds what one looks for; random cards find the rest. In this order:
+
+1. **Build with every model**, `-Dmodels=all`. A suite skips a model that is not in the build, and the default build holds few.
+2. **Defaults**: `research/models/defaults.py <ngspice's src/spicelib/devices> <model>` lists what a card leaves out and the two sides fill in otherwise.
+3. **Random cards**: `research/models/transistor_cards.py` (`diode_cards.py` for a diode), 400 first. Each is one device at some 30 biases,
+   both directions and the bulk a little forward, at rest and at 1 MHz.
+4. **`smallest=<n>`** strikes each wrong card down to what it is wrong by, and counts the cards that end alike. It took minutes from "207 of
+   400 bipolars off" to "`area` alone". Take a cause out with `without=`, or mend it, and run again: the next one was hidden behind it.
+5. **`from=<file>`** starts from a kit's own cards and moves a third of their values, each with its length and width versions: a kit's all but cancel, and a base moved alone is another transistor. A free draw seldom gives together what every kit card gives:
+   BSIM4's ionised current left the wrong end in reverse on nearly every card of two kits, and showed on 2 of 1,908 free ones.
+6. **Before you call it a fault**, take the card's series resistances out, and solve the one device alone, tighter. ngspice stops short on its own
+   tolerance where hundreds of devices stand in one deck; at 1 MHz it uses partials of its own, which a series resistance mixes into the rest.
+   One device's answer can hang on its neighbours: two equal SOI transistors differ in ngspice. Where its small signal is not the slope of its charges, `charges` asks a ramp in time too.
+   Never hold two programs against each other at exactly 0 V between two terminals that may change places or sides: BSIM4's capacitances jump there, and rounding decides the side.
+   Stay 1 to 2 mV off. Three differences of 9 to 17% stood on such points and none was a fault.
+7. **Which ngspice**: release 47, and its head where upstream has mended a fault of its own (docs/DECISIONS.md M13). A find that is gone against the head is 47's.
+8. **Pin it**: a card in `tests/fixtures/ngspice_defaults.py`, red with the old file, green with the new. Say how many cards were compared, not only how many were off.
+
+Before a survey is believed, ask three things of it.
+
+- *Did it look both ways?* A quarter of the biases reversed, and only the driven terminals compared, called BSIM4's ionised current right while it left the wrong end.
+- *Would it see a model that is wrong and agrees with itself?* Slopes against differences do not; only another program's values do.
+- *How small a current can it see?* Take the floor from the same bias, never from the whole card: one gate a volt forward hid the leakage of every other bias, and a floor of ten times gmin hid a diode's gmin counted M times.
+  State the floor in amperes beside the number of cards.
+
+And one of the program: is it the one you mean? A model mended yesterday shows as a fault in a program of the day before.
+

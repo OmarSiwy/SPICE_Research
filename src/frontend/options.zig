@@ -8,6 +8,7 @@
 //! - `pub fn read(evaluator: *Evaluator) Error!Asked`
 
 const std = @import("std");
+const assert = std.debug.assert;
 const core = @import("core");
 const names = @import("names.zig");
 const periodic = @import("periodic.zig");
@@ -93,9 +94,11 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
             if (asked.settings.clock == null) asked.settings.clock = .{ .step = step, .end = end };
             while (cursor.item()) |item| {
                 if (std.ascii.isAlphabetic(cursor.peek())) {
-                    asked.settings.starts = asked.settings.starts or cursor.name() == comptime names.of("uic");
+                    // Taken first: an `or` that knows its answer would leave the word, and this loop has no end then.
+                    const word = cursor.name();
+                    asked.settings.starts = asked.settings.starts or word == comptime names.of("uic");
                 } else cursor.skipValue();
-                _ = item;
+                assert(cursor.at > item.place.at);
             }
         },
         .option => while (cursor.item()) |item| {
@@ -135,6 +138,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
             asked.settings.names = asked.settings.names or cursor.text[cursor.at] == '@';
         },
         .initial, .nodeset, .step, .four, .fft => {},
+        .scatter => rests.* = true,
     }
 }
 

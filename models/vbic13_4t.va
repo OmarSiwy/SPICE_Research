@@ -16,8 +16,13 @@
 //  Changed here, 24 December 2026: rci, rbi and rbp are 0.1 ohm where not given and never under 0.01, as ngspice has them
 //  (vbicsetup.c:47, 62, 71, vbicmpar.c:20). At 0 rbp was a milliohm, and its thermal noise, which ngspice and this file
 //  put across re, five times the whole output's above 1 GHz. TESTGIVEN asks whether a parameter was given; it said yes
-//  always, so every pnp was an npn. hrcf is 1 where not given (vbicsetup.c), not 0, and gmin the circuit's, not 1e-12. tnom follows .options, as the manual has
-//  it for every device; vbicsetup.c:42 takes 27 whatever they say.
+//  always, so every pnp was an npn. hrcf is 1 where not given (vbicsetup.c), not 0. tnom follows .options, as the manual has it for every device;
+//  vbicsetup.c:42 takes 27 whatever they say.
+//  25 December 2026: rcx, rbx, re and rs of 0 are no resistance, their nodes one (vbicsetup.c:417-476); they were a milliohm. gmin is
+//  the simulator's, which was 1e-12 whatever the deck asked for, and counts once a device (vbicload.c:760-771, as ngspice's head 5314f238 has it).
+//  A transistor heats itself where rth is over 0 and selft, if given, is 1 (vbicsetup.c:471-480); at rth of 0 it did so across 1 mK/W.
+//  A junction goes on as a straight line from 1e6 A, where the file had 1 A and ngspice has none: at 3 A the current was 9% short.
+//  ngspice's needs a fifth node for it, its temperature (inp2q.c ties one that is not named to ground): the reader gives this one no rth.
 //
 //   1. Functions redefined to work properly in Verilog-A, previously
 //      they were substituted by special code to generate .va files
@@ -242,7 +247,8 @@
         `define GIVEN(paramName,variable,true,false) variable = true;
         `define SCALE   scaleFac =  scale;
         `define SHRINKL shrinkL  =  1.0-0.01*shrink;
-        `define GMIN    gminMod  =  gmin;
+        // ngspice adds gmin to the scaled currents: once a device, whatever its area and m.
+        `define GMIN    gminMod  =  gmin/(m*area);
         `define IMAX    imaxMod  =  imax;
         // ESPice: ngspice scales every current and charge by area*m
         // (vbicload.c:170 SCALE, applied at 4035-4127).
@@ -1005,6 +1011,7 @@ branch (xf2)          c_xf2;
 //
 
 `MPRco( rth       ,   0.0     ,"C/W"       ,   0.0,   inf, "thermal resistance")
+parameter integer selft = 1; // heats where rth is over 0, unless the card gives another number here
 `MPRco( cth       ,   0.0     ,"J/C"       ,   0.0,   inf, "thermal capacitance")
 
 //
@@ -1121,7 +1128,7 @@ analog begin : analogBlock
         if ($param_given(pnjmaxi)) begin
             imaxMod  =  pnjmaxi;
         end else begin
-            imaxMod  = $simparam("pnjmaxi",1.0);
+            imaxMod  = $simparam("pnjmaxi",1.0e6);
         end
 
         if (`TESTGIVEN(npn)) begin
@@ -1346,14 +1353,14 @@ analog begin : analogBlock
         //  Parameter mappings
         //
 
-        Gcx      =  rcx_t>1.0e-3 ? 1.0/rcx_t  : 1.0e3;
+        Gcx      =  rcx>0.0 ? 1.0/rcx_t : 0.0;
         Gci      =  1.0/max(rci_t,1.0e-2);
-        Gbx      =  rbx_t>1.0e-3 ? 1.0/rbx_t  : 1.0e3;
+        Gbx      =  rbx>0.0 ? 1.0/rbx_t : 0.0;
         Gbi      =  1.0/max(rbi_t,1.0e-2);
-        Ge       =  re_t >1.0e-3 ? 1.0/re_t   : 1.0e3;
+        Ge       =  re>0.0 ? 1.0/re_t : 0.0;
         Gbp      =  1.0/max(rbp_t,1.0e-2);
-        Gs       =  rs_t >1.0e-3 ? 1.0/rs_t   : 1.0e3;
-        Gth      =  rth_t>1.0e-3 ? 1.0/rth_t  : 1.0e3;
+        Gs       =  rs>0.0 ? 1.0/rs_t : 0.0;
+        Gth      =  rth>0.0 ? 1.0/rth_t : 0.0;
         Ivef     =  vef_t>0.0    ? 1.0/vef_t  : 0.0;
         Iver     =  ver_t>0.0    ? 1.0/ver_t  : 0.0;
         Iikf     =  ikf_t>0.0    ? 1.0/ikf_t  : 0.0;
@@ -1635,9 +1642,9 @@ analog begin : analogBlock
         Ibex     =  Ibex + gminMod * Vbex;
         Ibep     =  Ibep + gminMod * Vbep;
         Ibc      =  Ibc  + gminMod * Vbci;
-        // ngspice puts gmin on Irci (three terms, vbicload.c:765-770), not
-        // on Igcx.
-        Irci     =  Irci + gminMod * (Vrci + Vbci + Vbcx);
+        // ngspice puts gmin on Irci, not on Igcx; release 47 had Vbci and Vbcx
+        // beside Vrci there, which its head took out (vbicload.c, 5c4e9ab).
+        Irci     =  Irci + gminMod * Vrci;
             Ibcp     =  Ibcp + gminMod * Vbcp;
 
         //
@@ -1754,19 +1761,21 @@ analog begin : analogBlock
         I(b_bci) <+ Ibc;
         I(b_bxcx)<+ Igcx;
         I(b_bep) <+ Ibep;
-        I(b_rcx) <+ Ircx;
+        if (rcx > 0.0) I(b_rcx) <+ Ircx; else V(b_rcx) <+ 0.0;
         I(b_rci) <+ Irci;
-        I(b_rbx) <+ Irbx;
+        if (rbx > 0.0) I(b_rbx) <+ Irbx; else V(b_rbx) <+ 0.0;
         I(b_rbi) <+ Irbi;
-        I(b_re)  <+ Ire;
+        if (re > 0.0) I(b_re) <+ Ire; else V(b_re) <+ 0.0;
         I(b_rbp) <+ Irbp;
             I(b_bcp) <+ Ibcp;
             I(b_cep) <+ Iccp;
-            I(b_rs)  <+ Irs;
+        if (rs > 0.0) I(b_rs) <+ Irs; else V(b_rs) <+ 0.0;
         I(b_xf1) <+ Ixf1;
         I(b_xf2) <+ Ixf2;
-        Pwr(b_rth) <+ Irth;
-        Pwr(b_ith) <+ Ith;
+        if ((rth > 0.0) && (selft == 1)) begin
+            Pwr(b_rth) <+ Irth;
+            Pwr(b_ith) <+ Ith;
+        end else Temp(b_rth) <+ 0.0;
     end // loadStatic
 
     begin : loadDynamic
@@ -1782,7 +1791,7 @@ analog begin : analogBlock
         // excess-phase or thermal ones.
         (* vera_lte = 0 *) I(c_xf1) <+ ddt(Qxf1);
         (* vera_lte = 0 *) I(c_xf2) <+ ddt(Qxf2);
-        (* vera_lte = 0 *) Pwr(b_rth) <+ ddt(Qcth);
+        if ((rth > 0.0) && (selft == 1)) (* vera_lte = 0 *) Pwr(b_rth) <+ ddt(Qcth);
     end // loadDynamic
 
     //
@@ -1801,16 +1810,16 @@ analog begin : analogBlock
             I(b_cei) <+ white_noise  (2*1.6021766208e-19*abs(Itzf),"transport current shot noise");
             I(b_bep) <+ white_noise  (2*1.6021766208e-19*abs(Ibep),"Ibep shot noise");
             I(b_bep) <+ flicker_noise(m*kfn*pow(abs(Ibep/m),afn),bfn,"Ibep flicker noise");
-            I(b_rcx) <+ white_noise  (`MFACTOR_USE*4*1.38064852e-23*tdevK*Gcx,"rcx thermal noise");
+            if (rcx > 0.0) I(b_rcx) <+ white_noise  (`MFACTOR_USE*4*1.38064852e-23*tdevK*Gcx,"rcx thermal noise");
             I(b_rci) <+ white_noise  (4*1.38064852e-23*tdevK*((abs(Irci)+`MFACTOR_USE*1.0e-10*Gci)/(abs(Vrci)+1.0e-10)),"rci thermal noise");
-            I(b_rbx) <+ white_noise  (`MFACTOR_USE*4*1.38064852e-23*tdevK*Gbx,"rbx thermal noise");
+            if (rbx > 0.0) I(b_rbx) <+ white_noise  (`MFACTOR_USE*4*1.38064852e-23*tdevK*Gbx,"rbx thermal noise");
             I(b_rbi) <+ white_noise  (`MFACTOR_USE*4*1.38064852e-23*tdevK*qb*Gbi,"rbi thermal noise");
-            I(b_re)  <+ white_noise  (`MFACTOR_USE*4*1.38064852e-23*tdevK*Ge,"re thermal noise");
+            if (re > 0.0) I(b_re)  <+ white_noise  (`MFACTOR_USE*4*1.38064852e-23*tdevK*Ge,"re thermal noise");
             // ngspice injects the rbp thermal noise across the emitter
             // resistance, not across rbp (vbicnoise.c:122); matched here.
-            I(b_re)  <+ white_noise  (`MFACTOR_USE*4*1.38064852e-23*tdevK*qbp*Gbp,"rbp thermal noise");
+            if (re > 0.0) I(b_re)  <+ white_noise  (`MFACTOR_USE*4*1.38064852e-23*tdevK*qbp*Gbp,"rbp thermal noise");
                 I(b_cep) <+ white_noise  (2*1.6021766208e-19*abs(Iccp),"parasitic transport current shot noise");
-                I(b_rs)  <+ white_noise  (`MFACTOR_USE*4*1.38064852e-23*tdevK*Gs,"rs thermal noise");
+                if (rs > 0.0) I(b_rs)  <+ white_noise  (`MFACTOR_USE*4*1.38064852e-23*tdevK*Gs,"rs thermal noise");
         end
     end // noise
 

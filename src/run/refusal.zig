@@ -9,6 +9,7 @@
 const Allocator = @import("std").mem.Allocator;
 const Circuit = @import("core").circuit.Circuit;
 const device = @import("device");
+const exec = @import("exec");
 const plan = @import("plan");
 const Published = @import("solver").integrate.published.Published;
 const Fault = @import("small_signal").changed.Fault;
@@ -37,6 +38,8 @@ pub const Refusal = union(enum) {
     /// The circuit's matrix has no zero-free diagonal: it is singular
     /// whatever its values, and no factor exists.
     structurally_singular,
+    /// The plan names a card, and no point came from it: the bytes it asked for and those there were, or zeros where it stopped for another reason.
+    card: exec.Room,
     /// Memory ran out inside the batch.
     out_of_memory,
 

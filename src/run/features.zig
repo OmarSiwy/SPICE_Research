@@ -44,6 +44,7 @@ pub const Analysis = struct {
     /// The lane plan's operations, and the entries of the held factor the trial made (`plan.Features`).
     lane_operations: u64 = 0,
     held_entries: ?u64 = null,
+    on_card: bool = false,
     /// What the topology did with the nodes ideal sources fix (`plan.Features.fixed_nodes`).
     fixed_nodes: plan.FixedNodes = .none,
     /// Whether its lanes take a start the planner chooses (`plan.Features.chooses_start`).
@@ -96,19 +97,18 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
         .linear_parasitic_share = if (devices == 0) 0 else @as(f64, @floatFromInt(parasitics)) / @as(f64, @floatFromInt(devices)),
         .duplicate_state_fraction = if (instances == 0) 0 else 1 - @as(f64, @floatFromInt(classes)) / @as(f64, @floatFromInt(instances)),
         .factor_pairs = counts.pairs,
-        .critical_path_depth = counts.depth,
         .widest_front = counts.widest_front,
         .wide_front_share = wideShare(counts),
         .dissected = if (dissected) |other| .{
             .nonzeros = other.nonzeros,
             .pairs = other.pairs,
-            .depth = other.depth,
             .widest_front = other.widest_front,
             .wide_front_share = wideShare(other),
         } else null,
         .rows_in_lanes = analysis.rows_in_lanes,
         .lane_operations = analysis.lane_operations,
         .held_entries = analysis.held_entries,
+        .on_card = analysis.on_card,
         .fixed_nodes = analysis.fixed_nodes,
         .replay_bar = analysis.replay_bar,
         .models = kernels,
@@ -130,13 +130,14 @@ pub fn replayBarOf(row: anytype) plan.ReplayBar {
 }
 
 /// The pins of `overrides` that reach a batch of `family`: an integrator,
-/// a window of steps, a replay on a budget and a held factor the transients, a steady-state solver the periodic
+/// a window of steps, a card, a replay on a budget and a held factor the transients, a steady-state solver the periodic
 /// ones, a start those that choose one (DECISIONS T9, P5, BA3). A session
 /// holds the operating points of the first two and the dependents of the last.
 pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bool) plan.Overrides {
     var pins = overrides;
     if (family != .transient) pins.integrator = null;
     if (family != .transient) pins.window = null;
+    if (family != .transient) pins.evaluate = null;
     if (family != .transient and pins.bypass == .budget) pins.bypass = null;
     if (family != .periodic) pins.steady = null;
     if (!chooses_start) pins.initialiser = null;
