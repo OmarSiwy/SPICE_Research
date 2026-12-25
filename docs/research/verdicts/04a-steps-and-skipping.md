@@ -246,6 +246,28 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 **2026-12-22, campaign.** Prototyped outside the core (`lossy.cpp`), on the RC line without end, whose kernel has the same long memory and a known answer (right to 1e-14). A line and step at 1,000 points on EPYC 9654: the loop 1,230 ns; weights once a step and each line's sum in lanes along the history 112 (11x); eight lines at once in index order 154 (8.0x); the kernel as 36 exponentials, each moved on by one product a step, **59 (21x)**, 5.8e-6 apart from the exact sum, and the same at 3,000 points where the loop needs 3,700. All three passed their lines. The lines at once have the loop's own bits only if the compiler may not fuse a product and a sum; otherwise 4e-16 apart. The first two still grow with the square of the steps. On a card one queued launch costs 2.1 us, or 36 lines of the last form on one core, so it pays above some hundreds of lines. [report](../../../research/campaign/evaluations/REPORT.md).
 
+### line-k Coupled coils, any number of them: OPEN
+
+- **What it is.** A pair of coupled coils as an instance of `kinduc.va`, whose terminals are the coils' currents.
+- **Reasoning.** The model is there and its partials are constant. Two things are missing: a terminal that is a current, and a table that adds each pair's part to the flux of its coils, which ngspice tests whole (`indtrunc.c:24`).
+- **What would improve or reopen it.** Its turn: after the RF cards and Monte Carlo.
+- **Evidence.** [The plan](../../../research/lines/README.md), 24 December 2026, from ngspice 47's source and ours; nothing built.
+
+### line-t A line without loss by its travelling waves: OPEN
+
+- **What it is.** Each end of the line is its impedance and a voltage that the other end sent one delay ago.
+- **Reasoning.** Within a step the two ends do not touch, so nothing iterates and the circuit parts there. The work is in the time loop: a corner arrives at the other end one delay later, and the list of corners is made before the run. Landing on one time that only the run knows is built (`aimed`); several of them, ahead of the step, are not.
+- **What would improve or reopen it.** After line-k.
+- **Evidence.** [The plan](../../../research/lines/README.md); nothing built.
+
+### line-o A lossy line as sums of exponentials: OPEN
+
+- **What it is.** line-t's table with the line's admittance and its loss as sums of exponentials, fitted once a model.
+- **Reasoning.** es-ltra above timed the form: one product a term and step, however long the run. ngspice's own way grows with the square of the steps.
+- **What it assumes.** That a line with an inductance can be fitted as well as the RC line was. Not tried.
+- **What would improve or reopen it.** After line-t.
+- **Evidence.** [The plan](../../../research/lines/README.md); es-ltra for the times.
+
 ### ce-publish Publish the point after the last update: TAKEN
 
 - **What it is.** ngspice accepts a step because its last update is small, and then publishes the point without that update. This publishes the point with it: voltages x + dx, charges at that point along each device's linear model, and the charge currents that belong to them.
