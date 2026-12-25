@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| decided by its line: a line with loss stays beside the matrix | a hundred by parts beside `logic_10k` are 1.44 of a hundred ideal lines, where 1.3 was allowed, with 12,422 unknowns for 5,622 and 562 exact factors for none; the terms kept in T's table add no unknown | T18, `research/lines/README.md` |
 | decided, before its numbers: which form a line with loss gets | with a hundred of them beside `logic_10k` the form that keeps the held factor and costs at most 1.3 of ideal lines there; if both do, the fewer lines of code in `src/` and the reader together; if neither, the terms inside `Lines` | T18, `research/lines/README.md` |
 | fault: the forecast took a longest step of its own | it did not know that a line holds the steps to half its delay, and gave 50 steps for the 154 there are at the least; the clock and the forecast now ask one function | `tests/advise.zig`, T17 |
 | fault: one line cost a large circuit its held factor | 6.5 times the instructions a point on `logic_10k`; said to be 1.26, for the deck had a coil in the line's place, whose letter that driver reads for `l`; what an end reads of the other is zero in time and is now left out | T17, `tests/held.zig` |
