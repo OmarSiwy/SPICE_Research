@@ -126,11 +126,4 @@ A card: no production model has an entry there (request 46), `bsource.va` neithe
 
 ## What came of it, 24 December 2026
 
-Steps 1 and 2 are built (DECISIONS NL15, NL17; `src/frontend/formula.zig`, `behaviour.zig`, `tests/formulas.zig`). Lines for the log of trials, to move to `docs/research/16-log.md` once that page is in main:
-
-| Date | What | Number | Where |
-|---|---|---|---|
-| 24 December | a formula as a tape in `bsource.va`, taken | 43 formulas within 1e-9 of ngspice 47; 74 ns an evaluation for 3 operations and some 8 for each more | here, section 2 |
-| 24 December | a kernel a formula, and a tape over lanes, not built | 0.8 and 4.7 ns an evaluation in a scratch bench, beside 24 for the rest of a step | here, section 2 |
-| 24 December | the compile time of `bsource`, `bsource_i`, `bsource_q` | 15.2, 15.6 and 13.1 s of one core, every run disturbed | DECISIONS NL17 |
-| 24 December | BSIM-CMG without a kernel, taken for its answers | 17.8 s for ngspice's 5.0 on 1,000 of ASAP7's transistors, one core | [finfet](../finfet/README.md) |
+Steps 1 and 2 are built (DECISIONS NL15, NL17; `src/frontend/formula.zig`, `behaviour.zig`, `tests/formulas.zig`). The trials' numbers are in the [log](../../docs/research/16-log.md).

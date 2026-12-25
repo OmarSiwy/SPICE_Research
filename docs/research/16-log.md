@@ -9,6 +9,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured: the tape for a value that follows the circuit | 74 ns an evaluation for 3 operations and some 8 for each more; a kernel a formula 0.8, a tape over lanes 4.7, both in a scratch bench, beside 24 for the rest of a step | [expressions](../../research/expressions/README.md) |
+| measured: BSIM-CMG without a kernel | 17.8 s for ngspice's 5.0 on 1,000 of ASAP7's transistors; 14.1 of it the factor, 3.9 the evaluations | [finfet](../../research/finfet/README.md) |
+| measured: what the three models for formulas take to compile | 15.2, 15.6 and 13.1 s of one core, every run disturbed | NL17 |
 | in: kernels for bipolars, for diodes, a lone device at width 1 | circuits of bipolars 0.32 to 0.52 of the time, `charge_pump` 0.77, `colpitts` 0.86 | VK12 to VK15 |
 | in: what an iteration does beside arithmetic, once or not at all | 1,195 ns an iteration beside the models where 130 are needed; twelve circuits of 1 to 14 transistors 0.872 | KR10 |
 | in: the evaluation shared out over all cards in one run | about 100 transistors 0.56 of the time at four workers | KR9 |
@@ -43,6 +46,11 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: B, E and G by value, R and C by formula | 43 formulas within 1e-9 of ngspice 47; 18 more decks of the corpus; SkyWater's kit 146 to 156 of 179 devices, none refused | NL17 |
+| fault of ngspice: a capacitor by formula is divided by its temperature factor, a formula's coefficients count from 27 degrees whatever `tnom` is, the slope of a power of a negative number | 1.1 pF is 0.909 at 127 degrees; -12 for a slope of 12 | NL17 |
+| fault: WLPEB takes WLPE0 where a card leaves it out | 0.13% of the drain's current of gf180's `pfet_10v0_asym` | REQUESTS 74 |
+| fault: a `.param` value without quotes ends at the blank in ngspice, and is read on here | 6 mV of threshold in SkyWater's `nfet_20v0_nvt` | REQUESTS 75 |
+| in: every partial held beside its own row; no other model hides a wrong one behind its default card | 42,122 cards and 525 decks | branch `card-partials` |
 | fault: a sweep cut into pieces took the wrong branch and said complete | `schmitfast` wrong at 1,222 of 2,001 points | ST12 |
 | fault: Newton's test accepts points whose currents do not balance | -330 kV on a node; 28 of 2,161 runs from given voltages | C12 |
 | fault: Meyer's gate charge staged as C(v) v | levels 1, 2, 3, 6 and 9 stopped or were wrong; the charge is summed along the path now | [15](15-robustness.md), M6 |
