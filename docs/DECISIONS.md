@@ -2103,6 +2103,22 @@ Today `bsim3.va` is the current of 3.3.0 alone, and the reader refuses it by nam
 *Held by:* random cards at rest and at 1 MHz, all of `capmod`, `xpart`, both directions, with bins, as 3.3.0, 3.2.4, 3.2.2 and 3.1, 400 each; cards near Berkeley's own two and near a real binned pair of 0.25 um (`examples/tclspice/tcl-testbench4` of ngspice, 118 and 85 such terms, version 3.2.2);
 a ring of that pair over time. *Lines:* at most 1 in 100 cards off by over 2e-4, each looked at; the pair itself within 1e-6 at rest and 2e-4 at 1 MHz; the ring's period within 1e-3 of ngspice's at the same steps. A transient's cost is measured beside BSIM4's and has no line.
 
+*Its users were at hand after all.* Four transistors of SkyWater's kit are level 49, version 3.2, `capmod` 3, with bins: `special_nfet_latch`, `special_nfet_pass`, `special_nfet_pass_flash` and `special_pfet_latch`, those of its memory cells. `models/cards/sky130_memory_tt.sp` has them as numbers.
+*The result, 25 December 2026: the lines are met.* Against ngspice 47, at every terminal and both channel directions, 59 biases a card, 1 MHz by a ramp of 0.1 uV in time beside the small signal, which at `capmod` 0 and 3 is not the slope of ngspice's own charges (2.5% off at the bulk):
+
+| Held | Off by over 2e-4 |
+|---|---|
+| the four memory cards themselves, at rest and at 1 MHz (without the 1 ohm of `rsh` at 1 MHz) | none |
+| 200 cards near them, a third of the values moved | 0 of 170 with an answer |
+| 200 cards near a 0.25 um pair with 118 and 85 length, width and product terms, version 3.2.2 | 0 of 170 |
+| 400 random cards, all four `capmod`: 3.2.4; 3.2.2 | 0 of 335; 0 of 335 |
+| the same at 3.3.0 | 11 of 335, the worst 1e-3; each was asked with ramps of 10, 1, 0.1 and 0.01 uV, and all go to ours: the judge's grain, 1e-7 of the bias's largest current |
+| a memory cell, two writes and two reads, same steps | it turns at 7.08814466 ns in both, and a read lifts the side at 0 by 251.61593 mV in both |
+| a ring of 11 inverters of the 0.25 um pair | the period within 1e-6 (line 1e-3) |
+
+*ngspice's own at 3.1, not followed:* `gmin` counts twice at the bulk; the ionised current leaves the source instead of the drain (`alpha0`; 3.2 has it right); the first transistor of the list alone gets a sidewall where the perimeter is under the width. `capmod` 3, which 3.1 has not and for which ngspice gives the channel no charge, is refused.
+*One slope is written otherwise than in the C's way:* the charge layer's smoothed thickness as a quotient, for the sum's derivative is a number of e^34 times (1 - 1) under a strong gate (M14).
+
 **ML1. Two link paths, one core: a development build links the model library, a release build compiles the models inline.**
 `build/models.zig` compiles each chosen model as one object, rooted at a
 generated file whose only line calls `exportModel` of the library's
