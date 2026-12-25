@@ -408,7 +408,7 @@ They move there when the page is on `main` (the rule at the end of SHARED.md: ev
 | 24 Dec | A thinner factor for the held inverses: cut 1e-4, 1e-3 | 0.75 and 0.3 s an inverse for 1.05; applications 1.11 and 1.46 times on `layout_100k`, 1.07 and 1.62 on `digital_pll_use`: out | section 10 |
 | 24 Dec | Fewer lengths of step: 16 apart, one for all, one only after 24 or 100 uses | 1.9, 2.7, 1.3 and more times the applications: out | section 10 |
 | 24 Dec | The memory at a clock of 1.25, 3, 8 (1 ns low) and 10 ns | nothing read, half a word, 0xffffffff, the upper half of the word; at 12 ns, 5 of them low, 0xa5a5a5a5 whole | section 10, `ram128.py` |
-| 24 Dec | A card's held inverses made again, each transistor by its own conductance at that time and not its card's mean | 757 to 119 rounds and solves 253 to 12 s on 3.5 ns of a switching memory; with the means then, 1.15 times the applications | section 10 |
+| 24 Dec | A card's held inverses made again, each transistor by its own conductance at that time and not its card's mean | 757 to 119 rounds and solves 253 to 12 s on 3.5 ns of a switching memory. The making again is what counts: with the means of that time 1.08 times the applications (2,072 for 1,919) and 34 renewals for 29 | section 10 |
 | 24 Dec | An inverse on 1, 4, 8 and 16 cores of the host | 2.17, 0.93, 0.71, 0.62 s: inverting scales, the factor stops at four | section 10 |
 | 24 Dec | Each transistor's own conductance from the start on, in place of its card's mean | 1.19 and 1.25 times the applications on the two layouts: only after a renewal | section 10 |
 | 24 Dec | A held inverse row by row (FSAI) | out by a count: 10,000 rows of over 128 entries hold 6.0 of 7.3 million | section 10 |
