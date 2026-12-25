@@ -11,9 +11,9 @@ By reading and by searching for callers in `src`, `tests`, `tools`, `bench`, `re
 | `Context` with the same eight fields | ten of the fourteen files of `src/analysis`: all but `op`, `dc`, `tran`, `pss` | 98 | compared word for word; one in `small_signal`, which all ten import |
 | `default_technique` and `forms_lane_batches` | all fourteen, `registry/analysis.zig`, `run/root.zig`, `sched/schedule.zig` | 42 | `charge_flux_mna` and `true` fourteen times; `false` in tests alone |
 | `G + jwC` factored by hand | `sp.zig` `sweep`, `sens.zig` `respond` | 35 | `small_signal.Factors` does it, and `noise` and `port_noise` call it |
-| The sum of all instances, for `evaluations` | all fourteen | 23 | one method of `Circuit` |
+| The sum of all instances, for `evaluations` | all fourteen | 23 | one method of `Circuit`; and nobody reads what `evaluations` gives, so all of it can go ([run.md](run.md)) |
 | Linearising at the lanes' operating points | `ac`, `sp`, `pz`, `tf`, `noise`, `port_noise` | 20 | the same steps in the same order |
-| Names and data copied, the scale named again | `publish` of `ac`, `pac`, `dc`, `pss`, `tran` | 17 | `schema` holds the plot's name and scale already |
+| Names and data copied, the scale named again | `publish` of `ac`, `pac`, `dc`, `pss`, `tran` | 17 | `schema` says both as well, and has no caller: one of the two goes ([run.md](run.md)) |
 | A flow made and its sources held, three times; a sweep's record told twice | `pss.zig`, `dc.zig` | 16 | read side by side |
 | Declarations no device makes: `breakpoint`, `crossing`, `min_response_delay`, `region`, `q_unlatched`, `batch_lead`, `class_inputs`; `limit_reads`, which nobody reads | `device/contract.zig`, `validate.zig`, `batch.zig` `classFields`, `kernel/evaluate.zig`, `core/circuit.zig` `class_fields` | 28 | only the validator's own test device makes them; so every field is always a class field |
 | What the replay learns, once at any width and once at four | `replay.zig`, `closed_replay.zig` `learn` | 22 | compared; its clock must be taken (RB2) |
