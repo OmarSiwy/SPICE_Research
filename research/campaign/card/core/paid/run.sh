@@ -1,28 +1,27 @@
 #!/usr/bin/env bash
 # The paid run's shell half; run.py is the other.
-#   run.sh image <out>         no card: builds card-window, main's driver and graph.cu for any AVX2 host, unpacks the decks. NV: NVIDIA's compiler (its wheels, nvidia/cu13); without it nvcc of the path
-#   run.sh part <out> <name>   on a card: pll | clocking | logic | sram | cpu | graph | kernels | tune
+#   run.sh image <out>         no card: builds the driver, with and without the probe, for any AVX2 host, and makes the decks
+#   run.sh part <out> <name>   on a card: long | short | control | cpu | regions | wide
 set -euo pipefail
-here=$(cd "$(dirname "$0")" && pwd); root=$here/../../../../..; mkdir -p "$2"; out=$(cd "$2" && pwd)
-card() { echo "@ $1 lanes=$2 ${*:3}"; "$out/bin/card-window" "$out/$1.txt" on=cuda lanes="$2" workers="${WORKERS:-4}" "${@:3}" 2>&1; }
+here=$(cd "$(dirname "$0")" && pwd); root=$here/../../../../..; mkdir -p "$2"; out=$(cd "$2" && pwd); cores=$(nproc); [ "$cores" -gt 16 ] && cores=16
+drive() { # program, deck, runs, workers, pins; prints the times, the steps and a hash of every row
+  "$out/$1/bin/vs-driver" "$out/$2.txt" "$out/answers" workers="$4" repeats="$3" "${@:5}" > "$out/said" 2>&1 || { echo "@ $2 workers=$4 ${*:5} FAILED"; tail -3 "$out/said"; return 1; }
+  echo "@ $2 workers=$4 ${*:5} $(grep -E '^(status|run_ns|steps)' "$out/answers" | tr '\n' ' ') rows $(grep -E '^row ' "$out/answers" | sha256sum | cut -c1-16)"
+}
 case $1 in
 image)
-  (cd "$root" && python3 -m ziglang build card-window vs-driver -Doptimize=ReleaseFast -Dcpu=x86_64_v3 --prefix "$out")
+  for probe in false true; do (cd "$root" && python3 -m ziglang build vs-driver -Doptimize=ReleaseFast -Dcpu=x86_64_v3 -Dprobe=$probe --prefix "$out/$([ $probe = true ] && echo probed || echo plain)"); done
   for d in "$here"/decks/*.xz; do xz -dc "$d" > "$out/$(basename "$d" .xz)"; done
-  if [ -n "${NV:-}" ]; then nvcc=("$NV/bin/nvcc" "-L$NV/lib"); else nvcc=(nvcc); fi
-  "${nvcc[@]}" -O3 -std=c++17 --extended-lambda -gencode arch=compute_80,code=sm_80 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_90,code=sm_90 -o "$out/graph" "$here/../graph.cu"
-  (cd "$out" && sha256sum bin/* graph ./*.txt) | cut -c1-16,65-; echo "IMAGE ready" ;;
+  python3 -I "$here/../ram128.py" "$out/layout_100k.txt" "$out/layout_rw.txt"
+  (cd "$out" && sha256sum -c "$here/decks/sha256sums" && sha256sum */bin/vs-driver) | cut -c1-90; echo "IMAGE ready" ;;
 part)
   case $3 in
-  pll) for w in 12 16; do card digital_pll_use $w runs=6 check=1; done ;;
-  clocking) for w in 12 16; do card caravel_clocking_use $w runs=6 check=1; done ;;
-  logic) for w in 6 12 16; do card logic_10k $w runs=6 check=1; done ;;
-  sram) for w in 8 12 16; do card sram_10k $w runs=6 check=1; done ;;
-  cpu) for d in digital_pll_use caravel_clocking_use logic_10k sram_10k; do for n in 4 8 16; do [ "$n" -le "$(nproc)" ] || continue
-         "$out/bin/vs-driver" "$out/$d.txt" "$out/answers" workers=$n repeats=5 > /dev/null; echo "@ cpu $d workers=$n $(grep '^run_ns' "$out/answers")"; done; done ;;
-  graph) "$out/graph" ;;
-  kernels) for w in 6 12 16; do card digital_pll_use $w runs=1 kernels=1; done; card logic_10k 6 runs=1 kernels=1 ;;
-  tune) for again in 1 2 3; do for d in digital_pll_use caravel_clocking_use; do for how in ahead=0 ahead=1; do card $d 12 runs=4 $how; done; done; done ;;
+  long) drive plain layout_rw 2 "$cores" window=12 evaluate=cuda; python3 -I "$here/../ram128.py" read "$out/answers" | tail -1 ;;
+  short) for w in 4 "$cores"; do drive plain layout_100k 3 "$w" window=12 evaluate=cuda; done ;;
+  control) for d in digital_pll_use caravel_clocking_use logic_10k sram_10k; do drive plain $d 6 4 window=12 evaluate=cuda; done ;;
+  cpu) for w in 4 "$cores" 8 1; do drive plain layout_100k 1 "$w"; done ;;
+  regions) for d in layout_100k layout_rw; do drive probed $d 1 "$cores" window=12 evaluate=cuda; grep '^region' "$out/answers"; done ;;
+  wide) drive plain layout_rw 1 "$cores" window=16 evaluate=cuda; python3 -I "$here/../ram128.py" read "$out/answers" | tail -1 ;;
   *) echo "no part $3"; exit 2 ;;
   esac ;;
 *) sed -n '2,5p' "$0"; exit 2 ;;
