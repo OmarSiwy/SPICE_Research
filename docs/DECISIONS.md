@@ -4993,7 +4993,7 @@ diagonal is zero), no controlled source, no loop of sources (`Taken` refuses it 
 A circuit with transistors keeps them in: there the held factor takes them out, and an exact factor has never been seen to fail on one.
 `unknowns=whole` leaves them in, which is how `tests/reduced.zig` judges it.
 *Cost.* The way to the solve that writes no copy (SO9) is not taken with them.
-*Measured*, busy machine: `ibmpg6` 74.0 to 7.3 s on one core and 12.7 to 2.8 GB (ML13's state is most of the memory); within 1.6e-13 V of the run before over 2.5 million unknowns
+*Measured* alone on the machine, before (0c326dec) and after with SO12 and ML13, the run without the reading of the deck: `ibmpg6` 42.5 to 4.1 s on four cores, 43.2 to 4.4 on one, 12.7 to 2.8 GB; `grid_1m`, which has no such source, 19.2 to 5.6 and 19.2 to 8.3 s, 9.5 to 2.9 GB (ML13's state is most of the memory); within 1.6e-13 V of the run before over 2.5 million unknowns
 and within 5.4e-6 V of the answer IBM published, over 1,670,491 nodes.
 *Hanging sources on each other* is one walk over their graph; before, each source looked through all others (`taken.hang`).
 
@@ -5495,7 +5495,7 @@ Its partials and line lie together, a record of six cache lines, and its block, 
 SkyWater's two shapes were cut on cards without squares. A layout gives every gate a fraction of a square at either end; no kernel took such a card, its two ends joined the three nodes of the body network in the matrix, and `logic_10k` took 8.2 s where the bare one takes 1.6. Four shapes with ends
 (`build/shapes.zig`), an n and a p in two tiers, take 635 of the kit's 924 cards as drawn, the same as bare. Closing needed one thing: behind a resistance the reference has no charge, VerA then writes no return of any charge to it, and `Shape.rowOf` took that for a shape it does not know; all of them
 add up to zero, so it is minus their sum all the same. The step control reads the source's charge, which ngspice does not test, by the same missing return: it is the one node the reference reaches (`returnNode`).
-*Measured* (`research/kernels/logs/sky130-drawn.txt`): a chain has ngspice 47's 232 points and 620 iterations and its volts within 1.8e-11, the rounding of a volt across ends of 7 S. Against ngspice 47 with KLU 4.0 times on 1,000 transistors and 19.7 on 10,000 on one core, 4.9 on 1,000 on four.
+*Measured* (`research/kernels/logs/sky130-drawn.txt`): a chain has ngspice 47's 232 points and 620 iterations and its volts within 1.8e-11, the rounding of a volt across ends of 7 S. Against ngspice 47 with KLU 4.0 times on 1,000 transistors and 19.7 on 10,000 on one core; on four, with its OpenMP, 4.9 and 37.5 (0.572 s for 21.4).
 *Which are closed* (`Layout.closeInner`): a batch of three or more, and in a run that replays also every smaller one whose model replays. A batch is the transistors of one card and one geometry. Four are closed side by side, so one or two pay for four.
 Eight transistors in batches of `b`, all closed against none (`research/kernels/border.py`, one core, median of 15 pairs, twice):
 

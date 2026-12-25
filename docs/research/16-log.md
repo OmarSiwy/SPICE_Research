@@ -9,6 +9,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: a linear circuit's sources between two nodes out of the exact factor | IBM's `ibmpg6` at rest, one core, 43.2 to 4.4 s and 12.8 to 2.9 GB with SO12 and ML13, alone on the machine; its 836,239 sources of 0 V had met the pivoted factor | AS2, lin-tied-sources |
+| in: a transient holds only the unknowns its row names | IBM's transient grid, one node watched: 10.38 to 1.45 GB | KM6, mem-kept-unknowns |
 | in: models of constant partials stamped once a step size | `active_filter` 0.43 of the time, `rlc` 0.72, `opamp_macromodel` 0.88; the same error on 23 runs; branch `linear` | SO12, lin-constant-models |
 | in: the timers of a source's waveform out of a production model's state | peak memory of a grid of a million nodes 9.45 to 2.87 GB, of IBM's `ibmpg6` 12.7 to 2.8, with AS2; branch `linear` | ML13, dev-timer-state |
 | in: the inner nodes of bipolars closed as SkyWater's are, a batch of three or more; one or two alike stay in the matrix | `mcnc_opampal` 0.52, `mcnc_latch` 0.86; a lone one closed took 1.11, eight lone ones 1.33 and 1.16; branch `linear` | DN4, `research/kernels/border.py` |
@@ -40,6 +42,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured: 10,000 of SkyWater's transistors as drawn, against ngspice 47 with KLU, alone on the machine | four cores 0.572 s for 21.4 (its OpenMP), 37.5 times; one core 19.7; 1,000 of them 4.0 and 4.9 | `research/kernels/logs/sky130-drawn.txt` |
+| measured: `ibmpg6` at rest against the answer IBM published | 5.4e-6 V at most over 1,670,491 nodes | AS2 |
+| measured: ngspice 47 with KLU on IBM's transient grid, one core | not done after 3,600 s, 2.52 GB | `research/giants/logs/line.txt` |
 | measured: every category of circuit against ngspice 47, one core | with BSIM4 5.1 times in the median, none of 78 lost; without it 0.94, 31 of 56 lost; bipolars since then 1.20, 6 of 16 lost | [the table](../../research/coverage/table.tsv) |
 | measured: a race against ESpice over 57 runs both finish | 1.89 times on one core, 2.17 on four; it is faster on 19 and 9 | [the race](verdicts/13b-espice-race.md) |
 | measured: an extracted memory, 162,890 transistors, 0.3 ns | 12.3 s on four cores, 11.9 to 12.6 on an RTX 3070, 1,015 for ngspice 47 with KLU on one thread (858 in its factor), on a busy machine | branch `card-in`, `research/campaign/card/core/README.md` section 10 |
@@ -61,6 +66,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: hanging sources on each other compared every pair | endless at 836,239 sources, one walk now | AS2 |
 | fault: thirteen of the 835 defaults of `bsim4va.va` were not ngspice's | 0.1% on gf180's asymmetric 10 V p; the gate's current to the body without `aigbacc`; every metal gate without `phig`; branch `linear` | M14, `research/models/defaults.py` |
 | fault: a sweep cut into pieces took the wrong branch and said complete | `schmitfast` wrong at 1,222 of 2,001 points | ST12 |
 | fault: Newton's test accepts points whose currents do not balance | -330 kV on a node; 28 of 2,161 runs from given voltages | C12 |

@@ -32,3 +32,8 @@ state of 68 timers (next, start, period, and the staged copy of each), which mar
 waveforms (`waveform.breakpoints`) and calls neither `pendingBreakpoint` nor `nextBreakpoint`; no `eval` reads a timer. So nothing reads them, and `accept` writes them at every accepted point.
 Leaving them out: 6.5 GB less on grid_1m (9.45 to under 3), 5.0 less on ibmpg6 (12.75 to under 8); the gathering 6.5 to under 0.5 s, 4.8 to under 0.5 s; the same bytes everywhere.
 Kill line: any byte of any deck moves, or grid_1m's peak stays over 4 GB.
+
+What came of the operating points (24 December 2026, 20:29 to 20:36). `timed.sh all`, ALONE (others 31% of a core), whole program and peak, 0c326dec against 5a462b1c:
+grid_1m   four cores 20.7 s, 9.46 GB -> 7.3 s, 2.87 GB (run 19.24 -> 5.63)   one core 20.7 s, 9.91 GB -> 9.7 s, 3.28 GB (run 19.22 -> 8.32)
+ibmpg6    four cores 45.0 s, 12.74 GB -> 6.8 s, 2.84 GB (run 42.53 -> 4.13)  one core 45.5 s, 12.84 GB -> 6.5 s, 2.91 GB (run 43.17 -> 4.40)
+Against the arithmetic above (the run without reading the file): grid_1m 8.3 and 5.6 s for 3.5 and 1.1, ibmpg6 4.4 and 4.1 for 3 and 1. Four cores give 1.48 and 1.07.
