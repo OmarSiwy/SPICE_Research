@@ -37,17 +37,14 @@ pub const Undecided = struct {
 /// The conductances of a lane batch as its last assembly left them.
 pub const Matrix = struct {
     pattern: Pattern,
-    /// Per slot its entry in `values`, or null where that is the slot itself (a split system).
-    entry_of: ?[]const u32,
-    /// `values[laneIndex(entry, lane, lane_count)]`.
+    /// `values[laneIndex(slot, lane, lane_count)]`; more may follow.
     values: []const f64,
     lane_count: u32,
     /// The nodes, the first unknowns; the rest are currents and inner unknowns.
     node_count: u32,
 
     fn at(matrix: Matrix, slot: usize, lane: usize) f64 {
-        const entry = if (matrix.entry_of) |entries| entries[slot] else slot;
-        return matrix.values[laneIndex(entry, lane, matrix.lane_count)];
+        return matrix.values[laneIndex(slot, lane, matrix.lane_count)];
     }
 };
 
@@ -209,7 +206,7 @@ fn findDense(comptime n: usize, matrix: [n][n]f64) !Undecided {
         };
     }
     starts[n] = slots;
-    return find(testing.allocator, .{ .pattern = .{ .column_starts = &starts, .row_of = rows[0..slots] }, .entry_of = null, .values = values[0..slots], .lane_count = 1, .node_count = n }, 0);
+    return find(testing.allocator, .{ .pattern = .{ .column_starts = &starts, .row_of = rows[0..slots] }, .values = values[0..slots], .lane_count = 1, .node_count = n }, 0);
 }
 
 test find {

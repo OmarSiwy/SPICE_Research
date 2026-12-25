@@ -544,13 +544,19 @@ pub fn Batch(comptime T: type) type {
         /// states, from the conductances the last assembly left.
         pub fn judge(batch: *Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!void {
             if (!batch.judges or context.circuit.isLinear()) return;
-            batch.ladder.records[lane].undecided = try solver.nonlinear.undecided.find(gpa, .{
-                .pattern = context.system.conductance.pattern,
-                .entry_of = if (context.linear.split) |split| split.entry_of else null,
+            // A node that a source holds is in no loop: a split's own pattern, whose entries come first, has all that matters.
+            const nodes = context.circuit.nodeCount();
+            const split = context.linear.split;
+            const found = &batch.ladder.records[lane].undecided;
+            found.* = try solver.nonlinear.undecided.find(gpa, .{
+                .pattern = if (split) |part| part.pattern else context.system.conductance.pattern,
                 .values = batch.planes.jacobian,
                 .lane_count = batch.lane_count,
-                .node_count = context.circuit.nodeCount(),
+                .node_count = if (split) |part| nodes - @as(u32, @intCast(part.sources.len)) else nodes, // each takes its node
             }, lane);
+            if (split) |part| if (found.cells > 0 and found.node < part.unknowns.len) {
+                found.node = part.unknowns[found.node];
+            };
         }
 
         /// The row of `lane` that does not balance where the last assembly stood (`solver.nonlinear.balance`).
