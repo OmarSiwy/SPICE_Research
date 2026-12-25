@@ -21,13 +21,13 @@ The method holds here: it gives 44.1 s for the RTX 3070's solves on `layout_rw`,
 | Card: the rest of 525 and 40 rounds | 0.7 | 1.4 | 0.05 | 0.1 |
 | Card: 5,100 and 677 applications | 3.2 | 6.8 | 0.6 | 1.3 |
 | **The card** | **4.3** | **9.0** | **0.7** | **1.4** |
-| Host: 10 and 5 inverses on 16 cores | 7.4 | 18.6 | 3.7 | 9.3 |
+| Host: 11 and 5 inverses on 16 cores | 8.2 | 20.5 | 3.7 | 9.3 |
 | Host: the plan, the symbolic step, tables | 2.8 | 7.1 | 2.8 | 7.1 |
 | Host: points written down, decisions | 1.8 | 4.6 | 0.1 | 0.4 |
-| **In all** | **16** | **39** | **7** | **18** |
-| Desk, four cores; RTX 3070 | 136; 57 to 59 | | 7.9; 11.3 | |
+| **In all** | **17** | **41** | **7** | **18** |
+| Desk, alone: four cores; RTX 3070 | 136 and 148; 56.2 | | 7.9; 11.3 | |
 
-- **`layout_rw`: 3.5 to 8 times the desk's four cores.** The line of 34 s is likely to hold, and not sure to.
+- **`layout_rw`: 3.3 to 8 times the desk's four cores**, by the better of their two quiet times, 136 s. The line of 34 s is likely to hold, and not sure to.
 - **`layout_100k`: a tie at best.**
 - **Launches are nothing here:** some 72,000 of 1 to 2 us, 0.1 s. The circuit costs hardly more of them than the PLL, as the lead guessed. What grew in their place is the host: two thirds to three quarters of the run.
 
@@ -46,10 +46,21 @@ The method holds here: it gives 44.1 s for the RTX 3070's solves on `layout_rw`,
 
 Expected some 5 minutes in all; cut off at 9.
 
-## Cost
+## Cost, all of it
 
-An H100 with 16 cores and 32 GiB at $0.00147 a second (modal.com/pricing, 23 December 2026, the higher of its two pages): 5 minutes $0.44, 9 minutes $0.79. The image, 16 cores for up to 20 minutes without a card, $0.35. A quarter more where the region costs. **At most about $1.45, some $0.90 expected.**
+By modal.com/pricing, 23 December 2026, the higher of its two pages.
+
+| | Expected | At most |
+|---|---|---|
+| The image: Modal's host, 16 cores and 32 GiB, no card, $0.00028 a second. The desk's 16 cores took 11.5 minutes from empty caches; 17 expected there, cut off at 20 | $0.29 | $0.34 |
+| The card: one H100 with 16 cores and 32 GiB, $0.00147 a second; 5 minutes expected, cut off at 9 | $0.44 | $0.79 |
+| A quarter more, where the region costs | $0.18 | $0.28 |
+| **Sum** | **$0.91** | **$1.41** |
+
+An image that is cut off costs its share and starts no card. The first run was estimated at $0.55 and cost $0.50.
 
 ## The dry run
 
 `python3 run.py --dry` on the desk's RTX 3070, from a clean clone of e84ded5c, 25 December 2026, 01:39 to 01:59. The image took 11.5 minutes from empty caches. The word was read back; both decks and the four circuits gave the rows of `rows.txt`, which are also those of the program built for this processor alone. **Its times are void: seven other jobs ran beside it.** `short` and `cpu` ran out of their time for that, and `wide` had none left.
+
+**`wide` has not run here yet. It runs in the next dry run, on a quiet machine, or it leaves this script:** a part that never ran does not belong into a paid run.
