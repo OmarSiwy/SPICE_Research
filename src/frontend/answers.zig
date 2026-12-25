@@ -405,7 +405,7 @@ fn savedNames(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, b
 /// a noise spectrum, stays whole.
 fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Result {
     var columns: std.ArrayList(usize) = .empty;
-    for (saved) |*one| for (result.varnames, 0..) |name, at| if (std.mem.eql(u8, name, one.column)) {
+    for (saved) |*one| for (result.varnames, 0..) |name, at| if (std.mem.eql(u8, name, one.column) or isBare(name, one.column)) {
         if (std.mem.findScalar(usize, columns.items, at) == null) try columns.append(arena, at);
         one.found = true;
     };
@@ -413,6 +413,11 @@ fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Result
     const is_scale = result.npoints != 1 or !std.mem.eql(u8, result.plotname, "Operating Point");
     if (is_scale and columns.items[0] != 0) try columns.insert(arena, 0, 0);
     return picked(arena, result, columns.items);
+}
+
+/// Whether `column`, a name read as a node's voltage, is of a column that is no voltage: `s_1_1`, `onoise_spectrum`.
+fn isBare(name: []const u8, column: []const u8) bool {
+    return column.len == name.len + "v()".len and column[0] == 'v' and std.mem.eql(u8, name, column[2 .. column.len - 1]);
 }
 
 /// A copy of `result` that holds its columns `columns`, in that order.

@@ -74,21 +74,21 @@ test "the parameters of one port, of two unlike ones and of three" {
     const w = 2 * std.math.pi * 1e6 * 1e-9 * 50.0;
     const below = 1 + w * w;
     const cases = [_]Case{
-        .{ "v1 a 0 dc 0 portnum 1\nr1 a 0 25\n", "v(s_1_1)", .init(-1.0 / 3.0, 0) },
-        .{ "v1 a 0 dc 0 portnum 1 z0 50\nr1 a 0 25\n", "v(y_1_1)", .init(0.04, 0) },
-        .{ "v1 a 0 dc 0 portnum 1 z0 50\nr1 a 0 25\n", "v(z_1_1)", .init(25, 0) },
-        .{ "v1 a 0 ac 7 portnum 1 z0=50\nc1 a 0 1n\n", "v(s_1_1)", .init((1 - w * w) / below, -2 * w / below) },
-        .{ "v1 a 0 portnum 1 z0 25\nr1 a b 25\nv2 b 0 portnum 2 z0 100\n", "v(s_1_1)", .init(2.0 / 3.0, 0) },
-        .{ "v1 a 0 portnum 1 z0 25\nr1 a b 25\nv2 b 0 portnum 2 z0 100\n", "v(s_2_2)", .init(-1.0 / 3.0, 0) },
-        .{ "v1 a 0 portnum 1 z0 25\nr1 a b 25\nv2 b 0 portnum 2 z0 100\n", "v(s_2_1)", .init(2.0 / 3.0, 0) },
-        .{ "v1 a 0 portnum 1 z0 25\nr1 a b 25\nv2 b 0 portnum 2 z0 100\n", "v(y_2_1)", .init(-0.04, 0) },
+        .{ "v1 a 0 dc 0 portnum 1\nr1 a 0 25\n", "s_1_1", .init(-1.0 / 3.0, 0) },
+        .{ "v1 a 0 dc 0 portnum 1 z0 50\nr1 a 0 25\n", "y_1_1", .init(0.04, 0) },
+        .{ "v1 a 0 dc 0 portnum 1 z0 50\nr1 a 0 25\n", "z_1_1", .init(25, 0) },
+        .{ "v1 a 0 ac 7 portnum 1 z0=50\nc1 a 0 1n\n", "s_1_1", .init((1 - w * w) / below, -2 * w / below) },
+        .{ "v1 a 0 portnum 1 z0 25\nr1 a b 25\nv2 b 0 portnum 2 z0 100\n", "s_1_1", .init(2.0 / 3.0, 0) },
+        .{ "v1 a 0 portnum 1 z0 25\nr1 a b 25\nv2 b 0 portnum 2 z0 100\n", "s_2_2", .init(-1.0 / 3.0, 0) },
+        .{ "v1 a 0 portnum 1 z0 25\nr1 a b 25\nv2 b 0 portnum 2 z0 100\n", "s_2_1", .init(2.0 / 3.0, 0) },
+        .{ "v1 a 0 portnum 1 z0 25\nr1 a b 25\nv2 b 0 portnum 2 z0 100\n", "y_2_1", .init(-0.04, 0) },
         // The numbers count, not the order of the cards; a port need not stand on ground.
-        .{ "v1 b c portnum 2 z0 100\nr1 a b 25\nr2 c 0 1\nv2 a c portnum 1 z0 25\n", "v(s_1_1)", .init(2.0 / 3.0, 0) },
-        .{ "v1 a 0 portnum 1\nv2 b 0 portnum 2\nv3 c 0 portnum 3\nr1 a m {50/3}\nr2 b m {50/3}\nr3 c m {50/3}\n", "v(s_2_2)", .init(0, 0) },
-        .{ "v1 a 0 portnum 1\nv2 b 0 portnum 2\nv3 c 0 portnum 3\nr1 a m {50/3}\nr2 b m {50/3}\nr3 c m {50/3}\n", "v(s_3_1)", .init(0.5, 0) },
+        .{ "v1 b c portnum 2 z0 100\nr1 a b 25\nr2 c 0 1\nv2 a c portnum 1 z0 25\n", "s_1_1", .init(2.0 / 3.0, 0) },
+        .{ "v1 a 0 portnum 1\nv2 b 0 portnum 2\nv3 c 0 portnum 3\nr1 a m {50/3}\nr2 b m {50/3}\nr3 c m {50/3}\n", "s_2_2", .init(0, 0) },
+        .{ "v1 a 0 portnum 1\nv2 b 0 portnum 2\nv3 c 0 portnum 3\nr1 a m {50/3}\nr2 b m {50/3}\nr3 c m {50/3}\n", "s_3_1", .init(0.5, 0) },
         // A path from port 1 to port 2 alone: rows are where it comes out, columns where it goes in.
-        .{ "v1 a 0 portnum 1\nr1 a 0 50\ne1 x 0 a 0 2\nr2 x b 50\nv2 b 0 portnum 2\n", "v(s_2_1)", .init(1, 0) },
-        .{ "v1 a 0 portnum 1\nr1 a 0 50\ne1 x 0 a 0 2\nr2 x b 50\nv2 b 0 portnum 2\n", "v(s_1_2)", .init(0, 0) },
+        .{ "v1 a 0 portnum 1\nr1 a 0 50\ne1 x 0 a 0 2\nr2 x b 50\nv2 b 0 portnum 2\n", "s_2_1", .init(1, 0) },
+        .{ "v1 a 0 portnum 1\nr1 a 0 50\ne1 x 0 a 0 2\nr2 x b 50\nv2 b 0 portnum 2\n", "s_1_2", .init(0, 0) },
     };
     for (cases) |case| {
         errdefer std.debug.print("{s}{s}\n", .{ case[0], case[1] });
@@ -99,6 +99,15 @@ test "the parameters of one port, of two unlike ones and of three" {
         try testing.expectEqual(2, told.results[0].npoints);
         try expectNear(case[2], try at(told.results[0], case[1], 0), 1e-12 + 1e-12 * case[2].magnitude());
     }
+}
+
+test "a parameter is saved by its bare name" {
+    // Oracle: ngspice, whose `.save s_1_1` keeps that and the frequency.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "ports\nv1 a 0 portnum 1\nr1 a 0 25\n.sp lin 1 1k 1k\n.save S_1_1\n");
+    try testing.expectEqual(2, told.results[0].varnames.len);
+    try expectNear(.init(-1.0 / 3.0, 0), try at(told.results[0], "s_1_1", 0), 1e-12);
 }
 
 test "a port has its impedance in series in every analysis, and that makes no noise" {

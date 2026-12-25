@@ -129,10 +129,12 @@ fn answer(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, argument
         const circuit = &job.built.circuit;
         var elements: usize = circuit.resistors.siemens.len + circuit.voltage_sources.volts.len + circuit.grounded_capacitors.farads.len + circuit.coupling_capacitors.farads.len;
         for (circuit.batches) |batch| elements += batch.instance_count;
-        // The reader's own nodes and sources, behind a current source or where a current is followed, are not the deck's.
+        // The reader's own nodes and elements, behind a current source or a port or where a current is followed, are not the deck's.
         var nodes: usize = 0;
         for (0..circuit.nodeCount()) |node| nodes += @intFromBool(circuit.nodeName(.from(node))[0] != frontend.hidden);
         for (job.built.names.sources) |source| elements -= @intFromBool(source.drives);
+        nodes -= job.built.ports.len;
+        elements -= job.built.ports.len;
         try writer.print("{s}\n{d} node{s}, {d} element{s}, {d} run{s}\n", .{ deck.title(), nodes, plural(nodes), elements, plural(elements), passes.len, plural(passes.len) });
         if (arguments.checks) return 0;
         if (arguments.threads == null and job.session.queries.len != 0) {

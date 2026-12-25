@@ -42,7 +42,7 @@ pub fn withParameters(arena: Allocator, ports: []const Port, drives: []const Res
     @memcpy(varnames[0..stride], named.varnames);
     var column = stride;
     for ("syz") |letter| for (1..count + 1) |into| for (1..count + 1) |from| {
-        varnames[column] = try arena.print("v({c}_{d}_{d})", .{ letter, into, from });
+        varnames[column] = try arena.print("{c}_{d}_{d}", .{ letter, into, from });
         column += 1;
     };
     assert(column == varnames.len);
