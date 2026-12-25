@@ -4905,6 +4905,30 @@ length were read: `logic_1k_psp`, `chain_1k_psp`, `linear_supply` and `logic_1k_
 (`tran_post_200_shuffled`, `mesh_16_stiff`, `sampler_10k`); they stay. The assumed share is not touched after this, whatever the result: chains with one edge
 in them (1 to 2% awake) are known to be told 1.5 to 3 times too long. Where nothing is logged the range is told and no number in its middle.
 
+*The result, 24 December 2026: missed, and most of what it repairs holds.* Quiet machine, every call alone on it, cores 0 to 3, median of three runs
+(two for the four long decks); `research/forecast/logs/first-day-*.jsonl`.
+| Of the line | | |
+|---|---|---|
+| 1. unseen decks told within 1.5 times | 29 of 60, asked 54 | **missed** |
+| 2. inside the range | 48 of 60, asked 54; on `kinds` 150 of 150, but the median range is 12.4 times wide where it was 5.0 | **missed** |
+| 3. operating points, sweeps, AC inside their range | 15 of 18, before 18 | **missed** |
+| 4. calibration | 21 s for 28, twice alike; `size=full` 61 s, off the command line since | met |
+| 5. `circuit-spice` on a run of 10 ms | 11.9 ms a process, 12.5 with `threads=1`, which asks for no forecast | met |
+| 6. code lines in `src/` and `tools/`, the shipped calibration aside | 99 of 90 | **missed** |
+| `kinds`, within 1.5 times (not judged) | 129 of 150, before 104 | |
+| of these, circuits that replay and are no single chain, one thread and four | 28 and 26 of 30, before 10 and 18; median 0.93 and 1.10 of the time, before 0.52 and 0.77 | |
+| of these, chains with one edge in them | 1 of 12, before 8; told 2.7 and 2.3 times too long | |
+*The numbers under "What is wrong" were taken on a disturbed machine* and are too low by up to a third; the two "before" above replace them.
+*Why the unseen miss.* Not for replay: one of the thirty replays. Half of the misses are rounds: `ecl_chain_1k`, `pchip`, `mux8` and `mcnc_latch` take 3 to
+9 times the iterations told, for the assumed habits come from logic on a print step that holds its steps. The other half are prices: the older levels, bipolars and
+sixteen-node grids take about twice what is told with the iterations known, 83% of it in the evaluation. A model's price is that of its default card, which has
+no charges, no overlap and no series resistance for MOS1 to MOS3. After one run of the same circuit neither matters: the log has both.
+*What it says for a first day.* No constant will do it. Two things would, neither built: a model's price from the user's own card instead of the default one (a
+pass of some microseconds at set-up), and the time told once more after the first second of the run, by the share of the simulated time that is done.
+*Found on the way.* `circuit-spice` started the card's driver on every deck to read its name (0.3 to 0.46 s, HG4's `driver/circuit-spice`).
+With a calibration of more cores than the shipped one it refused every deck, for its threads were chosen on one machine file and the run planned on the other;
+no version in `main` did. A calibrated machine now runs a deck on as many cores as pay: `logic_1k` 0.27 and a longer `logic_10k` 0.65 of the time of the whole process.
+
 ## A session's memory between its runs (the plan's step 2)
 
 **KM1. The caller keeps the memory: `run.Memory` is an allocator given to `run.run`, settled between runs.**

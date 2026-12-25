@@ -88,7 +88,7 @@ point is accepted only where its currents balance (C12), the pieces of a sweep a
 | Branch | What | Next step |
 |---|---|---|
 | `pairs` 86a9001d | Old verdicts that rest on single runs where the time grid moves (the exact solver itself scatters by 6% there) | List them, rank by worth, judge again with `paired.py` |
-| `forecast-replay` (not started) | The forecast prices every transistor in every iteration, too long with skipping; the choice of a card may read the same wrong price | Line: within 1.5 times on 9 of 10 unseen cases |
+| `forecast-replay` | Judged on 24 December: its line is missed, large circuits that replay are told right (FC14). A first day needs the user's own card priced and the time told again after a second | The owner decides whether `forecast-progress` is built |
 | `fastest-2` 0005a3a4 | The next table against ngspice 47, with the coverage circuits, the grids at a million nodes, tolerance, length and temperature | When the models are mended |
 
 Never merge: `held-red`, `held-dump`, `crew-lab`, `crew-before`, `layouts-run`, `rest-probe`, `assembly-red`, `few-workers`, `whole-parts`, `blocks-a`, `blocks-base`, `blocks-judge`, `eval-lab`, `setup-lab2`, `trial-run`, `analyses-try`. `run/card-first` must not be overwritten: the card run's image clones it.
