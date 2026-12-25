@@ -624,6 +624,49 @@ test "a resistor's noise is 4kTR at low frequency, an RC's integrated noise tend
     try testing.expectApproxEqRel(kT / 1e-9, result.data[last + 3], 2e-3);
 }
 
+test "a resistor named silent makes no noise, for its own sweep alone" {
+    // Oracle: Nyquist's theorem. Each resistor of a divider sends 4 k T / R through R1 || R2 to the output, and
+    // the gain from the source is R2 / (R1 + R2). ngspice 47 says the same of `noisy=0`. Three sweeps in one batch: no
+    // resistor silent, the first, the second.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const ohms = [2]f64{ 1e3, 3e3 };
+    var circuit = built: {
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 8, .voltage_sources = 1, .resistors = 2 });
+        errdefer b.deinit();
+        const in, const out = .{ b.node("in"), b.node("out") };
+        b.voltageSource(in, core.circuit.ground, 0);
+        b.resistor(in, out, ohms[0]);
+        b.resistor(out, core.circuit.ground, ohms[1]);
+        break :built try b.finish();
+    };
+    defer circuit.deinit();
+    const silent = [_][]const u32{ &.{}, &.{0}, &.{1} };
+    var rows: [silent.len]noise.Params = undefined;
+    var queries: [silent.len]core.Query = undefined;
+    for (&rows, &queries, silent, 0..) |*row, *query, list, index| {
+        row.* = .{ .output = .from(1), .source = .from(0), .sweep = .{ .scale = .decade, .points = 1, .start = 1, .stop = 10 }, .silent = list };
+        query.* = .{ .analysis = run.tagOf("noise"), .params = @intCast(index) };
+    }
+    const report = try session(gpa, arena_state.allocator(), &pool, &circuit, &queries, .{ .op = &.{.{}}, .noise = &rows }, .{});
+    const both = ohms[0] * ohms[1] / (ohms[0] + ohms[1]);
+    const gain = ohms[1] / (ohms[0] + ohms[1]);
+    for (report.results, 0..) |result, which| for (0..result.npoints) |point| {
+        const row = result.data[point * result.varnames.len ..][0..result.varnames.len];
+        var total: f64 = 0;
+        for (ohms, row[noise.leading_columns..], 0..) |r, heard, index| {
+            const want = if (which == index + 1) 0 else 4 * 1.380649e-23 * 300.15 / r * both * both;
+            try testing.expectApproxEqRel(want, heard, 1e-14);
+            total += want;
+        }
+        try testing.expectApproxEqRel(@sqrt(total), row[1], 1e-14);
+        try testing.expectApproxEqRel(@sqrt(total) / gain, row[2], 1e-14);
+    };
+}
+
 test "DC sensitivities of v_o are the collection's adjoint and the central difference of the operating point; every device field has one" {
     // Oracles. (1) s04_ac.py's adjoint d v_o / dp for VDD, RD, RE and RL (lines 58 to
     // 66, through the fixture), within 1e-6. (2) The central difference of the core's own
