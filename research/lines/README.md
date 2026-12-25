@@ -66,9 +66,10 @@ Points and rms / worst in mV from a fine run (`reltol=1e-5`, a twentieth of the 
 | 10 and 100 lines in a chain | 188,721, 253,661; 0.04, 0.04 / 1, 1 | **5,578; 0.16 / 4**, 7,773; 0.18 / 4 | 28,545, 9,293; 0.13, 0.75 / 2, 4 |
 | 40 inverters, a line behind each | 56,230; 1.14 / 22 | 6,014; 1.26 / 26 | stops at 0.317 of 1.5 ns |
 | a hundred lines beside `logic_10k` | 893; 0.00 / 0 | 324; 0.00 / 0 | not run |
-| the same where every gate switches, 40 to 240 ps, all different | 39,422; 0.33 / 1 | 2,477; 0.17 / 1 | not through in 1,500 s |
+| the same where every gate switches, 40 to 240 ps, all different | 39,422; 0.33 / 1 | 2,477; 0.17 / 1 | with KLU not through in 1,500 s, ours in 16 |
+| a hundred such lines from one source into one node | 10,205; 0.06 / 2 | 5,108; 0.02 / 0 | with KLU not through in 1,500 s, ours in 0.9 |
 
-In bold where ours is further off than ngspice at the same card. With `reltol` whole for a tenth there are fewer points again (629 in the last row) and more error where it counts (6.3 mV for 5.1 at the receiver, 0.83 for 0.36 on `ltra1_4_line`).
+In bold where ours is further off than ngspice at the same card. With `reltol` whole for a tenth there are fewer points again (629 for 2,477 where every gate switches) and more error where it counts (6.3 mV for 5.1 at the receiver, 0.83 for 0.36 on `ltra1_4_line`).
 *Lines of code, net, in the core:* the line, with loss, and its step: 339 by corners, 336 by the known wave; and the clock is as it was without lines.
 
 **A wave is read** between two points by the parabola through one more, on the side where it bends less. ngspice takes the point before, whose parabola lies over a bend that ends there: after a jump it swings by an eighth of it for two steps.
@@ -77,14 +78,15 @@ In bold where ours is further off than ngspice at the same card. With `reltol` w
 
 *One line beside ten thousand transistors* (`logic_10k`, 360 ps, 2 kilohms from a gate's output to the line, 2 kilohms and 2 fF at its end): as T was first built the whole circuit lost its held factor, 194 million instructions a point where a resistor in the line's place takes 30. What stood here before, 1.26 times, was measured on a coil. Now, in time alone (the whole run less one of 0.1 ps, which has the same operating point before it), instructions, no fallback in any:
 
-| | points | in time | a point | from the exact factor's answers |
-|---|---|---|---|---|
-| a resistor in the line's place | 106 | 1.93 G | 18.9 M | |
-| one line | 161 | 2.23 G | 15.8 M | 8.4e-10 V |
-| a hundred resistors | 106 | 2.02 G | 19.4 M | |
-| a hundred lines, each at a gate of its own | 4,853 | 65.5 G | 13.5 M | 4.1e-10 V |
+| | points | in time | a point |
+|---|---|---|---|
+| a resistor in the line's place | 106 | 1.93 G | 18.9 M |
+| one line, one with half a neper | 143, 186 | 2.00, 3.52 G | 16.3, 19.1 M |
+| a hundred resistors | 106 | 2.02 G | 19.4 M |
+| a hundred lines, each at a gate of its own | 324 | 5.84 G | 18.1 M |
+| a hundred with half a neper | 279 | 5.31 G | 19.1 M |
 
-A hundred lines took 4,853 points for the corners rounding set; by the known wave they take 324 (the table above; its cost was not counted again when this was written).
+By the corners that rounding set the hundred took 4,853 points and 65.5 G. The answers behind the held factor lay within 8.4e-10 V of the exact one's then; that was not compared again under the new step on this circuit, but is a test on a smaller one (`tests/held.zig`). ngspice 47 with KLU takes 21 s with one line for 16 without.
 
 ## T, a line without loss: the plan of 24 December
 
