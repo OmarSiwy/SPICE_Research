@@ -1,5 +1,0 @@
-B3SOI (FD) Version 2.1 Parameter Check
-Model = m0
-W = 5e-06, L = 5e-06 M = 1
-Warning: Pd = 0 is less than W.
-Warning: Ps = 0 is less than W.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Random cards of a transistor model, ours against ngspice: every terminal's current at rest and its capacitive part at 1 MHz.
 
-Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <model> <cards> <seed> [always=<name>,...] [without=<name>,...] [smallest=<cards at most>] [apart=<ratio>] [from=<file of .model cards>]
+Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <model> <cards> <seed> [always=<name>,...] [without=<name>,...] [smallest=<cards at most>] [apart=<ratio>] [from=<file of .model cards>] [charges]
 Models: mos1 mos2 mos3 mos6 mos9 jfet jfet2 gummel_poon vbic13_4t bsim4va bsim4v5 bsim4v6 bsim4v7 bsim3 bsim3v32 b3soidd b3soifd bsimsoi. The bipolars are judged by ngspice's head, which mended what release 47 has wrong there.
 
 Every parameter of the level and of its element is there with a chance of 0.1, 0.3 or 0.6 a card, those of `always` in each and never 0, and
@@ -12,7 +12,7 @@ judged: ours are the slopes of the currents, ngspice's here and there a formula 
 in series mixes the two, not for level 6, which has no small signal in ngspice, and not for the second JFET's traps and heat with
 the channel reversed, where `jfet2acld.c` hands on voltages of one end and slopes of the other. A current over 1 A is judged nowhere: no transistor
 carries it, and the exponents are cut at different places. Prints each card that is off by more than `apart` (2e-4), the parameters commoner among those than
-among all, and their number. With `from`, a card starts as one of the
+among all, and their number. With `charges`, for the SOI models, whose small signal in ngspice is not the slope of its charges, 1 MHz is judged at gate and wafer, and by a ramp in time beside the small signal. With `from`, a card starts as one of the
 file's of its kind, whose values are numbers: a third of them is moved by up to 30%, few others come from the table, and its size lies where the file's card holds; what
 every card of a kit gives and a draw seldom gives together is then there. `smallest` strikes out of each card that is off, those of `always` aside, whatever it stays off without, and prints what is left, by how often.
 """
@@ -33,6 +33,8 @@ import card_tables  # noqa: E402
 
 APART = 2e-4
 MOST = 1  # ampere
+CHARGES = False  # judge 1 MHz by ngspice's charges
+JUDGED = [0, 0]  # the places its ramps agree at, and all
 SMALL_SIGNAL = "ac lin 1 1e6 1e6"
 
 
@@ -191,10 +193,10 @@ def written(path):
     suffix = {"t": 1e12, "g": 1e9, "meg": 1e6, "k": 1e3, "m": 1e-3, "u": 1e-6, "n": 1e-9, "p": 1e-12, "f": 1e-15}
     lines = re.sub(r"\n[ \t]*\+", " ", re.sub(r"(?m)^[ \t]*\*.*\n|[$;].*", "", open(path, errors="replace").read())).lower().split("\n")
     out = []
-    for words in (line.split(None, 3) for line in lines if line.strip().startswith(".model")):
+    for words in (line.replace("(", " ").replace(")", " ").split(None, 3) for line in lines if line.strip().startswith(".model")):
         if len(words) == 4:
-            pairs = re.findall(r"(\w+)\s*=\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(meg|[tgkmunpf])?\w*(?=[\s)]|$)", words[3])
-            out.append((words[2].strip("("), {name: float(value) * suffix.get(unit, 1) for name, value, unit in pairs}))
+            pairs = re.findall(r"(\w+)\s*=\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(meg|[tgkmunpf])?\w*(?=\s|$)", words[3])
+            out.append((words[2], {name: float(value) * suffix.get(unit, 1) for name, value, unit in pairs}))
     return out
 
 
@@ -260,7 +262,9 @@ def deck(kind, cards, tail):
             for terminal, value, drive in zip(of.terminals, volts, of.drives):
                 lines.append(f"v{terminal}{here} {terminal}{here} 0 dc {sign * value} ac {drive}")
             nodes = " ".join(terminal + here for terminal in of.terminals)
-            lines.append(f"{of.letter}{here} {nodes} m{number} {spelled(element)}")
+            # b3soi*temp.c gives the body's leakage floor to the first transistor of each size alone, so each here has a width of its own.
+            alone = {"w": f"{element.get('w', 5e-6) * (1 + 1e-9 * at):.12g}"} if kind.startswith("b3soi") else {}
+            lines.append(f"{of.letter}{here} {nodes} m{number} {spelled(element | alone)}")
     return "\n".join([*lines, ".options reltol=1e-7 abstol=1e-16 vntol=1e-10 gmin=1e-15", *tail, ".end", ""])
 
 
@@ -282,7 +286,7 @@ def ngspice(program, kind, folder, cards):
     with open(path, "w") as file:
         file.write(deck(kind, cards, [".control", "option numdgt=12", "set wr_singlescale", "op", *save("rest"), *([SMALL_SIGNAL] if MODELS[kind].small else []), *save("small"), "quit", ".endc"]))
     try:  # a card whose current is no number keeps it stepping its sources for minutes, where a batch takes one second
-        subprocess.run([program, "-b", path], capture_output=True, timeout=30)
+        subprocess.run([program, "-b", path], capture_output=True, timeout=30, cwd=folder)  # the SOI models write a log where they stand
     except subprocess.TimeoutExpired:
         return None
     if not all(os.path.exists(wrote(name, number)) for name in ("rest", "small") for number in cards):
@@ -291,6 +295,36 @@ def ngspice(program, kind, folder, cards):
     for number in cards:
         rest, small = ([float(word) for word in open(wrote(name, number)).read().split()][1:] for name in ("rest", "small"))
         out[number] = rest, small[1::2]
+    return out
+
+
+def by_charge(program, kind, folder, number, one_card):
+    """The 1 MHz currents of gate and wafer, which carry no direct one, from a short ramp in ngspice, so by its charges and not by its
+    slopes; one deck a bias, for one that does not converge stops all. Two heights and the line through them to none, and no answer where they are over 1% apart. The floating body of
+    b3soidd converges only on a coarse one: that judges to some 3e-3, 10 uV to 2e-4."""
+    out, of = {}, MODELS[kind]
+    sign = -1 if one_card[0] == of.types[1] else 1  # at vds of 0 the ramp opens the channel forward, as the small signal takes it
+    ramp, *heights = (1e-11, 1e-3, 3e-3) if kind == "b3soidd" else (1e-12, 1e-5, 3e-5)
+    whole = deck(kind, {number: one_card}, []).split("\n")
+    for at in range(len(of.biases)):
+        names, slopes = [place for place in places(kind, number)[at * 3:at * 3 + 3] if place[1] in "ge"], []
+        for height in heights:
+            lines = [line for line in whole if not line.startswith(("v", of.letter)) or line.split()[0].endswith(f"_{at}")]
+            for row, line in enumerate(lines):
+                if line.startswith("v"):
+                    name, plus, minus, _, rest, _, drive = line.split()
+                    lines[row] = f"{name} {plus} {minus} pwl(0 {rest} {ramp} {float(rest) + sign * float(drive) * height!r})"
+            path, wrote = os.path.join(folder, "ramp.cir"), os.path.join(folder, "ramp")
+            with open(path, "w") as file:
+                file.write("\n".join([*lines[:-2], ".options method=gear maxord=1", ".control", "option numdgt=14", "set wr_singlescale", f"tran {ramp / 10} {ramp} 0 {ramp / 10}", f"wrdata {wrote} " + " ".join(f"i({name})" for name in names), "quit", ".endc", ".end", ""]))
+            if os.path.exists(wrote):
+                os.remove(wrote)
+            subprocess.run([program, "-b", path], capture_output=True, timeout=60, cwd=folder)
+            last = open(wrote).read().strip().split("\n")[-1].split() if os.path.exists(wrote) else ["0"]
+            if float(last[0]) >= 0.999 * ramp:
+                slopes.append([sign * float(word) * ramp / height for word in last[1:]])
+        if len(slopes) == 2:
+            out |= {name: 2e6 * math.pi * (3 * low - high) / 2 for name, low, high in zip(names, *slopes) if abs(low - high) <= 1e-2 * abs(low)}
     return out
 
 
@@ -320,6 +354,7 @@ def compare(programs, kind, cards):
     """The cards that are off, and those one of the two programs has no answer for."""
     with tempfile.TemporaryDirectory(dir="/dev/shm") as folder:
         theirs, mine = ngspice(programs[1], kind, folder, cards), ours(programs[0], kind, folder, cards)
+        charged = {number: by_charge(programs[1], kind, folder, number, one_card) for number, one_card in cards.items()} if CHARGES and theirs and mine else {}
     if not theirs or not mine:
         if len(cards) == 1:
             return [], [(number, "ours" if theirs else "ngspice") for number in cards]
@@ -327,6 +362,8 @@ def compare(programs, kind, cards):
         halves = [compare(programs, kind, {number: cards[number] for number in part}) for part in (names[:len(names) // 2], names[len(names) // 2:])]
         return halves[0][0] + halves[1][0], halves[0][1] + halves[1][1]
     off, silent = [], []
+    JUDGED[0] += sum(map(len, charged.values()))
+    JUDGED[1] += len(charged) * sum(place[1] in "ge" for place in places(kind, 0))
     for number in cards:
         if any(value != value for part in theirs[number] for value in part):
             silent.append((number, "ngspice"))
@@ -334,9 +371,12 @@ def compare(programs, kind, cards):
         worst = (0,)
         for which, where, floor in ((0, "at rest", 2e-13), (1, "at 1 MHz", 1e-17))[:1 + purely(kind, cards[number][1])]:
             first, second = theirs[number][which], mine[number][which]
-            least = max(floor, 1e-9 * max(map(abs, first)))  # what is left of larger ones is no more certain than they are
+            if which and CHARGES:  # where the ramps agree, and the nearer of ngspice's two answers: its slopes are not all its charges', its transient jumps where the body does not converge
+                first = [min(value, charged[number][place], key=lambda answer: abs(answer - own)) if place in charged[number] else own for place, value, own in zip(places(kind, number), first, second)]
+            width = len(first) // len(MODELS[kind].biases)  # of one transistor: what is left of larger ones is no more certain than they are
+            least = [max(floor, 1e-9 * max(map(abs, first[at - at % width:at - at % width + width]))) for at in range(len(first))]
             lagging = which and {"taug", "taud"} & set(cards[number][1])
-            rows = [(apart(a, b, least), where, place, a, b) for place, a, b in zip(places(kind, number), first, second) if (not lagging or int(place.split("_")[1]) % 4 != 3) and max(abs(a), abs(b)) < MOST]
+            rows = [(apart(a, b, floor), where, place, a, b) for place, a, b, floor in zip(places(kind, number), first, second, least) if (not lagging or int(place.split("_")[1]) % 4 != 3) and max(abs(a), abs(b)) < MOST]
             worst = max(worst, *rows, key=lambda row: row[0])
         if worst[0] > APART:
             off.append((number, *worst))
@@ -365,13 +405,13 @@ def smallest(programs, kind, whole, always, start):
 
 
 def main():
-    lists = {word.split("=")[0]: word.split("=")[1].split(",") for word in sys.argv[6:]}
-    if len(sys.argv) < 6 or sys.argv[3] not in MODELS or set(lists) - {"always", "without", "smallest", "apart", "from"}:
+    lists = {word.partition("=")[0]: word.partition("=")[2].split(",") for word in sys.argv[6:]}
+    if len(sys.argv) < 6 or sys.argv[3] not in MODELS or set(lists) - {"always", "without", "smallest", "apart", "from", "charges"}:
         sys.stderr.write(__doc__)
         return 2
-    global APART
-    APART = float(lists.get("apart", [APART])[0])
-    programs, kind, count, seed = sys.argv[1:3], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
+    global APART, CHARGES
+    APART, CHARGES = float(lists.get("apart", [APART])[0]), "charges" in lists
+    programs, kind, count, seed = [os.path.abspath(program) for program in sys.argv[1:3]], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
     given = written(lists["from"][0]) if "from" in lists else ()
     started = {}
     cards = {number: card(kind, seed, number, lists.get("always", ()), lists.get("without", ()), given, started) for number in range(count)}
@@ -396,6 +436,8 @@ def main():
         for names, found in sorted(sets.items(), key=lambda pair: -len(pair[1])):
             number, channel, model, element = found[0]
             print(f"  {len(found):3} with {names or 'nothing'}: {number} {channel} " + spelled(model | element, 4))
+    if CHARGES:
+        print(f"1 MHz judged at {JUDGED[0]} of {JUDGED[1]} places")
     without = lambda who: sum(row[1] == who for row in silent)
     print(f"{kind}: {len(off)} of {count} cards off by more than {APART}; without an answer: {without('ngspice')} of ngspice's, {without('ours')} of ours {[row[0] for row in silent][:12]}")
     return 0

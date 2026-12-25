@@ -382,6 +382,50 @@ test "the old MOS levels' derivatives are their values' slopes with a body effec
     try testing.expectEqual(0, wrong);
 }
 
+test "a SOI transistor's slopes with both ends of its channel at one voltage are those a nanovolt beside" {
+    // Oracle: the charges are smooth in vds on the forward side, so their slopes are continuous there. A drain-source voltage
+    // that rounding left at -1e-17 V met a clamp at 0, which kept the value and dropped its slope (DECISIONS M13).
+    const gpa = testing.allocator;
+    var left_out = false;
+    for ([_][]const u8{ "b3soifd", "b3soidd" }) |name| {
+        const kind = std.meta.stringToEnum(device.Kind, name) orelse {
+            left_out = true;
+            continue;
+        };
+        const card = try device.prepare(gpa, kind, &.{ .{ .name = "capmod", .value = 3 }, .{ .name = "k1", .value = 0.4964 } }, &.{ .{ .name = "w", .value = 3e-6 }, .{ .name = "l", .value = 1e-6 } });
+        defer gpa.free(card);
+        const record = device.layoutOf(kind);
+        var roots: [64]u8 = undefined;
+        _ = device.mergesOf(kind, card, roots[0..record.unknown_count]);
+        const drain = 0;
+        const source = 2;
+        for (0..64) |step| {
+            var in: [2][columns_max]f64 = undefined;
+            var prng: std.Random.DefaultPrng = .init(step);
+            inputs(record, in[0..1], prng.random());
+            in[0][source] = 0;
+            in[0][drain] = 0;
+            in[1] = in[0];
+            in[1][drain] = 1e-9;
+            for (&in) |*point| for (point[0..record.unknown_count], 0..) |*value, unknown| {
+                value.* = point[roots[unknown]];
+            };
+            var out: [2][columns_max]f64 = undefined;
+            call(device.entriesOf(kind).linearize, card, &in, inputCount(record), &out, record.linearize_count);
+            for (record.outputs[0..record.linearize_count], 0..) |output, index| {
+                if (output.plane != .c) continue;
+                var largest: f64 = 0;
+                for (record.outputs[0..record.linearize_count], out[1][0..record.linearize_count]) |other, value| {
+                    if (other.plane == .c and other.row == output.row) largest = @max(largest, @abs(value));
+                }
+                errdefer std.debug.print("{s}: {d} by {d} is {e}, beside it {e}\n", .{ name, output.row, output.column, out[0][index], out[1][index] });
+                try testing.expectApproxEqAbs(out[1][index], out[0][index], 1e-4 * largest);
+            }
+        }
+    }
+    if (left_out) return error.SkipZigTest;
+}
+
 test "the residual-only mode equals the values of the full evaluation, bitwise" {
     // Oracle: the full evaluation, whose values VerA computes in a family
     // that carries every lane; the residual-only one carries the `ddx` lanes only.

@@ -1,41 +1,5 @@
-# transistor_cards.py b3soifd 200 1 without=binned smallest=40, main of 24 December 22:15, ngspice 47
-0: 2.5e-01 at 1 MHz, ve0_4: ngspice 1.85865e-08, ours 1.38753e-08 | nmos capmod cdsc xpart
-1: 1.0e-01 at 1 MHz, ve1_23: ngspice 1.81642e-09, ours 2.02376e-09 | nmos ad adice0 ags clc dvbd0 istun nch prwb u0 xrec
-25: 2.5e-01 at 1 MHz, ve25_4: ngspice 1.86876e-08, ours 1.39983e-08 | nmos b0 beta0 capmod cgeo dwc keta mjswg uc voff vsat vsdth xpart xrec
-27: 5.3e-02 at 1 MHz, ve27_24: ngspice -4.45448e-09, ours -4.70474e-09 | pmos adice0 as bgidl capmod cdsc cdscb cgsl cii cjswg csdesw dvbd0 dvt1 dvt2 dwb dwc dwg kt1l prwb prwg pvag tt ua1 vsat vsdfb wint xj xpart xt
-39: 1.4e-01 at 1 MHz, ve39_23: ngspice 1.95399e-09, ours 1.6844e-09 | nmos as bii cgdl cgsl delp drout dwc dwg k3b ntun pbswg uc1 vth0
-40: 3.9e-02 at 1 MHz, vd40_4: ngspice 1.00164e-08, ours 9.62521e-09 | pmos a2 ad agidl as bii binunit csdesw dsub isbjt istun k3 kb1 m ntun rbsh tbox ua1 ub ub1 uc w xrec
-41: 2.6e-01 at 1 MHz, ve41_4: ngspice 1.79358e-08, ours 1.32112e-08 | nmos capmod dvt0 vbx voff
-46: 5.7e-03 at 1 MHz, vd46_4: ngspice 6.50283e-09, ours 6.46594e-09 | nmos ad cf csdmin m ua1 vbm vsdfb wint
-51: 3.2e-01 at 1 MHz, ve51_6: ngspice -2.04826e-10, ours -3.00201e-10 | pmos as bii cgdl cjswg ckappa cle delp dwb dwc isbjt isrec istun k1 k2 lint lwn mobmod nch ngidl vbm vsat vsdth wr xbjt xpart
-56: 2.9e-02 at 1 MHz, vd56_4: ngspice 2.06116e-09, ours 2.00124e-09 | nmos ad cdscd cgeo dsub dvt0 keta nrd ntun pdiblcb ub1 vsdfb w wln
-58: 2.5e-01 at 1 MHz, ve58_4: ngspice 1.85865e-08, ours 1.38753e-08 | nmos capmod tt xdif
-64: 2.5e-01 at 1 MHz, ve64_4: ngspice 1.85865e-08, ours 1.38753e-08 | nmos capmod pbswg prt
-78: 1.1e-01 at 1 MHz, ve78_23: ngspice 3.246e-09, ours 3.64186e-09 | pmos a0 abp ad alpha0 cdsc cdscd dwg gamma1 keta kt1l m nrd pdiblcb prwb u0 ub ub1 ute vsdfb wint xpart xrec
-81: 2.6e-01 at 1 MHz, ve81_4: ngspice 5.59363e-08, ours 4.11977e-08 | nmos alpha0 as bgidl capmod dii eta0 m pd vbm vbsa wln
-82: 1.2e-01 at 1 MHz, vd82_4: ngspice 1.30332e-09, ours 1.14428e-09 | nmos ad bgidl cgdo cgeo cgsl cit dlc dvt2w isbjt kbjt1 kt2 l lln mobmod nfactor nrd rbsh rdsw vsdth wr xbjt
-86: 3.1e-02 at 1 MHz, ve86_23: ngspice 3.1331e-09, ours 3.03729e-09 | nmos ags alpha0 as dvt2 isbjt isdif mxc ntun prwb tbox vbx vsat vsdth w w0
-87: 3.5e-02 at 1 MHz, ve87_17: ngspice 2.00812e-10, ours 1.93739e-10 | nmos ckappa clc csdesw delp delta dvt2w isdif k3b kbjt1 kt2 l prwb ps pvag rdsw tbox uc ute vbm xtun
-98: 4.5e-02 at 1 MHz, ve98_23: ngspice 1.55925e-09, ours 1.63293e-09 | nmos abp ad asd bgidl cjswg delp delta dii dlc etab isbjt k2 k3 ngate pbswg pdiblc2 rbody tt ub1 uc1 vsat xrec
-108: 6.0e-02 at 1 MHz, ve108_23: ngspice 3.47966e-09, ours 3.27053e-09 | nmos as cgsl cit cle dvbd0 dvt2 kt1 mjswg ntun pdiblc1 uc1
-109: 7.7e-02 at 1 MHz, ve109_23: ngspice 1.66262e-09, ours 1.53493e-09 | pmos a1 abp agidl as beta0 cf cgsl istun k1 kb1 kbjt1 lint mjswg ngidl nsub prt pvag rbody tnom vbx w0 wwn xrec xtun
-115: 9.8e-03 at 1 MHz, ve115_23: ngspice 1.85637e-09, ours 1.83823e-09 | pmos as cdsc cf cgdo csdesw csdmin dlc drout dvt0w isbjt istun keta kt1l nsub pdiblc2 rdsw tnom tsi vsdfb wint xt
-120: 5.9e-02 at 1 MHz, vd120_4: ngspice 2.4237e-09, ours 2.28123e-09 | pmos ad adice0 cii kb1 tsi ua vbsa wint xpart
-126: 3.5e-02 at 1 MHz, ve126_23: ngspice 3.27986e-09, ours 3.16357e-09 | pmos a0 as b0 cdscd dvbd0 dvt0 kb1 kt2 lint
-130: 4.1e-02 at 1 MHz, ve130_23: ngspice 3.22927e-09, ours 3.0974e-09 | nmos a1 as beta0 dvt0 dvt0w kb3 mobmod tt ua1 vsdfb w0
-149: 1.5e-02 at 1 MHz, ve149_24: ngspice -5.34887e-09, ours -5.42903e-09 | nmos ags as asd b1 bii cdsc cgdl csdmin delta dsub dvt1 dwg isdif lint lwn ngate nrd pclm prwb tbox uc uc1 ute vsdfb xbjt xt
-152: 2.8e-01 at 1 MHz, ve152_4: ngspice 1.02e-08, ours 7.30826e-09 | pmos capmod clc csdesw dsub k1 w w0
-155: 3.1e-02 at 1 MHz, vd155_4: ngspice 2.31631e-09, ours 2.24503e-09 | pmos ad cf delp nrs
-156: 5.8e-02 at 1 MHz, ve156_23: ngspice 3.81133e-09, ours 3.5902e-09 | nmos ad aii as cdsc cle dsub dvbd1 edl isdif k3 m nch pclm pdiblc1 prwg rdsw ub uc1 xbjt xt xtun
-169: 2.8e-01 at 1 MHz, ve169_4: ngspice 1.65189e-08, ours 1.18312e-08 | pmos a1 aii capmod cgdo csdesw dvt2 dwg isrec k3b kb3 kt1 ntun pbswg pd pdiblc2 pvag rdsw vsdfb wint wwn
-171: 3.6e-02 at 1 MHz, vd171_4: ngspice 2.04366e-09, ours 1.97077e-09 | nmos a0 ad cdscb lln ndiode pdiblc1 tox
-172: 6.0e-01 at 1 MHz, ve172_24: ngspice -3.62354e-09, ours -9.16019e-09 | nmos a0 bgidl capmod delp delta dvt2 dwb isdif kb1 kt1 lint nfactor pdiblc1 u0 wln xdif xpart
-173: 2.9e-01 at 1 MHz, ve173_4: ngspice 1.67747e-08, ours 1.1938e-08 | pmos a2 adice0 aii asd bii capmod cf cii delp delta dlc dsub dvt0w dwb isdif k1 k2 pdiblc2 pdiblcb ua1 vbx voff wr wwn
-184: 1.0e-02 at 1 MHz, vd184_4: ngspice 2.25715e-09, ours 2.23365e-09 | pmos ad nrs rbsh vsdfb
-186: 1.0e-01 at 1 MHz, ve186_22: ngspice -2.36908e-09, ours -2.63255e-09 | pmos a0 as csdesw eta0 l lint nch prwb
-197: 4.1e-01 at 1 MHz, vd197_4: ngspice 5.23342e-10, ours 3.08422e-10 | nmos ad cdscb cgdl cgeo dlc isdif kb1 lint nrs pclm pd tt ub1 w0 xbjt
-   14 with as=: 27 pmos level=55 as=8.651e-13
-   11 with ad=: 1 nmos level=55 ad=9.576e-13
-    9 with capmod: 0 nmos level=55 capmod=3
-    1 with csdesw ps=: 87 nmos level=55 csdesw=5.437e-12 ps=6.703e-06
-b3soifd: 35 of 200 cards off by more than 0.0002; without an answer: 28 of ngspice's, 0 of ours [2, 11, 14, 31, 47, 61, 62, 79, 85, 88, 90, 91]
+# transistor_cards.py b3soifd 200 1 without=binned charges, main of 24 December 22:15, ngspice 47
+152: 5.4e-02 at 1 MHz, ve152_9: ngspice 1.01743e-08, ours 1.0755e-08 | pmos capmod clc csdesw dsub k1 w w0
+173: 6.5e-02 at 1 MHz, ve173_14: ngspice -3.81677e-09, ours -3.56942e-09 | pmos a2 adice0 aii asd bii capmod cf cii delp delta dlc dsub dvt0w dwb isdif k1 k2 pdiblc2 pdiblcb ua1 vbx voff wr wwn
+1 MHz judged at 11826 of 12728 places
+b3soifd: 2 of 200 cards off by more than 0.0002; without an answer: 28 of ngspice's, 0 of ours [2, 11, 14, 31, 47, 61, 62, 79, 85, 88, 90, 91]

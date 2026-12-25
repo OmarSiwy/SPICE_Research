@@ -259,6 +259,7 @@ Reading the C beside the file finds what one looks for; random cards find the re
    BSIM4's ionised current left the wrong end in reverse on nearly every card of two kits, and showed on 2 of 1,908 free ones.
 6. **Before you call it a fault**, take the card's series resistances out, and solve the one device alone, tighter. ngspice stops short on its own
    tolerance where hundreds of devices stand in one deck; at 1 MHz it uses partials of its own, which a series resistance mixes into the rest.
+   One device's answer can hang on its neighbours: two equal SOI transistors differ in ngspice. Where its small signal is not the slope of its charges, `charges` asks a ramp in time too.
 7. **Which ngspice**: release 47, and its head where upstream has mended a fault of its own (docs/DECISIONS.md M13). A find that is gone against the head is 47's.
 8. **Pin it**: a card in `tests/fixtures/ngspice_defaults.py`, red with the old file, green with the new. Say how many cards were compared, not only how many were off.
 

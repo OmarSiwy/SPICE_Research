@@ -14,6 +14,11 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault of ngspice 47: a bipolar's base-collector current times its area twice, ISS at a temperature by NR, the epitaxial layer's slope and area | 173 of 400 random cards against 24 by its head, which mended all three; branch `cards-bipolar` | M13, c071439 |
 | fault, open: BSIM4 never reads `vbx` | 0.29 of the current in weak inversion; found by random cards, handed to its owner; branch `cards-bipolar` | M13, [the list](../../research/models/logs/cards-bsim4va.txt) |
 | measured: BSIM4's versions, one set of equations for all | on SkyWater's and PTM's cards nothing at rest, under 1e-3 at 1 MHz; on random cards at 4.5 157 of 400 over 1% | M13, NL10 |
+| fault of ngspice 47 and its head: the leakage of an SOI transistor's body | only the first transistor of each size gets it: two equal ones in one deck differ by 1.9% under threshold. All 167 cards of `b3soidd` looked off by it; branch `cards-bipolar` | M13, `b3soiddtemp.c` |
+| fault of ngspice 47 and its head: `xdif` of a BSIM3SOI card is stored as `xbjt` | seen where TNOM is not the circuit's temperature; branch `cards-bipolar` | M13, `b3soidd.c` |
+| measured: ngspice's small signal of the SOI models is not the slope of its charges | 35 of 172 cards off by it, 2 by a ramp in time of the same ngspice; branch `cards-bipolar` | M13, [the cards](../../research/models/logs/cards-b3soifd.txt) |
+| fault: a clamp that kept a value and dropped its slope | `b3soifd` and `b3soidd` with `capmod=3`, drain and source on one node: the wafer's capacitance 5 to 7% off; branch `cards-bipolar` | M13, `tests/models.zig` |
+| fault: `paramchk=1` corrected nothing in BSIM3 and the SOI models | A2 over 1; found from Berkeley's own cards, no kit at hand has it; branch `cards-bipolar` | M13 |
 | measured: a test that compared nothing | a suite skips a model that is not in the build, and `gummel_poon` is not in the default one: green, and no card looked at. Count what was compared | M13 |
 | What | Result | Where |
 |---|---|---|

@@ -1,5 +1,0 @@
-B4SOIV3 Parameter Check
-Model = m0
-W = 5e-06, L = 5e-06
-Warning: Pd = 0 is less than W.
-Warning: Ps = 0 is less than W.
