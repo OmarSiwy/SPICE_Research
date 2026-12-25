@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Random cards of a transistor model, ours against ngspice: every terminal's current at rest and its capacitive part at 1 MHz.
 
-Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <model> <cards> <seed> [always=<name>,...] [without=<name>,...] [smallest=<cards at most>] [apart=<ratio>] [from=<file of .model cards>] [charges] [size=<w>,<l>] [supply=<volts>] [version=<of both>]
+Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <model> <cards> <seed> [always=<name>,...] [without=<name>,...] [smallest=<cards at most>] [apart=<ratio>] [from=<file of .model cards>] [charges] [size=<w>,<l>] [supply=<volts>] [version=<of both>] [second=<another ngspice>]
 Models: mos1 mos2 mos3 mos6 mos9 jfet jfet2 mes mesa hfet1 hfet2 gummel_poon vbic13_4t bsim4va bsim4v5 bsim4v6 bsim4v7 bsim3 bsim3v32 bsim3v322 bsim3v31 b3soidd b3soifd bsimsoi. The bipolars are judged by ngspice's head, which mended what release 47 has wrong there.
 
 Every parameter of the level and of its element is there with a chance of 0.1, 0.3 or 0.6 a card, those of `always` in each and never 0, and
@@ -187,7 +187,7 @@ def jfet(level, table):
 def hetero(kind, types, level, table):
     """A MESFET or HFET. An HFET1 is judged at rest alone: a p type's threshold changes its sign with every analysis of a run (`hfettemp.c:52`)."""
     return Model(types, {"level": level}, table, ELEMENTS[kind], "z", "dgs", both_ways([(drain, 0.45 if kind == "mesa" and gate == 0.9 else gate, source) for drain, gate, source in HETERO_BIASES]),  # over it ngspice divides a MESA's charge by nothing
-                 (0.7, 1, 0), ZERO - {"gamma", "delta"}, kind != "hfet1")
+                 (0.7, 1, 0), ZERO - {"gamma", "delta", "eta"}, kind != "hfet1")
 
 
 MODELS = {
@@ -506,7 +506,7 @@ def smallest(programs, kind, whole, always, start):
 
 def main():
     lists = {word.partition("=")[0]: word.partition("=")[2].split(",") for word in sys.argv[6:]}
-    if len(sys.argv) < 6 or sys.argv[3] not in MODELS or set(lists) - {"always", "without", "smallest", "apart", "from", "charges", "size", "supply", "version"}:
+    if len(sys.argv) < 6 or sys.argv[3] not in MODELS or set(lists) - {"always", "without", "smallest", "apart", "from", "charges", "size", "supply", "version", "second"}:
         sys.stderr.write(__doc__)
         return 2
     global APART, CHARGES
@@ -525,6 +525,11 @@ def main():
     with ThreadPoolExecutor(8) as crew:
         judged = list(crew.map(lambda part: compare(programs, kind, part), parts))
     off, silent = ([row for part in judged for row in part[which]] for which in (0, 1))
+    if "second" in lists:  # a fault of the first ngspice alone, which the second has mended, is not ours
+        with ThreadPoolExecutor(8) as crew:
+            still = {row[0] for part in crew.map(lambda row: compare((programs[0], os.path.abspath(lists["second"][0])), kind, {row[0]: cards[row[0]]})[0], off) for row in part}
+        print(f"{len(off) - len(still)} of {len(off)} agree with the second ngspice")
+        off = [row for row in off if row[0] in still]
     given = lambda number: {name for name in (*cards[number][1], *cards[number][2]) if name != "level"}
     for number, much, where, place, theirs, mine in off:
         print(f"{number}: {much:.1e} {where}, {place}: ngspice {theirs:.6g}, ours {mine:.6g} | {cards[number][0]} {' '.join(sorted(given(number)))}")
