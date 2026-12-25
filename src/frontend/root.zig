@@ -42,11 +42,9 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const device = @import("device");
 const exec = @import("exec");
 const output = @import("output");
 const plan = @import("plan");
-const probe = @import("probe");
 const run = @import("run");
 const Dice = @import("dice.zig").Dice;
 const elaborate = @import("elaborate.zig");
@@ -55,10 +53,9 @@ const measure = @import("measure.zig");
 const options = @import("options.zig");
 const outlines = @import("outline.zig");
 const passes_module = @import("passes.zig");
-const periodic = @import("periodic.zig");
 const place = @import("place.zig");
 const session = @import("session.zig");
-const starts = @import("starts.zig");
+const runs = @import("runs.zig");
 const walk = @import("walk.zig").walk;
 const Files = @import("files.zig").Files;
 const Template = @import("template.zig").Template;
@@ -165,60 +162,20 @@ pub const Deck = struct {
         return .{ .arena = kept, .built = built, .session = asks, .asks = cards, .initial = initial, .pass = pass, .drawn = dice.count };
     }
 
-    /// Runs every pass of the deck one after the other and returns its plots
-    /// as its writer knows them, in `arena`: the whole way from a deck to its
-    /// answers for a caller that has nothing to add between. One that asks
-    /// `advise` first builds the pass itself. `setup` is given every job
-    /// before it runs, to pin or change its session; `memory` keeps its blocks
-    /// from run to run.
+    /// Runs every pass of the deck and returns its plots as its writer knows
+    /// them, in `arena`: the whole way from a deck to its answers for a caller
+    /// that has nothing to add between. One that asks `advise` first builds
+    /// the pass itself. The steps of a `.step` and the runs of an `.mc` go side
+    /// by side (`runs.zig`), with the same bytes at any number of workers.
+    /// `setup` is given every job before it runs, to pin or change its session, by several workers at once; so are
+    /// `arena` and the system behind `memory` asked. `memory` keeps its blocks from run to run.
     pub fn simulate(deck: *Deck, memory: *run.Memory, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, setup: anytype) (Error || run.Error)!Simulated {
-        const gpa = memory.allocator();
         var frame: expression.Frame = try .init(arena, deck.outline, 0, null, .unread);
         var evaluator: expression.Evaluator = .{ .outline = deck.outline, .notes = notes, .arena = arena, .frame = &frame };
         var answers: Answers = try .init(&evaluator, arena);
         const all = try deck.passes(arena, notes);
         const measured: []const core.Measure = if (all[0].draw != null) try deck.measures(arena, notes) else &.{};
-        var drawn: u64 = 0;
-        for (all, 0..) |whole, row| {
-            var part = whole.part;
-            while (true) {
-                var pass = whole;
-                pass.part = part;
-                var job = try deck.build(gpa, pool, notes, machine, pass);
-                defer job.deinit();
-                drawn += job.drawn;
-                if (part == .all and job.built.parted) {
-                    part = .resting;
-                    continue;
-                }
-                if (job.session.queries.len != 0) {
-                    // How a card's periods are found is the card's to say.
-                    const steady = job.session.overrides.steady;
-                    setup.prepare(&job.session);
-                    job.session.overrides.steady = steady;
-                    if (try periodic.findStarts(gpa, job.arena.allocator(), io, pool, &job.session, job.initial)) |still| {
-                        const card = deck.outline.controls.items[job.asks[still].control].card;
-                        return notes.refuse(&deck.outline.files, .value, card, "the node this card names does not swing: let go from rest it stays there, or it takes far longer than the frequency given says", .{});
-                    }
-                    var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), @intCast(job.session.queries.len * run.rows_per_query));
-                    defer ledger.deinit(gpa);
-                    // The report's own tables go with the pass: `add` copies what stays.
-                    var passing: std.heap.ArenaAllocator = .init(gpa);
-                    defer passing.deinit();
-                    if (pass.step == 0) try saySilent(deck, notes, &job, try run.omittedNoise(passing.allocator(), job.session));
-                    const report = try run.run(gpa, passing.allocator(), io, pool, &ledger, job.session);
-                    try sayHeld(deck, notes, &job, &report);
-                    try answers.add(&job, &report);
-                    try sayLoop(deck, notes, &job, &report);
-                    if (report.adrift.len != 0) try sayAdrift(deck, notes, &job, report.adrift);
-                    if (report.undecided.cells > 0) try sayUndecided(deck, notes, &job, report.undecided.cells, report.undecided.node);
-                }
-                if (part != .resting) break;
-                part = .moving;
-            }
-            memory.settle();
-            if (whole.draw != null and (row + 1 == all.len or all[row + 1].step != whole.step)) try answers.gather(whole, measured);
-        }
+        const drawn = try runs.all(deck, .{ .memory = memory, .arena = arena, .io = io, .pool = pool, .machine = machine, .measured = measured }, notes, setup, all, &answers);
         if (all[0].draw) |draw| if (drawn == 0 and draw.sigma == 0) {
             try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[all[0].scatter].card, "nothing is drawn in this deck, and every run is the same: a kit has a switch for it ('.param mc_mm_switch=1', 'sw_stat_mismatch=1')", .{});
         };
@@ -358,61 +315,6 @@ fn finish(deck: *Deck, io: std.Io, pool: *exec.Pool, notes: *Notes, main: u32) E
     try walk(deck.outline, deck.arena.allocator(), io, pool, notes, main);
     deck.templates = try deck.arena.allocator().alloc(?*const Template, deck.outline.scopes.items.len);
     @memset(deck.templates, null);
-}
-
-/// Names, per card about noise, the kinds of it that its analysis leaves out.
-fn saySilent(deck: *const Deck, notes: *Notes, job: *const Job, silent: []const []const device.Omission) Allocator.Error!void {
-    for (silent, job.asks) |omissions, asked| {
-        if (omissions.len == 0) continue;
-        const arena = notes.arena.allocator();
-        var named: std.ArrayList(u8) = .empty;
-        for (omissions, 0..) |one, at| {
-            for (omissions[0..at]) |known| {
-                if (std.mem.eql(u8, known.model, one.model) and std.mem.eql(u8, known.source, one.source)) break;
-            } else try named.print(arena, "{s} {s} of {s}", .{ if (named.items.len > 0) "," else "", one.source, one.model });
-        }
-        try notes.warn(&deck.outline.files, .ignored, deck.outline.controls.items[asked.control].card, "this noise has no part of{s}, where a model's card gives any: the true noise is larger", .{named.items});
-    }
-}
-
-/// Refuses the deck where its `.ic` has a node at volts that it cannot have.
-fn sayHeld(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void {
-    for (report.refusals) |refusal| if (refusal) |why| if (why == .held) {
-        const card = for (deck.outline.controls.items) |control| {
-            if (control.kind == .initial) break control.card;
-        } else unreachable; // nothing else asks for a node to be held
-        const name = job.built.circuit.nodeName(.from(why.held.node.index()));
-        if (std.math.isNan(why.held.stands)) return notes.refuse(&deck.outline.files, .value, card, "the .ic has v({s}) at {d:.4} V, and a controlled source gives it its volts: leave it out, or start with 'uic'", .{ name, why.held.asked });
-        return notes.refuse(&deck.outline.files, .value, card, "the .ic has v({s}) at {d:.4} V, and a source, or a node of the .ic behind a coil, has it at {d:.4} V when the transient starts", .{ name, why.held.asked, why.held.stands });
-    };
-}
-
-/// Names a coil that has no current of its own at rest, where an analysis of `job` failed: the likely reason, and one a
-/// user can mend.
-fn sayLoop(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
-    for (report.statuses) |status| {
-        if (status != .complete) break;
-    } else return;
-    const loop = try starts.loopOf(notes.arena.allocator(), job.built) orelse return;
-    const card = deck.outline.controls.items[job.asks[0].control].card;
-    if (loop.source) |source| {
-        try notes.warn(&deck.outline.files, .unsettled, card, "{s} lies straight across {s}: at rest a coil is a wire, and nothing limits the current. Give it its resistance in series, or start a transient with 'uic'", .{ loop.coil, source });
-    } else try notes.warn(&deck.outline.files, .unsettled, card, "{s} closes a loop of coils and sources alone: at rest a coil is a wire, and nothing says how the current divides. Give it its resistance in series, or start a transient with 'uic'", .{loop.coil});
-}
-
-/// Names the first of `nodes`, which no DC current reaches, and says what their level is worth.
-fn sayAdrift(deck: *const Deck, notes: *Notes, job: *const Job, nodes: []const core.UnknownId) Allocator.Error!void {
-    const arena = notes.arena.allocator();
-    var named: std.ArrayList(u8) = .empty;
-    for (nodes[0..@min(nodes.len, 8)]) |node| try named.print(arena, " {s}", .{job.built.circuit.nodeName(.from(node.index()))});
-    if (nodes.len > 8) try named.print(arena, " and {d} more", .{nodes.len - 8});
-    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "no DC current reaches{s}: such a node stands where its capacitors divide the voltage when all start without charge, and an operating point fails where it has none", .{named.items});
-}
-
-/// Says that an operating point has cells between two states, and how a user chooses.
-fn sayUndecided(deck: *const Deck, notes: *Notes, job: *const Job, cells: u32, node: u32) Allocator.Error!void {
-    const name = if (node < job.built.circuit.nodeCount()) job.built.circuit.nodeName(.from(node)) else "inside a device";
-    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "cells of this operating point balanced between two states: {d} (first: {s}); a transient from here may fall either way; give a .nodeset or .ic to choose", .{ cells, name });
 }
 
 // ---- tests ----

@@ -1458,6 +1458,26 @@ and are within 1.0e-13 and 5.9e-12 V of it. (5) 50 lines, and 66 more for what f
 `src/operating_point/held.zig`, on P4's table of supply nets). A coil that leads to no source is no obstacle: its two ends are one node, refused if they are asked for different volts. The node of a controlled source is refused without its volts, which nobody knows before the solve. *Not taken:* ngspice's `.ic` in the first iterate (`cktic.c`): the conductance puts the node there in the first step.
 Only a transient's own operating point is asked so: in ngspice an `.ic` says nothing to `.op`, `.dc` and `.ac`.
 
+**C17. Where nodes without a DC path make the matrix singular, no rung is climbed.** (The line, written before the code, 25 December 2026.)
+Such a node has no equation at rest, so the matrix of every rung but those with a conductance to ground is singular, and each ends where that conductance goes: `digital_pll` spends 308 iterations so, `dac` 335, `pc_frame` 156, the two `caravel_clocking` 148 and 156, before the settling from zero (C13) that finds the point, or the held climb after
+it (C14, `smult20`). Both start from zero volts whatever was tried before. So a lane whose plain Newton ends on a singular factor in a circuit with such nodes goes straight to them. *Not taken:* the held climb first, as the log proposed: it is another way, and stood once on a cell balanced between its states.
+The line: (1) `digital_pll`'s whole operating point in at most 0.4 s on one core, ALONE; (2) every point of the coverage set and of our own decks as it is, to the bit; (3) no deck takes a rung that it does not take today, and none but those with such nodes takes fewer; (4) at most 15 lines in `src/`.
+*Result, 25 December 2026: taken, (1) missed.* One core, ALONE, the middle of three runs, `smult20` one:
+
+| circuit | iterations no longer made | before | now | |
+|---|---|---|---|---|
+| `dac` | 335 | 1.20 s | 0.62 s | 0.52 |
+| `smult20` | in vain before the held climb, not counted in its record | 13.0 | 7.4 | 0.57 |
+| `digital_pll` | 308 | 2.55 | 1.90 | 0.74 |
+| `caravel_clocking_use` | 156 | 1.66 | 1.25 | 0.75 |
+| `caravel_clocking` | 148 | 1.62 | 1.27 | 0.78 |
+| `pc_frame` | 156 | 21.2 | 19.2 | 0.90 |
+
+(1) `digital_pll` is far from 0.4 s, for the settling itself is what is left: 98 steps, 18 of them failed, 588 iterations, half of its time in the sparse factor's replay of the whole matrix. (2) These six and 114 more operating points of the coverage set have the bytes they had; `layout_rw` gave none within a minute, before or now. (3) `dac` alone among the 116 of the set takes other
+rungs. (4) 6 lines.
+*Out: the held climb first,* as the log had proposed with 0.2 s by estimate, tried once more with C15 to look at its point. `digital_pll` arrives in 73 iterations, 0.29 mV at most from its point; `caravel_clocking` arrives in another state, 84 of its 5,152 nodes over 0.6 V away and none of its cells undecided, so that nothing tells; and
+`caravel_clocking_use` stands on a balanced cell. Time from zero is the way a circuit comes on, and gives one state.
+
 ## The transient loop and B5 (plan phase 2)
 
 **T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**
@@ -2892,6 +2912,20 @@ before the card (now the card first). Shapes differ where a card fixes a whole e
 *Held-out circuits were used,* against the rule of `research/coverage/circuits.tsv`: the line itself judges by `gilbert_mixer` and `vreg`, and the two shapes without a resistance are `vreg`'s own cards.
 So neither says anything of a circuit not seen; without them the middle is 0.95 of 12 rows. Evaluation is now 20 to 50% of a run; the rest is
 assembly, factor and steps, and on `linear_supply` and `bandgap` devices without a kernel, the diode and MOS1.
+*The rows still lost, split* (25 December 2026, `main` 9a05da98, the table's harness, one core; the lost rows at the median of six turns of three first runs, the rest one turn). 8 of 18 counted rows are lost as at 1acd50ab, the median 1.18 for 1.21. Milliseconds; the parts are a first run's, by a second driver with the probe:
+
+| Row | Gain | ngspice | Ours | Evaluation | Stamp to convergence test, step control | Plan, schedule, symbolic, output | Gain if the first run cost as a warm one | Iterations, ours and ngspice's |
+|---|---|---|---|---|---|---|---|---|
+| `colpitts.op` | 0.32 | 0.086 | 0.271 | 0.01 | 0.03 | 0.27 | 1.0 | 9, 6 |
+| `lna_sige.op` | 0.37 | 0.160 | 0.431 | 0.05 | 0.05 | 0.30 | 0.95 | 11, 6 |
+| `bandgap.dc` | 0.54 | 1.050 | 1.941 | 0.73 | 0.78 | 0.21 | 0.63 | 622, 582 |
+| `vreg.dc` | 0.74 | 0.996 | 1.341 | 0.45 | 0.41 | 0.40 | 0.95 | 220, 195 |
+| `schmitt_sweep.down` | 0.77 | 1.500 | 1.943 | 0.32 | 1.27 | 0.19 | 0.92 | 1,176, 1,197 |
+| `schmitt_sweep.dc` | 0.83 | 1.379 | 1.662 | 0.26 | 1.07 | 0.37 | 1.0 | 937, 1,061 |
+| `bandgap.tran` | 0.91 | 5.145 | 5.658 | 2.78 | 2.52 | 0.34 | 0.98 | 2,035, 2,231 |
+
+The eighth is `opamp_741.ac`, 0.64, held out: its time is all that was looked at, and it stays closed (the lead, 25 December). The warm run is the best of five in one process, so that column flatters us.
+What is lost is the first run in most rows; beside it the work around the evaluation, 1.1 us an iteration of two transistors where ngspice's factor and solve take 0.25. `bandgap` has three MOS1 without a kernel, some 300 ns each for a bipolar's 137: with one its sweep would stand at about 0.64.
 
 **VK13. The reference's row and column only where the model has them. (The line below was committed before its code, 24 December 2026.)**
 A kernel stages nothing for its reference (VK3); the core restores its row and column as minus the sum of the others', for every partial. Where
@@ -6016,6 +6050,7 @@ their making counted as 200, has them made again of the matrix at the last publi
 Without it an extracted memory that switches ends nearly every solve at the cap of 40: 757 rounds for 119 on its first 3.5 ns. No circuit small
 enough for the suite wears them out: the check is `research/campaign/card/core/ram128.py`, a word written and read back in 1,015 steps.
 That deck, 162,890 transistors, takes this card 56.2 s for four cores' 148 in one quiet run, 136 in another; its first 300 ps, 78 steps, 11.3 for 7.9: the inverses must earn their making.
+An H100 with 16 cores takes the long one in 20.6 s and the short in 6.7, where its host alone needs 3.8 (`research/campaign/card/core/paid`).
 *Width.* An entry of a held inverse is six bytes, two of them the lower half of its column's number; the upper half stands once
 a piece, and a row is cut where it changes (`card-upper`). `layout_100k`, 152,974 unknowns: 1.7 GB and some 90 MB an inverse.
 `src/` is 809 lines shorter than before G9 and this together, against `main` at 1bd95cf9.
@@ -6640,3 +6675,12 @@ An `.ic` beats a `.nodeset` on the same node, and the last card a node's earlier
 **NL26. A `U` is the ladder ngspice makes of it.** `u1 a b ref model l= [n=]` becomes `n` pairs of the core's own resistors with a capacitor behind each, growing by `k` from both ends to the middle (`ladder.zig`, after `urc/urcsetup.c`), or diodes of `area = k^i` where the model gives `isperl`, be it 0: ngspice raises the saturation current of any diode to 1e-28 A, and so does the reader now, for a plain `.model d is=0` too, which was refused. Its nodes are the reader's own and are not shown; ngspice shows them as `u1#hi1`.
 *Why not a finer or a better ladder:* the elements are ngspice's to the last digit, and so are the answers; whoever wants more steps says `n=`. *Refused:* a line without a length, which is a line of nothing in ngspice, and steps that do not grow.
 *Held by* ngspice 47 at rest and at 100 MHz for four lines, its own choice of steps and two with diodes among them, and over a pulse train, where both take the same 432 points and are 1.2e-12 A and 9e-14 V apart.
+
+**NL27. The steps and runs of a deck go side by side, a worker each.** The passes of one step or one run are a group (`runs.zig`). The first group has every worker: it reads each body that is called and shows what a group takes. The others are handed out in order, as many at once as there are workers and as fit in half the free memory
+(`MemAvailable` over what the first took; told once where memory is the bound), each with an equal part of the workers, so that three runs on sixteen workers have five each. A card serves one at a time.
+*Nothing is shared that is written:* a worker has a list of bodies, a run's memory and a scratch arena of its own, and what a group says and finds stands in a slot; the slots are put together in the deck's order. A run that is refused ends the deck as before, the first in that order, with what was said up to it.
+*And the memory of a run goes with it:* its waves were kept to the end where only a measurement of them was wanted.
+*Not in it:* the points of one sweep that take a pass each (`.dc temp`), and runs handed out as they finish: the parts are equal in number, for runs of one deck take about as long as each other.
+*Held by* the same bytes, names and notes at 1, 4 and 16 workers for a table, measurements, waves, steps beside runs and a refusal in the middle, and by three decks' tables being the old program's bit for bit.
+*The clock,* ReleaseFast against the program before, all other jobs halted, the middle of three (two of the old one); 16 workers for 16: 3,201 runs of 10 transistors at rest 0.75 s for 6.3, 65 runs of 1,000 transistors 2.4 for 14.6, 321 runs of 10 transistors over 2 ns 1.15 for 9.4, so 6 to 8 times; 4 workers for 4: 2.8 s for 7.4, 6.7 for 16.1, 4.1 for 8.8.
+`timed.sh all` marks it DISTURBED, for others had 83% of one core and its limit is 60; that is one core of sixteen. 33 MB for 10 runs and for 160, where it was 26 and 49.
