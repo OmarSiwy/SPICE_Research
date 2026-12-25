@@ -17,6 +17,7 @@
 //! Contents:
 //! - `pub const Error`: why a pattern has no zero-free diagonal.
 //! - `pub fn match(gpa: Allocator, column_starts: []const u32, rows: []const u32, row_of_column: []u32) (Allocator.Error || Error)!void`
+//! - `pub fn augment(column_starts: []const u32, rows: []const u32, row_of_column: []u32, column_of_row: []u32, visited: []u32, reached_from: []u32, queue: []u32, start: u32) bool`: one column more into a matching.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -70,15 +71,13 @@ pub fn match(gpa: Allocator, column_starts: []const u32, rows: []const u32, row_
     };
 }
 
-// ---- private ----
-
 /// Finds a shortest augmenting path from the unmatched column `start` to an
 /// unmatched row, columns breadth first, and flips the matching along it.
 /// Returns false when none exists. `visited` holds the last column whose
 /// search reached each row, `reached_from` the column it was reached from,
 /// `queue` the columns in the order reached. Each row is reached at most
 /// once a search, so a search scans each entry at most once.
-fn augment(column_starts: []const u32, rows: []const u32, row_of_column: []u32, column_of_row: []u32, visited: []u32, reached_from: []u32, queue: []u32, start: u32) bool {
+pub fn augment(column_starts: []const u32, rows: []const u32, row_of_column: []u32, column_of_row: []u32, visited: []u32, reached_from: []u32, queue: []u32, start: u32) bool {
     assert(row_of_column[start] == none);
     queue[0] = start;
     var queued: usize = 1;
@@ -99,6 +98,8 @@ fn augment(column_starts: []const u32, rows: []const u32, row_of_column: []u32, 
     }
     return false;
 }
+
+// ---- private ----
 
 /// Gives the unmatched row `last` to the column that reached it, that
 /// column's row to the column that reached it, and so back to `start`.

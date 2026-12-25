@@ -8,10 +8,10 @@
 //! both. Taken early, `a` with that row and the current with `a`'s, it makes one
 //! node of the two, at pivots of 1. Were `b` first, its own conductance, some 1e-4,
 //! would stand beside that 1 in its column and be refused by SPICE's `pivrel` at every
-//! factor. Sources that share nodes are a tree: every node but the one the order takes
-//! last leaves with a source, where the order would take the first of them. A row that reads
-//! other columns too, a controlled source's, goes before those. What is not such a source, a
-//! node that only sources hold among them, keeps the pivots it was matched to.
+//! factor. So a column goes after the pairs of all the sources it reads, a controlled
+//! source's other columns too. Sources that share nodes are a tree: the nodes are given
+//! one each in the order's sequence, by the search that finds the zero-free diagonal
+//! (`transversal.zig`), so the node the order takes last keeps its own row.
 //! Cites: docs/DECISIONS.md SO13; Bunch and Kaufman 1977, whose pivots of two by two these are, known beforehand.
 //!
 //! Contents:
@@ -25,6 +25,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const take = @import("core").take;
+const augment = @import("transversal.zig").augment;
 
 /// A pattern by columns and by rows, the row each column was matched to and
 /// back, and per column whether it leads the order already.
@@ -37,75 +38,89 @@ pub const Given = struct {
     column_of_row: []const u32,
     led: []const u32,
 
-    fn rowsOf(given: Given, column: usize) []const u32 {
-        return given.rows[given.column_starts[column]..given.column_starts[column + 1]];
-    }
-
-    fn columnsOf(given: Given, row: usize) []const u32 {
-        return given.columns_of_row[given.row_starts[row]..given.row_starts[row + 1]];
+    fn holds(given: Given, row: u32, column: u32) bool {
+        return std.mem.findScalar(u32, given.rows[given.column_starts[column]..given.column_starts[column + 1]], row) != null;
     }
 
     /// Whether node `node` is still an unknown: its column and its own row both wait for the order.
     fn waits(given: Given, node: u32) bool {
         return given.led[node] == 0 and given.led[given.column_of_row[node]] == 0;
     }
+
+    /// Whether `node` is an end of the source of `current`: each holds the other, and it waits.
+    fn ends(given: Given, node: u32, current: u32) bool {
+        return given.waits(node) and given.holds(node, current) and given.holds(current, node);
+    }
+
+    /// Whether `column` is the current of a source: no diagonal, and one or two ends, which have theirs.
+    fn isSource(given: Given, column: u32) bool {
+        if (given.led[column] == 1 or given.holds(column, column)) return false;
+        var count: usize = 0;
+        for (given.columns_of_row[given.row_starts[column]..given.row_starts[column + 1]]) |node| {
+            if (!given.ends(node, column)) continue;
+            if (!given.holds(node, node)) return false;
+            count += 1;
+        }
+        return count == 1 or count == 2;
+    }
 };
 
 /// The sources of one pattern that are eliminated in pairs.
 pub const Pairs = struct {
-    sources: []Source,
     /// Per vertex, whether the ordering is to see its row as its own: a source's, or one of its nodes'.
     natural: []bool,
+    /// The sources at node `k`: `currents[starts[k] .. starts[k + 1]]`; and how many there are in all.
+    starts: []u32,
+    currents: []u32,
+    count: usize,
 
     /// Finds them; null where there are none, or where they close a loop,
-    /// which no order solves. Caller owns the result and must `deinit` it with `gpa`.
+    /// which no pairing solves. Caller owns the result and must `deinit` it with `gpa`.
     pub fn init(gpa: Allocator, given: Given) Allocator.Error!?Pairs {
         const n = given.row_of_column.len;
-        var sources: std.ArrayList(Source) = .empty;
-        defer sources.deinit(gpa);
-        for (0..n) |column| {
-            if (given.led[column] == 1 or std.mem.findScalar(u32, given.rowsOf(column), @intCast(column)) != null) continue;
-            if (sourceOf(given, @intCast(column))) |source| try sources.append(gpa, source);
-        }
-        if (sources.items.len == 0) return null;
-        // A tree has no loop: each source joins two nodes not joined yet, or one to what is known, once.
-        const root_of = try gpa.alloc(u32, n);
-        defer gpa.free(root_of);
-        for (root_of, 0..) |*root, vertex| root.* = @intCast(vertex);
         const natural = try gpa.alloc(bool, n);
-        errdefer gpa.free(natural);
-        @memset(natural, false);
-        const known = try gpa.alloc(bool, n);
-        defer gpa.free(known);
-        @memset(known, false);
-        const sound = for (sources.items) |source| {
-            const a = find(root_of, source.ends[0]);
-            const b = if (source.ends[1] == none) none else find(root_of, source.ends[1]);
-            if (a == b or known[a] and (b == none or known[b])) break false;
-            if (b == none) known[a] = true else {
-                root_of[a] = b;
-                known[b] = known[a] or known[b];
-            }
-            natural[source.current] = true;
-            for (source.ends) |end| if (end != none) {
-                natural[end] = true;
-            };
-        } else true;
-        // The matching must not have led out of them.
-        const closed = for (natural, given.row_of_column) |own, row| {
-            if (own and !natural[row]) break false;
-        } else true;
-        if (!sound or !closed) {
-            gpa.free(natural);
+        for (natural, 0..) |*own, column| own.* = given.isSource(@intCast(column));
+        var pairs: Pairs = .{ .natural = natural, .starts = &.{}, .currents = &.{}, .count = std.mem.countScalar(bool, natural, true) };
+        errdefer pairs.deinit(gpa);
+        if (pairs.count == 0) {
+            pairs.deinit(gpa);
             return null;
         }
-        return .{ .sources = try sources.toOwnedSlice(gpa), .natural = natural };
+        var currents: std.ArrayList(u32) = .empty;
+        errdefer currents.deinit(gpa);
+        pairs.starts = try gpa.alloc(u32, n + 1);
+        for (pairs.starts[0..n], 0..) |*start, node| {
+            start.* = @intCast(currents.items.len);
+            for (given.rows[given.column_starts[node]..given.column_starts[node + 1]]) |row| {
+                if (natural[row] and given.ends(@intCast(node), row)) try currents.append(gpa, row);
+            }
+        }
+        pairs.starts[n] = @intCast(currents.items.len);
+        pairs.currents = try currents.toOwnedSlice(gpa);
+
+        // Whether each can have a node of its own, asked of those with one source first: a hub that holds a thousand then searches once.
+        const words = try gpa.alloc(u32, 6 * n);
+        defer gpa.free(words);
+        var asked: usize = 0;
+        for ([_]bool{ true, false }) |one| for (pairs.starts[0..n], pairs.starts[1..], 0..) |from, to, node| {
+            if ((to == from + 1) != one) continue;
+            words[5 * n + asked] = @intCast(node);
+            asked += 1;
+        };
+        var sound = pairs.share(words[5 * n ..], words[0 .. 5 * n]);
+        for (natural, pairs.starts[0..n], pairs.starts[1..]) |*own, from, to| own.* = own.* or to > from;
+        // Nor may the matching have led out of them.
+        for (natural, given.row_of_column) |own, row| sound = sound and (!own or natural[row]);
+        if (sound) return pairs;
+        pairs.deinit(gpa);
+        return null;
     }
 
-    /// Frees both lists with the `gpa` that made them.
+    /// Frees the lists with the `gpa` that made them.
     pub fn deinit(pairs: *Pairs, gpa: Allocator) void {
-        gpa.free(pairs.sources);
         gpa.free(pairs.natural);
+        gpa.free(pairs.starts);
+        gpa.free(pairs.currents);
         pairs.* = undefined;
     }
 
@@ -114,146 +129,79 @@ pub const Pairs = struct {
     /// Scratch from `gpa`. Asserts that `order` holds every natural column.
     pub fn arrange(pairs: *const Pairs, gpa: Allocator, given: Given, order: []u32, row_of_column: []u32) Allocator.Error!void {
         const n = row_of_column.len;
-        const count = pairs.sources.len;
-        const words = try gpa.alloc(u32, 5 * n + 1 + 2 * order.len + 6 * count);
+        const words = try gpa.alloc(u32, 8 * n + order.len);
         defer gpa.free(words);
-        var rest = words;
-        const place = take(&rest, n);
-        const starts = take(&rest, n + 1);
-        const paired = take(&rest, n);
-        const stack = take(&rest, n);
-        // Per place in the order its first tree, and per tree the next at that place.
-        const first_tree = take(&rest, order.len);
-        const out = take(&rest, order.len);
-        const next_tree = take(&rest, count);
-        const at_node = take(&rest, 2 * count);
-        const tree_starts = take(&rest, count);
-        const chosen = take(&rest, count);
-        const node_of = take(&rest, count);
-        const seen = take(&rest, n);
-        assert(rest.len == 0);
-        @memset(place, none);
-        for (order, 0..) |column, k| place[column] = @intCast(k);
-        @memset(starts, 0);
-        for (pairs.sources) |source| for (source.ends) |end| if (end != none) {
-            starts[end + 1] += 1;
-        };
-        for (1..n + 1) |k| starts[k] += starts[k - 1];
-        @memcpy(stack, starts[0..n]);
-        for (pairs.sources, 0..) |source, k| for (source.ends) |end| if (end != none) {
-            at_node[stack[end]] = @intCast(k);
-            stack[end] += 1;
-        };
-        @memset(first_tree, none);
-        @memset(paired, 0);
-        @memset(seen, 0);
-
-        var trees: u32 = 0;
-        var made: u32 = 0;
-        // From what is known already, then from the node the order takes last of each tree.
-        for (0..count + order.len) |k| {
-            const from = made;
-            var earliest: u32 = none;
-            var depth: usize = 1;
-            if (k < count) {
-                const source = pairs.sources[k];
-                if (source.ends[1] != none) continue;
-                chosen[made] = @intCast(k);
-                node_of[made] = source.ends[0];
-                made += 1;
-                seen[source.current] = 1;
-                stack[0] = source.ends[0];
-            } else {
-                stack[0] = order[order.len - 1 - (k - count)];
-                if (!pairs.natural[stack[0]] or paired[stack[0]] == 1) continue;
-                // It stays, on its own row.
-                earliest = place[stack[0]];
-                if (starts[stack[0] + 1] > starts[stack[0]]) row_of_column[stack[0]] = stack[0];
-            }
-            while (depth > 0) {
-                depth -= 1;
-                const node = stack[depth];
-                for (at_node[starts[node]..starts[node + 1]]) |index| {
-                    const source = pairs.sources[index];
-                    if (seen[source.current] == 1) continue;
-                    seen[source.current] = 1;
-                    chosen[made] = index;
-                    node_of[made] = source.ends[@intFromBool(source.ends[0] == node)];
-                    stack[depth] = node_of[made];
-                    made += 1;
-                    depth += 1;
-                }
-            }
-            if (made == from) continue;
-            for (chosen[from..made], node_of[from..made]) |index, node| {
-                const current = pairs.sources[index].current;
-                row_of_column[current] = node;
-                row_of_column[node] = current;
-                paired[current] = 1;
-                paired[node] = 1;
-                // Every column that reads the source, its nodes among them, comes after it.
-                for (given.columnsOf(current)) |column| earliest = @min(earliest, place[column]);
-            }
-            tree_starts[trees] = from;
-            next_tree[trees] = first_tree[earliest];
-            first_tree[earliest] = trees;
-            trees += 1;
+        const shared = pairs.share(order, words[0 .. 5 * n]);
+        assert(shared); // `init` found that they can be
+        const source_of = words[0..n];
+        const node_of = words[n .. 2 * n];
+        for (pairs.natural, row_of_column, source_of, node_of, 0..) |own, *row, source, node, column| {
+            if (own) row.* = if (source != none) source else if (node != none) node else @intCast(column);
         }
-        assert(made == count);
 
+        // A column after the pairs of every source it, or the current paired with it, reads: down to those that read none that waits.
+        const seen = words[5 * n .. 6 * n];
+        const next = words[6 * n .. 7 * n];
+        const stack = words[7 * n .. 8 * n];
+        const out = words[8 * n ..];
+        @memset(seen, 0);
+        @memcpy(next, given.column_starts[0..n]);
         var put: usize = 0;
-        for (order, 0..) |column, k| {
-            var tree = first_tree[k];
-            while (tree != none) : (tree = next_tree[tree]) {
-                const end = if (tree + 1 < trees) tree_starts[tree + 1] else made;
-                // The furthest from the node that stays first.
-                var pair = end;
-                while (pair > tree_starts[tree]) {
-                    pair -= 1;
-                    out[put..][0..2].* = .{ pairs.sources[chosen[pair]].current, node_of[pair] };
-                    put += 2;
+        for (order) |from| {
+            if (seen[from] == 1 or node_of[from] != none) continue;
+            seen[from] = 1;
+            stack[0] = from;
+            var depth: usize = 1;
+            while (depth > 0) {
+                const top = stack[depth - 1];
+                const before = search: for ([_]u32{ top, source_of[top] }) |column| {
+                    if (column == none) continue;
+                    while (next[column] < given.column_starts[column + 1]) {
+                        const node = node_of[given.rows[next[column]]];
+                        next[column] += 1;
+                        if (node != none and seen[node] == 0) break :search node;
+                    }
+                } else none;
+                if (before != none) {
+                    seen[before] = 1;
+                    stack[depth] = before;
+                    depth += 1;
+                    continue;
                 }
+                depth -= 1;
+                for ([_]u32{ source_of[top], top }) |column| if (column != none) {
+                    out[put] = column;
+                    put += 1;
+                };
             }
-            if (paired[column] == 1) continue;
-            out[put] = column;
-            put += 1;
         }
         assert(put == order.len);
         @memcpy(order, out);
     }
+
+    /// Gives each source a node, the nodes asked in the sequence of `order`: the first `n` of `words` are then each node's
+    /// source, the next `n` each source's node, `none` where there is none. False where a source is left, in a loop.
+    fn share(pairs: *const Pairs, order: []const u32, words: []u32) bool {
+        const n = pairs.natural.len;
+        @memset(words, none);
+        var rest = words;
+        const source_of = take(&rest, n);
+        const node_of = take(&rest, n);
+        const visited = take(&rest, n);
+        const reached_from = take(&rest, n);
+        const queue = take(&rest, n);
+        assert(rest.len == 0);
+        var shared: usize = 0;
+        for (order) |node| {
+            if (pairs.starts[node + 1] == pairs.starts[node]) continue;
+            shared += @intFromBool(augment(pairs.starts, pairs.currents, source_of, node_of, visited, reached_from, queue, node));
+        }
+        return shared == pairs.count;
+    }
 };
 
-/// No vertex: ground, or a node whose potential is known by then.
+/// No vertex: a node without a source, or a column that is none.
 const none: u32 = std.math.maxInt(u32);
-
-/// The current of a source and the nodes it ties; the second is `none` where only one is still unknown.
-const Source = struct { current: u32, ends: [2]u32 };
-
-// ---- private ----
-
-/// The source whose current `column` is: one or two nodes, still unknown and with a diagonal, hold
-/// it in their rows and are held in its own. Null for anything else.
-fn sourceOf(given: Given, column: u32) ?Source {
-    var source: Source = .{ .current = column, .ends = @splat(none) };
-    var count: usize = 0;
-    for (given.rowsOf(column)) |row| {
-        if (!given.waits(row) or std.mem.findScalar(u32, given.columnsOf(column), row) == null) continue;
-        if (count == 2 or std.mem.findScalar(u32, given.rowsOf(row), row) == null) return null;
-        source.ends[count] = row;
-        count += 1;
-    }
-    return if (count == 0) null else source;
-}
-
-/// The root of `vertex`, its path halved on the way.
-fn find(root_of: []u32, vertex: u32) u32 {
-    var at = vertex;
-    while (root_of[at] != at) {
-        root_of[at] = root_of[root_of[at]];
-        at = root_of[at];
-    }
-    return at;
-}
 
 // ---- tests ----
 
@@ -371,5 +319,29 @@ test "a circuit with ammeters keeps every planned pivot, and costs little more t
             // Sixty ammeters on 144 nodes add 0 to 58% here.
             try testing.expect(pairs < 2 * least);
         }
+    }
+}
+
+test "forty sources on a hub keep the plan whichever number it has, and a loop of two is left to the matching" {
+    // Oracle: the threshold rule, as above. A second source between the same two nodes leaves no node over, one equation twice, so no
+    // pairing exists; what is asked there is a sequence at all, which `Symbolic.init` holds to be one pivot a row and a column.
+    const gpa = testing.allocator;
+    const sources = 40;
+    for ([_]usize{ 0, sources }) |hub| {
+        var entries: Entries = .{ .gpa = gpa };
+        defer entries.deinit();
+        for (0..sources + 1) |node| try entries.conductance(node, node, if (node == hub) 1e-3 else 1e-6);
+        for (0..sources + 1) |k| {
+            if (k == sources) try testing.expectEqual(@as(u64, 0), (try entries.left(2 * sources + 1, .minimum_degree))[0]);
+            const leaf = @min(k, sources - 1) + @intFromBool(hub == 0);
+            for ([2]usize{ leaf, hub }, [2]f64{ 1, -1 }) |end, sign| {
+                try entries.add(end, sources + 1 + k, sign);
+                try entries.add(sources + 1 + k, end, sign);
+            }
+        }
+        var looped = try core.pattern.build(gpa, 2 * sources + 2, entries.rows.items, entries.columns.items);
+        defer looped.deinit(gpa);
+        var planned: symbolic.Symbolic = try .init(gpa, looped.pattern, .minimum_degree);
+        planned.deinit(gpa);
     }
 }
