@@ -194,8 +194,11 @@ const Placer = struct {
         const coupled = &variant.coupled;
         try placer.wires.resize(placer.arena, coupled.count);
         for (coils.node, variant.values[2], coils.place, 0..) |at, henries, place, which| {
-            if (!(henries > 0) or !std.math.isFinite(henries)) try placer.fault(.value, place, "{e} henries: the engine takes a positive inductance", .{henries});
             const rank = if (coupled.count > 0) coupled.ranks[which] else outlines.none;
+            // One of no henries is a wire whose current is known; coupled to another it has no ratio to it.
+            if (!(henries >= 0) or (henries == 0 and rank != outlines.none) or !std.math.isFinite(henries)) {
+                try placer.fault(.value, place, "{e} henries: a coil has an inductance above zero, or of zero where no K names it", .{henries});
+            }
             var ends = nodes.pair(at);
             if (rank != outlines.none) {
                 placer.wires.items[rank] = try placer.putWire(coupled.wire, ends, place);

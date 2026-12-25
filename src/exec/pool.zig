@@ -148,9 +148,9 @@ pub const Pool = struct {
         comptime assert(@typeInfo(Context) == .pointer);
         if (chunk_count == 0) return;
 
-        const task: Task = .{ .context = @ptrCast(context), .call = &struct {
-            fn call(erased: *const anyopaque, block: Block, worker: u32) void {
-                const typed: Context = @ptrCast(@alignCast(@constCast(erased)));
+        const task: Task = .{ .context = @ptrCast(@constCast(context)), .call = &struct {
+            fn call(erased: *anyopaque, block: Block, worker: u32) void {
+                const typed: Context = @ptrCast(@alignCast(erased));
                 for (block.first..block.end) |chunk| function(typed, @as(u32, @intCast(chunk)), worker);
             }
         }.call };
@@ -188,8 +188,10 @@ const group_size = 8;
 /// The function of one run, with its context erased: one indirect call per
 /// worker per run.
 const Task = struct {
-    context: *const anyopaque,
-    call: *const fn (context: *const anyopaque, block: Block, worker: u32) void,
+    /// Never const: a worker may write a field of its context, and Zig tells LLVM that nothing is written through a const
+    /// parameter. In ReleaseFast the caller then took the field for what it had been (`Topology.buildOn`, 25 December 2026).
+    context: *anyopaque,
+    call: *const fn (context: *anyopaque, block: Block, worker: u32) void,
 };
 
 /// One release: which run it is and how many workers take part, in one
