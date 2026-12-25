@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured: the gmin rung creeps where every solve is called slow | the test's `itl2=2` makes each converged solve one of over three quarters of it, so the step's factor falls to its least, 1.00005, and 460,000 solves lead to the bottom; ngspice's own rule (`cktop.c`), and with its `itl2=50` it takes 38 iterations a solve to get there; the only bound is the assertion on the whole climb | `tests/late_rungs.zig`, C2 |
 | decided: a line without loss takes a corner at 0.9 of its slope where the card says nothing | ngspice's 1 steps over an edge out of rest and is 0.77 V of 1.67 off the staircase by hand; the reader says so once, and what a card says stands, 1 included | T17 |
 | in: operating points that time would not hold are told, never pushed, by the sign of each strongly coupled cell's determinant at two shifts | 6 and 1,024 cells of `mem_plus`, 250 of `latches_1k`, 1 of `mcnc_latch`, 1 of a layout, each as an eigensolver or the nodes' levels have it; silent on 117 points, rings and LC oscillators among them; at most one iteration of the climb or a twentieth; 199 lines where 120 was the line | C15, `research/balanced` |
 | for the coverage table: `mcnc_latch` starts between its states, in ngspice 47 at the same volts to seven digits | which way it falls is rounding, so its row compares two chances; a `.nodeset` would make it a test | C15 |
