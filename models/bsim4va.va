@@ -51,6 +51,7 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // - the ends at rdsmod = 0: rsh with nrd, nrs or rgeomod is a resistance and not a short (OpenFAT/ESpice 0830f89f);
 // - mulu0, which was not here: the mobility times it, after stress and the well's edge (b4temp.c; ngspice 47 alone forgets those two);
 // - cf where the card has none is worked out from the oxide as toxp or eot leave it (b4temp.c), not before they are read;
+// - with the drain below the source the ionised current leaves the source, and the channel's two tunnelling currents change ends (b4ld.c);
 // - what a card leaves out is b4set.c's: wlpeb and plpeb zero and not wlpe0 and plpe0; aigbacc 1.36e-2, lwn 1, phig 4.05, tempeot 300.15 K,
 //   leffeot 1 and weffeot 10; ua, uc and uc1 of mobmod 5 and 6 those of 1 and 2; l and w 5 um. research/models/defaults.py compares the 835 both have;
 // - nrd, nrs and nf are real, as in bsim4def.h: whole numbers here, they rounded a layout's 0.05 squares to none;
@@ -1864,7 +1865,7 @@ module bsim4va(d, g, s, b);
     real diffVds, dAbulk_dVg;
     real beta, gche, fgche1, fgche2, Idl;
     real Idsa, Ids, Gm, Gds, Gmb, devbs_dvb, devbd_dvb;
-    real Isub;
+    real Isub, Isubd, Isubs;
     real CoxeffWovL, Rds, WVCox, WVCoxRds;
     real Vgst2Vtm, VdsatCV, Leff, Weff, AbulkCV;
     real qgdo, qgso;
@@ -9617,8 +9618,17 @@ module bsim4va(d, g, s, b);
 
         end // else: !if(BSIM4mode > 0)
 
+        Isubd = Isub;
+        Isubs = 0.0;
         if (BSIM4mode < 0) begin
             cdrain = - cdrain;
+            // The ends change places, and with them where the ionised pairs come from and which half of the
+            // channel's tunnelling an end carries (b4ld.c, both branches of BSIM4mode; b4noi.c for the noise of it).
+            Isubs = Isub;
+            Isubd = 0.0;
+            T0 = Igcs;
+            Igcs = Igcd;
+            Igcd = T0;
             //BSIM4cbs = - BSIM4cbs;
             //BSIM4cbd = - BSIM4cbd;
             //Igidl = - Igidl; //TODO check?
@@ -9627,8 +9637,8 @@ module bsim4va(d, g, s, b);
         I(di,si) <+ BSIM4type * cdrain;
         I(gi,si) <+ BSIM4type * Igs;
         I(gi,di) <+ BSIM4type * Igd;
-        I(di,bi) <+ BSIM4type * (Isub + Igidl);
-        I(si,bi) <+ BSIM4type * Igisl;
+        I(di,bi) <+ BSIM4type * (Isubd + Igidl);
+        I(si,bi) <+ BSIM4type * (Isubs + Igisl);
 
         if (BSIM4igcMod) begin
             I(gi,si) <+ BSIM4type * Igcs;

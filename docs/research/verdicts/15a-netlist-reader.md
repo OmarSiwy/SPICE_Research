@@ -64,7 +64,7 @@ Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig`,
 
 - **What it is.** The reader drops what a zero makes a constant, and writes the rest of a formula as a list of operations that `models/bsource.va` runs.
 - **Reasoning.** A kernel a formula is 4 ns faster than a tape over lanes in a step of 28, and serves no B source; a compiled `.va` costs every user a compiler.
-- **What is missing.** Currents and the time in a formula, tables and `pwl`; each is refused by name. The three models are in no default build until their compile time is known on a quiet machine.
+- **What is missing.** Currents and the time in a formula, tables and `pwl`; each is refused by name. The three models are in the default build: 4 to 7 s more of some 215 for a cold `zig build test`.
 - **What would improve or reopen it.** A device of our own for the tape where these evaluations are over a tenth of a run.
 - **Best number.** 4.7 ns an evaluation as a tape over lanes for 181 by `bsource.va`; 43 formulas within 1e-9 of ngspice 47, and no device of either open kit refused (measured). **Where:** `tests/formulas.zig`, `research/expressions/README.md`.
 - **On a card.** Open: one order of operations a batch suits it; no production model has an entry there.
