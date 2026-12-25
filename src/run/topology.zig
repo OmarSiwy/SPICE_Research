@@ -94,7 +94,7 @@ pub const Topology = struct {
         if (!admission.mayHold(session.circuit, session.overrides, session.contract, session.queries)) return;
         const pattern = topology.factored();
         const order = topology.sparse.column_of_step;
-        if (session.overrides.linear == null and !admission.holdingMayPay(pattern, topology.sparse.counts, topology.laneCounts())) return;
+        if (session.overrides.linear == null and !admission.holdingMayPay(session.circuit.isLinear(), pattern, topology.sparse.counts, topology.laneCounts())) return;
         const unknowns: ?[]const u32 = if (topology.system.reduced) |*reduced| reduced.split.unknowns else null;
         const ideal_end = session.circuit.nodeCount() + @as(u32, @intCast(session.circuit.voltage_sources.volts.len));
         switch (try solver.linear.held.taken.Taken.init(gpa, pattern, unknowns, topology.system.voltage, ideal_end)) {
@@ -125,8 +125,8 @@ pub const Topology = struct {
     pub fn extend(topology: *Topology, gpa: Allocator, session: Session) sparse_lu.Error!void {
         if (topology.put_off) {
             const entries = if (topology.held) |held| held.entries else null;
-            const idle = if (entries) |count| admission.holdsWhateverOrder(topology.factored(), topology.sparse.counts, topology.laneCounts(), count, session.overrides, session.queries) else false;
-            if (!idle) topology.dissected = try admission.dissectedOf(gpa, topology.factored(), &topology.sparse, session.overrides, session.contract, session.queries);
+            const idle = if (entries) |count| admission.holdsWhateverOrder(session.circuit.isLinear(), topology.factored(), topology.sparse.counts, topology.laneCounts(), count, session.overrides, session.queries) else false;
+            if (!idle) topology.dissected = try admission.dissectedOf(gpa, session.circuit.isLinear(), topology.factored(), &topology.sparse, session.overrides, session.contract, session.queries);
             topology.put_off = false;
         }
         if (session.overrides.solve_form) |form| if (form != .replay) {
@@ -141,7 +141,7 @@ pub const Topology = struct {
         var blocks = try core.classes.meshBlocks(gpa, circuit, plan.mesh_block_unknowns_min);
         defer blocks.deinit(gpa);
         const full = if (topology.dissected) |*dissected| dissected else &topology.sparse;
-        if (!pinned and !admission.tearingMayPay(blocks, full.counts)) return;
+        if (!pinned and (circuit.isLinear() or !admission.tearingMayPay(blocks, full.counts))) return;
         const pattern = topology.system.conductance.pattern;
         const mesh_of = try gpa.alloc(bool, circuit.unknown_count);
         defer gpa.free(mesh_of);
@@ -181,7 +181,7 @@ pub const Topology = struct {
         // The factor's matrix: without the nodes that ideal sources fix, where the whole session allows it (AS1).
         var fixed = try admission.fixedNodes(gpa, session.circuit, session.overrides, session.contract, session.queries);
         const wanted: technique.Wanted = .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session.queries), .blocks = admission.blocksOf(session.overrides, session.contract, session.queries) };
-        if (fixed == .taken_out and admission.mayClose(session.overrides, session.queries, session.parameters)) try layout.closeInner(session.circuit);
+        if (fixed == .taken_out and admission.mayClose(session.overrides, session.queries, session.parameters)) try layout.closeInner(session.circuit, admission.mayReplay(session.circuit, session.overrides, session.contract, session.parameters));
         var begun = try technique.begin(gpa, session.circuit, layout, wanted);
         if (begun.split == null and layout.closed) {
             // No source's node leaves, so the matrix stays whole, and the devices open.
@@ -205,7 +205,7 @@ pub const Topology = struct {
         const pattern = factoredOf(&system);
         // Nested dissection's symbolic step where a pin asks for it or its counts repay it (DECISIONS OR3), at once where no held factor may come first.
         const put_off = session.overrides.ordering == null and admission.mayHold(session.circuit, session.overrides, session.contract, session.queries);
-        var dissected = if (put_off) null else try admission.dissectedOf(gpa, pattern, &sparse, session.overrides, session.contract, session.queries);
+        var dissected = if (put_off) null else try admission.dissectedOf(gpa, session.circuit.isLinear(), pattern, &sparse, session.overrides, session.contract, session.queries);
         errdefer if (dissected) |*made| made.deinit(gpa);
         var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.contract, session.queries, pool.workerCount());
         errdefer if (lanes) |*made| made.deinit();

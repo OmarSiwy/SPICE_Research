@@ -22,6 +22,7 @@ import tempfile
 
 HERTZ = 1e6
 MOS = list(itertools.product((0.1, 1.0, 4.0), (0.3, 1.2, 2.0, 5.0), (0.0, -1.5)))
+REST = [(0.0, g, b) for g in (0.2, 0.45, 0.6, 0.8, 1.5, 5.0) for b in (0.0, -1.5)]
 SHORT = list(itertools.product((0.1, 0.9, 1.8), (-1.0, 0.0, 0.6, 1.2), (0.0, -0.5)))  # of channels of 0.15 um and under, the gate below the source too
 JFET = list(itertools.product((0.1, 1.0, 4.0), (-1.5, -0.5, 0.2)))
 BIPOLAR = list(itertools.product((0.1, 0.6, 3.0), (0.3, 0.6, 0.75, 0.85)))
@@ -38,7 +39,9 @@ CARDS = {
     "bipolar_phase": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-16 bf=80 rb=200 rc=50 re=5 cje=4e-14 cjc=3e-14 cjs=5e-14 mjs=0.4 tf=2e-9 tr=1e-9 ptf=30", "", [(c, b, -2.0) for c in (1.5, 3.0) for b in (0.6, 0.75, 0.85)], ""),
     # The kits' diodes: knees far under the currents, the bottom's and the sidewall's apart; the sidewall on the bottom's characteristic, silent in
     # breakdown; recombination in reverse, which release 47 holds at -3 vte and its head does not; a plate with its oxide and one without.
-    "diode_knees": ("diode", "d", ("d",), "is=2e-9 n=1.05 jsw=3e-9 ikf=1e-9 ikr=1e-10 ikp=1e-5 jtun=1e-13 jtunsw=2e-13 rs=2 cjo=1e-13 cjp=2e-13 bv=6 ibv=1e-6", "area=2 pj=3", DIODE, ""),
+    "diode_knees": ("diode", "d", ("d",), "is=2e-9 n=1.05 jsw=3e-9 ikf=1e-9 ikr=1e-10 ikp=1e-5 jtun=1e-13 jtunsw=2e-13 rs=2 cjo=1e-13 cjp=2e-13 bv=6 ibv=1e-6", "area=2 pj=3", DIODE, "head"),
+    # The current at the breakdown voltage is per area, which release 47 leaves out at level 1.
+    "diode_breakdown": ("diode", "d", ("d",), "is=1e-12 bv=2.5 ibv=1e-3 rs=10 isr=1e-11", "area=8", DIODE, "head"),
     "diode_recombination": ("diode", "d", ("d",), "is=1e-15 isr=1e-10 ikr=1e-9 ikf=1e-4 cjo=1e-13 tt=1e-8", "", DIODE, "head"),
     "diode_plates": ("diode", "d", ("d",), "is=1e-15 level=3 xom=5000 lp=5e-6 wp=5e-6", "lm=1e-5 wm=1e-5", DIODE, ""),
     # SkyWater's diodes have a resistance under a nano-ohm.
@@ -51,6 +54,10 @@ CARDS = {
     "mos1_bare": ("mos1", "m", ("nmos", "pmos"), "level=1 vto=0.7 kp=3e-5 gamma=0.5 nsub=1e16 lambda=0.02 cbd=0 cbs=0 cj=3e-4", AREAS, MOS, ""),
     # A transistor of a converter in the coverage table: VMAX over 0.2 um, whose saturation voltage is the least root of a quartic; without its RSH, so that its charges stand alone.
     "mos2_vmax": ("mos2", "m", ("nmos", "pmos"), "level=2 cgdo=2.89e-10 cgso=2.89e-10 cj=0.000327 cjsw=1.74e-10 gamma=0.639243 kp=6.32664e-05 mj=0.99 mjsw=0.195 neff=4.6883 nfs=4.55168e12 nss=3e10 nsub=1.066e16 phi=0.31 tox=2.25e-08 ucrit=174667 uexp=0.0461235 uo=1215.74 vmax=177269 vto=0.62249 xj=9e-07", "w=2.5e-6 l=2e-7 ad=2e-12 as=1.125e-12 pd=4.1e-6 ps=9e-7", MOS, ""),
+    # At rest, drain and source at one voltage: no current, and the linear region's conductance, which is all that holds a node behind a pass gate.
+    # Without surface states none either while the gate is under the threshold, and with them its exponential.
+    "mos2_rest": ("mos2", "m", ("nmos", "pmos"), "level=2 cj=0.000363 cjsw=1.83e-10 delta=2.72869 gamma=0.399818 kp=4.769e-05 mj=0.916 mjsw=0.195 neff=2.18502 nss=3e10 nsub=1.79246e16 phi=0.85 tox=2.15e-08 ucrit=200 uexp=0.0177713 uo=683.594 vmax=81459.2 vto=0.688434 xj=9e-07", "w=5.6e-6 l=1.1e-6 ad=1e-11 as=1e-11 pd=1e-5 ps=1e-5", REST, ""),
+    "mos2_rest_states": ("mos2", "m", ("nmos", "pmos"), "level=2 cj=0.000327 cjsw=1.74e-10 gamma=0.639243 kp=6.32664e-05 mj=0.99 mjsw=0.195 neff=4.6883 nfs=4.55168e12 nss=3e10 nsub=1.066e16 phi=0.31 tox=2.25e-08 ucrit=174667 uexp=0.0461235 uo=1215.74 vmax=177269 vto=0.62249 xj=9e-07", "w=2.5e-6 l=2e-7 ad=2e-12 as=1e-12 pd=4e-6 ps=1e-6", REST, ""),
     "mos2_narrow": ("mos2", "m", ("nmos", "pmos"), "level=2 vto=0.7 kp=3e-5 gamma=0.5 tox=2e-8 lambda=0.15 delta=2 is=1e-10 cbd=0 cbs=0 cj=3e-4", "w=2e-6 l=5e-7 ad=4e-11 as=6e-11 m=3", MOS, ""),
     "mos3_many": ("mos3", "m", ("nmos", "pmos"), "level=3 vto=0.7 kp=2e-8 gamma=0.5 tox=2e-8 nsub=1e15 vmax=1e6 cbd=0 cbs=0 cj=3e-4", "w=1e-5 l=1e-5 ad=4e-11 as=6e-11 m=50", MOS, ""),
     "mos6_bare": ("mos6", "m", ("nmos", "pmos"), "level=6 vto=0.7 kc=4e-5 gamma=0.5 nsub=1e16", "w=2e-5 l=2e-6 m=3", MOS, ""),
@@ -74,6 +81,15 @@ CARDS = {
     "bsim4_mulu0": ("bsim4va", "m", ("nmos", "pmos"), "saref=1e-6 sbref=1e-6 ku0=-3e-8 wpemod=1 ku0we=2e-3 scref=1e-6", "w=1e-6 l=1e-7 sa=3e-7 sb=3e-7 sca=20 scb=0.02 scc=0.002 mulu0=0.8", SHORT, "head"),
     # The physical oxide alone: the electrical one follows from it, and the fringe capacitance from that.
     "bsim4_oxide_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 toxp=1.5e-9 dtox=3e-10", "w=1e-6 l=1e-7", SHORT, ""),
+    # What a bare card leaves out, each where the default was another than `b4set.c`'s: the widths' terms beside others of their kind that are given;
+    # tunnelling to the body; a metal gate; two models of the mobility; a device without a size.
+    "bsim4_widths": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 binunit=2 wlpe0=-3.6e-14 plpe0=2e-21", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_width_of_length": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 lw=3e-15", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_body_tunnel": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 toxe=1.8e-9 igbmod=1", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_metal_gate": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mtrlmod=1 eot=1.2e-9 nsub=1e17", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_mobility_5": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=5", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_mobility_6": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=6", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_sizeless": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2", "", MOS, ""),
     "bsim4_gate": ("bsim4va", "m", ("nmos", "pmos"), "rgatemod=2 rshg=5", "w=1e-6 l=1e-7", SHORT, ""),
     "sky130_rf": ("bsim4va", "m", ("nmos", "pmos"), "sky130_rf_01v8_tt.sp", "w=1.65e-6 l=1.5e-7 nrd=0 nrs=0", SHORT, ""),
 }

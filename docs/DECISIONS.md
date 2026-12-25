@@ -1917,17 +1917,19 @@ jumped, up to five times off, on 53 of the 54 cards of `dac`, 112 of 231 of `mem
 So the load files were read beside ours and random cards held against ngspice 47, 24 biases each, every terminal's current at rest and its capacitive part at 1 MHz (`research/models/transistor_cards.py`). Off by more than 2e-4 before and since:
 | Level | before, of 200 | since, of 4,000 | what was wrong |
 |---|---|---|---|
-| `mos1` | 66 | 0 | PHI came from NSUB without TOX, where `mos1temp.c` leaves all of NSUB aside |
-| `mos2` | 83 | @MOS2@ | the quartic; the narrow-width term divided by M; the punch-through limit without NSUB; a junction's current under -3 vt; weak inversion, and rest, where Baum's root puts the saturation voltage under 0 |
-| `mos3` | 50 | 0 | the least saturation conductance was each device's, not that of all M |
-| `mos6` | 77 | 0 | GMIN was 1e-12 whatever the options said, and did not count M times; PHI as `mos1` |
-| `mos9` | 63 | 0 | JS decided for each junction, where ngspice decides for the pair; a GAMMA or VTO of 0 that is given was taken for not given |
+| `mos1` | 66 | 0 | PHI came from NSUB without TOX, where `mos1temp.c` leaves all of NSUB aside; a CBD or CBS given as 0 was taken for left out, and CJ took over |
+| `mos2` | 83 | @MOS2@ | the quartic; the narrow-width term divided by M; the punch-through limit without NSUB; a junction's current under -3 vt; weak inversion, and rest, where Baum's root puts the saturation voltage under 0; CBD and CBS as `mos1` |
+| `mos3` | 50 | 0 | the least saturation conductance was each device's, not that of all M; CBD and CBS |
+| `mos6` | 77 | 0 | GMIN was 1e-12 whatever the options said, and did not count M times; PHI, CBD and CBS as `mos1` |
+| `mos9` | 63 | 0 | JS decided for each junction, where ngspice decides for the pair; a GAMMA or VTO of 0 that is given was taken for not given; CBD and CBS |
 | `jfet` | 0 | 0 | |
 | `jfet2` | 141 | 0 | the gate current's temperature with N in it; the channel's potential not at temperature; HFGAM, HFE1 and HFE2; the traps off at small signal; the gate charge split by a ratio whose slope is no capacitance |
 (The first run of 200 counted a few cards at 1 MHz whose series resistance let ngspice's own slopes in; the script leaves those out now.) *The decks' own cards:* the 289 of the four decks are ngspice's at each of 441 biases with their series resistance out; with it six stay up to some percent apart where
 ngspice stops short, for its slopes under VMAX are not those of its current and it does not converge tighter. *Where ngspice has no answer:* its closed form gives a NaN for one card in twenty with VMAX, and ours keeps the unlimited voltage; an RD of 0 that is given beside RSH leaves its transistor with
-an open end, and RSH counts here; `jfet2acld.c` hands on voltages of one end and slopes of the other when the channel is reversed, 25,000 A at 1 V, and is not followed.
-*Held* by seven more cards, n and p, of `tests/fixtures/ngspice_defaults.zon`, all red before.
+an open end, and RSH counts here; `jfet2acld.c:52` hands on voltages as they are where `jfet2load.c:205` has turned the slopes round, so a reversed channel with a time constant of heat or traps has 25,000 A at 1 V, at its head 5314f238 too, and is not followed.
+*At rest*, under 1e-10 V between drain and source, `mos2load.c:910` sets the current to 0 and not the conductance, which is the linear region's: it holds the node behind a pass gate. So here; and none under the threshold without surface states, where that slope would be negative.
+*Upstream* has since mended level 2's partials (dfbbc64, 7 October 2026) towards the slopes of its current, which ours are; its currents are 47's.
+*Held* by nine more cards, n and p, of `tests/fixtures/ngspice_defaults.zon`, all red before, and by a pass gate at rest between two nodes, at 100 MHz to 1e-6.
 *Not mended, for ngspice is the one that is off:* `noise/device_vbic_noise_scale` and `noise/device_bsim4_noise`. The densities agree to 1e-5; the
 totals differ by the rule between two points. With 1,000 a decade both programs meet at our number: input total 1.2522e-4, ours at 25 a decade
 1.2523, ngspice's 1.2926, for it takes the last point's gain for both ends; BSIM4's output at 3 a decade 0.18% off here, 0.58% there.
@@ -1937,10 +1939,14 @@ the thousand, over 53 parameters of the model and 7 of the instance, held agains
 where it can be all of the leakage; a sidewall without `ns` broke down with the bottom, which in ngspice it does not; a level-3 plate without its oxide had 1 um where ngspice's default, 1e4 taken as metres, leaves none;
 and a resistance under a nano-ohm was raised to one, which SkyWater's diodes have (`res_generic_nd` 9.8e-1 off, a third of the current at 1.8 V). *Now* 8 of 4,000 fresh cards are off by more than 2e-4: one at the threshold of the
 breakdown's fixed point, which magnifies the last digits, the others where ngspice's own current is the last bit of the voltage across its resistance. Both kits' diodes are ngspice's to 1e-7.
-*Where ngspice's two versions part:* its head for recombination (47 holds it at -3 vte) and for `m` at level 3 with `w` and `l` (47 squares it); release 47 for the breakdown current with an area, which the head scales.
+*Where ngspice's two versions part.* 47 is the oracle, left only where upstream has mended a fault of its own or the manual says otherwise. The diode has three such places, and the head is followed in all three:
+recombination in reverse (`a69b65c`, 26 October 2026: 47 took it "only at the fixed voltage", "without the voltage dependence of the generation factor"): a depletion layer grows with the reverse voltage and generates with its volume, so the physics is with the head;
+`m` at level 3 with `w` and `l` (`8533ad9`, 24 August 2026, under its faults: "currents scaled with m^2"): the manual has `AREAeff = AREA m` (7.2.2), once, and so have two diodes side by side;
+the breakdown current with an area at level 1 (`e828574`, 23 October 2026, "consistent with level 3"): the manual has `IBVeff = IBV AREAeff`, and a junction twice as large carries twice the current at the same field. This one followed 47 for a day.
+The reader names every card one of them moves (`Model.unlikeRelease`), once a model.
 *Not here, refused by name:* `rsw`, `ttt1`, `ttt2`, `vp`. A card without the new terms keeps its bytes, the order of its operations included: the five kernels are made of the same lines. A card with a knee, an `isr` or a `jsw` has no kernel, before as now, and takes some 13% more an iteration (`charge_pump` with them, one core, in a disturbed batch).
 *Excess phase* (PTF) was in no deck; its card stands with the substrate off ground, without VAF: ngspice's AC does not delay what the base-collector voltage does to the current, its transient does, as the model.
-*Held* by `tests/model_defaults.zig`: 32 cards at 3 to 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
+*Held* by `tests/model_defaults.zig`: 65 cards at 3 to 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
 ngspice (of MOS3 at 1 MHz the charges alone: `mos3load.c` leaves the slope of vdsat out), by a VBIC deck in `tests/device_noise.zig`, and by the corpus of netlists. Both skip a model that is not in the build, so `-Dmodels=all`
 runs them whole. ngspice is not always right: 45.2 and 47 multiply a bipolar's base-collector current by the area twice,
 so bipolars with an area are judged by its head (5314f238).
@@ -1973,6 +1979,23 @@ input noise is therefore 0.9% from ngspice's: they stand as wrong for this and f
 that `Vds` (`kdVdseff`, two for the currents, two for the charges); four are `Gm`, `Gmb` and `Gds` of the noise density at `tnoimod = 1`, read there and nowhere else; one is `cgg`, reported and not solved with. *Held* by `tests/models.zig`: every partial the slope of its value at 64
 biases under `vtl`, `rgatemod` 2 and 3, `rsh` with squares, and `rdsmod` with `agidl`. Without `vtl` all cards agree. Five cards of the 16 V n agree with 45.2 within 2.4e-14 A one bias at a time; in one deck ngspice stops short.
 *Alternatives:* the ranges bent to C's numbers, which refused two cards of the fixture that ngspice runs and let twenty pass that it refuses; the model's messages through `--display=record` or `$fatal`, both of which keep state in the device, so no card would have a kernel.
+*Thirteen defaults* (24 December). `wlpeb` and `plpeb` took the values of `wlpe0` and `plpe0` where C has zero (found by `rivals` on gf180's `pfet_10v0_asym`, 0.1% of its current); a script then compared all 835 defaults that both files have
+(`research/models/defaults.py`). Also another: `aigbacc` 9.49e-4 for 1.36e-2 (the current from gate to body in accumulation), `lwn` 0 for 1, `ua`, `uc` and `uc1` under `mobmod` 5 and 6, a device without `w` or `l` (10 um for 5), and with a metal gate (`mtrlmod`) `phig`, `tempeot` (27
+where kelvin are read), `leffeot` and `weffeot`. *Held* by the seven cards from `bsim4_widths` to `bsim4_sizeless` of `tests/fixtures/ngspice_defaults.zon`, n and p, all but two of the fourteen seen red (`mobmod` 5 and 6 of the n were right as they were).
+*Who could have met them.* None counts on a card of BSIM4's own defaults with a size; each needs a switch or a term beside it, and the default left out:
+
+| Default | Counts where the card gives | What was off |
+|---|---|---|
+| `wlpeb`, `plpeb` | `wlpe0`, `plpe0` other than zero, as binned cards do | the threshold with the body in reverse; under the threshold up to a third of the current |
+| `lwn` | `lw` other than zero | the channel's length by `lw` itself in place of `lw/W` |
+| `aigbacc` | `igbmod=1` | the current from gate to body in accumulation, and nothing else |
+| `ua`; `uc`, `uc1` | `mobmod=6`; `mobmod=5` | the mobility, of a p in the fixture |
+| `phig` | `mtrlmod=1` | the mobility, and the flat band of the source and drain under the gate |
+| `tempeot`, `leffeot`, `weffeot` | `mtrlmod=1`, without `mtrlcompatmod` | the oxide's thickness worked out from `eot`, so everything |
+| `w`, `l` | an instance without one | the size: 10 um for 5 |
+
+Of the 7,300 BSIM4 cards here (SkyWater's kit 6,482, GlobalFoundries' 200, 40 of the netlists, 557 of the coverage decks, 25 of our own) one meets a line of the card's: `pfet_10v0_asym`, the one reported, by `wlpe0`. No other of them turns `igbmod` or `mtrlmod` on, has
+`mobmod` over 4 or gives `lw`, and none of the 328,423 BSIM4 transistors in the netlists and coverage decks lacks a size. So no published result moves; a user's own card for a metal gate, or with the body's tunnelling on and `aigbacc` left out, would have been wrong.
 
 ## The model library (production models precompiled)
 
@@ -2262,6 +2285,10 @@ filter 4.7 to 0.9 s; the build script 662 to 283 lines.
 Every body that takes a SIMD width was instantiated at 1, 2, 4 and 8. On a host with 256-bit vectors nobody runs the first two, and
 they were 28% of a release build's compile time (`vs-driver` 112 to 81 s of one core). `exec.Width.built` gives the width as one
 the program holds; a narrower wish runs at 4, since a width changes no result. Same bytes, times 0.990 to 1.004.
+
+**ML13. A production model does not remember its timers.** (24 December 2026)
+VerA keeps the next firing, the start and the period of every `@(timer())` of a model, twice, to answer `pendingBreakpoint`. The core never asks: its corners are its own table's (`waveform.breakpoints`). A current source has 68 of them, for its possible waveform, so each carried 408 doubles of committed state and as
+many of pending: 6.5 of the 9.4 GB of a grid of a million such sources. `src/vera/tables.zig` leaves them out by the name VerA gives them; no `eval` of the three models with timers reads one. *Measured:* that grid 3.1 GB and its gathering 6.5 s to 0.01; no byte of any answer moves. *Held* by `tests/models.zig`.
 
 ## Straight-line kernels (round-5 plan, item 1A)
 
@@ -2886,7 +2913,7 @@ matched pattern for the count and ordered again for the factor.
 **K15. The factor cache: an exact factor keyed by epoch, block and each lane's step weight; the transient refactors a device-free block only when the key moves.**
 A block whose values depend on nothing but `G + alpha C` needs no factor
 while no lane's `alpha` moves, compared bit for bit (`cache.zig`). The
-transient consults it only when the circuit has no device batch; one with a
+transient consults it only when the circuit is linear (SO12); one with a
 device refactors every iteration. `Steps` reports per lane the factors a
 row needed and the restamps of its companion. The key's epoch and block are
 0 today (one topology and one block per session; request 36). A
@@ -3998,6 +4025,14 @@ columns by ticket 1.2 to 4 times. Subtrees alone: 64 to 85% of the work is a tru
 runs on four workers take 0.46 to 0.80 of the time, kernels' repairs included; since HF9 holds more circuits, 0.96 on two decks and nothing on the rest.
 *Four and not more:* eight and sixteen cross the L3 of a Zen 2 and take longer.
 *On a card:* no gain; the trunk stays a chain, and a chunk there is a launch.
+
+**SO12. A linear circuit is one whose batches all stamp once a step size, whatever their models are.** (24 December 2026)
+A controlled source, a current source and a coil have constant partials, and VerA says so (`constant`); the core did not ask, stamped them anew every iteration and so refactored every circuit that had one. Now `Layout.constant` (ABI 8) carries VerA's word, such a batch stamps
+the step-size plane that hand-written models of the kind always had, and `Circuit.isLinear` says once what a transient asked by counting batches (SC16). Where it holds: the exact factor stands while the step's length does, in a transient and at rest; a step is one solve; the order is
+made for the one factor an operating point takes, not eleven; ideal sources leave the matrix and nothing is torn from it. A thick one may still be held: a supply grid of IBM's changes its step's length on 290 of 1,424 steps, at each corner of its loads, and rides through them on ten held
+factors. So `plan/holding.zig` prices the exact way as a solve a step and a factor on a fifth of them, and a small circuit stays exact. The charges of such a batch stay staged at zero volts, and who bounds the step adds `C x` (`step_charges.zig`), as for the hand-written ones.
+*Measured* (`research/giants/logs/linear.txt`): on the 23 runs with such a model that answer, the error against the careful run is the same to three digits, `active_filter` takes 14 factors for 4,026 and 0.43 of the time, `rlc` 0.72, `opamp_macromodel` 0.88; decks with a device beside keep their bytes
+or, where a coil or source stands in the matrix by itself, move in the last digits. *Alternative:* a circuit without any batch, SC16's rule, which one coil broke.
 
 ## Step control on the devices' charges (plan step 0)
 
@@ -5455,6 +5490,23 @@ beside that, as the past of their charges moves, is one number a step, its lag: 
 *Alternative, built and dropped:* the inner nodes as directions of the rule. The same iterations, but 384 bytes learnt a transistor for 96 and 49 entries for 12: 397 ns an evaluated transistor beside its evaluation, where this takes 204.
 Its partials and line lie together, a record of six cache lines, and its block, rows and inner nodes another of five, where a column a number touched some 130. Plain transistors keep their columns and their code.
 
+**DN4. A transistor as it is drawn has five inner nodes, and one or two of a kind keep them.** (24 December 2026)
+SkyWater's two shapes were cut on cards without squares. A layout gives every gate a fraction of a square at either end; no kernel took such a card, its two ends joined the three nodes of the body network in the matrix, and `logic_10k` took 8.2 s where the bare one takes 1.6. Four shapes with ends
+(`build/shapes.zig`), an n and a p in two tiers, take 635 of the kit's 924 cards as drawn, the same as bare. Closing needed one thing: behind a resistance the reference has no charge, VerA then writes no return of any charge to it, and `Shape.rowOf` took that for a shape it does not know; all of them
+add up to zero, so it is minus their sum all the same. The step control reads the source's charge, which ngspice does not test, by the same missing return: it is the one node the reference reaches (`returnNode`).
+*Measured* (`research/kernels/logs/sky130-drawn.txt`): a chain has ngspice 47's 232 points and 620 iterations and its volts within 1.8e-11, the rounding of a volt across ends of 7 S. Against ngspice 47 with KLU 4.0 times on 1,000 transistors and 19.7 on 10,000 on one core, 4.9 on 1,000 on four.
+*Which are closed* (`Layout.closeInner`): a batch of three or more, and in a run that replays also every smaller one whose model replays. A batch is the transistors of one card and one geometry. Four are closed side by side, so one or two pay for four.
+Eight transistors in batches of `b`, all closed against none (`research/kernels/border.py`, one core, median of 15 pairs, twice):
+
+| `b` | 1 | 2 | 3 (of 9 and 12) | 4 | 8 |
+|---|---|---|---|---|---|
+| bipolar switches | 1.33 | 1.10 | 0.99 | 0.99 | 0.97 |
+| SkyWater's as drawn, in inverters | 1.16 | 1.02 | 0.96 | 0.88 | |
+
+A circuit of a single one or of two alike: 1.11 and 0.99 (bipolar), 1.10 and 0.99 (an inverter, two inverters). So no size of batch is slower than with its nodes in the matrix. Where the run replays (500 transistors of BSIM4, RB5) an open one would be evaluated at every
+iteration, and a layout gives nearly every transistor a geometry of its own: 640 of them, a width each, took 0.65 of their time closed, 640 of two widths 0.38. `admission.mayReplay` asks what the plan will ask later. A bipolar never replays and stays with the border there too.
+The border counts instances and not lanes, so that no lane's bits depend on the lanes beside it. *Not taken:* closing one and two at a width of their own, a second path for 1 to 3 transistors; the border by the circuit's size, which the table does not show.
+
 ## The gaps to the original plan (branch `analyses-gaps`)
 
 **NO1. A noise run names every noise source it leaves out.**
@@ -5620,6 +5672,13 @@ so a closed switch is open in AC and noise.
 *Other faults not followed:* under BSIM3's `noimod` 5 and 6 a device turned
 round is up to twice as loud; `M` power MOS in parallel are not `M` times one's
 flicker unless `AF` is 2.
+
+**NO4. The noise at several ports is one matrix of voltages a frequency, by an adjoint a port.** (In, 24 December 2026.)
+`.sp` with noise wants, for any number of ports, how their noises go together. `port_noise` gives `C_ij = sum_k H_ik conj(H_jk) S_k`, the voltages at the ports as the circuit stands, with one factor a frequency and one transposed solve a port, whatever the sources.
+Everything else is arithmetic on it and on `Y`: the currents of shorted ports are `J C J*` with `J = 1/z0 + Y` (ngspice's `Cy`), and a two-port's noise figure, its least, `Rn` and `Sopt` follow from those (`span.c`).
+*A port's own impedance makes no noise*, for that belongs to whatever will be connected there; it is a resistor of the circuit here, so a port names it. *The rows* are (frequency, port, port, re, im), every pair, so that their number of columns does not depend on the ports.
+*Oracles:* a passive network at one temperature needs no simulator: its voltages correlate as `2kT (Z + Z*)` (Nyquist for several ports, Bosma for the waves), held to 1e-12 on three unlike ports, one of them between two nodes; and ngspice 47's `Cy` of a level-1 stage with a diode between 50 and 75 ohms, to 1e-4.
+*Where ngspice is not followed:* its matrix has no 1/f noise at all (`nevalsrc.c` adds zero for `N_GAIN`); this one has, as `noise` does. *Refactored on the way:* a sweep's factors, which `noise` built itself, are `small_signal.Factors`, 30 lines for both.
 
 **SS13. Past 200 unknowns a pole-zero gives the roots nearest a point.** (In; the line was written before its first run.)
 The dense path gives every root and stops at 200 unknowns (SS8). A larger

@@ -11,6 +11,7 @@
 //! Contents:
 //! - `pub const Model = struct`: a `.model` evaluated.
 //!     - `pub fn worth(model: *const Model, name: []const u8) ?f64`
+//!     - `pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64) ?[]const u8`
 //! - `pub const Card = struct`: a model at a size.
 //! - `pub const Cards = struct`
 //!     - `pub fn find(cards: *Cards, evaluator: *Evaluator, name: Key, place: Place, size: ?[2]f64) Error!Found`
@@ -57,6 +58,22 @@ pub const Model = struct {
             at -= 1;
             if (std.ascii.eqlIgnoreCase(model.parameters[at].name, name)) return model.parameters[at].value;
         }
+        return null;
+    }
+
+    /// What release 47 of ngspice does with this diode that its manual or its later source does not, whom the
+    /// core follows (docs/DECISIONS.md M13); null where all agree. `together`: devices side by side.
+    pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64) ?[]const u8 {
+        var area: f64 = 1;
+        var sides: u32 = 0;
+        for (geometry) |parameter| {
+            if (std.ascii.eqlIgnoreCase(parameter.name, "area")) area = parameter.value;
+            sides += @intFromBool(std.ascii.eqlIgnoreCase(parameter.name, "w") or std.ascii.eqlIgnoreCase(parameter.name, "l"));
+        }
+        const by_sides = model.worth("level") == 3;
+        if ((model.worth("isr") orelse 0) != 0) return "holds its recombination current (isr) in reverse at the value of -3 kT/q";
+        if ((model.worth("bv") orelse 0) != 0 and area != 1 and !by_sides) return "leaves the area out of its breakdown current (ibv)";
+        if (by_sides and sides == 2 and together != 1) return "counts its 'm' twice beside 'w' and 'l'";
         return null;
     }
 };

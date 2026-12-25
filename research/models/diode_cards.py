@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Random diode cards, ours against ngspice: the current at rest and at 1 MHz at 15 biases a card.
 
-Usage: python3 -I research/models/diode_cards.py <circuit-spice> <ngspice 47> <ngspice's head> <cards> <seed>
+Usage: python3 -I research/models/diode_cards.py <circuit-spice> <ngspice's head> <cards> <seed>
 
-Every parameter of the element is there with a chance of 0.1, 0.3 or 0.6 a card. One version of ngspice judges a card: its head
-(5314f238) where recombination is given, which release 47 holds at -3 vte in reverse; release 47 for the rest, whose breakdown
-current the head scales with the area. No card has both, and none has `m` at level 3 with `w` and `l`, which 47 counts twice.
+Every parameter of the element is there with a chance of 0.1, 0.3 or 0.6 a card. The head of ngspice's source judges (5314f238):
+release 47 holds recombination at -3 vte in reverse, scales no breakdown current with the area at level 1, and counts `m` twice
+at level 3 with `w` and `l` (docs/DECISIONS.md M13).
 Over 10 A, and under what gmin and 9 V across a few milliohm leave uncertain, nothing is compared. Prints each card that is off
 by more than 2e-4 and ends with their number; decks of 25 cards, for a process start costs more than they do.
 """
@@ -52,10 +52,6 @@ def card(seed, number):
     chance = dice.choice((0.1, 0.3, 0.6))
     model, instance = ({name: draw(dice) for name, draw in table.items() if dice.random() < chance} for table in (MODEL, INSTANCE))
     model["is"] = 10 ** dice.uniform(-15, -9)
-    if "bv" in model:
-        model.pop("isr", None)
-    if model.get("level") == 3 and {"w", "l"} <= set(instance):
-        instance.pop("m", None)
     return model, instance
 
 
@@ -109,13 +105,12 @@ def apart(theirs, mine, floor):
 def compare(programs, seed, numbers):
     cards = {number: card(seed, number) for number in numbers}
     with tempfile.TemporaryDirectory() as folder:
-        mine = ours(programs[0], folder, cards)
-        release, head = (ngspice(program, folder, cards) for program in programs[1:])
-    if not release or not head:
+        mine, theirs = ours(programs[0], folder, cards), ngspice(programs[1], folder, cards)
+    if not theirs:
         return None
     off = []
     for number, (model, instance) in cards.items():
-        rest, small = (head if "isr" in model else release)[number]
+        rest, small = theirs[number]
         fine = 1e-15 * max(map(abs, BIASES)) / model.get("rs", 1) * instance.get("area", 1) * instance.get("m", 1)  # what a double resolves across the resistance
         worst = max((apart(a, b, 3e-15 + 1e-14 * abs(volts) + fine), "at rest", volts, a, b) for volts, a, b in zip(BIASES, rest, mine[number][0]))
         moved = max((apart(a, b, 3e-14 + fine) * (abs(still) < 10), "at 1 MHz", volts, str(a), str(b)) for volts, a, b, still in zip(BIASES, small, mine[number][1], rest))
@@ -126,10 +121,10 @@ def compare(programs, seed, numbers):
 
 
 def main():
-    if len(sys.argv) != 6:
+    if len(sys.argv) != 5:
         sys.stderr.write(__doc__)
         return 2
-    programs, count, seed = sys.argv[1:4], int(sys.argv[4]), int(sys.argv[5])
+    programs, count, seed = sys.argv[1:3], int(sys.argv[3]), int(sys.argv[4])
     with ThreadPoolExecutor(8) as crew:
         parts = [range(first, min(first + 25, count)) for first in range(0, count, 25)]
         judged = list(crew.map(lambda numbers: compare(programs, seed, numbers), parts))

@@ -110,7 +110,7 @@ pub fn Evaluation(comptime V: type) type {
         /// `updateState` and `stateCtl(.commit)` leave, one column per state
         /// field; NaN where `updateState` asks to reject, which no caller can act on (V12).
         pub fn accept(chunk: *const abi.Chunk) callconv(.c) void {
-            if (comptime !@hasDecl(V, "updateState")) return;
+            if (comptime T.state_fields.len == 0) return;
             @setEvalBranchQuota(100_000);
             const model = modelOf(chunk.card);
             assert(chunk.first <= chunk.end);
@@ -118,9 +118,10 @@ pub fn Evaluation(comptime V: type) type {
                 const values = valuesAt(chunk.inputs + n, element);
                 var instance = instanceOf(V, &values);
                 var staged: V.State = .{};
-                inline for (@typeInfo(V.State).@"struct".field_names) |field| {
-                    @field(staged, field) = tables.fromWord(@FieldType(V.State, field), values[stateIndex("staged__" ++ field)]);
-                }
+                inline for (T.state_fields, T.instance_fields.len..) |field, k| if (comptime std.mem.startsWith(u8, field, "staged__")) {
+                    const own = field["staged__".len..];
+                    @field(staged, own) = tables.fromWord(@FieldType(V.State, own), values[k]);
+                };
                 const moved = V.updateState(Bare, model, &instance, pointAt(chunk.inputs, element), &staged, sim);
                 _ = V.stateCtl(model, &instance, &staged, .commit);
                 inline for (T.state_fields, 0..) |field, k| {
@@ -273,12 +274,6 @@ pub fn Evaluation(comptime V: type) type {
         fn defaultOf(comptime field: []const u8) f64 {
             if (comptime std.mem.startsWith(u8, field, "staged__")) return tables.toWord(@field(V.State{}, field["staged__".len..]));
             return tables.toWord(@field(V.Instance{}, field));
-        }
-
-        fn stateIndex(comptime field: []const u8) usize {
-            @setEvalBranchQuota(100_000);
-            inline for (T.state_fields, T.instance_fields.len..) |candidate, k| if (comptime std.mem.eql(u8, candidate, field)) return k;
-            comptime unreachable;
         }
     };
 }

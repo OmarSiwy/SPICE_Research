@@ -9,6 +9,11 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: models of constant partials stamped once a step size | `active_filter` 0.43 of the time, `rlc` 0.72, `opamp_macromodel` 0.88; the same error on 23 runs; branch `linear` | SO12, lin-constant-models |
+| in: the timers of a source's waveform out of a production model's state | peak memory of a grid of a million nodes 9.45 to 2.87 GB, of IBM's `ibmpg6` 12.7 to 2.8, with AS2; branch `linear` | ML13, dev-timer-state |
+| in: the inner nodes of bipolars closed as SkyWater's are, a batch of three or more; one or two alike stay in the matrix | `mcnc_opampal` 0.52, `mcnc_latch` 0.86; a lone one closed took 1.11, eight lone ones 1.33 and 1.16; branch `linear` | DN4, `research/kernels/border.py` |
+| out: a lone transistor left open whatever its model | 640 SkyWater transistors with a width each would not replay: 1.5 times the time | DN4 |
+| out: an exact factor for every linear circuit | IBM's transient grid 100 s for 56, on a busy machine: its loads' corners change the step's length 290 times | SO12 |
 | in: kernels for bipolars, for diodes, a lone device at width 1 | circuits of bipolars 0.32 to 0.52 of the time, `charge_pump` 0.77, `colpitts` 0.86 | VK12 to VK15 |
 | in: what an iteration does beside arithmetic, once or not at all | 1,195 ns an iteration beside the models where 130 are needed; twelve circuits of 1 to 14 transistors 0.872 | KR10 |
 | in: the evaluation shared out over all cards in one run | about 100 transistors 0.56 of the time at four workers | KR9 |
@@ -29,7 +34,6 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | out: launching ahead of the look, on a card | 0.996 and 0.998 of the time on an H100 | branch `card-in`, TW12 |
 | open: `c-ros3p`, a third-order Rosenbrock step | 0.17 of the error of ngspice's method at the same priced cost on 54 circuits of seven kinds, counted and not timed; two rings at 1.26 | branch `corner-47` |
 | open: LLVM's inlining held still in the models' own evaluation | one unused `ddx` in `bsim4va.va` moves `linearize` by 23% (968 to 1,190 ns) and `residual` by 4% the other way | nobody has looked |
-| open: closing the inner nodes of a bipolar as SkyWater's transistors are closed | `mcnc_opampal` 0.52, `mcnc_latch` 0.85, a lone transistor 8% slower (a disturbed batch) | `src/device/assembly/inner.zig` |
 | open: a voltage by value read by a third node refuses the held factor of the whole circuit | 91 of the corpus' 128 such elements | branch `expressions`, request 72 |
 
 ### Against others
@@ -57,24 +61,25 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: thirteen of the 835 defaults of `bsim4va.va` were not ngspice's | 0.1% on gf180's asymmetric 10 V p; the gate's current to the body without `aigbacc`; every metal gate without `phig`; branch `linear` | M14, `research/models/defaults.py` |
 | fault: a sweep cut into pieces took the wrong branch and said complete | `schmitfast` wrong at 1,222 of 2,001 points | ST12 |
 | fault: Newton's test accepts points whose currents do not balance | -330 kV on a node; 28 of 2,161 runs from given voltages | C12 |
 | fault: Meyer's gate charge staged as C(v) v | levels 1, 2, 3, 6 and 9 stopped or were wrong; the charge is summed along the path now | [15](15-robustness.md), M6 |
 | fault: `diode.va`, five, all complete and silent | one knee on the sum of bottom and sidewall, 95% off on seven diodes of gf180; no recombination in reverse; a sidewall that broke down with the bottom; a plate of 1 um where no oxide is given; a resistance under a nano-ohm raised to one, a third of the current on SkyWater's `res_generic_nd` | M13, [`diode_cards.py`](../../research/models/diode_cards.py) |
-| fault: ngspice 47's diode, two that its head has mended | recombination in reverse held at its value at -3 vte, 0.57 of it at -1 V; `m` squared at level 3 with `w` and `l` | M13 |
+| fault of ngspice 47: its diode, three that its head has mended | recombination in reverse held at its value at -3 vte, 0.57 of it at -1 V; `m` squared at level 3 with `w` and `l`; IBV without the area at level 1, against the manual; the reader names the cards | M13 |
 | measured: random cards against ngspice, a whole element at once | 4,000 cards over 60 parameters in 20 s found three faults that reading and two kits had not, and missed the one outside its ranges | [`diode_cards.py`](../../research/models/diode_cards.py) |
 | fault: `mos2.va` under VMAX, complete and silent | four Newton steps for a quartic that ngspice solves in closed form: 53 of `dac`'s 54 cards wrong, 112 of 231 of `mem_plus` | M13 |
 | fault: `mos1`, `mos3`, `mos6`, `mos9` and `jfet2`, more of the kind | 50 to 141 of 200 random cards off by over 2e-4, since then none of 4,000 each | M13, [`transistor_cards.py`](../../research/models/transistor_cards.py) |
-| learned: a survey that holds a model's slopes against its own currents cannot see a wrong current | it ran every model with VMAX and passed; one card a level had met ngspice, none with VMAX | M13 |
 | fault of ngspice: a transistor with RD of 0 given beside RSH carries nothing | `mos1set.c` makes the inner node, `mos1temp.c` gives it no conductance | M13 |
-| fault of ngspice: the second JFET at small signal with its channel reversed | `jfet2acld.c` hands on voltages of one end and slopes of the other: 25,000 A at 1 V with a heat time constant | M13 |
+| fault of ngspice: the second JFET at small signal with its channel reversed | `jfet2acld.c:52` hands on the voltages as they are and `jfet2load.c:205` has turned the slopes round: 25,000 A at 1 V with a heat time constant; the same at its head, 5314f238 | M13 |
 | fault: `bsim4va.va` | squares of diffusion and fingers as whole numbers, so that a layout's transistor conducted nothing; four equations; `lintnoi` missing, noise 2 to 3 times too high | M14 |
 | fault: 30 other model files, most mended in ESpice since our copy | every VBIC pnp ran as an npn, a bipolar's area left out of its charge | M13 |
 | fault: the held solve in f32 does not see what holds two nodes a million times weaker than they hold each other | 0.12 mV, called complete, where that solver was pinned | HF15 |
 | fault: a switch turned unseen by the watch for its level | 1.68 A where the level was 0.4 | event-step, SC18 |
 | fault of ngspice 47: BSIM4's stress effect written over (`b4temp.c:1763`) | 13 of SkyWater's RF devices; mended upstream | [13](13-against-ngspice.md) |
+| fault of ngspice: `.sp` with noise leaves every 1/f source out of `Cy` | `N_GAIN` adds zero in `nevalsrc.c`; an amplifier's noise figure near its corner is too good | NO4 |
 | fault of ngspice: the sum of a noise over few points a decade | output 0.2 to 1.4% off, input 11 to 27; ours 0 to 0.7 and 2.6 to 9.5 | noise-total |
 | fault of ngspice: a bipolar's AC gain is not the slope of its own curve where the base resistance moves | 12% | M13 |
 | fault of ngspice: currents lost to rounding beside 1e10 siemens | two of SkyWater's transistors | NL16 |
 
-What was learned about working, from the same day: [lessons 23 to 32](lessons-machine.md).
+What was learned about working, from the same day: [lessons 23 to 33](lessons-machine.md).
