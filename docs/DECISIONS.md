@@ -2006,6 +2006,22 @@ where kelvin are read), `leffeot` and `weffeot`. *Held* by the seven cards from 
 
 Of the 7,300 BSIM4 cards here (SkyWater's kit 6,482, GlobalFoundries' 200, 40 of the netlists, 557 of the coverage decks, 25 of our own) one meets a line of the card's: `pfet_10v0_asym`, the one reported, by `wlpe0`. No other of them turns `igbmod` or `mtrlmod` on, has
 `mobmod` over 4 or gives `lw`, and none of the 328,423 BSIM4 transistors in the netlists and coverage decks lacks a size. So no published result moves; a user's own card for a metal gate, or with the body's tunnelling on and `aigbacc` left out, would have been wrong.
+*Nine causes more* (25 December). `steps` drew 2,000 random cards against ngspice 47: a third of those that were off gave `vbx`, and without it 76 of the 1,908 that have an answer were. Then a script compared every assignment of `b4temp.c` and `b4ld.c` with the file (`research/models/assignments.py`), which also found two that no card at its nominal temperature shows.
+
+| Cause | Counts where | Met by |
+|---|---|---|
+| With the channel reversed the ionised current left the drain where it leaves the source, and the channel's two tunnelling currents kept their ends | `alpha0` or `alpha1` with `beta0`, or `igcmod`, and the drain under the source: a pass gate, an access transistor | **6,341 of SkyWater's 6,482 cards, all 200 of GlobalFoundries'** |
+| `vbx` of the card was worked over | neither `k1` nor `k2` given | none |
+| Tunnelling went with the volts behind the depleted gate | `igcmod` or `igbmod` with `ngate` | none |
+| The oxide of a metal gate from the model's threshold, not the device's | `mtrlmod=1` with `delvto` or stress | none |
+| The threshold's slope with silicon's permittivity | `mtrlmod=1` with `epsrsub` | none |
+| `ucs` did not follow the temperature; `ud` only under `tempmod=3` | `mobmod=3`; `ud` with `ud1` | none, so SkyWater's `tnom` of 30 shows neither |
+| An end by `rgeomod` took 0.2 um for a distance of zero, or conducted backwards for one below it | `rsh` with `rgeomod` 2 to 8 and no `nrd` or `nrs` | none |
+| An overlap below zero was set to zero | `cgsl` or `cgdl` over `dlc` times the oxide's capacitance, `cgso` left out | none |
+
+*How much the first was*, the drain's current at the kit's full voltage with the gate at 0.4 of it, one transistor of each kit's typical corner: SkyWater's 1.8 V n 0.07%, its 5 V n 4.3% and p 0.4%; GlobalFoundries' 3.3 V n 0.9%, its 6 V n 8.3% and p 0.7%. The body's current was
+right; drain and source had each other's share. A transistor driven the usual way round was not touched, which is why every check of the kits passed.
+*Not a fault of theirs:* the sign of `vddeot` looked as if it turned with every p transistor of one card; one, two, three and four of them draw the same to twelve digits (a local of that name).
 
 ## The model library (production models precompiled)
 
