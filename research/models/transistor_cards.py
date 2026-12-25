@@ -193,6 +193,8 @@ def card(kind, seed, number, always, never):
         model["nfs"] = 1e10  # without it ngspice's current jumps at 0 V under the threshold, which is not followed (docs/DECISIONS.md M13)
     if "binned" in never:
         never = {*never, *(name for name, draw in of.card.items() if hasattr(draw, "seldom"))}
+    if kind == "vbic13_4t" and model.get("avc1"):
+        model.setdefault("avc2", 18)  # without it the avalanche multiplies by more than two from a volt on
     kept = lambda values: {name: value for name, value in values.items() if name not in never}
     return of.types[down], of.names | kept(model), kept(element)
 

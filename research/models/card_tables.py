@@ -87,12 +87,12 @@ BSIM4_LATER = {
 }
 
 VBIC = around("""
-    nf=1.02 nr=1.02 fc=0.7 pe=0.75 me=0.33 aje=-0.5 pc=0.7 mc=0.33 ajc=-0.5 ps=0.7 ms=0.33 ajs=-0.5 nfp=1.02 ncip=1.02 ncnp=2 nei=1.02 nen=2 nci=1.02 ncn=2 ea=1.12 eaie=1.12 eaic=1.12 eais=1.12 eane=1.12
-    eanc=1.12 eans=1.12 eap=1.12 xis=3 xii=3 xin=3 art=0.1 nkf=0.5 isrr=1 hrcf=1 avc2=12 nbbe=1
+    fc=0.7 pe=0.75 me=0.33 aje=-0.5 pc=0.7 mc=0.33 ajc=-0.5 ps=0.7 ms=0.33 ajs=-0.5 ncnp=2 nen=2 ncn=2 ea=1.12 eaie=1.12 eaic=1.12 eais=1.12 eane=1.12
+    eanc=1.12 eans=1.12 eap=1.12 xis=3 xii=3 xin=3 art=0.1 nkf=0.5 isrr=1 hrcf=1 nbbe=1
 """) | ranges("""
-    is 1e-18 1e-14  ibei 1e-20 1e-16  iben 1e-17 1e-13  ibci 1e-20 1e-16  ibcn 1e-17 1e-13  isp 1e-19 1e-15  ibeip 1e-21 1e-17  ibenp 1e-19 1e-15  ibcip 1e-21 1e-17  ibcnp 1e-19 1e-15  vef 10 200  ver 1 20
+    nf 0.98 1.1  nr 0.98 1.1  nfp 0.98 1.1  ncip 0.98 1.1  nei 0.98 1.2  nci 0.98 1.2  avc1 0 3  is 1e-18 1e-14  ibei 1e-20 1e-16  iben 1e-17 1e-13  ibci 1e-20 1e-16  ibcn 1e-17 1e-13  isp 1e-19 1e-15  ibeip 1e-21 1e-17  ibenp 1e-19 1e-15  ibcip 1e-21 1e-17  ibcnp 1e-19 1e-15  vef 10 200  ver 1 20
     ikf 1e-3 1  ikr 1e-4 0.2  ikp 1e-5 1e-2  rcx 0.5 100  rci 0.5 200  vo 0.5 10  gamm 1e-13 1e-9  rbx 0.5 100  rbi 0.5 300  re 0.1 10  rs 0.5 100  rbp 0.5 100  cbeo 1e-16 1e-13  cje 1e-15 1e-12  cbco 1e-16 1e-13
-    cjc 1e-15 1e-12  qco 1e-15 1e-12  cjep 1e-15 1e-12  cjcp 1e-15 1e-12  ccso 1e-16 1e-13  avc1 0 3  tf 1e-12 1e-9  qtf 0 0.1  xtf 0.1 30  vtf 0.5 10  itf 1e-3 1  tr 1e-11 1e-8  td 1e-12 1e-10  xre -1 2  xrbi -1 2
+    cjc 1e-15 1e-12  qco 1e-15 1e-12  cjep 1e-15 1e-12  cjcp 1e-15 1e-12  ccso 1e-16 1e-13  avc2 15 25  tf 1e-12 1e-9  qtf 0 0.1  xtf 0.1 30  vtf 0.5 10  itf 1e-3 1  tr 1e-11 1e-8  td 1e-12 1e-10  xre -1 2  xrbi -1 2
     xrci -1 2  xrs -1 2  xvo -1 2  tnf -1e-3 1e-3  tavc -5e-3 5e-3  vrt 0 5  xikf -1 1  xrcx -1 2  xrbx -1 2  xrbp -1 2  xisr -1 1  dear -0.05 0.05  wbe 0 1  wsp 0 1  vbbe 4 7  ibbe 1e-7 1e-5  tvbbe1 -1e-3 1e-3
     tvbbe2 -1e-5 1e-5  tnbbe -1e-3 1e-3  ebbe 0 1e-3  tnom 15 60
 """) | switches("qbm=0,1")
