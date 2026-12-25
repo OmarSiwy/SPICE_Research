@@ -44,7 +44,9 @@ A parameter that neither ngspice's model nor this one has is left out, with a wa
 
 **Give a transistor its `ad`, `as`, `pd` and `ps`**, the areas and perimeters of its drain and source. Without them it has no junctions to charge: a chain of five of SkyWater's inverters is then 15% too fast, here as in ngspice. For one finger of width `w` whose ends are 0.29 um long, `ad=as=0.29*w` and `pd=ps=2*(w+0.29)`, in um for that kit.
 
-Values are in ngspice's units. A BSIM4 card's `version` settles only one thing: from which size on `nsd` and `ngate` are per cubic metre (1e23 at 4.8, 1.000001e24 before). The equations are those of 4.8.2 for every version. A BSIM3 card's `version` settles which release's equations run, 3.3.0, 3.2.4 to 3.2 or 3.1, as in ngspice; 3.0 is refused, and so are `nqsmod=1` and `acm` over 0.
+Values are in ngspice's units. A BSIM4 card's `version` settles only one thing: from which size on `nsd` and `ngate` are per cubic metre (1e23 at 4.8, 1.000001e24 before). The equations are those of 4.8.2 for every version, where ngspice has older ones for cards of 4.5, 4.6 and 4.7. SkyWater's and gf180's cards say 4.5 and 4.6 and draw the same with both, within 0.05% and 0.6% at rest. A card that gives something an older version takes otherwise, such as `igcmod=1` at 4.6, gets a warning that names it: expect another answer than ngspice's, or write `version=4.8` for both. A BSIM3 card's `version` settles which release's equations run, 3.3.0, 3.2.4 to 3.2 or 3.1, as in ngspice; 3.0 is refused, and so are `nqsmod=1` and `acm` over 0.
+
+**BSIM3 is slower here than BSIM4.** A transistor that switches costs 1.7 to 2 times as much, and one in a large circuit that is mostly quiet up to 5 times, for only BSIM4's are skipped while nothing moves. It is still 1.2 to 1.3 times faster than ngspice 47 (chains of 100 to 1,000 transistors, one core, 25 December 2026).
 
 ## Where a transistor or a diode differs from ngspice 47
 
@@ -54,7 +56,7 @@ ngspice 47 is what the models here are held against. These places are left on pu
 - **Bipolar, level 1:** the area counts once in the base-collector current. Not told: `iss` over temperature goes by `ns`, and the epitaxial layer (`rco`) is that of ngspice's later source.
 - **VBIC:** `gmin` lies between the inner nodes of the collector alone, as in ngspice's later source. Not told.
 - **BSIM4:** `dtemp` warms the transistor. ngspice reads it and leaves the transistor cold.
-- **BSIM3, versions 3.2 and 3.2.2 with `tcj`, `tcjsw` or `tcjswg`:** a second `.ac` or `.tran` gives the junctions' capacitances again. In ngspice they change a little with every `alter`: 13% after a loop of 100 points on one of SkyWater's memory transistors. Not told.
+- **BSIM3, versions 3.2 and 3.2.2 with `tcj`, `tcjsw` or `tcjswg`:** a second analysis finds the junctions' capacitances as the first did. In ngspice they change a little with every analysis of a run, a `.op` too: by 0.24 to 0.37% each on SkyWater's memory transistors, 10 to 13% of the bulk's capacitance after 100. Not told.
 - **BSIM3, version 3.1 with `alpha0`:** the ionised current leaves the drain, into which the carriers run. ngspice's 3.1 takes it from the source, its later versions from the drain.
 - **BSIM3SOI, level 56:** equal transistors draw equal currents. In ngspice only the first of each size has the leakage that holds its body, and the second draws up to 2% less under its threshold.
 - **BSIM3SOI, level 56:** `xdif` is the temperature exponent of the diffusion current, as its name says. ngspice stores it as `xbjt`. Not told.

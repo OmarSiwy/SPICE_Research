@@ -33,3 +33,12 @@ ALONE on 0-3 (others: 26% of a core)
 
 ngspice 47 with KLU on the first deck and without its 523 ammeters: transient iterations 1245 and 1179, matrix load 1.98 and 1.81 s, factor 0.399 and 0.275, solve 0.089 and 0.040, whole analysis 2.70 and 2.29 s (busy machine).
 By region, one core, disturbed, medians of 7, ms, paired with the planner's choice, without ammeters and with: run 172.8 and 200.5, assembly 12.0 and 27.4, solve 32.6 and 42.0, factor 4.8 and 8.6, order 2.0 and 4.3, evaluation 109.7 and 104.9.
+
+The leaner form (pairs.zig on transversal.augment), 9 turns, the same way; pins-lean 4b531e1f and giants-before, the main it stands on (4b5ce207):
+pins-lean    logic_1k_sense       with ammeters 1.175 (1.163 to 1.179)  the deck without over itself 0.998 (0.991 to 1.003)  198 for 168 ms, iterations 1255 for 1180
+pins-lean    logic_1k_sense_coil  with ammeters 1.088 (1.079 to 1.096)  the deck without over itself 1.003 (0.996 to 1.008)  328 for 303 ms, iterations 1289 for 1215
+pins-lean    logic_1k_sense_ctrl  with ammeters 1.140 (1.125 to 1.147)  the deck without over itself 1.004 (1.003 to 1.035)  216 for 188 ms, iterations 1246 for 1179
+giants-before logic_1k_sense       with ammeters 1.163 (1.132 to 1.171)  the deck without over itself 1.005 (0.996 to 1.053)  197 for 170 ms, iterations 1248 for 1180
+giants-before logic_1k_sense_coil  with ammeters 1.091 (1.085 to 1.103)  the deck without over itself 1.001 (0.991 to 1.003)  330 for 303 ms, iterations 1293 for 1215
+giants-before logic_1k_sense_ctrl  with ammeters 2.256 (2.204 to 2.282)  the deck without over itself 1.000 (0.990 to 1.059)  424 for 187 ms, iterations 1246 for 1179
+ALONE on 4-7 (others: 48% of a core)
