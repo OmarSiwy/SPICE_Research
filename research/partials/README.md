@@ -33,6 +33,18 @@ Without the marks Newton takes 26% fewer iterations and the error is ngspice's, 
 step, and the shorter steps make the smaller error: it is better than ngspice's by luck. The line asked for today's error, so it is missed. The corpus was not run.
 The reference is our own run at `reltol` 1e-6. ngspice's careful run is within 2.5 mV of it on four circuits; on the `hfet2` chain it stops at 1 ns, and at 1e-5 is within 0.7 mV.
 
+## Complete partials and a step bound of their own
+
+*What is known.* With the marks the three take shorter steps only where Newton fails. Without them they take ngspice 47's steps with ngspice's error, within 1%, on five circuits. ngspice's own rule for a HEMT tests `qgs` and `qgd` apart (`hfettrunc.c`); our sum at a node tests both, at the source and at the drain, and their sum at the gate, so that rule alone could only lengthen a step.
+200 HEMT inverters in a row take 2,895 evaluations of every transistor where ngspice takes 1,371 (DECISIONS M17).
+
+*The question.* At one error, is a complete partial with a tighter bound on the step cheaper than a mark that makes Newton fail?
+
+*The line, written before the sweep is run* (25 December 2026). The five circuits above and the 200 inverters, with the marks and without, at `trtol` 7, 5, 3.5, 2.5, 1.8, 1.3 and 1; the error against our own run at `reltol` 1e-6, `trtol` 1. On each circuit the iterations each way needs for the error that today's default has, read off its curve (straight between points in the logarithms).
+- Without the marks at most 0.85 of today's iterations at that error, the geometric mean of the six, and no circuit above 1.00: then the three get a step bound of their own, the marks go, and the corpus and `tests/models.zig` judge that.
+- Otherwise the marks stay, and the page says what the error costs each way.
+Beside it, for whoever decides what error is asked: without the marks at `trtol` 7, whether each circuit's error is at most 1.02 of ngspice 47's as it comes.
+
 ## The survey: no other model hides one
 
 `card-slopes` (driver.zig) reads decks and holds each partial of each card to the central difference of its value, at 96 random points, from 0 to 1.2 V and from
