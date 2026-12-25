@@ -48,7 +48,18 @@ What was wrong in the prediction of 4.6 to 9.5 s: all work was scaled by the mem
 | 1e-3, or a residual under 0.1 of Newton's tolerance | 4,594 | 645 | 8.7e-5 V |
 | 1e-2 with that floor | 4,356 | 761 | 1.1e-3 V, other times |
 
-A residual over its row's own diagonal does not bound the update. The update still missing, from the directions themselves, would (`trial=near:`): written, neither built nor run.
+A residual over its row's own diagonal does not bound the update.
+
+**Lever 3, a stop by the update still missing: out by a reading, its deciding run not spent.** On `card-long-rows` (5,016 applications, 542 rounds) one run wrote down, after every application, what is left of the residual times the farthest any direction so far moves an unknown in Newton's tolerances. Where that estimate would have ended each solve, the rounds taken as they were, so an upper bound:
+
+| The missing update under, in tolerances | Applications | Rounds that end sooner |
+|---|---|---|
+| 0.001 | 4,959, 0.989 | 8 of 542 |
+| 0.01 | 4,834, 0.964 | 23 |
+| 0.1 | 4,615, 0.920 | 44 |
+| 1 | 4,173, 0.832 | 78 |
+
+A tenth of a tolerance is up to 1.8e-4 V at 1.8 V, and the answers are held to 1e-5; what that leaves, under 0.01, saves at most 182 applications. The largest update of the median round is 1,200 tolerances: the solves are long because the circuit moves, not because they are too exact.
 
 ## Held products in slices: a bench
 

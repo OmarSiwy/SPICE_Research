@@ -58,7 +58,8 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 - **What it is.** GMRES ends at 1e-2 of its first residual in place of 1e-3, or once the residual is under 0.1 of Newton's tolerance.
 - **Counted.** Today 5,505 applications in 525 rounds. At 1e-2 5,050 in 596, other times and 1.1e-3 V away; with the floor alone 4,594 in 645, 8.7e-5 V; with both 4,356 in 761.
 - **Reasoning.** What an application saves comes back as rounds, each with every transistor evaluated. A residual over its row's own diagonal does not bound the update behind it, so the floor stops solves that still had to move something.
-- **What would reopen it.** The size of the update still missing, taken from the directions, as the measure.
+- **The better measure saves little too.** The update still missing, the residual left times the farthest a direction moves an unknown, under 0.01 of a tolerance: at most 4,834 applications for 5,016, by a reading of one run. Looser than that it gives up the 1e-5 V. The median round moves an unknown by 1,200 tolerances.
+- **What would reopen it.** A circuit whose rounds mostly begin near their answer.
 - **Evidence.** [Report](../../../research/campaign/card/wait/README.md).
 
 ### card-slices Held products a thread an entry: OPEN

@@ -10,7 +10,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | What | Result | Where |
 |---|---|---|
 | measured: where the card's waiting on `layout_rw` goes | RTX 3070, each launch waited for: transistors 17.5 of 47.7 s, held products 13.3, an application 4.7 ms; one thread walks 3,289 entries of a row of 98,652; the model for the H100 is 24% over its log; branch `card-wait` | `research/campaign/card/wait` |
-| out: a looser stop for the card's solves | 5,050 and 4,594 applications for 5,505, but 596 and 645 rounds for 525, up to 1.1e-3 V away; branch `card-wait` | card-stop |
+| out: a looser stop for the card's solves | 5,050 and 4,594 applications for 5,505, but 596 and 645 rounds for 525, up to 1.1e-3 V away; by the update still missing at most 3.6% fewer, read from one run, so its own run was not spent; branch `card-wait` | card-stop |
 | open: held products a thread an entry | 1,037 us an application for 2,605 in a bench, disturbed, the long rows in it; branch `card-wait` | card-slices |
 | in: operating points that time would not hold are told, never pushed, by the sign of each strongly coupled cell's determinant at two shifts | 6 and 1,024 cells of `mem_plus`, 250 of `latches_1k`, 1 of `mcnc_latch`, 1 of a layout, each as an eigensolver or the nodes' levels have it; silent on 117 points, rings and LC oscillators among them; at most one iteration of the climb or a twentieth; 199 lines where 120 was the line | C15, `research/balanced` |
 | for the coverage table: `mcnc_latch` starts between its states, in ngspice 47 at the same volts to seven digits | which way it falls is rounding, so its row compares two chances; a `.nodeset` would make it a test | C15 |
