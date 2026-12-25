@@ -94,6 +94,9 @@ fn check(gpa: Allocator, example: Example) !u32 {
                     output.measureValues(cards, analysis, result, values);
                     for (cards, values) |card, value| if (card.analysis == analysis and std.mem.eql(u8, card.name, name)) try found.append(arena.allocator(), value);
                 }
+            } else if (std.mem.startsWith(u8, result.plotname, frontend.Answers.scatter_plot)) {
+                // Its first number on the page is the mean.
+                for (result.varnames[1..], 1..) |column, at| if (std.mem.eql(u8, column, name)) try found.append(arena.allocator(), frontend.Spread.of(result, at).mean);
             } else if (result.npoints == 1) for (result.varnames, 0..) |column, at| {
                 if (std.mem.eql(u8, column, name)) try found.append(arena.allocator(), result.data[if (result.is_complex) 2 * at else at]);
             };
@@ -103,6 +106,42 @@ fn check(gpa: Allocator, example: Example) !u32 {
         compared += 1;
     }
     return compared;
+}
+
+/// Whether `line` is a card about printing, which this reader leaves out by design, or the deck's end.
+fn isPrinting(line: []const u8) bool {
+    for ([_][]const u8{ ".print", ".plot", ".probe", ".end" }) |card| {
+        if (std.ascii.startsWithIgnoreCase(line, card) and !std.ascii.startsWithIgnoreCase(line, ".ends")) return true;
+    }
+    return false;
+}
+
+/// Whether reading `text` as far as its circuit and its measurements said anything; `runs`: and running it.
+fn isTold(gpa: Allocator, pool: *exec.Pool, text: []const u8, runs: bool) !bool {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    readAll(gpa, arena.allocator(), pool, &notes, text, runs) catch |err| switch (err) {
+        error.Refused => return true,
+        else => return err,
+    };
+    return notes.rows.items.len > 0;
+}
+
+fn readAll(gpa: Allocator, arena: Allocator, pool: *exec.Pool, notes: *frontend.Notes, text: []const u8, runs: bool) !void {
+    var deck = try frontend.readText(gpa, testing.io, pool, notes, "guide.sp", text);
+    defer deck.deinit();
+    if (runs) {
+        var memory: run.Memory = .init(gpa, testing.io);
+        defer memory.deinit();
+        _ = try deck.simulate(&memory, arena, testing.io, pool, notes, &machine, Unpinned{});
+        return;
+    }
+    const passes = try deck.passes(arena, notes);
+    var job = try deck.build(gpa, pool, notes, &machine, passes[0]);
+    defer job.deinit();
+    _ = try deck.measures(arena, notes);
 }
 
 // ---- tests ----
@@ -123,4 +162,45 @@ test "every deck of the guide runs, and prints what its page says" {
     }
     try testing.expect(decks >= 15);
     try testing.expect(numbers >= 60);
+}
+
+test "a word too many is never swallowed, wherever it stands" {
+    // Oracle: a word no deck defines, behind every word of every card of the guide's decks: the reader refuses the deck
+    // or says something. A value that ended at a brace, and the rest of it gone without a word, was how this began. A
+    // lone bracket or sign may be read over, but the reading comes to its end.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var swallowed: u32 = 0;
+    var tried: u32 = 0;
+    for (documents.guide) |page| {
+        var examples: Examples = .{ .page = page[1] };
+        while (examples.next()) |example| {
+            // A deck that has something to say as it is says nothing of the word.
+            if (try isTold(gpa, &pool, example.deck, false)) continue;
+            var start = 1 + (std.mem.findScalar(u8, example.deck, '\n') orelse continue);
+            while (std.mem.findScalarPos(u8, example.deck, start, '\n')) |end| : (start = end + 1) {
+                const line = example.deck[start..end];
+                if (line.len == 0 or line[0] == '*' or isPrinting(line)) continue;
+                // A node too many before a source's own moves its ground to where its value stands, and
+                // `v1 zz9 in 0 pulse(..)` is right: a source from zz9 to in that rests at 0.
+                var words: u32 = 0;
+                for (1..line.len + 1) |at| {
+                    if (at < line.len and line[at] != ' ' or line[at - 1] == ' ') continue;
+                    words += 1;
+                    if (words < 3 and std.mem.findScalar(u8, "vViI", line[0]) != null) continue;
+                    for ([_][]const u8{ " zz9", " {zz9}", " {", " )", " =", " '", " ," }, 0..) |junk, kind| {
+                        const text = try std.mem.concat(gpa, u8, &.{ example.deck[0 .. start + at], junk, example.deck[start + at ..] });
+                        defer gpa.free(text);
+                        tried += 1;
+                        if (try isTold(gpa, &pool, text, kind == 0 and std.ascii.startsWithIgnoreCase(line, ".save")) or kind > 1) continue;
+                        swallowed += 1;
+                        std.debug.print("{s}: swallowed: {s}{s}{s}\n", .{ page[0], line[0..at], junk, line[at..] });
+                    }
+                }
+            }
+        }
+    }
+    try testing.expect(tried > 3000);
+    try testing.expectEqual(0, swallowed);
 }

@@ -46,7 +46,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | a negative resistance | `G` with its own nodes as control |
 | more than one tone in `.hb`; `.pss` beside `.hb`; small signals and noise about an oscillator | two decks; none yet |
 | 1/f noise in `.hbnoise`, `.pnoise` and `.trannoise` | `.noise`, which has it; a warning says where it is missing |
-| `.disto`, `.mc`, `.phasenoise`, `.stb` and other cards of ESpice | none yet |
+| `.disto`, `.dcmatch`, `.phasenoise`, `.stb` and other cards of ESpice | none yet |
 | `.control` blocks | the cards of the deck; the block is set aside with a warning |
 | Verilog-A at run time (`.hdl`, `.va` files) | build the model in |
 
@@ -57,7 +57,9 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 - `.option scale` applies to a BSIM4 transistor's `sa`, `sb` and `sd` as to its other lengths. ngspice does so for cards of `version` 4.5 and below, and not above, where `sa=0.28` is then 28 centimetres.
 - Every BSIM4 card runs by the equations of version 4.8. On SkyWater's cards, which say 4.5, that is at most 0.4% of the current, and 0.12% of the largest capacitance of a transistor drawn with its `ad`, `as`, `pd` and `ps`. Without `pd` and `ps` version 4.5 takes the gate's edge off the junctions, up to 9% of that capacitance (17% on the kit's own `rf_` devices, whose dummies have `ps = 0`) and 0.25% of an inverter chain's delay; ours does not, as no version since 4.7. **Give them in any case:** without them the same chain is 15% too fast in both programs. A warning says where they are missing.
 - `.step` is ESpice's; ngspice has no such card.
-- Statistical functions give their nominal value.
+- Statistical functions give their nominal value, but under an `.mc`. Its numbers are not ngspice's, only their spread is: a run is the same on any number of threads, alone or among others.
+- A `.param` with a random function is drawn once a run, so all that use it move together. ngspice draws anew at every use: with SkyWater's process variation on, two equal transistors on one chip are uncorrelated there (-0.04 over 200 runs), and a current mirror looks far worse than it is.
+- `.param x = {a} + b`, alone on its card, is the sum. ngspice stops there unless a random function is in it. With several values on one card each ends at its first blank, in both; what is left out so is named here.
 - `.end` does not end the deck: cards after it are read, as in ngspice.
 - Results named `i(...)` exist for V, L, E and H.
 - `@m1[gm]`, a value inside a device, is there for the models that name one ([test benches](8-test-benches.md)); BSIM3 and MOS levels 1, 2, 3, 6 and 9 name none. A `.save` of one that is not there says so and gives the rest.
