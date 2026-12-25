@@ -194,7 +194,7 @@ test "what an .if cannot decide is refused by name, and nothing is said of its .
     for ([_]struct { []const u8, []const u8, u32 }{
         .{ "t\nv1 a 0 1\n.if (temper>50)\nr1 a 0 1k\n.elseif (1)\nr1 a 0 2k\n.else\nr1 a 0 3k\n.endif\n.temp 100\n.op\n", "no temperature stands yet", 3 },
         .{ "t\nv1 a 0 1\nx1 a s\n.subckt s n w=1\n.if (w>2)\nr1 n 0 1k\n.else\nr1 n 0 2k\n.endif\n.ends\n.op\n", "'w' differs from call to call", 5 },
-        .{ "t\n.param q=0.3\nx1 o t\n.subckt t a\n.param q=9\nx1 a s\n.ends\n.subckt s a\ni1 0 a 1\n.if (q>1)\nr1 a 0 {q}\n.else\nr1 a 0 {100+q}\n.endif\n.ends\n.op\n", "this .if goes by 'q', which the subcircuit 't' has as well", 9 },
+        .{ "t\n.param q=0.3\nx1 o t\n.subckt t a\n.param q=9\nx1 a s\n.ends\n.subckt s a\ni1 0 a 1\n.if (q>1)\nr1 a 0 {q}\n.else\nr1 a 0 {100+q}\n.endif\n.ends\n.op\n", "this .if goes by 'q', which the subcircuit 't' has as well", 10 },
         .{ "t\n.param q=0.3\n.subckt s a\n.if (2*q>1)\nr1 a 0 {q}\n.else\nr1 a 0 {100+q}\n.endif\n.ends\nx1 o t q=11\ni1 0 o 1\n.subckt t a q=3\nx1 a s\n.ends\n.op\n", "this .if goes by 'q', which the subcircuit 't' has as well", 4 },
         .{ "t\n.param p=1 q=1\nv1 a 0 1\nr1 a 0 {p*q}\n.op\n.step param q list 1 {p}\n.step param p list 1 2\n", "the values of this .step go by what", 6 },
         .{ "t\n.param p=1\nv1 a 0 1\nr1 a 0 1k\n.op\n.if (p==2)\n.tran 1n 5n\n.endif\n.step param p list 1 2\n", "an analysis or option card in an .if", 7 },
