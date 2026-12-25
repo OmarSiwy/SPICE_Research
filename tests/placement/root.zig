@@ -7,7 +7,6 @@
 
 test {
     _ = @import("machines.zig");
-    _ = @import("replay.zig");
     _ = @import("cases.zig");
     _ = @import("purity.zig");
 }

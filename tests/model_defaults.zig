@@ -35,8 +35,8 @@ const Point = struct { volts: []const f64, rest: []const f64, by_second: []const
 const line = 5e-4;
 
 /// Cards with a terminal further off than that at 1 MHz, which stay within it of the largest current of the bias. Open: 3e-11 S between VBIC's
-/// collector and emitter, the charge of BSIM4's bulk under an open channel. A card that agrees fails the test until its name goes.
-const apart = [_][]const u8{ "vbic_npn", "vbic_pnp", "vbic_drift_", "bsim4_sizeless_" };
+/// collector and emitter. A card that agrees fails the test until its name goes.
+const apart = [_][]const u8{ "vbic_npn", "vbic_pnp", "vbic_drift_" };
 
 /// What `line` is a part of; `quietly` is `terminal` for a card of `apart`, of which nothing need be printed.
 const Measure = enum { terminal, bias, quietly };
@@ -211,8 +211,8 @@ test "a card draws what it draws in ngspice, at rest and at 1 MHz, with things l
             failures += 1;
         }
     }
-    if (compared == 0) return error.SkipZigTest;
     try testing.expectEqual(0, failures);
+    if (compared < fixture.cards.len) return error.SkipZigTest;
 }
 
 test "a HEMT or a MESFET is the same transistor with its drain and source exchanged" {

@@ -32,6 +32,7 @@ def reversed_at(supply):
     return [tuple(round(part * supply, 6) for part in (-below, gate - below, -below)) for below in (0.5, 1.0) for gate in (0.4, 0.6, 1.0)]
 
 
+FORWARD = [(0.0, 0.0, 0.5), (0.0, 0.0, 0.7), (-0.6, -0.6, 0.0)]  # the body over the drain
 BIPOLAR = list(itertools.product((0.1, 0.6, 3.0), (0.3, 0.6, 0.75, 0.85)))
 DIODE = [(volts, 0.0) for volts in (-6.05, -5.95, -3.0, -0.5, -0.09, -0.06, 0.2, 0.4, 0.55, 0.7)]
 JUNCTIONS = "cj=3e-4 cjsw=2e-10 pb=0.8"
@@ -103,7 +104,7 @@ CARDS = {
     "bsim4_mulu0": ("bsim4va", "m", ("nmos", "pmos"), "saref=1e-6 sbref=1e-6 ku0=-3e-8 wpemod=1 ku0we=2e-3 scref=1e-6", "w=1e-6 l=1e-7 sa=3e-7 sb=3e-7 sca=20 scb=0.02 scc=0.002 mulu0=0.8", SHORT, "head"),
     # The physical oxide alone: the electrical one follows from it, and the fringe capacitance from that.
     "bsim4_oxide_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 toxp=1.5e-9 dtox=3e-10", "w=1e-6 l=1e-7", SHORT, ""),
-    # What a bare card leaves out, each where the default was another than `b4set.c`'s: the widths' terms beside others of their kind that are given;
+    # What a card leaves out (the bench's own, with these beside), each where the default was another than `b4set.c`'s: the widths' terms beside others of their kind that are given;
     # tunnelling to the body; a metal gate; two models of the mobility; a device without a size.
     "bsim4_widths": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 binunit=2 wlpe0=-3.6e-14 plpe0=2e-21", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_width_of_length": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 lw=3e-15", "w=1e-6 l=1e-7", SHORT, ""),
@@ -112,6 +113,24 @@ CARDS = {
     "bsim4_mobility_5": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=5", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_mobility_6": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=6", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_sizeless": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2", "", MOS, ""),
+    # Found by random cards, each struck down to what it was wrong by (research/models/transistor_cards.py); bare, over no other card.
+    "bsim4_overlap_below_zero_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 cgsl=2.5e-10 dlc=5e-9", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_ends_by_shape_8_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=15.64 rgeomod=8", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_metal_gate_substrate_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mtrlmod=1 epsrsub=11.14", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_metal_gate_shift_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mtrlmod=1", "w=1e-6 l=1e-7 delvto=0.3", SHORT, ""),
+    "bsim4_channel_tunnel_depleted_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=2 ngate=5e19 toxe=1e-9", "w=1e-6 l=5e-6", SHORT, ""),
+    "bsim4_body_tunnel_depleted_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igbmod=1 ngate=5e19 toxe=1e-9", "w=5e-6 l=5e-6", SHORT, ""),
+    "bsim4_ends_no_pitch_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=16.88 rgeomod=7 dmcgt=3.59e-8", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_tunnel_ends_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 dlcig=2e-9 toxe=1e-9", "w=1e-6 l=1e-7", SHORT, ""),
+    # A transistor that shares its source with its neighbour, as extracted ones do: the area is counted once.
+    "bsim4_source_shared_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2", "w=1e-6 l=1e-7 ad=1e-13 pd=1.2e-6 as=0 ps=0", FORWARD, ""),
+    # Six volts over 1.5 nm: the thickness of the charge layer before its smoothing is e^30 of what it is after.
+    "bsim4_strong_gate_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 toxe=1.8e-9 toxp=1.5e-9", "w=5e-6 l=5e-6", [(0.1, 5.0, -1.5), (0.1, 6.0, -1.5), (1.0, 6.0, -1.5)], ""),
+    "bsim4_vbx_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 vbx=-1.9", "w=1e-6 l=1e-7", SHORT, ""),
+    # Off its nominal temperature: the laws of two parameters of the mobility, the second under each tempmod that forgot it.
+    "bsim4_warm_ucs_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=3 ud=0.5 ucste=-1 tnom=60", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_warm_ud_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 ud=1e16 ud1=3e16 tnom=60", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_warm_ud_by_ratio_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 ud=1e16 ud1=0.02 tempmod=1 tnom=60", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_gate": ("bsim4va", "m", ("nmos", "pmos"), "rgatemod=2 rshg=5", "w=1e-6 l=1e-7", SHORT, ""),
     # Two kits' own, driven backwards as a pass gate is: no bench of their makers has the drain under the source. With areas, as a kernel's cards have them.
     "sky130_reversed": ("bsim4va", "m", ("nmos", "pmos"), "sky130_01v8_tt.sp", "w=1e-6 l=1.5e-7 ad=2.65e-13 as=2.65e-13 pd=2.53e-6 ps=2.53e-6 nrd=0 nrs=0", reversed_at(1.8), ""),

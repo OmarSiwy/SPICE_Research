@@ -7,7 +7,6 @@
 //!
 //! Contents:
 //! - `pub fn apply(pattern: Pattern, values: []const f64, x: []const f64, y: []f64, lane_count: u32, pool: *exec.Pool, width: exec.Width) void`
-//! - `pub fn apply_matrix(...)`: the width-1 GPU entry, one thread per lane.
 //! - `pub fn multiply(comptime F: type, column_starts: anytype, row_of: anytype, values: anytype, x: anytype, y: anytype, lane_count: usize, first: usize) void`: one group of lanes, the body `apply` and the GPU entry share.
 
 const std = @import("std");
@@ -17,7 +16,6 @@ const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
 const groups = @import("../groups.zig");
 const Pattern = core.pattern.Pattern;
-const Lanes = core.lanes.Lanes;
 
 /// Writes `y = A x` for every lane, where `A` is `pattern` with the slot
 /// values `values[laneIndex(slot, lane, lane_count)]`, and `x` and `y` hold one
@@ -36,22 +34,6 @@ pub fn apply(pattern: Pattern, values: []const f64, x: []const f64, y: []f64, la
             multiply(F, shared.pattern.column_starts, rows, shared.values.ptr, shared.x.ptr, shared.y.ptr, shared.lane_count, first);
         }
     }.group);
-}
-
-/// The GPU entry of `apply`: one thread per lane, at width 1. `count` is
-/// the lane count, `n` the unknown count.
-pub fn apply_matrix(
-    column_starts: exec.device.Global(u32),
-    row_of: exec.device.Global(u32),
-    values: exec.device.Global(f64),
-    x: exec.device.Global(f64),
-    y: exec.device.Global(f64),
-    count: u64,
-    n: u64,
-) callconv(exec.device.entry_callconv) void {
-    const lane = exec.device.globalIndex();
-    if (lane >= count) return;
-    multiply(Lanes(f64, 1), column_starts[0 .. n + 1], row_of, values, x, y, count, lane);
 }
 
 /// `y = A x` for lanes `first .. first + F.width`, column by column.

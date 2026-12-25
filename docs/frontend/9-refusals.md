@@ -55,7 +55,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 - A resistor whose value names a voltage, only to multiply it with zero, has its thermal noise here. ngspice gives such a one none unless it says `noisy=1`. `noisy=0` takes it away in both.
 - `m=` on a call multiplies the `m=` of the elements inside. ngspice replaces it.
 - `.option scale` applies to a BSIM4 transistor's `sa`, `sb` and `sd` as to its other lengths. ngspice does so for cards of `version` 4.5 and below, and not above, where `sa=0.28` is then 28 centimetres.
-- Every BSIM4 card runs by the equations of version 4.8. On SkyWater's cards, which say 4.5, that is at most 0.4% of the current.
+- Every BSIM4 card runs by the equations of version 4.8. On SkyWater's cards, which say 4.5, that is at most 0.4% of the current and 0.5% of the largest capacitance.
 - A level 2 transistor with `vmax` and without `nfs` carries nothing under its threshold. ngspice lets it carry up to 0.3 mA there. The deck's reader names such a card.
 - Three rules of a diode are those of ngspice's own source since release 47: recombination (`isr`) grows with the reverse voltage, `ibv` counts per `area`, and `m` counts once beside `w` and `l` at level 3. The reader names a card that one of them moves.
 - An HFET, of level 5 or 6, carries the same current when its drain and source are exchanged. ngspice gives a reversed one the gate voltage of the wrong end; its own MESA, a transistor of the same kind, has it right. No message says so, for it depends on the voltages and not on the card.

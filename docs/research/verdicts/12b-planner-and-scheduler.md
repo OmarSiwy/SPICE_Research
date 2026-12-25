@@ -56,6 +56,8 @@
 
 ### D-P4 Rent or buy for a card factor: TAKEN
 
+**2026-12-24.** The rule stands; its code is out of the core until a path needs it ([CORE-CUT](08c-gpu-placement.md#core-cut-the-first-card-path-out-of-the-core-taken)).
+
 - **What it is.** Move one circuit's factor to a card after the saved time reaches 1.3x the table build.
 - **Reasoning.** Nobody knows in advance how long a pivot order lives. Rent (factor on the host) until the time a card would have saved equals 1.3x the cost of moving, then buy. The bound is within a constant of the best choice made with foresight.
 - **What it assumed.** A card factor worth buying. Round 4 found today's device factor only equals 8 host cores, so nothing is bought yet.
@@ -63,6 +65,8 @@
 - **Evidence.** Pure function, tested on ESpice's rows; no factor runs on a card yet. Best number: no number. [DECISIONS P4](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/plan/cost.zig`.
 
 ### D-P5 Host-ceiling gate (H1): TAKEN
+
+**2026-12-24.** The rule stands; its code is out of the core until a path needs it ([CORE-CUT](08c-gpu-placement.md#core-cut-the-first-card-path-out-of-the-core-taken)).
 
 - **What it is.** Refuse a card when the part left on the host bounds the gain.
 - **Reasoning.** If the part that stays on the host already takes as long as the whole host run, no card can win, whatever its price. This needs no card number and decided 9 of ESpice's 20 recorded decks, all correctly.

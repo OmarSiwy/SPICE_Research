@@ -112,15 +112,20 @@ test "every deck of the guide runs, and prints what its page says" {
     // them, and were compared with ngspice 47's when they were written.
     var decks: u32 = 0;
     var numbers: u32 = 0;
+    var left_out = false;
     for (documents.guide) |page| {
         var examples: Examples = .{ .page = page[1] };
         while (examples.next()) |example| : (decks += 1) {
             // The page says that a plain build leaves out the model of a B.
-            if (!@hasField(device.Kind, "bsource") and std.mem.find(u8, example.deck, "\nb") != null) continue;
+            if (!@hasField(device.Kind, "bsource") and std.mem.find(u8, example.deck, "\nb") != null) {
+                left_out = true;
+                continue;
+            }
             errdefer std.debug.print("{s}: {s}\n", .{ page[0], example.deck });
             numbers += try check(testing.allocator, example);
         }
     }
     try testing.expect(decks >= 15);
     try testing.expect(numbers >= 60);
+    if (left_out) return error.SkipZigTest;
 }

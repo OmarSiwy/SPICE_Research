@@ -109,7 +109,6 @@ pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overr
     if (overrides.unknowns == .whole) return .none;
     if (!contract.allows(.rounding)) return .contract_forbids;
     if (overrides.linear) |pin| if (pin == .torn_krylov) return .other_solver;
-    if ((overrides.factor orelse .cpu) != .cpu) return .other_solver;
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
         inline else => |tag| if (!@hasDecl(analyses.Module(tag), "reduces")) return .read_whole,
     };
@@ -160,12 +159,12 @@ pub fn readsNoCharge(queries: []const core.Query) bool {
 
 /// Nested dissection's symbolic step, which the caller owns, where the
 /// session builds it beside the incumbent's, else null: a pin names the
-/// ordering, or the factor is pinned to a card (where its depth binds), or,
+/// ordering, or,
 /// with no ordering pinned and the item proven under `contract`, its counts
 /// repay it over a lane's expected refactors (`dissectionThatPays`): one in a
 /// `linear` circuit where neither a device nor a step size moves the matrix.
 pub fn dissectedOf(gpa: Allocator, linear: bool, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?sparse_lu.Symbolic {
-    const pinned = overrides.ordering == .nested_dissection or (overrides.factor orelse .cpu) != .cpu;
+    const pinned = overrides.ordering == .nested_dissection;
     if (pinned) return try .init(gpa, pattern, .nested_dissection);
     if (overrides.ordering != null or !contract.proven.contains(.nested_dissection)) return null;
     var pivots = try dissectionThatPays(gpa, pattern, incumbent, if (linear and readsNoCharge(queries)) 1 else expectedRefactors(queries)) orelse return null;
@@ -330,10 +329,10 @@ pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, s
 }
 
 /// Whether a session may solve a transient behind a held factor: one it
-/// pins, or one its contract may choose; never without a transient, on a
-/// card, or on a circuit with no device, whose exact factor stands anyway.
+/// pins, or one its contract may choose; never without a transient, or
+/// on a circuit with no device, whose exact factor stands anyway.
 pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) bool {
-    if ((overrides.factor orelse .cpu) != .cpu or circuit.batches.len == 0) return false;
+    if (circuit.batches.len == 0) return false;
     if (!contract.allows(plan.Item.held_factor.class())) return false;
     if (overrides.linear) |pin| {
         if (pin != .held_factor) return false;
@@ -407,7 +406,6 @@ fn holdingFeatures(linear: bool, pattern: Pattern, incumbent: sparse_lu.Counts, 
         .newton_iterations = 1,
         .factor_pairs = incumbent.pairs,
         .factor_nonzeros = incumbent.nonzeros,
-        .critical_path_depth = incumbent.depth,
         .widest_front = incumbent.widest_front,
         .rows_in_lanes = lanes != null,
         .lane_operations = if (lanes) |laid| laid.operations else 0,

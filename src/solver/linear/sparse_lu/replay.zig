@@ -10,7 +10,7 @@
 //! lane instead of stopping the others. Every plane stores the lanes of one
 //! entry adjacently (`laneIndex(entry, lane, lane_count)`), and the bodies are
 //! generic over the lane family, so the width-1 instantiation is the
-//! scalar oracle of every wider one and the GPU entry, one thread per lane.
+//! scalar oracle of every wider one.
 //! The supernodal bodies walk the same entries in the same order, a run of
 //! one supernode's steps at a time through the dense-front kernel
 //! (`front.zig`), so their bytes are the column walk's.
@@ -37,16 +37,14 @@
 //!     - `pub fn join(estimates: *Self, other: Self) void`
 //!     - `pub fn finish(estimates: *const Self, condition: anytype, growth: anytype, first: usize) F.Mask`
 //! - `pub inline fn columnByRuns(...)`: one step of `refactorSupernodes`, which the tile replay shares.
-//! - `pub fn lu_replay(...)`, `pub fn lu_replay_solve(...)`: the width-1 GPU entries, one thread per lane.
 
 const std = @import("std");
 const assert = std.debug.assert;
-const exec = @import("exec");
 const element = @import("element.zig");
 const front = @import("front.zig");
-const laneIndex = @import("core").lanes.laneIndex;
-const Lanes = @import("core").lanes.Lanes;
-const Global = exec.device.Global;
+const core = @import("core");
+const laneIndex = core.lanes.laneIndex;
+const Lanes = core.lanes.Lanes;
 
 /// The `ready` of a replay whose earlier steps are all done.
 pub const NoWait = struct {
@@ -344,78 +342,6 @@ pub fn solveTransposedLanes(comptime F: type, tables: anytype, planes: anytype, 
         E.store(work, laneIndex(step, first, lane_count), sum);
     }
     for (0..n) |row| E.store(rhs, laneIndex(row, first, lane_count), E.load(work, laneIndex(@as(usize, tables.step_of_row[row]), first, lane_count)));
-}
-
-/// The GPU entry of `refactorLanes`: one thread per lane, at width 1.
-/// `count` is the lane count; `estimates` holds the condition of every
-/// lane, then the growth of every lane; `failed` one flag per lane, 1 or 0.
-pub fn lu_replay(
-    column_starts: Global(u32),
-    column_of_step: Global(u32),
-    step_of_slot: Global(u32),
-    steps_by_level: Global(u32),
-    lower_starts: Global(u32),
-    lower_steps: Global(u32),
-    upper_starts: Global(u32),
-    upper_steps: Global(u32),
-    values: Global(f64),
-    lower: Global(f64),
-    upper: Global(f64),
-    diagonal: Global(f64),
-    work: Global(f64),
-    estimates: Global(f64),
-    failed: Global(u32),
-    count: u64,
-    n: u64,
-    relative: f64,
-    absolute: f64,
-) callconv(exec.device.entry_callconv) void {
-    const lane = exec.device.globalIndex();
-    if (lane >= count) return;
-    const tables = .{
-        .column_starts = column_starts,
-        .column_of_step = column_of_step,
-        .step_of_slot = step_of_slot,
-        .steps_by_level = steps_by_level,
-        .lower_starts = lower_starts,
-        .lower_steps = lower_steps,
-        .upper_starts = upper_starts,
-        .upper_steps = upper_steps,
-    };
-    const planes = .{ .lower = lower, .upper = upper, .diagonal = diagonal, .work = work };
-    const lanes: usize = @intCast(count);
-    const lane_failed = refactorLanes(Lanes(f64, 1), tables, values, planes, estimates, estimates + lanes, @intCast(n), lanes, lane, relative, absolute);
-    failed[lane] = @intFromBool(lane_failed);
-}
-
-/// The GPU entry of `solveLanes`: one thread per lane, at width 1.
-pub fn lu_replay_solve(
-    column_of_step: Global(u32),
-    step_of_row: Global(u32),
-    lower_starts: Global(u32),
-    lower_steps: Global(u32),
-    upper_starts: Global(u32),
-    upper_steps: Global(u32),
-    lower: Global(f64),
-    upper: Global(f64),
-    diagonal: Global(f64),
-    work: Global(f64),
-    rhs: Global(f64),
-    count: u64,
-    n: u64,
-) callconv(exec.device.entry_callconv) void {
-    const lane = exec.device.globalIndex();
-    if (lane >= count) return;
-    const tables = .{
-        .column_of_step = column_of_step,
-        .step_of_row = step_of_row,
-        .lower_starts = lower_starts,
-        .lower_steps = lower_steps,
-        .upper_starts = upper_starts,
-        .upper_steps = upper_steps,
-    };
-    const planes = .{ .lower = lower, .upper = upper, .diagonal = diagonal, .work = work };
-    solveLanes(Lanes(f64, 1), tables, planes, rhs, @intCast(n), @intCast(count), lane);
 }
 
 // ---- private ----

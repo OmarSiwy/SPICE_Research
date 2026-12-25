@@ -19,6 +19,7 @@
 //!
 //! Contents:
 //! - `pub const Production = struct`: the library and the names in it.
+//! - `pub const Image = struct`: a kernel a card gets an image of.
 //! - `pub fn add(b: *std.Build, target: std.Build.ResolvedTarget, choice: []const u8) Production`
 //! - `pub fn noKernels(b: *std.Build, comptime list: []const u8) std.Build.LazyPath`: the names of a build whose models have no kernel.
 
@@ -28,7 +29,10 @@ const Build = std.Build;
 
 /// What an instance of the graph is given: `names`, the root of its
 /// `production` module, and the archive that exports their entries.
-pub const Production = struct { names: Build.LazyPath, library: *Build.Step.Compile };
+pub const Production = struct { names: Build.LazyPath, library: *Build.Step.Compile, images: []const Image };
+
+/// A kernel for a card: the root of its image and VerA's file, its bodies inlined, a source of its own.
+pub const Image = struct { name: []const u8, root: Build.LazyPath, kernel: Build.LazyPath, contract: Build.LazyPath };
 
 /// The models `-Dmodels=default` builds (docs/DECISIONS.md M2), and the four
 /// linear controlled sources, which a netlist's E, F, G, H and I are, and formulas (`bsource`, NL19).
@@ -134,6 +138,9 @@ const Product = union(enum) { device, inside, kernel: Build.LazyPath };
 /// Between the models' names and the kernels' in the root of `production`.
 const kernel_names = " };\npub const Kernel = struct { name: [:0]const u8, model: [:0]const u8 };\npub const kernels = [_]Kernel{";
 
+/// Between the kernels' names and those with an image for a card.
+const on_card_names = " };\npub const on_card = [_][:0]const u8{";
+
 /// The library in the making, an object a model and a kernel.
 const Objects = struct {
     b: *Build,
@@ -163,6 +170,7 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8) Producti
     const generated = b.allocator.alloc(Build.LazyPath, models.len) catch @panic("OOM");
     for (models, generated) |model, *source| source.* = generate(b, vera, contract_files, model, .device);
     var kernels: std.ArrayList(Kernel) = .empty;
+    var images: std.ArrayList(Image) = .empty;
     for (shapes.all) |shape| for (models, generated, 0..) |model, device, index| {
         if (!std.mem.eql(u8, shape.model, model.name)) continue;
         const cards = shapes.cardsModule(b, shape);
@@ -172,6 +180,7 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8) Producti
             .shape = cards,
             .generated = generate(b, vera, contract_files, model, .{ .kernel = shapes.file(b, vera, shape, cards, device) }),
         }) catch @panic("OOM");
+        if (shape.on_card) images.append(b.allocator, imageOf(b, vera, shape.name, kernels.items[kernels.items.len - 1].generated)) catch @panic("OOM");
     };
 
     const contract = b.createModule(.{ .root_source_file = vera.path("lib/contract.zig"), .target = target, .optimize = .fast });
@@ -218,16 +227,27 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8) Producti
         });
         names.print(b.allocator, " .{{ .name = \"{s}\", .model = \"{s}\" }},", .{ kernel.name, models[kernel.model].name }) catch @panic("OOM");
     }
+    names.appendSlice(b.allocator, on_card_names) catch @panic("OOM");
+    for (images.items) |image| names.print(b.allocator, " \"{s}\",", .{image.name}) catch @panic("OOM");
     names.appendSlice(b.allocator, " };\n") catch @panic("OOM");
-    return .{ .names = b.addWriteFiles().add("production.zig", names.items), .library = objects.library };
+    return .{ .names = b.addWriteFiles().add("production.zig", names.items), .library = objects.library, .images = images.items };
 }
 
 /// The names of a build whose models, `list`, have no kernel. None for a GPU image and the codegen probe, whose devices are the hand-written ones.
 pub fn noKernels(b: *Build, comptime list: []const u8) Build.LazyPath {
-    return b.addWriteFiles().add("production.zig", "pub const names = [_][:0]const u8{" ++ list ++ kernel_names ++ " };\n");
+    return b.addWriteFiles().add("production.zig", "pub const names = [_][:0]const u8{" ++ list ++ kernel_names ++ on_card_names ++ " };\n");
 }
 
 // ---- private ----
+
+/// The image of kernel `name`, `generated` with its bodies free to be
+/// inlined: on a card a call would hand its pointers over through memory.
+fn imageOf(b: *Build, vera: *Build.Dependency, name: []const u8, generated: Build.LazyPath) Image {
+    const inlined = b.addSystemCommand(&.{ "sed", "s/pub noinline fn/pub fn/" });
+    inlined.addFileArg(generated);
+    const root = b.fmt("comptime {{\n    const exec = @import(\"exec\");\n    exec.device.exportKernel(exec.group.Elements(\"{s}_window\", @import(\"vera_abi\").Window, @import(\"vera_abi\").window_group, @import(\"window\").Element(@import(\"kernel\")).run));\n}}\n", .{name});
+    return .{ .name = name, .root = b.addWriteFiles().add(b.fmt("{s}_window.zig", .{name}), root), .kernel = inlined.captureStdOut(.{ .basename = "kernel.zig" }), .contract = vera.path("lib/contract.zig") };
+}
 
 /// Every model ESpice main builds from `models/`, sorted by name: each
 /// `.va` file that is not a release, each variant and each release whose
