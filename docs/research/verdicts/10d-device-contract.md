@@ -276,8 +276,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What it is.** The model every process under 20 nm speaks. It lay in `models/` and no build took it, for one word it leaves in its instance when a card gives a length of zero.
 - **Tried.** With ten lines it runs: the currents of 26 biases within 5e-19 A of ngspice 47 with another compiler's build of the same file, a chain of 40 transistors by ngspice's own 432 steps, on ngspice's example card and on ASAP7's.
 - **Taken before it is fast** (DECISIONS M15): a right answer at less than ngspice's speed is better than a refusal. AC, noise, self-heating and a card the model stops on are held by `tests/finfet.zig`.
-- **What is missing.** Without a kernel it was slower than ngspice, 17.8 s for 5.0 on 1,000 transistors of ASAP7, and is a little faster since its 0 V branches went (core-zero-branches). VerA's kernel generator lacks a node tied to ground, a branch of 0 V, a switch it does not see decided, and `tanh`; with them the kernel has 2,000 operations, fewer than BSIM4's.
-- **On a card.** The same kernel would serve; nothing was tried.
+- **Its kernels** (DECISIONS VK16): five shapes serve ASAP7's cards; 1,000 transistors take 0.4 to 0.5 s on one core where they took 17.8, then 4.8 once the 0 V branches were gone (core-zero-branches), and ngspice 47 takes 5.1 to 5.6. The forecast of 2,000 operations was a scratch copy's; it is 3,310.
+- **What is missing.** A kernel for a card with a resistance at its gate or its ends, or with self-heating; nobody has asked for one.
+- **On a card.** The kernels are generic over the lane family; nothing was tried.
 - **Lesson.** The first table was made with cards that had lost their `TYPE`: 40 transistors that all agreed with ngspice and none of which switched. Look at what a test circuit does before at how well two programs agree on it.
 - **Evidence.** [research/finfet](../../../research/finfet/README.md), REQUESTS 69.
 

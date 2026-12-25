@@ -510,8 +510,10 @@ core-expression	open: folding and the tape are sized, neither is built	open: a t
 core-expression	built: folding, and the tape by `bsource.va`	open: a tape is one order for a whole batch; no production model has an entry there
 lin-constant-models	built: the step-size plane, and one factor a length of step	applies: a constant matrix is one factor on the card and solves after it
 dev-timer-state	built: 408 values an instance less	applies: the same planes would lie in the card's memory
+lin-tied-sources	built: the sources of a linear circuit leave before the factor, exactly	the same mathematics before the launch; the card's factor then needs no pivoting on such a grid
+mem-kept-unknowns	built: nothing is written that nobody asked for	applies: what leaves the card each step is what was asked for
 core-partials	closed, measured: no other model hides one; the marks of hfet1, hfet2 and mesa stay	closed, argued: the same partials on a card
-core-finfet	built: right, and at 1.15 of ngspice's speed until it has a kernel	open: the same kernel, once there is one
+core-finfet	built, with kernels for ASAP7's cards	open: the kernels are generic over the lane family; nothing was tried
 core-zero-branches	built	open: the same pattern, smaller; no card path takes these models
 line-k	applies: constant partials, stamped once a step size; a group of coils leaves the held matrix by a small dense inverse	applies: the same table; a package's dense group is work a card does well
 line-t	applies: a load a line and step; the circuit parts at its lines, so the pieces can be solved apart	applies: the past is a ring a line, read by index; the pieces are blocks

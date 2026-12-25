@@ -19,6 +19,7 @@ const run = @import("run");
 const sched = @import("sched");
 const cards = @import("fixtures/models/circuits.zig").cards;
 const abi = device.abi;
+const model_cards = @import("model_cards");
 
 /// Elements of one batch of these tests: whole vectors of every width, and seven left over.
 const count = 263;
@@ -107,6 +108,61 @@ fn gathered(record: *const abi.Layout, out: *const Columns, element: usize, plac
     return planes;
 }
 
+/// Expects kernel `kind` to give what its model gives on `card`, at `count` random points.
+fn expectModel(gpa: std.mem.Allocator, kind: device.Kind, card: []const f64, random: std.Random) !void {
+    const model = device.modelOfKernel(kind);
+    const record = device.layoutOf(kind);
+    const whole = device.layoutOf(model);
+    const n: usize = record.unknown_count;
+    var in: Columns = try .init(gpa, n + record.field_count + record.state_count);
+    defer in.deinit(gpa);
+    points(record, &in, random, 1.2);
+    for (in.values[n + 1 ..]) |*column| @memset(column, 0);
+    var out: Columns = try .init(gpa, record.linearize_count);
+    defer out.deinit(gpa);
+    out.run(device.entriesOf(kind).linearize, card, &in, 8, 0, count);
+
+    var roots: [64]u8 = undefined;
+    const merges = device.mergesOf(model, card, roots[0..whole.unknown_count]);
+    var place: [64]u8 = undefined;
+    var next: u8 = 0;
+    for (merges.roots, 0..) |root, unknown| {
+        if (merges.grounded >> @intCast(unknown) & 1 == 1) {
+            place[unknown] = abi.no_row;
+            continue;
+        }
+        place[unknown] = if (root == unknown) next else place[root];
+        next += @intFromBool(root == unknown);
+    }
+    try testing.expectEqual(record.unknown_count, next);
+    var in_whole: Columns = try .init(gpa, whole.unknown_count + whole.field_count + whole.state_count);
+    defer in_whole.deinit(gpa);
+    for (in_whole.values, 0..) |*column, index| {
+        if (index < whole.unknown_count and place[index] == abi.no_row) @memset(column, 0) else if (index < whole.unknown_count) column.* = in.values[place[index]] else @memset(column, if (index == whole.unknown_count) 2 else 0);
+    }
+    var out_whole: Columns = try .init(gpa, whole.linearize_count);
+    defer out_whole.deinit(gpa);
+    out_whole.run(device.entriesOf(model).linearize, card, &in_whole, 1, 0, count);
+
+    const bounds: [4]f64 = .{ 1e-9, if (model == .bsim4va) 1e-9 else 1e-6, 1e-9, 1e-6 };
+    const floors: [4]f64 = .{ 1e-18, 1e-15, 1e-26, 1e-26 };
+    for (0..count) |element| {
+        const expected = gathered(whole, &out_whole, element, &place);
+        const value = gathered(record, &out, element, null);
+        for (expected, value, bounds, floors, 0..) |want, have, bound, floor, plane| {
+            var scale: f64 = 0;
+            for (want) |row| for (row) |entry| {
+                scale = @max(scale, @abs(entry));
+            };
+            for (want[0..n], have[0..n], 0..) |a, b, row| for (a[0..n], b[0..n], 0..) |x, y, column| {
+                if (@abs(x - y) <= bound * scale + floor) continue;
+                std.debug.print("{t}: plane {d}, row {d}, column {d}, element {d}: {e} against {e}, largest {e}\n", .{ kind, plane, row, column, element, y, x, scale });
+                return error.TestUnexpectedResult;
+            };
+        }
+    }
+}
+
 test "BSIM4's kernels keep no state: its charges stand under factors the card fixes" {
     // Oracle: the model's text, read by hand (DECISIONS VK10): every ddt() of
     // bsim4va.va is multiplied by its type alone, and the one held variable
@@ -192,58 +248,47 @@ test "every kernel agrees with VerA's evaluation of the same card, sums over mer
     var prng: std.Random.DefaultPrng = .init(0xe9a1);
     var buffer: [64]device.Kind = undefined;
     for (kernels(&buffer)) |kind| {
-        const model = device.modelOfKernel(kind);
-        const record = device.layoutOf(kind);
-        const whole = device.layoutOf(model);
         const card = try device.example(gpa, kind);
         defer gpa.free(card);
-        const n: usize = record.unknown_count;
-        var in: Columns = try .init(gpa, n + record.field_count + record.state_count);
-        defer in.deinit(gpa);
-        points(record, &in, prng.random(), 1.2);
-        for (in.values[n + 1 ..]) |*column| @memset(column, 0);
-        var out: Columns = try .init(gpa, record.linearize_count);
-        defer out.deinit(gpa);
-        out.run(device.entriesOf(kind).linearize, card, &in, 8, 0, count);
+        try expectModel(gpa, kind, card, prng.random());
+    }
+}
 
-        var roots: [64]u8 = undefined;
-        const merges = device.mergesOf(model, card, roots[0..whole.unknown_count]);
-        var place: [64]u8 = undefined;
-        var next: u8 = 0;
-        for (merges.roots, 0..) |root, unknown| {
-            if (merges.grounded >> @intCast(unknown) & 1 == 1) {
-                place[unknown] = abi.no_row;
-                continue;
+test "BSIM-CMG's kernels agree with VerA's evaluation of 200 random cards of each polarity around ASAP7's" {
+    // Oracle and bounds: as above. Every number of the card but its flags and its `type` moves by up to a tenth, the
+    // length, the fins and the temperature over what the kit is used at; the points have the drain on either side of the
+    // source. A value the kernel took for another card's, or for one read before the set-up changed it, shows here.
+    if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0xf1f);
+    const random = prng.random();
+    for ([_]@import("circuits").Card{ model_cards.asap7_nmos_rvt, model_cards.asap7_pmos_rvt }) |given| {
+        const moved = try gpa.dupe(device.Parameter, given.parameters);
+        defer gpa.free(moved);
+        var served: u32 = 0;
+        var tried: u32 = 0;
+        while (served < 200) : (tried += 1) {
+            try testing.expect(tried < 600);
+            for (moved, given.parameters) |*parameter, own| {
+                const is_flag = std.mem.endsWith(u8, own.name, "mod") or std.mem.eql(u8, own.name, "type");
+                parameter.value = if (is_flag) own.value else own.value * (0.9 + 0.2 * random.float(f64));
             }
-            place[unknown] = if (root == unknown) next else place[root];
-            next += @intFromBool(root == unknown);
-        }
-        try testing.expectEqual(record.unknown_count, next);
-        var in_whole: Columns = try .init(gpa, whole.unknown_count + whole.field_count + whole.state_count);
-        defer in_whole.deinit(gpa);
-        for (in_whole.values, 0..) |*column, index| {
-            if (index < whole.unknown_count and place[index] == abi.no_row) @memset(column, 0) else if (index < whole.unknown_count) column.* = in.values[place[index]] else @memset(column, if (index == whole.unknown_count) 2 else 0);
-        }
-        var out_whole: Columns = try .init(gpa, whole.linearize_count);
-        defer out_whole.deinit(gpa);
-        out_whole.run(device.entriesOf(model).linearize, card, &in_whole, 1, 0, count);
-
-        const bounds: [4]f64 = .{ 1e-9, if (model == .bsim4va) 1e-9 else 1e-6, 1e-9, 1e-6 };
-        const floors: [4]f64 = .{ 1e-18, 1e-15, 1e-26, 1e-26 };
-        for (0..count) |element| {
-            const expected = gathered(whole, &out_whole, element, &place);
-            const value = gathered(record, &out, element, null);
-            for (expected, value, bounds, floors, 0..) |want, have, bound, floor, plane| {
-                var scale: f64 = 0;
-                for (want) |row| for (row) |entry| {
-                    scale = @max(scale, @abs(entry));
-                };
-                for (want[0..n], have[0..n], 0..) |a, b, row| for (a[0..n], b[0..n], 0..) |x, y, column| {
-                    if (@abs(x - y) <= bound * scale + floor) continue;
-                    std.debug.print("{t}: plane {d}, row {d}, column {d}, element {d}: {e} against {e}, largest {e}\n", .{ kind, plane, row, column, element, y, x, scale });
-                    return error.TestUnexpectedResult;
-                };
-            }
+            const card = device.prepare(gpa, .bsimcmg, moved, &.{
+                .{ .name = "l", .value = 20e-9 + 80e-9 * random.float(f64) },
+                .{ .name = "nfin", .value = @floatFromInt(1 + random.uintLessThan(u32, 20)) },
+                .{ .name = "$temperature", .value = 233.15 + 165 * random.float(f64) },
+            }) catch |err| switch (err) {
+                error.OutOfRange => continue, // a tenth more than the model allows
+                else => return err,
+            };
+            defer gpa.free(card);
+            var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 1, .batches = 1 });
+            defer builder.deinit();
+            const kind = (try device.productionCard(&builder, .bsimcmg, card, 1)).kind;
+            if (kind == .bsimcmg) continue;
+            served += 1;
+            errdefer std.debug.print("card {d}\n", .{tried});
+            try expectModel(gpa, kind, card, random);
         }
     }
 }
@@ -336,7 +381,7 @@ test "a kernel's transistor is asked what is inside it through its model" {
     // of two instances, on a card whose ends are nodes of their own.
     const gpa = testing.allocator;
     const geometry = [_]device.Parameter{
-        .{ .name = "w", .value = 0.4e-6 },  .{ .name = "l", .value = 0.1e-6 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 },
+        .{ .name = "w", .value = 0.4e-6 },  .{ .name = "l", .value = 0.1e-6 },  .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 },
         .{ .name = "pd", .value = 1.3e-6 }, .{ .name = "ps", .value = 1.3e-6 }, .{ .name = "rdsmod", .value = 1 }, .{ .name = "rsh", .value = 5 },
         .{ .name = "nrd", .value = 1 },     .{ .name = "nrs", .value = 1 },
     };

@@ -1,0 +1,6 @@
+ring_100.tran: old 263.14 ms, new over old 0.0512, old over old 0.9942; says []
+logic_1k.tran: old 439.59 ms, new over old 0.2733, old over old 1.0003; says []
+logic_10k_long.tran: old 1651.57 ms, new over old 0.6484, old over old 0.9847; says []
+ALONE on 0-15 (others: 24% of a core)
+{'asks': '11.9 ms, least 11.6', 'threads=1': '12.5 ms, least 12.3'}
+ALONE on 0-15 (others: 30% of a core)

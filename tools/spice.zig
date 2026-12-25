@@ -1,13 +1,14 @@
 //! `circuit-spice`: a netlist in; its answers out. The command line of the
 //! netlist reader: it reads a deck, asks the library how to run it here, runs
-//! every pass of it, prints operating points and measurements, and writes the
-//! plots to a file. docs/frontend/ teaches the language.
+//! every pass of it, says before a long one how long it will take, prints
+//! operating points and measurements, and writes the plots to a file. docs/frontend/ teaches the language.
 //!
 //! Contents:
 //! - `Chosen.prepare(chosen: Chosen, session: *run.Session) void`: gives each session the planner's choices.
 //! - `pub fn main(init: std.process.Init) !void`
 
 const std = @import("std");
+const circuit_core = @import("circuit_core.zig");
 const advise = @import("advise");
 const exec = @import("exec");
 const frontend = @import("frontend");
@@ -27,7 +28,8 @@ const help =
     \\  touchstone, sst2, fsdb. A csv file holds one plot;
     \\  the second goes to <file>.2, the third to <file>.3.
     \\threads: how many cores to use; the library chooses
-    \\  where nothing is given.
+    \\  where nothing is given, and says before a run told
+    \\  to last over 2 s how long it will take.
     \\
     \\Ends with 0 when every analysis completed, 1 when one
     \\did not, 2 when the deck was refused; what was said
@@ -38,6 +40,8 @@ const help =
 
 /// The most threads one may ask for.
 const threads_max = 1024;
+/// The seconds from which a deck's runs are told before they start.
+const told_from = 2;
 /// The most columns printed of a plot of one point.
 const printed_max = 400;
 
@@ -77,7 +81,7 @@ pub fn main(init: std.process.Init) !void {
     // The allocator several workers ask at once; the deck's own tables are its arenas'.
     const gpa = std.heap.smp_allocator;
     var notes: frontend.Notes = .init(gpa);
-    const status = answer(gpa, arena, io, arguments, &notes, writer) catch |err| status: {
+    const status = answer(gpa, init, arguments, &notes, writer) catch |err| status: {
         if (err != error.Refused) try complaints.print("{s}: {t}\n", .{ arguments.deck, err });
         break :status 2;
     };
@@ -114,7 +118,9 @@ fn plural(count: usize) []const u8 {
 }
 
 /// Reads and runs the deck; the process's status.
-fn answer(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, arguments: Arguments, notes: *frontend.Notes, writer: *std.Io.Writer) !u8 {
+fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, notes: *frontend.Notes, writer: *std.Io.Writer) !u8 {
+    const arena = init.arena.allocator();
+    const io = init.io;
     var single: exec.Pool = try .init(gpa, io, 1);
     defer single.deinit(gpa);
     var deck = try frontend.read(gpa, io, &single, notes, arguments.deck);
@@ -123,6 +129,8 @@ fn answer(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, argument
     const measures = try deck.measures(arena, notes);
     var threads = arguments.threads orelse 1;
     var chosen: Chosen = .{ .pins = .{} };
+    // The machine the runs are planned for: the one whose prices chose the pins.
+    var calibration = advise.borrowed;
     {
         var job = try deck.build(gpa, &single, notes, &advise.borrowed.machine, passes[0]);
         defer job.deinit();
@@ -138,12 +146,29 @@ fn answer(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, argument
         try writer.print("{s}\n{d} node{s}, {d} element{s}, {d} run{s}\n", .{ deck.title(), nodes, plural(nodes), elements, plural(elements), passes.len, plural(passes.len) });
         if (arguments.checks) return 0;
         if (arguments.threads == null and job.session.queries.len != 0) {
-            // A deck runs on the host, and the shipped prices are no machine's own: neither the card nor the processor is asked its name.
-            const known: advise.Known = .{ .calibration = &advise.borrowed, .hardware = .{ .cpu = "not asked", .cores = exec.coresAllowed(io) }, .log = &.{} };
-            const advice = try advise.ask(gpa, arena, io, job.session, known);
+            // The shipped prices are no machine's own, so this one is not asked its name yet: that alone takes 1 ms.
+            var known: advise.Known = .{ .calibration = &calibration, .hardware = .{ .cpu = "not asked", .cores = exec.coresAllowed(io) }, .log = &.{} };
+            var advice = try advise.ask(gpa, arena, io, job.session, known);
+            const runs: f64 = @floatFromInt(passes.len);
+            // This machine's own prices are read only where the wait may be long, and a deck runs without them.
+            if (advice.pick()) |pick| if (pick.unpriced().count() > 0 or pick.seconds.high * runs > told_from) {
+                if (circuit_core.calibrationIn(init, null) catch null) |own| {
+                    calibration = own;
+                    known.hardware = try advise.hostNow(gpa, arena, io);
+                    // A deck runs on the host: its card is taken for granted, for asking starts the driver.
+                    known.hardware.card = own.hardware.card;
+                    advice = try advise.ask(gpa, arena, io, job.session, known);
+                }
+            };
             if (advice.pick()) |pick| {
                 threads = pick.threads;
                 chosen.pins = pick.pins;
+                if (pick.unpriced().count() == 0 and pick.seconds.middle * runs > told_from) {
+                    // No run of a deck is logged, so the middle rests on what other circuits did: the range alone is told.
+                    const told: [2]advise.Duration = .{ .{ .seconds = pick.seconds.low * runs }, .{ .seconds = pick.seconds.high * runs } };
+                    try writer.print("between {f} and {f} on {d} thread{s}{s}\n", .{ told[0], told[1], threads, plural(threads), if (known.measuredHere()) "" else "; circuit-core calibrate measures this machine" });
+                    try writer.flush();
+                }
             }
         }
     }
@@ -151,7 +176,7 @@ fn answer(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, argument
     defer pool.deinit(gpa);
     var memory: run.Memory = .init(gpa, io);
     defer memory.deinit();
-    const answers = try deck.simulate(&memory, arena, io, &pool, notes, &advise.borrowed.machine, chosen);
+    const answers = try deck.simulate(&memory, arena, io, &pool, notes, &calibration.machine, chosen);
     if (arguments.out) |path| try answers.write(gpa, io, .{ .format = arguments.format, .path = path });
     var status: u8 = 0;
     for (answers.results, answers.statuses) |result, ended| {

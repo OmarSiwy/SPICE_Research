@@ -111,7 +111,7 @@ pub fn Context(comptime T: type) type {
 /// session row `lanes.rows[l]` at its row of `table`. Writes into that
 /// row's waveform one point: the gain `d out / d source`, the output
 /// resistance (the output's response to a unit current into it; for a
-/// branch-current output, the entry of the adjoint there), and the input
+/// source's branch current, the resistance of the loop it flows in), and the input
 /// resistance `-1 / (d i / d source)` with `i` the source's branch current,
 /// infinite where the source delivers no current. A lane whose `G` has no
 /// factor does not converge and publishes garbage. Allocates its planes
@@ -168,9 +168,13 @@ pub fn run(
         const branch = system.source_rows[row.source.index()];
         const delivered = response[laneIndex(branch, lane, count)];
         const input_resistance = if (delivered == 0) std.math.inf(f64) else -1 / delivered;
+        // At a node the adjoint's own entry is a resistance; at a source's branch, minus the conductance of its loop.
+        const own = adjoint[laneIndex(row.output.index(), lane, count)];
+        const is_current = std.mem.findScalar(u32, system.source_rows, @intCast(row.output.index())) != null;
+        const output_resistance = if (!is_current) own else if (own == 0) std.math.inf(f64) else -1 / own;
         try outcome.waveforms[session_row.index()].points.appendSlice(gpa, &.{
             adjoint[laneIndex(branch, lane, count)],
-            adjoint[laneIndex(row.output.index(), lane, count)],
+            output_resistance,
             input_resistance,
         });
         outcome.converged[session_row.index()] = !numeric.singular[lane];

@@ -584,6 +584,34 @@ test "BSIM4's cold start is ngspice's MODEINITJCT in each card's polarity" {
     }
 }
 
+test "a MESFET or a HEMT has a node inside for each resistance its card gives, and none for the others" {
+    // Oracle: ngspice 47's `mesasetup.c` and `hfetsetup.c`, which make a node where the resistance is not 0 and take the
+    // outer one where it is.
+    const Case = struct { []const u8, []const device.Parameter, usize };
+    const rd: device.Parameter = .{ .name = "rd", .value = 20 };
+    const rs: device.Parameter = .{ .name = "rs", .value = 20 };
+    const rg: device.Parameter = .{ .name = "rg", .value = 5 };
+    for ([_]Case{
+        .{ "mesa", &.{}, 0 },
+        .{ "mesa", &.{ rd, rs }, 2 },
+        .{ "mesa", &.{ rd, rs, rg, .{ .name = "ri", .value = 1 }, .{ .name = "rf", .value = 1 } }, 5 },
+        .{ "hfet1", &.{}, 0 },
+        .{ "hfet1", &.{ rd, rs }, 2 },
+        .{ "hfet1", &.{ rd, rs, rg }, 3 },
+    }) |case| {
+        const kind = std.meta.stringToEnum(device.Kind, case[0]) orelse continue; // built with other models
+        const card = try device.prepare(testing.allocator, kind, case[1], &.{});
+        defer testing.allocator.free(card);
+        const record = device.layoutOf(kind);
+        var roots: [64]u8 = undefined;
+        _ = device.mergesOf(kind, card, roots[0..record.unknown_count]);
+        var inside: usize = 0;
+        for (roots[record.terminal_count..record.unknown_count], record.terminal_count..) |root, unknown| inside += @intFromBool(root == unknown);
+        errdefer std.debug.print("{s} with {d} resistances\n", .{ case[0], case[1].len });
+        try testing.expectEqual(case[2], inside);
+    }
+}
+
 test "a card is refused through the library for a name, a fraction or a range the model does not take" {
     // Oracle: the models' own declarations. bsim4va.va: no parameter `vth9`; `capmod` an
     // integer; its instance has `mfactor` but no `vth9`. diode.va: `n` above zero.
@@ -689,8 +717,10 @@ test "committed state: accept writes pending only, commit moves it, a snapshot r
             errdefer builder.deinit();
             const batch = try device.productionCard(&builder, kind, card, 1);
             var terminals: [8]core.circuit.NodeId = undefined;
-            for (terminals[0..record.terminal_count], "abcdefgh"[0..record.terminal_count]) |*terminal, name| terminal.* = builder.node(&.{name});
-            try batch.instance(&builder, terminals[0..record.terminal_count], &.{});
+            const named = device.layoutOf(device.modelOfKernel(kind)).terminal_count;
+            for (terminals[0..named], "abcdefgh"[0..named]) |*terminal, name| terminal.* = builder.node(&.{name});
+            batch.tie(terminals[0..named]);
+            try batch.instance(&builder, terminals[0..named], &.{});
             break :built try builder.finish();
         };
         defer circuit.deinit();
@@ -755,8 +785,10 @@ test "at a step's end a rejected lane keeps its device state bit for bit, and an
             errdefer builder.deinit();
             const batch = try device.productionCard(&builder, kind, card, 1);
             var terminals: [8]core.circuit.NodeId = undefined;
-            for (terminals[0..record.terminal_count], "abcdefgh"[0..record.terminal_count]) |*terminal, name| terminal.* = builder.node(&.{name});
-            try batch.instance(&builder, terminals[0..record.terminal_count], &.{});
+            const named = device.layoutOf(device.modelOfKernel(kind)).terminal_count;
+            for (terminals[0..named], "abcdefgh"[0..named]) |*terminal, name| terminal.* = builder.node(&.{name});
+            batch.tie(terminals[0..named]);
+            try batch.instance(&builder, terminals[0..named], &.{});
             break :built try builder.finish();
         };
         defer circuit.deinit();
