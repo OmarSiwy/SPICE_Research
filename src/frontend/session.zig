@@ -46,8 +46,9 @@ const Control = outlines.Control;
 /// sweep is called; what the names of columns nobody asked for start with;
 /// whether every point of its result is one the circuit was solved at; and of
 /// a run that drives one port the circuit's ports, in the order of their runs;
-/// what the core's result becomes; and whether its period was an unknown.
-pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is, oscillates: bool = false };
+/// what the core's result becomes; whether its period was an unknown; and what
+/// the nodes of a transient were told to start at, null for one that starts from rest.
+pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is, oscillates: bool = false, held: ?[]const Nodeset = null };
 
 /// Turns analysis cards into rows and queries.
 pub const Asker = struct {
@@ -245,14 +246,8 @@ pub const Asker = struct {
         if (given) {
             const values = try asker.arena.alloc(f64, asker.built.circuit.unknown_count);
             @memset(values, 0);
-            // A node a source holds against ground starts where the source does.
-            const circuit = &asker.built.circuit;
-            const sources = &circuit.voltage_sources;
-            for (sources.plus, sources.minus, sources.shapes, sources.parameter_starts[0..sources.plus.len]) |plus, minus, shape, first| {
-                const volts = core.circuit.waveform.value(shape, sources.parameters[first..], 0);
-                if (minus == core.circuit.ground) values[plus.index()] = volts;
-                if (plus == core.circuit.ground) values[minus.index()] = -volts;
-            }
+            // Every node starts at zero but those an .ic names, a source's too, so that its step at time zero goes through
+            // the capacitors behind it (ngspice 47 `traninit.c`, `dctran.c`).
             for (asker.built.turns) |turn| values[turn.node.index()] = turn.start;
             for (asker.initial.items) |told_node| values[told_node.node.index()] = told_node.volts;
             row.start = .{ .initial = values };
@@ -265,6 +260,7 @@ pub const Asker = struct {
         try asker.tran.append(asker.arena, row);
         try asker.query("tran", asker.tran.items.len - 1);
         asker.last().from = from;
+        if (given) asker.last().held = asker.initial.items;
     }
 
     fn scaleOf(asker: *Asker, sweep: passes.Sweep) Allocator.Error![]const u8 {

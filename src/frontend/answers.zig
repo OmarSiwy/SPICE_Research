@@ -32,6 +32,7 @@ const Names = @import("place.zig").Names;
 const hidden = @import("place.zig").hidden;
 const Notes = @import("notes.zig").Notes;
 const spectra = @import("spectra.zig");
+const session = @import("session.zig");
 const withParameters = @import("ports.zig").withParameters;
 const Result = core.Result;
 const Error = Notes.Error;
@@ -59,7 +60,7 @@ pub const Answers = struct {
         for (report.results, report.statuses, job.asks, 0..) |result, status, ask, query| {
             // The runs of one card's ports follow each other, and the last has them all behind it.
             if (ask.ports.len > 0 and query + 1 < job.asks.len and job.asks[query + 1].control == ask.control) continue;
-            var named = try shown(arena, &job.built.names, result, ask.without);
+            var named = try shown(arena, &job.built.names, if (ask.held) |held| try begun(arena, result, held) else result, ask.without);
             if (ask.ports.len > 0) {
                 const parameters = try withParameters(arena, ask.ports, report.results[query + 1 - ask.ports.len ..][0..ask.ports.len], named);
                 var worst = status;
@@ -315,6 +316,21 @@ fn rename(arena: Allocator, names: *const Names, columns: []const []const u8) Al
             try arena.dupe(u8, column);
     }
     return renamed;
+}
+
+/// A transient whose nodes started where they were told, all others at zero:
+/// its row at time zero with the values of `held`, and for the rest those of
+/// its first step, to which the sources have jumped by then. A measurement
+/// would take the jump for an edge, and ngspice prints no such row.
+fn begun(arena: Allocator, result: Result, held: []const session.Nodeset) Allocator.Error!Result {
+    if (result.npoints < 2) return result;
+    const stride = result.varnames.len;
+    const data = try arena.dupe(f64, result.data);
+    for (data[1..stride], data[stride + 1 ..][0 .. stride - 1]) |*first, next| first.* = next;
+    for (held) |one| data[1 + one.node.index()] = one.volts;
+    var copy = result;
+    copy.data = data;
+    return copy;
 }
 
 /// `result` from the first point at `from` on.
