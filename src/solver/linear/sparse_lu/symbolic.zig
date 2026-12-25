@@ -734,7 +734,6 @@ fn nests(lower: []const u32, lower_starts: []const u32, step: u32) bool {
     return before[0] == step and std.mem.eql(u32, before[1..], here);
 }
 
-
 // ---- tests ----
 
 const testing = std.testing;
