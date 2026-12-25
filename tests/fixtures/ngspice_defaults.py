@@ -74,7 +74,7 @@ CARDS = {
     "bsim1_junctions": ("bsim1", "m", ("nmos", "pmos"), "level=4 vfb=-0.8 phi=0.75 k1=0.6 muz=500 mus=520 tox=0.02 vdd=5 n0=1.4 cj=3e-4 cjsw=2e-10 mj=0.5 mjsw=0.33", AREAS, MOS, ""),
     "bsim1_partition": ("bsim1", "m", ("nmos", "pmos"), "level=4 vfb=-0.8 phi=0.75 k1=0.6 muz=500 mus=520 tox=0.02 vdd=5 n0=1.4 xpart=1", "w=2e-5 l=2e-6", MOS, ""),
     # The collector's resistance under high current: HRCF is 1 where not given, and read where VO is.
-    "vbic_drift": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 rci=300 vo=1 gamm=1e-11 vef=60", "", BIPOLAR, ""),
+    "vbic_drift": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 rci=300 vo=1 gamm=1e-11 vef=60", "", [(c, b) for c in (0.1, 0.6, 3.0) for b in (0.6, 0.75, 0.85)], ""),
     "vbic": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 cje=3e-14 cjc=8e-15 cjcp=1.5e-14 isp=1e-19 tf=1.2e-12 rcx=8 rbx=12 re=2 rs=20", "", BIPOLAR, ""),
     "bsim4_delvto": ("bsim4va", "m", ("nmos", "pmos"), "", "w=1e-6 l=1e-7 delvto=-0.05", [(d / 3, g / 4, b / 3) for d, g, b in MOS], ""),
     "bsim4_ends": ("bsim4va", "m", ("nmos", "pmos"), "rsh=20", "w=1e-6 l=1e-7 nrd=3 nrs=1", SHORT, ""),

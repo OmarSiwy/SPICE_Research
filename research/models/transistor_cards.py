@@ -118,7 +118,8 @@ def card(kind, seed, number, always):
     positive, negative, level, table = MODELS[kind]
     mos = kind.startswith("mos")
     draws = (table, elementOf(kind))
-    model, element = ({name: 0 if name in ZERO and dice.random() < 0.1 else draw(dice) for name, draw in values.items() if dice.random() < chance or name in always} for values in draws)
+    zero = ZERO - {"gamma", "delta"} if kind in ELEMENTS else ZERO  # there an exponent and a rounding, which the core refuses at 0
+    model, element = ({name: 0 if name in zero and dice.random() < 0.1 else draw(dice) for name, draw in values.items() if dice.random() < chance or name in always} for values in draws)
     down = dice.random() < 0.5
     if kind == "mos2" and model.get("vmax") and not model.get("nfs"):
         model["nfs"] = 1e10  # without it ngspice's current jumps at 0 V under the threshold, which is not followed (docs/DECISIONS.md M13)
@@ -158,8 +159,9 @@ def places(kind, number):
 
 
 def purely(kind, model):
-    """Whether the part out of phase is the capacitances' alone."""
-    return kind != "mos6" and not {"rd", "rs", "rsh", "rg", "rgs", "rgd", "rdi", "rsi", "ri", "rf"} & set(model)
+    """Whether the part out of phase is the capacitances' alone. A threshold given to an HFET1 of p type changes its sign with every
+    analysis of a run (`hfettemp.c:52` multiplies it by the type in place), so its second one is not judged."""
+    return kind not in ("mos6", "hfet1") and not {"rd", "rs", "rsh", "rg", "rgs", "rgd", "rdi", "rsi", "ri", "rf"} & set(model)
 
 
 def ngspice(program, kind, folder, cards):

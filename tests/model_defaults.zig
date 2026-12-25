@@ -96,8 +96,9 @@ fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: [
         for (theirs, ours, 0..) |a, b, index| {
             // ngspice's slopes of levels 3 and 9, and of 2 under VMAX, are not their current's own (`mos3load.c` holds vdsat still, `mos2load.c`
             // moves it by another equation than it solves): their charges alone are compared.
-            // Of BSIM2 it cuts a falling current's at 0 (`b2eval.c:386`), of HFET1 it approximates them.
-            const slopeless = for ([_][]const u8{ "mos3", "mos9", "bsim2", "hfet1" }) |model| {
+            // Of BSIM2 it cuts a falling current's at 0 (`b2eval.c:386`), of BSIM1 it counts gmin once where the current has it twice
+            // (`b1ld.c:669`), of HFET1 and MESA it approximates them.
+            const slopeless = for ([_][]const u8{ "mos3", "mos9", "bsim1", "bsim2", "hfet1", "mesa" }) |model| {
                 if (std.mem.eql(u8, card.model, model)) break true;
             } else std.mem.startsWith(u8, card.name, "mos2_vmax");
             if (parts == 2 and index % 2 == 0 and slopeless) continue;

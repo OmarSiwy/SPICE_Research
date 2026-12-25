@@ -1945,6 +1945,8 @@ and ideality of its own in level 5 (they were the n's); BSIM2's PB and PBSW are 
 *A leak of the file's own:* BSIM1, BSIM2 and VBIC had 1e-12 S beside their junctions whatever GMIN was, as `mos6` had, and BSIM2 and HFET2 as much from drain to source, which ngspice has in neither. One test holds it for every model with a card in the fixture: its current grows with the circuit's GMIN.
 *BSIM1's charges* (`b1eval.c`) have four regions; the file had saturation's alone, in accumulation, under the threshold and in the triode region too, the forward formula for a junction in reverse, and its leak once where ngspice has it twice: 33 of its card's 72 rows off.
 *MESA's units:* a card gives PHIB and PHIB1 in electron-volts and four temperatures in Celsius, and `mesamparam.c` converts them; the file took joules and kelvin, so any card that named its barrier had no gate current.
+*The MESFETs and HFETs by random cards*, 400 each: `mes` 0 off, `hfet2` 1 (2.4e-10 A), `hfet1` 0 and `mesa` 2, those where AG feeds the gate's current back into the drain's and a series resistance leaves two operating points. Not judged, for ngspice is off there: a reversed HFET1, which gets the gate voltage of the wrong end (`hfetload.c`, at its head too);
+the second analysis of a p-type HFET1 with a threshold, which `hfettemp.c:52` turns round in place each time; MESA with the gate over its pinch-off voltage, where the capacitance is divided by 0.
 *BSIM2's conductance* is cut at 0 in ngspice where the current of its own card falls with the drain (3.5193e-4 A at 1.00 V, 3.5190e-4 at 1.05); ours is the slope.
 *Not followed:* VBIC's nominal temperature, 27 in ngspice whatever `.options tnom` says, against its manual; BSIM2's AF, which `b2set.c` forgets, so that it is 0 there, against BSIM1 and the manual.
 *Held* by six more cards, n and p, of `tests/fixtures/ngspice_defaults.zon`, all red before.
@@ -1966,7 +1968,7 @@ the breakdown current with an area at level 1 (`e828574`, 23 October 2026, "cons
 The reader names every card one of them moves (`Model.unlikeRelease`), once a model.
 *Not here, refused by name:* `rsw`, `ttt1`, `ttt2`, `vp`. A card without the new terms keeps its bytes, the order of its operations included: the five kernels are made of the same lines. A card with a knee, an `isr` or a `jsw` has no kernel, before as now, and takes some 13% more an iteration (`charge_pump` with them, one core, in a disturbed batch).
 *Excess phase* (PTF) was in no deck; its card stands with the substrate off ground, without VAF: ngspice's AC does not delay what the base-collector voltage does to the current, its transient does, as the model.
-*Held* by `tests/model_defaults.zig`: 65 cards at 3 to 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
+*Held* by `tests/model_defaults.zig`: 84 cards at 3 to 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
 ngspice (of MOS3 at 1 MHz the charges alone: `mos3load.c` leaves the slope of vdsat out), by a VBIC deck in `tests/device_noise.zig`, and by the corpus of netlists. Both skip a model that is not in the build, so `-Dmodels=all`
 runs them whole. ngspice is not always right: 45.2 and 47 multiply a bipolar's base-collector current by the area twice,
 so bipolars with an area are judged by its head (5314f238).
