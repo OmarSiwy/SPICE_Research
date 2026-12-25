@@ -60,7 +60,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| measured: every level 2 card of `dac`, `pc_frame` and `smult20`, DC currents against ngspice 47 | 717 cards, 1,520,757 points, the worst 9.4e-6 off, none by 1% | `mos2_vmax.py`, branch `settling` |
+| measured: every level 2 card of `dac`, `pc_frame` and `smult20`, DC currents against ngspice 47 | 717 cards, 1,520,757 points, the worst 9.4e-6 off, none by 1% | `research/models/mos2_vmax.py` |
 | measured: 10,000 of SkyWater's transistors as drawn, against ngspice 47 with KLU, alone on the machine | four cores 0.572 s for 21.4 (its OpenMP), 37.5 times; one core 19.7; 1,000 of them 4.0 and 4.9 | `research/kernels/logs/sky130-drawn.txt` |
 | measured: `ibmpg6` at rest against the answer IBM published | 5.4e-6 V at most over 1,670,491 nodes | AS2 |
 | measured: ngspice 47 with KLU on IBM's transient grid, one core | not done after 3,600 s, 2.52 GB | `research/giants/logs/line.txt` |
