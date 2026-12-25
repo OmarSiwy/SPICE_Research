@@ -55,7 +55,7 @@ So 0.9 here where the card says nothing, and what the card says where it does. A
 **What stands (25 December 2026).** Matched, open and shorted: ngspice 47's 115, 238 and 238 points, each time to the last bit, the volts within 1.2e-15. A ring of two lines: with steps of 2 ps ngspice's values within 1e-15 V; at the default control its steps end on corners to the last bit and either program rounds that its way,
 and there both are 4.91 mV from the fine run at most, for the edge of a small echo that rides on a larger one's changes the slope by less than nine tenths. `rel=0.5` makes that 0.2 mV for three times the points.
 
-*One line beside ten thousand transistors* (`logic_10k`, 600 ps, 2 kilohms from a gate's output to the line, 2 kilohms and 2 fF at its end): as T was first built the whole circuit lost its held factor, 194 million instructions a point where a resistor in the line's place takes 30. What stood here before, 1.26 times, was measured on a coil.
+*One line beside ten thousand transistors* (`logic_10k`, 360 ps, 2 kilohms from a gate's output to the line, 2 kilohms and 2 fF at its end): as T was first built the whole circuit lost its held factor, 194 million instructions a point where a resistor in the line's place takes 30. What stood here before, 1.26 times, was measured on a coil.
 
 *A jump* (a line that starts charged, a switch) is as long as the step it falls into, and the parabola over it swings for two steps more, by an eighth of the jump: in ngspice to the same digits.
 
