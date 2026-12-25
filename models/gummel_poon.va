@@ -17,8 +17,11 @@
 // as in diode.va; the junction exponent is also clamped so a wild iterate
 // cannot return inf. Excess phase is the xf1/xf2 filter network.
 //
-// Not modelled (bjt.c parameters a card may carry): ibe/ibc, the quasimod
-// quasi-saturation set (rco, vo, gamma, qco, vg, cn, d) and the SOA limits.
+// The epitaxial layer of the collector (Kull; rco, vo, gamma, qco, and with
+// quasimod=1 their temperatures vg, cn, d) and ibe/ibc are those of ngspice's
+// head (5314f23, 23 December 2026), which mended them after release 47.
+//
+// Not modelled (bjt.c parameters a card may carry): the SOA limits.
 
 `include "constants.vams"
 `include "disciplines.vams"
@@ -27,18 +30,21 @@ module gummel_poon(c, b, e, s);
     inout c, b, e, s;
     electrical c, b, e, s;
     electrical ci, bi, ei;   // c', b', e' — collapsed when RC/RB/RE are 0
+    electrical cx;           // between RC and the epitaxial layer; c' without RCO
     electrical xf1, xf2;     // excess-phase filter states (Weil, 2-pole)
 
     // ---- ngspice .model parameters (bjtset.c names, defaults, units) -------
     parameter integer type = 1  from [-1:1] exclude 0;   // +1 npn, -1 pnp
     parameter integer subs = 1  from [-1:1] exclude 0;   // +1 vertical, -1 lateral; unset: by type
     parameter real is   = 1e-16 from [0:inf);   // A   transport saturation current
+    // The junctions' own currents, in place of is where both are given (bjttemp.c).
+    parameter real ibe  = 0.0   from [0:inf);   // A   BE transport saturation current
+    parameter real ibc  = 0.0   from [0:inf);   // A   BC transport saturation current
     parameter real bf   = 100.0 from [0:inf);   //     ideal forward beta
     parameter real nf   = 1.0   from (0:inf);   //     forward emission coeff
     parameter real vaf  = 0.0   from [0:inf);   // V   forward Early voltage (0 = inf)
     parameter real ikf  = 0.0   from [0:inf);   // A   forward knee current (0 = inf)
-    parameter real ise  = 0.0   from [0:inf);   // A   BE leakage saturation current
-    parameter real c2   = 0.0   from [0:inf);   //     legacy ise as multiple of is (bjttemp.c:46)
+    parameter real ise  = 0.0   from [0:inf);   // A   BE leakage saturation current; over 1e-4 a multiple of is
     parameter real ne   = 1.5   from (0:inf);   //     BE leakage emission coeff
     parameter real br   = 1.0   from [0:inf);   //     ideal reverse beta
     parameter real nr   = 1.0   from (0:inf);   //     reverse emission coeff
@@ -46,8 +52,7 @@ module gummel_poon(c, b, e, s);
     // card binding is case-insensitive, so `var=200` binds.
     parameter real VAR  = 0.0   from [0:inf);   // V   reverse Early voltage (0 = inf)
     parameter real ikr  = 0.0   from [0:inf);   // A   reverse knee current (0 = inf)
-    parameter real isc  = 0.0   from [0:inf);   // A   BC leakage saturation current
-    parameter real c4   = 0.0   from [0:inf);   //     legacy isc as multiple of is (bjttemp.c:53)
+    parameter real isc  = 0.0   from [0:inf);   // A   BC leakage saturation current; over 1e-4 a multiple of is
     parameter real nc   = 2.0   from (0:inf);   //     BC leakage emission coeff
     parameter real nkf  = 0.5   from (0:1];     //     high-injection rolloff exponent
     parameter real rb   = 0.0   from [0:inf);   // Ohm zero-bias base resistance
@@ -55,6 +60,15 @@ module gummel_poon(c, b, e, s);
     parameter real rbm  = 0.0   from [0:inf);   // Ohm minimum base resistance (0 = rb)
     parameter real re   = 0.0   from [0:inf);   // Ohm emitter resistance
     parameter real rc   = 0.0   from [0:inf);   // Ohm collector resistance
+    // The epitaxial layer: there where rco is given (bjtsetup.c, bjttemp.c).
+    parameter real rco   = 0.01;                //  Ohm its resistance, 0.01 at least
+    parameter real vo    = 10.0;                //  V   drift saturation voltage
+    parameter real gamma = 1e-11;               //      doping parameter
+    parameter real qco   = 0.0;                 //  C   charge parameter
+    parameter integer quasimod = 0;             //      1: the three below hold
+    parameter real vg    = 1.206;               //  eV  energy gap of gamma
+    parameter real cn    = 2.42;                //      temperature exponent of rco; of a pnp 2.2
+    parameter real d     = 0.87;                //      temperature exponent of vo; of a pnp 0.52
     parameter real cje  = 0.0   from [0:inf);   // F   zero-bias BE depletion cap
     parameter real pe   = 0.75  from (0:inf);   // V   BE built-in potential
     parameter real mje  = 0.33  from [0:1);     //     BE grading coefficient
@@ -136,6 +150,8 @@ module gummel_poon(c, b, e, s);
     aliasparam vjs  = ps;
     aliasparam csub = cjs;
     aliasparam ccs  = cjs;
+    aliasparam c2   = ise;
+    aliasparam c4   = isc;
     aliasparam va   = vaf;
     aliasparam vb   = VAR;
     aliasparam ik   = ikf;
@@ -184,6 +200,18 @@ module gummel_poon(c, b, e, s);
         end
     endfunction
 
+    // K(v) = sqrt(1 + gamma*exp(v/vt)) of the epitaxial layer, the exponent
+    // tangent-continued above 80 as in pnj.
+    analog function real kull;
+        input v, g, vtk;
+        real v, g, vtk;
+        real u;
+        begin
+            u = min(v / vtk, 80.0);
+            kull = sqrt(1.0 + g * exp(u) * (1.0 + (v / vtk - u)));
+        end
+    endfunction
+
     // Depletion charge, the standard SPICE F1/F2/F3 two-branch form.
     // fc = 0 degenerates to the substrate case (depletion below 0, quadratic
     // extension above), so all four junctions share this one law.
@@ -207,7 +235,8 @@ module gummel_poon(c, b, e, s);
 
     real tdev, tnomk, vt, vtn, dt, fact1, fact2, egt, egn, argt, argn, pbft, pbfn;
     real ratlog, factlog, bfac;
-    real ise_x, isc_x, is_t, ise_t, isc_t, iss_t, bf_t, br_t;
+    real ise_x, isc_x, is_t, ibe_t, ibc_t, ise_t, isc_t, iss_t, bf_t, br_t;
+    real rci_t, vo_t, gam_t, kci, kcx, vbcx, vrci, irci, grci;
     real nf_t, nr_t, ne_t, nc_t, ns_t, tf_t, tr_t, itf_t, mje_t, mjc_t, mjs_t;
     real pbo, gold, gnew, pe_t, cje_t, pc_t, cjc_t, ps_t, cjs_t;
     real ai, abc, asb, vert, stype, areab_x, areac_x, inv_vaf, inv_var, inv_ikf, inv_ikr;
@@ -271,12 +300,12 @@ module gummel_poon(c, b, e, s);
         mjc_t = min(mjc * (1.0 + tmjc1 * dt + tmjc2 * dt * dt), 0.999);
         mjs_t = min(mjs * (1.0 + tmjs1 * dt + tmjs2 * dt * dt), 0.999);
 
-        // Legacy Gummel-Poon cards give the leakage currents as C2/C4
-        // multiples of IS (bjttemp.c); ise/isc win when both are set.
+        // SPICE2's C2 and C4: a leakage current over 1e-4 is a multiple of IS
+        // (bjtsetup.c, in the head bjttemp.c).
         ise_x   = ise;
         isc_x   = isc;
-        if (ise <= 0.0) ise_x = c2 * is;
-        if (isc <= 0.0) isc_x = c4 * is;
+        if (ise > 1e-4) ise_x = ise * is;
+        if (isc > 1e-4) isc_x = isc * is;
         // Saturation currents and the beta factor. The exp laws take the
         // card's emission coefficients, not the tempered ones
         // (bjttemp.c:178-191, 259-267).
@@ -295,6 +324,17 @@ module gummel_poon(c, b, e, s);
             else bfac = exp(xtb * ratlog);
             ise_t = ise_x * exp(factlog / ne) / bfac;
             isc_t = isc_x * exp(factlog / nc) / bfac;
+        end
+        ibe_t = is_t;
+        ibc_t = is_t;
+        if ($param_given(ibe) && $param_given(ibc)) begin
+            if (tlev == 3) begin
+                ibe_t = pow(ibe, 1.0 + tis1 * dt + tis2 * dt * dt);
+                ibc_t = pow(ibc, 1.0 + tis1 * dt + tis2 * dt * dt);
+            end else begin
+                ibe_t = ibe * exp(factlog / nf);
+                ibc_t = ibc * exp(factlog / nr);
+            end
         end
         bf_t = bf * bfac;
         br_t = br * bfac;
@@ -354,6 +394,19 @@ module gummel_poon(c, b, e, s);
         abc = m * (vert * areab_x + (1.0 - vert) * areac_x);
         asb = m * (vert * areac_x + (1.0 - vert) * areab_x);
 
+        // The epitaxial layer (bjttemp.c).
+        rci_t = max(rco, 0.01);
+        vo_t  = vo;
+        gam_t = gamma;
+        if (quasimod == 1) begin
+            if ($param_given(cn) || type > 0) rci_t = rci_t * exp(cn * ratlog);
+            else rci_t = rci_t * exp(2.2 * ratlog);
+            if ($param_given(d) || type > 0) vo_t = vo * exp(d * ratlog);
+            else vo_t = vo * exp(0.52 * ratlog);
+            gam_t = gamma * exp(xti * ratlog - vg * (1.0 - tdev / tnomk) / vt);
+        end
+        rci_t = rci_t / ai;
+
         // 0 means "infinite" for the Early and knee currents. The knee currents
         // are per unit area, so the inverse carries 1/(area*m) (bjtload.c
         // `oik = tinvRollOffF/area` against an area-scaled cbe).
@@ -392,13 +445,14 @@ module gummel_poon(c, b, e, s);
         // ---- junction currents; GMIN on the leakage/substrate parts --------
         // Each law runs on its tempered emission coefficient (bjtload.c:
         // 166-167, 433, 463, 494); BC transport takes abc (bjttemp.c:211-215).
-        cbe   = pnj(vbe, is_t * ai, nf_t * vt);
+        cbe   = pnj(vbe, ibe_t * ai, nf_t * vt);
         cben  = pnj(vbe, ise_t * ai, ne_t * vt) + m * gmin * vbe;
-        cbc   = pnj(vbc, is_t * abc, nr_t * vt);
+        cbc   = pnj(vbc, ibc_t * abc, nr_t * vt);
         cbcn  = pnj(vbc, isc_t * abc, nc_t * vt) + m * gmin * vbc;
-        // The substrate current keeps the emitter area (bjtload.c); only the
-        // substrate cap swaps to areac/areab.
-        cdsub = pnj(vsub, iss_t * ai, ns_t * vt) + m * gmin * vsub;
+        // The substrate current keeps the emitter area, unless ibe and ibc are
+        // given (bjttemp.c); the substrate cap always swaps to areac/areab.
+        if ($param_given(ibe) && $param_given(ibc)) cdsub = pnj(vsub, iss_t * asb, ns_t * vt) + m * gmin * vsub;
+        else cdsub = pnj(vsub, iss_t * ai, ns_t * vt) + m * gmin * vsub;
 
         // ---- base charge: Early + Webster high injection -------------------
         q1 = 1.0 / (1.0 - vbc * inv_vaf - vbe * inv_var);
@@ -496,10 +550,31 @@ module gummel_poon(c, b, e, s);
             V(b, bi) <+ 0.0;
         end
         if (rc_t > 0.0) begin
-            I(c, ci) <+ V(c, ci) / rc_t;
-            I(c, ci) <+ white_noise(fourkt / rc_t, "rc");
+            I(c, cx) <+ V(c, cx) / rc_t;
+            I(c, cx) <+ white_noise(fourkt / rc_t, "rc");
         end else begin
-            V(c, ci) <+ 0.0;
+            V(c, cx) <+ 0.0;
+        end
+        // Kull's epitaxial layer from cx to c', with a charge at either side of
+        // it (bjtload.c). Its noise is that of its current over its voltage.
+        if ($param_given(rco)) begin
+            vbcx = type * V(bi, cx);
+            vrci = type * V(cx, ci);
+            kci  = kull(vbc, gam_t, vt);
+            kcx  = kull(vbcx, gam_t, vt);
+            irci = vrci / rci_t;
+            grci = 1.0 / rci_t;
+            if (vrci > 0.0) begin
+                irci = vo_t * (vrci + vt * (kci - kcx - ln((1.0 + kci) / (1.0 + kcx)))) / (rci_t * (vrci + vo_t));
+                grci = max(irci / vrci, 0.0);
+            end
+            irci = irci + m * gmin * vrci;
+            I(cx, ci) <+ type * irci;
+            I(bi, ci) <+ type * ddt(qco * abc * (kci - 1.0 - 0.5 * gam_t));
+            I(bi, cx) <+ type * ddt(qco * abc * (kcx - 1.0 - 0.5 * gam_t));
+            I(cx, ci) <+ white_noise(fourkt * grci, "rci");
+        end else begin
+            V(cx, ci) <+ 0.0;
         end
         if (re_t > 0.0) begin
             I(e, ei) <+ V(e, ei) / re_t;

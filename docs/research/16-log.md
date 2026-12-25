@@ -5,6 +5,32 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 ## 25 December 2026
 
+### Faults, ours and others'
+
+| What | Result | Where |
+|---|---|---|
+| in: BSIM3's charges and its bins | SkyWater's four memory transistors within 2e-4 of ngspice 47, a cell written and read to ten digits, random cards at 3.2.4 and 3.2.2 0 of 335 off; before, no `.tran` or `.ac` ran with a BSIM3; branch `bsim3-charges` | M18 |
+| fault of ngspice 47: BSIM3 of version 3.1 | `gmin` twice at the bulk, the ionised current out of the source, a sidewall for the first transistor alone; branch `bsim3-charges` | M18, `b3v1ld.c` |
+| fault: a test's card without the six zeros of its fixture's | BSIM3's noise 0.9% under ngspice's at 1 GHz once the model had overlap and junction charges; with the same card 2e-7; branch `bsim3-charges` | `tests/device_noise.zig` |
+| fault: `FORWARD` twice in one fixture script after two branches met, the second won | the junctions of BSIM1 and BSIM2 checked at 3 biases for 24; all 24 agree; branch `bsim3-charges` | `tests/fixtures/ngspice_defaults.py` |
+| measured: ngspice's small signal of BSIM3 at `capmod` 0 and 3 is not the slope of its charges | up to 2.5% of the bulk's current; its own ramp in time agrees with ours; branch `bsim3-charges` | M18 |
+| fault: a bipolar's C2 and C4 were parameters of their own | second names of ISE and ISC in C: of two on a card the later holds; 14 of 60 wrong cards; branch `cards-bipolar` | M13, `models/gummel_poon.va` |
+| in: the bipolar's epitaxial layer and its junctions' own currents | 7 of 851 random cards off, the five looked at by ngspice's own stopping short; no card at hand asks for them; branch `cards-bipolar` | M13 |
+| fault of ngspice 47: a bipolar's base-collector current times its area twice, ISS at a temperature by NR, the epitaxial layer's slope and area | 173 of 400 random cards against 24 by its head, which mended all three; branch `cards-bipolar` | M13, c071439 |
+| fault, open: BSIM4 never reads `vbx` | 0.29 of the current in weak inversion; found by random cards, handed to its owner; branch `cards-bipolar` | M13, [the list](../../research/models/logs/cards-bsim4va.txt) |
+| measured: BSIM4's versions, one set of equations for all | on SkyWater's and PTM's cards nothing at rest, under 1e-3 at 1 MHz; on random cards at 4.5 157 of 400 over 1% | M13, NL10 |
+| fault: a VBIC transistor with four nodes heated itself | 27.6 mA for 18.7 at RTH of 300, complete and silent; ngspice heats one that names its temperature as a fifth node; both transistors of Infineon's file give RTH; branch `cards-bipolar` | M13, `tests/frontend/root.zig` |
+| fault: VBIC's resistances of 0 were a milliohm, its GMIN counted by area and copies | red and green in the fixture `vbic_bare`, `vbic_leakage`; branch `cards-bipolar` | M13, `models/vbic13_4t.va` |
+| fault: a VBIC's junctions were straight lines from 1 A on | 7% too little at 1.7 A of collector current, complete and silent; found where a random card's parasitic transistor opens; branch `cards-bipolar` | M13, `models/vbic13_4t.va` |
+| fault: at vds of exactly 0 rounding chose the slope of the saturation voltage | 2.7% of a conductance and of the wafer's capacitance in both SOI models, the whole of it in BSIM3; branches `cards-bipolar`, `bsim3-charges` | M13, `tests/models.zig` |
+| in: random cards that start from a kit's own | a third of its values moved by up to 30%, each with its length and width versions; a base moved alone left ngspice without an answer for half of them; branch `cards-bipolar` | [how to compare](../TESTING.md) |
+| measured: two finds read under the wrong name | BSIM4 cards 47 and 314 were off with the drain below the source alone and were filed as binning. The table names the corner of the grid now | M13 |
+| fault of ngspice 47 and its head: the leakage of an SOI transistor's body | only the first transistor of each size gets it: two equal ones in one deck differ by 1.9% under threshold. All 167 cards of `b3soidd` looked off by it; branch `cards-bipolar` | M13, `b3soiddtemp.c` |
+| fault of ngspice 47 and its head: `xdif` of a BSIM3SOI card is stored as `xbjt` | seen where TNOM is not the circuit's temperature; branch `cards-bipolar` | M13, `b3soidd.c` |
+| measured: ngspice's small signal of the SOI models is not the slope of its charges | 35 of 172 cards off by it, 2 by a ramp in time of the same ngspice; branch `cards-bipolar` | M13, [the cards](../../research/models/logs/cards-b3soifd.txt) |
+| fault: a clamp that kept a value and dropped its slope | `b3soifd` and `b3soidd` with `capmod=3`, drain and source on one node: the wafer's capacitance 5 to 7% off; branch `cards-bipolar` | M13, `tests/models.zig` |
+| fault: `paramchk=1` corrected nothing in BSIM3 and the SOI models | A2 over 1; found from Berkeley's own cards, no kit at hand has it; branch `cards-bipolar` | M13 |
+| measured: a test that compared nothing | a suite skips a model that is not in the build, and `gummel_poon` is not in the default one: green, and no card looked at. Count what was compared | M13 |
 | What | Result | Where |
 |---|---|---|
 | in, its line missed: the current of a source between two nodes paired with its node in the pivot sequence | an ammeter in every drain, over the deck without: 2.27 to 1.14 beside a controlled source, 1.18 to 1.17 and 1.09 to 1.08 without one, where 1.05 was asked; ngspice 47 pays 1.18 and the same 5.6% of iterations | SO13, lin-paired-sources |

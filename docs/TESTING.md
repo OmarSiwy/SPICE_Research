@@ -238,3 +238,34 @@ and P4 (item 7) are built, their checks closed and turned into suites
 - The style gate exits 0.
 - The known-gap runner's open names equal the table's, and this file's
   block equals the table rendered.
+
+## Holding a device model against ngspice
+
+A model that is wrong but agrees with itself passes every test of its own slopes, so its values are held against a second program.
+Reading the C beside the file finds what one looks for; random cards find the rest. In this order:
+
+1. **Build with every model**, `-Dmodels=all`. A suite skips a model that is not in the build, and the default build holds few.
+2. **Defaults**: `research/models/defaults.py <ngspice's src/spicelib/devices> <model>` lists what a card leaves out and the two sides fill in otherwise.
+3. **Random cards**: `research/models/transistor_cards.py` (`diode_cards.py` for a diode), 400 first. Each is one device at some 30 biases,
+   both directions and the bulk a little forward, at rest and at 1 MHz.
+4. **`smallest=<n>`** strikes each wrong card down to what it is wrong by, and counts the cards that end alike. It took minutes from "207 of
+   400 bipolars off" to "`area` alone". Take a cause out with `without=`, or mend it, and run again: the next one was hidden behind it.
+5. **`from=<file>`** starts from a kit's own cards and moves a third of their values, each with its length and width versions: a kit's all but cancel, and a base moved alone is another transistor. A free draw seldom gives together what every kit card gives:
+   BSIM4's ionised current left the wrong end in reverse on nearly every card of two kits, and showed on 2 of 1,908 free ones.
+6. **Before you call it a fault**, take the card's series resistances out, and solve the one device alone, tighter. ngspice stops short on its own
+   tolerance where hundreds of devices stand in one deck; at 1 MHz it uses partials of its own, which a series resistance mixes into the rest.
+   One device's answer can hang on its neighbours: two equal SOI transistors differ in ngspice. Where its small signal is not the slope of its charges, `charges` asks a ramp in time too.
+   Never hold two programs against each other at exactly 0 V between two terminals that may change places or sides: BSIM4's capacitances jump there, and rounding decides the side.
+   Stay 1 to 2 mV off. Three differences of 9 to 17% stood on such points and none was a fault.
+7. **Which ngspice**: release 47, and its head where upstream has mended a fault of its own (docs/DECISIONS.md M13). A find that is gone against the head is 47's.
+8. **Pin it**: a card in `tests/fixtures/ngspice_defaults.py`, red with the old file, green with the new. Say how many cards were compared, not only how many were off.
+
+Before a survey is believed, ask three things of it.
+
+- *Did it look both ways?* A quarter of the biases reversed, and only the driven terminals compared, called BSIM4's ionised current right while it left the wrong end.
+- *Would it see a model that is wrong and agrees with itself?* Slopes against differences do not; only another program's values do.
+- *How small a current can it see?* Take the floor from the same bias, never from the whole card: one gate a volt forward hid the leakage of every other bias, and a floor of ten times gmin hid a diode's gmin counted M times.
+  State the floor in amperes beside the number of cards.
+
+And one of the program: is it the one you mean? A model mended yesterday shows as a fault in a program of the day before.
+

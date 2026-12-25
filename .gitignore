@@ -5,4 +5,4 @@ zig-pkg
 __pycache__/
 *.whl
 bsim4*.out
-b3v3*check.log
+b[34]*check.log
