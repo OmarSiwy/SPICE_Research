@@ -32,7 +32,7 @@ def reversed_at(supply):
     return [tuple(round(part * supply, 6) for part in (-below, gate - below, -below)) for below in (0.5, 1.0) for gate in (0.4, 0.6, 1.0)]
 
 
-FORWARD = [(0.0, 0.0, 0.5), (0.0, 0.0, 0.7), (-0.6, -0.6, 0.0)]  # the body over the drain
+BODY_FORWARD = [(0.0, 0.0, 0.5), (0.0, 0.0, 0.7), (-0.6, -0.6, 0.0)]  # the body over the drain
 BIPOLAR = list(itertools.product((0.1, 0.6, 3.0), (0.3, 0.6, 0.75, 0.85)))
 DIODE = [(volts, 0.0) for volts in (-6.05, -5.95, -3.0, -0.5, -0.09, -0.06, 0.2, 0.4, 0.55, 0.7)]
 JUNCTIONS = "cj=3e-4 cjsw=2e-10 pb=0.8"
@@ -84,11 +84,12 @@ CARDS = {
     # BSIM3's charges by each of its four models, by each version ngspice keeps code of its own for, with bins, overlaps and junctions.
     "bsim3_sheet": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.2.4 capmod=0 xpart=1 tox=9e-9 cgso=2e-10 cgdo=3e-10 cgbo=1e-10 cj=1e-3 cjsw=3e-10 pb=0.8", "w=1e-5 l=1e-6 ad=1e-11 as=2e-11 pd=2.2e-5 ps=2.4e-5", SHORT, ""),
     "bsim3_bins": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.2.2 capmod=2 xpart=0.5 binunit=2 tox=5.8e-9 nch=2.4e17 k1=0.33 k2=0.04 lk1=9e-8 wk1=3e-8 pk1=-2.4e-14 lk2=-3.2e-8 la0=6.4e-7 a0=-1 lags=1.1e-6 ags=-4 lkt1=-1.7e-8 tnom=45 cgsl=1e-10 cgdl=2e-10 tcj=1e-3 tpb=1e-3", "w=5e-6 l=2.5e-7 ad=3e-12 as=3e-12 pd=1.1e-5 ps=3e-6", SHORT, ""),
-    "bsim3_first": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.1 tox=7e-9 capmod=1 dlc=2e-8 clc=3e-7 js=1e-3", "w=1e-5 l=5e-7 ad=1e-11 as=1e-11 pd=2.2e-5 ps=2.2e-5", [bias for bias in SHORT if bias[1] > 1], ""),  # below it 47 has gmin twice at the bulk
+    "bsim3_first": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.1 tox=7e-9 capmod=1 dlc=2e-8 clc=3e-7 js=1e3", "w=1e-5 l=5e-7 ad=1e-11 as=1e-11 pd=2.2e-5 ps=2.2e-5", [bias for bias in SHORT if bias[1] > 1], ""),  # 47 has gmin twice at the bulk, whose junctions leak 1e4 times that
     "bsim3_layer": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.3.0 capmod=3 xpart=0 tox=4e-9 nch=4e17 ngate=1e20", "w=1e-5 l=5e-7 ad=1e-11 as=1e-11 pd=2.2e-5 ps=2.2e-5", SHORT, ""),
     # The charge layer's thickness is an exponential here that its smoothing holds: the slope is that times 1 - 1.
     "bsim3_strong_gate": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.3.0 capmod=3 tox=2e-9 nch=2e16", "w=5e-6 l=5e-6", [(0.1, 5.0, -1.5), (0.1, 6.0, -1.5), (1.0, 6.0, -1.5)], ""),
     # SkyWater's latch transistor, of its memory cell.
+    # At rest alone: at CAPMOD 3 ngspice's small signal is up to 1% off the slope of its own charges, whose ramp in time is ours to five digits (docs/DECISIONS.md M18).
     "sky130_latch": ("bsim3", "m", ("nmos", "pmos"), "sky130_memory_tt.sp", "w=2.1e-7 l=1.5e-7 ad=5e-14 as=5e-14 pd=9e-7 ps=9e-7", reversed_at(1.8), ""),
     "b3soifd_checked": ("b3soifd", "m", ("nmos", "pmos"), "level=55 paramchk=1 a1=0.02 a2=1.118", "w=1e-5 l=1e-6", [(first, second) for first, second, _ in SHORT[::2]], ""),
     # What ngspice sets by the polarity, on cards that say nothing.
@@ -148,7 +149,7 @@ CARDS = {
     "bsim4_ends_no_pitch_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=16.88 rgeomod=7 dmcgt=3.59e-8", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_tunnel_ends_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 dlcig=2e-9 toxe=1e-9", "w=1e-6 l=1e-7", SHORT, ""),
     # A transistor that shares its source with its neighbour, as extracted ones do: the area is counted once.
-    "bsim4_source_shared_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2", "w=1e-6 l=1e-7 ad=1e-13 pd=1.2e-6 as=0 ps=0", FORWARD, ""),
+    "bsim4_source_shared_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2", "w=1e-6 l=1e-7 ad=1e-13 pd=1.2e-6 as=0 ps=0", BODY_FORWARD, ""),
     # Six volts over 1.5 nm: the thickness of the charge layer before its smoothing is e^30 of what it is after.
     "bsim4_strong_gate_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 toxe=1.8e-9 toxp=1.5e-9", "w=5e-6 l=5e-6", [(0.1, 5.0, -1.5), (0.1, 6.0, -1.5), (1.0, 6.0, -1.5)], ""),
     "bsim4_vbx_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 vbx=-1.9", "w=1e-6 l=1e-7", SHORT, ""),
@@ -242,7 +243,7 @@ def main():
             parameters = [pair for pair in parameters if pair[0] != "m" or kind != "diode"]
             out += ["        .{", *several, f'            .name = "{name}_{type_.replace(" ", "_")}",', f'            .model = "{kind}",', f"            .on_bench = {str(on_bench).lower()},", f"            .polarity = {polarity},",
                     "            .parameters = .{", *[f'                .{{ .name = "{key}", .value = {value!r} }},' for key, value in parameters], "            },", "            .points = .{"]
-            for bias, rest, by_second, by_first in run(sys.argv[2 if judge == "head" else 1], letter, model, line, biases, polarity, kind != "mos6" and name not in ("bsim1_reversed", "bsim2_reversed")):  # ngspice's level 6 has no AC
+            for bias, rest, by_second, by_first in run(sys.argv[2 if judge == "head" else 1], letter, model, line, biases, polarity, kind != "mos6" and name not in ("bsim1_reversed", "bsim2_reversed", "sky130_latch")):  # ngspice's level 6 has no AC
                 volts = [polarity * bias[0], polarity * bias[1], 0.0, polarity * bias[2] if len(bias) > 2 else 0.0][: len(rest)]
                 out.append(f"                .{{ .volts = .{{ {short(volts)} }}, .rest = .{{ {short(rest)} }}, .by_second = .{{ {short(by_second)} }}, .by_first = .{{ {short(by_first)} }} }},")
             out += ["            },", "        },"]
