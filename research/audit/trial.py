@@ -7,7 +7,8 @@
 The seventeen were drawn, not chosen: the register shuffled with seed 47, per subsystem the first of each kind (held by a check, by none) that a small edit can
 take out; the card's is the trap that its owner named. Passed over, as no small edit removes them: replay's estimates without branches, copies in short groups,
 the DC graph from two probes, rung terms by lists, crossings on dense output, half the harmonics, sensitivity points as lanes, measuring passes for a card, one
-file replacement, the fold by leaves.
+file replacement, the fold by leaves; the step bound on each device's charges, which is a rule of accuracy; planes sized once; and the four-byte term and the narrow
+rows of the pull's tables, whose own assertions refuse to compile any other size.
 A removal keeps the answers right; what it costs is the ledger's to say. `trial.tsv` holds what it said.
 """
 import os
@@ -21,7 +22,7 @@ OUT = [
     if (models.productionOf(kindOf(batch))) |index| if (vera_map.hasKernels(index) and
         (std.mem.startsWith(u8, name, "bsim4va") or std.mem.startsWith(u8, name, "psp103") or std.mem.startsWith(u8, name, "bsimcmg"))) return true;
 """, ""),
-    ("Cell and sign in four bytes", True, "src/device/staging.zig", "pub const Term = packed struct(u32) {", "pub const Term = packed struct(u64) {\n    unused: u32 = 0,"),
+    ("A width for each model", True, "src/device/assembly/stage.zig", "    pub fn widthOf(layout: Layout, index: usize, call: exec.Width) exec.Width {\n", "    pub fn widthOf(layout: Layout, index: usize, call: exec.Width) exec.Width {\n        if (index < layout.offsets.len) return call;\n"),
     ("No plane for blocks nobody reads", False, "src/run/topology.zig", "        if (system.replayed == null and !layout.closed) layout.dropBlocks();\n", ""),
     ("Equal columns merged before cutting", False, "src/solver/linear/sparse_lu/nested_dissection/root.zig", "@as(u64, groups) * 100 < @as(u64, size) * 85", "groups > size"),
     ("Mesh factor in single precision", True, "src/plan/place.zig", ".{ .value = .single, .class = .tolerance, .reason = .condition_guard }", ".{ .value = .double, .reason = .condition_guard }"),

@@ -152,7 +152,7 @@ def counts(old, new, asked):
         if not a or not b:
             continue
         said = [f"{key} {a['counts'].get(key)} to {b['counts'].get(key)}" for key in sorted({*a["counts"], *b["counts"]}) if a["counts"].get(key) != b["counts"].get(key)]
-        more, room = b["instructions"] / max(a["instructions"], 1) - 1, b["memory"] / max(a["memory"], SMALL) - 1
+        more, room = b["instructions"] / max(a["instructions"], 1) - 1, max(b["memory"], SMALL) / max(a["memory"], SMALL) - 1
         said += [f"answers {a['answers']} to {b['answers']}"] * (a["answers"] != b["answers"])
         if not line["held"]:
             said += [f"memory {a['memory']:.0f} to {b['memory']:.0f} MB"] * (abs(room) > ROOM) + ["ask the clock"] * (abs(more) > (CARD if line["card"] else MORE))
@@ -165,7 +165,7 @@ def counts(old, new, asked):
     return red > 0
 
 
-def clock(old, new, asked, turns=7):
+def clock(old, new, asked, turns=9):
     """The least of a process's repeats, in turns with a fresh copy of each program (one file keeps its pages, and unlucky ones cost up to 1.39 times)."""
     rows, red, cores = carried(), 0, os.environ.get("CPUS", "4-7")
     for line in lines(asked):
