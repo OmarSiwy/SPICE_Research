@@ -9,7 +9,7 @@ four        logic_10k    138 ms, held      1.026         4.96     4.95
 
 Why: `held/taken.zig` takes a current out where its row reads its own two nodes and it enters their rows alone. E's row reads a third node, F's current enters a third row. One of them refuses the held factor for the whole circuit (HF13, request 72).
 
-The lines, written before the code (10:00). The source leaves the held matrix exactly, as an ideal source does today, but with weights: the gone node's column goes to its partner and, times the gain, to what the source reads; the gone
+The lines, written before the code (09:56). The source leaves the held matrix exactly, as an ideal source does today, but with weights: the gone node's column goes to its partner and, times the gain, to what the source reads; the gone
 node's row goes to its partner and, times the gain, to the rows its current enters. The held factor is made of resistors and capacitors alone and does not see either; the directions repair it, as they do a transistor's gm.
 Expected: the held factor kept on all four; one direction or two more a solve, 1.00 to 1.04 of the deck without the source; c6's coupled coils (each behind a wire, a source of (M/L) i beside it) come out by the same rule, without an inverse.
 Kill lines: over 1.05 of the deck without the source on any of the four, one worker or four, ALONE, the deck over itself within 0.005 of one; over 150 lines in `src/` without tests; a byte moved on any deck that has no such source;

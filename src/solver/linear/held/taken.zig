@@ -14,9 +14,16 @@
 //! exact, so the held factor and the matrix it steers the solve of are made
 //! the same way, and nothing the held solver does knows of a current. A
 //! current is as good as the volts it is read from; Newton's own test of it stands.
-//! Refused, by the current's number: one whose row reads another current or
-//! a third node (coupled coils, controlled sources), and a loop of sources.
-//! Cites: docs/DECISIONS.md HF13; Ho, Ruehli and Brennan (1975), whose
+//!
+//! A source whose row reads third nodes (a voltage by a voltage), or whose current
+//! enters third nodes' rows (a current by a current), goes the same way with weights:
+//! `v_b` is `v_a` and a gain times what is read, and the row of the node that
+//! leaves goes to the third rows too, times the gain, for `i` is what that row leaves
+//! over. The held factor sees neither: its matrix stays one of branches, and the
+//! directions repair the coupling as they do a transistor's.
+//! Refused, by the current's number: one whose row reads another current, a coil that
+//! has third nodes, and a loop of sources, by their ends or by what they read.
+//! Cites: docs/DECISIONS.md HF13 and HF17; Ho, Ruehli and Brennan (1975), whose
 //! modified nodal analysis has these currents.
 //!
 //! Contents:
@@ -25,7 +32,7 @@
 //!     - `pub fn init(gpa: Allocator, matrix: Pattern, numbers: ?[]const u32, voltage: []const bool, ideal_end: u32) Allocator.Error!Found`
 //!     - `pub fn deinit(taken: *Taken) void`
 //!     - `pub fn order(taken: *const Taken, gpa: Allocator, unknown_of: []const u32) Allocator.Error![]u32`
-//!     - `pub fn enter(taken: *const Taken, plane: []const f64, lanes: usize, out: []f64) void`
+//!     - `pub fn enter(taken: *const Taken, plane: []const f64, lanes: usize, coupled: bool, weights: []f64, out: []f64) void`
 //! - `pub const Passive = struct`: a matrix without the devices' state, of the nodes that stay.
 //!     - `pub fn of(passive: *const Passive) system.Passive`
 //! - `pub const Space = struct`: one batch's matrix and vectors.
@@ -70,6 +77,11 @@ pub const Taken = struct {
     row_starts: []const u32,
     row_slots: []const u32,
     row_columns: []const u32,
+    /// What the sources read or feed beside their ends, source by source; and what the nodes they take come to.
+    thirds: []const Third,
+    terms: []const Term,
+    products: []const Product,
+    scaled: []const Scaled,
 
     /// Sorts the currents of `matrix`, whose unknown `k` is `numbers[k]` of
     /// the whole system (or `k`), a node where `voltage` says so, by the whole
@@ -89,6 +101,10 @@ pub const Taken = struct {
             try branches.append(gpa, .{ .current = @intCast(unknown), .number = numberOf(numbers, unknown) });
         }
         if (branches.items.len == 0) return .nothing;
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        errdefer arena.deinit();
+        const memory = arena.allocator();
+        var thirds: std.ArrayList(Third) = .empty;
         for (0..n) |column| for (matrix.column_starts[column]..matrix.column_starts[column + 1]) |slot| {
             const row = matrix.row_of[slot].index();
             const reads = branch_of[row] != none;
@@ -99,22 +115,34 @@ pub const Taken = struct {
                 continue;
             }
             const other: u32 = @intCast(if (reads) column else row);
+            // An end is held by the current and holds it.
+            const is_end = holds(matrix, column, row);
+            if (branch_of[other] == none and !is_end) {
+                try thirds.append(memory, .{ .branch = if (reads) branch_of[row] else branch_of[column], .node = other, .slot = @intCast(slot), .reads = reads });
+                continue;
+            }
             const end = if (branch_of[other] == none) branch.end(other) else null;
             const slots = if (reads) &branch.across else &branch.into;
-            slots[end orelse return .{ .refused = branch.number }] = @intCast(slot);
+            slots[
+                end orelse {
+                    arena.deinit();
+                    return .{ .refused = branch.number };
+                }
+            ] = @intCast(slot);
         };
+        std.mem.sort(Third, thirds.items, {}, Third.before);
+        for (thirds.items, 0..) |third, k| {
+            const own = &branches.items[third.branch].thirds;
+            if (own[1] == 0) own[0] = @intCast(k);
+            own[1] = @intCast(k + 1);
+        }
 
-        var arena: std.heap.ArenaAllocator = .init(gpa);
-        errdefer arena.deinit();
-        const memory = arena.allocator();
         var coils: std.ArrayList(Coil) = .empty;
         var sources: std.ArrayList(Source) = .empty;
         const refused = for (branches.items) |branch| {
-            var known = branch.nodes[0] != none and (branch.diagonal != none or branch.number < ideal_end);
-            for (branch.nodes, branch.across, branch.into) |node, across, into| known = known and (node == none) == (across == none) and (node == none) == (into == none);
-            if (!known) break branch.number;
+            if (branch.nodes[0] == none or (if (branch.diagonal != none) branch.thirds[1] > 0 else branch.number >= ideal_end)) break branch.number;
             if (branch.diagonal != none) try coils.append(memory, .{ .branch = branch }) else try sources.append(memory, .{ .branch = branch });
-        } else try hang(gpa, sources.items, n);
+        } else try hang(gpa, sources.items, thirds.items, n);
         if (refused orelse if (branches.items.len + sources.items.len == n) branches.items[0].number else null) |number| {
             arena.deinit();
             return .{ .refused = number };
@@ -124,7 +152,12 @@ pub const Taken = struct {
         const at = try memory.alloc(u32, n);
         @memset(at, 0);
         for (branches.items) |branch| at[branch.current] = none;
-        for (sources.items) |*source| at[source.node()] = none;
+        const source_of = branch_of;
+        @memset(source_of, none);
+        for (sources.items, 0..) |*source, k| {
+            at[source.node()] = none;
+            source_of[source.node()] = @intCast(k);
+        }
         const unknowns = try memory.alloc(u32, n - branches.items.len - sources.items.len);
         var count: u32 = 0;
         for (at, 0..) |*own, unknown| if (own.* != none) {
@@ -133,9 +166,10 @@ pub const Taken = struct {
             count += 1;
         };
         assert(count == unknowns.len);
-        for (sources.items) |*source| at[source.node()] = stayOf(at, source.branch.nodes[1 - source.gone]);
+        var expansion: Expansion = .{ .memory = memory, .at = at, .source_of = source_of, .sources = sources.items };
+        for (sources.items) |*source| try expansion.of(source, thirds.items);
 
-        // Every slot goes to the entry of its two ends; a coil brings four more.
+        // Every slot goes to the entry of its two ends; a coil brings four more. One whose end is a weighted sum goes to each of its terms.
         const slot_count: usize = matrix.slotCount();
         const ends = try gpa.alloc(UnknownId, 2 * (slot_count + 4 * coils.items.len));
         defer gpa.free(ends);
@@ -144,12 +178,14 @@ pub const Taken = struct {
         for (0..n) |column| for (matrix.column_starts[column]..matrix.column_starts[column + 1]) |slot| {
             rows[slot] = idOf(at[matrix.row_of[slot].index()]);
             columns[slot] = idOf(at[column]);
+            try expansion.feed(@intCast(slot), matrix.row_of[slot].index(), @intCast(column));
         };
         for (coils.items, 0..) |*coil, k| for (0..4) |place| {
             rows[slot_count + 4 * k + place] = idOf(stayOf(at, coil.branch.nodes[place / 2]));
             columns[slot_count + 4 * k + place] = idOf(stayOf(at, coil.branch.nodes[place % 2]));
+            try expansion.feed(@intCast(slot_count + 4 * k + place), coil.branch.nodes[place / 2], coil.branch.nodes[place % 2]);
         };
-        const located = try core.pattern.locate(memory, gpa, count, .{ .{ .rows = rows, .columns = columns }, .{ .rows = &.{}, .columns = &.{} } });
+        const located = try core.pattern.locate(memory, gpa, count, .{ .{ .rows = rows, .columns = columns }, .{ .rows = expansion.rows.items, .columns = expansion.columns.items } });
         defer gpa.free(located.slots);
         for (coils.items, 0..) |*coil, k| for (0..4) |place| {
             coil.entries[place / 2][place % 2] = located.slots[slot_count + 4 * k + place];
@@ -167,11 +203,9 @@ pub const Taken = struct {
             try unfed.append(memory, @intCast(entry));
         };
 
+        for (expansion.scaled.items, located.slots[ends.len / 2 ..]) |*scaled, entry| scaled.entry = entry;
+
         // The rows of the nodes that leave, from which their sources' currents are read.
-        const source_of = branch_of;
-        @memset(source_of, none);
-        for (sources.items, 0..) |*source, k| source_of[source.node()] = @intCast(k);
-        for (sources.items) |*source| source.on = stayOf(source_of, source.branch.nodes[1 - source.gone]);
         const row_starts = try memory.alloc(u32, sources.items.len + 1);
         @memset(row_starts, 0);
         var row_slots: std.MultiArrayList(struct { source: u32, slot: u32, column: u32 }) = .empty;
@@ -206,6 +240,10 @@ pub const Taken = struct {
             .row_starts = row_starts,
             .row_slots = lists[0..row_slots.len],
             .row_columns = lists[row_slots.len..],
+            .thirds = thirds.items,
+            .terms = expansion.terms.items,
+            .products = expansion.products.items,
+            .scaled = expansion.scaled.items,
         } };
     }
 
@@ -239,9 +277,11 @@ pub const Taken = struct {
     }
 
     /// The values of the nodes that stay into `out`, of `plane`'s on the
-    /// matrix's pattern, `lanes` adjacent ones an entry in both.
-    pub fn enter(taken: *const Taken, plane: []const f64, lanes: usize, out: []f64) void {
+    /// matrix's pattern, `lanes` adjacent ones an entry in both, and the weights of
+    /// the terms; without what couples third nodes where it is not `coupled`.
+    pub fn enter(taken: *const Taken, plane: []const f64, lanes: usize, coupled: bool, weights: []f64, out: []f64) void {
         assert(plane.len == taken.matrix.slotCount() * lanes);
+        assert(weights.len == taken.products.len * lanes);
         assert(out.len == taken.from.len * lanes);
         // Scalar: the slots are loads by index, which no target here gathers faster.
         for (taken.from, 0..) |slot, entry| for (0..lanes) |lane| {
@@ -251,11 +291,21 @@ pub const Taken = struct {
         for (taken.more) |feed| for (0..lanes) |lane| {
             out[laneIndex(feed.entry, lane, lanes)] += plane[laneIndex(feed.slot, lane, lanes)];
         };
-        for (taken.coils) |*coil| for (0..lanes) |lane| {
-            const ohms = plane[laneIndex(coil.branch.diagonal, lane, lanes)];
-            for (coil.entries, coil.branch.into) |row, into| for (row, coil.branch.across) |entry, across| {
-                if (entry != none) out[laneIndex(entry, lane, lanes)] -= plane[laneIndex(into, lane, lanes)] * plane[laneIndex(across, lane, lanes)] / ohms;
+        for (taken.coils) |*coil| for (0..lanes) |lane| for (coil.entries, 0..) |row, into| for (row, 0..) |entry, across| {
+            if (entry != none) out[laneIndex(entry, lane, lanes)] -= coil.siemens(plane, lane, lanes, into, across);
+        };
+        for (taken.products, 0..) |*product, k| for (0..lanes) |lane| {
+            const times = if (product.times == none) 1 else weights[laneIndex(product.times, lane, lanes)];
+            weights[laneIndex(k, lane, lanes)] = if (product.third and !coupled) 0 else -times * plane[laneIndex(product.over, lane, lanes)] / plane[laneIndex(product.under, lane, lanes)];
+        };
+        const slot_count = taken.matrix.slotCount();
+        for (taken.scaled) |*scaled| for (0..lanes) |lane| {
+            const place = scaled.slot -% slot_count;
+            var value = if (scaled.slot < slot_count) plane[laneIndex(scaled.slot, lane, lanes)] else -taken.coils[place / 4].siemens(plane, lane, lanes, place % 4 / 2, place % 2);
+            for (scaled.weights) |weight| if (weight != none) {
+                value *= weights[laneIndex(weight, lane, lanes)];
             };
+            out[laneIndex(scaled.entry, lane, lanes)] += value;
         };
     }
 };
@@ -276,10 +326,11 @@ pub const Passive = struct {
 
     fn fill(context: *const anyopaque, gpa: Allocator, pool: *exec.Pool, lane: usize, weight: f64, out: []f64) Allocator.Error!void {
         const passive: *const Passive = @ptrCast(@alignCast(context));
-        const plane = try gpa.alloc(f64, passive.taken.matrix.slotCount());
-        defer gpa.free(plane);
+        const values = try gpa.alloc(f64, passive.taken.matrix.slotCount() + passive.taken.products.len);
+        defer gpa.free(values);
+        const plane = values[0..passive.taken.matrix.slotCount()];
         try passive.inner.fill(passive.inner.context, gpa, pool, lane, weight, plane);
-        passive.taken.enter(plane, 1, out);
+        passive.taken.enter(plane, 1, false, values[plane.len..], out);
     }
 };
 
@@ -294,14 +345,16 @@ pub const Space = struct {
     side: []f64,
     offsets: []f64,
     aside: []f64,
+    /// The weights of the terms, as the last `enter` had them.
+    weights: []f64,
     passive: Passive = undefined,
 
     /// The vectors of `lanes` lanes on `taken`, which it borrows. Caller owns it and must `deinit` it with `gpa`.
     pub fn init(gpa: Allocator, taken: *const Taken, lanes: usize) Allocator.Error!Space {
-        const sizes = [_]usize{ taken.from.len * lanes, taken.unknowns.len * lanes, taken.sources.len * lanes, taken.at.len };
-        const memory = try gpa.alloc(f64, sizes[0] + sizes[1] + sizes[2] + sizes[3]);
+        const sizes = [_]usize{ taken.from.len * lanes, taken.unknowns.len * lanes, taken.sources.len * lanes, taken.at.len, taken.products.len * lanes };
+        const memory = try gpa.alloc(f64, sizes[0] + sizes[1] + sizes[2] + sizes[3] + sizes[4]);
         const after = memory[sizes[0]..];
-        return .{ .taken = taken, .lanes = lanes, .memory = memory, .plane = memory[0..sizes[0]], .side = after[0..sizes[1]], .offsets = after[sizes[1]..][0..sizes[2]], .aside = after[sizes[1] + sizes[2] ..] };
+        return .{ .taken = taken, .lanes = lanes, .memory = memory, .plane = memory[0..sizes[0]], .side = after[0..sizes[1]], .offsets = after[sizes[1]..][0..sizes[2]], .aside = after[sizes[1] + sizes[2] ..][0..sizes[3]], .weights = after[sizes[1] + sizes[2] + sizes[3] ..] };
     }
 
     /// Frees the vectors.
@@ -315,7 +368,7 @@ pub const Space = struct {
         var own = values;
         own.jacobian = space.plane;
         own.unknowns = space.taken.unknowns;
-        space.taken.enter(values.jacobian, space.lanes, space.plane);
+        space.taken.enter(values.jacobian, space.lanes, true, space.weights, space.plane);
         if (values.passive) |inner| {
             space.passive = .{ .taken = space.taken, .inner = inner };
             own.passive = space.passive.of();
@@ -335,7 +388,11 @@ pub const Space = struct {
             for (taken.sources, 0..) |*source, k| {
                 const branch = &source.branch;
                 const base = if (source.on == none) 0 else space.offsets[laneIndex(source.on, lane, lanes)];
-                space.offsets[laneIndex(k, lane, lanes)] = base + rhs[laneIndex(branch.current, lane, lanes)] / plane[laneIndex(branch.across[source.gone], lane, lanes)];
+                var known = rhs[laneIndex(branch.current, lane, lanes)];
+                for (taken.thirds[branch.thirds[0]..branch.thirds[1]]) |third| if (third.reads and third.on != none) {
+                    known -= plane[laneIndex(third.slot, lane, lanes)] * space.offsets[laneIndex(third.on, lane, lanes)];
+                };
+                space.offsets[laneIndex(k, lane, lanes)] = base + known / plane[laneIndex(branch.across[source.gone], lane, lanes)];
             }
             for (taken.sources, 0..) |*source, k| {
                 // A source at its value ties its nodes by an exact zero, and the column is not read.
@@ -353,6 +410,9 @@ pub const Space = struct {
             for (taken.at, aside) |own, value| if (own != none) {
                 out[laneIndex(own, lane, lanes)] += value;
             };
+            for (taken.sources) |*source| for (taken.terms[source.rows[0]..source.rows[1]]) |term| {
+                out[laneIndex(term.stay, lane, lanes)] += space.weights[laneIndex(term.weight, lane, lanes)] * aside[source.node()];
+            };
         }
         return out;
     }
@@ -364,7 +424,10 @@ pub const Space = struct {
         const lanes = space.lanes;
         const x = space.aside;
         for (x, taken.at) |*value, own| value.* = if (own == none) 0 else space.side[laneIndex(own, lane, lanes)];
-        for (taken.sources, 0..) |*source, k| x[source.node()] += space.offsets[laneIndex(k, lane, lanes)];
+        for (taken.sources, 0..) |*source, k| {
+            for (taken.terms[source.columns[0]..source.columns[1]]) |term| x[source.node()] += space.weights[laneIndex(term.weight, lane, lanes)] * space.side[laneIndex(term.stay, lane, lanes)];
+            x[source.node()] += space.offsets[laneIndex(k, lane, lanes)];
+        }
         for (taken.coils) |*coil| {
             var volts = rhs[laneIndex(coil.branch.current, lane, lanes)];
             for (coil.branch.nodes, coil.branch.across) |node, across| if (node != none) {
@@ -397,6 +460,8 @@ const Branch = struct {
     nodes: [2]u32 = @splat(none),
     across: [2]u32 = @splat(none),
     into: [2]u32 = @splat(none),
+    /// Where its third nodes stand among all.
+    thirds: [2]u32 = @splat(0),
 
     /// Which of its two ends `node` is, taking a free one; null for a third node.
     fn end(branch: *Branch, node: u32) ?usize {
@@ -409,17 +474,124 @@ const Branch = struct {
 };
 
 /// A branch with a diagonal, and the entries its conductance enters, by the row's end and the column's.
-const Coil = struct { branch: Branch, entries: [2][2]u32 = undefined };
+const Coil = struct {
+    branch: Branch,
+    entries: [2][2]u32 = undefined,
+
+    /// What the volts of its end `across` add to the row of its end `into`, the sign turned.
+    fn siemens(coil: *const Coil, plane: []const f64, lane: usize, lanes: usize, into: usize, across: usize) f64 {
+        return plane[laneIndex(coil.branch.into[into], lane, lanes)] * plane[laneIndex(coil.branch.across[across], lane, lanes)] / plane[laneIndex(coil.branch.diagonal, lane, lanes)];
+    }
+};
 
 /// An ideal source; the node at its end `gone` leaves the matrix for the other's sake,
-/// which itself is gone where source `on` took it.
+/// which itself is gone where source `on` took it. The terms its node's row
+/// and column come to, where one of them has a weight.
 const Source = struct {
     branch: Branch,
     gone: u1 = 0,
     on: u32 = none,
+    weighted: bool = false,
+    rows: [2]u32 = @splat(0),
+    columns: [2]u32 = @splat(0),
 
     fn node(source: *const Source) u32 {
         return source.branch.nodes[source.gone];
+    }
+};
+
+/// A node that branch `branch` reads, or whose row its current enters, and is no end of it; taken by source `on`, if by any.
+const Third = struct {
+    branch: u32,
+    node: u32,
+    slot: u32,
+    reads: bool,
+    on: u32 = none,
+
+    fn before(_: void, a: Third, b: Third) bool {
+        return a.branch < b.branch;
+    }
+};
+
+/// A share of a row or a column that leaves: weight `weight` of node `stay`'s.
+const Term = struct { stay: u32, weight: u32 };
+
+/// A weight: slot `over` over slot `under`, the sign turned, times another weight.
+const Product = struct { over: u32, under: u32, times: u32, third: bool };
+
+/// Slot `slot`, or a coil's place past them, times its row's weight and its column's, added to entry `entry`.
+const Scaled = struct { slot: u32, weights: [2]u32, entry: u32 = none };
+
+/// The rows and columns that come to weighted sums, as they are found.
+const Expansion = struct {
+    memory: Allocator,
+    at: []u32,
+    source_of: []const u32,
+    sources: []const Source,
+    terms: std.ArrayList(Term) = .empty,
+    products: std.ArrayList(Product) = .empty,
+    scaled: std.ArrayList(Scaled) = .empty,
+    rows: std.ArrayList(UnknownId) = .empty,
+    columns: std.ArrayList(UnknownId) = .empty,
+
+    /// Says what the node that `source` takes comes to, those of the sources before it known.
+    fn of(expansion: *Expansion, source: *Source, thirds: []Third) Allocator.Error!void {
+        const branch = &source.branch;
+        const partner = branch.nodes[1 - source.gone];
+        source.on = stayOf(expansion.source_of, partner);
+        const own = thirds[branch.thirds[0]..branch.thirds[1]];
+        for (own) |*third| third.on = expansion.source_of[third.node];
+        source.weighted = own.len > 0 or source.on != none and expansion.sources[source.on].weighted;
+        if (!source.weighted) {
+            expansion.at[source.node()] = stayOf(expansion.at, partner);
+            return;
+        }
+        for ([_]*[2]u32{ &source.rows, &source.columns }, [_][2]u32{ branch.into, branch.across }, [_]bool{ false, true }) |span, slots, reads| {
+            const from: u32 = @intCast(expansion.terms.items.len);
+            const product: Product = .{ .over = slots[1 - source.gone], .under = slots[source.gone], .times = none, .third = false };
+            if (partner != none) try expansion.add(partner, product, reads);
+            for (own) |*third| if (third.reads == reads) try expansion.add(third.node, .{ .over = third.slot, .under = product.under, .times = none, .third = true }, reads);
+            span.* = .{ from, @intCast(expansion.terms.items.len) };
+        }
+    }
+
+    /// `product` of node `node`, which stays or comes to terms of its own.
+    fn add(expansion: *Expansion, node: u32, product: Product, reads: bool) Allocator.Error!void {
+        var single: [1]Term = undefined;
+        const first = expansion.termsOf(node, reads, &single);
+        for (0..first.len) |k| {
+            const term = expansion.termsOf(node, reads, &single)[k];
+            try expansion.terms.append(expansion.memory, .{ .stay = term.stay, .weight = @intCast(expansion.products.items.len) });
+            var own = product;
+            own.times = term.weight;
+            try expansion.products.append(expansion.memory, own);
+        }
+    }
+
+    /// What `node`'s column (`reads`) or row comes to: itself, its terms, or nothing.
+    fn termsOf(expansion: *const Expansion, node: u32, reads: bool, single: *[1]Term) []const Term {
+        const source = expansion.source_of[node];
+        if (source != none and expansion.sources[source].weighted) {
+            const span = if (reads) expansion.sources[source].columns else expansion.sources[source].rows;
+            return expansion.terms.items[span[0]..span[1]];
+        }
+        single[0] = .{ .stay = expansion.at[node], .weight = none };
+        return single[0..@intFromBool(single[0].stay != none)];
+    }
+
+    /// Gives slot `slot`, of row `row` and column `column`, to every pair of their terms, where one of the two has any.
+    fn feed(expansion: *Expansion, slot: u32, row: u32, column: u32) Allocator.Error!void {
+        for ([_]u32{ row, column }) |node| {
+            if (node == none) return;
+            const source = expansion.source_of[node];
+            if (source != none and expansion.sources[source].weighted) break;
+        } else return;
+        var singles: [2][1]Term = undefined;
+        for (expansion.termsOf(row, false, &singles[0])) |a| for (expansion.termsOf(column, true, &singles[1])) |b| {
+            try expansion.scaled.append(expansion.memory, .{ .slot = slot, .weights = .{ a.weight, b.weight } });
+            try expansion.rows.append(expansion.memory, .from(a.stay));
+            try expansion.columns.append(expansion.memory, .from(b.stay));
+        };
     }
 };
 
@@ -433,9 +605,10 @@ const none = std.math.maxInt(u32);
 
 /// Puts `sources` in an order in which each hangs on a node known before it:
 /// the ones with an end that is held, then what hangs on those, then, tree by
-/// tree, the rest on one node each that stays. Returns the number of the current of a source
-/// whose ends are both known, a loop, or null.
-fn hang(gpa: Allocator, sources: []Source, unknown_count: usize) Allocator.Error!?u32 {
+/// tree, the rest on one node each that stays, a third node where the tree has one, and every
+/// source after those that took its third nodes. Returns the number of the current of a source
+/// whose ends are both known, a loop, or that waits for itself, or null.
+fn hang(gpa: Allocator, sources: []Source, thirds: []const Third, unknown_count: usize) Allocator.Error!?u32 {
     // The sources at each node, as lists: a source's next at its first end, then at its second.
     const words = try gpa.alloc(u32, unknown_count + 2 * sources.len);
     defer gpa.free(words);
@@ -455,9 +628,12 @@ fn hang(gpa: Allocator, sources: []Source, unknown_count: usize) Allocator.Error
     var hung: std.ArrayList(Source) = try .initCapacity(gpa, sources.len);
     defer hung.deinit(gpa);
     // Every held end first, then a tree for each node that stays: whatever hangs on what was placed is placed next.
-    for ([_]bool{ true, false }) |on_held| for (sources, 0..) |*root, k| {
-        if (placed[k] or (root.branch.nodes[1] == none) != on_held) continue;
-        if (!on_held) known[root.branch.nodes[0]] = true;
+    for (0..2 * sources.len + thirds.len) |turn| {
+        const on_held = turn < sources.len;
+        const third = if (on_held or turn - sources.len >= thirds.len) none else thirds[turn - sources.len].node;
+        const k = if (third != none) first_at[third] / 2 else if (on_held) turn else turn - @min(turn, sources.len + thirds.len);
+        if (k >= sources.len or placed[k] or (sources[k].branch.nodes[1] == none) != on_held) continue;
+        if (!on_held) known[if (third != none) third else sources[k].branch.nodes[0]] = true;
         var looked = hung.items.len;
         if (hangOne(sources, k, placed, known, &hung)) |loop| return loop;
         while (looked < hung.items.len) : (looked += 1) {
@@ -469,8 +645,32 @@ fn hang(gpa: Allocator, sources: []Source, unknown_count: usize) Allocator.Error
                 }
             }
         }
-    };
-    @memcpy(sources, hung.items);
+    }
+    if (thirds.len == 0) {
+        @memcpy(sources, hung.items);
+        return null;
+    }
+    // Then each after the takers of its partner and of its third nodes.
+    const taker = first_at;
+    @memset(taker, none);
+    for (hung.items, 0..) |*source, k| taker[source.node()] = @intCast(k);
+    @memset(placed, false);
+    var count: usize = 0;
+    while (count < sources.len) {
+        const before = count;
+        for (hung.items, 0..) |*source, k| {
+            if (placed[k]) continue;
+            const partner = stayOf(taker, source.branch.nodes[1 - source.gone]);
+            const waits = for (thirds[source.branch.thirds[0]..source.branch.thirds[1]]) |third| {
+                if (taker[third.node] != none and !placed[taker[third.node]]) break true;
+            } else partner != none and !placed[partner];
+            if (waits) continue;
+            placed[k] = true;
+            sources[count] = source.*;
+            count += 1;
+        }
+        if (count == before) return hung.items[std.mem.findScalar(bool, placed, false).?].branch.number;
+    }
     return null;
 }
 
@@ -487,6 +687,17 @@ fn hangOne(sources: []Source, k: usize, placed: []bool, known: []bool, hung: *st
     known[source.node()] = true;
     hung.appendAssumeCapacity(source);
     return null;
+}
+
+/// Whether the matrix has an entry in row `row` of column `column`.
+fn holds(matrix: Pattern, row: usize, column: usize) bool {
+    const rows: []const u32 = @ptrCast(matrix.row_of[matrix.column_starts[column]..matrix.column_starts[column + 1]]);
+    const at = std.sort.lowerBound(u32, rows, @as(u32, @intCast(row)), struct {
+        fn order(wanted: u32, held: u32) std.math.Order {
+            return std.math.order(wanted, held);
+        }
+    }.order);
+    return at < rows.len and rows[at] == row;
 }
 
 fn numberOf(numbers: ?[]const u32, unknown: usize) u32 {
