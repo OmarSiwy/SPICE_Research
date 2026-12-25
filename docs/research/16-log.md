@@ -9,7 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| in: a register of every optimization in the code, held against it by `check.py` | 519 optimizations: 385 whose loss nothing shows, 139 not on record; read out of all of `src/` before the cleanup to the least code, so that none goes by accident: one leaves only with who, when and a number | `docs/OPTIMIZATIONS.md`, `docs/optimizations.py` |
+| in: a register of every optimization in the code, held against it by `check.py` | 518 optimizations: 384 whose loss nothing shows, 139 not on record; read out of all of `src/` before the cleanup to the least code, so that none goes by accident: one leaves only with who, when and a number | `docs/OPTIMIZATIONS.md`, `docs/optimizations.py` |
 | open: `circuit-spice` reads every deck on one worker | the reader's side by side work, 136 to 43 ms on IBM's grid with four, reaches no user | `tools/spice.zig`, `single` |
 | open: the held solve's crew is priced at 1.4 ns an entry | HF9 measured 0.33 since; how many workers a solve gets hangs on it, no bit does; not timed | `held/root.zig`, `crewSize` |
 | out: the held climb at once where stray nodes make the matrix singular | `digital_pll` arrives in 73 iterations, but `caravel_clocking` in another state, 84 nodes over 0.6 V away and no cell undecided, so nothing would tell a user; instead no rung is climbed that cannot succeed: `dac` 0.52 of the time, `smult20` 0.57, `digital_pll` 0.74, the same bits on 120 points; 0.4 s was asked of `digital_pll` and missed at 1.90; branch `stray-first` | C17 there |

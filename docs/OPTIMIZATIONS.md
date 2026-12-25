@@ -16,7 +16,7 @@ An optimization of two sides is one row. The generator of the kernels is VerA's,
 
 | Subsystem | Optimizations | Nothing shows their loss | Not on record |
 |---|---|---|---|
-| Evaluation | 73 | 50 | 9 |
+| Evaluation | 72 | 49 | 9 |
 | Assembly | 57 | 47 | 12 |
 | Order and factor | 76 | 57 | 22 |
 | Solve | 87 | 65 | 27 |
@@ -29,11 +29,39 @@ An optimization of two sides is one row. The generator of the kernels is VerA's,
 | Card | 24 | 24 | 4 |
 | Reader and command line | 48 | 45 | 33 |
 | Output | 10 | 8 | 10 |
-| **All** | **519** | **385** | **139** |
+| **All** | **518** | **384** | **139** |
 
 ## Nothing shows their loss
 
 These a cleanup could take, and every test, the gate and `hotpath` would stay green. Each needs a check before the cleanup begins. First in each table those that no decision and no idea records.
+
+**The dearest of them by the number on record; checks are worth writing in this order.** (Some numbers are of several rows together; each row says so.)
+
+| Optimization | On record |
+|---|---|
+| Rails' lists amended, not rewritten | ordering 100,000 transistors on one supply 1,206 to 6.8 ms |
+| Worn inverses made again | solves on the card 253 to 12 s, an extracted memory |
+| View never indexed by a number of the run | a held product on the card 406 to 26 us |
+| Tied nodes joined before factoring | `ibmpg6` at rest 43.2 to 4.4 s, 12.7 to 2.8 GB |
+| Steps and runs side by side | 3,201 Monte Carlo runs 6.3 to 0.75 s |
+| Shapes for the Gummel-Poon bipolar | an evaluation 365 to 49 ns, `ecl_chain_1k` 0.33 of its time |
+| A transient holds the unknowns it is asked for | 10.38 to 1.45 GB on IBM's transient grid |
+| Every row's charge in one pull | 27 to 4 us a step on `logic_10k` |
+| Frequencies on one pivot order | 101 frequencies 73.5 to 12.0 ms |
+| Cut found on a coarsened graph | 5.7 times minimum degree's pairs to 1.1 to 1.3 |
+| Groups without a shared lane skipped | a solve 3.4 to 3.9 times |
+| Steps walked in order, not by level | 2.3 to 0.7 ms a solve, a ring of 73,000 unknowns |
+| Text in pieces of 256 KB | `ibmpg6` read 136 to 43 ms on four cores |
+| Tiles on up to four workers | a refactor of `logic_10k` 5,268 to 1,872 us |
+| Sweeps by levels in slices | 2.4 to 2.8 times |
+| Every card of a kernel in one launch | a round on the card 2.7 to 1.0 ms |
+| Lone lane's test in vectors | `converge` 0.39 of its time on `logic_10k` |
+| Assembly in one team run | `assemble` 0.40 and 0.52 of its time |
+| Bound without divisions | 139 to 58 us a pass on `logic_10k` |
+| AC segments that fit cache | `grid_ac_1k` 0.47 of its time |
+| Currents and charges from one pass | 1.64 to 1.96 times |
+| Shapes for MOS1 and MOS3 | `jge` 0.52 of its time |
+| Evaluation as one run cut by cost | four workers, 0.46 to 0.56 of the time |
 
 ### Evaluation
 
@@ -74,7 +102,6 @@ These a cleanup could take, and every test, the gate and `hotpath` would stay gr
 | Moved lanes told by the chunk that limited (SC9) | Right after limiting a chunk its points are compared with the iterates, eight at a time, while both lie in the cache, instead of a walk over all transistors afterwards. | `src/kernel/moved.zig`: mark, markOne, width, Flags; `src/kernel/library.zig`: chunk; `src/device/assembly/root.zig`: limitedLanes, walkedLanes; `src/device/assembly/stage.zig`: moved_lanes, moved_known | `tran_chain_10k` 0.976 on one thread, 0.939 on two; `logic_1k` 1.001 (25 pairs, the machine alone) [DECISIONS SC9] | A checked build walks as well and asserts that both agree, so the walk must stay for bypass and for parts of a batch. The lane's remainder is taken only for a moved element (step-cost README). `Window` has a second copy of the test in vera/window.zig moved. | nothing |
 | One library call a chunk (ML1,ML2,D-ML1) | The core calls a model once for a range of elements, never once an element, through one table of C entries. | `src/vera/abi.zig`: Chunk, Evaluations, externs, symbol; `src/kernel/library.zig`: Call, Run, chunk; `src/vera/evaluate.zig`: linearize | the four operating-point cases 18 to 27% under the call a point (909 for 1,144 ns on the small chain) [DECISIONS ML5] | - | nothing |
 | Only the reference entries the model has (VK13,reference-entries) | Two masks a plane say which entries of the reference's row and column can be other than zero, and only those are stored and factored. | `src/vera/abi.zig`: Coupling, conductive, capacitive; `src/vera/kernel.zig`: coupled, enter; `src/device/assembly/staged.zig`: placesOf | `mcnc_opampal` 0.78, `ecl_chain_1k` 0.79, `mcnc_latch` 0.82, `logic_1k_resistive` 0.97 (one core, pairs, 24 December 2026) [DECISIONS VK13] | Reference terminal left out of the kernel. With every entry restored the kernel suite stays green, for the extra ones are zero. kept_shape.zig asks for all four places of a partial and refuses a plain transistor without them. | nothing |
-| All cards of a kernel in one launch (TW12) | The tables of all cards of a kernel lie behind each other and an instance names its own, so one launch fills the card. | `src/vera/abi.zig`: card, tables; `src/vera/window.zig`: run | 2.7 to 1.0 ms a round for 11 launches (RTX 3070, 23 December 2026) [research/campaign/card/core/README.md, section 5] | src/window/card/tables.zig. TW12 says only `one launch a kernel`; the number and the reason stand in the campaign's report. | nothing |
 | Groups of 128 threads for a transistor (card-group) | The transistor's launch has groups of 128 threads, so that two fit a processor of the card where one of 256 did. | `src/vera/abi.zig`: window_group | 1.00 ms a round at 256 threads, 0.89 at 128, 0.88 at 64 (RTX 3070) [ideas card-group] | - | nothing |
 | Outputs written sixteen elements at a time (bott-2) | The general model's outputs are buffered for 16 elements and then written column by column, since 142 columns written one number at a time cost a third of the evaluation. | `src/vera/evaluate.zig`: block, evaluate | 1,241 to 872 ns an element (in core) [ideas bott-2] | Serves models and cards without a kernel only. Eight was 4% slower and 32 3 to 16% on BSIM4 (comment at `block`). | nothing |
 | Currents and charges from one pass (r4-evalQ) | One call of the model gives currents, charges and their slopes, instead of one call for each. | `src/vera/evaluate.zig`: evaluate; `src/device/contract.zig`: evalQ, EvalQ; `src/kernel/evaluate.zig`: body, evalQ | 1.64 to 1.96 times (measured in round 4) [ideas r4-evalQ] | - | nothing |
@@ -414,7 +441,7 @@ These a cleanup could take, and every test, the gate and `hotpath` would stay gr
 | Worn inverses made again (card-renew,TW12) | When a solve takes over 25 applications and more than the mean since the inverses were made, their making counted as 200 applications, they are made again at the last published point. | `src/window/card/loop.zig`: renew, price, solves, spent, run | 757 to 119 rounds and solves 253 to 12 s on the first 3.5 ns of an extracted memory of 162,890 transistors (RTX 3070, 24 December 2026) [ideas.tsv card-renew; DECISIONS TW12] | `held_factor.options.renew`; the host lane that evaluates the point. No circuit small enough for the suite wears them out, says TW12: the check is `research/campaign/card/core/ram128.py`, by hand. Dead in every test, and it must stay. | nothing |
 | Window solved at once on a card (TW12,CORE-45,cg-couple,ES-M5) | A card assembles all steps of a window at one time and solves them together by GMRES behind held inverses, so that a transient becomes a few hundred wide launches and not thousands of narrow ones; the host only decides. | `src/window/card/loop.zig`: run, Loop, solve, apply, close; `src/window/card/kernels.zig`: all; `src/window/card/judge.zig`: judge, join; `src/window/card/tables.zig`: Tables; `src/plan/place.zig`: card_window, card_window_max | digital_pll_use 799 ms for 994 and caravel_clocking_use 1,037 for 1,347 (RTX 3070 with four cores of a Ryzen 9 3950X against those cores, ALONE, 24 December 2026); H100 0.40, 0.34 and 0.83 to 0.93 on logic_10k [DECISIONS TW12] | a pin `evaluate=cuda` or a plan that names a card; held factor; a kernel image; `Window of steps iterated together` at one lane for the start. tests/card_window.zig holds that the kernels run on the host (`card_on_host`) take the window's steps, in at most 5/4 of its rounds; it says nothing of a card's time. Nothing picks a card unasked. 12 steps is the quickest width seen on two cards. | nothing |
 | Inner solve stopped at a thousandth (cg-couple,TW12) | GMRES stops when the residual, scaled so that one is one tolerance of Newton, is a thousandth of its first, since the next Newton iteration repairs the rest. | `src/window/card/loop.zig`: stop, solve; `src/window/card/kernels.zig`: System; `src/window/card/view.zig`: scale | no number on record | Newton around it. A stop with `or under 0.1 of tolerance` added put `opamp_open` 147 times over the limit at width 32 [verdict cg-couple]: the form of the test is part of the answer's accuracy. | nothing |
-| Every card of a kernel in one launch (TW12) | All transistors of a kernel, whatever their model card, go into one launch with a table of cards and an index each, in place of a launch a card that fills under half of the processors. | `src/window/card/tables.zig`: Gathered, Transistors, kinds; `src/window/card/loop.zig`: assemble | 2.7 to 1.0 ms a round on digital_pll_use, eleven launches before (RTX 3070) [research/campaign/card/core/README.md section 5] | - | nothing |
+| Every card of a kernel in one launch (TW12) | All transistors of a kernel, whatever their model card, go into one launch with a table of cards and an index each, in place of a launch a card that fills under half of the processors. | `src/window/card/tables.zig`: Gathered, Transistors, kinds; `src/window/card/loop.zig`: assemble; `src/vera/abi.zig`: card, tables; `src/vera/window.zig`: run | 2.7 to 1.0 ms a round on digital_pll_use, eleven launches before (RTX 3070) [research/campaign/card/core/README.md section 5]; 2.7 to 1.0 ms a round for 11 launches (RTX 3070, 23 December 2026) [research/campaign/card/core/README.md, section 5] | src/window/card/tables.zig. TW12 says only `one launch a kernel`; the number and the reason stand in the campaign's report. | nothing |
 | A source's row cut into parts (TW12) | The matrix row of a supply, with thousands of terms, is split into rows of at most 16 terminals that run through the kernels like any other, and the host adds the parts. | `src/window/card/tables.zig`: part_terminals, matrixRow, source_of_part; `src/window/card/loop.zig`: branches | parts of 4 terminals 799.3 ms for 799.8 with 16, logic_10k 203 for 198 (RTX 3070) [research/campaign/card/core/README.md section 7]; no number against a whole row | The cut also bounds the linear searches `meet` and `at` in tables.zig, which walk a row for each of its entries: without it a supply's row costs its length squared at set-up. | nothing |
 | Steps of one entry side by side on the card (U1,lay-soa,TW12) | Every plane of the card's view holds the steps of one row beside each other, `[row * lanes + lane]`, so a group reads whole lines of the card's memory. | `src/window/card/view.zig`: View; `src/window/card/kernels.zig`: Cell | 8 to 10x on an A100, 6 to 8x on an H100, 3 to 4.5x on an L4 (stand-in, measured on a card) [ideas.tsv U1] | - | nothing |
 | Single precision where it does not reach the answer (TW12) | Partials, matrices, directions and held inverses are f32 on the card; residuals, charges and the basis of the solve stay f64, so half the bytes move and a gaming card's slow double precision is spared. | `src/window/card/view.zig`: View; `src/window/card/kernels.zig`: Entries, Correct, Apply, productOf, productsOf | with the third matrix, the f32 look and the lattice 906.4 to 812.1 ms on digital_pll_use, 295.3 to 266.6 on logic_10k (RTX 3070, ALONE) [research/campaign/card/core/README.md section 7] | the f64 residual that Newton corrects. Widening one plane keeps every answer test green and moves the bytes of host and card alike. | nothing |
