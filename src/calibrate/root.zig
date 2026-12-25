@@ -45,19 +45,19 @@ pub const Options = struct {
 };
 
 /// The sizes a machine file is measured at: model rows from one instance
-/// to a million on both sides (instances times lanes on a card), so a
-/// crossover inside the card's rows lies inside the host's too
-/// (`plan.cost.interpolate` does not extrapolate).
+/// to 100,000 on the host, past which a pass goes by its memory and grows in
+/// proportion, as the planner prices it, and to a million on a card
+/// (instances times lanes), whose crossovers lie at some hundreds.
 pub const full: Options = .{
     .host = .{
         // One transistor, then decades: a circuit's batches of 100, 1,000 and 10,000 are rows.
-        .instances = &.{ 1, 100, 1000, 10000, 100000, 1048576 },
+        .instances = &.{ 1, 100, 1000, 10000, 100000 },
         .factor_side = 64,
         .factor_front = 512,
         .between_elements = 1 << 18,
         .stream_elements = 1 << 24,
         .repeats = 7,
-        .short_repeats = 500,
+        .short_repeats = 100,
     },
     .card = .{
         .repeats = 7,

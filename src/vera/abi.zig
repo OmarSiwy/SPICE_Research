@@ -38,7 +38,7 @@ const std = @import("std");
 /// The ABI's version. It is part of every symbol, so a core and a library
 /// built from different versions of this file do not link, and every
 /// layout records it, so a library that links is checked at start.
-pub const version: u32 = 8;
+pub const version: u32 = 9;
 
 /// What a card or instance entry answers.
 pub const Status = enum(u8) {
@@ -197,8 +197,9 @@ pub const Cards = struct {
     set_gmin: *const fn (card: [*]f64, siemens: f64) callconv(.c) void,
     /// Sets the instance field named `name` (any case) of `field_count` values.
     instance: *const fn (fields: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) Status,
-    /// Per unknown of a prepared card, the unknown it merges into: itself for none.
-    collapse: *const fn (card: [*]const f64, roots: [*]u8) callconv(.c) void,
+    /// Per unknown of a prepared card, the unknown it merges into: itself for none. A bit per unknown the card holds at
+    /// ground.
+    collapse: *const fn (card: [*]const f64, roots: [*]u8) callconv(.c) u64,
 };
 
 /// The names of the values a model works out of itself at a point: a
