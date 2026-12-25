@@ -150,12 +150,12 @@ pub fn evaluateBasis(host: *const Host, features: *const Features) Basis {
 
 /// Host microseconds of one refactor of one lane on `threads` threads, by
 /// its entries and pairs, or on its lane plan where the plan's order has one
-/// and the host the rows. Null when the host's pair price is unknown.
+/// and the host the rows. Null when the host's factor was not measured.
 pub fn hostFactor(host: *const Host, features: *const Features, threads: u32) ?f64 {
-    const pair = host.factor.nanoseconds_per_pair orelse return null;
+    const pair = pairPrice(host) orelse return null;
     const price: FactorPrice = .{
         .entry = valueOr(host.factor.nanoseconds_per_entry, 0),
-        .pair = pair.value,
+        .pair = pair,
         .lane_operation = valueOr(host.factor.nanoseconds_per_lane_operation, 0),
         .lane_unknown = valueOr(host.factor.nanoseconds_per_lane_unknown, 0),
     };
@@ -170,8 +170,8 @@ pub fn hostFactor(host: *const Host, features: *const Features, threads: u32) ?f
 /// the pair price: what a tool adds to a time that has the visits in it.
 /// Null when that price is unknown.
 pub fn hostPairs(host: *const Host, features: *const Features, threads: u32) ?f64 {
-    const pair = host.factor.nanoseconds_per_pair orelse return null;
-    return pair.value * toFloat(features.factor_pairs) * 1e-3 / threadGain(host.factor.scaling, threads);
+    const pair = pairPrice(host) orelse return null;
+    return pair * toFloat(features.factor_pairs) * 1e-3 / threadGain(host.factor.scaling, threads);
 }
 
 /// Host microseconds of the forward and backward solve of one right-hand
@@ -223,6 +223,13 @@ pub fn modelWidth(host: *const Host, model: *const ModelCount) ?exec.Width {
 }
 
 // ---- private ----
+
+/// Nanoseconds of a pair; 0 where the calibration's fit left its entries the
+/// whole of a factor's time, as a disturbed one may; null where nobody measured a factor.
+fn pairPrice(host: *const Host) ?f64 {
+    if (host.factor.nanoseconds_per_pair) |price| return price.value;
+    return if (host.factor.nanoseconds_per_entry != null) 0 else null;
+}
 
 fn hostModel(host: *const Host, kernel: []const u8) ?*const machine.HostModel {
     for (host.models) |*model| if (std.mem.eql(u8, model.kernel, kernel)) return model;
@@ -280,6 +287,19 @@ const rows_fixture = [_]TimeRow{
     .{ .size = 1024, .microseconds = 70.4, .evidence = .measured },
     .{ .size = 16384, .microseconds = 1094.4, .evidence = .measured },
 };
+
+test "a factor whose fit left nothing to its pairs is priced by its entries, one nobody measured not at all" {
+    // Oracle: hand arithmetic, 300 entries at 4 ns; and the rule that a price nobody measured is absent.
+    // A disturbed calibration gives the entries everything (`calibrate.fit.two`), and the pairs' row is then missing.
+    var features: Features = .{ .family = .transient, .unknowns = 50, .devices = 0, .jacobian_nonzeros = 200, .factor_nonzeros = 300, .newton_iterations = 1, .factor_pairs = 1000, .widest_front = 4, .models = &.{} };
+    features.factor_in_lanes = false;
+    const entries_alone: Host = .{ .name = "test", .factor = .{ .nanoseconds_per_entry = .{ .value = 4, .evidence = .measured } } };
+    try std.testing.expectApproxEqRel(@as(f64, 1.2), hostFactor(&entries_alone, &features, 1).?, 1e-12);
+    try std.testing.expectEqual(@as(?f64, 0), hostPairs(&entries_alone, &features, 1));
+    const unmeasured: Host = .{ .name = "test" };
+    try std.testing.expectEqual(@as(?f64, null), hostFactor(&unmeasured, &features, 1));
+    try std.testing.expectEqual(@as(?f64, null), hostPairs(&unmeasured, &features, 1));
+}
 
 test interpolate {
     // Oracle: hand arithmetic. Between 64 and 1,024 the line rises 64 us over 960 instances,

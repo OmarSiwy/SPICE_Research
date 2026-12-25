@@ -17,8 +17,10 @@
 // Topology (mesaload.c stamp rows, one internal node per series resistor):
 //  dr --RD-- d1 --RF-- d2      g --RG-- g1      s --RS-- s1 --RI-- s2
 //   gate junctions g1-s1, g1-d1;  channel d1-s1;  gate charges g1-s2, g1-d2.
-// The series elements are voltage branches, so R=0 (the ngspice default, where
-// the node is not created at all) is an exact short, not a 1/0 conductance.
+// A series resistance the card gives as 0 (the default) makes its two nodes
+// one, as mesasetup.c does, so the default device has no node of its own; any
+// other is a conductance (24 December 2026: before, a voltage branch whose
+// current was an unknown whatever the card said).
 //
 // Deliberate differences from ngspice:
 //   * frequency-dependent lambda (mesaacl.c:39-43): parameters accepted, the
@@ -461,10 +463,10 @@ module mesa(dr, g, s);
         I(g1, s2) <+ mult * capgs * ddt(V(g1, s2));
         I(g1, d2) <+ mult * capgd * ddt(V(g1, d2));
 
-        V(brd) <+ t_rd / mult * I(brd);
-        V(brs) <+ t_rs / mult * I(brs);
-        V(brg) <+ t_rg / mult * I(brg);
-        V(bri) <+ t_ri / mult * I(bri);
-        V(brf) <+ t_rf / mult * I(brf);
+        if (rd != 0.0) I(brd) <+ mult / t_rd * V(brd); else V(brd) <+ 0.0;
+        if (rs != 0.0) I(brs) <+ mult / t_rs * V(brs); else V(brs) <+ 0.0;
+        if (rg != 0.0) I(brg) <+ mult / t_rg * V(brg); else V(brg) <+ 0.0;
+        if (ri != 0.0) I(bri) <+ mult / t_ri * V(bri); else V(bri) <+ 0.0;
+        if (rf != 0.0) I(brf) <+ mult / t_rf * V(brf); else V(brf) <+ 0.0;
     end
 endmodule

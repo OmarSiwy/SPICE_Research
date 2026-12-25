@@ -2,9 +2,9 @@
 //! a calibration in, the price of a stage at a circuit's size out, with
 //! what that price rests on. The planner's machine file prices the device
 //! models and the factor's pairs; these rows price the stages
-//! it has no row for, and say how the evaluation inside a run compares with
+//! it has no row for, and say what the evaluation inside a run takes for
 //! the bare pass the machine file times. Plain data, read as ZON.
-//! Cites: docs/DECISIONS.md FC3 and FC4; docs/ARCHITECTURE.md section 3 (the
+//! Cites: docs/DECISIONS.md FC3, FC4 and FC14; docs/ARCHITECTURE.md section 3 (the
 //! regions) and section 14 (the machine file).
 //!
 //! Contents:
@@ -13,16 +13,15 @@
 //!     - `pub fn band(basis: Basis) f64`
 //!     - `pub fn text(basis: Basis) []const u8`
 //!     - `pub fn weaker(a: Basis, b: Basis) Basis`
-//! - `pub const Price = struct`: a price and its basis.
+//! - `pub const Price = struct`: a price, its basis and what waking the transistors adds.
+//! - `pub const Awake = enum(u8)`: which transistors a round evaluates.
 //! - `pub const Row = struct`: one stage of one analysis on one thread count, by size.
 //! - `pub const Wire = struct`: what an unknown without a device adds to a stage.
-//! - `pub const RatioRow`, `pub const Evaluation = struct`: a run's evaluation over the bare pass.
 //! - `pub const Stages = struct`: every row of one machine.
 //!     - `pub fn flawed(stages: Stages) bool`
 //!     - `pub fn measuredAt(stages: Stages, kind: Kind, threads: u32) bool`
-//!     - `pub fn price(stages: Stages, kind: Kind, region: Region, threads: u32, size: u64) ?Price`
+//!     - `pub fn price(stages: Stages, kind: Kind, region: Region, threads: u32, awake: Awake, size: u64) ?Price`
 //!     - `pub fn wire(stages: Stages, kind: Kind, region: Region, threads: u32) ?f64`
-//!     - `pub fn evaluationRatio(stages: Stages, kind: Kind, threads: u32, instances: u64) ?f64`
 //! - `pub const run_regions`: the stages a forecast prices, in the order they are shown.
 //! - `pub fn countOf(kind: Kind, region: Region) Count`
 //! - `pub fn sizeOf(region: Region, features: *const plan.Features) u64`
@@ -44,7 +43,7 @@ pub const Count = enum(u8) {
     step,
     /// Every Newton iteration.
     iteration,
-    /// Every iteration, and once more a step (a transient evaluates each new point's charges).
+    /// Every iteration, and once more a step (a transient assembles each new point's charges).
     pass,
 };
 
@@ -90,30 +89,41 @@ pub const Basis = enum(u8) {
 };
 
 /// Nanoseconds of one round of a stage.
-pub const Price = struct { nanoseconds: f64, basis: Basis };
+pub const Price = struct {
+    nanoseconds: f64,
+    basis: Basis,
+    /// What a round with every transistor evaluated takes over one where
+    /// replay lets all of them sleep; 0 without replay.
+    waking: f64 = 0,
+};
+
+/// Which transistors a round evaluates.
+pub const Awake = enum(u8) {
+    /// Every one, in a run without replay.
+    whole,
+    /// None: all asleep under replay (`plan.Bypass.budget`).
+    none,
+    /// Every one under replay, which learns from each evaluation and so pays more for it.
+    all,
+};
 
 /// One stage of one analysis on one thread count: wall time a round by
-/// size (`sizeOf`), sorted by size, strictly ascending.
-pub const Row = struct { kind: Kind, region: Region, threads: u32, rows: []const TimeRow };
+/// size, sorted by size, strictly ascending. The size is `sizeOf`'s but for
+/// the evaluation of what is awake: a transistor's price is its model's and a
+/// pool divides work, not transistors, so its size is the nanoseconds of the
+/// machine file's bare pass on one thread.
+pub const Row = struct { kind: Kind, region: Region, threads: u32, awake: Awake = .whole, rows: []const TimeRow };
 
 /// Nanoseconds a round of a stage gains with each unknown no device
 /// touches: a wire's node takes no limiting test and holds no device's charge.
 pub const Wire = struct { kind: Kind, region: Region, threads: u32, nanoseconds: f64 };
 
-/// The evaluation inside a run of `size` instances over the bare pass of
-/// the machine file on one thread.
-pub const RatioRow = struct { size: u64, ratio: f64, sample: ?Sample = null };
-
-/// How a run of one analysis on one thread count evaluates its devices.
-pub const Evaluation = struct { kind: Kind, threads: u32, rows: []const RatioRow };
-
 /// Every row of one machine.
 pub const Stages = struct {
     rows: []const Row = &.{},
     wires: []const Wire = &.{},
-    evaluations: []const Evaluation = &.{},
 
-    /// Whether some list is empty, unsorted, or holds a time that is negative, or a ratio or a size that is not positive.
+    /// Whether some list is empty, unsorted, or holds a time that is negative, or a size that is not positive.
     pub fn flawed(stages: Stages) bool {
         for (stages.rows) |row| {
             if (row.rows.len == 0 or row.threads == 0) return true;
@@ -123,19 +133,12 @@ pub const Stages = struct {
             }
         }
         for (stages.wires) |each| if (!(std.math.isFinite(each.nanoseconds) and each.nanoseconds >= 0)) return true;
-        for (stages.evaluations) |evaluation| {
-            if (evaluation.rows.len == 0 or evaluation.threads == 0) return true;
-            for (evaluation.rows, 0..) |row, index| {
-                if (!positive(row.ratio) or row.size == 0) return true;
-                if (index > 0 and evaluation.rows[index - 1].size >= row.size) return true;
-            }
-        }
         return false;
     }
 
     /// Whether `kind` was measured on `threads` threads.
     pub fn measuredAt(stages: Stages, kind: Kind, threads: u32) bool {
-        for (stages.evaluations) |evaluation| if (evaluation.kind == kind and evaluation.threads == threads) return true;
+        for (stages.rows) |row| if (row.region == .evaluate and row.kind == kind and row.threads == threads) return true;
         return false;
     }
 
@@ -143,9 +146,9 @@ pub const Stages = struct {
     /// the two rows around it; under the smallest row that row's own time,
     /// where a stage's fixed cost binds; past the largest in proportion.
     /// Null when no row covers the stage. Asserts a size and rows without a flaw.
-    pub fn price(stages: Stages, kind: Kind, region: Region, threads: u32, size: u64) ?Price {
+    pub fn price(stages: Stages, kind: Kind, region: Region, threads: u32, awake: Awake, size: u64) ?Price {
         const rows = for (stages.rows) |row| {
-            if (row.kind == kind and row.region == region and row.threads == threads) break row.rows;
+            if (row.kind == kind and row.region == region and row.threads == threads and row.awake == awake) break row.rows;
         } else return null;
         assert(rows.len >= 1);
         const last = rows[rows.len - 1];
@@ -161,23 +164,6 @@ pub const Stages = struct {
     pub fn wire(stages: Stages, kind: Kind, region: Region, threads: u32) ?f64 {
         for (stages.wires) |each| if (each.kind == kind and each.region == region and each.threads == threads) return each.nanoseconds;
         return null;
-    }
-
-    /// A run's evaluation over the bare pass, at `instances` devices: on
-    /// the line between two rows, or the nearest row's outside them. Null when `kind`
-    /// was not measured on `threads` threads.
-    pub fn evaluationRatio(stages: Stages, kind: Kind, threads: u32, instances: u64) ?f64 {
-        const rows = for (stages.evaluations) |evaluation| {
-            if (evaluation.kind == kind and evaluation.threads == threads) break evaluation.rows;
-        } else return null;
-        assert(rows.len >= 1);
-        if (instances <= rows[0].size) return rows[0].ratio;
-        for (rows[1..], rows[0 .. rows.len - 1]) |upper, lower| {
-            if (instances > upper.size) continue;
-            const along = @as(f64, @floatFromInt(instances - lower.size)) / @as(f64, @floatFromInt(upper.size - lower.size));
-            return lower.ratio + along * (upper.ratio - lower.ratio);
-        }
-        return rows[rows.len - 1].ratio;
     }
 };
 
@@ -198,8 +184,9 @@ pub fn countOf(kind: Kind, region: Region) Count {
             else => .step,
         },
         .tran => switch (region) {
-            .evaluate, .assemble => .pass,
-            .factor, .solve, .converge => .iteration,
+            // A new point's charges are carried there by the last linear model, not evaluated.
+            .assemble => .pass,
+            .evaluate, .factor, .solve, .converge => .iteration,
             .schedule => .once,
             else => .step,
         },
@@ -242,10 +229,6 @@ fn instancesOf(features: *const plan.Features) u64 {
     return sum;
 }
 
-fn positive(value: f64) bool {
-    return std.math.isFinite(value) and value > 0;
-}
-
 // ---- tests ----
 
 const testing = std.testing;
@@ -255,7 +238,6 @@ const fixture: Stages = .{
         .{ .size = 100, .microseconds = 2, .evidence = .measured },
         .{ .size = 1100, .microseconds = 12, .evidence = .measured },
     } }},
-    .evaluations = &.{.{ .kind = .tran, .threads = 1, .rows = &.{ .{ .size = 10, .ratio = 2 }, .{ .size = 110, .ratio = 1 } } }},
 };
 
 test "a price lies on its rows, keeps the smallest row's floor and says when it is stretched" {
@@ -263,26 +245,17 @@ test "a price lies on its rows, keeps the smallest row's floor and says when it 
     // 600 cost 7 us; 5 unknowns cost what 100 do, 2 us; 2,200 cost twice the last row, 24 us.
     const at = struct {
         fn size(count: u64) Price {
-            return fixture.price(.tran, .converge, 1, count).?;
+            return fixture.price(.tran, .converge, 1, .whole, count).?;
         }
     }.size;
     try testing.expectApproxEqRel(@as(f64, 7_000), at(600).nanoseconds, 1e-12);
     try testing.expectEqual(Price{ .nanoseconds = 2_000, .basis = .measured }, at(5));
     try testing.expectEqual(Price{ .nanoseconds = 24_000, .basis = .stretched }, at(2200));
     // What was not measured has no price: another thread count, another analysis, another stage.
-    try testing.expectEqual(@as(?Price, null), fixture.price(.tran, .converge, 2, 600));
-    try testing.expectEqual(@as(?Price, null), fixture.price(.dc, .converge, 1, 600));
-    try testing.expectEqual(@as(?Price, null), fixture.price(.tran, .solve, 1, 600));
-}
-
-test "the evaluation's ratio lies between its rows and is the nearest one's outside" {
-    // Oracle: hand arithmetic: halfway between 2 at 10 devices and 1 at 110 is 1.5 at 60.
-    try testing.expectApproxEqRel(@as(f64, 1.5), fixture.evaluationRatio(.tran, 1, 60).?, 1e-12);
-    try testing.expectEqual(@as(?f64, 2), fixture.evaluationRatio(.tran, 1, 1));
-    try testing.expectEqual(@as(?f64, 1), fixture.evaluationRatio(.tran, 1, 1_000_000));
-    try testing.expectEqual(@as(?f64, null), fixture.evaluationRatio(.tran, 2, 60));
-    try testing.expect(fixture.measuredAt(.tran, 1));
-    try testing.expect(!fixture.measuredAt(.tran, 2));
+    try testing.expectEqual(@as(?Price, null), fixture.price(.tran, .converge, 2, .whole, 600));
+    try testing.expectEqual(@as(?Price, null), fixture.price(.dc, .converge, 1, .whole, 600));
+    try testing.expectEqual(@as(?Price, null), fixture.price(.tran, .solve, 1, .whole, 600));
+    try testing.expectEqual(@as(?Price, null), fixture.price(.tran, .converge, 1, .none, 600));
 }
 
 test "rows that are unsorted, empty or not positive are a flaw" {
@@ -292,5 +265,4 @@ test "rows that are unsorted, empty or not positive are a flaw" {
     const backwards = [_]TimeRow{ .{ .size = 9, .microseconds = 1, .evidence = .measured }, .{ .size = 3, .microseconds = 1, .evidence = .measured } };
     try testing.expect((Stages{ .rows = &.{.{ .kind = .op, .region = .solve, .threads = 1, .rows = &backwards }} }).flawed());
     try testing.expect((Stages{ .rows = &.{.{ .kind = .op, .region = .solve, .threads = 1, .rows = &.{} }} }).flawed());
-    try testing.expect((Stages{ .evaluations = &.{.{ .kind = .op, .threads = 1, .rows = &.{.{ .size = 1, .ratio = 0 }} }} }).flawed());
 }

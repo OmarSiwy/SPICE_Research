@@ -9,7 +9,7 @@
 //! - `pub const Calibration = struct`: one machine, measured.
 //! - `pub const ParseError`: why `parse` refused.
 //! - `pub const Sizes = struct`: what a calibration times.
-//! - `pub const full: Sizes`, `pub const everyday: Sizes`, `pub const quick: Sizes`: the size sets.
+//! - `pub const everyday: Sizes`, `pub const quick: Sizes`: the size sets.
 //! - `pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, sizes: Sizes) !Calibration`
 //! - `pub fn write(calibration: Calibration, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 //! - `pub fn parse(gpa: Allocator, arena: Allocator, source: [:0]const u8) ParseError!Calibration`
@@ -42,16 +42,15 @@ pub const ParseError = error{
 /// What a calibration times: the machine file's rows and the reference runs.
 pub const Sizes = struct { machine: calibrate.Options, reference: reference.Sizes };
 
-/// The whole machine file.
-pub const full: Sizes = .{ .machine = calibrate.full, .reference = reference.full };
 /// The machine file up to 10,000 devices a pass, and the whole reference: what a user waits for.
 pub const everyday: Sizes = everyday: {
-    var sizes = full;
-    sizes.machine.host.instances = full.machine.host.instances[0..4];
+    var sizes: Sizes = .{ .machine = calibrate.full, .reference = reference.full };
+    sizes.machine.host.instances = sizes.machine.host.instances[0..4];
     sizes.machine.host.repeats = 5;
     break :everyday sizes;
 };
-/// Seconds, for tests and a quick look.
+/// Seconds, for tests alone: its chain of 20 transistors says nothing of a
+/// circuit that sleeps, or of one of 10,000.
 pub const quick: Sizes = .{ .machine = calibrate.quick, .reference = reference.quick };
 
 /// Measures this machine: the planner's rows first, then whole runs

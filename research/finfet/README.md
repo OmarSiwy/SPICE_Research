@@ -47,6 +47,8 @@ A chain of 500 inverters, one core, alone on it:
 ASAP7's 17.8 s by region: 3.9 the evaluations, 3.3 us each; 14.1 the factor. The factor is not its own fault: every transistor brings 14.5 unknowns, most of them currents of branches at 0 V, and
 the pivots leave the place the planner gave them (12.6 million operations a factor; 0.5 million and 1.4 s with `ordering=nested_dissection`). A kernel has no such unknowns.
 
+*Since then* (24 December 2026, DECISIONS M16) the 0 V branches are gone: 0.5 unknowns a transistor, 0.03 s the factor, 4.3 s the run where the build before takes 18.6 on the same machine; on four cores 1.15 s for 15.3. In three pairs with ngspice 47 on one core: 4.73, 4.78 and 4.83 s for 5.58, 5.50 and 5.36. What is left is the evaluations.
+
 ## 4. A kernel's price
 
 From VerA's generator, a scratch copy that lists what it lacks and goes on, so that its code is wrong and its count is near:

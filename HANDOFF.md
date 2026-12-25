@@ -1,6 +1,6 @@
 # Handoff: where the SPICE engine stands and how to go on
 
-Written 23 December 2026, brought up to date on 24 December on the owner's own machine (Ryzen 9 3950X, 16 cores, RTX 3070, NixOS). It is for whoever leads next, a new Claude session included, and assumes that nothing else is remembered. Everything named here is on GitHub.
+Written 23 December 2026, brought up to date in the night to 25 December on the owner's own machine (Ryzen 9 3950X, 16 cores, RTX 3070, NixOS). It is for whoever leads next, a new Claude session included, and assumes that nothing else is remembered. Everything named here is on GitHub.
 
 **Start here, in this order**
 
@@ -15,8 +15,9 @@ The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants 
 
 - **Goal: 50 times ngspice, mostly on larger circuits** (10,000 transistors up, extracted layouts). 3 times is the floor on every case. **It does not hold yet.** Over every category of circuit
   (`research/coverage/table.tsv`, 24 December, one core, ngspice 47): with BSIM4 5.1 times in the median and never slower (78 rows); with any other model 0.94, slower on 31 of 56.
-- **The core stands by itself**; a netlist reader is on top of it, in `src/frontend/`, in `main` since 24 December (`circuit-spice <deck>`; guide `docs/frontend/README.md`, for who changes it `docs/FRONTEND.md`).
-  It uses the core as a library, nothing below imports it, and others can put their own in its place. A session of its own (`spice-research-c6`) builds it.
+- **The core stands by itself**; a netlist reader is on top of it, in `src/frontend/` (`circuit-spice <deck>`; guide `docs/frontend/README.md`, for who changes it `docs/FRONTEND.md`).
+  It uses the core as a library, nothing below imports it, and others can put their own in its place. A session of its own ("c6") builds it. 583 of 1,097 netlists with known answers are right; SkyWater's kit 157 of 179
+  devices as ngspice 47, GlobalFoundries' 49 of 58 (50 with `mesa-nodes`; for the other 8 ngspice gives no answer).
 - It chooses CPU or GPU, every method and the worker count by itself, forecasts the run time, and every choice can be pinned.
 - Last: a comprehensive yet brief IEEE paper on all ideas tested and why this design is an optimum.
 
@@ -50,50 +51,59 @@ where data cannot fit; branchless; many cores; the card in mind; the right alloc
 compiled once and shared, one test entry with a filter, `build.zig` extremely small. ESpice (Scouren/ESpice) may be used for ideas: test them, and
 write every one down in `docs/research`, better or worse, with the reason.
 
+**Decided on 24 December**
+
+- Model files may be corrected where they differ from ngspice's C ("YEs"; DECISIONS M13, and `AGENTS.md`).
+- The unused card code comes out of `src/output/`.
+- Every trial, better or worse, is written down so that it can be found: one line in `docs/research/16-log.md`, in the commit that ends it.
+- The reader's order: the cards of the analyses the core has, then Monte Carlo and mismatch, then transmission lines and coupled coils (`research/lines/README.md`).
+- The H100 is to be tried "on a much larger circuit, a heavy post-layout circuit" (`layout_100k`, `layout_rw`). Prepared by `card`; the owner still gives the "go", with the cost in front of them.
+- Branches on GitHub that are in `main` are deleted; of the 465 test branches deleted that evening a copy is `spice-work/github-branches-2026-12-24.bundle`. Some 52 work branches still hold commits of their own: ask before deleting.
+
 **Open with the owner**
 
-- **May model files be corrected where they differ from ngspice's C?** `AGENTS.md` says they are copied byte for byte; nine were changed since the import without the owner being asked. Asked on 24 December.
-  `model-defaults` and `sky130` wait for the yes; no other change of a model file is merged before it. If no: the settings that are wrong are refused by name.
-- The H100 test (about $0.55, 20 minutes): `run.py` on branch `run/card-window` is ready. Only on their "go", with them there. It decides whether some 3,100 lines for the card stay in `src/`.
-- What the reader does next: the kits' own sky130 and gf180 decks against ngspice (recommended), or cards for `.sp`, `.pss` and their noise.
 - Commercial use, ever? `bsim4va.va` is CC-BY-NC 4.0; Berkeley's own BSIM4 would replace it.
-- `dcPattern` out of the device interface, which nothing uses; FinFET (BSIM-CMG) and GaN models: bring both with their size.
 - Author names and venue for the paper.
+- The "go" for the H100, when `card` has the prediction and the price.
 - Defaults that stand until they say otherwise: match ngspice's accuracy rather than spend speed on being better; CPU and card may differ in the last digits; early Newton stop off; one factor for a whole time step off.
 
 ## 3. The work, as of 24 December
 
-`main` is green at 88c4586a. Merge one at a time with `build/merge.sh <branch> "<message>"` (branch `handoff-files`): it merges, checks, runs the gate in a worktree of its own and pushes. It refuses a new
-decision that no row of `docs/research` names (the owner's rule: every idea, better or worse, goes there). Since 24 December the gate also runs 1,097 netlists with known answers
-(`research/frontend/corpus.py`) and stops where a verdict got worse; where models change it builds and tests all of them.
+`main` is green at 452afb6c. Merge one at a time with `build/merge.sh <branch> "<message>"` (branch `handoff-files`): it merges, checks, runs the gate in a worktree of its own and pushes. It refuses a new
+decision that no row of `docs/research` names. The gate runs every suite with every model, 1,097 netlists (`research/frontend/corpus.py`) and both kits (`kits.py`), and stops where a verdict got worse.
+Several small branches go in as one (`batch-NN`), tried with `test-suites -Dmodels=all` before their turn: two branches that are green alone can break each other.
 
-**Merged since 23 December, evening**, each with its decision code: a device's own nodes, coils and flows in the held factor (HF12 to HF14), ngspice 47 as the oracle with its two equal steps and first print step
-(SC13, SC14), one integrator (SC15), one solve a step without devices (SC16), PSP103's kernel (VK11), rest beside a device that keeps state (RB9), the evaluation shared out over all cards (KR9), an operating
-point is accepted only where its currents balance (C12), the pieces of a sweep agree where they meet (ST12), the reader (NL1 to NL9), the coverage table.
+**What 24 December taught: compare values, not consistency.** The old MOS levels were wrong for a quarter and more of random cards, a sweep ignored `.nodeset`, `.tran uic` began with charged capacitors, thirteen
+defaults of BSIM4 were not ngspice's, and every one of these runs said complete. Each was found by holding results against ngspice over many random cards or decks, none by our own tests. So this goes before speed.
 
 **In progress** (one helper each)
 
-| Helper, branch | What | State and next step |
+| Helper | What | State and next step |
 |---|---|---|
-| `rivals` | **MOS 1 (with oxide), 2, 3, 6, 9 in time and AC are wrong or stop**: Meyer's gate charge (request 60, `docs/research/15-robustness.md`) | First such a run is refused by name; then "one book", the repair; then the survey of partials as a test |
-| `analyses`, `model-defaults` fca99fcc | Eight model files mended (M13): bipolar areas, VBIC's pnp, level 2's squares, `delvto` | Reviewed, accepted, **waits for the owner's yes**. Next: 300.15 K, `.ac dec`, vdmos, `jtun`, `tlev`, `t*1`; then kernels for the bipolar, the diode and MOS 1 to 3, where ngspice beats us |
-| `solver`, `sky130` | SkyWater's own cards: `logic_10k` 26 s to 0.89 (ngspice 47: 21.6), 2.2 to 3.4 times the time with our cards for a line of 1.00, missed | Four faults of `bsim4va.va` found by value and being mended (`rgatemod` 2 and 3, `agidl` with `rdsmod=1`, `rsh` with `nrd`); **waits for the owner's yes**, then goes in after `model-defaults` |
-| `espice` | Never wrong and called complete | The wave-order start only where it pays (it costs bipolar sweeps up to 8 times); a seam whose own solve fails; the first step from given volts; layouts without a given start find no operating point; nodes held by capacitors alone (their charge is zero); then the race against ESpice, its card too |
-| `steps` | Small circuits | Tests that no root reaches; what a step costs beside the evaluation under 20 transistors, one core |
-| `card` | The card path without what no simulation reaches (some 3,100 lines) | A clean branch, not merged before the H100 test |
-| `spice-research-c6` | The reader | The owner chooses its next step |
+| `analyses` | Models by their values: `defaults` (vdmos, HFETs, bsim2, VBIC), the diode's last 5 cards of 4,000, `mem_plus` and `voter` against ngspice's careful run | Then `kernels-old-levels`: fast kernels for MOS 1 to 3, by ngspice's own three gate charges |
+| `steps` | Random cards of the bipolars (by ngspice's head where it mended 47), then **bsim4va**, vbic, bsim3, SOI | `forecast-replay` is in `main` with its line missed (29 of 60 on unseen decks; large circuits on one thread 10 of 11 for 4, on four 7 for 10). Then `forecast-progress`: the time told again after the first second of a run |
+| `espice` | Operating points: `island-hold` (C14), nodes without a DC path held first and let go. `smult20` and `pc_frame` start, `digital_pll` 122 s to 4 (busy machine) | ngspice holds each point for 1 us to judge it. Then a floating gate of the old levels, whose charge depends on the path (`settle-commit` was withdrawn: a wrong oracle) |
+| `solver` | `paired`: 0 V sources beside transistors make the pivots leave their order, up to 2.8 times the run | Line 1.05 on three decks. Then the transient's kept factors on `giants` |
+| `rivals` | `zero-branches` (0 V branches of a card cost no unknown: 1,000 FinFETs 18.7 to 4.8 s, ngspice 5.5), `mesa-nodes`, HICUM's fifth node | Then a kernel for BSIM-CMG, line 1.7 s |
+| `card` | `card-in`: the card path without what no simulation reaches, and held inverses renewed when they tire | In the core's build the long layout ran without its window (168 s for the trial's 79): find out why. Then the prediction and `run.py` for the H100 |
+| c6 | `uic-start`, then `periodic` (`.pss`, `.hb`, `.pac`, `.pnoise`: 630 decks right) | Then Monte Carlo from the kits' own statistics |
 
-**Later**
-
-| Branch | What | Next step |
-|---|---|---|
-| `pairs` 86a9001d | Old verdicts that rest on single runs where the time grid moves (the exact solver itself scatters by 6% there) | List them, rank by worth, judge again with `paired.py` |
-| `forecast-replay` (not started) | The forecast prices every transistor in every iteration, too long with skipping; the choice of a card may read the same wrong price | Line: within 1.5 times on 9 of 10 unseen cases |
-| `fastest-2` 0005a3a4 | The next table against ngspice 47, with the coverage circuits, the grids at a million nodes, tolerance, length and temperature | When the models are mended |
+**Later:** the full table against ngspice 47 again, first runs counted on both sides (`research/coverage/run.py`), when the models are mended; `pairs` 86a9001d (old verdicts from single runs); the HEMTs, which lose to ngspice by 2.5 to 3.
 
 Never merge: `held-red`, `held-dump`, `crew-lab`, `crew-before`, `layouts-run`, `rest-probe`, `assembly-red`, `few-workers`, `whole-parts`, `blocks-a`, `blocks-base`, `blocks-judge`, `eval-lab`, `setup-lab2`, `trial-run`, `analyses-try`. `run/card-first` must not be overwritten: the card run's image clones it.
 
 ## 4. Where we stand in numbers
+
+**On a quiet machine, night of 24 December** (Ryzen 9 3950X, ngspice 47 with KLU, `timed.sh`'s ALONE):
+
+| | ngspice | One core | Four cores |
+|---|---|---|---|
+| 10,000 of SkyWater's transistors as drawn | 24.6 s, 21.4 with OpenMP | (19.7 times, afternoon) | 0.572 s, **37.5 times** |
+| `layout_100k`, an extracted memory of 162,890 transistors, 0.3 ns | 1,015 s, one thread, on a busy machine | 16.0 s, 63 times | 7.9 s, **129 times**; RTX 3070 11.3 s |
+| `layout_rw`, the same writing and reading a word, 19.4 ns | about 3.6 hours, projected | | 136 s |
+
+At rest: a grid of a million nodes 19.2 to 5.6 s, IBM's `ibmpg6` 42.5 to 4.1 s, 5.4e-6 V from its published solution, on four cores before and after AS2. The 3 times on every circuit does not hold yet: bipolars, old MOS levels and HEMTs are
+at ngspice's speed or below.
 
 **On the Ryzen 9 3950X, both on the same cores, ngspice the fastest of its builds and solvers** (23 December, `main` 183905d0, before `setup`,
 `research/vs-ngspice/logs/zen2`, medians of 3; `digital_pll_use` ran once):
@@ -148,7 +158,7 @@ Candidate A, piece by piece in the core, with its decision code in `docs/DECISIO
 
 ## 6. Research, and where it is written
 
-- `docs/research/ideas.tsv`: all 760 ideas with a verdict (325 taken, 314 closed, 61 off by default, 30 wait for hardware, 19 features, 8 the owner's, 3 upkeep; a few rows since). `paths.tsv`: the verdict on CPU and on GPU. `verdicts/`: the reasons.
+- `docs/research/ideas.tsv`: 847 ideas, each with its status (`find.py` counts and searches them). `paths.tsv`: the verdict on CPU and on GPU. `verdicts/`: the reasons. `16-log.md`: what was tried on which day, taken or not.
 - Index: start at `docs/RESEARCH.md`. How to add an item: `docs/EXTENDING.md`.
 - Round 7, our own ideas: `research/round7/a.md`, `b.md`, `c.md`. Closed: slices from bits, eight steps in a vector, unequal steps, one loop a step, patches on a CPU, the ghost as a rule. Alive: patches on a card, third order (above).
 - The card: `research/campaign/card/first/` (run 1, one command), prices in `research/round7/b.md`.

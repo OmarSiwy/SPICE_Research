@@ -385,7 +385,7 @@ each part names the request of section 7 that removes it:
 |---|---|---|
 | The card | parameters by name (any case; VerA's trailing `Z` of a keyword undone) into VerA's `Model`, then `derive`, `checkShape`, `checkCard`, `checkRange`, `setup` in the model's library; `Model` is the prepared card as `f64` words (DECISIONS M4) | V3, V16 |
 | Instances | `mfactor` is the instance field; geometry is on VerA's card, so one batch per geometry | V2 |
-| Internal unknowns | VerA's `U`; the card's `collapse` is the batch's merges, applied by the circuit (M8) | V17 |
+| Internal unknowns | VerA's `U`; the card's `collapse` is the batch's merges and its `collapse_ground` the batch's `grounded`, applied by the circuit (M8, M16) | V17 |
 | `SimState` | VerA's DC operating point, `SimState{}` (M6) | V1 |
 | Families and `ddx` | a card one of the build's shapes admits: that shape's straight-line kernel, `width` elements at a time, a chunk's last vector filled with copies of its last element, every element's bits its width-1 bits (DECISIONS VK1, VK2); any other card: one point per element in VerA's reference family with `collapse_applied`, whatever the width | V6 (answered in the VerA pinned: DECISIONS VK9) |
 | The cold start and the DC pattern | the library's `seed` entry over VerA's `seed` and `seed_writes`; its `dc_pattern` entry over VerA's `contract.dcPattern` of the collapsed device | V21, V22 (answered in the VerA pinned: DECISIONS VK9) |

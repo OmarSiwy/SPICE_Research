@@ -276,7 +276,17 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What it is.** The model every process under 20 nm speaks. It lay in `models/` and no build took it, for one word it leaves in its instance when a card gives a length of zero.
 - **Tried.** With ten lines it runs: the currents of 26 biases within 5e-19 A of ngspice 47 with another compiler's build of the same file, a chain of 40 transistors by ngspice's own 432 steps, on ngspice's example card and on ASAP7's.
 - **Taken before it is fast** (DECISIONS M15): a right answer at less than ngspice's speed is better than a refusal. AC, noise, self-heating and a card the model stops on are held by `tests/finfet.zig`.
-- **What is missing.** Without a kernel it is slower than ngspice, 17.8 s for 5.0 on 1,000 transistors of ASAP7. VerA's generator lacks a node tied to ground, a branch of 0 V, a switch it does not see decided, and `tanh`; with them the kernel has 2,000 operations, fewer than BSIM4's.
+- **What is missing.** Without a kernel it was slower than ngspice, 17.8 s for 5.0 on 1,000 transistors of ASAP7, and is a little faster since its 0 V branches went (core-zero-branches). VerA's kernel generator lacks a node tied to ground, a branch of 0 V, a switch it does not see decided, and `tanh`; with them the kernel has 2,000 operations, fewer than BSIM4's.
 - **On a card.** The same kernel would serve; nothing was tried.
 - **Lesson.** The first table was made with cards that had lost their `TYPE`: 40 transistors that all agreed with ngspice and none of which switched. Look at what a test circuit does before at how well two programs agree on it.
 - **Evidence.** [research/finfet](../../../research/finfet/README.md), REQUESTS 69.
+
+### core-zero-branches 0 V branches of a card cost no unknown: TAKEN
+
+- **What it is.** Where a card gives no resistance a model writes 0 V between two nodes, or to ground. The generator now finds every such branch the card decides, and the circuit has one node, or none, for it.
+- **Reasoning.** Two nodes and a current for a wire: BSIM-CMG had 13 unknowns inside on ASAP7's card, none of them needed, and the pivots among them sent the factor to 12.6 million operations.
+- **What would improve or reopen it.** A warm card keeps the current of the branch that would have tied its temperature: one unknown a transistor.
+- **Best number.** 1,000 transistors, one core: 18.6 s to 4.3; the forecast was 4.2 (measured). **Where:** DECISIONS M16, `research/partials/shorts.zig`.
+- **On a card.** A smaller pattern helps there too; no card path takes these models.
+- **Lesson.** Count the unknowns by what they are before asking why a factor is slow.
+
