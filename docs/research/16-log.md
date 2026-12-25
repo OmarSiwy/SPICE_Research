@@ -11,6 +11,10 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 |---|---|---|
 | in, its line missed: a replayed run told by the share of its transistors awake | thirty unseen decks: 29 of 60 tellings within 1.5 times where 54 were asked; `kinds` 129 of 150 for 104; large circuits that replay 0.93 of the time on one thread for 0.52; branch `forecast-replay` | FC14, forecast-awake |
 | out: a middle told on a first day | a range alone where no run is logged, 5 to 12 times wide; branch `forecast-replay` | FC14 |
+| in: a MESFET's or HEMT's resistance of 0 is no node | 200 HEMT inverters 1.40 to 0.74 s, with resistances 1.34 to 0.95; ngspice 47 0.24 and 0.38 | M17 |
+| measured: where the HEMTs still lose, the evaluation (200 inverters with 60 ohm, one core) | 88% of the run is `hfet1`'s evaluation, but one takes 534 ns where ngspice 47's takes 780; matrix and solve 9% | M17 |
+| measured: the same, the passes | 2,895 evaluations of every transistor for ngspice's 1,371, which is all of the loss: 5.0 iterations a step for 4.1, and 0.34 evaluations an iteration for residuals alone | M17 |
+| measured: the same, the steps | 399 accepted and 34 rejected for ngspice's 324 and 1 | M17 |
 | in: the first points of a sweep's pieces walked in order, where P4 does not start them | `schmitfast` 0.56 of the time on one core, 0.30 on four, 0.23 on sixteen, and 1.02 of one piece; `bandgap` 0.85, 0.97, 1.55; seven sweeps in a table | ST13 |
 | in: an AC segment as long as its factors fit 128 KB | `grid_ac_1k` 0.47 of the time, `ac_amp_100` 0.74, the same bytes | SS14 |
 | out: the same at 512 KB | `ac_amp_100` 1.04 where 1.03 was allowed | SS14 |
@@ -91,6 +95,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault of ngspice 47: its transient operating point starts where its source stepping gave up | 0.25 mV on an inverter's floating gate, up to 25 mV on layouts' leaky nodes | C13 |
 | out: every nodeset in the first iterate, as ngspice's | sent a latch of transistors to the wrong side: ours read that iterate, ngspice's do not | C5 |
 | in: B, E and G by value, R and C by formula | 43 formulas within 1e-9 of ngspice 47; 18 more decks of the corpus; SkyWater's kit 147 to 157 of 179 devices the same, gf180's 48 to 49 of 58, none refused in either | NL19 |
+| in: B, E and G by value, R and C by formula | 43 formulas within 1e-9 of ngspice 47; 18 more decks of the corpus; SkyWater's kit 147 to 157 of 179 devices the same, gf180's 48 to 50 of 58, none refused in either | NL19 |
 | fault of ngspice: a capacitor by formula is divided by its temperature factor, a formula's coefficients count from 27 degrees whatever `tnom` is, the slope of a power of a negative number | 1.1 pF is 0.909 at 127 degrees; -12 for a slope of 12 | NL19 |
 | fault: a `.param` value without quotes ends at the blank in ngspice, and is read on here | 6 mV of threshold in SkyWater's `nfet_20v0_nvt` | REQUESTS 76 |
 | in: every partial held beside its own row; no other model hides a wrong one behind its default card | 42,122 cards and 525 decks | branch `card-partials` |

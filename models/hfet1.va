@@ -448,10 +448,11 @@ module hfet1(d, g, s);
         // hfettrunc.c truncates qgs and qgd, not qds.
         (* vera_lte = 0 *) I(dp, sp) <+ mult * cds   * ddt(V(dp, sp));
 
-        // Series parasitics; R == 0 stays an exact short, which is ngspice not
-        // creating the internal node at all.  m parallel devices divide them.
-        V(brd) <+ (rd / mult) * I(brd);
-        V(brs) <+ (rs / mult) * I(brs);
-        V(brg) <+ (rg / mult) * I(brg);
+        // Series parasitics: R == 0 makes the two nodes one, as hfetsetup.c does;
+        // any other is a conductance (24 December 2026: before, a voltage branch
+        // whose current was an unknown).  m parallel devices divide them.
+        if (rd != 0.0) I(brd) <+ mult / rd * V(brd); else V(brd) <+ 0.0;
+        if (rs != 0.0) I(brs) <+ mult / rs * V(brs); else V(brs) <+ 0.0;
+        if (rg != 0.0) I(brg) <+ mult / rg * V(brg); else V(brg) <+ 0.0;
     end
 endmodule

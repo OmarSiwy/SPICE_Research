@@ -2025,6 +2025,10 @@ core's compile cost must not grow with the number of models.
 self-heating too, noise within 1e-7, a chain of four inverters within 1.4 mV; seen red at tighter limits and without the check of the card. ASAP7 is written for BSIM-CMG 107: `capmod`, `coremod`, `nseg` and `etaqm` are no longer known, and the reader says so.
 *Slow, and said in the guide:* 17.8 s for ngspice's 5.0 on 1,000 transistors (`research/finfet/README.md`). The kernel is request 69's third part. It is no default model. BSIM-BULK and BSIM-IMG run with the same lines and stay out until someone asks.
 
+**M17. A MESFET's or a HEMT's series resistance of 0 is no node, and one that is there costs no current.** `mesa.va` and `hfet1.va` wrote each resistance as `V(b) <+ r * I(b)`, exact at 0 and dear: a node and a current for each, 10 unknowns inside a default MESA and 6 inside an HFET1 where ngspice's C (`mesasetup.c`, `hfetsetup.c`) makes a node only `if (r != 0)`.
+They say the same `if` now: 0 V where the card gives nothing, which VerA's `collapse` takes away, and a conductance elsewhere, which needs its node alone. *Held by* `tests/models.zig`, the nodes that the C makes for six cards, seen red at 10 for 0.
+*Time*, one core, ngspice's own HEMT inverter 200 times in a row: 1.34 s to 0.95 with its 60 ohm, 1.40 to 0.74 with none; ngspice 47 0.38 and 0.24, so these stay behind it. Its MESFET ring of 11 stages does not move. Cards with resistances change in the last digits, for the rows are written otherwise; no deck of the corpus is worse.
+
 **ML1. Two link paths, one core: a development build links the model library, a release build compiles the models inline.**
 `build/models.zig` compiles each chosen model as one object, rooted at a
 generated file whose only line calls `exportModel` of the library's
