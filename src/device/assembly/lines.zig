@@ -9,13 +9,14 @@
 //! Cites: ngspice 47 `traload.c`, `tratrunc.c`, `traacct.c`, `cktsetbk.c`; docs/DECISIONS.md T17, T18.
 //!
 //! Contents:
-//! - `pub const Delay = struct`: a slot of the matrix that turns with the frequency.
+//! - `pub const Delay = struct`: what an end reads of the other, which turns with the frequency.
 //!     - `pub fn at(delay: Delay, resting: f64, omega: f64) std.math.Complex(f64)`
 //! - `pub const Lines = struct`: one lane batch's.
 //!     - `pub fn init(arena: Allocator, circuit: *const Circuit, layout: root.Layout, stage: *root.Stage, pattern: core.pattern.Pattern, vntol: f64) Allocator.Error!Lines`
 //!     - `pub fn start(lines: *Lines, arena: Allocator, x: []const f64, given: []const bool, clock: *Clock) Allocator.Error!void`
 //!     - `pub fn arrive(lines: *const Lines, times: []const f64, base: []const f64, offset: []f64, jacobian_step: []f64) void`
 //!     - `pub fn accept(lines: *Lines, arena: Allocator, x: []const f64, clock: *Clock, results: []const integrate.clock.Result) Allocator.Error!void`
+//! - `pub fn setMoving(circuit: *const Circuit, layout: root.Layout, stage: *root.Stage) void`
 //! - `pub fn longestStep(circuit: *const Circuit) f64`
 //! - `pub fn delaysOf(gpa: Allocator, circuit: *const Circuit, layout: root.Layout, pattern: core.pattern.Pattern) Allocator.Error![]Delay`
 
@@ -29,24 +30,27 @@ const laneIndex = core.lanes.laneIndex;
 const Circuit = core.circuit.Circuit;
 const Clock = integrate.clock.Clock;
 
-/// A slot of the matrix by which an end's equation reads the other end, or with loss its own current: at rest `resting`, at a frequency
-/// `exp(-j w seconds)` of it, and with loss by the telegraph equation.
+/// What an end's equation reads of the other end in `slot`: at a frequency `exp(-j w seconds)` of what it is at rest, with loss by the telegraph equation,
+/// which gives the end's own current another factor too; in time nothing.
 pub const Delay = struct {
     slot: u32,
     card: Instance,
-    /// Whether it is a current's, and whether of the end's own.
-    current: bool,
+    reads: enum { volts, current, itself },
+    /// Of volts, what the other end's are at rest: the slot may hold the end's `own` besides, for the ends of a line may share a node.
+    sign: f64,
     own: bool,
 
-    /// It at `omega`, over 0 where the line has loss.
+    /// The slot at `omega` where it is `resting` at rest; `omega` is over 0 where the line has loss.
     pub fn at(delay: Delay, resting: f64, omega: f64) std.math.Complex(f64) {
         const card = delay.card;
-        if (card.loss == 0) return .init(resting * @cos(omega * card.seconds), -resting * @sin(omega * card.seconds));
+        const share = if (delay.reads == .volts) delay.sign else resting;
+        if (card.loss == 0) return .init(resting - share + share * @cos(omega * card.seconds), -share * @sin(omega * card.seconds));
         const Complex = std.math.Complex(f64);
         const s: Complex = .init(0, omega);
         const fading = s.add(.init(card.loss / card.seconds, 0));
-        const here: Complex = if (delay.current) std.math.complex.sqrt(fading.div(s)).mul(.init(-card.ohms, 0)) else .init(resting, 0);
-        return if (delay.own) here else here.mul(std.math.complex.exp(std.math.complex.sqrt(s.mul(fading)).mul(.init(-card.seconds, 0))));
+        const here: Complex = if (delay.reads == .volts) .init(share, 0) else std.math.complex.sqrt(fading.div(s)).mul(.init(-card.ohms, 0));
+        const turned = if (delay.reads == .itself) here else here.mul(std.math.complex.exp(std.math.complex.sqrt(s.mul(fading)).mul(.init(-card.seconds, 0))));
+        return turned.add(.init(resting - share, 0));
     }
 };
 
@@ -65,10 +69,10 @@ pub const Lines = struct {
     /// where the card does not say from which change on it counts, it is from `vntol`.
     pub fn init(arena: Allocator, circuit: *const Circuit, layout: root.Layout, stage: *root.Stage, pattern: core.pattern.Pattern, vntol: f64) Allocator.Error!Lines {
         const lanes = stage.lane_count;
+        setMoving(circuit, layout, stage);
         var all: std.ArrayList(Line) = .empty;
         var kept: u32 = 0;
-        for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| if (device.kindOf(batch) == .line) {
-            @memset(stage.field(offsets, std.meta.fieldIndex(Instance, "moving").?), 1);
+        for (circuit.batches, 0..) |batch, index| if (device.kindOf(batch) == .line) {
             for (0..batch.instance_count) |instance| try all.append(arena, .of(layout, index, &batch, instance));
             for (all.items[all.items.len - batch.instance_count ..]) |*line| {
                 if (line.card.absolute < 0) line.card.absolute = 16 * vntol / line.card.seconds;
@@ -239,6 +243,11 @@ const Line = struct {
 /// One exponential of a line with loss: its rate in 1/s, and its shares in what an end admits and in what a wave loses beside its delay.
 const Term = struct { rate: f64, admits: f64, loses: f64 };
 
+/// Sets the lines of `circuit` moving in `stage`: from its next evaluation on an end reads nothing of the other.
+pub fn setMoving(circuit: *const Circuit, layout: root.Layout, stage: *root.Stage) void {
+    for (circuit.batches, layout.offsets) |batch, offsets| if (device.kindOf(batch) == .line) @memset(stage.field(offsets, std.meta.fieldIndex(Instance, "moving").?), 1);
+}
+
 /// The longest step that may be taken on `circuit`: half its shortest delay. ngspice has no such bound: its rule for the step after a turned
 /// wave leaves nothing of a step near one delay, and past a delay an end reads what is not known yet, where rounding grows from echo to echo.
 pub fn longestStep(circuit: *const Circuit) f64 {
@@ -249,7 +258,7 @@ pub fn longestStep(circuit: *const Circuit) f64 {
     return 0.5 * shortest;
 }
 
-/// Of every line of `circuit` the slots of `pattern` by which each end's equation reads the other end, and with loss its own current. The caller owns them.
+/// Of every line of `circuit` what each end's equation reads of the other end, and with loss of its own current, in slots of `pattern`. The caller owns them.
 pub fn delaysOf(gpa: Allocator, circuit: *const Circuit, layout: root.Layout, pattern: core.pattern.Pattern) Allocator.Error![]Delay {
     var delays: std.ArrayList(Delay) = .empty;
     errdefer delays.deinit(gpa);
@@ -257,8 +266,10 @@ pub fn delaysOf(gpa: Allocator, circuit: *const Circuit, layout: root.Layout, pa
         const line: Line = .of(layout, index, &batch, instance);
         for (0..2) |end| for ([4]usize{ 2 - 2 * end, 3 - 2 * end, 5 - end, 4 + end }, 0..) |read, k| {
             if (k == 3 and line.card.loss == 0) continue;
-            const slot = slotOf(pattern, line.unknowns[4 + end], line.unknowns[read]) orelse continue; // ground
-            try delays.append(gpa, .{ .slot = slot, .card = line.card, .current = k >= 2, .own = k == 3 });
+            const column = line.unknowns[read];
+            const slot = slotOf(pattern, line.unknowns[4 + end], column) orelse continue; // ground
+            const own = k == 3 or column == line.unknowns[2 * end] or column == line.unknowns[2 * end + 1];
+            try delays.append(gpa, .{ .slot = slot, .card = line.card, .reads = if (k < 2) .volts else if (k == 2) .current else .itself, .sign = if (k == 0) -1 else 1, .own = own });
         };
     };
     return delays.toOwnedSlice(gpa);
