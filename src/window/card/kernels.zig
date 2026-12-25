@@ -96,7 +96,7 @@ pub const Dots = group.Kernel("window_dots", Call, void, [group.size]f64, group.
 }.store});
 
 /// Vector `index` of the basis: `w` less its parts along the ones before, at
-/// length one. One pass, and the basis in f32: a solve ends at a thousandth of its first residual, far above both roundings.
+/// length one. One pass: on an f64 basis what is left of them is the square of the reduction, times its rounding.
 pub const Update = group.Kernel("window_update", Call, void, [layout.basis_max + 1]f64, group.size, .{ struct {
     fn gather(args: *const Call, at: At, _: *void, along: Pointer([layout.basis_max + 1]f64)) void {
         if (at.thread > args.index) return;
@@ -117,8 +117,8 @@ pub const Update = group.Kernel("window_update", Call, void, [layout.basis_max +
         const element = at.element();
         if (element >= @as(usize, view.unknowns) * view.lanes) return;
         var value = view.w[element];
-        for (0..args.index) |k| value = @mulAdd(f32, @floatCast(-along[k]), directionOf(view, view.v, k)[element], value);
-        directionOf(view, view.v, args.index)[element] = value * @as(f32, @floatCast(along[args.index]));
+        for (0..args.index) |k| value = @mulAdd(f64, -along[k], directionOf(view, view.v, k)[element], value);
+        directionOf(view, view.v, args.index)[element] = value * along[args.index];
     }
 }.store });
 
@@ -127,7 +127,7 @@ pub const Right = group.Elements("window_right", Call, group.size, struct {
     fn body(args: *const Call, element: usize) void {
         const view = &args.view;
         const at = Cell.ofStage(args, element) orelse return;
-        var right = directionOf(view, view.v, args.index)[at.into] / view.scale[at.into];
+        var right = @as(f32, @floatCast(directionOf(view, view.v, args.index)[at.into])) / view.scale[at.into];
         if (args.stage == 1) {
             const round = &view.round[0];
             const before: Cell = .{ .row = at.row, .lane = at.lane - 1, .into = at.into - 1 };
@@ -391,7 +391,7 @@ fn Chain(comptime given: [:0]const u8, comptime T: type, comptime body: type) ty
             }
             const row = at.element() / lanes_max;
             const lane = at.thread % lanes_max;
-            if (row < view.unknowns and lane < view.lanes) view.w[row * view.lanes + lane] = if (own.cell) |cell| @floatCast(body.end(args, cell, own.begun, own.sum, beside)) else 0;
+            if (row < view.unknowns and lane < view.lanes) view.w[row * view.lanes + lane] = if (own.cell) |cell| body.end(args, cell, own.begun, own.sum, beside) else 0;
         }
     };
     comptime std.debug.assert(lanes_max == 16); // four doublings, which leave the sums on side 0

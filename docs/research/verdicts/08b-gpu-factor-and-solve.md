@@ -83,16 +83,6 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 - **Not built:** 60 to 80 lines, 126 MB an inverse for 90, and a sorting on the host for every inverse.
 - **Evidence.** [Report](../../../research/campaign/card/wait/README.md).
 
-### card-asleep Sleeping transistors skipped on a card: DISCARDED
-
-**2026-12-25.** Counted on `layout_rw` at 12 steps, no kernel written.
-
-- **What it is.** A transistor whose terminals hardly moved since it was last evaluated keeps its linear model, as on the CPU.
-- **Counted** over 542 rounds: 59% moved by more than 1 uV, 41% by 10 uV, 25% by 0.1 mV, 13% by 1 mV. The line was half, and 1 uV is the fixed threshold whose error is known.
-- **Reasoning.** What it could save is this card's double precision, 17.5 s of 56; an H100 spends about a second on all transistors.
-- **What would reopen it.** The CPU's budget a terminal (ce-budget) counted at 12 steps, on a card poor in double precision.
-- **Evidence.** [Report](../../../research/campaign/card/wait/README.md).
-
 ### card-sweeps The held factor improved on the card: DISCARDED for now
 
 **2026-12-25.** Counted on the host, no kernel written.

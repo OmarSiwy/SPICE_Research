@@ -3,9 +3,9 @@
 //! entry's, a site's) steps lie side by side, `[row * lanes + lane]`; what
 //! outlives a round lies in pools of `slots` planes, `[row * slots + slot]`,
 //! where a step keeps its slot as it moves to the front and into the past,
-//! so nothing is copied. Residuals and charges are f64; the
-//! matrices, the held inverses, the basis and the directions f32. Steps past
-//! the window's end hold zeros.
+//! so nothing is copied. Residuals, charges and the basis are f64; the
+//! matrices, the held inverses and the directions f32. Steps past the
+//! window's end hold zeros.
 //! Cites: `research/campaign/card/core/README.md`.
 //!
 //! Contents:
@@ -105,9 +105,9 @@ pub const View = extern struct {
     out: Global(f64),
     /// The solve: the basis, the directions, the vector in the making, its scale, each row's inverted diagonal, the
     /// stages' vectors, the update. A direction, a guess and the update have a row for each of `x`.
-    v: Global(f32),
+    v: Global(f64),
     z: Global(f32),
-    w: Global(f32),
+    w: Global(f64),
     scale: Global(f32),
     pivot: Global(f32),
     right: Global(f32),

@@ -1,6 +1,6 @@
 # Where a card's waiting goes: `layout_rw`, 25 December 2026
 
-**In short.** What bound the solve was one thread's walk down a row of 98,652 entries; `card-long-rows` mends it, 56.1 to 47.5 s on the RTX 3070. Of four further levers none is built: the basis in f32 and a looser stop are out, sleeping transistors are out by their line, held products in slices are a lead of some 2 s here and 0.6 to 1.0 on an H100 (estimates).
+**In short.** What bound the solve was one thread's walk down a row of 98,652 entries; `card-long-rows` mends it: 56.1 to 47.5 s on the RTX 3070, of which 3.9 s are the kernel and the rest a count that fell by chance (`card`). Of four further levers none is built: the basis in f32 and a looser stop are out, sleeping transistors are out by their line, held products in slices are a lead of some 2 s here and 0.6 to 1.0 on an H100 (estimates).
 
 Measured on an RTX 3070 and a Ryzen 9 3950X at 0e6be8f4 with `trial.diff`, what stands on `card-long-rows` with `trial-2.diff` on d1cbd7b7; the H100 is the paid run's log (`../core/paid`, branch `run/layout`) and arithmetic. The same question by `card`, with its own timers: `../core/README.md`, section 11, on `card-h100-record`.
 
