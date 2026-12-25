@@ -1413,6 +1413,18 @@ that jump it looked right, and it was 21 mV off for 12.
 *Why 1 S holds the nodes.* No DC current reaches them, so any conductance puts them at 0 V exactly. `gmin` would do for a lone node and not for an island with resistors inside: 1,000 S beside
 1e-12 S leaves too few digits, and K26's test refuses the factor.
 
+**C15. An operating point that time would not hold is told, and left.** (The line, written before any code.)
+Newton finds a latch halfway between its states as readily as in one of them, and calls it complete. Two are known: `caravel_clocking_use` from a climb that held its stray nodes (C14's dropped
+form), still for 18 ns in ngspice's transient and then 31 nodes fell; and `mem_plus`, today's climb, all 1,024 memory cells undecided where ngspice 47 has them decided, so that an output reads 1 for its 0 over 24 ns.
+At such a point `G + s C` has a root at a real `s > 0`. An oscillator at rest has growing roots too, but in pairs that swing: its point is right, there is no other, and it must stay. The sign of a determinant,
+the idea on record, sees neither 1,024 equal cells, which turn it an even number of times, nor how many there are.
+*First a study, on the matrices of real points, outside the core:* which cheap test finds the real growing roots; the roots themselves, by a sparse eigensolver, are its oracle. *The line for what is then built:*
+(1) it finds both points above; (2) it is silent on every point that holds: `smult20`, `dac`, `digital_pll`, `caravel_clocking`, `caravel_clocking_use` as they stand, which ngspice holds for 1 us, and every
+open deck of the coverage set whose point has no real growing root; oscillators and rings keep their bytes; (3) at most a twentieth of the climb's time on every open deck, one core; (4) a point it finds is pushed along
+the direction found and solved again; the new one must pass the test itself and be held by ngspice for 1 us, else the first stands and the report says that it is balanced; the report counts the nodes that were
+pushed over; (5) at most 120 lines in `src/`.
+*Known beforehand:* ngspice's `.op` has no such test and reports a balanced point as we do. `tests/continuation.zig` holds a latch to it for that reason, from equal halves and no nodeset. This would part from ngspice there, on purpose.
+
 ## The transient loop and B5 (plan phase 2)
 
 **T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**
