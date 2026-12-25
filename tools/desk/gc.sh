@@ -1,5 +1,5 @@
 #!/bin/bash
-# gc.sh [<budget in GB>]: empties the shared Zig cache once it is over its budget (80), with every build stopped. Zig 0.17.1 has no
+# gc.sh [<budget in GB>]: empties the shared Zig cache once it is over its budget (110), with every build stopped. Zig 0.17.1 has no
 # collector of its own, and a cache with holes fails a build that hits them, so all of it goes: a cold build is 90 s.
 # Run by merge.sh after a push. New busy.sh jobs wait at the lock; running builds are waited for, 20 minutes at most.
 set -u
@@ -9,7 +9,7 @@ for f in /dev/shm/pair.*; do [ ! -e "$f" ] || [ -d "/proc/$(echo "${f##*/}" | cu
 for t in /dev/shm/tmp*/; do
   [ -e "${t}0-0" ] && [ -e "${t}0-1" ] && [ -n "$(find "$t" -maxdepth 0 -mmin +180)" ] && ! ls -l /proc/[0-9]*/exe /proc/[0-9]*/cwd 2>/dev/null | grep -qF "${t%/}/" && rm -rf "$t"
 done
-d=$(cd "$(dirname "$0")" && pwd); cache=/home/omare/Documents/Projects/Ongoing/SPICE_Research/.zig-cache; budget=${1:-80}
+d=$(cd "$(dirname "$0")" && pwd); cache=/home/omare/Documents/Projects/Ongoing/SPICE_Research/.zig-cache; budget=${1:-110}
 size=$(du -s --block-size=1G "$cache" 2>/dev/null | cut -f1); free=$(df --block-size=1G --output=avail "$cache" | tail -1 | tr -d ' ')
 [ "$size" -gt "$budget" ] || { echo "cache ${size} GB of $budget, $free GB free"; exit 0; }
 exec 8> "$d/whole.lock"; flock 8

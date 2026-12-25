@@ -133,6 +133,12 @@ def decisions():
     """A number is one decision's: two branches that meet took M18 twice on 25 December. P1 to P13 were taken twice in the first week and are cited so."""
     numbers = collections.Counter(re.findall(r"(?m)^(?:[-*] )?\*\*([A-Z]+\d+[a-z]?)[.:]", read(f"{ROOT}/docs/DECISIONS.md")))
     bad.extend(f"DECISIONS.md: {n} decisions are numbered {number}" for number, n in numbers.items() if n > 1 and not re.fullmatch(r"P([1-9]|1[0-3])", number))
+    # .gitattributes joins both sides of the log, so a line that one branch changed comes back beside its old form.
+    subjects = collections.defaultdict(list)
+    for n, line in enumerate(read(f"{HERE}/16-log.md").splitlines(), 1):
+        if line.startswith("| ") and not line.startswith("| What |"):
+            subjects[re.sub(r"^[^:`]{2,40}: ", "", line[2:].split(" | ")[0]).lower()].append(n)
+    bad.extend(f"16-log.md: lines {', '.join(map(str, at))} are on one subject: {what[:80]}" for what, at in subjects.items() if len(at) > 1)
     for n, line in enumerate(read(f"{HERE}/16-log.md").splitlines(), 1):
         if line.startswith("| ") and line.count(" | ") != 2:
             bad.append(f"16-log.md:{n}: {line.count(' | ') + 1} columns, not 3, so find.py does not see it")
