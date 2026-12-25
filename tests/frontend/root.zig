@@ -659,7 +659,7 @@ test "under uic every node starts at zero, and a source's first step goes throug
 }
 
 test "under uic nothing moves where every terminal of a device with nodes of its own is given one voltage" {
-    // Oracle: no current without a voltage, and ngspice 47, which takes a device's volts from its outer nodes there
+    // Oracle: no current without a voltage but a substrate's leak, a nanovolt here, and ngspice 47, which takes a device's volts from its outer nodes there
     // (`MOS1getic`). One alone keeps its nodes in the matrix, three alike are closed over them where their kernel has a block.
     // `research/models/given_start.py` asks every kind of the library, beside ngspice.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -672,7 +672,7 @@ test "under uic nothing moves where every terminal of a device with nodes of its
         .{ "gummel_poon", "q! a! g! s! n", "npn(is=1e-16 bf=100 rb=100 rc=50 re=1 cje=1p cjc=1p)" },
         .{ "jfet", "j! a! g! s! n", "njf(beta=1m vto=-2 rd=50 rs=50 cgs=1p cgd=1p)" },
         .{ "hfet2", "z! a! g! s! n l=1u w=10u", "nhfet(level=6 rd=60 rs=60)" },
-    }) |case| inline for (.{ "1", "123" }) |copies| {
+    }) |case| for ([_][]const u8{ "1", "123" }) |copies| {
         errdefer std.debug.print("{s}, {d} alike\n", .{ case[0], copies.len });
         if (std.meta.stringToEnum(device.Kind, case[0]) == null) continue; // `-Dmodels=all` has it
         var deck: std.ArrayList(u8) = .empty;
@@ -685,7 +685,7 @@ test "under uic nothing moves where every terminal of a device with nodes of its
         const result = told.results[0];
         for (result.varnames, 0..) |name, column| if (name[0] == 'v') {
             var row = column;
-            while (row < result.data.len) : (row += result.varnames.len) try testing.expectApproxEqAbs(2, result.data[row], 1e-9);
+            while (row < result.data.len) : (row += result.varnames.len) try testing.expectApproxEqAbs(2, result.data[row], 1e-6);
         };
     };
 }

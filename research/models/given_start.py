@@ -3,10 +3,11 @@ voltage under `uic`: nothing drives a current, so nothing may move. ngspice
 takes a device's volts from its outer nodes there (`MOS1getic` and the like), so
 the nodes inside stand where the outer ones do.
 
-    python3 research/models/given_start.py OURS NGSPICE FOLDER
+    python3 research/models/given_start.py OURS NGSPICE FOLDER [SKY130 GF180]
 
-OURS is a `circuit-spice` of every model. Prints per kind the most volts any given
-node moved in 100 ps in ngspice, in ours alone and in ours three alike (which are
+OURS is a `circuit-spice` of every model; SKY130 is `sky130.lib.spice`, GF180 `sm141064.ngspice`, whose plain
+transistors, drawn, are then asked too. Prints per kind the most volts any given
+node moved in 100 ps in ngspice, and in ours alone, two alike and three alike (which are
 closed over their inner nodes, docs/DECISIONS.md DN4). Exits 1 where ours stopped or moved by 1 uV
 more than ngspice. BSIM3 is not here: the core has no charges of it, so no transient.
 
@@ -48,9 +49,22 @@ KINDS = {
 }
 
 
+def of_kits(sky130, gf180):
+    """The plain transistors of both kits, 1 um wide and drawn: areas, perimeters and squares of an end 0.29 um long."""
+    drawn = "ad={a} as={a} pd={p} ps={p} nrd=0.29 nrs=0.29"
+    sky = [f".lib {sky130} tt", ".options wnflag=1"]
+    gf = [f".include {pathlib.Path(gf180).parent / 'design.ngspice'}", f".lib {gf180} typical"]
+    kinds = {}
+    for name in ("sky130_fd_pr__nfet_01v8", "sky130_fd_pr__pfet_01v8", "sky130_fd_pr__nfet_01v8_lvt", "sky130_fd_pr__nfet_g5v0d10v5"):
+        kinds[name] = ("x{k} d{k} g{k} s{k} b{k} " + f"{name} l={0.5 if 'g5' in name else 0.35 if 'lvt' in name else 0.15} w=1 " + drawn.format(a=0.29, p=2.58), FOUR, sky)
+    for name in ("nfet_03v3", "pfet_03v3"):
+        kinds[name] = ("x{k} d{k} g{k} s{k} b{k} " + f"{name} l=0.28u w=1u " + drawn.format(a="0.29p", p="2.58u"), FOUR, gf)
+    return kinds
+
+
 def deck(line, terminals, card, copies):
     """The first terminal behind a resistor from a source, every other one on a capacitor alone, all at 2 V."""
-    text = ["given", f".model n {card}", "vd sup 0 2"]
+    text = ["given", *([f".model n {card}"] if isinstance(card, str) else card), "vd sup 0 2"]
     given = ["v(sup)=2"]
     for k in range(1, copies + 1):
         text.append(line.format(k=k))
@@ -99,7 +113,8 @@ def moved(folder, terminals, text, program, ngspice):
     out.unlink(missing_ok=True)
     if ngspice:
         path.write_text(text + f".control\nset wr_singlescale\nset wr_vecnames\noption numdgt=12\ntran 1p 100p uic\nwrdata {out} {' '.join(names)}\nquit\n.endc\n.end\n")
-        said = subprocess.run([program, "-b", str(path)], capture_output=True, text=True, timeout=60)
+        mode = ["-D", "ngbehavior=hsa"] if "sky130" in text else []
+        said = subprocess.run([program, *mode, "-b", str(path)], capture_output=True, text=True, timeout=60)
         rows = [line.split() for line in out.read_text().splitlines()[1:]] if out.exists() else []
         rows = [row[1:] for row in rows]
     else:
@@ -117,11 +132,12 @@ def main():
     ours, ngspice, folder = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3]).resolve()
     folder.mkdir(parents=True, exist_ok=True)
     wrong = 0
-    for kind, (line, terminals, card) in KINDS.items():
+    kits = of_kits(*sys.argv[4:6]) if len(sys.argv) > 4 else {}
+    for kind, (line, terminals, card) in (KINDS | kits).items():
         found = [moved(folder, terminals, deck(line, terminals, card, 1), ngspice, True)]
-        found += [moved(folder, terminals, deck(line, terminals, card, copies), ours, False) for copies in (1, 3)]
+        found += [moved(folder, terminals, deck(line, terminals, card, copies), ours, False) for copies in (1, 2, 3)]
         wrong += any(isinstance(volts, str) or volts > 1e-6 + (0 if isinstance(found[0], str) else found[0]) for volts in found[1:])
-        print(f"{kind}: " + ", ".join(f"{who} {volts if isinstance(volts, str) else format(volts, '.2g')}" for who, volts in zip(("ngspice", "ours alone", "three alike"), found)))
+        print(f"{kind}: " + ", ".join(f"{who} {volts if isinstance(volts, str) else format(volts, '.2g')}" for who, volts in zip(("ngspice", "ours alone", "two alike", "three alike"), found)))
     for level in (1, 2, 3, 6, 9):
         text = ring(level)
         want, got = crossings(folder, text, ngspice, True), crossings(folder, text, ours, False)

@@ -1404,6 +1404,10 @@ that jump it looked right, and it was 21 mV off for 12.
 | `pc_frame` | 6,527 | no step taken; its currents balance | |
 | `digital_pll_use` | | no point: with every input still 406 nodes swing by over 0.6 V | |
 
+*Clause (4), counted:* 146 decks of the coverage table and of our own, main against this change: 142 have the same bytes, the layouts among them. The other four: `dac` and `pc_frame` find their points now
+(main ran into the 200 s given to a run on `pc_frame`, which has none there); `smult20` ran into them on both sides beside others' work, so nothing was compared, and has no point on main; `logic_1k_psp` ran into them on main's side
+alone and fails after the 25,706 iterations of main's run of 23 December, as ngspice 47 stops there.
+
 *The report cannot say "it oscillates".* The settling only knows that 400 steps went by and nothing came to rest, and `smult20`, which has a point, looks the same to it. So it says failed.
 *The oracle of a floating gate with a path charge is the slow rise, never `uic`.* Level 1, 1 pF behind the inverter, v(g):
 
