@@ -148,6 +148,11 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     defer deck.deinit();
     const passes = try deck.passes(arena, notes);
     const measures = try deck.measures(arena, notes);
+    if (arguments.out != null and (arguments.format == .touchstone or arguments.format == .citi)) {
+        for (deck.outline.controls.items) |control| {
+            if (control.kind == .sp) break;
+        } else return notes.refuse(&deck.outline.files, .unsupported, .{ .at = 0, .file = 0 }, "a {t} file holds the parameters of ports, and this deck has no '.sp'", .{arguments.format});
+    }
     var threads = arguments.threads orelse 1;
     var chosen: Chosen = .{ .pins = .{}, .alone = threads };
     const groups = frontend.groupsIn(passes);
