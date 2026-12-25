@@ -7,6 +7,8 @@
 //   Sydney University doping-profile parameter B.
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
+// Changed here, 25 December 2026, against jfetload.c:226 to 248: the gate's current under -3 N Vt, and its gmin, which does
+// not grow with AREA.
 //
 // Topology (jfetload.c): D--RD--dp, S--RS--sp, gate junction diodes g--dp and
 // g--sp, channel current dp--sp, normal/inverse mode swap on sign(vds).
@@ -74,14 +76,17 @@ module jfet(d, g, s);
 
     // Gate junction: I = IS(T)(e^(v/NVt)-1) + gmin*v. Above arg = 80 the
     // exponential is continued by its tangent, keeping dI/dV finite and
-    // non-zero so Newton can climb back. Reverse is exact (e^-large -> 0), so
-    // jfetload.c's -5*N*Vt linearization is not needed.
+    // non-zero so Newton can climb back. Under -3 N Vt it is jfetload.c's
+    // -Is*(1 + (3 N Vt/(v e))^3) + gmin*v.
     analog function real gatei;
         input v, isat, nvtx, gm0;
         real v, isat, nvtx, gm0, arg;
         begin
             arg = v / nvtx;
-            if (arg < 80.0) gatei = isat * (exp(arg) - 1.0) + gm0 * v;
+            if (arg < -3.0) begin
+                arg = 3.0 / (arg * 2.718281828459045);
+                gatei = -isat * (1.0 + arg * arg * arg) + gm0 * v;
+            end else if (arg < 80.0) gatei = isat * (exp(arg) - 1.0) + gm0 * v;
             else gatei = isat * (exp(80.0) * (arg - 79.0) - 1.0) + gm0 * v;
         end
     endfunction
@@ -157,8 +162,8 @@ module jfet(d, g, s);
         vgd  = jtype * $limit(V(g, dp), "pnjlim", nvt, vcrit);
 
         // ---- gate junctions, both sides
-        igs = gatei(vgs, ist, nvt, gmin);
-        igd = gatei(vgd, ist, nvt, gmin);
+        igs = gatei(vgs, ist, nvt, gmin / area);        // gmin counts once a device, whatever its area
+        igd = gatei(vgd, ist, nvt, gmin / area);
 
         // ---- mode select on sign(vds): swap vgs <-> vgd, work with |vds|
         if (vdsc >= 0.0) begin
