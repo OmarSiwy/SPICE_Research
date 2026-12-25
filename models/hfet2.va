@@ -218,7 +218,7 @@ module hfet2(d, g, s);
         // ---- two-layer sheet charge density.  nsn is the log charge-control
         // form, nsc the second (delta-doped) layer; the harmonic combination
         // degenerates to nsn when the second layer is disabled.
-        // bb itself is only ever used as 1/bb below, so the overflow ceiling is
+        // bb is used below as bb / (1 + bb/2) alone, so the overflow ceiling is
         // harmless there; nsn must NOT freeze at the ceiling (that would be a
         // false hard saturation with gm -> 0 above vgt = 80*eta*vth), so past
         // the ceiling it takes the exact asymptote ln(1+e^x/2) -> x - ln2.
@@ -265,7 +265,9 @@ module hfet2(d, g, s);
         // first-layer barrier cap Cg1; the two alphas are the Ward-Dutton
         // partition on the knee-shaped Vds.
         dns_dnsm  = (ns / nsms) * (1.0 - cc / (1.0 + cc));
-        dnsm_base = (n0 / eta_vth) / (1.0 / bb + 0.5);
+        // Not 1 / (1/bb + 1/2): its slope is 0 * inf where bb*bb underflows, 12 V
+        // below threshold.
+        dnsm_base = (n0 / eta_vth) * bb / (1.0 + 0.5 * bb);
         if (two_layer)
             dnsm_dvgt = nsc * (nsc * dnsm_base + nsn * nsn / eta2_vth)
                       / ((nsc + nsn) * (nsc + nsn));

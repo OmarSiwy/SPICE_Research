@@ -571,6 +571,36 @@ test "BSIM4's cold start is ngspice's MODEINITJCT in each card's polarity" {
     }
 }
 
+test "a HEMT's currents, charges and partials are numbers wherever its terminals stand, up to 30 V" {
+    // Oracle: the device: a finite voltage has a finite current, a finite charge, and finite slopes of both. Far below
+    // threshold the channel's charge underflows, and a slope that divides by its square is none. The card of ngspice's own
+    // inverter (`tests/hfet/inverter.cir`).
+    var prng: std.Random.DefaultPrng = .init(0x30);
+    const parameters = [_]device.Parameter{
+        .{ .name = "rd", .value = 60 },       .{ .name = "rs", .value = 60 },       .{ .name = "m", .value = 2.57 },
+        .{ .name = "lambda", .value = 0.17 }, .{ .name = "vs", .value = 1.5e5 },    .{ .name = "mu", .value = 0.385 },
+        .{ .name = "vto", .value = 0.3 },     .{ .name = "eta", .value = 1.32 },    .{ .name = "sigma0", .value = 0.04 },
+        .{ .name = "vsigma", .value = 0.1 },  .{ .name = "vsigmat", .value = 0.3 }, .{ .name = "nmax", .value = 6e15 },
+    };
+    for ([_][]const u8{ "hfet1", "hfet2" }) |name| {
+        const kind = std.meta.stringToEnum(device.Kind, name) orelse continue; // built with other models
+        const card = try device.prepare(testing.allocator, kind, &parameters, &.{ .{ .name = "l", .value = 1e-6 }, .{ .name = "w", .value = 1e-5 } });
+        defer testing.allocator.free(card);
+        const record = device.layoutOf(kind);
+        for (0..4000) |point| {
+            var in: [1][columns_max]f64 = undefined;
+            inputs(record, &in, prng.random());
+            for (in[0][0..record.unknown_count]) |*volts| volts.* = 60 * prng.random().float(f64) - 30;
+            var out: [1][columns_max]f64 = undefined;
+            call(device.entriesOf(kind).linearize, card, &in, inputCount(record), &out, record.linearize_count);
+            for (record.outputs[0..record.linearize_count], out[0][0..record.linearize_count]) |output, value| {
+                errdefer std.debug.print("{s}, point {d}: {t} of row {d}, column {d} is {d} at {any}\n", .{ name, point, output.plane, output.row, output.column, value, in[0][0..record.unknown_count] });
+                try testing.expect(std.math.isFinite(value));
+            }
+        }
+    }
+}
+
 test "a MESFET or a HEMT has a node inside for each resistance its card gives, and none for the others" {
     // Oracle: ngspice 47's `mesasetup.c` and `hfetsetup.c`, which make a node where the resistance is not 0 and take the
     // outer one where it is.
