@@ -72,7 +72,6 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 - **Kill line.** On 8 processors, over 0.7 of the products as they are once the long rows are cut.
 - **Evidence.** [Report](../../../research/campaign/card/wait/README.md).
 
-### card-sweeps The held factor improved on the card: OPEN
 ### card-sweeps The held factor improved on the card: DISCARDED for now
 
 **2026-12-25.** Counted on the host, no kernel written.
