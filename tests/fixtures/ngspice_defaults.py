@@ -111,6 +111,8 @@ CARDS = {
     "bsim4_tunnel_ends_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 dlcig=2e-9 toxe=1e-9", "w=1e-6 l=1e-7", SHORT, ""),
     # A transistor that shares its source with its neighbour, as extracted ones do: the area is counted once.
     "bsim4_source_shared_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2", "w=1e-6 l=1e-7 ad=1e-13 pd=1.2e-6 as=0 ps=0", FORWARD, ""),
+    # Six volts over 1.5 nm: the thickness of the charge layer before its smoothing is e^30 of what it is after.
+    "bsim4_strong_gate_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 toxe=1.8e-9 toxp=1.5e-9", "w=5e-6 l=5e-6", [(0.1, 5.0, -1.5), (0.1, 6.0, -1.5), (1.0, 6.0, -1.5)], ""),
     "bsim4_vbx_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 vbx=-1.9", "w=1e-6 l=1e-7", SHORT, ""),
     # Off its nominal temperature: the laws of two parameters of the mobility, the second under each tempmod that forgot it.
     "bsim4_warm_ucs_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=3 ud=0.5 ucste=-1 tnom=60", "w=1e-6 l=1e-7", SHORT, ""),

@@ -55,6 +55,7 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // - what a card leaves out is b4set.c's: wlpeb and plpeb zero and not wlpe0 and plpe0; aigbacc 1.36e-2, lwn 1, phig 4.05, tempeot 300.15 K,
 //   leffeot 1 and weffeot 10; ua, uc and uc1 of mobmod 5 and 6 those of 1 and 2; l and w 5 um. research/models/defaults.py compares the 835 both have;
 // - dlcigd left out is dlcig, not lint (b4set.c); the drain's junction is set up where the source's has no current too (b4temp.c);
+// - the charge layer's thickness under a strong gate is written so that its slope does not cancel (b4ld.c writes the slope out);
 // - tunnelling through the gate goes with the volts at the gate, Vgs and Vgs - Vbs, not with those behind its depleted layer (b4ld.c);
 // - with a metal gate the oxide's thickness is worked out from the device's own threshold, delvto and stress in it, not the model's (b4temp.c);
 // - ucs follows the temperature by ucste, and ud by ud1 under every tempmod, not under 3 alone (b4temp.c);
@@ -9278,7 +9279,8 @@ module bsim4va(d, g, s, b);
                 LINK = 1.0e-3 * BSIM4toxp;
                 V3 = BSIM4ldeb - Tcen - LINK;
                 V4 = sqrt(V3 * V3 + 4.0 * LINK * BSIM4ldeb);
-                Tcen = BSIM4ldeb - 0.5 * (V3 + V4);
+                // b4ld.c's 0.5 * (V3 + V4) without the two cancelling: Tcen may be e^30 of ldeb, and the slope was a rounding of that.
+                Tcen = BSIM4ldeb - 2.0 * LINK * BSIM4ldeb / (V4 - V3);
 
                 Ccen = epssubl / Tcen;
                 T2 = Cox / (Cox + Ccen);
