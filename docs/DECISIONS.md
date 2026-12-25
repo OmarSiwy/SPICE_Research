@@ -1165,6 +1165,13 @@ the hold's current over 1e10 while held and by nothing after release.
 Nodesets are held in plain Newton only; ngspice also reloads them in the
 first solve of each stepping method (scaled by `CKTsrcFact`). A nodeset on
 a row with no diagonal slot is not held: a source already fixes that node.
+*Two holes, closed on 24 December 2026* (request 73). (1) A `.dc` had no nodesets and said nothing: a latch of four transistors with `.nodeset v(q)=0` was
+swept in its other state, 201 points of 201 called complete. The first point has them now, every later one starts from the point before, as in ngspice
+(`dctrcurv.c`); a cold sweep has them at every point. (2) Where a source sets the node, by its value or by a formula, the hold moves only that source's
+current, here as in ngspice, and a latch of two formula sources stood between its states. ngspice finds the right one because `cktic.c` writes a
+nodeset's volts into the first iterate too. So does `op.Batch.prepare` now, but only for such a node (`homotopy.carriesCurrent`): done for every nodeset it
+sent the latch of `tests/continuation.zig` to the wrong side, for our transistors read the first iterate and ngspice's do not (MODEINITJCT).
+Every other nodeset keeps its bytes.
 
 **C6. MOS limiting for SQL follows `mos1load.c`, through the existing `limit` hook.**
 Forward (the last `vds` not negative): `DEVfetlim` on `vgs` with `vgd`
@@ -4545,6 +4552,18 @@ measured and written down, no condition; (5) 25 lines over today's.
 1.026 and 1.032; `vreg`, 16 points, one piece; P4's two as before, 1.059 and 1.074. (2) and (3) Held, no point off. (4) On one core `schmitfast` 0.51 of the time,
 `schmitt_sweep` 0.70 and 0.71, `bandgap` 0.86, the rest 0.99 to 1.01; on four 0.27, 0.62, 0.64, 0.97 and 0.97 to 1.00. On sixteen `schmitfast` 0.23
 and `schmitt_sweep` 0.67 and 0.59, but `bandgap` 1.55, 0.45 to 0.71 ms: it has no second solution and four pieces instead of eight. (5) 25 lines.
+*Beside one piece*, ms, best of 21 (one, four and sixteen workers):
+
+| sweep | one piece, 1 | before, 1 / 4 / 16 | now, 1 / 4 / 16 |
+|---|---|---|---|
+| `schmitfast` | 16.6 | 30.1 / 16.3 / 14.6 | 16.9 / 4.88 / 3.39 |
+| `schmitt_sweep` up | 1.28 | 1.88 / 0.84 / 0.76 | 1.31 / 0.51 / 0.51 |
+| `schmitt_sweep` down | 1.52 | 2.20 / 1.22 / 1.14 | 1.56 / 0.77 / 0.67 |
+| `bandgap` | 1.51 | 1.86 / 0.60 / 0.45 | 1.58 / 0.58 / 0.71 |
+| `vreg` (16 points) | 0.88 | 0.87 / 0.87 / 0.88 | 0.88 / 0.86 / 0.90 |
+| `dc_sweep_1024` (P4) | 30.9 | 33.6 / 9.16 / 4.71 | the same code |
+| `dc_sweep_64` (P4) | 2.72 | 3.04 / 1.09 / 0.78 | the same code |
+
 *Where 1.10 does not hold:* on `tests/balance.zig`'s trigger the way down takes 1.21 of one piece. No piece is solved twice; past the threshold
 Newton falls back on the ladder, some 100 to 200 iterations against 2.4 a point, and the walk makes that jump as well as the piece. So the bound is one
 piece, a tenth, and a jump for each threshold, which the test holds.

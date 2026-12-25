@@ -94,7 +94,7 @@ const Asker = struct {
                 // What the core cannot sweep has passes of its own, and this may be one.
                 if (!sweep.isPlain() and asker.whole) return;
                 const swept = try asker.source(cursor);
-                try asker.dc.append(arena, .{ .swept = .{ .source = swept }, .start = sweep.inner.start, .stop = sweep.inner.stop, .step = sweep.inner.step });
+                try asker.dc.append(arena, .{ .swept = .{ .source = swept }, .start = sweep.inner.start, .stop = sweep.inner.stop, .step = sweep.inner.step, .nodesets = asker.nodesets.items });
                 try asker.query("dc", asker.dc.items.len - 1);
                 asker.asks.items[asker.asks.items.len - 1].scale = try asker.scaleOf(sweep);
             },
@@ -365,8 +365,6 @@ const Asker = struct {
             if (!cursor.take(')') or !cursor.take('=')) return asker.fault(.form, at, "this card is 'v(node)=value ...'", .{});
             const volts = asker.evaluator.value(&cursor) catch |err| return if (err == error.OutOfMemory) err else {};
             const id = found catch |err| if (err == error.OutOfMemory) return err else continue;
-            // The start does not reach such a node (request 73), and a latch then rests between its two states, which reads as an answer.
-            if (control.kind == .nodeset and std.mem.findScalar(core.circuit.NodeId, asker.built.given, id) != null) return asker.fault(.unsupported, at, "a .nodeset on a node whose volts a formula gives is not built", .{});
             try list.append(asker.arena, .{ .node = id, .volts = volts });
         }
     }

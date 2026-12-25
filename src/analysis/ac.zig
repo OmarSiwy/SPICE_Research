@@ -201,6 +201,8 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     // Per frequency, each unknown's real and imaginary parts.
     const phasors = try gpa.alloc(f64, 2 * n * frequencies);
     defer gpa.free(phasors);
+    // The count holds a diagonal for every unknown, and the swept source alone brings two, its node and its branch.
+    assert(context.linear.member.sparse_lu.symbolic.counts.nonzeros >= 2);
     const length: u32 = @intCast(std.math.clamp(segment_bytes / (8 * 16 * context.linear.member.sparse_lu.symbolic.counts.nonzeros) * 8, 8, segment_lanes));
     const segment_count = @divCeil(frequencies, length);
     const flags = try gpa.alloc(bool, 2 * @as(usize, segment_count));

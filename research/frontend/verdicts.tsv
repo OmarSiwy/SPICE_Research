@@ -219,7 +219,7 @@ pass	dc/fine_step.sp
 unjudged	dc/hysteresis_segments_schmitt.sp	stderr_line
 pass	dc/mixed_voltage_current.sp	
 pass	dc/nested_sources.sp	
-refused	dc/nodeset_sweep_latch.sp	a .nodeset on a node whose volts a formula gives is not built
+pass	dc/nodeset_sweep_latch.sp	
 pass	dc/nondivisible_stop.sp	
 pass	dc/param_source_collision.sp	
 pass	dc/param_sweep.sp	
