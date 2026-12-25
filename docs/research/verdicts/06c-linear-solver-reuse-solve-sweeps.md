@@ -390,7 +390,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Why the row does not stay in GCR.** Its unit is Newton's test of a current, 1e-12 A near zero. In f32 the rounding of the node voltages alone is more than that.
 - **Counted** (`research/flows/count.py`: a made-up block of 3,000 gates, f32, the core's stop, the held matrix factored whole; harder than our decks). At 1 ps 10 to 12 directions with 1, 10 or 100 coils of 0.1 or 1 nH, for 11 to 12 with an ideal supply. At 10 ps 36 to 42 for 38 to 40, but two solves of twelve stalled, both with ten coils behind a factor of half the step. With the row kept and its current near zero, nine of twelve stalled at 10 ps; at 1 mA it does as well as taken out. At 100 ps every solve stalls, the ideal supply's too.
 - **What it assumes.** `1/z` within some 1e5 of its nodes' own conductances, else f32 loses the difference of the two nodes: then f64 and the exact factor, as now.
-- **Not covered.** Mutual inductance, whose row names another current, and controlled sources: refused as today.
+- **Not covered.** Mutual inductance, whose row names another current. Controlled sources were refused too, until [held-controlled](#held-controlled-a-controlled-source-taken-out-of-the-held-solve-with-weights-taken).
 - **Measured** (Ryzen 9 3950X, whole runs; the share of what the refusal costs that comes back, one core and four). A 0 V source in the supply 98 and 97%, in one gate's wire 97 and 92%, a bond wire of 1 nH 50 and 35% for a line of 80%. The bond wire's transient alone, from a given start, 99 and 92%: the rest is its operating point ([coil-start](#coil-start-a-coil-taken-for-a-wire-where-the-operating-point-looks-for-supplies-taken)). Steps, iterations and errors are the exact factor's.
 - **Tried and taken out: a stop that knows of the currents.** In a nearly linear circuit an ammeter's current near zero asked for one iteration of 126 more. Solving every system both ways showed why: after a move of 16,000 tests the volts were good to 0.0007 of theirs and the current off by 9 of its own. A least reach by each current's test mended the quiet solves, not that one, and cost up to 0.7 directions a solve on real decks whose iterations never differed.
 - **Cost.** 345 lines of code where 180 were estimated: the order in which sources hang on each other, and the way back, took the rest. 2 to 3% of a run, serial, so 1,000 transistors with such an unknown on four cores run 4 to 7% slower than with the exact factor. Reading the assembled plane in place, with only the touched entries set apart, would save most of that for a second path in the fill.
@@ -492,3 +492,21 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Measured.** 0.85 of a run at one worker and at four on `logic_10k` with its times 30-fold. Of 739 solves 41 went to the exact factor before, none after; with ten coils 23 of 1,250 before and 1 of 1,247 after.
 - **What it assumed wrongly at first.** That only the held factor goes stale: with the renewal behind that alone 42 solves still went to the exact factor.
 - **What is left.** One solve that stalls behind a factor of its very matrix, 21 ms where an exact one takes 6: most of it is the first exact factor of the run, whose planes are made there.
+
+### held-controlled A controlled source taken out of the held solve with weights: TAKEN
+
+- **What it is.** HF13 takes an ideal source out by making its two nodes one. A controlled one has third nodes: those its row reads (`E`) or those whose rows its current enters (`F`). The node that leaves then stands for its partner and, times the gain, for what is read, and its row goes to its partner's and, times the gain, to those it feeds. A coil's four entries go by the same rule.
+- **Reasoning.** The elimination is exact whatever the gain is, so nothing after it knows of the source. The held factor must stay one of branches, so it is made without the gains, and GCR sees them in the matrix it multiplies by, as it sees a transconductance.
+- **What was hard.** The order. Which node leaves is a tree's question, and a third node must stay: a tree is rooted there. When a source may leave is another: after all it reads. As one step the coupled coils were refused, for a tree rooted at its first source; as two they go.
+- **Counted.** 1,627 directions on `logic_10k` with and without `E`, 1,632 with `F`, 1,686 with a gain of 100,000 in feedback.
+- **Cost on the way.** Copied an entry at a time, the matrix made a run with `E` 1.08 of the deck without on four workers; shared by the workers 1.08 still, a meeting and the lines it moved ate the gain. In whole stretches it is most of the way to nothing on one worker, since almost all entries stand as they stood.
+- **Result.** The clock is being measured.
+- **What it does not do.** `H`, and with it a netlist's `K`, whose coils are sensed by `H`. With `F` in that place they would go, as four coupled coils written so do.
+- **Evidence.** [the lines and their result](../../../research/kernels/logs/controlled.txt); tests in `src/solver/linear/held/tests.zig` and `tests/held.zig`.
+
+### held-border A border around the held factor for the currents it refuses: DISCARDED
+
+- **What it is.** The rows and columns of the refused currents stay outside the held factor; each new factor solves for them once, and a small dense system closes every solve.
+- **Why it is out.** By reading: for `E` and `F` the elimination is exact and leaves nothing to border, at no solve more.
+- **What would reopen it.** A current that reads a current, `H`, alone in a large circuit.
+- **Evidence.** [DECISIONS HF17](../../DECISIONS.md#the-held-factor-candidate-as-linear-part).

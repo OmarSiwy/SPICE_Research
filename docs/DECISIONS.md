@@ -5870,7 +5870,7 @@ One such unknown in a matrix refused the held factor for the whole circuit (HF2)
 12.1 at four (`main` with `linear=sparse_lu`, 23 December). A coil's row, `v_a - v_b - w L i`, is eliminated exactly: a branch of `1/(w L)` between its nodes,
 in the held matrix and in the one GCR multiplies by. A source's row makes its two nodes one, or one node and what an ideal source holds. What was taken out is read
 back from its own row. The assembled system and the exact factor behind the held one keep every unknown, and a circuit with none of them runs the code it ran.
-Refused as before, and named in the report: a current whose row reads another current or a third node (mutual inductance, controlled sources).
+Refused as before, and named in the report: a current whose row reads another current. One whose row reads a third node, or that enters its row, goes since HF17.
 *The line, written before the code* (Ryzen 9 3950X, against `main`, at one worker and at four). Three decks, each `logic_10k` with one thing more: a bond wire of 1 nH
 in the supply, a source of 0 V in the supply, a source of 0 V in one gate's wire. On each at least 80% of what the refusal costs comes back, in time an iteration:
 of `main` on the deck less `main` on `logic_10k`. At most one direction a solve more than `logic_10k`; accepted and rejected steps equal to the exact factor's on the same deck, iterations
@@ -5914,6 +5914,22 @@ them together is nothing, and the solve says solved with an answer that is off b
 share, so the test costs one comparison an unknown and factor, and where it fails the way out is the one for a pivot that is not positive. At the line a solve is some 6% off its own update, which Newton's next pass
 sees; the deck nearest above it of 123 stands at 1.1e-5 and is within 3e-8 mV of the exact factor. Not judged where the planner tries the shape at 1 ps: there every large capacitor fails.
 *Alternatives:* a second try in f64 (HF14 took it out, and the matrix in f64 costs every solve its bandwidth); the true residual after each solve, a product more for all to catch one in 123.
+
+**HF17. A controlled source leaves the held solve as an ideal one does, with weights.**
+One voltage by a voltage (`E`) or current by a current (`F`) beside ten thousand transistors refused the held factor for all of them (HF13, request 72): `logic_10k` took 5.7 times as long on one worker and 5.0 on
+four, `drawn_10k` 2.4 and 2.3 (`main` 9a05da98, 25 December, ALONE).
+*What it does.* The row of `E` is `v_b - v_a - g (v_c - v_d) = r`: `v_b` is `v_a`, a known difference and `g` times what is read, so `b`'s column goes to `a`'s and, times the gain, to `c`'s and `d`'s. The current of `F`'s ammeter enters
+third rows: the row of the node that leaves goes to its partner's and, times the gain, to those. A coil needs a rule of its own no more: its four entries go by the same shares. Exact, as HF13 is.
+*What the factor is made of has none of it.* A gain has no counterpart across the diagonal, so the held matrix would be one of branches no more. The directions repair it, as they do a transistor's transconductance: 1,627 on `logic_10k` with
+and without `E`, 1,632 with `F`, 1,686 with an amplifier of gain 100,000 in its own feedback.
+*Order.* A source comes after those that took the nodes it hangs on, reads or feeds; a tree of sources is rooted at a third node where one touches it, since that must stay: only so do coupled coils behind wires leave.
+*Refused, by its number:* a current that reads another current (`H`, and so a netlist's `K`, whose coils are sensed by `H`; ask for `F` there), a coil with a third node, a loop of sources by their ends or by what they read.
+*The line, written before the code* (`research/kernels/logs/controlled.txt`): 1.05 of the deck without the source on both decks, with `E` and with `F`, on one worker and four; 150 lines; no byte moved elsewhere; no answer further from the exact factor's.
+*What came out.* *The clock is being measured.*
+Coupled coils, four of them, each behind `F`'s ammeters: 0.94 and 0.82 s held at `k` 0.5 and 0.999 for 3.05 and 2.58 exact (beside others' work, so an order of size and no more). 87 of 87 decks keep their bytes. *Missed by the letter:* with `F` on `logic_10k` the answer is 3.7e-11 V from the exact factor's
+where the deck without it is 1.5e-11; the other three are no further than their deck.
+*Where it gives nothing:* a circuit whose exact factor is cheap has that factor anyway, `logic_10k_awake` for one.
+*Not taken:* a border, the sources kept beside the held factor and eliminated from its solves. It costs a solve more for each new factor and dense vectors, and the elimination is exact without.
 
 ## Replay on a budget (`ce-budget`; branch `replay`)
 
