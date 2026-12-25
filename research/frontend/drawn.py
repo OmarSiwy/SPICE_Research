@@ -324,7 +324,7 @@ def bracketed(tree, scope, node):
 DEVICES = {
     "d": ("d{k} {a} {b} d1", ".model d1 d is=1e-14 cjo=1p tt=1n vj=0.8 m=0.4 rs=3"),
     "n": ("m{k} {a} {c} {b} 0 n1 w=5u l=0.5u ad=2p as=2p pd=6u ps=6u", ".model n1 nmos level=1 vto=0.7 kp=100u lambda=0.02 gamma=0.4 cgso=0.3n cgdo=0.3n tox=10n cj=0.5m cjsw=0.3n"),
-    "p": ("m{k} {a} {c} {b} s1 p1 w=5u l=0.5u ad=2p as=2p pd=6u ps=6u", ".model p1 pmos level=1 vto=-0.7 kp=40u lambda=0.02 gamma=0.4 cgso=0.3n cgdo=0.3n tox=10n cj=0.5m"),
+    "p": ("m{k} {a} {c} {b} vp p1 w=5u l=0.5u ad=2p as=2p pd=6u ps=6u", ".model p1 pmos level=1 vto=-0.7 kp=40u lambda=0.02 gamma=0.4 cgso=0.3n cgdo=0.3n tox=10n cj=0.5m"),
     "m": ("m{k} {a} {c} {b} 0 n4 w=5u l=0.1u ad=2p as=2p pd=6u ps=6u", ".model n4 nmos level=54 version=4.8.2 toxe=2n vth0=0.4 u0=0.04"),
 }
 
@@ -363,6 +363,7 @@ def transient_case(number):
             continue
         if kind in DEVICES:
             line, cards[kind] = DEVICES[kind]
+            lines += ["vp vp 0 3"] if kind == "p" and "vp vp 0 3" not in lines else []
             lines.append(line.format(k=k, a=a, b=b, c=c))
         elif kind == "k":
             lines += [f"la{k} {a} ma{k} {end * size(0.5, 3):.4g}", f"ra{k} ma{k} 0 {ohms(1, 3)}", f"lb{k} {c} mb{k} {end * size(0.5, 3):.4g}", f"rb{k} mb{k} 0 {ohms(1, 3)}"]
@@ -485,7 +486,7 @@ def judge_transient(mine, theirs, kept, number):
     with tempfile.TemporaryDirectory() as folder:
         if theirs:
             told = [ask(theirs, deck, folder) for deck in (fine, typed)]
-            whole = all(not isinstance(one, str) and one[-1][1][0] > 0.999 * times[-1] and all(abs(volt) < 1e3 for volt in one[-1][1][1:]) for one in told)
+            whole = all(not isinstance(one, str) and one[-1][1][0] > 0.999 * times[-1] and all(abs(volt) < 1e3 for _, row in one for volt in row[1:]) for one in told)
             due, coarse = (at_times(one, nodes, times) for one in told) if whole else ([], [])
             points = [[apart(coarse, due)], *due] if whole else []
         elif key not in kept or kept[key][0] != mark:
