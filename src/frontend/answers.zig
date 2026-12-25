@@ -399,7 +399,9 @@ fn isCurrent(element: ?Names.Part) bool {
     if (found.drives) return false;
     const leaf = found.name[if (std.mem.findScalarLast(u8, found.name, '.')) |point| point + 1 else 0..];
     return switch (leaf[0]) {
-        'v', 'l', 'e', 'b' => true,
+        'v', 'e', 'b' => true,
+        // Its own, or that of the wire before a coupled one, whose second is the wire's volts'.
+        'l' => std.mem.eql(u8, found.part, "0"),
         // Its first unknown is the current it follows.
         'h' => std.mem.eql(u8, found.part, "1"),
         else => false,

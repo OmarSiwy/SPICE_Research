@@ -30,6 +30,7 @@ const cards_module = @import("cards.zig");
 const cursors = @import("cursor.zig");
 const behaviour = @import("behaviour.zig");
 const calls = @import("calls.zig");
+const coupling = @import("coupling.zig");
 const expression = @import("expression.zig");
 const Formula = @import("formula.zig").Formula;
 const isFollowing = @import("formula.zig").isFollowing;
@@ -127,6 +128,7 @@ pub const Variant = struct {
     devices: [26][]const Placed = @splat(&.{}),
     /// Per rank of a call's text the variant called.
     calls: []const u32 = &.{},
+    coupled: coupling.Coupled = .{},
 };
 
 /// The letters whose elements are cards of the engine's models. A current
@@ -228,8 +230,12 @@ pub const Elaborator = struct {
         if (elaborator.settings.noise) try behaviour.quieted(elaborator, template.of('r'), made.values[0], quiet.items, &made.carried[0]);
         for (device_letters) |letter| made.devices[letter - 'a'] = try elaborator.devicesOf(template, letter, parallel, &made.bound);
         made.calls = try calls.of(elaborator, template, parallel);
+        made.coupled = coupling.of(elaborator, template, made.values[2]) catch |err| switch (err) {
+            error.Refused => .{},
+            error.OutOfMemory => return err,
+        };
         for (template.letters, 'a'..) |rows, letter| {
-            if (std.mem.findScalar(u8, "rclvix" ++ device_letters, @intCast(letter)) != null) continue;
+            if (std.mem.findScalar(u8, "rclvixk" ++ device_letters, @intCast(letter)) != null) continue;
             for (rows.place[0..@min(rows.place.len, faults_max)]) |place| try elaborator.fault(.unsupported, place, "the engine has no '{c}' element", .{std.ascii.toUpper(@intCast(letter))});
         }
         made.asked = evaluator.outside.items;

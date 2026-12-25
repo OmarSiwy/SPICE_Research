@@ -1,0 +1,137 @@
+//! Suite: coupled coils, a netlist's K, from the deck to the answer: the modes of two against their closed form, what
+//! each way to write one means, a step against ngspice's, and what is refused.
+//! Cites: ngspice 47 `inp2k.c`, `muttemp.c`, `indtrunc.c`; docs/DECISIONS.md NL24.
+//!
+//! Contents:
+//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const exec = @import("exec");
+const frontend = @import("frontend");
+const plan = @import("plan");
+const run = @import("run");
+
+const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
+
+const Unpinned = struct {
+    pub fn prepare(_: Unpinned, _: *run.Session) void {}
+};
+
+// ---- private ----
+
+/// Everything the deck `text` asks for, run on one worker; in `arena`. What was said goes into `notes`.
+fn answer(arena: Allocator, notes: *frontend.Notes, text: []const u8) !frontend.Simulated {
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var deck = try frontend.readText(gpa, testing.io, &pool, notes, "deck", text);
+    defer deck.deinit();
+    var memory: run.Memory = .init(gpa, testing.io);
+    defer memory.deinit();
+    return deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, Unpinned{});
+}
+
+fn columnOf(result: core.Result, name: []const u8) !usize {
+    for (result.varnames, 0..) |column, at| if (std.mem.eql(u8, column, name)) return at;
+    return error.NoColumn;
+}
+
+/// The size of `name` at the last frequency of a small signal, turned by a quarter: what `j w M` times an ampere is.
+fn volts(arena: Allocator, cards: []const u8, name: []const u8) !f64 {
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    errdefer for (notes.rows.items) |note| std.debug.print("{d}: {s}\n", .{ note.line, note.text });
+    // 1 A of 1e6 radians a second, so that a microhenry is a volt.
+    const text = try arena.print("bench\ni1 0 a ac 1\nr2 b 0 1g\n{s}\n.ac lin 1 159154.94309189535 159154.94309189535\n", .{cards});
+    const result = (try answer(arena, &notes, text)).results[0];
+    return result.data[2 * try columnOf(result, name) + 1];
+}
+
+// ---- tests ----
+
+test "what each way to write a K means" {
+    // Oracle: by hand, v2 = w M i1 with M = k sqrt(L1 L2) = 1 uH; ngspice 47 has the same on each deck but the call of
+    // two side by side, where it keeps M and halves the coils: twice the voltage two transformers in parallel give.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const coils = "l1 a 0 1u\nl2 b 0 4u\n";
+    const cell = ".subckt s p q kk=1\nl1 p 0 1u\nl2 q 0 4u\nk1 l1 l2 {kk}\n.ends\n";
+    for ([_]struct { []const u8, f64 }{
+        .{ coils ++ "k1 l1 l2 0.5", 1 },
+        .{ coils ++ "K1 L2 L1 -0.5", -1 },
+        .{ coils ++ "k1 l1 l2 k=0.5", 1 },
+        .{ coils ++ "k1 l1 l2 coefficient={1/2}", 1 },
+        .{ coils ++ "k1 l1 l2 1", 2 },
+        .{ coils ++ "k1 l1 l2 0.5\nk2 l1 l2 0.25", 1.5 },
+        .{ coils ++ "k1 l1 l2 0", 0 },
+        .{ "l1 a 0 1u\nl2 b 0 4u m=4\nk1 l1 l2 0.5", 1 },
+        .{ "l1 a 0 1u m=4\nl2 b 0 4u\nk1 l1 l2 0.5", 1 },
+        .{ "l1 a 0 1u tc1=0.1 dtemp=10\nl2 b 0 4u\nk1 l1 l2 0.5", @sqrt(2.0) },
+        .{ coils ++ "l3 c 0 1u\nr3 c 0 1g\nk1 l1 l2 l3 0.5", 1 },
+        .{ cell ++ "x1 a b s kk=0.5", 1 },
+        .{ cell ++ "x1 a b s kk=0.5 m=2", 0.5 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        try testing.expectApproxEqAbs(case[1], try volts(arena.allocator(), case[0], "v(b)"), 1e-7);
+    }
+    // The current of a coupled coil is its own, not what the coil in it carries.
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try answer(arena.allocator(), &notes, "rest\nv1 a 0 1\nr1 a c 10\nl1 c 0 1u\nl2 b 0 4u\ni2 0 b 5m\nk1 l1 l2 0.9\n.op\n");
+    const rest = told.results[0];
+    try testing.expectApproxEqRel(0.1, rest.data[try columnOf(rest, "i(l1)")], 1e-9);
+    try testing.expectApproxEqRel(5e-3, rest.data[try columnOf(rest, "i(l2)")], 1e-9);
+    for (rest.varnames) |name| for (name) |byte| try testing.expect(byte > ' ' and byte < 0x7f);
+}
+
+test "two equal coils swing in their two modes" {
+    // Oracle: closed form. L + M and L - M with C each, let go from 1 V and 0 V: v1 = (cos(p t) + cos(q t)) / 2 with
+    // p, q = 1 / sqrt((L +- M) C). Halving the step quarters what is left of a rule of the second order.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const slow = 1 / @sqrt(1.6e-6 * 1e-9);
+    const fast = 1 / @sqrt(0.4e-6 * 1e-9);
+    var worst: [2]f64 = @splat(0);
+    for (&worst, [_][]const u8{ "0.5n", "0.25n" }) |*far, step| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const text = try arena.allocator().print("modes\nc1 a 0 1n\nc2 b 0 1n\nl1 a 0 1u\nl2 b 0 1u\nk1 l1 l2 0.6\n.ic v(a)=1 v(b)=0\n.option reltol=1e-9 abstol=1e-18 vntol=1e-13 trtol=1000\n.tran {s} 500n 0 {s} uic\n", .{ step, step });
+        const result = (try answer(arena.allocator(), &notes, text)).results[0];
+        const at = try columnOf(result, "v(a)");
+        for (0..result.npoints) |point| {
+            const row = result.data[point * result.varnames.len ..][0..result.varnames.len];
+            far.* = @max(far.*, @abs(row[at] - (@cos(slow * row[0]) + @cos(fast * row[0])) / 2));
+        }
+    }
+    try testing.expect(worst[1] < 3e-3);
+    try testing.expectApproxEqAbs(4, worst[0] / worst[1], 0.6);
+}
+
+test "a K that names no coil, or couples as no coils do, is refused" {
+    // Oracle: by hand; ngspice 47 warns "not positive definite" of the groups and runs on, to 1e62 V.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, frontend.Code }{
+        .{ "k1 l1 l9 0.5", .unknown },
+        .{ "k1 l1 x1.l5 0.5", .form },
+        .{ "k1 l1 l.x1.l5 0.5", .unknown },
+        .{ "k1 l1 0.5", .form },
+        .{ "k1 l1 l2", .form },
+        .{ "k1 l1 l1 0.5", .form },
+        .{ "k1 l1 l2 0.5 0.6", .form },
+        .{ "k1 l1 l2 m=0.5", .unsupported },
+        .{ "k1 l1 l2 1.2", .value },
+        .{ "k1 l1 l2 0.7\nk2 l2 l1 0.7", .value },
+        .{ "k1 l1 l2 0.9\nk2 l2 l3 0.9\nk3 l1 l3 -0.9", .value },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        try testing.expectError(error.Refused, answer(arena.allocator(), &notes, try arena.allocator().print("none\nv1 a 0 1\nr1 a b 1\nl1 b 0 1u\nl2 c 0 1u\nr2 c 0 1\nl3 d 0 1u\nr3 d 0 1\nx1 e s\nr4 e 0 1\n.subckt s p\nl5 p 0 1u\n.ends\n{s}\n.op\n", .{case[0]})));
+        try testing.expectEqual(case[1], notes.rows.items[0].code);
+        try testing.expect(notes.rows.items[0].line >= 14);
+    }
+}

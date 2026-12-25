@@ -116,6 +116,8 @@ pub const Built = struct {
 /// transient without an operating point starts the node at.
 pub const Turn = struct { node: NodeId, volts: f64, band: f64 = 0, start: f64 = 0 };
 
+const Wire = struct { behind: NodeId, volts: NodeId, minus: NodeId, place: Place };
+
 const Sizes = struct { resistors: u64 = 0, capacitors: u64 = 0, coils: u64 = 0, sources: u64 = 0, waveforms: u64 = 0 };
 
 const Placer = struct {
@@ -143,6 +145,8 @@ const Placer = struct {
     lists: []std.ArrayList([]const u8) = &.{},
     parted: bool = false,
     turns: std.ArrayList(Turn) = .empty,
+    /// Of the body at hand, per coupled coil what stands before it.
+    wires: std.ArrayList(Wire) = .empty,
     impedances: std.ArrayList(Port) = .empty,
 
     /// Places variant `row`, its ports at `base` of `placer.ports`. It calls
@@ -186,10 +190,25 @@ const Placer = struct {
             try names_of.append(placer.elaborator.kept, try placer.nameAt(place));
         }
         const coils = template.of('l');
-        for (coils.node, variant.values[2], coils.place) |at, henries, place| {
+        const coupled = &variant.coupled;
+        try placer.wires.resize(placer.arena, coupled.count);
+        for (coils.node, variant.values[2], coils.place, 0..) |at, henries, place, row| {
             if (!(henries > 0) or !std.math.isFinite(henries)) try placer.fault(.value, place, "{e} henries: the engine takes a positive inductance", .{henries});
-            placer.coil.?.instance(placer.builder, nodes.pair(at), .{ .l = henries, .rs = 0 });
-            try placer.lists[placer.lists.len - 1].append(placer.elaborator.kept, try placer.nameAt(place));
+            const rank = if (coupled.count > 0) coupled.ranks[row] else outlines.none;
+            var ends = nodes.pair(at);
+            if (rank != outlines.none) {
+                placer.wires.items[rank] = try placer.putWire(coupled.wire, ends, place);
+                ends[0] = placer.wires.items[rank].behind;
+            }
+            placer.coil.?.instance(placer.builder, ends, .{ .l = henries, .rs = 0 });
+            // The current of a coupled coil is its wire's, what the coil in it carries no one's.
+            const name = try placer.nameAt(place);
+            try placer.lists[placer.lists.len - 1].append(placer.elaborator.kept, if (rank == outlines.none) name else try placer.elaborator.kept.print("{c}{s}", .{ hidden, name }));
+        }
+        for (coupled.shares) |share| {
+            const wire, const volts = .{ placer.wires.items[share.coil], placer.wires.items[share.other].volts };
+            const ends: [2]NodeId = if (share.amount > 0) .{ wire.minus, wire.behind } else .{ wire.behind, wire.minus };
+            try placer.device(.{ .card = coupled.source, .parallel = @abs(share.amount) }, &.{ ends[0], ends[1], volts, core.circuit.ground }, wire.place, false);
         }
         try placer.putSources(variant, nodes);
         for (elaborate.device_letters) |letter| try placer.putDevices(variant, letter, nodes);
@@ -277,6 +296,14 @@ const Placer = struct {
         if (settings.clock != null and shape != .constant) placer.builder.voltageWaveform(plus, minus, shape) else placer.builder.voltageSource(plus, minus, rest);
         placer.sources.appendAssumeCapacity(.{ .name = try placer.nameAt(place), .place = place, .drives = drives });
         placer.signals.appendAssumeCapacity(source);
+    }
+
+    /// The wire before a coupled coil between `ends`: its current is the coil's, and `volts` as many volts.
+    fn putWire(placer: *Placer, card: u32, ends: [2]NodeId, place: Place) Error!Wire {
+        const behind = try placer.own(place);
+        const volts = placer.builder.node(try placer.arena.print("{c}{c}{s}", .{ hidden, hidden, try placer.inPath(placer.elaborator.outline.files.wordAt(place)) }));
+        try placer.device(.{ .card = card, .parallel = 1 }, &.{ volts, core.circuit.ground, ends[0], behind }, place, true);
+        return .{ .behind = behind, .volts = volts, .minus = ends[1], .place = place };
     }
 
     /// A node of the reader's own for the element at `place`.
@@ -446,6 +473,10 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
                 counts[placed.card] += times;
                 if (placed.lead != outlines.none) counts[placed.lead] += times;
             }
+        }
+        if (variant.coupled.count > 0) {
+            counts[variant.coupled.wire] += times * variant.coupled.count;
+            counts[variant.coupled.source] += times * variant.coupled.shares.len;
         }
         // A current source is a voltage source and what it drives.
         sizes.sources += times * variant.currents.len;
