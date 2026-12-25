@@ -506,17 +506,36 @@ test "a parameter's value is all that stands behind it, and on a card of several
         try testing.expectEqual(@as(usize, @intFromBool(case[2])), notes.rows.items.len);
     }
     // A call's value ends at a blank too, and there ngspice drops the rest without a word.
-    // So does a call that names other nodes than one before it, which is no `.subckt` it knows.
+    // Where one of two calls names a node too many or too few it stops: "Too many parameters for subcircuit type".
     for ([_]struct { []const u8, []const u8 }{
         .{ ".param a = 2 5\nr2 x 0 {a}", "'5'" },             .{ "x1 x 0 load w=4 5", "without its name" },
         .{ "x1 x 0 load w={2}*2", "'*2'" },                   .{ "x1 x 0 load w=2 + 2", "without its name" },
-        .{ "x1 x 0 load\nx2 x y 0 load\nr2 y 0 1", "nodes" }, .{ "x1 x 0 load\nx2 x load", "nodes" },
+        .{ "x1 x 0 load\nx2 x y 0 load\nr2 y 0 1", "nodes" }, .{ "d1 x 0 dd 2 3\n.model dd d", "without its name" },
+        .{ "x1 x 0 load\nx2 x load", "nodes" },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var notes: frontend.Notes = .init(testing.allocator);
         defer notes.deinit();
         try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, try arena.allocator().print("left over\n.subckt load p n w=1\nr1 p n {{w}}\n.ends\nv1 x 0 1\n{s}\n.op\n", .{case[0]})));
         try testing.expect(std.mem.find(u8, notes.rows.items[0].text, case[1]) != null);
+    }
+}
+
+test "an element takes ngspice's second names, as its model's card does" {
+    // Oracle: ngspice 47 on these decks. `min` puts the odd end of four fingers at the source, and the drain leaks more;
+    // the reader knew neither name on an element.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "names\n.model nn nmos level=14 version=4.8.1 geomod=0 rgeomod=0 rsh=10 vth0=0.4 toxe=4n jss=1 jsd=1 jsws=1e-6 jswd=1e-6\n" ++
+        "m1 d g 0 0 nn w=8u l=0.15u nf=4 {s}\nvd d 0 0.5\nvg g 0 {s}\n.op\n";
+    for ([_]struct { []const u8, []const u8, f64 }{
+        .{ "", "0", -5.37253883049e-13 },
+        .{ "min=1", "0", -4.53725386697e-12 },
+        .{ "delvt0=0.05", "0.9", -4.77260212359e-04 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const told = try answer(arena.allocator(), try arena.allocator().print(deck, .{ case[0], case[1] }));
+        try testing.expectApproxEqRel(case[2], try last(told.results[0], "i(vd)"), 1e-5);
     }
 }
 
@@ -902,6 +921,9 @@ test "what cannot run is refused by name and line" {
     const Case = struct { []const u8, frontend.Code, u32 };
     for ([_]Case{
         .{ "t\nv1 a 0 1\nb1 a 0 v=i(v1)\n.op\n", .unsupported, 3 },
+        .{ "t\n.tran 1p 5n\n.end\n", .form, 1 },
+        .{ "v1 a 0 1\n.op\n", .form, 1 },
+        .{ "t\nr1 0 0 1k\nx1 a s\n.subckt s p\n.ends\n.dc temp 0 10 10\n", .form, 1 },
         .{ "t\nv1 a 0 1\nr1 a 0 -5\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 {x}\n.op\n", .unknown, 3 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 none\n.op\n", .unknown, 3 },

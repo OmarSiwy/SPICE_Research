@@ -414,7 +414,8 @@ pub const Elaborator = struct {
                     if (std.ascii.eqlIgnoreCase(word, "off")) continue;
                     return elaborator.refuse(.form, item.place, "'{s}' after a model's name: more nodes than this element has here, or a value without its name", .{word});
                 }
-                if (letter == 'm') return elaborator.refuse(.form, item.place, "a value without its name", .{});
+                // One value alone is the area, and stands first.
+                if (letter == 'm' or geometry.items.len != 0) return elaborator.refuse(.form, item.place, "a value without its name", .{});
                 try geometry.append(elaborator.arena, .{ .name = "area", .value = try evaluator.value(&cursor) });
                 continue;
             }
@@ -469,6 +470,7 @@ pub const Elaborator = struct {
         const model = try elaborator.cards.evaluate(evaluator, found);
         if (model.letter != letter) return elaborator.refuse(.value, named, "this model is another element's", .{});
         const kind = model.kind.?;
+        for (geometry.items) |*given| given.name = models.synonymOf(@tagName(kind), given.name) orelse given.name;
         const settings = &elaborator.settings;
         // The engine's defaults are left unsaid, so that most cards have a value less to compare.
         const degrees = own orelse settings.temperature + warmer;

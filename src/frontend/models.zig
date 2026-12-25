@@ -86,7 +86,7 @@ const synonyms = [_][2][]const u8{
     .{ "mesa", "tphib=phib1 tggr=xchi alphat=tvto" },
     .{ "vdmos", "vth0=vto vtotc=tcvth bex=mu m=mj" },
     .{ "bsim3", "vtho=vth0 lvtho=lvth0 wvtho=wvth0 pvtho=pvth0" },
-    .{ "bsim4va", "vtho=vth0 lvtho=lvth0 wvtho=wvth0 pvtho=pvth0 delvt0=delvto" },
+    .{ "bsim4va", "vtho=vth0 lvtho=lvth0 wvtho=wvth0 pvtho=pvth0 delvt0=delvto min=minsd" },
     .{ "*", "vt0=vto" },
 };
 
