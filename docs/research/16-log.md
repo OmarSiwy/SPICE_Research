@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: BSIM4 with the drain below the source took the ionised current from the drain and not the source | all 200 cards of gf180 and 6,341 of SkyWater's 6,482, up to 8.3% of the drain's current; no kit bench drives a transistor so | M14, lesson 35 |
 | in: formulas (`bsource`, three models) in the default build | a cold `zig build test` 219.2 and 218.8 s with them, 212.4 and 214.7 without; ten seconds more was the line | NL19 |
 | measured: FinFETs against ngspice 47 in the same quiet run, one core, two pairs | 1,000 transistors 4.34 s for 4.98 and 5.06; 4,000 transistors 17.9 s for 27.5 and 26.2 | M16 |
 
@@ -66,6 +67,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: HICUM/L2 from a deck, its fifth node tied as BSIM-CMG's | 4 more decks of the corpus; the gain of a stage as VACASK's with the same 3.2.0 source, within 1e-6 (ngspice 47 has 2.4.0) | M16 |
 | measured: 10,000 of SkyWater's transistors as drawn, against ngspice 47 with KLU, alone on the machine | four cores 0.572 s for 21.4 (its OpenMP), 37.5 times; one core 19.7; 1,000 of them 4.0 and 4.9 | `research/kernels/logs/sky130-drawn.txt` |
 | measured: `ibmpg6` at rest against the answer IBM published | 5.4e-6 V at most over 1,670,491 nodes | AS2 |
 | measured: ngspice 47 with KLU on IBM's transient grid, one core | not done after 3,600 s, 2.52 GB | `research/giants/logs/line.txt` |
@@ -136,6 +138,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault: `mos1`, `mos3`, `mos6`, `mos9` and `jfet2`, more of the kind | 50 to 141 of 200 random cards off by over 2e-4, since then none of 4,000 each, of `mos2` six with a reason | M13, [`transistor_cards.py`](../../research/models/transistor_cards.py) |
 | fault of ngspice: level 2 with VMAX and no NFS conducts under its threshold | up to 0.33 mA from the first nanovolt on, none at rest; `mem_plus` finds no operating point with that law, `voter` stops at 60 steps | M13 |
 | fault of ngspice: level 2 with VMAX and no body effect | its closed form gives a NaN at about every other gate voltage and loses the root at others | M13 |
+| measured: `voter` by itself, for ngspice 47 finishes it in no way we found | usual tolerances 3.1e-3 of the swing from a third of them; its majority of three registers and their flags right at 77 of 77 once all three are loaded, at 199 ns; all tolerances at a tenth together stop at 76 ns, each alone does not | `research/coverage` |
+| fault: the coverage table's judge let a dead ring pass | `ring` stood still where it should swing by 3.1 V; judged by swing and period, three more rows fall: `buck_converter`'s ripple 17% off, two chains whose front arrives after the end in both programs | `research/coverage/run.py judge` |
 | fault of ngspice: a transistor with RD of 0 given beside RSH carries nothing | `mos1set.c` makes the inner node, `mos1temp.c` gives it no conductance | M13 |
 | fault of ngspice: the second JFET at small signal with its channel reversed | `jfet2acld.c:52` hands on the voltages as they are and `jfet2load.c:205` has turned the slopes round: 25,000 A at 1 V with a heat time constant; the same at its head, 5314f238 | M13 |
 | fault: `bsim4va.va` | squares of diffusion and fingers as whole numbers, so that a layout's transistor conducted nothing; four equations; `lintnoi` missing, noise 2 to 3 times too high | M14 |
@@ -151,4 +155,4 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault of ngspice: a bipolar's AC gain is not the slope of its own curve where the base resistance moves | 12% | M13 |
 | fault of ngspice: currents lost to rounding beside 1e10 siemens | two of SkyWater's transistors | NL16 |
 
-What was learned about working, from the same day: [lessons 23 to 33](lessons-machine.md).
+What was learned about working, from the same day: [lessons 23 to 35](lessons-machine.md).

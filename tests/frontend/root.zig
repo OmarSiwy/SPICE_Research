@@ -912,6 +912,26 @@ test "a resistance that a temperature takes away takes its node with it, at that
     try testing.expect(!std.mem.eql(f64, without.results[0].data, swept.results[0].data));
 }
 
+test "a HICUM transistor names its three nodes or four, and its temperature is its own" {
+    // Oracle: VACASK with openvaf-r's build of the same HICUM/L2 3.2.0, the temperature's node at ground: the gain of a
+    // stage with 1 kohm. ngspice 47 has release 2.4.0. With self-heating the gain is another.
+    if (!@hasField(device.Kind, "hicumL2_va")) return error.SkipZigTest; // `-Dmodels=all` has it
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "t\n.model qm npn level=8 c10=2e-30 qp0=2e-14 {s}\nvdd vdd 0 3\nv1 g 0 dc 0.8 ac 1\nrd vdd d 1k\nq1 d g 0 {s}qm\n.ac lin 1 1k 1k\n.end\n";
+    var gains: [3]f64 = undefined;
+    for (&gains, [_][2][]const u8{ .{ "", "0 " }, .{ "", "" }, .{ "flsh=1 rth=1e4", "0 " } }) |*gain, words| {
+        var buffer: [256]u8 = undefined;
+        const told = try answer(arena.allocator(), try std.fmt.bufPrint(&buffer, deck, .{ words[0], words[1] }));
+        const column = for (told.results[0].varnames, 0..) |name, at| {
+            if (std.mem.eql(u8, name, "v(d)")) break at;
+        } else unreachable;
+        gain.* = told.results[0].data[2 * column];
+    }
+    for (gains[0..2]) |gain| try testing.expectApproxEqRel(-104.4039732869551, gain, 1e-6);
+    try testing.expect(@abs(gains[2] / gains[0] - 1) > 1e-3);
+}
+
 test "a device runs at the circuit's temperature, at one of its own, or so much warmer" {
     // Oracle: ngspice 47 on the same deck, `print` with nine digits. BSIM4 is
     // held to 1e-3, for its version is another; the others to 1e-5.
