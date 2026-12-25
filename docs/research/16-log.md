@@ -73,6 +73,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault: the held solve in f32 does not see what holds two nodes a million times weaker than they hold each other | 0.12 mV, called complete, where that solver was pinned | HF15 |
 | fault: a switch turned unseen by the watch for its level | 1.68 A where the level was 0.4 | event-step, SC18 |
 | fault of ngspice 47: BSIM4's stress effect written over (`b4temp.c:1763`) | 13 of SkyWater's RF devices; mended upstream | [13](13-against-ngspice.md) |
+| fault of ngspice: `.sp` with noise leaves every 1/f source out of `Cy` | `N_GAIN` adds zero in `nevalsrc.c`; an amplifier's noise figure near its corner is too good | NO4 |
 | fault of ngspice: the sum of a noise over few points a decade | output 0.2 to 1.4% off, input 11 to 27; ours 0 to 0.7 and 2.6 to 9.5 | noise-total |
 | fault of ngspice: a bipolar's AC gain is not the slope of its own curve where the base resistance moves | 12% | M13 |
 | fault of ngspice: currents lost to rounding beside 1e10 siemens | two of SkyWater's transistors | NL16 |
