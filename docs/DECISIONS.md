@@ -2959,6 +2959,27 @@ MOS1's limiter needs the threshold at the last iterate, which a kernel's cannot 
 - The waves are today's bytes, or the largest difference is named; the error against the careful runs, in the mean over eight grids of steps a circuit, no worse than today's.
 - One body for the three levels if one serves.
 *Levels 1 and 3 go first* (25 December 2026), four of the eight shapes below. Level 2's four wait for its saturation voltage: VerA's generator has no `atan`, and without a body effect the closed form in it is a throw of a coin (M13).
+*Levels 1 and 3, measured* (fbcb5a04 against main 9a05da98, first runs of a process each, one core, 9 to 101 rounds in turning order, ALONE; a second copy of main 0.994 to 1.008):
+
+| | whole run | evaluation | gain on ngspice 47 at 1acd50ab, and with it |
+|---|---|---|---|
+| `jge.tran` | 0.52 | 0.48 | 1.06, 2.06 |
+| `logic_10k_mos1.tran`, which both programs have wrong at usual steps | 0.53 | 0.22 | 57.7, 108 |
+| `gm17.tran` | 0.59 | 0.39 | 1.03, 1.74 |
+| `ldo_load_step.tran` | 0.62 | 0.46 | 0.75, 1.20 |
+| `rich3.tran` | 0.69 | **0.60** | 1.44, 2.09 |
+| `bandgap.tran` | 0.80 | **0.62** | 0.89, 1.11 |
+| `bandgap.dc` | 0.81 | not taken | 0.47, 0.57 |
+| `slowlatch.tran` | 0.82 | 0.75 | 1.24, 1.51 |
+| `todd3.tran` | 0.85 | 0.74 | 1.07, 1.26 |
+| `arom.tran`, held out, looked at once | 0.66 | not taken | 1.57, 2.36 |
+
+- *Held:* no row slower (the worst 0.93, `ldo_load_step.ac`); evaluation at most half on `jge` and `ldo_load_step`. **Missed** on `rich3` and `bandgap`.
+  Every size is a card, and a vector of four holds one card's: `rich3` has 106 transistors on 42 cards and its vectors 53% full, `bandgap` 3 on 2 and 38%, `slowlatch` and `todd3` 30%, `logic_10k_mos1` 100% (`kernel-many-cards`). That is not all of it, for `jge` holds the line with 51%: its shape has no
+  resistance at the ends, and so no inner nodes, where `rich3`'s has.
+- *Values:* not today's bytes. Without a grid of steps, `.op`, `.dc`, `.ac` and `.noise`, at most 6e-13 of a node's largest value apart. In time the points and the iterations are the same on seven of eight transients, and so is the error against the careful run over eight grids;
+  `rich3` scatters, 1.015 of main's error over 48 grids with a standard error of 0.023. Held out: `arom` 0.97, `toronto` 1.00, whose cards no shape takes.
+- The bound of a step is ngspice's own again, by the three gate charges, from the states the model keeps: the table's 0.96 to 1.41 below are of the form before.
 *Built,* eight shapes: MOS1 with an oxide; MOS2 with squares at its ends, without a subthreshold slope, without perimeters, with resistances of its own; MOS3 with ends, without, and plain.
 *Three premises of other code fell,* each now with a test on every kernel, each seen red:
 - *The step's bound.* ngspice tests a level-1 to 3 transistor's three gate charges apart; a kernel has their sum at each terminal, and the rule counted sites, so it tested the body's charge alone and steps
