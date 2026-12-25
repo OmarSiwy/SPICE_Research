@@ -1,14 +1,14 @@
 //! The finite eigenvalues of a small dense matrix pencil: two real n by n
 //! matrices `A` and `B` in; every finite `s` with `det(A + s B) = 0` out,
-//! sorted, with the infinite ones (the directions `B` does not reach, as
-//! the algebraic rows of a circuit) dropped. First the rows and columns
+//! sorted. First the rows and columns
 //! with one entry left are peeled: such an entry `a + s b` is a factor of
-//! the determinant, so its root is exact, and a chain of infinite
-//! eigenvalues, which rounding would scatter into finite ones, goes with
-//! no arithmetic. Then shift and invert on what is left: with a real
+//! the determinant, so its root is exact. Then the infinite eigenvalues
+//! (the directions `B` does not reach, as the algebraic rows of a circuit)
+//! are taken out by elimination (`deflation.zig`). Then shift and invert on what is left: with a real
 //! shift `sigma` at which `A + sigma B` factors well, the pencil's
 //! eigenvalues are `s = sigma - 1 / mu` for the eigenvalues `mu` of the
-//! dense matrix `M = (A + sigma B)^-1 B`, an infinite `s` being `mu = 0`;
+//! dense matrix `M = (A + sigma B)^-1 B`; those within `reach` of `sigma` are
+//! right to rounding, and the others have a shift of their own.
 //! `M` is balanced, reduced to Hessenberg form by elimination with
 //! pivoting and its eigenvalues found by the shifted QR iteration. Dense
 //! O(n^3) time and O(n^2) memory: a first implementation for small systems
@@ -24,16 +24,25 @@
 //! - `pub const unknowns_max`: the largest pencil it takes.
 //! - `pub const Error`: why no eigenvalues came out.
 //! - `pub fn ofHessenberg(data: []f64, n: usize, real: []f64, imaginary: []f64) Error!void`
-//! - `pub fn finite(gpa: Allocator, a: []const f64, b: []const f64, n: usize, out: []std.math.Complex(f64)) Error!usize`
+//! - `pub const Root = struct`: a finite eigenvalue, and whether rounding may have made it.
+//! - `pub fn ascending(_: void, x: Root, y: Root) bool`
+//! - `pub fn finite(gpa: Allocator, a: []const f64, b: []const f64, n: usize, out: []Root) Error!usize`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
+const deflation = @import("deflation.zig");
+const Entries = deflation.Entries;
+const Shrinking = deflation.Shrinking;
 
 /// The largest pencil `finite` takes: 200 unknowns is 320 kB per matrix
 /// and about 1e8 multiply-adds, a stage or a cell; past it a pole-zero asks
 /// `sparse_eigen.zig` for the values nearest a point.
 pub const unknowns_max = 200;
+
+/// A finite eigenvalue. Doubtful where the pivot of `B` that keeps it from
+/// infinity may be rounding to a thousandth of itself or more: a femtofarad beside a farad on one node.
+pub const Root = struct { s: std.math.Complex(f64), doubtful: bool = false };
 
 /// Why no eigenvalues came out.
 pub const Error = Allocator.Error || error{
@@ -65,18 +74,63 @@ const Matrix = struct {
 /// The pencil on some rows and columns of a larger one, `stride` wide.
 const Part = struct { a: []const f64, b: []const f64, stride: usize, rows: []const usize, columns: []const usize };
 
+/// How far from a shift, in either direction, an eigenvalue may lie and keep ten digits.
+const reach = 1e5;
+
+/// Shift and invert on a pencil whose `B` is regular.
+const Search = struct {
+    pencil: *const Shrinking,
+    /// Three matrices of the pencil's size, and more.
+    scratch: []f64,
+    pivots: []usize,
+    out: []Root,
+
+    /// Writes the eigenvalues whose size is over `least` and up to `most`, by a shift of about `shift`, and tells how many, and how many are smaller.
+    fn within(search: Search, shift: f64, least: f64, most: f64) Error!struct { count: usize, nearer: usize } {
+        const n = search.pencil.size;
+        const stride = search.pencil.stride;
+        const shifted = search.scratch[0 .. n * n];
+        const m = search.scratch[n * n ..][0 .. n * n];
+        const work = search.scratch[2 * n * n ..][0 .. n * n];
+        const sigma = for ([_]f64{ 1, -1.7, 2.9, -4.9 }) |times| {
+            for (0..n) |row| for (shifted[row * n ..][0..n], search.pencil.a.values[row * stride ..][0..n], search.pencil.b.values[row * stride ..][0..n]) |*k, x, y| {
+                k.* = x + times * shift * y;
+            };
+            if (factor(shifted, work, search.pivots[0..n], n)) break times * shift;
+        } else return error.SingularPencil;
+        const column = work[0..n];
+        for (0..n) |j| {
+            for (column, 0..) |*value, i| value.* = search.pencil.b.values[i * stride + j];
+            solve(shifted, search.pivots[0..n], column, n);
+            for (column, 0..) |value, i| m[i * n + j] = value;
+        }
+        balance(m, n);
+        hessenberg(m, n);
+        const real, const imaginary = .{ search.pencil.largest[0][0..n], search.pencil.largest[1][0..n] };
+        try qr(m, n, real, imaginary);
+        var count: usize = 0;
+        var nearer: usize = 0;
+        for (real, imaginary) |re, im| {
+            const s = Complex.init(sigma, 0).sub(Complex.init(1, 0).div(.init(re, im)));
+            const size = s.magnitude();
+            nearer += @intFromBool(size <= least);
+            if (!(size > least and size <= most)) continue;
+            if (count == search.out.len) return error.NoConvergence;
+            search.out[count] = .{ .s = s };
+            count += 1;
+        }
+        return .{ .count = count, .nearer = nearer };
+    }
+};
+
 /// Writes the finite eigenvalues `s` of the pencil, `det(A + s B) = 0`,
 /// into `out` in ascending order of real part, then imaginary part, and
-/// returns how many there are. `a` and `b` are row-major, `n` by `n`. In
-/// what the peeling leaves, an eigenvalue whose `mu` is under 1e-6 of `M`'s Frobenius norm is taken
-/// for infinite: an infinite eigenvalue on a Jordan chain of length two
-/// (a pencil of index two, as a transfer function's bordered pencil can
-/// be) comes out of rounding at about the square root of the machine
-/// epsilon, 1.5e-8, so the cut lies above it; a finite eigenvalue more
-/// than about 1e6 times the shift away is dropped with them. Allocates scratch from `gpa` and frees it. Errors:
+/// returns how many there are. `a` and `b` are row-major, `n` by `n`.
+/// The more of them the farther they lie, so of several pivots in doubt the farthest eigenvalues are called doubtful, as many.
+/// Allocates scratch from `gpa` and frees it. Errors:
 /// `TooLarge`, `SingularPencil`, `NoConvergence`, `OutOfMemory`.
 /// Asserts that `a` and `b` are `n` by `n` and that `out` holds `n`.
-pub fn finite(gpa: Allocator, a: []const f64, b: []const f64, n: usize, out: []Complex) Error!usize {
+pub fn finite(gpa: Allocator, a: []const f64, b: []const f64, n: usize, out: []Root) Error!usize {
     assert(a.len == n * n);
     assert(b.len == n * n);
     assert(out.len >= n);
@@ -90,7 +144,7 @@ pub fn finite(gpa: Allocator, a: []const f64, b: []const f64, n: usize, out: []C
     const peeled = try peel(a, b, n, kept[0..n], kept[n .. 2 * n], out);
     const core = try dense(gpa, .{ .a = a, .b = b, .stride = n, .rows = kept[0..peeled.left], .columns = kept[n..][0..peeled.left] }, kept[2 * n ..][0..peeled.left], out[peeled.roots..]);
     const count = peeled.roots + core;
-    std.mem.sort(Complex, out[0..count], {}, ascending);
+    std.mem.sort(Root, out[0..count], {}, ascending);
     assert(count <= n);
     return count;
 }
@@ -104,13 +158,19 @@ pub fn ofHessenberg(data: []f64, n: usize, real: []f64, imaginary: []f64) Error!
     return qr(data, n, real, imaginary);
 }
 
+/// By real part, then imaginary part: the order roots are given in.
+pub fn ascending(_: void, x: Root, y: Root) bool {
+    if (x.s.re != y.s.re) return x.s.re < y.s.re;
+    return x.s.im < y.s.im;
+}
+
 // ---- private ----
 
 /// Peels the pencil: while a row or a column has one entry `a + s b` left,
 /// its root `-a / b` goes to `out` when `b` is not zero, and its row and
 /// column go. `rows` and `columns` end as those left, ascending, `left` of
 /// them. Errors: `SingularPencil` for a row or column with no entry.
-fn peel(a: []const f64, b: []const f64, n: usize, rows: []usize, columns: []usize, out: []Complex) Error!struct { left: usize, roots: usize } {
+fn peel(a: []const f64, b: []const f64, n: usize, rows: []usize, columns: []usize, out: []Root) Error!struct { left: usize, roots: usize } {
     assert(rows.len == n);
     assert(columns.len == n);
     for (rows, columns, 0..) |*row, *column, index| {
@@ -140,7 +200,7 @@ fn peel(a: []const f64, b: []const f64, n: usize, rows: []usize, columns: []usiz
         const column = if (by_row) only else at;
         const index = rows[row] * n + columns[column];
         if (b[index] != 0) {
-            out[roots] = .init(-a[index] / b[index], 0);
+            out[roots] = .{ .s = .init(-a[index] / b[index], 0) };
             roots += 1;
         }
         std.mem.copyForwards(usize, rows[row .. left - 1], rows[row + 1 .. left]);
@@ -151,69 +211,65 @@ fn peel(a: []const f64, b: []const f64, n: usize, rows: []usize, columns: []usiz
     return .{ .left = left, .roots = roots };
 }
 
-/// The finite eigenvalues of the pencil `part` selects, by shift and
-/// invert, unsorted into `out`; returns how many. `pivots` is scratch.
-fn dense(gpa: Allocator, part: Part, pivots: []usize, out: []Complex) Error!usize {
+/// The finite eigenvalues of `part`, by elimination and then a shift for each `reach` of sizes.
+fn dense(gpa: Allocator, part: Part, pivots: []usize, out: []Root) Error!usize {
     const n = part.rows.len;
-    assert(pivots.len == n);
-    assert(out.len >= n);
+    assert(pivots.len == n and out.len >= n);
     if (n == 0) return 0;
-    const scratch = try gpa.alloc(f64, 5 * n * n + 2 * n);
+    const scratch = try gpa.alloc(f64, 7 * n * n + 2 * n);
     defer gpa.free(scratch);
-    const a = scratch[3 * n * n ..][0 .. n * n];
-    const b = scratch[4 * n * n ..][0 .. n * n];
-    var a_norm: f64 = 0;
-    var b_norm: f64 = 0;
-    for (part.rows, 0..) |row, i| for (part.columns, 0..) |column, j| {
-        a[i * n + j] = part.a[row * part.stride + column];
-        b[i * n + j] = part.b[row * part.stride + column];
-        a_norm += @abs(a[i * n + j]);
-        b_norm += @abs(b[i * n + j]);
+    var pencil: Shrinking = .{ .stride = n, .size = n, .largest = .{ scratch[7 * n * n ..][0..n], scratch[7 * n * n + n ..] }, .a = undefined, .b = undefined };
+    for ([_]*Entries{ &pencil.a, &pencil.b }, [_][]const f64{ part.a, part.b }, 0..) |own, given, which| {
+        own.* = .{ .values = scratch[2 * which * n * n ..][0 .. n * n], .off = scratch[(2 * which + 1) * n * n ..][0 .. n * n] };
+        for (part.rows, 0..) |row, i| for (part.columns, 0..) |column, j| {
+            const value = given[row * part.stride + column];
+            own.values[i * n + j] = value;
+            own.off[i * n + j] = deflation.unit * @abs(value);
+        };
+    }
+    try pencil.regular();
+    const size = pencil.size;
+    if (size == 0) return 0;
+    var sums: [2]f64 = .{ 0, 0 };
+    for (&sums, [_]Entries{ pencil.a, pencil.b }) |*sum, of| for (0..size) |row| for (of.values[row * n ..][0..size]) |value| {
+        sum.* += @abs(value);
     };
-    if (b_norm == 0) return 0;
-    const shifted = scratch[0 .. n * n];
-    const m = scratch[n * n .. 2 * n * n];
-    const work = scratch[2 * n * n .. 3 * n * n];
-    const real = scratch[5 * n * n ..][0..n];
-    const imaginary = scratch[5 * n * n + n ..][0..n];
-
-    // A shift at which A + sigma B factors with every pivot above its own
-    // rounding; the next shift is not a multiple of the last.
-    var sigma = a_norm / b_norm;
-    var tries: u32 = 0;
-    while (true) : (tries += 1) {
-        if (tries == 4) return error.SingularPencil;
-        for (shifted, a, b) |*k, x, y| k.* = x + sigma * y;
-        if (factor(shifted, work, pivots, n)) break;
-        sigma *= -1.7;
+    const start = if (sums[0] == 0) 1 else sums[0] / sums[1];
+    const search: Search = .{ .pencil = &pencil, .scratch = scratch[4 * n * n ..], .pivots = pivots, .out = out };
+    var found = try search.within(start, start / reach, start * reach);
+    var near = found.nearer;
+    var far = size - @min(size, near + found.count);
+    var count = found.count;
+    var edge = start / reach;
+    while (near > 0) : (edge /= reach * reach) {
+        if (edge < start * 1e-40) {
+            // Nothing discharges these: the pencil is singular at the origin.
+            @memset(out[count..][0..near], .{ .s = .init(0, 0) });
+            count += near;
+            break;
+        }
+        found = try (Search{ .pencil = &pencil, .scratch = search.scratch, .pivots = pivots, .out = out[count..] }).within(edge / reach, edge / reach / reach, edge);
+        if (found.count > near) return error.NoConvergence;
+        count += found.count;
+        near -= found.count;
     }
-    // M = (A + sigma B)^-1 B, column by column.
-    const column = work[0..n];
-    for (0..n) |j| {
-        for (column, 0..) |*value, i| value.* = b[i * n + j];
-        solve(shifted, pivots, column, n);
-        for (column, 0..) |value, i| m[i * n + j] = value;
+    edge = start * reach;
+    while (far > 0) : (edge *= reach * reach) {
+        if (!std.math.isFinite(edge * reach * reach)) return error.NoConvergence;
+        found = try (Search{ .pencil = &pencil, .scratch = search.scratch, .pivots = pivots, .out = out[count..] }).within(edge * reach, edge, edge * reach * reach);
+        if (found.count > far) return error.NoConvergence;
+        count += found.count;
+        far -= found.count;
     }
-    var m_norm: f64 = 0;
-    for (m) |value| m_norm += value * value;
-    m_norm = @sqrt(m_norm);
-
-    balance(m, n);
-    hessenberg(m, n);
-    try qr(m, n, real, imaginary);
-    var count: usize = 0;
-    for (real, imaginary) |re, im| {
-        const mu = Complex.init(re, im);
-        if (!(mu.magnitude() > 1e-6 * m_norm)) continue;
-        out[count] = Complex.init(sigma, 0).sub(Complex.init(1, 0).div(mu));
-        count += 1;
-    }
+    assert(count == size);
+    std.mem.sort(Root, out[0..count], {}, farther);
+    for (out[0..@min(pencil.doubtful, count)]) |*root| root.doubtful = true;
     return count;
 }
 
-fn ascending(_: void, x: Complex, y: Complex) bool {
-    if (x.re != y.re) return x.re < y.re;
-    return x.im < y.im;
+/// Farther from the origin first.
+fn farther(_: void, x: Root, y: Root) bool {
+    return x.s.magnitude() > y.s.magnitude();
 }
 
 /// LU with partial pivoting of the row-major `k` in place, LINPACK's
@@ -538,12 +594,12 @@ test "the eigenvalues of a matrix with known ones, hidden by a similarity, are f
         }
         var identity: [n * n]f64 = @splat(0);
         for (0..n) |i| identity[i * n + i] = 1;
-        var found: [n]Complex = undefined;
+        var found: [n]Root = undefined;
         const count = try finite(gpa, &a, &identity, n, &found);
         try testing.expectEqual(@as(usize, n), count);
         for (want, found[0..count]) |w, f| {
-            try testing.expectApproxEqAbs(w.re, f.re, 1e-6);
-            try testing.expectApproxEqAbs(w.im, f.im, 1e-6);
+            try testing.expectApproxEqAbs(w.re, f.s.re, 1e-6);
+            try testing.expectApproxEqAbs(w.im, f.s.im, 1e-6);
         }
     }
 }
@@ -553,16 +609,16 @@ test "a pencil whose B is singular keeps its finite eigenvalues and drops the in
     // (1 + s) 4 - 6 = 0 at s = 1/2, one finite eigenvalue; the other is infinite.
     // A zero B has none; a pencil past the size limit is refused.
     const gpa = testing.allocator;
-    var found: [2]Complex = undefined;
+    var found: [2]Root = undefined;
     try testing.expectEqual(@as(usize, 1), try finite(gpa, &.{ 1, 2, 3, 4 }, &.{ 1, 0, 0, 0 }, 2, &found));
-    try testing.expectApproxEqAbs(@as(f64, 0.5), found[0].re, 1e-12);
-    try testing.expectApproxEqAbs(@as(f64, 0), found[0].im, 1e-12);
+    try testing.expectApproxEqAbs(@as(f64, 0.5), found[0].s.re, 1e-12);
+    try testing.expectApproxEqAbs(@as(f64, 0), found[0].s.im, 1e-12);
     try testing.expectEqual(@as(usize, 0), try finite(gpa, &.{ 1, 2, 3, 4 }, &.{ 0, 0, 0, 0 }, 2, &found));
     const big = unknowns_max + 1;
     const zeros = try gpa.alloc(f64, big * big);
     defer gpa.free(zeros);
     @memset(zeros, 0);
-    const out = try gpa.alloc(Complex, big);
+    const out = try gpa.alloc(Root, big);
     defer gpa.free(out);
     try testing.expectError(error.TooLarge, finite(gpa, zeros, zeros, big, out));
 }
@@ -578,9 +634,9 @@ test "an RC's pole is -1/RC and its transfer function's bordered pencil, of inde
     const c = 1e-9;
     const a = [_]f64{ g, -g, 1, -g, g, 0, 1, 0, 0 };
     const b = [_]f64{ 0, 0, 0, 0, c, 0, 0, 0, 0 };
-    var found: [4]Complex = undefined;
+    var found: [4]Root = undefined;
     try testing.expectEqual(@as(usize, 1), try finite(gpa, &a, &b, 3, found[0..3]));
-    try testing.expectApproxEqRel(@as(f64, -1e6), found[0].re, 1e-12);
+    try testing.expectApproxEqRel(@as(f64, -1e6), found[0].s.re, 1e-12);
     const bordered = [_]f64{ g, -g, 1, 0, -g, g, 0, 0, 1, 0, 0, -1, 0, 1, 0, 0 };
     const bordered_b = [_]f64{ 0, 0, 0, 0, 0, c, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     try testing.expectEqual(@as(usize, 0), try finite(gpa, &bordered, &bordered_b, 4, &found));
@@ -602,7 +658,7 @@ test "the zeros of a cascade are its stages' own at any length, and a ladder has
         @memset(memory, 0);
         const a = memory[0 .. n * n];
         const b = memory[n * n ..];
-        const found = try gpa.alloc(Complex, n);
+        const found = try gpa.alloc(Root, n);
         defer gpa.free(found);
         for (1..stages + 1) |i| {
             const gain = 1e-3 * (1 + 0.1 * @as(f64, @floatFromInt(i)));
@@ -625,17 +681,59 @@ test "the zeros of a cascade are its stages' own at any length, and a ladder has
         const count = try finite(gpa, a, b, n, found);
         try testing.expectEqual(if (shape == .feedthrough) stages else 0, count);
         for (found[0..count], 1..) |zero, i| {
-            try testing.expectApproxEqRel(1e-3 * (1 + 0.1 * @as(f64, @floatFromInt(i))) / 5e-16, zero.re, 1e-12);
-            try testing.expectEqual(@as(f64, 0), zero.im);
+            try testing.expectApproxEqRel(1e-3 * (1 + 0.1 * @as(f64, @floatFromInt(i))) / 5e-16, zero.s.re, 1e-12);
+            try testing.expectEqual(@as(f64, 0), zero.s.im);
         }
     };
+}
+
+test "poles fifteen decades apart are all given, and the zeros of none" {
+    // Oracle: the quadratic of an RC ladder of two sections, r of 1k and c1 of 1 uF,
+    // s^2 t1 t2 + s (t1 + r c2 + t2) + 1, its larger root by the sum and the smaller by the product.
+    // The pencil has an algebraic row and a branch, so two of its four eigenvalues are infinite.
+    const gpa = testing.allocator;
+    const g = 1e-3;
+    for ([_]f64{ 1e-6, 1e-9, 1e-12, 1e-14, 1e-17, 1e-21 }) |c2| {
+        // Unknowns: the input, the two nodes, the source's branch.
+        const a = [_]f64{ g, -g, 0, 1, -g, 2 * g, -g, 0, 0, -g, g, 0, 1, 0, 0, 0 };
+        const b = [_]f64{ 0, 0, 0, 0, 0, 1e-6, 0, 0, 0, 0, c2, 0, 0, 0, 0, 0 };
+        var found: [5]Root = undefined;
+        try testing.expectEqual(@as(usize, 2), try finite(gpa, &a, &b, 4, found[0..4]));
+        const half = (1e-3 + 2e3 * c2) / 2;
+        const product = 1e-3 * 1e3 * c2;
+        const far = -(half + @sqrt(half * half - product)) / product;
+        try testing.expectApproxEqRel(far, found[0].s.re, 1e-11);
+        try testing.expectApproxEqRel(1 / (product * far), found[1].s.re, 1e-11);
+        try testing.expect(!found[0].doubtful and !found[1].doubtful);
+        const bordered = [_]f64{ g, -g, 0, 1, 0, -g, 2 * g, -g, 0, 0, 0, -g, g, 0, 0, 1, 0, 0, 0, -1, 0, 0, 1, 0, 0 };
+        var bordered_b: [25]f64 = @splat(0);
+        bordered_b[6] = 1e-6;
+        bordered_b[12] = c2;
+        try testing.expectEqual(@as(usize, 0), try finite(gpa, &bordered, &bordered_b, 5, &found));
+    }
+}
+
+test "a root that rounding may have made is given and called doubtful, one at the origin is zero" {
+    // Oracle: by hand. A farad between two nodes of 1 S to ground, and 2^-50 F from the second to
+    // ground, of which the sum on the diagonal keeps three bits: s = -2^50 (1 + 1) or so. The other root is -1 / 2.
+    // Then a capacitor that no conductance discharges beside one of 1 S and 1 F.
+    const gpa = testing.allocator;
+    var found: [2]Root = undefined;
+    const small = 0x1p-50;
+    try testing.expectEqual(@as(usize, 2), try finite(gpa, &.{ 1, 0, 0, 1 }, &.{ 1, -1, -1, 1 + small }, 2, &found));
+    try testing.expect(found[0].doubtful and !found[1].doubtful);
+    try testing.expectApproxEqRel(@as(f64, -2.0 / 0x1p-50), found[0].s.re, 0.2);
+    try testing.expectApproxEqRel(@as(f64, -0.5), found[1].s.re, 1e-9);
+    try testing.expectEqual(@as(usize, 2), try finite(gpa, &.{ 1, 1, 0, 0 }, &.{ 1, 0, 0, 1 }, 2, &found));
+    try testing.expectApproxEqRel(@as(f64, -1), found[0].s.re, 1e-12);
+    try testing.expectEqual(@as(f64, 0), found[1].s.re);
 }
 
 test "a singular pencil is an error, whether a row is empty or the terms cancel" {
     // Oracle: worked by hand. [1 1; 1 1] + s [1 1; 1 1] has two equal rows at every s; a
     // zero row has none to pivot on. Thirds make the cancellation one of rounding.
     const gpa = testing.allocator;
-    var found: [3]Complex = undefined;
+    var found: [3]Root = undefined;
     const third = 1.0 / 3.0;
     const rows = [_]f64{ third, 0.1, 0.7, 3 * third, 0.3, 0.7 * 3, 1, 2, 5 };
     try testing.expectError(error.SingularPencil, finite(gpa, &rows, &rows, 3, &found));

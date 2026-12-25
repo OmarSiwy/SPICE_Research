@@ -174,7 +174,7 @@ pub fn run(
 /// The result of one pole-zero analysis: one complex point holding
 /// `pole(1)`, `pole(2)`, ... then `zero(1)`, ..., as ngspice names them;
 /// no point when it found neither, under one column named `pole(1)`, since
-/// a table without a column is none. Copies the roots into `arena`.
+/// a table without a column is none. The plot's name tells the ones that rounding may have made. Copies the roots into `arena`.
 /// Asserts the counts `run` wrote.
 pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
     _ = names;
@@ -182,13 +182,21 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     const zeros: usize = if (points.len == 0) 0 else @intFromFloat(points[1]);
     if (poles + zeros == 0) return .{ .plotname = "Pole-Zero Analysis", .varnames = &.{"pole(1)"}, .is_complex = true, .npoints = 0, .data = &.{} };
     assert(poles <= circuit.unknown_count);
-    assert(points.len == 2 + 2 * (poles + zeros));
+    assert(points.len == 2 + 3 * (poles + zeros));
     const varnames = try arena.alloc([]const u8, poles + zeros);
     for (varnames[0..poles], 1..) |*varname, k| varname.* = try std.fmt.allocPrint(arena, "pole({d})", .{k});
     for (varnames[poles..], 1..) |*varname, k| varname.* = try std.fmt.allocPrint(arena, "zero({d})", .{k});
+    const data = try arena.alloc(f64, 2 * (poles + zeros));
+    var doubts: std.ArrayList(u8) = .empty;
+    for (varnames, 0..) |varname, k| {
+        const root = points[2 + 3 * k ..][0..3];
+        data[2 * k ..][0..2].* = root[0..2].*;
+        if (root[2] != 0) try doubts.print(arena, "{s}{s}", .{ if (doubts.items.len == 0) " (in doubt, for rounding may have made them: " else ", ", varname });
+    }
+    if (doubts.items.len > 0) try doubts.append(arena, ')');
     const whole = params.nearest == null and wantsAll(circuit.unknown_count);
-    const plotname = if (whole) "Pole-Zero Analysis" else try std.fmt.allocPrint(arena, "Pole-Zero Analysis (the {d} poles and {d} zeros nearest {d} rad/s)", .{ poles, zeros, params.around });
-    return .{ .plotname = plotname, .varnames = varnames, .is_complex = true, .npoints = 1, .data = try arena.dupe(f64, points[2..]) };
+    const plotname = if (whole) try std.fmt.allocPrint(arena, "Pole-Zero Analysis{s}", .{doubts.items}) else try std.fmt.allocPrint(arena, "Pole-Zero Analysis (the {d} poles and {d} zeros nearest {d} rad/s){s}", .{ poles, zeros, params.around, doubts.items });
+    return .{ .plotname = plotname, .varnames = varnames, .is_complex = true, .npoints = 1, .data = data };
 }
 
 // ---- private ----
@@ -256,14 +264,8 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
         };
         defer gpa.free(roots);
         points.items[first + @intFromBool(bordered)] = @floatFromInt(roots.len);
-        std.mem.sort(Complex, roots, {}, ascending);
-        for (roots) |root| try points.appendSlice(gpa, &.{ root.re, root.im });
+        std.mem.sort(dense_eigen.Root, roots, {}, dense_eigen.ascending);
+        for (roots) |root| try points.appendSlice(gpa, &.{ root.s.re, root.s.im, @floatFromInt(@intFromBool(root.doubtful)) });
     }
     return true;
-}
-
-/// By real part, then imaginary part.
-fn ascending(_: void, x: Complex, y: Complex) bool {
-    if (x.re != y.re) return x.re < y.re;
-    return x.im < y.im;
 }

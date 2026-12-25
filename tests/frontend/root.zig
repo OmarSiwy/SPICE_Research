@@ -1532,6 +1532,21 @@ test "a pole-zero card gives what its form asks for" {
     }
 }
 
+test "poles fifteen decades apart are all given, and the plot names one that rounding may have made" {
+    // Oracle: by hand. Two sections of 1k with 1 uF and 10 fF have the roots of 1e-14 s^2 + (1e-3 + 2e-11) s + 1,
+    // and no zero. A farad between two nodes of 1 ohm and 1 fF from one of them, of which a sum with the farad
+    // keeps three bits, have -0.5 and one at -2e15 or so.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "t\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1u\nr2 b c 1k\nc2 c 0 10f\n.pz a 0 c 0 vol pz\n");
+    try testing.expectEqualStrings("Pole-Zero Analysis", told.results[0].plotname);
+    try testing.expectEqual(2, told.results[0].varnames.len);
+    for ([_]f64{ -1.00000002e11, -1e3 }, 0..) |pole, k| try testing.expectApproxEqRel(pole, told.results[0].data[2 * k], 1e-7);
+    const doubt = try answer(arena.allocator(), "t\nv1 a 0 1\nr1 a b 1\nr2 c 0 1\nc1 b c 1\nc2 c 0 1f\n.pz a 0 c 0 vol pol\n");
+    try testing.expectEqualStrings("Pole-Zero Analysis (in doubt, for rounding may have made them: pole(1))", doubt.results[0].plotname);
+    for ([_]f64{ -2e15, -0.5 }, 0..) |pole, k| try testing.expectApproxEqRel(pole, doubt.results[0].data[2 * k], 0.2);
+}
+
 test "several temperatures are several runs" {
     // Oracle: by hand, r1 is 1k (1 + 1e-3 (T - 27)) over 1k.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
