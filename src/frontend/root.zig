@@ -30,7 +30,10 @@
 //!     - `pub fn simulate(deck: *Deck, memory: *run.Memory, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, setup: anytype) (Error || run.Error)!Simulated`
 //! - `pub const Simulated = struct`: a deck's answers.
 //!     - `pub fn printMeasures(simulated: *const Simulated, writer: *std.Io.Writer, cards: []const core.Measure) std.Io.Writer.Error!void`
+//!     - `pub fn printSpreads(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 //!     - `pub fn write(simulated: *const Simulated, gpa: Allocator, io: std.Io, destination: output.Selection) output.Session.Error!void`
+//! - `pub const Spread = struct`: how a column of a Monte Carlo is spread.
+//!     - `pub fn of(table: core.Result, column: usize) Spread`
 //! - `pub const Job = struct`: a circuit to run and what to ask of it.
 //!     - `pub fn deinit(job: *Job) void`
 //! - `pub fn read(gpa: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, path: []const u8) (Error || Files.Error)!Deck`
@@ -45,6 +48,7 @@ const output = @import("output");
 const plan = @import("plan");
 const probe = @import("probe");
 const run = @import("run");
+const Dice = @import("dice.zig").Dice;
 const elaborate = @import("elaborate.zig");
 const expression = @import("expression.zig");
 const measure = @import("measure.zig");
@@ -122,6 +126,7 @@ pub const Deck = struct {
             frame.values[row] = override.value;
             frame.states[row] = .known;
         };
+        var dice: Dice = .{ .draw = pass.draw orelse .{ .run = 0 } };
         var elaborator: elaborate.Elaborator = .{
             .arena = way.allocator(),
             .kept = kept.allocator(),
@@ -130,7 +135,7 @@ pub const Deck = struct {
             .pool = pool,
             .outline = deck.outline,
             .templates = deck.templates,
-            .evaluator = .{ .outline = deck.outline, .notes = notes, .arena = way.allocator(), .frame = &frame },
+            .evaluator = .{ .outline = deck.outline, .notes = notes, .arena = way.allocator(), .frame = &frame, .dice = if (pass.draw != null) &dice else null },
             .settings = .{},
             .cards = .{ .arena = way.allocator() },
         };
@@ -156,7 +161,7 @@ pub const Deck = struct {
         elaborator.evaluator.arena = kept.allocator();
         var asks, const cards, const initial = try session.session(&elaborator.evaluator, &asked, built, machine, pass);
         asks.title = try kept.allocator().dupe(u8, asks.title);
-        return .{ .arena = kept, .built = built, .session = asks, .asks = cards, .initial = initial, .pass = pass };
+        return .{ .arena = kept, .built = built, .session = asks, .asks = cards, .initial = initial, .pass = pass, .drawn = dice.count };
     }
 
     /// Runs every pass of the deck one after the other and returns its plots
@@ -170,13 +175,17 @@ pub const Deck = struct {
         var frame: expression.Frame = try .init(arena, deck.outline, 0, null, .unread);
         var evaluator: expression.Evaluator = .{ .outline = deck.outline, .notes = notes, .arena = arena, .frame = &frame };
         var answers: Answers = try .init(&evaluator, arena);
-        for (try deck.passes(arena, notes)) |whole| {
+        const all = try deck.passes(arena, notes);
+        const measured: []const core.Measure = if (all[0].draw != null) try deck.measures(arena, notes) else &.{};
+        var drawn: u64 = 0;
+        for (all, 0..) |whole, row| {
             var part = whole.part;
             while (true) {
                 var pass = whole;
                 pass.part = part;
                 var job = try deck.build(gpa, pool, notes, machine, pass);
                 defer job.deinit();
+                drawn += job.drawn;
                 if (part == .all and job.built.parted) {
                     part = .resting;
                     continue;
@@ -204,7 +213,11 @@ pub const Deck = struct {
                 part = .moving;
             }
             memory.settle();
+            if (whole.draw != null and (row + 1 == all.len or all[row + 1].step != whole.step)) try answers.gather(whole, measured);
         }
+        if (all[0].draw) |draw| if (drawn == 0 and draw.sigma == 0) {
+            try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[all[0].scatter].card, "nothing is drawn in this deck, and every run is the same: a kit has a switch for it ('.param mc_mm_switch=1', 'sw_stat_mismatch=1')", .{});
+        };
         const results = try answers.finish(&evaluator);
         return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena), .refusal = answers.refusal };
     }
@@ -228,12 +241,56 @@ pub const Simulated = struct {
         }
     }
 
+    /// Prints how each column of a Monte Carlo is spread: its mean, its sigma, and its ends with the runs that gave them.
+    pub fn printSpreads(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+        for (simulated.results) |table| {
+            if (!std.mem.startsWith(u8, table.plotname, Answers.scatter_plot)) continue;
+            try writer.print("\n{s}: {d} runs\n  {s:<24} {s:<14} {s:<14} {s:<22} {s}\n", .{ table.plotname, table.npoints, "", "mean", "sigma", "least (run)", "greatest (run)" });
+            for (table.varnames[1..], 1..) |name, column| {
+                const told: Spread = .of(table, column);
+                var ends: [2][32]u8 = undefined;
+                const least = std.fmt.bufPrint(&ends[0], "{e:.6} ({d})", .{ told.least, told.least_run }) catch unreachable;
+                const greatest = std.fmt.bufPrint(&ends[1], "{e:.6} ({d})", .{ told.greatest, told.greatest_run }) catch unreachable;
+                try writer.print("  {s:<24} {e:<14.6} {e:<14.6} {s:<22} {s}\n", .{ name, told.mean, told.sigma, least, greatest });
+            }
+        }
+    }
+
     /// Writes every plot to `destination`, in order.
     pub fn write(simulated: *const Simulated, gpa: Allocator, io: std.Io, destination: output.Selection) output.Session.Error!void {
         var writer: output.Session = try .init(gpa, destination);
         defer writer.deinit();
         for (simulated.results) |result| try writer.publish(io, .{ .title = simulated.title, .result = result });
         try writer.finish(io);
+    }
+};
+
+/// How a column of a Monte Carlo's table is spread.
+pub const Spread = struct {
+    mean: f64,
+    /// Of the sample: over one run less than there are. Not a number for a single run.
+    sigma: f64,
+    least: f64,
+    greatest: f64,
+    least_run: u32,
+    greatest_run: u32,
+
+    /// Of `column` of `table`, whose first is the run.
+    pub fn of(table: core.Result, column: usize) Spread {
+        const stride = table.varnames.len;
+        var spread: Spread = .{ .mean = 0, .sigma = 0, .least = std.math.inf(f64), .greatest = -std.math.inf(f64), .least_run = 0, .greatest_run = 0 };
+        // The mean and the squares about it, run by run (Welford): no sum grows large beside what is left of it.
+        for (0..table.npoints) |row| {
+            const value = table.data[row * stride + column];
+            const which: u32 = @intFromFloat(table.data[row * stride]);
+            const step = value - spread.mean;
+            spread.mean += step / @as(f64, @floatFromInt(row + 1));
+            spread.sigma += step * (value - spread.mean);
+            if (value < spread.least) spread.least, spread.least_run = .{ value, which };
+            if (value > spread.greatest) spread.greatest, spread.greatest_run = .{ value, which };
+        }
+        spread.sigma = @sqrt(spread.sigma / @as(f64, @floatFromInt(table.npoints -| 1)));
+        return spread;
     }
 };
 
@@ -248,6 +305,8 @@ pub const Job = struct {
     asks: []const session.Ask,
     /// What the deck's `.ic` cards hold.
     initial: []const session.Nodeset,
+    /// How many numbers were drawn for it that may matter.
+    drawn: u64,
     pass: Pass,
 
     /// Frees the circuit and the session's tables. No report outlives it that borrows them.

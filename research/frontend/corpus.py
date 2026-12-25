@@ -23,6 +23,7 @@ import json
 import math
 import os
 import re
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -277,6 +278,21 @@ def verdict(spice, deck):
                 found = next((p for p in every if p[0].lower() == "total harmonic distortion in percent"), None)
                 if found is None or not check["percent_min"] <= found[2].at(0, 0).real <= check["percent_max"]:
                     return "wrong", "the distortion"
+                continue
+            if check["kind"] == "sample_moments":
+                found = next((p for p in every if p[0].lower() == check["plot"].lower()), None)
+                col = column(found[1], check["column"]) if found else None
+                if col is None or len(found[2]) != check["row_count"]:
+                    return "wrong", f"no {check['row_count']} rows of {check['column']}"
+                values = [found[2].at(row, col).real for row in range(len(found[2]))]
+                mean, sigma = statistics.fmean(values), statistics.stdev(values)
+                if not (check["mean_min"] <= mean <= check["mean_max"] and check["stddev_min"] <= sigma <= check["stddev_max"]):
+                    return "wrong", f"{check['column']} has a mean of {mean:.4g} and a sigma of {sigma:.4g}"
+                continue
+            if check["kind"] == "repeatability":
+                subprocess.run([spice, os.path.basename(deck), f"out={raw}", "format=raw"], capture_output=True, cwd=os.path.dirname(deck))
+                if [p[2].values for p in every] != [p[2].values for p in plots_of(open(raw, "rb").read())]:
+                    return "wrong", "a second run has other numbers"
                 continue
             if check["kind"] != "measure":
                 return "unjudged", check["kind"]

@@ -149,12 +149,12 @@ pub const Asker = struct {
             .trannoise => try asker.noiseInTime(control, cursor),
             // `Answers` works them out; what is wrong with one is said before anything runs.
             .four, .fft => _ = try spectra.read(evaluator, arena, asker.control),
-            .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step => {},
+            .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .scatter => {},
         }
         const reads_all = switch (control.kind) {
             .op, .ac, .noise, .tf, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise => false,
             // They look at the rest of their card themselves, or in a place of their own.
-            .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .four, .fft => true,
+            .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .four, .fft, .scatter => true,
         };
         const left = cursor.peek();
         if (reads_all or left == 0) return;
@@ -437,6 +437,11 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
             error.OutOfMemory => return err,
         };
     }
+    // A Monte Carlo of a deck that asks nothing is of its operating point.
+    if (asker.queries.items.len == 0 and pass.scatter != outlines.none and pass.part != .moving and pass.control == outlines.none and !asksMore(controls)) {
+        asker.control = pass.scatter;
+        try asker.query("op", 0);
+    }
     try evaluator.notes.settled();
     var parameters: run.Parameters = undefined;
     inline for (@typeInfo(run.Parameters).@"struct".field_names) |field| {
@@ -448,7 +453,7 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
 /// Whether any card asks for an analysis; refused where none does.
 pub fn asksAny(evaluator: *Evaluator) Error!void {
     for (evaluator.outline.controls.items) |control| switch (control.kind) {
-        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise => return,
+        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise, .scatter => return,
         .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .four, .fft => {},
     };
     return refuse(evaluator, .form, .{ .at = 0, .file = evaluator.outline.scopes.items[0].place.file }, "the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)", .{});
@@ -460,6 +465,15 @@ pub fn Row(comptime name: []const u8) type {
 }
 
 // ---- private ----
+
+/// Whether a card of `controls` asks for an analysis; an `.mc` alone does not.
+fn asksMore(controls: []const Control) bool {
+    for (controls) |control| switch (control.kind) {
+        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise => return true,
+        .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .four, .fft, .scatter => {},
+    };
+    return false;
+}
 
 fn refuse(evaluator: *Evaluator, code: Code, at: Place, comptime format: []const u8, arguments: anytype) Error {
     return evaluator.notes.refuse(&evaluator.outline.files, code, at, format, arguments);

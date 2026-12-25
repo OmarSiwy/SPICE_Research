@@ -1,0 +1,5 @@
+# transistor_cards.py b3soifd 200 1 without=binned charges, main of 24 December 22:15, ngspice 47
+152: 5.4e-02 at 1 MHz, ve152_9: ngspice 1.01743e-08, ours 1.0755e-08 | pmos capmod clc csdesw dsub k1 w w0
+173: 6.5e-02 at 1 MHz, ve173_14: ngspice -3.81677e-09, ours -3.56942e-09 | pmos a2 adice0 aii asd bii capmod cf cii delp delta dlc dsub dvt0w dwb isdif k1 k2 pdiblc2 pdiblcb ua1 vbx voff wr wwn
+1 MHz judged at 11826 of 12728 places
+b3soifd: 2 of 200 cards off by more than 0.0002; without an answer: 28 of ngspice's, 0 of ours [2, 11, 14, 31, 47, 61, 62, 79, 85, 88, 90, 91]

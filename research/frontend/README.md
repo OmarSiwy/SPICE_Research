@@ -13,6 +13,7 @@ What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan
 | `beyond.py` | holds the kits' devices where no bench of theirs goes: capacitances, leakage, saturation, heat, a corner |
 | `schematic.py` | reads a flat xschem drawing as data and gives its netlist, for `kits.py`: GlobalFoundries' benches are drawings |
 | `inside.py` | holds every value a model names of itself (`@m1[gm]`) against ngspice's, a device a case |
+| `monte-carlo.md` | the plan of Monte Carlo and mismatch: what the kits draw per device and per run, the card, what comes out, prices |
 | `forms.py`, `forms.md` | counts the forms of the values that follow a voltage or a current, in the decks the reader refuses and in the devices of both kits it refuses for them |
 | `missing.py` | holds the reader's list of refused parameters against ngspice's model tables and the engine's models; ends with 1 where they differ |
 | `expressions.py` | asks ngspice for every expression of the test in `src/frontend/expression.zig`; three differ, on purpose |
