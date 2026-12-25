@@ -55,7 +55,23 @@ So 0.9 here where the card says nothing, and what the card says where it does. A
 **What stands (25 December 2026).** Matched, open and shorted: ngspice 47's 115, 238 and 238 points, each time to the last bit, the volts within 1.2e-15. A ring of two lines: with steps of 2 ps ngspice's values within 1e-15 V; at the default control its steps end on corners to the last bit and either program rounds that its way,
 and there both are 4.91 mV from the fine run at most, for the edge of a small echo that rides on a larger one's changes the slope by less than nine tenths. `rel=0.5` makes that 0.2 mV for three times the points.
 
-*One line beside ten thousand transistors* (`logic_10k`, 360 ps, 2 kilohms from a gate's output to the line, 2 kilohms and 2 fF at its end): as T was first built the whole circuit lost its held factor, 194 million instructions a point where a resistor in the line's place takes 30. What stood here before, 1.26 times, was measured on a coil.
+*One line beside ten thousand transistors* (`logic_10k`, 360 ps, 2 kilohms from a gate's output to the line, 2 kilohms and 2 fF at its end): as T was first built the whole circuit lost its held factor, 194 million instructions a point where a resistor in the line's place takes 30. What stood here before, 1.26 times, was measured on a coil. Now, in time alone (the whole run less one of 0.1 ps, which has the same operating point before it), instructions, no fallback in any:
+
+| | points | in time | a point | from the exact factor's answers |
+|---|---|---|---|---|
+| a resistor in the line's place | 106 | 1.93 G | 18.9 M | |
+| one line | 161 | 2.23 G | 15.8 M | 8.4e-10 V |
+| a hundred resistors | 106 | 2.02 G | 19.4 M | |
+| a hundred lines, each at a gate of its own | 4,853 | 65.5 G | 13.5 M | 4.1e-10 V |
+
+So a line's cost beside a large circuit is its points, and most of them are not the waves': with the held and the exact factor the hundred lines take 4,853 and 5,103 points to the same answers. A slope that changes by `abs`, 1 V/s as in ngspice, sets a corner, and Newton's last digits move faster than that. The same circuit by the card's `abs`, against a fine run (`reltol=1e-5`, 1,027 points):
+
+| `abs`, V/s | 1 | 1e3 | 1e6 | 1e8 | 1e9 |
+|---|---|---|---|---|---|
+| points | 4,853 | 2,025 | 747 | 161 | 106 |
+| off, rms / worst, mV | 0.049 / 1.18 | 0.002 / 0.02 | 0.002 / 0.02 | 0.027 / 0.39 | 0.037 / 0.34 |
+
+*Open:* a false corner costs a point and accuracy, for the step after it is short and of the first order. With steps of at most half a delay a corner left out moves the wave by a sixteenth of its change of slope times the delay at most, so 16 `vntol` over the delay is a threshold that knows the line.
 
 *A jump* (a line that starts charged, a switch) is as long as the step it falls into, and the parabola over it swings for two steps more, by an eighth of the jump: in ngspice to the same digits.
 
@@ -81,38 +97,52 @@ and there both are 4.91 mV from the fine run at most, for the edge of a small ec
 ## O, Y and P, lines with loss (25 December 2026, before any code; DECISIONS T18)
 
 **The idea.** With `a = R/L - G/C`, `z = sqrt(L/C)`, `T = len sqrt(LC)` and `S = s + G/C`, the wave admittance of the line is `sqrt(S/(S+a))/z`, and what a wave has lost at the far end `exp(-T (sqrt(S(S+a)) - S))` beside its delay. Both are analytic but for one cut, `S` from `-a` to 0, so both are sums of
-`S/(S+x a)` over it, and with `x = sech^2 v` and equal steps `h` in `v` the weights are `2h/pi sech v` and `2h/pi tanh v exp(-aT x) sin(aT sech v tanh v)`: by formula, no fit. All are positive up to `aT = 2 pi`, three neper, so **a term is a resistor and a capacitor in series**, and an O line is such branches, a few controlled sources and one `T`.
-The reader writes that; `src/` gets no line. `12 + 3 sqrt(aT)` terms a function and end; two weights are set, and a leak of 1e-9 `a` stands over each capacitor, so that at rest the ends are `R len` apart. The program is [loss.py](loss.py).
+exponentials over it, and with `x = sech^2 v` and equal steps `h` in `v` the weights are `2h/pi sech v` and `2h/pi tanh v exp(-aT x) sin(aT sech v tanh v)`: by formula, no fit. `12 + 3 sqrt(aT)` terms a function and end keep every division between line, source and load within 1.2e-4 up to 3 neper (`aT` = 6), 3.5e-4 at 15. `loss.py` has the rule and the exact answer.
 
-**Against the exact answer** (Laplace, inverted by a damped Fourier sum; 1 V, 50 ohms, delay 1 ns; ours, 12 terms and up; the furthest of either end, in volts; LTRA is ngspice 47's, as its card leaves it, and with `reltol`, `compactrel` 1e-5):
+**Two forms of it.**
 
-| `aT` (neper: half of it), end; edge 0.1 / 10 ns | parts, 20 ps | LTRA, 20 ps | LTRA fine, 5 ps | parts, own steps | LTRA, own steps |
+| | parts | beside the matrix |
+|---|---|---|
+| What it is | a term is a resistor and a capacitor in series, all else currents steered by volts and two ideal lines, one a direction | T's table with 4 more numbers a term and line, moved on by one product a step; an end is one conductance that depends on the step, and a known current |
+| Program | [loss.py](loss.py), `parts` | [beside.py](beside.py) |
+| Unknowns a line, `aT` = 1 | 70 | T's 2 |
+| Lines of code, by estimate | none in the core, some 200 in the reader | 100 to 110 in the core, 30 in the reader |
+| At rest | the resistance within 1e-7 V | the resistance |
+| `.ac`, `.sp` | within 5e-5 | exact, `cosh` and `sinh` at each frequency |
+| `.noise` | the resistors must be told to be silent | none. LTRA has none either: 50 ohms before a line of 50 ohms give 9.10e-10 V, the 50 ohms alone |
+
+**Against the exact answer,** at each run's own points, the furthest of either end in volts of 1 (50 ohms, delay 1 ns, edges of 0.1 / 10 ns):
+
+| | beside, 20 ps | parts, 20 ps | LTRA, 20 ps | beside, its own steps | parts, its own steps | LTRA, its own steps |
+|---|---|---|---|---|---|---|
+| `aT` 1, matched | 6.9e-5 / 4.7e-6 | 6.9e-5 / 4.7e-6 | 4.8e-4 / 3.6e-4 | 6.9e-5 / 2.1e-5 | 3.1e-4 / 4.2e-5 | 9.2e-4 / 1.6e-3 |
+| 1, open | 1.0e-4 / 7.1e-6 | 1.0e-4 / 7.1e-6 | 5.4e-4 / 3.2e-4 | 1.0e-4 / 5.1e-5 | 9.3e-4 / 9.7e-5 | 2.4e-2 / 1.2e-3 |
+| 6, matched | 7.1e-5 / 6.0e-6 | 7.1e-5 / 6.1e-6 | 6.2e-4 / 5.8e-4 | 1.2e-3 / 7.1e-5 | 1.9e-3 / 9.9e-5 | 1.3e-3 / 1.2e-3 |
+| 6, open | 7.1e-5 / 6.8e-6 | 7.1e-5 / 6.8e-6 | 2.0e-3 / 1.9e-3 | 2.3e-3 / 2.1e-4 | 1.9e-3 / 1.0e-4 | 3.2e-3 / 3.1e-3 |
+
+At the same points the two forms are the same to two digits. Own steps are at most 400 ps: 164 to 259 points beside, 77 to 93 by parts, 156 to 297 for LTRA. Beside, the steps here double from a two-hundredth of a delay behind every corner, for the program has no control of the error; in the core they would be the clock's.
+LTRA sets no point where an edge arrives, so between its points it is further off: 1.5e-2 V at 20 ps. With `reltol` and `compactrel` 1e-5 at 5 ps it is 7e-5 to 7e-4.
+
+**The cost.** `logic_10k`, lines of 60 ps and half a neper, each at a gate of its own behind 2 kilohms; instructions in time alone, the operating point taken off; no fallback in any:
+
+| | unknowns | points | in time | a point | exact factors of its own |
 |---|---|---|---|---|---|
-| 1, matched | 4.5e-5 / 4.7e-6 | 7.6e-3 / 3.6e-4 | 1.6e-4 / 1.4e-4 | 4.3e-4 / 2.2e-4 | 9.7e-2 / 1.5e-3 |
-| 1, open | 8.9e-5 / 7.0e-6 | 1.5e-2 / 3.2e-4 | 1.9e-4 / 7.3e-5 | 9.1e-3 / 5.9e-4 | 0.19 / 2.0e-3 |
-| 6, matched | 2.5e-4 / 8.1e-6 | 6.7e-4 / 5.8e-4 | 2.7e-4 / 1.8e-4 | 3.2e-3 / 4.0e-4 | 4.2e-3 / 1.2e-3 |
-| 6, open | 2.5e-4 / 8.4e-6 | 2.0e-3 / 1.9e-3 | 6.8e-4 / 5.2e-4 | 3.2e-3 / 1.3e-3 | 8.8e-3 / 3.0e-3 |
+| one ideal line / one by parts | 5,226 / 5,294 | 161 / 174 | 2.23 / 3.53 G | 15.8 / 20.7 M | 0 / 44 |
+| a hundred ideal lines | 5,622 | 4,853 | 65.5 G | 13.5 M | 0 |
+| a hundred by parts | 12,422 | 4,697 | 94.0 G | 20.0 M | 562 |
 
-Own steps are those of `.tran 1n 20n`: 48 to 71 points for the parts, 156 to 297 for LTRA.
+So the parts keep the held factor, for a current steered by volts is to it what a transistor's gm is, and cost **1.44 of ideal lines**: 65,000 instructions a line and point, and a held factor that has to be made exactly 562 times. The line drawn before the counts allowed 1.3 (log, 25 December). Their inner nodes do not leave the matrix: nothing here takes a linear node out.
+Beside the matrix a line keeps 60 numbers, two products each a step, and 15 exponentials a length of step: under 1,000 instructions a line and point, by estimate until it is built.
 
-`.ac` within 5e-5 from 10 Hz to 100 GHz, `.op` within 1.5e-5 of the plain resistance.
+Alone, thousands of instructions a line and point, one line at 1,070 and at 10,040 points and a hundred of one model at 1,070: LTRA 419, 3,854, 34; the parts 38, 33, 23. LTRA sums over its whole past at every step, its coefficients once a model; `compactrel` works under `.options trytocompact` alone, and there one pulse took 956,871 points for 1,420.
+The corpus has at most ten O or eight Y in a deck.
 
-**The cost**, in thousands of instructions a line and point (the machine was shared, so no clock):
+**Taken: beside the matrix.** It is T's table with more numbers a line and no second thing: the same two unknowns, the same past, the same corners. T's 40 lines to take out first are looked at together with it.
+**In lines and numbers, before the code:** (1) at most 110 lines of code in the core, 30 in the reader for O and Y; (2) on the four lines above within 3e-4 V of the exact answer at steps of 20 ps, `.ac` within 1e-9 of the two-port, `.op` within 1e-9 of the resistance; (3) a hundred beside `logic_10k` at most 1.3 of ideal lines in instructions a point, no fallback;
+(4) every O and Y deck of the corpus runs and lies at least as near the fine run as ngspice's own model; (5) no byte in a deck without one.
 
-| | LTRA | parts, in ngspice | parts, ours |
-|---|---|---|---|
-| one line, 1,070 / 10,040 points | 419 / 3,854 (5.4 s) | 98 / 86 | 135 / 133 |
-| a hundred of one model, 1,070 points | **34** | 81 | **106** |
+**P** (`cpl`): L and C are parted into modes at once (a symmetric eigenproblem, some 30 lines in the reader), n lines of the same form behind `source`s, n^2 of them an end. So the form beside the matrix serves P as it does O, and the modes stay the reader's. Resistance couples the modes again; in every P card of the corpus, 2 to 6 lines, by an `aT` of 3e-4 at most, which is dropped; refused above 1e-2. **Y** (`txl`) is O with `length` for `len`; `r=0` is a `T`.
 
-LTRA's dear part, its coefficients, is done once a model and grows with the past; it keeps the whole of it (`compactrel` works under `.options trytocompact` alone, and there one pulse took 956,871 points for 1,420). So a hundred equal lines are three times dearer as parts at a thousand points; by arithmetic the two are even at some four thousand.
-A hundred lines beside ten thousand transistors that all switch: 5,202 nodes become 13,002, 50 million instructions a point for 36 with ideal lines. The corpus has at most ten O or eight Y in a deck.
-
-*The other form,* if somebody brings hundreds: the same terms as numbers of `Lines`, each moved on by one product a step, outside the matrix. By estimate some hundreds of instructions where the parts take a hundred thousand, for 150 to 200 lines in `src/`, since the end's own conductance then changes with the step. Not now.
-
-**ngspice's cases.** `RLC`: this; all O cards of the corpus are it or `LC`, `aT` 0.008 to 1.5. `LC`: `T` as it stands. `RG`: three resistors by `cosh` and `sinh`. `RC`: another form, the two-port's own poles, 11 branches each for the ends' sum and difference, 1e-2 to 2e-4 off where a ladder of 80 sections is 2e-1 to 2e-3; no deck has it, so it is refused by name and pointed to `U`.
-`G` beside `L` or `C`: ngspice refuses it. Here the cut moves with `G/C`, as the formulas say: a third resistor a term, and it is served while `R/L > G/C` (by algebra, not run). `RL`: refused, as there.
-
-**Y** (`txl`): the same equation, the same parts, `length` for `len`; `r=0` is a `T`. **P** (`cpl`): L and C are parted into modes at once (a symmetric eigenproblem, some 30 lines in the reader), n lines of O between two sets of controlled sources. Resistance couples the modes again; in every P card of the corpus, 2 to 6 lines, by an `aT` of 3e-4 at most, which is dropped; refused above 1e-2. One form serves all three.
-
-**In lines and numbers, before the code:** (1) none in `src/`, at most 80 in the reader for O and Y, 80 more for P; (2) the four cases above within 3e-4 V at 20 ps, `.ac` within 1e-4, `.op` within 2e-5 of the resistance; (3) every O, Y and P deck of the corpus runs and is at least as near the fine run as ngspice's own model; (4) no byte in a deck without one; (5) hidden: no node of the parts in `print all`, `.sens` or a raw file, no noise of their resistors (ngspice's O has none).
-**Refused by name:** `ic=` other than zero, and what refuses a `T`.
+**ngspice's cases.** `RLC`: this; all O cards of the corpus are it or `LC`, `aT` 0.008 to 1.5. `LC`: `T`. `RG`: three resistors by `cosh` and `sinh`. `RC`: another form, the two-port's own poles, 11 branches each for the ends' sum and difference, 1e-2 to 2e-4 off where a ladder of 80 sections is 2e-1 to 2e-3; no deck has it, so it is refused by name and pointed to `U`. `RL`: refused, as there.
+`G` beside `L` and `C`, which ngspice refuses: the formula above holds, run in frequency and at rest from `G/C` of a hundredth to a hundred times `R/L - G/C`, within 1.2e-4 (`loss.py`); every rate is `G/C` more and what arrives `exp(-T G/C)` less. Served while `R/L` is the larger, else refused by name; no deck has it, and it has not been run in time.
+**Refused by name** besides: what refuses a `T`.
