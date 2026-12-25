@@ -2040,7 +2040,7 @@ and ideality of its own in level 5 (they were the n's); BSIM2's PB and PBSW are 
 and its GMIN and the MESFET's, which grew with AREA. The script had hidden both: its floor was 1e-9 of the largest current of the whole card, and one gate a volt forward carries amperes; it is that of the same bias now. *Not followed in reverse:* BSIM1's and BSIM2's small signal, whose drain charge `b1ld.c` takes from where nothing was put, so that the source has all of it; their transient has it right, and so has ours in both.
 *Both HFETs are symmetric here* and not in ngspice: `hfetload.c` and `hfet2load.c:206` ask `vds>0?vgs:vgd` after `vds=-vds`, so that a reversed channel gets the gate's voltage over the wrong end. `mesaload.c` asks for its flag instead and has it right, which shows what was meant; `hfet2.va` had copied the fault. Held by ngspice's own forward currents with the ends exchanged, at rest and at 1 MHz.
 *A diode's GMIN counts once, whatever its M* (`dioload.c:578`): it was there M times, at M = 3 and 12 V in reverse 6.6e-14 A for 4.2e-14 at a GMIN of 1e-15. `diode_cards.py` had hidden it, for its floor was ten times GMIN; it is 1e-17 A now.
-*The MESFETs and HFETs by random cards*, 400 each: `mes` 0 off, `hfet2` 1 (at 113 degrees the card's own KMU takes its mobility under 0, with which ngspice goes on), `hfet1` 0 and `mesa` 2, those where AG feeds the gate's current back into the drain's and a series resistance leaves two operating points. Not judged, for ngspice is off there: a reversed HFET of either level (above);
+*The MESFETs and HFETs by random cards*, 4,000 each, to 1e-16 A at rest (2e-13 beside a series resistance): `mes` and `hfet1` 0 off, `hfet2` 38 (12 where the card's own KMU takes its mobility under 0, with which ngspice goes on, 3 whose channel the gate's current reverses inside, 23 with 1e-21 F at a gate that is off) and `mesa` 3, those where AG feeds the gate's current back into the drain's and a series resistance leaves two operating points. Not judged, for ngspice is off there: a reversed HFET of either level (above);
 the second analysis of a p-type HFET1 with a threshold, which `hfettemp.c:52` turns round in place each time; MESA with the gate over its pinch-off voltage, where the capacitance is divided by 0.
 *BSIM2's conductance* is cut at 0 in ngspice where the current of its own card falls with the drain (3.5193e-4 A at 1.00 V, 3.5190e-4 at 1.05); ours is the slope.
 *Not followed:* VBIC's nominal temperature, 27 in ngspice whatever `.options tnom` says, against its manual; BSIM2's AF, which `b2set.c` forgets, so that it is 0 there, against BSIM1 and the manual.
@@ -5425,6 +5425,21 @@ a list that grows holds them up to 1.5 times over, the report's copy once more.
 *Measured*, busy machine, four workers: IBM's transient power grid, 238,573 unknowns at 1,425 points with one node watched: peak memory 10.38 to 1.45 GB, the writing of the points 4.2 s to 0.01.
 Not on: keeping the points in single precision or on the disk (all of it is still written at memory's speed; what nobody asked for is better not written).
 `vs-driver` names what its deck watches. The netlist reader knows the names of `.save`, `.print`, `.plot` and `.meas` and does not pass them yet (request 77).
+
+**KM7. Small pages in the first block: tried in two forms, out.** (Line written before the run, 25 December 2026.)
+KM5 asks huge pages for every block, and the kernel clears one whole, 2 MiB, at its first touch, whatever the run uses of it. Seen before the code, by switching huge pages off for the process
+(Ryzen 9 3950X, `vs-driver` at 1acd50ab, one core, 15 pairs, ALONE): the first run of six circuits of up to 7 transistors 250 to 364 us with them and 171 to 307 without, their second run the same to 2 us.
+*The line* (the lead's), first runs, a process each, against main 63cb59e1 and a second copy of it as control, one core:
+1. the 50 rows of the coverage table that count and take ngspice under 10 ms: median time at most 0.90 of main's;
+2. no row over 10 ms slower than 1.005;
+3. the control within 0.005 of 1 in the median of either group;
+4. the same bytes.
+*First form, missed:* the first block in small pages that fault one by one, 201 rounds of the 50 rows, ALONE: 0.996 in the median (operating points 0.87 to 0.89, AC and noise 1.17 to 1.33), and the control 0.955,
+for the copy lay in memory and the programs on disk. Counted by faults: an operating point or a small transient touches 32 to 100 KB of the 2 MiB, an AC run 300 to 570 KB, and a fault costs about 1 us.
+*Second form* (this line before its run, the four above as they stand, all three programs copied to one place): the kernel puts the small pages in place in one call a stretch, 64 KB first and then as much again each time.
+*Second form, missed, and the change is out* (f1f427d1 against 9a05da98, 201 rounds, ALONE, control 1.006): 1.044 in the median of the 50 rows, 1.4 to 2.0 on AC and noise, 0.83 to 1.00 on the best four. A page of 4 KB costs 1 to 2 us however it is had, one of 2 MiB 60 to 100 us, so from some
+60 of the small ones on the huge one is the cheaper, and an AC run has over 100. *What the first form seemed to win* on operating points, 11 to 13%, was in part the place of the programs: the control had 4.5% by it. Rows over 10 ms were not finished, for the first line had fallen. A first block of 64 KB before the huge one is not tried:
+it would help the circuits that fit it, some of the operating points, by 50 us at most, and no lost row would turn.
 
 ## The assembly (round 5, plan step 2)
 
