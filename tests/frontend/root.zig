@@ -589,27 +589,13 @@ test "a level 2 card whose transistors ngspice lets conduct under their threshol
 // Oracle: `Quartic` above: with VMAX and no body effect ngspice's saturation voltage hangs on a rounding, with GAMMA or NSUB it does not.
 test "a level 2 card with VMAX and no body effect is named" {
     if (!@hasField(@import("device").Kind, "mos2")) return error.SkipZigTest;
-    const deck =
-        \\level 2
-        \\.model left nmos level=2 vmax=1e5 nfs=1e11
-        \\.model zero nmos level=2 vmax=1e5 nfs=1e11 gamma=0 nsub=1e15
-        \\.model doped nmos level=2 vmax=1e5 nfs=1e11 nsub=1e15
-        \\.model given nmos level=2 vmax=1e5 nfs=1e11 gamma=0.4
-        \\v1 a 0 2
-        \\m1 a a 0 0 left
-        \\m2 a a 0 0 zero
-        \\m3 a a 0 0 doped
-        \\m4 a a 0 0 given
-        \\.op
-        \\
-    ;
-    var read: Read = undefined;
-    try read.init(testing.allocator, deck, 1);
-    defer read.deinit(testing.allocator);
-    try testing.expectEqual(@as(usize, 2), read.notes.rows.items.len);
-    for (read.notes.rows.items, [_]u32{ 2, 3 }) |note, line| {
-        try testing.expectEqual(line, note.line);
-        try testing.expect(std.mem.find(u8, note.text, "no body effect") != null);
+    inline for ([_]struct { []const u8, bool }{ .{ "", true }, .{ "gamma=0 nsub=1e15", true }, .{ "nsub=1e15", false }, .{ "gamma=0.4", false } }) |card| {
+        var read: Read = undefined;
+        try read.init(testing.allocator, "level 2\n.model m nmos level=2 vmax=1e5 nfs=1e11 " ++ card[0] ++ "\nv1 a 0 2\nm1 a a 0 0 m\n.op\n", 1);
+        defer read.deinit(testing.allocator);
+        errdefer std.debug.print("card '{s}'\n", .{card[0]});
+        try testing.expectEqual(@as(usize, @intFromBool(card[1])), read.notes.rows.items.len);
+        if (card[1]) try testing.expect(std.mem.find(u8, read.notes.rows.items[0].text, "no body effect") != null);
     }
 }
 
