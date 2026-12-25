@@ -1949,6 +1949,9 @@ input noise is therefore 0.9% from ngspice's: they stand as wrong for this and f
 that `Vds` (`kdVdseff`, two for the currents, two for the charges); four are `Gm`, `Gmb` and `Gds` of the noise density at `tnoimod = 1`, read there and nowhere else; one is `cgg`, reported and not solved with. *Held* by `tests/models.zig`: every partial the slope of its value at 64
 biases under `vtl`, `rgatemod` 2 and 3, `rsh` with squares, and `rdsmod` with `agidl`. Without `vtl` all cards agree. Five cards of the 16 V n agree with 45.2 within 2.4e-14 A one bias at a time; in one deck ngspice stops short.
 *Alternatives:* the ranges bent to C's numbers, which refused two cards of the fixture that ngspice runs and let twenty pass that it refuses; the model's messages through `--display=record` or `$fatal`, both of which keep state in the device, so no card would have a kernel.
+*Thirteen defaults* (24 December). `wlpeb` and `plpeb` took the values of `wlpe0` and `plpe0` where C has zero (found by `rivals` on gf180's `pfet_10v0_asym`, 0.1% of its current); a script then compared all 835 defaults that both files have
+(`research/kernels/defaults.py`). Also another: `aigbacc` 9.49e-4 for 1.36e-2 (the current from gate to body in accumulation), `lwn` 0 for 1, `ua`, `uc` and `uc1` under `mobmod` 5 and 6, a device without `w` or `l` (10 um for 5), and with a metal gate (`mtrlmod`) `phig`, `tempeot` (27
+where kelvin are read), `leffeot` and `weffeot`. *Held* by the seven cards from `bsim4_widths` to `bsim4_sizeless` of `tests/fixtures/ngspice_defaults.zon`, n and p, all but two of the fourteen seen red (`mobmod` 5 and 6 of the n were right as they were).
 
 ## The model library (production models precompiled)
 
