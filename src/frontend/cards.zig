@@ -222,6 +222,11 @@ pub const Cards = struct {
         if (std.mem.findScalar(u8, "rclu", kind.letter) == null) {
             const name = kind.name orelse models.nameOf(kind.letter, level) orelse return refuse(evaluator, .unsupported, card, "no model of type {s} has level {d}", .{ word, level });
             made.kind = models.kindOf(name) orelse return refuse(evaluator, .unsupported, card, "this build has no model '{s}' (zig build -Dmodels=... names those it has)", .{name});
+            // ngspice's HICUM is 2.4: a card of a release under 2.3, or that names none, has its delay whatever its FLNQS says (hicum2setup.c:477).
+            if (kind.name == null and std.mem.eql(u8, name, "hicumL2_va") and (made.worth("flcomp") orelse 0) < 2.3) {
+                try list.append(cards.arena, .{ .name = "flnqs", .value = 1 });
+                made.parameters = list.items;
+            }
             if (models.polarityOf(name)) |sign| list.items[0].name = sign else if (list.items[0].value > 0) made.parameters = list.items[1..] else return refuse(evaluator, .unsupported, card, "'{s}' has no {s}", .{ name, word });
             made.parameters = without(made.parameters, name);
             if (!models.isShaped(name) and made.worth("m") != null) {

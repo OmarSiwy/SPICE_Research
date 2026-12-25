@@ -2110,6 +2110,9 @@ ngspice's examples (BFP780, BFQ790) give `rth` and name four nodes. The file is 
 
 HICUM/L0 and MEXTRAM are no models of ngspice's Q elements.
 
+*HICUM's delay* (25 December 2026). ngspice's card of level 8 counts its releases 2.1 to 2.4 in `flcomp`, 0 where it is not given, and one under 2.3 has its minority charge delayed whatever `flnqs` says (`hicum2setup.c:477`). Our file is release 3.2.0, whose `flnqs` alone decides, so a card without `flcomp` was up to 101 mV off
+on a stage of 200 ohm in the first 30 ps, complete and silent. The reader now sets `flnqs` on such a card: 0.32 mV, as far as the two releases are apart with `flcomp=2.3`. It is a rule of ngspice's card, so it stands in the reader; a card that calls the model by its own name, `hicumL2_va`, has its file's rule.
+
 **M14. `bsim4va.va` refuses what Berkeley's C calls fatal, by the C's own tests, and four of its equations are the C's again.**
 M13's rule on one file, for SkyWater's 130 nm cards. *Refusal.* The file's ranges were tighter than BSIM4 (`binunit` 0 to 1 where it has 1 and 2, `ua`, `k3`, `lpeb` from 0 up) and refused every card of the kit. C has no ranges: `b4check.c` tests 58
 conditions, some on the number after binning, some on what the model works out (`phi`, `u0` and `vsat` at temperature, `lpe0` against Leff, `w0` against Weff, `xgl` against L), some only under a selector, and no range can say those. The port

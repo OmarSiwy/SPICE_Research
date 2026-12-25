@@ -1620,6 +1620,24 @@ test "a HICUM transistor names its three nodes or four, and its temperature is i
     try testing.expect(@abs(gains[2] / gains[0] - 1) > 1e-3);
 }
 
+test "a HICUM card of level 8 has its delay unless it names a release of 2.3 or later" {
+    // Oracle: ngspice 47 (`hicum2setup.c:477`) on the same stage, a step of 0.2 V at its base, `reltol=1e-5 trtol=1`: the collector 3 and 10 ps on.
+    // Its release is 2.4.0 and ours 3.2.0, which are 0.12 mV apart here; the delay is worth 96 and 87.
+    if (!@hasField(device.Kind, "hicumL2_va")) return error.SkipZigTest; // `-Dmodels=all` has it
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const late = [2]f64{ 2.91662, 2.39061 };
+    const prompt = [2]f64{ 2.82053, 2.30315 };
+    for ([_]struct { []const u8, [2]f64 }{ .{ "", late }, .{ "flnqs=0", late }, .{ "flcomp=2.1 flnqs=0", late }, .{ "flcomp=2.3", prompt }, .{ "flcomp=2.3 flnqs=1", late } }) |card| {
+        for ([_][]const u8{ "3p", "10p" }, card[1]) |end, wanted| {
+            const deck = try std.mem.concat(arena.allocator(), u8, &.{ "delay\n.model qm npn level=8 c10=2e-30 qp0=2e-14 t0=5e-12 alit=0.33 ", card[0], "\nvdd vdd 0 3\nv1 g 0 pulse(0.7 0.9 1p 1p 1p 1n 2n)\nrg g b 50\nrd vdd d 200\nq1 d b 0 0 qm\n.options reltol=1e-5 trtol=1\n.tran 0.05p ", end, " 0 0.05p\n" });
+            const told = try answer(arena.allocator(), deck);
+            errdefer std.debug.print("card '{s}' after {s}\n", .{ card[0], end });
+            try testing.expectApproxEqAbs(wanted, try last(told.results[0], "v(d)"), 3e-4);
+        }
+    }
+}
+
 test "a device runs at the circuit's temperature, at one of its own, or so much warmer" {
     // Oracle: ngspice 47 on the same deck, `print` with nine digits. BSIM4 is
     // held to 1e-3, for its version is another; the others to 1e-5.
