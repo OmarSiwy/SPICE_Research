@@ -54,7 +54,7 @@ pub const Delay = struct {
     }
 };
 
-/// The lines of one lane batch and what they remember: no more than the points the run itself keeps.
+/// The lines of one lane batch and what they remember: some twice the longest delay.
 pub const Lines = struct {
     lane_count: u32,
     all: []Line,
@@ -63,6 +63,8 @@ pub const Lines = struct {
     waves: []std.ArrayList(f64),
     corners: []std.ArrayList(f64),
     kept: []f64,
+    /// The longest delay of all: what is older than it, no end reads.
+    longest: f64,
 
     /// The lines of `circuit`, whose matrix has `pattern`, which move from here on in `stage`: to be called before its first evaluation, with the arena of the batch.
     /// A corner left out moves the wave by a sixteenth of its change of slope times the delay at most, for no step is over half a delay:
@@ -72,9 +74,11 @@ pub const Lines = struct {
         setMoving(circuit, layout, stage);
         var all: std.ArrayList(Line) = .empty;
         var kept: u32 = 0;
+        var longest: f64 = 0;
         for (circuit.batches, 0..) |batch, index| if (device.kindOf(batch) == .line) {
             for (0..batch.instance_count) |instance| try all.append(arena, .of(layout, index, &batch, instance));
             for (all.items[all.items.len - batch.instance_count ..]) |*line| {
+                longest = @max(longest, line.card.seconds);
                 if (line.card.absolute < 0) line.card.absolute = 16 * vntol / line.card.seconds;
                 if (line.card.loss == 0) continue;
                 line.terms = try termsOf(arena, line.card);
@@ -86,7 +90,7 @@ pub const Lines = struct {
         const each = if (all.items.len > 0) lanes else 0;
         const lists = try arena.alloc(std.ArrayList(f64), 3 * @as(usize, each));
         @memset(lists, .empty);
-        return .{ .lane_count = lanes, .all = all.items, .times = lists[0..each], .waves = lists[each..][0..each], .corners = lists[2 * each ..], .kept = try arena.alloc(f64, @as(usize, kept) * lanes) };
+        return .{ .lane_count = lanes, .all = all.items, .times = lists[0..each], .waves = lists[each..][0..each], .corners = lists[2 * each ..], .kept = try arena.alloc(f64, @as(usize, kept) * lanes), .longest = longest };
     }
 
     /// Every lane's past before its start at `x` (its unknowns, then ground), as if it had stood there, or at what the cards say in a lane
@@ -145,6 +149,11 @@ pub const Lines = struct {
             clock.grew(lane);
             try times.append(arena, time);
             for (lines.all) |line| for (0..2) |end| try waves.append(arena, lines.waveOf(line, end, x, lane));
+            // What no end reads any more goes, half the table at a time.
+            const half = times.items.len / 2;
+            if (half < 32 or times.items[half + 2] >= time - lines.longest) continue;
+            try times.replaceRange(arena, 0, half, &.{});
+            try waves.replaceRange(arena, 0, half * 2 * lines.all.len, &.{});
         }
     }
 

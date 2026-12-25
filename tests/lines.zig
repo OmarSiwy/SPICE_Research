@@ -4,6 +4,7 @@
 const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
+const assembly = @import("assembly");
 const core = @import("core");
 const device = @import("device");
 const exec = @import("exec");
@@ -11,6 +12,7 @@ const plan = @import("plan");
 const probe = @import("probe");
 const run = @import("run");
 const sched = @import("sched");
+const integrate = @import("solver").integrate;
 const Circuit = core.circuit.Circuit;
 const lined = @import("fixtures/lined.zig").lined;
 
@@ -268,6 +270,77 @@ test "a line whose ends share a node is a line at a frequency too" {
             for ([4]f64{ near.re, near.im, far.re, far.im }, [4]f64{ a.sub(r).re, a.sub(r).im, across.re, across.im }) |want, got| try testing.expectApproxEqAbs(want, got, 1e-9);
         }
     }
+}
+
+test "a node at a line's end can be held: the ends are one node at rest, and with loss two behind a resistance" {
+    // Oracle: by hand. `a` hangs on 1 V by 30 ohms and is one with `b` by a line, `c` one with the source by another; `d` is behind a line of 50 ohms along it.
+    // ngspice 47 starts with both ends at what is held.
+    const gpa = testing.allocator;
+    const ground = core.circuit.ground;
+    var circuit = built: {
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 5, .name_bytes = 5, .voltage_sources = 1, .resistors = 4, .batches = 1 });
+        errdefer b.deinit();
+        var nodes: [5]core.circuit.NodeId = undefined;
+        for (&nodes, "sabcd") |*node, name| node.* = b.node(&.{name});
+        b.voltageSource(nodes[0], ground, 1);
+        b.resistor(nodes[0], nodes[1], 30);
+        for (nodes[2..5]) |node| b.resistor(node, ground, 100);
+        const lines = try device.card(&b, .line, .{}, 3);
+        lines.instance(&b, .{ nodes[1], ground, nodes[2], ground }, .{ .ohms = 50, .seconds = 1e-9 });
+        lines.instance(&b, .{ nodes[0], ground, nodes[3], ground }, .{ .ohms = 50, .seconds = 1e-9 });
+        lines.instance(&b, .{ nodes[2], ground, nodes[4], ground }, .{ .ohms = 50, .seconds = 1e-9, .loss = 1 });
+        break :built try b.finish();
+    };
+    defer circuit.deinit();
+    const Hold = @import("operating_point").Nodeset;
+    const Case = struct { held: []const Hold, clash: ?[2]f64 = null, b: f64 = 0, d: f64 = 0 };
+    for ([_]Case{
+        .{ .held = &.{.{ .node = .from(2), .volts = 0.5 }}, .b = 0.5, .d = 0.5 * 100.0 / 150.0 },
+        .{ .held = &.{ .{ .node = .from(1), .volts = 0.5 }, .{ .node = .from(2), .volts = 0.5 }, .{ .node = .from(3), .volts = 1 } }, .b = 0.5, .d = 0.5 * 100.0 / 150.0 },
+        .{ .held = &.{ .{ .node = .from(1), .volts = 0.5 }, .{ .node = .from(4), .volts = 0.2 } }, .b = 0.5, .d = 0.2 },
+        .{ .held = &.{ .{ .node = .from(1), .volts = 0.5 }, .{ .node = .from(2), .volts = 0.7 } }, .clash = .{ 0.7, 0.5 } },
+        .{ .held = &.{.{ .node = .from(3), .volts = 0.3 }}, .clash = .{ 0.3, 1 } },
+    }, 0..) |case, index| {
+        errdefer std.debug.print("case {d}\n", .{index});
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const report = try solve(arena.allocator(), &circuit, "op", .{ .op = &.{.{ .held = case.held }} });
+        if (case.clash) |clash| {
+            try testing.expectEqual(clash, .{ report.refusals[0].?.held.asked, report.refusals[0].?.held.stands });
+            continue;
+        }
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+        for ([5]f64{ 1, case.b, case.b, 1, case.d }, report.results[0].data[0..5]) |want, got| try testing.expectApproxEqAbs(want, got, 1e-9);
+    }
+}
+
+test "a line forgets what no end reads any more" {
+    // Oracle: by hand. At steps of 10 ps an end of a line of 1.3 ns reads 130 points back and three around them; the table goes by halves, so it
+    // never holds much over twice that, of ten thousand.
+    const gpa = testing.allocator;
+    var circuit = try lined(gpa, 10, .open);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var layout: assembly.Layout = try .init(gpa, &circuit);
+    defer layout.deinit(gpa);
+    var stage: assembly.Stage = try .init(gpa, &circuit, layout, 1, .none);
+    defer stage.deinit(gpa);
+    var clock: integrate.clock.Clock = try .init(gpa, &.{.{ .end = 1, .print_step = 1e-11, .grid = .of(1e-11), .kind = .ngspice, .method = .trapezoid }}, &.{1}, &.{ 0, 1 });
+    defer clock.deinit(gpa);
+    const x = try gpa.alloc(f64, circuit.unknown_count + 1);
+    defer gpa.free(x);
+    @memset(x, 0);
+    var lines: assembly.Lines = try .init(arena.allocator(), &circuit, layout, &stage, .{ .column_starts = &.{0}, .row_of = &.{} }, 1e-6);
+    try lines.start(arena.allocator(), x, &.{false}, &clock);
+    var most: usize = 0;
+    for (1..10_001) |step| {
+        clock.column(.time)[0] = @as(f64, @floatFromInt(step)) * 1e-11;
+        try lines.accept(arena.allocator(), x, &clock, &.{.accepted});
+        most = @max(most, lines.times[0].items.len);
+        try testing.expectEqual(2 * lines.times[0].items.len, lines.waves[0].items.len);
+    }
+    try testing.expect(most > 133 and most < 300);
 }
 
 test "a line that starts charged gives half its volts for twice its delay" {
