@@ -437,7 +437,7 @@ fn Batch(comptime T: type) type {
             self.unknowns = try .init(own, @intCast(n), count);
             self.bounding = try .init(own, context.circuit, context.layout, count);
             self.stage = try .init(own, context.circuit, context.layout, count, context.bypass);
-            self.lines = try .init(own, context.circuit, context.layout, &self.stage, context.accuracy.vntol);
+            self.lines = try .init(own, context.circuit, context.layout, &self.stage, context.system.conductance.pattern, context.accuracy.vntol);
             if (context.bypass == .budget) try self.stage.replay(own, context.circuit, context.layout, .of(context.accuracy, longest), context.pool.workerCount());
             self.planes = try .init(own, context.system, count);
             self.state = try .init(own, count, context.accuracy.itl4);
@@ -543,7 +543,7 @@ fn Batch(comptime T: type) type {
             const sources = context.circuit.voltage_sources;
             waveform.valuesAt(sources.shapes, sources.parameter_starts, sources.parameters, times, self.held, self.held_volts, self.volts);
             T.stampSources(context.system, &self.planes, self.base, self.volts);
-            self.lines.arrive(times, self.base, self.planes.offset);
+            self.lines.arrive(times, self.base, self.planes.offset, self.jacobian_step);
         }
 
         /// Newton on every running lane of the attempt, each limited to

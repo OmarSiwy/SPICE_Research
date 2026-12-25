@@ -28,6 +28,21 @@ fn solve(arena: Allocator, circuit: *const Circuit, comptime analysis: []const u
     return run.run(gpa, arena, testing.io, &pool, &ledger, .{ .circuit = circuit, .queries = &.{.{ .analysis = run.tagOf(analysis), .params = 0 }}, .parameters = parameters, .machine = &machine });
 }
 
+/// 1 V behind 50 ohms into a line of 50 ohms and 1 ns with `loss`, `load` ohms at its end. The unknowns begin with s, a, b.
+fn lossy(loss: f64, load: f64, shape: core.circuit.waveform.Shape) !Circuit {
+    const ground = core.circuit.ground;
+    var b: core.circuit.Builder = try .init(testing.allocator, .{ .nodes = 3, .name_bytes = 3, .voltage_sources = 1, .waveform_values = 8, .resistors = 2, .batches = 1 });
+    errdefer b.deinit();
+    const s = b.node("s");
+    const near = b.node("a");
+    const far = b.node("b");
+    b.voltageWaveform(s, ground, shape);
+    b.resistor(s, near, 50);
+    b.resistor(far, ground, load);
+    (try device.card(&b, .line, .{}, 1)).instance(&b, .{ near, ground, far, ground }, .{ .ohms = 50, .seconds = 1e-9, .loss = loss });
+    return b.finish();
+}
+
 test "an echo between 10 ohms and an open end is the staircase" {
     // Oracle: by hand. A step of 1 V enters 50 ohms through 10 as 5/6 V, doubles at the open end, and comes back from the
     // source as -2/3 of itself: at the end 2 * 5/6 * sum (-2/3)^k of the edge, delayed by 2k + 1 delays. ngspice 47 as its card leaves it is 0.77 V off.
@@ -200,6 +215,71 @@ test "a line that starts charged gives half its volts for twice its delay" {
         try testing.expectApproxEqAbs(@as(f64, if (time < 2e-9) 0.5 else 0), result.data[point * width + 1], 1e-9);
     }
     try testing.expect(seen[0] > 5 and seen[1] > 5);
+}
+
+test "a line with loss gives the exact answer of the telegraph equation" {
+    // Oracle: the answer in Laplace's plane by cosh and sinh, inverted by a damped Fourier sum of 2^20 terms (`exact` of research/lines/loss.py),
+    // which knows neither terms nor waves; itself good to 6e-6. Half a neper and three, matched and open, an edge of a tenth of the delay and of ten.
+    // ngspice 47's LTRA is up to 2e-3 off at these steps.
+    const times = [6]f64{ 2.3e-9, 3e-9, 5e-9, 9e-9, 14e-9, 19e-9 };
+    const Case = struct { loss: f64, load: f64, edge: f64, near: [6]f64, far: [6]f64 };
+    for ([_]Case{
+        .{ .loss = 1, .load = 50, .edge = 1e-10, .near = .{ 0.617795, 0.660537, 0.666644, 0.666671, 0.666671, 0.666671 }, .far = .{ 0.311687, 0.326397, 0.333305, 0.333335, 0.333335, 0.333335 } },
+        .{ .loss = 1, .load = 50, .edge = 1e-08, .near = .{ 0.073670, 0.118694, 0.251857, 0.518523, 0.666656, 0.666671 }, .far = .{ 0.009255, 0.031726, 0.098151, 0.231484, 0.333322, 0.333335 } },
+        .{ .loss = 1, .load = 1e9, .edge = 1e-10, .near = .{ 0.617797, 0.660560, 0.972088, 0.999477, 1.000003, 1.000006 }, .far = .{ 0.660675, 0.788004, 0.970718, 0.999477, 1.000002, 1.000006 } },
+        .{ .loss = 1, .load = 1e9, .edge = 1e-08, .near = .{ 0.073672, 0.118696, 0.302725, 0.700056, 0.992412, 0.999956 }, .far = .{ 0.019187, 0.070711, 0.252761, 0.650056, 0.992632, 0.999956 } },
+        .{ .loss = 6, .load = 50, .edge = 1e-10, .near = .{ 0.801260, 0.838704, 0.870565, 0.874938, 0.875005, 0.875005 }, .far = .{ 0.048973, 0.088883, 0.120560, 0.124934, 0.125000, 0.125001 } },
+        .{ .loss = 6, .load = 50, .edge = 1e-08, .near = .{ 0.092435, 0.150153, 0.322282, 0.671886, 0.873859, 0.874999 }, .far = .{ 0.001195, 0.006396, 0.028527, 0.078132, 0.123855, 0.124995 } },
+        .{ .loss = 6, .load = 1e9, .edge = 1e-10, .near = .{ 0.801260, 0.838705, 0.914474, 0.975802, 0.995011, 0.998975 }, .far = .{ 0.122352, 0.298599, 0.627063, 0.894471, 0.978224, 0.995510 } },
+        .{ .loss = 6, .load = 1e9, .edge = 1e-08, .near = .{ 0.092436, 0.150153, 0.326683, 0.707555, 0.964988, 0.992779 }, .far = .{ 0.002814, 0.018661, 0.116323, 0.432921, 0.847321, 0.968493 } },
+    }) |case| {
+        var circuit = try lossy(case.loss, case.load, .{ .pulse = .{ .low = 0, .high = 1, .delay = 1e-9, .rise = case.edge, .fall = case.edge, .width = 1, .period = 3 } });
+        defer circuit.deinit();
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const result = (try solve(arena.allocator(), &circuit, "tran", .{ .op = &.{.{}}, .tran = &.{.{ .end = 20e-9, .print_step = 2e-11 }} })).results[0];
+        const width = result.varnames.len;
+        var point: usize = 1;
+        for (times, case.near, case.far) |time, near, far| {
+            while (result.data[point * width] < time) point += 1;
+            const before = result.data[(point - 1) * width ..][0..width];
+            const after = result.data[point * width ..][0..width];
+            const share = (time - before[0]) / (after[0] - before[0]);
+            for ([2]f64{ near, far }, before[2..4], after[2..4]) |want, from, to| try testing.expectApproxEqAbs(want, from + share * (to - from), 3e-4);
+        }
+    }
+}
+
+test "at rest a line with loss is its resistance and stands still, and at a frequency the two-port of its equation" {
+    // Oracle: by hand. At rest 1 V over 50 ohms, the line's 50 times its loss, and 100. At `w`, with the turn g = sqrt(jw (jw + a)) T and z = 50 sqrt((jw + a) / jw),
+    // the far end is 1 / (cosh g + z sinh g / 100 + 50 (sinh g / z + cosh g / 100)) and the near one that times cosh g + z sinh g / 100.
+    const Complex = std.math.Complex(f64);
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    for ([2]f64{ 0.1, 6 }) |loss| {
+        var circuit = try lossy(loss, 100, .{ .constant = 1 });
+        defer circuit.deinit();
+        const far = 100 / (150 + 50 * loss);
+        const near = far * (100 + 50 * loss) / 100;
+        const moved = (try solve(arena.allocator(), &circuit, "tran", .{ .op = &.{.{}}, .tran = &.{.{ .end = 20e-9, .print_step = 1e-9 }} })).results[0];
+        for (0..moved.npoints) |point| for ([2]f64{ near, far }, moved.data[point * moved.varnames.len ..][2..4]) |want, got| try testing.expectApproxEqAbs(want, got, 1e-9);
+        const result = (try solve(arena.allocator(), &circuit, "ac", .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = .{ .points = 7, .start = 1e3, .stop = 1e10 } }} })).results[0];
+        const width = 2 * result.varnames.len;
+        for (0..result.npoints) |point| {
+            const row = result.data[point * width ..][0..width];
+            const s: Complex = .init(0, 2 * std.math.pi * row[0]);
+            const fading = s.add(.init(loss / 1e-9, 0));
+            const turn = std.math.complex.sqrt(s.mul(fading)).mul(.init(1e-9, 0));
+            const wave = std.math.complex.sqrt(fading.div(s)).mul(.init(50, 0));
+            const c = std.math.complex.cosh(turn);
+            const over = std.math.complex.sinh(turn);
+            const ahead = c.add(wave.mul(over).div(.init(100, 0)));
+            const v = Complex.init(1, 0).div(ahead.add(over.div(wave).add(c.div(.init(100, 0))).mul(.init(50, 0))));
+            const u = v.mul(ahead);
+            for ([4]f64{ u.re, u.im, v.re, v.im }, row[4..8]) |want, got| try testing.expectApproxEqAbs(want, got, 1e-9);
+        }
+    }
 }
 
 test "what has no way to say a delay refuses a line and names its batch" {

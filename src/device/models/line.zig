@@ -1,8 +1,8 @@
-//! LINE: a transmission line without loss, both ends in one device: four terminal voltages, the current into
+//! LINE: a transmission line, both ends in one device: four terminal voltages, the current into
 //! either end and an instance in; each end's equation `v = Z0 i + E` out, where `E` is the wave that left the other
-//! end one delay ago, `v + Z0 i` there. At rest that wave is the present one, so the line is a wire. In time it is a number
-//! known before the step, which `assembly.Lines` puts into the right-hand side, and the ends do not touch.
-//! Cites: ngspice 47 `traload.c`, `trainit.c`; docs/DECISIONS.md T17.
+//! end one delay ago, `v + Z0 i` there. At rest that wave is the present one, so the line is a wire, or with loss a resistance. In time it is a number
+//! known before the step, which `assembly.Lines` puts into the right-hand side, and the ends do not touch. With loss `Z0` there is one of the step, its too.
+//! Cites: ngspice 47 `traload.c`, `trainit.c`; docs/DECISIONS.md T17, T18.
 //!
 //! Contents:
 //! - `pub const name`, `pub const Unknown`, `pub const terminal_count`
@@ -30,6 +30,8 @@ pub const Instance = extern struct {
     ohms: f64 = 50,
     /// The delay, in seconds.
     seconds: f64 = 1e-9,
+    /// The resistance along the line over `ohms`: twice the nepers a front loses.
+    loss: f64 = 0,
     /// What stands at either end where a transient starts from given voltages: volts across it and amperes into its plus.
     volts_1: f64 = 0,
     amperes_1: f64 = 0,
@@ -63,9 +65,10 @@ pub inline fn eval(comptime S: type, x: [6]S.V, model: Model, instance: contract
     const F = S.Lane;
     const v = contract.probes(@This(), S, x);
     const resting = S.lift(F.splat(1) - instance.moving);
-    const ohms = S.lift(instance.ohms);
+    const half = F.splat(0.5) * instance.loss;
+    const ohms = S.lift(instance.ohms * (F.splat(1) + half));
     const across = .{ v.p1.sub(v.n1), v.p2.sub(v.n2) };
-    const back = S.lift(instance.ohms * F.splat(1 - lost));
+    const back = S.lift(instance.ohms * (F.splat(1 - lost) - half));
     return contract.rows(@This(), S, .{
         .p1 = v.i1,
         .n1 = v.i1.neg(),

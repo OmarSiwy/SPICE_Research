@@ -1,16 +1,20 @@
-//! What the lines without loss of a circuit remember in a transient: each lane's accepted points in; the wave that reaches
+//! What the lines of a circuit remember in a transient: each lane's accepted points in; the wave that reaches
 //! every end at a later time, and where a corner of one comes out, out. A wave is `v + Z0 i` of an end, and at the other end one
 //! delay later. Between accepted points it is the parabola through three of them, and where a slope has changed the moment
 //! one delay after that point is a breakpoint, as in ngspice. Its other rule, that the next step ends there at the latest, never
 //! binds where no step is longer than half a delay (`longestStep`).
-//! Cites: ngspice 47 `traload.c`, `tratrunc.c`, `traacct.c`, `cktsetbk.c`; docs/DECISIONS.md T17.
+//! A line with loss: what an end admits and what a wave loses are sums of exponentials by formula (`termsOf`), each moved on by one product a
+//! step, exactly for a voltage and a wave that are straight over it. An end is then `v = Z i + E` with a `Z` of the step's length,
+//! and what leaves it `2 Z0 i + W`, where `W` is what arrived and was not lost: without loss the same as `v + Z0 i`.
+//! Cites: ngspice 47 `traload.c`, `tratrunc.c`, `traacct.c`, `cktsetbk.c`; docs/DECISIONS.md T17, T18.
 //!
 //! Contents:
-//! - `pub const Delay = struct`: a slot of the matrix that at a frequency is what it is at rest times `exp(-j w seconds)`.
+//! - `pub const Delay = struct`: a slot of the matrix that turns with the frequency.
+//!     - `pub fn at(delay: Delay, resting: f64, omega: f64) std.math.Complex(f64)`
 //! - `pub const Lines = struct`: one lane batch's.
-//!     - `pub fn init(arena: Allocator, circuit: *const Circuit, layout: root.Layout, stage: *root.Stage, vntol: f64) Allocator.Error!Lines`
+//!     - `pub fn init(arena: Allocator, circuit: *const Circuit, layout: root.Layout, stage: *root.Stage, pattern: core.pattern.Pattern, vntol: f64) Allocator.Error!Lines`
 //!     - `pub fn start(lines: *Lines, arena: Allocator, x: []const f64, given: []const bool, clock: *Clock) Allocator.Error!void`
-//!     - `pub fn arrive(lines: *const Lines, times: []const f64, base: []const f64, offset: []f64) void`
+//!     - `pub fn arrive(lines: *const Lines, times: []const f64, base: []const f64, offset: []f64, jacobian_step: []f64) void`
 //!     - `pub fn accept(lines: *Lines, arena: Allocator, x: []const f64, clock: *Clock, results: []const integrate.clock.Result) Allocator.Error!void`
 //! - `pub fn longestStep(circuit: *const Circuit) f64`
 //! - `pub fn delaysOf(gpa: Allocator, circuit: *const Circuit, layout: root.Layout, pattern: core.pattern.Pattern) Allocator.Error![]Delay`
@@ -25,35 +29,60 @@ const laneIndex = core.lanes.laneIndex;
 const Circuit = core.circuit.Circuit;
 const Clock = integrate.clock.Clock;
 
-/// A slot of the matrix that at a frequency is what it is at rest times `exp(-j w seconds)`.
-pub const Delay = struct { slot: u32, seconds: f64 };
+/// A slot of the matrix by which an end's equation reads the other end, or with loss its own current: at rest `resting`, at a frequency
+/// `exp(-j w seconds)` of it, and with loss by the telegraph equation.
+pub const Delay = struct {
+    slot: u32,
+    card: Instance,
+    /// Whether it is a current's, and whether of the end's own.
+    current: bool,
+    own: bool,
+
+    /// It at `omega`, over 0 where the line has loss.
+    pub fn at(delay: Delay, resting: f64, omega: f64) std.math.Complex(f64) {
+        const card = delay.card;
+        if (card.loss == 0) return .init(resting * @cos(omega * card.seconds), -resting * @sin(omega * card.seconds));
+        const Complex = std.math.Complex(f64);
+        const s: Complex = .init(0, omega);
+        const fading = s.add(.init(card.loss / card.seconds, 0));
+        const here: Complex = if (delay.current) std.math.complex.sqrt(fading.div(s)).mul(.init(-card.ohms, 0)) else .init(resting, 0);
+        return if (delay.own) here else here.mul(std.math.complex.exp(std.math.complex.sqrt(s.mul(fading)).mul(.init(-card.seconds, 0))));
+    }
+};
 
 /// The lines of one lane batch and what they remember: no more than the points the run itself keeps.
 pub const Lines = struct {
     lane_count: u32,
     all: []Line,
-    /// Per lane its accepted times; at each, two a line, the waves that leave its ends; and all its breakpoints.
+    /// Per lane its accepted times; at each, two a line, the waves that leave its ends; all its breakpoints; and what its lines with loss keep (`keptOf`).
     times: []std.ArrayList(f64),
     waves: []std.ArrayList(f64),
     corners: []std.ArrayList(f64),
+    kept: []f64,
 
-    /// The lines of `circuit`, which move from here on in `stage`: to be called before its first evaluation, with the arena of the batch.
+    /// The lines of `circuit`, whose matrix has `pattern`, which move from here on in `stage`: to be called before its first evaluation, with the arena of the batch.
     /// A corner left out moves the wave by a sixteenth of its change of slope times the delay at most, for no step is over half a delay:
     /// where the card does not say from which change on it counts, it is from `vntol`.
-    pub fn init(arena: Allocator, circuit: *const Circuit, layout: root.Layout, stage: *root.Stage, vntol: f64) Allocator.Error!Lines {
+    pub fn init(arena: Allocator, circuit: *const Circuit, layout: root.Layout, stage: *root.Stage, pattern: core.pattern.Pattern, vntol: f64) Allocator.Error!Lines {
         const lanes = stage.lane_count;
         var all: std.ArrayList(Line) = .empty;
+        var kept: u32 = 0;
         for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| if (device.kindOf(batch) == .line) {
             @memset(stage.field(offsets, std.meta.fieldIndex(Instance, "moving").?), 1);
             for (0..batch.instance_count) |instance| try all.append(arena, .of(layout, index, &batch, instance));
-            for (all.items[all.items.len - batch.instance_count ..]) |*line| if (line.card.absolute < 0) {
-                line.card.absolute = 16 * vntol / line.card.seconds;
-            };
+            for (all.items[all.items.len - batch.instance_count ..]) |*line| {
+                if (line.card.absolute < 0) line.card.absolute = 16 * vntol / line.card.seconds;
+                if (line.card.loss == 0) continue;
+                line.terms = try termsOf(arena, line.card);
+                line.kept = kept;
+                kept += @intCast(4 * line.terms.len + 6);
+                for (&line.diagonals, line.unknowns[4..6]) |*slot, own| slot.* = slotOf(pattern, own, own).?;
+            }
         };
         const each = if (all.items.len > 0) lanes else 0;
         const lists = try arena.alloc(std.ArrayList(f64), 3 * @as(usize, each));
         @memset(lists, .empty);
-        return .{ .lane_count = lanes, .all = all.items, .times = lists[0..each], .waves = lists[each..][0..each], .corners = lists[2 * each ..] };
+        return .{ .lane_count = lanes, .all = all.items, .times = lists[0..each], .waves = lists[each..][0..each], .corners = lists[2 * each ..], .kept = try arena.alloc(f64, @as(usize, kept) * lanes) };
     }
 
     /// Every lane's past before its start at `x` (its unknowns, then ground), as if it had stood there, or at what the cards say in a lane
@@ -63,29 +92,31 @@ pub const Lines = struct {
             try corners.appendSlice(arena, clock.breakpointsOf(lane));
             for ([3]f64{ -2, -1, 0 }) |before| {
                 try times.append(arena, before * lines.all[0].card.seconds);
-                for (lines.all) |line| for ([2][2]f64{ .{ line.card.volts_1, line.card.amperes_1 }, .{ line.card.volts_2, line.card.amperes_2 } }, 0..) |said, end| {
-                    try waves.append(arena, if (given[lane]) said[0] + line.card.ohms * said[1] else lines.waveOf(line, end, x, lane));
+                for (lines.all) |line| for (0..2) |end| {
+                    const said: [2]f64 = if (end == 0) .{ line.card.volts_1, line.card.amperes_1 } else .{ line.card.volts_2, line.card.amperes_2 };
+                    const volts, const amperes = if (given[lane]) said else lines.endOf(line, end, x, lane);
+                    const carried = line.card.ohms * amperes;
+                    if (line.terms.len > 0) {
+                        // As if it had stood so for ever: the terms are at what drives them, and what arrives is the current itself.
+                        const kept = lines.keptOf(line, end, lane);
+                        kept[0..3].* = .{ volts, -carried, -carried };
+                        @memset(kept[3..][0..line.terms.len], volts);
+                        @memset(kept[3 + line.terms.len ..], -carried);
+                    }
+                    try waves.append(arena, if (line.terms.len > 0) carried else volts + carried);
                 };
             }
         }
         clock.growing = lines.corners;
     }
 
-    /// Writes the constant part of each end's equation into `offset`: what `base` has, less the wave that arrives there at `times[lane]`.
-    pub fn arrive(lines: *const Lines, times: []const f64, base: []const f64, offset: []f64) void {
-        for (lines.times, lines.waves, times[0..lines.times.len], 0..) |known, waves, now, lane| for (lines.all, 0..) |line, index| {
-            const time = now - line.card.seconds;
-            const last = @min(@max(2, std.sort.partitionPoint(f64, known.items, time, reached)), known.items.len - 1);
-            const t = known.items[last - 2 ..][0..3];
-            for (0..2) |end| {
-                var wave: f64 = 0;
-                for (0..3) |k| {
-                    const one, const other = .{ t[(k + 1) % 3], t[(k + 2) % 3] };
-                    wave += (time - one) * (time - other) / ((t[k] - one) * (t[k] - other)) * waves.items[(last - 2 + k) * 2 * lines.all.len + 2 * index + 1 - end];
-                }
-                const row = laneIndex(line.unknowns[4 + end], lane, lines.lane_count);
-                offset[row] = base[row] - wave;
-            }
+    /// Writes the constant part of each end's equation into `offset`: what `base` has, less its `E` at `times[lane]`; and with loss its `Z` into `jacobian_step`.
+    pub fn arrive(lines: *const Lines, times: []const f64, base: []const f64, offset: []f64, jacobian_step: []f64) void {
+        for (0..lines.times.len) |lane| for (lines.all, 0..) |line, index| for (0..2) |end| {
+            const impedance, const volts = lines.over(line, index, end, lane, times[lane], null);
+            const row = laneIndex(line.unknowns[4 + end], lane, lines.lane_count);
+            offset[row] = base[row] - volts;
+            if (line.terms.len > 0) jacobian_step[laneIndex(line.diagonals[end], lane, lines.lane_count)] = -line.card.ohms * impedance;
         };
     }
 
@@ -97,6 +128,9 @@ pub const Lines = struct {
             const merge = clock.lanes[lane].grid.merge;
             if (result != .accepted or time - before <= merge) continue;
             for (lines.all, 0..) |line, index| {
+                if (line.terms.len > 0) for (0..2) |end| {
+                    _ = lines.over(line, index, end, lane, time, lines.endOf(line, end, x, lane)[0]);
+                };
                 const when = before + line.card.seconds;
                 if (when <= time or when >= clock.lanes[lane].end - merge or !lines.turns(line, index, x, lane, clock.*)) continue;
                 // Of two within `merge` the earlier.
@@ -115,10 +149,57 @@ pub const Lines = struct {
         return known <= time;
     }
 
-    /// What leaves `end` of `line` at `x`: its volts and `Z0` times the current into it.
-    fn waveOf(lines: *const Lines, line: Line, end: usize, x: []const f64, lane: usize) f64 {
+    /// The volts across `end` of `line` at `x`, and the amperes into it.
+    fn endOf(lines: *const Lines, line: Line, end: usize, x: []const f64, lane: usize) [2]f64 {
         const lanes = lines.lane_count;
-        return x[laneIndex(line.unknowns[2 * end], lane, lanes)] - x[laneIndex(line.unknowns[2 * end + 1], lane, lanes)] + line.card.ohms * x[laneIndex(line.unknowns[4 + end], lane, lanes)];
+        return .{ x[laneIndex(line.unknowns[2 * end], lane, lanes)] - x[laneIndex(line.unknowns[2 * end + 1], lane, lanes)], x[laneIndex(line.unknowns[4 + end], lane, lanes)] };
+    }
+
+    /// What leaves `end` of `line` at `x`: its volts and `Z0` times the current into it; with loss, once `x` is kept, twice the second and what arrived.
+    fn waveOf(lines: *const Lines, line: Line, end: usize, x: []const f64, lane: usize) f64 {
+        const volts, const amperes = lines.endOf(line, end, x, lane);
+        return if (line.terms.len == 0) volts + line.card.ohms * amperes else 2 * line.card.ohms * amperes + lines.keptOf(line, end, lane)[2];
+    }
+
+    /// What `end` of a line with loss keeps: at the last point its volts, the wave that came in and what was left of it; then per term where
+    /// what it admits stands, and what it loses.
+    fn keptOf(lines: *const Lines, line: Line, end: usize, lane: usize) []f64 {
+        const count = 3 + 2 * line.terms.len;
+        return lines.kept[lane * lines.kept.len / lines.lane_count + line.kept + end * count ..][0..count];
+    }
+
+    /// `end` of line `index` over the step from the lane's last point to `time`: its `Z` over `Z0`, and its `E`. With the volts there the step is kept.
+    fn over(lines: *const Lines, line: Line, index: usize, end: usize, lane: usize, time: f64, volts: ?f64) [2]f64 {
+        const known = lines.times[lane].items;
+        const then = time - line.card.seconds;
+        const last = @min(@max(2, std.sort.partitionPoint(f64, known, then, reached)), known.len - 1);
+        const t = known[last - 2 ..][0..3];
+        var wave: f64 = 0;
+        for (0..3) |k| {
+            const one, const other = .{ t[(k + 1) % 3], t[(k + 2) % 3] };
+            wave += (then - one) * (then - other) / ((t[k] - one) * (t[k] - other)) * lines.waves[lane].items[(last - 2 + k) * 2 * lines.all.len + 2 * index + 1 - end];
+        }
+        if (line.terms.len == 0) return .{ 1, wave };
+        const kept = lines.keptOf(line, end, lane);
+        const step = time - known[known.len - 1];
+        var admits: f64 = 1;
+        var admitted: f64 = 0;
+        var left = @exp(-0.5 * line.card.loss) * wave;
+        for (line.terms, kept[3..][0..line.terms.len], kept[3 + line.terms.len ..]) |term, *stands, *lost| {
+            const gone = -std.math.expm1(-term.rate * step);
+            const ramp = 1 - gone / (term.rate * step);
+            const resting = stands.* + gone * (kept[0] - stands.*);
+            const arrived = lost.* + gone * (kept[1] - lost.*) + ramp * (wave - kept[1]);
+            admits -= term.admits * ramp;
+            admitted += term.admits * (resting - ramp * kept[0]);
+            left += term.loses * arrived;
+            if (volts) |now| {
+                stands.* = resting + ramp * (now - kept[0]);
+                lost.* = arrived;
+            }
+        }
+        if (volts) |now| kept[0..3].* = .{ now, wave, left };
+        return .{ 1 / admits, (admitted + left) / admits };
     }
 
     /// Whether a wave of line `index` leaves with another slope at `x` than between the two last points kept, by the card's measure.
@@ -136,19 +217,26 @@ pub const Lines = struct {
 
 const Instance = device.Device(.line).Instance;
 
-/// One line: its unknowns in the model's order, ground after the last, and what its card says.
+/// One line: its unknowns in the model's order, ground after the last, and what its card says; with loss its terms, where
+/// what it keeps begins in a lane's, and the slots by which its ends read their own currents.
 const Line = struct {
-    unknowns: [6]u32,
-    card: Instance,
+    unknowns: [6]u32 = undefined,
+    card: Instance = undefined,
+    terms: []const Term = &.{},
+    kept: u32 = 0,
+    diagonals: [2]u32 = undefined,
 
     fn of(layout: root.Layout, index: usize, batch: *const core.circuit.Batch, instance: usize) Line {
         const offsets = layout.offsets[index];
-        var line: Line = undefined;
+        var line: Line = .{};
         for (&line.unknowns, 0..) |*at, unknown| at.* = layout.entries[offsets.first_unknown + unknown * offsets.instance_count + instance];
         inline for (@typeInfo(Instance).@"struct".field_names, 0..) |name, field| @field(line.card, name) = batch.field(field)[instance];
         return line;
     }
 };
+
+/// One exponential of a line with loss: its rate in 1/s, and its shares in what an end admits and in what a wave loses beside its delay.
+const Term = struct { rate: f64, admits: f64, loses: f64 };
 
 /// The longest step that may be taken on `circuit`: half its shortest delay. ngspice has no such bound: its rule for the step after a turned
 /// wave leaves nothing of a step near one delay, and past a delay an end reads what is not known yet, where rounding grows from echo to echo.
@@ -160,19 +248,54 @@ pub fn longestStep(circuit: *const Circuit) f64 {
     return 0.5 * shortest;
 }
 
-/// Of every line of `circuit` the slots of `pattern` by which each end's equation reads the other end. The caller owns them.
+/// Of every line of `circuit` the slots of `pattern` by which each end's equation reads the other end, and with loss its own current. The caller owns them.
 pub fn delaysOf(gpa: Allocator, circuit: *const Circuit, layout: root.Layout, pattern: core.pattern.Pattern) Allocator.Error![]Delay {
     var delays: std.ArrayList(Delay) = .empty;
     errdefer delays.deinit(gpa);
     for (circuit.batches, 0..) |batch, index| if (device.kindOf(batch) == .line) for (0..batch.instance_count) |instance| {
         const line: Line = .of(layout, index, &batch, instance);
-        for ([6][2]u8{ .{ 4, 2 }, .{ 4, 3 }, .{ 4, 5 }, .{ 5, 0 }, .{ 5, 1 }, .{ 5, 4 } }) |entry| {
-            const column = line.unknowns[entry[1]];
-            if (column == circuit.unknown_count) continue; // ground
-            for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-                if (pattern.row_of[slot].index() == line.unknowns[entry[0]]) try delays.append(gpa, .{ .slot = @intCast(slot), .seconds = line.card.seconds });
-            }
-        }
+        for (0..2) |end| for ([4]usize{ 2 - 2 * end, 3 - 2 * end, 5 - end, 4 + end }, 0..) |read, k| {
+            if (k == 3 and line.card.loss == 0) continue;
+            const slot = slotOf(pattern, line.unknowns[4 + end], line.unknowns[read]) orelse continue; // ground
+            try delays.append(gpa, .{ .slot = slot, .card = line.card, .current = k >= 2, .own = k == 3 });
+        };
     };
     return delays.toOwnedSlice(gpa);
+}
+
+// ---- private ----
+
+/// The terms of `card`: its admittance over `1/Z0`, `sqrt(s / (s + a))` with `a` the loss over the delay, and `exp(-T (sqrt(s (s + a)) - s))` are integrals over the cut
+/// from `-a` to 0; at `x = sech^2 v` of `a`, in equal steps of `v`, the weights are these.
+fn termsOf(arena: Allocator, card: Instance) Allocator.Error![]const Term {
+    const terms = try arena.alloc(Term, 12 + @as(usize, @intFromFloat(3 * @sqrt(card.loss) + 0.5)));
+    const step = 7.6 / @as(f64, @floatFromInt(terms.len));
+    // What the last two shares must bring: together 1 and what a front loses; and at rest, where the slow terms rule, the ends `ohms * loss` apart.
+    var admits: f64 = 1;
+    var loses = 1 - @exp(-0.5 * card.loss);
+    var apart = -card.loss;
+    for (terms, 0..) |*term, k| {
+        const v = step * (@as(f64, @floatFromInt(k)) + 0.5);
+        const s, const t = .{ 1 / std.math.cosh(v), std.math.tanh(v) };
+        const each = 2.0 / std.math.pi * step;
+        term.* = .{ .rate = s * s * card.loss / card.seconds, .admits = each * s, .loses = each * t * @exp(-card.loss * s * s) * @sin(card.loss * s * t) };
+        admits -= term.admits;
+        if (k == terms.len - 1) term.admits += admits;
+        apart += card.loss * term.admits / (s * s);
+        if (k + 2 >= terms.len) continue;
+        loses -= term.loses;
+        apart -= term.loses / (s * s);
+    }
+    const slow, const slowest = .{ card.loss / card.seconds / terms[terms.len - 2].rate, card.loss / card.seconds / terms[terms.len - 1].rate };
+    terms[terms.len - 1].loses = (apart - loses * slow) / (slowest - slow);
+    terms[terms.len - 2].loses = loses - terms[terms.len - 1].loses;
+    return terms;
+}
+
+/// The slot of `pattern` in `row` and `column`, or null for ground.
+fn slotOf(pattern: core.pattern.Pattern, row: u32, column: u32) ?u32 {
+    if (column == pattern.unknownCount()) return null;
+    return for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+        if (pattern.row_of[slot].index() == row) break @intCast(slot);
+    } else null;
 }

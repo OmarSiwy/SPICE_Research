@@ -30,7 +30,7 @@ pub const Points = struct {
     conductance: []const f64,
     capacitance: []const f64,
     capacitance_slots: []const u32,
-    /// The slots of a line without loss, which turn with the frequency (`assembly.delaysOf`).
+    /// The slots of a line, which turn with the frequency (`assembly.delaysOf`).
     delays: []const @import("assembly").Delay = &.{},
 };
 
@@ -56,9 +56,9 @@ pub fn fill(points: Points, point_of_lane: []const u32, omega: []const f64, out:
     };
     for (points.delays) |delay| for (omega, 0..) |w, lane| {
         const at = laneIndex(delay.slot, lane, lanes);
-        const resting = out.re[at];
-        out.re[at] = resting * @cos(w * delay.seconds);
-        out.im[at] = -resting * @sin(w * delay.seconds);
+        const turned = delay.at(out.re[at], w);
+        out.re[at] = turned.re;
+        out.im[at] = turned.im;
     };
 }
 

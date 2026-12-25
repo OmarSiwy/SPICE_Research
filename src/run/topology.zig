@@ -102,13 +102,13 @@ pub const Topology = struct {
         const order = topology.sparse.column_of_step;
         if (session.overrides.linear == null and !admission.holdingMayPay(session.circuit.isLinear(), pattern, topology.sparse.counts, topology.laneCounts())) return;
         const unknowns: ?[]const u32 = if (topology.tied) |*tied| tied.unknowns else if (topology.system.reduced) |*reduced| reduced.split.unknowns else null;
-        // What a line without loss reads of its other end it reads at rest, and only a transient is held.
+        // What a line reads of its other end it reads at rest, and only a transient is held.
         const silent = try gpa.alloc(bool, pattern.slotCount());
         defer gpa.free(silent);
         @memset(silent, false);
         for (topology.system.delays) |delay| {
             const slot = if (topology.system.reduced) |*reduced| reduced.split.entry_of[delay.slot] else delay.slot;
-            if (slot < silent.len) silent[slot] = true;
+            if (slot < silent.len and !delay.own) silent[slot] = true;
         }
         switch (try Taken.init(gpa, pattern, unknowns, topology.system.voltage, idealEnd(session.circuit), silent)) {
             .nothing => if (try solver.linear.held.Structure.init(gpa, pattern, order)) |structure| {
