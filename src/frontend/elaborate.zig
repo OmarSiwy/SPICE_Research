@@ -65,6 +65,8 @@ pub const Settings = struct {
     nominal: f64 = 27,
     /// The least conductance of a junction, in siemens.
     gmin: f64 = 1e-12,
+    /// The relative tolerance, which a diode's breakdown voltage is solved to.
+    reltol: f64 = 1e-3,
     /// Siemens and farads from every node of the deck to ground.
     shunt: f64 = 0,
     shunt_farads: f64 = 0,
@@ -445,6 +447,7 @@ pub const Elaborator = struct {
             .{ "$temperature", degrees - absolute_zero, 27 - absolute_zero },
             .{ "$tnom", settings.nominal, 27 },
             .{ "$gmin", settings.gmin, 1e-12 },
+            .{ "$reltol", settings.reltol, 1e-3 },
         };
         for (surroundings) |value| {
             if (value[1] != value[2]) try geometry.append(elaborator.arena, .{ .name = value[0], .value = value[1] });
