@@ -56,6 +56,10 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 - `m=` on a call multiplies the `m=` of the elements inside. ngspice replaces it.
 - `.option scale` applies to a BSIM4 transistor's `sa`, `sb` and `sd` as to its other lengths. ngspice does so for cards of `version` 4.5 and below, and not above, where `sa=0.28` is then 28 centimetres.
 - Every BSIM4 card runs by the equations of version 4.8. On SkyWater's cards, which say 4.5, that is at most 0.4% of the current.
+- A level 2 transistor with `vmax` and without `nfs` carries nothing under its threshold. ngspice lets it carry up to 0.3 mA there. The deck's reader names such a card.
+- Three rules of a diode are those of ngspice's own source since release 47: recombination (`isr`) grows with the reverse voltage, `ibv` counts per `area`, and `m` counts once beside `w` and `l` at level 3. The reader names a card that one of them moves.
+- An HFET of level 5 carries the same current when its drain and source are exchanged. ngspice gives a reversed one the gate voltage of the wrong end. No message says so, for it depends on the voltages and not on the card.
+- `.options tnom` holds for VBIC too, and `af` is 1 where a BSIM2 card leaves it out, as ngspice's manual says; the program does neither.
 - `.step` is ESpice's; ngspice has no such card.
 - Statistical functions give their nominal value.
 - `.end` does not end the deck: cards after it are read, as in ngspice.
