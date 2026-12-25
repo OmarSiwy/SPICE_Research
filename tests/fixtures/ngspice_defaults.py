@@ -10,7 +10,7 @@ out, or uses a value beyond the textbook's range that ngspice takes. The device 
 each, every terminal on a source of its own: the current of each at rest, and at 1 MHz with 1 V at the second terminal (gate,
 base) and then at the first (drain, collector, anode), solved a million times tighter than SPICE, or ten thousand where it cannot be. Amperes, into the source.
 
-Release 47 judges them all but the bipolars whose area is not 1: it multiplies their base-collector current by the area twice
+Release 47 judges them all but a diode's recombination in reverse, which it holds at -3 vte and its head does not, and the bipolars whose area is not 1: it multiplies their base-collector current by the area twice
 (`bjttemp.c`), which the head repairs (c071439; built from 5314f238 of 23 December 2026).
 """
 import itertools
@@ -24,6 +24,7 @@ HERTZ = 1e6
 MOS = list(itertools.product((0.1, 1.0, 4.0), (0.3, 1.2, 2.0, 5.0), (0.0, -1.5)))
 SHORT = list(itertools.product((0.1, 0.9, 1.8), (-1.0, 0.0, 0.6, 1.2), (0.0, -0.5)))  # of channels of 0.15 um and under, the gate below the source too
 BIPOLAR = list(itertools.product((0.1, 0.6, 3.0), (0.3, 0.6, 0.75, 0.85)))
+DIODE = [(volts, 0.0) for volts in (-6.05, -5.95, -3.0, -0.5, -0.09, -0.06, 0.2, 0.4, 0.55, 0.7)]
 JUNCTIONS = "cj=3e-4 cjsw=2e-10 pb=0.8"
 OLD = "vto=0.7 uo=600 tox=2e-8 nsub=1e16 rsh=40 cgso=2e-10 cgdo=2e-10 " + JUNCTIONS
 AREAS = "w=2e-5 l=2e-6 ad=4e-11 as=6e-11 pd=2.4e-5 ps=2.6e-5"
@@ -34,6 +35,13 @@ CARDS = {
     # Excess phase: 30 degrees at 80 MHz, so the collector's current turns by 0.0066 at 1 MHz; the substrate off ground. Without VAF and out of
     # saturation: what the base-collector voltage does to the current ngspice's AC does not delay (`bjtacld.c`), its transient does (`bjtload.c`), as the model.
     "bipolar_phase": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-16 bf=80 rb=200 rc=50 re=5 cje=4e-14 cjc=3e-14 cjs=5e-14 mjs=0.4 tf=2e-9 tr=1e-9 ptf=30", "", [(c, b, -2.0) for c in (1.5, 3.0) for b in (0.6, 0.75, 0.85)], ""),
+    # The kits' diodes: knees far under the currents, the bottom's and the sidewall's apart; the sidewall on the bottom's characteristic, silent in
+    # breakdown; recombination in reverse, which release 47 holds at -3 vte and its head does not; a plate with its oxide and one without.
+    "diode_knees": ("diode", "d", ("d",), "is=2e-9 n=1.05 jsw=3e-9 ikf=1e-9 ikr=1e-10 ikp=1e-5 jtun=1e-13 jtunsw=2e-13 rs=2 cjo=1e-13 cjp=2e-13 bv=6 ibv=1e-6", "area=2 pj=3", DIODE, ""),
+    "diode_recombination": ("diode", "d", ("d",), "is=1e-15 isr=1e-10 ikr=1e-9 ikf=1e-4 cjo=1e-13 tt=1e-8", "", DIODE, "head"),
+    "diode_plates": ("diode", "d", ("d",), "is=1e-15 level=3 xom=5000 lp=5e-6 wp=5e-6", "lm=1e-5 wm=1e-5", DIODE, ""),
+    # SkyWater's diodes have a resistance under a nano-ohm.
+    "diode_nanohm": ("diode", "d", ("d",), "is=1e-9 rs=9.81e-10", "area=5", [(0.8, 0.0), (0.9, 0.0), (1.0, 0.0)], ""),
     "mos1": ("mos1", "m", ("nmos", "pmos"), f"level=1 lambda=0.02 {OLD} mj=1.067 mjsw=1.2 ld=-1e-7", AREAS, MOS, ""),
     "mos2": ("mos2", "m", ("nmos", "pmos"), f"level=2 lambda=0.02 {OLD} mj=1.067 mjsw=1.2 ld=-1e-7", AREAS, MOS, ""),
     "mos3": ("mos3", "m", ("nmos", "pmos"), f"level=3 {OLD.replace('rsh=40 ', '')} mj=1.067 mjsw=1.2 fc=0 ld=-1e-7", AREAS, MOS, ""),
@@ -44,6 +52,19 @@ CARDS = {
     # A wide finger has a fraction of a square, and a layout's reader may give a fraction of a finger.
     "bsim4_squares": ("bsim4va", "m", ("nmos", "pmos"), "rsh=473", "w=3e-6 l=1.5e-7 nrd=0.0467 nrs=0.5", SHORT, ""),
     "bsim4_fingers": ("bsim4va", "m", ("nmos", "pmos"), "geomod=1 rgeomod=1 rsh=20 cjs=1e-3 cjsws=1e-10 dmcg=1e-7 dmci=1e-7", "w=3e-6 l=1.5e-7 nf=2.5", SHORT, ""),
+    # The multiplier of the mobility, over stress and the well's edge; 47 forgets those two (b4temp.c), so the head judges.
+    "bsim4_mulu0": ("bsim4va", "m", ("nmos", "pmos"), "saref=1e-6 sbref=1e-6 ku0=-3e-8 wpemod=1 ku0we=2e-3 scref=1e-6", "w=1e-6 l=1e-7 sa=3e-7 sb=3e-7 sca=20 scb=0.02 scc=0.002 mulu0=0.8", SHORT, "head"),
+    # The physical oxide alone: the electrical one follows from it, and the fringe capacitance from that.
+    "bsim4_oxide_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 toxp=1.5e-9 dtox=3e-10", "w=1e-6 l=1e-7", SHORT, ""),
+    # What a bare card leaves out, each where the default was another than `b4set.c`'s: the widths' terms beside others of their kind that are given;
+    # tunnelling to the body; a metal gate; two models of the mobility; a device without a size.
+    "bsim4_widths": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 binunit=2 wlpe0=-3.6e-14 plpe0=2e-21", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_width_of_length": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 lw=3e-15", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_body_tunnel": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 toxe=1.8e-9 igbmod=1", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_metal_gate": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mtrlmod=1 eot=1.2e-9 nsub=1e17", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_mobility_5": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=5", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_mobility_6": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=6", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_sizeless": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2", "", MOS, ""),
     "bsim4_gate": ("bsim4va", "m", ("nmos", "pmos"), "rgatemod=2 rshg=5", "w=1e-6 l=1e-7", SHORT, ""),
     "sky130_rf": ("bsim4va", "m", ("nmos", "pmos"), "sky130_rf_01v8_tt.sp", "w=1.65e-6 l=1.5e-7 nrd=0 nrs=0", SHORT, ""),
 }
@@ -102,17 +123,18 @@ def main():
     version = subprocess.run([sys.argv[1], "-v"], check=True, capture_output=True, text=True).stdout
     version = next(line for line in version.splitlines() if "ngspice-" in line).strip(" *").split()[0]
     short = lambda values: ", ".join(f"{value + 0.0:.10g}" for value in values)
-    out = [f"// Generated by tests/fixtures/ngspice_defaults.py from {version} and, for bipolars with an area, its head 5314f238.", "// Do not edit: rerun the generator. Volts, amperes; the currents at 1 MHz real and imaginary in turn.",
+    out = [f"// Generated by tests/fixtures/ngspice_defaults.py from {version} and, for bipolars with an area and a diode's recombination, its head 5314f238.", "// Do not edit: rerun the generator. Volts, amperes; the currents at 1 MHz real and imaginary in turn.",
            ".{", f"    .hertz = {HERTZ!r},", "    .cards = .{"]
     for name, (kind, letter, types, card, line, biases, judge) in CARDS.items():
         for polarity, type_ in zip((1, -1), types):
             text = whole(card, type_) if card.endswith(".sp") else card
             if polarity < 0:
                 text = text.replace("vto=", "vto=-")
-            on_bench = kind == "bsim4va" and text == card
+            on_bench = kind == "bsim4va" and text == card and not name.endswith("_bare")
             model = f".model dut {type_} {text}" if not on_bench else re.sub(r"^\.model\s+\S+", ".model dut", bsim4(polarity), flags=re.I).rstrip(")") + f" {text})"
             said = [pair.split("=") for pair in f"{text} {line}".split()]
-            parameters = [("type", float(polarity))] * (not on_bench) + [(key, float(value)) for key, value in said if key not in NOT_OURS]
+            parameters = [("type", float(polarity))] * (not on_bench and kind != "diode") + [(key, float(value)) for key, value in said if key not in NOT_OURS or kind == "diode"]
+            parameters = [(key, value * 1e-10 if key == "xom" else value) for key, value in parameters]  # a card's oxide is in angstrom, which the reader turns
             out += ["        .{", f'            .name = "{name}_{type_}",', f'            .model = "{kind}",', f"            .on_bench = {str(on_bench).lower()},", f"            .polarity = {polarity},",
                     "            .parameters = .{", *[f'                .{{ .name = "{key}", .value = {value!r} }},' for key, value in parameters], "            },", "            .points = .{"]
             for bias, rest, by_second, by_first in run(sys.argv[2 if judge == "head" else 1], letter, model, line, biases, polarity, kind != "mos6"):  # ngspice's level 6 has no AC

@@ -45,6 +45,8 @@
 //! - `pub fn withoutKernel(index: u16, card: []f64) void`: hands a card back to its model.
 //! - `pub fn instance(index: u16, fields: []f64, parameters: []const Parameter) CardError!void`
 //! - `pub fn merges(index: u16, card: []const f64, buffer: []u8) []const u8`
+//! - `pub fn insideOf(index: u16) []const [*:0]const u8`: the values a model names of itself.
+//! - `pub fn inside(index: u16, card: []const f64, inputs: []const [*]const f64, outputs: []const [*]f64, count_of_points: usize) void`: those of one instance.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -107,6 +109,14 @@ const cards: [model_count]abi.Cards = list: {
     @setEvalBranchQuota(10_000 * (count + 1));
     var list: [model_count]abi.Cards = undefined;
     for (&list, production.names) |*model, name| model.* = abi.externs(abi.Cards, "", name);
+    break :list list;
+};
+
+/// Every model's own values.
+const insides: [model_count]abi.Inside = list: {
+    @setEvalBranchQuota(10_000 * (count + 1));
+    var list: [model_count]abi.Inside = undefined;
+    for (&list, production.names) |*model, name| model.* = abi.externs(abi.Inside, "", name);
     break :list list;
 };
 
@@ -329,6 +339,24 @@ pub fn merges(index: u16, card: []const f64, buffer: []u8) []const u8 {
         assert(buffer[root] == root);
     };
     return buffer;
+}
+
+/// The values the model of `index`, a model or a kernel, names of itself, as its source spells them.
+pub fn insideOf(index: u16) []const [*:0]const u8 {
+    const names_of = insides[baseOf(index)].names;
+    return names_of.list[0..names_of.count];
+}
+
+/// Writes the values model `index` names of itself (`insideOf`) at `count`
+/// points: `inputs` holds a column of `count` values per unknown of the
+/// model, instance field and state field, `outputs` one per value.
+/// Asserts that `index` is a model and no kernel.
+pub fn inside(index: u16, card: []const f64, inputs: []const [*]const f64, outputs: []const [*]f64, count_of_points: usize) void {
+    const record = layout(index);
+    assert(index < model_count);
+    assert(inputs.len == @as(usize, record.unknown_count) + record.field_count + record.state_count);
+    assert(outputs.len == insideOf(index).len);
+    insides[index].values(&.{ .inputs = inputs.ptr, .outputs = outputs.ptr, .card = card.ptr, .first = 0, .end = count_of_points });
 }
 
 // ---- private ----

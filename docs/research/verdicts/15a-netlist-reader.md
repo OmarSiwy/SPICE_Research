@@ -60,6 +60,15 @@ Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig`,
 - **Best number.** 50 more decks of ESpice's corpus pass, 369 before it and 419 after (counted). **Where:** `src/frontend/place.zig`.
 - **On a card.** The same rows on a card; a table is the better answer there too.
 
+### core-expression Values that follow a voltage, as a tape: TAKEN
+
+- **What it is.** The reader drops what a zero makes a constant, and writes the rest of a formula as a list of operations that `models/bsource.va` runs.
+- **Reasoning.** A kernel a formula is 4 ns faster than a tape over lanes in a step of 28, and serves no B source; a compiled `.va` costs every user a compiler.
+- **What is missing.** Currents and the time in a formula, tables and `pwl`; each is refused by name. The three models are in no default build until their compile time is known on a quiet machine.
+- **What would improve or reopen it.** A device of our own for the tape where these evaluations are over a tenth of a run.
+- **Best number.** 4.7 ns an evaluation as a tape over lanes for 181 by `bsource.va`; 43 formulas within 1e-9 of ngspice 47, and no device of either open kit refused (measured). **Where:** `tests/formulas.zig`, `research/expressions/README.md`.
+- **On a card.** Open: one order of operations a batch suits it; no production model has an entry there.
+
 ## The decisions, and where each comes from
 
 Their text is in [DECISIONS](../../DECISIONS.md).
@@ -76,6 +85,12 @@ Their text is in [DECISIONS](../../DECISIONS.md).
 | NL8 | temperature, `$tnom` and `$gmin` are values of a card, by name | none: it kept the library's interface as it was |
 | NL9 | nothing is answered without a word: a parameter the model lacks is refused, one of noise alone is read for a noise | none: a rule of the language |
 | NL10 | a card's values are in ngspice's units, which depend on its `version` | none: a rule of the language |
+| NL14 | a value inside a device is the model's own word, worked out after the run from the points it solved | the stamps, which mix the channel with junctions; the entry in the model's own object, 719 to 881 ns for one nobody calls |
+| NL15 | a voltage in products with a zero is no voltage; `noisy=0` is a source over its own nodes | none: the first part of formulas by voltage, `research/expressions/README.md` on its branch |
 | NL13 | the kits' own benches hold the reader, every point of every curve; a call's values in ngspice's order; a doubt about a bin is told | none: a rule of the tests and of the language |
 | NL11 | an EXP source is a shape of its own in the table of sources | corners made by the reader: 71 an edge at 1e-4, 707 at 1e-6, each landed on; two damped sines in series: exact, but an unknown and a node nobody wrote |
 | NL12 | a switch follows the side its control was last on, and a step ends where that changes | ngspice's form, the position by the iterate at hand: the core's models see no iterate, and without one a switch that moves its own control has no solution at the level |
+| NL17 | a port is a source behind its impedance in every analysis; `.sp` is one small-signal run a port, `S` read off the ports' voltages | the core's `sp`: two ports, one impedance, `S` by way of `Y`; one factor for all ports is asked for where many are |
+| NL18 | `.four` and `.fft` are sums over the chords between a transient's points, as ngspice's are | cubics between the points, which overshoot at edges; steps that land on the samples, the core's to give |
+| NL19 | a formula is written down while it is read, and `bsource.va` computes it; its slope is its value's, a capacitor by formula is multiplied by its temperature factor | a kernel a formula: 4 ns faster, and no B source has one; ngspice's own slopes and its division, which its manual contradicts |
+| NL16 | two of SkyWater's transistors stand as off, kept: ngspice's four currents do not sum to zero there, for the kit's parasitic diodes have 1e10 siemens and more; without that one resistance both programs agree at 22,000 points within 7e-8 | none: a proof by striking out one value |

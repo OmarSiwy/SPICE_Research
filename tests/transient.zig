@@ -149,7 +149,7 @@ test "an RC driven by a ramp follows its closed form within its tolerance, tight
     }
 }
 
-test "a transient with no device refactors exactly when its step weight changes and solves again only then, one with a device every iteration" {
+test "a linear transient refactors exactly when its step weight changes and solves again only then, whatever its models are, and one with a nonlinear device every iteration" {
     // Oracle: the loop's own record of the step weight changing, the attempts that
     // restamped the companion (`Steps.restamps`), a comparison of other code; and its
     // Newton iterations. The RC's matrix is `G + w C`: its factor stands within an attempt
@@ -157,9 +157,11 @@ test "a transient with no device refactors exactly when its step weight changes 
     // has passed), so it refactors once per restamp and far less often than it iterates.
     // Linear algebra gives the count of its solves: one lands on an attempt's solution, and
     // a second tells of the factor, so each new factor has one (DECISIONS SC16).
-    // The tank's LRS coil is a device: its matrix moves with the iterate, so it
-    // refactors every iteration. Both results stay within the closed form's tolerance
-    // of the RC test above (not repeated here).
+    // So is the matrix of a tank whose coil is a model of constant partials, alone and
+    // behind a controlled source, a production model: `i = gm v` has no other slope. A
+    // cubic conductance across the tank moves its matrix with the iterate, so that one
+    // refactors every iteration. The results stay within the closed forms' tolerance
+    // of the tests beside this one (not repeated here).
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
@@ -179,14 +181,35 @@ test "a transient with no device refactors exactly when its step weight changes 
     try testing.expect(2 * held.factors < held.iterations);
     try testing.expectEqual(held.accepted + held.rejected + held.factors, held.iterations);
 
-    var tank = try tankCircuit(gpa, 1e-6, 0.1, 1e-9);
-    defer tank.deinit();
-    const nonlinear = try runTransients(gpa, arena.allocator(), &pool, .{
-        .circuit = &tank,
-        .transients = &.{.{ .end = 1e-6, .print_step = 1e-9, .step_max = 5e-8, .start = .{ .initial = &.{ 1, 0 } } }},
-    });
-    try testing.expectEqual(sched.Status.complete, nonlinear.statuses[0]);
-    try testing.expectEqual(nonlinear.steps[0].iterations, nonlinear.steps[0].factors);
+    for ([_]?device.Kind{ null, .vccs, .cubic }) |beside| {
+        var tank = built: {
+            var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 4, .capacitors = 1, .batches = 2 });
+            errdefer b.deinit();
+            const top = b.node("top");
+            b.capacitor(top, ground, 1e-9);
+            const coil = try device.card(&b, .lrs, .{}, 1);
+            coil.instance(&b, .{ top, ground }, .{ .l = 1e-6, .rs = 0.1 });
+            if (beside == .cubic) {
+                const active = try device.card(&b, .cubic, .{}, 1);
+                active.instance(&b, .{ top, ground }, .{ .g1 = 1e-3, .g3 = 1e-3 });
+            } else if (beside == .vccs) {
+                const words = try device.prepare(gpa, .vccs, &.{.{ .name = "gain", .value = 1e-3 }}, &.{});
+                defer gpa.free(words);
+                const load = try device.productionCard(&b, .vccs, words, 1);
+                try load.instance(&b, &.{ top, ground, top, ground }, &.{});
+            }
+            break :built try b.finish();
+        };
+        defer tank.deinit();
+        const report = try runTransients(gpa, arena.allocator(), &pool, .{
+            .circuit = &tank,
+            .transients = &.{.{ .end = 1e-6, .print_step = 1e-9, .step_max = 5e-8, .start = .{ .initial = &.{ 1, 0 } } }},
+        });
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+        const steps = report.steps[0];
+        try testing.expectEqual(if (beside == .cubic) steps.iterations else steps.restamps, steps.factors);
+        try testing.expectEqual(beside == .cubic, steps.factors == steps.iterations);
+    }
 }
 
 test "the shared example's first ten steps are the collection's hand-worked runs, for each method" {

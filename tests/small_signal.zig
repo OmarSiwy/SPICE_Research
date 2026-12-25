@@ -176,6 +176,53 @@ fn linearShared(gpa: Allocator, vdd: f64, scaled: ?usize, scale: f64) !Circuit {
     return b.finish();
 }
 
+/// Each of 13 frequencies alone, against the sweep of them, on the shared example or a ladder of 300 sections.
+fn expectEachAlone(ladder: bool) !void {
+    const gpa = testing.allocator;
+    var circuit = if (ladder) try rcLadder(gpa, 300) else try shared_example.build(gpa, .reference);
+    defer circuit.deinit();
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const source: @TypeOf(gate_source) = if (ladder) .from(0) else gate_source;
+    const sweep: ac.Params = .{ .source = source, .sweep = .{ .scale = .linear, .points = 13, .start = 1e3, .stop = 25e3 } };
+    var single: exec.Pool = try .init(gpa, testing.io, 1);
+    defer single.deinit(gpa);
+    var alone: [13]core.Result = undefined;
+    for (&alone, 0..) |*result, point| {
+        var one = [_]ac.Params{at(sweep.sweep.frequency(@intCast(point)))};
+        one[0].source = source;
+        const report = try session(gpa, arena, &single, &circuit, try acQueries(arena, &one), .{ .op = &.{.{}}, .ac = &one }, .{ .lane_width = .w1 });
+        result.* = report.results[0];
+    }
+    for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
+        var pool: exec.Pool = try .init(gpa, testing.io, workers);
+        defer pool.deinit(gpa);
+        const report = try session(gpa, arena, &pool, &circuit, try acQueries(arena, &.{sweep}), .{ .op = &.{.{}}, .ac = &.{sweep} }, .{ .lane_width = width });
+        const result = report.results[0];
+        const stride = 2 * result.varnames.len;
+        for (alone, 0..) |one, point| {
+            try testing.expectEqualSlices(u64, @ptrCast(one.data), @ptrCast(result.data[point * stride ..][0..stride]));
+        }
+    };
+}
+
+/// Sections of 1 kilohm and 1 nF in a row behind a source of 1 V. The caller deinits it.
+fn rcLadder(gpa: Allocator, sections: u32) !core.circuit.Circuit {
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = sections + 1, .name_bytes = 8 * (sections + 1), .voltage_sources = 1, .resistors = sections, .capacitors = sections });
+    errdefer b.deinit();
+    var last = b.node("in");
+    b.voltageSource(last, core.circuit.ground, 1);
+    for (0..sections) |section| {
+        var label: [8]u8 = undefined;
+        const node = b.node(std.fmt.bufPrint(&label, "n{d}", .{section}) catch unreachable);
+        b.resistor(last, node, 1e3);
+        b.capacitor(node, core.circuit.ground, 1e-9);
+        last = node;
+    }
+    return b.finish();
+}
+
 test "AC at the collection's seven frequencies gives its phasors of v_d, v_e and v_o" {
     // Oracle: `np.linalg.solve(Gm + 1j w Cmx, bin_)` of scripts/s04_ac.py at each of its
     // frequencies, through the generated fixture. The seven one-point sweeps form one lane
@@ -265,32 +312,9 @@ test "a frequency's bytes equal its run as a one-point sweep, at every lane widt
     // Oracle: each frequency of a 13-point sweep run alone as a one-point sweep on one
     // worker at width 1; the sweep at every width on one worker and on three gives the
     // same bits in every point. The frequencies are exact in binary (linear from 1 kHz in
-    // steps of 2 kHz), so a one-point sweep's frequency is the sweep's bit for bit.
-    const gpa = testing.allocator;
-    var circuit = try shared_example.build(gpa, .reference);
-    defer circuit.deinit();
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
-    defer arena_state.deinit();
-    const arena = arena_state.allocator();
-    const sweep: ac.Params = .{ .source = gate_source, .sweep = .{ .scale = .linear, .points = 13, .start = 1e3, .stop = 25e3 } };
-    var single: exec.Pool = try .init(gpa, testing.io, 1);
-    defer single.deinit(gpa);
-    var alone: [13]core.Result = undefined;
-    for (&alone, 0..) |*result, point| {
-        const one = [_]ac.Params{at(sweep.sweep.frequency(@intCast(point)))};
-        const report = try session(gpa, arena, &single, &circuit, try acQueries(arena, &one), .{ .op = &.{.{}}, .ac = &one }, .{ .lane_width = .w1 });
-        result.* = report.results[0];
-    }
-    for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
-        var pool: exec.Pool = try .init(gpa, testing.io, workers);
-        defer pool.deinit(gpa);
-        const report = try session(gpa, arena, &pool, &circuit, try acQueries(arena, &.{sweep}), .{ .op = &.{.{}}, .ac = &.{sweep} }, .{ .lane_width = width });
-        const result = report.results[0];
-        const stride = 2 * result.varnames.len;
-        for (alone, 0..) |one, point| {
-            try testing.expectEqualSlices(u64, @ptrCast(one.data), @ptrCast(result.data[point * stride ..][0..stride]));
-        }
-    };
+    // steps of 2 kHz), so a one-point sweep's frequency is the sweep's bit for bit. A ladder
+    // of 300 sections takes its 13 in two segments, 8 and 5 (SS14).
+    for ([_]bool{ false, true }) |ladder| try expectEachAlone(ladder);
 }
 
 test "a dense LU pin under AC is refused, not run without the complex factor" {
@@ -364,8 +388,8 @@ test "a warm DC sweep lies within the solve tolerance of the cold one, in fewer 
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    // 61 points: two segments, 31 and 30.
-    const sweeps = [_]dc.Params{.{ .swept = .{ .source = gate_source }, .start = 0, .stop = 3, .step = 0.05 }};
+    // 151 points: three segments, 51, 50 and 50.
+    const sweeps = [_]dc.Params{.{ .swept = .{ .source = gate_source }, .start = 0, .stop = 3, .step = 0.02 }};
     const queries = [_]core.Query{.{ .analysis = run.tagOf("dc"), .params = 0 }};
     var reports: [3]run.Report = undefined;
     for (&reports, [_]u32{ 1, 1, 2 }, [_]?plan.Sweep{ .cold, null, null }) |*report, workers, pin| {
@@ -379,8 +403,8 @@ test "a warm DC sweep lies within the solve tolerance of the cold one, in fewer 
     try testing.expectEqual(plan.Sweep.warm, warm.plans[0].?.what.sweep);
     try testing.expectEqual(plan.Class.tolerance, warm.plans[0].?.classOf(.sweep));
     const stride = cold.results[0].varnames.len;
-    try testing.expectEqual(@as(usize, 61), cold.results[0].npoints);
-    for (0..61) |point| {
+    try testing.expectEqual(@as(usize, 151), cold.results[0].npoints);
+    for (0..151) |point| {
         const cold_row = cold.results[0].data[point * stride ..][0..stride];
         const warm_row = warm.results[0].data[point * stride ..][0..stride];
         try testing.expectEqual(cold_row[0], warm_row[0]);
@@ -388,7 +412,7 @@ test "a warm DC sweep lies within the solve tolerance of the cold one, in fewer 
             try testing.expectApproxEqAbs(want, got, 2 * (tight.reltol * @abs(want) + tight.vntol));
         }
     }
-    // How much fewer rests on the cold start. From zero alone the 61 cold points took 554
+    // How much fewer rests on the cold start. From zero alone 61 cold points took 554
     // iterations and the warm sweep 247; from the junctions' start (MODEINITJCT) they take
     // 452 and 241 (docs/DECISIONS.md VK8), so "at most half" no longer holds and is not asked.
     try testing.expect(warm.iterations[0] < cold.iterations[0]);
@@ -598,6 +622,49 @@ test "a resistor's noise is 4kTR at low frequency, an RC's integrated noise tend
     const integral = 2 * kT / (std.math.pi * 1e-9) * (std.math.atan(2 * std.math.pi * f2 * rc) - std.math.atan(2 * std.math.pi * f1 * rc));
     try testing.expectApproxEqRel(integral, result.data[last + 3], 1e-4);
     try testing.expectApproxEqRel(kT / 1e-9, result.data[last + 3], 2e-3);
+}
+
+test "a resistor named silent makes no noise, for its own sweep alone" {
+    // Oracle: Nyquist's theorem. Each resistor of a divider sends 4 k T / R through R1 || R2 to the output, and
+    // the gain from the source is R2 / (R1 + R2). ngspice 47 says the same of `noisy=0`. Three sweeps in one batch: no
+    // resistor silent, the first, the second.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const ohms = [2]f64{ 1e3, 3e3 };
+    var circuit = built: {
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 8, .voltage_sources = 1, .resistors = 2 });
+        errdefer b.deinit();
+        const in, const out = .{ b.node("in"), b.node("out") };
+        b.voltageSource(in, core.circuit.ground, 0);
+        b.resistor(in, out, ohms[0]);
+        b.resistor(out, core.circuit.ground, ohms[1]);
+        break :built try b.finish();
+    };
+    defer circuit.deinit();
+    const silent = [_][]const u32{ &.{}, &.{0}, &.{1} };
+    var rows: [silent.len]noise.Params = undefined;
+    var queries: [silent.len]core.Query = undefined;
+    for (&rows, &queries, silent, 0..) |*row, *query, list, index| {
+        row.* = .{ .output = .from(1), .source = .from(0), .sweep = .{ .scale = .decade, .points = 1, .start = 1, .stop = 10 }, .silent = list };
+        query.* = .{ .analysis = run.tagOf("noise"), .params = @intCast(index) };
+    }
+    const report = try session(gpa, arena_state.allocator(), &pool, &circuit, &queries, .{ .op = &.{.{}}, .noise = &rows }, .{});
+    const both = ohms[0] * ohms[1] / (ohms[0] + ohms[1]);
+    const gain = ohms[1] / (ohms[0] + ohms[1]);
+    for (report.results, 0..) |result, which| for (0..result.npoints) |point| {
+        const row = result.data[point * result.varnames.len ..][0..result.varnames.len];
+        var total: f64 = 0;
+        for (ohms, row[noise.leading_columns..], 0..) |r, heard, index| {
+            const want = if (which == index + 1) 0 else 4 * 1.380649e-23 * 300.15 / r * both * both;
+            try testing.expectApproxEqRel(want, heard, 1e-14);
+            total += want;
+        }
+        try testing.expectApproxEqRel(@sqrt(total), row[1], 1e-14);
+        try testing.expectApproxEqRel(@sqrt(total) / gain, row[2], 1e-14);
+    };
 }
 
 test "DC sensitivities of v_o are the collection's adjoint and the central difference of the operating point; every device field has one" {

@@ -17,8 +17,10 @@
 //! - `pub const Frame = struct`: the parameters of one body, called once.
 //!     - `pub fn init(arena: Allocator, outline: *const Outline, scope: u32, up: ?*Frame, state: State) Allocator.Error!Frame`
 //! - `pub const Caller = struct`: where an evaluator stood.
+//! - `pub const Builtin = enum`: ngspice's functions.
 //! - `pub const Evaluator = struct`
 //!     - `pub fn value(evaluator: *Evaluator, cursor: *Cursor) Error!f64`
+//!     - `pub fn formulaOf(evaluator: *Evaluator, cursor: *Cursor, into: *Formula, closed: bool) Error!f64`
 //!     - `pub fn parameter(evaluator: *Evaluator, name: Key, place: Place) Error!f64`
 //!     - `pub fn knowsModel(evaluator: *const Evaluator, name: Key) bool`
 //!     - `pub fn enter(evaluator: *Evaluator, frame: *Frame) Caller`
@@ -32,6 +34,10 @@ const names = @import("names.zig");
 const number = @import("number.zig");
 const outlines = @import("outline.zig");
 const Notes = @import("notes.zig").Notes;
+const formulas = @import("formula.zig");
+const Formula = formulas.Formula;
+const isFollowing = formulas.isFollowing;
+const unwritten = formulas.unwritten;
 const Cursor = cursors.Cursor;
 const Place = cursors.Place;
 const Key = names.Key;
@@ -68,6 +74,94 @@ pub const Frame = struct {
 /// The frames an evaluator stood in before it entered another.
 pub const Caller = struct { frame: *Frame, watched: ?*Frame };
 
+/// ngspice's functions. The last six draw at random there; here they give
+/// their nominal value, their first argument.
+pub const Builtin = enum {
+    sqr,
+    sqrt,
+    sin,
+    cos,
+    exp,
+    ln,
+    arctan,
+    abs,
+    pow,
+    pwr,
+    max,
+    min,
+    int,
+    log,
+    log10,
+    sinh,
+    cosh,
+    tanh,
+    ternary_fcn,
+    sgn,
+    ceil,
+    floor,
+    asin,
+    acos,
+    atan,
+    asinh,
+    acosh,
+    atanh,
+    tan,
+    nint,
+    agauss,
+    gauss,
+    unif,
+    aunif,
+    limit,
+
+    fn takes(function: Builtin) [2]usize {
+        return switch (function) {
+            .pow, .pwr, .unif, .aunif, .limit => .{ 2, 2 },
+            // ESpice takes more than two of these; ngspice reads two.
+            .max, .min => .{ 2, arguments_max },
+            .ternary_fcn, .agauss, .gauss => .{ 3, 3 },
+            else => .{ 1, 1 },
+        };
+    }
+
+    fn of(function: Builtin, given: []const f64) f64 {
+        const x = given[0];
+        return switch (function) {
+            .sqr => x * x,
+            .sqrt => @sqrt(x),
+            .sin => @sin(x),
+            .cos => @cos(x),
+            .exp => @exp(x),
+            .ln, .log => @log(x),
+            .log10 => @log10(x),
+            .arctan, .atan => std.math.atan(x),
+            .abs => @abs(x),
+            .pow => pow(x, given[1]),
+            .pwr => pow(@abs(x), given[1]),
+            .max, .min => extreme: {
+                var found = x;
+                for (given[1..]) |other| found = if ((other > found) == (function == .max)) other else found;
+                break :extreme found;
+            },
+            .int => @trunc(x),
+            .nint => nearest(x),
+            .sinh => std.math.sinh(x),
+            .cosh => std.math.cosh(x),
+            .tanh => std.math.tanh(x),
+            .ternary_fcn => if (x != 0) given[1] else given[2],
+            .sgn => if (x > 0) 1 else if (x == 0) 0 else -1,
+            .ceil => @ceil(x),
+            .floor => @floor(x),
+            .asin => std.math.asin(x),
+            .acos => std.math.acos(x),
+            .asinh => std.math.asinh(x),
+            .acosh => std.math.acosh(x),
+            .atanh => std.math.atanh(x),
+            .tan => @tan(x),
+            .agauss, .gauss, .unif, .aunif, .limit => x,
+        };
+    }
+};
+
 /// Reads expressions in the names of a frame.
 pub const Evaluator = struct {
     outline: *const Outline,
@@ -82,12 +176,44 @@ pub const Evaluator = struct {
     /// worth goes to `outside`.
     watched: ?*Frame = null,
     outside: std.ArrayList(Argument) = .empty,
+    /// Where the value at hand last asked for a voltage or a current, and
+    /// where it took a negative number to a power.
+    probe: ?Place = null,
+    turn: ?Place = null,
+    /// Where what follows the circuit is written down; null where a value may not follow it.
+    writes: ?*Formula = null,
 
     /// The value at the cursor, which moves past it: a number, a name, or an
     /// expression in braces, in quotes or bare. A bare one goes on over an
     /// operator that touches what is before it or stands between blanks, so
-    /// that in `0.1 -0.2` there are two values.
+    /// that in `0.1 -0.2` there are two values. One that follows a voltage or
+    /// a current is refused, but where that stands in products with a zero.
     pub fn value(evaluator: *Evaluator, cursor: *Cursor) Error!f64 {
+        return evaluator.read(cursor, null, false);
+    }
+
+    /// `value`, which may follow the circuit: then it is a row of `into`, where what it computes is written down.
+    /// `closed`: a bare expression goes on over blanks, as a source's does.
+    pub fn formulaOf(evaluator: *Evaluator, cursor: *Cursor, into: *Formula, closed: bool) Error!f64 {
+        return evaluator.read(cursor, into, closed);
+    }
+
+    fn read(evaluator: *Evaluator, cursor: *Cursor, into: ?*Formula, closed: bool) Error!f64 {
+        const outer = .{ evaluator.probe, evaluator.turn, evaluator.writes };
+        defer evaluator.probe, evaluator.turn, evaluator.writes = outer;
+        evaluator.probe, evaluator.turn, evaluator.writes = .{ null, null, into };
+        const result = if (closed) try evaluator.formula(cursor, true) else try evaluator.enclosed(cursor);
+        const probe = evaluator.probe orelse return result;
+        const files = &evaluator.outline.files;
+        if (isFollowing(result) and into == null) return evaluator.notes.refuse(files, .unsupported, probe, "a value that follows a voltage or a current of the circuit is not built here", .{});
+        if (formulas.isUnwritten(result)) return evaluator.notes.refuse(files, .unsupported, probe, "a value that follows a current is not built", .{});
+        // Beside a voltage ngspice computes by its sources' rules, by which (-2)^3 is -8 and not 8.
+        if (evaluator.turn) |turn| return evaluator.notes.refuse(files, .unsupported, turn, "a negative number to a power, beside a voltage, is not built", .{});
+        return result;
+    }
+
+    /// `value`, which may follow the circuit.
+    fn enclosed(evaluator: *Evaluator, cursor: *Cursor) Error!f64 {
         const place = cursor.place();
         const close: u8 = switch (cursor.peek()) {
             '{' => '}',
@@ -176,6 +302,7 @@ pub const Evaluator = struct {
         const yes = try evaluator.formula(cursor, closed);
         if (!cursor.take(':')) return evaluator.refuse(cursor.place(), "a '?' without its ':'", .{});
         const no = try evaluator.formula(cursor, closed);
+        if (isFollowing(condition)) return evaluator.followed(.select, &.{ condition, yes, no });
         return if (condition != 0) yes else no;
     }
 
@@ -192,12 +319,13 @@ pub const Evaluator = struct {
             if (!closed and (operator == .remainder or operator == .whole)) {
                 return evaluator.refuse(cursor.place(), "ngspice reads the number before this alone: put the expression in braces", .{});
             }
+            if (operator == .power and left < 0) evaluator.turn = cursor.place();
             cursor.at += operator.bytes();
             const right = if (binding == .power)
                 try evaluator.operand(cursor)
             else
                 try evaluator.operations(cursor, closed, @fromBackingInt(@backingInt(binding) - 1), false);
-            left = apply(operator, left, right);
+            left = if (isFollowing(left) or isFollowing(right)) try evaluator.fold(operator, left, right, cursor.place()) else apply(operator, left, right);
         }
     }
 
@@ -222,10 +350,16 @@ pub const Evaluator = struct {
                 if (!cursor.take(')')) return evaluator.refuse(cursor.place(), "a '(' without its ')'", .{});
                 break inner;
             },
-            '{', '\'' => break try evaluator.value(cursor),
+            '{', '\'' => break try evaluator.enclosed(cursor),
             '0'...'9', '.' => break number.read(cursor.text, &cursor.at) orelse return evaluator.refuse(cursor.place(), "a point without a digit", .{}),
             else => break try evaluator.named(cursor),
         };
+        if (isFollowing(result)) {
+            const signed = if (negative) try evaluator.followed(.minus, &.{result}) else result;
+            const odd = inverted orelse return signed;
+            const not = try evaluator.followed(.not, &.{signed});
+            return if (odd) not else evaluator.followed(.not, &.{not});
+        }
         const signed = if (negative) -result else result;
         return if (inverted) |odd| @floatFromInt(@intFromBool((signed == 0) == odd)) else signed;
     }
@@ -239,9 +373,20 @@ pub const Evaluator = struct {
         const name = names.key(cursor.text, start, cursor.at);
         if (cursor.text[cursor.at] != '(' and (cursor.peek() != '(' or !isFunction(evaluator, name))) return evaluator.parameter(name, place);
         assert(cursor.take('('));
-        const followed = [_]Key{ comptime names.of("v"), comptime names.of("i") };
-        if (std.mem.findScalar(Key, &followed, name) != null and evaluator.function(name) == null) {
-            return evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "a value that follows a voltage or a current of the circuit is not built", .{});
+        const probes = [_]Key{ comptime names.of("v"), comptime names.of("i") };
+        if (std.mem.findScalar(Key, &probes, name) != null and evaluator.function(name) == null) {
+            evaluator.probe = place;
+            if (evaluator.writes) |written| if (name == probes[0]) {
+                const plus = cursor.name();
+                const minus = if (cursor.take(',')) cursor.name() else comptime names.of("0");
+                if (plus == 0 or minus == 0 or !cursor.take(')')) return evaluator.refuse(place, "'v' takes a node or two", .{});
+                return written.voltage(evaluator.arena, plus, minus);
+            };
+            // Nodes and sources, no expression. A current has no row: it is refused where the value ends, unless a zero took it away.
+            cursor.at -= 1;
+            cursor.skipEnclosed('(', ')');
+            if (cursor.text[cursor.at - 1] != ')') return evaluator.refuse(place, "a call without its ')'", .{});
+            return unwritten;
         }
         var arguments: [arguments_max]f64 = undefined;
         var count: usize = 0;
@@ -264,6 +409,10 @@ pub const Evaluator = struct {
             const known = builtin(name) orelse return evaluator.notes.refuse(&evaluator.outline.files, .unknown, place, "no function is called '{s}'", .{written});
             const least, const most = known.takes();
             if (arguments.len < least or arguments.len > most) return evaluator.refuse(place, "'{s}' takes {d} arguments, not {d}", .{ written, least, arguments.len });
+            for (arguments) |argument| if (isFollowing(argument)) {
+                const into = evaluator.writes orelse return unwritten;
+                return try into.call(evaluator.arena, known, arguments) orelse evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "'{s}' of what follows the circuit is not built", .{written});
+            };
             return known.of(arguments);
         };
         if (own.arguments.len != arguments.len) return evaluator.refuse(place, "'{s}' takes {d} arguments, not {d}", .{ written, own.arguments.len, arguments.len });
@@ -276,7 +425,41 @@ pub const Evaluator = struct {
         evaluator.depth += 1;
         defer evaluator.depth -= 1;
         var body = evaluator.outline.files.at(own.body);
-        return evaluator.value(&body);
+        return evaluator.enclosed(&body);
+    }
+
+    /// An operation on a value that follows the circuit: a row where it is written down, else what says that it follows.
+    fn followed(evaluator: *Evaluator, code: formulas.Code, of: []const f64) Error!f64 {
+        return if (evaluator.writes) |into| try into.record(evaluator.arena, code, of) else unwritten;
+    }
+
+    /// `x operator y`, one of which follows the circuit. Nothing is left where a product or a quotient has a zero, for
+    /// a voltage is finite; what a one or a zero does not change is left as it is, as `inpptree.c`'s `mkb` does.
+    fn fold(evaluator: *Evaluator, operator: Operator, x: f64, y: f64, place: Place) Error!f64 {
+        const code: formulas.Code = switch (operator) {
+            .times => if (x == 0 or y == 0) return 0 else if (x == 1) return y else if (y == 1) return x else .times,
+            .over => if (x == 0) return 0 else if (y == 1) return x else .over,
+            .plus => if (x == 0) return y else if (y == 0) return x else .plus,
+            .minus => if (x == 0) return evaluator.followed(.minus, &.{y}) else if (y == 0) return x else .less,
+            .equal => .equal,
+            .unequal => .unequal,
+            .less => .below,
+            .greater => .above,
+            .at_most => .at_most,
+            .at_least => .at_least,
+            .both => .both,
+            .either => .either,
+            .power => {
+                const into = evaluator.writes orelse return unwritten;
+                return try into.power(evaluator.arena, x, y) orelse evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "a power to what follows the circuit, of a base that may be negative, is not built", .{});
+            },
+            .remainder, .whole => {
+                if (evaluator.writes == null) return unwritten;
+                return evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "a remainder or a whole quotient of what follows the circuit is not built", .{});
+            },
+            .question, .none => unreachable,
+        };
+        return evaluator.followed(code, &.{ x, y });
     }
 
     /// The `.func` of `name` that the evaluator's frame reaches.
@@ -351,94 +534,6 @@ const Operator = enum {
         return switch (operator) {
             .equal, .unequal, .at_most, .at_least, .both, .either => 2,
             else => 1,
-        };
-    }
-};
-
-/// ngspice's functions. The last six draw at random there; here they give
-/// their nominal value, their first argument.
-const Builtin = enum {
-    sqr,
-    sqrt,
-    sin,
-    cos,
-    exp,
-    ln,
-    arctan,
-    abs,
-    pow,
-    pwr,
-    max,
-    min,
-    int,
-    log,
-    log10,
-    sinh,
-    cosh,
-    tanh,
-    ternary_fcn,
-    sgn,
-    ceil,
-    floor,
-    asin,
-    acos,
-    atan,
-    asinh,
-    acosh,
-    atanh,
-    tan,
-    nint,
-    agauss,
-    gauss,
-    unif,
-    aunif,
-    limit,
-
-    fn takes(function: Builtin) [2]usize {
-        return switch (function) {
-            .pow, .pwr, .unif, .aunif, .limit => .{ 2, 2 },
-            // ESpice takes more than two of these; ngspice reads two.
-            .max, .min => .{ 2, arguments_max },
-            .ternary_fcn, .agauss, .gauss => .{ 3, 3 },
-            else => .{ 1, 1 },
-        };
-    }
-
-    fn of(function: Builtin, given: []const f64) f64 {
-        const x = given[0];
-        return switch (function) {
-            .sqr => x * x,
-            .sqrt => @sqrt(x),
-            .sin => @sin(x),
-            .cos => @cos(x),
-            .exp => @exp(x),
-            .ln, .log => @log(x),
-            .log10 => @log10(x),
-            .arctan, .atan => std.math.atan(x),
-            .abs => @abs(x),
-            .pow => pow(x, given[1]),
-            .pwr => pow(@abs(x), given[1]),
-            .max, .min => extreme: {
-                var found = x;
-                for (given[1..]) |other| found = if ((other > found) == (function == .max)) other else found;
-                break :extreme found;
-            },
-            .int => @trunc(x),
-            .nint => nearest(x),
-            .sinh => std.math.sinh(x),
-            .cosh => std.math.cosh(x),
-            .tanh => std.math.tanh(x),
-            .ternary_fcn => if (x != 0) given[1] else given[2],
-            .sgn => if (x > 0) 1 else if (x == 0) 0 else -1,
-            .ceil => @ceil(x),
-            .floor => @floor(x),
-            .asin => std.math.asin(x),
-            .acos => std.math.acos(x),
-            .asinh => std.math.asinh(x),
-            .acosh => std.math.acosh(x),
-            .atanh => std.math.atanh(x),
-            .tan => @tan(x),
-            .agauss, .gauss, .unif, .aunif, .limit => x,
         };
     }
 };

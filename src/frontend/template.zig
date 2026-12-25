@@ -14,6 +14,7 @@
 //! - `pub const Rows = struct`: the cards of one letter.
 //! - `pub const Template = struct`
 //!     - `pub fn of(template: *const Template, letter: u8) *const Rows`
+//!     - `pub fn numberOf(template: *const Template, outline: *const Outline, name: Key) ?u32`
 //!     - `pub fn spelling(template: *const Template, files: *const Files, node: u32) []const u8`
 //! - `pub fn references(letter: u8) u32`: the nodes a card of that letter names.
 //! - `pub fn isForm(name: Key) bool`: whether it opens a controlled source's other forms.
@@ -72,6 +73,16 @@ pub const Template = struct {
     /// The rows of `letter`, a small one.
     pub fn of(template: *const Template, letter: u8) *const Rows {
         return &template.letters[letter - 'a'];
+    }
+
+    /// The number of the node called `name` in this body; null where no card is at one.
+    // ponytail: one node after the other, each of a formula's; a table by name if a body ever has thousands of both.
+    pub fn numberOf(template: *const Template, outline: *const Outline, name: Key) ?u32 {
+        if (name == ground_key) return ground;
+        for (outline.globals.items, 0..) |other, row| if (other == name) return global_bit | @as(u32, @intCast(row));
+        for (outline.scopes.items[template.scope].ports, 0..) |other, port| if (other == name) return port_bit | @as(u32, @intCast(port));
+        for (0..template.named.len) |node| if (names.of(template.spelling(&outline.files, @intCast(node))) == name) return @intCast(node);
+        return null;
     }
 
     /// The name of the body's own node `node`, as the deck first writes it.

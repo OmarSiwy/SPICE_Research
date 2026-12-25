@@ -19,7 +19,11 @@
 //  15 ge  16 eq  17 ne  18 and  19 or  20 sel  21 sqrt  22 abs  23 min  24 max
 //  25 exp 26 ln  27 log10  28 sin  29 cos  30 tan  31 atan  32 tanh  33 floor
 //  34 ceil  35 time  36 temper  37 pwl (a = const index of the table, b = its
-//  point count; see below)
+//  point count; see below)  38 cosh  39 sinh  40 pwr (a = const index of the
+//  exponent; of the absolute value, with the base's sign)
+//
+// Changed in circuit-core on 24 December 2026: operations 38 to 40, which a
+// frontend had to write with their operand two and three times.
 //
 // Expression semantics:
 // - powi multiplies its base repeatedly. For ngspice's default |x|^k
@@ -136,6 +140,10 @@ module bsource(p, n, c0, c1, c2, c3, c4, c5, c6, c7);
                         32: r = tanh(a);
                         33: r = floor(a);
                         34: r = ceil(a);
+                        38: r = cosh(a);
+                        39: r = sinh(a);
+                        // ptfuncs.c PTpwr.
+                        40: if (a < 0.0) r = -pow(-a, consts[op_a[k]]); else r = pow(a, consts[op_a[k]]);
                         // A smoothed piecewise-linear transfer through the
                         // table at consts[a]: the corner width, then op_b[k]
                         // (x, y) pairs, x ascending. The ends hold their y.

@@ -167,6 +167,7 @@ def verdict(spice, deck):
         if states:
             return "failed", states[0][:200]
         plots = plots_of(open(raw, "rb").read())
+        every = list(plots)
         for want in expect.get("plots", []):
             found = next((p for p in plots if p[0].lower() == want["name"].lower()), None)
             if found is None:
@@ -183,6 +184,22 @@ def verdict(spice, deck):
                 wrong = unlike(check["poles"], roots(found, "pole("), check) or unlike(check["zeros"], roots(found, "zero("), check)
                 if wrong:
                     return "wrong", wrong
+                continue
+            if check["kind"] == "selected_values":
+                found = next((p for p in every if p[0].lower() == check["plot"].lower()), None)
+                along, col = (column(found[1], check[key]) if found else None for key in ("axis", "column"))
+                if along is None or col is None:
+                    return "wrong", f"no {check['column']} over {check['axis']}"
+                turn = check.get("period") or math.inf
+                for x, wanted in zip(check["coordinates"], check["values"]):
+                    off = abs(at_axis(found[2], along, col, x).real - wanted) % turn
+                    if not min(off, turn - off) <= check["atol"]:
+                        return "wrong", f"{check['column']} at {x} is off by {min(off, turn - off):.3g}"
+                continue
+            if check["kind"] == "fourier_thd":
+                found = next((p for p in every if p[0].lower() == "total harmonic distortion in percent"), None)
+                if found is None or not check["percent_min"] <= found[2].at(0, 0).real <= check["percent_max"]:
+                    return "wrong", "the distortion"
                 continue
             if check["kind"] != "measure":
                 return "unjudged", check["kind"]
@@ -206,7 +223,11 @@ VTL = "ngspice's conductances hold a factor of VTL's limit fixed; ours are the s
 OURS = {"regression/bjt_rbb_irb_ac.sp": SLOPE, "regression/bjt_rbb_rbm_ac.sp": SLOPE, "regression/bjt_card_tempco.sp": SLOPE,
         "noise/device_vbic_noise_scale.sp": "ngspice's total at 25 points a decade; at 1,000 it is ours", **{f"noise/device_bsim4_noise{deck}.sp": TOTAL for deck in ("", "_triode", "_tnoimod1", "_ad_body_bias", "_ad_multiplicity3", "_ad_n_forward", "_ad_n_reverse",
                                                                     "_ad_near_zero_forward", "_ad_near_zero_reverse", "_ad_nf4", "_ad_p_forward", "_ad_p_reverse", "_ad_tnoimod0")},
-        **{f"noise/device_bsim4_noise_ad_velocity{deck}.sp": f"{VTL}; and {TOTAL}" for deck in ("", "_lc_explicit", "_lc_zero")}}
+        **{f"noise/device_bsim4_noise_ad_velocity{deck}.sp": f"{VTL}; and {TOTAL}" for deck in ("", "_lc_explicit", "_lc_zero")},
+        "noise/behavioural_resistor_noiseless.sp": "ngspice's rule, that a resistor whose value names a voltage makes no noise; ours has a resistor's (docs/DECISIONS.md NL15)",
+        "tran/behavioural_capacitor.sp": "ngspice divides a capacitor by formula by its temperature factor and multiplies a plain one; ours multiplies both (docs/DECISIONS.md NL19)",
+        "hspice/behavioural_resistor.sp": "HSPICE's rule, temperatures from 25 degrees where the deck has no tnom; ngspice 47 counts from 27 and says -1.827257196e-03 A on this deck, as ours",
+        "invalid/hspice_brace_behavioural.sp": "HSPICE's rule, no braces after vol=; ngspice 47 takes them and says 2 V on this deck, as ours"}
 
 
 def main():
