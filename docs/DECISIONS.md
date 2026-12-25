@@ -1173,6 +1173,10 @@ current, here as in ngspice, and a latch of two formula sources stood between it
 nodeset's volts into the first iterate too. So does `op.Batch.prepare` now, but only for such a node (`homotopy.carriesCurrent`): done for every nodeset it
 sent the latch of `tests/continuation.zig` to the wrong side, for our transistors read the first iterate and ngspice's do not (MODEINITJCT).
 Every other nodeset keeps its bytes.
+*A fault that came with it, mended on 25 December 2026.* The step-size devices were then linearised at that first iterate and not at zero, so a coil, an E or an F whose node had a nodeset
+kept its volts as an offset for good: `.nodeset v(b)=0.5` at a coil's end stood 0.5 V across the coil in every `.op`, in a transient's first point and in a sweep's, and nobody was told. `stampStepSize` puts the
+iterate aside now, whatever set it. *Held by* nine decks with values by hand in `tests/frontend/coils.zig` and by three lanes of one batch in `tests/continuation.zig`. No published number was touched: of the
+decks judged by then, those with a nodeset at a source's node have transistors and resistors there and no such device.
 
 **C6. MOS limiting for SQL follows `mos1load.c`, through the existing `limit` hook.**
 Forward (the last `vds` not negative): `DEVfetlim` on `vgs` with `vgd`
@@ -5092,6 +5096,27 @@ piece, a tenth, and a jump for each threshold, which the test holds.
 *Open:* P4's sweeps still start afresh. Pinned on that trigger it solves 11 of 51 pieces twice, 2.4 times one piece; a trigger of BSIM4 transistors would pay
 the same. Walking only after a first seam has parted would spare it and cost the others nothing.
 
+**ST14. A torn node is held by the resistance of its whole path to the source, not by its nearest link.** (The line, written before the code.)
+ST1 compares a node's links to neighbours of its own origin with the rest of its row. A load of 2 kohm, 50 ohm and 2 kohm from a gate's output to ground
+passes that at every node: each has a neighbour at ground, and the gate's output starts at 0 V with its load though its transistors put it at 0.47 V.
+`logic_10k` with one such load takes 131 iterations for 2. *The rule now:* with R the resistance Dijkstra found from the node to its source, the node is
+held while what else pulls on it is under 1/R: the devices' partials, a resistor to a node of another origin, and for a neighbour already freed the
+link in series with the load that freed that one. The link in full instead of in series would be one term less, but no link of a mesh is under 1/R of any node
+behind it, so one freed point would free the whole mesh.
+*What it gives, by hand:* a point of a supply mesh with its loads is held while its load is under 1/R; a gate fed through 1 kohm is held, for a gate at rest
+draws nothing; the middle of a divider from the supply to ground takes the volts of the nearer end, and of two equal ends neither: it is an unknown then and
+gets the volts of both. *Not covered:* R is that of the best path alone, so on a wide mesh a point is freed sooner than its many paths ask.
+*In only if:* `logic_10k` with 1, 3 and 10 loads (`one4`, `w3`, `w10`) and with two resistors in series at one gate find their operating point in at most 5
+iterations; no open circuit with a resistor net takes more iterations than today; the bytes are the same wherever the start does not move, and where it moves the
+answer lies within what two grids of the same circuit lie apart; the two loaded 6 by 6 meshes of `tests/wave_order.zig` keep their 70 torn nodes.
+*In, 25 December 2026; every part of the line is met.* 1, 3 and 10 loads: 131, 131 and 133 iterations before, 4 now; two resistors in series, 2 and 2.05 kohm, 111 before and 4 now.
+A transient of 0.2 ps with three loads takes 1.28 G instructions for 14.5, and 1.08 without a load; the whole transient keeps its 105 steps and 297 iterations and lies under
+0.001 mV from the answer before, where half the step moves it by 2.8 mV. ngspice's point of the circuit with three loads agrees at 5,237 nodes within 6e-8 V, its transient
+within 0.17 mV. Of 144 open operating points, 89 with resistors, none takes more iterations and none fewer; in a second count of 137 points 84 start by the waves. Bytes over the whole set, one worker and four: of 274 open runs and 10 of long decks only `ac_amp_100`'s two differ, by 7e-12 of a value; held out 40 of 40 the same, two more over their time.
+`ac_amp_100` is the one start of the set that moves: the old rule held all 100 nodes of its feedback chain at the input's 0.55 V, the new one the first 63, behind which the path of
+over 630 kohm no longer outweighs the transistors; 3 iterations either way. *What it costs:* two resistors of 20 kohm in series at the same gate take 3 iterations for 2, for the
+middle one's node is held at 0 V by the series rule where the old rule freed it; accepted.
+
 **ST10. What plan step 3 leaves open** (held by the owner's call: architecture research first).
 (1) Both sweeps miss their line, 3 times ngspice, on one worker; the model
 is 86% of them and waits for 1A and 1C. (2) A loaded rail behind a
@@ -5999,7 +6024,10 @@ An amplifier whose feedback goes through resistors is no loop: the node it reads
 straight behind each other double them each time, a running sum of `n` has `n` squared. The exact factor takes such a circuit as it is.
 *The line, written before the code* (`research/kernels/logs/controlled.txt`): 1.05 of the deck without the source on both decks, with `E` and with `F`, on one worker and four; 150 lines; no byte moved elsewhere; no answer further from the exact factor's.
 *What came out.* One worker 1.01 to 1.03, ALONE. Four workers: `logic_10k` with `E` 1.053 and with `F` 1.043 (the copy 1.001), `drawn_10k` 1.029 and 1.054 (the copy 0.989), in a window with 83% of one core of others' work over sixteen: missed by 0.003 and 0.004 and taken by the lead, for it was 4.96 and 2.28; the final measurement repeats it.
-Coupled coils, four of them, each behind `F`'s ammeters, are held at `k` 0.5 and 0.999, 1.7e-9 and 3.7e-9 V from the exact factor's. 87 of 87 decks keep their bytes. *Missed by the letter:* with `F` on `logic_10k` the answer is 3.7e-11 V from the exact factor's
+Coupled coils, four of them, each behind `F`'s ammeters, are held at `k` 0.5 and 0.999, 1.7e-9 and 3.7e-9 V from the exact factor's: 464 and 441 ms on one worker for 2,386 and 1,981 the exact way (ALONE).
+*An ammeter a coil and no more* goes too: `F` puts the coil's current into a node `y` with a conductance to ground, and each coupling is a `G` from the other's `y` across the coil. **That conductance must be 1 uS, not 1 S.** The held solve stops at a thousandth of a node's own test, and `y`'s is 1 uV: at 1 S that is 1 nA into a
+kiloohm, a whole test at the coil's node, and thirty coils took 486 iterations and four rejected steps for the exact way's 300 and none. At 1 uS its test is 1 pA, SPICE's for a current: 306 iterations for 300 with thirty coils, 305 for 304 with a hundred, 13.7 and 10.9 directions a solve, 1.4e-10 and 3.3e-10 V off.
+87 of 87 decks keep their bytes. *Missed too, and taken on the distance:* with `F` on `logic_10k` the answer is 3.7e-11 V from the exact factor's
 where the deck without it is 1.5e-11; the other three are no further than their deck.
 *Where it gives nothing:* a circuit whose exact factor is cheap has that factor anyway, `logic_10k_awake` for one.
 *Not taken:* a border, the sources kept beside the held factor and eliminated from its solves. It costs a solve more for each new factor and dense vectors, and the elimination is exact without.

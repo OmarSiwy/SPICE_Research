@@ -333,8 +333,14 @@ pub fn Batch(comptime T: type) type {
         /// zero (`evaluate`), then the linear elements and the lanes' source
         /// values stamped (`stamp_linear`). Allocates nothing.
         pub fn stampStepSize(batch: *Self, context: Context(T)) void {
+            // Whatever volts `prepare` starts from: what a constant device gives at a point other than zero would stay in every
+            // residual as an offset. The points wait in the residual's plane meanwhile, as in `small_signal.Linearized`.
+            const points = batch.x[0..batch.planes.residual.len];
+            @memcpy(batch.planes.residual, points);
+            @memset(points, 0);
             assembly.linearize(.step_size, context.circuit, context.layout, &batch.stage, batch.x, context.pool, context.width, context.site);
             T.stampLinear(context.system, context.circuit, batch.stage, &batch.planes, batch.volts, context.pool, context.width, context.site);
+            @memcpy(points, batch.planes.residual);
             batch.stands = false;
         }
 

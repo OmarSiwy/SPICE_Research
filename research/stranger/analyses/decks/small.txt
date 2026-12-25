@@ -1,0 +1,310 @@
+=== tf-div
+divider
+v1 a 0 1
+r1 a b 1k
+r2 b 0 3k
+.tf v(b) v1
+.end
+=== tf-diff
+difference output
+v1 a 0 1
+r1 a b 1k
+r2 b c 3k
+r3 c 0 1k
+.tf v(b,c) v1
+.end
+=== tf-isrc
+current source in, voltage out
+i1 0 a 1m
+r1 a b 1k
+r2 b 0 3k
+.tf v(b) i1
+.end
+=== tf-iout
+current out
+v1 a 0 1
+r1 a b 1k
+v2 b c 0
+r2 c 0 3k
+.tf i(v2) v1
+.end
+=== tf-iout-own
+current of the input itself
+v1 a 0 1
+r1 a b 1k
+r2 b 0 3k
+.tf i(v1) v1
+.end
+=== tf-isrc-iout
+i in i out
+i1 0 a 1m
+r1 a b 1k
+r3 a 0 1k
+v2 b 0 0
+.tf i(v2) i1
+.end
+=== tf-mos
+follower
+.model n nmos level=1 vto=0.5 kp=200u lambda=0.1
+vdd d 0 1.8
+vin g 0 1.5
+m1 d g s 0 n w=10u l=1u
+rs s 0 10k
+.tf v(s) vin
+.end
+=== tf-float
+floating input
+v1 a b 1
+r1 a 0 1k
+r2 b 0 2k
+r3 a b 5k
+.tf v(a) v1
+.end
+=== tf-ctrl
+gain stage of ideal sources
+v1 a 0 1
+r1 a 0 1k
+e1 b 0 a 0 -10
+r2 b c 50
+r3 c 0 1k
+.tf v(c) v1
+.end
+=== tf-two
+two of them
+v1 a 0 1
+r1 a b 1k
+r2 b 0 3k
+.tf v(b) v1
+.tf v(a,b) v1
+.end
+=== tf-cap
+open by a capacitor
+v1 a 0 1
+c1 a b 1n
+r2 b 0 3k
+.tf v(b) v1
+.end
+=== tf-coil
+a coil in the way
+v1 a 0 1
+l1 a b 1n
+r2 b 0 3k
+.tf v(b) v1
+.end
+=== tf-negr
+negative output
+v1 a 0 1
+r1 a b 1k
+g1 b 0 b 0 -0.1m
+r2 b 0 3k
+.tf v(b) v1
+.end
+=== tf-zero
+an input that moves nothing
+v1 a 0 1
+r1 a 0 1k
+v2 c 0 1
+r2 c b 1k
+r3 b 0 1k
+.tf v(b) v1
+.end
+=== sens-div
+divider
+v1 a 0 1
+r1 a b 1k
+r2 b 0 3k
+.sens v(b)
+.end
+=== sens-diff
+difference
+v1 a 0 1
+r1 a b 1k
+r2 b c 3k
+r3 c 0 2k
+i1 0 c 1u
+.sens v(b,c)
+.end
+=== sens-iout
+current
+v1 a 0 1
+r1 a b 1k
+r2 b 0 3k
+.sens i(v1)
+.end
+=== sens-diode
+diode
+.model d d is=1e-14 n=1.1 rs=5
+v1 a 0 5
+r1 a b 1k
+d1 b 0 d
+.sens v(b)
+.end
+=== sens-bjt
+bipolar
+.model q npn bf=100 is=1e-16 vaf=50
+vcc vcc 0 5
+r1 vcc b 430k
+rc vcc c 1k
+q1 c b 0 q
+.sens v(c)
+.end
+=== sens-ctrl
+controlled sources
+v1 a 0 1
+r1 a 0 1k
+e1 b 0 a 0 2
+r2 b c 1k
+g1 0 c a 0 1m
+r3 c 0 1k
+f1 0 c v1 0.5
+h1 d 0 v1 100
+r4 d c 2k
+.sens v(c)
+.end
+=== sens-rmodel
+resistor by model and size
+.model rm r rsh=100 narrow=0.1u tc1=1m
+v1 a 0 1
+r1 a b rm w=1u l=10u
+r2 b 0 1k m=2
+.sens v(b)
+.end
+=== sens-ac
+ac sensitivity
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+.sens v(b) ac dec 1 1k 1meg
+.end
+=== sens-mos
+mos
+.model n nmos level=1 vto=0.5 kp=200u lambda=0.1
+vdd vdd 0 1.8
+vg g 0 0.8
+rd vdd d 10k
+m1 d g 0 0 n w=10u l=1u
+.sens v(d)
+.end
+=== pz-rc
+rc
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 1n
+.pz a 0 b 0 vol pz
+.end
+=== pz-lead
+a zero
+v1 a 0 ac 1
+r1 a b 9k
+c1 a b 1n
+r2 b 0 1k
+c2 b 0 1p
+.pz a 0 b 0 vol pz
+.end
+=== pz-rlc
+complex poles
+v1 a 0 ac 1
+r1 a b 10
+l1 b c 1u
+c1 c 0 1n
+.pz a 0 c 0 vol pz
+.end
+=== pz-notch
+twin t
+v1 a 0 ac 1
+r1 a b 1k
+r2 b c 1k
+c3 b 0 2n
+c1 a d 1n
+c2 d c 1n
+r3 d 0 500
+rl c 0 100k
+.pz a 0 c 0 vol pz
+.end
+=== pz-diffout
+difference output
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 a c 2k
+c2 c 0 1n
+.pz a 0 b c vol pz
+.end
+=== pz-cur
+current input
+i1 0 a ac 1
+r1 a 0 1k
+c1 a b 1n
+r2 b 0 2k
+.pz a 0 b 0 cur pz
+.end
+=== pz-pol
+poles only
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b c 1k
+c2 c 0 1n
+.pz a 0 c 0 vol pol
+.end
+=== pz-zer
+zeros only
+v1 a 0 ac 1
+r1 a b 9k
+c1 a b 1n
+r2 b 0 1k
+.pz a 0 b 0 vol zer
+.end
+=== pz-mos
+miller stage
+.model n nmos level=1 vto=0.5 kp=200u lambda=0.1 tox=10n cgso=1n cgdo=1n
+vdd vdd 0 1.8
+vin g 0 dc 0.8 ac 1
+rs g gg 1k
+rd vdd d 10k
+m1 d gg 0 0 n w=10u l=1u
+cl d 0 100f
+cm d gg 50f
+.pz g 0 d 0 vol pz
+.end
+=== pz-none
+no poles
+v1 a 0 ac 1
+r1 a b 1k
+r2 b 0 1k
+.pz a 0 b 0 vol pz
+.end
+=== pz-double
+double pole
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 1n
+e1 c 0 b 0 1
+r2 c d 1k
+c2 d 0 1n
+.pz a 0 d 0 vol pz
+.end
+=== pz-unstable
+unstable
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 1n
+g1 b 0 b 0 -2m
+.pz a 0 b 0 vol pz
+.end
+=== pz-shift
+input and output share a node
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 1n
+.pz a 0 a b vol pz
+.end
+=== pz-origin
+a pole at the origin
+i1 0 a ac 1
+c1 a 0 1n
+c2 a b 1n
+r2 b 0 1k
+rx a 0 1e15
+.pz a 0 b 0 cur pz
+.end
