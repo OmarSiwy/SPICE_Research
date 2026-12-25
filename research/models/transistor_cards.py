@@ -135,6 +135,15 @@ ELEMENTS |= {name: TEMPERATURE | {"l": power(-6.3, -5.3), "w": power(-5, -4), "m
 HETERO_BIASES = [(vd, vg, 0) for vg in (-1.4, -0.4, 0, 0.3, 0.6, 0.9) for vd in (0.13, 0.8, 2.1, -0.7)]
 
 
+def both_ways(biases):
+    """Each bias a second time with drain and source exchanged, where it is not there yet."""
+    return biases + [swapped for swapped in ((source, gate, drain, *rest) for drain, gate, source, *rest in biases if drain != source) if swapped not in biases]
+
+
+THIN_BIASES = both_ways(THIN_BIASES)
+FREE_BIASES = both_ways(MOS_BIASES + [(0.8, 5.2, 2.1, 0), (2.3, 1.3, 0, 0.35), (0.4, 3.3, 0, 0.35), (0, 3.3, 0.4, 0.35), (-0.3, 2.7, 0, 0), (0, 2.2, 0, -1.7)])
+
+
 class Model(NamedTuple):
     """A model's two types and the card values that name it; what may be drawn for the card and for its element; the element's letter, its
     terminals, at which volts they stand (of the first type; the other's are the negative ones), and the share of the drive at each. The current
@@ -152,7 +161,7 @@ class Model(NamedTuple):
 
 
 def mos(level, table):
-    return Model(("nmos", "pmos"), {"level": level}, table, MOS_ELEMENT, "m", "dgsb", MOS_BIASES, (0.7, 1, 0, 0.4), small=level != 6)
+    return Model(("nmos", "pmos"), {"level": level}, table, MOS_ELEMENT, "m", "dgsb", FREE_BIASES, (0.7, 1, 0, 0.4), small=level != 6)
 
 
 def possibly_none(table):
@@ -166,12 +175,13 @@ def thin(names, table, element, binned, supply=1, small=True, terminals="dgsb"):
 
 
 def jfet(level, table):
-    return Model(("njf", "pjf"), {"level": level}, table, JFET_ELEMENT, "j", "dgs", JFET_BIASES, (0.7, 1, 0))
+    return Model(("njf", "pjf"), {"level": level}, table, JFET_ELEMENT, "j", "dgs", both_ways(JFET_BIASES), (0.7, 1, 0))
 
 
 def hetero(kind, types, level, table):
     """A MESFET or HFET. An HFET1 is judged at rest alone: a p type's threshold changes its sign with every analysis of a run (`hfettemp.c:52`)."""
-    return Model(types, {"level": level}, table, ELEMENTS[kind], "z", "dgs", HETERO_BIASES, (0.7, 1, 0), ZERO - {"gamma", "delta"}, kind != "hfet1")
+    return Model(types, {"level": level}, table, ELEMENTS[kind], "z", "dgs", both_ways([(drain, 0.45 if kind == "mesa" and gate == 0.9 else gate, source) for drain, gate, source in HETERO_BIASES]),  # over it ngspice divides a MESA's charge by nothing
+                 (0.7, 1, 0), ZERO - {"gamma", "delta"}, kind != "hfet1")
 
 
 MODELS = {
@@ -241,16 +251,21 @@ def written(path):
 
 def moved(dice, of, base):
     """The values of a card of a file, a third of them moved, with a few of the table's beside; and the sizes it holds for."""
-    fixed = {"level", "version", "type", "tref", "lmin", "lmax", "wmin", "wmax", *of.names}
-    model = {name: value for name, value in base.items() if name not in fixed}
+    fixed = {"level", "version", "type", "tref", "lmin", "lmax", "wmin", "wmax", *of.names, *"lint wint ll lw lwl wl ww wwl lln lwn wln wwn xl xw binunit".split()}  # the size its bins are of
+    model = {name: value for name, value in base.items() if name not in of.names}
     for name, draw in of.card.items():
         if hasattr(draw, "seldom"):
-            continue  # a kit's length and width versions all but cancel
+            continue  # a kit's length and width versions move with their parameter
+        if name in fixed:
+            continue
         if name in model:
             if isinstance(of.card[name](random.Random(0)), int):
                 model[name] = draw(dice) if dice.random() < 0.1 else model[name]
             elif dice.random() < 1 / 3:
-                model[name] *= dice.uniform(0.7, 1.3)
+                factor = dice.uniform(0.7, 1.3)
+                for one_of in (name, *(kind + name for kind in "lwp")):  # they all but cancel at some sizes: what acts is moved, not its first part
+                    if one_of in model:
+                        model[one_of] *= factor
         elif dice.random() < 0.03:
             model[name] = draw(dice)
     return model, {side: (base[side + "min"], base[side + "max"]) for side in "lw" if base.get(side + "min") and base.get(side + "max")}
@@ -279,7 +294,10 @@ def card(kind, seed, number, always, never, given=(), started=None):
             model[name] = -model[name]
     if kind == "mos2" and model.get("vmax") and not model.get("nfs"):
         model["nfs"] = 1e10  # without it ngspice's current jumps at 0 V under the threshold, which is not followed (docs/DECISIONS.md M13)
-    if "binned" in never:
+    if {"ad", "as", "pd", "ps"} <= set(of.element) and dice.random() < 0.2:  # a junction at one end alone, as where two transistors share one
+        bare, whole = dice.choice(("sd", "ds"))
+        element |= {"a" + bare: 0, "p" + bare: 0, "a" + whole: of.element["a" + whole](dice), "p" + whole: of.element["p" + whole](dice)}
+    if "binned" in never and not bases:  # a kit's are what makes it its card
         never = {*never, *(name for name, draw in of.card.items() if hasattr(draw, "seldom"))}
     if kind == "vbic13_4t" and model.get("avc1"):
         model.setdefault("avc2", 18)  # without it the avalanche multiplies by more than two from a volt on
@@ -310,12 +328,17 @@ def deck(kind, cards, tail):
 
 def places(kind, number):
     of = MODELS[kind]
-    return [f"v{terminal}{number}_{at}" for at in range(len(of.biases)) for terminal, drive in zip(of.terminals, of.drives) if drive]
+    return [f"v{terminal}{number}_{at}" for at in range(len(of.biases)) for terminal in of.terminals]
 
 
 def purely(kind, model):
     """Whether the part out of phase is the capacitances' alone."""
-    return MODELS[kind].small and kind != "vbic13_4t" and not {"rd", "rs", "rsh", "rb", "rc", "re", "rco", "rg", "rgs", "rgd", "rdi", "rsi", "ri", "rf", "rdsmod", "rgatemod", "rbodymod"} & {name for name, value in model.items() if value}
+    return MODELS[kind].small and kind != "vbic13_4t" and bare(model)
+
+
+def bare(model):
+    """Whether no resistance of the card stands in series, so that a current is a function of the volts given alone."""
+    return not {"rd", "rs", "rsh", "rb", "rc", "re", "rco", "rg", "rgs", "rgd", "rdi", "rsi", "ri", "rf", "rdsmod", "rgatemod", "rbodymod"} & {name for name, value in model.items() if value}
 
 
 def ngspice(program, kind, folder, cards):
@@ -339,16 +362,19 @@ def ngspice(program, kind, folder, cards):
 
 
 def by_charge(program, kind, folder, number, one_card):
-    """The 1 MHz currents of gate and wafer, which carry no direct one, from a short ramp in ngspice, so by its charges and not by its
-    slopes; one deck a bias, for one that does not converge stops all. Two heights and the line through them to none, and no answer where they are over 1% apart. The floating body of
-    b3soidd converges only on a coarse one: that judges to some 3e-3, 10 uV to 2e-4."""
+    """The 1 MHz currents from two short ramps in ngspice, so by its charges and not by its slopes; one deck a bias, for one that does not
+    converge stops all. Of the SOI models gate and wafer, which carry no direct current: two heights and the line through them to none, and no
+    answer where they are over 1% apart. The floating body of b3soidd converges only on a coarse one: that judges to some 3e-3, 10 uV to 2e-4.
+    Of BSIM3 every terminal: one height in 1 fs and in 0.1 fs, whose difference leaves out what a resistance and the current at rest give."""
     out, of = {}, MODELS[kind]
     sign = -1 if one_card[0] == of.types[1] else 1  # at vds of 0 the ramp opens the channel forward, as the small signal takes it
-    ramp, *heights = (1e-11, 1e-3, 3e-3) if kind == "b3soidd" else (1e-12, 1e-5, 3e-5)
+    ramps = ((1e-11, 1e-3), (1e-11, 3e-3)) if kind == "b3soidd" else ((1e-12, 1e-5), (1e-12, 3e-5)) if kind == "b3soifd" else ((1e-15, 1e-5), (1e-16, 1e-5))
+    by_time = ramps[0][1] == ramps[1][1]
     whole = deck(kind, {number: one_card}, []).split("\n")
     for at in range(len(of.biases)):
-        names, slopes = [place for place in places(kind, number)[at * 3:at * 3 + 3] if place[1] in "ge"], []
-        for height in heights:
+        width = len(of.terminals)
+        names, slopes = [place for place in places(kind, number)[at * width:at * width + width] if by_time or place[1] in "ge"], []
+        for ramp, height in ramps:
             lines = [line for line in whole if not line.startswith(("v", of.letter)) or line.split()[0].endswith(f"_{at}")]
             for row, line in enumerate(lines):
                 if line.startswith("v"):
@@ -362,8 +388,11 @@ def by_charge(program, kind, folder, number, one_card):
             subprocess.run([program, "-b", path], capture_output=True, timeout=60, cwd=folder)
             last = open(wrote).read().strip().split("\n")[-1].split() if os.path.exists(wrote) else ["0"]
             if float(last[0]) >= 0.999 * ramp:
-                slopes.append([sign * float(word) * ramp / height for word in last[1:]])
-        if len(slopes) == 2:
+                slopes.append([sign * float(word) * (1 if by_time else ramp / height) for word in last[1:]])
+        if len(slopes) == 2 and by_time:
+            rate = ramps[1][1] / ramps[1][0] - ramps[0][1] / ramps[0][0]  # volts a second
+            out |= {name: 2e6 * math.pi * (fast - slow) / rate for name, slow, fast in zip(names, *slopes)}
+        elif len(slopes) == 2:
             out |= {name: 2e6 * math.pi * (3 * low - high) / 2 for name, low, high in zip(names, *slopes) if abs(low - high) <= 1e-2 * abs(low)}
     return out
 
@@ -375,7 +404,9 @@ def ours(program, kind, folder, cards):
         path, answers = os.path.join(folder, "ours.cir"), os.path.join(folder, analysis.split()[0] + ".csv")
         with open(path, "w") as file:
             file.write(deck(kind, cards, ["." + analysis]))
-        subprocess.run([program, path, "out=" + answers, "threads=1"], capture_output=True, text=True, timeout=300)
+        said = subprocess.run([program, path, "out=" + answers, "threads=1"], capture_output=True, text=True, timeout=300)
+        if "NOT COMPLETE" in said.stdout + said.stderr:  # what it wrote then is zeros
+            return None
         written = [line.strip().split(",") for line in open(answers)] if os.path.exists(answers) else []
         if len(written) < 2:
             return None
@@ -403,21 +434,23 @@ def compare(programs, kind, cards):
         return halves[0][0] + halves[1][0], halves[0][1] + halves[1][1]
     off, silent = [], []
     JUDGED[0] += sum(map(len, charged.values()))
-    JUDGED[1] += len(charged) * sum(place[1] in "ge" for place in places(kind, 0))
+    JUDGED[1] += len(charged) * sum(kind.startswith("bsim3") or place[1] in "ge" for place in places(kind, 0))
     for number in cards:
         if any(value != value for part in theirs[number] for value in part):
             silent.append((number, "ngspice"))
             continue
         worst, corner = (0,), set()
-        for which, where, floor in ((0, "at rest", 2e-13), (1, "at 1 MHz", 1e-17))[:1 + purely(kind, cards[number][1])]:
+        forward = [bias[0] >= bias[2] for bias in MODELS[kind].biases]
+        # `b3v1ld.c` has gmin twice at one end, and its four currents do not sum to nothing: 3e-15 A at 3 V.
+        for which, where, floor in ((0, "at rest", 2e-14 if kind == "bsim3v31" else 1e-16 if bare(cards[number][1]) else 2e-13), (1, "at 1 MHz", 1e-17))[:1 + purely(kind, cards[number][1])]:
             first, second = theirs[number][which], mine[number][which]
             if which and CHARGES:  # where the ramps agree, and the nearer of ngspice's two answers: its slopes are not all its charges', its transient jumps where the body does not converge
                 first = [min(value, charged[number][place], key=lambda answer: abs(answer - own)) if place in charged[number] else own for place, value, own in zip(places(kind, number), first, second)]
             width = len(first) // len(MODELS[kind].biases)  # of one transistor: what is left of larger ones is no more certain than they are
             least = [max(floor, 1e-9 * max(map(abs, first[at - at % width:at - at % width + width]))) for at in range(len(first))]
-            # A reversed HFET1 gets the voltage of the wrong end in ngspice (`hfetload.c`: `vds>0?vgs:vgd` after `vds=-vds`).
-            lagging = kind == "hfet1" or which and {"taug", "taud"} & set(cards[number][1])
-            rows = [(apart(a, b, floor), where, place, a, b) for place, a, b, floor in zip(places(kind, number), first, second, least) if (not lagging or int(place.split("_")[1]) % 4 != 3) and max(abs(a), abs(b)) < MOST]
+            # A reversed HFET gets the voltage of the wrong end in ngspice (`hfetload.c`: `vds>0?vgs:vgd` after `vds=-vds`).
+            lagging = kind in ("hfet1", "hfet2") or which and {"taug", "taud"} & set(cards[number][1])
+            rows = [(apart(a, b, floor), where, place, a, b) for place, a, b, floor in zip(places(kind, number), first, second, least) if (not lagging or forward[int(place.split("_")[1])]) and max(abs(a), abs(b)) < MOST]
             worst = max(worst, *rows, key=lambda row: row[0])
             corner |= {int(place.split("_")[1]) for much, _, place, _, _ in rows if much > APART}
         if worst[0] > APART:
@@ -440,9 +473,10 @@ def smallest(programs, kind, whole, always, start):
     """The card without all that it stays off without, those of `always` aside; what `start` has goes back to its value there."""
     channel, model, element = whole
     fixed = MODELS[kind].names
-    every = [(where, name) for where, values in (("card", model), ("element", element)) for name in values if name not in fixed and (where == "element" or start.get(name) != values[name])]
+    along = lambda name: start and name in start and name[0] in "lwp" and name[1:] in start  # goes where its parameter goes
+    every = [(where, name) for where, values in (("card", model), ("element", element)) for name in values if name not in fixed and (where == "element" or start.get(name) != values[name] and not along(name))]
     kept, left = [pair for pair in every if pair[1] in always], [pair for pair in every if pair[1] not in always]
-    of = lambda names: (channel, fixed | start | {name: value for name, value in model.items() if ("card", name) in names}, {name: value for name, value in element.items() if ("element", name) in names})
+    of = lambda names: (channel, fixed | start | {name: value for name, value in model.items() if ("card", name[1:] if along(name) else name) in names}, {name: value for name, value in element.items() if ("element", name) in names})
     size = max(1, len(left) // 2)
     while True:
         at = 0
@@ -490,7 +524,7 @@ def main():
             struck = list(crew.map(lambda row: (smallest(programs, kind, cards[row[0]], lists.get("always", ()), started.get(row[0], {})), started.get(row[0], {})), off[:int(lists["smallest"][0])]))
         sets = defaultdict(list)
         for row, ((channel, model, element), start) in zip(off, struck):
-            model = {name: value for name, value in model.items() if start.get(name) != value}
+            model = {name: value for name, value in model.items() if start.get(name) != value and not (name in start and name[0] in "lwp" and name[1:] in start)}
             sets[" ".join([*sorted(set(model) - set(MODELS[kind].names)), *(name + "=" for name in sorted(element))]) + (f" ({CORNERS[row[0]]})" if CORNERS[row[0]] else "")].append((row[0], channel, model, element))
         for names, found in sorted(sets.items(), key=lambda pair: -len(pair[1])):
             number, channel, model, element = found[0]

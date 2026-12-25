@@ -716,7 +716,8 @@ module bsim3(d, g, s, b);
         t0 = vbsx - vbsc - 0.001;
         t1 = sqrt(t0 * t0 - 0.004 * vbsc);
         vbseff = vbsc + 0.5 * (t0 + t1);
-        if (vbseff < vbsx) vbseff = vbsx;
+        // Rounding alone chooses at vbs of 0, where the smooth form is 0 too: its slope is the C's there.
+        if ((vbseff < vbsx) && (vbsx != 0.0)) vbseff = vbsx;
 
         if (vbseff > 0.0) begin
             t0 = phi / (phi + vbseff);
