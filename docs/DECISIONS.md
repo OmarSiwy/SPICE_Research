@@ -2018,6 +2018,22 @@ where kelvin are read), `leffeot` and `weffeot`. *Held* by the seven cards from 
 
 Of the 7,300 BSIM4 cards here (SkyWater's kit 6,482, GlobalFoundries' 200, 40 of the netlists, 557 of the coverage decks, 25 of our own) one meets a line of the card's: `pfet_10v0_asym`, the one reported, by `wlpe0`. No other of them turns `igbmod` or `mtrlmod` on, has
 `mobmod` over 4 or gives `lw`, and none of the 328,423 BSIM4 transistors in the netlists and coverage decks lacks a size. So no published result moves; a user's own card for a metal gate, or with the body's tunnelling on and `aigbacc` left out, would have been wrong.
+*The channel reversed* (25 December). With the drain below the source `b4ld.c` lets the ionised current leave the source, and the two halves of the channel's tunnelling change ends; the file let the first leave the drain and kept the second.
+The body's current was right, and drain and source had each other's share. It counts with `alpha0` or `alpha1` and `beta0`, or with `igcmod`: **6,341 of SkyWater's 6,482 cards and all 200 of GlobalFoundries'**, in a pass gate, an access transistor, a switch.
+Found by random cards of `steps` that stand at both directions of the channel. The largest error of the drain's current, one transistor of each kit's typical corner over a grid up to its full voltage, against ngspice 47:
+
+| | n | p |
+|---|---|---|
+| SkyWater 1.8 V | 0.07% | 0.001% |
+| SkyWater 5 V | 4.3% | 0.4% |
+| GlobalFoundries 3.3 V | 0.9% | 0.04%, the version's (below) |
+| GlobalFoundries 6 V | 8.3% | 0.7% |
+
+SkyWater's now agree to 1e-8. Three of GlobalFoundries' stay 4e-4 to 7e-4 away in either direction: their cards say `version=4.5`, and ngspice runs that version's own code; from 4.6 on it draws what this file draws, to ten digits.
+*Held* by `sky130_reversed`, `sky130_reversed_drawn`, `sky130_5v_reversed`, `gf180_3v_reversed`, `gf180_6v_reversed` and `bsim4_tunnel_reversed_bare` of `tests/fixtures/ngspice_defaults.zon`: n and p, four currents at rest and at 1 MHz driven at the gate and at the drain, their sum at
+rest nothing, each by the model and by the kernel that takes the card; SkyWater's plain and drawn ones have one. ngspice judges them by its 4.8 code, whatever version the kit's card asks for. GlobalFoundries' cards set `vtl`: the drain's conductance is held to
+1e-3 there, since ngspice's lies up to 8e-4 from the slope of its own current (5e-4 at 3 V with the body half a volt further down, where ours is that slope to eight digits).
+*Of our published comparisons* only decks with SkyWater's cards can have met it: they are being compared before and after. The bench's cards have no `alpha0`, so `sram_10k`, `logic_10k`, `layout_100k`, the layouts of `caravel_clocking`, `digital_pll` and RAM128 and the other 80 decks draw what they drew.
 
 ## The model library (production models precompiled)
 
