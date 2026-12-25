@@ -1359,6 +1359,17 @@ the capacitors left it. Their charges are equal within 1e-8 in every case.
 *Open, a choice and not a fault:* ESpice's corpus wants an `.op` of such a circuit refused and a `.tran` of it run
 (`invalid/bench_topology_floating_node`). Here both run with the warning, as in ngspice 47 and Xyce.
 
+**C14. Nodes without a DC path are held while the rest climbs, and freed with the charge they began with.** (The line, written before the code.)
+C13 settles the whole circuit in time from zero volts for the sake of its few adrift nodes. `smult20`, 11,559 transistors, has one, a piece of wire between two
+capacitors that no transistor reads; its settling takes 400 steps and does not arrive, and ngspice 47 finds no point in 170 s. With that node on 1 Tohm
+to ground the ordinary ladder finds it in 2.05 s. No DC current reaches such a node, so any conductance holds it at 0 V and moves nothing else. From here a
+lane that failed on every rung and has such nodes climbs again with 1 S from each to ground; from that point the settling starts, the held nodes
+with the charge they have in the circuit at zero volts, so they end where C13 puts them. Where the second climb fails too, C13 stands as it is.
+Accepted steps are committed to transistors whose charge is summed along the path (M6), which C13 left out. The line: (1) `smult20` and `pc_frame` find a point,
+and ngspice's transient with every input still moves no node of it by 1 mV in 1 us; (2) the three layouts of C13 no slower than now, and `digital_pll_use`
+either finds a point that ngspice holds so, or fails as now; (3) the tests of C13 and K26 pass unchanged, their levels by hand; (4) every deck that has a point
+without C13 keeps its bytes; (5) at most 60 lines in `src/`. `dac` waits for `mos2-vmax`.
+
 ## The transient loop and B5 (plan phase 2)
 
 **T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**
