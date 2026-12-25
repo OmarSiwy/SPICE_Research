@@ -1965,9 +1965,7 @@ No card of the kits, the corpus or the coverage set asks for the last six, and n
 ngspice gives our digits: it stops short where 290 stand in one deck, on the volts across a small resistance. Left out of the count: RBM without RB, where C's difference of the two is negative, and PTF with an Early voltage or a knee current (`bjtacld.c` delays
 what `bjtload.c` does not). The head is followed where it mended release 47: the base-collector current times the area twice (c071439; said once a run, `cards.zig`), ISS at a temperature by NR in place of NS (c071439), and the epitaxial layer, whose
 slope, charges and area were off (c071439, 209f9bf, 6dd312a, d329b97).
-*VBIC* (25 December 2026), beside the mends of `defaults` (`hrcf`, `gmin` from the deck, `tnom`). A transistor with `rth` over 0 heated itself, and ngspice's with four nodes does not, for `inp2q.c` ties the fifth, its temperature, to ground:
-27.6 mA for 18.7 at `rth=300`, silent, on both transistors of Infineon's file in ngspice's examples too. The reader leaves `rth` out with a word, and at 0 the node inside is gone, which held 1 mK/W before and showed as an output conductance of 7.2e-9 S for 1.1e-10.
-RCX, RBX, RE and RS of 0 are no resistance (they were a milliohm), and `gmin` counts once a device, whatever its area and `m`, across the inner collector's resistance alone, as the head has it (5c4e9ab; 47 adds the base-collector voltages).
+*VBIC* (25 December 2026), beside the mends of `defaults` (`hrcf`, `gmin` from the deck, `tnom`). RCX, RBX, RE and RS of 0 are no resistance (they were a milliohm), and `gmin` counts once a device, whatever its area and `m`, across the inner collector's resistance alone, as the head has it (5c4e9ab; 47 adds the base-collector voltages). Its junctions went on as straight lines from 1 A, which ngspice's do not: 7% too little at 1.7 A of collector current. *Its heat* is below.
 *BSIM4, surveyed and not mended here* (`research/models/logs/cards-bsim4va.txt`): `vbx` of a card is never read, 0.29 of the current in weak inversion; without it and `dtemp` 76 of 1,908 cards are off, in six groups, most by the gate's tunnelling. Two of the 76, cards 47 and 314, were off with the drain below the source alone, by the ionised current that left the wrong end (above); they were read as a matter of the length and width versions, for the table named parameters and not biases. It names both now, and every bias stands both ways.
 `dtemp` is stored by ngspice and never used, in 47 and in its head (`b4par.c`); here it warms the transistor, for the manual says so of a MOS transistor (1.4: "will set the temperature of device M2 at a delta of 20 degrees above the overall
 temperature", though 1.3 leaves BSIM models out of its temperature support), and the reader says once a run that ngspice leaves it cold. *Its versions:* the equations are 4.8's for every `version` (NL10). On real cards that costs nothing at rest (SkyWater's 1.8 V pair at 4.5 and PTM's 45 nm pair at 4.7 within 7e-7) and
@@ -1993,6 +1991,22 @@ runs them whole. ngspice is not always right: 45.2 and 47 multiply a bipolar's b
 so bipolars with an area are judged by its head (5314f238).
 *A charge without a function.* Meyer's capacitances (MOS1, 2, 3, 6 and 9) are no slope of any charge, so the model has none to define: its charge is the sum along the path that ngspice adds up (M6), and its partials are the slopes of that sum from the last accepted point: `(C(v) + C)/2 + C'(v) (v - v0)/2`,
 which is `C` at the accepted point itself, the one an AC analysis stands at. ngspice stamps `C` alone everywhere; the difference is Newton's path, not the solution.
+
+*VBIC's heat* (25 December 2026). A VBIC transistor with `rth` over 0 heated itself whatever nodes it named: 27.6 mA where ngspice 47 has 18.7, at `rth=300`, 3 V and 0.85 V, complete and silent. ngspice ties a fifth node that is not named to ground (`inp2q.c`), and its manual heats
+one by naming it (7.3.5.2). So the reader leaves `rth` out and says why. It takes no fifth node, and refuses one as before: a Q's nodes are read in fours, and what follows them once for all that are alike, so that a named temperature is some twenty lines in the reader and not a few. At `rth` of 0 no node is left inside; it had 1 mK/W, which showed as an output conductance of 7.2e-9 S for 1.1e-10. *Both transistors of Infineon's file* in
+ngspice's examples (BFP780, BFQ790) give `rth` and name four nodes. The file is copyright without a licence and is not copied here; its head says that `rth` alone switches the heat, which holds in simulators that give an unnamed temperature a node of its own.
+*Who else heats itself,* an element with its usual nodes and the card asking for it, 47 beside this reader:
+
+| Model | ngspice 47 | Here |
+|---|---|---|
+| VBIC, 4 nodes, `rth` | cold | cold, and said |
+| VBIC, 5 nodes, `rth` | heats | refused |
+| HICUM/L2, 4 nodes, `flsh=1 rth` | heats: `hicum2setup.c` makes the node it finds at ground | heats |
+| diode, 2 nodes, `thermal` | cold; a third node heats it | `thermal` and the third node refused |
+| VDMOS, 3 nodes, `thermal` | an error, it wants 5 | refused |
+| BSIM3SOI, BSIMSOI, 4 nodes, `shmod=1 rth0` | heats, a node of its own | `shmod` refused by name; BSIMSOI is in no build |
+
+HICUM/L0 and MEXTRAM are no models of ngspice's Q elements.
 
 **M14. `bsim4va.va` refuses what Berkeley's C calls fatal, by the C's own tests, and four of its equations are the C's again.**
 M13's rule on one file, for SkyWater's 130 nm cards. *Refusal.* The file's ranges were tighter than BSIM4 (`binunit` 0 to 1 where it has 1 and 2, `ua`, `k3`, `lpeb` from 0 up) and refused every card of the kit. C has no ranges: `b4check.c` tests 58
@@ -2052,7 +2066,7 @@ SkyWater's now agree to 1e-8. Three of GlobalFoundries' stay 4e-4 to 7e-4 away i
 *Held* by `sky130_reversed`, `sky130_reversed_drawn`, `sky130_5v_reversed`, `gf180_3v_reversed`, `gf180_6v_reversed` and `bsim4_tunnel_reversed_bare` of `tests/fixtures/ngspice_defaults.zon`: n and p, four currents at rest and at 1 MHz driven at the gate and at the drain, their sum at
 rest nothing, each by the model and by the kernel that takes the card; SkyWater's plain and drawn ones have one. ngspice judges them by its 4.8 code, whatever version the kit's card asks for. GlobalFoundries' cards set `vtl`: the drain's conductance is held to
 1e-3 there, since ngspice's lies up to 8e-4 from the slope of its own current (5e-4 at 3 V with the body half a volt further down, where ours is that slope to eight digits).
-*Of our published comparisons* only decks with SkyWater's cards can have met it: they are being compared before and after. The bench's cards have no `alpha0`, so `sram_10k`, `logic_10k`, `layout_100k`, the layouts of `caravel_clocking`, `digital_pll` and RAM128 and the other 80 decks draw what they drew.
+*Of our published comparisons* only decks with SkyWater's cards can have met it. Five were run before and after (713c291a, 6479fbbe): `sky_1k`, `sky_10k`, `drawn_1k` and `drawn_10k` take the same steps and iterations (1,398, 349, 1,397 and 340) and their volts lie within 1.8e-10; `sky_pll_use` takes the same 1,017 steps, 3,625 iterations for 3,626, and lies up to 5 mV aside on an edge of 1e11 V/s, 50 fs, 0.2 mV in the mean square. The drawn ones were timed anew (DN4). The bench's cards have no `alpha0`, so `sram_10k`, `logic_10k`, `layout_100k`, the layouts of `caravel_clocking`, `digital_pll` and RAM128 and the other 80 decks draw what they drew.
 
 ## The model library (production models precompiled)
 
@@ -5689,7 +5703,7 @@ Its partials and line lie together, a record of six cache lines, and its block, 
 SkyWater's two shapes were cut on cards without squares. A layout gives every gate a fraction of a square at either end; no kernel took such a card, its two ends joined the three nodes of the body network in the matrix, and `logic_10k` took 8.2 s where the bare one takes 1.6. Four shapes with ends
 (`build/shapes.zig`), an n and a p in two tiers, take 635 of the kit's 924 cards as drawn, the same as bare. Closing needed one thing: behind a resistance the reference has no charge, VerA then writes no return of any charge to it, and `Shape.rowOf` took that for a shape it does not know; all of them
 add up to zero, so it is minus their sum all the same. The step control reads the source's charge, which ngspice does not test, by the same missing return: it is the one node the reference reaches (`returnNode`).
-*Measured* (`research/kernels/logs/sky130-drawn.txt`): a chain has ngspice 47's 232 points and 620 iterations and its volts within 1.8e-11, the rounding of a volt across ends of 7 S. Against ngspice 47 with KLU 4.0 times on 1,000 transistors and 19.7 on 10,000 on one core; on four, with its OpenMP, 4.9 and 37.5 (0.572 s for 21.4).
+*Measured* (`research/kernels/logs/sky130-drawn.txt`): a chain has ngspice 47's 232 points and 620 iterations and its volts within 1.8e-11, the rounding of a volt across ends of 7 S. Against ngspice 47 with KLU, at 6479fbbe on 25 December 2026: on one core 4.0 times on 1,000 transistors and 20.9 on 10,000 (1.15 s for 24.1; the second round 20.7); on four, with its OpenMP, 5.6 and 5.4 on 1,000 and 41.1 on 10,000 (0.528 s for 21.7, one round).
 *Which are closed* (`Layout.closeInner`): a batch of three or more, and in a run that replays also every smaller one whose model replays. A batch is the transistors of one card and one geometry. Four are closed side by side, so one or two pay for four.
 Eight transistors in batches of `b`, all closed against none (`research/kernels/border.py`, one core, median of 15 pairs, twice):
 

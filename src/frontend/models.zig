@@ -29,7 +29,11 @@ const device = @import("device");
 pub const Type = struct { letter: u8, polarity: f64 = 1, name: ?[]const u8 = null };
 
 /// A model and a parameter the engine's has and ngspice's does not read on a `.model`.
-pub const unread = [_][2][]const u8{ .{ "vbic13_4t", "rth" }, .{ "hfet1", "tnom" }, .{ "hfet2", "tnom" }, .{ "mesa", "tnom" }, .{ "bsim1", "temp" } };
+pub const unread = [_][3][]const u8{
+    .{ "hfet1", "tnom", "" }, .{ "hfet2", "tnom", "" }, .{ "mesa", "tnom", "" }, .{ "bsim1", "temp", "" },
+    // `inp2q.c` ties the fifth node to ground where a transistor names four.
+    .{ "vbic13_4t", "rth", " for a transistor of four nodes: ngspice heats one that names a fifth, its temperature, and none can here" },
+};
 
 /// What ngspice's BSIM3 of 3.1 (`b3v1.c`) does not know of a card and 3.2.4's does: it leaves them out with a warning.
 pub const since_3_2 = "acde alpha1 ijth lacde lalpha1 llc lmoin lnoff lvfb lvoffcv lwc lwlc moin noff pacde palpha1 pmoin pnoff pvfb pvoffcv " ++

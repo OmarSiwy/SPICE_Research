@@ -19,6 +19,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | measured: BSIM4's versions, one set of equations for all | on SkyWater's and PTM's cards nothing at rest, under 1e-3 at 1 MHz; on random cards at 4.5 157 of 400 over 1% | M13, NL10 |
 | fault: a VBIC transistor with four nodes heated itself | 27.6 mA for 18.7 at RTH of 300, complete and silent; ngspice heats one that names its temperature as a fifth node; both transistors of Infineon's file give RTH; branch `cards-bipolar` | M13, `tests/frontend/root.zig` |
 | fault: VBIC's resistances of 0 were a milliohm, its GMIN counted by area and copies | red and green in the fixture `vbic_bare`, `vbic_leakage`; branch `cards-bipolar` | M13, `models/vbic13_4t.va` |
+| fault: a VBIC's junctions were straight lines from 1 A on | 7% too little at 1.7 A of collector current, complete and silent; found where a random card's parasitic transistor opens; branch `cards-bipolar` | M13, `models/vbic13_4t.va` |
 | fault: at vds of exactly 0 rounding chose the slope of the saturation voltage | 2.7% of a conductance and of the wafer's capacitance in both SOI models, the whole of it in BSIM3; branches `cards-bipolar`, `bsim3-charges` | M13, `tests/models.zig` |
 | in: random cards that start from a kit's own | a third of its values moved by up to 30%, each with its length and width versions; a base moved alone left ngspice without an answer for half of them; branch `cards-bipolar` | [how to compare](../TESTING.md) |
 | measured: two finds read under the wrong name | BSIM4 cards 47 and 314 were off with the drain below the source alone and were filed as binning. The table names the corner of the grid now | M13 |
@@ -91,7 +92,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | What | Result | Where |
 |---|---|---|
 | in: HICUM/L2 from a deck, its fifth node tied as BSIM-CMG's | 4 more decks of the corpus; the gain of a stage as VACASK's with the same 3.2.0 source, within 1e-6 (ngspice 47 has 2.4.0) | M16 |
-| measured: 10,000 of SkyWater's transistors as drawn, against ngspice 47 with KLU, alone on the machine | four cores 0.572 s for 21.4 (its OpenMP), 37.5 times; one core 19.7; 1,000 of them 4.0 and 4.9 | `research/kernels/logs/sky130-drawn.txt` |
+| measured: 10,000 of SkyWater's transistors as drawn, against ngspice 47 with KLU, alone on the machine | again on 25 December at 6479fbbe, with the reversed channel mended: four cores 0.528 s for 21.7 (its OpenMP), 41.1 times; one core 1.15 s for 24.1, 20.9; 1,000 of them 5.6 and 4.0; the same iterations as before | `research/kernels/logs/sky130-drawn.txt` |
 | measured: `ibmpg6` at rest against the answer IBM published | 5.4e-6 V at most over 1,670,491 nodes | AS2 |
 | measured: ngspice 47 with KLU on IBM's transient grid, one core | not done after 3,600 s, 2.52 GB | `research/giants/logs/line.txt` |
 | measured: every category of circuit against ngspice 47, one core | with BSIM4 5.1 times in the median, none of 78 lost; without it 0.94, 31 of 56 lost; bipolars since then 1.20, 6 of 16 lost | [the table](../../research/coverage/table.tsv) |
