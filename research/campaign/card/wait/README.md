@@ -92,7 +92,7 @@ One miss and it is out.
 - Applications 1.030 of the base's where 1.02 was the line.
 - **Twice the inverses, which no line asked about, is the larger loss:** 8 to 11 solves of a run pass 25 applications and have the inverses made again, for 2 or 3 on the base, at some 0.6 s of the host an inverse. Why is not looked into; one pass of orthogonalisation on a basis in f32 is the first guess.
 - Every run took 1,015 steps and read 0xa5a5a5a5.
-- *Not judged:* the time saved and the same bytes twice. Those three runs ended without an answer, the repeat for want of memory on the card, and were not taken again. The small four were not run.
+- *Not judged:* the time saved and the same bytes twice. Those three runs were refused for want of memory, another program being on the card, and were not taken again. The small four were not run.
 - The clause of 1e-5 V could not have judged either: the base at 0.98e-3 stands 1.6e-5 V from itself at 1e-3.
 
 **The error of a count on this deck.** The base over three stops within 2%: 5,016 to 5,307 applications (5.8%), 527 to 542 rounds (2.8%), 8 or 9 inverses. So one run of `layout_rw` tells nothing under some 6% of applications.
