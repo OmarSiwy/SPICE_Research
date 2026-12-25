@@ -107,6 +107,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| found: coupled coils need nothing new in the core: each coil behind a wire that is its current, and beside it a source of `M / L` of the other's | ngspice's `K` on ngspice's own time points, within 4e-11 V of 0.7, `k` = 1 among them; 200 coils with 3,429 couplings 0.45 s for 0.33. Not a card of the reader yet | `research/frontend/coils-and-lines.md` |
+| out: the same through the inverse of the group's inductances | as exact, but `k` = 1 has none, and it fills up: 1.35 s for 0.22 at 100 coils | the same page |
 | in: a word too many behind every word of the guide's cards is named or refused | found two values cut short in silence, a second call wired to wrong nodes, a loop without an end and a crash, all in main until then | NL22 |
 | in: of several values on one `.param` card each ends at its first blank, as in ngspice, and what goes is named | `nfet_20v0_nvt` has the kit's threshold, 0.5160 V for 0.5118 | NL22, REQUESTS 76 |
 | in: the kits' transistors both ways, and what no bench of theirs asks: capacitances, leakage, saturation, heat, a corner | GlobalFoundries' 48 names have nothing of ours off, the worst capacitance by 1.4e-4 of the largest; SkyWater's 140 have none without its reason | NL21, `research/frontend/beyond.py` |
