@@ -185,7 +185,7 @@ test "a ring finds its own period, in time and by harmonics" {
     const by_harmonics = (try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ ring, ".hb v(a) ", guess, " 24\n" }))).results[0];
     try testing.expectApproxEqRel(1 / period, (try at(by_harmonics, "frequency", 1)).re, 5e-5);
     const said = (try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ ring, ".hb v(a) ", guess, " 24\n.save v(a)\n" }))).results[1];
-    try testing.expectEqualStrings("Oscillation", said.plotname);
+    try testing.expectEqualStrings("Oscillation Frequency", said.plotname);
     try testing.expectApproxEqRel(period, (try at(said, "period", 0)).re, 5e-5);
     try testing.expectApproxEqRel(1 / period, (try at(said, "frequency", 0)).re, 5e-5);
 }

@@ -114,6 +114,6 @@ Read and ignored: `.end .title .print .plot .probe .graph .width .protect .unpro
 | `s_2_1`, `y_2_1`, `z_2_1`; `v(v1#res)` | `.sp`: into port 2 from port 1; the source behind a port's impedance |
 | `harmonic`, `frequency`, `magnitude`, `phase_deg`, `normalized_magnitude`, `normalized_phase_deg` | `.four` |
 | `v(out)_h0`, `v(out)_h1`, `v(out)_h-1` | `.pac`, `.hbac`: at the signal's frequency, one tone above, one below |
-| `frequency`, `period` of `Oscillation` | an oscillator's `.pss` or `.hb` |
+| `frequency`, `period` of `Oscillation Frequency` | an oscillator's `.pss` or `.hb` |
 | `onoise` | `.trannoise`, in volts |
 | `fundamental`, `thd_percent`, `snr_db`, `sndr_db`, `enob_bits`, `sfdr_db` | `.fft` |

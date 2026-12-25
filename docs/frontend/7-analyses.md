@@ -238,7 +238,7 @@ x3 c a vdd inv
 ```
 
 ```text
-Oscillation: 1 point
+Oscillation Frequency: 1 point
   frequency                3.273285e8
   period                   3.055035e-9
 ```

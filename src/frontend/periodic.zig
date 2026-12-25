@@ -188,7 +188,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
 pub fn oscillation(arena: Allocator, orbit: Result) Allocator.Error!Result {
     assert(orbit.npoints > 0);
     const period = orbit.data[(orbit.npoints - 1) * orbit.varnames.len];
-    return .{ .plotname = "Oscillation", .varnames = try arena.dupe([]const u8, &.{ "frequency", "period" }), .is_complex = false, .npoints = 1, .data = try arena.dupe(f64, &.{ 1 / period, period }) };
+    return .{ .plotname = "Oscillation Frequency", .varnames = try arena.dupe([]const u8, &.{ "frequency", "period" }), .is_complex = false, .npoints = 1, .data = try arena.dupe(f64, &.{ 1 / period, period }) };
 }
 
 /// Finds where the oscillators among the periods of `asked` start: each is
