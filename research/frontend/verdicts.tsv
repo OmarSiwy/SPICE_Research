@@ -260,21 +260,21 @@ refused	envelope/rc_startup_0p001.sp	'.envelope' is no card this reader knows
 refused	envelope/rc_startup_1e-05.sp	'.envelope' is no card this reader knows
 refused	envelope/sine.sp	'.envelope' is no card this reader knows
 refused	envelope/zero.sp	'.envelope' is no card this reader knows
-refused	four/dc_only.sp	'.four' is no card this reader knows
-refused	four/deck_tran_window.sp	'.four' is no card this reader knows
-refused	four/differential_output.sp	'.four' is no card this reader knows
-refused	four/harmonic_count_1.sp	'.four' is no card this reader knows
-refused	four/harmonic_count_16.sp	'.four' is no card this reader knows
-refused	four/harmonic_count_3.sp	'.four' is no card this reader knows
-refused	four/multi_output.sp	'.four' is no card this reader knows
-refused	four/offset.sp	'.four' is no card this reader knows
-refused	four/phase_0.sp	'.four' is no card this reader knows
-refused	four/phase_180.sp	'.four' is no card this reader knows
-refused	four/phase_30.sp	'.four' is no card this reader knows
-refused	four/phase_90.sp	'.four' is no card this reader knows
-refused	four/polynomial_2.sp	'.four' is no card this reader knows
-refused	four/polynomial_3.sp	'.four' is no card this reader knows
-refused	four/sine.sp	'.four' is no card this reader knows
+pass	four/dc_only.sp	
+pass	four/deck_tran_window.sp	
+pass	four/differential_output.sp	
+pass	four/harmonic_count_1.sp	
+pass	four/harmonic_count_16.sp	
+pass	four/harmonic_count_3.sp	
+pass	four/multi_output.sp	
+pass	four/offset.sp	
+pass	four/phase_0.sp	
+pass	four/phase_180.sp	
+pass	four/phase_30.sp	
+pass	four/phase_90.sp	
+refused	four/polynomial_2.sp	the engine has no 'B' element
+refused	four/polynomial_3.sp	the engine has no 'B' element
+pass	four/sine.sp	
 refused	hb/current_driven_rc.sp	'.hb' is no card this reader knows
 refused	hb/dc_offset.sp	'.hb' is no card this reader knows
 refused	hb/diode_clipper.sp	'.hb' is no card this reader knows
@@ -367,14 +367,14 @@ refused	hspice/dc_poi_grid.sp	no parameter is called 'poi'
 refused	hspice/dc_poi_grid_ngspice.sp	no parameter is called 'poi'
 refused	hspice/dc_start_stop.sp	no parameter is called 'start'
 refused	hspice/dcvolt_uic.sp	this card is 'v(node)=value ...'
-refused	hspice/fft_hann.sp	'.fft' is no card this reader knows
-refused	hspice/fft_hann_ngspice.sp	'.fft' is no card this reader knows
-refused	hspice/fft_kaiser.sp	'.fft' is no card this reader knows
-refused	hspice/fft_kaiser_ngspice.sp	'.fft' is no card this reader knows
-refused	hspice/fft_meas.sp	'.fft' is no card this reader knows
-refused	hspice/fft_meas_ngspice.sp	'.fft' is no card this reader knows
-refused	hspice/fft_rect.sp	'.fft' is no card this reader knows
-refused	hspice/fft_rect_ngspice.sp	'.fft' is no card this reader knows
+pass	hspice/fft_hann.sp	
+pass	hspice/fft_hann_ngspice.sp	
+pass	hspice/fft_kaiser.sp	
+pass	hspice/fft_kaiser_ngspice.sp	
+refused	hspice/fft_meas.sp	a measurement is over 'tran', 'ac' or 'dc'
+refused	hspice/fft_meas_ngspice.sp	a measurement is over 'tran', 'ac' or 'dc'
+pass	hspice/fft_rect.sp	
+pass	hspice/fft_rect_ngspice.sp	
 pass	hspice/gmindc.sp	
 refused	hspice/gshunt.sp	no method is called 'bdf'
 pass	hspice/gshunt_ngspice.sp	
@@ -593,7 +593,7 @@ refused	noise/noise_va_vbranch.sp	'.hdl' is no card this reader knows
 pass	noise/rc_1e-06.sp	
 pass	noise/rc_1e-09.sp	
 wrong	noise/single_frequency.sp	no plot 'Integrated Noise'
-refused	noise/source_portnum_z0.sp	a source with an impedance of its own is not built
+pass	noise/source_portnum_z0.sp	
 refused	noise/unequal_temp_0.sp	noise at 0 degrees is not built, only at 27
 refused	noise/unequal_temp_125.sp	noise at 125 degrees is not built, only at 27
 pass	noise/unequal_temp_27.sp	
@@ -668,7 +668,7 @@ refused	op/resistor_negative_ngspice.sp	-2e3 ohms: the engine takes a positive r
 pass	op/save_forms.sp	
 pass	op/series_sources.sp	
 pass	op/sky130_opvars.sp	
-refused	op/source_portnum_z0.sp	a source with an impedance of its own is not built
+pass	op/source_portnum_z0.sp	
 pass	op/switch_s_none.sp	
 pass	op/switch_s_off.sp	
 pass	op/switch_s_on.sp	
@@ -838,32 +838,32 @@ pass	sens/divider.sp
 pass	sens/high_impedance.sp	
 pass	sens/low_impedance.sp	
 pass	sens/negative_bias.sp	
-refused	sp/balanced_mixed_mode.sp	'.sp' is no card this reader knows
-refused	sp/bench_sp_lc_lowpass.sp	'.sp' is no card this reader knows
-refused	sp/bench_sp_rc_twoport.sp	'.sp' is no card this reader knows
-refused	sp/capacitor.sp	'.sp' is no card this reader knows
-refused	sp/inductor.sp	'.sp' is no card this reader knows
-refused	sp/linear_grid_1.sp	'.sp' is no card this reader knows
-refused	sp/linear_grid_17.sp	'.sp' is no card this reader knows
-refused	sp/linear_grid_3.sp	'.sp' is no card this reader knows
-refused	sp/linear_grid_8.sp	'.sp' is no card this reader knows
-refused	sp/matched_pi_attenuator.sp	'.sp' is no card this reader knows
-refused	sp/one_port_0p001.sp	'.sp' is no card this reader knows
-refused	sp/one_port_100.sp	'.sp' is no card this reader knows
-refused	sp/one_port_1e+09.sp	'.sp' is no card this reader knows
-refused	sp/one_port_25.sp	'.sp' is no card this reader knows
-refused	sp/one_port_50.sp	'.sp' is no card this reader knows
-refused	sp/one_port_75.sp	'.sp' is no card this reader knows
-refused	sp/parallel_rc.sp	'.sp' is no card this reader knows
-refused	sp/pi_donoise.sp	'.sp' is no card this reader knows
-refused	sp/series_0p001_z_50_50.sp	'.sp' is no card this reader knows
-refused	sp/series_1000_z_50_50.sp	'.sp' is no card this reader knows
-refused	sp/series_100_z_50_50.sp	'.sp' is no card this reader knows
-refused	sp/series_25_z_25_100.sp	'.sp' is no card this reader knows
-refused	sp/series_50_z_50_50.sp	'.sp' is no card this reader knows
-refused	sp/star3_donoise.sp	'.sp' is no card this reader knows
-refused	sp/two_port_columns.sp	'.sp' is no card this reader knows
-refused	sp/two_port_yz.sp	'.sp' is no card this reader knows
+refused	sp/balanced_mixed_mode.sp	port 1 is there twice
+pass	sp/bench_sp_lc_lowpass.sp	
+pass	sp/bench_sp_rc_twoport.sp	
+pass	sp/capacitor.sp	
+pass	sp/inductor.sp	
+pass	sp/linear_grid_1.sp	
+pass	sp/linear_grid_17.sp	
+pass	sp/linear_grid_3.sp	
+pass	sp/linear_grid_8.sp	
+pass	sp/matched_pi_attenuator.sp	
+pass	sp/one_port_0p001.sp	
+pass	sp/one_port_100.sp	
+pass	sp/one_port_1e+09.sp	
+pass	sp/one_port_25.sp	
+pass	sp/one_port_50.sp	
+pass	sp/one_port_75.sp	
+pass	sp/parallel_rc.sp	
+refused	sp/pi_donoise.sp	the noise of ports is not built
+pass	sp/series_0p001_z_50_50.sp	
+pass	sp/series_1000_z_50_50.sp	
+pass	sp/series_100_z_50_50.sp	
+pass	sp/series_25_z_25_100.sp	
+pass	sp/series_50_z_50_50.sp	
+refused	sp/star3_donoise.sp	the noise of ports is not built
+refused	sp/two_port_columns.sp	the noise of ports is not built
+pass	sp/two_port_yz.sp	
 refused	stb/lstb_diff_comm.sp	'.lstb' is no card this reader knows
 refused	stb/lstb_loaded_break.sp	'.lstb' is no card this reader knows
 refused	stb/lstb_localgnd.sp	'.lstb' is no card this reader knows

@@ -129,10 +129,12 @@ fn answer(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, argument
         const circuit = &job.built.circuit;
         var elements: usize = circuit.resistors.siemens.len + circuit.voltage_sources.volts.len + circuit.grounded_capacitors.farads.len + circuit.coupling_capacitors.farads.len;
         for (circuit.batches) |batch| elements += batch.instance_count;
-        // The reader's own nodes and sources, behind a current source or where a current is followed, are not the deck's.
+        // The reader's own nodes and elements, behind a current source or a port or where a current is followed, are not the deck's.
         var nodes: usize = 0;
         for (0..circuit.nodeCount()) |node| nodes += @intFromBool(circuit.nodeName(.from(node))[0] != frontend.hidden);
         for (job.built.names.sources) |source| elements -= @intFromBool(source.drives);
+        nodes -= job.built.ports.len;
+        elements -= job.built.ports.len;
         try writer.print("{s}\n{d} node{s}, {d} element{s}, {d} run{s}\n", .{ deck.title(), nodes, plural(nodes), elements, plural(elements), passes.len, plural(passes.len) });
         if (arguments.checks) return 0;
         if (arguments.threads == null and job.session.queries.len != 0) {
@@ -156,6 +158,15 @@ fn answer(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, argument
         try writer.print("\n{s}: ", .{result.plotname});
         if (ended != .complete) try writer.print("NOT COMPLETE ({t}), ", .{ended});
         try writer.print("{d} point{s}\n", .{ result.npoints, plural(result.npoints) });
+        // A table of harmonics is read as it is, as ngspice prints it.
+        if (std.mem.startsWith(u8, result.plotname, "Fourier Analysis")) {
+            for (result.varnames) |name| try writer.print("  {s:<21}", .{name});
+            for (result.data, 0..) |value, at| {
+                if (at % result.varnames.len == 0) try writer.writeByte('\n');
+                try writer.print("  {e:<21.6}", .{value});
+            }
+            try writer.writeByte('\n');
+        }
         if (result.npoints != 1 or result.varnames.len > printed_max) continue;
         for (result.varnames, 0..) |name, at| {
             if (result.is_complex) {
