@@ -96,18 +96,19 @@ pub const Taken = struct {
         if (branches.items.len == 0) return .nothing;
         var thirds: std.ArrayList(Third) = .empty;
         defer thirds.deinit(gpa);
-        for (0..n) |column| for (matrix.column_starts[column]..matrix.column_starts[column + 1]) |slot| {
+        // First what each current reads, which tells its ends: they are held by it too. Then what it enters.
+        for ([_]bool{ true, false }) |reads| for (0..n) |column| for (matrix.column_starts[column]..matrix.column_starts[column + 1]) |slot| {
             const row = matrix.row_of[slot].index();
-            const reads = branch_of[row] != none;
-            if (!reads and branch_of[column] == none) continue;
-            const branch = &branches.items[if (reads) branch_of[row] else branch_of[column]];
+            const own = if (reads) row else column;
+            if (branch_of[own] == none) continue;
+            const branch = &branches.items[branch_of[own]];
             if (row == column) {
                 branch.diagonal = @intCast(slot);
                 continue;
             }
             const other: u32 = @intCast(if (reads) column else row);
-            // An end is held by the current and holds it.
-            if (branch_of[other] == none and std.mem.findScalar(UnknownId, matrix.row_of[matrix.column_starts[row]..matrix.column_starts[row + 1]], .from(column)) == null) {
+            const held = if (reads) std.mem.findScalar(UnknownId, matrix.row_of[matrix.column_starts[own]..matrix.column_starts[own + 1]], .from(other)) else std.mem.findScalar(u32, &branch.nodes, other);
+            if (branch_of[other] == none and held == null) {
                 try thirds.append(gpa, .{ .node = other, .slot = @intCast(slot), .reads = reads, .next = branch.third });
                 branch.third = @intCast(thirds.items.len - 1);
                 continue;
@@ -568,7 +569,7 @@ fn hang(gpa: Allocator, sources: []Source, thirds: []const Third, unknown_count:
     defer gpa.free(words);
     const first_at = words[0..unknown_count];
     const next_at = words[unknown_count..];
-    @memset(first_at, none);
+    @memset(words, none);
     for (sources, 0..) |*source, k| for (source.branch.nodes, 0..) |node, end| if (node != none) {
         next_at[2 * k + end] = first_at[node];
         first_at[node] = @intCast(2 * k + end);
@@ -584,57 +585,53 @@ fn hang(gpa: Allocator, sources: []Source, thirds: []const Third, unknown_count:
     // Every held end first, then a tree for each node that stays: whatever hangs on what was placed is placed next.
     for (0..2 * sources.len + thirds.len) |root| {
         const on_held = root < sources.len;
-        const stays = if (on_held or root >= sources.len + thirds.len) none else thirds[root - sources.len].node;
-        const k = if (stays == none) root % (sources.len + thirds.len) else first_at[stays] / 2;
-        if (k >= sources.len or placed[k] or (sources[k].branch.nodes[1] == none) != on_held) continue;
-        if (!on_held) known[if (stays == none) sources[k].branch.nodes[0] else stays] = true;
-        var looked = hung.items.len;
-        if (hangOne(sources, k, placed, known, &hung)) |loop| return loop;
-        while (looked < hung.items.len) : (looked += 1) {
-            for (hung.items[looked].branch.nodes) |node| {
-                if (node == none) continue;
-                var link = first_at[node];
-                while (link != none) : (link = next_at[link]) {
-                    if (!placed[link / 2]) if (hangOne(sources, link / 2, placed, known, &hung)) |loop| return loop;
-                }
+        var link: u32 = @intCast(if (on_held) 2 * root + 1 else if (root < sources.len + thirds.len) first_at[thirds[root - sources.len].node] else 2 * (root - sources.len - thirds.len));
+        if (link == none or placed[link / 2] or on_held and sources[root].branch.nodes[1] != none) continue;
+        if (!on_held) known[sources[link / 2].branch.nodes[link % 2]] = true;
+        var end = 2 * hung.items.len;
+        while (true) : (end += 1) {
+            while (link != none) : (link = next_at[link]) {
+                if (placed[link / 2]) continue;
+                const source = &sources[link / 2];
+                source.gone = @intCast(1 - link % 2);
+                if (known[source.node()]) return source.branch.number;
+                known[source.node()] = true;
+                placed[link / 2] = true;
+                hung.appendAssumeCapacity(source.*);
+            }
+            if (end == 2 * hung.items.len) break;
+            const node = hung.items[end / 2].branch.nodes[end % 2];
+            link = if (node == none) none else first_at[node];
+        }
+    }
+    // Each after the takers of what it hangs on, reads or feeds: these first, and back to the one that waits. One that waits already closes a loop.
+    const taker_of = first_at;
+    const back = next_at[0..sources.len];
+    @memset(words, none);
+    for (hung.items, 0..) |*source, k| taker_of[source.node()] = @intCast(k);
+    var count: usize = 0;
+    for (0..sources.len) |root| {
+        var k: u32 = @intCast(root);
+        back[k] = k;
+        while (taker_of[hung.items[k].node()] != none) {
+            const source = &hung.items[k];
+            const partner = source.branch.nodes[1 - source.gone];
+            var waits = if (partner == none) none else taker_of[partner];
+            var at = source.branch.third;
+            while (waits == none and at != none) : (at = thirds[at].next) waits = taker_of[thirds[at].node];
+            if (waits == none) {
+                taker_of[source.node()] = none;
+                sources[count] = source.*;
+                count += 1;
+                k = back[k];
+            } else {
+                if (back[waits] != none) return source.branch.number;
+                back[waits] = k;
+                k = waits;
             }
         }
     }
-    // A node is open until its taker has its place; a turn more for each source that waits for a later one.
-    const open = known;
-    @memset(open, false);
-    for (hung.items) |*source| open[source.node()] = true;
-    @memset(placed, false);
-    var count: usize = 0;
-    while (count < sources.len) {
-        const before = count;
-        next: for (hung.items, placed) |source, *has_place| {
-            const partner = source.branch.nodes[1 - source.gone];
-            if (has_place.* or partner != none and open[partner]) continue;
-            var at = source.branch.third;
-            while (at != none) : (at = thirds[at].next) if (open[thirds[at].node]) continue :next;
-            has_place.* = true;
-            open[source.node()] = false;
-            sources[count] = source;
-            count += 1;
-        }
-        if (count == before) return hung.items[std.mem.findScalar(bool, placed, false).?].branch.number;
-    }
-    return null;
-}
-
-/// Hangs source `k` on its known end: its other node goes, and is known. Returns its current's number where both are.
-fn hangOne(sources: []Source, k: usize, placed: []bool, known: []bool, hung: *std.ArrayList(Source)) ?u32 {
-    const nodes = sources[k].branch.nodes;
-    const first = known[nodes[0]];
-    const second = nodes[1] == none or known[nodes[1]];
-    if (first and second) return sources[k].branch.number;
-    assert(first or second);
-    placed[k] = true;
-    var source = sources[k];
-    source.gone = @intFromBool(first);
-    known[source.node()] = true;
-    hung.appendAssumeCapacity(source);
+    assert(count == sources.len);
     return null;
 }
 
