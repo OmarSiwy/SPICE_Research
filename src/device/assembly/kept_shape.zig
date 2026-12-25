@@ -48,14 +48,14 @@ pub const Shape = struct {
 
     /// The shape of `batch`, or null: a hand-written model, no kernel of four terminals
     /// one of which is its reference, more inner nodes, a current among its unknowns, a memory from step to step. And a
-    /// lone instance with inner nodes: four are closed side by side, and one that pays for four takes 1.08 to 1.12 of the
-    /// time of leaving its nodes in the matrix, where two take 0.99 and four 0.87 (Zen 2, circuits of 1 to 6 transistors).
+    /// batch of one instance with inner nodes whose model never replays (DECISIONS DN4): four are closed side by side,
+    /// and one that pays for four takes 1.08 to 1.12 of the time of leaving its nodes in the matrix.
     pub fn of(batch: Batch) ?Shape {
         const kind = device.kindOf(batch);
         if (batch.plane != .iteration or device.handWrittenOf(kind) != null) return null;
         const record = device.layoutOf(kind);
         const n = record.unknown_count;
-        if (record.state_count != 0 or record.flows != 0 or record.terminal_count != rows or n < rows or n > rows + nodes_max or (n > rows and batch.instance_count < 2) or record.reference >= rows or record.floating != (@as(u64, 1) << @intCast(n)) - 1) return null;
+        if (record.state_count != 0 or record.flows != 0 or record.terminal_count != rows or n < rows or n > rows + nodes_max or record.reference >= rows or record.floating != (@as(u64, 1) << @intCast(n)) - 1) return null;
         for (batch.merges, 0..) |root, unknown| if (root != unknown) return null;
         var shape: Shape = .{ .unknown = @splat(absent), .node_count = @intCast(n - rows), .current = @splat(absent), .charge = @splat(absent), .conductance = @splat(@splat(absent)), .capacitance = @splat(@splat(absent)) };
         shape.unknown[directions] = record.reference;
@@ -80,6 +80,7 @@ pub const Shape = struct {
             if (n == rows and (output.plane == .g or output.plane == .c) and staged.placesOf(record, output, &buffer).len != 4) return null;
             place.* = @intCast(at);
         }
+        if (shape.node_count > 0 and batch.instance_count == 1 and !shape.judged(batch)) return null;
         return shape;
     }
 
