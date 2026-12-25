@@ -7,6 +7,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in, its line missed: the current of a source between two nodes paired with its node in the pivot sequence | an ammeter in every drain, over the deck without: 2.27 to 1.14 beside a controlled source, 1.18 to 1.17 and 1.09 to 1.08 without one, where 1.05 was asked; ngspice 47 pays 1.18 and the same 5.6% of iterations | SO13, lin-paired-sources |
+| out: the same sources out of the matrix as in a linear circuit | 1.16 on the plain deck, 2.26 beside a controlled source | SO13, lin-sources-out-of-transistors |
 | in: the planner's choice of a card is gone with what no simulation reaches; a card runs where a plan names it, or is refused | FC6 (a card nobody measured is never picked) has nothing left to say, a calibration names the processor and its cores alone (FC8); 741 lines fewer in `src/` | G9, TW12 |
 | in: `ab.py` runs A's own copy in the same turns and says when it is not within 0.005 of A | two ALONE runs of 1.044 and 1.042 on `drawn_10k` with the same instructions, then 0.991, 1.011 and 1.0045 with the copy at 0.997, 0.990 and 0.986 | lesson 38, `research/audit/ab.py` |
 | fault: eleven causes more in our BSIM4, by random cards and by every assignment of `b4temp.c` and `b4ld.c` beside the file's | 0.2% to 90% of a current on a card that meets one, 5e-6 after; no card of either kit and no deck does; a memory of GlobalFoundries has 554 transistors of 6,349 whose drain did not conduct forward, their charge right | M14, `research/models/assignments.py` |

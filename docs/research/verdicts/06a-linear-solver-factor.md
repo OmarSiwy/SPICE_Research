@@ -165,6 +165,22 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **What would improve or reopen it.** A length of step that lasts repays a factor of its own after some 25 solves; the shelf does not count that yet.
 - **Evidence.** [DECISIONS SO12](../../DECISIONS.md), [log](../../../research/giants/logs/linear.txt). Code: `src/core/circuit.zig` (`isLinear`), `src/plan/holding.zig`; `tests/transient.zig`.
 
+### lin-paired-sources The current of a source eliminated beside its node, planned beforehand: TAKEN
+
+- **What it is.** The two pivots of a source between nodes, its node with its row and its current with the node's, stand behind each other in the planned order, and the order is made on the symmetric pattern.
+- **Reasoning.** The matching has to give the current some row, and any it gives spoils the symmetry an ordering counts on. Bunch and Kaufman find such pairs while they factor; here the pattern says where they are.
+- **What it gave.** Beside a controlled source, where neither the held factor nor AS2 can act, 2.27 to 1.14 of the time without ammeters; with the exact factor pinned 2.27, 1.76 and 2.26 to 1.15, 1.21 and 1.15.
+- **The line, missed.** 1.05 on three decks. What is left is 5.7% more iterations, which ngspice takes too, and an assembly of three unknowns a drain for one.
+- **What would improve or reopen it.** The two nodes one from the assembly on, the current read from the residual of the one that is gone. It would no longer be tested, which is a care ngspice takes.
+- **Evidence.** [DECISIONS SO13](../../DECISIONS.md), [log](../../../research/kernels/logs/ammeters.txt). Code: `sparse_lu/pairs.zig` and its test.
+
+### lin-sources-out-of-transistors Sources between nodes out of the matrix beside transistors too: DISCARDED
+
+- **What it is.** [lin-tied-sources](#lin-tied-sources-sources-between-two-nodes-out-of-a-linear-circuits-exact-factor-taken) without its condition that the circuit be linear; one condition less in `topology.zig`.
+- **Reasoning.** It was the first thing to try, for it is already there. It acts only where every ideal source can leave the matrix, so one coil or controlled source switches it off, and 2.26 stays 2.26.
+- **What it gave.** 1.162 on the plain deck, where pairing gives 1.167: no difference to pay a second way for.
+- **Evidence.** [DECISIONS SO13](../../DECISIONS.md), [log](../../../research/kernels/logs/ammeters.txt); branch `taken-out`, 66835642.
+
 ### dev-timer-state The timers of a source's waveform are no state: TAKEN
 
 - **What it is.** A production model's committed state without the next firing, start and period of its timers.

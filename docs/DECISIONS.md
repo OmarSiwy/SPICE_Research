@@ -4221,6 +4221,26 @@ factors. So `plan/holding.zig` prices the exact way as a solve a step and a fact
 *Measured* (`research/giants/logs/linear.txt`): on the 23 runs with such a model that answer, the error against the careful run is the same to three digits, `active_filter` takes 14 factors for 4,026 and 0.43 of the time, `rlc` 0.72, `opamp_macromodel` 0.88; decks with a device beside keep their bytes
 or, where a coil or source stands in the matrix by itself, move in the last digits. *Alternative:* a circuit without any batch, SC16's rule, which one coil broke.
 
+**SO13. The current of a source between two nodes is eliminated beside one of them, planned beforehand.** (25 December 2026)
+An ammeter is a source of 0 V in the drain of a transistor. Its current has no diagonal, the matching gives it a row of its node's, and the order saw a pattern that is not
+symmetric: pivots left the plan at step after step, and the sequence they settled on filled five times over. Now the ordering sees the symmetric pattern, the node's row its own again, and the
+pair is put into the order behind it (`sparse_lu/pairs.zig`): the node with the source's row, then the current with the node's, both pivots 1. Which of the two nodes goes first decides
+whether `pivrel` keeps the plan; sources that share nodes are a tree and each node but the last leaves with one.
+*Measured*, one core, alone, 15 turns, each deck beside itself without ammeters, which run against itself reads 1.000 to 1.003 (`research/kernels/logs/ammeters.txt`): 1,000 transistors of logic, an ammeter in the drain of every p.
+
+| | before | paired | the source taken out |
+|---|---|---|---|
+| as the planner has it | 1.178 | 1.167 | 1.162 |
+| with a coil in the supply | 1.086 | 1.081 | 1.083 |
+| with one controlled source | 2.268 | 1.143 | 2.260 |
+| the same three, exact factor pinned | 2.27, 1.76, 2.26 | 1.15, 1.21, 1.15 | 1.17, 1.75, 2.26 |
+
+*The line was 1.05 on all three, and it is missed by both forms.* What is left is not the factor. The run takes 5.7% more iterations, 1,246 for 1,179, for the current of an ammeter is held to `reltol` as
+every branch's is; ngspice 47 takes 1,245 for 1,179 on the same circuit, and 1.18 of its time. The assembly is 12 ms and 27 with them: three unknowns a drain where there was one.
+*Not taken:* the sources out of the exact factor's matrix as in a linear circuit (AS2 without its condition). It gives what pairing gives where the planner holds the factor, and nothing where a coil or a controlled source is about.
+*To close the gap* the two nodes would have to be one from the assembly on, the current read from the residual of the one that is gone, and no longer tested. While it is tested as ngspice tests it, the iterations alone are 1.057.
+*Every other deck* keeps its bytes: 86 of the 87 decks both programs can run, the one that moves has the ammeters.
+
 ## Step control on the devices' charges (plan step 0)
 
 **SC1. The step is bounded on each device's own charges, as ngspice bounds it, not on each row's sum.**
