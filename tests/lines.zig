@@ -5,6 +5,7 @@ const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const device = @import("device");
 const exec = @import("exec");
 const plan = @import("plan");
 const probe = @import("probe");
@@ -71,6 +72,36 @@ test "at rest a line is a wire, and at a frequency the two-port of its delay" {
         const far = turned.mul(.init(10.0 / 9.0, 0)).div(below);
         for ([4]f64{ near.re, near.im, far.re, far.im }, row[4..8]) |want, got| try testing.expectApproxEqAbs(want, got, 1e-9);
     }
+}
+
+test "a line that starts charged gives half its volts for twice its delay" {
+    // Oracle: by hand, the pulse-forming line: charged to 1 V, 50 ohms at one end and nothing at the other, it divides with its own
+    // 50 ohms until the edge has gone to the open end and back, and is empty then.
+    const gpa = testing.allocator;
+    var circuit = built: {
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 2, .resistors = 1, .batches = 1 });
+        errdefer b.deinit();
+        const near = b.node("a");
+        const lines = try device.card(&b, .line, .{}, 1);
+        lines.instance(&b, .{ near, core.circuit.ground, b.node("b"), core.circuit.ground }, .{ .ohms = 50, .seconds = 1e-9, .volts_1 = 1, .volts_2 = 1 });
+        b.resistor(near, core.circuit.ground, 50);
+        break :built try b.finish();
+    };
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const start: [4]f64 = @splat(0);
+    const result = (try solve(arena.allocator(), &circuit, "tran", .{ .op = &.{.{}}, .tran = &.{.{ .end = 5e-9, .print_step = 1e-10, .start = .{ .initial = &start } }} })).results[0];
+    const width = result.varnames.len;
+    var seen: [2]usize = .{ 0, 0 };
+    for (1..result.npoints) |point| {
+        const time = result.data[point * width];
+        // The jump at the start is as long as the first step, and the parabola over it swings for two more, in ngspice to the same digits.
+        if (@abs(time - 2e-9) < 2e-12) continue;
+        seen[@intFromBool(time > 2e-9)] += 1;
+        try testing.expectApproxEqAbs(@as(f64, if (time < 2e-9) 0.5 else 0), result.data[point * width + 1], 1e-9);
+    }
+    try testing.expect(seen[0] > 5 and seen[1] > 5);
 }
 
 test "what has no way to say a delay refuses a line and names its batch" {

@@ -9,6 +9,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: a line without loss (`T`) in the core | ngspice 47's points to the last bit matched, open and shorted; the staircase and the two-port by hand; beside ten thousand transistors 1.26 times the instructions, the held factor stays | T17, `research/lines/README.md` |
+| open: the parabola over a corner of a line's wave | exact where a step lands on what was stored; after a jump it swings by an eighth of it for two steps, in ngspice too; three points on one side of the corner would not | T17 |
 | measured: the gmin rung creeps where every solve is called slow | the test's `itl2=2` makes each converged solve one of over three quarters of it, so the step's factor falls to its least, 1.00005, and 460,000 solves lead to the bottom; ngspice's own rule (`cktop.c`), and with its `itl2=50` it takes 38 iterations a solve to get there; the only bound is the assertion on the whole climb | `tests/late_rungs.zig`, C2 |
 | decided: a line without loss takes a corner at 0.9 of its slope where the card says nothing | ngspice's 1 steps over an edge out of rest and is 0.77 V of 1.67 off the staircase by hand; the reader says so once, and what a card says stands, 1 included | T17 |
 | out: the held climb at once where stray nodes make the matrix singular | `digital_pll` arrives in 73 iterations, but `caravel_clocking` in another state, 84 nodes over 0.6 V away and no cell undecided, so nothing would tell a user; instead no rung is climbed that cannot succeed: `dac` 0.52 of the time, `smult20` 0.57, `digital_pll` 0.74, the same bits on 120 points; 0.4 s was asked of `digital_pll` and missed at 1.90; branch `stray-first` | C17 there |
