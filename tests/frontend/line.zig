@@ -125,3 +125,40 @@ test "a line starts from what its card says under uic, and an analysis without a
     try testing.expectEqual(1, notes.rows.items.len);
     try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "lines: t7") != null);
 }
+
+test "every analysis the guide names has the line, and the others name it" {
+    // Oracle: by hand. 1 V over 50 and 100 ohms: a gain of 2/3, an output resistance of 100 / 3, a slope by r2 of
+    // 50 / 150^2; the noise of both resistors at the far end where the line is half a wave, as if it were not there: 4 k T 100 / 3;
+    // a matched line of 50 ohms sends all on and nothing back, turned by its angle.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    errdefer for (notes.rows.items) |note| std.debug.print("{d}: {s}\n", .{ note.line, note.text });
+    const deck = "all\nv1 s 0 1 ac 1\nr1 s a 50\nt1 a 0 b 0 z0=75 td=1n rel=0.9\nr2 b 0 100\n";
+    const told = try answer(arena.allocator(), &notes, deck ++ ".dc v1 0 3 3\n.tf v(b) v1\n.sens v(b)\n.noise v(b) v1 lin 1 500meg 500meg\n");
+    for (told.statuses) |status| try testing.expect(status == .complete);
+    const swept = told.results[0];
+    try testing.expectApproxEqRel(2, swept.data[swept.varnames.len + try columnOf(swept, "v(b)")], 1e-9);
+    const gain = told.results[1];
+    try testing.expectApproxEqRel(2.0 / 3.0, gain.data[try columnOf(gain, "transfer_function")], 1e-9);
+    const slope = told.results[2];
+    try testing.expectApproxEqRel(50.0 / (150.0 * 150.0), slope.data[try columnOf(slope, "r2")], 1e-6);
+    const noise = told.results[3];
+    try testing.expectApproxEqRel(@sqrt(4 * 1.380649e-23 * 300.15 * 100.0 / 3.0), noise.data[try columnOf(noise, "onoise_spectrum")], 1e-5);
+    const ports = (try answer(arena.allocator(), &notes, "ports\nv1 a 0 dc 0 ac 1 portnum 1 z0 50\nt1 a 0 b 0 z0=50 td=1n rel=0.9\nv2 b 0 dc 0 ac 1 portnum 2 z0 50\n.sp lin 1 125meg 125meg\n")).results[0];
+    const through = 2 * try columnOf(ports, "s_2_1");
+    try testing.expectApproxEqAbs(@sqrt(0.5), ports.data[through], 1e-9);
+    try testing.expectApproxEqAbs(-@sqrt(0.5), ports.data[through + 1], 1e-9);
+    try testing.expectApproxEqAbs(0, ports.data[2 * try columnOf(ports, "s_1_1")], 1e-9);
+    try testing.expectEqual(0, notes.rows.items.len);
+    for ([_][]const u8{ ".hb v(b) 100meg\n", ".tran 0.1n 5n\n.trannoise v(b) time=1n\n" }) |card| {
+        errdefer std.debug.print("{s}\n", .{card});
+        var others: frontend.Notes = .init(testing.allocator);
+        defer others.deinit();
+        const swing = "swing\nv1 s 0 sin(0 1 100meg)\nr1 s a 50\nt1 a 0 b 0 z0=75 td=1n rel=0.9\nr2 b 0 100\nc2 b 0 1p\n";
+        _ = try answer(arena.allocator(), &others, try std.mem.concat(arena.allocator(), u8, &.{ swing, card }));
+        try testing.expect(others.rows.items.len > 0);
+        try testing.expect(std.mem.find(u8, others.rows.items[0].text, "lines: t1") != null);
+    }
+}
