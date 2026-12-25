@@ -1458,6 +1458,26 @@ and are within 1.0e-13 and 5.9e-12 V of it. (5) 50 lines, and 66 more for what f
 `src/operating_point/held.zig`, on P4's table of supply nets). A coil that leads to no source is no obstacle: its two ends are one node, refused if they are asked for different volts. The node of a controlled source is refused without its volts, which nobody knows before the solve. *Not taken:* ngspice's `.ic` in the first iterate (`cktic.c`): the conductance puts the node there in the first step.
 Only a transient's own operating point is asked so: in ngspice an `.ic` says nothing to `.op`, `.dc` and `.ac`.
 
+**C17. Where nodes without a DC path make the matrix singular, no rung is climbed.** (The line, written before the code, 25 December 2026.)
+Such a node has no equation at rest, so the matrix of every rung but those with a conductance to ground is singular, and each ends where that conductance goes: `digital_pll` spends 308 iterations so, `dac` 335, `pc_frame` 156, the two `caravel_clocking` 148 and 156, before the settling from zero (C13) that finds the point, or the held climb after
+it (C14, `smult20`). Both start from zero volts whatever was tried before. So a lane whose plain Newton ends on a singular factor in a circuit with such nodes goes straight to them. *Not taken:* the held climb first, as the log proposed: it is another way, and stood once on a cell balanced between its states.
+The line: (1) `digital_pll`'s whole operating point in at most 0.4 s on one core, ALONE; (2) every point of the coverage set and of our own decks as it is, to the bit; (3) no deck takes a rung that it does not take today, and none but those with such nodes takes fewer; (4) at most 15 lines in `src/`.
+*Result, 25 December 2026: taken, (1) missed.* One core, ALONE, the middle of three runs, `smult20` one:
+
+| circuit | iterations no longer made | before | now | |
+|---|---|---|---|---|
+| `dac` | 335 | 1.20 s | 0.62 s | 0.52 |
+| `smult20` | in vain before the held climb, not counted in its record | 13.0 | 7.4 | 0.57 |
+| `digital_pll` | 308 | 2.55 | 1.90 | 0.74 |
+| `caravel_clocking_use` | 156 | 1.66 | 1.25 | 0.75 |
+| `caravel_clocking` | 148 | 1.62 | 1.27 | 0.78 |
+| `pc_frame` | 156 | 21.2 | 19.2 | 0.90 |
+
+(1) `digital_pll` is far from 0.4 s, for the settling itself is what is left: 98 steps, 18 of them failed, 588 iterations, half of its time in the sparse factor's replay of the whole matrix. (2) These six and 114 more operating points of the coverage set have the bytes they had; `layout_rw` gave none within a minute, before or now. (3) `dac` alone among the 116 of the set takes other
+rungs. (4) 6 lines.
+*Out: the held climb first,* as the log had proposed with 0.2 s by estimate, tried once more with C15 to look at its point. `digital_pll` arrives in 73 iterations, 0.29 mV at most from its point; `caravel_clocking` arrives in another state, 84 of its 5,152 nodes over 0.6 V away and none of its cells undecided, so that nothing tells; and
+`caravel_clocking_use` stands on a balanced cell. Time from zero is the way a circuit comes on, and gives one state.
+
 ## The transient loop and B5 (plan phase 2)
 
 **T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**

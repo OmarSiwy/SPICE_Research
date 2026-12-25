@@ -378,7 +378,7 @@ pub const Ladder = struct {
                 }
                 return ladder.startGmin(lane);
             },
-            .plain, .cold => return if (converged) ladder.finish(lane, .plain) else ladder.startGmin(lane),
+            .plain, .cold => return if (converged) ladder.finish(lane, .plain) else if (ladder.records[lane].adrift) ladder.finish(lane, null) else ladder.startGmin(lane),
             .warm => {
                 if (converged) return ladder.finish(lane, .plain);
                 ladder.phases[lane] = .cold;
