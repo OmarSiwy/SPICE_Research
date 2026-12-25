@@ -20,6 +20,7 @@
 //! - `pub fn is(kind: Control.Kind) bool`: whether a card rests on a period.
 //! - `pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64`
 //! - `pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void`
+//! - `pub fn oscillation(arena: Allocator, orbit: core.Result) Allocator.Error!core.Result`
 //! - `pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, initial: []const Nodeset) (Allocator.Error || run.Error)!?u32`
 //! - `pub fn shaped(arena: Allocator, shape: Shape, result: core.Result) Allocator.Error!core.Result`
 
@@ -147,6 +148,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             try asker.pss.append(asker.arena, row);
             try asker.query("pss", asker.pss.items.len - 1);
             if (control.kind == .hb) asker.last().shape = .{ .harmonics = given };
+            asker.last().oscillates = row.oscillator != null;
         },
         .pac, .hbac => {
             if (control.kind == .pac) _ = try evaluator.value(cursor);
@@ -179,6 +181,13 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
         },
         else => unreachable, // `is` says which come here
     }
+}
+
+/// What an oscillator is asked first: its frequency and its period, from `orbit`, a period as the core gives it. In `arena`.
+pub fn oscillation(arena: Allocator, orbit: Result) Allocator.Error!Result {
+    assert(orbit.npoints > 0);
+    const period = orbit.data[(orbit.npoints - 1) * orbit.varnames.len];
+    return .{ .plotname = "Oscillation", .varnames = try arena.dupe([]const u8, &.{ "frequency", "period" }), .is_complex = false, .npoints = 1, .data = try arena.dupe(f64, &.{ 1 / period, period }) };
 }
 
 /// Finds where the oscillators among the periods of `asked` start: each is

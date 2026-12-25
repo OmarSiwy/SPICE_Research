@@ -89,6 +89,7 @@ pub const Answers = struct {
             }
             if (ask.from > 0) row.result = printed(named, ask.from);
             try answers.rows.append(arena, row);
+            if (ask.oscillates and status == .complete) try answers.rows.append(arena, .{ .step = row.step, .control = row.control, .label = row.label, .status = status, .result = try periodic.oscillation(arena, result) });
             if (std.mem.eql(u8, result.plotname, noise_plot)) if (try totals(arena, named)) |sums| {
                 try answers.rows.append(arena, .{ .step = row.step, .control = row.control, .label = row.label, .status = status, .result = sums });
             };

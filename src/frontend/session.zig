@@ -46,8 +46,8 @@ const Control = outlines.Control;
 /// sweep is called; what the names of columns nobody asked for start with;
 /// whether every point of its result is one the circuit was solved at; and of
 /// a run that drives one port the circuit's ports, in the order of their runs;
-/// and what the core's result becomes.
-pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is };
+/// what the core's result becomes; and whether its period was an unknown.
+pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is, oscillates: bool = false };
 
 /// Turns analysis cards into rows and queries.
 pub const Asker = struct {
