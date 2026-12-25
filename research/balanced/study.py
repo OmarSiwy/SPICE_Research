@@ -127,6 +127,81 @@ def cells_cheap(G, nodes, eps, gmin=1e-12, big=1e6):
     return turned, int((np.diff(starts) > 1).sum()), largest
 
 
+def structural_match(G):
+    """The core's `transversal.match`: every structural diagonal, then shortest augmenting paths. The column of each row."""
+    n, starts, rows = G.shape[0], G.indptr, G.indices
+    row_of, column_of = np.full(n, -1), np.full(n, -1)
+    for c in range(n):
+        if (rows[starts[c]:starts[c + 1]] == c).any():
+            row_of[c] = column_of[c] = c
+    for start in np.nonzero(row_of < 0)[0]:
+        back, queue, last = {}, [start], None
+        for c in queue:
+            for r in rows[starts[c]:starts[c + 1]]:
+                if r in back:
+                    continue
+                back[r] = c
+                if column_of[r] < 0:
+                    last = r; break
+                queue.append(column_of[r])
+            if last is not None:
+                break
+        if last is None:
+            return None
+        while True:
+            c = back[last]; given = row_of[c]; row_of[c] = last; column_of[last] = c
+            if c == start:
+                break
+            last = given
+    return column_of
+
+
+def cells_core(G, nodes, eps, against="matched", gmin=1e-12, big=1e6, dense_max=400):
+    """`cells_cheap` with what the core has: its structural matching, whatever solver the point was found with."""
+    n = G.shape[0]; G = G.tocsc(); G.sort_indices(); column_of = structural_match(G)
+    on = sp.diags((np.arange(n) < nodes).astype(float)).tocsc()
+    L, H = ((G + v * on).tocsr()[:, column_of].tocsr() for v in (gmin, big))
+    strong = abs(L).tocsr(); size = abs(L.diagonal()) if against == "matched" else abs(L).max(axis=1).toarray().ravel()
+    strong.data = (strong.data > eps * np.repeat(size, np.diff(strong.indptr))).astype(float); strong.eliminate_zeros()
+    count, label = csgraph.connected_components(strong, directed=True, connection="strong")
+    order = np.argsort(label, kind="stable"); starts = np.searchsorted(label[order], np.arange(count + 1)); turned, largest, over = [], 0, 0
+    for k in np.nonzero(np.diff(starts) > 1)[0]:
+        at = order[starts[k]:starts[k + 1]]; largest = max(largest, len(at))
+        if len(at) > dense_max:
+            over += 1; continue
+        a, b = (np.linalg.slogdet(M[at][:, at].toarray())[0] for M in (L, H))
+        if a * b < 0:
+            turned.append(column_of[at])
+    return turned, over, largest
+
+
+def cells_recut(G, nodes, cuts=(1e-3, 1e-2, 1e-1), dense_max=64, gmin=1e-12, big=1e6):
+    """What the core does: `cells_core` against the row's largest entry, a cell of over `dense_max` cut again at the next of `cuts`.
+    The cells turned, those still too large at the last cut with their unknowns, the cells judged."""
+    n = G.shape[0]; G = G.tocsc(); G.sort_indices(); column_of = structural_match(G)
+    on = sp.diags((np.arange(n) < nodes).astype(float)).tocsc()
+    L, H = ((G + v * on).tocsr()[:, column_of].tocsr() for v in (gmin, big))
+    A = abs(L).tocoo(); size = abs(L).max(axis=1).toarray().ravel(); share = A.data / size[A.row]
+    open_, turned, judged, left = np.ones(n, bool), [], 0, []
+    for cut in cuts:
+        keep = (share > cut) & open_[A.row] & open_[A.col]
+        count, label = csgraph.connected_components(sp.csr_matrix((np.ones(keep.sum()), (A.row[keep], A.col[keep])), (n, n)), directed=True, connection="strong")
+        order = np.argsort(label, kind="stable"); starts = np.searchsorted(label[order], np.arange(count + 1)); was, open_, left = open_, np.zeros(n, bool), []
+        for k in np.nonzero(np.diff(starts) > 1)[0]:
+            at = order[starts[k]:starts[k + 1]]
+            if not was[at[0]]:
+                continue
+            if len(at) > dense_max:
+                open_[at] = True; left.append(len(at)); continue
+            judged += 1
+            a, b = (np.linalg.slogdet(M[at][:, at].toarray())[0] for M in (L, H))
+            if a * b < 0:
+                turned.append(column_of[at])
+        if not left:
+            break
+    return turned, left, judged
+
+
 LADDER = [1e-11 * 7 ** k for k in range(5)]  # h s in 0.25 to 1.75 for s from 1e7 to 1.75e11
 STEPS = 4
 

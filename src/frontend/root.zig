@@ -187,6 +187,7 @@ pub const Deck = struct {
                     const report = try run.run(gpa, passing.allocator(), io, pool, &ledger, job.session);
                     try answers.add(&job, &report);
                     if (report.adrift.len != 0) try sayAdrift(deck, notes, &job, report.adrift);
+                    for (report.undecided, 0..) |found, query| if (found.cells > 0) break try sayUndecided(deck, notes, &job, query, found);
                 }
                 if (part != .resting) break;
                 part = .moving;
@@ -290,6 +291,14 @@ fn sayAdrift(deck: *const Deck, notes: *Notes, job: *const Job, nodes: []const c
     for (nodes[0..@min(nodes.len, 8)]) |node| try named.print(arena, " {s}", .{job.built.circuit.nodeName(.from(node.index()))});
     if (nodes.len > 8) try named.print(arena, " and {d} more", .{nodes.len - 8});
     try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "no DC current reaches{s}: such a node stands where its capacitors divide the voltage when all start without charge, and an operating point fails where it has none", .{named.items});
+}
+
+/// Says that the operating point of `query` has cells between two states, and how a user chooses.
+fn sayUndecided(deck: *const Deck, notes: *Notes, job: *const Job, query: usize, found: @typeInfo(@FieldType(run.Report, "undecided")).pointer.child) Allocator.Error!void {
+    const arena = notes.arena.allocator();
+    var named: std.ArrayList(u8) = .empty;
+    for (found.nodes) |node| if (node < job.built.circuit.nodeCount()) try named.print(arena, " {s}", .{job.built.circuit.nodeName(.from(node))});
+    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[query].control].card, "{d} cell{s} of this operating point {s} balanced between two states (first:{s}): a transient from here may fall either way; give a .nodeset or .ic to choose", .{ found.cells, if (found.cells == 1) "" else "s", if (found.cells == 1) "is" else "are", named.items });
 }
 
 // ---- tests ----

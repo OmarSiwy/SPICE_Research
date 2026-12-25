@@ -119,6 +119,10 @@ pub const Report = struct {
     /// point needed them: they stand where their charge puts them, having
     /// started without any, or nowhere, and the query failed (DECISIONS C13).
     adrift: []const core.UnknownId,
+    /// The cells of each query's operating point, or of the one it starts from,
+    /// that stand between two states: Newton's point is right and time would
+    /// not hold it, so a transient falls either way (DECISIONS C15).
+    undecided: []solver.nonlinear.undecided.Undecided,
     /// The times of the events each transient query settled.
     events: [][]const f64,
     /// The point of its converged steps each transient published
@@ -591,6 +595,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .steps = try arena.alloc(registry.analysis.Steps, query_count),
         .krylov = try arena.alloc(registry.analysis.Krylov, query_count),
         .small_pivots = try arena.alloc(?core.UnknownId, query_count),
+        .undecided = try arena.alloc(solver.nonlinear.undecided.Undecided, query_count),
         .held_refused = if (spine.topology) |*topology| topology.held_refused else null,
         .adrift = if (spine.structurally_singular or for (spine.continuation) |record| (if (record.adrift) break true) else false) try operating_point.adrift.of(arena, session.circuit) else &.{},
         .events = try arena.alloc([]const f64, query_count),
@@ -600,6 +605,9 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .omitted_noise = try omittedNoise(arena, session),
         .evaluations = .of(session.circuit),
     };
+    const undecided = try gpa.alloc(?solver.nonlinear.undecided.Undecided, row_count);
+    defer gpa.free(undecided);
+    for (undecided, spine.continuation) |*found, record| found.* = if (record.undecided.cells > 0) record.undecided else null;
     for (rows, 0..) |row, query| {
         const lane = schedule.laneOf(row);
         report.statuses[query] = outcomes[lane];
@@ -607,7 +615,8 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.continuation[query] = spine.continuation[row.index()];
         report.steps[query] = spine.steps[row.index()];
         report.krylov[query] = spine.krylov[row.index()];
-        report.small_pivots[query] = smallPivotOf(&schedule, spine.small_pivots, row);
+        report.small_pivots[query] = inherited(&schedule, spine.small_pivots, row);
+        report.undecided[query] = inherited(&schedule, undecided, row) orelse .{};
         report.events[query] = try arena.dupe(f64, spine.waveforms[row.index()].events.items);
         report.published[query] = spine.published[row.index()];
         report.plans[query] = spine.plans[row.index()];
@@ -670,12 +679,12 @@ fn unmet(comptime A: type, provides: core.requirements.Set) bool {
     return !required.subsetOf(T.provides.unionWith(provides));
 }
 
-/// Row `row`'s small pivot, or that of a row it needed first.
-fn smallPivotOf(schedule: *const sched.Schedule, small_pivots: []const ?core.UnknownId, row: core.QueryId) ?core.UnknownId {
-    if (small_pivots[row.index()]) |unknown| return unknown;
+/// `values` of row `row`, or of the first row it needed that has one.
+fn inherited(schedule: *const sched.Schedule, values: anytype, row: core.QueryId) @TypeOf(values[0]) {
+    if (values[row.index()]) |own| return own;
     if (schedule.prerequisite_starts.len == 0) return null;
     for (schedule.prerequisites[schedule.prerequisite_starts[row.index()]..schedule.prerequisite_starts[row.index() + 1]]) |needed| {
-        if (smallPivotOf(schedule, small_pivots, needed)) |unknown| return unknown;
+        if (inherited(schedule, values, needed)) |value| return value;
     }
     return null;
 }

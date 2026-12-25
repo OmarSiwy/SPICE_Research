@@ -41,6 +41,7 @@
 //!     - `pub fn iterate(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void`
 //!     - `pub fn solve(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void`
 //!     - `pub fn solveNext(batch: *Self, gpa: Allocator, context: Context(T), next: Point, last: []const f64) Allocator.Error!void`
+//!     - `pub fn judge(batch: *Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!void`
 //!     - `pub fn nameSmallPivots(batch: *Self, context: Context(T)) void`
 //!     - `pub fn waveGraph(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!?Graph`
 //!     - `pub fn chord(batch: *Self, gpa: Allocator, context: Context(T), nominal: *const Self, chords: *newton.State) Allocator.Error!bool`
@@ -186,6 +187,8 @@ pub fn Batch(comptime T: type) type {
         own_fields: []bool,
         /// Nodes without a DC path, each on 1 S to ground while the rest climbs (DECISIONS C14); borrowed.
         anchors: []const core.UnknownId = &.{},
+        /// Whether `solve` looks for cells between two states (DECISIONS C15); off past a sweep's first point.
+        judges: bool = true,
         /// Lanes that left B4's shared factor, when the context names it.
         left_shared: u32 = 0,
 
@@ -378,6 +381,10 @@ pub fn Batch(comptime T: type) type {
                 assert(iteration < iterations_max);
                 try batch.iterate(gpa, context);
             }
+            // The planes hold every lane's matrix where its climb ended; an ensemble on one factor has none of its own.
+            if (context.estimator != .multilevel) for (batch.state.verdicts, 0..) |verdict, lane| {
+                if (verdict == .converged) try batch.judge(gpa, context, lane);
+            };
             try late.climb(T, gpa, context, batch);
             batch.nameSmallPivots(context);
             assert(!batch.state.running());
@@ -531,6 +538,19 @@ pub fn Batch(comptime T: type) type {
                 batch.ladder.records[lane].unbalanced = try batch.missing(gpa, context, lane) orelse continue;
                 batch.state.refuse(lane);
             }
+        }
+
+        /// Notes in `lane`'s record the cells of its point that stand between two
+        /// states, from the conductances the last assembly left.
+        pub fn judge(batch: *Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!void {
+            if (!batch.judges or context.circuit.isLinear()) return;
+            batch.ladder.records[lane].undecided = try solver.nonlinear.undecided.find(gpa, .{
+                .pattern = context.system.conductance.pattern,
+                .entry_of = if (context.linear.split) |split| split.entry_of else null,
+                .values = batch.planes.jacobian,
+                .lane_count = batch.lane_count,
+                .node_count = context.circuit.nodeCount(),
+            }, lane);
         }
 
         /// The row of `lane` that does not balance where the last assembly stood (`solver.nonlinear.balance`).
