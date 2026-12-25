@@ -4528,6 +4528,11 @@ every branch's is; ngspice 47 takes 1,245 for 1,179 on the same circuit, and 1.1
 *Not taken:* the sources out of the exact factor's matrix as in a linear circuit (AS2 without its condition). It gives what pairing gives where the planner holds the factor, and nothing where a coil or a controlled source is about.
 *To close the gap* the two nodes would have to be one from the assembly on, the current read from the residual of the one that is gone, and no longer tested. While it is tested as ngspice tests it, the iterations alone are 1.057.
 *Every other deck* keeps its bytes: 86 of the 87 decks both programs can run, the one that moves has the ammeters.
+*Is it still worth its 148 lines, now that HF17 stands?* (25 December 2026; the line, written before its run.) HF17 lets the held factor run beside a controlled source, the one
+deck of the three that pairing had helped where the planner chooses. Two programs of one tree, the second with `Pairs.init` that finds none; instructions on one worker, the second over
+the first, each program twice so that its own spread is known. Cases a deck reaches by itself, with no pin: `logic_1k` and `logic_10k` with an ammeter in the drain of every p, alone, beside a coil, beside an `E`, beside an `H`, which
+HF17 refuses; and of `logic_1k` with the ammeters the `.op`, an `.ac` of 100 points and a `.noise`, which have no held factor at all. *It stays* if any of them takes 1.10 or more without it; it goes
+if all stay under 1.03; between the two the owner's word decides.
 
 ## Step control on the devices' charges (plan step 0)
 
