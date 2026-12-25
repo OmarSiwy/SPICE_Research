@@ -77,9 +77,9 @@ pub const Asker = struct {
     pac: std.ArrayList(Row("pac")) = .empty,
     pnoise: std.ArrayList(Row("pnoise")) = .empty,
     tnoise: std.ArrayList(Row("tnoise")) = .empty,
-    /// The solver of the periods, once a card asked for one, and the row of the last `.hb`.
+    /// The solver of the periods, once a card asked for one, and the last `.hb`.
     steady: ?plan.Steady = null,
-    balance: ?u32 = null,
+    balance: ?periodic.Orbit = null,
 
     fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
         const evaluator = asker.evaluator;

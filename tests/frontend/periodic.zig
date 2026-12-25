@@ -127,6 +127,17 @@ test "the harmonics of a clipper are those of the transient it settles to" {
     }
 }
 
+test "few harmonics asked are few printed, not a rough solution" {
+    // Oracle: the same rectifier asked for a hundred. Its diode conducts in short pulses, which eight cannot draw.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "pulses\n.model d d is=1e-14\nv1 in 0 sin(0 2 1k)\nd1 in out d\nr1 out 0 10k\nc1 out 0 10u\n.option reltol=1e-6\n.hb 1k ";
+    const few = (try answer(arena.allocator(), deck ++ "4\n")).results[0];
+    const many = (try answer(arena.allocator(), deck ++ "100\n")).results[0];
+    try testing.expectEqual(5, few.npoints);
+    for (0..5) |harmonic| try expectNear(try at(many, "v(out)", harmonic), try at(few, "v(out)", harmonic), 1e-6);
+}
+
 test "a small signal about a period comes out at its sidebands" {
     // Oracle: harmonic balance with 100 uV at a quarter of the tone put in beside it: with the quarter as the
     // fundamental, its harmonics 1, 5 and 3 are the signal, the sum and the difference, the last turned round. A soft

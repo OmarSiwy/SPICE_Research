@@ -5,9 +5,10 @@
 //! `.pss` is solved by shooting, whose points are the steps of one period;
 //! `.hb` and every card about small signals by harmonic balance, whose
 //! samples hold a smooth wave without an error of steps. What a wave has
-//! above the last harmonic solved for folds onto the highest ones, so a
-//! period is solved with twice the harmonics that are given out. A run has
-//! one solver, so a deck asks for one of the two.
+//! above the last harmonic solved for folds onto the others, so a period is
+//! solved with twice the harmonics that are given out, and no fewer than 32:
+//! a rectifier asked for four was 6% off in its first when solved with
+//! eight. A run has one solver, so a deck asks for one of the two.
 //! An oscillator has no source that says when a period is over: its card
 //! names a node, and the frequency is a guess. It is let go from rest with
 //! that node pushed aside, and the last period of a transient of forty is
@@ -17,6 +18,7 @@
 //!
 //! Contents:
 //! - `pub const Shape = union(enum)`: what a result becomes.
+//! - `pub const Orbit = struct`: a period that others are about.
 //! - `pub fn is(kind: Control.Kind) bool`: whether a card rests on a period.
 //! - `pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64`
 //! - `pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void`
@@ -55,15 +57,15 @@ pub const Shape = union(enum) {
     named: []const u8,
 };
 
+/// A period that small signals or noise are about: its row, and how many of its harmonics are given out.
+pub const Orbit = struct { row: u32, given: u16 };
+
 /// Steps of a `.pss` and harmonics of a `.hb` that name none.
 const steps_default = 256;
 const harmonics_default = 8;
 
 /// Harmonics of the period under a `.pac` or a `.pnoise`, which have no word for them.
 const harmonics_under = 32;
-
-/// How many times the harmonics given out a period is solved with.
-const beyond = 2;
 
 /// The guessed periods an oscillator runs before its period is measured, and the points of each.
 const run_up = 40;
@@ -143,8 +145,8 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             }
             try card(evaluator, control, cursor, &row);
             const given = row.harmonics;
-            row.harmonics *= beyond;
-            asker.balance = @intCast(asker.pss.items.len);
+            row.harmonics = solvedWith(given);
+            asker.balance = .{ .row = @intCast(asker.pss.items.len), .given = given };
             try asker.pss.append(asker.arena, row);
             try asker.query("pss", asker.pss.items.len - 1);
             if (control.kind == .hb) asker.last().shape = .{ .harmonics = given };
@@ -154,13 +156,12 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             if (control.kind == .pac) _ = try evaluator.value(cursor);
             const sweep = try asker.sweepOf(control, cursor);
             const orbit = try orbitOf(asker, control, tone, cursor);
-            const given = asker.pss.items[orbit].harmonics / beyond;
-            var sidebands = if (control.kind == .pac) @min(given, sidebands_default) else given;
-            if (cursor.peek() != 0) sidebands = try count(evaluator, cursor, "sidebands", 0, given);
+            var sidebands = if (control.kind == .pac) @min(orbit.given, sidebands_default) else orbit.given;
+            if (cursor.peek() != 0) sidebands = try count(evaluator, cursor, "sidebands", 0, orbit.given);
             const before = asker.pac.items.len;
             // As in `.ac`, each source is asked alone, and `Answers` turns and sums them.
             for (asker.built.signals, 0..) |signal, source| if (signal.magnitude != 0) {
-                try asker.pac.append(asker.arena, .{ .periodic = orbit, .source = .from(source), .magnitude = signal.magnitude, .sweep = sweep, .sidebands = sidebands });
+                try asker.pac.append(asker.arena, .{ .periodic = orbit.row, .source = .from(source), .magnitude = signal.magnitude, .sweep = sweep, .sidebands = sidebands });
                 try asker.query("pac", asker.pac.items.len - 1);
                 asker.last().phase = signal.phase;
                 asker.last().shape = .{ .sidebands = .{ .count = sidebands, .name = if (control.kind == .pac) "Periodic AC Analysis" else "Harmonic Balance AC Analysis" } };
@@ -175,7 +176,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             const orbit = try orbitOf(asker, control, tone, cursor);
             // How many sidebands fold: here all the period has do.
             if (cursor.peek() != 0) _ = try evaluator.value(cursor);
-            try asker.pnoise.append(asker.arena, .{ .periodic = orbit, .output = output, .sweep = sweep });
+            try asker.pnoise.append(asker.arena, .{ .periodic = orbit.row, .output = output, .sweep = sweep });
             try asker.query("pnoise", asker.pnoise.items.len - 1);
             asker.last().shape = .{ .named = if (control.kind == .pnoise) "Periodic Noise Analysis" else "Harmonic Balance Noise Analysis" };
         },
@@ -299,6 +300,11 @@ pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Re
 
 // ---- private ----
 
+/// The harmonics a period is solved with to give out `given`.
+fn solvedWith(given: u16) u16 {
+    return @max(32, 2 * given);
+}
+
 fn refuse(evaluator: *Evaluator, code: @import("notes.zig").Code, at: Place, comptime format: []const u8, arguments: anytype) Error {
     return evaluator.notes.refuse(&evaluator.outline.files, code, at, format, arguments);
 }
@@ -340,17 +346,17 @@ fn card(evaluator: *Evaluator, control: Control, cursor: *Cursor, row: *Row("pss
 /// The row of the period under a small signal's card: its own at `tone`,
 /// or that of the last `.hb`. Reads the tone where it stands behind the
 /// sweep, and behind that of an `.hb...` its harmonics.
-fn orbitOf(asker: *Asker, control: Control, tone: ?f64, cursor: *Cursor) Error!u32 {
+fn orbitOf(asker: *Asker, control: Control, tone: ?f64, cursor: *Cursor) Error!Orbit {
     const own = tone orelse {
         const balance = asker.balance orelse return refuse(asker.evaluator, .form, control.card, "this card is about the period of a '.hb' above it, and there is none", .{});
-        if (asker.pss.items[balance].oscillator != null) return refuse(asker.evaluator, .unsupported, control.card, "small signals and noise about an oscillator are not built", .{});
+        if (asker.pss.items[balance.row].oscillator != null) return refuse(asker.evaluator, .unsupported, control.card, "small signals and noise about an oscillator are not built", .{});
         return balance;
     };
     var harmonics: u16 = harmonics_under;
     if (control.kind != .pac) _ = try asker.evaluator.value(cursor);
     if ((control.kind == .hbac or control.kind == .hbnoise) and cursor.peek() != 0) harmonics = try count(asker.evaluator, cursor, "harmonics", 1, harmonics_max);
-    try asker.pss.append(asker.arena, .{ .period = 1 / own, .harmonics = harmonics * beyond });
-    return @intCast(asker.pss.items.len - 1);
+    try asker.pss.append(asker.arena, .{ .period = 1 / own, .harmonics = solvedWith(harmonics) });
+    return .{ .row = @intCast(asker.pss.items.len - 1), .given = harmonics };
 }
 
 /// The first row of `name` alone, of the session `asked`; null where it did not get to its end. In `arena`.
