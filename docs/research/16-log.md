@@ -84,7 +84,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 |---|---|---|
 | fault: one stray wire between two capacitors kept a circuit from its operating point | `smult20`, 11,559 transistors, 7.6 s now, ngspice 47 none in 170 s; `pc_frame` 11.7 s, `dac` 0.8 with level 2 mended | C14 |
 | fault: a floating gate whose charge is summed along the path stood 12 mV off | 0.08 mV now, the sources raised by shares; ngspice 47 itself has 1.1658 V with sources that jump, 1.1447 raised, 1.1577 by `.op` | C14 |
-| out: the settling's steps committed alone | 21 mV off for 12; it had been held against sources that jump | C14 |
+| out: the settling's steps committed alone | three lines closed 33 mV against an oracle that was itself one leap; against the slow rise 21 mV off for 12 | C14 |
+| open: the size of each rise from the charge's own error, as a transient's step is | a sixteenth a step leaves 0.08 mV with 1 pF behind the inverter, 0.6 to 1.1 with 1 fF | C14 |
 | out: the held climb before the settling from zero | `caravel_clocking_use` stood on a balanced memory cell that fell after 18 ns | C14 |
 | out: sources raised over 10 ns, 100 iterations for the first step | `smult20` does not arrive | C14, branch `settling` |
 | fault: `.tf`'s output resistance of a current was a conductance, negative | -2.7e-4 for 3,667 Ohm; the adjoint's entry at a branch is minus the loop's conductance. ngspice 47 prints 1e20 for each | `src/analysis/tf.zig` |

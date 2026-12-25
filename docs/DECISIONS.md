@@ -1378,7 +1378,7 @@ either finds a point that ngspice holds so, or fails as now; (3) the tests of C1
 without C13 keeps its bytes; (5) at most 60 lines in `src/`. `dac` waits for `mos2-vmax`.
 *Result, 25 December 2026: held but for one judge.* `smult20` finds its point in 7.6 s, `pc_frame` in 11.7, `dac` in 0.8 on four busy cores; ngspice 47 none for the first in
 170 s, 131 s for the second, some 5 for the third. (1) Every node put at our volts, every source held still: ngspice moves none of `smult20`, `dac`, `digital_pll`, `caravel_clocking` and
-`caravel_clocking_use` by more than 0.3 uV in 1 us. **For `pc_frame` it gives no verdict:** it cannot take its first step there under any option tried. Our own transient holds its 35,098 unknowns
+`caravel_clocking_use` by more than 0.31 uV in 1 us (the table below). **For `pc_frame` it gives no verdict:** it cannot take its first step there under any option tried. Our own transient holds its 35,098 unknowns
 within 1 nV; ngspice's own point has 269 of its 6,527 nodes on the other rail, the cells of a memory. (2) and (4) The three layouts have today's bytes; `digital_pll_use` fails as before. (3) Pass. (5) 59 lines.
 *Two changes to the form above, each forced by a measurement.* **The settling from zero comes first, the held climb only where it fails.** The other way round `caravel_clocking_use` stood on a memory
 cell balanced between its states: it solves the DC equations, Newton finds it, and in ngspice's transient it stood for 18 ns and fell. Time from zero ends in a real state. The held climb can still
@@ -1387,6 +1387,31 @@ and 9). Such a gate's level depends on how the sources come on, in ngspice as he
 10 us alike, and 1.15768 by ngspice's `.op`. The slow rise is the resolved path. We stand 0.08 mV from it on levels 1, 2, 3 and 6 with 1 pF behind the inverter, and up to 1.1 mV with 1 fF, where the rate itself is worth 3; before, 12 mV.
 No time is given for the rise, since none matters: the steps' own lengths do. Committing the settling's steps without raising the sources was offered for an hour as a mend and withdrawn: held against sources
 that jump it looked right, and it was 21 mV off for 12.
+*The farthest any node drifts* in ngspice's 1 us from our point, sources still:
+
+| circuit | nodes | drift | node |
+|---|---|---|---|
+| `smult20` | 5,591 | 4.3 nV | `1376` |
+| `dac` | 1,094 | 1.5 nV | `10` |
+| `digital_pll` | 4,127 | 0.31 uV | `n3752` |
+| `caravel_clocking` | 5,152 | 59 nV | `n5100` |
+| `caravel_clocking_use` | 5,152 | 0.12 nV | `n5091` |
+| `pc_frame` | 6,527 | no verdict | |
+| `digital_pll_use` | | no point: with every input still 406 nodes swing by over 0.6 V | |
+
+*The report cannot say "it oscillates".* The settling only knows that 400 steps went by and nothing came to rest, and `smult20`, which has a point, looks the same to it. So it says failed.
+*The oracle of a floating gate with a path charge is the slow rise, never `uic`.* Level 1, 1 pF behind the inverter, v(g):
+
+| | V |
+|---|---|
+| ngspice 47, sources raised over 1 ps, 1 ns, 100 ns, 10 us | 1.144672, 1.144671, 1.144670, 1.144669 |
+| our transient, raised over 1 ps, 1 ns | 1.144664, 1.144650 |
+| our operating point, C13 and C14 | 1.13273, 1.14475 |
+| ngspice 47, sources that jump (`uic`), at 200 ns and at 2 us alike | 1.16579 |
+| ngspice 47, `.op` | 1.15768 |
+
+*Why 1 S holds the nodes.* No DC current reaches them, so any conductance puts them at 0 V exactly. `gmin` would do for a lone node and not for an island with resistors inside: 1,000 S beside
+1e-12 S leaves too few digits, and K26's test refuses the factor.
 
 ## The transient loop and B5 (plan phase 2)
 
