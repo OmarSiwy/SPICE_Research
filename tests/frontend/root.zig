@@ -745,6 +745,7 @@ test "several temperatures are several runs" {
 test "a resistance that a temperature takes away takes its node with it, at that point of the sweep alone" {
     // Oracle: the same transistor alone at each temperature, bit for bit: with its resistance at 27 degrees, and at 127,
     // where 100 ohm of -1% a kelvin are none, on a card that never had one.
+    if (!@hasField(device.Kind, "gummel_poon")) return error.SkipZigTest; // `-Dmodels=all` has it
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const deck = "t\nvc c 0 0.3\nib 0 b 100u\nq1 c b 0 n\n.model n npn bf=100 {s}\n{s}\n.op\n";
