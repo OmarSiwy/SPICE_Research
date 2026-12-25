@@ -87,7 +87,7 @@ BSIM4_LATER = {
 }
 
 VBIC = around("""
-    nf=1.02 nr=1.02 fc=0.8 pe=0.75 me=0.33 aje=-0.5 pc=0.7 mc=0.33 ajc=-0.5 ps=0.7 ms=0.33 ajs=-0.5 nfp=1.02 ncip=1.02 ncnp=2 nei=1.02 nen=2 nci=1.02 ncn=2 ea=1.12 eaie=1.12 eaic=1.12 eais=1.12 eane=1.12
+    nf=1.02 nr=1.02 fc=0.7 pe=0.75 me=0.33 aje=-0.5 pc=0.7 mc=0.33 ajc=-0.5 ps=0.7 ms=0.33 ajs=-0.5 nfp=1.02 ncip=1.02 ncnp=2 nei=1.02 nen=2 nci=1.02 ncn=2 ea=1.12 eaie=1.12 eaic=1.12 eais=1.12 eane=1.12
     eanc=1.12 eans=1.12 eap=1.12 xis=3 xii=3 xin=3 art=0.1 nkf=0.5 isrr=1 hrcf=1 avc2=12 nbbe=1
 """) | ranges("""
     is 1e-18 1e-14  ibei 1e-20 1e-16  iben 1e-17 1e-13  ibci 1e-20 1e-16  ibcn 1e-17 1e-13  isp 1e-19 1e-15  ibeip 1e-21 1e-17  ibenp 1e-19 1e-15  ibcip 1e-21 1e-17  ibcnp 1e-19 1e-15  vef 10 200  ver 1 20
