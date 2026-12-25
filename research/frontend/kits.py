@@ -34,7 +34,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import schematic  # noqa: E402
-from corpus import plots_of  # noqa: E402
+from corpus import plots_of, record  # noqa: E402
 
 NEAR = 1e-3
 # The kit has no number for a transistor reversed. Where ngspice's own fault keeps it from the kit's number (`kit`), it has to
@@ -276,6 +276,7 @@ def main(judge=judge, listed=lambda kit: kit.devices, told=__doc__):
     told = dict(a.split("=", 1) for a in sys.argv[4:] if "=" in a)
     parts = [a for a in sys.argv[4:] if "=" not in a]
     devices = [d for d in listed(kit) if not parts or any(p in d for p in parts)]
+    before = {device: row[0] for device, row in record(told["known"], devices, not parts).items()} if "known" in told else {}
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         kept = pathlib.Path(told["kept"]).resolve() if "kept" in told else None
         verdicts = list(pool.map(lambda device: judge(spice, ngspice, kit, kept, device), devices))
@@ -283,7 +284,6 @@ def main(judge=judge, listed=lambda kit: kit.devices, told=__doc__):
     if "out" in told:
         pathlib.Path(told["out"]).write_text("\n".join(lines) + "\n")
     if "known" in told:
-        before = {device: verdict for verdict, device, *_ in (line.split("\t") for line in open(told["known"]))}
         changed = [(line, before.get(device)) for line, device, (verdict, *_) in zip(lines, devices, verdicts) if verdict != before.get(device)]
         worse = [line for line, was in changed if was is None or WORTH[line.split("\t")[0]] < WORTH[was]]
         print("\n".join([f"{was} -> {line}" for line, was in changed] + [f"{len(worse)} worse"]))
