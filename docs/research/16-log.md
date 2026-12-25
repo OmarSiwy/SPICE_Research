@@ -11,6 +11,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 |---|---|---|
 | in: BSIM3's charges and its bins | SkyWater's four memory transistors within 2e-4 of ngspice 47, a cell written and read to ten digits, random cards at 3.2.4 and 3.2.2 0 of 335 off; before, no `.tran` or `.ac` ran with a BSIM3; branch `bsim3-charges` | M18 |
 | fault of ngspice 47: BSIM3 of version 3.1 | `gmin` twice at the bulk, the ionised current out of the source, a sidewall for the first transistor alone; branch `bsim3-charges` | M18, `b3v1ld.c` |
+| fault: a test's card without the six zeros of its fixture's | BSIM3's noise 0.9% under ngspice's at 1 GHz once the model had overlap and junction charges; with the same card 2e-7; branch `bsim3-charges` | `tests/device_noise.zig` |
+| fault: `FORWARD` twice in one fixture script after two branches met, the second won | the junctions of BSIM1 and BSIM2 checked at 3 biases for 24; all 24 agree; branch `bsim3-charges` | `tests/fixtures/ngspice_defaults.py` |
 | measured: ngspice's small signal of BSIM3 at `capmod` 0 and 3 is not the slope of its charges | up to 2.5% of the bulk's current; its own ramp in time agrees with ours; branch `bsim3-charges` | M18 |
 | fault: a bipolar's C2 and C4 were parameters of their own | second names of ISE and ISC in C: of two on a card the later holds; 14 of 60 wrong cards; branch `cards-bipolar` | M13, `models/gummel_poon.va` |
 | in: the bipolar's epitaxial layer and its junctions' own currents | 7 of 851 random cards off, the five looked at by ngspice's own stopping short; no card at hand asks for them; branch `cards-bipolar` | M13 |
@@ -131,6 +133,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: a word too many behind every word of the guide's cards is named or refused | found two values cut short in silence, a second call wired to wrong nodes, a loop without an end and a crash, all in main until then | NL22 |
+| in: of several values on one `.param` card each ends at its first blank, as in ngspice, and what goes is named | `nfet_20v0_nvt` has the kit's threshold, 0.5160 V for 0.5118 | NL22, REQUESTS 76 |
 | in: the kits' transistors both ways, and what no bench of theirs asks: capacitances, leakage, saturation, heat, a corner | GlobalFoundries' 48 names have nothing of ours off, the worst capacitance by 1.4e-4 of the largest; SkyWater's 140 have none without its reason | NL21, `research/frontend/beyond.py` |
 | measured: what SkyWater's `version = 4.5` makes of a delay, whose equations are 4.8's here | 0.25% of five inverters without perimeters, under 0.001% drawn; leaving the perimeters out makes them 15% too fast in both programs | NL21 |
 | in: S-, Y- and Z-parameters, `.sp`, one small-signal run a port | 24 of the corpus' 28 decks with ports; a stage of SkyWater's transistor as ngspice 47 within 6.1e-8 up to 10 GHz | NL17 |

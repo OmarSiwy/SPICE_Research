@@ -60,7 +60,10 @@ pub fn read(evaluator: *Evaluator, cursor: *Cursor, clock: ?Clock) Error!Source 
             break :word if (known) |keyword| @tagName(keyword) else "dc";
         };
         switch (std.meta.stringToEnum(Keyword, word) orelse return refuse(evaluator, .unsupported, item.place, "a source has no '{s}'", .{word})) {
-            .dc => source.constant = try evaluator.value(cursor),
+            .dc => {
+                if (source.constant != null) return refuse(evaluator, .form, item.place, "a second value at rest", .{});
+                source.constant = try evaluator.value(cursor);
+            },
             .ac => {
                 source.magnitude = 1;
                 if (opensValue(cursor.peek())) source.magnitude = try evaluator.value(cursor);
@@ -255,7 +258,7 @@ test "a source the engine has no shape for is refused" {
     // Oracle: by hand.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    for ([_][]const u8{ "sffm(0 1 1n)", "exp(0)", "exp(0 1 1n -1n)", "pwl(0 0 0 1)", "pwl(0 0 1)", "pulse(1)", "pulse(0 1 0 1n 1n 5n 2n)", "pulse(0 1", "nobody", "colour=1" }) |card| {
+    for ([_][]const u8{ "sffm(0 1 1n)", "exp(0)", "exp(0 1 1n -1n)", "pwl(0 0 0 1)", "pwl(0 0 1)", "pulse(1)", "pulse(0 1 0 1n 1n 5n 2n)", "pulse(0 1", "nobody", "colour=1", "0 3", "dc 1 3" }) |card| {
         var notes: Notes = .init(testing.allocator);
         defer notes.deinit();
         errdefer std.debug.print("{s}\n", .{card});
