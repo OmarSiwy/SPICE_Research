@@ -13,7 +13,7 @@
 //! tested: Newton on the block's own resolvent, a complex factor a step, must settle
 //! beside it. One it takes away is no eigenvalue, and then no answer is given.
 //! Cites: Duff and Reid 1978 (the block triangular form); Golub and Van Loan,
-//! 4th ed., 7.2 (a chain's sensitivity); docs/DECISIONS.md SS13.
+//! 4th ed., 7.2 (a chain's sensitivity); docs/DECISIONS.md SS13, SS15.
 //!
 //! Contents:
 //! - `pub const Pencil = struct`: the matrices, by column.
@@ -116,6 +116,10 @@ const dense_max = 100;
 const moved_max = 1e-3;
 /// A step this small has settled, in the same measure.
 const settled_max = 1e-6;
+/// How much farther than its nearest a shift sees: half of where `sparse_eigen` takes the rest for infinity's.
+const sight = 0.5 / sparse_eigen.infinite_share;
+/// The shifts tried for as many as are wanted: twenty decades of them.
+const shifts_max = 4;
 /// Newton's steps: towards `k` poles that rounding cannot tell apart each takes a `k`th of the way.
 const steps_max = 40;
 
@@ -236,19 +240,36 @@ fn sparseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, plac
     var numeric: sparse_lu.Numeric = try .init(gpa, 1);
     defer numeric.deinit(gpa);
     const shifted = try arena.alloc(f64, count);
-    const out = try arena.alloc(Complex, @as(usize, settings.wanted) + 1);
-    // The point itself, unless an eigenvalue stands on it.
-    for ([_]f64{ 0, 1e-9, -3e-7, 1.7e-4 }) |beside| {
-        const shift = settings.around + beside * (@abs(settings.around) + sizes[0] / sizes[1]);
-        for (shifted, a[0..count], b[0..count]) |*value, x, y| value.* = x + shift * y;
-        _ = try sparse_lu.factor(&symbolic, &numeric, shifted, settings.pivoting, gpa, pool, width);
-        if (numeric.singular[0]) continue;
-        const number = try sparse_eigen.nearest(gpa, .{ .factor = &numeric, .shift = shift, .pattern = pattern, .values = b[0..count] }, .{ .wanted = settings.wanted }, out, pool, width);
-        if (!try stand(gpa, &symbolic, pattern, a[0..count], b[0..count], shift, settings.pivoting, out[0..number], pool, width)) return error.NoConvergence;
-        for (out[0..number]) |s| try found.append(gpa, .{ .s = s });
-        return;
+    const out = try arena.alloc(Complex, 2 * @as(usize, settings.wanted) + 1);
+    // Every eigenvalue nearer to the point than `reached` is found. Where a shift sees too few, the next stands off by a tenth of that:
+    // the near ones are then all about as far, and it sees `sight` times farther.
+    var reached: f64 = 0;
+    var given: u32 = 0;
+    for (0..shifts_max) |turn| {
+        // The point itself, unless an eigenvalue stands on it.
+        const shift = for ([_]f64{ 0, 1e-9, -3e-7, 1.7e-4 }) |beside| {
+            const shift = settings.around + reached / 10 + beside * (@abs(settings.around) + (if (turn == 0) sizes[0] / sizes[1] else reached));
+            for (shifted, a[0..count], b[0..count]) |*value, x, y| value.* = x + shift * y;
+            _ = try sparse_lu.factor(&symbolic, &numeric, shifted, settings.pivoting, gpa, pool, width);
+            if (!numeric.singular[0]) break shift;
+        } else return if (turn == 0) error.SingularPencil;
+        const known = given;
+        const asked = settings.wanted + known;
+        const number = try sparse_eigen.nearest(gpa, .{ .factor = &numeric, .shift = shift, .pattern = pattern, .values = b[0..count] }, .{ .wanted = asked }, out, pool, width);
+        if (number == 0) return;
+        if (!try stand(gpa, &symbolic, pattern, a[0..count], b[0..count], shift, settings.pivoting, out[0..number], pool, width)) return if (turn == 0) error.NoConvergence;
+        const farthest = if (number < asked) sight * out[0].sub(.init(shift, 0)).magnitude() else out[number - 1].sub(.init(shift, 0)).magnitude();
+        const seen = farthest - @abs(shift - settings.around);
+        for (out[0..number]) |s| {
+            const distance = s.sub(.init(settings.around, 0)).magnitude();
+            // The ones known come again, and past what is seen there may be nearer ones that are not.
+            if (turn > 0 and (distance <= reached or distance > seen)) continue;
+            try found.append(gpa, .{ .s = s });
+            given += 1;
+        }
+        if (given >= settings.wanted or !(seen > reached)) return;
+        reached = seen;
     }
-    return error.SingularPencil;
 }
 
 /// Whether each of `values` is an eigenvalue: Newton on `1 / (l' (A + s B)^-1 r)`,

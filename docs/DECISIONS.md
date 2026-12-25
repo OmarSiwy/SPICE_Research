@@ -1752,7 +1752,7 @@ function's bordered pencil) rounds to about 1.5e-8, and a finite pole more
 than about 1e6 shifts away is dropped with them. Zeros are the bordered
 pencil `[G + sC, -e_b; e_out^T, 0]`. Past 200 unknowns (`unknowns_max`)
 the lane fails and nothing runs in its place (tested); a sparse
-shift-and-invert Arnoldi is what larger circuits need. The port's dense
+shift-and-invert Arnoldi is what larger circuits need. (SS15 took the cut at 1e-6 away.) The port's dense
 factor first swapped whole rows while its solve applied swaps one column at
 a time, and a test with eigenvalues hidden by a similarity caught it.
 
@@ -6450,8 +6450,8 @@ vector has none of its own the next of the chain is locked, `(H - mu) y =` the l
 `tests/pole_zero.zig` holds all three on a loop of 150 stages with known poles.
 Now 20 of 20 outputs of five decks are answered, 366 to 2,200 unknowns, 0.01 to 1.6 s; the
 long inner products run in vectors of eight (1.17 to 1.60 times the speed).
-*Not covered:* after a root the next is told from infinity for six decades only, so one zero
-at 300 rad/s beside others at 1e10 comes alone; the result's name says how many it gives.
+*Not covered then:* after a root the next is told from infinity for six decades only, so one zero
+at 300 rad/s beside others at 1e10 came alone. SS15 mended it.
 *Held* (`tests/pole_zero.zig`), and two pairs of the hot-path gate that failed on
 size now run.
 
@@ -6470,6 +6470,20 @@ core or four; (3) at most 10 lines in `src/`.
 record.
 *Result: held.* On one core `ac_amp_100` 0.735, `lna_sige` 0.860, `grid_ac_1k` 0.466, `filter_bank_1k` 0.654; on four 0.753, 0.904, 0.345 and
 0.318; the five others 0.985 to 1.022. The same bytes on 1, 4 and 16 workers, 10 lines in `src/`.
+
+**SS15. Infinity is taken out of a pole-zero's pencil by elimination, never by a size.** (25 December 2026.)
+*The fault.* SS8 took every root a million times beyond the shift for infinity's and said nothing: of an RC of 1 ms beside one of 1 ns
+the fast pole was lost, and an amplifier gave three of its seven poles. A circuit's poles span fifteen decades, so no size tells them from infinity.
+*What does* is the pencil: a row of `B` that is nothing is an equation of `A` alone, which gives one unknown by the others. It is
+taken out, and again until `B` is regular (`linear/deflation.zig`); what is left has finite roots only, as many as its order. Whether an entry
+is nothing is asked of a bound on the rounding of its own computation, kept beside each. Then the roots come in windows of 1e5
+about shifts that go outwards, for one QR gives only the near ones their digits. Where a pivot was mostly its own rounding the farthest
+root may be rounding's: it is given, and the plot's name calls it in doubt.
+*Past 100 unknowns in one block* (`sparse_eigen.zig`) no elimination is made. Where a shift finds fewer than were asked for, the next stands off by a
+tenth of what has been seen, and sees five decades farther; four shifts at most.
+*Judged* by random circuits: 25,787 roots of ordinary parts against 80 digits, none lost and none invented, the worst off by 2e-9, where the old cut lost
+494; 25,787 over sixteen decades, one lost (its digits are not in the matrix) where 5,233 were. Beside ngspice 47, 3,000 circuits, 6,780 roots of its own: 35 that it alone gives, 25 of them of 1e19 to 1e22 on circuits of kilohms and nanofarads, the other ten in two
+circuits, and five that we alone give; both circuits and our fifth root settled by determinants in 120 digits, which have ours and not its. Our roots rebuild the circuit's own `.ac` in all 3,000.
 
 **TN1. The noise of a transient at an instant: `tnoise`, a sweep back over the published run.** (In; the line was written before its first run.)
 A6's sweep (SS11) reads a store the transient never filled, under backward

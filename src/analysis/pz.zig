@@ -11,7 +11,7 @@
 //! are too many to want: it, and a row that asks, is given the
 //! `Params.nearest` poles and zeros nearest `Params.around`, and its result's
 //! name says so. The infinite eigenvalues a singular `C` leaves (the algebraic
-//! rows) are dropped. The batch's spine: its lanes gathered (`schedule`); `G` and `C`
+//! rows) are eliminated, and a root that may be rounding's is named (docs/DECISIONS.md SS15). The batch's spine: its lanes gathered (`schedule`); `G` and `C`
 //! at the operating points (`evaluate`, `stamp_linear`, `assemble`); both
 //! pencils solved (`factor`); the rows (`output`).
 //! Cites: circuit-sim-by-hand `analyses/04-ac-polezero-sparameters.md`
@@ -81,8 +81,7 @@ pub const Params = struct {
     output: core.UnknownId,
     /// How many poles and how many zeros are given, a conjugate pair never
     /// cut; null for all of them or, past `dense_eigen.unknowns_max`
-    /// unknowns, `nearest_default`. Fewer are given where the next stands a
-    /// million times farther from the point than the nearest: it is not told from infinity.
+    /// unknowns, `nearest_default`. Fewer are given where there are no more.
     nearest: ?u16 = null,
     /// The real point they are the nearest to, in radians a second.
     around: f64 = 0,
