@@ -100,6 +100,7 @@ fn gathered(record: *const abi.Layout, out: *const Columns, element: usize, plac
         for (assembly.placesOf(record, output, &buffer)) |entry| {
             const row = if (place) |merged| merged[entry.row] else entry.row;
             const column = if (entry.column) |own| (if (place) |merged| merged[own] else own) else 0;
+            if (@max(row, column) == abi.no_row) continue; // at ground: no unknown of the kernel
             planes[@backingInt(output.plane)][row][column] += if (entry.minus) -value else value;
         }
     }
@@ -206,10 +207,14 @@ test "every kernel agrees with VerA's evaluation of the same card, sums over mer
         out.run(device.entriesOf(kind).linearize, card, &in, 8, 0, count);
 
         var roots: [64]u8 = undefined;
-        const merges = device.mergesOf(model, card, roots[0..whole.unknown_count]).roots;
+        const merges = device.mergesOf(model, card, roots[0..whole.unknown_count]);
         var place: [64]u8 = undefined;
         var next: u8 = 0;
-        for (merges, 0..) |root, unknown| {
+        for (merges.roots, 0..) |root, unknown| {
+            if (merges.grounded >> @intCast(unknown) & 1 == 1) {
+                place[unknown] = abi.no_row;
+                continue;
+            }
             place[unknown] = if (root == unknown) next else place[root];
             next += @intFromBool(root == unknown);
         }
@@ -217,7 +222,7 @@ test "every kernel agrees with VerA's evaluation of the same card, sums over mer
         var in_whole: Columns = try .init(gpa, whole.unknown_count + whole.field_count + whole.state_count);
         defer in_whole.deinit(gpa);
         for (in_whole.values, 0..) |*column, index| {
-            if (index < whole.unknown_count) column.* = in.values[place[index]] else @memset(column, if (index == whole.unknown_count) 2 else 0);
+            if (index < whole.unknown_count and place[index] == abi.no_row) @memset(column, 0) else if (index < whole.unknown_count) column.* = in.values[place[index]] else @memset(column, if (index == whole.unknown_count) 2 else 0);
         }
         var out_whole: Columns = try .init(gpa, whole.linearize_count);
         defer out_whole.deinit(gpa);
@@ -407,13 +412,18 @@ test "a MOS transistor has a gate, a bipolar and a diode have none, kernel or no
         var circuit = built: {
             errdefer builder.deinit();
             const batch = try device.productionCard(&builder, device.modelOfKernel(kind), card, 1);
-            const nodes: [8]core.circuit.NodeId = @splat(builder.node(""));
-            try batch.instance(&builder, nodes[0..device.layoutOf(kind).terminal_count], &.{});
+            var nodes: [8]core.circuit.NodeId = @splat(builder.node(""));
+            for (&nodes, 0..) |*node, terminal| if (batch.grounded >> @intCast(terminal) & 1 == 1) {
+                node.* = core.circuit.ground;
+            };
+            try batch.instance(&builder, nodes[0..device.layoutOf(device.modelOfKernel(kind)).terminal_count], &.{});
             break :built try builder.finish();
         };
         defer circuit.deinit();
         const name = std.mem.span(device.layoutOf(kind).name);
-        const steered = std.mem.startsWith(u8, name, "bsim4va") or std.mem.startsWith(u8, name, "psp103");
+        const steered = for ([_][]const u8{ "bsim4va", "psp103", "bsimcmg" }) |mos| {
+            if (std.mem.startsWith(u8, name, mos)) break true;
+        } else false;
         errdefer std.debug.print("{t}\n", .{kind});
         try testing.expectEqual(steered, device.gated(circuit.batches[0]));
     }
@@ -443,8 +453,8 @@ test "a transient takes the same steps with a kernel and without: the charges th
                 b.resistor(in, out, 1e3);
                 b.capacitor(out, core.circuit.ground, 1e-14);
                 const batch = try device.productionCard(&b, device.modelOfKernel(kind), card, 1);
-                const nodes = [_]core.circuit.NodeId{ out, in, core.circuit.ground, core.circuit.ground };
-                const terminals = device.layoutOf(kind).terminal_count;
+                const nodes = [_]core.circuit.NodeId{ out, in, core.circuit.ground, core.circuit.ground, core.circuit.ground };
+                const terminals = device.layoutOf(device.modelOfKernel(kind)).terminal_count;
                 try batch.instance(&b, if (terminals == 2) &.{ out, core.circuit.ground } else nodes[0..terminals], &.{});
                 break :built try b.finish();
             };

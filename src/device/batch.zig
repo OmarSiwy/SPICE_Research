@@ -68,14 +68,16 @@ pub const ProductionCard = struct {
     /// Appends one instance: its terminal nodes in the model's unknown
     /// order and its instance values by name over VerA's defaults (`.{}`
     /// for the defaults). Never allocates.
-    /// Asserts that the batch is not full and that `terminals` holds one node per terminal.
+    /// Asserts that the batch is not full and that `terminals` holds one node per terminal of the model, ground for one
+    /// that a kernel leaves out.
     pub fn instance(self: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) CardError!void {
         const index = models.productionOf(self.kind).?;
         const record = vera_map.layout(index);
-        assert(terminals.len == record.terminal_count);
+        assert(terminals.len == vera_map.layout(vera_map.baseOf(index)).terminal_count);
+        if (std.debug.runtime_safety) for (terminals[record.terminal_count..]) |left_out| assert(left_out == circuit.ground);
         var fields: [std.math.maxInt(u8)]f64 = undefined;
         try vera_map.instance(index, fields[0..record.field_count], values);
-        builder.instance(self.id, terminals, fields[0..record.field_count]);
+        builder.instance(self.id, terminals[0..record.terminal_count], fields[0..record.field_count]);
     }
 };
 
@@ -105,7 +107,7 @@ pub fn Card(comptime kind: HandWritten) type {
 pub fn gated(batch: Batch) bool {
     const name = std.mem.span(models.layoutOf(kindOf(batch)).name);
     if (models.productionOf(kindOf(batch))) |index| if (vera_map.hasKernels(index) and
-        (std.mem.startsWith(u8, name, "bsim4va") or std.mem.startsWith(u8, name, "psp103"))) return true;
+        (std.mem.startsWith(u8, name, "bsim4va") or std.mem.startsWith(u8, name, "psp103") or std.mem.startsWith(u8, name, "bsimcmg"))) return true;
     var memory: [64]u64 = undefined;
     const rows = memory[0..models.layoutOf(kindOf(batch)).unknown_count];
     dcPatternOf(batch, rows);
@@ -220,7 +222,9 @@ pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, in
     const evaluated = models.kindOfProduction(index);
     var roots: [contract.unknowns_max]u8 = undefined;
     const merges = vera_map.merges(index, model_card, roots[0..record.unknown_count]);
-    return .{ .kind = evaluated, .grounded = merges.grounded, .id = try builder.batch(.{
+    // A kernel has no place for a terminal its cards hold at ground.
+    const left_out = (@as(u64, 1) << @intCast(vera_map.layout(vera_map.baseOf(index)).terminal_count)) - (@as(u64, 1) << @intCast(record.terminal_count));
+    return .{ .kind = evaluated, .grounded = merges.grounded | left_out, .id = try builder.batch(.{
         .kind = @backingInt(evaluated),
         .terminal_count = record.terminal_count,
         .internal_count = record.unknown_count - record.terminal_count,
@@ -352,16 +356,21 @@ pub fn inside(gpa: Allocator, batch: Batch, instance: u32, points: Points, out: 
     for (outputs, 0..) |*output, at| output.* = out[at * count ..].ptr;
 
     var buffer: [64]u8 = undefined;
-    const roots = vera_map.merges(model, batch.card, buffer[0..unknowns]).roots;
+    const merges = vera_map.merges(model, batch.card, buffer[0..unknowns]);
+    const roots = merges.roots;
     for (roots, 0..) |root, unknown| {
         const column = columns[unknown * count ..][0..count];
         if (root != unknown) {
             inputs[unknown] = inputs[root];
             continue;
         }
-        // A kernel's unknowns are the model's that merge into nothing, in their order.
+        if (merges.grounded >> @intCast(unknown) & 1 == 1) {
+            @memset(column, 0);
+            continue;
+        }
+        // A kernel's unknowns are the model's that merge into nothing and are not at ground, in their order.
         var own: u8 = 0;
-        for (roots[0..unknown], 0..) |other, earlier| own += @intFromBool(other == earlier);
+        for (roots[0..unknown], 0..) |other, earlier| own += @intFromBool(other == earlier and merges.grounded >> @intCast(earlier) & 1 == 0);
         const at = batch.unknownOf(if (served == model) root else own, instance);
         for (column, 0..) |*value, point| value.* = if (at == .none) 0 else points.data[point * points.stride + points.first + at.index()];
     }

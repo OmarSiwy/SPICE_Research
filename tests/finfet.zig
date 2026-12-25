@@ -180,6 +180,38 @@ test "a sweep that switches self-heating on decides the nodes anew at each point
     };
 }
 
+test "a kernel serves every transistor of the published cards, from -40 to 125 degrees and from 20 to 100 nm" {
+    // Oracle: `build/shapes.zig`: which shape was made for which card. A resistance at the ends, or heat, has no shape.
+    if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const gpa = testing.allocator;
+    const Case = struct { []const u8, []const u8, []const u8 };
+    for ([_]Case{
+        .{ "nmos_rvt l=20n nfin=3", ".temp 27", "bsimcmg_asap7_n" },
+        .{ "nmos_rvt l=100n nfin=20", ".temp 125", "bsimcmg_asap7_n" },
+        .{ "nmos_rvt l=20n nfin=3", ".temp 25", "bsimcmg_asap7_n_nominal" },
+        .{ "nmos_rvt l=24n nfin=1", ".temp -40", "bsimcmg_asap7_n_cold" },
+        .{ "pmos_rvt l=20n nfin=3", ".temp -40", "bsimcmg_asap7_p" },
+        .{ "pmos_rvt l=20n nfin=3", ".temp 25", "bsimcmg_asap7_p" },
+        .{ "pmos_rvt l=100n nfin=3", ".temp 125", "bsimcmg_asap7_p_long" },
+        .{ "warm l=20n nfin=3", ".temp 27", "bsimcmg" },
+    }) |case| {
+        errdefer std.debug.print("{s} {s}\n", .{ case[0], case[1] });
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var notes: frontend.Notes = .init(gpa);
+        defer notes.deinit();
+        const warm = try std.mem.replaceOwned(u8, arena.allocator(), try heated(arena.allocator(), true), "nmos_rvt", "warm");
+        const text = try std.fmt.allocPrint(arena.allocator(), "one\n{s}{s}\nvd d 0 0.7\nm1 d d 0 0 {s}\n.op\n.end\n", .{ if (std.mem.startsWith(u8, case[0], "warm")) warm else cards, case[1], case[0] });
+        var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text);
+        defer deck.deinit();
+        var job = try deck.build(gpa, &pool, &notes, &machine, .{});
+        defer job.deinit();
+        try testing.expectEqualStrings(case[2], @tagName(device.kindOf(job.built.circuit.batches[0])));
+    }
+}
+
 test "their small signals are ngspice's, at the drain and at the gate" {
     // Oracle: the fixture, 1 V at every gate at 1 GHz: the transconductance and the capacitances of 18 biases.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
