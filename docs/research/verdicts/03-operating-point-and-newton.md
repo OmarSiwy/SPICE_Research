@@ -367,14 +367,15 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **What would improve it.** A sweep pays some 100 steps a point; settling from the last point keeps its charge and would do, but then the answer depends on the way.
 - **Evidence.** [DECISIONS C13](../../DECISIONS.md), `tests/late_rungs.zig`, `tests/frontend/root.zig`.
 
-### op-metastable Tell an operating point that time would not hold: OPEN
+### op-metastable Tell an operating point that time would not hold: TAKEN
 
-- **What it is.** A latch halfway between its states solves the DC equations, and Newton finds it as readily as the others. Compare the sign of the determinant of `G` with that of `G + C / h` at a short `h`: a real mode that grows lies between them and turns it.
-- **Reasoning.** Both signs are products of pivots' signs, there once the matrix is factored. On a point that fails, settle in time from a small push.
-- **Seen.** `caravel_clocking_use` from the held climb: 18 ns still in ngspice's transient, then 31 nodes fell by up to 1.3 V. ngspice's own `.op` has no such test.
-- **What it assumes.** One such latch, or an odd number. Two alike cancel.
-- **What would kill it.** Healthy circuits whose sign turns, oscillators at rest aside, or pairs being the common case.
-- **Evidence.** [DECISIONS C14](../../DECISIONS.md).
+- **What it is.** A latch halfway between its states solves the DC equations, and Newton finds it as readily as the others. The sign of the determinant of `G` against that of `G` with a large conductance from every node to ground turns with an odd number of real modes that grow. Of the whole matrix two latches alike cancel, so it is taken of each strongly coupled cell by itself, and the cells are counted.
+- **Seen.** `caravel_clocking_use` from the held climb: 18 ns still in ngspice's transient, then 31 nodes fell by up to 1.3 V. `mem_plus`: 6 or all 1,024 cells between their states, by rounding alone. ngspice's own `.op` has no such test.
+- **Measured.** Right on all 125 points of a study whose oracle is an eigensolver, and on 121 asked in the core; at most one iteration of the climb or a twentieth of it.
+- **Told, not mended.** A push chooses a state that nobody asked for. A warning says how many cells, names a node, and that `.nodeset` or `.ic` chooses.
+- **What failed.** A random push and four time steps: false alarms on every point that holds. Counting the pivots that turn: likewise. The sign of the whole: blind to pairs.
+- **What it cannot see.** Two latches in one cell, resistor mesh over 64 unknowns, a latch of ideal sources by formula.
+- **Evidence.** [DECISIONS C15](../../DECISIONS.md), `research/balanced`, `tests/frontend/root.zig`.
 
 ### es-sweep-heads The first points of a sweep's pieces in order: TAKEN
 

@@ -200,6 +200,8 @@ fn writeAnswers(
         try run.writeCurrent(writer, circuit, current);
         try writer.print("\n", .{});
     }
+    const undecided = report.undecided;
+    if (undecided.cells > 0) try writer.print("undecided {d} {s}\n", .{ undecided.cells, if (undecided.node < circuit.nodeCount()) circuit.nodeName(.from(undecided.node)) else "inside" });
     for (report.continuation) |record| {
         try writer.print("continuation {?t}", .{record.converged_on});
         for (std.enums.values(@TypeOf(record.iterations).Key)) |rung| try writer.print(" {t}={d}", .{ rung, record.iterations.get(rung) });
