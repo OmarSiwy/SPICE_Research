@@ -71,7 +71,8 @@ def column(names, name):
     name = name.lower()
     # ngspice's raw file puts what is no node's voltage in `v()` too; ESpice calls two impedances resistances.
     inside = name[2:-1] if name.startswith(("v(", "i(")) and name.endswith(")") else name
-    for spelling in (name, f"v({name})", f"i({name.removesuffix('#branch')})", inside):
+    # Of a Y's two currents ngspice's file calls each `i(y1)`; the first is the one that is found by that name.
+    for spelling in (name, f"v({name})", f"i({name.removesuffix('#branch')})", inside, f"{inside}#branch1"):
         if spelling in names:
             return names.index(spelling)
     # ESpice's names about a period: `tf_h-1` is the output's sideband, and a density is ours squared (`judge`).

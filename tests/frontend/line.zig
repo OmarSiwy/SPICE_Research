@@ -174,9 +174,9 @@ test "an O and a Y are the line their model says, and without loss a T" {
     for ([_]struct { []const u8, []const u8, usize }{
         .{ "o1 a 0 b 0 m\n.model m ltra r=20 l=250n g=0 c=100p len=2\n", "o1#i1", 0 },
         .{ "O1 a 0 b 0 M\n.model m LTRA(r=20 l=250n c=100p len=2 rel=1 abs=1 steplimit quadinterp compactrel=1e-3 truncdontcut)\n", "o1#i1", 1 },
-        .{ "y1 a 0 b 0 m\n.model m txl r=20 l=250n g=0 c=100p length=2\n", "y1#i1", 0 },
-        .{ "y1 a 0 b 0 m len=2\n.model m txl r=20 l=250n c=100p length=7\n", "y1#i1", 0 },
-        .{ "y1 a 0 b 0 m length=5\n.model m txl r=20 l=250n c=100p length=2\n", "y1#i1", 1 },
+        .{ "y1 a 0 b 0 m\n.model m txl r=20 l=250n g=0 c=100p length=2\n", "y1#branch1", 0 },
+        .{ "y1 a 0 b 0 m len=2\n.model m txl r=20 l=250n c=100p length=7\n", "y1#branch1", 0 },
+        .{ "y1 a 0 b 0 m length=5\n.model m txl r=20 l=250n c=100p length=2\n", "y1#branch1", 1 },
         .{ ".param half=1\nx1 a b lossy\n.subckt lossy p q\no1 p 0 q 0 m\n.model m ltra r={20*half} l=250n c=100p len={2*half}\n.ends\n", "x1.o1#i1", 0 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});

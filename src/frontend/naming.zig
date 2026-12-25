@@ -119,7 +119,10 @@ fn rename(arena: Allocator, names: *const Names, columns: []const []const u8) Al
         into.* = if (std.mem.cutPrefix(u8, column, "i(")) |rest|
             if (names.of(std.mem.cutSuffix(u8, rest, ")") orelse rest)) |found|
                 // A line has a current at either end: ngspice's names for them.
-                if (std.mem.findScalar(u8, lines.letters, leafOf(found.name)) != null) try arena.print("{s}#i{s}", .{ found.name, if (found.part[0] == '0') "1" else "2" }) else try arena.print("i({s})", .{found.name})
+                if (std.mem.findScalar(u8, lines.letters, leafOf(found.name)) != null)
+                    try arena.print("{s}#{s}{s}", .{ found.name, if (leafOf(found.name) == 'y') "branch" else "i", if (found.part[0] == '0') "1" else "2" })
+                else
+                    try arena.print("i({s})", .{found.name})
             else
                 try arena.dupe(u8, column)
         else if (std.mem.cutSuffix(u8, column, "#input_impedance")) |source|
