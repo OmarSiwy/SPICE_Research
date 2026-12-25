@@ -61,7 +61,7 @@ pub const Model = struct {
         return null;
     }
 
-    /// What release 47 of ngspice does with this diode or level-2 transistor and the core does not (docs/DECISIONS.md
+    /// What release 47 of ngspice does with this diode, bipolar or level-2 transistor and the core does not (docs/DECISIONS.md
     /// M13), as a sentence; null where both agree. `together`: devices side by side.
     pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64) ?[]const u8 {
         const name = @tagName(model.kind.?);
@@ -69,13 +69,16 @@ pub const Model = struct {
             if ((model.worth("vmax") orelse 0) == 0 or (model.worth("nfs") orelse 0) != 0) return null;
             return "ngspice 47 lets this transistor conduct under its threshold, for it has vmax and no nfs, and its current then jumps at 0 V between drain and source; not here";
         }
-        if (!std.mem.eql(u8, name, "diode")) return null;
+        const bipolar = std.mem.eql(u8, name, "gummel_poon");
+        if (!bipolar and !std.mem.eql(u8, name, "diode")) return null;
         var area: f64 = 1;
         var sides: u32 = 0;
         for (geometry) |parameter| {
             if (std.ascii.eqlIgnoreCase(parameter.name, "area")) area = parameter.value;
             sides += @intFromBool(std.ascii.eqlIgnoreCase(parameter.name, "w") or std.ascii.eqlIgnoreCase(parameter.name, "l"));
         }
+        // With both currents of its own given each is multiplied once.
+        if (bipolar) return if (area == 1 or (model.worth("ibe") != null and model.worth("ibc") != null)) null else "ngspice 47 multiplies a bipolar's base-collector current by its area twice; " ++ since;
         const by_sides = model.worth("level") == 3;
         if ((model.worth("isr") orelse 0) != 0) return "ngspice 47 holds its recombination current (isr) in reverse at the value of -3 kT/q; " ++ since;
         if ((model.worth("bv") orelse 0) != 0 and area != 1 and !by_sides) return "ngspice 47 leaves the area out of its breakdown current (ibv); " ++ since;

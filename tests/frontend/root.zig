@@ -17,6 +17,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const description = @import("description");
 const exec = @import("exec");
+const device = @import("device");
 const frontend = @import("frontend");
 const output = @import("output");
 const plan = @import("plan");
@@ -465,6 +466,35 @@ test "a diode that release 47 of ngspice treats otherwise than its own later sou
         try testing.expect(std.mem.find(u8, note.text, wanted[1]) != null);
     }
     try testing.expectApproxEqRel(2 * try last(told.results[0], "i(v2)"), try last(told.results[0], "i(v3)"), 1e-9);
+}
+
+test "what release 47 of ngspice does otherwise with a bipolar's area is said once a run, however many cards it is of" {
+    // Oracle: `bjttemp.c` of ngspice 47 beside its head (c071439): the area counts twice in the base-collector current, but
+    // for a card with both currents of its own. Two cards and three transistors it holds of, one line; none of area 1.
+    if (!@hasField(device.Kind, "gummel_poon")) return error.SkipZigTest;
+    const deck =
+        \\bipolars
+        \\.model one npn is=1e-16
+        \\.model two pnp is=1e-16
+        \\.model own npn is=1e-16 ibe=1e-16 ibc=2e-16
+        \\v1 c 0 1
+        \\v2 b 0 0.6
+        \\q0 c b 0 one
+        \\q1 c b 0 own area=2
+        \\q2 c b 0 one area=2
+        \\q3 c b 0 one area=3
+        \\q4 c b 0 two area=2
+        \\.op
+        \\
+    ;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    _ = try answerWith(arena.allocator(), &notes, deck);
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expectEqual(2, notes.rows.items[0].line);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "by its area twice") != null);
 }
 
 test "the values of a call name each other as ngspice has it" {
