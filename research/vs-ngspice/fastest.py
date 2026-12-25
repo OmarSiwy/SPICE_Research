@@ -31,7 +31,7 @@ operating point: both start at the settled state (`uic`).
 once, starting at another one each time.
 *Accuracy.* Both at their defaults, against the testbed's fine tables where a
 case has one: the worst error at a program's own points over the watched
-nodes, and its root mean square; the core's over ngspice's.
+nodes, which are nodes that move, and its root mean square; the core's over ngspice's.
 """
 import json
 import os
@@ -72,7 +72,7 @@ class Circuit:
         self.name = name
         d = testbed.describe(name)
         self.nodes = list(d.nodes)
-        self.watch = d.watch = spread_out(self.nodes)
+        self.watch = d.watch = spread_out(moving(name, self.nodes))
         if d.analysis[0] != "tran":
             raise SystemExit(f"{name} is no transient")
         self.core = d.core_text()
@@ -89,7 +89,7 @@ class Layout(Circuit):
         self.name = name
         lines = open(os.path.join(DATA, name + ".txt")).read().split("\n")
         self.nodes = [line.split()[1] for line in lines if line.startswith("node ")]
-        self.watch = spread_out(self.nodes)
+        self.watch = spread_out(moving(name, self.nodes))
         with open(os.path.join(DATA, name + ".ngspice"), "rb") as table:
             _, columns = struct.unpack("<2q", table.read(16))
             start = struct.unpack(f"<{columns + 1}d", table.read(8 * (columns + 1)))[1:]
@@ -115,6 +115,16 @@ class Layout(Circuit):
                 self.tran = " ".join(w) + " uic"
         self.elements += [f".ic v({n})={v!r}" for n, v in zip(self.nodes, start)]
         self.transistors = sum(line.startswith("m ") for line in lines)
+
+
+def moving(name, nodes):
+    """The nodes that move in ngspice's table of every node, by a hundredth of the largest swing or more; all of them without a table. A chain's first
+    hundred stages switch and its other 4,900 wait: watched evenly, both programs stood still and were timed (tran_chain_10k, until 25 December 2026)."""
+    path = os.path.join(DATA, name + ".ngspice")
+    if not os.path.exists(path):
+        return nodes
+    swings = np.ptp(testbed.read_table(path)[:, 1:], axis=0)
+    return [n for n, swing in zip(nodes, swings) if swing >= 0.01 * swings.max()]
 
 
 def spread_out(nodes):
