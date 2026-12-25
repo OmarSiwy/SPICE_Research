@@ -83,8 +83,9 @@ fn expectSame(arena: Allocator, circuit: *const Circuit, params: tran.Params, pi
 /// capacitor to ground, `chords` to nodes drawn at random, and one
 /// square-law transistor: few entries that fill in to a thick factor. With
 /// `currents` an ammeter behind the pulse, one between two nodes and a
-/// coil; or two ammeters across one pair of nodes, whose currents no equation tells apart.
-fn tangle(gpa: Allocator, nodes: u32, chords: u32, currents: enum { none, taken, looped }) !Circuit {
+/// coil; or two ammeters across one pair of nodes, whose currents no equation tells apart. `linear` is `taken` without the transistor.
+fn tangle(gpa: Allocator, nodes: u32, chords: u32, currents: enum { none, taken, looped, linear }) !Circuit {
+    const taken = currents == .taken or currents == .linear;
     var b: core.circuit.Builder = try .init(gpa, .{ .nodes = nodes + 2, .name_bytes = 8 * nodes, .voltage_sources = 3, .waveform_values = 7, .resistors = nodes, .capacitors = nodes * (1 + chords), .batches = 2 });
     errdefer b.deinit();
     const ids = try gpa.alloc(core.circuit.NodeId, nodes);
@@ -94,11 +95,11 @@ fn tangle(gpa: Allocator, nodes: u32, chords: u32, currents: enum { none, taken,
     var name: [8]u8 = undefined;
     for (ids, 0..) |*id, index| id.* = b.node(std.fmt.bufPrint(&name, "n{d}", .{index}) catch unreachable);
     var prng: std.Random.DefaultPrng = .init(0x7a9);
-    const fed = if (currents == .taken) b.node("fed") else in;
-    if (currents == .taken) b.voltageSource(in, fed, 0);
+    const fed = if (taken) b.node("fed") else in;
+    if (taken) b.voltageSource(in, fed, 0);
     if (currents != .none) b.voltageSource(ids[7], ids[90], 0);
     if (currents == .looped) b.voltageSource(ids[7], ids[90], 0);
-    if (currents == .taken) (try device.card(&b, .lrs, .{}, 1)).instance(&b, .{ ids[20], ids[200] }, .{ .l = 1e-9, .rs = 0.5 });
+    if (taken) (try device.card(&b, .lrs, .{}, 1)).instance(&b, .{ ids[20], ids[200] }, .{ .l = 1e-9, .rs = 0.5 });
     for (ids, 0..) |id, index| {
         b.resistor(if (index == 0) fed else ids[index - 1], id, 100);
         b.capacitor(id, core.circuit.ground, 1e-15);
@@ -107,6 +108,7 @@ fn tangle(gpa: Allocator, nodes: u32, chords: u32, currents: enum { none, taken,
             if (other != index) b.capacitor(id, ids[other], 0.2e-15);
         }
     }
+    if (currents == .linear) return b.finish();
     const m = try device.card(&b, .sql, .{ .vth = 0.4, .lambda = 0.05 }, 1);
     m.instance(&b, .{ ids[nodes / 2], ids[0], core.circuit.ground }, .{ .k = 1e-4 });
     return b.finish();
@@ -225,6 +227,29 @@ test "a coil and two ammeters leave a circuit its held factor, and two sources a
     writer = .fixed(&buffer);
     try run.writeCurrent(&writer, &circuit, .from(circuit.unknown_count - 1));
     try testing.expectEqualStrings("i(batch0.0.0) lrs n20 n200", writer.buffered());
+}
+
+test "a linear circuit behind a held factor is solved once a step, to the exact factor's answers" {
+    // Oracle: its counts, one solve for each step tried and none to test a factor, since the held solve tests each of its
+    // answers on the matrix; and the same run with sparse LU pinned, steps equal, answers within 1e-5 of each column's greatest.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var circuit = try tangle(testing.allocator, 300, 4, .linear);
+    defer circuit.deinit();
+    const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 0.4e-9, .print_step = 4e-12 }} };
+    const got = try solve(arena.allocator(), &circuit, &one_tran, parameters, .{ .linear = .held_factor }, .{}, 1);
+    const want = try solve(arena.allocator(), &circuit, &one_tran, parameters, .{ .linear = .sparse_lu }, .{}, 1);
+    const steps = got.steps[0];
+    try testing.expect(steps.accepted > 50 and steps.restamps > 5);
+    try testing.expectEqual(steps.accepted + steps.rejected, steps.iterations);
+    try testing.expectEqual(@as(u64, steps.iterations), got.krylov[0].solves);
+    try testing.expectEqual(want.steps[0].accepted, steps.accepted);
+    const stride = want.results[0].varnames.len;
+    for (0..stride) |column| {
+        var greatest: f64 = 0;
+        for (0..want.results[0].npoints) |point| greatest = @max(greatest, @abs(want.results[0].data[point * stride + column]));
+        for (0..want.results[0].npoints) |point| try testing.expectApproxEqAbs(want.results[0].data[point * stride + column], got.results[0].data[point * stride + column], 1e-5 * greatest + 1e-9);
+    }
 }
 
 test "the planner holds a thick matrix's factor unasked, a pin undoes it, and a report replays" {
