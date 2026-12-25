@@ -12,22 +12,19 @@
 //! last leaves with a source, where the order would take the first of them. A row that reads
 //! other columns too, a controlled source's, goes before those. What is not such a source, a
 //! node that only sources hold among them, keeps the pivots it was matched to.
-//! Cites: docs/DECISIONS.md OR6; Bunch and Kaufman 1977, whose pivots of two by two these are, known beforehand.
+//! Cites: docs/DECISIONS.md SO13; Bunch and Kaufman 1977, whose pivots of two by two these are, known beforehand.
 //!
 //! Contents:
+//! - `pub const Given = struct`: a pattern by columns and by rows, its matching, and the columns already taken.
 //! - `pub const Pairs = struct`: the sources of one pattern.
 //!     - `pub fn init(gpa: Allocator, given: Given) Allocator.Error!?Pairs`
 //!     - `pub fn deinit(pairs: *Pairs, gpa: Allocator) void`
 //!     - `pub fn arrange(pairs: *const Pairs, gpa: Allocator, given: Given, order: []u32, row_of_column: []u32) Allocator.Error!void`
-//! - `pub const Given = struct`: a pattern by columns and by rows, its matching, and the columns already taken.
 
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const take = @import("core").take;
-
-/// No vertex: ground, or a node whose potential is known by then.
-const none: u32 = std.math.maxInt(u32);
 
 /// A pattern by columns and by rows, the row each column was matched to and
 /// back, and per column whether it leads the order already.
@@ -53,9 +50,6 @@ pub const Given = struct {
         return given.led[node] == 0 and given.led[given.column_of_row[node]] == 0;
     }
 };
-
-/// The current of a source and the nodes it ties; the second is `none` where only one is still unknown.
-const Source = struct { current: u32, ends: [2]u32 };
 
 /// The sources of one pattern that are eliminated in pairs.
 pub const Pairs = struct {
@@ -229,6 +223,12 @@ pub const Pairs = struct {
     }
 };
 
+/// No vertex: ground, or a node whose potential is known by then.
+const none: u32 = std.math.maxInt(u32);
+
+/// The current of a source and the nodes it ties; the second is `none` where only one is still unknown.
+const Source = struct { current: u32, ends: [2]u32 };
+
 // ---- private ----
 
 /// The source whose current `column` is: one or two nodes, still unknown and with a diagonal, hold
@@ -301,7 +301,7 @@ const Entries = struct {
         for (plane, map.segment_starts[0..plane.len], map.segment_starts[1..]) |*value, from, to| {
             value.* = 0;
             for (map.cell_of, 0..) |cell, k| {
-                if (cell >= from and cell < to) value.* += entries.values.items[k];
+                if (cell.index() >= from and cell.index() < to) value.* += entries.values.items[k];
             }
         }
         var planned: symbolic.Symbolic = try .init(gpa, assembled.pattern, ordering);
@@ -367,8 +367,9 @@ test "a circuit with ammeters keeps every planned pivot, and costs little more t
         for ([_]symbolic.Ordering{ .minimum_degree, .nested_dissection, .independent_sets }) |ordering| {
             const steps, const pairs = try with.left(n, ordering);
             const least = (try without.left(nodes, ordering))[1];
-            std.debug.print("{t} left {d} pairs {d} for {d}\n", .{ ordering, steps, pairs, least });
             try testing.expectEqual(@as(u64, 0), steps);
+            // Sixty ammeters on 144 nodes add 0 to 58% here.
+            try testing.expect(pairs < 2 * least);
         }
     }
 }

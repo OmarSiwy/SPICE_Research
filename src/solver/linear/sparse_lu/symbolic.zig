@@ -51,6 +51,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const take = core.take;
 const transversal = @import("transversal.zig");
+const Pairs = @import("pairs.zig").Pairs;
 const numbering = @import("numbering.zig");
 const nested_dissection = @import("nested_dissection/root.zig");
 const independent_sets = @import("independent_sets.zig");
@@ -572,7 +573,7 @@ pub fn structureOf(gpa: Allocator, column_starts: []const u32, rows: []const u32
 /// 1e60 after fifty) until the threshold rule leaves the source's unit
 /// pivot for it and the last pivot cancels below `pivtol`, which ended
 /// plain Newton at its second iteration (docs/DECISIONS.md PA3).
-fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []const u32, rows: []const u32, row_of_column: []const u32, elimination: []u32) Allocator.Error!void {
+fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []const u32, rows: []const u32, row_of_column: []u32, elimination: []u32) Allocator.Error!void {
     assert(ordering != .natural);
     const n = elimination.len;
     const words = try gpa.alloc(u32, 6 * n + 2 + 2 * rows.len);
@@ -624,6 +625,11 @@ fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []con
     for (queue[0..leading]) |column| left[column] = 1;
     if (leading == n) return;
 
+    // The currents of sources between nodes, which are eliminated beside one of them (DECISIONS SO13): the ordering sees the symmetric pattern.
+    const given: @import("pairs.zig").Given = .{ .column_starts = column_starts, .rows = rows, .row_starts = row_starts, .columns_of_row = columns_of_row, .row_of_column = row_of_column, .column_of_row = column_of_row, .led = left };
+    var pairs: ?Pairs = try .init(gpa, given);
+    defer if (pairs) |*found| found.deinit(gpa);
+
     // The rest, relabelled 0 .. n - leading in column order, by the ordering.
     var count: u32 = 0;
     for (left, 0..) |taken, column| {
@@ -637,7 +643,7 @@ fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []con
         local_starts[at] = entries;
         at += 1;
         for (rows[column_starts[column]..column_starts[column + 1]]) |row| {
-            const variable = local[column_of_row[row]];
+            const variable = local[if (pairs != null and pairs.?.natural[row]) row else column_of_row[row]];
             if (variable == none) continue;
             local_rows[entries] = variable;
             entries += 1;
@@ -660,6 +666,7 @@ fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []con
         remaining += 1;
     }
     for (rest_order) |*column| column.* = queue[column.*];
+    if (pairs) |*found| try found.arrange(gpa, given, rest_order, row_of_column);
 
     // A column whose pivot row holds nothing else leads the rest, the
     // rest's order otherwise kept: its step updates no later row, so it

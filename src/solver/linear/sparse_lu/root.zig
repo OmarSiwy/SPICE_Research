@@ -761,6 +761,7 @@ test {
     _ = @import("independent_sets.zig");
     _ = @import("resume.zig");
     _ = @import("transversal.zig");
+    _ = @import("pairs.zig");
     _ = nested_dissection;
     _ = solve_forms;
     _ = tile;
