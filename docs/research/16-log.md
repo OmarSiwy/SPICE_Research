@@ -130,7 +130,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| open: operating points that time would not hold, told by the sign of each strongly coupled cell's determinant at two shifts | 6 and 1,024 cells of `mem_plus`, 250 of `latches_1k`, 1 of `mcnc_latch`, 1 of a layout, each as an eigensolver or the nodes' levels have it; silent on 117 points, rings and LC oscillators among them | C15, `research/balanced` |
+| in: operating points that time would not hold are told, never pushed, by the sign of each strongly coupled cell's determinant at two shifts | 6 and 1,024 cells of `mem_plus`, 250 of `latches_1k`, 1 of `mcnc_latch`, 1 of a layout, each as an eigensolver or the nodes' levels have it; silent on 117 points, rings and LC oscillators among them; at most one iteration of the climb or a twentieth; 199 lines where 120 was the line | C15, `research/balanced` |
+| for the coverage table: `mcnc_latch` starts between its states, in ngspice 47 at the same volts to seven digits | which way it falls is rounding, so its row compares two chances; a `.nodeset` would make it a test | C15 |
+| open: an operating point from which a pair of roots grows and swings could say "it oscillates" | no sign turns there; two rings, a VCO and a Colpitts have such pairs | C15 |
 | out: a random push and four time steps at five lengths; counting pivots that turn; the whole determinant's sign | false alarms on every point that holds, twice; equal cells cancel | C15, `research/balanced` |
 | fault: one stray wire between two capacitors kept a circuit from its operating point | `smult20`, 11,559 transistors, 7.6 s now, ngspice 47 none in 170 s; `pc_frame` 11.7 s, `dac` 0.8 with level 2 mended | C14 |
 | fault: the card's inverses were made at the start and never again | every solve at its cap of 40 applications once an extracted memory switched; four small circuits and 300 ps never showed it, a deck of 13 times the steps did | TW12 |

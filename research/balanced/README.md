@@ -58,3 +58,6 @@ a cell of over 64 unknowns cut again at 0.01 and 0.1, for a coarser cut only eve
 Allowed was one iteration of the climb or a twentieth of it, whichever is more; the dearest, `schmitt_sweep`, takes 0.43 of that.
 
 *Not known yet:* two latches inside one cell cancel, seen nowhere so far.
+
+**In the core** (`src/solver/nonlinear/undecided.zig`, asked by `vs-driver` over 121 points of the table, 25 December 2026): 6 and 1,024 cells of `mem_plus`, 250 of `latches_1k`, 1 of `mcnc_latch`, none elsewhere.
+Its price on one core, the least of five pairs of runs, ALONE: 0.2 us on `opamp_two_stage`, 1.4 on `schmitt_sweep` (4.6%, the dearest share), 326 on `logic_10k` (2.2%), 909 on `mem_plus` (0.3%).
