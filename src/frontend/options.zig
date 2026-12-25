@@ -97,7 +97,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
                     // Taken first: an `or` that knows its answer would leave the word, and this loop has no end then.
                     const word = cursor.name();
                     asked.settings.starts = asked.settings.starts or word == comptime names.of("uic");
-                } else cursor.skipValue();
+                } else cursor.skipUnbroken();
                 assert(cursor.at > item.place.at);
             }
         },
@@ -129,7 +129,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
                     continue;
                 }
                 if (try accuracy(evaluator, cursor, &asked.accuracy, name)) continue;
-                cursor.skipValue();
+                cursor.skipUnbroken();
             }
             if (!isSettled(name)) try evaluator.notes.warn(&evaluator.outline.files, .ignored, item.place, "option '{s}' is not read", .{evaluator.outline.files.wordAt(item.place)});
         },

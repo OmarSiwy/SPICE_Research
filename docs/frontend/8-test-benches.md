@@ -76,7 +76,7 @@ q                   =   -1.65943e-14 from=  0.00000e+00 to=  1.00000e-09
 - An event is `rise=`, `fall=` or `cross=` with a count, or `last`. `td=1n` ignores everything before 1 ns.
 - A level, a time or a window may be an expression, and may name earlier measurements: `when vdb(out)='gain-3.01'`.
 - The quantity is `v(node)`, `v(a,b)` for a difference, `i(source)`, or an expression: `par('v(a)*i(vsup)')`. In `ac` also `vm vdb vp vr vi`.
-- A measurement that finds nothing says `failed` and does not stop the others.
+- A measurement that finds nothing says `failed` and does not stop the others. The program ends with 0 all the same, so a script looks for the word.
 
 ## Saving
 
