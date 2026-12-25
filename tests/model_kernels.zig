@@ -19,6 +19,7 @@ const run = @import("run");
 const sched = @import("sched");
 const cards = @import("fixtures/models/circuits.zig").cards;
 const abi = device.abi;
+const model_cards = @import("model_cards");
 
 /// Elements of one batch of these tests: whole vectors of every width, and seven left over.
 const count = 263;
@@ -100,10 +101,66 @@ fn gathered(record: *const abi.Layout, out: *const Columns, element: usize, plac
         for (assembly.placesOf(record, output, &buffer)) |entry| {
             const row = if (place) |merged| merged[entry.row] else entry.row;
             const column = if (entry.column) |own| (if (place) |merged| merged[own] else own) else 0;
+            if (@max(row, column) == abi.no_row) continue; // at ground: no unknown of the kernel
             planes[@backingInt(output.plane)][row][column] += if (entry.minus) -value else value;
         }
     }
     return planes;
+}
+
+/// Expects kernel `kind` to give what its model gives on `card`, at `elements` random points.
+fn expectModel(gpa: std.mem.Allocator, kind: device.Kind, card: []const f64, elements: usize, random: std.Random) !void {
+    const model = device.modelOfKernel(kind);
+    const record = device.layoutOf(kind);
+    const whole = device.layoutOf(model);
+    const n: usize = record.unknown_count;
+    var in: Columns = try .init(gpa, n + record.field_count + record.state_count);
+    defer in.deinit(gpa);
+    points(record, &in, random, 1.2);
+    for (in.values[n + 1 ..]) |*column| @memset(column, 0);
+    var out: Columns = try .init(gpa, record.linearize_count);
+    defer out.deinit(gpa);
+    out.run(device.entriesOf(kind).linearize, card, &in, 8, 0, elements);
+
+    var roots: [64]u8 = undefined;
+    const merges = device.mergesOf(model, card, roots[0..whole.unknown_count]);
+    var place: [64]u8 = undefined;
+    var next: u8 = 0;
+    for (merges.roots, 0..) |root, unknown| {
+        if (merges.grounded >> @intCast(unknown) & 1 == 1) {
+            place[unknown] = abi.no_row;
+            continue;
+        }
+        place[unknown] = if (root == unknown) next else place[root];
+        next += @intFromBool(root == unknown);
+    }
+    try testing.expectEqual(record.unknown_count, next);
+    var in_whole: Columns = try .init(gpa, whole.unknown_count + whole.field_count + whole.state_count);
+    defer in_whole.deinit(gpa);
+    for (in_whole.values, 0..) |*column, index| {
+        if (index < whole.unknown_count and place[index] == abi.no_row) @memset(column, 0) else if (index < whole.unknown_count) column.* = in.values[place[index]] else @memset(column, if (index == whole.unknown_count) 2 else 0);
+    }
+    var out_whole: Columns = try .init(gpa, whole.linearize_count);
+    defer out_whole.deinit(gpa);
+    out_whole.run(device.entriesOf(model).linearize, card, &in_whole, 1, 0, elements);
+
+    const bounds: [4]f64 = .{ 1e-9, if (model == .bsim4va) 1e-9 else 1e-6, 1e-9, 1e-6 };
+    const floors: [4]f64 = .{ 1e-18, 1e-15, 1e-26, 1e-26 };
+    for (0..elements) |element| {
+        const expected = gathered(whole, &out_whole, element, &place);
+        const value = gathered(record, &out, element, null);
+        for (expected, value, bounds, floors, 0..) |want, have, bound, floor, plane| {
+            var scale: f64 = 0;
+            for (want) |row| for (row) |entry| {
+                scale = @max(scale, @abs(entry));
+            };
+            for (want[0..n], have[0..n], 0..) |a, b, row| for (a[0..n], b[0..n], 0..) |x, y, column| {
+                if (@abs(x - y) <= bound * scale + floor) continue;
+                std.debug.print("{t}: plane {d}, row {d}, column {d}, element {d}: {e} against {e}, largest {e}\n", .{ kind, plane, row, column, element, y, x, scale });
+                return error.TestUnexpectedResult;
+            };
+        }
+    }
 }
 
 test "BSIM4's kernels keep no state: its charges stand under factors the card fixes" {
@@ -191,54 +248,47 @@ test "every kernel agrees with VerA's evaluation of the same card, sums over mer
     var prng: std.Random.DefaultPrng = .init(0xe9a1);
     var buffer: [64]device.Kind = undefined;
     for (kernels(&buffer)) |kind| {
-        const model = device.modelOfKernel(kind);
-        const record = device.layoutOf(kind);
-        const whole = device.layoutOf(model);
         const card = try device.example(gpa, kind);
         defer gpa.free(card);
-        const n: usize = record.unknown_count;
-        var in: Columns = try .init(gpa, n + record.field_count + record.state_count);
-        defer in.deinit(gpa);
-        points(record, &in, prng.random(), 1.2);
-        for (in.values[n + 1 ..]) |*column| @memset(column, 0);
-        var out: Columns = try .init(gpa, record.linearize_count);
-        defer out.deinit(gpa);
-        out.run(device.entriesOf(kind).linearize, card, &in, 8, 0, count);
+        try expectModel(gpa, kind, card, count, prng.random());
+    }
+}
 
-        var roots: [64]u8 = undefined;
-        const merges = device.mergesOf(model, card, roots[0..whole.unknown_count]).roots;
-        var place: [64]u8 = undefined;
-        var next: u8 = 0;
-        for (merges, 0..) |root, unknown| {
-            place[unknown] = if (root == unknown) next else place[root];
-            next += @intFromBool(root == unknown);
-        }
-        try testing.expectEqual(record.unknown_count, next);
-        var in_whole: Columns = try .init(gpa, whole.unknown_count + whole.field_count + whole.state_count);
-        defer in_whole.deinit(gpa);
-        for (in_whole.values, 0..) |*column, index| {
-            if (index < whole.unknown_count) column.* = in.values[place[index]] else @memset(column, if (index == whole.unknown_count) 2 else 0);
-        }
-        var out_whole: Columns = try .init(gpa, whole.linearize_count);
-        defer out_whole.deinit(gpa);
-        out_whole.run(device.entriesOf(model).linearize, card, &in_whole, 1, 0, count);
-
-        const bounds: [4]f64 = .{ 1e-9, if (model == .bsim4va) 1e-9 else 1e-6, 1e-9, 1e-6 };
-        const floors: [4]f64 = .{ 1e-18, 1e-15, 1e-26, 1e-26 };
-        for (0..count) |element| {
-            const expected = gathered(whole, &out_whole, element, &place);
-            const value = gathered(record, &out, element, null);
-            for (expected, value, bounds, floors, 0..) |want, have, bound, floor, plane| {
-                var scale: f64 = 0;
-                for (want) |row| for (row) |entry| {
-                    scale = @max(scale, @abs(entry));
-                };
-                for (want[0..n], have[0..n], 0..) |a, b, row| for (a[0..n], b[0..n], 0..) |x, y, column| {
-                    if (@abs(x - y) <= bound * scale + floor) continue;
-                    std.debug.print("{t}: plane {d}, row {d}, column {d}, element {d}: {e} against {e}, largest {e}\n", .{ kind, plane, row, column, element, y, x, scale });
-                    return error.TestUnexpectedResult;
-                };
+test "BSIM-CMG's kernels agree with VerA's evaluation of 200 random cards of each polarity around ASAP7's" {
+    // Oracle and bounds: as above. Every number of the card but its flags and its `type` moves by up to a tenth, the
+    // length, the fins and the temperature over what the kit is used at; the points have the drain on either side of the
+    // source. A value the kernel took for another card's, or for one read before the set-up changed it, shows here.
+    if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0xf1f);
+    const random = prng.random();
+    for ([_]@import("circuits").Card{ model_cards.asap7_nmos_rvt, model_cards.asap7_pmos_rvt }) |given| {
+        const moved = try gpa.dupe(device.Parameter, given.parameters);
+        defer gpa.free(moved);
+        var served: u32 = 0;
+        var tried: u32 = 0;
+        while (served < 200) : (tried += 1) {
+            try testing.expect(tried < 600);
+            for (moved, given.parameters) |*parameter, own| {
+                const is_flag = std.mem.endsWith(u8, own.name, "mod") or std.mem.eql(u8, own.name, "type");
+                parameter.value = if (is_flag) own.value else own.value * (0.9 + 0.2 * random.float(f64));
             }
+            const card = device.prepare(gpa, .bsimcmg, moved, &.{
+                .{ .name = "l", .value = 20e-9 + 80e-9 * random.float(f64) },
+                .{ .name = "nfin", .value = @floatFromInt(1 + random.uintLessThan(u32, 20)) },
+                .{ .name = "$temperature", .value = 233.15 + 165 * random.float(f64) },
+            }) catch |err| switch (err) {
+                error.OutOfRange => continue, // a tenth more than the model allows
+                else => return err,
+            };
+            defer gpa.free(card);
+            var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 1, .batches = 1 });
+            defer builder.deinit();
+            const kind = (try device.productionCard(&builder, .bsimcmg, card, 1)).kind;
+            if (kind == .bsimcmg) continue;
+            served += 1;
+            errdefer std.debug.print("card {d}\n", .{tried});
+            try expectModel(gpa, kind, card, 32, random);
         }
     }
 }
@@ -326,12 +376,66 @@ test "a card is evaluated by the first kernel whose shape it has, else by its mo
     }
 }
 
+test "a ring of FinFETs swings the same by BSIM-CMG's kernels and by VerA's evaluation, step for step" {
+    // Oracle: VerA's own evaluation of the same circuit: the steps, the iterations, and every voltage at every point within
+    // a microvolt. Five inverters in a ring, pushed once, so each channel conducts both ways at every edge.
+    if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
+    const gpa = testing.allocator;
+    const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
+    const stages = 5;
+    const ground = core.circuit.ground;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var reports: [2]run.Report = undefined;
+    for (&reports, [2]bool{ false, true }) |*report, bare| {
+        var circuit = built: {
+            var b: core.circuit.Builder = try .init(gpa, .{ .nodes = stages + 2, .name_bytes = 16, .voltage_sources = 2, .waveform_values = 7, .capacitors = stages + 1, .batches = 2 });
+            errdefer b.deinit();
+            const vdd = b.node("vdd");
+            const push = b.node("push");
+            var ring: [stages]core.circuit.NodeId = undefined;
+            for (&ring, "abcde") |*node, name| node.* = b.node(&.{name});
+            b.voltageSource(vdd, ground, 0.7);
+            b.voltageWaveform(push, ground, .{ .pulse = .{ .low = 0, .high = 0.7, .delay = 2e-12, .rise = 1e-12, .fall = 1e-12, .width = 1 } });
+            b.capacitor(push, ring[0], 2e-16);
+            for (ring) |node| b.capacitor(node, ground, 2e-16);
+            for ([2]@import("circuits").Card{ model_cards.asap7_nmos_rvt, model_cards.asap7_pmos_rvt }, [2]core.circuit.NodeId{ ground, vdd }) |given, rail| {
+                const card = try device.prepare(gpa, .bsimcmg, given.parameters, &.{ .{ .name = "l", .value = 20e-9 }, .{ .name = "nfin", .value = 3 } });
+                defer gpa.free(card);
+                if (bare) device.withoutKernel(.bsimcmg, card);
+                const batch = try device.productionCard(&b, .bsimcmg, card, stages);
+                try testing.expectEqual(bare, batch.kind == .bsimcmg);
+                for (ring, 0..) |node, k| try batch.instance(&b, &.{ ring[(k + 1) % stages], node, rail, rail, ground }, &.{});
+            }
+            break :built try b.finish();
+        };
+        defer circuit.deinit();
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var ledger: probe.Ledger = try .init(gpa, 1, 4);
+        defer ledger.deinit(gpa);
+        report.* = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &circuit, .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }}, .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 1e-10, .print_step = 1e-12 }} }, .machine = &machine });
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+    }
+    try testing.expectEqualDeep(reports[1].steps[0], reports[0].steps[0]);
+    const by_kernel, const by_model = .{ reports[0].results[0], reports[1].results[0] };
+    try testing.expectEqual(by_model.npoints, by_kernel.npoints);
+    var swing: [2]f64 = .{ 1, -1 };
+    for (by_model.data, by_kernel.data, 0..) |wanted, found, at| {
+        const column = at % by_model.varnames.len;
+        if (column == 0) try testing.expectApproxEqRel(wanted, found, 1e-6) else if (by_model.varnames[column][0] == 'v') try testing.expectApproxEqAbs(wanted, found, 1e-6);
+        // It swings: the last node, in the second half of the run.
+        if (at > by_model.data.len / 2 and std.mem.eql(u8, by_model.varnames[column], "v(e)")) swing = .{ @min(swing[0], found), @max(swing[1], found) };
+    }
+    try testing.expect(swing[0] < 0.1 and swing[1] > 0.6);
+}
+
 test "a kernel's transistor is asked what is inside it through its model" {
     // Oracle: the model itself on the same card, its unknowns laid out as the circuit has them: the same bits. The second
     // of two instances, on a card whose ends are nodes of their own.
     const gpa = testing.allocator;
     const geometry = [_]device.Parameter{
-        .{ .name = "w", .value = 0.4e-6 },  .{ .name = "l", .value = 0.1e-6 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 },
+        .{ .name = "w", .value = 0.4e-6 },  .{ .name = "l", .value = 0.1e-6 },  .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 },
         .{ .name = "pd", .value = 1.3e-6 }, .{ .name = "ps", .value = 1.3e-6 }, .{ .name = "rdsmod", .value = 1 }, .{ .name = "rsh", .value = 5 },
         .{ .name = "nrd", .value = 1 },     .{ .name = "nrs", .value = 1 },
     };
@@ -407,13 +511,18 @@ test "a MOS transistor has a gate, a bipolar and a diode have none, kernel or no
         var circuit = built: {
             errdefer builder.deinit();
             const batch = try device.productionCard(&builder, device.modelOfKernel(kind), card, 1);
-            const nodes: [8]core.circuit.NodeId = @splat(builder.node(""));
-            try batch.instance(&builder, nodes[0..device.layoutOf(kind).terminal_count], &.{});
+            var nodes: [8]core.circuit.NodeId = @splat(builder.node(""));
+            for (&nodes, 0..) |*node, terminal| if (batch.grounded >> @intCast(terminal) & 1 == 1) {
+                node.* = core.circuit.ground;
+            };
+            try batch.instance(&builder, nodes[0..device.layoutOf(device.modelOfKernel(kind)).terminal_count], &.{});
             break :built try builder.finish();
         };
         defer circuit.deinit();
         const name = std.mem.span(device.layoutOf(kind).name);
-        const steered = std.mem.startsWith(u8, name, "bsim4va") or std.mem.startsWith(u8, name, "psp103");
+        const steered = for ([_][]const u8{ "bsim4va", "psp103", "bsimcmg" }) |mos| {
+            if (std.mem.startsWith(u8, name, mos)) break true;
+        } else false;
         errdefer std.debug.print("{t}\n", .{kind});
         try testing.expectEqual(steered, device.gated(circuit.batches[0]));
     }
@@ -443,8 +552,8 @@ test "a transient takes the same steps with a kernel and without: the charges th
                 b.resistor(in, out, 1e3);
                 b.capacitor(out, core.circuit.ground, 1e-14);
                 const batch = try device.productionCard(&b, device.modelOfKernel(kind), card, 1);
-                const nodes = [_]core.circuit.NodeId{ out, in, core.circuit.ground, core.circuit.ground };
-                const terminals = device.layoutOf(kind).terminal_count;
+                const nodes = [_]core.circuit.NodeId{ out, in, core.circuit.ground, core.circuit.ground, core.circuit.ground };
+                const terminals = device.layoutOf(device.modelOfKernel(kind)).terminal_count;
                 try batch.instance(&b, if (terminals == 2) &.{ out, core.circuit.ground } else nodes[0..terminals], &.{});
                 break :built try b.finish();
             };

@@ -37,17 +37,22 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
     @setEvalBranchQuota(1_000_000);
     const T = tables.Tables(V);
     const n = K.unknowns.len;
+    // A terminal the shape's cards hold at ground, a temperature without self-heating, is none of the kernel's.
+    const terminal_count = comptime for (K.roots[0..T.terminal_count], 0..) |root, terminal| {
+        if (root == abi.no_row) break terminal;
+    } else T.terminal_count;
     comptime {
         if (!std.mem.eql(u8, K.vera_version, V.vera_version)) @compileError("kernel " ++ name ++ " and its model come from two versions of VerA");
         assert(K.unknowns.len <= 64);
-        for (K.unknowns[0..T.terminal_count], 0..) |unknown, terminal| if (unknown != terminal) @compileError("kernel " ++ name ++ " merges a terminal");
+        for (K.unknowns[0..terminal_count], 0..) |unknown, terminal| if (unknown != terminal) @compileError("kernel " ++ name ++ " merges a terminal");
+        for (K.roots[terminal_count..T.terminal_count]) |root| if (root != abi.no_row) @compileError("kernel " ++ name ++ " leaves out a terminal before one it has");
         assert(T.instance_fields.len == 1); // `mfactor`, which the kernel applies
         assert(K.limits == @hasDecl(V, "limit"));
     }
-    // The kernel's unknown each unknown of the device is.
+    // The kernel's unknown each unknown of the device is, `no_row` for one at ground.
     const place = comptime places: {
         var places: [T.unknown_count]u8 = undefined;
-        for (&places, K.roots) |*into, root| into.* = std.mem.findScalar(u8, &K.unknowns, root).?;
+        for (&places, K.roots) |*into, root| into.* = if (root == abi.no_row) abi.no_row else std.mem.findScalar(u8, &K.unknowns, root).?;
         break :places places;
     };
     return struct {
@@ -67,6 +72,7 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         pub const layout: abi.Layout = record: {
             var record = tables.layout(V, name);
             record.unknown_count = n;
+            record.terminal_count = terminal_count;
             record.row_count = K.currents.len;
             record.site_count = K.charges.len;
             record.reference = K.reference;
@@ -111,6 +117,7 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             Card(V).dcPattern(card, &full);
             @memset(rows[0..n], 0);
             for (full, place) |mask, row| for (place, 0..) |column, unknown| {
+                if (row == abi.no_row or column == abi.no_row) continue;
                 if (mask >> @intCast(unknown) & 1 != 0) rows[row] |= @as(u64, 1) << @intCast(column);
             };
             for (rows[0..n], conducts) |*row, own| row.* &= own;
@@ -152,9 +159,9 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         pub fn seed(chunk: *const abi.Chunk) callconv(.c) void {
             if (comptime T.seed_writes == 0) return;
             const point = V.seed(Bare, modelOf(chunk.card), &V.Instance{}, sim);
-            inline for (comptime tables.bits(T.seed_writes)) |unknown| {
+            inline for (comptime tables.bits(T.seed_writes)) |unknown| if (place[unknown] != abi.no_row) {
                 @memset(chunk.outputs[place[unknown]][chunk.first..chunk.end], point[unknown].?);
-            }
+            };
         }
 
         /// Inputs: unknowns, multiplier, latches. Outputs: one density per
@@ -164,7 +171,7 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             if (comptime T.generator_list.len == 0) return;
             for (chunk.first..chunk.end) |element| {
                 var x: [T.unknown_count]f64 = undefined;
-                for (&x, place) |*value, unknown| value.* = chunk.inputs[unknown][element];
+                for (&x, place) |*value, unknown| value.* = if (unknown == abi.no_row) 0 else chunk.inputs[unknown][element];
                 var instance: V.Instance = .{ .mfactor = chunk.inputs[n][element] };
                 inline for (K.latches, n + 1..) |latch, column| @field(instance, latch) = tables.fromWord(@FieldType(V.Instance, latch), chunk.inputs[column][element]);
                 const terms = V.noisePsd(Bare, x, modelOf(chunk.card), &instance, sim);
@@ -269,7 +276,9 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         /// The kernel's unknowns VerA's `seed` sets, through their members.
         fn seeds() u64 {
             var set: u64 = 0;
-            for (tables.bits(T.seed_writes)) |unknown| set |= @as(u64, 1) << place[unknown];
+            for (tables.bits(T.seed_writes)) |unknown| if (place[unknown] != abi.no_row) {
+                set |= @as(u64, 1) << place[unknown];
+            };
             return set;
         }
 
@@ -289,6 +298,7 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         }
 
         fn enter(found: *abi.Coupling, row: u8, column: u8) void {
+            if (row == abi.no_row or column == abi.no_row) return;
             if (row == K.reference) found.columns |= @as(u64, 1) << @intCast(column);
             if (column == K.reference) found.rows |= @as(u64, 1) << @intCast(row);
         }
@@ -308,8 +318,10 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             const given = tables.layout(V, name).generators[0..T.generator_list.len];
             var list: [given.len]abi.Generator = given.*;
             for (&list) |*generator| {
-                generator.row = place[generator.row];
-                generator.return_row = place[generator.return_row];
+                const ends = [2]u8{ place[generator.row], if (generator.return_row == abi.no_row) abi.no_row else place[generator.return_row] };
+                // Between ground and an unknown, or ground and itself: into the unknown, or into one and out of it again.
+                generator.row = if (ends[0] != abi.no_row) ends[0] else if (ends[1] != abi.no_row) ends[1] else 0;
+                generator.return_row = if (ends[0] != abi.no_row) ends[1] else if (ends[1] != abi.no_row) abi.no_row else 0;
             }
             break :list list;
         };

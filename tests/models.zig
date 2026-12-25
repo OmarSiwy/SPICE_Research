@@ -763,7 +763,6 @@ test "committed state: accept writes pending only, commit moves it, a snapshot r
     var stateful: u32 = 0;
     for (production) |kind| if (device.layoutOf(kind).state_count > 0) {
         stateful += 1;
-        const record = device.layoutOf(kind);
         const card = try defaultCard(gpa, kind);
         defer gpa.free(card);
         var circuit = built: {
@@ -771,9 +770,10 @@ test "committed state: accept writes pending only, commit moves it, a snapshot r
             errdefer builder.deinit();
             const batch = try device.productionCard(&builder, kind, card, 1);
             var terminals: [8]core.circuit.NodeId = undefined;
-            for (terminals[0..record.terminal_count], "abcdefgh"[0..record.terminal_count]) |*terminal, name| terminal.* = builder.node(&.{name});
-            batch.tie(terminals[0..record.terminal_count]);
-            try batch.instance(&builder, terminals[0..record.terminal_count], &.{});
+            const named = device.layoutOf(device.modelOfKernel(kind)).terminal_count;
+            for (terminals[0..named], "abcdefgh"[0..named]) |*terminal, name| terminal.* = builder.node(&.{name});
+            batch.tie(terminals[0..named]);
+            try batch.instance(&builder, terminals[0..named], &.{});
             break :built try builder.finish();
         };
         defer circuit.deinit();
@@ -830,7 +830,6 @@ test "at a step's end a rejected lane keeps its device state bit for bit, and an
     defer pool.deinit(gpa);
     var moved: u32 = 0;
     for (production) |kind| if (device.layoutOf(kind).state_count > 0) {
-        const record = device.layoutOf(kind);
         const card = try defaultCard(gpa, kind);
         defer gpa.free(card);
         var circuit = built: {
@@ -838,9 +837,10 @@ test "at a step's end a rejected lane keeps its device state bit for bit, and an
             errdefer builder.deinit();
             const batch = try device.productionCard(&builder, kind, card, 1);
             var terminals: [8]core.circuit.NodeId = undefined;
-            for (terminals[0..record.terminal_count], "abcdefgh"[0..record.terminal_count]) |*terminal, name| terminal.* = builder.node(&.{name});
-            batch.tie(terminals[0..record.terminal_count]);
-            try batch.instance(&builder, terminals[0..record.terminal_count], &.{});
+            const named = device.layoutOf(device.modelOfKernel(kind)).terminal_count;
+            for (terminals[0..named], "abcdefgh"[0..named]) |*terminal, name| terminal.* = builder.node(&.{name});
+            batch.tie(terminals[0..named]);
+            try batch.instance(&builder, terminals[0..named], &.{});
             break :built try builder.finish();
         };
         defer circuit.deinit();
