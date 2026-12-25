@@ -1458,6 +1458,11 @@ and are within 1.0e-13 and 5.9e-12 V of it. (5) 50 lines, and 66 more for what f
 `src/operating_point/held.zig`, on P4's table of supply nets). A coil that leads to no source is no obstacle: its two ends are one node, refused if they are asked for different volts. The node of a controlled source is refused without its volts, which nobody knows before the solve. *Not taken:* ngspice's `.ic` in the first iterate (`cktic.c`): the conductance puts the node there in the first step.
 Only a transient's own operating point is asked so: in ngspice an `.ic` says nothing to `.op`, `.dc` and `.ac`.
 
+**C17. Where nodes without a DC path make the matrix singular, no rung is climbed.** (The line, written before the code, 25 December 2026.)
+Such a node has no equation at rest, so the matrix of every rung but those with a conductance to ground is singular, and each ends where that conductance goes: `digital_pll` spends 308 iterations so, `dac` 335, `pc_frame` 156, the two `caravel_clocking` 148 and 156, before the settling from zero (C13) that finds the point, or the held climb after
+it (C14, `smult20`). Both start from zero volts whatever was tried before. So a lane whose plain Newton ends on a singular factor in a circuit with such nodes goes straight to them. *Not taken:* the held climb first, as the log proposed: it is another way, and stood once on a cell balanced between its states.
+The line: (1) `digital_pll`'s whole operating point in at most 0.4 s on one core, ALONE; (2) every point of the coverage set and of our own decks as it is, to the bit; (3) no deck takes a rung that it does not take today, and none but those with such nodes takes fewer; (4) at most 15 lines in `src/`.
+
 ## The transient loop and B5 (plan phase 2)
 
 **T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**
