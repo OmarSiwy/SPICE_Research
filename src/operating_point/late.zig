@@ -104,7 +104,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
     assert(!batch.state.running());
     const lanes = batch.lane_count;
     if (std.mem.allEqual(newton.Verdict, batch.state.verdicts, .converged)) return;
-    const nodes = try adrift.of(gpa, context.circuit);
+    const nodes = if (batch.anchors.len > 0) &.{} else try adrift.of(gpa, context.circuit);
     defer gpa.free(nodes);
     for (0..lanes) |lane| {
         if (batch.state.verdicts[lane] == .converged) continue;
@@ -138,14 +138,23 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             }
         }
         if (alone.state.verdicts[0] != .converged and nodes.len > 0) {
-            // From zero, so that the nodes without a DC path start without charge; no
-            // solve of the resting circuit can confirm the point.
+            // The rest of the circuit climbs with them held at 0 V, and they are let go from
+            // there, or everything from zero where that climb fails too. No solve of the
+            // resting circuit can confirm the point.
+            alone.anchors = nodes;
+            alone.stands = false;
             @memset(alone.x, 0);
+            alone.state.restart(0, alone.ladder.coldStart(0));
+            assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
+            try alone.solve(gpa, context);
+            const held = alone.state.verdicts[0] == .converged;
+            if (!held) @memset(alone.x, 0);
             alone.ladder.records[0].adrift = true;
+            alone.state.verdicts[0] = .failed;
             if (try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x, nodes)) {
                 alone.state.verdicts[0] = .converged;
-                alone.ladder.acceptSettled(0);
-            }
+                if (!held) alone.ladder.acceptSettled(0);
+            } else alone.ladder.records[0].converged_on = null;
         } else if (alone.state.verdicts[0] != .converged) {
             // From the last share of the sources that was solved, or from zero.
             @memcpy(alone.x[0..alone.ladder.saved.len], alone.ladder.saved);
@@ -209,9 +218,14 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []cons
     @memset(next, 0);
     assembly.linearize(.step_size, circuit, layout, &stage, next, pool, width, site);
     T.stampLinear(&system, circuit, stage, &planes, volts, pool, width, site);
-    assembly.seedLimits(circuit, layout, &stage, x, pool);
-    assembly.linearize(.iteration, circuit, layout, &stage, x, pool, width, site);
-    T.charges(&system, &stage, &planes, x[0..n], charge, pool, width);
+    // Nodes without a DC path keep the charge they have with everything at 0 V.
+    for ([_][]f64{ next, x }, [_][]f64{ step, charge }) |at, held| {
+        assembly.seedLimits(circuit, layout, &stage, at, pool);
+        assembly.acceptStep(circuit, layout, &stage, at, &.{true}, pool, width, site);
+        assembly.linearize(.iteration, circuit, layout, &stage, at, pool, width, site);
+        T.charges(&system, &stage, &planes, at[0..n], held, pool, width);
+    }
+    for (islands) |node| charge[node.index()] = step[node.index()];
 
     var options: newton.Options = .of(context.accuracy);
     options.keeps_last_step = false;
@@ -259,6 +273,7 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []cons
         }
         // What Newton left of the step is made up by the next one, or an island would lose it for good.
         for (islands) |node| charge[node.index()] -= h * planes.residual[node.index()];
+        assembly.acceptStep(circuit, layout, &stage, x, &.{true}, pool, width, site);
         if (h >= step_last) return islands.len == 0;
         h *= 2;
     }
