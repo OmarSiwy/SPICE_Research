@@ -434,6 +434,26 @@ Engine 0e6be8f4, ngspice 47, Ryzen 9 3950X. Every number here has its circuit, b
 | those as drawn, to 2 ns | 58% | 90.9 s | 7.22 s | **12.6** | 85.7 s | 3.31 s | **25.9** |
 | `logic_10k_awake` of the coverage table (1acd50ab): 1,250 chains of four on one clock | 75% | 4.48 s | 0.61 s | **7.35** | 2.7 s | 0.181 s | **14.9** |
 
+**ngspice at its fastest.** `bypass` is off by default in ngspice 47 (`TSKbypass = 0`, cktntask.c:105); with `bypass=1` it keeps the currents of a device whose voltages stood still, as our replay does. It counts as the
+rival where its answer is right by the rule that judges ours (wrong is over 0.5% of the swing and over twice as far from the careful run as the other); it is on every circuit here. Its rms error against the default's: `sky_1k` 1.989 and
+1.975 mV, `drawn_1k` 1.980 and 1.964, `logic_10k` 0.113 and 0.031. Engine 2dcd1acd, KLU, windows that ended ALONE (`logs/bypass/pairs.txt`; the circuits of 10,000 ran once there but `logic_10k_awake`, three times).
+
+| Circuit | Switching | 1 core: default | `bypass=1` | Ours | Times the faster | 4 threads: default | `bypass=1` | Ours, 4 cores | Times the faster |
+|---|---|---|---|---|---|---|---|---|---|
+| `ring_1k` | 68% | 0.542 s | 0.462 | 0.058 | 8.0 | 0.221 s | 0.205 | 0.033 | 6.1 |
+| `sram_1k` | 39% | 0.369 s | 0.330 | 0.057 | 5.8 | 0.158 s | 0.146 | 0.029 | 5.0 |
+| `logic_1k` | 38% | 1.34 s | 1.04 | 0.173 | 6.0 | 0.568 s | 0.497 | 0.094 | 5.3 |
+| `sky_1k` | 68% | 2.18 s | 1.64 | 0.446 | 3.7 | 1.11 s | 0.977 | 0.204 | 4.8 |
+| `drawn_1k` | 68% | 2.34 s | 1.91 | 0.577 | 3.3 | 1.32 s | 1.30 | 0.237 | 5.5 |
+| `logic_10k_awake` | 75% | 4.63 s | 4.31 | 0.614 | 7.0 | 2.69 s | 2.65 | 0.185 | 14.4 |
+| `sky_10k` | 21% | 18.9 s | 17.7 | 1.17 | 15.1 | 15.0 s | 15.1 | 0.449 | 33.3 |
+| `drawn_10k` | 21% | 31.1 s | 27.9 | 1.60 | 17.5 | 27.0 s | 24.7 | 0.633 | 39.0 |
+
+`logic_10k` waits for the last measurement: in two windows bypass changed ngspice's time by +4 and -3% on one core, but ours on four cores was 0.162 and 0.411 s.
+
+**What our own skipping adds**, by instructions on one core (`bypass=none` over the default; the machine was full, so no time is given): `logic_10k` 1.88 times, to 2 ns 1.82, `sky_10k` 1.57, `ring_10k` 1.44, `drawn_10k` to 2 ns 1.30, `digital_pll`
+1.27, `sram_10k` 1.17. **On `logic_10k_awake` it costs:** 5.10 G with it and 3.96 without, 0.78 times, at the same 267 iterations. The planner turns replay on from 500 transistors and does not ask how many rest.
+
 Of 1,000 transistors: SkyWater's bare 4.9 and 5.4 times on one core and four, as drawn 4.1 and 5.2, with 68% of them switching (`two_decks.py`, which looks at two decks and then times them).
 
 **Against the fastest ngspice** of KLU and Sparse 1.3, serial and OpenMP, on the same cores (`fastest.py`, medians of three; the circuits of 10,000 and the layouts were not run again by it). Its watched nodes are nodes that move now: `tran_chain_10k` and `tran_post_2k` had been timed on nodes that stood still on both sides.
