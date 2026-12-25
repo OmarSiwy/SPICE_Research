@@ -230,7 +230,7 @@ pub fn run(
     assert(outcome.waveforms.len == outcome.converged.len);
     assert(outcome.steps.len == outcome.converged.len);
     for (lanes.rows, 0..) |row, lane| outcome.waveforms[row.index()].kept = table[lanes.parameterRow(lane)].kept;
-    if ((context.window > 1 or context.backend != .cpu) and try runWindow(T, gpa, context, lanes, table, outcome)) return;
+    if (try runWindow(T, gpa, context, lanes, table, outcome)) return;
 
     const gathered = probe.begin(site.io);
     var batch: Batch(T) = try .init(gpa, context, lanes, table);
@@ -271,14 +271,13 @@ pub fn run(
 // ---- private ----
 
 /// Runs a batch of one transient with `context.window` steps iterated
-/// together, and says whether it did: a window takes ngspice's grid and no
+/// together, if it is over one or a card's, and says whether it did: a window takes ngspice's grid and no
 /// device that depends on its own committed state, and leaves everything
 /// else to the loop, having written nothing. Writes what
 /// `run` writes. Errors: `OutOfMemory`.
 fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!bool {
-    assert(context.window > 1 or context.backend != .cpu);
     const row = table[lanes.parameterRow(0)];
-    if (lanes.count() != 1 or context.bypass != .none or row.grid != .ngspice) return false;
+    if ((context.window == 1 and context.backend == .cpu) or lanes.count() != 1 or context.bypass != .none or row.grid != .ngspice) return false;
     const id = lanes.rows[0].index();
     const ran = try windowed.run(T, gpa, context, .{
         .lane = laneOf(row),
