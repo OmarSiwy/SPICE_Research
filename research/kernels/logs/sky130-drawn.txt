@@ -13,6 +13,20 @@ drawn_10k 4 core(s): core 571.9 ms (340 it); fastest ngspice KLU OpenMP 21433 ms
 ALONE on 0-15 (others: 41% of a core)
 Two runs of it before were disturbed and are void.
 
+Again on 25 December 2026, 02:19 to 02:57, build 6479fbbe: the drain below the source as ngspice computes it (docs/DECISIONS.md M14). Whole machine, medians. The mark under a group is that group's;
+five more were disturbed and are void, four of them drawn_10k on four cores. The iterations are those of 577c59ea. These are the numbers the documents quote.
+
+drawn_10k 1 core(s): core 1151.2 ms (340 it); fastest ngspice KLU serial 24110 ms (342 it): 20.94 times; KLU serial 24110
+drawn_1k 1 core(s): core 536.6 ms (1397 it); fastest ngspice KLU serial 2159 ms (1396 it): 4.02 times; KLU serial 2159
+drawn_1k 4 core(s): core 253.4 ms (1397 it); fastest ngspice KLU OpenMP 1423 ms (1396 it): 5.62 times; KLU serial 2159, KLU OpenMP 1423
+ALONE on 0-15 (others: 47% of a core)
+drawn_10k 1 core(s): core 1163.9 ms (340 it); fastest ngspice KLU serial 24032 ms (342 it): 20.65 times; KLU serial 24032
+drawn_1k 1 core(s): core 534.5 ms (1397 it); fastest ngspice KLU serial 2149 ms (1396 it): 4.02 times; KLU serial 2149
+drawn_1k 4 core(s): core 255.7 ms (1397 it); fastest ngspice KLU OpenMP 1371 ms (1396 it): 5.36 times; KLU serial 2224, KLU OpenMP 1371
+ALONE on 0-15 (others: 40% of a core)
+drawn_10k 4 core(s): core 528.2 ms (340 it); fastest ngspice KLU OpenMP 21698 ms (342 it): 41.08 times; KLU serial 24741, KLU OpenMP 21698
+ALONE on 0-15 (others: 49% of a core)
+
 A batch closed over its inner nodes (B) and left open (A), one core, three rounds beside others' work: colpitts and linear_supply have one bipolar, gilbert_mixer batches of 4 and 2,
 schmitecl 4, mcnc_rca 11, mcnc_latch 14. The last table is the border at two against none closed.
 colpitts 1.121 1.114 1.125; linear_supply 1.087 1.082 1.081; gilbert_mixer 0.957 0.949 0.947; schmitecl 0.863 0.881 0.878; gilbert_mixer's pair closed against open 0.990 0.986 0.994
