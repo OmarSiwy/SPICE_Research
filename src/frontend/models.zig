@@ -11,6 +11,7 @@
 //! - `pub const saturation_least`: the least saturation current of a diode.
 //! - `pub const unread`: what ngspice's models do not read of a card, by model.
 //! - `pub const since_3_2`: what ngspice's BSIM3 of 3.1 leaves out of a card.
+//! - `pub const before_4_8`: what ngspice's older BSIM4 take otherwise of a card, by version.
 //! - `pub const noisy`: what acts only where the deck asks for a noise, by model.
 //! - `pub fn typeOf(word: []const u8) ?Type`
 //! - `pub fn nameOf(letter: u8, level: f64) ?[]const u8`
@@ -34,7 +35,10 @@ pub const Type = struct { letter: u8, polarity: f64 = 1, name: ?[]const u8 = nul
 
 /// A model and a parameter the engine's has and ngspice's does not read on a `.model`.
 pub const unread = [_][3][]const u8{
-    .{ "hfet1", "tnom", "" }, .{ "hfet2", "tnom", "" }, .{ "mesa", "tnom", "" }, .{ "bsim1", "temp", "" },
+    .{ "hfet1", "tnom", "" },
+    .{ "hfet2", "tnom", "" },
+    .{ "mesa", "tnom", "" },
+    .{ "bsim1", "temp", "" },
     // `inp2q.c` ties the fifth node to ground where a transistor names four.
     .{ "vbic13_4t", "rth", " for a transistor of four nodes: ngspice heats one that names a fifth, its temperature, and none can here" },
 };
@@ -42,6 +46,18 @@ pub const unread = [_][3][]const u8{
 /// What ngspice's BSIM3 of 3.1 (`b3v1.c`) does not know of a card and 3.2.4's does: it leaves them out with a warning.
 pub const since_3_2 = "acde alpha1 ijth lacde lalpha1 llc lmoin lnoff lvfb lvoffcv lwc lwlc moin noff pacde palpha1 pmoin pnoff pvfb pvoffcv " ++
     "tcj tcjsw tcjswg toxm tpb tpbsw tpbswg vfb voffcv wacde walpha1 wlc wmoin wnoff wvfb wvoffcv wwc wwlc xl xw";
+
+/// What ngspice 47's BSIM4 of a version under the first number (`bsim4v5` to `bsim4v7`) takes otherwise than its 4.8, or does not know, where the
+/// value is over the second: each name alone moved a current by over 2e-4, or is missing in that version's table and acts only off TNOM or beside another.
+/// What the name of a mode has already said is not here: MTRLMOD's thirteen, MOBMOD 3's two.
+pub const before_4_8 = [_]struct { f64, f64, []const u8 }{
+    .{ 4.8, 3, "mobmod" },
+    .{ 4.8, 1, "rgeomod" },
+    .{ 4.8, 0, "mtrlmod" },
+    .{ 4.7, 0, "dmcgt dvtp2 dvtp3 dvtp4 dvtp5 gidlmod igcmod teta0 tnfactor tvoffcv" },
+    .{ 4.6, 2, "mobmod tempmod" },
+    .{ 4.6, 0, "ados agisl aigd aigs bdos bgisl bigd bigs cgisl cigd cigs cvchargemod dlcigd egisl geomod jtweff njtsd njtsswd njtsswgd tnjtsd tnjtsswd tnjtsswgd voffcvl" },
+};
 
 /// A model and a parameter that ngspice 47 reads in a noise analysis alone (`b4noi.c`), or for one: `b4set.c` makes
 /// the two nodes of TNOIMOD 1 only where the deck has a `.noise`, and the engine's model makes them for every card
@@ -60,7 +76,7 @@ const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "c", Type{ .letter = 'c' } },                               .{ "cap", Type{ .letter = 'c' } },
     .{ "l", Type{ .letter = 'l' } },                               .{ "ind", Type{ .letter = 'l' } },
     .{ "urc", Type{ .letter = 'u' } },
-    .{ "sw", Type{ .letter = 's', .name = "ideal_switch" } },           .{ "csw", Type{ .letter = 'w', .name = "ideal_switch" } },
+    .{ "sw", Type{ .letter = 's', .name = "ideal_switch" } },      .{ "csw", Type{ .letter = 'w', .name = "ideal_switch" } },
     // The names a deck written for OSDI loads its models under.
     .{ "psp103va", Type{ .letter = 'm', .name = "psp103" } },      .{ "psp103tva", Type{ .letter = 'm', .name = "psp103t" } },
     .{ "psp104va", Type{ .letter = 'm', .name = "psp104" } },      .{ "psp104tva", Type{ .letter = 'm', .name = "psp104t" } },

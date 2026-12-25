@@ -1,17 +1,39 @@
 # Log: what was tried on which day
 
-One line a trial, taken or not, with where its numbers stand; the reasons are in the verdicts. It is for the question "did we ever try that, and when", and for what has no row of its own. Newest first. Whoever ends a trial adds its line in the same commit.
+One line a trial, taken or not, with where its numbers stand; the reasons are in the verdicts. It is for the question "did we ever try that, and when", and for what has no row of its own. Newest first. Whoever ends a trial adds its line in the same commit; a decision made in a message is one too, and whoever makes it writes the line that day.
 The words: **in** (built, in `main`), **out** (measured and not taken), **fault** (something of ours or of another program was wrong), **open** (a lead with a number, not built), **measured** (a number worth finding again). A branch is named where `main` has not the thing yet.
 
 ## 25 December 2026
+
+### Decided on 25 December, and leads with a number
+
+| What | Result | Where |
+|---|---|---|
+| open: an exact factor's two triangular solves on several workers | with the kept factors the solve of IBM's transient grid takes 23.6 s on one worker and 19.8 on four, the held way 40.2 and 23.1; if it scaled, the kept factors would meet the line they missed; what the factor's shape allows (levels, the longest chain) comes before any code | held-lasting, ES-C5 |
+| open: one E or F source beside ten thousand transistors | sends the whole circuit the exact way: `logic_10k` 5.67 times on one worker and 4.96 on four, `drawn_10k` 2.39 and 2.29, F the same, alone; being mended, 1.05 asked; branch `controlled` | `research/kernels/logs/controlled.txt` |
+| out: a border around the held factor for such a source | a solve more for each new factor and dense vectors beside it; the source leaves by elimination with weights instead, as an ideal source does; by reading, not by a run; branch `controlled` | SO13 |
+| open: the first block of memory on small pages | one page of 2 MB is cleared whole at the first touch, 57 to 100 us of the 150 to 250 a first run of a small circuit loses, and 17 of the 23 rows we lose take ngspice under 10 ms; branch `first-page` | `src/run/memory.zig` |
+| open: kernels for MOS1, MOS2 and MOS3 | most rows over 0.1 s under 3 times are these levels: `add32` 1.58, `sram` 1.52, `sqrt` 1.40, `jge` 1.06, `mux8` 1.06, `cram` 0.93, `ab_integ` 0.80; MOS1 and MOS3 give today's currents to 1e-14 on 2,000 random cards each; branch `kernels-old-levels` | kernel-old-mos there |
+| open: `soi_ring` 1.10, `charge_pump` 1.56, `crystal_oscillator` 1.40 | the rows over 0.1 s under 3 times that are no old MOS level; not profiled | `research/coverage` |
+| open: four workers bring 2.3 times | `logic_10k` 318 to 138 ms, `drawn_10k` 1,185 to 511; where the other 1.7 goes is not measured | `research/coverage` |
+| open: BSIM3 in time | 1.7 to 2 times BSIM4 a point where all transistors switch, 4.8 times where most are quiet, for only BSIM4's are replayed; no kernel; still 1.2 to 1.3 times faster than ngspice's own | M18 |
+| open: Monte Carlo's runs side by side | they go one after another: 1,000 transistors at rest 0.73 s the first and 0.38 each further, so 1,000 runs some 6 minutes with most cores idle; after `K` and `U` | NL23 |
+| open: 200 coupled coils | 3,429 couplings 0.26 s for ngspice's 0.31 and 1,629 in 100 coils 0.34 for 0.15, no clock alone; beside transistors they send the circuit the exact way, as an F does | NL24 |
+| fault of ngspice 47: level 2 with VMAX and a GAMMA of 0, given or for want of NSUB | a quartic becomes a quadratic and rounding picks the law: of 70 gate voltages 37 with the velocity limit, 26 without, 7 NaN; ours threw the same coin. Decided: the closed form, M13's third kind; branch `kernels-old-levels` | M13 |
+| decided: `opamp_741` and the other held-out circuits stay closed | a question about its cards was asked and taken back; a circuit once looked into judges nothing any more | `research/coverage/circuits.tsv` |
+| fault: an assertion judged a clock | the calibration died in a test while `timed.sh all` held the machine; a laptop that sleeps does the same to a user. Decided: measured once more, then an error | `src/advise/reference.zig` |
+| measured, running: `layout_rw` on an H100 | 17 to 41 s expected, for 136 s on four cores of the desk and 56 on its RTX 3070; worth a card at 34 s or less, not at over 68; started 10:12 with the owner's yes, $0.91 expected and $1.41 at most; branch `run/layout` | `research/campaign/card/core/paid` |
+| fault: two mends of one fault met in one merge | two agents had each set SkyWater's bench to 30 degrees, each right; together the deck was not the one whose answers were kept, and a gate was stopped for it | lesson 40 |
 
 ### Faults, ours and others'
 
 | What | Result | Where |
 |---|---|---|
+| out: the time a run will take, told after its first second by the pace so far | 8 of 17 tellings on unseen circuits within 1.5 times where 9 of 10 were asked, the worst 145 times too long, from a start by `uic`; judged on `layout_100k`, `sqrt`, `pchip`, `mem_plus` and, for ten times their time, `logic_10k_mos1`, `jge`, `add20`, `mux8`, `ecl_chain_1k`, one thread and four; `chip2`, `power_grid_ibm_tran`, `ram2k` not run; open: a floor by the widest step; branch `forecast-progress` | FC15 |
 | in: BSIM3's charges and its bins | SkyWater's four memory transistors within 2e-4 of ngspice 47, a cell written and read to ten digits, random cards at 3.2.4 and 3.2.2 0 of 335 off; before, no `.tran` or `.ac` ran with a BSIM3; branch `bsim3-charges` | M18 |
-| fault of ngspice 47: BSIM3 of 3.2 and 3.2.2 loses junction capacitance at every `alter` | the temperature's factor goes into the card's own value each time; 10 to 13% of `cbb` after 102 points of SkyWater's memory transistors | M18, `b3v32temp.c:116` |
+| fault of ngspice 47: BSIM3 of 3.2 and 3.2.2 loses junction capacitance at every analysis of a run | the temperature's factor goes into the card's own value each time; 10 to 13% of `cbb` after 102 points of SkyWater's memory transistors | M18, `b3v32temp.c:116` |
 | fault of ngspice 47: BSIM3 of version 3.1 | `gmin` twice at the bulk, the ionised current out of the source, a sidewall for the first transistor alone; branch `bsim3-charges` | M18, `b3v1ld.c` |
+| in: a BSIM4 card under 4.8 is told what its version takes otherwise | 39 names that part ngspice's 4.5, 4.6 or 4.7 from its 4.8; silent on the eight cards of SkyWater and gf180, whose versions agree within 0.6% at rest; branch `bsim4-versions` | M14 |
 | fault: a test's card without the six zeros of its fixture's | BSIM3's noise 0.9% under ngspice's at 1 GHz once the model had overlap and junction charges; with the same card 2e-7; branch `bsim3-charges` | `tests/device_noise.zig` |
 | fault: `FORWARD` twice in one fixture script after two branches met, the second won | the junctions of BSIM1 and BSIM2 checked at 3 biases for 24; all 24 agree; branch `bsim3-charges` | `tests/fixtures/ngspice_defaults.py` |
 | measured: ngspice's small signal of BSIM3 at `capmod` 0 and 3 is not the slope of its charges | up to 2.5% of the bulk's current; its own ramp in time agrees with ours; branch `bsim3-charges` | M18 |
@@ -34,7 +56,10 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | measured: a test that compared nothing | a suite skips a model that is not in the build, and `gummel_poon` is not in the default one: green, and no card looked at. Count what was compared | M13 |
 | What | Result | Where |
 |---|---|---|
+| in: one solve a step behind a held factor in a linear circuit | IBM's transient grid, alone: 37.6 to 31.0 s on four workers, 61.2 to 50.1 on one; the solve 0.82 and 0.81 where 0.85 was allowed | SC16, held-single-solve |
+| out: an exact factor kept for a length of step that lasts | behind the line above the solve 0.59 on one worker and 0.86 on four, where 0.6 was the most: its solve is serial; the day before, on a busy machine, it had read 0.45 on both | held-lasting |
 | in, its line missed: the current of a source between two nodes paired with its node in the pivot sequence | an ammeter in every drain, over the deck without: 2.27 to 1.14 beside a controlled source, 1.18 to 1.17 and 1.09 to 1.08 without one, where 1.05 was asked; ngspice 47 pays 1.18 and the same 5.6% of iterations | SO13, lin-paired-sources |
+| open: the two nodes of an ammeter one from the assembly on, its current read from a residual | would take most of the 1.14 to 1.17 left; its price is a second numbering in the assembly, and that the current is no longer tested, which ngspice tests and pays 1.18 for | SO13 |
 | out: the same sources out of the matrix as in a linear circuit | 1.16 on the plain deck, 2.26 beside a controlled source | SO13, lin-sources-out-of-transistors |
 | in: a linear circuit at rest is ordered once and not twice | `ibmpg6` 5.53 to 4.61 s and a grid of a million nodes 9.22 to 8.66, one core, alone; lines 0.85 and 1.00 of the run, 0.833 and 0.940 | SO2, lin-order-once |
 | in: the planner's choice of a card is gone with what no simulation reaches; a card runs where a plan names it, or is refused | FC6 (a card nobody measured is never picked) has nothing left to say, a calibration names the processor and its cores alone (FC8); 741 lines fewer in `src/` | G9, TW12 |
