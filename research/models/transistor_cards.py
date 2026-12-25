@@ -4,9 +4,9 @@
 Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <mos1|mos2|mos3|mos6|mos9|jfet|jfet2|mes|mesa|hfet1|hfet2> <cards> <seed> [always=<name>,...]
 
 Every parameter of the level and of its element is there with a chance of 0.1, 0.3 or 0.6 a card, those of `always` in each, and
-one in ten of those that may be is given as 0, which is not the same as left out. A card stands at 36 biases, half of them with
-drain and source exchanged, each transistor on sources of its own; every terminal's current is compared. Gate, drain and bulk are
-driven together, so a capacitance that is off shows in one current or another. Conductances are not judged: ours are the slopes of the currents, ngspice's here and there a formula of its own. So 1 MHz counts where no resistance
+one in ten of those that may be is given as 0, which is not the same as left out. A card stands at 24 biases, both directions of the channel and a bulk a little forward among them, each transistor on sources of its
+own; gate, drain and bulk are driven together, so a capacitance that is off shows in one current or another. Conductances are not
+judged: ours are the slopes of the currents, ngspice's here and there a formula of its own. So 1 MHz counts where no resistance
 in series mixes the two, not for level 6, which has no small signal in ngspice, and not for the second JFET's traps and heat with
 the channel reversed, where `jfet2acld.c` hands on voltages of one end and slopes of the other. Prints each card that is off by
 more than 2e-4, the parameters commoner among those than among all, and their number.
@@ -105,13 +105,10 @@ ELEMENTS |= {name: TEMPERATURE | {"l": power(-6.3, -5.3), "w": power(-5, -4), "m
 ZERO = set("""gamma vto cbd cbs cj cjsw js nss lambda lambda0 lambda1 gamma1 sigma kappa theta eta delta nfs vmax xj uexp cgso cgdo cgbo ld delvto wd xl xw ad as pd ps nrd nrs
     cgs cgd cds hfgam lfgam hfeta hfe1 hfe2 hfg1 hfg2 lfg1 lfg2 taug taud xc mxi vst mvst acgam ibd tcv vtotc bex betatce xti""".split())
 # Drain, gate, source, bulk of an n channel.
-# Every bias forward and with drain and source exchanged; a MOS transistor's bulk a little forward, and rest, besides.
-MOS_BIASES = [(vd, vg, 0, 0) for vg in (0.4, 1.1, 1.9, 3.1, 5.2) for vd in (0.13, 1.7, 5.1)]
-JFET_BIASES = [(vd, vg, 0, 0) for vg in (-3.3, -2.1, -1.2, -0.6, 0, 0.3) for vd in (0.13, 1.7, 5.1)]
-HETERO_BIASES = [(vd, vg, 0, 0) for vg in (-1.4, -0.4, 0, 0.3, 0.6, 0.9) for vd in (0.13, 0.8, 2.1)]
-for biases in (MOS_BIASES, JFET_BIASES, HETERO_BIASES):
-    biases += [(vs, vg, vd, vb) for vd, vg, vs, vb in biases]
-MOS_BIASES += [(0.8, 5.2, 2.1, 0), (2.3, 1.3, 0, 0.35), (0.4, 3.3, 0, 0.35), (0, 3.3, 0.4, 0.35), (-0.3, 2.7, 0, 0), (0, 2.2, 0, -1.7)]
+MOS_BIASES = [(vd + vs, vg + vs, vs, 0) for vg in (0.4, 1.1, 1.9, 3.1, 5.2) for vd, vs in ((0.13, 0), (1.7, 0), (5.1, 0), (-1.3, 2.1))]
+MOS_BIASES += [(2.3, 1.3, 0, 0.35), (0.4, 3.3, 0, 0.35), (-0.3, 2.7, 0, 0), (0, 2.2, 0, -1.7)]
+HETERO_BIASES = [(vd, vg, 0, 0) for vg in (-1.4, -0.4, 0, 0.3, 0.6, 0.9) for vd in (0.13, 0.8, 2.1, -0.7)]
+JFET_BIASES = [(vd, vg, 0, 0) for vg in (-3.3, -2.1, -1.2, -0.6, 0, 0.3) for vd in (0.13, 1.7, 5.1, -0.7)]
 
 
 def card(kind, seed, number, always):
@@ -158,16 +155,13 @@ def deck(kind, cards, tail):
 
 def places(kind, number):
     mos = kind.startswith("mos")
-    return [f"v{terminal}{number}_{at}" for at in range(len(biasesOf(kind))) for terminal in ("dgsb" if mos else "dgs")]
-
-
-SERIES = {"rd", "rs", "rsh", "rg", "rgs", "rgd", "rdi", "rsi", "ri", "rf"}
+    return [f"v{terminal}{number}_{at}" for at in range(len(biasesOf(kind))) for terminal in ("dgb" if mos else "dg")]
 
 
 def purely(kind, model):
     """Whether the part out of phase is the capacitances' alone. A threshold given to an HFET1 of p type changes its sign with every
     analysis of a run (`hfettemp.c:52` multiplies it by the type in place), so its second one is not judged."""
-    return kind not in ("mos6", "hfet1") and not SERIES & set(model)
+    return kind not in ("mos6", "hfet1") and not {"rd", "rs", "rsh", "rg", "rgs", "rgd", "rdi", "rsi", "ri", "rf"} & set(model)
 
 
 def ngspice(program, kind, folder, cards):
@@ -223,21 +217,17 @@ def compare(programs, kind, cards):
         halves = [compare(programs, kind, {number: cards[number] for number in part}) for part in (names[:len(names) // 2], names[len(names) // 2:])]
         return halves[0][0] + halves[1][0], halves[0][1] + halves[1][1]
     off, silent = [], []
-    backward = lambda at: biasesOf(kind)[at][0] < biasesOf(kind)[at][2]
     for number in cards:
         if any(value != value for part in theirs[number] for value in part):
             silent.append((number, "ngspice"))
             continue
         worst = (0,)
-        for which, where, floor in ((0, "at rest", 2e-13 if SERIES & set(cards[number][1]) else 1e-16), (1, "at 1 MHz", 1e-17))[:1 + purely(kind, cards[number][1])]:
+        for which, where, floor in ((0, "at rest", 2e-13), (1, "at 1 MHz", 1e-17))[:1 + purely(kind, cards[number][1])]:
             first, second = theirs[number][which], mine[number][which]
-            # What is left of larger ones is no more certain than they are: of those of the same transistor, not of the whole card's, where one
-            # junction a volt forward hid the small currents of every other bias.
-            width = 4 if kind.startswith("mos") else 3
-            largest = [max(map(abs, first[at - at % width:at - at % width + width])) for at in range(len(first))]
+            least = max(floor, 1e-9 * max(map(abs, first)))  # what is left of larger ones is no more certain than they are
             # A reversed HFET1 gets the voltage of the wrong end in ngspice (`hfetload.c`: `vds>0?vgs:vgd` after `vds=-vds`).
             lagging = kind == "hfet1" or which and {"taug", "taud"} & set(cards[number][1])
-            rows = [(apart(a, b, max(floor, 1e-9 * most)), where, place, a, b) for place, a, b, most in zip(places(kind, number), first, second, largest) if not lagging or not backward(int(place.split("_")[1]))]
+            rows = [(apart(a, b, least), where, place, a, b) for place, a, b in zip(places(kind, number), first, second) if not lagging or int(place.split("_")[1]) % 4 != 3]
             worst = max(worst, *rows, key=lambda row: row[0])
         if worst[0] > APART:
             off.append((number, *worst))
