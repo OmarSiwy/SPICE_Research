@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generates tests/fixtures/ngspice_transient.zon: ngspice 47's transients
-of nine decks, each a fixture with its own tolerance (brief decision 6.12).
+of thirteen decks, each a fixture with its own tolerance (brief decision 6.12).
 
 Usage:
     python3 -I tests/fixtures/ngspice_transient.py <ngspice> > tests/fixtures/ngspice_transient.zon
@@ -43,6 +43,12 @@ The decks, written below and typed once more in tests/ngspice_transient.zig:
 
 9. `sky130_cells`: two memory cells of deck 7's inverters, a pass transistor of 1 um from the 1.8 V supply, its gate at
    0 V, at each of their nodes, 1 fF there; one is held at 1.2 and 0.6 V and the other the other way round, and let go, to 1 ns.
+
+10. `line_matched`, `line_open`, `line_shorted`: a 1 V pulse train (delay 1 ns, edges 0.1 ns, width 4 ns, period 10 ns) through 50, 10
+   and 10 ohms into a line without loss of 50 ohms and 1.3 ns, with 50 ohms, nothing and a source of 0 V at its end, to 20 ns.
+
+11. `line_ring`: the same pulse through 1 kohm into a ring of two such lines of 0.7 and 1.1 ns, 50 and 75 ohms. All with `rel=0.9`:
+   the default of 1 takes no corner from an edge after rest (docs/DECISIONS.md T17).
 
 Each deck runs twice. With the step capped at 2 ps (the round-4 decks'
 cap) the script keeps every accepted point at least `SPACING` after the
@@ -216,6 +222,14 @@ for cell in range(2):
             f"mp{out} {out} {gate} vdd vdd sky130_pfet_01v8 w=2u l=0.15u ad=0.58p as=0.58p pd=4.58u ps=4.58u nrd=0.145 nrs=0.145",
             f"c{out} {out} 0 1f",
         ]
+PULSE = "v1 s 0 pulse(0 1 1n 0.1n 0.1n 4n 10n)"
+LINE = {"tran": (0.2e-9, 20e-9), "options": "", "capped": 1e-6, "default": 1e-6, "reason": "The line of DECISIONS T17."}
+LINES = {
+    "line_matched": LINE | {"nodes": ["a", "b"], "lines": [PULSE, "r1 s a 50", "t1 a 0 b 0 z0=50 td=1.3n rel=0.9", "r2 b 0 50"]},
+    "line_open": LINE | {"nodes": ["a", "b"], "lines": [PULSE, "r1 s a 10", "t1 a 0 b 0 z0=50 td=1.3n rel=0.9"]},
+    "line_shorted": LINE | {"nodes": ["a", "b"], "lines": [PULSE, "r1 s a 10", "t1 a 0 b 0 z0=50 td=1.3n rel=0.9", "v2 b 0 0"]},
+    "line_ring": LINE | {"nodes": ["a", "b"], "lines": [PULSE, "r1 s a 1k", "t1 a 0 b 0 z0=50 td=0.7n rel=0.9", "t2 b 0 a 0 z0=75 td=1.1n rel=0.9"]},
+}
 STAGES = 5
 previous = "in"
 for stage in range(STAGES):
@@ -420,6 +434,8 @@ def main():
     held = lambda deck: [".held = .{ " + ", ".join(f'.{{ "v({name})", {value!r} }}' for name, value in deck["held"].items()) + " },"]  # noqa: E731
     write_deck(out, "rc_held", RC_HELD, measure(ngspice, RC_HELD), held(RC_HELD))
     write_deck(out, "sky130_cells", SKY130_CELLS, measure(ngspice, SKY130_CELLS), held(SKY130_CELLS))
+    for name, deck in LINES.items():
+        write_deck(out, name, deck, measure(ngspice, deck), [])
     for name, deck in (("rectifier", RECTIFIER), ("inverter_chain", INVERTER_CHAIN), ("bsim4_chain", BSIM4_CHAIN), ("sky130_chain", SKY130_CHAIN), ("sky130_drawn", SKY130_DRAWN)):
         measured = measure(ngspice, deck)
         if "updated" in deck:

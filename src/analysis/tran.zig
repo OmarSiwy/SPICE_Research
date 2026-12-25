@@ -237,7 +237,7 @@ pub fn run(
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
     batch.start(context, lanes, table, outcome);
-    try batch.lines.start(gpa, batch.x, batch.given, &batch.clock);
+    try batch.lines.start(batch.arena.allocator(), batch.x, batch.given, &batch.clock);
     try batch.record(gpa, lanes, outcome, &.{}, site);
     // Every attempt moves a lane forward or shrinks its step; ngspice's
     // floor ends a lane after a bounded number of shrinks, so the bound is
@@ -452,7 +452,6 @@ fn Batch(comptime T: type) type {
         }
 
         fn deinit(self: *Self, gpa: Allocator) void {
-            self.lines.deinit(gpa);
             self.numeric.deinit(gpa);
             self.arena.deinit();
             self.* = undefined;
@@ -476,10 +475,9 @@ fn Batch(comptime T: type) type {
             @memcpy(self.base, self.planes.offset);
             // A start given by its nodes does not say where a transistor's own are: the devices at zero volts do.
             const given = for (0..count) |lane| (if (table[lanes.parameterRow(lane)].start == .initial) break assembly.seed_inner.ask(context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site)) else false;
-            for (0..count) |lane| {
-                const values = startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome);
-                for (values, 0..) |value, unknown| self.x[laneIndex(unknown, lane, count)] = value;
-            }
+            for (0..count) |lane| for (startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome), 0..) |value, unknown| {
+                self.x[laneIndex(unknown, lane, count)] = value;
+            };
             if (given) assembly.seed_inner.seed(context.circuit, context.layout, &self.stage, self.x);
             for (0..count) |lane| self.watch.settle(lane, self.x);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
@@ -533,11 +531,9 @@ fn Batch(comptime T: type) type {
             self.locate(context);
             const settled = probe.begin(site.io);
             self.clock.settle(self.outcomes, self.results);
-            for (self.results, 0..) |result, lane| {
-                if (result == .accepted) self.watch.settle(lane, self.x);
-            }
+            for (self.results, 0..) |result, lane| if (result == .accepted) self.watch.settle(lane, self.x);
             probe.end(settled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
-            try self.lines.accept(gpa, self.x, &self.clock, self.results);
+            try self.lines.accept(self.arena.allocator(), self.x, &self.clock, self.results);
             self.commit(context);
         }
 
@@ -740,10 +736,7 @@ fn Batch(comptime T: type) type {
         fn commit(self: *Self, context: Context(T)) void {
             const site = context.site;
             const committed = probe.begin(site.io);
-            for (self.results, self.flags[0], self.flags[1]) |result, *accepted, *rejected| {
-                accepted.* = result == .accepted;
-                rejected.* = result == .rejected;
-            }
+            for (self.results, self.flags[0], self.flags[1]) |result, *accepted, *rejected| accepted.*, rejected.* = .{ result == .accepted, result == .rejected };
             for ([_]*Past{ &self.charges, &self.bounding.past, &self.unknowns }) |past| past.accept(self.flags[0]);
             self.unknowns.discard(self.flags[1], self.x);
             var moved: u64 = 0;
