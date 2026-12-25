@@ -219,7 +219,9 @@ pub const Topology = struct {
         } else null;
         errdefer if (tied) |*sources| sources.deinit();
         // The order needs the pattern alone, and the assembly's tables nothing of the order.
-        var halves: Halves = .{ .gpa = gpa, .circuit = session.circuit, .layout = layout, .begun = &begun, .pattern = if (tied) |*sources| sources.pattern else begun.factored() };
+        // A linear circuit at rest is factored once.
+        const once = session.circuit.isLinear() and admission.readsNoCharge(session.queries);
+        var halves: Halves = .{ .order = if (once) .minimum_degree_once else .minimum_degree, .gpa = gpa, .circuit = session.circuit, .layout = layout, .begun = &begun, .pattern = if (tied) |*sources| sources.pattern else begun.factored() };
         pool.run(2, &halves, Halves.half);
         var system = halves.system catch |err| {
             if (halves.sparse) |*made| made.deinit(gpa) else |_| {}
@@ -245,6 +247,7 @@ pub const Topology = struct {
 
 /// The two halves of a build that share nothing but the pattern, one a worker.
 const Halves = struct {
+    order: sparse_lu.Ordering,
     gpa: Allocator,
     circuit: *const core.circuit.Circuit,
     layout: assembly.Layout,
@@ -256,7 +259,7 @@ const Halves = struct {
 
     fn half(halves: *Halves, index: u32, _: u32) void {
         switch (index) {
-            0 => halves.sparse = .init(halves.gpa, halves.pattern, .minimum_degree),
+            0 => halves.sparse = .init(halves.gpa, halves.pattern, halves.order),
             1 => halves.system = halves.begun.finish(halves.gpa, halves.circuit, halves.layout),
             else => unreachable,
         }

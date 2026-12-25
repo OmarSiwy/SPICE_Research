@@ -37,3 +37,7 @@ What came of the operating points (24 December 2026, 20:29 to 20:36). `timed.sh 
 grid_1m   four cores 20.7 s, 9.46 GB -> 7.3 s, 2.87 GB (run 19.24 -> 5.63)   one core 20.7 s, 9.91 GB -> 9.7 s, 3.28 GB (run 19.22 -> 8.32)
 ibmpg6    four cores 45.0 s, 12.74 GB -> 6.8 s, 2.84 GB (run 42.53 -> 4.13)  one core 45.5 s, 12.84 GB -> 6.5 s, 2.91 GB (run 43.17 -> 4.40)
 Against the arithmetic above (the run without reading the file): grid_1m 8.3 and 5.6 s for 3.5 and 1.1, ibmpg6 4.4 and 4.1 for 3 and 1. Four cores give 1.48 and 1.07.
+
+The order of a grid at rest (written 25 December 2026, 03:10, before its run). Quiet, one core, seconds of the run: ibmpg6 4.40, of it the order 3.07 and the factor 1.15; grid_1m 8.32, order 3.50, factor 3.46. SO2 orders twice where the factor
+is thick, by two numberings, and says itself that the second repays in 15 factors; a linear circuit at rest takes one. Change: that one factor is ordered once. Expected: ibmpg6's order 1.7 s, its run 0.70 of today's; grid_1m's run 0.87, its factor
+up to 1.08. Kill line: ibmpg6's run over 0.85 of today's, or grid_1m's over 1.00, one core, in turns.

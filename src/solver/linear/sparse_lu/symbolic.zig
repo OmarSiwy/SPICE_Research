@@ -52,6 +52,7 @@ const core = @import("core");
 const take = core.take;
 const transversal = @import("transversal.zig");
 const numbering = @import("numbering.zig");
+const minimum_degree = @import("minimum_degree.zig");
 const nested_dissection = @import("nested_dissection/root.zig");
 const independent_sets = @import("independent_sets.zig");
 const etree = @import("etree.zig");
@@ -65,6 +66,8 @@ pub const Ordering = enum(u8) {
     natural,
     /// Approximate minimum degree on the matched pattern's A + A^T.
     minimum_degree,
+    /// The same on the pattern's own numbering alone, for a matrix factored once: the second numbering (`numbering.zig`) repays itself in 15 factors.
+    minimum_degree_once,
     /// Nested dissection on the matched pattern's A + A^T, minimum degree on its leaves (registered item 1).
     nested_dissection,
     /// Rounds of independent sets on the matched pattern's A + A^T: the lane factor's shallow order (`lanes.zig`).
@@ -519,11 +522,11 @@ pub fn sequence(gpa: Allocator, pattern: Pattern, ordering: Ordering, column_of_
         .natural => for (column_of_step, 0..) |*column, step| {
             column.* = @intCast(step);
         },
-        .minimum_degree, .nested_dissection, .independent_sets => try orderLeadingThenRest(gpa, ordering, column_starts, rows, row_of_column, column_of_step),
+        .minimum_degree, .minimum_degree_once, .nested_dissection, .independent_sets => try orderLeadingThenRest(gpa, ordering, column_starts, rows, row_of_column, column_of_step),
     }
     for (column_of_step, 0..) |column, step| step_of_row[row_of_column[column]] = @intCast(step);
     // The same fill, with each subtree's steps contiguous (K25).
-    if (ordering == .minimum_degree or ordering == .nested_dissection) try etree.postorderSteps(gpa, column_starts, rows, column_of_step, step_of_row);
+    if (ordering != .natural and ordering != .independent_sets) try etree.postorderSteps(gpa, column_starts, rows, column_of_step, step_of_row);
 }
 
 /// The structure of L and U of the pattern `column_starts`, `rows` under a
@@ -649,6 +652,7 @@ fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []con
     switch (ordering) {
         .natural => unreachable,
         .minimum_degree => try numbering.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
+        .minimum_degree_once => _ = try minimum_degree.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
         .nested_dissection => try nested_dissection.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
         .independent_sets => try independent_sets.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
     }
