@@ -16,7 +16,6 @@ const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const description = @import("description");
-const device = @import("device");
 const exec = @import("exec");
 const device = @import("device");
 const frontend = @import("frontend");
@@ -496,6 +495,35 @@ test "what release 47 of ngspice does otherwise with a bipolar's area is said on
     try testing.expectEqual(1, notes.rows.items.len);
     try testing.expectEqual(2, notes.rows.items[0].line);
     try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "by its area twice") != null);
+}
+
+test "a transistor's dtemp warms it, and the reader says once that ngspice leaves a BSIM4 cold" {
+    // Oracle: ngspice's manual, 1.4: "M2 d g s b MOSN dtemp=20 will set the temperature of device M2 at a delta of 20 degrees above
+    // the overall temperature"; so it draws what every one draws with `.temp 47`. ngspice 47 stores it and reads it nowhere (`b4par.c`).
+    const body =
+        \\transistors
+        \\.model n nmos level=14 version=4.8
+        \\v1 d 0 1
+        \\v2 g 0 0.8
+        \\v3 e 0 1
+        \\m1 d g 0 0 n l=1e-7 w=1e-6{s}
+        \\m2 e g 0 0 n l=1e-7 w=1e-6{s}
+        \\{s}
+        \\.op
+        \\
+    ;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const warmed = try answerWith(arena.allocator(), &notes, try arena.allocator().print(body, .{ " dtemp=20", " dtemp=20", "" }));
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "'dtemp' of a BSIM4") != null);
+    const warm = try answerWith(arena.allocator(), &notes, try arena.allocator().print(body, .{ "", "", ".temp 47" }));
+    const cold = try answerWith(arena.allocator(), &notes, try arena.allocator().print(body, .{ "", "", "" }));
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expectApproxEqRel(try last(warm.results[0], "i(v1)"), try last(warmed.results[0], "i(v1)"), 1e-9);
+    try testing.expect(@abs(try last(cold.results[0], "i(v1)") / try last(warm.results[0], "i(v1)") - 1) > 1e-2);
 }
 
 test "the values of a call name each other as ngspice has it" {

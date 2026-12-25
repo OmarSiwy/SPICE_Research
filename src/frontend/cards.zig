@@ -11,7 +11,7 @@
 //! Contents:
 //! - `pub const Model = struct`: a `.model` evaluated.
 //!     - `pub fn worth(model: *const Model, name: []const u8) ?f64`
-//!     - `pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64) ?[]const u8`
+//!     - `pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64, warmer: f64) ?[]const u8`
 //! - `pub const Card = struct`: a model at a size.
 //! - `pub const Cards = struct`
 //!     - `pub fn find(cards: *Cards, evaluator: *Evaluator, name: Key, place: Place, size: ?[2]f64) Error!Found`
@@ -61,13 +61,16 @@ pub const Model = struct {
         return null;
     }
 
-    /// What release 47 of ngspice does with this diode, bipolar or level-2 transistor and the core does not (docs/DECISIONS.md
-    /// M13), as a sentence; null where both agree. `together`: devices side by side.
-    pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64) ?[]const u8 {
+    /// What release 47 of ngspice does with this diode, bipolar, BSIM4 or level-2 transistor and the core does not (docs/DECISIONS.md
+    /// M13), as a sentence; null where both agree. `together`: devices side by side; `warmer`: its `dtemp`.
+    pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64, warmer: f64) ?[]const u8 {
         const name = @tagName(model.kind.?);
         if (std.mem.eql(u8, name, "mos2")) {
             if ((model.worth("vmax") orelse 0) == 0 or (model.worth("nfs") orelse 0) != 0) return null;
             return "ngspice 47 lets this transistor conduct under its threshold, for it has vmax and no nfs, and its current then jumps at 0 V between drain and source; not here";
+        }
+        if (std.mem.eql(u8, name, "bsim4va")) {
+            return if (warmer == 0) null else "ngspice reads 'dtemp' of a BSIM4 transistor and leaves it as cold as the rest; here it is as much warmer as it says, as ngspice's manual has it (1.4)";
         }
         const bipolar = std.mem.eql(u8, name, "gummel_poon");
         if (!bipolar and !std.mem.eql(u8, name, "diode")) return null;
