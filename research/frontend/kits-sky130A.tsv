@@ -12,7 +12,7 @@ same	sky130_fd_pr__nfet_03v3_nvt	nfet_vth	5.1e-12	4.6e-10	-1.318804e-01	-1.31880
 same	sky130_fd_pr__nfet_05v0_nvt	nfet_vth	2.9e-11	4.4e-07	4.237727e-01	4.237727e-01	4.237727e-01	0.28	3.66
 same	sky130_fd_pr__nfet_20v0	nfet_vth	1.2e-08	1.1e-02	8.344765e-01	8.344765e-01	8.344766e-01	0.62	12.39
 off	sky130_fd_pr__nfet_20v0_iso	nfet5term_vth	9.9e-01	9.9e-01	-6.410654e+11	-2.282033e+13	-4.48648e+01; kept: the bench drives the deep well's junction 3.3 V forward, to 4e10 A in ngspice; no answer to compare	0.45	16.55
-off	sky130_fd_pr__nfet_20v0_nvt	nfet_vth	9.8e-03	1.5e-01	5.117522e-01	5.159913e-01	5.159925e-01; kept: the kit writes `swx_vth0_mm = a * b*...` without quotes; ngspice ends the value at the blank, a threshold 6 mV higher, and ours reads on (docs/REQUESTS.md 75)	0.43	12.30
+off	sky130_fd_pr__nfet_20v0_nvt	nfet_vth	9.8e-03	1.5e-01	5.117522e-01	5.159913e-01	5.159925e-01; kept: the kit writes `swx_vth0_mm = a * b*...` without quotes; ngspice ends the value at the blank, a threshold 6 mV higher, and ours reads on (docs/REQUESTS.md 76)	0.43	12.30
 same	sky130_fd_pr__nfet_20v0_zvt	nfet_vth	1.6e-09	3.9e-08	2.135954e-01	2.135954e-01	2.135955e-01	0.43	10.49
 same	sky130_fd_pr__nfet_g5v0d10v5	nfet_vth	1.2e-10	1.2e-04	8.007457e-01	8.007457e-01	8.007457e-01	0.30	3.78
 same	sky130_fd_pr__nfet_g5v0d16v0	nfet_vth	5.0e-08	4.4e-02	8.055836e-01	8.055836e-01	8.055837e-01	0.34	3.90
@@ -48,7 +48,7 @@ same	sky130_fd_pr__npn_05v5_W1p00L2p00	npn	4.4e-08	6.4e-08	3.526140e+01	3.526140
 same	sky130_fd_pr__npn_11v0_W1p00L1p00	npn	7.5e-08	9.6e-08	1.308106e+02	1.308106e+02	1.308114e+02	0.37	3.95
 neither	sky130_fd_pr__pnp_05v5_W0p68L0p68	pnp	mine.sp:10: refused: this call names 4 nodes and its subcircuit 3	0.01	2.93
 neither	sky130_fd_pr__pnp_05v5_W3p40L3p40	pnp	mine.sp:10: refused: this call names 4 nodes and its subcircuit 3	0.01	2.48
-off	sky130_fd_pr__res_generic_nd	resval_test	9.8e-01	9.8e-01	4.091514e-07	7.314478e-09	8.727922e+02	0.01	3.35
+same	sky130_fd_pr__res_generic_nd	resval_test	6.3e-15	6.3e-15	7.314478e-09	7.314478e-09	8.727922e+02	0.01	3.35
 same	sky130_fd_pr__res_generic_pd	resval_test	8.1e-05	8.1e-05	1.962151e+03	1.961993e+03	1.962151e+03	0.01	3.33
 same	sky130_fd_pr__res_generic_nd__hv	resval_test	6.4e-06	6.4e-06	2.683687e+02	2.683669e+02	1.116223e+03	0.01	2.30
 same	sky130_fd_pr__res_generic_pd__hv	resval_test	0.0e+00	0.0e+00	1.903287e+03	1.903287e+03	1.894603e+03	0.01	2.68

@@ -39,12 +39,13 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | `.dc` over a switch with `vh` | a slow ramp and `.tran` |
 | `T`, `O`, `U`, `P`, `Y`, lines | a ladder of L and C |
 | `sffm`, `am`, `trnoise` sources; `pwl` that repeats; `pulse` with a count | `pwl` |
-| a source with an impedance (`portnum`, `z0`), `.sp` | a resistor |
+| the noise of ports (`.sp ... 1`) | `.noise` with the port as its source |
+| `.meas fft` | the figures `.fft` gives by itself |
 | `.ic` without `uic` | `uic`, or `.nodeset` |
 | `ic=` on an element, under `uic` | `.ic` with its nodes |
 | noise away from 27 degrees, or of each element apart | none yet |
 | a negative resistance | `G` with its own nodes as control |
-| `.pss`, `.pac`, `.pnoise`, `.trannoise`, `.four`, `.fft`, `.disto`, `.hb`, `.mc` and other cards of ESpice | none yet |
+| `.pss`, `.pac`, `.pnoise`, `.trannoise`, `.disto`, `.hb`, `.mc` and other cards of ESpice | none yet |
 | `.control` blocks | the cards of the deck; the block is set aside with a warning |
 | Verilog-A at run time (`.hdl`, `.va` files) | build the model in |
 

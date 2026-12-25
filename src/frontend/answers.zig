@@ -30,6 +30,8 @@ const Built = @import("place.zig").Built;
 const Names = @import("place.zig").Names;
 const hidden = @import("place.zig").hidden;
 const Notes = @import("notes.zig").Notes;
+const spectra = @import("spectra.zig");
+const withParameters = @import("ports.zig").withParameters;
 const Result = core.Result;
 const Error = Notes.Error;
 
@@ -54,7 +56,16 @@ pub const Answers = struct {
         const arena = answers.arena;
         for (report.refusals) |refusal| answers.refusal = answers.refusal orelse refusal;
         for (report.results, report.statuses, job.asks, 0..) |result, status, ask, query| {
+            // The runs of one card's ports follow each other, and the last has them all behind it.
+            if (ask.ports.len > 0 and query + 1 < job.asks.len and job.asks[query + 1].control == ask.control) continue;
             var named = try shown(arena, &job.built.names, result, ask.without);
+            if (ask.ports.len > 0) {
+                const parameters = try withParameters(arena, ask.ports, report.results[query + 1 - ask.ports.len ..][0..ask.ports.len], named);
+                var worst = status;
+                for (report.statuses[query + 1 - ask.ports.len .. query]) |one| worst = if (worst == .complete) one else worst;
+                try answers.rows.append(arena, .{ .step = job.pass.step, .control = ask.control, .label = try arena.dupe(u8, job.pass.label), .status = worst, .result = parameters });
+                continue;
+            }
             if (ask.solves) named = try answers.withInside(job.built, result, named);
             if (named.is_complex and ask.phase != 0) turn(named, ask.phase);
             // The sources of one small-signal sweep follow each other.
@@ -87,6 +98,9 @@ pub const Answers = struct {
     /// name. A name they save and no plot has is said in the notes.
     pub fn finish(answers: *Answers, evaluator: *Evaluator) Error![]Result {
         const arena = answers.arena;
+        for (evaluator.outline.controls.items, 0..) |control, row| if (control.kind == .four or control.kind == .fft) {
+            try answers.addSpectra(evaluator, &try spectra.read(evaluator, arena, @intCast(row)));
+        };
         std.mem.sort(Row, answers.rows.items, {}, Row.before);
         const results = try arena.alloc(Result, answers.rows.items.len);
         for (results, answers.rows.items) |*into, row| {
@@ -152,6 +166,18 @@ pub const Answers = struct {
             result.data = data;
         }
         return result;
+    }
+
+    /// The spectra `card` asks of its transient, a set a step.
+    fn addSpectra(answers: *Answers, evaluator: *Evaluator, card: *const spectra.Card) Error!void {
+        for (0..answers.rows.items.len) |at| {
+            const row = answers.rows.items[at];
+            // One that broke off has no last period, and says so itself.
+            if (row.control != card.over or row.status != .complete) continue;
+            const made = try spectra.plots(answers.arena, card, row.result);
+            for (made) |plot| try answers.rows.append(answers.arena, .{ .step = row.step, .control = card.control, .label = row.label, .status = row.status, .result = plot });
+            if (made.len == 0) try evaluator.notes.warn(&evaluator.outline.files, .unknown, card.place, "no spectrum: the transient has no such output, or begins after the stretch does", .{});
+        }
     }
 
     /// Puts the points of a sweep's pass behind those of its earlier ones.
@@ -379,7 +405,7 @@ fn savedNames(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, b
 /// a noise spectrum, stays whole.
 fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Result {
     var columns: std.ArrayList(usize) = .empty;
-    for (saved) |*one| for (result.varnames, 0..) |name, at| if (std.mem.eql(u8, name, one.column)) {
+    for (saved) |*one| for (result.varnames, 0..) |name, at| if (std.mem.eql(u8, name, one.column) or isBare(name, one.column)) {
         if (std.mem.findScalar(usize, columns.items, at) == null) try columns.append(arena, at);
         one.found = true;
     };
@@ -387,6 +413,11 @@ fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Result
     const is_scale = result.npoints != 1 or !std.mem.eql(u8, result.plotname, "Operating Point");
     if (is_scale and columns.items[0] != 0) try columns.insert(arena, 0, 0);
     return picked(arena, result, columns.items);
+}
+
+/// Whether `column`, a name read as a node's voltage, is of a column that is no voltage: `s_1_1`, `onoise_spectrum`.
+fn isBare(name: []const u8, column: []const u8) bool {
+    return column.len == name.len + "v()".len and column[0] == 'v' and std.mem.eql(u8, name, column[2 .. column.len - 1]);
 }
 
 /// A copy of `result` that holds its columns `columns`, in that order.

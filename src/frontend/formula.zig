@@ -6,7 +6,7 @@
 //! evaluator goes on computing with plain numbers.
 //! Cites: `models/bsource.va` (the operations, their numbers, what one card
 //! holds); ngspice 47 `spicelib/parser/ptfuncs.c` (`PTpowerH`, `PTpower`,
-//! `PTpwr`) and `inpptree.c` (its functions); docs/DECISIONS.md NL17.
+//! `PTpwr`) and `inpptree.c` (its functions); docs/DECISIONS.md NL19.
 //!
 //! Contents:
 //! - `pub const Code = enum(u8)`: an operation, numbered as `bsource.va` has it.
