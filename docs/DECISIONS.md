@@ -1952,6 +1952,20 @@ biases under `vtl`, `rgatemod` 2 and 3, `rsh` with squares, and `rdsmod` with `a
 *Thirteen defaults* (24 December). `wlpeb` and `plpeb` took the values of `wlpe0` and `plpe0` where C has zero (found by `rivals` on gf180's `pfet_10v0_asym`, 0.1% of its current); a script then compared all 835 defaults that both files have
 (`research/kernels/defaults.py`). Also another: `aigbacc` 9.49e-4 for 1.36e-2 (the current from gate to body in accumulation), `lwn` 0 for 1, `ua`, `uc` and `uc1` under `mobmod` 5 and 6, a device without `w` or `l` (10 um for 5), and with a metal gate (`mtrlmod`) `phig`, `tempeot` (27
 where kelvin are read), `leffeot` and `weffeot`. *Held* by the seven cards from `bsim4_widths` to `bsim4_sizeless` of `tests/fixtures/ngspice_defaults.zon`, n and p, all but two of the fourteen seen red (`mobmod` 5 and 6 of the n were right as they were).
+*Who could have met them.* None counts on a card of BSIM4's own defaults with a size; each needs a switch or a term beside it, and the default left out:
+
+| Default | Counts where the card gives | What was off |
+|---|---|---|
+| `wlpeb`, `plpeb` | `wlpe0`, `plpe0` other than zero, as binned cards do | the threshold with the body in reverse; under the threshold up to a third of the current |
+| `lwn` | `lw` other than zero | the channel's length by `lw` itself in place of `lw/W` |
+| `aigbacc` | `igbmod=1` | the current from gate to body in accumulation, and nothing else |
+| `ua`; `uc`, `uc1` | `mobmod=6`; `mobmod=5` | the mobility, of a p in the fixture |
+| `phig` | `mtrlmod=1` | the mobility, and the flat band of the source and drain under the gate |
+| `tempeot`, `leffeot`, `weffeot` | `mtrlmod=1`, without `mtrlcompatmod` | the oxide's thickness worked out from `eot`, so everything |
+| `w`, `l` | an instance without one | the size: 10 um for 5 |
+
+Of the 7,300 BSIM4 cards here (SkyWater's kit 6,482, GlobalFoundries' 200, 40 of the netlists, 557 of the coverage decks, 25 of our own) one meets a line of the card's: `pfet_10v0_asym`, the one reported, by `wlpe0`. No other of them turns `igbmod` or `mtrlmod` on, has
+`mobmod` over 4 or gives `lw`, and none of the 328,423 BSIM4 transistors in the netlists and coverage decks lacks a size. So no published result moves; a user's own card for a metal gate, or with the body's tunnelling on and `aigbacc` left out, would have been wrong.
 
 ## The model library (production models precompiled)
 
