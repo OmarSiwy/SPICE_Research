@@ -8,6 +8,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | What | Result | Where |
 |---|---|---|
 | in: the planner's choice of a card is gone with what no simulation reaches; a card runs where a plan names it, or is refused | FC6 (a card nobody measured is never picked) has nothing left to say, a calibration names the processor and its cores alone (FC8); 741 lines fewer in `src/` | G9, TW12 |
+| in: `ab.py` runs A's own copy in the same turns and says when it is not within 0.005 of A | two ALONE runs of 1.044 and 1.042 on `drawn_10k` with the same instructions, then 0.991, 1.011 and 1.0045 with the copy at 0.997, 0.990 and 0.986 | lesson 38, `research/audit/ab.py` |
 | fault: eleven causes more in our BSIM4, by random cards and by every assignment of `b4temp.c` and `b4ld.c` beside the file's | 0.2% to 90% of a current on a card that meets one, 5e-6 after; no card of either kit and no deck does; a memory of GlobalFoundries has 554 transistors of 6,349 whose drain did not conduct forward, their charge right | M14, `research/models/assignments.py` |
 | fault: BSIM4 with the drain below the source took the ionised current from the drain and not the source | all 200 cards of gf180 and 6,341 of SkyWater's 6,482, up to 8.3% of the drain's current; no kit bench drives a transistor so | M14, lesson 36 |
 | in: a skipped test fails where every model is in the build | 21 skip lines in 10 files, all but one for a model that is not built; five places left single cards out and stayed green. Built with `-Dmodels=all` no suite skips; in the default build 24 tests do, by name; branch `skipped-is-red` | `tests/runner.zig`, the argument `every-model` |
@@ -22,6 +23,10 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: kernels for BSIM-CMG on ASAP7's cards, five shapes | 1,000 transistors 0.40 s on one core from 4.6, ngspice 47 5.2; 4,000 1.79 for 28.4 (quiet); 380 ns an evaluation, 3,310 operations where 1,996 had been counted | VK16 |
+| measured: what an evaluation of BSIM-CMG consists of, quiet | 3,690 ns with all 20 partials, 2,640 without the temperature's two, 2,390 without the 13 this card does not use, 1,750 the values alone; no noise in it | `research/finfet/README.md` |
+| out: leaving out the partials nobody reads, as a second body a model | 3.1 s at best for 1,000 transistors where the line was 1.7 | VK16 |
+| open: the HEMTs' partials completed, with a step rule of their own | 200 inverters take 2,895 evaluations for ngspice's 1,371, 34 rejected steps for 1 and 5.0 iterations a step for 4.1; complete partials save 26% of the iterations, and gave up to 8 times the error, for failed rounds had been cutting the step | M17, core-partials |
 | in: a card's rounds in the core, `evaluate=cuda` | an RTX 3070 over four cores: 0.80 and 0.77 of the time on two layouts, 1.33 to 1.45 on `logic_10k`; an H100 0.40, 0.34, 0.83 to 0.93 | TW12, cg-couple |
 | in: a card's held inverses made again when they wear out | an extracted memory of 162,890 transistors that switches: 757 to 119 rounds and solves 253 to 12 s on its first 3.5 ns; a word written and read back, 1,015 steps, 56.2 s for four cores' 148 in the same quiet run, 136 in another | TW12, card-renew |
 | out: each transistor's own conductance at such a renewal | first taken for the cure, and it was not: 5,178 applications for 5,042 with the card's means, as at the start; from the start on 1.19 and 1.25 times the applications on two layouts | card-renew |
@@ -35,6 +40,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | open: the held factor improved on the card | priced at 0.1 s an inverse on an RTX 3070 and 0.02 on an H100 for the host's 0.9; after the H100 run | card-sweeps |
 | open: a circuit with stray nodes held from the start, not after every rung has failed | `digital_pll` 1.1 s on four cores, some 300 iterations of it on rungs that a singular matrix cannot climb; the held climb takes 73, so 0.2 s by estimate; it may end on a balanced cell (C15) | C14 |
 | out: the held climb after the failed rungs | `digital_pll` 1.7 and 1.9 s against 1.7 and 2.0: the rungs are the cost. A 122 s in a trial's file was a halted run, no time | C14 |
+| open: a renewed factor improved in place by sweeps, for a card | counted on `layout_rw`: two sweeps 1.025 times the applications, one 1.073, three and five 1.18 and 1.20; unscaled they diverge; they spare 6 of 11 inverses; branch `card-sweeps-trial` | card-sweeps |
 | in: 0 V branches of a card cost no unknown, to ground neither | 1,000 transistors of ASAP7 18.6 to 4.3 s on one core (ngspice 47: 5.5 for 4.8 in pairs), 15.3 to 1.15 on four; DIODE_CMC 9 unknowns inside to 3, MEXTRAM 14 to 10 | M16, core-zero-branches |
 | in, its line missed: a replayed run told by the share of its transistors awake | thirty unseen decks: 29 of 60 tellings within 1.5 times where 54 were asked; `kinds` 129 of 150 for 104; large circuits that replay 0.93 of the time on one thread for 0.52; branch `forecast-replay` | FC14, forecast-awake |
 | out: a middle told on a first day | a range alone where no run is logged, 5 to 12 times wide; branch `forecast-replay` | FC14 |
@@ -159,10 +165,15 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault: `mos2.va` under VMAX, complete and silent | four Newton steps for a quartic that ngspice solves in closed form: 53 of `dac`'s 54 cards wrong, 112 of 231 of `mem_plus` | M13 |
 | fault: `mos1`, `mos3`, `mos6`, `mos9` and `jfet2`, more of the kind | 50 to 141 of 200 random cards off by over 2e-4, since then none of 4,000 each | M13, [`transistor_cards.py`](../../research/models/transistor_cards.py) |
 | fault: defaults that ngspice sets by polarity | `vdmos`, `hfet1`, `bsim2` and `vbic13_4t`; no deck of ours meets one | M13, `research/models/defaults.py` |
+| fault: the JFET's gate current in reverse, its GMIN and the MESFET's | up to 0.4% of a leakage, and a GMIN that grew with AREA; hidden from 4,000 random cards by a noise floor taken over the whole card | M13 |
+| fault of ngspice: BSIM1 and BSIM2 reversed at small signal | the source has the drain's 40% of the channel charge as well; the transient has it right | M13 |
 | fault: BSIM1's gate charge had one of its four regions | 33 of 72 rows of its first card off; the file had been held against itself | M13 |
-| fault: a deck's `reltol` never reached a model | a diode's breakdown voltage is solved to it: 0.9% of the current at 1e-10 | M13 |
+| fault: a deck's `reltol` never reached a model | a diode's breakdown voltage is solved to it: 0.9% of the current at 1e-10; 6 corpus decks have a tolerance and a diode that reads it, no verdict changes, `dc/diode_area_sidewall` goes from 2e-6 beside ngspice's head to its twelfth digit | M13 |
 | fault: MESA took a card's electron-volts for joules and Celsius for kelvin | a card with PHIB had no gate current; 115 of 400 random cards off at rest | M13 |
-| fault of ngspice: a reversed HFET1 gets the gate voltage of the wrong end | `hfetload.c` asks `vds>0?vgs:vgd` after `vds=-vds`, at its head too; `hfet2` and `mesa` have it right | M13 |
+| fault of ngspice: a reversed HFET, of level 5 or 6, gets the gate voltage of the wrong end | `hfetload.c` and `hfet2load.c` ask `vds>0?vgs:vgd` after `vds=-vds`, at the head too; `mesaload.c` has it right; `hfet2.va` had copied it | M13 |
+| fault of ngspice: the small signal of the second JFET heats it by the drain's whole current | the gate's breakdown current is in it (`jfet2acld.c:51`), at rest and in time it is not (`psmodel.c:197`); one card of 4,000, 2% of the reactive current | M13 |
+| fault of ngspice: a reversed MESA's transconductance is not turned round | `mesaload.c:450` to 463; its currents and charges are right | M13 |
+| fault: a diode's GMIN counted M times | 1.6 times the leakage of three small diodes; the survey's floor was ten times GMIN | M13 |
 | fault of ngspice: a p-type HFET1's threshold changes its sign with every analysis of a run | `hfettemp.c:52` multiplies the model's own number by the type, at its head too | M13 |
 | fault: a leak that does not follow `.options gmin` | `bsim1`, `bsim2`, `vbic13_4t`, `mos6`; `bsim2` and `hfet2` had one from drain to source as well | M13 |
 | fault of ngspice 47: HFET1 and MESA never reset their flag for a reversed channel | every transistor after a reversed one is computed as reversed; mended upstream in 2faaabe, 12 October 2026 | M13 |

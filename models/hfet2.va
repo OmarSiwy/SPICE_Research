@@ -8,6 +8,7 @@
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
 // Changed here, 24 December 2026: no leak of 1e-12 S from drain to source, for hfet2load.c has none.
+// 25 December 2026: reversed, the channel has the gate's voltage over the end that is its source then, not as in hfet2load.c (docs/DECISIONS.md M13).
 //
 // Structure: §1.4 (structural: HEMT-class charge-control
 // channel, DIBL, velocity saturation, two Schottky diodes, W-D gate charge)
@@ -198,14 +199,11 @@ module hfet2(d, g, s);
         igd = jslw * (exp(min(vgdr / vtn, 80.0)) - 1.0)
             + ggrlw * vgdr * exp(min(-vgdr * del / vth, 80.0));
 
-        // ---- mode select on sign(vds).  hfet2load.c negates vds BEFORE the
-        // ternary (`if(vds<0){vds=-vds;inverse=1;} ... hfeta2(...,vds>0?vgs:vgd,...)`),
-        // so the argument is always vgs: HFET2 evaluates the channel and both
-        // caps with vgs even in inverse mode and only flips cdrain's sign and
-        // swaps capgs/capgd. Doc §3's generic `vx = m>0 ? vgs : vgd` swap is
-        // the family default, not this device.
+        // ---- mode select on sign(vds).  hfet2load.c asks `vds>0?vgs:vgd`
+        // after `vds=-vds`, so that a reversed channel gets the gate's voltage
+        // over the wrong end; mesaload.c has it right, and so has this file.
         mode = (vdsr < 0.0) ? -1.0 : 1.0;
-        vgs  = vgsr;
+        vgs  = (vdsr < 0.0) ? vgdr : vgsr;
 
         // ---- DIBL-shifted overdrive ----
         sigma = sigma0 / (1.0 + exp(min((vgs - vto_t - vsigmat) / vsigma, 80.0)));

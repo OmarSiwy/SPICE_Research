@@ -116,7 +116,8 @@ pub fn values(gpa: Allocator, pattern: core.pattern.Pattern, lane_count: u32, se
 /// Asserts that there is an instance.
 pub fn models(gpa: Allocator, kind: device.Kind, count: u32) (Allocator.Error || device.CardError)!core.circuit.Circuit {
     assert(count >= 1);
-    const terminal_count = device.layoutOf(kind).terminal_count;
+    // The model's: an instance names them all, whatever a kernel leaves out.
+    const terminal_count = device.layoutOf(device.modelOfKernel(kind)).terminal_count;
     const node_count: u32 = @min(count + terminal_count, node_count_max);
     var builder: core.circuit.Builder = try .init(gpa, .{
         .nodes = node_count,

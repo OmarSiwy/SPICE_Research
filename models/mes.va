@@ -6,6 +6,7 @@
 //   Berkeley SPICE3.
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
+// Changed here, 25 December 2026, against mesload.c:236: gmin counts once a device and does not grow with AREA.
 //
 // Topology as in mesload.c: D--RD--di, S--RS--si, gate junctions g--di and
 // g--si, channel current di--si with the normal/inverse swap on sign(vds).
@@ -73,15 +74,15 @@ module mes(d, g, s);
         // The exp-argument clamp at 80 keeps unlimited evaluations finite.
         if (vgs <= -3.0 * vtc) begin
             arg = 3.0 * vtc / (vgs * 2.718281828459045);
-            igs = -is * (1.0 + arg * arg * arg) + gmin * vgs;
+            igs = -is * (1.0 + arg * arg * arg) + gmin / area * vgs;
         end else begin
-            igs = is * (exp(min(vgs / vtc, 80.0)) - 1.0) + gmin * vgs;
+            igs = is * (exp(min(vgs / vtc, 80.0)) - 1.0) + gmin / area * vgs;
         end
         if (vgd <= -3.0 * vtc) begin
             arg = 3.0 * vtc / (vgd * 2.718281828459045);
-            igd = -is * (1.0 + arg * arg * arg) + gmin * vgd;
+            igd = -is * (1.0 + arg * arg * arg) + gmin / area * vgd;
         end else begin
-            igd = is * (exp(min(vgd / vtc, 80.0)) - 1.0) + gmin * vgd;
+            igd = is * (exp(min(vgd / vtc, 80.0)) - 1.0) + gmin / area * vgd;
         end
 
         // ---- mode select: sign(vds), swap vgs <-> vgd ------------------------
