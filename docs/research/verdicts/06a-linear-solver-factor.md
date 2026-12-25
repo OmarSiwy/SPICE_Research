@@ -27,7 +27,7 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **What it is.** Run minimum degree on the given numbering and on the reversed breadth-first one, and keep the order with fewer pairs. Only where the factor has 64 pairs an entry or more.
 - **Reasoning.** After SO1 the mesh still cost 1.40x between its best and worst numbering because minimum degree breaks ties by number. The second run costs 1.8 ms on the mesh and is repaid by a few 1.4 ms refactors; chains never pay it.
 - **What it assumed.** One circuit that refactors tens of times. With a batch or a long transient the budget for ordering grows in proportion to the refactors, so more tries pay.
-- **What would improve or reopen it.** See `lin-many-orderings`: the published form tries ten.
+- **What would improve or reopen it.** See `lin-many-orderings`: the published form tries ten. Where one factor is made it is left out: [lin-order-once](#lin-order-once-one-order-for-a-factor-made-once-taken).
 - **Evidence.** [DECISIONS SO2](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: `sparse_lu/numbering.zig`.
 
 ### lin-many-orderings Try many orderings, keep the least fill (CKTSO): DISCARDED
@@ -164,6 +164,15 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **What went wrong on the way.** With the exact factor alone that grid became slower, 100 s for 56 on a busy machine: its loads' corners change the step's length 290 times, and each change is a factor of 0.8 billion pairs. It is held again, by a price that says what an exact solve costs a linear circuit.
 - **What would improve or reopen it.** A length of step that lasts repays a factor of its own after some 25 solves; the shelf does not count that yet.
 - **Evidence.** [DECISIONS SO12](../../DECISIONS.md), [log](../../../research/giants/logs/linear.txt). Code: `src/core/circuit.zig` (`isLinear`), `src/plan/holding.zig`; `tests/transient.zig`.
+
+### lin-order-once One order for a factor made once: TAKEN
+
+- **What it is.** A linear circuit at rest is ordered on its own numbering alone, where [core-SO2](#core-so2-minimum-degree-on-two-numberings-cheaper-kept-taken) tries two.
+- **Reasoning.** SO2's own arithmetic: the second order repays itself in 15 factors, and here there is one. On a supply grid at rest the order is most of the run, and it is serial.
+- **What it gave.** One core, alone, three pairs: `ibmpg6` 0.833 of its run, a grid of a million nodes 0.940; the factor 1.025 and 1.002. Beside others' work the same pairs read 0.909 and 0.973 with single runs up to twice apart, so that reading decided nothing.
+- **What it assumed.** That the circuit's own numbering is no worse than another. A netlist written by a layout tool numbers neighbours together; one with random names would lose up to a third of the factor and save the order's half.
+- **What would improve or reopen it.** The order is still 2.8 of 4.6 s, on one core. Where a factor is made often, the two orders could run on two cores.
+- **Evidence.** [DECISIONS SO2](../../DECISIONS.md#the-linear-solver-plan-step-4), [the line](../../../research/giants/logs/line.txt), written before the run. Code: `src/run/topology.zig`, `sparse_lu/symbolic.zig` and its test.
 
 ### dev-timer-state The timers of a source's waveform are no state: TAKEN
 

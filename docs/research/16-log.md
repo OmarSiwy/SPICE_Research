@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: a linear circuit at rest is ordered once and not twice | `ibmpg6` 5.53 to 4.61 s and a grid of a million nodes 9.22 to 8.66, one core, alone; lines 0.85 and 1.00 of the run, 0.833 and 0.940 | SO2, lin-order-once |
 | in: the planner's choice of a card is gone with what no simulation reaches; a card runs where a plan names it, or is refused | FC6 (a card nobody measured is never picked) has nothing left to say, a calibration names the processor and its cores alone (FC8); 741 lines fewer in `src/` | G9, TW12 |
 | in: `ab.py` runs A's own copy in the same turns and says when it is not within 0.005 of A | two ALONE runs of 1.044 and 1.042 on `drawn_10k` with the same instructions, then 0.991, 1.011 and 1.0045 with the copy at 0.997, 0.990 and 0.986 | lesson 38, `research/audit/ab.py` |
 | fault: eleven causes more in our BSIM4, by random cards and by every assignment of `b4temp.c` and `b4ld.c` beside the file's | 0.2% to 90% of a current on a card that meets one, 5e-6 after; no card of either kit and no deck does; a memory of GlobalFoundries has 554 transistors of 6,349 whose drain did not conduct forward, their charge right | M14, `research/models/assignments.py` |

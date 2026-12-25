@@ -4016,6 +4016,8 @@ the ordering's own fronts, so nothing is counted twice. Alternatives: the
 breadth-first numbering alone spreads less (1.20x) but loses the layout's
 own order, which on the bench's mesh is the cheapest by a fifth;
 reverse Cuthill-McKee's degree sort bought nothing over plain breadth first.
+*Once where the factor is made once* (25 December 2026). The second order repays itself in some 15 factors, and a linear circuit at rest takes one, so there the pattern's own
+numbering is ordered alone (`.minimum_degree_once`; `src/run/topology.zig`: linear, and no query reads a charge). One core, alone, three pairs in turns: IBM's `ibmpg6` 5.53 to 4.61 s, the order 3.69 to 2.80; a grid of a million nodes 9.22 to 8.66 s, the order 3.65 to 3.14 and the factor no dearer (1.002). The lines were 0.85 and 1.00: 0.833 and 0.940. Expected were 0.70 and 0.87.
 
 **SO3. The fresh pivoted factor: symmetric pruning, resumed after the steps its failed replay repeats.**
 Pruning (Eisenstat and Liu, as in KLU) cuts the search only: `reach`

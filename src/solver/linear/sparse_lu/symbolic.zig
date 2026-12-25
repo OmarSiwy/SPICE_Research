@@ -767,6 +767,40 @@ const Arrow = struct {
     }
 };
 
+test "ordered once, a matrix keeps the numbering's own luck: never cheaper than the better of two, and dearer on one numbering of four" {
+    // Oracle: a metamorphic relation. `minimum_degree` keeps the cheaper of two orders of which the first is `minimum_degree_once`'s, so it is never
+    // the dearer; on a thick grid under random numbers the second one must win somewhere, or both would be the same.
+    const gpa = testing.allocator;
+    const side = 40;
+    const n = side * side;
+    var prng: std.Random.DefaultPrng = .init(0x0dce);
+    var number: [n]u32 = undefined;
+    for (&number, 0..) |*to, from| to.* = @intCast(from);
+    var dearer: u32 = 0;
+    for (0..4) |_| {
+        prng.random().shuffle(u32, &number);
+        var rows: std.ArrayList(core.UnknownId) = .empty;
+        defer rows.deinit(gpa);
+        var columns: std.ArrayList(core.UnknownId) = .empty;
+        defer columns.deinit(gpa);
+        for (0..n) |at| for ([_]?usize{ at, if (at % side + 1 < side) at + 1 else null, if (at + side < n) at + side else null }) |maybe| if (maybe) |other| {
+            try rows.appendSlice(gpa, &.{ .from(number[at]), .from(number[other]) });
+            try columns.appendSlice(gpa, &.{ .from(number[other]), .from(number[at]) });
+        };
+        var assembled = try core.pattern.build(gpa, n, rows.items, columns.items);
+        defer assembled.deinit(gpa);
+        var pairs: [2]u64 = undefined;
+        for (&pairs, [_]Ordering{ .minimum_degree, .minimum_degree_once }) |*count, ordering| {
+            var symbolic: Symbolic = try .init(gpa, assembled.pattern, ordering);
+            defer symbolic.deinit(gpa);
+            count.* = symbolic.counts.pairs;
+        }
+        try testing.expect(pairs[0] <= pairs[1]);
+        dearer += @intFromBool(pairs[0] < pairs[1]);
+    }
+    try testing.expect(dearer > 0);
+}
+
 test "minimum degree against the natural order: a grid's full band and an arrow's complete fill, known answers" {
     // Oracle: closed forms. A k by k grid in natural order fills its band of half-width k
     // (two unknowns within k are joined through earlier ones: up a line, along it, down),
