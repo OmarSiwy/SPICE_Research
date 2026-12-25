@@ -192,9 +192,9 @@ const Placer = struct {
         const coils = template.of('l');
         const coupled = &variant.coupled;
         try placer.wires.resize(placer.arena, coupled.count);
-        for (coils.node, variant.values[2], coils.place, 0..) |at, henries, place, row| {
+        for (coils.node, variant.values[2], coils.place, 0..) |at, henries, place, which| {
             if (!(henries > 0) or !std.math.isFinite(henries)) try placer.fault(.value, place, "{e} henries: the engine takes a positive inductance", .{henries});
-            const rank = if (coupled.count > 0) coupled.ranks[row] else outlines.none;
+            const rank = if (coupled.count > 0) coupled.ranks[which] else outlines.none;
             var ends = nodes.pair(at);
             if (rank != outlines.none) {
                 placer.wires.items[rank] = try placer.putWire(coupled.wire, ends, place);

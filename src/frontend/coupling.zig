@@ -32,6 +32,12 @@ pub const Coupled = struct {
     source: u32 = outlines.none,
 };
 
+/// What of a coil's own share may be left by rounding where its couplings take all of it (`k = 1`).
+const rounding = 1e-9;
+
+const k_key = names.of("k");
+const coefficient_key = names.of("coefficient");
+
 const Pair = struct { coils: [2]u32, k: f64 };
 
 const Reader = struct {
@@ -70,7 +76,7 @@ const Reader = struct {
         }
         if (coils.items.len < 2) return elaborator.refuse(.form, place, "a K names two coils or more, each by its 'l...'", .{});
         const item = cursor.item() orelse return elaborator.refuse(.form, place, "a K without its number, which ngspice reads as 0", .{});
-        if (item.key != 0 and item.key != comptime names.of("k") and item.key != comptime names.of("coefficient")) return elaborator.refuse(.unsupported, item.place, "'{s}' of a K is not read", .{files.wordAt(item.place)});
+        if (item.key != 0 and item.key != k_key and item.key != coefficient_key) return elaborator.refuse(.unsupported, item.place, "'{s}' of a K is not read", .{files.wordAt(item.place)});
         const k = try evaluator.value(&cursor);
         if (cursor.item()) |left| return elaborator.refuse(.form, left.place, "a K is its coils and one number", .{});
         if (!std.math.isFinite(k)) return elaborator.refuse(.value, place, "a coupling of {d}", .{k});
@@ -137,9 +143,6 @@ pub fn of(elaborator: *Elaborator, template: *const Template, henries: []const f
 }
 
 // ---- private ----
-
-/// What of a coil's own share may be left by rounding where its couplings take all of it (`k = 1`).
-const rounding = 1e-9;
 
 /// The first row of the symmetric `matrix`, of `count` rows with its lower half given, by which it has a negative
 /// direction; null for one that has none. The lower half is lost. A row that the ones before take up whole is allowed.

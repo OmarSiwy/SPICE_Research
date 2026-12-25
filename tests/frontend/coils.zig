@@ -92,8 +92,8 @@ test "two equal coils swing in their two modes" {
     // p, q = 1 / sqrt((L +- M) C). Halving the step quarters what is left of a rule of the second order.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const slow = 1 / @sqrt(1.6e-6 * 1e-9);
-    const fast = 1 / @sqrt(0.4e-6 * 1e-9);
+    const slow = 1.0 / @sqrt(1.6e-6 * 1e-9);
+    const fast = 1.0 / @sqrt(0.4e-6 * 1e-9);
     var worst: [2]f64 = @splat(0);
     for (&worst, [_][]const u8{ "0.5n", "0.25n" }) |*far, step| {
         var notes: frontend.Notes = .init(testing.allocator);
