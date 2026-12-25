@@ -138,15 +138,16 @@ r2 b 0 50
 ```
 
 ```text
-front               =  0
-late                =  0
+front               =  4.709691e-01
+late                =  4.716991e-01
 ```
 
 `o1 a+ a- b+ b- model` is a line of `r` ohms, `l` henries and `c` farads a metre, `len` metres long: here 50 ohms, 1.8 ns and 6 ohms along it. The front comes out smaller by `exp(-3/50)`, and the rest creeps after it until the 6 ohms are plain resistance: 50 of 106. ngspice calls the model `ltra`; `y1 ... model` with `.model name txl`, whose length is `length=`, or `len=` on the card, is the same line here.
 
-- Without `r` it is a `T`, to the last bit, and all that is said of a `T` holds: a reference at each end, `o1#i1`, half a delay a step, the analyses. An `O` starts from `ic=` under `uic`, a `Y` from rest.
+- Without `r` it is a `T`, to the last bit, and all that is said of a `T` holds: a reference at each end, `o1#i1`, half a delay a step, the analyses. An `O` starts from `ic=v1,i1,v2,i2` under `uic`, a `Y` from rest. Give a state the line can rest in: `i2=-i1`, and `r len` times `i1` between `v1` and `v2`; else a warning says that its first steps are nobody's to tell.
 - `g`, a leak along the line, is refused, as in ngspice. A line of `r` and `c` alone has no delay: that is a [`U`](#u-a-wire-of-resistance-and-capacitance).
 - The words by which ngspice's `ltra` steps and forgets (`rel`, `abs`, `compactrel`, `truncnr`, `quadinterp`, ...) steer nothing here.
+- Its loss makes no noise, as in ngspice: in a `.noise` that asks for it, put part of `r` outside as resistors.
 - Not built: `P`, several lines coupled.
 
 ## V and I

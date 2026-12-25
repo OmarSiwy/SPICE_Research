@@ -199,6 +199,30 @@ test "an O and a Y are the line their model says, and without loss a T" {
     for (waves[1..]) |wave| try testing.expectEqualSlices(u64, @ptrCast(waves[0]), @ptrCast(wave));
 }
 
+test "a line with loss starts from what its card says, and a state it cannot rest in is told" {
+    // Oracle: 10 mA rest in the line, 1 V at one end and 0.6 at the other; then 50 and 100 ohms take over, which is a step of -1.5 V
+    // behind the one and of 0.4 V behind the other. Both by a Fourier series over the telegraph equations, worked apart.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const body = "o1 a 0 b 0 m ic={s}\n.model m ltra r=20 l=250n g=0 c=100p len=2\nr1 a 0 50\nr2 b 0 100\n.tran 20p 20n uic\n";
+    for ([_]struct { []const u8, usize }{ .{ "1,0.01,0.6,-0.01", 0 }, .{ "1,0.02,0.4,-0.01", 1 }, .{ "1,0.01", 1 } }) |case| {
+        errdefer std.debug.print("ic={s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const text = try std.mem.replaceOwned(u8, arena.allocator(), "start\n" ++ body, "{s}", case[0]);
+        const wave = (try answer(arena.allocator(), &notes, text)).results[0];
+        try testing.expectEqual(case[1], notes.rows.items.len);
+        if (case[1] > 0) continue;
+        for ([_]struct { f64, f64, f64 }{ .{ 1e-9, 0.2353, 0.7368 }, .{ 9e-9, 0.1361, 0.7611 }, .{ 12e-9, 0.1977, 0.0799 }, .{ 19e-9, 0.1449, 0.0455 } }) |due| {
+            const row = for (0..wave.npoints) |point| {
+                if (wave.data[point * wave.varnames.len] >= due[0]) break wave.data[point * wave.varnames.len ..];
+            } else return error.TooShort;
+            try testing.expectApproxEqAbs(due[1], row[try columnOf(wave, "v(a)")], 3e-4);
+            try testing.expectApproxEqAbs(due[2], row[try columnOf(wave, "v(b)")], 3e-4);
+        }
+    }
+}
+
 test "a line with loss that the core has not is refused by what is wrong with it" {
     // Oracle: by hand; ngspice 47 refuses `g` beside `l` and `c`, `r` and `l` alone, and a length on an O (`ltraset.c`, `ltra.c`).
     for ([_][2][]const u8{

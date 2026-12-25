@@ -127,6 +127,10 @@ fn lossy(elaborator: *Elaborator, letter: u8, place: Place) Error!Line {
     line.seconds = length * @sqrt(l * c);
     line.loss = r * length / line.ohms;
     if (!(line.seconds > 0) or !std.math.isFinite(line.seconds) or !std.math.isFinite(line.ohms) or !std.math.isFinite(line.loss)) return refuse(evaluator, .value, named, "a line of {e} ohms, {e} s and {e} ohms along it", .{ line.ohms, line.seconds, r * length });
+    // At rest one current goes through it and `r len` times that is lost on the way; from anything else ngspice's sums and the core's part.
+    const largest = @max(@abs(line.volts_1), @abs(line.volts_2), line.ohms * @abs(line.amperes_1), line.ohms * @abs(line.amperes_2));
+    const amiss = @max(line.ohms * @abs(line.amperes_1 + line.amperes_2), @abs(line.volts_1 - line.volts_2 - r * length * line.amperes_1));
+    if (elaborator.settings.starts and r > 0 and amiss > 1e-3 * largest) try evaluator.notes.warn(files, .unsettled, place, "no line rests like this: 'ic=v1,i1,v2,i2' needs i2=-i1, and v1-v2 of {e} ohms times i1. What it does first is not told by that, and not as in ngspice", .{r * length});
     return line;
 }
 
