@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: 0 V branches of a card cost no unknown, to ground neither | 1,000 transistors of ASAP7 18.6 to 4.3 s on one core (ngspice 47: 5.5 for 4.8 in pairs), 15.3 to 1.15 on four; DIODE_CMC 9 unknowns inside to 3, MEXTRAM 14 to 10 | M16, core-zero-branches |
 | in, its line missed: a replayed run told by the share of its transistors awake | thirty unseen decks: 29 of 60 tellings within 1.5 times where 54 were asked; `kinds` 129 of 150 for 104; large circuits that replay 0.93 of the time on one thread for 0.52; branch `forecast-replay` | FC14, forecast-awake |
 | out: a middle told on a first day | a range alone where no run is logged, 5 to 12 times wide; branch `forecast-replay` | FC14 |
 | in: a MESFET's or HEMT's resistance of 0 is no node | 200 HEMT inverters 1.40 to 0.74 s, with resistances 1.34 to 0.95; ngspice 47 0.24 and 0.38 | M17 |

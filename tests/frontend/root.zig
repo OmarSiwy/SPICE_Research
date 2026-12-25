@@ -16,6 +16,7 @@ const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const description = @import("description");
+const device = @import("device");
 const exec = @import("exec");
 const frontend = @import("frontend");
 const output = @import("output");
@@ -878,6 +879,26 @@ test "several temperatures are several runs" {
         try testing.expectEqualStrings(plot, result.plotname);
         try testing.expectApproxEqAbs(expected, try last(result, "v(b)"), 1e-9);
     }
+}
+
+test "a resistance that a temperature takes away takes its node with it, at that point of the sweep alone" {
+    // Oracle: the same transistor alone at each temperature, bit for bit: with its resistance at 27 degrees, and at 127,
+    // where 100 ohm of -1% a kelvin are none, on a card that never had one.
+    if (!@hasField(device.Kind, "gummel_poon")) return error.SkipZigTest; // `-Dmodels=all` has it
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "t\nvc c 0 0.3\nib 0 b 100u\nq1 c b 0 n\n.model n npn bf=100 {s}\n{s}\n.op\n";
+    const resistive = "rc=100 trc1=-0.01";
+    var buffer: [256]u8 = undefined;
+    const swept = try answer(arena.allocator(), try std.fmt.bufPrint(&buffer, deck, .{ resistive, ".step temp list 27 127 27" }));
+    try testing.expectEqual(3, swept.results.len);
+    for (swept.results, [_][2][]const u8{ .{ resistive, ".temp 27" }, .{ "", ".temp 127" }, .{ resistive, ".temp 27" } }) |found, words| {
+        const alone = try answer(arena.allocator(), try std.fmt.bufPrint(&buffer, deck, .{ words[0], words[1] }));
+        try testing.expectEqualSlices(f64, alone.results[0].data, found.data);
+    }
+    // The resistance is seen: it takes a good part of the 0.3 V.
+    const without = try answer(arena.allocator(), try std.fmt.bufPrint(&buffer, deck, .{ "", ".temp 27" }));
+    try testing.expect(!std.mem.eql(f64, without.results[0].data, swept.results[0].data));
 }
 
 test "a device runs at the circuit's temperature, at one of its own, or so much warmer" {

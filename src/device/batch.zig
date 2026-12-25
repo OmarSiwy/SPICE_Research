@@ -21,14 +21,15 @@
 //! - `pub fn setGmin(batch: Batch, words: []f64, siemens: f64) CardError!void`: its card under another `gmin`.
 //! - `pub fn sameCard(batch: Batch, words: []const f64) bool`: whether that card holds the batch's values.
 //! - `pub const ProductionCard = struct`: a batch of a production model being filled.
-//!     - `pub fn instance(card: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) CardError!void`
+//!     - `pub fn instance(card: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) (CardError || error{GroundedTerminal})!void`
+//!     - `pub fn tie(self: ProductionCard, terminals: []NodeId) void`
 //! - `pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32) Allocator.Error!ProductionCard`
 //! - `pub fn kindOf(batch: Batch) Kind`: the model of a circuit batch.
 //! - `pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool`: whether its gate charge is a sum along a path.
 //! - `pub fn hasHysteresis(batch: Batch) bool`: whether it is of switches that remember.
 //! - `pub fn holdsDigitalState(whole: *const circuit.Circuit) bool`: whether it has digital primitives or switches.
 //! - `pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model`: its card, typed.
-//! - `pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) []const u8`: the unknowns a card merges.
+//! - `pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) Merges`: the unknowns a card merges or grounds.
 //! - `pub fn dcPatternOf(batch: Batch, rows: []u64) void`: its card's DC pattern, per row.
 //! - `pub fn insideOf(batch: Batch) []const [*:0]const u8`: the values its model names of itself.
 //! - `pub const Points = struct`: solved points of a circuit.
@@ -62,18 +63,31 @@ pub const Points = struct { data: []const f64, stride: usize, first: usize = 0 }
 pub const ProductionCard = struct {
     id: circuit.BatchId,
     kind: Kind,
+    /// The unknowns the card holds at ground, a bit each: a terminal of them is given no other node.
+    grounded: u64,
 
     /// Appends one instance: its terminal nodes in the model's unknown
     /// order and its instance values by name over VerA's defaults (`.{}`
     /// for the defaults). Never allocates.
+    /// `GroundedTerminal` for a node at a terminal the card holds at ground (`tie`).
     /// Asserts that the batch is not full and that `terminals` holds one node per terminal.
-    pub fn instance(self: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) CardError!void {
+    pub fn instance(self: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) (CardError || error{GroundedTerminal})!void {
         const index = models.productionOf(self.kind).?;
         const record = vera_map.layout(index);
         assert(terminals.len == record.terminal_count);
+        for (terminals, 0..) |node, terminal| if (node != circuit.ground and self.grounded >> @intCast(terminal) & 1 == 1) return error.GroundedTerminal;
         var fields: [std.math.maxInt(u8)]f64 = undefined;
         try vera_map.instance(index, fields[0..record.field_count], values);
         builder.instance(self.id, terminals, fields[0..record.field_count]);
+    }
+
+    /// Puts ground in the place of each of `terminals`, in the model's order, that the card holds there: a temperature
+    /// without self-heating. For a caller whose nodes are its own to choose.
+    pub fn tie(self: ProductionCard, terminals: []NodeId) void {
+        assert(terminals.len <= 64);
+        for (terminals, 0..) |*node, terminal| if (self.grounded >> @intCast(terminal) & 1 == 1) {
+            node.* = circuit.ground;
+        };
     }
 };
 
@@ -217,7 +231,8 @@ pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, in
     const record = vera_map.layout(index);
     const evaluated = models.kindOfProduction(index);
     var roots: [contract.unknowns_max]u8 = undefined;
-    return .{ .kind = evaluated, .id = try builder.batch(.{
+    const merges = vera_map.merges(index, model_card, roots[0..record.unknown_count]);
+    return .{ .kind = evaluated, .grounded = merges.grounded, .id = try builder.batch(.{
         .kind = @backingInt(evaluated),
         .terminal_count = record.terminal_count,
         .internal_count = record.unknown_count - record.terminal_count,
@@ -225,7 +240,8 @@ pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, in
         .plane = if (record.constant) .step_size else .iteration,
         .class_fields = everyField(record.field_count),
         .card = model_card,
-        .merges = vera_map.merges(index, model_card, roots[0..record.unknown_count]),
+        .merges = merges.roots,
+        .grounded = merges.grounded,
     }, instance_capacity) };
 }
 
@@ -285,9 +301,9 @@ pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model {
 
 /// The unknown each unknown of a batch of `kind` with the prepared
 /// `model_card` merges into, itself when none, written into `buffer`,
-/// which the result borrows.
+/// which the result borrows, and those the card holds at ground.
 /// Asserts that `kind` is a production model and `buffer` one entry per unknown.
-pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) []const u8 {
+pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) vera_map.Merges {
     return vera_map.merges(models.productionOf(kind).?, model_card, buffer);
 }
 
@@ -348,7 +364,7 @@ pub fn inside(gpa: Allocator, batch: Batch, instance: u32, points: Points, out: 
     for (outputs, 0..) |*output, at| output.* = out[at * count ..].ptr;
 
     var buffer: [64]u8 = undefined;
-    const roots = vera_map.merges(model, batch.card, buffer[0..unknowns]);
+    const roots = vera_map.merges(model, batch.card, buffer[0..unknowns]).roots;
     for (roots, 0..) |root, unknown| {
         const column = columns[unknown * count ..][0..count];
         if (root != unknown) {

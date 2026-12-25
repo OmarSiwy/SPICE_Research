@@ -718,6 +718,7 @@ test "committed state: accept writes pending only, commit moves it, a snapshot r
             const batch = try device.productionCard(&builder, kind, card, 1);
             var terminals: [8]core.circuit.NodeId = undefined;
             for (terminals[0..record.terminal_count], "abcdefgh"[0..record.terminal_count]) |*terminal, name| terminal.* = builder.node(&.{name});
+            batch.tie(terminals[0..record.terminal_count]);
             try batch.instance(&builder, terminals[0..record.terminal_count], &.{});
             break :built try builder.finish();
         };
@@ -784,6 +785,7 @@ test "at a step's end a rejected lane keeps its device state bit for bit, and an
             const batch = try device.productionCard(&builder, kind, card, 1);
             var terminals: [8]core.circuit.NodeId = undefined;
             for (terminals[0..record.terminal_count], "abcdefgh"[0..record.terminal_count]) |*terminal, name| terminal.* = builder.node(&.{name});
+            batch.tie(terminals[0..record.terminal_count]);
             try batch.instance(&builder, terminals[0..record.terminal_count], &.{});
             break :built try builder.finish();
         };
