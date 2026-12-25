@@ -297,7 +297,8 @@ WORTH = {"pass": 2, "other": 2, "refused": 1, "failed": 1, "unjudged": 1, "wrong
 SLOPE = "ngspice's AC leaves out the base resistance's own slope; ours is the slope of its DC curve"
 TOTAL = "ngspice's total at 3 points a decade; at 1,000 it is ours"
 VTL = "ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current"
-OURS = {"regression/bjt_rbb_irb_ac.sp": SLOPE, "regression/bjt_rbb_rbm_ac.sp": SLOPE, "regression/bjt_card_tempco.sp": SLOPE,
+OURS = {"dc/diode_area_sidewall.sp": "IBV counts per area at level 1 too, by the manual (7.2.2, IBVeff = IBV AREAeff) and ngspice's source since e828574, whose build says 2.684085039 as ours; 47 says 2.666334846, 45 the corpus' 2.356824272 (docs/DECISIONS.md M13)",
+        "regression/bjt_rbb_irb_ac.sp": SLOPE, "regression/bjt_rbb_rbm_ac.sp": SLOPE, "regression/bjt_card_tempco.sp": SLOPE,
         "noise/device_vbic_noise_scale.sp": "ngspice's total at 25 points a decade; at 1,000 it is ours", **{f"noise/device_bsim4_noise{deck}.sp": TOTAL for deck in ("", "_triode", "_tnoimod1", "_ad_body_bias", "_ad_multiplicity3", "_ad_n_forward", "_ad_n_reverse",
                                                                     "_ad_near_zero_forward", "_ad_near_zero_reverse", "_ad_nf4", "_ad_p_forward", "_ad_p_reverse", "_ad_tnoimod0")},
         **{f"noise/device_bsim4_noise_ad_velocity{deck}.sp": f"{VTL}; and {TOTAL}" for deck in ("", "_lc_explicit", "_lc_zero")},

@@ -447,7 +447,7 @@ test "a level 2 card whose transistors ngspice lets conduct under their threshol
 }
 
 // Oracle: the source of ngspice 47 beside its head (`dioload.c`, `diotemp.c`, `diosetup.c`), where the two draw another current: once a model, and nothing of a
-// diode where they agree. And the manual, 7.2.2: `AREAeff = AREA m`, so two side by side carry twice one's current, at level 3 with sides too, where 47 has four times.
+// diode where they agree. And the manual, 7.2.2: `AREAeff = AREA m`, so two side by side carry twice one's current, at level 3 with sides too, where 47 has four times; gmin's 0.6 pA once (`dioload.c:578`).
 test "a diode that release 47 of ngspice treats otherwise than its own later source is named" {
     const deck =
         \\diodes
@@ -476,7 +476,7 @@ test "a diode that release 47 of ngspice treats otherwise than its own later sou
         try testing.expectEqual(wanted[0], note.line);
         try testing.expect(std.mem.find(u8, note.text, wanted[1]) != null);
     }
-    try testing.expectApproxEqRel(2 * try last(told.results[0], "i(v2)"), try last(told.results[0], "i(v3)"), 1e-9);
+    try testing.expectApproxEqRel(2 * try last(told.results[0], "i(v2)") + 0.6e-12, try last(told.results[0], "i(v3)"), 1e-9);
 }
 
 test "the values of a call name each other as ngspice has it" {
@@ -951,6 +951,41 @@ test "a resistance that a temperature takes away takes its node with it, at that
     // The resistance is seen: it takes a good part of the 0.3 V.
     const without = try answer(arena.allocator(), try std.fmt.bufPrint(&buffer, deck, .{ "", ".temp 27" }));
     try testing.expect(!std.mem.eql(f64, without.results[0].data, swept.results[0].data));
+}
+
+test "a VBIC transistor stays as cold as ngspice's with four nodes, whatever its thermal resistance, and the reader says so" {
+    // Oracle: ngspice 47 on the same decks, `print` with ten digits. It ties the fifth node, the transistor's temperature, to ground where it is not
+    // named (`inp2q.c`); with one named the first draws 2.7324 mA at `rth=300`. A fifth node is refused here.
+    if (!@hasField(device.Kind, "vbic13_4t")) return error.SkipZigTest;
+    const body =
+        \\heat
+        \\.model warm npn level=4 is=1e-16 ibei=1e-18 ibci=1e-17 rcx=8 rbx=10 re=1 rs=10 {s}
+        \\va a 0 3
+        \\vb b 0 0.8
+        \\vc c 0 3
+        \\q1 a b 0 0 {s}warm
+        \\q2 c b 0 warm area=2
+        \\.op
+        \\
+    ;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ "rth=300 selft=1", "rth=300", "rth=300 selft=0", "" }) |heat| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = (try answerWith(arena.allocator(), &notes, try arena.allocator().print(body, .{ heat, "" }))).results[0];
+        try testing.expectApproxEqRel(-2.438791222e-03, try last(told, "i(va)"), 1e-6);
+        try testing.expectApproxEqRel(-4.877582435e-03, try last(told, "i(vc)"), 1e-6);
+        try testing.expectEqual(@intFromBool(heat.len != 0), notes.rows.items.len);
+        if (heat.len != 0) try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "names a fifth") != null);
+    }
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
+    defer pool.deinit(testing.allocator);
+    var five = try frontend.readText(testing.allocator, testing.io, &pool, &notes, "deck", try arena.allocator().print(body, .{ "rth=300", "t " }));
+    defer five.deinit();
+    try testing.expectError(error.Refused, buildAll(testing.allocator, &five, &pool, &notes));
 }
 
 test "a HICUM transistor names its three nodes or four, and its temperature is its own" {
