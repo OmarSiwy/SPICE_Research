@@ -174,6 +174,8 @@ pub fn Batch(comptime T: type) type {
         numeric: direct.Numeric,
         state: newton.State,
         ladder: continuation.Ladder,
+        /// Whether `numeric` holds the one matrix a linear circuit has while no rung loads it.
+        stands: bool = false,
         /// Where a rung's terms land on the pattern.
         targets: homotopy.Targets,
         /// Every lane's held nodesets.
@@ -304,6 +306,7 @@ pub fn Batch(comptime T: type) type {
         pub fn stampStepSize(batch: *Self, context: Context(T)) void {
             assembly.linearize(.step_size, context.circuit, context.layout, &batch.stage, batch.x, context.pool, context.width, context.site);
             T.stampLinear(context.system, context.circuit, batch.stage, &batch.planes, batch.volts, context.pool, context.width, context.site);
+            batch.stands = false;
         }
 
         /// One Newton iteration of every active lane, in the spine's five
@@ -331,7 +334,9 @@ pub fn Batch(comptime T: type) type {
 
             const factored = probe.begin(site.io);
             const values: direct.Values = .{ .jacobian = batch.planes.jacobian, .jacobian_step = batch.planes.conductance_step, .iterate = unknowns, .devices = batch.stage.padded() };
-            const pairs = try direct.factor(context.linear, &batch.numeric, values, context.accuracy, gpa, context.pool, context.width);
+            const constant = context.circuit.isLinear() and !batch.ladder.loading();
+            const pairs = if (constant and batch.stands) 0 else try direct.factor(context.linear, &batch.numeric, values, context.accuracy, gpa, context.pool, context.width);
+            batch.stands = constant;
             batch.state.fail(batch.numeric.singular());
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 

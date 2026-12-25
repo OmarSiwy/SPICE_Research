@@ -35,6 +35,7 @@
 //!     - `pub fn deinit(circuit: *Circuit) void`
 //!     - `pub fn nodeCount(circuit: Circuit) u32`, `pub fn nodeName(circuit: Circuit, node: NodeId) []const u8`
 //!     - `pub fn unknownOf(node: NodeId) UnknownId`
+//!     - `pub fn isLinear(circuit: Circuit) bool`
 //! - `pub const Builder = struct`
 //!     - `pub fn init(gpa: Allocator, capacity: Capacity) Allocator.Error!Builder`
 //!     - `pub fn deinit(builder: *Builder) void`
@@ -255,6 +256,14 @@ pub const Circuit = struct {
     pub fn nodeCount(circuit: Circuit) u32 {
         assert(circuit.name_starts.len >= 1);
         return @intCast(circuit.name_starts.len - 1);
+    }
+
+    /// Whether no batch stamps anew every iteration: the matrix then moves
+    /// with the step size alone, and a factor of it stands.
+    pub fn isLinear(circuit: Circuit) bool {
+        return for (circuit.batches) |batch| {
+            if (batch.plane == .iteration) break false;
+        } else true;
     }
 
     /// The name `node` was created with.

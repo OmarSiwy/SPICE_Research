@@ -18,6 +18,11 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | measured: the tape for a value that follows the circuit | 74 ns an evaluation for 3 operations and some 8 for each more; a kernel a formula 0.8, a tape over lanes 4.7, both in a scratch bench, beside 24 for the rest of a step | [expressions](../../research/expressions/README.md) |
 | measured: BSIM-CMG without a kernel | 17.8 s for ngspice's 5.0 on 1,000 of ASAP7's transistors; 14.1 of it the factor, 3.9 the evaluations | [finfet](../../research/finfet/README.md) |
 | measured: what the three models for formulas take to compile | 15.2, 15.6 and 13.1 s of one core, every run disturbed | NL19 |
+| in: models of constant partials stamped once a step size | `active_filter` 0.43 of the time, `rlc` 0.72, `opamp_macromodel` 0.88; the same error on 23 runs; branch `linear` | SO12, lin-constant-models |
+| in: the timers of a source's waveform out of a production model's state | peak memory of a grid of a million nodes 9.45 to 2.87 GB, of IBM's `ibmpg6` 12.7 to 2.8, with AS2; branch `linear` | ML13, dev-timer-state |
+| in: the inner nodes of bipolars closed as SkyWater's are, a batch of three or more; one or two alike stay in the matrix | `mcnc_opampal` 0.52, `mcnc_latch` 0.86; a lone one closed took 1.11, eight lone ones 1.33 and 1.16; branch `linear` | DN4, `research/kernels/border.py` |
+| out: a lone transistor left open whatever its model | 640 SkyWater transistors with a width each would not replay: 1.5 times the time | DN4 |
+| out: an exact factor for every linear circuit | IBM's transient grid 100 s for 56, on a busy machine: its loads' corners change the step's length 290 times | SO12 |
 | in: kernels for bipolars, for diodes, a lone device at width 1 | circuits of bipolars 0.32 to 0.52 of the time, `charge_pump` 0.77, `colpitts` 0.86 | VK12 to VK15 |
 | in: what an iteration does beside arithmetic, once or not at all | 1,195 ns an iteration beside the models where 130 are needed; twelve circuits of 1 to 14 transistors 0.872 | KR10 |
 | in: the evaluation shared out over all cards in one run | about 100 transistors 0.56 of the time at four workers | KR9 |
@@ -38,7 +43,6 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | out: launching ahead of the look, on a card | 0.996 and 0.998 of the time on an H100 | branch `card-in`, TW12 |
 | open: `c-ros3p`, a third-order Rosenbrock step | 0.17 of the error of ngspice's method at the same priced cost on 54 circuits of seven kinds, counted and not timed; two rings at 1.26 | branch `corner-47` |
 | open: LLVM's inlining held still in the models' own evaluation | one unused `ddx` in `bsim4va.va` moves `linearize` by 23% (968 to 1,190 ns) and `residual` by 4% the other way | nobody has looked |
-| open: closing the inner nodes of a bipolar as SkyWater's transistors are closed | `mcnc_opampal` 0.52, `mcnc_latch` 0.85, a lone transistor 8% slower (a disturbed batch) | `src/device/assembly/inner.zig` |
 | open: a voltage by value read by a third node refuses the held factor of the whole circuit | 91 of the corpus' 128 such elements | branch `expressions`, request 72 |
 
 ### Against others
@@ -77,6 +81,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault: WLPEB takes WLPE0 where a card leaves it out | 0.13% of the drain's current of gf180's `pfet_10v0_asym` | REQUESTS 74 |
 | fault: a `.param` value without quotes ends at the blank in ngspice, and is read on here | 6 mV of threshold in SkyWater's `nfet_20v0_nvt` | REQUESTS 76 |
 | in: every partial held beside its own row; no other model hides a wrong one behind its default card | 42,122 cards and 525 decks | branch `card-partials` |
+| fault: thirteen of the 835 defaults of `bsim4va.va` were not ngspice's | 0.1% on gf180's asymmetric 10 V p; the gate's current to the body without `aigbacc`; every metal gate without `phig`; branch `linear` | M14, `research/models/defaults.py` |
 | fault: a sweep cut into pieces took the wrong branch and said complete | `schmitfast` wrong at 1,222 of 2,001 points | ST12 |
 | fault: Newton's test accepts points whose currents do not balance | -330 kV on a node; 28 of 2,161 runs from given voltages | C12 |
 | fault: Meyer's gate charge staged as C(v) v | levels 1, 2, 3, 6 and 9 stopped or were wrong; the charge is summed along the path now | [15](15-robustness.md), M6 |
@@ -88,6 +93,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault: the held solve in f32 does not see what holds two nodes a million times weaker than they hold each other | 0.12 mV, called complete, where that solver was pinned | HF15 |
 | fault: a switch turned unseen by the watch for its level | 1.68 A where the level was 0.4 | event-step, SC18 |
 | fault of ngspice 47: BSIM4's stress effect written over (`b4temp.c:1763`) | 13 of SkyWater's RF devices; mended upstream | [13](13-against-ngspice.md) |
+| fault of ngspice: `.sp` with noise leaves every 1/f source out of `Cy` | `N_GAIN` adds zero in `nevalsrc.c`; an amplifier's noise figure near its corner is too good | NO4 |
 | fault of ngspice: the sum of a noise over few points a decade | output 0.2 to 1.4% off, input 11 to 27; ours 0 to 0.7 and 2.6 to 9.5 | noise-total |
 | fault of ngspice: a bipolar's AC gain is not the slope of its own curve where the base resistance moves | 12% | M13 |
 | fault of ngspice: currents lost to rounding beside 1e10 siemens | two of SkyWater's transistors | NL16 |
