@@ -1774,6 +1774,22 @@ test "a HICUM card of level 8 has its delay unless it names a release of 2.3 or 
     }
 }
 
+test "a HICUM card that names no release has its HJEI, and the reader says what release to write" {
+    // Oracle: ngspice 47's collector current; its 2.4.0 and our 3.2.0 are 1e-3 apart on this card, HJEI is worth 43% and 60.
+    if (!@hasField(device.Kind, "hicumL2_va")) return error.SkipZigTest; // `-Dmodels=all` has it
+    for ([_]struct { []const u8, f64, usize }{ .{ "hjei=2", 6.0999631e-6, 1 }, .{ "hjei=0.5", 1.7129434e-5, 1 }, .{ "", 1.0689088e-5, 1 }, .{ "hjei=2 flcomp=2.4", 6.0999631e-6, 0 } }) |card| {
+        errdefer std.debug.print("{s}\n", .{card[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const deck = try std.mem.concat(arena.allocator(), u8, &.{ "release\nvg g 0 0.85\nvd d 0 1\nq1 d g 0 0 x\n.model x npn level=8 c10=1e-32 qp0=5e-14 cjei0=1e-13 cjci0=5e-14 t0=5p rci0=50 rbi0=50 re=5 rcx=10 rbx=10 ibeis=1e-20 ", card[0], "\n.op\n" });
+        const told = try answerWith(arena.allocator(), &notes, deck);
+        try testing.expectApproxEqRel(-card[1], try last(told.results[0], "i(vd)"), 2e-3);
+        try testing.expectEqual(card[2], notes.rows.items.len);
+    }
+}
+
 test "a device runs at the circuit's temperature, at one of its own, or so much warmer" {
     // Oracle: ngspice 47 on the same deck, `print` with nine digits. BSIM4 is
     // held to 1e-3, for its version is another; the others to 1e-5.

@@ -308,6 +308,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: a HICUM card without `flcomp` ran by the engine's own release, 3.1, by which `hjei` does nothing | 10.7 uA for ngspice's 6.1 at `hjei=2`; it runs as of the oldest release the engine has now, within 1e-3, and a warning says to write `flcomp=2.4`, for ngspice runs a silent card by its equations of before 2.3 | `src/frontend/cards.zig` |
 | in: coupled coils sensed by `F` into a microsiemens, not by `H` | the held factor takes them: two coils beside 10,000 transistors 808 ms for 3,023, thirty 1,268 for 3,271, none 545 for 562 (one thread, machine shared); ngspice's points at k 0.5 to 1, 1 mH beside 1 nH and 1 H beside 1 pH, 1 Hz to 1 THz, the volts within 8e-11 | NL24, `sensed` in `src/frontend/coupling.zig` |
 | fault of ngspice: a second run in one session no longer holds a BSIM4 card to its limits | `a2=1.2` is set to 1 with a warning in the first run, and is 1.2 in the next: 0.9% of the small-signal currents | `research/frontend/idle.py` |
 | fault: BSIM4's `trnqsmod=1` and `acnqsmod=1` were taken and did nothing | the channel had no charge in time, four inverters 141 ps for ngspice's 157; refused now, on the card and on the element. Every card of both kits says 0. Found by the transient's stranger | `idle` in `src/frontend/models.zig` |
