@@ -411,6 +411,17 @@ test "a resistor and a capacitor given by their size have ngspice's value, and t
     try testing.expectEqualStrings("a model of type r has no parameter 'tref': left out", read.notes.rows.items[0].text);
 }
 
+// Oracle: ngspice 47 and its head on these two decks. A diode's breakdown voltage is solved to the run's own `reltol` (`diotemp.c`).
+test "a model that solves for a value of its own does so to the deck's tolerance" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ "1e-3", "1e-9" }, [_]f64{ 3.167691587702e-10, 3.138260764317e-10 }) |reltol, amperes| {
+        const deck = try std.fmt.allocPrint(arena.allocator(), "breakdown\n.model z d is=1e-12 bv=5 ibv=1.97e-10\nv1 a 0 -5.1\nd1 a 0 z\n.options reltol={s} gmin=1e-18 abstol=1e-20\n.op\n", .{reltol});
+        const told = try answer(arena.allocator(), deck);
+        try testing.expectApproxEqRel(amperes, try last(told.results[0], "i(v1)"), 1e-9);
+    }
+}
+
 // Oracle: `mos2load.c` of ngspice 47: the saturation voltage under VMAX is under 0 where the gate is under the threshold and no NFS is given, and nowhere else.
 test "a level 2 card whose transistors ngspice lets conduct under their threshold is named, once" {
     if (!@hasField(@import("device").Kind, "mos2")) return error.SkipZigTest;
