@@ -208,7 +208,7 @@ pub const Cards = struct {
                 version = @import("number.zig").read(cursor.text, &at) orelse version;
                 if (cursor.text[at] == '.' and std.ascii.isDigit(cursor.text[at + 1])) version += @as(f64, @floatFromInt(cursor.text[at + 1] - '0')) / 100;
                 released = true;
-                cursor.skipValue();
+                cursor.skipUnbroken();
                 continue;
             }
             const value = try evaluator.value(&cursor);

@@ -280,6 +280,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: `.tran 5p 1n 0 5p uic` was read without its `uic` by the look for `ic=` | an element's `ic=` was passed over and the run began at 0 V for ngspice's 0.4; four more cards lost a word the same way. Found by one who had not written the reader | NL29, `Cursor.skipUnbroken` |
+| fault: two elements of one name were both taken | refused with both places, as ngspice stops there; no deck of the corpus has one but in branches of an `.if` | NL29, `template.zig` |
 | in: `circuit-spice` reads a deck of 2 MB and more on four workers | it had read each on one, whatever the machine has; one resistor 3.4 ms on one worker and 4.8 on four, a mesh of 9 MB 95 and 72, SkyWater's kit by `.lib` 16.7 and 14.6 and not counted (machine shared) | `large_deck` in `tools/spice.zig` |
 | fault: a Monte Carlo typed without `threads=` ran one run after another on the threads picked for one | all cores by itself now, and it says how many at a time; every test and clock had named the threads | NL27, `research/frontend/command.py` |
 | measured: what the command does before the first run | the advice 2 to 3 ms, 150 with a thousand different cards; the first circuit is built twice, 350 ms with a thousand cards, not mended | `tools/spice.zig` |

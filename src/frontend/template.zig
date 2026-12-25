@@ -124,6 +124,8 @@ const Reader = struct {
     references: []Key = &.{},
     named: []Place = &.{},
     tails: [26][]Key = @splat(&.{}),
+    /// Per card thirty-two bits of its own name.
+    marks: [26][]u32 = @splat(&.{}),
 
     fn count(reader: *const Reader, stretch: u32, worker: u32) void {
         _ = worker;
@@ -160,6 +162,7 @@ const Reader = struct {
             next.cards[letter - 'a'] += 1;
             const place: Place = .{ .at = words.starts[first], .file = piece.file };
             rows.place[own] = place;
+            reader.marks[letter - 'a'][own] = names.mark(names.key(text, words.starts[first], words.ends[first]));
             rows.node[own] = next.nodes;
             const nodes = if (letter == 'x') calledNodes(text, words, first, stop) else references(letter);
             var given = nodes;
@@ -205,6 +208,30 @@ const Reader = struct {
                 try notes.fault(&reader.outline.files, .unsupported, place, "no element's name opens with '{c}'", .{letter});
         }
         return notes.settled();
+    }
+
+    /// Refuses an element whose name one before it in this body has.
+    fn refuseTwin(reader: *const Reader, scratch: Allocator, notes: *Notes) Notes.Error!void {
+        const files = &reader.outline.files;
+        for (&reader.letters, &reader.marks) |*rows, marks| {
+            if (marks.len < 2) continue;
+            // Rows, one more than each; as many slots again stay empty.
+            const slots = try scratch.alloc(u32, std.math.ceilPowerOfTwoAssert(usize, 2 * marks.len));
+            defer scratch.free(slots);
+            @memset(slots, 0);
+            for (marks, 0..) |mark, row| {
+                var slot = mark & (slots.len - 1);
+                while (slots[slot] != 0) : (slot = (slot + 1) & (slots.len - 1)) {
+                    const before = slots[slot] - 1;
+                    if (marks[before] != mark) continue;
+                    const there, const here = .{ rows.place[before], rows.place[row] };
+                    const word = files.wordAt(here);
+                    if (names.of(files.wordAt(there)) != names.of(word)) continue;
+                    return notes.refuse(files, .structure, here, "'{s}' is there already, at {s}:{d}: an element has a name of its own", .{ word, files.rows.items[there.file].path, files.line(there) });
+                }
+                slots[slot] = @intCast(row + 1);
+            }
+        }
     }
 
     /// Whether `name` is a model where this body is written.
@@ -261,7 +288,14 @@ pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool:
     const tail_keys = try scratch.alloc(Key, tail_count);
     defer scratch.free(tail_keys);
     var next_tail: usize = 0;
-    for (&reader.letters, &reader.tails, total.cards[0..26], 'a'..) |*rows, *tails, cards, letter| {
+    var card_count: usize = 0;
+    for (total.cards[0..26]) |cards| card_count += cards;
+    const marks = try scratch.alloc(u32, card_count);
+    defer scratch.free(marks);
+    var next_mark: usize = 0;
+    for (&reader.letters, &reader.tails, &reader.marks, total.cards[0..26], 'a'..) |*rows, *tails, *own, cards, letter| {
+        own.* = marks[next_mark..][0..cards];
+        next_mark += cards;
         rows.place = try arena.alloc(Place, cards);
         rows.node = try arena.alloc(u32, cards);
         if (hasValue(@intCast(letter)) or letter == 'x') rows.value = try arena.alloc(f64, cards);
@@ -272,6 +306,7 @@ pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool:
     assert(next_tail == tail_count);
     pool.run(@intCast(stretches.len), &reader, Reader.fill);
     try reader.tellFaults(notes);
+    try reader.refuseTwin(scratch, notes);
     for (tallies) |tally| for (&reader.letters, 0..) |*rows, letter| {
         rows.has_text = rows.has_text or tally.texts >> @intCast(letter) & 1 != 0;
     };
@@ -422,7 +457,7 @@ test "the workers do not show in the columns" {
     defer notes.deinit();
     var body: std.ArrayList(u8) = .empty;
     defer body.deinit(gpa);
-    try body.appendSlice(gpa, "t\nr0 Alpha b 1\n");
+    try body.appendSlice(gpa, "t\nrfirst Alpha b 1\n");
     for (0..30_000) |k| try body.print(gpa, "r{d} n{d} n{d} {d}\nm{d} n{d} n{d} 0 0 mod w={d}u\n", .{ k, k, k + 1, k + 1, k, k, k / 2, k % 7 });
     const one = try readDeck(arena.allocator(), body.items, 1, 0, &notes);
     const four = try readDeck(arena.allocator(), body.items, 4, 0, &notes);
