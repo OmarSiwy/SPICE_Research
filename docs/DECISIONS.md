@@ -3041,6 +3041,8 @@ MOS1's limiter needs the threshold at the last iterate, which a kernel's cannot 
 | `g1310`, `gm6`, `hussamp`, which no shape takes | 1.005, 1.012, 1.035 (601 rounds, the copy 1.000) | | 14, 5, 16 |
 
 - *What the three without a kernel pay:* asking four shapes more when the circuit is built, 26 to 60 us, some 30 once and a little for each card; and `hussamp`, whose 16 transistors have VMAX, 1.3% in the run for the new saturation voltage.
+- *What holds `ab_integ` and `ab_opamp` at ngspice's own time* (by region, the least of seven runs beside other work): evaluation is still 73% of them, 353 and 346 ns a transistor where `nand`'s same model has 190, for 31 transistors stand on 19 cards and most compute alone in their vector; and a third of what is evaluated is what a transistor remembers after an accepted step.
+  A solve of 94 unknowns takes 22.6 us, 16.4 of them evaluation; ngspice needs 18 in all. At `nand`'s 190 ns it would be 15. The shared vector over several cards, which was to give that, brought nothing on `jge` (`kernel-many-cards`).
 - *Values:* on eight grids the points, the iterations and the error against the careful run are the same on all ten open transients that have one, `ab_opamp`'s error 1.004.
 *Built,* eight shapes: MOS1 with an oxide; MOS2 with squares at its ends, without a subthreshold slope, without perimeters, with resistances of its own; MOS3 with ends, without, and plain.
 *Three premises of other code fell,* each now with a test on every kernel, each seen red:
