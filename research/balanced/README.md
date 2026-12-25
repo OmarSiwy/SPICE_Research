@@ -40,4 +40,21 @@ a cell of over 64 unknowns cut again at 0.01 and 0.1, for a coarser cut only eve
 
 *Not seen by it:* a latch of ideal voltage sources by formula. It has no capacitance that would set a rate, and a conductance to ground changes nothing against such a source.
 
-*Not known yet:* what it costs in the core; two latches inside one cell cancel, seen nowhere so far.
+**What it costs** (one core, the least of 45 runs, of 10 for `ecl_chain_1k` and `mem_plus`; a quiet window; C14's driver against this one):
+
+| Operating point | Iterations | us | More, us | |
+|---|---|---|---|---|
+| `latch` | 2 | 47 | 0.7 | 1.5% |
+| `schmitt_sweep` | 10 | 30.5 | 1.3 | 4.3% |
+| `opamp_two_stage` | 2 | 70 | 2.3 | 3.3% |
+| `mcnc_latch` | 23 | 105 | 1.9 | 1.8% |
+| `logic_100` | 2 | 209 | 7.8 | 3.7% |
+| `latches_1k` | 2 | 1,634 | 37 | 2.2% |
+| `logic_1k` | 2 | 1,462 | 38 | 2.6% |
+| `logic_10k` | 2 | 15,058 | 358 | 2.4% |
+| `ecl_chain_1k` | 1,274 | 307,603 | 1,511 | 0.5% |
+| `mem_plus` | 65 | 347,648 | 1,865 | 0.5% |
+
+Allowed was one iteration of the climb or a twentieth of it, whichever is more; the dearest, `schmitt_sweep`, takes 0.43 of that.
+
+*Not known yet:* two latches inside one cell cancel, seen nowhere so far.
