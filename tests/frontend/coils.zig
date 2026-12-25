@@ -121,6 +121,38 @@ test "a nodeset beside a coil or a controlled source leaves nothing of itself in
     }
 }
 
+test "a coil of no henries is a wire whose current is known" {
+    // Oracle: by hand, 1 V over 2 kohm with nothing between; ngspice 47 has the same on both. A K cannot name one.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ ".op", ".tran 1n 10n", ".ac lin 1 1meg 1meg" }) |card| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const text = try arena.allocator().print("bench\nv1 a 0 1 ac 1\nr1 a b 1k\nl1 b c 0\nr2 c 0 1k\n{s}\n", .{card});
+        const result = (try answer(arena.allocator(), &notes, text)).results[0];
+        const stride: usize = if (result.is_complex) 2 else 1;
+        const last = result.data[result.data.len - stride * result.varnames.len ..];
+        for ([_]struct { []const u8, f64 }{ .{ "v(b)", 0.5 }, .{ "v(c)", 0.5 }, .{ "i(l1)", 5e-4 } }) |due| try testing.expectApproxEqRel(due[1], last[stride * try columnOf(result, due[0])], 1e-9);
+    }
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    try testing.expectError(error.Refused, answer(arena.allocator(), &notes, "bench\nv1 a 0 1\nl1 a 0 0\nl2 b 0 1u\nr2 b 0 1\nk1 l1 l2 0.5\n.op\n"));
+}
+
+test "a small signal that no source has is zero everywhere, and said" {
+    // Oracle: ngspice 47, whose every value is zero; it says nothing.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const result = (try answer(arena.allocator(), &notes, "bench\nv1 a 0 1\nr1 a b 1k\nl1 b 0 1u\n.ac dec 1 1k 10k\n")).results[0];
+    try testing.expectEqual(2, result.npoints);
+    const name = try columnOf(result, "v(b)");
+    for (0..2) |row| for (result.data[2 * (row * result.varnames.len + name) ..][0..2]) |part| try testing.expectEqual(0, part);
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "every value is zero") != null);
+}
+
 test "two equal coils swing in their two modes" {
     // Oracle: closed form. L + M and L - M with C each, let go from 1 V and 0 V: v1 = (cos(p t) + cos(q t)) / 2 with
     // p, q = 1 / sqrt((L +- M) C). Halving the step quarters what is left of a rule of the second order.

@@ -22,7 +22,7 @@ If the rest value differs from where the shape starts, `.op` uses the first and 
 | `sin(` | offset, amplitude, frequency, delay, damping, phase in degrees `)` |
 | `pwl(` | time, value, time, value, ... `)`, then `td=` to move it all later |
 
-What you leave out of a pulse takes ngspice's defaults: rise and fall the print step of the `.tran`, width and period its end. An edge of 0 is an edge of one print step, never a jump. A sine without a frequency makes one turn in the run. The times of a `pwl` must ascend; before the first point it holds the first value, after the last the last.
+What you leave out of a pulse takes ngspice's defaults: rise and fall the print step of the `.tran`, width and period its end. An edge of 0 is an edge of one print step, never a jump. A pulse longer than its period starts anew at the period's end, from its low value, however far it had come. A sine without a frequency makes one turn in the run. The times of a `pwl` must ascend; before the first point it holds the first value, after the last the last.
 
 ```spice
 Three shapes, one circuit each
