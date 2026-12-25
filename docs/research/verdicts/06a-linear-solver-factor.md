@@ -157,6 +157,20 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **What would improve or reopen it.** The cap of four is one number, for hosts with a larger L3.
 - **Evidence.** [DECISIONS SO9](../../DECISIONS.md#the-linear-solver-plan-step-4), [log](../../../research/thin-crew/logs/zen2.txt). Code: `sparse_lu/lane_order.zig` (`setsOf`), `lane_crew.zig`; `tests/thin_crew.zig`.
 
+### lin-constant-models Models of constant partials stamp once a step size: TAKEN
+
+- **What it is.** VerA declares of each model whether its partials depend on the unknowns. Where they do not, and the model remembers nothing, its batch joins the resistors in the plane stamped once a step size; a circuit of such batches and passive elements is linear, and its factor stands while the step's length does.
+- **Reasoning.** The plane was there for hand-written models, and the transient already took one solve a step where a circuit had no batch at all. Found on a supply grid of 164,000 unknowns, whose 330 coils cost it a solve that iterates, twice a step.
+- **What went wrong on the way.** With the exact factor alone that grid became slower, 100 s for 56 on a busy machine: its loads' corners change the step's length 290 times, and each change is a factor of 0.8 billion pairs. It is held again, by a price that says what an exact solve costs a linear circuit.
+- **What would improve or reopen it.** A length of step that lasts repays a factor of its own after some 25 solves; the shelf does not count that yet.
+- **Evidence.** [DECISIONS SO12](../../DECISIONS.md), [log](../../../research/giants/logs/linear.txt). Code: `src/core/circuit.zig` (`isLinear`), `src/plan/holding.zig`; `tests/transient.zig`.
+
+### dev-timer-state The timers of a source's waveform are no state: TAKEN
+
+- **What it is.** A production model's committed state without the next firing, start and period of its timers.
+- **Reasoning.** They answer one question of VerA's, when the next corner is, and the core has that answer from its own table. Nothing else reads them, so nothing can move.
+- **Evidence.** [DECISIONS ML13](../../DECISIONS.md), [the line](../../../research/giants/logs/line.txt), written before the change: under 4 GB, the same bytes. Code: `src/vera/tables.zig`; `tests/models.zig`.
+
 ### lin-held-sum A held node's current summed in blocks of eight lanes (core SO10): DISCARDED
 
 - **What it is.** The current of an ideal source is its node's row times the step: 5,000 products on `tran_chain_10k`, each waiting for the subtraction before. Summed in eight lanes folded in one order, a lone circuit and a lane of a batch alike.

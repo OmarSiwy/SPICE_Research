@@ -76,11 +76,11 @@ pub const Kept = struct {
         var count: u32 = 0;
         var block_count: usize = 0;
         kept.columns_max = 0;
-        for (circuit.batches, kept.first, kept.shapes) |batch, *first, *shape| {
+        for (circuit.batches, kept.first, kept.shapes, 0..) |batch, *first, *shape, index| {
             first.* = none;
             shape.* = Shape.of(batch) orelse continue;
             // One with inner nodes replays where they left the matrix: then its terminals alone say when it wakes.
-            if (!shape.judged(batch) or (shape.node_count > 0 and !layout.closed)) continue;
+            if (!shape.judged(batch) or (shape.node_count > 0 and layout.closedOf(index) == null)) continue;
             first.* = count;
             const elements = batch.instance_count * lane_count;
             count += elements;
