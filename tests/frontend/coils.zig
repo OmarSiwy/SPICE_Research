@@ -1,6 +1,6 @@
 //! Suite: coupled coils, a netlist's K, from the deck to the answer: the modes of two against their closed form, what
-//! each way to write one means, a step against ngspice's, and what is refused.
-//! Cites: ngspice 47 `inp2k.c`, `muttemp.c`, `indtrunc.c`; docs/DECISIONS.md NL24.
+//! each way to write one means, and what is refused. And its U, a line of R and C, against ngspice's ladder.
+//! Cites: ngspice 47 `inp2k.c`, `muttemp.c`, `indtrunc.c`, `urcsetup.c`; docs/DECISIONS.md NL24, NL26.
 //!
 //! Contents:
 //! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
@@ -133,5 +133,39 @@ test "a K that names no coil, or couples as no coils do, is refused" {
         try testing.expectError(error.Refused, answer(arena.allocator(), &notes, try arena.allocator().print("none\nv1 a 0 1\nr1 a b 1\nl1 b 0 1u\nl2 c 0 1u\nr2 c 0 1\nl3 d 0 1u\nr3 d 0 1\nx1 e s\nr4 e 0 1\n.subckt s p\nl5 p 0 1u\n.ends\n{s}\n.op\n", .{case[0]})));
         try testing.expectEqual(case[1], notes.rows.items[0].code);
         try testing.expect(notes.rows.items[0].line >= 14);
+    }
+}
+
+test "a line of resistance and capacitance is ngspice's ladder" {
+    // Oracle: ngspice 47 on these decks: a line of 1 kohm and 100 fF, at rest over a reference of its own that carries no
+    // current, and at 100 MHz; its own choice of steps; and one with diodes, which conduct.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "line\ni1 0 in 1m\nu1 in out ref um l=100u {s}\nrl out 0 10k\nrr ref 0 1\nv1 x 0 ac 1\nrx x y 1k\nu2 y z 0 um l=100u {s}\nrz z 0 1meg\n" ++
+        ".model um urc(k=2 fmax=1g rperl=1e7 cperl=1n {s})\n.op\n.ac lin 1 100meg 100meg\n";
+    for ([_]struct { []const u8, []const u8, [2]f64, ?[2]f64 }{
+        .{ "n=4", "", .{ 11, 10 }, .{ 9.899801822129e-1, -9.32277942057e-2 } },
+        .{ "n=1", "", .{ 11, 10 }, .{ 9.892431859797e-1, -9.30944019536e-2 } },
+        .{ "", "", .{ 11, 10 }, .{ 9.899490622904e-1, -9.32224496454e-2 } },
+        .{ "n=4", "isperl=1e-9 rsperl=1000", .{ 6.910364346146e-1, 5.180532206724e-1 }, null },
+    }) |case| {
+        errdefer std.debug.print("{s} {s}\n", .{ case[0], case[1] });
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answer(arena.allocator(), &notes, try arena.allocator().print(deck, .{ case[0], case[0], case[1] }));
+        try testing.expectEqual(0, notes.rows.items.len);
+        const rest = told.results[0];
+        for ([_][]const u8{ "v(in)", "v(out)" }, case[2]) |name, volts_there| try testing.expectApproxEqRel(volts_there, rest.data[try columnOf(rest, name)], 1e-6);
+        const swing = told.results[1];
+        const at = 2 * try columnOf(swing, "v(z)");
+        if (case[3]) |parts| for (parts, swing.data[at..][0..2]) |due, got| try testing.expectApproxEqRel(due, got, 1e-9);
+        for (rest.varnames) |name| for (name) |byte| try testing.expect(byte > ' ' and byte < 0x7f);
+    }
+    for ([_][]const u8{ "u1 a b 0 um", "u1 a b 0 um l=1 n=0", "u1 a b 0 um l=1 n=2.5", "u1 a b 0 um l=1 m=2", "u1 a b 0 none l=1" }) |card| {
+        errdefer std.debug.print("{s}\n", .{card});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        try testing.expectError(error.Refused, answer(arena.allocator(), &notes, try arena.allocator().print("line\nv1 a 0 1\nr1 b 0 1k\n.model um urc\n{s}\n.op\n", .{card})));
+        try testing.expectEqual(@as(u32, 5), notes.rows.items[0].line);
     }
 }
