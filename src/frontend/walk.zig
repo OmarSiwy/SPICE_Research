@@ -86,6 +86,8 @@ const Walker = struct {
     depth: u32 = 0,
     choices: std.ArrayList(Choice) = .empty,
     in_control: bool = false,
+    /// The names a condition inside a subcircuit asked of the bodies around it, and where.
+    asked: std.ArrayList(struct { name: Key, place: Place }) = .empty,
     /// What a condition is asked with: the pass's values in place of the deck's, and its random numbers.
     pass: Pass = .{},
 
@@ -351,7 +353,8 @@ const Walker = struct {
 
     /// Whether the condition at the cursor holds, in the parameters read so
     /// far. In a subcircuit those of its own differ from call to call, and
-    /// one of them is refused.
+    /// one of them is refused; so is, once all bodies are known (`refuseHidden`),
+    /// one that a caller may have by the same name.
     fn condition(walker: *Walker, cursor: *Cursor) Error!bool {
         var up: ?*expression.Frame = null;
         var bodies: usize = 0;
@@ -372,10 +375,26 @@ const Walker = struct {
         var dice: Dice = .{ .draw = walker.pass.draw orelse .{ .run = 0 } };
         // A `.temp` may stand in the very branch that is asked for: no temperature is one yet.
         var evaluator: expression.Evaluator = .{ .outline = walker.outline, .notes = walker.notes, .arena = walker.arena, .frame = up.?, .temperature = std.math.nan(f64), .dice = if (walker.pass.draw != null) &dice else null };
+        _ = cursor.peek();
+        const place = cursor.place();
+        if (walker.scope != 0) evaluator.watched = up;
         const holds = try evaluator.value(cursor) != 0;
+        for (evaluator.outside.items) |one| try walker.asked.append(walker.arena, .{ .name = one.name, .place = place });
         try walker.outline.turns.append(walker.arena, holds);
         walker.outline.drawn += dice.count;
         return holds;
+    }
+
+    /// Refuses a condition of a subcircuit on a name that another body has too: a call from there would mean that one, and the
+    /// branch is chosen once.
+    // ponytail: refused whether such a call exists or not; a branch a call, as the elements' values are, once a deck wants it.
+    fn refuseHidden(walker: *Walker) Error!void {
+        const scopes = walker.outline.scopes.items;
+        for (walker.asked.items) |one| for (scopes[1..]) |*scope| if (scope.parameters.contains(one.name)) {
+            const files = &walker.outline.files;
+            try walker.notes.fault(files, .unsupported, one.place, "this .if goes by '{s}', which the subcircuit '{s}' has as well: called from there it would be that one, and the branch is chosen once for all calls", .{ names.spelled(&one.name), files.wordAt(scope.place) });
+            break;
+        };
     }
 
     fn refuse(walker: *Walker, code: @import("notes.zig").Code, place: Place, comptime format: []const u8, arguments: anytype) Error {
@@ -399,6 +418,7 @@ pub fn walkWithin(outline: *Outline, arena: Allocator, io: std.Io, pool: *exec.P
     var walker: Walker = .{ .outline = outline, .arena = arena, .io = io, .pool = pool, .notes = notes, .pass = pass };
     try walker.file(main, 0, title_end);
     if (walker.scope != 0) try notes.fault(&outline.files, .structure, outline.scopes.items[walker.scope].place, "this subcircuit has no .ends", .{});
+    try walker.refuseHidden();
     try notes.settled();
 }
 
