@@ -87,6 +87,13 @@ fn build(gpa: Allocator, card: Card, kind: device.Kind, by_kernel: bool) !Circui
     return b.finish();
 }
 
+/// Whether the card sets `name` to more than zero.
+fn gives(card: Card, name: []const u8) bool {
+    return for (card.parameters) |parameter| {
+        if (std.mem.eql(u8, parameter.name, name)) break parameter.value > 0;
+    } else false;
+}
+
 /// Expects the currents of `result`, `parts` numbers each, to be `wanted`'s; prints each bias that is off. Returns how many are.
 fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: []const u8, parts: usize) !u32 {
     const terminals = card.points[0].volts.len;
@@ -110,7 +117,9 @@ fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: [
         if (parts == 1) for (ours) |amperes| {
             sum += amperes;
         };
-        if (worst <= line * largest + least and @abs(sum) <= 1e-9 * largest + least) continue;
+        // Where the source's velocity is limited ngspice's conductance is not the slope of its own current either (docs/DECISIONS.md M14).
+        const allowed: f64 = if (comptime std.mem.eql(u8, wanted, "by_first")) (if (gives(card, "vtl")) 1e-3 else line) else line;
+        if (worst <= allowed * largest + least and @abs(sum) <= 1e-9 * largest + least) continue;
         off += 1;
         if (off <= 2) std.debug.print("{s} {s} at {any} V:\n  ngspice {any}\n  core    {any}\n", .{ card.name, what, point.volts, theirs, ours });
     }
