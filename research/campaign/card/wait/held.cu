@@ -51,6 +51,28 @@ template <int Ahead> __global__ void today(Today a) {
   a.y[size_t(row) * a.lanes + lane] = a.pivot ? sum * a.pivot[row] : sum;
 }
 
+// ---- cut: today's threads with the long rows over several groups, their parts added by a second launch (card-long-rows) ----
+struct Cut { const uint32_t* groups; const Piece* pieces; const uint32_t* others; const float* values; const float* x; float* y; float* parts; const float* pivot; uint32_t lanes, stage, mask, n; };
+__global__ void inParts(Cut a) {
+  static __shared__ float sums[256];
+  int t = threadIdx.x; uint32_t g = blockIdx.x, index = a.groups[g] + t / 8, lane = t % 8 * 2 + a.stage, count = 0, row = 0;
+  if (index < a.groups[g + 1] && (a.mask >> lane & 1)) {
+    Piece p = a.pieces[index]; row = p.row; count = p.count; float sum = 0;
+    for (uint32_t k = p.from; k < p.to; k++) sum = fmaf(a.values[k], a.x[size_t(a.others[k]) * a.lanes + lane], sum);
+    sums[t] = sum;
+  }
+  __syncthreads();
+  if (!count) return;
+  float sum = 0; for (uint32_t k = 0; k < count; k++) sum += sums[t + k * 8];
+  if (row >= a.n) a.parts[size_t(row - a.n) * a.lanes + lane] = sum; else a.y[size_t(row) * a.lanes + lane] = a.pivot ? sum * a.pivot[row] : sum;
+}
+struct Whole { const uint32_t* starts; const uint32_t* rows; const float* parts; float* y; const float* pivot; uint32_t lanes, stage, mask, count; };
+__global__ void whole(Whole a) {
+  uint32_t t = blockIdx.x * blockDim.x + threadIdx.x, i = t / 8, lane = t % 8 * 2 + a.stage; if (i >= a.count || !(a.mask >> lane & 1)) return;
+  float sum = 0; for (uint32_t k = a.starts[i]; k < a.starts[i + 1]; k++) sum += a.parts[size_t(k) * a.lanes + lane];
+  uint32_t row = a.rows[i]; a.y[size_t(row) * a.lanes + lane] = a.pivot ? sum * a.pivot[row] : sum;
+}
+
 // ---- wide: a warp a slice, a thread an entry with every step of the stage; x and y are [row][L], the stage's steps side by side ----
 // Short rows lie in slices of 32 rows, one a thread, as long as their longest; a long row's entries lie 32 beside each other in
 // chunks of at most `tall` deep, whose sums a second launch adds up by row.
@@ -144,6 +166,23 @@ static Built build(const Rows& r, uint32_t n, uint32_t split, uint32_t tall) {
   out.join = {up(starts), up(far), parts, nullptr, nullptr, uint32_t(far.size())}; out.bytes = values.size() * 8;
   return out;
 }
+struct Split { Cut cut; Whole whole; uint32_t groups; };
+static Split split(const Rows& r, uint32_t n, uint32_t lanes) {
+  vector<uint32_t> cuts{0}, starts{0}, rows; vector<Piece> pieces; uint32_t parts = 0, inside = 0;
+  for (uint32_t row = 0; row < n; row++) {
+    size_t first = pieces.size();
+    for (uint32_t k = r.starts[row]; k < r.starts[row + 1]; k += 64) pieces.push_back({k, std::min(r.starts[row + 1], k + 64), row, 0, 0});
+    size_t count = pieces.size() - first; if (!count) continue;
+    if (count <= 32) { pieces[first].count = count; if (inside + count > 32) { cuts.push_back(first); inside = 0; } inside += count; continue; }
+    for (size_t at = first; at < pieces.size(); at += 32) {
+      size_t own = std::min<size_t>(32, pieces.size() - at); for (size_t k = 0; k < own; k++) pieces[at + k].row = n + parts;
+      pieces[at].count = own; parts++; if (inside) cuts.push_back(at); inside = own;
+    }
+    rows.push_back(row); starts.push_back(parts);
+  }
+  cuts.push_back(pieces.size()); float* room_ = room<float>(size_t(parts + 1) * lanes);
+  return {{up(cuts), up(pieces), up(r.others), up(r.values), nullptr, nullptr, room_, nullptr, lanes, 0, 0, n}, {up(starts), up(rows), room_, nullptr, nullptr, lanes, 0, 0, uint32_t(rows.size())}, uint32_t(cuts.size() - 1)};
+}
 static double timed(int repeats, const std::function<void()>& body) {
   cudaEvent_t a, b; CHECK(cudaEventCreate(&a)); CHECK(cudaEventCreate(&b)); vector<double> us;
   for (int i = 0; i < repeats + 2; i++) { CHECK(cudaEventRecord(a)); body(); CHECK(cudaEventRecord(b)); CHECK(cudaEventSynchronize(b)); float ms; CHECK(cudaEventElapsedTime(&ms, a, b)); if (i > 1) us.push_back(ms * 1e3); }
@@ -163,12 +202,12 @@ int main(int argc, char** argv) {
   printf("%s, %d processors; reads %.0f GB/s; %u unknowns, %u steps of %u, inverses in use %x\n", prop.name, prop.multiProcessorCount, peak, z.n, z.live, z.lanes, z.in_use);
   double sum[16] = {}, bytes = 0; const int forms = 8;
   for (uint32_t i = 0; i < z.count; i++) if (z.in_use >> i & 1) {
-    Built made[2][3]; size_t entries = 0; const uint32_t talls[3] = {4, 16, 64};
+    Built made[2][3]; Split parted[2]; size_t entries = 0; const uint32_t talls[3] = {4, 16, 64};
     for (int u = 0; u < 2; u++) {
       Rows r; r.starts.assign(z.n + 1, 0); uint32_t p0 = cut[u][groups[i * 2 + u]], p1 = cut[u][groups[i * 2 + 2 + u]];
       for (uint32_t p = p0; p < p1; p++) { const Piece& q = pieces[u][p]; r.starts[q.row + 1] += q.to - q.from; for (uint32_t k = q.from; k < q.to; k++) { r.others.push_back(uint32_t(q.upper) << 16 | others[u][k]); r.values.push_back(values[u][k]); } }
       for (uint32_t row = 0; row < z.n; row++) r.starts[row + 1] += r.starts[row];
-      entries += r.values.size(); for (int k = 0; k < 3; k++) made[u][k] = build(r, z.n, 64, talls[k]);
+      entries += r.values.size(); parted[u] = split(r, z.n, z.lanes); for (int k = 0; k < 3; k++) made[u][k] = build(r, z.n, 64, talls[k]);
     }
     for (uint32_t stage = 0; stage < 2; stage++) {
       uint32_t mask = 0, lanes = 0; for (uint32_t k = stage; k < z.live; k += 2) if (held[k] == i) mask |= 1u << k, lanes++;
@@ -179,6 +218,13 @@ int main(int argc, char** argv) {
       for (int u = 0; u < 2; u++) one[u] = timed(repeats, [&] { old([](Today a, uint32_t g) { today<1><<<g, 256>>>(a); }, u); });
       auto want = down(out, plane);
       for (int u = 0; u < 2; u++) ahead[u] = timed(repeats, [&] { old([](Today a, uint32_t g) { today<8><<<g, 256>>>(a); }, u); });
+      double now[2]; float astray = 0;
+      for (int u = 0; u < 2; u++) {
+        Cut c = parted[u].cut; Whole w = parted[u].whole; c.x = u ? mid : x; c.y = w.y = u ? out : mid; c.pivot = w.pivot = u ? nullptr : pivot + size_t(i) * z.n; c.stage = w.stage = stage; c.mask = w.mask = mask;
+        now[u] = timed(repeats, [&] { inParts<<<parted[u].groups, 256>>>(c); if (w.count) whole<<<(w.count + 31) / 32, 256>>>(w); });
+      }
+      { auto got = down(out, plane); for (size_t k = 0; k < plane; k++) astray = std::max(astray, std::fabs(got[k] - want[k])); }
+      printf("inverse %u stage %u, long rows cut: down %.0f, up %.0f us; farthest from the old form %.1e\n", i, stage, now[0], now[1], astray); sum[8] += now[0] + now[1];
       form[at++] = one[0]; form[at++] = one[1]; form[at++] = ahead[0]; form[at++] = ahead[1];
       // The stage's steps side by side, eight wide.
       auto pack = [&](const vector<float>& v) { vector<float> w(size_t(z.n) * 8); for (size_t row = 0; row < z.n; row++) for (uint32_t k = stage; k < z.lanes; k += 2) w[row * 8 + k / 2] = v[row * z.lanes + k]; return w; };
@@ -196,5 +242,5 @@ int main(int argc, char** argv) {
     }
     for (int u = 0; u < 2; u++) for (int k = 0; k < 3; k++) { cudaFree((void*)made[u][k].shorts.others); cudaFree((void*)made[u][k].shorts.values); }
   }
-  printf("an application's held products: today %.0f us (down %.0f, up %.0f); ahead %.0f; wide %.0f, %.0f, %.0f; its bytes at %.0f GB/s: %.0f us\n", sum[0] + sum[1], sum[0], sum[1], sum[2] + sum[3], sum[4], sum[5], sum[6], peak, bytes / peak * 1e-3);
+  printf("an application's held products: LONG ROWS CUT %.0f us; before %.0f us (down %.0f, up %.0f); ahead %.0f; wide %.0f, %.0f, %.0f; its bytes at %.0f GB/s: %.0f us\n", sum[8], sum[0] + sum[1], sum[0], sum[1], sum[2] + sum[3], sum[4], sum[5], sum[6], peak, bytes / peak * 1e-3);
 }
