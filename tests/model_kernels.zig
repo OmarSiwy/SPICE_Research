@@ -447,6 +447,30 @@ test "a card is evaluated by the first kernel whose shape it has, else by its mo
     }
 }
 
+test "a build with the diode, the bipolar, an old level or BSIMSOI has its shapes, and each serves its own card" {
+    // Oracle: this list, which a shape leaves only by being taken out here (docs/OPTIMIZATIONS.md): without one every answer stays right
+    // and the runs of its decks take up to four times as long.
+    const gpa = testing.allocator;
+    inline for ([_]struct { []const u8, []const []const u8 }{
+        .{ "diode", &.{ "diode_plain", "diode_stored", "diode_bare", "diode_zener", "diode_power" } },
+        .{ "mos1", &.{ "mos1_oxide" } },
+        .{ "mos2", &.{ "mos2_ends", "mos2_sharp", "mos2_square", "mos2_series" } },
+        .{ "mos3", &.{ "mos3_ends", "mos3_bare", "mos3_plain" } },
+        .{ "b3soidd", &.{ "b3soidd_n", "b3soidd_p" } },
+        .{ "gummel_poon", &.{ "gummel_poon_npn_plain", "gummel_poon_npn", "gummel_poon_npn_graded", "gummel_poon_pnp_graded", "gummel_poon_npn_flat", "gummel_poon_npn_base", "gummel_poon_npn_bare", "gummel_poon_pnp_bare" } },
+    }) |model| {
+        if (@hasField(device.Kind, model[0])) inline for (model[1]) |shape| {
+            errdefer std.debug.print("{s}\n", .{shape});
+            const kind = std.meta.stringToEnum(device.Kind, shape) orelse return error.ShapeIsGone;
+            const card = try device.example(gpa, kind);
+            defer gpa.free(card);
+            var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 1, .batches = 1 });
+            defer builder.deinit();
+            try testing.expectEqual(kind, (try device.productionCard(&builder, @field(device.Kind, model[0]), card, 1)).kind);
+        };
+    }
+}
+
 test "a ring of FinFETs swings the same by BSIM-CMG's kernels and by VerA's evaluation, step for step" {
     // Oracle: VerA's own evaluation of the same circuit: the steps, the iterations, and every voltage at every point within
     // a microvolt. Five inverters in a ring, pushed once, so each channel conducts both ways at every edge.
