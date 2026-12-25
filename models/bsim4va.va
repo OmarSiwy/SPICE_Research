@@ -53,6 +53,7 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // - cf where the card has none is worked out from the oxide as toxp or eot leave it (b4temp.c), not before they are read;
 // - what a card leaves out is b4set.c's: wlpeb and plpeb zero and not wlpe0 and plpe0; aigbacc 1.36e-2, lwn 1, phig 4.05, tempeot 300.15 K,
 //   leffeot 1 and weffeot 10; ua, uc and uc1 of mobmod 5 and 6 those of 1 and 2; l and w 5 um. research/models/defaults.py compares the 835 both have;
+// - vbx where the card gives it: a message stood under the test and the formula behind it, which then always ran (b4temp.c);
 // - nrd, nrs and nf are real, as in bsim4def.h: whole numbers here, they rounded a layout's 0.05 squares to none;
 // - the gate at rgatemod = 2: its resistance once, not a second time beside the series value that holds it;
 // - the gate at rgatemod = 3: the overlaps' charge at the middle node, which was summed (qgmid) and reached no contribution;
@@ -4737,8 +4738,7 @@ module bsim4va(d, g, s, b);
             end
             else begin
                 if (!$param_given(vbx))
-                    $strobe("\n RECALCULATION for no K1 or K2");
-                BSIM4vbx = BSIM4phi - 7.7348e-4 * BSIM4ndep * BSIM4xt * BSIM4xt;
+                    BSIM4vbx = BSIM4phi - 7.7348e-4 * BSIM4ndep * BSIM4xt * BSIM4xt;
 
                 if (BSIM4vbx > 0.0)
                     BSIM4vbx = -BSIM4vbx;
