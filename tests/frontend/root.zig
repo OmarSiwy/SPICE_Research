@@ -410,6 +410,32 @@ test "a resistor and a capacitor given by their size have ngspice's value, and t
     try testing.expectEqualStrings("a model of type r has no parameter 'tref': left out", read.notes.rows.items[0].text);
 }
 
+// Oracle: the source of ngspice 47 beside its head (`dioload.c`, `diotemp.c`, `diosetup.c`), where the two draw another current: once a model, and nothing of a diode where they agree.
+test "a diode that release 47 of ngspice treats otherwise than its own later source is named" {
+    const deck =
+        \\diodes
+        \\.model plain d is=1e-14 bv=5
+        \\.model leaky d is=1e-14 isr=1e-11
+        \\.model breaks d is=1e-14 bv=5
+        \\.model sides d is=1e-14 level=3 bv=5
+        \\v1 a 0 1
+        \\d1 a 0 plain
+        \\d2 a 0 leaky
+        \\d3 a 0 breaks area=2
+        \\d4 a 0 breaks area=3
+        \\d5 a 0 sides w=1 l=1
+        \\d6 a 0 sides w=1 l=1 m=2
+        \\.op
+    ;
+    var read: Read = undefined;
+    try read.init(testing.allocator, deck, 1);
+    defer read.deinit(testing.allocator);
+    for ([_]struct { u32, []const u8 }{ .{ 3, "(isr)" }, .{ 4, "(ibv)" }, .{ 5, "'m' twice" } }, read.notes.rows.items) |wanted, note| {
+        try testing.expectEqual(wanted[0], note.line);
+        try testing.expect(std.mem.find(u8, note.text, wanted[1]) != null);
+    }
+}
+
 test "the values of a call name each other as ngspice has it" {
     // Oracle: ngspice 47's `print -1/i(v1)` of each deck, the sizes worked back by hand from 1000 w + 100 l + a.
     const Case = struct { []const u8, []const u8, f64 };

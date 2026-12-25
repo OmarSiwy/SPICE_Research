@@ -31,8 +31,9 @@
 // 24 December 2026, against dioload.c: IKF and IKR limit the bottom's current,
 // with its recombination and tunnelling, and IKP (new) the sidewall's; one knee
 // limited the sum. Recombination goes on in reverse by its own formula, as
-// ngspice's head has it (5314f238); release 47 holds it at -3*vte, this file
-// had none. The sidewall that shares the bottom's characteristic carries
+// ngspice's head has it (a69b65c); release 47 holds it at -3*vte, this file
+// had none. IBV is per AREA at every level, as the manual and the head have it
+// (e828574); release 47 scales it at level 3 alone. The sidewall that shares the bottom's characteristic carries
 // nothing in breakdown, and a plate without XOM or XOI has no capacitance
 // (diosetup.c:296 takes its default of 1e4 Angstrom as metres), in both.
 // RS under a nano-ohm counts; it was raised to one.
@@ -336,7 +337,7 @@ module diode(a, c);
         // breakdown). An IBV too small to resolve against IS keeps xbv =
         // BV(T). IS here is the total, sidewall included; LEVEL=3 scales IBV
         // by the area.
-        ibvx = (level == 3) ? ibv * ae : ibv;
+        ibvx = ibv * ae;
         xbv = bv_t;
         if (bv > 0.0 && ibvx >= itot * bv_t / vt) begin
             xbv = bv_t - vtebrk * ln(1.0 + ibvx / itot);
