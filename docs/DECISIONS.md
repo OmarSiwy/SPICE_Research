@@ -1976,13 +1976,14 @@ so bipolars with an area are judged by its head (5314f238).
 which is `C` at the accepted point itself, the one an AC analysis stands at. ngspice stamps `C` alone everywhere; the difference is Newton's path, not the solution.
 
 *VBIC's heat* (25 December 2026). A VBIC transistor with `rth` over 0 heated itself whatever nodes it named: 27.6 mA where ngspice 47 has 18.7, at `rth=300`, 3 V and 0.85 V, complete and silent. ngspice ties a fifth node that is not named to ground (`inp2q.c`), and its manual heats
-one by naming it (7.3.5.2). So the temperature is a terminal now, ground where it is not named, and the reader says then what naming it would do. At `rth` of 0 no node is left inside; it had 1 mK/W, which showed as an output conductance of 7.2e-9 S for 1.1e-10. *Both transistors of Infineon's file* in
+one by naming it (7.3.5.2). So the reader leaves `rth` out and says why. It takes no fifth node, and refuses one as before: a Q's nodes are read in fours, and what follows them once for all that are alike, so that a named temperature is some twenty lines in the reader and not a few. At `rth` of 0 no node is left inside; it had 1 mK/W, which showed as an output conductance of 7.2e-9 S for 1.1e-10. *Both transistors of Infineon's file* in
 ngspice's examples (BFP780, BFQ790) give `rth` and name four nodes. The file is copyright without a licence and is not copied here; its head says that `rth` alone switches the heat, which holds in simulators that give an unnamed temperature a node of its own.
 *Who else heats itself,* an element with its usual nodes and the card asking for it, 47 beside this reader:
 
 | Model | ngspice 47 | Here |
 |---|---|---|
-| VBIC, 4 nodes, `rth` | cold | cold, said once |
+| VBIC, 4 nodes, `rth` | cold | cold, and said |
+| VBIC, 5 nodes, `rth` | heats | refused |
 | HICUM/L2, 4 nodes, `flsh=1 rth` | heats: `hicum2setup.c` makes the node it finds at ground | heats |
 | diode, 2 nodes, `thermal` | cold; a third node heats it | `thermal` and the third node refused |
 | VDMOS, 3 nodes, `thermal` | an error, it wants 5 | refused |

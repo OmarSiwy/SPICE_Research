@@ -18,9 +18,9 @@
 //  put across re, five times the whole output's above 1 GHz. TESTGIVEN asks whether a parameter was given; it said yes
 //  always, so every pnp was an npn. hrcf is 1 where not given (vbicsetup.c), not 0, and gmin the circuit's, not 1e-12. tnom follows .options, as the manual has
 //  it for every device; vbicsetup.c:42 takes 27 whatever they say.
-//  25 December 2026: the temperature is a fifth terminal, and a transistor heats itself where rth is over 0 and selft, if given, is 1
-//  (vbicsetup.c:471-480). It was a node inside, so that one with four nodes heated itself, which ngspice's does not (inp2q.c ties a fifth that is
-//  not named to ground), and at rth of 0 it did so across 1 mK/W.
+//  25 December 2026: a transistor heats itself where rth is over 0 and selft, if given, is 1 (vbicsetup.c:471-480); at rth of 0 it did so
+//  across 1 mK/W. ngspice's needs a fifth node for it, its temperature, and ties one that is not named to ground (inp2q.c): the netlist's
+//  reader names no fifth and gives this model no rth.
 //
 //   1. Functions redefined to work properly in Verilog-A, previously
 //      they were substituted by special code to generate .va files
@@ -795,8 +795,8 @@
 //  Start of VBIC model code
 //
 
-            module vbic13_4t(c,b,e,s,dt);
-        inout       c,b,e,s,dt;                      // external nodes
+            module vbic13_4t(c,b,e,s);
+        inout       c,b,e,s;                         // external nodes
         electrical  c,b,e,s;
         thermal     dt;                              // self-heating local temperature rise node
         electrical  cx,ci,bx,bi,ei,bp,si,xf1,xf2;    // internal nodes

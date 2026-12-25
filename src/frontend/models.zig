@@ -19,7 +19,6 @@
 //! - `pub fn inUnits(name: []const u8, version: f64, parameters: []device.Parameter) void`
 //! - `pub fn isShaped(name: []const u8) bool`
 //! - `pub fn isWarm(model: []const u8) bool`
-//! - `pub fn isTied(model: []const u8) bool`
 
 const std = @import("std");
 const device = @import("device");
@@ -29,7 +28,11 @@ const device = @import("device");
 pub const Type = struct { letter: u8, polarity: f64 = 1, name: ?[]const u8 = null };
 
 /// A model and a parameter the engine's has and ngspice's does not read on a `.model`.
-pub const unread = [_][2][]const u8{ .{ "hfet1", "tnom" }, .{ "hfet2", "tnom" }, .{ "mesa", "tnom" }, .{ "bsim1", "temp" } };
+pub const unread = [_][3][]const u8{
+    .{ "hfet1", "tnom", "" }, .{ "hfet2", "tnom", "" }, .{ "mesa", "tnom", "" }, .{ "bsim1", "temp", "" },
+    // `inp2q.c` ties the fifth node to ground where a transistor names four.
+    .{ "vbic13_4t", "rth", " for a transistor of four nodes: ngspice heats one that names a fifth, its temperature, and none can here" },
+};
 
 /// A model and a parameter that ngspice 47 reads in a noise analysis alone (`b4noi.c`), or for one: `b4set.c` makes
 /// the two nodes of TNOIMOD 1 only where the deck has a `.noise`, and the engine's model makes them for every card
@@ -104,15 +107,9 @@ const missing = [_][2][]const u8{
 };
 
 /// Whether the last terminal of `model` is its temperature, which an element need not name: a node of its own then,
-/// held at the circuit's temperature by a card without self-heating, or by everyone where the model `isTied`.
+/// held at the circuit's temperature by a card without self-heating.
 pub fn isWarm(model: []const u8) bool {
-    return std.mem.eql(u8, model, "bsimcmg") or std.mem.eql(u8, model, "hicumL2_va") or isTied(model);
-}
-
-/// Whether an element of `model` that does not name its temperature stays cold: ngspice ties the node to ground
-/// (`inp2q.c`), and only HICUM's set-up makes one of its own then.
-pub fn isTied(model: []const u8) bool {
-    return std.mem.eql(u8, model, "vbic13_4t");
+    return std.mem.eql(u8, model, "bsimcmg") or std.mem.eql(u8, model, "hicumL2_va");
 }
 
 /// The type `word`, in any case, names; null for one no card here takes.

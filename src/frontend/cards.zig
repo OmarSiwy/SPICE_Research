@@ -11,7 +11,7 @@
 //! Contents:
 //! - `pub const Model = struct`: a `.model` evaluated.
 //!     - `pub fn worth(model: *const Model, name: []const u8) ?f64`
-//!     - `pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64, unnamed: bool) ?[]const u8`
+//!     - `pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64) ?[]const u8`
 //! - `pub const Card = struct`: a model at a size.
 //! - `pub const Cards = struct`
 //!     - `pub fn find(cards: *Cards, evaluator: *Evaluator, name: Key, place: Place, size: ?[2]f64) Error!Found`
@@ -62,11 +62,9 @@ pub const Model = struct {
     }
 
     /// What release 47 of ngspice does with this diode or level-2 transistor and the core does not (docs/DECISIONS.md
-    /// M13), as a sentence, or what the card asks for and neither gives; null for neither. `together`: devices side by side;
-    /// `unnamed`: the element leaves the model's last terminal without a node.
-    pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64, unnamed: bool) ?[]const u8 {
+    /// M13), as a sentence; null where both agree. `together`: devices side by side.
+    pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64) ?[]const u8 {
         const name = @tagName(model.kind.?);
-        if (unnamed and models.isTied(name)) return if ((model.worth("rth") orelse 0) == 0 or (model.worth("selft") orelse 1) != 1) null else "'rth' heats no transistor that names four nodes, as in ngspice: one that names a fifth, its temperature, heats itself ('q1 c b e s t model')";
         if (std.mem.eql(u8, name, "mos2")) {
             if ((model.worth("vmax") orelse 0) == 0 or (model.worth("nfs") orelse 0) != 0) return null;
             return "ngspice 47 lets this transistor conduct under its threshold, for it has vmax and no nfs, and its current then jumps at 0 V between drain and source; not here";
@@ -200,7 +198,7 @@ pub const Cards = struct {
             }
             for (made.parameters) |*parameter| parameter.name = models.synonymOf(name, parameter.name) orelse parameter.name;
             for (models.unread) |row| if (std.mem.eql(u8, row[0], name) and made.worth(row[1]) != null) {
-                try evaluator.notes.warn(&outline.files, .ignored, card, "'{s}' of this .model is left out, as ngspice does", .{row[1]});
+                try evaluator.notes.warn(&outline.files, .ignored, card, "'{s}' of this .model is left out, as ngspice does{s}", .{ row[1], row[2] });
                 made.parameters = dropped(made.parameters, row[1]);
             };
             if (!cards.noise) for (models.noisy) |row| {
