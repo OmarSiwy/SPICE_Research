@@ -266,29 +266,24 @@ pub fn delaysOf(gpa: Allocator, circuit: *const Circuit, layout: root.Layout, pa
 // ---- private ----
 
 /// The terms of `card`: its admittance over `1/Z0`, `sqrt(s / (s + a))` with `a` the loss over the delay, and `exp(-T (sqrt(s (s + a)) - s))` are integrals over the cut
-/// from `-a` to 0; at `x = sech^2 v` of `a`, in equal steps of `v`, the weights are these.
+/// from `-a` to 0; at `x = sech^2 v` of `a`, in equal steps of `v`, the weights are
+/// these. Within 1.2e-4 of any division of volts for a hundred thousand times `1/a`, then 2.3e-4 at three neper (`research/lines/loss.py`).
 fn termsOf(arena: Allocator, card: Instance) Allocator.Error![]const Term {
     const terms = try arena.alloc(Term, 12 + @as(usize, @intFromFloat(3 * @sqrt(card.loss) + 0.5)));
     const step = 7.6 / @as(f64, @floatFromInt(terms.len));
-    // What the last two shares must bring: together 1 and what a front loses; and at rest, where the slow terms rule, the ends `ohms * loss` apart.
     var admits: f64 = 1;
     var loses = 1 - @exp(-0.5 * card.loss);
-    var apart = -card.loss;
     for (terms, 0..) |*term, k| {
         const v = step * (@as(f64, @floatFromInt(k)) + 0.5);
         const s, const t = .{ 1 / std.math.cosh(v), std.math.tanh(v) };
         const each = 2.0 / std.math.pi * step;
         term.* = .{ .rate = s * s * card.loss / card.seconds, .admits = each * s, .loses = each * t * @exp(-card.loss * s * s) * @sin(card.loss * s * t) };
         admits -= term.admits;
-        if (k == terms.len - 1) term.admits += admits;
-        apart += card.loss * term.admits / (s * s);
-        if (k + 2 >= terms.len) continue;
         loses -= term.loses;
-        apart -= term.loses / (s * s);
     }
-    const slow, const slowest = .{ card.loss / card.seconds / terms[terms.len - 2].rate, card.loss / card.seconds / terms[terms.len - 1].rate };
-    terms[terms.len - 1].loses = (apart - loses * slow) / (slowest - slow);
-    terms[terms.len - 2].loses = loses - terms[terms.len - 1].loses;
+    // The slowest term brings what the shares lack of 1, and of what a front loses: so a line at rest stands still.
+    terms[terms.len - 1].admits += admits;
+    terms[terms.len - 1].loses += loses;
     return terms;
 }
 
