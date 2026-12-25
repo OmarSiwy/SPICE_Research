@@ -375,8 +375,8 @@ fn plainValue(text: [*]const u8, words: Words, letter: u8, after: u32, stop: u32
     if (word + 1 != stop) return std.math.nan(f64);
     var at = words.starts[word];
     const value = number.read(text, &at) orelse return std.math.nan(f64);
-    // A word that goes on after its number is an expression.
-    return if (at == words.ends[word]) value else std.math.nan(f64);
+    // A word that goes on after its number is an expression; one past the greatest number is refused by who reads it again.
+    return if (at == words.ends[word] and std.math.isFinite(value)) value else std.math.nan(f64);
 }
 
 /// Ranks `keys` into `ids`, those of `fixed` apart, and returns per rank the
