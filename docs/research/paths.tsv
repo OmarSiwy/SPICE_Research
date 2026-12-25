@@ -510,6 +510,7 @@ nl-shards	open: 2.8 times on four cores at 175 MB	closed, argued: as nl-keys
 nl-grow	built	closed, argued: as nl-keys
 nl-direct	built	closed, argued: it ends before the first iteration
 nl-compose	built: 1 unknown pair and one linear device a source	the same rows on a card; a table is the better answer there too
+nl-handover	open: 350 ms a deck with 1,000 different cards, 2 with ten	closed, argued: the reader runs on the CPU
 rv-gap	not built, the lead's decision: ngspice's steps (SC12), `trtol` for more care; VACASK 0.22 of the error for 1.17 times the steps, `trtol` 3.5 0.37 for 1.2 times the iterations (sram_10k)	the same steps on a card, so the same answer
 rob-one-book	closed, measured: the model's sum equals the history to the bit once it takes no step-old $prev (DECISIONS M6)	the same: the sum lies in the model, nothing in the history to shift
 rob-all-models	taken	taken: the oracle runs the card's kernels against the host's
