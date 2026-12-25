@@ -80,6 +80,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault of ngspice 47: its transient operating point starts where its source stepping gave up | 0.25 mV on an inverter's floating gate, up to 25 mV on layouts' leaky nodes | C13 |
 | out: every nodeset in the first iterate, as ngspice's | sent a latch of transistors to the wrong side: ours read that iterate, ngspice's do not | C5 |
 | in: B, E and G by value, R and C by formula | 43 formulas within 1e-9 of ngspice 47; 18 more decks of the corpus; SkyWater's kit 147 to 157 of 179 devices the same, gf180's 48 to 49 of 58, none refused in either | NL19 |
+| in: B, E and G by value, R and C by formula | 43 formulas within 1e-9 of ngspice 47; 18 more decks of the corpus; SkyWater's kit 147 to 157 of 179 devices the same, gf180's 48 to 50 of 58, none refused in either | NL19 |
 | fault of ngspice: a capacitor by formula is divided by its temperature factor, a formula's coefficients count from 27 degrees whatever `tnom` is, the slope of a power of a negative number | 1.1 pF is 0.909 at 127 degrees; -12 for a slope of 12 | NL19 |
 | fault: a `.param` value without quotes ends at the blank in ngspice, and is read on here | 6 mV of threshold in SkyWater's `nfet_20v0_nvt` | REQUESTS 76 |
 | in: every partial held beside its own row; no other model hides a wrong one behind its default card | 42,122 cards and 525 decks | branch `card-partials` |
