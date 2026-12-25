@@ -50,7 +50,7 @@ def parts(name, ends, r, l, c, length, terms=12):
 
 def exact(times, r, l, c, length, source, load, edge, start=1e-9):
     """Volts at both ends for a step of 1 V with an edge behind `source` ohms, `load` ohms at the end: Laplace's answer, inverted by a damped Fourier sum."""
-    n, span = 1 << 17, 4 * max(times)
+    n, span = 1 << 20, 4 * max(times)  # with an eighth of these the corners of an edge are 0.7 mV wrong
     damping = 12 / span
     s = damping + 2j * np.pi * np.fft.rfftfreq(n, span / n)
     turn, y = np.sqrt((r + s * l) * s * c) * length, np.sqrt(s * c / (r + s * l))
