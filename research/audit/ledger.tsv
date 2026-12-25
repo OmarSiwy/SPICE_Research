@@ -6,6 +6,10 @@ typed.kit	command	kit.cir
 typed.rare	command	rare.cir	
 typed.periodic	command	periodic.cir	
 typed.balance	command	balance.cir	
+typed.poles	command	poles.cir	
+typed.instants	command	instants.cir	
+typed.measured	command	measured.cir	
+typed.cards	command	cards.cir	
 typed.logic_10k_awake.tran	command	logic_10k_awake.tran.cir	
 typed.logic_1k.tran	command	logic_1k.tran.cir	
 typed.grid_1m.op	command	grid_1m.op.cir	

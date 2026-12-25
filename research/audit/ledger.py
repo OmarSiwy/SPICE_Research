@@ -5,11 +5,13 @@ of docs/OPTIMIZATIONS.md that its run spends its instructions in.
     busy.sh python3 ledger.py counts <old> <new> [line]...   on a machine at work, in minutes: instructions, counts, memory, answers; exit 1 where one is red
     timed.sh python3 ledger.py clock <old> <new> [line]...   the clock, in turns with a second copy of the old; for what no instruction shows
     ledger.py record <build>                          the measures of one build on standard output; a file of them may stand for <old> or <new>
+    ledger.py expect <file> <new> "<what>, by <merge>" <line>...   a change that is meant: these lines of the file become the new build's, with the reason beside
     ledger.py map <build> [line]...                   which rows each line carries, with the share of its instructions, into ledger-map.tsv
 
 <build>: a folder with bin/vs-driver and bin/circuit-spice (or one of them: the lines of the other are left out), or a file that `record` wrote.
 
-*Instructions* (user space, one worker) repeat to a millionth at any load, so they see what a clock on a busy machine cannot. Red: off by over `MORE`, up or down.
+*Instructions* (user space, one worker) repeat to a millionth at any load, so they see what a clock on a busy machine cannot. Red: off by over `MORE`, up or down
+(where threads wait they spin: the least of three runs, and what the three lie apart is granted on top).
 Fewer is as suspicious as more: who takes out a prefetch, a copy that brings data together or a pack by tiles counts less and runs slower. The clock decides. A line on
 the card has the least of its run's nanoseconds instead, off by over `CARD`, for its work is in no counter; `CUDA_VISIBLE_DEVICES=0` before busy.sh asks for them. *Counts* (steps, iterations, factors,
 solves, evaluations), what the command prints, and *memory* (the peak, over `ROOM` more) must stay, and the bytes of the answers. *Clock*: red where new over old is off by over `SLOWER` more than the old one's own copy is.
@@ -39,7 +41,9 @@ SMALL = 64  # MB: under it a peak hangs on which page came first
 SAMPLES = 20_000
 AT_ONCE = 6  # programs side by side
 # Runs a command and writes the peak memory of what it waited for: a child starts with its parent's peak, and this file's parent may just have read a large deck.
-WATCH = """import os, resource, subprocess, sys
+# Without huge pages (prctl 41, which children keep): how many the kernel has to give is chance, and made 45 to 71 MB of one and the same run.
+WATCH = """import ctypes, resource, subprocess, sys
+assert ctypes.CDLL(None).prctl(41, 1, 0, 0, 0) == 0
 code = subprocess.run(sys.argv[2:]).returncode
 open(sys.argv[1], "w").write(str(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss))
 sys.exit(code)"""
@@ -99,7 +103,11 @@ def told(line, out, printed):
         printed = re.sub(r"(?m)^(about|between) .* (on \d+ threads?).*$", r"\2", printed)  # how long it will take, as this machine is just now
         return {"prints": hashlib.sha1(printed.encode()).hexdigest()[:12]}, hashlib.sha1(text).hexdigest()[:12]
     head = [row for row in text.decode().split("\n") if row and not row.startswith(("row ", "columns ", "parse_ns", "build_ns", "run_ns", "workers", "plan"))]
-    counts = {row.split()[0]: " ".join(row.split()[1:]) for row in head if re.match(r"(status|unknowns|iterations|steps|krylov|continuation|evaluation)\b", row)}
+    counts = {}
+    for row in head:  # `evaluation` has a line a model
+        if re.match(r"(status|unknowns|iterations|steps|krylov|continuation|evaluation)\b", row):
+            word, _, rest = row.partition(" ")
+            counts[word] = f"{counts[word]}, {rest}" if word in counts else rest
     return counts, hashlib.sha1("\n".join(row for row in text.decode().split("\n") if row.startswith("row ")).encode()).hexdigest()[:12]
 
 
@@ -126,8 +134,21 @@ def record(build, asked=()):
     alone = {line["name"]: measure(line, build) for line in mine if line["card"]}  # one user at a time
     mine = [line for line in mine if not line["card"]]
     with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
-        runs = [[pool.submit(measure, line, build) for _ in range(1 if line["program"] == "driver" else 3)] for line in mine]  # waiting threads spin, which only adds
-        return {line["name"]: min((run.result() for run in some), key=lambda found: found["instructions"]) for line, some in zip(mine, runs)} | alone
+        runs = [[pool.submit(measure, line, build) for _ in range(1 if "workers=" not in " ".join(line["words"]) and line["program"] == "driver" else 3)] for line in mine]  # waiting threads spin, which only adds
+        kept = {}
+        for line, some in zip(mine, runs):
+            found = sorted((run.result() for run in some), key=lambda one: one["instructions"])
+            kept[line["name"]] = found[0] | {"spread": found[-1]["instructions"] / max(found[0]["instructions"], 1) - 1}
+        return kept | alone
+
+
+def expect(path, new, why, asked):
+    """Takes `asked` lines of `new` into the recorded baseline, so that the next red is a new one."""
+    kept = json.load(open(path))
+    for name, found in record(new, asked).items():
+        kept[name] = found | {"expected": "; ".join(filter(None, (kept.get(name, {}).get("expected"), why)))}
+    with open(path, "w") as file:
+        json.dump(kept, file, indent=1)
 
 
 def carried():
@@ -155,8 +176,9 @@ def counts(old, new, asked):
         more, room = b["instructions"] / max(a["instructions"], 1) - 1, max(b["memory"], SMALL) / max(a["memory"], SMALL) - 1
         said += [f"answers {a['answers']} to {b['answers']}"] * (a["answers"] != b["answers"])
         if not line["held"]:
-            said += [f"memory {a['memory']:.0f} to {b['memory']:.0f} MB"] * (abs(room) > ROOM) + ["ask the clock"] * (abs(more) > (CARD if line["card"] else MORE))
+            said += [f"memory {a['memory']:.0f} to {b['memory']:.0f} MB"] * (abs(room) > ROOM) + ["ask the clock"] * (abs(more) > (CARD if line["card"] else MORE + max(a.get("spread", 0), b.get("spread", 0))))
         bad = bool(said)
+        said += [f"(expected, and in the baseline: {a['expected']})"] * ("expected" in a)
         print(f"{'RED ' if bad else 'ok  '} {line['name']:34} {'nanoseconds ' if line['card'] else 'instructions'} {'not compared' if line['held'] else f'{100 * more:+.2f}%'}  {'; '.join(said) or 'answers ' + b['answers']}", flush=True)
         if bad:
             red += 1
@@ -257,13 +279,15 @@ def mapped(build, asked):
 
 def main():
     words = sys.argv[1:]
-    if len(words) < 2 or words[0] not in ("counts", "clock", "record", "map"):
+    if len(words) < 2 or words[0] not in ("counts", "clock", "record", "map", "expect"):
         sys.exit(__doc__)
     if words[0] == "clock" and "CPUS" not in os.environ or words[0] != "clock" and "BUSY_SLOT" not in os.environ:
         sys.exit("a clock goes through timed.sh, everything else through busy.sh: outside them it runs on the cores that others' clocks hold")
     if words[0] == "record":
         json.dump(record(words[1], words[2:]), sys.stdout, indent=1)
         return 0
+    if words[0] == "expect":
+        return expect(words[1], words[2], words[3], words[4:]) if len(words) > 4 else sys.exit("which lines, and why?")
     if words[0] == "map":
         return mapped(words[1], words[2:]) or 0
     return {"counts": counts, "clock": clock}[words[0]](words[1], words[2], words[3:])

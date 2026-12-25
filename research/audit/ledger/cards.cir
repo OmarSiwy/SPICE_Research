@@ -1,0 +1,813 @@
+Four hundred transistors of as many sizes, by formulas, in calls of calls
+.param base=1u step=1n lmin=0.18u wide='base*(1+0.1*sin(3))' slow='1/(1+exp(-2))'
+.model nch nmos level=1 vto='0.45*slow/0.880797' kp=200u lambda=0.1 gamma=0.4 phi=0.8 tox=4n cgso=0.3n cgdo=0.3n
+.subckt unit d g s w=1u m=1
+.param half='w/2+step*sqrt(4)' area='half*0.25u'
+mn d g s 0 nch w='half*2' l='lmin*(1+0.01*m)' ad='area' as='area'
+b1 d 0 i='1n*v(d)*v(g)*{slow}+1p*tanh(v(d)/{wide*1meg})'
+.ends
+vdd vdd 0 1.8
+vg g 0 0.8
+x1 d1 g 0 unit w='wide+1*step' m=2
+r1 vdd d1 '10k/(1+1/400)'
+x2 d2 g 0 unit w='wide+2*step' m=3
+r2 vdd d2 '10k/(1+2/400)'
+x3 d3 g 0 unit w='wide+3*step' m=4
+r3 vdd d3 '10k/(1+3/400)'
+x4 d4 g 0 unit w='wide+4*step' m=5
+r4 vdd d4 '10k/(1+4/400)'
+x5 d5 g 0 unit w='wide+5*step' m=6
+r5 vdd d5 '10k/(1+5/400)'
+x6 d6 g 0 unit w='wide+6*step' m=7
+r6 vdd d6 '10k/(1+6/400)'
+x7 d7 g 0 unit w='wide+7*step' m=8
+r7 vdd d7 '10k/(1+7/400)'
+x8 d8 g 0 unit w='wide+8*step' m=9
+r8 vdd d8 '10k/(1+8/400)'
+x9 d9 g 0 unit w='wide+9*step' m=1
+r9 vdd d9 '10k/(1+9/400)'
+x10 d10 g 0 unit w='wide+10*step' m=2
+r10 vdd d10 '10k/(1+10/400)'
+x11 d11 g 0 unit w='wide+11*step' m=3
+r11 vdd d11 '10k/(1+11/400)'
+x12 d12 g 0 unit w='wide+12*step' m=4
+r12 vdd d12 '10k/(1+12/400)'
+x13 d13 g 0 unit w='wide+13*step' m=5
+r13 vdd d13 '10k/(1+13/400)'
+x14 d14 g 0 unit w='wide+14*step' m=6
+r14 vdd d14 '10k/(1+14/400)'
+x15 d15 g 0 unit w='wide+15*step' m=7
+r15 vdd d15 '10k/(1+15/400)'
+x16 d16 g 0 unit w='wide+16*step' m=8
+r16 vdd d16 '10k/(1+16/400)'
+x17 d17 g 0 unit w='wide+17*step' m=9
+r17 vdd d17 '10k/(1+17/400)'
+x18 d18 g 0 unit w='wide+18*step' m=1
+r18 vdd d18 '10k/(1+18/400)'
+x19 d19 g 0 unit w='wide+19*step' m=2
+r19 vdd d19 '10k/(1+19/400)'
+x20 d20 g 0 unit w='wide+20*step' m=3
+r20 vdd d20 '10k/(1+20/400)'
+x21 d21 g 0 unit w='wide+21*step' m=4
+r21 vdd d21 '10k/(1+21/400)'
+x22 d22 g 0 unit w='wide+22*step' m=5
+r22 vdd d22 '10k/(1+22/400)'
+x23 d23 g 0 unit w='wide+23*step' m=6
+r23 vdd d23 '10k/(1+23/400)'
+x24 d24 g 0 unit w='wide+24*step' m=7
+r24 vdd d24 '10k/(1+24/400)'
+x25 d25 g 0 unit w='wide+25*step' m=8
+r25 vdd d25 '10k/(1+25/400)'
+x26 d26 g 0 unit w='wide+26*step' m=9
+r26 vdd d26 '10k/(1+26/400)'
+x27 d27 g 0 unit w='wide+27*step' m=1
+r27 vdd d27 '10k/(1+27/400)'
+x28 d28 g 0 unit w='wide+28*step' m=2
+r28 vdd d28 '10k/(1+28/400)'
+x29 d29 g 0 unit w='wide+29*step' m=3
+r29 vdd d29 '10k/(1+29/400)'
+x30 d30 g 0 unit w='wide+30*step' m=4
+r30 vdd d30 '10k/(1+30/400)'
+x31 d31 g 0 unit w='wide+31*step' m=5
+r31 vdd d31 '10k/(1+31/400)'
+x32 d32 g 0 unit w='wide+32*step' m=6
+r32 vdd d32 '10k/(1+32/400)'
+x33 d33 g 0 unit w='wide+33*step' m=7
+r33 vdd d33 '10k/(1+33/400)'
+x34 d34 g 0 unit w='wide+34*step' m=8
+r34 vdd d34 '10k/(1+34/400)'
+x35 d35 g 0 unit w='wide+35*step' m=9
+r35 vdd d35 '10k/(1+35/400)'
+x36 d36 g 0 unit w='wide+36*step' m=1
+r36 vdd d36 '10k/(1+36/400)'
+x37 d37 g 0 unit w='wide+37*step' m=2
+r37 vdd d37 '10k/(1+37/400)'
+x38 d38 g 0 unit w='wide+38*step' m=3
+r38 vdd d38 '10k/(1+38/400)'
+x39 d39 g 0 unit w='wide+39*step' m=4
+r39 vdd d39 '10k/(1+39/400)'
+x40 d40 g 0 unit w='wide+40*step' m=5
+r40 vdd d40 '10k/(1+40/400)'
+x41 d41 g 0 unit w='wide+41*step' m=6
+r41 vdd d41 '10k/(1+41/400)'
+x42 d42 g 0 unit w='wide+42*step' m=7
+r42 vdd d42 '10k/(1+42/400)'
+x43 d43 g 0 unit w='wide+43*step' m=8
+r43 vdd d43 '10k/(1+43/400)'
+x44 d44 g 0 unit w='wide+44*step' m=9
+r44 vdd d44 '10k/(1+44/400)'
+x45 d45 g 0 unit w='wide+45*step' m=1
+r45 vdd d45 '10k/(1+45/400)'
+x46 d46 g 0 unit w='wide+46*step' m=2
+r46 vdd d46 '10k/(1+46/400)'
+x47 d47 g 0 unit w='wide+47*step' m=3
+r47 vdd d47 '10k/(1+47/400)'
+x48 d48 g 0 unit w='wide+48*step' m=4
+r48 vdd d48 '10k/(1+48/400)'
+x49 d49 g 0 unit w='wide+49*step' m=5
+r49 vdd d49 '10k/(1+49/400)'
+x50 d50 g 0 unit w='wide+50*step' m=6
+r50 vdd d50 '10k/(1+50/400)'
+x51 d51 g 0 unit w='wide+51*step' m=7
+r51 vdd d51 '10k/(1+51/400)'
+x52 d52 g 0 unit w='wide+52*step' m=8
+r52 vdd d52 '10k/(1+52/400)'
+x53 d53 g 0 unit w='wide+53*step' m=9
+r53 vdd d53 '10k/(1+53/400)'
+x54 d54 g 0 unit w='wide+54*step' m=1
+r54 vdd d54 '10k/(1+54/400)'
+x55 d55 g 0 unit w='wide+55*step' m=2
+r55 vdd d55 '10k/(1+55/400)'
+x56 d56 g 0 unit w='wide+56*step' m=3
+r56 vdd d56 '10k/(1+56/400)'
+x57 d57 g 0 unit w='wide+57*step' m=4
+r57 vdd d57 '10k/(1+57/400)'
+x58 d58 g 0 unit w='wide+58*step' m=5
+r58 vdd d58 '10k/(1+58/400)'
+x59 d59 g 0 unit w='wide+59*step' m=6
+r59 vdd d59 '10k/(1+59/400)'
+x60 d60 g 0 unit w='wide+60*step' m=7
+r60 vdd d60 '10k/(1+60/400)'
+x61 d61 g 0 unit w='wide+61*step' m=8
+r61 vdd d61 '10k/(1+61/400)'
+x62 d62 g 0 unit w='wide+62*step' m=9
+r62 vdd d62 '10k/(1+62/400)'
+x63 d63 g 0 unit w='wide+63*step' m=1
+r63 vdd d63 '10k/(1+63/400)'
+x64 d64 g 0 unit w='wide+64*step' m=2
+r64 vdd d64 '10k/(1+64/400)'
+x65 d65 g 0 unit w='wide+65*step' m=3
+r65 vdd d65 '10k/(1+65/400)'
+x66 d66 g 0 unit w='wide+66*step' m=4
+r66 vdd d66 '10k/(1+66/400)'
+x67 d67 g 0 unit w='wide+67*step' m=5
+r67 vdd d67 '10k/(1+67/400)'
+x68 d68 g 0 unit w='wide+68*step' m=6
+r68 vdd d68 '10k/(1+68/400)'
+x69 d69 g 0 unit w='wide+69*step' m=7
+r69 vdd d69 '10k/(1+69/400)'
+x70 d70 g 0 unit w='wide+70*step' m=8
+r70 vdd d70 '10k/(1+70/400)'
+x71 d71 g 0 unit w='wide+71*step' m=9
+r71 vdd d71 '10k/(1+71/400)'
+x72 d72 g 0 unit w='wide+72*step' m=1
+r72 vdd d72 '10k/(1+72/400)'
+x73 d73 g 0 unit w='wide+73*step' m=2
+r73 vdd d73 '10k/(1+73/400)'
+x74 d74 g 0 unit w='wide+74*step' m=3
+r74 vdd d74 '10k/(1+74/400)'
+x75 d75 g 0 unit w='wide+75*step' m=4
+r75 vdd d75 '10k/(1+75/400)'
+x76 d76 g 0 unit w='wide+76*step' m=5
+r76 vdd d76 '10k/(1+76/400)'
+x77 d77 g 0 unit w='wide+77*step' m=6
+r77 vdd d77 '10k/(1+77/400)'
+x78 d78 g 0 unit w='wide+78*step' m=7
+r78 vdd d78 '10k/(1+78/400)'
+x79 d79 g 0 unit w='wide+79*step' m=8
+r79 vdd d79 '10k/(1+79/400)'
+x80 d80 g 0 unit w='wide+80*step' m=9
+r80 vdd d80 '10k/(1+80/400)'
+x81 d81 g 0 unit w='wide+81*step' m=1
+r81 vdd d81 '10k/(1+81/400)'
+x82 d82 g 0 unit w='wide+82*step' m=2
+r82 vdd d82 '10k/(1+82/400)'
+x83 d83 g 0 unit w='wide+83*step' m=3
+r83 vdd d83 '10k/(1+83/400)'
+x84 d84 g 0 unit w='wide+84*step' m=4
+r84 vdd d84 '10k/(1+84/400)'
+x85 d85 g 0 unit w='wide+85*step' m=5
+r85 vdd d85 '10k/(1+85/400)'
+x86 d86 g 0 unit w='wide+86*step' m=6
+r86 vdd d86 '10k/(1+86/400)'
+x87 d87 g 0 unit w='wide+87*step' m=7
+r87 vdd d87 '10k/(1+87/400)'
+x88 d88 g 0 unit w='wide+88*step' m=8
+r88 vdd d88 '10k/(1+88/400)'
+x89 d89 g 0 unit w='wide+89*step' m=9
+r89 vdd d89 '10k/(1+89/400)'
+x90 d90 g 0 unit w='wide+90*step' m=1
+r90 vdd d90 '10k/(1+90/400)'
+x91 d91 g 0 unit w='wide+91*step' m=2
+r91 vdd d91 '10k/(1+91/400)'
+x92 d92 g 0 unit w='wide+92*step' m=3
+r92 vdd d92 '10k/(1+92/400)'
+x93 d93 g 0 unit w='wide+93*step' m=4
+r93 vdd d93 '10k/(1+93/400)'
+x94 d94 g 0 unit w='wide+94*step' m=5
+r94 vdd d94 '10k/(1+94/400)'
+x95 d95 g 0 unit w='wide+95*step' m=6
+r95 vdd d95 '10k/(1+95/400)'
+x96 d96 g 0 unit w='wide+96*step' m=7
+r96 vdd d96 '10k/(1+96/400)'
+x97 d97 g 0 unit w='wide+97*step' m=8
+r97 vdd d97 '10k/(1+97/400)'
+x98 d98 g 0 unit w='wide+98*step' m=9
+r98 vdd d98 '10k/(1+98/400)'
+x99 d99 g 0 unit w='wide+99*step' m=1
+r99 vdd d99 '10k/(1+99/400)'
+x100 d100 g 0 unit w='wide+100*step' m=2
+r100 vdd d100 '10k/(1+100/400)'
+x101 d101 g 0 unit w='wide+101*step' m=3
+r101 vdd d101 '10k/(1+101/400)'
+x102 d102 g 0 unit w='wide+102*step' m=4
+r102 vdd d102 '10k/(1+102/400)'
+x103 d103 g 0 unit w='wide+103*step' m=5
+r103 vdd d103 '10k/(1+103/400)'
+x104 d104 g 0 unit w='wide+104*step' m=6
+r104 vdd d104 '10k/(1+104/400)'
+x105 d105 g 0 unit w='wide+105*step' m=7
+r105 vdd d105 '10k/(1+105/400)'
+x106 d106 g 0 unit w='wide+106*step' m=8
+r106 vdd d106 '10k/(1+106/400)'
+x107 d107 g 0 unit w='wide+107*step' m=9
+r107 vdd d107 '10k/(1+107/400)'
+x108 d108 g 0 unit w='wide+108*step' m=1
+r108 vdd d108 '10k/(1+108/400)'
+x109 d109 g 0 unit w='wide+109*step' m=2
+r109 vdd d109 '10k/(1+109/400)'
+x110 d110 g 0 unit w='wide+110*step' m=3
+r110 vdd d110 '10k/(1+110/400)'
+x111 d111 g 0 unit w='wide+111*step' m=4
+r111 vdd d111 '10k/(1+111/400)'
+x112 d112 g 0 unit w='wide+112*step' m=5
+r112 vdd d112 '10k/(1+112/400)'
+x113 d113 g 0 unit w='wide+113*step' m=6
+r113 vdd d113 '10k/(1+113/400)'
+x114 d114 g 0 unit w='wide+114*step' m=7
+r114 vdd d114 '10k/(1+114/400)'
+x115 d115 g 0 unit w='wide+115*step' m=8
+r115 vdd d115 '10k/(1+115/400)'
+x116 d116 g 0 unit w='wide+116*step' m=9
+r116 vdd d116 '10k/(1+116/400)'
+x117 d117 g 0 unit w='wide+117*step' m=1
+r117 vdd d117 '10k/(1+117/400)'
+x118 d118 g 0 unit w='wide+118*step' m=2
+r118 vdd d118 '10k/(1+118/400)'
+x119 d119 g 0 unit w='wide+119*step' m=3
+r119 vdd d119 '10k/(1+119/400)'
+x120 d120 g 0 unit w='wide+120*step' m=4
+r120 vdd d120 '10k/(1+120/400)'
+x121 d121 g 0 unit w='wide+121*step' m=5
+r121 vdd d121 '10k/(1+121/400)'
+x122 d122 g 0 unit w='wide+122*step' m=6
+r122 vdd d122 '10k/(1+122/400)'
+x123 d123 g 0 unit w='wide+123*step' m=7
+r123 vdd d123 '10k/(1+123/400)'
+x124 d124 g 0 unit w='wide+124*step' m=8
+r124 vdd d124 '10k/(1+124/400)'
+x125 d125 g 0 unit w='wide+125*step' m=9
+r125 vdd d125 '10k/(1+125/400)'
+x126 d126 g 0 unit w='wide+126*step' m=1
+r126 vdd d126 '10k/(1+126/400)'
+x127 d127 g 0 unit w='wide+127*step' m=2
+r127 vdd d127 '10k/(1+127/400)'
+x128 d128 g 0 unit w='wide+128*step' m=3
+r128 vdd d128 '10k/(1+128/400)'
+x129 d129 g 0 unit w='wide+129*step' m=4
+r129 vdd d129 '10k/(1+129/400)'
+x130 d130 g 0 unit w='wide+130*step' m=5
+r130 vdd d130 '10k/(1+130/400)'
+x131 d131 g 0 unit w='wide+131*step' m=6
+r131 vdd d131 '10k/(1+131/400)'
+x132 d132 g 0 unit w='wide+132*step' m=7
+r132 vdd d132 '10k/(1+132/400)'
+x133 d133 g 0 unit w='wide+133*step' m=8
+r133 vdd d133 '10k/(1+133/400)'
+x134 d134 g 0 unit w='wide+134*step' m=9
+r134 vdd d134 '10k/(1+134/400)'
+x135 d135 g 0 unit w='wide+135*step' m=1
+r135 vdd d135 '10k/(1+135/400)'
+x136 d136 g 0 unit w='wide+136*step' m=2
+r136 vdd d136 '10k/(1+136/400)'
+x137 d137 g 0 unit w='wide+137*step' m=3
+r137 vdd d137 '10k/(1+137/400)'
+x138 d138 g 0 unit w='wide+138*step' m=4
+r138 vdd d138 '10k/(1+138/400)'
+x139 d139 g 0 unit w='wide+139*step' m=5
+r139 vdd d139 '10k/(1+139/400)'
+x140 d140 g 0 unit w='wide+140*step' m=6
+r140 vdd d140 '10k/(1+140/400)'
+x141 d141 g 0 unit w='wide+141*step' m=7
+r141 vdd d141 '10k/(1+141/400)'
+x142 d142 g 0 unit w='wide+142*step' m=8
+r142 vdd d142 '10k/(1+142/400)'
+x143 d143 g 0 unit w='wide+143*step' m=9
+r143 vdd d143 '10k/(1+143/400)'
+x144 d144 g 0 unit w='wide+144*step' m=1
+r144 vdd d144 '10k/(1+144/400)'
+x145 d145 g 0 unit w='wide+145*step' m=2
+r145 vdd d145 '10k/(1+145/400)'
+x146 d146 g 0 unit w='wide+146*step' m=3
+r146 vdd d146 '10k/(1+146/400)'
+x147 d147 g 0 unit w='wide+147*step' m=4
+r147 vdd d147 '10k/(1+147/400)'
+x148 d148 g 0 unit w='wide+148*step' m=5
+r148 vdd d148 '10k/(1+148/400)'
+x149 d149 g 0 unit w='wide+149*step' m=6
+r149 vdd d149 '10k/(1+149/400)'
+x150 d150 g 0 unit w='wide+150*step' m=7
+r150 vdd d150 '10k/(1+150/400)'
+x151 d151 g 0 unit w='wide+151*step' m=8
+r151 vdd d151 '10k/(1+151/400)'
+x152 d152 g 0 unit w='wide+152*step' m=9
+r152 vdd d152 '10k/(1+152/400)'
+x153 d153 g 0 unit w='wide+153*step' m=1
+r153 vdd d153 '10k/(1+153/400)'
+x154 d154 g 0 unit w='wide+154*step' m=2
+r154 vdd d154 '10k/(1+154/400)'
+x155 d155 g 0 unit w='wide+155*step' m=3
+r155 vdd d155 '10k/(1+155/400)'
+x156 d156 g 0 unit w='wide+156*step' m=4
+r156 vdd d156 '10k/(1+156/400)'
+x157 d157 g 0 unit w='wide+157*step' m=5
+r157 vdd d157 '10k/(1+157/400)'
+x158 d158 g 0 unit w='wide+158*step' m=6
+r158 vdd d158 '10k/(1+158/400)'
+x159 d159 g 0 unit w='wide+159*step' m=7
+r159 vdd d159 '10k/(1+159/400)'
+x160 d160 g 0 unit w='wide+160*step' m=8
+r160 vdd d160 '10k/(1+160/400)'
+x161 d161 g 0 unit w='wide+161*step' m=9
+r161 vdd d161 '10k/(1+161/400)'
+x162 d162 g 0 unit w='wide+162*step' m=1
+r162 vdd d162 '10k/(1+162/400)'
+x163 d163 g 0 unit w='wide+163*step' m=2
+r163 vdd d163 '10k/(1+163/400)'
+x164 d164 g 0 unit w='wide+164*step' m=3
+r164 vdd d164 '10k/(1+164/400)'
+x165 d165 g 0 unit w='wide+165*step' m=4
+r165 vdd d165 '10k/(1+165/400)'
+x166 d166 g 0 unit w='wide+166*step' m=5
+r166 vdd d166 '10k/(1+166/400)'
+x167 d167 g 0 unit w='wide+167*step' m=6
+r167 vdd d167 '10k/(1+167/400)'
+x168 d168 g 0 unit w='wide+168*step' m=7
+r168 vdd d168 '10k/(1+168/400)'
+x169 d169 g 0 unit w='wide+169*step' m=8
+r169 vdd d169 '10k/(1+169/400)'
+x170 d170 g 0 unit w='wide+170*step' m=9
+r170 vdd d170 '10k/(1+170/400)'
+x171 d171 g 0 unit w='wide+171*step' m=1
+r171 vdd d171 '10k/(1+171/400)'
+x172 d172 g 0 unit w='wide+172*step' m=2
+r172 vdd d172 '10k/(1+172/400)'
+x173 d173 g 0 unit w='wide+173*step' m=3
+r173 vdd d173 '10k/(1+173/400)'
+x174 d174 g 0 unit w='wide+174*step' m=4
+r174 vdd d174 '10k/(1+174/400)'
+x175 d175 g 0 unit w='wide+175*step' m=5
+r175 vdd d175 '10k/(1+175/400)'
+x176 d176 g 0 unit w='wide+176*step' m=6
+r176 vdd d176 '10k/(1+176/400)'
+x177 d177 g 0 unit w='wide+177*step' m=7
+r177 vdd d177 '10k/(1+177/400)'
+x178 d178 g 0 unit w='wide+178*step' m=8
+r178 vdd d178 '10k/(1+178/400)'
+x179 d179 g 0 unit w='wide+179*step' m=9
+r179 vdd d179 '10k/(1+179/400)'
+x180 d180 g 0 unit w='wide+180*step' m=1
+r180 vdd d180 '10k/(1+180/400)'
+x181 d181 g 0 unit w='wide+181*step' m=2
+r181 vdd d181 '10k/(1+181/400)'
+x182 d182 g 0 unit w='wide+182*step' m=3
+r182 vdd d182 '10k/(1+182/400)'
+x183 d183 g 0 unit w='wide+183*step' m=4
+r183 vdd d183 '10k/(1+183/400)'
+x184 d184 g 0 unit w='wide+184*step' m=5
+r184 vdd d184 '10k/(1+184/400)'
+x185 d185 g 0 unit w='wide+185*step' m=6
+r185 vdd d185 '10k/(1+185/400)'
+x186 d186 g 0 unit w='wide+186*step' m=7
+r186 vdd d186 '10k/(1+186/400)'
+x187 d187 g 0 unit w='wide+187*step' m=8
+r187 vdd d187 '10k/(1+187/400)'
+x188 d188 g 0 unit w='wide+188*step' m=9
+r188 vdd d188 '10k/(1+188/400)'
+x189 d189 g 0 unit w='wide+189*step' m=1
+r189 vdd d189 '10k/(1+189/400)'
+x190 d190 g 0 unit w='wide+190*step' m=2
+r190 vdd d190 '10k/(1+190/400)'
+x191 d191 g 0 unit w='wide+191*step' m=3
+r191 vdd d191 '10k/(1+191/400)'
+x192 d192 g 0 unit w='wide+192*step' m=4
+r192 vdd d192 '10k/(1+192/400)'
+x193 d193 g 0 unit w='wide+193*step' m=5
+r193 vdd d193 '10k/(1+193/400)'
+x194 d194 g 0 unit w='wide+194*step' m=6
+r194 vdd d194 '10k/(1+194/400)'
+x195 d195 g 0 unit w='wide+195*step' m=7
+r195 vdd d195 '10k/(1+195/400)'
+x196 d196 g 0 unit w='wide+196*step' m=8
+r196 vdd d196 '10k/(1+196/400)'
+x197 d197 g 0 unit w='wide+197*step' m=9
+r197 vdd d197 '10k/(1+197/400)'
+x198 d198 g 0 unit w='wide+198*step' m=1
+r198 vdd d198 '10k/(1+198/400)'
+x199 d199 g 0 unit w='wide+199*step' m=2
+r199 vdd d199 '10k/(1+199/400)'
+x200 d200 g 0 unit w='wide+200*step' m=3
+r200 vdd d200 '10k/(1+200/400)'
+x201 d201 g 0 unit w='wide+201*step' m=4
+r201 vdd d201 '10k/(1+201/400)'
+x202 d202 g 0 unit w='wide+202*step' m=5
+r202 vdd d202 '10k/(1+202/400)'
+x203 d203 g 0 unit w='wide+203*step' m=6
+r203 vdd d203 '10k/(1+203/400)'
+x204 d204 g 0 unit w='wide+204*step' m=7
+r204 vdd d204 '10k/(1+204/400)'
+x205 d205 g 0 unit w='wide+205*step' m=8
+r205 vdd d205 '10k/(1+205/400)'
+x206 d206 g 0 unit w='wide+206*step' m=9
+r206 vdd d206 '10k/(1+206/400)'
+x207 d207 g 0 unit w='wide+207*step' m=1
+r207 vdd d207 '10k/(1+207/400)'
+x208 d208 g 0 unit w='wide+208*step' m=2
+r208 vdd d208 '10k/(1+208/400)'
+x209 d209 g 0 unit w='wide+209*step' m=3
+r209 vdd d209 '10k/(1+209/400)'
+x210 d210 g 0 unit w='wide+210*step' m=4
+r210 vdd d210 '10k/(1+210/400)'
+x211 d211 g 0 unit w='wide+211*step' m=5
+r211 vdd d211 '10k/(1+211/400)'
+x212 d212 g 0 unit w='wide+212*step' m=6
+r212 vdd d212 '10k/(1+212/400)'
+x213 d213 g 0 unit w='wide+213*step' m=7
+r213 vdd d213 '10k/(1+213/400)'
+x214 d214 g 0 unit w='wide+214*step' m=8
+r214 vdd d214 '10k/(1+214/400)'
+x215 d215 g 0 unit w='wide+215*step' m=9
+r215 vdd d215 '10k/(1+215/400)'
+x216 d216 g 0 unit w='wide+216*step' m=1
+r216 vdd d216 '10k/(1+216/400)'
+x217 d217 g 0 unit w='wide+217*step' m=2
+r217 vdd d217 '10k/(1+217/400)'
+x218 d218 g 0 unit w='wide+218*step' m=3
+r218 vdd d218 '10k/(1+218/400)'
+x219 d219 g 0 unit w='wide+219*step' m=4
+r219 vdd d219 '10k/(1+219/400)'
+x220 d220 g 0 unit w='wide+220*step' m=5
+r220 vdd d220 '10k/(1+220/400)'
+x221 d221 g 0 unit w='wide+221*step' m=6
+r221 vdd d221 '10k/(1+221/400)'
+x222 d222 g 0 unit w='wide+222*step' m=7
+r222 vdd d222 '10k/(1+222/400)'
+x223 d223 g 0 unit w='wide+223*step' m=8
+r223 vdd d223 '10k/(1+223/400)'
+x224 d224 g 0 unit w='wide+224*step' m=9
+r224 vdd d224 '10k/(1+224/400)'
+x225 d225 g 0 unit w='wide+225*step' m=1
+r225 vdd d225 '10k/(1+225/400)'
+x226 d226 g 0 unit w='wide+226*step' m=2
+r226 vdd d226 '10k/(1+226/400)'
+x227 d227 g 0 unit w='wide+227*step' m=3
+r227 vdd d227 '10k/(1+227/400)'
+x228 d228 g 0 unit w='wide+228*step' m=4
+r228 vdd d228 '10k/(1+228/400)'
+x229 d229 g 0 unit w='wide+229*step' m=5
+r229 vdd d229 '10k/(1+229/400)'
+x230 d230 g 0 unit w='wide+230*step' m=6
+r230 vdd d230 '10k/(1+230/400)'
+x231 d231 g 0 unit w='wide+231*step' m=7
+r231 vdd d231 '10k/(1+231/400)'
+x232 d232 g 0 unit w='wide+232*step' m=8
+r232 vdd d232 '10k/(1+232/400)'
+x233 d233 g 0 unit w='wide+233*step' m=9
+r233 vdd d233 '10k/(1+233/400)'
+x234 d234 g 0 unit w='wide+234*step' m=1
+r234 vdd d234 '10k/(1+234/400)'
+x235 d235 g 0 unit w='wide+235*step' m=2
+r235 vdd d235 '10k/(1+235/400)'
+x236 d236 g 0 unit w='wide+236*step' m=3
+r236 vdd d236 '10k/(1+236/400)'
+x237 d237 g 0 unit w='wide+237*step' m=4
+r237 vdd d237 '10k/(1+237/400)'
+x238 d238 g 0 unit w='wide+238*step' m=5
+r238 vdd d238 '10k/(1+238/400)'
+x239 d239 g 0 unit w='wide+239*step' m=6
+r239 vdd d239 '10k/(1+239/400)'
+x240 d240 g 0 unit w='wide+240*step' m=7
+r240 vdd d240 '10k/(1+240/400)'
+x241 d241 g 0 unit w='wide+241*step' m=8
+r241 vdd d241 '10k/(1+241/400)'
+x242 d242 g 0 unit w='wide+242*step' m=9
+r242 vdd d242 '10k/(1+242/400)'
+x243 d243 g 0 unit w='wide+243*step' m=1
+r243 vdd d243 '10k/(1+243/400)'
+x244 d244 g 0 unit w='wide+244*step' m=2
+r244 vdd d244 '10k/(1+244/400)'
+x245 d245 g 0 unit w='wide+245*step' m=3
+r245 vdd d245 '10k/(1+245/400)'
+x246 d246 g 0 unit w='wide+246*step' m=4
+r246 vdd d246 '10k/(1+246/400)'
+x247 d247 g 0 unit w='wide+247*step' m=5
+r247 vdd d247 '10k/(1+247/400)'
+x248 d248 g 0 unit w='wide+248*step' m=6
+r248 vdd d248 '10k/(1+248/400)'
+x249 d249 g 0 unit w='wide+249*step' m=7
+r249 vdd d249 '10k/(1+249/400)'
+x250 d250 g 0 unit w='wide+250*step' m=8
+r250 vdd d250 '10k/(1+250/400)'
+x251 d251 g 0 unit w='wide+251*step' m=9
+r251 vdd d251 '10k/(1+251/400)'
+x252 d252 g 0 unit w='wide+252*step' m=1
+r252 vdd d252 '10k/(1+252/400)'
+x253 d253 g 0 unit w='wide+253*step' m=2
+r253 vdd d253 '10k/(1+253/400)'
+x254 d254 g 0 unit w='wide+254*step' m=3
+r254 vdd d254 '10k/(1+254/400)'
+x255 d255 g 0 unit w='wide+255*step' m=4
+r255 vdd d255 '10k/(1+255/400)'
+x256 d256 g 0 unit w='wide+256*step' m=5
+r256 vdd d256 '10k/(1+256/400)'
+x257 d257 g 0 unit w='wide+257*step' m=6
+r257 vdd d257 '10k/(1+257/400)'
+x258 d258 g 0 unit w='wide+258*step' m=7
+r258 vdd d258 '10k/(1+258/400)'
+x259 d259 g 0 unit w='wide+259*step' m=8
+r259 vdd d259 '10k/(1+259/400)'
+x260 d260 g 0 unit w='wide+260*step' m=9
+r260 vdd d260 '10k/(1+260/400)'
+x261 d261 g 0 unit w='wide+261*step' m=1
+r261 vdd d261 '10k/(1+261/400)'
+x262 d262 g 0 unit w='wide+262*step' m=2
+r262 vdd d262 '10k/(1+262/400)'
+x263 d263 g 0 unit w='wide+263*step' m=3
+r263 vdd d263 '10k/(1+263/400)'
+x264 d264 g 0 unit w='wide+264*step' m=4
+r264 vdd d264 '10k/(1+264/400)'
+x265 d265 g 0 unit w='wide+265*step' m=5
+r265 vdd d265 '10k/(1+265/400)'
+x266 d266 g 0 unit w='wide+266*step' m=6
+r266 vdd d266 '10k/(1+266/400)'
+x267 d267 g 0 unit w='wide+267*step' m=7
+r267 vdd d267 '10k/(1+267/400)'
+x268 d268 g 0 unit w='wide+268*step' m=8
+r268 vdd d268 '10k/(1+268/400)'
+x269 d269 g 0 unit w='wide+269*step' m=9
+r269 vdd d269 '10k/(1+269/400)'
+x270 d270 g 0 unit w='wide+270*step' m=1
+r270 vdd d270 '10k/(1+270/400)'
+x271 d271 g 0 unit w='wide+271*step' m=2
+r271 vdd d271 '10k/(1+271/400)'
+x272 d272 g 0 unit w='wide+272*step' m=3
+r272 vdd d272 '10k/(1+272/400)'
+x273 d273 g 0 unit w='wide+273*step' m=4
+r273 vdd d273 '10k/(1+273/400)'
+x274 d274 g 0 unit w='wide+274*step' m=5
+r274 vdd d274 '10k/(1+274/400)'
+x275 d275 g 0 unit w='wide+275*step' m=6
+r275 vdd d275 '10k/(1+275/400)'
+x276 d276 g 0 unit w='wide+276*step' m=7
+r276 vdd d276 '10k/(1+276/400)'
+x277 d277 g 0 unit w='wide+277*step' m=8
+r277 vdd d277 '10k/(1+277/400)'
+x278 d278 g 0 unit w='wide+278*step' m=9
+r278 vdd d278 '10k/(1+278/400)'
+x279 d279 g 0 unit w='wide+279*step' m=1
+r279 vdd d279 '10k/(1+279/400)'
+x280 d280 g 0 unit w='wide+280*step' m=2
+r280 vdd d280 '10k/(1+280/400)'
+x281 d281 g 0 unit w='wide+281*step' m=3
+r281 vdd d281 '10k/(1+281/400)'
+x282 d282 g 0 unit w='wide+282*step' m=4
+r282 vdd d282 '10k/(1+282/400)'
+x283 d283 g 0 unit w='wide+283*step' m=5
+r283 vdd d283 '10k/(1+283/400)'
+x284 d284 g 0 unit w='wide+284*step' m=6
+r284 vdd d284 '10k/(1+284/400)'
+x285 d285 g 0 unit w='wide+285*step' m=7
+r285 vdd d285 '10k/(1+285/400)'
+x286 d286 g 0 unit w='wide+286*step' m=8
+r286 vdd d286 '10k/(1+286/400)'
+x287 d287 g 0 unit w='wide+287*step' m=9
+r287 vdd d287 '10k/(1+287/400)'
+x288 d288 g 0 unit w='wide+288*step' m=1
+r288 vdd d288 '10k/(1+288/400)'
+x289 d289 g 0 unit w='wide+289*step' m=2
+r289 vdd d289 '10k/(1+289/400)'
+x290 d290 g 0 unit w='wide+290*step' m=3
+r290 vdd d290 '10k/(1+290/400)'
+x291 d291 g 0 unit w='wide+291*step' m=4
+r291 vdd d291 '10k/(1+291/400)'
+x292 d292 g 0 unit w='wide+292*step' m=5
+r292 vdd d292 '10k/(1+292/400)'
+x293 d293 g 0 unit w='wide+293*step' m=6
+r293 vdd d293 '10k/(1+293/400)'
+x294 d294 g 0 unit w='wide+294*step' m=7
+r294 vdd d294 '10k/(1+294/400)'
+x295 d295 g 0 unit w='wide+295*step' m=8
+r295 vdd d295 '10k/(1+295/400)'
+x296 d296 g 0 unit w='wide+296*step' m=9
+r296 vdd d296 '10k/(1+296/400)'
+x297 d297 g 0 unit w='wide+297*step' m=1
+r297 vdd d297 '10k/(1+297/400)'
+x298 d298 g 0 unit w='wide+298*step' m=2
+r298 vdd d298 '10k/(1+298/400)'
+x299 d299 g 0 unit w='wide+299*step' m=3
+r299 vdd d299 '10k/(1+299/400)'
+x300 d300 g 0 unit w='wide+300*step' m=4
+r300 vdd d300 '10k/(1+300/400)'
+x301 d301 g 0 unit w='wide+301*step' m=5
+r301 vdd d301 '10k/(1+301/400)'
+x302 d302 g 0 unit w='wide+302*step' m=6
+r302 vdd d302 '10k/(1+302/400)'
+x303 d303 g 0 unit w='wide+303*step' m=7
+r303 vdd d303 '10k/(1+303/400)'
+x304 d304 g 0 unit w='wide+304*step' m=8
+r304 vdd d304 '10k/(1+304/400)'
+x305 d305 g 0 unit w='wide+305*step' m=9
+r305 vdd d305 '10k/(1+305/400)'
+x306 d306 g 0 unit w='wide+306*step' m=1
+r306 vdd d306 '10k/(1+306/400)'
+x307 d307 g 0 unit w='wide+307*step' m=2
+r307 vdd d307 '10k/(1+307/400)'
+x308 d308 g 0 unit w='wide+308*step' m=3
+r308 vdd d308 '10k/(1+308/400)'
+x309 d309 g 0 unit w='wide+309*step' m=4
+r309 vdd d309 '10k/(1+309/400)'
+x310 d310 g 0 unit w='wide+310*step' m=5
+r310 vdd d310 '10k/(1+310/400)'
+x311 d311 g 0 unit w='wide+311*step' m=6
+r311 vdd d311 '10k/(1+311/400)'
+x312 d312 g 0 unit w='wide+312*step' m=7
+r312 vdd d312 '10k/(1+312/400)'
+x313 d313 g 0 unit w='wide+313*step' m=8
+r313 vdd d313 '10k/(1+313/400)'
+x314 d314 g 0 unit w='wide+314*step' m=9
+r314 vdd d314 '10k/(1+314/400)'
+x315 d315 g 0 unit w='wide+315*step' m=1
+r315 vdd d315 '10k/(1+315/400)'
+x316 d316 g 0 unit w='wide+316*step' m=2
+r316 vdd d316 '10k/(1+316/400)'
+x317 d317 g 0 unit w='wide+317*step' m=3
+r317 vdd d317 '10k/(1+317/400)'
+x318 d318 g 0 unit w='wide+318*step' m=4
+r318 vdd d318 '10k/(1+318/400)'
+x319 d319 g 0 unit w='wide+319*step' m=5
+r319 vdd d319 '10k/(1+319/400)'
+x320 d320 g 0 unit w='wide+320*step' m=6
+r320 vdd d320 '10k/(1+320/400)'
+x321 d321 g 0 unit w='wide+321*step' m=7
+r321 vdd d321 '10k/(1+321/400)'
+x322 d322 g 0 unit w='wide+322*step' m=8
+r322 vdd d322 '10k/(1+322/400)'
+x323 d323 g 0 unit w='wide+323*step' m=9
+r323 vdd d323 '10k/(1+323/400)'
+x324 d324 g 0 unit w='wide+324*step' m=1
+r324 vdd d324 '10k/(1+324/400)'
+x325 d325 g 0 unit w='wide+325*step' m=2
+r325 vdd d325 '10k/(1+325/400)'
+x326 d326 g 0 unit w='wide+326*step' m=3
+r326 vdd d326 '10k/(1+326/400)'
+x327 d327 g 0 unit w='wide+327*step' m=4
+r327 vdd d327 '10k/(1+327/400)'
+x328 d328 g 0 unit w='wide+328*step' m=5
+r328 vdd d328 '10k/(1+328/400)'
+x329 d329 g 0 unit w='wide+329*step' m=6
+r329 vdd d329 '10k/(1+329/400)'
+x330 d330 g 0 unit w='wide+330*step' m=7
+r330 vdd d330 '10k/(1+330/400)'
+x331 d331 g 0 unit w='wide+331*step' m=8
+r331 vdd d331 '10k/(1+331/400)'
+x332 d332 g 0 unit w='wide+332*step' m=9
+r332 vdd d332 '10k/(1+332/400)'
+x333 d333 g 0 unit w='wide+333*step' m=1
+r333 vdd d333 '10k/(1+333/400)'
+x334 d334 g 0 unit w='wide+334*step' m=2
+r334 vdd d334 '10k/(1+334/400)'
+x335 d335 g 0 unit w='wide+335*step' m=3
+r335 vdd d335 '10k/(1+335/400)'
+x336 d336 g 0 unit w='wide+336*step' m=4
+r336 vdd d336 '10k/(1+336/400)'
+x337 d337 g 0 unit w='wide+337*step' m=5
+r337 vdd d337 '10k/(1+337/400)'
+x338 d338 g 0 unit w='wide+338*step' m=6
+r338 vdd d338 '10k/(1+338/400)'
+x339 d339 g 0 unit w='wide+339*step' m=7
+r339 vdd d339 '10k/(1+339/400)'
+x340 d340 g 0 unit w='wide+340*step' m=8
+r340 vdd d340 '10k/(1+340/400)'
+x341 d341 g 0 unit w='wide+341*step' m=9
+r341 vdd d341 '10k/(1+341/400)'
+x342 d342 g 0 unit w='wide+342*step' m=1
+r342 vdd d342 '10k/(1+342/400)'
+x343 d343 g 0 unit w='wide+343*step' m=2
+r343 vdd d343 '10k/(1+343/400)'
+x344 d344 g 0 unit w='wide+344*step' m=3
+r344 vdd d344 '10k/(1+344/400)'
+x345 d345 g 0 unit w='wide+345*step' m=4
+r345 vdd d345 '10k/(1+345/400)'
+x346 d346 g 0 unit w='wide+346*step' m=5
+r346 vdd d346 '10k/(1+346/400)'
+x347 d347 g 0 unit w='wide+347*step' m=6
+r347 vdd d347 '10k/(1+347/400)'
+x348 d348 g 0 unit w='wide+348*step' m=7
+r348 vdd d348 '10k/(1+348/400)'
+x349 d349 g 0 unit w='wide+349*step' m=8
+r349 vdd d349 '10k/(1+349/400)'
+x350 d350 g 0 unit w='wide+350*step' m=9
+r350 vdd d350 '10k/(1+350/400)'
+x351 d351 g 0 unit w='wide+351*step' m=1
+r351 vdd d351 '10k/(1+351/400)'
+x352 d352 g 0 unit w='wide+352*step' m=2
+r352 vdd d352 '10k/(1+352/400)'
+x353 d353 g 0 unit w='wide+353*step' m=3
+r353 vdd d353 '10k/(1+353/400)'
+x354 d354 g 0 unit w='wide+354*step' m=4
+r354 vdd d354 '10k/(1+354/400)'
+x355 d355 g 0 unit w='wide+355*step' m=5
+r355 vdd d355 '10k/(1+355/400)'
+x356 d356 g 0 unit w='wide+356*step' m=6
+r356 vdd d356 '10k/(1+356/400)'
+x357 d357 g 0 unit w='wide+357*step' m=7
+r357 vdd d357 '10k/(1+357/400)'
+x358 d358 g 0 unit w='wide+358*step' m=8
+r358 vdd d358 '10k/(1+358/400)'
+x359 d359 g 0 unit w='wide+359*step' m=9
+r359 vdd d359 '10k/(1+359/400)'
+x360 d360 g 0 unit w='wide+360*step' m=1
+r360 vdd d360 '10k/(1+360/400)'
+x361 d361 g 0 unit w='wide+361*step' m=2
+r361 vdd d361 '10k/(1+361/400)'
+x362 d362 g 0 unit w='wide+362*step' m=3
+r362 vdd d362 '10k/(1+362/400)'
+x363 d363 g 0 unit w='wide+363*step' m=4
+r363 vdd d363 '10k/(1+363/400)'
+x364 d364 g 0 unit w='wide+364*step' m=5
+r364 vdd d364 '10k/(1+364/400)'
+x365 d365 g 0 unit w='wide+365*step' m=6
+r365 vdd d365 '10k/(1+365/400)'
+x366 d366 g 0 unit w='wide+366*step' m=7
+r366 vdd d366 '10k/(1+366/400)'
+x367 d367 g 0 unit w='wide+367*step' m=8
+r367 vdd d367 '10k/(1+367/400)'
+x368 d368 g 0 unit w='wide+368*step' m=9
+r368 vdd d368 '10k/(1+368/400)'
+x369 d369 g 0 unit w='wide+369*step' m=1
+r369 vdd d369 '10k/(1+369/400)'
+x370 d370 g 0 unit w='wide+370*step' m=2
+r370 vdd d370 '10k/(1+370/400)'
+x371 d371 g 0 unit w='wide+371*step' m=3
+r371 vdd d371 '10k/(1+371/400)'
+x372 d372 g 0 unit w='wide+372*step' m=4
+r372 vdd d372 '10k/(1+372/400)'
+x373 d373 g 0 unit w='wide+373*step' m=5
+r373 vdd d373 '10k/(1+373/400)'
+x374 d374 g 0 unit w='wide+374*step' m=6
+r374 vdd d374 '10k/(1+374/400)'
+x375 d375 g 0 unit w='wide+375*step' m=7
+r375 vdd d375 '10k/(1+375/400)'
+x376 d376 g 0 unit w='wide+376*step' m=8
+r376 vdd d376 '10k/(1+376/400)'
+x377 d377 g 0 unit w='wide+377*step' m=9
+r377 vdd d377 '10k/(1+377/400)'
+x378 d378 g 0 unit w='wide+378*step' m=1
+r378 vdd d378 '10k/(1+378/400)'
+x379 d379 g 0 unit w='wide+379*step' m=2
+r379 vdd d379 '10k/(1+379/400)'
+x380 d380 g 0 unit w='wide+380*step' m=3
+r380 vdd d380 '10k/(1+380/400)'
+x381 d381 g 0 unit w='wide+381*step' m=4
+r381 vdd d381 '10k/(1+381/400)'
+x382 d382 g 0 unit w='wide+382*step' m=5
+r382 vdd d382 '10k/(1+382/400)'
+x383 d383 g 0 unit w='wide+383*step' m=6
+r383 vdd d383 '10k/(1+383/400)'
+x384 d384 g 0 unit w='wide+384*step' m=7
+r384 vdd d384 '10k/(1+384/400)'
+x385 d385 g 0 unit w='wide+385*step' m=8
+r385 vdd d385 '10k/(1+385/400)'
+x386 d386 g 0 unit w='wide+386*step' m=9
+r386 vdd d386 '10k/(1+386/400)'
+x387 d387 g 0 unit w='wide+387*step' m=1
+r387 vdd d387 '10k/(1+387/400)'
+x388 d388 g 0 unit w='wide+388*step' m=2
+r388 vdd d388 '10k/(1+388/400)'
+x389 d389 g 0 unit w='wide+389*step' m=3
+r389 vdd d389 '10k/(1+389/400)'
+x390 d390 g 0 unit w='wide+390*step' m=4
+r390 vdd d390 '10k/(1+390/400)'
+x391 d391 g 0 unit w='wide+391*step' m=5
+r391 vdd d391 '10k/(1+391/400)'
+x392 d392 g 0 unit w='wide+392*step' m=6
+r392 vdd d392 '10k/(1+392/400)'
+x393 d393 g 0 unit w='wide+393*step' m=7
+r393 vdd d393 '10k/(1+393/400)'
+x394 d394 g 0 unit w='wide+394*step' m=8
+r394 vdd d394 '10k/(1+394/400)'
+x395 d395 g 0 unit w='wide+395*step' m=9
+r395 vdd d395 '10k/(1+395/400)'
+x396 d396 g 0 unit w='wide+396*step' m=1
+r396 vdd d396 '10k/(1+396/400)'
+x397 d397 g 0 unit w='wide+397*step' m=2
+r397 vdd d397 '10k/(1+397/400)'
+x398 d398 g 0 unit w='wide+398*step' m=3
+r398 vdd d398 '10k/(1+398/400)'
+x399 d399 g 0 unit w='wide+399*step' m=4
+r399 vdd d399 '10k/(1+399/400)'
+x400 d400 g 0 unit w='wide+400*step' m=5
+r400 vdd d400 '10k/(1+400/400)'
+.dc vg 0 1.8 0.02
+.print dc v(d1) v(d400) i(vdd)
+.end

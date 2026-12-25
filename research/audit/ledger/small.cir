@@ -13,6 +13,7 @@ c2 out 0 1p
 .ac dec 20 1k 10g
 .tran 5n 20u
 .meas tran most max v(out)
-.meas tran late when v(out)=0.9 cross=2
+.meas tran least min v(out)
+.meas tran mean avg v(out) from=5u to=20u
 .print tran v(out) v(g)
 .end
