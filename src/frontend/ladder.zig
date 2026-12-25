@@ -86,7 +86,7 @@ fn at(elaborator: *Elaborator, place: Place, parallel: f64) Error!Ladder {
     const saturation = model.worth("isperl") orelse return ladder;
     const kind = models.kindOf("diode") orelse return elaborator.refuse(.unsupported, named, "this build has no model 'diode' (zig build -Dmodels=... names those it has)", .{});
     const diode = try elaborator.cards.own(kind, 'd', try elaborator.arena.dupe(device.Parameter, &.{
-        .{ .name = "is", .value = length * saturation * part },
+        .{ .name = "is", .value = @max(length * saturation * part, models.saturation_least) },
         .{ .name = "rs", .value = length * steps * (model.worth("rsperl") orelse 0) },
         .{ .name = "cjo", .value = farads * part },
     }), place);

@@ -8,6 +8,7 @@
 //!
 //! Contents:
 //! - `pub const Type = struct`: what a `.model`'s type says.
+//! - `pub const saturation_least`: the least saturation current of a diode.
 //! - `pub const unread`: what ngspice's models do not read of a card, by model.
 //! - `pub const since_3_2`: what ngspice's BSIM3 of 3.1 leaves out of a card.
 //! - `pub const noisy`: what acts only where the deck asks for a noise, by model.
@@ -23,6 +24,9 @@
 
 const std = @import("std");
 const device = @import("device");
+
+/// The least saturation current of a diode's card: ngspice raises any other to it.
+pub const saturation_least = 1e-28;
 
 /// What a `.model`'s type says: the letter its elements open with, the sign
 /// of its carriers, and the model itself where the type names one.
@@ -172,7 +176,7 @@ pub fn isMissing(model: []const u8, written: []const u8) bool {
 }
 
 /// Turns a card's values into the units its engine model reads: a diode's
-/// oxides from angstrom into metres; BSIM4's concentrations from one per cubic metre into one per cubic
+/// oxides from angstrom into metres, and its saturation current up to ngspice's least (`diosetup.c`, `epsmin`); BSIM4's concentrations from one per cubic metre into one per cubic
 /// centimetre where they are too large to be that; and its mobility in square
 /// centimetres into square metres, its dependences on length and width with
 /// it. ngspice does so to the mobility at hand, which is above one exactly
@@ -181,6 +185,7 @@ pub fn isMissing(model: []const u8, written: []const u8) bool {
 pub fn inUnits(name: []const u8, version: f64, parameters: []device.Parameter) void {
     if (std.mem.eql(u8, name, "diode")) for (parameters) |*parameter| {
         if (std.ascii.eqlIgnoreCase(parameter.name, "xom") or std.ascii.eqlIgnoreCase(parameter.name, "xoi")) parameter.value *= 1e-10;
+        if (std.ascii.eqlIgnoreCase(parameter.name, "is")) parameter.value = @max(parameter.value, saturation_least);
     };
     if (!std.mem.eql(u8, name, "bsim4va")) return;
     const early: f64 = if (version < 4.75) 1.000001e24 else 1e23;

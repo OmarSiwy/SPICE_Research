@@ -142,6 +142,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: `U`, a line of R and C, as the ladder of ordinary elements ngspice makes of it | ngspice 47 within 1e-9 at 100 MHz, its own choice of steps and diodes among four lines | NL26 |
 | measured: SkyWater's five BSIM3 devices, the memory cells among them, with their charges | all 16 capacitances at 102 points, both ways round: four of the five within 7e-16 of ngspice's, the fifth 1.8e-4 | `research/frontend/beyond-sky130A.tsv` |
 | fault of ngspice: a BSIM3 card of version 3.2 has its junctions taken to the temperature again at every analysis (`b3v32temp.c:116`, `*=`) | 0.24% less a time at 27 degrees for a card of 30; 9% after the 102 points of a loop. The bench asks these at 30 | `beyond.py` |
 | in: `.ic` without `uic`, the nodes held while the start is solved | a latch written to one side ends at ngspice 47's volts; a card that contradicts a source is refused, where ngspice runs 5e9 A | NL25, C16 |

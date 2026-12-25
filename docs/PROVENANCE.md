@@ -288,6 +288,7 @@ its argument rests on the fresh factor ported from ESpice `lu_factor.zig`
 | `models/cards/gf180_03v3_typical.sp`, `gf180_06v0_typical.sp` | GlobalFoundries' 180 nm process design kit (gf180mcuD), open_pdks c6d73a35, `libs.tech/ngspice/sm141064.ngspice`, Copyright 2022 GlobalFoundries PDK Authors, Apache-2.0 | the same, to 1e-8 |
 | `src/frontend/number.zig` | ngspice 47 `src/spicelib/parser/inpeval.c`, `INPevaluate` | the arithmetic, written anew; the test transcribes the function as its oracle |
 | `src/frontend/walk.zig` (`cut`) | ngspice 47 `src/frontend/inpcom.c` (`inp_split_multi_param_lines`) | where a value ends on a `.param` card of several, written anew |
+| `src/frontend/ladder.zig` | ngspice 47 `spicelib/devices/urc/urcsetup.c` | the number of steps and the size of each element, written anew |
 | `src/frontend/coupling.zig` | ngspice 47 `spicelib/parser/inp2k.c`, `devices/ind/muttemp.c` | what a card means, `M` from the coils at their temperature, that a group is tested as a whole; written anew, the form in the circuit is our own |
 | `src/frontend/spectra.zig` | ngspice 47 `src/frontend/fourier.c` (`fourier`, `CKTfour`) | the samples and the sums of a `.four`, written anew |
 | `src/frontend/ports.zig` | ngspice 47 `src/spicelib/analysis/cktspdum.c`, `devices/vsrc/vsrcload.c` | the columns of a `.sp`, their order and names, and where a port's impedance stands; no code |

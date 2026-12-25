@@ -480,6 +480,15 @@ test "a diode that release 47 of ngspice treats otherwise than its own later sou
     try testing.expectApproxEqRel(2 * try last(told.results[0], "i(v2)") + 0.6e-12, try last(told.results[0], "i(v3)"), 1e-9);
 }
 
+test "a diode without a saturation current has ngspice's least" {
+    // Oracle: ngspice 47 on this deck (`diosetup.c`: whatever is below 1e-28 A is that).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "least\ni1 0 a 1m\nd1 a 0 none\ni2 0 b 1m\nd2 b 0 less area=2\n.model none d is=0\n.model less d is=1e-30\n.op\n");
+    try testing.expectApproxEqRel(1.488904446013, try last(told.results[0], "v(a)"), 1e-6);
+    try testing.expectApproxEqRel(1.470976251714, try last(told.results[0], "v(b)"), 1e-6);
+}
+
 test "a parameter's value is all that stands behind it, and on a card of several what stands before a blank" {
     // Oracle: ngspice 47 on these cards; where it stops with an error, an `x = {..} + ..` alone on its card without a
     // draw in it, the sum. SkyWater's kit writes its process so, `x = {1.0+0} + switch*agauss(..)`, and one threshold the other way.

@@ -6488,3 +6488,7 @@ For that it asks for the point as a query of its own, which is not shown: a tran
 An `.ic` beats a `.nodeset` on the same node, and the last card a node's earlier ones.
 *Two reasons a circuit has no operating point that a user can mend* are named after a run that failed (`starts.loopOf`): a coil straight across a source, and a loop of coils and sources; ngspice finds one of the many answers by a transient (request 80).
 *Held by* the closed form of an RC let go, ngspice 47's end of a latch written to one side, and the corpus.
+
+**NL26. A `U` is the ladder ngspice makes of it.** `u1 a b ref model l= [n=]` becomes `n` pairs of the core's own resistors with a capacitor behind each, growing by `k` from both ends to the middle (`ladder.zig`, after `urc/urcsetup.c`), or diodes of `area = k^i` where the model gives `isperl`, be it 0: ngspice raises the saturation current of any diode to 1e-28 A, and so does the reader now, for a plain `.model d is=0` too, which was refused. Its nodes are the reader's own and are not shown; ngspice shows them as `u1#hi1`.
+*Why not a finer or a better ladder:* the elements are ngspice's to the last digit, and so are the answers; whoever wants more steps says `n=`. *Refused:* a line without a length, which is a line of nothing in ngspice, and steps that do not grow.
+*Held by* ngspice 47 at rest and at 100 MHz for four lines, its own choice of steps and one with diodes among them.
