@@ -11,6 +11,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const frontend = @import("frontend");
+const output = @import("output");
 const plan = @import("plan");
 const run = @import("run");
 
@@ -51,7 +52,7 @@ test "at rest a line is a wire, and over frequency it turns" {
     defer notes.deinit();
     const told = try answer(arena.allocator(), &notes, "wire\nv1 s 0 1 ac 1\nr1 s a 50\nt1 a 0 b 0 z0=75 td=1n\nr2 b 0 100\n.op\n.ac lin 3 100meg 300meg\n");
     const rest = told.results[0];
-    for ([_][]const u8{ "v(a)", "v(b)", "t1#i1", "t1#i2" }, [_]f64{ 1.0 / 1.5, 1.0 / 1.5, 1.0 / 150.0, -1.0 / 150.0 }) |name, due| {
+    for ([_][]const u8{ "v(a)", "v(b)", "v(t1#i1)", "v(t1#i2)" }, [_]f64{ 1.0 / 1.5, 1.0 / 1.5, 1.0 / 150.0, -1.0 / 150.0 }) |name, due| {
         errdefer std.debug.print("{s}\n", .{name});
         try testing.expectApproxEqRel(due, rest.data[try columnOf(rest, name)], 1e-9);
     }
@@ -172,12 +173,12 @@ test "an O and a Y are the line their model says, and without loss a T" {
     defer arena.deinit();
     const circuit = "line\nv1 s 0 1 ac 1 pulse(0 1 1n 1n 1n 20n 100n)\nr1 s a 50\nr2 b 0 100\n";
     for ([_]struct { []const u8, []const u8, usize }{
-        .{ "o1 a 0 b 0 m\n.model m ltra r=20 l=250n g=0 c=100p len=2\n", "o1#i1", 0 },
-        .{ "O1 a 0 b 0 M\n.model m LTRA(r=20 l=250n c=100p len=2 rel=1 abs=1 steplimit quadinterp compactrel=1e-3 truncdontcut)\n", "o1#i1", 1 },
+        .{ "o1 a 0 b 0 m\n.model m ltra r=20 l=250n g=0 c=100p len=2\n", "v(o1#i1)", 0 },
+        .{ "O1 a 0 b 0 M\n.model m LTRA(r=20 l=250n c=100p len=2 rel=1 abs=1 steplimit quadinterp compactrel=1e-3 truncdontcut)\n", "v(o1#i1)", 1 },
         .{ "y1 a 0 b 0 m\n.model m txl r=20 l=250n g=0 c=100p length=2\n", "y1#branch1", 0 },
         .{ "y1 a 0 b 0 m len=2\n.model m txl r=20 l=250n c=100p length=7\n", "y1#branch1", 0 },
         .{ "y1 a 0 b 0 m length=5\n.model m txl r=20 l=250n c=100p length=2\n", "y1#branch1", 1 },
-        .{ ".param half=1\nx1 a b lossy\n.subckt lossy p q\no1 p 0 q 0 m\n.model m ltra r={20*half} l=250n c=100p len={2*half}\n.ends\n", "x1.o1#i1", 0 },
+        .{ ".param half=1\nx1 a b lossy\n.subckt lossy p q\no1 p 0 q 0 m\n.model m ltra r={20*half} l=250n c=100p len={2*half}\n.ends\n", "v(x1.o1#i1)", 0 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var notes: frontend.Notes = .init(testing.allocator);
@@ -245,6 +246,45 @@ test "a line with loss that the core has not is refused by what is wrong with it
         defer notes.deinit();
         try testing.expectError(error.Refused, answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "line\nv1 a 0 1\nr2 b 0 100\n", case[0], ".op\n" })));
         try testing.expect(std.mem.startsWith(u8, notes.rows.items[0].text, case[1]));
+    }
+}
+
+test "a line's current is measured by each name ngspice has for it" {
+    // Oracle: ngspice 47's `.meas` on the same deck. The step of 0.1 ns is the longest in both; the values are on plateaus.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    const deck_text =
+        \\measured
+        \\v1 s 0 pulse(0 1 1n 1n 1n 20n 100n)
+        \\r1 s a 50
+        \\t1 a 0 b 0 z0=50 td=2n
+        \\r2 b 0 100
+        \\y1 s 0 c_12# 0 m
+        \\r3 c_12# 0 50
+        \\.model m txl r=0 l=250n g=0 c=100p length=1
+        \\.tran 0.1n 30n
+        \\.meas tran p1 max v(t1#i1)
+        \\.meas tran p2 min t1#i2
+        \\.meas tran p3 min v1#branch
+        \\.meas tran p4 min i(v1)
+        \\.meas tran p5 max y1#branch1
+        \\.meas tran p6 max c_12#
+        \\.meas tran p7 max v(c_12#)
+    ;
+    const told = try answer(arena.allocator(), &notes, deck_text);
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", deck_text);
+    defer deck.deinit();
+    const cards = try deck.measures(arena.allocator(), &notes);
+    const values = try arena.allocator().alloc(f64, cards.len);
+    output.measureValues(cards, .tran, told.results[0], values);
+    for ([_]f64{ 1.0e-2, -6.66667e-3, -3.0e-2, -3.0e-2, 2.0e-2, 1.0, 1.0 }, values, cards) |wanted, value, card| {
+        errdefer std.debug.print("{s}\n", .{card.name});
+        try testing.expectApproxEqRel(wanted, value, 1e-5);
     }
 }
 
