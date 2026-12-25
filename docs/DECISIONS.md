@@ -5879,16 +5879,6 @@ worker, 0.943 of it on four, best `tran_post_2k` 0.86 and 0.82, none slower. `sr
 stretch (some 115 lines): on top of (1) and (2) it gave nothing on one worker (0.975 with it, 0.977 without).
 *The line had failed:* a step's own rows take 0.74 to 0.80 of the old time where 0.55 was asked (`research/rest/README.md`).
 
-**TW11. A window's lane asks for as much memory wherever that memory lies.**
-Its planes start on cache lines inside an arena whose nodes started
-where the allocator put them, so the padding before a plane, and at some sizes
-the number of nodes, followed the address: 46 or 49 requests for one run of
-three lanes, by the place in the line. A run given `run.Memory` (KM1) could
-then make a new request in its second run, and the test that fails each request in turn
-saw two counts. The nodes start on a line now. `tests/window.zig` counts the
-requests of a ladder of 1 to 16 sections at four places. *Not done:* one block of
-known size a lane, which would save the requests as well.
-
 **TW12. A card runs a window's rounds, its steps solved all at once.**
 *24 December 2026.* `evaluate=cuda` gives a transient's window (TW1) to a card, `src/window/card/`: 12 steps
 unless `window` says otherwise, 16 at most. A round assembles every step's system in one launch a kernel and solves

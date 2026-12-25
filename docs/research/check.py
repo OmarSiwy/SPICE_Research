@@ -129,6 +129,15 @@ def coverage():
                if rel(p) not in mapped)
 
 
+def decisions():
+    """A number is one decision's: two branches that meet took M18 twice on 25 December. P1 to P13 were taken twice in the first week and are cited so."""
+    numbers = collections.Counter(re.findall(r"(?m)^(?:[-*] )?\*\*([A-Z]+\d+[a-z]?)[.:]", read(f"{ROOT}/docs/DECISIONS.md")))
+    bad.extend(f"DECISIONS.md: {n} decisions are numbered {number}" for number, n in numbers.items() if n > 1 and not re.fullmatch(r"P([1-9]|1[0-3])", number))
+    for n, line in enumerate(read(f"{HERE}/16-log.md").splitlines(), 1):
+        if line.startswith("| ") and line.count(" | ") != 2:
+            bad.append(f"16-log.md:{n}: {line.count(' | ') + 1} columns, not 3, so find.py does not see it")
+
+
 def examples():
     lock = None  # taken once, for all compiled examples, after the Python ones
     for path in sorted(glob.glob(f"{HERE}/examples/*"), key=lambda p: (not p.endswith(".py"), p)):
@@ -151,7 +160,7 @@ def examples():
             bad.append(f"{rel(path)}: exit {done.returncode}: {(done.stderr or done.stdout).strip()[-300:]}")
 
 
-links(); ledger(); paths(); coverage()
+links(); ledger(); paths(); coverage(); decisions()
 if "-x" in sys.argv:
     examples()
 print("\n".join(sorted(set(bad))), end="\n" if bad else "")
