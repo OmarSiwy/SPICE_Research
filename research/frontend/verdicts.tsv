@@ -36,7 +36,7 @@ pass	ac/divider_phase_90.sp
 pass	ac/divider_phase_minus90.sp	
 pass	ac/floating_ac_source.sp	
 pass	ac/hfet2_zero_vds_gds.sp	
-refused	ac/hicum2_collapsed_resistors.sp	hicumL2_va has 5 nodes and this element names 4
+pass	ac/hicum2_collapsed_resistors.sp	
 refused	ac/inductor_coil_geometry.sp	'nt' of a model of type l is not built
 refused	ac/kinduc_k_exact.sp	the engine has no 'K' element
 refused	ac/kinduc_tempco.sp	the engine has no 'K' element
@@ -180,12 +180,12 @@ pass	dc/device_diode_temp.sp
 pass	dc/device_hfet1_output.sp	
 pass	dc/device_hfet2_output.sp	
 pass	dc/device_hfet_id_vgs.sp	
-refused	dc/device_hicum2_gummel.sp	hicumL2_va has 5 nodes and this element names 4
-refused	dc/device_hicum2_output.sp	hicumL2_va has 5 nodes and this element names 4
+pass	dc/device_hicum2_gummel.sp	
+pass	dc/device_hicum2_output.sp	
 refused	dc/device_hisim2.sp	this build has no model 'hisim2_va' (zig build -Dmodels=... names those it has)
 refused	dc/device_hisimhv.sp	this build has no model 'hisimhv_va' (zig build -Dmodels=... names those it has)
 pass	dc/device_jfet2.sp	
-wrong	dc/device_jfet2_temp.sp	DC transfer characteristic: i(vgs)[49] = -9.10361276e-05, not -9.102832635071503e-05
+wrong	dc/device_jfet2_temp.sp	DC transfer characteristic: i(vgs)[49] = -9.1036308e-05, not -9.102832635071503e-05
 pass	dc/device_jfet_output.sp	
 pass	dc/device_jfet_transfer.sp	
 pass	dc/device_mesa_inverter.sp	
@@ -211,7 +211,7 @@ pass	dc/device_vbic_gummel.sp
 pass	dc/device_vbic_output.sp	
 wrong	dc/device_vbic_temp.sp	DC transfer characteristic: no column i(q1)
 pass	dc/device_vdmos_output.sp	
-wrong	dc/diode_area_sidewall.sp	DC transfer characteristic: i(va)[0] = 2.66634055, not 2.356824271793954
+wrong	dc/diode_area_sidewall.sp	DC transfer characteristic: i(va)[0] = 2.68409075, not 2.356824271793954
 pass	dc/diode_forward.sp	
 pass	dc/diode_reverse.sp	
 pass	dc/diode_reverse_continuation.sp	
@@ -628,7 +628,7 @@ pass	op/device_bsim3.sp
 pass	op/device_bsim4.sp	
 pass	op/device_hfet1.sp	
 pass	op/device_hfet2.sp	
-refused	op/device_hicum2.sp	hicumL2_va has 5 nodes and this element names 4
+pass	op/device_hicum2.sp	
 pass	op/device_jfet.sp	
 refused	op/device_lossy_tline_rg.sp	the engine has no 'O' element
 pass	op/device_mesa.sp	
