@@ -144,14 +144,16 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
         try writer.print("{s}\n{d} node{s}, {d} element{s}, {d} run{s}\n", .{ deck.title(), nodes, plural(nodes), elements, plural(elements), passes.len, plural(passes.len) });
         if (arguments.checks) return 0;
         if (arguments.threads == null and job.session.queries.len != 0) {
-            // A deck runs on the host, so the card is not asked its name.
-            var known: advise.Known = .{ .calibration = &calibration, .hardware = try advise.hostNow(gpa, arena, io), .log = &.{} };
+            // The shipped prices are no machine's own, so this one is not asked its name yet: that alone takes 1 ms.
+            var known: advise.Known = .{ .calibration = &calibration, .hardware = .{ .cpu = "not asked", .cores = exec.coresAllowed(io) }, .log = &.{} };
             var advice = try advise.ask(gpa, arena, io, job.session, known);
             const runs: f64 = @floatFromInt(passes.len);
             // This machine's own prices are read only where the wait may be long, and a deck runs without them.
             if (advice.pick()) |pick| if (pick.unpriced().count() > 0 or pick.seconds.high * runs > told_from) {
                 if (circuit_core.calibrationIn(init, null) catch null) |own| {
                     calibration = own;
+                    known.hardware = try advise.hostNow(gpa, arena, io);
+                    // A deck runs on the host: its card is taken for granted, for asking starts the driver.
                     known.hardware.card = own.hardware.card;
                     advice = try advise.ask(gpa, arena, io, job.session, known);
                 }
