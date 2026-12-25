@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Random cards of a transistor model, ours against ngspice: every terminal's current at rest and its capacitive part at 1 MHz.
 
-Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <model> <cards> <seed> [always=<name>,...] [without=<name>,...] [smallest=<cards at most>] [apart=<ratio>]
+Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <model> <cards> <seed> [always=<name>,...] [without=<name>,...] [smallest=<cards at most>] [apart=<ratio>] [from=<file of .model cards>]
 Models: mos1 mos2 mos3 mos6 mos9 jfet jfet2 gummel_poon vbic13_4t bsim4va bsim4v5 bsim4v6 bsim4v7 bsim3 bsim3v32. The bipolars are judged by ngspice's head, which mended what release 47 has wrong there.
 
 Every parameter of the level and of its element is there with a chance of 0.1, 0.3 or 0.6 a card, those of `always` in each and never 0, and
@@ -12,11 +12,14 @@ judged: ours are the slopes of the currents, ngspice's here and there a formula 
 in series mixes the two, not for level 6, which has no small signal in ngspice, and not for the second JFET's traps and heat with
 the channel reversed, where `jfet2acld.c` hands on voltages of one end and slopes of the other. A current over 1 A is judged nowhere: no transistor
 carries it, and the exponents are cut at different places. Prints each card that is off by more than `apart` (2e-4), the parameters commoner among those than
-among all, and their number. `smallest` strikes out of each card that is off, those of `always` aside, whatever it stays off without, and prints what is left, by how often.
+among all, and their number. With `from`, a card starts as one of the
+file's of its kind, whose values are numbers: a third of them is moved by up to 30%, few others come from the table, and its size lies where the file's card holds; what
+every card of a kit gives and a draw seldom gives together is then there. `smallest` strikes out of each card that is off, those of `always` aside, whatever it stays off without, and prints what is left, by how often.
 """
 import math
 import os
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -111,6 +114,8 @@ ZERO |= set("""ikf ise ikr isc c2 c4 rb irb rbm re rc cje mje tf xtf vtf itf ptf
 # Drain, gate, source, bulk of a channel of a volt: from under the threshold to on, both directions, the bulk behind and a little forward.
 THIN_BIASES = [(vd + vs, vg + vs, vs, vb + vs) for vg in (-0.4, 0.15, 0.45, 0.75, 1.2) for vd, vs, vb in ((0.05, 0, 0), (0.6, 0, -0.4), (1.2, 0, 0), (-0.5, 0.6, -0.6), (0, 0, 0))]
 THIN_BIASES += [(1.1, 0.9, 0, 0.35), (0.3, 1.1, 0, -1.2), (1.6, 0, 0, 0), (0.8, -0.8, 0, 0)]
+# As far in reverse, where a current of the drain's own must leave the other end; the bulk a little forward there too.
+THIN_BIASES += [(0, vg, vd, vb) for vg in (0.45, 0.75, 1.2) for vd, vb in ((1.2, 0), (1.6, -0.4))] + [(0, 0.9, 1.1, 0.35), (0, 0, 1.6, 0)]
 
 
 class Model(NamedTuple):
@@ -177,8 +182,37 @@ MODELS = {
 }
 
 
-def card(kind, seed, number, always, never):
-    """The model's type and values and the element's of card `number`."""
+def written(path):
+    """The `.model` cards of a file: type, and the values that are numbers."""
+    suffix = {"t": 1e12, "g": 1e9, "meg": 1e6, "k": 1e3, "m": 1e-3, "u": 1e-6, "n": 1e-9, "p": 1e-12, "f": 1e-15}
+    lines = re.sub(r"\n[ \t]*\+", " ", re.sub(r"(?m)^[ \t]*\*.*\n|[$;].*", "", open(path, errors="replace").read())).lower().split("\n")
+    out = []
+    for words in (line.split(None, 3) for line in lines if line.strip().startswith(".model")):
+        if len(words) == 4:
+            pairs = re.findall(r"(\w+)\s*=\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(meg|[tgkmunpf])?\w*(?=[\s)]|$)", words[3])
+            out.append((words[2].strip("("), {name: float(value) * suffix.get(unit, 1) for name, value, unit in pairs}))
+    return out
+
+
+def moved(dice, of, base):
+    """The values of a card of a file, a third of them moved, with a few of the table's beside; and the sizes it holds for."""
+    fixed = {"level", "version", "type", "tref", "lmin", "lmax", "wmin", "wmax", *of.names}
+    model = {name: value for name, value in base.items() if name not in fixed}
+    for name, draw in of.card.items():
+        if hasattr(draw, "seldom"):
+            continue  # a kit's length and width versions all but cancel
+        if name in model:
+            if isinstance(of.card[name](random.Random(0)), int):
+                model[name] = draw(dice) if dice.random() < 0.1 else model[name]
+            elif dice.random() < 1 / 3:
+                model[name] *= dice.uniform(0.7, 1.3)
+        elif dice.random() < 0.03:
+            model[name] = draw(dice)
+    return model, {side: (base[side + "min"], base[side + "max"]) for side in "lw" if base.get(side + "min") and base.get(side + "max")}
+
+
+def card(kind, seed, number, always, never, given=(), started=None):
+    """The model's type and values and the element's of card `number`; `started` takes the values it began with."""
     dice = random.Random(seed * 100000 + number)
     chance = dice.choice((0.1, 0.3, 0.6))
     of = MODELS[kind]
@@ -186,8 +220,16 @@ def card(kind, seed, number, always, never):
         chance /= 4  # of hundreds, or no card is like a user's
     model, element = ({name: 0 if name in (of.zero or ZERO) and dice.random() < 0.1 and name not in always else draw(dice) for name, draw in values.items() if dice.random() < chance * (0.1 if hasattr(draw, "seldom") else 1) or name in always} for values in (of.card, of.element))
     down = dice.random() < 0.5
+    bases = [base for channel, base in given if channel == of.types[down]]
+    if bases:
+        base = dice.choice(bases)
+        model, sizes = moved(dice, of, base)
+        if started is not None:
+            started[number] = {name: base[name] for name in model if name in base}
+        for side, (least, most) in sizes.items():
+            element[side] = power(math.log10(1.001 * least), math.log10(min(0.999 * most, 20 * least)))(dice)
     for name in ("vto", "vth0"):
-        if down and of.letter == "m" and name in model:
+        if down and not bases and of.letter == "m" and name in model:
             model[name] = -model[name]
     if kind == "mos2" and model.get("vmax") and not model.get("nfs"):
         model["nfs"] = 1e10  # without it ngspice's current jumps at 0 V under the threshold, which is not followed (docs/DECISIONS.md M13)
@@ -297,13 +339,13 @@ def compare(programs, kind, cards):
     return off, silent
 
 
-def smallest(programs, kind, whole, always):
-    """The card without all that it stays off without, those of `always` aside."""
+def smallest(programs, kind, whole, always, start):
+    """The card without all that it stays off without, those of `always` aside; what `start` has goes back to its value there."""
     channel, model, element = whole
     fixed = MODELS[kind].names
-    every = [(where, name) for where, values in (("card", model), ("element", element)) for name in values if name not in fixed]
+    every = [(where, name) for where, values in (("card", model), ("element", element)) for name in values if name not in fixed and (where == "element" or start.get(name) != values[name])]
     kept, left = [pair for pair in every if pair[1] in always], [pair for pair in every if pair[1] not in always]
-    of = lambda names: (channel, fixed | {name: value for name, value in model.items() if ("card", name) in names}, {name: value for name, value in element.items() if ("element", name) in names})
+    of = lambda names: (channel, fixed | start | {name: value for name, value in model.items() if ("card", name) in names}, {name: value for name, value in element.items() if ("element", name) in names})
     size = max(1, len(left) // 2)
     while True:
         at = 0
@@ -320,13 +362,15 @@ def smallest(programs, kind, whole, always):
 
 def main():
     lists = {word.split("=")[0]: word.split("=")[1].split(",") for word in sys.argv[6:]}
-    if len(sys.argv) < 6 or sys.argv[3] not in MODELS or set(lists) - {"always", "without", "smallest", "apart"}:
+    if len(sys.argv) < 6 or sys.argv[3] not in MODELS or set(lists) - {"always", "without", "smallest", "apart", "from"}:
         sys.stderr.write(__doc__)
         return 2
     global APART
     APART = float(lists.get("apart", [APART])[0])
     programs, kind, count, seed = sys.argv[1:3], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
-    cards = {number: card(kind, seed, number, lists.get("always", ()), lists.get("without", ())) for number in range(count)}
+    given = written(lists["from"][0]) if "from" in lists else ()
+    started = {}
+    cards = {number: card(kind, seed, number, lists.get("always", ()), lists.get("without", ()), given, started) for number in range(count)}
     parts = [{number: cards[number] for number in range(first, min(first + 10, count))} for first in range(0, count, 10)]
     with ThreadPoolExecutor(8) as crew:
         judged = list(crew.map(lambda part: compare(programs, kind, part), parts))
@@ -340,9 +384,10 @@ def main():
         print("commoner among them:", ", ".join(f"{name} +{more:.2f}" for more, name in lift[:6]))
     if "smallest" in lists:
         with ThreadPoolExecutor(8) as crew:
-            struck = list(crew.map(lambda row: smallest(programs, kind, cards[row[0]], lists.get("always", ())), off[:int(lists["smallest"][0])]))
+            struck = list(crew.map(lambda row: (smallest(programs, kind, cards[row[0]], lists.get("always", ()), started.get(row[0], {})), started.get(row[0], {})), off[:int(lists["smallest"][0])]))
         sets = defaultdict(list)
-        for row, (channel, model, element) in zip(off, struck):
+        for row, ((channel, model, element), start) in zip(off, struck):
+            model = {name: value for name, value in model.items() if start.get(name) != value}
             sets[" ".join([*sorted(set(model) - set(MODELS[kind].names)), *(name + "=" for name in sorted(element))])].append((row[0], channel, model, element))
         for names, found in sorted(sets.items(), key=lambda pair: -len(pair[1])):
             number, channel, model, element = found[0]
