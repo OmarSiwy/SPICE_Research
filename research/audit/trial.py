@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Does the speed ledger see an optimization go? Takes them out of the code one at a time, builds, and asks ledger.py.
 
-    trial.py <worktree> <old build> <folder of builds> [number]...     in a scratch worktree of its own, whose sources it changes and puts back
+    trial.py <worktree> <old build, or - to build alone> <folder of builds> [number]...     in a scratch worktree of its own, whose sources it changes and puts back
     trial.py <worktree> check [number]...                                   whether each still compiles without its optimization
 
 The seventeen were drawn, not chosen: the register shuffled with seed 47, per subsystem the first of each kind (held by a check, by none) that a small edit can
@@ -105,6 +105,8 @@ def main():
                     print(f"does not build: {built.stderr[-1500:]}", flush=True)
                     break
             else:
+                if old == os.path.abspath("-"):  # to build them ahead
+                    continue
                 subprocess.run([sys.executable, os.path.join(HERE, "ledger.py"), "counts", old, new])
         finally:
             open(os.path.join(tree, path), "w").write(whole)
