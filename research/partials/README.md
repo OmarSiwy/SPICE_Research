@@ -36,7 +36,7 @@ The reference is our own run at `reltol` 1e-6. ngspice's careful run is within 2
 ## Complete partials and a step bound of their own
 
 *What is known.* With the marks the three take shorter steps only where Newton fails. Without them they take ngspice 47's steps with ngspice's error, within 1%, on five circuits. ngspice's own rule for a HEMT tests `qgs` and `qgd` apart (`hfettrunc.c`); our sum at a node tests both, at the source and at the drain, and their sum at the gate, so that rule alone could only lengthen a step.
-200 HEMT inverters in a row take 2,895 evaluations of every transistor where ngspice takes 1,371 (DECISIONS M17).
+200 HEMT inverters in a row take 2,895 evaluations of every transistor where ngspice takes 1,371 (DECISIONS M17). [Wrong, found below: ngspice 47 does not solve that circuit.]
 
 *The question.* At one error, is a complete partial with a tighter bound on the step cheaper than a mark that makes Newton fail?
 
@@ -44,6 +44,33 @@ The reference is our own run at `reltol` 1e-6. ngspice's careful run is within 2
 - Without the marks at most 0.85 of today's iterations at that error, the geometric mean of the six, and no circuit above 1.00: then the three get a step bound of their own, the marks go, and the corpus and `tests/models.zig` judge that.
 - Otherwise the marks stay, and the page says what the error costs each way.
 Beside it, for whoever decides what error is asked: without the marks at `trtol` 7, whether each circuit's error is at most 1.02 of ngspice 47's as it comes.
+
+*The result: missed* (`steps.py`, 25 December 2026). Complete partials reach today's error at no `trtol` on three of the six, so by the line the marks stay. What the sweep shows besides:
+- **`trtol` hardly speaks here.** The deck's print step bounds the steps: some 520 to 530 for 500 prints. On the MESFET ring every `trtol` from 7 to 1 gives the same 516 steps, bit for bit. A step bound of the devices' own has nothing to hold.
+- **The error is lateness, not shape.** Every swing is right within 0.11% either way.
+
+| Circuit | iterations with the marks | complete | late with the marks | complete | ngspice |
+|---|---|---|---|---|---|
+| `mesa` ring, period of 346 ps | 1,504 | 1,513 | +0.73% | +0.70% | +0.74% |
+| `mesa` chain, its two edges | 1,112 | 1,111 | +1.6, +1.2 ps | +1.6, +1.2 ps | +1.7, +1.2 ps |
+| `hfet1` chain | 1,743 | 1,280 | -0.4, -1.3 ps | -6.9, -2.0 ps | -6.8, -3.7 ps |
+| `hfet2` chain | 1,953 | 1,463 | -3.4, +2.1 ps | -8.8, -3.4 ps | -8.8, -3.7 ps |
+| `hfet2` ring, period of 1,204 ps | 3,910 | 2,397 | +0.26% | -0.87% | -0.85% |
+| `hfet1`, 200 loaded, the fifth node's edge | 2,164 | 1,024 | 0.0 ps | -2.1 ps | -4.0 ps |
+
+- **Complete partials are as good as ngspice:** at most 1.008 of its rms error on each of the six, 0.64 on the last, at 0.47 to 1.01 of today's iterations. The marks are better than ngspice only where Newton fails and cuts a step below the print step, on the HEMTs; the MESFETs get nothing from them.
+- **ngspice 47 does not solve the last circuit.** Its outputs rest at -0.28 and 0.00 V under a supply of 2 V, and nothing switches: its HFET1 never resets the flag of a reversed channel, so every transistor after one is taken as reversed. Its head (5314f238) starts at 1.96 and 0.21 V, as ours does. Its row above is the head's; on the other five both releases give the same.
+
+*The clock against a release that solves it.* The 200 inverters, analysis alone, one quiet core, three turns that agree within 1%:
+
+| | with 60 ohm | without |
+|---|---|---|
+| ours, the marks | 684 ms | 476 ms |
+| ours, complete partials | 409 ms | 365 ms |
+| ngspice's head | 665 ms | 548 ms |
+| ngspice 47, a wrong answer | 378 ms | 240 ms |
+
+What is open is which error is asked. If ngspice's will do, the marks go, for 0.60 and 0.77 of the time here.
 
 ## The survey: no other model hides one
 

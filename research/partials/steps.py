@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """At one error, what do Newton's iterations cost with a model's marked partials and with complete ones?
-Usage: python3 -I research/partials/steps.py <vs-driver with the marks> <vs-driver without> <scratch folder> [<ngspice 47>]
+Usage: python3 -I research/partials/steps.py <vs-driver with the marks> <vs-driver without> <scratch folder> [<ngspice>]
 Six circuits of MESFETs and HEMTs at falling `trtol`; per circuit each way's curve of iterations over rms error, and the iterations each needs
-for the error that the marks have at `trtol` 7. The reference is the first driver's own run at `reltol` 1e-6 and `trtol` 1."""
+for the error that the marks have at `trtol` 7. An rms over time is mostly lateness, so beside it each way's own: a ring's period and a
+chain's edges against the careful run's, and the swing. ngspice 47 solves the `loaded` chain wrongly (its HFET1 keeps the flag of a reversed
+channel for every transistor after it), so give its head there. The reference is the first driver's own run at `reltol` 1e-6 and `trtol` 1."""
 import bisect
 import math
 import os
@@ -64,7 +66,7 @@ def run(driver, text, options, scratch):
     open(deck, "w").write(text)
     if os.path.exists(out):
         os.unlink(out)
-    said = subprocess.run([driver, deck, out, "workers=1", "repeats=1", *options], capture_output=True, text=True)
+    said = subprocess.run([driver, deck, out, "workers=1", "repeats=1", *options], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300)
     if not os.path.exists(out):
         sys.exit(said.stderr[-400:])
     told = open(out).read()
@@ -82,6 +84,30 @@ def rms(rows, fine, until):
     ours_at, fine_at = [row[0] for row in rows], [row[0] for row in fine]
     pairs = [(a - b) ** 2 for k in range(1, 2001) for a, b in zip(at(rows, ours_at, until * k / 2000), at(fine, fine_at, until * k / 2000))]
     return math.sqrt(sum(pairs) / len(pairs))
+
+
+def timing(rows, shape, until):
+    """Swing, and what is late: a ring's period, or the times of a chain's edges, of a node every run moves; seconds."""
+    column = 2 if shape == "loaded" else 3  # the 200th inverter has not switched when the run ends
+    seen = [(row[0], row[column]) for row in rows if shape != "ring" or row[0] >= 0.4 * until]
+    low, high = min(volts for _, volts in seen), max(volts for _, volts in seen)
+    middle = (low + high) / 2
+    crossed = [(a + (b - a) * (middle - x) / (y - x), y > x) for (a, x), (b, y) in zip(seen, seen[1:]) if (x - middle) * (y - middle) < 0]
+    if shape != "ring":
+        return high - low, [time for time, _ in crossed]
+    rises = [time for time, rising in crossed if rising]
+    return high - low, [(rises[-1] - rises[0]) / (len(rises) - 1)]
+
+
+def against(name, rows, careful, shape, until):
+    """`rows`' swing and times beside the careful run's, as text."""
+    swing, times = timing(rows, shape, until)
+    known, wanted = timing(careful, shape, until)
+    if shape == "ring":
+        late = f"period {(times[0] / wanted[0] - 1) * 100:+.3f}%"
+    else:
+        late = "edges late by " + " ".join(f"{(a - b) * 1e12:+.2f}" for a, b in zip(times, wanted)) + " ps"
+    return f"  {name}: {late}, swing {(swing / known - 1) * 100:+.2f}%"
 
 
 def needed(curve, error):
@@ -106,14 +132,17 @@ def main():
             curves[name] = []
             for trtol in TRTOL:
                 status, accepted, rejected, iterations, rows = run(driver, text, [f"accuracy.trtol={trtol}"], scratch)
+                if trtol == TRTOL[0]:
+                    print(against(name, rows, fine[4], shape, end(shape)))
                 curves[name].append((iterations, rms(rows, fine[4], end(shape))))
                 print(f"{model}\t{shape}\t{name}\ttrtol {trtol}\t{status}\t{accepted}+{rejected}\t{iterations}\t{curves[name][-1][1]:.5f}", flush=True)
         told = ""
         if len(sys.argv) > 4:
             data = scratch + "/steps.data"
             open(scratch + "/steps.cir", "w").write(theirs(model, shape, count, data))
-            said = subprocess.run([sys.argv[4], "-b", scratch + "/steps.cir"], capture_output=True, text=True).stdout
+            said = subprocess.run([sys.argv[4], "-b", scratch + "/steps.cir"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120).stdout
             rows = [list(map(float, line.split())) for line in open(data)]
+            print(against("ngspice", rows, fine[4], shape, end(shape)))
             os.unlink(data)
             error = rms(rows, fine[4], end(shape))
             told = f"; ngspice {error:.5f} in {re.search(r'iterations = (\d+)', said)[1]}, whole at 7 is {curves['whole'][0][1] / error:.3f} of its error"
