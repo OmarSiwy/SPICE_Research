@@ -1,0 +1,57 @@
+The linear part (SO12) against f4fad184, 24 December 2026, Ryzen 9 3950X, one core. Error: the most and the root mean square, over each node's swing, from the careful run of
+research/coverage (`fine`). Steps: accepted, rejected, iterations, factors. The three rounds of pairs ran beside others' work (`timed.sh` calls them disturbed): their medians agree within 0.05.
+
+active_filter.ac              error 8.38e-14/8.43e-15 -> 8.38e-14/8.43e-15  steps (0, 0, 0, 0) -> (0, 0, 0, 0)
+active_filter.tran            error 8.60e-04/4.01e-04 -> 8.60e-04/4.01e-04  steps (2012, 1, 4026, 4026) -> (2012, 1, 2027, 14)
+buck_converter.tran           error 2.38e-01/2.00e-02 -> 2.38e-01/2.00e-02  steps (13741, 2940, 56856, 56856) -> (13741, 2940, 56856, 56856)
+colpitts.op                   error 1.17e-05/1.17e-05 -> 1.17e-05/1.17e-05  steps (0, 0, 0, 0) -> (0, 0, 0, 0)
+colpitts.tran                 error 9.88e-01/5.27e-01 -> 9.88e-01/5.27e-01  steps (2394, 240, 8583, 8583) -> (2401, 248, 8607, 8607)
+crystal_oscillator.tran       error 7.85e-01/3.55e-01 -> 7.85e-01/3.55e-01  steps (30011, 0, 87737, 87737) -> (30011, 0, 87737, 87737)
+gilbert_mixer.noise           error 7.30e-07/4.63e-07 -> 7.30e-07/4.63e-07  steps (0, 0, 0, 0) -> (0, 0, 0, 0)
+gilbert_mixer.tran            error 1.77e-03/6.34e-04 -> 1.77e-03/6.34e-04  steps (4007, 0, 13196, 13196) -> (4007, 0, 13196, 13196)
+grid_ac_1k.ac                 error 9.56e-13/1.08e-13 -> 9.56e-13/1.08e-13  steps (0, 0, 0, 0) -> (0, 0, 0, 0)
+lc_vco.tran                   error 9.85e-01/5.47e-01 -> 9.85e-01/5.47e-01  steps (2015, 1, 6230, 6230) -> (2015, 1, 6230, 6230)
+ldo_load_step.ac              error 4.10e-04/3.74e-05 -> 4.10e-04/3.74e-05  steps (0, 0, 0, 0) -> (0, 0, 0, 0)
+ldo_load_step.noise           error 1.10e-04/2.07e-05 -> 1.10e-04/2.07e-05  steps (0, 0, 0, 0) -> (0, 0, 0, 0)
+ldo_load_step.op              error 2.79e-06/2.79e-06 -> 2.79e-06/2.79e-06  steps (0, 0, 0, 0) -> (0, 0, 0, 0)
+ldo_load_step.tran            error 1.39e-02/1.52e-03 -> 1.39e-02/1.52e-03  steps (2019, 0, 4051, 4051) -> (2019, 0, 4051, 4051)
+linear_supply.tran            error 5.91e-03/7.95e-04 -> 5.91e-03/7.95e-04  steps (1066, 34, 3451, 3451) -> (1066, 34, 3451, 3451)
+load_switch.tran              error 1.11e-04/3.92e-05 -> 1.11e-04/3.92e-05  steps (2292, 76, 5345, 5345) -> (2292, 76, 5345, 5345)
+logic_10k_coil.tran           error 6.12e-03/1.36e-03 -> 6.12e-03/1.36e-03  steps (105, 0, 298, 298) -> (105, 0, 298, 298)
+logic_1k_coil.tran            error 1.73e-02/5.57e-03 -> 1.73e-02/5.57e-03  steps (422, 0, 1177, 1177) -> (422, 0, 1177, 1177)
+mosrect.tran                  error 6.90e-04/7.40e-05 -> 6.90e-04/7.40e-05  steps (1010, 0, 2043, 2043) -> (1010, 0, 2043, 2043)
+opamp_macromodel.ac           error 5.26e-15/1.78e-15 -> 5.26e-15/1.78e-15  steps (0, 0, 0, 0) -> (0, 0, 0, 0)
+opamp_macromodel.op           error 0.00e+00/0.00e+00 -> 0.00e+00/0.00e+00  steps (0, 0, 0, 0) -> (0, 0, 0, 0)
+opamp_macromodel.tran         error 4.51e-03/3.67e-04 -> 4.51e-03/3.67e-04  steps (644, 2, 1292, 1292) -> (644, 2, 1292, 1292)
+rlc.tran                      error 9.73e-03/4.87e-03 -> 9.73e-03/4.87e-03  steps (122, 1, 246, 246) -> (122, 1, 157, 34)
+
+active_filter.tran     A      4.63 ms  B      2.05 ms  B/A 0.436 (0.284 to 0.483)  BYTES DIFFER
+opamp_macromodel.tran  A      1.20 ms  B      1.07 ms  B/A 0.890 (0.849 to 0.918)  BYTES DIFFER
+rlc.tran               A      0.15 ms  B      0.11 ms  B/A 0.724 (0.564 to 0.804)  BYTES DIFFER
+load_switch.tran       A      6.62 ms  B      6.60 ms  B/A 0.985 (0.923 to 1.051)  same bytes
+ldo_load_step.tran     A     13.40 ms  B     13.37 ms  B/A 0.998 (0.981 to 1.039)  same bytes
+logic_1k_coil.tran     A    254.63 ms  B    255.93 ms  B/A 0.999 (0.978 to 1.128)  same bytes
+logic_1k.tran          A    176.10 ms  B    173.62 ms  B/A 1.005 (0.959 to 1.023)  same bytes
+grid_ac_1k.ac          A     51.53 ms  B     52.12 ms  B/A 1.021 (0.948 to 1.357)  same bytes
+geometric mean         B/A 0.854, 1 worker(s) on 4-7
+DISTURBED on 4-7 (others: 148% of a core): void
+active_filter.tran     A      5.94 ms  B      2.66 ms  B/A 0.439 (0.347 to 0.531)  BYTES DIFFER
+opamp_macromodel.tran  A      1.33 ms  B      1.14 ms  B/A 0.870 (0.772 to 0.957)  BYTES DIFFER
+rlc.tran               A      0.19 ms  B      0.13 ms  B/A 0.676 (0.501 to 0.903)  BYTES DIFFER
+load_switch.tran       A      7.26 ms  B      7.32 ms  B/A 0.968 (0.798 to 1.210)  same bytes
+ldo_load_step.tran     A     15.12 ms  B     15.07 ms  B/A 0.996 (0.941 to 1.068)  same bytes
+logic_1k_coil.tran     A    254.96 ms  B    252.82 ms  B/A 0.994 (0.974 to 1.005)  same bytes
+logic_1k.tran          A    171.03 ms  B    172.20 ms  B/A 1.008 (0.973 to 1.048)  same bytes
+grid_ac_1k.ac          A     42.66 ms  B     44.06 ms  B/A 1.007 (0.928 to 1.057)  same bytes
+geometric mean         B/A 0.841, 1 worker(s) on 4-7
+DISTURBED on 4-7 (others: 144% of a core): void
+active_filter.tran     A      4.86 ms  B      2.06 ms  B/A 0.428 (0.326 to 0.529)  BYTES DIFFER
+opamp_macromodel.tran  A      1.26 ms  B      1.09 ms  B/A 0.878 (0.633 to 0.914)  BYTES DIFFER
+rlc.tran               A      0.15 ms  B      0.11 ms  B/A 0.743 (0.522 to 1.012)  BYTES DIFFER
+load_switch.tran       A      6.55 ms  B      6.45 ms  B/A 0.988 (0.968 to 1.031)  same bytes
+ldo_load_step.tran     A     13.30 ms  B     13.25 ms  B/A 0.996 (0.988 to 1.035)  same bytes
+logic_1k_coil.tran     A    254.40 ms  B    254.19 ms  B/A 1.006 (0.925 to 1.017)  same bytes
+logic_1k.tran          A    170.91 ms  B    172.21 ms  B/A 1.005 (0.981 to 1.071)  same bytes
+grid_ac_1k.ac          A     44.85 ms  B     44.78 ms  B/A 1.008 (0.959 to 1.061)  same bytes
+geometric mean         B/A 0.853, 1 worker(s) on 4-7
+DISTURBED on 4-7 (others: 91% of a core): void

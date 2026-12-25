@@ -206,7 +206,8 @@ pub fn sameCard(batch: Batch, words: []const f64) bool {
 
 /// Opens a batch of production model `kind` with the prepared `model_card` (from
 /// `prepare`) for at most `instance_capacity` instances. The batch stamps
-/// the iteration plane and merges the unknowns the card collapses
+/// the step-size plane where the model's partials are constant, else the
+/// iteration plane, and merges the unknowns the card collapses
 /// (docs/DECISIONS.md M8); every instance field determines an evaluation.
 /// A card a straight-line kernel admitted opens a batch of that kernel: its
 /// unknowns are the ones the card leaves free, terminals first as the model's.
@@ -221,7 +222,7 @@ pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, in
         .terminal_count = record.terminal_count,
         .internal_count = record.unknown_count - record.terminal_count,
         .field_count = record.field_count,
-        .plane = .iteration,
+        .plane = if (record.constant) .step_size else .iteration,
         .class_fields = everyField(record.field_count),
         .card = model_card,
         .merges = vera_map.merges(index, model_card, roots[0..record.unknown_count]),
