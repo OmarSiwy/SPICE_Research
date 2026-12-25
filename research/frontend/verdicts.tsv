@@ -25,7 +25,7 @@ pass	ac/device_capacitor_ac.sp
 pass	ac/device_diode_capacitance.sp	
 pass	ac/device_inductor_ac.sp	
 refused	ac/device_tline_delay.sp	the engine has no 'T' element
-refused	ac/device_urc_ac.sp	the engine has no 'U' element
+pass	ac/device_urc_ac.sp	
 pass	ac/diode_linearization_0p4.sp	
 pass	ac/diode_linearization_0p7.sp	
 pass	ac/diode_linearization_5.sp	
@@ -209,7 +209,7 @@ pass	dc/device_resistor_temp.sp
 pass	dc/device_vbic_forced_output.sp	
 pass	dc/device_vbic_gummel.sp	
 pass	dc/device_vbic_output.sp	
-wrong	dc/device_vbic_temp.sp	DC transfer characteristic: no column i(q1)
+other	dc/device_vbic_temp.sp	DC transfer characteristic: no column i(q1); ngspice 47 answers this deck as we do
 pass	dc/device_vdmos_output.sp	
 wrong	dc/diode_area_sidewall.sp	DC transfer characteristic: i(va)[0] = 2.68408504, not 2.356824271793954, 138857 tolerances off; kept: IBV counts per area at level 1 too, by the manual (7.2.2, IBVeff = IBV AREAeff) and ngspice's source since e828574, whose build says 2.684085039 as ours; 47 says 2.666334846, 45 the corpus' 2.356824272 (docs/DECISIONS.md M13)
 pass	dc/diode_forward.sp	
@@ -979,7 +979,7 @@ pass	tran/device_mos6_simpleinv.sp
 pass	tran/device_switch.sp	
 pass	tran/device_switch_hysteresis.sp	
 refused	tran/device_tline.sp	the engine has no 'T' element
-refused	tran/device_urc.sp	the engine has no 'U' element
+other	tran/device_urc.sp	Transient Analysis: i(v1)[82] = 1.04529835e-07, not 1.0758874275127e-07, 9.19236 tolerances off; ngspice 47 answers this deck as we do
 pass	tran/device_vsource.sp	
 refused	tran/diode_self_heating_tran.sp	'dmod' after a model's name: more nodes than this element has here, or a value without its name
 pass	tran/equal_current_sources.sp	
