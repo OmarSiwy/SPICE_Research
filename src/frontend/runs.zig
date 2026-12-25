@@ -250,16 +250,23 @@ fn sayHeld(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run
     };
 }
 
-/// Names the lines of an analysis that cannot have any, on its card.
+/// Names the deck's lines on the card of an analysis that cannot have any. One that rests on a period ends as cancelled with
+/// no reason of its own (docs/REQUESTS.md 81), and with a line in the circuit this is the reason.
 fn sayDelay(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
-    for (report.refusals, job.asks) |refusal, asked| if (refusal) |why| if (why == .delay) {
-        const lines = job.built.names.devices[why.delay.index()];
+    const batch = for (job.built.circuit.batches, 0..) |batch, at| {
+        if (device.kindOf(batch) == .line) break at;
+    } else return;
+    for (report.refusals, report.statuses, job.asks) |refusal, status, asked| {
+        const control = deck.outline.controls.items[asked.control];
+        const is_refused = if (refusal) |why| why == .delay else status == .cancelled and periodic.is(control.kind);
+        if (!is_refused) continue;
+        const lines = job.built.names.devices[batch];
         const arena = notes.arena.allocator();
         var named: std.ArrayList(u8) = .empty;
         for (lines[0..@min(lines.len, 8)]) |name| try named.print(arena, " {s}", .{name});
         if (lines.len > 8) try named.print(arena, " and {d} more", .{lines.len - 8});
-        try notes.warn(&deck.outline.files, .unsupported, deck.outline.controls.items[asked.control].card, "this analysis has no way to say a delay, and the deck has lines:{s}", .{named.items});
-    };
+        try notes.warn(&deck.outline.files, .unsupported, control.card, "this analysis has no way to say a delay, and the deck has lines:{s}", .{named.items});
+    }
 }
 
 /// Names a coil that has no current of its own at rest, where an analysis of `job` failed: the likely reason, and one a

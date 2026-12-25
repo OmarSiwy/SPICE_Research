@@ -152,11 +152,21 @@ test "every analysis the guide names has the line, and the others name it" {
     try testing.expectApproxEqAbs(-@sqrt(0.5), ports.data[through + 1], 1e-9);
     try testing.expectApproxEqAbs(0, ports.data[2 * try columnOf(ports, "s_1_1")], 1e-9);
     try testing.expectEqual(0, notes.rows.items.len);
-    for ([_][]const u8{ ".hb v(b) 1meg\n", ".tran 0.1n 5n\n.trannoise v(b) time=1n\n" }) |card| {
+    for ([_][]const u8{
+        ".hb v(b) 1meg\n",
+        ".hb 1meg\n",
+        ".pss v(b) 1meg\n",
+        ".pss 1meg\n",
+        ".hb 1meg\n.hbac lin 1 1k 1k\n",
+        ".hb 1meg\n.hbnoise v(b) v1 lin 1 1k 1k\n",
+        ".pac 1meg lin 1 1k 1k 2\n",
+        ".pnoise v(b) v1 lin 1 1k 1k 1meg 3\n",
+        ".tran 0.1n 5n\n.trannoise v(b) time=1n\n",
+    }) |card| {
         errdefer std.debug.print("{s}\n", .{card});
         var others: frontend.Notes = .init(testing.allocator);
         defer others.deinit();
-        const swing = "swing\nv1 s 0 sin(0 1 100meg)\nr1 s a 50\nt1 a 0 b 0 z0=75 td=1n rel=0.9\nr2 b 0 100\nc2 b 0 1p\n";
+        const swing = "swing\nv1 s 0 sin(0 1 1meg) ac 1\nr1 s a 50\nt1 a 0 b 0 z0=75 td=1n rel=0.9\nr2 b 0 100\nc2 b 0 1p\n";
         _ = try answer(arena.allocator(), &others, try std.mem.concat(arena.allocator(), u8, &.{ swing, card }));
         try testing.expect(others.rows.items.len > 0);
         try testing.expect(std.mem.find(u8, others.rows.items[0].text, "lines: t1") != null);
