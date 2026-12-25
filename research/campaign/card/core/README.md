@@ -474,3 +474,73 @@ Of 56.3 s on the RTX 3070 beside 16 cores (46.0 the card, 8.4 the inverses, 2.0 
 
 The two cards' ratio on the solve is 4.0 here (45.98 s for 11.43), not 5: 16 for the transistors, 1.6 to 2.3 for the long pieces, 3.4 to 3.7 for the rest.
 
+### Lever 1, long rows over several groups: its line (25 December 2026, before its code)
+
+A row of over 4,096 entries, for which a group's 32 pieces would be over 128 long, is cut into parts of at most 32 pieces of 64. A part is a row of its own in the product, its sum laid behind the unknowns; a second launch of the same kernel adds a row's parts. Shorter rows are cut as before, so a circuit without such a row keeps its bytes and its launches. It goes in if:
+
+1. `layout_rw` takes at least 3 s less of the 56.3 on the RTX 3070, in turns with the program before it, alone on the machine;
+2. it takes the same 1,015 steps and 1 rejected, reads 0xa5a5a5a5, and gives the same bytes run after run;
+3. every node of `layout_100k` stands within 1e-5 V of the host's window, as before; how far the sums' new order moves a node is written down;
+4. `digital_pll_use`, `caravel_clocking_use`, `logic_10k` and `sram_10k` give the bytes they gave, in at most 1.01 of the time;
+5. a test holds a product with such a row to its definition, seen red without the second launch;
+6. it costs at most 40 lines of `src/`.
+
+**The result (25 December 2026): in, with one clause missed.** Program before and after in turns on the RTX 3070, the whole machine halted, both halts ALONE; 4a8439b9 against `main`'s 03cf17f3.
+
+| Line | Found | |
+|---|---|---|
+| 1. At least 3 s less | `layout_rw` 56.07 and 56.18 s before, 47.69 and 47.41 after: 8.6 s, 0.847; **3.9 s of them by the kernel, the rest by chance** (below) | holds |
+| 2. Steps, word, bytes | 1,015 and 1 rejected, 0xa5a5a5a5, both turns the same bytes; 542 rounds for 525 | holds |
+| 3. `layout_100k` against the host's window | 153,020 nodes at 79 points: at most 9.5e-6 V (`n126209`, the last point), as before; the new order of sums moved a node by at most 3.5e-8 V; two processes the same bytes | holds |
+| 4. Time of the small four, five turns | 1.002, 0.993, 1.000, 0.999 | holds |
+| 4. Bytes of the small four | three keep theirs; **`caravel_clocking_use` does not**: its longest row is 4,620 entries, and two of its four inverses have two or three such rows, cut into 6 and 9 parts. The longest of the others is 4,052 (`digital_pll_use`), 48 entries under the bound. Its 64 watched nodes moved by at most 7.3e-11 V; all 5,152 stand within 1.6e-7 V of the host's window | **missed** |
+| 5. A test, red without the second launch | `tests/card_oracle.zig`, a last row of 7,000 entries: 7 for 140,056 | holds |
+| 6. Lines | 39 | holds |
+
+The line of bytes was written on the belief that no small circuit has a row over 4,096 entries. The lead took it on the distance (25 December).
+
+**What of the 8.6 s is the kernel's: 3.9.** The new order of sums moved the count too, at the same steps: 5,016 applications for 5,505 and 9 inverses for 14. Another circuit may fall the other way. So one program ran `layout_rw` with the long rows uncut and cut, in turns, twice each, every kernel waited for (branch `card-beside-trial`; three turns ALONE, the fourth DISTURBED on the host at 63% of a core, its kernels within 1% of the second's):
+
+| Held product down, by length of step | Uncut, us a launch | Cut, parts added | Launches of the cut run | Saves, s |
+|---|---|---|---|---|
+| the longest | 775.5 | 412.9 | 9,484 | 3.44 |
+| a 4th of it | 577.2 | 344.8 | 1,422 | 0.33 |
+| a 16th | 454.7 | 320.4 | 642 | 0.09 |
+| a 64th and a 256th | 337.3, 291.0 | 293.8, 276.9 | 416, 78 | 0.02 |
+| **all** | 8.63 s | 4.76 s | 12,042 | **3.87**, second turns 3.90 |
+
+*The control:* the product up, whose code is the same, takes 3.26 s both ways at these launches, and the transistors 32.1 to 32.3 ms a launch in all four runs.
+
+*The other 4.7 s, by arithmetic:* five inverses fewer are 3.0 s, 489 applications fewer some 2.2, 17 rounds more cost 0.7.
+
+*How far a count spreads* (`cardwait`, the same code, the stop of GMRES moved by 2%): 5,241, 5,016 and 5,307 applications, 533, 542 and 527 rounds, 8, 9 and 8 inverses at stops of 0.98e-3, 1e-3 and 1.02e-3. So 5,016 is the low end and 5,188 the number to reckon with. The uncut rows were counted at one stop only, so whether their 14 inverses were a bad draw is not known.
+
+*Two readings that were wrong first.* The whole 8.6 s were credited to the kernel; then 779 us of one morning's run were set against 392 of a run hours later, which gave 4.0 to 4.7 s. Kernels nobody had touched were 5 to 18% faster in that second run.
+
+The down product still takes 413 us where the one up takes 275. The H100 has not run this: 2.5 to 3.7 of its 21 s stand as an estimate of the kernel alone.
+
+## 12. For the cleanup: what may go, and the traps
+
+`src/window/card` is 1,701 code lines (25 December 2026). By a search for names no declaration in it is unused, so what can go is said twice, not dead. By reading, not tried; lines are estimates.
+
+| What | Where | Lines |
+|---|---|---|
+| ngspice's verdict is written twice: `passed`, `converged`, the limit, and a step taking over its predecessor's exact grid | `judge.zig` `judge`, `../pass.zig` `pass` and `judge` | 8, and one rule in one place |
+| `near_tolerances`, 30, twice | `judge.zig`, `../sweep.zig` | 2 |
+| Fifteen fields given one by one that could be defaults | `loop.zig` `init` | 10 |
+| A struct around `apply` that only carries the direction's number, which could be a field as the round's is | `loop.zig` `solve` | 6 |
+| Which chain a chain is, asked by comparing the name of its count | `kernels.zig` `Chain` | 2 |
+
+*Looks double and is not:* the GMRES in `solve` and `solver/linear/gmres.zig` (that one is over lanes on the host and owns its basis); `L^-1` by rows and by columns (each product reads its own); `card_on_host` and `host_room`, which only tests set, and without which no test can have a card refuse or stop.
+
+**The traps.** The first one happened; the others are what the code leans on without saying it twice:
+
+- **`view.products[i]` by a number of the run.** Every thread then copies the whole view onto its stack in the card's memory: 406 us a launch for 26. Choose with an `if`. No test sees it, only the clock or `.local` in the PTX.
+- **The order 0, 2, 1 in `apply`.** The product up reads what the added parts leave in `middle`.
+- **`renew` clears `in_use`.** That drops the recorded launches, which hold the old inverses' groups by value. Without it the card replays groups that are gone.
+- **`held_rows` is the stride** of the pivots and the length of `middle`, not the unknowns.
+- **The bound of 4,096 entries.** `digital_pll_use` has a row of 4,052. Other pieces or another share of a group move its bytes, and `caravel_clocking_use`'s.
+- **The basis stays f64.** It is orthogonalised in one pass; in f32 the applications went up (1.030, `card-wait`).
+- **In `Sites` a step before this one is read where the threads share it**, for the plane is being written by the thread beside.
+- **Four doublings, for 16 threads a chain.** Another `lanes_max` leaves the sums on the other side.
+- **After any change:** `tests/card_oracle.zig` and `tests/card_window.zig` on a real card and on the host's kernels, then `layout_rw` in turns, old and new in one program: the bytes say nothing about the time.
