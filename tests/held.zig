@@ -83,8 +83,8 @@ fn expectSame(arena: Allocator, circuit: *const Circuit, params: tran.Params, pi
 /// capacitor to ground, `chords` to nodes drawn at random, and one
 /// square-law transistor: few entries that fill in to a thick factor. With
 /// `currents` an ammeter behind the pulse, one between two nodes and a
-/// coil; or two ammeters across one pair of nodes, whose currents no equation tells apart; or two lines of 4 ps,
-/// one from the pulse itself. `linear` is `taken` without the transistor.
+/// coil; or two ammeters across one pair of nodes, whose currents no equation tells apart; or three lines of 4 ps,
+/// one from the pulse itself and one whose ends share a node. `linear` is `taken` without the transistor.
 fn tangle(gpa: Allocator, nodes: u32, chords: u32, currents: enum { none, taken, looped, linear, lined }) !Circuit {
     const taken = currents == .taken or currents == .linear;
     var b: core.circuit.Builder = try .init(gpa, .{ .nodes = nodes + 2, .name_bytes = 8 * nodes, .voltage_sources = 3, .waveform_values = 7, .resistors = nodes, .capacitors = nodes * (1 + chords), .batches = 2 });
@@ -102,7 +102,8 @@ fn tangle(gpa: Allocator, nodes: u32, chords: u32, currents: enum { none, taken,
     if (currents == .looped) b.voltageSource(ids[7], ids[90], 0);
     if (taken) (try device.card(&b, .lrs, .{}, 1)).instance(&b, .{ ids[20], ids[200] }, .{ .l = 1e-9, .rs = 0.5 });
     if (currents == .lined) {
-        const lines = try device.card(&b, .line, .{}, 2);
+        const lines = try device.card(&b, .line, .{}, 3);
+        lines.instance(&b, .{ ids[40], ids[60], ids[300], ids[60] }, .{ .seconds = 4e-12, .absolute = 1e12 });
         for ([2]core.circuit.NodeId{ ids[20], in }, [2]core.circuit.NodeId{ ids[200], ids[30] }) |near, far| lines.instance(&b, .{ near, core.circuit.ground, far, core.circuit.ground }, .{ .seconds = 4e-12, .absolute = 1e12 });
     }
     for (ids, 0..) |id, index| {
@@ -234,7 +235,7 @@ test "a coil and two ammeters leave a circuit its held factor, and two sources a
     try testing.expectEqualStrings("i(batch0.0.0) lrs n20 n200", writer.buffered());
 }
 
-test "lines without loss leave a circuit its held factor, one of them straight at a source" {
+test "lines without loss leave a circuit its held factor, one straight at a source and one with a node at both ends" {
     // Oracle: the same run with sparse LU pinned, as in the first test. In time an end's equation reads its own volts and current alone.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();

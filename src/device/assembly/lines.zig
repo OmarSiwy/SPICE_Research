@@ -6,12 +6,13 @@
 //! Cites: ngspice 47 `traload.c`, `tratrunc.c`, `traacct.c`, `cktsetbk.c`; docs/DECISIONS.md T17.
 //!
 //! Contents:
-//! - `pub const Delay = struct`: a slot of the matrix that at a frequency is what it is at rest times `exp(-j w seconds)`.
+//! - `pub const Delay = struct`: what an end reads of the other, which turns with the frequency.
 //! - `pub const Lines = struct`: one lane batch's.
 //!     - `pub fn init(arena: Allocator, circuit: *const Circuit, layout: root.Layout, stage: *root.Stage, vntol: f64) Allocator.Error!Lines`
 //!     - `pub fn start(lines: *Lines, arena: Allocator, x: []const f64, given: []const bool, clock: *Clock) Allocator.Error!void`
 //!     - `pub fn arrive(lines: *const Lines, times: []const f64, base: []const f64, offset: []f64) void`
 //!     - `pub fn accept(lines: *Lines, arena: Allocator, x: []const f64, clock: *Clock, results: []const integrate.clock.Result) Allocator.Error!void`
+//! - `pub fn setMoving(circuit: *const Circuit, layout: root.Layout, stage: *root.Stage) void`
 //! - `pub fn longestStep(circuit: *const Circuit) f64`
 //! - `pub fn delaysOf(gpa: Allocator, circuit: *const Circuit, layout: root.Layout, pattern: core.pattern.Pattern) Allocator.Error![]Delay`
 
@@ -25,8 +26,9 @@ const laneIndex = core.lanes.laneIndex;
 const Circuit = core.circuit.Circuit;
 const Clock = integrate.clock.Clock;
 
-/// A slot of the matrix that at a frequency is what it is at rest times `exp(-j w seconds)`.
-pub const Delay = struct { slot: u32, seconds: f64 };
+/// What an end's equation reads of the other end in `slot`, at rest `share`, or all that is there: at a frequency `exp(-j w seconds)` of that,
+/// in time nothing. Whether the end has something of its `own` there: the ends of a line may share a node.
+pub const Delay = struct { slot: u32, seconds: f64, share: ?f64, own: bool };
 
 /// The lines of one lane batch and what they remember: no more than the points the run itself keeps.
 pub const Lines = struct {
@@ -42,9 +44,9 @@ pub const Lines = struct {
     /// where the card does not say from which change on it counts, it is from `vntol`.
     pub fn init(arena: Allocator, circuit: *const Circuit, layout: root.Layout, stage: *root.Stage, vntol: f64) Allocator.Error!Lines {
         const lanes = stage.lane_count;
+        setMoving(circuit, layout, stage);
         var all: std.ArrayList(Line) = .empty;
-        for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| if (device.kindOf(batch) == .line) {
-            @memset(stage.field(offsets, std.meta.fieldIndex(Instance, "moving").?), 1);
+        for (circuit.batches, 0..) |batch, index| if (device.kindOf(batch) == .line) {
             for (0..batch.instance_count) |instance| try all.append(arena, .of(layout, index, &batch, instance));
             for (all.items[all.items.len - batch.instance_count ..]) |*line| if (line.card.absolute < 0) {
                 line.card.absolute = 16 * vntol / line.card.seconds;
@@ -150,6 +152,11 @@ const Line = struct {
     }
 };
 
+/// Sets the lines of `circuit` moving in `stage`: from its next evaluation on an end reads nothing of the other.
+pub fn setMoving(circuit: *const Circuit, layout: root.Layout, stage: *root.Stage) void {
+    for (circuit.batches, layout.offsets) |batch, offsets| if (device.kindOf(batch) == .line) @memset(stage.field(offsets, std.meta.fieldIndex(Instance, "moving").?), 1);
+}
+
 /// The longest step that may be taken on `circuit`: half its shortest delay. ngspice has no such bound: its rule for the step after a turned
 /// wave leaves nothing of a step near one delay, and past a delay an end reads what is not known yet, where rounding grows from echo to echo.
 pub fn longestStep(circuit: *const Circuit) f64 {
@@ -160,17 +167,19 @@ pub fn longestStep(circuit: *const Circuit) f64 {
     return 0.5 * shortest;
 }
 
-/// Of every line of `circuit` the slots of `pattern` by which each end's equation reads the other end. The caller owns them.
+/// Of every line of `circuit` what each end's equation reads of the other end, in slots of `pattern`. The caller owns them.
 pub fn delaysOf(gpa: Allocator, circuit: *const Circuit, layout: root.Layout, pattern: core.pattern.Pattern) Allocator.Error![]Delay {
     var delays: std.ArrayList(Delay) = .empty;
     errdefer delays.deinit(gpa);
     for (circuit.batches, 0..) |batch, index| if (device.kindOf(batch) == .line) for (0..batch.instance_count) |instance| {
         const line: Line = .of(layout, index, &batch, instance);
-        for ([6][2]u8{ .{ 4, 2 }, .{ 4, 3 }, .{ 4, 5 }, .{ 5, 0 }, .{ 5, 1 }, .{ 5, 4 } }) |entry| {
-            const column = line.unknowns[entry[1]];
+        for ([6]struct { u8, u8, ?f64 }{ .{ 0, 2, -1 }, .{ 0, 3, 1 }, .{ 0, 5, null }, .{ 1, 0, -1 }, .{ 1, 1, 1 }, .{ 1, 4, null } }) |entry| {
+            const end, const read, const share = entry;
+            const column = line.unknowns[read];
             if (column == circuit.unknown_count) continue; // ground
+            const own = column == line.unknowns[2 * end] or column == line.unknowns[2 * end + 1];
             for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-                if (pattern.row_of[slot].index() == line.unknowns[entry[0]]) try delays.append(gpa, .{ .slot = @intCast(slot), .seconds = line.card.seconds });
+                if (pattern.row_of[slot].index() == line.unknowns[4 + end]) try delays.append(gpa, .{ .slot = @intCast(slot), .seconds = line.card.seconds, .share = share, .own = own });
             }
         }
     };
