@@ -1,0 +1,28 @@
+Forty runs of a chain whose transistors differ, as a user types it
+.model nch nmos level=1 vto=0.45 kp=200u lambda=0.1 gamma=0.4 phi=0.8 tox=4n cgso=0.3n cgdo=0.3n
+.model pch pmos level=1 vto=-0.45 kp=80u lambda=0.1 gamma=0.4 phi=0.8 tox=4n cgso=0.3n cgdo=0.3n
+.subckt inv a y vdd
+mp y a vdd vdd pch w={2u*agauss(1, 0.03, 1)} l=0.18u
+mn y a 0 0 nch w={1u*agauss(1, 0.03, 1)} l=0.18u
+cl y 0 {5f*agauss(1, 0.05, 1)}
+.ends
+.subckt ten a y vdd
+x1 a n1 vdd inv
+x2 n1 n2 vdd inv
+x3 n2 n3 vdd inv
+x4 n3 n4 vdd inv
+x5 n4 n5 vdd inv
+x6 n5 n6 vdd inv
+x7 n6 n7 vdd inv
+x8 n7 n8 vdd inv
+x9 n8 n9 vdd inv
+x10 n9 y vdd inv
+.ends
+vdd vdd 0 1.8
+v1 a 0 pulse(0 1.8 0.1n 20p 20p 1n 2n)
+xa a b vdd ten
+xb b c vdd ten
+.mc 40
+.tran 5p 2n
+.meas tran delay trig v(a) val=0.9 rise=1 targ v(c) val=0.9 rise=1
+.end

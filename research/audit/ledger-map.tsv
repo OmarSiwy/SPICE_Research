@@ -1,0 +1,75 @@
+# Written by `ledger.py map`: line of the ledger, the share of its instructions in the row's functions, row of docs/OPTIMIZATIONS.md.
+logic_1k.tran	0.1728	Replay compiled apart with and without blocks
+logic_1k.tran	0.1550	Curvature table turned eight by eight
+logic_1k.tran	0.1377	One factor steers many solves
+logic_1k.tran	0.1359	One allocation carved into planes
+logic_1k.tran	0.1359	Held solve in single precision
+logic_1k.tran	0.1242	Sweeps by levels in slices
+logic_1k.tran	0.1233	Empty rows skipped in place
+logic_1k.tran	0.1049	Indexed loads instead of gathers
+logic_1k.tran	0.1049	Row indices of two bytes
+logic_1k.tran	0.0976	Lane batches in vectors
+logic_1k.tran	0.0861	One lane's own way in replay and closing
+logic_1k.tran	0.0861	One run over blocks of every card
+logic_1k.tran	0.0860	Matrix and residual in one run, cut by work
+logic_1k.tran	0.0806	A sleeper closed once a step
+logic_1k.tran	0.0770	Replay on a budget
+logic_1k.tran	0.0704	Eight slots of one shape summed side by side
+logic_1k.tran	0.0676	Running sums held in a local
+logic_1k.tran	0.0676	Product with the step plane inside the row sums
+logic_1k.tran	0.0576	Three weights a sleeper's test
+logic_1k.tran	0.0537	Matrix product by slices of sixteen
+logic_1k.tran	0.0524	Lane family with scalars at width one
+logic_1k.tran	0.0520	Neighbouring cells named by one word
+logic_1k.tran	0.0480	A sleeper's rows off one line
+logic_1k.tran	0.0420	Points copied whole, the awake put back
+logic_1k.tran	0.0395	Sign turned by its bit
+logic_1k.tran	0.0302	Absent outputs read a column of zeros
+logic_1k.tran	0.0299	Flags in place of pool barriers
+logic_1k.tran	0.0299	Transistor's block before the slots
+logic_1k.tran	0.0291	One worker touches no flag
+logic_1k.tran	0.0284	Blocks stand while the step's weight stands
+logic_1k.tran	0.0244	Bound without divisions
+logic_1k.tran	0.0239	Pool of one runs in place
+logic_1k.tran	0.0239	Caller takes the block of a helper that is late
+logic_1k.tran	0.0208	Inner nodes read as one stretch
+logic_1k.tran	0.0188	The awake collected and dealt in packs
+logic_1k.tran	0.0177	Tables only listed for short sessions
+logic_1k.tran	0.0135	Long sums walked two at once
+logic_1k.tran	0.0113	Charges moved without an evaluation
+logic_1k.tran	0.0102	Lone lane's test in vectors
+logic_1k.tran	0.0100	16,384 unknowns before a second worker
+logic_1k.tran	0.0098	Matrix of branches without device state
+logic_1k.tran	0.0082	Passes over entries in vectors
+logic_1k.tran	0.0076	One lane gathered by a plain loop
+logic_1k.tran	0.0076	One pool run a gather
+logic_1k.tran	0.0076	Ground as one more entry held at zero
+logic_1k.tran	0.0061	Values laid out once a solve
+logic_1k.tran	0.0059	Two value planes
+logic_1k.tran	0.0047	Held columns only for moving sources
+logic_1k.tran	0.0043	A step's past summed once
+logic_1k.tran	0.0041	Transient planes made before stepping
+logic_1k.tran	0.0041	Rows of one analysis as lanes of one batch
+logic_1k.tran	0.0038	Fixed nodes out of the matrix
+logic_1k.tran	0.0034	Nodes above parts by thinned inverse
+logic_1k.tran	0.0034	Pivots kept as reciprocals
+logic_1k.tran	0.0034	Columns wait at next row
+logic_1k.tran	0.0034	Thinned factor of the held matrix
+logic_1k.tran	0.0033	Mirrored entry found by walking along
+logic_1k.tran	0.0030	Curvature in f32, an element's own together
+logic_1k.tran	0.0028	Stage handed on by pointer
+logic_1k.tran	0.0028	Assertions that scan run in checked builds only
+logic_1k.tran	0.0026	No test of a refused lane
+logic_1k.tran	0.0026	One gather for all batches of the shared run
+logic_1k.tran	0.0026	Table lists grown where they stay
+logic_1k.tran	0.0026	Calls kept between iterations
+logic_1k.tran	0.0024	Sort key packed into one number
+logic_1k.tran	0.0022	Charges as sums of whole columns
+logic_1k.tran	0.0021	Host kernel run in SIMD lanes
+logic_1k.tran	0.0014	Column rows by byte flags
+logic_1k.tran	0.0013	A coil taken for a wire
+logic_1k.tran	0.0012	Assembly in one team run
+logic_1k.tran	0.0012	Scratch tables cut from one allocation
+logic_1k.tran	0.0011	Stamps in place of cleared marks
+logic_1k.tran	0.0011	Everything of a batch in columns, lanes adjacent
+logic_1k.tran	0.0011	Terms counted, then written

@@ -1,0 +1,18 @@
+A user's first deck: a clipper behind a filter
+.model d1 d is=1e-14 rs=5 cjo=2p tt=1n
+.model nch nmos level=1 vto=0.5 kp=200u lambda=0.1 gamma=0.4 phi=0.8 tox=4n cgso=0.3n cgdo=0.3n
+v1 in 0 dc 0.5 ac 1 sin(0.5 0.4 1meg)
+vdd vdd 0 1.8
+r1 in g 1k
+c1 g 0 5p
+d1 g 0 d1
+m1 out g 0 0 nch w=10u l=0.5u
+r2 vdd out 5k
+c2 out 0 1p
+.op
+.ac dec 20 1k 10g
+.tran 5n 20u
+.meas tran most max v(out)
+.meas tran late when v(out)=0.9 cross=2
+.print tran v(out) v(g)
+.end
