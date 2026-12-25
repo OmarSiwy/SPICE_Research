@@ -1049,7 +1049,7 @@ refused	tran/txl_tran_matched_step.sp	the engine has no 'Y' element
 refused	tran/txl_tran_mismatched_load.sp	the engine has no 'Y' element
 refused	tran/txl_tran_sine_past_2048.sp	the engine has no 'Y' element
 refused	tran/txl_wide_batch_1000.sp	the engine has no 'Y' element
-wrong	tran/uic_t0_row.sp	Transient Analysis: i(v1)[0] = 0, not -0.002
+wrong	tran/uic_t0_row.sp	Transient Analysis: v(b)[0] = 0.000199980002, not 0.0
 pass	tran/vdmos_gate_charge.sp	
 refused	tran/zero_abstol_vntol.sp	'abstol' is out of its range
 refused	tran/zero_vntol_chgtol.sp	'vntol' is out of its range
