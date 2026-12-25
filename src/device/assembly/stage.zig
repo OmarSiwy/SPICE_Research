@@ -62,11 +62,6 @@ const BatchId = core.circuit.BatchId;
 /// of the same circuit: they take `Shared.asked` back (`operating_point/late.zig`).
 pub const Asked = struct { circuit: *const Circuit, plane: core.circuit.ValuePlane, starting: bool, static: bool, replays: bool, width: exec.Width };
 
-/// Transistors of one batch from which closing them over their inner nodes
-/// is no slower than leaving those in the matrix: four are closed side by
-/// side, and fewer pay for four (DECISIONS DN4).
-const closed_least = 3;
-
 /// The run `linearize` shares out over batches: how many, their elements,
 /// the entries `first .. end` that gather them, and whether batches of the plane go by themselves.
 pub const Shared = struct { asked: ?Asked = null, count: usize = 0, elements: u64 = 0, first: usize = 0, end: usize = 0, others: bool = false };
@@ -619,6 +614,11 @@ pub const Remembered = struct {
         return points + record.state_count;
     }
 };
+
+/// Transistors of one batch from which closing them over their inner nodes
+/// is no slower than leaving those in the matrix: four are closed side by
+/// side, and fewer pay for four (DECISIONS DN4).
+const closed_least = 3;
 
 /// The largest columns of one batch, and the totals over batches,
 /// `Remembered.init` sizes its planes by.
