@@ -74,12 +74,23 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 
 ### card-slices Held products a thread an entry: OPEN
 
-**2026-12-25.** A bench outside the program, on a machine that was not quiet.
+**2026-12-25.** A bench outside the program, ALONE, RTX 3070.
 
 - **What it is.** A thread takes one entry of a held inverse and all steps of the stage, which lie side by side; short rows lie in slices of 32 of like length, long ones in chunks whose sums a second launch adds.
-- **Measured** (RTX 3070, disturbed): one application's four products 1,037 us for today's 2,605. Most of that is the long rows, which are being cut apart from this.
-- **Reasoning.** A product by columns, which has no long row, takes 27 us and 11,930 over the processors: nearly all of it is work of the processors, and there a thread that loads for all steps at once does less.
-- **Kill line.** On 8 processors, over 0.7 of the products as they are once the long rows are cut.
+- **Measured,** one application's four products, against long rows cut as in card-long-rows: 1,044 us for 1,457 on 46 processors, 1,126 for 2,173 on 22, 2,645 for 5,671 on 8. Its kill line, 0.7 on 8 processors, holds at 0.47.
+- **Worth, estimated:** some 2 s of 47.5 on this card, 0.6 to 1.0 s on an H100.
+- **Reasoning.** With the long rows cut, both products are bound by processors, and a thread that loads for all steps at once does less. On this card memory takes over soon after.
+- **Not built:** 60 to 80 lines, 126 MB an inverse for 90, and a sorting on the host for every inverse.
+- **Evidence.** [Report](../../../research/campaign/card/wait/README.md).
+
+### card-asleep Sleeping transistors skipped on a card: DISCARDED
+
+**2026-12-25.** Counted on `layout_rw` at 12 steps, no kernel written.
+
+- **What it is.** A transistor whose terminals hardly moved since it was last evaluated keeps its linear model, as on the CPU.
+- **Counted** over 542 rounds: 59% moved by more than 1 uV, 41% by 10 uV, 25% by 0.1 mV, 13% by 1 mV. The line was half, and 1 uV is the fixed threshold whose error is known.
+- **Reasoning.** What it could save is this card's double precision, 17.5 s of 56; an H100 spends about a second on all transistors.
+- **What would reopen it.** The CPU's budget a terminal (ce-budget) counted at 12 steps, on a card poor in double precision.
 - **Evidence.** [Report](../../../research/campaign/card/wait/README.md).
 
 ### card-sweeps The held factor improved on the card: DISCARDED for now

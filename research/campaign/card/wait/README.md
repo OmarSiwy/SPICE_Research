@@ -1,6 +1,8 @@
 # Where a card's waiting goes: `layout_rw`, 25 December 2026
 
-Measured on an RTX 3070 and a Ryzen 9 3950X at 0e6be8f4 with `trial.diff`; the H100 is the paid run's log (`../core/paid`, branch `run/layout`) and arithmetic. The same question by `card`, with its own timers: `../core/README.md`, section 11, on `card-h100-record`.
+**In short.** What bound the solve was one thread's walk down a row of 98,652 entries; `card-long-rows` mends it, 56.1 to 47.5 s on the RTX 3070. Of four further levers none is built: the basis in f32 and a looser stop are out, sleeping transistors are out by their line, held products in slices are a lead of some 2 s here and 0.6 to 1.0 on an H100 (estimates).
+
+Measured on an RTX 3070 and a Ryzen 9 3950X at 0e6be8f4 with `trial.diff`, what stands on `card-long-rows` with `trial-2.diff` on d1cbd7b7; the H100 is the paid run's log (`../core/paid`, branch `run/layout`) and arithmetic. The same question by `card`, with its own timers: `../core/README.md`, section 11, on `card-h100-record`.
 
 ## The parts here
 
@@ -61,9 +63,29 @@ A residual over its row's own diagonal does not bound the update.
 
 A tenth of a tolerance is up to 1.8e-4 V at 1.8 V, and the answers are held to 1e-5; what that leaves, under 0.01, saves at most 182 applications. The largest update of the median round is 1,200 tolerances: the solves are long because the circuit moves, not because they are too exact.
 
-## Held products in slices: a bench
+## Lever 1, held products in slices: a bench
 
-`held.cu`, one application's four products of one inverse, 46 processors, DISTURBED: today 2,605 us; eight loads asked for ahead of their sums 2,052; a thread an entry with the stage's steps side by side, long rows in chunks added by a second launch, 1,234, 1,037 and 1,090 at chunks 4, 16 and 64 deep. The largest difference from today's result is 4.6e-11 of 9.7e-5. Most of the gain is the long rows', which `card` writes.
+`held.cu`, `held.txt`: the four products of one application, one inverse, on 46, 22 and 8 processors (MPS), ALONE; two earlier runs, disturbed, agree within 1%. A thread takes one entry and every step of the stage, which lie side by side; short rows in slices of 32 of like length, long ones in chunks of 64 deep whose sums a second launch adds. Against it the rows as `card-long-rows` cuts them, rebuilt in the bench with whole indices; not the program's own kernel. The largest difference from today's result is 4.6e-11 of 9.7e-5.
+
+| Processors | Before the long rows were cut | Long rows cut | Slices, 16 and 64 deep | Best over long rows cut |
+|---|---|---|---|---|
+| 46 | 2,593 us | 1,457 | 1,044, 1,093 | 0.72 |
+| 22 | 3,350 | 2,173 | 1,142, 1,126 | 0.52 |
+| 8 | 7,058 | 5,671 | 2,685, 2,645 | 0.47 |
+
+- **RTX 3070, estimate from the bench:** 413 us an application, 2.1 s of `layout_rw` at 5,016 applications, up to 2.5 with the 1.18 inverses a stage has in use on average.
+- **H100, estimate:** 0.6 to 1.0 s, from the lines through 22 and 8 processors carried to 132. The same way of reckoning missed the paid run by 24%.
+- **Price:** some 60 to 80 lines (guessed), 126 MB an inverse for 90, and the sorting into slices on the host for every inverse. Not built.
+
+## Lever 4, sleeping transistors: the count
+
+`trial-2.diff`, `trial=awake`: every transistor at every step of every round of `layout_rw`, 542 rounds, 1.06 billion in all. Awake is one with a terminal that moved by more than the threshold since it was last evaluated under that threshold; a step that enters takes over what the nearest evaluated step before it knows.
+
+| Moved by more than | 1 uV | 10 uV | 0.1 mV | 1 mV | 10 mV |
+|---|---|---|---|---|---|
+| Awake at 12 steps | **59%** | 41% | 25% | 13% | 5% |
+
+**Out by its line, over half awake**, at 1 uV, the only fixed threshold whose added error is known (r5t-R1). The CPU evaluates 26.6% on this deck by another rule, a budget a terminal (ce-budget), one step at a time. What that rule would give at 12 steps was not counted: the run at one step that was to tie the two together was not made.
 
 ## Lever 2, the basis in f32: its line, before its code (25 December 2026)
 
