@@ -53,6 +53,8 @@ pub const Network = struct {
     }
 };
 
+const Complex = std.math.Complex(f64);
+
 /// By number.
 pub fn before(_: void, a: Port, b: Port) bool {
     return a.number < b.number;
@@ -110,8 +112,6 @@ pub fn withParameters(arena: Allocator, ports: []const Port, drives: []const Res
 }
 
 // ---- private ----
-
-const Complex = std.math.Complex(f64);
 
 /// The voltage across `port` at `point` of `drive`, a small-signal run: the frequency, then every unknown.
 fn across(drive: Result, point: usize, port: Port) Complex {
