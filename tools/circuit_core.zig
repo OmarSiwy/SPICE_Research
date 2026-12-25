@@ -65,8 +65,6 @@ const Arguments = struct {
     out: ?[]const u8 = null,
     store: ?[]const u8 = null,
     commit: []const u8 = "unknown",
-    driver: ?[]const u8 = null,
-    oracle_passed: bool = false,
     /// What the session is asked beyond the dump: its pins and options.
     rest: []const []const u8 = &.{},
 };
@@ -131,10 +129,6 @@ fn sort(arena: Allocator, words: []const [:0]const u8) !Arguments {
             arguments.store = path;
         } else if (valueOf(word, "commit=")) |commit| {
             arguments.commit = commit;
-        } else if (valueOf(word, "driver=")) |driver| {
-            arguments.driver = driver;
-        } else if (std.mem.eql(u8, word, "oracle=passed")) {
-            arguments.oracle_passed = true;
         } else if (arguments.dump == null and std.mem.findScalar(u8, word, '=') == null) {
             arguments.dump = word;
         } else try rest.append(arena, word);
@@ -157,7 +151,6 @@ fn calibrate(init: std.process.Init, arguments: Arguments, store: []const u8, wr
     const arena = init.arena.allocator();
     var sizes = advise.calibration.everyday;
     sizes.machine.tool = try arena.print("circuit-core calibrate, commit {s}", .{arguments.commit});
-    sizes.machine.record = .{ .driver = arguments.driver, .oracle_passed = arguments.oracle_passed };
     try writer.writeAll("Measuring this machine. Leave it idle.\n");
     try writer.flush();
     const started: std.Io.Timestamp = .now(io, .awake);
@@ -169,7 +162,6 @@ fn calibrate(init: std.process.Init, arguments: Arguments, store: []const u8, wr
     defer folder.close(io);
     try folder.writeFile(io, .{ .sub_path = calibration_name, .data = text.written() });
     try writer.print("Done in {f}.\n{s}, {d} cores", .{ advise.Duration{ .seconds = since(io, started) }, measured.hardware.cpu, measured.hardware.cores });
-    if (measured.hardware.card) |card| try writer.print("\n{s}", .{card.name});
     try writer.print("\nSaved in {s}\n", .{store});
 }
 
@@ -214,6 +206,13 @@ fn simulate(init: std.process.Init, arguments: Arguments, store: []const u8, wri
     const started: std.Io.Timestamp = .now(io, .awake);
     const report = try run.run(memory.allocator(), arena, io, &pool, &ledger, session);
     const seconds = since(io, started);
+    if (report.refusals[0] != null) {
+        try writer.writeAll(if (arguments.json) "{\"refused\": \"" else "Refused: ");
+        try advise.printRefusal(report.refusals[0], writer);
+        try writer.writeAll(if (arguments.json) "\"}\n" else "\n");
+        try writer.flush();
+        return error.Refused;
+    }
     if (advise.record(&answer, pick, session, known, &report, &ledger, seconds)) |record| {
         var line: std.Io.Writer.Allocating = .init(arena);
         try forecast.history.write(record, &line.writer);

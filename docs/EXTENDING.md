@@ -16,8 +16,9 @@ Where a new thing goes, what it must define, and what must not change. One page;
 | An analysis | one file, `src/analysis/<name>.zig` | none | the build |
 | A technique | one file, `src/technique/<name>.zig` | none, **but see the gap below** | the build, in part |
 | A bench case | one file, `bench/<name>.zig` | none | the build |
-| A device written by hand | one file in `src/device/models/`, a tag and an arm in `device.Kind` and `device.Device`, two entries in `src/kernel/evaluate/entries.zig` | the switch | `device.validate` |
+| A device written by hand | one file in `src/device/models/`, a tag and an arm in `device.Kind` and `device.Device` | the switch | `device.validate` |
 | A production model | one `.va` file in `models/` | none | the model library's checks |
+| A transistor kernel for a card | `.on_card = true` on its shape in `build/shapes.zig`: a straight-line kernel without state or inner nodes | none | `tests/card_oracle.zig` |
 | A linear solver | a member of the closed union in `src/solver/linear/direct.zig` | its switches; the compiler lists them | the shared residual tests |
 | An integrator | there is one, `src/solver/integrate/coefficients.zig`; a second needs a case it wins at equal error (DECISIONS SC15) | the clock's grid | observed order on RC and RLC |
 | A method the planner may choose | a tag of `plan.Item` with its class and admission rule | `class`, `admits`, `combine` | its own oracle, and a session that reaches it **without a pin** |
@@ -62,7 +63,7 @@ Required: `name`, `Unknown`, `terminal_count`, `Model`, `Instance`, `jac_rows`, 
 | Rule | Why | Guard |
 |---|---|---|
 | The device interface, except by the owner's decision | VerA and every model depend on it; mismatches go through the mapping in `src/device/vera_map.zig` | `device.validate`, compile-fail tests |
-| `src/output/` | copied from ESpice unchanged | byte comparison with its origin |
+| `src/output/` | copied from ESpice, less the device passes of `.meas`, which the owner had removed on 24 December 2026 | comparison of what is left with its origin (docs/PROVENANCE.md) |
 | One worker and N workers give the same bytes; every SIMD width gives width 1's bytes; a lane equals its run alone | results must not depend on the machine | the determinism suites |
 | The planner's choice of method never depends on the machine | a price may cost time, never change an answer | `tests/placement/purity.zig` |
 | Lane values are reached through `laneIndex` | one definition of the layout | the lane suite |

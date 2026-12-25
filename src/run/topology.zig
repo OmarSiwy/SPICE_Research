@@ -12,6 +12,7 @@
 //!     - `pub fn factored(topology: *const Topology) Pattern`
 //!     - `pub fn hold(topology: *Topology, gpa: Allocator, session: Session) Allocator.Error!void`
 //!     - `pub fn extend(topology: *Topology, gpa: Allocator, session: Session) sparse_lu.Error!void`
+//!     - `pub fn fitsCard(topology: *const Topology, circuit: *const Circuit) bool`
 //!     - `pub fn deinit(topology: *Topology, gpa: Allocator) void`
 
 const std = @import("std");
@@ -22,6 +23,7 @@ const solver = @import("solver");
 const assembly = @import("assembly");
 const techniques = @import("techniques");
 const plan = @import("plan");
+const window = @import("window");
 const admission = @import("admission.zig");
 const Session = @import("root.zig").Session;
 const Pattern = core.pattern.Pattern;
@@ -154,6 +156,13 @@ pub const Topology = struct {
         const lumped = try torn_krylov.lumpedSlots(gpa, circuit, pattern);
         defer gpa.free(lumped);
         topology.torn = try .init(gpa, pattern, topology.system.voltage, mesh_of, lumped, full, torn_krylov.iterationsMax(full.counts));
+    }
+
+    /// Whether a card's kernels know all of `circuit` as the session split it (`window.card.admits`).
+    pub fn fitsCard(topology: *const Topology, circuit: *const core.circuit.Circuit) bool {
+        const held = if (topology.held) |*made| made else return false;
+        const reduced = if (topology.system.reduced) |*split| split else return false;
+        return held.currents == null and window.card.admits(circuit, &held.structure, &reduced.split);
     }
 
     /// Frees everything built. Call it on the one that is in its place.

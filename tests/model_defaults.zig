@@ -27,13 +27,22 @@ const fixture: Fixture = @import("fixtures/ngspice_defaults.zon");
 
 /// The fixture: per bias every terminal's volts and its current, at rest and as a phasor.
 const Fixture = struct { hertz: f64, cards: []const Card };
-/// `on_bench`: the parameters are over the bench's own card.
-const Card = struct { name: []const u8, model: []const u8, on_bench: bool, polarity: f64, parameters: []const device.Parameter, points: []const Point };
+/// `on_bench`: the parameters are over the bench's own card. `several`: devices side by side, of a model that leaves them to the core.
+const Card = struct { several: f64 = 1, name: []const u8, model: []const u8, on_bench: bool, polarity: f64, parameters: []const device.Parameter, points: []const Point };
 const Point = struct { volts: []const f64, rest: []const f64, by_second: []const f64, by_first: []const f64 };
 
-/// How far a current may be from ngspice's, of the largest of its bias. What
-/// is left is 3.2e-4 in one row: 3e-11 S between VBIC's collector and emitter.
+/// How far a terminal's current may be from ngspice's, of itself: a gate's leakage is as wrong beside a milliampere of the drain's as alone.
 const line = 5e-4;
+
+/// Cards with a terminal further off than that at 1 MHz, which stay within it of the largest current of the bias. Open: 3e-12 S at the
+/// base of a VBIC transistor whose collector drifts (RCI, VO). A card that agrees fails the test until its name goes.
+const apart = [_][]const u8{"vbic_drift_"};
+
+/// What `line` is a part of; `quietly` is `terminal` for a card of `apart`, of which nothing need be printed.
+const Measure = enum { terminal, bias, quietly };
+
+/// The fixture's ten digits, of the largest of a bias.
+const digits = 2e-9;
 
 /// Under this a current is a leakage by `gmin` or rounding, in amperes.
 const least = 1e-13;
@@ -82,7 +91,7 @@ fn build(gpa: Allocator, card: Card, kind: device.Kind, by_kernel: bool) !Circui
                 else => ground,
             }, volts);
         }
-        try batch.instance(&b, ends[0..terminals], &.{});
+        try batch.instance(&b, ends[0..terminals], &.{.{ .name = "mfactor", .value = card.several }});
     }
     return b.finish();
 }
@@ -95,42 +104,49 @@ fn gives(card: Card, name: []const u8) bool {
 }
 
 /// Expects the currents of `result`, `parts` numbers each, to be `wanted`'s; prints each bias that is off. Returns how many are.
-fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: []const u8, parts: usize) !u32 {
+fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: []const u8, parts: usize, measure: Measure) !u32 {
     const terminals = card.points[0].volts.len;
     const start = columnOf(result, "i(v2)");
     var off: u32 = 0;
+    // Where the source's velocity is limited ngspice's conductance is not the slope of its own current either (docs/DECISIONS.md M14).
+    const allowed: f64 = if (comptime std.mem.eql(u8, wanted, "by_first")) (if (gives(card, "vtl")) 1e-3 else line) else line;
+    // ngspice's slopes of levels 3 and 9, and of 2 under VMAX, are not their current's own (`mos3load.c` holds vdsat still, `mos2load.c`
+    // moves it by another equation than it solves, and gives a channel that is off the slope of a voltage it has cut at 0): their charges
+    // alone are compared.
+    // Of BSIM2 it cuts a falling current's at 0 (`b2eval.c:386`), of BSIM1 it counts gmin once where the current has it twice
+    // (`b1ld.c:669`), of HFET1 and MESA it approximates them.
+    const slopeless = for ([_][]const u8{ "mos3", "mos9", "bsim1", "bsim2", "hfet1", "mesa" }) |model| {
+        if (std.mem.eql(u8, card.model, model)) break true;
+    } else for ([_][]const u8{ "mos2_vmax", "mos2_narrow" }) |name| {
+        if (std.mem.startsWith(u8, card.name, name)) break true;
+    } else false;
+    const step: usize = if (parts == 2 and slopeless) 2 else 1;
     for (card.points, 0..) |point, copy| {
         const theirs = @field(point, wanted);
         const ours = result.data[(start + copy * terminals) * parts ..][0 .. terminals * parts];
         try testing.expectEqual(theirs.len, ours.len);
         var largest: f64 = 0;
-        var worst: f64 = 0;
-        for (theirs, ours, 0..) |a, b, index| {
-            // ngspice's slopes of levels 3 and 9, and of 2 under VMAX, are not their current's own (`mos3load.c` holds vdsat still, `mos2load.c`
-            // moves it by another equation than it solves): their charges alone are compared.
-            // Of BSIM2 it cuts a falling current's at 0 (`b2eval.c:386`), of BSIM1 it counts gmin once where the current has it twice
-            // (`b1ld.c:669`), of HFET1 and MESA it approximates them.
-            const slopeless = for ([_][]const u8{ "mos3", "mos9", "bsim1", "bsim2", "hfet1", "mesa" }) |model| {
-                if (std.mem.eql(u8, card.model, model)) break true;
-            } else std.mem.startsWith(u8, card.name, "mos2_vmax");
-            if (parts == 2 and index % 2 == 0 and slopeless) continue;
-            largest = @max(largest, @abs(a));
-            worst = @max(worst, @abs(a - b));
+        var index = step - 1;
+        while (index < theirs.len) : (index += step) largest = @max(largest, @abs(theirs[index]));
+        var wrong = false;
+        index = step - 1;
+        while (index < theirs.len) : (index += step) {
+            const own = if (parts == step) @abs(theirs[index]) else std.math.hypot(theirs[index & ~@as(usize, 1)], theirs[index | 1]);
+            const whole = if (parts == 2 and measure == .bias) largest else own;
+            wrong = wrong or @abs(theirs[index] - ours[index]) > allowed * whole + digits * largest + least;
         }
         var sum: f64 = 0;
         if (parts == 1) for (ours) |amperes| {
             sum += amperes;
         };
-        // Where the source's velocity is limited ngspice's conductance is not the slope of its own current either (docs/DECISIONS.md M14).
-        const allowed: f64 = if (comptime std.mem.eql(u8, wanted, "by_first")) (if (gives(card, "vtl")) 1e-3 else line) else line;
-        if (worst <= allowed * largest + least and @abs(sum) <= 1e-9 * largest + least) continue;
+        if (!wrong and @abs(sum) <= 1e-9 * largest + least) continue;
         off += 1;
-        if (off <= 2) std.debug.print("{s} {s} at {any} V:\n  ngspice {any}\n  core    {any}\n", .{ card.name, what, point.volts, theirs, ours });
+        if (off <= 2 and measure != .quietly) std.debug.print("{s} {s} at {any} V:\n  ngspice {any}\n  core    {any}\n", .{ card.name, what, point.volts, theirs, ours });
     }
     return off;
 }
 
-fn check(gpa: Allocator, card: Card, kind: device.Kind, by_kernel: bool) !u32 {
+fn check(gpa: Allocator, card: Card, kind: device.Kind, by_kernel: bool, measure: Measure) !u32 {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     var circuit = try build(gpa, card, kind, by_kernel);
@@ -152,12 +168,17 @@ fn check(gpa: Allocator, card: Card, kind: device.Kind, by_kernel: bool) !u32 {
         .machine = &machine,
     });
     for (report.statuses) |status| try testing.expectEqual(sched.Status.complete, status);
-    var off = try compare(card, "at rest", report.results[0], "rest", 1);
+    var off = try compare(card, "at rest", report.results[0], "rest", 1, measure);
     if (responds) {
-        off += try compare(card, "by its second terminal", report.results[1], "by_second", 2);
-        off += try compare(card, "by its first terminal", report.results[2], "by_first", 2);
+        off += try compare(card, "by its second terminal", report.results[1], "by_second", 2, measure);
+        off += try compare(card, "by its first terminal", report.results[2], "by_first", 2, measure);
     }
     return off;
+}
+
+/// `values`, `parts` numbers a terminal, with those of the first and the third terminal exchanged.
+fn exchanged(arena: Allocator, values: []const f64, parts: usize) ![]const f64 {
+    return std.mem.concat(arena, f64, &.{ values[2 * parts ..], values[parts .. 2 * parts], values[0..parts] });
 }
 
 // ---- tests ----
@@ -170,9 +191,14 @@ test "a card draws what it draws in ngspice, at rest and at 1 MHz, with things l
     for (fixture.cards) |card| {
         const kind = std.meta.stringToEnum(device.Kind, card.model) orelse continue;
         compared += 1;
+        const open = for (apart) |name| {
+            if (std.mem.startsWith(u8, card.name, name)) break true;
+        } else false;
+        var still: u32 = 0;
         // By the model, then by the kernel that takes the card, if one does.
         for ([_]bool{ false, true }) |by_kernel| {
-            const off = check(gpa, card, kind, by_kernel) catch |failed| failed: {
+            if (open) still += try check(gpa, card, kind, by_kernel, .quietly);
+            const off = check(gpa, card, kind, by_kernel, if (open) .bias else .terminal) catch |failed| failed: {
                 std.debug.print("{s}: {t}\n", .{ card.name, failed });
                 break :failed 1;
             };
@@ -180,9 +206,41 @@ test "a card draws what it draws in ngspice, at rest and at 1 MHz, with things l
             if (off > 0) std.debug.print("{s}{s}: {d} rows off, of {d} biases\n", .{ card.name, if (by_kernel) " by its kernel" else "", off, card.points.len });
             failures += @intFromBool(off > 0);
         }
+        if (open and still == 0) {
+            std.debug.print("{s} agrees at every terminal: take it out of `apart`\n", .{card.name});
+            failures += 1;
+        }
+    }
+    try testing.expectEqual(0, failures);
+    if (compared < fixture.cards.len) return error.SkipZigTest;
+}
+
+test "a HEMT or a MESFET is the same transistor with its drain and source exchanged" {
+    // Oracle: ngspice's own forward currents (the fixture), their ends exchanged, for ngspice has a reversed HFET wrong (docs/DECISIONS.md M13).
+    // What is driven at the new drain is less the sum of the other two drives, for the three together move every terminal alike.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var compared: u32 = 0;
+    for (fixture.cards) |card| {
+        const alike = for ([_][]const u8{ "hfet1", "hfet2", "mesa" }) |model| {
+            if (std.mem.eql(u8, card.model, model)) break true;
+        } else false;
+        const kind = std.meta.stringToEnum(device.Kind, card.model) orelse continue;
+        if (!alike) continue;
+        compared += 1;
+        var turned = card;
+        const points = try arena.allocator().alloc(Point, card.points.len);
+        for (card.points, points) |point, *other| {
+            const by_source = try arena.allocator().alloc(f64, point.by_first.len);
+            for (by_source, point.by_first, point.by_second) |*sum, first, second| sum.* = -first - second;
+            other.* = .{ .volts = try exchanged(arena.allocator(), point.volts, 1), .rest = try exchanged(arena.allocator(), point.rest, 1), .by_second = try exchanged(arena.allocator(), point.by_second, 2), .by_first = try exchanged(arena.allocator(), by_source, 2) };
+        }
+        turned.points = points;
+        errdefer std.debug.print("{s} exchanged\n", .{card.name});
+        try testing.expectEqual(0, try check(gpa, turned, kind, false, .terminal));
     }
     if (compared == 0) return error.SkipZigTest;
-    try testing.expectEqual(0, failures);
 }
 
 test "the leak beside a junction is the circuit's gmin in every model that has one" {

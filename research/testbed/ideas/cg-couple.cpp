@@ -30,7 +30,7 @@
 //          matrix has left the held one by over x of its diagonal, in dense clusters of at most patch_most=64 rows (the
 //          choice of r7c-rate, round 7 c), before the next step of the stretch reads it. own=1: every row, by its own diagonal
 //          alone: no choice, no cluster, and fewer applications (research/campaign/card/core/README.md)
-// options: by, own=0, mean=1, rail=128, flow=0, mesh=0, chain=0 (all), segment=0 (all), alpha=0 (off), near=0, thin=0, by_energy=0, single=0, cut_feeds=0, stop=1e-3 (share of the first residual, each row over its diagonal and ngspice's tolerance of its
+// options: by, own=0, ask=, inverse= (files; with by=pencil and thin), mean=1, rail=128, flow=0, mesh=0, chain=0 (all), segment=0 (all), alpha=0 (off), near=0, thin=0, by_energy=0, single=0, cut_feeds=0, stop=1e-3 (share of the first residual, each row over its diagonal and ngspice's tolerance of its
 //          node; never satisfied from the start), floor=0 (or: under this many tolerances, whatever the share), most=400, width of r5w-W
 // kill: a constant-in-time preconditioner (free or window) is dead when, at every width from 16 to 128 on logic_1k, the
 //       dependent rounds (evaluations of the window plus applications of the preconditioner) are over half of the least a
@@ -384,7 +384,18 @@ void hold(Coupled& s, const std::string& by, double mean, Pencil& pencil) {
                 double least = std::max(near, 1e-9);
                 for (auto& h : pencil.shifts) { const double off = std::abs(h->shift - want) / std::abs(want); if (off <= least) { least = off; best = h.get(); } }
                 if (best) return best;
-                for (const Complex& c : want.imag() == 0 ? Complexes{want} : Complexes{want, std::conj(want)}) pencil.shifts.push_back(std::make_unique<Shifted>(*s.small, pencil.G, pencil.C, c, thin, run.option("by_energy", 0), run.option("single", 0), run.option("cut_feeds", 0)));
+                // ask=file: the start and every length held, for a program that makes the inverses; inverse=file: what it made, in that order.
+                if (run.options.count("ask")) {
+                    FILE* f = std::fopen(run.options.at("ask").c_str(), pencil.shifts.empty() ? "w" : "a");
+                    if (pencil.shifts.empty()) for (int k = 1; k < c.nodes; k++) std::fprintf(f, "node %s %.17g %d\n", c.node_names[k].c_str(), run.history.back().x[k], c.unknown_of[k]);
+                    std::fprintf(f, "shift %.17g\n", want.real()); std::fclose(f);
+                }
+                if (run.options.count("inverse")) {
+                    static FILE* made = std::fopen(run.options.at("inverse").c_str(), "rb");
+                    if (!made) refuse("inverse: no such file");
+                    pencil.shifts.push_back(std::make_unique<Shifted>(*s.small, made));
+                    if (std::abs(pencil.shifts.back()->shift - want) > 1e-9 * std::abs(want)) refuse("inverse: made for another length of step");
+                } else for (const Complex& c : want.imag() == 0 ? Complexes{want} : Complexes{want, std::conj(want)}) pencil.shifts.push_back(std::make_unique<Shifted>(*s.small, pencil.G, pencil.C, c, thin, run.option("by_energy", 0), run.option("single", 0), run.option("cut_feeds", 0)));
                 notes["shifts"]++;
                 notes["held_entries"] = std::max(notes["held_entries"], (double)pencil.shifts.back()->entries());
                 return pencil.shifts[pencil.shifts.size() - (want.imag() == 0 ? 1 : 2)].get();

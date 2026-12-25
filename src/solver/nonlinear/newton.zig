@@ -33,7 +33,6 @@
 //!     - `pub fn fail(state: *State, lanes: []const bool) void`
 //!     - `pub fn refuse(state: *State, lane: usize) void`
 //! - `pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool, options: Options, pool: *exec.Pool, width: exec.Width) void`
-//! - `pub fn newton_update(...)`: the width-1 GPU entry of `accept`'s kernel, one thread per lane.
 //! - `pub inline fn rowWithin(comptime F: type, old: F.V, new: F.V, floor: F.V, reltol: f64) F.Mask`: the row test of one unknown.
 
 const std = @import("std");
@@ -44,7 +43,6 @@ const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
 const groups = @import("../groups.zig");
 const elements = @import("../integrate/elements.zig");
-const Lanes = core.lanes.Lanes;
 
 /// What one Newton solve is tested with: SPICE's tolerances and the step
 /// scale. The iteration limit is each lane's own (`State.limits`).
@@ -226,33 +224,6 @@ pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool,
             for (0..F.width) |lane| shared.state.count(first + lane, bitOf(F, converged, lane));
         }
     }.group);
-}
-
-/// The GPU entry of `accept`'s kernel: one thread per lane, at width 1.
-/// `active` and `refused` hold 1 or 0 per lane, `refused` set on a lane
-/// limited in this iteration or on the first iteration of its solve;
-/// `converged` receives 1 or 0. A lane that converges keeps `x`: the entry
-/// has no `keeps_last_step`, and no operating point runs through it.
-pub fn newton_update(
-    x: exec.device.Global(f64),
-    step: exec.device.Global(f64),
-    voltage: exec.device.Global(u32),
-    active: exec.device.Global(u32),
-    refused: exec.device.Global(u32),
-    converged: exec.device.Global(u32),
-    count: u64,
-    n: u64,
-    reltol: f64,
-    abstol: f64,
-    vntol: f64,
-    scale: f64,
-) callconv(exec.device.entry_callconv) void {
-    const lane = exec.device.globalIndex();
-    if (lane >= count) return;
-    const options: Options = .{ .reltol = reltol, .abstol = abstol, .vntol = vntol, .scale = scale };
-    const flags = voltage[0..n];
-    const accepted = update(Lanes(f64, 1), x, step, flags, count, lane, active[lane] != 0, refused[lane] != 0, options);
-    converged[lane] = @intFromBool(accepted);
 }
 
 /// SPICE's test on one unknown moving from `old` to `new`: true per lane

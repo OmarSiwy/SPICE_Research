@@ -7,31 +7,18 @@
 //! Cites: build brief 4.2 ("Two value planes"); docs/ARCHITECTURE.md section 6.1.
 //!
 //! Contents:
-//! - `pub const kernels`: the two instantiations the technique uses.
 //! - `pub fn Sum(comptime terms: comptime_int) type`: the kernel that adds `terms` planes.
-//!     - `pub const name`, `pub const Scalar`, `pub const Params`, `pub const input_count`, `pub const output_count`
+//!     - `pub const Scalar`, `pub const Params`, `pub const input_count`, `pub const output_count`
 //!     - `pub inline fn body(comptime F: type, in: [input_count]F.V, params: Params) [output_count]F.V`
-//!     - `pub const entry`: `sum2` or `sum3`.
-//! - `pub fn sum2(...)`, `pub fn sum3(...)`: their GPU entries.
 
 const std = @import("std");
 const assert = std.debug.assert;
-const exec = @import("exec");
-const convention = exec.device.entry_callconv;
-
-/// The two sums the technique runs: what the kernel root exports.
-pub const kernels = [_]type{ Sum(2), Sum(3) };
-
-/// A column in device memory.
-const Column = exec.device.Global(f64);
 
 /// The kernel that writes `in[0] + in[1] (+ in[2])`, in that order. The
 /// output may be one of its input columns.
 pub fn Sum(comptime terms: comptime_int) type {
     comptime assert(terms == 2 or terms == 3);
     return struct {
-        /// The exported name of the GPU entry.
-        pub const name = std.fmt.comptimePrint("sum{d}", .{terms});
         /// Planes of answers.
         pub const Scalar = f64;
         /// Nothing beyond the columns.
@@ -49,23 +36,7 @@ pub fn Sum(comptime terms: comptime_int) type {
             return .{total};
         }
 
-        /// The GPU entry: one thread per element, at width 1.
-        pub const entry = if (terms == 2) sum2 else sum3;
     };
-}
-
-/// The GPU entry of `Sum(2)`.
-pub fn sum2(a: Column, b: Column, total: Column, count: u64) callconv(convention) void {
-    const element = exec.device.globalIndex();
-    if (element >= count) return;
-    total[element] = Sum(2).body(@import("core").lanes.Lanes(f64, 1), .{ a[element], b[element] }, .{})[0];
-}
-
-/// The GPU entry of `Sum(3)`.
-pub fn sum3(a: Column, b: Column, c: Column, total: Column, count: u64) callconv(convention) void {
-    const element = exec.device.globalIndex();
-    if (element >= count) return;
-    total[element] = Sum(3).body(@import("core").lanes.Lanes(f64, 1), .{ a[element], b[element], c[element] }, .{})[0];
 }
 
 // ---- tests ----
