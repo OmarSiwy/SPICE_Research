@@ -1,164 +1,164 @@
-circuit	analysis	set	held out	transistors	unknowns	ngspice 1	by	ngspice 4	by	core 1	core 4	gain 1	gain 4	ngspice steps	core steps	ngspice error	core error	ngspice period	core period	ngspice swing	core swing	verdict	ran	said	stood in	core at
-op_chain_100	op	have		100	54	0.00295	Sparse	0.00166	Sparse, 4	0.000401	0.000394	7.35	4.2			7.9e-15	4.4e-16						exact; 100 bsim4va			becf724b
-op_chain_1k	op	have		1000	504	0.0913	KLU	0.0398	KLU, 4	0.00129	0.00129	70.6	30.8			2.2e-16	4.4e-16						exact; 1000 bsim4va			becf724b
-op_chain_10k	op	have		10000	5004	5.09	KLU	3.19	KLU, 4	0.0115	0.0081	444	394			2.5e-24	4.4e-16						exact; 10000 bsim4va			becf724b
-tran_chain_100	tran	have		100	54	0.0584	Sparse	0.0241	Sparse, 4	0.0121	0.0119	4.83	2.02	232	231	0.0016	0.0016			0.0096	0.0096		thin; 100 bsim4va			becf724b
-tran_chain_1k	tran	have		1000	504	0.636	KLU	0.267	KLU, 4	0.0257	0.0181	24.7	14.7	232	231	0.0016	0.0016			0.0096	0.0096		replay, thin; 1000 bsim4va			becf724b
-tran_chain_10k	tran	have		10000	5004	18.4	KLU	11	KLU, 4	0.226	0.0959	81.3	115	232	231	0.0016	0.0016			0.0096	0.0096		replay, thin; 10000 bsim4va			becf724b
-tran_post_200	tran	have		200	1094	0.135	Sparse	0.0807	Sparse, 4	0.0302	0.0302	4.47	2.67	232	231	0.00085	0.00085			0.004	0.004		thin; 200 bsim4va			becf724b
-tran_post_200_shuffled	tran	have		200	1094	0.138	Sparse	0.0798	Sparse, 4	0.0315	0.0308	4.37	2.59	232	231	0.00085	0.00085			0.004	0.004		thin; 200 bsim4va			becf724b
-tran_post_2k	tran	have		2000	10994	3.11	KLU	2.22	KLU, 4	0.164	0.0746	18.9	29.8	232	231	0.00085	0.00085			0.004	0.004		replay, thin; 2000 bsim4va			becf724b
-dc_sweep_64	dc	have		100	54	0.0201	Sparse	0.0081	Sparse, 4	0.00297	0.00122	6.77	6.63			1.9e-05	4.2e-07						thin; 100 bsim4va			becf724b
-dc_sweep_1024	dc	have		100	54	0.189	Sparse	0.0718	Sparse, 4	0.0304	0.00838	6.22	8.57			1e-05	3.3e-07						thin; 100 bsim4va			becf724b
-ac_cs_1001	ac	have		1	5	0.00131	Sparse	0.00131	Sparse	0.000313	0.000275	4.19	4.76			9.8e-17	1.9e-13						exact; 1 bsim4va			becf724b
-ac_amp_100	ac	have		100	104	0.0164	Sparse	0.0164	Sparse	0.00365	0.00148	4.49	11.1			2.4e-16	2.5e-13						exact; 100 bsim4va			becf724b
-op_mesh_1k	op	have		1152	3940	0.213	KLU	0.204	KLU, 4	0.0111	0.0101	19.2	20.1			0	1.6e-13						torn; 1152 bsim4va			becf724b
-op_mesh_1k_shuffled	op	have		1152	3940	0.292	KLU	0.288	KLU, 4	0.0168	0.0156	17.4	18.5			1.3e-11	1.8e-14						torn; 1152 bsim4va			becf724b
-mesh_16	tran	have		32	76	0.0123	KLU	0.00748	KLU, 4	0.00421	0.00396	2.92	1.89	120	119	0.0032	0.0032			0.045	0.045		held; 32 bsim4va			becf724b
-mesh_16_stiff	tran	have		32	76	0.0123	KLU	0.0075	KLU, 4	0.00409	0.00389	3	1.93	120	119	0.0014	0.0014			0.046	0.046		held; 32 bsim4va			becf724b
-mesh_100	tran	have		128	420	0.0743	KLU	0.0548	KLU, 4	0.0168	0.0165	4.42	3.32	120	119	0.0038	0.0038			0.06	0.06		held; 128 bsim4va			becf724b
-mesh_600	tran	have		648	2200	1.21	KLU	1.03	KLU, 4	0.0861	0.052	14.1	19.8	120	119	0.0042	0.0041			0.057	0.057		replay, held; 648 bsim4va			becf724b
-ring_100	tran	have		92	50	0.0523	KLU	0.0223	KLU, 4	0.0115	0.0115	4.55	1.94	214	213	0.00068	0.00068			0.0019	0.0019		thin; 92 bsim4va			becf724b
-ring_1k	tran	have		972	490	0.553	KLU	0.227	KLU, 4	0.0596	0.0321	9.28	7.07	214	213	0.00068	0.00069			0.0019	0.0019		replay, thin; 972 bsim4va			becf724b
-ring_10k	tran	have		10044	5026	5.96	KLU	3.42	KLU, 4	0.316	0.106	18.9	32.4	114	113	0.0026	0.0027			0.08	0.079		replay, thin; 10044 bsim4va			becf724b
-logic_100	tran	have		98	67	0.11	Sparse	0.0585	KLU, 4	0.0242	0.0242	4.53	2.42	423	422	0.0038	0.0038			0.031	0.031		thin; 98 bsim4va			becf724b
-logic_1k	tran	have		1046	541	1.31	KLU	0.557	KLU, 4	0.169	0.097	7.75	5.74	423	422	0.0034	0.0034			0.025	0.025		replay, held; 1046 bsim4va			becf724b
-logic_10k	tran	have		10444	5240	16.8	KLU	13.3	KLU, 4	0.357	0.172	47.1	77.5	107	105	0.00094	0.00095			0.038	0.038		replay, held; 10444 bsim4va			becf724b
-logic_100_m4	tran	have		98	67	0.112	KLU	0.0467	Sparse, 4	0.0247	0.0247	4.54	1.89	423	422	0.0037	0.0037			0.03	0.03		thin; 98 bsim4va			becf724b
-logic_100_t50	tran	have		98	67	0.0912	Sparse	0.0396	KLU, 4	0.0202	0.0201	4.52	1.97	339	338	0.014	0.014			0.074	0.073		thin; 98 bsim4va			becf724b
-logic_1k_t50	tran	have		1046	541	1.11	KLU	0.465	KLU, 4	0.148	0.0833	7.51	5.58	341	340	0.022	0.0059			0.19	0.057		replay, held; 1046 bsim4va			becf724b
-logic_100_rc	tran	have		98	127	0.117	Sparse	0.0514	Sparse, 4	0.0269	0.0269	4.34	1.91	423	422	0.0055	0.0055			0.043	0.043		thin; 98 bsim4va			becf724b
-logic_1k_rc	tran	have		1046	1219	1.44	KLU	0.667	KLU, 4	0.211	0.126	6.81	5.3	423	422	0.0057	0.0048			0.11	0.056		replay, held; 1046 bsim4va			becf724b
-sram_100	tran	have		92	44	0.0323	Sparse	0.0136	Sparse, 4	0.00781	0.00773	4.13	1.75	141	140	0.0071	0.0071			0.072	0.072		thin; 92 bsim4va			becf724b
-sram_1k	tran	have		1032	366	0.366	KLU	0.156	KLU, 4	0.057	0.03	6.42	5.2	141	140	0.0072	0.0072			0.082	0.082		replay, thin; 1032 bsim4va			becf724b
-sram_10k	tran	have		10216	3454	6.32	KLU	4.32	KLU, 4	0.568	0.201	11.1	21.5	141	140	0.0057	0.0057			0.014	0.014		replay, held; 10216 bsim4va			becf724b
-sampler_100	tran	have		104	66	0.0678	Sparse	0.0284	Sparse, 4	0.0153	0.0148	4.44	1.92	259	258	0.005	0.005			0.036	0.036		thin; 104 bsim4va			becf724b
-sampler_1k	tran	have		962	528	0.666	KLU	0.276	KLU, 4	0.115	0.0551	5.78	5.02	259	258	0.0037	0.0037			0.022	0.022		replay, thin; 962 bsim4va			becf724b
-sampler_10k	tran	have		9620	5190	8.34	KLU	5.86	KLU, 4	0.513	0.18	16.3	32.5	129	128	0.0034	0.0034			0.011	0.011		replay, thin; 9620 bsim4va			becf724b
-sampler_100_t50	tran	have		104	66	0.0403	Sparse	0.0168	Sparse, 4	0.00901	0.00901	4.47	1.86	127	126	0.0083	0.0083			0.049	0.049		thin; 104 bsim4va			becf724b
-sampler_1k_t50	tran	have		962	528	0.385	KLU	0.165	KLU, 4	0.0769	0.0364	5.01	4.52	127	126	0.0053	0.0052			0.053	0.041		replay, thin; 962 bsim4va			becf724b
-opamp_open	tran	have		7	12	0.00708	Sparse	0.00457	Sparse, 4	0.00421	0.00419	1.68	1.09	420	419	0.00039	0.00039			0.00024	0.00024		exact; 7 bsim4va			becf724b
-opamp_loop	tran	have		7	11	0.00785	Sparse	0.00504	Sparse, 4	0.00416	0.00416	1.89	1.21	420	419	0.00036	0.00036			0.0021	0.0021		exact; 7 bsim4va			becf724b
-chain_analog	tran	have		16	12	0.0154	Sparse	0.00753	Sparse, 4	0.00409	0.00385	3.77	1.95	420	419	0.008	0.008			0.088	0.088		exact; 16 bsim4va			becf724b
-latch	tran	have		12	16	0.0113	Sparse	0.00614	Sparse, 4	0.00341	0.0034	3.31	1.81	414	413	0.002	0.002			0.015	0.015		exact; 12 bsim4va			becf724b
-crossing	tran	have		6	17	0.00812	Sparse	0.00587	Sparse, 4	0.00442	0.00428	1.84	1.37	512	511	0.00025	0.00025			0.00038	0.00038		exact; 6 bsim4va			becf724b
-crowd	tran	have		840	427	0.75	Sparse	0.305	KLU, 4	0.0672	0.0401	11.2	7.61	344	343	0.0014	0.0004			0.0074	0.0027		replay, thin; 840 bsim4va			becf724b
-snap	tran	have		12	10	0.00542	Sparse	0.00302	KLU, 4	0.00195	0.00195	2.77	1.55	173	172	0.0025	0.0025			0.0071	0.0071		exact; 12 bsim4va			becf724b
-sleeper	tran	have		16	12	0.0191	Sparse	0.00964	Sparse, 4	0.00488	0.00486	3.92	1.98	547	546	0.00056	0.00056			0.0037	0.0037		exact; 16 bsim4va			becf724b
-pulse_train	tran	have		2	6	0.00427	Sparse	0.00427	Sparse	0.00373	0.00373	1.15	1.15	476	475	0.012	0.012			0.019	0.019		exact; 2 bsim4va			becf724b
-v_ring_0v6	tran	have		228	124	0.504	KLU	0.21	KLU, 4	0.0931	0.0931	5.41	2.26	832	831	0.00017	0.00017			0.0032	0.0024		thin; 228 bsim4va			becf724b
-rc	tran	have		0	3	0.000293	Sparse	0.000285	Sparse, 4	0.000161	0.000159	1.82	1.8	120	119	0.00069	0.00069			9.3e-16	1.9e-16		exact; 			becf724b
-ladder_20	tran	have		0	22	0.000587	Sparse	0.000581	Sparse, 4	0.000278	0.000278	2.11	2.09	120	119	0.00063	0.00063			2.1e-05	2.1e-05		exact; 			becf724b
-rlc	tran	have		0	5	0.000382	Sparse	0.000371	Sparse, 4	0.00021	0.00021	1.82	1.77	123	122	0.0049	0.0049			0.0032	0.0032		exact; 1 lrs (hand_written)			becf724b
-one_transistor	tran	have		1	6	0.000593	Sparse	0.000593	Sparse	0.000542	0.000542	1.09	1.09	120	119	0.0037	0.0037			0.0049	0.0049		exact; 1 bsim4va			becf724b
-digital_pll	tran	have		4343	4163	16.6	KLU	13.5	KLU, 4					165		0.0053				0.01		stops		core: cancelled		becf724b
-digital_pll_use	tran	have		4343	4163																	both stop		core: cancelled; ngspice: stopped after 400 s		becf724b
-caravel_clocking	tran	have		4624	5166	15.6	KLU	12	KLU, 4					165		0.0084				0.0069		stops		core: cancelled		becf724b
-caravel_clocking_use	tran	have		4624	5166	59.8	KLU	51.5	KLU, 4					1398		0.0016				0.007		stops		core: cancelled		becf724b
-ldo_load_step	ac	user		7	13	0.000402	Sparse	0.000402	Sparse	0.000331	0.000331	1.21	1.21			9.9e-14	5.3e-05						exact; 7 mos1 (vera) + 1 vccs (vera)		a current source in time	becf724b
-ldo_load_step	noise	user		7	13	0.00112	Sparse	0.00111	Sparse, 4	0.000248	0.000248	4.51	4.48			0	8.3e-05						exact; 7 mos1 (vera) + 1 vccs (vera)		a current source in time	becf724b
-ldo_load_step	op	user		7	13	0.000105	Sparse	0.000105	Sparse	0.000172	0.000172	0.609	0.609			1.4e-13	3.9e-06					slower	exact; 7 mos1 (vera) + 1 vccs (vera)		a current source in time	becf724b
-ldo_load_step	tran	user		7	13	0.01	Sparse	0.01	Sparse, 4	0.0175	0.0175	0.573	0.573	2020	2019	0.0015	0.0016			0.0027	0.0029	slower	exact; 7 mos1 (vera) + 1 vccs (vera)		a current source in time	becf724b
-bandgap	dc	user		5	13	0.00103	Sparse	0.00103	Sparse	0.00838	0.00332	0.123	0.312			9.6e-06	0.02					wrong	exact; 2 gummel_poon (vera) + 3 mos1 (vera)			becf724b
-bandgap	tran	user		5	13	0.00512	Sparse	0.00512	Sparse	0.00826	0.00826	0.619	0.619	1017	1016	6.8e-05	0.019			0.00044	0.079	wrong	exact; 2 gummel_poon (vera) + 3 mos1 (vera)			becf724b
-opamp_two_stage	ac	user		8	10	0.00235	Sparse	0.00165	Sparse, 4	0.000405	0.000405	5.81	4.08			1.1e-14	1.1e-12						exact; 8 bsim4va			becf724b
-opamp_two_stage	noise	user		8	10	0.00404	Sparse	0.00404	Sparse	0.0005	0.0005	8.08	8.08			7.1e-16	1e-06						exact; 8 bsim4va			becf724b
-opamp_two_stage	op	user		8	10	0.00199	Sparse	0.0013	Sparse, 4	0.000375	0.000375	5.3	3.47			2.6e-15	1.2e-15						exact; 8 bsim4va			becf724b
-opamp_two_stage	tran	user		8	10	0.0383	Sparse	0.0222	Sparse, 4	0.0248	0.0243	1.54	0.912	2008	2007	8.8e-05	8.8e-05			4.7e-06	4.7e-06		exact; 8 bsim4va			becf724b
-lc_vco	tran	user		5	15	0.0276	Sparse	0.0235	Sparse, 4	0.0183	0.0183	1.51	1.28	2012	2013			0.008	0.008	9.1e-05	9e-05		exact; 2 lrs (hand_written) + 2 diode (vera) + 3 bsim4va			becf724b
-pll_with_loop	tran	user	holdout	113	76	8.65	Sparse	3.34	Sparse, 4	2.2	2.19	3.93	1.52	21335	21352			0.00045	0.00041	0.015	0.008		thin; 113 bsim4va			becf724b
-buck_converter	tran	user	holdout	2	15	0.131	Sparse	0.131	Sparse	0.091	0.0909	1.44	1.44	14360	13876	0.081	0.039			0.13	0.17	wrong	exact; 1 lrs (hand_written) + 1 diode (vera) + 1 vdmos (vera)			becf724b
-gilbert_mixer	noise	user		6	37	0.0011	Sparse	0.0011	Sparse	0.000405	0.000389	2.73	2.84			3e-07	2.5e-05						exact; 2 lrs (hand_written) + 6 gummel_poon (vera)			becf724b
-gilbert_mixer	tran	user		6	37	0.0421	Sparse	0.0421	Sparse	0.0628	0.0628	0.671	0.671	4008	4007	0.00063	0.0096			0.00081	0.0097	wrong	exact; 2 lrs (hand_written) + 6 gummel_poon (vera)			becf724b
-sense_amp_column	op	user		12360	4782	7.82	KLU	7.59	KLU, 4	0.0329	0.0172	238	442			5.6e-15	3.5e-14						exact; 12360 bsim4va			becf724b
-sense_amp_column	tran	user		12360	4782	17.4	KLU	13.4	KLU, 4	0.432	0.175	40.2	76.6	226	225	0.002	0.002			0.053	0.052		replay, thin; 12360 bsim4va			becf724b
-clock_tree	tran	user	holdout	1020	2554	1.29	Sparse	0.637	Sparse, 4	0.276	0.153	4.67	4.17	538	537	0.0002	0.00024			0.00083	0.00083		replay, thin; 1020 bsim4va			becf724b
-line_driver	tran	user	holdout	10		0.0569	Sparse	0.0407	Sparse, 4					3632		0.00061				0.18		refused		core: no way in: a transmission line: no model of one builds		becf724b
-crystal_oscillator	tran	user		2	7	0.269	Sparse	0.269	Sparse	0.215	0.214	1.25	1.26	30012	30007			0.013	0.013	0.016	0.016		exact; 1 lrs (hand_written) + 2 bsim4va			becf724b
-linear_supply	tran	user		6	23	0.00783	Sparse	0.00783	Sparse	0.0103	0.0103	0.761	0.761	1037	1066	0.00064	0.0008			0.0039	0.0026	slower	exact; 2 lrs (hand_written) + 1 cccs (vera) + 5 diode (vera) + 1 gummel_poon (vera) + 1 vcvs (vera)		a mutual inductance	becf724b
-charge_pump	tran	user		11	28	0.221	Sparse	0.221	Sparse	0.22	0.219	1	1.01	30862	30815	0.00018	0.00018			0.012	0.01		exact; 11 diode (vera)			becf724b
-gan_half_bridge	tran	user		2																		refused		core: no way in: asmhemt: the model does not build into the core; ngspice: Error on line 6 or its substitute:; unknown device type - error; Simulation interrupted due to error!; Error: incomplete or empty netlist		becf724b
-finfet_sram	tran	user		768		2.67	Sparse	0.969	Sparse, 4					520								refused		core: no way in: bsimcmg: the model does not build into the core		becf724b
-soi_ring	op	user		1002	1505					0.0145	0.00681												exact; 1002 b3soidd (vera)	ngspice: stopped after 400 s		becf724b
-soi_ring	tran	user		1002	1505	0.542	KLU	0.542	KLU	0.474	0.181	1.14	2.99	94	89	0.086	0.089			0.017	0.03		thin; 1002 b3soidd (vera)			becf724b
-strongarm_offset	tran	user		11	13	0.00853	Sparse	0.00477	Sparse, 4	0.0053	0.00526	1.61	0.906	334	333	0.00049	0.00049			0.0034	0.0034		exact; 11 bsim4va		delvto (the core's range is 0 to 1) added to vth0 for the core	becf724b
-cell_corners	tran	user		28	18	0.0163	Sparse	0.00744	Sparse, 4	0.00551	0.00547	2.96	1.36	260	259	0.00065	0.00065			0.00046	0.00046		exact; 28 bsim4va		delvto (the core's range is 0 to 1) added to vth0 for the core	becf724b
-lna_sige	ac	user		2	38	0.000689	Sparse	0.000689	Sparse	0.000441	0.000315	1.56	2.19			1.5e-10	9.9e-07						exact; 3 lrs (hand_written) + 2 vbic13_4t (vera)			becf724b
-lna_sige	noise	user		2	38	0.00105	Sparse	0.00105	Sparse	0.000326	0.000325	3.24	3.24			2.5e-10	1.6					wrong	exact; 3 lrs (hand_written) + 2 vbic13_4t (vera)			becf724b
-lna_sige	op	user		2	38	0.000162	Sparse	0.000162	Sparse	0.000197	0.000189	0.823	0.854			0	0					slower	exact; 3 lrs (hand_written) + 2 vbic13_4t (vera)			becf724b
-jfet_preamp	ac	user		2	16	0.000388	Sparse	0.000382	Sparse, 4	0.000182	0.000153	2.12	2.5			2.5e-09	2.5e-09						exact; 2 jfet (vera)			becf724b
-jfet_preamp	noise	user		2	16	0.000704	Sparse	0.000704	Sparse	0.000139	0.000136	5.07	5.16			1.1e-09	7.7e-05						exact; 2 jfet (vera)			becf724b
-jfet_preamp	op	user		2	16	8.93e-05	Sparse	8.93e-05	Sparse	9.45e-05	9.45e-05	0.945	0.945			1.4e-08	1.4e-08					slower	exact; 2 jfet (vera)			becf724b
-jfet_preamp	tran	user		2	16	0.00645	Sparse	0.00645	Sparse	0.00625	0.00623	1.03	1.04	2008	2007	0.00012	0.00012			0.00038	0.00038		exact; 2 jfet (vera)			becf724b
-relay_flyback	tran	user	holdout	1		0.027	Sparse	0.0268	Sparse, 4					8072		0.0025				0.001		refused		core: no way in: a switch: no model of one builds		becf724b
-active_filter	ac	user	holdout	0	17	0.00063	Sparse	0.00063	Sparse	0.000165	0.000118	3.81	5.32			1.1e-15	8.4e-15						exact; 3 vccs (vera) + 3 vcvs (vera)			becf724b
-active_filter	tran	user	holdout	0	17	0.00596	Sparse	0.00596	Sparse	0.00543	0.00543	1.1	1.1	2013	2012	0.0004	0.0004			0.0016	0.0016		exact; 3 vccs (vera) + 3 vcvs (vera)			becf724b
-bus_package	tran	user	holdout	128		0.29	KLU	0.148	KLU, 4					566								refused		core: no way in: three coupled coils: no instance can be bound to a coil's current		becf724b
-logic_1k_coil	tran	built		1046	544	1.39	KLU	0.634	KLU, 4	0.269	0.163	5.18	3.89	423	422	0.0056	0.0056			0.05	0.05		replay, held; 1 lrs (hand_written) + 1046 bsim4va			becf724b
-logic_10k_coil	tran	built		10444	5243	22	KLU	18.3	KLU, 4	1.71	0.912	12.9	20	107	105	0.0014	0.0014			0.077	0.077		replay, held; 1 lrs (hand_written) + 10444 bsim4va			becf724b
-logic_1k_ammeter	tran	built		1046	543	1.32	KLU	0.57	KLU, 4	0.176	0.103	7.48	5.54	423	422	0.0037	0.0037			0.036	0.036		replay, held; 1046 bsim4va			becf724b
-logic_1k_resistive	tran	built		1046	2633	1.63	KLU	0.773	KLU, 4	0.542	0.412	3	1.88	423	422	0.0052	0.0052			0.058	0.058		thin; 1046 bsim4va			becf724b
-logic_1k_flipflop	tran	built		1046	542					1.42	1.4				640								step_machine, held; 1 toggle (hand_written) + 1046 bsim4va	ngspice: the core's own flip-flop has no ngspice twin here (built without XSPICE)		becf724b
-logic_1k_switch	tran	built		1046		1.56	KLU	0.66	KLU, 4					441		0.008				0.18		refused		core: no way in: a switch: no model of one builds		becf724b
-logic_1k_line	tran	built		1046		13.2	KLU	7.02	Sparse, 4					5731		0.00092				0.0011		refused		core: no way in: a transmission line: no model of one builds		becf724b
-logic_1k_psp	tran	built		1046	1587										3872							both stop	thin; 1046 psp103 (vera)	core: failed; ngspice: doAnalyses: TRAN:  Timestep too small; time = 3.56e-11, timestep = 1.25e-23: trouble with node "g0_0"; tran simulation(s) aborted		becf724b
-chain_1k_psp	tran	built		1000	1504	5.18	Sparse	2.07	KLU, 4	1.86	0.588	2.79	3.51	234	233	0.37	0.37			1	1	wrong	thin; 1000 psp103 (vera)			becf724b
-logic_10k_mos1	tran	built		10444	5240	149	KLU	149	KLU	14.3	5.43	10.5	27.5	179	557	0.035	0.048			0.048	0.082		held; 10444 mos1 (vera)			becf724b
-ecl_chain_1k	op	built		1002	4348	0.659	KLU	0.659	KLU	0.869	0.41	0.758	1.61			3.7e-14	1.5e-14					slower	exact; by device_gmin; 1002 gummel_poon (vera)			becf724b
-ecl_chain_1k	tran	built		1002	4348	1.58	KLU	1.58	KLU	2.01	0.846	0.786	1.87	355	396	0.13	0.11			1	1	wrong	thin; 1002 gummel_poon (vera)			becf724b
-logic_10k_asleep	tran	built		10444	5240	10.1	KLU	8.97	KLU, 4	0.216	0.115	46.9	78.1	72	71	0.0022	0.0022			0.0033	0.0033		replay, held; 10444 bsim4va			becf724b
-logic_10k_awake	tran	built		10000	5004	3.88	Sparse	2.4	KLU, 4	0.61	0.183	6.36	13.1	105	104	0.0068	0.007			0.02	0.02		replay, thin; 10000 bsim4va			becf724b
-filter_bank_1k	ac	built		700	704	0.0268	Sparse	0.0238	Sparse, 4	0.00567	0.00495	4.72	4.82			1.2e-06	1.9e-12						exact; 700 bsim4va			becf724b
-filter_bank_1k	noise	built		700	704	0.198	Sparse	0.198	Sparse	0.0117	0.0112	17	17.7			3.2e-07	1.2e-06						exact; 700 bsim4va			becf724b
-filter_bank_1k	op	built		700	704	0.00729	Sparse	0.00451	Sparse, 4	0.00145	0.00129	5.04	3.5			6.8e-08	1.1e-13						exact; 700 bsim4va			becf724b
-filter_bank_1k	tran	built		700	704	1.43	Sparse	0.603	KLU, 4	0.215	0.132	6.66	4.56	1008	1007	2.2e-05	7e-05			4.1e-05	0.00015		replay, thin; 700 bsim4va			becf724b
-logic_1k_pwl	tran	built		1046	541	1.48	KLU	0.634	KLU, 4	0.206	0.116	7.19	5.48	454	453	0.0062	0.0062			0.017	0.017		replay, held; 1046 bsim4va			becf724b
-latches_1k	op	built		1000	502	0.00762	Sparse	0.00449	Sparse, 4	0.00211	0.00191	3.61	2.36			2e-15	1.8e-15						exact; 1000 bsim4va			becf724b
-schmitt_sweep	dc	built		2	13	0.00137	Sparse	0.00137	Sparse	0.00544	0.0023	0.252	0.595			4.2e-06	0.32					wrong	exact; 2 gummel_poon (vera)			becf724b
-schmitt_sweep	down	built		2	13	0.00153	Sparse	0.00153	Sparse, 4	0.0055	0.00243	0.278	0.629			3.8e-06	0.24					wrong	exact; 2 gummel_poon (vera)			becf724b
-adder_monte_carlo	op	built		224	116	0.00708	Sparse	0.00343	Sparse, 4	0.000667	0.000664	10.6	5.16			2.2e-16	4.4e-16						exact; 224 bsim4va			becf724b
-adder_monte_carlo	tran	built		224	116	0.0904	Sparse	0.0368	Sparse, 4	0.0173	0.0173	5.22	2.13	170	169	0.0014	0.0014			0.086	0.086		thin; 224 bsim4va			becf724b
-grid_ac_1k	ac	built		512	1060	0.0621	KLU	0.0606	KLU, 4	0.0456	0.0407	1.36	1.49			1.1e-14	1.1e-13						exact; 16 lrs (hand_written) + 512 bsim4va			becf724b
-ring_pss_1k	tran	built		1002	503	0.507	Sparse	0.197	KLU, 4	0.0223	0.0154	22.8	12.8	132	127	0.13	0.14			0.062	0.0076		replay, thin; 1002 bsim4va			becf724b
-pll_1k	tran	built		1073	556	9.43	Sparse	3.55	Sparse, 4	0.767	0.433	12.3	8.18	3208	3205			0.00024	0.00028	0.007	0.0063		replay, thin; 1073 bsim4va			becf724b
-bus_32	tran	built		128	322	0.471	KLU	0.391	KLU, 4	0.098	0.0966	4.81	4.05	365	364	0.0025	0.0025			0.0097	0.0097		held; 128 bsim4va			becf724b
-load_switch	tran	built		2	12	0.00859	Sparse	0.00854	Sparse, 4	0.00863	0.00861	0.996	0.991	2207	2298	0.00013	2e-05			0.016	5e-05	slower	exact; 1 lrs (hand_written) + 1 diode (vera) + 1 vdmos (vera)			becf724b
-opamp_macromodel	ac	built		2	14	0.000427	Sparse	0.000417	Sparse, 4	0.00014	0.00014	3.06	2.98			2e-16	1.8e-15						exact; 2 diode (vera) + 1 vccs (vera) + 2 vcvs (vera)			becf724b
-opamp_macromodel	op	built		2	14	8.96e-05	Sparse	8.96e-05	Sparse	0.000102	9.78e-05	0.882	0.916			0	0					slower	exact; 2 diode (vera) + 1 vccs (vera) + 2 vcvs (vera)			becf724b
-opamp_macromodel	tran	built		2	14	0.00198	Sparse	0.00198	Sparse	0.00183	0.00183	1.08	1.08	645	644	0.00037	0.00037			2.8e-05	2.8e-05		exact; 2 diode (vera) + 1 vccs (vera) + 2 vcvs (vera)			becf724b
-colpitts	op	built		1	11	9.05e-05	Sparse	9.05e-05	Sparse	0.000119	0.000116	0.758	0.783			4.3e-06	1.2e-05					slower	exact; 1 lrs (hand_written) + 1 gummel_poon (vera) + 1 vccs (vera)		a current source in time	becf724b
-colpitts	tran	built		1	11	0.0105	Sparse	0.0105	Sparse	0.0137	0.0137	0.764	0.764	2245	2422			0.0058	0.006	0.00055	0.0022	slower	exact; 1 lrs (hand_written) + 1 gummel_poon (vera) + 1 vccs (vera)		a current source in time	becf724b
-ab_integ	tran	user		31	32	0.148	Sparse	0.148	Sparse	0.198	0.198	0.748	0.748	4050	4049	3.5e-05	2.3			9.5e-05	0.00015	wrong	exact; 31 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both	becf724b
-ab_opamp	tran	user		31	31	0.0761	Sparse	0.0761	Sparse	0.104	0.103	0.734	0.736	2008	2007	7.7e-06	0.02			6.2e-06	0.00042	wrong	exact; 31 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both	becf724b
-add20	tran	user		958	2479	1.58	KLU	1.58	KLU					428	252	0.0044				0.0068		stops	thin; 958 mos2 (vera)	core: failed	mos2 ld=-8.3e-08 (out of the core's range) made 0 in both; mos2 ld=-2.3e-08 (out of the core's range) made 0 in both	becf724b
-add32	tran	user	holdout	1984	5092	99.8	KLU	96.9	KLU, 4	60.6	19.3	1.65	5.02	8282	8111	0.019	0.017			0.0054	0.0042		thin; 1984 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both	e125ad0f
-arom	tran	user	holdout	116		0.403	Sparse	0.403	Sparse					1337		0.0081				0.0031		refused		core: no way in: a source of the shape EXP		becf724b
-cram	tran	user	holdout	60	44	0.107	Sparse	0.107	Sparse	0.115	0.115	0.929	0.929	1122	1171	0.0017	0.03			0.015	0.0033	wrong	exact; 60 mos2 (vera)			becf724b
-dac	tran	user		2635	6366	4.28	KLU	4.28	KLU	1.52	0.597	2.82	7.18	134	133	0.00019	0.00019			0.0009	0.00084		thin; 2635 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both	e125ad0f
-e1480	tran	user	holdout	77	204					0.0108	0.0107				131		1.9e-05				6.6e-06		thin; 49 diode (vera) + 28 mos2 (vera)	ngspice: doAnalyses: TRAN:  Timestep too small; initial timepoint: trouble with node "x3_5"; tran simulation(s) aborted		becf724b
-g1310	tran	user		42	97	0.0101	Sparse	0.0101	Sparse	0.00829	0.00829	1.22	1.22	196	193	0.0031	0.0027			0.0096	0.0095		thin; 28 diode (vera) + 14 mos2 (vera)			becf724b
-gm17	tran	user		56	148	0.00666	Sparse	0.00666	Sparse	0.00703	0.00702	0.948	0.949	85	85	0.0026	0.034			0.015	0.19	wrong	thin; 56 mos3 (vera)			becf724b
-gm6	tran	user		5	20	0.00194	Sparse	0.00194	Sparse	0.00309	0.00309	0.628	0.628	224	256	0.0032	0.1			0.0005	0.12	wrong	exact; 5 mos2 (vera)			becf724b
-hussamp	tran	user		16	17	0.00194	Sparse	0.00194	Sparse	0.00326	0.00315	0.594	0.615	118	117	0.0015	0.0015			4.3e-05	0.00027	slower	exact; 16 mos2 (vera)			becf724b
-jge	tran	user		348	243	1.76	KLU	1.76	KLU					5403	1221	0.00031				0.0012		stops	thin; 348 mos3 (vera)	core: failed	mos3 fc=0 (out of the core's range) made 1e-06 in both	becf724b
-mcnc_latch	tran	user		14	65	0.00525	Sparse	0.00521	Sparse, 4	0.0101	0.00952	0.52	0.547	223	254	0.0059	0.0013			0.028	0.0035	slower	thin; 14 gummel_poon (vera)			becf724b
-mcnc_opampal	tran	user		148	518	0.133	KLU	0.133	KLU	0.262	0.26	0.509	0.513	1008	1010	0.00022	0.00035			6.1e-06	6.4e-06	slower	thin; 148 gummel_poon (vera)			becf724b
-mcnc_rca	tran	user		11	32	0.00263	Sparse	0.00258	Sparse, 4	0.00392	0.00392	0.67	0.657	258	261	0.0018	0.0018			0.0045	0.006	slower	exact; 11 gummel_poon (vera)			becf724b
-mosrect	tran	user	holdout	4	14	0.00817	Sparse	0.00817	Sparse	0.008	0.008	1.02	1.02	1008	1010	4.6e-05	0.00071			2.8e-05	0.0012		exact; 2 lrs (hand_written) + 1 cccs (vera) + 4 mos2 (vera) + 1 vcvs (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both; a mutual inductance	becf724b
-mux8	tran	user		64	42	0.832	Sparse	0.832	Sparse	0.828	0.828	1.01	1.01	5294	5392	0.0062	0.0053			0.0003	0.0071		exact; 64 mos2 (vera)			becf724b
-nand	tran	user		25	19	0.0335	Sparse	0.0335	Sparse					1029	908	0.0014				0.0055		stops	exact; 25 mos2 (vera)	core: failed	mos2 mj=1.067 (out of the core's range) made 0.99 in both	becf724b
-pchip	tran	user		942	2298										6846	0.0025				0.81		both stop	thin; 942 mos2 (vera)	core: failed; ngspice: doAnalyses: TRAN:  Timestep too small; time = 2.02944e-06, timestep = 1.25e-19: trouble with node "vx1in#branch"; tran simulation(s) aborted	mos2 mj=1.067 (out of the core's range) made 0.99 in both	becf724b
-pump	tran	user	holdout	1	4	0.00227	Sparse	0.00224	Sparse, 4	0.0082	0.0082	0.277	0.273	681	1539	0.093	0.36			0.076	0.47	wrong	exact; 1 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both	becf724b
-rich3	tran	user		106		0.372	KLU	0.37	KLU, 4					1439		0.0044				0.0016		refused		core: no way in: a source of the shape EXP		becf724b
-ring	tran	user	holdout	34	87	3.5	KLU	3.49	KLU, 4	0.0823	0.0531	42.6	65.7	1010	1031			0.0091	0.011	0.0098	0.0088		thin; 34 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both	e125ad0f
-schmitecl	tran	user		4	18	0.00125	Sparse	0.00125	Sparse	0.00123	0.00122	1.02	1.02	128	126	0.052	0.052			0.016	0.016		exact; 4 gummel_poon (vera)			becf724b
-schmitfast	dc	user		6	19	0.0112	Sparse	0.0112	Sparse	0.0175	0.00512	0.636	2.18			8.5e-07	4e-07					slower	exact; 6 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both; mos2 ld=-1.68e-07 (out of the core's range) made 0 in both; mos2 ld=-1.38e-07 (out of the core's range) made 0 in both	e125ad0f
-slowlatch	tran	user		14	45	0.0128	Sparse	0.0128	Sparse					569	812	0.0013				0.0037		stops	thin; 14 mos3 (vera)	core: failed		becf724b
-sqrt	tran	user		1188	2900	23.5	KLU	23.5	KLU					9255	7930	0.00089				0.00096		stops	thin; 1188 mos2 (vera)	core: failed		becf724b
-sram	tran	user	holdout	1008	2374	38.9	KLU	38.9	KLU					12172	446	0.0031				0.0011		stops	thin; 1008 mos2 (vera)	core: failed		becf724b
-todd3	tran	user		13	45	0.00389	Sparse	0.00389	Sparse, 4	0.00874	0.00869	0.445	0.448	125	203	0.013	0.026			0.2	0.18	wrong	thin; 13 mos3 (vera)			becf724b
-toronto	tran	user	holdout	58	152	0.0224	Sparse	0.0222	Sparse, 4	0.0272	0.0271	0.825	0.821	366	375	0.0038	0.0055			0.0041	0.0033	slower	thin; 58 mos3 (vera)			becf724b
-voter	tran	user	holdout	4243	10217					43.2	20.1				2968								held; 4243 mos2 (vera)	ngspice: stopped after 400 s		e125ad0f
-vreg	dc	user		20	20	0.00099	Sparse	0.00099	Sparse	0.0171	0.00655	0.058	0.151			2.9e-06	0.0012					slower	exact; 20 gummel_poon (vera)			becf724b
-behavioural_limiter	tran	built		0		0.00134	Sparse	0.00131	Sparse, 4					509		0.0006				2.4e-06		refused		core: no way in: a behavioural expression: its tape is an array, and a card takes named numbers		becf724b
-# wrong and called complete: 16; stops where ngspice finishes: 9; refused: 10; slower on one core: 17; both stop: 3; rows: 162
+circuit	analysis	set	held out	transistors	unknowns	ngspice 1	by	ngspice 2	by	ngspice 4	by	core 1	core 2	core 4	gain 1	gain 2	gain 4	ngspice steps	core steps	ngspice error	core error	ngspice period	core period	ngspice swing	core swing	verdict	ran	said	stood in	core at
+op_chain_100	op	have		100	54	0.00295	Sparse	0.00295	Sparse	0.00166	Sparse, 4	0.000401	0.000401	0.000394	7.35	7.35	4.2			7.9e-15	4.4e-16						exact; 100 bsim4va			becf724b
+op_chain_1k	op	have		1000	504	0.0913	KLU	0.0913	KLU	0.0398	KLU, 4	0.00129	0.00129	0.00129	70.6	70.6	30.8			2.2e-16	4.4e-16						exact; 1000 bsim4va			becf724b
+op_chain_10k	op	have		10000	5004	5.09	KLU	5.09	KLU	3.19	KLU, 4	0.0115	0.0115	0.0081	444	444	394			2.5e-24	4.4e-16						exact; 10000 bsim4va			becf724b
+tran_chain_100	tran	have		100	54	0.0584	Sparse	0.0584	Sparse	0.0241	Sparse, 4	0.0121	0.0121	0.0119	4.83	4.83	2.02	232	231	0.0016	0.0016			0.0096	0.0096		thin; 100 bsim4va			becf724b
+tran_chain_1k	tran	have		1000	504	0.636	KLU	0.636	KLU	0.267	KLU, 4	0.0257	0.0257	0.0181	24.7	24.7	14.7	232	231	0.0016	0.0016			0.0096	0.0096		replay, thin; 1000 bsim4va			becf724b
+tran_chain_10k	tran	have		10000	5004	18.4	KLU	18.4	KLU	11	KLU, 4	0.226	0.226	0.0959	81.3	81.3	115	232	231	0.0016	0.0016			0.0096	0.0096		replay, thin; 10000 bsim4va			becf724b
+tran_post_200	tran	have		200	1094	0.135	Sparse	0.135	Sparse	0.0807	Sparse, 4	0.0302	0.0302	0.0302	4.47	4.47	2.67	232	231	0.00085	0.00085			0.004	0.004		thin; 200 bsim4va			becf724b
+tran_post_200_shuffled	tran	have		200	1094	0.138	Sparse	0.138	Sparse	0.0798	Sparse, 4	0.0315	0.0315	0.0308	4.37	4.37	2.59	232	231	0.00085	0.00085			0.004	0.004		thin; 200 bsim4va			becf724b
+tran_post_2k	tran	have		2000	10994	3.11	KLU	3.11	KLU	2.22	KLU, 4	0.164	0.164	0.0746	18.9	18.9	29.8	232	231	0.00085	0.00085			0.004	0.004		replay, thin; 2000 bsim4va			becf724b
+dc_sweep_64	dc	have		100	54	0.0201	Sparse	0.0201	Sparse	0.0081	Sparse, 4	0.00297	0.00297	0.00122	6.77	6.77	6.63			1.9e-05	4.2e-07						thin; 100 bsim4va			becf724b
+dc_sweep_1024	dc	have		100	54	0.189	Sparse	0.189	Sparse	0.0718	Sparse, 4	0.0304	0.0304	0.00838	6.22	6.22	8.57			1e-05	3.3e-07						thin; 100 bsim4va			becf724b
+ac_cs_1001	ac	have		1	5	0.00131	Sparse	0.00131	Sparse	0.00131	Sparse	0.000313	0.000313	0.000275	4.19	4.19	4.76			9.8e-17	1.9e-13						exact; 1 bsim4va			becf724b
+ac_amp_100	ac	have		100	104	0.0164	Sparse	0.0164	Sparse	0.0164	Sparse	0.00365	0.00365	0.00148	4.49	4.49	11.1			2.4e-16	2.5e-13						exact; 100 bsim4va			becf724b
+op_mesh_1k	op	have		1152	3940	0.213	KLU	0.213	KLU	0.204	KLU, 4	0.0111	0.0111	0.0101	19.2	19.2	20.1			0	1.6e-13						torn; 1152 bsim4va			becf724b
+op_mesh_1k_shuffled	op	have		1152	3940	0.292	KLU	0.292	KLU	0.288	KLU, 4	0.0168	0.0168	0.0156	17.4	17.4	18.5			1.3e-11	1.8e-14						torn; 1152 bsim4va			becf724b
+mesh_16	tran	have		32	76	0.0123	KLU	0.0123	KLU	0.00748	KLU, 4	0.00421	0.00421	0.00396	2.92	2.92	1.89	120	119	0.0032	0.0032			0.045	0.045		held; 32 bsim4va			becf724b
+mesh_16_stiff	tran	have		32	76	0.0123	KLU	0.0123	KLU	0.0075	KLU, 4	0.00409	0.00409	0.00389	3	3	1.93	120	119	0.0014	0.0014			0.046	0.046		held; 32 bsim4va			becf724b
+mesh_100	tran	have		128	420	0.0743	KLU	0.0743	KLU	0.0548	KLU, 4	0.0168	0.0168	0.0165	4.42	4.42	3.32	120	119	0.0038	0.0038			0.06	0.06		held; 128 bsim4va			becf724b
+mesh_600	tran	have		648	2200	1.21	KLU	1.21	KLU	1.03	KLU, 4	0.0861	0.0861	0.052	14.1	14.1	19.8	120	119	0.0042	0.0041			0.057	0.057		replay, held; 648 bsim4va			becf724b
+ring_100	tran	have		92	50	0.0523	KLU	0.0523	KLU	0.0223	KLU, 4	0.0115	0.0115	0.0115	4.55	4.55	1.94	214	213	0.00068	0.00068			0.0019	0.0019		thin; 92 bsim4va			becf724b
+ring_1k	tran	have		972	490	0.553	KLU	0.553	KLU	0.227	KLU, 4	0.0596	0.0596	0.0321	9.28	9.28	7.07	214	213	0.00068	0.00069			0.0019	0.0019		replay, thin; 972 bsim4va			becf724b
+ring_10k	tran	have		10044	5026	5.96	KLU	5.96	KLU	3.42	KLU, 4	0.316	0.316	0.106	18.9	18.9	32.4	114	113	0.0026	0.0027			0.08	0.079		replay, thin; 10044 bsim4va			becf724b
+logic_100	tran	have		98	67	0.11	Sparse	0.11	Sparse	0.0585	KLU, 4	0.0242	0.0242	0.0242	4.53	4.53	2.42	423	422	0.0038	0.0038			0.031	0.031		thin; 98 bsim4va			becf724b
+logic_1k	tran	have		1046	541	1.31	KLU	1.31	KLU	0.557	KLU, 4	0.169	0.169	0.097	7.75	7.75	5.74	423	422	0.0034	0.0034			0.025	0.025		replay, held; 1046 bsim4va			becf724b
+logic_10k	tran	have		10444	5240	16.8	KLU	16.8	KLU	13.3	KLU, 4	0.357	0.357	0.172	47.1	47.1	77.5	107	105	0.00094	0.00095			0.038	0.038		replay, held; 10444 bsim4va			becf724b
+logic_100_m4	tran	have		98	67	0.112	KLU	0.112	KLU	0.0467	Sparse, 4	0.0247	0.0247	0.0247	4.54	4.54	1.89	423	422	0.0037	0.0037			0.03	0.03		thin; 98 bsim4va			becf724b
+logic_100_t50	tran	have		98	67	0.0912	Sparse	0.0912	Sparse	0.0396	KLU, 4	0.0202	0.0202	0.0201	4.52	4.52	1.97	339	338	0.014	0.014			0.074	0.073		thin; 98 bsim4va			becf724b
+logic_1k_t50	tran	have		1046	541	1.11	KLU	1.11	KLU	0.465	KLU, 4	0.148	0.148	0.0833	7.51	7.51	5.58	341	340	0.022	0.0059			0.19	0.057		replay, held; 1046 bsim4va			becf724b
+logic_100_rc	tran	have		98	127	0.117	Sparse	0.117	Sparse	0.0514	Sparse, 4	0.0269	0.0269	0.0269	4.34	4.34	1.91	423	422	0.0055	0.0055			0.043	0.043		thin; 98 bsim4va			becf724b
+logic_1k_rc	tran	have		1046	1219	1.44	KLU	1.44	KLU	0.667	KLU, 4	0.211	0.211	0.126	6.81	6.81	5.3	423	422	0.0057	0.0048			0.11	0.056		replay, held; 1046 bsim4va			becf724b
+sram_100	tran	have		92	44	0.0323	Sparse	0.0323	Sparse	0.0136	Sparse, 4	0.00781	0.00781	0.00773	4.13	4.13	1.75	141	140	0.0071	0.0071			0.072	0.072		thin; 92 bsim4va			becf724b
+sram_1k	tran	have		1032	366	0.366	KLU	0.366	KLU	0.156	KLU, 4	0.057	0.057	0.03	6.42	6.42	5.2	141	140	0.0072	0.0072			0.082	0.082		replay, thin; 1032 bsim4va			becf724b
+sram_10k	tran	have		10216	3454	6.32	KLU	6.32	KLU	4.32	KLU, 4	0.568	0.568	0.201	11.1	11.1	21.5	141	140	0.0057	0.0057			0.014	0.014		replay, held; 10216 bsim4va			becf724b
+sampler_100	tran	have		104	66	0.0678	Sparse	0.0678	Sparse	0.0284	Sparse, 4	0.0153	0.0153	0.0148	4.44	4.44	1.92	259	258	0.005	0.005			0.036	0.036		thin; 104 bsim4va			becf724b
+sampler_1k	tran	have		962	528	0.666	KLU	0.666	KLU	0.276	KLU, 4	0.115	0.115	0.0551	5.78	5.78	5.02	259	258	0.0037	0.0037			0.022	0.022		replay, thin; 962 bsim4va			becf724b
+sampler_10k	tran	have		9620	5190	8.34	KLU	8.34	KLU	5.86	KLU, 4	0.513	0.513	0.18	16.3	16.3	32.5	129	128	0.0034	0.0034			0.011	0.011		replay, thin; 9620 bsim4va			becf724b
+sampler_100_t50	tran	have		104	66	0.0403	Sparse	0.0403	Sparse	0.0168	Sparse, 4	0.00901	0.00901	0.00901	4.47	4.47	1.86	127	126	0.0083	0.0083			0.049	0.049		thin; 104 bsim4va			becf724b
+sampler_1k_t50	tran	have		962	528	0.385	KLU	0.385	KLU	0.165	KLU, 4	0.0769	0.0769	0.0364	5.01	5.01	4.52	127	126	0.0053	0.0052			0.053	0.041		replay, thin; 962 bsim4va			becf724b
+opamp_open	tran	have		7	12	0.00708	Sparse	0.00708	Sparse	0.00457	Sparse, 4	0.00421	0.00421	0.00419	1.68	1.68	1.09	420	419	0.00039	0.00039			0.00024	0.00024		exact; 7 bsim4va			becf724b
+opamp_loop	tran	have		7	11	0.00785	Sparse	0.00785	Sparse	0.00504	Sparse, 4	0.00416	0.00416	0.00416	1.89	1.89	1.21	420	419	0.00036	0.00036			0.0021	0.0021		exact; 7 bsim4va			becf724b
+chain_analog	tran	have		16	12	0.0154	Sparse	0.0154	Sparse	0.00753	Sparse, 4	0.00409	0.00409	0.00385	3.77	3.77	1.95	420	419	0.008	0.008			0.088	0.088		exact; 16 bsim4va			becf724b
+latch	tran	have		12	16	0.0113	Sparse	0.0113	Sparse	0.00614	Sparse, 4	0.00341	0.00341	0.0034	3.31	3.31	1.81	414	413	0.002	0.002			0.015	0.015		exact; 12 bsim4va			becf724b
+crossing	tran	have		6	17	0.00812	Sparse	0.00812	Sparse	0.00587	Sparse, 4	0.00442	0.00442	0.00428	1.84	1.84	1.37	512	511	0.00025	0.00025			0.00038	0.00038		exact; 6 bsim4va			becf724b
+crowd	tran	have		840	427	0.75	Sparse	0.75	Sparse	0.305	KLU, 4	0.0672	0.0672	0.0401	11.2	11.2	7.61	344	343	0.0014	0.0004			0.0074	0.0027		replay, thin; 840 bsim4va			becf724b
+snap	tran	have		12	10	0.00542	Sparse	0.00542	Sparse	0.00302	KLU, 4	0.00195	0.00195	0.00195	2.77	2.77	1.55	173	172	0.0025	0.0025			0.0071	0.0071		exact; 12 bsim4va			becf724b
+sleeper	tran	have		16	12	0.0191	Sparse	0.0191	Sparse	0.00964	Sparse, 4	0.00488	0.00488	0.00486	3.92	3.92	1.98	547	546	0.00056	0.00056			0.0037	0.0037		exact; 16 bsim4va			becf724b
+pulse_train	tran	have		2	6	0.00427	Sparse	0.00427	Sparse	0.00427	Sparse	0.00373	0.00373	0.00373	1.15	1.15	1.15	476	475	0.012	0.012			0.019	0.019		exact; 2 bsim4va			becf724b
+v_ring_0v6	tran	have		228	124	0.504	KLU	0.504	KLU	0.21	KLU, 4	0.0931	0.0931	0.0931	5.41	5.41	2.26	832	831	0.00017	0.00017			0.0032	0.0024		thin; 228 bsim4va			becf724b
+rc	tran	have		0	3	0.000293	Sparse	0.000293	Sparse	0.000285	Sparse, 4	0.000161	0.000161	0.000159	1.82	1.82	1.8	120	119	0.00069	0.00069			9.3e-16	1.9e-16		exact; 			becf724b
+ladder_20	tran	have		0	22	0.000587	Sparse	0.000587	Sparse	0.000581	Sparse, 4	0.000278	0.000278	0.000278	2.11	2.11	2.09	120	119	0.00063	0.00063			2.1e-05	2.1e-05		exact; 			becf724b
+rlc	tran	have		0	5	0.000382	Sparse	0.000382	Sparse	0.000371	Sparse, 4	0.00021	0.00021	0.00021	1.82	1.82	1.77	123	122	0.0049	0.0049			0.0032	0.0032		exact; 1 lrs (hand_written)			becf724b
+one_transistor	tran	have		1	6	0.000593	Sparse	0.000593	Sparse	0.000593	Sparse	0.000542	0.000542	0.000542	1.09	1.09	1.09	120	119	0.0037	0.0037			0.0049	0.0049		exact; 1 bsim4va			becf724b
+digital_pll	tran	have		4343	4163	16.6	KLU	16.6	KLU	13.5	KLU, 4							165		0.0053				0.01		stops		core: cancelled		becf724b
+digital_pll_use	tran	have		4343	4163																					both stop		core: cancelled; ngspice: stopped after 400 s		becf724b
+caravel_clocking	tran	have		4624	5166	15.6	KLU	15.6	KLU	12	KLU, 4							165		0.0084				0.0069		stops		core: cancelled		becf724b
+caravel_clocking_use	tran	have		4624	5166	59.8	KLU	59.8	KLU	51.5	KLU, 4							1398		0.0016				0.007		stops		core: cancelled		becf724b
+ldo_load_step	ac	user		7	13	0.000402	Sparse	0.000402	Sparse	0.000402	Sparse	0.000331	0.000331	0.000331	1.21	1.21	1.21			9.9e-14	5.3e-05						exact; 7 mos1 (vera) + 1 vccs (vera)		a current source in time	becf724b
+ldo_load_step	noise	user		7	13	0.00112	Sparse	0.00112	Sparse	0.00111	Sparse, 4	0.000248	0.000248	0.000248	4.51	4.51	4.48			0	8.3e-05						exact; 7 mos1 (vera) + 1 vccs (vera)		a current source in time	becf724b
+ldo_load_step	op	user		7	13	0.000105	Sparse	0.000105	Sparse	0.000105	Sparse	0.000172	0.000172	0.000172	0.609	0.609	0.609			1.4e-13	3.9e-06					slower	exact; 7 mos1 (vera) + 1 vccs (vera)		a current source in time	becf724b
+ldo_load_step	tran	user		7	13	0.01	Sparse	0.01	Sparse	0.01	Sparse, 4	0.0175	0.0175	0.0175	0.573	0.573	0.573	2020	2019	0.0015	0.0016			0.0027	0.0029	slower	exact; 7 mos1 (vera) + 1 vccs (vera)		a current source in time	becf724b
+bandgap	dc	user		5	13	0.00103	Sparse	0.00103	Sparse	0.00103	Sparse	0.00838	0.00838	0.00332	0.123	0.123	0.312			9.6e-06	0.02					wrong	exact; 2 gummel_poon (vera) + 3 mos1 (vera)			becf724b
+bandgap	tran	user		5	13	0.00512	Sparse	0.00512	Sparse	0.00512	Sparse	0.00826	0.00826	0.00826	0.619	0.619	0.619	1017	1016	6.8e-05	0.019			0.00044	0.079	wrong	exact; 2 gummel_poon (vera) + 3 mos1 (vera)			becf724b
+opamp_two_stage	ac	user		8	10	0.00235	Sparse	0.00235	Sparse	0.00165	Sparse, 4	0.000405	0.000405	0.000405	5.81	5.81	4.08			1.1e-14	1.1e-12						exact; 8 bsim4va			becf724b
+opamp_two_stage	noise	user		8	10	0.00404	Sparse	0.00404	Sparse	0.00404	Sparse	0.0005	0.0005	0.0005	8.08	8.08	8.08			7.1e-16	1e-06						exact; 8 bsim4va			becf724b
+opamp_two_stage	op	user		8	10	0.00199	Sparse	0.00199	Sparse	0.0013	Sparse, 4	0.000375	0.000375	0.000375	5.3	5.3	3.47			2.6e-15	1.2e-15						exact; 8 bsim4va			becf724b
+opamp_two_stage	tran	user		8	10	0.0383	Sparse	0.0383	Sparse	0.0222	Sparse, 4	0.0248	0.0248	0.0243	1.54	1.54	0.912	2008	2007	8.8e-05	8.8e-05			4.7e-06	4.7e-06		exact; 8 bsim4va			becf724b
+lc_vco	tran	user		5	15	0.0276	Sparse	0.0276	Sparse	0.0235	Sparse, 4	0.0183	0.0183	0.0183	1.51	1.51	1.28	2012	2013			0.008	0.008	9.1e-05	9e-05		exact; 2 lrs (hand_written) + 2 diode (vera) + 3 bsim4va			becf724b
+pll_with_loop	tran	user	holdout	113	76	8.65	Sparse	8.65	Sparse	3.34	Sparse, 4	2.2	2.2	2.19	3.93	3.93	1.52	21335	21352			0.00045	0.00041	0.015	0.008		thin; 113 bsim4va			becf724b
+buck_converter	tran	user	holdout	2	15	0.131	Sparse	0.131	Sparse	0.131	Sparse	0.091	0.091	0.0909	1.44	1.44	1.44	14360	13876	0.081	0.039			0.13	0.17	both wrong	exact; 1 lrs (hand_written) + 1 diode (vera) + 1 vdmos (vera)			becf724b
+gilbert_mixer	noise	user		6	37	0.0011	Sparse	0.0011	Sparse	0.0011	Sparse	0.000405	0.000405	0.000389	2.73	2.73	2.84			3e-07	2.5e-05						exact; 2 lrs (hand_written) + 6 gummel_poon (vera)			becf724b
+gilbert_mixer	tran	user		6	37	0.0421	Sparse	0.0421	Sparse	0.0421	Sparse	0.0628	0.0628	0.0628	0.671	0.671	0.671	4008	4007	0.00063	0.0096			0.00081	0.0097	wrong	exact; 2 lrs (hand_written) + 6 gummel_poon (vera)			becf724b
+sense_amp_column	op	user		12360	4782	7.82	KLU	7.82	KLU	7.59	KLU, 4	0.0329	0.0329	0.0172	238	238	442			5.6e-15	3.5e-14						exact; 12360 bsim4va			becf724b
+sense_amp_column	tran	user		12360	4782	17.4	KLU	17.4	KLU	13.4	KLU, 4	0.432	0.432	0.175	40.2	40.2	76.6	226	225	0.002	0.002			0.053	0.052		replay, thin; 12360 bsim4va			becf724b
+clock_tree	tran	user	holdout	1020	2554	1.29	Sparse	1.29	Sparse	0.637	Sparse, 4	0.276	0.276	0.153	4.67	4.67	4.17	538	537	0.0002	0.00024			0.00083	0.00083		replay, thin; 1020 bsim4va			becf724b
+line_driver	tran	user	holdout	10		0.0569	Sparse	0.0569	Sparse	0.0407	Sparse, 4							3632		0.00061				0.18		refused		core: no way in: a transmission line: no model of one builds		becf724b
+crystal_oscillator	tran	user		2	7	0.269	Sparse	0.269	Sparse	0.269	Sparse	0.215	0.215	0.214	1.25	1.25	1.26	30012	30007			0.013	0.013	0.016	0.016		exact; 1 lrs (hand_written) + 2 bsim4va			becf724b
+linear_supply	tran	user		6	23	0.00783	Sparse	0.00783	Sparse	0.00783	Sparse	0.0103	0.0103	0.0103	0.761	0.761	0.761	1037	1066	0.00064	0.0008			0.0039	0.0026	slower	exact; 2 lrs (hand_written) + 1 cccs (vera) + 5 diode (vera) + 1 gummel_poon (vera) + 1 vcvs (vera)		a mutual inductance	becf724b
+charge_pump	tran	user		11	28	0.221	Sparse	0.221	Sparse	0.221	Sparse	0.22	0.22	0.219	1	1	1.01	30862	30815	0.00018	0.00018			0.012	0.01		exact; 11 diode (vera)			becf724b
+gan_half_bridge	tran	user		2																						refused		core: no way in: asmhemt: the model does not build into the core; ngspice: Error on line 6 or its substitute:; unknown device type - error; Simulation interrupted due to error!; Error: incomplete or empty netlist		becf724b
+finfet_sram	tran	user		768		2.67	Sparse	2.67	Sparse	0.969	Sparse, 4							520								refused		core: no way in: bsimcmg: the model does not build into the core		becf724b
+soi_ring	op	user		1002	1505							0.0145	0.0145	0.00681													exact; 1002 b3soidd (vera)	ngspice: stopped after 400 s		becf724b
+soi_ring	tran	user		1002	1505	0.542	KLU	0.542	KLU	0.542	KLU	0.474	0.474	0.181	1.14	1.14	2.99	94	89	0.086	0.089			0.017	0.03		thin; 1002 b3soidd (vera)			becf724b
+strongarm_offset	tran	user		11	13	0.00853	Sparse	0.00853	Sparse	0.00477	Sparse, 4	0.0053	0.0053	0.00526	1.61	1.61	0.906	334	333	0.00049	0.00049			0.0034	0.0034		exact; 11 bsim4va		delvto (the core's range is 0 to 1) added to vth0 for the core	becf724b
+cell_corners	tran	user		28	18	0.0163	Sparse	0.0163	Sparse	0.00744	Sparse, 4	0.00551	0.00551	0.00547	2.96	2.96	1.36	260	259	0.00065	0.00065			0.00046	0.00046		exact; 28 bsim4va		delvto (the core's range is 0 to 1) added to vth0 for the core	becf724b
+lna_sige	ac	user		2	38	0.000689	Sparse	0.000689	Sparse	0.000689	Sparse	0.000441	0.000441	0.000315	1.56	1.56	2.19			1.5e-10	9.9e-07						exact; 3 lrs (hand_written) + 2 vbic13_4t (vera)			becf724b
+lna_sige	noise	user		2	38	0.00105	Sparse	0.00105	Sparse	0.00105	Sparse	0.000326	0.000326	0.000325	3.24	3.24	3.24			2.5e-10	1.6					wrong	exact; 3 lrs (hand_written) + 2 vbic13_4t (vera)			becf724b
+lna_sige	op	user		2	38	0.000162	Sparse	0.000162	Sparse	0.000162	Sparse	0.000197	0.000197	0.000189	0.823	0.823	0.854			0	0					slower	exact; 3 lrs (hand_written) + 2 vbic13_4t (vera)			becf724b
+jfet_preamp	ac	user		2	16	0.000388	Sparse	0.000388	Sparse	0.000382	Sparse, 4	0.000182	0.000182	0.000153	2.12	2.12	2.5			2.5e-09	2.5e-09						exact; 2 jfet (vera)			becf724b
+jfet_preamp	noise	user		2	16	0.000704	Sparse	0.000704	Sparse	0.000704	Sparse	0.000139	0.000139	0.000136	5.07	5.07	5.16			1.1e-09	7.7e-05						exact; 2 jfet (vera)			becf724b
+jfet_preamp	op	user		2	16	8.93e-05	Sparse	8.93e-05	Sparse	8.93e-05	Sparse	9.45e-05	9.45e-05	9.45e-05	0.945	0.945	0.945			1.4e-08	1.4e-08					slower	exact; 2 jfet (vera)			becf724b
+jfet_preamp	tran	user		2	16	0.00645	Sparse	0.00645	Sparse	0.00645	Sparse	0.00625	0.00625	0.00623	1.03	1.03	1.04	2008	2007	0.00012	0.00012			0.00038	0.00038		exact; 2 jfet (vera)			becf724b
+relay_flyback	tran	user	holdout	1		0.027	Sparse	0.027	Sparse	0.0268	Sparse, 4							8072		0.0025				0.001		refused		core: no way in: a switch: no model of one builds		becf724b
+active_filter	ac	user	holdout	0	17	0.00063	Sparse	0.00063	Sparse	0.00063	Sparse	0.000165	0.000165	0.000118	3.81	3.81	5.32			1.1e-15	8.4e-15						exact; 3 vccs (vera) + 3 vcvs (vera)			becf724b
+active_filter	tran	user	holdout	0	17	0.00596	Sparse	0.00596	Sparse	0.00596	Sparse	0.00543	0.00543	0.00543	1.1	1.1	1.1	2013	2012	0.0004	0.0004			0.0016	0.0016		exact; 3 vccs (vera) + 3 vcvs (vera)			becf724b
+bus_package	tran	user	holdout	128		0.29	KLU	0.29	KLU	0.148	KLU, 4							566								refused		core: no way in: three coupled coils: no instance can be bound to a coil's current		becf724b
+logic_1k_coil	tran	built		1046	544	1.39	KLU	1.39	KLU	0.634	KLU, 4	0.269	0.269	0.163	5.18	5.18	3.89	423	422	0.0056	0.0056			0.05	0.05		replay, held; 1 lrs (hand_written) + 1046 bsim4va			becf724b
+logic_10k_coil	tran	built		10444	5243	22	KLU	22	KLU	18.3	KLU, 4	1.71	1.71	0.912	12.9	12.9	20	107	105	0.0014	0.0014			0.077	0.077		replay, held; 1 lrs (hand_written) + 10444 bsim4va			becf724b
+logic_1k_ammeter	tran	built		1046	543	1.32	KLU	1.32	KLU	0.57	KLU, 4	0.176	0.176	0.103	7.48	7.48	5.54	423	422	0.0037	0.0037			0.036	0.036		replay, held; 1046 bsim4va			becf724b
+logic_1k_resistive	tran	built		1046	2633	1.63	KLU	1.63	KLU	0.773	KLU, 4	0.542	0.542	0.412	3	3	1.88	423	422	0.0052	0.0052			0.058	0.058		thin; 1046 bsim4va			becf724b
+logic_1k_flipflop	tran	built		1046	542							1.42	1.42	1.4					640								step_machine, held; 1 toggle (hand_written) + 1046 bsim4va	ngspice: the core's own flip-flop has no ngspice twin here (built without XSPICE)		becf724b
+logic_1k_switch	tran	built		1046		1.56	KLU	1.56	KLU	0.66	KLU, 4							441		0.008				0.18		refused		core: no way in: a switch: no model of one builds		becf724b
+logic_1k_line	tran	built		1046		13.2	KLU	13.2	KLU	7.02	Sparse, 4							5731		0.00092				0.0011		refused		core: no way in: a transmission line: no model of one builds		becf724b
+logic_1k_psp	tran	built		1046	1587														3872							both stop	thin; 1046 psp103 (vera)	core: failed; ngspice: doAnalyses: TRAN:  Timestep too small; time = 3.56e-11, timestep = 1.25e-23: trouble with node "g0_0"; tran simulation(s) aborted		becf724b
+chain_1k_psp	tran	built		1000	1504	5.18	Sparse	5.18	Sparse	2.07	KLU, 4	1.86	1.86	0.588	2.79	2.79	3.51	234	233	0.37	0.37			1	1	both wrong	thin; 1000 psp103 (vera)			becf724b
+logic_10k_mos1	tran	built		10444	5240	149	KLU	149	KLU	149	KLU	14.3	14.3	5.43	10.5	10.5	27.5	179	557	0.035	0.048			0.048	0.082		held; 10444 mos1 (vera)			becf724b
+ecl_chain_1k	op	built		1002	4348	0.659	KLU	0.659	KLU	0.659	KLU	0.869	0.869	0.41	0.758	0.758	1.61			3.7e-14	1.5e-14					slower	exact; by device_gmin; 1002 gummel_poon (vera)			becf724b
+ecl_chain_1k	tran	built		1002	4348	1.58	KLU	1.58	KLU	1.58	KLU	2.01	2.01	0.846	0.786	0.786	1.87	355	396	0.13	0.11			1	1	both wrong	thin; 1002 gummel_poon (vera)			becf724b
+logic_10k_asleep	tran	built		10444	5240	10.1	KLU	10.1	KLU	8.97	KLU, 4	0.216	0.216	0.115	46.9	46.9	78.1	72	71	0.0022	0.0022			0.0033	0.0033		replay, held; 10444 bsim4va			becf724b
+logic_10k_awake	tran	built		10000	5004	3.88	Sparse	3.88	Sparse	2.4	KLU, 4	0.61	0.61	0.183	6.36	6.36	13.1	105	104	0.0068	0.007			0.02	0.02		replay, thin; 10000 bsim4va			becf724b
+filter_bank_1k	ac	built		700	704	0.0268	Sparse	0.0268	Sparse	0.0238	Sparse, 4	0.00567	0.00567	0.00495	4.72	4.72	4.82			1.2e-06	1.9e-12						exact; 700 bsim4va			becf724b
+filter_bank_1k	noise	built		700	704	0.198	Sparse	0.198	Sparse	0.198	Sparse	0.0117	0.0117	0.0112	17	17	17.7			3.2e-07	1.2e-06						exact; 700 bsim4va			becf724b
+filter_bank_1k	op	built		700	704	0.00729	Sparse	0.00729	Sparse	0.00451	Sparse, 4	0.00145	0.00145	0.00129	5.04	5.04	3.5			6.8e-08	1.1e-13						exact; 700 bsim4va			becf724b
+filter_bank_1k	tran	built		700	704	1.43	Sparse	1.43	Sparse	0.603	KLU, 4	0.215	0.215	0.132	6.66	6.66	4.56	1008	1007	2.2e-05	7e-05			4.1e-05	0.00015		replay, thin; 700 bsim4va			becf724b
+logic_1k_pwl	tran	built		1046	541	1.48	KLU	1.48	KLU	0.634	KLU, 4	0.206	0.206	0.116	7.19	7.19	5.48	454	453	0.0062	0.0062			0.017	0.017		replay, held; 1046 bsim4va			becf724b
+latches_1k	op	built		1000	502	0.00762	Sparse	0.00762	Sparse	0.00449	Sparse, 4	0.00211	0.00211	0.00191	3.61	3.61	2.36			2e-15	1.8e-15						exact; 1000 bsim4va			becf724b
+schmitt_sweep	dc	built		2	13	0.00137	Sparse	0.00137	Sparse	0.00137	Sparse	0.00544	0.00544	0.0023	0.252	0.252	0.595			4.2e-06	0.32					wrong	exact; 2 gummel_poon (vera)			becf724b
+schmitt_sweep	down	built		2	13	0.00153	Sparse	0.00153	Sparse	0.00153	Sparse, 4	0.0055	0.0055	0.00243	0.278	0.278	0.629			3.8e-06	0.24					wrong	exact; 2 gummel_poon (vera)			becf724b
+adder_monte_carlo	op	built		224	116	0.00708	Sparse	0.00708	Sparse	0.00343	Sparse, 4	0.000667	0.000667	0.000664	10.6	10.6	5.16			2.2e-16	4.4e-16						exact; 224 bsim4va			becf724b
+adder_monte_carlo	tran	built		224	116	0.0904	Sparse	0.0904	Sparse	0.0368	Sparse, 4	0.0173	0.0173	0.0173	5.22	5.22	2.13	170	169	0.0014	0.0014			0.086	0.086		thin; 224 bsim4va			becf724b
+grid_ac_1k	ac	built		512	1060	0.0621	KLU	0.0621	KLU	0.0606	KLU, 4	0.0456	0.0456	0.0407	1.36	1.36	1.49			1.1e-14	1.1e-13						exact; 16 lrs (hand_written) + 512 bsim4va			becf724b
+ring_pss_1k	tran	built		1002	503	0.507	Sparse	0.507	Sparse	0.197	KLU, 4	0.0223	0.0223	0.0154	22.8	22.8	12.8	132	127	0.13	0.14			0.062	0.0076		replay, thin; 1002 bsim4va			becf724b
+pll_1k	tran	built		1073	556	9.43	Sparse	9.43	Sparse	3.55	Sparse, 4	0.767	0.767	0.433	12.3	12.3	8.18	3208	3205			0.00024	0.00028	0.007	0.0063		replay, thin; 1073 bsim4va			becf724b
+bus_32	tran	built		128	322	0.471	KLU	0.471	KLU	0.391	KLU, 4	0.098	0.098	0.0966	4.81	4.81	4.05	365	364	0.0025	0.0025			0.0097	0.0097		held; 128 bsim4va			becf724b
+load_switch	tran	built		2	12	0.00859	Sparse	0.00859	Sparse	0.00854	Sparse, 4	0.00863	0.00863	0.00861	0.996	0.996	0.991	2207	2298	0.00013	2e-05			0.016	5e-05	slower	exact; 1 lrs (hand_written) + 1 diode (vera) + 1 vdmos (vera)			becf724b
+opamp_macromodel	ac	built		2	14	0.000427	Sparse	0.000427	Sparse	0.000417	Sparse, 4	0.00014	0.00014	0.00014	3.06	3.06	2.98			2e-16	1.8e-15						exact; 2 diode (vera) + 1 vccs (vera) + 2 vcvs (vera)			becf724b
+opamp_macromodel	op	built		2	14	8.96e-05	Sparse	8.96e-05	Sparse	8.96e-05	Sparse	0.000102	0.000102	9.78e-05	0.882	0.882	0.916			0	0					slower	exact; 2 diode (vera) + 1 vccs (vera) + 2 vcvs (vera)			becf724b
+opamp_macromodel	tran	built		2	14	0.00198	Sparse	0.00198	Sparse	0.00198	Sparse	0.00183	0.00183	0.00183	1.08	1.08	1.08	645	644	0.00037	0.00037			2.8e-05	2.8e-05		exact; 2 diode (vera) + 1 vccs (vera) + 2 vcvs (vera)			becf724b
+colpitts	op	built		1	11	9.05e-05	Sparse	9.05e-05	Sparse	9.05e-05	Sparse	0.000119	0.000119	0.000116	0.758	0.758	0.783			4.3e-06	1.2e-05					slower	exact; 1 lrs (hand_written) + 1 gummel_poon (vera) + 1 vccs (vera)		a current source in time	becf724b
+colpitts	tran	built		1	11	0.0105	Sparse	0.0105	Sparse	0.0105	Sparse	0.0137	0.0137	0.0137	0.764	0.764	0.764	2245	2422			0.0058	0.006	0.00055	0.0022	slower	exact; 1 lrs (hand_written) + 1 gummel_poon (vera) + 1 vccs (vera)		a current source in time	becf724b
+ab_integ	tran	user		31	32	0.148	Sparse	0.148	Sparse	0.148	Sparse	0.198	0.198	0.198	0.748	0.748	0.748	4050	4049	3.5e-05	2.3			9.5e-05	0.00015	wrong	exact; 31 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both	becf724b
+ab_opamp	tran	user		31	31	0.0761	Sparse	0.0761	Sparse	0.0761	Sparse	0.104	0.104	0.103	0.734	0.734	0.736	2008	2007	7.7e-06	0.02			6.2e-06	0.00042	wrong	exact; 31 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both	becf724b
+add20	tran	user		958	2479	1.58	KLU	1.58	KLU	1.58	KLU							428	252	0.0044				0.0068		stops	thin; 958 mos2 (vera)	core: failed	mos2 ld=-8.3e-08 (out of the core's range) made 0 in both; mos2 ld=-2.3e-08 (out of the core's range) made 0 in both	becf724b
+add32	tran	user	holdout	1984	5092	99.8	KLU	99.8	KLU	96.9	KLU, 4	60.6	60.6	19.3	1.65	1.65	5.02	8282	8111	0.019	0.017			0.0054	0.0042		thin; 1984 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both	e125ad0f
+arom	tran	user	holdout	116		0.403	Sparse	0.403	Sparse	0.403	Sparse							1337		0.0081				0.0031		refused		core: no way in: a source of the shape EXP		becf724b
+cram	tran	user	holdout	60	44	0.107	Sparse	0.107	Sparse	0.107	Sparse	0.115	0.115	0.115	0.929	0.929	0.929	1122	1171	0.0017	0.03			0.015	0.0033	wrong	exact; 60 mos2 (vera)			becf724b
+dac	tran	user		2635	6366	4.28	KLU	4.28	KLU	4.28	KLU	1.52	1.52	0.597	2.82	2.82	7.18	134	133	0.00019	0.00019			0.0009	0.00084		thin; 2635 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both	e125ad0f
+e1480	tran	user	holdout	77	204							0.0108	0.0108	0.0107					131		1.9e-05				6.6e-06		thin; 49 diode (vera) + 28 mos2 (vera)	ngspice: doAnalyses: TRAN:  Timestep too small; initial timepoint: trouble with node "x3_5"; tran simulation(s) aborted		becf724b
+g1310	tran	user		42	97	0.0101	Sparse	0.0101	Sparse	0.0101	Sparse	0.00829	0.00829	0.00829	1.22	1.22	1.22	196	193	0.0031	0.0027			0.0096	0.0095		thin; 28 diode (vera) + 14 mos2 (vera)			becf724b
+gm17	tran	user		56	148	0.00666	Sparse	0.00666	Sparse	0.00666	Sparse	0.00703	0.00703	0.00702	0.948	0.948	0.949	85	85	0.0026	0.034			0.015	0.19	wrong	thin; 56 mos3 (vera)			becf724b
+gm6	tran	user		5	20	0.00194	Sparse	0.00194	Sparse	0.00194	Sparse	0.00309	0.00309	0.00309	0.628	0.628	0.628	224	256	0.0032	0.1			0.0005	0.12	wrong	exact; 5 mos2 (vera)			becf724b
+hussamp	tran	user		16	17	0.00194	Sparse	0.00194	Sparse	0.00194	Sparse	0.00326	0.00326	0.00315	0.594	0.594	0.615	118	117	0.0015	0.0015			4.3e-05	0.00027	slower	exact; 16 mos2 (vera)			becf724b
+jge	tran	user		348	243	1.76	KLU	1.76	KLU	1.76	KLU							5403	1221	0.00031				0.0012		stops	thin; 348 mos3 (vera)	core: failed	mos3 fc=0 (out of the core's range) made 1e-06 in both	becf724b
+mcnc_latch	tran	user		14	65	0.00525	Sparse	0.00525	Sparse	0.00521	Sparse, 4	0.0101	0.0101	0.00952	0.52	0.52	0.547	223	254	0.0059	0.0013			0.028	0.0035	slower	thin; 14 gummel_poon (vera)			becf724b
+mcnc_opampal	tran	user		148	518	0.133	KLU	0.133	KLU	0.133	KLU	0.262	0.262	0.26	0.509	0.509	0.513	1008	1010	0.00022	0.00035			6.1e-06	6.4e-06	slower	thin; 148 gummel_poon (vera)			becf724b
+mcnc_rca	tran	user		11	32	0.00263	Sparse	0.00263	Sparse	0.00258	Sparse, 4	0.00392	0.00392	0.00392	0.67	0.67	0.657	258	261	0.0018	0.0018			0.0045	0.006	slower	exact; 11 gummel_poon (vera)			becf724b
+mosrect	tran	user	holdout	4	14	0.00817	Sparse	0.00817	Sparse	0.00817	Sparse	0.008	0.008	0.008	1.02	1.02	1.02	1008	1010	4.6e-05	0.00071			2.8e-05	0.0012		exact; 2 lrs (hand_written) + 1 cccs (vera) + 4 mos2 (vera) + 1 vcvs (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both; a mutual inductance	becf724b
+mux8	tran	user		64	42	0.832	Sparse	0.832	Sparse	0.832	Sparse	0.828	0.828	0.828	1.01	1.01	1.01	5294	5392	0.0062	0.0053			0.0003	0.0071		exact; 64 mos2 (vera)			becf724b
+nand	tran	user		25	19	0.0335	Sparse	0.0335	Sparse	0.0335	Sparse							1029	908	0.0014				0.0055		stops	exact; 25 mos2 (vera)	core: failed	mos2 mj=1.067 (out of the core's range) made 0.99 in both	becf724b
+pchip	tran	user		942	2298														6846	0.0025				0.81		both stop	thin; 942 mos2 (vera)	core: failed; ngspice: doAnalyses: TRAN:  Timestep too small; time = 2.02944e-06, timestep = 1.25e-19: trouble with node "vx1in#branch"; tran simulation(s) aborted	mos2 mj=1.067 (out of the core's range) made 0.99 in both	becf724b
+pump	tran	user	holdout	1	4	0.00227	Sparse	0.00227	Sparse	0.00224	Sparse, 4	0.0082	0.0082	0.0082	0.277	0.277	0.273	681	1539	0.093	0.36			0.076	0.47	wrong	exact; 1 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both	becf724b
+rich3	tran	user		106		0.372	KLU	0.372	KLU	0.37	KLU, 4							1439		0.0044				0.0016		refused		core: no way in: a source of the shape EXP		becf724b
+ring	tran	user	holdout	34	87	3.5	KLU	3.5	KLU	3.49	KLU, 4	0.0823	0.0823	0.0531	42.6	42.6	65.7	1010	1031			0.0091	0.011	0.0098	0.0088		thin; 34 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both	e125ad0f
+schmitecl	tran	user		4	18	0.00125	Sparse	0.00125	Sparse	0.00125	Sparse	0.00123	0.00123	0.00122	1.02	1.02	1.02	128	126	0.052	0.052			0.016	0.016		exact; 4 gummel_poon (vera)			becf724b
+schmitfast	dc	user		6	19	0.0112	Sparse	0.0112	Sparse	0.0112	Sparse	0.0175	0.0175	0.00512	0.636	0.636	2.18			8.5e-07	4e-07					slower	exact; 6 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both; mos2 ld=-1.68e-07 (out of the core's range) made 0 in both; mos2 ld=-1.38e-07 (out of the core's range) made 0 in both	e125ad0f
+slowlatch	tran	user		14	45	0.0128	Sparse	0.0128	Sparse	0.0128	Sparse							569	812	0.0013				0.0037		stops	thin; 14 mos3 (vera)	core: failed		becf724b
+sqrt	tran	user		1188	2900	23.5	KLU	23.5	KLU	23.5	KLU							9255	7930	0.00089				0.00096		stops	thin; 1188 mos2 (vera)	core: failed		becf724b
+sram	tran	user	holdout	1008	2374	38.9	KLU	38.9	KLU	38.9	KLU							12172	446	0.0031				0.0011		stops	thin; 1008 mos2 (vera)	core: failed		becf724b
+todd3	tran	user		13	45	0.00389	Sparse	0.00389	Sparse	0.00389	Sparse, 4	0.00874	0.00874	0.00869	0.445	0.445	0.448	125	203	0.013	0.026			0.2	0.18	both wrong	thin; 13 mos3 (vera)			becf724b
+toronto	tran	user	holdout	58	152	0.0224	Sparse	0.0224	Sparse	0.0222	Sparse, 4	0.0272	0.0272	0.0271	0.825	0.825	0.821	366	375	0.0038	0.0055			0.0041	0.0033	slower	thin; 58 mos3 (vera)			becf724b
+voter	tran	user	holdout	4243	10217							43.2	43.2	20.1					2968								held; 4243 mos2 (vera)	ngspice: stopped after 400 s		e125ad0f
+vreg	dc	user		20	20	0.00099	Sparse	0.00099	Sparse	0.00099	Sparse	0.0171	0.0171	0.00655	0.058	0.058	0.151			2.9e-06	0.0012					slower	exact; 20 gummel_poon (vera)			becf724b
+behavioural_limiter	tran	built		0		0.00134	Sparse	0.00134	Sparse	0.00131	Sparse, 4							509		0.0006				2.4e-06		refused		core: no way in: a behavioural expression: its tape is an array, and a card takes named numbers		becf724b
+# wrong and called complete: 12; wrong on both sides: 4; stops where ngspice finishes: 9; refused: 10; slower on one core: 17; both stop: 3; rows: 162

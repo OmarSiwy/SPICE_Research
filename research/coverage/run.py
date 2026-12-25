@@ -516,7 +516,7 @@ def table():
         for path in sorted(glob.glob(os.path.join(RESULTS, c["name"] + ".*.json"))):
             r, word = json.load(open(path)), os.path.basename(path).split(".")[1]
             waves, truth = json.load(gzip.open(path[:-4] + "waves.gz", "rt")), truth_of(c["name"], word)
-            one, two, four = (least({tag: way for tag, way in r["ngspice"].items() if tag in SOLVERS or int(tag[-1]) <= n}) for n in (1, 2, 4))
+            one, two, four = (least({tag: way for tag, way in r["ngspice"].items() if int(tag.partition(", ")[2] or 1) <= n}) for n in (1, 2, 4))
             core = {k: v for k, v in r["core"].items() if v["status"] == "complete"}
             mine, pair, wide = core.get("1"), least(core, ("1", "2")), least(core)
             first = r["core"]["1"]
