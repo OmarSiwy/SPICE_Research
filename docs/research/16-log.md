@@ -40,7 +40,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | in: a coil is a wire at rest | 97 iterations to 2 on 10,000 transistors behind a bond wire, the run 0.39 | coil-start |
 | in: a transistor's inner nodes solved for inside it, kernels for SkyWater's as drawn | `logic_10k` with the kit's cards 26 s to 0.9 bare, 1.57 as drawn; ngspice 47 takes 31 | DN1 to DN3 |
 | out: the diode's exponential written once, for the bottom and the sidewall | the same values, but another order of the operations: `charge_pump` 84,857 iterations for 84,875, so cards without a knee lost their bytes; written twice they keep them | `models/diode.va` |
-| measured: what a diode with a knee, `isr` or `jsw` costs, which has no kernel | 1.13 of an iteration on `charge_pump` with them in (a disturbed batch) | M13 |
+| measured: what a diode with a knee, `isr` or `jsw` costs, which has no kernel | 1.12 of an iteration on `charge_pump` with them in, 9 pairs on cores alone (five disturbed rounds said 1.12 to 1.14) | M13 |
 | out: ngspice's own charges as the step's bound for bipolars, JFETs, MESFETs, VBIC | 1.10 of today's error for 1.6% fewer steps | SC17 |
 | out: one array for three lists in `taken.zig` | 22 lines fewer, the same bytes, up to 7% slower | taken-short |
 | out: the trial for a held factor at the run's own step | no transient of 183 is refused by the one at 1 ps; the steps' factors fail as well | held-shape |
