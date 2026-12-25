@@ -36,9 +36,10 @@ pub const Instance = extern struct {
     volts_2: f64 = 0,
     amperes_2: f64 = 0,
     /// A wave has a corner where its slope changes by this share of the larger of the two and so many volts a second. ngspice's
-    /// share is 1, by which an edge after rest has none.
+    /// share is 1, by which an edge after rest has none; and it asks for 1 V/s, which rounding has too. Negative: what moves the wave
+    /// by `vntol` if it is left out (`assembly.Lines`).
     relative: f64 = 0.9,
-    absolute: f64 = 1,
+    absolute: f64 = -1,
     /// 0 at rest, 1 in a transient (`assembly.Lines` sets it in its stage).
     moving: f64 = 0,
 };

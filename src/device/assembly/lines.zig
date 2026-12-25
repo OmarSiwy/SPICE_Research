@@ -8,7 +8,7 @@
 //! Contents:
 //! - `pub const Delay = struct`: a slot of the matrix that at a frequency is what it is at rest times `exp(-j w seconds)`.
 //! - `pub const Lines = struct`: one lane batch's.
-//!     - `pub fn init(arena: Allocator, circuit: *const Circuit, layout: root.Layout, stage: *root.Stage) Allocator.Error!Lines`
+//!     - `pub fn init(arena: Allocator, circuit: *const Circuit, layout: root.Layout, stage: *root.Stage, vntol: f64) Allocator.Error!Lines`
 //!     - `pub fn start(lines: *Lines, arena: Allocator, x: []const f64, given: []const bool, clock: *Clock) Allocator.Error!void`
 //!     - `pub fn arrive(lines: *const Lines, times: []const f64, base: []const f64, offset: []f64) void`
 //!     - `pub fn accept(lines: *Lines, arena: Allocator, x: []const f64, clock: *Clock, results: []const integrate.clock.Result) Allocator.Error!void`
@@ -38,12 +38,17 @@ pub const Lines = struct {
     corners: []std.ArrayList(f64),
 
     /// The lines of `circuit`, which move from here on in `stage`: to be called before its first evaluation, with the arena of the batch.
-    pub fn init(arena: Allocator, circuit: *const Circuit, layout: root.Layout, stage: *root.Stage) Allocator.Error!Lines {
+    /// A corner left out moves the wave by a sixteenth of its change of slope times the delay at most, for no step is over half a delay:
+    /// where the card does not say from which change on it counts, it is from `vntol`.
+    pub fn init(arena: Allocator, circuit: *const Circuit, layout: root.Layout, stage: *root.Stage, vntol: f64) Allocator.Error!Lines {
         const lanes = stage.lane_count;
         var all: std.ArrayList(Line) = .empty;
         for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| if (device.kindOf(batch) == .line) {
             @memset(stage.field(offsets, std.meta.fieldIndex(Instance, "moving").?), 1);
             for (0..batch.instance_count) |instance| try all.append(arena, .of(layout, index, &batch, instance));
+            for (all.items[all.items.len - batch.instance_count ..]) |*line| if (line.card.absolute < 0) {
+                line.card.absolute = 16 * vntol / line.card.seconds;
+            };
         };
         const each = if (all.items.len > 0) lanes else 0;
         const lists = try arena.alloc(std.ArrayList(f64), 3 * @as(usize, each));

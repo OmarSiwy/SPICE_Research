@@ -112,6 +112,42 @@ test "the shortest line holds every lane's steps to half its delay, whatever the
     }
 }
 
+test "a corner that could not move the wave by a microvolt is none, unless the card says so" {
+    // Oracle: by hand. An edge of 0.1 ns begins at 1 ns and comes out of a line of 1.3 ns at 2.3 ns to the last bit, where a corner ends a step. Left out, with
+    // steps of half a delay at most, it moves the wave by its slope times a sixteenth of the delay: 0.1 uV are 0.08 uV, 0.1 mV are 81. ngspice's 1 V/s takes both.
+    const gpa = testing.allocator;
+    const ground = core.circuit.ground;
+    for ([_]struct { volts: f64, absolute: ?f64, corner: bool }{
+        .{ .volts = 1e-7, .absolute = null, .corner = false },
+        .{ .volts = 1e-7, .absolute = 1, .corner = true },
+        .{ .volts = 1e-4, .absolute = null, .corner = true },
+    }) |case| {
+        var circuit = built: {
+            var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 3, .voltage_sources = 1, .waveform_values = 8, .resistors = 2, .batches = 1 });
+            errdefer b.deinit();
+            const s = b.node("s");
+            const near = b.node("a");
+            const far = b.node("b");
+            b.voltageWaveform(s, ground, .{ .pulse = .{ .low = 0, .high = case.volts, .delay = 1e-9, .rise = 1e-10, .fall = 1e-10, .width = 1, .period = 2 } });
+            b.resistor(s, near, 50);
+            b.resistor(far, ground, 50);
+            var line: device.Device(.line).Instance = .{ .ohms = 50, .seconds = 1.3e-9 };
+            if (case.absolute) |absolute| line.absolute = absolute;
+            (try device.card(&b, .line, .{}, 1)).instance(&b, .{ near, ground, far, ground }, line);
+            break :built try b.finish();
+        };
+        defer circuit.deinit();
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const result = (try solve(arena.allocator(), &circuit, "tran", .{ .op = &.{.{}}, .tran = &.{.{ .end = 5e-9, .print_step = 1e-9 }} })).results[0];
+        const width = result.varnames.len;
+        const found = for (0..result.npoints) |point| {
+            if (result.data[point * width] == 1e-9 + 1.3e-9) break true;
+        } else false;
+        try testing.expectEqual(case.corner, found);
+    }
+}
+
 test "at rest a line is a wire, and at a frequency the two-port of its delay" {
     // Oracle: by hand. At rest 1 V over 10 and 100 ohms. At `w` what comes back from 100 ohms is a third of what arrives and from
     // 10 ohms -2/3 of it, so with e = exp(-j w td) v(b) = 5/6 (1 + 1/3) e / (1 + 2/9 e^2) and v(a) = 5/6 (1 + e^2 / 3) / (1 + 2/9 e^2).
