@@ -36,7 +36,7 @@ const line = 5e-4;
 
 /// Cards with a terminal further off than that at 1 MHz, which stay within it of the largest current of the bias. Open: 3e-12 S at the
 /// base of a VBIC transistor whose collector drifts (RCI, VO). A card that agrees fails the test until its name goes.
-const apart = [_][]const u8{ "vbic_drift_" };
+const apart = [_][]const u8{"vbic_drift_"};
 
 /// What `line` is a part of; `quietly` is `terminal` for a card of `apart`, of which nothing need be printed.
 const Measure = enum { terminal, bias, quietly };
