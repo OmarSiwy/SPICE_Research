@@ -40,6 +40,10 @@ const help =
 
 /// The most threads one may ask for.
 const threads_max = 1024;
+/// The bytes of a deck's own file from which four workers read it and build its first circuit. To wake them costs 1 ms, a
+/// third of the smallest deck's time; they save a quarter of the 95 ms of a mesh of 330 by 330, 9 MB, and nothing under
+/// 1 MB (25 December 2026, the machine shared). A kit behind a `.lib` is not counted: its 7 MB gain 2 ms.
+const large_deck = 2 << 20;
 /// The seconds from which a deck's runs are told before they start.
 const told_from = 2;
 /// The most columns printed of a plot of one point.
@@ -137,9 +141,10 @@ fn waited(advice: *const advise.Answer, pick: *const advise.Option, io: std.Io, 
 fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, notes: *frontend.Notes, writer: *std.Io.Writer) !u8 {
     const arena = init.arena.allocator();
     const io = init.io;
-    var single: exec.Pool = try .init(gpa, io, 1);
-    defer single.deinit(gpa);
-    var deck = try frontend.read(gpa, io, &single, notes, arguments.deck);
+    const bytes = if (std.Io.Dir.cwd().statFile(io, arguments.deck, .{})) |file| file.size else |_| 0; // no file: `read` says so
+    var readers: exec.Pool = try .init(gpa, io, if (bytes < large_deck) 1 else @min(4, exec.coresAllowed(io)));
+    defer readers.deinit(gpa);
+    var deck = try frontend.read(gpa, io, &readers, notes, arguments.deck);
     defer deck.deinit();
     const passes = try deck.passes(arena, notes);
     const measures = try deck.measures(arena, notes);
@@ -150,7 +155,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     var calibration = advise.borrowed;
     {
         const began: std.Io.Timestamp = .now(io, .awake);
-        var job = try deck.build(gpa, &single, notes, &advise.borrowed.machine, passes[0]);
+        var job = try deck.build(gpa, &readers, notes, &advise.borrowed.machine, passes[0]);
         const building = @as(f64, @floatFromInt(began.untilNow(io, .awake).nanoseconds)) * 1e-9;
         defer job.deinit();
         const circuit = &job.built.circuit;
