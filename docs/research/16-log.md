@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: `.ic` at a line's end was refused as if a source held it | the ends are one node at rest where they share their reference, with loss two behind a resistance, as ngspice 47 starts them; at others volts than what holds them, refused with both; found by `analyses` | `operating_point/held.zig`, C16 |
 | decided, before its table: what a step bounded by the known wave must show to replace corners | rms and worst at the same card no further than ngspice's on any deck beyond the scatter of its draws, `ltra1_1`'s 177 mV gone; points at most ngspice's in sum and on no deck over 1.5 times; fewer lines in `src/`; then ngspice's points on the three reference lines may go, their values stay, and `rel` and `abs` on a card steer nothing and are told once | T17, `research/lines/README.md` |
 | measured: ngspice 47 with one ideal line beside `logic_10k` | 21 s with KLU for 16 without the line, 161 points as ours; with Sparse 1,241 s for 180, a number that is not to be quoted: ngspice is raced at its fastest setting | `research/lines/README.md` |
 | decided, before the code: two corners of a line closer than 5e-5 of the longest step are one | Berkeley's `CKTminBreak`, 1 fs for steps of 20 ps, where ngspice 47 as built and we had 2e-21; the one that is there stays; c6's SkyWater driver with `abs=1` completes, which stops at 11.66 of 12 ns with steps of 1.5e-19 s; ngspice's points on the three lines stay to the last bit; at most 3 lines | T17 |
