@@ -142,6 +142,9 @@ def main():
             open(scratch + "/steps.cir", "w").write(theirs(model, shape, count, data))
             said = subprocess.run([sys.argv[4], "-b", scratch + "/steps.cir"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120).stdout
             rows = [list(map(float, line.split())) for line in open(data)]
+            theirs_swing, swing = timing(rows, shape, end(shape))[0], timing(fine[4], shape, end(shape))[0]
+            if not 0.5 < theirs_swing / swing < 2:
+                sys.exit(f"{model} {shape}: ngspice swings {theirs_swing:.3g} V where the careful run swings {swing:.3g}: another release?")
             print(against("ngspice", rows, fine[4], shape, end(shape)))
             os.unlink(data)
             error = rms(rows, fine[4], end(shape))

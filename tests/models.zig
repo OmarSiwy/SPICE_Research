@@ -46,12 +46,6 @@ const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 /// The most columns one entry call of these tests takes.
 const columns_max = 1024;
 
-/// The models with a partial known to be wrong at some point: the gaps of the derivative test. All three leave the slope of their gate's
-/// capacitances out by a mark in the file, as ngspice's C does, and are exact at the point they remember, so an answer and a small signal
-/// are right. With the slope Newton takes a quarter fewer iterations and the steps grow to ngspice's, with ngspice's error, which is up to
-/// eight times today's (research/partials/README.md).
-const known_partials = [_][]const u8{ "hfet1", "hfet2", "mesa" };
-
 /// What a comparison of a point's partials with differences finds.
 const Partials = union(enum) { straddles, right, wrong: struct { output: abi.Output, staged: f64, fine: f64 } };
 
@@ -176,16 +170,14 @@ fn difference(kind: device.Kind, card: []const f64, in: [columns_max]f64, output
     return (high[0][at] - low[0][at]) / (2 * h);
 }
 
-/// Expects every partial of `kind` on `card` to be the slope of its value at 64 random biases, and at the point each
-/// remembers; of a model with a `gap`, one of the random ones at least not to be.
-fn expectSlopes(kind: device.Kind, card: []const f64, gap: bool) !void {
+/// Expects every partial of `kind` on `card` to be the slope of its value at 64 random biases, and at the point each remembers.
+fn expectSlopes(kind: device.Kind, card: []const f64) !void {
     // Its own points, whichever models are built beside it.
     var prng: std.Random.DefaultPrng = .init(0x5eed);
     const record = device.layoutOf(kind);
     var roots: [64]u8 = undefined;
     _ = device.mergesOf(kind, card, roots[0..record.unknown_count]);
     var smooth: u32 = 0;
-    var wrong: u32 = 0;
     for (0..64) |_| {
         var in: [1][columns_max]f64 = undefined;
         inputs(record, &in, prng.random());
@@ -193,11 +185,7 @@ fn expectSlopes(kind: device.Kind, card: []const f64, gap: bool) !void {
         switch (partialsAt(kind, card, in, &roots)) {
             .straddles => {},
             .right => smooth += 1,
-            .wrong => |found| {
-                smooth += 1;
-                wrong += 1;
-                if (!gap) return disagree(kind, "at a random point", found);
-            },
+            .wrong => |found| return disagree(kind, "at a random point", found),
         }
         if (record.state_count == 0) continue;
         var accepted: [1][columns_max]f64 = undefined;
@@ -208,10 +196,8 @@ fn expectSlopes(kind: device.Kind, card: []const f64, gap: bool) !void {
             .wrong => |found| return disagree(kind, "at the point it remembers", found),
         }
     }
-    errdefer std.debug.print("{t}: {d} of 64 points away from a boundary, {d} wrong\n", .{ kind, smooth, wrong });
+    errdefer std.debug.print("{t}: {d} of 64 points away from a boundary\n", .{ kind, smooth });
     try testing.expect(3 * smooth >= 2 * 64);
-    errdefer std.debug.print("{t}: right at every point, take it out of `known_partials`\n", .{kind});
-    if (gap) try testing.expect(wrong > 0);
 }
 
 /// The position among `residual`'s outputs of the value that `output` differentiates.
@@ -320,15 +306,11 @@ test "every production model's derivatives match a central finite difference at 
     // set's partials. A partial whose differences at h and h / 4 disagree
     // straddles a region boundary of the model and is not compared; at most
     // a third of the points may hold one.
-    // A model of `known_partials` must fail at some point, or it is no gap any more.
     const gpa = testing.allocator;
     for (production) |kind| {
-        const gap = for (known_partials) |name| {
-            if (std.mem.eql(u8, name, @tagName(kind))) break true;
-        } else false;
         const card = try defaultCard(gpa, kind);
         defer gpa.free(card);
-        try expectSlopes(kind, card, gap);
+        try expectSlopes(kind, card);
     }
 }
 
@@ -348,7 +330,7 @@ test "BSIM4's derivatives are its values' slopes under the settings its default 
         const card = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, said);
         defer gpa.free(card);
         errdefer std.debug.print("with {s} {d}\n", .{ setting[0].name, setting[0].value });
-        try expectSlopes(.bsim4va, card, false);
+        try expectSlopes(.bsim4va, card);
     }
 }
 
@@ -378,7 +360,7 @@ test "the old MOS levels' derivatives are their values' slopes with a body effec
         defer gpa.free(said);
         const card = try device.prepare(gpa, kind, said, &.{});
         defer gpa.free(card);
-        expectSlopes(kind, card, false) catch |err| {
+        expectSlopes(kind, card) catch |err| {
             if (err == error.OutOfMemory) return err;
             wrong += 1;
         };

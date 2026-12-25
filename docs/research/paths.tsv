@@ -527,7 +527,7 @@ lin-constant-models	built: the step-size plane, and one factor a length of step	
 dev-timer-state	built: 408 values an instance less	applies: the same planes would lie in the card's memory
 lin-tied-sources	built: the sources of a linear circuit leave before the factor, exactly	the same mathematics before the launch; the card's factor then needs no pivoting on such a grid
 mem-kept-unknowns	built: nothing is written that nobody asked for	applies: what leaves the card each step is what was asked for
-core-partials	closed, measured: no other model hides one; the marks of hfet1, hfet2 and mesa stay	closed, argued: the same partials on a card
+core-partials	built: every model's partials are the slopes of its values	closed, argued: the same partials on a card
 core-finfet	built, with kernels for ASAP7's cards	open: the kernels are generic over the lane family; nothing was tried
 core-zero-branches	built	open: the same pattern, smaller; no card path takes these models
 line-k	applies: constant partials, stamped once a step size; a group of coils leaves the held matrix by a small dense inverse	applies: the same table; a package's dense group is work a card does well

@@ -438,13 +438,11 @@ module hfet1(d, g, s);
 
         // Incremental Meyer capacitances: ngspice integrates dq = C*dv, so the
         // branch current is C*dv/dt — not d(C*v)/dt, which would add a spurious
-        // v*dC/dv term (hfetload.c:326-336, 360-369). Its Jacobian entry is
-        // geq = ag0*C with no dC/dV either (NIintegrate on capgs, :360-369);
-        // vera_nodiff drops the dC/dV forward AD would otherwise stamp.
-        (* vera_nodiff *) begin
-            capgs = capgs;
-            capgd = capgd;
-        end
+        // v*dC/dv term (hfetload.c:326-336, 360-369). The slope of C is in the
+        // Jacobian. ngspice leaves it out (NIintegrate on capgs, :360-369), and so
+        // did this file until 25 December 2026: Newton failed on it now and then,
+        // and the steps that cut made a smaller error by accident, which is no
+        // property (docs/DECISIONS.md M18).
         I(gp, sp) <+ mult * capgs * ddt(V(gp, sp));
         I(gp, dp) <+ mult * capgd * ddt(V(gp, dp));
         // hfettrunc.c truncates qgs and qgd, not qds.
