@@ -47,9 +47,7 @@ pub const Shape = struct {
     pub const absent = std.math.maxInt(u8);
 
     /// The shape of `batch`, or null: a hand-written model, no kernel of four terminals
-    /// one of which is its reference, more inner nodes, a current among its unknowns, a memory from step to step. And a
-    /// batch of one instance with inner nodes whose model never replays (DECISIONS DN4): four are closed side by side,
-    /// and one that pays for four takes 1.08 to 1.12 of the time of leaving its nodes in the matrix.
+    /// one of which is its reference, more inner nodes, a current among its unknowns, a memory from step to step.
     pub fn of(batch: Batch) ?Shape {
         const kind = device.kindOf(batch);
         if (batch.plane != .iteration or device.handWrittenOf(kind) != null) return null;
@@ -80,7 +78,6 @@ pub const Shape = struct {
             if (n == rows and (output.plane == .g or output.plane == .c) and staged.placesOf(record, output, &buffer).len != 4) return null;
             place.* = @intCast(at);
         }
-        if (shape.node_count > 0 and batch.instance_count == 1 and !shape.judged(batch)) return null;
         return shape;
     }
 

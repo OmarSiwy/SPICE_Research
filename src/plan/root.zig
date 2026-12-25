@@ -45,6 +45,7 @@ pub const mesh_block_unknowns_min = features.mesh_block_unknowns_min;
 
 pub const Class = registered.Class;
 pub const Item = registered.Item;
+pub const replay_instances_min = registered.replay_instances_min;
 pub const ItemSet = registered.Set;
 pub const Contract = registered.Contract;
 

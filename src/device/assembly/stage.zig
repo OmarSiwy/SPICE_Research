@@ -13,7 +13,7 @@
 //! - `pub const Layout = struct`: the offsets of every batch and the gather tape.
 //!     - `pub const unblocked`: a batch without blocks.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
-//!     - `pub fn closeInner(layout: *Layout, circuit: *const Circuit) Allocator.Error!void`
+//!     - `pub fn closeInner(layout: *Layout, circuit: *const Circuit, replays: bool) Allocator.Error!void`
 //!     - `pub fn opened(layout: Layout) Layout`
 //!     - `pub fn closedOf(layout: Layout, index: usize) ?*const Blocked`
 //!     - `pub fn dropBlocks(layout: *Layout) void`
@@ -61,6 +61,11 @@ const BatchId = core.circuit.BatchId;
 /// What a shared run is made for. Nothing else moves what is in its shares, but for who puts another card into a batch
 /// of the same circuit: they take `Shared.asked` back (`operating_point/late.zig`).
 pub const Asked = struct { circuit: *const Circuit, plane: core.circuit.ValuePlane, starting: bool, static: bool, replays: bool, width: exec.Width };
+
+/// Transistors of one batch from which closing them over their inner nodes
+/// is no slower than leaving those in the matrix: four are closed side by
+/// side, and fewer pay for four (DECISIONS DN4).
+const closed_least = 3;
 
 /// The run `linearize` shares out over batches: how many, their elements,
 /// the entries `first .. end` that gather them, and whether batches of the plane go by themselves.
@@ -189,16 +194,18 @@ pub const Layout = struct {
         };
     }
 
-    /// Has every batch whose kernel has inner nodes closed over them, for a
+    /// Has every batch of `closed_least` or more whose kernel has inner nodes closed over them, and of any size whose model
+    /// replays where the session's transients do (`replays`), for a
     /// session whose assemblies all read the matrix without them: its stages
     /// then hold their entries. The layout's own batches are `circuit`'s.
-    pub fn closeInner(layout: *Layout, circuit: *const Circuit) Allocator.Error!void {
+    pub fn closeInner(layout: *Layout, circuit: *const Circuit, replays: bool) Allocator.Error!void {
         const memory = layout.arena.allocator();
         var blocked: std.ArrayList(Blocked) = .empty;
         try blocked.appendSlice(memory, layout.blocked);
         for (circuit.batches, layout.offsets, layout.staged, layout.blocked_of) |batch, row, stages, *place| {
             const shape = Shape.of(batch) orelse continue;
-            if (shape.node_count == 0 or batch.instance_count == 0) continue;
+            const least: u32 = if (replays and shape.judged(batch)) 1 else closed_least;
+            if (shape.node_count == 0 or batch.instance_count < least) continue;
             place.* = @intCast(blocked.items.len);
             const own: Blocked = .init(shape, row, stages.outputs.len, layout.cell_count + 1 + layout.block_cell_count, batch.internal(0, 0).index());
             try blocked.append(memory, own);
