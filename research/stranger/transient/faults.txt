@@ -63,6 +63,36 @@ m1 d g 0 0 x w=5u l=1u
 .ic v(d)=1
 .tran 10p 1n
 .end
+=== hb-of-a-mesfet
+* the first tone at the gate is 0.1127 V in the settled transient of both programs; .hb 0.1279, exit 0: the charge is a sum along a path, which .hb does not walk (batch.zig, chargeOfPath)
+vdd v 0 3
+rd v d 100
+vg a 0 dc -0.7 sin(-0.7 0.6 1g)
+rg a g 200
+z1 d g 0 zn
+.model zn nmf vto=-1.5 beta=10m alpha=2 cgs=3p cgd=1p
+.hb 1g 8
+.end
+=== hb-of-a-jfet-of-level-2
+* the same: 0.1010 V in the transient, 0.0534 by .hb
+vdd v 0 3
+rd v d 100
+vg a 0 dc -0.7 sin(-0.7 0.6 1g)
+rg a g 200
+j1 d g 0 zn
+.model zn njf level=2 vto=-1.5 beta=10m cgs=3p cgd=1p
+.hb 1g 16
+.end
+=== hb-of-a-mos1-on-its-kernel
+* the second tone at the gate is 0.0105 V in the transient, 0.0018 by .hb: MOS1 is refused by name, and its kernel is called mos1_oxide
+vdd v 0 3
+rd v d 100
+vg a 0 dc 1 sin(1 0.8 1g)
+rg a g 200
+m1 d g 0 0 zn w=100u l=2u ad=100p as=100p pd=100u ps=100u
+.model zn nmos level=1 vto=.7 uo=600 tox=2e-8 nsub=1e16 cgso=2e-10 cgdo=2e-10 cj=3e-4 cjsw=2e-10 pb=0.8
+.hb 1g 16
+.end
 === start-far-forward
 * loud: a junction that .ic puts 1.6 V forward stops the first step; ngspice goes on, and stops at 4 V as well
 d1 0 b dd
