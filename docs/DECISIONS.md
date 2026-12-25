@@ -4861,6 +4861,7 @@ A caller's own allocator works as before. `vs-driver` and `circuit-core` are cal
 `tran.Params.kept` lists them; `Waveform.append` writes the time and those, and `publish` gives them their names. A row that another analysis
 reads (`tnoise` linearises about every unknown) must keep all, and `tnoise` asserts it. The points are the largest thing a long run of a large circuit holds, and
 a list that grows holds them up to 1.5 times over, the report's copy once more.
+*Measured*, busy machine, four workers: IBM's transient power grid, 238,573 unknowns at 1,425 points with one node watched: peak memory 10.38 to 1.45 GB, the writing of the points 4.2 s to 0.01.
 Not on: keeping the points in single precision or on the disk (all of it is still written at memory's speed; what nobody asked for is better not written).
 `vs-driver` names what its deck watches. The netlist reader knows the names of `.save`, `.print`, `.plot` and `.meas` and does not pass them yet (request 74).
 

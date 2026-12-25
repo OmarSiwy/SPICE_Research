@@ -324,6 +324,14 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** The light subtrees are still sorted at each of a cut's tries, about 120 sorts of all rows on `logic_10k`: sort only the new ones and merge.
 - **Evidence.** [research/setup](../../../research/setup/README.md). Same bytes on 15 circuits.
 
+### mem-kept-unknowns A transient holds the unknowns it is asked for: TAKEN
+
+- **What it is.** A row names the unknowns it keeps, and each accepted point is written with those alone. Naming none keeps all, which another analysis that reads the transient needs.
+- **Reasoning.** An account of the largest run's memory, not of its time: 9 of its 10 GB were points, read by nobody but for one node.
+- **What it assumed.** That callers know beforehand what they want. A deck's `.save` and `.print` say so; the reader does not pass them on yet (request 74).
+- **What would improve or reopen it.** A user who does want every node: blocks written to the disk as they fill.
+- **Evidence.** [DECISIONS KM6](../../DECISIONS.md). Code: `src/registry/analysis.zig` (`Waveform.append`); `tests/window.zig`.
+
 ### mem-stagger Long pieces started at different places of a page: DISCARDED
 
 - **What it is.** Pieces of 4 KiB and more started on a page, so the same index of any two planes lies in the same set of the first cache. Each now started 640 bytes further.

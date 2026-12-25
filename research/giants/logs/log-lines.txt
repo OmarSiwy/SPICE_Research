@@ -4,6 +4,8 @@ Speed
 in: a linear circuit's sources between two nodes out of the exact factor | ibmpg6's operating point 74.0 to 7.3 s on one core, busy machine; the pivoted factor had met 836,239 of them | AS2, lin-tied-sources
 in: the timers of a source's waveform out of a production model's state | peak memory of grid_1m 9.45 to 2.87 GB, of ibmpg6 12.7 to 2.8 | ML13, dev-timer-state
 in: models of constant partials stamped once a step size | active_filter 0.43 of the time, rlc 0.72, opamp_macromodel 0.88; the same error on 23 runs | SO12, lin-constant-models
+in: a transient holds only the unknowns its row names | IBM's transient grid, one node watched: peak memory 10.38 to 1.45 GB, the writing 4.2 s to 0.01 | KM6
+measured: the step lengths of IBM's transient grid | 1,424 steps of 20 different lengths, 730 of the longest; 588 steps take a second solve | research/giants/logs/line.txt
 out: an exact factor for every linear circuit | IBM's transient grid 100 s for 56: its loads' corners change the step's length 290 times | SO12
 out: a lone transistor's inner nodes closed inside it | colpitts 1.12, linear_supply 1.08; two or more alike 0.86 to 0.95, so the border is two | DN4
 
