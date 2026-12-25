@@ -7,6 +7,7 @@ fine     ngspice at its most careful, once a deck, for the errors: $COVERAGE/fin
 other    the careful transient from the core's own operating point, for a circuit with two states (cram): a second reference
 time     one piece of under five minutes of the timings: ngspice (Sparse and KLU, serial and OpenMP) and the core on 1, 2 and 4
          cores, a process a run, into $RESULTS/pending; `pieces.py` runs it inside `timed.sh` until all is done
+summary  by kind of circuit: rows, median gains, who loses, who is wrong; of table.tsv, or of the tables named, on the rows they share
 table    the results as research/coverage/TABLE.md and logs/table.tsv
 judge    holds the table's judge against waves made here: one that stands still, one that is slow, one that starts late
 working  runs ngspice once on each and says what its nodes do: a circuit that does not do its work measures nothing
@@ -268,20 +269,17 @@ def other():
 
 
 def core(text, stem, workers, repeats, pins=(), limit=LIMIT):
-    """The timing driver on fresh copies, as ab.py does: its own report, or why there is none."""
-    program, answers = stem + ".driver", stem + f".{workers}.out"
-    shutil.copy(DRIVER, program)
+    """The timing driver where it lies, as ngspice is run: a fresh copy, which `ab.py` makes, costs a first run 0.24 ms. Its own report, or why there is none."""
+    answers = stem + f".{workers}.out"
     with open(stem + ".txt", "w") as file:
         file.write(text)
     if os.path.exists(answers):
         os.remove(answers)
     os.sched_setaffinity(0, cores(workers))
     try:
-        done = subprocess.run([program, stem + ".txt", answers, f"workers={workers}", f"repeats={repeats}", *pins], capture_output=True, text=True, timeout=limit)
+        done = subprocess.run([DRIVER, stem + ".txt", answers, f"workers={workers}", f"repeats={repeats}", *pins], capture_output=True, text=True, timeout=limit)
     except subprocess.TimeoutExpired:
         return {"status": f"over {limit:.0f} s", "rows": []}
-    finally:
-        os.remove(program)
     if done.returncode or not os.path.exists(answers):
         return {"status": "stopped: " + " ".join((done.stderr or f"exit code {done.returncode}").split("\n")[0].split())[:160], "rows": []}
     with open(answers) as file:
@@ -363,6 +361,7 @@ def judge():
     still = verdict({"core": {"1": {"status": "complete"}}}, None, {"seconds": 1}, [0, 0.82], [0, 0.46], 1.0)
     assert still == "wrong" and verdict({"core": {"1": {"status": "complete"}}}, None, {"seconds": 1}, [0, 0.82], [0, 0.46], 0.0) == ""
     assert verdict({"core": {"1": {"status": "complete"}}}, None, {"seconds": 1}, [0, 0.82], [0, 0.46], 0.2, 0.3) == "both wrong"
+    assert verdict({"core": {"1": {"status": "complete"}}}, ("KLU", {"seconds": 2}), {"seconds": 1}, [0, 0.02], [0, 0.009], 0.0, 0.0) == "ngspice wrong"
     print("the judge sees what it should")
 
 
@@ -493,7 +492,8 @@ def truth_of(name, word, rows=()):
     """The careful run's rows. A circuit with a memory nobody has written has one from either state (`<name>.<word>.other.json`, started by
     nodesets at the core's operating point, once `currents_at.py` found both in balance): the one that `rows` is nearer to."""
     paths = [os.path.join(ROOT, "fine", f"{name}.{word}{more}.json") for more in ("", ".other")]
-    truths = [json.load(open(path))["rows"] for path in paths if os.path.exists(path)]
+    runs = [json.load(open(path)) for path in paths if os.path.exists(path)]
+    truths = [run["rows"] for run in runs if run.get("whole", True)]  # one that stopped short judges nobody
     return min(truths, key=lambda truth: (apart(word, rows, truth) or [0, math.inf])[1], default=[])
 
 
@@ -519,7 +519,7 @@ def paths(r):
 
 def verdict(r, one, mine, theirs, ours_, swing=None, their_swing=None):
     """The row in a word. `complete` counts for nothing here: an answer over 0.5% off and over twice as far as ngspice's is wrong, and one
-    whose swing is off by more than a tenth, however far ngspice's is: an error that is large on both sides hides a circuit that stands still. Where ngspice's own swing is off by as much the word is `both wrong`: a hard deck."""
+    whose swing is off by more than a tenth, however far ngspice's is: an error that is large on both sides hides a circuit that stands still. Where ngspice's own swing is off by as much the word is `both wrong`: a hard deck. By the same measure ngspice is wrong where we are not."""
     first = r["core"]["1"]["status"]
     if first.startswith("no way in"):
         return "refused"
@@ -529,6 +529,8 @@ def verdict(r, one, mine, theirs, ours_, swing=None, their_swing=None):
         return "both wrong" if their_swing and their_swing > 0.1 else "wrong"
     if ours_ and ours_[1] > 5e-3 and ours_[1] > 2 * (theirs[1] if theirs else 0):
         return "wrong"
+    if one and (their_swing and their_swing > 0.1 or theirs and theirs[1] > 5e-3 and theirs[1] > 2 * (ours_[1] if ours_ else 0)):
+        return "ngspice wrong"  # and no gain, whatever the times
     return "slower" if one and one[1]["seconds"] < mine["seconds"] else ""
 
 
@@ -563,10 +565,37 @@ def table():
             out.append("\t".join(map(str, (c["name"], word, c["set"], c["held out"], r["transistors"], first.get("unknowns") or "", show(one and one[1]["seconds"]), one[0] if one else "", show(two and two[1]["seconds"]), two[0] if two else "", show(four and four[1]["seconds"]),
                        four[0] if four else "", show(mine and mine["seconds"]), show(pair and pair[1]["seconds"]), show(wide and wide[1]["seconds"]), gain(one, mine), gain(two, pair and pair[1]), gain(four, wide and wide[1]), one[1]["steps"][0] or "" if one else "", (first.get("steps") or {}).get("accepted") or "",
                        *(('', '') if length is not None else (error(theirs), error(ours_))), show(their_period, 2), show(length, 2), show(their_swing, 2), show(swing, 2), word_, paths(first), "; ".join(said), "; ".join(r["stood in"]), r.get("commit", "becf724b")))))
-    out.append(f"# wrong and called complete: {ends['wrong']}; wrong on both sides: {ends['both wrong']}; stops where ngspice finishes: {ends['stops']}; refused: {ends['refused']}; slower on one core: {ends['slower']}; both stop: {ends['both stop']}; rows: {sum(ends.values())}")
+    out.append(f"# wrong and called complete: {ends['wrong']}; wrong on both sides: {ends['both wrong']}; ngspice alone wrong: {ends['ngspice wrong']}; stops where ngspice finishes: {ends['stops']}; refused: {ends['refused']}; slower on one core: {ends['slower']}; both stop: {ends['both stop']}; rows: {sum(ends.values())}")
     print(out[-1])
     with open(os.path.join(HERE, "table.tsv"), "w") as file:
         file.write("\n".join(out) + "\n")
+
+
+KINDS = (("BSIM4", "bsim4"), ("PSP", "mos_new"), ("bipolar", "bipolar"), ("old MOS and JFET", "mos_old jfet"), ("other transistors", "finfet soi gan power_mos"), ("diodes", "diode"))
+
+
+def summary():
+    """By kind, the first device of KINDS a circuit has: the median gain over the rows that both programs finish and neither has wrong."""
+    kind = {c["name"]: next((what for what, tags in KINDS if any("device=" + tag in c["is"].split() for tag in tags.split())), "linear and switches") for c in CIRCUITS}
+    tables = []
+    for path in sys.argv[2:] or [os.path.join(HERE, "table.tsv")]:
+        lines = [line.rstrip("\n").split("\t") for line in open(path) if not line.startswith("#")]
+        tables.append({tuple(line[:2]): dict(zip(lines[0], line)) for line in lines[1:]})
+    shared = set.intersection(*map(set, tables))
+    for path, rows in zip(sys.argv[2:] or ["table.tsv"], tables):
+        print(f"{path}: {len(shared)} rows\nkind\trows\tcounted\tgain 1\tlost 1\tgain 4\tlost 4\tours wrong\tboth wrong\tngspice wrong\tonly ours ends\tonly ngspice ends\tneither ends")
+        for what in dict.fromkeys([*(what for what, _ in KINDS), "linear and switches", "all"]):
+            of = [rows[key] for key in shared if what in (kind[key[0]], "all")]
+            number = lambda row, name: float(row.get(name) or 0)
+            ends = collections.Counter()
+            for row in of:
+                a, b, s, t = (max(number(row, side + " " + more) for more in names) for side, names in (("ngspice", ("error", "period")), ("core", ("error", "period")), ("ngspice", ("swing",)), ("core", ("swing",))))
+                ours, theirs = t > 0.1 or b > 5e-3 and b > 2 * a, s > 0.1 or a > 5e-3 and a > 2 * b
+                row["end"] = "neither ends" if not row["core 1"] and not row["ngspice 1"] else "only ngspice ends" if not row["core 1"] else "ours wrong" if ours and not theirs else "only ours ends" if not row["ngspice 1"] else "both wrong" if ours else "ngspice wrong" if theirs else "counted"
+                ends[row["end"]] += 1
+            gains = {n: [number(row, f"gain {n}") for row in of if row["end"] == "counted"] for n in (1, 4)}
+            middle = lambda v: f"{statistics.median(v):.2f}" if v else ""
+            print("\t".join(map(str, (what, len(of), ends["counted"], middle(gains[1]), sum(g < 1 for g in gains[1]), middle(gains[4]), sum(g < 1 for g in gains[4]), ends["ours wrong"], ends["both wrong"], ends["ngspice wrong"], ends["only ours ends"], ends["only ngspice ends"], ends["neither ends"]))))
 
 
 def working():
@@ -603,4 +632,4 @@ def write():
 
 
 if __name__ == "__main__":
-    {"tags": tags, "decks": write, "reader": reader, "working": working, "fine": fine, "other": other, "time": timed, "table": table, "judge": judge}[sys.argv[1]]()
+    {"tags": tags, "decks": write, "reader": reader, "working": working, "fine": fine, "other": other, "time": timed, "table": table, "summary": summary, "judge": judge}[sys.argv[1]]()
