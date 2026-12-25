@@ -2188,6 +2188,11 @@ With `rgatemod=3` the same rounding in the gate. And the model's own, in both pr
 *What the mends cost:* about 1% on SkyWater's 10,000 transistors as drawn, 0 to 2, cause not found: the same instructions to 6 in 100,000. Forty turns beside two copies of `main` (`research/kernels/logs/bsim4-cards-clock.txt`): run time 1.011 in the mean, 95% 1.000 to 1.023, user cycles 1.013 (0.999 to 1.027), one copy over the other 0.996 (0.983 to 1.008). Not the division: 0.02% by its count. Not the kernel by its cycles, a tenth of the deck and 0.94 of before in five pairs. Not shown to be the code's place: `main` with 128 bytes before its code reads 0.997 and 1.004. `logic_10k` 0.977 and 1.002.
 *The last one is a kind,* and `research/models/cancelling.py` searches the model files for it: a square root of x x + d with an exponential in x. In this file five more, all bounded: a size's power, or `Vgsteff`, whose exponential stands in a denominator. In BSIM3's charges, being written, the same line of the same `capmod=3`. In the other files none by reading, the quadratic roots of BSIM-SOI's and UTSOI's surface potentials not measured.
 *Not a fault of theirs:* the sign of `vddeot` looked as if it turned with every p transistor of one card; one, two, three and four of them draw the same to twelve digits (a local of that name).
+*A card under 4.8 is told what its version takes otherwise (25 December 2026).* Every card has the equations of 4.8 here; ngspice runs its 4.5, 4.6 and 4.7 by code of their own. One name at a time, 1,071 values over an empty card and gf180's 3.3 V one, 30 biases both ways, at rest and at 1 MHz, ngspice 47 against itself:
+a plain card of 4.7 or 4.6 is that of 4.8 to the last digit, and one of 4.5 within 0.4% under the threshold. What parts them is a table of 39 names (`before_4_8` in `src/frontend/models.zig`), among them `igcmod`, `gidlmod` and `dmcgt` under 4.7, `geomod`, `cvchargemod` and the source's own `agisl` to `egisl` under 4.6, `mtrlmod` and `rgeomod` over 1 at 4.7 too, and two oxides: `toxp` without `toxe`, and `epsrox` other than 3.9 under 4.6.
+The reader names the first of them a card gives at a value that acts, once a sentence. Kits write most of them out at the value that does nothing, so names alone would have spoken on every deck of SkyWater's.
+*Silent on the cards of two kits, and rightly:* ngspice's 4.5 beside its 4.8 on their own cards, 59 biases, the drain's current at rest: SkyWater's 1.8 V pair within 5e-4 and 5 V pair within 2e-5, gf180's 3.3 V pair within 1.5e-3 and its 6 V n within 6e-3, under the threshold; its 6 V p, of 4.6, the same. At 1 MHz the drain's within 3e-3 on SkyWater's.
+*Not told:* an element's own `rgeomod`, `geomod` and one perimeter without the other, which the card does not hold; a sidewall of the drain alone (`cjswd`) at 4.5; the length and width versions of a name whose base is not given; what acts in a noise alone (`rnoic`, `tnoic`).
 
 ## The model library (production models precompiled)
 
@@ -2253,9 +2258,20 @@ a ring of that pair over time. *Lines:* at most 1 in 100 cards off by over 2e-4,
 | a memory cell, two writes and two reads, same steps | it turns at 7.08814466 ns in both, and a read lifts the side at 0 by 251.61593 mV in both |
 | a ring of 11 inverters of the 0.25 um pair | the period within 1e-6 (line 1e-3) |
 
+*What a transient costs beside BSIM4's* (25 December 2026, one core, quiet machine, five runs each, 433 points in all; inverters of the 0.25 um pair and of SkyWater's 1.8 V pair, areas and perimeters given):
+
+| Transistors | BSIM3 | BSIM4 | BSIM3 to BSIM4 | ngspice 47, BSIM3 and BSIM4 |
+|---|---|---|---|---|
+| 100, one chain | 81 ms | 47 ms | 1.73 | 99 and 165 ms |
+| 1,000, ten chains side by side | 770 ms | 390 ms | 1.98 | 993 and 1,721 ms |
+| 1,000, one chain | 820 ms | 172 ms | 4.77 | 1,072 and 1,961 ms |
+
+Where all switch it is under twice. In the long chain most transistors are quiet at any time, and the replay that skips them is judged for BSIM4 alone (`kept_shape.zig`): ten short chains, as busy as the first row, bring BSIM4 from 397 back to 900 ns a point and transistor and leave BSIM3 at 1,778 for 1,894.
+So a replay judged for BSIM3 too would give a large quiet circuit more than a kernel; neither is ordered.
+
 *ngspice's own at 3.1, not followed:* `gmin` counts twice at the bulk; the ionised current leaves the source instead of the drain (`alpha0`; 3.2 and 3.3 have it right, reversed too; the lead's yes to the third kind of M13, 25 December; the reader says it); the first transistor of the list alone gets a sidewall where the perimeter is under the width. `capmod` 3, which 3.1 has not and for which ngspice gives the channel no charge, is refused.
-*ngspice's own at 3.2 and 3.2.2, not followed:* its set-up multiplies the card's `cj`, `cjsw` and `cjswg` by `1 + tcj (T - tnom)` in place (`b3v32temp.c:116`, `:147`, `:178`; 3.2.3 has a value of its own for it), and it sets up again after every `alter`. A loop of 102 points left SkyWater's `special_nfet_latch` with
-2.2463e-16 F at the bulk where the point alone has 2.4734e-16, and 2.2483e-16 after 100 `alter`s that change nothing; the loss of 101 set-ups given back, all three cards are ours in every digit kept, and the same with the channel exchanged to 1e-15 where they were 2% apart. A judge that loops over such a card asks at its `tnom` (25 December 2026).
+*ngspice's own at 3.2 and 3.2.2, not followed:* its set-up multiplies the card's `cj`, `cjsw` and `cjswg` by `1 + tcj (T - tnom)` in place (`b3v32temp.c:116`, `:147`, `:178`; 3.2.3 has a value of its own for it), and it sets up again before every analysis of a run, a `.op` too, `alter` or none (`c6`). A loop of 102 points left SkyWater's `special_nfet_latch` with
+2.2463e-16 F at the bulk where the point alone has 2.4734e-16, and 2.2483e-16 after 100 analyses more; the loss of 101 set-ups given back, all three cards are ours in every digit kept, and the same with the channel exchanged to 1e-15 where they were 2% apart. A judge that loops over such a card asks at its `tnom` (25 December 2026).
 *One slope is written otherwise than in the C's way:* the charge layer's smoothed thickness as a quotient, for the sum's derivative is a number of e^34 times (1 - 1) under a strong gate (M14).
 
 **M19. The MESFETs and HEMTs have complete partials: an accuracy that is an accident is no property.** (The lead, 25 December 2026, by the owner's standing rule of the 23rd: match ngspice's accuracy rather than spend speed on being better.)
