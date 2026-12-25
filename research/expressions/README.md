@@ -126,4 +126,4 @@ A card: no production model has an entry there (request 46), `bsource.va` neithe
 
 ## What came of it, 24 December 2026
 
-Steps 1 and 2 are built (DECISIONS NL15, NL17; `src/frontend/formula.zig`, `behaviour.zig`, `tests/formulas.zig`). The trials' numbers are in the [log](../../docs/research/16-log.md).
+Steps 1 and 2 are built (DECISIONS NL15, NL19; `src/frontend/formula.zig`, `behaviour.zig`, `tests/formulas.zig`). The trials' numbers are in the [log](../../docs/research/16-log.md).

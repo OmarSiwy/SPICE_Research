@@ -112,7 +112,8 @@ pub const Variant = struct {
     /// Per resistor, capacitor and coil the card that stands for it, `none` for
     /// the others; empty where none is such: one whose value follows the
     /// circuit, or a resistor without noise in a deck that asks for one.
-    carried: [3][]Placed = @splat(&.{}),
+    /// The fourth is of voltage sources: the impedance in series with one that is a port.
+    carried: [4][]Placed = @splat(&.{}),
     sources: []const source.Source = &.{},
     /// The current sources, and per row the card that drives its current.
     currents: []const source.Source = &.{},
@@ -210,9 +211,11 @@ pub const Elaborator = struct {
 
         var made: Variant = .{ .template = template, .frame = frame, .caller = caller };
         var quiet: std.ArrayList(u32) = .empty;
-        for ("rcl", &made.values, &made.carried) |letter, *values, *carried| values.* = try elaborator.passives(template, letter, parallel, &quiet, carried);
+        for ("rcl", &made.values, made.carried[0..3]) |letter, *values, *carried| values.* = try elaborator.passives(template, letter, parallel, &quiet, carried);
         made.sources = try elaborator.sourcesOf(template.of('v'));
         made.currents = try elaborator.sourcesOf(template.of('i'));
+        try behaviour.portsOf(elaborator, template.of('v'), made.sources, &made.carried[3]);
+        for (made.currents, template.of('i').place) |current, place| if (current.port != 0) try elaborator.fault(.form, place, "a current source is no port: 'portnum' is a voltage source's", .{});
         made.drivers = try elaborator.driversOf(template.of('i'), made.currents, parallel);
         if (caller == null) for (elaborator.settings.overrides) |override| if (override.target == .element) try elaborator.put(&made, override);
         if (elaborator.settings.noise) try behaviour.quieted(elaborator, template.of('r'), made.values[0], quiet.items, &made.carried[0]);
@@ -276,7 +279,7 @@ pub const Elaborator = struct {
                 .starts = elaborator.settings.starts,
             }, &formula)) |read| {
                 if (read.is_charge or isFollowing(read.amount)) {
-                    if (carried.len == 0) carried.* = try elaborator.places(values.len);
+                    if (carried.len == 0) carried.* = try behaviour.places(elaborator.arena, values.len);
                     carried.*[row] = behaviour.passiveAt(elaborator, template, letter, place, read, &formula, parallel) catch |err| switch (err) {
                         error.Refused => carried.*[row],
                         error.OutOfMemory => return err,
@@ -293,13 +296,6 @@ pub const Elaborator = struct {
             value.* = if (letter == 'c') value.* * parallel else value.* / parallel;
         }
         return values;
-    }
-
-    /// A place each for the cards that may stand for `count` elements, none of them yet.
-    pub fn places(elaborator: *Elaborator, count: usize) Error![]Placed {
-        const made = try elaborator.arena.alloc(Placed, count);
-        @memset(made, .{ .card = outlines.none, .parallel = 1 });
-        return made;
     }
 
     fn sourcesOf(elaborator: *Elaborator, rows: *const templates.Rows) Error![]const source.Source {

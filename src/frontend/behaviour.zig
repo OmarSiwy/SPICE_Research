@@ -5,20 +5,24 @@
 //! ohms leave, a capacitor the charge that its farads are the slope of.
 //! Cites: ngspice 47 `frontend/inpcom.c` (`inp_compat`: what R, C, E and G by
 //! formula stand for), `spicelib/devices/asrc/` (a B's temperature
-//! coefficients, its `m`); docs/DECISIONS.md NL17.
+//! coefficients, its `m`); docs/DECISIONS.md NL19.
 //!
 //! Contents:
 //! - `pub fn sourceAt(elaborator: *Elaborator, template: *const Template, place: Place, parallel: f64) Error!Placed`: a B.
 //! - `pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, form: Key, cursor: *Cursor, place: Place, parallel: f64) Error!Placed`: an E or a G by value.
 //! - `pub fn passiveAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, read: passive.Value, formula: *Formula, parallel: f64) Error!Placed`: an R or a C.
 //! - `pub fn quieted(elaborator: *Elaborator, rows: *const templates.Rows, ohms: []const f64, quiet: []const u32, carried: *[]Placed) Error!void`
+//! - `pub fn places(arena: Allocator, count: usize) Allocator.Error![]Placed`
+//! - `pub fn portsOf(elaborator: *Elaborator, rows: *const templates.Rows, sources: []const Source, carried: *[]Placed) Error!void`
 
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 const cursors = @import("cursor.zig");
 const elaborate = @import("elaborate.zig");
 const formulas = @import("formula.zig");
 const models = @import("models.zig");
 const names = @import("names.zig");
+const outlines = @import("outline.zig");
 const passive = @import("passive.zig");
 const templates = @import("template.zig");
 const Notes = @import("notes.zig").Notes;
@@ -28,6 +32,7 @@ const Formula = formulas.Formula;
 const Key = names.Key;
 const Placed = elaborate.Placed;
 const Place = cursors.Place;
+const Source = @import("source.zig").Source;
 const Template = templates.Template;
 const Error = Notes.Error;
 
@@ -88,9 +93,27 @@ pub fn quieted(elaborator: *Elaborator, rows: *const templates.Rows, ohms: []con
     for (quiet) |row| {
         // Placing a resistor of another value says what is wrong with it.
         if (!(ohms[row] > 0) or !std.math.isFinite(ohms[row])) continue;
-        if (carried.len == 0) carried.* = try elaborator.places(ohms.len);
+        if (carried.len == 0) carried.* = try places(elaborator.arena, ohms.len);
         carried.*[row].card = try elaborator.linear('g', 1 / ohms[row], rows.place[row], rows.place[row]);
     }
+}
+
+/// A place each for the cards that may stand for `count` elements, none of them yet.
+pub fn places(arena: Allocator, count: usize) Allocator.Error![]Placed {
+    const made = try arena.alloc(Placed, count);
+    @memset(made, .{ .card = outlines.none, .parallel = 1 });
+    return made;
+}
+
+/// Puts the impedance of each port among `sources` in `carried`: it makes no noise in ngspice, so it is a resistor of the
+/// quiet kind.
+pub fn portsOf(elaborator: *Elaborator, rows: *const templates.Rows, sources: []const Source, carried: *[]Placed) Error!void {
+    var ports: std.ArrayList(u32) = .empty;
+    for (sources, 0..) |one, row| if (one.port != 0) try ports.append(elaborator.arena, @intCast(row));
+    if (ports.items.len == 0) return;
+    const ohms = try elaborator.arena.alloc(f64, sources.len);
+    for (ohms, sources) |*into, one| into.* = one.ohms;
+    return quieted(elaborator, rows, ohms, ports.items, carried);
 }
 
 // ---- private ----

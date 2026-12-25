@@ -2,9 +2,7 @@
 //! call put in place. A body is walked once per call of it and nothing of it
 //! is read again: a node of its own is the first number of the call plus its
 //! rank in the body, so no name is looked up. Sizes come first, from the
-//! variants alone, and the builder is filled without growing.
-//! A node that no element touches is none: ngspice makes a node when a
-//! device takes it, and the core refuses one that nothing holds.
+//! variants alone (`extent.zig`), and the builder is filled without growing.
 //! Cites: ngspice 47 `frontend/subckt.c` (the names inside a call: `x1.n3`).
 //!
 //! Contents:
@@ -23,6 +21,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const engine = @import("device");
 const elaborate = @import("elaborate.zig");
+const extents_of = @import("extent.zig");
 const names = @import("names.zig");
 const outlines = @import("outline.zig");
 const templates = @import("template.zig");
@@ -33,6 +32,7 @@ const NodeId = core.circuit.NodeId;
 const Code = @import("notes.zig").Code;
 const Notes = @import("notes.zig").Notes;
 const Place = @import("cursor.zig").Place;
+const Port = @import("ports.zig").Port;
 const Source = @import("source.zig").Source;
 const Variant = elaborate.Variant;
 const Error = Notes.Error;
@@ -108,47 +108,20 @@ pub const Built = struct {
     parted: bool,
     /// Where its switches turn.
     turns: []const Turn,
+    /// The sources that are ports, as they were placed.
+    ports: []const Port,
 };
 
 /// A device turns where `node` rises through `volts`, and back once it has fallen `band` below. `start`: what a
 /// transient without an operating point starts the node at.
 pub const Turn = struct { node: NodeId, volts: f64, band: f64 = 0, start: f64 = 0 };
 
-/// What placing a variant once takes, all it calls included.
-const Extent = struct {
-    times: u64 = 0,
-    nodes: u64 = 0,
-    /// The bytes of its nodes' names, the path before them not counted.
-    bytes: u64 = 0,
-    /// Its own nodes that an element touches, and per own node its rank among
-    /// them; empty where every one is.
-    own: u32 = 0,
-    ranks: []const u32 = &.{},
-    /// Which of its ports an element inside touches.
-    ports: []const bool = &.{},
-};
-
 const Sizes = struct { resistors: u64 = 0, capacitors: u64 = 0, coils: u64 = 0, sources: u64 = 0, waveforms: u64 = 0 };
-
-const Marks = struct {
-    own: []u32,
-    ports: []bool,
-    globals: []bool,
-
-    fn touch(marks: *Marks, node: u32) void {
-        if (node == templates.ground) return;
-        if (node & templates.global_bit != 0) {
-            marks.globals[node & ~templates.global_bit] = true;
-        } else if (node & templates.port_bit != 0) {
-            marks.ports[node & ~templates.port_bit] = true;
-        } else if (marks.own.len != 0) marks.own[node] = 1;
-    }
-};
 
 const Placer = struct {
     arena: Allocator,
     elaborator: *const Elaborator,
-    extents: []const Extent,
+    extents: []const extents_of.Extent,
     builder: *Builder,
     cards: []const engine.ProductionCard,
     coil: ?engine.Card(.lrs),
@@ -170,6 +143,7 @@ const Placer = struct {
     lists: []std.ArrayList([]const u8) = &.{},
     parted: bool = false,
     turns: std.ArrayList(Turn) = .empty,
+    impedances: std.ArrayList(Port) = .empty,
 
     /// Places variant `row`, its ports at `base` of `placer.ports`. It calls
     /// itself once a level, and the elaborator bounds the levels.
@@ -250,10 +224,17 @@ const Placer = struct {
         const ground = core.circuit.ground;
         const rows = variant.template.of('v');
         for (rows.node, variant.sources, rows.place, 0..) |at, source, place, row| {
-            const plus, var minus = nodes.pair(at);
+            var plus, var minus = nodes.pair(at);
             if (plus == minus) {
                 try placer.fault(.value, place, "both ends of this source are one node", .{});
                 continue;
+            }
+            if (source.port != 0) {
+                try placer.impedances.append(placer.elaborator.kept, .{ .number = source.port, .source = @intCast(placer.sources.items.len), .plus = plus, .minus = minus, .ohms = source.ohms });
+                // The source itself, behind its impedance, holds a node ngspice calls so.
+                const inner = placer.builder.node(try placer.arena.print("{s}#res", .{try placer.inPath(placer.elaborator.outline.files.wordAt(place))}));
+                try placer.device(variant.carried[3][row], &.{ plus, inner, plus, inner }, place, false);
+                plus = inner;
             }
             // Whoever follows this source's current stands in line behind it.
             for ("fhw") |letter| {
@@ -317,7 +298,7 @@ const Placer = struct {
                 continue;
             }
             // A card's nodes past the terminals of its model are ground; a terminal past those of its card is a temperature.
-            const count = terminalsOf(placer.elaborator, placed);
+            const count = extents_of.terminalsOf(placer.elaborator, placed);
             var terminals: [5]NodeId = undefined;
             const written = @min(count, templates.references(letter));
             for (terminals[0..written], 0..) |*terminal, node| terminal.* = nodes.of(@intCast(at + node));
@@ -437,14 +418,14 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
     const order = elaborator.order.items;
     const notes = elaborator.evaluator.notes;
     const files = &elaborator.outline.files;
-    const extents = try gpa.alloc(Extent, variants.len);
+    const extents = try gpa.alloc(extents_of.Extent, variants.len);
     defer gpa.free(extents);
     @memset(extents, .{});
     const globals = try arena.alloc(NodeId, elaborator.outline.globals.items.len);
     const touched = try gpa.alloc(bool, globals.len);
     defer gpa.free(touched);
     @memset(touched, false);
-    for (order) |row| extents[row] = try measure(arena, elaborator, &variants[row], extents, touched);
+    for (order) |row| extents[row] = try extents_of.measure(arena, elaborator, &variants[row], extents, touched);
 
     // How often each body is placed, and so how many elements each card and each table takes.
     const top = order[order.len - 1];
@@ -535,7 +516,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         opened += @intFromBool(is);
     }
     assert(opened == devices.len);
-    return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .turns = placer.turns.items, .names = .{
+    return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .turns = placer.turns.items, .ports = placer.impedances.items, .names = .{
         .sources = placer.sources.items,
         .resistors = placer.resistors.items,
         .grounded = placer.grounded.items,
@@ -549,79 +530,4 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
 /// `count` as the engine numbers things.
 fn fit(count: u64) error{OutOfMemory}!u32 {
     return std.math.cast(u32, count) orelse error.OutOfMemory;
-}
-
-/// The extent of `variant`, those of the variants it calls being known.
-fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const Variant, extents: []const Extent, touched: []bool) Allocator.Error!Extent {
-    const template = variant.template;
-    const files = &elaborator.outline.files;
-    const calls = template.of('x');
-    const named = template.named.len;
-    const ports = try arena.alloc(bool, portsOf(variant));
-    @memset(ports, false);
-    // With no call every node a card names is touched by it.
-    const own = try arena.alloc(u32, if (calls.place.len == 0) 0 else named);
-    @memset(own, 0);
-    var marks: Marks = .{ .own = own, .ports = ports, .globals = touched };
-    // A deck of one body and no global node has nothing to look for.
-    const is_plain = own.len == 0 and ports.len == 0 and touched.len == 0;
-    for (template.letters, 'a'..) |rows, letter| {
-        const count = templates.references(@intCast(letter));
-        if (count == 0 or is_plain) continue;
-        for (rows.node) |first| for (template.nodes[first..][0..count]) |node| marks.touch(node);
-    }
-    // A formula follows nodes that its element is not at.
-    if (!is_plain) {
-        for ("beg") |letter| for (variant.devices[letter - 'a']) |placed| for (placed.controls) |node| marks.touch(node);
-        for (variant.carried) |list| for (list) |placed| for (placed.controls) |node| marks.touch(node);
-    }
-    var extent: Extent = .{};
-    for (calls.node, calls.tail) |first, tail| {
-        const called = &extents[variant.calls[tail]];
-        for (called.ports, template.nodes[first..][0..called.ports.len]) |inside, node| if (inside) marks.touch(node);
-    }
-    for (calls.place, calls.tail) |place, tail| {
-        const called = &extents[variant.calls[tail]];
-        extent.nodes += called.nodes;
-        extent.bytes += called.bytes + called.nodes * (files.wordAt(place).len + 1);
-    }
-    for (own) |*rank| {
-        const is = rank.* != 0;
-        rank.* = if (is) extent.own else outlines.none;
-        extent.own += @intFromBool(is);
-    }
-    if (own.len == 0) extent.own = @intCast(named);
-    for (0..named) |node| {
-        if (own.len == 0 or own[node] != outlines.none) extent.bytes += template.spelling(files, @intCast(node)).len;
-    }
-    // A node of the reader's own for each current source, each current followed, each switch's control and each temperature.
-    var inner: usize = 0;
-    for ("ifhwws") |letter| {
-        inner += template.of(letter).place.len;
-        for (template.of(letter).place) |place| extent.bytes += files.wordAt(place).len + 1;
-    }
-    for (template.of('m').tail, template.of('m').place) |tail, place| {
-        if (terminalsOf(elaborator, variant.devices['m' - 'a'][tail]) <= templates.references('m')) continue;
-        inner += 1;
-        extent.bytes += files.wordAt(place).len + 1;
-    }
-    extent.nodes += extent.own + inner;
-    extent.ranks = own;
-    extent.ports = ports;
-    return extent;
-}
-
-/// How many terminals the model of an element has.
-fn terminalsOf(elaborator: *const Elaborator, placed: elaborate.Placed) u8 {
-    return engine.layoutOf(elaborator.cards.rows.items[placed.card].model.kind.?).terminal_count;
-}
-
-/// The nodes the card of the body of `variant` lists: the greatest its elements name, one more.
-fn portsOf(variant: *const Variant) usize {
-    if (variant.template.scope == 0) return 0;
-    var count: usize = 0;
-    for (variant.template.nodes) |node| {
-        if (node & (templates.global_bit | templates.port_bit) == templates.port_bit) count = @max(count, (node & ~templates.port_bit) + 1);
-    }
-    return count;
 }

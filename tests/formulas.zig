@@ -4,7 +4,7 @@
 //! charge a capacitor keeps; what a card cannot hold, refused by name.
 //! Skips where the build has no `bsource` (`-Dmodels=all` has).
 //! Cites: `fixtures/ngspice_formulas.py`, which makes the numbers;
-//! docs/DECISIONS.md NL17.
+//! docs/DECISIONS.md NL19.
 //!
 //! Contents:
 //! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
@@ -109,7 +109,7 @@ test "every operation and function has ngspice's value" {
 
 test "and its small signal is the slope of that value" {
     // Oracle: the fixture, differences of ngspice's values over steps of 0.1 mV. Its own small signal is not the slope
-    // of its value where a negative number is raised to a power (DECISIONS M13, NL17).
+    // of its value where a negative number is raised to a power (DECISIONS M13, NL19).
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     for ("xy", 1..) |axis, part| {

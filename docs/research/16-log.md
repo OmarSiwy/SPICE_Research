@@ -17,7 +17,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | open: a cheaper walk | `bandgap` 0.45 to 0.71 ms on sixteen cores; a jump past a threshold is paid by walk and piece, 1.21 of one piece in `tests/balance.zig` | ST13 |
 | measured: the tape for a value that follows the circuit | 74 ns an evaluation for 3 operations and some 8 for each more; a kernel a formula 0.8, a tape over lanes 4.7, both in a scratch bench, beside 24 for the rest of a step | [expressions](../../research/expressions/README.md) |
 | measured: BSIM-CMG without a kernel | 17.8 s for ngspice's 5.0 on 1,000 of ASAP7's transistors; 14.1 of it the factor, 3.9 the evaluations | [finfet](../../research/finfet/README.md) |
-| measured: what the three models for formulas take to compile | 15.2, 15.6 and 13.1 s of one core, every run disturbed | NL17 |
+| measured: what the three models for formulas take to compile | 15.2, 15.6 and 13.1 s of one core, every run disturbed | NL19 |
 | in: kernels for bipolars, for diodes, a lone device at width 1 | circuits of bipolars 0.32 to 0.52 of the time, `charge_pump` 0.77, `colpitts` 0.86 | VK12 to VK15 |
 | in: what an iteration does beside arithmetic, once or not at all | 1,195 ns an iteration beside the models where 130 are needed; twelve circuits of 1 to 14 transistors 0.872 | KR10 |
 | in: the evaluation shared out over all cards in one run | about 100 transistors 0.56 of the time at four workers | KR9 |
@@ -25,6 +25,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | in: the wave order only where devices have gates | bipolar sweeps 0.26 to 0.57: a base ties a circuit into one component, a gate parts it | RM6 |
 | in: a coil is a wire at rest | 97 iterations to 2 on 10,000 transistors behind a bond wire, the run 0.39 | coil-start |
 | in: a transistor's inner nodes solved for inside it, kernels for SkyWater's as drawn | `logic_10k` with the kit's cards 26 s to 0.9 bare, 1.57 as drawn; ngspice 47 takes 31 | DN1 to DN3 |
+| out: the diode's exponential written once, for the bottom and the sidewall | the same values, but another order of the operations: `charge_pump` 84,857 iterations for 84,875, so cards without a knee lost their bytes; written twice they keep them | `models/diode.va` |
+| measured: what a diode with a knee, `isr` or `jsw` costs, which has no kernel | 1.13 of an iteration on `charge_pump` with them in (a disturbed batch) | M13 |
 | out: ngspice's own charges as the step's bound for bipolars, JFETs, MESFETs, VBIC | 1.10 of today's error for 1.6% fewer steps | SC17 |
 | out: one array for three lists in `taken.zig` | 22 lines fewer, the same bytes, up to 7% slower | taken-short |
 | out: the trial for a held factor at the run's own step | no transient of 183 is refused by the one at 1 ps; the steps' factors fail as well | held-shape |
@@ -48,6 +50,18 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | measured: an extracted memory, 162,890 transistors, 0.3 ns | 12.3 s on four cores, 11.9 to 12.6 on an RTX 3070, 1,015 for ngspice 47 with KLU on one thread (858 in its factor), on a busy machine | branch `card-in`, `research/campaign/card/core/README.md` section 10 |
 | measured: the card's window on an H100, $0.50 | 0.11 to 0.12 of that host's CPU on two layouts, 0.44 and 0.49 on 10,000 transistors; of this desk's four cores 0.33 to 0.40 and 0.65 to 0.9; 435 ms more in a process's first run | branch `run/card-window`, `paid/results/H100.txt` |
 
+### The netlist reader
+
+| What | Result | Where |
+|---|---|---|
+| in: S-, Y- and Z-parameters, `.sp`, one small-signal run a port | 24 of the corpus' 28 decks with ports; a stage of SkyWater's transistor as ngspice 47 within 6.1e-8 up to 10 GHz | NL17 |
+| in: the spectrum of a transient, `.four` and `.fft` | 19 of 23 decks; a clipped sine's ten harmonics are ngspice 47's in every digit it prints | NL18 |
+| out: the core's own `sp` for them | two ports of one impedance, `S` by way of `Y`; one factor for all ports is what it has over a run a port, not timed | NL17 |
+| in: values inside a device, `@m1[gm]`, from the model's own words | BSIM4, diodes and bipolars within 1.1e-11 of ngspice 47; no byte of the run's own code moved | NL14 |
+| in: a voltage in products with a zero is no voltage | 15 more of GlobalFoundries' devices as ngspice's, within 3e-14 | NL15 |
+| measured: SkyWater's inverter switching, and five in a row | 3.4e-6 and 5.1e-6 of the supply from ngspice 47 with the cards marked 4.8, 3.8e-4 and 8.2e-4 as the kit marks them, 4.5 | NL16, `research/frontend/inverter.py` |
+| measured: what the corpus' refused formulas ask beyond a formula | `table`, `pwl`, `poly` 2 decks, the time 1, `max=` and the like 1, a current none, of 61 with a voltage in one | a count of text, 517 refused decks |
+
 ### Faults, ours and others'
 
 | What | Result | Where |
@@ -58,14 +72,17 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault: a circuit with a node no DC current reaches had no operating point | three of four layouts have one now, in 1.6 to 2.5 s | C13 |
 | fault of ngspice 47: its transient operating point starts where its source stepping gave up | 0.25 mV on an inverter's floating gate, up to 25 mV on layouts' leaky nodes | C13 |
 | out: every nodeset in the first iterate, as ngspice's | sent a latch of transistors to the wrong side: ours read that iterate, ngspice's do not | C5 |
-| in: B, E and G by value, R and C by formula | 43 formulas within 1e-9 of ngspice 47; 18 more decks of the corpus; SkyWater's kit 146 to 156 of 179 devices the same, gf180's 41 to 42 of 58, none refused in either | NL17 |
-| fault of ngspice: a capacitor by formula is divided by its temperature factor, a formula's coefficients count from 27 degrees whatever `tnom` is, the slope of a power of a negative number | 1.1 pF is 0.909 at 127 degrees; -12 for a slope of 12 | NL17 |
+| in: B, E and G by value, R and C by formula | 43 formulas within 1e-9 of ngspice 47; 18 more decks of the corpus; SkyWater's kit 147 to 157 of 179 devices the same, gf180's 48 to 49 of 58, none refused in either | NL19 |
+| fault of ngspice: a capacitor by formula is divided by its temperature factor, a formula's coefficients count from 27 degrees whatever `tnom` is, the slope of a power of a negative number | 1.1 pF is 0.909 at 127 degrees; -12 for a slope of 12 | NL19 |
 | fault: WLPEB takes WLPE0 where a card leaves it out | 0.13% of the drain's current of gf180's `pfet_10v0_asym` | REQUESTS 74 |
-| fault: a `.param` value without quotes ends at the blank in ngspice, and is read on here | 6 mV of threshold in SkyWater's `nfet_20v0_nvt` | REQUESTS 75 |
+| fault: a `.param` value without quotes ends at the blank in ngspice, and is read on here | 6 mV of threshold in SkyWater's `nfet_20v0_nvt` | REQUESTS 76 |
 | in: every partial held beside its own row; no other model hides a wrong one behind its default card | 42,122 cards and 525 decks | branch `card-partials` |
 | fault: a sweep cut into pieces took the wrong branch and said complete | `schmitfast` wrong at 1,222 of 2,001 points | ST12 |
 | fault: Newton's test accepts points whose currents do not balance | -330 kV on a node; 28 of 2,161 runs from given voltages | C12 |
 | fault: Meyer's gate charge staged as C(v) v | levels 1, 2, 3, 6 and 9 stopped or were wrong; the charge is summed along the path now | [15](15-robustness.md), M6 |
+| fault: `diode.va`, five, all complete and silent | one knee on the sum of bottom and sidewall, 95% off on seven diodes of gf180; no recombination in reverse; a sidewall that broke down with the bottom; a plate of 1 um where no oxide is given; a resistance under a nano-ohm raised to one, a third of the current on SkyWater's `res_generic_nd` | M13, [`diode_cards.py`](../../research/models/diode_cards.py) |
+| fault: ngspice 47's diode, two that its head has mended | recombination in reverse held at its value at -3 vte, 0.57 of it at -1 V; `m` squared at level 3 with `w` and `l` | M13 |
+| measured: random cards against ngspice, a whole element at once | 4,000 cards over 60 parameters in 20 s found three faults that reading and two kits had not, and missed the one outside its ranges | [`diode_cards.py`](../../research/models/diode_cards.py) |
 | fault: `bsim4va.va` | squares of diffusion and fingers as whole numbers, so that a layout's transistor conducted nothing; four equations; `lintnoi` missing, noise 2 to 3 times too high | M14 |
 | fault: 30 other model files, most mended in ESpice since our copy | every VBIC pnp ran as an npn, a bipolar's area left out of its charge | M13 |
 | fault: the held solve in f32 does not see what holds two nodes a million times weaker than they hold each other | 0.12 mV, called complete, where that solver was pinned | HF15 |
