@@ -340,6 +340,8 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 
 ### R3-ARG Launch arguments derived from the kernel's signature: TAKEN
 
+**2026-12-24.** The rule stands; its code is out of the core until a path needs it ([CORE-CUT](08c-gpu-placement.md#core-cut-the-first-card-path-out-of-the-core-taken)).
+
 **What it is.** Derive a launch's argument list from the kernel's signature at compile time.
 
 **Reasoning.** The driver takes untyped pointers, so a swapped column would be a silent wrong answer. Now it does not compile; two tests prove it.

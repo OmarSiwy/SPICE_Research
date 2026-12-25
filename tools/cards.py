@@ -16,6 +16,10 @@ Rules for `NMOS`/`PMOS` with `LEVEL=54` (BSIM4) onto `bsim4va`:
   `BSIM4u0 > 1.0` rule) and `bsim4va.va` apply it to the binned value, and
   `bsim4va.va` declares a range of 0 to 1 for the card's. Equal to theirs only for
   a card without `lu0`, `wu0` or `pu0`; a card with them and a `u0` above 1 is refused here.
+Rules for `NMOS`/`PMOS` with `LEVEL=72` (BSIM-CMG) onto `bsimcmg`:
+- `type` is 1 for NMOS and -1 for PMOS; `LEVEL` and `VERSION` are dropped.
+- a name that `models/bsimcmg.va` does not declare is dropped, as the reader
+  does with a word: ASAP7 is written for release 107 and has four such.
 Rules for `.model <name> psp103 ...` (a deck written for ngspice with OSDI):
 - the parameters pass through unchanged.
 
@@ -24,6 +28,7 @@ Usage: cards.py <deck.sp> <model name in the deck> <production model> <out.zon>
 
 import hashlib
 import os
+import re
 import sys
 
 
@@ -89,6 +94,15 @@ def bsim4(kind, params):
     return out
 
 
+def bsimcmg(kind, params):
+    """`LEVEL=72` parameters as `bsimcmg` parameters, by the rules above."""
+    with open(os.path.join(os.path.dirname(__file__), "..", "models", "bsimcmg.va")) as handle:
+        declared = {word.lower() for word in re.findall(r"`(?:MP|BP|IP)\w*\(\s*(\w+)", handle.read())}
+    given = [(name, number(value)) for name, value in params if name in declared and name not in ("level", "version")]
+    print("left out:", " ".join(name for name, _ in params if name not in declared), file=sys.stderr)
+    return [("type", 1.0 if kind.lower() == "nmos" else -1.0)] + given
+
+
 def card(deck, wanted, production):
     """The card of `.model wanted` in `deck` for `production`, and the line it came from."""
     with open(deck, "rb") as handle:
@@ -98,6 +112,8 @@ def card(deck, wanted, production):
             continue
         if production == "bsim4va" and kind.lower() in ("nmos", "pmos"):
             return bsim4(kind, params), statement, hashlib.sha256(raw).hexdigest()
+        if production == "bsimcmg" and kind.lower() in ("nmos", "pmos"):
+            return bsimcmg(kind, params), statement, hashlib.sha256(raw).hexdigest()
         if production == kind.lower():
             return [(n, number(v)) for n, v in params], statement, hashlib.sha256(raw).hexdigest()
         raise SystemExit(f"cards.py: .model {name} {kind} has no rule onto {production}")

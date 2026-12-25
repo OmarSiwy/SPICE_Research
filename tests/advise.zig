@@ -33,7 +33,7 @@ const TranRow = @typeInfo(@FieldType(run.Parameters, "tran")).pointer.child;
 /// A calibration of `hardware` in `arena`: every kernel of `circuit`'s plan
 /// at 1 us a device, every stage at 1 ms a round on one thread and 0.6 on two: the
 /// set-up is timed by the clock and is the same for both, and on a loaded host it was longer than a run at 1 us.
-fn calibrationOf(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, cards: []const plan.machine.Card) !advise.calibration.Calibration {
+fn calibrationOf(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit) !advise.calibration.Calibration {
     const bare: plan.machine.Machine = .{ .host = .{ .name = "bare" } };
     const planned = try run.preview(testing.allocator, arena, testing.io, operatingPoint(circuit, &bare));
     const kernels = planned.rows[0].features.models;
@@ -61,7 +61,7 @@ fn calibrationOf(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit,
             .cores = .{ .value = 2, .evidence = .measured },
             .factor = .{ .nanoseconds_per_pair = .{ .value = 0.5, .evidence = .measured } },
             .models = models.items,
-        }, .cards = cards },
+        } },
         .stages = .{ .rows = rows.items },
     };
 }
@@ -86,7 +86,7 @@ test "a preview holds the plan a run then follows, of the query and of what it n
     defer arena.deinit();
     var circuit = try chain(3);
     defer circuit.deinit();
-    const calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    const calibration = try calibrationOf(arena.allocator(), &circuit);
     const session = transient(&circuit, &calibration.machine);
     const preview = try run.preview(gpa, arena.allocator(), testing.io, session);
     try testing.expectEqual(@as(?run.Refusal, null), preview.refusal);
@@ -110,7 +110,7 @@ test "the pick is the quicker thread count, a pin is kept, and the rounds bound 
     defer arena.deinit();
     var circuit = try chain(3);
     defer circuit.deinit();
-    const calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    const calibration = try calibrationOf(arena.allocator(), &circuit);
     const known: advise.Known = .{ .calibration = &calibration, .hardware = hardware };
     var session = transient(&circuit, &calibration.machine);
     const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, known);
@@ -118,7 +118,6 @@ test "the pick is the quicker thread count, a pin is kept, and the rounds bound 
     try testing.expectEqual(@as(u32, 2), pick.threads);
     try testing.expectEqual(@as(u32, 1), answer.runnerUp().?.threads);
     try testing.expectEqual(forecast.Basis.measured, pick.basis());
-    try testing.expectEqual(@as(?plan.Reason, .no_card), answer.card_refused);
     try testing.expectEqual(@as(usize, 0), pick.queries[0].forecast.?.unpriced().count());
 
     session.overrides.threads = 1;
@@ -143,7 +142,7 @@ test "a run's record gives the same circuit its own counts back, and only it" {
     defer arena.deinit();
     var circuit = try chain(3);
     defer circuit.deinit();
-    const calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    const calibration = try calibrationOf(arena.allocator(), &circuit);
     var known: advise.Known = .{ .calibration = &calibration, .hardware = hardware };
     var session = transient(&circuit, &calibration.machine);
     const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, known);
@@ -177,7 +176,7 @@ test "another machine's calibration is borrowed and widens every price" {
     defer arena.deinit();
     var circuit = try chain(2);
     defer circuit.deinit();
-    const calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    const calibration = try calibrationOf(arena.allocator(), &circuit);
     var session = operatingPoint(&circuit, &calibration.machine);
     // The pick between one thread and two weighs the set-up, which each answer times anew.
     session.overrides.threads = 1;
@@ -191,38 +190,28 @@ test "another machine's calibration is borrowed and widens every price" {
     try testing.expectApproxEqRel(measured.high / 1.3 * 3, borrowed.high, 1e-12);
 }
 
-test "a card this build cannot run on, or nobody measured, is shown and never picked" {
-    // Oracle: the owner's rule (no card on an unmeasured price) and request 45 (no card body), on a
-    // card a thousand times faster than the host by its rows: measured, then published.
+test "a card is no way to run unless pinned, and a pin a card cannot take is refused before anything runs" {
+    // Oracle: DECISIONS TW12. Two inverters have no held factor, so no card runs them, whatever graphics card this host has.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     var circuit = try chain(2);
     defer circuit.deinit();
-    const host_only = try calibrationOf(arena.allocator(), &circuit, &.{});
-    for ([_]struct { plan.machine.Evidence, advise.Standing }{ .{ .measured, .not_built }, .{ .published, .not_measured } }) |case| {
-        const models = try arena.allocator().alloc(plan.machine.CardModel, host_only.machine.host.models.len);
-        for (host_only.machine.host.models, models) |host_model, *model| model.* = .{ .kernel = host_model.kernel, .evaluate = &.{
-            .{ .size = 1, .microseconds = 0.002, .evidence = .measured },
-            .{ .size = 1000, .microseconds = 0.003, .evidence = .measured },
-        } };
-        const constant: plan.machine.Known(f64) = .{ .value = 0.001, .evidence = case[0] };
-        const calibration = try calibrationOf(arena.allocator(), &circuit, &.{.{
-            .name = "fixture card",
-            .backend = .cuda,
-            .oracle_passed = true,
-            .memory_bytes = .{ .value = 1 << 34, .evidence = .published },
-            .driver_start_milliseconds = constant,
-            .evaluate_fixed_microseconds = constant,
-            .bus_gigabytes_per_second = constant,
-            .models = models,
-        }});
-        const answer = try advise.ask(gpa, arena.allocator(), testing.io, operatingPoint(&circuit, &calibration.machine), .{ .calibration = &calibration, .hardware = hardware });
-        try testing.expectEqual(exec.Backend.cpu, answer.pick().?.backend);
-        const last = answer.options[answer.options.len - 1];
-        try testing.expectEqual(exec.Backend.cuda, last.backend);
-        try testing.expectEqual(case[1], last.standing);
-    }
+    const calibration = try calibrationOf(arena.allocator(), &circuit);
+    var session = transient(&circuit, &calibration.machine);
+    const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });
+    for (answer.options) |option| for (option.queries) |told| try testing.expectEqual(exec.Backend.cpu, told.plan.where.evaluate);
+
+    session.overrides.evaluate = .cuda;
+    const refusal: run.Refusal = .{ .pin = .{ .field = .evaluate, .cause = error.PinNotApplicable } };
+    const pinned = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });
+    try testing.expectEqual(refusal, pinned.refusal.?);
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 2);
+    defer ledger.deinit(gpa);
+    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, session);
+    try testing.expectEqual(refusal, report.refusals[0].?);
 }
 
 test "a pin the session cannot have is the answer's refusal, not a time" {
@@ -233,7 +222,7 @@ test "a pin the session cannot have is the answer's refusal, not a time" {
     defer arena.deinit();
     var circuit = try chain(2);
     defer circuit.deinit();
-    const calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    const calibration = try calibrationOf(arena.allocator(), &circuit);
     for ([_]run.Session{ operatingPoint(&circuit, &calibration.machine), transient(&circuit, &calibration.machine) }) |asked| {
         var session = asked;
         session.overrides.threads = 3;
@@ -251,7 +240,7 @@ test "the answer in words fits a phone and says what is missing, and the JSON pa
     defer arena.deinit();
     var circuit = try chain(2);
     defer circuit.deinit();
-    const calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    const calibration = try calibrationOf(arena.allocator(), &circuit);
     const session = transient(&circuit, &calibration.machine);
     const elsewhere: advise.Known = .{ .calibration = &calibration, .hardware = .{ .cpu = "another", .cores = 2 } };
     const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, elsewhere);
@@ -300,7 +289,7 @@ test "the answer for a periodic noise run says first which noise sources it leav
     defer arena.deinit();
     var circuit = try chain(2);
     defer circuit.deinit();
-    const calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    const calibration = try calibrationOf(arena.allocator(), &circuit);
     const known: advise.Known = .{ .calibration = &calibration, .hardware = hardware };
     const NoiseRow = @typeInfo(@FieldType(run.Parameters, "pnoise")).pointer.child;
     const OrbitRow = @typeInfo(@FieldType(run.Parameters, "pss")).pointer.child;
@@ -333,7 +322,7 @@ test "the front end of docs/EXTENDING.md" {
     const arena = arena_state.allocator();
     var transistors = try chain(2);
     defer transistors.deinit();
-    const calibration = try calibrationOf(arena, &transistors, &.{});
+    const calibration = try calibrationOf(arena, &transistors);
     const log: []const forecast.history.Record = &.{};
     var text: std.Io.Writer.Allocating = .init(gpa);
     defer text.deinit();
@@ -378,7 +367,7 @@ test "a window of steps is shown as a model and never picked, and the published 
     defer arena.deinit();
     var circuit = try chain(60);
     defer circuit.deinit();
-    var calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    var calibration = try calibrationOf(arena.allocator(), &circuit);
     calibration.hardware.cores = 16;
     calibration.machine.host.cores = .{ .value = 16, .evidence = .measured };
     const known: advise.Known = .{ .calibration = &calibration, .hardware = .{ .cpu = "fixture", .cores = 16 } };
@@ -415,7 +404,7 @@ test "the set-up, timed once, has a measured price's band" {
     defer arena.deinit();
     var circuit = try chain(2);
     defer circuit.deinit();
-    const calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    const calibration = try calibrationOf(arena.allocator(), &circuit);
     const answer = try advise.ask(gpa, arena.allocator(), testing.io, operatingPoint(&circuit, &calibration.machine), .{ .calibration = &calibration, .hardware = hardware });
     const pick = answer.pick().?;
     const solving = pick.queries[0].forecast.?.seconds;
@@ -451,7 +440,7 @@ test "a tie is not called the quicker" {
     defer arena.deinit();
     var circuit = try chain(3);
     defer circuit.deinit();
-    var calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    var calibration = try calibrationOf(arena.allocator(), &circuit);
     const rows = try arena.allocator().dupe(forecast.Row, calibration.stages.rows);
     for (rows) |*row| if (row.threads == 2) {
         const times = try arena.allocator().dupe(plan.machine.TimeRow, row.rows);

@@ -4,7 +4,7 @@
 //! family of the chosen mode, flattened to columns in `contract.outputs`
 //! order, so the kernel adds no arithmetic of its own. Each element is one
 //! instance at one lane; elements are independent, which is what lets the
-//! execution layer run the body at any SIMD width and on a GPU.
+//! execution layer run the body at any SIMD width.
 //! Cites: build brief 4.3 and 4.4 (the state protocol: an evaluation reads
 //! the committed state); docs/ARCHITECTURE.md section 6.1 (the kernel
 //! contract); docs/DEVICE_INTERFACE.md sections 4 and 6; docs/DECISIONS.md D8.
@@ -12,35 +12,21 @@
 //! Contents:
 //! - `pub const Mode`: `linearize` or `residual`, from the contract.
 //! - `pub fn Evaluate(comptime D: type, comptime mode: Mode) type`: the kernel of device `D`.
-//!     - `pub const name`, `pub const Scalar`, `pub const Params`
+//!     - `pub const Scalar`, `pub const Params`
 //!     - `pub const input_count`, `pub const output_count`, `pub const outputs`
 //!     - `pub inline fn body(comptime F: type, in: [input_count]F.V, params: Params) [output_count]F.V`
-//!     - `pub const entry`: the hand-written GPU entry, from `entries.zig`.
 //! - `pub fn stateNames(comptime D: type) []const [:0]const u8`: `D`'s committed state fields, in column order.
 //! - `pub inline fn stateOf(comptime D: type, comptime F: type, columns: ...) State(D, F)`: the state lanes from their columns.
 //! - `pub fn State(comptime D: type, comptime F: type) type`: `D`'s state lanes, or `void`.
-//! - `pub inline fn runElement(comptime D: type, comptime mode: Mode, inputs: ..., outputs: ..., count: u64, params: D.Model) void`
-//! - `pub const kernels`: the kernel of every hand-written model in every mode.
 
 const std = @import("std");
 const core = @import("core");
 const exec = @import("exec");
 const device = @import("device");
 const contract = device.contract;
-const entries = @import("entries.zig");
 
 /// `linearize` or `residual`: which planes an evaluation fills.
 pub const Mode = contract.Mode;
-
-/// The kernel of every hand-written model in every mode: what the kernel
-/// root exports in a GPU compilation. A production model runs on the CPU only.
-pub const kernels = all: {
-    var list: []const type = &.{};
-    for (std.enums.values(device.HandWritten)) |kind| {
-        for (std.enums.values(Mode)) |mode| list = list ++ .{Evaluate(device.Device(kind), mode)};
-    }
-    break :all list;
-};
 
 /// Compile-time loop budget one instantiation of a body may use. The
 /// default of 1,000 is spent by a three-terminal model.
@@ -60,8 +46,6 @@ pub fn Evaluate(comptime D: type, comptime mode: Mode) type {
     const field_names = @typeInfo(D.Instance).@"struct".field_names;
     const state_names = stateNames(D);
     return struct {
-        /// The exported name of the GPU entry.
-        pub const name = D.name ++ "_" ++ @tagName(mode);
         /// Device values are answers.
         pub const Scalar = f64;
         /// The card, by value: one row per batch.
@@ -107,29 +91,7 @@ pub fn Evaluate(comptime D: type, comptime mode: Mode) type {
             return out;
         }
 
-        /// The GPU entry: one thread per element, at width 1.
-        pub const entry = entries.of(D, mode);
     };
-}
-
-/// The body of a GPU entry of `Evaluate(D, mode)`: evaluates the element
-/// this GPU thread owns, when it is below `count`. A hand-written entry is
-/// its flattened parameter list and one call of this.
-pub inline fn runElement(
-    comptime D: type,
-    comptime mode: Mode,
-    inputs: [Evaluate(D, mode).input_count]exec.device.Global(f64),
-    outputs: [Evaluate(D, mode).output_count]exec.device.Global(f64),
-    count: u64,
-    params: D.Model,
-) void {
-    const K = Evaluate(D, mode);
-    const element = exec.device.globalIndex();
-    if (element >= count) return;
-    var in: [K.input_count]f64 = undefined;
-    inline for (&in, inputs) |*value, column| value.* = column[element];
-    const out = K.body(core.lanes.Lanes(f64, 1), in, params);
-    inline for (out, outputs) |value, column| column[element] = value;
 }
 
 comptime {

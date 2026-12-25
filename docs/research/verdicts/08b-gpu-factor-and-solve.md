@@ -2,7 +2,9 @@
 
 Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin factors in 6 us and mesh factors in 1.3 to 1.4 ms on one core (PLAN step 4, prototypes), and a barrier of 0.9 us. No card kernel here has run against that host. "Argued here" marks arithmetic on the cited rows.
 
-### cg-couple The window solved at once: Krylov over all steps, small blocks as preconditioner: TAKEN (planned for cards; loop written, never run on one)
+### cg-couple The window solved at once: Krylov over all steps, small blocks as preconditioner: TAKEN (in the core)
+
+**2026-12-24, in the core (docs/DECISIONS.md TW12), and on an H100.** `evaluate=cuda` runs it: every step of the CPU's window on four circuits, at most 5e-6 V apart. Against four cores of this desk an RTX 3070 takes 0.80 and 0.77 of the time on the layouts, 1.33 to 1.45 and 1.15 to 1.23 on `logic_10k` and `sram_10k`; an H100 0.40 and 0.34, 0.83 to 0.93 and 0.74 to 0.79 (against its own slower host 0.11 to 0.49). On the H100 363 of 416 ms do not grow with the width: launches, not work, so a larger circuit should cost little more. [Record](../../../research/campaign/card/core/README.md).
 
 **Campaign, 2026-12-22 (batch `card`): new.** The exact Newton system of a window of steps is solved by GMRES over all steps together. The preconditioner is the matrix inside small blocks (nodes joined by channels and resistors, cut at the supply, whose meshes are blocks of their own), each coupled in time and nothing between them. So one application has no levels in space, and its chain of steps is short work for one thread of a card.
 
@@ -26,6 +28,39 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 - **Lesson.** The coupling in time was called the floor of a card's window. It is not: levels in space are, and small blocks have none.
 - **Reopen or kill.** Run 2: over 100 us an application on an H100. Run 3: the loop over 80 ms, or not the testbed's steps.
 - **Evidence.** [tables](../../../research/campaign/card/couple-2.txt), [layouts](../../../research/campaign/card/layouts.txt), `research/testbed/ideas/cg-couple.cpp`.
+
+**2026-12-23, run on an RTX 3070.** The whole loop runs, with every step of the CPU's window and the same bytes on the host and on the card: `digital_pll_use` in 792 ms, 0.783 of our four cores, `logic_10k` in 205 ms, 1.21 of them, at a width of 6. The preconditioner is one thinned held inverse and each row's own diagonal (card-own), no longer small blocks. [Report](../../../research/campaign/card/core/README.md). Its price on an H100 is still a price.
+
+### card-upper The upper half of an index once a piece: TAKEN
+
+**2026-12-24, both paths.** On the CPU: not asked. On a card: taken.
+
+- **What it is.** The held inverse's entries are read in pieces of a row. Its columns ascend, so the upper 16 bits of their numbers are nearly always one value a piece: the piece carries them, an entry carries the lower 16.
+- **Reasoning.** The index bound the size of a circuit, not the memory: `layout_100k` needs some 3.8 GB. Four bytes an index would cost a third more reading at every size. This costs a cut more in rows that lie over a multiple of 65,536.
+- **Measured.** The same bytes on four circuits under 65,536 unknowns; both products of 70,000 rows to the bit; 62 steps of the host's window on 152,974 unknowns, at most 2.7e-6 V apart. No time on a card yet.
+- **What would improve or reopen it.** A time over 1.01 on the circuits under 65,536.
+- **Evidence.** [card report, section 9](../../../research/campaign/card/core/README.md).
+
+### card-renew A card's held inverses made again: TAKEN
+
+**2026-12-24, both paths.** On the CPU: the held solver does it from the start. On a card: in the core (TW12).
+
+- **What it is.** The inverses are made again of the matrix at the last published point, when a solve takes over 25 applications and more than the mean since they were made, their making counted as 200.
+- **What was not the cause.** Each transistor's own conductance in place of its card's mean: 5,178 applications for 5,042.
+- **Measured** on an extracted memory of 162,890 transistors that switches: 757 to 119 rounds, solves 253 to 12 s over 3.5 ns; a write and a read whole in 57 to 59 s for four cores' 136, the right word at the end of both; the 300 ps deck 11.3 s for 7.9.
+- **What would improve or reopen it.** The host's making of 10 inverses is some 9 s of the 57: card-sweeps.
+- **Evidence.** [card report, section 10](../../../research/campaign/card/core/README.md).
+
+### card-sweeps The held factor improved on the card: OPEN
+
+**2026-12-25.** Counted on the host, no kernel written.
+
+- **What it is.** Every entry of the thinned factor is computed at once from the others' last values, a few sweeps from the factor before, which is close (Chow and Patel, fine-grained parallel incomplete factors, 2015). Each column of the inverse, at most 105 long on the largest layout, is then a small solve by itself.
+- **Reasoning.** A factor up the tree is a chain of levels. The sweeps have none, and the last inverse is a near start. A solve for each row (FSAI) does not fit: 10,000 rows of over 128 entries hold 6.0 of 7.3 million.
+- **Counted** on `layout_rw` after it switches, over three prices of a making: two sweeps take 1.025 times the applications of the host's making, one 1.073; three and five 1.18 and 1.20, and so does the exact factor on the kept pattern. The matrix must be scaled to a unit diagonal, else they diverge.
+- **What it would save.** The renewed inverses, 6 of 11; five are wanted before there is a factor to improve.
+- **Kill line.** More than 5 sweeps for a factor within 10% of the applications, counted on the host before any kernel.
+- **Evidence.** [card report, section 10](../../../research/campaign/card/core/README.md).
 
 ### CORE-LEVEL A card refactor scheduled by level or by column: DISCARDED (for blocks under GMRES)
 
@@ -378,3 +413,35 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 **Next.** Not as a dependency. One run on `tran_post_2k`'s matrix would say how far CORE-LEVEL is from NVIDIA's own.
 
 **Evidence.** [r4 hardware2: 1.1 Lanes a batched sparse factorisation carries](../sources/r4/hardware2/REPORT.md#11-lanes-a-batched-sparse-factorisation-carries), [espice 10: 3.2 Supernodal and multifrontal on GPUs](../sources/espice/10-device-lu-chain.md#32-supernodal-and-multifrontal-on-gpus)
+
+### card-own Each row's own diagonal behind the held inverse: TAKEN for cards
+Correcting a few rows exactly behind the held solve needs those rows chosen, and clustered, in every round. Correcting every row by its own diagonal needs no choice and takes fewer applications on both layouts counted. It costs one product with `G + w C` a stage. On logic alone blocks of two unknowns count better (277 applications for 334); a second preconditioner was not worth its code there.
+
+### card-lattice Held inverses on a lattice of step lengths: TAKEN for cards
+The first window's steps double, so "a new inverse when none is within a half" made one a step: seven or eight, all wanted before the first round. A step twice as long as its inverse's costs few applications, because where the capacitors rule the held matrix is off by a factor alone. The lattice starts at the longest step, which most steps of a layout have exactly. Ratios of 3 and 6 were tried: 3 makes a fifth inverse, 6 takes 361 applications for 353 on `logic_10k`. Tuned on three circuits; ten others gave every step with it.
+
+### card-ahead Applications launched before the last one was looked at: DISCARDED
+
+**2026-12-24, on an H100:** 0.996 and 0.998 of the time on the two layouts, against a line of 0.97. Out of the program too.
+Nothing is gained on a card where a wait costs some 6 us and an application 100: what the waits give the wasted applications take. The bytes do not change, since what was launched too much is not read.
+
+### card-group Smaller groups for the transistor's launch: DISCARDED below 128 threads
+From 256 to 128 threads a tenth is won; below that nothing changes, so the processor is full and its two double-precision units a clock are the limit. What helped was elsewhere: all cards of a kernel in one launch, 2.7 to 1.0 ms a round, where eleven launches had each filled under half of the processors.
+
+### card-step One step at a time on a card: DISCARDED
+- **What it is.** The CPU's own method moved over: each Newton iteration of each step solved alone behind the held inverse.
+- **What closed it (2026-12-23).** 3,268 rounds and 15,429 applications on `digital_pll_use` against 326 and 2,212 in a window of 12 (counted); `loop.cu` on `logic_10k` 285 ms against 153 (measured, RTX 3070).
+- **Reasoning.** A card pays by the wait and by the launch, and both come once a round and once an application. Twelve steps at once make seven times fewer of either for a tenth more evaluations.
+- **What would reopen it.** A card that needs no wait to read a verdict.
+
+### card-patch Exact patches on the rows the held matrix misses: DISCARDED for card-own
+- **What it is.** After the held solve, a few rows chosen each round are solved exactly in small clusters.
+- **What closed it (2026-12-23).** 2,605 applications for 2,338 with every row's own diagonal on `digital_pll_use`, 3,080 for 2,629 on `caravel_clocking_use` (counted); the layout's solve 375 ms for 335 (measured, RTX 3070).
+- **Reasoning.** Nine of ten clusters were a single row. For those the patch is the diagonal, with a choice, an inverse and a clustering a round on top.
+- **What would reopen it.** Rows that leave the held matrix together, in clusters a diagonal cannot stand for.
+
+### card-poly A kept polynomial in place of GMRES on a card: DISCARDED for now
+- **What it is.** The polynomial of an earlier round's directions is applied without dot products and without a wait.
+- **What closed it (2026-12-23).** Saves at most 30% of the solve: dots, updates and waits (argued from the parts of an application, RTX 3070); one product with it in f32 takes 0.72 of f64's time (measured there).
+- **Reasoning.** It is a second way to solve with its own test for when it no longer fits. The first way had to stand before it.
+- **What would reopen it.** The paid run, if waits and dots are over a third of an application on an H100; it uses the same kernels.

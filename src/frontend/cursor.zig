@@ -17,6 +17,7 @@
 //!     - `pub fn string(cursor: *Cursor) []const u8`
 //!     - `pub fn item(cursor: *Cursor) ?Item`
 //!     - `pub fn skipValue(cursor: *Cursor) void`
+//!     - `pub fn skipUnbroken(cursor: *Cursor) void`
 //!     - `pub fn insideName(cursor: *Cursor) ?[]const u8`
 //!     - `pub fn skipEnclosed(cursor: *Cursor, open: u8, close: u8) void`
 //!     - `pub fn plainNumber(cursor: Cursor) ?f64`
@@ -149,6 +150,27 @@ pub const Cursor = struct {
                     cursor.at = start;
                     return;
                 }
+            },
+        };
+    }
+
+    /// Moves past one value where ngspice ends it on a card of several and on a call: at the first blank or comma that
+    /// no bracket or quote encloses. There it drops what follows; here it is named.
+    pub fn skipUnbroken(cursor: *Cursor) void {
+        while (cursor.at < cursor.end and !cursor.opensComment(cursor.at)) switch (cursor.text[cursor.at]) {
+            '{' => cursor.skipEnclosed('{', '}'),
+            '(' => cursor.skipEnclosed('(', ')'),
+            '\'', '"' => |quote| {
+                cursor.at += 1;
+                while (cursor.peek() != 0) {
+                    cursor.at += 1;
+                    if (cursor.text[cursor.at - 1] == quote) break;
+                }
+            },
+            ',' => return,
+            else => |byte| {
+                if (byte <= ' ') return;
+                cursor.at += 1;
             },
         };
     }

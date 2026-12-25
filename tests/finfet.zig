@@ -22,11 +22,12 @@ const run = @import("run");
 
 const cards = @embedFile("fixtures/frontend/asap7_rvt.pm");
 const Pair = [2]f64;
-const Polarity = struct { drain: []const f64, warm: []const f64, signal: []const Pair, gate: []const Pair };
+const Polarity = struct { drain: []const f64, warm: []const f64, signal: []const Pair, gate: []const Pair, reversed: []const [4]f64, by_gate: []const [8]f64, by_drain: []const [8]f64 };
 const fixture: struct {
     version: []const u8,
     hertz: f64,
     biases: []const [3]f64,
+    reversed: []const [3]f64,
     n: Polarity,
     p: Polarity,
     noise: []const struct { hertz: f64, volts: f64 },
@@ -180,6 +181,38 @@ test "a sweep that switches self-heating on decides the nodes anew at each point
     };
 }
 
+test "a kernel serves every transistor of the published cards, from -40 to 125 degrees and from 20 to 100 nm" {
+    // Oracle: `build/shapes.zig`: which shape was made for which card. A resistance at the ends, or heat, has no shape.
+    if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const gpa = testing.allocator;
+    const Case = struct { []const u8, []const u8, []const u8 };
+    for ([_]Case{
+        .{ "nmos_rvt l=20n nfin=3", ".temp 27", "bsimcmg_asap7_n" },
+        .{ "nmos_rvt l=100n nfin=20", ".temp 125", "bsimcmg_asap7_n" },
+        .{ "nmos_rvt l=20n nfin=3", ".temp 25", "bsimcmg_asap7_n_nominal" },
+        .{ "nmos_rvt l=24n nfin=1", ".temp -40", "bsimcmg_asap7_n_cold" },
+        .{ "pmos_rvt l=20n nfin=3", ".temp -40", "bsimcmg_asap7_p" },
+        .{ "pmos_rvt l=20n nfin=3", ".temp 25", "bsimcmg_asap7_p" },
+        .{ "pmos_rvt l=100n nfin=3", ".temp 125", "bsimcmg_asap7_p_long" },
+        .{ "warm l=20n nfin=3", ".temp 27", "bsimcmg" },
+    }) |case| {
+        errdefer std.debug.print("{s} {s}\n", .{ case[0], case[1] });
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var notes: frontend.Notes = .init(gpa);
+        defer notes.deinit();
+        const warm = try std.mem.replaceOwned(u8, arena.allocator(), try heated(arena.allocator(), true), "nmos_rvt", "warm");
+        const text = try std.fmt.allocPrint(arena.allocator(), "one\n{s}{s}\nvd d 0 0.7\nm1 d d 0 0 {s}\n.op\n.end\n", .{ if (std.mem.startsWith(u8, case[0], "warm")) warm else cards, case[1], case[0] });
+        var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text);
+        defer deck.deinit();
+        var job = try deck.build(gpa, &pool, &notes, &machine, .{});
+        defer job.deinit();
+        try testing.expectEqualStrings(case[2], @tagName(device.kindOf(job.built.circuit.batches[0])));
+    }
+}
+
 test "a node at the temperature of a cold card is refused, and ground takes its place where the caller has no say" {
     // Oracle: the source: `Temp(t) <+ 0` without self-heating, so a node there would be shorted to ground, and one that
     // nothing else holds would have no equation.
@@ -210,6 +243,39 @@ test "their small signals are ngspice's, at the drain and at the gate" {
             for (phasor, found) |wanted, part| try testing.expectApproxEqAbs(wanted, part, 1e-9 * scale);
         };
     }
+}
+
+test "with the drain below the source every terminal has ngspice's current, at rest and by the gate and the drain" {
+    // Oracle: the fixture. What flows at 1 GHz is each terminal's conductance and its capacitance, in both columns.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    for ([2]f64{ 1, -1 }, [2]Polarity{ fixture.n, fixture.p }) |sign, polarity| for ([3][]const u8{ "", "g", "d" }, 0..) |driven, which| {
+        var text: std.ArrayList(u8) = .empty;
+        try text.print(memory, "reversed\n{s}{s}", .{ rest, cards });
+        for (fixture.reversed, 0..) |bias, k| {
+            for ("dgsb", [4]f64{ bias[0], bias[1], 0, bias[2] }) |name, volts| try text.print(memory, "v{c}{d} {c}{d} 0 {d} ac {d}\n", .{ name, k, name, k, sign * volts, @intFromBool(driven.len > 0 and driven[0] == name) });
+            try text.print(memory, "m{d} d{d} g{d} s{d} b{d} {s} l=20n nfin=3\n", .{ k, k, k, k, k, if (sign > 0) "nmos_rvt" else "pmos_rvt" });
+        }
+        try text.print(memory, "{s}\n.end\n", .{if (which == 0) ".op" else ".ac lin 1 1g 1g"});
+        const result = try only(memory, text.items);
+        for (0..fixture.reversed.len) |k| {
+            errdefer std.debug.print("{d} V, driven at '{s}', bias {d}\n", .{ sign, driven, k });
+            const wanted: []const f64 = switch (which) {
+                0 => &polarity.reversed[k],
+                1 => &polarity.by_gate[k],
+                else => &polarity.by_drain[k],
+            };
+            var largest: f64 = 0;
+            for (wanted) |value| largest = @max(largest, @abs(value));
+            for ("dgsb", 0..) |name, terminal| {
+                const found = try at(result, 0, try std.fmt.allocPrint(memory, "i(v{c}{d})", .{ name, k }));
+                if (which == 0) try testing.expectApproxEqAbs(wanted[terminal], found[0], 1e-9 * largest + 1e-18) else {
+                    for (wanted[2 * terminal ..][0..2], found) |part, have| try testing.expectApproxEqAbs(part, have, 1e-9 * largest);
+                }
+            }
+        }
+    };
 }
 
 test "an amplifier's noise is ngspice's from the flicker's end to the channel's" {
