@@ -374,6 +374,28 @@ The CPU has had this rule from the start (`held/root.zig`: a factor of its own m
 3. a test holds a circuit that needs it to the host window's steps in at most 5/4 of its rounds, seen red without it;
 4. it costs at most 50 lines of `src/`.
 
+**On a quiet machine, 24 December, 21:05** (`timed.sh all`; four workers on one L3). It corrects the tie above: the CPU's times there were beside other work.
+
+| | Card, a process's first run and its next | Four cores | One core |
+|---|---|---|---|
+| `layout_100k`, 78 steps, ALONE | 11.6 s; 11.3, 11.3, 11.4 | **7.97, 7.88, 7.89 s** | **15.97 s** |
+| `layout_rw`, 1,015 steps, DISTURBED (89% of a core) | 79.1 s, the renewal as a trial | 143.0 s | not run |
+
+So the card loses the short deck by 1.43 and wins the long one by 0.55. ngspice's 1,015 s on one thread are 64 of ours on one core and 129 on four. Peak memory of the host: 1.5 GB and 5.5 GB on the CPU's way, 2.5 and 5.7 with the card.
+
+**The split index's clause 1**, after over before, medians of 5 turns: 1.007 `digital_pll_use`, 1.010 `caravel_clocking_use`, 1.004 `logic_10k`, 0.998 `sram_10k` (DISTURBED, but in turns). It holds.
+
+**What an inverse costs the host, by its workers** (`layout_100k`, five of them, two turns, ms each; DISTURBED, the turns within 10%):
+
+| Workers | Factor | Invert | Cut and send | In all |
+|---|---|---|---|---|
+| 1 | 531 | 1,563 | 74 | 2,170 |
+| 4 | 340 to 385 | 470 to 505 | 76 | 890 to 965 |
+| 8 | 340 to 356 | 287 to 292 | 76 | 700 to 725 |
+| 16 | 335 to 356 | 193 | 75 to 81 | 604 to 630 |
+
+Inverting falls with every core. The factor stops at four: 85% of it is the tree's own elimination, 8% the filling of the matrix, 7% a layout for the CPU's sweeps that a card never reads. The H100's host of the morning made `digital_pll_use`'s four in 48 to 67 ms for 42 here.
+
 ## 11. Lines for `docs/research/16-log.md`
 
 They move there when the page is on `main` (the rule at the end of SHARED.md: every trial, taken or not).
@@ -381,12 +403,13 @@ They move there when the page is on `main` (the rule at the end of SHARED.md: ev
 | Date | What | Number | Where |
 |---|---|---|---|
 | 24 Dec | The index of a held inverse past 65,536 unknowns, its upper half once a piece | 6 bytes an entry, the same bytes under that size, 12 lines | section 9 |
-| 24 Dec | `layout_100k` whole on an RTX 3070 | 11.9 to 12.6 s for four cores' 12.3 to 12.8: a tie; 5.3 s of it the host making five inverses, 1.9 the plan and symbolic step, 0.45 tables | section 10 |
+| 24 Dec | `layout_100k` whole on an RTX 3070 | 11.3 s for four cores' 7.9 and one core's 16.0, ALONE; 4.8 s of it the host making five inverses, 1.9 the plan and symbolic step, 0.45 tables | section 10 |
 | 24 Dec | ngspice 47 with KLU on `layout_100k` | 1,015 s, 858 in the factor, 1.6 GB, one thread beside other work | section 10 |
 | 24 Dec | A thinner factor for the held inverses: cut 1e-4, 1e-3 | 0.75 and 0.3 s an inverse for 1.05; applications 1.11 and 1.46 times on `layout_100k`, 1.07 and 1.62 on `digital_pll_use`: out | section 10 |
 | 24 Dec | Fewer lengths of step: 16 apart, one for all, one only after 24 or 100 uses | 1.9, 2.7, 1.3 and more times the applications: out | section 10 |
 | 24 Dec | The memory at a clock of 1.25, 3, 8 (1 ns low) and 10 ns | nothing read, half a word, 0xffffffff, the upper half of the word; at 12 ns, 5 of them low, 0xa5a5a5a5 whole | section 10, `ram128.py` |
-| 24 Dec | A card's held inverses made again | 757 to 119 rounds on 3.5 ns of a switching memory | section 10 |
+| 24 Dec | A card's held inverses made again, each transistor by its own conductance at that time and not its card's mean | 757 to 119 rounds and solves 253 to 12 s on 3.5 ns of a switching memory; with the means then, 1.15 times the applications | section 10 |
+| 24 Dec | An inverse on 1, 4, 8 and 16 cores of the host | 2.17, 0.93, 0.71, 0.62 s: inverting scales, the factor stops at four | section 10 |
 | 24 Dec | Each transistor's own conductance from the start on, in place of its card's mean | 1.19 and 1.25 times the applications on the two layouts: only after a renewal | section 10 |
 | 24 Dec | A held inverse row by row (FSAI) | out by a count: 10,000 rows of over 128 entries hold 6.0 of 7.3 million | section 10 |
 
