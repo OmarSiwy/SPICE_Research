@@ -1043,11 +1043,12 @@ module b3soidd(d, g, s, e);
         end
         I(g, di) <+ m * gminx * V(g, di);
         I(b, si) <+ m * gminx * 1.0e-6 * V(b, si);
-        I(g)  <+ m * type * ddt(qgate);
-        I(di) <+ m * type * ddt(qdrn);
-        I(si) <+ m * type * ddt(qsrc);
-        I(e)  <+ m * type * ddt(qsub);
-        I(b)  <+ m * type * ddt(qbody);
+        // The five sum to zero (qsrc above), so the source's is what the others leave; each from its node to ground is the same and has
+        // no kernel, whose potentials are taken against the source.
+        I(g, si)  <+ m * type * ddt(qgate);
+        I(di, si) <+ m * type * ddt(qdrn);
+        I(e, si)  <+ m * type * ddt(qsub);
+        I(b, si)  <+ m * type * ddt(qbody);
 
         if (gdrain > 0.0) I(d, di) <+ gdrain * V(d, di);
         else V(d, di) <+ 0.0;
