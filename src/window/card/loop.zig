@@ -217,7 +217,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             var context = window.context;
             context.pool = loop.team;
             lane.assemble(context, &window.charges, &turn);
-            loop.inverses.count, loop.inverses.used = .{ 0, @splat(.{ 0, 0 }) };
+            loop.inverses.count, loop.inverses.used = .{ 0, @splat(@splat(0)) };
             loop.in_use = 0;
             loop.solves, loop.spent = .{ 0, price };
         }
@@ -395,10 +395,10 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             for (0..2) |stage| {
                 const at: u32 = @intCast(stage);
                 try loop.launch(kernels.Right, stage_groups, .{ .view = view.*, .index = j, .stage = at });
-                for (0..2) |up| for (0..loop.inverses.count) |index| {
+                for ([_]u32{ 0, 2, 1 }) |product| for (0..loop.inverses.count) |index| {
                     if (loop.in_use >> @intCast(index) & 1 == 0) continue;
-                    const first = loop.inverses.groups[index][up];
-                    try loop.launch(kernels.Held, loop.inverses.groups[index + 1][up] - first, .{ .view = view.*, .index = @intCast(up), .stage = at, .held = @intCast(index), .first = first });
+                    const first, const end = loop.inverses.groups[index][product];
+                    if (end > first) try loop.launch(kernels.Held, end - first, .{ .view = view.*, .index = product, .stage = at, .held = @intCast(index), .first = first });
                 };
                 try loop.launch(kernels.Correct, stage_groups, .{ .view = view.*, .index = j, .stage = at });
             }

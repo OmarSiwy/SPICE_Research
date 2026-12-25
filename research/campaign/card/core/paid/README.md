@@ -1,67 +1,93 @@
-# The paid run of the card's window: does it go into the core?
+# The paid run of a large extracted layout
 
-`card-window` (`../loop.zig`) holds its line on the RTX 3070. Whether its lines are worth having is a question of a datacenter card, and the estimate for one is wide: 0.21 to 0.44 s for `digital_pll_use` when the line was written, 0.26 to 0.47 since latency was measured (`../README.md` on `card-core`, section 6). One H100, one host, one log. **Nothing here starts by itself: the lead starts it with the owner present.**
+`layout_100k` (162,890 transistors, 153,020 nodes) on one H100: 300 ps of it, and `layout_rw`, the same memory writing a word and reading it back (`../ram128.py`, 1,015 steps). **It ran once, on 25 December 2026, 10:12 to 10:27, with the owner's yes; what came is the first section. A further run needs the owner's word again.** What it needs is all in this folder; what ran is 035b2503, branch `run/layout`, kept by the tag `archive-branches-2026-12-25`. `run.py` clones a branch by its name, `BRANCH`: a later run puts one on GitHub for its hour and takes it away after. `run.py`, `run.sh` and `judge.py` replace those of the first run, which are in the history at 957ad5bb; its report is `window.md`.
 
-## The line, written before the script and before any run
+## What came
 
-The CPU's side is the newest driver of `main` on the same host, at the best of 4, 8 and 16 workers. Its time on four cores is printed beside it, without a verdict, and so is the card against the CPU's least time: where the CPU's runs lie over 15% apart the host was shared, its median flatters the card, and that second number is the one to read. A time is the median of a process's runs after the first: the operating point and the transient, the driver's start outside and reported.
+`results/H100-layout.txt`: an H100 80GB HBM3 and 16 cores of its host, all five parts to their end in 145 s of card.
 
-**First, the answers.** Every step of the CPU's window of the same width on all four circuits; on the two layouts and `logic_10k` no node over 1e-5 V from it; the same bytes on a second run. If one fails, the run says nothing for the core, whatever its times.
-
-| | `digital_pll_use` and `caravel_clocking_use`, each | `logic_10k` and `sram_10k`, each |
+| | Asked or predicted | Came |
 |---|---|---|
-| **It goes in** | at most **0.40** of the CPU's time | at most 1.00 of it |
-| **It does not** | over **0.67** | not asked |
-| Between | the owner decides, with both numbers | the planner would keep such a circuit on the CPU: reported, no verdict |
+| Answers | the RTX 3070's rows to the bit, Do0 at 0xa5a5a5a5 | every row the same; 0xa5a5a5a5, 0 bits off |
+| `layout_rw`, a process's second run | **34 s** at most; over 68 no way to run it | **20.58 s**, 21.83 the first: **the line is met** |
+| In all, `layout_rw` with the probe | 17 to 41 s | 20.98 |
+| - the card | 4.6 to 9.5 | **11.43: missed.** The price of work was wrong (`../README.md`, section 11) |
+| - 14 inverses on the host | 10.2 to 25.4 | **7.64: missed.** 0.55 s each where the desk takes 0.60 |
+| - the host's rest | 2.3 to 5.9 | 1.92: missed too |
+| In all, `layout_100k` | 7.5 to 19 | 7.06, just under: missed; without the probe 7.00 and 6.71 |
+| The first run's four circuits, over that run | none | 1.02, 1.00, 1.08, 0.84 |
 
-Why these: 0.40 is 2.5 times faster, the middle of the estimate against four cores. At over 0.67 a card that costs some ninety times a core buys less than half the time saved, and the RTX 3070 on the desk already gives 0.79.
+54% of the long run is the card and 36% the inverses, not a quarter and three quarters: the two misses went opposite ways and the sum came out right.
 
-## What it will probably read (estimate, 23 December 2026, before the run)
+**Against what?** `layout_rw` takes four cores of the desk 136 s and its RTX 3070 56.2: 6.6 and 2.7 times. That is a rented host and card against a desk. **The H100's own host was not timed on `layout_rw`.** On `layout_100k` it takes 5.58 s on 4 cores, 3.80 on 8, 4.02 on 16 and 15.7 on one, and beats its card's 6.71. By that deck's ratio to the desk (7.9 s) it would take `layout_rw` some 96 s on 4 cores and 65 on 8: *an estimate, not measured.* So the card is worth some 3 times its own host there, not 6.6.
 
-**How fast are such hosts on our program?** Commit 4e65e1b6 was timed on GitHub's servers (`research/vs-ngspice/logs/fastest-4e65e1b6`). The same commit, built and run here with the same pins, decks and steps, ALONE: whole run, the server's time over this Ryzen's (a 3950X, Zen 2).
+By the clock and Modal's prices the run cost some $0.42, or $0.53 where the region costs a quarter more; the bill is the owner's to read.
 
-| Server | One core | Two cores | Circuits |
-|---|---|---|---|
-| Xeon 6975P-C, 6973P-C | 0.68 to 0.71 | 0.82 to 0.88 | both layouts in use, `logic_10k` |
-| EPYC 9V74 | 0.76 | 0.77 to 0.80 | `digital_pll`, `logic_10k` |
-| Xeon 8573C | 0.87 | 1.00 to 1.02 | `digital_pll`, `caravel_clocking` |
-| EPYC 7763 | 1.00 to 1.06 | 1.05 to 1.08 | all four layouts |
-| Xeon 8370C | 1.46 | 1.37 | `logic_10k` |
+## The line, written before any run
 
-So a server is faster on one core, but little of that is left on several. What stands beside Modal's H100 is not known: the container hides the name, shows AVX-512 and 2.0 to 3.1 GHz, and its speed differed by up to 1.7 between containers (`docs/research/sources/r4/gpu2/REPORT.md`).
+1. **Answers.** The rows of either deck are those of the RTX 3070, to the bit (`rows.txt`; the first run's were), and Do0 ends at 0xa5a5a5a5 with every bit at its level. If one fails, the times say nothing.
+2. **What the owner may be told:** `layout_rw` on the H100, a process's second run, over 136 s, what four cores of the desk's Ryzen 9 3950X take alone on the machine. And beside it, always, the time of the H100's own host.
+3. **It was worth a card** if `layout_rw` takes at most 34 s, a quarter of the desk's four cores. Over 68 s, half of them, this card is no way to run such a circuit as the program stands. Between, the parts below say which side to work on.
 
-**The processor's side.** `main` 719563d0 here, ALONE: 2.34 s on one core and 1.00 on four for `digital_pll_use`, 3.10 and 1.28 for `caravel_clocking_use`. A fast host takes 0.69 of that, and at its best count gains from cores as much as this one or a good deal less (1.67 times in all, for 2.35); a slow one takes 1.05 to 1.4 of the four-core time.
-**The card's side.** Section 6 of `../README.md` on `card-core`: 0.18 to 0.33 s of card for `digital_pll_use`, 1.28 times that for the other, by the RTX 3070's busy time; the host's own part scaled with the host.
+`layout_100k` has no line: 78 steps do not earn five inverses, on any card.
 
-| | The CPU | The card path | Ratio |
-|---|---|---|---|
-| `digital_pll_use`, fast host | 0.69 to 0.97 s | 0.24 to 0.43 s | 0.24 to 0.63 |
-| `digital_pll_use`, slow host | 1.05 to 1.40 | 0.28 to 0.50 | 0.20 to 0.48 |
-| `caravel_clocking_use`, fast host | 0.88 to 1.28 | 0.30 to 0.55 | 0.24 to 0.63 |
-| `caravel_clocking_use`, slow host | 1.34 to 1.79 | 0.36 to 0.64 | 0.20 to 0.48 |
+## The prediction (25 December 2026, before the run)
 
-**The ranges cross 0.40 and end just under 0.67, with their middles at 0.32 to 0.40.** A flat no is unlikely, a yes about as likely as "between". So the run decides something.
-Guessed, not measured: that what `main` gained since 4e65e1b6 carries over to those hosts, how much 4 to 16 cores give there, and the card's range itself.
+From this card, each kernel waited for at this size (`../README.md`, section 10), and the first run's H100: 0.56 to 1.31 ns a transistor, 8 to 16 us of a launch that no width shortens. Work shrinks by 7.5, the two memories' ratio, at best and by 3.5 at worst; an application's fixed part is 62 to 119 us, as before. The host is 1.2 to 3 times slower than the desk: 1.2 is what its small inverses showed, 1.8 to 3 its whole runs on the CPU.
+The method holds here: for the dry run's 525 rounds and 5,505 applications it gives 45.9 s of this card, and the run waited 45.98 s for it.
 
-## What only this run can say
+| Seconds | `layout_rw`, best | worst | `layout_100k`, best | worst |
+|---|---|---|---|---|
+| Card: the transistors | 0.5 | 0.8 | 0.04 | 0.06 |
+| Card: the rest of 525 and 40 rounds | 0.7 | 1.4 | 0.05 | 0.1 |
+| Card: 5,505 and 679 applications | 3.5 | 7.3 | 0.6 | 1.3 |
+| **The card** | **4.6** | **9.5** | **0.7** | **1.5** |
+| Host: 14 and 7 inverses on 16 cores, 0.6 s each on the desk | 10.2 | 25.4 | 5.1 | 12.7 |
+| Host: the plan, the symbolic step, tables, points, decisions; 2.0 and 1.5 s on the desk | 2.3 | 5.9 | 1.8 | 4.4 |
+| **In all** | **17** | **41** | **7.5** | **19** |
+| Desk, alone: four cores; RTX 3070 | 136 and 148; 56.3 | | 7.9; 11.4 | |
 
-| Question | Read from | What it changes |
+- **`layout_rw`: 3.3 to 8 times the desk's four cores**, by the better of their two quiet times, 136 s. The line of 34 s is likely to hold, and not sure to.
+- **`layout_100k`: a tie at best.**
+- **Launches are nothing here:** some 72,000 of 1 to 2 us, 0.1 s. The circuit costs hardly more of them than the PLL, as the lead guessed. What grew in their place is the host: some three quarters of the run, for 18% on the desk.
+
+**What would prove it wrong.** The card's part of `layout_rw` over 9.5 s or under 4.6 (the probe's `launch_sync`; `judge.py` prints the split): the price of work is wrong. An inverse over 1.9 s (`factor`): the host is worse than any seen. Rounds or applications other than here: the answers are not the same, and line 1 has failed already.
+
+## The parts, by what they decide
+
+If it is cut off early, what it cost has bought the most it could: the long deck's whole time, its word and its rows first, then how that time falls to card and host, then the short deck.
+
+| Part | Seconds at most | What |
 |---|---|---|
-| What do a launch in a graph and a wait cost? | `graph` | over 2 us a launch: merge kernels before anything else |
-| How much of the time does not shrink? | time by kernel at widths 6, 12 and 16: the part that does not grow with the width | over half: shorter pieces and fewer phases, not fewer bytes |
-| ns a transistor | the same | priced 0.8; over 1.6 the price of evaluation is wrong |
-| Does launching ahead of the look pay? | `ahead=1` in turns | under 0.97 of the time on both layouts: it goes in, else it goes |
+| `long` | 200 | `layout_rw` twice in one process, its word |
+| `regions` | 120 | both decks once with the probe, the long one first: what the card takes and what the host |
+| `short` | 100 | `layout_100k` twice, 4 host cores and 16 |
+| `cpu` | 120 | the host's own time on `layout_100k`, 4, 16, 8 and 1 cores |
+| `control` | 60 | the first run's four circuits by today's program |
 
-Pieces of 32 and 16 entries of a held row were tried on the RTX 3070 (1.002 and 1.024 of the time on one layout, 1.011 and 1.023 on the other), so they are not in the run: a paid run only verifies.
+Expected some 5 minutes in all; cut off at 9.
 
-## Cost
+## Cost, all of it
 
-One H100 with 16 cores and 32 GiB: $0.00147 a second by the higher of Modal's two price pages (modal.com/pricing, 23 December 2026). Expected some 3 minutes, $0.27; cut off at 7, $0.62. The image: 16 cores for up to 15 minutes without a card, $0.25. A quarter more where Modal charges for the region, as the first run's script reckoned: **at most about $1.10 in all, some $0.55 expected.**
+By modal.com/pricing, 23 December 2026, the higher of its two pages.
+
+| | Expected | At most |
+|---|---|---|
+| The image: Modal's host, 16 cores and 32 GiB, no card, $0.00028 a second. The desk's 16 cores took 11.5 minutes from empty caches; 17 expected there, cut off at 20 | $0.29 | $0.34 |
+| The card: one H100 with 16 cores and 32 GiB, $0.00147 a second; 5 minutes expected, cut off at 9 | $0.44 | $0.79 |
+| A quarter more, where the region costs | $0.18 | $0.28 |
+| **Sum** | **$0.91** | **$1.41** |
+
+An image that is cut off costs its share and starts no card. The first run was estimated at $0.55 and cost $0.50.
 
 ## The dry run
 
-`python3 run.py --dry out dry.txt` on the desk's RTX 3070 and Ryzen 9 3950X, from a clean clone of 53456f22, whose image took 8 to 15 minutes to build from empty caches: `dry-3070.txt`. All eight parts went through in under three minutes. Its times are void, for the machine was busy (DISTURBED). An earlier one that ran ALONE, with the same program but for a merge of `main`, read 0.818 on `digital_pll_use`, 0.617 on `caravel_clocking_use`, 1.337 on `logic_10k` and 1.204 on `sram_10k` against four cores: this card would not pass, which is why another is asked. The first run of a process took up to 1.9 s: a new machine compiles the transistor once.
+From a clean clone of 34bcad55, on the desk's RTX 3070 and 16 cores of its Ryzen 9 3950X, 25 December 2026, 05:48 to 06:10: `dry-layout.txt`. The image took 12.3 minutes from empty caches beside other jobs. **All five parts ran to their end with nothing beside them**, in two calls of `timed.sh all`: `long`, `regions` and `short` DISTURBED (128% of a core), `cpu` and `control` ALONE. Together 290 s of the 510 there are. The word was read back; every row is that of `rows.txt`, which another build gave.
 
-## The run, 24 December 2026
+| | Seconds | Waiting for the card | The host's inverses | The host's rest |
+|---|---|---|---|---|
+| `layout_rw`, 16 cores | 56.3 to 57.1 | 46.0 | 8.4, 14 of them | 2.0 |
+| `layout_100k`, 16 cores | 11.4 to 11.6 | 5.6 | 4.4, 7 of them | 1.5 |
+| `layout_100k` on the CPU, 1, 4, 8 and 16 cores | 16.5, 9.5, 6.2, 6.5 | | | |
 
-`results/H100.txt`; its verdict and what it means here: `../README.md`, section 9. Two things the script needed on the day: its last image step is a function with `run_function`, since modal 1.6.2 gives 16 cores to no other, and `MODAL_IMAGE_BUILDER_VERSION=2025.06` stands in the environment. The program it ran, `card-window`, left the tree when the path went into the core: to repeat the run, check out 957ad5bb.
+**Sixteen steps at once are out of the script.** They ran here on 25 December: 471 rounds for 525, but 7,490 evaluations for 6,289, and 114 s for 91 on the same busy machine.
