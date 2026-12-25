@@ -33,7 +33,7 @@ HARMLESS = {
     "*": {"the sign of the carriers, which the type says": "nmos pmos npn pnp njf pjf nmf pmf nhfet phfet vdmos vdmosn vdmosp",
           "whether ngspice checks the others": "paramchk"},
     "diode": {"self-heating, which an element turns on": "cth0 rth0", "of the tunnelling, nothing without jtun": "keg ntun xtitun"},
-    "gummel_poon": {"of the quasi-saturation, nothing without rco": "cn gamma qco quasimod vg vo", "a limit that ngspice checks a device against": "rth0"},
+    "gummel_poon": {"a limit that ngspice checks a device against": "rth0"},
     "vbic13_4t": {"limits that ngspice checks a device against": "bvbc bvbe bvce bvsub vbcfwd vbefwd vsubfwd",
                   "read and used nowhere": "ebbe vers vref"},
     "vdmos": {"self-heating, which an element turns on": "derating rth_ext", "of the distortion analysis": "phi"},

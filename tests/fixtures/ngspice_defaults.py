@@ -37,6 +37,13 @@ CARDS = {
     # Excess phase: 30 degrees at 80 MHz, so the collector's current turns by 0.0066 at 1 MHz; the substrate off ground. Without VAF and out of
     # saturation: what the base-collector voltage does to the current ngspice's AC does not delay (`bjtacld.c`), its transient does (`bjtload.c`), as the model.
     "bipolar_phase": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-16 bf=80 rb=200 rc=50 re=5 cje=4e-14 cjc=3e-14 cjs=5e-14 mjs=0.4 tf=2e-9 tr=1e-9 ptf=30", "", [(c, b, -2.0) for c in (1.5, 3.0) for b in (0.6, 0.75, 0.85)], ""),
+    # The junctions' own currents beside IS, which only both together replace; the substrate's area is then the collector's of an npn, the base's of a lateral pnp.
+    "bipolar_two_currents": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-16 ibe=3e-16 ibc=7e-16 bf=80 nf=1.1 nr=1.2 iss=2e-16 ns=1.15 cjc=3e-14 cjs=5e-14 tnom=55", "area=2 areab=3 areac=5", BIPOLAR, "head"),
+    # Leakages over 1e-4 are multiples of IS, SPICE2's C2 and C4 under one name with ISE and ISC.
+    "bipolar_multiples": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-16 ise=30 ne=1.8 c4=200 nc=1.7 bf=80", "area=2", BIPOLAR, "head"),
+    # The epitaxial layer in saturation (Kull), its two charges and its three temperatures; the collector's resistance outside it.
+    "bipolar_epitaxy": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-15 bf=80 rc=3 cjc=3e-14 xcjc=0.6 tr=1e-9 rco=40 vo=3 gamma=2e-9 qco=4e-12 quasimod=1 tnom=50", "area=3 m=2", BIPOLAR, "head"),
+    "bipolar_epitaxy_cold": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-15 bf=80 rco=40 qco=4e-12 cjs=5e-14", "", BIPOLAR, "head"),
     # The kits' diodes: knees far under the currents, the bottom's and the sidewall's apart; the sidewall on the bottom's characteristic, silent in
     # breakdown; recombination in reverse, which release 47 holds at -3 vte and its head does not; a plate with its oxide and one without.
     "diode_knees": ("diode", "d", ("d",), "is=2e-9 n=1.05 jsw=3e-9 ikf=1e-9 ikr=1e-10 ikp=1e-5 jtun=1e-13 jtunsw=2e-13 rs=2 cjo=1e-13 cjp=2e-13 bv=6 ibv=1e-6", "area=2 pj=3", DIODE, "head"),

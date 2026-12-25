@@ -74,7 +74,7 @@ const levels = [_]struct { u8, f64, []const u8 }{
 /// source has one of them); `*` is any model, asked last.
 const synonyms = [_][2][]const u8{
     .{ "diode", "tref=tnom trs1=trs cj0=cjo cj=cjo pb=vj ik=ikf nz=nbv ctc=cta tvj=tpb vb=bv vrb=bv var=bv ib=ibv tbv1=tcv" },
-    .{ "gummel_poon", "tref=tnom va=vaf ik=ikf vb=var vje=pe me=mje vjc=pc mc=mjc csub=cjs ccs=cjs vjs=ps ms=mjs trb=trb1 trc=trc1 tre=tre1 nk=nkf" },
+    .{ "gummel_poon", "c2=ise c4=isc tref=tnom va=vaf ik=ikf vb=var vje=pe me=mje vjc=pc mc=mjc csub=cjs ccs=cjs vjs=ps ms=mjs trb=trb1 trc=trc1 tre=tre1 nk=nkf" },
     // One model for both: the control of a W is its amperes as volts (`place.zig`).
     .{ "ideal_switch", "it=vt ih=vh" },
     .{ "vbic13_4t", "tref=tnom v0=vo cbe0=cbeo cbc0=cbco qc0=qco xv0=xvo" },
@@ -92,7 +92,6 @@ const synonyms = [_][2][]const u8{
 /// are in that script. A dependence on length or width needs no row.
 const missing = [_][2][]const u8{
     .{ "diode", "rsw ttt1 ttt2 vp" },
-    .{ "gummel_poon", "ibc ibe rco" },
     .{ "vbic13_4t", "selft" },
     .{ "hfet1", "delf fgds kappa rf ri" },
     .{ "mos6", "nvth" },
@@ -218,7 +217,7 @@ test "types and levels name ngspice's models" {
 
 test "a second spelling is the parameter ngspice gives the same number" {
     // Oracle: ngspice 47 `dio.c`, `bjt.c` and `mos1.c`, by hand: `vb` is a breakdown in one and an Early voltage in the other.
-    try testing.expect(isMissing("gummel_poon", "IBC") and isMissing("diode", "rsw") and !isMissing("diode", "is"));
+    try testing.expect(isMissing("vdmos", "VP") and isMissing("diode", "rsw") and !isMissing("diode", "is"));
     try testing.expectEqualStrings("bv", synonymOf("diode", "VB").?);
     try testing.expectEqualStrings("var", synonymOf("gummel_poon", "vb").?);
     // `vdmos.c:121`: a card's `m` is the body diode's grading.
