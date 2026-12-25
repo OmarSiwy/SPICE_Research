@@ -52,34 +52,6 @@ const cell_max = 64;
 /// capacitance at the shortest time, over any conductance of a circuit.
 const siemens = [2]f64{ 1e-12, 1e6 };
 
-/// Whether `members`, rows with the columns matched to them, are a cell between two states: the sign of their determinant
-/// turns from one of `siemens` to the other. `place` is scratch.
-fn isUndecided(matrix: Matrix, lane: usize, members: []const u32, place: []u32, column_of_row: []const u32) bool {
-    const size = members.len;
-    assert(size <= cell_max);
-    var signs: [2]f64 = undefined;
-    for (&signs, siemens) |*sign, held| {
-        var room: [cell_max * cell_max]f64 = undefined;
-        var still: [cell_max]f64 = @splat(0);
-        const dense = room[0 .. size * size];
-        @memset(dense, 0);
-        for (members, 0..) |row, index| place[row] = @intCast(index);
-        for (members, 0..) |own, k| {
-            const column = column_of_row[own];
-            for (matrix.pattern.column_starts[column]..matrix.pattern.column_starts[column + 1]) |slot| {
-                const row = matrix.pattern.row_of[slot].index();
-                const at = place[row];
-                if (at < size and members[at] == row) dense[k * size + at] = matrix.at(slot, lane);
-            }
-            // A node's own entry, which the pattern need not have.
-            const at = place[column];
-            if (column < matrix.node_count and at < size and members[at] == column) dense[k * size + at] += held;
-        }
-        sign.* = solveDense(size, dense, still[0..size]) catch 0;
-    }
-    return signs[0] * signs[1] < 0;
-}
-
 /// The undecided cells of `lane`'s point. Scratch from `gpa`, freed before it
 /// returns. One matching and up to three searches of the pattern, then a dense
 /// determinant a cell. Finds none where the pattern has no matching.
@@ -137,6 +109,36 @@ pub fn find(gpa: Allocator, matrix: Matrix, lane: usize) Allocator.Error!Undecid
         if (std.mem.findScalar(bool, whole, true) == null) break;
     }
     return found;
+}
+
+// ---- private ----
+
+/// Whether `members`, rows with the columns matched to them, are a cell between two states: the sign of their determinant
+/// turns from one of `siemens` to the other. `place` is scratch.
+fn isUndecided(matrix: Matrix, lane: usize, members: []const u32, place: []u32, column_of_row: []const u32) bool {
+    const size = members.len;
+    assert(size <= cell_max);
+    var signs: [2]f64 = undefined;
+    for (&signs, siemens) |*sign, held| {
+        var room: [cell_max * cell_max]f64 = undefined;
+        var still: [cell_max]f64 = @splat(0);
+        const dense = room[0 .. size * size];
+        @memset(dense, 0);
+        for (members, 0..) |row, index| place[row] = @intCast(index);
+        for (members, 0..) |own, k| {
+            const column = column_of_row[own];
+            for (matrix.pattern.column_starts[column]..matrix.pattern.column_starts[column + 1]) |slot| {
+                const row = matrix.pattern.row_of[slot].index();
+                const at = place[row];
+                if (at < size and members[at] == row) dense[k * size + at] = matrix.at(slot, lane);
+            }
+            // A node's own entry, which the pattern need not have.
+            const at = place[column];
+            if (column < matrix.node_count and at < size and members[at] == column) dense[k * size + at] += held;
+        }
+        sign.* = solveDense(size, dense, still[0..size]) catch 0;
+    }
+    return signs[0] * signs[1] < 0;
 }
 
 // ---- tests ----

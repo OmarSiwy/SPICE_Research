@@ -347,6 +347,11 @@ const Spine = struct {
                     const fault = small_signal.changed.faultOf(spine.gpa, spine.session.circuit, rows[spine.row_queries[lane.index()].params].devices) catch return .out_of_memory;
                     if (fault) |found| return .{ .parameter = found };
                 };
+                // So is a node to be held that a source or a coil holds.
+                if (@hasField(A.Params, "held")) for (view.lanes) |lane| for (rows[spine.row_queries[lane.index()].params].held) |hold| {
+                    const node = Circuit.unknownOf(hold.node);
+                    if (!solver.nonlinear.homotopy.canHold(topology.system.conductance.pattern, topology.system.voltage, node.index())) return .{ .held = node };
+                };
                 // So is what walks no path where a charge is only given along one: a periodic analysis, and an alternating
                 // sensitivity, which moves a device from a point it remembers.
                 const strays = if (@hasField(A.Params, "alternating")) for (view.lanes) |lane| {

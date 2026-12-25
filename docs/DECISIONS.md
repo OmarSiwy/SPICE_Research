@@ -1440,6 +1440,16 @@ is made so, and one of `mcnc_latch`; and none on the 119 other points looked at,
 the last `G` and its pivots, no `C`.
 *For clause (3):* every undecided point but the layout's came from plain Newton, in 2 to 65 iterations, so the test cannot be kept for climbs that were hard.
 
+**C16. A transient's operating point may hold nodes at given volts, and lets them go at its first step.** (The line, written before the code, 25 December 2026.)
+`.ic` without `uic`, as most write a latch: ngspice solves the operating point of a transient with 1e10 S from each named node to its volts, on every rung, the volts scaled with the sources (`cktload.c`, MODETRANOP), and starts the transient without them. The reader refused such a deck. An operating point here holds a nodeset until it first
+passes; it now may hold others to the end, by the list that already holds the nodes without a DC path in C14. The line: (1) the transient starts from that point as from any other, `tran.zig` unchanged; (2) the balance of an accepted point (C12) leaves out the held nodes and no other; (3) against ngspice 47: an RC let go from
+1 V within 1e-6 V at every point, a six-transistor cell of SkyWater's cards written to either state within 1 mV over 1 ns; (4) a circuit without such nodes keeps its bytes; (5) at most 60 lines in `src/` without tests; (6) a point that no rung finds with its nodes held fails: nothing settles in time around them.
+(7) A held node on a source or a coil is refused by name. ngspice takes it without a word, the node keeps the source's volts and the source carries the difference: 5e9 A for half a volt.
+
+*Result, 25 December 2026: held.* `Point.held` of an operating point names the nodes; `Batch.anchors` is the one list for them and for C14's. (3) The RC and the two cells, one written to either state (`tests/fixtures/ngspice_transient.py`, decks 8 and 9), take ngspice 47's 66 and 108 points at the same times, reject none as it does, iterate as often within 1%,
+and are within 1.0e-13 and 5.9e-12 V of it. (5) 50 lines. (7) The run refuses the row and names the node (`Refusal.held`, `homotopy.canHold`). *Not taken:* ngspice's `.ic` in the first iterate (`cktic.c`): the conductance puts the node there in the first step.
+Only a transient's own operating point is asked so: in ngspice an `.ic` says nothing to `.op`, `.dc` and `.ac`.
+
 ## The transient loop and B5 (plan phase 2)
 
 **T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**
