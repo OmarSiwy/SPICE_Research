@@ -374,6 +374,7 @@ ringing             =  2.094481e-07 targ=  2.730394e-07 trig=  6.359133e-08
 - Give edges a real length. `pulse(0 1.2 0 0 0 ...)` gets edges of one print step, which is seldom what you mean.
 - Put parameters on everything you may change, and let `vdd/2` follow `vdd`.
 - When in doubt about accuracy, run again with `.option reltol=1e-5`. If the answer moves, the first was not good enough.
+- Run an oscillator with a finer print step as well: no step is longer than that, and often none is shorter. A ring of eleven HEMTs has a period 0.9% short at 120 print steps a period, as in ngspice, and a finer print step mends it in both.
 - Run `circuit-spice check` after an edit: it reads the deck and says what it does not understand without simulating.
 
 Next: [when a deck is refused](9-refusals.md).
