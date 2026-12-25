@@ -517,3 +517,28 @@ The line of bytes was written on the belief that no small circuit has a row over
 
 The down product still takes 413 us where the one up takes 275. The H100 has not run this: 2.5 to 3.7 of its 21 s stand as an estimate of the kernel alone.
 
+## 12. For the cleanup: what may go, and the traps
+
+`src/window/card` is 1,701 code lines (25 December 2026). By a search for names no declaration in it is unused, so what can go is said twice, not dead. By reading, not tried; lines are estimates.
+
+| What | Where | Lines |
+|---|---|---|
+| ngspice's verdict is written twice: `passed`, `converged`, the limit, and a step taking over its predecessor's exact grid | `judge.zig` `judge`, `../pass.zig` `pass` and `judge` | 8, and one rule in one place |
+| `near_tolerances`, 30, twice | `judge.zig`, `../sweep.zig` | 2 |
+| Fifteen fields given one by one that could be defaults | `loop.zig` `init` | 10 |
+| A struct around `apply` that only carries the direction's number, which could be a field as the round's is | `loop.zig` `solve` | 6 |
+| Which chain a chain is, asked by comparing the name of its count | `kernels.zig` `Chain` | 2 |
+
+*Looks double and is not:* the GMRES in `solve` and `solver/linear/gmres.zig` (that one is over lanes on the host and owns its basis); `L^-1` by rows and by columns (each product reads its own); `card_on_host` and `host_room`, which only tests set, and without which no test can have a card refuse or stop.
+
+**The traps.** The first one happened; the others are what the code leans on without saying it twice:
+
+- **`view.products[i]` by a number of the run.** Every thread then copies the whole view onto its stack in the card's memory: 406 us a launch for 26. Choose with an `if`. No test sees it, only the clock or `.local` in the PTX.
+- **The order 0, 2, 1 in `apply`.** The product up reads what the added parts leave in `middle`.
+- **`renew` clears `in_use`.** That drops the recorded launches, which hold the old inverses' groups by value. Without it the card replays groups that are gone.
+- **`held_rows` is the stride** of the pivots and the length of `middle`, not the unknowns.
+- **The bound of 4,096 entries.** `digital_pll_use` has a row of 4,052. Other pieces or another share of a group move its bytes, and `caravel_clocking_use`'s.
+- **The basis stays f64.** It is orthogonalised in one pass; in f32 the applications went up (1.030, `card-wait`).
+- **In `Sites` a step before this one is read where the threads share it**, for the plane is being written by the thread beside.
+- **Four doublings, for 16 threads a chain.** Another `lanes_max` leaves the sums on the other side.
+- **After any change:** `tests/card_oracle.zig` and `tests/card_window.zig` on a real card and on the host's kernels, then `layout_rw` in turns, old and new in one program: the bytes say nothing about the time.

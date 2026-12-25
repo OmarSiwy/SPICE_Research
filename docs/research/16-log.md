@@ -52,6 +52,11 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | measured: transistors asleep on `layout_rw` | the CPU evaluates 26.6% of them, a card all: 18.1 s of double precision on an RTX 3070, 1.1 on an H100 | card-asleep |
 | out, before any code: the next inverse begun at 15 applications and handed over 40 rounds later | the count holds, 0.98 of the applications; but it takes one of four stops away, 0.6 s of 47.5, where its line asked 4.3 | card-next-inverse |
 | fault: the whole gain of the long rows credited to their kernel, then two runs hours apart compared | 8.6 s, then 4.0 to 4.7; in turns in one program 3.9. Kernels nobody had touched were 5 to 18% faster in the later run | lesson 23 |
+| open: a card's held product down is still dearer than the one up, of the same bytes | 413 us a launch for 275 at the longest step, 4.76 s for 3.26 of `layout_rw` on an RTX 3070: 1.5 s at most | card report, section 11 |
+| open: a piece's loads asked for ahead of its sums | the product up 322 to 287 us in a bench, DISTURBED: some 0.4 s of `layout_rw` | `research/campaign/card/wait`, branch `card-wait` |
+| open: what the host still does while a card waits | the first five inverses at once, 1.5 s by estimate; cutting them by the pool with the pinned memory kept, 0.7 at most for nine; no layout for the CPU's sweeps, 0.2 | `research/campaign/card/host` |
+| open: a card has no price in the planner | nothing is sent to a card unasked; a pinned one is told "at least" and that it is no estimate | DECISIONS TW12 |
+| open: the long rows on an H100 | 2.5 to 3.7 of 21 s, argued; a paid run, on the owner's word alone | card-long-rows |
 | out: an inverse made on the host while the card goes on behind the worn one | by arithmetic: 0.6 s of making is 7 rounds here and 25 on an H100, each with 15 to 20 applications too many: nothing gained, or lost | the same report, section 11 |
 | fault: two mends of one fault met in one merge | two agents had each set SkyWater's bench to 30 degrees, each right; together the deck was not the one whose answers were kept, and a gate was stopped for it | lesson 40 |
 
