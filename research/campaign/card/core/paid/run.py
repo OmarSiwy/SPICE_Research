@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""The paid run of the card's window, one command, started by the lead with the owner present:
+"""The paid run of a large extracted layout on an H100, one command, started by the lead with the owner present:
 
     modal run --detach research/campaign/card/core/paid/run.py
 
-Makes the image (compiles everything, no card), then takes one H100 with 16 cores once. One log, whole after every part, its verdict at its end:
-    modal volume get cc-card window results && python3 judge.py results/H100.txt
+Makes the image (compiles everything, no card), then takes one H100 with 16 cores once. MODAL_IMAGE_BUILDER_VERSION=2025.06 goes before the command. One log, whole after every part, its verdict at its end:
+    modal volume get cc-card layout results && python3 judge.py results/H100-layout.txt
 
-    python3 run.py --dry <folder of run.sh image> <log>      the same parts by the same loop here, no Modal
+    python3 run.py --dry <folder of run.sh image> <log> [part ...]      the same parts, or these, by the same loop here, no Modal
 """
 import os, subprocess, sys, time
 
 # (name, seconds it may take), in the order of what they decide. A part may start until 30 s before the cap.
-PARTS = [("pll", 60), ("clocking", 75), ("cpu", 150), ("logic", 45), ("sram", 45), ("graph", 30), ("kernels", 45), ("tune", 60)]
-BRANCH, OUT, HERE = "run/card-window", "/opt/window", "research/campaign/card/core/paid"
-CAP = 420
+PARTS = [("long", 200), ("regions", 120), ("short", 100), ("cpu", 120), ("control", 60)]
+BRANCH, OUT, HERE = "run/layout", "/opt/layout", "research/campaign/card/core/paid"
+CAP = 540
 
 
 def session(folder, out, log, keep=lambda: None):
@@ -43,16 +43,15 @@ def session(folder, out, log, keep=lambda: None):
 
 if __name__ == "__main__" and "--dry" in sys.argv:
     at = sys.argv.index("--dry")
+    PARTS = [part for part in PARTS if len(sys.argv) < at + 4 or part[0] in sys.argv[at + 3:]]
     print(session(os.path.dirname(os.path.abspath(__file__)), sys.argv[at + 1], sys.argv[at + 2]), "of", len(PARTS), "parts went through"); sys.exit()
 
 import modal  # noqa: E402
 
-app = modal.App("cc-card-window")
+app = modal.App("cc-card-layout")
 volume = modal.Volume.from_name("cc-card", create_if_missing=True)
-RECIPE = [f"git clone -q --depth 1 -b {BRANCH} https://github.com/OmarSiwy/SPICE_Research.git /w && git -C /w log --oneline -1",
-          'export NV=$(python3 -c "import nvidia, os; print(os.path.join(list(nvidia.__path__)[0], \'cu13\'))") && (chmod +x $NV/bin/* $NV/nvvm/bin/* || true) && '
-          f"bash /w/{HERE}/run.sh image {OUT}"]
-APT, PIP = ["git", "g++", "xz-utils"], ["ziglang==0.17.1", "nvidia-cuda-nvcc==13.0.88", "nvidia-cuda-crt==13.0.88", "nvidia-cuda-runtime==13.0.96", "nvidia-nvvm==13.0.88"]
+RECIPE = [f"git clone -q --depth 1 -b {BRANCH} https://github.com/OmarSiwy/SPICE_Research.git /w && git -C /w log --oneline -1", f"bash /w/{HERE}/run.sh image {OUT}"]
+APT, PIP = ["git", "g++", "xz-utils"], ["ziglang==0.17.1"]
 
 
 def build():
@@ -66,7 +65,7 @@ image = modal.Image.debian_slim(python_version="3.12").apt_install(*APT).pip_ins
 @app.function(image=image, gpu="H100", volumes={"/vol": volume}, cpu=(16, 16), memory=32768, timeout=CAP, retries=0, max_containers=1, single_use_containers=True, scaledown_window=2)
 def h100():
     try:
-        session(f"/w/{HERE}", OUT, "/vol/window/H100.txt", volume.commit)
+        session(f"/w/{HERE}", OUT, "/vol/layout/H100-layout.txt", volume.commit)
     finally:
         volume.commit()
 

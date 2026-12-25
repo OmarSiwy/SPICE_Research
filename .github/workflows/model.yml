@@ -3,15 +3,9 @@
 # It fails when the script fails, when a generated file has another hash than generated.sha256, or when the library lacks a
 # function that lib.zig exports.
 name: model
-on:
-  push:
-    branches: ["check/**", main]
-    paths:
-      - research/testbed/model/**
-      - src/vera/**
-      - models/bsim4va.va
-      - build.zig.zon
-      - .github/workflows/model.yml
+# By hand since 25 December 2026: the library is the one the campaign of 22 December counted with, VerA 591672b on purpose, and
+# models/bsim4va.va has moved on, so it needs that day's model file. The core's own models are built by the gate.
+on: workflow_dispatch
 permissions:
   contents: read
 concurrency:
