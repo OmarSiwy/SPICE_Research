@@ -1,0 +1,8 @@
+The first 16 digits of the sha256 of every row a run prints, by deck and window, on the desk's RTX 3070, by the ordinary build of 1e18e211.
+caravel_clocking_use@12 17748412de74ba7e
+digital_pll_use@12 2d15c782c6a02c92
+layout_100k@12 870af84e0fdd34f0
+layout_rw@12 ee09fff45700cb8a
+layout_rw@16 5bd54297cb3d1474
+logic_10k@12 e59412afb10557f3
+sram_10k@12 999c7512a6e3444a

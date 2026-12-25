@@ -1,14 +1,16 @@
 # The testbed's counting runs. A push to `run/<name>` (build/remote.sh) runs each command of
-# research/testbed/remote/commands.json as its own job; a push to main runs the baseline and stores the caches, which
-# every branch may read. Everything comes from public sources: research/testbed/remote/setup.sh. Counts only: a
+# research/testbed/remote/commands.json as its own job; started by hand on main it runs the
+# baseline and stores the caches, which every branch may read. Not at every push since 25 December 2026: the campaign it counted for is over,
+# and its transistor is that of 22 December (VerA 591672b), which models/bsim4va.va of today no longer fits. Everything comes from public sources: research/testbed/remote/setup.sh. Counts only: a
 # runner's clock says nothing about ours.
 #
 # Two caches: `tools` (ngspice, KLU, the transistor library) and `data` (decks, ngspice's answers, matrices). A branch
 # with cases of its own starts from the nearest data and makes only what is missing.
 name: testbed
 on:
+  workflow_dispatch:
   push:
-    branches: ["run/**", main]
+    branches: ["run/**"]
 permissions:
   contents: read
 concurrency:
