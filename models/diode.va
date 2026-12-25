@@ -37,6 +37,7 @@
 // nothing in breakdown, and a plate without XOM or XOI has no capacitance
 // (diosetup.c:296 takes its default of 1e4 Angstrom as metres), in both.
 // RS under a nano-ohm counts; it was raised to one.
+// 25 December 2026, against dioload.c:578: gmin counts once a device, whatever its M; it was there M times.
 //
 // Self-heating is the variant diode_t (ports a, c, tj), this file with the
 // SELFHEATING macro defined (build.zig model_variants), which the netlist reader
@@ -168,7 +169,7 @@ module diode(a, c);
     (* desc = "Diode conductance", units = "S" *) real gd;
     (* desc = "Diode capacitance", units = "F" *) real cd;
     (* desc = "Diode capacitor charge", units = "C" *) real charge;
-    real vt, vte, vcrit, u, ulim, id, ihi, wb, wlim, qj, f1, f2, f3, vfc;
+    real vt, vte, vcrit, u, ulim, id, ihi, leak, wb, wlim, qj, f1, f2, f3, vfc;
     real vterec, ur, urlim, genfac, irec;
     // bias-independent temperature prep (diotemp.c)
     real tk, tnomk, ratio, dtk, vtnom, egp, nbvx, vtebrk;
@@ -457,7 +458,8 @@ module diode(a, c);
             ihisw = ihisw / (1.0 + sqrt(ihisw / (ikp * pe)));
         ihi = id + ihisw;
 
-        I(ai, c) <+ ihi + gmin * vd;
+        leak = gmin / $mfactor * vd;  // the host multiplies it back
+        I(ai, c) <+ ihi + leak;
 
         // Noise (LRM §4.6.4, dionoise.c): shot noise of the junction current,
         // 2q|Id|, across (DIOposPrimeNode, DIOnegNode) = (ai, c); RS thermal
@@ -502,9 +504,9 @@ module diode(a, c);
 
         // Diffusion charge TT*cd (dioload.c), cd the whole junction current
         // including the gmin shunt, so its small-signal cap is TT*gd.
-        if (tt > 0.0) qj = qj + tt * (ihi + gmin * vd);
+        if (tt > 0.0) qj = qj + tt * (ihi + leak);
         I(ai, c) <+ ddt(qj);
-        gd = ddx(ihi + gmin * vd, V(ai));
+        gd = ddx(ihi + leak, V(ai));
         cd = ddx(qj, V(ai));
         charge = qj;
 
@@ -526,7 +528,7 @@ module diode(a, c);
 
         // ==== self-heating (dioload_44.c:527-571) ===========================
         // Heat into tj, Ith = vd*cd + vrs^2*gspr (dioload_44.c:530), ngspice's
-        // cd being the junction current with its gmin shunt (ihi + gmin*vd
+        // cd being the junction current with its gmin shunt (ihi + leak
         // here). It leaves through 1/RTH0 and charges CTH0
         // (dioload_44.c:571, :495), neither scaled by m (dioload.c:874; on
         // ngspice 44.2 m=2 area=3 gives v(tj) = rth0 * P): the host scales
@@ -538,7 +540,7 @@ module diode(a, c);
         // 10 ns, 1 A, 0.7 V) against the default CTH0 of 1e-5 J/K: under
         // 1e-3 K. If a transient golden disagrees, pwr = V(a, c)*V(rsb)/rs_t
         // (rs > 0) is ngspice's Ith at convergence.
-        pwr = vd * (ihi + gmin * vd);
+        pwr = vd * (ihi + leak);
         if (rs > 0.0) pwr = pwr + V(rsb) * V(rsb) / rs_t;
         Pwr(br_th) <+ Temp(br_th) / (rth0 * $mfactor) - pwr;
         (* vera_lte = 0 *) Pwr(br_th) <+ ddt(cth0 / $mfactor * Temp(br_th));

@@ -562,10 +562,8 @@ pub const Elaborator = struct {
         @memset(given, null);
         var together = parallel;
         while (cursor.item()) |item| {
-            if (item.key == 0) {
-                if (cursor.name() == comptime names.of("params:")) continue;
-                return elaborator.refuse(.form, item.place, "a value without its name", .{});
-            }
+            if (item.key == 0 and cursor.name() == comptime names.of("params:")) continue;
+            if (item.key == 0) return elaborator.refuse(.form, item.place, "a value without its name", .{});
             if (!body.parameters.contains(item.key)) {
                 if (item.key == comptime names.of("m")) {
                     const value = try evaluator.value(&cursor);
@@ -578,7 +576,7 @@ pub const Elaborator = struct {
                 continue;
             }
             given[body.parameters.getIndex(item.key).?] = cursor.place();
-            cursor.skipValue();
+            cursor.skipUnbroken();
         }
         // ngspice's order (`nupa_subcktcall`): the plain numbers, the body's own defaults among them; then what is computed, in
         // the order of the body's parameters. Each names those before it, whatever the caller calls so, and else the caller's.
@@ -593,6 +591,7 @@ pub const Elaborator = struct {
             for (given, frame.values, frame.states) |here, *value, *state| if (state.* == .absent) {
                 var value_at = files.at(here orelse continue);
                 value.* = try evaluator.value(&value_at);
+                try evaluator.noneLeft(&value_at);
                 state.* = .known;
             };
         }

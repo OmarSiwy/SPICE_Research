@@ -37,6 +37,8 @@ pub const Files = struct {
     rows: std.ArrayList(File) = .empty,
     pieces: std.ArrayList(Piece) = .empty,
     named: std.StringHashMapUnmanaged(u32) = .empty,
+    /// Where a value ends that ends before its card does, by its place: `Walker.cut`.
+    ends: std.AutoHashMapUnmanaged(Place, u32) = .empty,
 
     /// Why a file was not read.
     pub const Error = Allocator.Error || std.Io.File.OpenError || std.Io.File.LengthError || std.Io.File.ReadPositionalError || error{TooLarge};
@@ -63,11 +65,12 @@ pub const Files = struct {
         return files.append(arena, pool, try arena.dupe(u8, path), text.ptr, @intCast(body.len));
     }
 
-    /// A cursor at `place`.
+    /// A cursor at `place`. A value that ends before its card does ends its cursor.
     pub fn at(files: *const Files, place: Place) Cursor {
         const file = files.rows.items[place.file];
         assert(place.at <= file.bytes);
-        return .{ .text = file.text, .at = place.at, .end = file.bytes, .file = place.file };
+        const end = if (files.ends.count() == 0) null else files.ends.get(place);
+        return .{ .text = file.text, .at = place.at, .end = end orelse file.bytes, .file = place.file };
     }
 
     /// The word at `place`, as the deck writes it.
