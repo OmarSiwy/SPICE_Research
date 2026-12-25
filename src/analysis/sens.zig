@@ -320,6 +320,7 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, a
         .conductance = moved.conductance(),
         .capacitance = moved.capacitance(),
         .capacitance_slots = system.capacitance_slots,
+        .delays = system.delays,
     }, point_of_lane, omega[0..frequencies], values);
     @memset(response.re, 0);
     @memset(response.im, 0);

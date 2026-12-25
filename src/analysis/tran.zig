@@ -237,6 +237,7 @@ pub fn run(
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
     batch.start(context, lanes, table, outcome);
+    try batch.lines.start(gpa, batch.x, batch.given, &batch.clock);
     try batch.record(gpa, lanes, outcome, &.{}, site);
     // Every attempt moves a lane forward or shrinks its step; ngspice's
     // floor ends a lane after a bounded number of shrinks, so the bound is
@@ -276,7 +277,7 @@ pub fn run(
 /// `run` writes. Errors: `OutOfMemory`.
 fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!bool {
     const row = table[lanes.parameterRow(0)];
-    if ((context.window == 1 and context.backend == .cpu) or lanes.count() != 1 or context.bypass != .none or row.grid != .ngspice) return false;
+    if ((context.window == 1 and context.backend == .cpu) or lanes.count() != 1 or context.bypass != .none or row.grid != .ngspice or context.system.delays.len > 0) return false;
     const id = lanes.rows[0].index();
     const ran = try windowed.run(T, gpa, context, .{
         .lane = laneOf(row),
@@ -373,6 +374,8 @@ fn Batch(comptime T: type) type {
         unknowns: Past,
         /// The devices' own charges, which bound the step on ngspice's grid.
         bounding: assembly.StepCharges,
+        /// What the lines without loss remember.
+        lines: assembly.Lines,
         stage: assembly.Stage,
         planes: T.Planes,
         numeric: direct.Numeric,
@@ -434,6 +437,7 @@ fn Batch(comptime T: type) type {
             self.unknowns = try .init(own, @intCast(n), count);
             self.bounding = try .init(own, context.circuit, context.layout, count);
             self.stage = try .init(own, context.circuit, context.layout, count, context.bypass);
+            self.lines = try .init(own, context.circuit, context.layout, &self.stage);
             if (context.bypass == .budget) try self.stage.replay(own, context.circuit, context.layout, .of(context.accuracy, longest), context.pool.workerCount());
             self.planes = try .init(own, context.system, count);
             self.state = try .init(own, count, context.accuracy.itl4);
@@ -448,6 +452,7 @@ fn Batch(comptime T: type) type {
         }
 
         fn deinit(self: *Self, gpa: Allocator) void {
+            self.lines.deinit(gpa);
             self.numeric.deinit(gpa);
             self.arena.deinit();
             self.* = undefined;
@@ -532,6 +537,7 @@ fn Batch(comptime T: type) type {
                 if (result == .accepted) self.watch.settle(lane, self.x);
             }
             probe.end(settled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
+            try self.lines.accept(gpa, self.x, &self.clock, self.results);
             self.commit(context);
         }
 
@@ -541,6 +547,7 @@ fn Batch(comptime T: type) type {
             const sources = context.circuit.voltage_sources;
             waveform.valuesAt(sources.shapes, sources.parameter_starts, sources.parameters, times, self.held, self.held_volts, self.volts);
             T.stampSources(context.system, &self.planes, self.base, self.volts);
+            self.lines.arrive(times, self.base, self.planes.offset);
         }
 
         /// Newton on every running lane of the attempt, each limited to
@@ -625,6 +632,7 @@ fn Batch(comptime T: type) type {
             }
             self.rate(context);
             self.clock.bounds(&self.bounding.past, context.accuracy, self.orders, self.bounds, context.pool, context.width);
+            self.lines.bound(self.x, self.clock, self.bounds);
             for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1]) |*outcome, verdict, bound, promoted| outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted };
             probe.end(measured, context.site.io, context.site.ledger, context.site.worker, context.site.query, .step_control, self.lane_count);
         }

@@ -231,6 +231,7 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
         .conductance = linearized.conductance(),
         .capacitance = linearized.capacitance(),
         .capacitance_slots = system.capacitance_slots,
+        .delays = system.delays,
     }, point_of_lane, omega[0..frequencies], values);
     for (&drives, row.ports) |drive, port| {
         @memset(drive.re, 0);

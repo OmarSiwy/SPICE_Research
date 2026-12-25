@@ -142,6 +142,8 @@ pub const System = struct {
     capacitance: Matrix,
     /// The slot of `conductance.pattern` each slot of `capacitance.pattern` lies at.
     capacitance_slots: []const u32,
+    /// The slots of `conductance.pattern` that turn with the frequency: a line's.
+    delays: []const assembly.Delay,
     /// `C`'s iteration plane: the iteration devices' terms per slot of `capacitance`.
     capacitance_iteration: PullMap,
     /// The iteration plane of every Newton matrix: the slots of
@@ -662,6 +664,7 @@ fn finished(begun: *Begun, gpa: Allocator, circuit: *const Circuit, layout: asse
     } else null;
     const charge_slots = try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix, null }});
     const row_charges: Tables = try .init(memory, .empty, try pulled.rowsTable(memory, gpa, charge_slots, charge_pulls.iteration, nothing, &.{}, layout.cell_count, wanted.laying));
+    const delays = try assembly.delaysOf(memory, circuit, layout, conductance.pattern);
     // Last: the arena is copied into the result, so nothing may allocate after it.
     return .{
         .arena = begun.arena,
@@ -670,6 +673,7 @@ fn finished(begun: *Begun, gpa: Allocator, circuit: *const Circuit, layout: asse
         .conductance = conductance,
         .capacitance = capacitance_matrix,
         .capacitance_slots = inner.outer_slots,
+        .delays = delays,
         .capacitance_iteration = capacitance_iteration,
         .jacobian = jacobian,
         .currents = currents,

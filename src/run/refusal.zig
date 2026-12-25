@@ -4,7 +4,7 @@
 //!
 //! Contents:
 //! - `pub const Refusal = union(enum)`: why a lane batch did not run.
-//!     - `pub fn ofPath(gpa: Allocator, circuit: *const Circuit, strays: bool, sweeps: bool) Allocator.Error!?Refusal`
+//!     - `pub fn ofPath(gpa: Allocator, circuit: *const Circuit, strays: bool, sweeps: bool, delays: bool) Allocator.Error!?Refusal`
 
 const Allocator = @import("std").mem.Allocator;
 const core = @import("core");
@@ -37,6 +37,8 @@ pub const Refusal = union(enum) {
     /// A sweep's points do not know one another, and this switch of the circuit has hysteresis:
     /// where it stands inside its band is what the points before left.
     hysteresis: device.Kind,
+    /// The analysis has no way to say a delay (a periodic one, poles and zeros, an alternating sensitivity, the noise at moments), and this batch of the circuit is of lines without loss.
+    delay: core.circuit.BatchId,
     /// A row's point holds this node at other volts than a source gives it, whose current would carry the difference.
     held: operating_point.held.Clash,
     /// The circuit's matrix has no zero-free diagonal: it is singular
@@ -50,8 +52,9 @@ pub const Refusal = union(enum) {
     /// The first model of `circuit` that an analysis without a path would
     /// get wrong: `.charge` where it `strays` from one, `.hysteresis` where
     /// it `sweeps`; null for none. `gpa` holds a card meanwhile.
-    pub fn ofPath(gpa: Allocator, circuit: *const Circuit, strays: bool, sweeps: bool) Allocator.Error!?Refusal {
-        for (circuit.batches) |batch| {
+    pub fn ofPath(gpa: Allocator, circuit: *const Circuit, strays: bool, sweeps: bool, delays: bool) Allocator.Error!?Refusal {
+        for (circuit.batches, 0..) |batch, index| {
+            if (delays and device.kindOf(batch) == .line) return .{ .delay = .from(index) };
             if (sweeps and device.hasHysteresis(batch)) return .{ .hysteresis = device.kindOf(batch) };
             if (strays and try device.chargeOfPath(gpa, batch)) return .{ .charge = device.kindOf(batch) };
         }

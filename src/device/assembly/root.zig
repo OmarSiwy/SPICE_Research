@@ -34,6 +34,7 @@
 //! - `pub const Site = struct`: where a region is recorded.
 //! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const Kept`, `pub const stateCount`: the layout and the planes (`stage.zig`).
 //! - `pub const Place`, `pub const places_max`, `pub const placesOf`: where a staged output enters the planes (`staged.zig`).
+//! - `pub const Lines`, `pub const Delay`, `pub const delaysOf`: what the lines without loss remember, and what of the matrix turns with the frequency (`lines.zig`).
 //! - `pub const StepCharges`: the devices' charges that bound a transient's step (`step_charges.zig`).
 //! - `pub const Blocked`, `pub const Source`: a transistor's own block of the Newton matrix (`blocks.zig`).
 //! - `pub const inner`: its inner nodes, taken out of the matrix inside it.
@@ -81,6 +82,11 @@ const Circuit = core.circuit.Circuit;
 const ValuePlane = core.circuit.ValuePlane;
 const PullMap = staging.PullMap;
 
+/// The lines without loss of a transient.
+pub const Lines = @import("lines.zig").Lines;
+/// A slot of the matrix that turns with the frequency, and those of a circuit.
+pub const Delay = @import("lines.zig").Delay;
+pub const delaysOf = @import("lines.zig").delaysOf;
 /// The devices' charges that bound a transient's step, and their past.
 pub const StepCharges = step_charges.StepCharges;
 /// The staged charges of limiting batches back at the iterate, and every batch's at a step from it.
