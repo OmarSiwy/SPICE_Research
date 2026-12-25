@@ -1,6 +1,6 @@
 //! The cells of an operating point that stand between two states: the
-//! conductance matrix there in; how many such cells, and a node of the first
-//! few, out. Newton finds a latch halfway between its states as readily as in
+//! conductance matrix there in; how many such cells, and a node of the first,
+//! out. Newton finds a latch halfway between its states as readily as in
 //! one of them, but at that point `G + s C` has a root at a real `s > 0`: any
 //! push grows. The parity of such roots is the sign of `det G` against that of
 //! `G` with a large conductance from every node to ground, whatever positive
@@ -30,8 +30,8 @@ const transversal = @import("../linear/sparse_lu/root.zig").transversal;
 /// The cells of one operating point that stand between two states.
 pub const Undecided = struct {
     cells: u32 = 0,
-    /// A node of each of the first cells, by its number; `none` past the last.
-    nodes: [4]u32 = @splat(none),
+    /// A node of the first, by its number; `none` without one.
+    node: u32 = none,
 };
 
 /// The conductances of a lane batch as its last assembly left them.
@@ -180,7 +180,7 @@ pub fn find(gpa: Allocator, matrix: Matrix, lane: usize) Allocator.Error!Undecid
             for (members, 0..) |row, index| place[row] = @intCast(index);
             const cell: Cell = .{ .matrix = matrix, .lane = lane, .members = members, .block_of = blocks.block_of, .place = place, .row_of_column = row_of_column, .column_of_row = column_of_row };
             if (cell.sign(least_siemens) * cell.sign(large_siemens) < 0) {
-                if (found.cells < found.nodes.len) found.nodes[found.cells] = cell.firstNode();
+                found.node = @min(found.node, cell.firstNode());
                 found.cells += 1;
             }
         }
@@ -217,12 +217,12 @@ test find {
     // (k - 1) and -(k + 1) of 1 mS / C, so one grows where k > 1. Three in a ring of gain 4: a pair
     // that swings, and none grows one-sided. Two buffers of gain 3 in a loop are a latch as well.
     const g = 1e-3;
-    try testing.expectEqual(Undecided{ .cells = 1, .nodes = .{ 0, none, none, none } }, try findDense(2, .{ .{ g, 3 * g }, .{ 3 * g, g } }));
+    try testing.expectEqual(Undecided{ .cells = 1, .node = 0 }, try findDense(2, .{ .{ g, 3 * g }, .{ 3 * g, g } }));
     try testing.expectEqual(0, (try findDense(2, .{ .{ g, 0.5 * g }, .{ 0.5 * g, g } })).cells);
     try testing.expectEqual(0, (try findDense(3, .{ .{ g, 0, 4 * g }, .{ 4 * g, g, 0 }, .{ 0, 4 * g, g } })).cells);
     try testing.expectEqual(1, (try findDense(2, .{ .{ g, -3 * g }, .{ -3 * g, g } })).cells);
     // Two latches that do not know of each other are two, where one determinant's sign says none.
-    try testing.expectEqual(Undecided{ .cells = 2, .nodes = .{ 0, 2, none, none } }, try findDense(4, .{ .{ g, 3 * g, 0, 0 }, .{ 3 * g, g, 0, 0 }, .{ 0, 0, g, 3 * g }, .{ 0, 0, 3 * g, g } }));
+    try testing.expectEqual(Undecided{ .cells = 2, .node = 0 }, try findDense(4, .{ .{ g, 3 * g, 0, 0 }, .{ 3 * g, g, 0, 0 }, .{ 0, 0, g, 3 * g }, .{ 0, 0, 3 * g, g } }));
     // `mem_plus`'s cell: gates 0 and 1, the drains 2 and 3 behind 20 mS, 0.1 mS that closes the
     // loop and 4 uS that would hold it; at 0.2 uS for the 0.1 mS the same circuit is no latch.
     const r = 20e-3;

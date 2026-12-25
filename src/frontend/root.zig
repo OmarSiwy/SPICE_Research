@@ -295,10 +295,8 @@ fn sayAdrift(deck: *const Deck, notes: *Notes, job: *const Job, nodes: []const c
 
 /// Says that the operating point of `query` has cells between two states, and how a user chooses.
 fn sayUndecided(deck: *const Deck, notes: *Notes, job: *const Job, query: usize, found: @typeInfo(@FieldType(run.Report, "undecided")).pointer.child) Allocator.Error!void {
-    const arena = notes.arena.allocator();
-    var named: std.ArrayList(u8) = .empty;
-    for (found.nodes) |node| if (node < job.built.circuit.nodeCount()) try named.print(arena, " {s}", .{job.built.circuit.nodeName(.from(node))});
-    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[query].control].card, "{d} cell{s} of this operating point {s} balanced between two states (first:{s}): a transient from here may fall either way; give a .nodeset or .ic to choose", .{ found.cells, if (found.cells == 1) "" else "s", if (found.cells == 1) "is" else "are", named.items });
+    const node = if (found.node < job.built.circuit.nodeCount()) job.built.circuit.nodeName(.from(found.node)) else "inside a device";
+    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[query].control].card, "{d} cell{s} of this operating point {s} balanced between two states (first: {s}): a transient from here may fall either way; give a .nodeset or .ic to choose", .{ found.cells, if (found.cells == 1) "" else "s", if (found.cells == 1) "is" else "are", node });
 }
 
 // ---- tests ----

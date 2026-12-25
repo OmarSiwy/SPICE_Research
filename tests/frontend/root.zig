@@ -840,7 +840,7 @@ test "an operating point whose latches stand between their states says how many 
     const Case = struct { loops: []const []const []const u8, more: []const u8 = "", says: ?[]const u8 };
     const three: []const []const []const u8 = &.{ &.{ "q0", "r0" }, &.{ "q1", "r1" }, &.{ "q2", "r2" } };
     for ([_]Case{
-        .{ .loops = three, .says = "3 cells of this operating point are balanced between two states (first: q0 q1 q2)" },
+        .{ .loops = three, .says = "3 cells of this operating point are balanced between two states (first: q0)" },
         .{ .loops = three, .more = ".nodeset v(q0)=1.8 v(r0)=0 v(q2)=0 v(r2)=1.8\n", .says = "1 cell of this operating point is balanced between two states (first: q1)" },
         .{ .loops = three, .more = ".nodeset v(q0)=1.8 v(r0)=0 v(q1)=1.8 v(r1)=0 v(q2)=0 v(r2)=1.8\n", .says = null },
         .{ .loops = &.{&.{ "a", "b", "c" }}, .says = null },
