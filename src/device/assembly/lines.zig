@@ -1,8 +1,8 @@
 //! What the lines without loss of a circuit remember in a transient: each lane's accepted points in; the wave that reaches
 //! every end at a later time, and where a corner of one comes out, out. A wave is `v + Z0 i` of an end, and at the other end one
-//! delay later. Between accepted points it is the parabola through three of them, and the rules for the step are ngspice's: where a slope
-//! has changed the next step ends no later than one delay after the last point, and that moment is a breakpoint. Its test of a new
-//! point divides by the steps before the one that led there, and so does this one, or the points would be others.
+//! delay later. Between accepted points it is the parabola through three of them, and where a slope has changed the moment
+//! one delay after that point is a breakpoint, as in ngspice. Its other rule, that the next step ends there at the latest, never
+//! binds where no step is longer than half a delay (`longestStep`).
 //! Cites: ngspice 47 `traload.c`, `tratrunc.c`, `traacct.c`, `cktsetbk.c`; docs/DECISIONS.md T17.
 //!
 //! Contents:
@@ -11,7 +11,6 @@
 //!     - `pub fn init(arena: Allocator, circuit: *const Circuit, layout: root.Layout, stage: *root.Stage) Allocator.Error!Lines`
 //!     - `pub fn start(lines: *Lines, arena: Allocator, x: []const f64, given: []const bool, clock: *Clock) Allocator.Error!void`
 //!     - `pub fn arrive(lines: *const Lines, times: []const f64, base: []const f64, offset: []f64) void`
-//!     - `pub fn bound(lines: *const Lines, x: []const f64, clock: Clock, bounds: [2][]f64) void`
 //!     - `pub fn accept(lines: *Lines, arena: Allocator, x: []const f64, clock: *Clock, results: []const integrate.clock.Result) Allocator.Error!void`
 //! - `pub fn longestStep(circuit: *const Circuit) f64`
 //! - `pub fn delaysOf(gpa: Allocator, circuit: *const Circuit, layout: root.Layout, pattern: core.pattern.Pattern) Allocator.Error![]Delay`
@@ -85,13 +84,6 @@ pub const Lines = struct {
         };
     }
 
-    /// Holds each lane's `bounds` on its next step, at either order, to where a slope that has changed at the attempt's end `x` comes out.
-    pub fn bound(lines: *const Lines, x: []const f64, clock: Clock, bounds: [2][]f64) void {
-        for (lines.times, 0..) |times, lane| for (lines.all, 0..) |line, index| if (lines.turns(line, index, x, lane, clock)) {
-            for (bounds) |of| of[lane] = @min(of[lane], times.items[times.items.len - 1] + line.card.seconds - clock.column(.target)[lane]);
-        };
-    }
-
     /// Keeps the point `x` of every lane that `clock` has just accepted, and gives the lane a breakpoint where the point before it comes out as a corner.
     pub fn accept(lines: *Lines, arena: Allocator, x: []const f64, clock: *Clock, results: []const integrate.clock.Result) Allocator.Error!void {
         for (lines.times, lines.waves, lines.corners, results[0..lines.times.len], 0..) |*times, *waves, *corners, result, lane| {
@@ -153,8 +145,8 @@ const Line = struct {
     }
 };
 
-/// The longest step that may be taken on `circuit`: half its shortest delay. ngspice's rule for the step after a turned wave leaves nothing
-/// of a step near one delay, and past a delay an end reads what is not known yet, where rounding grows from echo to echo.
+/// The longest step that may be taken on `circuit`: half its shortest delay. ngspice has no such bound: its rule for the step after a turned
+/// wave leaves nothing of a step near one delay, and past a delay an end reads what is not known yet, where rounding grows from echo to echo.
 pub fn longestStep(circuit: *const Circuit) f64 {
     var shortest = std.math.inf(f64);
     for (circuit.batches) |batch| if (device.kindOf(batch) == .line and batch.instance_count > 0) {
