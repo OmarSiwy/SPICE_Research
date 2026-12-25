@@ -493,7 +493,7 @@ A row of over 4,096 entries, for which a group's 32 pieces would be over 128 lon
 | 2. Steps, word, bytes | 1,015 and 1 rejected, 0xa5a5a5a5, both turns the same bytes; 542 rounds for 525 | holds |
 | 3. `layout_100k` against the host's window | 153,020 nodes at 79 points: at most 9.5e-6 V (`n126209`, the last point), as before; the new order of sums moved a node by at most 3.5e-8 V; two processes the same bytes | holds |
 | 4. Time of the small four, five turns | 1.002, 0.993, 1.000, 0.999 | holds |
-| 4. Bytes of the small four | three keep theirs; **`caravel_clocking_use` does not**: CARAVEL. Its 64 watched nodes moved by at most 7.3e-11 V; all 5,152 stand within 1.6e-7 V of the host's window | **missed** |
+| 4. Bytes of the small four | three keep theirs; **`caravel_clocking_use` does not**: its longest row is 4,620 entries, and two of its four inverses have two or three such rows, cut into 6 and 9 parts. The longest of the others is 4,052 (`digital_pll_use`), 48 entries under the bound. Its 64 watched nodes moved by at most 7.3e-11 V; all 5,152 stand within 1.6e-7 V of the host's window | **missed** |
 | 5. A test, red without the second launch | `tests/card_oracle.zig`, a last row of 7,000 entries: 7 for 140,056 | holds |
 | 6. Lines | 39 | holds |
 
