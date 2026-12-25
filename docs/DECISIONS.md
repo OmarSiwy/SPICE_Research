@@ -3021,6 +3021,11 @@ MOS1's limiter needs the threshold at the last iterate, which a kernel's cannot 
    (`res-models`, 2,000 points on each of four cards within 0.3, 1.5 and 5 V, kernel against the unchanged model: 2.5e-13 of the largest current, 1.8e-13 conductance, 1.1e-11 charge, 1.1e-9 capacitance; at tied voltages 2.1e-7 and 8.6e-5).
 3. At vds of 0, where the two are furthest apart, the one nearer the limit from both sides is named.
 *The generator refused it first* (E0541, "its reference terminal is tied to ground"): the model wrote its five charges from each node to ground. They sum to zero by its own lines, so four of them against the source say the same, and VerA needs no change. Two shapes, an n and a p of the deck's kind, each on two cards so that no value of the deck is folded.
+*Result: in.* (a3074a60 against bcb7150f, first runs, one core, ALONE, main's own copy 0.999 and 1.006.)
+1. `soi_ring.tran` 0.273 of the time in 9 rounds, `soi_ring.op` 0.317 in 101: 4.0 times ngspice 47 for 1.10. Evaluation, 95% of it before, is at most 0.29 of what it was; it was not timed alone. The error against the careful run is the same on each of eight grids, 0.083 of the swing where ngspice's is 0.086, with the same points and 0.998 of the iterations. The operating point has the same digits.
+2. Holds, 5,260 points a shape.
+3. *Neither is nearer.* The capacitances jump at vds of 0, by up to 15%, for the model swaps its ends there, so the limit is the forward side's. At 96 places (n and p, eight gate voltages, three of the source, by gate and drain) model and kernel are both 4.6e-5 of the largest capacitance from it, at most 1.4e-7 from each other, and of 25 places where they
+   differ at all the kernel is nearer in 13. The digits are lost in the formulas, in either's hands.
 
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
