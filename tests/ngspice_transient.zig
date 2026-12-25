@@ -79,6 +79,8 @@ const Deck = struct {
     default_iterations: u32,
     /// Every unknown at t = 0, of a run that solves no operating point.
     given: ?[]const f64 = null,
+    /// The nodes the operating point it starts from holds, and at how many volts.
+    held: []const struct { []const u8, f64 } = &.{},
     updated: ?Updated = null,
 };
 
@@ -90,6 +92,8 @@ const Fixture = struct {
     cap: f64,
     rc_pulse: Deck,
     rc_given: Deck,
+    rc_held: Deck,
+    sky130_cells: Deck,
     rectifier: Deck,
     inverter_chain: Deck,
     bsim4_chain: Deck,
@@ -122,13 +126,21 @@ pub fn invertersOnPoints(gpa: Allocator) anyerror!void {
 fn runDeck(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const Circuit, deck: Deck, step_max: f64, published: Published) !Ran {
     var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), 2);
     defer ledger.deinit(gpa);
+    const held = try arena.alloc(@import("operating_point").Nodeset, deck.held.len);
+    for (held, deck.held) |*hold, asked| {
+        const node = for (0..circuit.nodeCount()) |index| {
+            if (std.mem.eql(u8, circuit.nodeName(.from(index)), asked[0][2 .. asked[0].len - 1])) break index;
+        } else unreachable;
+        hold.* = .{ .node = .from(node), .volts = asked[1] };
+    }
     const report = try run.run(gpa, arena, testing.io, pool, &ledger, .{
         .circuit = circuit,
         .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
-        .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = deck.end, .print_step = deck.print_step, .step_max = step_max, .published = published, .start = if (deck.given) |values| .{ .initial = values } else .{ .operating_point = 0 } }} },
+        .parameters = .{ .op = &.{.{ .held = held }}, .tran = &.{.{ .end = deck.end, .print_step = deck.print_step, .step_max = step_max, .published = published, .start = if (deck.given) |values| .{ .initial = values } else .{ .operating_point = 0 } }} },
         .machine = &machine,
     });
     try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+    try testing.expectEqual(0, report.undecided.cells); // no point here is balanced between two states; a cell held off its balance is held
     return .{ .result = report.results[0], .steps = report.steps[0] };
 }
 
@@ -333,6 +345,85 @@ test "an RC from given values: capped and at the default control, ngspice's poin
     var circuit = try rcPulse(gpa);
     defer circuit.deinit();
     try checkDeck(gpa, &circuit, fixture.rc_given, &.{"v(out)"}, .same);
+}
+
+test "an RC let go from 1 V: ngspice's points and values" {
+    // Oracle: ngspice 47 on the same deck with `.ic` and no `uic`: 1e10 S hold the output while the operating
+    // point is solved (`cktload.c`), and nothing does from the first step on.
+    const gpa = testing.allocator;
+    var circuit = try rcPulse(gpa);
+    defer circuit.deinit();
+    try checkDeck(gpa, &circuit, fixture.rc_held, &.{"v(out)"}, .same);
+}
+
+test "two memory cells of SkyWater's transistors as drawn, let go from either side of their balance, fall as ngspice's do" {
+    // Oracle: ngspice 47's own C BSIM4 on the same deck with `.ic` and no `uic`.
+    const gpa = testing.allocator;
+    var circuit = try sky130.cells(gpa, 2);
+    defer circuit.deinit();
+    try checkDeck(gpa, &circuit, fixture.sky130_cells, &.{ "v(q0)", "v(b0)", "v(q1)", "v(b1)" }, .same);
+}
+
+test "a node to be held that something holds already is left out at the same volts, and refused at others with both" {
+    // Oracle: by hand. ngspice 47 takes every one of these, and its source carries 1e10 S times the difference, 5e9 A for
+    // half a volt. `a` is on a source of 1 V, `f` 0.5 V above it by another, `b` on `a` by a coil. A coil joins `c` and `d`,
+    // which nothing holds: each has 1 kohm to ground, so that `c` held at 0.7 V sends 0.7 mA through the coil. `e` is twice `a`, by a controlled source.
+    const gpa = testing.allocator;
+    var circuit = built: {
+        const card = try device.prepare(gpa, .vcvs, &.{.{ .name = "gain", .value = 2 }}, &.{});
+        defer gpa.free(card);
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 6, .name_bytes = 6, .voltage_sources = 2, .resistors = 5, .batches = 2 });
+        errdefer b.deinit();
+        var nodes: [6]core.circuit.NodeId = undefined;
+        for (&nodes, "abcdef") |*node, name| node.* = b.node(&.{name});
+        b.voltageSource(nodes[0], ground, 1);
+        b.voltageSource(nodes[5], nodes[0], 0.5);
+        for (nodes[1..]) |node| b.resistor(node, ground, 1e3);
+        const coils = try device.card(&b, .lrs, .{}, 2);
+        coils.instance(&b, .{ nodes[0], nodes[1] }, .{ .l = 1e-9 });
+        coils.instance(&b, .{ nodes[2], nodes[3] }, .{ .l = 1e-9 });
+        const follower = try device.productionCard(&b, .vcvs, card, 1);
+        try follower.instance(&b, &.{ nodes[4], ground, nodes[0], ground }, &.{});
+        break :built try b.finish();
+    };
+    defer circuit.deinit();
+    const Hold = @import("operating_point").Nodeset;
+    const Clash = @import("operating_point").held.Clash;
+    const Case = struct { held: []const Hold, clash: ?Clash = null, c: f64 = 0 };
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var plain: []const f64 = &.{};
+    for ([_]Case{
+        .{ .held = &.{} },
+        .{ .held = &.{ .{ .node = .from(0), .volts = 1 }, .{ .node = .from(1), .volts = 1 }, .{ .node = .from(5), .volts = 1.5 } } },
+        .{ .held = &.{.{ .node = .from(1), .volts = 0.2 }}, .clash = .{ .node = .from(1), .asked = 0.2, .stands = 1 } },
+        .{ .held = &.{.{ .node = .from(5), .volts = 1 }}, .clash = .{ .node = .from(5), .asked = 1, .stands = 1.5 } },
+        .{ .held = &.{.{ .node = .from(2), .volts = 0.7 }}, .c = 0.7 },
+        .{ .held = &.{ .{ .node = .from(2), .volts = 0.7 }, .{ .node = .from(3), .volts = 0.7 } }, .c = 0.7 },
+        .{ .held = &.{ .{ .node = .from(2), .volts = 0.7 }, .{ .node = .from(3), .volts = 0.1 } }, .clash = .{ .node = .from(3), .asked = 0.1, .stands = 0.7 } },
+        .{ .held = &.{.{ .node = .from(4), .volts = 0.3 }}, .clash = .{ .node = .from(4), .asked = 0.3, .stands = std.math.nan(f64) } },
+    }, 0..) |case, index| {
+        errdefer std.debug.print("case {d}\n", .{index});
+        var ledger: probe.Ledger = try .init(gpa, 1, 2);
+        defer ledger.deinit(gpa);
+        const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &circuit, .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }}, .parameters = .{ .op = &.{.{ .held = case.held }} }, .machine = &machine });
+        if (case.clash) |clash| {
+            const found = report.refusals[0].?.held;
+            try testing.expectEqual(clash.node, found.node);
+            try testing.expectEqual(clash.asked, found.asked);
+            try testing.expect(clash.stands == found.stands or std.math.isNan(clash.stands) and std.math.isNan(found.stands));
+            continue;
+        }
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+        const volts = report.results[0].data;
+        if (index == 0) plain = volts;
+        // What stands already changes no bit of the point, a source's current among them.
+        if (case.c == 0) try testing.expectEqualSlices(f64, plain, volts);
+        try testing.expectApproxEqAbs(case.c, volts[2], 1e-9);
+        try testing.expectApproxEqAbs(case.c, volts[3], 1e-9);
+    }
 }
 
 test "a rectifier with EM1: capped and at the default control, ngspice's points and values within the fixture's tolerances" {

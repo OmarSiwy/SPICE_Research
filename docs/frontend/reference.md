@@ -18,6 +18,8 @@ elements and cards, in any order
 | `Rname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp= noisy=]` | also `r=value` |
 | `Cname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp=]` | |
 | `Lname a b value\|model [tc1= tc2= m= scale= temp= dtemp=]` | |
+| `Uname a b ref model l=length [n=steps]` | `.model name urc(rperl=1000 cperl=1p k=1.5 fmax=1g [isperl= rsperl=])` |
+| `Kname Lname Lname [Lname ...] k` | every pair of them coupled, `M = k sqrt(L1 L2)` |
 | `Vname + - [dc] value [ac mag [phase]] [shape]` | |
 | `Iname from to [dc] value [ac mag [phase]] [shape] [m=]` | the current leaves the second node |
 | `Ename + - c+ c- gain` | |
@@ -76,7 +78,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.pac frequency dec\|oct\|lin points from to [sidebands]` | |
 | `.pnoise v(out) source dec\|oct\|lin points from to frequency` | |
 | `.trannoise v(out) [points=20] [time=]` | of the `.tran` above |
-| `.ic v(node)=value ...` | with `uic`, and where an oscillator starts |
+| `.ic v(node)=value ...` | where a transient starts, held while its operating point is solved; with `uic` without one |
 | `.nodeset v(node)=value ...` | |
 | `.temp degrees [degrees ...]`, `.option key=value ...` | [the options](7-analyses.md#options) |
 

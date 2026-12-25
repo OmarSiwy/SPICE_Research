@@ -76,12 +76,33 @@ A shape line here serves one combination of flags: ASAP7's eight cards share the
 *What an evaluation consisted of*, before the kernel: the same `evalQ` on ASAP7's n card in families that carry fewer partials, one quiet core. All 20 partials 3,690 ns; without the temperature's two 2,640; without the 13 this card does not use 2,390;
 no partial at all, the values alone, 1,750. Noise is not in it. So half is the values, and leaving out what nobody reads would have brought the run from 4.8 to some 3.1 s: not enough, and the kernel has none of them.
 
-*What came* (25 December 2026, DECISIONS VK16): the line is met, in two quiet pairs on one core (`/tmp/quiet-finkernel.sh`, both ALONE):
+*What came* (25 December 2026, DECISIONS VK16): the line is met. **The numbers to quote** are of a circuit where every stage switches: inverter chains of 125 stages side by side on one pulse, ASAP7's cards, 0.7 V, 0.5 fF a stage, 1 ns.
+ngspice is 47 with KLU and openvaf-r's build of the same `.va`, compiled `-O3 -march=znver2`: its serial build on one core, on four its OpenMP build of the same source with 4 threads. Two pairs, both ALONE (others took 50% and 21% of one of the four cores). Ours is the best of three runs, ngspice's one run:
+
+| all switching | ours | ngspice 47 | times faster |
+|---|---|---|---|
+| 1,000 transistors, one core | 0.411 and 0.423 s | 5.60 and 5.24 s | 13.6 and 12.4 |
+| 1,000, four cores | 0.125 and 0.127 s | 1.93 and 1.90 s | 15.4 and 14.9 |
+| 4,000, one core | 1.66 and 1.68 s | 31.9 and 28.6 s | 19.2 and 17.0 |
+| 4,000, four cores | 0.470 and 0.474 s | 16.1 and 14.1 s | 34.2 and 29.8 |
+
+*The curves were compared first*, every 60th or so of the stages: serial and OpenMP the same bytes, ours within 4.0e-4 of the supply (rms), all 220 points, each stage looked at swinging by 0.72 V or more; ours the same bytes at 1 and 4 workers.
+
+**One long chain, which was published first, is mostly at rest.** In its 1 ns the pulse comes as far as stage 125 and not to stage 150: 70 to 75% of the 1,000 transistors and 93 to 94% of the 4,000 never switch. That had not been looked at. The ratios do not come from it: ours takes 4% less to 6% more on the circuit where all switch, ngspice up to 13% more or 9% less.
+
+| one chain, mostly at rest | ours | ngspice 47 |
+|---|---|---|
+| 1,000, one core | 0.394 and 0.398 s | 5.06 and 5.08 s |
+| 1,000, four cores | 0.118 and 0.121 s | 1.85 and 1.89 s |
+| 4,000, one core | 1.73 and 1.75 s | 28.2 and 31.4 s |
+| 4,000, four cores | 0.461 and 0.473 s | 14.3 and 14.7 s |
+
+The same chain with the kernels and before them, two earlier pairs, ngspice on one core:
 
 | ASAP7 transistors | with the kernels | before them | ngspice 47 |
 |---|---|---|---|
 | 1,000 | 0.403 and 0.404 s | 4.60 and 4.58 s | 5.25 and 5.17 s |
-| 1,000, four cores | 0.125 and 0.123 s | 1.23 and 1.25 s | not run |
+| 1,000, four cores | 0.125 and 0.123 s | 1.23 and 1.25 s | above |
 | 4,000 | 1.79 and 1.79 s | 17.9 s, a run of its own | 28.7 and 28.2 s |
 
 The kernels agree with VerA's own evaluation within 1e-9 for currents and charges and 1e-6 for their partials, as every kernel but BSIM4's does, on their own cards and on 200 random ones of each polarity (`tests/model_kernels.zig`); `tests/finfet.zig` passed unchanged, and got 18 biases with the drain below the source, every terminal against ngspice 47, at rest and at 1 GHz. No other kernel's text changed, all 30 compared.

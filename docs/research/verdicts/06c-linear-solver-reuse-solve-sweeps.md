@@ -459,6 +459,22 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **The cheap form is closed.** Asked at the run's own step the trial would pass and the steps' factors would not: at 10 ps the pair's hold is 1.2e-7 of its diagonal, which f32 does not see ([held-blind](#held-blind-a-held-matrix-with-something-in-it-that-f32-does-not-see-taken)). The exact factor is right for such a matrix as it stands.
 - **What is left.** The nodes taken out before the solve, as HF13 takes out currents: a node with two branches is a link of a chain, and taken out exactly it leaves one branch and no fill. To be built when a real circuit of some thousand transistors is hit.
 
+### held-single-solve One solve a step behind a held factor in a linear circuit: TAKEN
+
+- **What it is.** SC16 solves twice on a new length of step, the second time to test the factor. A held solve tests each answer on the matrix itself, so there the second is left out.
+- **What it gave.** IBM's transient grid, alone on the machine: 37.6 to 31.0 s on four workers and 61.2 to 50.1 on one, 1,424 solves for 2,012 at the same time points, within 0.26 microvolts of a run with a whole factor, as before. One line of code. Seven small decks with a linear model keep their error, but none of them is both linear and held, so they say nothing about it.
+- **Evidence.** [DECISIONS SC16](../../DECISIONS.md), [the line and its result](../../../research/giants/logs/line.txt). Code: `src/analysis/tran.zig`; its test in `tests/held.zig`.
+
+### held-lasting An exact factor kept for a length of step that lasts: DISCARDED
+
+- **What it is.** Per length of step the shelf adds up what held solves cost beyond an exact one. When that sum reaches a factor's price, the length gets an exact factor of its own, and keeps it.
+- **Reasoning.** It is the rule of who rents skis: buy when the rent paid equals the price, and you never pay more than twice the best. The lengths of a run are few because corners cut the step and it doubles back the same way: 20 in 1,424 steps of IBM's grid.
+- **Why it is out.** The line asked for 0.6 of the solve that is left. Alone on the machine it gives 0.59 on one worker and 0.86 on four: the exact factor's solve is serial, 20.0 s on four workers for 23.6 on one, where the held one goes from 40.2 to 23.1. For some 90 lines four workers gain 2 s of 31.
+- **What misled.** The day before it had read 0.45 on both, beside others' work, and was offered on that. A time that is no `timed.sh` ALONE is no time.
+- **What went another way.** First tried was a finer cut of the held factor for all lengths: 0.71 of the solve's time at best, and never under four directions a solve, since most lengths lean on a neighbour's factor whatever its cut.
+- **What would reopen it.** An exact solve that several workers share; then one worker's 50.1 to 34.6 s would show on four too.
+- **Evidence.** [the line and its result](../../../research/giants/logs/line.txt); the code and its test on branch `giants`, 7f5f923d.
+
 ### coil-start A coil taken for a wire where the operating point looks for supplies: TAKEN
 
 - **What it is.** The start that needs 2 iterations on a chip (ST1) looks for its rails from the sources through resistors. A coil is a device of the model library, so the search ends at it, the rail is an unknown like any other, and every stage hangs on it.

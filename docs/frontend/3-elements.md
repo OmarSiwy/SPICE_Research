@@ -7,6 +7,8 @@ The first letter of a name chooses the element. `[x]` may be left out. `key=valu
 | `R` | resistor | `r1 a b 1k` |
 | `C` | capacitor | `c1 a b 1p` |
 | `L` | inductor | `l1 a b 1n` |
+| `K` | coupled inductors | `k1 l1 l2 0.98` |
+| `U` | a line of resistance and capacitance | `u1 a b 0 wire l=1m` |
 | `V` | voltage source | `v1 plus minus 1.8` |
 | `I` | current source | `i1 from to 1m` |
 | `E` | voltage by a voltage | `e1 plus minus cplus cminus gain` |
@@ -41,6 +43,52 @@ The value at temperature T is `value * (1 + tc1 (T - 27) + tc2 (T - 27)^2)`. `m=
 The value of an R or a C may follow voltages: `r='100+20*abs(v(a,b))'`, more on that [below](#b-and-values-that-follow-the-circuit). Where the voltage stands only in products with a zero it is gone and the value is a number, as in the resistors of GlobalFoundries' 180 nm kit, `r='r0*(1+k1*v(a,b))'` with `k1=0`. A `.step` that gives `k1` another value is refused.
 
 A coil's current is an answer you can ask for: `i(l1)`. A resistor's is not; divide its voltage, or put a 0 V source in series.
+
+## K, coupled coils
+
+```spice
+A transformer of one to two
+v1 s 0 sin(0 1 10meg)
+r1 s a 1
+l1 a 0 10u
+l2 b 0 40u
+k1 l1 l2 0.999
+rl b 0 1k
+.tran 1n 500n
+.meas tran high max v(b) from=300n
+.end
+```
+
+```text
+high                =  1.986338e+00 at=  4.254667e-07
+```
+
+`k1 l1 l2 0.999` gives the two coils the mutual inductance `k * sqrt(l1 * l2)`. The dots are at their first nodes: both of `v(a)` and `v(b)` rise together, and a negative `k` turns one round. The voltage goes with the root of the inductances, so four times the henries are twice the volts.
+
+- Three coils and more on one card, `k1 l1 l2 l3 0.9`, couple every pair of them.
+- The card stands beside its coils, in the same subcircuit. It takes parameters: `k1 l1 l2 {kc}`.
+- `k = 1` works and has no leakage. More than 1 is refused, and so are three coils that no real ones could be, 0.9 and 0.9 and -0.9: such a group gives more energy than it takes.
+- `i(l1)` is the coil's own current.
+
+## U, a wire of resistance and capacitance
+
+```spice
+A step at the end of a long wire
+v1 in 0 pulse(0 1 0 1p 1p 1 2)
+u1 in out 0 wire l=1m
+.model wire urc(rperl=1meg cperl=200p)
+.tran 1p 1n
+.meas tran half when v(out)=0.5
+.end
+```
+
+```text
+half                =   7.60691e-11
+```
+
+`u1 a b ref model l=length` is a wire of `rperl` ohms and `cperl` farads a metre between `a` and `b`, its capacitance to `ref`; here 1 kohm and 200 fF over a millimetre. A long one is slower at its end than one resistor and one capacitor say: half the step is there after 0.38 `R C`, not 0.69.
+
+It becomes a ladder of ordinary resistors and capacitors, finer at both ends, as in ngspice. How many steps it takes from `fmax`, the highest frequency you care about (1 GHz unless you say), or from `n=` on the card. `isperl` in the model puts diodes in place of the capacitors, for a diffused resistor.
 
 ## V and I
 
