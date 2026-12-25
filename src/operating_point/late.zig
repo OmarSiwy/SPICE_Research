@@ -140,30 +140,28 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             }
         }
         if (alone.state.verdicts[0] != .converged and nodes.len > 0) {
-            // The rest of the circuit climbs with them held at 0 V, and they are let go from
-            // there, or everything from zero where that climb fails too. No solve of the
-            // resting circuit can confirm the point.
-            // Where a gate's charge is summed along the path, the sources are raised first:
-            // the slow rise is the path (DECISIONS C14).
+            // From zero, so that the nodes without a DC path start without charge; where a gate's
+            // charge is summed along the path the sources are raised, for the slow rise is that
+            // path (DECISIONS C14). No solve of the resting circuit can confirm the point.
             @memset(alone.x, 0);
-            const raised = adrift.bendsPath(context.circuit, context.layout, nodes) and try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x, nodes, true);
-            var held = false;
-            if (!raised) {
+            const raised = adrift.bendsPath(context.circuit, context.layout, nodes);
+            var climbed = false;
+            var rests = try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x, nodes, raised);
+            if (!rests) {
+                // The rest of the circuit climbs with them held at 0 V, and they are let go from there.
                 alone.anchors = nodes;
                 alone.stands = false;
                 @memset(alone.x, 0);
                 alone.state.restart(0, alone.ladder.coldStart(0));
                 assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
                 try alone.solve(gpa, context);
-                held = alone.state.verdicts[0] == .converged;
-                if (!held) @memset(alone.x, 0);
+                climbed = alone.state.verdicts[0] == .converged;
+                rests = climbed and try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x, nodes, false);
             }
             alone.ladder.records[0].adrift = true;
-            alone.state.verdicts[0] = .failed;
-            if (raised or try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x, nodes, false)) {
-                alone.state.verdicts[0] = .converged;
-                if (!held) alone.ladder.acceptSettled(0);
-            } else alone.ladder.records[0].converged_on = null;
+            alone.state.verdicts[0] = if (rests) .converged else .failed;
+            if (rests and !climbed) alone.ladder.acceptSettled(0);
+            if (!rests) alone.ladder.records[0].converged_on = null;
         } else if (alone.state.verdicts[0] != .converged) {
             // From the last share of the sources that was solved, or from zero.
             @memcpy(alone.x[0..alone.ladder.saved.len], alone.ladder.saved);

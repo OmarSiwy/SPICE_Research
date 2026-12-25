@@ -736,6 +736,47 @@ test "a nodeset picks the state a latch is swept in, as it picks its operating p
     };
 }
 
+test "a node no DC current reaches is held while the rest climbs, where everything from zero does not settle" {
+    // Oracle: by hand, two equal capacitors between 1.8 V and ground hold the wire between them at
+    // 0.9 V; the diode's node is the one of the same deck without them, within SPICE's reltol for
+    // either solve. Two iterations a time step are enough for the wire, and not for a diode's own
+    // charge where its source jumps through a capacitor, however short the step.
+    const diode = "stray wire\nv1 in 0 1.8\nr1 in d 1k\nc3 in d 1p\nd1 d 0 dm\n.model dm d is=1e-14 n=1 cjo=1p\n.options itl4=2\n.op\n";
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const without = try answer(arena.allocator(), diode);
+    const with = try answer(arena.allocator(), diode ++ "c1 in w 1p\nc2 w 0 1p\n");
+    try testing.expectEqual(.complete, with.statuses[0]);
+    try testing.expectApproxEqAbs(0.9, try last(with.results[0], "v(w)"), 1e-6);
+    try testing.expectApproxEqAbs(try last(without.results[0], "v(d)"), try last(with.results[0], "v(d)"), 2 * 0.66e-3);
+}
+
+test "a floating gate whose charge is summed along the path stands where slowly raised sources put it" {
+    // Oracle: ngspice 47's transients of this deck with both sources raised from zero: v(g) 1.144672,
+    // 1.144671, 1.144670 and 1.144669 for a rise of 1 ps, 1 ns, 100 ns and 10 us, v(out) 0.015691.
+    // Sources that jump give 1.1658 there, one leap of the sum, and its operating point 1.1577.
+    const deck =
+        \\gate
+        \\.model n nmos level=1 vto=0.5 kp=100u tox=1e-8 lambda=0.02 nsub=1e16
+        \\.model p pmos level=1 vto=-0.5 kp=40u tox=1e-8 lambda=0.02 nsub=1e16
+        \\vdd vdd 0 1.8
+        \\vin in 0 1.8
+        \\c1 in g 40f
+        \\c2 g 0 20f
+        \\mp out g vdd vdd p w=10u l=1u
+        \\mn out g 0 0 n w=5u l=1u
+        \\cl out 0 1p
+        \\.op
+        \\
+    ;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const answers = try answer(arena.allocator(), deck);
+    try testing.expectEqual(.complete, answers.statuses[0]);
+    try testing.expectApproxEqAbs(1.14467, try last(answers.results[0], "v(g)"), 2e-4);
+    try testing.expectApproxEqAbs(0.015691, try last(answers.results[0], "v(out)"), 1e-4);
+}
+
 test "what cannot run is refused by name and line" {
     // Oracle: by hand, the line and the kind of fault put into each deck.
     tells = false;
