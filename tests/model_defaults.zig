@@ -221,7 +221,7 @@ test "a HEMT or a MESFET is the same transistor with its drain and source exchan
         }
         turned.points = points;
         errdefer std.debug.print("{s} exchanged\n", .{card.name});
-        try testing.expectEqual(0, try check(gpa, turned, kind, false, .terminal));
+        try testing.expectEqual(0, try check(gpa, turned, kind, false));
     }
     if (compared == 0) return error.SkipZigTest;
 }
