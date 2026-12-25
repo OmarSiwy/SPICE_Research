@@ -4,6 +4,7 @@ tags     holds what circuits.tsv says of devices, sources, coils and size agains
 decks    writes every deck, ngspice's (.cir) and the core's (.txt), into $COVERAGE/decks
 reader   ngspice on a fetched netlist as it came against ngspice on our rendering of it: the check of fetched.py
 fine     ngspice at its most careful, once a deck, for the errors: $COVERAGE/fine; beside other work
+other    the careful transient from the core's own operating point, for a circuit with two states (cram): a second reference
 time     one piece of under five minutes of the timings: ngspice (Sparse and KLU, serial and OpenMP) and the core on 1, 2 and 4
          cores, a process a run, into $RESULTS/pending; `pieces.py` runs it inside `timed.sh` until all is done
 table    the results as research/coverage/TABLE.md and logs/table.tsv
@@ -32,6 +33,7 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "vs-ngspice")]
 import blocks  # noqa: E402
 import compare  # noqa: E402
+import currents_at  # noqa: E402
 import deck  # noqa: E402
 import fetched  # noqa: E402
 import unseen  # noqa: E402
@@ -241,6 +243,28 @@ def fine():
                 if os.path.exists(stem + end):
                     os.remove(stem + end)
             print(f"{name}.{word}: {spent} s, {len(rows)} rows, whole {whole(d, rows)}, {how}", flush=True)
+
+
+def other():
+    """The careful transients from the core's operating point, by nodesets, for circuits whose memories nobody has written: `<name>.tran.other.json`.
+    Only where `currents_at.py` finds both points in balance; else one of them is no state of the circuit but an error."""
+    for name in names():
+        stem, d = os.path.join(ROOT, "fine", f"{name}.tran.other"), dict(decks(name))["tran"]
+        d.analysis, analysis, d.watch, watch = ("op",), d.analysis, list(d.nodes), d.watch
+        text, d.analysis, d.watch = d.core_text(), analysis, watch
+        with open(stem + ".txt", "w") as file:
+            file.write(text)
+        subprocess.run([DRIVER, stem + ".txt", stem + ".out", "workers=1", "repeats=1"], check=True, capture_output=True)
+        point = {k: v for k, v in currents_at.answers(stem + ".out").items() if k.startswith("v(")}
+        d.nodesets = [(n, point[f"v({n.lower()})"]) for n in d.nodes if f"v({n.lower()})" in point]
+        spent, rows, _, how = careful(d, stem)
+        far = max(abs(a - point[f"v({n.lower()})"]) for a, n in zip(rows[0][1:], d.watch))
+        print(f"{name}: {spent} s, {len(rows)} rows, whole {whole(d, rows)}, starts within {far:.2g} V of the core's point, {how}", flush=True)
+        with open(stem + ".json", "w") as file:
+            json.dump({"seconds": spent, "rows": rows, "options": how + ", nodesets at the core's point", "whole": whole(d, rows), "said": ""}, file)
+        for end in (".txt", ".out", ".cir", ".data"):
+            if os.path.exists(stem + end):
+                os.remove(stem + end)
 
 
 def core(text, stem, workers, repeats, pins=(), limit=LIMIT):
@@ -465,9 +489,12 @@ def timed():
     print("all done", flush=True)
 
 
-def truth_of(name, word):
-    path = os.path.join(ROOT, "fine", f"{name}.{word}.json")
-    return json.load(open(path))["rows"] if os.path.exists(path) else []
+def truth_of(name, word, rows=()):
+    """The careful run's rows. A circuit with a memory nobody has written has one from either state (`<name>.<word>.other.json`, started by
+    nodesets at the core's operating point, once `currents_at.py` found both in balance): the one that `rows` is nearer to."""
+    paths = [os.path.join(ROOT, "fine", f"{name}.{word}{more}.json") for more in ("", ".other")]
+    truths = [json.load(open(path))["rows"] for path in paths if os.path.exists(path)]
+    return min(truths, key=lambda truth: (apart(word, rows, truth) or [0, math.inf])[1], default=[])
 
 
 def least(side, tags=None):
@@ -515,7 +542,8 @@ def table():
     for c in CIRCUITS:
         for path in sorted(glob.glob(os.path.join(RESULTS, c["name"] + ".*.json"))):
             r, word = json.load(open(path)), os.path.basename(path).split(".")[1]
-            waves, truth = json.load(gzip.open(path[:-4] + "waves.gz", "rt")), truth_of(c["name"], word)
+            waves = json.load(gzip.open(path[:-4] + "waves.gz", "rt"))
+            sides = [(rows, truth_of(c["name"], word, rows)) for rows in (waves["ngspice"].get("Sparse") or waves["ngspice"].get("KLU"), waves["core"].get("1", []))]
             one, two, four = (least({tag: way for tag, way in r["ngspice"].items() if int(tag.partition(", ")[2] or 1) <= n}) for n in (1, 2, 4))
             core = {k: v for k, v in r["core"].items() if v["status"] == "complete"}
             mine, pair, wide = core.get("1"), least(core, ("1", "2")), least(core)
@@ -524,8 +552,8 @@ def table():
             said += [] if one else ["ngspice: " + (next((v["said"] for v in r["ngspice"].values() if v["said"]), "") or "stops")]
             gain = lambda theirs, ours: show(theirs[1]["seconds"] / ours["seconds"]) if theirs and ours else ""
             error = lambda e: show(e[1], 2) if e else ""
-            theirs, ours_ = apart(word, waves["ngspice"].get("Sparse") or waves["ngspice"].get("KLU"), truth), apart(word, waves["core"].get("1", []), truth)
-            (their_swing, their_period), (swing, length) = (moves(rows, truth) if word == "tran" else (None, None) for rows in (waves["ngspice"].get("Sparse") or waves["ngspice"].get("KLU"), waves["core"].get("1", [])))
+            theirs, ours_ = (apart(word, *side) for side in sides)
+            (their_swing, their_period), (swing, length) = (moves(*side) if word == "tran" else (None, None) for side in sides)
             if length is not None and "drive=autonomous" in c["is"]:
                 theirs, ours_ = [their_period] * 2 if their_period is not None else None, [length] * 2
             else:
@@ -575,4 +603,4 @@ def write():
 
 
 if __name__ == "__main__":
-    {"tags": tags, "decks": write, "reader": reader, "working": working, "fine": fine, "time": timed, "table": table, "judge": judge}[sys.argv[1]]()
+    {"tags": tags, "decks": write, "reader": reader, "working": working, "fine": fine, "other": other, "time": timed, "table": table, "judge": judge}[sys.argv[1]]()
