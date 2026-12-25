@@ -339,7 +339,8 @@ pub const Asker = struct {
             names.of("lin") => .linear,
             else => return asker.refuse(.form, control.card, "a sweep is 'dec', 'oct' or 'lin', its points, and two frequencies", .{}),
         };
-        if (points >= 1 and points <= 1e8) sweep.points = @intFromFloat(points);
+        // A whole number, halves up, as ngspice reads one (`inpgval.c`).
+        if (points >= 0.5 and points <= 1e8) sweep.points = @intFromFloat(@floor(points + 0.5));
         if (!sweep.valid()) return asker.refuse(.value, control.card, "a sweep of {d} points from {e} to {e}", .{ points, from, to });
         return sweep;
     }

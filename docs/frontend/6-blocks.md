@@ -37,7 +37,8 @@ Operating Point: 1 point
 - All other nodes inside are its own. From outside, `mid` in `xb` is `xb.mid`, and an element inside is `xb.x1.mn`.
 - `wn=1u` on the `.subckt` line is a parameter with a default. A call may give another value. A `.param` inside the body is a parameter too, and a call may give it as well.
 - A value on a call may name the call's others: `xm d g s b nfet w=2u nf=4 ad='w/nf*0.2u'`, the way layout tools write it. It means the block's plain numbers first, given or default, then what the call computes before it in the block's order, and only then what the caller calls so.
-- `m=4` on a call makes four of it side by side.
+- A name that a body does not define is its caller's, or the caller's caller's, and at last the deck's: a `{w}` in a block without a `w` of its own is that of whoever calls it.
+- `m=4` on a call makes four of it side by side; on a call inside a call the two multiply.
 - A subcircuit may call others and define its own. It may not call itself.
 - `.model` cards inside a subcircuit belong to it alone.
 
@@ -76,6 +77,8 @@ A path is found from the folder of the file that names it, not from where you st
 .endif
 ```
 
-The condition is any expression of parameters defined above it. The branches not taken are not read at all, so what they name need not exist. Inside a subcircuit a condition may not use that subcircuit's own parameters: they differ from call to call.
+The condition is any expression of parameters defined above it. The branches not taken are not read at all, so what they name need not exist. Inside a subcircuit a condition may not use that subcircuit's own parameters: they differ from call to call; nor a name that another subcircuit has too, for a call from there would mean that one. Nor may it use `temper`, as in ngspice.
+
+Corners in one go: with `.step param corner list 1 2 3` each run takes its own branch, and so does each point of a `.dc` over a parameter and each run of an `.mc` that draws one. Analysis and option cards (`.tran`, `.option`, `.ic`, `.meas`, ...) are the whole deck's: in a branch that a step turns they are refused.
 
 Next: [analyses](7-analyses.md).

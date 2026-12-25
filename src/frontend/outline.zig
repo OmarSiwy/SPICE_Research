@@ -72,6 +72,11 @@ pub const Outline = struct {
     models: std.ArrayList(Model) = .empty,
     controls: std.ArrayList(Control) = .empty,
     globals: std.ArrayList(Key) = .empty,
+    /// How the condition of each `.if` and `.elseif` that was asked turned out, in the deck's order: two walks of one deck with
+    /// the same answers are the same outline.
+    turns: std.ArrayList(bool) = .empty,
+    /// The random numbers these conditions asked for that may matter.
+    drawn: u64 = 0,
 
     /// The body `name` calls from inside `scope`: the nearest one out that defines it.
     pub fn subcircuit(outline: *const Outline, scope: u32, name: Key) ?u32 {

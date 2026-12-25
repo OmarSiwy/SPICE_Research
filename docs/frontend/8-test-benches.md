@@ -126,7 +126,7 @@ m1 d g 0 0 n w=2u l=0.1u
 .step vsup 1.0 1.4 0.2
 ```
 
-Several `.step` cards give every combination; the first changes slowest.
+Several `.step` cards give every combination; the first changes slowest, and a later one may go by its value: `.step param w list {l*2} {l*4}` behind a step of `l`. Every card of the deck is worked out anew for each value, `.meas ... when v(out)={vdd/2}` too.
 
 ```spice
 A divider with a load that steps and a resistor that warms
