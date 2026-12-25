@@ -34,9 +34,9 @@ module bsim3(d, g, s, b);
     parameter integer paramchk = 0;
     parameter integer binunit = 1;
     parameter real version = 3.3 from [3.05:3.35]; // 3.24 for 3.2.4, as the reader writes it
-    parameter integer nqsmod = 0 from [0:0];
-    parameter integer acnqsmod = 0 from [0:0];
-    parameter integer acm = 0 from [0:0];
+    parameter integer nqsmod = 0 from [0:1); // 1 is not built
+    parameter integer acnqsmod = 0 from [0:1); // 1 is not built
+    parameter integer acm = 0 from [0:1); // 1 is not built
     parameter real tnom = $simparam("tnom");          // degC
     parameter real tox  = 150.0e-10;     // m
     parameter real toxm = 150.0e-10;     // m (default: tox)
@@ -897,7 +897,6 @@ module bsim3(d, g, s, b);
         t1 = vdsat - vdsx - delta_at;
         t2 = sqrt(t1 * t1 + 4.0 * delta_at * vdsat);
         vdseff = vdsat - 0.5 * (t1 + t2);
-        if (vdsx == 0.0) vdseff = 0.0;
 
         // ---- VAsat (uses Vdsat, pre-clamp Vdseff)
         tmp4 = 1.0 - 0.5 * abulk * vdsat / vgst2vtm;
@@ -907,7 +906,8 @@ module bsim3(d, g, s, b);
         t1 = 2.0 / lambda - 1.0 + t9;
         vasat = t0 / t1;
 
-        if (vdseff > vdsx) vdseff = vdsx;
+        // Rounding alone puts it over vds; at vds of 0 the smooth form keeps its slope, which the channel's conductance there is.
+        if ((vdseff > vdsx) && (vdsx > 0.0)) vdseff = vdsx;
         diffvds = vdsx - vdseff;
 
         // ---- VACLM, VADIBL, VA, VASCBE
@@ -1038,7 +1038,8 @@ module bsim3(d, g, s, b);
                         tcen = ldeb * exp(t1);
                         t2 = 1.0e-3 * tox;
                         t3 = ldeb - tcen - t2;
-                        tcen = ldeb - 0.5 * (t3 + sqrt(t3 * t3 + 4.0 * t2 * ldeb));
+                        // Half of t3 and its root as a quotient: under a strong gate t3 is some -1e14 ldeb, and the slope of the sum rounds to noise.
+                        tcen = ldeb - 2.0 * t2 * ldeb / (sqrt(t3 * t3 + 4.0 * t2 * ldeb) - t3);
                         coxcv = (1.03594e-10 / tcen) / (cox + 1.03594e-10 / tcen);
                     end
                     qac0 = coxcv * (vfbeff - vfbq);
