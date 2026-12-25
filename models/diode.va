@@ -24,9 +24,18 @@
 //     vdmos.va and mos1.va.
 //
 // Geometry (diosetup.c): IS, ISR, IKF, IKR, CJO and 1/RS scale with AREA,
-// JSW and CJP with PJ; LEVEL=3 takes AREA and PJ from W and L (+XW) and adds
-// the metal and poly plate caps. A given JSW with NS is its own sidewall
-// diode, without NS it merges into IS, as dioload.c does.
+// JSW, IKP and CJP with PJ; LEVEL=3 takes AREA and PJ from W and L (+XW) and adds
+// the metal and poly plate caps. JSW with NS is a sidewall of its own
+// characteristic, without NS it has the bottom's, as dioload.c does.
+//
+// 24 December 2026, against dioload.c: IKF and IKR limit the bottom's current,
+// with its recombination and tunnelling, and IKP (new) the sidewall's; one knee
+// limited the sum. Recombination goes on in reverse by its own formula, as
+// ngspice's head has it (5314f238); release 47 holds it at -3*vte, this file
+// had none. The sidewall that shares the bottom's characteristic carries
+// nothing in breakdown, and a plate without XOM or XOI has no capacitance
+// (diosetup.c:296 takes its default of 1e4 Angstrom as metres), in both.
+// RS under a nano-ohm counts; it was raised to one.
 //
 // Self-heating is the variant diode_t (ports a, c, tj), this file with the
 // SELFHEATING macro defined (build.zig model_variants), which the netlist reader
@@ -71,6 +80,7 @@ module diode(a, c);
     parameter real gmin = $simparam("gmin") from [0:inf); // S  junction shunt, .options gmin
     parameter real tt   = 0.0    from [0:inf);  // s    transit time (diffusion charge)
     parameter real ikr  = 0.0    from [0:inf);  // A    reverse knee (0 = off)
+    parameter real ikp  = 0.0    from [0:inf);  // A    forward knee of the sidewall (x PJ, 0 = off)
     aliasparam js = is;
     aliasparam mj = m;
     aliasparam vb = bv;   // dio.c IOPR spellings, bound on this model only
@@ -90,11 +100,11 @@ module diode(a, c);
     parameter real lm   = 0.0    from [0:inf);   // m    metal cap length (LEVEL=3)
     parameter real wm   = 0.0    from [0:inf);   // m    metal cap width (LEVEL=3)
     parameter real xm   = 0.0;                   // m    metal masking and etching
-    parameter real xom  = 1e-6   from (0:inf);   // m    metal-to-bulk oxide
+    parameter real xom  = 1e4    from (0:inf);   // m    metal-to-bulk oxide (default as ngspice's: no plate)
     parameter real lp   = 0.0    from [0:inf);   // m    poly cap length (LEVEL=3)
     parameter real wp   = 0.0    from [0:inf);   // m    poly cap width (LEVEL=3)
     parameter real xp   = 0.0;                   // m    poly masking and etching
-    parameter real xoi  = 1e-6   from (0:inf);   // m    poly-to-bulk oxide
+    parameter real xoi  = 1e4    from (0:inf);   // m    poly-to-bulk oxide (the same)
 
     // ---- sidewall junction --------------------------------------------------
     parameter real jsw  = 0.0    from [0:inf);   // A    sidewall saturation current (x PJ)
@@ -163,10 +173,10 @@ module diode(a, c);
     real tk, tnomk, ratio, dtk, vtnom, egp, nbvx, vtebrk;
     real egfet, egfet1, fact1, fact2, arg1, argt, pbfact, pbfact1;
     real pbo, gmaold, gmanew, mt, vj_t, cjo_t, is_t, isr_t, bv_t, rs_t, xbv;
-    real ae, pe, issw_t, isep_t, vtsw, usw, ihisw, pbosw, gmaswold, gmaswnew, php_t, cjp_t;
+    real ae, pe, issw_t, isep_t, itot, vtsw, usw, ihisw, pbosw, gmaswold, gmaswnew, php_t, cjp_t;
     real ibvx, ibvmiss, vfcs, ccox, epsox;
     integer kbv;
-    real vtt, ftun, itun_t, itunsw_t, ut, utlim, itun;
+    real vtt, ftun, itun_t, itunsw_t, ut, utlim, etun;
 `ifdef SELFHEATING
     real tamb, vte_a, is_a, pwr;
 `endif
@@ -282,15 +292,18 @@ module diode(a, c);
             is_t = is * ae * exp(egfet1 / (n * vtnom) - egfet / vte + (xti / n) * ln(ratio));
         else
             is_t = is * ae * exp((ratio - 1.0) * egp / vte + (xti / n) * ln(ratio));
-        // JSW(T) with NS. A given NS makes it its own diode; otherwise it
-        // joins IS (dioload.c).
+        // JSW(T) with NS. A given NS gives it its own characteristic; otherwise it
+        // has the bottom's (dioload.c).
         if (tlev == 2)
             issw_t = jsw * pe * exp(egfet1 / (ns * vtnom) - egfet / vtsw + (xti / ns) * ln(ratio));
         else
             issw_t = jsw * pe * exp((ratio - 1.0) * egp / vtsw + (xti / ns) * ln(ratio));
+        itot = is_t + issw_t;
         isep_t = 0.0;
-        if ($param_given(ns)) isep_t = issw_t;
-        else is_t = is_t + issw_t;
+        if ($param_given(ns)) begin
+            isep_t = issw_t;
+            issw_t = 0.0;
+        end
 
         // diotemp.c: ISR(T) rides NR and reuses XTI.
         vterec = nr * vt;
@@ -325,22 +338,23 @@ module diode(a, c);
         // by the area.
         ibvx = (level == 3) ? ibv * ae : ibv;
         xbv = bv_t;
-        if (bv > 0.0 && ibvx >= (is_t + isep_t) * bv_t / vt) begin
-            xbv = bv_t - vtebrk * ln(1.0 + ibvx / (is_t + isep_t));
+        if (bv > 0.0 && ibvx >= itot * bv_t / vt) begin
+            xbv = bv_t - vtebrk * ln(1.0 + ibvx / itot);
             kbv = 0;
             ibvmiss = 1.0;
             while (kbv < 25 && ibvmiss > 0.0) begin
-                xbv = bv_t - vtebrk * ln(ibvx / (is_t + isep_t) + 1.0 - xbv / vt);
-                ibvmiss = abs((is_t + isep_t) * (exp((bv_t - xbv) / vtebrk) - 1.0 + xbv / vt) - ibvx)
+                xbv = bv_t - vtebrk * ln(ibvx / itot + 1.0 - xbv / vt);
+                ibvmiss = abs(itot * (exp((bv_t - xbv) / vtebrk) - 1.0 + xbv / vt) - ibvx)
                         - $simparam("reltol") * ibvx;
                 kbv = kbv + 1;
             end
         end
 
-        // diotemp.c: RS(T). Floored like vdmos.va's rtemp(): the quadratic
-        // can be driven <= 0 and the stamp below divides by it.
+        // diotemp.c: RS(T). Its quadratic can be driven <= 0 and the stamp below
+        // divides by it, so it has a floor, far under what a card gives:
+        // SkyWater's have 981e-12 over the area.
         rs_t = rs * (1.0 + trs * dtk + trs2 * dtk * dtk) / ae;
-        if (rs_t < 1.0e-9) rs_t = 1.0e-9;
+        if (rs_t < 1.0e-15) rs_t = 1.0e-15;
 
         // ==== bias-dependent ================================================
         // pnjlim first, where dioload.c runs it. The tangent continuation
@@ -355,7 +369,7 @@ module diode(a, c);
         vcrit = vte_a * ln(vte_a / (1.4142135623730951 * is_a));
         vd  = $limit(V(ai, c), "pnjlim", vte_a, vcrit);
 `else
-        vcrit = vte * ln(vte / (1.4142135623730951 * (is_t + isep_t)));   // diotemp.c
+        vcrit = vte * ln(vte / (1.4142135623730951 * itot));   // diotemp.c
         vd  = $limit(V(ai, c), "pnjlim", vte, vcrit);
 `endif
 
@@ -371,6 +385,12 @@ module diode(a, c);
         else
             id = -is_t * (1.0 + pow(3.0 * vte / (vd * 2.718281828459045), 3.0));
         ihisw = 0.0;
+        if (issw_t > 0.0) begin
+            if (vd >= -3.0 * vte)
+                ihisw = issw_t * ((exp(ulim) * (1.0 + (u - ulim))) - 1.0);
+            else
+                ihisw = -issw_t * (1.0 + pow(3.0 * vte / (vd * 2.718281828459045), 3.0));
+        end
         if (isep_t > 0.0) begin
             usw = vd / vtsw;
             if (vd >= -3.0 * vtsw)
@@ -379,12 +399,11 @@ module diode(a, c);
                 ihisw = -isep_t * (1.0 + pow(3.0 * vtsw / (vd * 2.718281828459045), 3.0));
         end
 
-        // ISR/NR recombination current (dioload.c), forward region only
-        // (vd >= -3*vte): isr(T)*(e^{vd/(nr*vt)}-1)
+        // ISR/NR recombination current (dioload.c): isr(T)*(e^{vd/(nr*vt)}-1)
         // times the depletion generation factor ((1-vd/vj(T))^2+0.005)^(M(T)/2).
         // NR multiplies the raw vt, not vte. Same tangent continuation past 80.
         irec = 0.0;
-        if (isr > 0.0 && vd >= -3.0 * vte) begin
+        if (isr > 0.0) begin
             ur     = vd / vterec;
             urlim  = min(ur, 80.0);
             genfac = pow((1.0 - vd / vj_t) * (1.0 - vd / vj_t) + 0.005, mt / 2.0);
@@ -393,7 +412,8 @@ module diode(a, c);
 
         // Reverse breakdown (dioload.c): past -xbv each junction current is
         // REPLACED by -is(T)*exp(-(xbv+vd)/vtebrk), vtebrk = NBV*vt; it
-        // reads -is at the knee and -IBV at -BV(T). Armed off the raw bv, as
+        // reads -is at the knee and -IBV at -BV(T). A sidewall without NS has
+        // none there (its `vdsw` is only set for a separate sidewall diode). Armed off the raw bv, as
         // ngspice's DIObreakdownVoltageGiven, and only below -3*vte, where
         // ngspice's forward branch ends. ngspice runs a mirrored pnjlim here,
         // which $limit cannot spell; the tangent continuation past
@@ -405,10 +425,9 @@ module diode(a, c);
             ihisw = -isep_t * exp(wlim) * (1.0 + (wb - wlim));
         end
 
-        // Tunnelling (dioload.c:352-372): the bottom and sidewall currents
+        // Tunnelling (dioload.c:455-481): the bottom and sidewall currents
         // each gain -Itun(T)*(exp(-vd/vtt) - 1) when their JTUN/JTUNSW is
-        // given, in every region, breakdown included, ahead of the IKF/IKR
-        // roll-off. A JTUN or JTUNSW left out is 0 and adds nothing.
+        // given, in every region, breakdown included, ahead of the knees. A JTUN or JTUNSW left out is 0 and adds nothing.
         // ponytail: tangent-continued past -vd/vtt = 80, which ngspice does
         // not do: it calls exp(-vd/vtetun) unclamped. The two part below
         // vd = -80*NTUN*vt, at 27 degC -20.69 V for NTUN = 10 and -62.08 V
@@ -416,22 +435,26 @@ module diode(a, c);
         // Itun(T)*e^80, 6e19 A for gf180's np_3p3 at 100 um^2, so only an unlimited
         // evaluation (a Newton iterate pnjlim does not limit in reverse)
         // reaches it.
-        itun = 0.0;
+        id = id + irec;
         if ($param_given(jtun) || $param_given(jtunsw)) begin
             ut    = -vd / vtt;
             utlim = min(ut, 80.0);
-            itun  = -(itun_t + itunsw_t) * ((exp(utlim) * (1.0 + (ut - utlim))) - 1.0);
+            etun  = (exp(utlim) * (1.0 + (ut - utlim))) - 1.0;
+            id    = id - itun_t * etun;
+            ihisw = ihisw - itunsw_t * etun;
         end
 
-        // Knee roll-off (dioload.c): cd / (1 + sqrt(cd/(IKF*AREA))) on the
-        // total forward current, recombination, sidewall and tunnelling
-        // included; IKR likewise below -3*vte. IKF/IKR have no temperature
-        // coefficient.
-        ihi = id + ihisw + irec + itun;
-        if (ikf > 0.0 && ihi > 0.0)
-            ihi = ihi / (1.0 + sqrt(ihi / (ikf * ae)));
-        if (ikr > 0.0 && vd < -3.0 * vte && ihi < -1.0e-18)
-            ihi = ihi / (1.0 + sqrt(ihi / (-ikr * ae)));
+        // Knees (dioload.c:485-513): cdb / (1 + sqrt(cdb/(IKF*AREA))) on the
+        // bottom's current, recombination and tunnelling included, IKR
+        // likewise below -3*vte; the sidewall's by IKP*PJ. None has a
+        // temperature coefficient.
+        if (ikf > 0.0 && vd >= -3.0 * vte && id > 1.0e-18)
+            id = id / (1.0 + sqrt(id / (ikf * ae)));
+        if (ikr > 0.0 && vd < -3.0 * vte && id < -1.0e-18)
+            id = id / (1.0 + sqrt(id / (-ikr * ae)));
+        if (ikp > 0.0 && ihisw > 1.0e-18)
+            ihisw = ihisw / (1.0 + sqrt(ihisw / (ikp * pe)));
+        ihi = id + ihisw;
 
         I(ai, c) <+ ihi + gmin * vd;
 
