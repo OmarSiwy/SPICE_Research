@@ -485,3 +485,35 @@ A row of over 4,096 entries, for which a group's 32 pieces would be over 128 lon
 5. a test holds a product with such a row to its definition, seen red without the second launch;
 6. it costs at most 40 lines of `src/`.
 
+**The result (25 December 2026): in, with one clause missed.** Program before and after in turns on the RTX 3070, the whole machine halted, both halts ALONE; 4a8439b9 against `main`'s 03cf17f3.
+
+| Line | Found | |
+|---|---|---|
+| 1. At least 3 s less | `layout_rw` 56.07 and 56.18 s before, 47.69 and 47.41 after: 8.6 s, 0.847; **3.9 s of them by the kernel, the rest by chance** (below) | holds |
+| 2. Steps, word, bytes | 1,015 and 1 rejected, 0xa5a5a5a5, both turns the same bytes; 542 rounds for 525 | holds |
+| 3. `layout_100k` against the host's window | 153,020 nodes at 79 points: at most 9.5e-6 V (`n126209`, the last point), as before; the new order of sums moved a node by at most 3.5e-8 V; two processes the same bytes | holds |
+| 4. Time of the small four, five turns | 1.002, 0.993, 1.000, 0.999 | holds |
+| 4. Bytes of the small four | three keep theirs; **`caravel_clocking_use` does not**: its longest row is 4,620 entries, and two of its four inverses have two or three such rows, cut into 6 and 9 parts. The longest of the others is 4,052 (`digital_pll_use`), 48 entries under the bound. Its 64 watched nodes moved by at most 7.3e-11 V; all 5,152 stand within 1.6e-7 V of the host's window | **missed** |
+| 5. A test, red without the second launch | `tests/card_oracle.zig`, a last row of 7,000 entries: 7 for 140,056 | holds |
+| 6. Lines | 39 | holds |
+
+The line of bytes was written on the belief that no small circuit has a row over 4,096 entries. The lead took it on the distance (25 December).
+
+**What of the 8.6 s is the kernel's: 3.9.** The new order of sums moved the count too, at the same steps: 5,016 applications for 5,505 and 9 inverses for 14. Another circuit may fall the other way. So one program ran `layout_rw` with the long rows uncut and cut, in turns, twice each, every kernel waited for (branch `card-beside-trial`; three turns ALONE, the fourth DISTURBED on the host at 63% of a core, its kernels within 1% of the second's):
+
+| Held product down, by length of step | Uncut, us a launch | Cut, parts added | Launches of the cut run | Saves, s |
+|---|---|---|---|---|
+| the longest | 775.5 | 412.9 | 9,484 | 3.44 |
+| a 4th of it | 577.2 | 344.8 | 1,422 | 0.33 |
+| a 16th | 454.7 | 320.4 | 642 | 0.09 |
+| a 64th and a 256th | 337.3, 291.0 | 293.8, 276.9 | 416, 78 | 0.02 |
+| **all** | 8.63 s | 4.76 s | 12,042 | **3.87**, second turns 3.90 |
+
+*The control:* the product up, whose code is the same, takes 3.26 s both ways at these launches, and the transistors 32.1 to 32.3 ms a launch in all four runs.
+
+*The other 4.7 s, by arithmetic:* five inverses fewer are 3.0 s, 489 applications fewer some 2.2, 17 rounds more cost 0.7.
+
+*Two readings that were wrong first.* The whole 8.6 s were credited to the kernel; then 779 us of one morning's run were set against 392 of a run hours later, which gave 4.0 to 4.7 s. Kernels nobody had touched were 5 to 18% faster in that second run.
+
+The down product still takes 413 us where the one up takes 275. The H100 has not run this: 2.5 to 3.7 of its 21 s stand as an estimate of the kernel alone.
+
