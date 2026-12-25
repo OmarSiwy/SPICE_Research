@@ -247,6 +247,16 @@ def read_table(path):
     return np.fromfile(path, np.float64, offset=16).reshape(shape[0], shape[1] + 1)
 
 
+def beside_ngspice(case, run):
+    """To be called once before ngspice's seconds stand beside ours: `run` is given the word that keeps our waveform and runs our side. Every node of it is
+    held against stock ngspice's table of the case, and a run that stands still where the other moves is refused (compare.refuse_still). Returns what `run` does."""
+    with tempfile.TemporaryDirectory() as work:
+        wave = os.path.join(work, "wave")
+        done = run(f"waveform={wave}")
+        compare.refuse_still(case, read_table(os.path.join(DATA, "cases", case + ".ngspice")).tolist(), read_table(wave).tolist())
+    return done
+
+
 PART = 1000  # nodes a `wrdata`: ngspice writes nothing for a line of 11,000
 
 

@@ -85,6 +85,10 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault of ngspice 47, and of a comparison here: it does not solve its own HEMT inverter | outputs at -0.28 V under a supply of 2 V, nothing switches; its head is right; the 0.38 and 0.24 s and the 1,371 evaluations given for it were of that | M17 |
+| fault of ours: a MESFET ring that was called unchanged stood still in both programs | its load, a B source, had been replaced by a resistor so that both could read the deck; with its own load it swings alike in both. A circuit changed to be timed is looked at again | M17, `research/partials/README.md` |
+| fault: four of VerA's tests judged the machine's clock | they failed at a load of 60; the process's own time now. Local commit cd369f4dd over the pinned 205cb855f, three modules' tests green, to go out with the next change there | VerA `src/analog/clog2.zig`, `src/elab/segment.zig`, `lib/frontend/constfold.zig` |
+| open: `mesa.va` bounds none of its exponentials | its currents are no number from some 10 V on one of the corpus' cards and from 15 V on two; not compared with what ngspice says there | `models/mesa.va` |
 | fault of ngspice: an `.ic` on a node that a source holds is taken without a word | the node keeps the source's volts and the source carries 5e9 A for half a volt | C16 |
 | fault: under `uic` the nodes inside a device started at 0 V, wherever its terminals stood | of 22 kinds 10 took no step and 5 moved by up to 2.0 V, said to be complete; the kits' plain transistors by 0.65 to 1.8 V, alone and in pairs all six | DN5, [`given_start.py`](../../research/models/given_start.py) |
 | fault: under `uic` a bipolar's excess phase (PTF) and JFET2's traps started empty, in ngspice at rest | up to 0.76 V at the collector with TF of 100 ps and PTF of 30 degrees, 20 mV for the traps; the nodes hold the distance from rest since: 2.2 mV, which is ngspice's own step, and 5 uV | DN5 |
@@ -118,8 +122,16 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault: a clamp that kept a value and dropped its slope | `b3soifd` and `b3soidd` with `capmod=3`, drain and source on one node: the wafer's capacitance 5 to 7% off; branch `cards-bipolar` | M13, `tests/models.zig` |
 | fault: `paramchk=1` corrected nothing in BSIM3 and the SOI models | A2 over 1; found from Berkeley's own cards, no kit at hand has it; branch `cards-bipolar` | M13 |
 | measured: a test that compared nothing | a suite skips a model that is not in the build, and `gummel_poon` is not in the default one: green, and no card looked at. Count what was compared | M13 |
+
+### Speed
+
 | What | Result | Where |
 |---|---|---|
+| in: kernels for BSIM-CMG on ASAP7's cards, five shapes | 1,000 transistors 0.40 s on one core from 4.6, ngspice 47 5.2; 4,000 1.79 for 28.4 (quiet); 380 ns an evaluation, 3,310 operations where 1,996 had been counted | VK16 |
+| measured: what an evaluation of BSIM-CMG consists of, quiet | 3,690 ns with all 20 partials, 2,640 without the temperature's two, 2,390 without the 13 this card does not use, 1,750 the values alone; no noise in it | `research/finfet/README.md` |
+| out: leaving out the partials nobody reads, as a second body a model | 3.1 s at best for 1,000 transistors where the line was 1.7 | VK16 |
+| out: the HEMTs' partials completed, with a step bound of their own | missed: three of six circuits never reach today's error, for the print step bounds the steps and `trtol` does not | `research/partials/README.md` |
+| in: the MESFETs' and HEMTs' partials complete, at ngspice's error | 40 pairs a circuit: 0.96 to 1.03 of ngspice's error, 0.47 to 1.01 of the iterations before; `ab.py`, alone on its cores: 0.59 of the time on 200 HEMT inverters, 0.67 to 0.83 on three small HEMT circuits, 1.02 on two of MESFETs | M19; `research/partials/README.md` |
 | in: one solve a step behind a held factor in a linear circuit | IBM's transient grid, alone: 37.6 to 31.0 s on four workers, 61.2 to 50.1 on one; the solve 0.82 and 0.81 where 0.85 was allowed | SC16, held-single-solve |
 | out: an exact factor kept for a length of step that lasts | behind the line above the solve 0.59 on one worker and 0.86 on four, where 0.6 was the most: its solve is serial; the day before, on a busy machine, it had read 0.45 on both | held-lasting |
 | in, its line missed: the current of a source between two nodes paired with its node in the pivot sequence | an ammeter in every drain, over the deck without: 2.27 to 1.14 beside a controlled source, 1.18 to 1.17 and 1.09 to 1.08 without one, where 1.05 was asked; ngspice 47 pays 1.18 and the same 5.6% of iterations | SO13, lin-paired-sources |
@@ -135,18 +147,27 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | in: formulas (`bsource`, three models) in the default build | a cold `zig build test` 219.2 and 218.8 s with them, 212.4 and 214.7 without; ten seconds more was the line | NL19 |
 | measured: FinFETs against ngspice 47 in the same quiet run, one core, two pairs | 1,000 transistors 4.34 s for 4.98 and 5.06; 4,000 transistors 17.9 s for 27.5 and 26.2 | M16 |
 
+### Against others
+
+| What | Result | Where |
+|---|---|---|
+| measured: the whole set again at 0e6be8f4, ngspice 47, each circuit looked at and ALONE | 36 cases of `compare.py`, 7 of `fastest.py`, SkyWater's four and two longer runs: 1,000 transistors 4 to 9 times on one core but for chains, 10,000 12 to 45, 26 to 90 on four; slower on four circuits under 2 ms | [report](../../research/vs-ngspice/REPORT.md), 12 |
+| measured: what `logic_10k`'s ratio is made of | 7% of its transistors switch in its 0.36 ns; to 2 ns 20% do and it is 40 for 45. ngspice spends 52% of it in KLU's factor, 1 to 2% of a ring, a memory, a sampler and a chain of that size; ours evaluates 14% of the transistors an iteration. `logic_10k_awake`, a thin matrix and 75% switching, is at 7.4 and 14.9 | [report](../../research/vs-ngspice/REPORT.md), 12 |
+| in: one table of every speed published against a rival, with its circuit, who looked at both waveforms, ALONE or not, and our engine | 1,603 numbers, 687 with all four, 916 marked and kept: 701 lack ALONE alone, 158 a look at the waveform | `docs/paper/numbers.tsv`, `numbers.py` |
+| fault: `fastest.py` watched 64 nodes spread over all, and on `tran_chain_10k` and `tran_post_2k` none of them moved | "43 times" had nothing behind it but still nodes, 7e-14 V apart; it watches nodes that move now, and those agree too | `research/vs-ngspice/fastest.py` |
+| fault: SkyWater's drawn decks for ngspice asked for no solver, and Sparse 1.3 ran | minutes for 24 s, put down to a loaded machine for an hour; the published numbers were KLU's. `two_decks.py` refuses a deck that runs another solver than was asked | `research/vs-ngspice/two_decks.py` |
+| decided: no time against a rival before its waveform has been looked at | the coverage table's `ring` stood still, the HEMT inverters never switched in ngspice 47, a MESFET ring in neither program, and three quarters of the FinFET chain were at rest, all within two days. `compare.py` and `fastest.py` refuse a pair in which one side moves a node less than half as far as the other | `research/vs-ngspice/REPORT.md`, its first line |
+| fault of ours: the FinFET chain published on 25 December is mostly at rest | the pulse comes past stage 125 and not to 150 of 500 or 2,000 in its 1 ns, and nobody had looked; the circuit quoted now has every stage switching: 1,000 transistors 0.42 s for ngspice 47's 5.4 on one core, 0.13 for 1.9 on four, 4,000 1.67 for 30.3 and 0.47 for 15.1, two pairs alone; either program takes about as long on both circuits | [finfet](../../research/finfet/README.md), part 4 |
+| in: ngspice 47 with OSDI and OpenMP, the opponent for FinFETs on four cores | the flake's OpenMP build has no OSDI and loads no FinFET. Same source, KLU, `-O3 -march=znver2 -fopenmp`, XSPICE on; every byte of the serial build's curves on two chains; with 4 threads 2.7 to 2.9 times faster than it on 1,000 transistors, 2.0 to 2.1 on 4,000 | `research/rivals/build.sh`, `ngspice47` |
+| fault of ngspice 47: it does not compile without XSPICE | `cktsopt.c:244` names `OPT_ENH_RSHUNT`, which `optdefs.h` declares for XSPICE alone; the flake and our serial build with OSDI take the branch out, the OpenMP one has XSPICE | `flake.nix`, `research/rivals/build.sh` |
+| decided: MESFETs and HEMTs are judged by ngspice's head, as bipolars with an area are | 47 never resets the flag of a reversed channel; its head 5314f238 does | M13, M17, `research/partials/README.md` |
+
 ## 24 December 2026
 
 ### Speed
 
 | What | Result | Where |
 |---|---|---|
-| in: kernels for BSIM-CMG on ASAP7's cards, five shapes | 1,000 transistors 0.40 s on one core from 4.6, ngspice 47 5.2; 4,000 1.79 for 28.4 (quiet); 380 ns an evaluation, 3,310 operations where 1,996 had been counted | VK16 |
-| measured: what an evaluation of BSIM-CMG consists of, quiet | 3,690 ns with all 20 partials, 2,640 without the temperature's two, 2,390 without the 13 this card does not use, 1,750 the values alone; no noise in it | `research/finfet/README.md` |
-| out: leaving out the partials nobody reads, as a second body a model | 3.1 s at best for 1,000 transistors where the line was 1.7 | VK16 |
-| out: the HEMTs' partials completed, with a step bound of their own | missed: three of six circuits never reach today's error, for the print step bounds the steps and `trtol` does not | `research/partials/README.md` |
-| in: the MESFETs' and HEMTs' partials complete, at ngspice's error | 40 pairs a circuit: 0.96 to 1.03 of ngspice's error, 0.47 to 1.01 of the iterations before; `ab.py`, alone on its cores: 0.59 of the time on 200 HEMT inverters, 0.67 to 0.83 on three small HEMT circuits, 1.02 on two of MESFETs | M19; `research/partials/README.md` |
-| fault of ngspice 47, and of a comparison here: it does not solve its own HEMT inverter | outputs at -0.28 V under a supply of 2 V, nothing switches; its head is right; the 0.38 and 0.24 s and the 1,371 evaluations given for it were of that | M17 |
 | in: a card's rounds in the core, `evaluate=cuda` | an RTX 3070 over four cores: 0.80 and 0.77 of the time on two layouts, 1.33 to 1.45 on `logic_10k`; an H100 0.40, 0.34, 0.83 to 0.93 | TW12, cg-couple |
 | in: a card's held inverses made again when they wear out | an extracted memory of 162,890 transistors that switches: 757 to 119 rounds and solves 253 to 12 s on its first 3.5 ns; a word written and read back, 1,015 steps, 56.2 s for four cores' 148 in the same quiet run, 136 in another | TW12, card-renew |
 | out: each transistor's own conductance at such a renewal | first taken for the cure, and it was not: 5,178 applications for 5,042 with the card's means, as at the start; from the start on 1.19 and 1.25 times the applications on two layouts | card-renew |
@@ -211,7 +232,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| fault of ours: the FinFET chain published on 25 December is mostly at rest | the pulse comes past stage 125 and not to 150 of 500 or 2,000 in its 1 ns, and nobody had looked; the circuit quoted now has every stage switching: 1,000 transistors 0.42 s for ngspice 47's 5.4 on one core, 0.13 for 1.9 on four, 4,000 1.67 for 30.3 and 0.47 for 15.1, two pairs alone; either program takes about as long on both circuits | [finfet](../../research/finfet/README.md), part 4 |
+| measured: ngspice's CUDA branch (CUSPICE+5, 2019) on an RTX 3070 | 1.0 to 2.3 times ngspice 47 on the same core, four circuits; about 6 of its 9.4 s on `logic_10k` are KLU's factor on the host; out of memory on both SRAMs, cause not looked for. Our one core beats it on all four | [rivals](../../research/rivals/README.md) |
+| decided: VACASK's BSIM3 and BSIM4 by Cogenda are taken out before it is built | CC-BY-NC, for non-commercial use; its default build had compiled them once, no deck used them; deleted | [rivals](../../research/rivals/README.md), licences |
+| decided: `openvaf-r` is the second compiler of a FinFET's model, as a program beside us | GPL-3; it shares nothing with VerA, and nothing of its code comes in here | M15, `research/finfet/README.md` |
 | measured: ngspice 47 with KLU on `layout_100k` | 1,015 s on one thread beside other work, 858 of them its factor, 1.6 GB; ours 16.0 on one core: 64 times | [card report](../../research/campaign/card/core/README.md) |
 | measured: every level 2 card of `dac`, `pc_frame` and `smult20`, DC currents against ngspice 47 | 717 cards, 1,520,757 points, the worst 9.4e-6 off, none by 1% | `research/models/mos2_vmax.py` |
 | in: HICUM/L2 from a deck, its fifth node tied as BSIM-CMG's | 4 more decks of the corpus; the gain of a stage as VACASK's with the same 3.2.0 source, within 1e-6 (ngspice 47 has 2.4.0) | M16 |
@@ -264,6 +287,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: 8 of the coverage table's 165 careful runs were a fall-back to a third of the longest step, or empty | `logic_10k_mos1` read 0.062 rms and ngspice 0.035 where a real one says 0.055 and 0.026; a tenth of the step took ngspice 141 s. `run.py fine` runs at a tenth since | M6, `research/coverage/README.md` |
+| fault: a worktree of somebody else's removed with `--force` | `cc-trial`, whose branch was whole; what was uncommitted in it nobody can say. Without the flag git refuses. The same hand used it twice more, on trees of its own | `git worktree remove`, without the flag |
 | fault: the card's inverses were made at the start and never again | every solve at its cap of 40 applications once an extracted memory switched; four small circuits and 300 ps never showed it, a deck of 13 times the steps did | TW12 |
 | measured: the extracted memory at a clock of 1.25, 3, 8, 10 and 12 ns | nothing read, half a word, 0xffffffff, the upper half, the whole word: a read settles 6 ns behind the clock, the latches take a word while it is low, which needs more than 1 ns | `ram128.py` |
 | measured: a quiet run beside a frozen one | `timed.sh all` stops a job but not its hold on the card's memory: the quiet run found no room, and the host ran it, 168.4 s and 3,287 rounds for some 58 and 525, without a word but a flag. Shown again on purpose with a frozen run beside it; such a run is refused now, with the bytes asked for and the bytes free | [card report](../../research/campaign/card/core/README.md) |
