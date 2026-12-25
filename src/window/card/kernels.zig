@@ -137,12 +137,13 @@ pub const Right = group.Elements("window_right", Call, group.size, struct {
     }
 }.body);
 
-/// One product of held inverse `held`, at the steps of a stage that are held to it: `index` 0 down (`D^-1 Y`), 1 up (`Y'`).
+/// One product of held inverse `held`, at the steps of a stage that are held to it: `index` 0 down (`D^-1 Y`), 1 up (`Y'`), 2 down
+/// again: rows too long for one group from their parts, which 0 left behind the unknowns in `middle`.
 pub const Held = group.Kernel("window_held", Call, Pieced, [group.size]f32, group.size, .{ struct {
     fn add(args: *const Call, at: At, own: *Pieced, sums: Pointer([group.size]f32)) void {
         const view = &args.view;
         // Never indexed by a number of the run: that puts the whole view on every thread's stack, in the card's DRAM.
-        const product = if (args.index == 0) view.products[0] else view.products[1];
+        const product = if (args.index == 1) view.products[1] else view.products[0];
         const own_group = args.first + at.group;
         const index = product.groups[own_group] + at.thread / piece_lanes;
         own.lane = at.thread % piece_lanes * 2 + args.stage;
@@ -163,7 +164,7 @@ pub const Held = group.Kernel("window_held", Call, Pieced, [group.size]f32, grou
         var sum: f32 = 0;
         for (0..own.count) |k| sum += sums[at.thread + k * piece_lanes];
         const into = @as(usize, own.row) * view.lanes + own.lane;
-        if (args.index == 1) view.guess[into] = sum else view.middle[into] = sum * view.held_pivot[@as(usize, args.held) * view.unknowns + own.row];
+        if (args.index == 1) view.guess[into] = sum else view.middle[into] = sum * view.held_pivot[@as(usize, args.held) * view.held_rows + own.row];
     }
 }.join });
 

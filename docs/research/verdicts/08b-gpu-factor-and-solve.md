@@ -64,15 +64,27 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 - **Kill line.** More than 5 sweeps for a factor within 10% of the applications, counted on the host before any kernel.
 - **Evidence.** [card report, section 10](../../../research/campaign/card/core/README.md).
 
-### card-long-rows Long rows of a held inverse over several groups: OPEN
+### card-long-rows Long rows of a held inverse over several groups: TAKEN
 
-**2026-12-25.** On the CPU: cannot exist. On a card: priced, not written.
+**2026-12-25.** On the CPU: cannot exist. On a card: taken, 3.9 s of `layout_rw` on an RTX 3070; not run on an H100.
 
-- **What it is.** The product down reads `L^-1` by rows, in pieces that one thread each walks. A row has at most the 32 pieces of one group, so a row of 99,798 entries has pieces of 3,300. It would go on into further groups with pieces of 64, and a second step adds the groups' sums.
+- **What it is.** The product down reads `L^-1` by rows, in pieces that one thread each walks. A row has at most the 32 pieces of one group, so a row of 99,798 entries has pieces of 3,300. A row of over 4,096 is now cut into parts of 32 pieces of 64, rows of their own behind the unknowns; a second launch of the same kernel adds a row's parts. 39 lines.
 - **Measured** (RTX 3070, `layout_rw`): 779 us a launch down, 326 up, where columns end at 116 entries and the bytes are the same; 5.9 of 56 s. On `digital_pll_use` the longest piece is 127 and shorter ones gave nothing (1.002, 1.024).
 - **Argued.** On an H100 2.5 to 3.7 of 21 s: a chain of loads shrinks by about two between the cards, not by their memories' 7.5.
+- **Taken** (RTX 3070). The product down 776 to 413 us a launch at the longest step, 3.9 s of `layout_rw`, in turns in one program whose untouched kernels stayed within 1%. The whole run went from 56.1 to 47.5 s, ALONE: the other 4.7 s are 5 inverses and 489 applications fewer, which another order of sums gave by chance. The small four 0.993 to 1.002. `layout_100k` moved by at most 3.5e-8 V. One clause of its line is missed: `caravel_clocking_use` has such a row and gives other bytes, at most 7.3e-11 V from the old on its 64 watched nodes.
 - **Kill line.** Under 3 s gained on `layout_rw`, or over 1.01 of the time on the small layouts.
 - **Evidence.** [card report, section 11](../../../research/campaign/card/core/README.md).
+
+### card-next-inverse A held inverse made while the card goes on: DISCARDED
+
+**2026-12-25.** On the CPU: cannot exist. On a card: counted on an RTX 3070, no code in `src/`.
+
+- **What it is.** Inverses wear out as the circuit moves, and the host makes the next ones while the card waits, 0.6 s each. Here a solve of over 15 applications begins the next, of the last published point; it is handed over 25 or 40 rounds later on every machine alike.
+- **Counted** on `layout_rw` with the long rows in: 1.01 and 0.98 of the applications, 16 and 14 inverses for 9. An inverse may be 60 rounds old and costs no more applications: 0.89 to 0.99 at every age.
+- **Why not.** Only four of today's makings stop the card after the first five, and it takes one of them away: 0.6 of 47.5 s, where its line asked 4.3. A second length of step that comes into use stops the card all the same.
+- **Lesson.** 14 inverses became 9 by another order of sums, at the same steps: what one run makes of them is chance.
+- **What would reopen it.** A run that spends over a tenth of its time on renewed inverses.
+- **Evidence.** [the host's part of a card's run](../../../research/campaign/card/host/README.md).
 
 ### CORE-LEVEL A card refactor scheduled by level or by column: DISCARDED (for blocks under GMRES)
 
