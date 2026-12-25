@@ -176,10 +176,10 @@ pub const Taken = struct {
         }
         var unfed: std.ArrayList(u32) = .empty;
         var runs: std.ArrayList(Run) = .empty;
-        for (from, 0..) |slot, at_entry| {
-            const entry: u32 = @intCast(at_entry);
+        for (from, 0..) |slot, entry| {
             const last = if (runs.items.len > 0) &runs.items[runs.items.len - 1] else null;
-            if (slot == none) try unfed.append(memory, entry) else if (last != null and last.?.slot + last.?.count == slot and last.?.entry + last.?.count == entry) last.?.count += 1 else try runs.append(memory, .{ .entry = entry, .slot = slot, .count = 1 });
+            const goes_on = last != null and last.?.slot + last.?.count == slot and last.?.entry + last.?.count == entry;
+            if (slot == none) try unfed.append(memory, @intCast(entry)) else if (goes_on) last.?.count += 1 else try runs.append(memory, .{ .entry = @intCast(entry), .slot = slot, .count = 1 });
         }
         for (shares.scaled.items, located.slots[ends.len / 2 ..]) |*scaled, entry| scaled.entry = entry;
 
@@ -349,8 +349,13 @@ pub const Space = struct {
 
     /// The right-hand side of the nodes that stay for `rhs`, the matrix's, whose values are `plane`: the held solver's to write its answer in.
     pub fn enterSide(space: *Space, plane: []const f64, rhs: []const f64) []f64 {
+        if (space.lanes == 1) space.enterLanes(1, plane, rhs) else space.enterLanes(space.lanes, plane, rhs);
+        return space.side;
+    }
+
+    /// `enterSide`, one lane known beforehand: its loops are then plain copies.
+    fn enterLanes(space: *Space, lanes: anytype, plane: []const f64, rhs: []const f64) void {
         const taken = space.taken;
-        const lanes = space.lanes;
         const aside = space.aside;
         const out = space.side;
         @memset(out, 0);
@@ -387,14 +392,16 @@ pub const Space = struct {
                 out[laneIndex(taken.terms[k].stay, lane, lanes)] += space.weights[laneIndex(k, lane, lanes)] * aside[source.node()];
             };
         }
-        return out;
     }
 
     /// Lane `lane`'s whole solution in the place of its right-hand side in
     /// `rhs`, from the nodes' that the held solver left in what `enterSide` gave.
     pub fn leave(space: *Space, plane: []const f64, lane: usize, rhs: []f64) void {
+        if (space.lanes == 1) space.leaveLane(1, plane, 0, rhs) else space.leaveLane(space.lanes, plane, lane, rhs);
+    }
+
+    fn leaveLane(space: *Space, lanes: anytype, plane: []const f64, lane: anytype, rhs: []f64) void {
         const taken = space.taken;
-        const lanes = space.lanes;
         const x = space.aside;
         for (x, taken.at) |*value, own| value.* = if (own == none) 0 else space.side[laneIndex(own, lane, lanes)];
         for (taken.sources, 0..) |*source, k| {
@@ -479,7 +486,6 @@ const Term = struct { stay: u32, over: u32, under: u32, times: u32, third: bool 
 /// Slot `slot`, or a coil's place past them, times the terms of its row and column, added to entry `entry`.
 const Scaled = struct { slot: u32, terms: [2]u32, entry: u32 = none };
 
-/// The shares of what leaves, as they are found.
 const Shares = struct {
     slot_count: u32,
     memory: Allocator,
