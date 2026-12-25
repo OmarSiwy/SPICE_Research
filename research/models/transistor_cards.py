@@ -1,24 +1,30 @@
 #!/usr/bin/env python3
-"""Random cards of the old transistor levels, ours against ngspice: every terminal's current at rest and its capacitive part at 1 MHz.
+"""Random cards of a transistor model, ours against ngspice: every terminal's current at rest and its capacitive part at 1 MHz.
 
-Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <mos1|mos2|mos3|mos6|mos9|jfet|jfet2> <cards> <seed> [always=<name>,...]
+Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <model> <cards> <seed> [always=<name>,...] [without=<name>,...] [smallest=<cards at most>]
+Models: mos1 mos2 mos3 mos6 mos9 jfet jfet2 gummel_poon
 
-Every parameter of the level and of its element is there with a chance of 0.1, 0.3 or 0.6 a card, those of `always` in each, and
-one in ten of those that may be is given as 0, which is not the same as left out. A card stands at 24 biases, both directions of the channel and a bulk a little forward among them, each transistor on sources of its
-own; gate, drain and bulk are driven together, so a capacitance that is off shows in one current or another. Conductances are not
+Every parameter of the level and of its element is there with a chance of 0.1, 0.3 or 0.6 a card, those of `always` in each and never 0, and
+those of `without` in none,
+and one in ten of those that may be is given as 0, which is not the same as left out. A card stands at 24 biases and more, both directions of the channel and a bulk a little forward among them, each transistor on
+sources of its own; its terminals but one are driven together, each by another share, so a capacitance that is off shows in one current or another. Conductances are not
 judged: ours are the slopes of the currents, ngspice's here and there a formula of its own. So 1 MHz counts where no resistance
 in series mixes the two, not for level 6, which has no small signal in ngspice, and not for the second JFET's traps and heat with
-the channel reversed, where `jfet2acld.c` hands on voltages of one end and slopes of the other. Prints each card that is off by
-more than 2e-4, the parameters commoner among those than among all, and their number.
+the channel reversed, where `jfet2acld.c` hands on voltages of one end and slopes of the other. A current over 1 A is judged nowhere: no transistor
+carries it, and the exponents are cut at different places. Prints each card that is off by more than 2e-4, the parameters commoner among those than
+among all, and their number. `smallest` strikes out of each card that is off, those of `always` aside, whatever it stays off without, and prints what is left, by how often.
 """
 import os
 import random
 import subprocess
 import sys
 import tempfile
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from typing import NamedTuple
 
 APART = 2e-4
+MOST = 1  # ampere
 SMALL_SIGNAL = "ac lin 1 1e6 1e6"
 
 
@@ -45,27 +51,6 @@ THIRD = MOS | SHORT | {
     "kp": power(-6, -4), "eta": power(-2, 0), "theta": power(-2, -0.5), "kappa": power(-2, 0.3), "delvto": between(-0.3, 0.3), "xl": between(-1e-7, 1e-7),
     "wd": power(-8, -7), "xw": between(-1e-7, 1e-7),
 }
-MODELS = {
-    "mos1": ("nmos", "pmos", 1, MOS | {"kp": power(-6, -4), "lambda": power(-3, -1)}),
-    "mos2": ("nmos", "pmos", 2, MOS | SHORT | {"kp": power(-6, -4), "lambda": power(-3, -1), "uexp": between(0.05, 0.5), "ucrit": power(3, 5), "neff": between(0.5, 10)}),
-    "mos3": ("nmos", "pmos", 3, THIRD),
-    "mos6": ("nmos", "pmos", 6, MOS | {
-        "kv": between(1, 4), "nv": between(0.4, 1), "kc": power(-6, -4), "nc": between(0.5, 1.5), "gamma1": power(-3, -1), "sigma": power(-3, -1), "lambda": power(-3, -1),
-        "lambda0": power(-3, -1), "lambda1": power(-3, -1),
-    }),
-    "mos9": ("nmos", "pmos", 9, THIRD),
-    "jfet": ("njf", "pjf", 1, JUNCTION | {
-        "vto": between(-3, -0.3), "beta": power(-5, -2), "lambda": power(-3, -1), "b": between(0.3, 1.5), "n": between(1, 2), "cgs": power(-14, -11), "cgd": power(-14, -11),
-        "tcv": power(-4, -3), "vtotc": power(-4, -3), "bex": between(-2, 0), "betatce": between(-0.5, 0.5), "xti": between(1, 4), "eg": between(0.7, 1.2),
-    }),
-    "jfet2": ("njf", "pjf", 2, JUNCTION | {
-        "vto": between(-3, -0.3), "beta": power(-5, -2), "lambda": power(-3, -1), "p": between(1.5, 3), "q": between(1.5, 2.5), "z": between(0.5, 1.5), "xi": power(1, 3),
-        "mxi": power(-2, 0), "delta": power(-3, -1), "vst": power(-2, -0.5), "mvst": power(-2, 0), "n": between(1, 2), "cgs": power(-14, -11), "cgd": power(-14, -11),
-        "cds": power(-14, -12), "ibd": power(-14, -10), "vbd": between(0.5, 2), "lfgam": power(-3, -1), "lfg1": power(-3, -2), "lfg2": power(-3, -2), "hfgam": power(-3, -1),
-        "hfg1": power(-3, -2), "hfg2": power(-3, -2), "hfeta": power(-3, -1), "hfe1": power(-3, -2), "hfe2": power(-3, -2), "taug": power(-9, -6), "taud": power(-9, -6),
-        "xc": between(0, 1), "acgam": power(-3, -1),
-    }),
-}
 TEMPERATURE = {"temp": between(-40, 120), "dtemp": between(-20, 40)}
 MOS_ELEMENT = TEMPERATURE | {
     "l": power(-6, -4), "w": power(-6, -4), "m": one(2, 3), "ad": power(-12, -9), "as": power(-12, -9), "pd": power(-6, -3), "ps": power(-6, -3), "nrd": power(-1, 1),
@@ -78,48 +63,112 @@ ZERO = set("""gamma vto cbd cbs cj cjsw js nss lambda lambda0 lambda1 gamma1 sig
 # Drain, gate, source, bulk of an n channel.
 MOS_BIASES = [(vd + vs, vg + vs, vs, 0) for vg in (0.4, 1.1, 1.9, 3.1, 5.2) for vd, vs in ((0.13, 0), (1.7, 0), (5.1, 0), (-1.3, 2.1))]
 MOS_BIASES += [(2.3, 1.3, 0, 0.35), (0.4, 3.3, 0, 0.35), (-0.3, 2.7, 0, 0), (0, 2.2, 0, -1.7)]
-JFET_BIASES = [(vd, vg, 0, 0) for vg in (-3.3, -2.1, -1.2, -0.6, 0, 0.3) for vd in (0.13, 1.7, 5.1, -0.7)]
+JFET_BIASES = [(vd, vg, 0) for vg in (-3.3, -2.1, -1.2, -0.6, 0, 0.3) for vd in (0.13, 1.7, 5.1, -0.7)]
 
 
-def card(kind, seed, number, always):
+# Collector, base, emitter, substrate of an npn: both junctions from cut off to saturation, the substrate's a little forward in the last.
+BIPOLAR_BIASES = [(vbe - vbc, vbe, 0, -1) for vbe in (-2.1, -0.4, 0.31, 0.56, 0.68, 0.79) for vbc in (-7.3, -1.9, -0.45, 0.33, 0.62)]
+BIPOLAR_BIASES += [(1.2, 0.7, 0.05, 1.5), (0.4, 0.65, 0, 0.8), (3.1, -0.2, 0.1, -4), (-0.6, 0.1, 0, -0.9)]
+BIPOLAR = {
+    "is": power(-18, -14), "bf": power(1.3, 2.7), "nf": between(0.95, 1.2), "vaf": power(1, 2.3), "ikf": power(-3, 0), "ise": power(-17, -12), "ne": between(1.2, 2.5),
+    "br": power(-1, 1.3), "nr": between(0.95, 1.2), "var": power(0.5, 1.7), "ikr": power(-4, -1), "isc": power(-17, -12), "nc": between(1.2, 2.5), "nkf": between(0.3, 0.9),
+    "c2": power(0, 3), "c4": power(0, 3), "rb": power(0, 2.7), "irb": power(-6, -3), "rbm": power(-1, 1.5), "re": power(-2, 1), "rc": power(-1, 2),
+    "cje": power(-13.5, -11), "vje": between(0.6, 0.95), "mje": between(0.2, 0.5), "tf": power(-11, -9), "xtf": power(-1, 1.5), "vtf": power(0, 1), "itf": power(-3, 0),
+    "ptf": between(5, 60), "cjc": power(-13.5, -11), "vjc": between(0.5, 0.95), "mjc": between(0.2, 0.5), "xcjc": between(0.1, 1), "tr": power(-10, -7),
+    "cjs": power(-13.5, -11.5), "vjs": between(0.5, 0.95), "mjs": between(0.1, 0.5), "iss": power(-18, -14), "ns": between(0.95, 1.2), "fc": between(0.3, 0.8),
+    "eg": between(0.7, 1.25), "xti": between(1, 5), "xtb": between(-0.5, 2), "tnom": between(15, 60), "subs": one(1, -1), "tlev": one(0, 1, 3), "tlevc": one(0, 1),
+    "ibe": power(-19, -15), "ibc": power(-19, -15), "quasimod": one(0, 1), "rco": power(0, 2), "vo": between(1, 20), "gamma": power(-12, -8), "qco": power(-14, -11),
+    "vg": between(1.1, 1.25), "cn": between(1.5, 2.7), "d": between(0.6, 1),
+} | {name + "1": between(-3e-3, 3e-3) for name in "tbf tbr tikf tikr tirb tnc tne tnf tnr trb trc tre trm tvaf tvar titf ttf ttr tmje tmjc tmjs tns tis tise tisc tiss".split()} | {
+    name + "2": between(-1e-5, 1e-5) for name in "tbf tbr tikf tikr tirb tnc tne tnf tnr trb trc tre trm tvaf tvar titf ttf ttr tmje tmjc tmjs tns tis tise tisc tiss".split()} | {
+    name: between(-1e-3, 1e-3) for name in "ctc cte cts tvjc tvje tvjs".split()}
+BIPOLAR_ELEMENT = TEMPERATURE | {"area": power(-0.5, 1), "areab": power(-0.5, 1), "areac": power(-0.5, 1), "m": one(2, 3)}
+ZERO |= set("""ikf ise ikr isc c2 c4 rb irb rbm re rc cje mje tf xtf vtf itf ptf cjc mjc xcjc tr cjs mjs iss vaf var xtb ibe ibc rco vo gamma qco""".split())
+
+
+class Model(NamedTuple):
+    """A model's two types and the card values that name it; what may be drawn for the card and for its element; the element's letter, its
+    terminals, at which volts they stand (of the first type; the other's are the negative ones), and the share of the drive at each. The current
+    of the one without a drive is what the others leave."""
+    types: tuple
+    names: dict
+    card: dict
+    element: dict
+    letter: str
+    terminals: str
+    biases: list
+    drives: tuple
+
+
+def mos(level, table):
+    return Model(("nmos", "pmos"), {"level": level}, table, MOS_ELEMENT, "m", "dgsb", MOS_BIASES, (0.7, 1, 0, 0.4))
+
+
+def jfet(level, table):
+    return Model(("njf", "pjf"), {"level": level}, table, JFET_ELEMENT, "j", "dgs", JFET_BIASES, (0.7, 1, 0))
+
+
+MODELS = {
+    "mos1": mos(1, MOS | {"kp": power(-6, -4), "lambda": power(-3, -1)}),
+    "mos2": mos(2, MOS | SHORT | {"kp": power(-6, -4), "lambda": power(-3, -1), "uexp": between(0.05, 0.5), "ucrit": power(3, 5), "neff": between(0.5, 10)}),
+    "mos3": mos(3, THIRD),
+    "mos6": mos(6, MOS | {
+        "kv": between(1, 4), "nv": between(0.4, 1), "kc": power(-6, -4), "nc": between(0.5, 1.5), "gamma1": power(-3, -1), "sigma": power(-3, -1), "lambda": power(-3, -1),
+        "lambda0": power(-3, -1), "lambda1": power(-3, -1),
+    }),
+    "mos9": mos(9, THIRD),
+    "jfet": jfet(1, JUNCTION | {
+        "vto": between(-3, -0.3), "beta": power(-5, -2), "lambda": power(-3, -1), "b": between(0.3, 1.5), "n": between(1, 2), "cgs": power(-14, -11), "cgd": power(-14, -11),
+        "tcv": power(-4, -3), "vtotc": power(-4, -3), "bex": between(-2, 0), "betatce": between(-0.5, 0.5), "xti": between(1, 4), "eg": between(0.7, 1.2),
+    }),
+    "jfet2": jfet(2, JUNCTION | {
+        "vto": between(-3, -0.3), "beta": power(-5, -2), "lambda": power(-3, -1), "p": between(1.5, 3), "q": between(1.5, 2.5), "z": between(0.5, 1.5), "xi": power(1, 3),
+        "mxi": power(-2, 0), "delta": power(-3, -1), "vst": power(-2, -0.5), "mvst": power(-2, 0), "n": between(1, 2), "cgs": power(-14, -11), "cgd": power(-14, -11),
+        "cds": power(-14, -12), "ibd": power(-14, -10), "vbd": between(0.5, 2), "lfgam": power(-3, -1), "lfg1": power(-3, -2), "lfg2": power(-3, -2), "hfgam": power(-3, -1),
+        "hfg1": power(-3, -2), "hfg2": power(-3, -2), "hfeta": power(-3, -1), "hfe1": power(-3, -2), "hfe2": power(-3, -2), "taug": power(-9, -6), "taud": power(-9, -6),
+        "xc": between(0, 1), "acgam": power(-3, -1),
+    }),
+    "gummel_poon": Model(("npn", "pnp"), {}, BIPOLAR, BIPOLAR_ELEMENT, "q", "cbes", BIPOLAR_BIASES, (0.7, 1, 0, 0.4)),
+}
+
+
+def card(kind, seed, number, always, never):
     """The model's type and values and the element's of card `number`."""
     dice = random.Random(seed * 100000 + number)
     chance = dice.choice((0.1, 0.3, 0.6))
-    positive, negative, level, table = MODELS[kind]
-    mos = kind.startswith("mos")
-    draws = (table, MOS_ELEMENT if mos else JFET_ELEMENT)
-    model, element = ({name: 0 if name in ZERO and dice.random() < 0.1 else draw(dice) for name, draw in values.items() if dice.random() < chance or name in always} for values in draws)
+    of = MODELS[kind]
+    model, element = ({name: 0 if name in ZERO and dice.random() < 0.1 and name not in always else draw(dice) for name, draw in values.items() if dice.random() < chance or name in always} for values in (of.card, of.element))
     down = dice.random() < 0.5
-    if down and mos and "vto" in model:
+    if down and of.letter == "m" and "vto" in model:
         model["vto"] = -model["vto"]
-    return negative if down else positive, {"level": level} | model, element
+    kept = lambda values: {name: value for name, value in values.items() if name not in never}
+    return of.types[down], of.names | kept(model), kept(element)
 
 
 def deck(kind, cards, tail):
     """One transistor a card and bias, each on sources of its own."""
     spelled = lambda values: " ".join(f"{name}={value:.6g}" for name, value in values.items())
-    lines, mos = [f"* random {kind}"], kind.startswith("mos")
+    lines, of = [f"* random {kind}"], MODELS[kind]
     for number, (channel, model, element) in cards.items():
         lines.append(f".model m{number} {channel}({spelled(model)})")
-        sign = -1 if channel.startswith("p") else 1
-        for at, volts in enumerate(MOS_BIASES if mos else JFET_BIASES):
+        sign = -1 if channel == of.types[1] else 1
+        for at, volts in enumerate(of.biases):
             here = f"{number}_{at}"
-            for terminal, value, drive in zip("dgsb", volts, (0.7, 1, 0, 0.4)):
-                if mos or terminal != "b":
-                    lines.append(f"v{terminal}{here} {terminal}{here} 0 dc {sign * value} ac {drive}")
-            nodes = " ".join(terminal + here for terminal in ("dgsb" if mos else "dgs"))
-            lines.append(f"{'m' if mos else 'j'}{here} {nodes} m{number} {spelled(element)}")
+            for terminal, value, drive in zip(of.terminals, volts, of.drives):
+                lines.append(f"v{terminal}{here} {terminal}{here} 0 dc {sign * value} ac {drive}")
+            nodes = " ".join(terminal + here for terminal in of.terminals)
+            lines.append(f"{of.letter}{here} {nodes} m{number} {spelled(element)}")
     return "\n".join([*lines, ".options reltol=1e-7 abstol=1e-16 vntol=1e-10 gmin=1e-15", *tail, ".end", ""])
 
 
 def places(kind, number):
-    mos = kind.startswith("mos")
-    return [f"v{terminal}{number}_{at}" for at in range(len(MOS_BIASES if mos else JFET_BIASES)) for terminal in ("dgb" if mos else "dg")]
+    of = MODELS[kind]
+    return [f"v{terminal}{number}_{at}" for at in range(len(of.biases)) for terminal, drive in zip(of.terminals, of.drives) if drive]
 
 
 def purely(kind, model):
     """Whether the part out of phase is the capacitances' alone."""
-    return kind != "mos6" and not {"rd", "rs", "rsh"} & set(model)
+    return kind != "mos6" and not {"rd", "rs", "rsh", "rb", "rc", "re"} & {name for name, value in model.items() if value}
 
 
 def ngspice(program, kind, folder, cards):
@@ -149,7 +198,7 @@ def ours(program, kind, folder, cards):
         path, answers = os.path.join(folder, "ours.cir"), os.path.join(folder, analysis.split()[0] + ".csv")
         with open(path, "w") as file:
             file.write(deck(kind, cards, ["." + analysis]))
-        subprocess.run([program, path, "out=" + answers], capture_output=True, text=True, timeout=300)
+        subprocess.run([program, path, "out=" + answers, "threads=1"], capture_output=True, text=True, timeout=300)
         written = [line.strip().split(",") for line in open(answers)] if os.path.exists(answers) else []
         if len(written) < 2:
             return None
@@ -184,20 +233,41 @@ def compare(programs, kind, cards):
             first, second = theirs[number][which], mine[number][which]
             least = max(floor, 1e-9 * max(map(abs, first)))  # what is left of larger ones is no more certain than they are
             lagging = which and {"taug", "taud"} & set(cards[number][1])
-            rows = [(apart(a, b, least), where, place, a, b) for place, a, b in zip(places(kind, number), first, second) if not lagging or int(place.split("_")[1]) % 4 != 3]
+            rows = [(apart(a, b, least), where, place, a, b) for place, a, b in zip(places(kind, number), first, second) if (not lagging or int(place.split("_")[1]) % 4 != 3) and max(abs(a), abs(b)) < MOST]
             worst = max(worst, *rows, key=lambda row: row[0])
         if worst[0] > APART:
             off.append((number, *worst))
     return off, silent
 
 
+def smallest(programs, kind, whole, always):
+    """The card without all that it stays off without, those of `always` aside."""
+    channel, model, element = whole
+    fixed = MODELS[kind].names
+    every = [(where, name) for where, values in (("card", model), ("element", element)) for name in values if name not in fixed]
+    kept, left = [pair for pair in every if pair[1] in always], [pair for pair in every if pair[1] not in always]
+    of = lambda names: (channel, fixed | {name: value for name, value in model.items() if ("card", name) in names}, {name: value for name, value in element.items() if ("element", name) in names})
+    size = max(1, len(left) // 2)
+    while True:
+        at = 0
+        while at < len(left):
+            fewer = left[:at] + left[at + size:]
+            if compare(programs, kind, {0: of(kept + fewer)})[0]:
+                left = fewer
+            else:
+                at += size
+        if size == 1:
+            return of(kept + left)
+        size //= 2
+
+
 def main():
-    if len(sys.argv) not in (6, 7) or sys.argv[3] not in MODELS:
+    lists = {word.split("=")[0]: word.split("=")[1].split(",") for word in sys.argv[6:]}
+    if len(sys.argv) < 6 or sys.argv[3] not in MODELS or set(lists) - {"always", "without", "smallest"}:
         sys.stderr.write(__doc__)
         return 2
     programs, kind, count, seed = sys.argv[1:3], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
-    always = sys.argv[6].removeprefix("always=").split(",") if len(sys.argv) == 7 else ()
-    cards = {number: card(kind, seed, number, always) for number in range(count)}
+    cards = {number: card(kind, seed, number, lists.get("always", ()), lists.get("without", ())) for number in range(count)}
     parts = [{number: cards[number] for number in range(first, min(first + 10, count))} for first in range(0, count, 10)]
     with ThreadPoolExecutor(8) as crew:
         judged = list(crew.map(lambda part: compare(programs, kind, part), parts))
@@ -209,6 +279,15 @@ def main():
         share = lambda numbers, name: sum(name in given(number) for number in numbers) / len(numbers)
         lift = sorted(((share([row[0] for row in off], name) - share(cards, name), name) for name in set().union(*map(given, cards))), reverse=True)
         print("commoner among them:", ", ".join(f"{name} +{more:.2f}" for more, name in lift[:6]))
+    if "smallest" in lists:
+        with ThreadPoolExecutor(8) as crew:
+            struck = list(crew.map(lambda row: smallest(programs, kind, cards[row[0]], lists.get("always", ())), off[:int(lists["smallest"][0])]))
+        sets = defaultdict(list)
+        for row, (channel, model, element) in zip(off, struck):
+            sets[" ".join([*sorted(set(model) - set(MODELS[kind].names)), *(name + "=" for name in sorted(element))])].append((row[0], channel, model, element))
+        for names, found in sorted(sets.items(), key=lambda pair: -len(pair[1])):
+            number, channel, model, element = found[0]
+            print(f"  {len(found):3} with {names or 'nothing'}: {number} {channel} " + " ".join(f"{name}={value:.4g}" for name, value in (model | element).items()))
     without = lambda who: sum(row[1] == who for row in silent)
     print(f"{kind}: {len(off)} of {count} cards off by more than {APART}; without an answer: {without('ngspice')} of ngspice's, {without('ours')} of ours {[row[0] for row in silent][:12]}")
     return 0
