@@ -10,6 +10,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | What | Result | Where |
 |---|---|---|
 | in: BSIM3's charges and its bins | SkyWater's four memory transistors within 2e-4 of ngspice 47, a cell written and read to ten digits, random cards at 3.2.4 and 3.2.2 0 of 335 off; before, no `.tran` or `.ac` ran with a BSIM3; branch `bsim3-charges` | M18 |
+| fault of ngspice 47: BSIM3 of 3.2 and 3.2.2 loses junction capacitance at every `alter` | the temperature's factor goes into the card's own value each time; 10 to 13% of `cbb` after 102 points of SkyWater's memory transistors | M18, `b3v32temp.c:116` |
 | fault of ngspice 47: BSIM3 of version 3.1 | `gmin` twice at the bulk, the ionised current out of the source, a sidewall for the first transistor alone; branch `bsim3-charges` | M18, `b3v1ld.c` |
 | fault: a test's card without the six zeros of its fixture's | BSIM3's noise 0.9% under ngspice's at 1 GHz once the model had overlap and junction charges; with the same card 2e-7; branch `bsim3-charges` | `tests/device_noise.zig` |
 | fault: `FORWARD` twice in one fixture script after two branches met, the second won | the junctions of BSIM1 and BSIM2 checked at 3 biases for 24; all 24 agree; branch `bsim3-charges` | `tests/fixtures/ngspice_defaults.py` |

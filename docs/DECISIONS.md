@@ -2220,6 +2220,8 @@ a ring of that pair over time. *Lines:* at most 1 in 100 cards off by over 2e-4,
 | a ring of 11 inverters of the 0.25 um pair | the period within 1e-6 (line 1e-3) |
 
 *ngspice's own at 3.1, not followed:* `gmin` counts twice at the bulk; the ionised current leaves the source instead of the drain (`alpha0`; 3.2 and 3.3 have it right, reversed too; the lead's yes to the third kind of M13, 25 December; the reader says it); the first transistor of the list alone gets a sidewall where the perimeter is under the width. `capmod` 3, which 3.1 has not and for which ngspice gives the channel no charge, is refused.
+*ngspice's own at 3.2 and 3.2.2, not followed:* its set-up multiplies the card's `cj`, `cjsw` and `cjswg` by `1 + tcj (T - tnom)` in place (`b3v32temp.c:116`, `:147`, `:178`; 3.2.3 has a value of its own for it), and it sets up again after every `alter`. A loop of 102 points left SkyWater's `special_nfet_latch` with
+2.2463e-16 F at the bulk where the point alone has 2.4734e-16; the loss of 101 set-ups given back, all three cards are ours in every digit kept, and the same with the channel exchanged to 1e-15 where they were 2% apart. A judge that loops over such a card asks at its `tnom` (25 December 2026).
 *One slope is written otherwise than in the C's way:* the charge layer's smoothed thickness as a quotient, for the sum's derivative is a number of e^34 times (1 - 1) under a strong gate (M14).
 
 **ML1. Two link paths, one core: a development build links the model library, a release build compiles the models inline.**

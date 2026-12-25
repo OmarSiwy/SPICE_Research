@@ -54,6 +54,7 @@ ngspice 47 is what the models here are held against. These places are left on pu
 - **Bipolar, level 1:** the area counts once in the base-collector current. Not told: `iss` over temperature goes by `ns`, and the epitaxial layer (`rco`) is that of ngspice's later source.
 - **VBIC:** `gmin` lies between the inner nodes of the collector alone, as in ngspice's later source. Not told.
 - **BSIM4:** `dtemp` warms the transistor. ngspice reads it and leaves the transistor cold.
+- **BSIM3, versions 3.2 and 3.2.2 with `tcj`, `tcjsw` or `tcjswg`:** a second `.ac` or `.tran` gives the junctions' capacitances again. In ngspice they change a little with every `alter`: 13% after a loop of 100 points on one of SkyWater's memory transistors. Not told.
 - **BSIM3, version 3.1 with `alpha0`:** the ionised current leaves the drain, into which the carriers run. ngspice's 3.1 takes it from the source, its later versions from the drain.
 - **BSIM3SOI, level 56:** equal transistors draw equal currents. In ngspice only the first of each size has the leakage that holds its body, and the second draws up to 2% less under its threshold.
 - **BSIM3SOI, level 56:** `xdif` is the temperature exponent of the diffusion current, as its name says. ngspice stores it as `xbjt`. Not told.
