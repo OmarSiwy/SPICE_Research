@@ -21,6 +21,7 @@
 //  25 December 2026: rcx, rbx, re and rs of 0 are no resistance, their nodes one (vbicsetup.c:417-476); they were a milliohm. gmin is
 //  the simulator's, which was 1e-12 whatever the deck asked for, and counts once a device (vbicload.c:760-771, as ngspice's head 5314f238 has it).
 //  A transistor heats itself where rth is over 0 and selft, if given, is 1 (vbicsetup.c:471-480); at rth of 0 it did so across 1 mK/W.
+//  A junction goes on as a straight line from 1e6 A, where the file had 1 A and ngspice has none: at 3 A the current was 9% short.
 //  ngspice's needs a fifth node for it, its temperature (inp2q.c ties one that is not named to ground): the reader gives this one no rth.
 //
 //   1. Functions redefined to work properly in Verilog-A, previously
@@ -1127,7 +1128,7 @@ analog begin : analogBlock
         if ($param_given(pnjmaxi)) begin
             imaxMod  =  pnjmaxi;
         end else begin
-            imaxMod  = $simparam("pnjmaxi",1.0);
+            imaxMod  = $simparam("pnjmaxi",1.0e6);
         end
 
         if (`TESTGIVEN(npn)) begin

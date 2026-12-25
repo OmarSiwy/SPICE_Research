@@ -94,6 +94,8 @@ CARDS = {
     # Without its outer resistances, whose nodes are then the terminals; and its leakage by GMIN, which is the device's and not its area's or its copies'.
     # Not at 0.3 V, where the head's four currents miss each other by 6e-12 A, and only when it solves to under 1e-6.
     "vbic_bare": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=1e-15 ibei=1e-17 ibci=1e-17 rci=20 rbi=20 rbp=20", "area=8", [bias for bias in BIPOLAR if bias[1] > 0.5], "head"),
+    # Amperes through its junctions, which the file had as straight lines from 1 A on.
+    "vbic_amperes": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=1e-13 ibei=1e-14 ibci=1e-15 rcx=0.05 rbx=0.05 re=0.02 rs=1", "", [bias for bias in BIPOLAR if bias[1] > 0.7], "head"),
     "vbic_leakage": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=1e-20 ibei=1e-22 ibci=1e-22 rcx=8 rbx=12 re=2 rs=20", "area=4 m=3", BIPOLAR, "head"),
     "bsim4_delvto": ("bsim4va", "m", ("nmos", "pmos"), "", "w=1e-6 l=1e-7 delvto=-0.05", [(d / 3, g / 4, b / 3) for d, g, b in MOS], ""),
     "bsim4_ends": ("bsim4va", "m", ("nmos", "pmos"), "rsh=20", "w=1e-6 l=1e-7 nrd=3 nrs=1", SHORT, ""),

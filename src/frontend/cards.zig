@@ -206,7 +206,7 @@ pub const Cards = struct {
             }
             for (made.parameters) |*parameter| parameter.name = models.synonymOf(name, parameter.name) orelse parameter.name;
             for (models.unread) |row| if (std.mem.eql(u8, row[0], name) and made.worth(row[1]) != null) {
-                try evaluator.notes.warn(&outline.files, .ignored, card, "'{s}' of this .model is left out, as ngspice does", .{row[1]});
+                try evaluator.notes.warn(&outline.files, .ignored, card, "'{s}' of this .model is left out, as ngspice does{s}", .{ row[1], row[2] });
                 made.parameters = dropped(made.parameters, row[1]);
             };
             if (!cards.noise) for (models.noisy) |row| {

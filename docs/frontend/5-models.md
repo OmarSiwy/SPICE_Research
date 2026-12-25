@@ -32,7 +32,7 @@ vf                  =  6.887978e-01
 |---|---|---|
 | `nmos`, `pmos` | M | 1, 2, 3, 6, 9: the classic models; 4, 5: BSIM1, 2; 8, 49: BSIM3, for `.op`, `.dc`, `.tf` and `.sens` only; 14, 54: BSIM4; 55, 56: BSIM-SOI FD, DD; 72: BSIM-CMG, FinFETs; 1040: PSP 103 |
 | `vdmos` | M with three nodes | none: power transistors |
-| `npn`, `pnp` | Q | 1, 2: Gummel-Poon; 4, 9: VBIC; 8: HICUM/L2 3.2.0, where ngspice 47 has 2.4.0 |
+| `npn`, `pnp` | Q | 1, 2: Gummel-Poon; 4, 9: VBIC, which does not heat itself (`rth` is left out: ngspice heats one that names its temperature as a fifth node, and here none can); 8: HICUM/L2 3.2.0, where ngspice 47 has 2.4.0 |
 | `d` | D | 1, 3: the junction diode; 6: JUNCAP |
 | `njf`, `pjf` | J | 1, 2 |
 | `nmf`, `pmf`, `nhfet`, `phfet` | Z | 1: MESFET; 2 to 4: MESA; 5, 6: HFET |
@@ -51,7 +51,6 @@ ngspice 47 is what the models here are held against. These places are left on pu
 - **Diode:** recombination in reverse (`isr`) grows with the voltage; `ibv` counts for the area; `m` counts once beside `w` and `l`.
 - **Bipolar, level 1:** the area counts once in the base-collector current. Not told: `iss` over temperature goes by `ns`, and the epitaxial layer (`rco`) is that of ngspice's later source.
 - **VBIC:** `gmin` lies between the inner nodes of the collector alone, as in ngspice's later source. Not told.
-- **VBIC:** no difference, but worth knowing: a transistor with four nodes does not heat itself in ngspice, whatever `rth` says, nor here, where `rth` is left out with a warning. One with a fifth node, its temperature, is refused.
 - **BSIM4:** `dtemp` warms the transistor. ngspice reads it and leaves the transistor cold.
 - **BSIM3SOI, level 56:** equal transistors draw equal currents. In ngspice only the first of each size has the leakage that holds its body, and the second draws up to 2% less under its threshold.
 - **BSIM3SOI, level 56:** `xdif` is the temperature exponent of the diffusion current, as its name says. ngspice stores it as `xbjt`. Not told.
