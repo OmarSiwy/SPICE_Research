@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Formulas and whole decks drawn at random, always the same ones: what nobody thought of writing down as a case.
+"""Formulas, constants in sources and whole decks drawn at random, always the same ones: what nobody thought of writing down as a case.
 
 Usage: python3 -I drawn.py <circuit-spice> [ngspice=<ngspice 47>] [out=<tsv>] [first=<number>] [count=<number>]
 A formula is drawn in the reader's language and in Python's at once, and Python judges it: at the top, in a call, and in a B,
-an E and a G that read voltages, the last of a body's ports among them. A deck is calls in calls, names that hide each
+an E and a G that read voltages, the last of a body's ports among them. A constant is a formula without a voltage inside a B,
+an E or a G, where ngspice has other powers of a negative number than in a parameter (`pwr(-2,3)` is -8 there and 8 here), so
+that ngspice judges it on the very same deck. A deck is calls in calls, names that hide each
 other, branches, multipliers, folded and commented lines, a `.step` around some. Its oracle is ngspice 47 on the same
 circuit written flat by this script: every value a number of Python's, every formula of a voltage in brackets throughout,
 one deck a step. So the reader's language is judged by Python and the circuit by ngspice, whose own reading of signs, of `m=`
-and of names is not asked. `drawn.tsv` keeps its answers: a deck's number, a checksum of its text, the voltages in order.
-With `ngspice` it is asked instead, for decks from `first` on, and `out` writes the record anew.
+and of names is not asked. `drawn.tsv` keeps its answers, a constant's under `c`: a deck's number, a checksum of its text, the voltages in order.
+With `ngspice` it is asked instead, for cases from `first` on, and `out` writes the record anew.
 Prints every fault with its deck and ends with 1 where there is one.
 """
 import ast
@@ -41,6 +43,11 @@ FORMS = [
     ("({n}>1&&!({0}>2)||{1}>3?{m}:{2})", "({m} if ({n}>1 and not ({0})>2) or ({1})>3 else ({2}))"), ("({0}>1?{1}>1?1:2:3)", "((1 if ({1})>1 else 2) if ({0})>1 else 3)"),
     ("abs({0})", "abs({0})"), ("tanh({0})", "tanh({0})"), ("sqrt(abs({0}))", "sqrt(abs({0}))"), ("ln(1+abs({0}))", "ln(1+abs({0}))"), ("exp(-abs({0}))", "exp(-abs({0}))"),
     ("min({0},{1})", "min({0},{1})"), ("max({0}, {1})", "max({0}, {1})"), ("sin(tanh({0}))", "sin(tanh({0}))"), ("twice({0})", "twice({0})"), ("mix({0},{1})", "mix({0},{1})"),
+]
+# Powers of what may be negative, for constants, and beside them a bound on their size.
+POWERS = [
+    ("pwr({0},3)", "abs({0})**3"), ("pwr({0},{m})", "3**9"), ("({0})**3", "abs({0})**3"), ("({0})^2", "abs({0})**2"), ("({0})**0.5", "abs({0})+1"), ("pow({0},3)", "abs({0})**3"),
+    ("{0}*-{n}**3", "abs({0})*abs({n})**3"), ("({n}-{m})**3", "abs({n}-{m})**3"), ("twice(pwr({0},3))", "2*abs({0})**3"), ("pwr({0},2)", "abs({0})**2"),
 ]
 # `mix` names its arguments as parameters are named: inside it they are the arguments.
 FUNCTIONS = ".func twice(x) {2*x}\n.func mix(p,q) {p+0.5*q}"
@@ -113,6 +120,24 @@ def formula_case(number):
     return head + body + "r9 o 0 1\n.op\n.end\n", worth(python, scope, volts)
 
 
+def constant_case(number):
+    """A deck of one formula of numbers and parameters inside a source that follows the circuit, read at `o`."""
+    draw = Draw(2_000_000 + number)
+    small = [("-2", "2"), ("-0.5", "0.5"), ("3", "3"), ("1.5", "1.5"), ("40m", "0.04")]
+    scope = {"p": -2.5, "q": 0.4, "w": -3.0, "k": 2.0}
+    while True:
+        inner = draw.fill(draw.one(FORMS), atoms_of(NAMES)) if draw.next() < 0.6 else draw.one(small + atoms_of(NAMES))
+        form, n, m = draw.one(POWERS), draw.one(atoms_of(NAMES)), draw.one(small)
+        written, size = (form[k].format(inner[k], n=n[k], m=m[k]) for k in range(2))
+        if abs(worth(size, scope)) < 1e9:
+            break
+    source = (
+        f"b1 o 0 v={written}\n", f"b1 o 0 v={{{written}}}\n", f"b1 o 0 v=({written})*v(one)\n", f"b1 0 o i={{{written}}}\n",
+        f"x1 o s p={{p}}\n.subckt s o p=1\ne1 o 0 vol='{written}'\n.ends\n", f"x1 o one s\n.subckt s o i\ng1 0 o cur='({written})*v(i)'\n.ends\n",
+    )[number % 6]
+    return "t\n" + FUNCTIONS + "\n.param " + " ".join(f"{name}={{{value}}}" for name, value in scope.items()) + f"\nv1 one 0 1\n{source}r9 o 0 1\n.op\n.end\n"
+
+
 # ---- decks ----
 
 
@@ -125,11 +150,11 @@ class Deck:
         for name in NAMES[: 1 + draw.below(4)]:
             self.params.append((name, draw.formula(atoms_of(self.scope))))
             self.scope.append(name)
-        # A stepped name is a number of its own, and such a deck has no branch: which one holds is chosen once.
+        # A stepped name is a number of its own; a branch that asks it turns with the step.
         self.step = [draw.one((0.5, 1.5, 3, -2)) + row for row in range(3)] if draw.next() < 0.3 else [None]
         if self.step[0] is not None:
             self.params[0] = (self.scope[0], (f"{self.step[0]:g}", f"{self.step[0]:g}"))
-        # A branch asks a name of the deck that no body has one of its own for: in a called body ngspice asks the caller's.
+        # A branch asks a name of the deck that no body has one of its own for: the reader refuses another (docs/frontend/6-blocks.md).
         hidden = draw.some(NAMES, 0.7)
         asked = [name for name in self.scope if name not in hidden]
         for level in range(1 + draw.below(3)):
@@ -177,7 +202,7 @@ class Deck:
             if draw.next() < 0.75:
                 sent = {name: draw.formula(atoms) for name in draw.some(given, 0.6)}
                 made.append((f"x{len(made)}", "x", [draw.one(nodes + ["0"]) for _ in its_ports], (called, sent, draw.one((1, 1, 1, 2, 3)))))
-        if depth == 0 and self.step[0] is None and draw.next() < 0.6:
+        if depth == 0 and draw.next() < 0.6:
             spice, python = draw.formula(atoms_of(asked))
             made.append(("", "if", (f"{spice}>0.5", f"({python})>0.5"), [self.elements(names, nodes, depth=1) for _ in range(2)]))
         return made
@@ -325,25 +350,41 @@ def judge_formula(mine, number):
     return "" if abs(got - value) <= 1e-9 * max(1, abs(value)) else f"formula {number}: {got!r}, by Python {value!r}\n{deck}"
 
 
+def wanted_of(theirs, kept, key, text, flats, folder):
+    """ngspice's answers to `flats`, decks with their nodes, asked or kept under `key`: the row of the record and the answers, or why there are none."""
+    mark = f"{zlib.crc32((text + ''.join(deck for deck, _ in flats)).encode()):08x}"
+    if theirs:
+        told = [ask(theirs, deck, folder) for deck, _ in flats]
+        if any(isinstance(one, str) for one in told):
+            return None, f"no answer of ngspice's: {next(one for one in told if isinstance(one, str))}\n{flats[0][0]}"
+        points = [volts_of(one[0], [node.replace(".", "_") for node in nodes]) for one, (_, nodes) in zip(told, flats)]
+    else:
+        if key not in kept or kept[key][0] != mark:
+            return None, "the record is of another deck: write it anew with ngspice= and out="
+        points = kept[key][1]
+    return f"{key}\t{mark}\t" + "\t".join(" ".join(f"{value:.9g}" for value in one) for one in points), points
+
+
+def judge_constant(mine, theirs, kept, number):
+    text = constant_case(number)
+    with tempfile.TemporaryDirectory() as folder:
+        row, wanted = wanted_of(theirs, kept, f"c{number}", text, [(text, ["o"])], folder)
+        got = ask(mine, text, folder)
+    if row is None or isinstance(got, str):
+        return row, f"constant {number}: {wanted if row is None else got}\n{text}"
+    found, due = volts_of(got[0], ["o"])[0], wanted[0][0]
+    return row, "" if abs(found - due) <= NEAR * max(1e-3, abs(due)) else f"constant {number}: {found:.9g}, ngspice's {due:.9g}\n{text}"
+
+
 def judge_deck(mine, theirs, kept, number):
     """The deck's row of the record, and its fault."""
     drawn = Deck(number)
     text, flats = drawn.text(), [drawn.flat(step) for step in drawn.step]
-    mark = f"{zlib.crc32((text + ''.join(deck for deck, _ in flats)).encode()):08x}"
     with tempfile.TemporaryDirectory() as folder:
-        if theirs:
-            told = [ask(theirs, deck, folder) for deck, _ in flats]
-            if any(isinstance(one, str) for one in told):
-                return None, f"deck {number}: no answer of ngspice's: {told}\n{flats[0][0]}"
-            wanted = [volts_of(one[0], [node.replace(".", "_") for node in nodes]) for one, (_, nodes) in zip(told, flats)]
-        else:
-            if number not in kept or kept[number][0] != mark:
-                return None, f"deck {number}: the record is of another deck: write it anew with ngspice= and out="
-            wanted = kept[number][1]
+        row, wanted = wanted_of(theirs, kept, str(number), text, flats, folder)
         got = ask(mine, text, folder)
-    row = f"{number}\t{mark}\t" + "\t".join(" ".join(f"{value:.9g}" for value in one) for one in wanted)
-    if isinstance(got, str):
-        return row, f"deck {number}: {got}\n{text}"
+    if row is None or isinstance(got, str):
+        return row, f"deck {number}: {wanted if row is None else got}\n{text}"
     if len(got) != len(wanted):
         return row, f"deck {number}: {len(got)} points for {len(wanted)}\n{text}"
     for point, want, (_, nodes), step in zip(got, wanted, flats, drawn.step):
@@ -362,15 +403,17 @@ def main():
     if not theirs:
         for line in open(KNOWN):
             number, mark, *points = line.rstrip("\n").split("\t")
-            kept[int(number)] = mark, [[float(value) for value in point.split()] for point in points]
+            kept[number] = mark, [[float(value) for value in point.split()] for point in points]
     numbers = range(first, first + count)
+    theirs = theirs and [theirs, "-b", "-r", "{raw}", "{deck}"]
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        faults = [fault for fault in pool.map(lambda number: judge_formula(mine, number), numbers) if fault]
-        decks = list(pool.map(lambda number: judge_deck(mine, theirs and [theirs, "-b", "-r", "{raw}", "{deck}"], kept, number), numbers))
-    faults += [fault for _, fault in decks if fault]
+        judged = [(None, fault) for fault in pool.map(lambda number: judge_formula(mine, number), numbers)]
+        for judge in (judge_constant, judge_deck):
+            judged += pool.map(lambda number, judge=judge: judge(mine, theirs, kept, number), numbers)
+    faults = [fault for _, fault in judged if fault]
     if "out" in words:
-        open(words["out"], "w").write("".join(f"{row}\n" for row, _ in decks if row))
-    print("\n".join(faults + [f"{count} formulas and {count} decks drawn, {len(faults)} faults"]))
+        open(words["out"], "w").write("".join(f"{row}\n" for row, _ in judged if row))
+    print("\n".join(faults + [f"{count} formulas, {count} constants and {count} decks drawn, {len(faults)} faults"]))
     return 1 if faults else 0
 
 

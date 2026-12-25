@@ -17,7 +17,7 @@ What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan
 | `forms.py`, `forms.md` | counts the forms of the values that follow a voltage or a current, in the decks the reader refuses and in the devices of both kits it refuses for them |
 | `missing.py` | holds the reader's list of refused parameters against ngspice's model tables and the engine's models; ends with 1 where they differ |
 | `expressions.py` | asks ngspice for every expression of the test in `src/frontend/expression.zig`; three differ, on purpose |
-| `drawn.py`, `drawn.tsv` | 200 formulas and 200 whole decks drawn at random, always the same ones: Python judges the formulas, ngspice the decks, written flat for it by the script; `drawn.tsv` keeps its answers |
+| `drawn.py`, `drawn.tsv` | 200 formulas, 200 constants inside sources and 200 whole decks drawn at random, always the same ones: Python judges the formulas, ngspice the constants and the decks, these written flat for it by the script; `drawn.tsv` keeps its answers |
 | `prototype.zig` | the throwaway the plan's timings come from: the masks, the names in one table and in shards, with and without prefetch, beside a plain reader |
 | `decks/sky130_inverter.sp` | two transistors of SkyWater's 130 nm process |
 
