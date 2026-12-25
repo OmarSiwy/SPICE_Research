@@ -1,6 +1,6 @@
 # Coupled coils and lines: the reader's half
 
-25 December 2026, written before any code; `K` and `U` are built since (DECISIONS NL24, NL26). The core's half is `research/lines/README.md`. What is measured here was measured with ngspice 47;
+25 December 2026, written before any code; `K`, `U` and `T` are built since (DECISIONS NL24, NL26, NL28). The core's half is `research/lines/README.md`. What is measured here was measured with ngspice 47;
 sizes in lines are estimates.
 
 **The short of it:** `K` and `U` need nothing of the core. `K` is written with parts it has, and gives ngspice's answer on ngspice's

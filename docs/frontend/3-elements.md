@@ -9,6 +9,7 @@ The first letter of a name chooses the element. `[x]` may be left out. `key=valu
 | `L` | inductor | `l1 a b 1n` |
 | `K` | coupled inductors | `k1 l1 l2 0.98` |
 | `U` | a line of resistance and capacitance | `u1 a b 0 wire l=1m` |
+| `T` | a line without loss | `t1 a 0 b 0 z0=50 td=1n` |
 | `V` | voltage source | `v1 plus minus 1.8` |
 | `I` | current source | `i1 from to 1m` |
 | `E` | voltage by a voltage | `e1 plus minus cplus cminus gain` |
@@ -89,6 +90,34 @@ half                =   7.60691e-11
 `u1 a b ref model l=length` is a wire of `rperl` ohms and `cperl` farads a metre between `a` and `b`, its capacitance to `ref`; here 1 kohm and 200 fF over a millimetre. A long one is slower at its end than one resistor and one capacitor say: half the step is there after 0.38 `R C`, not 0.69.
 
 It becomes a ladder of ordinary resistors and capacitors, finer at both ends, as in ngspice. How many steps it takes from `fmax`, the highest frequency you care about (1 GHz unless you say), or from `n=` on the card. `isperl` in the model puts diodes in place of the capacitors, for a diffused resistor.
+
+## T, a cable without loss
+
+```spice
+An edge on a cable that is open at its end
+v1 s 0 pulse(0 1 0 10p 10p 1 2)
+r1 s a 10
+t1 a 0 b 0 z0=50 td=1n rel=0.9
+r2 b 0 1g
+.tran 20p 8n
+.meas tran first find v(b) at=2n
+.meas tran second find v(b) at=4n
+.end
+```
+
+```text
+first               =  1.666667e+00
+second              =  5.555556e-01
+```
+
+`t1 a+ a- b+ b- z0=50 td=1n` is a cable of 50 ohms that takes 1 ns from end to end. An edge that finds other than 50 ohms at an end comes back in part, as here: 5/6 V set out, double at the open end, and come back turned round.
+
+- The length is `td=`, or `f=` and `nl=`, a frequency and how many of its waves fit; a quarter without `nl=`.
+- Each end has a reference of its own, its second node. The two ends touch through the line alone.
+- `t1#i1` and `t1#i2` are the currents into either end.
+- `ic=v1,i1,v2,i2` is what the ends stand at when a `.tran` starts with `uic`.
+- `rel=` and `abs=` say how much a slope has to change to be followed to the other end as an edge. Leave them out: the program takes 0.9, for ngspice's 1 can step over an edge that comes after a flat stretch, and says so once.
+- It works in `.op`, `.dc`, `.ac`, `.noise`, `.sp`, `.tf`, `.sens` and `.tran`, not in `.pz`, `.pss` and `.hb`.
 
 ## V and I
 
