@@ -9,7 +9,7 @@
 //   modified BSD license.
 // Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 and a negative LD are taken, as mos9temp.c takes them;
 // JS counts only where both areas are given, for both junctions or for none; a GAMMA or VTO of 0 that is given
-// stays 0 beside NSUB; a given RD or RS of 0 is no resistance whatever RSH says.
+// stays 0 beside NSUB.
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 //
@@ -260,8 +260,8 @@ module mos9(d, g, s, b);
 
         // ============ series resistance ===================================
         // RD/RS, else RSH*squares, else node collapse.
-        gdrain = (rd > 0.0) ? m / rd : (!$param_given(rd) && (rsh > 0.0) && (nrd > 0.0) ? m / (rsh * nrd) : 0.0);
-        gsource = (rs > 0.0) ? m / rs : (!$param_given(rs) && (rsh > 0.0) && (nrs > 0.0) ? m / (rsh * nrs) : 0.0);
+        gdrain = (rd > 0.0) ? m / rd : ((rsh > 0.0) && (nrd > 0.0) ? m / (rsh * nrd) : 0.0);
+        gsource = (rs > 0.0) ? m / rs : ((rsh > 0.0) && (nrs > 0.0) ? m / (rsh * nrs) : 0.0);
 
         // ============ bias and limiting (mos9load.c) ======================
         // As in mos1.va: "fetlimds" on both gate legs + "limvds" emits

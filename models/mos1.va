@@ -9,7 +9,7 @@
 //   modified BSD license.
 // Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 are taken, as mos1temp.c takes them;
 // the body effect's partial is the slope of the current with the body forward too (docs/DECISIONS.md M13);
-// NSUB sets nothing without TOX, PHI neither, and a given RD or RS of 0 is no resistance whatever RSH says.
+// NSUB sets nothing without TOX, PHI neither.
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 //
@@ -281,10 +281,10 @@ module mos1(d, g, s, b);
         // ============ series resistance ===================================
         // RD/RS, else RSH*squares, else 0 = node collapse.
         if (rd > 0.0) gdrain = m / rd;
-        else if (!$param_given(rd) && rsh > 0.0 && nrd > 0.0) gdrain = m / (rsh * nrd);
+        else if (rsh > 0.0 && nrd > 0.0) gdrain = m / (rsh * nrd);
         else gdrain = 0.0;
         if (rs > 0.0) gsource = m / rs;
-        else if (!$param_given(rs) && rsh > 0.0 && nrs > 0.0) gsource = m / (rsh * nrs);
+        else if (rsh > 0.0 && nrs > 0.0) gsource = m / (rsh * nrs);
         else gsource = 0.0;
 
         // ============ bias and limiting (mos1load.c) ======================

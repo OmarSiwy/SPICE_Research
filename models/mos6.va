@@ -7,8 +7,8 @@
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
 // Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 and a negative LD are taken, as mos6temp.c takes them;
-// RSH without NRD or NRS is no resistance, as in ngspice, not one square's, and none beside a given RD or RS
-// of 0; GMIN is the circuit's and counts M times; NSUB sets nothing without TOX, PHI neither.
+// RSH without NRD or NRS is no resistance, as in ngspice, not one square's; GMIN is the circuit's and counts
+// M times; NSUB sets nothing without TOX, PHI neither.
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 //
@@ -275,10 +275,10 @@ module mos6(d, g, s, b);
         // inner node only where the squares are given: mos6temp.c:294 fills in
         // one square after that, on a node that is not there.
         if (rd > 0.0) gdrain = m / rd;
-        else if (!$param_given(rd) && rsh > 0.0 && nrd > 0.0) gdrain = m / (rsh * nrd);
+        else if (rsh > 0.0 && nrd > 0.0) gdrain = m / (rsh * nrd);
         else gdrain = 0.0;
         if (rs > 0.0) gsource = m / rs;
-        else if (!$param_given(rs) && rsh > 0.0 && nrs > 0.0) gsource = m / (rsh * nrs);
+        else if (rsh > 0.0 && nrs > 0.0) gsource = m / (rsh * nrs);
         else gsource = 0.0;
 
         // ============ bias and limiting (mos6load.c) ======================

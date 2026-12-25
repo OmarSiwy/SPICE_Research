@@ -26,10 +26,9 @@
 // root of Baum's quartic by its closed form; four Newton steps from the
 // Grove-Frohman value stood here, and where they missed the root the current
 // was up to five times off. The same day: the narrow-width term does not count
-// M, the punch-through limit without NSUB starts at the whole length, a given
-// RD or RS of 0 is no resistance whatever RSH says, and weak inversion under a
-// saturation voltage of 0 or less carries nothing; a junction under -3 vt
-// carries its whole saturation current.
+// M, the punch-through limit without NSUB starts at the whole length, weak
+// inversion under a saturation voltage of 0 or less carries nothing, and a
+// junction under -3 vt carries its whole saturation current.
 
 `include "constants.vams"
 `include "disciplines.vams"
@@ -270,8 +269,8 @@ module mos2(d, g, s, b);
 
         // ============ series resistance ===================================
         // RD/RS, else RSH*squares, else 0 = node collapse.
-        gdrain  = $param_given(rd) ? ((rd > 0.0) ? m/rd : 0.0) : ((rsh > 0.0 && nrd > 0.0) ? m/(rsh*nrd) : 0.0);
-        gsource = $param_given(rs) ? ((rs > 0.0) ? m/rs : 0.0) : ((rsh > 0.0 && nrs > 0.0) ? m/(rsh*nrs) : 0.0);
+        gdrain  = (rd > 0.0) ? m/rd : ((rsh > 0.0 && nrd > 0.0) ? m/(rsh*nrd) : 0.0);
+        gsource = (rs > 0.0) ? m/rs : ((rsh > 0.0 && nrs > 0.0) ? m/(rsh*nrs) : 0.0);
 
         // ============ bias and limiting (mos2load.c) ======================
         // As in mos1.va: "fetlimds" on both gate legs + "limvds" emits

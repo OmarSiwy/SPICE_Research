@@ -7,8 +7,7 @@
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
 // Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 are taken, as mos3temp.c takes them;
-// a given RD or RS of 0 is no resistance whatever RSH says, and the least saturation conductance, 1e-12, is
-// that of all M devices.
+// the least saturation conductance, 1e-12, is that of all M devices.
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 //
@@ -302,9 +301,9 @@ module mos3(d, g, s, b);
         // Explicit rd/rs, else sheet resistance x squares, else 0 = node
         // collapse (ngspice MOS3setup).
         rdt = rd;
-        if (!$param_given(rd)) rdt = rsh * nrd;
+        if (rdt <= 0.0) rdt = rsh * nrd;
         rst = rs;
-        if (!$param_given(rs)) rst = rsh * nrs;
+        if (rst <= 0.0) rst = rsh * nrs;
         if (rdt > 0.0) gdrain = m / rdt; else gdrain = 0.0;
         if (rst > 0.0) gsource = m / rst; else gsource = 0.0;
 

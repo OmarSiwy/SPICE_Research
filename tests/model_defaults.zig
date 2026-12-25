@@ -94,8 +94,10 @@ fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: [
         var largest: f64 = 0;
         var worst: f64 = 0;
         for (theirs, ours, 0..) |a, b, index| {
-            // ngspice's slopes of levels 3 and 9 are not their current's own (`mos3load.c` holds vdsat still): their charges alone are compared.
-            if (parts == 2 and index % 2 == 0 and (std.mem.eql(u8, card.model, "mos3") or std.mem.eql(u8, card.model, "mos9"))) continue;
+            // ngspice's slopes of levels 3 and 9, and of 2 under VMAX, are not their current's own (`mos3load.c` holds vdsat still, `mos2load.c`
+            // moves it by another equation than it solves): their charges alone are compared.
+            const slopeless = std.mem.eql(u8, card.model, "mos3") or std.mem.eql(u8, card.model, "mos9") or std.mem.startsWith(u8, card.name, "mos2_vmax");
+            if (parts == 2 and index % 2 == 0 and slopeless) continue;
             largest = @max(largest, @abs(a));
             worst = @max(worst, @abs(a - b));
         }

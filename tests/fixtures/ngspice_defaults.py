@@ -47,14 +47,14 @@ CARDS = {
     "mos2": ("mos2", "m", ("nmos", "pmos"), f"level=2 lambda=0.02 {OLD} mj=1.067 mjsw=1.2 ld=-1e-7", AREAS, MOS, ""),
     "mos3": ("mos3", "m", ("nmos", "pmos"), f"level=3 {OLD.replace('rsh=40 ', '')} mj=1.067 mjsw=1.2 fc=0 ld=-1e-7", AREAS, MOS, ""),
     "mos6": ("mos6", "m", ("nmos", "pmos"), f"level=6 kc=4e-5 {OLD} mj=1.067 mjsw=1.2 ld=-1e-7", AREAS, MOS, ""),
-    # What a card without TOX does with NSUB, and one of many devices, or of a given resistance of 0, with a rule for one.
-    "mos1_bare": ("mos1", "m", ("nmos", "pmos"), "level=1 vto=0.7 kp=3e-5 gamma=0.5 nsub=1e16 lambda=0.02 rd=0 rs=0 rsh=4000", AREAS, MOS, ""),
-    # A transistor of a converter in the coverage table: VMAX over 0.2 um, whose saturation voltage is the least root of a quartic.
-    "mos2_vmax": ("mos2", "m", ("nmos", "pmos"), "level=2 cgdo=2.89e-10 cgso=2.89e-10 cj=0.000327 cjsw=1.74e-10 gamma=0.639243 kp=6.32664e-05 mj=0.99 mjsw=0.195 neff=4.6883 nfs=4.55168e12 nss=3e10 nsub=1.066e16 phi=0.31 rsh=60 tox=2.25e-08 ucrit=174667 uexp=0.0461235 uo=1215.74 vmax=177269 vto=0.62249 xj=9e-07", "w=2.5e-6 l=2e-7 ad=2e-12 as=1.125e-12 pd=4.1e-6 ps=9e-7 nrd=0.32 nrs=0.18", MOS, ""),
-    "mos2_narrow": ("mos2", "m", ("nmos", "pmos"), "level=2 vto=0.7 kp=3e-5 gamma=0.5 tox=2e-8 lambda=0.15 delta=2 is=1e-10 rd=0 rs=0 rsh=4000", "w=2e-6 l=5e-7 m=3", MOS, ""),
-    "mos3_many": ("mos3", "m", ("nmos", "pmos"), "level=3 vto=0.7 kp=2e-8 gamma=0.5 tox=2e-8 nsub=1e15 vmax=1e6 rd=0 rs=0 rsh=4000", "w=1e-5 l=1e-5 m=50", MOS, ""),
-    "mos6_bare": ("mos6", "m", ("nmos", "pmos"), "level=6 vto=0.7 kc=4e-5 gamma=0.5 nsub=1e16 rd=0 rs=0 rsh=4000", "w=2e-5 l=2e-6 nrd=1 nrs=1 m=3", MOS, ""),
-    "mos9_junctions": ("mos9", "m", ("nmos", "pmos"), "level=9 vto=0 kp=3e-5 gamma=0 tox=2e-8 nsub=1e16 is=1e-10 js=1e-4 rd=0 rs=0 rsh=4000", "w=2e-5 l=2e-6 ad=4e-11", MOS, ""),
+    # NSUB without TOX, and many devices side by side where a rule is for one.
+    "mos1_bare": ("mos1", "m", ("nmos", "pmos"), "level=1 vto=0.7 kp=3e-5 gamma=0.5 nsub=1e16 lambda=0.02", AREAS, MOS, ""),
+    # A transistor of a converter in the coverage table: VMAX over 0.2 um, whose saturation voltage is the least root of a quartic; without its RSH, so that its charges stand alone.
+    "mos2_vmax": ("mos2", "m", ("nmos", "pmos"), "level=2 cgdo=2.89e-10 cgso=2.89e-10 cj=0.000327 cjsw=1.74e-10 gamma=0.639243 kp=6.32664e-05 mj=0.99 mjsw=0.195 neff=4.6883 nfs=4.55168e12 nss=3e10 nsub=1.066e16 phi=0.31 tox=2.25e-08 ucrit=174667 uexp=0.0461235 uo=1215.74 vmax=177269 vto=0.62249 xj=9e-07", "w=2.5e-6 l=2e-7 ad=2e-12 as=1.125e-12 pd=4.1e-6 ps=9e-7", MOS, ""),
+    "mos2_narrow": ("mos2", "m", ("nmos", "pmos"), "level=2 vto=0.7 kp=3e-5 gamma=0.5 tox=2e-8 lambda=0.15 delta=2 is=1e-10", "w=2e-6 l=5e-7 m=3", MOS, ""),
+    "mos3_many": ("mos3", "m", ("nmos", "pmos"), "level=3 vto=0.7 kp=2e-8 gamma=0.5 tox=2e-8 nsub=1e15 vmax=1e6", "w=1e-5 l=1e-5 m=50", MOS, ""),
+    "mos6_bare": ("mos6", "m", ("nmos", "pmos"), "level=6 vto=0.7 kc=4e-5 gamma=0.5 nsub=1e16", "w=2e-5 l=2e-6 m=3", MOS, ""),
+    "mos9_junctions": ("mos9", "m", ("nmos", "pmos"), "level=9 vto=0 kp=3e-5 gamma=0 tox=2e-8 nsub=1e16 is=1e-10 js=1e-4", "w=2e-5 l=2e-6 ad=4e-11", MOS, ""),
     "jfet2_hot": ("jfet2", "j", ("njf", "pjf"), "level=2 vto=-1.8 beta=1e-3 n=1.3 p=2.5 q=1.8 lambda=0.02 delta=0.5 lfgam=0.05 lfg1=0.01 lfg2=0.02 hfeta=0.03 hfe1=0.01 hfe2=0.02 taug=1e-7 taud=2e-7 cgs=1e-12 cgd=5e-13 cds=2e-13 vst=0.05 rd=5 rs=5", "area=2 temp=85", JFET, ""),
     "vbic": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 cje=3e-14 cjc=8e-15 cjcp=1.5e-14 isp=1e-19 tf=1.2e-12 rcx=8 rbx=12 re=2 rs=20", "", BIPOLAR, ""),
     "bsim4_delvto": ("bsim4va", "m", ("nmos", "pmos"), "", "w=1e-6 l=1e-7 delvto=-0.05", [(d / 3, g / 4, b / 3) for d, g, b in MOS], ""),
