@@ -448,7 +448,7 @@ test "a level 2 card whose transistors ngspice lets conduct under their threshol
 }
 
 // Oracle: the source of ngspice 47 beside its head (`dioload.c`, `diotemp.c`, `diosetup.c`), where the two draw another current: once a model, and nothing of a
-// diode where they agree. And the manual, 7.2.2: `AREAeff = AREA m`, so two side by side carry twice one's current, at level 3 with sides too, where 47 has four times.
+// diode where they agree. And the manual, 7.2.2: `AREAeff = AREA m`, so two side by side carry twice one's current, at level 3 with sides too, where 47 has four times; gmin's 0.6 pA once (`dioload.c:578`).
 test "a diode that release 47 of ngspice treats otherwise than its own later source is named" {
     const deck =
         \\diodes
@@ -477,7 +477,7 @@ test "a diode that release 47 of ngspice treats otherwise than its own later sou
         try testing.expectEqual(wanted[0], note.line);
         try testing.expect(std.mem.find(u8, note.text, wanted[1]) != null);
     }
-    try testing.expectApproxEqRel(2 * try last(told.results[0], "i(v2)"), try last(told.results[0], "i(v3)"), 1e-9);
+    try testing.expectApproxEqRel(2 * try last(told.results[0], "i(v2)") + 0.6e-12, try last(told.results[0], "i(v3)"), 1e-9);
 }
 
 test "what release 47 of ngspice does otherwise with a bipolar's area is said once a run, however many cards it is of" {
