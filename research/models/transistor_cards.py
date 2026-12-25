@@ -181,7 +181,7 @@ def jfet(level, table):
 def hetero(kind, types, level, table):
     """A MESFET or HFET. An HFET1 is judged at rest alone: a p type's threshold changes its sign with every analysis of a run (`hfettemp.c:52`)."""
     return Model(types, {"level": level}, table, ELEMENTS[kind], "z", "dgs", both_ways([(drain, 0.45 if kind == "mesa" and gate == 0.9 else gate, source) for drain, gate, source in HETERO_BIASES]),  # over it ngspice divides a MESA's charge by nothing
-                 (0.7, 1, 0), ZERO - {"gamma", "delta"}, kind != "hfet1")
+                 (0.7, 1, 0), ZERO - {"gamma", "delta", "eta"}, kind != "hfet1")
 
 
 MODELS = {
