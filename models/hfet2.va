@@ -309,7 +309,7 @@ module hfet2(d, g, s);
         // these caps are strongly bias-dependent (cgc, cg1, vsate, vdse, pcap).
         // The slope of C is in the Jacobian. ngspice leaves it out (NIintegrate on
         // capgs/capgd, hfet2load.c:251-258), and so did this file until 25
-        // December 2026 (docs/DECISIONS.md M18, as in hfet1.va).
+        // December 2026 (docs/DECISIONS.md M19, as in hfet1.va).
         I(g, sp)  <+ mult * (type_nfet * igs) + mult * cgse * ddt(V(g, sp));
         I(g, dp)  <+ mult * (type_nfet * igd) + mult * cgde * ddt(V(g, dp));
         I(dp, sp) <+ mult * ids;

@@ -442,7 +442,7 @@ module hfet1(d, g, s);
         // Jacobian. ngspice leaves it out (NIintegrate on capgs, :360-369), and so
         // did this file until 25 December 2026: Newton failed on it now and then,
         // and the steps that cut made a smaller error by accident, which is no
-        // property (docs/DECISIONS.md M18).
+        // property (docs/DECISIONS.md M19).
         I(gp, sp) <+ mult * capgs * ddt(V(gp, sp));
         I(gp, dp) <+ mult * capgd * ddt(V(gp, dp));
         // hfettrunc.c truncates qgs and qgd, not qds.

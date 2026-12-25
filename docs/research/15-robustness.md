@@ -55,7 +55,7 @@ it is in, a transient or AC analysis that meets such a charge is refused by name
 ## How we keep it so
 
 Since 24 December 2026 item 2 is a test: `zig build test-suites -Dmodels=all -Dtest-filter=models.test.` holds every model of the build (57 kinds) to differences of its own values, MOS1 and MOS6 with an oxide, and a device with a memory also at the point it remembers.
-None is a known gap any more: `mesa`, `hfet1` and `hfet2` left the slope of their capacitances out, as ngspice does, until 25 December 2026 (DECISIONS M18).
+None is a known gap any more: `mesa`, `hfet1` and `hfet2` left the slope of their capacitances out, as ngspice does, until 25 December 2026 (DECISIONS M19).
 `mos2`, `mos3` and `mos9` came right with the charge; `l_utsoi`'s one point of 256 (1.3e-6 for a bound of 1e-6) is not among the 64 taken. Beside it stand the charge that an accepted point must not move, and the gate's AC current by Meyer's closed form (levels 2 and 3).
 
 1. **Refuse what is not right.** Whatever DECISIONS or REQUESTS call unmapped has a refusal and a test that sees it.

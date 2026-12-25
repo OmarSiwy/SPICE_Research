@@ -83,7 +83,7 @@ Beside it, for whoever decides what error is asked: without the marks at `trtol`
 | ngspice's head | 665 ms | 548 ms |
 | ngspice 47, a wrong answer | 378 ms | 240 ms |
 
-*Taken* (25 December 2026, DECISIONS M18): ngspice's error is what the owner asks for, so the marks are out. An accuracy that is an accident is no property. By `ab.py`, nine pairs on one core, alone, a second copy of the old program within 0.005:
+*Taken* (25 December 2026, DECISIONS M19): ngspice's error is what the owner asks for, so the marks are out. An accuracy that is an accident is no property. By `ab.py`, nine pairs on one core, alone, a second copy of the old program within 0.005:
 
 | Circuit | before | after | |
 |---|---|---|---|
