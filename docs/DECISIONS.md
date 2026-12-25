@@ -3024,6 +3024,24 @@ MOS1's limiter needs the threshold at the last iterate, which a kernel's cannot 
 - *Values:* not today's bytes. Without a grid of steps, `.op`, `.dc`, `.ac` and `.noise`, at most 6e-13 of a node's largest value apart. In time the points and the iterations are the same on seven of eight transients, and so is the error against the careful run over eight grids;
   `rich3` scatters, 1.015 of main's error over 48 grids with a standard error of 0.023. Held out: `arom` 0.97, `toronto` 1.00, whose cards no shape takes.
 - The bound of a step is ngspice's own again, by the three gate charges, from the states the model keeps: the table's 0.96 to 1.41 below are of the form before.
+*Level 2, measured* (bcb7150f against d04f019e, first runs, one core, 2 to 101 rounds in turning order, ALONE; the second copy 0.981 to 1.015):
+
+| | whole run | gain on ngspice 47 at 1acd50ab, and with it | transistors, empty lanes |
+|---|---|---|---|
+| `pchip.tran` | 0.44 | ngspice does not end | not counted |
+| `mux8.tran` | 0.46 | 1.06, 2.3 | 64, 11% |
+| `sqrt.tran` | 0.46 | 1.40, 3.0 | 1,188, 13% |
+| `dac.tran` | 0.49 | 2.99, 6.2 | 2,635, 4% |
+| `nand.tran` | 0.49 | 0.89, 1.8 | 25, 11% |
+| `add20.tran` | 0.52 | 1.54, 3.0 | 958, 14% |
+| `mem_plus.tran` | 0.52 | ngspice does not end | 7,454, 5% |
+| `schmitfast.dc` | 0.72 | 0.61, 0.85 | 6, 25% |
+| `ab_opamp.tran` | 0.74 | 0.79, 1.1 | 31, 59% |
+| `ab_integ.tran` | 0.77 | 0.80, 1.0 | 31, 59% |
+| `g1310`, `gm6`, `hussamp`, which no shape takes | 1.005, 1.012, 1.035 (601 rounds, the copy 1.000) | | 14, 5, 16 |
+
+- *What the three without a kernel pay:* asking four shapes more when the circuit is built, 26 to 60 us, some 30 once and a little for each card; and `hussamp`, whose 16 transistors have VMAX, 1.3% in the run for the new saturation voltage.
+- *Values:* on eight grids the points, the iterations and the error against the careful run are the same on all ten open transients that have one, `ab_opamp`'s error 1.004.
 *Built,* eight shapes: MOS1 with an oxide; MOS2 with squares at its ends, without a subthreshold slope, without perimeters, with resistances of its own; MOS3 with ends, without, and plain.
 *Three premises of other code fell,* each now with a test on every kernel, each seen red:
 - *The step's bound.* ngspice tests a level-1 to 3 transistor's three gate charges apart; a kernel has their sum at each terminal, and the rule counted sites, so it tested the body's charge alone and steps
