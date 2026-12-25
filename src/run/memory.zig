@@ -126,8 +126,9 @@ pub const Memory = struct {
         if (memory.block_count == blocks_max) return null;
         const longest = std.mem.alignForward(usize, @max(len, lengthOf(memory.blocks[0..memory.block_count])), huge_page);
         const block = memory.system.alignedAlloc(u8, .fromByteUnits(huge_page), longest) catch return null;
-        // Whole huge pages, of nobody else's memory. A kernel without them, or one that refuses, leaves it as it was.
-        if (builtin.os.tag == .linux) std.posix.madvise(block.ptr, block.len, std.os.linux.MADV.HUGEPAGE) catch {};
+        // Whole huge pages, of nobody else's memory. A kernel without them, or one that refuses, leaves it as it was. The first block has
+        // small ones: the kernel clears a huge page whole at its first touch, 60 to 100 us where a small circuit runs for 200.
+        if (builtin.os.tag == .linux and memory.block_count > 0) std.posix.madvise(block.ptr, block.len, std.os.linux.MADV.HUGEPAGE) catch {};
         memory.current = memory.block_count;
         memory.blocks[memory.current] = block;
         memory.block_count += 1;
