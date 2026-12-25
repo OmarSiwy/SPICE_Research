@@ -308,6 +308,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: a constant power inside a source's formula had the parameter's rule | `v='pwr(-2,3)*v(c)'` gave 8 for ngspice's -8; every function of 219 forms asked in both of ngspice's worlds, the powers of a negative number are the only ones that differ. Found by one who tried each line of the guide | NL29, `powerInSource` |
 | fault: a subcircuit whose last ports only a formula reads was called without them | a body's ports were counted by the nodes on its cards, so `.subckt s o p n` with `b1 o 0 v=10*(v(p)-v(n))` read 0 V, or what lay behind the list: a wrong answer or a crash, in main since 24 December, 22:08. Of both kits one device has such a body, SkyWater's `res_iso_pw` with its bulk. Counted by the `.subckt` card now; found by decks drawn at random by one who had not written the reader | `src/frontend/extent.zig` |
 | fault: `format=touchstone` and `citi` were offered and no deck got either | the writer wants `S(1,1)`, the table has ngspice's `s_1_1`; and the file would have said 50 ohms for every port. Both are handed over now, the whole matrix whatever `.save` names; the numbers of ngspice 47's `wrs2p` to its seven digits | `Network` in `src/frontend/ports.zig`, `tests/frontend/radio.zig` |
 | fault: a minus behind an operator was taken before the power | `v=2*-v(a)**2` gave +0.32 for -0.32; no kit, no deck of the corpus and no bench writes it. Found by 8,400 formulas drawn at random | NL29, `Evaluator.operand` |
