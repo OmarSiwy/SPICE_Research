@@ -67,5 +67,5 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 - `.end` does not end the deck: cards after it are read, as in ngspice.
 - Results named `i(...)` exist for V, L, E and H.
 - `@m1[gm]`, a value inside a device, is there for the models that name one ([test benches](8-test-benches.md)); BSIM3 and MOS levels 1, 2, 3, 6 and 9 name none. A `.save` of one that is not there says so and gives the rest.
-- Under `uic` a bipolar's substrate junction starts at the volts its nodes are given. ngspice starts it at 0 V whatever they are, so a collector given 2 V falls to about 1 V in the first picosecond where the card has `cjs`.
+- Under `uic` a bipolar's substrate junction starts at the volts its nodes are given. ngspice starts it at 0 V whatever they are, so a collector given 2 V falls to about 1 V in the first picosecond where the card has `cjs`. And the excess phase of a card with `ptf` starts empty here, in ngspice with the current the bipolar has: a transistor that conducts from its given volts on is off for some ten times `tf`.
 - `@m1[gm]` is always the slope of `@m1[id]`. ngspice's strays from it by up to 1% where a BSIM4 card limits the velocity (`vtl`).

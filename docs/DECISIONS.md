@@ -5847,6 +5847,9 @@ collapses none of its resistances and Mextram's defaults are not zero.
 | `lc_vco`, both nodes over 20 ns, both at reltol 1e-5 | 58 mV | not run | 0.9 mV |
 
 These two are the rows of the coverage table with such nodes and a given start; the BSIM4 cards of the other ten decks with one, the layouts among them, have no inner nodes, and no byte of theirs moves.
+*Open: a filter inside a device starts empty.* The excess phase of a bipolar (PTF) and JFET2's traps and heat are nodes here and memories of the device in ngspice, which has them at rest from the start (`psmodel.c`, `h = 0`). Conducting from its given volts a bipolar with TF of 10 ps and PTF of 30 degrees is up to
+0.11 V off at the collector and 6 mV after 100 ps; with TF of 100 ps 0.61 V off then, since the filter's time goes with TF. JFET2 with TAUG of 1 ns is 20 mV off after 100 ps, by its heat 0.4 mV. From an operating point the same bipolars are ngspice's to 0.1 mV. VBIC and HICUM have such nodes in ngspice too, where they start at 0 V.
+
 *Not copied:* ngspice starts a bipolar's substrate junction at 0 V whatever its nodes have (`bjtload.c`, `vsub=0`), and VBIC's: a collector given 2 V is at 1.05 a picosecond later. Without that capacitance both agree to 0.1 mV.
 
 ## The gaps to the original plan (branch `analyses-gaps`)

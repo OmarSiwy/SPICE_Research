@@ -298,7 +298,7 @@ test "every inner node of every model starts at the terminal it lies behind, or 
         .{ .kind = "psp104t", .card = &psp, .geometry = &squares, .starts = "-1203333" },
         .{ .kind = "l_utsoi", .card = &.{ .{ .name = "rg", .value = 10 }, .{ .name = "rse", .value = 70 }, .{ .name = "rde", .value = 70 }, .{ .name = "rwell", .value = 50 } }, .starts = "-2031" },
         .{ .kind = "jfet", .card = &ends, .starts = "02" },
-        .{ .kind = "jfet2", .card = &ends, .starts = "02---" }, // the filters of its traps and of its heat, at rest in ngspice (`psmodel.c`)
+        .{ .kind = "jfet2", .card = &ends, .starts = "02---" }, // the filters of its traps and of its heat: at rest in ngspice, open (DN5)
         .{ .kind = "mes", .card = &ends, .starts = "02" },
         .{ .kind = "hfet2", .card = &ends, .starts = "02" },
         .{ .kind = "hfet1", .card = &(ends ++ .{P{ .name = "rg", .value = 10 }}), .starts = "021" },
