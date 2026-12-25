@@ -1,0 +1,77 @@
+=== sp-att
+attenuator
+v1 in 0 dc 0 ac 1 portnum 1 z0 50
+r1 in 0 150
+r2 in out 50
+r3 out 0 150
+v2 out 0 dc 0 ac 0 portnum 2 z0 50
+.sp lin 3 1meg 3meg
+.end
+=== sp-z75
+different impedances and a coil
+v1 in 0 dc 0 ac 1 portnum 1 z0 75
+l1 in out 100n
+c1 out 0 10p
+v2 out 0 dc 0 ac 0 portnum 2 z0 50
+.sp dec 3 1meg 1g
+.end
+=== sp-one
+one port
+v1 in 0 dc 0 ac 1 portnum 1 z0 50
+r1 in a 30
+l1 a 0 10n
+.sp dec 2 1meg 1g
+.end
+=== sp-three
+three ports, a splitter
+v1 a 0 dc 0 ac 1 portnum 1
+v2 b 0 dc 0 ac 0 portnum 2
+v3 c 0 dc 0 ac 0 portnum 3
+r1 a m 16.667
+r2 b m 16.667
+r3 c m 16.667
+.sp lin 1 1meg 1meg
+.end
+=== sp-order
+ports in another order
+v2 out 0 dc 0 ac 0 portnum 2 z0 50
+r2 in out 50
+c2 out 0 10p
+v1 in 0 dc 0 ac 1 portnum 1 z0 50
+.sp dec 2 1meg 1g
+.end
+=== sp-mos
+a transistor biased through its ports
+.model n nmos level=1 vto=0.5 kp=200u lambda=0.1 tox=10n cgso=1n cgdo=1n
+v1 g 0 dc 0.8 ac 1 portnum 1 z0 50
+m1 d g 0 0 n w=100u l=1u
+v2 d 0 dc 1.8 ac 0 portnum 2 z0 50
+.sp dec 2 1meg 10g
+.end
+=== sp-and-ac
+ports and ac: the port keeps its impedance
+v1 in 0 dc 1 ac 1 portnum 1 z0 50
+r1 in 0 50
+.ac lin 1 1meg 1meg
+.op
+.end
+=== sp-gap
+port numbers with a gap
+v1 in 0 dc 0 ac 1 portnum 1 z0 50
+v3 out 0 dc 0 ac 0 portnum 3 z0 50
+r1 in out 50
+.sp lin 1 1meg 1meg
+.end
+=== sp-noport
+no port
+v1 in 0 ac 1
+r1 in 0 50
+.sp lin 1 1meg 1meg
+.end
+=== sp-noise
+with noise
+v1 in 0 dc 0 ac 1 portnum 1 z0 50
+r2 in out 50
+v2 out 0 dc 0 ac 0 portnum 2 z0 50
+.sp lin 1 1meg 1meg 1
+.end

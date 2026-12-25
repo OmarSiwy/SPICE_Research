@@ -485,6 +485,14 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Coils that are no supply's.** 14 circuits, converters, tanks, chokes, a coil under a load, bond wires: never more iterations than from zero, always the same point. Three small ones, which main's start solved whole, take one or two iterations more than there. A coil with a large resistance of its own is the case that loses: a loaded rail behind 1 or 10 kohm in the coil costs ten iterations, `itl4`, at one input of two, and wins twenty at the other.
 - **Lesson.** Two nodes on one coil must be judged as one. Judged apart, each would hold the other up, and a converter's output would stay at the ground its load ties it to.
 
+### load-path A torn node held by the resistance of its whole path: TAKEN
+
+- **What it is.** The start that needs 2 iterations on a chip (ST1) holds a node at its nearest source's voltage while the links to its held neighbours outweigh its load. A load of several resistors to ground passes that test at every node, each held up by the next, so the gate that drives it starts at 0 V.
+- **Taken, 2026-12-25** (DECISIONS ST14). The whole path's resistance is compared with the load. `logic_10k` with such a load on one gate, on three and on ten: 131, 131 and 133 iterations to 4. No open operating point of 144 takes more.
+- **A freed neighbour counts in series with the load that freed it.** Its link in full would free every node behind it, since no link of a mesh is weaker than a whole path: one freed point, a whole mesh.
+- **What it costs.** Two equal resistors of 20 kohm at a gate: 3 iterations for 2, their middle held at 0 V where the old rule freed it.
+- **Lesson.** The first version of the test passed under the old rule too, for its load was heavy enough for both. A test of a mended rule needs a case between the two thresholds.
+
 ### held-stall A stalled held solve gets a factor of its own matrix at once: TAKEN
 
 - **What it is.** A held solve ends in one of three ways: solved, out of its 25 directions, or stalled, when a direction is no shorter than half the one six before it. Out of directions, it got a factor of its own matrix and was done in 2 more. Stalled, it ran again in f64 behind the same factor and then went to the exact one. Now both get a factor of their own, and one that stalls behind that goes to the exact factor.
@@ -501,9 +509,9 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What the gate caught.** Two sources from one node to ground, a loop, read past an array in the shortened walk; my own filter had left that suite out.
 - **Counted.** 1,627 directions on `logic_10k` with and without `E`, 1,632 with `F`, 1,686 with a gain of 100,000 in feedback; 1,628, 1,627 and 1,634 with 10, 100 and 1,000 `E`. No count up to there stops the held way from paying.
 - **Cost on the way.** Copied an entry at a time, the matrix made a run with `E` 1.08 of the deck without on four workers; shared by the workers 1.08 still, a meeting and the lines it moved ate the gain. In whole stretches it is most of the way to nothing on one worker, since almost all entries stand as they stood.
-- **Result.** The clock is being measured.
+- **Result.** Over the deck without a source 1.02 and 1.02 on `logic_10k`, 1.01 and 1.03 on `drawn_10k` with `E` and `F` on one worker; on four 1.053 and 1.043, 1.029 and 1.054, for 4.96 and 4.95, 2.29 and 2.28 before. The line was 1.05: missed by 0.004 at most, and taken.
 - **What came along.** `B v=`: its partials move at each iteration, and so do the weights. It refused the factor as `E` did.
-- **What it does not do.** `H`, and with it a netlist's `K`, whose coils are sensed by `H`. With `F` in that place they would go, as four coupled coils written so do.
+- **What it does not do.** `H`, and with it a netlist's `K`, whose coils are sensed by `H`. With `F` in that place they go: 30 and 100 coils with one ammeter each and a node of 1 uS for its current. At 1 S that node's test of 1 uV is an ampere's millionth, the solve stops too early for the coil beside it, and Newton takes 486 iterations for 300: **a current kept as volts needs the scale at which a volt's test is an ampere's.**
 - **Evidence.** [the lines and their result](../../../research/kernels/logs/controlled.txt); tests in `src/solver/linear/held/tests.zig` and `tests/held.zig`.
 
 ### held-border A border around the held factor for the currents it refuses: DISCARDED

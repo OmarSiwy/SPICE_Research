@@ -457,7 +457,9 @@ const Nodes = struct {
         }
         if (node == templates.ground) return core.circuit.ground;
         if (node & templates.global_bit != 0) return nodes.placer.globals[node & ~templates.global_bit];
-        return nodes.placer.ports.items[nodes.base + (node & ~templates.port_bit)];
+        const port = nodes.base + (node & ~templates.port_bit);
+        assert(port < nodes.placer.ports.items.len);
+        return nodes.placer.ports.items[port];
     }
 
     inline fn pair(nodes: Nodes, at: u32) [2]NodeId {

@@ -550,3 +550,6 @@ held-single-solve	built: linear circuits behind a held factor	applies: a solve l
 held-lasting	no: its solve is serial, so four workers gain 14% where 40 were asked	open: a kept factor is worth more where a factor is dear to launch; eight must fit its memory
 held-controlled	built: 150 lines, none in a sweep; the matrix without the currents copied in stretches	the same mathematics: the row leaves before the solve; the shares are a scatter of a few entries a source
 held-border	no: the elimination is exact without it, and cheaper	no: dense vectors and small solves between launches
+load-path	built: one number more a node in a search that runs once	the start is the host's; a card saves the same exact factors
+small-iteration	built: a sweep's points go one after the other on one core	no gain sought: a card's sweep runs its points as lanes
+always-sorted	out: 18 of 132 rows 0.6 to 4.4% more instructions	not looked at: a card reads its own tables

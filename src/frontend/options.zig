@@ -46,6 +46,13 @@ pub fn read(evaluator: *Evaluator) Error!Asked {
             error.OutOfMemory => return err,
         };
     }
+    for (evaluator.outline.controls.items) |control| if (control.kind == .temperature) {
+        var cursor = evaluator.outline.files.at(control.rest);
+        asked.settings.temperature = evaluator.value(&cursor) catch |err| switch (err) {
+            error.Refused => continue, // it is in the notes
+            error.OutOfMemory => return err,
+        };
+    };
     asked.settings.rests = rests;
     asked.settings.gmin = asked.accuracy.gmin;
     asked.settings.reltol = asked.accuracy.reltol;
@@ -85,7 +92,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
             const tone = try periodic.toneOf(evaluator, control) orelse return;
             if (asked.settings.clock == null) asked.settings.clock = .{ .step = 1 / (100 * tone), .end = 1 / tone };
         },
-        .temperature => asked.settings.temperature = try evaluator.value(cursor),
+        .temperature => {}, // read last, below: it holds over `.option temp`, wherever the two stand, as in ngspice
         .tran => {
             asked.settings.moves = true;
             const step = try evaluator.value(cursor);
@@ -97,7 +104,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
                     // Taken first: an `or` that knows its answer would leave the word, and this loop has no end then.
                     const word = cursor.name();
                     asked.settings.starts = asked.settings.starts or word == comptime names.of("uic");
-                } else cursor.skipValue();
+                } else cursor.skipUnbroken();
                 assert(cursor.at > item.place.at);
             }
         },
@@ -129,7 +136,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
                     continue;
                 }
                 if (try accuracy(evaluator, cursor, &asked.accuracy, name)) continue;
-                cursor.skipValue();
+                cursor.skipUnbroken();
             }
             if (!isSettled(name)) try evaluator.notes.warn(&evaluator.outline.files, .ignored, item.place, "option '{s}' is not read", .{evaluator.outline.files.wordAt(item.place)});
         },

@@ -11,6 +11,7 @@
 //! - `pub fn of(name: []const u8) Key`
 //! - `pub fn isShort(name: Key) bool`
 //! - `pub fn spelled(name: *const Key) []const u8`
+//! - `pub inline fn mark(name: Key) u32`
 //! - `pub const Ranks = struct`: names ranked by first appearance.
 //!     - `pub fn init(arena: Allocator) Allocator.Error!Ranks`
 //!     - `pub fn fix(ranks: *Ranks, name: Key, id: u32) Allocator.Error!void`
@@ -147,6 +148,11 @@ pub fn isShort(name: Key) bool {
 pub fn spelled(name: *const Key) []const u8 {
     if (!isShort(name.*)) return "";
     return std.mem.sliceTo(std.mem.asBytes(name), 0);
+}
+
+/// Thirty-two bits of `name`: two that differ are of different names.
+pub inline fn mark(name: Key) u32 {
+    return @truncate(mixed(name));
 }
 
 // ---- private ----

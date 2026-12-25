@@ -142,8 +142,8 @@ pub const Cards = struct {
     trimmed: std.AutoHashMapUnmanaged(*const Model, *const Model) = .empty,
 
     /// The model `name` means to an element of `size` (its length and width in
-    /// metres) in the evaluator's frame: the one of that name, else the first
-    /// of its bins that holds the size. `place` is where it is named.
+    /// metres) in the evaluator's frame: the one of that name, else of its
+    /// bins the one that holds the size, and on an edge the one that begins there (`beginsLater`). `place` is where it is named.
     pub fn find(cards: *Cards, evaluator: *Evaluator, name: Key, place: Place, size: ?[2]f64) Error!Found {
         if (try cards.choose(evaluator, name, size)) |found| return found;
         if (!evaluator.knowsModel(name)) return refuse(evaluator, .unknown, place, "no .model is called this", .{});
@@ -160,13 +160,16 @@ pub const Cards = struct {
             const bins = outline.scopes.items[frame.scope].models.get(name) orelse continue;
             if (bins.exact != outlines.none) return .{ .row = bins.exact, .frame = frame };
             const wanted = size orelse return null;
-            for (try cards.limitsOf(evaluator, bins.first, frame), 0..) |limits, bin| {
+            var held: ?Found = null;
+            var best: Limits = undefined;
+            var row = bins.first;
+            for (try cards.limitsOf(evaluator, bins.first, frame)) |limits| {
+                defer row = outline.models.items[row].next;
                 if (!within(wanted[0], limits.length) or !within(wanted[1], limits.width)) continue;
-                var row = bins.first;
-                for (0..bin) |_| row = outline.models.items[row].next;
-                return .{ .row = row, .frame = frame };
+                if (held != null and !beginsLater(limits, best)) continue;
+                held, best = .{ .{ .row = row, .frame = frame }, limits };
             }
-            return null;
+            return held;
         }
         return null;
     }
@@ -208,7 +211,7 @@ pub const Cards = struct {
                 version = @import("number.zig").read(cursor.text, &at) orelse version;
                 if (cursor.text[at] == '.' and std.ascii.isDigit(cursor.text[at + 1])) version += @as(f64, @floatFromInt(cursor.text[at + 1] - '0')) / 100;
                 released = true;
-                cursor.skipValue();
+                cursor.skipUnbroken();
                 continue;
             }
             const value = try evaluator.value(&cursor);
@@ -433,6 +436,13 @@ fn refuse(evaluator: *const Evaluator, code: @import("notes.zig").Code, place: P
 /// ngspice's `in_range`, its nanometre of play at both ends.
 fn within(value: f64, limits: [2]f64) bool {
     return @abs(value - limits[0]) < 1e-9 or @abs(value - limits[1]) < 1e-9 or (limits[0] < value and value < limits[1]);
+}
+
+/// Whether of two bins that both hold a size `one` begins later: `min <= size < max`, HSPICE's rule. ngspice 47 has it for the
+/// models inside a subcircuit in its HSPICE mode, which SkyWater's kit asks for (`subckt.c`), and takes the later card else (`inpgmod.c`).
+fn beginsLater(one: Limits, other: Limits) bool {
+    const longer = one.length[0] - other.length[0];
+    return if (@abs(longer) < 1e-9) one.width[0] >= other.width[0] - 1e-9 else longer > 0;
 }
 
 /// The names that only choose a bin.

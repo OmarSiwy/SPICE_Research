@@ -228,7 +228,8 @@ pub const Elaborator = struct {
         const drawn = if (evaluator.dice) |dice| dice.count else 0;
         var quiet: std.ArrayList(u32) = .empty;
         var warm: std.ArrayList(behaviour.Warm) = .empty;
-        for ("rcl", &made.values, made.carried[0..3]) |letter, *values, *carried| values.* = try elaborator.passives(template, letter, parallel, &quiet, &warm, carried, &made.shares);
+        const moved: []const passes.Override = if (caller == null) elaborator.settings.overrides else &.{};
+        for ("rcl", &made.values, made.carried[0..3]) |letter, *values, *carried| values.* = try elaborator.passives(template, letter, parallel, .{ .quiet = &quiet, .warm = &warm, .carried = carried, .shares = &made.shares }, moved);
         made.sources = try elaborator.sourcesOf(template.of('v'));
         made.currents = try elaborator.sourcesOf(template.of('i'));
         try behaviour.portsOf(elaborator, template.of('v'), made.sources, &made.carried[3]);
@@ -258,23 +259,18 @@ pub const Elaborator = struct {
         return row;
     }
 
-    /// Puts the value of `override` in the place of an element's of the deck's own body.
+    /// Puts the volts or amperes of `override` in the place of a source's of the deck's own body; a resistor, a capacitor or a
+    /// coil has its own since it was read (`passives`).
     fn put(elaborator: *Elaborator, made: *Variant, override: passes.Override) Error!void {
-        for ("rclvi", 0..) |letter, table| {
+        for ("rclvi") |letter| {
             for (made.template.of(letter).place, 0..) |place, row| {
                 if (names.of(elaborator.outline.files.wordAt(place)) != override.name) continue;
-                if (letter == 'v' or letter == 'i') {
-                    const into = if (letter == 'v') &made.sources else &made.currents;
-                    const sources = try elaborator.arena.dupe(source.Source, into.*);
-                    sources[row].constant = override.value;
-                    sources[row].shape = null;
-                    into.* = sources;
-                } else {
-                    if (made.carried[table].len > 0 and made.carried[table][row].card != outlines.none) return elaborator.refuse(.unsupported, place, "a sweep of an element whose value follows the circuit is not built", .{});
-                    const values = try elaborator.arena.dupe(f64, made.values[table]);
-                    values[row] = override.value;
-                    made.values[table] = values;
-                }
+                if (letter != 'v' and letter != 'i') return;
+                const into = if (letter == 'v') &made.sources else &made.currents;
+                const sources = try elaborator.arena.dupe(source.Source, into.*);
+                sources[row].constant = override.value;
+                sources[row].shape = null;
+                into.* = sources;
                 return;
             }
         }
@@ -291,30 +287,35 @@ pub const Elaborator = struct {
     }
 
     /// The values of R, C or L: the template's own column where every one is a plain number.
-    /// `quiet` gets the rows of those that make no noise, `warm` those of a temperature of their own, `carried` the cards of those that follow the circuit,
-    /// `shares` a resistor's (`Variant.shares`).
-    fn passives(elaborator: *Elaborator, template: *const Template, letter: u8, parallel: f64, quiet: *std.ArrayList(u32), warm: *std.ArrayList(behaviour.Warm), carried: *[]Placed, shares: *[]const f64) Error![]const f64 {
+    /// `beside` gets what they are more than a value; one that `moved` names has the value from there, and all else from its card.
+    fn passives(elaborator: *Elaborator, template: *const Template, letter: u8, parallel: f64, beside: Beside, moved: []const passes.Override) Error![]const f64 {
         const rows = template.of(letter);
         const are_astray = elaborator.strays();
-        if (!rows.has_text and parallel == 1 and !are_astray) return rows.value;
+        if (!rows.has_text and parallel == 1 and !are_astray and moved.len == 0) return rows.value;
         const values = try elaborator.arena.dupe(f64, rows.value);
         const of_cards: []f64 = if (letter == 'r' and elaborator.settings.names) try elaborator.arena.alloc(f64, values.len) else &.{};
         @memset(of_cards, 1);
-        if (of_cards.len > 0) shares.* = of_cards;
+        if (of_cards.len > 0) beside.shares.* = of_cards;
         for (values, rows.place, 0..) |*value, place, row| {
             var formula: Formula = .{};
-            const before = elaborator.evaluator.drawFor(.element, names.of(elaborator.outline.files.wordAt(place)));
+            const name = if (moved.len > 0 or are_astray or std.math.isNan(value.*)) names.of(elaborator.outline.files.wordAt(place)) else 0;
+            const before = elaborator.evaluator.drawFor(.element, name);
             defer elaborator.evaluator.giveBack(before);
-            if (std.math.isNan(value.*)) if (passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{
+            var moved_to: ?f64 = null;
+            for (moved) |override| if (override.target == .element and override.name == name) {
+                moved_to = override.value;
+            };
+            if (moved_to != null or std.math.isNan(value.*)) if (passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{
                 .temperature = elaborator.settings.temperature,
                 .nominal = elaborator.settings.nominal,
                 .scale = elaborator.settings.scale,
                 .starts = elaborator.settings.starts,
+                .moved_to = moved_to,
             }, &formula)) |read| {
                 if (read.is_charge or isFollowing(read.amount)) {
-                    if (carried.len == 0) carried.* = try behaviour.places(elaborator.arena, values.len);
-                    carried.*[row] = behaviour.passiveAt(elaborator, template, letter, place, read, &formula, parallel) catch |err| switch (err) {
-                        error.Refused => carried.*[row],
+                    if (beside.carried.len == 0) beside.carried.* = try behaviour.places(elaborator.arena, values.len);
+                    beside.carried.*[row] = behaviour.passiveAt(elaborator, template, letter, place, read, &formula, parallel) catch |err| switch (err) {
+                        error.Refused => beside.carried.*[row],
                         error.OutOfMemory => return err,
                     };
                     value.* = 1;
@@ -323,7 +324,7 @@ pub const Elaborator = struct {
                 value.* = read.amount;
                 if (of_cards.len > 0) of_cards[row] = read.share;
                 const heat = (read.celsius + zero_celsius) / (elaborator.settings.temperature + zero_celsius);
-                if (read.quiet or heat <= 0) try quiet.append(elaborator.arena, @intCast(row)) else if (letter == 'r' and heat != 1) try warm.append(elaborator.arena, .{ .row = @intCast(row), .heat = heat });
+                if (read.quiet or heat <= 0) try beside.quiet.append(elaborator.arena, @intCast(row)) else if (letter == 'r' and heat != 1) try beside.warm.append(elaborator.arena, .{ .row = @intCast(row), .heat = heat });
             } else |err| switch (err) {
                 error.Refused => value.* = 1, // it is in the notes, and the next card may have more to say
                 error.OutOfMemory => return err,
@@ -450,7 +451,11 @@ pub const Elaborator = struct {
             const key = std.meta.stringToEnum(Size, names.spelled(&item.key)) orelse .other;
             if (key == .ic) {
                 if (elaborator.settings.starts) return elaborator.refuse(.unsupported, item.place, "an element's 'ic' under 'uic' is not built: give its nodes with .ic", .{});
-                cursor.skipValue();
+                // Up to four, with commas between them.
+                while (cursor.peek() != 0) {
+                    cursor.skipUnbroken();
+                    if (!cursor.take(',')) break;
+                }
                 continue;
             }
             const value = try evaluator.value(&cursor);
@@ -596,6 +601,10 @@ pub const Elaborator = struct {
         return elaborator.evaluator.notes.fault(&elaborator.outline.files, code, place, format, arguments);
     }
 };
+
+/// What resistors, capacitors and coils are more than a value: the rows of those that make no noise and of those of a
+/// temperature of their own, the cards of those that follow the circuit, and a resistor's share (`Variant.shares`).
+const Beside = struct { quiet: *std.ArrayList(u32), warm: *std.ArrayList(behaviour.Warm), carried: *[]Placed, shares: *[]const f64 };
 
 /// Zero degrees Celsius in kelvin.
 const zero_celsius = 273.15;
