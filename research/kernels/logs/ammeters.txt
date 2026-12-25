@@ -1,0 +1,35 @@
+Sources of 0 V beside transistors (docs/DECISIONS.md SO13), 25 December 2026, Ryzen 9 3950X, one core, timed.sh. logic_1k with an ammeter in the drain of every p transistor (sense), the same with a coil in the
+supply (coil), the same with one controlled source (ctrl), each over the same deck without ammeters, which runs twice a turn: 15 turns in random order, fresh copies, the least of 4 repeats; medians, in
+brackets 95% by resampling the turns. Programs: main 1acd50ab (pins-main), paired d1cfe462 (pins-paired), and 66835642 (taken-out, on main 4b5ce207), the sources out of the exact factor's matrix as in AS2 without its condition that the
+circuit be linear. "pins -" is the planner's choice, "linear=sparse_lu" the exact factor.
+
+pins -
+pins-paired  logic_1k_sense       with ammeters 1.167 (1.164 to 1.170)  the deck without over itself 1.001 (0.999 to 1.004)  194 for 166 ms, iterations 1255 for 1180
+pins-paired  logic_1k_sense_coil  with ammeters 1.081 (1.077 to 1.082)  the deck without over itself 1.002 (0.999 to 1.005)  323 for 299 ms, iterations 1289 for 1215
+pins-paired  logic_1k_sense_ctrl  with ammeters 1.143 (1.140 to 1.149)  the deck without over itself 1.002 (0.999 to 1.006)  214 for 187 ms, iterations 1246 for 1179
+pins-main    logic_1k_sense       with ammeters 1.178 (1.157 to 1.180)  the deck without over itself 1.006 (1.000 to 1.040)  197 for 167 ms, iterations 1248 for 1180
+pins-main    logic_1k_sense_coil  with ammeters 1.086 (1.084 to 1.088)  the deck without over itself 1.001 (0.998 to 1.004)  325 for 299 ms, iterations 1293 for 1215
+pins-main    logic_1k_sense_ctrl  with ammeters 2.268 (2.265 to 2.273)  the deck without over itself 1.000 (0.998 to 1.005)  425 for 187 ms, iterations 1246 for 1179
+ALONE on 4-7 (others: 14% of a core)
+pins linear=sparse_lu
+pins-paired  logic_1k_sense       with ammeters 1.146 (1.140 to 1.154)  the deck without over itself 1.003 (0.996 to 1.005)  215 for 187 ms, iterations 1246 for 1179
+pins-paired  logic_1k_sense_coil  with ammeters 1.206 (1.187 to 1.211)  the deck without over itself 0.997 (0.990 to 1.006)  371 for 308 ms, iterations 1272 for 1216
+pins-paired  logic_1k_sense_ctrl  with ammeters 1.146 (1.132 to 1.149)  the deck without over itself 0.999 (0.992 to 1.005)  215 for 187 ms, iterations 1246 for 1179
+pins-main    logic_1k_sense       with ammeters 2.267 (2.254 to 2.273)  the deck without over itself 1.001 (0.996 to 1.004)  427 for 188 ms, iterations 1246 for 1179
+pins-main    logic_1k_sense_coil  with ammeters 1.763 (1.762 to 1.769)  the deck without over itself 0.999 (0.994 to 1.025)  538 for 305 ms, iterations 1272 for 1216
+pins-main    logic_1k_sense_ctrl  with ammeters 2.255 (2.210 to 2.267)  the deck without over itself 0.996 (0.992 to 1.001)  427 for 189 ms, iterations 1246 for 1179
+ALONE on 4-7 (others: 17% of a core)
+
+pins -
+taken-out    logic_1k_sense       with ammeters 1.162 (1.157 to 1.167)  the deck without over itself 1.004 (1.002 to 1.011)  194 for 167 ms, iterations 1261 for 1180
+taken-out    logic_1k_sense_coil  with ammeters 1.083 (1.075 to 1.090)  the deck without over itself 1.003 (0.997 to 1.029)  326 for 300 ms, iterations 1293 for 1215
+taken-out    logic_1k_sense_ctrl  with ammeters 2.260 (2.243 to 2.265)  the deck without over itself 1.001 (0.996 to 1.015)  424 for 187 ms, iterations 1246 for 1179
+ALONE on 0-3 (others: 42% of a core)
+pins linear=sparse_lu
+taken-out    logic_1k_sense       with ammeters 1.166 (1.157 to 1.168)  the deck without over itself 1.000 (0.993 to 1.014)  218 for 187 ms, iterations 1246 for 1179
+taken-out    logic_1k_sense_coil  with ammeters 1.753 (1.729 to 1.767)  the deck without over itself 0.999 (0.966 to 1.003)  537 for 305 ms, iterations 1272 for 1216
+taken-out    logic_1k_sense_ctrl  with ammeters 2.258 (2.227 to 2.262)  the deck without over itself 1.003 (0.999 to 1.012)  427 for 189 ms, iterations 1246 for 1179
+ALONE on 0-3 (others: 26% of a core)
+
+ngspice 47 with KLU on the first deck and without its 523 ammeters: transient iterations 1245 and 1179, matrix load 1.98 and 1.81 s, factor 0.399 and 0.275, solve 0.089 and 0.040, whole analysis 2.70 and 2.29 s (busy machine).
+By region, one core, disturbed, medians of 7, ms, paired with the planner's choice, without ammeters and with: run 172.8 and 200.5, assembly 12.0 and 27.4, solve 32.6 and 42.0, factor 4.8 and 8.6, order 2.0 and 4.3, evaluation 109.7 and 104.9.
