@@ -10,6 +10,7 @@ What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan
 | `corpus.py`, `verdicts.tsv` | runs `circuit-spice` on ESpice's decks with known answers (Scouren/Conformance-Suite, `tests/netlist`) and gives each a verdict: `pass`, `refused` and why, `wrong`, `failed` (stopped), `crashed`, `unjudged` |
 | `kits.py`, `kits-*.tsv` | runs a process kit's own test benches through the engine and ngspice and compares every point of every curve: SkyWater's 179 devices, with the number the kit has on record, and GlobalFoundries' 58 |
 | `inverter.py` | switches a row of inverters of SkyWater's own transistors in the engine and ngspice, and gives the distance of the two outputs and the shift of every crossing |
+| `beyond.py` | holds the kits' devices where no bench of theirs goes: capacitances, leakage, saturation, heat, a corner |
 | `schematic.py` | reads a flat xschem drawing as data and gives its netlist, for `kits.py`: GlobalFoundries' benches are drawings |
 | `inside.py` | holds every value a model names of itself (`@m1[gm]`) against ngspice's, a device a case |
 | `forms.py`, `forms.md` | counts the forms of the values that follow a voltage or a current, in the decks the reader refuses and in the devices of both kits it refuses for them |
@@ -48,4 +49,7 @@ with drain and source exchanged, which no bench does. What is left, read from th
 | capacitors | one value at 1 MHz with 6 mV across it: how a varactor or a MOS capacitor follows its voltage is not asked | a ramp from 0 up through 100 kohm: accumulation or inversion, never both; no frequency |
 | resistors | one voltage, -1.8 V: no coefficient of voltage; some of them forward-bias their own junction there | 0 to 3.3 V, one sign, the body at one potential |
 
-First worth a bench of our own: a transistor's charge (a gate capacitance against voltage, both signs, bulk apart), then body bias.
+`beyond.py` asks most of it, with benches of our own: every transistor's 16 capacitances against the gate, the drain, both ways, and the
+bulk; every diode's capacitance and leakage down to 80% of its breakdown; every bipolar's gummel and output curves through
+saturation; the plain n and p of each kit at 125 degrees and in the slow corner. Still asked by nobody: noise, mismatch, the
+breakdown itself, a varactor's curve, a resistor's voltage.
