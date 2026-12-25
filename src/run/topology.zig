@@ -20,12 +20,14 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const solver = @import("solver");
+const device = @import("device");
 const assembly = @import("assembly");
 const techniques = @import("techniques");
 const plan = @import("plan");
 const window = @import("window");
 const admission = @import("admission.zig");
-const Session = @import("root.zig").Session;
+const root = @import("root.zig");
+const Session = root.Session;
 const Pattern = core.pattern.Pattern;
 const sparse_lu = solver.linear.sparse_lu;
 const dense_lu = solver.linear.dense_lu;
@@ -275,3 +277,26 @@ const Halves = struct {
         }
     }
 };
+
+// ---- tests ----
+
+test "a session whose steps read no block of a transistor holds no plane for one" {
+    // Oracle: the layout by itself, which has the blocks of every transistor that can replay. Sixteen alike have their
+    // cells side by side, so their transient reads them as they are (GA4).
+    const gpa = std.testing.allocator;
+    const words = try device.example(gpa, .bsim4va_bench);
+    defer gpa.free(words);
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 32, .name_bytes = 32, .batches = 1 });
+    const alike = try device.productionCard(&b, .bsim4va, words, 16);
+    for ("abcdefghijklmnop", "ABCDEFGHIJKLMNOP") |drain, gate| try alike.instance(&b, &.{ b.node(&.{drain}), b.node(&.{gate}), core.circuit.ground, core.circuit.ground }, &.{});
+    var circuit = try b.finish();
+    defer circuit.deinit();
+    var alone: assembly.Layout = try .init(gpa, &circuit);
+    defer alone.deinit(gpa);
+    try std.testing.expect(alone.block_cell_count > 0);
+    var pool: exec.Pool = try .init(gpa, std.testing.io, 1);
+    defer pool.deinit(gpa);
+    var topology: Topology = try .init(gpa, &pool, .{ .circuit = &circuit, .queries = &.{.{ .analysis = root.tagOf("tran"), .params = 0 }}, .parameters = .{ .tran = &.{.{ .end = 1e-9, .print_step = 1e-12 }} }, .machine = &.{ .host = .{ .name = "no host" } } });
+    defer topology.deinit(gpa);
+    try std.testing.expectEqual(0, topology.layout.block_cell_count);
+}
