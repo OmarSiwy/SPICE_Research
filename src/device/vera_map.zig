@@ -29,6 +29,7 @@
 //! - `pub const CardError = error`: why a card or an instance value is refused.
 //! - `pub const count`: the production models of the build and their kernels.
 //! - `pub const names`: their names, in `device.Kind` order.
+//! - `pub const Merges = struct`: what a card leaves of a model's unknowns.
 //! - `pub fn entries(index: u16) *const abi.Evaluations`: the library's evaluation entries of one of them.
 //! - `pub fn baseOf(index: u16) u16`: the model a kernel serves cards of, or the model itself.
 //! - `pub fn hasKernels(index: u16) bool`: whether its model has kernels.
@@ -44,7 +45,7 @@
 //! - `pub fn example(index: u16, card: []f64) CardError!void`: a card a model or kernel evaluates.
 //! - `pub fn withoutKernel(index: u16, card: []f64) void`: hands a card back to its model.
 //! - `pub fn instance(index: u16, fields: []f64, parameters: []const Parameter) CardError!void`
-//! - `pub fn merges(index: u16, card: []const f64, buffer: []u8) []const u8`
+//! - `pub fn merges(index: u16, card: []const f64, buffer: []u8) Merges`
 //! - `pub fn insideOf(index: u16) []const [*:0]const u8`: the values a model names of itself.
 //! - `pub fn inside(index: u16, card: []const f64, inputs: []const [*]const f64, outputs: []const [*]f64, count_of_points: usize) void`: those of one instance.
 
@@ -79,6 +80,18 @@ pub const CardError = error{
     /// The linked library's layout is not the one this core was built
     /// against (`check`): a mislinked library, refused before any card.
     LibraryMismatch,
+};
+
+/// What a card leaves of a model's unknowns. `roots`: per unknown, the unknown
+/// it merges into, itself when none. `grounded`: a bit per unknown held at
+/// ground, every member of a set of merged ones or none.
+pub const Merges = struct {
+    roots: []const u8,
+    grounded: u64,
+
+    fn eql(a: Merges, b: Merges) bool {
+        return a.grounded == b.grounded and std.mem.eql(u8, a.roots, b.roots);
+    }
 };
 
 /// The production models of the build and, after them, their kernels.
@@ -278,11 +291,11 @@ pub fn change(index: u16, card: []f64, name: []const u8, to: f64) CardError!void
     var before: [64]u8 = undefined;
     var after: [64]u8 = undefined;
     const unknowns = layout(model).unknown_count;
-    _ = merges(model, card, before[0..unknowns]);
+    const was = merges(model, card, before[0..unknowns]);
     try refused(cards[model].set(card.ptr, name.ptr, name.len, to));
     try refused(cards[model].finish(card.ptr));
     if (try value(index, card, name) != to) return error.Overridden;
-    if (!std.mem.eql(u8, before[0..unknowns], merges(model, card, after[0..unknowns]))) return error.ShapeParameter;
+    if (!was.eql(merges(model, card, after[0..unknowns]))) return error.ShapeParameter;
     if (index != model and !try admits(index, card)) return error.ShapeParameter;
 }
 
@@ -297,10 +310,10 @@ pub fn setGmin(index: u16, card: []f64, siemens: f64) CardError!void {
     var before: [64]u8 = undefined;
     var after: [64]u8 = undefined;
     const unknowns = layout(model).unknown_count;
-    _ = merges(model, card, before[0..unknowns]);
+    const was = merges(model, card, before[0..unknowns]);
     cards[model].set_gmin(card.ptr, siemens);
     try refused(cards[model].finish(card.ptr));
-    if (!std.mem.eql(u8, before[0..unknowns], merges(model, card, after[0..unknowns]))) return error.ShapeParameter;
+    if (!was.eql(merges(model, card, after[0..unknowns]))) return error.ShapeParameter;
     if (index != model and !try admits(index, card)) return error.ShapeParameter;
 }
 
@@ -323,22 +336,26 @@ pub fn instance(index: u16, fields: []f64, parameters: []const Parameter) CardEr
 }
 
 /// The merges of a batch of model or kernel `index` with the prepared
-/// `card`, VerA's `collapse`: per unknown, the unknown it merges into,
-/// itself when none; written into `buffer`, which the result borrows. A
+/// `card`, VerA's `collapse` and `collapse_ground`; written into `buffer`, which the result borrows. A
 /// kernel's unknowns are what its cards leave unmerged. Cost: one
 /// evaluation of the model's collapse, nothing for a kernel.
 /// Asserts that `buffer` holds one entry per unknown, and that every
 /// unknown merges into a lower one that merges into nothing.
-pub fn merges(index: u16, card: []const f64, buffer: []u8) []const u8 {
+pub fn merges(index: u16, card: []const f64, buffer: []u8) Merges {
     assert(buffer.len == layout(index).unknown_count);
-    if (index < model_count) cards[index].collapse(card.ptr, buffer.ptr) else for (buffer, 0..) |*root, unknown| {
+    var held: u64 = 0;
+    if (index < model_count) held = cards[index].collapse(card.ptr, buffer.ptr) else for (buffer, 0..) |*root, unknown| {
         root.* = @intCast(unknown);
     }
     if (std.debug.runtime_safety) for (buffer, 0..) |root, unknown| {
         assert(root <= unknown);
         assert(buffer[root] == root);
     };
-    return buffer;
+    var roots: u64 = 0;
+    for (buffer, 0..) |root, unknown| roots |= (held >> @intCast(unknown) & 1) << @intCast(root);
+    var grounded: u64 = 0;
+    for (buffer, 0..) |root, unknown| grounded |= (roots >> @intCast(root) & 1) << @intCast(unknown);
+    return .{ .roots = buffer, .grounded = grounded };
 }
 
 /// The values the model of `index`, a model or a kernel, names of itself, as its source spells them.
