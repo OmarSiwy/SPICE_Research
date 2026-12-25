@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured: 1,500 random transients by one who has not written them, and 317 options of 17 families of cards | 400 linear circuits: 399 come to their end and none is wrong, one overflows in both programs; 400 circuits of colliding corners against the exact solution: 26 worse than ngspice, all 26 by the corner that is merged away; of the options 296 of 334 rows hold, 11 are apart with a reason each | `research/stranger/transient/`, `options.tsv` |
 | fault of ours: a BSIM1 whose drain runs out to 0 V never ends | ngspice stops at 45 ps and says so; the model's current jumps by 2.8 uA there in both programs | `research/stranger/transient/faults.txt`; probably the alternation at the shortest step that `steps` has with a sqrt load, not traced |
 | fault of ours, silent: VBIC with `aje`, `ajc` or `ajs` over 0 has release 1.3's junction, ngspice 1.2's | 2.425 pF for 1.563 at 0.6 V, `cje=1p aje=0.5`, by hand too; at the usual -0.5 the same | `research/stranger/transient/faults.txt`, `models/vbic13_4t.va` 444 |
 | fault of ours, silent: a HICUM card of level 8 without `flcomp` loses its `hjei` | 10.70 uA at the collector for 6.10 at `hjei=2` and for 17.13 at 0.5; with `flcomp=2.3` both agree | `research/stranger/transient/faults.txt`, `models/hicumL2_v320.va` 449: 3.2 reads the old name only up to `flcomp` 300 and has 310 itself |
