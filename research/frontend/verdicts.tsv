@@ -207,7 +207,6 @@ pass	dc/device_mos6.sp
 pass	dc/device_mos9.sp	
 pass	dc/device_resistor_temp.sp	
 pass	dc/device_vbic_forced_output.sp	
-wrong	tran/uic_t0_row.sp	Transient Analysis: v(b)[0] = 0.000199980002, not 0.0, 199.98 tolerances off
 pass	dc/device_vbic_gummel.sp	
 pass	dc/device_vbic_output.sp	
 wrong	dc/device_vbic_temp.sp	DC transfer characteristic: no column i(q1)
@@ -1050,6 +1049,7 @@ refused	tran/txl_tran_matched_step.sp	the engine has no 'Y' element
 refused	tran/txl_tran_mismatched_load.sp	the engine has no 'Y' element
 refused	tran/txl_tran_sine_past_2048.sp	the engine has no 'Y' element
 refused	tran/txl_wide_batch_1000.sp	the engine has no 'Y' element
+wrong	tran/uic_t0_row.sp	Transient Analysis: v(b)[0] = 0.000199980002, not 0.0, 199.98 tolerances off
 pass	tran/vdmos_gate_charge.sp	
 refused	tran/zero_abstol_vntol.sp	'abstol' is out of its range
 refused	tran/zero_vntol_chgtol.sp	'vntol' is out of its range

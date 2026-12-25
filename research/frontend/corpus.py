@@ -308,17 +308,27 @@ OURS = {"dc/diode_area_sidewall.sp": "IBV counts per area at level 1 too, by the
         "invalid/hspice_brace_behavioural.sp": "HSPICE's rule, no braces after vol=; ngspice 47 takes them and says 2 V on this deck, as ours"}
 
 
+def record(path, names, whole):
+    """An earlier run's rows by name. Stops where they are no record of `names`: one that stands twice, and in a `whole` run one missing or too many."""
+    rows = [line.rstrip("\n").split("\t") for line in open(path)]
+    count = collections.Counter(row[1] for row in rows)
+    off = [f"{name} stands {times} times" for name, times in count.items() if times > 1]
+    if whole:
+        off += [f"{name} is missing" for name in names if name not in count] + [f"{name} is asked no more" for name in count if name not in set(names)]
+    if off:
+        raise SystemExit(f"{path} is no record of this run: {'; '.join(off[:9])}")
+    return {row[1]: row for row in rows}
+
+
 def main():
     if len(sys.argv) < 3:
         raise SystemExit(__doc__)
     spice, root = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
     told = dict(a.split("=", 1) for a in sys.argv[3:] if "=" in a)
     parts = [a for a in sys.argv[3:] if "=" not in a]
-    known = {}
-    if "known" in told:
-        known = {deck: (state, why) for state, deck, why in (line.rstrip("\n").split("\t") for line in open(told["known"]))}
     decks = sorted(os.path.relpath(d, root) for d in glob.glob(os.path.join(root, "**", "*.sp"), recursive=True) if os.path.exists(d[:-3] + ".expected.json"))
     decks = [d for d in decks if not parts or any(p in d for p in parts)]
+    known = {deck: (state, why) for deck, (state, _, why) in record(told["known"], decks, not parts).items()} if "known" in told else {}
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         verdicts = list(pool.map(lambda deck: verdict(spice, os.path.join(root, deck)), decks))
         ngspice = os.path.abspath(told["ngspice"]) if "ngspice" in told else None
@@ -335,7 +345,7 @@ def main():
     lines = [f"{state}\t{deck}\t{why}" + (f"; kept: {OURS[deck]}" if state == "wrong" and deck in OURS else "") for deck, (state, why) in zip(decks, verdicts)]
     if "out" in told:
         open(told["out"], "w").write("\n".join(lines) + "\n")
-    worse = [f"worse: {deck}, {known[deck][0]} before, is not in the corpus" for deck in known if not parts and deck not in decks]
+    worse = []
     better = []
     shifted = []
     for deck, line, (state, why) in zip(decks, lines, verdicts):
