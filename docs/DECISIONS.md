@@ -4455,6 +4455,16 @@ OSDI's models hold the scaled charge. The table is the core's
 *Which models leave a node out* (looked over again on 25 December 2026, after BSIM3 was found to leave out the drain). Here two do, `bsim4va` and `bsim3`: the node that most charges return to (`returnNode`). BSIM4 writes the gate's, the drain's, the bulk's and the source junction's charge against the source, one charge against the drain.
 BSIM3 wrote its four against ground, so that its two junctions alone returned anywhere, one to each end; the first of equals was the drain, and every step was bounded by the source's charge in its place. Its gate's, drain's and bulk's charges are now written against the source, whose own is what they leave.
 ngspice leaves the source out of BSIM1, BSIM2, both BSIM3SOI models and BSIMSOI 4 too (`b1trunc.c`, `b2trunc.c`, `b3soifdtrunc.c`, `b3soiddtrunc.c`, `b4soitrunc.c`: qb, qg, qd). Here these run by the rule of every node, the source's among them: a bound more, none missing.
+*BSIM3 on its own steps, before and after*, against ngspice 47 on its own; the errors are against a careful run of ngspice, a print step so wide that the bound sets the steps:
+
+| | ngspice 47 | before | after |
+|---|---|---|---|
+| ring of 11, the 0.25 um pair | 422 points, period 3.76% long | 488, 2.78% | 433, 3.74% |
+| chain of 8 | 146, 1.63e-2 of the swing | 152, 1.37e-2 | 146, 1.63e-2 |
+| four pass gates | 96, 3.97e-3 | 96, 3.96e-3 | 96, 3.97e-3 |
+| SkyWater's memory cell, two writes and two reads | 162, 2.29e-3 | 162, 2.29e-3 | 162, 2.29e-3 |
+
+So the wrong node cost points and gave a little accuracy for them; now both are ngspice's.
 *What the bound more costs* (chains of eight inverters, BSIM1's with resistors as loads and watched at its first two; a print step so wide that the bound sets the steps; the error against a careful run of ngspice, over the swing): BSIM1 121 points for ngspice's 119, BSIM2 146 for 131 and 2.2e-3 for 2.6e-3, BSIM3SOI-FD 115 for 115, BSIM3SOI-DD 111 for 110. Left as it is (the lead, 25 December 2026).
 
 **SC3. The charges are whole staging columns, and one lane's passes run over entries.**
