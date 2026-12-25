@@ -78,6 +78,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | What | Result | Where |
 |---|---|---|
 | fault: two sizes of calibration, and both wrong about a circuit that sleeps | `size=quick` told 2.1 times too long, the ordinary one 0.52 on one thread; one is left, 21 s for 28; `full` ran over ten minutes for rows of a million devices that no price needed; branch `forecast-replay` | FC14 |
+| fault: a calibration on a disturbed machine could lose the price of a factor | the fit gave its pairs nothing, and nothing was read as not measured; `slow.calibration` failed so once in some forty runs; branch `forecast-replay` | FC14, `src/plan/cost.zig` |
 | fault, never in `main`: threads chosen on one machine file, the run planned on another | with a calibration of more cores than the shipped one every deck was refused, without a word; found by the judging tool's trial; branch `forecast-replay` | `tools/spice.zig` |
 | fault: `circuit-spice` started the card's driver on every deck without `threads=`, only to read its name | 475 ms a process for 21 with `threads=1`, a run of 12 ms, 40 pairs on a loaded machine; now 13 to 17. `hotpath` holds it: the loader is asked for no driver; branch `no-card-asked` | `tools/hotpath/gate.py`, `driver/circuit-spice` |
 | fault: `zig build check` did not compile `circuit-spice` | a name it asked for in vain passed; both programs are in `check` now; branch `no-card-asked` | `build.zig` |

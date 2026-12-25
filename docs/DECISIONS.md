@@ -4943,6 +4943,11 @@ in them (1 to 2% awake) are known to be told 1.5 to 3 times too long. Where noth
 | `kinds`, within 1.5 times (not judged) | 129 of 150, before 104 | |
 | of these, circuits that replay and are no single chain, one thread and four | 28 and 26 of 30, before 10 and 18; median 0.93 and 1.10 of the time, before 0.52 and 0.77 | |
 | of these, chains with one edge in them | 1 of 12, before 8; told 2.7 and 2.3 times too long | |
+*With a log* (`research/forecast/with_log.py`, `kinds`, one and four threads, reckoned from the same quiet times): with one run of every other family logged, 126 of
+150 tellings within 1.5 times and 147 inside a range 5.1 times wide; with one run of the circuit itself, 142 of 150, 137 inside a range 1.8 times wide.
+*A price of nothing is a price.* On a disturbed machine the fit may give a factor's whole time to its entries and nothing to its pairs. That was written as not
+measured, so the forecast had no price for the factor ("NOT AN ESTIMATE") and the planner none either; now the pairs cost 0 where the entries have a price
+(`slow.calibration` failed so once in some forty runs, found by `rivals`).
 *The numbers under "What is wrong" were taken on a disturbed machine* and are too low by up to a third; the two "before" above replace them.
 *Why the unseen miss.* Not for replay: one of the thirty replays. Half of the misses are rounds: `ecl_chain_1k`, `pchip`, `mux8` and `mcnc_latch` take 3 to
 9 times the iterations told, for the assumed habits come from logic on a print step that holds its steps. The other half are prices: the older levels, bipolars and
