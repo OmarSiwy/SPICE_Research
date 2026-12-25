@@ -503,7 +503,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Cost on the way.** Copied an entry at a time, the matrix made a run with `E` 1.08 of the deck without on four workers; shared by the workers 1.08 still, a meeting and the lines it moved ate the gain. In whole stretches it is most of the way to nothing on one worker, since almost all entries stand as they stood.
 - **Result.** Over the deck without a source 1.02 and 1.02 on `logic_10k`, 1.01 and 1.03 on `drawn_10k` with `E` and `F` on one worker; on four 1.053 and 1.043, 1.029 and 1.054, for 4.96 and 4.95, 2.29 and 2.28 before. The line was 1.05: missed by 0.004 at most, and taken.
 - **What came along.** `B v=`: its partials move at each iteration, and so do the weights. It refused the factor as `E` did.
-- **What it does not do.** `H`, and with it a netlist's `K`, whose coils are sensed by `H`. With `F` in that place they would go, as four coupled coils written so do.
+- **What it does not do.** `H`, and with it a netlist's `K`, whose coils are sensed by `H`. With `F` in that place they go: 30 and 100 coils with one ammeter each and a node of 1 uS for its current. At 1 S that node's test of 1 uV is an ampere's millionth, the solve stops too early for the coil beside it, and Newton takes 486 iterations for 300: **a current kept as volts needs the scale at which a volt's test is an ampere's.**
 - **Evidence.** [the lines and their result](../../../research/kernels/logs/controlled.txt); tests in `src/solver/linear/held/tests.zig` and `tests/held.zig`.
 
 ### held-border A border around the held factor for the currents it refuses: DISCARDED
