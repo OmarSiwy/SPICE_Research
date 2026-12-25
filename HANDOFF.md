@@ -95,18 +95,19 @@ GitHub holds `main` alone. Every branch it had on 25 December stands in the tag 
 
 **Each speed here has its circuit, the share of its transistors that switch, both waveforms looked at, a turn that `timed.sh` called ALONE, and our engine's commit.** `docs/paper/numbers.tsv`
 lists every speed ever published with these marks, `python3 docs/paper/numbers.py marked` those that lack one: do not quote them. *Switching*: a terminal moves by half the supply in the run.
-ngspice 47 with KLU, on four cores its OpenMP build, both sides on the same cores of a Ryzen 9 3950X (25 December; `research/vs-ngspice/REPORT.md` section 12, `research/finfet`).
+ngspice 47 with KLU, as it comes (`bypass` off) and with `bypass=1`, the faster one counts; *open*: not raced yet, so that ratio may still fall by up to a quarter (eight circuits lost 6 to 25% on one core). On four cores its OpenMP build, both sides on the same cores of a Ryzen 9 3950X (25 December; `research/vs-ngspice/REPORT.md` section 12, `research/finfet`).
 
-| Circuit | Switching | ngspice, 1 core | Ours | Times | ngspice, 4 threads | Ours, 4 cores | Times | Engine |
-|---|---|---|---|---|---|---|---|---|
-| `logic_10k`, 10,444 BSIM4 transistors of random logic, 0.36 ns | 10% | 16.2 s | 0.364 s | **44.6** | 14.7 s | 0.164 s | **89.7** | 0e6be8f4 |
-| the same with SkyWater's transistors as drawn, 2 ns | 58% | 90.9 s | 7.22 s | **12.6** | 85.7 s | 3.31 s | **25.9** | 0e6be8f4 |
-| `logic_10k_awake`, 10,000 transistors in chains of four on one clock | 75% | 4.48 s | 0.61 s | **7.4** | 2.7 s | 0.181 s | **14.9** | 1acd50ab |
-| 4,000 FinFETs of ASAP7, chains of 125 | 100% | 28.6 to 31.9 s | 1.66 to 1.68 s | 17 to 19 | 14.1 to 16.1 s | 0.47 s | 30 to 34 | 13d8dee5 |
-| 1,000 of them | 100% | 5.24 to 5.6 s | 0.41 to 0.42 s | 12 to 14 | 1.9 s | 0.126 s | 15 | 13d8dee5 |
-| `digital_pll`, an extracted layout of 4,343 transistors | 19% | | | 12.3 | | | 24.2 | f94d8910 |
+| Circuit | Switching | ngspice, 1 core | with `bypass=1` | Ours | Times the faster | ngspice, 4 threads | with `bypass=1` | Ours, 4 cores | Times the faster | Engine |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `logic_10k`, 10,444 BSIM4 transistors of random logic, 0.36 ns | 10% | 16.2 s | open | 0.364 s | **44.6** | 14.7 s | open | 0.164 s | **89.7** | 0e6be8f4 |
+| the same with SkyWater's transistors as drawn, 0.36 ns | 21% | 31.1 s | 27.9 s | 1.60 s | **17.5** | 27.0 s | 24.7 s | 0.633 s | **39.0** | 2dcd1acd |
+| those to 2 ns | 58% | 90.9 s | open | 7.22 s | **12.6** | 85.7 s | open | 3.31 s | **25.9** | 0e6be8f4 |
+| `logic_10k_awake`, 10,000 transistors in chains of four on one clock | 75% | 4.63 s | 4.31 s | 0.614 s | **7.0** | 2.69 s | 2.65 s | 0.185 s | **14.4** | 2dcd1acd |
+| 4,000 FinFETs of ASAP7, chains of 125 | 100% | 28.6 to 31.9 s | open | 1.66 to 1.68 s | 17 to 19 | 14.1 to 16.1 s | open | 0.47 s | 30 to 34 | 13d8dee5 |
+| 1,000 of them | 100% | 5.24 to 5.6 s | open | 0.41 to 0.42 s | 12 to 14 | 1.9 s | open | 0.126 s | 15 | 13d8dee5 |
+| `digital_pll`, an extracted layout of 4,343 transistors | 19% | | open | | 12.3 | | open | | 24.2 | f94d8910 |
 
-The first three stand together: no single number says what we gain at 10,000 transistors. Where all switch and the matrix is thin the kernels and the grouped assembly are left, 7.4 and 14.9 times;
+The first four stand together: no single number says what we gain at 10,000 transistors. Where all switch and the matrix is thin the kernels and the grouped assembly are left, 7.0 and 14.4 times;
 the rest is ngspice's dense factor (52% of its time on `logic_10k`) and transistors at rest that are not evaluated.
 
 **All circuits** (`research/coverage/table.tsv`, 25 December, engine 1acd50ab): 143 of 174 rows count, median 2.95 on one core and 2.75 on four, 23 and 15 lost, none wrong on our side alone. The 3 times on every

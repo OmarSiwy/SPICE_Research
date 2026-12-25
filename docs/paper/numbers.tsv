@@ -1137,3 +1137,35 @@ sky_10k	tran, whole	ngspice 47 KLU	1	1	1.173	19.31	16.5	0e6be8f4	yes	vs-ngspice/
 sky_10k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.4575	16.04	35.1	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.214		
 logic_10k_2ns	tran, whole	ngspice 47 KLU	1	1	1.416	58.45	41.3	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.233		
 logic_10k_2ns	tran, whole	ngspice 47 KLU OpenMP	4	4	0.6315	48.39	76.6	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.233		
+ring_1k	tran	ngspice 47 KLU	1	1	0.05795	0.5416	9.35	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.685		
+ring_1k	tran	ngspice 47 KLU, bypass=1	1	1	0.05795	0.4618	7.97	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.685		
+ring_1k	tran	ngspice 47 KLU OpenMP	4	4	0.03338	0.2214	6.63	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.685		
+ring_1k	tran	ngspice 47 KLU OpenMP, bypass=1	4	4	0.03338	0.2046	6.13	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.685		
+sram_1k	tran	ngspice 47 KLU	1	1	0.05696	0.3693	6.48	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.391		
+sram_1k	tran	ngspice 47 KLU, bypass=1	1	1	0.05696	0.3297	5.79	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.391		
+sram_1k	tran	ngspice 47 KLU OpenMP	4	4	0.02918	0.1581	5.42	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.391		
+sram_1k	tran	ngspice 47 KLU OpenMP, bypass=1	4	4	0.02918	0.1459	5	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.391		
+logic_1k	tran	ngspice 47 KLU	1	1	0.1726	1.344	7.79	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.376		
+logic_1k	tran	ngspice 47 KLU, bypass=1	1	1	0.1726	1.042	6.04	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.376		
+logic_1k	tran	ngspice 47 KLU OpenMP	4	4	0.0943	0.5682	6.03	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.376		
+logic_1k	tran	ngspice 47 KLU OpenMP, bypass=1	4	4	0.0943	0.4967	5.27	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.376		
+sky_1k	tran	ngspice 47 KLU	1	1	0.4463	2.181	4.89	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.685		
+sky_1k	tran	ngspice 47 KLU, bypass=1	1	1	0.4463	1.643	3.68	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.685		
+sky_1k	tran	ngspice 47 KLU OpenMP	4	4	0.2044	1.11	5.43	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.685		
+sky_1k	tran	ngspice 47 KLU OpenMP, bypass=1	4	4	0.2044	0.977	4.78	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.685		
+drawn_1k	tran	ngspice 47 KLU	1	1	0.5771	2.337	4.05	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.685		
+drawn_1k	tran	ngspice 47 KLU, bypass=1	1	1	0.5771	1.908	3.31	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.685		
+drawn_1k	tran	ngspice 47 KLU OpenMP	4	4	0.2368	1.315	5.55	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.685		
+drawn_1k	tran	ngspice 47 KLU OpenMP, bypass=1	4	4	0.2368	1.295	5.47	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.685		
+logic_10k_awake	tran	ngspice 47 KLU	1	1	0.6136	4.632	7.55	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.750		
+logic_10k_awake	tran	ngspice 47 KLU, bypass=1	1	1	0.6136	4.308	7.02	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.750		
+logic_10k_awake	tran	ngspice 47 KLU OpenMP	4	4	0.1847	2.691	14.6	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.750		
+logic_10k_awake	tran	ngspice 47 KLU OpenMP, bypass=1	4	4	0.1847	2.652	14.4	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.750		
+sky_10k	tran	ngspice 47 KLU	1	1	1.173	18.86	16.1	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.214		
+sky_10k	tran	ngspice 47 KLU, bypass=1	1	1	1.173	17.7	15.1	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.214		
+sky_10k	tran	ngspice 47 KLU OpenMP	4	4	0.4493	14.97	33.3	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.214		
+sky_10k	tran	ngspice 47 KLU OpenMP, bypass=1	4	4	0.4493	15.07	33.5	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.214		
+drawn_10k	tran	ngspice 47 KLU	1	1	1.597	31.12	19.5	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.213		
+drawn_10k	tran	ngspice 47 KLU, bypass=1	1	1	1.597	27.94	17.5	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.213		
+drawn_10k	tran	ngspice 47 KLU OpenMP	4	4	0.6332	26.99	42.6	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.213		
+drawn_10k	tran	ngspice 47 KLU OpenMP, bypass=1	4	4	0.6332	24.71	39	2dcd1acd	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/logs/bypass/pairs.txt	0.213		
