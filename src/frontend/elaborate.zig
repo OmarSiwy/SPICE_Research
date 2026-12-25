@@ -133,7 +133,7 @@ pub const Variant = struct {
     coupled: coupling.Coupled = .{},
     /// Per rank of a line's text what it is made of.
     ladders: []const ladder.Ladder = &.{},
-    lines: []const line.Line = &.{},
+    lines: [line.letters.len][]const line.Line = @splat(&.{}),
 };
 
 /// The letters whose elements are cards of the engine's models. A current
@@ -240,11 +240,11 @@ pub const Elaborator = struct {
             error.OutOfMemory => return err,
         };
         for (template.letters, 'a'..) |rows, letter| {
-            if (std.mem.findScalar(u8, "rclvixkut" ++ device_letters, @intCast(letter)) != null) continue;
+            if (std.mem.findScalar(u8, "rclvixku" ++ line.letters ++ device_letters, @intCast(letter)) != null) continue;
             for (rows.place[0..@min(rows.place.len, faults_max)]) |place| try elaborator.fault(.unsupported, place, "the engine has no '{c}' element", .{std.ascii.toUpper(@intCast(letter))});
         }
         made.ladders = try ladder.of(elaborator, template, parallel);
-        made.lines = try line.of(elaborator, template, parallel);
+        for (&made.lines, line.letters) |*lines, letter| lines.* = try line.of(elaborator, template, letter, parallel);
         made.asked = evaluator.outside.items;
         if (evaluator.dice) |dice| made.drew = dice.count != drawn;
         const row: u32 = @intCast(elaborator.variants.items.len);
@@ -437,7 +437,11 @@ pub const Elaborator = struct {
             const key = std.meta.stringToEnum(Size, names.spelled(&item.key)) orelse .other;
             if (key == .ic) {
                 if (elaborator.settings.starts) return elaborator.refuse(.unsupported, item.place, "an element's 'ic' under 'uic' is not built: give its nodes with .ic", .{});
-                cursor.skipValue();
+                // Up to four, with commas between them.
+                while (cursor.peek() != 0) {
+                    cursor.skipUnbroken();
+                    if (!cursor.take(',')) break;
+                }
                 continue;
             }
             const value = try evaluator.value(&cursor);

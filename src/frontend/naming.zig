@@ -10,6 +10,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Result = @import("core").Result;
+const lines = @import("line.zig");
 const hidden = @import("place.zig").hidden;
 const Names = @import("place.zig").Names;
 
@@ -97,7 +98,7 @@ fn isCurrent(element: ?Names.Part) bool {
     const found = element orelse return false;
     if (found.drives) return false;
     return switch (leafOf(found.name)) {
-        'v', 'e', 'b', 't' => true,
+        'v', 'e', 'b', 't', 'o', 'y' => true,
         // Its own, or that of the wire before a coupled one, whose second is the wire's volts'.
         'l' => std.mem.eql(u8, found.part, "0"),
         // Its first unknown is the current it follows.
@@ -118,7 +119,7 @@ fn rename(arena: Allocator, names: *const Names, columns: []const []const u8) Al
         into.* = if (std.mem.cutPrefix(u8, column, "i(")) |rest|
             if (names.of(std.mem.cutSuffix(u8, rest, ")") orelse rest)) |found|
                 // A line has a current at either end: ngspice's names for them.
-                if (leafOf(found.name) == 't') try arena.print("{s}#i{s}", .{ found.name, if (found.part[0] == '0') "1" else "2" }) else try arena.print("i({s})", .{found.name})
+                if (std.mem.findScalar(u8, lines.letters, leafOf(found.name)) != null) try arena.print("{s}#i{s}", .{ found.name, if (found.part[0] == '0') "1" else "2" }) else try arena.print("i({s})", .{found.name})
             else
                 try arena.dupe(u8, column)
         else if (std.mem.cutSuffix(u8, column, "#input_impedance")) |source|

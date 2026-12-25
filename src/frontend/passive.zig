@@ -44,6 +44,8 @@ const models = [_]struct { u8, []const []const u8, []const []const u8 }{
     .{ 'c', &.{ "type", "level", "cap", "cj", "cox", "cjsw", "capsw", "defw", "w", "defl", "l", "narrow", "short", "tc1", "tc2", "tnom", "bv_max", "temp", "dtemp" }, &.{ "del", "di", "thick" } },
     .{ 'l', &.{ "type", "level", "ind", "inductance", "tc1", "tc2", "tnom", "temp", "dtemp" }, &.{ "csect", "dia", "length", "nt", "mu" } },
     .{ 'u', &.{ "type", "level", "k", "fmax", "rperl", "cperl", "isperl", "rsperl" }, &.{} },
+    .{ 'o', &.{ "type", "level", "r", "l", "g", "c", "len", "rel", "abs", "compactrel", "compactabs" }, &.{} },
+    .{ 'y', &.{ "type", "level", "r", "l", "g", "c", "length" }, &.{} },
 };
 
 const Key = enum { r, resistance, q, c, cap, capacitance, inductance, l, w, tc, tc1, tc2, tce, m, scale, temp, dtemp, ic, noisy, noise, bv_max, nt, ac };

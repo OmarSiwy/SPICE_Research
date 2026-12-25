@@ -40,7 +40,7 @@ Letters after the suffix are ignored, so units may be written: `10pF`, `5kOhm`. 
 
 ## Names
 
-An element's name starts with its letter. A node's name is any word without blanks, `=`, `(`, `)` or `,`: `out`, `n12`, `data[3]`, `vdd!`. `0`, `gnd` and `ground` are ground. Do not start a node with a digit unless it is a number, or a human will misread it; the simulator does not mind.
+An element's name starts with its letter, and stands once in a body: a second `r1` is refused, with the place of the first. A node's name is any word without blanks, `=`, `(`, `)` or `,`: `out`, `n12`, `data[3]`, `vdd!`. `0`, `gnd` and `ground` are ground. Do not start a node with a digit unless it is a number, or a human will misread it; the simulator does not mind.
 
 ## Parameters
 
@@ -81,9 +81,11 @@ Operating Point: 1 point
 | `\|\|` | |
 | `a ? b : c` | `b` when `a` is not 0, else `c` |
 
-`!x` is 1 when `x` is 0. Two rules surprise, and are ngspice's: `x^y` is the power of the **absolute** value, so `(-2)^3` is 8 (write `pow(-2,3)` for -8), and `-2^2` is -4.
+`!x` is 1 when `x` is 0. Two rules surprise, and are ngspice's: `x^y` is the power of the **absolute** value, so `(-2)^3` is 8 (write `pow(-2,3)` for -8), and a minus is of the power behind it, so `-2^2` is -4 and `2*-3^2` is -18.
 
 Functions of one value: `sqrt sqr abs exp ln log log10 sin cos tan asin acos atan arctan sinh cosh tanh asinh acosh atanh int nint floor ceil sgn`. `log` is the natural logarithm, like `ln`. Of two: `pow(x,y)`, `pwr(x,y)` (power of the absolute value), `min(a,b)`, `max(a,b)`. Of three: `ternary_fcn(a,b,c)`, the same as `a ? b : c`. Angles are in radians.
+
+A value that comes to no number, `{1/0}` or `{sqrt(-4)}`, is refused where it stands.
 
 `agauss gauss unif aunif limit`, which process kits use for statistics, give their nominal value: their first argument.
 

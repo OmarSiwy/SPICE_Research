@@ -57,6 +57,7 @@
 //! - `pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, wanted: Wanted) Allocator.Error!System`
 //! - `pub fn begin(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, wanted: Wanted) Allocator.Error!Begun`
 //! - `pub fn stampLinear(system: *const System, circuit: *const Circuit, stage: assembly.Stage, planes: *Planes, volts: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
+//! - `pub fn stampOffset(system: *const System, stage: assembly.Stage, planes: *Planes, volts: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn assemble(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn capacitance(system: *const System, stage: *const assembly.Stage, planes: *Planes, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn stampCompanion(system: *const System, planes: *const Planes, weights: []const f64, jacobian_step: []f64, pool: *exec.Pool, width: exec.Width) void`
@@ -415,15 +416,23 @@ pub fn stampLinear(
     const scope = probe.begin(site.io);
     kernel.reduce.run(pool, width, system.conductance.step, stage.cells, planes.conductance_step, lane_count);
     kernel.reduce.run(pool, width, system.capacitance.step, stage.cells, planes.capacitance_step, lane_count);
-    kernel.reduce.run(pool, width, system.currents.step, stage.cells, planes.offset, lane_count);
     kernel.reduce.run(pool, width, system.charges.step, stage.cells, planes.charge_offset, lane_count);
     stampElements(system.conductance, planes.conductance_step, lane_count);
     stampElements(system.capacitance, planes.capacitance_step, lane_count);
+    stampOffset(system, stage, planes, volts, pool, width);
+    const slots = system.conductance.pattern.slotCount() + system.capacitance.pattern.slotCount() + 2 * system.unknown_count;
+    probe.end(scope, site.io, site.ledger, site.worker, site.query, .stamp_linear, @as(u64, slots) * lane_count);
+}
+
+/// The one step-size plane that a source's value moves, as `stampLinear` leaves it: `stage` still holds what
+/// that read. Allocates nothing.
+pub fn stampOffset(system: *const System, stage: assembly.Stage, planes: *Planes, volts: []const f64, pool: *exec.Pool, width: exec.Width) void {
+    const lane_count = planes.lane_count;
+    assert(volts.len == system.source_rows.len * lane_count);
+    kernel.reduce.run(pool, width, system.currents.step, stage.cells, planes.offset, lane_count);
     for (system.source_rows, 0..) |row, source| {
         for (0..lane_count) |lane| planes.offset[laneIndex(row, lane, lane_count)] -= volts[laneIndex(source, lane, lane_count)];
     }
-    const slots = system.conductance.pattern.slotCount() + system.capacitance.pattern.slotCount() + 2 * system.unknown_count;
-    probe.end(scope, site.io, site.ledger, site.worker, site.query, .stamp_linear, @as(u64, slots) * lane_count);
 }
 
 /// The assemble stage of one Newton iteration at the iterate `x`: pulls

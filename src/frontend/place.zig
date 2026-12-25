@@ -22,6 +22,7 @@ const core = @import("core");
 const engine = @import("device");
 const elaborate = @import("elaborate.zig");
 const extents_of = @import("extent.zig");
+const line_module = @import("line.zig");
 const names = @import("names.zig");
 const outlines = @import("outline.zig");
 const templates = @import("template.zig");
@@ -214,10 +215,12 @@ const Placer = struct {
         }
         const ladders = template.of('u');
         for (ladders.node, ladders.tail, ladders.place) |at, tail, place| try placer.putLadder(variant.ladders[tail], .{ nodes.of(at), nodes.of(at + 1) }, nodes.of(at + 2), place);
-        const lines = template.of('t');
-        for (lines.node, lines.tail, lines.place) |at, tail, place| {
-            placer.line.?.instance(placer.builder, nodes.pair(at) ++ nodes.pair(at + 2), variant.lines[tail]);
-            try placer.lists[placer.cards.len + 1].append(placer.elaborator.kept, try placer.nameAt(place));
+        for (line_module.letters, variant.lines) |letter, made| {
+            const lines = template.of(letter);
+            for (lines.node, lines.tail, lines.place) |at, tail, place| {
+                placer.line.?.instance(placer.builder, nodes.pair(at) ++ nodes.pair(at + 2), made[tail]);
+                try placer.lists[placer.cards.len + 1].append(placer.elaborator.kept, try placer.nameAt(place));
+            }
         }
         try placer.putSources(variant, nodes);
         for (elaborate.device_letters) |letter| try placer.putDevices(variant, letter, nodes);
@@ -528,7 +531,8 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
             counts[placed.card] += times;
         };
         for (variant.currents) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
-        for ("rcltv", [_]*u64{ &sizes.resistors, &sizes.capacitors, &sizes.coils, &sizes.lines, &sizes.sources }) |letter, size| size.* += times * variant.template.of(letter).place.len;
+        for (line_module.letters) |letter| sizes.lines += times * variant.template.of(letter).place.len;
+        for ("rclv", [_]*u64{ &sizes.resistors, &sizes.capacitors, &sizes.coils, &sizes.sources }) |letter, size| size.* += times * variant.template.of(letter).place.len;
         for (variant.sources) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
     }
     var name_bytes = extents[top].bytes;

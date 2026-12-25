@@ -70,7 +70,7 @@ fn at(elaborator: *Elaborator, from: u32, place: Place, nodes: u32, parallel: f6
                 continue;
             }
             try evaluator.notes.warn(files, .ignored, item.place, "the subcircuit has no parameter '{s}': left out, as ngspice does", .{names.spelled(&item.key)});
-            cursor.skipValue();
+            cursor.skipUnbroken();
             continue;
         }
         given[body.parameters.getIndex(item.key).?] = cursor.place();
