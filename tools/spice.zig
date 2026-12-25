@@ -144,13 +144,15 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
         try writer.print("{s}\n{d} node{s}, {d} element{s}, {d} run{s}\n", .{ deck.title(), nodes, plural(nodes), elements, plural(elements), passes.len, plural(passes.len) });
         if (arguments.checks) return 0;
         if (arguments.threads == null and job.session.queries.len != 0) {
-            const known: advise.Known = .{ .calibration = &calibration, .hardware = try advise.hardwareNow(gpa, arena, io), .log = &.{} };
+            // A deck runs on the host, so the card is not asked its name.
+            var known: advise.Known = .{ .calibration = &calibration, .hardware = try advise.hostNow(gpa, arena, io), .log = &.{} };
             var advice = try advise.ask(gpa, arena, io, job.session, known);
             const runs: f64 = @floatFromInt(passes.len);
             // This machine's own prices are read only where the wait may be long, and a deck runs without them.
             if (advice.pick()) |pick| if (pick.unpriced().count() > 0 or pick.seconds.high * runs > told_from) {
                 if (circuit_core.calibrationIn(init, null) catch null) |own| {
                     calibration = own;
+                    known.hardware.card = own.hardware.card;
                     advice = try advise.ask(gpa, arena, io, job.session, known);
                 }
             };

@@ -68,6 +68,8 @@ def table(out, each=None):
         rows.append((told["middle"] / took, told["low"] <= took <= told["high"], told["high"] / told["low"], name, threads, took))
     for threads in (1, 4, None):
         q = [r for r in rows if threads in (None, r[4])]
+        if not q:
+            continue
         ratio = sorted(r[0] for r in q)
         print(f"{threads or 'all'} threads: {len(q)} tellings; told over taken {ratio[0]:.2f} to {ratio[-1]:.2f}, median {st.median(ratio):.2f}; within 1.5 times "
               f"{sum(1 / 1.5 <= x <= 1.5 for x in ratio)} ({sum(1 / 1.5 <= x <= 1.5 for x in ratio) / len(q):.0%}), within 2 {sum(.5 <= x <= 2 for x in ratio)}; "
