@@ -23,6 +23,7 @@ import tempfile
 HERTZ = 1e6
 MOS = list(itertools.product((0.1, 1.0, 4.0), (0.3, 1.2, 2.0, 5.0), (0.0, -1.5)))
 SHORT = list(itertools.product((0.1, 0.9, 1.8), (-1.0, 0.0, 0.6, 1.2), (0.0, -0.5)))  # of channels of 0.15 um and under, the gate below the source too
+JFET = list(itertools.product((0.1, 1.0, 4.0), (-1.5, -0.5, 0.2)))
 BIPOLAR = list(itertools.product((0.1, 0.6, 3.0), (0.3, 0.6, 0.75, 0.85)))
 JUNCTIONS = "cj=3e-4 cjsw=2e-10 pb=0.8"
 OLD = "vto=0.7 uo=600 tox=2e-8 nsub=1e16 rsh=40 cgso=2e-10 cgdo=2e-10 " + JUNCTIONS
@@ -38,6 +39,15 @@ CARDS = {
     "mos2": ("mos2", "m", ("nmos", "pmos"), f"level=2 lambda=0.02 {OLD} mj=1.067 mjsw=1.2 ld=-1e-7", AREAS, MOS, ""),
     "mos3": ("mos3", "m", ("nmos", "pmos"), f"level=3 {OLD.replace('rsh=40 ', '')} mj=1.067 mjsw=1.2 fc=0 ld=-1e-7", AREAS, MOS, ""),
     "mos6": ("mos6", "m", ("nmos", "pmos"), f"level=6 kc=4e-5 {OLD} mj=1.067 mjsw=1.2 ld=-1e-7", AREAS, MOS, ""),
+    # What a card without TOX does with NSUB, and one of many devices, or of a given resistance of 0, with a rule for one.
+    "mos1_bare": ("mos1", "m", ("nmos", "pmos"), "level=1 vto=0.7 kp=3e-5 gamma=0.5 nsub=1e16 lambda=0.02 rd=0 rs=0 rsh=4000", AREAS, MOS, ""),
+    # A transistor of a converter in the coverage table: VMAX over 0.2 um, whose saturation voltage is the least root of a quartic.
+    "mos2_vmax": ("mos2", "m", ("nmos", "pmos"), "level=2 cgdo=2.89e-10 cgso=2.89e-10 cj=0.000327 cjsw=1.74e-10 gamma=0.639243 kp=6.32664e-05 mj=0.99 mjsw=0.195 neff=4.6883 nfs=4.55168e12 nss=3e10 nsub=1.066e16 phi=0.31 rsh=60 tox=2.25e-08 ucrit=174667 uexp=0.0461235 uo=1215.74 vmax=177269 vto=0.62249 xj=9e-07", "w=2.5e-6 l=2e-7 ad=2e-12 as=1.125e-12 pd=4.1e-6 ps=9e-7 nrd=0.32 nrs=0.18", MOS, ""),
+    "mos2_narrow": ("mos2", "m", ("nmos", "pmos"), "level=2 vto=0.7 kp=3e-5 gamma=0.5 tox=2e-8 lambda=0.15 delta=2 is=1e-10 rd=0 rs=0 rsh=4000", "w=2e-6 l=5e-7 m=3", MOS, ""),
+    "mos3_many": ("mos3", "m", ("nmos", "pmos"), "level=3 vto=0.7 kp=2e-8 gamma=0.5 tox=2e-8 nsub=1e15 vmax=1e6 rd=0 rs=0 rsh=4000", "w=1e-5 l=1e-5 m=50", MOS, ""),
+    "mos6_bare": ("mos6", "m", ("nmos", "pmos"), "level=6 vto=0.7 kc=4e-5 gamma=0.5 nsub=1e16 rd=0 rs=0 rsh=4000", "w=2e-5 l=2e-6 nrd=1 nrs=1 m=3", MOS, ""),
+    "mos9_junctions": ("mos9", "m", ("nmos", "pmos"), "level=9 vto=0 kp=3e-5 gamma=0 tox=2e-8 nsub=1e16 is=1e-10 js=1e-4 rd=0 rs=0 rsh=4000", "w=2e-5 l=2e-6 ad=4e-11", MOS, ""),
+    "jfet2_hot": ("jfet2", "j", ("njf", "pjf"), "level=2 vto=-1.8 beta=1e-3 n=1.3 p=2.5 q=1.8 lambda=0.02 delta=0.5 lfgam=0.05 lfg1=0.01 lfg2=0.02 hfeta=0.03 hfe1=0.01 hfe2=0.02 taug=1e-7 taud=2e-7 cgs=1e-12 cgd=5e-13 cds=2e-13 vst=0.05 rd=5 rs=5", "area=2 temp=85", JFET, ""),
     "vbic": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 cje=3e-14 cjc=8e-15 cjcp=1.5e-14 isp=1e-19 tf=1.2e-12 rcx=8 rbx=12 re=2 rs=20", "", BIPOLAR, ""),
     "bsim4_delvto": ("bsim4va", "m", ("nmos", "pmos"), "", "w=1e-6 l=1e-7 delvto=-0.05", [(d / 3, g / 4, b / 3) for d, g, b in MOS], ""),
     "bsim4_ends": ("bsim4va", "m", ("nmos", "pmos"), "rsh=20", "w=1e-6 l=1e-7 nrd=3 nrs=1", SHORT, ""),
@@ -111,12 +121,12 @@ def main():
     for name, (kind, letter, types, card, line, biases, judge) in CARDS.items():
         for polarity, type_ in zip((1, -1), types):
             text = whole(card, type_) if card.endswith(".sp") else card
-            if polarity < 0:
+            if polarity < 0 and letter == "m":
                 text = text.replace("vto=", "vto=-")
             on_bench = kind == "bsim4va" and text == card and not name.endswith("_bare")
             model = f".model dut {type_} {text}" if not on_bench else re.sub(r"^\.model\s+\S+", ".model dut", bsim4(polarity), flags=re.I).rstrip(")") + f" {text})"
             said = [pair.split("=") for pair in f"{text} {line}".split()]
-            parameters = [("type", float(polarity))] * (not on_bench) + [(key, float(value)) for key, value in said if key not in NOT_OURS]
+            parameters = [("jtype" if letter == "j" else "type", float(polarity))] * (not on_bench) + [(key, float(value)) for key, value in said if key not in NOT_OURS]
             out += ["        .{", f'            .name = "{name}_{type_}",', f'            .model = "{kind}",', f"            .on_bench = {str(on_bench).lower()},", f"            .polarity = {polarity},",
                     "            .parameters = .{", *[f'                .{{ .name = "{key}", .value = {value!r} }},' for key, value in parameters], "            },", "            .points = .{"]
             for bias, rest, by_second, by_first in run(sys.argv[2 if judge == "head" else 1], letter, model, line, biases, polarity, kind != "mos6"):  # ngspice's level 6 has no AC

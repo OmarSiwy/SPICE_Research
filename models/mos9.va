@@ -7,7 +7,9 @@
 // capacitances. Not the Philips MOS Model 9.
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
-// Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 and a negative LD are taken, as mos9temp.c takes them.
+// Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 and a negative LD are taken, as mos9temp.c takes them;
+// JS counts only where both areas are given, for both junctions or for none; a GAMMA or VTO of 0 that is given
+// stays 0 beside NSUB; a given RD or RS of 0 is no resistance whatever RSH says.
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 //
@@ -183,14 +185,14 @@ module mos9(d, g, s, b);
                  * exp(0.5 * egnom * (1.0 / 300.0 - 1.0 / tnomk) / (1.38064852e-23 / 1.6021766208e-19));
         if ($param_given(phi) || nsub * 1.0e6 <= nitnom) phix = phi;
         else phix = max(0.1, 2.0 * vtnom * ln(nsub * 1.0e6 / nitnom));
-        gammax = ((gamma <= 0.0) && (nsub > 0.0))
+        gammax = (!$param_given(gamma) && (nsub * 1.0e6 > nitnom))
                  ? sqrt(2.0 * 11.7 * 8.854214871e-12 * 1.6021766208e-19 * nsub * 1.0e6) / coxp
                  : gamma;
         // VTO from the gate work-function difference when the card gives
         // NSUB (+NSS/TPG) but no VTO (mos9temp.c:81-104, V_fb chain).
         wkfngs = ((tpg != 0) ? 3.25 + 0.5 * egnom - tpg * type * 0.5 * egnom : 3.2)
                  - (3.25 + 0.5 * egnom + type * 0.5 * phix);
-        vtox = ((vto == 0.0) && (nsub > 1.45e10))
+        vtox = (!$param_given(vto) && (nsub * 1.0e6 > nitnom))
                ? wkfngs - nss * 1.0e4 * 1.6021766208e-19 / coxp
                  + type * (gammax * sqrt(phix) + phix)
                : vto;
@@ -245,8 +247,8 @@ module mos9(d, g, s, b);
         narrow = delta * 0.5 * 3.14159265358979323846 * 11.7 * 8.854214871e-12 / (coxp * weff);
         csonco = 1.6021766208e-19 * nfs * 1.0e4 / coxp;
 
-        isatd = (((js > 0.0) && (ad > 0.0)) ? js * ad * m : is * m) * ist;
-        isats = (((js > 0.0) && (as > 0.0)) ? js * as * m : is * m) * ist;
+        isatd = (((js > 0.0) && (ad > 0.0) && (as > 0.0)) ? js * ad * m : is * m) * ist;
+        isats = (((js > 0.0) && (ad > 0.0) && (as > 0.0)) ? js * as * m : is * m) * ist;
         czbd = ((cbd > 0.0) ? cbd : cj * ad) * m * capf;
         czbs = ((cbs > 0.0) ? cbs : cj * as) * m * capf;
         czbdsw = cjsw * pd * m * capfsw;
@@ -258,8 +260,8 @@ module mos9(d, g, s, b);
 
         // ============ series resistance ===================================
         // RD/RS, else RSH*squares, else node collapse.
-        gdrain = (rd > 0.0) ? m / rd : ((rsh > 0.0) && (nrd > 0.0) ? m / (rsh * nrd) : 0.0);
-        gsource = (rs > 0.0) ? m / rs : ((rsh > 0.0) && (nrs > 0.0) ? m / (rsh * nrs) : 0.0);
+        gdrain = (rd > 0.0) ? m / rd : (!$param_given(rd) && (rsh > 0.0) && (nrd > 0.0) ? m / (rsh * nrd) : 0.0);
+        gsource = (rs > 0.0) ? m / rs : (!$param_given(rs) && (rsh > 0.0) && (nrs > 0.0) ? m / (rsh * nrs) : 0.0);
 
         // ============ bias and limiting (mos9load.c) ======================
         // As in mos1.va: "fetlimds" on both gate legs + "limvds" emits
