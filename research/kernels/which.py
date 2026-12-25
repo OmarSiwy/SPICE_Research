@@ -49,7 +49,9 @@ def cards(path):
 def ask(card, size):
     """The kernel that takes the card, None for the model's own code, or the error it is refused with."""
     w, l = ((size.get(a + "min", d) + size.get(a + "max", d)) / 2 for a, d in (("w", 1e-6), ("l", 0.15e-6)))
-    shape = {"w": w, "l": l, "ad": w * 2.65e-7, "as": w * 2.65e-7, "pd": 2 * w + 5.3e-7, "ps": 2 * w + 5.3e-7}
+    side = 2.9e-7  # as the kit's drawing has it, `research/kernels/values.py`; and no noise is asked, for which the reader sets `tnoimod`
+    shape = {"w": w, "l": l, "ad": w * side, "as": w * side, "pd": 2 * (w + side), "ps": 2 * (w + side), "nrd": side / w, "nrs": side / w}
+    card = card | {"tnoimod": 0.0}
     text = lambda values: " ".join(f"{k}={v!r}" for k, v in values.items())
     with tempfile.TemporaryDirectory(dir="/dev/shm") as folder:
         with open(folder + "/deck", "w") as file:

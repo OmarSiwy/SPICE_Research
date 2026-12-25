@@ -174,6 +174,8 @@ pub fn Batch(comptime T: type) type {
         numeric: direct.Numeric,
         state: newton.State,
         ladder: continuation.Ladder,
+        /// Whether `numeric` holds the one matrix a linear circuit has while no rung loads it.
+        stands: bool = false,
         /// Where a rung's terms land on the pattern.
         targets: homotopy.Targets,
         /// Every lane's held nodesets.
@@ -254,7 +256,7 @@ pub fn Batch(comptime T: type) type {
 
         /// Before the first iteration: every lane's source values, instance
         /// field and nodesets from its point (lane `l` solves `points[l]`),
-        /// the iterate at zero, and zero as every limiting device's
+        /// the iterate at zero but where a source sets a nodeset's node, and that as every limiting device's
         /// previous point. Allocates the holds, one per nodeset, each found
         /// by one binary search of its column. Errors: `OutOfMemory`, with
         /// the batch as it was. Asserts one point per lane of the batch,
@@ -270,6 +272,7 @@ pub fn Batch(comptime T: type) type {
             batch.holds = holds;
             const sources = context.circuit.voltage_sources.volts;
             const pattern = context.system.conductance.pattern;
+            @memset(batch.x, 0);
             for (points, 0..) |row, lane| {
                 if (row.source != .none) assert(row.source.index() < sources.len);
                 if (row.field) |field| {
@@ -286,13 +289,14 @@ pub fn Batch(comptime T: type) type {
                 for (row.nodesets) |nodeset| {
                     assert(nodeset.node.index() < context.circuit.nodeCount());
                     const unknown = Circuit.unknownOf(nodeset.node).index();
+                    // A source outweighs the hold there: its volts stand in the first iterate, as in ngspice's `cktic.c`.
+                    if (homotopy.carriesCurrent(pattern, context.system.voltage, unknown)) batch.x[laneIndex(unknown, lane, count)] = nodeset.volts;
                     const slot = homotopy.diagonalSlot(pattern, unknown) orelse continue;
                     const entry = if (context.linear.split) |split| split.entry_of[slot] else slot;
                     batch.holds.append(unknown, entry, @intCast(lane), nodeset.volts);
                 }
                 if (batch.holds.len > held) batch.ladder.hold(lane);
             }
-            @memset(batch.x, 0);
             assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
         }
 
@@ -302,6 +306,7 @@ pub fn Batch(comptime T: type) type {
         pub fn stampStepSize(batch: *Self, context: Context(T)) void {
             assembly.linearize(.step_size, context.circuit, context.layout, &batch.stage, batch.x, context.pool, context.width, context.site);
             T.stampLinear(context.system, context.circuit, batch.stage, &batch.planes, batch.volts, context.pool, context.width, context.site);
+            batch.stands = false;
         }
 
         /// One Newton iteration of every active lane, in the spine's five
@@ -328,8 +333,10 @@ pub fn Batch(comptime T: type) type {
             }
 
             const factored = probe.begin(site.io);
-            const values: direct.Values = .{ .jacobian = batch.planes.jacobian, .jacobian_step = batch.planes.conductance_step };
-            const pairs = try direct.factor(context.linear, &batch.numeric, values, context.accuracy, gpa, context.pool, context.width);
+            const values: direct.Values = .{ .jacobian = batch.planes.jacobian, .jacobian_step = batch.planes.conductance_step, .iterate = unknowns, .devices = batch.stage.padded() };
+            const constant = context.circuit.isLinear() and !batch.ladder.loading();
+            const pairs = if (constant and batch.stands) 0 else try direct.factor(context.linear, &batch.numeric, values, context.accuracy, gpa, context.pool, context.width);
+            batch.stands = constant;
             batch.state.fail(batch.numeric.singular());
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
@@ -480,15 +487,20 @@ pub fn Batch(comptime T: type) type {
         /// through `Context.graph`. Null where P4 has nothing to offer.
         /// Caller owns the result and must `deinit` it with `gpa`.
         pub fn waveGraph(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!?Graph {
-            if (batch.isPlain()) return Graph.init(T, gpa, batch.passOf(context));
+            return batch.graphOn(gpa, context, &batch.planes);
+        }
+
+        // ---- private ----
+
+        /// `waveGraph` where the context's system is of the whole matrix and `planes` are its.
+        fn graphOn(batch: *Self, gpa: Allocator, context: Context(T), planes: *T.Planes) Allocator.Error!?Graph {
+            if (batch.isPlain()) return Graph.init(T, gpa, batch.passOf(context, planes));
             var built: Self = try .init(gpa, context, 1);
             defer built.deinit(gpa);
             try built.prepare(gpa, context, &.{.{}});
             built.stampStepSize(context);
-            return Graph.init(T, gpa, built.passOf(context));
+            return Graph.init(T, gpa, built.passOf(context, &built.planes));
         }
-
-        // ---- private ----
 
         /// Takes back the acceptance of every lane whose climb would end at a
         /// point where some row does not balance (DECISIONS C12). Newton's last
@@ -518,7 +530,7 @@ pub fn Batch(comptime T: type) type {
         fn missing(batch: *const Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!?solver.nonlinear.balance.Missing {
             const room = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(context));
             defer gpa.free(room);
-            return solver.nonlinear.balance.missing(room, context, .{ .lanes = batch.lane_count, .x = batch.x, .planes = &batch.planes, .cells = batch.stage.cells, .residual = batch.planes.residual }, lane);
+            return solver.nonlinear.balance.missing(room, context, .{ .lanes = batch.lane_count, .x = batch.x, .planes = &batch.planes, .cells = batch.stage.padded(), .residual = batch.planes.residual }, lane);
         }
 
         /// An operating point is published after Newton's last step.
@@ -533,8 +545,8 @@ pub fn Batch(comptime T: type) type {
             return batch.lane_count == 1 and !batch.own_fields[0];
         }
 
-        /// The batch as P4's pass reads and writes it.
-        fn passOf(batch: *Self, context: Context(T)) waves.Pass(T) {
+        /// The batch as P4's pass reads and writes it, `planes` of the context's system.
+        fn passOf(batch: *Self, context: Context(T), planes: *T.Planes) waves.Pass(T) {
             return .{
                 .circuit = context.circuit,
                 .layout = context.layout,
@@ -544,7 +556,7 @@ pub fn Batch(comptime T: type) type {
                 .width = context.width,
                 .site = context.site,
                 .stage = &batch.stage,
-                .planes = &batch.planes,
+                .planes = planes,
                 .volts = batch.volts,
                 .x = batch.x,
                 .own_fields = batch.own_fields,
@@ -560,10 +572,28 @@ pub fn Batch(comptime T: type) type {
             // current there. The rest read zero where the graph's probes staged them; a
             // graph made elsewhere never probed this stage.
             if (context.graph != null or !batch.isPlain()) @memset(batch.stage.cells, 0);
-            var own: ?Graph = if (context.graph == null) try batch.waveGraph(gpa, context) else null;
+            // The pass walks from node to node, a device's inner ones too: where the devices are closed over those it takes a system that has them.
+            var whole = context;
+            var system: T.System = undefined;
+            var planes: T.Planes = undefined;
+            const closed = context.layout.closed;
+            if (closed) {
+                whole.layout = context.layout.opened();
+                system = try T.staticUnknowns(gpa, context.circuit, whole.layout);
+                errdefer system.deinit();
+                planes = try .init(gpa, &system, batch.lane_count);
+                whole.system = &system;
+                T.stampLinear(&system, context.circuit, batch.stage, &planes, batch.volts, context.pool, context.width, context.site);
+            }
+            defer if (closed) {
+                planes.deinit(gpa);
+                system.deinit();
+            };
+            const given = if (closed) &planes else &batch.planes;
+            var own: ?Graph = if (context.graph == null) try batch.graphOn(gpa, whole, given) else null;
             defer if (own) |*built| built.deinit(gpa);
             if (context.graph orelse if (own) |*built| built else null) |graph| {
-                batch.census = try waves.start(T, gpa, graph, batch.passOf(context));
+                batch.census = try waves.start(T, gpa, graph, batch.passOf(whole, given));
                 for (batch.state.limits, 0..) |*limit, lane| limit.* = batch.ladder.nearStart(lane) orelse limit.*;
                 assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
             } else assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);

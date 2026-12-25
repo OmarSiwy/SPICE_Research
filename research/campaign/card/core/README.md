@@ -408,23 +408,3 @@ Inverting falls with every core. The factor stops at four: 85% of it is the tree
 Two things came out otherwise than the line said. **The limit is the held solver's own, 25 applications, the price a card's:** at the CPU's 25 the short deck makes 14 inverses for 5; from 200 to 400 the count is flat (`layout_rw`: 10 inverses and 5,178 or 5,533 applications; 15 and 5,227 at 25; 10 and 10,631 at 1,000). **A transistor's own conductance is not needed:** renewed with the cards' means, as at the start, the long deck takes 5,042 applications and 9 inverses for 5,178 and 10. What cures is that they are made again.
 
 **Where a card has no room the host runs it, silently for a script:** twice that night `layout_rw` came back with 3,287 rounds and the host's time, for another run held the card's memory. `Steps.on_card` says so; in `vs-driver`'s lines it shows as rounds equal to iterations.
-
-## 11. Lines for `docs/research/16-log.md`
-
-They move there when the page is on `main` (the rule at the end of SHARED.md: every trial, taken or not).
-
-| Date | What | Number | Where |
-|---|---|---|---|
-| 24 Dec | The index of a held inverse past 65,536 unknowns, its upper half once a piece | 6 bytes an entry, the same bytes under that size, 12 lines | section 9 |
-| 24 Dec | `layout_100k` whole on an RTX 3070 | 11.3 s for four cores' 7.9 and one core's 16.0, ALONE; 4.8 s of it the host making five inverses, 1.9 the plan and symbolic step, 0.45 tables | section 10 |
-| 24 Dec | ngspice 47 with KLU on `layout_100k` | 1,015 s, 858 in the factor, 1.6 GB, one thread beside other work | section 10 |
-| 24 Dec | A thinner factor for the held inverses: cut 1e-4, 1e-3 | 0.75 and 0.3 s an inverse for 1.05; applications 1.11 and 1.46 times on `layout_100k`, 1.07 and 1.62 on `digital_pll_use`: out | section 10 |
-| 24 Dec | Fewer lengths of step: 16 apart, one for all, one only after 24 or 100 uses | 1.9, 2.7, 1.3 and more times the applications: out | section 10 |
-| 24 Dec | The memory at a clock of 1.25, 3, 8 (1 ns low) and 10 ns | nothing read, half a word, 0xffffffff, the upper half of the word; at 12 ns, 5 of them low, 0xa5a5a5a5 whole | section 10, `ram128.py` |
-| 24 Dec | A card's held inverses made again, of the matrix at the last published point | 757 to 119 rounds and solves 253 to 12 s on 3.5 ns of a switching memory; `layout_rw` whole 57 to 59 s for four cores' 136: in the core | section 10 |
-| 24 Dec | Each transistor's own conductance at a renewal, in place of its card's mean | first taken for the cure, and it was not: 5,178 applications for 5,042 with the means. Out | section 10 |
-| 24 Dec | The price of making the inverses, in applications | 25 (the CPU's), 100, 200, 400, 1,000: 15, 16, 10, 10, 10 inverses; 200 taken | section 10 |
-| 24 Dec | An inverse on 1, 4, 8 and 16 cores of the host | 2.17, 0.93, 0.71, 0.62 s: inverting scales, the factor stops at four | section 10 |
-| 24 Dec | Each transistor's own conductance from the start on | 1.19 and 1.25 times the applications on the two small layouts: out | section 10 |
-| 24 Dec | A held inverse row by row (FSAI) | out by a count: 10,000 rows of over 128 entries hold 6.0 of 7.3 million | section 10 |
-

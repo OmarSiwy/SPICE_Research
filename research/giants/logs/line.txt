@@ -1,0 +1,39 @@
+The giants: what this machine allows, by arithmetic. Written 24 December 2026, before any change; main 0c326dec. Ryzen 9 3950X, one L3 of 16 MB a group of four cores.
+
+Rates, measured in the quiet (`timed.sh`): C -= A B on blocks in the second cache 14.5 billion multiply-adds a second on one core, 52 on four (36 on one core with all of it in the first
+cache, so 14.5 is no roof); reads of memory far past the third cache 23 GB/s on one core, 38 on four. An entry of a factor is 12 bytes, value and index.
+
+Counts of our own symbolic step (`pairs` is multiply-adds of an unsymmetric factor; a symmetric one has half), and the least each phase can take, seconds at one core / four:
+                      unknowns   factored    nonzeros of L+U, pairs      nonzeros, pairs          one factor     one solve       peak memory now   the factor's own
+                                             minimum degree              nested dissection        (dissected)    (dissected)     (busy run, GB)    (12 bytes an entry, GB)
+grid_1m (op)          1,000,002  1,000,002    74.5 M, 16.9 G              72.2 M, 13.8 G          0.95 / 0.27    0.038 / 0.023   9.45              0.87
+ibmpg6 (op)           2,506,730  2,506,730   131.3 M, 15.4 G              97.8 M,  7.6 G          0.52 / 0.15    0.051 / 0.031   12.75             1.17
+ibmpg transient         238,573    164,237     9.0 M,  0.82 G              7.0 M,  0.40 G         0.028 / 0.008  0.0037 / 0.0022 10.39             0.08
+RAM128's layout         153,066    152,974    11.6 M,  1.70 G             10.2 M,  0.94 G         0.065 / 0.018  0.0053 / 0.0032 1.44              0.12
+What reads and builds ibmpg6 takes 1.2 s; an order is some dozen passes over the edges a level and a dozen levels, 1 to 3 s for a million nodes on one core.
+
+So, whole run without reading the file, one core / four:
+grid_1m          order 2.5 / 0.8, one factor 0.95 / 0.27, two solves 0.08 / 0.05:                                          3.5 / 1.1 s.   Now, busy, four workers: 20 to 23 s.
+ibmpg6           the same on the 834,000 nodes that are left when the 836,239 sources of zero volts tie their ends:        3 / 1 s.       Now: 55 to 60 s.
+ibmpg transient  1,424 steps of one length: a factor a length, a solve a step, the right-hand side 20 MB a step:          7 / 5 s.       Now: 55 to 59 s.
+RAM128's layout  192 iterations of 162,890 transistors at 80 ns, held solves of 25 MB a direction, 2,162 of them:          5 / 2 s.       Now: 9.2 s.
+Memory           the factor's own and the circuit, some 200 bytes an element:                                              1.5, 2, 0.3 and 0.3 GB.
+
+By region, busy probe runs on four workers, seconds:
+                  symbolic   gathering (`schedule`)   factor          solve    evaluate   assemble   the rest
+grid_1m            12.2       6.5                      3.9 (twice)     0.2      0.4        0.0        0.1
+ibmpg6             25.8       4.8                     23.1 (twice)     0.3      0.3        0.1        0.2
+ibmpg transient     0.4       0.0                      3.8            37.9      0.6        7.1        5.0
+RAM128              0.8       0.0                      0.4             3.4      2.5        1.2        0.8
+So the largest things between us and the line are, on the operating points, the symbolic step, and on the linear transient a solve that iterates, twice a step, where one matrix serves 1,400 steps.
+
+First part, the devices' state (written 24 December 2026, 08:58, before the change). Of grid_1m's 9.45 GB, 6.53 are two planes of 408 doubles a current source: the committed and the pending
+state of 68 timers (next, start, period, and the staged copy of each), which mark the corners of a waveform for a host that asks VerA for them. This core takes its corners from its own table of
+waveforms (`waveform.breakpoints`) and calls neither `pendingBreakpoint` nor `nextBreakpoint`; no `eval` reads a timer. So nothing reads them, and `accept` writes them at every accepted point.
+Leaving them out: 6.5 GB less on grid_1m (9.45 to under 3), 5.0 less on ibmpg6 (12.75 to under 8); the gathering 6.5 to under 0.5 s, 4.8 to under 0.5 s; the same bytes everywhere.
+Kill line: any byte of any deck moves, or grid_1m's peak stays over 4 GB.
+
+What came of the operating points (24 December 2026, 20:29 to 20:36). `timed.sh all`, ALONE (others 31% of a core), whole program and peak, 0c326dec against 5a462b1c:
+grid_1m   four cores 20.7 s, 9.46 GB -> 7.3 s, 2.87 GB (run 19.24 -> 5.63)   one core 20.7 s, 9.91 GB -> 9.7 s, 3.28 GB (run 19.22 -> 8.32)
+ibmpg6    four cores 45.0 s, 12.74 GB -> 6.8 s, 2.84 GB (run 42.53 -> 4.13)  one core 45.5 s, 12.84 GB -> 6.5 s, 2.91 GB (run 43.17 -> 4.40)
+Against the arithmetic above (the run without reading the file): grid_1m 8.3 and 5.6 s for 3.5 and 1.1, ibmpg6 4.4 and 4.1 for 3 and 1. Four cores give 1.48 and 1.07.

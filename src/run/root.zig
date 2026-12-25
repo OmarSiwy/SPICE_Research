@@ -245,7 +245,7 @@ const Spine = struct {
         const slots = topology.system.conductance.pattern.slotCount();
         probe.end(scope, spine.io, spine.ledger, worker, .from(0), .symbolic, slots);
         const trying: assembly.Site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = .from(0) };
-        if (topology.held) |*held| held.entries = admission.heldEntries(spine.gpa, spine.session.circuit, topology.layout, &topology.system, &held.structure, if (held.currents) |*taken| taken else null, whole_pool orelse &spine.solo[worker], trying) catch blk: {
+        if (topology.held) |*held| held.entries = admission.heldEntries(spine.gpa, spine.session.circuit, topology.layout, &topology.system, &held.structure, if (held.currents) |*taken| taken else if (topology.tied) |*tied| tied else null, whole_pool orelse &spine.solo[worker], trying) catch blk: {
             spine.out_of_memory = true;
             break :blk null;
         };
@@ -344,11 +344,12 @@ const Spine = struct {
                     const fault = small_signal.changed.faultOf(spine.gpa, spine.session.circuit, rows[spine.row_queries[lane.index()].params].devices) catch return .out_of_memory;
                     if (fault) |found| return .{ .parameter = found };
                 };
-                // So is an answer off a charge the core gets wrong. A sensitivity reads charges in its alternating rows alone.
-                const charged = if (@hasField(A.Params, "alternating")) for (view.lanes) |lane| {
+                // So is what walks no path where a charge is only given along one: a periodic analysis, and an alternating
+                // sensitivity, which moves a device from a point it remembers.
+                const strays = if (@hasField(A.Params, "alternating")) for (view.lanes) |lane| {
                     if (rows[spine.row_queries[lane.index()].params].alternating != null) break true;
-                } else false else comptime A.requires.contains(.fq_split);
-                if (charged) if (Refusal.ofCharges(spine.gpa, spine.session.circuit) catch return .out_of_memory) |why| return why;
+                } else false else A.family == .periodic;
+                if (Refusal.ofPath(spine.gpa, spine.session.circuit, strays, @hasDecl(A, "sweeps")) catch return .out_of_memory) |why| return why;
                 // Ifs up: a card where none opens, or a linear solver without the codes the
                 // analysis needs, is refused; then the plan picks the linear solver.
                 if (placed.where.evaluate != .cpu and !exec.capability(placed.where.evaluate).available()) return .{ .pin = .{ .field = .evaluate, .cause = error.PinUnavailable } };
@@ -391,7 +392,7 @@ const Spine = struct {
                     .circuit = spine.session.circuit,
                     .layout = layout,
                     .system = &topology.system,
-                    .linear = .{ .member = member, .split = if (topology.system.reduced) |*reduced| &reduced.split else null },
+                    .linear = .{ .member = member, .split = if (topology.system.reduced) |*reduced| &reduced.split else null, .tied = if (topology.tied) |*tied| tied else null },
                     .accuracy = spine.session.accuracy,
                     .pool = &team,
                     .width = placed.where.lane_width,
@@ -613,25 +614,19 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         const points = spine.waveforms[row.index()].points.items;
         // An analysis that publishes its own shape (a sweep's scale, complex
         // values, a table of its own columns) names its columns; the
-        // operating point and the transient publish the unknowns. A row that
+        // operating point publishes the unknowns. A row that
         // did not run has no points; an operating point's are then NaN.
         report.results[query] = switch (@as(analyses.Tag, @fromBackingInt(session.queries[query].analysis))) {
             inline else => |tag| if (@hasDecl(analyses.Module(tag), "publish"))
                 try analyses.Module(tag).publish(arena, session.circuit, @field(session.parameters, @tagName(tag))[session.queries[query].params], points, varnames)
             else
                 null,
-        } orelse if (session.queries[query].analysis == tagOf("op")) .{
+        } orelse .{
             .plotname = "Operating Point",
             .varnames = varnames[1..],
             .is_complex = false,
             .npoints = 1,
             .data = spine.solutions[row.index() * n ..][0..n],
-        } else .{
-            .plotname = "Transient Analysis",
-            .varnames = varnames,
-            .is_complex = false,
-            .npoints = points.len / (n + 1),
-            .data = try arena.dupe(f64, points),
         };
     }
     if (planning == null) try publish(gpa, io, session, report.results);

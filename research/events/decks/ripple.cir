@@ -1,0 +1,13 @@
+step-down converter that switches itself by the ripple of its output, within 20 mV of 5 V
+vin in 0 12
+vr ref 0 5
+s1 in sw ref out sm
+d1 0 sw df
+l1 sw out 10u
+c1 out e 22u
+r1 e 0 50m
+rl out 0 5
+.model sm sw(vt=0 vh=20m ron=50m roff=1e8)
+.model df d(is=1e-7 n=1.05 rs=30m cjo=200p tt=0)
+.tran 20n 400u uic
+.end

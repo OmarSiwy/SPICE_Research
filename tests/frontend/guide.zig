@@ -11,6 +11,7 @@ const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const documents = @import("documents");
+const device = @import("device");
 const exec = @import("exec");
 const frontend = @import("frontend");
 const output = @import("output");
@@ -114,6 +115,8 @@ test "every deck of the guide runs, and prints what its page says" {
     for (documents.guide) |page| {
         var examples: Examples = .{ .page = page[1] };
         while (examples.next()) |example| : (decks += 1) {
+            // The page says that a plain build leaves out the model of a B.
+            if (!@hasField(device.Kind, "bsource") and std.mem.find(u8, example.deck, "\nb") != null) continue;
             errdefer std.debug.print("{s}: {s}\n", .{ page[0], example.deck });
             numbers += try check(testing.allocator, example);
         }

@@ -64,9 +64,9 @@ pub fn admits(circuit: *const core.circuit.Circuit, structure: *const held.Struc
 }
 
 /// Runs the transient of `window`, started and of one lane, `lanes` steps at a time on `backend`, from `start`.
-/// Appends each accepted point to its waveform. Allocates what it needs before the first round, but for a held
+/// Appends each accepted point to its waveform, and leaves the last one whole in `last`. Allocates what it needs before the first round, but for a held
 /// inverse where a length of step asks for one. `team` makes the inverses.
-pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, start: []const f64) Error!Totals {
+pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, start: []const f64, last: []f64) Error!Totals {
     assert(lanes >= 1 and lanes <= lanes_max);
     const site = window.context.site;
     const making = probe.begin(site.io);
@@ -76,6 +76,8 @@ pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, la
     try loop.init(arena.allocator(), window, team, lanes);
     defer loop.deinit();
     probe.end(making, site.io, site.ledger, site.worker, site.query, .schedule, lanes);
+    @memcpy(last, start);
+    loop.last = last;
     try loop.begin(start);
     judging.join(&loop, .init(window.track.lane, window.track.breakpoints[0]));
     while (true) {
@@ -135,6 +137,8 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         branch: []f64,
         /// Published steps whose unknowns are still on their way, and what of them the host knows: times, and a source's volts and current.
         published: usize,
+        /// The last point written down, every unknown of it.
+        last: []f64,
         times: [lanes_max]f64,
         known: [][2]f64,
         totals: Totals,
@@ -207,9 +211,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             const lane = &window.lanes[0];
             var turn = loop.steps[0].turn;
             turn.live, turn.front, turn.point = .{ true, true, lane.points[0] };
-            const points = window.waveform.points.items;
-            const x = turn.point.x[0..loop.made.row_of.len];
-            @memcpy(x, points[points.len - x.len ..]);
+            @memcpy(turn.point.x[0..loop.last.len], loop.last);
             var context = window.context;
             context.pool = loop.team;
             lane.assemble(context, &window.charges, &turn);
@@ -300,10 +302,9 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
 
         /// Appends the published points, now here.
         fn record(loop: *Self) Error!void {
-            const points = &loop.window.waveform.points;
             for (0..loop.published) |step| {
-                try points.append(loop.gpa, loop.times[step]);
-                loop.write(try points.addManyAsSlice(loop.gpa, loop.made.row_of.len), step);
+                loop.write(loop.last, step);
+                try loop.window.waveform.append(loop.gpa, loop.times[step], loop.last, 0, 1);
             }
             loop.published = 0;
         }

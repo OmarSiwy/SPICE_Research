@@ -8,7 +8,7 @@
 //! Which charges a model tests is its `Rule`: ngspice's own BSIM4 tests the
 //! charge at each of its nodes but the source, which holds what the others
 //! lack; a model it runs through OSDI tests every node that holds a charge;
-//! its diode, its MOS1 and the linear elements test a charge site alone.
+//! its diode, its MOS1, 2, 3, 6 and 9 and the linear elements test a charge site alone.
 //! Nodes a card merges are one node.
 //!
 //! The values come a column at a time: a batch's charge is a signed sum of
@@ -248,7 +248,7 @@ const Reading = struct {
             const from, const to = shared(first, end, partial.charge, partial.count);
             for (from..to) |instance| for (0..lanes) |lane| {
                 const entry = charges.layout.entries[partial.first_entry + instance];
-                of.out[laneIndex(partial.charge + instance, lane, lanes)] += of.cells[laneIndex(partial.cell + instance, lane, lanes)] * of.x[laneIndex(entry, lane, lanes)];
+                of.out[laneIndex(partial.charge + instance, lane, lanes)] += partial.sign * of.cells[laneIndex(partial.cell + instance, lane, lanes)] * of.x[laneIndex(entry, lane, lanes)];
             };
         }
         const grounded = of.circuit.grounded_capacitors;
@@ -274,7 +274,7 @@ const Reading = struct {
 
 /// A step-size device's partial times the iterate, added the same way:
 /// element `i` reads entry `entries[first_entry + i]` of the layout.
-const Partial = struct { cell: u32, first_entry: u32, charge: u32, count: u32 };
+const Partial = struct { sign: f64, cell: u32, first_entry: u32, charge: u32, count: u32 };
 
 /// A batch whose sites are being listed.
 const Source = struct { batch: core.circuit.Batch, index: u32, offsets: planes.Offsets, staged: []const device.abi.Output };
@@ -295,23 +295,30 @@ const AddScaled = struct {
 /// The rule of `kind`: ngspice's for the models it holds itself, OSDI's for
 /// every other production model, each site for a hand-written one. A
 /// kernel's is its model's: its charges are its nodes' sums already, which
-/// both node rules read, and no model tested site by site has a kernel.
+/// both node rules read. Of a model tested site by site they are the same
+/// charges only where it has one, the diode; asserts so.
 pub fn ruleOf(kind: device.Kind) Rule {
     const model = device.modelOfKernel(kind);
     const record = device.layoutOf(model);
     const each: Rule = .{ .sites = .{ .first = 0, .count = record.site_count } };
     if (device.handWrittenOf(kind) != null) return each;
+    const gates: Rule = .{ .sites = .{ .first = 2, .count = 3 } };
     const named = std.StaticStringMap(Rule).initComptime(.{
         .{ "bsim3", Rule.nodes_but_return },
         .{ "bsim4va", Rule.nodes_but_return },
-        // `mos1.va` declares its junction charges first and `vera_lte = 0`
-        // on them and on its frozen copies; `mos1trun.c` tests qgs, qgd, qgb.
-        .{ "mos1", Rule{ .sites = .{ .first = 2, .count = 3 } } },
+        // The five with Meyer's gate charge declare their junction charges first, `vera_lte = 0`
+        // on them; `mos1trun.c`, `mos2trun.c` and their like test qgs, qgd, qgb.
+        .{ "mos1", gates },
+        .{ "mos2", gates },
+        .{ "mos3", gates },
+        .{ "mos6", gates },
+        .{ "mos9", gates },
         .{ "diode", Rule{ .sites = .{ .first = 0, .count = 1 } } },
     });
     const rule = named.get(std.mem.span(record.name)) orelse .nodes;
-    assert(model == kind or rule != .sites);
-    return rule;
+    if (model == kind or rule != .sites) return rule;
+    assert(record.site_count == 1);
+    return .{ .sites = .{ .first = 0, .count = device.layoutOf(kind).site_count } };
 }
 
 // ---- private ----
@@ -329,8 +336,7 @@ fn list(gpa: Allocator, columns: *std.ArrayList(Column), partials: *std.ArrayLis
         switch (output.plane) {
             .q => try columns.append(gpa, .{ .batch = from.index, .cell = cell, .charge = charge, .count = count, .sign = sign }),
             .c => if (from.batch.plane == .step_size) {
-                assert(sign == 1);
-                try partials.append(gpa, .{ .cell = cell, .first_entry = from.offsets.first_unknown + @as(u32, output.column) * count, .charge = charge, .count = count });
+                try partials.append(gpa, .{ .sign = sign, .cell = cell, .first_entry = from.offsets.first_unknown + @as(u32, output.column) * count, .charge = charge, .count = count });
             },
             .f, .g => {},
         }
@@ -342,13 +348,18 @@ fn rootOf(batch: core.circuit.Batch, unknown: usize) usize {
     return if (batch.merges.len == 0) unknown else batch.merges[unknown];
 }
 
-/// The node the most charge sites return to.
+/// The node the most charge sites return to: a MOS model's source. A kernel whose source stands behind a resistance
+/// writes no return, for the charge there is a site of its own: the source is the one node that the reference reaches.
 fn returnNode(batch: core.circuit.Batch, record: *const device.abi.Layout) usize {
     var returns: [64]u8 = @splat(0);
     for (record.q_stamps[0..record.q_stamp_count]) |stamp| {
         if (stamp.minus) returns[rootOf(batch, stamp.row)] += 1;
     }
-    return std.mem.findMax(u8, returns[0..record.unknown_count]);
+    const most = std.mem.findMax(u8, returns[0..record.unknown_count]);
+    if (returns[most] > 0 or record.reference == device.abi.no_row) return most;
+    const reached = record.conductive.rows & ~(@as(u64, 1) << @intCast(record.reference));
+    assert(@popCount(reached) == 1);
+    return @ctz(reached);
 }
 
 // ---- tests ----
@@ -358,24 +369,33 @@ const testing = std.testing;
 test "each model lists ngspice's charges, and a capacitor and a coil theirs" {
     // Oracle: ngspice's sources, read by hand. `b4trunc.c` without gate or body networks
     // tests qb, qg and qd: three charges an instance, `qg = qgate`, `qd = qdrn - qbd` and
-    // `qb = qbulk + qbd + qbs` (`b4ld.c`), so 1, 2 and 3 staged columns. `captrunc.c` tests
+    // `qb = qbulk + qbd + qbs` (`b4ld.c`); at `rgatemod` 3 also qgmid, the model's sixth charge,
+    // which without a middle node is the gate's and zero: 2, 2 and 3 staged columns. `captrunc.c` tests
     // C v of each capacitor, `indtrunc.c` L i of each coil. A coil of 2 uH at 3 A holds
     // 6e-6 Wb; 5 pF from 2 V to 0.5 V hold 7.5e-12 C.
     const gpa = testing.allocator;
     const record = device.layoutOf(.bsim4va);
-    try testing.expectEqual(@as(u8, 5), record.site_count);
+    try testing.expectEqual(@as(u8, 6), record.site_count);
     try testing.expectEqual(Rule.nodes_but_return, ruleOf(.bsim4va));
 
     // `mos1trun.c` tests qgs, qgd and qgb: `mos1.va`'s third to fifth charges, each from the
-    // gate (unknown 1); `diotrunc.c` one charge; PSP103 has no built-in, so every node.
-    const mos1 = device.layoutOf(.mos1);
-    const range = ruleOf(.mos1).sites;
-    for (range.first..range.first + range.count) |site| {
-        for (mos1.q_stamps[0..mos1.q_stamp_count]) |stamp| {
-            if (stamp.site == site and !stamp.minus) try testing.expectEqual(@as(u8, 1), stamp.row);
+    // gate (unknown 1), and so do `mos2trun.c`, 3, 6 and 9 of models that are in the build;
+    // `diotrunc.c` one charge; PSP103 has no built-in, so every node.
+    var meyer: u32 = 0;
+    for (std.enums.values(device.Kind)) |kind| {
+        if (!std.mem.startsWith(u8, @tagName(kind), "mos") or @tagName(kind).len != 4) continue;
+        meyer += 1;
+        const mos = device.layoutOf(kind);
+        const range = ruleOf(kind).sites;
+        try testing.expectEqual(@as(u8, 3), range.count);
+        try testing.expectEqual(mos.site_count, range.first + range.count);
+        for (range.first..range.first + range.count) |site| {
+            for (mos.q_stamps[0..mos.q_stamp_count]) |stamp| {
+                if (stamp.site == site and !stamp.minus) try testing.expectEqual(@as(u8, 1), stamp.row);
+            }
         }
     }
-    try testing.expectEqual(@as(u8, 3), range.count);
+    try testing.expect(meyer >= 1);
     try testing.expectEqual(@as(u8, 1), ruleOf(.diode).sites.count);
     try testing.expectEqual(Rule.nodes, ruleOf(.psp103));
 
@@ -411,9 +431,10 @@ test "each model lists ngspice's charges, and a capacitor and a coil theirs" {
 test "a diode-connected transistor and one whose bulk is its source keep each terminal's charge apart" {
     // Oracle: `b4trunc.c`, which tests qg, qd and qb of an instance wherever its terminals
     // are wired. The staged charges are typed, not evaluated: qgate 1, qdrn 10, qbulk 100,
-    // qbs 1000 and qbd 10000 for the first instance, ten times as much for the second, of
-    // four parallel devices. By `b4ld.c`: qg = qgate, qd = qdrn - qbd = -9990 and qb =
-    // qbulk + qbs + qbd = 11100 for one, and of the four one device's quarter.
+    // qbs 1000, qbd 10000 and qgmid 100000 for the first instance, ten times as much for the
+    // second, of four parallel devices. By `b4ld.c`: qd = qdrn - qbd = -9990 and qb = qbulk +
+    // qbs + qbd = 11100 for one; the gate, merged with its middle node, holds qgate + qgmid =
+    // 100001; and of the four one device's quarter.
     const gpa = testing.allocator;
     const words = try device.prepare(gpa, .bsim4va, &.{}, &.{});
     defer gpa.free(words);
@@ -451,7 +472,7 @@ test "a diode-connected transistor and one whose bulk is its source keep each te
     @memset(x, 0);
     charges.start(&circuit, &stage, x, &pool, .w4);
     // Terminal by terminal (drain, gate, bulk), the two instances side by side.
-    for ([_]f64{ -9990, -24975, 1, 2.5, 11100, 27750 }, charges.past.at[1]) |want, got| try testing.expectApproxEqRel(want, got, 1e-14);
+    for ([_]f64{ -9990, -24975, 100001, 250002.5, 11100, 27750 }, charges.past.at[1]) |want, got| try testing.expectApproxEqRel(want, got, 1e-14);
 }
 
 test "a kernel gives the step bound its model's charges, tied terminals and parallel devices included" {

@@ -54,12 +54,19 @@ const least_entries = 0.75;
 /// has. No machine's numbers, unlike the planner's (`cost.hostFactor`).
 const exact_price: FactorPrice = .{ .entry = 6.4, .pair = 0.105, .lane_operation = 0.8, .lane_unknown = 9 };
 
+/// The share of a linear circuit's steps whose length is new, each a new
+/// exact factor: 290 of the 1,424 steps of a supply grid of IBM's, whose loads'
+/// corners cut them. A run bound by its error alone changes it more often, one
+/// at its longest step never; and what an entry costs in the solve every step has.
+const new_lengths = 0.2;
+const solve_entry = 1.0;
+
 /// The prices of the matrix `features` counts: the exact one the cheapest
 /// of the orders the symbolic step built.
 pub fn price(features: *const Features) Price {
-    var exact = exact_price.columns(features.factor_nonzeros, features.factor_pairs);
-    if (features.dissected) |other| exact = @min(exact, exact_price.columns(other.nonzeros, other.pairs));
-    if (features.rows_in_lanes) exact = @min(exact, exact_price.lanes(features.lane_operations, features.unknowns));
+    var exact = exactOf(features, exact_price.columns(features.factor_nonzeros, features.factor_pairs), features.factor_nonzeros);
+    if (features.dissected) |other| exact = @min(exact, exactOf(features, exact_price.columns(other.nonzeros, other.pairs), other.nonzeros));
+    if (features.rows_in_lanes) exact = @min(exact, exactOf(features, exact_price.lanes(features.lane_operations, features.unknowns), features.factor_nonzeros));
     return .{ .exact = exact };
 }
 
@@ -96,6 +103,11 @@ pub fn paysWhateverOrder(features: *const Features) bool {
 
 // ---- private ----
 
+/// An iteration's share of a factor that costs `made`, with its solves.
+fn exactOf(features: *const Features, made: f64, entries: u64) f64 {
+    return if (features.linear) new_lengths * made + (1 - new_lengths) * solve_entry * real(entries) else made;
+}
+
 fn real(count: u64) f64 {
     return @floatFromInt(count);
 }
@@ -125,6 +137,11 @@ test "a thick factor is held, a thin one made anew, by their counts" {
     // Under the 693,476 pairs that the 252,015 ns of the grant buy: not worth a trial.
     features.factor_pairs = 690_000;
     try testing.expect(!mayPay(&features));
+    // The first matrix in a linear circuit: a fifth of its price and 0.8 ns for each of its entries.
+    var linear: Features = .{ .family = .transient, .unknowns = 5_000, .linear = true, .devices = 10_000, .jacobian_nonzeros = 28_000, .factor_nonzeros = 300_000, .newton_iterations = 300, .factor_pairs = 24_000_000, .widest_front = 200 };
+    try testing.expectApproxEqRel(@as(f64, 1_128_000), price(&linear).exact, 1e-12);
+    linear.held_entries = 40_000;
+    try testing.expect(pays(&linear));
     // In lanes: 0.8 ns an operation and 9 an unknown.
     features.rows_in_lanes = true;
     features.lane_operations = 100_000;

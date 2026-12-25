@@ -14,6 +14,8 @@
 //!     - `pub const site_count`, `row_count`, `instance_fields`, `state_fields`, `value_count`
 //!     - `pub const word_count`, `generator_list`, `seed_writes`, `flows`, `outputs`, `residual_count`
 //! - `pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout`: its layout record.
+//! - `pub fn insideOf(comptime V: type) []const Inside`: the values a model names of itself.
+//! - `pub const Inside = struct`: one of them.
 //! - `pub fn constants(comptime V: type) []const ...`: VerA's `jac_const`, or none.
 //! - `pub fn toWord(value: anytype) f64`, `pub fn fromWord(comptime Field: type, word: f64) Field`
 //! - `pub fn bits(comptime mask: u64) []const usize`: the set bits of a mask, ascending.
@@ -21,12 +23,16 @@
 const std = @import("std");
 const abi = @import("vera_abi");
 
+/// A value a model names of itself: its position in VerA's `op_vars`, and
+/// whether devices side by side add it up.
+pub const Inside = struct { variable: usize, adds_up: bool };
+
 /// The most unknowns or charge sites a core device holds: one bit each in a `u64`.
 const unknowns_max = 64;
 
 /// `Instance` fields the host writes (VerA `contract/host_fields.zig`) and
 /// the two it reads after a step: none of them is remembered state.
-const host_fields = [_][]const u8{ "mfactor", "bound_step", "discontinuity_order", "plusargs", "cwd", "analysis_name" };
+const host_fields = [_][]const u8{ "mfactor", "bound_step", "discontinuity_order", "plusargs", "cwd", "analysis_name", "vera_status__", "vera_status_args__" };
 
 /// The translated tables of `V`: what both the evaluation and the layout read.
 pub fn Tables(comptime V: type) type {
@@ -118,6 +124,7 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         .seeds = T.seed_writes,
         .word_count = T.word_count,
         .state_count = T.state_fields.len,
+        .constant = isConstant(V),
         .linearize_count = T.outputs.len,
         .residual_count = T.residual_count,
         .q_stamp_count = stamps.len,
@@ -130,6 +137,25 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         .field_names = &field_names,
         .state_defaults = &state_defaults,
     };
+}
+
+/// The operating-point variables of device `V` whose declaration says in
+/// what unit they are; one without is the model's own business. By its unit
+/// a current, a conductance, a charge, a capacitance or a power adds up over
+/// devices side by side.
+pub fn insideOf(comptime V: type) []const Inside {
+    @setEvalBranchQuota(1_000_000);
+    var list: []const Inside = &.{};
+    for (if (@hasDecl(V, "op_vars")) V.op_vars else [0][]const u8{}, 0..) |name, variable| {
+        const units = for (V.decl_meta) |row| {
+            if (row.kind == .variable and std.mem.eql(u8, row.name, name)) break row.units orelse continue;
+        } else continue;
+        const adds_up = for ([_][]const u8{ "A", "S", "A/V", "C", "coul", "F", "W" }) |unit| {
+            if (std.mem.eql(u8, units, unit)) break true;
+        } else false;
+        list = list ++ [1]Inside{.{ .variable = variable, .adds_up = adds_up }};
+    }
+    return list;
 }
 
 /// VerA's `jac_const`: the constant partials of the columns its body does not differentiate by.
@@ -184,18 +210,36 @@ fn chargeSites(comptime V: type) []const u64 {
 
 /// The names of the fields VerA remembers across accepted points, when it
 /// declares `updateState`: each field of `Instance` the host does not
-/// write, then each field of `State` as `staged__<name>`.
+/// write, then each field of `State` as `staged__<name>`. Not a timer's next
+/// firing, start and period: they answer `pendingBreakpoint` alone, which the
+/// core never asks (its corners are `waveform.breakpoints`), and a source of
+/// 68 timers would carry 408 values.
 fn remembered(comptime V: type) []const []const u8 {
-    @setEvalBranchQuota(100_000);
+    @setEvalBranchQuota(1_000_000);
     var list: []const []const u8 = &.{};
     if (!@hasDecl(V, "updateState")) return list;
     for (@typeInfo(V.Instance).@"struct".field_names) |field| {
         for (host_fields) |host| {
             if (std.mem.eql(u8, host, field)) break;
-        } else list = list ++ .{field};
+        } else if (!ofTimer(field)) list = list ++ .{field};
     }
-    for (@typeInfo(V.State).@"struct".field_names) |field| list = list ++ .{"staged__" ++ field};
+    for (@typeInfo(V.State).@"struct".field_names) |field| {
+        if (!ofTimer(field)) list = list ++ .{"staged__" ++ field};
+    }
     return list;
+}
+
+/// VerA's `constant`, over the Jacobians `V` has: a device without a charge
+/// site says nothing of `c`, and one whose currents depend on no unknown,
+/// a source, may say nothing at all.
+fn isConstant(comptime V: type) bool {
+    const said = if (@hasDecl(V, "constant")) V.constant else .{ .g = std.mem.allEqual(u64, &V.jac_pattern, 0), .c = false };
+    return said.g and (said.c or chargeSites(V).len == 0) and !@hasDecl(V, "limit") and remembered(V).len == 0;
+}
+
+/// Whether VerA made `field` for an `@(timer())`, by the name it gives them.
+fn ofTimer(comptime field: []const u8) bool {
+    return std.mem.find(u8, field, "__analog_op__timer__") != null;
 }
 
 /// VerA's default of each field of `field_names`, as `f64`s: an `Instance`

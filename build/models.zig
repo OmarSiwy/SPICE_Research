@@ -2,7 +2,9 @@
 //! choice in; per chosen model the Zig device VerA generates from its
 //! source, per card shape of one (`build/shapes.zig`) its straight-line
 //! kernel, and one object of each, always ReleaseFast for the build's
-//! target, archived into the one library every program and test links.
+//! target, archived into the one library every program and test links; and per
+//! model an object of the values it names of itself (`abi.Inside`), apart, for
+//! compiled with a model's entries it cost them a fifth of their time.
 //! An object is made again when its `.va` file, an include of it, VerA's
 //! commit, the library's sources (`src/vera/`) or the target changes. No
 //! source of the core, no optimize mode and no worktree is an input, so
@@ -34,7 +36,7 @@ pub const Image = struct { name: []const u8, root: Build.LazyPath, kernel: Build
 
 /// The models `-Dmodels=default` builds (docs/DECISIONS.md M2), and the four
 /// linear controlled sources, small ones, which a netlist's E, F, G, H and I are.
-const default_choice = [_][]const u8{ "bsim4va", "cccs", "ccvs", "diode", "mos1", "psp103", "vccs", "vcvs" };
+const default_choice = [_][]const u8{ "bsim4va", "cccs", "ccvs", "diode", "ideal_switch", "mos1", "psp103", "vccs", "vcvs" };
 
 /// One straight-line kernel: its name, its model's position, its shape's cards, and the Zig file VerA wrote.
 const Kernel = struct { name: []const u8, model: usize, shape: *Build.Module, generated: Build.LazyPath };
@@ -104,6 +106,9 @@ const upstream = [_]struct { name: []const u8, file: []const u8, module: []const
 /// Sources with a string escape outside the LRM (W0149) that cannot be edited.
 const escape_models = [_][]const u8{ "hisim2_va", "hisimsotb" };
 
+/// Sources with a part only `INSIDE` reads: the slopes of a value they name of themselves.
+const inside_models = [_][]const u8{"bsim4va"};
+
 /// The models `all` leaves out (docs/BENCH.md section 11); naming one stops
 /// the build at its compile error. The mapping file refuses 36: they declare
 /// `setupInstance`, remember an array or an integer wider than 53 bits, or
@@ -112,7 +117,7 @@ const escape_models = [_][]const u8{ "hisim2_va", "hisimsotb" };
 /// exceed their branch quotas (docs/REQUESTS.md).
 const unmapped = [_][]const u8{
     "asmhemt",       "psp103_nqs",     "psp104_nqs",
-    "bsimbulk",      "bsimcmg",        "bsimimg",
+    "bsimbulk",      "bsimimg",
     "bsimsoi_va",    "coupled_ltra",   "coupled_ltra3",
     "coupled_ltra4", "coupled_tlines", "cswitch",
     "hisim2_va",     "hisimhv_va",     "hisimsoi",
@@ -125,6 +130,10 @@ const unmapped = [_][]const u8{
     "vswitch",       "wline_1",        "wline_2",
     "wline_3",       "wline_4",
 };
+
+/// What VerA makes of a model: its device, the device with the slopes only
+/// `abi.Inside` asks for, or the straight-line kernel of a card shape.
+const Product = union(enum) { device, inside, kernel: Build.LazyPath };
 
 /// Between the models' names and the kernels' in the root of `production`.
 const kernel_names = " };\npub const Kernel = struct { name: [:0]const u8, model: [:0]const u8 };\npub const kernels = [_]Kernel{";
@@ -159,7 +168,7 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8) Producti
     const models = choose(b, discover(b), choice);
     const contract_files = contractFiles(b, vera);
     const generated = b.allocator.alloc(Build.LazyPath, models.len) catch @panic("OOM");
-    for (models, generated) |model, *source| source.* = generate(b, vera, contract_files, model, null);
+    for (models, generated) |model, *source| source.* = generate(b, vera, contract_files, model, .device);
     var kernels: std.ArrayList(Kernel) = .empty;
     var images: std.ArrayList(Image) = .empty;
     for (shapes.all) |shape| for (models, generated, 0..) |model, device, index| {
@@ -169,7 +178,7 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8) Producti
             .name = shape.name,
             .model = index,
             .shape = cards,
-            .generated = generate(b, vera, contract_files, model, shapes.file(b, vera, shape, cards, device)),
+            .generated = generate(b, vera, contract_files, model, .{ .kernel = shapes.file(b, vera, shape, cards, device) }),
         }) catch @panic("OOM");
         if (shape.on_card) images.append(b.allocator, imageOf(b, vera, shape.name, kernels.items[kernels.items.len - 1].generated)) catch @panic("OOM");
     };
@@ -196,6 +205,15 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8) Producti
         objects.add(model.name, b.fmt("@import(\"vera\").exportModel(@import(\"generated\"), \"{s}\", \"\");", .{model.name}), &.{
             .{ .name = "vera", .module = entries },
             .{ .name = "generated", .module = device.* },
+        });
+        // What a model names of itself: its source with INSIDE defined, where it asks for that name.
+        const own = for (inside_models) |name| {
+            if (std.mem.eql(u8, name, model.name)) break objects.module(generate(b, vera, contract_files, model, .inside), &.{.{ .name = "contract", .module = contract }});
+        } else device.*;
+        objects.add(b.fmt("{s}_inside", .{model.name}), b.fmt("@import(\"vera\").exportInside(@import(\"generated\"), @import(\"own\"), \"{s}\", \"\");", .{model.name}), &.{
+            .{ .name = "vera", .module = entries },
+            .{ .name = "generated", .module = device.* },
+            .{ .name = "own", .module = own },
         });
         names.print(b.allocator, " \"{s}\",", .{model.name}) catch @panic("OOM");
     }
@@ -318,17 +336,21 @@ fn contractFiles(b: *Build, vera: *Build.Dependency) []const Build.LazyPath {
     return files.items;
 }
 
-/// The Zig device VerA generates from `model`, or with `shape` the
-/// straight-line kernel of that card shape: one run of `vera`, keyed on its
+/// The Zig file VerA generates from `model`: one run of `vera`, keyed on its
 /// arguments, its source, the include it reads, the shape and VerA's contract.
-fn generate(b: *Build, vera: *Build.Dependency, contract_files: []const Build.LazyPath, model: Model, shape: ?Build.LazyPath) Build.LazyPath {
+fn generate(b: *Build, vera: *Build.Dependency, contract_files: []const Build.LazyPath, model: Model, product: Product) Build.LazyPath {
     const run = b.addRunArtifact(vera.artifact("vera"));
     run.addArg(b.fmt("--expect-module={s}", .{model.module}));
     run.addArgs(&.{ "--emit-zig", "--allow=W0650", "--allow=W0651", "--allow=W0850", "--color=never", "--display=drop" });
-    if (shape) |file| {
-        run.addArg("--kernel");
-        run.addFileArg(file);
-    } else run.addArg("--check");
+    switch (product) {
+        .kernel => |shape| {
+            run.addArg("--kernel");
+            run.addFileArg(shape);
+        },
+        .device => run.addArg("--check"),
+        // No check of its own: VerA names the file it checks by the model alone, so this one would write over the device's.
+        .inside => run.addArg("-DINSIDE"),
+    }
     for (escape_models) |name| if (std.mem.eql(u8, name, model.name)) run.addArg("--allow=W0149");
     run.addArgs(&.{ "--zig", b.graph.zig_exe, "--contract" });
     run.addFileArg(vera.path("lib/contract.zig"));

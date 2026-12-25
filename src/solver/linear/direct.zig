@@ -45,6 +45,7 @@ const torn_krylov = @import("torn_krylov/root.zig");
 const Exact = exact.Exact;
 const solve_forms = sparse_lu.solve_forms;
 const Reduction = @import("reduction.zig").Reduction;
+const taken = @import("held/taken.zig");
 
 /// The members, named as `plan.Linear` names them.
 pub const Kind = enum(u8) { sparse_lu, dense_lu, torn_krylov, held_factor };
@@ -74,6 +75,8 @@ pub const Symbolic = struct {
     member: Member,
     /// Null where nothing was taken out.
     split: ?*const Reduction = null,
+    /// The sources between two nodes, taken out of what the split leaves, or of the whole matrix; null where none was.
+    tied: ?*const taken.Taken = null,
 };
 
 /// What a factor reads. Under a split `jacobian` lies as the split says:
@@ -90,6 +93,10 @@ pub const Numeric = struct {
     /// also where the member keeps an older one's factor.
     inner: []f64 = &.{},
     entries: []const f64 = &.{},
+    /// Where sources between nodes were taken out: the matrix and vectors without them.
+    tied: ?taken.Space = null,
+    devices: []const f64 = &.{},
+    iterate: []const f64 = &.{},
 
     /// Allocates the factors of `lane_count` lanes on `symbolic`. Caller
     /// owns the result and must `deinit` it with `gpa`.
@@ -98,18 +105,21 @@ pub const Numeric = struct {
         assert(symbolic.split == null or symbolic.member != .torn_krylov);
         const inner: []f64 = if (symbolic.split) |split| try gpa.alloc(f64, split.unknowns.len * lane_count) else &.{};
         errdefer gpa.free(inner);
+        var tied: ?taken.Space = if (symbolic.tied) |sources| try .init(gpa, sources, lane_count) else null;
+        errdefer if (tied) |*space| space.deinit(gpa);
         const member: Factors = switch (symbolic.member) {
             .sparse_lu => |part| .{ .sparse_lu = try .init(gpa, part, lane_count) },
             .dense_lu => |part| .{ .dense_lu = try .init(gpa, part.*, lane_count) },
             .torn_krylov => |part| .{ .torn_krylov = try .init(gpa, part.symbolic, part.precision, lane_count) },
             .held_factor => |part| .{ .held_factor = try .init(gpa, part, lane_count) },
         };
-        return .{ .member = member, .lane_count = lane_count, .inner = inner };
+        return .{ .member = member, .lane_count = lane_count, .inner = inner, .tied = tied };
     }
 
     /// Frees the factors with the `gpa` that `init` allocated them from.
     pub fn deinit(numeric: *Numeric, gpa: Allocator) void {
         gpa.free(numeric.inner);
+        if (numeric.tied) |*space| space.deinit(gpa);
         switch (numeric.member) {
             inline else => |*member| member.deinit(gpa),
         }
@@ -147,7 +157,7 @@ pub const Numeric = struct {
             .held_factor => |*member| member.smallEver(lane),
         };
         if (unknown == digits.none) return null;
-        return if (symbolic.split) |split| split.unknowns[unknown] else unknown;
+        return if (symbolic.tied) |sources| sources.unknowns[unknown] else if (symbolic.split) |split| split.unknowns[unknown] else unknown;
     }
 
     /// What the solves of a member that iterates did; zero for the others.
@@ -181,8 +191,14 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
     if (symbolic.split) |split| {
         assert(values.jacobian.len >= split.from.len * @as(usize, numeric.lane_count));
         numeric.entries = values.jacobian;
+        numeric.devices = values.devices;
+        numeric.iterate = values.iterate;
         read.jacobian = values.jacobian[0 .. @as(usize, split.pattern.slotCount()) * numeric.lane_count];
         read.unknowns = split.unknowns;
+    }
+    if (numeric.tied) |*space| {
+        numeric.entries = values.jacobian;
+        read = space.enter(read);
     }
     switch (numeric.member) {
         .sparse_lu => |*member| return member.refactor(symbolic.member.sparse_lu, read.jacobian, accuracy, gpa, pool, width),
@@ -201,8 +217,11 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
 /// while no source moves, each its own rows: nothing is copied (SO9).
 pub fn step(symbolic: Symbolic, numeric: *Numeric, residual: []const f64, x: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void {
     assert(residual.len == x.len);
-    if (symbolic.split) |split| if (numeric.member == .sparse_lu and numeric.lane_count == 1 and !split.anyMoves(residual)) {
-        if (numeric.member.sparse_lu.solveStep(symbolic.member.sparse_lu, residual, split.unknowns, x, pool)) return split.leaveStep(numeric.entries, residual, x);
+    if (symbolic.split) |split| if (symbolic.tied == null and numeric.member == .sparse_lu and numeric.lane_count == 1 and !split.anyMoves(residual)) {
+        if (numeric.member.sparse_lu.solveStep(symbolic.member.sparse_lu, residual, split.unknowns, x, pool)) {
+            split.leaveStep(numeric.entries, residual, x);
+            return split.giveOwn(numeric.devices, numeric.iterate, x, pool);
+        }
     };
     for (x, residual) |*entry, right| entry.* = -right;
     return solve(symbolic, numeric, x, gpa, pool, width);
@@ -216,13 +235,19 @@ pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, 
     assert(std.meta.activeTag(symbolic.member) == std.meta.activeTag(numeric.member));
     const right = if (symbolic.split != null) numeric.inner else rhs;
     if (symbolic.split) |split| split.enter(numeric.entries, rhs, right, pool, width);
+    // The remaining pattern's slots are the first of the plane either way.
+    const side = if (numeric.tied) |*space| space.enterSide(numeric.entries, right) else right;
     switch (numeric.member) {
-        .sparse_lu => |*member| member.solve(symbolic.member.sparse_lu, right, pool, width),
-        .dense_lu => |*member| dense_lu.solve(member, right, pool, width),
-        .torn_krylov => |*member| try torn_krylov.solve(symbolic.member.torn_krylov.symbolic, member, right, gpa, pool, width),
-        .held_factor => |*member| try held.solve(symbolic.member.held_factor, member, right, gpa, pool, width),
+        .sparse_lu => |*member| member.solve(symbolic.member.sparse_lu, side, pool, width),
+        .dense_lu => |*member| dense_lu.solve(member, side, pool, width),
+        .torn_krylov => |*member| try torn_krylov.solve(symbolic.member.torn_krylov.symbolic, member, side, gpa, pool, width),
+        .held_factor => |*member| try held.solve(symbolic.member.held_factor, member, side, gpa, pool, width),
     }
-    if (symbolic.split) |split| split.leave(numeric.entries, right, rhs, pool, width);
+    if (numeric.tied) |*space| for (0..numeric.lane_count) |lane| space.leave(numeric.entries, lane, right);
+    if (symbolic.split) |split| {
+        split.leave(numeric.entries, right, rhs, pool, width);
+        split.giveOwn(numeric.devices, numeric.iterate, rhs, pool);
+    }
 }
 
 // ---- tests ----
@@ -332,7 +357,7 @@ test "a step solved where it lies has the bits of the negated residual entered, 
         };
         var whole = try core.pattern.build(gpa, @intCast(n), rows.items, columns.items);
         defer whole.deinit(gpa);
-        var split: Reduction = try .init(gpa, whole.pattern, &.{ .{ .node = 0, .branch = @intCast(nodes), .negative = false }, .{ .node = 1, .branch = @intCast(nodes + 1), .negative = true } });
+        var split: Reduction = try .init(gpa, whole.pattern, &.{ .{ .node = 0, .branch = @intCast(nodes), .negative = false }, .{ .node = 1, .branch = @intCast(nodes + 1), .negative = true } }, &.{});
         defer split.deinit();
         var symbolic: sparse_lu.Symbolic = try .init(gpa, split.pattern, .minimum_degree);
         defer symbolic.deinit(gpa);

@@ -1,0 +1,74 @@
+# times.py on e5095351: when a circuit's own events happen, eleven tolerances around the default. ripple's numbers of events differ, so its k-th are not the same event: not to be read
+relax: 233 events in the converged run of 202891 points
+   ngspice  error of an event's time  4849.8363 ns (single runs 4849.1536 to 4850.5191),    10222 points, 254 events
+   before   error of an event's time     1.1504 ns (single runs 1.1257 to 1.1686),    11794 points, 233 events
+   now      error of an event's time     1.1504 ns (single runs 1.1257 to 1.1686),    11794 points, 233 events
+ripple: 899 events in the converged run of 813338 points
+   ngspice  error of an event's time 17862.0462 ns (single runs 17658.9290 to 18020.9239),    20199 points, 872 events
+   before   error of an event's time 17253.3154 ns (single runs 17239.1576 to 17268.3533),    23952 points, 873 events
+   now      error of an event's time 17253.3154 ns (single runs 17239.1576 to 17268.3533),    23952 points, 873 events
+ring: 783 events in the converged run of 56301 points
+   ngspice  error of an event's time    77.0249 ns (single runs 73.9244 to 78.2357),     5349 points, 905 events
+   before   error of an event's time     0.0923 ns (single runs 0.0294 to 0.2445),     7501 points, 783 events
+   now      error of an event's time     0.0923 ns (single runs 0.0294 to 0.2445),     7501 points, 783 events
+driver: 194 events in the converged run of 209957 points
+   ngspice  error of an event's time  1202.3304 ns (single runs 1157.6512 to 1229.2894),     8978 points, 193 events
+   before   error of an event's time 29438.7638 ns (single runs 10896.1005 to 38409.6759),     5953 points, 130 events
+   now      error of an event's time    31.5079 ns (single runs 16.0902 to 57.0848),     6875 points, 194 events
+trigger: 8 events in the converged run of 80344 points
+   ngspice  error of an event's time    27.9350 ns (single runs 27.9077 to 27.9986),     4034 points, 8 events
+   before   error of an event's time     0.1900 ns (single runs 0.1897 to 0.1906),     4097 points, 8 events
+   now      error of an event's time     0.1900 ns (single runs 0.1897 to 0.1906),     4097 points, 8 events
+two: 117 events in the converged run of 122331 points
+   ngspice  error of an event's time  2119.4517 ns (single runs 1926.7137 to 2165.2950),     3890 points, 125 events
+   before   error of an event's time     0.6432 ns (single runs 0.2314 to 1.1049),     4694 points, 117 events
+   now      error of an event's time     0.6432 ns (single runs 0.2314 to 1.1049),     4694 points, 117 events
+
+# the landing sent back once more (RA), a short landing no event (RN), both (RAN), throwaway builds with the watch mended
+relax: 233 events in the converged run of 202891 points
+   ngspice  error of an event's time  4849.8363 ns (single runs 4849.1536 to 4850.5191),    10222 points, 254 events
+   R, slack mended error of an event's time     1.1504 ns (single runs 1.1257 to 1.1686),    11794 points, 233 events
+   RA       error of an event's time     1.5632 ns (single runs 1.5525 to 1.6178),    11795 points, 233 events
+   RN       error of an event's time     2.2198 ns (single runs 2.2033 to 2.2266),    11516 points, 233 events
+   RAN      error of an event's time     2.2198 ns (single runs 2.2033 to 2.2266),    11516 points, 233 events
+ripple: 899 events in the converged run of 813330 points
+   ngspice  error of an event's time 17862.0846 ns (single runs 17658.9676 to 18020.9622),    20199 points, 872 events
+   R, slack mended error of an event's time 17253.3539 ns (single runs 17239.1960 to 17268.3918),    23952 points, 873 events
+   RA       error of an event's time 17261.4290 ns (single runs 17246.4343 to 17268.6914),    24035 points, 873 events
+   RN       error of an event's time 17257.2159 ns (single runs 17239.2749 to 17273.9204),    23932 points, 872 events
+   RAN      error of an event's time 17261.7497 ns (single runs 17246.7694 to 17266.8706),    24046 points, 873 events
+ring: 783 events in the converged run of 56301 points
+   ngspice  error of an event's time    77.0249 ns (single runs 73.9244 to 78.2357),     5349 points, 905 events
+   R, slack mended error of an event's time     0.0923 ns (single runs 0.0294 to 0.2445),     7501 points, 783 events
+   RA       error of an event's time     0.1123 ns (single runs 0.0220 to 0.2376),     7449 points, 783 events
+   RN       error of an event's time     0.2378 ns (single runs 0.2371 to 0.2386),     5883 points, 783 events
+   RAN      error of an event's time     0.2378 ns (single runs 0.2371 to 0.2386),     5883 points, 783 events
+driver: 194 events in the converged run of 209957 points
+   ngspice  error of an event's time  1202.3304 ns (single runs 1157.6512 to 1229.2894),     8978 points, 193 events
+   R, slack mended error of an event's time    31.5079 ns (single runs 16.0902 to 57.0848),     6875 points, 194 events
+   RA       error of an event's time    17.3160 ns (single runs 8.1367 to 27.2335),     6848 points, 194 events
+   RN       error of an event's time    31.8707 ns (single runs 20.2711 to 42.6492),     6882 points, 194 events
+   RAN      error of an event's time    19.0391 ns (single runs 13.0585 to 25.1382),     6883 points, 194 events
+trigger: 8 events in the converged run of 80344 points
+   ngspice  error of an event's time    27.9350 ns (single runs 27.9077 to 27.9986),     4034 points, 8 events
+   R, slack mended error of an event's time     0.1900 ns (single runs 0.1897 to 0.1906),     4097 points, 8 events
+   RA       error of an event's time     0.1822 ns (single runs 0.1801 to 0.1846),     4097 points, 8 events
+   RN       error of an event's time     0.2784 ns (single runs 0.1897 to 0.4724),     4101 points, 8 events
+   RAN      error of an event's time     0.2822 ns (single runs 0.1950 to 0.4724),     4101 points, 8 events
+two: 117 events in the converged run of 122331 points
+   ngspice  error of an event's time  2119.4517 ns (single runs 1926.7137 to 2165.2950),     3890 points, 125 events
+   R, slack mended error of an event's time     0.6432 ns (single runs 0.2314 to 1.1049),     4694 points, 117 events
+   RA       error of an event's time     1.2098 ns (single runs 0.9118 to 1.4368),     4688 points, 117 events
+   RN       error of an event's time     1.1076 ns (single runs 0.5296 to 1.3453),     4424 points, 117 events
+   RAN      error of an event's time     1.0973 ns (single runs 0.6941 to 1.4361),     4426 points, 117 events
+
+# the watch's allowance mended, tighter tolerances: events found and their rms distance from the converged run's, baa21e32 -> e5095351
+relax  reltol=1e-4        events 233 -> 233 of 233, 2.598 -> 3.292 ns
+relax  reltol=1e-5 fine   events 233 -> 233 of 233, 0.672 -> 0.672 ns
+relax  reltol=1e-6        events 233 -> 233 of 233, 0.614 -> 0.614 ns
+ring   reltol=1e-4        events 783 -> 783 of 783, 0.240 -> 0.240 ns
+ring   reltol=1e-5 fine   events 707 -> 783 of 783, 52.121 -> 0.212 ns
+ring   reltol=1e-6        events 755 -> 783 of 783, 21.160 -> 0.184 ns
+two    reltol=1e-4        events 117 -> 117 of 117, 131.315 -> 2.360 ns
+two    reltol=1e-5 fine   events 117 -> 117 of 117, 0.857 -> 0.857 ns
+two    reltol=1e-6        events 117 -> 117 of 117, 3.558 -> 0.820 ns

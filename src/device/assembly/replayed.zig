@@ -12,6 +12,7 @@
 //!     - `pub fn deinit(kept: *Kept, gpa: Allocator) void`
 //!     - `pub fn replays(kept: Kept, index: usize) bool`
 //!     - `pub fn collect(kept: *Kept, lanes: u32) u32`
+//!     - `pub fn recordOf(kept: *const Kept, index: usize, element: usize) []f64`
 //!     - `pub fn column(kept: Kept, of: Column) []f64`
 //! - `pub const block_len`, `pub const pack`: how many elements are tested, and evaluated, at a time.
 //! - `pub const Column = enum(u8)`, `pub const Block = struct`, `pub const Shown`: what the planes hold.
@@ -44,6 +45,10 @@ pub const Kept = struct {
     /// Per element what it has shown of its curvature, read and written only
     /// with its evaluation.
     shown: []Shown,
+    /// Of the batches closed over their inner nodes, a record an element (`closed_replay.zig`): where each batch's begin, and their length.
+    records: []align(64) f64,
+    first_record: []usize,
+    record_len: []u32,
     /// The blocks of all replaying batches, in batch order, and the elements each found awake in the last `linearize`, a number a lane.
     blocks: []Block,
     found: []u32,
@@ -71,9 +76,11 @@ pub const Kept = struct {
         var count: u32 = 0;
         var block_count: usize = 0;
         kept.columns_max = 0;
-        for (circuit.batches, kept.first, kept.shapes) |batch, *first, *shape| {
+        for (circuit.batches, kept.first, kept.shapes, 0..) |batch, *first, *shape, index| {
             first.* = none;
             shape.* = Shape.of(batch) orelse continue;
+            // One with inner nodes replays where they left the matrix: then its terminals alone say when it wakes.
+            if (!shape.judged(batch) or (shape.node_count > 0 and layout.closedOf(index) == null)) continue;
             first.* = count;
             const elements = batch.instance_count * lane_count;
             count += elements;
@@ -87,6 +94,19 @@ pub const Kept = struct {
         errdefer gpa.free(kept.hot);
         kept.shown = try gpa.alloc(Shown, count);
         errdefer gpa.free(kept.shown);
+        kept.first_record = try gpa.alloc(usize, circuit.batches.len);
+        errdefer gpa.free(kept.first_record);
+        kept.record_len = try gpa.alloc(u32, circuit.batches.len);
+        errdefer gpa.free(kept.record_len);
+        var record_count: usize = 0;
+        for (circuit.batches, kept.first, kept.shapes, layout.staged, kept.first_record, kept.record_len) |batch, first, shape, staged, *first_record, *len| {
+            first_record.* = record_count;
+            len.* = if (first == none or shape.node_count == 0) 0 else @intCast(std.mem.alignForward(usize, staged.outputs.len + shape.node_count, 8));
+            record_count += @as(usize, len.*) * batch.instance_count * lane_count;
+        }
+        kept.records = try gpa.alignedAlloc(f64, .@"64", record_count);
+        errdefer gpa.free(kept.records);
+        @memset(kept.records, 0);
         kept.found = try gpa.alloc(u32, block_count * lane_count);
         errdefer gpa.free(kept.found);
         kept.evaluations = try gpa.alloc(u64, lane_count);
@@ -122,7 +142,7 @@ pub const Kept = struct {
 
     /// Frees the planes with the `gpa` they were allocated from.
     pub fn deinit(kept: *Kept, gpa: Allocator) void {
-        inline for (.{ "first", "shapes", "hot", "shown", "awake", "found", "evaluations", "blocks", "packs", "scratch", "pointers" }) |name| gpa.free(@field(kept, name));
+        inline for (.{ "first", "shapes", "hot", "shown", "records", "first_record", "record_len", "awake", "found", "evaluations", "blocks", "packs", "scratch", "pointers" }) |name| gpa.free(@field(kept, name));
         kept.* = undefined;
     }
 
@@ -150,6 +170,13 @@ pub const Kept = struct {
             }
         }
         return packs;
+    }
+
+    /// The record of element `element` of batch `index`, which is closed over its inner nodes.
+    pub fn recordOf(kept: *const Kept, index: usize, element: usize) []f64 {
+        const len: usize = kept.record_len[index];
+        assert(len > 0);
+        return kept.records[kept.first_record[index] + element * len ..][0..len];
     }
 
     /// The plane of quantity `of`, an entry an element of every replaying batch.
@@ -182,6 +209,8 @@ pub const Column = enum(u8) {
     charge_0,
     charge_1,
     charge_2,
+    /// Of one closed over its inner nodes, whose lines lie in its record: how far those stand beside where they would follow.
+    lag,
 
     /// Column `k` of the quantity `name`.
     pub fn of(comptime name: []const u8, k: usize) Column {

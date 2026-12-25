@@ -15,7 +15,7 @@ elements and cards, in any order
 
 | Card | |
 |---|---|
-| `Rname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp=]` | also `r=value` |
+| `Rname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp= noisy=]` | also `r=value` |
 | `Cname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp=]` | |
 | `Lname a b value\|model [tc1= tc2= m= scale= temp= dtemp=]` | |
 | `Vname + - [dc] value [ac mag [phase]] [shape]` | |
@@ -24,6 +24,8 @@ elements and cards, in any order
 | `Gname from to c+ c- siemens [m=]` | |
 | `Fname from to Vname gain [m=]` | |
 | `Hname + - Vname ohms` | |
+| `Sname a b c+ c- model [on]` | `.model name sw(vt= vh= ron= roff=)` |
+| `Wname a b Vname model [on]` | `.model name csw(it= ih= ron= roff=)` |
 | `Dname anode cathode model [area] [m=]` | |
 | `Qname c b e [s] model [area] [m=]` | |
 | `Mname d g s b model [w= l= m= nf= ad= as= pd= ps= nrd= nrs= sa= sb= sd= ...]` | `vdmos`: no `b` |
@@ -64,6 +66,9 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.sens v(out)\|i(source)` | |
 | `.pz` | the circuit's poles |
 | `.pz in+ in- out 0 vol pol\|zer\|pz`, `.pz v(out) source` | of a transfer from a voltage source |
+| `.sp dec\|oct\|lin points from to` | sources with `portnum`, 1 and up |
+| `.four frequency v(a) v(a,b) i(v1) [harmonics]` | the last period of the `.tran` above it |
+| `.fft v(a) [np=1024] [start=] [stop=] [window=rect] [alfa=3] [format=norm\|unorm] [freq=]` | |
 | `.ic v(node)=value ...` | with `uic` |
 | `.nodeset v(node)=value ...` | |
 | `.temp degrees [degrees ...]`, `.option key=value ...` | [the options](7-analyses.md#options) |
@@ -74,6 +79,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 |---|---|
 | `.step [lin\|dec\|oct] [param] name start stop step`, `.step [param] name list value ...` | `dec` and `oct`: the last number is points a decade or octave |
 | `.save v(a) v(a,b) i(v1) node v1#branch` | |
+| `.save [all] @m1[gm] @m.x1.m1[id]` | values inside a device, in `.op`, `.dc` and `.tran` |
 | `.meas tran\|ac\|dc name trig ... targ ...` | `trig v(a) val=x rise\|fall\|cross=n\|last [td=]`, or `at=x` |
 | `.meas ... name find q at=x`, `find q when q=x` | |
 | `.meas ... name when q=x\|q [rise= fall= cross= td=]` | |
@@ -98,3 +104,6 @@ Read and ignored: `.end .title .print .plot .probe .graph .width .protect .unpro
 | `transfer_function`, `output_impedance_at_v(out)`, `v1#input_impedance` | `.tf` |
 | `r1`, `v1`, `x1.r3` | `.sens` |
 | `pole(1)`, `zero(1)` | `.pz` |
+| `s_2_1`, `y_2_1`, `z_2_1`; `v(v1#res)` | `.sp`: into port 2 from port 1; the source behind a port's impedance |
+| `harmonic`, `frequency`, `magnitude`, `phase_deg`, `normalized_magnitude`, `normalized_phase_deg` | `.four` |
+| `fundamental`, `thd_percent`, `snr_db`, `sndr_db`, `enob_bits`, `sfdr_db` | `.fft` |

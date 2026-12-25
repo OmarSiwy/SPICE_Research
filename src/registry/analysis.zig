@@ -77,24 +77,28 @@ pub const Lanes = struct {
 
 /// The points a row publishes over time, a transient's waveform.
 pub const Waveform = struct {
-    /// Point-major: each point's time, then the row's values (the column
-    /// count of the analysis's `schema` less the time). Grown with the
-    /// allocator the analysis's `run` is given; the spine frees it.
+    /// Point-major: each point's time, then the row's values: those of
+    /// `kept`, or the column count of the analysis's `schema` less the time.
+    /// Grown with the allocator the analysis's `run` is given; the spine frees it.
     points: std.ArrayList(f64) = .empty,
+    /// The entries `append` keeps, in this order; empty for every one. The caller's.
+    kept: []const core.UnknownId = &.{},
     /// The time of every event located on the row's dense output and
     /// settled (a step cut there, or landed on), in order; grown and freed
     /// the same way.
     events: std.ArrayList(f64) = .empty,
 
     /// Appends one point: `time`, then lane `lane`'s value of every entry
+    /// `kept`, of all where it is empty,
     /// of `values` (entries of `lane_count` lanes, adjacent). Errors:
     /// `OutOfMemory`, with nothing appended.
     pub fn append(waveform: *Waveform, gpa: std.mem.Allocator, time: f64, values: []const f64, lane: usize, lane_count: usize) std.mem.Allocator.Error!void {
         assert(lane < lane_count);
         assert(values.len % lane_count == 0);
-        const entries = values.len / lane_count;
+        const entries = if (waveform.kept.len > 0) waveform.kept.len else values.len / lane_count;
         try waveform.points.ensureUnusedCapacity(gpa, entries + 1);
         waveform.points.appendAssumeCapacity(time);
+        if (waveform.kept.len > 0) return for (waveform.kept) |unknown| waveform.points.appendAssumeCapacity(values[core.lanes.laneIndex(unknown.index(), lane, lane_count)]);
         if (lane_count == 1) return waveform.points.appendSliceAssumeCapacity(values);
         for (0..entries) |index| waveform.points.appendAssumeCapacity(values[core.lanes.laneIndex(index, lane, lane_count)]);
     }

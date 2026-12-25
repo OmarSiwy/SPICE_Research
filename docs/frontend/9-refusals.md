@@ -26,32 +26,37 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 If the first element is missing, it stood on the first line, which is the title.
 
 `NOT COMPLETE` is not a refusal: the deck was read and the analysis gave up. Mostly no operating point was found. Look for a node that only capacitors or current sources hold, two voltage sources in parallel, or a feedback loop that needs a `.nodeset`.
-Where the engine would not run the analysis at all, the last line says why: `refused: the gate charge of mos2 ...` is a MOS level 1 (with `tox`), 2, 3, 6 or 9 in time, in small signal or in noise, which are not right yet; `.op` and `.dc` are.
+Where the engine would not run the analysis at all, the last line says why: `refused: its matrix is singular whatever its values` is, for one, two voltage sources across one node, whose currents nothing decides.
 
 ## Not built
 
 | Not built | Instead |
 |---|---|
-| `B`, and `E` or `G` with `value=`, `table`, `poly`, `laplace` | linear `E`, `G`, `F`, `H`; Verilog-A models, built into the engine |
+| `E` or `G` with `table`, `poly`, `laplace` | `value=` ([elements](3-elements.md#b-and-values-that-follow-the-circuit)); Verilog-A models, built into the engine |
+| a value that follows a current or the time; a source's, an inductor's or a parameter's that follows a voltage | a B, an E, a G, an R or a C by voltages ([elements](3-elements.md#b-and-values-that-follow-the-circuit)) |
 | `K`, coupled coils | none |
-| `S`, `W`, switches | a transistor with a large `w` |
+| `.dc` over a switch with `vh` | a slow ramp and `.tran` |
 | `T`, `O`, `U`, `P`, `Y`, lines | a ladder of L and C |
 | `sffm`, `am`, `trnoise` sources; `pwl` that repeats; `pulse` with a count | `pwl` |
-| a source with an impedance (`portnum`, `z0`), `.sp` | a resistor |
+| the noise of ports (`.sp ... 1`) | `.noise` with the port as its source |
+| `.meas fft` | the figures `.fft` gives by itself |
 | `.ic` without `uic` | `uic`, or `.nodeset` |
 | `ic=` on an element, under `uic` | `.ic` with its nodes |
 | noise away from 27 degrees, or of each element apart | none yet |
 | a negative resistance | `G` with its own nodes as control |
-| `.pss`, `.pac`, `.pnoise`, `.trannoise`, `.four`, `.fft`, `.disto`, `.hb`, `.mc` and other cards of ESpice | none yet |
+| `.pss`, `.pac`, `.pnoise`, `.trannoise`, `.disto`, `.hb`, `.mc` and other cards of ESpice | none yet |
 | `.control` blocks | the cards of the deck; the block is set aside with a warning |
 | Verilog-A at run time (`.hdl`, `.va` files) | build the model in |
 
 ## Where this differs from ngspice
 
+- A resistor whose value names a voltage, only to multiply it with zero, has its thermal noise here. ngspice gives such a one none unless it says `noisy=1`. `noisy=0` takes it away in both.
 - `m=` on a call multiplies the `m=` of the elements inside. ngspice replaces it.
 - `.option scale` applies to a BSIM4 transistor's `sa`, `sb` and `sd` as to its other lengths. ngspice does so for cards of `version` 4.5 and below, and not above, where `sa=0.28` is then 28 centimetres.
 - Every BSIM4 card runs by the equations of version 4.8. On SkyWater's cards, which say 4.5, that is at most 0.4% of the current.
 - `.step` is ESpice's; ngspice has no such card.
 - Statistical functions give their nominal value.
 - `.end` does not end the deck: cards after it are read, as in ngspice.
-- Results named `i(...)` exist for V, L, E and H. ngspice's `@m1[id]`, a quantity inside a device, does not: a `.save` that names one says so and gives the rest.
+- Results named `i(...)` exist for V, L, E and H.
+- `@m1[gm]`, a value inside a device, is there for the models that name one ([test benches](8-test-benches.md)); BSIM3 and MOS levels 1, 2, 3, 6 and 9 name none. A `.save` of one that is not there says so and gives the rest.
+- `@m1[gm]` is always the slope of `@m1[id]`. ngspice's strays from it by up to 1% where a BSIM4 card limits the velocity (`vtl`).

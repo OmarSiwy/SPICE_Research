@@ -20,6 +20,8 @@ The checks, one name each (`kind/what`):
 - `width/<kernel>`: some innermost loop with at least `LOOP_ARITHMETIC`
   floating-point instructions of the kernel's source function works on whole
   vectors of this host. It sees that such a loop exists, not that it runs.
+- `driver/circuit-spice`: a deck on the host asks the loader for no card's
+  driver, whose start takes 0.3 s; the loader tells, card or none.
 
 The list holds one name a line, then `#` and why it fails or what removes it.
 It may only shrink: an entry that passes must go, and a name that the list on
@@ -28,6 +30,7 @@ branch `main` does not hold cannot be added. `report` prints every check.
 import os
 import subprocess
 import sys
+import tempfile
 
 import loops
 
@@ -101,6 +104,19 @@ def width_checks(program):
         yield f"width/{kernel}", best >= widest, f"widest loop {best} lanes of {widest}" if function in found else f"no loop of {function}"
 
 
+def driver_check(program):
+    """Whether `circuit-spice`, which the program is by another name, runs a small deck without a card's driver."""
+    with tempfile.TemporaryDirectory() as folder:
+        deck = os.path.join(folder, "divider.cir")
+        with open(deck, "w", encoding="ascii") as handle:
+            handle.write("a divider\nv1 a 0 2\nr1 a b 1k\nr2 b 0 1k\n.op\n.end\n")
+        done = subprocess.run(["circuit-spice", deck], executable=program, env={**os.environ, "LD_DEBUG": "libs"}, capture_output=True, text=True, timeout=SECONDS_MAX)
+    asked = sorted({name for name in ("libcuda", "libamdhip", "libze_loader", "libvulkan", "libOpenCL") if name in done.stderr})
+    # Without the loader's own lines the check would pass on anything.
+    heard = "libc.so" in done.stderr
+    yield "driver/circuit-spice", done.returncode == 0 and heard and not asked, f"exit {done.returncode}, the loader {'heard' if heard else 'silent'}, asked for {asked or 'no driver'}"
+
+
 def listed(text):
     """The names of a list of known fails."""
     names = [line.split("#")[0].strip() for line in text.splitlines()]
@@ -126,6 +142,7 @@ def main():
     pairs = [line.split() for line in subprocess.run([program, "list"], capture_output=True, text=True, check=True).stdout.splitlines()]
     checks = [check for pair in pairs for check in pair_checks(program, *pair)]
     checks += width_checks(program)
+    checks += driver_check(program)
     if len(sys.argv) == 4:
         for name, passes, seen in checks:
             print("pass" if passes else "FAIL", name, "#", seen)

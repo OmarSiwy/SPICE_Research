@@ -7,7 +7,11 @@
 // capacitances.
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
-// Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 are taken, as mos1temp.c takes them.
+// Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 are taken, as mos1temp.c takes them;
+// the body effect's partial is the slope of the current with the body forward too (docs/DECISIONS.md M13);
+// NSUB sets nothing without TOX, PHI neither; a CBD or CBS of 0 that is given is none, whatever CJ says.
+//
+// Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 //
 // Order: bias-independent defaulting, temperature and geometry first, then the
 // V()-dependent chain. gm/gds/gmbs and the junction/Meyer conductances are not
@@ -96,10 +100,10 @@ module mos1(d, g, s, b);
     real gmn, sid, alpha, coxn, fln;
     // bias-dependent
     real vgs, vds, vbs, vbd, vgd, mode, vdsx, vgsx, vbx, vcrits, vcritd;
-    real vonp, sarg, sarg0, vbx0, von, vgst, vdsat, bp, id, ibs, ibd, qbs, qbd;
+    real vonp, sarg, von, vgst, vdsat, bp, id, ibs, ibd, qbs, qbd;
     real vdsp, vddif, vddif1, vddif2, cgsp, cgsh, cgdh, cgbh, chgs, chgd;
     real capgs, capgd, capgb;
-    real pcapgs, pcapgd, pcapgb, vgsf, vgdf, vgbf;
+    real qmgs, qmgd, qmgb, vgsf, vgdf, vgbf, started;
 
     // Bulk junction diode (both junctions, same law). The exponent is
     // tangent-continued above 80*vtx: pnjlim keeps Newton iterates below it,
@@ -171,26 +175,24 @@ module mos1(d, g, s, b);
         vtox = vto;
         // NSUB is a cm^-3 card value; ngspice scales it by 1e6 before both the
         // Ni test and the phi/gamma formulas (mos1temp.c:73-99).
-        if ($param_given(nsub) && nsub * 1.0e6 > 1.45e16) begin
+        // All of it stands in the TOX-given block there.
+        if ($param_given(nsub) && nsub * 1.0e6 > 1.45e16 && coxp > 0.0) begin
             if (!$param_given(phi)) begin
                 phix = 2.0 * vtnom * ln(nsub * 1.0e6 / 1.45e16);
                 if (phix < 0.1) phix = 0.1;
             end
-            // Both remaining overrides divide by Cox', so they need TOX.
-            if (coxp > 0.0) begin
-                if (!$param_given(gamma))
-                    gammax = sqrt(2.0 * 11.7 * 8.854214871e-12
-                                  * 1.6021766208e-19 * nsub * 1.0e6) / coxp;
-                if (!$param_given(vto)) begin
-                    fermis = type * 0.5 * phix;
-                    if (tpg != 0.0) begin       // poly gate
-                        fermig = tpg * type * 0.5 * egfet1;
-                        wkfng = 3.25 + 0.5 * egfet1 - fermig;
-                    end else wkfng = 3.2;       // aluminium gate
-                    wkfngs = wkfng - (3.25 + 0.5 * egfet1 + fermis);
-                    vfb = wkfngs - nss * 1.0e4 * 1.6021766208e-19 / coxp;
-                    vtox = vfb + type * (gammax * sqrt(phix) + phix);
-                end
+            if (!$param_given(gamma))
+                gammax = sqrt(2.0 * 11.7 * 8.854214871e-12
+                              * 1.6021766208e-19 * nsub * 1.0e6) / coxp;
+            if (!$param_given(vto)) begin
+                fermis = type * 0.5 * phix;
+                if (tpg != 0.0) begin       // poly gate
+                    fermig = tpg * type * 0.5 * egfet1;
+                    wkfng = 3.25 + 0.5 * egfet1 - fermig;
+                end else wkfng = 3.2;       // aluminium gate
+                wkfngs = wkfng - (3.25 + 0.5 * egfet1 + fermis);
+                vfb = wkfngs - nss * 1.0e4 * 1.6021766208e-19 / coxp;
+                vtox = vfb + type * (gammax * sqrt(phix) + phix);
             end
         end
         // The U0 path lives inside the TOX-given block in mos1temp.c:66-71, so
@@ -252,8 +254,8 @@ module mos1(d, g, s, b);
             isats = ist * m;
         end
 
-        if (cbd > 0.0) czbd = cbd * cfb * m; else czbd = cj * cfb * ad * m;
-        if (cbs > 0.0) czbs = cbs * cfb * m; else czbs = cj * cfb * as * m;
+        if ($param_given(cbd)) czbd = cbd * cfb * m; else czbd = cj * cfb * ad * m;
+        if ($param_given(cbs)) czbs = cbs * cfb * m; else czbs = cj * cfb * as * m;
         czbdsw = cjsw * cfsw * pd * m;
         czbssw = cjsw * cfsw * ps * m;
 
@@ -327,16 +329,10 @@ module mos1(d, g, s, b);
         vdsx = mode * vds;                      // |vds|
 
         // ============ drain current (Shichman-Hodges) =====================
-        // ngspice's gmbs is gm*gamma/(2*sarg) on both branches of the root
-        // (mos1load.c:487-491), not the slope of its Taylor continuation
-        // above vbx = 0. The frozen copies make AD differentiate
-        // sarg - (vbx - vbx0)/(2*sarg) there: same value, ngspice's slope.
+        // Above vbx = 0 ngspice stamps gm*gamma/(2*sarg) (mos1load.c:487-491),
+        // which is not the slope of the straight line sarg follows there. The
+        // slope is kept here, and its AC is off by that much.
         sarg = sbody(vbx, phit);
-        if (vbx > 0.0 && sarg > 0.0) begin
-            (* vera_nodiff *) sarg0 = sarg;
-            (* vera_nodiff *) vbx0 = vbx;
-            sarg = sarg0 - (vbx - vbx0) / (2.0 * sarg0);
-        end
         von = vbit * type + gammax * sarg;
         vgst = vgsx - von;
         if (vgst > 0.0) vdsat = vgst; else vdsat = 0.0;
@@ -396,54 +392,27 @@ module mos1(d, g, s, b);
         // still averages gs with gs. $prev latches at OP exit and per accepted
         // step, so AC and the first transient step read 2*half + overlap (the
         // MODETRANOP/MODEINITSMSIG branch).
-        // At the operating point $prev is not latched yet, and ngspice's
-        // MODETRANOP charge, which the transient's charge history starts
-        // from, is (2*half + overlap)*v (mos1load.c).
-        // ngspice stamps geq = ag0*C with no dC/dV term (NIintegrate at
-        // mos1load.c:863): vera_nodiff keeps the caps coefficients, so C*ddt(V)
-        // linearizes to exactly C.
-        (* vera_nodiff *) if (analysis("static")) begin
-            capgs = 2.0 * chgs + cgso * w * m;
-            capgd = 2.0 * chgd + cgdo * w * m;
-            capgb = 2.0 * cgbh + cgbo * leff * m;
+        // Meyer's capacitances are no derivative of a charge. As ngspice does, each one's charge is added up from
+        // the last accepted point by the mean of the capacitance there and here. A variable holds what that point
+        // left until it is assigned, and $prev what an argument was there: the sums themselves take no $prev,
+        // which would be a point older. The overlaps are constant, so theirs is C v and needs no memory.
+        capgs = 2.0 * chgs;
+        capgd = 2.0 * chgd;
+        capgb = 2.0 * cgbh;
+        vgsf = V(g, si);
+        vgdf = V(g, di);
+        vgbf = V(g, b);
+        // At the first accepted point, the start, a charge is C v: its size counts in the step's error bound.
+        if (started == 0.0) begin
+            qmgs = capgs * vgsf;
+            qmgd = capgd * vgdf;
+            qmgb = capgb * vgbf;
         end else begin
-            capgs = chgs + $prev(chgs) + cgso * w * m;
-            capgd = chgd + $prev(chgd) + cgdo * w * m;
-            capgb = cgbh + $prev(cgbh) + cgbo * leff * m;
+            qmgs = qmgs + 0.5 * (capgs + $prev(capgs)) * (vgsf - $prev(vgsf));
+            qmgd = qmgd + 0.5 * (capgd + $prev(capgd)) * (vgdf - $prev(vgdf));
+            qmgb = qmgb + 0.5 * (capgb + $prev(capgb)) * (vgbf - $prev(vgbf));
         end
-        // The first Newton iteration of a transient step (mos1load.c:809-867).
-        // MODEINITPRED extrapolates the gate charges from the last two
-        // accepted points. On the host's linear predictor that is the
-        // increment since the last accept at that accept's capacitance.
-        // MODEINITTRAN, the first step, stamps no gate-cap current or
-        // conductance; $abstime > 0 leaves out the t = 0 commit.
-        // ngspice's geq keeps the present capacitance, so the extrapolation
-        // is a second ddt() site per cap on a frozen copy of the voltage:
-        // (pcap - cap)*(V - V_accept) in value, no Jacobian, zero at every
-        // accepted point.
-        pcapgs = $prev(capgs);
-        pcapgd = $prev(capgd);
-        pcapgb = $prev(capgb);
-        (* vera_nodiff *) begin
-            vgsf = V(g, si);
-            vgdf = V(g, di);
-            vgbf = V(g, b);
-        end
-        if (analysis("static") || $simparam("iteration") != 1) begin
-            pcapgs = capgs;
-            pcapgd = capgd;
-            pcapgb = capgb;
-        end
-        @(initial_step("tran")) begin
-            if ($abstime > 0.0 && $simparam("iteration") == 1) begin
-                capgs = 0.0;
-                capgd = 0.0;
-                capgb = 0.0;
-                pcapgs = 0.0;
-                pcapgd = 0.0;
-                pcapgb = 0.0;
-            end
-        end
+        started = 1.0;
 
         // ============ contributions =======================================
         I(di, si) <+ type * mode * id;
@@ -457,12 +426,9 @@ module mos1(d, g, s, b);
         // entry is exactly capgs. ddt(capgs*vgs) would add vgs*dcapgs/dv and
         // transcapacitances. The two `type` factors (capgs' frame and the
         // current) cancel.
-        I(g, si) <+ capgs * ddt(V(g, si));
-        I(g, di) <+ capgd * ddt(V(g, di));
-        I(g, b) <+ capgb * ddt(V(g, b));
-        (* vera_lte = 0 *) I(g, si) <+ (pcapgs - capgs) * ddt(vgsf);
-        (* vera_lte = 0 *) I(g, di) <+ (pcapgd - capgd) * ddt(vgdf);
-        (* vera_lte = 0 *) I(g, b) <+ (pcapgb - capgb) * ddt(vgbf);
+        I(g, si) <+ ddt(qmgs + cgso * w * m * vgsf);
+        I(g, di) <+ ddt(qmgd + cgdo * w * m * vgdf);
+        I(g, b) <+ ddt(qmgb + cgbo * leff * m * vgbf);
 
         if (gdrain > 0.0) I(d, di) <+ gdrain * V(d, di);
         else V(d, di) <+ 0.0;

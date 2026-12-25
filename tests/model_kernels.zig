@@ -12,6 +12,11 @@ const testing = std.testing;
 const core = @import("core");
 const device = @import("device");
 const assembly = @import("assembly");
+const exec = @import("exec");
+const plan = @import("plan");
+const probe = @import("probe");
+const run = @import("run");
+const sched = @import("sched");
 const cards = @import("fixtures/models/circuits.zig").cards;
 const abi = device.abi;
 
@@ -321,6 +326,46 @@ test "a card is evaluated by the first kernel whose shape it has, else by its mo
     }
 }
 
+test "a kernel's transistor is asked what is inside it through its model" {
+    // Oracle: the model itself on the same card, its unknowns laid out as the circuit has them: the same bits. The second
+    // of two instances, on a card whose ends are nodes of their own.
+    const gpa = testing.allocator;
+    const geometry = [_]device.Parameter{
+        .{ .name = "w", .value = 0.4e-6 },  .{ .name = "l", .value = 0.1e-6 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 },
+        .{ .name = "pd", .value = 1.3e-6 }, .{ .name = "ps", .value = 1.3e-6 }, .{ .name = "rdsmod", .value = 1 }, .{ .name = "rsh", .value = 5 },
+        .{ .name = "nrd", .value = 1 },     .{ .name = "nrs", .value = 1 },
+    };
+    const card = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, &geometry);
+    defer gpa.free(card);
+    var given: [2][2 * 16]f64 = undefined;
+    var names: usize = 0;
+    for (&given, [_]device.Kind{ .bsim4va_ends_flags, .bsim4va }) |*values, kind| {
+        if (kind == .bsim4va) device.withoutKernel(.bsim4va, card);
+        var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 4, .name_bytes = 4, .batches = 1 });
+        errdefer builder.deinit();
+        const nodes = [4]core.circuit.NodeId{ builder.node("d"), builder.node("g"), builder.node("s"), builder.node("b") };
+        const batch = try device.productionCard(&builder, .bsim4va, card, 2);
+        try testing.expectEqual(kind, batch.kind);
+        try batch.instance(&builder, &.{ nodes[1], nodes[0], nodes[2], nodes[3] }, &.{});
+        try batch.instance(&builder, &nodes, &.{.{ .name = "mfactor", .value = 3 }});
+        var circuit = try builder.finish();
+        defer circuit.deinit();
+        // A time, four nodes, then the drains' and the sources' inner ones; two points.
+        const x = [_]f64{ 0, 1, 0.9, 0.05, -0.1, 0.5, 0.95, 0.6, 0.07, 1, 0.1, 0.8, 0.6, -0.1, 0.5, 0.12, 0.6, 0.58 };
+        try testing.expectEqual(@as(u32, x.len / 2 - 1), circuit.unknown_count);
+        names = device.insideOf(circuit.batches[0]).len;
+        try device.inside(gpa, circuit.batches[0], 1, .{ .data = &x, .stride = x.len / 2, .first = 1 }, values[0 .. 2 * names]);
+    }
+    try testing.expect(names >= 9);
+    for (given[0][0 .. 2 * names], 0..) |value, at| {
+        errdefer std.debug.print("{d} of {d}: {d}\n", .{ at, names, value });
+        try testing.expect(std.math.isFinite(value) and value != 0);
+        // The second point has its drain below its source: another value.
+        if (at % 2 == 1) try testing.expect(value != given[0][at - 1] or at / 2 >= names - 3);
+    }
+    try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(given[1][0 .. 2 * names]), std.mem.sliceAsBytes(given[0][0 .. 2 * names]));
+}
+
 test "a kernel at a voltage that is no number gives currents that are none, and its neighbours their own" {
     // Oracle: IEEE 754: an evaluation of a NaN or an infinity has no value,
     // as VerA's own returns for a NaN; `exp`'s clamp alone would turn it
@@ -371,5 +416,49 @@ test "a MOS transistor has a gate, a bipolar and a diode have none, kernel or no
         const steered = std.mem.startsWith(u8, name, "bsim4va") or std.mem.startsWith(u8, name, "psp103");
         errdefer std.debug.print("{t}\n", .{kind});
         try testing.expectEqual(steered, device.gated(circuit.batches[0]));
+    }
+}
+
+test "a transient takes the same steps with a kernel and without: the charges that bound them are the model's" {
+    // Oracle: the same circuit with VerA's own evaluation, whose charges ngspice's rule was read off
+    // (DECISIONS SC1). A kernel has a charge a node where its model has one a site, so a
+    // rule that counts sites has to be told (`assembly.ruleOf`). A pulse on the second terminal,
+    // and through a resistor on the first.
+    const gpa = testing.allocator;
+    const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
+    var buffer: [64]device.Kind = undefined;
+    for (kernels(&buffer)) |kind| {
+        errdefer std.debug.print("{t}\n", .{kind});
+        var accepted: [2]u64 = undefined;
+        for (&accepted, [2]bool{ false, true }) |*steps, bare| {
+            const card = try device.example(gpa, kind);
+            defer gpa.free(card);
+            if (bare) device.withoutKernel(device.modelOfKernel(kind), card);
+            var circuit = built: {
+                var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 8, .voltage_sources = 1, .waveform_values = 7, .resistors = 1, .capacitors = 1, .batches = 1 });
+                errdefer b.deinit();
+                const in = b.node("in");
+                const out = b.node("out");
+                b.voltageWaveform(in, core.circuit.ground, .{ .pulse = .{ .low = 0, .high = 1.2, .delay = 1e-10, .rise = 1e-10, .fall = 1e-10, .width = 1e-9 } });
+                b.resistor(in, out, 1e3);
+                b.capacitor(out, core.circuit.ground, 1e-14);
+                const batch = try device.productionCard(&b, device.modelOfKernel(kind), card, 1);
+                const nodes = [_]core.circuit.NodeId{ out, in, core.circuit.ground, core.circuit.ground };
+                const terminals = device.layoutOf(kind).terminal_count;
+                try batch.instance(&b, if (terminals == 2) &.{ out, core.circuit.ground } else nodes[0..terminals], &.{});
+                break :built try b.finish();
+            };
+            defer circuit.deinit();
+            var arena: std.heap.ArenaAllocator = .init(gpa);
+            defer arena.deinit();
+            var pool: exec.Pool = try .init(gpa, testing.io, 1);
+            defer pool.deinit(gpa);
+            var ledger: probe.Ledger = try .init(gpa, 1, 4);
+            defer ledger.deinit(gpa);
+            const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &circuit, .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }}, .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 3e-9, .print_step = 1e-10 }} }, .machine = &machine });
+            try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+            steps.* = report.steps[0].accepted * 10_000 + report.steps[0].rejected;
+        }
+        try testing.expectEqual(accepted[1], accepted[0]);
     }
 }

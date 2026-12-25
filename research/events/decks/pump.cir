@@ -1,0 +1,20 @@
+charge pump: 5 V doubled and doubled again by eight switches on two phases of 1 MHz
+vin in 0 5
+va a 0 pulse(0 5 0 10n 10n 470n 1u)
+vb b 0 pulse(0 5 500n 10n 10n 470n 1u)
+s1 in t1 a 0 sm
+s2 u1 0 a 0 sm
+c1 t1 u1 10n
+s3 t1 m b 0 sm
+s4 in u1 b 0 sm
+cm m 0 100n
+s5 m t2 a 0 sm
+s6 u2 0 a 0 sm
+c2 t2 u2 10n
+s7 t2 out b 0 sm
+s8 m u2 b 0 sm
+co out 0 100n
+rl out 0 100k
+.model sm sw(vt=2.5 vh=0.5 ron=2 roff=1e9)
+.tran 20n 60u uic
+.end

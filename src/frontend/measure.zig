@@ -156,9 +156,10 @@ const Reader = struct {
 
     const Quantity = struct { []const u8, []const Op, u8 };
 
-    /// `v(a)`, `v(a,b)`, `i(source)`, `vdb(a)` of a small signal, or `par('expression')`; null when none is next.
+    /// `v(a)`, `v(a,b)`, `i(source)`, `vdb(a)` of a small signal, `@device[value]`, or `par('expression')`; null when none is next.
     fn quantity(reader: *Reader, cursor: *Cursor, is_ac: bool) Error!?Quantity {
         const before = cursor.*;
+        if (cursor.insideName()) |name| return .{ try std.ascii.allocLowerString(reader.arena, name), &.{}, 0 };
         const word = cursor.word();
         if (word.len == 0 or cursor.peek() != '(') {
             cursor.* = before;
@@ -247,6 +248,7 @@ const Reader = struct {
             else => {},
         }
         const place = cursor.place();
+        if (probes) if (cursor.insideName()) |name| return ops.append(reader.arena, .{ .vector = try std.ascii.allocLowerString(reader.arena, name) });
         const start = cursor.at;
         while (std.ascii.isAlphanumeric(cursor.text[cursor.at]) or cursor.text[cursor.at] == '_' or cursor.text[cursor.at] == '.') cursor.at += 1;
         const word = cursor.text[start..cursor.at];

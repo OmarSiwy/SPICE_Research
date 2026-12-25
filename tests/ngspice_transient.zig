@@ -27,6 +27,7 @@ const plan = @import("plan");
 const run = @import("run");
 const analyses = @import("analyses");
 const registry = @import("registry");
+const sky130 = @import("fixtures/sky130.zig");
 const Circuit = core.circuit.Circuit;
 const ground = core.circuit.ground;
 const fixture: Fixture = @import("fixtures/ngspice_transient.zon");
@@ -92,6 +93,8 @@ const Fixture = struct {
     rectifier: Deck,
     inverter_chain: Deck,
     bsim4_chain: Deck,
+    sky130_chain: Deck,
+    sky130_drawn: Deck,
 };
 
 /// The inverter chain's length.
@@ -356,6 +359,17 @@ test "a BSIM4 CMOS chain: capped and at the default control, ngspice's own BSIM4
     var circuit = try bsim4Chain(gpa);
     defer circuit.deinit();
     try checkDeck(gpa, &circuit, fixture.bsim4_chain, bsim4_nodes, .same);
+}
+
+test "chains of SkyWater's own transistors, bare and as a layout has them, match ngspice's, point by point" {
+    // Oracle: ngspice 47's own C BSIM4 on the kit's two cards (`fixtures/ngspice_transient.py`, decks
+    // `sky130_chain` and `sky130_drawn`): its points, rejections and iterations, and its values within the deck's tolerance.
+    const gpa = testing.allocator;
+    for ([_]Deck{ fixture.sky130_chain, fixture.sky130_drawn }, [_]bool{ false, true }) |deck, drawn| {
+        var circuit = try sky130.chain(gpa, 5, drawn);
+        defer circuit.deinit();
+        try checkDeck(gpa, &circuit, deck, chain_nodes, .same);
+    }
 }
 
 test "a rectifier that publishes the updated point has ngspice's steps solved, and is no further from the truth" {

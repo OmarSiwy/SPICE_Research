@@ -53,6 +53,16 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
     return struct {
         const Bare = vera.RefFamily(f64, &@as([T.unknown_count]u8, @splat(std.math.maxInt(u8))), .{ .collapse_applied = true });
         const staged = outputs(K);
+        /// Per unknown the columns its current can depend on: those staged, and the reference's.
+        const conducts: [n]u64 = masks: {
+            const reference = if (K.reference < n) @as(u64, 1) << @intCast(K.reference) else 0;
+            var masks: [n]u64 = @splat(reference);
+            for (staged) |output| if (output.plane == .g) {
+                masks[output.row] |= @as(u64, 1) << @intCast(output.column);
+            };
+            if (K.reference < n) masks[K.reference] = std.math.maxInt(u64);
+            break :masks masks;
+        };
 
         pub const layout: abi.Layout = record: {
             var record = tables.layout(V, name);
@@ -94,7 +104,8 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         }
 
         /// The model's DC pattern over the kernel's unknowns: a merged
-        /// unknown's row is the union of its members'.
+        /// unknown's row is the union of its members', without what the
+        /// kernel's card makes zero.
         pub fn dcPattern(card: [*]const f64, rows: [*]u64) callconv(.c) void {
             var full: [T.unknown_count]u64 = undefined;
             Card(V).dcPattern(card, &full);
@@ -102,6 +113,7 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             for (full, place) |mask, row| for (place, 0..) |column, unknown| {
                 if (mask >> @intCast(unknown) & 1 != 0) rows[row] |= @as(u64, 1) << @intCast(column);
             };
+            for (rows[0..n], conducts) |*row, own| row.* &= own;
         }
 
         /// Inputs: unknowns, multiplier, latches. Outputs: the layout's.

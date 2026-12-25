@@ -194,7 +194,7 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **What it is.** Extrapolate the next sweep point from the last two.
 - **Reasoning.** Saves 0.012 evaluations a point and moves answers by 0.95 of the acceptance bound; in the core it saved nothing.
 - **Assumed; does it still hold?** Holds.
-- **Improve or reopen.** None.
+- **Improve or reopen.** None. Looked at again on 24 December 2026, since ESpice and ngspice both do it: six sweeps in the core, 0.91 to 1.01 of the iterations.
 - **Evidence.** prototype and core. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates).
 
 ### r3-pred Linear prediction of the next time point: TAKEN
@@ -367,6 +367,16 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **What would improve it.** A sweep pays some 100 steps a point; settling from the last point keeps its charge and would do, but then the answer depends on the way.
 - **Evidence.** [DECISIONS C13](../../DECISIONS.md), `tests/late_rungs.zig`, `tests/frontend/root.zig`.
 
+### es-sweep-heads The first points of a sweep's pieces in order: TAKEN
+
+- **What it is.** The first point of every piece is solved in order, each from the one before, and the pieces start from those. Before, each started from zero, and those behind a switched trigger were solved again.
+- **Measured.** `schmitfast` 7,499 to 4,213 iterations, 4,092 in one piece; 0.51 of the time on one core, 0.23 on sixteen. `bandgap`, which has one solution, 0.86 on one core and 1.55 on sixteen: the walk is serial.
+- **What missed.** Walking every sweep: those of BSIM4, whose own start costs one warm point, lost some 1.5 times on sixteen cores, and pieces of 32 points left `bandgap` at 1.155 of one piece. So P4's keep their start and the others' pieces hold 64.
+- **What it does not save.** A jump past a threshold is made twice, by the walk and by the piece, 100 to 200 iterations each.
+- **What would improve it.** Walk P4's sweeps too, but only once a seam has parted.
+- **Not the reason ESpice was faster:** its straight-line guess ([r5s-D12](#r5s-d12-linear-predictor-along-a-sweep-discarded)).
+- **Evidence.** [DECISIONS ST13](../../DECISIONS.md), `tests/balance.zig`, [race](../../../research/espice/README.md).
+
 ### rv-linear First solve of a step without an evaluation: OPEN
 
 - **What it is.** VACASK's "continuation bypass": the first iteration of a step uses the currents, charges and slopes of the last accepted point at the new time, and evaluates no transistor. The next iterations are Newton's.
@@ -382,3 +392,13 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **On a card.** The same circuits; their operating points are found on the host.
 - **What would improve or reopen it.** A start on which every rung of ours fails and Xyce's does not.
 - **Evidence.** Xyce 69b98784, Users' Guide, "MOSFET Continuation". Not run against ours on a hard start: we have none.
+
+### newton-rounding A solve left with nothing but rounding has converged: TAKEN
+
+- **What it is.** At the last iteration allowed, a lane that no device limits has converged if every row's residual is under 1e-12 of the terms it was summed from, or under `vntol` on a branch. A node has no floor: where next to nothing holds it, `abstol` is volts.
+- **Reasoning.** The residual is formed at the rounded iterate. In a step of 1e-16 s one last digit of 5 V on 22 uF is 2e-4 A, so two iterates never agree; the retry at an eighth of the step is eight times worse, and the run ends in "timestep too small". ngspice's capacitor puts one number into the right-hand side whatever the iterate, so its second iterate repeats the first.
+- **Result.** Of 88 runs of eleven circuits with switches none stops (4 before, one of ngspice 47's); the runs that only now finish have 0.004 to 0.64 of ngspice's error. A charge pump that crawled through 4.6 million points takes 18,000. A run that is never asked keeps its bytes.
+- **What it assumed wrongly at first.** Eight roundings of a row's terms: a diode's own charge is a small difference of large ones, 500 last digits were seen.
+- **What would improve or reopen it.** The window's Newton (`src/window`) has no such rule; no circuit that stops there is known.
+- **On a card.** The test is a row sum asked once in a failing solve: it goes with the host's Newton control.
+- **Evidence.** DECISIONS SC18, [stops.txt](../../../research/events/logs/stops.txt), [against.txt](../../../research/events/logs/against.txt).

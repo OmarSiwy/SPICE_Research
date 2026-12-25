@@ -129,6 +129,8 @@ pub const Features = struct {
 
     /// N: unknowns of the matrix that is factored (`fixed_nodes`).
     unknowns: u32,
+    /// Whether no device moves the matrix (`Circuit.isLinear`): an exact factor stands while the step's length does.
+    linear: bool = false,
     /// m: device instances, all models together.
     devices: u32,
     /// z: structural nonzeros of that matrix.

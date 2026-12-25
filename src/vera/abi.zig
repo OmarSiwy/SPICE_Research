@@ -29,17 +29,18 @@
 //! - `pub const Window = extern struct`, `pub const window_group`, `pub const no_seed`: what a kernel reads of a window of steps on a card.
 //! - `pub fn Global(comptime T: type) type`: a column as a kernel names it.
 //! - `pub const Cards = struct`: the entries that make a model's cards and instances.
+//! - `pub const Names = extern struct`, `pub const Inside = struct`: the values a model names of itself, and the entry that gives them.
 //! - `pub const Admission = struct`: the entries that say which cards a kernel serves.
 //! - `pub const Evaluations = struct`: the entries that evaluate a model, or a kernel of it.
 //! - `pub fn symbol(comptime prefix: []const u8, comptime model: []const u8, comptime entry: []const u8) [:0]const u8`
-//! - `pub fn externs(comptime Entries: type, comptime prefix: []const u8, comptime model: []const u8) Entries`: one of the three, declared external.
+//! - `pub fn externs(comptime Entries: type, comptime prefix: []const u8, comptime model: []const u8) Entries`: one of the four, declared external.
 
 const std = @import("std");
 
 /// The ABI's version. It is part of every symbol, so a core and a library
 /// built from different versions of this file do not link, and every
 /// layout records it, so a library that links is checked at start.
-pub const version: u32 = 7;
+pub const version: u32 = 8;
 
 /// What a card or instance entry answers.
 pub const Status = enum(u8) {
@@ -113,6 +114,10 @@ pub const Layout = extern struct {
     omitted_count: u8 = 0,
     /// Whether `limit` moves a point; when false the core never calls it.
     limits: bool,
+    /// Whether no partial depends on the unknowns and nothing is remembered: every
+    /// output is then its value at zero plus the partials times the unknowns, and is
+    /// staged once a step size.
+    constant: bool = false,
     /// The unknown whose current, charge and partials no output holds:
     /// they are minus the sum of the others' over `floating`, whose
     /// potentials enter the evaluation only as differences from its own.
@@ -236,6 +241,24 @@ pub const Cards = struct {
     collapse: *const fn (card: [*]const f64, roots: [*]u8) callconv(.c) void,
 };
 
+/// The names of the values a model works out of itself at a point: a
+/// current, a slope of it, a threshold.
+pub const Names = extern struct { count: u32, list: [*]const [*:0]const u8 };
+
+/// The entries of a model, never a kernel's, for a caller that asks what is
+/// inside a device after a run. They are an object of their own in the
+/// library, made of the model's source with `INSIDE` defined, so that no
+/// entry a run calls carries the slopes they need.
+pub const Inside = struct {
+    names: *const Names,
+    /// A `Chunk` with the inputs of `linearize`, over every unknown of the
+    /// model, merged ones at their root's value; one output column per name.
+    /// A current, a conductance, a charge or a capacitance is that of all
+    /// `$mfactor` devices side by side, every other value one device's.
+    /// Cost: the card's set-up once, then an evaluation an element.
+    values: *const fn (chunk: *const Chunk) callconv(.c) void,
+};
+
 /// The entries a kernel has beside its evaluations.
 pub const Admission = struct {
     /// Writes a prepared card the kernel was generated on, the model's words.
@@ -287,7 +310,7 @@ pub fn symbol(comptime prefix: []const u8, comptime model: []const u8, comptime 
     return std.fmt.comptimePrint("{s}vera_v{d}_{s}__{s}", .{ prefix, version, model, entry });
 }
 
-/// `Entries` (`Cards`, `Admission` or `Evaluations`) of `model`, each the
+/// `Entries` (`Cards`, `Inside`, `Admission` or `Evaluations`) of `model`, each the
 /// external `symbol(prefix, model, name)` of its field: resolved by the
 /// linker against the library, or against the same compilation when the
 /// model is compiled inline.

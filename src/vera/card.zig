@@ -17,6 +17,7 @@
 //!     - `pub fn same(a: [*]const f64, b: [*]const f64) callconv(.c) bool`
 //!     - `pub fn setGmin(card: [*]f64, siemens: f64) callconv(.c) void`
 //!     - `pub fn fill(card: [*]f64, comptime given: anytype) abi.Status`: a shape's card.
+//!     - `pub fn as(comptime Own: type, given: *const V.Model) Own.Model`: a finished card for the device made of the same source for another use.
 //!     - `pub fn instance(fields: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) abi.Status`
 //!     - `pub fn collapse(card: [*]const f64, roots: [*]u8) callconv(.c) void`
 //!     - `pub fn dcPattern(card: [*]const f64, rows: [*]u64) callconv(.c) void`
@@ -53,6 +54,7 @@ pub fn Card(comptime V: type) type {
         /// simulator's own values is set by its name in `simulator`, and is
         /// no error on a device that reads none.
         pub fn set(card: [*]f64, name: [*]const u8, name_len: usize, to: f64) callconv(.c) abi.Status {
+            @setEvalBranchQuota(100_000);
             const model = modelOf(card);
             inline for (simulator) |pair| if (std.mem.eql(u8, name[0..name_len], pair[0])) {
                 if (@hasField(V.Model, pair[1])) @field(model, pair[1]) = to;
@@ -73,8 +75,8 @@ pub fn Card(comptime V: type) type {
             return .unknown_parameter;
         }
 
-        /// Runs VerA's card-time hooks in order; the first check that
-        /// refuses the card answers.
+        /// Runs VerA's card-time hooks in order, then asks the model; the
+        /// first check that refuses the card answers.
         pub fn finish(card: [*]f64) callconv(.c) abi.Status {
             const model = modelOf(card);
             if (@hasDecl(V, "derive")) V.derive(Bare, model);
@@ -82,11 +84,22 @@ pub fn Card(comptime V: type) type {
             if (@hasDecl(V, "checkCard") and V.checkCard(model) != null) return .out_of_range;
             if (@hasDecl(V, "checkRange") and V.checkRange(model) != null) return .out_of_range;
             if (@hasDecl(V, "setup")) V.setup(Bare, model);
+            // A model that tests its card itself says so in a variable of this name, zero bias or any.
+            inline for (if (@hasDecl(V, "op_vars")) V.op_vars else .{}, 0..) |name, index| if (comptime std.mem.eql(u8, name, "Fatal_Flag")) {
+                if (V.opVars(Bare, @splat(0), model, &V.Instance{}, .{})[index] != 0) return .out_of_range;
+            };
+            // Another stops by `$fatal` or `$error` at its first evaluation, whatever the bias, for such calls read the card.
+            if (@hasField(V.Instance, "vera_status__")) {
+                var asked: V.Instance = .{};
+                _ = V.eval(Bare, &@as([n]f64, @splat(0)), model, &asked, .{});
+                if (asked.vera_status__ != 0) return .out_of_range;
+            }
             return .ok;
         }
 
         /// Reads the parameter `name` (any case) of a finished card.
         pub fn value(card: [*]const f64, name: [*]const u8, name_len: usize, into: *f64) callconv(.c) abi.Status {
+            @setEvalBranchQuota(100_000);
             const model = modelOf(@constCast(card));
             inline for (parameters) |pair| if (std.ascii.eqlIgnoreCase(name[0..name_len], pair[0])) {
                 if (@FieldType(V.Model, pair[1]) != f64) return .not_real;
@@ -125,6 +138,23 @@ pub fn Card(comptime V: type) type {
             return finish(card);
         }
 
+        /// The finished card `given` for `Own`, a device VerA made of the
+        /// same source for another use: every field by its name, but what the
+        /// set-up keeps, which each device computes for itself. A compile
+        /// error where the two do not declare the same fields.
+        pub fn as(comptime Own: type, given: *const V.Model) Own.Model {
+            @setEvalBranchQuota(1_000_000);
+            const fields = comptime @typeInfo(V.Model).@"struct".field_names;
+            comptime std.debug.assert(fields.len == @typeInfo(Own.Model).@"struct".field_names.len);
+            var own: Own.Model = .{};
+            inline for (fields) |field| {
+                if (comptime isSetUp(field)) continue;
+                @field(own, field) = @field(given, field);
+            }
+            if (@hasDecl(Own, "setup")) Own.setup(Bare, &own);
+            return own;
+        }
+
         /// Sets instance field `name` (any case) of the layout's fields.
         pub fn instance(fields: [*]f64, name: [*]const u8, name_len: usize, to: f64) callconv(.c) abi.Status {
             inline for (T.instance_fields, 0..) |field, k| if (std.ascii.eqlIgnoreCase(name[0..name_len], field)) {
@@ -147,7 +177,8 @@ pub fn Card(comptime V: type) type {
         /// merged unknowns one value.
         pub fn dcPattern(card: [*]const f64, rows: [*]u64) callconv(.c) void {
             @setEvalBranchQuota(1_000_000);
-            const pattern = vera.dcPattern(V, .{ .collapse_applied = true }, modelOf(@constCast(card)), &V.Instance{});
+            var blank: V.Instance = .{};
+            const pattern = vera.dcPattern(V, .{ .collapse_applied = true }, modelOf(@constCast(card)), &blank);
             var roots: [n]u8 = undefined;
             collapse(card, &roots);
             @memset(rows[0..n], 0);
@@ -173,6 +204,11 @@ pub fn Card(comptime V: type) type {
 
 // ---- private ----
 
+/// Whether a field of VerA's `Model` is what its `setup` keeps, or its mark that it ran.
+fn isSetUp(field: []const u8) bool {
+    return std.mem.eql(u8, field, "su") or std.mem.eql(u8, field, "su_ok");
+}
+
 /// Each parameter of VerA's `Model`, paired with its field: every field
 /// but the host's (`...__`), what the set-up derives (`...__retained`) and its cache, by its own name or, for a
 /// Zig keyword or primitive VerA marks with a trailing `Z` (its
@@ -181,7 +217,7 @@ fn parameterFields(comptime V: type) []const [2][]const u8 {
     @setEvalBranchQuota(1_000_000);
     var list: []const [2][]const u8 = &.{};
     for (@typeInfo(V.Model).@"struct".field_names) |field| {
-        if (std.mem.endsWith(u8, field, "__") or std.mem.endsWith(u8, field, "__retained") or std.mem.eql(u8, field, "su") or std.mem.eql(u8, field, "su_ok")) continue;
+        if (std.mem.endsWith(u8, field, "__") or std.mem.endsWith(u8, field, "__retained") or isSetUp(field)) continue;
         const stem = field[0 .. field.len - 1];
         const keyword = field[field.len - 1] == 'Z' and (std.zig.Token.keywords.has(stem) or std.zig.primitives.isPrimitive(stem));
         list = list ++ .{.{ if (keyword) field[0 .. field.len - 1] else field, field }};

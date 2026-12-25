@@ -18,6 +18,7 @@
 //! - `pub fn isMissing(model: []const u8, written: []const u8) bool`
 //! - `pub fn inUnits(name: []const u8, version: f64, parameters: []device.Parameter) void`
 //! - `pub fn isShaped(name: []const u8) bool`
+//! - `pub fn isWarm(model: []const u8) bool`
 
 const std = @import("std");
 const device = @import("device");
@@ -32,7 +33,7 @@ pub const unread = [_][2][]const u8{ .{ "hfet1", "tnom" }, .{ "hfet2", "tnom" },
 /// A model and a parameter that ngspice 47 reads in a noise analysis alone (`b4noi.c`), or for one: `b4set.c` makes
 /// the two nodes of TNOIMOD 1 only where the deck has a `.noise`, and the engine's model makes them for every card
 /// that says 1. Without a noise in the deck they say nothing, and are taken out.
-pub const noisy = [_][2][]const u8{ .{ "bsim4va", "tnoimod" }, .{ "bsim4va", "lintnoi" }, .{ "bsim4va", "idovvds" } };
+pub const noisy = [_][2][]const u8{ .{ "bsim4va", "tnoimod" }, .{ "bsim4va", "idovvds" } };
 
 const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "nmos", Type{ .letter = 'm' } },                            .{ "pmos", Type{ .letter = 'm', .polarity = -1 } },
@@ -45,6 +46,7 @@ const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "r", Type{ .letter = 'r' } },                               .{ "res", Type{ .letter = 'r' } },
     .{ "c", Type{ .letter = 'c' } },                               .{ "cap", Type{ .letter = 'c' } },
     .{ "l", Type{ .letter = 'l' } },                               .{ "ind", Type{ .letter = 'l' } },
+    .{ "sw", Type{ .letter = 's', .name = "ideal_switch" } },           .{ "csw", Type{ .letter = 'w', .name = "ideal_switch" } },
     // The names a deck written for OSDI loads its models under.
     .{ "psp103va", Type{ .letter = 'm', .name = "psp103" } },      .{ "psp103tva", Type{ .letter = 'm', .name = "psp103t" } },
     .{ "psp104va", Type{ .letter = 'm', .name = "psp104" } },      .{ "psp104tva", Type{ .letter = 'm', .name = "psp104t" } },
@@ -73,6 +75,8 @@ const levels = [_]struct { u8, f64, []const u8 }{
 const synonyms = [_][2][]const u8{
     .{ "diode", "tref=tnom trs1=trs cj0=cjo cj=cjo pb=vj ik=ikf nz=nbv ctc=cta tvj=tpb vb=bv vrb=bv var=bv ib=ibv tbv1=tcv" },
     .{ "gummel_poon", "tref=tnom va=vaf ik=ikf vb=var vje=pe me=mje vjc=pc mc=mjc csub=cjs ccs=cjs vjs=ps ms=mjs trb=trb1 trc=trc1 tre=tre1 nk=nkf" },
+    // One model for both: the control of a W is its amperes as volts (`place.zig`).
+    .{ "ideal_switch", "it=vt ih=vh" },
     .{ "vbic13_4t", "tref=tnom v0=vo cbe0=cbeo cbc0=cbco qc0=qco xv0=xvo" },
     .{ "jfet2", "vbi=pb" },
     .{ "mesa", "tphib=phib1 tggr=xchi alphat=tvto" },
@@ -87,7 +91,7 @@ const synonyms = [_][2][]const u8{
 /// the engine's models differ; the names it leaves out, each with its reason,
 /// are in that script. A dependence on length or width needs no row.
 const missing = [_][2][]const u8{
-    .{ "diode", "ikp rsw ttt1 ttt2 vp" },
+    .{ "diode", "rsw ttt1 ttt2 vp" },
     .{ "gummel_poon", "ibc ibe rco" },
     .{ "vbic13_4t", "selft" },
     .{ "hfet1", "delf fgds kappa rf ri" },
@@ -96,8 +100,14 @@ const missing = [_][2][]const u8{
     .{ "bsim3", "acm lmlt" },
     .{ "b3soifd", "shmod" },
     .{ "b3soidd", "shmod" },
-    .{ "bsim4va", "gidlclamp idovvds ketac lintnoi lketac pketac wketac" },
+    .{ "bsim4va", "gidlclamp idovvds ketac lketac pketac wketac" },
 };
+
+/// Whether the last terminal of `model` is its temperature, which an element need not name: a node of its own then,
+/// held at the circuit's temperature by a card without self-heating.
+pub fn isWarm(model: []const u8) bool {
+    return std.mem.eql(u8, model, "bsimcmg");
+}
 
 /// The type `word`, in any case, names; null for one no card here takes.
 pub fn typeOf(word: []const u8) ?Type {
@@ -125,7 +135,7 @@ pub fn polarityOf(name: []const u8) ?[]const u8 {
         .{ "type_nfet", &.{"hfet2"} },
         .{ "ty", &.{"vdmos"} },
     }) |row| for (row[1]) |model| if (std.mem.eql(u8, model, name)) return row[0];
-    for ([_][]const u8{ "mesa", "diode", "juncap200" }) |model| if (std.mem.eql(u8, model, name)) return null;
+    for ([_][]const u8{ "mesa", "diode", "juncap200", "ideal_switch" }) |model| if (std.mem.eql(u8, model, name)) return null;
     return "type";
 }
 

@@ -211,15 +211,12 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
 
 // ---- private ----
 
-/// The rounds of `window`, started, on a card; its points where they were if it stopped.
+/// The rounds of `window`, started, on a card; no point if it stopped.
 fn onCard(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, start: []const f64, last: []f64) Outcome {
-    const points = &window.waveform.points;
-    const had = points.items.len;
-    const totals = card.loop.run(backend, window, team, lanes, start) catch {
-        points.shrinkRetainingCapacity(had - start.len - 1);
+    const totals = card.loop.run(backend, window, team, lanes, start, last) catch {
+        window.waveform.points.clearRetainingCapacity();
         return .{ .refused = .card };
     };
-    @memcpy(last, points.items[points.items.len - last.len ..]);
     const end = totals.end;
     return .{ .ran = .{ .done = end.status == .done, .accepted = end.accepted, .rejected = end.rejected, .rounds = totals.rounds, .iterations = totals.iterations, .moves = totals.moves, .events = end.events } };
 }
