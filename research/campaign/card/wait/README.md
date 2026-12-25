@@ -63,3 +63,5 @@ On top of `card-long-rows` (4a8439b9). The basis `v` and the vector in the makin
 3. `digital_pll_use`, `caravel_clocking_use`, `logic_10k` and `sram_10k` take at most 1.005 of their time, or less.
 
 One miss and it is out.
+
+*How clause 1's count is taken, settled before any run of it.* One run cannot tell 2%: the long rows changed nothing but the order of some sums, and the count went from 5,505 to 5,016 (`card`). So base and change each run `layout_rw` at three stops that lie close together, 0.98e-3, 1e-3 and 1.02e-3, and the mean of the change's applications is held against the mean of the base's: at most 1.02. The runs at 1e-3 are reported beside it, and the inverses made. Clause 2 is judged on the whole run as written; the time of `Dots` and `Update` alone, each launch waited for, stands beside it.
