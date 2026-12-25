@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Search the ideas ledger (ideas.tsv) and open a verdict.
+"""Search the ideas ledger (ideas.tsv), every decision (../DECISIONS.md) and the log (16-log.md), and open one of them.
 
     python3 find.py                         counts by class (what the paper says), status and factor
-    python3 find.py text [text ...]         rows holding every text (any case)
+    python3 find.py text [text ...]         ideas, decisions and lines of the log holding every text (any case)
     python3 find.py -s "never tested"       by status; -f steps  by factor; -l gpu  by lane
-    python3 find.py -v r1-A14               the whole verdict of one id
+    python3 find.py -v r1-A14               the whole verdict of one id, or the decision of that number (NL23)
     python3 find.py --half                  closed on one path only: still open on the other (paths.tsv)
 """
 import argparse, collections, glob, os, re, sys
@@ -29,6 +29,24 @@ def verdicts(wanted):
                 yield os.path.relpath(path, HERE), block.rstrip()
 
 
+def decisions():
+    """Per decision its number, title, line and whole text. Nothing is copied from DECISIONS.md, so nothing here can be older than it."""
+    text = open(os.path.join(HERE, "..", "DECISIONS.md"), encoding="utf-8").read()
+    heads = list(re.finditer(r"(?m)^(?:[-*] )?\*\*([A-Z]+\d+[a-z]?)[.:] ?((?:.|\n)*?)\*\*", text))
+    for head, end in zip(heads, [h.start() for h in heads[1:]] + [len(text)]):
+        yield head[1], " ".join(head[2].split()), text.count("\n", 0, head.start()) + 1, re.split(r"\n## ", text[head.start():end])[0].rstrip()
+
+
+def log():
+    """Per line of the log its day, what was tried, the result and where it stands."""
+    day = ""
+    for line in open(os.path.join(HERE, "16-log.md"), encoding="utf-8").read().splitlines():
+        day = line[3:] if line.startswith("## ") else day
+        cells = [cell.strip() for cell in line.strip("|").split(" | ")]
+        if line.startswith("| ") and len(cells) == 3 and cells[0] != "What":
+            yield day, *cells
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("text", nargs="*")
@@ -42,6 +60,7 @@ def main():
             print(f"{a.verdict} is the same idea as {main_id}\n")
         found = list(verdicts(main_id)) + (list(verdicts(a.verdict)) if main_id != a.verdict else [])
         found.sort(key=lambda f: ": pointer to " in f[1].split("\n")[0])
+        found += [(f"../DECISIONS.md:{line}", text) for number, _, line, text in decisions() if number.lower() == asked]
         for path, block in found:
             print(f"[{path}]\n{block}\n")
         sys.exit(0 if found else f"no verdict '{a.verdict}'")
@@ -57,12 +76,24 @@ def main():
         print("class: " + ", ".join(f"{n} {k}" for k, n in collections.Counter(of[r["status"]] for r in kept).most_common()))
         for key in ("status", "factor"):
             print(key + ": " + ", ".join(f"{n} {k}" for k, n in collections.Counter(r[key] for r in kept).most_common(12)))
+        print(f"beside them: {len(list(decisions()))} decisions, {len(list(log()))} lines of the log")
         return
     for r in kept:
         also = f" (also {r['also']})" if r["also"] else ""
         side = " [open on the " + ("card" if half[r["id"]]["card"] == "not judged" else "CPU") + "]" if r["id"] in half else ""
         print(f"{r['id']:14s} {r['status'] + side:18s} {r['name']}{also}\n{'':14s} {r['best_number'][:150]}")
     print(f"{len(kept)} rows")
+    if a.status or a.factor or a.lane or a.half:
+        return
+    has = lambda *parts: all(t.lower() in " ".join(parts).lower() for t in a.text)
+    print("\ndecisions, whole by -v:")
+    for number, title, line, text in decisions():
+        if has(text):
+            print(f"{number:6s} {title[:150]}  (DECISIONS.md:{line})")
+    print("\nthe log:")
+    for day, *cells in log():
+        if has(*cells):
+            print(f"{day[:11]:11s} {cells[0]}\n{'':11s} {cells[1][:200]}  ({cells[2]})")
 
 
 if __name__ == "__main__":

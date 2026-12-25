@@ -5285,6 +5285,35 @@ With a calibration of more cores than the shipped one it refused every deck, for
 no version in `main` did. A calibrated machine now runs a deck on as many cores as pay: `logic_1k` 0.27 and a longer `logic_10k` 0.65 of the time of the whole process.
 The forecast before it, on the same 60 decks: 25 within 1.5 times and 36 inside the range, for 29 and 48. Those two are rough: its calibration was disturbed in all six tries.
 
+**FC15. A long run tells how long it will take once it has run for a second.** (The lead, 25 December 2026: "tell once after a second and once more when the new telling differs by over 1.5 times, never a line a second". The lines below were committed before the code and before any run.)
+FC14 missed on circuits nobody had run here: rounds and prices were off by 2 to 9 times, and a run that is under way knows both. *The rule:* a transient writes the share of its simulated time that is done, once an accepted step. A second after the runs began the command line looks, and takes the pace of the
+later half of what the transient has run so far, for the first steps after an operating point or an edge are the smallest: time left = share left / that pace. A deck of several runs counts each as one part. Before the transient has half a second behind it nothing is told, and it looks again.
+It tells a second time, and for the last, when its new number differs by over 1.5 times from what it told. Nothing on a run it takes to last under two seconds, nothing where the output is no terminal, nothing for what has no share (an operating point, a sweep, a run on a card). There is no number in the rule that was fitted.
+Before the run, where nothing is known of a circuit, the range stands as today and says that it will be better after the first second.
+*Lines, each a reason not to merge it:*
+1. The first telling within 1.5 times of the time the whole run took, in at least 9 of 10 of these tellings: 12 circuits, on one thread and on four, the median of three runs. The circuits are those of the 40 unseen decks of FC14 that run over five seconds, `layout_100k`, `sqrt`, `pchip`, `mem_plus`, `chip2`, `power_grid_ibm_tran` and `ram2k`,
+and, because seven are too few for 9 of 10, the five that take 0.5 to 5 s, asked for ten times their time: `logic_10k_mos1`, `jge`, `add20`, `mux8`, `ecl_chain_1k`. One that does not run to its end is named and taken out, not replaced. Nobody has looked at how any of them moves through its time.
+2. A circuit whose activity comes in bursts will miss: the misses are counted and named, with how the share ran.
+3. A run's time with the share written and without, in pairs on one core, `logic_1k` and `mesh_16`: under 0.5%, or it is not told apart from noise. The same bytes come out.
+4. A run of 10 ms takes no longer than today, and a run whose output is a file prints nothing more: a test.
+5. At most 70 code lines more in `src/` and `tools/`, tests aside.
+
+*Out, by its line (the lead, 25 December 2026: "a telling that is wrong by half in half the cases is worse to a user than none"). The code, 70 lines, its judge and its log stay on branch `forecast-progress`, 953d46d3; nothing of it is in `main`.*
+*The result: line 1 is missed.* Quiet cores, one turn of the nine shorter circuits (`research/forecast/logs/under-way-unseen.jsonl` on that branch); then it was stopped, for 9 misses of 17 tellings cannot become 22 of 24. `chip2`, `power_grid_ibm_tran` and `ram2k` were not run and are still unseen.
+| | Told first, over the time taken, one thread and four | Why |
+|---|---|---|
+| `sqrt`, `pchip`, `ecl_chain_1k` times ten | 0.87 and 0.95; 1.07 and 1.00; 0.99 and 1.02 | |
+| `add20` times ten | 1.89 and 1.00 | the first steps |
+| `logic_10k_mos1` times ten | 2.29 and 0.87 | its one edge is still under way |
+| `mem_plus` | 2.79 and 0.59 | the first steps; then a stretch of large ones |
+| `layout_100k` | 116 and 145: over an hour for 35 s | `uic`: it starts from nothing on tiny steps, a tenth of all it takes |
+| `jge` times ten | 7.5 and 7.7 | seven tenths of its steps lie in the first tenth of its time: the burst |
+| `mux8` times ten | 6.0, and not told | the same; it took 1.4 s, so it should have been told nothing |
+
+Within 1.5 times: 8 of 17 first tellings, 11 of 17 last ones; of the ten on runs over five seconds 5 and 7. On circuits known before, `logic_1k` and `caravel_clocking_use`, 0.98 to 1.01. Met: 70 code lines; the cost and the 10 ms run were not measured, for nothing is offered.
+*Waiting for a steady pace does not mend it:* on the curves of the circuits now seen, 13 of 18 in place of 12, for a run in the middle of an edge is steady too.
+*What might:* a transient knows its widest step, so the steps left at that width are a floor for the time left. The time taken lay between the floor and the pace in 17 of 18 of those tellings, and the lesser of the pace and twice the floor was within 1.5 times in 16. The "twice" was read off these circuits: it needs a line of its own and circuits nobody has seen.
+
 ## A session's memory between its runs (the plan's step 2)
 
 **KM1. The caller keeps the memory: `run.Memory` is an allocator given to `run.run`, settled between runs.**
@@ -5849,16 +5878,6 @@ worker, 0.943 of it on four, best `tran_post_2k` 0.86 and 0.82, none slower. `sr
 *Dropped:* reading the charges, forming their rates and taking the step's bound in one pass, stretch by
 stretch (some 115 lines): on top of (1) and (2) it gave nothing on one worker (0.975 with it, 0.977 without).
 *The line had failed:* a step's own rows take 0.74 to 0.80 of the old time where 0.55 was asked (`research/rest/README.md`).
-
-**TW11. A window's lane asks for as much memory wherever that memory lies.**
-Its planes start on cache lines inside an arena whose nodes started
-where the allocator put them, so the padding before a plane, and at some sizes
-the number of nodes, followed the address: 46 or 49 requests for one run of
-three lanes, by the place in the line. A run given `run.Memory` (KM1) could
-then make a new request in its second run, and the test that fails each request in turn
-saw two counts. The nodes start on a line now. `tests/window.zig` counts the
-requests of a ladder of 1 to 16 sections at four places. *Not done:* one block of
-known size a lane, which would save the requests as well.
 
 **TW12. A card runs a window's rounds, its steps solved all at once.**
 *24 December 2026.* `evaluate=cuda` gives a transient's window (TW1) to a card, `src/window/card/`: 12 steps

@@ -2,7 +2,7 @@
 
 Everything the project has researched, in one place: what the best simulator should do, what was tried, why each idea was taken or discarded, and what nobody has tested. Built on 2026-12-22 from 125 documents (about 470,000 words): the owner's teaching collection, ESpice's performance notes, research rounds 1 to 5, the measurements on real cores and cards, and the builders' decisions.
 
-**How to use it.** Find your question below and read that topic's "The answer". Before proposing an idea, run `python3 find.py <words>`, then `python3 find.py -v <id>` for its reasoning. An idea has one row and one full verdict; its other names are in the `also` column, and `-v` accepts them (`B5` opens `r2-B5`). If it was discarded, answer the recorded reason first. If its assumptions are out of date, say which.
+**How to use it.** Find your question below and read that topic's "The answer". Before proposing an idea, run `python3 find.py <words>`, then `python3 find.py -v <id>` for its reasoning. The same search reads every decision ([DECISIONS](../DECISIONS.md)) and every line of the [log](16-log.md) where they stand, and `-v NL23` opens the decision of that number. An idea has one row and one full verdict; its other names are in the `also` column, and `-v` accepts them (`B5` opens `r2-B5`). If it was discarded, answer the recorded reason first. If its assumptions are out of date, say which.
 
 ## By question
 
@@ -25,6 +25,7 @@ Everything the project has researched, in one place: what the best simulator sho
 | What did ESpice do faster? | [the race](verdicts/13b-espice-race.md) |
 | Why does a circuit stop, or come out wrong, and how do we keep it from happening? | [15 robustness](15-robustness.md) |
 | Papers and patents, and our rule for each | [14 references and patents](14-references-and-patents.md) |
+| What was decided, by which number, and why? | `python3 find.py <words>`, or [DECISIONS](../DECISIONS.md) |
 | Did we ever try that, and on which day; what is a lead with a number and nobody on it? | [16 log](16-log.md) |
 
 **Asked often, answered in one line**
