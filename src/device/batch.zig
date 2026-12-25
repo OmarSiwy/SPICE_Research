@@ -21,7 +21,8 @@
 //! - `pub fn setGmin(batch: Batch, words: []f64, siemens: f64) CardError!void`: its card under another `gmin`.
 //! - `pub fn sameCard(batch: Batch, words: []const f64) bool`: whether that card holds the batch's values.
 //! - `pub const ProductionCard = struct`: a batch of a production model being filled.
-//!     - `pub fn instance(card: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) CardError!void`
+//!     - `pub fn instance(card: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) (CardError || error{GroundedTerminal})!void`
+//!     - `pub fn tie(self: ProductionCard, terminals: []NodeId) void`
 //! - `pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32) Allocator.Error!ProductionCard`
 //! - `pub fn kindOf(batch: Batch) Kind`: the model of a circuit batch.
 //! - `pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool`: whether its gate charge is a sum along a path.
@@ -68,14 +69,25 @@ pub const ProductionCard = struct {
     /// Appends one instance: its terminal nodes in the model's unknown
     /// order and its instance values by name over VerA's defaults (`.{}`
     /// for the defaults). Never allocates.
+    /// `GroundedTerminal` for a node at a terminal the card holds at ground (`tie`).
     /// Asserts that the batch is not full and that `terminals` holds one node per terminal.
-    pub fn instance(self: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) CardError!void {
+    pub fn instance(self: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) (CardError || error{GroundedTerminal})!void {
         const index = models.productionOf(self.kind).?;
         const record = vera_map.layout(index);
         assert(terminals.len == record.terminal_count);
+        for (terminals, 0..) |node, terminal| if (node != circuit.ground and self.grounded >> @intCast(terminal) & 1 == 1) return error.GroundedTerminal;
         var fields: [std.math.maxInt(u8)]f64 = undefined;
         try vera_map.instance(index, fields[0..record.field_count], values);
         builder.instance(self.id, terminals, fields[0..record.field_count]);
+    }
+
+    /// Puts ground in the place of each of `terminals`, in the model's order, that the card holds there: a temperature
+    /// without self-heating. For a caller whose nodes are its own to choose.
+    pub fn tie(self: ProductionCard, terminals: []NodeId) void {
+        assert(terminals.len <= 64);
+        for (terminals, 0..) |*node, terminal| if (self.grounded >> @intCast(terminal) & 1 == 1) {
+            node.* = circuit.ground;
+        };
     }
 };
 
