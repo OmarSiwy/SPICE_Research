@@ -18,6 +18,8 @@ const names = @import("names.zig");
 const Cards = cards_module.Cards;
 const Code = @import("notes.zig").Code;
 const Evaluator = @import("expression.zig").Evaluator;
+const Formula = @import("formula.zig").Formula;
+const isFollowing = @import("formula.zig").isFollowing;
 const Model = cards_module.Model;
 const Notes = @import("notes.zig").Notes;
 const Place = @import("cursor.zig").Place;
@@ -28,8 +30,12 @@ const Error = Notes.Error;
 /// and whether a transient starts from initial conditions.
 pub const Surroundings = struct { temperature: f64, nominal: f64, scale: f64, starts: bool };
 
-/// In ohms, farads or henries; `quiet`: a resistor that makes no noise.
-pub const Value = struct { amount: f64, quiet: bool = false };
+/// In ohms, farads or henries, all counted. Where `amount` follows the circuit it is a row of the formula, and `factor`
+/// what is still to be multiplied with it. `quiet`: a resistor that makes no noise, `is_noisy`:
+/// one that is said to make some; `is_charge`: coulombs, not farads; `is_elsewhere`: it asks for a temperature that is not
+/// the circuit's; `is_tempered`: its coefficients count in `factor`;
+/// `loses_model`: those of its `.model` do not.
+pub const Value = struct { amount: f64, factor: f64 = 1, quiet: bool = false, is_noisy: bool = false, is_charge: bool = false, is_elsewhere: bool = false, is_tempered: bool = false, loses_model: bool = false };
 
 /// What a `.model` of a letter may say: what is read here, and what ngspice
 /// reads and this does not. A resistor's `kf` counts in a noise.
@@ -39,7 +45,7 @@ const models = [_]struct { u8, []const []const u8, []const []const u8 }{
     .{ 'l', &.{ "type", "level", "ind", "inductance", "tc1", "tc2", "tnom", "temp", "dtemp" }, &.{ "csect", "dia", "length", "nt", "mu" } },
 };
 
-const Key = enum { r, resistance, c, cap, capacitance, inductance, l, w, tc, tc1, tc2, tce, m, scale, temp, dtemp, ic, noisy, noise, bv_max, nt, ac };
+const Key = enum { r, resistance, q, c, cap, capacitance, inductance, l, w, tc, tc1, tc2, tce, m, scale, temp, dtemp, ic, noisy, noise, bv_max, nt, ac };
 
 /// What the card says beside a value.
 const Given = struct {
@@ -53,6 +59,7 @@ const Given = struct {
     warmer: ?f64 = null,
     own: ?f64 = null,
     quiet: bool = false,
+    is_noisy: bool = false,
 
     /// The value `model` gives an element of this size; null where it gives none.
     fn ofModel(given: Given, letter: u8, model: ?*const Model) ?f64 {
@@ -75,12 +82,13 @@ const Given = struct {
 };
 
 /// The value of the R, C or L (`letter`) at `place`: `value|model [key=value ...]` after its two nodes.
-pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, around: Surroundings) Error!Value {
+pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, around: Surroundings, formula: *Formula) Error!Value {
     var cursor = evaluator.outline.files.at(place);
     for (0..3) |_| _ = cursor.nodeName();
     var value: ?f64 = null;
     var model: ?*const Model = null;
     var given: Given = .{};
+    var is_charge = false;
     while (cursor.item()) |item| {
         if (item.key == 0) {
             const start = cursor.at;
@@ -97,14 +105,23 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
                 continue;
             }
             if (value != null) return refuse(evaluator, .form, item.place, "a second value", .{});
-            value = try evaluator.value(&cursor);
+            value = try evaluator.formulaOf(&cursor, formula, false);
             continue;
         }
         const spelled = names.spelled(&item.key);
         const key = std.meta.stringToEnum(Key, spelled) orelse return refuse(evaluator, .unsupported, item.place, "'{s}' of an {c} is not read", .{ spelled, std.ascii.toUpper(letter) });
-        const worth = try evaluator.value(&cursor);
+        const worth = switch (key) {
+            .r, .resistance, .q, .c, .cap, .capacitance, .inductance => try evaluator.formulaOf(&cursor, formula, false),
+            .l => if (letter == 'l') try evaluator.formulaOf(&cursor, formula, false) else try evaluator.value(&cursor),
+            else => try evaluator.value(&cursor), // else: a number beside the value
+        };
         switch (key) {
             .r, .resistance, .c, .cap, .capacitance, .inductance => value = worth,
+            .q => {
+                if (letter != 'c') return refuse(evaluator, .unsupported, item.place, "a charge is a capacitor's", .{});
+                value = worth;
+                is_charge = true;
+            },
             // A coil has no length: its `l` is its value.
             .l => if (letter == 'l') {
                 value = worth;
@@ -124,7 +141,10 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
             .dtemp => given.warmer = given.warmer orelse worth,
             // Without `uic` ngspice reads an `ic` and does nothing with it.
             .ic => if (around.starts) return refuse(evaluator, .unsupported, item.place, "an element's 'ic' under 'uic' is not built: give its nodes with .ic", .{}),
-            .noisy, .noise => given.quiet = worth == 0,
+            .noisy, .noise => {
+                given.quiet = worth == 0;
+                given.is_noisy = worth != 0;
+            },
             .bv_max, .nt => {},
             .temp => given.own = worth,
             .ac => return refuse(evaluator, .unsupported, item.place, "a value of its own for small signals is not built", .{}),
@@ -138,6 +158,14 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
     const above = (own orelse around.temperature + (given.warmer orelse worthOf(model, &.{"dtemp"}) orelse 0)) - nominal;
     const first = given.first orelse worthOf(model, &.{ "tc1", "tc1r" }) orelse 0;
     const second = given.second orelse worthOf(model, &.{ "tc2", "tc2r" }) orelse 0;
+    if (is_charge or isFollowing(at_nominal)) {
+        // ngspice's B source in its place stands at the circuit's temperature, whatever the element says, and has the
+        // coefficients of the element's own line (`inpcom.c`, `eval_tc`).
+        const warmth = around.temperature - around.nominal;
+        const change = ((given.second orelse 0) * warmth + (given.first orelse 0)) * warmth;
+        const factor = (change + 1) * given.scale;
+        return .{ .amount = at_nominal, .factor = if (letter == 'c') factor * given.parallel else factor / given.parallel, .is_noisy = given.is_noisy, .is_charge = is_charge, .is_elsewhere = own != null or (given.warmer orelse 0) != 0, .is_tempered = change != 0, .loses_model = (second * above + first) * above != 0 and given.first == null and given.second == null };
+    }
     const whole = at_nominal * ((second * above + first) * above + 1) * given.scale;
     return .{ .amount = if (letter == 'c') whole * given.parallel else whole / given.parallel, .quiet = given.quiet };
 }
