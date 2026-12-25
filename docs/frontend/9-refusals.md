@@ -19,7 +19,6 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 | 'x' of an R is not read; 'x' is no parameter of mos1 | a key this element does not have |
 | an .if of this file has no .endif in it | they must stand in one file |
 | diode has no 'jtun' here, which ngspice's model has | the build's model does less than ngspice's, and its answer would be another's; a parameter ngspice does not know either is only named in a warning |
-| bsim3 has no charges here | this build's BSIM3 is for `.op`, `.dc`, `.tf` and `.sens` |
 | what stands from here on this card is not read | more words than the card takes: HSPICE's `sweep`, a time after `.op` |
 | more nodes than this element has here | a missing model name, or a blank inside an expression without braces |
 

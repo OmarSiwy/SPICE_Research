@@ -30,7 +30,7 @@ vf                  =  6.887978e-01
 
 | Type | For | `level` |
 |---|---|---|
-| `nmos`, `pmos` | M | 1, 2, 3, 6, 9: the classic models; 4, 5: BSIM1, 2; 8, 49: BSIM3, for `.op`, `.dc`, `.tf` and `.sens` only; 14, 54: BSIM4; 55, 56: BSIM-SOI FD, DD; 72: BSIM-CMG, FinFETs; 1040: PSP 103 |
+| `nmos`, `pmos` | M | 1, 2, 3, 6, 9: the classic models; 4, 5: BSIM1, 2; 8, 49: BSIM3, versions 3.1 to 3.3; 14, 54: BSIM4; 55, 56: BSIM-SOI FD, DD; 72: BSIM-CMG, FinFETs; 1040: PSP 103 |
 | `vdmos` | M with three nodes | none: power transistors |
 | `npn`, `pnp` | Q | 1, 2: Gummel-Poon; 4, 9: VBIC; 8: HICUM/L2 3.2.0, where ngspice 47 has 2.4.0 |
 | `d` | D | 1, 3: the junction diode; 6: JUNCAP |
@@ -42,7 +42,7 @@ vf                  =  6.887978e-01
 
 A parameter that neither ngspice's model nor this one has is left out, with a warning that names it; one that only ngspice's has is refused. Read those warnings: they are often a typing mistake. The second spellings of ngspice are understood (`vt0` for `vto`, `va` for `vaf`, `cj0` for `cjo`). What a BSIM4 card says for noise alone (`tnoimod`, `lintnoi`, `idovvds`) is read only in a deck with a `.noise`.
 
-Values are in ngspice's units. A BSIM4 card's `version` settles only one thing: from which size on `nsd` and `ngate` are per cubic metre (1e23 at 4.8, 1.000001e24 before). The equations are those of 4.8.2 for every version.
+Values are in ngspice's units. A BSIM4 card's `version` settles only one thing: from which size on `nsd` and `ngate` are per cubic metre (1e23 at 4.8, 1.000001e24 before). The equations are those of 4.8.2 for every version. A BSIM3 card's `version` settles which release's equations run, 3.3.0, 3.2.4 to 3.2 or 3.1, as in ngspice; 3.0 is refused, and so are `nqsmod=1` and `acm` over 0.
 
 ## Which to use
 

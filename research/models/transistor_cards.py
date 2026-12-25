@@ -140,7 +140,13 @@ def both_ways(biases):
     return biases + [swapped for swapped in ((source, gate, drain, *rest) for drain, gate, source, *rest in biases if drain != source) if swapped not in biases]
 
 
-THIN_BIASES = both_ways(THIN_BIASES)
+def aside(drain, gate, source, bulk):
+    """The bias 1 to 2 mV off where two terminals that may change places or sides are at one voltage: capacitances jump there, and rounding decides the side."""
+    drain += 0.002 * (drain == source)
+    return drain, gate, source, bulk - 0.0015 * (bulk in (source, drain))
+
+
+THIN_BIASES = [aside(*bias) for bias in both_ways(THIN_BIASES)]
 FREE_BIASES = both_ways(MOS_BIASES + [(0.8, 5.2, 2.1, 0), (2.3, 1.3, 0, 0.35), (0.4, 3.3, 0, 0.35), (0, 3.3, 0.4, 0.35), (-0.3, 2.7, 0, 0), (0, 2.2, 0, -1.7)])
 
 
@@ -238,14 +244,19 @@ MODELS = {
 
 
 def written(path):
-    """The `.model` cards of a file: type, and the values that are numbers."""
+    """The `.model` cards of a file: type, and the values that are numbers; a line `* w = 1 um, l = 0.5 um` before a card is its one size."""
     suffix = {"t": 1e12, "g": 1e9, "meg": 1e6, "k": 1e3, "m": 1e-3, "u": 1e-6, "n": 1e-9, "p": 1e-12, "f": 1e-15}
     lines = re.sub(r"\n[ \t]*\+", " ", re.sub(r"(?m)^[ \t]*\*.*\n|[$;].*", "", open(path, errors="replace").read())).lower().split("\n")
     out = []
+    sizes = re.findall(r"(?m)^\* w = ([\d.]+) um, l = ([\d.]+) um\s*\n", open(path, errors="replace").read())
     for words in (line.replace("(", " ").replace(")", " ").split(None, 3) for line in lines if line.strip().startswith(".model")):
         if len(words) == 4:
             pairs = re.findall(r"(\w+)\s*=\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(meg|[tgkmunpf])?\w*(?=\s|$)", words[3])
             out.append((words[2], {name: float(value) * suffix.get(unit, 1) for name, value, unit in pairs}))
+    if len(sizes) == len(out):
+        for (_, values), (width, length) in zip(out, sizes):
+            for side, value in ("w", width), ("l", length):
+                values[side + "min"] = values[side + "max"] = float(value) * 1e-6
     return out
 
 
@@ -287,7 +298,7 @@ def card(kind, seed, number, always, never, given=(), started=None):
         if started is not None:
             started[number] = {name: base[name] for name in model if name in base}
         for side, (least, most) in sizes.items() if not SIZE else ():
-            element[side] = power(math.log10(1.001 * least), math.log10(min(0.999 * most, 20 * least)))(dice)
+            element[side] = least if least == most else power(math.log10(1.001 * least), math.log10(min(0.999 * most, 20 * least)))(dice)
         element |= SIZE
     for name in ("vto", "vth0"):
         if down and not bases and of.letter == "m" and name in model:
@@ -368,7 +379,7 @@ def by_charge(program, kind, folder, number, one_card):
     Of BSIM3 every terminal: one height in 1 fs and in 0.1 fs, whose difference leaves out what a resistance and the current at rest give."""
     out, of = {}, MODELS[kind]
     sign = -1 if one_card[0] == of.types[1] else 1  # at vds of 0 the ramp opens the channel forward, as the small signal takes it
-    ramps = ((1e-11, 1e-3), (1e-11, 3e-3)) if kind == "b3soidd" else ((1e-12, 1e-5), (1e-12, 3e-5)) if kind == "b3soifd" else ((1e-15, 1e-5), (1e-16, 1e-5))
+    ramps = ((1e-11, 1e-3), (1e-11, 3e-3)) if kind == "b3soidd" else ((1e-12, 1e-5), (1e-12, 3e-5)) if kind == "b3soifd" else ((1e-15, 1e-7), (1e-16, 1e-7))
     by_time = ramps[0][1] == ramps[1][1]
     whole = deck(kind, {number: one_card}, []).split("\n")
     for at in range(len(of.biases)):
@@ -441,13 +452,15 @@ def compare(programs, kind, cards):
             continue
         worst, corner = (0,), set()
         forward = [bias[0] >= bias[2] for bias in MODELS[kind].biases]
-        # `b3v1ld.c` has gmin twice at one end, and its four currents do not sum to nothing: 3e-15 A at 3 V.
-        for which, where, floor in ((0, "at rest", 2e-14 if kind == "bsim3v31" else 1e-16 if bare(cards[number][1]) else 2e-13), (1, "at 1 MHz", 1e-17))[:1 + purely(kind, cards[number][1])]:
+        for which, where, floor in ((0, "at rest", 1e-16 if bare(cards[number][1]) and kind != "vbic13_4t" else 2e-13), (1, "at 1 MHz", 1e-17))[:1 + purely(kind, cards[number][1])]:
             first, second = theirs[number][which], mine[number][which]
             if which and CHARGES:  # where the ramps agree, and the nearer of ngspice's two answers: its slopes are not all its charges', its transient jumps where the body does not converge
                 first = [min(value, charged[number][place], key=lambda answer: abs(answer - own)) if place in charged[number] else own for place, value, own in zip(places(kind, number), first, second)]
             width = len(first) // len(MODELS[kind].biases)  # of one transistor: what is left of larger ones is no more certain than they are
-            least = [max(floor, 1e-9 * max(map(abs, first[at - at % width:at - at % width + width]))) for at in range(len(first))]
+            # By ramps to 1e-7: over 1 uV they are off in proportion to their height, and under it ngspice's difference of two charges scatters.
+            # Nor than what its currents at rest miss of a sum of nothing: 3e-15 A in `b3v1ld.c`, which has gmin twice at one end, 1e-13 across VBIC's own 0.1 ohm.
+            miss = [0 if which else 2 * abs(sum(first[at - at % width:at - at % width + width])) for at in range(len(first))]
+            least = [max(floor, astray, (1e-7 if which and CHARGES else 1e-9) * max(map(abs, first[at - at % width:at - at % width + width]))) for at, astray in enumerate(miss)]
             # A reversed HFET gets the voltage of the wrong end in ngspice (`hfetload.c`: `vds>0?vgs:vgd` after `vds=-vds`).
             lagging = kind in ("hfet1", "hfet2") or which and {"taug", "taud"} & set(cards[number][1])
             rows = [(apart(a, b, floor), where, place, a, b) for place, a, b, floor in zip(places(kind, number), first, second, least) if (not lagging or forward[int(place.split("_")[1])]) and max(abs(a), abs(b)) < MOST]

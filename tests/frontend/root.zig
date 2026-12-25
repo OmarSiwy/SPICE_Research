@@ -20,6 +20,7 @@ const exec = @import("exec");
 const device = @import("device");
 const frontend = @import("frontend");
 const output = @import("output");
+const model_cards = @import("model_cards");
 const plan = @import("plan");
 const run = @import("run");
 const Circuit = core.circuit.Circuit;
@@ -506,6 +507,62 @@ test "what release 47 of ngspice does otherwise with a bipolar's area is said on
     try testing.expectEqual(1, notes.rows.items.len);
     try testing.expectEqual(2, notes.rows.items[0].line);
     try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "by its area twice") != null);
+}
+
+test "a memory cell of SkyWater's own transistors is written and read as in ngspice" {
+    // Oracle: ngspice 47 on the same deck with the same cards, `reltol` 1e-4 and steps of 10 ps at most, `wrdata` with ten digits: when the second
+    // write turns the cell, how far each read lifts the side at 0, and how far the bit lines sink. BSIM3 3.2, bins, `capmod` 3.
+    if (!@hasField(device.Kind, "bsim3")) return error.SkipZigTest;
+    const deck = "cell\n" ++ model_cards.sky130_memory ++
+        \\vdd vdd 0 1.8
+        \\mp1 q qb vdd vdd sky130_special_pfet_latch w=0.14u l=0.15u ad=0.05p as=0.05p pd=0.9u ps=0.9u
+        \\mp2 qb q vdd vdd sky130_special_pfet_latch w=0.14u l=0.15u ad=0.05p as=0.05p pd=0.9u ps=0.9u
+        \\mn1 q qb 0 0 sky130_special_nfet_latch w=0.21u l=0.15u ad=0.05p as=0.05p pd=0.9u ps=0.9u
+        \\mn2 qb q 0 0 sky130_special_nfet_latch w=0.21u l=0.15u ad=0.05p as=0.05p pd=0.9u ps=0.9u
+        \\ma1 bl wl q 0 sky130_special_nfet_pass w=0.14u l=0.15u ad=0.05p as=0.05p pd=0.9u ps=0.9u
+        \\ma2 br wl qb 0 sky130_special_nfet_pass w=0.14u l=0.15u ad=0.05p as=0.05p pd=0.9u ps=0.9u
+        \\cbl bl 0 20f
+        \\cbr br 0 20f
+        \\vwl wl 0 pwl(0 0 1n 0 1.05n 1.8 2n 1.8 2.05n 0 4n 0 4.05n 1.8 5n 1.8 5.05n 0 7n 0 7.05n 1.8 8n 1.8 8.05n 0 10n 0 10.05n 1.8 11n 1.8 11.05n 0)
+        \\vbl dl 0 pwl(0 0 2.2n 0 2.3n 1.8 12n 1.8)
+        \\vbr dr 0 pwl(0 1.8 6n 1.8 6.1n 0 8.2n 0 8.3n 1.8 12n 1.8)
+        \\rbl dl bl 20k
+        \\rbr dr br 20k
+        \\.options reltol=1e-4 abstol=1e-15 vntol=1e-8
+        \\.tran 1p 12n 0 10p
+        \\
+    ;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = (try answerWith(arena.allocator(), &notes, deck)).results[0];
+    const width = told.varnames.len;
+    var columns: [5]usize = undefined;
+    for (&columns, [_][]const u8{ "time", "v(q)", "v(qb)", "v(bl)", "v(br)" }) |*column, name| {
+        column.* = for (told.varnames, 0..) |candidate, at| {
+            if (std.mem.eql(u8, candidate, name)) break at;
+        } else return error.NoColumn;
+    }
+    var turned: f64 = 0;
+    var lifted: [2]f64 = @splat(0);
+    var sunk: [2]f64 = @splat(1.8);
+    for (1..told.data.len / width) |row| {
+        const before = told.data[(row - 1) * width ..][0..width];
+        const now = told.data[row * width ..][0..width];
+        const time = now[columns[0]];
+        if (time > 7e-9 and before[columns[1]] < 0.9 and now[columns[1]] >= 0.9)
+            turned = before[columns[0]] + (0.9 - before[columns[1]]) / (now[columns[1]] - before[columns[1]]) * (time - before[columns[0]]);
+        for (&lifted, &sunk, [_]f64{ 4e-9, 10e-9 }, 1..) |*lift, *sink, start, side| if (time > start and time < start + 1.05e-9) {
+            lift.* = @max(lift.*, now[columns[side]]);
+            sink.* = @min(sink.*, now[columns[side + 2]]);
+        };
+    }
+    try testing.expectApproxEqAbs(7.0881446585e-9, turned, 1e-13);
+    try testing.expectApproxEqAbs(0.2516159331, lifted[0], 1e-6);
+    try testing.expectApproxEqAbs(0.2516159645, lifted[1], 1e-6);
+    try testing.expectApproxEqAbs(0.9780452298, sunk[0], 1e-5);
+    try testing.expectApproxEqAbs(0.9780453486, sunk[1], 1e-5);
 }
 
 test "a transistor's dtemp warms it, and the reader says once that ngspice leaves a BSIM4 cold" {

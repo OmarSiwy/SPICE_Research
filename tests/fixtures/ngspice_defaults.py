@@ -77,6 +77,15 @@ CARDS = {
     "jfet2_hot": ("jfet2", "j", ("njf", "pjf"), "level=2 vto=-1.8 beta=1e-3 n=1.3 p=2.5 q=1.8 lambda=0.02 delta=0.5 lfgam=0.05 lfg1=0.01 lfg2=0.02 hfeta=0.03 hfe1=0.01 hfe2=0.02 taug=1e-7 taud=2e-7 cgs=1e-12 cgd=5e-13 cds=2e-13 vst=0.05 rd=5 rs=5", "area=2 temp=85", JFET, ""),
     # A card that asks for the check: A2 over 1 is 1 then, and A1 0 with it.
     "bsim3_checked": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.3.0 paramchk=1 a1=0.02 a2=1.118 tox=1e-8", "w=1e-5 l=1e-6", SHORT, ""),
+    # BSIM3's charges by each of its four models, by each version ngspice keeps code of its own for, with bins, overlaps and junctions.
+    "bsim3_sheet": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.2.4 capmod=0 xpart=1 tox=9e-9 cgso=2e-10 cgdo=3e-10 cgbo=1e-10 cj=1e-3 cjsw=3e-10 pb=0.8", "w=1e-5 l=1e-6 ad=1e-11 as=2e-11 pd=2.2e-5 ps=2.4e-5", SHORT, ""),
+    "bsim3_bins": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.2.2 capmod=2 xpart=0.5 binunit=2 tox=5.8e-9 nch=2.4e17 k1=0.33 k2=0.04 lk1=9e-8 wk1=3e-8 pk1=-2.4e-14 lk2=-3.2e-8 la0=6.4e-7 a0=-1 lags=1.1e-6 ags=-4 lkt1=-1.7e-8 tnom=45 cgsl=1e-10 cgdl=2e-10 tcj=1e-3 tpb=1e-3", "w=5e-6 l=2.5e-7 ad=3e-12 as=3e-12 pd=1.1e-5 ps=3e-6", SHORT, ""),
+    "bsim3_first": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.1 tox=7e-9 capmod=1 dlc=2e-8 clc=3e-7 js=1e-3", "w=1e-5 l=5e-7 ad=1e-11 as=1e-11 pd=2.2e-5 ps=2.2e-5", SHORT, ""),
+    "bsim3_layer": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.3.0 capmod=3 xpart=0 tox=4e-9 nch=4e17 ngate=1e20", "w=1e-5 l=5e-7 ad=1e-11 as=1e-11 pd=2.2e-5 ps=2.2e-5", SHORT, ""),
+    # The charge layer's thickness is an exponential here that its smoothing holds: the slope is that times 1 - 1.
+    "bsim3_strong_gate": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.3.0 capmod=3 tox=2e-9 nch=2e16", "w=5e-6 l=5e-6", [(0.1, 5.0, -1.5), (0.1, 6.0, -1.5), (1.0, 6.0, -1.5)], ""),
+    # SkyWater's latch transistor, of its memory cell.
+    "sky130_latch": ("bsim3", "m", ("nmos", "pmos"), "sky130_memory_tt.sp", "w=2.1e-7 l=1.5e-7 ad=5e-14 as=5e-14 pd=9e-7 ps=9e-7", reversed_at(1.8), ""),
     "b3soifd_checked": ("b3soifd", "m", ("nmos", "pmos"), "level=55 paramchk=1 a1=0.02 a2=1.118", "w=1e-5 l=1e-6", [(first, second) for first, second, _ in SHORT[::2]], ""),
     # What ngspice sets by the polarity, on cards that say nothing.
     "vdmos_bare": ("vdmos", "mv", ("vdmos nchan", "vdmos pchan"), "", "", [(d, g) for d in (0.2, 2.0, 8.0) for g in (2.0, 4.0, 7.0)], ""),
@@ -192,10 +201,11 @@ def main():
             model = f".model dut {type_} {text}" if not on_bench else re.sub(r"^\.model\s+\S+", ".model dut", bsim4(polarity), flags=re.I).rstrip(")") + f" {text})"
             said = [pair.split("=") for pair in f"{text} {line}".split()]
             parameters = [(POLARITY.get(kind, "type"), float(polarity))] * (not on_bench and kind not in ("diode", "mesa")) + [(key, float(value)) for key, value in said if key not in NOT_OURS or kind == "diode"]
+            parameters += [("version", float(value[:3]) + int(value[4:5] or 0) / 100) for key, value in said if key == "version" and kind == "bsim3"]  # 3.2.4 is 3.24, as the reader has it
             parameters = [(key, value * 1e-10 if key == "xom" else value) for key, value in parameters]  # a card's oxide is in angstrom, which the reader turns
             out += ["        .{", f'            .name = "{name}_{type_.replace(" ", "_")}",', f'            .model = "{kind}",', f"            .on_bench = {str(on_bench).lower()},", f"            .polarity = {polarity},",
                     "            .parameters = .{", *[f'                .{{ .name = "{key}", .value = {value!r} }},' for key, value in parameters], "            },", "            .points = .{"]
-            for bias, rest, by_second, by_first in run(sys.argv[2 if judge == "head" else 1], letter, model, line, biases, polarity, kind not in ("mos6", "bsim3")):  # ngspice's level 6 has no AC, our BSIM3 no charges
+            for bias, rest, by_second, by_first in run(sys.argv[2 if judge == "head" else 1], letter, model, line, biases, polarity, kind != "mos6"):  # ngspice's level 6 has no AC
                 volts = [polarity * bias[0], polarity * bias[1], 0.0, polarity * bias[2] if len(bias) > 2 else 0.0][: len(rest)]
                 out.append(f"                .{{ .volts = .{{ {short(volts)} }}, .rest = .{{ {short(rest)} }}, .by_second = .{{ {short(by_second)} }}, .by_first = .{{ {short(by_first)} }} }},")
             out += ["            },", "        },"]
