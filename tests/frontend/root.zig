@@ -224,7 +224,7 @@ fn buildAll(gpa: Allocator, deck: *frontend.Deck, pool: *exec.Pool, notes: *fron
         var job = try deck.build(gpa, pool, notes, &machine, pass);
         job.deinit();
     }
-    _ = try deck.measures(arena.allocator(), notes);
+    _ = try deck.measures(arena.allocator(), notes, .{});
 }
 
 // ---- tests ----
@@ -1266,7 +1266,7 @@ test "measurements are read as ngspice reads them" {
     var memory: run.Memory = .init(gpa, testing.io);
     defer memory.deinit();
     const told = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Unpinned{});
-    const cards = try deck.measures(arena.allocator(), &notes);
+    const cards = try deck.measures(arena.allocator(), &notes, .{});
     const values = try arena.allocator().alloc(f64, cards.len);
     output.measureValues(cards, .tran, told.results[0], values);
     for ([_]f64{ 1.5, 1.25, 0.5, 0.75, -0.25, 0.5, 16, 1.75, 0.6, 1.25 }, values, cards) |wanted, value, card| {
@@ -1770,7 +1770,7 @@ test "a measurement names a value inside a transistor, saved or not" {
     var memory: run.Memory = .init(gpa, testing.io);
     defer memory.deinit();
     const told = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Unpinned{});
-    const cards = try deck.measures(arena.allocator(), &notes);
+    const cards = try deck.measures(arena.allocator(), &notes, .{});
     var values: [3]f64 = undefined;
     output.measureValues(cards, .dc, told.results[0], &values);
     for ([_]f64{ 1.605353138998e-3, 5.798192100121e-3 / 1.605353138998e-3, 5.798192100121e-3 }, values) |wanted, value| try testing.expectApproxEqRel(wanted, value, 2e-6);

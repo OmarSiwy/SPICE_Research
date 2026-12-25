@@ -76,6 +76,8 @@ A path is found from the folder of the file that names it, not from where you st
 .endif
 ```
 
-The condition is any expression of parameters defined above it. The branches not taken are not read at all, so what they name need not exist. Inside a subcircuit a condition may not use that subcircuit's own parameters: they differ from call to call.
+The condition is any expression of parameters defined above it. The branches not taken are not read at all, so what they name need not exist. Inside a subcircuit a condition may not use that subcircuit's own parameters: they differ from call to call. Nor may it use `temper`, as in ngspice.
+
+Corners in one go: with `.step param corner list 1 2 3` each run takes its own branch, and so does each point of a `.dc` over a parameter and each run of an `.mc` that draws one. Analysis and option cards (`.tran`, `.option`, `.ic`, `.meas`, ...) are the whole deck's: in a branch that a step turns they are refused.
 
 Next: [analyses](7-analyses.md).

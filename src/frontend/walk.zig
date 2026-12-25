@@ -8,6 +8,7 @@
 //!
 //! Contents:
 //! - `pub fn walk(outline: *Outline, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, main: u32) Notes.Error!void`
+//! - `pub fn walkWithin(outline: *Outline, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, main: u32, pass: Pass) Notes.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -17,10 +18,13 @@ const cursors = @import("cursor.zig");
 const expression = @import("expression.zig");
 const names = @import("names.zig");
 const outlines = @import("outline.zig");
+const passes = @import("passes.zig");
+const Dice = @import("dice.zig").Dice;
 const Notes = @import("notes.zig").Notes;
 const Cursor = cursors.Cursor;
 const Place = cursors.Place;
 const Key = names.Key;
+const Pass = passes.Pass;
 const Outline = outlines.Outline;
 const Error = Notes.Error;
 
@@ -82,6 +86,8 @@ const Walker = struct {
     depth: u32 = 0,
     choices: std.ArrayList(Choice) = .empty,
     in_control: bool = false,
+    /// What a condition is asked with: the pass's values in place of the deck's, and its random numbers.
+    pass: Pass = .{},
 
     /// Walks the cards of file `row` that open at `from` or later: its library
     /// section `section`, or, for zero, all that stands in no section.
@@ -323,7 +329,11 @@ const Walker = struct {
         if (what == .when) {
             // Inside a branch left out nothing is asked, and no branch is ever chosen.
             const enclosing = walker.isReading();
-            const holds = enclosing and try walker.condition(cursor);
+            const holds = enclosing and (walker.condition(cursor) catch |err| {
+                // Its `.else` and `.endif` are not to be told that none is open.
+                if (err == error.Refused) try choices.append(walker.arena, .{ .reading = false, .chosen = true });
+                return err;
+            });
             return choices.append(walker.arena, .{ .reading = holds, .chosen = holds or !enclosing });
         }
         if (choices.items.len == 0) return walker.refuse(.structure, card, "no .if is open here", .{});
@@ -358,8 +368,14 @@ const Walker = struct {
             frame.up = up;
             up = frame;
         }
-        var evaluator: expression.Evaluator = .{ .outline = walker.outline, .notes = walker.notes, .arena = walker.arena, .frame = up.? };
-        return try evaluator.value(cursor) != 0;
+        passes.give(&chain[0], walker.outline, walker.pass.overrides);
+        var dice: Dice = .{ .draw = walker.pass.draw orelse .{ .run = 0 } };
+        // A `.temp` may stand in the very branch that is asked for: no temperature is one yet.
+        var evaluator: expression.Evaluator = .{ .outline = walker.outline, .notes = walker.notes, .arena = walker.arena, .frame = up.?, .temperature = std.math.nan(f64), .dice = if (walker.pass.draw != null) &dice else null };
+        const holds = try evaluator.value(cursor) != 0;
+        try walker.outline.turns.append(walker.arena, holds);
+        walker.outline.drawn += dice.count;
+        return holds;
     }
 
     fn refuse(walker: *Walker, code: @import("notes.zig").Code, place: Place, comptime format: []const u8, arguments: anytype) Error {
@@ -370,12 +386,17 @@ const Walker = struct {
 /// Fills `outline` from file `main` of its files, whose first line is the
 /// title. Errors: `Refused`, once the whole deck was read, `OutOfMemory`.
 pub fn walk(outline: *Outline, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, main: u32) Error!void {
+    return walkWithin(outline, arena, io, pool, notes, main, .{});
+}
+
+/// `walk`, each `.if` asked with what `pass` has in place of the deck's values.
+pub fn walkWithin(outline: *Outline, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, main: u32, pass: Pass) Error!void {
     assert(outline.scopes.items.len == 0);
     const file = outline.files.rows.items[main];
     const title_end: u32 = @intCast(std.mem.findScalar(u8, file.text[0 .. file.bytes + 1], '\n').?);
     outline.title = std.mem.trim(u8, file.text[0..title_end], " \t\r");
     try outline.scopes.append(arena, .{ .up = outlines.none, .place = .{ .at = 0, .file = main } });
-    var walker: Walker = .{ .outline = outline, .arena = arena, .io = io, .pool = pool, .notes = notes };
+    var walker: Walker = .{ .outline = outline, .arena = arena, .io = io, .pool = pool, .notes = notes, .pass = pass };
     try walker.file(main, 0, title_end);
     if (walker.scope != 0) try notes.fault(&outline.files, .structure, outline.scopes.items[walker.scope].place, "this subcircuit has no .ends", .{});
     try notes.settled();

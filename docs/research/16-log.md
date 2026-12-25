@@ -280,6 +280,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: under `.step`, `.meas`, `.four`, `.fft` and `.if` kept the first step's values | one place gives a pass its values now; 27 kinds of card held to the bit against a deck a value. Found by two who had not written the reader, and by looking for what else had the same root | NL30, `Deck.under` |
+| fault: an element moved by `.dc` or `.step` forgot its `m=` and `tc1=` | 0.5 V for 0.333; the moved value stands in the card's place | NL30, `passive.zig` |
 | fault: `format=touchstone` and `citi` were offered and no deck got either | the writer wants `S(1,1)`, the table has ngspice's `s_1_1`; and the file would have said 50 ohms for every port. Both are handed over now, the whole matrix whatever `.save` names; the numbers of ngspice 47's `wrs2p` to its seven digits | `Network` in `src/frontend/ports.zig`, `tests/frontend/radio.zig` |
 | in: `circuit-spice` reads a deck of 2 MB and more on four workers | it had read each on one, whatever the machine has; one resistor 3.4 ms on one worker and 4.8 on four, a mesh of 9 MB 95 and 72, SkyWater's kit by `.lib` 16.7 and 14.6 and not counted (machine shared) | `large_deck` in `tools/spice.zig` |
 | fault: a Monte Carlo typed without `threads=` ran one run after another on the threads picked for one | all cores by itself now, and it says how many at a time; every test and clock had named the threads | NL27, `research/frontend/command.py` |
