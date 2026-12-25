@@ -146,7 +146,7 @@ sky_10k	0.214	10444	1.8 V	106 points	to 3.6e-10 s
 drawn_1k	0.685	1046	1.8 V	423 points	to 2e-09 s
 drawn_10k	0.213	10444	1.8 V	106 points	to 3.6e-10 s
 drawn_10k_2ns	0.584	10444	1.8 V	423 points	to 2e-09 s
-layout_100k.tran	0.934	162890	1.2 V	79 points	to 3e-10 s
+layout_100k.tran	0.934 coming up from zero, 0.002 after 50 ps	162890	1.2 V	79 points	to 3e-10 s
 chip2.tran	0.714	18816	5 V	3367 points	to 5e-06 s
 pc_frame.tran	0.198	14265	5 V	172 points	to 1e-07 s
 smult20.tran	0.831	11559	3 V	1638 points	to 4e-07 s
