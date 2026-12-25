@@ -465,18 +465,19 @@ module gummel_poon(c, b, e, s);
         //   H(s) = 1/(1 + s*td + s^2*td^2/3)   on   cbe/qb,
         // realised by the VBIC xf1/xf2 two-node network so ddt() carries the
         // history.
-        //   node xf1: V(xf2) - u + d(td*V(xf1))/dt = 0
-        //   node xf2: V(xf2) - V(xf1) + d(td/3*V(xf2))/dt = 0  ->  V(xf2) = H*u
+        //   x2 - u + d(td*x1)/dt = 0,  x2 - x1 + d(td/3*x2)/dt = 0  ->  x2 = H*u
+        // The nodes hold x1 - u and x2 - u: a transient from given voltages, whose
+        // inner nodes start at zero, then has the filter at rest, as cexbc is there.
         // At td = 0, transport is algebraic.
         td = ptf * 0.017453292519943295 * tf;   // deg -> rad, bjttemp.c
         if (td == 0.0) begin
             icc = cbe / qb - cbc / qb;
         end else begin
-            I(xf1, s) <+ V(xf2, s) - cbe / qb;
-            (* vera_lte = 0 *) I(xf1, s) <+ ddt(td * V(xf1, s));
+            I(xf1, s) <+ V(xf2, s);
+            (* vera_lte = 0 *) I(xf1, s) <+ ddt(td * (V(xf1, s) + cbe / qb));
             I(xf2, s) <+ V(xf2, xf1);
-            (* vera_lte = 0 *) I(xf2, s) <+ ddt(td * V(xf2, s) / 3.0);
-            icc = V(xf2, s) - cbc / qb;
+            (* vera_lte = 0 *) I(xf2, s) <+ ddt(td * (V(xf2, s) + cbe / qb) / 3.0);
+            icc = V(xf2, s) + cbe / qb - cbc / qb;
         end
 
         // ---- transport current, split per branch so node KCL matches
