@@ -2050,6 +2050,7 @@ rest nothing, each by the model and by the kernel that takes the card; SkyWater'
 
 No card of either kit, the netlists or the decks meets one of the first nine, and no deck has a transistor of the tenth, so nothing published moves.
 *What random cards still show and is ngspice's:* `ku0` with `sa`, and `ku0we` with `wpemod`, up to 0.5%, since ngspice 47 multiplies by `mulu0` what it had before both (its head agrees to 3e-16); with `rbodymod=2` a body current of 3e-13 A, one rounding of a volt across the 1,000 S it puts for `rbpb`, in 47 and the head alike.
+*And ours, left:* an end that `rgeomod` gives no length is 1,000 S here and no node in ngspice, 2e-7 of the current; one random card made 3% of it with a `keta` of 2e7.
 *Not a fault of theirs:* the sign of `vddeot` looked as if it turned with every p transistor of one card; one, two, three and four of them draw the same to twelve digits (a local of that name).
 
 ## The model library (production models precompiled)
