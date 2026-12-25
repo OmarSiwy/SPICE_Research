@@ -28,6 +28,7 @@ python3 -I research/frontend/kits.py <folder>/bin/circuit-spice <ngspice 47> ~/.
 python3 -I research/frontend/kits.py <folder>/bin/circuit-spice <ngspice 47> ~/.volare/gf180mcuD kept=<folder outside the checkout>/gf180mcuD known=research/frontend/kits-gf180mcuD.tsv
 ```
 
+`beyond.py` takes the arguments of `kits.py`, with `known=research/frontend/beyond-sky130A.tsv` and `beyond-gf180mcuD.tsv`.
 `kits.py` takes three minutes the first time, for ngspice's sake, and 16 seconds and 1 second after it: `kept` holds ngspice's answers.
 With `known=` it ends with 1 only where a verdict is worse than the recorded one: a pass that is none any more, or anything that is now wrong. What got better is printed.
 Through `busy.sh`; the corpus takes 13 seconds. Its last line is the count of each verdict.
