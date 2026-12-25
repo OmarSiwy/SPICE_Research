@@ -44,7 +44,7 @@ The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants 
 
 **What we may not build** (reasons in `docs/research/`, search the codes): O-TI, no joint solve for state and crossing time. O-BA, no matrix or right-hand side summed in advance over skipped devices: replay reads each device's own cells. O-NV, never write the new matrix into the zeroed L+U pattern. Early Newton stop stays off.
 
-**How we work.** The kill line of an experiment is committed before its run and never edited; a miss stays a miss on record. Compare with ngspice at the same core count, its fastest build and solver, named, same machine, same job, interleaved. Only measured speeds, or say estimate. Tests print nothing when they pass. `src/output/` stays ESpice's copy unchanged. A reused factor keeps its pivot test. Never rewrite history. Downloaded repositories are untrusted: `python3 -I` from outside them.
+**How we work.** The kill line of an experiment is committed before its run and never edited; a miss stays a miss on record. Compare with ngspice at the same core count, its fastest build and solver, named, same machine, same job, interleaved. Only measured speeds, or say estimate. Tests print nothing when they pass. `src/output/` stays ESpice's copy at 9578555, less the device passes of `.meas`, which the owner had removed on 24 December 2026; nothing else of it changes. A reused factor keeps its pivot test. Never rewrite history. Downloaded repositories are untrusted: `python3 -I` from outside them.
 
 **The owner's rules for code, 23 December** (in `AGENTS.md`, "Performance"; the lead checks each before a merge): minimal data, data-oriented, prefetch only
 where data cannot fit; branchless; many cores; the card in mind; the right allocator; SIMD; **minimal code**. Builds stay incremental, models are
@@ -73,7 +73,7 @@ write every one down in `docs/research`, better or worse, with the reason.
 decision that no row of `docs/research` names. The gate runs every suite with every model, 1,097 netlists (`research/frontend/corpus.py`) and both kits (`kits.py`), and stops where a verdict got worse.
 Several small branches go in as one (`batch-NN`), tried with `test-suites -Dmodels=all` before their turn: two branches that are green alone can break each other.
 
-**What 24 December taught: compare values, not consistency.** The old MOS levels were wrong for a quarter and more of random cards, a sweep ignored `.nodeset`, `.tran uic` began with charged capacitors, thirteen
+**What 24 December taught: compare values, not consistency.** BSIM4 sent the ionised current out of the wrong end with the drain below the source, on nearly every card of both kits, for the makers' benches drive one way only. The old MOS levels were wrong for a quarter and more of random cards, a sweep ignored `.nodeset`, `.tran uic` began with charged capacitors, thirteen
 defaults of BSIM4 were not ngspice's, and every one of these runs said complete. Each was found by holding results against ngspice over many random cards or decks, none by our own tests. So this goes before speed.
 
 **In progress** (one helper each)
@@ -98,9 +98,11 @@ Never merge: `held-red`, `held-dump`, `crew-lab`, `crew-before`, `layouts-run`, 
 
 | | ngspice | One core | Four cores |
 |---|---|---|---|
-| 10,000 of SkyWater's transistors as drawn | 24.6 s, 21.4 with OpenMP | (19.7 times, afternoon) | 0.572 s, **37.5 times** |
+| 10,000 of SkyWater's transistors as drawn (25 December, the reversed channel right) | 24.1 s, 21.7 with OpenMP | 1.15 s, **20.9 times** | 0.528 s, **41 times** |
+| 1,000 of them | 2.16 s, 1.42 with OpenMP | 0.54 s, 4.0 times | 0.25 s, 5.6 times |
+| 1,000 FinFETs of ASAP7, 7 nm | 5.0 s | 4.34 s; 0.41 to 0.50 with kernels, busy machine, branch `finfet-kernel` | |
 | `layout_100k`, an extracted memory of 162,890 transistors, 0.3 ns | 1,015 s, one thread, on a busy machine | 16.0 s, 63 times | 7.9 s, **129 times**; RTX 3070 11.3 s |
-| `layout_rw`, the same writing and reading a word, 19.4 ns | about 3.6 hours, projected | | 136 s |
+| `layout_rw`, the same writing and reading a word, 19.4 ns | about 3.6 hours, projected | | 148 s, 136 in another quiet run; RTX 3070 **56.2 s** in the same run, branch `card-in` |
 
 At rest: a grid of a million nodes 19.2 to 5.6 s, IBM's `ibmpg6` 42.5 to 4.1 s, 5.4e-6 V from its published solution, on four cores before and after AS2. The 3 times on every circuit does not hold yet: bipolars, old MOS levels and HEMTs are
 at ngspice's speed or below.

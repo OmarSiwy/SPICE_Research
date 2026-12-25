@@ -15,7 +15,7 @@
 
 const std = @import("std");
 const device = @import("device");
-const evaluate = @import("evaluate/root.zig");
+const evaluate = @import("evaluate.zig");
 const contract = device.contract;
 
 /// The kernel that runs device `D`'s `accept`. Inputs: as

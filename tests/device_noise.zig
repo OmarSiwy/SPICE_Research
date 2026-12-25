@@ -252,8 +252,8 @@ test "the noise of the models once silent, and of two that read a slope, is ngsp
             failures += 1;
         };
     };
-    if (compared == 0) return error.SkipZigTest;
     try testing.expectEqual(0, failures);
+    if (compared < benches.len) return error.SkipZigTest;
 }
 
 test "a flicker source integrates alike at 1 point a decade and at 50, where its transfer is flat" {
