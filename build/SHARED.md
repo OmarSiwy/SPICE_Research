@@ -60,3 +60,32 @@ change of a model, of Newton, of the time loop or of an analysis, run it yoursel
 `busy.sh python3 -m ziglang build programs -Dmodels=all`, then `busy.sh python3 -I research/frontend/corpus.py zig-out/bin/circuit-spice
 /home/omare/Documents/Projects/Ongoing/spice-work/conformance/tests/netlist known=research/frontend/verdicts.tsv`.
 Whoever mends a deck writes the record again in the same branch (`out=research/frontend/verdicts.tsv`), else a later fall back passes unseen.
+
+## Two rules from 24 December
+
+- A script that edits files writes inside your own worktree and nowhere else: check every path against its root before writing. The compiler's messages also name copies under `.zig-cache/o/`, which all of us build from.
+- A command that needs an approval on the owner's screen hangs until they answer, for hours. Leave that step, note it in your report, go on. Do not send it again in other words.
+- Messages reach you only when you end a turn. So end one at every milestone (a branch offered, a line judged, a run of an hour started) with two sentences on where you stand; the next message, or your own note "go on", starts the next. Nobody can stop you from building on a branch that has turned out wrong while you are in a turn of three hours (24 December, sky130).
+- The graphics card has one user at a time: `card` first (24 December: layout_100k for the H100), others by its word. busy.sh hides the card from every command; who has it writes CUDA_VISIBLE_DEVICES=0 before the command. The gate sees it.
+
+## Addresses since the restart of 24 December, 13:00
+
+SendMessage reaches a helper by its id: `card` acard-ee2d572b2fd91fcb, `solver` asolver-38f7e263d5741693, `analyses` aanalyses-2d80f235fca9564a,
+`rivals` arivals-1abb6dbb16d2975e, `steps` asteps-b05041c95b5a5cea, `espice` aespice-21340b8f388b9e82; the lead as before (main or team-lead).
+
+## The record (the owner's word, 23 and 24 December: every trial, better or worse, so that it can be found later)
+
+- A trial ends with its line in `docs/research/16-log.md` (date, what, number, where), in the same commit, taken or not. An idea that could come up again
+  has its row in `ideas.tsv`, `paths.tsv` and a verdict as well, as before.
+- A branch that is given up is offered once more, with its records alone, so that they reach `main`. Numbers that stand only in a message are lost.
+
+## Room on the disk (24 December: 37 GB of programs in `bin/`, most of them of branches already in `main`)
+
+- When your branch is in `main`, delete the programs you built for it in `work/bin/` and the `zig-out` of worktrees you no longer use; what a verdict still needs is
+  named by commit and can be built again. Only your own. `main`'s (`bin/main`, `bin/main-probe`) stay.
+
+## Five at once (24 December, in force)
+
+`busy.sh` lets at most five jobs run beside the merge; the sixth waits for a free slot, without a word. Ten cold builds had taken 54 GB and swapped 30. So start
+anything that builds in the background, never under a 10-minute limit; do not start two builds of your own at once; and use `-Dtest-filter` or a single
+`test-<module>` while you edit. Nothing goes round `busy.sh`.

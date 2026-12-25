@@ -3,6 +3,12 @@
 # collector of its own, and a cache with holes fails a build that hits them, so all of it goes: a cold build is 90 s.
 # Run by merge.sh after a push. New busy.sh jobs wait at the lock; running builds are waited for, 20 minutes at most.
 set -u
+# Copies of our programs that an interrupted timing left in memory (/dev/shm): pair.<pid> of a dead process, and ab.py's folders of
+# <turn>-<program>, older than three hours and with no process in them. 15 GB of them had pushed the machine into swap on 24 December.
+for f in /dev/shm/pair.*; do [ ! -e "$f" ] || [ -d "/proc/$(echo "${f##*/}" | cut -d. -f2)" ] || rm -f "$f"; done
+for t in /dev/shm/tmp*/; do
+  [ -e "${t}0-0" ] && [ -e "${t}0-1" ] && [ -n "$(find "$t" -maxdepth 0 -mmin +180)" ] && ! ls -l /proc/[0-9]*/exe /proc/[0-9]*/cwd 2>/dev/null | grep -qF "${t%/}/" && rm -rf "$t"
+done
 d=$(cd "$(dirname "$0")" && pwd); cache=/home/omare/Documents/Projects/Ongoing/SPICE_Research/.zig-cache; budget=${1:-80}
 size=$(du -s --block-size=1G "$cache" 2>/dev/null | cut -f1); free=$(df --block-size=1G --output=avail "$cache" | tail -1 | tr -d ' ')
 [ "$size" -gt "$budget" ] || { echo "cache ${size} GB of $budget, $free GB free"; exit 0; }
