@@ -13,6 +13,7 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 |---|---|
 | no .model is called this | a typing mistake, or the `.lib` that defines it is missing |
 | the circuit has no node but ground | the only element stands on the first line, which is the title |
+| the .ic has v(vdd) at 1.2 V, and a source holds it at 1.8 V | the card is older than the supply; leave the node out, or correct it |
 | no coils are coupled so | a `K` above 1, or several that contradict each other |
 | no .subckt is called this | the same; or the call lists a parameter without its `=` |
 | this call names 4 nodes and its subcircuit 5 | a node forgotten on the `X` card |
@@ -26,7 +27,7 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 
 If the first element is missing, it stood on the first line, which is the title.
 
-`NOT COMPLETE` is not a refusal: the deck was read and the analysis gave up. Mostly no operating point was found. Look for a node that only capacitors or current sources hold, two voltage sources in parallel, a voltage source straight across a coil (give the coil its resistance), or a feedback loop that needs a `.nodeset`.
+`NOT COMPLETE` is not a refusal: the deck was read and the analysis gave up. Mostly no operating point was found. Look for a node that only capacitors or current sources hold, two voltage sources in parallel, a voltage source straight across a coil or two coils side by side (a warning names them; give a coil its resistance), or a feedback loop that needs a `.nodeset`.
 Where the engine would not run the analysis at all, the last line says why: `refused: its matrix is singular whatever its values` is, for one, two voltage sources across one node, whose currents nothing decides.
 
 ## Not built

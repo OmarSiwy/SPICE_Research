@@ -58,6 +58,7 @@ const passes_module = @import("passes.zig");
 const periodic = @import("periodic.zig");
 const place = @import("place.zig");
 const session = @import("session.zig");
+const starts = @import("starts.zig");
 const walk = @import("walk.zig").walk;
 const Files = @import("files.zig").Files;
 const Template = @import("template.zig").Template;
@@ -206,8 +207,8 @@ pub const Deck = struct {
                     defer passing.deinit();
                     if (pass.step == 0) try saySilent(deck, notes, &job, try run.omittedNoise(passing.allocator(), job.session));
                     const report = try run.run(gpa, passing.allocator(), io, pool, &ledger, job.session);
-                    try sayHeld(deck, notes, &job, &report);
                     try answers.add(&job, &report);
+                    try sayLoop(deck, notes, &job, &report);
                     if (report.adrift.len != 0) try sayAdrift(deck, notes, &job, report.adrift);
                 }
                 if (part != .resting) break;
@@ -372,14 +373,17 @@ fn saySilent(deck: *const Deck, notes: *Notes, job: *const Job, silent: []const 
     }
 }
 
-/// Refuses the deck where a transient could not hold a node that an `.ic` names.
-fn sayHeld(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void {
-    for (report.refusals) |refusal| if (refusal) |why| if (why == .held) {
-        const card = for (deck.outline.controls.items) |control| {
-            if (control.kind == .initial) break control.card;
-        } else unreachable; // nothing else asks to hold a node
-        return notes.refuse(&deck.outline.files, .unsupported, card, "v({s}) is held by a coil or by a source that follows another, whose current would carry the difference: ngspice runs on with it. Give the coil its resistance, or start with 'uic'", .{job.built.circuit.nodeName(.from(why.held.index()))});
-    };
+/// Names a coil that has no current of its own at rest, where an analysis of `job` failed: the likely reason, and one a
+/// user can mend.
+fn sayLoop(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
+    for (report.statuses) |status| {
+        if (status != .complete) break;
+    } else return;
+    const loop = try starts.loopOf(notes.arena.allocator(), job.built) orelse return;
+    const card = deck.outline.controls.items[job.asks[0].control].card;
+    if (loop.source) |source| {
+        try notes.warn(&deck.outline.files, .unsettled, card, "{s} lies straight across {s}: at rest a coil is a wire, and nothing limits the current. Give it its resistance in series, or start a transient with 'uic'", .{ loop.coil, source });
+    } else try notes.warn(&deck.outline.files, .unsettled, card, "{s} closes a loop of coils and sources alone: at rest a coil is a wire, and nothing says how the current divides. Give it its resistance in series, or start a transient with 'uic'", .{loop.coil});
 }
 
 /// Names the first of `nodes`, which no DC current reaches, and says what their level is worth.

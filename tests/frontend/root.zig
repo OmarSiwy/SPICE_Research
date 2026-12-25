@@ -902,13 +902,34 @@ test "an .ic without uic holds its nodes while a transient's start is solved, an
     try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "as in ngspice") != null);
     // What a coil holds the run finds.
     try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, "coil\nv1 a 0 1\nr1 a b 1k\nl1 b 0 1u\n.ic v(b)=0.5\n.tran 1n 1u\n"));
-    try testing.expect(std.mem.startsWith(u8, notes.rows.items[2].text, "v(b) is held by a coil"));
+    try testing.expect(std.mem.find(u8, notes.rows.items[2].text, "v(b), which a coil") != null);
     const latch = "latch\nvdd vdd 0 1.8\nm1 q qb 0 0 n w=2u l=1u\nm2 qb q 0 0 n w=2u l=1u\nr1 vdd q 20k\nr2 vdd qb 20k\nc1 q 0 1f\nc2 qb 0 1f\n.model n nmos level=1 vto=0.5 kp=1m\n.tran 1p 1n\n";
     const low = (try answer(arena.allocator(), latch ++ ".ic v(q)=0.1 v(qb)=1.7\n")).results[0];
     const high = (try answer(arena.allocator(), latch ++ ".ic v(q)=1.7 v(qb)=0.1\n")).results[0];
     try testing.expectApproxEqRel(3.4409051035e-2, try last(low, "v(q)"), 1e-4);
     try testing.expectApproxEqRel(1.7999999638, try last(low, "v(qb)"), 1e-6);
     try testing.expectApproxEqRel(try last(low, "v(qb)"), try last(high, "v(q)"), 1e-9);
+}
+
+test "a coil that no resistance limits at rest is named with the source it shorts" {
+    // Oracle: by hand, the loop put into each deck. Without an operating point the same circuits run, i = v t / L.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, []const u8 }{
+        .{ "v1 a 0 1\nl1 a 0 1u\n", "l1 lies straight across v1" },
+        .{ "v1 a 0 1\nl1 a 0 1u\nl2 b 0 1u\nr2 b 0 1\nk1 l1 l2 0.5\n", "l1 closes a loop" },
+        .{ "v1 a 0 1\nr1 a b 1\nl1 b c 1u\nl2 c 0 1u\nl3 b 0 1u\n", "l3 closes a loop" },
+        .{ "v1 a 0 1\nr1 a b 1\nl1 b 0 1u\n", "" },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        _ = try answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "loop\n", case[0], ".op\n" }));
+        try testing.expectEqual(@as(usize, @intFromBool(case[1].len > 0)), notes.rows.items.len);
+        if (case[1].len > 0) try testing.expect(std.mem.startsWith(u8, notes.rows.items[0].text, case[1]));
+    }
+    const told = try answer(arena.allocator(), "loop\nv1 a 0 1\nl1 a 0 1u\n.tran 1n 10n uic\n");
+    try testing.expectApproxEqRel(1e-2, try last(told.results[0], "i(l1)"), 1e-9);
 }
 
 test "under uic every node starts at zero, and a source's first step goes through a capacitor" {
