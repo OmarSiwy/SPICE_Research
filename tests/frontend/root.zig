@@ -621,6 +621,32 @@ test "a source that rests elsewhere than it starts has each analysis at its own 
     try testing.expectEqual(@as(f64, 3), try last(told.results[1], "v(a)"));
 }
 
+test "under uic every node starts at zero, and a source's first step goes through a capacitor" {
+    // Oracle: by hand, and ngspice 47 on the same decks within 1e-6. A high pass answers a step of 1 V with exp(-t / R C);
+    // two equal capacitors halve it; an .ic holds what it names; a sine that starts at 1 V is a step of 1 V as well.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const Case = struct { []const u8, f64 };
+    for ([_]Case{
+        .{ "v1 in 0 1\nc1 in out 1p\nr1 out 0 1k\n.tran 1p 1n uic\n", @exp(-1.0) },
+        .{ "v1 0 in -1\nc1 in out 1p\nr1 out 0 1k\n.tran 1p 1n uic\n", @exp(-1.0) },
+        .{ "v1 in 0 sin(1 0.5 1)\nc1 in out 1p\nr1 out 0 1k\n.tran 1p 1n uic\n", @exp(-1.0) },
+        .{ "v1 in 0 1\nc1 in out 1p\nc2 out 0 1p\nr1 out 0 1g\n.tran 1p 1n uic\n", 0.5 },
+        .{ "v1 in 0 1\nc1 in out 1p\nr1 out 0 1k\n.ic v(in)=1\n.tran 1p 1n uic\n", 0 },
+        .{ "v1 in 0 1\nr1 in out 1k\nc1 out 0 1p\n.ic v(out)=0.4\n.tran 1p 1n uic\n", 1 - 0.6 * @exp(-1.0) },
+
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const told = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "uic\n", case[0] }));
+        try testing.expectEqual(.complete, told.statuses[0]);
+        try testing.expectApproxEqAbs(case[1], try last(told.results[0], "v(out)"), 1e-3);
+        // The row at zero has what an .ic holds and else what the first step finds: no source is seen to rise there.
+        for (told.results[0].varnames, 0..) |name, column| if (std.mem.eql(u8, name, "v(in)")) {
+            try testing.expectEqual(told.results[0].data[told.results[0].varnames.len + column], told.results[0].data[column]);
+        };
+    }
+}
+
 test "measurements are read as ngspice reads them" {
     // Oracle: a ramp of 1 V in 1 s from 1 s on, by hand; what each prints is the output layer's, tested there.
     const gpa = testing.allocator;

@@ -10,6 +10,7 @@
 //! - `pub const Asked = struct`: what the options say.
 //! - `pub fn options(evaluator: *Evaluator) Error!Asked`
 //! - `pub const Ask = struct`: a query's card.
+//! - `pub const Nodeset`: a node and the volts a card gives it.
 //! - `pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine, pass: Pass) Error!struct { run.Session, []const Ask }`
 //! - `pub fn asksAny(evaluator: *Evaluator) Error!void`
 
@@ -52,9 +53,10 @@ pub const Asked = struct {
 /// sweep is called; what the names of columns nobody asked for start with;
 /// whether every point of its result is one the circuit was solved at; and of
 /// a run that drives one port the circuit's ports, in the order of their runs.
-pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{} };
+pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{}, held: ?[]const Nodeset = null };
 
-const Nodeset = @typeInfo(@FieldType(Row("op"), "nodesets")).pointer.child;
+/// A node and the volts a card gives it.
+pub const Nodeset = @typeInfo(@FieldType(Row("op"), "nodesets")).pointer.child;
 
 /// The options this reader looks at itself; the core's own are the fields of `core.Accuracy`.
 const Option = enum { scale, temp, tnom, wnflag, rshunt, gshunt, cshunt, delmax, maxord, xmu };
@@ -248,14 +250,8 @@ const Asker = struct {
         if (given) {
             const values = try asker.arena.alloc(f64, asker.built.circuit.unknown_count);
             @memset(values, 0);
-            // A node a source holds against ground starts where the source does.
-            const circuit = &asker.built.circuit;
-            const sources = &circuit.voltage_sources;
-            for (sources.plus, sources.minus, sources.shapes, sources.parameter_starts[0..sources.plus.len]) |plus, minus, shape, first| {
-                const volts = core.circuit.waveform.value(shape, sources.parameters[first..], 0);
-                if (minus == core.circuit.ground) values[plus.index()] = volts;
-                if (plus == core.circuit.ground) values[minus.index()] = -volts;
-            }
+            // Every node starts at zero but those an .ic names, a source's too, so that its step at time zero goes through
+            // the capacitors behind it (ngspice 47 `traninit.c`, `dctran.c`).
             for (asker.built.turns) |turn| values[turn.node.index()] = turn.start;
             for (asker.initial.items) |told_node| values[told_node.node.index()] = told_node.volts;
             row.start = .{ .initial = values };
@@ -267,7 +263,9 @@ const Asker = struct {
         row.crossings = crossings;
         try asker.tran.append(asker.arena, row);
         try asker.query("tran", asker.tran.items.len - 1);
-        asker.asks.items[asker.asks.items.len - 1].from = from;
+        const asked_last = &asker.asks.items[asker.asks.items.len - 1];
+        asked_last.from = from;
+        if (given) asked_last.held = asker.initial.items;
     }
 
     fn scaleOf(asker: *Asker, sweep: passes.Sweep) Allocator.Error![]const u8 {

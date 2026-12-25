@@ -108,6 +108,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault of ngspice: a transistor with RD of 0 given beside RSH carries nothing | `mos1set.c` makes the inner node, `mos1temp.c` gives it no conductance | M13 |
 | fault of ngspice: the second JFET at small signal with its channel reversed | `jfet2acld.c:52` hands on the voltages as they are and `jfet2load.c:205` has turned the slopes round: 25,000 A at 1 V with a heat time constant; the same at its head, 5314f238 | M13 |
 | fault: `bsim4va.va` | squares of diffusion and fingers as whole numbers, so that a layout's transistor conducted nothing; four equations; `lintnoi` missing, noise 2 to 3 times too high | M14 |
+| fault: under `uic` the reader started a source's node at the source's value | a high pass answered a step with 0 V for the whole run, and said complete; every node starts at zero now, within 3.0e-14 of ngspice 47 on two capacitors in series, a high pass and a low pass; no deck of the corpus could show it, for those that pass start with their sources at 0 or have no capacitor | [the guide](../frontend/7-analyses.md#tran) |
 | fault: 30 other model files, most mended in ESpice since our copy | every VBIC pnp ran as an npn, a bipolar's area left out of its charge | M13 |
 | fault: the held solve in f32 does not see what holds two nodes a million times weaker than they hold each other | 0.12 mV, called complete, where that solver was pinned | HF15 |
 | fault: a switch turned unseen by the watch for its level | 1.68 A where the level was 0.4 | event-step, SC18 |
