@@ -1173,6 +1173,10 @@ current, here as in ngspice, and a latch of two formula sources stood between it
 nodeset's volts into the first iterate too. So does `op.Batch.prepare` now, but only for such a node (`homotopy.carriesCurrent`): done for every nodeset it
 sent the latch of `tests/continuation.zig` to the wrong side, for our transistors read the first iterate and ngspice's do not (MODEINITJCT).
 Every other nodeset keeps its bytes.
+*A fault that came with it, mended on 25 December 2026.* The step-size devices were then linearised at that first iterate and not at zero, so a coil, an E or an F whose node had a nodeset
+kept its volts as an offset for good: `.nodeset v(b)=0.5` at a coil's end stood 0.5 V across the coil in every `.op`, in a transient's first point and in a sweep's, and nobody was told. `stampStepSize` puts the
+iterate aside now, whatever set it. *Held by* nine decks with values by hand in `tests/frontend/coils.zig` and by three lanes of one batch in `tests/continuation.zig`. No published number was touched: of the
+decks judged by then, those with a nodeset at a source's node have transistors and resistors there and no such device.
 
 **C6. MOS limiting for SQL follows `mos1load.c`, through the existing `limit` hook.**
 Forward (the last `vds` not negative): `DEVfetlim` on `vgs` with `vgd`
