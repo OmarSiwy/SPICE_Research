@@ -10,7 +10,7 @@ With `ngspice` every wrong deck is run there too, and where that answers as we d
 is another program's or another release's. A run without it takes that verdict from `known`, unless the answer moved.
 A deck `<stem>.sp` has its oracle in `<stem>.expected.json` (Scouren/Conformance-Suite): plots by name, columns
 with their values and tolerances, matched row by row, at selected rows, at points of an axis or in any order.
-Verdicts: `pass`, every column of every plot within its tolerance; `refused`, with the reader's first sentence;
+Verdicts: `pass`, every column of every plot within its tolerance; `refused`, with the reader's first sentence or the engine's;
 `wrong`, with the first column that is off; `failed`, the run did not complete; `crashed`; `unjudged`, the oracle
 is one this script does not read (`checks`). A deck that must be refused passes when it is.
 """
@@ -243,7 +243,9 @@ def verdict(spice, deck):
         if expect["status"] == "error":
             return ("pass" if states else "wrong"), "" if states else "accepted, and it must be refused"
         if states:
-            return "failed", states[0][:200]
+            # An analysis the engine refuses by name, such as harmonic balance with a line, says why below its plots.
+            told = [line.split("refused: ", 1)[1] for line in done.stdout.splitlines() if line.startswith("refused: ")]
+            return ("refused", told[0][:200]) if told and all(line.endswith(" 0 points") for line in states) else ("failed", states[0][:200])
         plots = plots_of(open(raw, "rb").read())
         every = list(plots)
         for want in expect.get("plots", []):
