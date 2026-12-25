@@ -279,6 +279,7 @@ its argument rests on the fresh factor ported from ESpice `lu_factor.zig`
 | `models/cards/sky130_g5v0d10v5_tt.sp` | SKY130 process design kit (`sky130_fd_pr`), open_pdks 8afc8346, `sky130_fd_pr__{nfet,pfet}_g5v0d10v5__tt.pm3.spice`, Apache-2.0 | one bin of each at the typical corner, expressions evaluated, the notice in the file; its currents in ngspice 47 are the kit's own transistors' to 1e-9 |
 | `models/cards/gf180_03v3_typical.sp`, `gf180_06v0_typical.sp` | GlobalFoundries' 180 nm process design kit (gf180mcuD), open_pdks c6d73a35, `libs.tech/ngspice/sm141064.ngspice`, Copyright 2022 GlobalFoundries PDK Authors, Apache-2.0 | the same, to 1e-8 |
 | `src/frontend/number.zig` | ngspice 47 `src/spicelib/parser/inpeval.c`, `INPevaluate` | the arithmetic, written anew; the test transcribes the function as its oracle |
+| `src/frontend/walk.zig` (`cut`) | ngspice 47 `src/frontend/inpcom.c` (`inp_split_multi_param_lines`) | where a value ends on a `.param` card of several, written anew |
 | `src/frontend/spectra.zig` | ngspice 47 `src/frontend/fourier.c` (`fourier`, `CKTfour`) | the samples and the sums of a `.four`, written anew |
 | `src/frontend/ports.zig` | ngspice 47 `src/spicelib/analysis/cktspdum.c`, `devices/vsrc/vsrcload.c` | the columns of a `.sp`, their order and names, and where a port's impedance stands; no code |
 | `src/frontend/elaborate.zig` (`callAt`) | ngspice 47 `src/frontend/numparam/xpressn.c` (`nupa_subcktcall`, `sort_idlist`) | the order a call's values are worked out in, written anew |

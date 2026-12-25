@@ -21,6 +21,7 @@
 //! - `pub const Evaluator = struct`
 //!     - `pub fn value(evaluator: *Evaluator, cursor: *Cursor) Error!f64`
 //!     - `pub fn formulaOf(evaluator: *Evaluator, cursor: *Cursor, into: *Formula, closed: bool) Error!f64`
+//!     - `pub fn noneLeft(evaluator: *Evaluator, cursor: *Cursor) Error!void`
 //!     - `pub fn parameter(evaluator: *Evaluator, name: Key, place: Place) Error!f64`
 //!     - `pub fn knowsModel(evaluator: *const Evaluator, name: Key) bool`
 //!     - `pub fn enter(evaluator: *Evaluator, frame: *Frame) Caller`
@@ -287,7 +288,9 @@ pub const Evaluator = struct {
         const caller = evaluator.enter(frame);
         defer evaluator.leave(caller);
         var cursor = evaluator.outline.files.at(evaluator.outline.scopes.items[frame.scope].parameters.values()[row]);
-        frame.values[row] = try evaluator.value(&cursor);
+        // All that stands behind it is its value: SkyWater writes `x = {nominal} + switch*agauss(..)`.
+        frame.values[row] = try evaluator.read(&cursor, null, true);
+        try evaluator.noneLeft(&cursor);
         frame.states[row] = .known;
         return frame.values[row];
     }
@@ -350,7 +353,7 @@ pub const Evaluator = struct {
                 if (!cursor.take(')')) return evaluator.refuse(cursor.place(), "a '(' without its ')'", .{});
                 break inner;
             },
-            '{', '\'' => break try evaluator.enclosed(cursor),
+            '{', '\'', '"' => break try evaluator.enclosed(cursor),
             '0'...'9', '.' => break number.read(cursor.text, &cursor.at) orelse return evaluator.refuse(cursor.place(), "a point without a digit", .{}),
             else => break try evaluator.named(cursor),
         };
@@ -425,7 +428,16 @@ pub const Evaluator = struct {
         evaluator.depth += 1;
         defer evaluator.depth -= 1;
         var body = evaluator.outline.files.at(own.body);
-        return evaluator.enclosed(&body);
+        const result = try evaluator.formula(&body, true);
+        try evaluator.noneLeft(&body);
+        return result;
+    }
+
+    /// Refuses what stands behind a value that took all it could, unless that is the next `key=` of the card.
+    pub fn noneLeft(evaluator: *Evaluator, cursor: *Cursor) Error!void {
+        const left = cursor.item() orelse return;
+        const word = evaluator.outline.files.wordAt(left.place);
+        if (left.key == 0 and !std.ascii.startsWithIgnoreCase(word, "params")) return evaluator.refuse(left.place, "'{s}' stands behind a value and is no part of it", .{word});
     }
 
     /// An operation on a value that follows the circuit: a row where it is written down, else what says that it follows.

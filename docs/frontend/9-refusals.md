@@ -58,6 +58,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 - Every BSIM4 card runs by the equations of version 4.8. On SkyWater's cards, which say 4.5, that is at most 0.4% of the current and 0.5% of the largest capacitance.
 - `.step` is ESpice's; ngspice has no such card.
 - Statistical functions give their nominal value.
+- `.param x = {a} + b`, alone on its card, is the sum. ngspice stops there, unless a random function is in it. With several values on one card each ends at its first blank, in both; what is left out so is named here, and dropped without a word there.
 - `.end` does not end the deck: cards after it are read, as in ngspice.
 - Results named `i(...)` exist for V, L, E and H.
 - `@m1[gm]`, a value inside a device, is there for the models that name one ([test benches](8-test-benches.md)); BSIM3 and MOS levels 1, 2, 3, 6 and 9 name none. A `.save` of one that is not there says so and gives the rest.
