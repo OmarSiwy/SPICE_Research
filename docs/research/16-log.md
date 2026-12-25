@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| decided: the short look goes in with two of its four lines missed | 3,876 and 4,074 cycles beside the evaluation where 2,330 and 2,680 were asked, 29 code lines where none were; but `schmitt_sweep` 0.78, `bandgap` 0.80, `vreg` 0.87 of the instructions, no one of 132 rows over 1.0005, the same steps and iterations; small sweeps are where we lose to ngspice. After `nodeset-offset`: on its own it carried a nodeset into the next point, 1.423 V for 1.538 | SI1, branch `small-iteration` |
 | decided: an ESpice dialect for SPRack, and after the paper the netlists of the Conformance-Suite as SPRack Python (the owner, 25 December) | a fork, OmarSiwy/SPRack, with `espice.spgrammar` for the language of `docs/frontend`, begun now; after the paper the suite's netlists in SPRack form, a bench in Python here that writes each in any dialect, and ngspice, Xyce and VACASK raced on them | `spice-work/sprack-fork` |
 | fault: a minus behind an operator was taken before the power, silent and with the wrong sign | `2*-v(a)**2` at 0.4 V: +0.32 for ngspice's -0.32, behind each of + - * /; a sign that opens an expression was right; 8,400 other formulas drawn at random agree with Python to 1e-9 | with c6, `src/frontend/expression.zig` |
 | fault: a load `i=sqrt(v(a))` whose node falls to 0 V never ends | ngspice 47 stops with a message; `v=sqrt(v(a))` ends NOT COMPLETE where ngspice completes; the cause is not known yet | with `steps` |
