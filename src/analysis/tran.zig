@@ -280,7 +280,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
     if ((context.window == 1 and context.backend == .cpu) or lanes.count() != 1 or context.bypass != .none or row.grid != .ngspice or context.system.delays.len > 0) return false;
     const id = lanes.rows[0].index();
     const ran = try windowed.run(T, gpa, context, .{
-        .lane = laneOf(row, &.{}),
+        .lane = laneOf(row, context.circuit),
         .held = heldRow(row),
         .held_volts = row.volts,
         .start = startOf(context.system.unknown_count, lanes, 0, row, outcome),
@@ -297,9 +297,9 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
     return true;
 }
 
-/// What the clock is asked for by `row` where the matrix has `delays`.
-fn laneOf(row: Params, delays: []const assembly.Delay) clock.Lane {
-    const step_max = if (row.grid == .fixed) row.print_step else @min(integrate.policy.stepMax(row.step_max, row.print_step, row.end), assembly.longestStep(delays));
+/// What the clock is asked for by `row` on `circuit`.
+fn laneOf(row: Params, circuit: *const Circuit) clock.Lane {
+    const step_max = if (row.grid == .fixed) row.print_step else @min(integrate.policy.stepMax(row.step_max, row.print_step, row.end), assembly.longestStep(circuit));
     return .{ .end = row.end, .print_step = row.print_step, .grid = .of(step_max), .kind = row.grid, .method = row.method, .corner = row.corner() };
 }
 
@@ -419,7 +419,7 @@ fn Batch(comptime T: type) type {
                 // One bound kernel serves the batch: its lanes share the method.
                 assert(row.method == table[lanes.parameterRow(0)].method);
                 if (row.source != .none) assert(row.source.index() < context.circuit.voltage_sources.volts.len);
-                lane.* = laneOf(row, context.system.delays);
+                lane.* = laneOf(row, context.circuit);
                 held.* = heldRow(row);
                 held_volts.* = row.volts;
                 longest = @max(longest, row.end);

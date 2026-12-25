@@ -13,7 +13,7 @@
 //!     - `pub fn arrive(lines: *const Lines, times: []const f64, base: []const f64, offset: []f64) void`
 //!     - `pub fn bound(lines: *const Lines, x: []const f64, clock: Clock, bounds: [2][]f64) void`
 //!     - `pub fn accept(lines: *Lines, arena: Allocator, x: []const f64, clock: *Clock, results: []const integrate.clock.Result) Allocator.Error!void`
-//! - `pub fn longestStep(delays: []const Delay) f64`
+//! - `pub fn longestStep(circuit: *const Circuit) f64`
 //! - `pub fn delaysOf(gpa: Allocator, circuit: *const Circuit, layout: root.Layout, pattern: core.pattern.Pattern) Allocator.Error![]Delay`
 
 const std = @import("std");
@@ -153,12 +153,14 @@ const Line = struct {
     }
 };
 
-/// The longest step that may be taken beside `delays`: half the shortest. ngspice's rule for the step after a turned wave leaves nothing
+/// The longest step that may be taken on `circuit`: half its shortest delay. ngspice's rule for the step after a turned wave leaves nothing
 /// of a step near one delay, and past a delay an end reads what is not known yet, where rounding grows from echo to echo.
-pub fn longestStep(delays: []const Delay) f64 {
-    var longest = std.math.inf(f64);
-    for (delays) |delay| longest = @min(longest, 0.5 * delay.seconds);
-    return longest;
+pub fn longestStep(circuit: *const Circuit) f64 {
+    var shortest = std.math.inf(f64);
+    for (circuit.batches) |batch| if (device.kindOf(batch) == .line and batch.instance_count > 0) {
+        shortest = @min(shortest, std.mem.min(f64, batch.field(std.meta.fieldIndex(Instance, "seconds").?)));
+    };
+    return 0.5 * shortest;
 }
 
 /// Of every line of `circuit` the slots of `pattern` by which each end's equation reads the other end. The caller owns them.

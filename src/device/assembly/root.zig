@@ -87,7 +87,7 @@ pub const Lines = @import("lines.zig").Lines;
 /// A slot of the matrix that turns with the frequency, and those of a circuit.
 pub const Delay = @import("lines.zig").Delay;
 pub const delaysOf = @import("lines.zig").delaysOf;
-/// The longest step beside them.
+/// The longest step a transient may take beside them.
 pub const longestStep = @import("lines.zig").longestStep;
 /// The devices' charges that bound a transient's step, and their past.
 pub const StepCharges = step_charges.StepCharges;
