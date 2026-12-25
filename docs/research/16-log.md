@@ -39,6 +39,18 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | measured: an extracted memory, 162,890 transistors, 0.3 ns | 12.3 s on four cores, 11.9 to 12.6 on an RTX 3070, 1,015 for ngspice 47 with KLU on one thread (858 in its factor), on a busy machine | branch `card-in`, `research/campaign/card/core/README.md` section 10 |
 | measured: the card's window on an H100, $0.50 | 0.11 to 0.12 of that host's CPU on two layouts, 0.44 and 0.49 on 10,000 transistors; of this desk's four cores 0.33 to 0.40 and 0.65 to 0.9; 435 ms more in a process's first run | branch `run/card-window`, `paid/results/H100.txt` |
 
+### The netlist reader
+
+| What | Result | Where |
+|---|---|---|
+| in: S-, Y- and Z-parameters, `.sp`, one small-signal run a port | 24 of the corpus' 28 decks with ports; a stage of SkyWater's transistor as ngspice 47 within 6.1e-8 up to 10 GHz | NL17 |
+| in: the spectrum of a transient, `.four` and `.fft` | 19 of 23 decks; a clipped sine's ten harmonics are ngspice 47's in every digit it prints | NL18 |
+| out: the core's own `sp` for them | two ports of one impedance, `S` by way of `Y`; one factor for all ports is what it has over a run a port, not timed | NL17 |
+| in: values inside a device, `@m1[gm]`, from the model's own words | BSIM4, diodes and bipolars within 1.1e-11 of ngspice 47; no byte of the run's own code moved | NL14 |
+| in: a voltage in products with a zero is no voltage | 15 more of GlobalFoundries' devices as ngspice's, within 3e-14 | NL15 |
+| measured: SkyWater's inverter switching, and five in a row | 3.4e-6 and 5.1e-6 of the supply from ngspice 47 with the cards marked 4.8, 3.8e-4 and 8.2e-4 as the kit marks them, 4.5 | NL16, `research/frontend/inverter.py` |
+| measured: what the corpus' refused formulas ask beyond a formula | `table`, `pwl`, `poly` 2 decks, the time 1, `max=` and the like 1, a current none, of 61 with a voltage in one | a count of text, 517 refused decks |
+
 ### Faults, ours and others'
 
 | What | Result | Where |
