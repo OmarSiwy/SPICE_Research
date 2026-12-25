@@ -2141,7 +2141,7 @@ core's compile cost must not grow with the number of models.
 *The fifth terminal* is the temperature. An element names four nodes; the fifth is one of the reader's own, or ground where the card does not heat itself (M16).
 *Held by* `tests/finfet.zig`, from a user's deck with ASAP7's cards: ngspice 47 with openvaf-r's build of the same file, a compiler that shares nothing with VerA. Currents and small signals of n and p at 18 biases within 1e-9, with
 self-heating too, noise within 1e-7, a chain of four inverters within 1.4 mV; seen red at tighter limits and without the check of the card. ASAP7 is written for BSIM-CMG 107: `capmod`, `coremod`, `nseg` and `etaqm` are no longer known, and the reader says so.
-*Slow, and said in the guide:* 17.8 s for ngspice's 5.0 on 1,000 transistors (`research/finfet/README.md`); 4.8 for 5.5 since M16. The kernel is request 69's third part. It is no default model. BSIM-BULK and BSIM-IMG run with the same lines and stay out until someone asks.
+*Slow, and said in the guide:* 17.8 s for ngspice's 5.0 on 1,000 transistors (`research/finfet/README.md`); 4.8 for 5.5 since M16, and VK16 has its kernels. The kernel is request 69's third part. It is no default model. BSIM-BULK and BSIM-IMG run with the same lines and stay out until someone asks.
 
 **M16. A branch the card holds at 0 V costs no unknown, to ground neither.** A model writes `V(a, b) <+ 0` where a resistance is absent. That is one node, not two and a current. VerA's `collapse` said so for some branches and missed two kinds:
 a switch behind long card arithmetic (its proof followed at most 64 operands in a row and 65,536 in all; it is one pass over all values now and has no limit), and a branch to ground, for which a table of unknowns has no word. The second kind is the new `collapse_ground`, a bit an unknown.
@@ -2807,6 +2807,13 @@ one chunk's of hundreds, included; every deck keeps its bytes; the library compi
 *In, the second form:* a chunk of one element is run at width 1, the code for the rest as it was. `colpitts.tran` 0.86, `vreg` and `bandgap.dc` 0.89, `linear_supply` 0.90, `lc_vco` 0.96, the Schmitt sweeps 0.99,
 `logic_1k` 1.00, `ecl_chain_1k` 1.00; two rows read 1.004, `opamp_macromodel` and `charge_pump`, which never have a chunk of one, where a program against itself reads 0.997 to 0.999. All 157 decks keep their bytes.
 A lone element after whole vectors (5 of a card) still goes as a pair.
+
+**VK16. Kernels for BSIM-CMG on ASAP7's cards; a kernel has no place for what its cards hold at ground. (The line was committed before the first run, ba007246, `research/finfet/README.md`, part 4: 1.7 s or less for 1,000 transistors on one core, from 4.8.)**
+*In:* 0.40 s for ngspice 47's 5.2, 4,000 transistors 1.79 s for 28.4, two quiet pairs; 0.12 s on four cores for 1.24 before. Five shapes, three for n (warm, at the 25 degrees the cards were fitted at, colder) and two for p (short, long), serve the kit's eight cards from -40 to 125 degrees and 20 to 100 nm (`tests/finfet.zig`).
+*What VerA's generator learned for it:* a node the cards hold at ground is no unknown, `roots` says 255; any 0 V branch the cards decide goes; a stop of the model that the card alone decides leaves no code, for `card.finish` asks it once (M15); `tanh` as one exponential and a division; a parameter read past the set-up is a value of the table. The shape file has the grounded nodes and the parameters.
+*What the core learned:* BSIM-CMG has five terminals and its kernel four, the temperature being ground. An instance names the model's terminals, and `ProductionCard.instance` hands the kernel its own. The gate leaks (`igcmod`) and counts as a gate for the wave order, as BSIM4's with leakage does.
+*What a shape costs* a build that has BSIM-CMG, which a default build has not: 146 s of one processor (on a busy machine), 1.7 MB of code, 17 MB of object with its debug data; five of them 730 s, 8.4 MB and 84 MB.
+*Not taken:* shapes for an n channel of 240 nm, three more for a length the kit is not used at, its gates being 20 nm; dropping the partials nobody reads instead, 3.1 s at best; `inner.zig` for the gate's and the ends' nodes, which ASAP7's cards do not have: a card with `rgatemod` or `rdsmod` has no kernel until one asks.
 
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
