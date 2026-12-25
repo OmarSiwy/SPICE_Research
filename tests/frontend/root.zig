@@ -905,6 +905,33 @@ test "two equal floating-body transistors draw one current, and the reader says 
     try testing.expectEqual(try last(drawn, "i(v1)"), try last(drawn, "i(v2)"));
 }
 
+test "a BSIM4 card under 4.6 has the scattering ngspice's 4.5 gives a card that is silent on it" {
+    // Oracle: ngspice 47's drain current of each card, W 10 um and L 0.7 um, at 1.6 and 0.1 V and at 3 and 1.8 V, reltol 1e-9.
+    // GlobalFoundries' transistors say 4.5 and no UD: they were 0.05 to 0.6% off near their threshold.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, f64, f64 }{
+        .{ "nmos level=54 version=4.5 toxe=15.2n", -5.2320728392e-09, -6.2710711043e-04 },
+        .{ "pmos level=54 version=4.5 toxe=15.2n", 1.9369205559e-09, 2.6246132477e-04 },
+        .{ "nmos level=54 version=4.5 toxe=15.2n mobmod=1", -5.2320728392e-09, -6.2710711043e-04 },
+        .{ "nmos level=54 version=4.5 toxe=15.2n mobmod=2", -6.0253804645e-09, -7.0508705562e-04 },
+        .{ "nmos level=54 version=4.5 toxe=15.2n mobmod=2 ud=1e14", -6.0253804645e-09, -7.0508705562e-04 },
+        .{ "nmos level=54 version=4.5 toxe=15.2n mobmod=3", -5.2320728392e-09, -6.2710711043e-04 },
+        .{ "nmos level=54 version=4.5 toxe=15.2n ud=0", -5.2564942229e-09, -6.2838092198e-04 },
+        .{ "nmos level=54 version=4.5 toxe=15.2n ud=5e13", -5.2442551878e-09, -6.2774339531e-04 },
+        .{ "nmos level=54 version=4.3 toxe=15.2n", -5.2320728392e-09, -6.2710711043e-04 },
+        .{ "nmos level=54 version=4.6.5 toxe=15.2n", -5.2564942229e-09, -6.2838092198e-04 },
+        .{ "nmos level=54 toxe=15.2n", -5.2564942229e-09, -6.2838092198e-04 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const sign: []const u8 = if (case[0][0] == 'p') "-" else "";
+        const text = try arena.allocator().print("t\nvg g 0 {s}1.6\nvd d 0 {s}0.1\nm1 d g 0 0 n w=10u l=0.7u\nvh h 0 {s}3\nve e 0 {s}1.8\nm2 e h 0 0 n w=10u l=0.7u\n.model n {s}\n.option reltol=1e-9 abstol=1e-18 vntol=1e-12\n.op\n", .{ sign, sign, sign, sign, case[0] });
+        const told = try answer(arena.allocator(), text);
+        try testing.expectApproxEqRel(case[1], try last(told.results[0], "i(vd)"), 2e-6);
+        try testing.expectApproxEqRel(case[2], try last(told.results[0], "i(ve)"), 2e-6);
+    }
+}
+
 test "a BSIM4 card under 4.8 is told once what its version takes otherwise, and those of two kits, which say nothing of the kind, are not" {
     // Oracle: ngspice 47 against itself, the same card at `version=4.8` and at its own (docs/DECISIONS.md M14): IGCMOD 1 moves the gate's
     // current at 4.6 and not at 4.7; EPSROX at 4.5; a kit writes both at the value that moves nothing.
@@ -1576,6 +1603,7 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1 ac 1\n.ac dec 1 1 10 sweep x 1 2 1\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nd1 a 0 d\n.model d d rsw=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 ketac=1\n.op\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 mult_i=1.2\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nr1 a 0 r='1+i(v1)'\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 r='1+1e-30*i(v1)'\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 r='1+i(v1)-i(v1)'\n.op\n", .unsupported, 3 },
@@ -1585,6 +1613,9 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nr1 a 0 {1+0*v(a}\n.op\n", .expression, 3 },
         .{ "t\nv1 a 0 1\nc1 a 0 mc l=1u w=1u\n.model mc c thick=1n\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nr1 a 0 {\"1\n.op\n", .expression, 3 },
+        // A channel whose charge comes late, on the card or on the element, which has the last word.
+        .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=54 trnqsmod=1\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u ACNQSMOD=1\n.model n nmos level=54\n.op\n", .unsupported, 3 },
         // A value that is no number, wherever it stands.
         .{ "t\nv1 a 0 {sqrt(-4)}\nr1 a 0 1\n.op\n", .value, 2 },
         .{ "t\nv1 a 0 1e400\nr1 a 0 1\n.op\n", .value, 2 },
