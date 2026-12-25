@@ -330,7 +330,7 @@ pub fn Flow(comptime T: type) type {
             T.charges(system, &flow.stage, &flow.planes, flow.x[0..plane], flow.charges[1], context.pool, context.width);
             // The point after Newton's last step, its charges with it (DECISIONS SC10).
             for (flow.settled, flow.state.verdicts) |*moves, verdict| moves.* = verdict == .converged;
-            published.stepsOf(flow.rhs, flow.settled, flow.update);
+            _ = published.stepsOf(flow.rhs, flow.settled, flow.update);
             T.moveTo(system, context.circuit, context.layout, &flow.stage, &flow.planes, flow.update, flow.x[0..plane], flow.charges[1], flow.moved, context.pool, context.width);
             switch (move) {
                 .opening => for (flow.rate, flow.charges[1], flow.charges[0], 0..) |*rate, new, old, at| {

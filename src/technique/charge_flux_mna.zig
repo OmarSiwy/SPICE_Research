@@ -504,7 +504,7 @@ pub fn capacitance(system: *const System, stage: *const assembly.Stage, planes: 
 pub fn stampCompanion(system: *const System, planes: *const Planes, weights: []const f64, jacobian_step: []f64, pool: *exec.Pool, width: exec.Width) void {
     assert(weights.len == planes.lane_count);
     assert(jacobian_step.len == planes.conductance_step.len);
-    @memcpy(jacobian_step, planes.conductance_step);
+    exec.copy(pool, planes.conductance_step, jacobian_step);
     companion.scatterScaled(pool, width, weights, system.capacitance_slots, planes.capacitance_step, jacobian_step);
 }
 
