@@ -21,7 +21,7 @@ The other 1.92 s beside the H100: the symbolic step 0.76, tables 0.46, evaluatin
 | | Way | Would save, RTX 3070 and H100 | Known |
 |---|---|---|---|
 | A | **The host always has the next inverse in the making.** It starts from the state at round `r` and hands over at round `r + K`, the same `K` on every machine, so that no byte depends on how fast it was; the round waits if it is not done | the nine renewed: 5.4 and 4.9 s | the host stands idle for 46 and 11 s of the runs. **Not known: what an inverse of a state `K` rounds old costs in applications.** Priced before with worn ones, where it gained nothing |
-| B | **The factor by more cores.** Its crew is the size that repays the CPU's solves (`crewSize` in `held/root.zig`), not its own | unknown | it takes 531 ms on one core, 340 to 385 on four and no less on sixteen |
+| B | The factor by more cores: its crew is the size that repays the CPU's solves (`crewSize` in `held/root.zig`) | nothing: **out, by reading** | a direction here is priced at 2.6 ms and a core at 4 us of it, so the crew is already the most there are parts for, 16. It takes 531 ms on one core, 340 to 385 on four and no less on sixteen: what stops it is the chain at the tree's top |
 | C | No layout for the CPU's sweeps | 0.3 and 0.3 | 7% of the factor |
 | D | Cutting by the pool, pinned memory kept | up to 0.8 and 0.8 | 14 times 76 ms, by one core |
 | E | The first five at once, a few cores each | 1.5 and 1.4 | estimated from the times on 4 cores |
@@ -36,6 +36,6 @@ Then, in `src/`, it goes in if:
 1. `layout_rw` takes at most 0.91 of its time on the RTX 3070 beside 16 cores (51.2 s for 56.3), and at most 1.00 beside 4;
 2. the same steps, the word it wrote, and the same bytes from run to run and at 4 and 16 workers;
 3. `digital_pll_use`, `caravel_clocking_use`, `logic_10k` and `sram_10k` take at most 1.01 of theirs;
-4. at most 80 lines of `src/` for A, and none of B to E costs over 15.
+4. at most 80 lines of `src/` for A, and none of C to E costs over 15.
 
-B to E are judged one by one: each stays in only if `layout_rw` is faster with it by the clock.
+C to E are judged one by one: each stays in only if `layout_rw` is faster with it by the clock.
