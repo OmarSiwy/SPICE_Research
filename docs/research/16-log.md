@@ -275,6 +275,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: a Monte Carlo typed without `threads=` ran one run after another on the threads picked for one | all cores by itself now, and it says how many at a time; every test and clock had named the threads | NL27, `research/frontend/command.py` |
+| measured: what the command does before the first run | the advice 2 to 3 ms, 150 with a thousand different cards; the first circuit is built twice, 350 ms with a thousand cards, not mended | `tools/spice.zig` |
+| fault: the forecast of a deck left out the building of each run's circuit | told "7.6 to 15 s" for 35; the command times the one it has just built and counts it a run | `tools/spice.zig` |
 | in: the runs of a Monte Carlo and the steps of a `.step` side by side, one a worker | the same bytes at 1, 4 and 16; 16 workers for 16 it takes 0.12 to 0.16 of the time, 4 for 4 it takes 0.38 to 0.47; memory no longer grows with the runs | NL27, `research/frontend/runs-side-by-side.md` |
 | planned: `T`, `O`, `Y`, `P`, lines with inductance | wait for the core's table of lines; what each card means in ngspice 47, its defaults and what the reader will hand over are written down | `research/frontend/coils-and-lines.md` |
 | left out: HSPICE's `sweep monte=n` | 5 decks of the corpus; `.mc n` is the same, and the guide says so | `docs/frontend/9-refusals.md` |

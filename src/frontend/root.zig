@@ -28,6 +28,7 @@
 //!     - `pub fn measures(deck: *Deck, arena: Allocator, notes: *Notes) Error![]const core.Measure`
 //!     - `pub fn build(deck: *Deck, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!Job`
 //!     - `pub fn simulate(deck: *Deck, memory: *run.Memory, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, setup: anytype) (Error || run.Error)!Simulated`
+//! - `pub const groupsIn`: how many steps and runs a deck's passes are.
 //! - `pub const Simulated = struct`: a deck's answers.
 //!     - `pub fn printMeasures(simulated: *const Simulated, writer: *std.Io.Writer, cards: []const core.Measure) std.Io.Writer.Error!void`
 //!     - `pub fn printSpreads(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
@@ -64,6 +65,8 @@ pub const Note = @import("notes.zig").Note;
 pub const Code = @import("notes.zig").Code;
 pub const Answers = @import("answers.zig").Answers;
 pub const hidden = place.hidden;
+/// How many steps and runs a deck's passes are.
+pub const groupsIn = runs.count;
 
 pub const Pass = passes_module.Pass;
 
@@ -167,7 +170,8 @@ pub const Deck = struct {
     /// that has nothing to add between. One that asks `advise` first builds
     /// the pass itself. The steps of a `.step` and the runs of an `.mc` go side
     /// by side (`runs.zig`), with the same bytes at any number of workers.
-    /// `setup` is given every job before it runs, to pin or change its session, by several workers at once; so are
+    /// `setup` is given every job before it runs, to pin or change its session, by several workers at once; where it has a
+    /// field `alone`, no run is given more workers than that, and the others are for runs beside it; so are
     /// `arena` and the system behind `memory` asked. `memory` keeps its blocks from run to run.
     pub fn simulate(deck: *Deck, memory: *run.Memory, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, setup: anytype) (Error || run.Error)!Simulated {
         var frame: expression.Frame = try .init(arena, deck.outline, 0, null, .unread);
