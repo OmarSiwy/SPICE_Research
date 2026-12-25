@@ -5,6 +5,8 @@
 //   UC Berkeley BSIM group (M.-C. Jeng, P. K. Ko, C. Hu).
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
+// Changed here, 24 December 2026: PB and PBSW are 0.1 V where not given, not 0.8: b2set.c:415 has 0 and b2temp.c:37
+// raises it. AF stays 1, which b2set.c forgets and b1set.c and the manual have.
 //
 // Laid out like models/mos1.va (same sections, same local names); the channel
 // core is b2eval.c's:
@@ -188,9 +190,9 @@ module bsim2(d, g, s, b);
 
     // --- junctions --------------------------------------------------------
     parameter real js   = 0.0;    // saturation current density [A/m^2]
-    parameter real pb   = 0.8 from (0:inf);   // bottom built-in potential [V]
+    parameter real pb   = 0.1 from (0:inf);   // bottom built-in potential [V]: 0 in b2set.c, raised to 0.1 in b2temp.c
     parameter real mj   = 0.0;    // bottom grading coefficient
-    parameter real pbsw = 0.8 from (0:inf);   // sidewall built-in potential [V]
+    parameter real pbsw = 0.1 from (0:inf);   // sidewall built-in potential [V], as pb
     parameter real mjsw = 0.0;    // sidewall grading coefficient
     parameter real cj   = 0.0;    // bottom junction cap [F/m^2]
     parameter real cjsw = 0.0;    // sidewall junction cap [F/m]

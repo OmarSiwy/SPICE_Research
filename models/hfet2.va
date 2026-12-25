@@ -7,6 +7,7 @@
 //   the Berkeley SPICE3 HFET2 model (T. Ytterdal).
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
+// Changed here, 24 December 2026: M is 1 where a PHFET does not give it (hfet2setup.c), not the NHFET's 3.
 //
 // Structure: §1.4 (structural: HEMT-class charge-control
 // channel, DIBL, velocity saturation, two Schottky diodes, W-D gate charge)
@@ -77,7 +78,7 @@ module hfet2(d, g, s);
     parameter real vsigma  = 0.1    from (0:inf); // DIBL transition width [V]
     parameter real vsigmat = 0.3;                 // DIBL transition centre [V]
     parameter real gamma   = 3.0    from (0:inf); // charge-saturation exponent
-    parameter real m       = 3.0    from (0:inf); // drain knee shape
+    parameter real m       = ((type_nfet > 0) ? 3.0 : 1.0) from (0:inf); // drain knee shape
     parameter real mc      = 3.0    from (0:inf); // capacitance knee shape
     parameter real delta   = 3.0;                 // subthreshold smoothing width
     parameter real n       = 5.0    from (0:inf); // gate diode ideality

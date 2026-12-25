@@ -7,6 +7,8 @@
 //   leak(), diode()), the Berkeley SPICE3 HFET model (T. Ytterdal).
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
+// Changed here, 24 December 2026: a PHFET has VTO, MU, VS, ETA and M of its own where not given (hfetsetup.c:36 to 87);
+// it had the NHFET's.
 //
 // Structure: §1 (topology + normal/inverse swap), §1.4
 // (DIBL V_T,eff, exponential subthreshold with unified n_s, knee shaping,
@@ -53,19 +55,19 @@ module hfet1(d, g, s);
                                                           // 1 thermionic gate
 
     // --- channel ---
-    parameter real vto     = 0.15;                // threshold [V] (PHFET: -0.15)
+    parameter real vto     = (type > 0) ? 0.15 : -0.15;  // threshold [V]
     aliasparam vt0 = vto;                    // ngspice hfet.c:46-47 IOPR spelling
     parameter real lambda  = 0.15;                // channel-length modulation [1/V]
-    parameter real mu      = 0.4    from (0:inf); // low-field mobility [m^2/Vs]
-    parameter real vs      = 1.5e5  from (0:inf); // saturation velocity [m/s]
+    parameter real mu      = ((type > 0) ? 0.4 : 0.03) from (0:inf); // low-field mobility [m^2/Vs]
+    parameter real vs      = ((type > 0) ? 1.5e5 : 0.8e5) from (0:inf); // saturation velocity [m/s]
     parameter real di      = 4e-8   from (0:inf); // barrier thickness [m]
     parameter real deltad  = 4.5e-9 from [0:inf); // 2DEG centroid offset [m]
     parameter real epsi    = 12.244 * 8.85418e-12;         // barrier permittivity [F/m]
     parameter real nmax    = 2e16   from (0:inf); // max sheet density [1/m^2]
-    parameter real eta     = 1.28   from (0:inf); // subthreshold ideality (PHFET 1.4)
+    parameter real eta     = ((type > 0) ? 1.28 : 1.4) from (0:inf); // subthreshold ideality
     parameter real delta   = 3.0;                 // subthreshold smoothing (unitless)
     parameter real gamma   = 3.0    from (0:inf); // power-law clamp exponent
-    parameter real m       = 3.0    from (0:inf); // I-V knee shape
+    parameter real m       = ((type > 0) ? 3.0 : 1.0) from (0:inf); // I-V knee shape
     parameter real mc      = 3.0    from (0:inf); // C-V knee shape
     parameter real sigma0  = 0.057;               // DIBL coefficient
     parameter real vsigmat = 0.3;                 // DIBL onset [V]

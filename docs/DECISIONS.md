@@ -1930,6 +1930,10 @@ an open end, and RSH counts here; `jfet2acld.c:52` hands on voltages as they are
 *At rest*, under 1e-10 V between drain and source, `mos2load.c:910` sets the current to 0 and not the conductance, which is the linear region's: it holds the node behind a pass gate. So here; and none under the threshold without surface states, where that slope would be negative.
 *Upstream* has since mended level 2's partials (dfbbc64, 7 October 2026) towards the slopes of its current, which ours are; its currents are 47's.
 *Held* by nine more cards, n and p, of `tests/fixtures/ngspice_defaults.zon`, all red before, and by a pass gate at rest between two nodes, at 100 MHz to 1e-6.
+*Defaults by polarity* (the same day, from `solver`'s comparison of both sources, `research/models/defaults.py`; each run in ngspice 47 before it was believed). Mended: a power MOS without VTO or KP is 3 V and 20 for an n, -3 and 10 for a p (it was 0 and 1); a p-type HFET has a threshold, mobility, velocity,
+ideality and knee of its own in level 5 and a knee in level 6 (they were the n's); BSIM2's PB and PBSW are 0.1 V (0.8); VBIC's HRCF is 1 (0). *Met by no card* of the corpus, of either kit or of a coverage deck. *No faults:* D2 and ETA2 of both HFETs, for their layer is read only where a card gives both.
+*Not followed:* VBIC's nominal temperature, 27 in ngspice whatever `.options tnom` says, against its manual; BSIM2's AF, which `b2set.c` forgets, so that it is 0 there, against BSIM1 and the manual.
+*Held* by five more cards, n and p, of `tests/fixtures/ngspice_defaults.zon`, all red before.
 *Not mended, for ngspice is the one that is off:* `noise/device_vbic_noise_scale` and `noise/device_bsim4_noise`. The densities agree to 1e-5; the
 totals differ by the rule between two points. With 1,000 a decade both programs meet at our number: input total 1.2522e-4, ours at 25 a decade
 1.2523, ngspice's 1.2926, for it takes the last point's gain for both ends; BSIM4's output at 3 a decade 0.18% off here, 0.58% there.

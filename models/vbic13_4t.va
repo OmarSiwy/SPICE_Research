@@ -16,7 +16,8 @@
 //  Changed here, 24 December 2026: rci, rbi and rbp are 0.1 ohm where not given and never under 0.01, as ngspice has them
 //  (vbicsetup.c:47, 62, 71, vbicmpar.c:20). At 0 rbp was a milliohm, and its thermal noise, which ngspice and this file
 //  put across re, five times the whole output's above 1 GHz. TESTGIVEN asks whether a parameter was given; it said yes
-//  always, so every pnp was an npn.
+//  always, so every pnp was an npn. hrcf is 1 where not given (vbicsetup.c), not 0. tnom follows .options, as the manual has
+//  it for every device; vbicsetup.c:42 takes 27 whatever they say.
 //
 //   1. Functions redefined to work properly in Verilog-A, previously
 //      they were substituted by special code to generate .va files
@@ -882,7 +883,7 @@ branch (xf2)          c_xf2;
 `MPRco( rci       ,   0.1     ,"Ohm"       ,   0.0,   inf, "intrinsic collector resistance")
 `MPRco( vo        ,   0.0     ,"V"         ,   0.0,   inf, "epi drift saturation voltage")
 `MPRco( gamm      ,   0.0     ,""          ,   0.0,   inf, "epi doping parameter")
-`MPRco( hrcf      ,   0.0     ,""          ,   0.0,   inf, "high current collector resistance factor")
+`MPRco( hrcf      ,   1.0     ,""          ,   0.0,   inf, "high current collector resistance factor")
 `MPRco( rbx       ,   0.0     ,"Ohm"       ,   0.0,   inf, "extrinsic base resistance")
 `MPRco( rbi       ,   0.1     ,"Ohm"       ,   0.0,   inf, "intrinsic base resistance")
 `MPRco( re        ,   0.0     ,"Ohm"       ,   0.0,   inf, "extrinsic emitter resistance")

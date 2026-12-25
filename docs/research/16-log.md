@@ -22,6 +22,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | in: a coil is a wire at rest | 97 iterations to 2 on 10,000 transistors behind a bond wire, the run 0.39 | coil-start |
 | in: a transistor's inner nodes solved for inside it, kernels for SkyWater's as drawn | `logic_10k` with the kit's cards 26 s to 0.9 bare, 1.57 as drawn; ngspice 47 takes 31 | DN1 to DN3 |
 | out: the diode's exponential written once, for the bottom and the sidewall | the same values, but another order of the operations: `charge_pump` 84,857 iterations for 84,875, so cards without a knee lost their bytes; written twice they keep them | `models/diode.va` |
+| out: a kernel for a diode with a knee, `isr` or `jsw` | none of the 50 diode cards of the coverage decks has one, 9 of GlobalFoundries' 13 have, SkyWater's none: nothing that runs often | M13 |
 | measured: what a diode with a knee, `isr` or `jsw` costs, which has no kernel | 1.13 of an iteration on `charge_pump` with them in (a disturbed batch) | M13 |
 | out: ngspice's own charges as the step's bound for bipolars, JFETs, MESFETs, VBIC | 1.10 of today's error for 1.6% fewer steps | SC17 |
 | out: one array for three lists in `taken.zig` | 22 lines fewer, the same bytes, up to 7% slower | taken-short |
@@ -71,6 +72,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | measured: random cards against ngspice, a whole element at once | 4,000 cards over 60 parameters in 20 s found three faults that reading and two kits had not, and missed the one outside its ranges | [`diode_cards.py`](../../research/models/diode_cards.py) |
 | fault: `mos2.va` under VMAX, complete and silent | four Newton steps for a quartic that ngspice solves in closed form: 53 of `dac`'s 54 cards wrong, 112 of 231 of `mem_plus` | M13 |
 | fault: `mos1`, `mos3`, `mos6`, `mos9` and `jfet2`, more of the kind | 50 to 141 of 200 random cards off by over 2e-4, since then none of 4,000 each | M13, [`transistor_cards.py`](../../research/models/transistor_cards.py) |
+| fault: defaults that ngspice sets by polarity | `vdmos`, both HFETs, `bsim2` and `vbic13_4t`, nine numbers; no deck of ours meets one | M13, `research/models/defaults.py` |
+| fault of ngspice 47: HFET1 and MESA never reset their flag for a reversed channel | every transistor after a reversed one is computed as reversed; mended upstream in 2faaabe, 12 October 2026 | M13 |
+| fault of ngspice: VBIC does not read `.options tnom`, BSIM2 forgets AF | 6.3e-4 A for 6.3e-6 at 60 degrees; half the flicker noise | M13 |
 | fault of ngspice: a transistor with RD of 0 given beside RSH carries nothing | `mos1set.c` makes the inner node, `mos1temp.c` gives it no conductance | M13 |
 | fault of ngspice: the second JFET at small signal with its channel reversed | `jfet2acld.c:52` hands on the voltages as they are and `jfet2load.c:205` has turned the slopes round: 25,000 A at 1 V with a heat time constant; the same at its head, 5314f238 | M13 |
 | fault: `bsim4va.va` | squares of diffusion and fingers as whole numbers, so that a layout's transistor conducted nothing; four equations; `lintnoi` missing, noise 2 to 3 times too high | M14 |
