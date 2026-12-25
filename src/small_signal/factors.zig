@@ -8,7 +8,7 @@
 //!
 //! Contents:
 //! - `pub const Factors = struct`
-//!     - `pub fn init(gpa: Allocator, context: anytype, linearized: anytype, lane: usize, sweep: Sweep) Allocator.Error!Factors`
+//!     - `pub fn init(factors: *Factors, gpa: Allocator, context: anytype, linearized: anytype, lane: usize, sweep: Sweep) Allocator.Error!void`
 //!     - `pub fn deinit(factors: *Factors, gpa: Allocator) void`
 
 const std = @import("std");
@@ -23,13 +23,14 @@ const sparse_lu = solver.linear.sparse_lu;
 /// One lane's complex factors, lane `f` of `numeric` at `hertz[f]`.
 pub const Factors = struct {
     hertz: []f64,
+    /// `numeric` points into it (the planes borrow its structure), so a `Factors` stays where it was made.
     order: Order,
     numeric: sparse_lu.ComplexNumeric,
 
-    /// Factors `G + jwC` of lane `lane` of `linearized` at every frequency of `sweep`; one without a
-    /// factor is flagged in `numeric.singular`. `context` is an analysis's own. Caller owns the result
-    /// and must `deinit` it with `gpa`. Errors: `OutOfMemory`. Asserts a sparse factor.
-    pub fn init(gpa: Allocator, context: anytype, linearized: anytype, lane: usize, sweep: Sweep) Allocator.Error!Factors {
+    /// Factors `G + jwC` of lane `lane` of `linearized` at every frequency of `sweep` into `factors`, in
+    /// place; a frequency without a factor is flagged in `numeric.singular`. `context` is an analysis's
+    /// own. Caller must `deinit` it with `gpa`. Errors: `OutOfMemory`. Asserts a sparse factor.
+    pub fn init(factors: *Factors, gpa: Allocator, context: anytype, linearized: anytype, lane: usize, sweep: Sweep) Allocator.Error!void {
         const site = context.site;
         const system = context.system;
         const count = linearized.lane_count;
@@ -41,22 +42,22 @@ pub const Factors = struct {
         defer gpa.free(point_of_lane);
         const omega = try gpa.alloc(f64, frequencies);
         defer gpa.free(omega);
-        const hertz = try gpa.alloc(f64, frequencies);
-        errdefer gpa.free(hertz);
+        factors.hertz = try gpa.alloc(f64, frequencies);
+        errdefer gpa.free(factors.hertz);
         const values = try sparse_lu.allocatePlane(gpa, .complex, slots * frequencies);
         defer sparse_lu.freePlane(gpa, values);
-        var numeric: sparse_lu.ComplexNumeric = try .init(gpa, frequencies);
-        errdefer numeric.deinit(gpa);
+        factors.numeric = try .init(gpa, frequencies);
+        errdefer factors.numeric.deinit(gpa);
         @memset(point_of_lane, @intCast(lane));
-        for (hertz, omega, 0..) |*f, *w, index| {
+        for (factors.hertz, omega, 0..) |*f, *w, index| {
             f.* = sweep.frequency(@intCast(index));
             w.* = 2 * std.math.pi * f.*;
         }
         probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, frequencies);
 
         const ordered = probe.begin(site.io);
-        var order: Order = try .init(gpa, context.linear.member.sparse_lu.symbolic, linearized.conductance(), lane, count, context.accuracy, context.pool);
-        errdefer order.deinit(gpa);
+        factors.order = try .init(gpa, context.linear.member.sparse_lu.symbolic, linearized.conductance(), lane, count, context.accuracy, context.pool);
+        errdefer factors.order.deinit(gpa);
         probe.end(ordered, site.io, site.ledger, site.worker, site.query, .factor, slots);
 
         const assembled = probe.begin(site.io);
@@ -70,9 +71,8 @@ pub const Factors = struct {
         probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots) * frequencies);
 
         const factored = probe.begin(site.io);
-        const pairs = try sparse_lu.factor(order.symbolic(), &numeric, .{ .re = values.re, .im = values.im }, .of(context.accuracy), gpa, context.pool, context.width);
+        const pairs = try sparse_lu.factor(factors.order.symbolic(), &factors.numeric, .{ .re = values.re, .im = values.im }, .of(context.accuracy), gpa, context.pool, context.width);
         probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
-        return .{ .hertz = hertz, .order = order, .numeric = numeric };
     }
 
     /// Frees what `init` allocated, with the same `gpa`.
