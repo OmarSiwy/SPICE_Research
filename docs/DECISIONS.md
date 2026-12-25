@@ -2942,6 +2942,7 @@ MOS1's limiter needs the threshold at the last iterate, which a kernel's cannot 
 - `add32` and `sram` over 3 times ngspice 47's fastest whole run (1.58 and 1.52 at 1acd50ab). They are held out, as `arom` and `cram` are: looked at once, at the end, and no shape is made for a card of theirs.
 - The waves are today's bytes, or the largest difference is named; the error against the careful runs, in the mean over eight grids of steps a circuit, no worse than today's.
 - One body for the three levels if one serves.
+*Levels 1 and 3 go first* (25 December 2026), four of the eight shapes below. Level 2's four wait for its saturation voltage: VerA's generator has no `atan`, and without a body effect the closed form in it is a throw of a coin (M13).
 *Built,* eight shapes: MOS1 with an oxide; MOS2 with squares at its ends, without a subthreshold slope, without perimeters, with resistances of its own; MOS3 with ends, without, and plain.
 *Three premises of other code fell,* each now with a test on every kernel, each seen red:
 - *The step's bound.* ngspice tests a level-1 to 3 transistor's three gate charges apart; a kernel has their sum at each terminal, and the rule counted sites, so it tested the body's charge alone and steps
