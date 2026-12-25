@@ -145,6 +145,8 @@ test "nodes that only capacitors reach stand where they divide the voltage from 
             for ([_]run.Report{ alone, together }, [_]usize{ 0, k }) |report, query| {
                 try testing.expectEqual(if (farads == null) sched.Status.failed else .complete, report.statuses[query]);
                 try testing.expectEqualDeep(alone.continuation[0], report.continuation[query]);
+                // Every rung's matrix lacks the same equation once its conductance to ground is gone: none is climbed (DECISIONS C17).
+                for ([_]continuation.Rung{ .gmin, .device_gmin, .source }) |rung| try testing.expectEqual(0, report.continuation[query].iterations.get(rung));
                 const ends_at = farads orelse continue;
                 const want = point.volts * 1e-12 / (1e-12 + ends_at);
                 for ([_][]const u8{ "l", "r" }) |name| try testing.expectApproxEqAbs(want, examples.voltageOf(report.results[query], name), 1e-6 * want);
