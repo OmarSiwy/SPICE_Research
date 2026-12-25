@@ -77,14 +77,15 @@ def main():
         return
     if len(sys.argv) < 4:
         sys.exit(__doc__)
-    tree, old, builds = map(os.path.abspath, sys.argv[1:4])
+    tree, old, builds = map(os.path.abspath, sys.argv[1:4])  # <old build> may be what `ledger.py record` wrote of it
     for at in [int(word) - 1 for word in sys.argv[4:]] or range(len(OUT)):
         name, held, *_ = OUT[at]
         new = os.path.join(builds, f"trial-{at + 1}")
         print(f"\n== {at + 1} {name} ({'a check holds it' if held else 'no check'})", flush=True)
         path, whole = taken(tree, at)
         try:
-            for step in (["vs-driver", "-Doptimize=ReleaseFast"], ["programs"]):
+            reader = path.startswith(("src/frontend/", "src/output/"))  # the driver has neither
+            for step in (["programs"] if reader else ["vs-driver", "-Doptimize=ReleaseFast"],):
                 built = zig(tree, *step, *os.environ.get("LEDGER_BUILD", "").split(), "--prefix", new)
                 if built.returncode:
                     print(f"does not build: {built.stderr[-1500:]}", flush=True)
