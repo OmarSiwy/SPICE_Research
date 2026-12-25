@@ -17,7 +17,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| in: kernels for BSIM-CMG on ASAP7's cards, five shapes | 1,000 transistors 0.41 to 0.50 s on one core, disturbed, from 4.8; the quiet run is open; 380 ns an evaluation, 3,310 operations where 1,996 had been counted | VK16 |
+| in: kernels for BSIM-CMG on ASAP7's cards, five shapes | 1,000 transistors 0.40 s on one core from 4.6, ngspice 47 5.2; 4,000 1.79 for 28.4 (quiet); 380 ns an evaluation, 3,310 operations where 1,996 had been counted | VK16 |
 | measured: what an evaluation of BSIM-CMG consists of, quiet | 3,690 ns with all 20 partials, 2,640 without the temperature's two, 2,390 without the 13 this card does not use, 1,750 the values alone; no noise in it | `research/finfet/README.md` |
 | out: leaving out the partials nobody reads, as a second body a model | 3.1 s at best for 1,000 transistors where the line was 1.7 | VK16 |
 | open: the HEMTs' partials completed, with a step rule of their own | 200 inverters take 2,895 evaluations for ngspice's 1,371, 34 rejected steps for 1 and 5.0 iterations a step for 4.1; complete partials save 26% of the iterations, and gave up to 8 times the error, for failed rounds had been cutting the step | M17, core-partials |

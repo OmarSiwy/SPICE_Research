@@ -76,8 +76,15 @@ A shape line here serves one combination of flags: ASAP7's eight cards share the
 *What an evaluation consisted of*, before the kernel: the same `evalQ` on ASAP7's n card in families that carry fewer partials, one quiet core. All 20 partials 3,690 ns; without the temperature's two 2,640; without the 13 this card does not use 2,390;
 no partial at all, the values alone, 1,750. Noise is not in it. So half is the values, and leaving out what nobody reads would have brought the run from 4.8 to some 3.1 s: not enough, and the kernel has none of them.
 
-*What came* (25 December 2026, DECISIONS VK16): the line is met, 0.41 to 0.50 s on one core on a machine at work, void as a record; the quiet run is open.
-The kernel agrees with VerA's own evaluation within 1e-9 for currents and charges and 1e-6 for partials' planes as every kernel does (`tests/model_kernels.zig`), and `tests/finfet.zig` passed unchanged. No other kernel's text changed, all 30 compared.
+*What came* (25 December 2026, DECISIONS VK16): the line is met, in two quiet pairs on one core (`/tmp/quiet-finkernel.sh`, both ALONE):
+
+| ASAP7 transistors | with the kernels | before them | ngspice 47 |
+|---|---|---|---|
+| 1,000 | 0.403 and 0.404 s | 4.60 and 4.58 s | 5.25 and 5.17 s |
+| 1,000, four cores | 0.125 and 0.123 s | 1.23 and 1.25 s | not run |
+| 4,000 | 1.79 and 1.79 s | 17.9 s, a run of its own | 28.7 and 28.2 s |
+
+The kernels agree with VerA's own evaluation within 1e-9 for currents and charges and 1e-6 for their partials, as every kernel but BSIM4's does, on their own cards and on 200 random ones of each polarity (`tests/model_kernels.zig`); `tests/finfet.zig` passed unchanged, and got 18 biases with the drain below the source, every terminal against ngspice 47, at rest and at 1 GHz. No other kernel's text changed, all 30 compared.
 *Where the forecast was wrong:* the evaluation, 150 to 250 ns expected, takes some 380. The kernel has 3,310 operations where the scratch copy had counted 1,996, with 44 exponentials and 31 logarithms; BSIM4's bench kernel has 1,691 with 14 and 8. The run is shorter than forecast all the same, for the matrix of four terminals costs nothing.
 *How many shapes a kit needs,* asked in the list of what I did not know: five for ASAP7, whose eight cards share their flags. An n card's `ucs` is an exponent that is 1 at 25 degrees and leaves the straight line there on either side; a p channel's short-channel term ends between 20 and 24 nm. From -40 to 125 degrees and from 20 to 100 nm every card has its kernel; at 240 nm an n card has none and runs by VerA's evaluation.
 

@@ -108,8 +108,8 @@ fn gathered(record: *const abi.Layout, out: *const Columns, element: usize, plac
     return planes;
 }
 
-/// Expects kernel `kind` to give what its model gives on `card`, at `count` random points.
-fn expectModel(gpa: std.mem.Allocator, kind: device.Kind, card: []const f64, random: std.Random) !void {
+/// Expects kernel `kind` to give what its model gives on `card`, at `elements` random points.
+fn expectModel(gpa: std.mem.Allocator, kind: device.Kind, card: []const f64, elements: usize, random: std.Random) !void {
     const model = device.modelOfKernel(kind);
     const record = device.layoutOf(kind);
     const whole = device.layoutOf(model);
@@ -120,7 +120,7 @@ fn expectModel(gpa: std.mem.Allocator, kind: device.Kind, card: []const f64, ran
     for (in.values[n + 1 ..]) |*column| @memset(column, 0);
     var out: Columns = try .init(gpa, record.linearize_count);
     defer out.deinit(gpa);
-    out.run(device.entriesOf(kind).linearize, card, &in, 8, 0, count);
+    out.run(device.entriesOf(kind).linearize, card, &in, 8, 0, elements);
 
     var roots: [64]u8 = undefined;
     const merges = device.mergesOf(model, card, roots[0..whole.unknown_count]);
@@ -142,11 +142,11 @@ fn expectModel(gpa: std.mem.Allocator, kind: device.Kind, card: []const f64, ran
     }
     var out_whole: Columns = try .init(gpa, whole.linearize_count);
     defer out_whole.deinit(gpa);
-    out_whole.run(device.entriesOf(model).linearize, card, &in_whole, 1, 0, count);
+    out_whole.run(device.entriesOf(model).linearize, card, &in_whole, 1, 0, elements);
 
     const bounds: [4]f64 = .{ 1e-9, if (model == .bsim4va) 1e-9 else 1e-6, 1e-9, 1e-6 };
     const floors: [4]f64 = .{ 1e-18, 1e-15, 1e-26, 1e-26 };
-    for (0..count) |element| {
+    for (0..elements) |element| {
         const expected = gathered(whole, &out_whole, element, &place);
         const value = gathered(record, &out, element, null);
         for (expected, value, bounds, floors, 0..) |want, have, bound, floor, plane| {
@@ -250,7 +250,7 @@ test "every kernel agrees with VerA's evaluation of the same card, sums over mer
     for (kernels(&buffer)) |kind| {
         const card = try device.example(gpa, kind);
         defer gpa.free(card);
-        try expectModel(gpa, kind, card, prng.random());
+        try expectModel(gpa, kind, card, count, prng.random());
     }
 }
 
@@ -288,7 +288,7 @@ test "BSIM-CMG's kernels agree with VerA's evaluation of 200 random cards of eac
             if (kind == .bsimcmg) continue;
             served += 1;
             errdefer std.debug.print("card {d}\n", .{tried});
-            try expectModel(gpa, kind, card, random);
+            try expectModel(gpa, kind, card, 32, random);
         }
     }
 }
