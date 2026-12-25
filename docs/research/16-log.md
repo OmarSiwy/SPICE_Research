@@ -9,6 +9,15 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: the first points of a sweep's pieces walked in order, where P4 does not start them | `schmitfast` 0.56 of the time on one core, 0.30 on four, 0.23 on sixteen, and 1.02 of one piece; `bandgap` 0.85, 0.97, 1.55; seven sweeps in a table | ST13 |
+| in: an AC segment as long as its factors fit 128 KB | `grid_ac_1k` 0.47 of the time, `ac_amp_100` 0.74, the same bytes | SS14 |
+| out: the same at 512 KB | `ac_amp_100` 1.04 where 1.03 was allowed | SS14 |
+| out: every sweep walked, P4's too, pieces of 32 points | P4's two 1.5 times slower on sixteen cores, `bandgap` 1.155 of one piece where 1.10 was allowed | ST13 |
+| open: P4's sweeps walked once a seam has parted | pinned on a bipolar trigger 2.4 times the iterations of one piece, 11 of 51 pieces solved twice | ST13 |
+| open: a cheaper walk | `bandgap` 0.45 to 0.71 ms on sixteen cores; a jump past a threshold is paid by walk and piece, 1.21 of one piece in `tests/balance.zig` | ST13 |
+| measured: the tape for a value that follows the circuit | 74 ns an evaluation for 3 operations and some 8 for each more; a kernel a formula 0.8, a tape over lanes 4.7, both in a scratch bench, beside 24 for the rest of a step | [expressions](../../research/expressions/README.md) |
+| measured: BSIM-CMG without a kernel | 17.8 s for ngspice's 5.0 on 1,000 of ASAP7's transistors; 14.1 of it the factor, 3.9 the evaluations | [finfet](../../research/finfet/README.md) |
+| measured: what the three models for formulas take to compile | 15.2, 15.6 and 13.1 s of one core, every run disturbed | NL19 |
 | in: models of constant partials stamped once a step size | `active_filter` 0.43 of the time, `rlc` 0.72, `opamp_macromodel` 0.88; the same error on 23 runs; branch `linear` | SO12, lin-constant-models |
 | in: the timers of a source's waveform out of a production model's state | peak memory of a grid of a million nodes 9.45 to 2.87 GB, of IBM's `ibmpg6` 12.7 to 2.8, with AS2; branch `linear` | ML13, dev-timer-state |
 | in: the inner nodes of bipolars closed as SkyWater's are, a batch of three or more; one or two alike stay in the matrix | `mcnc_opampal` 0.52, `mcnc_latch` 0.86; a lone one closed took 1.11, eight lone ones 1.33 and 1.16; branch `linear` | DN4, `research/kernels/border.py` |
@@ -64,7 +73,19 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: `circuit-spice` started the card's driver on every deck without `threads=`, only to read its name | 475 ms a process for 21 with `threads=1`, a run of 12 ms, 40 pairs on a loaded machine; now 13 to 17. `hotpath` holds it: the loader is asked for no driver; branch `no-card-asked` | `tools/hotpath/gate.py`, `driver/circuit-spice` |
+| fault: `zig build check` did not compile `circuit-spice` | a name it asked for in vain passed; both programs are in `check` now; branch `no-card-asked` | `build.zig` |
 | fault: the factors of a noise sweep pointed into a copy that was gone | two tests of twelve stopped, only with every model in the build; the branch's own list had been green by what lay on the stack. A struct one of whose fields borrows from another is made in place | `src/small_signal/factors.zig` |
+| fault: a `.dc` ignored every `.nodeset` and said nothing | a latch swept in its other state, 201 of 201 points | C5 |
+| fault: a nodeset had no effect where a source sets the node | a latch of formulas at 0 V for 0.995 | C5, request 73 |
+| fault: `mos2.va` misses the root of the velocity-saturated `vdsat` in four Newton steps | 5 of 6 cards of `dac`, 36% of the points by over 1%, up to 5.4 times ngspice's current, and a jump no Newton crosses | branch `mos2-vmax` |
+| fault: a circuit with a node no DC current reaches had no operating point | three of four layouts have one now, in 1.6 to 2.5 s | C13 |
+| fault of ngspice 47: its transient operating point starts where its source stepping gave up | 0.25 mV on an inverter's floating gate, up to 25 mV on layouts' leaky nodes | C13 |
+| out: every nodeset in the first iterate, as ngspice's | sent a latch of transistors to the wrong side: ours read that iterate, ngspice's do not | C5 |
+| in: B, E and G by value, R and C by formula | 43 formulas within 1e-9 of ngspice 47; 18 more decks of the corpus; SkyWater's kit 147 to 157 of 179 devices the same, gf180's 48 to 49 of 58, none refused in either | NL19 |
+| fault of ngspice: a capacitor by formula is divided by its temperature factor, a formula's coefficients count from 27 degrees whatever `tnom` is, the slope of a power of a negative number | 1.1 pF is 0.909 at 127 degrees; -12 for a slope of 12 | NL19 |
+| fault: a `.param` value without quotes ends at the blank in ngspice, and is read on here | 6 mV of threshold in SkyWater's `nfet_20v0_nvt` | REQUESTS 76 |
+| in: every partial held beside its own row; no other model hides a wrong one behind its default card | 42,122 cards and 525 decks | branch `card-partials` |
 | fault: thirteen of the 835 defaults of `bsim4va.va` were not ngspice's | 0.1% on gf180's asymmetric 10 V p; the gate's current to the body without `aigbacc`; every metal gate without `phig`; branch `linear` | M14, `research/models/defaults.py` |
 | fault: a sweep cut into pieces took the wrong branch and said complete | `schmitfast` wrong at 1,222 of 2,001 points | ST12 |
 | fault: Newton's test accepts points whose currents do not balance | -330 kV on a node; 28 of 2,161 runs from given voltages | C12 |

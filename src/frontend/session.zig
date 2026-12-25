@@ -91,7 +91,7 @@ pub const Asker = struct {
                 // What the core cannot sweep has passes of its own, and this may be one.
                 if (!sweep.isPlain() and asker.whole) return;
                 const swept = try asker.source(cursor);
-                try asker.dc.append(arena, .{ .swept = .{ .source = swept }, .start = sweep.inner.start, .stop = sweep.inner.stop, .step = sweep.inner.step });
+                try asker.dc.append(arena, .{ .swept = .{ .source = swept }, .start = sweep.inner.start, .stop = sweep.inner.stop, .step = sweep.inner.step, .nodesets = asker.nodesets.items });
                 try asker.query("dc", asker.dc.items.len - 1);
                 asker.last().scale = try asker.scaleOf(sweep);
             },
