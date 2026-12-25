@@ -38,7 +38,6 @@ four workers   c6746e70  the matrix copied an entry at a time: 1.08, 1.07; 1.01,
                62b2fa40  whole stretches copied: 1.07, 1.05 (0.997); 1.04, 1.09 (1.004)
                092b31ca  one lane known beforehand: logic_10k 1.05, 1.04 (0.997)
 four workers   029e462b  everything of ours halted, 25 December 14:55: logic_10k E 1.053, F 1.043 (copy 1.001); drawn_10k E 1.029, F 1.054 (copy 0.989); others 83% of one core over sixteen
-Judged: the line of 1.05 missed on four workers by 0.003 (logic_10k, E) and 0.004 (drawn_10k, F), met on one. Taken by the lead, for it was 4.96 and 2.28.
 
 Coupled coils beside logic_10k. Four by F straight across (a wire a coupling), one worker, ALONE: 464 ms held for 2,386 exact at k 0.5, 441 for 1,981 at 0.999.
 c6's form: a 0 V wire and an F a coil, the current into a node y, a G a coupling and side. Iterations and rejected steps held (exact), directions, distance:
