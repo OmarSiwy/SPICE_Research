@@ -33,6 +33,67 @@ Without the marks Newton takes 26% fewer iterations and the error is ngspice's, 
 step, and the shorter steps make the smaller error: it is better than ngspice's by luck. The line asked for today's error, so it is missed. The corpus was not run.
 The reference is our own run at `reltol` 1e-6. ngspice's careful run is within 2.5 mV of it on four circuits; on the `hfet2` chain it stops at 1 ns, and at 1e-5 is within 0.7 mV.
 
+## Complete partials and a step bound of their own
+
+*What is known.* With the marks the three take shorter steps only where Newton fails. Without them they take ngspice 47's steps with ngspice's error, within 1%, on five circuits. ngspice's own rule for a HEMT tests `qgs` and `qgd` apart (`hfettrunc.c`); our sum at a node tests both, at the source and at the drain, and their sum at the gate, so that rule alone could only lengthen a step.
+200 HEMT inverters in a row take 2,895 evaluations of every transistor where ngspice takes 1,371 (DECISIONS M17). [Wrong, found below: ngspice 47 does not solve that circuit.]
+
+*The question.* At one error, is a complete partial with a tighter bound on the step cheaper than a mark that makes Newton fail?
+
+*The line, written before the sweep is run* (25 December 2026). The five circuits above and the 200 inverters, with the marks and without, at `trtol` 7, 5, 3.5, 2.5, 1.8, 1.3 and 1; the error against our own run at `reltol` 1e-6, `trtol` 1. On each circuit the iterations each way needs for the error that today's default has, read off its curve (straight between points in the logarithms).
+- Without the marks at most 0.85 of today's iterations at that error, the geometric mean of the six, and no circuit above 1.00: then the three get a step bound of their own, the marks go, and the corpus and `tests/models.zig` judge that.
+- Otherwise the marks stay, and the page says what the error costs each way.
+Beside it, for whoever decides what error is asked: without the marks at `trtol` 7, whether each circuit's error is at most 1.02 of ngspice 47's as it comes.
+
+*The result: missed* (`steps.py`, 25 December 2026; the same after `hfet2`'s mend). Complete partials reach today's error at no `trtol` on three of the six, so by the line the marks stay. What the sweep shows besides:
+- **`trtol` hardly speaks here.** The deck's print step bounds the steps: some 520 to 530 for 500 prints. On the MESFET ring every `trtol` from 7 to 1 gives the same 516 steps, bit for bit. A step bound of the devices' own has nothing to hold.
+- **The error is lateness, not shape.** Every swing is right within 0.11% either way.
+- **One run says little.** Where the points fall moves the error twofold and more, so the table is of 40 runs each way, all tolerances moved together by 0.8 to 1.25 (`moved.py`, on models with `hfet2`'s mend of 033e5beb). The middle run; in brackets the least and the most:
+
+| Circuit | iterations: marks | complete | ngspice | rms error, V: marks | complete | ngspice |
+|---|---|---|---|---|---|---|
+| `mesa` ring | 1,504 | 1,513 | 1,949 | 0.0369 | 0.0358 | 0.0373 |
+| `mesa` chain | 1,113 | 1,112 | 1,324 | 0.0017 | 0.0017 | 0.0017 |
+| `hfet1` chain | 1,786 | 1,281 | 2,026 | 0.0089 (0.0044, 0.0098) | 0.0129 (0.0114, 0.0160) | 0.0137 (0.0120, 0.0163) |
+| `hfet2` chain | 1,887 | 1,472 | 1,932 | 0.0088 (0.0047, 0.0150) | 0.0164 (0.0089, 0.0220) | 0.0163 (0.0141, 0.0184) |
+| `hfet2` ring | 3,904 | 2,397 | 3,278 | 0.0151 (0.0072, 0.0221) | 0.1129 | 0.1120 |
+| `hfet1`, 200 loaded | 2,166 | 1,018 | 2,336 | 0.0020 (0.0019, 0.0024) | 0.0084 (0.0045, 0.0108) | 0.0092 (0.0075, 0.0108) |
+
+  The ring's 0.11 V is a period 0.86% short, ngspice's 0.85%, with the marks 0.24% long.
+- **Complete partials have ngspice's error:** pair by pair 0.96, 0.96, 0.96, 1.03, 1.01 and 0.99 of it, at 0.47 to 1.01 of today's iterations. The line beside, 1.02 on each, is missed by `hfet2`'s chain.
+- **The marks' smaller error is Newton's failures cutting a step below the print step, and it goes with the print step.** At a half and a quarter of it both ways have nearly the same error (one run each):
+
+| Circuit | at the print step: marks, complete | half | a quarter |
+|---|---|---|---|
+| `hfet1` chain | 0.0040, 0.0131 | 0.0067, 0.0057 | 0.0030, 0.0027 |
+| `hfet2` chain | 0.0081, 0.0218 | 0.0066, 0.0067 | 0.0035, 0.0032 |
+| `hfet2` ring | 0.018, 0.113 | 0.038, 0.040 | 0.017, 0.017 |
+| `hfet1`, 200 loaded | 0.0019, 0.0049 | 0.0034, 0.0044 | 0.0026, 0.0026 |
+
+  In these runs halving the step with the marks gives a worse answer on three of the four; with complete partials the error falls every time.
+- **Where the iterations go** (200 loaded): 433 steps tried at 5.0 iterations with the marks, 332 at 3.1 without. Of the 1,140 saved some 830 are passes a step and 310 are steps.
+- **ngspice 47 does not solve the last circuit.** Its outputs rest at -0.28 and 0.00 V under a supply of 2 V, and nothing switches: its HFET1 never resets the flag of a reversed channel, so every transistor after one is taken as reversed. Its head (5314f238) starts at 1.96 and 0.21 V, as ours does. Its rows above are the head's; on the other five both releases give the same.
+
+*The clock against a release that solves it.* The 200 inverters, analysis alone, one quiet core, three turns that agree within 1%:
+
+| | with 60 ohm | without |
+|---|---|---|
+| ours, the marks | 684 ms | 476 ms |
+| ours, complete partials | 409 ms | 365 ms |
+| ngspice's head | 665 ms | 548 ms |
+| ngspice 47, a wrong answer | 378 ms | 240 ms |
+
+*Taken* (25 December 2026, DECISIONS M19): ngspice's error is what the owner asks for, so the marks are out. An accuracy that is an accident is no property. By `ab.py`, nine pairs on one core, alone, a second copy of the old program within 0.005:
+
+| Circuit | before | after | |
+|---|---|---|---|
+| `mesa` ring, chain | 9.96, 7.21 ms | 10.22, 7.34 ms | 1.02, 1.02 |
+| `hfet1` chain | 14.95 ms | 11.84 ms | 0.79 |
+| `hfet2` chain, ring | 13.33, 26.41 ms | 11.08, 17.61 ms | 0.83, 0.67 |
+| `hfet1`, 200 loaded | 696 ms | 412 ms | 0.59 |
+
+The MESFETs save no iteration and compute a slope more. The sweep of `sweep.py` over the three (2,885 cards that run) names cards nobody writes, a permittivity of 1e-3 F/m or a velocity of 1 m/s, and no card of the corpus' 19.
+
 ## The survey: no other model hides one
 
 `card-slopes` (driver.zig) reads decks and holds each partial of each card to the central difference of its value, at 96 random points, from 0 to 1.2 V and from

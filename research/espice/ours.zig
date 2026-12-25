@@ -169,7 +169,7 @@ fn dense(gpa: Allocator, arena: Allocator, io: std.Io) !void {
             @memcpy(matrix, values);
             @memset(x, 1);
             const t0 = now(io);
-            try linear.dense_lu.solveDense(n, matrix, x);
+            _ = try linear.dense_lu.solveDense(n, matrix, x);
             time.* = @intCast(now(io) - t0);
         }
         std.debug.print("dense{d} once 1 refactor {d}\n", .{ n, median(factors) });

@@ -569,7 +569,7 @@ wrong	noise/device_bsim4_noise_ad_velocity_lc_zero.sp	Noise Spectral Density Cur
 wrong	noise/device_bsim4_noise_rsh_nrd.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 2.02090098e-09, not 2.0209009628190556e-09, 7.05602 tolerances off
 wrong	noise/device_bsim4_noise_tnoimod1.sp	Integrated Noise: v(onoise_total)[0] = 0.000169482565, not 0.0001689558344698984, 31.1757 tolerances off; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
 wrong	noise/device_bsim4_noise_triode.sp	Integrated Noise: v(onoise_total)[0] = 0.00012640469, not 0.00012623758615883267, 13.2373 tolerances off; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
-wrong	noise/device_vbic_noise_scale.sp	Integrated Noise: v(inoise_total)[0] = 0.000125236828, not 0.00012926517230443, 31.1634 tolerances off; kept: ngspice's total at 25 points a decade; at 1,000 it is ours
+wrong	noise/device_vbic_noise_scale.sp	Integrated Noise: v(inoise_total)[0] = 0.000125236788, not 0.00012926517230443, 31.1637 tolerances off; kept: ngspice's total at 25 points a decade; at 1,000 it is ours
 refused	noise/differential_balanced.sp	an output between two nodes is not built
 refused	noise/differential_unbalanced.sp	an output between two nodes is not built
 refused	noise/diode_self_heating_noise.sp	'dmod' after a model's name: more nodes than this element has here, or a value without its name
@@ -965,7 +965,7 @@ refused	tran/cpl_tran_sine_past_2048.sp	the engine has no 'P' element
 pass	tran/dc_only.sp	
 refused	tran/device_coupled_tlines.sp	the engine has no 'P' element
 pass	tran/device_cswitch.sp	
-wrong	tran/device_hfet_inverter.sp	Transient Analysis: v(3)[92] = 0.24764592, not 0.24567978284179, 2.6604 tolerances off
+wrong	tran/device_hfet_inverter.sp	Transient Analysis: v(3)[90] = 0.441630449, not 0.43877528389051, 2.16575 tolerances off
 pass	tran/device_ic_no_uic.sp	
 refused	tran/device_ic_uic.sp	an element's 'ic' under 'uic' is not built: give its nodes with .ic
 pass	tran/device_inductor.sp	
@@ -988,7 +988,7 @@ pass	tran/finite_rise_positive.sp
 refused	tran/gear_maxord6_ngspice.sp	an order of 6 is not built: a transient runs at order two
 pass	tran/ic_large.sp	
 pass	tran/ic_negative.sp	
-refused	tran/ic_no_uic_op.sp	an .ic without 'uic' on this card holds the nodes while the start is solved, which is not built
+pass	tran/ic_no_uic_op.sp	
 pass	tran/ic_small.sp	
 pass	tran/island_series_short.sp	
 refused	tran/jitter_sffm.sp	no measurement is called 'jitter'

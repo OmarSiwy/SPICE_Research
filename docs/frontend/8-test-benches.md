@@ -200,7 +200,14 @@ Monte Carlo: 200 runs
 - **With a kit,** switch its own statistics on: `.param mc_mm_switch=1` for mismatch and `mc_pr_switch=1` for process with SkyWater's, `sw_stat_mismatch=1` and `sw_stat_global=1` with GlobalFoundries', whose process moves in the corner `statistical` alone. Without them every run is the same, and a warning says so.
 - **What is collected:** the operating point and every `.meas`, a row a run; `out=` writes the table. With no `.meas` on it, each waveform is kept, with `(mc=17)` in its name.
 - **To look at one run,** the worst perhaps: `.mc 1 first=176` is run 176 again, alone; they are counted from 0. `seed=2` is another set of numbers.
-- **How many?** A sigma from `n` runs is known to 1 in `√(2n)`: 13% from 30, 5% from 200, 2% from 1,000. The mean is known sooner. To say something of 1 chip in 1,000 you need several thousand.
+- **How many?** A sigma from `n` runs is known to 1 in `√(2n)`: 13% from 30, 5% from 200, 2% from 1,000. The mean is known sooner. To say something of 1 chip in 1,000 you need several thousand. Two examples from checking this against ngspice:
+
+  | SkyWater, sigma of | few runs | many runs |
+  |---|---|---|
+  | a small n-type's threshold, process | 3.04 mV from 2,000; ngspice 3.16 | 3.11 from 20,000; ngspice 3.13 from 10,000 |
+  | a small n-type's current, mismatch | 280 nA from 1,000 of ngspice's | 269.4 from 20,000; ngspice 269.4 from 8,000 |
+
+- **SkyWater's resistors** hardly move with `mc_pr_switch=1`: the kit writes the 3 to 5% of their sheets as a share of zero, `gauss(0, 0.035, 1)`, which is zero in ngspice too. Their mismatch works. For the spread between chips step the corners.
 
 `.mc 200 0.05`, with a second number, lets every resistor, capacitor, coil and source of a deck stray by 5% of itself: a quick look, with no expressions.
 
@@ -374,6 +381,7 @@ ringing             =  2.094481e-07 targ=  2.730394e-07 trig=  6.359133e-08
 - Give edges a real length. `pulse(0 1.2 0 0 0 ...)` gets edges of one print step, which is seldom what you mean.
 - Put parameters on everything you may change, and let `vdd/2` follow `vdd`.
 - When in doubt about accuracy, run again with `.option reltol=1e-5`. If the answer moves, the first was not good enough.
+- Run an oscillator with a finer print step as well: no step is longer than that, and often none is shorter. A ring of eleven HEMTs has a period 0.9% short at 120 print steps a period, as in ngspice, and a finer print step mends it in both.
 - Run `circuit-spice check` after an edit: it reads the deck and says what it does not understand without simulating.
 
 Next: [when a deck is refused](9-refusals.md).
