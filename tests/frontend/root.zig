@@ -875,6 +875,42 @@ test "two transients with uic, and a word behind one, come to an end" {
     try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, "word\nv1 a 0 1\nr1 a 0 1k\n.tran 10p 1n uic zz9\n"));
 }
 
+test "an .ic without uic holds its nodes while a transient's start is solved, and no other analysis hears of it" {
+    // Oracle: closed form and ngspice 47 (`cktload.c`, MODETRANOP): a node let go from 1 V falls as exp(-t / R C); one that
+    // rests on a source at the volts of the card changes nothing, alone or in a chain; an .ic says more than a .nodeset;
+    // the .op beside it is the circuit's own. A latch written to either state stays there.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "let go\nv1 in 0 0\nv2 up in 2\nr1 in out 1k\nc1 out 0 1p\nr2 up x 1k\nr3 x 0 1k\n.nodeset v(out)=0.3\n.op\n.option reltol=1e-6\n.tran 2p 1n 0 2p\n";
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    for ([_][]const u8{ ".ic v(out)=1\n", ".ic v(in)=0 v(up)=2\n.ic v(out)=0.5 v(out)=1\n" }) |card| {
+        errdefer std.debug.print("{s}\n", .{card});
+        const told = try answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ deck, card }));
+        try testing.expectApproxEqAbs(0, try last(told.results[0], "v(out)"), 1e-9);
+        const fall = told.results[1];
+        const at = for (fall.varnames, 0..) |name, column| {
+            if (std.mem.eql(u8, name, "v(out)")) break column;
+        } else return error.NoColumn;
+        try testing.expectApproxEqAbs(1, fall.data[at], 1e-6);
+        for (0..fall.npoints) |point| {
+            const row = fall.data[point * fall.varnames.len ..][0..fall.varnames.len];
+            try testing.expectApproxEqAbs(@exp(-row[0] / 1e-9), row[at], 1e-5);
+        }
+    }
+    try testing.expectEqual(2, notes.rows.items.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "as in ngspice") != null);
+    // What a coil holds the run finds.
+    try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, "coil\nv1 a 0 1\nr1 a b 1k\nl1 b 0 1u\n.ic v(b)=0.5\n.tran 1n 1u\n"));
+    try testing.expect(std.mem.startsWith(u8, notes.rows.items[2].text, "v(b) is held by a coil"));
+    const latch = "latch\nvdd vdd 0 1.8\nm1 q qb 0 0 n w=2u l=1u\nm2 qb q 0 0 n w=2u l=1u\nr1 vdd q 20k\nr2 vdd qb 20k\nc1 q 0 1f\nc2 qb 0 1f\n.model n nmos level=1 vto=0.5 kp=1m\n.tran 1p 1n\n";
+    const low = (try answer(arena.allocator(), latch ++ ".ic v(q)=0.1 v(qb)=1.7\n")).results[0];
+    const high = (try answer(arena.allocator(), latch ++ ".ic v(q)=1.7 v(qb)=0.1\n")).results[0];
+    try testing.expectApproxEqRel(3.4409051035e-2, try last(low, "v(q)"), 1e-4);
+    try testing.expectApproxEqRel(1.7999999638, try last(low, "v(qb)"), 1e-6);
+    try testing.expectApproxEqRel(try last(low, "v(qb)"), try last(high, "v(q)"), 1e-9);
+}
+
 test "under uic every node starts at zero, and a source's first step goes through a capacitor" {
     // Oracle: by hand, and ngspice 47 on the same decks within 1e-6. A high pass answers a step of 1 V with exp(-t / R C);
     // two equal capacitors halve it; an .ic holds what it names; a sine that starts at 1 V is a step of 1 V as well.
@@ -1164,7 +1200,8 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\n.dc v1 0 1 0\n", .value, 3 },
         .{ "t\nv1 a 0 1\n.ac dec 0 1 10\n", .value, 3 },
         .{ "t\nv1 a 0 1\n.tran 0 1\n", .value, 3 },
-        .{ "t\nv1 a 0 1\n.ic v(a)=1\n.tran 1n 1u\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1.8\n.ic v(a)=1.2\n.tran 1n 1u\n", .value, 3 },
+        .{ "t\nv1 a 0 1\nv2 b a 2\nr1 b 0 1k\n.ic v(b)=2\n.tran 1n 1u\n", .value, 5 },
         .{ "t\nv1 a a 1\n.op\n", .value, 2 },
         .{ "t\n.subckt s p\nx1 p s\n.ends\nx1 a s\nv1 a 0 1\n.op\n", .structure, 3 },
         .{ "t\nv1 a 0 1\n.option reltol=-1\n.op\n", .value, 3 },

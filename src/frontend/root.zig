@@ -206,6 +206,7 @@ pub const Deck = struct {
                     defer passing.deinit();
                     if (pass.step == 0) try saySilent(deck, notes, &job, try run.omittedNoise(passing.allocator(), job.session));
                     const report = try run.run(gpa, passing.allocator(), io, pool, &ledger, job.session);
+                    try sayHeld(deck, notes, &job, &report);
                     try answers.add(&job, &report);
                     if (report.adrift.len != 0) try sayAdrift(deck, notes, &job, report.adrift);
                 }
@@ -369,6 +370,16 @@ fn saySilent(deck: *const Deck, notes: *Notes, job: *const Job, silent: []const 
         }
         try notes.warn(&deck.outline.files, .ignored, deck.outline.controls.items[asked.control].card, "this noise has no part of{s}, where a model's card gives any: the true noise is larger", .{named.items});
     }
+}
+
+/// Refuses the deck where a transient could not hold a node that an `.ic` names.
+fn sayHeld(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void {
+    for (report.refusals) |refusal| if (refusal) |why| if (why == .held) {
+        const card = for (deck.outline.controls.items) |control| {
+            if (control.kind == .initial) break control.card;
+        } else unreachable; // nothing else asks to hold a node
+        return notes.refuse(&deck.outline.files, .unsupported, card, "v({s}) is held by a coil or by a source that follows another, whose current would carry the difference: ngspice runs on with it. Give the coil its resistance, or start with 'uic'", .{job.built.circuit.nodeName(.from(why.held.index()))});
+    };
 }
 
 /// Names the first of `nodes`, which no DC current reaches, and says what their level is worth.

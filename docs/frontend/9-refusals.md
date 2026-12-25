@@ -41,7 +41,6 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | the noise of ports (`.sp ... 1`) | `.noise` with the port as its source |
 | `.meas fft` | the figures `.fft` gives by itself |
 | HSPICE's `sweep monte=200` | `.mc 200` |
-| `.ic` without `uic` | `uic`, or `.nodeset` |
 | `ic=` on an element, under `uic` | `.ic` with its nodes |
 | noise away from 27 degrees | none yet |
 | a negative resistance | `G` with its own nodes as control |
