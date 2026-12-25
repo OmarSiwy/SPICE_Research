@@ -452,9 +452,7 @@ pub const Elaborator = struct {
         const terminals = layout.terminal_count;
         if (terminals != nodes and !(letter == 'q' and terminals == 4) and !switched and !(models.isWarm(@tagName(kind)) and nodes + 1 == terminals)) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
         const together = placed.parallel * parallel;
-        if (letter == 'd') if (model.unlikeRelease(geometry.items, together)) |what| {
-            try evaluator.notes.warn(&elaborator.outline.files, .ignored, model.place, "ngspice 47 {s}; not here, nor in ngspice's own source since", .{what});
-        };
+        if (model.unlikeRelease(geometry.items, together)) |what| try evaluator.notes.warn(&elaborator.outline.files, .ignored, model.place, "{s}", .{what});
         const counts = together != 1 and try elaborator.cards.countsItself(elaborator.gpa, model);
         if (counts) try geometry.append(elaborator.arena, .{ .name = "m", .value = together });
         placed.parallel = if (counts) 1 else together;

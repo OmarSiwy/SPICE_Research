@@ -410,6 +410,30 @@ test "a resistor and a capacitor given by their size have ngspice's value, and t
     try testing.expectEqualStrings("a model of type r has no parameter 'tref': left out", read.notes.rows.items[0].text);
 }
 
+// Oracle: `mos2load.c` of ngspice 47: the saturation voltage under VMAX is under 0 where the gate is under the threshold and no NFS is given, and nowhere else.
+test "a level 2 card whose transistors ngspice lets conduct under their threshold is named, once" {
+    if (!@hasField(@import("device").Kind, "mos2")) return error.SkipZigTest;
+    const deck =
+        \\level 2
+        \\.model bare nmos level=2 vto=1 vmax=1e5
+        \\.model states nmos level=2 vto=1 vmax=1e5 nfs=1e11
+        \\.model slow nmos level=2 vto=1
+        \\v1 a 0 0.6
+        \\m1 a a 0 0 bare
+        \\m2 a a 0 0 bare w=2e-5
+        \\m3 a a 0 0 states
+        \\m4 a a 0 0 slow
+        \\.op
+        \\
+    ;
+    var read: Read = undefined;
+    try read.init(testing.allocator, deck, 1);
+    defer read.deinit(testing.allocator);
+    try testing.expectEqual(@as(usize, 1), read.notes.rows.items.len);
+    try testing.expectEqual(@as(u32, 2), read.notes.rows.items[0].line);
+    try testing.expect(std.mem.find(u8, read.notes.rows.items[0].text, "under its threshold") != null);
+}
+
 // Oracle: the source of ngspice 47 beside its head (`dioload.c`, `diotemp.c`, `diosetup.c`), where the two draw another current: once a model, and nothing of a
 // diode where they agree. And the manual, 7.2.2: `AREAeff = AREA m`, so two side by side carry twice one's current, at level 3 with sides too, where 47 has four times.
 test "a diode that release 47 of ngspice treats otherwise than its own later source is named" {
