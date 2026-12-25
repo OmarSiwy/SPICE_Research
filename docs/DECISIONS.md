@@ -2028,6 +2028,13 @@ an open end, and RSH counts here; `jfet2acld.c:52` hands on voltages as they are
 *One law of level 2 is not followed.* With VMAX and without NFS, and only with the gate under the threshold, the least root puts the saturation voltage under 0, and ngspice's channel then carries up to 0.33 mA from the first nanovolt on, in either direction, and nothing at rest, where the same file calls it off (`mos2load.c:911` beside `:928`).
 A node behind such a transistor has no operating point: with that law `mem_plus` found none and `voter` stopped after 60 steps, where ngspice needs over 400 s on both. Here the saturation voltage is 0 at least, so the current is 0 up to the threshold and grows from there without a jump. On the cards of 17 decks, 240 gate and
 6 body voltages each, it is under 0 at 19,501 points, all under the threshold and all on the 178 cards of those two decks that have no NFS; the reader names such a card (`Model.unlikeRelease`). With the bulk 0.2 to 0.35 V forward it has been seen at the threshold of a card with NFS too, once in 4,000, with a VMAX of 2e4: there ours is off where ngspice has 9 uA.
+*Level 2 with VMAX and a GAMMA of 0* (given as 0, or left out with NSUB; the lead's word, 25 December 2026). The quartic is then a quadratic in x^2, and `a3` of the closed form the root of what should be exactly 0: by the sign of a rounding ngspice 47 has its root at one gate voltage
+(37 of 70 on one card), no limit of the velocity at the next (26) and NaN at a third (7), and our file threw the same coin, so that Newton met a law with jumps and five of 2,000 random cards had an operating point in one of two builds only. Here it is the root, Vdsat = 2 a b / (a + b + sqrt(a^2 + b^2)),
+a the voltage over the threshold and b = VMAX L / mu. *That it is the limit and not a choice:* the quartic's root to sixty digits comes down to it as GAMMA falls, a tenth for a tenth, from 4e-2 V off at 0.1 to 4e-7 at 1e-6, and so does ngspice's own Vdsat, 1.4e-3 V at 0.01 to 1.4e-7 at 1e-6.
+*Where it takes over:* under a GAMMA of 1e-6, where it is 2 uV from the other at most; there doubles still give the closed form to 0.05 uV and never NaN, at 1e-7 it is NaN at 5% of random places and from 1e-8 on at a third. Held by `Quartic` in `tests/frontend/root.zig` and by ngspice's numbers at 1e-3, 1e-4 and 1e-5.
+*On 2,000 random cards* against the file before: 994 with a body effect keep their currents to 1e-9 but for two leakages (3.5e-7 of 6e-14 A at most); of 204 with VMAX and none, 163 part and 41 have an answer that neither the file before nor ngspice had; where ngspice answers it is with the new law in 2,780 currents at rest,
+with the old in 108 and with neither in 3.
+*Its angle* is taken without `atan` and cosine, for a kernel has neither: three Newton steps on 4 t^3 - 3 t = c. The two forms are 2e-13 V apart, and where two roots all but meet 7e-8, as far as each is from the true one there.
 *At rest*, under 1e-10 V between drain and source, ngspice sets the current to 0 and not the conductance, which is the linear region's: it holds the node behind a pass gate, and ours is the same.
 *Upstream* has since mended level 2's partials (dfbbc64, 7 October 2026) towards the slopes of its current, which ours are; its currents are 47's.
 *Held* by nine more cards, n and p, of `tests/fixtures/ngspice_defaults.zon`, all red before, and by a pass gate at rest between two nodes, at 100 MHz to 1e-6.
@@ -2072,7 +2079,7 @@ current with `capmod=3`; and a card with `paramchk=1` has its A2 over 1 taken as
 two equal ones in one deck the second draws 1.9% less under threshold; and `xdif` of a card is stored as `xbjt` (`b3soidd.c`). The lead's yes, 25 December; the reader says the first once where a deck has two equal ones, and the guide lists both (5-models.md). `bsimsoi`, levels 10 and 58, is in no build and is refused by name.
 *BSIM3 at rest:* 0 of 163 cards off, as 3.3.0 and as 3.2.4. It has no charges and none of the length, width and product versions of its parameters, and refuses both by name. From Berkeley's own two cards, a third of each moved: 40 of 176 off, all by A2, and none without it.
 *When ngspice 47 is left.* It is the oracle, but for three kinds of place: where upstream has mended it, where its manual says otherwise, and where its result breaks what the device is (off carries nothing; a passive element gives no power; the currents of the terminals sum to zero).
-Then the reader says so where a card meets it, and a deck shows what it costs. The third kind needs the lead's word each time; so far they are two: level 2 under its threshold with VMAX and no NFS, and the two HFETs reversed (both below), for a transistor whose ends are alike carries the same current when they are exchanged, as ngspice's own MESA does. No card shows the second, so the guide says it (`docs/frontend/9-refusals.md`).
+Then the reader says so where a card meets it, and a deck shows what it costs. The third kind needs the lead's word each time; so far they are three: level 2 under its threshold with VMAX and no NFS, level 2 with VMAX and no body effect, and the two HFETs reversed (all below), for a transistor whose ends are alike carries the same current when they are exchanged, as ngspice's own MESA does. No card shows the second, so the guide says it (`docs/frontend/9-refusals.md`).
 *Where ngspice's two versions part.* The diode has three such places, and the head is followed in all three:
 recombination in reverse (`a69b65c`, 26 October 2026: 47 took it "only at the fixed voltage", "without the voltage dependence of the generation factor"): a depletion layer grows with the reverse voltage and generates with its volume, so the physics is with the head;
 `m` at level 3 with `w` and `l` (`8533ad9`, 24 August 2026, under its faults: "currents scaled with m^2"): the manual has `AREAeff = AREA m` (7.2.2), once, and so have two diodes side by side;
@@ -2102,6 +2109,9 @@ ngspice's examples (BFP780, BFQ790) give `rth` and name four nodes. The file is 
 | BSIM3SOI, BSIMSOI, 4 nodes, `shmod=1 rth0` | heats, a node of its own | `shmod` refused by name; BSIMSOI is in no build |
 
 HICUM/L0 and MEXTRAM are no models of ngspice's Q elements.
+
+*HICUM's delay* (25 December 2026). ngspice's card of level 8 counts its releases 2.1 to 2.4 in `flcomp`, 0 where it is not given, and one under 2.3 has its minority charge delayed whatever `flnqs` says (`hicum2setup.c:477`). Our file is release 3.2.0, whose `flnqs` alone decides, so a card without `flcomp` was up to 101 mV off
+on a stage of 200 ohm in the first 30 ps, complete and silent. The reader now sets `flnqs` on such a card: 0.32 mV, as far as the two releases are apart with `flcomp=2.3`. It is a rule of ngspice's card, so it stands in the reader; a card that calls the model by its own name, `hicumL2_va`, has its file's rule.
 
 **M14. `bsim4va.va` refuses what Berkeley's C calls fatal, by the C's own tests, and four of its equations are the C's again.**
 M13's rule on one file, for SkyWater's 130 nm cards. *Refusal.* The file's ranges were tighter than BSIM4 (`binunit` 0 to 1 where it has 1 and 2, `ua`, `k3`, `lpeb` from 0 up) and refused every card of the kit. C has no ranges: `b4check.c` tests 58
@@ -3016,6 +3026,10 @@ MOS1's limiter needs the threshold at the last iterate, which a kernel's cannot 
 - 5,260 points a shape, terminals within 5 V, evaluated from what each side had kept at a first point: within 1e-12, but where a plane cancels to nothing (1.2e-19 A, 1.3e-28 C at most).
 - 37 s of compiling. `gm6`, `g1310` and `hussamp`, 5 to 16 transistors, would have gained 0.67 to 0.90 and have no shape for want of it.
 - Held out, once: `cram` 0.38, `ring` 0.44, `mosrect` 0.55, `pump` 0.89 (disturbed as well); errors `pump` 0.094 to 0.026 of the swing, `sram` 0.0030 to 0.0013, `mosrect` 7.4e-5 to 8.5e-5, the others as they were.
+
+**VK18. Kernels for BSIMSOI's dynamically depleted transistor, `b3soidd`: refused by the generator.** (The line was committed before any run, 25 December 2026, branch `kernel-soi`.)
+`soi_ring`, 1,002 of them with floating bodies on two cards, is 1.10 of ngspice 47 on one core at 1acd50ab, 95% of it evaluation through VerA, 881 ns a transistor; its lanes are full. *The line* was VK17's: evaluation at most half, no row slower than 1.10, VerA's own values, the error no worse over eight grids.
+*Result:* no kernel. VerA's generator (E0541): "no straight-line kernel of `b3soidd`: its reference terminal is tied to ground", with the source as the reference. No way round it is tried; none of the line's numbers was reached.
 
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
