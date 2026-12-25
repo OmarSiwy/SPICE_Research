@@ -658,6 +658,38 @@ test "under uic every node starts at zero, and a source's first step goes throug
     }
 }
 
+test "under uic nothing moves where every terminal of a device with nodes of its own is given one voltage" {
+    // Oracle: no current without a voltage, and ngspice 47, which takes a device's volts from its outer nodes there
+    // (`MOS1getic`). One alone keeps its nodes in the matrix, three alike are closed over them where their kernel has a block.
+    // `research/models/given_start.py` asks every kind of the library, beside ngspice.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const Case = struct { []const u8, []const u8, []const u8 };
+    for ([_]Case{
+        .{ "diode", "d! a! g! n", "d(is=1e-14 rs=100 cjo=1p)" },
+        .{ "mos1", "m! a! g! s! s! n w=10u l=1u nrd=1 nrs=1", "nmos(level=1 vto=0.5 kp=100u tox=1e-8 rsh=70 cgdo=3e-10 cgso=3e-10)" },
+        .{ "bsim4va", "m! a! g! s! s! n w=10u l=1u nrd=1 nrs=1", "nmos(level=14 version=4.8.2 toxe=3n rsh=70)" },
+        .{ "gummel_poon", "q! a! g! s! n", "npn(is=1e-16 bf=100 rb=100 rc=50 re=1 cje=1p cjc=1p)" },
+        .{ "jfet", "j! a! g! s! n", "njf(beta=1m vto=-2 rd=50 rs=50 cgs=1p cgd=1p)" },
+        .{ "hfet2", "z! a! g! s! n l=1u w=10u", "nhfet(level=6 rd=60 rs=60)" },
+    }) |case| inline for (.{ "1", "123" }) |copies| {
+        errdefer std.debug.print("{s}, {d} alike\n", .{ case[0], copies.len });
+        if (std.meta.stringToEnum(device.Kind, case[0]) == null) continue; // `-Dmodels=all` has it
+        var deck: std.ArrayList(u8) = .empty;
+        try deck.print(arena.allocator(), "given\nv1 sup 0 2\n.ic v(sup)=2\n.model n {s}\n.tran 1p 100p uic\n", .{case[2]});
+        for (copies) |copy| for ([_][]const u8{ case[1], "\nr! sup a! 1k\nc! g! 0 5f\ncs! s! 0 5f\n.ic v(a!)=2 v(g!)=2 v(s!)=2\n" }) |lines| {
+            try deck.appendSlice(arena.allocator(), try std.mem.replaceOwned(u8, arena.allocator(), lines, "!", &.{copy}));
+        };
+        const told = try answer(arena.allocator(), deck.items);
+        try testing.expectEqual(.complete, told.statuses[0]);
+        const result = told.results[0];
+        for (result.varnames, 0..) |name, column| if (name[0] == 'v') {
+            var row = column;
+            while (row < result.data.len) : (row += result.varnames.len) try testing.expectApproxEqAbs(2, result.data[row], 1e-9);
+        };
+    };
+}
+
 test "measurements are read as ngspice reads them" {
     // Oracle: a ramp of 1 V in 1 s from 1 s on, by hand; what each prints is the output layer's, tested there.
     const gpa = testing.allocator;

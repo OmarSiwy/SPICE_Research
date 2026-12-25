@@ -241,13 +241,16 @@ test "replay on transistors closed over their inner nodes stays within ngspice's
     }
 }
 
-test "a start given by its nodes alone puts the inner nodes where they rest" {
+test "a start given by its nodes alone puts the inner nodes where they rest, closed over or in the matrix" {
     // Oracle: the operating point the nodes are taken from, which has the inner nodes too. The run given all of it and
     // the run given the nodes with zeros for the rest take the same steps to the same answers.
     const gpa = testing.allocator;
-    for ([_]bool{ false, true }) |drawn_out| {
-        var circuit = try chain(gpa, 5, drawn_out);
+    const Case = enum { closed, drawn_out, whole, bipolars };
+    for (std.enums.values(Case)) |case| {
+        if (case == .bipolars and !@hasField(device.Kind, "gummel_poon")) continue; // `-Dmodels=all` has it
+        var circuit = if (case == .bipolars) try bipolars(gpa, 2, 1) else try chain(gpa, 5, case == .drawn_out);
         defer circuit.deinit();
+        const pins: plan.Overrides = if (case == .whole) .{ .unknowns = .whole } else .{};
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
         var tight: [2]run.Report = undefined;
@@ -256,7 +259,7 @@ test "a start given by its nodes alone puts the inner nodes where they rest" {
         for (&tight, [2]bool{ false, true }) |*report, nodes_alone| {
             const start = try arena.allocator().dupe(f64, given);
             if (nodes_alone) @memset(start[circuit.batches[0].internal(0, 0).index()..], 0);
-            report.* = try solve(arena.allocator(), &circuit, op_and_tran[1..2], .{ .end = 1e-9, .print_step = 20e-12, .start = .{ .initial = start } }, .{}, 1);
+            report.* = try solve(arena.allocator(), &circuit, op_and_tran[1..2], .{ .end = 1e-9, .print_step = 20e-12, .start = .{ .initial = start } }, pins, 1);
             try testing.expectEqual(.complete, report.statuses[0]);
         }
         try testing.expectEqual(tight[0].steps[0].accepted, tight[1].steps[0].accepted);
