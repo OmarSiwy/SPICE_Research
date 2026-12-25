@@ -75,6 +75,17 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 - **Kill line.** Under 3 s gained on `layout_rw`, or over 1.01 of the time on the small layouts.
 - **Evidence.** [card report, section 11](../../../research/campaign/card/core/README.md).
 
+### card-next-inverse A held inverse made while the card goes on: DISCARDED
+
+**2026-12-25.** On the CPU: cannot exist. On a card: counted on an RTX 3070, no code in `src/`.
+
+- **What it is.** Inverses wear out as the circuit moves, and the host makes the next ones while the card waits, 0.6 s each. Here a solve of over 15 applications begins the next, of the last published point; it is handed over 25 or 40 rounds later on every machine alike.
+- **Counted** on `layout_rw` with the long rows in: 1.01 and 0.98 of the applications, 16 and 14 inverses for 9. An inverse may be 60 rounds old and costs no more applications: 0.89 to 0.99 at every age.
+- **Why not.** Only four of today's makings stop the card after the first five, and it takes one of them away: 0.6 of 47.5 s, where its line asked 4.3. A second length of step that comes into use stops the card all the same.
+- **Lesson.** 14 inverses became 9 by another order of sums, at the same steps: what one run makes of them is chance.
+- **What would reopen it.** A run that spends over a tenth of its time on renewed inverses.
+- **Evidence.** [the host's part of a card's run](../../../research/campaign/card/host/README.md).
+
 ### CORE-LEVEL A card refactor scheduled by level or by column: DISCARDED (for blocks under GMRES)
 
 **2026-12-22, campaign, both paths.** On the CPU: cannot exist: it is how a card's threads share one factor; a processor's form is ES-subtree and r5-S5. On a card: closed, priced: for one circuit a launch a level is 490 launches a factor on logic_10k, 1.6 ms on an H100, against 0.51 ms for a round's whole solve in the card's loop, which factors no large matrix. For lanes the measured stand-in lost to one core at one lane and tied at 64. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
