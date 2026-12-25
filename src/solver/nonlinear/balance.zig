@@ -21,6 +21,7 @@
 //! Contents:
 //! - `pub const Missing = struct`: a row that does not balance.
 //! - `pub fn roomOf(context: anytype) usize`: the scratch `missing` works in.
+//! - `pub fn holds(context: anytype, point: anytype, lane: usize) bool`
 //! - `pub fn missing(room: []f64, context: anytype, point: anytype, lane: usize) ?Missing`
 //! - `pub fn refuse(room: []f64, context: anytype, point: anytype, state: *newton.State, step: []const f64, lane: usize) void`
 
@@ -40,6 +41,30 @@ pub fn roomOf(context: anytype) usize {
     var instances: usize = 0;
     for (context.layout.offsets) |of| instances += of.instance_count;
     return 3 * @as(usize, context.system.unknown_count) + instances;
+}
+
+/// Whether `missing` finds nothing for certain, row by row: by the floor alone, or by most of the currents that meet
+/// there. What is left out only adds to what a row may miss (docs/DECISIONS.md SI1 has the inequality). False says nothing. A cell that is
+/// no number is in the residual, and not within it; an unknown may have become one since.
+pub fn holds(context: anytype, point: anytype, lane: usize) bool {
+    if (context.layout.closed) return false;
+    const system = context.system;
+    const currents = system.currents.iteration;
+    const products = system.whole.rows.products.?;
+    // A thousandth under the limit of `worstRow`, which divides where this multiplies.
+    const worst = 0.999 / @sqrt(context.accuracy.reltol);
+    return for (0..system.unknown_count) |row| {
+        const residual = @abs(point.residual[laneIndex(row, lane, point.lanes)]);
+        if (!std.math.isFinite(point.x[laneIndex(row, lane, point.lanes)])) break false;
+        var within: f64 = if (system.voltage[row]) context.accuracy.abstol else context.accuracy.vntol;
+        if (residual <= worst * within) continue;
+        var size = @abs(point.planes.offset[laneIndex(row, lane, point.lanes)]);
+        for (currents.terms[currents.segment_starts[row]..currents.segment_starts[row + 1]]) |term| size += @abs(point.cells[laneIndex(term.cell, lane, point.lanes)]);
+        for (products.slots[products.starts[row]..products.starts[row + 1]], products.columns[products.starts[row]..products.starts[row + 1]]) |slot, column|
+            size += @abs(point.planes.conductance_step[laneIndex(slot, lane, point.lanes)] * point.x[laneIndex(column, lane, point.lanes)]);
+        within += context.accuracy.reltol * size;
+        if (!(residual <= worst * within)) break false;
+    } else true;
 }
 
 /// The row of `lane` that misses the most of its tolerance, with what it
