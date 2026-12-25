@@ -390,7 +390,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Why the row does not stay in GCR.** Its unit is Newton's test of a current, 1e-12 A near zero. In f32 the rounding of the node voltages alone is more than that.
 - **Counted** (`research/flows/count.py`: a made-up block of 3,000 gates, f32, the core's stop, the held matrix factored whole; harder than our decks). At 1 ps 10 to 12 directions with 1, 10 or 100 coils of 0.1 or 1 nH, for 11 to 12 with an ideal supply. At 10 ps 36 to 42 for 38 to 40, but two solves of twelve stalled, both with ten coils behind a factor of half the step. With the row kept and its current near zero, nine of twelve stalled at 10 ps; at 1 mA it does as well as taken out. At 100 ps every solve stalls, the ideal supply's too.
 - **What it assumes.** `1/z` within some 1e5 of its nodes' own conductances, else f32 loses the difference of the two nodes: then f64 and the exact factor, as now.
-- **Not covered.** Mutual inductance, whose row names another current, and controlled sources: refused as today.
+- **Not covered.** Mutual inductance, whose row names another current. Controlled sources were refused too, until [held-controlled](#held-controlled-a-controlled-source-taken-out-of-the-held-solve-with-weights-taken).
 - **Measured** (Ryzen 9 3950X, whole runs; the share of what the refusal costs that comes back, one core and four). A 0 V source in the supply 98 and 97%, in one gate's wire 97 and 92%, a bond wire of 1 nH 50 and 35% for a line of 80%. The bond wire's transient alone, from a given start, 99 and 92%: the rest is its operating point ([coil-start](#coil-start-a-coil-taken-for-a-wire-where-the-operating-point-looks-for-supplies-taken)). Steps, iterations and errors are the exact factor's.
 - **Tried and taken out: a stop that knows of the currents.** In a nearly linear circuit an ammeter's current near zero asked for one iteration of 126 more. Solving every system both ways showed why: after a move of 16,000 tests the volts were good to 0.0007 of theirs and the current off by 9 of its own. A least reach by each current's test mended the quiet solves, not that one, and cost up to 0.7 directions a solve on real decks whose iterations never differed.
 - **Cost.** 345 lines of code where 180 were estimated: the order in which sources hang on each other, and the way back, took the rest. 2 to 3% of a run, serial, so 1,000 transistors with such an unknown on four cores run 4 to 7% slower than with the exact factor. Reading the assembled plane in place, with only the touched entries set apart, would save most of that for a second path in the fill.
@@ -485,6 +485,14 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Coils that are no supply's.** 14 circuits, converters, tanks, chokes, a coil under a load, bond wires: never more iterations than from zero, always the same point. Three small ones, which main's start solved whole, take one or two iterations more than there. A coil with a large resistance of its own is the case that loses: a loaded rail behind 1 or 10 kohm in the coil costs ten iterations, `itl4`, at one input of two, and wins twenty at the other.
 - **Lesson.** Two nodes on one coil must be judged as one. Judged apart, each would hold the other up, and a converter's output would stay at the ground its load ties it to.
 
+### load-path A torn node held by the resistance of its whole path: TAKEN
+
+- **What it is.** The start that needs 2 iterations on a chip (ST1) holds a node at its nearest source's voltage while the links to its held neighbours outweigh its load. A load of several resistors to ground passes that test at every node, each held up by the next, so the gate that drives it starts at 0 V.
+- **Taken, 2026-12-25** (DECISIONS ST14). The whole path's resistance is compared with the load. `logic_10k` with such a load on one gate, on three and on ten: 131, 131 and 133 iterations to 4. No open operating point of 144 takes more.
+- **A freed neighbour counts in series with the load that freed it.** Its link in full would free every node behind it, since no link of a mesh is weaker than a whole path: one freed point, a whole mesh.
+- **What it costs.** Two equal resistors of 20 kohm at a gate: 3 iterations for 2, their middle held at 0 V where the old rule freed it.
+- **Lesson.** The first version of the test passed under the old rule too, for its load was heavy enough for both. A test of a mended rule needs a case between the two thresholds.
+
 ### held-stall A stalled held solve gets a factor of its own matrix at once: TAKEN
 
 - **What it is.** A held solve ends in one of three ways: solved, out of its 25 directions, or stalled, when a direction is no shorter than half the one six before it. Out of directions, it got a factor of its own matrix and was done in 2 more. Stalled, it ran again in f64 behind the same factor and then went to the exact one. Now both get a factor of their own, and one that stalls behind that goes to the exact factor.
@@ -492,3 +500,23 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Measured.** 0.85 of a run at one worker and at four on `logic_10k` with its times 30-fold. Of 739 solves 41 went to the exact factor before, none after; with ten coils 23 of 1,250 before and 1 of 1,247 after.
 - **What it assumed wrongly at first.** That only the held factor goes stale: with the renewal behind that alone 42 solves still went to the exact factor.
 - **What is left.** One solve that stalls behind a factor of its very matrix, 21 ms where an exact one takes 6: most of it is the first exact factor of the run, whose planes are made there.
+
+### held-controlled A controlled source taken out of the held solve with weights: TAKEN
+
+- **What it is.** HF13 takes an ideal source out by making its two nodes one. A controlled one has third nodes: those its row reads (`E`) or those whose rows its current enters (`F`). The node that leaves then stands for its partner and, times the gain, for what is read, and its row goes to its partner's and, times the gain, to those it feeds. A coil's four entries go by the same rule.
+- **Reasoning.** The elimination is exact whatever the gain is, so nothing after it knows of the source. The held factor must stay one of branches, so it is made without the gains, and GCR sees them in the matrix it multiplies by, as it sees a transconductance.
+- **What was hard.** The order. Which node leaves is a tree's question, and a third node must stay: a tree is rooted there. When a source may leave is another: after all it reads. As one step the coupled coils were refused, for a tree rooted at its first source; as two they go. The second goes back along what a source waits for, one visit each: 0.4 s for chains of 5, 20 and 50 thousand numbered at random, where passes over all took 4.1 s for the first two (a build without optimization).
+- **What the gate caught.** Two sources from one node to ground, a loop, read past an array in the shortened walk; my own filter had left that suite out.
+- **Counted.** 1,627 directions on `logic_10k` with and without `E`, 1,632 with `F`, 1,686 with a gain of 100,000 in feedback; 1,628, 1,627 and 1,634 with 10, 100 and 1,000 `E`. No count up to there stops the held way from paying.
+- **Cost on the way.** Copied an entry at a time, the matrix made a run with `E` 1.08 of the deck without on four workers; shared by the workers 1.08 still, a meeting and the lines it moved ate the gain. In whole stretches it is most of the way to nothing on one worker, since almost all entries stand as they stood.
+- **Result.** Over the deck without a source 1.02 and 1.02 on `logic_10k`, 1.01 and 1.03 on `drawn_10k` with `E` and `F` on one worker; on four 1.053 and 1.043, 1.029 and 1.054, for 4.96 and 4.95, 2.29 and 2.28 before. The line was 1.05: missed by 0.004 at most, and taken.
+- **What came along.** `B v=`: its partials move at each iteration, and so do the weights. It refused the factor as `E` did.
+- **What it does not do.** `H`, and with it a netlist's `K`, whose coils are sensed by `H`. With `F` in that place they go: 30 and 100 coils with one ammeter each and a node of 1 uS for its current. At 1 S that node's test of 1 uV is an ampere's millionth, the solve stops too early for the coil beside it, and Newton takes 486 iterations for 300: **a current kept as volts needs the scale at which a volt's test is an ampere's.**
+- **Evidence.** [the lines and their result](../../../research/kernels/logs/controlled.txt); tests in `src/solver/linear/held/tests.zig` and `tests/held.zig`.
+
+### held-border A border around the held factor for the currents it refuses: DISCARDED
+
+- **What it is.** The rows and columns of the refused currents stay outside the held factor; each new factor solves for them once, and a small dense system closes every solve.
+- **Why it is out.** By reading: for `E` and `F` the elimination is exact and leaves nothing to border, at no solve more.
+- **What would reopen it.** A current that reads a current, `H`, alone in a large circuit.
+- **Evidence.** [DECISIONS HF17](../../DECISIONS.md#the-held-factor-candidate-as-linear-part).

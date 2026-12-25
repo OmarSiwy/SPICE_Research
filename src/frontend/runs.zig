@@ -6,6 +6,7 @@
 //!
 //! Contents:
 //! - `pub const Setting = struct`: what the groups of a deck run with.
+//! - `pub fn count(passes: []const Pass) u32`: how many groups may go side by side.
 //! - `pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!u64`
 
 const std = @import("std");
@@ -51,6 +52,13 @@ const Worker = struct { deck: Deck, memory: run.Memory, pool: exec.Pool, scratch
 /// What a group did that the next ones have to know.
 const Told = struct { drawn: u64 = 0, on_card: bool = false };
 
+/// How many steps and runs `passes` are: more than so many workers have nothing to do.
+pub fn count(passes: []const Pass) u32 {
+    var groups: u32 = 1;
+    for (passes[1..], passes[0 .. passes.len - 1]) |pass, before| groups += @intFromBool(pass.step != before.step);
+    return groups;
+}
+
 /// Runs `passes` and puts what they come to into `answers`. Returns how many random numbers were drawn. Errors: the first
 /// group's, in the deck's order, that failed, with what was said up to there in `notes`.
 pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!u64 {
@@ -61,13 +69,18 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
     var scratch: std.heap.ArenaAllocator = .init(system);
     defer scratch.deinit();
     var first = try answers.fresh(scratch.allocator());
-    const told = try group(deck, setting, notes, setup, groups[0], &first);
+    const threads = setting.pool.workerCount();
+    // What one run is best given, where the caller knows: the other workers are for the runs beside it.
+    const alone: u32 = if (@hasField(@TypeOf(setup), "alone")) @min(setup.alone, threads) else threads;
+    var few = setting.pool.first(alone);
+    var ahead = setting;
+    ahead.pool = &few;
+    const told = try group(deck, ahead, notes, setup, groups[0], &first);
     try answers.take(try first.settled(setting.arena, &.{}));
     var taken: u64 = scratch.queryCapacity();
     for (setting.memory.blocks[0..setting.memory.block_count]) |block| taken += block.len;
     const others = groups[1..];
 
-    const threads = setting.pool.workerCount();
     const wanted: u32 = @intCast(@min(threads, others.len));
     const free = if (freeBytes(setting.io)) |bytes| bytes / 2 else std.math.maxInt(u64);
     const fits: u32 = @intCast(std.math.clamp(free / @max(taken, 1), 1, wanted));
@@ -92,7 +105,7 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
         var own: std.heap.ArenaAllocator = .init(system);
         errdefer own.deinit();
         const templates = try own.allocator().dupe(?*const Template, deck.templates);
-        const pool = exec.Pool.init(system, setting.io, @max(1, threads / at_once)) catch return error.OutOfMemory;
+        const pool = exec.Pool.init(system, setting.io, @min(alone, @max(1, threads / at_once))) catch return error.OutOfMemory;
         worker.* = .{ .deck = .{ .arena = own, .outline = deck.outline, .templates = templates }, .memory = .init(system, setting.io), .pool = pool, .scratch = .init(system) };
         ready += 1;
     }

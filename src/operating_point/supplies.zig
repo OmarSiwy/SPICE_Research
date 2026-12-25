@@ -9,11 +9,12 @@
 //! ground ends there). A coil is a wire at rest: the nodes coils join are
 //! one node here, by its source's name where one of them is rigid, and the
 //! coils' rows, not their own, give the others' voltage. `release` then frees the candidates their net does
-//! not hold: a node stays held while its conductance to neighbours held at
-//! the same rigid node outweighs everything else on its row, a load, a
-//! resistor to another net, a device's partials at a probe point. A node
-//! an amplifier drives through its load resistor is freed, a rail's tap is
-//! not. The values are a start: they decide nothing Newton accepts.
+//! not hold: a node stays held while the conductance of its whole path to the rigid node outweighs
+//! everything else on its row, a resistor to another net, a device's partials at a probe point. A node
+//! an amplifier drives through its load resistor is freed, and so is one with a load of several resistors to ground; a
+//! point of a supply mesh with its loads is held, a gate behind a resistor from the supply too, and the middle of a
+//! divider takes the nearer end's voltage, of two equal ends neither's (docs/DECISIONS.md ST14).
+//! The values are a start: they decide nothing Newton accepts.
 //! Cites: round 5 `timeloop/REPORT.md` R2 (P4 on the graph with resistive
 //! nets contracted) and `check/REPORT.md` section 4 (the nearest source,
 //! where a net holds several); Dijkstra, Numerische Mathematik 1, 1959.
@@ -61,6 +62,8 @@ pub const Supplies = struct {
     edge_starts: []u32,
     edge_nodes: []u32,
     edge_siemens: []f64,
+    /// Per node, the resistance of its path to its rigid node; once freed, of the load that freed it.
+    ohms: []f64,
     /// `release`'s work: every node's row at the last probe, its sum of
     /// magnitudes and its sum, and the nodes to look at again.
     magnitudes: []f64,
@@ -80,6 +83,8 @@ pub const Supplies = struct {
         errdefer gpa.free(coils);
         const edge_siemens = try gpa.alloc(f64, edges);
         errdefer gpa.free(edge_siemens);
+        const ohms = try gpa.alloc(f64, nodes);
+        errdefer gpa.free(ohms);
         const magnitudes = try gpa.alloc(f64, nodes);
         errdefer gpa.free(magnitudes);
         const balances = try gpa.alloc(f64, nodes);
@@ -96,6 +101,7 @@ pub const Supplies = struct {
             .edge_nodes = take(&rest, edges),
             .pending = take(&rest, nodes),
             .edge_siemens = edge_siemens,
+            .ohms = ohms,
             .magnitudes = magnitudes,
             .balances = balances,
         };
@@ -114,6 +120,7 @@ pub const Supplies = struct {
         gpa.free(supplies.memory);
         gpa.free(supplies.coils);
         gpa.free(supplies.edge_siemens);
+        gpa.free(supplies.ohms);
         gpa.free(supplies.magnitudes);
         gpa.free(supplies.balances);
         supplies.* = undefined;
@@ -167,9 +174,7 @@ pub const Supplies = struct {
     /// Frees every held node whose net does not hold it at the point
     /// `jacobian` (on `pattern`, one lane) was assembled at, and the
     /// nodes that leaves without a hold of their own. Everything on a node
-    /// stamps its conductance twice in the node's row, once at the far end,
-    /// so a node stays while four times its conductance to neighbours of its
-    /// own origin exceeds its row's sum of magnitudes. The entry at ground,
+    /// stamps its conductance twice in the node's row, once at the far end. The entry at ground,
     /// which no column holds, is what the others leave: a row sums to zero
     /// over every node. Nodes that coils join go or stay as one, their rows
     /// together and the coils' currents left out. Asserts the size of `jacobian`.
@@ -195,8 +200,7 @@ pub const Supplies = struct {
         // net is freed; it is listed at most once at a time.
         var count: usize = 0;
         for (0..last) |node| {
-            if (!supplies.severed(node) or supplies.outweighs(node)) continue;
-            supplies.origin[node] = none;
+            if (!supplies.severed(node) or supplies.keeps(node)) continue;
             supplies.pending[count] = @intCast(node);
             count += 1;
         }
@@ -204,8 +208,7 @@ pub const Supplies = struct {
             count -= 1;
             const freed = supplies.pending[count];
             for (supplies.edge_nodes[supplies.edge_starts[freed]..supplies.edge_starts[freed + 1]]) |node| {
-                if (!supplies.torn(node) or supplies.outweighs(node)) continue;
-                supplies.origin[node] = none;
+                if (!supplies.torn(node) or supplies.keeps(node)) continue;
                 supplies.pending[count] = node;
                 count += 1;
             }
@@ -214,16 +217,20 @@ pub const Supplies = struct {
         supplies.share();
     }
 
-    /// Whether the conductance of torn node `node`, one that stands for itself, to neighbours of its own
-    /// origin outweighs the rest of its row, the resistors among the nodes it stands for left out.
-    fn outweighs(supplies: Supplies, node: usize) bool {
-        var same: f64 = 0;
-        var within: f64 = 0;
+    /// Whether the path of torn node `node`, one that stands for itself, outweighs the load on it; frees it where not. The
+    /// load is its row less the resistors among the nodes it stands for and to neighbours of its own origin; one
+    /// to a freed neighbour counts in series with that one's load, or a single freed point would free a whole mesh.
+    fn keeps(supplies: *Supplies, node: usize) bool {
+        var load = (supplies.magnitudes[node] + @abs(supplies.balances[node])) / 2;
         const edges = [2]usize{ supplies.edge_starts[node], supplies.edge_starts[node + 1] };
         for (supplies.edge_nodes[edges[0]..edges[1]], supplies.edge_siemens[edges[0]..edges[1]]) |neighbour, siemens| {
-            if (neighbour == node) within += siemens else if (supplies.origin[neighbour] == supplies.origin[node]) same += siemens;
+            if (neighbour == node or supplies.origin[neighbour] == supplies.origin[node]) load -= siemens;
+            if (supplies.origin[neighbour] == none) load -= siemens - siemens / (1 + siemens * supplies.ohms[neighbour]);
         }
-        return 4 * same > supplies.magnitudes[node] - 2 * within + @abs(supplies.balances[node]);
+        if (load * supplies.ohms[node] < 1) return true;
+        supplies.origin[node] = none;
+        supplies.ohms[node] = 1 / load;
+        return false;
     }
 
     /// Gives every node the origin of the one that stands for it.
@@ -334,6 +341,7 @@ pub const Supplies = struct {
             const rigid = reached.from == reached.node;
             if (!rigid and supplies.origin[reached.node] != none) continue;
             supplies.origin[reached.node] = supplies.origin[reached.from];
+            supplies.ohms[reached.node] = reached.ohms;
             const edges = [2]usize{ supplies.edge_starts[reached.node], supplies.edge_starts[reached.node + 1] };
             for (supplies.edge_nodes[edges[0]..edges[1]], supplies.edge_siemens[edges[0]..edges[1]]) |node, siemens| {
                 if (supplies.origin[node] != none) continue;
@@ -422,14 +430,14 @@ test "every node a resistor path joins to a source takes the nearest source's va
     for ([_]bool{ false, false, true, true, false, false }, 0..) |expected, node| try testing.expectEqual(expected, supplies.torn(node));
 }
 
-test "a node is freed where its net does not outweigh what else hangs on it, and so are the nodes it held" {
+test "a node is freed where its load outweighs its path to the source, and so are the nodes the load reaches through it" {
     // Oracle: by hand, from the row sums typed below. The net is the ladder a-b-c-d-e of
-    // 1 ohm resistors, `a` at the source. A row's magnitudes from its resistors alone are
-    // twice their conductances: 4, 4, 4 and 2 on b to e. `b`, `c` and `e` carry nothing
-    // else and `d` a device of 8 in all: d's net conductance is 2, and 4 * 2 is not over
-    // 4 + 8, so it goes; `e` then has no neighbour at the source, and `c` one of its two
-    // conductances, which only matches the other (4 * 1 against 4); so does `b`, once `c`
-    // is gone. With a device of 1 at `d` (4 * 2 over 4 + 1) every node stays.
+    // 1 ohm resistors, `a` at the source: b to e lie 1, 2, 3 and 4 ohm from it. A row's
+    // magnitudes from its resistors alone are twice their conductances: 4, 4, 4 and 2 on
+    // b to e; `d` alone has a device, of `load` in all, half of it a conductance. With 0.5 it is 0.25 S
+    // against 1/3 of the path, and all stay. With 8 it is 4 S: `d` goes, and pulls on `e` and on `c`
+    // through 1 ohm with 0.8 S, over their 1/4 and 1/2. `c` then pulls on `b` with
+    // 0.8 S through 1 ohm more, 0.44 S under `b`'s 1: it stays.
     const gpa = testing.allocator;
     var circuit = try circuitOf(gpa, 5, &.{.{ 'a', '0', 1 }}, &.{ .{ 'a', 'b', 1 }, .{ 'b', 'c', 1 }, .{ 'c', 'd', 1 }, .{ 'd', 'e', 1 } });
     defer circuit.deinit();
@@ -439,14 +447,30 @@ test "a node is freed where its net does not outweigh what else hangs on it, and
     var rows: [10]core.UnknownId = undefined;
     for (&rows, 0..) |*row, index| row.* = .from(index % 5);
     const pattern: Pattern = .{ .column_starts = &starts, .row_of = &rows };
-    for ([_]f64{ 1, 8 }, [_]bool{ true, false }) |load, expected| {
+    for ([_]f64{ 0.5, 8 }, [_][5]bool{ .{ false, true, true, true, true }, .{ false, true, false, false, false } }) |load, expected| {
         var supplies: Supplies = try .init(gpa, &circuit);
         defer supplies.deinit(gpa);
         const half = 2 + load / 2;
         supplies.release(pattern, &.{ 1, 2, 2, half, 1, -1, -2, -2, -half, -1 });
-        for (1..5) |node| try testing.expectEqual(expected, supplies.torn(node));
-        try testing.expect(!supplies.torn(0));
+        for (expected, 0..) |held, node| try testing.expectEqual(held, supplies.torn(node));
     }
+}
+
+test "an output with a load of three resistors to ground is not ground's, a gate behind one from the supply is the supply's" {
+    // Oracle: by hand. From `a`, the source, 1 kohm to the gate `b`, which draws nothing. `c` is a stage's output, 0.35 mS of
+    // transistors on it, with 2 kohm, 50 ohm and 2 kohm to ground by `d` and `e`: less than the first resistor's 0.5 mS,
+    // more than the 0.25 of all three, so `c` goes. It pulls on `d` through 2 kohm and its own 2.86 with 0.21 mS, under
+    // the 0.49 of `d`'s way to ground: `d` and `e` stay ground's.
+    const gpa = testing.allocator;
+    var circuit = try circuitOf(gpa, 5, &.{.{ 'a', '0', 1 }}, &.{ .{ 'a', 'b', 1e3 }, .{ 'c', 'd', 2e3 }, .{ 'd', 'e', 50 }, .{ 'e', '0', 2e3 } });
+    defer circuit.deinit();
+    var supplies: Supplies = try .init(gpa, &circuit);
+    defer supplies.deinit(gpa);
+    // Columns: a, b, c, d, e, the source's current; ground's entries are what the others leave.
+    const starts = [_]u32{ 0, 1, 2, 4, 7, 9, 9 };
+    const pattern: Pattern = .{ .column_starts = &starts, .row_of = &.{ .from(1), .from(1), .from(2), .from(3), .from(2), .from(3), .from(4), .from(3), .from(4) } };
+    supplies.release(pattern, &.{ -1e-3, 1e-3, 0.85e-3, -0.5e-3, -0.5e-3, 20.5e-3, -20e-3, -20e-3, 20.5e-3 });
+    for ([_]bool{ false, true, false, true, true }, 0..) |held, node| try testing.expectEqual(held, supplies.torn(node));
 }
 
 test "the middle of an even divider to ground is not held" {

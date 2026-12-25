@@ -28,6 +28,7 @@
 //!     - `pub fn measures(deck: *Deck, arena: Allocator, notes: *Notes) Error![]const core.Measure`
 //!     - `pub fn build(deck: *Deck, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!Job`
 //!     - `pub fn simulate(deck: *Deck, memory: *run.Memory, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, setup: anytype) (Error || run.Error)!Simulated`
+//! - `pub const groupsIn`: how many steps and runs a deck's passes are.
 //! - `pub const Simulated = struct`: a deck's answers.
 //!     - `pub fn printMeasures(simulated: *const Simulated, writer: *std.Io.Writer, cards: []const core.Measure) std.Io.Writer.Error!void`
 //!     - `pub fn printSpreads(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
@@ -59,11 +60,14 @@ const runs = @import("runs.zig");
 const walk = @import("walk.zig").walk;
 const Files = @import("files.zig").Files;
 const Template = @import("template.zig").Template;
+const Network = @import("ports.zig").Network;
 pub const Notes = @import("notes.zig").Notes;
 pub const Note = @import("notes.zig").Note;
 pub const Code = @import("notes.zig").Code;
 pub const Answers = @import("answers.zig").Answers;
 pub const hidden = place.hidden;
+/// How many steps and runs a deck's passes are.
+pub const groupsIn = runs.count;
 
 pub const Pass = passes_module.Pass;
 
@@ -167,7 +171,8 @@ pub const Deck = struct {
     /// that has nothing to add between. One that asks `advise` first builds
     /// the pass itself. The steps of a `.step` and the runs of an `.mc` go side
     /// by side (`runs.zig`), with the same bytes at any number of workers.
-    /// `setup` is given every job before it runs, to pin or change its session, by several workers at once; so are
+    /// `setup` is given every job before it runs, to pin or change its session, by several workers at once; where it has a
+    /// field `alone`, no run is given more workers than that, and the others are for runs beside it; so are
     /// `arena` and the system behind `memory` asked. `memory` keeps its blocks from run to run.
     pub fn simulate(deck: *Deck, memory: *run.Memory, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, setup: anytype) (Error || run.Error)!Simulated {
         var frame: expression.Frame = try .init(arena, deck.outline, 0, null, .unread);
@@ -180,7 +185,7 @@ pub const Deck = struct {
             try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[all[0].scatter].card, "nothing is drawn in this deck, and every run is the same: a kit has a switch for it ('.param mc_mm_switch=1', 'sw_stat_mismatch=1')", .{});
         };
         const results = try answers.finish(&evaluator);
-        return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena), .refusal = answers.refusal };
+        return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena), .networks = try answers.networks(arena, results), .refusal = answers.refusal };
     }
 };
 
@@ -189,6 +194,8 @@ pub const Simulated = struct {
     title: []const u8,
     results: []core.Result,
     statuses: []const @typeInfo(@FieldType(run.Report, "statuses")).pointer.child,
+    /// The port parameters of every `.sp`, whole.
+    networks: []const Network,
     /// Why the engine did not run the first analysis it refused; `advise.printRefusal` says it in words.
     refusal: ?run.Refusal,
 
@@ -217,11 +224,17 @@ pub const Simulated = struct {
         }
     }
 
-    /// Writes every plot to `destination`, in order.
+    /// Writes every plot to `destination`, in order. Touchstone and CITI hold port parameters alone: they get those of
+    /// every `.sp`, and `NotSParameterData` says there is none.
     pub fn write(simulated: *const Simulated, gpa: Allocator, io: std.Io, destination: output.Selection) output.Session.Error!void {
         var writer: output.Session = try .init(gpa, destination);
         defer writer.deinit();
-        for (simulated.results) |result| try writer.publish(io, .{ .title = simulated.title, .result = result });
+        if (destination.format == .touchstone or destination.format == .citi) {
+            if (simulated.networks.len == 0) return error.NotSParameterData;
+            var plots: std.heap.ArenaAllocator = .init(gpa);
+            defer plots.deinit();
+            for (simulated.networks) |*network| try writer.publish(io, try network.plot(plots.allocator(), simulated.title));
+        } else for (simulated.results) |result| try writer.publish(io, .{ .title = simulated.title, .result = result });
         try writer.finish(io);
     }
 };

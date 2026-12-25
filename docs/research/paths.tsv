@@ -496,7 +496,8 @@ reference-entries	taken	taken: the card's pattern is built from the same record,
 kernel-diode	taken	taken: the card's kernels are made from the same shapes; not timed there
 kernel-one	taken	does not apply: a card pads no vector
 kernel-old-mos	taken	taken: the card's kernels are made from the same shapes; not timed there
-kernel-many-cards	planned: a table by lane, for circuits of few transistors a size	open: a card has no vector to fill, but a launch a card is dearer still
+kernel-soi	taken	taken: the card's kernels are made from the same shapes; not timed there
+kernel-many-cards	closed: 1.000 of the time, the table by lane costs what the fuller vector saves	open: a card has no vector to fill, but a launch a card is dearer still
 replay-inner	built: the judged rule on a closed transistor, a record of 384 bytes and one of 320	the same rule; the record suits a host's cache lines, a card wants its columns
 inner-closed	built: dense elimination of up to five rows a transistor, four side by side	a good fit: no transistor waits for another, and the matrix loses three rows of four
 held-own-g	closed: more directions on three decks of four	the same counts
@@ -511,6 +512,7 @@ nl-shards	open: 2.8 times on four cores at 175 MB	closed, argued: as nl-keys
 nl-grow	built	closed, argued: as nl-keys
 nl-direct	built	closed, argued: it ends before the first iteration
 nl-compose	built: 1 unknown pair and one linear device a source	the same rows on a card; a table is the better answer there too
+nl-handover	open: 350 ms a deck with 1,000 different cards, 2 with ten	closed, argued: the reader runs on the CPU
 rv-gap	not built, the lead's decision: ngspice's steps (SC12), `trtol` for more care; VACASK 0.22 of the error for 1.17 times the steps, `trtol` 3.5 0.37 for 1.2 times the iterations (sram_10k)	the same steps on a card, so the same answer
 rob-one-book	closed, measured: the model's sum equals the history to the bit once it takes no step-old $prev (DECISIONS M6)	the same: the sum lies in the model, nothing in the history to shift
 rob-all-models	taken	taken: the oracle runs the card's kernels against the host's
@@ -541,9 +543,13 @@ core-finfet	built, with kernels for ASAP7's cards	open: the kernels are generic 
 core-zero-branches	built	open: the same pattern, smaller; no card path takes these models
 line-k	applies: constant partials, stamped once a step size; a group of coils leaves the held matrix by a small dense inverse	applies: the same table; a package's dense group is work a card does well
 line-t	applies: a load a line and step; the circuit parts at its lines, so the pieces can be solved apart	applies: the past is a ring a line, read by index; the pieces are blocks
+known-wave	taken: some tens of comparisons a line and step	applies: the past is read by index, the least over the lines is a reduction
 line-o	applies: as parts a hundred thousand instructions a line and point (counted), as terms outside the matrix some hundreds (by estimate)	applies from some hundreds of lines on (es-ltra)
 lin-paired-sources	built: in every exact factor's pivot sequence	applies: the plan is the host's, and the card's tiles take its order
 lin-sources-out-of-transistors	no: pairing gives as much and more	no: the same
 lin-order-once	built: one order where one factor is made	applies: the order is the host's there too
 held-single-solve	built: linear circuits behind a held factor	applies: a solve less a step is a launch less
 held-lasting	no: its solve is serial, so four workers gain 14% where 40 were asked	open: a kept factor is worth more where a factor is dear to launch; eight must fit its memory
+held-controlled	built: 150 lines, none in a sweep; the matrix without the currents copied in stretches	the same mathematics: the row leaves before the solve; the shares are a scatter of a few entries a source
+held-border	no: the elimination is exact without it, and cheaper	no: dense vectors and small solves between launches
+load-path	built: one number more a node in a search that runs once	the start is the host's; a card saves the same exact factors

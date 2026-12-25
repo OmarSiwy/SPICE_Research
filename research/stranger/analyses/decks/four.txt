@@ -1,0 +1,70 @@
+=== four-sin
+a sine with an offset and a third
+v1 a 0 sin(0.5 1 1k)
+v2 b a sin(0 0.1 3k)
+r1 b 0 1k
+.tran 1u 5m
+.four 1k v(b) v(a,b)
+.end
+=== four-sq
+a square
+v1 a 0 pulse(0 1 0 1n 1n 0.499999m 1m)
+r1 a 0 1k
+.tran 1u 3m
+.four 1k v(a)
+.end
+=== four-15
+more harmonics
+v1 a 0 pulse(-1 1 0 0.5m 0.5m 1n 1m)
+r1 a 0 1k
+.tran 1u 3m
+.four 1k 15 v(a)
+.end
+=== four-cur
+of a current
+v1 a 0 sin(0 1 1k)
+.model d d is=1e-14
+r1 a b 1k
+d1 b 0 d
+.tran 1u 4m
+.four 1k i(v1)
+.end
+=== four-start
+a transient kept from a later time
+v1 a 0 sin(0 1 1k)
+r1 a 0 1k
+.tran 1u 4m 2m
+.four 1k v(a)
+.end
+=== four-short
+less than a period
+v1 a 0 sin(0 1 1k)
+r1 a 0 1k
+.tran 1u 0.5m
+.four 1k v(a)
+.end
+=== four-two
+two cards
+v1 a 0 sin(0 1 1k)
+v2 b 0 sin(0 1 2k)
+r1 a 0 1k
+r2 b 0 1k
+.tran 1u 3m
+.four 1k v(a)
+.four 2k v(b)
+.end
+=== four-dc
+a level and nothing else
+v1 a 0 1
+r1 a 0 1k
+c1 a 0 1n
+.tran 1u 3m
+.four 1k v(a)
+.end
+=== four-before
+the card before its transient
+v1 a 0 sin(0 1 1k)
+r1 a 0 1k
+.four 1k v(a)
+.tran 1u 3m
+.end

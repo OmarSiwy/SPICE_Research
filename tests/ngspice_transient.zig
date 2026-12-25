@@ -451,12 +451,10 @@ test "a node to be held that something holds already is left out at the same vol
     }
 }
 
-test "lines without loss, matched, open, shorted and two in a ring: ngspice's points and values" {
-    // Oracle: ngspice 47 on the same decks with `rel=0.9` on its cards, the core's default: its rules for the step of a
-    // line and for the corner that comes out of it one delay later (`tratrunc.c`, `traacct.c`). The ring's corners meet steps that
-    // end on them to the last bit, which each program rounds its way, so there the values alone, at ngspice's times: with steps of 2 ps
-    // its own, and at the default control no further from those than ngspice's default run is, 4.912 mV, for the edge of a small echo that
-    // rides on a larger one's changes the slope by too little to be a corner.
+test "lines without loss, matched, open, shorted and two in a ring: ngspice's values, on fewer points" {
+    // Oracle: ngspice 47 on the same decks with steps of 2 ps, at its times: within 2 uV, with those steps and at the default control. There ngspice takes 115, 238,
+    // 238 and 1,337 points and is 4.912 mV from its own fine run in the ring, for the edge of a small echo that rides on a larger one's changes the slope by too little
+    // to be a corner to it.
     const gpa = testing.allocator;
     const nodes: []const []const u8 = &.{ "v(a)", "v(b)" };
     inline for (.{ "line_matched", "line_open", "line_shorted", "line_ring" }, .{ 50, 10, 10, 1e3 }, [_]@import("fixtures/lined.zig").End{ .{ .ohms = 50 }, .open, .shorted, .ring }) |name, source, end| {
@@ -464,18 +462,15 @@ test "lines without loss, matched, open, shorted and two in a ring: ngspice's po
         const deck: Deck = @field(fixture, name);
         var circuit = try @import("fixtures/lined.zig").lined(gpa, source, end);
         defer circuit.deinit();
-        if (end != .ring) {
-            try checkDeck(gpa, &circuit, deck, nodes, .same);
-            continue;
-        }
         var pool: exec.Pool = try .init(gpa, testing.io, 1);
         defer pool.deinit(gpa);
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
-        for ([2]f64{ fixture.cap, 0 }, [2]f64{ deck.capped_volts, 4.913e-3 }) |step_max, within| {
+        for ([2]f64{ fixture.cap, 0 }) |step_max| {
             const ran = try runDeck(gpa, arena.allocator(), &pool, &circuit, deck, step_max, .linearised);
-            errdefer std.debug.print("{e} V\n", .{deviation(ran.result, deck.capped, nodes)});
-            try testing.expect(deviation(ran.result, deck.capped, nodes) <= within);
+            errdefer std.debug.print("{e} V, {d} points\n", .{ deviation(ran.result, deck.capped, nodes), ran.result.npoints });
+            try testing.expect(deviation(ran.result, deck.capped, nodes) <= 2e-6);
+            if (step_max == 0) try testing.expect(ran.result.npoints <= deck.default.times.len);
         }
     }
 }

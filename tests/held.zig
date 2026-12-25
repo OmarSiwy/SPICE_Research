@@ -85,9 +85,10 @@ fn expectSame(arena: Allocator, circuit: *const Circuit, params: tran.Params, pi
 /// `currents` an ammeter behind the pulse, one between two nodes and a
 /// coil; or two ammeters across one pair of nodes, whose currents no equation tells apart; or three lines of 4 ps,
 /// one from the pulse itself and one whose ends share a node. `linear` is `taken` without the transistor.
-fn tangle(gpa: Allocator, nodes: u32, chords: u32, currents: enum { none, taken, looped, linear, lined }) !Circuit {
+/// Or `controlled`: a voltage of twice one node's behind a resistance on another, and twice the current of a capacitor hung on a third into a fourth.
+fn tangle(gpa: Allocator, nodes: u32, chords: u32, currents: enum { none, taken, looped, linear, controlled, lined }) !Circuit {
     const taken = currents == .taken or currents == .linear;
-    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = nodes + 2, .name_bytes = 8 * nodes, .voltage_sources = 3, .waveform_values = 7, .resistors = nodes, .capacitors = nodes * (1 + chords), .batches = 2 });
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = nodes + 4, .name_bytes = 8 * nodes, .voltage_sources = 3, .waveform_values = 7, .resistors = nodes + 1, .capacitors = nodes * (1 + chords) + 1, .batches = 3 });
     errdefer b.deinit();
     const ids = try gpa.alloc(core.circuit.NodeId, nodes);
     defer gpa.free(ids);
@@ -98,13 +99,13 @@ fn tangle(gpa: Allocator, nodes: u32, chords: u32, currents: enum { none, taken,
     var prng: std.Random.DefaultPrng = .init(0x7a9);
     const fed = if (taken) b.node("fed") else in;
     if (taken) b.voltageSource(in, fed, 0);
-    if (currents != .none and currents != .lined) b.voltageSource(ids[7], ids[90], 0);
+    if (taken or currents == .looped) b.voltageSource(ids[7], ids[90], 0);
     if (currents == .looped) b.voltageSource(ids[7], ids[90], 0);
     if (taken) (try device.card(&b, .lrs, .{}, 1)).instance(&b, .{ ids[20], ids[200] }, .{ .l = 1e-9, .rs = 0.5 });
     if (currents == .lined) {
         const lines = try device.card(&b, .line, .{}, 3);
-        lines.instance(&b, .{ ids[40], ids[60], ids[300], ids[60] }, .{ .seconds = 4e-12, .absolute = 1e12 });
-        for ([2]core.circuit.NodeId{ ids[20], in }, [2]core.circuit.NodeId{ ids[200], ids[30] }) |near, far| lines.instance(&b, .{ near, core.circuit.ground, far, core.circuit.ground }, .{ .seconds = 4e-12, .absolute = 1e12 });
+        lines.instance(&b, .{ ids[40], ids[60], ids[300], ids[60] }, .{ .seconds = 4e-12 });
+        for ([2]core.circuit.NodeId{ ids[20], in }, [2]core.circuit.NodeId{ ids[200], ids[30] }) |near, far| lines.instance(&b, .{ near, core.circuit.ground, far, core.circuit.ground }, .{ .seconds = 4e-12 });
     }
     for (ids, 0..) |id, index| {
         b.resistor(if (index == 0) fed else ids[index - 1], id, 100);
@@ -113,6 +114,18 @@ fn tangle(gpa: Allocator, nodes: u32, chords: u32, currents: enum { none, taken,
             const other = prng.random().uintLessThan(u32, nodes);
             if (other != index) b.capacitor(id, ids[other], 0.2e-15);
         }
+    }
+    if (currents == .controlled) {
+        const gain = [_]device.Parameter{.{ .name = "gain", .value = 2 }};
+        const twice = b.node("twice");
+        const hung = b.node("hung");
+        inline for (.{ .vcvs, .cccs }, .{ [_]core.circuit.NodeId{ twice, core.circuit.ground, ids[50], core.circuit.ground }, [_]core.circuit.NodeId{ ids[130], core.circuit.ground, ids[60], hung } }) |kind, ends| {
+            const card = try device.prepare(gpa, kind, &gain, &.{});
+            defer gpa.free(card);
+            try (try device.productionCard(&b, kind, card, 1)).instance(&b, &ends, &.{});
+        }
+        b.resistor(twice, ids[120], 100);
+        b.capacitor(hung, core.circuit.ground, 1e-15);
     }
     if (currents == .linear) return b.finish();
     const m = try device.card(&b, .sql, .{ .vth = 0.4, .lambda = 0.05 }, 1);
@@ -244,6 +257,20 @@ test "lines without loss leave a circuit its held factor, one straight at a sour
     const did = try expectSame(arena.allocator(), &circuit, .{ .end = 40e-12, .print_step = 2e-12 }, .{}, 1e-5, 4);
     try testing.expect(did.solves > 20);
     try testing.expectEqual(@as(u64, 0), did.fallbacks + did.chosen_exact);
+}
+
+test "a voltage and a current that others control leave a circuit its held factor" {
+    // Oracle: the exact runs, as above, and the planner's own choice of the held factor, which such a source refused to the whole circuit.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var circuit = try tangle(testing.allocator, 400, 3, .controlled);
+    defer circuit.deinit();
+    const params: tran.Params = .{ .end = 40e-12, .print_step = 2e-12 };
+    const did = try expectSame(arena.allocator(), &circuit, params, .{}, 1e-5, 4);
+    try testing.expectEqual(@as(u64, 0), did.fallbacks + did.chosen_exact);
+    const chosen = try solve(arena.allocator(), &circuit, &one_tran, .{ .op = &.{.{}}, .tran = &.{params} }, .{}, .{}, 1);
+    try testing.expectEqual(plan.Linear.held_factor, chosen.plans[0].?.what.linear);
+    try testing.expectEqual(null, chosen.held_refused);
 }
 
 test "a linear circuit behind a held factor is solved once a step, to the exact factor's answers" {
