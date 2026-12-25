@@ -463,7 +463,8 @@ test "the one node whose charge bounds no step is the source" {
         };
         defer circuit.deinit();
         errdefer std.debug.print("{t}\n", .{kind});
-        try testing.expectEqual(2, returnNode(circuit.batches[0], device.layoutOf(kind)));
+        // By the kernel's layout where one serves the card.
+        try testing.expectEqual(2, returnNode(circuit.batches[0], device.layoutOf(device.kindOf(circuit.batches[0]))));
     }
 }
 
