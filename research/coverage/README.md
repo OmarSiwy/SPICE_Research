@@ -24,9 +24,11 @@ table's last column says by what. `blocks.py` has the built circuits, `user.py` 
 `run.py reader` holds that reader against the original file in ngspice.
 
 **The table.** `run.py fine` runs ngspice at the tightest tolerances that reach the end, in a tenth of its longest step:
-what the errors are against, not an exact answer. `run.py time`, inside `timed.sh`, times ngspice 47 (Sparse and KLU, one
-thread and four) and the core (one core and four); each time is the analysis without reading the file, the least of three
-or five runs, one where a run takes long. A row that others disturbed by `timed.sh`'s own rule is not kept. `run.py table`
+what the errors are against, not an exact answer. `pieces.py` times ngspice 47 (Sparse and KLU, one thread, two and four) and
+the core (1, 2 and 4 cores) in pieces of under five minutes, each `run.py time` inside `timed.sh`; a piece that others
+disturbed is thrown away, and none starts while another project works on the machine. **The first run counts, on both sides:** every
+run is a process of its own, and a time is the analysis without reading the file, building the circuit included, the middle of three
+such, or one where it takes over 20 s. A run is stopped after 240 s; none that ever ended took over 150. `run.py table`
 writes `table.tsv`. An error is the root mean square over the run, over the node's own swing, of the worst node watched;
 for an operating point it is in volts.
 
@@ -34,7 +36,11 @@ for an operating point it is in volts.
 row). Its last line has the three numbers to watch: wrong and called `complete`, stopped where ngspice finishes, refused. `wrong` is an
 answer over 0.5% off and over twice as far as ngspice's own, or a transient whose nodes swing over a tenth more or less than in the careful
 run over its second half, however far ngspice's is: `ring` stood still at 1.296 V and passed, for its rms of 0.46 stood beside ngspice's 0.82, both a
-matter of when it starts. Of a circuit that swings by itself the period is judged, in columns of its own, where the rms was (`run.py judge` holds the judge). Eight circuits of the list have no row: chip2, smult20, ram2k,
+matter of when it starts. Of a circuit that swings by itself the period is judged, in columns of its own, where the rms was (`run.py judge` holds the judge). Where ngspice at its usual
+settings misses the careful run's swing by over a tenth as well, the word is `both wrong`: a hard deck, not a fault of ours alone. Every row of today's table is of
+1acd50ab. Of the seven that start by `uic` later engines (DN5) move `lc_vco`, by 0.6%; five keep their waves, `layout_100k` was not run again. A memory
+that nobody has written stands either way, and both are right: `cram` has a careful run from each state (`run.py other`), and each program is held
+against the nearer. Eight circuits of the list have no row: chip2, smult20, ram2k,
 mem_plus, pc_frame, grid_1m, power_grid_ibm_tran and layout_100k, and power_grid_ibm was disturbed; ngspice needs over 400 s
 for most of them. References come from 47, which multiplies the base-collector current of a bipolar by its area twice:
 `bandgap` is judged by the head from the next table on.
