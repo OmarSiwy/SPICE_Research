@@ -32,7 +32,7 @@ def reversed_at(supply):
     return [tuple(round(part * supply, 6) for part in (-below, gate - below, -below)) for below in (0.5, 1.0) for gate in (0.4, 0.6, 1.0)]
 
 
-FORWARD = [(0.0, 0.0, 0.5), (0.0, 0.0, 0.7), (-0.6, -0.6, 0.0)]  # the body over the drain
+BODY_FORWARD = [(0.0, 0.0, 0.5), (0.0, 0.0, 0.7), (-0.6, -0.6, 0.0)]  # the body over the drain
 BIPOLAR = list(itertools.product((0.1, 0.6, 3.0), (0.3, 0.6, 0.75, 0.85)))
 DIODE = [(volts, 0.0) for volts in (-6.05, -5.95, -3.0, -0.5, -0.09, -0.06, 0.2, 0.4, 0.55, 0.7)]
 JUNCTIONS = "cj=3e-4 cjsw=2e-10 pb=0.8"
@@ -45,6 +45,13 @@ CARDS = {
     # Excess phase: 30 degrees at 80 MHz, so the collector's current turns by 0.0066 at 1 MHz; the substrate off ground. Without VAF and out of
     # saturation: what the base-collector voltage does to the current ngspice's AC does not delay (`bjtacld.c`), its transient does (`bjtload.c`), as the model.
     "bipolar_phase": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-16 bf=80 rb=200 rc=50 re=5 cje=4e-14 cjc=3e-14 cjs=5e-14 mjs=0.4 tf=2e-9 tr=1e-9 ptf=30", "", [(c, b, -2.0) for c in (1.5, 3.0) for b in (0.6, 0.75, 0.85)], ""),
+    # The junctions' own currents beside IS, which only both together replace; the substrate's area is then the collector's of an npn, the base's of a lateral pnp.
+    "bipolar_two_currents": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-16 ibe=3e-16 ibc=7e-16 bf=80 nf=1.1 nr=1.2 iss=2e-16 ns=1.15 cjc=3e-14 cjs=5e-14 tnom=55", "area=2 areab=3 areac=5", BIPOLAR, "head"),
+    # Leakages over 1e-4 are multiples of IS, SPICE2's C2 and C4 under one name with ISE and ISC.
+    "bipolar_multiples": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-16 ise=30 ne=1.8 c4=200 nc=1.7 bf=80", "area=2", BIPOLAR, "head"),
+    # The epitaxial layer in saturation (Kull), its two charges and its three temperatures; the collector's resistance outside it.
+    "bipolar_epitaxy": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-15 bf=80 rc=3 cjc=3e-14 xcjc=0.6 tr=1e-9 rco=40 vo=3 gamma=2e-9 qco=4e-12 quasimod=1 tnom=50", "area=3 m=2", BIPOLAR, "head"),
+    "bipolar_epitaxy_cold": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-15 bf=80 rco=40 qco=4e-12 cjs=5e-14", "", BIPOLAR, "head"),
     # The kits' diodes: knees far under the currents, the bottom's and the sidewall's apart; the sidewall on the bottom's characteristic, silent in
     # breakdown; recombination in reverse, which release 47 holds at -3 vte and its head does not; a plate with its oxide and one without.
     "diode_knees": ("diode", "d", ("d",), "is=2e-9 n=1.05 jsw=3e-9 ikf=1e-9 ikr=1e-10 ikp=1e-5 jtun=1e-13 jtunsw=2e-13 rs=2 cjo=1e-13 cjp=2e-13 bv=6 ibv=1e-6", "area=2 pj=3", DIODE, "head"),
@@ -72,6 +79,19 @@ CARDS = {
     "mos6_bare": ("mos6", "m", ("nmos", "pmos"), "level=6 vto=0.7 kc=4e-5 gamma=0.5 nsub=1e16", "w=2e-5 l=2e-6 m=3", MOS, ""),
     "mos9_junctions": ("mos9", "m", ("nmos", "pmos"), "level=9 vto=0 kp=3e-5 gamma=0 tox=2e-8 nsub=1e16 is=1e-10 js=1e-4 cbd=0 cj=3e-4", "w=2e-5 l=2e-6 ad=4e-11", MOS, ""),
     "jfet2_hot": ("jfet2", "j", ("njf", "pjf"), "level=2 vto=-1.8 beta=1e-3 n=1.3 p=2.5 q=1.8 lambda=0.02 delta=0.5 lfgam=0.05 lfg1=0.01 lfg2=0.02 hfeta=0.03 hfe1=0.01 hfe2=0.02 taug=1e-7 taud=2e-7 cgs=1e-12 cgd=5e-13 cds=2e-13 vst=0.05 rd=5 rs=5", "area=2 temp=85", JFET, ""),
+    # A card that asks for the check: A2 over 1 is 1 then, and A1 0 with it.
+    "bsim3_checked": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.3.0 paramchk=1 a1=0.02 a2=1.118 tox=1e-8", "w=1e-5 l=1e-6", SHORT, ""),
+    # BSIM3's charges by each of its four models, by each version ngspice keeps code of its own for, with bins, overlaps and junctions.
+    "bsim3_sheet": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.2.4 capmod=0 xpart=1 tox=9e-9 cgso=2e-10 cgdo=3e-10 cgbo=1e-10 cj=1e-3 cjsw=3e-10 pb=0.8", "w=1e-5 l=1e-6 ad=1e-11 as=2e-11 pd=2.2e-5 ps=2.4e-5", SHORT, ""),
+    "bsim3_bins": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.2.2 capmod=2 xpart=0.5 binunit=2 tox=5.8e-9 nch=2.4e17 k1=0.33 k2=0.04 lk1=9e-8 wk1=3e-8 pk1=-2.4e-14 lk2=-3.2e-8 la0=6.4e-7 a0=-1 lags=1.1e-6 ags=-4 lkt1=-1.7e-8 tnom=45 cgsl=1e-10 cgdl=2e-10 tcj=1e-3 tpb=1e-3", "w=5e-6 l=2.5e-7 ad=3e-12 as=3e-12 pd=1.1e-5 ps=3e-6", SHORT, ""),
+    "bsim3_first": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.1 tox=7e-9 capmod=1 dlc=2e-8 clc=3e-7 js=1e3", "w=1e-5 l=5e-7 ad=1e-11 as=1e-11 pd=2.2e-5 ps=2.2e-5", [bias for bias in SHORT if bias[1] > 1], ""),  # 47 has gmin twice at the bulk, whose junctions leak 1e4 times that
+    "bsim3_layer": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.3.0 capmod=3 xpart=0 tox=4e-9 nch=4e17 ngate=1e20", "w=1e-5 l=5e-7 ad=1e-11 as=1e-11 pd=2.2e-5 ps=2.2e-5", SHORT, ""),
+    # The charge layer's thickness is an exponential here that its smoothing holds: the slope is that times 1 - 1.
+    "bsim3_strong_gate": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.3.0 capmod=3 tox=2e-9 nch=2e16", "w=5e-6 l=5e-6", [(0.1, 5.0, -1.5), (0.1, 6.0, -1.5), (1.0, 6.0, -1.5)], ""),
+    # SkyWater's latch transistor, of its memory cell.
+    # At rest alone: at CAPMOD 3 ngspice's small signal is up to 1% off the slope of its own charges, whose ramp in time is ours to five digits (docs/DECISIONS.md M18).
+    "sky130_latch": ("bsim3", "m", ("nmos", "pmos"), "sky130_memory_tt.sp", "w=2.1e-7 l=1.5e-7 ad=5e-14 as=5e-14 pd=9e-7 ps=9e-7", reversed_at(1.8), ""),
+    "b3soifd_checked": ("b3soifd", "m", ("nmos", "pmos"), "level=55 paramchk=1 a1=0.02 a2=1.118", "w=1e-5 l=1e-6", [(first, second) for first, second, _ in SHORT[::2]], ""),
     # What ngspice sets by the polarity, on cards that say nothing.
     "vdmos_bare": ("vdmos", "mv", ("vdmos nchan", "vdmos pchan"), "", "", [(d, g) for d in (0.2, 2.0, 8.0) for g in (2.0, 4.0, 7.0)], ""),
     "hfet1_bare": ("hfet1", "z", ("nhfet", "phfet"), "level=5", "l=1e-6 w=2e-5", [(d, g) for d in (0.1, 0.8, 2.0) for g in (-0.2, 0.3, 0.7)], ""),
@@ -95,6 +115,12 @@ CARDS = {
     "mes_reversed": ("mes", "z", ("nmf", "pmf"), "level=1 is=1e-11 vto=-1.8 beta=2e-3 b=0.4 alpha=2.5 lambda=0.02 cgs=1e-12 cgd=5e-13", "area=2", EXCHANGED, ""),
     "mesa_reversed": ("mesa", "z", ("nmf",), "level=3", "l=1e-6 w=2e-5", EXCHANGED, "head"),
     "vbic": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 cje=3e-14 cjc=8e-15 cjcp=1.5e-14 isp=1e-19 tf=1.2e-12 rcx=8 rbx=12 re=2 rs=20", "", BIPOLAR, ""),
+    # Without its outer resistances, whose nodes are then the terminals; and its leakage by GMIN, which is the device's and not its area's or its copies'.
+    # Not at 0.3 V, where the head's four currents miss each other by 6e-12 A, and only when it solves to under 1e-6.
+    "vbic_bare": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=1e-15 ibei=1e-17 ibci=1e-17 rci=20 rbi=20 rbp=20", "area=8", [bias for bias in BIPOLAR if bias[1] > 0.5], "head"),
+    # Amperes through its junctions, which the file had as straight lines from 1 A on.
+    "vbic_amperes": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=1e-13 ibei=1e-14 ibci=1e-15 rcx=0.05 rbx=0.05 re=0.02 rs=1", "", [bias for bias in BIPOLAR if bias[1] > 0.7], "head"),
+    "vbic_leakage": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=1e-20 ibei=1e-22 ibci=1e-22 rcx=8 rbx=12 re=2 rs=20", "area=4 m=3", BIPOLAR, "head"),
     "bsim4_delvto": ("bsim4va", "m", ("nmos", "pmos"), "", "w=1e-6 l=1e-7 delvto=-0.05", [(d / 3, g / 4, b / 3) for d, g, b in MOS], ""),
     "bsim4_ends": ("bsim4va", "m", ("nmos", "pmos"), "rsh=20", "w=1e-6 l=1e-7 nrd=3 nrs=1", SHORT, ""),
     # A wide finger has a fraction of a square, and a layout's reader may give a fraction of a finger.
@@ -122,8 +148,11 @@ CARDS = {
     "bsim4_body_tunnel_depleted_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igbmod=1 ngate=5e19 toxe=1e-9", "w=5e-6 l=5e-6", SHORT, ""),
     "bsim4_ends_no_pitch_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=16.88 rgeomod=7 dmcgt=3.59e-8", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_tunnel_ends_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 dlcig=2e-9 toxe=1e-9", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_tunnel_ends_below_zero_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 pigcd=1 lint=-2e-9 toxe=1e-9", "w=1e-6 l=1e-7", SHORT, ""),
+    # Two fingers have no end diffusion at the one side: dmdg over none of them is 0 / 0, which is a short.
+    "bsim4_ends_none_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=7 geomod=5", "w=1e-6 l=1e-7 nf=2 rgeomod=7", SHORT, ""),
     # A transistor that shares its source with its neighbour, as extracted ones do: the area is counted once.
-    "bsim4_source_shared_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2", "w=1e-6 l=1e-7 ad=1e-13 pd=1.2e-6 as=0 ps=0", FORWARD, ""),
+    "bsim4_source_shared_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2", "w=1e-6 l=1e-7 ad=1e-13 pd=1.2e-6 as=0 ps=0", BODY_FORWARD, ""),
     # Six volts over 1.5 nm: the thickness of the charge layer before its smoothing is e^30 of what it is after.
     "bsim4_strong_gate_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 toxe=1.8e-9 toxp=1.5e-9", "w=5e-6 l=5e-6", [(0.1, 5.0, -1.5), (0.1, 6.0, -1.5), (1.0, 6.0, -1.5)], ""),
     "bsim4_vbx_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 vbx=-1.9", "w=1e-6 l=1e-7", SHORT, ""),
@@ -211,12 +240,13 @@ def main():
             model = f".model dut {type_} {text}" if not on_bench else re.sub(r"^\.model\s+\S+", ".model dut", bsim4(polarity), flags=re.I).rstrip(")") + f" {text})"
             said = [pair.split("=") for pair in f"{text} {line}".split()]
             parameters = [(POLARITY.get(kind, "type"), float(polarity))] * (not on_bench and kind not in ("diode", "mesa")) + [(key, float(value)) for key, value in said if key not in NOT_OURS or kind in ("diode", "mesa")]
+            parameters += [("version", float(value[:3]) + int(value[4:5] or 0) / 100) for key, value in said if key == "version" and kind == "bsim3"]  # 3.2.4 is 3.24, as the reader has it
             parameters = [(key, value * 1e-10 if key == "xom" else value) for key, value in parameters]  # a card's oxide is in angstrom, which the reader turns
             several = [f"            .several = {value:g}," for key, value in parameters if key == "m" and kind == "diode"]
             parameters = [pair for pair in parameters if pair[0] != "m" or kind != "diode"]
             out += ["        .{", *several, f'            .name = "{name}_{type_.replace(" ", "_")}",', f'            .model = "{kind}",', f"            .on_bench = {str(on_bench).lower()},", f"            .polarity = {polarity},",
                     "            .parameters = .{", *[f'                .{{ .name = "{key}", .value = {value!r} }},' for key, value in parameters], "            },", "            .points = .{"]
-            for bias, rest, by_second, by_first in run(sys.argv[2 if judge == "head" else 1], letter, model, line, biases, polarity, kind != "mos6" and name not in ("bsim1_reversed", "bsim2_reversed")):  # ngspice's level 6 has no AC
+            for bias, rest, by_second, by_first in run(sys.argv[2 if judge == "head" else 1], letter, model, line, biases, polarity, kind != "mos6" and name not in ("bsim1_reversed", "bsim2_reversed", "sky130_latch")):  # ngspice's level 6 has no AC
                 volts = [polarity * bias[0], polarity * bias[1], 0.0, polarity * bias[2] if len(bias) > 2 else 0.0][: len(rest)]
                 out.append(f"                .{{ .volts = .{{ {short(volts)} }}, .rest = .{{ {short(rest)} }}, .by_second = .{{ {short(by_second)} }}, .by_first = .{{ {short(by_first)} }} }},")
             out += ["            },", "        },"]

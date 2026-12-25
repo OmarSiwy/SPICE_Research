@@ -163,6 +163,47 @@ hot                 =  6.451613e-01
 hot                 =  7.843137e-01
 ```
 
+## Monte Carlo
+
+No two transistors are alike, and no two chips. `.mc 200` builds the deck 200 times, each time with other random numbers, and tells how the results are spread. The numbers come from these functions, anywhere in an expression:
+
+| | mean | spread |
+|---|---|---|
+| `agauss(m, a, s)` | `m` | normal, sigma `a/s` |
+| `gauss(m, r, s)` | `m` | normal, sigma `m*r/s` |
+| `aunif(m, a)`, `unif(m, r)` | `m` | even within `±a`, `±m*r` |
+| `limit(m, a)` | `m` | `m+a` or `m-a` |
+
+```spice
+How far a filter's delay strays
+.subckt res a b ohms=1k
+r1 a b {ohms*agauss(1, 0.03, 1)}
+.ends
+v1 in 0 pulse(0 1 0 1p 1p 1 2)
+x1 in mid res
+x2 mid out res
+c1 out 0 1n
+.tran 10n 5u
+.meas tran half when v(out)=0.5 rise=1
+.mc 200
+.end
+```
+
+```text
+Monte Carlo: 200 runs
+                           mean           sigma          least (run)            greatest (run)
+  half                     1.389030e-6    2.980487e-8    1.297182e-6 (176)      1.450446e-6 (167)
+```
+
+- **Between two devices** (mismatch): draw inside the subcircuit, as here. Each call draws its own.
+- **Between two chips** (process): draw in a `.param` of the deck. It is drawn once a run, and every device that uses it moves together.
+- **With a kit,** switch its own statistics on: `.param mc_mm_switch=1` for mismatch and `mc_pr_switch=1` for process with SkyWater's, `sw_stat_mismatch=1` and `sw_stat_global=1` with GlobalFoundries', whose process moves in the corner `statistical` alone. Without them every run is the same, and a warning says so.
+- **What is collected:** the operating point and every `.meas`, a row a run; `out=` writes the table. With no `.meas` on it, each waveform is kept, with `(mc=17)` in its name.
+- **To look at one run,** the worst perhaps: `.mc 1 first=176` is run 176 again, alone; they are counted from 0. `seed=2` is another set of numbers.
+- **How many?** A sigma from `n` runs is known to 1 in `√(2n)`: 13% from 30, 5% from 200, 2% from 1,000. The mean is known sooner. To say something of 1 chip in 1,000 you need several thousand.
+
+`.mc 200 0.05`, with a second number, lets every resistor, capacitor, coil and source of a deck stray by 5% of itself: a quick look, with no expressions.
+
 ## An amplifier: gain, bandwidth, noise
 
 ```spice

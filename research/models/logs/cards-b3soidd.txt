@@ -1,0 +1,8 @@
+# transistor_cards.py b3soidd 200 1 without=binned charges apart=0.004, main of 24 December 22:15, ngspice 47
+22: 2.3e-02 at rest, vd22_30: ngspice -4.73943e-10, ours -4.85323e-10 | pmos abp at b1 beta0 bgidl cgdl cjswg cle delp delta dii dvbd0 dvt1 dvt2 isbjt kb1 mobmod rbsh tnom ub1 vsdth wint xdif xj xpart xtun
+87: 1.1e-02 at 1 MHz, ve87_32: ngspice 6.43621e-10, ours 6.36547e-10 | nmos ckappa clc csdesw delp delta dvt2w isdif k3b kbjt1 kt2 l prwb ps pvag rdsw tbox uc ute vbm xtun
+143: 4.6e-02 at 1 MHz, ve143_34: ngspice -1.13081e-09, ours -1.0792e-09 | nmos b0 bgidl dsub k2 kb1 kt2 l nch ndiode nsub pd pdiblc2 rbody ua ute vbx w wwn xbjt
+146: 3.9e-02 at 1 MHz, ve146_34: ngspice -7.10938e-10, ours -6.83343e-10 | nmos a2 agidl cgdo cgsl cgso cjswg dvt0 dvt1w isrec k2 l lln nrd vbm vsat xdif xt
+173: 5.1e-03 at 1 MHz, ve173_34: ngspice 5.27816e-09, ours 5.25114e-09 | pmos a2 adice0 aii asd bii capmod cf cii delp delta dlc dsub dvt0w dwb isdif k1 k2 pdiblc2 pdiblcb ua1 vbx voff wr wwn
+1 MHz judged at 7273 of 12580 places
+b3soidd: 5 of 200 cards off by more than 0.004; without an answer: 30 of ngspice's, 0 of ours [2, 6, 11, 14, 31, 44, 47, 61, 62, 79, 85, 88]
