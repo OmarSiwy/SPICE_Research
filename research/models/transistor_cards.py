@@ -129,7 +129,10 @@ def ngspice(program, kind, folder, cards):
     path = os.path.join(folder, "theirs.cir")
     with open(path, "w") as file:
         file.write(deck(kind, cards, [".control", "option numdgt=12", "set wr_singlescale", "op", *save("rest"), *([] if kind == "mos6" else [SMALL_SIGNAL]), *save("small"), "quit", ".endc"]))
-    subprocess.run([program, "-b", path], capture_output=True, timeout=300)
+    try:  # a card whose current is no number keeps it stepping its sources for minutes, where a batch takes one second
+        subprocess.run([program, "-b", path], capture_output=True, timeout=30)
+    except subprocess.TimeoutExpired:
+        return None
     if not all(os.path.exists(wrote(name, number)) for name in ("rest", "small") for number in cards):
         return None
     out = {}
