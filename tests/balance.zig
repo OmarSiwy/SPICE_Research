@@ -280,6 +280,8 @@ test "a sweep through hysteresis follows its own branch, up and down, joined fro
     // Oracle: what a sweep is (ngspice's `dctrcurv.c`): every point solved from the one before
     // it, here one after the other. Between the trigger's two thresholds the way up and the way
     // down are two solutions, and a segment that starts afresh there finds a third between them.
+    // That one piece's iterations are the measure of the cut one's (ST13): a tenth more for the
+    // walk and one more jump past the threshold, its costliest point, which the walk makes too.
     const gpa = testing.allocator;
     var bench: Bench = undefined;
     try bench.init();
@@ -299,6 +301,8 @@ test "a sweep through hysteresis follows its own branch, up and down, joined fro
         try batch.solve(gpa, context);
         const last = try gpa.alloc(f64, batch.x.len);
         defer gpa.free(last);
+        var alone: u64 = 0;
+        var jump: u64 = 0;
         for (0..count) |k| {
             if (k > 0) {
                 @memcpy(last, batch.x);
@@ -306,25 +310,29 @@ test "a sweep through hysteresis follows its own branch, up and down, joined fro
             }
             try testing.expectEqual(newton.Verdict.converged, batch.state.verdicts[0]);
             @memcpy(way[k * n ..][0..n], batch.x[0..n]);
+            alone += batch.ladder.records[0].total();
+            jump = @max(jump, batch.ladder.records[0].total());
         }
-        var published: ?[]const f64 = null;
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
-        for ([_]u32{ 1, 3 }) |workers| {
+        var published: std.enums.EnumArray(plan.Initialiser, ?[]const f64) = .initFill(null);
+        for ([_]u32{ 1, 3, 1, 3 }, [_]plan.Initialiser{ .wave_order, .wave_order, .continuation, .continuation }) |workers, initialiser| {
             var pool: exec.Pool = try .init(gpa, testing.io, workers);
             defer pool.deinit(gpa);
             var ledger: probe.Ledger = try .init(gpa, workers, 1);
             defer ledger.deinit(gpa);
-            const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &bench.circuit, .queries = &.{.{ .analysis = run.tagOf("dc"), .params = 0 }}, .parameters = .{ .dc = &.{sweep} }, .machine = &machine, .overrides = .{ .initialiser = .wave_order } });
+            const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &bench.circuit, .queries = &.{.{ .analysis = run.tagOf("dc"), .params = 0 }}, .parameters = .{ .dc = &.{sweep} }, .machine = &machine, .overrides = .{ .initialiser = initialiser } });
             try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+            errdefer std.debug.print("{t}: {d} iterations, in one piece {d}, its jump {d}\n", .{ initialiser, report.iterations[0], alone, jump });
+            if (initialiser == .continuation) try testing.expect(10 * @as(u64, report.iterations[0]) <= 11 * alone + 10 * jump);
             const data = report.results[0].data;
             for (0..count) |k| for (0..trigger.nodes) |node| {
                 const volts = way[k * n + node];
                 errdefer std.debug.print("input {d}, node {d}\n", .{ sweep.value(@intCast(k)), node });
                 try testing.expectApproxEqAbs(volts, data[k * (n + 1) + 1 + node], 2 * (context.accuracy.reltol * @abs(volts) + context.accuracy.vntol));
             };
-            if (published) |first| try testing.expectEqualSlices(u64, @ptrCast(first), @ptrCast(data));
-            published = data;
+            if (published.get(initialiser)) |first| try testing.expectEqualSlices(u64, @ptrCast(first), @ptrCast(data));
+            published.set(initialiser, data);
         }
     }
     // The two ways part between the thresholds: collector 2 a volt and more.
