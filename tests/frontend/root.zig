@@ -914,11 +914,11 @@ test "a resistance that a temperature takes away takes its node with it, at that
 
 test "a VBIC transistor stays as cold as ngspice's with four nodes, whatever its thermal resistance, and the reader says so" {
     // Oracle: ngspice 47 on the same decks, `print` with ten digits. It ties the fifth node, the transistor's temperature, to ground where it is not
-    // named (`inp2q.c`); with one named the first draws 3.1247 mA at 2.82 K over the circuit's. A fifth node is refused here.
+    // named (`inp2q.c`); with one named the first draws 2.7324 mA at `rth=300`. A fifth node is refused here.
     if (!@hasField(device.Kind, "vbic13_4t")) return error.SkipZigTest;
     const body =
         \\heat
-        \\.model warm npn level=4 is=1e-16 ibei=1e-18 ibci=1e-17 rcx=8 {s}
+        \\.model warm npn level=4 is=1e-16 ibei=1e-18 ibci=1e-17 rcx=8 rbx=10 re=1 rs=10 {s}
         \\va a 0 3
         \\vb b 0 0.8
         \\vc c 0 3
@@ -933,8 +933,8 @@ test "a VBIC transistor stays as cold as ngspice's with four nodes, whatever its
         var notes: frontend.Notes = .init(testing.allocator);
         defer notes.deinit();
         const told = (try answerWith(arena.allocator(), &notes, try arena.allocator().print(body, .{ heat, "" }))).results[0];
-        try testing.expectApproxEqRel(-2.707845478e-3, try last(told, "i(va)"), 1e-6);
-        try testing.expectApproxEqRel(-5.415690950e-3, try last(told, "i(vc)"), 1e-6);
+        try testing.expectApproxEqRel(-2.438791222e-03, try last(told, "i(va)"), 1e-6);
+        try testing.expectApproxEqRel(-4.877582435e-03, try last(told, "i(vc)"), 1e-6);
         try testing.expectEqual(@intFromBool(heat.len != 0), notes.rows.items.len);
         if (heat.len != 0) try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "names a fifth") != null);
     }
