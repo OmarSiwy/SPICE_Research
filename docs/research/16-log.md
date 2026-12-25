@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| out: the time a run will take, told after its first second by the pace so far | 8 of 17 tellings on unseen circuits within 1.5 times where 9 of 10 were asked, the worst 145 times too long, from a start by `uic`; judged on `layout_100k`, `sqrt`, `pchip`, `mem_plus` and, for ten times their time, `logic_10k_mos1`, `jge`, `add20`, `mux8`, `ecl_chain_1k`, one thread and four; `chip2`, `power_grid_ibm_tran`, `ram2k` not run; open: a floor by the widest step; branch `forecast-progress` | FC15 |
 | in: BSIM3's charges and its bins | SkyWater's four memory transistors within 2e-4 of ngspice 47, a cell written and read to ten digits, random cards at 3.2.4 and 3.2.2 0 of 335 off; before, no `.tran` or `.ac` ran with a BSIM3; branch `bsim3-charges` | M18 |
 | fault of ngspice 47: BSIM3 of 3.2 and 3.2.2 loses junction capacitance at every `alter` | the temperature's factor goes into the card's own value each time; 10 to 13% of `cbb` after 102 points of SkyWater's memory transistors | M18, `b3v32temp.c:116` |
 | fault of ngspice 47: BSIM3 of version 3.1 | `gmin` twice at the bulk, the ionised current out of the source, a sidewall for the first transistor alone; branch `bsim3-charges` | M18, `b3v1ld.c` |
