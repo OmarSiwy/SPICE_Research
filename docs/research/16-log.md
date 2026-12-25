@@ -3,6 +3,13 @@
 One line a trial, taken or not, with where its numbers stand; the reasons are in the verdicts. It is for the question "did we ever try that, and when", and for what has no row of its own. Newest first. Whoever ends a trial adds its line in the same commit.
 The words: **in** (built, in `main`), **out** (measured and not taken), **fault** (something of ours or of another program was wrong), **open** (a lead with a number, not built), **measured** (a number worth finding again). A branch is named where `main` has not the thing yet.
 
+## 25 December 2026
+
+| What | Result | Where |
+|---|---|---|
+| in: formulas (`bsource`, three models) in the default build | a cold `zig build test` 219.2 and 218.8 s with them, 212.4 and 214.7 without; ten seconds more was the line | NL19 |
+| measured: FinFETs against ngspice 47 in the same quiet run, one core, two pairs | 1,000 transistors 4.34 s for 4.98 and 5.06; 4,000 transistors 17.9 s for 27.5 and 26.2 | M16 |
+
 ## 24 December 2026
 
 ### Speed
@@ -73,6 +80,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 |---|---|---|
 | in: S-, Y- and Z-parameters, `.sp`, one small-signal run a port | 24 of the corpus' 28 decks with ports; a stage of SkyWater's transistor as ngspice 47 within 6.1e-8 up to 10 GHz | NL17 |
 | in: the spectrum of a transient, `.four` and `.fft` | 19 of 23 decks; a clipped sine's ten harmonics are ngspice 47's in every digit it prints | NL18 |
+| in: the periodic steady state and what rests on it, `.pss`, `.hb`, `.pac`, `.hbac`, `.pnoise`, `.hbnoise`, and `.trannoise` | 47 more decks right, 631 in all; sidebands within 1.3e-7 of a tone put in by hand | NL20 |
+| in: an oscillator started from a transient of forty guessed periods | a ring of five of SkyWater's inverters from a fifth to five times its frequency, within 7.9e-7 of its period; the corpus' four by `.hb` within 1.3e-6 and by `.pss` within 5.5e-5 and 2.6e-4 of their oracles, and as near ngspice 47's transients of twenty periods | NL20 |
+| out: a period solved with twice the harmonics asked and no floor | a rectifier asked for four: its first harmonic 6% off; 32 at least instead | NL20 |
 | out: the core's own `sp` for them | two ports of one impedance, `S` by way of `Y`; one factor for all ports is what it has over a run a port, not timed | NL17 |
 | in: values inside a device, `@m1[gm]`, from the model's own words | BSIM4, diodes and bipolars within 1.1e-11 of ngspice 47; no byte of the run's own code moved | NL14 |
 | in: a voltage in products with a zero is no voltage | 15 more of GlobalFoundries' devices as ngspice's, within 3e-14 | NL15 |
@@ -127,6 +137,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault of ngspice: a transistor with RD of 0 given beside RSH carries nothing | `mos1set.c` makes the inner node, `mos1temp.c` gives it no conductance | M13 |
 | fault of ngspice: the second JFET at small signal with its channel reversed | `jfet2acld.c:52` hands on the voltages as they are and `jfet2load.c:205` has turned the slopes round: 25,000 A at 1 V with a heat time constant; the same at its head, 5314f238 | M13 |
 | fault: `bsim4va.va` | squares of diffusion and fingers as whole numbers, so that a layout's transistor conducted nothing; four equations; `lintnoi` missing, noise 2 to 3 times too high | M14 |
+| fault: the parts of a `.noise` had ngspice's names and were squares, where ngspice's are in the unit of the whole | `onoise_r1_thermal` 2.6e-19 for 5.1e-10; as ngspice 47's within 2e-6 now, and each element has its sum, `onoise_d1` | `tests/frontend/periodic.zig` |
+| fault: a wrong deck could go further off unseen, for the verdict is the same word | the judge counts tolerances now and stops at a move; of the 58 wrong decks 15 are ngspice 47's own answer and leave them | `research/frontend/corpus.py` |
 | fault: under `uic` the reader started a source's node at the source's value | a high pass answered a step with 0 V for the whole run, and said complete; every node starts at zero now, within 3.0e-14 of ngspice 47 on two capacitors in series, a high pass and a low pass; no deck of the corpus could show it, for those that pass start with their sources at 0 or have no capacitor | [the guide](../frontend/7-analyses.md#tran) |
 | fault: 30 other model files, most mended in ESpice since our copy | every VBIC pnp ran as an npn, a bipolar's area left out of its charge | M13 |
 | fault: the held solve in f32 does not see what holds two nodes a million times weaker than they hold each other | 0.12 mV, called complete, where that solver was pinned | HF15 |

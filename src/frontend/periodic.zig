@@ -1,0 +1,396 @@
+//! Circuits that repeat: the cards of the periodic steady state and of what
+//! rests on it in, the core's rows out; and the core's results turned into
+//! what the cards ask for: a period by its harmonics, and a response at the
+//! sidebands as columns of one row a frequency.
+//! `.pss` is solved by shooting, whose points are the steps of one period;
+//! `.hb` and every card about small signals by harmonic balance, whose
+//! samples hold a smooth wave without an error of steps. What a wave has
+//! above the last harmonic solved for folds onto the others, so a period is
+//! solved with twice the harmonics that are given out, and no fewer than 32:
+//! a rectifier asked for four was 6% off in its first when solved with
+//! eight. A run has one solver, so a deck asks for one of the two.
+//! An oscillator has no source that says when a period is over: its card
+//! names a node, and the frequency is a guess. It is let go from rest with
+//! that node pushed aside, and the last period of a transient of forty is
+//! where the search for the orbit starts (`findStarts`).
+//! Cites: docs/DECISIONS.md P1 to P8; HSPICE's `.hb`, `.hbac`, `.hbnoise`
+//! as ESpice reads them.
+//!
+//! Contents:
+//! - `pub const Shape = union(enum)`: what a result becomes.
+//! - `pub const Orbit = struct`: a period that others are about.
+//! - `pub fn is(kind: Control.Kind) bool`: whether a card rests on a period.
+//! - `pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64`
+//! - `pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void`
+//! - `pub fn oscillation(arena: Allocator, orbit: core.Result) Allocator.Error!core.Result`
+//! - `pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, initial: []const Nodeset) (Allocator.Error || run.Error)!?u32`
+//! - `pub fn shaped(arena: Allocator, shape: Shape, result: core.Result) Allocator.Error!core.Result`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const exec = @import("exec");
+const probe = @import("probe");
+const run = @import("run");
+const names = @import("names.zig");
+const session = @import("session.zig");
+const Asker = session.Asker;
+const Control = @import("outline.zig").Control;
+const Cursor = @import("cursor.zig").Cursor;
+const Evaluator = @import("expression.zig").Evaluator;
+const Notes = @import("notes.zig").Notes;
+const Place = @import("cursor.zig").Place;
+const Result = core.Result;
+const Nodeset = session.Nodeset;
+const Row = session.Row;
+const Error = Notes.Error;
+
+/// What a result of the core becomes on its way to the deck's writer, and what it is called then.
+pub const Shape = union(enum) {
+    as_it_is,
+    /// The samples of a period, as the harmonics they hold up to this one.
+    harmonics: u16,
+    /// Rows of a frequency's sidebands `-k .. k`, as columns.
+    sidebands: struct { count: u16, name: []const u8 },
+    /// A noise, under this name.
+    named: []const u8,
+};
+
+/// A period that small signals or noise are about: its row, and how many of its harmonics are given out.
+pub const Orbit = struct { row: u32, given: u16 };
+
+/// Steps of a `.pss` and harmonics of a `.hb` that name none.
+const steps_default = 256;
+const harmonics_default = 8;
+
+/// Harmonics of the period under a `.pac` or a `.pnoise`, which have no word for them.
+const harmonics_under = 32;
+
+/// The guessed periods an oscillator runs before its period is measured, and the points of each.
+const run_up = 40;
+const run_up_points = 64;
+
+/// How far a node at rest is pushed: a tenth of its level, and no less volts than this.
+const push_min = 0.1;
+
+/// Below this many volts from top to bottom nothing swings.
+const swing_min = 1e-3;
+
+/// The most a card may ask for.
+const steps_max = 1 << 20;
+const harmonics_max: u16 = 1 << 12;
+
+/// Sidebands on each side where a `.pac` names no number.
+const sidebands_default: u16 = 3;
+
+/// Whether a card of `kind` is about a circuit that repeats.
+pub fn is(kind: Control.Kind) bool {
+    return switch (kind) {
+        .pss, .hb, .pac, .hbac, .pnoise, .hbnoise => true,
+        else => false,
+    };
+}
+
+/// The fundamental in hertz the card `control` names; null for one that takes that of the `.hb` above it.
+pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64 {
+    var cursor = evaluator.outline.files.at(control.rest);
+    switch (control.kind) {
+        .hbac, .pnoise, .hbnoise => {
+            // An output and a source, and `dec points from to`, stand before it.
+            if (control.kind != .hbac) {
+                _ = cursor.word();
+                if (cursor.peek() == '(') cursor.skipEnclosed('(', ')');
+                _ = cursor.word();
+            }
+            _ = cursor.word();
+            for (0..3) |_| _ = try evaluator.value(&cursor);
+            if (cursor.peek() == 0 and control.kind != .pnoise) return null;
+        },
+        .pss, .hb => {
+            const before = cursor;
+            _ = cursor.word();
+            if (cursor.peek() == '(') cursor.skipEnclosed('(', ')') else cursor = before;
+            const ahead = cursor;
+            // `tones=1k` is HSPICE's word for it.
+            const item = cursor.item() orelse return refuse(evaluator, .form, control.card, "a frequency is missing", .{});
+            if (item.key == 0) cursor = ahead;
+        },
+        .pac => {},
+        else => unreachable, // `is` says which come here
+    }
+    if (cursor.peek() == 0) return refuse(evaluator, .form, control.card, "a frequency is missing", .{});
+    const at = cursor.place();
+    const tone = try evaluator.value(&cursor);
+    if (!(tone > 0) or !std.math.isFinite(tone)) return refuse(evaluator, .value, at, "a circuit repeats with a frequency above zero, not {d}", .{tone});
+    return tone;
+}
+
+/// Puts the rows and queries of `control`, a card `is` knows, into `asker`; `cursor` stands behind its keyword.
+pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
+    const evaluator = asker.evaluator;
+    const solver: @TypeOf(asker.steady) = if (control.kind == .pss) .shooting else .harmonic_balance;
+    if (asker.steady != null and asker.steady != solver) return refuse(evaluator, .unsupported, control.card, "a '.pss' and a card solved by harmonics ('.hb', '.pac', '.pnoise') each want a deck of its own", .{});
+    asker.steady = solver;
+    const tone = try toneOf(evaluator, control);
+    switch (control.kind) {
+        .pss, .hb => {
+            var row: Row("pss") = .{ .period = 1 / tone.?, .steps = steps_default, .harmonics = harmonics_default };
+            {
+                const before = cursor.*;
+                _ = cursor.word();
+                const names_node = cursor.peek() == '(';
+                cursor.* = before;
+                if (names_node) row.oscillator = .{ .entry = try asker.quantity(cursor), .level = 0 };
+            }
+            try card(evaluator, control, cursor, &row);
+            const given = row.harmonics;
+            row.harmonics = solvedWith(given);
+            asker.balance = .{ .row = @intCast(asker.pss.items.len), .given = given };
+            try asker.pss.append(asker.arena, row);
+            try asker.query("pss", asker.pss.items.len - 1);
+            if (control.kind == .hb) asker.last().shape = .{ .harmonics = given };
+            asker.last().oscillates = row.oscillator != null;
+        },
+        .pac, .hbac => {
+            if (control.kind == .pac) _ = try evaluator.value(cursor);
+            const sweep = try asker.sweepOf(control, cursor);
+            const orbit = try orbitOf(asker, control, tone, cursor);
+            var sidebands = if (control.kind == .pac) @min(orbit.given, sidebands_default) else orbit.given;
+            if (cursor.peek() != 0) sidebands = try count(evaluator, cursor, "sidebands", 0, orbit.given);
+            const before = asker.pac.items.len;
+            // As in `.ac`, each source is asked alone, and `Answers` turns and sums them.
+            for (asker.built.signals, 0..) |signal, source| if (signal.magnitude != 0) {
+                try asker.pac.append(asker.arena, .{ .periodic = orbit.row, .source = .from(source), .magnitude = signal.magnitude, .sweep = sweep, .sidebands = sidebands });
+                try asker.query("pac", asker.pac.items.len - 1);
+                asker.last().phase = signal.phase;
+                asker.last().shape = .{ .sidebands = .{ .count = sidebands, .name = if (control.kind == .pac) "Periodic AC Analysis" else "Harmonic Balance AC Analysis" } };
+            };
+            if (asker.pac.items.len == before) return refuse(evaluator, .form, control.card, "no source has a small signal ('ac 1')", .{});
+        },
+        .pnoise, .hbnoise => {
+            try asker.noiseBuilt(control);
+            const output = try asker.quantity(cursor);
+            _ = try asker.source(cursor);
+            const sweep = try asker.sweepOf(control, cursor);
+            const orbit = try orbitOf(asker, control, tone, cursor);
+            // How many sidebands fold: here all the period has do.
+            if (cursor.peek() != 0) _ = try evaluator.value(cursor);
+            try asker.pnoise.append(asker.arena, .{ .periodic = orbit.row, .output = output, .sweep = sweep });
+            try asker.query("pnoise", asker.pnoise.items.len - 1);
+            asker.last().shape = .{ .named = if (control.kind == .pnoise) "Periodic Noise Analysis" else "Harmonic Balance Noise Analysis" };
+        },
+        else => unreachable, // `is` says which come here
+    }
+}
+
+/// What an oscillator is asked first: its frequency and its period, from `orbit`, a period as the core gives it. In `arena`.
+pub fn oscillation(arena: Allocator, orbit: Result) Allocator.Error!Result {
+    assert(orbit.npoints > 0);
+    const period = orbit.data[(orbit.npoints - 1) * orbit.varnames.len];
+    return .{ .plotname = "Oscillation Frequency", .varnames = try arena.dupe([]const u8, &.{ "frequency", "period" }), .is_complex = false, .npoints = 1, .data = try arena.dupe(f64, &.{ 1 / period, period }) };
+}
+
+/// Finds where the oscillators among the periods of `asked` start: each is
+/// let go from rest, its node pushed aside, or from what `initial` holds,
+/// and runs for `run_up` of its guessed periods. The last rising pass through
+/// the middle of its swing is time zero, and what lies between the last two
+/// is the period to begin with. The row of `asked`'s queries whose node does
+/// not swing, or null. The rows live in `arena`.
+pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, initial: []const Nodeset) (Allocator.Error || run.Error)!?u32 {
+    const rows = try arena.dupe(Row("pss"), asked.parameters.pss);
+    asked.parameters.pss = rows;
+    for (asked.queries, 0..) |query, at| {
+        if (query.analysis != comptime run.tagOf("pss")) continue;
+        const row = &rows[query.params];
+        const phase = if (row.oscillator) |*phase| phase else continue;
+        var passing: std.heap.ArenaAllocator = .init(gpa);
+        defer passing.deinit();
+        const scratch = passing.allocator();
+        const count_of = asked.circuit.unknown_count;
+        const values = try arena.alloc(f64, count_of);
+        var alone = asked.*;
+        alone.overrides = .{};
+        if (initial.len > 0) {
+            @memset(values, 0);
+            for (initial) |one| values[one.node.index()] = one.volts;
+        } else {
+            const rest = try runAlone(gpa, scratch, io, pool, &alone, "op") orelse return @intCast(at);
+            @memcpy(values, rest.data[rest.varnames.len - count_of ..][0..count_of]);
+            values[phase.entry.index()] += @max(push_min, @abs(values[phase.entry.index()]) / 10);
+        }
+        const step = row.period / run_up_points;
+        alone.parameters.tran = &.{.{ .end = run_up * row.period, .print_step = step, .step_max = step, .start = .{ .initial = values } }};
+        const wave = try runAlone(gpa, scratch, io, pool, &alone, "tran") orelse return @intCast(at);
+        const column = 1 + phase.entry.index();
+        const stride = wave.varnames.len;
+        // The second half has done with the start.
+        const half = wave.npoints / 2;
+        var low = std.math.inf(f64);
+        var high = -std.math.inf(f64);
+        for (half..wave.npoints) |point| {
+            low = @min(low, wave.data[point * stride + column]);
+            high = @max(high, wave.data[point * stride + column]);
+        }
+        const level = (low + high) / 2;
+        var passes: [2]f64 = undefined;
+        var found: usize = 0;
+        var point = wave.npoints - 1;
+        while (point > half and found < 2) : (point -= 1) {
+            const before = wave.data[(point - 1) * stride ..][0..stride];
+            const after = wave.data[point * stride ..][0..stride];
+            if (!(before[column] < level and after[column] >= level)) continue;
+            const share = (level - before[column]) / (after[column] - before[column]);
+            passes[found] = before[0] + share * (after[0] - before[0]);
+            if (found == 0) for (values, before[1..], after[1..]) |*value, one, two| {
+                value.* = one + share * (two - one);
+            };
+            found += 1;
+        }
+        if (found < 2 or !(high - low > swing_min)) return @intCast(at);
+        phase.level = level;
+        row.period = passes[0] - passes[1];
+        row.start = .{ .initial = values };
+    }
+    return null;
+}
+
+/// `result` as `shape` has it, its first column the time or the frequency. In `arena`.
+pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Result {
+    var made = result;
+    switch (shape) {
+        .as_it_is => {},
+        .named => |name| {
+            made.plotname = name;
+            const varnames = try arena.dupe([]const u8, result.varnames);
+            made.varnames = varnames;
+            for (varnames) |*column| if (std.mem.eql(u8, column.*, "onoise_sigma")) {
+                column.* = "onoise";
+            };
+        },
+        .harmonics => |given| return harmonicsOf(arena, result, given),
+        .sidebands => |told| {
+            const width = 2 * @as(usize, told.count) + 1;
+            const stride = result.varnames.len;
+            assert(result.is_complex and result.npoints % width == 0);
+            const varnames = try arena.alloc([]const u8, 1 + (stride - 1) * width);
+            varnames[0] = result.varnames[0];
+            for (result.varnames[1..], 0..) |name, column| for (0..width) |band| {
+                varnames[1 + column * width + band] = try arena.print("{s}_h{d}", .{ name, @as(i32, @intCast(band)) - told.count });
+            };
+            const rows = result.npoints / width;
+            const data = try arena.alloc(f64, 2 * rows * varnames.len);
+            for (0..rows) |row| {
+                const into = data[2 * row * varnames.len ..][0 .. 2 * varnames.len];
+                const from = result.data[2 * row * width * stride ..][0 .. 2 * width * stride];
+                // Sideband zero stands at the signal's own frequency.
+                into[0..2].* = from[2 * told.count * stride ..][0..2].*;
+                for (0..stride - 1) |column| for (0..width) |band| {
+                    into[2 * (1 + column * width + band) ..][0..2].* = from[2 * (band * stride + 1 + column) ..][0..2].*;
+                };
+            }
+            made = .{ .plotname = told.name, .varnames = varnames, .is_complex = true, .npoints = rows, .data = data };
+        },
+    }
+    return made;
+}
+
+// ---- private ----
+
+/// The harmonics a period is solved with to give out `given`.
+fn solvedWith(given: u16) u16 {
+    return @max(32, 2 * given);
+}
+
+fn refuse(evaluator: *Evaluator, code: @import("notes.zig").Code, at: Place, comptime format: []const u8, arguments: anytype) Error {
+    return evaluator.notes.refuse(&evaluator.outline.files, code, at, format, arguments);
+}
+
+/// A whole number of `what` from `least` to `most`.
+fn count(evaluator: *Evaluator, cursor: *Cursor, comptime what: []const u8, least: u32, most: u32) Error!u16 {
+    const at = cursor.place();
+    const value = try evaluator.value(cursor);
+    if (!(value >= @as(f64, @floatFromInt(least)) and value <= @as(f64, @floatFromInt(most))) or value != @trunc(value))
+        return refuse(evaluator, .value, at, "{d} " ++ what ++ ": {d} to {d}", .{ value, least, most });
+    return @intFromFloat(value);
+}
+
+/// `frequency [points|harmonics]`, or `tones=frequency nharms=harmonics`, into `row`, whose period is set.
+fn card(evaluator: *Evaluator, control: Control, cursor: *Cursor, row: *Row("pss")) Error!void {
+    var numbers: usize = 0;
+    while (cursor.item()) |item| {
+        const Key = enum { tones, nharms, none };
+        const key: Key = if (item.key == 0) .none else std.meta.stringToEnum(Key, names.spelled(&item.key)) orelse
+            return refuse(evaluator, .unsupported, item.place, "'{s}' on this card is not read", .{names.spelled(&item.key)});
+        if (key == .none and std.ascii.isAlphabetic(cursor.peek())) return refuse(evaluator, .unsupported, item.place, "'{s}' on this card is not read", .{cursor.word()});
+        if (key == .tones or (key == .none and numbers == 0)) {
+            _ = try evaluator.value(cursor);
+            numbers += 1;
+            // Two numbers behind `tones=` are two tones.
+            if (key == .tones and cursor.peek() != 0 and !std.ascii.isAlphabetic(cursor.peek())) return refuse(evaluator, .unsupported, item.place, "a circuit driven by more than one tone is not built", .{});
+        } else if (key == .nharms or numbers == 1) {
+            if (control.kind == .hb) row.harmonics = try count(evaluator, cursor, "harmonics", 1, harmonics_max) else {
+                const at = cursor.place();
+                const value = try evaluator.value(cursor);
+                if (!(value >= 8 and value <= steps_max) or value != @trunc(value)) return refuse(evaluator, .value, at, "{d} points a period: 8 to {d}", .{ value, steps_max });
+                row.steps = @intFromFloat(value);
+            }
+            numbers += 1;
+        } else return refuse(evaluator, .unsupported, item.place, "what stands from here on this card is not read", .{});
+    }
+}
+
+/// The row of the period under a small signal's card: its own at `tone`,
+/// or that of the last `.hb`. Reads the tone where it stands behind the
+/// sweep, and behind that of an `.hb...` its harmonics.
+fn orbitOf(asker: *Asker, control: Control, tone: ?f64, cursor: *Cursor) Error!Orbit {
+    const own = tone orelse {
+        const balance = asker.balance orelse return refuse(asker.evaluator, .form, control.card, "this card is about the period of a '.hb' above it, and there is none", .{});
+        if (asker.pss.items[balance.row].oscillator != null) return refuse(asker.evaluator, .unsupported, control.card, "small signals and noise about an oscillator are not built", .{});
+        return balance;
+    };
+    var harmonics: u16 = harmonics_under;
+    if (control.kind != .pac) _ = try asker.evaluator.value(cursor);
+    if ((control.kind == .hbac or control.kind == .hbnoise) and cursor.peek() != 0) harmonics = try count(asker.evaluator, cursor, "harmonics", 1, harmonics_max);
+    try asker.pss.append(asker.arena, .{ .period = 1 / own, .harmonics = solvedWith(harmonics) });
+    return .{ .row = @intCast(asker.pss.items.len - 1), .given = harmonics };
+}
+
+/// The first row of `name` alone, of the session `asked`; null where it did not get to its end. In `arena`.
+fn runAlone(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, comptime name: []const u8) (Allocator.Error || run.Error)!?Result {
+    asked.queries = &.{.{ .analysis = run.tagOf(name), .params = 0 }};
+    var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), run.rows_per_query);
+    defer ledger.deinit(gpa);
+    const report = try run.run(gpa, arena, io, pool, &ledger, asked.*);
+    return if (report.refusals[0] == null and report.statuses[0] == .complete) report.results[0] else null;
+}
+
+/// The harmonics of a period's samples: the mean, and per harmonic the
+/// cosine that makes it, by the definition. The last point closes the
+/// period and is the first again.
+fn harmonicsOf(arena: Allocator, result: Result, given: u16) Allocator.Error!Result {
+    const stride = result.varnames.len;
+    if (result.npoints < 2) return .{ .plotname = "Harmonic Balance", .varnames = result.varnames, .is_complex = true, .npoints = 0, .data = &.{} };
+    const samples = result.npoints - 1;
+    const rows = given + 1;
+    assert(2 * given < samples);
+    const period = result.data[samples * stride];
+    const varnames = try arena.dupe([]const u8, result.varnames);
+    varnames[0] = "frequency";
+    const data = try arena.alloc(f64, 2 * rows * stride);
+    @memset(data, 0);
+    for (0..rows) |harmonic| {
+        const into = data[2 * harmonic * stride ..][0 .. 2 * stride];
+        for (0..samples) |sample| {
+            const turn = 2 * std.math.pi * @as(f64, @floatFromInt(harmonic * sample % samples)) / @as(f64, @floatFromInt(samples));
+            for (result.data[sample * stride ..][1..stride], 1..) |value, column| {
+                into[2 * column] += value * @cos(turn);
+                into[2 * column + 1] -= value * @sin(turn);
+            }
+        }
+        const share = @as(f64, if (harmonic == 0) 1 else 2) / @as(f64, @floatFromInt(samples));
+        for (into) |*value| value.* *= share;
+        into[0..2].* = .{ @as(f64, @floatFromInt(harmonic)) / period, 0 };
+    }
+    return .{ .plotname = "Harmonic Balance", .varnames = varnames, .is_complex = true, .npoints = rows, .data = data };
+}
