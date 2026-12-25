@@ -57,6 +57,8 @@ const Arguments = struct {
 /// The planner's choices, given to every pass.
 const Chosen = struct {
     pins: plan.Overrides,
+    /// The threads one run is given, where several go side by side.
+    alone: u32,
 
     /// Called by `Deck.simulate` with each session before it runs.
     pub fn prepare(chosen: Chosen, session: *run.Session) void {
@@ -117,6 +119,19 @@ fn plural(count: usize) []const u8 {
     return if (count == 1) "" else "s";
 }
 
+/// The seconds of all `passes`, which are of so many `groups`: the first group as `pick` has it, and then as many at once
+/// as there are cores, each as on one thread where the forecast has that.
+fn waited(advice: *const advise.Answer, pick: *const advise.Option, io: std.Io, passes: usize, groups: u32) @FieldType(advise.Option, "seconds") {
+    const single = for (advice.options) |*option| {
+        if (option.threads == 1 and option.unpriced().count() == 0) break option;
+    } else pick;
+    const each: f64 = @floatFromInt(passes / groups);
+    const rounds: f64 = @floatFromInt(std.math.divCeil(u32, groups - 1, exec.coresAllowed(io)) catch unreachable);
+    var all = pick.seconds;
+    inline for (.{ "low", "middle", "high" }) |field| @field(all, field) = each * (@field(pick.seconds, field) + rounds * @field(single.seconds, field));
+    return all;
+}
+
 /// Reads and runs the deck; the process's status.
 fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, notes: *frontend.Notes, writer: *std.Io.Writer) !u8 {
     const arena = init.arena.allocator();
@@ -128,7 +143,8 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     const passes = try deck.passes(arena, notes);
     const measures = try deck.measures(arena, notes);
     var threads = arguments.threads orelse 1;
-    var chosen: Chosen = .{ .pins = .{} };
+    var chosen: Chosen = .{ .pins = .{}, .alone = threads };
+    const groups = frontend.groupsIn(passes);
     // The machine the runs are planned for: the one whose prices chose the pins.
     var calibration = advise.borrowed;
     {
@@ -149,9 +165,8 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
             // The shipped prices are no machine's own, so this one is not asked its name yet: that alone takes 1 ms.
             var known: advise.Known = .{ .calibration = &calibration, .hardware = .{ .cpu = "not asked", .cores = exec.coresAllowed(io) }, .log = &.{} };
             var advice = try advise.ask(gpa, arena, io, job.session, known);
-            const runs: f64 = @floatFromInt(passes.len);
             // This machine's own prices are read only where the wait may be long, and a deck runs without them.
-            if (advice.pick()) |pick| if (pick.unpriced().count() > 0 or pick.seconds.high * runs > told_from) {
+            if (advice.pick()) |pick| if (pick.unpriced().count() > 0 or waited(&advice, pick, io, passes.len, groups).high > told_from) {
                 if (circuit_core.calibrationIn(init, null) catch null) |own| {
                     calibration = own;
                     known.hardware = try advise.hardwareNow(gpa, arena, io);
@@ -159,11 +174,14 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
                 }
             };
             if (advice.pick()) |pick| {
+                chosen = .{ .pins = pick.pins, .alone = pick.threads };
                 threads = pick.threads;
-                chosen.pins = pick.pins;
-                if (pick.unpriced().count() == 0 and pick.seconds.middle * runs > told_from) {
+                // Steps and runs go side by side: a core each, and never fewer than one run is given.
+                if (groups > 1) threads = @max(threads, @min(exec.coresAllowed(io), groups));
+                if (groups > 1 and threads > 1) try writer.print("up to {d} runs at a time\n", .{@min(threads, groups)});
+                if (pick.unpriced().count() == 0 and waited(&advice, pick, io, passes.len, groups).middle > told_from) {
                     // No run of a deck is logged, so the middle rests on what other circuits did: the range alone is told.
-                    const told: [2]advise.Duration = .{ .{ .seconds = pick.seconds.low * runs }, .{ .seconds = pick.seconds.high * runs } };
+                    const told: [2]advise.Duration = .{ .{ .seconds = waited(&advice, pick, io, passes.len, groups).low }, .{ .seconds = waited(&advice, pick, io, passes.len, groups).high } };
                     try writer.print("between {f} and {f} on {d} thread{s}{s}\n", .{ told[0], told[1], threads, plural(threads), if (known.measuredHere()) "" else "; circuit-core calibrate measures this machine" });
                     try writer.flush();
                 }
