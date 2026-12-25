@@ -397,7 +397,9 @@ fn Batch(comptime T: type) type {
             inline for (.{ "x", "interpolated" }) |field| @field(self, field) = take(&rest, plane + count);
             inline for (.{ "base", "slope", "dx" }) |field| @field(self, field) = take(&rest, plane);
             @memset(take(&rest, count), 0);
-            inline for (.{ "history", "defects" }) |field| for (&@field(self, field)) |*of| of.* = take(&rest, plane);
+            inline for (.{ &self.history, &self.defects }) |planes| for (planes) |*of| {
+                of.* = take(&rest, plane);
+            };
             self.volts = try own.alloc(f64, context.circuit.voltage_sources.volts.len * count);
             self.jacobian_step = try own.alloc(f64, @as(usize, context.system.conductance.pattern.slotCount()) * count);
             inline for (.{ "weights", "bounds", "flags" }) |field| for (&@field(self, field)) |*column| {
