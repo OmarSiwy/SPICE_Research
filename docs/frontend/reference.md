@@ -69,7 +69,14 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.sp dec\|oct\|lin points from to` | sources with `portnum`, 1 and up |
 | `.four frequency v(a) v(a,b) i(v1) [harmonics]` | the last period of the `.tran` above it |
 | `.fft v(a) [np=1024] [start=] [stop=] [window=rect] [alfa=3] [format=norm\|unorm] [freq=]` | |
-| `.ic v(node)=value ...` | with `uic` |
+| `.pss [v(node)] frequency [points]` | `v(node)`: an oscillator, the frequency a guess |
+| `.hb [v(node)] frequency [harmonics]`, `.hb tones=f nharms=k` | |
+| `.hbac dec\|oct\|lin points from to [frequency [harmonics [sidebands]]]` | of the `.hb` above, or its own tone |
+| `.hbnoise v(out) source dec\|oct\|lin points from to [frequency [harmonics]]` | the same |
+| `.pac frequency dec\|oct\|lin points from to [sidebands]` | |
+| `.pnoise v(out) source dec\|oct\|lin points from to frequency` | |
+| `.trannoise v(out) [points=20] [time=]` | of the `.tran` above |
+| `.ic v(node)=value ...` | with `uic`, and where an oscillator starts |
 | `.nodeset v(node)=value ...` | |
 | `.temp degrees [degrees ...]`, `.option key=value ...` | [the options](7-analyses.md#options) |
 
@@ -100,10 +107,13 @@ Read and ignored: `.end .title .print .plot .probe .graph .width .protect .unpro
 | `i(v1)`, `i(l1)`, `i(e1)`, `i(h1)` | the current that enters the first node |
 | `time`, `frequency` | the axis of `.tran`, and of `.ac` and `.noise` |
 | `v(v-sweep)`, `i(i-sweep)`, `temp-sweep`, `res-sweep`, the parameter's name | the axis of a `.dc` |
-| `onoise_spectrum`, `inoise_spectrum`, `onoise_r1_thermal`; `onoise_total`, `inoise_total` | `.noise` |
+| `onoise_spectrum`, `inoise_spectrum`, `onoise_r1`, `onoise_r1_thermal`; `onoise_total`, `inoise_total` | `.noise` |
 | `transfer_function`, `output_impedance_at_v(out)`, `v1#input_impedance` | `.tf` |
 | `r1`, `v1`, `x1.r3` | `.sens` |
 | `pole(1)`, `zero(1)` | `.pz` |
 | `s_2_1`, `y_2_1`, `z_2_1`; `v(v1#res)` | `.sp`: into port 2 from port 1; the source behind a port's impedance |
 | `harmonic`, `frequency`, `magnitude`, `phase_deg`, `normalized_magnitude`, `normalized_phase_deg` | `.four` |
+| `v(out)_h0`, `v(out)_h1`, `v(out)_h-1` | `.pac`, `.hbac`: at the signal's frequency, one tone above, one below |
+| `frequency`, `period` of `Oscillation Frequency` | an oscillator's `.pss` or `.hb` |
+| `onoise` | `.trannoise`, in volts |
 | `fundamental`, `thd_percent`, `snr_db`, `sndr_db`, `enob_bits`, `sfdr_db` | `.fft` |

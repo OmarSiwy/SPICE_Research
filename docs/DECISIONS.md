@@ -2006,11 +2006,26 @@ where kelvin are read), `leffeot` and `weffeot`. *Held* by the seven cards from 
 
 Of the 7,300 BSIM4 cards here (SkyWater's kit 6,482, GlobalFoundries' 200, 40 of the netlists, 557 of the coverage decks, 25 of our own) one meets a line of the card's: `pfet_10v0_asym`, the one reported, by `wlpe0`. No other of them turns `igbmod` or `mtrlmod` on, has
 `mobmod` over 4 or gives `lw`, and none of the 328,423 BSIM4 transistors in the netlists and coverage decks lacks a size. So no published result moves; a user's own card for a metal gate, or with the body's tunnelling on and `aigbacc` left out, would have been wrong.
-*Nine causes more* (25 December). `steps` drew 2,000 random cards against ngspice 47: a third of those that were off gave `vbx`, and without it 76 of the 1,908 that have an answer were. Then a script compared every assignment of `b4temp.c` and `b4ld.c` with the file (`research/models/assignments.py`), which also found two that no card at its nominal temperature shows.
+*The channel reversed* (25 December). With the drain below the source `b4ld.c` lets the ionised current leave the source, and the two halves of the channel's tunnelling change ends; the file let the first leave the drain and kept the second.
+The body's current was right, and drain and source had each other's share. It counts with `alpha0` or `alpha1` and `beta0`, or with `igcmod`: **6,341 of SkyWater's 6,482 cards and all 200 of GlobalFoundries'**, in a pass gate, an access transistor, a switch.
+Found by random cards of `steps` that stand at both directions of the channel. The largest error of the drain's current, one transistor of each kit's typical corner over a grid up to its full voltage, against ngspice 47:
+
+| | n | p |
+|---|---|---|
+| SkyWater 1.8 V | 0.07% | 0.001% |
+| SkyWater 5 V | 4.3% | 0.4% |
+| GlobalFoundries 3.3 V | 0.9% | 0.04%, the version's (below) |
+| GlobalFoundries 6 V | 8.3% | 0.7% |
+
+SkyWater's now agree to 1e-8. Three of GlobalFoundries' stay 4e-4 to 7e-4 away in either direction: their cards say `version=4.5`, and ngspice runs that version's own code; from 4.6 on it draws what this file draws, to ten digits.
+*Held* by `sky130_reversed`, `sky130_reversed_drawn`, `sky130_5v_reversed`, `gf180_3v_reversed`, `gf180_6v_reversed` and `bsim4_tunnel_reversed_bare` of `tests/fixtures/ngspice_defaults.zon`: n and p, four currents at rest and at 1 MHz driven at the gate and at the drain, their sum at
+rest nothing, each by the model and by the kernel that takes the card; SkyWater's plain and drawn ones have one. ngspice judges them by its 4.8 code, whatever version the kit's card asks for. GlobalFoundries' cards set `vtl`: the drain's conductance is held to
+1e-3 there, since ngspice's lies up to 8e-4 from the slope of its own current (5e-4 at 3 V with the body half a volt further down, where ours is that slope to eight digits).
+*Of our published comparisons* only decks with SkyWater's cards can have met it: they are being compared before and after. The bench's cards have no `alpha0`, so `sram_10k`, `logic_10k`, `layout_100k`, the layouts of `caravel_clocking`, `digital_pll` and RAM128 and the other 80 decks draw what they drew.
+*Eight causes more* (25 December). `steps` drew 2,000 random cards against ngspice 47: a third of those that were off gave `vbx`, and without it 76 of the 1,908 that have an answer were. Then a script compared every assignment of `b4temp.c` and `b4ld.c` with the file (`research/models/assignments.py`), which also found two that no card at its nominal temperature shows.
 
 | Cause | Counts where | Met by |
 |---|---|---|
-| With the channel reversed the ionised current left the drain where it leaves the source, and the channel's two tunnelling currents kept their ends | `alpha0` or `alpha1` with `beta0`, or `igcmod`, and the drain under the source: a pass gate, an access transistor | **6,341 of SkyWater's 6,482 cards, all 200 of GlobalFoundries'** |
 | `vbx` of the card was worked over | neither `k1` nor `k2` given | none |
 | Tunnelling went with the volts behind the depleted gate | `igcmod` or `igbmod` with `ngate` | none |
 | The oxide of a metal gate from the model's threshold, not the device's | `mtrlmod=1` with `delvto` or stress | none |
@@ -2019,8 +2034,7 @@ Of the 7,300 BSIM4 cards here (SkyWater's kit 6,482, GlobalFoundries' 200, 40 of
 | An end by `rgeomod` took 0.2 um for a distance of zero, or conducted backwards for one below it | `rsh` with `rgeomod` 2 to 8 and no `nrd` or `nrs` | none |
 | An overlap below zero was set to zero | `cgsl` or `cgdl` over `dlc` times the oxide's capacitance, `cgso` left out | none |
 
-*How much the first was*, the drain's current at the kit's full voltage with the gate at 0.4 of it, one transistor of each kit's typical corner: SkyWater's 1.8 V n 0.07%, its 5 V n 4.3% and p 0.4%; GlobalFoundries' 3.3 V n 0.9%, its 6 V n 8.3% and p 0.7%. The body's current was
-right; drain and source had each other's share. A transistor driven the usual way round was not touched, which is why every check of the kits passed.
+No card of either kit, the netlists or the decks meets one of them, so nothing published moves.
 *Not a fault of theirs:* the sign of `vddeot` looked as if it turned with every p transistor of one card; one, two, three and four of them draw the same to twelve digits (a local of that name).
 
 ## The model library (production models precompiled)
@@ -6103,4 +6117,10 @@ tape of `models/bsource.va` (B with `v=`, E by value), `bsource_i` (B with `i=`,
 as for the ohms and so divides the farads, where its manual multiplies (equation 3.13) and its plain capacitor does. Ours multiplies. (3) A formula's coefficients count from `tnom`, as the manual has it (5.1); `asrcload.c` counts from 27 degrees and has a FIXME at it. Upstream has all three still (5314f23, 23 December 2026). (2) and (3) are told where a
 deck uses them. `tran/behavioural_capacitor.sp` holds ngspice's rule for (2). *Where it is followed though it surprises:* `dtemp` and `temp` of an R or a C by formula and the
 coefficients of the `.model` it names are lost on the way to its B source; the manual's form for them (3.3.4, 3.3.9) has none of these, so they are left out here too, and that is told. SkyWater's `res_xhigh_po` names such a model, 25 degrees its `tnom`: 0.49% at 27 degrees, and the kit's own record is ngspice's.
-*Noise.* A resistor that follows the circuit makes none, as in ngspice, and a deck with a `.noise` is told so; `noisy=1` on one is refused. *Not in the default build:* the three take some 45 s of one core to compile, where the lead's line was ten (measured beside others' work; the size of the difference is what counts).
+*Noise.* A resistor that follows the circuit makes none, as in ngspice, and a deck with a `.noise` is told so; `noisy=1` on one is refused. *In the default build:* the three take some 45 s of one core to compile, but beside BSIM4 on 16 cores a cold `zig build test` is 219.2 and 218.8 s with them for 212.4 and 214.7 without, where the lead's line was ten seconds more (25 December, `quiet-cold.sh`; three of the four runs DISTURBED, the pairs agree). Both kits need them.
+
+**NL20. Cards about a period: the solver is the card's, the harmonics asked are not those solved for, and an oscillator starts from a wave.** `.pss` is shooting, whose points are the steps a user counts; `.hb`, `.pac`, `.pnoise` and their like are harmonic balance, whose samples have no error of steps. The core pins one of the two a run, so a deck has one of the two.
+*Solved with 32 harmonics or twice those asked, the greater:* what a wave has above the last one folds onto the others. A rectifier asked for four and solved with eight had its first harmonic 6% off; with 32 it is exact to eight digits, at no time that shows (0.45 s, all start-up).
+*An oscillator* is let go from its operating point, the named node pushed a tenth aside, for forty guessed periods of an ordinary transient; its last rise through the middle of its swing is time zero, and the time since the one before is the period Newton begins with. *Why not the core's own warm-up (`settle`):* it steps by the guess and keeps it, so a guess has to be good; here it only says how long to run. A ring of five of SkyWater's inverters is found from guesses
+between a fifth and five times its frequency, by harmonic balance within 7.9e-7 of a transient's period, by shooting of 512 steps within 2.7e-5. *Sidebands* are columns of one row a frequency, `v(out)_h-1`: a reader looks for a gain over frequency, not for every third row.
+*Noise left out is told:* `.pnoise` and `.trannoise` carry white noise alone (NO1), and every card about noise names the kinds its analysis does not have, once. *Held by* closed forms, `.ac` and `.noise` about a circuit that does not bend, a transient of twenty periods, and for the sidebands a tone of 100 uV put into a second harmonic balance: 1.3e-7 apart.

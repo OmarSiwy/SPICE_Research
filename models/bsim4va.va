@@ -51,6 +51,7 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // - the ends at rdsmod = 0: rsh with nrd, nrs or rgeomod is a resistance and not a short (OpenFAT/ESpice 0830f89f);
 // - mulu0, which was not here: the mobility times it, after stress and the well's edge (b4temp.c; ngspice 47 alone forgets those two);
 // - cf where the card has none is worked out from the oxide as toxp or eot leave it (b4temp.c), not before they are read;
+// - with the drain below the source the ionised current leaves the source, and the channel's two tunnelling currents change ends (b4ld.c);
 // - what a card leaves out is b4set.c's: wlpeb and plpeb zero and not wlpe0 and plpe0; aigbacc 1.36e-2, lwn 1, phig 4.05, tempeot 300.15 K,
 //   leffeot 1 and weffeot 10; ua, uc and uc1 of mobmod 5 and 6 those of 1 and 2; l and w 5 um. research/models/defaults.py compares the 835 both have;
 // - tunnelling through the gate goes with the volts at the gate, Vgs and Vgs - Vbs, not with those behind its depleted layer (b4ld.c);
@@ -58,7 +59,6 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // - ucs follows the temperature by ucste, and ud by ud1 under every tempmod, not under 3 alone (b4temp.c);
 // - an end's resistance by rgeomod is none where dmcg and dmci are zero, not that of 0.2 um (b4geo.c);
 // - an overlap below zero, of cgsl or cgdl over dlc times coxe, stays: b4check.c sets the model's to zero after the device took its own;
-// - with the channel reversed the ionised current leaves the source and the channel's two tunnelling currents change ends (b4ld.c);
 // - the threshold's slope takes the card's epsrsub under a metal gate, not silicon's (b4ld.c);
 // - vbx where the card gives it: a message stood under the test and the formula behind it, which then always ran (b4temp.c);
 // - nrd, nrs and nf are real, as in bsim4def.h: whole numbers here, they rounded a layout's 0.05 squares to none;

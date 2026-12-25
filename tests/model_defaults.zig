@@ -56,8 +56,8 @@ fn columnOf(result: core.Result, name: []const u8) usize {
 fn build(gpa: Allocator, card: Card, kind: device.Kind, by_kernel: bool) !Circuit {
     const base: []const device.Parameter = if (!card.on_bench) &.{} else if (card.polarity > 0) bench_cards.bsim4_nch.parameters else bench_cards.bsim4_pch.parameters;
     // SkyWater's cards ask for a noise that no kernel has and nobody reads here.
-    const silent = [_]device.Parameter{.{ .name = "tnoimod", .value = 0 }};
-    const parameters = try std.mem.concat(gpa, device.Parameter, &.{ card.parameters, if (by_kernel and std.mem.eql(u8, card.model, "bsim4va")) &silent else &.{} });
+    const silent: []const device.Parameter = if (by_kernel and std.mem.eql(u8, card.model, "bsim4va")) &.{.{ .name = "tnoimod", .value = 0 }} else &.{};
+    const parameters = try std.mem.concat(gpa, device.Parameter, &.{ card.parameters, silent });
     defer gpa.free(parameters);
     const prepared = try device.prepare(gpa, kind, base, parameters);
     defer gpa.free(prepared);
@@ -87,6 +87,13 @@ fn build(gpa: Allocator, card: Card, kind: device.Kind, by_kernel: bool) !Circui
     return b.finish();
 }
 
+/// Whether the card sets `name` to more than zero.
+fn gives(card: Card, name: []const u8) bool {
+    return for (card.parameters) |parameter| {
+        if (std.mem.eql(u8, parameter.name, name)) break parameter.value > 0;
+    } else false;
+}
+
 /// Expects the currents of `result`, `parts` numbers each, to be `wanted`'s; prints each bias that is off. Returns how many are.
 fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: []const u8, parts: usize) !u32 {
     const terminals = card.points[0].volts.len;
@@ -106,7 +113,13 @@ fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: [
             largest = @max(largest, @abs(a));
             worst = @max(worst, @abs(a - b));
         }
-        if (worst <= line * largest + least) continue;
+        var sum: f64 = 0;
+        if (parts == 1) for (ours) |amperes| {
+            sum += amperes;
+        };
+        // Where the source's velocity is limited ngspice's conductance is not the slope of its own current either (docs/DECISIONS.md M14).
+        const allowed: f64 = if (comptime std.mem.eql(u8, wanted, "by_first")) (if (gives(card, "vtl")) 1e-3 else line) else line;
+        if (worst <= allowed * largest + least and @abs(sum) <= 1e-9 * largest + least) continue;
         off += 1;
         if (off <= 2) std.debug.print("{s} {s} at {any} V:\n  ngspice {any}\n  core    {any}\n", .{ card.name, what, point.volts, theirs, ours });
     }
@@ -118,6 +131,8 @@ fn check(gpa: Allocator, card: Card, kind: device.Kind, by_kernel: bool) !u32 {
     defer arena.deinit();
     var circuit = try build(gpa, card, kind, by_kernel);
     defer circuit.deinit();
+    // The two shapes SkyWater's logic takes, bare and drawn, have a kernel.
+    if (by_kernel and std.mem.startsWith(u8, card.name, "sky130_reversed") and device.kindOf(circuit.batches[0]) == kind) return error.NoKernelTakesIt;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
     var ledger: probe.Ledger = try .init(gpa, 1, 3);
@@ -143,8 +158,8 @@ fn check(gpa: Allocator, card: Card, kind: device.Kind, by_kernel: bool) !u32 {
 
 // ---- tests ----
 
-test "a card that leaves things out draws what it draws in ngspice, at rest and at 1 MHz, by its model and by its kernel" {
-    // Oracle: ngspice 47's own C models, solved (the fixture).
+test "a card draws what it draws in ngspice, at rest and at 1 MHz, with things left out and with its channel reversed, by its model and by its kernel" {
+    // Oracle: ngspice 47's own C models, solved (the fixture). And Kirchhoff: a transistor's currents at rest add up to nothing.
     const gpa = testing.allocator;
     var compared: u32 = 0;
     var failures: u32 = 0;
