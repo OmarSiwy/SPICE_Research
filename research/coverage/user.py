@@ -550,3 +550,30 @@ def finfet_sram(rows=32, columns=4):
             d.c(f"b{side}{x}", "0", 5e-15)
     d.analysis, d.watch = ("tran", 1e-12, 500e-12), ["bl0", "br0", "q0_3"]
     return d
+
+
+def opamp_741():
+    """The 741 at transistor level, 23 transistors, with a gain of 100: its input swept until the output is held at both rails.
+    The circuit is figure 3 of M. Brinson's Qucs tutorial on operational amplifiers (qucs.sourceforge.net, docs/tutorial/opamp.pdf;
+    GNU Free Documentation License 1.1 or later), its names T2 to T27 and R1 to R11 kept; the tutorial does not print its cards.
+    The cards are of the kind textbooks give for a junction-isolated 40 V process (a vertical npn, a lateral and a substrate pnp),
+    written down here from memory of such tables and held against none: only the circuit has a source."""
+    d = Deck("a 741 of transistors with a gain of 100")
+    d.model("npn", "gummel_poon", type=1.0, **{"is": 5e-15, "bf": 200.0, "br": 2.0, "vaf": 130.0, "rb": 200.0, "rc": 200.0, "re": 2.0, "tf": 0.35e-9, "tr": 400e-9, "cje": 1e-12, "vje": 0.7, "mje": 0.33, "cjc": 0.3e-12, "vjc": 0.55, "mjc": 0.5, "cjs": 3e-12, "vjs": 0.52, "mjs": 0.5})
+    d.model("lateral", "gummel_poon", type=-1.0, **{"is": 2e-15, "bf": 50.0, "br": 4.0, "vaf": 50.0, "ikf": 1e-4, "rb": 300.0, "rc": 100.0, "re": 10.0, "tf": 30e-9, "tr": 3e-6, "cje": 0.3e-12, "vje": 0.55, "mje": 0.5, "cjc": 1e-12, "vjc": 0.55, "mjc": 0.5, "cjs": 3e-12, "vjs": 0.52, "mjs": 0.5})
+    d.model("substrate", "gummel_poon", type=-1.0, **{"is": 1e-14, "bf": 50.0, "br": 4.0, "vaf": 50.0, "ikf": 1e-3, "rb": 150.0, "rc": 50.0, "re": 2.0, "tf": 20e-9, "tr": 2e-6, "cje": 0.5e-12, "vje": 0.55, "mje": 0.5, "cjc": 2e-12, "vjc": 0.52, "mjc": 0.5})
+    # T2 to T27: collector, base, emitter; the substrate of all is the negative rail.
+    for line in ("c2 foot e3 lateral 1|in6 plus e3 npn 1|in6 minus e4 npn 1|second foot e4 lateral 1|in6 in6 vcc lateral 1|foot in6 vcc lateral 1|foot bias e8 npn 1|bias bias vee npn 1|c2 pair e11 npn 1|second pair e12 npn 1|"
+                 "vcc c2 pair npn 1|b14 b14 vcc lateral 1|drive b14 vcc lateral 3|second guard vee npn 1|vcc second e17 npn 1|drive drive e18 npn 1|low e17 e19 npn 2|guard guard vee npn 1|drive e18 low npn 1|"
+                 "vee low e23 substrate 3|vcc drive e24 npn 3|guard e23 out lateral 1|drive e24 out npn 1").split("|"):
+        c, b, e, model, area = line.split()
+        d.x(model, c, b, e, "vee", area=float(area))
+    for a, b, ohms in (("e8", "vee", 3e3), ("e12", "vee", 1e3), ("pair", "vee", 50e3), ("e11", "vee", 1e3), ("b14", "bias", 39e3), ("e17", "vee", 50e3), ("e19", "vee", 50.0), ("guard", "vee", 50e3), ("e18", "low", 40e3),
+                       ("e24", "out", 50.0), ("out", "e23", 25.0), ("out", "minus", 100e3), ("minus", "0", 1e3), ("out", "0", 2e3)):
+        d.r(a, b, ohms)
+    d.c("drive", "second", 30e-12)
+    d.v("vcc", "vcc", "0", ("dc", 15.0))
+    d.v("vee", "vee", "0", ("dc", -15.0))
+    d.v("vin", "plus", "0", ("dc", 0.0), 1.0)
+    d.analysis, d.watch = ("dc", "vin", -0.2, 0.2, 0.002), ["out", "drive", "second"]
+    return d

@@ -65,6 +65,7 @@ MORE = {
     "opamp_macromodel": {"op": ("op",), "ac": ("ac", "vin", 20, 1.0, 1e8)},
     "ecl_chain_1k": {"op": ("op",)}, "soi_ring": {"op": ("op",)}, "schmitt_sweep": {"down": ("dc", "vin", 4.0, 0.0, -0.01)}, "adder_monte_carlo": {"op": ("op",)}, "colpitts": {"op": ("op",)},
     "opamp_741": {"ac": ("ac", "vin", 20, 1.0, 1e7)},
+    "comparator_111": {"op": ("op",), "dc": ("dc", "vin", -0.02, 0.02, 0.0002)},
 }
 
 # The testbed's cases as research/testbed/cases.py and campaign/matrix write them.

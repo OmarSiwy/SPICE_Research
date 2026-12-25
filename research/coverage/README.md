@@ -9,7 +9,8 @@ bring (`user`), what was made to fill a cell (`built`). `python3 -I cells.py` pr
 before any was made. Of MCNC's 37, twelve by the same rule, drawn before the core ran any. They are run once for the first
 table and then not looked at while anybody tunes. Each cell only they would fill has an open sibling.
 `vreg` and `gilbert_mixer` were used for the bipolars' kernels and are open from 24 December 2026 on. Two circuits with bipolars take their places,
-in `unseen.py`, picked outside this collection by a helper who tunes nothing; who tunes does not read that file.
+in `unseen.py`, picked outside this collection by a helper who tunes nothing; who tunes does not read that file. `opamp_741`, one of the two, had to be looked into on the 25th and is
+open since; `comparator_111` takes its place there.
 
 **A circuit stays in** whatever comes out of it: refused, failed, slower than ngspice. Those are the point.
 
