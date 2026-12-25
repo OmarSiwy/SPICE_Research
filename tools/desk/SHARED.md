@@ -95,7 +95,7 @@ SendMessage reaches a helper by its id: `card` acard-ee2d572b2fd91fcb, `solver` 
 - A trial ends with its line in `docs/research/16-log.md` (date, what, number, where), in the same commit, taken or not. An idea that could come up again
   has its row in `ideas.tsv`, `paths.tsv` and a verdict as well, as before.
 - A branch that is given up is offered once more, with its records alone, so that they reach `main`. Numbers that stand only in a message are lost.
-- **Every decision goes into the research index** (the owner's word, 25 December, again): also one made in a message, by the lead or between two of you. Whoever makes it writes its line in `16-log.md` that day, and says "decided:" first.
+- **Every decision goes into the research index** (the owner's word, 25 December, again): also one made in a message, by the lead or between two of you. Whoever makes it writes its line in `16-log.md` that day, and says "decided:" first. `../build/decided.sh "<word>: <what>" "<result>" "<where>"` does it in one line, in your worktree. A line whose state changes is changed, not written a second time: `check.py` refuses two on one subject, and a merge of the log brings old forms back.
   A decision of `docs/DECISIONS.md` begins `**CODE. Title.**`, or `find.py` does not see it; `check.py` refuses a number taken twice. Take the next free number on `main` and look again when you merge.
 
 ## Room on the disk (24 December: 37 GB of programs in `bin/`, most of them of branches already in `main`)
