@@ -99,6 +99,7 @@ const Fixture = struct {
     bsim4_chain: Deck,
     sky130_chain: Deck,
     sky130_drawn: Deck,
+    mesfet_gate: Deck,
 };
 
 /// The inverter chain's length.
@@ -264,6 +265,32 @@ fn bsim4Chain(gpa: Allocator) !Circuit {
         try ups.instance(&b, &.{ out, previous, vdd, vdd }, &.{});
         previous = out;
     }
+    return b.finish();
+}
+
+/// The generator's `mesfet_gate`: a gate behind a capacitor, the drain behind a resistor.
+fn mesfetGate(gpa: Allocator, kind: device.Kind) !Circuit {
+    const card = try device.prepare(gpa, kind, &.{
+        .{ .name = "vto", .value = -1.5 },    .{ .name = "beta", .value = 1e-2 },   .{ .name = "alpha", .value = 2 },
+        .{ .name = "lambda", .value = 0.05 }, .{ .name = "cgs", .value = 3e-13 }, .{ .name = "cgd", .value = 5e-14 },
+    }, &.{});
+    defer gpa.free(card);
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 5, .name_bytes = 16, .voltage_sources = 3, .waveform_values = 9, .resistors = 2, .capacitors = 2, .batches = 1 });
+    errdefer b.deinit();
+    const a = b.node("a");
+    const gate = b.node("g");
+    const bias = b.node("b");
+    const supply = b.node("vdd");
+    const drain = b.node("d");
+    b.voltageWaveform(a, ground, .{ .pulse = .{ .low = -3, .high = 0, .delay = 0.5e-9, .rise = 50e-12, .fall = 50e-12, .width = 1e-9, .period = 3e-9 } });
+    b.voltageSource(bias, ground, -1);
+    b.voltageSource(supply, ground, 2);
+    b.capacitor(a, gate, 1e-12);
+    b.resistor(gate, bias, 10e3);
+    b.resistor(supply, drain, 200);
+    b.capacitor(drain, ground, 50e-15);
+    const transistor = try device.productionCard(&b, kind, card, 1);
+    try transistor.instance(&b, &.{ drain, gate, ground }, &.{});
     return b.finish();
 }
 
@@ -501,4 +528,24 @@ test "a BSIM4 CMOS chain that publishes the updated point has ngspice's steps so
     var circuit = try bsim4Chain(gpa);
     defer circuit.deinit();
     try checkUpdated(gpa, &circuit, fixture.bsim4_chain, bsim4_nodes);
+}
+
+test "a MESFET's gate gives back the charge it took: behind a capacitor its bias stands where ngspice has it, period after period" {
+    // Oracle: ngspice 47's own C (`mesload.c`) on the generator's deck, at 2 ps steps and at the default ones; its grid is not asked for, since here
+    // a node's whole charge bounds the step and there each junction's (DECISIONS SC17). A capacitance times a rate in place of the charge was 0.1 V off.
+    const kind = std.meta.stringToEnum(device.Kind, "mes") orelse return error.SkipZigTest;
+    const gpa = testing.allocator;
+    var circuit = try mesfetGate(gpa, kind);
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const deck = fixture.mesfet_gate;
+    for ([_]f64{ fixture.cap, 0 }, [_]Run{ deck.capped, deck.default }, [_]f64{ deck.capped_volts, deck.default_volts }) |step_max, reference, volts| {
+        const ran = try runDeck(gpa, arena.allocator(), &pool, &circuit, deck, step_max, .linearised);
+        const off = deviation(ran.result, reference, &.{ "v(g)", "v(d)" });
+        errdefer std.debug.print("{e} V from ngspice at steps of {e} s at most\n", .{ off, step_max });
+        try testing.expect(off <= volts);
+    }
 }
