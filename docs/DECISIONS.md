@@ -2082,6 +2082,23 @@ a switch behind long card arithmetic (its proof followed at most 64 operands in 
 They say the same `if` now: 0 V where the card gives nothing, which VerA's `collapse` takes away, and a conductance elsewhere, which needs its node alone. *Held by* `tests/models.zig`, the nodes that the C makes for six cards, seen red at 10 for 0.
 *Time*, one core, ngspice's own HEMT inverter 200 times in a row: 1.34 s to 0.95 with its 60 ohm, 1.40 to 0.74 with none; ngspice 47 0.38 and 0.24, so these stay behind it. Its MESFET ring of 11 stages does not move. Cards with resistances change in the last digits, for the rows are written otherwise; no deck of the corpus is worse.
 
+**M18. BSIM3 gets its charges and its bins.** (The lead, 25 December 2026: "a process of 0.35 to 0.18 um is BSIM3 with binned cards, and without either no user of one runs anything here". The plan and its lines, before the code.)
+Today `bsim3.va` is the current of 3.3.0 alone, and the reader refuses it by name wherever charges move and wherever a card has a length, width or product version. *What it opens:* none of the corpus' decks. 15 have a level 8 or 49 card: 7 run and are right,
+4 have a HICUM bipolar at that level and run, 4 stop at `.appendmodel` and `.mosra`. It is for users' decks, of which the corpus has none.
+*The pieces*, from `b3ld.c`, `b3temp.c`, `b3set.c`, `b3check.c` of ngspice 47 and its `bsim3v32` for versions under 3.3 (Berkeley's terms, `B3TERMS_OF_USE`: use, change and pass on, with the notice kept and the group named). Values alone; the slopes are ours.
+
+| Piece | C, with its slopes | Here |
+|---|---|---|
+| the channel's charges, `capmod` 0 to 3, `xpart` 0, 0.5 and 1 | 1,005 lines | some 230 |
+| overlap and junction charges | 290 | 70 |
+| 88 parameters with l, w and p versions, `binunit` | 520 | 180 |
+| versions: 3.2.4 to 3.2.2, 3.2, 3.1 and older | 5 places in value, of some 40 that change a slope | 25 |
+| the reader: refusals taken out; `nqsmod` 1, `acm` over 0 named | | 10 |
+
+*Not built:* `nqsmod` and `acnqsmod`, refused by name; ACM and `calcacm`, likewise, until a card at hand has them; a kernel. The noise's inversion charge comes from the same lines as the gate's, which it repeats today.
+*Held by:* random cards at rest and at 1 MHz, all of `capmod`, `xpart`, both directions, with bins, as 3.3.0, 3.2.4, 3.2.2 and 3.1, 400 each; cards near Berkeley's own two and near a real binned pair of 0.25 um (`examples/tclspice/tcl-testbench4` of ngspice, 118 and 85 such terms, version 3.2.2);
+a ring of that pair over time. *Lines:* at most 1 in 100 cards off by over 2e-4, each looked at; the pair itself within 1e-6 at rest and 2e-4 at 1 MHz; the ring's period within 1e-3 of ngspice's at the same steps. A transient's cost is measured beside BSIM4's and has no line.
+
 **ML1. Two link paths, one core: a development build links the model library, a release build compiles the models inline.**
 `build/models.zig` compiles each chosen model as one object, rooted at a
 generated file whose only line calls `exportModel` of the library's
