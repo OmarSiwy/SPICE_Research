@@ -143,8 +143,6 @@ def judge_signals(spice, ngspice, kit, kept, name, decks, points, asked, places)
 def charge(kit, device, text):
     """Of a transistor."""
     head, _, nodes, rest = parted(text)
-    if re.search("special_.fet_(pass|latch)$", device):  # BSIM3 3.2 with a TCJ, at its TNOM
-        head = f".temp 30\n{head}"
     supply = 1.8 if "_01v8" in device or re.search("fet_(pass|latch)", device) else min(float(re.search(r"(\d+)v(\d+)", device)[0].replace("v", ".")), 6)
     sign = -1 if "pfet" in device else 1
     ends = [(d * sign, s * sign, -b * sign) for b in (2 * BESIDE, BELOW) for d, s in ((BESIDE, 0), (supply, 0), (0, supply))]
