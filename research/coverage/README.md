@@ -37,7 +37,8 @@ row). Its last line has the three numbers to watch: wrong and called `complete`,
 answer over 0.5% off and over twice as far as ngspice's own, or a transient whose nodes swing over a tenth more or less than in the careful
 run over its second half, however far ngspice's is: `ring` stood still at 1.296 V and passed, for its rms of 0.46 stood beside ngspice's 0.82, both a
 matter of when it starts. Of a circuit that swings by itself the period is judged, in columns of its own, where the rms was (`run.py judge` holds the judge). Where ngspice at its usual
-settings misses the careful run's swing by over a tenth as well, the word is `both wrong`: a hard deck, not a fault of ours alone. A memory
+settings misses the careful run's swing by over a tenth as well, the word is `both wrong`: a hard deck, not a fault of ours alone. Every row of today's table is of
+1acd50ab. Of the seven that start by `uic` later engines (DN5) move `lc_vco`, by 0.6%; five keep their waves, `layout_100k` was not run again. A memory
 that nobody has written stands either way, and both are right: `cram` has a careful run from each state (`run.py other`), and each program is held
 against the nearer. Eight circuits of the list have no row: chip2, smult20, ram2k,
 mem_plus, pc_frame, grid_1m, power_grid_ibm_tran and layout_100k, and power_grid_ibm was disturbed; ngspice needs over 400 s

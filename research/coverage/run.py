@@ -264,7 +264,8 @@ def other():
         point = {k: v for k, v in currents_at.answers(stem + ".out").items() if k.startswith("v(")}
         d.nodesets = [(n, point[f"v({n.lower()})"]) for n in d.nodes if f"v({n.lower()})" in point]
         distance = lambda rows: max(abs(a - point[f"v({n.lower()})"]) for a, n in zip(rows[0][1:], d.watch))
-        spent, rows, _, how = careful(d, stem)
+        # $HOLD for a circuit with nodes that no current reaches: a nodeset lets go of them, and the watched nodes do not show it.
+        spent, rows, _, how = (None, [], "", "") if "HOLD" in os.environ else careful(d, stem)
         if not rows or distance(rows) > 1e-3:  # it left the point: held there, every node by `.ic` and `uic`
             d.nodesets, d.starts = [], d.nodesets
             spent, rows, _, how = careful(d, stem)
@@ -577,6 +578,8 @@ def table():
                        *(('', '') if length is not None else (error(theirs), error(ours_))), show(their_period, 2), show(length, 2), show(their_swing, 2), show(swing, 2), word_, paths(first), "; ".join(said), "; ".join(r["stood in"]), r.get("commit", "becf724b")))))
     out.append(f"# wrong and called complete: {ends['wrong']}; wrong on both sides: {ends['both wrong']}; ngspice alone wrong: {ends['ngspice wrong']}; stops where ngspice finishes: {ends['stops']}; refused: {ends['refused']}; slower on one core: {ends['slower']}; both stop: {ends['both stop']}; rows: {sum(ends.values())}")
     print(out[-1])
+    engines = collections.Counter(line.split("\t")[-1] for line in out[1:-1])
+    out.insert(0, f"# The engine of each row is in its last column: {', '.join(f'{n} rows at {at}' for at, n in engines.most_common())}. A first run of each side, the middle of three processes.")
     with open(os.path.join(HERE, "table.tsv"), "w") as file:
         file.write("\n".join(out) + "\n")
 

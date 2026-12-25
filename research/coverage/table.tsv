@@ -1,3 +1,4 @@
+# The engine of each row is in its last column: 174 rows at 1acd50ab. A first run of each side, the middle of three processes.
 circuit	analysis	set	held out	transistors	unknowns	ngspice 1	by	ngspice 2	by	ngspice 4	by	core 1	core 2	core 4	gain 1	gain 2	gain 4	ngspice steps	core steps	ngspice error	core error	ngspice period	core period	ngspice swing	core swing	verdict	ran	said	stood in	core at
 op_chain_100	op	have		100	54	0.00243	Sparse	0.00169	Sparse, 2	0.00166	KLU, 4	0.000486	0.000461	0.000461	5	3.67	3.6			7.9e-15	4.4e-16						exact; 100 bsim4va			1acd50ab
 op_chain_1k	op	have		1000	504	0.0763	KLU	0.0501	KLU, 2	0.0339	KLU, 4	0.00159	0.00131	0.00126	48.1	38.1	26.9			2.2e-16	4.4e-16						exact; 1000 bsim4va			1acd50ab
@@ -51,10 +52,10 @@ rc	tran	have		0	3	0.000306	KLU	0.0003	Sparse, 2	0.000296	Sparse, 4	0.000289	0.00
 ladder_20	tran	have		0	22	0.000625	Sparse	0.000625	Sparse	0.000625	Sparse	0.000391	0.000379	0.000379	1.6	1.65	1.65	120	119	0.00063	0.00063			2.1e-05	2.1e-05		exact; 			1acd50ab
 rlc	tran	have		0	5	0.00037	Sparse	0.00037	Sparse	0.00037	Sparse	0.000397	0.000301	0.000301	0.931	1.23	1.23	123	122	0.0049	0.0049			0.0032	0.0032	slower	exact; 1 lrs (hand_written)			1acd50ab
 one_transistor	tran	have		1	6	0.00072	KLU	0.00072	KLU	0.00072	KLU	0.000636	0.000636	0.000636	1.13	1.13	1.13	120	119	0.0037	0.0037			0.0049	0.0049		exact; 1 bsim4va			1acd50ab
-digital_pll	tran	have		4343	4163	15.2	KLU	13.5	KLU, 2	12	KLU, 4	3.44	2.31	1.73	4.42	5.87	6.95	165	164			0.0033	0.021	0.01	0.03	wrong	replay, held; 4343 bsim4va			1acd50ab
+digital_pll	tran	have		4343	4163	15.2	KLU	13.5	KLU, 2	12	KLU, 4	3.44	2.31	1.73	4.42	5.87	6.95	165	164			0.0033	0.0019	0.01	0.01		replay, held; 4343 bsim4va			1acd50ab
 digital_pll_use	tran	have		4343	4163																					both stop		core: cancelled; ngspice: stopped after 240 s		1acd50ab
 caravel_clocking	tran	have		4624	5166	14.4	KLU	12.7	KLU, 2	11.2	KLU, 4	2.24	1.67	1.37	6.42	7.64	8.19	165	164	0.0084	0.0024			0.0069	0.012	ngspice wrong	replay, held; 4624 bsim4va			1acd50ab
-caravel_clocking_use	tran	have		4624	5166	62.7	KLU	54.9	KLU, 2	48.5	KLU, 4	4.9	3.47	2.5	12.8	15.8	19.4	1398	1397	0.0016	4.9e+02			0.007	1	wrong	replay, held; 4624 bsim4va			1acd50ab
+caravel_clocking_use	tran	have		4624	5166	62.7	KLU	54.9	KLU, 2	48.5	KLU, 4	4.9	3.47	2.5	12.8	15.8	19.4	1398	1397	0.0016	0.0016			0.007	0.009		replay, held; 4624 bsim4va			1acd50ab
 ldo_load_step	ac	user		7	13	0.000437	Sparse	0.000437	Sparse	0.000435	Sparse, 4	0.000537	0.000509	0.000509	0.814	0.86	0.856			9.9e-14	3.7e-05					slower	exact; 7 mos1 (vera) + 1 vccs (vera)		a current source in time	1acd50ab
 ldo_load_step	noise	user		7	13	0.00105	Sparse	0.000998	Sparse, 2	0.000998	Sparse, 2	0.000459	0.000435	0.000435	2.29	2.29	2.29			0	2.1e-05						exact; 7 mos1 (vera) + 1 vccs (vera)		a current source in time	1acd50ab
 ldo_load_step	op	user		7	13	0.000134	Sparse	0.000134	Sparse	0.000134	Sparse, 4	0.000494	0.000336	0.000336	0.272	0.4	0.397			1.4e-13	2.8e-06					slower	exact; 7 mos1 (vera) + 1 vccs (vera)		a current source in time	1acd50ab
@@ -173,4 +174,4 @@ toronto	tran	user	holdout	58	152	0.0235	Sparse	0.0231	Sparse, 2	0.0231	Sparse, 2
 voter	tran	user	holdout	4243	10217							42.5	26.9	18.4					2968								held; 4243 mos2 (vera)	ngspice: stopped after 240 s		1acd50ab
 vreg	dc	user		20	20	0.00107	Sparse	0.00106	Sparse, 2	0.00106	Sparse, 2	0.00143	0.00135	0.00127	0.747	0.783	0.831			0.0012	7.9e-08					slower	exact; 10 gummel_poon + 10 gummel_poon			1acd50ab
 behavioural_limiter	tran	built		0		0.00134	Sparse	0.00134	Sparse	0.00133	Sparse, 4							509		0.0006				2.4e-06		refused		core: no way in: a behavioural expression: its tape is an array, and a card takes named numbers		1acd50ab
-# wrong and called complete: 3; wrong on both sides: 4; ngspice alone wrong: 8; stops where ngspice finishes: 0; refused: 6; slower on one core: 23; both stop: 4; rows: 174
+# wrong and called complete: 1; wrong on both sides: 4; ngspice alone wrong: 8; stops where ngspice finishes: 0; refused: 6; slower on one core: 23; both stop: 4; rows: 174
