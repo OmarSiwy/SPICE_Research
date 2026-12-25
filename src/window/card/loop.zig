@@ -64,7 +64,7 @@ pub fn admits(circuit: *const core.circuit.Circuit, structure: *const held.Struc
 }
 
 /// Runs the transient of `window`, started and of one lane, `lanes` steps at a time on `backend`, from `start`.
-/// Appends each accepted point to its waveform, and leaves the last one whole in `last`. Allocates what it needs before the first round, but for a held
+/// Appends each accepted point to its waveform, and leaves the last one whole in `last`; where a column has no room it says so in `lacked`. Allocates what it needs before the first round, but for a held
 /// inverse where a length of step asks for one. `team` makes the inverses.
 pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, start: []const f64, last: []f64) Error!Totals {
     assert(lanes >= 1 and lanes <= lanes_max);
@@ -75,6 +75,7 @@ pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, la
     defer arena.deinit();
     try loop.init(arena.allocator(), window, team, lanes);
     defer loop.deinit();
+    errdefer window.waveform.lacked = loop.queue.lacked;
     probe.end(making, site.io, site.ledger, site.worker, site.query, .schedule, lanes);
     @memcpy(last, start);
     loop.last = last;
@@ -169,6 +170,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             loop.known = try memory.alloc([2]f64, sources * lanes);
             try loop.queue.init(loop.gpa, 0);
             errdefer loop.queue.deinit();
+            errdefer window.waveform.lacked = loop.queue.lacked;
             const view = &loop.view;
             loop.made = try .init(memory, loop.gpa, &loop.queue, view, .{ .circuit = context.circuit, .split = loop.split(), .structure = context.linear.member.held_factor.structure, .accuracy = context.accuracy, .lanes = lanes });
             loop.round = &(try loop.queue.staging(Round, 1))[0];

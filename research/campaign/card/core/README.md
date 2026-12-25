@@ -401,10 +401,35 @@ Inverting falls with every core. The factor stops at four: 85% of it is the tree
 | Clause | Asked | Read |
 |---|---|---|
 | 1 | the four small circuits keep their bytes, 1.01 | the same 1,018, 1,402, 106 and 141 rows; the program differs from the one timed only where a solve passes 25, and none there does |
-| 2 | `layout_rw`: the CPU's steps, its word, the same bytes, 0.6 of four cores | 1,015 taken and 1 rejected, 0xa5a5a5a5, the same rows from five processes; 56.8 to 59.4 s beside others' work for 136.2 s ALONE: **at most 0.44** |
+| 2 | `layout_rw`: the CPU's steps, its word, the same bytes, 0.6 of four cores | 1,015 taken and 1 rejected, 0xa5a5a5a5, the same rows from five processes; 56.2 s for four cores' 148 in one quiet run, ALONE: **0.38**; 136 s in another, 0.41 |
 | 3 | a test in the suite | **missed.** Seven chains of 4 to 48 transistors on wires of 3 to 24 pieces need at most 26 applications, and it shows in the rounds only past the cap of 40; the largest took 26 s in a Debug build. `layout_rw` stands in its place, outside the suite |
 | 4 | 50 lines | 42 |
 
 Two things came out otherwise than the line said. **The limit is the held solver's own, 25 applications, the price a card's:** at the CPU's 25 the short deck makes 14 inverses for 5; from 200 to 400 the count is flat (`layout_rw`: 10 inverses and 5,178 or 5,533 applications; 15 and 5,227 at 25; 10 and 10,631 at 1,000). **A transistor's own conductance is not needed:** renewed with the cards' means, as at the start, the long deck takes 5,042 applications and 9 inverses for 5,178 and 10. What cures is that they are made again.
 
-**Where a card has no room the host runs it, silently for a script:** twice that night `layout_rw` came back with 3,287 rounds and the host's time, for another run held the card's memory. `Steps.on_card` says so; in `vs-driver`'s lines it shows as rounds equal to iterations.
+**Where a card had no room the host ran it, silently for a script:** twice that night `layout_rw` came back with 3,287 rounds and the host's time, for another run held the card's memory. Such a run is refused since, with the bytes it asked for and those that were free.
+
+**The sweeps, counted on the host** (25 December 2026; branch `card-sweeps-trial`). A renewed factor is improved in place: the pattern and the values of the last one, every entry computed from the sweep before, so that the bytes are the same run after run. Its line: at most 5 sweeps for at most 1.10 times the applications, on `layout_rw` after the memory has switched.
+
+*Do they settle?* Written for `L D L'` unscaled they do not: from the second renewal on they ran to infinity. Scaled to a unit diagonal they do. Distance to the exact factor on the pattern, over it, the range of eleven renewals:
+
+| Start | 1 sweep | 2 | 5 | 10 |
+|---|---|---|---|---|
+| 2.3e-3 to 2.1e-2 | 6.6e-4 to 7.8e-3 | 1.7e-4 to 2.3e-3 | 8.0e-5 to 8.2e-4 | 9.4e-6 to 1.1e-4 |
+
+A start from the matrix itself is 0.34 off and takes ten sweeps to 6e-3.
+
+*What are they worth?* The whole deck, at three prices of a making (200 and 400 gave the same run):
+
+| Making of a renewed inverse | Applications at 200, 100, 400 | Mean | Made by the host, by sweeps |
+|---|---|---|---|
+| The host's, as in the core | 4,947, 5,116, 4,947 | 1 | 11, 0 |
+| 2 sweeps, the pattern of the start | 5,003, 5,372, 5,003 | 1.025 | 5, 4 |
+| 1 sweep | 5,290, 5,532, 5,290 | 1.073 | 5, 6 |
+| 2 sweeps, the pattern of the first renewal | 5,162, 5,629, 5,162 | 1.063 | 7, 4 |
+| 3 sweeps; 5 sweeps; the exact factor on the pattern, at 200 alone | 5,858; 5,946; 5,922 | 1.18 to 1.20 | 5, and more |
+
+**The line holds at one and two sweeps, and not at three and five.** Five give what the exact factor on the pattern gives, so what is left there is the pattern's. That fewer sweeps do better has no explanation here, and one circuit was counted.
+
+*What kernels would save.* Only the renewed inverses: five of the eleven are wanted at the start, before there is a factor to improve. A sweep is 194 to 369 million products. On an H100 the run's prediction goes from 17 to 41 s down to 13 to 30; on the RTX 3070 beside four cores some 5 of 56 s.
+

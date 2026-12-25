@@ -107,7 +107,7 @@ pub const Problem = struct {
 pub const Refusal = enum {
     /// A device's evaluation reads the state it committed at the step before.
     device_state,
-    /// The card did not open, ran out of memory or stopped.
+    /// The card did not open, had no room (`Waveform.lacked`) or stopped.
     card,
 };
 

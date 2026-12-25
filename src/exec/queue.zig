@@ -12,6 +12,8 @@
 //! Cites: Gompute `src/runtime/cuda.zig` and `hip.zig` at abd75e4 (streams, captures, graphs, pinned memory).
 //!
 //! Contents:
+//! - `pub const Room = struct`: what a card had no room for.
+//! - `pub var host_room`: in a test, the host's.
 //! - `pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type`
 //!     - `pub fn init(queue: *Self, gpa: Allocator, ordinal: u32) (Error || Allocator.Error)!void`
 //!     - `pub fn deinit(queue: *Self) void`
@@ -33,6 +35,12 @@ const group = @import("group.zig");
 const Backend = @import("backend.zig").Backend;
 const Error = @import("backend.zig").Error;
 
+/// The bytes a run asked a card for, up to the column there was no room for, and those that were free for it; zeros where that is not why it stopped.
+pub const Room = struct { asked: u64 = 0, free: u64 = 0 };
+
+/// In a test, the bytes the host has for a queue's columns.
+pub var host_room: u64 = std.math.maxInt(u64);
+
 /// A queue on `backend` for launches of `kernels`. It fails to compile
 /// where the build emitted no image for one of them.
 pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
@@ -51,6 +59,9 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
         entries: if (on_host) void else Entries,
         buffers: std.ArrayList(if (on_host) void else runtime.Buffer),
         pinned: std.ArrayList([]u8),
+        /// The bytes of its columns, and, once one had no room, what there was.
+        taken: u64 = 0,
+        lacked: Room = .{},
 
         const Self = @This();
         const Entries = @Tuple(&entryTypes(backend, kernels));
@@ -90,15 +101,25 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
         /// A column of `len` elements, all zero bytes, as its kernels name it.
         pub fn column(queue: *Self, comptime T: type, len: usize) (Error || Allocator.Error)![*]T {
             const count = @max(len, 1);
+            const bytes = count * @sizeOf(T);
             if (on_host) {
+                if (queue.taken + bytes > host_room) {
+                    queue.lacked = .{ .asked = queue.taken + bytes, .free = host_room };
+                    return error.OutOfMemory;
+                }
+                queue.taken += bytes;
                 const values = try queue.arena.allocator().alloc(T, count);
                 @memset(std.mem.sliceAsBytes(values), 0);
                 return values.ptr;
             }
             try queue.buffers.ensureUnusedCapacity(queue.gpa, 1);
-            var buffer = try queue.context.alloc(count * @sizeOf(T));
+            var buffer = queue.context.alloc(bytes) catch |err| {
+                queue.lacked = .{ .asked = queue.taken + bytes, .free = queue.taken + (try queue.context.info()).mem_free };
+                return err;
+            };
+            queue.taken += bytes;
             queue.buffers.appendAssumeCapacity(buffer);
-            try buffer.fillAsync(0, count * @sizeOf(T), &queue.stream);
+            try buffer.fillAsync(0, bytes, &queue.stream);
             return if (backend == .hip) @ptrCast(@alignCast(buffer.handle)) else @ptrFromInt(buffer.handle);
         }
 
