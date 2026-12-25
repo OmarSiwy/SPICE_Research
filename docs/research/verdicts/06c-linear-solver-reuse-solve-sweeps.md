@@ -462,7 +462,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 ### held-single-solve One solve a step behind a held factor in a linear circuit: TAKEN
 
 - **What it is.** SC16 solves twice on a new length of step, the second time to test the factor. A held solve tests each answer on the matrix itself, so there the second is left out.
-- **What it gave.** IBM's transient grid, alone on the machine: 37.6 to 31.0 s on four workers and 61.2 to 50.1 on one, 1,424 solves for 2,012, the same time points and no error moved on seven decks. One line of code.
+- **What it gave.** IBM's transient grid, alone on the machine: 37.6 to 31.0 s on four workers and 61.2 to 50.1 on one, 1,424 solves for 2,012 at the same time points, within 0.26 microvolts of a run with a whole factor, as before. One line of code. Seven small decks with a linear model keep their error, but none of them is both linear and held, so they say nothing about it.
 - **Evidence.** [DECISIONS SC16](../../DECISIONS.md), [the line and its result](../../../research/giants/logs/line.txt). Code: `src/analysis/tran.zig`; its test in `tests/held.zig`.
 
 ### held-lasting An exact factor kept for a length of step that lasts: DISCARDED
