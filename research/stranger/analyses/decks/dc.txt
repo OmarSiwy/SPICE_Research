@@ -1,0 +1,229 @@
+=== dc-up
+up
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k
+.dc v1 0 1 0.3
+.meas dc m max v(b)
+.meas dc x when v(b)=0.2
+.meas dc y find v(b) at=0.45
+.end
+=== dc-down
+downwards
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k
+.dc v1 1 -1 -0.4
+.meas dc x when v(b)=0.2
+.meas dc y find v(b) at=0.45
+.meas dc z avg v(b)
+.end
+=== dc-downwrong
+a step with the wrong sign
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k
+.dc v1 1 -1 0.4
+.end
+=== dc-one
+one point
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k
+.dc v1 0.5 0.5 0.1
+.end
+=== dc-zerostep
+zero step
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k
+.dc v1 0 1 0
+.end
+=== dc-nested
+nested of two
+v1 a 0 1
+i1 0 b 1m
+r1 a b 1k
+r2 b 0 1k
+.dc v1 0 1 0.5 i1 0 2m 1m
+.end
+=== dc-nested-down
+nested, both down
+v1 a 0 1
+i1 0 b 1m
+r1 a b 1k
+r2 b 0 1k
+.dc v1 1 0 -0.5 i1 2m 0 -1m
+.end
+=== dc-temp
+over a temperature
+.model d d is=1e-14
+i1 0 a 1m
+d1 a 0 d
+r1 a 0 10k tc1=2m
+.dc temp -40 120 40
+.end
+=== dc-temp-down
+.model
+.model d d is=1e-14
+i1 0 a 1m
+d1 a 0 d
+.dc temp 120 -40 -80
+.end
+=== dc-temp-inner
+temp inside a source
+.model d d is=1e-14
+i1 0 a 1m
+d1 a 0 d
+.dc temp 0 100 50 i1 1m 3m 1m
+.end
+=== dc-temp-outer
+temp outside a source
+.model d d is=1e-14
+v1 b 0 1
+r1 b a 1k
+d1 a 0 d
+.dc v1 0 1 0.5 temp 0 100 50
+.end
+=== dc-res
+over a resistor
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k
+.dc r2 1k 3k 1k
+.end
+=== dc-res-tc
+over a resistor with a temperature coefficient and m
+.temp 77
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k tc1=1m m=2
+.dc r2 1k 3k 1k
+.end
+=== dc-res-nested
+a resistor inside a source
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k
+.dc r2 1k 3k 1k v1 1 2 1
+.end
+=== dc-res-zero
+a resistor through zero
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k
+.dc r2 0 2k 1k
+.end
+=== dc-isrc-m
+current source with m
+i1 0 a 1m m=3
+r1 a 0 1k
+.dc i1 0 2m 1m
+.end
+=== dc-mos
+output curves
+.model n nmos level=1 vto=0.5 kp=200u lambda=0.1 gamma=0.4 phi=0.7
+vd d 0 1
+vg g 0 1
+vb b 0 0
+m1 d g 0 b n w=10u l=1u
+.dc vd 0 1.8 0.3 vg 0 1.8 0.6
+.end
+=== dc-hyst
+schmitt up
+.model q npn bf=100 is=1e-15
+vcc vcc 0 5
+vi in 0 0
+r1 vcc c1 4k
+r2 vcc c2 1k
+re e 0 100
+q1 c1 in e q
+q2 c2 c1 e q
+.dc vi 0 5 0.25
+.end
+=== dc-hyst-down
+schmitt down
+.model q npn bf=100 is=1e-15
+vcc vcc 0 5
+vi in 0 0
+r1 vcc c1 4k
+r2 vcc c2 1k
+re e 0 100
+q1 c1 in e q
+q2 c2 c1 e q
+.dc vi 5 0 -0.25
+.end
+=== dc-wave
+a source that has a waveform and no dc
+v1 a 0 sin(2 1 1k)
+r1 a b 1k
+r2 b 0 1k
+v2 c 0 dc 1
+r3 c b 1k
+.dc v2 0 1 0.5
+.end
+=== dc-two
+two sweeps in a deck
+v1 a 0 1
+v2 c 0 2
+r1 a b 1k
+r2 b c 1k
+.dc v1 0 1 0.5
+.dc v2 0 1 0.25
+.end
+=== dc-sub
+a source in a subcircuit
+.subckt s a
+v1 a 0 1
+r1 a 0 1k
+.ends
+x1 a s
+r2 a 0 1k
+.dc v.x1.v1 0 1 0.5
+.end
+=== dc-fine
+an end off the grid by rounding
+v1 a 0 1
+r1 a 0 1k
+.dc v1 0 0.3 0.1
+.end
+=== dc-over
+an end between two points
+v1 a 0 1
+r1 a 0 1k
+.dc v1 0 1 0.3
+.end
+=== dc-op
+op beside dc with a source set
+v1 a 0 5
+r1 a b 1k
+r2 b 0 1k
+.dc v1 0 1 0.5
+.op
+.end
+=== dc-switch
+switch with hysteresis up
+.model s sw(vt=0.5 vh=0.2 ron=1 roff=1meg)
+v1 a 0 0
+v2 p 0 1
+s1 p o a 0 s
+r1 o 0 1k
+.dc v1 0 1 0.1
+.end
+=== dc-cap
+a source over a capacitor alone
+v1 a 0 1
+c1 a b 1n
+r1 b 0 1k
+.dc v1 0 1 0.5
+.end
+=== dc-ac-together
+dc sweep then ac: ac at the card's value
+.model d d is=1e-14
+v1 a 0 dc 0.7 ac 1
+r1 a b 100
+d1 b 0 d
+.dc v1 0 1 0.5
+.ac lin 1 1k 1k
+.tf v(b) v1
+.end

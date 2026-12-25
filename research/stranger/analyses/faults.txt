@@ -1,0 +1,164 @@
+=== pz-far-root
+two poles, -1000 and -1e11 in ngspice; the second is dropped, unsaid (dense_eigen.zig:207)
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 1u
+r2 b c 1k
+c2 c 0 10f
+.pz a 0 c 0 vol pz
+.end
+=== hb-delay
+a square high half the time has a mean of 0.5; .hb and .pss say 0.25
+v1 a 0 pulse(0 1 0.75m 1u 1u 0.499m 1m)
+r1 a 0 1k
+.hb 1k 1
+.end
+=== hb-delay-sine
+a delayed sine of 1 V has 1 V at its tone; .hb says 0.75
+v1 a 0 sin(0 1 1k 0.25m)
+r1 a 0 1k
+.hb 1k 1
+.end
+=== hb-misfit
+1.5 kHz does not fit into .hb 1k: a page says it must, nothing refuses
+v1 a 0 sin(0 1 1.5k)
+r1 a 0 1k
+.hb 1k 1
+.end
+=== dc-r-m
+r2 at 1k with m=2 is 500 ohm: v(b)=0.33333; the sweep forgets m=, tc1= and scale=
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k m=2
+.dc r2 1k 2k 1k
+.end
+=== step-r-m
+the same by .step: 0.33333
+v1 a 0 1
+r1 a b 1k
+r2 b 0 5k m=2
+.step r2 list 1k
+.op
+.end
+=== step-c-m
+the same for a capacitor: 0.38773-0.48724j
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 5n m=2
+.step c1 list 1n
+.ac lin 1 100k 100k
+.end
+=== step-l-m
+the same for a coil: 0.08983+0.28594j
+v1 a 0 ac 1
+r1 a b 1k
+l1 b 0 5m m=2
+.step l1 list 1m
+.ac lin 1 100k 100k
+.end
+=== sens-m
+d v(b)/d r2 is 2.2222e-4 per ohm of the card's value; .sens gives twice that
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k m=2
+.sens v(b)
+.end
+=== sens-gains
+the gains of e1, f1, g1 and h1 are left out, unsaid (a transistor's card gets a warning)
+v1 a 0 1
+r1 a 0 1k
+e1 b 0 a 0 2
+r2 b c 1k
+g1 0 c a 0 1m
+r3 c 0 1k
+.sens v(c)
+.end
+=== tf-isource
+the input impedance of a current source into 4k is 4000; .tf says inf
+i1 0 a 1m
+r1 a b 1k
+r2 b 0 3k
+.tf v(b) i1
+.end
+=== tf-name
+the output is i(v2), and its impedance is named after v1
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k
+v2 b c 0
+r3 c 0 2k
+.tf i(v2) v1
+.end
+=== noise-dtemp
+r2 at 57 degrees: 3.7475e-09 by hand and in ngspice; here 3.7166e-09, the noise of 27, unsaid, where .temp 57 is refused
+v1 a 0 ac 1
+r1 a b 1k
+r2 b 0 5k dtemp=30
+.noise v(b) v1 lin 1 1k 1k
+.end
+=== pz-empty-file
+nothing to find ends the run with 2 and no word where out= is given, and the .ac is lost with it
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 1n
+.pz a 0 b 0 vol zer
+.ac lin 1 1k 1k
+.end
+=== pss-switch
+no periodic analysis with an S ever completes, and no reason is told
+.model s sw(vt=0.1 vh=0 ron=100 roff=100k)
+v1 lo 0 sin(0 1 1meg)
+v2 a 0 1
+s1 a out lo 0 s
+r1 out 0 1k
+.pss 1meg 256
+.end
+=== meas-absent
+.meas tran with no .tran in the deck is dropped, unsaid
+v1 a 0 sin(0 1 1k)
+r1 a 0 1k
+.pss 1k 64
+.meas tran peak max v(a)
+.end
+=== refuse-pair
+an output between two nodes, for .tf, .sens, .noise and .pz: ngspice does it
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k
+.tf v(a,b) v1
+.end
+=== refuse-inside
+a source or a resistor inside a call: ngspice's .dc v.x1.v1; neither name is taken
+.subckt s a
+v1 a 0 1
+r1 a 0 1k
+.ends
+x1 a s
+.dc v.x1.v1 0 1 0.5
+.end
+=== refuse-triangle
+a triangle by a pulse whose width of 1n goes over the period
+v1 a 0 pulse(-1 1 0 0.5m 0.5m 1n 1m)
+r1 a 0 1k
+.tran 10u 2m
+.end
+=== refuse-l0
+a coil of 0 H, as a parameter often makes one
+v1 a 0 ac 1
+l1 a b 0
+r2 b 0 1k
+.ac lin 1 1k 1k
+.end
+=== refuse-pzcur
+.pz from a current: 'cur'
+i1 0 a ac 1
+r1 a 0 1k
+c1 a 0 1n
+.pz a 0 a 0 cur pz
+.end
+=== refuse-noac
+.ac with no ac value: ngspice gives zeros
+v1 a 0 1
+r1 a 0 1k
+.ac lin 1 1k 1k
+.end
