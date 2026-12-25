@@ -34,9 +34,9 @@ const Point = struct { volts: []const f64, rest: []const f64, by_second: []const
 /// How far a terminal's current may be from ngspice's, of itself: a gate's leakage is as wrong beside a milliampere of the drain's as alone.
 const line = 5e-4;
 
-/// Cards with a terminal further off than that at 1 MHz, which stay within it of the largest current of the bias. Open: 3e-11 S between VBIC's
-/// collector and emitter. A card that agrees fails the test until its name goes.
-const apart = [_][]const u8{ "vbic_npn", "vbic_pnp", "vbic_drift_" };
+/// Cards with a terminal further off than that at 1 MHz, which stay within it of the largest current of the bias. Open: 3e-12 S at the
+/// base of a VBIC transistor whose collector drifts (RCI, VO). A card that agrees fails the test until its name goes.
+const apart = [_][]const u8{ "vbic_drift_" };
 
 /// What `line` is a part of; `quietly` is `terminal` for a card of `apart`, of which nothing need be printed.
 const Measure = enum { terminal, bias, quietly };
