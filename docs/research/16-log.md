@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault of ours, silent: the MESFET of level 1 loses gate charge every period | a gate behind 1 pF settles at -1.46 V for -1, 0.45 V off; its charge over an edge there and back 622 and 544 fC for 579.5, and slow to close with the step | `research/stranger/transient/faults.txt`, `models/mes.va` 138: a capacitance times a rate, where `mesload.c` takes differences of the charge |
 | fault: an edge shorter than 1e-10 of the longest step comes a whole step too early, silent | a pulse with 1 ps edges in a run of 1 s: 0.3007 V at the corner where the hand and ngspice 47 have 0; corners that close were joined and the later kept, so the step ended behind the edge; the earlier is to be landed on | `src/events/breakpoints.zig`, with `steps` |
 | fault: the level 1 MESFET loses gate charge every period, silent | a gate behind a capacitor settles at -1.460 V where ngspice 47 has -0.999 and the hand -1: `capgs*ddt(vgs) + capgd*ddt(vgd)` is no difference of the charge over a finite step; MESA and HFET sum `C dv` in ngspice too, so theirs stay; found in the transient's round, one fault in 185 decks | `models/mes.va`, with `analyses` |
 | fault: an `.if` inside a body is chosen by the deck's value of a name, where the body itself is worked out with the caller's | 109 V where ngspice 47 has 9: `.if (q>1)` in a body called from one that sets `q`; the refusal caught only names the body defines itself; found by whole decks drawn at random | with c6 |
