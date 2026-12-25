@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| decided, before the code: the corner of an ideal line by volts where the card gives no `abs` | 16 `vntol` over the delay, so that a corner left out moves the wave by `vntol` at most; at most 5 lines; a hundred lines beside `logic_10k` under 1,000 points and no worse than 0.05 mV from the fine run; a written `abs` stands | T17 |
 | open: the operating point before a transient is factored on the transient's pattern | `logic_10k` with 2 kilohms from a gate to a node and 2 on to ground: 13.3 G instructions before time, where the same point as `.op` takes 1.7; without that node 1.4 | a deck of four lines more; for the operating point |
 | open: most corners of an ideal line are rounding | 4,853 points for a hundred lines beside `logic_10k` at `abs` 1 V/s, ngspice's default; at 1e6 V/s 747, and 25 times nearer the fine run | `research/lines/README.md` |
 | decided by its line: a line with loss stays beside the matrix | a hundred by parts beside `logic_10k` are 1.44 of a hundred ideal lines, where 1.3 was allowed, with 12,422 unknowns for 5,622 and 562 exact factors for none; the terms kept in T's table add no unknown | T18, `research/lines/README.md` |
