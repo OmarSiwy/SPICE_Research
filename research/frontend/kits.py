@@ -37,6 +37,9 @@ import schematic  # noqa: E402
 from corpus import plots_of  # noqa: E402
 
 NEAR = 1e-3
+# The kit has no number for a transistor reversed. Where ngspice's own fault keeps it from the kit's number (`kit`), it has to
+# be as far from ours the other way too, by no more than this; without the fault both ways are ours (docs/DECISIONS.md NL21).
+SAME_FAULT = 5e-3
 # Seconds ngspice has for a bench: it needs 3 to 7, and never ends on most diodes at this accuracy.
 LIMIT = 30
 # From the best verdict to the worst.
@@ -217,6 +220,8 @@ def judge(spice, ngspice, kit, kept, device):
     if not kind.startswith(("nfet", "pfet")):
         return forth
     back = judge_deck(spice, ngspice, kit, kept, f"{device}.reversed", kind, reversed_deck(text))
+    if forth[0] == "kit" and back[0] == "off" and abs(float(back[2].split("\t")[0]) - float(forth[2].split("\t")[0])) <= SAME_FAULT:
+        back = ("kit", *back[1:])
     verdict = min(forth[0], back[0], key=WORTH.get)
     times = "\t".join(f"{float(a) + float(b):.2f}" for a, b in zip(forth[3].split("\t"), back[3].split("\t")))
     return verdict, kind, forth[2] if back[0] == forth[0] == "refused" else f"{forth[2]}\treversed: {back[0]}, {back[2]}", times

@@ -33,3 +33,19 @@ Through `busy.sh`; the corpus takes 13 seconds. Its last line is the count of ea
 **`wrong` counts what was answered, called complete and off**, by the corpus's oracle. Some of its oracles are older than
 ngspice 47: a deck is the core's fault only when ngspice 47 itself agrees with the oracle. Where ngspice itself is off,
 the verdict says `kept` and why (`OURS` in the script, docs/DECISIONS.md M13).
+
+## What the kits' benches do not ask
+
+`kits.py` holds a device against ngspice where its maker's bench drives it, and no further. A transistor it runs a second time
+with drain and source exchanged, which no bench does. What is left, read from the benches; `same` says nothing of any of it:
+
+| | SkyWater | GlobalFoundries |
+|---|---|---|
+| everything | 27 degrees, the typical corner, no noise, no mismatch | the same |
+| transistors | no charge: every bench is a `.dc`, so no capacitance and no delay; the bulk always on the source (so no body effect); no gate below the source; one size a device, 0.15 to 2 um long where the bench names one | the same, with the bulk's current measured apart |
+| diodes | forward only, 0 to 2 V: no leakage, no breakdown; no capacitance | -0.4 to 0.8 V: no breakdown; no capacitance |
+| bipolars | the collector never below the emitter; no charge | npn at 3.3 V on the collector alone: never saturated, never reversed; pnp with its collector on ground alone; no charge |
+| capacitors | one value at 1 MHz with 6 mV across it: how a varactor or a MOS capacitor follows its voltage is not asked | a ramp from 0 up through 100 kohm: accumulation or inversion, never both; no frequency |
+| resistors | one voltage, -1.8 V: no coefficient of voltage; some of them forward-bias their own junction there | 0 to 3.3 V, one sign, the body at one potential |
+
+First worth a bench of our own: a transistor's charge (a gate capacitance against voltage, both signs, bulk apart), then body bias.
