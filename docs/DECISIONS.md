@@ -3024,6 +3024,44 @@ MOS1's limiter needs the threshold at the last iterate, which a kernel's cannot 
 - *Values:* not today's bytes. Without a grid of steps, `.op`, `.dc`, `.ac` and `.noise`, at most 6e-13 of a node's largest value apart. In time the points and the iterations are the same on seven of eight transients, and so is the error against the careful run over eight grids;
   `rich3` scatters, 1.015 of main's error over 48 grids with a standard error of 0.023. Held out: `arom` 0.97, `toronto` 1.00, whose cards no shape takes.
 - The bound of a step is ngspice's own again, by the three gate charges, from the states the model keeps: the table's 0.96 to 1.41 below are of the form before.
+*Level 2, measured* (bcb7150f against d04f019e, first runs, one core, 2 to 101 rounds in turning order, ALONE; the second copy 0.981 to 1.015):
+
+| | whole run | gain on ngspice 47 at 1acd50ab, and with it | transistors, empty lanes |
+|---|---|---|---|
+| `pchip.tran` | 0.44 | ngspice does not end | not counted |
+| `mux8.tran` | 0.46 | 1.06, 2.3 | 64, 11% |
+| `sqrt.tran` | 0.46 | 1.40, 3.0 | 1,188, 13% |
+| `dac.tran` | 0.49 | 2.99, 6.2 | 2,635, 4% |
+| `nand.tran` | 0.49 | 0.89, 1.8 | 25, 11% |
+| `add20.tran` | 0.52 | 1.54, 3.0 | 958, 14% |
+| `mem_plus.tran` | 0.52 | ngspice does not end | 7,454, 5% |
+| `schmitfast.dc` | 0.72 | 0.61, 0.85 | 6, 25% |
+| `ab_opamp.tran` | 0.74 | 0.79, 1.1 | 31, 59% |
+| `ab_integ.tran` | 0.77 | 0.80, 1.0 | 31, 59% |
+| `g1310`, `gm6`, `hussamp`, which no shape takes | 1.005, 1.012, 1.035 (601 rounds, the copy 1.000) | | 14, 5, 16 |
+
+- *Evaluation, half asked* (by the probe, ALONE at 57% of a core of others' work, 60 being the bound): `mux8` 0.365, `add20` 0.376, `sqrt` 0.384, `nand` 0.392. **Missed** on `ab_opamp` 0.699 and `ab_integ` 0.721. The rest of the run is what it was: on the three without a kernel 0.98 to 1.00 over 201 turns, the copy of the old program the same.
+- *What the three without a kernel pay:* asking four shapes more when the circuit is built, 26 to 60 us, some 30 once and a little for each card; and `hussamp`, whose 16 transistors have VMAX, 1.3% in the run for the new saturation voltage.
+- *What holds `ab_integ` and `ab_opamp` at ngspice's own time* (by region, the least of seven runs beside other work): evaluation is still 73% of them, 353 and 346 ns a transistor where `nand`'s same model has 190, for 31 transistors stand on 19 cards and most compute alone in their vector; and a third of what is evaluated is what a transistor remembers after an accepted step.
+  A solve of 94 unknowns takes 22.6 us, 16.4 of them evaluation; ngspice needs 18 in all. At `nand`'s 190 ns it would be 15. The shared vector over several cards, which was to give that, brought nothing on `jge` (`kernel-many-cards`).
+- *Values:* on eight grids the points, the iterations and the error against the careful run are the same on all ten open transients that have one, `ab_opamp`'s error 1.004.
+  `chip2`, with the kernels alone: complete on all eight, 3,206 to 3,547 points, errors 0.0008 to 0.0019. Two have no careful run, old against new: `mem_plus` the same 348 points and 1.3e-12 of a node's swing apart, `pchip` 4,174 and 4,169 points and 1.3% apart at the most, 0.08% rms.
+- *Held out, looked at once* (one core; the clock as above, or instructions in user space by `perf stat`, one run each):
+
+| | whole run by clock | by instructions | gain on ngspice 47 at 1acd50ab, and with it | error, before and after |
+|---|---|---|---|---|
+| `add32.tran` | 0.394 (one round) | 0.387 | 1.58, 4.0 | 0.0169, 0.0171 |
+| `sram.tran` | pending | 0.421 | 1.52, 3.6 by count | see below |
+| `cram.tran` | 0.427 | 0.422 | 0.93, 2.2 | 0.0024, 0.0024 |
+| `ram2k.tran` | pending | 0.451 | 2.14, 4.7 by count | 0.0022, 0.0022 |
+| `ring.tran` | pending | 0.467 | 42.6, 91 by count | 0.457, 0.385, its phase |
+| `mosrect.tran` | 0.621 | 0.588 | 1.03, 1.7 | 7.5e-5, 7.5e-5 |
+| `pump.tran` | 0.966 | 0.885 | 0.96, 1.0 | 0.094, 0.094 |
+| `voter.tran` | pending | 0.988 | ngspice stopped after 240 s | no careful run |
+| `e1480.tran` | 1.005 | 0.996 | ngspice does not end | 2.0e-5, 2.0e-5 |
+
+  The clock is 1 to 2% over the count, on `mosrect` and `pump`, both under 10 ms, 6 and 9%. So the line's `add32` is over 3 times ngspice by the clock and `sram` by the count alone; the four clocks come with the final measurement, for another program held a core through six pieces of a minute.
+  `sram`'s error went from 1.3e-4 to 3.0e-3 at the default, where ngspice's own default has 3.1e-3. That is the draw of the grid: over eight grids 3.1e-4 to 3.4e-3 before, 2.3e-4 to 3.5e-3 after, means 0.0016 and 0.0016. It is one sample of 400 on one edge of 4.87 V/ns; without it every run has 2e-5 to 7e-5, and all have 17 of 17 edges.
 *Built,* eight shapes: MOS1 with an oxide; MOS2 with squares at its ends, without a subthreshold slope, without perimeters, with resistances of its own; MOS3 with ends, without, and plain.
 *Three premises of other code fell,* each now with a test on every kernel, each seen red:
 - *The step's bound.* ngspice tests a level-1 to 3 transistor's three gate charges apart; a kernel has their sum at each terminal, and the rule counted sites, so it tested the body's charge alone and steps
@@ -3047,9 +3085,19 @@ MOS1's limiter needs the threshold at the last iterate, which a kernel's cannot 
 - 37 s of compiling. `gm6`, `g1310` and `hussamp`, 5 to 16 transistors, would have gained 0.67 to 0.90 and have no shape for want of it.
 - Held out, once: `cram` 0.38, `ring` 0.44, `mosrect` 0.55, `pump` 0.89 (disturbed as well); errors `pump` 0.094 to 0.026 of the swing, `sram` 0.0030 to 0.0013, `mosrect` 7.4e-5 to 8.5e-5, the others as they were.
 
-**VK18. Kernels for BSIMSOI's dynamically depleted transistor, `b3soidd`: refused by the generator.** (The line was committed before any run, 25 December 2026, branch `kernel-soi`.)
-`soi_ring`, 1,002 of them with floating bodies on two cards, is 1.10 of ngspice 47 on one core at 1acd50ab, 95% of it evaluation through VerA, 881 ns a transistor; its lanes are full. *The line* was VK17's: evaluation at most half, no row slower than 1.10, VerA's own values, the error no worse over eight grids.
-*Result:* no kernel. VerA's generator (E0541): "no straight-line kernel of `b3soidd`: its reference terminal is tied to ground", with the source as the reference. No way round it is tried; none of the line's numbers was reached.
+**VK18. Kernels for BSIMSOI's dynamically depleted transistor, `b3soidd`.** (The line was committed before any run, 25 December 2026; its second point was changed the same day, on the lead's word, after the kernels' suite had passed by the new bounds and before any clock; it says why.)
+`soi_ring`, 1,002 of them with floating bodies on two cards, is 1.10 of ngspice 47 on one core at 1acd50ab, 95% of it evaluation through VerA, 881 ns a transistor; its lanes are full.
+*The line* (the lead's for the old levels, VK17), one core, pairs against the tree without:
+1. `soi_ring`'s evaluation at most half; no row slower than 1.10; the error against the careful runs no worse over eight grids.
+2. Every kernel against VerA's evaluation by the suite's own bounds, 1e-9 of the plane's largest for currents and charges and 1e-6 for conductances and capacitances. VK17's 1e-12 stood here and no kernel can meet it: the model takes differences of nearly equal numbers, and its own currents and charges move by as much when a voltage moves by one rounding
+   (`res-models`, 2,000 points on each of four cards within 0.3, 1.5 and 5 V, kernel against the unchanged model: 2.5e-13 of the largest current, 1.8e-13 conductance, 1.1e-11 charge, 1.1e-9 capacitance; at tied voltages 2.1e-7 and 8.6e-5).
+3. At vds of 0, where the two are furthest apart, the one nearer the limit from both sides is named.
+*The generator refused it first* (E0541, "its reference terminal is tied to ground"): the model wrote its five charges from each node to ground. They sum to zero by its own lines, so four of them against the source say the same, and VerA needs no change. Two shapes, an n and a p of the deck's kind, each on two cards so that no value of the deck is folded.
+*Result: in.* (a3074a60 against bcb7150f, first runs, one core, ALONE, main's own copy 0.999 and 1.006.)
+1. `soi_ring.tran` 0.273 of the time in 9 rounds, `soi_ring.op` 0.317 in 101: 4.0 times ngspice 47 for 1.10. Evaluation, 95% of it before, is at most 0.29 of what it was; it was not timed alone. The error against the careful run is the same on each of eight grids, 0.083 of the swing where ngspice's is 0.086, with the same points and 0.998 of the iterations. The operating point has the same digits.
+2. Holds, 5,260 points a shape.
+3. *Neither is nearer.* The capacitances jump at vds of 0, by up to 15%, for the model swaps its ends there, so the limit is the forward side's. At 96 places (n and p, eight gate voltages, three of the source, by gate and drain) model and kernel are both 4.6e-5 of the largest capacitance from it, at most 1.4e-7 from each other, and of 25 places where they
+   differ at all the kernel is nearer in 13. The digits are lost in the formulas, in either's hands.
 
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
@@ -4500,6 +4548,20 @@ and not its stored charges (`b4ld.c`), so its charges are divided by it:
 `chgtol` and `abstol` then weigh one parallel device. MOS1, the diode and
 OSDI's models hold the scaled charge. The table is the core's
 (`step_charges.ruleOf`); the device interface does not change.
+*Which models leave a node out* (looked over again on 25 December 2026, after BSIM3 was found to leave out the drain). Here two do, `bsim4va` and `bsim3`: the node that most charges return to (`returnNode`). BSIM4 writes the gate's, the drain's, the bulk's and the source junction's charge against the source, one charge against the drain.
+BSIM3 wrote its four against ground, so that its two junctions alone returned anywhere, one to each end; the first of equals was the drain, and every step was bounded by the source's charge in its place. Its gate's, drain's and bulk's charges are now written against the source, whose own is what they leave.
+ngspice leaves the source out of BSIM1, BSIM2, both BSIM3SOI models and BSIMSOI 4 too (`b1trunc.c`, `b2trunc.c`, `b3soifdtrunc.c`, `b3soiddtrunc.c`, `b4soitrunc.c`: qb, qg, qd). Here these run by the rule of every node, the source's among them: a bound more, none missing.
+*BSIM3 on its own steps, before and after*, against ngspice 47 on its own; the errors are against a careful run of ngspice, a print step so wide that the bound sets the steps:
+
+| | ngspice 47 | before | after |
+|---|---|---|---|
+| ring of 11, the 0.25 um pair | 422 points, period 3.76% long | 488, 2.78% | 433, 3.74% |
+| chain of 8 | 146, 1.63e-2 of the swing | 152, 1.37e-2 | 146, 1.63e-2 |
+| four pass gates | 96, 3.97e-3 | 96, 3.96e-3 | 96, 3.97e-3 |
+| SkyWater's memory cell, two writes and two reads | 162, 2.29e-3 | 162, 2.29e-3 | 162, 2.29e-3 |
+
+So the wrong node cost points and gave a little accuracy for them; now both are ngspice's.
+*What the bound more costs* (chains of eight inverters, BSIM1's with resistors as loads and watched at its first two; a print step so wide that the bound sets the steps; the error against a careful run of ngspice, over the swing): BSIM1 121 points for ngspice's 119, BSIM2 146 for 131 and 2.2e-3 for 2.6e-3, BSIM3SOI-FD 115 for 115, BSIM3SOI-DD 111 for 110. Left as it is (the lead, 25 December 2026).
 
 **SC3. The charges are whole staging columns, and one lane's passes run over entries.**
 A device charge is a signed sum of contiguous columns of `stage.cells`,
