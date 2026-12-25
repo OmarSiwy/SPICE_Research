@@ -1378,6 +1378,19 @@ test "a nodeset picks the state a latch is swept in, as it picks its operating p
     };
 }
 
+test "a transfer function from a current source has the impedance it sees, and an output its own name" {
+    // Oracle: by hand. The source sees 500 ohm behind it and 1k + 3k before it, whatever its number, which only the gain has;
+    // the current into 2k beside 1k takes a third of what 1k + 1k || 2k lets through a volt, and flows in a loop of 2k + 1k || 1k.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const driven = (try answer(arena.allocator(), "driven\ni1 c a 1m m=2\nr3 c 0 500\nr1 a b 1k\nr2 b 0 3k\n.tf v(b) i1\n")).results[0];
+    try testing.expectApproxEqRel(@as(f64, 6e3), try last(driven, "transfer_function"), 1e-9);
+    try testing.expectApproxEqRel(@as(f64, 4.5e3), try last(driven, "i1#input_impedance"), 1e-9);
+    const felt = (try answer(arena.allocator(), "felt\nv1 a 0 1\nr1 a b 1k\nr2 b 0 1k\nv2 b c 0\nr3 c 0 2k\n.tf i(v2) v1\n")).results[0];
+    try testing.expectApproxEqRel(@as(f64, 2e-4), try last(felt, "transfer_function"), 1e-9);
+    try testing.expectApproxEqRel(@as(f64, 2.5e3), try last(felt, "output_impedance_at_i(v2)"), 1e-9);
+}
+
 test "a sensitivity is by what the card says, and a gain has one" {
     // Oracle: ngspice 47's operating points of this deck with one number moved to either side by a thousandth, over the
     // move, which leaves a millionth. Its own

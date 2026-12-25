@@ -120,7 +120,9 @@ fn isCurrent(element: ?Names.Part) bool {
 fn rename(arena: Allocator, names: *const Names, columns: []const []const u8) Allocator.Error![]const []const u8 {
     const renamed = try arena.alloc([]const u8, columns.len);
     for (renamed, columns) |*into, column| {
-        into.* = if (std.mem.cutPrefix(u8, column, "i(")) |rest|
+        into.* = if (std.mem.cutPrefix(u8, column, "output_impedance_at_")) |output|
+            try arena.print("output_impedance_at_{s}", .{(try rename(arena, names, &.{output}))[0]})
+        else if (std.mem.cutPrefix(u8, column, "i(")) |rest|
             if (names.of(std.mem.cutSuffix(u8, rest, ")") orelse rest)) |found| try arena.print("i({s})", .{found.name}) else try arena.dupe(u8, column)
         else if (std.mem.cutSuffix(u8, column, "#input_impedance")) |source|
             try arena.print("{s}#input_impedance", .{if (names.of(source)) |found| found.name else source})

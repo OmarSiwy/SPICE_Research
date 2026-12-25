@@ -124,7 +124,8 @@ pub const Asker = struct {
             },
             .tf => {
                 const output = try asker.quantity(cursor);
-                try asker.tf.append(arena, .{ .output = output, .source = try asker.source(cursor) });
+                const from = try asker.source(cursor);
+                try asker.tf.append(arena, .{ .output = output, .source = from, .drive = driveOf(asker.built, from.index()) });
                 try asker.query("tf", asker.tf.items.len - 1);
             },
             .sens => {
@@ -479,12 +480,29 @@ pub fn Row(comptime name: []const u8) type {
 
 // ---- private ----
 
+/// The device behind the current source whose voltage is row `row` of the circuit's sources; null for a voltage source.
+fn driveOf(built: *const Built, row: usize) @FieldType(Row("tf"), "drive") {
+    if (!built.names.sources[row].drives) return null;
+    const control = built.circuit.voltage_sources.plus[row];
+    for (built.circuit.batches) |batch| {
+        if (!isOf(batch, "vccs")) continue;
+        for (batch.terminal(0), batch.terminal(1), batch.terminal(2)) |from, into, felt| {
+            if (felt == control) return .{ .from = from, .into = into, .siemens = device.parameterOf(batch, "gain") catch unreachable };
+        }
+    } else unreachable;
+}
+
+/// Whether `batch` is of the model called `model`.
+fn isOf(batch: core.circuit.Batch, model: []const u8) bool {
+    return std.mem.eql(u8, @tagName(device.modelOfKernel(device.kindOf(batch))), model);
+}
+
 /// The gains of the deck's linear E, F, G and H: parameters of cards, which a sensitivity gives to those that name them.
 fn gainsOf(arena: Allocator, built: *const Built) Allocator.Error!@FieldType(Row("sens"), "devices") {
     var gains: std.ArrayList(std.meta.Child(@FieldType(Row("sens"), "devices"))) = .empty;
     for (built.circuit.batches, built.names.devices, 0..) |batch, called, row| {
         for ([_][]const u8{ "vcvs", "vccs", "cccs", "ccvs" }) |linear| {
-            if (std.mem.eql(u8, @tagName(device.modelOfKernel(device.kindOf(batch))), linear)) break;
+            if (isOf(batch, linear)) break;
         } else continue;
         // One of no gain has no size that says how far to move it, and any step is exact.
         const none = (device.parameterOf(batch, "gain") catch unreachable) == 0;

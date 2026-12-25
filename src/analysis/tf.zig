@@ -18,6 +18,7 @@
 //! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
+//! - `pub const Drive = struct`: what makes a current source of one.
 //! - `pub const Params = struct`: one transfer function.
 //! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
@@ -64,6 +65,10 @@ pub const iterations_estimate = 0;
 /// A voltage source of the circuit: a row of its source table.
 pub const SourceId = core.Handle("voltage_source");
 
+/// The device that turns a source's volts into a current: the node it takes it
+/// from, the node it brings it to, and its amperes a volt.
+pub const Drive = struct { from: core.circuit.NodeId, into: core.circuit.NodeId, siemens: f64 };
+
 /// One transfer function.
 pub const Params = struct {
     /// The row of the session's `op` table it linearises at.
@@ -72,6 +77,8 @@ pub const Params = struct {
     output: core.UnknownId,
     /// The input source.
     source: SourceId,
+    /// What a current source is: `source` is then the voltage that drives it. Null for a voltage source.
+    drive: ?Drive = null,
 };
 
 /// What a transfer function publishes: the gain, the output resistance and the input resistance.
@@ -113,7 +120,8 @@ pub fn Context(comptime T: type) type {
 /// resistance (the output's response to a unit current into it; for a
 /// source's branch current, the resistance of the loop it flows in), and the input
 /// resistance `-1 / (d i / d source)` with `i` the source's branch current,
-/// infinite where the source delivers no current. A lane whose `G` has no
+/// infinite where the source delivers no current; for one that drives a current,
+/// the volts between its nodes an ampere. A lane whose `G` has no
 /// factor does not converge and publishes garbage. Allocates its planes
 /// from `gpa` and frees them before it returns. Errors: `OutOfMemory`.
 /// Asserts a sparse factor, outputs and sources of the circuit.
@@ -167,7 +175,9 @@ pub fn run(
         const row = table[lanes.parameterRow(lane)];
         const branch = system.source_rows[row.source.index()];
         const delivered = response[laneIndex(branch, lane, count)];
-        const input_resistance = if (delivered == 0) std.math.inf(f64) else -1 / delivered;
+        const input_resistance = if (row.drive) |drive|
+            (voltsAt(response, drive.into, lane, count) - voltsAt(response, drive.from, lane, count)) / drive.siemens
+        else if (delivered == 0) std.math.inf(f64) else -1 / delivered;
         // At a node the adjoint's own entry is a resistance; at a source's branch, minus the conductance of its loop.
         const own = adjoint[laneIndex(row.output.index(), lane, count)];
         const is_current = std.mem.findScalar(u32, system.source_rows, @intCast(row.output.index())) != null;
@@ -196,4 +206,11 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
         try std.fmt.allocPrint(arena, "v{d}#input_impedance", .{params.source.index()}),
     });
     return .{ .plotname = "Transfer Function", .varnames = varnames, .is_complex = false, .npoints = points.len / 3, .data = try arena.dupe(f64, points) };
+}
+
+// ---- private ----
+
+/// `node`'s entry of lane `lane` of `count`; zero for ground.
+fn voltsAt(x: []const f64, node: core.circuit.NodeId, lane: usize, count: usize) f64 {
+    return if (node == core.circuit.ground) 0 else x[laneIndex(node.index(), lane, count)];
 }
