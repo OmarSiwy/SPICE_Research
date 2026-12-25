@@ -211,7 +211,7 @@ pass	dc/device_vbic_gummel.sp
 pass	dc/device_vbic_output.sp	
 wrong	dc/device_vbic_temp.sp	DC transfer characteristic: no column i(q1)
 pass	dc/device_vdmos_output.sp	
-wrong	dc/diode_area_sidewall.sp	DC transfer characteristic: i(va)[0] = 2.68409075, not 2.356824271793954, 138859 tolerances off
+wrong	dc/diode_area_sidewall.sp	DC transfer characteristic: i(va)[0] = 2.68408504, not 2.356824271793954, 138857 tolerances off
 pass	dc/diode_forward.sp	
 pass	dc/diode_reverse.sp	
 pass	dc/diode_reverse_continuation.sp	
