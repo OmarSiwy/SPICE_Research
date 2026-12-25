@@ -522,7 +522,7 @@ core-expression	built: folding, and the tape by `bsource.va`	open: a tape is one
 held-met	closed: 0.998 of the time over eight held circuits, for 11 lines; one inverse of `tran_post_2k` 67 to 7 ms	closed: 1.010, 1.003 and 0.999 on the card path, which makes four such factors a run
 card-upper	not asked: the CPU's vectors take two bytes an index under 65,536 unknowns and four over (short-index)	taken: a matrix of up to a million rows at 6 bytes an entry; whole products to the bit, the host's 62 steps on 152,974 unknowns; not timed on a card yet
 card-renew	taken long ago: the held solver makes a factor of its own matrix when its directions grow (HF1 to HF6)	taken: 253 to 12 s of solves over 3.5 ns of a switching memory; a write and a read whole in at most 0.44 of four cores' time
-card-sweeps	not asked: the CPU factors by the tree, in 0.5 s	open, priced: 0.1 s an inverse on this card, 0.02 on an H100, for the host's 1.05
+card-sweeps	not asked: the CPU factors by the tree, in 0.5 s	open, counted: two sweeps do for 1.025 times the applications on one circuit, three and five do not (1.18, 1.20); no kernel written
 lin-constant-models	built: the step-size plane, and one factor a length of step	applies: a constant matrix is one factor on the card and solves after it
 dev-timer-state	built: 408 values an instance less	applies: the same planes would lie in the card's memory
 lin-tied-sources	built: the sources of a linear circuit leave before the factor, exactly	the same mathematics before the launch; the card's factor then needs no pivoting on such a grid
