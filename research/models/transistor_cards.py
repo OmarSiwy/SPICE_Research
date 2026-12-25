@@ -279,6 +279,9 @@ def card(kind, seed, number, always, never, given=(), started=None):
             model[name] = -model[name]
     if kind == "mos2" and model.get("vmax") and not model.get("nfs"):
         model["nfs"] = 1e10  # without it ngspice's current jumps at 0 V under the threshold, which is not followed (docs/DECISIONS.md M13)
+    if {"ad", "as", "pd", "ps"} <= set(of.element) and dice.random() < 0.2:  # a junction at one end alone, as where two transistors share one
+        bare, whole = dice.choice(("sd", "ds"))
+        element |= {"a" + bare: 0, "p" + bare: 0, "a" + whole: of.element["a" + whole](dice), "p" + whole: of.element["p" + whole](dice)}
     if "binned" in never:
         never = {*never, *(name for name, draw in of.card.items() if hasattr(draw, "seldom"))}
     if kind == "vbic13_4t" and model.get("avc1"):
