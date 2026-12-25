@@ -112,6 +112,26 @@ test "the steady state in time and by harmonics" {
     }
 }
 
+test "a period has a source as it is once its delay is over" {
+    // Oracle: by hand. A pulse high for half of its period has a mean of a half wherever it begins, and one that begins
+    // a quarter later is behind by a quarter: its first harmonic, 2 / pi behind by 90 degrees, turns by -j. A sine
+    // a quarter late is -cos. A wave by corners that ends within the period is run once in each.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "late\nv1 a 0 pulse(0 1 0 10u 10u 0.49m 1m)\nv2 b 0 pulse(0 1 0.75m 10u 10u 0.49m 1m)\nv3 c 0 sin(0 1 1k 0.25m)\nv4 d 0 pwl(0 0 0.5m 1 1m 0)\nr1 a 0 1k\nr2 b 0 1k\nr3 c 0 1k\nr4 d 0 1k\n";
+    const table = (try answer(arena.allocator(), deck ++ ".hb 1k 48\n")).results[0];
+    const early = try at(table, "v(a)", 1);
+    const late = try at(table, "v(b)", 1);
+    try expectNear(.init(0.5, 0), try at(table, "v(a)", 0), 2e-3);
+    try expectNear(.init(0.5, 0), try at(table, "v(b)", 0), 2e-3);
+    try expectNear(early.mul(.init(0, 1)), late, 5e-3);
+    try expectNear(.init(0, 0), try at(table, "v(c)", 0), 1e-12);
+    try expectNear(.init(-1, 0), try at(table, "v(c)", 1), 1e-12);
+    try expectNear(.init(0.5, 0), try at(table, "v(d)", 0), 2e-3);
+    const wave = (try answer(arena.allocator(), deck ++ ".pss 1k 100\n")).results[0];
+    for ([_]usize{ 0, 10, 40, 60, 100 }, [_]f64{ 1, 1, 0, 0, 1 }) |point, high| try expectNear(.init(high, 0), try at(wave, "v(b)", point), 1e-9);
+}
+
 test "the harmonics of a clipper are those of the transient it settles to" {
     // Oracle: the transient, another solver: its twentieth period, 1 us steps at reltol 1e-6, summed by `.four`.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -262,6 +282,12 @@ test "what a circuit that repeats is not asked is refused by name" {
         .{ ".pss 1k\n.hb 1k\n", "deck of its own" },
         .{ "r2 b 0 1k\nc2 b 0 1n\n.pss v(b) 1k\n", "swing" },
         .{ ".op\n.trannoise v(a)\n", ".tran" },
+        .{ "vx b 0 sin(0 1 1.5k)\nr2 b 0 1k\n.hb 1k\n", "vx" },
+        .{ "vx b 0 sin(0 1 1k 0 500)\nr2 b 0 1k\n.pss 1k\n", "vx" },
+        .{ "vx b 0 exp(0 1 0.1m 0.1m 0.5m 0.1m)\nr2 b 0 1k\n.pss 1k\n", "vx" },
+        .{ "ix 0 b pulse(0 1m 0 1u 1u 0.9m 2m)\nr2 b 0 1k\n.pnoise v(b) v1 lin 1 1k 1k 1k\n", "ix" },
+        .{ "vx b 0 pwl(0 0 1.5m 1)\nr2 b 0 1k\n.pac 1k lin 1 1k 1k\n", "vx" },
+        .{ "vx b 0 sin(0 1 1k)\nr2 b 0 1k\n.hb v(b) 1k\n", "vx" },
         .{ ".tran 1u 1m\n.trannoise v(a) seed=3\n", "seed" },
         .{ "r2 b 0 1k\nc2 b 0 1n\n.hb v(b) 1k\n.hbac dec 3 1 10\n", "oscillator" },
     };
@@ -269,7 +295,7 @@ test "what a circuit that repeats is not asked is refused by name" {
         var notes: frontend.Notes = .init(testing.allocator);
         defer notes.deinit();
         errdefer std.debug.print("{s}\n", .{case[0]});
-        try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "refused\nv1 a 0 sin(0 1 1k) ac 1\nr1 a 0 1k\n", case[0] })));
+        try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "refused\nv1 a 0 1 ac 1\nr1 a 0 1k\n", case[0] })));
         for (notes.rows.items) |note| {
             if (std.mem.find(u8, note.text, case[1]) != null) break;
         } else {

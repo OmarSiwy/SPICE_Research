@@ -146,6 +146,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             try card(evaluator, control, cursor, &row);
             const given = row.harmonics;
             row.harmonics = solvedWith(given);
+            try mustRepeat(asker, control, if (row.oscillator == null) tone.? else null);
             asker.balance = .{ .row = @intCast(asker.pss.items.len), .given = given };
             try asker.pss.append(asker.arena, row);
             try asker.query("pss", asker.pss.items.len - 1);
@@ -352,8 +353,25 @@ fn orbitOf(asker: *Asker, control: Control, tone: ?f64, cursor: *Cursor) Error!O
     var harmonics: u16 = harmonics_under;
     if (control.kind != .pac) _ = try asker.evaluator.value(cursor);
     if ((control.kind == .hbac or control.kind == .hbnoise) and cursor.peek() != 0) harmonics = try count(asker.evaluator, cursor, "harmonics", 1, harmonics_max);
+    try mustRepeat(asker, control, own);
     try asker.pss.append(asker.arena, .{ .period = 1 / own, .harmonics = solvedWith(harmonics) });
     return .{ .row = @intCast(asker.pss.items.len - 1), .given = harmonics };
+}
+
+/// Refuses the card, by the name of the source, where one moves and does not repeat with `tone`: with none an oscillator's own period is asked for.
+fn mustRepeat(asker: *Asker, control: Control, tone: ?f64) Error!void {
+    const waveform = core.circuit.waveform;
+    const sources = asker.built.circuit.voltage_sources;
+    for (sources.shapes, sources.parameter_starts, asker.built.names.sources) |kind, first, named| {
+        const parameters = sources.parameters[first..];
+        const own = tone orelse {
+            const least, const most = waveform.span(kind, parameters);
+            if (least == most) continue;
+            return refuse(asker.evaluator, .unsupported, control.card, "'{s}' moves, and beside a source that does an oscillator is not built", .{named.name});
+        };
+        if (waveform.repeats(kind, parameters, 1 / own)) continue;
+        return refuse(asker.evaluator, .value, control.card, "'{s}' does not repeat with {d} Hz: a source that moves goes through a whole number of its periods in one of the card's, undamped, or ends within it", .{ named.name, own });
+    }
 }
 
 /// The first row of `name` alone, of the session `asked`; null where it did not get to its end. In `arena`.
