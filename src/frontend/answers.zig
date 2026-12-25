@@ -19,6 +19,7 @@
 //!     - `pub fn add(answers: *Answers, job: *const Job, report: *const run.Report) Allocator.Error!void`
 //!     - `pub fn gather(answers: *Answers, pass: passes.Pass, cards: []const core.Measure) Allocator.Error!void`
 //!     - `pub fn finish(answers: *Answers, evaluator: *Evaluator) Error![]core.Result`
+//!     - `pub fn networks(answers: *const Answers, arena: Allocator, results: []const Result) Allocator.Error![]const ports.Network`
 //!     - `pub fn statuses(answers: *const Answers, arena: Allocator) Allocator.Error![]const Status`
 
 const std = @import("std");
@@ -39,7 +40,7 @@ const Built = @import("place.zig").Built;
 const Notes = @import("notes.zig").Notes;
 const spectra = @import("spectra.zig");
 const session = @import("session.zig");
-const withParameters = @import("ports.zig").withParameters;
+const ports = @import("ports.zig");
 const Result = core.Result;
 const Error = Notes.Error;
 
@@ -83,6 +84,7 @@ pub const Answers = struct {
             own.result.plotname = try arena.dupe(u8, row.result.plotname);
             own.result.varnames = try namesIn(arena, row.result.varnames);
             own.result.data = try arena.dupe(f64, row.result.data);
+            own.ohms = try arena.dupe(f64, row.ohms);
             try copy.rows.append(arena, own);
         }
         copy.tables = .empty;
@@ -132,10 +134,12 @@ pub const Answers = struct {
             if (ask.ports.len > 0 and query + 1 < job.asks.len and job.asks[query + 1].control == ask.control) continue;
             var named = try naming.shown(arena, &job.built.names, if (ask.held) |held| try begun(arena, result, held) else result, ask.without);
             if (ask.ports.len > 0) {
-                const parameters = try withParameters(arena, ask.ports, report.results[query + 1 - ask.ports.len ..][0..ask.ports.len], named);
+                const parameters = try ports.withParameters(arena, ask.ports, report.results[query + 1 - ask.ports.len ..][0..ask.ports.len], named);
+                const ohms = try arena.alloc(f64, ask.ports.len);
+                for (ohms, ask.ports) |*into, port| into.* = port.ohms;
                 var worst = status;
                 for (report.statuses[query + 1 - ask.ports.len .. query]) |one| worst = if (worst == .complete) one else worst;
-                try answers.rows.append(arena, .{ .step = job.pass.step, .control = ask.control, .label = try arena.dupe(u8, job.pass.label), .status = worst, .result = parameters });
+                try answers.rows.append(arena, .{ .step = job.pass.step, .control = ask.control, .label = try arena.dupe(u8, job.pass.label), .status = worst, .result = parameters, .ohms = ohms });
                 continue;
             }
             named = try periodic.shaped(arena, ask.shape, named);
@@ -271,6 +275,16 @@ pub const Answers = struct {
         return results;
     }
 
+    /// The table of every `.sp`, whole, once `finish` has put the rows in order; `results` is what it returned.
+    pub fn networks(answers: *const Answers, arena: Allocator, results: []const Result) Allocator.Error![]const ports.Network {
+        var list: std.ArrayList(ports.Network) = .empty;
+        for (answers.rows.items, results) |row, named| if (row.ohms.len > 0) {
+            try list.append(arena, .{ .table = row.result, .ohms = row.ohms });
+            list.items[list.items.len - 1].table.plotname = named.plotname;
+        };
+        return list.items;
+    }
+
     /// The statuses of the plots `finish` returns, in their order.
     pub fn statuses(answers: *const Answers, arena: Allocator) Allocator.Error![]const Status {
         const list = try arena.alloc(Status, answers.rows.items.len);
@@ -368,6 +382,8 @@ const Row = struct {
     gathered: std.ArrayList(f64) = .empty,
     /// A Monte Carlo's, which holds what is saved already.
     is_table: bool = false,
+    /// An `.sp`'s: its ports' impedances.
+    ohms: []const f64 = &.{},
 
     /// Adds the response to another source, frequency by frequency.
     fn addTo(row: *Row, arena: Allocator, other: Result) Allocator.Error!void {

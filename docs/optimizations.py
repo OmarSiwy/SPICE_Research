@@ -6,7 +6,7 @@
 
 A row's *Where* names files and what stands in them; each must be there, outside of comments. What a row says *shows its loss* must stand in the file it
 names. `ledger: <line>; ...` there says that research/audit/ledger.py goes red on those lines of its ledger.tsv when the optimization goes, `clock only: <line>; ...` that
-no count shows it and the ledger's clock has to be run on them; the first must be lines whose run goes through the row's code (ledger-map.tsv), unless it says `ledger, by the work it avoids: <line>`, which no sample can find. `none needed: <why>`: it costs a running program nothing. Every idea of docs/research/ideas.tsv that is `built` and saves time or memory has a row with its id, or a line in "Built ideas without a row".
+no count shows it and the ledger's clock has to be run on them; the first must be lines whose run goes through the row's code (ledger-map.tsv). `ledger, by trial <n>: <line>; ...`: seen red there when removal <n> of research/audit/trial.py took it out. `none needed: <why>`: it costs a running program nothing. Every idea of docs/research/ideas.tsv that is `built` and saves time or memory has a row with its id, or a line in "Built ideas without a row".
 Whoever takes an optimization out writes into its *Where* `taken out by <who>, <date>: <the number that says it may go>`, and the row stays.
 """
 import collections
@@ -59,6 +59,7 @@ def bare_name(name):
 
 def faults():
     lines_of_ledger, carried = ledger()
+    trials = dict(enumerate(re.findall(r'(?m)^    \("(.+?)", (?:True|False), "', open(os.path.join(ROOT, "research", "audit", "trial.py"), encoding="utf-8").read()), 1))
     bad, names, recorded = [], collections.Counter(), set()
     for row in rows():
         name, where, shows = row[COLUMNS[0]], row[COLUMNS[2]], row[COLUMNS[5]]
@@ -80,9 +81,11 @@ def faults():
                 last = word.split(".")[-1].strip()
                 if last and not re.search(rf"(?<!\w){re.escape(last)}(?!\w)", text):
                     bad.append(f"{name}: no {last} in {path}. Taken out, or renamed?")
-        by_ledger = re.match(r"(?:ledger|ledger, by the work it avoids|clock only): (.+)$", shows)
+        by_ledger = re.match(r"(?:ledger|ledger, by trial (\d+)|clock only): (.+)$", shows)
         if by_ledger:
-            for line in by_ledger[1].split("; "):
+            if by_ledger[1] and not name.startswith(trials.get(int(by_ledger[1]), "no such trial")):
+                bad.append(f"{name}: trial {by_ledger[1]} takes out {trials.get(int(by_ledger[1]), 'nothing')}")
+            for line in by_ledger[2].split("; "):
                 if line not in lines_of_ledger:
                     bad.append(f"{name}: the ledger has no line {line}")
                 elif shows.startswith("ledger:") and (line, bare_name(name)) not in carried:

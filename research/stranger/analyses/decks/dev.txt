@@ -1,0 +1,379 @@
+=== lev1
+lev1
+.model m nmos level=1 vto=0.5 kp=200u tox=10n nsub=1e16 cgso=1n cgdo=1n cbd=10f cbs=10f rd=20 rs=20 kf=1e-26 af=1 gamma=0.4 phi=0.7
+vdd vdd 0 1.8
+vin g 0 dc 0.8 ac 1
+rd vdd d 10k
+m1 d g 0 0 m w=10u l=1u
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== lev2
+lev2
+.model m nmos level=2 vto=0.5 kp=200u tox=10n nsub=1e16 cgso=1n cgdo=1n cbd=10f cbs=10f rd=20 rs=20 kf=1e-26 af=1 gamma=0.4 phi=0.7
+vdd vdd 0 1.8
+vin g 0 dc 0.8 ac 1
+rd vdd d 10k
+m1 d g 0 0 m w=10u l=1u
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== lev3
+lev3
+.model m nmos level=3 vto=0.5 kp=200u tox=10n nsub=1e16 cgso=1n cgdo=1n cbd=10f cbs=10f rd=20 rs=20 kf=1e-26 af=1 gamma=0.4 phi=0.7
+vdd vdd 0 1.8
+vin g 0 dc 0.8 ac 1
+rd vdd d 10k
+m1 d g 0 0 m w=10u l=1u
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== lev6
+lev6
+.model m nmos level=6 vto=0.5 kv=1 nv=0.6 kc=5e-5 nc=1 tox=10n cgso=1n cgdo=1n
+vdd vdd 0 1.8
+vin g 0 dc 0.8 ac 1
+rd vdd d 10k
+m1 d g 0 0 m w=10u l=1u
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== lev1-p
+lev1-p
+.model m pmos level=1 vto=-0.5 kp=80u lambda=0.1 tox=10n kf=1e-26 af=1 cgso=1n cgdo=1n
+vdd vdd 0 -1.8
+vin g 0 dc -0.8 ac 1
+rd vdd d 10k
+m1 d g 0 0 m w=10u l=1u
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== lev1-m3
+lev1-m3
+.model m nmos level=1 vto=0.5 kp=200u lambda=0.1 tox=10n kf=1e-26 af=1
+vdd vdd 0 1.8
+vin g 0 dc 0.8 ac 1
+rd vdd d 10k
+m1 d g 0 0 m w=10u l=1u m=3
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== lev9
+lev9
+.model m nmos level=9 vto=0.5 kp=200u tox=10n nsub=1e16 cgso=1n cgdo=1n kf=1e-26 af=1 theta=0.05
+vdd vdd 0 1.8
+vin g 0 dc 0.8 ac 1
+rd vdd d 10k
+m1 d g 0 0 m w=10u l=1u
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== bsim3-noimod1
+bsim3-noimod1
+.model m nmos level=8 tox=4n vth0=0.4 u0=400 kf=1e-26 af=1 ef=1 noimod=1
+vdd vdd 0 1.8
+vin g 0 dc 0.7 ac 1
+rd vdd d 2k
+m1 d g 0 0 m w=5u l=0.2u
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== bsim3-noimod2
+bsim3-noimod2
+.model m nmos level=8 tox=4n vth0=0.4 u0=400 kf=1e-26 af=1 ef=1 noimod=2
+vdd vdd 0 1.8
+vin g 0 dc 0.7 ac 1
+rd vdd d 2k
+m1 d g 0 0 m w=5u l=0.2u
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== bsim3-noimod3
+bsim3-noimod3
+.model m nmos level=8 tox=4n vth0=0.4 u0=400 kf=1e-26 af=1 ef=1 noimod=3
+vdd vdd 0 1.8
+vin g 0 dc 0.7 ac 1
+rd vdd d 2k
+m1 d g 0 0 m w=5u l=0.2u
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== bsim3-noimod4
+bsim3-noimod4
+.model m nmos level=8 tox=4n vth0=0.4 u0=400 kf=1e-26 af=1 ef=1 noimod=4
+vdd vdd 0 1.8
+vin g 0 dc 0.7 ac 1
+rd vdd d 2k
+m1 d g 0 0 m w=5u l=0.2u
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== bsim3-noimod5
+bsim3-noimod5
+.model m nmos level=8 tox=4n vth0=0.4 u0=400 kf=1e-26 af=1 ef=1 noimod=5
+vdd vdd 0 1.8
+vin g 0 dc 0.7 ac 1
+rd vdd d 2k
+m1 d g 0 0 m w=5u l=0.2u
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== bsim3-noimod6
+bsim3-noimod6
+.model m nmos level=8 tox=4n vth0=0.4 u0=400 kf=1e-26 af=1 ef=1 noimod=6
+vdd vdd 0 1.8
+vin g 0 dc 0.7 ac 1
+rd vdd d 2k
+m1 d g 0 0 m w=5u l=0.2u
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== bsim4-f0t0
+bsim4-f0t0
+.model m nmos level=54 toxe=2n vth0=0.4 u0=0.045 rdsw=150 fnoimod=0 tnoimod=0 kf=1e-26 af=1 ef=1 rgatemod=1 rshg=5
+vdd vdd 0 1
+vin g 0 dc 0.6 ac 1
+rd vdd d 2k
+m1 d g 0 0 m w=2u l=0.1u nf=2
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== bsim4-f0t1
+bsim4-f0t1
+.model m nmos level=54 toxe=2n vth0=0.4 u0=0.045 rdsw=150 fnoimod=0 tnoimod=1 kf=1e-26 af=1 ef=1 rgatemod=1 rshg=5
+vdd vdd 0 1
+vin g 0 dc 0.6 ac 1
+rd vdd d 2k
+m1 d g 0 0 m w=2u l=0.1u nf=2
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== bsim4-f0t2
+bsim4-f0t2
+.model m nmos level=54 toxe=2n vth0=0.4 u0=0.045 rdsw=150 fnoimod=0 tnoimod=2 kf=1e-26 af=1 ef=1 rgatemod=1 rshg=5
+vdd vdd 0 1
+vin g 0 dc 0.6 ac 1
+rd vdd d 2k
+m1 d g 0 0 m w=2u l=0.1u nf=2
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== bsim4-f1t0
+bsim4-f1t0
+.model m nmos level=54 toxe=2n vth0=0.4 u0=0.045 rdsw=150 fnoimod=1 tnoimod=0 kf=1e-26 af=1 ef=1 rgatemod=1 rshg=5
+vdd vdd 0 1
+vin g 0 dc 0.6 ac 1
+rd vdd d 2k
+m1 d g 0 0 m w=2u l=0.1u nf=2
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== bsim4-f1t1
+bsim4-f1t1
+.model m nmos level=54 toxe=2n vth0=0.4 u0=0.045 rdsw=150 fnoimod=1 tnoimod=1 kf=1e-26 af=1 ef=1 rgatemod=1 rshg=5
+vdd vdd 0 1
+vin g 0 dc 0.6 ac 1
+rd vdd d 2k
+m1 d g 0 0 m w=2u l=0.1u nf=2
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== bsim4-f1t2
+bsim4-f1t2
+.model m nmos level=54 toxe=2n vth0=0.4 u0=0.045 rdsw=150 fnoimod=1 tnoimod=2 kf=1e-26 af=1 ef=1 rgatemod=1 rshg=5
+vdd vdd 0 1
+vin g 0 dc 0.6 ac 1
+rd vdd d 2k
+m1 d g 0 0 m w=2u l=0.1u nf=2
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== bsim4-p
+bsim4-p
+.model m pmos level=54 toxe=2n vth0=-0.4 u0=0.01 rdsw=150
+vdd vdd 0 -1
+vin g 0 dc -0.7 ac 1
+rd vdd d 4k
+m1 d g 0 0 m w=4u l=0.1u
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== bsim4-m
+bsim4-m
+.model m nmos level=54 toxe=2n vth0=0.4 u0=0.045 rdsw=150
+vdd vdd 0 1
+vin g 0 dc 0.6 ac 1
+rd vdd d 1k
+m1 d g 0 0 m w=2u l=0.1u m=4
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== vdmos
+vdmos
+.model m vdmos vto=2 kp=1 rd=0.1 rs=0.05 rg=5 cgdmax=100p cgdmin=10p cgs=200p kf=1e-26 af=1 lambda=0.01
+vdd vdd 0 10
+vin g 0 dc 2.2 ac 1
+rd vdd d 100
+m1 d g 0 m
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== npn
+npn
+.model q npn bf=100 is=1e-16 vaf=50 rb=100 rbm=20 irb=1e-5 re=2 rc=10 kf=1e-15 af=1 cje=1p cjc=1p cjs=0.5p tf=10p ikf=10m ise=1e-14 br=2
+vcc vcc 0 5
+vin in 0 dc 0.75 ac 1
+rs in b 1k
+rc vcc d 1k
+q1 d b 0 0 q 2 m=2
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== pnp
+pnp
+.model q pnp bf=100 is=1e-16 vaf=50 rb=100 rbm=20 irb=1e-5 re=2 rc=10 kf=1e-15 af=1 cje=1p cjc=1p cjs=0.5p tf=10p ikf=10m ise=1e-14 br=2
+vcc vcc 0 -5
+vin in 0 dc -0.75 ac 1
+rs in b 1k
+rc vcc d 1k
+q1 d b 0 0 q 2 m=2
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== vbic
+vbic
+.model q npn level=4 is=1e-16 ibei=1e-18 rbx=50 rbi=50 re=2 rcx=10 cje=1p cjc=1p tf=10p kfn=1e-15 afn=1
+vcc vcc 0 5
+vin in 0 dc 0.8 ac 1
+rs in b 1k
+rc vcc d 1k
+q1 d b 0 0 q
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== njf
+njf
+.model j njf vto=-2 beta=1m lambda=0.01 rd=10 rs=10 cgs=1p cgd=1p kf=1e-17 af=1
+vdd vdd 0 10
+vin g 0 dc -1 ac 1
+rd vdd d 2k
+j1 d g 0 j 2
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== pjf
+pjf
+.model j pjf vto=-2 beta=1m lambda=0.01 rd=10 rs=10 cgs=1p cgd=1p kf=1e-17 af=1
+vdd vdd 0 -10
+vin g 0 dc 1 ac 1
+rd vdd d 2k
+j1 d g 0 j 2
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== mesfet
+mesfet
+.model z nmf vto=-1.3 beta=2.5m lambda=0.05 alpha=2 b=0.3 rd=5 rs=5 cgs=0.5p cgd=0.1p kf=1e-17 af=1
+vdd vdd 0 3
+vin g 0 dc -0.5 ac 1
+rd vdd d 200
+z1 d g 0 z
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== diode-m
+diode
+.model dd d is=1e-14 rs=10 kf=1e-14 af=1 cjo=1p tt=1n
+vdd vdd 0 5
+vin in 0 dc 0 ac 1
+rd vdd d 10k
+d1 d in dd 3 m=2
+.ac dec 2 10 10g
+.noise v(d) vin dec 2 10 1g
+.tf v(d) vin
+.end
+=== rshunt
+rshunt
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.option rshunt=10k
+.ac lin 1 1k 1k
+.noise v(b) v1 lin 1 1k 1k
+.tf v(b) v1
+.pz a 0 b 0 vol pz
+.op
+.end
+=== float
+a node behind two capacitors
+v1 a 0 dc 1 ac 1
+c1 a b 1n
+c2 b 0 1n
+.ac lin 1 1k 1k
+.noise v(b) v1 lin 1 1k 1k
+.op
+.end
+=== cshunt
+cshunt
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.option cshunt=1n
+.ac lin 1 100k 100k
+.end
+=== tnom
+tnom
+.option tnom=50 temp=80
+v1 a 0 dc 1 ac 1
+.model dd d is=1e-14
+r1 a b 1k tc1=1m
+d1 b 0 dd
+.ac lin 1 1k 1k
+.op
+.end
+=== rn-behav
+a resistor by a formula and its noise
+v1 a 0 dc 1 ac 1
+r1 a b r='1k*(1+v(a))'
+r2 b 0 3k
+.noise v(b) v1 lin 1 1k 1k
+.ac lin 1 1k 1k
+.end
+=== pz-and-ac
+an empty pz before an ac
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+.pz a 0 b 0 vol zer
+.ac lin 1 1k 1k
+.end

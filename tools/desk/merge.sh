@@ -40,10 +40,14 @@ netlists() {
   local suite=/home/omare/Documents/Projects/Ongoing/spice-work/conformance/tests/netlist spice=$logs/programs/bin/circuit-spice kept=/home/omare/Documents/Projects/Ongoing/spice-work/kits-kept
   "$d/busy.sh" python3 -m ziglang build -j12 programs -Dmodels=all --prefix "$logs/programs" || return 1
   say() { "$@" > "$logs/last" 2>&1; local code=$?; cat "$logs/last"; [ $code = 0 ] && echo "told $(tail -1 "$logs/last" | cut -c1-60)"; return $code; }
+  # A Monte Carlo as a user types it, without `threads=`: every other test names the threads, and on 25 December none saw that it took one.
+  say "$d/busy.sh" python3 -I research/frontend/command.py "$spice" || return 1
   say "$d/busy.sh" python3 -I research/frontend/corpus.py "$spice" "$suite" known=research/frontend/verdicts.tsv || return 1
   for kit in "sky130A $HOME/.ciel/sky130A" "gf180mcuD $HOME/.volare/gf180mcuD"; do set -- $kit
     say "$d/busy.sh" python3 -I research/frontend/kits.py "$spice" - "$2" kept="$kept/$1" known="research/frontend/kits-$1.tsv" || return 1
     say "$d/busy.sh" python3 -I research/frontend/beyond.py "$spice" - "$2" kept="$kept/$1" known="research/frontend/beyond-$1.tsv" || return 1
+    # Every size that two bins of the kit share, against ngspice itself: 34 s and 0.3.
+    say "$d/busy.sh" python3 -I research/frontend/edges.py "$spice" "$d/../ng47/oracle/ng/bin/ngspice" "$2" || return 1
   done
 }
 # The first red step ends the others: their builds run in sessions of their own, named in `busy`.

@@ -36,6 +36,14 @@ Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig`,
 - **Best number.** `ibmpg6`: 302 to 107 ms on four cores, 264 on one; no gain at 2 MB (measured, prototype). **Where:** `research/frontend/prototype.zig`.
 - **On a card.** Closed, argued: as nl-keys.
 
+### nl-handover The first circuit handed to the first run: OPEN
+
+- **What it is.** The command builds a deck's first circuit to count its elements and to ask the forecast, frees it, and the first run builds it again; it could take the one that is there.
+- **Reasoning.** The same circuit twice, by reading `tools/spice.zig`; the saving is one building a deck, not one a run.
+- **What would improve or reopen it.** Build it when a deck of one run and thousands of different cards is waited for; kill if the forecast needs no circuit.
+- **Best number.** 350 ms of 936 on 1,000 transistors with a card each, 2 of 25 on ten (measured, machine shared). **Where:** `tools/spice.zig`.
+- **On a card.** Closed, argued: the reader runs on the CPU.
+
 ### nl-grow A name table that grows with the names: TAKEN
 
 - **What it is.** Start at 1,024 slots and double twice when half full, instead of a slot a reference.

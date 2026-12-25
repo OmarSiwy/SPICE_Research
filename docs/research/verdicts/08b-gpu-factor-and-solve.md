@@ -51,6 +51,38 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 - **What would improve or reopen it.** The host's making of 10 inverses is some 9 s of the 57: card-sweeps.
 - **Evidence.** [card report, section 10](../../../research/campaign/card/core/README.md).
 
+### card-stop A looser stop for the window's solves: DISCARDED
+
+**2026-12-25.** Counted on `layout_rw`, RTX 3070.
+
+- **What it is.** GMRES ends at 1e-2 of its first residual in place of 1e-3, or once the residual is under 0.1 of Newton's tolerance.
+- **Counted.** Today 5,505 applications in 525 rounds. At 1e-2 5,050 in 596, other times and 1.1e-3 V away; with the floor alone 4,594 in 645, 8.7e-5 V; with both 4,356 in 761.
+- **Reasoning.** What an application saves comes back as rounds, each with every transistor evaluated. A residual over its row's own diagonal does not bound the update behind it, so the floor stops solves that still had to move something.
+- **The better measure saves little too.** The update still missing, the residual left times the farthest a direction moves an unknown, under 0.01 of a tolerance: at most 4,834 applications for 5,016, by a reading of one run. Looser than that it gives up the 1e-5 V. The median round moves an unknown by 1,200 tolerances.
+- **What would reopen it.** A circuit whose rounds mostly begin near their answer.
+- **Evidence.** [Report](../../../research/campaign/card/wait/README.md).
+
+### card-f32-basis The window's GMRES basis in f32: DISCARDED
+
+**2026-12-25.** Counted on `layout_rw`, RTX 3070; its time was not measured.
+
+- **What it is.** The basis and the vector in the making are kept in f32; dot products are still summed in f64. Half the bytes of `Dots` and `Update`.
+- **Counted** at three stops within 2% of each other: 5,342 applications for 5,188 on the mean, 1.030 where 1.02 was the line, and 17.7 inverses for 8.3. The same steps, the right word each time.
+- **Reasoning.** The inverses are the larger loss, some 0.6 s of the host each. More solves run past 25 applications; one pass of orthogonalisation in f32 is the likely cause, not looked into.
+- **What would reopen it.** A second pass, or f64 for the first vectors alone, at no inverse more.
+- **Evidence.** [Report](../../../research/campaign/card/wait/README.md).
+
+### card-slices Held products a thread an entry: OPEN
+
+**2026-12-25.** A bench outside the program, ALONE, RTX 3070.
+
+- **What it is.** A thread takes one entry of a held inverse and all steps of the stage, which lie side by side; short rows lie in slices of 32 of like length, long ones in chunks whose sums a second launch adds.
+- **Measured,** one application's four products, against long rows cut as in card-long-rows: 1,044 us for 1,457 on 46 processors, 1,126 for 2,173 on 22, 2,645 for 5,671 on 8. Its kill line, 0.7 on 8 processors, holds at 0.47.
+- **Worth, estimated:** some 2 s of 47.5 on this card, 0.6 to 1.0 s on an H100.
+- **Reasoning.** With the long rows cut, both products are bound by processors, and a thread that loads for all steps at once does less. On this card memory takes over soon after.
+- **Not built:** 60 to 80 lines, 126 MB an inverse for 90, and a sorting on the host for every inverse.
+- **Evidence.** [Report](../../../research/campaign/card/wait/README.md).
+
 ### card-sweeps The held factor improved on the card: DISCARDED for now
 
 **2026-12-25.** Counted on the host, no kernel written.

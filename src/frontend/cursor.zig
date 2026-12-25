@@ -130,7 +130,8 @@ pub const Cursor = struct {
         return .{ .key = 0, .place = start };
     }
 
-    /// Moves past one value of whatever form, to the next `key=` or to the card's end.
+    /// Moves past everything up to the next `key=` or to the card's end, words without a value too: for a look at a card that
+    /// is read whole elsewhere. Who reads it takes `skipUnbroken`, or a word such as `uic` is gone unseen.
     pub fn skipValue(cursor: *Cursor) void {
         var first = true;
         while (true) : (first = false) switch (cursor.peek()) {

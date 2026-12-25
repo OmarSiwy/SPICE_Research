@@ -1008,7 +1008,6 @@ module bsim3(d, g, s, b);
                     end
                     qinv = -(qgate + qbulk);
                 end
-                qsrc = -(qgate + qbulk + qdrn);
             end else begin
                 vbseffcv = (vbseff < 0.0) ? vbseff : phi - phis;
                 // Its own threshold's smoothing.
@@ -1097,23 +1096,18 @@ module bsim3(d, g, s, b);
         qgb = cgbox * (vgs - vbs);
         qgate = qgate + qgdo + qgso + qgb;
         qbulk = qbulk - qgb;
-        if (mode > 0.0) begin
-            qdrn = qdrn - qgdo;
-            qsrc = -(qgate + qbulk + qdrn);
-        end else begin
-            qsrc = qdrn - qgso;
-            qdrn = -(qgate + qbulk + qsrc);
-        end
+        if (mode > 0.0) qdrn = qdrn - qgdo;
+        else qdrn = -(qgate + qbulk + qdrn - qgso);
 
         // ============ contributions =======================================
         // b3ld.c line 2999 KCL, unswapped.
         I(di, si) <+ type * mode * m * id;
         I(b, di) <+ type * m * ibd;
         I(b, si) <+ type * m * ibs;
-        I(g) <+ type * m * ddt(qgate);
-        I(b) <+ type * m * ddt(qbulk);
-        I(di) <+ type * m * ddt(qdrn);
-        I(si) <+ type * m * ddt(qsrc);
+        // The source has what the others leave: against it each is a charge of its own, and the one node that bounds no step is the source (b3trunc.c).
+        I(g, si) <+ type * m * ddt(qgate);
+        I(b, si) <+ type * m * ddt(qbulk);
+        I(di, si) <+ type * m * ddt(qdrn);
         I(b, di) <+ type * m * ddt(junction(vbd, czbd, phib, mj) + junction(vbd, czbdsw, phibsw, mjsw) + junction(vbd, czbdswg, phibswg, mjswgx));
         I(b, si) <+ type * m * ddt(junction(vbs, czbs, phib, mj) + junction(vbs, czbssw, phibsw, mjsw) + junction(vbs, czbsswg, phibswg, mjswgx));
         if (mode > 0.0) I(di, b) <+ type * m * isubst;
