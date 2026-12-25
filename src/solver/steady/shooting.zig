@@ -82,7 +82,7 @@ pub fn drivenStep(n: usize, monodromy: []const f64, mismatch: []const f64, matri
     @memcpy(matrix, monodromy);
     for (0..n) |i| matrix[i * n + i] -= 1;
     for (delta, mismatch) |*d, r| d.* = -r;
-    try solveDense(n, matrix, delta);
+    _ = try solveDense(n, matrix, delta);
 }
 
 /// The change `delta` of an autonomous circuit's start state and,
@@ -108,7 +108,7 @@ pub fn autonomousStep(n: usize, monodromy: []const f64, period_column: []const f
     }
     matrix[n * order + phase.entry] = 1;
     delta[n] = 0;
-    try solveDense(order, matrix, delta);
+    _ = try solveDense(order, matrix, delta);
     return delta[n];
 }
 

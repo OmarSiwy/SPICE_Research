@@ -187,8 +187,6 @@ pub fn Batch(comptime T: type) type {
         own_fields: []bool,
         /// Nodes without a DC path, each on 1 S to ground while the rest climbs (DECISIONS C14); borrowed.
         anchors: []const core.UnknownId = &.{},
-        /// Whether `solve` looks for cells between two states (DECISIONS C15); off past a sweep's first point.
-        judges: bool = true,
         /// Lanes that left B4's shared factor, when the context names it.
         left_shared: u32 = 0,
 
@@ -543,18 +541,16 @@ pub fn Batch(comptime T: type) type {
         /// Notes in `lane`'s record the cells of its point that stand between two
         /// states, from the conductances the last assembly left.
         pub fn judge(batch: *Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!void {
-            if (!batch.judges or context.circuit.isLinear()) return;
+            if (context.circuit.isLinear()) return;
+            var matrix: solver.nonlinear.undecided.Matrix = .{ .pattern = context.system.conductance.pattern, .values = batch.planes.jacobian, .lane_count = batch.lane_count, .node_count = context.circuit.nodeCount() };
             // A node that a source holds is in no loop: a split's own pattern, whose entries come first, has all that matters.
-            const nodes = context.circuit.nodeCount();
-            const split = context.linear.split;
+            if (context.linear.split) |part| {
+                matrix.pattern = part.pattern;
+                matrix.node_count -= @intCast(part.sources.len);
+            }
             const found = &batch.ladder.records[lane].undecided;
-            found.* = try solver.nonlinear.undecided.find(gpa, .{
-                .pattern = if (split) |part| part.pattern else context.system.conductance.pattern,
-                .values = batch.planes.jacobian,
-                .lane_count = batch.lane_count,
-                .node_count = if (split) |part| nodes - @as(u32, @intCast(part.sources.len)) else nodes, // each takes its node
-            }, lane);
-            if (split) |part| if (found.cells > 0 and found.node < part.unknowns.len) {
+            found.* = try solver.nonlinear.undecided.find(gpa, matrix, lane);
+            if (context.linear.split) |part| if (found.node < part.unknowns.len) {
                 found.node = part.unknowns[found.node];
             };
         }

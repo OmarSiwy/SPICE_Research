@@ -187,7 +187,7 @@ pub const Deck = struct {
                     const report = try run.run(gpa, passing.allocator(), io, pool, &ledger, job.session);
                     try answers.add(&job, &report);
                     if (report.adrift.len != 0) try sayAdrift(deck, notes, &job, report.adrift);
-                    for (report.undecided, 0..) |found, query| if (found.cells > 0) break try sayUndecided(deck, notes, &job, query, found);
+                    if (report.undecided.cells > 0) try sayUndecided(deck, notes, &job, report.undecided.cells, report.undecided.node);
                 }
                 if (part != .resting) break;
                 part = .moving;
@@ -293,10 +293,10 @@ fn sayAdrift(deck: *const Deck, notes: *Notes, job: *const Job, nodes: []const c
     try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "no DC current reaches{s}: such a node stands where its capacitors divide the voltage when all start without charge, and an operating point fails where it has none", .{named.items});
 }
 
-/// Says that the operating point of `query` has cells between two states, and how a user chooses.
-fn sayUndecided(deck: *const Deck, notes: *Notes, job: *const Job, query: usize, found: @typeInfo(@FieldType(run.Report, "undecided")).pointer.child) Allocator.Error!void {
-    const node = if (found.node < job.built.circuit.nodeCount()) job.built.circuit.nodeName(.from(found.node)) else "inside a device";
-    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[query].control].card, "{d} cell{s} of this operating point {s} balanced between two states (first: {s}): a transient from here may fall either way; give a .nodeset or .ic to choose", .{ found.cells, if (found.cells == 1) "" else "s", if (found.cells == 1) "is" else "are", node });
+/// Says that an operating point has cells between two states, and how a user chooses.
+fn sayUndecided(deck: *const Deck, notes: *Notes, job: *const Job, cells: u32, node: u32) Allocator.Error!void {
+    const name = if (node < job.built.circuit.nodeCount()) job.built.circuit.nodeName(.from(node)) else "inside a device";
+    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "cells of this operating point balanced between two states: {d} (first: {s}); a transient from here may fall either way; give a .nodeset or .ic to choose", .{ cells, name });
 }
 
 // ---- tests ----

@@ -479,7 +479,6 @@ fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u3
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, 1);
 
     batch.stampStepSize(context);
-    batch.judges = segment.first == 0;
     if (start) |solution| {
         @memcpy(batch.x[0..n], solution);
         batch.ladder.settle(0, 0);
@@ -503,7 +502,7 @@ fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u3
         if (kept.converged_on != null) kept = batch.ladder.records[0];
     }
     shared.iterations[index] += total;
-    kept.undecided = undecided;
+    kept.undecided = undecided; // its first point's
     shared.records[index] = kept;
 }
 

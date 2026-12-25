@@ -27,7 +27,7 @@
 //! - `pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: []const f64, pivot_tolerance: f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solve(numeric: *const Numeric, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn lu_factor(...)`, `pub fn lu_solve(...)`: the width-1 GPU entries, one thread per lane.
-//! - `pub fn solveDense(order: usize, matrix: []f64, rhs: []f64) error{Singular}!void`: one small row-major system in place.
+//! - `pub fn solveDense(order: usize, matrix: []f64, rhs: []f64) error{Singular}!f64`: one small row-major system in place.
 //! - `pub fn factorLanes(comptime F: type, ...) @Int(.unsigned, F.width)`, `pub fn solveLanes(comptime F: type, ...) void`: one group of lanes, the bodies `factor`, `solve` and the GPU entries share.
 
 const std = @import("std");
@@ -361,15 +361,16 @@ pub fn solveLanes(comptime F: type, factors: anytype, pivots: anytype, rhs: anyt
 }
 
 /// Solves `matrix x = rhs` in place (`rhs` becomes `x`) by Gaussian
-/// elimination with partial pivoting; `matrix` is row-major and destroyed.
+/// elimination with partial pivoting, and returns the sign of its determinant; `matrix` is row-major and destroyed.
 /// Errors: `Singular` when a column has no non-zero finite pivot or the
 /// solution is not finite, `rhs` then undefined. Cost: `n^3 / 3`
 /// multiply-adds; for one small system that is solved once (a shooting
 /// update, a wave's block), not a lane batch.
 /// Asserts the sizes.
-pub fn solveDense(order: usize, matrix: []f64, rhs: []f64) error{Singular}!void {
+pub fn solveDense(order: usize, matrix: []f64, rhs: []f64) error{Singular}!f64 {
     assert(matrix.len == order * order);
     assert(rhs.len == order);
+    var sign: f64 = 1;
     for (0..order) |k| {
         var pivot = k;
         for (k + 1..order) |row| {
@@ -380,7 +381,9 @@ pub fn solveDense(order: usize, matrix: []f64, rhs: []f64) error{Singular}!void 
         if (pivot != k) {
             for (0..order) |column| std.mem.swap(f64, &matrix[k * order + column], &matrix[pivot * order + column]);
             std.mem.swap(f64, &rhs[k], &rhs[pivot]);
+            sign = -sign;
         }
+        sign *= std.math.sign(value);
         for (k + 1..order) |row| {
             const multiplier = matrix[row * order + k] / value;
             if (multiplier == 0) continue;
@@ -396,6 +399,7 @@ pub fn solveDense(order: usize, matrix: []f64, rhs: []f64) error{Singular}!void 
         rhs[k] = sum / matrix[k * order + k];
     }
     for (rhs) |value| if (!std.math.isFinite(value)) return error.Singular;
+    return sign;
 }
 
 // ---- private ----

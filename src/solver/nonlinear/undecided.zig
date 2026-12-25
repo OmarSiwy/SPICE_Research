@@ -1,16 +1,15 @@
 //! The cells of an operating point that stand between two states: the
 //! conductance matrix there in; how many such cells, and a node of the first,
 //! out. Newton finds a latch halfway between its states as readily as in
-//! one of them, but at that point `G + s C` has a root at a real `s > 0`: any
+//! one of them, but there `G + s C` has a root at a real `s > 0`: any
 //! push grows. The parity of such roots is the sign of `det G` against that of
 //! `G` with a large conductance from every node to ground, whatever positive
-//! capacitances stand there. Taken of the whole matrix it hides equal cells, so
+//! capacitances stand there. Of the whole matrix it hides equal cells, so
 //! it is taken cell by cell: every column is matched to a row, entries far
 //! under their row's largest are left out, and what still depends on itself
-//! both ways is a cell. An oscillator at rest has growing roots too, but in
-//! pairs that swing, and a pair turns no sign.
-//! What it cannot see: two latches in one cell, and a cell of over
-//! `cell_max` unknowns that the coarsest cut leaves whole (a resistor mesh).
+//! both ways is a cell. The growing roots of an oscillator at rest swing in pairs and turn no sign.
+//! What it cannot see: two latches in one cell, a cell of over `cell_max` unknowns that the
+//! coarsest cut leaves whole (a resistor mesh), a latch of ideal sources given by formula.
 //! Cites: Duff 1981 (the matching); Tarjan 1972 (the components);
 //! docs/DECISIONS.md C15 and research/balanced (the study, 125 points).
 //!
@@ -23,20 +22,15 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const laneIndex = core.lanes.laneIndex;
-const Pattern = core.pattern.Pattern;
 const transversal = @import("../linear/sparse_lu/root.zig").transversal;
+const solveDense = @import("../linear/dense_lu.zig").solveDense;
 
-/// The cells of one operating point that stand between two states.
-pub const Undecided = struct {
-    cells: u32 = 0,
-    /// A node of the first, by its number; `none` without one.
-    node: u32 = none,
-};
+/// The cells of one operating point that stand between two states, and the first node of one of them.
+pub const Undecided = struct { cells: u32 = 0, node: u32 = std.math.maxInt(u32) };
 
 /// The conductances of a lane batch as its last assembly left them.
 pub const Matrix = struct {
-    pattern: Pattern,
+    pattern: core.pattern.Pattern,
     /// `values[laneIndex(slot, lane, lane_count)]`; more may follow.
     values: []const f64,
     lane_count: u32,
@@ -44,83 +38,47 @@ pub const Matrix = struct {
     node_count: u32,
 
     fn at(matrix: Matrix, slot: usize, lane: usize) f64 {
-        return matrix.values[laneIndex(slot, lane, matrix.lane_count)];
+        return matrix.values[core.lanes.laneIndex(slot, lane, matrix.lane_count)];
     }
 };
 
-const none: u32 = std.math.maxInt(u32);
 /// An entry under this share of its row's largest is left out; a cell too
 /// large then is cut again at the next. The study's answers are the same from
-/// 0.003 to 0.0001; from 0.01 up a transistor's series resistance hides its
-/// latch, but no cut told a cell that is none.
+/// 0.003 to 0.0001; from 0.01 up a transistor's series resistance hides its latch.
 const cuts = [_]f64{ 1e-3, 1e-2, 1e-1 };
 /// The most unknowns of a cell whose determinant is taken, dense: 32 KiB.
 const cell_max = 64;
-/// From every node to ground: a node that nothing holds then has a sign of its own and not of rounding.
-const least_siemens = 1e-12;
-/// From every node to ground in place of its capacitance at the shortest time: over any conductance of a circuit.
-const large_siemens = 1e6;
+/// From every node to ground: so little that only a node nothing holds has its sign from it, and in place of its
+/// capacitance at the shortest time, over any conductance of a circuit.
+const siemens = [2]f64{ 1e-12, 1e6 };
 
-/// One strongly connected part: its rows, with the columns matched to them.
-const Cell = struct {
-    matrix: Matrix,
-    lane: usize,
-    members: []const u32,
-    block_of: []const u32,
-    place: []const u32,
-    row_of_column: []const u32,
-    column_of_row: []const u32,
-
-    /// The sign of its determinant with `siemens` from each of its nodes to
-    /// ground, by elimination with partial pivoting; 0 where a column has no pivot.
-    fn sign(cell: Cell, siemens: f64) f64 {
-        const size = cell.members.len;
-        assert(size <= cell_max);
-        const block = cell.block_of[cell.members[0]];
-        const pattern = cell.matrix.pattern;
-        var dense: [cell_max][cell_max]f64 = undefined;
-        for (dense[0..size]) |*column| @memset(column[0..size], 0);
-        for (cell.members, 0..) |vertex, k| {
-            const column = cell.column_of_row[vertex];
-            for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-                const row = pattern.row_of[slot].index();
-                if (cell.block_of[row] == block) dense[k][cell.place[row]] = cell.matrix.at(slot, cell.lane);
+/// Whether `members`, rows with the columns matched to them, are a cell between two states: the sign of their determinant
+/// turns from one of `siemens` to the other. `place` is scratch.
+fn isUndecided(matrix: Matrix, lane: usize, members: []const u32, place: []u32, column_of_row: []const u32) bool {
+    const size = members.len;
+    assert(size <= cell_max);
+    var signs: [2]f64 = undefined;
+    for (&signs, siemens) |*sign, held| {
+        var room: [cell_max * cell_max]f64 = undefined;
+        var still: [cell_max]f64 = @splat(0);
+        const dense = room[0 .. size * size];
+        @memset(dense, 0);
+        for (members, 0..) |row, index| place[row] = @intCast(index);
+        for (members, 0..) |own, k| {
+            const column = column_of_row[own];
+            for (matrix.pattern.column_starts[column]..matrix.pattern.column_starts[column + 1]) |slot| {
+                const row = matrix.pattern.row_of[slot].index();
+                const at = place[row];
+                if (at < size and members[at] == row) dense[k * size + at] = matrix.at(slot, lane);
             }
-            // The node's own diagonal lies in the column of that node, wherever it is matched.
-            if (vertex < cell.matrix.node_count) {
-                const owner = cell.row_of_column[vertex];
-                if (cell.block_of[owner] == block) dense[cell.place[owner]][k] += siemens;
-            }
+            // A node's own entry, which the pattern need not have.
+            const at = place[column];
+            if (column < matrix.node_count and at < size and members[at] == column) dense[k * size + at] += held;
         }
-        var product: f64 = 1;
-        for (0..size) |step| {
-            var pivot = step;
-            for (step + 1..size) |row| if (@abs(dense[step][row]) > @abs(dense[step][pivot])) {
-                pivot = row;
-            };
-            const value = dense[step][pivot];
-            if (value == 0) return 0;
-            product *= std.math.sign(value) * @as(f64, if (pivot == step) 1 else -1);
-            for (dense[step..size]) |*column| std.mem.swap(f64, &column[step], &column[pivot]);
-            for (dense[step + 1 .. size]) |*column| {
-                const factor = column[step] / value;
-                if (factor == 0) continue;
-                for (column[step + 1 .. size], dense[step][step + 1 .. size]) |*entry, below| entry.* -= factor * below;
-            }
-        }
-        return product;
+        sign.* = solveDense(size, dense, still[0..size]) catch 0;
     }
-
-    /// The first node among its columns, or `none` for a cell of inner unknowns.
-    fn firstNode(cell: Cell) u32 {
-        var first: u32 = none;
-        for (cell.members) |vertex| {
-            const column = cell.column_of_row[vertex];
-            if (column < cell.matrix.node_count) first = @min(first, column);
-        }
-        return first;
-    }
-};
+    return signs[0] * signs[1] < 0;
+}
 
 /// The undecided cells of `lane`'s point. Scratch from `gpa`, freed before it
 /// returns. One matching and up to three searches of the pattern, then a dense
@@ -149,6 +107,7 @@ pub fn find(gpa: Allocator, matrix: Matrix, lane: usize) Allocator.Error!Undecid
     const starts = try memory.alloc(u32, n + 1);
     const rows = try memory.alloc(core.UnknownId, pattern.slotCount());
     const place = try memory.alloc(u32, n);
+    @memset(place, 0);
     const whole = try memory.alloc(bool, n);
     @memset(whole, true);
     var found: Undecided = .{};
@@ -156,33 +115,26 @@ pub fn find(gpa: Allocator, matrix: Matrix, lane: usize) Allocator.Error!Undecid
         var edges: u32 = 0;
         for (column_of_row, 0..) |column, vertex| {
             starts[vertex] = edges;
-            if (!whole[vertex]) continue;
-            for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+            if (whole[vertex]) for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
                 const row = pattern.row_of[slot].index();
                 if (row == vertex or !whole[row] or @abs(matrix.at(slot, lane)) <= cut * largest[row]) continue;
                 rows[edges] = .from(row);
                 edges += 1;
-            }
+            };
         }
         starts[n] = edges;
         const blocks = try core.classes.stronglyConnected(memory, .{ .column_starts = starts, .row_of = rows[0..edges] });
-        var again = false;
         for (0..blocks.count()) |block| {
             const members = blocks.unknownsOf(@intCast(block));
-            if (members.len < 2) continue;
-            if (members.len > cell_max) {
-                again = true;
-                continue;
-            }
-            for (members, 0..) |row, index| place[row] = @intCast(index);
-            const cell: Cell = .{ .matrix = matrix, .lane = lane, .members = members, .block_of = blocks.block_of, .place = place, .row_of_column = row_of_column, .column_of_row = column_of_row };
-            if (cell.sign(least_siemens) * cell.sign(large_siemens) < 0) {
-                found.node = @min(found.node, cell.firstNode());
-                found.cells += 1;
-            }
+            if (members.len > cell_max) continue;
+            for (members) |row| whole[row] = false;
+            if (members.len < 2 or !isUndecided(matrix, lane, members, place, column_of_row)) continue;
+            found.cells += 1;
+            for (members) |row| if (column_of_row[row] < matrix.node_count) {
+                found.node = @min(found.node, column_of_row[row]);
+            };
         }
-        if (!again) break;
-        for (whole, blocks.block_of) |*open, block| open.* = open.* and blocks.unknownsOf(block).len > cell_max;
+        if (std.mem.findScalar(bool, whole, true) == null) break;
     }
     return found;
 }
