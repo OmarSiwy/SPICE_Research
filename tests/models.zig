@@ -709,7 +709,6 @@ test "committed state: accept writes pending only, commit moves it, a snapshot r
     var stateful: u32 = 0;
     for (production) |kind| if (device.layoutOf(kind).state_count > 0) {
         stateful += 1;
-        const record = device.layoutOf(kind);
         const card = try defaultCard(gpa, kind);
         defer gpa.free(card);
         var circuit = built: {
@@ -777,7 +776,6 @@ test "at a step's end a rejected lane keeps its device state bit for bit, and an
     defer pool.deinit(gpa);
     var moved: u32 = 0;
     for (production) |kind| if (device.layoutOf(kind).state_count > 0) {
-        const record = device.layoutOf(kind);
         const card = try defaultCard(gpa, kind);
         defer gpa.free(card);
         var circuit = built: {
