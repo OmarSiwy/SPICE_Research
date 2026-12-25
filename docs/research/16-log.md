@@ -77,6 +77,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: `.tf`'s output resistance of a current was a conductance, negative | -2.7e-4 for 3,667 Ohm; the adjoint's entry at a branch is minus the loop's conductance. ngspice 47 prints 1e20 for each | `src/analysis/tf.zig` |
 | fault: two sizes of calibration, and both wrong about a circuit that sleeps | `size=quick` told 2.1 times too long, the ordinary one 0.52 on one thread; one is left, 21 s for 28; `full` ran over ten minutes for rows of a million devices that no price needed; branch `forecast-replay` | FC14 |
 | fault: a calibration on a disturbed machine could lose the price of a factor | the fit gave its pairs nothing, and nothing was read as not measured; `slow.calibration` failed so once in some forty runs; branch `forecast-replay` | FC14, `src/plan/cost.zig` |
 | fault, never in `main`: threads chosen on one machine file, the run planned on another | with a calibration of more cores than the shipped one every deck was refused, without a word; found by the judging tool's trial; branch `forecast-replay` | `tools/spice.zig` |

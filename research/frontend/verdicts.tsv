@@ -913,7 +913,7 @@ pass	temp/wide.sp
 pass	tf/balanced.sp	
 pass	tf/bench_tf_r_ladder.sp	
 pass	tf/current_input.sp	
-wrong	tf/current_output.sp	Transfer Function: output_resistance[0] = -0.001, not 1000
+pass	tf/current_output.sp	
 refused	tf/differential_output.sp	an output between two nodes is not built
 pass	tf/diode_bias_0p4.sp	
 pass	tf/diode_bias_0p7.sp	

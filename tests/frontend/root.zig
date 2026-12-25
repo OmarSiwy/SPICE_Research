@@ -634,7 +634,6 @@ test "under uic every node starts at zero, and a source's first step goes throug
         .{ "v1 in 0 1\nc1 in out 1p\nc2 out 0 1p\nr1 out 0 1g\n.tran 1p 1n uic\n", 0.5 },
         .{ "v1 in 0 1\nc1 in out 1p\nr1 out 0 1k\n.ic v(in)=1\n.tran 1p 1n uic\n", 0 },
         .{ "v1 in 0 1\nr1 in out 1k\nc1 out 0 1p\n.ic v(out)=0.4\n.tran 1p 1n uic\n", 1 - 0.6 * @exp(-1.0) },
-
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         const told = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "uic\n", case[0] }));
@@ -733,6 +732,25 @@ test "a node no DC current reaches stands where its charge puts it, and the deck
         try testing.expectEqual(frontend.Code.unsettled, notes.rows.items[0].code);
         try testing.expect(std.mem.find(u8, notes.rows.items[0].text, case.node) != null);
     }
+}
+
+test "the output resistance of a current is that of the loop it flows in" {
+    // Oracle: by hand. The ammeter stands behind 3 k and, with the input at rest, 1 k beside 2 k: 3666.67 Ohm.
+    // The input sees 1 k and 2 k beside 3 k. ngspice 47 prints 1e20 for every current's.
+    const deck =
+        \\ammeter
+        \\vin in 0 1
+        \\r1 in out 1k
+        \\r2 out 0 2k
+        \\r3 out a 3k
+        \\vm a 0 0
+        \\.tf i(vm) vin
+        \\
+    ;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const answers = try answer(arena.allocator(), deck);
+    for (answers.results[0].data, [3]f64{ 1200.0 / 2200.0 / 3000.0, 3000 + 2000.0 / 3.0, 2200 }) |got, wanted| try testing.expectApproxEqRel(wanted, got, 1e-9);
 }
 
 test "a nodeset picks the state a latch is swept in, as it picks its operating point's" {
