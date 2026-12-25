@@ -374,6 +374,7 @@ def judge():
     assert still == "wrong" and verdict({"core": {"1": {"status": "complete"}}}, None, {"seconds": 1}, [0, 0.82], [0, 0.46], 0.0) == ""
     assert verdict({"core": {"1": {"status": "complete"}}}, None, {"seconds": 1}, [0, 0.82], [0, 0.46], 0.2, 0.3) == "both wrong"
     assert verdict({"core": {"1": {"status": "complete"}}}, ("KLU", {"seconds": 2}), {"seconds": 1}, [0, 0.02], [0, 0.009], 0.0, 0.0) == "ngspice wrong"
+    assert wrong([0, 0.02], [0, 0.009]) and not wrong([0, 0.02], [0, 0.011]) and not wrong([0, 0.004], [0, 0.001]) and not wrong(None, None)
     print("the judge sees what it should")
 
 
@@ -403,7 +404,10 @@ def rows_of_core(d, out):
 
 
 SOLVERS = ("Sparse", "KLU")
-WAYS = [("ngspice", solver + (f", {n}" if n > 1 else ""), n) for n in (1, 2, 4) for solver in SOLVERS] + [("core", str(n), n) for n in (1, 2, 4)]
+# ngspice's `bypass=1` (off by default, TSKbypass = 0 in cktntask.c) skips a device whose voltages stood still, as our replay does: of a
+# transient of MANY transistors the rival is the faster of both settings, where the judge does not call the skipping one's answer wrong.
+SKIPS, MANY = "KLU bypass", 1000
+WAYS = [("ngspice", solver + (f", {n}" if n > 1 else ""), n) for n in (1, 2, 4) for solver in (*SOLVERS, SKIPS)] + [("core", str(n), n) for n in (1, 2, 4)]
 
 
 def by_ngspice(d, stem, word, tag, threads, limit):
@@ -412,12 +416,12 @@ def by_ngspice(d, stem, word, tag, threads, limit):
     os.sched_setaffinity(0, cores(threads))
     try:
         while len(runs) < 3 and (not runs or runs[-1] and runs[-1] < ONCE):
-            spent, rows, log = ngspice(d, stem, binary="ng" if threads == 1 else "ng-omp", solver=solver, threads=threads if threads > 1 else 0, seconds=limit)
+            spent, rows, log = ngspice(d, stem, binary="ng" if threads == 1 else "ng-omp", solver=solver, threads=threads if threads > 1 else 0, options="bypass=1" if tag.startswith(SKIPS) else "", seconds=limit)
             runs.append(spent)
     except deck.Unsupported as error:
         return {"seconds": None, "said": str(error), "steps": [0, 0, 0], "rows": []}
     said = [line.strip() for line in log.splitlines() if re.search(r"error|too small|no convergence|aborted|stopped", line, re.I)]
-    kept = threads == 1 and solver == ("" if len(d.nodes) < 2000 else "klu")
+    kept = tag == SKIPS or tag == ("Sparse" if len(d.nodes) < 2000 else "KLU")
     return {"seconds": statistics.median(runs) if None not in runs else None, "runs": runs, "steps": steps_of(log), "said": "; ".join(said)[:200], "whole": whole(d, rows), "rows": rows if kept else []}
 
 
@@ -448,7 +452,7 @@ def due(r, d, name, word):
     first = SOLVERS if len(d.nodes) < 2000 else SOLVERS[::-1]
     for side, tag, threads in sorted(WAYS, key=lambda way: (way[0] == "core", way[2], way[0] == "ngspice" and way[1].split(",")[0] != first[0])):
         serial = [r["ngspice"].get(solver) for solver in SOLVERS]
-        if tag in r[side]:
+        if tag in r[side] or tag.startswith(SKIPS) and (word != "tran" or d.transistors() < MANY):
             continue
         if side == "ngspice" and threads > 1 and None not in serial and not any(way["seconds"] for way in serial):
             r[side][tag] = {"seconds": None, "steps": [0, 0, 0], "said": "not tried: neither ends on one thread", "rows": []}
@@ -529,6 +533,11 @@ def paths(r):
     return f"{', '.join(ran) or 'exact'}{'; by ' + ', '.join(sorted(rungs)) if rungs else ''}; {models}"
 
 
+def wrong(one, other):
+    """Whether an answer is wrong beside another's, both as `apart` has them: over 0.5% off and over twice as far."""
+    return bool(one) and one[1] > 5e-3 and one[1] > 2 * (other[1] if other else 0)
+
+
 def verdict(r, one, mine, theirs, ours_, swing=None, their_swing=None):
     """The row in a word. `complete` counts for nothing here: an answer over 0.5% off and over twice as far as ngspice's is wrong, and one
     whose swing is off by more than a tenth, however far ngspice's is: an error that is large on both sides hides a circuit that stands still. Where ngspice's own swing is off by as much the word is `both wrong`: a hard deck. By the same measure ngspice is wrong where we are not."""
@@ -539,9 +548,9 @@ def verdict(r, one, mine, theirs, ours_, swing=None, their_swing=None):
         return "stops" if one else "both stop"
     if swing and swing > 0.1:
         return "both wrong" if their_swing and their_swing > 0.1 else "wrong"
-    if ours_ and ours_[1] > 5e-3 and ours_[1] > 2 * (theirs[1] if theirs else 0):
+    if wrong(ours_, theirs):
         return "wrong"
-    if one and (their_swing and their_swing > 0.1 or theirs and theirs[1] > 5e-3 and theirs[1] > 2 * (ours_[1] if ours_ else 0)):
+    if one and (their_swing and their_swing > 0.1 or wrong(theirs, ours_)):
         return "ngspice wrong"  # and no gain, whatever the times
     return "slower" if one and one[1]["seconds"] < mine["seconds"] else ""
 
@@ -551,14 +560,16 @@ def table():
     root mean square distance from a careful ngspice run over the node's own swing there, the worst watched node's. Of a circuit that swings by
     itself (`drive=autonomous`) it says when it started, no more: there the period's stands in its place. `swing` is a transient's (`moves`)."""
     show = lambda v, digits=3: "" if v is None else f"{v:.{digits}g}"
-    out = ["circuit\tanalysis\tset\theld out\ttransistors\tunknowns\tngspice 1\tby\tngspice 2\tby\tngspice 4\tby\tcore 1\tcore 2\tcore 4\tgain 1\tgain 2\tgain 4\tngspice steps\tcore steps\tngspice error\tcore error\tngspice period\tcore period\tngspice swing\tcore swing\tverdict\tran\tsaid\tstood in\tcore at"]
+    out = ["circuit\tanalysis\tset\theld out\ttransistors\tunknowns\tngspice 1\tby\tngspice 2\tby\tngspice 4\tby\tcore 1\tcore 2\tcore 4\tgain 1\tgain 2\tgain 4\tngspice steps\tcore steps\tngspice error\tcore error\tngspice period\tcore period\tngspice swing\tcore swing\tverdict\tran\tsaid\tstood in\tbypass 1\tbypass 4\tbypass error\tcore at"]
     ends = collections.Counter()
     for c in CIRCUITS:
         for path in sorted(glob.glob(os.path.join(RESULTS, c["name"] + ".*.json"))):
             r, word = json.load(open(path)), os.path.basename(path).split(".")[1]
             waves = json.load(gzip.open(path[:-4] + "waves.gz", "rt"))
             sides = [(rows, truth_of(c["name"], word, rows)) for rows in (waves["ngspice"].get("Sparse") or waves["ngspice"].get("KLU"), waves["core"].get("1", []))]
-            one, two, four = (least({tag: way for tag, way in r["ngspice"].items() if int(tag.partition(", ")[2] or 1) <= n}) for n in (1, 2, 4))
+            skipping = apart(word, waves["ngspice"].get(SKIPS, []), sides[0][1])
+            right = {tag: way for tag, way in r["ngspice"].items() if not tag.startswith(SKIPS) or not wrong(skipping, apart(word, *sides[0]))}
+            one, two, four = (least({tag: way for tag, way in right.items() if int(tag.partition(", ")[2] or 1) <= n}) for n in (1, 2, 4))
             core = {k: v for k, v in r["core"].items() if v["status"] == "complete"}
             mine, pair, wide = core.get("1"), least(core, ("1", "2")), least(core)
             first = r["core"]["1"]
@@ -576,7 +587,7 @@ def table():
             ends[word_] += 1
             out.append("\t".join(map(str, (c["name"], word, c["set"], c["held out"], r["transistors"], first.get("unknowns") or "", show(one and one[1]["seconds"]), one[0] if one else "", show(two and two[1]["seconds"]), two[0] if two else "", show(four and four[1]["seconds"]),
                        four[0] if four else "", show(mine and mine["seconds"]), show(pair and pair[1]["seconds"]), show(wide and wide[1]["seconds"]), gain(one, mine), gain(two, pair and pair[1]), gain(four, wide and wide[1]), one[1]["steps"][0] or "" if one else "", (first.get("steps") or {}).get("accepted") or "",
-                       *(('', '') if length is not None else (error(theirs), error(ours_))), show(their_period, 2), show(length, 2), show(their_swing, 2), show(swing, 2), word_, paths(first), "; ".join(said), "; ".join(r["stood in"]), r.get("commit", "becf724b")))))
+                       *(('', '') if length is not None else (error(theirs), error(ours_))), show(their_period, 2), show(length, 2), show(their_swing, 2), show(swing, 2), word_, paths(first), "; ".join(said), "; ".join(r["stood in"]), *(show((r["ngspice"].get(tag) or {}).get("seconds")) for tag in (SKIPS, SKIPS + ", 4")), error(skipping), r.get("commit", "becf724b")))))
     out.append(f"# wrong and called complete: {ends['wrong']}; wrong on both sides: {ends['both wrong']}; ngspice alone wrong: {ends['ngspice wrong']}; stops where ngspice finishes: {ends['stops']}; refused: {ends['refused']}; slower on one core: {ends['slower']}; both stop: {ends['both stop']}; rows: {sum(ends.values())}")
     print(out[-1])
     engines = collections.Counter(line.split("\t")[-1] for line in out[1:-1])
