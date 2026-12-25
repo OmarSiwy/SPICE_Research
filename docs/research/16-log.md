@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: an `.if` is decided once and kept for every value of a `.step` or `.dc` over its parameter | `.if (p==2)` with `.step param p list 1 2 3`: 1.5 V three times, exit 0, where the second is 1.0; walking through corners that way was silently one corner; found by the reader's stranger, 32 other forms of `.step` right to the bit | with c6, `reader-silent` |
 | open: a pattern of its own for the operating point under a transient | each factor there carries the transient's pattern, 7 ms for 0.29 on `logic_10k`; but 12 of 104 open transients climb a ladder at all, and counted in instructions the point is 0.1 to 7.4% of the run on seven of them, 17.9% on `v_ring_0v6`, 19.4 on `mcnc_opampal`, 31.5 on `ecl_chain_1k`, two gave no number: 30 to 60 lines, a lead | branch `load-start` |
 | decided: every part is tried by one who has not written it, before the cleanup | one hour on the transmission line and what it touches found five faults, three of them silent and in main, that 657 netlists, two kits and all suites had not | `tools/desk/SHARED.md` |
 | fault: two elements of one name are both taken | `r1 a b 1k` and `r1 b 0 1k` give an answer and exit 0; ngspice 47 stops, `device already exists` | `src/frontend`, with c6 |
