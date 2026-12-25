@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: BSIM4 with the drain below the source took the ionised current from the drain and not the source | all 200 cards of gf180 and 6,341 of SkyWater's 6,482, up to 8.3% of the drain's current; no kit bench drives a transistor so | M14, lesson 35 |
 | in: formulas (`bsource`, three models) in the default build | a cold `zig build test` 219.2 and 218.8 s with them, 212.4 and 214.7 without; ten seconds more was the line | NL19 |
 | measured: FinFETs against ngspice 47 in the same quiet run, one core, two pairs | 1,000 transistors 4.34 s for 4.98 and 5.06; 4,000 transistors 17.9 s for 27.5 and 26.2 | M16 |
 
@@ -47,6 +48,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | in: a coil is a wire at rest | 97 iterations to 2 on 10,000 transistors behind a bond wire, the run 0.39 | coil-start |
 | in: a transistor's inner nodes solved for inside it, kernels for SkyWater's as drawn | `logic_10k` with the kit's cards 26 s to 0.9 bare, 1.57 as drawn; ngspice 47 takes 31 | DN1 to DN3 |
 | out: the diode's exponential written once, for the bottom and the sidewall | the same values, but another order of the operations: `charge_pump` 84,857 iterations for 84,875, so cards without a knee lost their bytes; written twice they keep them | `models/diode.va` |
+| out: a kernel for a diode with a knee, `isr` or `jsw` | none of the 50 diode cards of the coverage decks has one, 9 of GlobalFoundries' 13 have, SkyWater's none: nothing that runs often | M13 |
 | measured: what a diode with a knee, `isr` or `jsw` costs, which has no kernel | 1.13 of an iteration on `charge_pump` with them in (a disturbed batch) | M13 |
 | out: ngspice's own charges as the step's bound for bipolars, JFETs, MESFETs, VBIC | 1.10 of today's error for 1.6% fewer steps | SC17 |
 | out: one array for three lists in `taken.zig` | 22 lines fewer, the same bytes, up to 7% slower | taken-short |
@@ -65,6 +67,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: HICUM/L2 from a deck, its fifth node tied as BSIM-CMG's | 4 more decks of the corpus; the gain of a stage as VACASK's with the same 3.2.0 source, within 1e-6 (ngspice 47 has 2.4.0) | M16 |
 | measured: 10,000 of SkyWater's transistors as drawn, against ngspice 47 with KLU, alone on the machine | four cores 0.572 s for 21.4 (its OpenMP), 37.5 times; one core 19.7; 1,000 of them 4.0 and 4.9 | `research/kernels/logs/sky130-drawn.txt` |
 | measured: `ibmpg6` at rest against the answer IBM published | 5.4e-6 V at most over 1,670,491 nodes | AS2 |
 | measured: ngspice 47 with KLU on IBM's transient grid, one core | not done after 3,600 s, 2.52 GB | `research/giants/logs/line.txt` |
@@ -118,10 +121,23 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault: `diode.va`, five, all complete and silent | one knee on the sum of bottom and sidewall, 95% off on seven diodes of gf180; no recombination in reverse; a sidewall that broke down with the bottom; a plate of 1 um where no oxide is given; a resistance under a nano-ohm raised to one, a third of the current on SkyWater's `res_generic_nd` | M13, [`diode_cards.py`](../../research/models/diode_cards.py) |
 | fault of ngspice 47: its diode, three that its head has mended | recombination in reverse held at its value at -3 vte, 0.57 of it at -1 V; `m` squared at level 3 with `w` and `l`; IBV without the area at level 1, against the manual; the reader names the cards | M13 |
 | measured: random cards against ngspice, a whole element at once | 4,000 cards over 60 parameters in 20 s found three faults that reading and two kits had not, and missed the one outside its ranges | [`diode_cards.py`](../../research/models/diode_cards.py) |
+| fault: `mos2.va` under VMAX, complete and silent | four Newton steps for a quartic that ngspice solves in closed form: 53 of `dac`'s 54 cards wrong, 112 of 231 of `mem_plus` | M13 |
+| fault: `mos1`, `mos3`, `mos6`, `mos9` and `jfet2`, more of the kind | 50 to 141 of 200 random cards off by over 2e-4, since then none of 4,000 each | M13, [`transistor_cards.py`](../../research/models/transistor_cards.py) |
+| fault: defaults that ngspice sets by polarity | `vdmos`, `hfet1`, `bsim2` and `vbic13_4t`; no deck of ours meets one | M13, `research/models/defaults.py` |
+| fault: BSIM1's gate charge had one of its four regions | 33 of 72 rows of its first card off; the file had been held against itself | M13 |
+| fault: a deck's `reltol` never reached a model | a diode's breakdown voltage is solved to it: 0.9% of the current at 1e-10 | M13 |
+| fault: MESA took a card's electron-volts for joules and Celsius for kelvin | a card with PHIB had no gate current; 115 of 400 random cards off at rest | M13 |
+| fault of ngspice: a reversed HFET1 gets the gate voltage of the wrong end | `hfetload.c` asks `vds>0?vgs:vgd` after `vds=-vds`, at its head too; `hfet2` and `mesa` have it right | M13 |
+| fault of ngspice: a p-type HFET1's threshold changes its sign with every analysis of a run | `hfettemp.c:52` multiplies the model's own number by the type, at its head too | M13 |
+| fault: a leak that does not follow `.options gmin` | `bsim1`, `bsim2`, `vbic13_4t`, `mos6`; `bsim2` and `hfet2` had one from drain to source as well | M13 |
+| fault of ngspice 47: HFET1 and MESA never reset their flag for a reversed channel | every transistor after a reversed one is computed as reversed; mended upstream in 2faaabe, 12 October 2026 | M13 |
+| fault of ngspice: VBIC does not read `.options tnom`, BSIM2 forgets AF | 6.3e-4 A for 6.3e-6 at 60 degrees; half the flicker noise | M13 |
 | fault: `mos2.va` under VMAX, complete and silent | four Newton steps for a quartic that ngspice solves in closed form: 52 of `dac`'s 54 cards wrong; the deck runs for the first time since, 1.9e-4 of the swing from ngspice's careful run | M13 |
 | fault: `mos1`, `mos3`, `mos6`, `mos9` and `jfet2`, more of the kind | 50 to 141 of 200 random cards off by over 2e-4, since then none of 4,000 each, of `mos2` six with a reason | M13, [`transistor_cards.py`](../../research/models/transistor_cards.py) |
 | fault of ngspice: level 2 with VMAX and no NFS conducts under its threshold | up to 0.33 mA from the first nanovolt on, none at rest; `mem_plus` finds no operating point with that law, `voter` stops at 60 steps | M13 |
 | fault of ngspice: level 2 with VMAX and no body effect | its closed form gives a NaN at about every other gate voltage and loses the root at others | M13 |
+| measured: `voter` by itself, for ngspice 47 finishes it in no way we found | usual tolerances 3.1e-3 of the swing from a third of them; its majority of three registers and their flags right at 77 of 77 once all three are loaded, at 199 ns; all tolerances at a tenth together stop at 76 ns, each alone does not | `research/coverage` |
+| fault: the coverage table's judge let a dead ring pass | `ring` stood still where it should swing by 3.1 V; judged by swing and period, three more rows fall: `buck_converter`'s ripple 17% off, two chains whose front arrives after the end in both programs | `research/coverage/run.py judge` |
 | fault of ngspice: a transistor with RD of 0 given beside RSH carries nothing | `mos1set.c` makes the inner node, `mos1temp.c` gives it no conductance | M13 |
 | fault of ngspice: the second JFET at small signal with its channel reversed | `jfet2acld.c:52` hands on the voltages as they are and `jfet2load.c:205` has turned the slopes round: 25,000 A at 1 V with a heat time constant; the same at its head, 5314f238 | M13 |
 | fault: `bsim4va.va` | squares of diffusion and fingers as whole numbers, so that a layout's transistor conducted nothing; four equations; `lintnoi` missing, noise 2 to 3 times too high | M14 |
@@ -137,4 +153,4 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault of ngspice: a bipolar's AC gain is not the slope of its own curve where the base resistance moves | 12% | M13 |
 | fault of ngspice: currents lost to rounding beside 1e10 siemens | two of SkyWater's transistors | NL16 |
 
-What was learned about working, from the same day: [lessons 23 to 33](lessons-machine.md).
+What was learned about working, from the same day: [lessons 23 to 35](lessons-machine.md).

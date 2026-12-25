@@ -7,6 +7,7 @@ fine     ngspice at its most careful, once a deck, for the errors: $COVERAGE/fin
 time     ngspice (Sparse and KLU, serial and OpenMP) and the core on one core and on four, into $COVERAGE/results; inside
          `timed.sh`, resumed where it stopped, no longer than nine minutes a call
 table    the results as research/coverage/TABLE.md and logs/table.tsv
+judge    holds the table's judge against waves made here: one that stands still, one that is slow, one that starts late
 working  runs ngspice once on each and says what its nodes do: a circuit that does not do its work measures nothing
 $COVERAGE is /home/omare/Documents/Projects/Ongoing/spice-work/coverage by default, $NGSPICE the serial build of the oracle."""
 import bisect
@@ -287,6 +288,55 @@ def apart(kind, rows, truth):
     return worst
 
 
+def late(rows, k):
+    """Column `k` over the second half of the run, as (time, value)."""
+    middle = (rows[0][0] + rows[-1][0]) / 2
+    return [(row[0], row[k]) for row in rows if row[0] >= middle]
+
+
+def period(points):
+    """The mean time between crossings upward of the middle of the range, and how many there are; none under three, and none of a node that
+    moves by less than 1 mV. A crossing counts once the wave has been a tenth of its range under the middle, so that noise there is none."""
+    values = [value for _, value in points]
+    middle, tenth = (min(values) + max(values)) / 2, (max(values) - min(values)) / 10
+    ups, below = [], False
+    for (t, a), (u, b) in zip(points, points[1:]):
+        below = below or a < middle - tenth
+        if below and a < middle <= b:
+            ups.append(t + (middle - a) * (u - t) / (b - a))
+            below = False
+    return ((ups[-1] - ups[0]) / (len(ups) - 1), len(ups)) if len(ups) > 2 and tenth > 1e-4 else (None, 0)
+
+
+def moves(rows, truth):
+    """What an rms cannot see of a transient, against the careful run over the second half: by how much of itself a node's swing is off, the
+    worst watched node's (a swing under 1 mV counts as that much); and by how much of itself the period, at the node that crosses most, where
+    the careful run swings through its middle three times or more. A circuit that stands still where it should swing is off by 1 in both."""
+    if not rows or len(truth) < 3 or len(rows) < 3 or rows[-1][0] < 0.999 * truth[-1][0]:
+        return None, None
+    swing = lambda points: max(value for _, value in points) - min(value for _, value in points)
+    places = range(1, min(len(rows[0]), len(truth[0])))
+    fine = {k: late(truth, k) for k in places}
+    off = max(abs(swing(late(rows, k)) - swing(fine[k])) / max(swing(fine[k]), 1e-3) for k in places)
+    (length, _), node = max(((period(fine[k]), k) for k in places), key=lambda pair: pair[0][1])
+    ours_ = period(late(rows, node))[0] if length else None
+    return off, abs(ours_ / length - 1) if ours_ else 1.0 if length else None
+
+
+def judge():
+    """An oscillation of 1 V over a hundred periods: what is wrong with a run must show, and a late start alone must not."""
+    wave = lambda length, late=0.0, high=1.0: [(t / 1e3, high * math.sin(2 * math.pi * (t / 1e3 - late) / length)) for t in range(100001)]
+    near = lambda pair, swing, length: abs(pair[0] - swing) < 1e-3 and (pair[1] is None if length is None else abs(pair[1] - length) < 1e-3)
+    truth = wave(1.0)
+    assert near(moves(wave(1.0, 0.4), truth), 0, 0) and apart("tran", wave(1.0, 0.4), truth)[1] > 0.5
+    assert near(moves(wave(1.02), truth), 0, 0.02) and near(moves(wave(1.0, high=0.8), truth), 0.2, 0)
+    assert near(moves([(t, 0.7) for t, _ in truth], truth), 1, 1)
+    assert near(moves([(t, 1e-9 * v) for t, v in truth], [(t, 1e-9 * v) for t, v in truth]), 0, None)
+    still = verdict({"core": {"1": {"status": "complete"}}}, None, {"seconds": 1}, [0, 0.82], [0, 0.46], 1.0)
+    assert still == "wrong" and verdict({"core": {"1": {"status": "complete"}}}, None, {"seconds": 1}, [0, 0.82], [0, 0.46], 0.0) == ""
+    print("the judge sees what it should")
+
+
 def at(columns, k, times):
     out, j, t = [], 0, columns[0]
     for when in times:
@@ -448,13 +498,16 @@ def paths(r):
     return f"{', '.join(ran) or 'exact'}{'; by ' + ', '.join(sorted(rungs)) if rungs else ''}; {models}"
 
 
-def verdict(r, one, mine, theirs, ours_):
-    """The row in a word. `complete` counts for nothing here: an answer over 0.5% off and over twice as far as ngspice's is wrong."""
+def verdict(r, one, mine, theirs, ours_, swing=None):
+    """The row in a word. `complete` counts for nothing here: an answer over 0.5% off and over twice as far as ngspice's is wrong, and one
+    whose swing is off by more than a tenth, however far ngspice's is: an error that is large on both sides hides a circuit that stands still."""
     first = r["core"]["1"]["status"]
     if first.startswith("no way in"):
         return "refused"
     if not mine:
         return "stops" if one else "both stop"
+    if swing and swing > 0.1:
+        return "wrong"
     if ours_ and ours_[1] > 5e-3 and ours_[1] > 2 * (theirs[1] if theirs else 0):
         return "wrong"
     return "slower" if one and one[1]["seconds"] < mine["seconds"] else ""
@@ -462,9 +515,10 @@ def verdict(r, one, mine, theirs, ours_):
 
 def table():
     """research/coverage/table.tsv from $COVERAGE/results: a row an analysis, seconds and errors to three digits. An error is the
-    root mean square distance from a careful ngspice run over the node's own swing there, the worst watched node's."""
+    root mean square distance from a careful ngspice run over the node's own swing there, the worst watched node's. Of a circuit that swings by
+    itself (`drive=autonomous`) it says when it started, no more: there the period's stands in its place. `swing` is a transient's (`moves`)."""
     show = lambda v, digits=3: "" if v is None else f"{v:.{digits}g}"
-    out = ["circuit\tanalysis\tset\theld out\ttransistors\tunknowns\tngspice 1\tby\tngspice 4\tby\tcore 1\tcore 4\tgain 1\tgain 4\tngspice steps\tcore steps\tngspice error\tcore error\tverdict\tran\tsaid\tstood in\tcore at"]
+    out = ["circuit\tanalysis\tset\theld out\ttransistors\tunknowns\tngspice 1\tby\tngspice 4\tby\tcore 1\tcore 4\tgain 1\tgain 4\tngspice steps\tcore steps\tngspice error\tcore error\tngspice period\tcore period\tngspice swing\tcore swing\tverdict\tran\tsaid\tstood in\tcore at"]
     ends = collections.Counter()
     for c in CIRCUITS:
         for path in sorted(glob.glob(os.path.join(ROOT, "results", c["name"] + ".*.json"))):
@@ -480,11 +534,16 @@ def table():
             gain = lambda theirs, ours: show(theirs[1]["seconds"] / ours["seconds"]) if theirs and ours else ""
             error = lambda e: show(e[1], 2) if e else ""
             theirs, ours_ = apart(word, waves["ngspice"].get("Sparse") or waves["ngspice"].get("KLU"), truth), apart(word, waves["core"]["1"], truth)
-            word_ = verdict(r, one, mine, theirs, ours_)
+            (their_swing, their_period), (swing, length) = (moves(rows, truth) if word == "tran" else (None, None) for rows in (waves["ngspice"].get("Sparse") or waves["ngspice"].get("KLU"), waves["core"]["1"]))
+            if length is not None and "drive=autonomous" in c["is"]:
+                theirs, ours_ = [their_period] * 2 if their_period is not None else None, [length] * 2
+            else:
+                their_period = length = None
+            word_ = verdict(r, one, mine, theirs, ours_, swing)
             ends[word_] += 1
             out.append("\t".join(map(str, (c["name"], word, c["set"], c["held out"], r["transistors"], first.get("unknowns") or "", show(one and one[1]["seconds"]), one[0] if one else "", show(four and four[1]["seconds"]),
                        four[0] if four else "", show(mine and mine["seconds"]), show(wide and wide[1]["seconds"]), gain(one, mine), gain(four, wide and wide[1]), one[1]["steps"][0] or "" if one else "", (first.get("steps") or {}).get("accepted") or "",
-                       error(theirs), error(ours_), word_, paths(first), "; ".join(said), "; ".join(r["stood in"]), r.get("commit", "becf724b")))))
+                       *(('', '') if length is not None else (error(theirs), error(ours_))), show(their_period, 2), show(length, 2), show(their_swing, 2), show(swing, 2), word_, paths(first), "; ".join(said), "; ".join(r["stood in"]), r.get("commit", "becf724b")))))
     out.append(f"# wrong and called complete: {ends['wrong']}; stops where ngspice finishes: {ends['stops']}; refused: {ends['refused']}; slower on one core: {ends['slower']}; both stop: {ends['both stop']}; rows: {sum(ends.values())}")
     print(out[-1])
     with open(os.path.join(HERE, "table.tsv"), "w") as file:
@@ -525,4 +584,4 @@ def write():
 
 
 if __name__ == "__main__":
-    {"tags": tags, "decks": write, "reader": reader, "working": working, "fine": fine, "time": timed, "table": table}[sys.argv[1]]()
+    {"tags": tags, "decks": write, "reader": reader, "working": working, "fine": fine, "time": timed, "table": table, "judge": judge}[sys.argv[1]]()
