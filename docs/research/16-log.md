@@ -305,6 +305,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: `pulse(0 1 0 1n 1n 8n 10n)` was refused as longer than its period | the three times add up to more than 10n by a rounding, 1.7e-24 s; two of nine everyday clocks tried were refused so. The width gives way by 1e-12 of the period now | `source.zig`, `pulse` |
+| in: a pulse longer than its period, a coil of 0 H, an `.ac` without an `ac` value | refused before; the pulse begins anew at the period's end, the coil is a wire with a current, the answers are zero with a warning. As ngspice 47 on each | `source.zig`, `place.zig`, `session.zig` |
 | fault: a minus behind an operator was taken before the power | `v=2*-v(a)**2` gave +0.32 for -0.32; no kit, no deck of the corpus and no bench writes it. Found by 8,400 formulas drawn at random | NL29, `Evaluator.operand` |
 | fault: a value that is no number went on | `{1/0}` counted as greater than all; refused where it is read | NL29, `Evaluator.read` |
 | fault: a size on the edge of two bins had the card that stands first | the bin that begins there now, HSPICE's rule; "the card defined last" was proposed first and is ngspice's only outside the mode SkyWater's kit sets | NL29, `research/frontend/edges.py` |
