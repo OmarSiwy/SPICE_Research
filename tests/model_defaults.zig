@@ -181,8 +181,8 @@ test "a card draws what it draws in ngspice, at rest and at 1 MHz, with things l
             failures += @intFromBool(off > 0);
         }
     }
-    if (compared == 0) return error.SkipZigTest;
     try testing.expectEqual(0, failures);
+    if (compared < fixture.cards.len) return error.SkipZigTest;
 }
 
 test "the leak beside a junction is the circuit's gmin in every model that has one" {

@@ -802,6 +802,47 @@ test "a nodeset picks the state a latch is swept in, as it picks its operating p
     };
 }
 
+test "a node no DC current reaches is held while the rest climbs, where everything from zero does not settle" {
+    // Oracle: by hand, two equal capacitors between 1.8 V and ground hold the wire between them at
+    // 0.9 V; the diode's node is the one of the same deck without them, within SPICE's reltol for
+    // either solve. Two iterations a time step are enough for the wire, and not for a diode's own
+    // charge where its source jumps through a capacitor, however short the step.
+    const diode = "stray wire\nv1 in 0 1.8\nr1 in d 1k\nc3 in d 1p\nd1 d 0 dm\n.model dm d is=1e-14 n=1 cjo=1p\n.options itl4=2\n.op\n";
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const without = try answer(arena.allocator(), diode);
+    const with = try answer(arena.allocator(), diode ++ "c1 in w 1p\nc2 w 0 1p\n");
+    try testing.expectEqual(.complete, with.statuses[0]);
+    try testing.expectApproxEqAbs(0.9, try last(with.results[0], "v(w)"), 1e-6);
+    try testing.expectApproxEqAbs(try last(without.results[0], "v(d)"), try last(with.results[0], "v(d)"), 2 * 0.66e-3);
+}
+
+test "a floating gate whose charge is summed along the path stands where slowly raised sources put it" {
+    // Oracle: ngspice 47's transients of this deck with both sources raised from zero: v(g) 1.144672,
+    // 1.144671, 1.144670 and 1.144669 for a rise of 1 ps, 1 ns, 100 ns and 10 us, v(out) 0.015691.
+    // Sources that jump give 1.1658 there, one leap of the sum, and its operating point 1.1577.
+    const deck =
+        \\gate
+        \\.model n nmos level=1 vto=0.5 kp=100u tox=1e-8 lambda=0.02 nsub=1e16
+        \\.model p pmos level=1 vto=-0.5 kp=40u tox=1e-8 lambda=0.02 nsub=1e16
+        \\vdd vdd 0 1.8
+        \\vin in 0 1.8
+        \\c1 in g 40f
+        \\c2 g 0 20f
+        \\mp out g vdd vdd p w=10u l=1u
+        \\mn out g 0 0 n w=5u l=1u
+        \\cl out 0 1p
+        \\.op
+        \\
+    ;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const answers = try answer(arena.allocator(), deck);
+    try testing.expectEqual(.complete, answers.statuses[0]);
+    try testing.expectApproxEqAbs(1.14467, try last(answers.results[0], "v(g)"), 2e-4);
+    try testing.expectApproxEqAbs(0.015691, try last(answers.results[0], "v(out)"), 1e-4);
+}
+
 test "what cannot run is refused by name and line" {
     // Oracle: by hand, the line and the kind of fault put into each deck.
     tells = false;
@@ -910,6 +951,41 @@ test "a resistance that a temperature takes away takes its node with it, at that
     // The resistance is seen: it takes a good part of the 0.3 V.
     const without = try answer(arena.allocator(), try std.fmt.bufPrint(&buffer, deck, .{ "", ".temp 27" }));
     try testing.expect(!std.mem.eql(f64, without.results[0].data, swept.results[0].data));
+}
+
+test "a VBIC transistor stays as cold as ngspice's with four nodes, whatever its thermal resistance, and the reader says so" {
+    // Oracle: ngspice 47 on the same decks, `print` with ten digits. It ties the fifth node, the transistor's temperature, to ground where it is not
+    // named (`inp2q.c`); with one named the first draws 2.7324 mA at `rth=300`. A fifth node is refused here.
+    if (!@hasField(device.Kind, "vbic13_4t")) return error.SkipZigTest;
+    const body =
+        \\heat
+        \\.model warm npn level=4 is=1e-16 ibei=1e-18 ibci=1e-17 rcx=8 rbx=10 re=1 rs=10 {s}
+        \\va a 0 3
+        \\vb b 0 0.8
+        \\vc c 0 3
+        \\q1 a b 0 0 {s}warm
+        \\q2 c b 0 warm area=2
+        \\.op
+        \\
+    ;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ "rth=300 selft=1", "rth=300", "rth=300 selft=0", "" }) |heat| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = (try answerWith(arena.allocator(), &notes, try arena.allocator().print(body, .{ heat, "" }))).results[0];
+        try testing.expectApproxEqRel(-2.438791222e-03, try last(told, "i(va)"), 1e-6);
+        try testing.expectApproxEqRel(-4.877582435e-03, try last(told, "i(vc)"), 1e-6);
+        try testing.expectEqual(@intFromBool(heat.len != 0), notes.rows.items.len);
+        if (heat.len != 0) try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "names a fifth") != null);
+    }
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
+    defer pool.deinit(testing.allocator);
+    var five = try frontend.readText(testing.allocator, testing.io, &pool, &notes, "deck", try arena.allocator().print(body, .{ "rth=300", "t " }));
+    defer five.deinit();
+    try testing.expectError(error.Refused, buildAll(testing.allocator, &five, &pool, &notes));
 }
 
 test "a HICUM transistor names its three nodes or four, and its temperature is its own" {

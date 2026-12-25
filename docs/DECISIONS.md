@@ -1367,6 +1367,58 @@ the capacitors left it. Their charges are equal within 1e-8 in every case.
 *Open, a choice and not a fault:* ESpice's corpus wants an `.op` of such a circuit refused and a `.tran` of it run
 (`invalid/bench_topology_floating_node`). Here both run with the warning, as in ngspice 47 and Xyce.
 
+**C14. Nodes without a DC path are held while the rest climbs, and freed with the charge they began with.** (The line, written before the code.)
+C13 settles the whole circuit in time from zero volts for the sake of its few adrift nodes. `smult20`, 11,559 transistors, has one, a piece of wire between two
+capacitors that no transistor reads; its settling takes 400 steps and does not arrive, and ngspice 47 finds no point in 170 s. With that node on 1 Tohm
+to ground the ordinary ladder finds it in 2.05 s. No DC current reaches such a node, so any conductance holds it at 0 V and moves nothing else. From here a
+lane that failed on every rung and has such nodes climbs again with 1 S from each to ground; from that point the settling starts, the held nodes
+with the charge they have in the circuit at zero volts, so they end where C13 puts them. Where the second climb fails too, C13 stands as it is.
+Accepted steps are committed to transistors whose charge is summed along the path (M6), which C13 left out. The line: (1) `smult20` and `pc_frame` find a point,
+and ngspice's transient with every input still moves no node of it by 1 mV in 1 us; (2) the three layouts of C13 no slower than now, and `digital_pll_use`
+either finds a point that ngspice holds so, or fails as now; (3) the tests of C13 and K26 pass unchanged, their levels by hand; (4) every deck that has a point
+without C13 keeps its bytes; (5) at most 60 lines in `src/`. `dac` waits for `mos2-vmax`.
+*Result, 25 December 2026: held, one point by another judge than the line's.* `dac` finds its point in 0.66 s, `smult20` in 6.7, `pc_frame` in 9.6 on four cores, the least of three runs beside others' work
+and so upper bounds; ngspice 47 with KLU on one core takes 7.6 and 84 s for the first and the last, a run each, and had none for `smult20` when it was stopped at 170 s of a clock that may have run through a halt. (1) Every node put at our volts, every source held still: ngspice moves none of `smult20`, `dac`, `digital_pll`, `caravel_clocking` and
+`caravel_clocking_use` by more than 0.31 uV in 1 us (the table below). **For `pc_frame` it gives no verdict:** it cannot take its first step there under any option tried.
+**ngspice's own currents do** (`research/vs-ngspice/currents_at.py`): every node held at its volts by a source of its own, each source's current read, no Newton of the circuit in it. At our points none of the 6,486 nodes of
+`pc_frame`, 5,541 of `smult20`, 4,091 of `digital_pll` and 5,138 of either `caravel_clocking` misses its balance by 1 pA, SPICE's own tolerance; the most is 0.53 pA. `dac` misses at one of 1,092, by 3.5 pA at 5 V.
+**ngspice 47's own points do not solve its equations:** on `pc_frame` 4,581 nodes miss by over 1 pA, 415 by over 1 nA, the worst by 6.4 uA; on `dac` 900, the worst by 0.83 uA. Both came from its transient operating point, which stops at a
+time and not at rest. So the 269 nodes of `pc_frame` over 1 V apart are its error; they had been put down to two states of a memory here, for a circuit without one cross-coupled pair. Its `.op` started from either point says
+nothing: it fails on every rung and ends where its transient always ends. (2) and (4) The three layouts have today's bytes; `digital_pll_use` fails as before. (3) Pass. (5) 59 lines.
+*Two changes to the form above, each forced by a measurement.* **The settling from zero comes first, the held climb only where it fails.** The other way round `caravel_clocking_use` stood on a memory
+cell balanced between its states: it solves the DC equations, Newton finds it, and in ngspice's transient it stood for 18 ns and fell. Time from zero ends in a real state. The held climb can still
+end so, as any operating point by Newton can. **The sources are raised by shares, a sixteenth a step at most, where an adrift node ends at a transistor that sums a charge along its path** (M6: levels 1, 2, 3, 6
+and 9). Such a gate's level depends on how the sources come on, in ngspice as here: an inverter of level 1 on it has 1.16579 V where they jump, 1.14467 where they are raised, over 1 ps or
+10 us alike, and 1.15768 by ngspice's `.op`. The slow rise is the resolved path. We stand 0.08 mV from it on levels 1, 2, 3 and 6 with 1 pF behind the inverter, and up to 1.1 mV with 1 fF, where the rate itself is worth 3; before, 12 mV.
+No time is given for the rise, since none matters: the steps' own lengths do. Committing the settling's steps without raising the sources was offered for an hour as a mend and withdrawn: held against sources
+that jump it looked right, and it was 21 mV off for 12.
+*The farthest any node drifts* in ngspice's 1 us from our point, sources still:
+
+| circuit | nodes | drift | node |
+|---|---|---|---|
+| `smult20` | 5,591 | 4.3 nV | `1376` |
+| `dac` | 1,094 | 1.5 nV | `10` |
+| `digital_pll` | 4,127 | 0.31 uV | `n3752` |
+| `caravel_clocking` | 5,152 | 59 nV | `n5100` |
+| `caravel_clocking_use` | 5,152 | 0.12 nV | `n5091` |
+| `pc_frame` | 6,527 | no step taken; its currents balance | |
+| `digital_pll_use` | | no point: with every input still 406 nodes swing by over 0.6 V | |
+
+*The report cannot say "it oscillates".* The settling only knows that 400 steps went by and nothing came to rest, and `smult20`, which has a point, looks the same to it. So it says failed.
+*The oracle of a floating gate with a path charge is the slow rise, never `uic`.* Level 1, 1 pF behind the inverter, v(g):
+
+| | V |
+|---|---|
+| ngspice 47, sources raised over 1 ps, 1 ns, 100 ns, 10 us | 1.144672, 1.144671, 1.144670, 1.144669 |
+| our transient, raised over 1 ps, 1 ns | 1.144664, 1.144650 |
+| our operating point, C13 and C14 | 1.13273, 1.14475 |
+| ngspice 47, sources that jump (`uic`), at 200 ns and at 2 us alike | 1.16579 |
+| ngspice 47, `.op` | 1.15768 |
+
+*The two judges see different things.* Currents that balance show a solution, and a latch between its states has them too; a microsecond in time shows that it stays, and a node that only leaks looks still whatever it holds.
+*Why 1 S holds the nodes.* No DC current reaches them, so any conductance puts them at 0 V exactly. `gmin` would do for a lone node and not for an island with resistors inside: 1,000 S beside
+1e-12 S leaves too few digits, and K26's test refuses the factor.
+
 ## The transient loop and B5 (plan phase 2)
 
 **T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**
@@ -1976,6 +2028,22 @@ so bipolars with an area are judged by its head (5314f238).
 *A charge without a function.* Meyer's capacitances (MOS1, 2, 3, 6 and 9) are no slope of any charge, so the model has none to define: its charge is the sum along the path that ngspice adds up (M6), and its partials are the slopes of that sum from the last accepted point: `(C(v) + C)/2 + C'(v) (v - v0)/2`,
 which is `C` at the accepted point itself, the one an AC analysis stands at. ngspice stamps `C` alone everywhere; the difference is Newton's path, not the solution.
 
+*VBIC's heat* (25 December 2026). A VBIC transistor with `rth` over 0 heated itself whatever nodes it named: 27.6 mA where ngspice 47 has 18.7, at `rth=300`, 3 V and 0.85 V, complete and silent. ngspice ties a fifth node that is not named to ground (`inp2q.c`), and its manual heats
+one by naming it (7.3.5.2). So the reader leaves `rth` out and says why. It takes no fifth node, and refuses one as before: a Q's nodes are read in fours, and what follows them once for all that are alike, so that a named temperature is some twenty lines in the reader and not a few. At `rth` of 0 no node is left inside; it had 1 mK/W, which showed as an output conductance of 7.2e-9 S for 1.1e-10. *Both transistors of Infineon's file* in
+ngspice's examples (BFP780, BFQ790) give `rth` and name four nodes. The file is copyright without a licence and is not copied here; its head says that `rth` alone switches the heat, which holds in simulators that give an unnamed temperature a node of its own.
+*Who else heats itself,* an element with its usual nodes and the card asking for it, 47 beside this reader:
+
+| Model | ngspice 47 | Here |
+|---|---|---|
+| VBIC, 4 nodes, `rth` | cold | cold, and said |
+| VBIC, 5 nodes, `rth` | heats | refused |
+| HICUM/L2, 4 nodes, `flsh=1 rth` | heats: `hicum2setup.c` makes the node it finds at ground | heats |
+| diode, 2 nodes, `thermal` | cold; a third node heats it | `thermal` and the third node refused |
+| VDMOS, 3 nodes, `thermal` | an error, it wants 5 | refused |
+| BSIM3SOI, BSIMSOI, 4 nodes, `shmod=1 rth0` | heats, a node of its own | `shmod` refused by name; BSIMSOI is in no build |
+
+HICUM/L0 and MEXTRAM are no models of ngspice's Q elements.
+
 **M14. `bsim4va.va` refuses what Berkeley's C calls fatal, by the C's own tests, and four of its equations are the C's again.**
 M13's rule on one file, for SkyWater's 130 nm cards. *Refusal.* The file's ranges were tighter than BSIM4 (`binunit` 0 to 1 where it has 1 and 2, `ua`, `k3`, `lpeb` from 0 up) and refused every card of the kit. C has no ranges: `b4check.c` tests 58
 conditions, some on the number after binning, some on what the model works out (`phi`, `u0` and `vsat` at temperature, `lpe0` against Leff, `w0` against Weff, `xgl` against L), some only under a selector, and no range can say those. The port
@@ -2035,6 +2103,27 @@ SkyWater's now agree to 1e-8. Three of GlobalFoundries' stay 4e-4 to 7e-4 away i
 rest nothing, each by the model and by the kernel that takes the card; SkyWater's plain and drawn ones have one. ngspice judges them by its 4.8 code, whatever version the kit's card asks for. GlobalFoundries' cards set `vtl`: the drain's conductance is held to
 1e-3 there, since ngspice's lies up to 8e-4 from the slope of its own current (5e-4 at 3 V with the body half a volt further down, where ours is that slope to eight digits).
 *Of our published comparisons* only decks with SkyWater's cards can have met it. Five were run before and after (713c291a, 6479fbbe): `sky_1k`, `sky_10k`, `drawn_1k` and `drawn_10k` take the same steps and iterations (1,398, 349, 1,397 and 340) and their volts lie within 1.8e-10; `sky_pll_use` takes the same 1,017 steps, 3,625 iterations for 3,626, and lies up to 5 mV aside on an edge of 1e11 V/s, 50 fs, 0.2 mV in the mean square. The drawn ones were timed anew (DN4). The bench's cards have no `alpha0`, so `sram_10k`, `logic_10k`, `layout_100k`, the layouts of `caravel_clocking`, `digital_pll` and RAM128 and the other 80 decks draw what they drew.
+*Eleven causes more* (25 December). `steps` drew 2,000 random cards against ngspice 47: a third of those that were off gave `vbx`, and without it 76 of the 1,908 that have an answer were. Then a script compared every assignment of `b4temp.c` and `b4ld.c` with the file (`research/models/assignments.py`), which also found two that no card at its nominal temperature shows. A bias with the body over the drain, new in `steps`' script, showed two, and `analyses` the last, on the fixture's own card.
+
+| Cause | Counts where | Met by |
+|---|---|---|
+| `vbx` of the card was worked over | neither `k1` nor `k2` given | none |
+| Tunnelling went with the volts behind the depleted gate | `igcmod` or `igbmod` with `ngate` | none |
+| The oxide of a metal gate from the model's threshold, not the device's | `mtrlmod=1` with `delvto` or stress | none |
+| The threshold's slope with silicon's permittivity | `mtrlmod=1` with `epsrsub` | none |
+| `ucs` did not follow the temperature; `ud` only under `tempmod=3` | `mobmod=3`; `ud` with `ud1` | none, so SkyWater's `tnom` of 30 shows neither |
+| An end by `rgeomod` took 0.2 um for a distance of zero, or conducted backwards for one below it | `rsh` with `rgeomod` 2 to 8 and no `nrd` or `nrs` | none |
+| An overlap below zero was set to zero | `cgsl` or `cgdl` over `dlc` times the oxide's capacitance, `cgso` left out | none |
+| `dlcigd` left out was `lint` and not `dlcig` | `igcmod` with `dlcig` | none: PTM's cards give no `dlcig`, the kits' have `igcmod=0` |
+| The drain's junction was set up only where the source's has a current, so it did not conduct forward | `as=0 ps=0` beside a drain with an area, the drain under the body | 554 of the 6,349 transistors of GlobalFoundries' 64x8 memory, 4,362 of 29,933 in its 512x8, nearly all of them the cells' access transistors, and 32 in SkyWater's level shifters; no deck of ours |
+| The slope of the charge layer's thickness was noise: a number e^30 too large times 1 - 1, in VerA's derivative two terms and in `b4ld.c` one | `capmod=2`, volts over the oxide near 34 times `toxp` in 1e-8 m over `acde`: 0.3% of the gate's current at 6 V over 1.5 nm | small signal and Newton's matrix alone, the charge was right; SkyWater's plain transistors as drawn are within 1.2e-3 of ngspice 47 in every capacitance |
+
+No card of either kit, the netlists or the decks meets one of the first nine, and no deck has a transistor of the tenth, so nothing published moves. The tenth's charge was right, against ngspice to every digit at 37 biases, so no cell was faster for it.
+*In use* the drains of the tenth hardly pass their body. The 64x8 memory at 5 V, without the mend, one corner, no wires' capacitances: a supply rising in 100 ns, a word written twice and read back right, another written, the supply falling in 100 ns. Of the 554 the furthest goes 0.27 V forward, a transistor of the decoder, where some 1e-11 A were missing; no storage node of a cell goes a millivolt under ground. With the supply at nothing two stand 0.5 V forward.
+*What random cards still show and is ngspice's:* `ku0` with `sa` and `sb`, and `ku0we` with `wpemod`, since ngspice 47 multiplies by `mulu0` what it had before both: 0.5% on random cards, and on SkyWater's own 1.8 V p card with `sa` and `sb` given 2% of the drain's current and up to 18% of the body's (its head agrees to 3e-16 there too, so a transistor with stress is judged by the head); with `rbodymod=2` a body current of 3e-13 A, one rounding of a volt across the 1,000 S it puts for `rbpb`, in 47 and the head alike.
+*And ours, left:* an end that `rgeomod` gives no length is 1,000 S here and no node in ngspice, 2e-7 of the current; one random card made 3% of it with a `keta` of 2e7.
+*The last one is a kind,* and `research/models/cancelling.py` searches the model files for it: a square root of x x + d with an exponential in x. In this file five more, all bounded: a size's power, or `Vgsteff`, whose exponential stands in a denominator. In BSIM3's charges, being written, the same line of the same `capmod=3`. In the other files none by reading, the quadratic roots of BSIM-SOI's and UTSOI's surface potentials not measured.
+*Not a fault of theirs:* the sign of `vddeot` looked as if it turned with every p transistor of one card; one, two, three and four of them draw the same to twelve digits (a local of that name).
 
 ## The model library (production models precompiled)
 
@@ -6198,3 +6287,13 @@ coefficients of the `.model` it names are lost on the way to its B source; the m
 *An oscillator* is let go from its operating point, the named node pushed a tenth aside, for forty guessed periods of an ordinary transient; its last rise through the middle of its swing is time zero, and the time since the one before is the period Newton begins with. *Why not the core's own warm-up (`settle`):* it steps by the guess and keeps it, so a guess has to be good; here it only says how long to run. A ring of five of SkyWater's inverters is found from guesses
 between a fifth and five times its frequency, by harmonic balance within 7.9e-7 of a transient's period, by shooting of 512 steps within 2.7e-5. *Sidebands* are columns of one row a frequency, `v(out)_h-1`: a reader looks for a gain over frequency, not for every third row.
 *Noise left out is told:* `.pnoise` and `.trannoise` carry white noise alone (NO1), and every card about noise names the kinds its analysis does not have, once. *Held by* closed forms, `.ac` and `.noise` about a circuit that does not bend, a transient of twenty periods, and for the sidebands a tone of 100 uV put into a second harmonic balance: 1.3e-7 apart.
+
+**NL21. A transistor of a kit is right when it is right both ways.** The makers' benches drive the drain above the source alone, and by them 157 devices of SkyWater's and 50 of GlobalFoundries' read as ngspice's while BSIM4's ionised current left the wrong end of a reversed channel (M14, found by the held solver).
+`kits.py` runs every transistor's bench again with drain and source exchanged on its card, against ngspice 47 on the same deck, and takes the lower verdict. *What it shows:* before the mend 43 of SkyWater's 89 transistors and 6 of GlobalFoundries' 12 were off by more than 1e-3 of the curve, up to 78% (`special_nfet_pass_lvt`, at the 3.3 V its bench puts on a 1.8 V device); with it 72 and 12 are right both ways, 4 are off for a reason on record, and 13 are as below.
+*The thirteen:* where ngspice 47 writes a transistor's stress over (`b4temp.c:1763`), our forward number is the kit's record to its last digit and ngspice's is not; reversed there is no record. There the reversed verdict is `kit` when the distance from ngspice is the forward one within 5e-3 of the curve. *Why that is no excuse:* with `sa` and `sb` at 0 in a copy of the kit's files, which turns the stress off in both programs and changes nothing else, all thirteen agree with ngspice both ways, within 8e-13 of the curve.
+What no bench asks, of either kit, is a list in `research/frontend/README.md`; the first of it is charge: no bench of either measures a transistor's capacitance.
+*Past the makers' benches* (`research/frontend/beyond.py`): 16 capacitances of every transistor at 102 points, the junction and the leakage of every diode, the curves of every bipolar through saturation, the plain n and p hot and in `ss`. GlobalFoundries' 48 names have nothing of ours off: 43 are ngspice 47's (the worst capacitance by 1.4e-4 of the largest), and of 5 leakages ngspice gives its rounding. With our side 2 degrees warmer every bench goes red.
+Of SkyWater's 140, 106 are ngspice's as they are and 8 with the card marked 4.8: their cards say version 4.5, whose equations ngspice has apart (NL10), by at most 4.7e-3 of the largest capacitance. 14 stay off for a reason on record (13 the stress fault, proved as above, one a value the kit writes without quotes), of 6 leakages ngspice gives its rounding, 2 bipolars are asked wrongly by the maker's bench, and 4 are BSIM3, which has no charges here.
+*A comparison stays beside zero volts.* Three differences of tonight stood at exactly 0 V and were nobody's fault: (1) BSIM4's capacitances jump where drain and source are level, by which of them is the drain, and a loop of ngspice's lands on either side by its rounding: 13%; (2) so do the dummies of the kit's `rf_` devices, whose drain is on the bulk, where bulk and source are level: 17%;
+(3) version 4.5 makes a missing perimeter a negative one and counts its capacitance where the junction is at 0 V and nowhere else (`b4v5ld.c`, `if (vbs_jct == 0.0)`, against `if (czbssw > 0.0)` beside it): 9% there, 1.1e-3 at 2 mV. So nothing is said of it to a user. In the delay of five inverters the version is worth 0.25% without perimeters and under 0.001% drawn.
+*What a user should know instead:* a transistor without `ad`, `as`, `pd` and `ps` has no junctions to charge, and the same chain is 15% too fast, in ngspice as here. The guide says so.
