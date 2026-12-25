@@ -5385,6 +5385,30 @@ a list that grows holds them up to 1.5 times over, the report's copy once more.
 Not on: keeping the points in single precision or on the disk (all of it is still written at memory's speed; what nobody asked for is better not written).
 `vs-driver` names what its deck watches. The netlist reader knows the names of `.save`, `.print`, `.plot` and `.meas` and does not pass them yet (request 77).
 
+## The iteration of a small circuit
+
+**SI1. What stands around the evaluation of a few transistors is halved.** (The lead, 25 December 2026. The lines below were committed before any code.)
+Every circuit of a few transistors pays it, and 50 rows of the coverage table are under 10 ms with a gain of 1.27 in the middle. *Where it goes,* `main` 9a05da98, one core, 1,600 warm runs in 25 processes, `perf` on user cycles, a run's own set-up counted in; cycles an iteration:
+
+| | `schmitt_sweep.dc`, 2 bipolars | `bandgap.dc`, 2 bipolars and 3 MOS1 |
+|---|---|---|
+| all | 5,805 | 10,481 |
+| evaluation, with gather, limits and carry | 1,154 | 5,116 |
+| assembly: pull and reduce | 1,586 | 1,607 |
+| factor and solve, with the reduction | 1,306 | 1,606 |
+| the balance of an accepted point (C12) | 516; 1,205 a point | 674 |
+| the pool with one worker, and lane groups | 339 | 305 |
+| Newton and the loop | 325 | 352 |
+| structs copied, planes cleared | 274 | 296 |
+| allocation and the rest | some 300 | some 500 |
+
+*What the memory reads:* sampled by address (IBS), a process touches some 380 lines, 24 KB of the 32 KB of L1, on 42 pages; in the process looked at closely 195 of them on the stack and 153 on the heap, with 1,090 and 707 of 1,885 samples. So more goes to contexts and copies of them than to the circuit's planes. 95 misses of L1 an iteration on the first, 353 on the second.
+*Lines, each a reason not to merge it:*
+1. From the stamp to the convergence test, by the probe on a first run, at most 0.55 us an iteration on `schmitt_sweep.dc`, `.down` and `bandgap.dc` (1.1 to 1.25 today); and by cycles all but the evaluation at most half of today's: 2,330 on `schmitt_sweep.dc`, 2,680 on `bandgap.dc`.
+2. Both rows of `schmitt_sweep` over 1.1 against ngspice 47 by the table's harness, the median of six turns (0.83 and 0.77 today).
+3. No row over 10 ms slower than 1.005 of its time, in pairs with `main`'s own copy; the same bytes everywhere, on one worker and four.
+4. `src/` has no more code lines than before. A second path for small circuits is the last resort, and needs a number of its own.
+
 ## The assembly (round 5, plan step 2)
 
 **AS1. The nodes ideal sources tie to ground leave the matrix that is factored; nothing else moves.**
