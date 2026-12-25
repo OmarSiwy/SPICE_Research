@@ -69,7 +69,7 @@ mn out in 0   0   nmos_rvt l=20n nfin=3
 
 A transistor names four nodes. Its temperature is a fifth of its own: with `shmod=1` on the card it heats itself.
 
-**How fast.** ASAP7's cards have code written for speed: a chain of 500 inverters takes 0.40 s where ngspice 47 takes 5.2 (one core, 25 December 2026), at any temperature from -40 to 125 degrees and any length from 20 to 100 nm. A card with other flags, with self-heating, or with a resistance at the gate or the ends is evaluated some ten times slower, about as fast as in ngspice.
+**How fast.** ASAP7's cards have code written for speed: a chain of 500 inverters takes 0.40 s where ngspice 47 takes 5.2 (one core, 25 December 2026), at any temperature from -40 to 125 degrees and any length from 20 to 100 nm. A longer channel, and a card with other flags, with self-heating (`shmod=1`), or with a resistance at the gate or the ends (`rgatemod`, `rdsmod`) is evaluated some ten times slower, about as fast as in ngspice.
 
 ## Bins
 
