@@ -1,0 +1,268 @@
+//! Suite: the card path's parts on the host. A group kernel run thread by
+//! thread, a queue of them, and the window's kernels against the window's own
+//! lanes: the same steps, and every node where the CPU has it.
+//! Cites: `research/campaign/card/core/README.md` (the line).
+//!
+//! Contents: tests only. A group kernel shows `exec` its `name`, `Args`, `Own`, `Shared`, `size`, `phases` and `entry`.
+
+const std = @import("std");
+const testing = std.testing;
+const advise = @import("advise");
+const core = @import("core");
+const exec = @import("exec");
+const plan = @import("plan");
+const probe = @import("probe");
+const registry = @import("registry");
+const run = @import("run");
+const circuits = @import("circuits");
+const cards = @import("bench_cards");
+const device = @import("device");
+const windowed = @import("window");
+const tran = @import("analyses").Module(.tran);
+const group = exec.group;
+
+/// Drain and source areas: with them the bench's BSIM4 gets the kernel that has an image for a card.
+const junctions = [_]device.Parameter{ .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-6 }, .{ .name = "ps", .value = 1.3e-6 } };
+/// Inverters behind a pulse train: edges, limits, steps cut by their bounds.
+const shape: circuits.CmosChain = .{ .stages = 12, .pulse = true, .n = cards.bsim4_nch.parameters ++ junctions, .p = cards.bsim4_pch.parameters ++ junctions };
+const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
+/// What the CPU's window is given of a card's plan.
+const as_a_card: plan.Overrides = .{ .linear = .held_factor, .bypass = .none, .window = 12 };
+const Ran = struct { data: []const f64, steps: registry.analysis.Steps };
+
+/// Sums each run of 16 elements up to its own place, by doubling.
+const RunningSum = struct {
+    pub const name = "running_sum_of_a_test";
+    pub const Args = extern struct { in: exec.device.Global(f32), out: exec.device.Global(f32), most: exec.device.Global(f64), count: u32 };
+    pub const Own = struct { sum: f32 };
+    pub const Shared = struct { sums: [2][group.size]f32 };
+    pub const size = group.size;
+    pub const phases = .{ load, step(1, 0), step(2, 1), step(4, 0), step(8, 1), store };
+    pub const entry = group.entryOf(@This());
+
+    fn load(args: *const Args, at: group.At, own: *Own, shared: group.Pointer(Shared)) void {
+        own.sum = if (at.element() < args.count) args.in[at.element()] else 0;
+        shared.sums[0][at.thread] = own.sum;
+    }
+
+    fn step(comptime back: u32, comptime side: u1) fn (*const Args, group.At, *Own, group.Pointer(Shared)) void {
+        return struct {
+            fn phase(_: *const Args, at: group.At, own: *Own, shared: group.Pointer(Shared)) void {
+                if (at.thread % 16 >= back) own.sum += shared.sums[side][at.thread - back];
+                shared.sums[side ^ 1][at.thread] = own.sum;
+            }
+        }.phase;
+    }
+
+    fn store(args: *const Args, at: group.At, own: *Own, _: group.Pointer(Shared)) void {
+        if (at.element() >= args.count) return;
+        args.out[at.element()] = own.sum;
+        group.raise(&args.most[0], own.sum);
+        group.lower(&args.most[1], own.sum);
+    }
+};
+
+// ---- private ----
+
+/// `params` on `circuit` under `pins`, its waveform in `arena`; from the operating point where `params` says so.
+fn ranWith(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, params: tran.Params, pins: plan.Overrides, workers: u32) !Ran {
+    const report = try reported(arena, circuit, params, pins, workers);
+    try testing.expectEqual(null, report.refusals[0]);
+    try testing.expectEqual(.complete, report.statuses[0]);
+    return .{ .data = report.results[0].data, .steps = report.steps[0] };
+}
+
+/// The report of that run, whatever became of it.
+fn reported(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, params: tran.Params, pins: plan.Overrides, workers: u32) !run.Report {
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, workers);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, workers, 2);
+    defer ledger.deinit(gpa);
+    return run.run(gpa, arena, testing.io, &pool, &ledger, .{
+        .circuit = circuit,
+        .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
+        .parameters = .{ .op = &.{.{}}, .tran = &.{params} },
+        .machine = &machine,
+        .overrides = pins,
+    });
+}
+
+/// The chain from its operating point, or from voltages given: every node at rest at zero but the supply.
+fn paramsOf(given: ?[]const f64) tran.Params {
+    var params: tran.Params = .{ .end = 1.2e-9, .print_step = 20e-12 };
+    if (given) |start| params.start = .{ .initial = start };
+    return params;
+}
+
+test "the host's groups run every phase of every thread before the next" {
+    // Oracle: running sums of 1, 2, 3, ... by Gauss: the k-th of each sixteen from `s` on is
+    // k s + k (k - 1) / 2, exact in f32 here; their largest and smallest by the same formula.
+    var in: [600]f32 = undefined;
+    for (&in, 1..) |*value, k| value.* = @floatFromInt(k);
+    var out: [600]f32 = @splat(-1);
+    var most: [2]f64 = .{ 0, std.math.inf(f64) };
+    group.run(RunningSum, 3, .{ .in = &in, .out = &out, .most = &most, .count = 600 });
+    for (out, 0..) |got, i| {
+        const first: f32 = @floatFromInt(i / 16 * 16 + 1);
+        const k: f32 = @floatFromInt(i % 16 + 1);
+        try testing.expectEqual(k * first + k * (k - 1) / 2, got);
+    }
+    // The last whole sixteen starts at 577: 16 * 577 + 120. The first value is 1.
+    try testing.expectEqual([2]f64{ 9352, 1 }, most);
+}
+
+test "a maximum and a minimum take a value from any thread" {
+    // Oracle: the definitions; a NaN is the most there is, and the least.
+    var most: f64 = 0;
+    var least: f64 = std.math.inf(f64);
+    for ([_]f64{ 1, 3, 2 }) |value| group.raise(&most, value);
+    for ([_]f64{ 5, 3, 4 }) |value| group.lower(&least, value);
+    try testing.expectEqual(@as(f64, 3), most);
+    try testing.expectEqual(@as(f64, 3), least);
+    group.raise(&most, std.math.nan(f64));
+    group.lower(&least, std.math.nan(f64));
+    try testing.expectEqual(std.math.inf(f64), most);
+    try testing.expectEqual(@as(f64, 0), least);
+}
+
+test "a queue on the host copies and runs what it is asked, in order" {
+    // Oracle: by hand. One doubled by each of two launches is four.
+    const Twice = struct {
+        pub const name = "twice_of_a_test";
+        pub const Args = extern struct { x: [*]f64, count: u32 };
+        pub const Own = void;
+        pub const Shared = void;
+        pub const size = group.size;
+        pub const phases = .{step};
+        fn step(args: *const Args, place: group.At, _: *void, _: group.Pointer(void)) void {
+            if (place.element() < args.count) args.x[place.element()] = 2 * args.x[place.element()];
+        }
+    };
+    const Host = exec.Queue(.cpu, &.{Twice});
+    var queue: Host = undefined;
+    try queue.init(testing.allocator, 0);
+    defer queue.deinit();
+    const x = try queue.column(f64, 300);
+    const near = try queue.staging(f64, 300);
+    try testing.expectEqual(@as(f64, 0), x[299]);
+    @memset(near, 1);
+    try queue.upload(f64, x, near);
+    var record: Host.Record = .{};
+    const context: struct { *Host, [*]f64 } = .{ &queue, x };
+    for (0..2) |_| try queue.replay(&record, context, struct {
+        fn body(given: @TypeOf(context)) exec.Error!void {
+            try given[0].launch(Twice, 2, .{ .x = given[1], .count = 300 });
+        }
+    }.body);
+    try queue.download(f64, near, x);
+    try queue.wait();
+    queue.forget(&record);
+    for (near) |value| try testing.expectEqual(@as(f64, 4), value);
+}
+
+test "a card's rounds take the steps of the host's window, and every unknown stands where it has it" {
+    // Oracle: the host's own window of the same width, whose every step passes ngspice's test (`tests/window.zig`):
+    // the same steps, their times but for the rounding of the bounds they come from, its values within a hundredth of reltol. From an operating point, and from
+    // given voltages, whose first step must balance its currents. The bytes are the same on one worker and on three.
+    var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    const start = try memory.alloc(f64, circuit.unknown_count);
+    @memset(start, 0);
+    var moves: u32 = 0;
+    for ([_]?[]const f64{ null, start }) |given| {
+        const want = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 1);
+        windowed.card_on_host = std.math.maxInt(u32);
+        defer windowed.card_on_host = null;
+        const got = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 1);
+        try testing.expect(want.steps.accepted > 50);
+        moves += got.steps.moves;
+        try testing.expectEqual(want.steps.accepted, got.steps.accepted);
+        try testing.expectEqual(want.steps.rejected, got.steps.rejected);
+        try testing.expect(got.steps.rounds < want.steps.rounds * 5 / 4);
+        const row = circuit.unknown_count + 1;
+        for (want.data, got.data, 0..) |a, b, at| {
+            if (at % row == 0) try testing.expectApproxEqRel(a, b, 1e-9) else try testing.expectApproxEqAbs(a, b, 1e-5 * @max(@abs(a), 1));
+        }
+        const wide = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 3);
+        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(got.data), std.mem.sliceAsBytes(wide.data));
+    }
+    // Some step was moved in time while under iteration.
+    try testing.expect(moves > 0);
+}
+
+test "a card has the bytes of its kernels on the host" {
+    // Oracle: the host's run of the same rounds, bitwise. Where no CUDA device opens the pin is refused by its cause.
+    var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    const on_card: plan.Overrides = .{ .linear = .held_factor, .evaluate = .cuda };
+    if (!exec.capability(.cuda).available()) return testing.expectError(error.TestExpectedEqual, ranWith(memory, &circuit, paramsOf(null), on_card, 1));
+    const got = try ranWith(memory, &circuit, paramsOf(null), on_card, 1);
+    windowed.card_on_host = std.math.maxInt(u32);
+    defer windowed.card_on_host = null;
+    const want = try ranWith(memory, &circuit, paramsOf(null), as_a_card, 1);
+    try testing.expectEqual(want.steps, got.steps);
+    try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(want.data), std.mem.sliceAsBytes(got.data));
+}
+
+test "a card that cannot run it, or stops, refuses by its cause and publishes nothing" {
+    // Oracle: the caller's own limits. 100,000 bytes hold the first tables of this chain and not its planes; five rounds are not its end;
+    // no card has 2^50 bytes. The host's rounds stand in for a card's.
+    var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    windowed.card_on_host = 5;
+    defer windowed.card_on_host = null;
+    for ([_]u64{ 100_000, std.math.maxInt(u64) }) |room| {
+        exec.host_room.* = room;
+        defer exec.host_room.* = std.math.maxInt(u64);
+        const report = try reported(arena.allocator(), &circuit, paramsOf(null), as_a_card, 1);
+        const lacked = report.refusals[0].?.card;
+        if (room == 100_000) {
+            try testing.expectEqual(room, lacked.free);
+            try testing.expect(lacked.asked > room);
+        } else try testing.expectEqual(exec.Room{}, lacked);
+        try testing.expectEqual(.failed, report.statuses[0]);
+        try testing.expectEqual(0, report.results[0].npoints);
+    }
+    if (!exec.capability(.cuda).available()) return;
+    var queue: exec.Queue(.cuda, &.{}) = undefined;
+    try queue.init(testing.allocator, 0);
+    defer queue.deinit();
+    _ = try queue.column(u8, 4096);
+    if (queue.column(u8, 1 << 50)) |_| return error.TestUnexpectedResult else |_| {}
+    try testing.expectEqual((1 << 50) + 4096, queue.lacked.asked);
+    try testing.expect(queue.lacked.free > 4096 and queue.lacked.free < 1 << 50);
+}
+
+test "a pinned card is the way a front end is told to run, its window with it" {
+    // Oracle: the pin is the caller's own choice, so what it brings is picked. Where no card opens the refusal names it.
+    const gpa = testing.allocator;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const known: advise.Known = .{ .calibration = &advise.borrowed, .hardware = .{ .cpu = "fixture", .cores = 2 } };
+    const answer = try advise.ask(gpa, arena.allocator(), testing.io, .{
+        .circuit = &circuit,
+        .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
+        .parameters = .{ .op = &.{.{}}, .tran = &.{paramsOf(null)} },
+        .machine = &machine,
+        .overrides = .{ .linear = .held_factor, .evaluate = .cuda },
+    }, known);
+    if (!exec.capability(.cuda).available()) {
+        return testing.expectEqual(run.Refusal{ .pin = .{ .field = .evaluate, .cause = error.PinUnavailable } }, answer.refusal.?);
+    }
+    const pick = answer.pick().?;
+    try testing.expectEqual(exec.Backend.cuda, pick.pins.evaluate.?);
+    try testing.expectEqual(12, pick.queries[0].plan.where.window);
+    // Nobody has timed a card, so no time is told.
+    try testing.expect(pick.unpriced().contains(.evaluate));
+}

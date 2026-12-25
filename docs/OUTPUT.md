@@ -1,6 +1,6 @@
 # The output layer and the result boundary
 
-`src/output/` is ESpice's output layer, copied byte for byte from ESpice `main` at 9578555 (docs/PROVENANCE.md has the proof). The owner declared it done: do not edit it, rename its API or restyle it. If you need something it lacks, write the need in docs/REQUESTS.md.
+`src/output/` is ESpice's output layer, copied from ESpice `main` at 9578555, less the device passes of `.meas`, which the owner had removed on 24 December 2026: nothing called them (docs/DECISIONS.md G9). What is left is ESpice's to the byte but for ten lines of comment (docs/PROVENANCE.md has the proof). The owner declared it done: do not edit it, rename its API or restyle it. If you need something it lacks, write the need in docs/REQUESTS.md.
 
 It reads an analysis only through plain data in `core`. That data is the result boundary: fill it and every writer below works on your analysis.
 

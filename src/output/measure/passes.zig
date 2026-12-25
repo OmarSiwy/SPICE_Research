@@ -2,12 +2,8 @@
 //! (ngspice com_measure2.c): event counting, value at a point, extremum and
 //! average, and the integral. `feed` returns true where the whole-waveform
 //! loop would stop. Wave.zig runs them over a recording, Stream.zig
-//! over a transient as it goes, and the GPU lanes on the device
-//! (`solver/lane_device.zig`, performance TODO 06 6.8), so all three give
-//! the same values, to the bit. std only, extern layouts: the device keeps
-//! the states in lane-major arrays the host reads back. build.zig compiles
-//! this file alone as `measure_scan` for the lane kernel, so it imports
-//! nothing but std and its layouts are a device contract.
+//! over a transient as it goes, so both give the same values, to the bit.
+//! std only.
 //! Cites: ngspice 45 com_measure2.c (com_measure_when, measure_at,
 //! measure_minMaxAvg, measure_rms_integral), maths/misc/equality.c.
 //!
@@ -18,9 +14,7 @@
 //! - `pub fn almostEqualUlps(a: f64, b: f64) bool`
 //! - `pub const Cross` (`init`, `feed`, `finish`), `pub const At` (`feed`),
 //!   `pub const Extremum` (`Op`, `feed`, `stat`), `pub const Integ` (`feed`, `panel`, `result`)
-//! - `pub const Find` (`State`, `push`), `pub const Dev` (`Kind`, `feed`)
-//! - `pub const Program` (`max`, `Op`, `Code`, `eval`, `eql`)
-//! - `pub const DevColumns` (`none`, `read`, `eql`)
+//! - `pub const Find` (`push`)
 
 const std = @import("std");
 
@@ -331,160 +325,14 @@ pub const Integ = extern struct {
     }
 };
 
-/// FIND or DERIV ... WHEN on a card measured as it goes (`measure.Stream`'s
-/// stage `.find`): the pass before it in its card is the WHEN's `Cross`.
-/// Until that ends, this keeps the FIND vector's last three rows; at the
-/// event it becomes the `At` there, fed those rows first.
+/// The rows a FIND or DERIV ... WHEN keeps until its WHEN's event.
 pub const Find = extern struct {
-    at: At,
-    /// (scale, value) of the last rows, oldest first.
-    ring: [3][2]f64,
-    ring_len: u8,
-    state: State = .waiting,
-    /// Rows fed so far, this one included once pushed.
-    rows: u64,
-
-    pub const State = enum(u8) { waiting, armed, none };
-
     /// Appends `row` to the `len` rows of `ring`, dropping the oldest once
-    /// it holds three. `measure.Stream` keeps its host ring the same way.
+    /// it holds three.
     pub fn push(ring: *[3][2]f64, len: *u8, row: [2]f64) void {
         if (len.* == ring.len) std.mem.copyForwards([2]f64, ring[0..2], ring[1..3]);
         len.* = @min(len.* + 1, ring.len);
         ring[len.* - 1] = row;
-    }
-
-    /// `Stream.next`'s stage step for the row (`x`, `y`) after `when` read
-    /// it; true where the pass is over.
-    fn feed(f: *Find, when: *const Dev, x: f64, y: f64) bool {
-        if (f.state == .armed) return f.at.feed(x, y) or x > f.at.at;
-        push(&f.ring, &f.ring_len, .{ x, y });
-        f.rows += 1;
-        if (!when.over) return false;
-        // `Scan.found`'s event: the count's own, or a LAST one.
-        var time: [1]f64 = .{when.time};
-        _ = when.pass.cross.finish(&time);
-        if (std.math.isNan(time[0])) {
-            f.state = .none;
-            return true;
-        }
-        f.state = .armed;
-        f.at.at = time[0];
-        if (f.rows > f.ring_len and time[0] <= f.ring[0][0]) return true;
-        for (f.ring[0..f.ring_len]) |r| if (f.at.feed(r[0], r[1]) or r[0] > f.at.at) return true;
-        return false;
-    }
-};
-
-/// One pass of a lane's `.meas` card on the device: which pass, whether
-/// it has read its last sample (`over`), the event time a `Cross` found,
-/// and the pass's state. `measure.Stream` hands these out and takes them
-/// back (`deviceScans`, `adoptScans`).
-pub const Dev = extern struct {
-    kind: Kind,
-    over: bool = false,
-    time: f64 = nan,
-    pass: extern union { cross: Cross, at: At, extremum: Extremum, integ: Integ, find: Find },
-
-    pub const Kind = enum(u8) { cross, at, extremum, integ, find };
-
-    /// `Stream`'s `Scan.feedValues` for these kinds: reads sample (`x`,
-    /// `y`, `y2`) unless `over`, and sets `over` where the pass stops. A
-    /// `.find` pass reads `prev`, its card's WHEN pass, fed this row first.
-    pub fn feed(d: *Dev, prev: *const Dev, x: f64, y: f64, y2: f64) void {
-        if (d.over) return;
-        var time: [1]f64 = .{d.time};
-        d.over = switch (d.kind) {
-            .cross => d.pass.cross.feed(&time, x, y, y2),
-            // A transient's times rise: past AT=, no later segment holds it.
-            .at => d.pass.at.feed(x, y) or x > d.pass.at.at,
-            .extremum => d.pass.extremum.feed(x, y),
-            .integ => d.pass.integ.feed(x, y),
-            .find => d.pass.find.feed(prev, x, y),
-        };
-        d.time = time[0];
-    }
-};
-
-/// A `par()` waveform on the device: `measure.zig`'s `fold` over its
-/// postfix ops, each vector read as an unknown (or the scale), to the bit.
-/// No `**`: the host's `pow` takes libm's `exp` and `log`, the device's
-/// its own, so a power keeps the host's rows.
-pub const Program = extern struct {
-    len: u8 = 0,
-    ops: [max]Op = undefined,
-
-    /// Longest program the device takes; a longer one keeps the host's rows.
-    pub const max = 16;
-    pub const Op = extern struct { code: Code, unknown: u32 = 0, num: f64 = 0 };
-    pub const Code = enum(u8) { num, nan, unknown, scale, neg, add, sub, mul, div };
-
-    /// The waveform at scale `x`, `at(u)` reading unknown u.
-    pub fn eval(p: *const Program, x: f64, ctx: anytype) f64 {
-        var stack: [32]f64 = undefined;
-        var n: usize = 0;
-        for (p.ops[0..p.len]) |op| switch (op.code) {
-            .num, .nan, .unknown, .scale => {
-                if (n == stack.len) return nan;
-                stack[n] = switch (op.code) {
-                    .num => op.num,
-                    .unknown => ctx.at(op.unknown),
-                    .scale => x,
-                    else => nan, // else: `.nan`, an earlier card's value
-                };
-                n += 1;
-            },
-            .neg => {
-                if (n == 0) return nan;
-                stack[n - 1] = -stack[n - 1];
-            },
-            .add, .sub, .mul, .div => {
-                if (n < 2) return nan;
-                n -= 1;
-                const b = stack[n];
-                const a = &stack[n - 1];
-                a.* = switch (op.code) {
-                    .add => a.* + b,
-                    .sub => a.* - b,
-                    .mul => a.* * b,
-                    else => a.* / b, // else: `.div`
-                };
-            },
-        };
-        return if (n == 1) stack[0] else nan;
-    }
-
-    /// Op-by-op equality, constants compared by their bits.
-    pub fn eql(a: *const Program, b: *const Program) bool {
-        if (a.len != b.len) return false;
-        for (a.ops[0..a.len], b.ops[0..b.len]) |x, y| {
-            if (x.code != y.code or x.unknown != y.unknown or @as(u64, @bitCast(x.num)) != @as(u64, @bitCast(y.num))) return false;
-        }
-        return true;
-    }
-};
-
-/// Where a `Dev` pass reads its samples: the unknown behind `y` and the
-/// level vector's (`none` without one), or a `par()` waveform for either.
-pub const DevColumns = extern struct {
-    y: u32,
-    y2: u32,
-    prog: Program = .{},
-    prog2: Program = .{},
-
-    /// `y2` of a pass with no level vector.
-    pub const none = std.math.maxInt(u32);
-
-    /// The sample (`y`, `y2`) at scale `x`, `ctx.at(u)` reading unknown u.
-    pub fn read(c: *const DevColumns, x: f64, ctx: anytype) [2]f64 {
-        const y = if (c.prog.len != 0) c.prog.eval(x, ctx) else ctx.at(c.y);
-        const y2 = if (c.prog2.len != 0) c.prog2.eval(x, ctx) else if (c.y2 == none) nan else ctx.at(c.y2);
-        return .{ y, y2 };
-    }
-
-    /// Same columns and programs, as `Program.eql` compares them.
-    pub fn eql(a: *const DevColumns, b: *const DevColumns) bool {
-        return a.y == b.y and a.y2 == b.y2 and a.prog.eql(&b.prog) and a.prog2.eql(&b.prog2);
     }
 };
 

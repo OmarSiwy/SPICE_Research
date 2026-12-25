@@ -17,6 +17,17 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: a card's rounds in the core, `evaluate=cuda` | an RTX 3070 over four cores: 0.80 and 0.77 of the time on two layouts, 1.33 to 1.45 on `logic_10k`; an H100 0.40, 0.34, 0.83 to 0.93 | TW12, cg-couple |
+| in: a card's held inverses made again when they wear out | an extracted memory of 162,890 transistors that switches: 757 to 119 rounds and solves 253 to 12 s on its first 3.5 ns; a word written and read back, 1,015 steps, 56.2 s for four cores' 148 in the same quiet run, 136 in another | TW12, card-renew |
+| out: each transistor's own conductance at such a renewal | first taken for the cure, and it was not: 5,178 applications for 5,042 with the card's means, as at the start; from the start on 1.19 and 1.25 times the applications on two layouts | card-renew |
+| measured: what making the inverses counts for in the rule that renews them | 25 (the CPU's), 100, 200, 400 and 1,000 applications: 15, 16, 10, 10 and 10 inverses; 200 taken, 1,000 doubles the applications | [card report](../../research/campaign/card/core/README.md) |
+| in: a held inverse's column numbers past 65,536, the upper half once a piece | 6 bytes an entry at any width; 1.007, 1.010, 1.004 and 0.998 of the time on four circuits under it | card-upper |
+| measured: `layout_100k`, 162,890 transistors, 300 ps, 78 steps | alone on the machine: one core 16.0 s, four 7.9, the RTX 3070 11.3, of which the host making five inverses 4.8, the plan and the symbolic step 1.9, the tables 0.45: a short run does not earn them | [card report](../../research/campaign/card/core/README.md) |
+| measured: an inverse on 1, 4, 8 and 16 cores of the host | 2.17, 0.93, 0.71 and 0.62 s: inverting falls with every core, the factor stops at four | [card report](../../research/campaign/card/core/README.md) |
+| out: a thinner factor for the inverses | cut at 1e-4 and 1e-3 for 1e-5: 0.75 and 0.3 s for 1.05, but 1.11 and 1.46 times the applications on `layout_100k`, 1.07 and 1.62 on `digital_pll_use` | [card report](../../research/campaign/card/core/README.md) |
+| out: fewer lengths of step with an inverse | 16 apart, one for all, one only after 24 uses: 1.9, 2.7 and 1.3 times the applications | [card report](../../research/campaign/card/core/README.md) |
+| out: a held inverse row by row, each row a small solve | by a count: 10,000 rows of over 128 entries hold 6.0 of its 7.3 million | card-sweeps |
+| open: the held factor improved on the card | priced at 0.1 s an inverse on an RTX 3070 and 0.02 on an H100 for the host's 0.9; after the H100 run | card-sweeps |
 | in: 0 V branches of a card cost no unknown, to ground neither | 1,000 transistors of ASAP7 18.6 to 4.3 s on one core (ngspice 47: 5.5 for 4.8 in pairs), 15.3 to 1.15 on four; DIODE_CMC 9 unknowns inside to 3, MEXTRAM 14 to 10 | M16, core-zero-branches |
 | in, its line missed: a replayed run told by the share of its transistors awake | thirty unseen decks: 29 of 60 tellings within 1.5 times where 54 were asked; `kinds` 129 of 150 for 104; large circuits that replay 0.93 of the time on one thread for 0.52; branch `forecast-replay` | FC14, forecast-awake |
 | out: a middle told on a first day | a range alone where no run is logged, 5 to 12 times wide; branch `forecast-replay` | FC14 |
@@ -67,6 +78,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured: ngspice 47 with KLU on `layout_100k` | 1,015 s on one thread beside other work, 858 of them its factor, 1.6 GB; ours 16.0 on one core: 64 times | [card report](../../research/campaign/card/core/README.md) |
+| measured: 10,000 of SkyWater's transistors as drawn, against ngspice 47 with KLU, alone on the machine | four cores 0.572 s for 21.4 (its OpenMP), 37.5 times; one core 19.7; 1,000 of them 4.0 and 4.9 | `research/kernels/logs/sky130-drawn.txt` |
 | in: HICUM/L2 from a deck, its fifth node tied as BSIM-CMG's | 4 more decks of the corpus; the gain of a stage as VACASK's with the same 3.2.0 source, within 1e-6 (ngspice 47 has 2.4.0) | M16 |
 | measured: 10,000 of SkyWater's transistors as drawn, against ngspice 47 with KLU, alone on the machine | again on 25 December at 6479fbbe, with the reversed channel mended: four cores 0.528 s for 21.7 (its OpenMP), 41.1 times; one core 1.15 s for 24.1, 20.9; 1,000 of them 5.6 and 4.0; the same iterations as before | `research/kernels/logs/sky130-drawn.txt` |
 | measured: `ibmpg6` at rest against the answer IBM published | 5.4e-6 V at most over 1,670,491 nodes | AS2 |
@@ -97,6 +110,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: the card's inverses were made at the start and never again | every solve at its cap of 40 applications once an extracted memory switched; four small circuits and 300 ps never showed it, a deck of 13 times the steps did | TW12 |
+| measured: the extracted memory at a clock of 1.25, 3, 8, 10 and 12 ns | nothing read, half a word, 0xffffffff, the upper half, the whole word: a read settles 6 ns behind the clock, the latches take a word while it is low, which needs more than 1 ns | `ram128.py` |
+| measured: a quiet run beside a frozen one | `timed.sh all` stops a job but not its hold on the card's memory: the quiet run found no room, and the host ran it, 168.4 s and 3,287 rounds for some 58 and 525, without a word but a flag. Shown again on purpose with a frozen run beside it; such a run is refused now, with the bytes asked for and the bytes free | [card report](../../research/campaign/card/core/README.md) |
 | fault: `.tf`'s output resistance of a current was a conductance, negative | -2.7e-4 for 3,667 Ohm; the adjoint's entry at a branch is minus the loop's conductance. ngspice 47 prints 1e20 for each | `src/analysis/tf.zig` |
 | fault: two sizes of calibration, and both wrong about a circuit that sleeps | `size=quick` told 2.1 times too long, the ordinary one 0.52 on one thread; one is left, 21 s for 28; `full` ran over ten minutes for rows of a million devices that no price needed; branch `forecast-replay` | FC14 |
 | fault: a calibration on a disturbed machine could lose the price of a factor | the fit gave its pairs nothing, and nothing was read as not measured; `slow.calibration` failed so once in some forty runs; branch `forecast-replay` | FC14, `src/plan/cost.zig` |

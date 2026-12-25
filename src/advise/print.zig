@@ -85,7 +85,7 @@ pub fn print(answer: *const Answer, known: Known, writer: *std.Io.Writer) std.Io
         if (next.unpriced().count() == 0) try writer.print(", {f}\n", .{said(next.seconds.middle)}) else try writer.writeAll(", no price\n");
         if (next.standing != .runs) try writer.print("  {s}\n", .{next.standing.text()});
     }
-    if (answer.card_refused) |why| try writer.print("No graphics card: {s}\n", .{why.text()});
+    if (best.queries[0].plan.reasonOf(.evaluate) == .card_by_pin) try writer.writeAll("On a graphics card with evaluate=cuda\n");
 
     try writer.writeAll("\nRests on\n");
     try printBasis(best, known, writer);
@@ -113,8 +113,6 @@ pub fn printJson(answer: *const Answer, known: Known, writer: *std.Io.Writer) st
     try json.write(answer.bytes);
     try json.objectField("not_covered");
     try json.write(answer.uncovered);
-    try json.objectField("no_card_because");
-    try json.write(if (answer.card_refused) |why| @as(?[]const u8, @tagName(why)) else null);
     // Where this list is not empty the noise of the run is too low.
     try json.objectField("omitted_noise");
     try json.write(answer.omitted_noise);
@@ -137,6 +135,7 @@ pub fn printRefusal(why: @FieldType(Answer, "refusal"), writer: *std.Io.Writer) 
         .charge => |kind| try writer.print("the gate charge of {t} is a sum along a transient's path (Meyer's), which this analysis does not walk", .{kind}),
         .hysteresis => |kind| try writer.print("{t} has hysteresis: it stands where the points before left it, and the points of this sweep do not know one another", .{kind}),
         .structurally_singular => try writer.writeAll("its matrix is singular whatever its values"),
+        .card => |room| if (room.asked == 0) try writer.writeAll("the card did not run it") else try writer.print("it asked the card for {d:.2} GB or more, and {d:.2} GB were free", .{ @as(f64, @floatFromInt(room.asked)) * 1e-9, @as(f64, @floatFromInt(room.free)) * 1e-9 }),
         .out_of_memory => try writer.writeAll("memory ran out while planning it"),
     }
 }
@@ -152,11 +151,12 @@ fn paceOf(option: *const Option) ?forecast.history.Pace {
     return if (option.queries[0].forecast) |one| one.pace else null;
 }
 
-/// `CPU, 2 threads` or `card (cuda)`.
+/// `the CPU, 2 threads` or `the card (cuda)`, and how many steps at once.
 fn printWhere(option: *const Option, writer: *std.Io.Writer) std.Io.Writer.Error!void {
-    if (option.backend != .cpu) return writer.print("the card ({t})", .{option.backend});
     const window = option.queries[0].plan.where.window;
     if (window > 1) try writer.print("{d} steps at once on ", .{window});
+    const backend = option.queries[0].plan.where.evaluate;
+    if (backend != .cpu) return writer.print("the card ({t})", .{backend});
     try writer.print("the CPU, {d} thread{s}", .{ option.threads, if (option.threads == 1) "" else "s" });
 }
 
@@ -211,7 +211,7 @@ fn optionJson(option: *const Option, json: *std.json.Stringify) std.json.Stringi
     try json.objectField("standing");
     try json.write(option.standing);
     try json.objectField("backend");
-    try json.write(option.backend);
+    try json.write(option.queries[0].plan.where.evaluate);
     try json.objectField("threads");
     try json.write(option.threads);
     try json.objectField("advised_threads");

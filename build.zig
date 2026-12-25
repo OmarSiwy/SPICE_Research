@@ -5,7 +5,7 @@
 //! `programs` and the steps that run one optimizes the core.
 //!
 //! Contents:
-//! - `pub fn build(b: *std.Build) void`: `check`, `test`, `test-<root>`, `programs`, `bench`, `calibrate`, `hotpath`, `oracle`, and a step for each program of research/.
+//! - `pub fn build(b: *std.Build) void`: `check`, `test`, `test-<root>`, `programs`, `bench`, `calibrate`, `hotpath`, and a step for each program of research/.
 
 const std = @import("std");
 const gompute_build = @import("gompute");
@@ -94,6 +94,9 @@ const Shared = struct {
     }
 };
 
+/// What a transistor's image is made of.
+const ImageContext = struct { gompute: *std.Build.Dependency, image: *const production_models.Image };
+
 /// Declares every step from `build/modules.zon`.
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
@@ -108,8 +111,17 @@ pub fn build(b: *std.Build) void {
     b.default_step = check;
 
     const gompute = b.dependency("gompute", .{ .target = target, .optimize = optimize });
+    const models = production_models.add(b, target, chosen);
+    // An image a root: an edit of the core compiles no transistor again.
+    const roots = b.graph.arena.alloc(gompute_build.KernelRoot, models.images.len) catch @panic("OOM");
+    for (roots, models.images) |*root, *image| {
+        const context = b.graph.arena.create(ImageContext) catch @panic("OOM");
+        context.* = .{ .gompute = gompute, .image = image };
+        root.* = .{ .name = image.name, .root = image.root, .imports = &imageImports, .imports_ctx = context };
+    }
     const kernels = gompute_build.addKernels(b, gompute, .{
-        .root_source_file = b.path("src/kernel/root.zig"),
+        .kernel_roots = roots,
+        .root_source_file = b.path("src/window/card/kernels.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &deviceImports,
@@ -117,7 +129,7 @@ pub fn build(b: *std.Build) void {
         .cuda = .{ .gpu = .{ .name = cuda_arch }, .sass = false },
         .hip = .{ .gpu = .{ .name = hip_arch } },
     }).kernels;
-    const shared: Shared = .{ .b = b, .gompute = gompute, .kernels = kernels, .models = production_models.add(b, target, chosen) };
+    const shared: Shared = .{ .b = b, .gompute = gompute, .kernels = kernels, .models = models };
 
     const own = shared.instance(target, optimize, probe);
     const flipped = shared.instance(target, optimize, !probe);
@@ -168,9 +180,6 @@ pub fn build(b: *std.Build) void {
     gate.addPassthruArgs();
     b.step("hotpath", "Judge each analysis's allocations, faults, bytes and loop widths (-- report prints every check)").dependOn(&gate.step);
 
-    const oracle = b.addTest(.{ .name = "gpu-oracle", .root_module = consumer(b, &own, b.path("tests/gpu_oracle.zig"), target, optimize) });
-    b.step("oracle", "Install the bitwise oracle of a card, to run where the card is").dependOn(&b.addInstallArtifact(oracle, .{}).step);
-
     if (filters.len == 0) addChecks(shared, tests, &own, target, optimize, b.fmt(".target {s}", .{cuda_arch}));
 }
 
@@ -201,7 +210,23 @@ fn deviceImports(b: *std.Build, target: Target, optimize: std.lang.Optimize, con
     made.put(b.graph.arena, "gompute", gompute.module("gompute_device")) catch @panic("OOM");
     made.put(b.graph.arena, "vera_abi", b.createModule(.{ .root_source_file = b.path("src/vera/abi.zig"), .target = target, .optimize = optimize })) catch @panic("OOM");
     made.put(b.graph.arena, "production", b.createModule(.{ .root_source_file = production_models.noKernels(b, "") })) catch @panic("OOM");
-    return resolve(b, &made, &.{ "core", "exec", "device", "solver" }, .make, target, optimize);
+    return resolve(b, &made, &.{ "core", "exec", "device" }, .make, target, optimize);
+}
+
+/// The imports of a transistor's image: the vocabulary of `exec`, the kernel and its body, and nothing of the core that changes.
+fn imageImports(b: *std.Build, target: Target, optimize: std.lang.Optimize, context: ?*anyopaque) []const Module.Import {
+    const of: *const ImageContext = @ptrCast(@alignCast(context.?));
+    const imports = deviceImports(b, target, optimize, of.gompute);
+    const contract = b.createModule(.{ .root_source_file = of.image.contract, .target = target, .optimize = optimize });
+    const abi = b.createModule(.{ .root_source_file = b.path("src/vera/abi.zig"), .target = target, .optimize = optimize });
+    const window = b.createModule(.{ .root_source_file = b.path("src/vera/window.zig"), .target = target, .optimize = optimize });
+    window.addImport("vera_abi", abi);
+    const kernel = b.createModule(.{ .root_source_file = of.image.kernel, .target = target, .optimize = optimize });
+    kernel.addImport("contract", contract);
+    for (imports) |import| if (std.mem.eql(u8, import.name, "exec")) {
+        return b.graph.arena.dupe(Module.Import, &.{ import, .{ .name = "vera_abi", .module = abi }, .{ .name = "window", .module = window }, .{ .name = "kernel", .module = kernel } }) catch @panic("OOM");
+    };
+    unreachable;
 }
 
 /// A root outside the graph that may import every module of `instance`.
@@ -255,7 +280,7 @@ fn addTests(b: *std.Build, check: *std.Build.Step, tests: *std.Build.Step, filte
 
 /// What `test` holds beside tests: files that must not compile,
 /// assertions that must abort, abstractions that must leave no
-/// instruction behind, and entries the GPU image must hold.
+/// instruction behind, and the entries the GPU image must hold.
 fn addChecks(shared: Shared, tests: *std.Build.Step, own: *const Modules, target: Target, optimize: std.lang.Optimize, ptx_target: []const u8) void {
     const b = shared.b;
     for (graph.compile_fail) |spec| {

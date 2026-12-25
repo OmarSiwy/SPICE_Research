@@ -306,7 +306,7 @@ Y5b	closed, measured: its verdict	closed: the fixed passes diverge, by 1.3 a pas
 Y5c	taken: 13 factors and 5.8 sweeps an iteration on `logic_10k`, measured	taken up by the `card` batch: one factor for a whole window, applied as an inverse of depth 1
 mx-incomplete	taken: 2.3 to 3.2 times less linear time than the full L, measured	open there: 76 to 218 dependent levels a sweep; the `card` batch applies an inverse of depth 1 instead
 mx-squeeze	closed, measured: mx-incomplete leaves the same out and saves the fronts too	closed, counted: the levels of the exact L stay (490 on `logic_10k`), only their entries get fewer
-mx-inverse	not on one or two cores, measured: 1.1 to 5.8x slower than the sweep. On 8 to 32 cores a price only: about 11 against 18 us on `digital_pll` at 16 if it scales	offered to the `card` batch: two products an application, 14,000 to 52,000 entries for circuits of 4,000 to 5,000 unknowns
+mx-inverse	not on one or two cores, measured: 1.1 to 5.8x slower than the sweep. On 8 to 32 cores a price only: about 11 against 18 us on `digital_pll` at 16 if it scales	taken, measured on an RTX 3070: two products an application, 203,000 entries on `digital_pll_use`
 mx-one-meeting	closed, counted: one product more a solve and one breakdown of 41, for a meeting of 0.1 us on two EPYC cores	not judged: a card has no meetings but launches, and a solve there is written as one kernel; its sums cross the work group either way
 mx-window	closed, counted and priced: 45 ms on `digital_pll` against a line of 40, with 29% more rounds	closed, counted: 1,486 rounds and applications on `digital_pll` against 1,000 for cg-couple by blocks at width 32
 cm-lanes-steps	closed, counted: 3.4 times the vectors in the relaxation; 2% to save in the core's window	closed: the resident loop evaluates every step of the window in one launch already
@@ -478,6 +478,16 @@ coil-start	built: nodes joined over coils in a search that runs once	the start i
 held-blind	built: one comparison an unknown and factor	the same test; a card in f64 does not need it
 held-shape	open: nodes with two branches taken out as currents are	the same, on the host, once a topology
 taken-short	closed: up to 7% slower	not tried
+card-ahead	cannot exist: a processor does not wait for a launch	closed on an RTX 3070, measured: 803 ms for 795; asked again in the paid run
+card-group	cannot exist: there are no groups of threads	taken at 128 threads, closed below, measured on an RTX 3070: 0.89 ms a round, 0.88 at 64 and 32
+card-step	taken: it is what our processors do	closed, measured on an RTX 3070: 285 ms for 153, and 7 times the waits
+card-patch	not needed: a processor repairs by more directions	closed, measured on an RTX 3070: 375 ms for 335, and a walk through the matrix each round that this time leaves out
+card-poly	not asked: a processor has no wait to save	closed for now, argued: at most 30% of the solve, and it needs a guard of its own
+card-replay	taken on the CPU: ce-budget	closed, argued: nothing to win where double precision runs at full rate; open for a gaming card, where evaluation is nearly half
+card-hosteval	the same split seen from the host: closed with the card's	closed, argued: the copy alone costs seven evaluations
+card-living	cannot exist: a processor has no launches	closed, measured on an RTX 3070: a meeting is dearer than a recorded launch
+card-cpp	cannot exist: the host's kernels are Zig	closed, measured on an RTX 3070: 1% and several GB of compiler in the build
+card-shuffle	cannot exist: a processor's chain is a loop	closed, measured on an RTX 3070: 1% faster, and wrong on AMD, whose waves are not 32 wide
 held-stall	built: fewer lines than before	the same rule; on a card a factor of a solve's own matrix is dear and its sweeps serial, so there the exact factor may come first (not priced)
 replay-inner	built: the judged rule on a closed transistor, a record of 384 bytes and one of 320	the same rule; the record suits a host's cache lines, a card wants its columns
 inner-closed	built: dense elimination of up to five rows a transistor, four side by side	a good fit: no transistor waits for another, and the matrix loses three rows of four
@@ -500,14 +510,18 @@ nl-compose	built: 1 unknown pair and one linear device a source	the same rows on
 rv-gap	not built, the lead's decision: ngspice's steps (SC12), `trtol` for more care; VACASK 0.22 of the error for 1.17 times the steps, `trtol` 3.5 0.37 for 1.2 times the iterations (sram_10k)	the same steps on a card, so the same answer
 rob-one-book	closed, measured: the model's sum equals the history to the bit once it takes no step-old $prev (DECISIONS M6)	the same: the sum lies in the model, nothing in the history to shift
 rob-all-models	taken	taken: the oracle runs the card's kernels against the host's
+CORE-CUT	taken: the same bytes on 13 circuits at 1 and 4 workers and the same clock (1.005, inside the spread); an estimate opens no driver, 282 to 5 ms	taken: nothing ran there; the window of steps (TW12) uses none of it, and a sweep would bring back about 580 of the lines (ES-JG)
 rob-card-defaults	taken	taken: the card's kernels are made from the same files
 core-K26	taken: no time where no pivot is refused, a second factor and a solve where one is	priced: the test is one more solve of the same schedule, and only lanes that `pivtol` refused take it; not built there
 NG-Coverage	taken	the same circuits judge a card; none has run on one
 event-first-step	closed, measured: its verdict	does not apply: which step is taken is the host's
 event-landing	closed, measured: its verdict	does not apply: which step is taken is the host's
 NG-StepRows	closed, measured: a tenth more error for 1.6% fewer steps	closed, argued: the same steps on a card
-core-expression	open: folding and the tape are sized, neither is built	open: a tape is one order for a whole batch; no production model has an entry there
 core-expression	built: folding, and the tape by `bsource.va`	open: a tape is one order for a whole batch; no production model has an entry there
+held-met	closed: 0.998 of the time over eight held circuits, for 11 lines; one inverse of `tran_post_2k` 67 to 7 ms	closed: 1.010, 1.003 and 0.999 on the card path, which makes four such factors a run
+card-upper	not asked: the CPU's vectors take two bytes an index under 65,536 unknowns and four over (short-index)	taken: a matrix of up to a million rows at 6 bytes an entry; whole products to the bit, the host's 62 steps on 152,974 unknowns; not timed on a card yet
+card-renew	taken long ago: the held solver makes a factor of its own matrix when its directions grow (HF1 to HF6)	taken: 253 to 12 s of solves over 3.5 ns of a switching memory; a write and a read whole in at most 0.44 of four cores' time
+card-sweeps	not asked: the CPU factors by the tree, in 0.5 s	open, priced: 0.1 s an inverse on this card, 0.02 on an H100, for the host's 1.05
 lin-constant-models	built: the step-size plane, and one factor a length of step	applies: a constant matrix is one factor on the card and solves after it
 dev-timer-state	built: 408 values an instance less	applies: the same planes would lie in the card's memory
 lin-tied-sources	built: the sources of a linear circuit leave before the factor, exactly	the same mathematics before the launch; the card's factor then needs no pivoting on such a grid
