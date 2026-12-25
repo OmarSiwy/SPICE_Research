@@ -210,6 +210,8 @@ test "leastSteps passes a corner nearer than the grid tells apart, as the clock 
     // first step is twice the shortest, 4e-11, repeated once, then doubled: the 37th ends at 2.75 s. Two steps of 2 s and
     // the two halves of the rest make 41. Asked for as no corner, or walked to, the loop would not end.
     try testing.expectEqual(@as(u64, 41), leastSteps(.{ .end = 10, .print_step = 1, .step_max = 2, .corners = &.{ 1e-10, 10 } }));
+    // At 2.2e-10 the first step is no longer than it was and ends 1.8e-10 before the corner, which is then reached too.
+    try testing.expectEqual(@as(u64, 41), leastSteps(.{ .end = 10, .print_step = 1, .step_max = 2, .corners = &.{ 2.2e-10, 10 } }));
 }
 
 test "leastSteps is the count ngspice itself takes where nothing cuts a step" {
