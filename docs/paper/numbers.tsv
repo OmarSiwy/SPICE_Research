@@ -1,24 +1,24 @@
 circuit	what	rival	cores, ours	cores, rival	ours, s	rival, s	gain	engine	waveforms	looked at by	alone	page	switching	remark	lacks
-1,000 ASAP7 transistors, chains of 125	tran	ngspice 47 KLU	1	1	0.411	5.6	13.6	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		every stage switches; driver built from its tree at 03:06; script outside research/	
-1,000 ASAP7 transistors, chains of 125	tran	ngspice 47 KLU	1	1	0.423	5.24	12.4	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		every stage switches; driver built from its tree at 03:06; script outside research/	
-1,000 ASAP7 transistors, chains of 125	tran	ngspice 47 KLU OpenMP	4	4	0.125	1.93	15.4	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		every stage switches; driver built from its tree at 03:06; script outside research/	
-1,000 ASAP7 transistors, chains of 125	tran	ngspice 47 KLU OpenMP	4	4	0.127	1.9	15	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		every stage switches; driver built from its tree at 03:06; script outside research/	
-4,000 ASAP7 transistors, chains of 125	tran	ngspice 47 KLU	1	1	1.66	31.9	19.2	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		every stage switches; driver built from its tree at 03:06; script outside research/	
-4,000 ASAP7 transistors, chains of 125	tran	ngspice 47 KLU	1	1	1.68	28.6	17	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		every stage switches; driver built from its tree at 03:06; script outside research/	
-4,000 ASAP7 transistors, chains of 125	tran	ngspice 47 KLU OpenMP	4	4	0.47	16.1	34.3	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		every stage switches; driver built from its tree at 03:06; script outside research/	
-4,000 ASAP7 transistors, chains of 125	tran	ngspice 47 KLU OpenMP	4	4	0.474	14.1	29.7	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		every stage switches; driver built from its tree at 03:06; script outside research/	
-1,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU	1	1	0.394	5.06	12.8	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		70 to 94% at rest; driver built from its tree at 03:06; script outside research/	
-1,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU	1	1	0.398	5.08	12.8	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		70 to 94% at rest; driver built from its tree at 03:06; script outside research/	
-1,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU OpenMP	4	4	0.118	1.85	15.7	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		70 to 94% at rest; driver built from its tree at 03:06; script outside research/	
-1,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU OpenMP	4	4	0.121	1.89	15.6	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		70 to 94% at rest; driver built from its tree at 03:06; script outside research/	
-4,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU	1	1	1.73	28.2	16.3	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		70 to 94% at rest; driver built from its tree at 03:06; script outside research/	
-4,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU	1	1	1.75	31.4	17.9	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		70 to 94% at rest; driver built from its tree at 03:06; script outside research/	
-4,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU OpenMP	4	4	0.461	14.3	31	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		70 to 94% at rest; driver built from its tree at 03:06; script outside research/	
-4,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU OpenMP	4	4	0.473	14.7	31.1	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		70 to 94% at rest; driver built from its tree at 03:06; script outside research/	
-1,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU	1	1	0.403	5.25	13	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		70 to 94% at rest; the first published; driver built from its tree at 03:06; script outside research/	
-1,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU	1	1	0.404	5.17	12.8	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		70 to 94% at rest; the first published; driver built from its tree at 03:06; script outside research/	
-4,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU	1	1	1.79	28.7	16	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		70 to 94% at rest; the first published; driver built from its tree at 03:06; script outside research/	
-4,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU	1	1	1.79	28.2	15.8	13d8dee5	yes	waves.py	ALONE	research/finfet/README.md		70 to 94% at rest; the first published; driver built from its tree at 03:06; script outside research/	
+1,000 ASAP7 transistors, chains of 125	tran	ngspice 47 KLU	1	1	0.411	5.6	13.6	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		every stage switches; decks by finfet/chain.py; driver built from its tree at 03:06	
+1,000 ASAP7 transistors, chains of 125	tran	ngspice 47 KLU	1	1	0.423	5.24	12.4	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		every stage switches; decks by finfet/chain.py; driver built from its tree at 03:06	
+1,000 ASAP7 transistors, chains of 125	tran	ngspice 47 KLU OpenMP	4	4	0.125	1.93	15.4	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		every stage switches; decks by finfet/chain.py; driver built from its tree at 03:06	
+1,000 ASAP7 transistors, chains of 125	tran	ngspice 47 KLU OpenMP	4	4	0.127	1.9	15	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		every stage switches; decks by finfet/chain.py; driver built from its tree at 03:06	
+4,000 ASAP7 transistors, chains of 125	tran	ngspice 47 KLU	1	1	1.66	31.9	19.2	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		every stage switches; decks by finfet/chain.py; driver built from its tree at 03:06	
+4,000 ASAP7 transistors, chains of 125	tran	ngspice 47 KLU	1	1	1.68	28.6	17	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		every stage switches; decks by finfet/chain.py; driver built from its tree at 03:06	
+4,000 ASAP7 transistors, chains of 125	tran	ngspice 47 KLU OpenMP	4	4	0.47	16.1	34.3	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		every stage switches; decks by finfet/chain.py; driver built from its tree at 03:06	
+4,000 ASAP7 transistors, chains of 125	tran	ngspice 47 KLU OpenMP	4	4	0.474	14.1	29.7	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		every stage switches; decks by finfet/chain.py; driver built from its tree at 03:06	
+1,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU	1	1	0.394	5.06	12.8	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		70 to 94% at rest; decks by finfet/chain.py; driver built from its tree at 03:06	
+1,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU	1	1	0.398	5.08	12.8	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		70 to 94% at rest; decks by finfet/chain.py; driver built from its tree at 03:06	
+1,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU OpenMP	4	4	0.118	1.85	15.7	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		70 to 94% at rest; decks by finfet/chain.py; driver built from its tree at 03:06	
+1,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU OpenMP	4	4	0.121	1.89	15.6	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		70 to 94% at rest; decks by finfet/chain.py; driver built from its tree at 03:06	
+4,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU	1	1	1.73	28.2	16.3	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		70 to 94% at rest; decks by finfet/chain.py; driver built from its tree at 03:06	
+4,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU	1	1	1.75	31.4	17.9	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		70 to 94% at rest; decks by finfet/chain.py; driver built from its tree at 03:06	
+4,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU OpenMP	4	4	0.461	14.3	31	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		70 to 94% at rest; decks by finfet/chain.py; driver built from its tree at 03:06	
+4,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU OpenMP	4	4	0.473	14.7	31.1	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		70 to 94% at rest; decks by finfet/chain.py; driver built from its tree at 03:06	
+1,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU	1	1	0.403	5.25	13	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		70 to 94% at rest; the first published; decks by finfet/chain.py; driver built from its tree at 03:06	
+1,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU	1	1	0.404	5.17	12.8	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		70 to 94% at rest; the first published; decks by finfet/chain.py; driver built from its tree at 03:06	
+4,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU	1	1	1.79	28.7	16	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		70 to 94% at rest; the first published; decks by finfet/chain.py; driver built from its tree at 03:06	
+4,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU	1	1	1.79	28.2	15.8	13d8dee5	yes	vs-ngspice/two_decks.py	ALONE	research/finfet/README.md		70 to 94% at rest; the first published; decks by finfet/chain.py; driver built from its tree at 03:06	
 1,000 BSIM-CMG transistors, ngspice's card	tran	ngspice 47 KLU	1	1	8.6	6.5	0.756	dddc0292	no		ALONE	research/finfet/README.md		without a kernel; looked at in a chain of 40 transistors only	waveforms
 1,000 ASAP7 transistors, one chain	tran	ngspice 47 KLU	1	1	17.8	5	0.281	dddc0292	no		ALONE	research/finfet/README.md		without a kernel; looked at in a chain of 40 transistors only	waveforms
 1,000 BSIM-BULK transistors	tran	ngspice 47 KLU	1	1	3.5	4.2	1.2	dddc0292	no		ALONE	research/finfet/README.md		without a kernel; looked at in a chain of 40 transistors only	waveforms
@@ -270,24 +270,24 @@ soi_ring.op	run	ESpice dev/integration	4	4	0.0097	0.0088	0.907	94aa91f7	no		lock
 soi_ring.tran	run	ESpice dev/integration	4	4	0.2377	0.1942	0.817	94aa91f7	yes	espice/cover.py: rms from ngspice's careful run	lock window, no word	research/espice/logs/coverage-94aa91f7.4.tsv		the page gives their median	ALONE
 strongarm_offset.tran	run	ESpice main	4	4	0.0049	0.00792	1.62	94aa91f7	yes	espice/cover.py: rms from ngspice's careful run	lock window, no word	research/espice/logs/coverage-94aa91f7.4.tsv		the page gives their median	ALONE
 logic_1k	tran, whole	ngspice 47 KLU	1	1	0.1653	1.249	7.55	2377adb9	no		ALONE	research/kernels/logs/sky130-against-ngspice.txt	0.33	iterations within 2 of ngspice's; volts compared at 183905d0 only	waveforms
-sky_1k	tran, whole	ngspice 47 KLU	1	1	0.4291	2.005	4.67	2377adb9	yes	kernels/logs/sky130-lines.txt	ALONE	research/kernels/logs/sky130-against-ngspice.txt			
+sky_1k	tran, whole	ngspice 47 KLU	1	1	0.4291	2.005	4.67	2377adb9	yes	kernels/logs/sky130-lines.txt	ALONE	research/kernels/logs/sky130-against-ngspice.txt	0.66		
 logic_10k	tran, whole	ngspice 47 KLU	1	1	0.3299	13.63	41.3	2377adb9	no		ALONE	research/kernels/logs/sky130-against-ngspice.txt	0.07	iterations within 2 of ngspice's; volts compared at 183905d0 only	waveforms
-sky_10k	tran, whole	ngspice 47 KLU	1	1	0.938	16.45	17.5	2377adb9	yes	kernels/logs/sky130-lines.txt	ALONE	research/kernels/logs/sky130-against-ngspice.txt			
+sky_10k	tran, whole	ngspice 47 KLU	1	1	0.938	16.45	17.5	2377adb9	yes	kernels/logs/sky130-lines.txt	ALONE	research/kernels/logs/sky130-against-ngspice.txt	0.21		
 logic_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.0942	0.556	5.9	2377adb9	no		ALONE	research/kernels/logs/sky130-against-ngspice.txt	0.33	iterations within 2 of ngspice's; volts compared at 183905d0 only	waveforms
-sky_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.2059	1.086	5.28	2377adb9	yes	kernels/logs/sky130-lines.txt	ALONE	research/kernels/logs/sky130-against-ngspice.txt			
+sky_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.2059	1.086	5.28	2377adb9	yes	kernels/logs/sky130-lines.txt	ALONE	research/kernels/logs/sky130-against-ngspice.txt	0.66		
 logic_10k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.1704	11.6	68.1	2377adb9	no		ALONE	research/kernels/logs/sky130-against-ngspice.txt	0.07	iterations within 2 of ngspice's; volts compared at 183905d0 only	waveforms
-sky_10k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.4447	14.73	33.1	2377adb9	yes	kernels/logs/sky130-lines.txt	ALONE	research/kernels/logs/sky130-against-ngspice.txt			
-drawn_1k	tran, whole	ngspice 47 KLU	1	1	0.6015	2.388	3.97	577c59ea	no		ALONE	research/kernels/logs/sky130-drawn.txt		iterations within 2 of ngspice's; volts compared on a chain alone (DN4); replaced by 6479fbbe's	waveforms
+sky_10k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.4447	14.73	33.1	2377adb9	yes	kernels/logs/sky130-lines.txt	ALONE	research/kernels/logs/sky130-against-ngspice.txt	0.21		
+drawn_1k	tran, whole	ngspice 47 KLU	1	1	0.6015	2.388	3.97	577c59ea	no		ALONE	research/kernels/logs/sky130-drawn.txt	0.66	iterations within 2 of ngspice's; volts compared on a chain alone (DN4); replaced by 6479fbbe's	waveforms
 drawn_10k	tran, whole	ngspice 47 KLU	1	1	1.568	30.96	19.8	577c59ea	no		ALONE	research/kernels/logs/sky130-drawn.txt	0.21	iterations within 2 of ngspice's; volts compared on a chain alone (DN4); replaced by 6479fbbe's	waveforms
-drawn_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.2785	1.362	4.89	577c59ea	no		ALONE	research/kernels/logs/sky130-drawn.txt		iterations within 2 of ngspice's; volts compared on a chain alone (DN4); replaced by 6479fbbe's	waveforms
-drawn_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.2781	1.357	4.88	577c59ea	no		ALONE	research/kernels/logs/sky130-drawn.txt		iterations within 2 of ngspice's; volts compared on a chain alone (DN4); replaced by 6479fbbe's	waveforms
+drawn_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.2785	1.362	4.89	577c59ea	no		ALONE	research/kernels/logs/sky130-drawn.txt	0.66	iterations within 2 of ngspice's; volts compared on a chain alone (DN4); replaced by 6479fbbe's	waveforms
+drawn_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.2781	1.357	4.88	577c59ea	no		ALONE	research/kernels/logs/sky130-drawn.txt	0.66	iterations within 2 of ngspice's; volts compared on a chain alone (DN4); replaced by 6479fbbe's	waveforms
 drawn_10k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.5719	21.43	37.5	577c59ea	no		ALONE	research/kernels/logs/sky130-drawn.txt	0.21	iterations within 2 of ngspice's; volts compared on a chain alone (DN4); replaced by 6479fbbe's	waveforms
 drawn_10k	tran, whole	ngspice 47 KLU	1	1	1.151	24.11	20.9	6479fbbe	no		ALONE	research/kernels/logs/sky130-drawn.txt	0.21	iterations within 2 of ngspice's; volts compared on a chain alone (DN4)	waveforms
-drawn_1k	tran, whole	ngspice 47 KLU	1	1	0.5366	2.159	4.02	6479fbbe	no		ALONE	research/kernels/logs/sky130-drawn.txt		iterations within 2 of ngspice's; volts compared on a chain alone (DN4)	waveforms
-drawn_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.2534	1.423	5.62	6479fbbe	no		ALONE	research/kernels/logs/sky130-drawn.txt		iterations within 2 of ngspice's; volts compared on a chain alone (DN4)	waveforms
+drawn_1k	tran, whole	ngspice 47 KLU	1	1	0.5366	2.159	4.02	6479fbbe	no		ALONE	research/kernels/logs/sky130-drawn.txt	0.66	iterations within 2 of ngspice's; volts compared on a chain alone (DN4)	waveforms
+drawn_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.2534	1.423	5.62	6479fbbe	no		ALONE	research/kernels/logs/sky130-drawn.txt	0.66	iterations within 2 of ngspice's; volts compared on a chain alone (DN4)	waveforms
 drawn_10k	tran, whole	ngspice 47 KLU	1	1	1.164	24.03	20.6	6479fbbe	no		ALONE	research/kernels/logs/sky130-drawn.txt	0.21	iterations within 2 of ngspice's; volts compared on a chain alone (DN4)	waveforms
-drawn_1k	tran, whole	ngspice 47 KLU	1	1	0.5345	2.149	4.02	6479fbbe	no		ALONE	research/kernels/logs/sky130-drawn.txt		iterations within 2 of ngspice's; volts compared on a chain alone (DN4)	waveforms
-drawn_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.2557	1.371	5.36	6479fbbe	no		ALONE	research/kernels/logs/sky130-drawn.txt		iterations within 2 of ngspice's; volts compared on a chain alone (DN4)	waveforms
+drawn_1k	tran, whole	ngspice 47 KLU	1	1	0.5345	2.149	4.02	6479fbbe	no		ALONE	research/kernels/logs/sky130-drawn.txt	0.66	iterations within 2 of ngspice's; volts compared on a chain alone (DN4)	waveforms
+drawn_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.2557	1.371	5.36	6479fbbe	no		ALONE	research/kernels/logs/sky130-drawn.txt	0.66	iterations within 2 of ngspice's; volts compared on a chain alone (DN4)	waveforms
 drawn_10k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.5282	21.7	41.1	6479fbbe	no		ALONE	research/kernels/logs/sky130-drawn.txt	0.21	iterations within 2 of ngspice's; volts compared on a chain alone (DN4)	waveforms
 mesh_600	tran, default	ngspice 45.2 KLU	1	1	0.07711	0.6015	7.8	4e65e1b6	yes	fastest.py	shared runner	research/vs-ngspice/FASTEST.md	0.39	Xeon 6975P-C	ALONE
 mesh_600	tran, whole, default	ngspice 45.2 KLU	1	1			10	4e65e1b6	yes	fastest.py	shared runner	research/vs-ngspice/FASTEST.md	0.39	Xeon 6975P-C	ALONE
@@ -1011,3 +1011,129 @@ BSIM4 inverters, 1,000, one chain	tran, whole	ngspice 47 KLU	1	1	0.172	1.961	11.
 200 coils, 3,429 couplings	tran, process	ngspice 47	1	1	0.45	0.33	0.733		no		not alone	research/frontend/coils-and-lines.md		three coils and pairs compared, 1e-11 V; these groups not	waveforms, ALONE, engine
 200 coils, 3,429 couplings	tran, process	ngspice 47	1	1	0.26	0.31	1.19		no		not alone	docs/DECISIONS.md NL24			waveforms, ALONE, engine
 100 coils, 1,629 couplings	tran, process	ngspice 47	1	1	0.34	0.15	0.441		no		not alone	docs/research/16-log.md			waveforms, ALONE, engine
+op_chain_100	op	ngspice 47 KLU	1	1	0.0005234	0.002767	5.29	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+op_chain_100	op	ngspice 47 KLU	2	1	0.0005088	0.002767	5.44	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+op_chain_1k	op	ngspice 47 KLU	1	1	0.001669	0.07446	44.6	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+op_chain_1k	op	ngspice 47 KLU	2	1	0.001274	0.07446	58.4	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+op_chain_10k	op	ngspice 47 KLU	1	1	0.01247	4.19	336	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+op_chain_10k	op	ngspice 47 KLU	2	1	0.01003	4.19	418	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+tran_chain_100	tran, whole	ngspice 47 KLU	1	1	0.01191	0.05846	4.91	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.36		
+tran_chain_100	tran, whole	ngspice 47 KLU	2	1	0.008207	0.05846	7.12	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.36		
+tran_chain_1k	tran, whole	ngspice 47 KLU	1	1	0.02544	0.6217	24.4	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.04		
+tran_chain_1k	tran, whole	ngspice 47 KLU	2	1	0.02053	0.6217	30.3	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.04		
+tran_chain_10k	tran, whole	ngspice 47 KLU	1	1	0.2248	13.39	59.5	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.00		
+tran_chain_10k	tran, whole	ngspice 47 KLU	2	1	0.1356	13.39	98.7	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.00		
+tran_post_200	tran, whole	ngspice 47 KLU	1	1	0.02904	0.1421	4.89	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.04		
+tran_post_200	tran, whole	ngspice 47 KLU	2	1	0.02192	0.1421	6.48	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.04		
+tran_post_2k	tran, whole	ngspice 47 KLU	1	1	0.152	3.135	20.6	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.00		
+tran_post_2k	tran, whole	ngspice 47 KLU	2	1	0.09373	3.135	33.4	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.00		
+dc_sweep_64	dc	ngspice 47 KLU	1	1	0.003541	0.02098	5.92	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+dc_sweep_64	dc	ngspice 47 KLU	2	1	0.002049	0.02098	10.2	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+dc_sweep_1024	dc	ngspice 47 KLU	1	1	0.03637	0.1927	5.3	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+dc_sweep_1024	dc	ngspice 47 KLU	2	1	0.01826	0.1927	10.6	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+ac_cs_1001	ac	ngspice 47 KLU	1	1	0.001768	0.001533	0.867	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+ac_cs_1001	ac	ngspice 47 KLU	2	1	0.0006201	0.001533	2.47	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+ac_amp_100	ac	ngspice 47 KLU	1	1	0.005022	0.0219	4.36	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+ac_amp_100	ac	ngspice 47 KLU	2	1	0.004153	0.0219	5.27	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+op_mesh_1k	op	ngspice 47 KLU	1	1	0.01259	0.211	16.8	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+op_mesh_1k	op	ngspice 47 KLU	2	1	0.01118	0.211	18.9	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+ring_100	tran, whole	ngspice 47 KLU	1	1	0.01044	0.05164	4.95	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.80		
+ring_100	tran, whole	ngspice 47 KLU	2	1	0.007246	0.05164	7.13	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.80		
+ring_1k	tran, whole	ngspice 47 KLU	1	1	0.05843	0.5418	9.27	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.69		
+ring_1k	tran, whole	ngspice 47 KLU	2	1	0.038	0.5418	14.3	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.69		
+ring_10k	tran, whole	ngspice 47 KLU	1	1	0.3227	5.407	16.8	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.35		
+ring_10k	tran, whole	ngspice 47 KLU	2	1	0.1802	5.407	30	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.35		
+logic_100	tran, whole	ngspice 47 KLU	1	1	0.02463	0.1119	4.54	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.54		
+logic_100	tran, whole	ngspice 47 KLU	2	1	0.01662	0.1119	6.73	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.54		
+logic_1k	tran, whole	ngspice 47 KLU	1	1	0.1694	1.316	7.77	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.33		
+logic_1k	tran, whole	ngspice 47 KLU	2	1	0.1169	1.316	11.3	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.33		
+logic_10k	tran, whole	ngspice 47 KLU	1	1	0.3728	16.07	43.1	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.07		
+logic_10k	tran, whole	ngspice 47 KLU	2	1	0.2219	16.07	72.4	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.07		
+sram_100	tran, whole	ngspice 47 KLU	1	1	0.007651	0.03247	4.24	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.57		
+sram_100	tran, whole	ngspice 47 KLU	2	1	0.005424	0.03247	5.99	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.57		
+sram_1k	tran, whole	ngspice 47 KLU	1	1	0.05651	0.3602	6.37	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.39		
+sram_1k	tran, whole	ngspice 47 KLU	2	1	0.04083	0.3602	8.82	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.39		
+sram_10k	tran, whole	ngspice 47 KLU	1	1	0.5583	6.761	12.1	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.19		
+sram_10k	tran, whole	ngspice 47 KLU	2	1	0.3164	6.761	21.4	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.19		
+sampler_100	tran, whole	ngspice 47 KLU	1	1	0.01454	0.06748	4.64	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.37		
+sampler_100	tran, whole	ngspice 47 KLU	2	1	0.009937	0.06748	6.79	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.37		
+sampler_1k	tran, whole	ngspice 47 KLU	1	1	0.1122	0.6495	5.79	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.37		
+sampler_1k	tran, whole	ngspice 47 KLU	2	1	0.0688	0.6495	9.44	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.37		
+sampler_10k	tran, whole	ngspice 47 KLU	1	1	0.4973	6.868	13.8	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.35		
+sampler_10k	tran, whole	ngspice 47 KLU	2	1	0.2774	6.868	24.8	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.35		
+mesh_16	tran, whole	ngspice 47 KLU	1	1	0.004296	0.01232	2.87	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	1.00		
+mesh_16	tran, whole	ngspice 47 KLU	2	1	0.003691	0.01232	3.34	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	1.00		
+mesh_16_stiff	tran, whole	ngspice 47 KLU	1	1	0.004255	0.01231	2.89	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	1.00		
+mesh_16_stiff	tran, whole	ngspice 47 KLU	2	1	0.00362	0.01231	3.4	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	1.00		
+mesh_100	tran, whole	ngspice 47 KLU	1	1	0.01688	0.0744	4.41	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.88		
+mesh_100	tran, whole	ngspice 47 KLU	2	1	0.01404	0.0744	5.3	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.88		
+mesh_600	tran, whole	ngspice 47 KLU	1	1	0.09149	1.225	13.4	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.39		
+mesh_600	tran, whole	ngspice 47 KLU	2	1	0.06705	1.225	18.3	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.39		
+rc	tran, whole	ngspice 47 KLU	1	1	0.0006544	0.0003459	0.528	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+rc	tran, whole	ngspice 47 KLU	2	1	0.0005049	0.0003459	0.685	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+rlc	tran, whole	ngspice 47 KLU	1	1	0.0005081	0.000432	0.85	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+rlc	tran, whole	ngspice 47 KLU	2	1	0.0004966	0.000432	0.87	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+ladder_20	tran, whole	ngspice 47 KLU	1	1	0.0005841	0.0007438	1.27	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+ladder_20	tran, whole	ngspice 47 KLU	2	1	0.0005556	0.0007438	1.34	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+one_transistor	tran, whole	ngspice 47 KLU	1	1	0.0008609	0.0007068	0.821	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+one_transistor	tran, whole	ngspice 47 KLU	2	1	0.0007339	0.0007068	0.963	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+logic_100_m4	tran, whole	ngspice 47 KLU	1	1	0.02501	0.1159	4.63	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.54		
+logic_100_m4	tran, whole	ngspice 47 KLU	2	1	0.01719	0.1159	6.74	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.54		
+tran_post_200_shuffled	tran, whole	ngspice 47 KLU	1	1	0.03461	0.1497	4.32	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.04		
+tran_post_200_shuffled	tran, whole	ngspice 47 KLU	2	1	0.02515	0.1497	5.95	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12	0.04		
+op_mesh_1k_shuffled	op	ngspice 47 KLU	1	1	0.01902	0.3122	16.4	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+op_mesh_1k_shuffled	op	ngspice 47 KLU	2	1	0.01773	0.3122	17.6	0e6be8f4	yes	vs-ngspice/compare.py	ALONE	research/vs-ngspice/REPORT.md 12			
+logic_1k	tran	ngspice 47 KLU	1	1	0.1666	1.296	7.78	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.33		
+logic_1k	tran, whole	ngspice 47 KLU	1	1	0.1732	1.331	7.69	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.33		
+logic_1k	tran	ngspice 47 KLU OpenMP	4	4	0.09063	0.5356	5.91	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.33		
+logic_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.09923	0.5575	5.62	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.33		
+mesh_600	tran	ngspice 47 KLU	1	1	0.0744	0.7332	9.85	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.39		
+mesh_600	tran, whole	ngspice 47 KLU	1	1	0.08471	1.175	13.9	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.39		
+mesh_600	tran	ngspice 47 KLU OpenMP	4	4	0.04903	0.7252	14.8	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.39		
+mesh_600	tran, whole	ngspice 47 KLU	4	1	0.05207	1.173	22.5	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.39		
+ring_1k	tran	ngspice 47 KLU	1	1	0.05383	0.4792	8.9	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.69		
+ring_1k	tran, whole	ngspice 47 KLU	1	1	0.06326	0.5425	8.58	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.69		
+ring_1k	tran	ngspice 47 KLU OpenMP	4	4	0.02798	0.1908	6.82	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.69		
+ring_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.03763	0.2199	5.84	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.69		
+sampler_1k	tran	ngspice 47 KLU	1	1	0.1062	0.6227	5.86	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.37		
+sampler_1k	tran, whole	ngspice 47 KLU	1	1	0.1134	0.6553	5.78	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.37		
+sampler_1k	tran	ngspice 47 KLU OpenMP	4	4	0.04638	0.2443	5.27	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.37		
+sampler_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.05867	0.2655	4.53	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.37		
+sram_1k	tran	ngspice 47 KLU	1	1	0.05246	0.349	6.65	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.39		
+sram_1k	tran, whole	ngspice 47 KLU	1	1	0.0576	0.3643	6.32	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.39		
+sram_1k	tran	ngspice 47 KLU OpenMP	4	4	0.02125	0.1417	6.67	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.39		
+sram_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.03484	0.1544	4.43	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.39		
+tran_chain_1k	tran	ngspice 47 Sparse 1.3	1	1	0.02306	0.5645	24.5	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.04		
+tran_chain_1k	tran, whole	ngspice 47 KLU	1	1	0.02627	0.6407	24.4	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.04		
+tran_chain_1k	tran	ngspice 47 KLU OpenMP	4	4	0.0159	0.2211	13.9	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.04		
+tran_chain_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.06133	0.2543	4.15	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.04		
+tran_post_2k	tran	ngspice 47 Sparse 1.3	1	1	0.1298	2.361	18.2	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.00		
+tran_post_2k	tran, whole	ngspice 47 KLU	1	1	0.177	3.347	18.9	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.00		
+tran_post_2k	tran	ngspice 47 KLU OpenMP	4	4	0.05044	1.506	29.8	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.00		
+tran_post_2k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.06882	2.196	31.9	0e6be8f4	yes	vs-ngspice/fastest.py	ALONE	research/vs-ngspice/REPORT.md 12	0.00		
+sky_1k	tran, whole	ngspice 47 KLU	1	1	0.4455	2.169	4.87	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.66		
+sky_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.2021	1.099	5.44	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.66		
+drawn_1k	tran, whole	ngspice 47 KLU	1	1	0.5795	2.364	4.08	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.66		
+drawn_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.2416	1.315	5.44	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.66		
+drawn_10k	tran, whole	ngspice 47 KLU	1	1	1.513	29.72	19.6	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.21		
+drawn_10k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.6475	24.91	38.5	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.21		
+sky_1k	tran, whole	ngspice 47 KLU	1	1	0.4443	2.185	4.92	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.66		
+sky_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.2006	1.083	5.4	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.66		
+drawn_1k	tran, whole	ngspice 47 KLU	1	1	0.5734	2.33	4.06	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.66		
+drawn_1k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.2457	1.239	5.04	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.66		
+logic_10k	tran, whole	ngspice 47 KLU	1	1	0.3442	15.29	44.4	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.07		
+logic_10k	tran, whole	ngspice 47 KLU	4	1	0.1568	14.81	94.5	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.07		
+sky_10k	tran, whole	ngspice 47 KLU	1	1	0.9895	18.26	18.5	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.21		
+sky_10k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.4353	14.69	33.7	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.21		
+drawn_10k	tran, whole	ngspice 47 KLU	1	1	1.868	30.22	16.2	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.21		
+drawn_10k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.7077	26.7	37.7	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.21		
+logic_10k_2ns	tran, whole	ngspice 47 KLU	1	1	1.347	54.18	40.2	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.20		
+logic_10k_2ns	tran, whole	ngspice 47 KLU OpenMP	4	4	0.5322	46	86.4	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.20		
+drawn_10k_2ns	tran, whole	ngspice 47 KLU	1	1	7.225	90.9	12.6	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.57		
+drawn_10k_2ns	tran, whole	ngspice 47 KLU OpenMP	4	4	3.315	85.7	25.9	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.57		
+logic_10k	tran, whole	ngspice 47 KLU	1	1	0.3829	17.12	44.7	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.07		
+logic_10k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.1712	14.6	85.3	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.07		
+sky_10k	tran, whole	ngspice 47 KLU	1	1	1.173	19.31	16.5	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.21		
+sky_10k	tran, whole	ngspice 47 KLU OpenMP	4	4	0.4575	16.04	35.1	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.21		
+logic_10k_2ns	tran, whole	ngspice 47 KLU	1	1	1.416	58.45	41.3	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.20		
+logic_10k_2ns	tran, whole	ngspice 47 KLU OpenMP	4	4	0.6315	48.39	76.6	0e6be8f4	yes	vs-ngspice/two_decks.py	ALONE	research/vs-ngspice/REPORT.md 12	0.20		

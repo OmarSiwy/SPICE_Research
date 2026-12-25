@@ -2,13 +2,14 @@
 """One circuit that stands written twice, as our core reads it and as ngspice does: both waveforms looked at first, then both timed in turns.
 
     build/timed.sh python3 -B two_decks.py <ours.txt> <theirs.cir> driver=<vs-driver> engine=<its commit> [cores=1,4] [runs=3]
-                                           [ngspice=<serial build>] [openmp=<its OpenMP build>] [careful=<a deck of ngspice's>]
+                                           [ngspice=<serial build>] [openmp=<its OpenMP build>] [careful=<a deck of ngspice's>] [serial=no] [solver=Sparse]
 
 `theirs.cir` ends in a `.control` part with `rusage all` and one `wrdata <file> v(..) ..` of the nodes that `ours.txt` watches, in that order.
 Looked at: a node that moves less than half as far on one side stops the script (compare.refuse_still). Printed: the rms and the worst distance of
 the two along the waveform, over the largest swing, and with `careful` each one's own rms from that run. `cores=` alone looks and does not time. Our answers are the
 same bytes at every number of cores, or it stops. Times: ngspice's `Total analysis time` against our circuit build and run, nothing read or written in either; the
-serial build on one core, on more the faster of it and the OpenMP build with as many threads. Medians, least and most.
+serial build on one core, on more the faster of it and the OpenMP build with as many threads (`serial=no`: that one alone). Medians, least and most. A deck
+whose `.options` lack `klu` runs Sparse 1.3, ten times slower on a large circuit: it is refused unless `solver=Sparse` says so.
 """
 import os
 import re
@@ -25,7 +26,7 @@ import compare  # noqa: E402
 import fastest  # noqa: E402
 
 files = [w for w in sys.argv[1:] if "=" not in w]
-o = {"cores": "1,4", "runs": "3", "ngspice": compare.NGSPICE, "openmp": compare.NGSPICE.replace("/ng/", "/ng-omp/"), "careful": ""} | dict(w.split("=", 1) for w in sys.argv[1:] if "=" in w)
+o = {"cores": "1,4", "runs": "3", "ngspice": compare.NGSPICE, "openmp": compare.NGSPICE.replace("/ng/", "/ng-omp/"), "careful": "", "serial": "yes", "solver": "KLU"} | dict(w.split("=", 1) for w in sys.argv[1:] if "=" in w)
 if len(files) != 2 or not {"driver", "engine"} <= o.keys():
     sys.exit(__doc__)
 places, counts = fastest.real_cores(), [int(n) for n in o["cores"].split(",") if n]
@@ -40,6 +41,8 @@ def theirs(work, deck, cores, build, threads):
         text = text.replace(".control\n", f".control\nset num_threads={threads}\n", 1)
     open(os.path.join(work, "x.cir"), "w").write(text)
     log, _ = fastest.held_to(places[:cores], [build, "-b", "x.cir"], work)
+    if ("Using KLU" in log) != (o["solver"] == "KLU"):
+        sys.exit(f"asked for {o['solver']} of ngspice, and {deck} ran the other solver")
     return float(re.search(r"Total analysis time \(seconds\) = (\S+)", log)[1]), np.loadtxt(out, skiprows=1, ndmin=2)
 
 
@@ -75,7 +78,7 @@ with tempfile.TemporaryDirectory(dir="/dev/shm") as work:
         _, fine = theirs(work, o["careful"], 1, o["ngspice"], 0)
         print(f"  rms from the careful run of {len(fine)} points: ours {apart(our_rows, fine, swings.max())[0]:.3e}, ngspice {apart(their_rows, fine, swings.max())[0]:.3e}")
     for n in counts:
-        sides = {"serial": (o["ngspice"], 0)} | ({f"OpenMP, {n} threads": (o["openmp"], n)} if n > 1 else {})
+        sides = ({"serial": (o["ngspice"], 0)} if n == 1 or o["serial"] == "yes" else {}) | ({f"OpenMP, {n} threads": (o["openmp"], n)} if n > 1 else {})
         took = {side: [] for side in sides} | {"ours": []}
         for _ in range(int(o["runs"])):
             for side, (build, threads) in sides.items():
@@ -89,4 +92,4 @@ with tempfile.TemporaryDirectory(dir="/dev/shm") as work:
                 sys.exit(f"ours differs on {n} cores")
         best = min(sides, key=lambda side: statistics.median(took[side]))
         middle = {side: statistics.median(v) for side, v in took.items()}
-        print(f"  {n} core(s): ours {middle['ours']:.4g} s ({min(took['ours']):.4g} to {max(took['ours']):.4g}), ngspice {best} {middle[best]:.4g} s ({min(took[best]):.4g} to {max(took[best]):.4g}): {middle[best] / middle['ours']:.1f} times", flush=True)
+        print(f"  {n} core(s): ours {middle['ours']:.4g} s ({min(took['ours']):.4g} to {max(took['ours']):.4g}), ngspice {o['solver']} {best} {middle[best]:.4g} s ({min(took[best]):.4g} to {max(took[best]):.4g}): {middle[best] / middle['ours']:.1f} times", flush=True)
