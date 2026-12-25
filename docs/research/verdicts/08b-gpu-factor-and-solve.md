@@ -51,14 +51,16 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 - **What would improve or reopen it.** The host's making of 10 inverses is some 9 s of the 57: card-sweeps.
 - **Evidence.** [card report, section 10](../../../research/campaign/card/core/README.md).
 
-### card-sweeps The held factor improved on the card: OPEN
+### card-sweeps The held factor improved on the card: DISCARDED for now
 
 **2026-12-25.** Counted on the host, no kernel written.
 
 - **What it is.** Every entry of the thinned factor is computed at once from the others' last values, a few sweeps from the factor before, which is close (Chow and Patel, fine-grained parallel incomplete factors, 2015). Each column of the inverse, at most 105 long on the largest layout, is then a small solve by itself.
 - **Reasoning.** A factor up the tree is a chain of levels. The sweeps have none, and the last inverse is a near start. A solve for each row (FSAI) does not fit: 10,000 rows of over 128 entries hold 6.0 of 7.3 million.
 - **Counted** on `layout_rw` after it switches, over three prices of a making: two sweeps take 1.025 times the applications of the host's making, one 1.073; three and five 1.18 and 1.20, and so does the exact factor on the kept pattern. The matrix must be scaled to a unit diagonal, else they diverge.
-- **What it would save.** The renewed inverses, 6 of 11; five are wanted before there is a factor to improve.
+- **What it would save.** The renewed inverses, 6 of 11; five are wanted before there is a factor to improve. On an RTX 3070 some 5 of 56 s, for up to 200 lines: no kernels (the lead, 25 December).
+- **Odd, and not explained.** Fewer sweeps do better than more, though more come closer to the exact factor at every renewal.
+- **What would reopen it.** A run on a card whose host spends most of its time on renewed inverses.
 - **Kill line.** More than 5 sweeps for a factor within 10% of the applications, counted on the host before any kernel.
 - **Evidence.** [card report, section 10](../../../research/campaign/card/core/README.md).
 
