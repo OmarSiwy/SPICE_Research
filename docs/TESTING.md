@@ -263,3 +263,12 @@ Reading the C beside the file finds what one looks for; random cards find the re
 7. **Which ngspice**: release 47, and its head where upstream has mended a fault of its own (docs/DECISIONS.md M13). A find that is gone against the head is 47's.
 8. **Pin it**: a card in `tests/fixtures/ngspice_defaults.py`, red with the old file, green with the new. Say how many cards were compared, not only how many were off.
 
+Before a survey is believed, ask three things of it.
+
+- *Did it look both ways?* A quarter of the biases reversed, and only the driven terminals compared, called BSIM4's ionised current right while it left the wrong end.
+- *Would it see a model that is wrong and agrees with itself?* Slopes against differences do not; only another program's values do.
+- *How small a current can it see?* Take the floor from the same bias, never from the whole card: one gate a volt forward hid the leakage of every other bias, and a floor of ten times gmin hid a diode's gmin counted M times.
+  State the floor in amperes beside the number of cards.
+
+And one of the program: is it the one you mean? A model mended yesterday shows as a fault in a program of the day before.
+
