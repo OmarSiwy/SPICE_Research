@@ -61,6 +61,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: `circuit-spice` started the card's driver on every deck without `threads=`, only to read its name | 475 ms a process for 21 with `threads=1`, a run of 12 ms, 40 pairs on a loaded machine; now 13 to 17. `hotpath` holds it: the loader is asked for no driver; branch `no-card-asked` | `tools/hotpath/gate.py`, `driver/circuit-spice` |
+| fault: `zig build check` did not compile `circuit-spice` | a name it asked for in vain passed; both programs are in `check` now; branch `no-card-asked` | `build.zig` |
 | fault: the factors of a noise sweep pointed into a copy that was gone | two tests of twelve stopped, only with every model in the build; the branch's own list had been green by what lay on the stack. A struct one of whose fields borrows from another is made in place | `src/small_signal/factors.zig` |
 | fault: thirteen of the 835 defaults of `bsim4va.va` were not ngspice's | 0.1% on gf180's asymmetric 10 V p; the gate's current to the body without `aigbacc`; every metal gate without `phig`; branch `linear` | M14, `research/models/defaults.py` |
 | fault: a sweep cut into pieces took the wrong branch and said complete | `schmitfast` wrong at 1,222 of 2,001 points | ST12 |

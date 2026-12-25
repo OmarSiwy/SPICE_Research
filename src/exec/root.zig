@@ -9,7 +9,7 @@
 //! Contents:
 //! - namespaces: `device` (the GPU vocabulary), `math` (device-safe libm)
 //! - backends (`backend.zig`): `Backend`, `Error`, `Capability`, `capability`, `Description`, `describe`
-//! - the team (`pool.zig`): `Pool`, `Block`, `blockOf`; its point-to-point flags (`flag.zig`): `Flag`, `line_pair`
+//! - the team (`pool.zig`): `Pool`, `Block`, `blockOf`; its point-to-point flags (`flag.zig`): `Flag`, `line_pair`, `coresAllowed`
 //! - the CPU run (`run.zig`): `chunk_len`, `Width`, `width_suggested`, `HostArgs`, `map`, `mapRange`
 //! - the GPU launch (`launch.zig`): `DeviceColumn`, `DeviceArgs`, `EntryLaunch`, `Launch`
 
@@ -38,6 +38,7 @@ pub const blockOf = pool.blockOf;
 
 pub const Flag = flag.Flag;
 pub const line_pair = flag.line_pair;
+pub const coresAllowed = flag.coresAllowed;
 
 pub const chunk_len = run.chunk_len;
 pub const Width = run.Width;
