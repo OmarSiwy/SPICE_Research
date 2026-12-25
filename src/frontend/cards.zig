@@ -433,6 +433,8 @@ fn dropped(parameters: []device.Parameter, name: []const u8) []device.Parameter 
 /// The card of a BSIM3 with its `version` in it, and at 3.1 without what ngspice's of that release does not know.
 fn ofRelease(cards: *Cards, evaluator: *Evaluator, files: anytype, card: Place, parameters: []device.Parameter, version: f64) Error![]device.Parameter {
     var kept = parameters;
+    // `b3v1ld.c` has no such model, and gives the channel no charge at all.
+    if (version < 3.15) for (parameters) |parameter| if (std.ascii.eqlIgnoreCase(parameter.name, "capmod") and parameter.value > 2) return refuse(evaluator, .unsupported, card, "BSIM3 of version 3.1 has 'capmod' 0 to 2", .{});
     var names_of = std.mem.tokenizeScalar(u8, models.since_3_2, ' ');
     if (version < 3.15) while (names_of.next()) |name| {
         const before = kept.len;

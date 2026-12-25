@@ -18,7 +18,8 @@
 //
 // Not implemented:
 //   * The hand-chained d*/dV of the C: AD differentiates the values below.
-//   * NQS (nqsmod, acnqsmod), ACM junction geometry, version 3.0: the reader refuses them by name.
+//   * NQS (nqsmod, acnqsmod), ACM junction geometry, version 3.0, capmod 3 at 3.1: refused by name.
+// Not followed at 3.1: b3v1ld.c takes the ionised current from the source, where 3.2's leaves the drain, and counts gmin twice at the bulk.
 
 `include "constants.vams"
 `include "disciplines.vams"

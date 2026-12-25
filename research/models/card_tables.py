@@ -74,7 +74,8 @@ BSIM3 = around("""
 """) | switches("mobmod=1,2,3 capmod=0,1,2,3 binunit=1,2 xpart=0,0.5,1 paramchk=0,1")
 BSIM3_ELEMENT = ranges("l 2.5e-7 1e-5  w 5e-7 2e-5  ad 1e-13 1e-11  as 1e-13 1e-11  pd 1e-6 2e-5  ps 1e-6 2e-5  nrd 0.05 5  nrs 0.05 5  delvto -0.05 0.05  mulu0 0.8 1.2") | switches("m=2,3")
 # What 3.1 (`b3v1.c`) does not know; the reader leaves the same out (`since_3_2` in src/frontend/models.zig).
-BSIM3_SINCE_3_2 = """acde alpha1 ijth lacde lalpha1 llc lmoin lnoff lvfb lvoffcv lwc lwlc moin noff pacde palpha1 pmoin pnoff pvfb pvoffcv tcj tcjsw tcjswg toxm tpb tpbsw tpbswg
+# With `capmod` 3, which it has not, and `alpha0`, whose current it takes from the source.
+BSIM3_SINCE_3_2 = """capmod alpha0 acde alpha1 ijth lacde lalpha1 llc lmoin lnoff lvfb lvoffcv lwc lwlc moin noff pacde palpha1 pmoin pnoff pvfb pvoffcv tcj tcjsw tcjswg toxm tpb tpbsw tpbswg
     vfb voffcv wacde walpha1 wlc wmoin wnoff wvfb wvoffcv wwc wwlc xl xw delvto mulu0""".split()
 BSIM3_BINNED = """
     cdsc cdscb cdscd cit nfactor xj vsat a0 ags a1 a2 at keta nsub nch ngate gamma1 gamma2 vbx vbm xt k1 kt1 kt1l kt2 k2 k3 k3b nlx w0 dvt0 dvt1 dvt2 dvt0w dvt1w dvt2w drout dsub vth0 vtho ua ua1 ub ub1

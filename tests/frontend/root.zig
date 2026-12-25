@@ -509,6 +509,36 @@ test "what release 47 of ngspice does otherwise with a bipolar's area is said on
     try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "by its area twice") != null);
 }
 
+test "a BSIM3 card's version chooses its equations, and what a version has not is left out or refused by name" {
+    // Oracle: ngspice 47 on the same decks, `print` with ten digits: release 3.1 does not know `xl` and says so, from 3.2 on it shortens the channel.
+    if (!@hasField(device.Kind, "bsim3")) return error.SkipZigTest;
+    const body = "t\n.model n nmos level=8 {s} tox=7e-9 vth0=0.5 jsw=0 js=0\nv1 d 0 2\nv2 g 0 2\nm1 d g 0 0 n l=5e-7 w=1e-5\n.op\n";
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, f64, usize }{
+        .{ "version=3.1 capmod=2 xl=5e-8", -1.833709617e-3, 1 },
+        .{ "version=3.2.2 capmod=2 xl=5e-8", -1.703880931e-3, 0 },
+        .{ "version=3.3.0 capmod=2 xl=5e-8", -1.703880931e-3, 0 },
+        .{ "xl=5e-8", -1.703880931e-3, 0 },
+    }) |case| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = (try answerWith(arena.allocator(), &notes, try arena.allocator().print(body, .{case[0]}))).results[0];
+        try testing.expectApproxEqRel(case[1], try last(told, "i(v1)"), 1e-6);
+        try testing.expectEqual(case[2], notes.rows.items.len);
+    }
+    for ([_][]const u8{ "version=3.0", "version=3.1 capmod=3", "nqsmod=1", "acm=12", "version=3.3 capmod=4" }) |asked| {
+        errdefer std.debug.print("{s}\n", .{asked});
+        var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
+        defer pool.deinit(testing.allocator);
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        var deck = try frontend.readText(testing.allocator, testing.io, &pool, &notes, "deck", try arena.allocator().print(body, .{asked}));
+        defer deck.deinit();
+        try testing.expectError(error.Refused, buildAll(testing.allocator, &deck, &pool, &notes));
+    }
+}
+
 test "a memory cell of SkyWater's own transistors is written and read as in ngspice" {
     // Oracle: ngspice 47 on the same deck with the same cards, `reltol` 1e-4 and steps of 10 ps at most, `wrdata` with ten digits: when the second
     // write turns the cell, how far each read lifts the side at 0, and how far the bit lines sink. BSIM3 3.2, bins, `capmod` 3.
