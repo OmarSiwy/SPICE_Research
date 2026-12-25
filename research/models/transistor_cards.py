@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Random cards of a transistor model, ours against ngspice: every terminal's current at rest and its capacitive part at 1 MHz.
 
-Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <model> <cards> <seed> [always=<name>,...] [without=<name>,...] [smallest=<cards at most>] [apart=<ratio>] [from=<file of .model cards>] [charges]
+Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <model> <cards> <seed> [always=<name>,...] [without=<name>,...] [smallest=<cards at most>] [apart=<ratio>] [from=<file of .model cards>] [charges] [size=<w>,<l>] [supply=<volts>] [version=<of both>]
 Models: mos1 mos2 mos3 mos6 mos9 jfet jfet2 mes mesa hfet1 hfet2 gummel_poon vbic13_4t bsim4va bsim4v5 bsim4v6 bsim4v7 bsim3 bsim3v32 b3soidd b3soifd bsimsoi. The bipolars are judged by ngspice's head, which mended what release 47 has wrong there.
 
 Every parameter of the level and of its element is there with a chance of 0.1, 0.3 or 0.6 a card, those of `always` in each and never 0, and
@@ -33,7 +33,9 @@ import card_tables  # noqa: E402
 
 APART = 2e-4
 MOST = 1  # ampere
+SIZE = {}  # the one width and length a kit's bin holds for
 CHARGES = False  # judge 1 MHz by ngspice's charges
+CORNERS = {}  # of each card that is off, what its biases have in common
 JUDGED = [0, 0]  # the places its ramps agree at, and all
 SMALL_SIGNAL = "ac lin 1 1e6 1e6"
 
@@ -269,8 +271,9 @@ def card(kind, seed, number, always, never, given=(), started=None):
         model, sizes = moved(dice, of, base)
         if started is not None:
             started[number] = {name: base[name] for name in model if name in base}
-        for side, (least, most) in sizes.items():
+        for side, (least, most) in sizes.items() if not SIZE else ():
             element[side] = power(math.log10(1.001 * least), math.log10(min(0.999 * most, 20 * least)))(dice)
+        element |= SIZE
     for name in ("vto", "vth0"):
         if down and not bases and of.letter == "m" and name in model:
             model[name] = -model[name]
@@ -405,7 +408,7 @@ def compare(programs, kind, cards):
         if any(value != value for part in theirs[number] for value in part):
             silent.append((number, "ngspice"))
             continue
-        worst = (0,)
+        worst, corner = (0,), set()
         for which, where, floor in ((0, "at rest", 2e-13), (1, "at 1 MHz", 1e-17))[:1 + purely(kind, cards[number][1])]:
             first, second = theirs[number][which], mine[number][which]
             if which and CHARGES:  # where the ramps agree, and the nearer of ngspice's two answers: its slopes are not all its charges', its transient jumps where the body does not converge
@@ -416,9 +419,21 @@ def compare(programs, kind, cards):
             lagging = kind == "hfet1" or which and {"taug", "taud"} & set(cards[number][1])
             rows = [(apart(a, b, floor), where, place, a, b) for place, a, b, floor in zip(places(kind, number), first, second, least) if (not lagging or int(place.split("_")[1]) % 4 != 3) and max(abs(a), abs(b)) < MOST]
             worst = max(worst, *rows, key=lambda row: row[0])
+            corner |= {int(place.split("_")[1]) for much, _, place, _, _ in rows if much > APART}
         if worst[0] > APART:
             off.append((number, *worst))
+            CORNERS[number] = named(MODELS[kind].biases, corner)
     return off, silent
+
+
+def named(biases, off):
+    """What the biases a card is off at have in common, and not all of the grid."""
+    asks = {
+        "drain below source": lambda d, g, s, *_: d < s, "drain at source": lambda d, g, s, *_: d == s, "drain above source": lambda d, g, s, *_: d > s,
+        "gate below 0.4 of the highest": lambda d, g, s, *_: g - min(d, s) < 0.4 * max(bias[1] for bias in biases),
+        "fourth terminal forward": lambda d, g, s, *b: b and b[0] > min(d, s),
+    }
+    return ", ".join(name for name, ask in asks.items() if all(ask(*biases[at]) for at in off))
 
 
 def smallest(programs, kind, whole, always, start):
@@ -444,11 +459,17 @@ def smallest(programs, kind, whole, always, start):
 
 def main():
     lists = {word.partition("=")[0]: word.partition("=")[2].split(",") for word in sys.argv[6:]}
-    if len(sys.argv) < 6 or sys.argv[3] not in MODELS or set(lists) - {"always", "without", "smallest", "apart", "from", "charges"}:
+    if len(sys.argv) < 6 or sys.argv[3] not in MODELS or set(lists) - {"always", "without", "smallest", "apart", "from", "charges", "size", "supply", "version"}:
         sys.stderr.write(__doc__)
         return 2
     global APART, CHARGES
     APART, CHARGES = float(lists.get("apart", [APART])[0]), "charges" in lists
+    SIZE.update(zip("wl", map(float, lists.get("size", ()))))
+    kind = sys.argv[3]
+    if "version" in lists:
+        MODELS[kind].names["version"] = lists["version"][0]
+    if "supply" in lists:  # in place of the 1.2 V of the thin grid
+        MODELS[kind] = MODELS[kind]._replace(biases=[tuple(float(lists["supply"][0]) / 1.2 * volts for volts in bias) for bias in THIN_BIASES])
     programs, kind, count, seed = [os.path.abspath(program) for program in sys.argv[1:3]], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
     given = written(lists["from"][0]) if "from" in lists else ()
     started = {}
@@ -470,7 +491,7 @@ def main():
         sets = defaultdict(list)
         for row, ((channel, model, element), start) in zip(off, struck):
             model = {name: value for name, value in model.items() if start.get(name) != value}
-            sets[" ".join([*sorted(set(model) - set(MODELS[kind].names)), *(name + "=" for name in sorted(element))])].append((row[0], channel, model, element))
+            sets[" ".join([*sorted(set(model) - set(MODELS[kind].names)), *(name + "=" for name in sorted(element))]) + (f" ({CORNERS[row[0]]})" if CORNERS[row[0]] else "")].append((row[0], channel, model, element))
         for names, found in sorted(sets.items(), key=lambda pair: -len(pair[1])):
             number, channel, model, element = found[0]
             print(f"  {len(found):3} with {names or 'nothing'}: {number} {channel} " + spelled(model | element, 4))

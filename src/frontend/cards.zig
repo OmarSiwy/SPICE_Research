@@ -18,7 +18,7 @@
 //!     - `pub fn choose(cards: *Cards, evaluator: *Evaluator, name: Key, size: ?[2]f64) Error!?Found`
 //!     - `pub fn evaluate(cards: *Cards, evaluator: *Evaluator, found: Found) Error!*const Model`
 //!     - `pub fn own(cards: *Cards, kind: device.Kind, letter: u8, parameters: []device.Parameter, place: Place) Allocator.Error!*const Model`
-//!     - `pub fn add(cards: *Cards, model: *const Model, geometry: []const device.Parameter, place: Place) Allocator.Error!u32`
+//!     - `pub fn add(cards: *Cards, evaluator: *Evaluator, model: *const Model, geometry: []const device.Parameter, place: Place) Allocator.Error!u32`
 //!     - `pub fn prepare(cards: *Cards, gpa: Allocator, pool: *exec.Pool, evaluator: *const Evaluator) Error!void`
 //!     - `pub fn countsItself(cards: *Cards, gpa: Allocator, model: *const Model) Allocator.Error!bool`
 //!     - `pub fn release(cards: *Cards, gpa: Allocator) void`
@@ -226,8 +226,10 @@ pub const Cards = struct {
 
     /// The row of the card of `model` with `geometry`, a new one or an equal
     /// one an element asked for before. `geometry` must outlive the cards.
-    pub fn add(cards: *Cards, model: *const Model, geometry: []const device.Parameter, place: Place) Allocator.Error!u32 {
+    pub fn add(cards: *Cards, evaluator: *Evaluator, model: *const Model, geometry: []const device.Parameter, place: Place) Allocator.Error!u32 {
         const entry = try cards.ranked.getOrPut(cards.arena, model.hash ^ hashOf(1, geometry));
+        // `b3soiddtemp.c` works a size out once, and gives it to the one it does it for.
+        if (entry.found_existing and model.kind != null and std.mem.eql(u8, @tagName(model.kind.?), "b3soidd")) try evaluator.notes.once(&evaluator.outline.files, .ignored, model.place, "ngspice gives the leakage that holds a floating body to the first transistor of each size alone, so that a second equal one draws up to 2% less under its threshold; here equal ones are equal");
         if (!entry.found_existing) {
             entry.value_ptr.* = @intCast(cards.rows.items.len);
             try cards.rows.append(cards.arena, .{ .model = model, .geometry = geometry, .place = place });

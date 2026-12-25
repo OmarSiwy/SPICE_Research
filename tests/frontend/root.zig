@@ -508,6 +508,31 @@ test "what release 47 of ngspice does otherwise with a bipolar's area is said on
     try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "by its area twice") != null);
 }
 
+test "two equal floating-body transistors draw one current, and the reader says once that ngspice's do not" {
+    // Oracle: symmetry. `b3soiddtemp.c:744` of ngspice 47 stands inside the working out of a size, which the second of a size goes without;
+    // a third, 1e-7 wider, draws the first's again there (docs/DECISIONS.md M13).
+    if (!@hasField(device.Kind, "b3soidd")) return error.SkipZigTest;
+    const deck =
+        \\bodies
+        \\.model n nmos level=56
+        \\v1 a 0 0.9
+        \\v2 b 0 0.9
+        \\v3 g 0 0.675
+        \\m1 a g 0 0 n l=1e-6 w=1e-5
+        \\m2 b g 0 0 n l=1e-6 w=1e-5
+        \\.op
+        \\
+    ;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const answer = (try answerWith(arena.allocator(), &notes, deck)).results[0];
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "floating body") != null);
+    try testing.expectEqual(try last(answer, "i(v1)"), try last(answer, "i(v2)"));
+}
+
 test "a transistor's dtemp warms it, and the reader says once that ngspice leaves a BSIM4 cold" {
     // Oracle: ngspice's manual, 1.4: "M2 d g s b MOSN dtemp=20 will set the temperature of device M2 at a delta of 20 degrees above
     // the overall temperature"; so it draws what every one draws with `.temp 47`. ngspice 47 stores it and reads it nowhere (`b4par.c`).

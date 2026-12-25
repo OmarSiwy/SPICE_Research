@@ -44,6 +44,17 @@ A parameter that neither ngspice's model nor this one has is left out, with a wa
 
 Values are in ngspice's units. A BSIM4 card's `version` settles only one thing: from which size on `nsd` and `ngate` are per cubic metre (1e23 at 4.8, 1.000001e24 before). The equations are those of 4.8.2 for every version.
 
+## Where a transistor or a diode differs from ngspice 47
+
+ngspice 47 is what the models here are held against. These places are left on purpose, because ngspice's own later source has mended them, its manual says otherwise, or its answer breaks what the device is. A deck that meets one is told so once.
+
+- **Diode:** recombination in reverse (`isr`) grows with the voltage; `ibv` counts for the area; `m` counts once beside `w` and `l`.
+- **Bipolar, level 1:** the area counts once in the base-collector current. Not told: `iss` over temperature goes by `ns`, and the epitaxial layer (`rco`) is that of ngspice's later source.
+- **VBIC:** `gmin` lies between the inner nodes of the collector alone, as in ngspice's later source. Not told.
+- **BSIM4:** `dtemp` warms the transistor. ngspice reads it and leaves the transistor cold.
+- **BSIM3SOI, level 56:** equal transistors draw equal currents. In ngspice only the first of each size has the leakage that holds its body, and the second draws up to 2% less under its threshold.
+- **BSIM3SOI, level 56:** `xdif` is the temperature exponent of the diffusion current, as its name says. ngspice stores it as `xbjt`. Not told.
+
 ## Which to use
 
 - To learn, or to check a hand calculation: `level=1`. Its equations are the textbook's.
