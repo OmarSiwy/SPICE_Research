@@ -448,31 +448,6 @@ test "a level 2 card whose transistors ngspice lets conduct under their threshol
 
 // Oracle: the source of ngspice 47 beside its head (`dioload.c`, `diotemp.c`, `diosetup.c`), where the two draw another current: once a model, and nothing of a
 // diode where they agree. And the manual, 7.2.2: `AREAeff = AREA m`, so two side by side carry twice one's current, at level 3 with sides too, where 47 has four times.
-test "a transistor of an old version without a perimeter is told once, where a charge matters" {
-    // Oracle: ngspice's `b4v5temp.c` and `b4temp.c`: below 4.7 a perimeter of 0 becomes minus the gate's edge, with
-    // `permod=1` and a sidewall; research/frontend/beyond.py has it at 9% of a SkyWater transistor's largest capacitance.
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    const Case = struct { []const u8, []const u8, []const u8, usize };
-    for ([_]Case{
-        .{ "4.5", "ad=0 as=0 pd=0 ps=0", ".tran 1p 10p", 1 },
-        .{ "4.5", "ad=0.3p as=0.3p pd=2.6u ps=2.6u", ".tran 1p 10p", 0 },
-        .{ "4.5", "ad=0.3p as=0.3p pd=2.6u ps=0.6u", ".ac lin 1 1k 1k", 1 },
-        .{ "4.8", "ad=0 as=0 pd=0 ps=0", ".tran 1p 10p", 0 },
-        .{ "4.5", "", ".tran 1p 10p", 0 },
-        .{ "4.5", "ad=0 as=0 pd=0 ps=0", ".op", 0 },
-    }) |case| {
-        errdefer std.debug.print("version {s}, {s}, {s}\n", .{ case[0], case[1], case[2] });
-        var notes: frontend.Notes = .init(testing.allocator);
-        defer notes.deinit();
-        const deck = try arena.allocator().print("edges\n.model n nmos level=54 version={s}\nvd d 0 1\nvg g 0 1 ac 1\nm1 d g 0 0 n w=1u l=0.1u {s}\nm2 d g 0 0 n w=2u l=0.1u {s}\n{s}\n", .{ case[0], case[1], case[1], case[2] });
-        _ = try answerWith(arena.allocator(), &notes, deck);
-        var told: usize = 0;
-        for (notes.rows.items) |note| told += @intFromBool(std.mem.find(u8, note.text, "perimeter") != null);
-        try testing.expectEqual(case[3], told);
-    }
-}
-
 test "a diode that release 47 of ngspice treats otherwise than its own later source is named" {
     const deck =
         \\diodes

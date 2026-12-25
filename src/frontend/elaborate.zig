@@ -449,14 +449,15 @@ pub const Elaborator = struct {
             .{ "$gmin", settings.gmin, 1e-12 },
             .{ "$reltol", settings.reltol, 1e-3 },
         };
-        for (surroundings) |value| if (value[1] != value[2]) try geometry.append(elaborator.arena, .{ .name = value[0], .value = value[1] });
+        for (surroundings) |value| {
+            if (value[1] != value[2]) try geometry.append(elaborator.arena, .{ .name = value[0], .value = value[1] });
+        }
         const layout = device.layoutOf(kind);
         if (settings.moves and layout.site_count == 0 and !switched) return elaborator.refuse(.unsupported, named, "{t} has no charges here, so it runs in .op, .dc, .tf and .sens only", .{kind});
         const terminals = layout.terminal_count;
         if (terminals != nodes and !(letter == 'q' and terminals == 4) and !switched and !(models.isWarm(@tagName(kind)) and (nodes + 1 == terminals or letter == 'q'))) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
         const together = placed.parallel * parallel;
         if (model.unlikeRelease(geometry.items, together)) |what| try evaluator.notes.warn(&elaborator.outline.files, .ignored, model.place, "{s}", .{what});
-        if (settings.moves) try elaborator.cards.tellEdge(evaluator, model, geometry.items, place);
         const counts = together != 1 and try elaborator.cards.countsItself(elaborator.gpa, model);
         if (counts) try geometry.append(elaborator.arena, .{ .name = "m", .value = together });
         placed.parallel = if (counts) 1 else together;

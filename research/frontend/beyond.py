@@ -12,7 +12,7 @@ is a device and what is asked of it:
   dummies of the kit's `rf_` devices have their drain on it:
   BSIM4's matrix jumps there, by which end is the drain, and a loop lands on either side by its rounding. The supply is the
   device's rating, the first number in its name. A device whose bench names no drain and source areas gets those of one
-  finger with ends of `END`: without a perimeter version 4.5 counts the gate's edge as a negative one, 4.8 as none.
+  finger with ends of `END`, as it is drawn.
 `junction`, of every diode: its capacitance from 80% of its breakdown to 0.4 V forward.
 `reverse`, of every diode: its current from there to 0 V; what it does forward would hide its leakage.
 `curves`, of every bipolar: both currents against the base's volts at 2 V on the collector, and against the collector's from
