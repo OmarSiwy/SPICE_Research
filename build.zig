@@ -100,6 +100,7 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const probe = b.option(bool, "probe", "Record calls, items and nanoseconds per region") orelse false;
     const chosen = b.option([]const u8, "models", "Production models: default, all, or a comma list") orelse "default";
+    const every_model = std.mem.eql(u8, chosen, "all");
     const filters = b.option([]const []const u8, "test-filter", "Run only the tests whose names contain this text (repeatable); compiles nothing again") orelse &.{};
     const cuda_arch = b.option([]const u8, "cuda-arch", "NVPTX processor of the kernels (default: sm_75)") orelse "sm_75";
     const hip_arch = b.option([]const u8, "hip-arch", "AMDGCN processor of the kernels (default: gfx1100)") orelse "gfx1100";
@@ -122,11 +123,11 @@ pub fn build(b: *std.Build) void {
     const own = shared.instance(target, optimize, probe);
     const flipped = shared.instance(target, optimize, !probe);
     for (graph.modules) |spec| {
-        if (spec.path != null and spec.tested) addTests(b, check, tests, filters, spec.name, own.get(spec.name).?, 1);
+        if (spec.path != null and spec.tested) addTests(b, check, tests, filters, every_model, spec.name, own.get(spec.name).?, 1);
     }
     for ([_]bool{ false, true }) |in| {
         const name = if (in) "suites_probed" else "suites";
-        addTests(b, check, tests, filters, name, suites(b, if (in == probe) &own else &flipped, in, probe), 16);
+        addTests(b, check, tests, filters, every_model, name, suites(b, if (in == probe) &own else &flipped, in, probe), 16);
     }
 
     for (graph.drivers) |driver| {
@@ -234,7 +235,7 @@ fn suites(b: *std.Build, instance: *const Modules, in: bool, own: bool) *Module 
 /// `root`'s tests: type-checked by `check`, run by `test` and by
 /// `test-<name>`, `shards` processes of one binary at a time. The runner
 /// chooses the tests, so a filter compiles nothing.
-fn addTests(b: *std.Build, check: *std.Build.Step, tests: *std.Build.Step, filters: []const []const u8, name: []const u8, root: *Module, shards: usize) void {
+fn addTests(b: *std.Build, check: *std.Build.Step, tests: *std.Build.Step, filters: []const []const u8, every_model: bool, name: []const u8, root: *Module, shards: usize) void {
     const options: std.Build.TestOptions = .{ .name = name, .root_module = root, .test_runner = .{ .path = b.path("tests/runner.zig"), .mode = .simple } };
     check.dependOn(&b.addTest(options).step);
     const binary = b.addTest(options);
@@ -243,6 +244,7 @@ fn addTests(b: *std.Build, check: *std.Build.Step, tests: *std.Build.Step, filte
         const run = b.addRunArtifact(binary);
         run.addArg(b.fmt("shard={d}/{d}", .{ shard, shards }));
         for (filters) |filter| run.addArg(b.fmt("filter={s}", .{filter}));
+        if (every_model) run.addArg("every-model");
         // A filtered run names what it ran; a whole one is silent, and kept while nothing changes.
         if (filters.len > 0) {
             run.addArg("verbose");

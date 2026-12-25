@@ -154,8 +154,8 @@ test "a card that leaves things out draws what it draws in ngspice, at rest and 
         if (off > 0) std.debug.print("{s}: {d} rows off, of {d} biases\n", .{ card.name, off, card.points.len });
         failures += @intFromBool(off > 0);
     }
-    if (compared == 0) return error.SkipZigTest;
     try testing.expectEqual(0, failures);
+    if (compared < fixture.cards.len) return error.SkipZigTest;
 }
 
 test "a node held by the channel of a pass gate alone stands where ngspice has it, at rest and in small signal" {
