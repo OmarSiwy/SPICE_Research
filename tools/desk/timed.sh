@@ -21,7 +21,10 @@ export CPUS=$cpus
 work() { awk -v want=" $(echo $set_) " '/^cpu[0-9]/{if (index(want, " " substr($1, 4) " ")) s += $2 + $3 + $4 + $7 + $8} END {print s}' /proc/stat; }
 own() { awk '{print $16 + $17}' /proc/$$/stat; }
 a=$(work); t=$(date +%s%N); o=$(own)
+python3 -I "$d/who.py" $cpus "$(ps -o sid= -p $$ | tr -d ' ')" > "/tmp/who.$$" 6>&- 7>&- 8>&- & who=$!
 taskset -c $cpus "$@" 6>&- 7>&- 8>&-; code=$?
+kill $who; wait $who 2>/dev/null
 others=$(( $(work) - a - ($(own) - o) )); took=$(( ($(date +%s%N) - t) / 10000000 )); share=$(( took > 0 ? 100 * others / took : 0 ))
-[ $share -lt 60 ] && echo "ALONE on $cpus (others: $share% of a core)" || echo "DISTURBED on $cpus (others: $share% of a core): void"
+[ $share -lt 60 ] && echo "ALONE on $cpus (others: $share% of a core)" || echo "DISTURBED on $cpus (others: $share% of a core): void; $(cat "/tmp/who.$$")"
+rm -f "/tmp/who.$$"
 exit $code

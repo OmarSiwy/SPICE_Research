@@ -495,7 +495,8 @@ reference-entries	taken	taken: the card's pattern is built from the same record,
 kernel-diode	taken	taken: the card's kernels are made from the same shapes; not timed there
 kernel-one	taken	does not apply: a card pads no vector
 kernel-old-mos	taken	taken: the card's kernels are made from the same shapes; not timed there
-kernel-many-cards	planned: a table by lane, for circuits of few transistors a size	open: a card has no vector to fill, but a launch a card is dearer still
+kernel-soi	taken	taken: the card's kernels are made from the same shapes; not timed there
+kernel-many-cards	closed: 1.000 of the time, the table by lane costs what the fuller vector saves	open: a card has no vector to fill, but a launch a card is dearer still
 replay-inner	built: the judged rule on a closed transistor, a record of 384 bytes and one of 320	the same rule; the record suits a host's cache lines, a card wants its columns
 inner-closed	built: dense elimination of up to five rows a transistor, four side by side	a good fit: no transistor waits for another, and the matrix loses three rows of four
 held-own-g	closed: more directions on three decks of four	the same counts
@@ -510,6 +511,7 @@ nl-shards	open: 2.8 times on four cores at 175 MB	closed, argued: as nl-keys
 nl-grow	built	closed, argued: as nl-keys
 nl-direct	built	closed, argued: it ends before the first iteration
 nl-compose	built: 1 unknown pair and one linear device a source	the same rows on a card; a table is the better answer there too
+nl-handover	open: 350 ms a deck with 1,000 different cards, 2 with ten	closed, argued: the reader runs on the CPU
 rv-gap	not built, the lead's decision: ngspice's steps (SC12), `trtol` for more care; VACASK 0.22 of the error for 1.17 times the steps, `trtol` 3.5 0.37 for 1.2 times the iterations (sram_10k)	the same steps on a card, so the same answer
 rob-one-book	closed, measured: the model's sum equals the history to the bit once it takes no step-old $prev (DECISIONS M6)	the same: the sum lies in the model, nothing in the history to shift
 rob-all-models	taken	taken: the oracle runs the card's kernels against the host's
@@ -524,10 +526,13 @@ core-expression	built: folding, and the tape by `bsource.va`	open: a tape is one
 held-met	closed: 0.998 of the time over eight held circuits, for 11 lines; one inverse of `tran_post_2k` 67 to 7 ms	closed: 1.010, 1.003 and 0.999 on the card path, which makes four such factors a run
 card-upper	not asked: the CPU's vectors take two bytes an index under 65,536 unknowns and four over (short-index)	taken: a matrix of up to a million rows at 6 bytes an entry; whole products to the bit, the host's 62 steps on 152,974 unknowns; not timed on a card yet
 card-renew	taken long ago: the held solver makes a factor of its own matrix when its directions grow (HF1 to HF6)	taken: 253 to 12 s of solves over 3.5 ns of a switching memory; a write and a read whole in at most 0.44 of four cores' time
+card-stop	not asked here: the CPU's window has its own count (mx-window)	closed, counted: fewer applications, but 14 to 45% more rounds, and answers up to 1.1e-3 V away
+card-slices	cannot exist: a processor's vector already takes the steps side by side	open: a bench only, 1,044 us an application for 1,457 on an RTX 3070, not built
+card-asleep	taken long ago: replay (r5t-R1, ce-budget), 26.6% evaluated on `layout_rw`	closed, counted: 59% awake at 12 steps by 1 uV
+card-f32-basis	not asked: the CPU's window keeps its own basis	closed, counted: 1.030 of the applications, twice the inverses
 card-sweeps	not asked: the CPU factors by the tree, in 0.5 s	closed for now, counted: two sweeps do for 1.025 times the applications on one circuit, three and five do not (1.18, 1.20); no kernel written
 card-long-rows	cannot exist: the CPU walks a triangle's rows, it holds no inverse	taken: 3.9 s of `layout_rw` on an RTX 3070 (the whole run 47.5 s for 56.1, the rest by chance), for circuits whose inverse has rows over 4,096 entries; 2.5 to 3.7 of 21 s argued for an H100, not run
 card-next-inverse	cannot exist: the CPU holds no inverse; its thinned factor is made in milliseconds	closed, argued: the count holds at 0.98 of the applications, but it saves 0.6 of 47.5 s on an RTX 3070
-card-asleep	taken long ago: bypass by budget, 26.6% of the evaluations on `layout_rw`	open, priced: at most 13.3 of 56 s where double precision is 1/64, 0.8 of 21 on an H100
 lin-constant-models	built: the step-size plane, and one factor a length of step	applies: a constant matrix is one factor on the card and solves after it
 dev-timer-state	built: 408 values an instance less	applies: the same planes would lie in the card's memory
 lin-tied-sources	built: the sources of a linear circuit leave before the factor, exactly	the same mathematics before the launch; the card's factor then needs no pivoting on such a grid
