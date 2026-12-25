@@ -106,7 +106,7 @@ CARDS = {
     "bsim4_metal_gate_substrate_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mtrlmod=1 epsrsub=11.14", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_metal_gate_shift_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mtrlmod=1", "w=1e-6 l=1e-7 delvto=0.3", SHORT, ""),
     "bsim4_channel_tunnel_depleted_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=2 ngate=5e19 toxe=1e-9", "w=1e-6 l=5e-6", SHORT, ""),
-    "bsim4_body_tunnel_depleted_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igbmod=1 ngate=5e19 toxe=1.8e-9", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_body_tunnel_depleted_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igbmod=1 ngate=5e19 toxe=1e-9", "w=5e-6 l=5e-6", SHORT, ""),
     "bsim4_ends_no_pitch_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=16.88 rgeomod=7 dmcgt=3.59e-8", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_tunnel_ends_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 dlcig=2e-9 toxe=1e-9", "w=1e-6 l=1e-7", SHORT, ""),
     # A transistor that shares its source with its neighbour, as extracted ones do: the area is counted once.
