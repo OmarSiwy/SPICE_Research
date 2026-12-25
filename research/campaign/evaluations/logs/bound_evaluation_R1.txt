@@ -1,5 +1,0 @@
-case               most `evaluation` could save: time on 1, 4, 16, 64 cores, with a card
-tran_chain_10k        1.01    1.01    1.01    1.01    1.81
-sram_10k              2.76    1.59    1.16    1.04    1.21
-ring_10k              2.75    1.69    1.21    1.05    1.51
-logic_1k              1.99    1.30    1.08    1.06    2.14

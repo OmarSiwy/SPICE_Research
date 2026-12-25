@@ -1,9 +1,0 @@
-SRAM write, one state (mV): 12 parameters, truth 3.853e-05 +- 1e-06, about 4000 runs
-  shift from the linear model (r1-A5)      estimate 1.031e-23, relative error 1.000 at 4002 runs:         6x fewer; bias -100.0% (inf of its error)
-  shift found by search (li-IS)            estimate 3.845e-05, relative error 0.033 at 4000 runs:      5908x fewer; bias -0.2% (0.4 of its error)
-  blockade (li-block)                      estimate 3.22e-05, relative error 0.264 at 13114 runs:        28x fewer; bias -16.4% (5.0 of its error)
-SRAM write, either state (mV): 12 parameters, truth 7.707e-05 +- 2e-06, about 4000 runs
-  shift from the linear model (r1-A5)      estimate 1.398e-45, relative error 1.000 at 4002 runs:         3x fewer; bias -100.0% (inf of its error)
-  shift found by search (li-IS)            estimate 5.019e-05, relative error 0.832 at 4000 runs:         5x fewer; bias -34.9% (2.9 of its error)
-  blockade (li-block)                      estimate 8.604e-05, relative error 0.200 at 12918 runs:        25x fewer; bias +11.6% (4.5 of its error)
-  shift to both regions                    estimate 7.692e-05, relative error 0.034 at 4000 runs:      2883x fewer; bias -0.2% (0.4 of its error)

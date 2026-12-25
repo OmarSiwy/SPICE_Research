@@ -1,4 +1,0 @@
-logic_10k: 4 cards, 10444 devices; two points on one instance give the pattern of 4,096 random ones for 4; patterns (rows d g s b) ['xxxx....xxxxx.xx']; probing costs 20888 evaluations by instance, 8 by card
-sram_10k: 8 cards, 10216 devices; two points on one instance give the pattern of 4,096 random ones for 8; patterns (rows d g s b) ['xxxx....xxxxx.xx']; probing costs 20432 evaluations by instance, 16 by card
-op_mesh_1k: 2 cards, 1152 devices; two points on one instance give the pattern of 4,096 random ones for 2; patterns (rows d g s b) ['xxxx....xxxxx.xx']; probing costs 2304 evaluations by instance, 4 by card
-tran_chain_10k: 2 cards, 10000 devices; two points on one instance give the pattern of 4,096 random ones for 2; patterns (rows d g s b) ['xxxx....xxxxx.xx']; probing costs 20000 evaluations by instance, 4 by card

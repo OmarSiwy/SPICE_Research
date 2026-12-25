@@ -1,5 +1,0 @@
-digital_pll rtold least 709.5 median 783.9 replaytime least 736.0 median 778.0 new over old 1.003 (0.928; 1.088)
-caravel_clocking rtold least 723.1 median 765.9 replaytime least 710.8 median 769.2 new over old 0.994 (0.836; 1.209)
-logic_10k rtold least 500.4 median 546.9 replaytime least 497.8 median 541.8 new over old 1.000 (0.693; 1.082)
-sram_10k rtold least 560.4 median 593.9 replaytime least 551.3 median 592.4 new over old 0.989 (0.892; 1.083)
-ALONE: others used 7% of a core over 270 s

@@ -1,8 +1,0 @@
-=== start tag=8e39dfe run=run-1 commit=8e39dfe phases=[host build siblings pool measure] cpus=32 2026-12-21T07:37:51Z after 0 s
-avx512: avx512_bf16 avx512_bitalg avx512_vbmi2 avx512_vnni avx512_vp2intersect avx512_vpopcntdq avx512bw avx512cd avx512dq avx512f avx512ifma avx512vbmi avx512vl 
-cpu fingerprint addd7deef1f33061
-=== after host 2026-12-21T07:37:53Z after 2 s
-sha256sum: models/bsim4va.va: No such file or directory
-models/bsim4va.va: FAILED open or read
-sha256sum: WARNING: 1 listed file could not be read
-FATAL models

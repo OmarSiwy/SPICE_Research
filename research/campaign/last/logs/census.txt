@@ -1,6 +1,0 @@
-slots: floor 0.50 ns on A100, 1.51x below the time; carried to H100: 0.23 ns against 0.441 measured, off by 1.95x
-slots: floor 0.15 ns on H100, 2.94x below the time; carried to A100: 1.47 ns against 0.754 measured, off by 1.95x
-bytes: floor 0.78 ns on A100, 0.97x below the time; carried to H100: 0.41 ns against 0.441 measured, off by 1.09x
-bytes: floor 0.42 ns on H100, 1.05x below the time; carried to A100: 0.82 ns against 0.754 measured, off by 1.09x
-H100: bytes at the copy rate alone, nothing fitted: 0.42 ns against 0.441; without the spills 0.08
-A100: bytes at the copy rate alone, nothing fitted: 0.78 ns against 0.754; without the spills 0.14

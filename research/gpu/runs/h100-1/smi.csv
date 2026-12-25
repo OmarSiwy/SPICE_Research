@@ -1,2 +1,0 @@
-name, driver_version, memory.total [MiB], clocks.max.sm [MHz], clocks.max.memory [MHz]
-NVIDIA H100 80GB HBM3, 620.70.10, 81559 MiB, 1980 MHz, 2619 MHz

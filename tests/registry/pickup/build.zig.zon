@@ -1,8 +1,0 @@
-.{
-    .name = .registry_pickup,
-    .version = "0.0.0",
-    .fingerprint = 0x67e572f94b97a6e9,
-    .minimum_zig_version = "0.17.1",
-    .dependencies = .{},
-    .paths = .{ "build.zig", "build.zig.zon", "registry.zig", "contract.zig", "main.zig", "found" },
-}

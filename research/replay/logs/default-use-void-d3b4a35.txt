@@ -1,6 +1,0 @@
-| Case | Transistors | `bypass=none`, ms | Replay, ms | None over replay, median (least; most) | Woken |
-|---|---|---|---|---|---|
-| `digital_pll_use` | 4343 | 4187.75 | 3197.79 | 1.27x (1.01; 1.53) | 20% |
-| `caravel_clocking_use` | 4624 | 5727.55 | 4290.87 | 1.29x (1.08; 1.53) | 17% |
-part 2: holds
-DISTURBED: others used 20% of a core over 372 s | 4 s /opt/claude-code/bin/claude mcp serve --transport http --port 28471 --result-for in /home/claude; 3 s /usr/libexec/gcc/x86_64-linux-gnu/13/cc1plus -quiet -I /home/claude/work/testbed in /home/claude/work/cc-r7-b/research/campaign/card; 2 s /usr/libexec/gcc/x86_64-linux-gnu/13/cc1plus -quiet -I /home/claude/work/testbed in /home/claude/work/cc-r7-b/research/campaign/card/first; 1 s /home/claude/work/testbed-data-r7b/nv/nvidia/cu13/bin/../nvvm/bin/cicc --c++17 - in /home/claude/work/cc-r7-b/research/campaign/card

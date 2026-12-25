@@ -1,9 +1,0 @@
-case             tied | transistor-steps vds >= 0 (all, awake) | blocks of 8 tied and all forward (all, awake)
-tran_chain_100   100% |  93.3%  84.2% |  72.2%  30.6%
-tran_chain_1k    100% |  99.3%  84.2% |  96.9%  30.6%
-tran_post_2k     100% |  99.9%  88.2% |  99.3%  48.8%
-ring_1k           98% |  87.7%  84.5% |  46.2%  28.9%
-logic_100         81% |  76.1%  75.1% |  40.5%  35.6%
-logic_1k          79% |  70.1%  70.6% |  25.1%  24.2%
-sram_1k           68% |  81.8%  74.3% |  61.1%  51.8%
-sampler_1k        62% |  61.6%  61.2% |  23.9%  26.4%

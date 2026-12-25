@@ -1,6 +1,0 @@
-5232 nodes, 10444 transistors, 28284 entries, 131604 device values pulled into them; mean window 26.3 steps
-a round moves 424 MB, 26% of it scattered; an application 67 MB, 14%; the whole loop 23.4 GB
-H100 as laid out  : evaluation  3.5, launches and waits  8.6, time chains  2.6, bytes  3.9 in rounds +  4.4 in applications; ALL  22.8 ms
-H100 every sector : evaluation  3.5, launches and waits  8.6, time chains  2.6, bytes  6.3 in rounds +  6.2 in applications; ALL  27.1 ms
-A100 as laid out  : evaluation  5.9, launches and waits  9.6, time chains  3.4, bytes  6.9 in rounds +  7.8 in applications; ALL  33.5 ms
-A100 every sector : evaluation  5.9, launches and waits  9.6, time chains  3.4, bytes 11.3 in rounds + 11.0 in applications; ALL  41.2 ms

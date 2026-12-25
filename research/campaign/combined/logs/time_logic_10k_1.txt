@@ -1,9 +1,0 @@
-Intel(R) Xeon(R) Processor @ 2.30GHz; load 1.21
-logic_10k
-  ngspice KLU                                    11893.5 ms (11172.2 to 13638.7)
-  a-timed                                          488.5 ms (465.8 to 582.0)  24.3x
-    parts: assemble_s 0.06717, bound_s 0.01463, evaluate_s 0.0835, factor_s 0.01568, krylov_s 0.2303, linear_s 0.257, loop_s 0.4914, orthogonal_s 0.01602, product_s 0.05589, publish_s 0.01595, setup_s 0.005383, sweep_s 0.1137, test_s 0.04651
-    steps 101, rejected 0, iterations 286, evaluations 351993, factors 13, solves 1670; added error {'worst': 1.31165604889e-06, 'rms': 2.07630402557e-08}
-  ci-relax-timed                                  1053.2 ms (988.2 to 1253.0)  11.3x
-    parts: bound_ms 143.7, evaluate_ms 302.3, gather_ms 215.2, loop_ms 1067, solve_ms 372.2, step_ms 7.488
-    steps 101, rejected 0, iterations 1176, evaluations 1137068, factors 0, solves 0; added error {'worst': 2.04008382942e-06, 'rms': 5.04022669421e-08}
