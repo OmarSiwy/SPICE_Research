@@ -6,6 +6,10 @@
 //   Macquarie University).
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
+// Changed here, 24 December 2026, against psmodel.c and jfet2temp.c (docs/PROVENANCE.md): the gate current's temperature factor
+// takes kT/q without N; the channel's potential is PB at the device's temperature; HFGAM is LFGAM where not given; HFE1 goes
+// with the drain's voltage and HFE2 with the source's, and the feedbacks read the trapped voltages; the traps and the heat are
+// there at small signal; the gate charge smooths over XI WOO/(XI + 1)/2 and its halves are added up along their own voltages.
 //
 // Topology: D-RD-d', S-RS-s', gate junctions g-d' and g-s' with forward
 // exponential and reverse breakdown, and the PS dual-power-law channel between
@@ -15,8 +19,8 @@
 // Rate dependence: psmodel.c's discrete filters
 // (v_trap = h*v_trap_prev + (1-h)*v, h = (taug/(taug+dt/4))^4) are written as
 // single-pole ddt lowpasses on internal nodes ntgs/ntgd (gate traps,
-// tau = taug) and ntp (dissipated power, tau = taud). ddt() is gated by
-// analysis("tran") because the reference uses h = 0 in DC and AC.
+// tau = taug) and ntp (dissipated power, tau = taud), which is PSacload's
+// 1/(1 + j omega tau) at small signal.
 
 `include "constants.vams"
 `include "disciplines.vams"
@@ -117,17 +121,39 @@ module jfet2(d, g, s);
         end
     endfunction
 
+    // The whole gate charge (psmodel.c's qgg): Statz's, linear in the voltage past vmax.
+    analog function real qgate;
+        input vgsx, vgdx, cs, cd, gam, pbx, alphax, vtox, vmx, xcx;
+        real vgsx, vgdx, cs, cd, gam, pbx, alphax, vtox, vmx, xcx;
+        real vds, vert, veff, vnr, vnew, qrt, vx, ext;
+        begin
+            vds  = vgsx - vgdx;
+            vert = sqrt(vds * vds + alphax);
+            veff = 0.5 * (vgsx + vgdx + vert) + gam * vds;
+            vnr  = (1.0 - xcx) * (veff - vtox);
+            vnew = veff + 0.5 * (sqrt(vnr * vnr + 0.04) - vnr);
+            if (vnew < vmx) begin
+                ext = 0.0;
+                qrt = sqrt(1.0 - vnew / pbx);
+            end else begin
+                vx  = 0.5 * (vnew - vmx);
+                qrt = sqrt(1.0 - vmx / pbx);
+                ext = vx * (2.0 + vx / (pbx - vmx)) / qrt;
+            end
+            qgate = cs * (2.0 * pbx * (1.0 - qrt) + ext) + cd * (veff - vert);
+        end
+    endfunction
+
     // bias-independent prep
     real aeff, tdev, tnomk, vt, vtnom, nvt, fact1, fact2, egfet, egnom;
     real argt, argn, pbfact, pbfactn, pbo, gmaold, gmanew, cjfact, cjfact1;
-    real pb_t, isat, ibrk, vcrit, grd, grs, fourkt, htr;
+    real pb_t, isat, ibrk, vcrit, grd, grs, fourkt, hfgamx;
     real woo, xiwoo, za, d3, czgs, czgd, alphac, vmax;
     // V()-dependent chain
     real vgs, vgd, vds, vgsf, vgdf, mode, vdse;
     real vgsa, vgda, vgsat, vgdat, lfgt, hfgt, hfet, vgst, vgt, vstx, sarg;
     real vgte, vdp, vsatf, vsat, aa, aaa, argz, vdt, vgm, idr, idclm, id, pbar;
-    real vert, veff, vnr, vnrt, vnew, qrt, vx, par, ext, qgg, cfac, cgso;
-    real cpm, cplus, cminus, ccgs, ccgd, ctot, qgs, qgd, gm;
+    real qnow, qwas, qold, qnew, qgs, qgd, started, gm;
 
     analog begin
         aeff = area * m;
@@ -156,7 +182,7 @@ module jfet2(d, g, s);
         pb_t    = fact2 * pbo + pbfact;
         gmanew  = (pb_t - pbo) / pbo;
         cjfact1 = 1.0 + 0.5 * (4e-4 * (tdev - 300.15) - gmanew);
-        isat = is * aeff * exp((tdev / tnomk - 1.0) * 1.11 / nvt);
+        isat = is * aeff * exp((tdev / tnomk - 1.0) * 1.11 / vt);
         ibrk = ibd * aeff;
         // Vcrit per gate junction. IS = 0 has no junction to limit.
         if (isat > 0.0) vcrit = nvt * ln(nvt / (1.4142135623730951 * isat));
@@ -169,17 +195,15 @@ module jfet2(d, g, s);
         if (rd > 0.0) grd = aeff / rd;
         if (rs > 0.0) grs = aeff / rs;
 
-        woo   = pb - vto;
+        woo   = pb_t - vto;
         xiwoo = xi * woo;                       // channel: vsat -> vgt at XI >> 1
         za    = sqrt(1.0 + z) / 2.0;
         d3    = p / (q * pow(woo, p - q));
         czgs  = cgs * aeff * cjfact * cjfact1;
         czgd  = cgd * aeff * cjfact * cjfact1;
-        // Charge-model smoothing: O((woo/(xi+1))^2) so that vert -> |vds| and
-        // C(0) = CGS at zero bias. Not the channel's xi*woo: with it xi cancels
-        // and vert(0) = woo/2, which puts a default card in the FC
-        // forward-extension branch with qgg(0) != 0.
-        alphac = woo * woo / (4.0 * (xi + 1.0) * (xi + 1.0));
+        // Between drain and source the charge changes hands over the knee, PSinstanceinit's ALPHA.
+        alphac = xiwoo * xiwoo / (4.0 * (xi + 1.0) * (xi + 1.0));
+        hfgamx = $param_given(hfgam) ? hfgam : lfgam;
         vmax   = fc * pb_t;
 
         // ---- bias: polarity-normalized (all math below is NJF) and limited.
@@ -191,12 +215,11 @@ module jfet2(d, g, s);
         vgd = jtype * $limit(V(g, di), "pnjlim", nvt, vcrit);
         vds = vgs - vgd;
 
-        // Trap filters: tau*dV/dt = v - V, i.e. V -> v (h = 0) in DC and AC.
-        htr = analysis("tran") ? 1.0 : 0.0;
+        // Trap filters: tau*dV/dt = v - V, i.e. V = v at rest.
         // jfet2trun.c truncates qgs and qgd only: the trap and thermal
         // lowpasses and the drain-source cap join no LTE check.
-        (* vera_lte = 0 *) I(ntgs) <+ (V(ntgs) - vgs) * 1.0 + htr * ddt(taug * V(ntgs));
-        (* vera_lte = 0 *) I(ntgd) <+ (V(ntgd) - vgd) * 1.0 + htr * ddt(taug * V(ntgd));
+        (* vera_lte = 0 *) I(ntgs) <+ (V(ntgs) - vgs) * 1.0 + ddt(taug * V(ntgs));
+        (* vera_lte = 0 *) I(ntgd) <+ (V(ntgd) - vgd) * 1.0 + ddt(taug * V(ntgd));
         vgsf = V(ntgs);
         vgdf = V(ntgd);
 
@@ -214,9 +237,9 @@ module jfet2(d, g, s);
 
         // Rate-dependent threshold: LF feedback on the trapped drain bias plus
         // the HF terms, which vanish when the filters have settled.
-        lfgt = lfgam - lfg1 * vgsa + lfg2 * vgda;
-        hfgt = hfgam - hfg1 * vgsa + hfg2 * vgda;
-        hfet = hfeta - hfe1 * vgsa + hfe2 * vgda;
+        lfgt = lfgam - lfg1 * vgsat + lfg2 * vgdat;
+        hfgt = hfgamx - hfg1 * vgsat + hfg2 * vgdat;
+        hfet = hfeta - hfe1 * vgdat + hfe2 * vgsat;
         vgst = vgsa - vto - lfgt * vgdat
              + hfet * (vgsat - vgsa) + hfgt * (vgdat - vgda);
 
@@ -253,43 +276,25 @@ module jfet2(d, g, s);
         if (vgt <= 0.0) idclm = 0.0;
 
         // Self-heating: filtered dissipation, then the thermal reduction.
-        (* vera_lte = 0 *) I(ntp) <+ (V(ntp) - vdse * idclm) * 1.0 + htr * ddt(taud * V(ntp));
+        (* vera_lte = 0 *) I(ntp) <+ (V(ntp) - vdse * idclm) * 1.0 + ddt(taud * V(ntp));
         pbar = V(ntp);
         id   = mode * idclm / (1.0 + pbar * delta / aeff);
 
-        // Statz gate charge (qgg) with the FC forward extension, partitioned
-        // between the two junctions by the smoothed vds ratio.
-        vert = sqrt(vds * vds + alphac);
-        veff = 0.5 * (vgs + vgd + vert) + acgam * vds;
-        vnr  = (1.0 - xc) * (veff - vto);
-        vnrt = sqrt(vnr * vnr + 0.04);
-        vnew = veff + 0.5 * (vnrt - vnr);
-        cfac = 0.5 * (1.0 + xc + (1.0 - xc) * vnr / vnrt);
-        if (vnew < vmax) begin
-            qrt  = sqrt(1.0 - vnew / pb_t);
-            qgg  = czgs * 2.0 * pb_t * (1.0 - qrt) + czgd * (veff - vert);
-            cgso = cfac / qrt;
+        // Statz gate charge, each half added up from the last accepted point along its own voltage by the mean of the two
+        // paths there, as PScharge does; at the first point both halves are the whole. A variable holds what that point
+        // left until it is assigned, and $prev what an argument was there.
+        qnow = qgate(vgs, vgd, czgs, czgd, acgam, pb_t, alphac, vto, vmax, xc);
+        if (started == 0.0) begin
+            qgs = qnow;
+            qgd = qnow;
         end else begin
-            vx   = (vnew - vmax) / 2.0;
-            par  = 1.0 + vx / (pb_t - vmax);
-            qrt  = sqrt(1.0 - vmax / pb_t);
-            ext  = vx * (1.0 + par) / qrt;
-            qgg  = czgs * (2.0 * pb_t * (1.0 - qrt) + ext) + czgd * (veff - vert);
-            cgso = cfac * par / qrt;
+            qwas = qgate($prev(vgs), $prev(vgd), czgs, czgd, acgam, pb_t, alphac, vto, vmax, xc);
+            qold = qgate($prev(vgs), vgd, czgs, czgd, acgam, pb_t, alphac, vto, vmax, xc);
+            qnew = qgate(vgs, $prev(vgd), czgs, czgd, acgam, pb_t, alphac, vto, vmax, xc);
+            qgs = qgs + 0.5 * (qnow - qold + qnew - qwas);
+            qgd = qgd + 0.5 * (qnow - qnew + qold - qwas);
         end
-        cpm    = vds / vert;
-        cplus  = (1.0 + cpm) / 2.0;
-        cminus = (1.0 - cpm) / 2.0;
-        ccgs   = cgso * czgs * (cplus + acgam) + czgd * (cminus + acgam);
-        ccgd   = cgso * czgs * (cminus - acgam) + czgd * (cplus - acgam);
-        ctot   = ccgs + ccgd;
-        if (ctot > 0.0) begin
-            qgs = qgg * ccgs / ctot;
-            qgd = qgg * ccgd / ctot;
-        end else begin
-            qgs = 0.0;
-            qgd = 0.0;
-        end
+        started = 1.0;
 
         // Stamps: the two gate junctions with their charges, then the channel.
         // jtype on every terminal contribution (JFET2type in the reference).

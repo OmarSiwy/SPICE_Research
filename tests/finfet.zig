@@ -180,6 +180,24 @@ test "a sweep that switches self-heating on decides the nodes anew at each point
     };
 }
 
+test "a node at the temperature of a cold card is refused, and ground takes its place where the caller has no say" {
+    // Oracle: the source: `Temp(t) <+ 0` without self-heating, so a node there would be shorted to ground, and one that
+    // nothing else holds would have no equation.
+    if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
+    const gpa = testing.allocator;
+    const card = try device.prepare(gpa, .bsimcmg, &.{}, &.{});
+    defer gpa.free(card);
+    var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 5, .name_bytes = 5, .batches = 1 });
+    defer builder.deinit();
+    const batch = try device.productionCard(&builder, .bsimcmg, card, 1);
+    var nodes: [5]core.circuit.NodeId = undefined;
+    for (&nodes, "dgset") |*node, name| node.* = builder.node(&.{name});
+    try testing.expectError(error.GroundedTerminal, batch.instance(&builder, &nodes, &.{}));
+    batch.tie(&nodes);
+    try testing.expect(nodes[4] == core.circuit.ground and nodes[3] != core.circuit.ground);
+    try batch.instance(&builder, &nodes, &.{});
+}
+
 test "their small signals are ngspice's, at the drain and at the gate" {
     // Oracle: the fixture, 1 V at every gate at 1 GHz: the transconductance and the capacitances of 18 biases.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

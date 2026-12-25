@@ -86,6 +86,9 @@ pub const Habits = struct {
     /// Newton iterations a step: per attempt of a transient, per point of
     /// a sweep, of the whole operating point.
     iterations: Range,
+    /// The share of the transistors an iteration evaluates where replay lets
+    /// the others sleep; it says nothing of a run without replay.
+    awake: Range = .exactly(1),
     /// Recorded runs the middle rests on; 0 when it is assumed.
     runs: u32,
     /// Whether those runs were of this very circuit and query.

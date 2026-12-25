@@ -4,3 +4,4 @@ docs/research/*.tsv merge=union
 docs/research/verdicts/*.md merge=union
 # Every branch adds lines at the head of the log: a merge keeps both sides.
 docs/research/16-log.md merge=union
+docs/research/lessons-machine.md merge=union

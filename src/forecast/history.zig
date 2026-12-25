@@ -44,8 +44,12 @@ pub const Record = struct {
     iterations: u64,
     /// Iterations of the operating point the query started from; 0 for none, or not known.
     start_iterations: u64 = 0,
+    /// The share of the transistors its iterations evaluated under replay; 0 without replay, or not known.
+    awake: f64 = 0,
     /// Seconds of the rounds it took at the prices of the time, without a pace.
     priced_seconds: f64,
+    /// Seconds those prices gain from every transistor asleep to all awake.
+    waking_seconds: f64 = 0,
     /// Seconds the simulation took, its set-up left out.
     simulated_seconds: f64,
     /// Seconds the caller waited, set-up included, and what it was told before.
@@ -101,13 +105,14 @@ const Sampled = struct {
 
 /// The habits assumed of a kind with no recorded run. The low ends are
 /// bounds: Newton never accepts its first iteration, so a point takes two.
-/// The rest is argued from the comparison's runs (docs/DECISIONS.md FC2).
+/// The rest is argued from the comparison's runs (docs/DECISIONS.md FC2); the
+/// share awake is the least, the median and the most of 36 circuits (FC14).
 pub fn assumed(kind: Kind) Habits {
     const one: Range = .exactly(1);
     return switch (kind) {
         .op => .{ .steps = one, .iterations = .{ .low = 2, .middle = 7, .high = 60 }, .runs = 0 },
         .dc => .{ .steps = one, .iterations = .{ .low = 2, .middle = 2.5, .high = 6 }, .runs = 0 },
-        .tran => .{ .steps = .{ .low = 1, .middle = 1.05, .high = 2 }, .iterations = .{ .low = 2, .middle = 2.5, .high = 3.5 }, .runs = 0 },
+        .tran => .{ .steps = .{ .low = 1, .middle = 1.05, .high = 2 }, .iterations = .{ .low = 2, .middle = 2.5, .high = 3.5 }, .awake = .{ .low = 0.005, .middle = 0.3, .high = 0.6 }, .runs = 0 },
         .ac => .{ .steps = one, .iterations = .exactly(0), .runs = 0 },
     };
 }
@@ -122,24 +127,28 @@ pub fn habits(records: []const Record, kind: Kind, circuit: u64) Habits {
     const steps_own = sampled(records, kind, .{ .circuit = circuit }, stepsOf, {});
     if (steps_own.count > 0) {
         const iterations_own = sampled(records, kind, .{ .circuit = circuit }, iterationsOf, {});
-        return .{ .steps = steps_own.widened(1, 1), .iterations = iterations_own.widened(1, 0), .runs = steps_own.count, .same_circuit = true };
+        const awake_own = sampled(records, kind, .{ .circuit = circuit }, awakeOf, {});
+        return .{ .steps = steps_own.widened(1, 1), .iterations = iterations_own.widened(1, 0), .awake = if (awake_own.count > 0) awake_own.widened(1, 0) else prior.awake, .runs = steps_own.count, .same_circuit = true };
     }
     const steps = sampled(records, kind, .any, stepsOf, {});
     // Every transient starts from an operating point: its record holds that one's rounds too.
     const iterations = if (kind == .op) sampled(records, null, .any, startOf, {}) else sampled(records, kind, .any, iterationsOf, {});
-    return .{ .steps = blend(prior.steps, steps, 1), .iterations = blend(prior.iterations, iterations, 2), .runs = iterations.count };
+    var awake = blend(prior.awake, sampled(records, kind, .any, awakeOf, {}), 0);
+    awake.high = @min(1, awake.high);
+    return .{ .steps = blend(prior.steps, steps, 1), .iterations = blend(prior.iterations, iterations, 2), .awake = awake, .runs = iterations.count };
 }
 
 /// The pace of runs of `kind` on the machine hashed `hardware`, null until
 /// three are recorded there: each run's time over the middle that `told`
-/// would have given it, its rounds' miss and its prices' together, for the
-/// two do not go wrong at once. Where `told` is the circuit's own earlier runs
+/// would have given it, the misses of its rounds, of its share awake and of its
+/// prices together, for they do not all go wrong at once. Where `told` is the circuit's own earlier runs
 /// its rounds are known, and only the prices' miss counts.
 pub fn pace(records: []const Record, kind: Kind, hardware: u64, told: Habits) ?Pace {
     var seen = sampled(records, kind, .{ .hardware = hardware }, struct {
         fn missed(record: Record, habit: Habits) f64 {
-            const priced = record.simulated_seconds / record.priced_seconds;
-            return if (habit.same_circuit) priced else priced * roundsOver(record, habit);
+            if (habit.same_circuit) return record.simulated_seconds / record.priced_seconds;
+            const at_middle = record.priced_seconds + (if (record.awake > 0) habit.awake.middle - record.awake else 0) * record.waking_seconds;
+            return record.simulated_seconds / at_middle * roundsOver(record, habit);
         }
     }.missed, told);
     if (seen.count < runs_middle) return null;
@@ -225,6 +234,10 @@ fn iterationsOf(record: Record) f64 {
     return ratio(record.iterations, record.steps);
 }
 
+fn awakeOf(record: Record) f64 {
+    return record.awake;
+}
+
 /// The iterations of the operating point a run solved, as its query or as its start.
 fn startOf(record: Record) f64 {
     return @floatFromInt(if (record.kind == .op) record.iterations else record.start_iterations);
@@ -252,6 +265,7 @@ fn sound(record: Record) bool {
     for ([_]f64{ record.priced_seconds, record.simulated_seconds, record.taken_seconds }) |seconds| {
         if (!std.math.isFinite(seconds) or !(seconds > 0)) return false;
     }
+    if (!(record.awake >= 0 and record.awake <= 1 and record.waking_seconds >= 0 and record.waking_seconds < std.math.inf(f64))) return false;
     return record.least >= 1 and record.steps >= 1;
 }
 
@@ -330,6 +344,22 @@ test "the pace is this machine's, from three runs on, and holds each run's whole
     try testing.expectEqual(@as(f64, 0.9), pace(&records, .tran, 7, told).?.ratio.middle);
     try testing.expectEqual(@as(?Pace, null), pace(&records, .tran, 8, told));
     try testing.expectEqual(@as(?Pace, null), pace(records[0..2], .tran, 7, told));
+}
+
+test "a run that slept more than it was told to is held against the price of its own share, and teaches the next" {
+    // Oracle: by hand. Three runs of 300 passes, priced 1 s at 0.1 awake where all awake is 5 s
+    // more: at the 0.3 that is told, 2 s, so 1 s taken is a pace of 0.5; the runs' own share, 0.1
+    // each, is the next one's middle, between the assumed ends, and a pace of 1 with it.
+    var records = [_]Record{ transient(1, 100, 200, 1), transient(2, 100, 200, 1), transient(3, 100, 200, 1) };
+    for (&records) |*record| {
+        record.awake = 0.1;
+        record.waking_seconds = 5;
+    }
+    var told: Habits = .{ .steps = .exactly(1), .iterations = .exactly(2), .awake = assumed(.tran).awake, .runs = 3 };
+    try testing.expectApproxEqRel(@as(f64, 0.5), pace(&records, .tran, 7, told).?.ratio.middle, 1e-12);
+    told.awake = habits(&records, .tran, 99).awake;
+    try testing.expectEqual(Range{ .low = 0.005, .middle = 0.1, .high = 0.6 }, told.awake);
+    try testing.expectApproxEqRel(@as(f64, 1), pace(&records, .tran, 7, told).?.ratio.middle, 1e-12);
 }
 
 test "nineteen runs are their own range" {
