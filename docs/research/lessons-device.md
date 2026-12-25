@@ -49,3 +49,5 @@ Each: the rule, what happened, how to avoid it. Ids point into [ideas.tsv](ideas
 23. **Regions timed apart do not add up to a run.** The best count of each region, summed, promised 4 to 5% over four workers on one L3; the built mix was slower on every deck to 10,000 transistors, since one region's output lies in a cache the next one cannot reach. *Do:* call such a sum a bound, and build before believing it. (place-region)
 
 24. **Bound a placement by the data that moves.** L3 groups were shelved as worth under 2%, the barrier's share; they gave 13% over 15 decks. *Do:* count the lines workers read from each other. (r5-place)
+
+35. **Run a transistor backwards too.** Every bench of both kits' makers drives the drain above the source, so 6,541 cards stood wrong the other way round, by up to 8.3%, while all checks passed. *Do:* exchange drain and source in every comparison (DECISIONS M14).

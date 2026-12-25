@@ -307,16 +307,18 @@ pub fn record(answer: *const Answer, option: *const Option, session: run.Session
     var priced: f64 = 0;
     var main: taken_file.Taken = undefined;
     var start: u64 = 0;
+    var waking: f64 = 0;
     for (option.queries, 0..) |*told, row| {
         const extent = told.extent orelse return null;
         if (told.plan.where.window > 1) return null;
         const one = &(told.forecast orelse return null);
         // What the query needs first is not in the report: without a ledger, its middle stands.
         const iterations: u64 = if (row == 0) report.iterations[0] else @intFromFloat(one.rounds.iterations.middle);
-        const took = taken_file.roundsOf(extent, session.circuit, ledger, .from(row), if (row == 0) report.steps[0] else .{}, iterations);
+        const took = taken_file.roundsOf(extent, session.circuit, if (told.plan.what.bypass == .budget) &told.planned.features else null, ledger, .from(row), if (row == 0) report.steps[0] else .{}, iterations);
         if (row == 0) main = took;
         if (row > 0 and extent == .op and probe.enabled) start = took.iterations;
-        priced += one.pricedAt(took.steps, took.iterations);
+        priced += one.pricedAt(took.steps, took.iterations, took.awake);
+        waking += one.waking(took.steps, took.iterations);
     }
     if (!(priced > 0)) return null;
     const features = &option.queries[0].planned.features;
@@ -333,7 +335,9 @@ pub fn record(answer: *const Answer, option: *const Option, session: run.Session
         .steps = main.steps,
         .iterations = main.iterations,
         .start_iterations = start,
+        .awake = main.awake orelse 0,
         .priced_seconds = priced,
+        .waking_seconds = waking,
         // The set-up a preview timed may exceed the run's own; a run simulates at least a little.
         .simulated_seconds = @max(seconds - setup, seconds / 20),
         .taken_seconds = seconds,

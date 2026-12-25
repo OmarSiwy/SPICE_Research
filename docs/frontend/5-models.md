@@ -32,7 +32,7 @@ vf                  =  6.887978e-01
 |---|---|---|
 | `nmos`, `pmos` | M | 1, 2, 3, 6, 9: the classic models; 4, 5: BSIM1, 2; 8, 49: BSIM3, for `.op`, `.dc`, `.tf` and `.sens` only; 14, 54: BSIM4; 55, 56: BSIM-SOI FD, DD; 72: BSIM-CMG, FinFETs; 1040: PSP 103 |
 | `vdmos` | M with three nodes | none: power transistors |
-| `npn`, `pnp` | Q | 1, 2: Gummel-Poon; 4, 9: VBIC; 8: HICUM |
+| `npn`, `pnp` | Q | 1, 2: Gummel-Poon; 4, 9: VBIC; 8: HICUM/L2 3.2.0, where ngspice 47 has 2.4.0 |
 | `d` | D | 1, 3: the junction diode; 6: JUNCAP |
 | `njf`, `pjf` | J | 1, 2 |
 | `nmf`, `pmf`, `nhfet`, `phfet` | Z | 1: MESFET; 2 to 4: MESA; 5, 6: HFET |
@@ -67,7 +67,7 @@ mn out in 0   0   nmos_rvt l=20n nfin=3
 
 A transistor names four nodes. Its temperature is a fifth of its own: with `shmod=1` on the card it heats itself.
 
-**The answers are right, and slow.** Every other transistor here has code written for speed and this one has not yet: a chain of 500 ASAP7 inverters took 17.8 s where ngspice 47 took 5.0 (one core, 24 December 2026).
+**The answers are right, and not yet fast.** Every other transistor here has code written for speed and this one has not yet: a chain of 500 ASAP7 inverters took 4.8 s where ngspice 47 took 5.5 (one core, 24 December 2026).
 
 ## Bins
 

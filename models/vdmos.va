@@ -7,6 +7,8 @@
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
 // Parameter names, units and defaults are ngspice's.
+// Changed here, 24 December 2026: VTO and KP are 3 V and 20 for an n channel where not given, -3 and 10 for a p
+// (vdmosset.c:35, 38), not 0 and 1.
 //
 // Topology: D-RD-d', G-RG-g', S-RS-s'; channel d'-s' driven by v(g's'); RB
 // from S to b' and the body diode b'->D on the external nodes, outside RS
@@ -53,8 +55,8 @@ module vdmos(d, g, s);
     parameter integer ty = 1 from [-1:1] exclude 0;
 
     // --- channel -----------------------------------------------------------
-    parameter real vto       = 0.0;              // threshold voltage [V]
-    parameter real kp        = 1.0 from (0:inf); // transconductance [A/V^2]
+    parameter real vto       = (ty > 0) ? 3.0 : -3.0;             // threshold voltage [V]
+    parameter real kp        = ((ty > 0) ? 20.0 : 10.0) from (0:inf); // transconductance [A/V^2]
     parameter real lambda    = 0.0 from [0:inf); // channel-length modulation [1/V]
     parameter real theta     = 0.0 from [0:inf); // mobility degradation [1/V]
     parameter real mtriode   = 1.0 from (0:inf); // triode-region conductance knob

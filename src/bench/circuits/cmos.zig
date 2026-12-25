@@ -47,6 +47,9 @@ pub const CmosChain = struct {
     pulse: bool = false,
     /// RC segments of the wire into every stage after the first; 0 connects the stages directly.
     segments: u32 = 0,
+    /// Stages after which a row ends and the next begins at the input again,
+    /// so that every row switches at once; 0 for one row.
+    row: u32 = 0,
     /// Toggle flip-flops in a row, the first clocked by the input: a model
     /// that keeps state beside the transistors, which it does not touch.
     dividers: u32 = 0,
@@ -91,6 +94,7 @@ pub fn cmosChain(gpa: Allocator, kind: device.Kind, shape: CmosChain) Allocator.
     } else builder.voltageSource(input, ground, shape.input_volts);
     var drive = input;
     for (0..shape.stages) |stage| {
+        if (shape.row != 0 and stage % shape.row == 0) drive = input;
         const gate = if (stage == 0 or shape.segments == 0) drive else parasitics.ladder(&builder, &names, @intCast(stage), drive, .{ .segments = shape.segments });
         const output = builder.node(names.of("o", @intCast(stage)));
         downs.instance(&builder, &.{ output, gate, ground, ground }, &.{}) catch unreachable;
@@ -125,10 +129,10 @@ pub fn pulseInput(builder: *core.circuit.Builder, input: core.circuit.NodeId) vo
 /// branch currents 0. The order is `cmosChain`'s: the nodes in creation
 /// order (`vdd`, `in`, `o0`, then per stage its wire and its output), then
 /// the two branches. Caller owns the slice.
-/// Asserts the shape `cmosChain` asserts, without dividers.
+/// Asserts the shape `cmosChain` asserts, in one row and without dividers.
 pub fn cmosLow(gpa: Allocator, shape: CmosChain) Allocator.Error![]f64 {
     assert(shape.stages >= 1);
-    assert(shape.dividers == 0);
+    assert(shape.dividers == 0 and shape.row == 0);
     const values = try gpa.alloc(f64, 2 + shape.stages + (shape.stages - 1) * shape.segments + 2);
     values[0] = supply_volts;
     values[1] = 0;

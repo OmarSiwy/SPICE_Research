@@ -24,6 +24,7 @@ const device = @import("device");
 const run = @import("run");
 const outlines = @import("outline.zig");
 const passes = @import("passes.zig");
+const periodic = @import("periodic.zig");
 const Evaluator = @import("expression.zig").Evaluator;
 const Job = @import("root.zig").Job;
 const Built = @import("place.zig").Built;
@@ -31,6 +32,7 @@ const Names = @import("place.zig").Names;
 const hidden = @import("place.zig").hidden;
 const Notes = @import("notes.zig").Notes;
 const spectra = @import("spectra.zig");
+const session = @import("session.zig");
 const withParameters = @import("ports.zig").withParameters;
 const Result = core.Result;
 const Error = Notes.Error;
@@ -58,7 +60,7 @@ pub const Answers = struct {
         for (report.results, report.statuses, job.asks, 0..) |result, status, ask, query| {
             // The runs of one card's ports follow each other, and the last has them all behind it.
             if (ask.ports.len > 0 and query + 1 < job.asks.len and job.asks[query + 1].control == ask.control) continue;
-            var named = try shown(arena, &job.built.names, result, ask.without);
+            var named = try shown(arena, &job.built.names, if (ask.held) |held| try begun(arena, result, held) else result, ask.without);
             if (ask.ports.len > 0) {
                 const parameters = try withParameters(arena, ask.ports, report.results[query + 1 - ask.ports.len ..][0..ask.ports.len], named);
                 var worst = status;
@@ -66,6 +68,7 @@ pub const Answers = struct {
                 try answers.rows.append(arena, .{ .step = job.pass.step, .control = ask.control, .label = try arena.dupe(u8, job.pass.label), .status = worst, .result = parameters });
                 continue;
             }
+            named = try periodic.shaped(arena, ask.shape, named);
             if (ask.solves) named = try answers.withInside(job.built, result, named);
             if (named.is_complex and ask.phase != 0) turn(named, ask.phase);
             // The sources of one small-signal sweep follow each other.
@@ -87,6 +90,7 @@ pub const Answers = struct {
             }
             if (ask.from > 0) row.result = printed(named, ask.from);
             try answers.rows.append(arena, row);
+            if (ask.oscillates and status == .complete) try answers.rows.append(arena, .{ .step = row.step, .control = row.control, .label = row.label, .status = status, .result = try periodic.oscillation(arena, result) });
             if (std.mem.eql(u8, result.plotname, noise_plot)) if (try totals(arena, named)) |sums| {
                 try answers.rows.append(arena, .{ .step = row.step, .control = row.control, .label = row.label, .status = status, .result = sums });
             };
@@ -260,8 +264,44 @@ fn shown(arena: Allocator, names: *const Names, result: Result, without: []const
         if (inside.len == 0 or isCurrent(names.of(inside))) try columns.append(arena, at);
     }
     var copy = try picked(arena, result, columns.items);
+    if (std.mem.find(u8, result.plotname, "oise") != null or std.mem.find(u8, result.plotname, "NOISE") != null) copy = try parted(arena, names, copy);
     copy.varnames = try rename(arena, names, copy.varnames);
     copy.plotname = try arena.dupe(u8, result.plotname);
+    return copy;
+}
+
+/// A noise with its parts as ngspice has them: the core's are squares, ngspice's in the unit of the whole; and behind
+/// them per element the whole of its parts, `onoise_d1`.
+fn parted(arena: Allocator, names: *const Names, result: Result) Allocator.Error!Result {
+    const stride = result.varnames.len;
+    // Per column the element it is a part of, counted from one.
+    const owners = try arena.alloc(usize, stride);
+    @memset(owners, 0);
+    var elements: std.StringArrayHashMapUnmanaged(void) = .empty;
+    const varnames = try arena.dupe([]const u8, result.varnames);
+    for (result.varnames, owners, varnames) |column, *owner, *varname| {
+        const found = names.of(std.mem.cutPrefix(u8, column, "onoise.") orelse column) orelse continue;
+        if (found.part.len == 0) continue;
+        owner.* = (try elements.getOrPut(arena, try arena.dupe(u8, found.name))).index + 1;
+        varname.* = try arena.print("onoise_{s}_{s}", .{ found.name, found.part });
+    }
+    const wide = stride + elements.count();
+    const data = try arena.alloc(f64, result.npoints * wide);
+    for (0..result.npoints) |point| {
+        const row = data[point * wide ..][0..wide];
+        @memcpy(row[0..stride], result.data[point * stride ..][0..stride]);
+        @memset(row[stride..], 0);
+        for (owners, 0..) |owner, column| if (owner > 0) {
+            row[stride + owner - 1] += row[column];
+            row[column] = @sqrt(row[column]);
+        };
+        for (row[stride..]) |*whole| whole.* = @sqrt(whole.*);
+    }
+    const wholes = try arena.alloc([]const u8, elements.count());
+    for (wholes, elements.keys()) |*whole, element| whole.* = try arena.print("onoise_{s}", .{element});
+    var copy = result;
+    copy.varnames = try std.mem.concat(arena, []const u8, &.{ varnames, wholes });
+    copy.data = data;
     return copy;
 }
 
@@ -298,12 +338,7 @@ fn rename(arena: Allocator, names: *const Names, columns: []const []const u8) Al
     for (renamed, columns) |*into, column| {
         into.* = if (std.mem.cutPrefix(u8, column, "i(")) |rest|
             if (names.of(std.mem.cutSuffix(u8, rest, ")") orelse rest)) |found| try arena.print("i({s})", .{found.name}) else try arena.dupe(u8, column)
-        else if (std.mem.cutPrefix(u8, column, "onoise.")) |rest| contribution: {
-            const found = names.of(rest) orelse break :contribution try arena.dupe(u8, column);
-            const part = try arena.dupe(u8, found.part);
-            // `white(rd)` is `rd`, as ngspice calls it.
-            break :contribution try arena.print("onoise_{s}_{s}", .{ found.name, part });
-        } else if (std.mem.cutSuffix(u8, column, "#input_impedance")) |source|
+        else if (std.mem.cutSuffix(u8, column, "#input_impedance")) |source|
             try arena.print("{s}#input_impedance", .{if (names.of(source)) |found| found.name else source})
         else if (names.of(column)) |found|
             // A sensitivity: the element, or one of its values.
@@ -312,6 +347,21 @@ fn rename(arena: Allocator, names: *const Names, columns: []const []const u8) Al
             try arena.dupe(u8, column);
     }
     return renamed;
+}
+
+/// A transient whose nodes started where they were told, all others at zero:
+/// its row at time zero with the values of `held`, and for the rest those of
+/// its first step, to which the sources have jumped by then. A measurement
+/// would take the jump for an edge, and ngspice prints no such row.
+fn begun(arena: Allocator, result: Result, held: []const session.Nodeset) Allocator.Error!Result {
+    if (result.npoints < 2) return result;
+    const stride = result.varnames.len;
+    const data = try arena.dupe(f64, result.data);
+    for (data[1..stride], data[stride + 1 ..][0 .. stride - 1]) |*first, next| first.* = next;
+    for (held) |one| data[1 + one.node.index()] = one.volts;
+    var copy = result;
+    copy.data = data;
+    return copy;
 }
 
 /// `result` from the first point at `from` on.
@@ -405,7 +455,7 @@ fn savedNames(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, b
 /// a noise spectrum, stays whole.
 fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Result {
     var columns: std.ArrayList(usize) = .empty;
-    for (saved) |*one| for (result.varnames, 0..) |name, at| if (std.mem.eql(u8, name, one.column) or isBare(name, one.column)) {
+    for (saved) |*one| for (result.varnames, 0..) |name, at| if (std.mem.eql(u8, name, one.column) or isBare(name, one.column) or isSideband(name, one.column)) {
         if (std.mem.findScalar(usize, columns.items, at) == null) try columns.append(arena, at);
         one.found = true;
     };
@@ -418,6 +468,11 @@ fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Result
 /// Whether `column`, a name read as a node's voltage, is of a column that is no voltage: `s_1_1`, `onoise_spectrum`.
 fn isBare(name: []const u8, column: []const u8) bool {
     return column.len == name.len + "v()".len and column[0] == 'v' and std.mem.eql(u8, name, column[2 .. column.len - 1]);
+}
+
+/// Whether `name` is `column` at one of its sidebands: `v(out)_h-1`.
+fn isSideband(name: []const u8, column: []const u8) bool {
+    return std.mem.startsWith(u8, name, column) and std.mem.startsWith(u8, name[column.len..], "_h");
 }
 
 /// A copy of `result` that holds its columns `columns`, in that order.
