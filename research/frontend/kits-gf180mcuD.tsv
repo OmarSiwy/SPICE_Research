@@ -10,13 +10,13 @@ neither	cap_pmos_03v3	cap	sm141064.ngspice:39276: refused: a value that follows 
 neither	cap_pmos_03v3_b	cap	sm141064.ngspice:39308: refused: a value that follows a voltage or a current of the circuit is not built	0.02	0.07
 neither	cap_pmos_06v0	cap	sm141064.ngspice:39292: refused: a value that follows a voltage or a current of the circuit is not built	0.02	0.09
 neither	cap_pmos_06v0_b	cap	sm141064.ngspice:39324: refused: a value that follows a voltage or a current of the circuit is not built	0.06	0.04
-off	diode_dw2ps	diode	9.2e-01	9.2e-01	0.000000e+00	0.000000e+00	-	0.03	0.06
-off	diode_nd2ps_03v3	diode	8.7e-01	8.7e-01	0.000000e+00	0.000000e+00	-	0.02	0.09
-off	diode_nd2ps_06v0	diode	8.7e-01	8.7e-01	0.000000e+00	0.000000e+00	-	0.02	0.08
-off	diode_nw2ps_03v3	diode	9.2e-01	9.2e-01	0.000000e+00	0.000000e+00	-	0.01	0.07
-off	diode_nw2ps_06v0	diode	9.5e-01	9.5e-01	0.000000e+00	0.000000e+00	-	0.02	0.06
-off	diode_pd2nw_03v3	diode	8.6e-01	8.6e-01	0.000000e+00	0.000000e+00	-	0.01	0.05
-off	diode_pd2nw_06v0	diode	8.7e-01	8.7e-01	0.000000e+00	0.000000e+00	-	0.02	0.07
+same	diode_dw2ps	diode	1.3e-08	1.6e-08	0.000000e+00	0.000000e+00	-	0.01	0.06
+same	diode_nd2ps_03v3	diode	8.6e-09	1.4e-08	0.000000e+00	0.000000e+00	-	0.01	0.09
+same	diode_nd2ps_06v0	diode	4.2e-09	3.6e-08	0.000000e+00	0.000000e+00	-	0.01	0.08
+same	diode_nw2ps_03v3	diode	1.2e-08	1.6e-08	0.000000e+00	0.000000e+00	-	0.02	0.07
+same	diode_nw2ps_06v0	diode	1.0e-08	1.6e-08	0.000000e+00	0.000000e+00	-	0.01	0.06
+same	diode_pd2nw_03v3	diode	1.2e-08	2.3e-08	0.000000e+00	0.000000e+00	-	0.01	0.05
+same	diode_pd2nw_06v0	diode	7.6e-09	2.0e-08	0.000000e+00	0.000000e+00	-	0.02	0.07
 same	diode_pw2dw	diode	3.0e-11	9.0e-08	0.000000e+00	0.000000e+00	-	0.02	0.12
 same	nfet_03v3	nfet	5.0e-04	1.6e-03	0.000000e+00	0.000000e+00	-	0.12	0.12
 same	nfet_03v3_dss	nfet	5.1e-04	1.6e-03	0.000000e+00	0.000000e+00	-	0.08	0.27

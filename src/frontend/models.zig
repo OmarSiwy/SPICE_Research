@@ -91,7 +91,7 @@ const synonyms = [_][2][]const u8{
 /// the engine's models differ; the names it leaves out, each with its reason,
 /// are in that script. A dependence on length or width needs no row.
 const missing = [_][2][]const u8{
-    .{ "diode", "ikp rsw ttt1 ttt2 vp" },
+    .{ "diode", "rsw ttt1 ttt2 vp" },
     .{ "gummel_poon", "ibc ibe rco" },
     .{ "vbic13_4t", "selft" },
     .{ "hfet1", "delf fgds kappa rf ri" },
