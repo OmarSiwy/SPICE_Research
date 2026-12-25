@@ -376,6 +376,60 @@ test "a card is evaluated by the first kernel whose shape it has, else by its mo
     }
 }
 
+test "a ring of FinFETs swings the same by BSIM-CMG's kernels and by VerA's evaluation, step for step" {
+    // Oracle: VerA's own evaluation of the same circuit: the steps, the iterations, and every voltage at every point within
+    // a microvolt. Five inverters in a ring, pushed once, so each channel conducts both ways at every edge.
+    if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
+    const gpa = testing.allocator;
+    const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
+    const stages = 5;
+    const ground = core.circuit.ground;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var reports: [2]run.Report = undefined;
+    for (&reports, [2]bool{ false, true }) |*report, bare| {
+        var circuit = built: {
+            var b: core.circuit.Builder = try .init(gpa, .{ .nodes = stages + 2, .name_bytes = 16, .voltage_sources = 2, .waveform_values = 7, .capacitors = stages + 1, .batches = 2 });
+            errdefer b.deinit();
+            const vdd = b.node("vdd");
+            const push = b.node("push");
+            var ring: [stages]core.circuit.NodeId = undefined;
+            for (&ring, "abcde") |*node, name| node.* = b.node(&.{name});
+            b.voltageSource(vdd, ground, 0.7);
+            b.voltageWaveform(push, ground, .{ .pulse = .{ .low = 0, .high = 0.7, .delay = 2e-12, .rise = 1e-12, .fall = 1e-12, .width = 1 } });
+            b.capacitor(push, ring[0], 2e-16);
+            for (ring) |node| b.capacitor(node, ground, 2e-16);
+            for ([2]@import("circuits").Card{ model_cards.asap7_nmos_rvt, model_cards.asap7_pmos_rvt }, [2]core.circuit.NodeId{ ground, vdd }) |given, rail| {
+                const card = try device.prepare(gpa, .bsimcmg, given.parameters, &.{ .{ .name = "l", .value = 20e-9 }, .{ .name = "nfin", .value = 3 } });
+                defer gpa.free(card);
+                if (bare) device.withoutKernel(.bsimcmg, card);
+                const batch = try device.productionCard(&b, .bsimcmg, card, stages);
+                try testing.expectEqual(bare, batch.kind == .bsimcmg);
+                for (ring, 0..) |node, k| try batch.instance(&b, &.{ ring[(k + 1) % stages], node, rail, rail, ground }, &.{});
+            }
+            break :built try b.finish();
+        };
+        defer circuit.deinit();
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var ledger: probe.Ledger = try .init(gpa, 1, 4);
+        defer ledger.deinit(gpa);
+        report.* = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &circuit, .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }}, .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 1e-10, .print_step = 1e-12 }} }, .machine = &machine });
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+    }
+    try testing.expectEqualDeep(reports[1].steps[0], reports[0].steps[0]);
+    const by_kernel, const by_model = .{ reports[0].results[0], reports[1].results[0] };
+    try testing.expectEqual(by_model.npoints, by_kernel.npoints);
+    var swing: [2]f64 = .{ 1, -1 };
+    for (by_model.data, by_kernel.data, 0..) |wanted, found, at| {
+        const column = at % by_model.varnames.len;
+        if (column == 0) try testing.expectApproxEqRel(wanted, found, 1e-6) else if (by_model.varnames[column][0] == 'v') try testing.expectApproxEqAbs(wanted, found, 1e-6);
+        // It swings: the last node, in the second half of the run.
+        if (at > by_model.data.len / 2 and std.mem.eql(u8, by_model.varnames[column], "v(e)")) swing = .{ @min(swing[0], found), @max(swing[1], found) };
+    }
+    try testing.expect(swing[0] < 0.1 and swing[1] > 0.6);
+}
+
 test "a kernel's transistor is asked what is inside it through its model" {
     // Oracle: the model itself on the same card, its unknowns laid out as the circuit has them: the same bits. The second
     // of two instances, on a card whose ends are nodes of their own.

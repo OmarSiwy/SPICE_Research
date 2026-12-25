@@ -2722,7 +2722,8 @@ A lone element after whole vectors (5 of a card) still goes as a pair.
 *In:* 0.40 s for ngspice 47's 5.2, 4,000 transistors 1.79 s for 28.4, two quiet pairs; 0.12 s on four cores for 1.24 before. Five shapes, three for n (warm, at the 25 degrees the cards were fitted at, colder) and two for p (short, long), serve the kit's eight cards from -40 to 125 degrees and 20 to 100 nm (`tests/finfet.zig`).
 *What VerA's generator learned for it:* a node the cards hold at ground is no unknown, `roots` says 255; any 0 V branch the cards decide goes; a stop of the model that the card alone decides leaves no code, for `card.finish` asks it once (M15); `tanh` as one exponential and a division; a parameter read past the set-up is a value of the table. The shape file has the grounded nodes and the parameters.
 *What the core learned:* BSIM-CMG has five terminals and its kernel four, the temperature being ground. An instance names the model's terminals, and `ProductionCard.instance` hands the kernel its own. The gate leaks (`igcmod`) and counts as a gate for the wave order, as BSIM4's with leakage does.
-*Not taken:* dropping the partials nobody reads instead, 3.1 s at best; `inner.zig` for the gate's and the ends' nodes, which ASAP7's cards do not have: a card with `rgatemod` or `rdsmod` has no kernel until one asks.
+*What a shape costs* a build that has BSIM-CMG, which a default build has not: 146 s of one processor (on a busy machine), 1.7 MB of code, 17 MB of object with its debug data; five of them 730 s, 8.4 MB and 84 MB.
+*Not taken:* shapes for an n channel of 240 nm, three more for a length the kit is not used at, its gates being 20 nm; dropping the partials nobody reads instead, 3.1 s at best; `inner.zig` for the gate's and the ends' nodes, which ASAP7's cards do not have: a card with `rgatemod` or `rdsmod` has no kernel until one asks.
 
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
