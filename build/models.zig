@@ -35,8 +35,8 @@ pub const Production = struct { names: Build.LazyPath, library: *Build.Step.Comp
 pub const Image = struct { name: []const u8, root: Build.LazyPath, kernel: Build.LazyPath, contract: Build.LazyPath };
 
 /// The models `-Dmodels=default` builds (docs/DECISIONS.md M2), and the four
-/// linear controlled sources, small ones, which a netlist's E, F, G, H and I are.
-const default_choice = [_][]const u8{ "bsim4va", "cccs", "ccvs", "diode", "ideal_switch", "mos1", "psp103", "vccs", "vcvs" };
+/// linear controlled sources, which a netlist's E, F, G, H and I are, and formulas (`bsource`, NL19).
+const default_choice = [_][]const u8{ "bsim4va", "bsource", "bsource_i", "bsource_q", "cccs", "ccvs", "diode", "ideal_switch", "mos1", "psp103", "vccs", "vcvs" };
 
 /// One straight-line kernel: its name, its model's position, its shape's cards, and the Zig file VerA wrote.
 const Kernel = struct { name: []const u8, model: usize, shape: *Build.Module, generated: Build.LazyPath };

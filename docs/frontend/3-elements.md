@@ -114,7 +114,7 @@ Operating Point: 1 point
 
 A `B` gives volts (`v=`) or amperes (`i=`, from its first node through itself to its second) by a formula of the circuit's voltages, `v(a)` or `v(a,b)`. `E` with `value={...}` or `vol='...'` and `G` with `value={...}` or `cur='...'` do the same. After the formula may stand `m`, `tc1`, `tc2`, `temp`, `dtemp` and `reciproctc`. All of ngspice's functions but `pwl`, `table` and the ones that round (`nint`, `int`) are known. A formula holds the voltages of 8 nodes, 64 operations and 32 numbers. It may not follow a current, nor the time.
 
-These need a model that a plain build leaves out, for it takes longer to compile than all the small ones together: build with `-Dmodels=all`, or with `bsource`, `bsource_i` and `bsource_q` named beside the others.
+A build that names its models itself needs `bsource`, `bsource_i` and `bsource_q` among them; a plain one has all three.
 
 **A capacitor by formula keeps its charge here, and loses some in ngspice.** Written as a charge, `c1 a 0 q='1p*(v(a)+0.1*v(a)^2)'`, both agree. Written as farads, `c='1p*(1+0.2*v(a))'`, ngspice 47 takes the farads at each moment times the change of the voltage. That sum does not come back to zero: a gf180 MOS capacitor lost 12% of a swing in ten pulses at ngspice's own time steps. Here the farads are integrated and the charge is exact, so expect the two to differ. That works for whole powers of the capacitor's own voltage and for `tanh` of a line in it; any other shape is refused, and you write the charge yourself.
 
