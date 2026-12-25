@@ -9,6 +9,10 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: a MESFET's or HEMT's resistance of 0 is no node | 200 HEMT inverters 1.40 to 0.74 s, with resistances 1.34 to 0.95; ngspice 47 0.24 and 0.38 | M17 |
+| measured: where the HEMTs still lose, the evaluation (200 inverters with 60 ohm, one core) | 88% of the run is `hfet1`'s evaluation, but one takes 534 ns where ngspice 47's takes 780; matrix and solve 9% | M17 |
+| measured: the same, the passes | 2,895 evaluations of every transistor for ngspice's 1,371, which is all of the loss: 5.0 iterations a step for 4.1, and 0.34 evaluations an iteration for residuals alone | M17 |
+| measured: the same, the steps | 399 accepted and 34 rejected for ngspice's 324 and 1 | M17 |
 | in: the first points of a sweep's pieces walked in order, where P4 does not start them | `schmitfast` 0.56 of the time on one core, 0.30 on four, 0.23 on sixteen, and 1.02 of one piece; `bandgap` 0.85, 0.97, 1.55; seven sweeps in a table | ST13 |
 | in: an AC segment as long as its factors fit 128 KB | `grid_ac_1k` 0.47 of the time, `ac_amp_100` 0.74, the same bytes | SS14 |
 | out: the same at 512 KB | `ac_amp_100` 1.04 where 1.03 was allowed | SS14 |
