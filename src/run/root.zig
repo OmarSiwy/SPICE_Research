@@ -348,10 +348,9 @@ const Spine = struct {
                     if (fault) |found| return .{ .parameter = found };
                 };
                 // So is a node to be held at other volts than a source gives it.
-                if (@hasField(A.Params, "held")) for (view.lanes) |lane| {
-                    const held = operating_point.held.of(spine.gpa, .{ .circuit = spine.session.circuit, .system = &topology.system }, rows[spine.row_queries[lane.index()].params]) catch return .out_of_memory;
-                    if (held == .clash) return .{ .held = held.clash };
-                    spine.gpa.free(held.free);
+                if (@hasField(A.Params, "held")) for (view.lanes) |lane| switch (operating_point.held.of(spine.gpa, .{ .circuit = spine.session.circuit, .system = &topology.system }, rows[spine.row_queries[lane.index()].params]) catch return .out_of_memory) {
+                    .clash => |clash| return .{ .held = clash },
+                    .free => |free| spine.gpa.free(free),
                 };
                 // So is what walks no path where a charge is only given along one: a periodic analysis, and an alternating
                 // sensitivity, which moves a device from a point it remembers.
