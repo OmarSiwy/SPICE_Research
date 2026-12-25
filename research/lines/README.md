@@ -84,7 +84,7 @@ In bold where ours is further off than ngspice at the same card. With `reltol` w
 | a hundred resistors | 106 | 2.02 G | 19.4 M | |
 | a hundred lines, each at a gate of its own | 4,853 | 65.5 G | 13.5 M | 4.1e-10 V |
 
-@@BIG@@
+A hundred lines took 4,853 points for the corners rounding set; by the known wave they take 324 (the table above; its cost was not counted again when this was written).
 
 ## T, a line without loss: the plan of 24 December
 
@@ -143,7 +143,7 @@ LTRA sets no point where an edge arrives, so between its points it is further of
 | a hundred by parts | 12,422 | 4,697 | 94.0 G | 20.0 M | 562 |
 
 So the parts keep the held factor, for a current steered by volts is to it what a transistor's gm is, and cost **1.44 of ideal lines**: 65,000 instructions a line and point, and a held factor that has to be made exactly 562 times. The line drawn before the counts allowed 1.3 (log, 25 December). Their inner nodes do not leave the matrix: nothing here takes a linear node out.
-Beside the matrix, as built: a hundred cost 16.7 M a point where ideal ones cost 15.6, 1.07 times, no exact factor of its own and no fallback (both with the corners of T17 as they are now, 772 and 893 points). That is 11,000 instructions a line and point; the estimate before the code said under 1,000.
+Beside the matrix, as built: a hundred cost 16.7 M a point where ideal ones cost 15.6, 1.07 times, no exact factor of its own and no fallback (both by corners worth `vntol`, 772 and 893 points). That is 11,000 instructions a line and point; the estimate before the code said under 1,000.
 
 Alone, thousands of instructions a line and point, one line at 1,070 and at 10,040 points and a hundred of one model at 1,070: LTRA 419, 3,854, 34; the parts 38, 33, 23; beside the matrix 17, 17, 8. LTRA sums over its whole past at every step, its coefficients once a model; `compactrel` works under `.options trytocompact` alone, and there one pulse took 956,871 points for 1,420.
 The corpus has at most ten O or eight Y in a deck.
