@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| decided: every part is tried by one who has not written it, before the cleanup | one hour on the transmission line and what it touches found five faults, three of them silent and in main, that 657 netlists, two kits and all suites had not | `tools/desk/SHARED.md` |
 | fault: two elements of one name are both taken | `r1 a b 1k` and `r1 b 0 1k` give an answer and exit 0; ngspice 47 stops, `device already exists` | `src/frontend`, with c6 |
 | fault: an element's `ic=` under `uic` is dropped without a word where `.tran` names a start and a longest step | `.tran 5p 1n 0 5p uic` with `c1 b 0 1p ic=0.4` stays at 0 V where ngspice 47 starts at 0.4; `.tran 5p 1n uic` is refused as the guide says | `src/frontend/options.zig`, with c6 |
 | fault: a `.nodeset` at the end of a coil or an `E` source stays in the operating point, silent | `v1`, 30 ohm, a coil, 100 ohm, `.nodeset v(b)=0.5`: 0.885 and 0.385 V where both ends are 0.769; the nodeset's volts stand in x when the step-size batches are linearised, so constant devices keep them as an offset; in main since 24 December between 08:24 and 23:56, transients start from it too; found by one who tried the line as a stranger | branch `nodeset-offset` |
