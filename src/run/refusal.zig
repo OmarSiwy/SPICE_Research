@@ -53,7 +53,7 @@ pub const Refusal = union(enum) {
     pub fn ofPath(gpa: Allocator, circuit: *const Circuit, strays: bool, sweeps: bool) Allocator.Error!?Refusal {
         for (circuit.batches) |batch| {
             if (sweeps and device.hasHysteresis(batch)) return .{ .hysteresis = device.kindOf(batch) };
-            if (strays and try device.chargeOfPath(gpa, batch)) return .{ .charge = device.kindOf(batch) };
+            if (strays and try device.chargeOfPath(gpa, batch)) return .{ .charge = device.modelOfKernel(device.kindOf(batch)) };
         }
         return null;
     }

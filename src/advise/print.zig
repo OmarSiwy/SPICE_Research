@@ -132,7 +132,7 @@ pub fn printRefusal(why: @FieldType(Answer, "refusal"), writer: *std.Io.Writer) 
         .not_built => |field| try writer.print("this build has no body for that {t}", .{field}),
         .published => |point| try writer.print("no such run publishes the {t} point", .{point}),
         .parameter => |fault| try writer.print("no derivative by {s} of batch {d}: {t}", .{ fault.name, fault.batch, fault.why }),
-        .charge => |kind| try writer.print("the gate charge of {t} is a sum along a transient's path (Meyer's), which this analysis does not walk", .{kind}),
+        .charge => |kind| try writer.print("a charge of {t} is a sum along a transient's path, which this analysis does not walk", .{kind}),
         .held => |clash| if (std.math.isNan(clash.stands)) try writer.print("unknown {d} cannot be held at {d} V: a controlled source gives its volts", .{ clash.node.index(), clash.asked }) else try writer.print("unknown {d} cannot be held at {d} V: it stands at {d} V, by a source or by another held node", .{ clash.node.index(), clash.asked, clash.stands }),
         .hysteresis => |kind| try writer.print("{t} has hysteresis: it stands where the points before left it, and the points of this sweep do not know one another", .{kind}),
         .structurally_singular => try writer.writeAll("its matrix is singular whatever its values"),

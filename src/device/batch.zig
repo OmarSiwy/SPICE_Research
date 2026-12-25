@@ -25,7 +25,8 @@
 //!     - `pub fn tie(self: ProductionCard, terminals: []NodeId) void`
 //! - `pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32) Allocator.Error!ProductionCard`
 //! - `pub fn kindOf(batch: Batch) Kind`: the model of a circuit batch.
-//! - `pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool`: whether its gate charge is a sum along a path.
+//! - `pub fn sumsCharge(kind: Kind) bool`: whether a model may have a charge that is a sum along a path.
+//! - `pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool`: whether the batch's card has one.
 //! - `pub fn hasHysteresis(batch: Batch) bool`: whether it is of switches that remember.
 //! - `pub fn holdsDigitalState(whole: *const circuit.Circuit) bool`: whether it has digital primitives or switches.
 //! - `pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model`: its card, typed.
@@ -91,6 +92,10 @@ pub const ProductionCard = struct {
         };
     }
 };
+
+/// Production models that remember, from accepted point to accepted point, something else than a charge of theirs: a number of the
+/// card, a value for the noise, a switch's position; HICUM and MEXTRAM a charge at nodes that noise alone moves, or one whose factor is the card's.
+const remember_no_charge = [_][]const u8{ "bsim4va", "bsimcmg", "hicumL2_va", "ideal_switch", "isource", "mextram", "psp104", "psp104t", "vbic13_4t", "vsource" };
 
 /// A batch of hand-written model `kind` in a builder: the handle instances are added through.
 pub fn Card(comptime kind: HandWritten) type {
@@ -255,17 +260,32 @@ pub fn kindOf(batch: Batch) Kind {
     return @fromBackingInt(batch.kind);
 }
 
-/// Whether `batch` stages a charge that only a path gives: Meyer's of the gate,
-/// capacitances that are no derivative of a charge, added up from accepted
-/// point to accepted point (DECISIONS M6). A periodic analysis walks none, and
+/// Whether `kind` sums a charge along the path: a production model, or a kernel of one, to which VerA gives a state
+/// (`abi.Layout.state_count`) and that is not known to remember something else. So a new model is refused until somebody has looked.
+pub fn sumsCharge(kind: Kind) bool {
+    if (models.handWrittenOf(kind) != null) return false;
+    const model = models.modelOfKernel(kind);
+    if (models.layoutOf(model).state_count == 0) return false;
+    for (remember_no_charge) |other| if (std.mem.eql(u8, @tagName(model), other)) return false;
+    return true;
+}
+
+/// Whether `batch` stages a charge that only a path gives: Meyer's of the gate, and
+/// that of the MESFETs and HEMTs, capacitances that are no derivative of a charge, added up from accepted
+/// point to accepted point (DECISIONS M6, M20). A periodic analysis walks none, and
 /// an alternating sensitivity leaves the point the device remembers. A card
 /// without an oxide has no such charge, and one oxide more than it had tells
-/// it apart: MOS1 has none until `tox` is given. In doubt it has.
+/// it apart: MOS1 has none until `tox` is given; a MESFET or a JFET of level 2 has none without its two capacitances. In doubt it has.
 pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool {
-    const name = @tagName(kindOf(batch));
+    if (!sumsCharge(kindOf(batch))) return false;
+    const name = @tagName(models.modelOfKernel(kindOf(batch)));
+    for ([_][]const u8{ "mes", "jfet2" }) |gate| if (std.mem.eql(u8, name, gate)) {
+        for ([_][]const u8{ "cgs", "cgd" }) |capacitance| if ((parameterOf(batch, capacitance) catch return true) != 0) return true;
+        return false;
+    };
     for ([_][]const u8{ "mos1", "mos2", "mos3", "mos6", "mos9" }) |meyer| {
         if (std.mem.eql(u8, name, meyer)) break;
-    } else return false;
+    } else return true;
     const thickness = parameterOf(batch, "tox") catch return true;
     if (thickness == 0) return false;
     const given = try gpa.dupe(f64, batch.card);
