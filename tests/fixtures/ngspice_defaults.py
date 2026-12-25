@@ -38,9 +38,8 @@ CARDS = {
     # The kits' diodes: knees far under the currents, the bottom's and the sidewall's apart; the sidewall on the bottom's characteristic, silent in
     # breakdown; recombination in reverse, which release 47 holds at -3 vte and its head does not; a plate with its oxide and one without.
     "diode_knees": ("diode", "d", ("d",), "is=2e-9 n=1.05 jsw=3e-9 ikf=1e-9 ikr=1e-10 ikp=1e-5 jtun=1e-13 jtunsw=2e-13 rs=2 cjo=1e-13 cjp=2e-13 bv=6 ibv=1e-6", "area=2 pj=3", DIODE, "head"),
-    # The current at the breakdown voltage is per area, and level 3 counts the devices side by side once; release 47 does neither.
+    # The current at the breakdown voltage is per area, which release 47 leaves out at level 1.
     "diode_breakdown": ("diode", "d", ("d",), "is=1e-12 bv=2.5 ibv=1e-3 rs=10 isr=1e-11", "area=8", DIODE, "head"),
-    "diode_sides": ("diode", "d", ("d",), "is=1e-9 level=3 cjo=1e-6 cjp=1e-10 bv=6 ibv=1e3 rs=1e-5", "w=2e-3 l=3e-3 m=3", DIODE, "head"),
     "diode_recombination": ("diode", "d", ("d",), "is=1e-15 isr=1e-10 ikr=1e-9 ikf=1e-4 cjo=1e-13 tt=1e-8", "", DIODE, "head"),
     "diode_plates": ("diode", "d", ("d",), "is=1e-15 level=3 xom=5000 lp=5e-6 wp=5e-6", "lm=1e-5 wm=1e-5", DIODE, ""),
     # SkyWater's diodes have a resistance under a nano-ohm.

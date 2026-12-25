@@ -1928,7 +1928,7 @@ the breakdown current with an area at level 1 (`e828574`, 23 October 2026, "cons
 The reader names every card one of them moves (`Model.unlikeRelease`), once a model.
 *Not here, refused by name:* `rsw`, `ttt1`, `ttt2`, `vp`. A card without the new terms keeps its bytes, the order of its operations included: the five kernels are made of the same lines. A card with a knee, an `isr` or a `jsw` has no kernel, before as now, and takes some 13% more an iteration (`charge_pump` with them, one core, in a disturbed batch).
 *Excess phase* (PTF) was in no deck; its card stands with the substrate off ground, without VAF: ngspice's AC does not delay what the base-collector voltage does to the current, its transient does, as the model.
-*Held* by `tests/model_defaults.zig`: 32 cards at 3 to 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
+*Held* by `tests/model_defaults.zig`: 37 cards at 3 to 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
 ngspice (of MOS3 at 1 MHz the charges alone: `mos3load.c` leaves the slope of vdsat out), by a VBIC deck in `tests/device_noise.zig`, and by the corpus of netlists. Both skip a model that is not in the build, so `-Dmodels=all`
 runs them whole. ngspice is not always right: 45.2 and 47 multiply a bipolar's base-collector current by the area twice,
 so bipolars with an area are judged by its head (5314f238).
