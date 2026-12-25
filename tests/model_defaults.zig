@@ -31,9 +31,15 @@ const Fixture = struct { hertz: f64, cards: []const Card };
 const Card = struct { several: f64 = 1, name: []const u8, model: []const u8, on_bench: bool, polarity: f64, parameters: []const device.Parameter, points: []const Point };
 const Point = struct { volts: []const f64, rest: []const f64, by_second: []const f64, by_first: []const f64 };
 
-/// How far a current may be from ngspice's: at rest of itself, at 1 MHz of the largest of its bias. What is left there
-/// is 3.2e-4 in one row: 3e-11 S between VBIC's collector and emitter.
+/// How far a terminal's current may be from ngspice's, of itself: a gate's leakage is as wrong beside a milliampere of the drain's as alone.
 const line = 5e-4;
+
+/// Cards with a terminal further off than that at 1 MHz, which stay within it of the largest current of the bias. Open: 3e-11 S between VBIC's
+/// collector and emitter, the charge of BSIM4's bulk under an open channel. A card that agrees fails the test until its name goes.
+const apart = [_][]const u8{ "vbic_npn", "vbic_pnp", "vbic_drift_", "bsim4_sizeless_" };
+
+/// What `line` is a part of; `quietly` is `terminal` for a card of `apart`, of which nothing need be printed.
+const Measure = enum { terminal, bias, quietly };
 
 /// The fixture's ten digits, of the largest of a bias.
 const digits = 2e-9;
@@ -98,7 +104,7 @@ fn gives(card: Card, name: []const u8) bool {
 }
 
 /// Expects the currents of `result`, `parts` numbers each, to be `wanted`'s; prints each bias that is off. Returns how many are.
-fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: []const u8, parts: usize) !u32 {
+fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: []const u8, parts: usize, measure: Measure) !u32 {
     const terminals = card.points[0].volts.len;
     const start = columnOf(result, "i(v2)");
     var off: u32 = 0;
@@ -122,12 +128,12 @@ fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: [
         var largest: f64 = 0;
         var index = step - 1;
         while (index < theirs.len) : (index += step) largest = @max(largest, @abs(theirs[index]));
-        // At rest each terminal by its own current: a gate's leakage is as wrong beside a milliampere of the drain's as alone.
         var wrong = false;
         index = step - 1;
         while (index < theirs.len) : (index += step) {
-            const measure = if (parts == 1) @abs(theirs[index]) else largest;
-            wrong = wrong or @abs(theirs[index] - ours[index]) > allowed * measure + digits * largest + least;
+            const own = if (parts == step) @abs(theirs[index]) else std.math.hypot(theirs[index & ~@as(usize, 1)], theirs[index | 1]);
+            const whole = if (parts == 2 and measure == .bias) largest else own;
+            wrong = wrong or @abs(theirs[index] - ours[index]) > allowed * whole + digits * largest + least;
         }
         var sum: f64 = 0;
         if (parts == 1) for (ours) |amperes| {
@@ -135,12 +141,12 @@ fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: [
         };
         if (!wrong and @abs(sum) <= 1e-9 * largest + least) continue;
         off += 1;
-        if (off <= 2) std.debug.print("{s} {s} at {any} V:\n  ngspice {any}\n  core    {any}\n", .{ card.name, what, point.volts, theirs, ours });
+        if (off <= 2 and measure != .quietly) std.debug.print("{s} {s} at {any} V:\n  ngspice {any}\n  core    {any}\n", .{ card.name, what, point.volts, theirs, ours });
     }
     return off;
 }
 
-fn check(gpa: Allocator, card: Card, kind: device.Kind, by_kernel: bool) !u32 {
+fn check(gpa: Allocator, card: Card, kind: device.Kind, by_kernel: bool, measure: Measure) !u32 {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     var circuit = try build(gpa, card, kind, by_kernel);
@@ -162,10 +168,10 @@ fn check(gpa: Allocator, card: Card, kind: device.Kind, by_kernel: bool) !u32 {
         .machine = &machine,
     });
     for (report.statuses) |status| try testing.expectEqual(sched.Status.complete, status);
-    var off = try compare(card, "at rest", report.results[0], "rest", 1);
+    var off = try compare(card, "at rest", report.results[0], "rest", 1, measure);
     if (responds) {
-        off += try compare(card, "by its second terminal", report.results[1], "by_second", 2);
-        off += try compare(card, "by its first terminal", report.results[2], "by_first", 2);
+        off += try compare(card, "by its second terminal", report.results[1], "by_second", 2, measure);
+        off += try compare(card, "by its first terminal", report.results[2], "by_first", 2, measure);
     }
     return off;
 }
@@ -185,15 +191,24 @@ test "a card draws what it draws in ngspice, at rest and at 1 MHz, with things l
     for (fixture.cards) |card| {
         const kind = std.meta.stringToEnum(device.Kind, card.model) orelse continue;
         compared += 1;
+        const open = for (apart) |name| {
+            if (std.mem.startsWith(u8, card.name, name)) break true;
+        } else false;
+        var still: u32 = 0;
         // By the model, then by the kernel that takes the card, if one does.
         for ([_]bool{ false, true }) |by_kernel| {
-            const off = check(gpa, card, kind, by_kernel) catch |failed| failed: {
+            if (open) still += try check(gpa, card, kind, by_kernel, .quietly);
+            const off = check(gpa, card, kind, by_kernel, if (open) .bias else .terminal) catch |failed| failed: {
                 std.debug.print("{s}: {t}\n", .{ card.name, failed });
                 break :failed 1;
             };
             // Every card speaks, not the first that fails alone.
             if (off > 0) std.debug.print("{s}{s}: {d} rows off, of {d} biases\n", .{ card.name, if (by_kernel) " by its kernel" else "", off, card.points.len });
             failures += @intFromBool(off > 0);
+        }
+        if (open and still == 0) {
+            std.debug.print("{s} agrees at every terminal: take it out of `apart`\n", .{card.name});
+            failures += 1;
         }
     }
     if (compared == 0) return error.SkipZigTest;
@@ -223,7 +238,7 @@ test "a HEMT or a MESFET is the same transistor with its drain and source exchan
         }
         turned.points = points;
         errdefer std.debug.print("{s} exchanged\n", .{card.name});
-        try testing.expectEqual(0, try check(gpa, turned, kind, false));
+        try testing.expectEqual(0, try check(gpa, turned, kind, false, .terminal));
     }
     if (compared == 0) return error.SkipZigTest;
 }
