@@ -1628,6 +1628,9 @@ nothing an existing caller reads changed meaning.
 **T17. A line without loss keeps its two waves, and a corner of theirs comes back one delay later.** (The line, written before the code, 25 December 2026; the form is `research/lines/README.md`.)
 (1) Matched, open, shorted, and a lossless ring of two lines: ngspice 47's points, each within 1e-6 V, with `rel=0.9` on its card. (2) As the card leaves it, the staircase by hand within 1e-6 V, where ngspice 47 is up to 0.77 V off: its default takes no corner from an edge after rest, for the change of the slope is then never more
 than the slope. (3) `.ac` within 1e-9 of the line's two-port by hand. (4) No byte in a deck without a line. (5) At most 200 lines in `src/`. (6) What cannot have one is refused by name.
+*Result, the same day: held but for (5).* The device is `models/line.zig` with constant partials, its memory `assembly/lines.zig`, its corners go into the clock's own list as it runs, and `admittance.fill` turns its slots with the frequency. (1) 115, 238 and 238 points of ngspice's to the last bit of the time, and 1.2e-15 V; in the ring the values within 1e-15 V at steps
+of 2 ps, and not its points at the default control, where steps end on corners to the last bit. (2) Within 1e-6 V. (3) Within 1e-9. (4) No line, no list: every loop over them is empty. (5) **Missed:** 294 lines, 170 of them code. (6) `.pz`, `.trannoise`, the periodic analyses and an alternating `.sens` (`Refusal.delay`); a window of steps is not taken.
+*Against the plan:* the held factor takes a line as it is, so one beside ten thousand transistors costs 1.26 times the instructions and not the five times of the ordinary factor (`research/lines/README.md`).
 
 **T16. Stateful devices are not driven by the loop yet (superseded by ML7).**
 No device on `main` declares `State`, so the loop moves only the

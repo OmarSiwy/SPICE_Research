@@ -38,7 +38,7 @@ Two currents a line are unknowns, into the plus of either end; the reader names 
 | **The step** | (a) where a slope of a wave has changed the next step ends at most one delay after the last point (`tratrunc.c`); (b) the point where it changed, one delay on, is a corner like a source's (`traacct.c`), put into the lane's list of breakpoints as it runs |
 | **Small signal** | the four entries times `exp(-j w td)`, set at each frequency: `.ac`, `.noise`, `.sp`. `.op`, `.dc`, `.tf`, `.sens` see the wire |
 | **Refused by name** | `.pz` (no polynomial), `.pss`, `.hb` and what rests on them, `.trannoise`, the window of steps, the card |
-| **The held factor** | refuses it at first: a current's row reads the other current at rest. In time it would fall into two pieces at every line; later, with a number |
+| **The held factor** | takes it as it is, against what this page said first: in time the ends do not touch, and what one end reads of the other at rest stands in the pattern as a zero |
 
 **The corner's default is not ngspice's.** It takes a corner where a slope changes by `rel` times the larger of the two plus `abs`, both 1 unless the card says so. From rest the change *is* the larger one, so an edge after a flat stretch, the commonest case, sets no corner and the step runs over it.
 10 ohms into 50 ohms open at the end, an edge of 10 ps, `.tran 1n 30n`, against the staircase by hand:
@@ -51,6 +51,14 @@ Two currents a line are unknowns, into the plus of either end; the reader names 
 | on a sine of 1 GHz for 10 periods: 1, 0.9, 0.5, 0.1 | 550, 552, 760, 1,615 | 6e-5 V each |
 
 So 0.9 here where the card says nothing, and what the card says where it does. A `rel=1` that is written is taken at its word.
+
+**What stands (25 December 2026).** Matched, open and shorted: ngspice 47's 115, 238 and 238 points, each time to the last bit, the volts within 1.2e-15. A ring of two lines: with steps of 2 ps ngspice's values within 1e-15 V; at the default control its steps end on corners to the last bit and either program rounds that its way,
+and there both are 4.91 mV from the fine run at most, for the edge of a small echo that rides on a larger one's changes the slope by less than nine tenths. `rel=0.5` makes that 0.2 mV for three times the points.
+
+*One line beside ten thousand transistors* (`logic_10k`, 360 ps, the line on one of its inputs with 50 ohms at the end): the held factor and replay stay; 118 steps for 105 and 325 iterations for 297, for its corners; 1.26 times the instructions on one core, of which a quarter is one more factor with pivots at the start.
+The ordinary factor takes 5 times as long as the held one on this deck, line or not. The answers of the two are 1.5e-10 V apart.
+
+*A jump* (a line that starts charged, a switch) is as long as the step it falls into, and the parabola over it swings for two steps more, by an eighth of the jump: in ngspice to the same digits.
 
 ## T, a line without loss: the plan of 24 December
 

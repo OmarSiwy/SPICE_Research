@@ -22,10 +22,7 @@ pub const Unknown = enum(u8) { p1, n1, p2, n2, i1, i2 };
 pub const terminal_count = 4;
 
 /// Two lines differ in their instances alone.
-pub const Model = extern struct {
-    /// The device temperature, in kelvin, which nothing here reads.
-    temperature: f64 = 300,
-};
+pub const Model = extern struct {};
 
 /// One column per field, one value per lane.
 pub const Instance = extern struct {
