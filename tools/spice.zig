@@ -120,15 +120,16 @@ fn plural(count: usize) []const u8 {
 }
 
 /// The seconds of all `passes`, which are of so many `groups`: the first group as `pick` has it, and then as many at once
-/// as there are cores, each as on one thread where the forecast has that.
-fn waited(advice: *const advise.Answer, pick: *const advise.Option, io: std.Io, passes: usize, groups: u32) @FieldType(advise.Option, "seconds") {
+/// as there are cores, each as on one thread where the forecast has that. Every pass builds its circuit first, which took
+/// `building` just now and is in no forecast.
+fn waited(advice: *const advise.Answer, pick: *const advise.Option, io: std.Io, passes: usize, groups: u32, building: f64) @FieldType(advise.Option, "seconds") {
     const single = for (advice.options) |*option| {
         if (option.threads == 1 and option.unpriced().count() == 0) break option;
     } else pick;
     const each: f64 = @floatFromInt(passes / groups);
     const rounds: f64 = @floatFromInt(std.math.divCeil(u32, groups - 1, exec.coresAllowed(io)) catch unreachable);
     var all = pick.seconds;
-    inline for (.{ "low", "middle", "high" }) |field| @field(all, field) = each * (@field(pick.seconds, field) + rounds * @field(single.seconds, field));
+    inline for (.{ "low", "middle", "high" }) |field| @field(all, field) = each * (@field(pick.seconds, field) + building + rounds * (@field(single.seconds, field) + building));
     return all;
 }
 
@@ -148,7 +149,9 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     // The machine the runs are planned for: the one whose prices chose the pins.
     var calibration = advise.borrowed;
     {
+        const began: std.Io.Timestamp = .now(io, .awake);
         var job = try deck.build(gpa, &single, notes, &advise.borrowed.machine, passes[0]);
+        const building = @as(f64, @floatFromInt(began.untilNow(io, .awake).nanoseconds)) * 1e-9;
         defer job.deinit();
         const circuit = &job.built.circuit;
         var elements: usize = circuit.resistors.siemens.len + circuit.voltage_sources.volts.len + circuit.grounded_capacitors.farads.len + circuit.coupling_capacitors.farads.len;
@@ -166,7 +169,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
             var known: advise.Known = .{ .calibration = &calibration, .hardware = .{ .cpu = "not asked", .cores = exec.coresAllowed(io) }, .log = &.{} };
             var advice = try advise.ask(gpa, arena, io, job.session, known);
             // This machine's own prices are read only where the wait may be long, and a deck runs without them.
-            if (advice.pick()) |pick| if (pick.unpriced().count() > 0 or waited(&advice, pick, io, passes.len, groups).high > told_from) {
+            if (advice.pick()) |pick| if (pick.unpriced().count() > 0 or waited(&advice, pick, io, passes.len, groups, building).high > told_from) {
                 if (circuit_core.calibrationIn(init, null) catch null) |own| {
                     calibration = own;
                     known.hardware = try advise.hardwareNow(gpa, arena, io);
@@ -179,9 +182,9 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
                 // Steps and runs go side by side: a core each, and never fewer than one run is given.
                 if (groups > 1) threads = @max(threads, @min(exec.coresAllowed(io), groups));
                 if (groups > 1 and threads > 1) try writer.print("up to {d} runs at a time\n", .{@min(threads, groups)});
-                if (pick.unpriced().count() == 0 and waited(&advice, pick, io, passes.len, groups).middle > told_from) {
+                if (pick.unpriced().count() == 0 and waited(&advice, pick, io, passes.len, groups, building).middle > told_from) {
                     // No run of a deck is logged, so the middle rests on what other circuits did: the range alone is told.
-                    const told: [2]advise.Duration = .{ .{ .seconds = waited(&advice, pick, io, passes.len, groups).low }, .{ .seconds = waited(&advice, pick, io, passes.len, groups).high } };
+                    const told: [2]advise.Duration = .{ .{ .seconds = waited(&advice, pick, io, passes.len, groups, building).low }, .{ .seconds = waited(&advice, pick, io, passes.len, groups, building).high } };
                     try writer.print("between {f} and {f} on {d} thread{s}{s}\n", .{ told[0], told[1], threads, plural(threads), if (known.measuredHere()) "" else "; circuit-core calibrate measures this machine" });
                     try writer.flush();
                 }
