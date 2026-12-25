@@ -513,6 +513,8 @@ The line of bytes was written on the belief that no small circuit has a row over
 
 *The other 4.7 s, by arithmetic:* five inverses fewer are 3.0 s, 489 applications fewer some 2.2, 17 rounds more cost 0.7.
 
+*How far a count spreads* (`cardwait`, the same code, the stop of GMRES moved by 2%): 5,241, 5,016 and 5,307 applications, 533, 542 and 527 rounds, 8, 9 and 8 inverses at stops of 0.98e-3, 1e-3 and 1.02e-3. So 5,016 is the low end and 5,188 the number to reckon with. The uncut rows were counted at one stop only, so whether their 14 inverses were a bad draw is not known.
+
 *Two readings that were wrong first.* The whole 8.6 s were credited to the kernel; then 779 us of one morning's run were set against 392 of a run hours later, which gave 4.0 to 4.7 s. Kernels nobody had touched were 5 to 18% faster in that second run.
 
 The down product still takes 413 us where the one up takes 275. The H100 has not run this: 2.5 to 3.7 of its 21 s stand as an estimate of the kernel alone.
