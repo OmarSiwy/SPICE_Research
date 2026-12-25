@@ -142,7 +142,12 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
                 _ = cursor.word();
                 const names_node = cursor.peek() == '(';
                 cursor.* = before;
-                if (names_node) row.oscillator = .{ .entry = try asker.quantity(cursor), .level = 0 };
+                if (names_node) {
+                    const place = cursor.place();
+                    const entry, const against = try asker.quantity(cursor);
+                    if (against != .none) return refuse(evaluator, .form, place, "an oscillator is named by one node", .{});
+                    row.oscillator = .{ .entry = entry, .level = 0 };
+                }
             }
             try card(evaluator, control, cursor, &row);
             const given = row.harmonics;
@@ -172,13 +177,13 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
         },
         .pnoise, .hbnoise => {
             try asker.noiseBuilt(control);
-            const output = try asker.quantity(cursor);
+            const output, const against = try asker.quantity(cursor);
             _ = try asker.source(cursor);
             const sweep = try asker.sweepOf(control, cursor);
             const orbit = try orbitOf(asker, control, tone, cursor);
             // How many sidebands fold: here all the period has do.
             if (cursor.peek() != 0) _ = try evaluator.value(cursor);
-            try asker.pnoise.append(asker.arena, .{ .periodic = orbit.row, .output = output, .sweep = sweep });
+            try asker.pnoise.append(asker.arena, .{ .periodic = orbit.row, .output = output, .against = against, .sweep = sweep });
             try asker.query("pnoise", asker.pnoise.items.len - 1);
             asker.last().shape = .{ .named = if (control.kind == .pnoise) "Periodic Noise Analysis" else "Harmonic Balance Noise Analysis" };
         },

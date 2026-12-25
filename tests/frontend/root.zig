@@ -966,6 +966,32 @@ test "a resistor told to be quiet makes no noise and carries the same current" {
     try testing.expectApproxEqRel(@sqrt(0.75), seen[2] / seen[0], 1e-9);
 }
 
+test "an output between two nodes is one, whatever is asked of it" {
+    // Oracle: ngspice 47 for the bridge, whose `k` is an older one, 3e-7 smaller; about a tone that reaches nothing that bends the noise is
+    // that at rest; and after ten of its time constants the variance of a run is `k T e' inverse(C) e`, by equipartition.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const bridge = "bridge\nv1 a 0 1 ac 1\nr1 a b 1k\nr2 b 0 1k\nr3 a c 3k\nr4 c 0 1k\nc1 b 0 1n\nc2 c 0 3n\nc3 b c 0.2n\n";
+    const told = try answer(arena.allocator(), bridge ++ ".tf v(b,c) v1\n.pz a 0 b c vol pz\n.noise v(b,c) v1 lin 1 100k 100k\n.sens v(b,c)\n");
+    try testing.expectApproxEqRel(@as(f64, 0.25), try last(told.results[0], "transfer_function"), 1e-9);
+    try testing.expectApproxEqRel(@as(f64, 1250), try last(told.results[0], "output_impedance_at_v(b,c)"), 1e-9);
+    for ([_]f64{ -1690031.6534942088, -415231.50440052804, -249999.99999999994 }, 0..) |root, at| {
+        try testing.expectApproxEqRel(root, told.results[1].data[2 * at], 1e-9);
+    }
+    const spectrum = for (told.results) |result| {
+        if (std.mem.find(u8, result.plotname, "Noise Spectral") != null) break try last(result, "onoise_spectrum");
+    } else unreachable;
+    try testing.expectApproxEqRel(@as(f64, 3.207035773309837e-9), spectrum, 1e-6);
+    try testing.expectApproxEqRel(@as(f64, -2.4999975e-4), try last(told.results[told.results.len - 1], "r1"), 2e-6);
+    try testing.expectApproxEqRel(@as(f64, -1.8749981e-4), try last(told.results[told.results.len - 1], "r4"), 2e-6);
+    const about = try answer(arena.allocator(), bridge ++ "v2 d 0 sin(0 1 1meg)\nr5 d 0 1k\n.pnoise v(b,c) v1 lin 1 100k 100k 1meg\n");
+    try testing.expectApproxEqRel(spectrum, try last(about.results[about.results.len - 1], "onoise_spectrum"), 1e-3);
+    const run_to = try answer(arena.allocator(), bridge ++ ".tran 0.1u 30u\n.trannoise v(b,c) time=30u\n");
+    const to_one, const to_other, const across = [_]f64{ 1.2e-9, 3.2e-9, 0.2e-9 };
+    const variance = 1.380649e-23 * 300.15 * (to_one + to_other - 2 * across) / (to_one * to_other - across * across);
+    try testing.expectApproxEqRel(@sqrt(variance), try last(run_to.results[run_to.results.len - 1], "onoise"), 1e-3);
+}
+
 test "zeros where there are none are an answer, and written as one beside the others" {
     // Oracle: by hand: an RC has a pole at -1e6 and no zero, two resistors have neither.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

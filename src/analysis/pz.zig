@@ -79,6 +79,8 @@ pub const Params = struct {
     source: SourceId,
     /// Its output: a node voltage or a branch current.
     output: core.UnknownId,
+    /// The node its volts are measured against; `.none` for ground.
+    against: core.UnknownId = .none,
     /// How many poles and how many zeros are given, a conjugate pair never
     /// cut; null for all of them or, past `dense_eigen.unknowns_max`
     /// unknowns, `nearest_default`. Fewer are given where there are no more.
@@ -215,17 +217,17 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
     // The pencil bordered by the free input and the output held at zero; the poles' is what stands before the border.
     const starts = try gpa.alloc(u32, n + 2);
     defer gpa.free(starts);
-    const rows = try gpa.alloc(u32, slots + 2);
+    const rows = try gpa.alloc(u32, slots + 3);
     defer gpa.free(rows);
-    const values = try gpa.alloc(f64, 2 * (@as(usize, slots) + 2));
+    const values = try gpa.alloc(f64, 2 * (@as(usize, slots) + 3));
     defer gpa.free(values);
     const all: u16 = if (wantsAll(n)) std.math.maxInt(u16) else nearest_default;
     const wanted = @max(row.nearest orelse all, 1);
     const first = points.items.len;
     try points.appendSlice(gpa, &.{ 0, 0 });
     for ([_]bool{ false, true }) |bordered| {
-        const a = values[0 .. slots + 2];
-        const b = values[slots + 2 ..];
+        const a = values[0 .. slots + 3];
+        const b = values[slots + 3 ..];
         @memset(b, 0);
         var entry: u32 = 0;
         for (0..n) |column| {
@@ -235,15 +237,20 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
                 a[entry] = linearized.conductance()[laneIndex(slot, lane, count)];
                 entry += 1;
             }
-            if (bordered and column == row.output.index()) {
+            if (bordered) for ([_]core.UnknownId{ row.output, row.against }, [_]f64{ 1, -1 }) |end, sign| {
+                if (end == .none or end.index() != column) continue;
                 rows[entry] = n;
-                a[entry] = 1;
+                a[entry] = sign;
                 entry += 1;
-            }
+            };
         }
         starts[n] = entry;
         for (system.capacitance_slots, 0..) |slot, own| {
-            const shift = @intFromBool(bordered and slot >= conductance.column_starts[row.output.index() + 1]);
+            // The border's entries stand at the ends of the output's columns.
+            var shift: u32 = 0;
+            if (bordered) for ([_]core.UnknownId{ row.output, row.against }) |end| {
+                if (end != .none) shift += @intFromBool(slot >= conductance.column_starts[end.index() + 1]);
+            };
             b[slot + shift] = linearized.capacitance()[laneIndex(own, lane, count)];
         }
         if (bordered) {

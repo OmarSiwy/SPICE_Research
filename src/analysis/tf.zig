@@ -75,6 +75,8 @@ pub const Params = struct {
     operating_point: u32 = 0,
     /// The output: a node voltage or a branch current of the circuit.
     output: core.UnknownId,
+    /// The node its volts are measured against; `.none` for ground.
+    against: core.UnknownId = .none,
     /// The input source.
     source: SourceId,
     /// What a current source is: `source` is then the voltage that drives it. Null for a voltage source.
@@ -155,6 +157,7 @@ pub fn run(
         assert(row.source.index() < system.source_rows.len);
         linearized.set(lane, outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n]);
         adjoint[laneIndex(row.output.index(), lane, count)] = 1;
+        if (row.against != .none) adjoint[laneIndex(row.against.index(), lane, count)] = -1;
         response[laneIndex(system.source_rows[row.source.index()], lane, count)] = 1;
     }
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
@@ -179,7 +182,7 @@ pub fn run(
             (voltsAt(response, drive.into, lane, count) - voltsAt(response, drive.from, lane, count)) / drive.siemens
         else if (delivered == 0) std.math.inf(f64) else -1 / delivered;
         // At a node the adjoint's own entry is a resistance; at a source's branch, minus the conductance of its loop.
-        const own = adjoint[laneIndex(row.output.index(), lane, count)];
+        const own = adjoint[laneIndex(row.output.index(), lane, count)] - if (row.against == .none) 0 else adjoint[laneIndex(row.against.index(), lane, count)];
         const is_current = std.mem.findScalar(u32, system.source_rows, @intCast(row.output.index())) != null;
         const output_resistance = if (!is_current) own else if (own == 0) std.math.inf(f64) else -1 / own;
         try outcome.waveforms[session_row.index()].points.appendSlice(gpa, &.{
@@ -199,7 +202,9 @@ pub fn run(
 pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
     assert(points.len == 0 or points.len == 3);
     assert(params.output.index() < circuit.unknown_count);
-    const output = names[1 + params.output.index()];
+    const one = names[1 + params.output.index()];
+    // `v(a)` and `v(b)` are `v(a,b)`.
+    const output = if (params.against == .none) one else try std.fmt.allocPrint(arena, "{s},{s}", .{ one[0 .. one.len - 1], names[1 + params.against.index()][2..] });
     const varnames = try arena.dupe([]const u8, &.{
         "transfer_function",
         try std.fmt.allocPrint(arena, "output_impedance_at_{s}", .{output}),

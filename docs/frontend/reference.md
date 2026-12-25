@@ -65,7 +65,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.tran step stop [start [longest]] [uic]` | |
 | `.noise v(out) source dec\|oct\|lin points from to` | |
 | `.tf v(out)\|i(source) source` | |
-| `.sens v(out)\|i(source)` | |
+| `.sens v(out)\|v(a,b)\|i(source)` | an output between two nodes in `.tf`, `.noise`, `.pz`, `.pnoise`, `.hbnoise` and `.trannoise` too |
 | `.pz` | the circuit's poles |
 | `.pz in+ in- out 0 vol pol\|zer\|pz`, `.pz v(out) source` | of a transfer from a voltage source |
 | `.sp dec\|oct\|lin points from to` | sources with `portnum`, 1 and up |

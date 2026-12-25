@@ -117,23 +117,23 @@ pub const Asker = struct {
             .tran => try asker.transient(control, cursor),
             .noise => {
                 try asker.noiseBuilt(control);
-                const output = try asker.quantity(cursor);
+                const output, const against = try asker.quantity(cursor);
                 const from = try asker.source(cursor);
-                try asker.noise.append(arena, .{ .output = output, .source = from, .sweep = try asker.sweepOf(control, cursor) });
+                try asker.noise.append(arena, .{ .output = output, .against = against, .source = from, .sweep = try asker.sweepOf(control, cursor) });
                 try asker.query("noise", asker.noise.items.len - 1);
             },
             .tf => {
-                const output = try asker.quantity(cursor);
+                const output, const against = try asker.quantity(cursor);
                 const from = try asker.source(cursor);
-                try asker.tf.append(arena, .{ .output = output, .source = from, .drive = driveOf(asker.built, from.index()) });
+                try asker.tf.append(arena, .{ .output = output, .against = against, .source = from, .drive = driveOf(asker.built, from.index()) });
                 try asker.query("tf", asker.tf.items.len - 1);
             },
             .sens => {
-                const output = try asker.quantity(cursor);
+                const output, const against = try asker.quantity(cursor);
                 if (cursor.peek() != 0) return asker.refuse(.unsupported, cursor.place(), "the sensitivity of a small signal is not built", .{});
                 // What has charges is a transistor or a diode; the linear sources and the coils have none.
                 for (asker.built.circuit.batches) |batch| if (device.productionOf(device.kindOf(batch)) != null and device.layoutOf(device.kindOf(batch)).site_count > 0) break try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "the sensitivity to what a transistor's or a diode's card says is not given", .{});
-                try asker.sens.append(arena, .{ .output = output, .devices = try gainsOf(arena, asker.built) });
+                try asker.sens.append(arena, .{ .output = output, .against = against, .devices = try gainsOf(arena, asker.built) });
                 try asker.query("sens", asker.sens.items.len - 1);
             },
             .pz => {
@@ -204,19 +204,19 @@ pub const Asker = struct {
         var ahead = cursor.*;
         _ = ahead.word();
         if (ahead.take('(')) {
-            const output = try asker.quantity(cursor);
-            try asker.pz.append(asker.arena, .{ .output = output, .source = try asker.source(cursor) });
+            const output, const against = try asker.quantity(cursor);
+            try asker.pz.append(asker.arena, .{ .output = output, .against = against, .source = try asker.source(cursor) });
             return "";
         }
         const ends = [2]core.circuit.NodeId{ try asker.nodeOrGround(cursor), try asker.nodeOrGround(cursor) };
         const output = try asker.node(cursor);
         const against = try asker.nodeOrGround(cursor);
-        if (against != core.circuit.ground) return asker.refuse(.unsupported, control.card, "an output between two nodes is not built", .{});
+        if (against == output) return asker.refuse(.value, control.card, "both nodes of this output are one", .{});
         if (cursor.name() != comptime names.of("vol")) return asker.refuse(.unsupported, control.card, "the input is a voltage: '.pz in 0 out 0 vol pz'", .{});
         const row = for (sources.plus, sources.minus, 0..) |plus, minus, row| {
             if (plus == ends[0] and minus == ends[1] and !asker.built.names.sources[row].drives) break row;
         } else return asker.refuse(.unknown, control.card, "no voltage source stands between the input's nodes", .{});
-        try asker.pz.append(asker.arena, .{ .source = .from(row), .output = unknownOf(output) });
+        try asker.pz.append(asker.arena, .{ .source = .from(row), .output = unknownOf(output), .against = unknownOf(against) });
         return switch (cursor.name()) {
             names.of("pol") => "zero(",
             names.of("zer") => "pole(",
@@ -297,7 +297,7 @@ pub const Asker = struct {
         try asker.noiseBuilt(control);
         if (asker.tran.items.len == 0) return asker.refuse(.form, control.card, "this card is about the '.tran' above it, and there is none", .{});
         const end = asker.tran.items[asker.tran.items.len - 1].end;
-        const output = try asker.quantity(cursor);
+        const output, const against = try asker.quantity(cursor);
         var instants: []f64 = &.{};
         while (cursor.item()) |item| {
             const Key = enum { points, time };
@@ -312,7 +312,7 @@ pub const Asker = struct {
         if (instants.len > 1) for (instants, 1..) |*instant, at| {
             instant.* = end * @as(f64, @floatFromInt(at)) / @as(f64, @floatFromInt(instants.len));
         };
-        try asker.tnoise.append(asker.arena, .{ .transient = @intCast(asker.tran.items.len - 1), .output = output, .instants = instants });
+        try asker.tnoise.append(asker.arena, .{ .transient = @intCast(asker.tran.items.len - 1), .output = output, .against = against, .instants = instants });
         try asker.query("tnoise", asker.tnoise.items.len - 1);
         asker.last().shape = .{ .named = "Transient Noise Analysis" };
     }
@@ -354,14 +354,21 @@ pub const Asker = struct {
         return asker.refuse(.unknown, at, "no source is called '{s}'", .{word});
     }
 
-    /// `v(node)` or `i(source)`: the unknown it is.
-    pub fn quantity(asker: *Asker, cursor: *Cursor) Error!core.UnknownId {
+    /// `v(node)`, `v(node,node)` or `i(source)`: the unknown it is, and the one it is measured against, `.none` for ground.
+    pub fn quantity(asker: *Asker, cursor: *Cursor) Error![2]core.UnknownId {
         _ = cursor.peek();
         const at = cursor.place();
         const what = cursor.name();
         if (!cursor.take('(')) return asker.refuse(.form, at, "an output is 'v(node)' or 'i(source)'", .{});
+        const unknownOf = core.circuit.Circuit.unknownOf;
+        var against: core.UnknownId = .none;
         const found: core.UnknownId = switch (what) {
-            names.of("v") => core.circuit.Circuit.unknownOf(try asker.node(cursor)),
+            names.of("v") => volts: {
+                const node_of = unknownOf(try asker.node(cursor));
+                if (cursor.take(',')) against = unknownOf(try asker.nodeOrGround(cursor));
+                if (against == node_of) return asker.refuse(.value, at, "both nodes of this output are one", .{});
+                break :volts node_of;
+            },
             names.of("i") => current: {
                 const row = (try asker.source(cursor)).index();
                 if (asker.built.names.sources[row].drives) return asker.refuse(.unsupported, at, "the current of a current source is no unknown", .{});
@@ -369,8 +376,8 @@ pub const Asker = struct {
             },
             else => return asker.refuse(.form, at, "an output is 'v(node)' or 'i(source)'", .{}),
         };
-        if (!cursor.take(')')) return asker.refuse(.unsupported, at, "an output between two nodes is not built", .{});
-        return found;
+        if (!cursor.take(')')) return asker.refuse(.form, cursor.place(), "a '(' without its ')'", .{});
+        return .{ found, against };
     }
 
     /// The node called next, or ground.

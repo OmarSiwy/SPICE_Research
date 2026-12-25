@@ -78,6 +78,8 @@ pub const Params = struct {
     transient: u32 = 0,
     /// The unknown whose noise is asked for.
     output: core.UnknownId,
+    /// The node its volts are measured against; `.none` for ground.
+    against: core.UnknownId = .none,
     /// When, in seconds, each after the transient's first point and not after
     /// its last; the caller owns them for the run.
     instants: []const f64,
@@ -147,7 +149,7 @@ pub fn run(
         outcome.iterations[session_row.index()] = 0;
         outcome.converged[session_row.index()] = for (row.instants) |instant| {
             if (recorded.len < 2 * (n + 1) or !(instant > recorded[0] and instant <= recorded[recorded.len - n - 1])) break false;
-            const total = try small_signal.sampled_noise.variance(T, gpa, context, .{ .rows = recorded, .unknowns = n }, .{ .output = @intCast(row.output.index()), .instant = instant, .tolerance = row.tolerance }, shares) orelse break false;
+            const total = try small_signal.sampled_noise.variance(T, gpa, context, .{ .rows = recorded, .unknowns = n }, .{ .output = row.output, .against = row.against, .instant = instant, .tolerance = row.tolerance }, shares) orelse break false;
             const published = probe.begin(site.io);
             try points.ensureUnusedCapacity(gpa, 2 + shares.len);
             points.appendSliceAssumeCapacity(&.{ instant, @sqrt(total) });
