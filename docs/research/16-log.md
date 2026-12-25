@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| decided, before its table: what a step bounded by the known wave must show to replace corners | rms and worst at the same card no further than ngspice's on any deck beyond the scatter of its draws, `ltra1_1`'s 177 mV gone; points at most ngspice's in sum and on no deck over 1.5 times; fewer lines in `src/`; then ngspice's points on the three reference lines may go, their values stay, and `rel` and `abs` on a card steer nothing and are told once | T17, `research/lines/README.md` |
 | measured: ngspice 47 with one ideal line beside `logic_10k` | 21 s with KLU for 16 without the line, 161 points as ours; with Sparse 1,241 s for 180, a number that is not to be quoted: ngspice is raced at its fastest setting | `research/lines/README.md` |
 | decided, before the code: two corners of a line closer than 5e-5 of the longest step are one | Berkeley's `CKTminBreak`, 1 fs for steps of 20 ps, where ngspice 47 as built and we had 2e-21; the one that is there stays; c6's SkyWater driver with `abs=1` completes, which stops at 11.66 of 12 ns with steps of 1.5e-19 s; ngspice's points on the three lines stay to the last bit; at most 3 lines | T17 |
 | fault: a line whose ends share a node, in `.ac`, `.noise` and `.sp` | the whole slot was turned with the frequency where only the far end's share does, wrong without a word; found by a stranger's reading of `delaysOf` before the merge | T17, `tests/lines.zig` |
