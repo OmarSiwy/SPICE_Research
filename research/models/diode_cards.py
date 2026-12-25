@@ -6,7 +6,7 @@ Usage: python3 -I research/models/diode_cards.py <circuit-spice> <ngspice's head
 Every parameter of the element is there with a chance of 0.1, 0.3 or 0.6 a card. The head of ngspice's source judges (5314f238):
 release 47 holds recombination at -3 vte in reverse, scales no breakdown current with the area at level 1, and counts `m` twice
 at level 3 with `w` and `l` (docs/DECISIONS.md M13).
-Over 10 A, and under what gmin and 9 V across a few milliohm leave uncertain, nothing is compared. Prints each card that is off
+Over 10 A, and under what a double leaves uncertain across a few milliohm, nothing is compared: a leakage of 1e-15 A counts as an ampere does. Prints each card that is off
 by more than 2e-4 and ends with their number; decks of 25 cards, for a process start costs more than they do.
 """
 import os
@@ -112,7 +112,7 @@ def compare(programs, seed, numbers):
     for number, (model, instance) in cards.items():
         rest, small = theirs[number]
         fine = 1e-15 * max(map(abs, BIASES)) / model.get("rs", 1) * instance.get("area", 1) * instance.get("m", 1)  # what a double resolves across the resistance
-        worst = max((apart(a, b, 3e-15 + 1e-14 * abs(volts) + fine), "at rest", volts, a, b) for volts, a, b in zip(BIASES, rest, mine[number][0]))
+        worst = max((apart(a, b, 1e-17 + fine), "at rest", volts, a, b) for volts, a, b in zip(BIASES, rest, mine[number][0]))
         moved = max((apart(a, b, 3e-14 + fine) * (abs(still) < 10), "at 1 MHz", volts, str(a), str(b)) for volts, a, b, still in zip(BIASES, small, mine[number][1], rest))
         worst = max(worst, moved, key=lambda row: row[0])
         if worst[0] > APART:

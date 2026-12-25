@@ -18,6 +18,9 @@
 //  put across re, five times the whole output's above 1 GHz. TESTGIVEN asks whether a parameter was given; it said yes
 //  always, so every pnp was an npn. hrcf is 1 where not given (vbicsetup.c), not 0, and gmin the circuit's, not 1e-12. tnom follows .options, as the manual has
 //  it for every device; vbicsetup.c:42 takes 27 whatever they say.
+//  25 December 2026: a transistor heats itself where rth is over 0 and selft, if given, is 1 (vbicsetup.c:471-480); at rth of 0 it did so
+//  across 1 mK/W. ngspice's needs a fifth node for it, its temperature, and ties one that is not named to ground (inp2q.c): the netlist's
+//  reader names no fifth and gives this model no rth.
 //
 //   1. Functions redefined to work properly in Verilog-A, previously
 //      they were substituted by special code to generate .va files
@@ -1005,6 +1008,7 @@ branch (xf2)          c_xf2;
 //
 
 `MPRco( rth       ,   0.0     ,"C/W"       ,   0.0,   inf, "thermal resistance")
+parameter integer selft = 1; // it heats where rth is over 0, unless the card gives another number here
 `MPRco( cth       ,   0.0     ,"J/C"       ,   0.0,   inf, "thermal capacitance")
 
 //
@@ -1353,7 +1357,7 @@ analog begin : analogBlock
         Ge       =  re_t >1.0e-3 ? 1.0/re_t   : 1.0e3;
         Gbp      =  1.0/max(rbp_t,1.0e-2);
         Gs       =  rs_t >1.0e-3 ? 1.0/rs_t   : 1.0e3;
-        Gth      =  rth_t>1.0e-3 ? 1.0/rth_t  : 1.0e3;
+        Gth      =  rth>0.0 ? 1.0/rth_t : 0.0;
         Ivef     =  vef_t>0.0    ? 1.0/vef_t  : 0.0;
         Iver     =  ver_t>0.0    ? 1.0/ver_t  : 0.0;
         Iikf     =  ikf_t>0.0    ? 1.0/ikf_t  : 0.0;
@@ -1765,8 +1769,10 @@ analog begin : analogBlock
             I(b_rs)  <+ Irs;
         I(b_xf1) <+ Ixf1;
         I(b_xf2) <+ Ixf2;
-        Pwr(b_rth) <+ Irth;
-        Pwr(b_ith) <+ Ith;
+        if ((rth > 0.0) && (selft == 1)) begin
+            Pwr(b_rth) <+ Irth;
+            Pwr(b_ith) <+ Ith;
+        end else Temp(b_rth) <+ 0.0;
     end // loadStatic
 
     begin : loadDynamic
@@ -1782,7 +1788,7 @@ analog begin : analogBlock
         // excess-phase or thermal ones.
         (* vera_lte = 0 *) I(c_xf1) <+ ddt(Qxf1);
         (* vera_lte = 0 *) I(c_xf2) <+ ddt(Qxf2);
-        (* vera_lte = 0 *) Pwr(b_rth) <+ ddt(Qcth);
+        if ((rth > 0.0) && (selft == 1)) (* vera_lte = 0 *) Pwr(b_rth) <+ ddt(Qcth);
     end // loadDynamic
 
     //
