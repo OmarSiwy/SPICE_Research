@@ -8,7 +8,8 @@ mkdir -p "$d/slots" "$d/busy" "$d/used"
 # minutes. A long one also waits for 12 GB of free memory: ten cold builds took 54 GB and swapped 30 on 24 December. The wrapper
 # alone holds the slot, so it is free when the command ends. A busy.sh inside a busy.sh takes none.
 if [ "${NICE:-10}" != 0 ] && [ -z "${BUSY_SLOT-}" ]; then
-  long=; case "$* " in *Dmodels=all*|*ReleaseFast*|*" programs "*|*"build test "*|*corpus.py*|*kits.py*|*beyond.py*|*proc*.py*) long=1;; esac
+  # Short is a build that is none of the long ones; a script is long, whatever it does: four of them had held the short lane on 25 December.
+  long=; case "$* " in *Dmodels=all*|*ReleaseFast*|*" programs "*|*"build test "*) long=1;; *" build "*) ;; *) long=1;; esac
   case "$*" in *Dtest-filter=*) case "$*" in *Dmodels=all*|*ReleaseFast*) ;; *) long=;; esac;; esac
   while :; do
     for BUSY_SLOT in $([ -n "$long" ] && echo 5 6 7 8 9 10 11 || echo 1 2 3 4); do exec 9> "$d/slots/$BUSY_SLOT"; flock -n 9 && break 2; done; sleep 1
