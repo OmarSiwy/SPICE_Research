@@ -2020,6 +2020,23 @@ the thousand, over 53 parameters of the model and 7 of the instance, held agains
 where it can be all of the leakage; a sidewall without `ns` broke down with the bottom, which in ngspice it does not; a level-3 plate without its oxide had 1 um where ngspice's default, 1e4 taken as metres, leaves none;
 and a resistance under a nano-ohm was raised to one, which SkyWater's diodes have (`res_generic_nd` 9.8e-1 off, a third of the current at 1.8 V). *Now* 5 of 4,000 fresh cards are off by more than 2e-4, traced one by one: four where ngspice's own current is the last bit of the voltage across micro-ohms, and equal to every digit without them. The fifth was a fault: the breakdown voltage is
 solved to the run's `reltol` in ngspice, and no deck's tolerance reached a model here (`$reltol` in `src/vera/card.zig`), so that under a tight one the current was 0.9% off, where 1e-3 is right for both. Both kits' diodes are ngspice's to 1e-7.
+*The bipolar* (25 December 2026), the same way over the 113 parameters of `bjt.c` that act on a current or a charge and the 6 of the instance, at 34 biases. Ours were wrong or missing: C2 and C4, which are second names
+of ISE and ISC, so that the later on a card holds, and all four a multiple of IS above 1e-4; the junctions' own currents IBE and IBC; the epitaxial layer RCO, VO, GAMMA, QCO with its three temperatures (Kull), refused by name until now.
+No card of the kits, the corpus or the coverage set asks for the last six, and none of the 27 values of ISE and ISC there is above 1e-4. *Now* 7 of 851 cards are off (seed 31). Five were looked at, and in each, the device alone,
+ngspice gives our digits: it stops short where 290 stand in one deck, on the volts across a small resistance. Left out of the count: RBM without RB, where C's difference of the two is negative, and PTF with an Early voltage or a knee current (`bjtacld.c` delays
+what `bjtload.c` does not). The head is followed where it mended release 47: the base-collector current times the area twice (c071439; said once a run, `cards.zig`), ISS at a temperature by NR in place of NS (c071439), and the epitaxial layer, whose
+slope, charges and area were off (c071439, 209f9bf, 6dd312a, d329b97).
+*VBIC* (25 December 2026), beside the mends of `defaults` (`hrcf`, `gmin` from the deck, `tnom`). RCX, RBX, RE and RS of 0 are no resistance (they were a milliohm), and `gmin` counts once a device, whatever its area and `m`, across the inner collector's resistance alone, as the head has it (5c4e9ab; 47 adds the base-collector voltages). Its junctions went on as straight lines from 1 A, which ngspice's do not: 7% too little at 1.7 A of collector current. *Its heat* is below.
+*BSIM4, surveyed and not mended here* (`research/models/logs/cards-bsim4va.txt`): `vbx` of a card is never read, 0.29 of the current in weak inversion; without it and `dtemp` 76 of 1,908 cards are off, in six groups, most by the gate's tunnelling. Two of the 76, cards 47 and 314, were off with the drain below the source alone, by the ionised current that left the wrong end (above); they were read as a matter of the length and width versions, for the table named parameters and not biases. It names both now, and every bias stands both ways.
+`dtemp` is stored by ngspice and never used, in 47 and in its head (`b4par.c`); here it warms the transistor, for the manual says so of a MOS transistor (1.4: "will set the temperature of device M2 at a delta of 20 degrees above the overall
+temperature", though 1.3 leaves BSIM models out of its temperature support), and the reader says once a run that ngspice leaves it cold. *Its versions:* the equations are 4.8's for every `version` (NL10). On real cards that costs nothing at rest (SkyWater's 1.8 V pair at 4.5 and PTM's 45 nm pair at 4.7 within 7e-7) and
+5e-4 to 9e-4 of the largest capacitive current of SkyWater's at 1 MHz. On random cards 157 of 400 are off by over 1% at 4.5, 65 at 4.6 and 23 at 4.7: `toxp` beside `toxe`, `mobmod` 4 to 6, `dmcgt`.
+*The two SOI models of BSIM3* (25 December 2026; `research/models/logs/cards-b3soifd.txt`, `cards-b3soidd.txt`). At rest no card of 172 and one of 170 is off. At 1 MHz ngspice's small signal is not the slope of its own charges here: the wafer's
+current is 5 to 25% off with AS, AD or `capmod=3`. So the survey's `charges` asks a ramp of 10 to 30 uV in time as well, and where two ramps agree (11,826 of 12,728 places, and 7,273 of 12,580 with the floating body, on ramps of 1 and 3 mV) ours is
+ngspice's charge within 2e-4 but on two cards, and within 4e-3 but on four. *Mended:* a clamp at 0 for a voltage that rounding alone makes negative dropped its slope where drain and source are one node, a capacitor of a transistor, by 5 to 7% of the wafer's
+current with `capmod=3`; and a card with `paramchk=1` has its A2 over 1 taken as 1 with A1 0, in BSIM3 too. *Kept against ngspice, 47 and its head:* `b3soi*temp.c` gives the body's leakage floor only to the first transistor of each size, so that of
+two equal ones in one deck the second draws 1.9% less under threshold; and `xdif` of a card is stored as `xbjt` (`b3soidd.c`). The lead's yes, 25 December; the reader says the first once where a deck has two equal ones, and the guide lists both (5-models.md). `bsimsoi`, levels 10 and 58, is in no build and is refused by name.
+*BSIM3 at rest:* 0 of 163 cards off, as 3.3.0 and as 3.2.4. It has no charges and none of the length, width and product versions of its parameters, and refuses both by name. From Berkeley's own two cards, a third of each moved: 40 of 176 off, all by A2, and none without it.
 *When ngspice 47 is left.* It is the oracle, but for three kinds of place: where upstream has mended it, where its manual says otherwise, and where its result breaks what the device is (off carries nothing; a passive element gives no power; the currents of the terminals sum to zero).
 Then the reader says so where a card meets it, and a deck shows what it costs. The third kind needs the lead's word each time; so far they are two: level 2 under its threshold with VMAX and no NFS, and the two HFETs reversed (both below), for a transistor whose ends are alike carries the same current when they are exchanged, as ngspice's own MESA does. No card shows the second, so the guide says it (`docs/frontend/9-refusals.md`).
 *Where ngspice's two versions part.* The diode has three such places, and the head is followed in all three:
@@ -2168,6 +2185,42 @@ a switch behind long card arithmetic (its proof followed at most 64 operands in 
 **M17. A MESFET's or a HEMT's series resistance of 0 is no node, and one that is there costs no current.** `mesa.va` and `hfet1.va` wrote each resistance as `V(b) <+ r * I(b)`, exact at 0 and dear: a node and a current for each, 10 unknowns inside a default MESA and 6 inside an HFET1 where ngspice's C (`mesasetup.c`, `hfetsetup.c`) makes a node only `if (r != 0)`.
 They say the same `if` now: 0 V where the card gives nothing, which VerA's `collapse` takes away, and a conductance elsewhere, which needs its node alone. *Held by* `tests/models.zig`, the nodes that the C makes for six cards, seen red at 10 for 0.
 *Time*, one core, ngspice's own HEMT inverter 200 times in a row: 1.34 s to 0.95 with its 60 ohm, 1.40 to 0.74 with none; ngspice 47 0.38 and 0.24, so these stay behind it. Its MESFET ring of 11 stages does not move. Cards with resistances change in the last digits, for the rows are written otherwise; no deck of the corpus is worse.
+
+**M18. BSIM3 gets its charges and its bins.** (The lead, 25 December 2026: "a process of 0.35 to 0.18 um is BSIM3 with binned cards, and without either no user of one runs anything here". The plan and its lines, before the code.)
+Today `bsim3.va` is the current of 3.3.0 alone, and the reader refuses it by name wherever charges move and wherever a card has a length, width or product version. *What it opens:* none of the corpus' decks. 15 have a level 8 or 49 card: 7 run and are right,
+4 have a HICUM bipolar at that level and run, 4 stop at `.appendmodel` and `.mosra`. It is for users' decks, of which the corpus has none.
+*The pieces*, from `b3ld.c`, `b3temp.c`, `b3set.c`, `b3check.c` of ngspice 47 and its `bsim3v32` for versions under 3.3 (Berkeley's terms, `B3TERMS_OF_USE`: use, change and pass on, with the notice kept and the group named). Values alone; the slopes are ours.
+
+| Piece | C, with its slopes | Here |
+|---|---|---|
+| the channel's charges, `capmod` 0 to 3, `xpart` 0, 0.5 and 1 | 1,005 lines | some 230 |
+| overlap and junction charges | 290 | 70 |
+| 83 parameters with l, w and p versions, `binunit` | 520 | 180 |
+| versions 3.2.4 to 3.2 and 3.1, which ngspice runs by `bsim3v32` and `bsim3v1` | some 40 switches, 4 of them in value | 25 |
+| the reader: refusals taken out; `nqsmod` 1, `acm` over 0 named | | 10 |
+
+*Read before the code was run:* a 3.1 card is another in four things: `capmod` is 2 where not given, the flat band follows the threshold, `clc` is over the channel's own length, a junction goes straight from 0.5 V on; and it knows 40 names fewer, which are left out with a word. 3.3 alone smooths the charge of `capmod` 3 under the threshold.
+*Not built:* version 3.0, another model in 30 places, refused by name; `nqsmod` and `acnqsmod`, likewise; ACM and `calcacm`, likewise, until a card at hand has them; a kernel. The noise's inversion charge comes from the same lines as the gate's, which it repeats today.
+*Held by:* random cards at rest and at 1 MHz, all of `capmod`, `xpart`, both directions, with bins, as 3.3.0, 3.2.4, 3.2.2 and 3.1, 400 each; cards near Berkeley's own two and near a real binned pair of 0.25 um (`examples/tclspice/tcl-testbench4` of ngspice, 118 and 85 such terms, version 3.2.2);
+a ring of that pair over time. *Lines:* at most 1 in 100 cards off by over 2e-4, each looked at; the pair itself within 1e-6 at rest and 2e-4 at 1 MHz; the ring's period within 1e-3 of ngspice's at the same steps. A transient's cost is measured beside BSIM4's and has no line.
+
+*Its users were at hand after all.* Four transistors of SkyWater's kit are level 49, version 3.2, `capmod` 3, with bins: `special_nfet_latch`, `special_nfet_pass`, `special_nfet_pass_flash` and `special_pfet_latch`, those of its memory cells. `models/cards/sky130_memory_tt.sp` has them as numbers.
+*The result, 25 December 2026: every line is met but one as it was first judged,* 3.3.0 with 11 random cards of 335 over 2e-4 where 1 in 100 was allowed. Against ngspice 47, at every terminal and both channel directions, 59 biases a card, 1 MHz by a ramp of 0.1 uV in time beside the small signal, which at `capmod` 0 and 3 is not the slope of ngspice's own charges (2.5% off at the bulk):
+
+| Held | Off by over 2e-4 |
+|---|---|
+| the four memory cards themselves, at rest and at 1 MHz (without the 1 ohm of `rsh` at 1 MHz) | none |
+| 200 cards near them, a third of the values moved | 0 of 170 with an answer |
+| 200 cards near a 0.25 um pair with 118 and 85 length, width and product terms, version 3.2.2 | 0 of 170 |
+| 400 random cards, all four `capmod`: 3.2.4; 3.2.2 | 0 of 335; 0 of 335 |
+| the same at 3.1, without `alpha0` and `capmod` 3 (below) | 0 of 339 |
+| the same at 3.3.0 | 11 of 335, the worst 1e-3, and 6 when counted again with the judge's grain; each was asked with ramps of 10, 1, 0.1 and 0.01 uV, and all go to ours: the judge's grain, 1e-7 of the bias's largest current |
+| the ionised current with two thirds of the drain's in it, forward and reversed, n and p, 3.3.0, 3.2.4, 3.2.2 | apart by 1e-13 |
+| a memory cell, two writes and two reads, same steps | it turns at 7.08814466 ns in both, and a read lifts the side at 0 by 251.61593 mV in both |
+| a ring of 11 inverters of the 0.25 um pair | the period within 1e-6 (line 1e-3) |
+
+*ngspice's own at 3.1, not followed:* `gmin` counts twice at the bulk; the ionised current leaves the source instead of the drain (`alpha0`; 3.2 and 3.3 have it right, reversed too; the lead's yes to the third kind of M13, 25 December; the reader says it); the first transistor of the list alone gets a sidewall where the perimeter is under the width. `capmod` 3, which 3.1 has not and for which ngspice gives the channel no charge, is refused.
+*One slope is written otherwise than in the C's way:* the charge layer's smoothed thickness as a quotient, for the sum's derivative is a number of e^34 times (1 - 1) under a strong gate (M14).
 
 **ML1. Two link paths, one core: a development build links the model library, a release build compiles the models inline.**
 `build/models.zig` compiles each chosen model as one object, rooted at a
@@ -5166,6 +5219,7 @@ pass of some microseconds at set-up), and the time told once more after the firs
 *Found on the way.* `circuit-spice` started the card's driver on every deck to read its name (0.3 to 0.46 s, HG4's `driver/circuit-spice`).
 With a calibration of more cores than the shipped one it refused every deck, for its threads were chosen on one machine file and the run planned on the other;
 no version in `main` did. A calibrated machine now runs a deck on as many cores as pay: `logic_1k` 0.27 and a longer `logic_10k` 0.65 of the time of the whole process.
+The forecast before it, on the same 60 decks: 25 within 1.5 times and 36 inside the range, for 29 and 48. Those two are rough: its calibration was disturbed in all six tries.
 
 ## A session's memory between its runs (the plan's step 2)
 
@@ -6370,3 +6424,9 @@ Of SkyWater's 140, 106 are ngspice's as they are and 8 with the card marked 4.8:
 *What holds it* is a test over the guide's own decks: seven kinds of junk (a word, a word in braces, a lone brace, bracket, sign, quote, comma) behind every word of every card. A word has to be named or refused, a sign may be read over, and every reading has to end. Its first runs found, beside the function's body and the call:
 a loop without an end (`.tran 10n 5u uic zz9`, and so any deck with two transients under `uic`); a crash (`.four 1k v(out) )`); `v1 in 0 0 3`, whose second value took the first one's place; and the worst, a call with a node too many or too few behind a right one of the same text, which was wired to the wrong nodes: calls of one text are read once, and only the first was held against its subcircuit (`template.zig` compares them now, once a body).
 *What it does not see:* a value nobody asks for is not read, so junk behind an unused parameter stays unsaid.
+
+**NL23. A Monte Carlo is the deck built again, with every random number a hash of what it is for.** The plan and the kits' own habits are in `research/frontend/monte-carlo.md`. *A draw* is a hash of the seed, the run, the path of the call, the name of the parameter, element or model it is worked out for, and how many were drawn for that before it (`dice.zig`): no generator whose state runs through a deck.
+So a run is itself on any workers, alone (`.mc 1 first=176`), and beside other cards, and that is a test. *What it asked of the reader:* bodies are shared between calls with equal values (NL3), and one that has drawn is shared with nobody (`Variant.drew`); a draw a zero multiplies does not count, so a kit with its switches off is read as fast as before; elements of one text are worked out apart under an `.mc`.
+*Once a run or once a use:* a `.param` is worked out once, so what it draws is common to the chip. ngspice turns one with a random function into a function (`inp_fix_agauss_in_param`) and draws at every use, by which SkyWater's process moves two equal transistors apart (-0.04 of correlation over 200 runs). The kit means a chip; ours is a chip. Where a kit passes its draw through a second `.param`, as GlobalFoundries' does, ngspice works that one out once and moves the chip together too (+1.00 there).
+*Held by* ngspice's formulas for each function, closed forms, and ngspice 47's own loop with SkyWater's mismatch on its smallest 1.8 V pair, 5,000 runs each, a sigma known to 1.0%: n 53.6 and 53.8 mV for 53.9 and 54.1, p 20.7 and 20.3 for 20.2 and 20.3. Its process, a device, 20,000 runs for 10,000: n 3.11 mV for 3.13 and 3.12, p 8.11 for 8.09 and 8.17.
+GlobalFoundries' smallest 3.3 V pair, 12,000 runs for 3,000: mismatch n 23.98 and 23.80 for 24.55 and 23.40, p 23.30 and 23.12 for 23.07 and 23.39; process n 33.25 for 33.64, p 43.19 for 43.43, n against p -0.20 for -0.21. Every one within the two samples' errors. SkyWater's process of n read 3.04 for 3.16 at 2,000 runs, two standard errors apart, and was run again rather than believed.

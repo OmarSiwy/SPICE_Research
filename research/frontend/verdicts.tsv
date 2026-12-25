@@ -211,7 +211,7 @@ pass	dc/device_vbic_gummel.sp
 pass	dc/device_vbic_output.sp	
 wrong	dc/device_vbic_temp.sp	DC transfer characteristic: no column i(q1)
 pass	dc/device_vdmos_output.sp	
-wrong	dc/diode_area_sidewall.sp	DC transfer characteristic: i(va)[0] = 2.68408504, not 2.356824271793954, 138857 tolerances off
+wrong	dc/diode_area_sidewall.sp	DC transfer characteristic: i(va)[0] = 2.68408504, not 2.356824271793954, 138857 tolerances off; kept: IBV counts per area at level 1 too, by the manual (7.2.2, IBVeff = IBV AREAeff) and ngspice's source since e828574, whose build says 2.684085039 as ours; 47 says 2.666334846, 45 the corpus' 2.356824272 (docs/DECISIONS.md M13)
 pass	dc/diode_forward.sp	
 pass	dc/diode_reverse.sp	
 pass	dc/diode_reverse_continuation.sp	
@@ -512,17 +512,17 @@ refused	matex/linear_ramp.sp	'.matex' is no card this reader knows
 refused	matex/purely_algebraic.sp	'.matex' is no card this reader knows
 refused	matex/rc_ladder_stiff.sp	'.matex' is no card this reader knows
 refused	matex/sine.sp	'.matex' is no card this reader knows
-refused	mc/gaussian_source.sp	'.mc' is no card this reader knows
+pass	mc/gaussian_source.sp	
 refused	mc/sky130_mismatch_monte.sp	'monte' is no source, no parameter and no 'temp'
-refused	mc/zero_variation_1.sp	'.mc' is no card this reader knows
-refused	mc/zero_variation_100.sp	'.mc' is no card this reader knows
-refused	mc/zero_variation_2.sp	'.mc' is no card this reader knows
-refused	mc/zero_variation_31.sp	'.mc' is no card this reader knows
-refused	mc/zero_variation_32.sp	'.mc' is no card this reader knows
-refused	mc/zero_variation_33.sp	'.mc' is no card this reader knows
-refused	mc/zero_variation_7.sp	'.mc' is no card this reader knows
-refused	mc/zero_variation_8.sp	'.mc' is no card this reader knows
-refused	mc/zero_variation_9.sp	'.mc' is no card this reader knows
+pass	mc/zero_variation_1.sp	
+pass	mc/zero_variation_100.sp	
+pass	mc/zero_variation_2.sp	
+pass	mc/zero_variation_31.sp	
+pass	mc/zero_variation_32.sp	
+pass	mc/zero_variation_33.sp	
+pass	mc/zero_variation_7.sp	
+pass	mc/zero_variation_8.sp	
+pass	mc/zero_variation_9.sp	
 refused	mosra/nmos_aged_vth.sp	'.appendmodel' is no card this reader knows
 refused	mosra/nmos_aged_vth_ngspice.sp	'.appendmodel' is no card this reader knows
 refused	mosra/nmos_dc_stress.sp	'.appendmodel' is no card this reader knows
@@ -569,7 +569,7 @@ wrong	noise/device_bsim4_noise_ad_velocity_lc_zero.sp	Noise Spectral Density Cur
 wrong	noise/device_bsim4_noise_rsh_nrd.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 2.02090098e-09, not 2.0209009628190556e-09, 7.05602 tolerances off
 wrong	noise/device_bsim4_noise_tnoimod1.sp	Integrated Noise: v(onoise_total)[0] = 0.000169482565, not 0.0001689558344698984, 31.1757 tolerances off; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
 wrong	noise/device_bsim4_noise_triode.sp	Integrated Noise: v(onoise_total)[0] = 0.00012640469, not 0.00012623758615883267, 13.2373 tolerances off; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
-wrong	noise/device_vbic_noise_scale.sp	Integrated Noise: v(inoise_total)[0] = 0.000125230514, not 0.00012926517230443, 31.2123 tolerances off; kept: ngspice's total at 25 points a decade; at 1,000 it is ours
+wrong	noise/device_vbic_noise_scale.sp	Integrated Noise: v(inoise_total)[0] = 0.000125236828, not 0.00012926517230443, 31.1634 tolerances off; kept: ngspice's total at 25 points a decade; at 1,000 it is ours
 refused	noise/differential_balanced.sp	an output between two nodes is not built
 refused	noise/differential_unbalanced.sp	an output between two nodes is not built
 refused	noise/diode_self_heating_noise.sp	'dmod' after a model's name: more nodes than this element has here, or a value without its name

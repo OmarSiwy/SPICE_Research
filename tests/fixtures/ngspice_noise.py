@@ -23,7 +23,7 @@ thermal parts a tenth of the whole or more and its corner inside the band:
 4. `bsim3`, `bsim3_charge`: BSIM3v3.3 (level 49), an nMOS with noimod 1 and a
    pMOS with noimod 2, which takes the channel's thermal noise from its charge
    and its flicker from the oxide's traps; both in saturation and
-   without overlap or junction charge, for the core's file has none.
+   without overlap or junction charge, as their cards in `device_noise.zig`.
 5. `soi_dd`, `soi_fd`: BSIM3SOI's levels 56 and 55, the body floating.
 6. `vdmos`: a power MOS in saturation.
 7. `resistor`: 1 kohm over another, with KF on a 10 um by 2 um body.
