@@ -374,3 +374,19 @@ The CPU has had this rule from the start (`held/root.zig`: a factor of its own m
 3. a test holds a circuit that needs it to the host window's steps in at most 5/4 of its rounds, seen red without it;
 4. it costs at most 50 lines of `src/`.
 
+## 11. Lines for `docs/research/16-log.md`
+
+They move there when the page is on `main` (the rule at the end of SHARED.md: every trial, taken or not).
+
+| Date | What | Number | Where |
+|---|---|---|---|
+| 24 Dec | The index of a held inverse past 65,536 unknowns, its upper half once a piece | 6 bytes an entry, the same bytes under that size, 12 lines | section 9 |
+| 24 Dec | `layout_100k` whole on an RTX 3070 | 11.9 to 12.6 s for four cores' 12.3 to 12.8: a tie; 5.3 s of it the host making five inverses, 1.9 the plan and symbolic step, 0.45 tables | section 10 |
+| 24 Dec | ngspice 47 with KLU on `layout_100k` | 1,015 s, 858 in the factor, 1.6 GB, one thread beside other work | section 10 |
+| 24 Dec | A thinner factor for the held inverses: cut 1e-4, 1e-3 | 0.75 and 0.3 s an inverse for 1.05; applications 1.11 and 1.46 times on `layout_100k`, 1.07 and 1.62 on `digital_pll_use`: out | section 10 |
+| 24 Dec | Fewer lengths of step: 16 apart, one for all, one only after 24 or 100 uses | 1.9, 2.7, 1.3 and more times the applications: out | section 10 |
+| 24 Dec | The memory at a clock of 1.25, 3, 8 (1 ns low) and 10 ns | nothing read, half a word, 0xffffffff, the upper half of the word; at 12 ns, 5 of them low, 0xa5a5a5a5 whole | section 10, `ram128.py` |
+| 24 Dec | A card's held inverses made again | 757 to 119 rounds on 3.5 ns of a switching memory | section 10 |
+| 24 Dec | Each transistor's own conductance from the start on, in place of its card's mean | 1.19 and 1.25 times the applications on the two layouts: only after a renewal | section 10 |
+| 24 Dec | A held inverse row by row (FSAI) | out by a count: 10,000 rows of over 128 entries hold 6.0 of 7.3 million | section 10 |
+
