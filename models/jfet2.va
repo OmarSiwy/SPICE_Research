@@ -244,16 +244,15 @@ module jfet2(d, g, s);
              + hfet * (vgsat - vgsa) + hfgt * (vgdat - vgda);
 
         // Subthreshold softplus vgt = vst*ln(1+exp(vgst/vst)) with the
-        // large-argument continuations ln(1+e^x) -> x for x >> 0 and -> e^x
-        // for x << 0. Clamping the argument instead would freeze vgt at
-        // 40*vst and kill gm.
+        // large-argument continuation ln(1+e^x) -> x for x >> 0; clamping the
+        // argument instead would freeze vgt at 40*vst and kill gm.
         if (vst > 0.0) begin
             vstx = max(vst * (1.0 + mvst * vdse), 1e-12);
             sarg = vgst / vstx;
             if (sarg > 40.0)
                 vgt = vgst;
             else if (sarg < -10.0)
-                vgt = vstx * exp(sarg);
+                vgt = 0.0;                      // psmodel.c ends the exponential there
             else
                 vgt = vstx * ln(1.0 + exp(sarg));
         end else begin
