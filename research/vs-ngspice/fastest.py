@@ -9,7 +9,7 @@ Usage (from this directory; `runner.sh fastest` prepares a runner of GitHub's):
     # builds: stock (ngspice's own compiler flags), native (-O3 -march=native), or both by comma
     # runs: rounds a case gets, slow: rounds once a round has taken over two minutes
 
-*ngspice*, 45.2: its two solvers (Sparse 1.3, its default, and KLU), each from
+*ngspice*, 47 as `ORACLE` has it: its two solvers (Sparse 1.3, its default, and KLU), each from
 its serial build and, on more than one core, from its OpenMP build with that
 many threads too. The gain is over the fastest of them all, named; a serial
 build stays in the race on two cores, since a user may always choose it.
