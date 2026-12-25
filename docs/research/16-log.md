@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| open: most corners of an ideal line are rounding | 4,853 points for a hundred lines beside `logic_10k` at `abs` 1 V/s, ngspice's default; at 1e6 V/s 747, and 25 times nearer the fine run | `research/lines/README.md` |
 | decided by its line: a line with loss stays beside the matrix | a hundred by parts beside `logic_10k` are 1.44 of a hundred ideal lines, where 1.3 was allowed, with 12,422 unknowns for 5,622 and 562 exact factors for none; the terms kept in T's table add no unknown | T18, `research/lines/README.md` |
 | decided, before its numbers: which form a line with loss gets | with a hundred of them beside `logic_10k` the form that keeps the held factor and costs at most 1.3 of ideal lines there; if both do, the fewer lines of code in `src/` and the reader together; if neither, the terms inside `Lines` | T18, `research/lines/README.md` |
 | fault: the forecast took a longest step of its own | it did not know that a line holds the steps to half its delay, and gave 50 steps for the 154 there are at the least; the clock and the forecast now ask one function | `tests/advise.zig`, T17 |
