@@ -96,11 +96,11 @@ pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const 
         inner += template.of(letter).place.len;
         for (template.of(letter).place) |place| extent.bytes += files.wordAt(place).len + 1;
     }
-    for (template.of('m').tail, template.of('m').place) |tail, place| {
-        if (terminalsOf(elaborator, variant.devices['m' - 'a'][tail]) <= templates.references('m')) continue;
+    for ("mq") |letter| for (template.of(letter).tail, template.of(letter).place) |tail, place| {
+        if (terminalsOf(elaborator, variant.devices[letter - 'a'][tail]) <= templates.references(letter)) continue;
         inner += 1;
         extent.bytes += files.wordAt(place).len + 1;
-    }
+    };
     // And one between a port's source and its impedance.
     for (variant.sources, template.of('v').place) |source, place| if (source.port != 0) {
         inner += 1;

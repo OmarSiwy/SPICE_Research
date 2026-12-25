@@ -98,7 +98,7 @@ Never merge: `held-red`, `held-dump`, `crew-lab`, `crew-before`, `layouts-run`, 
 
 | | ngspice | One core | Four cores |
 |---|---|---|---|
-| 10,000 of SkyWater's transistors as drawn | 24.6 s, 21.4 with OpenMP | (19.7 times, afternoon) | 0.572 s, **37.5 times** |
+| 10,000 of SkyWater's transistors as drawn (25 December, 6479fbbe) | 24.1 s, 21.7 with OpenMP | 1.15 s, 20.9 times | 0.528 s, **41.1 times** |
 | `layout_100k`, an extracted memory of 162,890 transistors, 0.3 ns | 1,015 s, one thread, on a busy machine | 16.0 s, 63 times | 7.9 s, **129 times**; RTX 3070 11.3 s |
 | `layout_rw`, the same writing and reading a word, 19.4 ns | about 3.6 hours, projected | | 136 s |
 
