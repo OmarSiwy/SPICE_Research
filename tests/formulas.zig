@@ -239,5 +239,19 @@ test "what no card of a formula holds is refused by name" {
     try refused(a, "l1 a c '1m*v(b)'\nr1 c 0 1", "inductance");
     try refused(a, "v2 c 0 dc '2*v(a)'\nr1 c 0 1", "not built here");
     // Request 73: the start does not reach that node, and a latch would rest between its states.
-    try refused(a, "b1 c 0 v=-tanh(3*v(b))\nr1 c 0 1\n.nodeset v(c)=1", "a .nodeset on a node whose volts a formula gives");
+}
+
+test "a nodeset picks a latch's side even where a formula's source sets the node" {
+    // Oracle: by hand, x = tanh(3 x) has 0 and 0.9949 for its solutions, and the latch stays at 0
+    // only where nothing pushes it; ngspice 47 has 0.9949015 from a nodeset on both nodes or one,
+    // whose volts are its first iterate (`cktic.c`). The hold there moves only the source's current.
+    for ([_]struct { []const u8, f64 }{ .{ "", 0 }, .{ ".nodeset v(x)=1 v(y)=-1\n", 0.9949015 }, .{ ".nodeset v(x)=1\n", 0.9949015 }, .{ ".nodeset v(x)=-1 v(y)=1\n", -0.9949015 } }) |case| {
+        errdefer std.debug.print("with '{s}'\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const text = try std.mem.concat(arena.allocator(), u8, &.{ "latch\nb1 x 0 v=-tanh(3*v(y))\nb2 y 0 v=-tanh(3*v(x))\nr1 x 0 1k\nr2 y 0 1k\n", case[0], ".op\n.end\n" });
+        const result = try only(arena.allocator(), text);
+        try testing.expectApproxEqAbs(case[1], try at(result, 0, "v(x)"), 2e-6);
+        try testing.expectApproxEqAbs(-case[1], try at(result, 0, "v(y)"), 2e-6);
+    }
 }

@@ -108,7 +108,7 @@ ES-silca	closed, counted: at least as many factors as Y5c (12 to 24 a run)	close
 es-SoA	closed, measured: its verdict	closed, measured: it is a layout for code with branches. ESpice's branching BSIM4 has a slope of about 15 ns a transistor on an H100 and 21 on an A100, the straight-line one 0.44 and 0.75
 es-stale	closed, measured: linear part 1.5 to 2.7 times that of the thinned device-free factor	closed, priced: 25 factors a run on `logic_10k` instead of 13, each with 490 dependent levels in the full L; Y5c shares one over a window
 ES-subtree	taken as chunks in step order (SO11): 2.8x on four cores of a Zen 2 on `sram_10k` and `logic_10k`, slower on 8 and 16	closed, priced: independent subtrees leave the trunk's chain; a factor alone would have to fit in 152 levels to match a round's whole solve on an H100, and logic_10k has 490
-es-sweep-heads	open, counted: its verdict	open: the pieces are a card's lanes and their heads the host's
+es-sweep-heads	taken: 0.51 to 0.86 of the time on one core where a sweep has two solutions or a dear start	open: the pieces are a card's lanes and their heads the host's
 es-subtree-chunks	open, priced: 0.15 ms of a factor made a few times a run	closed, argued: a card takes levels, not subtrees
 ES-TS	closed, priced: 38 f32 operations a product at twice the lanes: 19x slower	closed, argued: its verdict
 ES-warps	cannot exist: a processor has no warps to fill	closed, modelled on a 4060 at 2.9 of 10.3 ms at most; on a full-rate card the arithmetic of a transistor fills under half of the pipe's time (0.16 of 0.44 ns on an H100), so half-empty warps are not what binds
@@ -507,4 +507,5 @@ event-first-step	closed, measured: its verdict	does not apply: which step is tak
 event-landing	closed, measured: its verdict	does not apply: which step is taken is the host's
 NG-StepRows	closed, measured: a tenth more error for 1.6% fewer steps	closed, argued: the same steps on a card
 core-expression	open: folding and the tape are sized, neither is built	open: a tape is one order for a whole batch; no production model has an entry there
+core-partials	closed, measured: no other model hides one; the marks of hfet1, hfet2 and mesa stay	closed, argued: the same partials on a card
 core-finfet	built: right, and at 0.28 of ngspice's speed until it has a kernel	open: the same kernel, once there is one

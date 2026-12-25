@@ -254,7 +254,7 @@ pub fn Batch(comptime T: type) type {
 
         /// Before the first iteration: every lane's source values, instance
         /// field and nodesets from its point (lane `l` solves `points[l]`),
-        /// the iterate at zero, and zero as every limiting device's
+        /// the iterate at zero but where a source sets a nodeset's node, and that as every limiting device's
         /// previous point. Allocates the holds, one per nodeset, each found
         /// by one binary search of its column. Errors: `OutOfMemory`, with
         /// the batch as it was. Asserts one point per lane of the batch,
@@ -270,6 +270,7 @@ pub fn Batch(comptime T: type) type {
             batch.holds = holds;
             const sources = context.circuit.voltage_sources.volts;
             const pattern = context.system.conductance.pattern;
+            @memset(batch.x, 0);
             for (points, 0..) |row, lane| {
                 if (row.source != .none) assert(row.source.index() < sources.len);
                 if (row.field) |field| {
@@ -286,13 +287,14 @@ pub fn Batch(comptime T: type) type {
                 for (row.nodesets) |nodeset| {
                     assert(nodeset.node.index() < context.circuit.nodeCount());
                     const unknown = Circuit.unknownOf(nodeset.node).index();
+                    // A source outweighs the hold there: its volts stand in the first iterate, as in ngspice's `cktic.c`.
+                    if (homotopy.carriesCurrent(pattern, context.system.voltage, unknown)) batch.x[laneIndex(unknown, lane, count)] = nodeset.volts;
                     const slot = homotopy.diagonalSlot(pattern, unknown) orelse continue;
                     const entry = if (context.linear.split) |split| split.entry_of[slot] else slot;
                     batch.holds.append(unknown, entry, @intCast(lane), nodeset.volts);
                 }
                 if (batch.holds.len > held) batch.ladder.hold(lane);
             }
-            @memset(batch.x, 0);
             assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
         }
 
