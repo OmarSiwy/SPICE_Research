@@ -1,0 +1,70 @@
+# Log: what was tried on which day
+
+One line a trial, taken or not, with where its numbers stand; the reasons are in the verdicts. It is for the question "did we ever try that, and when", and for what has no row of its own. Newest first. Whoever ends a trial adds its line in the same commit.
+The words: **in** (built, in `main`), **out** (measured and not taken), **fault** (something of ours or of another program was wrong), **open** (a lead with a number, not built), **measured** (a number worth finding again). A branch is named where `main` has not the thing yet.
+
+## 24 December 2026
+
+### Speed
+
+| What | Result | Where |
+|---|---|---|
+| in: kernels for bipolars, for diodes, a lone device at width 1 | circuits of bipolars 0.32 to 0.52 of the time, `charge_pump` 0.77, `colpitts` 0.86 | VK12 to VK15 |
+| in: what an iteration does beside arithmetic, once or not at all | 1,195 ns an iteration beside the models where 130 are needed; twelve circuits of 1 to 14 transistors 0.872 | KR10 |
+| in: the evaluation shared out over all cards in one run | about 100 transistors 0.56 of the time at four workers | KR9 |
+| in: one solve a step without a device | an RC of a million steps 0.76 | SC16 |
+| in: the wave order only where devices have gates | bipolar sweeps 0.26 to 0.57: a base ties a circuit into one component, a gate parts it | RM6 |
+| in: a coil is a wire at rest | 97 iterations to 2 on 10,000 transistors behind a bond wire, the run 0.39 | coil-start |
+| in: a transistor's inner nodes solved for inside it, kernels for SkyWater's as drawn | `logic_10k` with the kit's cards 26 s to 0.9 bare, 1.57 as drawn; ngspice 47 takes 31 | DN1 to DN3 |
+| out: ngspice's own charges as the step's bound for bipolars, JFETs, MESFETs, VBIC | 1.10 of today's error for 1.6% fewer steps | SC17 |
+| out: one array for three lists in `taken.zig` | 22 lines fewer, the same bytes, up to 7% slower | taken-short |
+| out: the trial for a held factor at the run's own step | no transient of 183 is refused by the one at 1 ps; the steps' factors fail as well | held-shape |
+| out: conductance and capacitance apart in the held matrix of closed cells | 4,128 to 3,916 directions on one deck, 6,763 to 6,889 on the other | held-apart |
+| out: the partials of hfet1, hfet2, mesa completed | 26% fewer iterations, up to 8 times today's error, which is ngspice's: failed rounds had cut the step | branch `card-partials` |
+| out: a finer cut of the step at corners on ngspice 47's grid | 1.25 and 1.11 times fewer iterations at equal error where 1.2 was asked on both | c-corner, branch `corner-47` |
+| out: a straight-line guess along a sweep, ESpice's and ngspice's | 0.91 to 1.01 of our iterations on six sweeps | [the race](verdicts/13b-espice-race.md) |
+| out: a small sweep in one piece | 0.68 to 0.81 of the time on one core, but four workers lose their 2.6 times; pieces that start from seams walked in order instead | branch `sweep-heads`, ST13 |
+| out: launching ahead of the look, on a card | 0.996 and 0.998 of the time on an H100 | branch `card-in`, TW12 |
+| open: `c-ros3p`, a third-order Rosenbrock step | 0.17 of the error of ngspice's method at the same priced cost on 54 circuits of seven kinds, counted and not timed; two rings at 1.26 | branch `corner-47` |
+| open: LLVM's inlining held still in the models' own evaluation | one unused `ddx` in `bsim4va.va` moves `linearize` by 23% (968 to 1,190 ns) and `residual` by 4% the other way | nobody has looked |
+| open: closing the inner nodes of a bipolar as SkyWater's transistors are closed | `mcnc_opampal` 0.52, `mcnc_latch` 0.85, a lone transistor 8% slower (a disturbed batch) | `src/device/assembly/inner.zig` |
+| open: a voltage by value read by a third node refuses the held factor of the whole circuit | 91 of the corpus' 128 such elements | branch `expressions`, request 72 |
+
+### Against others
+
+| What | Result | Where |
+|---|---|---|
+| measured: every category of circuit against ngspice 47, one core | with BSIM4 5.1 times in the median, none of 78 lost; without it 0.94, 31 of 56 lost; bipolars since then 1.20, 6 of 16 lost | [the table](../../research/coverage/table.tsv) |
+| measured: a race against ESpice over 57 runs both finish | 1.89 times on one core, 2.17 on four; it is faster on 19 and 9 | [the race](verdicts/13b-espice-race.md) |
+| measured: an extracted memory, 162,890 transistors, 0.3 ns | 12.3 s on four cores, 11.9 to 12.6 on an RTX 3070, 1,015 for ngspice 47 with KLU on one thread (858 in its factor), on a busy machine | branch `card-in`, `research/campaign/card/core/README.md` section 10 |
+| measured: the card's window on an H100, $0.50 | 0.11 to 0.12 of that host's CPU on two layouts, 0.44 and 0.49 on 10,000 transistors; of this desk's four cores 0.33 to 0.40 and 0.65 to 0.9; 435 ms more in a process's first run | branch `run/card-window`, `paid/results/H100.txt` |
+
+### The netlist reader
+
+| What | Result | Where |
+|---|---|---|
+| in: S-, Y- and Z-parameters, `.sp`, one small-signal run a port | 24 of the corpus' 28 decks with ports; a stage of SkyWater's transistor as ngspice 47 within 6.1e-8 up to 10 GHz | NL17 |
+| in: the spectrum of a transient, `.four` and `.fft` | 19 of 23 decks; a clipped sine's ten harmonics are ngspice 47's in every digit it prints | NL18 |
+| out: the core's own `sp` for them | two ports of one impedance, `S` by way of `Y`; one factor for all ports is what it has over a run a port, not timed | NL17 |
+| in: values inside a device, `@m1[gm]`, from the model's own words | BSIM4, diodes and bipolars within 1.1e-11 of ngspice 47; no byte of the run's own code moved | NL14 |
+| in: a voltage in products with a zero is no voltage | 15 more of GlobalFoundries' devices as ngspice's, within 3e-14 | NL15 |
+| measured: SkyWater's inverter switching, and five in a row | 3.4e-6 and 5.1e-6 of the supply from ngspice 47 with the cards marked 4.8, 3.8e-4 and 8.2e-4 as the kit marks them, 4.5 | NL16, `research/frontend/inverter.py` |
+| measured: what the corpus' refused formulas ask beyond a formula | `table`, `pwl`, `poly` 2 decks, the time 1, `max=` and the like 1, a current none, of 61 with a voltage in one | a count of text, 517 refused decks |
+
+### Faults, ours and others'
+
+| What | Result | Where |
+|---|---|---|
+| fault: a sweep cut into pieces took the wrong branch and said complete | `schmitfast` wrong at 1,222 of 2,001 points | ST12 |
+| fault: Newton's test accepts points whose currents do not balance | -330 kV on a node; 28 of 2,161 runs from given voltages | C12 |
+| fault: Meyer's gate charge staged as C(v) v | levels 1, 2, 3, 6 and 9 stopped or were wrong; the charge is summed along the path now | [15](15-robustness.md), M6 |
+| fault: `bsim4va.va` | squares of diffusion and fingers as whole numbers, so that a layout's transistor conducted nothing; four equations; `lintnoi` missing, noise 2 to 3 times too high | M14 |
+| fault: 30 other model files, most mended in ESpice since our copy | every VBIC pnp ran as an npn, a bipolar's area left out of its charge | M13 |
+| fault: the held solve in f32 does not see what holds two nodes a million times weaker than they hold each other | 0.12 mV, called complete, where that solver was pinned | HF15 |
+| fault: a switch turned unseen by the watch for its level | 1.68 A where the level was 0.4 | event-step, SC18 |
+| fault of ngspice 47: BSIM4's stress effect written over (`b4temp.c:1763`) | 13 of SkyWater's RF devices; mended upstream | [13](13-against-ngspice.md) |
+| fault of ngspice: the sum of a noise over few points a decade | output 0.2 to 1.4% off, input 11 to 27; ours 0 to 0.7 and 2.6 to 9.5 | noise-total |
+| fault of ngspice: a bipolar's AC gain is not the slope of its own curve where the base resistance moves | 12% | M13 |
+| fault of ngspice: currents lost to rounding beside 1e10 siemens | two of SkyWater's transistors | NL16 |
+
+What was learned about working, from the same day: [lessons 23 to 32](lessons-machine.md).
