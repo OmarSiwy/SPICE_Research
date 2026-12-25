@@ -81,3 +81,21 @@ The long rows (`../core/README.md`, section 11, lever 1) brought `layout_rw` fro
 1. the applications are at most 1.03 times today's;
 2. at most 2 renewals still stop the card: each costs 0.6 s for every length of step in use, and 4.3 s have to come from nine of them;
 3. it makes at most 24 inverses, what a beat of 40 rounds makes.
+
+## The second count, and the end of it: out before any code (25 December 2026)
+
+`layout_rw` once for each, long rows in, 1,015 steps and 1 rejected in all three (trial, branch `card-beside-trial`):
+
+| Rule | Applications | Rounds | Renewed on the spot | Begun ahead | Inverses | Makings the card stands still for, after the first five |
+|---|---|---|---|---|---|---|
+| today's | 5,016 | 542 | 3 | | 9 | **4**: rounds 49, 138, 156, 243 |
+| begun at 15, handed over 25 later | 5,055 (1.01) | 541 | 3 | 5 | 16 | 6: 49, 231, 240, 258, 360, 365 |
+| begun at 15, handed over 40 later | 4,920 (0.98) | 539 | 1 | 6 | 14 | **3**: 49, 240, 351 |
+
+At 40 rounds the count's line holds: 0.98, one renewal on the spot, 14 inverses. At 25 it misses the second clause.
+
+**It is out all the same, by arithmetic (the lead, 25 December).** The clock's line asks 4.3 s of 47.5. With the long rows in, the whole run makes 9 inverses, not 14, and only four of them after the first five: 2.4 s in all. The making ahead takes one of the four stops away, 0.6 s, for five inverses more. The two stops at rounds 240 and 351 are no wear: a second length of step comes into use, and nothing was in the making for it.
+
+**The count of inverses is chance.** 14 became 9 by another order of sums alone, with the same steps. So one circuit cannot say how much the making is worth.
+
+**What would reopen it:** a circuit, or a card, whose run spends over a tenth of its time on renewed inverses. The rule to begin with is this one, at 40 rounds, with every length in use made at once. C, D and E of the table above were not tried: at most 0.3, 0.5 and 1.5 s here, estimates.
