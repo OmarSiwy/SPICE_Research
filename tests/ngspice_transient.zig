@@ -209,26 +209,6 @@ fn rcPulse(gpa: Allocator) !Circuit {
     return b.finish();
 }
 
-/// The fixture's lines: a pulse through `source` ohms into `a`, a line from there to `b`, and what is at `b`.
-fn lined(gpa: Allocator, source: f64, end: union(enum) { ohms: f64, open, shorted, ring }) !Circuit {
-    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 3, .voltage_sources = 2, .waveform_values = 8, .resistors = 2, .batches = 1 });
-    errdefer b.deinit();
-    const s = b.node("s");
-    const near = b.node("a");
-    const far = b.node("b");
-    b.voltageWaveform(s, ground, .{ .pulse = .{ .low = 0, .high = 1, .delay = 1e-9, .rise = 0.1e-9, .fall = 0.1e-9, .width = 4e-9, .period = 10e-9 } });
-    b.resistor(s, near, source);
-    const lines = try device.card(&b, .line, .{}, 2);
-    lines.instance(&b, .{ near, ground, far, ground }, .{ .ohms = 50, .seconds = if (end == .ring) 0.7e-9 else 1.3e-9 });
-    switch (end) {
-        .ohms => |ohms| b.resistor(far, ground, ohms),
-        .open => {},
-        .shorted => b.voltageSource(far, ground, 0),
-        .ring => lines.instance(&b, .{ far, ground, near, ground }, .{ .ohms = 75, .seconds = 1.1e-9 }),
-    }
-    return b.finish();
-}
-
 fn rectifier(gpa: Allocator) !Circuit {
     var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 8, .voltage_sources = 1, .waveform_values = 6, .resistors = 1, .capacitors = 1, .batches = 1 });
     errdefer b.deinit();
@@ -456,34 +436,9 @@ test "lines without loss, matched, open, shorted and two in a ring: ngspice's po
     const gpa = testing.allocator;
     inline for (.{ "line_matched", "line_open", "line_shorted", "line_ring" }, .{ 50, 10, 10, 1e3 }, .{ .{ .ohms = 50 }, .open, .shorted, .ring }) |name, source, end| {
         errdefer std.debug.print("{s}\n", .{name});
-        var circuit = try lined(gpa, source, end);
+        var circuit = try @import("fixtures/lined.zig").lined(gpa, source, end);
         defer circuit.deinit();
         try checkDeck(gpa, &circuit, @field(fixture, name), &.{ "v(a)", "v(b)" }, .same);
-    }
-}
-
-test "an echo between 10 ohms and an open end is the staircase" {
-    // Oracle: by hand. A step of 1 V enters 50 ohms through 10 as 5/6 V, doubles at the open end, and comes back from the
-    // source as -2/3 of itself: at the end 2 * 5/6 * sum (-2/3)^k of the edge, delayed by 2k + 1 delays. ngspice 47 as its card leaves it is 0.77 V off.
-    const gpa = testing.allocator;
-    var circuit = try lined(gpa, 10, .open);
-    defer circuit.deinit();
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
-    const deck: Deck = .{ .capped_volts = 0, .default_volts = 0, .reason = "", .print_step = 1e-9, .end = 4.9e-9, .capped = undefined, .default = undefined, .default_rejected = 0, .default_iterations = 0 };
-    const ran = try runDeck(gpa, arena.allocator(), &pool, &circuit, deck, 0, .linearised);
-    const width = ran.result.varnames.len;
-    for (0..ran.result.npoints) |point| {
-        const time = ran.result.data[point * width];
-        var want: f64 = 0;
-        var share: f64 = 2 * 5.0 / 6.0;
-        for (0..3) |k| {
-            want += share * std.math.clamp((time - 1e-9 - @as(f64, @floatFromInt(2 * k + 1)) * 1.3e-9) / 0.1e-9, 0, 1);
-            share *= -2.0 / 3.0;
-        }
-        try testing.expectApproxEqAbs(want, ran.result.data[point * width + column(ran.result, "v(b)")], 1e-6);
     }
 }
 

@@ -1,0 +1,86 @@
+//! Suite: a line without loss (docs/DECISIONS.md T17): its echoes by hand, its small signal against the
+//! line's two-port, its wire at rest, and what refuses it. ngspice's points are `ngspice_transient.zig`'s.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const exec = @import("exec");
+const plan = @import("plan");
+const probe = @import("probe");
+const run = @import("run");
+const sched = @import("sched");
+const Circuit = core.circuit.Circuit;
+const lined = @import("fixtures/lined.zig").lined;
+
+const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
+
+// ---- private ----
+
+/// Row 0 of `analysis` on `circuit`, on one worker; the report lives in `arena`.
+fn solve(arena: Allocator, circuit: *const Circuit, comptime analysis: []const u8, parameters: run.Parameters) !run.Report {
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 2);
+    defer ledger.deinit(gpa);
+    return run.run(gpa, arena, testing.io, &pool, &ledger, .{ .circuit = circuit, .queries = &.{.{ .analysis = run.tagOf(analysis), .params = 0 }}, .parameters = parameters, .machine = &machine });
+}
+
+test "an echo between 10 ohms and an open end is the staircase" {
+    // Oracle: by hand. A step of 1 V enters 50 ohms through 10 as 5/6 V, doubles at the open end, and comes back from the
+    // source as -2/3 of itself: at the end 2 * 5/6 * sum (-2/3)^k of the edge, delayed by 2k + 1 delays. ngspice 47 as its card leaves it is 0.77 V off.
+    const gpa = testing.allocator;
+    var circuit = try lined(gpa, 10, .open);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const result = (try solve(arena.allocator(), &circuit, "tran", .{ .op = &.{.{}}, .tran = &.{.{ .end = 4.9e-9, .print_step = 1e-9 }} })).results[0];
+    const width = result.varnames.len;
+    for (0..result.npoints) |point| {
+        const time = result.data[point * width];
+        var want: f64 = 0;
+        var share: f64 = 2 * 5.0 / 6.0;
+        for (0..3) |k| {
+            want += share * std.math.clamp((time - 1e-9 - @as(f64, @floatFromInt(2 * k + 1)) * 1.3e-9) / 0.1e-9, 0, 1);
+            share *= -2.0 / 3.0;
+        }
+        try testing.expectApproxEqAbs(want, result.data[point * width + 3], 1e-6);
+    }
+}
+
+test "at rest a line is a wire, and at a frequency the two-port of its delay" {
+    // Oracle: by hand. At rest 1 V over 10 and 100 ohms. At `w` what comes back from 100 ohms is a third of what arrives and from
+    // 10 ohms -2/3 of it, so with e = exp(-j w td) v(b) = 5/6 (1 + 1/3) e / (1 + 2/9 e^2) and v(a) = 5/6 (1 + e^2 / 3) / (1 + 2/9 e^2).
+    const gpa = testing.allocator;
+    var circuit = try lined(gpa, 10, .{ .ohms = 100 });
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const resting = (try solve(arena.allocator(), &circuit, "op", .{ .op = &.{.{ .source = .from(0), .volts = 1 }} })).results[0].data;
+    for (resting[1..3]) |volts| try testing.expectApproxEqAbs(100.0 / 110.0, volts, 1e-12);
+    const result = (try solve(arena.allocator(), &circuit, "ac", .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = .{ .points = 7, .start = 1e6, .stop = 1e10 } }} })).results[0];
+    const Complex = std.math.Complex(f64);
+    const width = 2 * result.varnames.len;
+    for (0..result.npoints) |point| {
+        const row = result.data[point * width ..][0..width];
+        const turned = std.math.complex.exp(Complex.init(0, -2 * std.math.pi * row[0] * 1.3e-9));
+        const twice = turned.mul(turned);
+        const below = Complex.init(1, 0).add(twice.mul(.init(2.0 / 9.0, 0)));
+        const near = Complex.init(1, 0).add(twice.mul(.init(1.0 / 3.0, 0))).div(below).mul(.init(5.0 / 6.0, 0));
+        const far = turned.mul(.init(10.0 / 9.0, 0)).div(below);
+        for ([4]f64{ near.re, near.im, far.re, far.im }, row[4..8]) |want, got| try testing.expectApproxEqAbs(want, got, 1e-9);
+    }
+}
+
+test "what has no way to say a delay refuses a line and names its batch" {
+    // Oracle: by hand: a matrix pencil has no delay in it.
+    const gpa = testing.allocator;
+    var circuit = try lined(gpa, 10, .open);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const report = try solve(arena.allocator(), &circuit, "pz", .{ .op = &.{.{}}, .pz = &.{.{ .source = .from(0), .output = .from(2) }} });
+    try testing.expectEqual(sched.Status.failed, report.statuses[0]);
+    try testing.expectEqual(core.circuit.BatchId.from(0), report.refusals[0].?.delay);
+}
