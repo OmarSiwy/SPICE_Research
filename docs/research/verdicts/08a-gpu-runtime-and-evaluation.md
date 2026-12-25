@@ -373,15 +373,17 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Evidence.** [espice 16: 3. Levers of this branch](../sources/espice/16-gpu-parity.md#3-levers-of-this-branch), [espice 13: Wave 3 censuses](../sources/espice/13-implementation.md#wave-3-censuses)
 
-### card-asleep Only the transistors awake are evaluated on a card: OPEN
+### card-asleep Only the transistors awake are evaluated on a card: DISCARDED
 
-**2026-12-25.** On the CPU: taken long ago (bypass by budget). On a card: priced, not written.
+**2026-12-25.** On the CPU: taken long ago (bypass by budget). On a card: counted, no kernel written.
 
 - **What it is.** A test of each transistor's terminals against where it was last evaluated; the awake packed into one launch, the currents of the others carried on along their conductances.
 - **Counted.** On `layout_rw` the CPU evaluates 142 of 535 million, 26.6%. A card evaluates all: 18.1 s on an RTX 3070, a third of the run, 1.1 on an H100.
 - **Argued.** At most 13.3 of 56 s on a card whose double precision is 1/64; 0.8 of 21 on an H100. It was closed for small circuits, where an H100 takes 13 ms ([card-replay](#card-replay-replay-of-linear-models-on-a-card-discarded)).
 - **Kill line.** Counted first, in the host's window: if over half are awake at an iterate of 12 steps at once, it is out.
-- **Evidence.** [card report, section 11](../../../research/campaign/card/core/README.md).
+- **The count.** Over all 542 rounds of `layout_rw` at 12 steps on a card, 59% had a terminal moved by more than 1 uV since they were last evaluated, 41% by 10 uV, 25% by 0.1 mV, 13% by 1 mV. 1 uV is the fixed threshold whose error is known (r5t-R1): over half, so out.
+- **What would reopen it.** The CPU's budget a terminal (ce-budget), which was not counted at 12 steps, on a card poor in double precision.
+- **Evidence.** [The count](../../../research/campaign/card/wait/README.md); [card report, section 11](../../../research/campaign/card/core/README.md).
 
 ### card-replay Replay of linear models on a card: DISCARDED
 - **What it is.** Transistors that moved little are carried along their last linear model instead of evaluated (ce-budget).
