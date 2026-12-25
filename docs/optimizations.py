@@ -6,7 +6,7 @@
 
 A row's *Where* names files and what stands in them; each must be there, outside of comments. What a row says *shows its loss* must stand in the file it
 names. `ledger: <line>; ...` there says that research/audit/ledger.py goes red on those lines of its ledger.tsv when the optimization goes, `clock only: <line>; ...` that
-no count shows it and the ledger's clock has to be run on them; the first must be lines whose run goes through the row's code (ledger-map.tsv). Every idea of docs/research/ideas.tsv that is `built` and saves time or memory has a row with its id, or a line in "Built ideas without a row".
+no count shows it and the ledger's clock has to be run on them; the first must be lines whose run goes through the row's code (ledger-map.tsv). `none needed: <why>`: it costs a running program nothing. Every idea of docs/research/ideas.tsv that is `built` and saves time or memory has a row with its id, or a line in "Built ideas without a row".
 Whoever takes an optimization out writes into its *Where* `taken out by <who>, <date>: <the number that says it may go>`, and the row stays.
 """
 import collections
@@ -87,7 +87,7 @@ def faults():
                     bad.append(f"{name}: the ledger has no line {line}")
                 elif shows.startswith("ledger") and (line, bare_name(name)) not in carried:
                     bad.append(f"{name}: {line} does not run its code, says ledger-map.tsv")
-        elif not shows.startswith("nothing"):
+        elif not re.match(r"nothing|none needed: \w", shows):
             held = re.findall(r"`([^`]+)`: \"(.*?)\"(?=;|$)", shows)
             if not held:
                 bad.append(f"{name}: neither `nothing` nor a check")
