@@ -29,6 +29,7 @@ const exec = @import("exec");
 const cards_module = @import("cards.zig");
 const cursors = @import("cursor.zig");
 const behaviour = @import("behaviour.zig");
+const calls = @import("calls.zig");
 const expression = @import("expression.zig");
 const Formula = @import("formula.zig").Formula;
 const isFollowing = @import("formula.zig").isFollowing;
@@ -107,6 +108,8 @@ pub const Variant = struct {
     asked: []const expression.Argument = &.{},
     /// Whether it uses a card written in a body around it, which another caller may not share.
     bound: bool = false,
+    /// Whether something of it or of what it calls was drawn at random: then no other call is it.
+    drew: bool = false,
     /// The next variant whose own values hash the same; `none` ends them.
     next: u32 = outlines.none,
     /// Ohms, farads and henries of R, C and L.
@@ -162,7 +165,7 @@ pub const Elaborator = struct {
     // ---- private ----
 
     /// The variant of the body of `frame`, whose known parameters are what its caller gives.
-    fn call(elaborator: *Elaborator, frame: *Frame, parallel: f64, place: Place) Error!u32 {
+    pub fn call(elaborator: *Elaborator, frame: *Frame, parallel: f64, place: Place) Error!u32 {
         const evaluator = &elaborator.evaluator;
         const caller = evaluator.frame;
         const scope = frame.scope;
@@ -189,6 +192,7 @@ pub const Elaborator = struct {
 
     /// Whether `variant` is what a call from `caller` would make, its own values being equal.
     fn serves(elaborator: *Elaborator, variant: *const Variant, caller: *Frame, place: Place) Error!bool {
+        if (variant.drew) return false;
         if (variant.caller == caller) return true;
         if (variant.bound) return false;
         for (variant.asked) |argument| {
@@ -212,6 +216,7 @@ pub const Elaborator = struct {
         evaluator.outside = .empty;
 
         var made: Variant = .{ .template = template, .frame = frame, .caller = caller };
+        const drawn = if (evaluator.dice) |dice| dice.count else 0;
         var quiet: std.ArrayList(u32) = .empty;
         for ("rcl", &made.values, made.carried[0..3]) |letter, *values, *carried| values.* = try elaborator.passives(template, letter, parallel, &quiet, carried);
         made.sources = try elaborator.sourcesOf(template.of('v'));
@@ -222,12 +227,13 @@ pub const Elaborator = struct {
         if (caller == null) for (elaborator.settings.overrides) |override| if (override.target == .element) try elaborator.put(&made, override);
         if (elaborator.settings.noise) try behaviour.quieted(elaborator, template.of('r'), made.values[0], quiet.items, &made.carried[0]);
         for (device_letters) |letter| made.devices[letter - 'a'] = try elaborator.devicesOf(template, letter, parallel, &made.bound);
-        made.calls = try elaborator.callsOf(template, parallel);
+        made.calls = try calls.of(elaborator, template, parallel);
         for (template.letters, 'a'..) |rows, letter| {
             if (std.mem.findScalar(u8, "rclvix" ++ device_letters, @intCast(letter)) != null) continue;
             for (rows.place[0..@min(rows.place.len, faults_max)]) |place| try elaborator.fault(.unsupported, place, "the engine has no '{c}' element", .{std.ascii.toUpper(@intCast(letter))});
         }
         made.asked = evaluator.outside.items;
+        if (evaluator.dice) |dice| made.drew = dice.count != drawn;
         const row: u32 = @intCast(elaborator.variants.items.len);
         try elaborator.variants.append(elaborator.arena, made);
         try elaborator.order.append(elaborator.arena, row);
@@ -261,7 +267,7 @@ pub const Elaborator = struct {
     fn templateOf(elaborator: *Elaborator, scope: u32) Error!*const Template {
         if (elaborator.templates[scope]) |known| return known;
         const made = try elaborator.deck.create(Template);
-        made.* = try templates.read(elaborator.deck, elaborator.gpa, elaborator.outline, elaborator.pool, elaborator.evaluator.notes, scope);
+        made.* = try templates.read(elaborator.deck, elaborator.gpa, elaborator.outline, elaborator.pool, elaborator.evaluator.notes, scope, elaborator.evaluator.dice != null);
         elaborator.templates[scope] = made;
         return made;
     }
@@ -270,10 +276,13 @@ pub const Elaborator = struct {
     /// `quiet` gets the rows of those that make no noise, `carried` the cards of those that follow the circuit.
     fn passives(elaborator: *Elaborator, template: *const Template, letter: u8, parallel: f64, quiet: *std.ArrayList(u32), carried: *[]Placed) Error![]const f64 {
         const rows = template.of(letter);
-        if (!rows.has_text and parallel == 1) return rows.value;
+        const are_astray = elaborator.strays();
+        if (!rows.has_text and parallel == 1 and !are_astray) return rows.value;
         const values = try elaborator.arena.dupe(f64, rows.value);
         for (values, rows.place, 0..) |*value, place, row| {
             var formula: Formula = .{};
+            const before = elaborator.evaluator.drawFor(.element, names.of(elaborator.outline.files.wordAt(place)));
+            defer elaborator.evaluator.giveBack(before);
             if (std.math.isNan(value.*)) if (passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{
                 .temperature = elaborator.settings.temperature,
                 .nominal = elaborator.settings.nominal,
@@ -295,21 +304,40 @@ pub const Elaborator = struct {
                 error.Refused => value.* = 1, // it is in the notes, and the next card may have more to say
                 error.OutOfMemory => return err,
             };
+            if (are_astray) value.* = elaborator.astray(value.*);
             value.* = if (letter == 'c') value.* * parallel else value.* / parallel;
         }
         return values;
     }
 
+    /// Whether every element strays by a share of itself (`.mc runs sigma`).
+    fn strays(elaborator: *const Elaborator) bool {
+        const dice = elaborator.evaluator.dice orelse return false;
+        return dice.draw.sigma != 0;
+    }
+
+    /// `value`, of the element that is drawn for, by as much as it strays.
+    fn astray(elaborator: *Elaborator, value: f64) f64 {
+        const dice = elaborator.evaluator.dice.?;
+        return value * (1 + dice.draw.sigma * dice.normal());
+    }
+
     fn sourcesOf(elaborator: *Elaborator, rows: *const templates.Rows) Error![]const source.Source {
         const made = try elaborator.arena.alloc(source.Source, rows.place.len);
         for (made, rows.value, rows.place) |*into, value, place| {
+            const before = elaborator.evaluator.drawFor(.element, names.of(elaborator.outline.files.wordAt(place)));
+            defer elaborator.evaluator.giveBack(before);
             into.* = .{ .constant = value };
-            if (!std.math.isNan(value)) continue;
-            var cursor = elaborator.outline.files.at(place);
-            for (0..3) |_| _ = cursor.nodeName();
-            into.* = source.read(&elaborator.evaluator, &cursor, elaborator.settings.clock) catch |err| switch (err) {
-                error.Refused => .{ .constant = 0 },
-                error.OutOfMemory => return err,
+            if (std.math.isNan(value)) {
+                var cursor = elaborator.outline.files.at(place);
+                for (0..3) |_| _ = cursor.nodeName();
+                into.* = source.read(&elaborator.evaluator, &cursor, elaborator.settings.clock) catch |err| switch (err) {
+                    error.Refused => .{ .constant = 0 },
+                    error.OutOfMemory => return err,
+                };
+            }
+            if (elaborator.strays()) if (into.constant) |rest| {
+                into.constant = elaborator.astray(rest);
             };
         }
         return made;
@@ -321,6 +349,8 @@ pub const Elaborator = struct {
         const made = try elaborator.arena.alloc(Placed, rows.first.len);
         for (made, rows.first) |*into, row| {
             const place = rows.place[row];
+            const before = elaborator.evaluator.drawFor(.element, names.of(elaborator.outline.files.wordAt(place)));
+            defer elaborator.evaluator.giveBack(before);
             const read = if (letter == 'b') behaviour.sourceAt(elaborator, template, place, parallel) else if (std.mem.findScalar(u8, "egfh", letter) != null) elaborator.controlledAt(template, letter, place, parallel) else elaborator.deviceAt(template, letter, place, parallel, bound);
             into.* = read catch |err| switch (err) {
                 error.Refused => .{ .card = 0, .parallel = 1 },
@@ -384,7 +414,8 @@ pub const Elaborator = struct {
                     if (std.ascii.eqlIgnoreCase(word, "off")) continue;
                     return elaborator.refuse(.form, item.place, "'{s}' after a model's name: more nodes than this element has here, or a value without its name", .{word});
                 }
-                if (letter == 'm') return elaborator.refuse(.form, item.place, "a value without its name", .{});
+                // One value alone is the area, and stands first.
+                if (letter == 'm' or geometry.items.len != 0) return elaborator.refuse(.form, item.place, "a value without its name", .{});
                 try geometry.append(elaborator.arena, .{ .name = "area", .value = try evaluator.value(&cursor) });
                 continue;
             }
@@ -439,6 +470,7 @@ pub const Elaborator = struct {
         const model = try elaborator.cards.evaluate(evaluator, found);
         if (model.letter != letter) return elaborator.refuse(.value, named, "this model is another element's", .{});
         const kind = model.kind.?;
+        for (geometry.items) |*given| given.name = models.synonymOf(@tagName(kind), given.name) orelse given.name;
         const settings = &elaborator.settings;
         // The engine's defaults are left unsaid, so that most cards have a value less to compare.
         const degrees = own orelse settings.temperature + warmer;
@@ -528,78 +560,6 @@ pub const Elaborator = struct {
             };
         }
         return made;
-    }
-
-    fn callsOf(elaborator: *Elaborator, template: *const Template, parallel: f64) Error![]const u32 {
-        const rows = template.of('x');
-        const made = try elaborator.arena.alloc(u32, rows.first.len);
-        for (made, rows.first) |*into, row| {
-            into.* = elaborator.callAt(template.scope, rows.place[row], @intFromFloat(rows.value[row]), parallel) catch |err| switch (err) {
-                error.Refused => outlines.none,
-                error.OutOfMemory => return err,
-            };
-        }
-        return made;
-    }
-
-    /// `name nodes... subcircuit [params:] [key=value ...]` at `place`, `nodes` of them.
-    fn callAt(elaborator: *Elaborator, from: u32, place: Place, nodes: u32, parallel: f64) Error!u32 {
-        const evaluator = &elaborator.evaluator;
-        const files = &elaborator.outline.files;
-        var cursor = files.at(place);
-        _ = cursor.word();
-        for (0..nodes) |_| _ = cursor.nodeName();
-        while (cursor.take(')')) {}
-        _ = cursor.peek();
-        const named = cursor.place();
-        const scope = elaborator.outline.subcircuit(from, cursor.nodeName()) orelse return elaborator.refuse(.unknown, named, "no .subckt is called this", .{});
-        const body = &elaborator.outline.scopes.items[scope];
-        if (body.ports.len != nodes) return elaborator.refuse(.form, place, "this call names {d} nodes and its subcircuit {d}", .{ nodes, body.ports.len });
-        const frame = try elaborator.arena.create(Frame);
-        frame.* = try .init(elaborator.arena, elaborator.outline, scope, evaluator.frame, .absent);
-        // What stands on this card for each of the body's parameters.
-        const given = try elaborator.arena.alloc(?Place, frame.states.len);
-        @memset(given, null);
-        var together = parallel;
-        while (cursor.item()) |item| {
-            if (item.key == 0 and cursor.name() == comptime names.of("params:")) continue;
-            if (item.key == 0) return elaborator.refuse(.form, item.place, "a value without its name", .{});
-            if (!body.parameters.contains(item.key)) {
-                if (item.key == comptime names.of("m")) {
-                    const value = try evaluator.value(&cursor);
-                    if (!(value > 0)) return elaborator.refuse(.value, item.place, "m={e} calls side by side", .{value});
-                    together *= value;
-                    continue;
-                }
-                try evaluator.notes.warn(files, .ignored, item.place, "the subcircuit has no parameter '{s}': left out, as ngspice does", .{names.spelled(&item.key)});
-                cursor.skipValue();
-                continue;
-            }
-            given[body.parameters.getIndex(item.key).?] = cursor.place();
-            cursor.skipUnbroken();
-        }
-        // ngspice's order (`nupa_subcktcall`): the plain numbers, the body's own defaults among them; then what is computed, in
-        // the order of the body's parameters. Each names those before it, whatever the caller calls so, and else the caller's.
-        for (given, body.parameters.values(), frame.values, frame.states) |here, default, *value, *state| {
-            value.* = files.at(here orelse default).plainNumber() orelse continue;
-            state.* = .known;
-        }
-        {
-            const caller = evaluator.frame;
-            defer evaluator.frame = caller;
-            evaluator.frame = frame;
-            for (given, frame.values, frame.states) |here, *value, *state| if (state.* == .absent) {
-                var value_at = files.at(here orelse continue);
-                value.* = try evaluator.value(&value_at);
-                try evaluator.noneLeft(&value_at);
-                state.* = .known;
-            };
-        }
-        // The rest is the body's to work out, when it is asked for.
-        for (given, frame.states) |here, *state| {
-            if (here == null) state.* = .unread;
-        }
-        return elaborator.call(frame, together, place);
     }
 
     pub fn refuse(elaborator: *Elaborator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error {

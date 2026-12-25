@@ -111,6 +111,10 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: Monte Carlo, `.mc`, every number a hash of what it is for | both kits' mismatch and process within the samples' errors of ngspice's own loop, SkyWater's process n 3.11 mV for 3.12; any run by itself, on any threads | NL23, `research/frontend/monte-carlo.md` |
+| fault of ngspice: a `.param` with a random function is drawn at every use | two equal SkyWater transistors on a chip uncorrelated by process | NL23 |
+| in: `min` and `delvt0` on a BSIM4 element; `missing.py` asks after elements too | it had asked after model cards alone | `models.zig` |
+| fault: a deck without a node but ground ended in a segmentation fault | refused by name; the core's half is request 79 | `place.zig` |
 | in: a word too many behind every word of the guide's cards is named or refused | found two values cut short in silence, a second call wired to wrong nodes, a loop without an end and a crash, all in main until then | NL22 |
 | in: of several values on one `.param` card each ends at its first blank, as in ngspice, and what goes is named | `nfet_20v0_nvt` has the kit's threshold, 0.5160 V for 0.5118 | NL22, REQUESTS 76 |
 | in: the kits' transistors both ways, and what no bench of theirs asks: capacitances, leakage, saturation, heat, a corner | GlobalFoundries' 48 names have nothing of ours off, the worst capacitance by 1.4e-4 of the largest; SkyWater's 140 have none without its reason | NL21, `research/frontend/beyond.py` |

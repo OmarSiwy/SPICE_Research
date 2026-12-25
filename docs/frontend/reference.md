@@ -84,6 +84,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 
 | Card | |
 |---|---|
+| `.mc runs [sigma] [seed=1] [first=0]` | [Monte Carlo](8-test-benches.md#monte-carlo); `sigma`: every element strays by that share of itself |
 | `.step [lin\|dec\|oct] [param] name start stop step`, `.step [param] name list value ...` | `dec` and `oct`: the last number is points a decade or octave |
 | `.save v(a) v(a,b) i(v1) node v1#branch` | |
 | `.save [all] @m1[gm] @m.x1.m1[id]` | values inside a device, in `.op`, `.dc` and `.tran` |

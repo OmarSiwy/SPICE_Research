@@ -11,8 +11,10 @@
 //!
 //! Contents:
 //! - `pub const Answers = struct`
+//!     - `pub const scatter_plot`: what the table of a Monte Carlo is called.
 //!     - `pub fn init(evaluator: *Evaluator, arena: Allocator) Error!Answers`
 //!     - `pub fn add(answers: *Answers, job: *const Job, report: *const run.Report) Allocator.Error!void`
+//!     - `pub fn gather(answers: *Answers, pass: passes.Pass, cards: []const core.Measure) Allocator.Error!void`
 //!     - `pub fn finish(answers: *Answers, evaluator: *Evaluator) Error![]core.Result`
 //!     - `pub fn statuses(answers: *const Answers, arena: Allocator) Allocator.Error![]const Status`
 
@@ -21,6 +23,8 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const device = @import("device");
+const measure = @import("measure.zig");
+const output = @import("output");
 const run = @import("run");
 const outlines = @import("outline.zig");
 const passes = @import("passes.zig");
@@ -46,6 +50,11 @@ pub const Answers = struct {
     /// What the `.save` cards name, and whether that is beside all the rest.
     saved: []Saved,
     all: bool,
+    /// Per `.step` of a Monte Carlo its table.
+    tables: std.ArrayList(Table) = .empty,
+
+    /// What the table of a Monte Carlo is called.
+    pub const scatter_plot = "Monte Carlo";
 
     /// No answers yet, but what the deck saves of them. `arena` keeps all that comes.
     pub fn init(evaluator: *Evaluator, arena: Allocator) Error!Answers {
@@ -97,6 +106,70 @@ pub const Answers = struct {
         }
     }
 
+    /// Puts what the run `pass`, whose passes were all added, gave into the
+    /// table of its Monte Carlo: its operating point and what `cards` measure
+    /// of it. What was measured and what is in the table is let go; a wave
+    /// nothing measures stays, with the run in its name. A run that did not
+    /// come to its end is no row of the table: it stays as it is, and says so.
+    pub fn gather(answers: *Answers, pass: passes.Pass, cards: []const core.Measure) Allocator.Error!void {
+        const arena = answers.arena;
+        const which = pass.draw.?.run;
+        const mark = if (pass.label.len > 0) try arena.print("{s}, mc={d}", .{ pass.label, which }) else try arena.print("mc={d}", .{which});
+        var columns: std.ArrayList([]const u8) = .empty;
+        var values: std.ArrayList(f64) = .empty;
+        const measured = try arena.alloc(f64, cards.len);
+        const seen = try arena.alloc(f64, cards.len);
+        @memset(seen, std.math.nan(f64));
+        var is_whole = true;
+        for (answers.rows.items) |row| {
+            if (row.step == pass.step) is_whole = is_whole and row.status == .complete;
+        }
+        var stays: usize = 0;
+        for (answers.rows.items) |*row| {
+            var goes = false;
+            if (row.step == pass.step) {
+                row.label = mark;
+                var result = row.result;
+                if (row.gathered.items.len != 0) {
+                    result.data = row.gathered.items;
+                    result.npoints = result.data.len / (result.varnames.len * width(result));
+                }
+                if (is_whole) if (std.mem.eql(u8, result.plotname, "Operating Point")) {
+                    if (!answers.all) result = try kept(arena, result, answers.saved);
+                    if (columns.items.len == 0) {
+                        try columns.appendSlice(arena, result.varnames);
+                        try values.appendSlice(arena, result.data);
+                    }
+                    goes = true;
+                } else if (measure.analysisOf(result)) |analysis| {
+                    for (cards) |card| goes = goes or card.analysis == analysis;
+                    if (goes) output.measureValues(cards, analysis, result, measured);
+                    if (goes) for (cards, measured, seen) |card, value, *into| if (card.analysis == analysis) {
+                        into.* = value;
+                    };
+                };
+            }
+            if (goes) continue;
+            answers.rows.items[stays] = row.*;
+            stays += 1;
+        }
+        answers.rows.items.len = stays;
+        if (!is_whole or columns.items.len + cards.len == 0) return;
+        for (cards, seen) |card, value| {
+            try columns.append(arena, card.name);
+            try values.append(arena, value);
+        }
+        const table = for (answers.tables.items) |*known| {
+            if (std.mem.eql(u8, known.label, pass.label)) break known;
+        } else new: {
+            try answers.tables.append(arena, .{ .label = pass.label, .control = pass.scatter, .step = pass.step, .varnames = try std.mem.concat(arena, []const u8, &.{ &.{"run"}, columns.items }) });
+            break :new &answers.tables.items[answers.tables.items.len - 1];
+        };
+        assert(table.varnames.len == values.items.len + 1);
+        try table.data.append(arena, @floatFromInt(which));
+        try table.data.appendSlice(arena, values.items);
+    }
+
     /// The plots of every pass added, steps first and then the deck's cards
     /// in order, each named with its step and holding what the `.save` cards
     /// name. A name they save and no plot has is said in the notes.
@@ -105,13 +178,21 @@ pub const Answers = struct {
         for (evaluator.outline.controls.items, 0..) |control, row| if (control.kind == .four or control.kind == .fft) {
             try answers.addSpectra(evaluator, &try spectra.read(evaluator, arena, @intCast(row)));
         };
+        for (answers.tables.items) |table| try answers.rows.append(arena, .{
+            .step = table.step,
+            .control = table.control,
+            .label = table.label,
+            .status = .complete,
+            .is_table = true,
+            .result = .{ .plotname = scatter_plot, .varnames = table.varnames, .is_complex = false, .npoints = table.data.items.len / table.varnames.len, .data = table.data.items },
+        });
         std.mem.sort(Row, answers.rows.items, {}, Row.before);
         const results = try arena.alloc(Result, answers.rows.items.len);
         for (results, answers.rows.items) |*into, row| {
             into.* = row.result;
             if (row.gathered.items.len != 0) into.data = row.gathered.items;
             into.npoints = if (into.varnames.len == 0) 0 else into.data.len / (into.varnames.len * width(into.*));
-            if (!answers.all) into.* = try kept(arena, into.*, answers.saved);
+            if (!answers.all and !row.is_table) into.* = try kept(arena, into.*, answers.saved);
             if (row.label.len != 0) into.plotname = try arena.print("{s} ({s})", .{ into.plotname, row.label });
         }
         for (answers.saved) |one| {
@@ -213,6 +294,9 @@ const Status = @typeInfo(@FieldType(run.Report, "statuses")).pointer.child;
 
 const noise_plot = "Noise Spectral Density Curves";
 
+/// A Monte Carlo at one combination of the `.step` cards: a row a run, the run first.
+const Table = struct { label: []const u8, control: u32, step: u32, varnames: []const []const u8, data: std.ArrayList(f64) = .empty };
+
 const Row = struct {
     step: u32,
     control: u32,
@@ -221,6 +305,8 @@ const Row = struct {
     result: Result,
     /// The points of a sweep of several passes, in place of the result's own.
     gathered: std.ArrayList(f64) = .empty,
+    /// A Monte Carlo's, which holds what is saved already.
+    is_table: bool = false,
 
     /// Adds the response to another source, frequency by frequency.
     fn addTo(row: *Row, arena: Allocator, other: Result) Allocator.Error!void {

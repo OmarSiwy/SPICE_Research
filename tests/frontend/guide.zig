@@ -94,6 +94,9 @@ fn check(gpa: Allocator, example: Example) !u32 {
                     output.measureValues(cards, analysis, result, values);
                     for (cards, values) |card, value| if (card.analysis == analysis and std.mem.eql(u8, card.name, name)) try found.append(arena.allocator(), value);
                 }
+            } else if (std.mem.startsWith(u8, result.plotname, frontend.Answers.scatter_plot)) {
+                // Its first number on the page is the mean.
+                for (result.varnames[1..], 1..) |column, at| if (std.mem.eql(u8, column, name)) try found.append(arena.allocator(), frontend.Spread.of(result, at).mean);
             } else if (result.npoints == 1) for (result.varnames, 0..) |column, at| {
                 if (std.mem.eql(u8, column, name)) try found.append(arena.allocator(), result.data[if (result.is_complex) 2 * at else at]);
             };
