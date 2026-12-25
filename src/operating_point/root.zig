@@ -184,6 +184,8 @@ pub fn Batch(comptime T: type) type {
         census: Census = .{},
         /// Per lane, whether its point sets an instance field.
         own_fields: []bool,
+        /// Nodes without a DC path, each on 1 S to ground while the rest climbs (DECISIONS C14); borrowed.
+        anchors: []const core.UnknownId = &.{},
         /// Lanes that left B4's shared factor, when the context names it.
         left_shared: u32 = 0,
 
@@ -325,6 +327,11 @@ pub fn Batch(comptime T: type) type {
             // A rung scales the sources after the assembly, so any of them may move.
             batch.planes.form = if (context.system.reduced == null) .whole else if (batch.ladder.loading()) .reduced_with_columns else .reduced;
             T.assemble(context.system, batch.stage, &batch.planes, unknowns, context.pool, context.width, site);
+            for (batch.anchors) |node| if (homotopy.diagonalSlot(context.system.conductance.pattern, node.index())) |slot| {
+                const entry = if (context.linear.split) |split| split.entry_of[slot] else slot;
+                for (batch.planes.jacobian[entry * lanes ..][0..lanes]) |*value| value.* += 1;
+                for (batch.planes.residual[node.index() * lanes ..][0..lanes], unknowns[node.index() * lanes ..][0..lanes]) |*residual, volts| residual.* += volts;
+            };
             if (batch.ladder.loading()) {
                 const loaded = probe.begin(site.io);
                 const planes: homotopy.Planes = .{ .lane_count = lanes, .jacobian = batch.planes.jacobian, .residual = batch.planes.residual, .x = unknowns, .volts = batch.volts };

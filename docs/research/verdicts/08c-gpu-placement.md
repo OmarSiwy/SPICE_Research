@@ -1,6 +1,6 @@
 # Verdicts: when work goes to a card, and which cards
 
-Topic: [08-gpu](../08-gpu.md). The planner side is built and has priced real cards; no plan has ever executed on one. "Argued here" marks arithmetic on the cited rows.
+Topic: [08-gpu](../08-gpu.md). The planner side was built, priced real cards and never ran a plan on one; it left the core on 24 December 2026 (CORE-CUT). "Argued here" marks arithmetic on the cited rows.
 
 ### ES-R1 Placement is a pure function: TAKEN
 
@@ -30,6 +30,8 @@ The pattern is old: FFTW's wisdom (measure once, keep a file, refuse to guess wi
 
 ### ES-G6 Placement by price on a datacenter card: TAKEN
 
+**2026-12-24.** The rule stands; its code is out of the core until a path needs it ([CORE-CUT](#core-cut-the-first-card-path-out-of-the-core-taken)).
+
 **What it is.** Run calibration and the placement table on datacenter cards, and replace predictions by measurements.
 
 **Reasoning.** Done in the core for three cards. All 25 bench cases stay on the host: 15 have too few instances a launch, 3 to 6 do not repay the driver start by 1.3x, 1 to 3 are capped by host work, 3 have no row because BSIM4 has no card entry.
@@ -56,11 +58,29 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 **Lesson.** The win table still quotes 2.3 to 2.6x. It is a ratio of two programs we are replacing.
 
+**What a sweep would bring back (24 December 2026).** The code for lanes on a card left with CORE-CUT; `main` at 106e4978 holds it. It could not have given the gains above: it had no lane row, no kernel of a production model, and no body in the spine. Of what is out, a path for sweeps wants about 580 lines: the measured half of `laneVerdict` with `LaneRow` and `lanePrice` (some 60: a family's whole batch timed on both sides, so nothing is composed from parts); the entries `lu_replay` and `lu_replay_solve` (76: one thread a lane, bit for bit the host's on four cards, their bodies still the host's oracle); and the `.meas` passes that run on the card (439), so that a sweep that asks for measures brings no waveform back. `device_bytes_per_lane` comes back too, filled by `run/features.zig` this time, with the memory check that reads it. It does not want the rest: entries that walk a lane's transistors on one thread were 79% of ESpice's tick (ES-G8), and prices composed of parts, rent or buy and `launch.zig` have no part in it. New would be the evaluation: `src/vera/window.zig` gives each transistor of each step a thread, and a lane is the same axis as a step (argued, not tried).
+
 **Next.** First card benchmark after CORE-45: 8,192 lanes, same deck, both sides on the new kernels. Kill line: under 1.3x.
 
 **Evidence.** [r4 gpu2: 5. Transient lanes and the BSIM4 lane kernel](../sources/r4/gpu2/REPORT.md#5-transient-lanes-and-the-bsim4-lane-kernel), [espice 08: 3. The calibration run](../sources/espice/08-placement.md#3-the-calibration-run)
 
+### CORE-CUT The first card path out of the core: TAKEN
+
+**What it is.** Take out what only a card used and no simulation reached: 31 CUDA entries, their launch, calibration and oracle, the machine file's cards, every price and verdict on them, the plan's backend of a factor, and the `.meas` passes a card's lanes would run. Kept: the backend enum, the GPU vocabulary, a pin to a card with its refusal, one kernel's entry so that the build still makes an image.
+
+**Reasoning.** The spine refused every plan that named a card, so the lines go whether the window of steps comes in or not: that path has kernels, a queue and an oracle of its own. The owner is asked with both numbers side by side.
+
+**What it cost while it stood.** Each `circuit-core estimate` opened the driver for the card's name, 282 ms for an answer that takes 5. `--json` showed a card at 4.6 ms beside the CPU's 23.5 for `logic_100`, and nothing could run it. The price left the bytes over the bus out and never checked the card's memory, since only tests filled both: with a card marked as proven and no pin, a transient of 100,001 stages was placed on the card and refused, where the honest price keeps it on the host. The missing memory check could not be seen to matter: the rows end at a million instances, under 1 GB by count for the bench's ring.
+
+**What it assumed.** That nobody runs the calibration for its own sake. The numbers of three cards stand in research/gpu.
+
+**Next.** Settled, unless ES-JG is taken up.
+
+**Evidence.** docs/DECISIONS.md G9; code before it: `main` at 106e4978.
+
 ### ES-RB Rent or buy for the card LU: TAKEN
+
+**2026-12-24.** The rule stands; its code is out of the core until a path needs it ([CORE-CUT](#core-cut-the-first-card-path-out-of-the-core-taken)).
 
 **What it is.** The card's factor is rented or bought: a pivot sequence moves to the card once `age x (host - card)` exceeds the margin times the table build plus the driver start.
 
@@ -98,6 +118,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### R3-H1 Host-ceiling gate: TAKEN
 
+**2026-12-24.** The rule stands; its code is out of the core until a path needs it ([CORE-CUT](#core-cut-the-first-card-path-out-of-the-core-taken)).
+
 **What it is.** Before pricing any card: if the part that stays on the host already exceeds the CPU time over the margin, no card can win.
 
 **Reasoning.** Decided 9 of ESpice's 20 recorded circuits, all correctly, with no card number. It fires on 1 to 3 bench cases here.
@@ -107,6 +129,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 **Evidence.** [r3 hardware: 5. Candidates](../sources/r3/hardware/REPORT.md#5-candidates), [core gpu: 4. First card placement](../../../research/gpu/REPORT.md#4-first-card-placement); code `plan/place.zig`
 
 ### R3-H4 Oracle bit per backend and card model: TAKEN
+
+**2026-12-24.** The rule stands; its code is out of the core until a path needs it ([CORE-CUT](#core-cut-the-first-card-path-out-of-the-core-taken)).
 
 **What it is.** A backend may run answer kernels only after every exported kernel matched the host's scalar run bit for bit on that card model.
 

@@ -10,7 +10,6 @@
 //!
 //! Contents:
 //! - `pub const Model = struct`: a `.model` evaluated.
-//!     - `pub fn losesEdge(model: *const Model, geometry: []const device.Parameter) bool`
 //!     - `pub fn worth(model: *const Model, name: []const u8) ?f64`
 //!     - `pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64) ?[]const u8`
 //! - `pub const Card = struct`: a model at a size.
@@ -21,7 +20,6 @@
 //!     - `pub fn own(cards: *Cards, kind: device.Kind, letter: u8, parameters: []device.Parameter, place: Place) Allocator.Error!*const Model`
 //!     - `pub fn add(cards: *Cards, model: *const Model, geometry: []const device.Parameter, place: Place) Allocator.Error!u32`
 //!     - `pub fn prepare(cards: *Cards, gpa: Allocator, pool: *exec.Pool, evaluator: *const Evaluator) Error!void`
-//!     - `pub fn tellEdge(cards: *Cards, evaluator: *Evaluator, model: *const Model, geometry: []const device.Parameter, place: Place) Allocator.Error!void`
 //!     - `pub fn countsItself(cards: *Cards, gpa: Allocator, model: *const Model) Allocator.Error!bool`
 //!     - `pub fn release(cards: *Cards, gpa: Allocator) void`
 
@@ -52,25 +50,6 @@ pub const Model = struct {
     parameters: []device.Parameter,
     place: Place,
     hash: u128,
-    /// The release whose equations its card asks for; there is one here.
-    version: f64 = 4.8,
-
-    /// Whether `geometry` leaves this BSIM4 a drain or a source whose perimeter is less than its gate's edge, none at all
-    /// among them, on a card of a version below 4.7: ngspice's equations of that time then take the edge off the junction's
-    /// capacitance, those since hold it at none (`b4temp.c`, "New Diode v4.7"), and so does the core.
-    pub fn losesEdge(model: *const Model, geometry: []const device.Parameter) bool {
-        if (model.kind == null or !std.mem.eql(u8, @tagName(model.kind.?), "bsim4va") or !(model.version < 4.7)) return false;
-        if (model.worth("permod") == 0 or model.worth("cjsws") == 0) return false;
-        var width: f64 = 0;
-        for (geometry) |parameter| if (std.ascii.eqlIgnoreCase(parameter.name, "w")) {
-            width = parameter.value;
-        };
-        for (geometry) |parameter| {
-            const is_end = std.ascii.eqlIgnoreCase(parameter.name, "pd") or std.ascii.eqlIgnoreCase(parameter.name, "ps");
-            if (is_end and (parameter.value == 0 or parameter.value < width)) return true;
-        }
-        return false;
-    }
 
     /// The last value given to `name`, in small letters; null for none.
     pub fn worth(model: *const Model, name: []const u8) ?f64 {
@@ -125,8 +104,6 @@ pub const Cards = struct {
     arena: Allocator,
     /// Whether the deck asks for a noise: `models.noisy` is read only then.
     noise: bool = false,
-    /// Whether the deck was told of a transistor without a perimeter: it is once.
-    told_edge: bool = false,
     rows: std.ArrayList(Card) = .empty,
     ranked: std.AutoHashMapUnmanaged(u128, u32) = .empty,
     evaluated: std.AutoHashMapUnmanaged(Found, *const Model) = .empty,
@@ -211,7 +188,7 @@ pub const Cards = struct {
             try list.append(cards.arena, .{ .name = spelled.text[spelled.at..end], .value = value });
         }
         const made = try cards.arena.create(Model);
-        made.* = .{ .letter = kind.letter, .kind = null, .parameters = list.items, .place = card, .hash = 0, .version = version };
+        made.* = .{ .letter = kind.letter, .kind = null, .parameters = list.items, .place = card, .hash = 0 };
         if (std.mem.findScalar(u8, "rcl", kind.letter) == null) {
             const name = kind.name orelse models.nameOf(kind.letter, level) orelse return refuse(evaluator, .unsupported, card, "no model of type {s} has level {d}", .{ word, level });
             made.kind = models.kindOf(name) orelse return refuse(evaluator, .unsupported, card, "this build has no model '{s}' (zig build -Dmodels=... names those it has)", .{name});
@@ -223,7 +200,7 @@ pub const Cards = struct {
             }
             for (made.parameters) |*parameter| parameter.name = models.synonymOf(name, parameter.name) orelse parameter.name;
             for (models.unread) |row| if (std.mem.eql(u8, row[0], name) and made.worth(row[1]) != null) {
-                try evaluator.notes.warn(&outline.files, .ignored, card, "'{s}' of this .model is left out, as ngspice does", .{row[1]});
+                try evaluator.notes.warn(&outline.files, .ignored, card, "'{s}' of this .model is left out, as ngspice does{s}", .{ row[1], row[2] });
                 made.parameters = dropped(made.parameters, row[1]);
             };
             if (!cards.noise) for (models.noisy) |row| {
@@ -285,13 +262,6 @@ pub const Cards = struct {
     /// Frees what `prepare` asked of `gpa`: the circuit holds copies.
     pub fn release(cards: *Cards, gpa: Allocator) void {
         for (cards.rows.items) |card| gpa.free(card.words);
-    }
-
-    /// Says, once a deck, that `model` at `geometry` loses its edge: `losesEdge`.
-    pub fn tellEdge(cards: *Cards, evaluator: *Evaluator, model: *const Model, geometry: []const device.Parameter, place: Place) Allocator.Error!void {
-        if (cards.told_edge or !model.losesEdge(geometry)) return;
-        cards.told_edge = true;
-        try evaluator.notes.warn(&evaluator.outline.files, .ignored, place, "this transistor, the first of such, has a drain or a source with no perimeter (pd, ps) or less than its width: give ad, as, pd and ps, without which its delay is too short; and as its card says version {d}, ngspice takes up to 17% off its capacitance here, which later versions do not, nor this", .{model.version});
     }
 
     /// Whether devices side by side are a parameter of this model's card: its

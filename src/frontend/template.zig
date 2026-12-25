@@ -283,6 +283,13 @@ pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool:
             rows.first = rows.tail;
         } else rows.first = try rank(arena, scratch, &.{}, tails, rows.tail);
     };
+    // Calls that end in one text are read once, and the first alone is held against its subcircuit.
+    const calls = &reader.letters['x' - 'a'];
+    for (calls.value, calls.tail, calls.place) |count, tail, place| {
+        const before = calls.value[calls.first[tail]];
+        if (count != before) try notes.fault(&outline.files, .form, place, "this call names {d} nodes, and a call of the same before it {d}", .{ count, before });
+    }
+    try notes.settled();
     var fixed: std.ArrayList(Fixed) = .empty;
     defer fixed.deinit(scratch);
     for ([_][]const u8{ "0", "gnd", "ground" }) |name| try fixed.append(scratch, .{ names.of(name), ground });

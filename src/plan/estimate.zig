@@ -31,20 +31,6 @@ pub fn nanoseconds(linear: planning.Linear, where: planning.Placement, machine: 
 
     if (where.evaluate == .cpu) {
         if (features.models.len > 0) microseconds[@backingInt(probe.Region.evaluate)] = passes * lanes * host_evaluate;
-    } else if (features.lanes == 1 or cost.lanePrice(&machine.cards[where.card.?], features.family, features.lanes) == null) {
-        const card = &machine.cards[where.card.?];
-        if (cost.evaluateBothSides(host, card, features, where.threads, features.lanes)) |sides| {
-            const stays = if (features.lanes == 1) host_evaluate - sides.host else 0;
-            microseconds[@backingInt(probe.Region.evaluate)] = passes * (sides.card_kernels + @max(0, stays));
-            const fixed = card.evaluate_fixed_microseconds.?.value;
-            if (card.driver_start_milliseconds) |start| microseconds[@backingInt(probe.Region.launch_sync)] = start.value * 1e3 + passes * fixed;
-            if (card.bus_gigabytes_per_second) |bus| {
-                microseconds[@backingInt(probe.Region.transfer)] = passes * cost.busMicroseconds(features.transfer_bytes, bus.value);
-            }
-        }
-        if (features.lanes > 1) if (cost.cardFactor(card, features, features.lanes)) |batch| {
-            microseconds[@backingInt(probe.Region.factor)] = passes * batch;
-        };
     }
 
     if (linear == .held_factor) {
@@ -52,19 +38,9 @@ pub fn nanoseconds(linear: planning.Linear, where: planning.Placement, machine: 
         const solve = 1e-3 * holding.directionsNanoseconds(features, features.held_entries.?);
         microseconds[@backingInt(probe.Region.solve)] = refactors * lanes * solve;
         microseconds[@backingInt(probe.Region.factor)] = lanes * holding.factors_a_run * holding.directions_a_factor * solve / holding.directions_a_solve;
-    } else if (where.factor == .cpu) {
+    } else {
         if (host_factor) |one| microseconds[@backingInt(probe.Region.factor)] = refactors * lanes * one;
         if (host_solve) |one| microseconds[@backingInt(probe.Region.solve)] = refactors * lanes * one;
-    } else if (features.lanes == 1) {
-        // The epoch rents on the host for `factor_buy_after` refactors, then
-        // pays the build once and the card call after that. A card call
-        // includes both solves.
-        if (cost.factorCosts(&machine.cards[where.card.?], features)) |costs| {
-            const rented = @min(refactors, @as(f64, @floatFromInt(where.factor_buy_after)));
-            const bought = refactors - rented;
-            const on_host = costs.host / cost.threadGain(host.factor.scaling, where.threads);
-            microseconds[@backingInt(probe.Region.factor)] = rented * on_host + (if (bought > 0) costs.build + bought * costs.card else 0);
-        }
     }
 
     var priced: [probe.region_count]?f64 = undefined;

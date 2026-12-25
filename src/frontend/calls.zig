@@ -74,7 +74,7 @@ fn at(elaborator: *Elaborator, from: u32, place: Place, nodes: u32, parallel: f6
             continue;
         }
         given[body.parameters.getIndex(item.key).?] = cursor.place();
-        cursor.skipValue();
+        cursor.skipUnbroken();
     }
     // ngspice's order (`nupa_subcktcall`): the plain numbers, the body's own defaults among them; then what is computed, in
     // the order of the body's parameters. Each names those before it, whatever the caller calls so, and else the caller's.
@@ -89,6 +89,7 @@ fn at(elaborator: *Elaborator, from: u32, place: Place, nodes: u32, parallel: f6
         for (given, frame.values, frame.states) |here, *value, *state| if (state.* == .absent) {
             var value_at = files.at(here orelse continue);
             value.* = try evaluator.value(&value_at);
+            try evaluator.noneLeft(&value_at);
             state.* = .known;
         };
     }
