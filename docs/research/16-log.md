@@ -225,7 +225,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| planned: the runs of a Monte Carlo side by side, one a thread | measured as four programs of a quarter of the runs: 2.1 to 2.4 times today's four threads, the same bytes; 80 kB a transistor and run | `research/frontend/runs-side-by-side.md` |
+| in: the runs of a Monte Carlo and the steps of a `.step` side by side, one a worker | the same bytes at 1, 4 and 16; 16 workers for 16 it takes 0.12 to 0.16 of the time, 4 for 4 it takes 0.38 to 0.47; memory no longer grows with the runs | NL27, `research/frontend/runs-side-by-side.md` |
 | planned: `T`, `O`, `Y`, `P`, lines with inductance | wait for the core's table of lines; what each card means in ngspice 47, its defaults and what the reader will hand over are written down | `research/frontend/coils-and-lines.md` |
 | left out: HSPICE's `sweep monte=n` | 5 decks of the corpus; `.mc n` is the same, and the guide says so | `docs/frontend/9-refusals.md` |
 | found: SkyWater writes the spread of its sheet resistances as `GAUSS(0, 0.035, 1)`, a share of zero | a Monte Carlo of a SkyWater resistor has its mismatch and next to no process, in ngspice as here; the kit is read as it is written | `research/frontend/monte-carlo.md` |
