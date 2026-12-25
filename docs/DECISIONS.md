@@ -2104,7 +2104,7 @@ Today `bsim3.va` is the current of 3.3.0 alone, and the reader refuses it by nam
 a ring of that pair over time. *Lines:* at most 1 in 100 cards off by over 2e-4, each looked at; the pair itself within 1e-6 at rest and 2e-4 at 1 MHz; the ring's period within 1e-3 of ngspice's at the same steps. A transient's cost is measured beside BSIM4's and has no line.
 
 *Its users were at hand after all.* Four transistors of SkyWater's kit are level 49, version 3.2, `capmod` 3, with bins: `special_nfet_latch`, `special_nfet_pass`, `special_nfet_pass_flash` and `special_pfet_latch`, those of its memory cells. `models/cards/sky130_memory_tt.sp` has them as numbers.
-*The result, 25 December 2026: the lines are met.* Against ngspice 47, at every terminal and both channel directions, 59 biases a card, 1 MHz by a ramp of 0.1 uV in time beside the small signal, which at `capmod` 0 and 3 is not the slope of ngspice's own charges (2.5% off at the bulk):
+*The result, 25 December 2026: every line is met but one as it was first judged,* 3.3.0 with 11 random cards of 335 over 2e-4 where 1 in 100 was allowed. Against ngspice 47, at every terminal and both channel directions, 59 biases a card, 1 MHz by a ramp of 0.1 uV in time beside the small signal, which at `capmod` 0 and 3 is not the slope of ngspice's own charges (2.5% off at the bulk):
 
 | Held | Off by over 2e-4 |
 |---|---|
