@@ -463,6 +463,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         node_count += @intFromBool(is);
         name_bytes += if (is) global_bytes else 0;
     }
+    if (node_count == 0) return notes.refuse(files, .form, elaborator.outline.scopes.items[0].place, "the circuit has no node but ground; an element on the first line is read as the title", .{});
     var batches: u64 = @intFromBool(sizes.coils > 0);
     for (counts) |count| batches += @intFromBool(count > 0);
     if (batches > std.math.maxInt(u16)) return notes.refuse(files, .card, elaborator.cards.rows.items[0].place, "{d} different device cards: the engine takes {d}", .{ batches, std.math.maxInt(u16) });

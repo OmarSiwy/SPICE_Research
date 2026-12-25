@@ -11,7 +11,7 @@
 //! Contents:
 //! - `pub const Model = struct`: a `.model` evaluated.
 //!     - `pub fn worth(model: *const Model, name: []const u8) ?f64`
-//!     - `pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64) ?[]const u8`
+//!     - `pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64, warmer: f64) ?[]const u8`
 //! - `pub const Card = struct`: a model at a size.
 //! - `pub const Cards = struct`
 //!     - `pub fn find(cards: *Cards, evaluator: *Evaluator, name: Key, place: Place, size: ?[2]f64) Error!Found`
@@ -61,21 +61,33 @@ pub const Model = struct {
         return null;
     }
 
-    /// What release 47 of ngspice does with this diode or level-2 transistor and the core does not (docs/DECISIONS.md
-    /// M13), as a sentence; null where both agree. `together`: devices side by side.
-    pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64) ?[]const u8 {
+    /// What release 47 of ngspice does with this diode, bipolar, BSIM4 or level-2 transistor and the core does not (docs/DECISIONS.md
+    /// M13), as a sentence; null where both agree. `together`: devices side by side; `warmer`: its `dtemp`.
+    pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64, warmer: f64) ?[]const u8 {
         const name = @tagName(model.kind.?);
         if (std.mem.eql(u8, name, "mos2")) {
             if ((model.worth("vmax") orelse 0) == 0 or (model.worth("nfs") orelse 0) != 0) return null;
             return "ngspice 47 lets this transistor conduct under its threshold, for it has vmax and no nfs, and its current then jumps at 0 V between drain and source; not here";
         }
-        if (!std.mem.eql(u8, name, "diode")) return null;
+        if (std.mem.eql(u8, name, "bsim4va")) {
+            return if (warmer == 0) null else "ngspice reads 'dtemp' of a BSIM4 transistor and leaves it as cold as the rest; here it is as much warmer as it says, as ngspice's manual has it (1.4)";
+        }
+        // `b3soiddtemp.c` works a size out once, and gives it to the transistor it does it for.
+        if (std.mem.eql(u8, name, "b3soidd")) return "ngspice gives the leakage that holds a floating body to the first transistor of each size alone, so that a second equal one draws up to 2% less under its threshold; here equal ones are equal";
+        if (std.mem.eql(u8, name, "bsim3")) {
+            if ((model.worth("version") orelse 3.3) >= 3.15 or (model.worth("alpha0") orelse 0) <= 0) return null;
+            return "ngspice's BSIM3 of version 3.1 takes the ionised current (alpha0) from the source, and its later ones from the drain, which the carriers run into; here it is the drain's at every version";
+        }
+        const bipolar = std.mem.eql(u8, name, "gummel_poon");
+        if (!bipolar and !std.mem.eql(u8, name, "diode")) return null;
         var area: f64 = 1;
         var sides: u32 = 0;
         for (geometry) |parameter| {
             if (std.ascii.eqlIgnoreCase(parameter.name, "area")) area = parameter.value;
             sides += @intFromBool(std.ascii.eqlIgnoreCase(parameter.name, "w") or std.ascii.eqlIgnoreCase(parameter.name, "l"));
         }
+        // With both currents of its own given each is multiplied once.
+        if (bipolar) return if (area == 1 or (model.worth("ibe") != null and model.worth("ibc") != null)) null else "ngspice 47 multiplies a bipolar's base-collector current by its area twice; " ++ since;
         const by_sides = model.worth("level") == 3;
         if ((model.worth("isr") orelse 0) != 0) return "ngspice 47 holds its recombination current (isr) in reverse at the value of -3 kT/q; " ++ since;
         if ((model.worth("bv") orelse 0) != 0 and area != 1 and !by_sides) return "ngspice 47 leaves the area out of its breakdown current (ibv); " ++ since;
@@ -150,6 +162,8 @@ pub const Cards = struct {
         const outline = evaluator.outline;
         const caller = evaluator.enter(found.frame);
         defer evaluator.leave(caller);
+        const before = evaluator.drawFor(.model, outline.models.items[found.row].name);
+        defer evaluator.giveBack(before);
         var cursor = outline.files.at(outline.models.items[found.row].place);
         _ = cursor.peek();
         const card = cursor.place();
@@ -161,6 +175,7 @@ pub const Cards = struct {
         var level: f64 = 1;
         // ngspice's own where a card names none.
         var version: f64 = 4.8;
+        var released = false;
         while (cursor.item()) |item| {
             if (item.key == 0) {
                 const flag = cursor.word();
@@ -172,10 +187,12 @@ pub const Cards = struct {
                 if (flag.len == 0 or !std.ascii.isAlphabetic(flag[0])) return refuse(evaluator, .form, item.place, "a value without a name", .{});
                 return refuse(evaluator, .unsupported, item.place, "'{s}' in a .model is not read", .{flag});
             }
-            // Which release of ngspice's own code to run: there is one here, but `inUnits` asks. `4.8.2` is 4.8.
+            // Which release of ngspice's own code to run: BSIM3's card asks, and `inUnits`. `3.2.4` is 3.24.
             if (item.key == comptime names.of("version")) {
                 var at = cursor.at;
                 version = @import("number.zig").read(cursor.text, &at) orelse version;
+                if (cursor.text[at] == '.' and std.ascii.isDigit(cursor.text[at + 1])) version += @as(f64, @floatFromInt(cursor.text[at + 1] - '0')) / 100;
+                released = true;
                 cursor.skipValue();
                 continue;
             }
@@ -205,6 +222,7 @@ pub const Cards = struct {
                 if (std.mem.eql(u8, row[0], name)) made.parameters = dropped(made.parameters, row[1]);
             };
             models.inUnits(name, version, made.parameters);
+            if (released and std.mem.eql(u8, name, "bsim3")) made.parameters = try ofRelease(cards, evaluator, &outline.files, card, made.parameters, version);
         } else made.parameters = try passive.heard(evaluator, kind.letter, made.parameters, card, cards.noise);
         made.hash = hashOf(if (made.kind) |engine| @backingInt(engine) else 0, made.parameters);
         try cards.evaluated.put(cards.arena, found, made);
@@ -416,6 +434,20 @@ fn dropped(parameters: []device.Parameter, name: []const u8) []device.Parameter 
         kept += @intFromBool(!std.ascii.eqlIgnoreCase(parameter.name, name));
     }
     return parameters[0..kept];
+}
+
+/// The card of a BSIM3 with its `version` in it, and at 3.1 without what ngspice's of that release does not know.
+fn ofRelease(cards: *Cards, evaluator: *Evaluator, files: anytype, card: Place, parameters: []device.Parameter, version: f64) Error![]device.Parameter {
+    var kept = parameters;
+    // `b3v1ld.c` has no such model, and gives the channel no charge at all.
+    if (version < 3.15) for (parameters) |parameter| if (std.ascii.eqlIgnoreCase(parameter.name, "capmod") and parameter.value > 2) return refuse(evaluator, .unsupported, card, "BSIM3 of version 3.1 has 'capmod' 0 to 2", .{});
+    var names_of = std.mem.tokenizeScalar(u8, models.since_3_2, ' ');
+    if (version < 3.15) while (names_of.next()) |name| {
+        const before = kept.len;
+        kept = dropped(kept, name);
+        if (kept.len != before) try evaluator.notes.warn(files, .ignored, card, "'{s}' of this .model is left out, as ngspice does at version 3.1", .{name});
+    };
+    return std.mem.concat(cards.arena, device.Parameter, &.{ kept, &.{.{ .name = "version", .value = version }} });
 }
 
 /// A hash of the names and bits of `parameters`, in their order.
