@@ -3010,10 +3010,14 @@ MOS1's limiter needs the threshold at the last iterate, which a kernel's cannot 
 - 37 s of compiling. `gm6`, `g1310` and `hussamp`, 5 to 16 transistors, would have gained 0.67 to 0.90 and have no shape for want of it.
 - Held out, once: `cram` 0.38, `ring` 0.44, `mosrect` 0.55, `pump` 0.89 (disturbed as well); errors `pump` 0.094 to 0.026 of the swing, `sram` 0.0030 to 0.0013, `mosrect` 7.4e-5 to 8.5e-5, the others as they were.
 
-**VK18. Kernels for BSIMSOI's dynamically depleted transistor, `b3soidd`.** (The line is committed before any run, 25 December 2026.)
+**VK18. Kernels for BSIMSOI's dynamically depleted transistor, `b3soidd`.** (The line was committed before any run, 25 December 2026; its second point was changed the same day, before anything was judged by it, and says why.)
 `soi_ring`, 1,002 of them with floating bodies on two cards, is 1.10 of ngspice 47 on one core at 1acd50ab, 95% of it evaluation through VerA, 881 ns a transistor; its lanes are full.
-*The line* (the lead's for the old levels, VK17), one core, pairs against the tree without: `soi_ring`'s evaluation at most half; no row slower than 1.10; the values of VerA's own at 5,260 points a shape as VK17 has it; the error against the careful runs no worse over eight grids.
-Two shapes, an n and a p of the deck's kind, each on two cards so that no value of the deck is folded.
+*The line* (the lead's for the old levels, VK17), one core, pairs against the tree without:
+1. `soi_ring`'s evaluation at most half; no row slower than 1.10; the error against the careful runs no worse over eight grids.
+2. Every kernel against VerA's evaluation by the suite's own bounds, 1e-9 of the plane's largest for currents and charges and 1e-6 for conductances and capacitances. VK17's 1e-12 stood here and no kernel can meet it: the model takes differences of nearly equal numbers, and its own currents and charges move by as much when a voltage moves by one rounding
+   (`res-models`, 2,000 points on each of four cards within 0.3, 1.5 and 5 V, kernel against the unchanged model: 2.5e-13 of the largest current, 1.8e-13 conductance, 1.1e-11 charge, 1.1e-9 capacitance; at tied voltages 2.1e-7 and 8.6e-5).
+3. At vds of 0, where the two are furthest apart, the one nearer the limit from both sides is named.
+*The generator refused it first* (E0541, "its reference terminal is tied to ground"): the model wrote its five charges from each node to ground. They sum to zero by its own lines, so four of them against the source say the same, and VerA needs no change. Two shapes, an n and a p of the deck's kind, each on two cards so that no value of the deck is folded.
 
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
