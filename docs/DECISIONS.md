@@ -2121,7 +2121,7 @@ SkyWater's now agree to 1e-8. Three of GlobalFoundries' stay 4e-4 to 7e-4 away i
 rest nothing, each by the model and by the kernel that takes the card; SkyWater's plain and drawn ones have one. ngspice judges them by its 4.8 code, whatever version the kit's card asks for. GlobalFoundries' cards set `vtl`: the drain's conductance is held to
 1e-3 there, since ngspice's lies up to 8e-4 from the slope of its own current (5e-4 at 3 V with the body half a volt further down, where ours is that slope to eight digits).
 *Of our published comparisons* only decks with SkyWater's cards can have met it. Five were run before and after (713c291a, 6479fbbe): `sky_1k`, `sky_10k`, `drawn_1k` and `drawn_10k` take the same steps and iterations (1,398, 349, 1,397 and 340) and their volts lie within 1.8e-10; `sky_pll_use` takes the same 1,017 steps, 3,625 iterations for 3,626, and lies up to 5 mV aside on an edge of 1e11 V/s, 50 fs, 0.2 mV in the mean square. The drawn ones were timed anew (DN4). The bench's cards have no `alpha0`, so `sram_10k`, `logic_10k`, `layout_100k`, the layouts of `caravel_clocking`, `digital_pll` and RAM128 and the other 80 decks draw what they drew.
-*Eleven causes more* (25 December). `steps` drew 2,000 random cards against ngspice 47: a third of those that were off gave `vbx`, and without it 76 of the 1,908 that have an answer were. Then a script compared every assignment of `b4temp.c` and `b4ld.c` with the file (`research/models/assignments.py`), which also found two that no card at its nominal temperature shows. A bias with the body over the drain, new in `steps`' script, showed two, and `analyses` the last, on the fixture's own card.
+*Thirteen causes more* (25 December). `steps` drew 2,000 random cards against ngspice 47: a third of those that were off gave `vbx`, and without it 76 of the 1,908 that have an answer were. Then a script compared every assignment of `b4temp.c` and `b4ld.c` with the file (`research/models/assignments.py`), which also found two that no card at its nominal temperature shows. A bias with the body over the drain, new in `steps`' script, showed two, and `analyses` the last, on the fixture's own card.
 
 | Cause | Counts where | Met by |
 |---|---|---|
@@ -2135,11 +2135,16 @@ rest nothing, each by the model and by the kernel that takes the card; SkyWater'
 | `dlcigd` left out was `lint` and not `dlcig` | `igcmod` with `dlcig` | none: PTM's cards give no `dlcig`, the kits' have `igcmod=0` |
 | The drain's junction was set up only where the source's has a current, so it did not conduct forward | `as=0 ps=0` beside a drain with an area, the drain under the body | 554 of the 6,349 transistors of GlobalFoundries' 64x8 memory, 4,362 of 29,933 in its 512x8, nearly all of them the cells' access transistors, and 32 in SkyWater's level shifters; no deck of ours |
 | The slope of the charge layer's thickness was noise: a number e^30 too large times 1 - 1, in VerA's derivative two terms and in `b4ld.c` one | `capmod=2`, volts over the oxide near 34 times `toxp` in 1e-8 m over `acde`: 0.3% of the gate's current at 6 V over 1.5 nm | small signal and Newton's matrix alone, the charge was right; SkyWater's plain transistors as drawn are within 1.2e-3 of ngspice 47 in every capacitance |
+| `dlcig` or `dlcigd` below zero drew a current of the wrong sign at the gate's edges; from 4.8.1 on C takes zero | `igcmod` with `lint` below zero and no `dlcig`: 1.5% of the gate's current at 0.6 V over 1 nm, all of it at -1 V | none: the kits have `igcmod=0`, PTM's `lint` is above zero |
+| No operating point: `dmdg` over no end diffusion is 0 / 0, which C takes for a short and the file kept | `rsh` with `rgeomod`, `geomod` 5 or 7 and an even `nf` | none; a card near GlobalFoundries' 3.3 V p with `geomod=5` |
 
 No card of either kit, the netlists or the decks meets one of the first nine, and no deck has a transistor of the tenth, so nothing published moves. The tenth's charge was right, against ngspice to every digit at 37 biases, so no cell was faster for it.
 *In use* the drains of the tenth hardly pass their body. The 64x8 memory at 5 V, without the mend, one corner, no wires' capacitances: a supply rising in 100 ns, a word written twice and read back right, another written, the supply falling in 100 ns. Of the 554 the furthest goes 0.27 V forward, a transistor of the decoder, where some 1e-11 A were missing; no storage node of a cell goes a millivolt under ground. With the supply at nothing two stand 0.5 V forward.
 *What random cards still show and is ngspice's:* `ku0` with `sa` and `sb`, and `ku0we` with `wpemod`, since ngspice 47 multiplies by `mulu0` what it had before both: 0.5% on random cards, and on SkyWater's own 1.8 V p card with `sa` and `sb` given 2% of the drain's current and up to 18% of the body's (its head agrees to 3e-16 there too, so a transistor with stress is judged by the head); with `rbodymod=2` a body current of 3e-13 A, one rounding of a volt across the 1,000 S it puts for `rbpb`, in 47 and the head alike.
-*And ours, left:* an end that `rgeomod` gives no length is 1,000 S here and no node in ngspice, 2e-7 of the current; one random card made 3% of it with a `keta` of 2e7.
+With `rgatemod=3` the same rounding in the gate. And the model's own, in both programs: a card that gives no `pigcd` has it worked out as B / Vgsteff^2 (1 - Vdseff / (2 Vgsteff)), below zero and huge near the threshold, so that the drain's share of the channel's tunnelling is e^34 times too large; at 3 nm of oxide 3.6e-6 A at a gate of 0.29 V for 1e-18 above it. Behind a resistance (`rgatemod=2`) the gate then has two answers: ours took the false one at 0.45 V, ngspice at 0.30.
+*And ours, left:* an end that `rgeomod` gives no length is 1,000 S here and no node in ngspice, 2e-7 of the current; one random card made 3% of it with a `keta` of 2e7, one 0.3% with `mobmod=2`, whose mobility hangs on microvolts of the body when its `ua` is left out.
+*The last two* came of 2,000 more cards and of `steps`' cards near the kits', after the eleven went out; the clock below is of the eleven.
+*What the mends cost:* about 1% on SkyWater's 10,000 transistors as drawn, 0 to 2, cause not found: the same instructions to 6 in 100,000. Forty turns beside two copies of `main` (`research/kernels/logs/bsim4-cards-clock.txt`): run time 1.011 in the mean, 95% 1.000 to 1.023, user cycles 1.013 (0.999 to 1.027), one copy over the other 0.996 (0.983 to 1.008). Not the division: 0.02% by its count. Not the kernel by its cycles, a tenth of the deck and 0.94 of before in five pairs. Not shown to be the code's place: `main` with 128 bytes before its code reads 0.997 and 1.004. `logic_10k` 0.977 and 1.002.
 *The last one is a kind,* and `research/models/cancelling.py` searches the model files for it: a square root of x x + d with an exponential in x. In this file five more, all bounded: a size's power, or `Vgsteff`, whose exponential stands in a denominator. In BSIM3's charges, being written, the same line of the same `capmod=3`. In the other files none by reading, the quadratic roots of BSIM-SOI's and UTSOI's surface potentials not measured.
 *Not a fault of theirs:* the sign of `vddeot` looked as if it turned with every p transistor of one card; one, two, three and four of them draw the same to twelve digits (a local of that name).
 
@@ -4030,6 +4035,8 @@ the ordering's own fronts, so nothing is counted twice. Alternatives: the
 breadth-first numbering alone spreads less (1.20x) but loses the layout's
 own order, which on the bench's mesh is the cheapest by a fifth;
 reverse Cuthill-McKee's degree sort bought nothing over plain breadth first.
+*Once where the factor is made once* (25 December 2026). The second order repays itself in some 15 factors, and a linear circuit at rest takes one, so there the pattern's own
+numbering is ordered alone (`.minimum_degree_once`; `src/run/topology.zig`: linear, and no query reads a charge). One core, alone, three pairs in turns: IBM's `ibmpg6` 5.53 to 4.61 s, the order 3.69 to 2.80; a grid of a million nodes 9.22 to 8.66 s, the order 3.65 to 3.14 and the factor no dearer (1.002). The lines were 0.85 and 1.00: 0.833 and 0.940. Expected were 0.70 and 0.87.
 
 **SO3. The fresh pivoted factor: symmetric pruning, resumed after the steps its failed replay repeats.**
 Pruning (Eisenstat and Liu, as in KLU) cuts the search only: `reach`
@@ -4234,6 +4241,26 @@ made for the one factor an operating point takes, not eleven; ideal sources leav
 factors. So `plan/holding.zig` prices the exact way as a solve a step and a factor on a fifth of them, and a small circuit stays exact. The charges of such a batch stay staged at zero volts, and who bounds the step adds `C x` (`step_charges.zig`), as for the hand-written ones.
 *Measured* (`research/giants/logs/linear.txt`): on the 23 runs with such a model that answer, the error against the careful run is the same to three digits, `active_filter` takes 14 factors for 4,026 and 0.43 of the time, `rlc` 0.72, `opamp_macromodel` 0.88; decks with a device beside keep their bytes
 or, where a coil or source stands in the matrix by itself, move in the last digits. *Alternative:* a circuit without any batch, SC16's rule, which one coil broke.
+
+**SO13. The current of a source between two nodes is eliminated beside one of them, planned beforehand.** (25 December 2026)
+An ammeter is a source of 0 V in the drain of a transistor. Its current has no diagonal, the matching gives it a row of its node's, and the order saw a pattern that is not
+symmetric: pivots left the plan at step after step, and the sequence they settled on filled five times over. Now the ordering sees the symmetric pattern, the node's row its own again, and the
+pair is put into the order behind it (`sparse_lu/pairs.zig`): the node with the source's row, then the current with the node's, both pivots 1. Which of the two nodes goes first decides
+whether `pivrel` keeps the plan; sources that share nodes are a tree and each node but the last leaves with one.
+*Measured*, one core, alone, 15 turns, each deck beside itself without ammeters, which run against itself reads 1.000 to 1.003 (`research/kernels/logs/ammeters.txt`): 1,000 transistors of logic, an ammeter in the drain of every p.
+
+| | before | paired | the source taken out |
+|---|---|---|---|
+| as the planner has it | 1.178 | 1.167 | 1.162 |
+| with a coil in the supply | 1.086 | 1.081 | 1.083 |
+| with one controlled source | 2.268 | 1.143 | 2.260 |
+| the same three, exact factor pinned | 2.27, 1.76, 2.26 | 1.15, 1.21, 1.15 | 1.17, 1.75, 2.26 |
+
+*The line was 1.05 on all three, and it is missed by both forms.* What is left is not the factor. The run takes 5.7% more iterations, 1,246 for 1,179, for the current of an ammeter is held to `reltol` as
+every branch's is; ngspice 47 takes 1,245 for 1,179 on the same circuit, and 1.18 of its time. The assembly is 12 ms and 27 with them: three unknowns a drain where there was one.
+*Not taken:* the sources out of the exact factor's matrix as in a linear circuit (AS2 without its condition). It gives what pairing gives where the planner holds the factor, and nothing where a coil or a controlled source is about.
+*To close the gap* the two nodes would have to be one from the assembly on, the current read from the residual of the one that is gone, and no longer tested. While it is tested as ngspice tests it, the iterations alone are 1.057.
+*Every other deck* keeps its bytes: 86 of the 87 decks both programs can run, the one that moves has the ammeters.
 
 ## Step control on the devices' charges (plan step 0)
 
