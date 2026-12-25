@@ -137,6 +137,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured: SkyWater's five BSIM3 devices, the memory cells among them, with their charges | all 16 capacitances at 102 points, both ways round: four of the five within 7e-16 of ngspice's, the fifth 1.8e-4 | `research/frontend/beyond-sky130A.tsv` |
+| fault of ngspice: a BSIM3 card of version 3.2 has its junctions taken to the temperature again at every analysis (`b3v32temp.c:116`, `*=`) | 0.24% less a time at 27 degrees for a card of 30; 9% after the 102 points of a loop. The bench asks these at 30 | `beyond.py` |
 | in: Monte Carlo, `.mc`, every number a hash of what it is for | both kits' mismatch and process within the samples' errors of ngspice's own loop, SkyWater's process n 3.11 mV for 3.12; any run by itself, on any threads | NL23, `research/frontend/monte-carlo.md` |
 | fault of ngspice: a `.param` with a random function is drawn at every use | two equal SkyWater transistors on a chip uncorrelated by process | NL23 |
 | in: `min` and `delvt0` on a BSIM4 element; `missing.py` asks after elements too | it had asked after model cards alone | `models.zig` |
