@@ -27,6 +27,19 @@ The other 1.92 s beside the H100: the symbolic step 0.76, tables 0.46, evaluatin
 | E | The first five at once, a few cores each | 1.5 and 1.4 | estimated from the times on 4 cores |
 | F | The renewed ones by sweeps on the card | 5.4 and 4.9 | up to 200 lines; its count is odd (`../core/README.md`, section 10). Only if A fails |
 
+## When an inverse no longer fits under its rounds
+
+A making has to end within the `K` rounds between its state and its handover; else the round waits for it. The shortest round at which it still fits, in ms:
+
+| One inverse takes | `K` 12 | 25 | 40 | 60 |
+|---|---|---|---|---|
+| 0.55 s, the H100's host on 16 cores | 46 | 21.8 | 13.7 | 9.1 |
+| 0.60 s, the desk on 16 | 50 | 24 | 15 | 10 |
+| 0.93 s, the desk on 4 | 78 | 37 | 23 | 16 |
+| 1.05 s, the desk on 4 with other work | 88 | 42 | 26 | 18 |
+
+A round of `layout_rw` takes 87.6 ms on the RTX 3070 and 21.8 on the H100 today. So here even 12 rounds are enough, by four cores just so. On the H100 25 rounds are exactly enough and leave nothing; the long rows alone (`../core/README.md`, section 11, lever 1) take 5 to 7 ms from its round, and then it needs 40. Two lengths at a time need twice as many. **The faster the card gets, the older the state must be:** that is what the count below has to allow.
+
 ## The line (25 December 2026, before any code)
 
 **Counted first, by a trial outside `src/`.** A goes on if `layout_rw`, with every renewed inverse made of a state `K` rounds old, takes at most 1.03 times its 5,505 applications. `K` must be at least 25, what a making of 0.55 s takes at the H100's 22 ms a round.
