@@ -53,10 +53,15 @@ fn columnOf(result: core.Result, name: []const u8) usize {
 }
 
 /// One device a bias, each terminal on a source of its own that hangs, for the first two, on the small signal's.
-fn build(gpa: Allocator, card: Card, kind: device.Kind) !Circuit {
+fn build(gpa: Allocator, card: Card, kind: device.Kind, by_kernel: bool) !Circuit {
     const base: []const device.Parameter = if (!card.on_bench) &.{} else if (card.polarity > 0) bench_cards.bsim4_nch.parameters else bench_cards.bsim4_pch.parameters;
-    const prepared = try device.prepare(gpa, kind, base, card.parameters);
+    // SkyWater's cards ask for a noise that no kernel has and nobody reads here.
+    const silent: []const device.Parameter = if (by_kernel and std.mem.eql(u8, card.model, "bsim4va")) &.{.{ .name = "tnoimod", .value = 0 }} else &.{};
+    const parameters = try std.mem.concat(gpa, device.Parameter, &.{ card.parameters, silent });
+    defer gpa.free(parameters);
+    const prepared = try device.prepare(gpa, kind, base, parameters);
     defer gpa.free(prepared);
+    if (!by_kernel) device.withoutKernel(kind, prepared);
     const copies: u32 = @intCast(card.points.len);
     const terminals: u32 = @intCast(card.points[0].volts.len);
     var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2 + copies * terminals, .name_bytes = 8 * (2 + copies * terminals), .voltage_sources = 2 + copies * terminals, .batches = 1 });
@@ -82,6 +87,13 @@ fn build(gpa: Allocator, card: Card, kind: device.Kind) !Circuit {
     return b.finish();
 }
 
+/// Whether the card sets `name` to more than zero.
+fn gives(card: Card, name: []const u8) bool {
+    return for (card.parameters) |parameter| {
+        if (std.mem.eql(u8, parameter.name, name)) break parameter.value > 0;
+    } else false;
+}
+
 /// Expects the currents of `result`, `parts` numbers each, to be `wanted`'s; prints each bias that is off. Returns how many are.
 fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: []const u8, parts: usize) !u32 {
     const terminals = card.points[0].volts.len;
@@ -96,23 +108,35 @@ fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: [
         for (theirs, ours, 0..) |a, b, index| {
             // ngspice's slopes of levels 3 and 9, and of 2 under VMAX, are not their current's own (`mos3load.c` holds vdsat still, `mos2load.c`
             // moves it by another equation than it solves): their charges alone are compared.
-            const slopeless = std.mem.eql(u8, card.model, "mos3") or std.mem.eql(u8, card.model, "mos9") or std.mem.startsWith(u8, card.name, "mos2_vmax");
+            // Of BSIM2 it cuts a falling current's at 0 (`b2eval.c:386`), of BSIM1 it counts gmin once where the current has it twice
+            // (`b1ld.c:669`), of HFET1 and MESA it approximates them.
+            const slopeless = for ([_][]const u8{ "mos3", "mos9", "bsim1", "bsim2", "hfet1", "mesa" }) |model| {
+                if (std.mem.eql(u8, card.model, model)) break true;
+            } else std.mem.startsWith(u8, card.name, "mos2_vmax");
             if (parts == 2 and index % 2 == 0 and slopeless) continue;
             largest = @max(largest, @abs(a));
             worst = @max(worst, @abs(a - b));
         }
-        if (worst <= line * largest + least) continue;
+        var sum: f64 = 0;
+        if (parts == 1) for (ours) |amperes| {
+            sum += amperes;
+        };
+        // Where the source's velocity is limited ngspice's conductance is not the slope of its own current either (docs/DECISIONS.md M14).
+        const allowed: f64 = if (comptime std.mem.eql(u8, wanted, "by_first")) (if (gives(card, "vtl")) 1e-3 else line) else line;
+        if (worst <= allowed * largest + least and @abs(sum) <= 1e-9 * largest + least) continue;
         off += 1;
         if (off <= 2) std.debug.print("{s} {s} at {any} V:\n  ngspice {any}\n  core    {any}\n", .{ card.name, what, point.volts, theirs, ours });
     }
     return off;
 }
 
-fn check(gpa: Allocator, card: Card, kind: device.Kind) !u32 {
+fn check(gpa: Allocator, card: Card, kind: device.Kind, by_kernel: bool) !u32 {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    var circuit = try build(gpa, card, kind);
+    var circuit = try build(gpa, card, kind, by_kernel);
     defer circuit.deinit();
+    // The two shapes SkyWater's logic takes, bare and drawn, have a kernel.
+    if (by_kernel and std.mem.startsWith(u8, card.name, "sky130_reversed") and device.kindOf(circuit.batches[0]) == kind) return error.NoKernelTakesIt;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
     var ledger: probe.Ledger = try .init(gpa, 1, 3);
@@ -138,24 +162,61 @@ fn check(gpa: Allocator, card: Card, kind: device.Kind) !u32 {
 
 // ---- tests ----
 
-test "a card that leaves things out draws what it draws in ngspice, at rest and at 1 MHz" {
-    // Oracle: ngspice 47's own C models, solved (the fixture).
+test "a card draws what it draws in ngspice, at rest and at 1 MHz, with things left out and with its channel reversed, by its model and by its kernel" {
+    // Oracle: ngspice 47's own C models, solved (the fixture). And Kirchhoff: a transistor's currents at rest add up to nothing.
     const gpa = testing.allocator;
     var compared: u32 = 0;
     var failures: u32 = 0;
     for (fixture.cards) |card| {
         const kind = std.meta.stringToEnum(device.Kind, card.model) orelse continue;
         compared += 1;
-        const off = check(gpa, card, kind) catch |failed| failed: {
-            std.debug.print("{s}: {t}\n", .{ card.name, failed });
-            break :failed 1;
-        };
-        // Every card speaks, not the first that fails alone.
-        if (off > 0) std.debug.print("{s}: {d} rows off, of {d} biases\n", .{ card.name, off, card.points.len });
-        failures += @intFromBool(off > 0);
+        // By the model, then by the kernel that takes the card, if one does.
+        for ([_]bool{ false, true }) |by_kernel| {
+            const off = check(gpa, card, kind, by_kernel) catch |failed| failed: {
+                std.debug.print("{s}: {t}\n", .{ card.name, failed });
+                break :failed 1;
+            };
+            // Every card speaks, not the first that fails alone.
+            if (off > 0) std.debug.print("{s}{s}: {d} rows off, of {d} biases\n", .{ card.name, if (by_kernel) " by its kernel" else "", off, card.points.len });
+            failures += @intFromBool(off > 0);
+        }
     }
     if (compared == 0) return error.SkipZigTest;
     try testing.expectEqual(0, failures);
+}
+
+test "the leak beside a junction is the circuit's gmin in every model that has one" {
+    // Oracle: ngspice's load files, which all take `CKTgmin`; at a hundred thousand times the usual gmin the current of some
+    // terminal grows by gmin times the volts across its junctions, a tenth of a volt or more at every card here. HFET2 has none.
+    const gpa = testing.allocator;
+    var compared: u32 = 0;
+    for (fixture.cards) |card| for ([_]bool{ false, true }) |by_kernel| {
+        const kind = std.meta.stringToEnum(device.Kind, card.model) orelse continue;
+        if (card.on_bench or std.mem.eql(u8, card.model, "hfet2")) continue;
+        compared += 1;
+        var drawn: [2][]const f64 = undefined;
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        for (&drawn, [_]f64{ 1e-12, 1e-7 }) |*currents, gmin| {
+            const parameters = try std.mem.concat(arena.allocator(), device.Parameter, &.{ card.parameters, &.{.{ .name = "$gmin", .value = gmin }} });
+            var leaky = card;
+            leaky.parameters = parameters;
+            var circuit = try build(gpa, leaky, kind, by_kernel);
+            defer circuit.deinit();
+            var pool: exec.Pool = try .init(gpa, testing.io, 1);
+            defer pool.deinit(gpa);
+            var ledger: probe.Ledger = try .init(gpa, 1, 1);
+            defer ledger.deinit(gpa);
+            const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &circuit, .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }}, .parameters = .{ .op = &.{.{}} }, .accuracy = solved, .machine = &machine });
+            try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+            currents.* = report.results[0].data;
+        }
+        var most: f64 = 0;
+        for (drawn[0], drawn[1]) |usual, more| most = @max(most, @abs(more - usual));
+        errdefer std.debug.print("{s}: {e} A more\n", .{ card.name, most });
+        try testing.expect(most > 1e-8);
+    };
+    if (compared == 0) return error.SkipZigTest;
 }
 
 test "a node held by the channel of a pass gate alone stands where ngspice has it, at rest and in small signal" {

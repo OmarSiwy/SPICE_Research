@@ -2,7 +2,7 @@
 """Random cards of a transistor model, ours against ngspice: every terminal's current at rest and its capacitive part at 1 MHz.
 
 Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <model> <cards> <seed> [always=<name>,...] [without=<name>,...] [smallest=<cards at most>] [apart=<ratio>] [from=<file of .model cards>] [charges]
-Models: mos1 mos2 mos3 mos6 mos9 jfet jfet2 gummel_poon vbic13_4t bsim4va bsim4v5 bsim4v6 bsim4v7 bsim3 bsim3v32 b3soidd b3soifd bsimsoi. The bipolars are judged by ngspice's head, which mended what release 47 has wrong there.
+Models: mos1 mos2 mos3 mos6 mos9 jfet jfet2 mes mesa hfet1 hfet2 gummel_poon vbic13_4t bsim4va bsim4v5 bsim4v6 bsim4v7 bsim3 bsim3v32 b3soidd b3soifd bsimsoi. The bipolars are judged by ngspice's head, which mended what release 47 has wrong there.
 
 Every parameter of the level and of its element is there with a chance of 0.1, 0.3 or 0.6 a card, those of `always` in each and never 0, and
 those of `without` in none (`binned`: no length, width or product version),
@@ -120,6 +120,19 @@ THIN_BIASES += [(1.1, 0.9, 0, 0.35), (0.3, 1.1, 0, -1.2), (1.6, 0, 0, 0), (0.8, 
 THIN_BIASES += [(0, vg, vd, vb) for vg in (0.45, 0.75, 1.2) for vd, vb in ((1.2, 0), (1.6, -0.4))] + [(0, 0.9, 1.1, 0.35), (0, 0, 1.6, 0)]
 
 
+HETERO = {
+    "rd": power(0, 2), "rs": power(0, 2), "rdi": power(0, 2), "rsi": power(0, 2), "lambda": between(0.01, 0.2), "mu": between(0.02, 0.5), "vs": between(0.7e5, 2e5), "eta": between(1.1, 2), "m": between(1, 4),
+    "mc": between(2, 4), "sigma0": between(0.02, 0.15), "vsigmat": between(0.2, 1.2), "vsigma": between(0.05, 0.3), "nmax": power(16, 16.7), "gamma": between(2, 4), "epsi": between(1e-10, 1.2e-10), "del": between(0.02, 0.06),
+}
+LAYERS = {
+    "vto": between(-0.5, 0.5), "di": power(-7.7, -7.1), "deltad": power(-8.7, -8), "delta": between(2, 5), "p": between(0.8, 1.2), "eta1": between(1.5, 2.5), "eta2": between(1.5, 2.5), "d1": power(-7.8, -7.2),
+    "d2": power(-7, -6.5), "vt1": between(0.2, 1), "vt2": between(-0.5, 0.5), "kvto": power(-4, -3), "kmu": power(-4, -3), "klambda": power(-4, -3),
+}
+ELEMENTS = {"mes": {"area": power(-1, 1), "m": one(2, 3)}, "mesa": {"l": power(-6.3, -5.3), "w": power(-5, -4), "dtemp": between(-20, 40), "ts": between(-40, 120), "td": between(-40, 120), "m": one(2, 3)}}
+ELEMENTS |= {name: TEMPERATURE | {"l": power(-6.3, -5.3), "w": power(-5, -4), "m": one(2, 3)} for name in ("hfet1", "hfet2")}
+HETERO_BIASES = [(vd, vg, 0) for vg in (-1.4, -0.4, 0, 0.3, 0.6, 0.9) for vd in (0.13, 0.8, 2.1, -0.7)]
+
+
 class Model(NamedTuple):
     """A model's two types and the card values that name it; what may be drawn for the card and for its element; the element's letter, its
     terminals, at which volts they stand (of the first type; the other's are the negative ones), and the share of the drive at each. The current
@@ -154,6 +167,11 @@ def jfet(level, table):
     return Model(("njf", "pjf"), {"level": level}, table, JFET_ELEMENT, "j", "dgs", JFET_BIASES, (0.7, 1, 0))
 
 
+def hetero(kind, types, level, table):
+    """A MESFET or HFET. An HFET1 is judged at rest alone: a p type's threshold changes its sign with every analysis of a run (`hfettemp.c:52`)."""
+    return Model(types, {"level": level}, table, ELEMENTS[kind], "z", "dgs", HETERO_BIASES, (0.7, 1, 0), ZERO - {"gamma", "delta"}, kind != "hfet1")
+
+
 MODELS = {
     "mos1": mos(1, MOS | {"kp": power(-6, -4), "lambda": power(-3, -1)}),
     "mos2": mos(2, MOS | SHORT | {"kp": power(-6, -4), "lambda": power(-3, -1), "uexp": between(0.05, 0.5), "ucrit": power(3, 5), "neff": between(0.5, 10)}),
@@ -174,6 +192,25 @@ MODELS = {
         "hfg1": power(-3, -2), "hfg2": power(-3, -2), "hfeta": power(-3, -1), "hfe1": power(-3, -2), "hfe2": power(-3, -2), "taug": power(-9, -6), "taud": power(-9, -6),
         "xc": between(0, 1), "acgam": power(-3, -1),
     }),
+    "mes": hetero("mes", ("nmf", "pmf"), 1, {name: JUNCTION[name] for name in ("rd", "rs", "fc", "is", "pb")} | {
+        "vto": between(-3, -0.3), "beta": power(-4, -2), "b": between(0.1, 1), "alpha": between(1, 4), "lambda": power(-3, -1), "cgs": power(-14, -11), "cgd": power(-14, -11),
+    }),
+    # Its level is drawn too: Shur's model for a uniform channel, a two-layer or delta-doped one, and a unified one.
+    "mesa": hetero("mesa", ("nmf", "nmf"), 2, HETERO | {
+        "level": one(2, 3, 4), "vto": between(-2, -0.3), "beta": power(-3, -1.5), "tc": power(-3, -1), "alpha": power(-3, -1), "theta": power(-3, -1), "n": between(1, 1.5), "ri": power(0, 2),
+        "rf": power(0, 2), "ks": power(-3, -1), "vsg": power(-2, 0), "ag": power(-2, 0), "d": power(-7.2, -6.7), "nd": power(23, 23.6), "du": power(-7.7, -7.2), "ndu": power(21.5, 22.5),
+        "th": power(-8.3, -7.7), "ndelta": power(24.5, 25), "delta": between(3, 6), "cas": between(0.5, 1.5), "cbs": between(0.5, 1.5), "phib": between(0.4, 0.6), "phib1": power(-5, -4),
+        "astar": power(4.3, 4.9), "ggr": power(1, 2), "xchi": between(0.02, 0.05), "rtc1": power(-4, -3), "rtc2": power(-7, -6), "tvto": power(-4, -3), "tlambda": between(300, 3000),
+        "teta0": between(300, 3000), "teta1": power(-4, -3), "tmu": between(0, 100), "xtm0": between(0, 1), "xtm1": between(0, 1), "xtm2": between(0, 1), "zeta": between(0.8, 1.2),
+        "mu1": power(-4, -2), "mu2": power(-4, -2), "lambdahf": power(-3, -1), "tf": between(0, 60), "flo": power(5, 7), "delfo": power(4, 6),
+    }),
+    "hfet1": hetero("hfet1", ("nhfet", "phfet"), 5, HETERO | LAYERS | {
+        "rgs": power(1, 3), "rgd": power(1, 3), "js1d": power(-2, 1), "js1s": power(-2, 1), "js2d": power(5, 7), "js2s": power(5, 7), "m1d": between(1.1, 1.5), "m1s": between(1.1, 1.5),
+        "m2d": between(5, 8), "m2s": between(5, 8), "ggr": power(1, 2), "astar": power(4.3, 4.9), "phib": between(0.4, 0.6), "talpha": between(800, 1600), "mt1": between(2, 5), "mt2": between(7, 12),
+        "ck1": between(0.5, 1.5), "ck2": power(-2, 0), "cm1": between(2, 4), "cm2": power(-2, 0), "cm3": between(0.1, 0.3), "a1": power(-2, 0), "a2": power(-2, 0), "mv1": between(2, 4),
+        "cds": power(-15, -13), "gatemod": one(0, 1), "tf": between(0, 60),
+    }),
+    "hfet2": hetero("hfet2", ("nhfet", "phfet"), 6, HETERO | LAYERS | {"n": between(1, 6), "js": power(-4, 0), "ggr": power(-4, 1), "cf": power(-15, -13), "knmax": power(12, 14)}),
     "gummel_poon": Model(("npn", "pnp"), {}, BIPOLAR, BIPOLAR_ELEMENT, "q", "cbes", BIPOLAR_BIASES, (0.7, 1, 0, 0.4)),
     "vbic13_4t": Model(("npn", "pnp"), {"level": 4}, drawn(card_tables.VBIC), drawn(card_tables.VBIC_ELEMENT) | TEMPERATURE, "q", "cbes", BIPOLAR_BIASES, (0.7, 1, 0, 0.4), possibly_none(card_tables.VBIC)),
     "bsim4va": thin({"level": 14, "version": 4.8}, card_tables.BSIM4, card_tables.BSIM4_ELEMENT, card_tables.BSIM4_BINNED),
@@ -275,7 +312,7 @@ def places(kind, number):
 
 def purely(kind, model):
     """Whether the part out of phase is the capacitances' alone."""
-    return MODELS[kind].small and kind != "vbic13_4t" and not {"rd", "rs", "rsh", "rb", "rc", "re", "rco", "rdsmod", "rgatemod", "rbodymod"} & {name for name, value in model.items() if value}
+    return MODELS[kind].small and kind != "vbic13_4t" and not {"rd", "rs", "rsh", "rb", "rc", "re", "rco", "rg", "rgs", "rgd", "rdi", "rsi", "ri", "rf", "rdsmod", "rgatemod", "rbodymod"} & {name for name, value in model.items() if value}
 
 
 def ngspice(program, kind, folder, cards):
@@ -375,7 +412,8 @@ def compare(programs, kind, cards):
                 first = [min(value, charged[number][place], key=lambda answer: abs(answer - own)) if place in charged[number] else own for place, value, own in zip(places(kind, number), first, second)]
             width = len(first) // len(MODELS[kind].biases)  # of one transistor: what is left of larger ones is no more certain than they are
             least = [max(floor, 1e-9 * max(map(abs, first[at - at % width:at - at % width + width]))) for at in range(len(first))]
-            lagging = which and {"taug", "taud"} & set(cards[number][1])
+            # A reversed HFET1 gets the voltage of the wrong end in ngspice (`hfetload.c`: `vds>0?vgs:vgd` after `vds=-vds`).
+            lagging = kind == "hfet1" or which and {"taug", "taud"} & set(cards[number][1])
             rows = [(apart(a, b, floor), where, place, a, b) for place, a, b, floor in zip(places(kind, number), first, second, least) if (not lagging or int(place.split("_")[1]) % 4 != 3) and max(abs(a), abs(b)) < MOST]
             worst = max(worst, *rows, key=lambda row: row[0])
         if worst[0] > APART:

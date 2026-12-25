@@ -105,7 +105,7 @@ const missing = [_][2][]const u8{
 /// Whether the last terminal of `model` is its temperature, which an element need not name: a node of its own then,
 /// held at the circuit's temperature by a card without self-heating.
 pub fn isWarm(model: []const u8) bool {
-    return std.mem.eql(u8, model, "bsimcmg");
+    return std.mem.eql(u8, model, "bsimcmg") or std.mem.eql(u8, model, "hicumL2_va");
 }
 
 /// The type `word`, in any case, names; null for one no card here takes.

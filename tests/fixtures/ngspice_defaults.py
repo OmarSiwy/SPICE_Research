@@ -25,6 +25,11 @@ MOS = list(itertools.product((0.1, 1.0, 4.0), (0.3, 1.2, 2.0, 5.0), (0.0, -1.5))
 REST = [(0.0, g, b) for g in (0.2, 0.45, 0.6, 0.8, 1.5, 5.0) for b in (0.0, -1.5)]
 SHORT = list(itertools.product((0.1, 0.9, 1.8), (-1.0, 0.0, 0.6, 1.2), (0.0, -0.5)))  # of channels of 0.15 um and under, the gate below the source too
 JFET = list(itertools.product((0.1, 1.0, 4.0), (-1.5, -0.5, 0.2)))
+def reversed_at(supply):
+    """The channel run backwards: the drain and the body half the supply and all of it under the source, the gate over the drain."""
+    return [tuple(round(part * supply, 6) for part in (-below, gate - below, -below)) for below in (0.5, 1.0) for gate in (0.4, 0.6, 1.0)]
+
+
 BIPOLAR = list(itertools.product((0.1, 0.6, 3.0), (0.3, 0.6, 0.75, 0.85)))
 DIODE = [(volts, 0.0) for volts in (-6.05, -5.95, -3.0, -0.5, -0.09, -0.06, 0.2, 0.4, 0.55, 0.7)]
 JUNCTIONS = "cj=3e-4 cjsw=2e-10 pb=0.8"
@@ -73,6 +78,18 @@ CARDS = {
     # A card that asks for the check: A2 over 1 is 1 then, and A1 0 with it.
     "bsim3_checked": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.3.0 paramchk=1 a1=0.02 a2=1.118 tox=1e-8", "w=1e-5 l=1e-6", SHORT, ""),
     "b3soifd_checked": ("b3soifd", "m", ("nmos", "pmos"), "level=55 paramchk=1 a1=0.02 a2=1.118", "w=1e-5 l=1e-6", [(first, second) for first, second, _ in SHORT[::2]], ""),
+    # What ngspice sets by the polarity, on cards that say nothing.
+    "vdmos_bare": ("vdmos", "mv", ("vdmos nchan", "vdmos pchan"), "", "", [(d, g) for d in (0.2, 2.0, 8.0) for g in (2.0, 4.0, 7.0)], ""),
+    "hfet1_bare": ("hfet1", "z", ("nhfet", "phfet"), "level=5", "l=1e-6 w=2e-5", [(d, g) for d in (0.1, 0.8, 2.0) for g in (-0.2, 0.3, 0.7)], ""),
+    "hfet2_bare": ("hfet2", "z", ("nhfet", "phfet"), "level=6", "l=1e-6 w=2e-5", [(d, g) for d in (0.1, 0.8, 2.0) for g in (-0.2, 0.3, 0.7)], ""),
+    # Electron-volts and Celsius on the card, joules and kelvin in the model.
+    "mesa_units": ("mesa", "z", ("nmf",), "level=2 phib=0.55 phib1=2e-5 tlambda=900 teta0=1200 teta1=20 tmu=40 xtm0=0.8 rd=5 rs=5", "l=1e-6 w=2e-5 ts=60 td=60", [(d, g) for d in (0.1, 0.8, 2.0) for g in (-0.8, -0.2, 0.4)], ""),
+    # Its junctions' potentials are 0 where not given, which ngspice raises to 0.1.
+    "bsim2_junctions": ("bsim2", "m", ("nmos", "pmos"), "level=5 vfb=-0.8 phi=0.75 k1=0.6 mu0=500 tox=0.02 vdd=5 vgg=5 vbb=-5 n0=1.4 cj=3e-4 cjsw=2e-10 mj=0.5 mjsw=0.33", AREAS, MOS, ""),
+    "bsim1_junctions": ("bsim1", "m", ("nmos", "pmos"), "level=4 vfb=-0.8 phi=0.75 k1=0.6 muz=500 mus=520 tox=0.02 vdd=5 n0=1.4 cj=3e-4 cjsw=2e-10 mj=0.5 mjsw=0.33", AREAS, MOS, ""),
+    "bsim1_partition": ("bsim1", "m", ("nmos", "pmos"), "level=4 vfb=-0.8 phi=0.75 k1=0.6 muz=500 mus=520 tox=0.02 vdd=5 n0=1.4 xpart=1", "w=2e-5 l=2e-6", MOS, ""),
+    # The collector's resistance under high current: HRCF is 1 where not given, and read where VO is.
+    "vbic_drift": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 rci=300 vo=1 gamm=1e-11 vef=60", "", [(c, b) for c in (0.1, 0.6, 3.0) for b in (0.6, 0.75, 0.85)], ""),
     "vbic": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 cje=3e-14 cjc=8e-15 cjcp=1.5e-14 isp=1e-19 tf=1.2e-12 rcx=8 rbx=12 re=2 rs=20", "", BIPOLAR, ""),
     # Without its outer resistances, whose nodes are then the terminals; and its leakage by GMIN, which is the device's and not its area's or its copies'.
     "vbic_bare": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=1e-15 ibei=1e-17 ibci=1e-17 rci=0.01 rbi=0.01 rbp=0.01", "area=8", BIPOLAR, "head"),
@@ -96,9 +113,18 @@ CARDS = {
     "bsim4_mobility_6": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=6", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_sizeless": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2", "", MOS, ""),
     "bsim4_gate": ("bsim4va", "m", ("nmos", "pmos"), "rgatemod=2 rshg=5", "w=1e-6 l=1e-7", SHORT, ""),
+    # Two kits' own, driven backwards as a pass gate is: no bench of their makers has the drain under the source. With areas, as a kernel's cards have them.
+    "sky130_reversed": ("bsim4va", "m", ("nmos", "pmos"), "sky130_01v8_tt.sp", "w=1e-6 l=1.5e-7 ad=2.65e-13 as=2.65e-13 pd=2.53e-6 ps=2.53e-6 nrd=0 nrs=0", reversed_at(1.8), ""),
+    "sky130_reversed_drawn": ("bsim4va", "m", ("nmos", "pmos"), "sky130_01v8_tt.sp", "w=1e-6 l=1.5e-7 ad=2.9e-13 as=2.9e-13 pd=2.58e-6 ps=2.58e-6 nrd=0.29 nrs=0.29", reversed_at(1.8), ""),
+    "sky130_5v_reversed": ("bsim4va", "m", ("nmos", "pmos"), "sky130_g5v0d10v5_tt.sp", "w=1e-6 l=5e-7 ad=2.65e-13 as=2.65e-13 pd=2.53e-6 ps=2.53e-6 nrd=0 nrs=0", reversed_at(5.0), ""),
+    "gf180_3v_reversed": ("bsim4va", "m", ("nmos", "pmos"), "gf180_03v3_typical.sp", "w=1e-6 l=2.8e-7 ad=2.65e-13 as=2.65e-13 pd=2.53e-6 ps=2.53e-6 nrd=0 nrs=0", reversed_at(3.3), ""),
+    "gf180_6v_reversed": ("bsim4va", "m", ("nmos", "pmos"), "gf180_06v0_typical.sp", "w=1e-6 l=7e-7 ad=2.65e-13 as=2.65e-13 pd=2.53e-6 ps=2.53e-6 nrd=0 nrs=0", reversed_at(6.0), ""),
+    # The channel's tunnelling has two halves, one an end; a nanometre of oxide makes them count beside the channel's current.
+    "bsim4_tunnel_reversed_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 toxe=1e-9", "w=1e-6 l=5e-6", reversed_at(1.8), ""),
     "sky130_rf": ("bsim4va", "m", ("nmos", "pmos"), "sky130_rf_01v8_tt.sp", "w=1.65e-6 l=1.5e-7 nrd=0 nrs=0", SHORT, ""),
 }
-TERMINALS = {"q": 4, "m": 4, "d": 2, "j": 3}
+TERMINALS = {"q": 4, "m": 4, "mv": 3, "d": 2, "j": 3, "z": 3}
+POLARITY = {"jfet2": "jtype", "vdmos": "ty", "hfet2": "type_nfet"}  # what the core's model calls it, `type` elsewhere
 # The first at which ngspice finds the operating point: a gate behind a resistance that is all but open stops it at the tighter.
 TOLERANCES = ("reltol=1e-9 vntol=1e-12 abstol=1e-18", "reltol=1e-7 vntol=1e-10 abstol=1e-15")
 NOT_OURS = {"level", "version"}
@@ -113,7 +139,9 @@ def bsim4(polarity):
 def whole(name, type_):
     """The card of `type_` in a file of `models/cards/`: its line for ngspice."""
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "models", "cards", name)) as handle:
-        return re.search(rf"(?m)^\.model \S+ {type_} (.*(?:\n\+.*)*)", handle.read()).group(1).replace("\n+", " ")
+        card = re.search(rf"(?m)^\.model \S+ {type_} (.*(?:\n\+.*)*)", handle.read()).group(1).replace("\n+", " ")
+    # A kit may ask for an older BSIM4, for which ngspice has that version's code. The file here is 4.8's and is judged by 4.8's.
+    return re.sub(r"version=4\.[0-7]\S*", "version=4.8.2", card)
 
 
 def run(ngspice, letter, model, line, biases, polarity, responds, tolerances=TOLERANCES):
@@ -163,9 +191,9 @@ def main():
             on_bench = kind == "bsim4va" and text == card and not name.endswith("_bare")
             model = f".model dut {type_} {text}" if not on_bench else re.sub(r"^\.model\s+\S+", ".model dut", bsim4(polarity), flags=re.I).rstrip(")") + f" {text})"
             said = [pair.split("=") for pair in f"{text} {line}".split()]
-            parameters = [("jtype" if letter == "j" else "type", float(polarity))] * (not on_bench and kind != "diode") + [(key, float(value)) for key, value in said if key not in NOT_OURS or kind == "diode"]
+            parameters = [(POLARITY.get(kind, "type"), float(polarity))] * (not on_bench and kind not in ("diode", "mesa")) + [(key, float(value)) for key, value in said if key not in NOT_OURS or kind == "diode"]
             parameters = [(key, value * 1e-10 if key == "xom" else value) for key, value in parameters]  # a card's oxide is in angstrom, which the reader turns
-            out += ["        .{", f'            .name = "{name}_{type_}",', f'            .model = "{kind}",', f"            .on_bench = {str(on_bench).lower()},", f"            .polarity = {polarity},",
+            out += ["        .{", f'            .name = "{name}_{type_.replace(" ", "_")}",', f'            .model = "{kind}",', f"            .on_bench = {str(on_bench).lower()},", f"            .polarity = {polarity},",
                     "            .parameters = .{", *[f'                .{{ .name = "{key}", .value = {value!r} }},' for key, value in parameters], "            },", "            .points = .{"]
             for bias, rest, by_second, by_first in run(sys.argv[2 if judge == "head" else 1], letter, model, line, biases, polarity, kind not in ("mos6", "bsim3")):  # ngspice's level 6 has no AC, our BSIM3 no charges
                 volts = [polarity * bias[0], polarity * bias[1], 0.0, polarity * bias[2] if len(bias) > 2 else 0.0][: len(rest)]
