@@ -46,7 +46,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| in: B, E and G by value, R and C by formula | 43 formulas within 1e-9 of ngspice 47; 18 more decks of the corpus; SkyWater's kit 146 to 156 of 179 devices, none refused | NL17 |
+| in: B, E and G by value, R and C by formula | 43 formulas within 1e-9 of ngspice 47; 18 more decks of the corpus; SkyWater's kit 146 to 156 of 179 devices the same, gf180's 41 to 42 of 58, none refused in either | NL17 |
 | fault of ngspice: a capacitor by formula is divided by its temperature factor, a formula's coefficients count from 27 degrees whatever `tnom` is, the slope of a power of a negative number | 1.1 pF is 0.909 at 127 degrees; -12 for a slope of 12 | NL17 |
 | fault: WLPEB takes WLPE0 where a card leaves it out | 0.13% of the drain's current of gf180's `pfet_10v0_asym` | REQUESTS 74 |
 | fault: a `.param` value without quotes ends at the blank in ngspice, and is read on here | 6 mV of threshold in SkyWater's `nfet_20v0_nvt` | REQUESTS 75 |
