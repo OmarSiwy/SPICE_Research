@@ -9,6 +9,8 @@ take out; the card's is the trap that its owner named. Passed over, as no small 
 the DC graph from two probes, rung terms by lists, crossings on dense output, half the harmonics, sensitivity points as lanes, measuring passes for a card, one
 file replacement, the fold by leaves; the step bound on each device's charges, which is a rule of accuracy; planes sized once; and the four-byte term and the narrow
 rows of the pull's tables, whose own assertions refuse to compile any other size.
+    trial.py <worktree> take <number>                                 leaves it taken out, to see a test of its own go red; `git checkout -- <file>` puts it back
+
 A removal keeps the answers right; what it costs is the ledger's to say. `trial.tsv` holds what it said.
 """
 import os
@@ -80,6 +82,9 @@ def zig(tree, *words):
 
 
 def main():
+    if sys.argv[2:3] == ["take"]:
+        print(taken(sys.argv[1], int(sys.argv[3]) - 1)[0], "is without:", OUT[int(sys.argv[3]) - 1][0])
+        return
     if sys.argv[2:3] == ["check"]:
         for at in [int(word) - 1 for word in sys.argv[3:]] or range(len(OUT)):
             path, whole = taken(sys.argv[1], at)
