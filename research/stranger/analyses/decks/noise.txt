@@ -1,0 +1,238 @@
+=== n-div
+divider
+v1 a 0 ac 1
+r1 a b 1k
+r2 b 0 3k
+.noise v(b) v1 dec 5 1 1k
+.end
+=== n-rc
+rc total
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 1n
+.noise v(b) v1 dec 20 1 1g
+.end
+=== n-diff
+difference
+v1 a 0 ac 1
+r1 a b 1k
+r2 b c 3k
+r3 c 0 1k
+.noise v(b,c) v1 dec 2 1 1k
+.end
+=== n-isrc
+current source input
+i1 0 a ac 1
+r1 a b 1k
+r2 b 0 3k
+.noise v(b) i1 dec 2 1 1k
+.end
+=== n-isrc-ac2
+input with an ac value that is not one
+v1 a 0 ac 3
+r1 a b 1k
+r2 b 0 3k
+.noise v(b) v1 dec 2 1 1k
+.end
+=== n-noac
+input without an ac value
+v1 a 0 1
+r1 a b 1k
+r2 b 0 3k
+.noise v(b) v1 dec 2 1 1k
+.end
+=== n-ac0
+input with ac 0
+v1 a 0 ac 0
+r1 a b 1k
+r2 b 0 3k
+.noise v(b) v1 dec 2 1 1k
+.end
+=== n-lin
+lin
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 1u
+.noise v(b) v1 lin 5 10 1k
+.end
+=== n-oct
+oct
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 1u
+.noise v(b) v1 oct 3 10 1k
+.end
+=== n-one
+one frequency
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 1u
+.noise v(b) v1 lin 1 1k 1k
+.end
+=== n-ptssum
+points per summary
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 1u
+.noise v(b) v1 dec 5 10 1k 1
+.end
+=== n-ptssum5
+every fifth
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 1u
+.noise v(b) v1 dec 5 10 1k 5
+.end
+=== n-temp
+resistor at another temperature
+.temp 100
+v1 a 0 ac 1
+r1 a b 1k
+r2 b 0 3k temp=27
+r3 b 0 5k dtemp=30
+.noise v(b) v1 dec 2 1 1k
+.end
+=== n-temp27
+all at 27
+v1 a 0 ac 1
+r1 a b 1k
+r3 b 0 5k dtemp=30
+.noise v(b) v1 dec 2 1 1k
+.end
+=== n-diode
+shot and flicker
+.model d d is=1e-14 kf=1e-14 af=1.2 rs=10
+v1 a 0 dc 5 ac 1
+r1 a b 10k
+d1 b 0 d
+.noise v(b) v1 dec 2 1 1meg
+.end
+=== n-bjt
+bipolar
+.model q npn bf=100 is=1e-16 vaf=50 rb=100 re=2 rc=10 kf=1e-15 af=1 cje=1p cjc=1p tf=10p
+vcc vcc 0 5
+vin in 0 dc 0.75 ac 1
+rs in b 1k
+rc vcc c 1k
+q1 c b 0 q
+.noise v(c) vin dec 2 10 100meg
+.end
+=== n-mos1
+level 1
+.model n nmos level=1 vto=0.5 kp=200u lambda=0.1 tox=10n kf=1e-26 af=1 cgso=1n cgdo=1n rd=10 rs=10
+vdd vdd 0 1.8
+vin g 0 dc 0.8 ac 1
+rd vdd d 10k
+m1 d g 0 0 n w=10u l=1u
+.noise v(d) vin dec 2 10 1g
+.end
+=== n-bsim4
+bsim4
+.model n nmos level=54 toxe=2n vth0=0.4 u0=0.045 rdsw=150 noia=1e42 noib=0 noic=0
+vdd vdd 0 1
+vin g 0 dc 0.6 ac 1
+rd vdd d 2k
+m1 d g 0 0 n w=2u l=0.1u
+.noise v(d) vin dec 2 10 1g
+.end
+=== n-noisy
+noisy=0
+v1 a 0 ac 1
+r1 a b 1k noisy=0
+r2 b 0 3k
+.noise v(b) v1 dec 2 1 1k
+.end
+=== n-m
+m on a resistor
+v1 a 0 ac 1
+r1 a b 1k m=3
+r2 b 0 3k
+.noise v(b) v1 dec 2 1 1k
+.end
+=== n-ctrl
+gain and controlled sources
+v1 a 0 ac 1
+r1 a b 1k
+e1 c 0 b 0 10
+r2 c d 1k
+c1 d 0 1n
+g1 0 f d 0 1m
+r3 f 0 1k
+.noise v(f) v1 dec 2 1 1meg
+.end
+=== n-ngain
+an output the input does not reach
+v1 a 0 ac 1
+r1 a 0 1k
+r2 b 0 3k
+.noise v(b) v1 dec 2 1 1k
+.end
+=== n-two
+two of them
+v1 a 0 ac 1
+r1 a b 1k
+r2 b 0 3k
+.noise v(b) v1 dec 2 1 1k
+.noise v(a) v1 dec 2 1 1k
+.end
+=== n-negr
+a negative resistor by g
+v1 a 0 ac 1
+r1 a b 1k
+g1 b 0 b 0 -0.1m
+.noise v(b) v1 dec 2 1 1k
+.end
+=== n-rmodel
+resistor with flicker
+.model rm r rsh=100 kf=1e-20 af=2 ef=1
+v1 a 0 dc 1 ac 1
+r1 a b rm w=1u l=10u
+r2 b 0 1k
+.noise v(b) v1 dec 2 1 1k
+.end
+=== n-sub
+a resistor in a subcircuit
+.subckt s a b
+r1 a b 1k
+.ends
+v1 a 0 ac 1
+x1 a b s
+r2 b 0 3k
+.noise v(b) v1 dec 2 1 1k
+.end
+=== n-meas
+meas on noise
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 1n
+.noise v(b) v1 dec 20 1 1g
+.meas noise tot integ onoise_spectrum from=1 to=1g
+.meas noise at find onoise_spectrum at=1k
+.end
+=== n-jfet
+jfet
+.model j njf vto=-2 beta=1m lambda=0.01 kf=1e-17 af=1 rd=10 rs=10
+vdd vdd 0 10
+vin g 0 dc -1 ac 1
+rd vdd d 2k
+j1 d g 0 j
+.noise v(d) vin dec 2 10 1meg
+.end
+=== n-iout
+output that is a current
+v1 a 0 ac 1
+r1 a b 1k
+v2 b c 0
+r2 c 0 3k
+.noise i(v2) v1 dec 2 1 1k
+.end
+=== n-reactive
+coil and coupled coils
+v1 a 0 ac 1
+r1 a b 50
+l1 b 0 1u
+l2 c 0 1u
+k1 l1 l2 0.9
+r2 c 0 50
+.noise v(c) v1 dec 2 1meg 100meg
+.end
