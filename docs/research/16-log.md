@@ -9,6 +9,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in, its line missed: no rung is climbed where nodes without a DC path make the matrix singular | `dac` 1.20 to 0.62 s on one core, `smult20` 13.0 to 7.4, `digital_pll` 2.55 to 1.90 where 0.4 was the line; the same bytes on 120 operating points | C17 |
+| out, for the second time: the held climb before the settling from zero, its point looked at by C15 | `digital_pll` in 73 iterations and 0.29 mV from its point; `caravel_clocking` in another state, 84 nodes over 0.6 V away, with nothing to tell; `caravel_clocking_use` between two states | C17 |
+| open: the settling in time of a large circuit costs more than its climb | `digital_pll` 588 iterations, 180 of them in 18 failed steps, half the time in the replay of the whole matrix, which is neither closed over inner nodes nor without the sources' nodes | C17 |
 | in: operating points that time would not hold are told, never pushed, by the sign of each strongly coupled cell's determinant at two shifts | 6 and 1,024 cells of `mem_plus`, 250 of `latches_1k`, 1 of `mcnc_latch`, 1 of a layout, each as an eigensolver or the nodes' levels have it; silent on 117 points, rings and LC oscillators among them; at most one iteration of the climb or a twentieth; 199 lines where 120 was the line | C15, `research/balanced` |
 | for the coverage table: `mcnc_latch` starts between its states, in ngspice 47 at the same volts to seven digits | which way it falls is rounding, so its row compares two chances; a `.nodeset` would make it a test | C15 |
 | open: an operating point from which a pair of roots grows and swings could say "it oscillates" | no sign turns there; two rings, a VCO and a Colpitts have such pairs | C15 |
@@ -120,7 +123,6 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | out: fewer lengths of step with an inverse | 16 apart, one for all, one only after 24 uses: 1.9, 2.7 and 1.3 times the applications | [card report](../../research/campaign/card/core/README.md) |
 | out: a held inverse row by row, each row a small solve | by a count: 10,000 rows of over 128 entries hold 6.0 of its 7.3 million | card-sweeps |
 | open: the held factor improved on the card | priced at 0.1 s an inverse on an RTX 3070 and 0.02 on an H100 for the host's 0.9; after the H100 run | card-sweeps |
-| open: a circuit with stray nodes held from the start, not after every rung has failed | `digital_pll` 1.1 s on four cores, some 300 iterations of it on rungs that a singular matrix cannot climb; the held climb takes 73, so 0.2 s by estimate; it may end on a balanced cell (C15) | C14 |
 | out: the held climb after the failed rungs | `digital_pll` 1.7 and 1.9 s against 1.7 and 2.0: the rungs are the cost. A 122 s in a trial's file was a halted run, no time | C14 |
 | open: a renewed factor improved in place by sweeps, for a card | counted on `layout_rw`: two sweeps 1.025 times the applications, one 1.073, three and five 1.18 and 1.20; unscaled they diverge; they spare 6 of 11 inverses; branch `card-sweeps-trial` | card-sweeps |
 | in: 0 V branches of a card cost no unknown, to ground neither | 1,000 transistors of ASAP7 18.6 to 4.3 s on one core (ngspice 47: 5.5 for 4.8 in pairs), 15.3 to 1.15 on four; DIODE_CMC 9 unknowns inside to 3, MEXTRAM 14 to 10 | M16, core-zero-branches |
