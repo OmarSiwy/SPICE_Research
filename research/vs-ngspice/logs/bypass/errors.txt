@@ -18,3 +18,5 @@ logic_10k bypass=1 from the careful run: rms 0.113 mV, worst 1.1 mV at 335 ps
 logic_10k bypass=1 from the default: rms 0.098 mV, worst 1.0 mV at 335 ps; swing 1.29 V
 sky_10k default: 107 points, 0.0 rejected, 351.0 iterations; load 26.088 s, factor 31.1005, analysis 74.5962 (busy machine)
 sky_10k bypass=1: 107 points, 0.0 rejected, 363.0 iterations; load 15.4407 s, factor 21.5157, analysis 51.3816 (busy machine)
+Terminated                 taskset -c $cores nice -n ${NICE:-10} env CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES-}" "$@" 9>&-
+# sky_10k and drawn_10k: stopped, for the pairs show bypass within 6e-4 of the swing of the default at worst, a tenth of what the judge calls wrong

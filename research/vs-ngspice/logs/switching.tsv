@@ -1,4 +1,4 @@
-# The share of a circuit's transistors with a terminal that moves by half the supply (switching.py), 25 December 2026: the coverage set's decks (.tran), the testbed's cases, and decks timed by two_decks.py. A dash: no transistor, or the run did not end.
+# The share of a circuit's transistors with a terminal that moves by half the supply (switching.py), 25 December 2026: the coverage set's decks (.tran), the testbed's cases, and decks timed by two_decks.py. A dash: no transistor, or the run did not end. A deck that starts from given values has the share from the start and from a later moment (after=).
 deck	switching	transistors	supply	points	end	on
 rc.tran	-	no transistor
 rlc.tran	-	no transistor
@@ -13,7 +13,7 @@ active_filter.tran	1.000	6	1 V	2013 points	to 0.02 s
 pulse_train.tran	1.000	2	1.2 V	476 points	to 5.2e-08 s
 charge_pump.tran	-	no transistor
 mcnc_rca.tran	0.000	11	15 V	262 points	to 1.25e-07 s
-crystal_oscillator.tran	1.000	2	1.2 V	30012 points	to 6e-05 s
+crystal_oscillator.tran	1.000 starting, 0.000 after 6 us	2	1.2 V	30012 points	to 6e-05 s
 gilbert_mixer.tran	0.000	6	3.3 V	4008 points	to 2e-07 s
 ladder_20.tran	-	no transistor
 linear_supply.tran	0.667	3	325 V	1067 points	to 0.1 s
@@ -23,7 +23,7 @@ chain_analog.tran	0.875	16	1.2 V	420 points	to 4e-08 s
 mcnc_latch.tran	0.143	14	5 V	255 points	to 7.5e-08 s
 sleeper.tran	1.000	16	1.2 V	547 points	to 5e-09 s
 gm6.tran	0.800	5	5 V	224 points	to 1e-07 s
-lc_vco.tran	1.000	3	1.2 V	2012 points	to 2e-08 s
+lc_vco.tran	1.000 starting, 0.667 after 2 ns	3	1.2 V	2012 points	to 2e-08 s
 bandgap.tran	1.000	5	3.3 V	1017 points	to 5e-05 s
 pump.tran	1.000	1	5 V	681 points	to 1e-07 s
 latch.tran	1.000	12	1.2 V	414 points	to 4e-09 s
@@ -53,7 +53,7 @@ mesh_16_stiff.tran	1.000	32	1.2 V	120 points	to 1e-09 s
 cram.tran	0.867	60	5 V	1126 points	to 8e-07 s
 sram_100.tran	0.565	92	1.2 V	141 points	to 1e-09 s
 toronto.tran	0.586	58	5 V	362 points	to 2e-06 s
-pll_with_loop.tran	0.929	113	1.2 V	21356 points	to 2e-06 s
+pll_with_loop.tran	0.929 starting, 0.876 after 200 ns	113	1.2 V	21356 points	to 2e-06 s
 mcnc_opampal.tran	0.000	148	35 V	1011 points	to 0.001 s
 logic_100_rc.tran	0.847	98	1.2 V	423 points	to 2e-09 s
 adder_monte_carlo.tran	0.192	224	1.2 V	170 points	to 1.5e-09 s
@@ -76,11 +76,11 @@ logic_1k_flipflop.tran	0.376	1046	1.2 V	423 points	to 2e-09 s
 logic_1k_resistive.tran	0.378	1046	1.2 V	423 points	to 2e-09 s
 logic_1k_t50.tran	0.376	1046	1.2 V	341 points	to 2e-09 s
 chain_1k_psp.tran	0.544	1000	1.2 V	234 points	to 2e-09 s
-ring_pss_1k.tran	0.212	1002	1.2 V	132 points	to 1.2e-08 s
+ring_pss_1k.tran	0.212 starting, 0.190 after 1.2 ns	1002	1.2 V	132 points	to 1.2e-08 s
 sram_1k.tran	0.391	1032	1.2 V	141 points	to 1e-09 s
 logic_1k_coil.tran	0.376	1046	1.2 V	423 points	to 2e-09 s
-pll_1k.tran	0.992	1073	1.2 V	3209 points	to 3e-07 s
-soi_ring.tran	0.116	1002	1.2 V	94 points	to 5e-09 s
+pll_1k.tran	0.992 starting, 0.989 after 30 ns	1073	1.2 V	3209 points	to 3e-07 s
+soi_ring.tran	0.116 starting, 0.106 after 0.5 ns	1002	1.2 V	94 points	to 5e-09 s
 logic_1k_pwl.tran	0.352	1046	1.2 V	454 points	to 2e-09 s
 tran_post_200.tran	0.040	200	1.2 V	232 points	to 2e-09 s
 tran_post_200_shuffled.tran	0.040	200	1.2 V	232 points	to 2e-09 s
@@ -162,3 +162,4 @@ asap7_2000, chains of 125	1.000	4000	0.7 V	220 points	to 1e-09 s
 asap7_500, one chain	0.286	1000	0.7 V	220 points	to 1e-09 s
 asap7_2000, one chain	0.071	4000	0.7 V	220 points	to 1e-09 s
 hfet1_loaded	0.177	400	2 V	329 points	to 3e-09 s
+layout_rw	0.950 starting, 0.493 after 1 ns, 0.120 after 5 ns	162890	1.2 V	1016 points	to 1.94e-08 s
