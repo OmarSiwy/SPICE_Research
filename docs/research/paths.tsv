@@ -506,6 +506,6 @@ NG-Coverage	taken	the same circuits judge a card; none has run on one
 event-first-step	closed, measured: its verdict	does not apply: which step is taken is the host's
 event-landing	closed, measured: its verdict	does not apply: which step is taken is the host's
 NG-StepRows	closed, measured: a tenth more error for 1.6% fewer steps	closed, argued: the same steps on a card
-core-expression	open: folding and the tape are sized, neither is built	open: a tape is one order for a whole batch; no production model has an entry there
+core-expression	built: folding, and the tape by `bsource.va`	open: a tape is one order for a whole batch; no production model has an entry there
 core-partials	closed, measured: no other model hides one; the marks of hfet1, hfet2 and mesa stay	closed, argued: the same partials on a card
 core-finfet	built: right, and at 0.28 of ngspice's speed until it has a kernel	open: the same kernel, once there is one

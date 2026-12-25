@@ -211,7 +211,7 @@ pass	dc/device_vbic_gummel.sp
 pass	dc/device_vbic_output.sp	
 wrong	dc/device_vbic_temp.sp	DC transfer characteristic: no column i(q1)
 pass	dc/device_vdmos_output.sp	
-wrong	dc/diode_area_sidewall.sp	DC transfer characteristic: i(va)[0] = 2.35682998, not 2.356824271793954
+wrong	dc/diode_area_sidewall.sp	DC transfer characteristic: i(va)[0] = 2.66634055, not 2.356824271793954
 pass	dc/diode_forward.sp	
 pass	dc/diode_reverse.sp	
 pass	dc/diode_reverse_continuation.sp	
@@ -272,8 +272,8 @@ pass	four/phase_0.sp
 pass	four/phase_180.sp	
 pass	four/phase_30.sp	
 pass	four/phase_90.sp	
-refused	four/polynomial_2.sp	the engine has no 'B' element
-refused	four/polynomial_3.sp	the engine has no 'B' element
+pass	four/polynomial_2.sp	
+pass	four/polynomial_3.sp	
 pass	four/sine.sp	
 refused	hb/current_driven_rc.sp	'.hb' is no card this reader knows
 refused	hb/dc_offset.sp	'.hb' is no card this reader knows
