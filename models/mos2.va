@@ -22,6 +22,8 @@
 //
 // Parameter names/defaults/units are ngspice's (mos2set.c, mos2temp.c).
 
+// 25 December 2026: Vdsat under VMAX without a body effect is what the quartic's root goes to, where mos2load.c's hangs on the sign of a
+// rounding (docs/DECISIONS.md M13); its angle is taken without atan and cos; it is named, as ngspice's @m[vdsat].
 // 24 December 2026, against mos2load.c: Vdsat under VMAX is the least positive
 // root of Baum's quartic by its closed form; four Newton steps from the
 // Grove-Frohman value stood here, and where they missed the root the current
@@ -147,7 +149,7 @@ module mos2(d, g, s, b);
     real vbin, xws, xwd, argss, argsd, gamasd, vth, xn, von, vgseff;
     real udenom, ufact, ueff, gammad, argv, sargv, arg, vdsat_gf;
     (* desc = "Saturation voltage", units = "V" *) real vdsat;
-    real xv, v1, v2, a1, b1, c1, d1, xr, fx, fx0, fpx, xdv, xlv, xls;
+    real xv, vov, v1, v2, a1, b1, c1, d1, xr, fx, fx0, fpx, xdv, xlv, xls;
     real q1, q2, q3, q4, qb, qc, qr, qs, qp, qd, rq, cq, tq, y3, a3, b3, a4, b4, delta4, root4, xt;
     real dl, clfact, xwb, xld, xleff, beta, vdson, bargd, body, id, gm;
     real ibs, ibd, qbs, qbd;
@@ -442,6 +444,13 @@ module mos2(d, g, s, b);
                 // Under the threshold without surface states the least root lies under 0, and ngspice's current then jumps at
                 // vds = 0, up to 0.3 mA in a channel its own load calls off at rest (mos2load.c:911 beside :928): not here.
                 vdsat = max(xr*xr - phi_vbs, 0.0);
+            end
+            // Without a body effect the quartic is a quadratic in x^2, and a3 above the root of a rounding: ngspice has its root at one
+            // gate voltage, no limit at the next and NaN at a third. This is the root at GAMMA 0, and what the other goes to: 2 uV from it
+            // at 1e-6, where doubles still give the other to 0.05 uV; at 1e-7 it is NaN at one place in twenty.
+            if (abs(gammad) < 1.0e-6) begin
+                vov   = max(v1 - v2, 0.0);
+                vdsat = 2.0*vov*xv/(vov + xv + sqrt(vov*vov + xv*xv));
             end
         end
 

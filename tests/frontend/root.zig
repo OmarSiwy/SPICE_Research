@@ -455,6 +455,8 @@ const Quartic = struct {
 
     fn saturation(self: Quartic) f64 {
         const a, const b, const c, const d = self.coefficients;
+        // Without a body effect it is a quadratic in the square, whose least root needs no cubic.
+        if (a == 0) return -b / 2 - @sqrt(b * b / 4 - d) - self.phi;
         const angle = if (self.qs != 0) std.math.atan(-2 * @sqrt(-self.qp) / self.qs) else std.math.pi / 2.0;
         const y = b / 3 + 2 * std.math.cbrt(@sqrt(self.qs * self.qs / 4 - self.qp)) * @cos(angle / 3);
         const a3 = @sqrt(@max(a * a / 4 - b + y, 0));
@@ -478,6 +480,8 @@ test "level 2's saturation voltage under VMAX is its closed form's from one end 
     // and 1, which no card reaches over its threshold: there `qp` is under 0 at every gamma from 0.01 to 5, 0.1 to 30 V over the bulk and
     // limit from 0.1 mV to 10 kV (a scan of 700,000 points), and under it the voltage is cut at 0.
     // Near 1 two roots of the quartic all but meet, and each form is up to 1.4e-7 V from the true one, taken to sixty digits; elsewhere 1.5e-13.
+    // The last two cards have no body effect: there `a3` is the root of a rounding, and ngspice takes the quartic's root at one gate, no limit
+    // at the next and NaN at a third (docs/DECISIONS.md M13). The quartic is a quadratic then.
     if (!@hasField(@import("device").Kind, "mos2")) return error.SkipZigTest;
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
@@ -494,7 +498,7 @@ test "level 2's saturation voltage under VMAX is its closed form's from one end 
     var apart: f64 = 0;
     var rootless: u32 = 0;
     errdefer std.debug.print("the cosine from {e} to 1 - {e}, the voltage at most {e} of its bound off, {d} points without a root\n", .{ least, 1 - most, apart, rootless });
-    for ([_]Quartic.Card{ .{ .gamma = 0.64, .bulk = 0, .vmax = 5e4 }, .{ .gamma = 1.5, .bulk = -2, .vmax = 2e4 }, turning, .{ .gamma = 0.01, .bulk = -4.3, .vmax = 6, .bound = 3e-7 } }) |card| {
+    for ([_]Quartic.Card{ .{ .gamma = 0.64, .bulk = 0, .vmax = 5e4 }, .{ .gamma = 1.5, .bulk = -2, .vmax = 2e4 }, turning, .{ .gamma = 0.01, .bulk = -4.3, .vmax = 6, .bound = 3e-7 }, .{ .gamma = 0, .bulk = 0, .vmax = 1.8e6, .bound = 1e-10 }, .{ .gamma = 0, .bulk = 0, .vmax = 5e4 } }) |card| {
         const threshold = card.gamma * (@sqrt(0.7 - card.bulk) - @sqrt(@as(f64, 0.7)));
         for (0..9) |decade| {
             const over = std.math.pow(f64, 10, @as(f64, @floatFromInt(decade)) - 6);
@@ -508,10 +512,12 @@ test "level 2's saturation voltage under VMAX is its closed form's from one end 
             for (0..told.npoints) |point| {
                 const gate = told.data[point * width + 1];
                 const here: Quartic = .at(card, gate);
-                try testing.expect(here.qp < 0);
-                least = @min(least, here.cosine());
-                most = @max(most, here.cosine());
-                rootless += @intFromBool(here.saturation() == here.unlimited);
+                try testing.expect(card.gamma == 0 or here.qp < 0);
+                if (card.gamma > 0) {
+                    least = @min(least, here.cosine());
+                    most = @max(most, here.cosine());
+                    rootless += @intFromBool(here.saturation() == here.unlimited);
+                }
                 apart = @max(apart, @abs(here.saturation() - told.data[point * width + 2]) / card.bound);
             }
         }
@@ -520,13 +526,47 @@ test "level 2's saturation voltage under VMAX is its closed form's from one end 
     try testing.expect(apart < 1);
 }
 
+test "level 2's saturation voltage without a body effect is what it goes to as GAMMA falls" {
+    // Oracle: ngspice 47 at GAMMA of 1e-3, 1e-4 and 1e-5, where its closed form has every digit but eight of sixteen; and that the distance from
+    // them to GAMMA 0 falls as GAMMA does, a tenth for a tenth, which a merely smooth choice would not do.
+    if (!@hasField(@import("device").Kind, "mos2")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const theirs = [3][3]f64{
+        .{ 3.61379273420879e-01, 6.66592789235070e-01, 7.75713064767295e-01 },
+        .{ 3.61495139820618e-01, 6.66659278789896e-01, 7.75736752822074e-01 },
+        .{ 3.61506729682048e-01, 6.66665928306092e-01, 7.75739121712500e-01 },
+    };
+    for ([_][]const u8{ "0.5", "2", "6" }, 0..) |gate, at| {
+        const deck = try std.mem.concat(arena.allocator(), u8, &.{
+            "falling\n.param l=1u\n",
+            ".model a nmos level=2 vto=0 nfs=1e10 phi=0.7 u0=600 tox=1e-7 vmax=5e4 gamma=1e-3\n.model b nmos level=2 vto=0 nfs=1e10 phi=0.7 u0=600 tox=1e-7 vmax=5e4 gamma=1e-4\n",
+            ".model c nmos level=2 vto=0 nfs=1e10 phi=0.7 u0=600 tox=1e-7 vmax=5e4 gamma=1e-5\n.model n nmos level=2 vto=0 nfs=1e10 phi=0.7 u0=600 tox=1e-7 vmax=5e4\n",
+            "vd d 0 12\nvg g 0 ",
+            gate,
+            "\nm1 d g 0 0 a w=1e-5 l=l\nm2 d g 0 0 b w=1e-5 l=l\nm3 d g 0 0 c w=1e-5 l=l\nm4 d g 0 0 n w=1e-5 l=l\n.save @m1[vdsat] @m2[vdsat] @m3[vdsat] @m4[vdsat]\n.op\n",
+        });
+        const told = (try answer(arena.allocator(), deck)).results[0];
+        const without = try last(told, "@m4[vdsat]");
+        var before: f64 = 0;
+        for (theirs, [_][]const u8{ "@m1[vdsat]", "@m2[vdsat]", "@m3[vdsat]" }, 0..) |row, name, step| {
+            errdefer std.debug.print("gate {s} V, {s}: {e}, ngspice {e}, without {e}\n", .{ gate, name, last(told, name) catch 0, row[at], without });
+            try testing.expectApproxEqAbs(row[at], try last(told, name), 2e-8);
+            const distance = @abs(row[at] - without);
+            if (step > 0) try testing.expectApproxEqRel(0.1, distance / before, 0.02);
+            before = distance;
+        }
+        try testing.expect(before < 3e-6 and before > 0);
+    }
+}
+
 // Oracle: `mos2load.c` of ngspice 47: the saturation voltage under VMAX is under 0 where the gate is under the threshold and no NFS is given, and nowhere else.
 test "a level 2 card whose transistors ngspice lets conduct under their threshold is named, once" {
     if (!@hasField(@import("device").Kind, "mos2")) return error.SkipZigTest;
     const deck =
         \\level 2
-        \\.model bare nmos level=2 vto=1 vmax=1e5
-        \\.model states nmos level=2 vto=1 vmax=1e5 nfs=1e11
+        \\.model bare nmos level=2 vto=1 vmax=1e5 gamma=0.5
+        \\.model states nmos level=2 vto=1 vmax=1e5 nfs=1e11 gamma=0.5
         \\.model slow nmos level=2 vto=1
         \\v1 a 0 0.6
         \\m1 a a 0 0 bare
@@ -546,6 +586,33 @@ test "a level 2 card whose transistors ngspice lets conduct under their threshol
 
 // Oracle: the source of ngspice 47 beside its head (`dioload.c`, `diotemp.c`, `diosetup.c`), where the two draw another current: once a model, and nothing of a
 // diode where they agree. And the manual, 7.2.2: `AREAeff = AREA m`, so two side by side carry twice one's current, at level 3 with sides too, where 47 has four times; gmin's 0.6 pA once (`dioload.c:578`).
+// Oracle: `Quartic` above: with VMAX and no body effect ngspice's saturation voltage hangs on a rounding, with GAMMA or NSUB it does not.
+test "a level 2 card with VMAX and no body effect is named" {
+    if (!@hasField(@import("device").Kind, "mos2")) return error.SkipZigTest;
+    const deck =
+        \\level 2
+        \\.model left nmos level=2 vmax=1e5 nfs=1e11
+        \\.model zero nmos level=2 vmax=1e5 nfs=1e11 gamma=0 nsub=1e15
+        \\.model doped nmos level=2 vmax=1e5 nfs=1e11 nsub=1e15
+        \\.model given nmos level=2 vmax=1e5 nfs=1e11 gamma=0.4
+        \\v1 a 0 2
+        \\m1 a a 0 0 left
+        \\m2 a a 0 0 zero
+        \\m3 a a 0 0 doped
+        \\m4 a a 0 0 given
+        \\.op
+        \\
+    ;
+    var read: Read = undefined;
+    try read.init(testing.allocator, deck, 1);
+    defer read.deinit(testing.allocator);
+    try testing.expectEqual(@as(usize, 2), read.notes.rows.items.len);
+    for (read.notes.rows.items, [_]u32{ 2, 3 }) |note, line| {
+        try testing.expectEqual(line, note.line);
+        try testing.expect(std.mem.find(u8, note.text, "no body effect") != null);
+    }
+}
+
 test "a diode that release 47 of ngspice treats otherwise than its own later source is named" {
     const deck =
         \\diodes

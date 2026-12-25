@@ -66,7 +66,9 @@ pub const Model = struct {
     pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64, warmer: f64) ?[]const u8 {
         const name = @tagName(model.kind.?);
         if (std.mem.eql(u8, name, "mos2")) {
-            if ((model.worth("vmax") orelse 0) == 0 or (model.worth("nfs") orelse 0) != 0) return null;
+            if ((model.worth("vmax") orelse 0) == 0) return null;
+            if ((model.worth("gamma") orelse model.worth("nsub") orelse 0) == 0) return "ngspice 47 gives this transistor NaN or, by a rounding, one of two laws at each gate voltage, for it has vmax and no body effect (gamma, nsub); here its velocity limit always holds";
+            if ((model.worth("nfs") orelse 0) != 0) return null;
             return "ngspice 47 lets this transistor conduct under its threshold, for it has vmax and no nfs, and its current then jumps at 0 V between drain and source; not here";
         }
         if (std.mem.eql(u8, name, "bsim4va")) {
