@@ -3,13 +3,13 @@
 
     trial.py <worktree> <old build, or - to build alone> <folder of builds> [number]...     in a scratch worktree of its own, whose sources it changes and puts back
     trial.py <worktree> check [number]...                                   whether each still compiles without its optimization
+    trial.py <worktree> take <number>                                 leaves it taken out, to see a test of its own go red; `git checkout -- <file>` puts it back
 
 The seventeen were drawn, not chosen: the register shuffled with seed 47, per subsystem the first of each kind (held by a check, by none) that a small edit can
 take out; the card's is the trap that its owner named. Passed over, as no small edit removes them: replay's estimates without branches, copies in short groups,
 the DC graph from two probes, rung terms by lists, crossings on dense output, half the harmonics, sensitivity points as lanes, measuring passes for a card, one
 file replacement, the fold by leaves; the step bound on each device's charges, which is a rule of accuracy; planes sized once; and the four-byte term and the narrow
 rows of the pull's tables, whose own assertions refuse to compile any other size.
-    trial.py <worktree> take <number>                                 leaves it taken out, to see a test of its own go red; `git checkout -- <file>` puts it back
 
 A removal keeps the answers right; what it costs is the ledger's to say. `trial.tsv` holds what it said.
 """
