@@ -279,6 +279,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: `format=touchstone` and `citi` were offered and no deck got either | the writer wants `S(1,1)`, the table has ngspice's `s_1_1`; and the file would have said 50 ohms for every port. Both are handed over now, the whole matrix whatever `.save` names; the numbers of ngspice 47's `wrs2p` to its seven digits | `Network` in `src/frontend/ports.zig`, `tests/frontend/radio.zig` |
 | fault: a Monte Carlo typed without `threads=` ran one run after another on the threads picked for one | all cores by itself now, and it says how many at a time; every test and clock had named the threads | NL27, `research/frontend/command.py` |
 | measured: what the command does before the first run | the advice 2 to 3 ms, 150 with a thousand different cards; the first circuit is built twice, 350 ms with a thousand cards, not mended | `tools/spice.zig` |
 | fault: the forecast of a deck left out the building of each run's circuit | told "7.6 to 15 s" for 35; the command times the one it has just built and counts it a run | `tools/spice.zig` |

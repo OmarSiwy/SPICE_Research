@@ -12,6 +12,8 @@
 //!
 //! Contents:
 //! - `pub const Port = struct`: a port of the circuit.
+//! - `pub const Network = struct`: an `.sp`'s table as a file of S-parameters takes it.
+//!     - `pub fn plot(network: *const Network, arena: Allocator, title: []const u8) Allocator.Error!output.Plot`
 //! - `pub fn before(_: void, a: Port, b: Port) bool`
 //! - `pub fn withParameters(arena: Allocator, ports: []const Port, drives: []const core.Result, named: core.Result) Allocator.Error!core.Result`
 
@@ -19,12 +21,37 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const output = @import("output");
 const Result = core.Result;
 
 /// A port: its number on the card, the row of its source, its two nodes and its impedance in ohms.
 pub const Port = struct { number: u32, source: u32, plus: core.circuit.NodeId, minus: core.circuit.NodeId, ohms: f64 };
 
-const Complex = std.math.Complex(f64);
+/// What a file of S-parameters alone takes (Touchstone, CITI): the whole table of an `.sp`, whatever the deck saves of it, and
+/// its ports' impedances in ohms.
+pub const Network = struct {
+    table: Result,
+    ohms: []const f64,
+
+    /// The frequency and every `S(into,from)`, row by row, as `output` wants them, in `arena`.
+    pub fn plot(network: *const Network, arena: Allocator, title: []const u8) Allocator.Error!output.Plot {
+        const count = network.ohms.len;
+        const stride = network.table.varnames.len;
+        const first = stride - 3 * count * count;
+        assert(count > 0 and first > 0);
+        const varnames = try arena.alloc([]const u8, 1 + count * count);
+        varnames[0] = "frequency";
+        for (varnames[1..], 0..) |*name, at| name.* = try arena.print("S({d},{d})", .{ at / count + 1, at % count + 1 });
+        const data = try arena.alloc(f64, 2 * varnames.len * network.table.npoints);
+        for (0..network.table.npoints) |point| {
+            const from = network.table.data[2 * stride * point ..][0 .. 2 * stride];
+            const into = data[2 * varnames.len * point ..][0 .. 2 * varnames.len];
+            into[0..2].* = from[0..2].*;
+            @memcpy(into[2..], from[2 * first ..][0 .. 2 * count * count]);
+        }
+        return .{ .title = title, .z0 = network.ohms, .result = .{ .plotname = network.table.plotname, .varnames = varnames, .is_complex = true, .npoints = network.table.npoints, .data = data } };
+    }
+};
 
 /// By number.
 pub fn before(_: void, a: Port, b: Port) bool {
@@ -83,6 +110,8 @@ pub fn withParameters(arena: Allocator, ports: []const Port, drives: []const Res
 }
 
 // ---- private ----
+
+const Complex = std.math.Complex(f64);
 
 /// The voltage across `port` at `point` of `drive`, a small-signal run: the frequency, then every unknown.
 fn across(drive: Result, point: usize, port: Port) Complex {
