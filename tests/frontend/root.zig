@@ -423,6 +423,103 @@ test "a model that solves for a value of its own does so to the deck's tolerance
     }
 }
 
+/// The resolvent cubic of level 2's saturation voltage and its closed form as `mos2load.c` has them, its angle by `atan` and `cos`: of a
+/// card at its reference temperature with VTO of 0 and PHI of 0.7.
+const Quartic = struct {
+    coefficients: [4]f64,
+    /// Over the bulk, in volts.
+    phi: f64,
+    /// Grove's and Frohman's voltage, which stays where none of the four factors holds a root.
+    unlimited: f64,
+    qs: f64,
+    qp: f64,
+
+    /// `bound`: how far the two forms may be from each other, in volts.
+    const Card = struct { gamma: f64, bulk: f64, vmax: f64, bound: f64 = 1e-12 };
+
+    fn at(card: Card, gate: f64) Quartic {
+        const phi = 0.7 - card.bulk;
+        const limit = card.vmax * 1e-6 / 0.06;
+        const v1 = gate + card.gamma * @sqrt(@as(f64, 0.7)) + phi;
+        const a, const b, const c = .{ card.gamma / 0.75, -2 * (v1 + limit), -2 * card.gamma * limit };
+        const d = 2 * v1 * (phi + limit) - phi * phi - 4.0 / 3.0 * card.gamma * phi * @sqrt(phi);
+        const r = -b * b / 3 + a * c - 4 * d;
+        const s = -2 * b * b * b / 27 + b * (a * c - 4 * d) / 3 - d * (a * a - 4 * b) - c * c;
+        return .{ .coefficients = .{ a, b, c, d }, .phi = phi, .unlimited = v1 - phi + card.gamma * card.gamma * (1 - @sqrt(1 + 4 * v1 / (card.gamma * card.gamma))) / 2, .qs = s, .qp = s * s / 4 + r * r * r / 27 };
+    }
+
+    /// The cosine of the angle.
+    fn cosine(self: Quartic) f64 {
+        return 0.5 * @abs(self.qs) / @sqrt(self.qs * self.qs / 4 - self.qp);
+    }
+
+    fn saturation(self: Quartic) f64 {
+        const a, const b, const c, const d = self.coefficients;
+        const angle = if (self.qs != 0) std.math.atan(-2 * @sqrt(-self.qp) / self.qs) else std.math.pi / 2.0;
+        const y = b / 3 + 2 * std.math.cbrt(@sqrt(self.qs * self.qs / 4 - self.qp)) * @cos(angle / 3);
+        const a3 = @sqrt(@max(a * a / 4 - b + y, 0));
+        const b3 = @sqrt(@max(y * y / 4 - d, 0));
+        var least: f64 = std.math.inf(f64);
+        for ([_]f64{ 1, -1, 1, -1 }, [_]f64{ 1, 1, -1, -1 }) |one, other| {
+            const half = (a / 2 + one * a3) / 2;
+            const under = half * half - y / 2 - other * b3;
+            if (under < 0) continue;
+            for ([_]f64{ -half + @sqrt(under), -half - @sqrt(under) }) |x| {
+                if (x > 0 and @abs((((x + a) * x + b) * x + c) * x + d) <= 1e-6) least = @min(least, x);
+            }
+        }
+        return if (std.math.isInf(least)) self.unlimited else least * least - self.phi;
+    }
+};
+
+test "level 2's saturation voltage under VMAX is its closed form's from one end of the angle to the other" {
+    // Oracle: `Quartic`, ngspice's formula with the `atan` and the cosine that the model takes by three Newton steps on 4 t^3 - 3 t = c.
+    // From 1 uV over the threshold to 100 V, two ordinary cards and the two ends of c: 0, where `qs` changes its sign, in steps of 1 nV,
+    // and 1, which no card reaches over its threshold: there `qp` is under 0 at every gamma from 0.01 to 5, 0.1 to 30 V over the bulk and
+    // limit from 0.1 mV to 10 kV (a scan of 700,000 points), and under it the voltage is cut at 0.
+    // Near 1 two roots of the quartic all but meet, and each form is up to 1.4e-7 V from the true one, taken to sixty digits; elsewhere 1.5e-13.
+    if (!@hasField(@import("device").Kind, "mos2")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const turning: Quartic.Card = .{ .gamma = 5, .bulk = 0, .vmax = 600 };
+    var low: f64 = 9;
+    var high: f64 = 12;
+    try testing.expect(Quartic.at(turning, low).qs * Quartic.at(turning, high).qs < 0);
+    for (0..60) |_| {
+        const middle = 0.5 * (low + high);
+        if (Quartic.at(turning, low).qs * Quartic.at(turning, middle).qs > 0) low = middle else high = middle;
+    }
+    var least: f64 = 1;
+    var most: f64 = 0;
+    var apart: f64 = 0;
+    var rootless: u32 = 0;
+    errdefer std.debug.print("the cosine from {e} to 1 - {e}, the voltage at most {e} of its bound off, {d} points without a root\n", .{ least, 1 - most, apart, rootless });
+    for ([_]Quartic.Card{ .{ .gamma = 0.64, .bulk = 0, .vmax = 5e4 }, .{ .gamma = 1.5, .bulk = -2, .vmax = 2e4 }, turning, .{ .gamma = 0.01, .bulk = -4.3, .vmax = 6, .bound = 3e-7 } }) |card| {
+        const threshold = card.gamma * (@sqrt(0.7 - card.bulk) - @sqrt(@as(f64, 0.7)));
+        for (0..9) |decade| {
+            const over = std.math.pow(f64, 10, @as(f64, @floatFromInt(decade)) - 6);
+            const fine = decade == 8;
+            if (fine and card.gamma != turning.gamma) continue;
+            const first, const step = if (fine) .{ low - 2e-8, 1e-9 } else .{ threshold + over, over / 4 };
+            const deck = try std.fmt.allocPrint(arena.allocator(), "corner\n.model m nmos level=2 vto=0 gamma={d} phi=0.7 tox=1e-7 u0=600 vmax={d}\nvd d 0 12\nvg g 0 1\nvb b 0 {d}\nm1 d g 0 b m w=1e-5 l=1e-6\n.save v(g) @m1[vdsat]\n.dc vg {d:.17} {d:.17} {d:.17}\n", .{ card.gamma, card.vmax, card.bulk, first, first + 40 * step, step });
+            const told = (try answer(arena.allocator(), deck)).results[0];
+            const width = told.varnames.len;
+            try testing.expect(told.npoints >= 40 and width == 3);
+            for (0..told.npoints) |point| {
+                const gate = told.data[point * width + 1];
+                const here: Quartic = .at(card, gate);
+                try testing.expect(here.qp < 0);
+                least = @min(least, here.cosine());
+                most = @max(most, here.cosine());
+                rootless += @intFromBool(here.saturation() == here.unlimited);
+                apart = @max(apart, @abs(here.saturation() - told.data[point * width + 2]) / card.bound);
+            }
+        }
+    }
+    try testing.expect(least < 1e-8 and most > 1 - 1e-9);
+    try testing.expect(apart < 1);
+}
+
 // Oracle: `mos2load.c` of ngspice 47: the saturation voltage under VMAX is under 0 where the gate is under the threshold and no NFS is given, and nowhere else.
 test "a level 2 card whose transistors ngspice lets conduct under their threshold is named, once" {
     if (!@hasField(@import("device").Kind, "mos2")) return error.SkipZigTest;
