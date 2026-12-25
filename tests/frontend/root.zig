@@ -966,6 +966,24 @@ test "a resistor told to be quiet makes no noise and carries the same current" {
     try testing.expectApproxEqRel(@sqrt(0.75), seen[2] / seen[0], 1e-9);
 }
 
+test "zeros where there are none are an answer, and written as one beside the others" {
+    // Oracle: by hand: an RC has a pole at -1e6 and no zero, two resistors have neither.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var folder = testing.tmpDir(.{});
+    defer folder.cleanup();
+    const path = try arena.allocator().print(".zig-cache/tmp/{s}/none.raw", .{folder.sub_path});
+    const told = try answer(arena.allocator(), "none\nv1 a 0 ac 1\nr1 a b 1k\nc1 b 0 1n\n.pz a 0 b 0 vol zer\n.pz a 0 b 0 vol pol\n.ac lin 1 1k 1k\n");
+    try testing.expectEqualStrings("Pole-Zero Analysis (no zeros)", told.results[0].plotname);
+    try testing.expectEqual(0, told.results[0].npoints);
+    try testing.expectApproxEqRel(@as(f64, -1e6), told.results[1].data[0], 1e-9);
+    try told.write(testing.allocator, testing.io, .{ .format = .binary, .path = path });
+    const written = try folder.dir.readFileAlloc(testing.io, "none.raw", arena.allocator(), .unlimited);
+    try testing.expect(std.mem.find(u8, written, "AC Analysis") != null);
+    const still = try answer(arena.allocator(), "still\nv1 a 0 1\nr1 a b 1k\nr2 b 0 1k\n.pz v(b) v1\n");
+    try testing.expectEqualStrings("Pole-Zero Analysis (no poles, no zeros)", still.results[0].plotname);
+}
+
 test "a resistor of its own temperature has the noise of that, and the same sensitivity" {
     // Oracle: by hand, `4 k T / R` each into all of them side by side; ngspice 47 has the same parts within its older k.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
