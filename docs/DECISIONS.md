@@ -1430,7 +1430,9 @@ passes; it now may hold others to the end, by the list that already holds the no
 (7) A held node on a source or a coil is refused by name. ngspice takes it without a word, the node keeps the source's volts and the source carries the difference: 5e9 A for half a volt.
 
 *Result, 25 December 2026: held.* `Point.held` of an operating point names the nodes; `Batch.anchors` is the one list for them and for C14's. (3) The RC and the two cells, one written to either state (`tests/fixtures/ngspice_transient.py`, decks 8 and 9), take ngspice 47's 66 and 108 points at the same times, reject none as it does, iterate as often within 1%,
-and are within 1.0e-13 and 5.9e-12 V of it. (5) 50 lines. (7) The run refuses the row and names the node (`Refusal.held`, `homotopy.canHold`). *Not taken:* ngspice's `.ic` in the first iterate (`cktic.c`): the conductance puts the node there in the first step.
+and are within 1.0e-13 and 5.9e-12 V of it. (5) 50 lines, and 66 more for what follows.
+*Clause (7) as it was given afterwards:* half the decks people write say `.ic v(vdd)=1.8` beside a source of 1.8 V. So a node that a source holds, through sources and coils alone, is left out where it is asked for the volts it has, within 1 uV, and no bit of the point changes; where others are asked the row is refused with both (`Refusal.held`,
+`src/operating_point/held.zig`, on P4's table of supply nets). A coil that leads to no source is no obstacle: its two ends are one node, refused if they are asked for different volts. The node of a controlled source is refused without its volts, which nobody knows before the solve. *Not taken:* ngspice's `.ic` in the first iterate (`cktic.c`): the conductance puts the node there in the first step.
 Only a transient's own operating point is asked so: in ngspice an `.ic` says nothing to `.op`, `.dc` and `.ac`.
 
 ## The transient loop and B5 (plan phase 2)
