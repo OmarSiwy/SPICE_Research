@@ -7,7 +7,7 @@
 //   the Berkeley SPICE3 HFET2 model (T. Ytterdal).
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
-// Changed here, 24 December 2026: M is 1 where a PHFET does not give it (hfet2setup.c), not the NHFET's 3.
+// Changed here, 24 December 2026: no leak of 1e-12 S from drain to source, for hfet2load.c has none.
 //
 // Structure: §1.4 (structural: HEMT-class charge-control
 // channel, DIBL, velocity saturation, two Schottky diodes, W-D gate charge)
@@ -78,7 +78,7 @@ module hfet2(d, g, s);
     parameter real vsigma  = 0.1    from (0:inf); // DIBL transition width [V]
     parameter real vsigmat = 0.3;                 // DIBL transition centre [V]
     parameter real gamma   = 3.0    from (0:inf); // charge-saturation exponent
-    parameter real m       = ((type_nfet > 0) ? 3.0 : 1.0) from (0:inf); // drain knee shape
+    parameter real m       = 3.0    from (0:inf); // drain knee shape
     parameter real mc      = 3.0    from (0:inf); // capacitance knee shape
     parameter real delta   = 3.0;                 // subthreshold smoothing width
     parameter real n       = 5.0    from (0:inf); // gate diode ideality
@@ -113,7 +113,6 @@ module hfet2(d, g, s);
     parameter real kmu     = 0.0;                 // dmu/dT    [m^2/VsK]
     parameter real knmax   = 0.0;                 // dNmax/dT  [1/m^2K]
 
-    parameter real gmin = 1e-12 from [0:inf);     // dp--sp convergence shunt
 
     // ngspice instance parameter M (hfet2defs.h HFET2m, default 1): multiplies
     // every RHS entry and Y stamp in HFET2load.  hfet2 has no AREA.
@@ -301,7 +300,7 @@ module hfet2(d, g, s);
         // ---- stamps, all scaled by mult (HFET2load applies `m *` to every RHS
         // entry and Y stamp).  Gate diodes + gate charges on g--sp / g--dp
         // (charges on the *unsigned* terminal voltages, per the charge-stamp
-        // section), the channel plus the gmin shunt on dp--sp.
+        // section), and the channel.
         //
         // cgse/cgde sit OUTSIDE ddt: hfet2load.c integrates the capacitance
         // incrementally, qgs = qgs_prev + capgs*(vgs-vgs1), and stores capgs/capgd
@@ -317,7 +316,7 @@ module hfet2(d, g, s);
         end
         I(g, sp)  <+ mult * (type_nfet * igs) + mult * cgse * ddt(V(g, sp));
         I(g, dp)  <+ mult * (type_nfet * igd) + mult * cgde * ddt(V(g, dp));
-        I(dp, sp) <+ mult * (ids + gmin * V(dp, sp));
+        I(dp, sp) <+ mult * ids;
 
         // ---- series RD/RS.  rd = 0 is ngspice's node collapse (HFETAsetup
         // uses a 1e12 S conductance); the VA equivalent is a switch branch,

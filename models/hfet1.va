@@ -7,7 +7,7 @@
 //   leak(), diode()), the Berkeley SPICE3 HFET model (T. Ytterdal).
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
-// Changed here, 24 December 2026: a PHFET has VTO, MU, VS, ETA and M of its own where not given (hfetsetup.c:36 to 87);
+// Changed here, 24 December 2026: a PHFET has VTO, MU, VS and ETA of its own where not given (hfetsetup.c:36 to 87);
 // it had the NHFET's.
 //
 // Structure: §1 (topology + normal/inverse swap), §1.4
@@ -67,7 +67,7 @@ module hfet1(d, g, s);
     parameter real eta     = ((type > 0) ? 1.28 : 1.4) from (0:inf); // subthreshold ideality
     parameter real delta   = 3.0;                 // subthreshold smoothing (unitless)
     parameter real gamma   = 3.0    from (0:inf); // power-law clamp exponent
-    parameter real m       = ((type > 0) ? 3.0 : 1.0) from (0:inf); // I-V knee shape
+    parameter real m       = 3.0    from (0:inf); // I-V knee shape
     parameter real mc      = 3.0    from (0:inf); // C-V knee shape
     parameter real sigma0  = 0.057;               // DIBL coefficient
     parameter real vsigmat = 0.3;                 // DIBL onset [V]

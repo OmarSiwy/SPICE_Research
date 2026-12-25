@@ -93,7 +93,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | measured: random cards against ngspice, a whole element at once | 4,000 cards over 60 parameters in 20 s found three faults that reading and two kits had not, and missed the one outside its ranges | [`diode_cards.py`](../../research/models/diode_cards.py) |
 | fault: `mos2.va` under VMAX, complete and silent | four Newton steps for a quartic that ngspice solves in closed form: 53 of `dac`'s 54 cards wrong, 112 of 231 of `mem_plus` | M13 |
 | fault: `mos1`, `mos3`, `mos6`, `mos9` and `jfet2`, more of the kind | 50 to 141 of 200 random cards off by over 2e-4, since then none of 4,000 each | M13, [`transistor_cards.py`](../../research/models/transistor_cards.py) |
-| fault: defaults that ngspice sets by polarity | `vdmos`, both HFETs, `bsim2` and `vbic13_4t`, nine numbers; no deck of ours meets one | M13, `research/models/defaults.py` |
+| fault: defaults that ngspice sets by polarity | `vdmos`, `hfet1`, `bsim2` and `vbic13_4t`; no deck of ours meets one | M13, `research/models/defaults.py` |
+| fault: a leak that does not follow `.options gmin` | `bsim1`, `bsim2`, `vbic13_4t`, `mos6`; `bsim2` and `hfet2` had one from drain to source as well | M13 |
 | fault of ngspice 47: HFET1 and MESA never reset their flag for a reversed channel | every transistor after a reversed one is computed as reversed; mended upstream in 2faaabe, 12 October 2026 | M13 |
 | fault of ngspice: VBIC does not read `.options tnom`, BSIM2 forgets AF | 6.3e-4 A for 6.3e-6 at 60 degrees; half the flicker noise | M13 |
 | fault: `mos2.va` under VMAX, complete and silent | four Newton steps for a quartic that ngspice solves in closed form: 52 of `dac`'s 54 cards wrong; the deck runs for the first time since, 1.9e-4 of the swing from ngspice's careful run | M13 |

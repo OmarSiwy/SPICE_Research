@@ -96,7 +96,10 @@ fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: [
         for (theirs, ours, 0..) |a, b, index| {
             // ngspice's slopes of levels 3 and 9, and of 2 under VMAX, are not their current's own (`mos3load.c` holds vdsat still, `mos2load.c`
             // moves it by another equation than it solves): their charges alone are compared.
-            const slopeless = std.mem.eql(u8, card.model, "mos3") or std.mem.eql(u8, card.model, "mos9") or std.mem.startsWith(u8, card.name, "mos2_vmax");
+            // Of BSIM2 it cuts a falling current's at 0 (`b2eval.c:386`), of HFET1 it approximates them.
+            const slopeless = for ([_][]const u8{ "mos3", "mos9", "bsim2", "hfet1" }) |model| {
+                if (std.mem.eql(u8, card.model, model)) break true;
+            } else std.mem.startsWith(u8, card.name, "mos2_vmax");
             if (parts == 2 and index % 2 == 0 and slopeless) continue;
             largest = @max(largest, @abs(a));
             worst = @max(worst, @abs(a - b));
@@ -156,6 +159,40 @@ test "a card that leaves things out draws what it draws in ngspice, at rest and 
     }
     if (compared == 0) return error.SkipZigTest;
     try testing.expectEqual(0, failures);
+}
+
+test "the leak beside a junction is the circuit's gmin in every model that has one" {
+    // Oracle: ngspice's load files, which all take `CKTgmin`; at a hundred thousand times the usual gmin the current of some
+    // terminal grows by gmin times the volts across its junctions, a tenth of a volt or more at every card here. HFET2 has none.
+    const gpa = testing.allocator;
+    var compared: u32 = 0;
+    for (fixture.cards) |card| {
+        const kind = std.meta.stringToEnum(device.Kind, card.model) orelse continue;
+        if (card.on_bench or std.mem.eql(u8, card.model, "hfet2")) continue;
+        compared += 1;
+        var drawn: [2][]const f64 = undefined;
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        for (&drawn, [_]f64{ 1e-12, 1e-7 }) |*currents, gmin| {
+            const parameters = try std.mem.concat(arena.allocator(), device.Parameter, &.{ card.parameters, &.{.{ .name = "$gmin", .value = gmin }} });
+            var leaky = card;
+            leaky.parameters = parameters;
+            var circuit = try build(gpa, leaky, kind);
+            defer circuit.deinit();
+            var pool: exec.Pool = try .init(gpa, testing.io, 1);
+            defer pool.deinit(gpa);
+            var ledger: probe.Ledger = try .init(gpa, 1, 1);
+            defer ledger.deinit(gpa);
+            const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &circuit, .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }}, .parameters = .{ .op = &.{.{}} }, .accuracy = solved, .machine = &machine });
+            try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+            currents.* = report.results[0].data;
+        }
+        var most: f64 = 0;
+        for (drawn[0], drawn[1]) |usual, more| most = @max(most, @abs(more - usual));
+        errdefer std.debug.print("{s}: {e} A more\n", .{ card.name, most });
+        try testing.expect(most > 1e-8);
+    }
+    if (compared == 0) return error.SkipZigTest;
 }
 
 test "a node held by the channel of a pass gate alone stands where ngspice has it, at rest and in small signal" {

@@ -6,7 +6,8 @@
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
 // Changed here, 24 December 2026: PB and PBSW are 0.1 V where not given, not 0.8: b2set.c:415 has 0 and b2temp.c:37
-// raises it. AF stays 1, which b2set.c forgets and b1set.c and the manual have.
+// raises it. AF stays 1, which b2set.c forgets and b1set.c and the manual have. The junctions' leak
+// is the circuit's GMIN (b2ld.c:382), not 1e-12, and none goes from drain to source.
 //
 // Laid out like models/mos1.va (same sections, same local names); the channel
 // core is b2eval.c's:
@@ -190,6 +191,7 @@ module bsim2(d, g, s, b);
 
     // --- junctions --------------------------------------------------------
     parameter real js   = 0.0;    // saturation current density [A/m^2]
+    parameter real gmin = $simparam("gmin") from [0:inf);   // leak beside each junction [S]
     parameter real pb   = 0.1 from (0:inf);   // bottom built-in potential [V]: 0 in b2set.c, raised to 0.1 in b2temp.c
     parameter real mj   = 0.0;    // bottom grading coefficient
     parameter real pbsw = 0.1 from (0:inf);   // sidewall built-in potential [V], as pb
@@ -420,8 +422,8 @@ module bsim2(d, g, s, b);
 
         // ============ bulk junctions ======================================
         // On the true junction voltages (mode-free).
-        ibs = jcur(vbs, isats, vt0, 1.0e-12);
-        ibd = jcur(vbd, isatd, vt0, 1.0e-12);
+        ibs = jcur(vbs, isats, vt0, gmin);
+        ibd = jcur(vbd, isatd, vt0, gmin);
 
         // ============ mode swap ===========================================
         vdsneg = min(vds, 0.0);                 // swap offset
@@ -546,7 +548,7 @@ module bsim2(d, g, s, b);
                ? 1.0 + ai * exp(-min(bi / dvds, 30.0)) : 1.0;
 
         id  = max(idscore * fclm, 0.0);
-        idst = (id + 1.0e-12 * vdsx) * m * type * mode;
+        idst = id * m * type * mode;
 
         // gm for the noise PSD only. ponytail: d(idscore)/d(vgeff) is vdsch in
         // triode and 2*idscore/vgeff in saturation; idscore/(vgeff -

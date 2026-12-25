@@ -5,6 +5,7 @@
 //   UC Berkeley BSIM group (B. J. Sheu, D. L. Scharfetter, P. K. Ko, M.-C. Jeng).
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
+// Changed here, 24 December 2026: the junctions' leak is the circuit's GMIN, as in b1ld.c:380, not 1e-12 whatever it says.
 //
 // Laid out like models/mos1.va (same sections, same local names); the channel
 // core is b1eval.c's. Channel between d' and s', bulk diodes b-d'/b-s',
@@ -68,6 +69,7 @@ module bsim1(d, g, s, b);
     parameter real nrd  = 1.0 from [0:inf);   // squares of drain diffusion
     parameter real nrs  = 1.0 from [0:inf);   // squares of source diffusion
     parameter real js   = 0.0;
+    parameter real gmin = $simparam("gmin") from [0:inf);   // leak beside each junction [S]
     parameter real pb   = 0.1;
     parameter real mj   = 0.0;
     parameter real pbsw = 0.1;
@@ -232,8 +234,8 @@ module bsim1(d, g, s, b);
         // Mode-free, on the true junction voltages: the swapped vbx below is
         // for the channel only; using it here would put the source diode on
         // d' when V(di,si) < 0.
-        ibs = jcur(vbs, isats, vt, 1e-12);
-        ibd = jcur(vbd, isatd, vt, 1e-12);
+        ibs = jcur(vbs, isats, vt, gmin);
+        ibd = jcur(vbd, isatd, vt, gmin);
 
         // ============ mode swap ===========================================
         // Vds is made positive, the gate and bulk references move to the true
