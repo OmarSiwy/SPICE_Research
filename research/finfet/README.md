@@ -71,6 +71,8 @@ So BSIM-CMG costs what BSIM4 costs: 150 to 200 ns for today's 3,300 (estimated f
 BSIM-BULK asks for `asinh` and `cosh` besides (a logarithm and a root, an exponential); BSIM-IMG for `sin`, `cos`, `tan`, `atan`, `sinh` and `cosh`, of which the first four have no lane form yet.
 A shape line here serves one combination of flags: ASAP7's eight cards share theirs (`igcmod 1 igbmod 0 gidlmod 1 geomod 1 rdsmod 0`), n and p apart.
 
+**The line for the kernel, written before its first run** (24 December 2026). ASAP7's n and p cards get a kernel each. It is taken if a chain of 500 ASAP7 inverters (`chain`, 1 ns, the run of part 3) takes 1.7 s or less on one core, where it takes 4.8 today, and if every current, charge and partial of the kernel is VerA's own evaluation's within 1e-9 of its row at the points of `tests/model_kernels.zig`, and `tests/finfet.zig` passes unchanged. *Expected:* some 2,000 operations, so 150 to 250 ns an evaluation for 3,300 to 3,900, and 1.0 to 1.2 s the run. No other model's generated text changes, device or kernel.
+
 ## 5. What the held factor and replay ask
 
 Both take a transistor of four terminals with at most five nodes inside and no current among its unknowns (`kept_shape.zig`); sky130 brings the closing of the inner nodes. BSIM-CMG has at most
