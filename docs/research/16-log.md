@@ -114,6 +114,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault of ours, mended: a `.nodeset` on a node at the end of a coil, an E or an F gave a wrong operating point without a word | 0.5 V stood across a coil at rest for `.nodeset v(b)=0.5`; `.op`, the first point of `.tran` and of `.dc`; since 24 December. The constant devices were linearised at the start's volts and not at zero. No deck judged so far has the case, which is why none showed it: found by trying a line's ends | C5's nodesets, `tests/frontend/coils.zig` |
 | fault of ngspice 47, and of a comparison here: it does not solve its own HEMT inverter | outputs at -0.28 V under a supply of 2 V, nothing switches; its head is right; the 0.38 and 0.24 s and the 1,371 evaluations given for it were of that | M17 |
 | fault of ours: a MESFET ring that was called unchanged stood still in both programs | its load, a B source, had been replaced by a resistor so that both could read the deck; with its own load it swings alike in both. A circuit changed to be timed is looked at again | M17, `research/partials/README.md` |
 | fault: four of VerA's tests judged the machine's clock | they failed at a load of 60; the process's own time now. Local commit cd369f4dd over the pinned 205cb855f, three modules' tests green, to go out with the next change there | VerA `src/analog/clog2.zig`, `src/elab/segment.zig`, `lib/frontend/constfold.zig` |
