@@ -1,5 +1,6 @@
 //! Suite: coupled coils, a netlist's K, from the deck to the answer: the modes of two against their closed form, what
-//! each way to write one means, and what is refused. And its U, a line of R and C, against ngspice's ladder.
+//! each way to write one means, and what is refused. A nodeset beside a coil or a controlled source. And its U, a line of
+//! R and C, against ngspice's ladder.
 //! Cites: ngspice 47 `inp2k.c`, `muttemp.c`, `indtrunc.c`, `urcsetup.c`; docs/DECISIONS.md NL24, NL26.
 //!
 //! Contents:
@@ -85,6 +86,39 @@ test "what each way to write a K means" {
     try testing.expectApproxEqRel(0.1, rest.data[try columnOf(rest, "i(l1)")], 1e-9);
     try testing.expectApproxEqRel(5e-3, rest.data[try columnOf(rest, "i(l2)")], 1e-9);
     for (rest.varnames) |name| for (name) |byte| try testing.expect(byte > ' ' and byte < 0x7f);
+}
+
+test "a nodeset beside a coil or a controlled source leaves nothing of itself in the answer" {
+    // Oracle: by hand. 1 V over 30 and 100 ohms, 1/130 A, with a wire between them, which a coil at rest is and a source of
+    // the volts before it; what the current sources give of that current; and a node an .ic holds starts at its volts. A
+    // nodeset says where a solve starts and nothing of where it ends.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const between = 1.0 / 1.3;
+    for ([_]struct { []const u8, [3]f64 }{
+        .{ "l1 a b 1n\n.nodeset v(b)=0.5\n.op", .{ between, between, 0 } },
+        .{ "l1 a b 1n\n.nodeset v(a)=0.2 v(b)=0.5\n.op", .{ between, between, 0 } },
+        .{ "l1 a b 1n\n.nodeset v(b)=0.5\n.tran 1p 10p", .{ between, between, 0 } },
+        .{ "l1 a b 1n\n.nodeset v(b)=0.5\n.dc v1 0 2 1", .{ between, between, 0 } },
+        .{ "l1 a b 1n\n.ic v(b)=0.5\n.tran 1p 1.5p", .{ 0.5, 0.5, 0 } },
+        .{ "l1 a b 1n\nl2 c 0 1n\nk1 l1 l2 0.5\n.nodeset v(b)=0.5 v(c)=0.3\n.op", .{ between, between, 0 } },
+        .{ "e1 b 0 a 0 1\n.nodeset v(b)=0.5\n.op", .{ 1, 1, 0 } },
+        .{ "v2 a b 0\nf1 0 c v2 2\n.nodeset v(b)=0.5 v(c)=0.7\n.op", .{ between, between, 20.0 / 130.0 } },
+        .{ "v2 a b 0\nh1 c 0 v2 10\n.nodeset v(b)=0.5 v(c)=0.7\n.op", .{ between, between, 10.0 / 130.0 } },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const text = try arena.allocator().print("rest\nv1 s 0 1\nr1 s a 30\nr2 b 0 100\nr3 c 0 10\n{s}\n", .{case[0]});
+        const result = (try answer(arena.allocator(), &notes, text)).results[0];
+        // Of a sweep every point, whose volts lead it; of a transient from held volts the first.
+        const swept = std.mem.startsWith(u8, result.varnames[0], "v(v");
+        const points = if (std.mem.find(u8, case[0], ".ic") != null) 1 else result.npoints;
+        for (0..points) |point| for ([_][]const u8{ "v(a)", "v(b)", "v(c)" }, case[1]) |name, due| {
+            const row = result.data[point * result.varnames.len ..];
+            try testing.expectApproxEqAbs(due * if (swept) row[0] else 1, row[try columnOf(result, name)], 1e-9);
+        };
+    }
 }
 
 test "two equal coils swing in their two modes" {

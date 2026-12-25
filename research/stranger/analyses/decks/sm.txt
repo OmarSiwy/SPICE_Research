@@ -1,0 +1,126 @@
+=== step-r-m
+a stepped resistor keeps its m and tc
+.temp 77
+v1 a 0 1
+r1 a b 1k
+r2 b 0 5k tc1=1m m=2
+.step r2 list 1k 2k
+.op
+.end
+=== typed-r-m
+the same typed
+.temp 77
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k tc1=1m m=2
+.op
+.end
+=== dc-r-tc
+only tc
+.temp 77
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k tc1=1m
+.dc r2 1k 2k 1k
+.end
+=== dc-r-m
+only m
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k m=2
+.dc r2 1k 2k 1k
+.end
+=== dc-r-scale
+only scale
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k scale=2
+.dc r2 1k 2k 1k
+.end
+=== dc-r-tempnest
+r inside temp
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k tc1=1m
+.dc r2 1k 2k 1k temp 27 77 50
+.end
+=== dc-c-m
+over a capacitor, value shows nowhere
+v1 a 0 1
+c1 a b 1n m=2
+r1 b 0 1k
+.dc c1 1n 2n 1n
+.end
+=== dc-i-m
+a current source with m
+i1 0 a 1m m=2
+r1 a 0 1k
+.dc i1 1m 2m 1m
+.end
+=== sens-m-tc
+sens with m and tc
+.temp 77
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k tc1=1m m=2
+.sens v(b)
+.end
+=== sens-tc
+sens with tc alone
+.temp 77
+v1 a 0 1
+r1 a b 1k
+r2 b 0 1k tc1=1m
+.sens v(b)
+.end
+=== sens-im
+sens to a source with m
+i1 0 a 1m m=2
+r1 a 0 1k
+.sens v(a)
+.end
+=== sens-sub
+sens inside a call with m
+.subckt s a b
+r1 a b 1k
+.ends
+v1 a 0 1
+x1 a b s m=2
+r2 b 0 1k
+.sens v(b)
+.end
+=== tf-m
+tf with m
+v1 a 0 1
+r1 a b 1k m=2
+r2 b 0 1k
+.tf v(b) v1
+.end
+=== noise-m-sub
+noise inside a call with m
+.subckt s a b
+r1 a b 1k
+.ends
+v1 a 0 ac 1
+x1 a b s m=2
+r2 b 0 1k
+.noise v(b) v1 lin 1 1k 1k
+.end
+=== tf-i-m
+tf from a source with m
+i1 0 a 1m m=2
+r1 a 0 1k
+.tf v(a) i1
+.end
+=== ac-i-m
+ac from a source with m
+i1 0 a ac 1m m=2
+r1 a 0 1k
+.ac lin 1 1k 1k
+.end
+=== noise-i-m
+noise with an input with m
+i1 0 a ac 1 m=2
+r1 a 0 1k
+.noise v(a) i1 lin 1 1k 1k
+.end

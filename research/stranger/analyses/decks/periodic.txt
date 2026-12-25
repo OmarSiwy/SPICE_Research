@@ -1,0 +1,243 @@
+=== hb-units
+hb tones form
+v1 a 0 sin(0 1 1meg)
+r1 a 0 1k
+.hb tones=1meg nharms=3
+.save v(a) i(v1)
+.end
+=== mix-iac
+a switch chopping a current input
+.model s sw(vt=0 vh=0 ron=1 roff=1g)
+v1 lo 0 sin(0 1 1meg)
+i2 0 a dc 0 ac 1m
+r2 a 0 1k
+s1 a out lo 0 s
+r1 out 0 1k
+.pac 1meg lin 1 10k 10k 3
+.save v(out)
+.end
+=== hb-hbac-other
+hbac of a transconductor pumped by a lo, against a tran by hand: gm(t)=2k(1+cos)
+.model n nmos level=1 vto=0 kp=1m
+v1 g1 0 dc 1 sin(1 0.5 1meg)
+v2 g g1 dc 0 ac 1
+vd d 0 5
+m1 d g 0 0 n w=1u l=1u
+.hb 1meg 4
+.hbac lin 1 1k 1k
+.save i(vd)
+.end
+=== hb-square
+square by harmonics
+v1 a 0 pulse(-1 1 0 1n 1n 0.499999u 1u)
+r1 a 0 1k
+.hb 1meg 7
+.save v(a)
+.end
+=== swpss
+a switch chopping dc
+.model s sw(vt=0 vh=0 ron=1 roff=1g)
+v1 lo 0 sin(0 1 1meg)
+v2 a 0 1
+s1 a out lo 0 s
+r1 out 0 1k
+.pss 1meg 256
+.save v(out)
+.end
+=== pac-lti
+pac of a linear circuit is ac
+v1 in 0 dc 0 ac 1 sin(0 1 100k)
+r1 in out 1k
+c1 out 0 1n
+.pac 100k dec 2 1k 1meg 2
+.ac dec 2 1k 1meg
+.save v(out)
+.end
+=== pss-nosource
+pss with nothing that moves
+v1 in 0 1
+r1 in out 1k
+c1 out 0 1u
+.pss 1k 16
+.end
+=== pss-pwl
+pss with a pwl
+v1 in 0 pwl(0 0 1m 1)
+r1 in out 1k
+c1 out 0 1u
+.pss 1k 16
+.end
+=== isrc-td
+a current source with a delay
+i1 0 a sin(0 1m 1k 0.25m)
+r1 a 0 1k
+.pss 1k 8
+.end
+=== hb-phase
+a sine with a phase and a delay
+v1 in 0 sin(0 1 1k 0 0 90)
+v2 b 0 sin(0 1 1k 0.25m)
+r1 in 0 1k
+r2 b 0 1k
+.hb 1k 2
+.save v(in) v(b)
+.end
+=== expsrc
+an exponential is no periodic source
+v1 a 0 exp(0 1 0.1m 0.1m 0.5m 0.1m)
+r1 a 0 1k
+.pss 1k 100
+.end
+=== q-pulse
+quadrature clocks: each is high half the time, so each mean is 0.5
+v1 a 0 pulse(0 1 0 1u 1u 0.499m 1m)
+v2 b 0 pulse(0 1 0.25m 1u 1u 0.499m 1m)
+v3 c 0 pulse(0 1 0.5m 1u 1u 0.499m 1m)
+v4 d 0 pulse(0 1 0.75m 1u 1u 0.499m 1m)
+r1 a 0 1k
+r2 b 0 1k
+r3 c 0 1k
+r4 d 0 1k
+.hb 1k 64
+.save v(a) v(b) v(c) v(d)
+.end
+=== hb-two
+two sources, one a multiple, and one that does not fit
+v1 in 0 sin(0 1 1k)
+v2 b in sin(0 0.5 3k)
+r1 b 0 1k
+.hb 1k 4
+.save v(b)
+.end
+=== hbnoise-lti
+hbnoise of a linear circuit is noise
+v1 in 0 dc 0 ac 1 sin(0 1 100k)
+r1 in out 1k
+c1 out 0 1n
+r2 out 0 3k
+.hb 100k 4
+.hbnoise v(out) v1 dec 2 1k 1meg
+.hbac dec 2 1k 1meg
+.end
+=== pss-sq
+square through rc
+v1 in 0 pulse(0 1 0 1u 1u 0.499m 1m)
+r1 in out 1k
+c1 out 0 1u
+.pss 1k 512
+.meas tran a max v(out)
+.end
+=== osc
+van der pol by b source: w=1/sqrt(LC), amplitude 2*sqrt(a/3b)
+l1 a 0 1u
+c1 a 0 1n
+b1 a 0 i=-1m*v(a)+0.33333333m*v(a)^3
+.hb v(a) 5meg 8
+.save v(a)
+.end
+=== q-pss
+the same through a filter by pss, each mean 0.5
+v4 d 0 pulse(0 1 0.75m 1u 1u 0.499m 1m)
+r4 d f 1k
+c4 f 0 100u
+.pss 1k 1000
+.tran 10u 1.2 1.199 
+.save v(d) v(f)
+.meas tran m avg v(f) from=1.199 to=1.2
+.end
+=== slowpulse
+a pulse of twice the period
+v1 a 0 pulse(0 1 0 1u 1u 0.999m 2m)
+r1 a 0 1k
+.hb 1k 3
+.end
+=== mixnoise
+a resistor's noise times a cosine: half its power, 2.877 nV of 4.0703
+v1 lo 0 sin(0 1 1meg)
+r2 n 0 1k noisy=1
+vin in 0 0
+r3 n in 1g noisy=0
+b1 out 0 v=v(lo)*v(n)
+r1 out 0 1k noisy=0
+.hb 1meg 4
+.hbnoise v(out) vin lin 1 10k 10k
+.end
+=== pss-odd
+pss with an odd small count
+v1 in 0 sin(0 1 1k)
+r1 in out 1k
+c1 out 0 0.159155u
+.pss 1k 7
+.save v(out)
+.end
+=== hb-rc
+hb of a filter, 1/(1+j) at 159.155 Hz
+v1 in 0 dc 0.3 sin(0.3 1 159.1549431)
+r1 in out 1k
+c1 out 0 1u
+.hb 159.1549431 3
+.save v(out) i(v1)
+.end
+=== pss-diode
+rectifier by pss
+.model d d is=1e-14 cjo=1p
+v1 in 0 sin(0 2 1k)
+r0 in a 100
+d1 a out d
+c1 out 0 2u
+r1 out 0 1k
+.pss 1k 1024
+.save v(out)
+.end
+=== hb-nofit
+a source that does not fit the period
+v1 in 0 sin(0 1 1k)
+v2 b in sin(0 0.5 1.5k)
+r1 b 0 1k
+.hb 1k 4
+.save v(b)
+.end
+=== damp
+a damped sine is no periodic source
+v1 a 0 sin(0 1 1k 0 500)
+r1 a 0 1k
+.hb 1k 3
+.end
+=== hb-diode
+rectifier by hb and by a long transient
+.model d d is=1e-14 cjo=1p
+v1 in 0 sin(0 2 1k)
+r0 in a 100
+d1 a out d
+c1 out 0 2u
+r1 out 0 1k
+.hb 1k 8
+.tran 1u 30m
+.four 1k v(out)
+.option reltol=1e-5
+.end
+=== mix
+an ideal mixer: v(out)=v(rf)*cos -> 0.5 at one tone up and down
+v1 lo 0 sin(0 1 1meg)
+v2 rf 0 dc 0 ac 1
+b1 out 0 v=v(lo)*v(rf)
+r1 out 0 1k
+.hb 1meg 4
+.hbac lin 1 10k 10k
+.save v(out)
+.end
+=== pnoise-lti
+pnoise of a linear circuit is noise
+v1 in 0 dc 0 ac 1 sin(0 1 100k)
+r1 in out 1k
+c1 out 0 1n
+r2 out 0 3k
+.pnoise v(out) v1 dec 2 1k 1meg 100k
+.noise v(out) v1 dec 2 1k 1meg
+.end
+=== pac-src2
+pac with no ac value
+v1 lo 0 sin(0 1 1meg)
+r1 lo 0 1k
+.pac 1meg lin 1 10k 10k
+.end

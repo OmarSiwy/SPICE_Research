@@ -1,0 +1,406 @@
+=== ac-start0
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.ac dec 5 0 1k
+.end
+=== ac-neg
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.ac lin 5 -1k 1k
+.end
+=== ac-back
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.ac dec 5 1k 10
+.end
+=== ac-n0
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.ac dec 0 1 1k
+.end
+=== ac-frac
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.ac dec 2.5 1 1k
+.end
+=== ac-huge
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.ac dec 2 1e-3 1e18
+.end
+=== ac-meg
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.ac dec 1 1MEG 1GHz
+.end
+=== ac-param
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.param n=3 f=1k
+.ac dec {n} {f} {f*100}
+.end
+=== ac-lin0to0
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.ac lin 1 0 0
+.end
+=== ac-upper
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.AC LIN 2 1K 2K
+.end
+=== ac-noarg
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.ac
+.end
+=== ac-oct1
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.ac oct 1 1k 9k
+.end
+=== noise-node0
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.noise v(0) v1 dec 1 1 10
+.end
+=== noise-nonode
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.noise v(zz) v1 dec 1 1 10
+.end
+=== noise-nosrc
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.noise v(b) v9 dec 1 1 10
+.end
+=== noise-bare
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.noise b v1 dec 1 1 10
+.end
+=== noise-dec0
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.noise v(b) v1 dec 5 0 10
+.end
+=== noise-atinput
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.noise v(a) v1 dec 1 1 10
+.end
+=== noise-pair0
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.noise v(b,0) v1 dec 1 1 10
+.end
+=== tf-nonode
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.tf v(zz) v1
+.end
+=== tf-nosrc
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.tf v(b) v9
+.end
+=== tf-ires
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.tf i(r1) v1
+.end
+=== tf-pair0
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.tf v(b,0) v1
+.end
+=== sens-pair0
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.sens v(b,0)
+.end
+=== sens-non
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.sens v(zz)
+.end
+=== tf-gnd
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.tf v(0) v1
+.end
+=== pz-badnode
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.pz a 0 zz 0 vol pz
+.end
+=== pz-noinput
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.pz b 0 b 0 vol pz
+.end
+=== pz-same
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.pz a a b 0 vol pz
+.end
+=== pz-swapped
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.pz 0 a b 0 vol pz
+.end
+=== pz-onlyzer
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.pz a 0 b 0 vol zer
+.end
+=== dc-nosrc
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.dc v9 0 1 0.1
+.end
+=== dc-tiny
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.dc v1 0 1e-12 1e-13
+.end
+=== dc-manypts
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.dc v1 0 1 1e-4
+.end
+=== dc-neg0
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.dc v1 -1 1 0.5
+.end
+=== dc-three
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.dc v1 0 1 1 r1 1k 2k 1k temp 27 77 50
+.end
+=== dc-twice
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.dc v1 0 1 0.5 v1 0 1 0.5
+.end
+=== dc-missing
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.dc v1 0 1
+.end
+=== four-zero
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.tran 1u 10u
+.four 0 v(b)
+.end
+=== temp-two
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.temp 27
+.temp 77
+.op
+.end
+=== op-twice
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.op
+.op
+.end
+=== save-diff
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.save v(a,b)
+.ac dec 1 1k 10k
+.end
+=== save-res
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.save i(r1) @r1[i]
+.op
+.end
+=== meas-none
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.ac dec 5 1k 1meg
+.meas ac z when vm(b)=9
+.end
+=== meas-phase
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.ac dec 20 1k 10meg
+.meas ac f45 when vp(b)=-0.785398
+.end
+=== meas-trig
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.ac dec 20 1k 10meg
+.meas ac bw trig vm(b) val=0.7 fall=1 targ vm(b) val=0.07 fall=1
+.end
+=== meas-find
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.ac dec 20 1k 10meg
+.meas ac r find vr(b) at=100k
+.meas ac i find vi(b) at=100k
+.meas ac m avg vm(b) from=1k to=100k
+.meas ac n rms vm(b)
+.meas ac o min vdb(b)
+.meas ac q integ vm(b) from=10k to=1meg
+.end
+=== meas-dc
+t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+c1 b 0 1n
+r2 b 0 3k
+.dc v1 0 2 0.1
+.meas dc a find v(b) at=0.55
+.meas dc d deriv v(b) at=1
+.meas dc r rms v(b)
+.meas dc g integ v(b)
+.meas dc p pp v(b) from=0.5 to=1.5
+.meas dc t trig v(b) val=0.2 rise=1 targ v(b) val=0.8 rise=1
+.end

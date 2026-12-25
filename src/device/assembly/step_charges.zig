@@ -447,6 +447,27 @@ test "each model lists ngspice's charges, and a capacitor and a coil theirs" {
     for ([_]f64{ 6e-6, 2e-12, 7.5e-12 }, charges.past.at[1]) |want, got| try testing.expectApproxEqRel(want, got, 1e-14);
 }
 
+test "the one node whose charge bounds no step is the source" {
+    // Oracle: `b3trunc.c` and `b4trunc.c`, which test qb, qg and qd. Without resistances the ends are the terminals: drain, gate, source, bulk.
+    const gpa = testing.allocator;
+    for (std.enums.values(device.Kind)) |kind| {
+        if (device.handWrittenOf(kind) != null or device.modelOfKernel(kind) != kind or ruleOf(kind) != .nodes_but_return) continue;
+        const words = try device.prepare(gpa, kind, &.{}, &.{ .{ .name = "w", .value = 1e-6 }, .{ .name = "l", .value = 1e-6 } });
+        defer gpa.free(words);
+        var circuit = built: {
+            var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 4, .name_bytes = 4, .batches = 1 });
+            errdefer b.deinit();
+            const batch = try device.productionCard(&b, kind, words, 1);
+            try batch.instance(&b, &.{ b.node("d"), b.node("g"), b.node("s"), b.node("b") }, &.{});
+            break :built try b.finish();
+        };
+        defer circuit.deinit();
+        errdefer std.debug.print("{t}\n", .{kind});
+        // By the kernel's layout where one serves the card.
+        try testing.expectEqual(2, returnNode(circuit.batches[0], device.layoutOf(device.kindOf(circuit.batches[0]))));
+    }
+}
+
 test "a diode-connected transistor and one whose bulk is its source keep each terminal's charge apart" {
     // Oracle: `b4trunc.c`, which tests qg, qd and qb of an instance wherever its terminals
     // are wired. The staged charges are typed, not evaluated: qgate 1, qdrn 10, qbulk 100,

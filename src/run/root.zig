@@ -710,4 +710,5 @@ test {
     _ = @import("memory.zig");
     _ = admission;
     _ = @import("evaluations.zig");
+    _ = @import("topology.zig");
 }
