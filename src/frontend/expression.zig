@@ -179,7 +179,10 @@ pub const Evaluator = struct {
             };
             out = out or frame == evaluator.watched;
         }
-        if (name == comptime names.of("temper")) return evaluator.temperature;
+        if (name == comptime names.of("temper")) {
+            if (!std.math.isNan(evaluator.temperature)) return evaluator.temperature;
+            return evaluator.notes.refuse(&evaluator.outline.files, .unknown, place, "no temperature stands yet where an .if is decided, as in ngspice: ask a parameter, and set the temperature by it", .{});
+        }
         return evaluator.notes.refuse(&evaluator.outline.files, .unknown, place, "no parameter is called '{s}'", .{evaluator.spelled(place)});
     }
 

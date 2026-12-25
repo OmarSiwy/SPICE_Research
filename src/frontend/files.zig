@@ -9,6 +9,7 @@
 //! - `pub const File = struct`: a file read.
 //! - `pub const Files = struct`
 //!     - `pub const Error`
+//!     - `pub fn copied(files: *const Files, arena: Allocator) Allocator.Error!Files`
 //!     - `pub fn open(files: *Files, arena: Allocator, io: std.Io, pool: *exec.Pool, path: []const u8) Error!u32`
 //!     - `pub fn add(files: *Files, arena: Allocator, pool: *exec.Pool, path: []const u8, body: []const u8) Allocator.Error!u32`
 //!     - `pub fn at(files: *const Files, place: Place) Cursor`
@@ -42,6 +43,11 @@ pub const Files = struct {
 
     /// Why a file was not read.
     pub const Error = Allocator.Error || std.Io.File.OpenError || std.Io.File.LengthError || std.Io.File.ReadPositionalError || error{TooLarge};
+
+    /// A table of the same files in `arena`, which grows by itself; the texts are shared.
+    pub fn copied(files: *const Files, arena: Allocator) Allocator.Error!Files {
+        return .{ .rows = try files.rows.clone(arena), .pieces = try files.pieces.clone(arena), .named = try files.named.clone(arena), .ends = try files.ends.clone(arena) };
+    }
 
     /// The row of the file at `path`, read and indexed when it is new. Its
     /// text lives in `arena`. Errors: the system's, and `TooLarge` past 4 GB.

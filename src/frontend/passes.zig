@@ -17,7 +17,8 @@
 //! - `pub const Sweep = struct`: a sweep card and what moves in it.
 //!     - `pub fn isPlain(sweep: Sweep) bool`, `pub fn scale(sweep: Sweep) []const u8`
 //! - `pub fn sweepOf(evaluator: *Evaluator, control: Control) Error!Sweep`
-//! - `pub fn list(evaluator: *Evaluator) Error![]const Pass`
+//! - `pub fn give(frame: *Frame, outline: *const outlines.Outline, overrides: []const Override) void`
+//! - `pub fn list(evaluator: *Evaluator, deck: anytype) Error![]const Pass`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -27,6 +28,7 @@ const Control = outlines.Control;
 const Cursor = @import("cursor.zig").Cursor;
 const Draw = @import("dice.zig").Draw;
 const Evaluator = @import("expression.zig").Evaluator;
+const Frame = @import("expression.zig").Frame;
 const Key = names.Key;
 const Notes = @import("notes.zig").Notes;
 const Place = @import("cursor.zig").Place;
@@ -91,6 +93,16 @@ const passes_max = 100_000;
 /// What a `.step` card moves, and through which values.
 const Told = struct { target: Target, name: Key, spelled: []const u8, values: []const f64 };
 
+/// Puts the parameters among `overrides` into `frame`, that of the deck's own body in `outline`.
+pub fn give(frame: *Frame, outline: *const outlines.Outline, overrides: []const Override) void {
+    for (overrides) |override| if (override.target == .parameter) {
+        // A branch of an `.if` may leave the parameter out.
+        const row = outline.scopes.items[0].parameters.getIndex(override.name) orelse continue;
+        frame.values[row] = override.value;
+        frame.states[row] = .known;
+    };
+}
+
 /// Reads the `.dc` card `control`: `name start stop step [name start stop step]`.
 pub fn sweepOf(evaluator: *Evaluator, control: Control) Error!Sweep {
     var cursor = evaluator.outline.files.at(control.rest);
@@ -102,41 +114,62 @@ pub fn sweepOf(evaluator: *Evaluator, control: Control) Error!Sweep {
 
 /// The passes of the deck, every combination of its `.step` cards times what
 /// its sweeps take beside the one pass of all else. They live in the
-/// evaluator's arena.
-pub fn list(evaluator: *Evaluator) Error![]const Pass {
+/// evaluator's arena. A card's numbers are worked out with the values of the
+/// steps before it (`deck.under`): an inner `.step` may go where the outer sends it.
+pub fn list(evaluator: *Evaluator, deck: anytype) Error![]const Pass {
     const arena = evaluator.arena;
     const controls = evaluator.outline.controls.items;
     var steps: std.ArrayList(Pass) = .empty;
     try steps.append(arena, .{});
+    // What each `.step` goes through behind the first combination of those before it, and behind the last.
+    var moved: std.ArrayList(struct { control: Control, ends: [2][]const f64 }) = .empty;
     for (controls) |control| if (control.kind == .step or control.kind == .temperature) {
         var cursor = evaluator.outline.files.at(control.rest);
         const before = steps.items;
-        const told = if (control.kind == .step) try valuesOf(evaluator, control, &cursor) else try temperaturesOf(evaluator, &cursor);
         // One temperature is the circuit's, and no step of anything.
-        if (control.kind == .temperature and told.values.len < 2) continue;
-        if (before.len * told.values.len > passes_max) return refuse(evaluator, control.card, "more than {d} runs of the deck", .{passes_max});
+        if (control.kind == .temperature and (try temperaturesOf(evaluator, &cursor)).values.len < 2) continue;
         steps = .empty;
-        for (before) |outer| for (told.values) |value| {
-            const put = [1]Override{.{ .target = told.target, .name = told.name, .value = value }};
-            try steps.append(arena, .{
-                .overrides = try std.mem.concat(arena, Override, &.{ outer.overrides, &put }),
-                .label = try arena.print("{s}{s}{s}={d}", .{ outer.label, if (outer.label.len > 0) ", " else "", told.spelled, value }),
-            });
-        };
+        var ends: [2][]const f64 = .{ &.{}, &.{} };
+        for (before) |outer| {
+            var within = try deck.under(arena, evaluator.notes, outer);
+            cursor = evaluator.outline.files.at(control.rest);
+            const told = if (control.kind == .step) try valuesOf(&within.evaluator, control, &cursor) else try temperaturesOf(&within.evaluator, &cursor);
+            if (steps.items.len + told.values.len > passes_max) return refuse(evaluator, control.card, "more than {d} runs of the deck", .{passes_max});
+            if (ends[0].len == 0) ends[0] = told.values;
+            ends[1] = told.values;
+            for (told.values) |value| {
+                const put = [1]Override{.{ .target = told.target, .name = told.name, .value = value }};
+                try steps.append(arena, .{
+                    .overrides = try std.mem.concat(arena, Override, &.{ outer.overrides, &put }),
+                    .label = try arena.print("{s}{s}{s}={d}", .{ outer.label, if (outer.label.len > 0) ", " else "", told.spelled, value }),
+                });
+            }
+        }
+        if (control.kind == .step) try moved.append(arena, .{ .control = control, .ends = ends });
+    };
+    // The first card moves slowest, so its values cannot go by those of one behind it: seen in the first run and in the last.
+    if (moved.items.len > 1) for ([_]Pass{ steps.items[0], steps.items[steps.items.len - 1] }, 0..) |step, which| for (moved.items) |one| {
+        var within = try deck.under(arena, evaluator.notes, step);
+        var cursor = evaluator.outline.files.at(one.control.rest);
+        const there = try valuesOf(&within.evaluator, one.control, &cursor);
+        if (!std.mem.eql(f64, there.values, one.ends[which])) return refuse(evaluator, one.control.card, "the values of this .step go by what a .step behind it moves: put that one first", .{});
     };
     for (controls, 0..) |control, row| if (control.kind == .scatter) {
-        const told = try scatterOf(evaluator, control);
         const before = steps.items;
         if (before.len > 0 and before[0].draw != null) return refuse(evaluator, control.card, "a second .mc", .{});
-        if (before.len * @as(u64, told.runs) > passes_max) return refuse(evaluator, control.card, "more than {d} runs of the deck", .{passes_max});
         steps = .empty;
-        for (before) |outer| for (0..told.runs) |k| {
-            var pass = outer;
-            pass.draw = told.first;
-            pass.draw.?.run += @intCast(k);
-            pass.scatter = @intCast(row);
-            try steps.append(arena, pass);
-        };
+        for (before) |outer| {
+            var within = try deck.under(arena, evaluator.notes, outer);
+            const told = try scatterOf(&within.evaluator, control);
+            if (steps.items.len + @as(u64, told.runs) > passes_max) return refuse(evaluator, control.card, "more than {d} runs of the deck", .{passes_max});
+            for (0..told.runs) |k| {
+                var pass = outer;
+                pass.draw = told.first;
+                pass.draw.?.run += @intCast(k);
+                pass.scatter = @intCast(row);
+                try steps.append(arena, pass);
+            }
+        }
     };
     var passes: std.ArrayList(Pass) = .empty;
     for (steps.items, 0..) |stepped, index| {
@@ -144,8 +177,12 @@ pub fn list(evaluator: *Evaluator) Error![]const Pass {
         step.step = @intCast(index);
         try passes.append(arena, step);
         for (controls, 0..) |control, row| if (control.kind == .dc) {
-            const sweep = try sweepOf(evaluator, control);
+            var sweep = try sweepOf(evaluator, control);
             if (sweep.isPlain()) continue;
+            if (step.overrides.len > 0 or step.draw != null) {
+                var within = try deck.under(arena, evaluator.notes, step);
+                sweep = try sweepOf(&within.evaluator, control);
+            }
             const outers = if (sweep.outer) |outer| try countOf(evaluator, control, outer) else 1;
             const inners = if (sweep.inner.is_source) 1 else try countOf(evaluator, control, sweep.inner);
             if (passes.items.len + @as(u64, outers) * inners > passes_max) return refuse(evaluator, control.card, "more than {d} runs of the deck", .{passes_max});
@@ -179,7 +216,7 @@ fn scatterOf(evaluator: *Evaluator, control: Control) Error!struct { runs: u32, 
             if (!(value >= 0) or !std.math.isFinite(value)) return refuse(evaluator, item.place, "elements stray by a share of themselves, not by {d}", .{value});
             draw.sigma = value;
         } else {
-            if (!(value >= 0 and value <= std.math.maxInt(u32)) or value != @trunc(value) or numbers > 1) return refuse(evaluator, item.place, "it is '.mc runs [sigma] [seed=n] [first=n]', the runs counted from 0", .{});
+            if (!(value >= 0 and value <= std.math.maxInt(u32)) or value != @trunc(value) or (key == .none and numbers > 1)) return refuse(evaluator, item.place, "it is '.mc runs [sigma] [seed=n] [first=n]', the runs counted from 0", .{});
             switch (key) {
                 .seed => draw.seed = @intFromFloat(value),
                 .first => draw.run = @intFromFloat(value),
