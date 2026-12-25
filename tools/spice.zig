@@ -138,7 +138,8 @@ fn answer(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, argument
         try writer.print("{s}\n{d} node{s}, {d} element{s}, {d} run{s}\n", .{ deck.title(), nodes, plural(nodes), elements, plural(elements), passes.len, plural(passes.len) });
         if (arguments.checks) return 0;
         if (arguments.threads == null and job.session.queries.len != 0) {
-            const known: advise.Known = .{ .calibration = &advise.borrowed, .hardware = try advise.hardwareNow(gpa, arena, io), .log = &.{} };
+            // A deck runs on the host, and the shipped prices are no machine's own: neither the card nor the processor is asked its name.
+            const known: advise.Known = .{ .calibration = &advise.borrowed, .hardware = .{ .cpu = "not asked", .cores = exec.coresAllowed(io) }, .log = &.{} };
             const advice = try advise.ask(gpa, arena, io, job.session, known);
             if (advice.pick()) |pick| {
                 threads = pick.threads;

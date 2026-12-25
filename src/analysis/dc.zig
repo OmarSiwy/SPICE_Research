@@ -122,6 +122,9 @@ pub const Params = struct {
     start: f64,
     stop: f64,
     step: f64,
+    /// Held as an operating point's at the first point, which the others start from
+    /// (`dctrcurv.c`), and at every point of a cold sweep; borrowed.
+    nodesets: []const operating_point.Nodeset = &.{},
 
     /// The points of the sweep.
     /// Asserts a step that moves from `start` towards `stop`.
@@ -203,6 +206,7 @@ pub fn run(
         const sweep = table[lanes.parameterRow(lane)];
         for (0..sweep.count()) |index| {
             points[next] = pointOf(sweep, @intCast(index));
+            points[next].nodesets = sweep.nodesets;
             next += 1;
         }
     }
@@ -466,11 +470,13 @@ fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u3
     defer batch.deinit(gpa);
     const last = try gpa.alloc(f64, n + 1);
     defer gpa.free(last);
-    try batch.prepare(gpa, context, &.{pointOf(sweep, segment.first)});
+    const start = reached orelse if (shared.settled[segment.offset]) shared.solutions[segment.offset * n ..][0..n] else null;
+    var first = pointOf(sweep, segment.first);
+    if (start != null) first.nodesets = &.{};
+    try batch.prepare(gpa, context, &.{first});
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, 1);
 
     batch.stampStepSize(context);
-    const start = reached orelse if (shared.settled[segment.offset]) shared.solutions[segment.offset * n ..][0..n] else null;
     if (start) |solution| {
         @memcpy(batch.x[0..n], solution);
         batch.ladder.settle(0, 0);
@@ -509,10 +515,12 @@ fn graphOf(comptime T: type, gpa: Allocator, context: Context(T)) Allocator.Erro
 /// Point `index` of `sweep` as an operating point.
 fn pointOf(sweep: Params, index: u32) operating_point.Point {
     const at = sweep.value(index);
-    return switch (sweep.swept) {
+    var point: operating_point.Point = switch (sweep.swept) {
         .source => |source| .{ .source = source, .volts = at },
         .field => |field| .{ .field = .{ .batch = field.batch, .field = field.field, .instance = field.instance, .value = at } },
     };
+    if (index == 0) point.nodesets = sweep.nodesets;
+    return point;
 }
 
 /// Copies the one lane of `batch` out as point `point`: its unknowns and

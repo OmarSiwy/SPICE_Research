@@ -266,14 +266,14 @@ fn shown(arena: Allocator, names: *const Names, result: Result, without: []const
 }
 
 /// Whether an unknown of `element` is a current its deck can ask for: that
-/// of a voltage source, of a coil, of an E or of an H's output. What else a
+/// of a voltage source, of a coil, of an E, of a B that gives volts or of an H's output. What else a
 /// device solves for inside is its own.
 fn isCurrent(element: ?Names.Part) bool {
     const found = element orelse return false;
     if (found.drives) return false;
     const leaf = found.name[if (std.mem.findScalarLast(u8, found.name, '.')) |point| point + 1 else 0..];
     return switch (leaf[0]) {
-        'v', 'l', 'e' => true,
+        'v', 'l', 'e', 'b' => true,
         // Its first unknown is the current it follows.
         'h' => std.mem.eql(u8, found.part, "1"),
         else => false,

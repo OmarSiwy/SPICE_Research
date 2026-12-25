@@ -140,7 +140,9 @@ pub fn build(b: *std.Build) void {
     var bare = shared;
     bare.models.names = production_models.noKernels(b, "\"diode\"");
     const plain = bare.instance(target, optimize, probe);
-    check.dependOn(&b.addExecutable(.{ .name = "no-kernels", .root_module = consumer(b, &plain, b.path("tools/circuit_core.zig"), target, optimize) }).step);
+    for ([_][]const u8{ "circuit_core", "spice" }) |name| {
+        check.dependOn(&b.addExecutable(.{ .name = b.fmt("{s}-no-kernels", .{name}), .root_module = consumer(b, &plain, b.path(b.fmt("tools/{s}.zig", .{name})), target, optimize) }).step);
+    }
 
     const fast = shared.instance(target, .fast, true);
     const compiled = b.addExecutable(.{ .name = "circuit-core", .root_module = consumer(b, &fast, b.path("tools/programs.zig"), target, .fast) });
