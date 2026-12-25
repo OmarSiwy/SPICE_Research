@@ -411,6 +411,17 @@ test "a resistor and a capacitor given by their size have ngspice's value, and t
     try testing.expectEqualStrings("a model of type r has no parameter 'tref': left out", read.notes.rows.items[0].text);
 }
 
+// Oracle: ngspice 47 and its head on these two decks. A diode's breakdown voltage is solved to the run's own `reltol` (`diotemp.c`).
+test "a model that solves for a value of its own does so to the deck's tolerance" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ "1e-3", "1e-9" }, [_]f64{ 3.167691587702e-10, 3.138260764317e-10 }) |reltol, amperes| {
+        const deck = try std.fmt.allocPrint(arena.allocator(), "breakdown\n.model z d is=1e-12 bv=5 ibv=1.97e-10\nv1 a 0 -5.1\nd1 a 0 z\n.options reltol={s} gmin=1e-18 abstol=1e-20\n.op\n", .{reltol});
+        const told = try answer(arena.allocator(), deck);
+        try testing.expectApproxEqRel(amperes, try last(told.results[0], "i(v1)"), 1e-9);
+    }
+}
+
 // Oracle: `mos2load.c` of ngspice 47: the saturation voltage under VMAX is under 0 where the gate is under the threshold and no NFS is given, and nowhere else.
 test "a level 2 card whose transistors ngspice lets conduct under their threshold is named, once" {
     if (!@hasField(@import("device").Kind, "mos2")) return error.SkipZigTest;
@@ -437,6 +448,31 @@ test "a level 2 card whose transistors ngspice lets conduct under their threshol
 
 // Oracle: the source of ngspice 47 beside its head (`dioload.c`, `diotemp.c`, `diosetup.c`), where the two draw another current: once a model, and nothing of a
 // diode where they agree. And the manual, 7.2.2: `AREAeff = AREA m`, so two side by side carry twice one's current, at level 3 with sides too, where 47 has four times.
+test "a transistor of an old version without a perimeter is told once, where a charge matters" {
+    // Oracle: ngspice's `b4v5temp.c` and `b4temp.c`: below 4.7 a perimeter of 0 becomes minus the gate's edge, with
+    // `permod=1` and a sidewall; research/frontend/beyond.py has it at 9% of a SkyWater transistor's largest capacitance.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const Case = struct { []const u8, []const u8, []const u8, usize };
+    for ([_]Case{
+        .{ "4.5", "ad=0 as=0 pd=0 ps=0", ".tran 1p 10p", 1 },
+        .{ "4.5", "ad=0.3p as=0.3p pd=2.6u ps=2.6u", ".tran 1p 10p", 0 },
+        .{ "4.5", "ad=0.3p as=0.3p pd=2.6u ps=0.6u", ".ac lin 1 1k 1k", 1 },
+        .{ "4.8", "ad=0 as=0 pd=0 ps=0", ".tran 1p 10p", 0 },
+        .{ "4.5", "", ".tran 1p 10p", 0 },
+        .{ "4.5", "ad=0 as=0 pd=0 ps=0", ".op", 0 },
+    }) |case| {
+        errdefer std.debug.print("version {s}, {s}, {s}\n", .{ case[0], case[1], case[2] });
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const deck = try arena.allocator().print("edges\n.model n nmos level=54 version={s}\nvd d 0 1\nvg g 0 1 ac 1\nm1 d g 0 0 n w=1u l=0.1u {s}\nm2 d g 0 0 n w=2u l=0.1u {s}\n{s}\n", .{ case[0], case[1], case[1], case[2] });
+        _ = try answerWith(arena.allocator(), &notes, deck);
+        var told: usize = 0;
+        for (notes.rows.items) |note| told += @intFromBool(std.mem.find(u8, note.text, "perimeter") != null);
+        try testing.expectEqual(case[3], told);
+    }
+}
+
 test "a diode that release 47 of ngspice treats otherwise than its own later source is named" {
     const deck =
         \\diodes
@@ -899,6 +935,26 @@ test "a resistance that a temperature takes away takes its node with it, at that
     // The resistance is seen: it takes a good part of the 0.3 V.
     const without = try answer(arena.allocator(), try std.fmt.bufPrint(&buffer, deck, .{ "", ".temp 27" }));
     try testing.expect(!std.mem.eql(f64, without.results[0].data, swept.results[0].data));
+}
+
+test "a HICUM transistor names its three nodes or four, and its temperature is its own" {
+    // Oracle: VACASK with openvaf-r's build of the same HICUM/L2 3.2.0, the temperature's node at ground: the gain of a
+    // stage with 1 kohm. ngspice 47 has release 2.4.0. With self-heating the gain is another.
+    if (!@hasField(device.Kind, "hicumL2_va")) return error.SkipZigTest; // `-Dmodels=all` has it
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "t\n.model qm npn level=8 c10=2e-30 qp0=2e-14 {s}\nvdd vdd 0 3\nv1 g 0 dc 0.8 ac 1\nrd vdd d 1k\nq1 d g 0 {s}qm\n.ac lin 1 1k 1k\n.end\n";
+    var gains: [3]f64 = undefined;
+    for (&gains, [_][2][]const u8{ .{ "", "0 " }, .{ "", "" }, .{ "flsh=1 rth=1e4", "0 " } }) |*gain, words| {
+        var buffer: [256]u8 = undefined;
+        const told = try answer(arena.allocator(), try std.fmt.bufPrint(&buffer, deck, .{ words[0], words[1] }));
+        const column = for (told.results[0].varnames, 0..) |name, at| {
+            if (std.mem.eql(u8, name, "v(d)")) break at;
+        } else unreachable;
+        gain.* = told.results[0].data[2 * column];
+    }
+    for (gains[0..2]) |gain| try testing.expectApproxEqRel(-104.4039732869551, gain, 1e-6);
+    try testing.expect(@abs(gains[2] / gains[0] - 1) > 1e-3);
 }
 
 test "a device runs at the circuit's temperature, at one of its own, or so much warmer" {
