@@ -13,6 +13,7 @@
 //!     - `pub fn arrive(lines: *const Lines, times: []const f64, base: []const f64, offset: []f64) void`
 //!     - `pub fn bound(lines: *const Lines, x: []const f64, clock: Clock, bounds: [2][]f64) void`
 //!     - `pub fn accept(lines: *Lines, arena: Allocator, x: []const f64, clock: *Clock, results: []const integrate.clock.Result) Allocator.Error!void`
+//! - `pub fn longestStep(delays: []const Delay) f64`
 //! - `pub fn delaysOf(gpa: Allocator, circuit: *const Circuit, layout: root.Layout, pattern: core.pattern.Pattern) Allocator.Error![]Delay`
 
 const std = @import("std");
@@ -151,6 +152,14 @@ const Line = struct {
         return line;
     }
 };
+
+/// The longest step that may be taken beside `delays`: half the shortest. ngspice's rule for the step after a turned wave leaves nothing
+/// of a step near one delay, and past a delay an end reads what is not known yet, where rounding grows from echo to echo.
+pub fn longestStep(delays: []const Delay) f64 {
+    var longest = std.math.inf(f64);
+    for (delays) |delay| longest = @min(longest, 0.5 * delay.seconds);
+    return longest;
+}
 
 /// Of every line of `circuit` the slots of `pattern` by which each end's equation reads the other end. The caller owns them.
 pub fn delaysOf(gpa: Allocator, circuit: *const Circuit, layout: root.Layout, pattern: core.pattern.Pattern) Allocator.Error![]Delay {

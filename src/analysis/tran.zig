@@ -297,12 +297,9 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
     return true;
 }
 
-/// What the clock is asked for by `row` where the matrix has `delays`: no step over half of one, past which a line would read what is not known yet.
+/// What the clock is asked for by `row` where the matrix has `delays`.
 fn laneOf(row: Params, delays: []const assembly.Delay) clock.Lane {
-    var step_max = if (row.grid == .fixed) row.print_step else integrate.policy.stepMax(row.step_max, row.print_step, row.end);
-    if (row.grid != .fixed) for (delays) |delay| {
-        step_max = @min(step_max, 0.5 * delay.seconds);
-    };
+    const step_max = if (row.grid == .fixed) row.print_step else @min(integrate.policy.stepMax(row.step_max, row.print_step, row.end), assembly.longestStep(delays));
     return .{ .end = row.end, .print_step = row.print_step, .grid = .of(step_max), .kind = row.grid, .method = row.method, .corner = row.corner() };
 }
 
