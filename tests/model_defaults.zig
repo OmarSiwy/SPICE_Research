@@ -31,9 +31,9 @@ const Fixture = struct { hertz: f64, cards: []const Card };
 const Card = struct { name: []const u8, model: []const u8, on_bench: bool, polarity: f64, parameters: []const device.Parameter, points: []const Point };
 const Point = struct { volts: []const f64, rest: []const f64, by_second: []const f64, by_first: []const f64 };
 
-/// How far a current may be from ngspice's, of the largest of its bias. What
-/// is left is 3.2e-4 in one row: 3e-11 S between VBIC's collector and emitter.
+/// How far a terminal's current may be from ngspice's, of itself, and of the largest of its bias: the fixture's ten digits.
 const line = 5e-4;
+const digits = 2e-9;
 
 /// Under this a current is a leakage by `gmin` or rounding, in amperes.
 const least = 1e-13;
@@ -91,22 +91,25 @@ fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: [
         const theirs = @field(point, wanted);
         const ours = result.data[(start + copy * terminals) * parts ..][0 .. terminals * parts];
         try testing.expectEqual(theirs.len, ours.len);
+        // Each terminal by its own current: a gate's leakage is as wrong beside a milliampere of the drain's as alone.
         var largest: f64 = 0;
-        var worst: f64 = 0;
+        for (theirs) |a| largest = @max(largest, @abs(a));
+        var wrong = false;
         for (theirs, ours, 0..) |a, b, index| {
             // ngspice's slopes of levels 3 and 9, and of 2 under VMAX, are not their current's own (`mos3load.c` holds vdsat still, `mos2load.c`
-            // moves it by another equation than it solves): their charges alone are compared.
+            // moves it by another equation than it solves, and gives a channel that is off the slope of a voltage it has cut at 0): their charges
+            // alone are compared.
             // Of BSIM2 it cuts a falling current's at 0 (`b2eval.c:386`), of BSIM1 it counts gmin once where the current has it twice
             // (`b1ld.c:669`), of HFET1 and MESA it approximates them,
             // and HFET2's have their sign turned round where the channel is reversed (`hfet2load.c:212`).
             const slopeless = for ([_][]const u8{ "mos3", "mos9", "bsim1", "bsim2", "hfet1", "mesa" }) |model| {
                 if (std.mem.eql(u8, card.model, model)) break true;
-            } else std.mem.startsWith(u8, card.name, "mos2_vmax") or std.mem.startsWith(u8, card.name, "hfet2_reversed");
+            } else std.mem.startsWith(u8, card.name, "mos2_vmax") or std.mem.startsWith(u8, card.name, "mos2_narrow") or std.mem.startsWith(u8, card.name, "hfet2_reversed");
             if (parts == 2 and index % 2 == 0 and slopeless) continue;
-            largest = @max(largest, @abs(a));
-            worst = @max(worst, @abs(a - b));
+            const own = if (parts == 2) std.math.hypot(theirs[index & ~@as(usize, 1)], theirs[index | 1]) else @abs(a);
+            wrong = wrong or @abs(a - b) > line * own + digits * largest + least;
         }
-        if (worst <= line * largest + least) continue;
+        if (!wrong) continue;
         off += 1;
         if (off <= 2) std.debug.print("{s} {s} at {any} V:\n  ngspice {any}\n  core    {any}\n", .{ card.name, what, point.volts, theirs, ours });
     }
