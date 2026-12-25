@@ -24,6 +24,7 @@ const device = @import("device");
 const run = @import("run");
 const outlines = @import("outline.zig");
 const passes = @import("passes.zig");
+const periodic = @import("periodic.zig");
 const Evaluator = @import("expression.zig").Evaluator;
 const Job = @import("root.zig").Job;
 const Built = @import("place.zig").Built;
@@ -66,6 +67,7 @@ pub const Answers = struct {
                 try answers.rows.append(arena, .{ .step = job.pass.step, .control = ask.control, .label = try arena.dupe(u8, job.pass.label), .status = worst, .result = parameters });
                 continue;
             }
+            named = try periodic.shaped(arena, ask.shape, named);
             if (ask.solves) named = try answers.withInside(job.built, result, named);
             if (named.is_complex and ask.phase != 0) turn(named, ask.phase);
             // The sources of one small-signal sweep follow each other.
@@ -405,7 +407,7 @@ fn savedNames(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, b
 /// a noise spectrum, stays whole.
 fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Result {
     var columns: std.ArrayList(usize) = .empty;
-    for (saved) |*one| for (result.varnames, 0..) |name, at| if (std.mem.eql(u8, name, one.column) or isBare(name, one.column)) {
+    for (saved) |*one| for (result.varnames, 0..) |name, at| if (std.mem.eql(u8, name, one.column) or isBare(name, one.column) or isSideband(name, one.column)) {
         if (std.mem.findScalar(usize, columns.items, at) == null) try columns.append(arena, at);
         one.found = true;
     };
@@ -418,6 +420,11 @@ fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Result
 /// Whether `column`, a name read as a node's voltage, is of a column that is no voltage: `s_1_1`, `onoise_spectrum`.
 fn isBare(name: []const u8, column: []const u8) bool {
     return column.len == name.len + "v()".len and column[0] == 'v' and std.mem.eql(u8, name, column[2 .. column.len - 1]);
+}
+
+/// Whether `name` is `column` at one of its sidebands: `v(out)_h-1`.
+fn isSideband(name: []const u8, column: []const u8) bool {
+    return std.mem.startsWith(u8, name, column) and std.mem.startsWith(u8, name[column.len..], "_h");
 }
 
 /// A copy of `result` that holds its columns `columns`, in that order.

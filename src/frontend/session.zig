@@ -8,10 +8,14 @@
 //!
 //! Contents:
 //! - `pub const Asked = struct`: what the options say.
+//! - `pub const Asker = struct`: turns analysis cards into rows and queries.
+//!     - `pub fn last(asker: *Asker) *Ask`, `pub fn query(asker: *Asker, comptime analysis: []const u8, row: usize) Allocator.Error!void`
+//!     - `pub fn sweepOf(asker: *Asker, control: Control, cursor: *Cursor)`, `pub fn source(asker: *Asker, cursor: *Cursor)`, `pub fn quantity(asker: *Asker, cursor: *Cursor)`
 //! - `pub fn options(evaluator: *Evaluator) Error!Asked`
 //! - `pub const Ask = struct`: a query's card.
-//! - `pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine, pass: Pass) Error!struct { run.Session, []const Ask }`
+//! - `pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine, pass: Pass) Error!struct { run.Session, []const Ask, []const Nodeset }`
 //! - `pub fn asksAny(evaluator: *Evaluator) Error!void`
+//! - `pub fn Row(comptime name: []const u8) type`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -24,6 +28,7 @@ const names = @import("names.zig");
 const number = @import("number.zig");
 const outlines = @import("outline.zig");
 const passes = @import("passes.zig");
+const periodic = @import("periodic.zig");
 const place = @import("place.zig");
 const ports_module = @import("ports.zig");
 const spectra = @import("spectra.zig");
@@ -51,16 +56,12 @@ pub const Asked = struct {
 /// prints; how far a small signal is turned, in degrees; what the axis of a
 /// sweep is called; what the names of columns nobody asked for start with;
 /// whether every point of its result is one the circuit was solved at; and of
-/// a run that drives one port the circuit's ports, in the order of their runs.
-pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{} };
-
-const Nodeset = @typeInfo(@FieldType(Row("op"), "nodesets")).pointer.child;
-
-/// The options this reader looks at itself; the core's own are the fields of `core.Accuracy`.
-const Option = enum { scale, temp, tnom, wnflag, rshunt, gshunt, cshunt, delmax, maxord, xmu };
+/// a run that drives one port the circuit's ports, in the order of their runs;
+/// and what the core's result becomes.
+pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is };
 
 /// Turns analysis cards into rows and queries.
-const Asker = struct {
+pub const Asker = struct {
     evaluator: *Evaluator,
     asked: *const Asked,
     built: *const Built,
@@ -83,6 +84,12 @@ const Asker = struct {
     tf: std.ArrayList(Row("tf")) = .empty,
     sens: std.ArrayList(Row("sens")) = .empty,
     pz: std.ArrayList(Row("pz")) = .empty,
+    pss: std.ArrayList(Row("pss")) = .empty,
+    pac: std.ArrayList(Row("pac")) = .empty,
+    pnoise: std.ArrayList(Row("pnoise")) = .empty,
+    /// The solver of the periods, once a card asked for one, and the row of the last `.hb`.
+    steady: ?plan.Steady = null,
+    balance: ?u32 = null,
 
     fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
         const evaluator = asker.evaluator;
@@ -96,7 +103,7 @@ const Asker = struct {
                 const swept = try asker.source(cursor);
                 try asker.dc.append(arena, .{ .swept = .{ .source = swept }, .start = sweep.inner.start, .stop = sweep.inner.stop, .step = sweep.inner.step });
                 try asker.query("dc", asker.dc.items.len - 1);
-                asker.asks.items[asker.asks.items.len - 1].scale = try asker.scaleOf(sweep);
+                asker.last().scale = try asker.scaleOf(sweep);
             },
             .ac => {
                 var sweep = try asker.sweepOf(control, cursor);
@@ -106,7 +113,7 @@ const Asker = struct {
                 for (asker.built.signals, 0..) |signal, row| if (signal.magnitude != 0) {
                     try asker.ac.append(arena, .{ .source = .from(row), .magnitude = signal.magnitude, .sweep = sweep });
                     try asker.query("ac", asker.ac.items.len - 1);
-                    asker.asks.items[asker.asks.items.len - 1].phase = signal.phase;
+                    asker.last().phase = signal.phase;
                 };
                 if (asker.ac.items.len == before) return asker.refuse(.form, control.card, "no source has a small signal ('ac 1')", .{});
             },
@@ -136,7 +143,7 @@ const Asker = struct {
             .pz => {
                 const without = try asker.poles(control, cursor);
                 try asker.query("pz", asker.pz.items.len - 1);
-                asker.asks.items[asker.asks.items.len - 1].without = without;
+                asker.last().without = without;
             },
             .sp => {
                 const ports = try asker.portsOf(control);
@@ -146,15 +153,16 @@ const Asker = struct {
                 for (ports) |port| {
                     try asker.ac.append(arena, .{ .source = .from(port.source), .sweep = sweep });
                     try asker.query("ac", asker.ac.items.len - 1);
-                    asker.asks.items[asker.asks.items.len - 1].ports = ports;
+                    asker.last().ports = ports;
                 }
             },
+            .pss, .hb, .pac, .hbac, .pnoise, .hbnoise => try periodic.ask(asker, control, cursor),
             // `Answers` works them out; what is wrong with one is said before anything runs.
             .four, .fft => _ = try spectra.read(evaluator, arena, asker.control),
             .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step => {},
         }
         const reads_all = switch (control.kind) {
-            .op, .ac, .noise, .tf, .pz, .sp => false,
+            .op, .ac, .noise, .tf, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise => false,
             // They look at the rest of their card themselves, or in a place of their own.
             .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .four, .fft => true,
         };
@@ -267,7 +275,7 @@ const Asker = struct {
         row.crossings = crossings;
         try asker.tran.append(asker.arena, row);
         try asker.query("tran", asker.tran.items.len - 1);
-        asker.asks.items[asker.asks.items.len - 1].from = from;
+        asker.last().from = from;
     }
 
     fn scaleOf(asker: *Asker, sweep: passes.Sweep) Allocator.Error![]const u8 {
@@ -275,7 +283,12 @@ const Asker = struct {
         return std.ascii.lowerString(name, name);
     }
 
-    fn query(asker: *Asker, comptime analysis: []const u8, row: usize) Allocator.Error!void {
+    /// The query asked last.
+    pub fn last(asker: *Asker) *Ask {
+        return &asker.asks.items[asker.asks.items.len - 1];
+    }
+
+    pub fn query(asker: *Asker, comptime analysis: []const u8, row: usize) Allocator.Error!void {
         try asker.queries.append(asker.arena, .{ .analysis = run.tagOf(analysis), .params = @intCast(row) });
         const solves = comptime for ([_][]const u8{ "op", "dc", "tran" }) |one| {
             if (std.mem.eql(u8, one, analysis)) break true;
@@ -284,7 +297,7 @@ const Asker = struct {
     }
 
     /// `dec|oct|lin points from to`.
-    fn sweepOf(asker: *Asker, control: Control, cursor: *Cursor) Error!@FieldType(Row("ac"), "sweep") {
+    pub fn sweepOf(asker: *Asker, control: Control, cursor: *Cursor) Error!@FieldType(Row("ac"), "sweep") {
         const evaluator = asker.evaluator;
         const word = cursor.name();
         const Sweep = @FieldType(Row("ac"), "sweep");
@@ -304,7 +317,7 @@ const Asker = struct {
     }
 
     /// The row of the source called next: a current source's is the voltage that drives it.
-    fn source(asker: *Asker, cursor: *Cursor) Error!@FieldType(Row("ac"), "source") {
+    pub fn source(asker: *Asker, cursor: *Cursor) Error!@FieldType(Row("ac"), "source") {
         _ = cursor.peek();
         const at = cursor.place();
         const word = cursor.word();
@@ -313,7 +326,7 @@ const Asker = struct {
     }
 
     /// `v(node)` or `i(source)`: the unknown it is.
-    fn quantity(asker: *Asker, cursor: *Cursor) Error!core.UnknownId {
+    pub fn quantity(asker: *Asker, cursor: *Cursor) Error!core.UnknownId {
         _ = cursor.peek();
         const at = cursor.place();
         const what = cursor.name();
@@ -378,6 +391,12 @@ const Asker = struct {
     }
 };
 
+/// A node and the volts a card gives it.
+pub const Nodeset = @typeInfo(@FieldType(Row("op"), "nodesets")).pointer.child;
+
+/// The options this reader looks at itself; the core's own are the fields of `core.Accuracy`.
+const Option = enum { scale, temp, tnom, wnflag, rshunt, gshunt, cshunt, delmax, maxord, xmu };
+
 /// Reads the option and temperature cards, and the step and end of the first
 /// transient. An option nothing here reads is named once and set aside.
 pub fn options(evaluator: *Evaluator) Error!Asked {
@@ -402,10 +421,10 @@ pub fn options(evaluator: *Evaluator) Error!Asked {
     return asked;
 }
 
-/// The session of the analysis cards `pass` runs, in the deck's order, and
-/// per query its card. Its tables live in the evaluator's arena; it borrows
+/// The session of the analysis cards `pass` runs, in the deck's order, per
+/// query its card, and what the `.ic` cards hold. Its tables live in the evaluator's arena; it borrows
 /// the circuit and `machine`.
-pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine, pass: Pass) Error!struct { run.Session, []const Ask } {
+pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine, pass: Pass) Error!struct { run.Session, []const Ask, []const Nodeset } {
     var asker: Asker = .{ .evaluator = evaluator, .asked = asked, .built = built, .arena = evaluator.arena, .whole = pass.control == outlines.none };
     const controls = evaluator.outline.controls.items;
     for (controls) |control| {
@@ -421,7 +440,7 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
             asker.asks.items[0].scale = try asker.scaleOf(try passes.sweepOf(evaluator, control));
             break;
         }
-        if (pass.part != .all and (control.kind == .tran) != (pass.part == .moving)) continue;
+        if (pass.part != .all and (control.kind == .tran or periodic.is(control.kind)) != (pass.part == .moving)) continue;
         var cursor = evaluator.outline.files.at(control.rest);
         asker.ask(control, &cursor) catch |err| switch (err) {
             error.Refused => {}, // it is in the notes, and the next card may have more to say
@@ -433,24 +452,24 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
     inline for (@typeInfo(run.Parameters).@"struct".field_names) |field| {
         @field(parameters, field) = if (@hasField(Asker, field)) @field(asker, field).items else &.{};
     }
-    return .{ .{ .circuit = &built.circuit, .queries = asker.queries.items, .parameters = parameters, .accuracy = asked.accuracy, .machine = machine, .title = evaluator.outline.title }, asker.asks.items };
+    return .{ .{ .circuit = &built.circuit, .queries = asker.queries.items, .parameters = parameters, .accuracy = asked.accuracy, .machine = machine, .overrides = .{ .steady = asker.steady }, .title = evaluator.outline.title }, asker.asks.items, asker.initial.items };
 }
 
 /// Whether any card asks for an analysis; refused where none does.
 pub fn asksAny(evaluator: *Evaluator) Error!void {
     for (evaluator.outline.controls.items) |control| switch (control.kind) {
-        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp => return,
+        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise => return,
         .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .four, .fft => {},
     };
     return refuse(evaluator, .form, .{ .at = 0, .file = evaluator.outline.scopes.items[0].place.file }, "the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)", .{});
 }
 
-// ---- private ----
-
 /// The row type of the analysis `name`.
-fn Row(comptime name: []const u8) type {
+pub fn Row(comptime name: []const u8) type {
     return @typeInfo(@FieldType(run.Parameters, name)).pointer.child;
 }
+
+// ---- private ----
 
 fn refuse(evaluator: *Evaluator, code: Code, at: Place, comptime format: []const u8, arguments: anytype) Error {
     return evaluator.notes.refuse(&evaluator.outline.files, code, at, format, arguments);
@@ -463,6 +482,14 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
             asked.settings.noise = asked.settings.noise or control.kind == .noise;
             asked.settings.names = asked.settings.names or control.kind == .noise or control.kind == .sens;
             asked.settings.moves = asked.settings.moves or control.kind == .ac or control.kind == .noise or control.kind == .pz or control.kind == .sp;
+        },
+        // The sources move as in a transient of one period.
+        .pss, .hb, .pac, .hbac, .pnoise, .hbnoise => {
+            asked.settings.moves = true;
+            asked.settings.noise = asked.settings.noise or control.kind == .pnoise or control.kind == .hbnoise;
+            asked.settings.names = asked.settings.names or asked.settings.noise;
+            const tone = try periodic.toneOf(evaluator, control) orelse return;
+            if (asked.settings.clock == null) asked.settings.clock = .{ .step = 1 / (100 * tone), .end = 1 / tone };
         },
         .temperature => asked.settings.temperature = try evaluator.value(cursor),
         .tran => {

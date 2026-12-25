@@ -61,7 +61,7 @@ pub const Control = struct {
     card: Place,
     rest: Place,
 
-    pub const Kind = enum { option, temperature, initial, nodeset, save, print, measure, step, op, dc, ac, tran, noise, tf, sens, pz, sp, four, fft };
+    pub const Kind = enum { option, temperature, initial, nodeset, save, print, measure, step, op, dc, ac, tran, noise, tf, sens, pz, sp, pss, hb, pac, hbac, pnoise, hbnoise, four, fft };
 };
 
 /// The structure of one deck. Lives in the deck's arena.

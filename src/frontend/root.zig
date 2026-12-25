@@ -48,6 +48,7 @@ const expression = @import("expression.zig");
 const measure = @import("measure.zig");
 const outlines = @import("outline.zig");
 const passes_module = @import("passes.zig");
+const periodic = @import("periodic.zig");
 const place = @import("place.zig");
 const session = @import("session.zig");
 const walk = @import("walk.zig").walk;
@@ -150,9 +151,9 @@ pub const Deck = struct {
         built.* = try place.build(gpa, &elaborator);
         errdefer built.circuit.deinit();
         elaborator.evaluator.arena = kept.allocator();
-        var asks, const cards = try session.session(&elaborator.evaluator, &asked, built, machine, pass);
+        var asks, const cards, const initial = try session.session(&elaborator.evaluator, &asked, built, machine, pass);
         asks.title = try kept.allocator().dupe(u8, asks.title);
-        return .{ .arena = kept, .built = built, .session = asks, .asks = cards, .pass = pass };
+        return .{ .arena = kept, .built = built, .session = asks, .asks = cards, .initial = initial, .pass = pass };
     }
 
     /// Runs every pass of the deck one after the other and returns its plots
@@ -178,7 +179,14 @@ pub const Deck = struct {
                     continue;
                 }
                 if (job.session.queries.len != 0) {
+                    // How a card's periods are found is the card's to say.
+                    const steady = job.session.overrides.steady;
                     setup.prepare(&job.session);
+                    job.session.overrides.steady = steady;
+                    if (try periodic.findStarts(gpa, job.arena.allocator(), io, pool, &job.session, job.initial)) |still| {
+                        const card = deck.outline.controls.items[job.asks[still].control].card;
+                        return notes.refuse(&deck.outline.files, .value, card, "the node this card names does not swing: let go from rest it stays there, or it takes far longer than the frequency given says", .{});
+                    }
                     var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), @intCast(job.session.queries.len * run.rows_per_query));
                     defer ledger.deinit(gpa);
                     // The report's own tables go with the pass: `add` copies what stays.
@@ -234,6 +242,8 @@ pub const Job = struct {
     session: run.Session,
     /// Per query the card it is of.
     asks: []const session.Ask,
+    /// What the deck's `.ic` cards hold.
+    initial: []const session.Nodeset,
     pass: Pass,
 
     /// Frees the circuit and the session's tables. No report outlives it that borrows them.

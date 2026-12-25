@@ -69,6 +69,11 @@ def column(names, name):
     for spelling in (name, f"v({name})", f"i({name.removesuffix('#branch')})", inside):
         if spelling in names:
             return names.index(spelling)
+    # ESpice's names about a period: `tf_h-1` is the output's sideband, and a density is ours squared (`judge`).
+    if name.startswith("tf_h") and f"v(out)_{name[3:]}" in names:
+        return names.index(f"v(out)_{name[3:]}")
+    if name in ("pnoise_density", "hbnoise_density") and "onoise_spectrum" in names:
+        return names.index("onoise_spectrum")
     ends = {"input_resistance": "#input_impedance", "output_resistance": "output_impedance_at_"}.get(name)
     return next((k for k, known in enumerate(names) if ends and ends in known), None)
 
@@ -143,6 +148,11 @@ def judge(want, plot):
                 got = table.at(row, columns[name])
             if told.get("magnitude"):
                 got = complex(abs(got))
+            elif plot[0].lower() == "harmonic balance" and not isinstance(wanted, list):
+                # Written as a size, with the mean's own sign.
+                got = complex(abs(got) if (rows[k] if rows else k) else got.real)
+            elif name in ("pnoise_density", "hbnoise_density"):
+                got = got * got
             if not close(got, value(wanted), told["rtol"], told["atol"]):
                 return f"{name}[{k}] = {got.real:.9g}{f'{got.imag:+.9g}j' if got.imag else ''}, not {wanted}"
     return None
