@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| open: the operating point before a transient is factored on the transient's pattern | `logic_10k` with 2 kilohms from a gate to a node and 2 on to ground: 13.3 G instructions before time, where the same point as `.op` takes 1.7; without that node 1.4 | a deck of four lines more; for the operating point |
 | open: most corners of an ideal line are rounding | 4,853 points for a hundred lines beside `logic_10k` at `abs` 1 V/s, ngspice's default; at 1e6 V/s 747, and 25 times nearer the fine run | `research/lines/README.md` |
 | decided by its line: a line with loss stays beside the matrix | a hundred by parts beside `logic_10k` are 1.44 of a hundred ideal lines, where 1.3 was allowed, with 12,422 unknowns for 5,622 and 562 exact factors for none; the terms kept in T's table add no unknown | T18, `research/lines/README.md` |
 | decided, before its numbers: which form a line with loss gets | with a hundred of them beside `logic_10k` the form that keeps the held factor and costs at most 1.3 of ideal lines there; if both do, the fewer lines of code in `src/` and the reader together; if neither, the terms inside `Lines` | T18, `research/lines/README.md` |
