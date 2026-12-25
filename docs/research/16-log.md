@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault of ours, silent: BSIM4 with `trnqsmod=1` has no channel charge, and `acnqsmod=1` does nothing | the gate takes 0.000 fC for 20.55 with the overlaps at 0; four inverters 141 ps for 157; at 10 GHz the gate has no real part | `research/stranger/transient/faults.txt`, `models/bsim4va.va` 9569 |
 | fault of ours, silent: an edge shorter than 1e-10 of the longest step comes a step early | 0.30 V for 0 at an edge of 1 ps in a run of 1 s; a `pwl` that jumps between two times a rounding apart, at any scale, up to 1.3 V off | `research/stranger/transient/faults.txt`, `src/events/breakpoints.zig` merge keeps the later corner, ngspice the earlier; DECISIONS 1495 |
 | fault of ours, silent: the MESFET of level 1 loses gate charge every period | a gate behind 1 pF settles at -1.46 V for -1, 0.45 V off; its charge over an edge there and back 622 and 544 fC for 579.5, and slow to close with the step | `research/stranger/transient/faults.txt`, `models/mes.va` 138: a capacitance times a rate, where `mesload.c` takes differences of the charge |
 | fault: an edge shorter than 1e-10 of the longest step comes a whole step too early, silent | a pulse with 1 ps edges in a run of 1 s: 0.3007 V at the corner where the hand and ngspice 47 have 0; corners that close were joined and the later kept, so the step ended behind the edge; the earlier is to be landed on | `src/events/breakpoints.zig`, with `steps` |
