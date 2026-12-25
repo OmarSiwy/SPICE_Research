@@ -2210,6 +2210,17 @@ a ring of that pair over time. *Lines:* at most 1 in 100 cards off by over 2e-4,
 | a memory cell, two writes and two reads, same steps | it turns at 7.08814466 ns in both, and a read lifts the side at 0 by 251.61593 mV in both |
 | a ring of 11 inverters of the 0.25 um pair | the period within 1e-6 (line 1e-3) |
 
+*What a transient costs beside BSIM4's* (25 December 2026, one core, quiet machine, five runs each, 433 points in all; inverters of the 0.25 um pair and of SkyWater's 1.8 V pair, areas and perimeters given):
+
+| Transistors | BSIM3 | BSIM4 | BSIM3 to BSIM4 | ngspice 47, BSIM3 and BSIM4 |
+|---|---|---|---|---|
+| 100, one chain | 81 ms | 47 ms | 1.73 | 99 and 165 ms |
+| 1,000, ten chains side by side | 770 ms | 390 ms | 1.98 | 993 and 1,721 ms |
+| 1,000, one chain | 820 ms | 172 ms | 4.77 | 1,072 and 1,961 ms |
+
+Where all switch it is under twice. In the long chain most transistors are quiet at any time, and the replay that skips them is judged for BSIM4 alone (`kept_shape.zig`): ten short chains, as busy as the first row, bring BSIM4 from 397 back to 900 ns a point and transistor and leave BSIM3 at 1,778 for 1,894.
+So a replay judged for BSIM3 too would give a large quiet circuit more than a kernel; neither is ordered.
+
 *ngspice's own at 3.1, not followed:* `gmin` counts twice at the bulk; the ionised current leaves the source instead of the drain (`alpha0`; 3.2 and 3.3 have it right, reversed too; the lead's yes to the third kind of M13, 25 December; the reader says it); the first transistor of the list alone gets a sidewall where the perimeter is under the width. `capmod` 3, which 3.1 has not and for which ngspice gives the channel no charge, is refused.
 *One slope is written otherwise than in the C's way:* the charge layer's smoothed thickness as a quotient, for the sum's derivative is a number of e^34 times (1 - 1) under a strong gate (M14).
 

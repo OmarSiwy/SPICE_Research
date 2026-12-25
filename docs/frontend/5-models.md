@@ -46,6 +46,8 @@ A parameter that neither ngspice's model nor this one has is left out, with a wa
 
 Values are in ngspice's units. A BSIM4 card's `version` settles only one thing: from which size on `nsd` and `ngate` are per cubic metre (1e23 at 4.8, 1.000001e24 before). The equations are those of 4.8.2 for every version. A BSIM3 card's `version` settles which release's equations run, 3.3.0, 3.2.4 to 3.2 or 3.1, as in ngspice; 3.0 is refused, and so are `nqsmod=1` and `acm` over 0.
 
+**BSIM3 is slower here than BSIM4.** A transistor that switches costs 1.7 to 2 times as much, and one in a large circuit that is mostly quiet up to 5 times, for only BSIM4's are skipped while nothing moves. It is still 1.2 to 1.3 times faster than ngspice 47 (chains of 100 to 1,000 transistors, one core, 25 December 2026).
+
 ## Where a transistor or a diode differs from ngspice 47
 
 ngspice 47 is what the models here are held against. These places are left on purpose, because ngspice's own later source has mended them, its manual says otherwise, or its answer breaks what the device is. A deck that meets one is told so once.
