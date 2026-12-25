@@ -507,17 +507,36 @@ test "a parameter's value is all that stands behind it, and on a card of several
         try testing.expectEqual(@as(usize, @intFromBool(case[2])), notes.rows.items.len);
     }
     // A call's value ends at a blank too, and there ngspice drops the rest without a word.
-    // So does a call that names other nodes than one before it, which is no `.subckt` it knows.
+    // Where one of two calls names a node too many or too few it stops: "Too many parameters for subcircuit type".
     for ([_]struct { []const u8, []const u8 }{
         .{ ".param a = 2 5\nr2 x 0 {a}", "'5'" },             .{ "x1 x 0 load w=4 5", "without its name" },
         .{ "x1 x 0 load w={2}*2", "'*2'" },                   .{ "x1 x 0 load w=2 + 2", "without its name" },
-        .{ "x1 x 0 load\nx2 x y 0 load\nr2 y 0 1", "nodes" }, .{ "x1 x 0 load\nx2 x load", "nodes" },
+        .{ "x1 x 0 load\nx2 x y 0 load\nr2 y 0 1", "nodes" }, .{ "d1 x 0 dd 2 3\n.model dd d", "without its name" },
+        .{ "x1 x 0 load\nx2 x load", "nodes" },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var notes: frontend.Notes = .init(testing.allocator);
         defer notes.deinit();
         try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, try arena.allocator().print("left over\n.subckt load p n w=1\nr1 p n {{w}}\n.ends\nv1 x 0 1\n{s}\n.op\n", .{case[0]})));
         try testing.expect(std.mem.find(u8, notes.rows.items[0].text, case[1]) != null);
+    }
+}
+
+test "an element takes ngspice's second names, as its model's card does" {
+    // Oracle: ngspice 47 on these decks. `min` puts the odd end of four fingers at the source, and the drain leaks more;
+    // the reader knew neither name on an element.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "names\n.model nn nmos level=14 version=4.8.1 geomod=0 rgeomod=0 rsh=10 vth0=0.4 toxe=4n jss=1 jsd=1 jsws=1e-6 jswd=1e-6\n" ++
+        "m1 d g 0 0 nn w=8u l=0.15u nf=4 {s}\nvd d 0 0.5\nvg g 0 {s}\n.op\n";
+    for ([_]struct { []const u8, []const u8, f64 }{
+        .{ "", "0", -5.37253883049e-13 },
+        .{ "min=1", "0", -4.53725386697e-12 },
+        .{ "delvt0=0.05", "0.9", -4.77260212359e-04 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const told = try answer(arena.allocator(), try arena.allocator().print(deck, .{ case[0], case[1] }));
+        try testing.expectApproxEqRel(case[2], try last(told.results[0], "i(vd)"), 1e-5);
     }
 }
 
@@ -913,6 +932,62 @@ test "under uic every node starts at zero, and a source's first step goes throug
     }
 }
 
+test "under uic nothing moves where every terminal of a device with nodes of its own is given one voltage" {
+    // Oracle: no current without a voltage but a substrate's leak, a nanovolt here, and ngspice 47, which takes a device's volts from its outer nodes there
+    // (`MOS1getic`). One alone keeps its nodes in the matrix, three alike are closed over them where their kernel has a block.
+    // `research/models/given_start.py` asks every kind of the library, beside ngspice.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const Case = struct { []const u8, []const u8, []const u8 };
+    for ([_]Case{
+        .{ "diode", "d! a! g! n", "d(is=1e-14 rs=100 cjo=1p)" },
+        .{ "mos1", "m! a! g! s! s! n w=10u l=1u nrd=1 nrs=1", "nmos(level=1 vto=0.5 kp=100u tox=1e-8 rsh=70 cgdo=3e-10 cgso=3e-10)" },
+        .{ "bsim4va", "m! a! g! s! s! n w=10u l=1u nrd=1 nrs=1", "nmos(level=14 version=4.8.2 toxe=3n rsh=70)" },
+        .{ "gummel_poon", "q! a! g! s! n", "npn(is=1e-16 bf=100 rb=100 rc=50 re=1 cje=1p cjc=1p)" },
+        .{ "jfet", "j! a! g! s! n", "njf(beta=1m vto=-2 rd=50 rs=50 cgs=1p cgd=1p)" },
+        .{ "hfet2", "z! a! g! s! n l=1u w=10u", "nhfet(level=6 rd=60 rs=60)" },
+    }) |case| for ([_][]const u8{ "1", "123" }) |copies| {
+        errdefer std.debug.print("{s}, {d} alike\n", .{ case[0], copies.len });
+        if (std.meta.stringToEnum(device.Kind, case[0]) == null) continue; // `-Dmodels=all` has it
+        var deck: std.ArrayList(u8) = .empty;
+        try deck.print(arena.allocator(), "given\nv1 sup 0 2\n.ic v(sup)=2\n.model n {s}\n.tran 1p 100p uic\n", .{case[2]});
+        for (copies) |copy| for ([_][]const u8{ case[1], "\nr! sup a! 1k\nc! g! 0 5f\ncs! s! 0 5f\n.ic v(a!)=2 v(g!)=2 v(s!)=2\n" }) |lines| {
+            try deck.appendSlice(arena.allocator(), try std.mem.replaceOwned(u8, arena.allocator(), lines, "!", &.{copy}));
+        };
+        const told = try answer(arena.allocator(), deck.items);
+        try testing.expectEqual(.complete, told.statuses[0]);
+        const result = told.results[0];
+        for (result.varnames, 0..) |name, column| if (name[0] == 'v') {
+            var row = column;
+            while (row < result.data.len) : (row += result.varnames.len) try testing.expectApproxEqAbs(2, result.data[row], 1e-6);
+        };
+    };
+}
+
+test "under uic a resistance inside a device starts as one drawn outside whose inner end is given the outer volts" {
+    // Oracle: ngspice 47's start, `MOS1getic` and its like: a device has the volts of its outer nodes, without a drop.
+    // Drawn outside, with the inner ends given those volts, nothing is left for a rule to say. The devices conduct:
+    // at one voltage everywhere a node put anywhere on the way would pass.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const Case = struct { kind: []const u8, card: []const u8, inside: []const u8, within: []const u8, outside: []const u8 };
+    for ([_]Case{
+        .{ .kind = "diode", .card = "d(is=1e-14 cjo=1p tt=1n", .inside = "d1 g 0 n\n", .within = " rs=100", .outside = "rs g x 100\nd1 x 0 n\n.ic v(x)=0.9\n" },
+        .{ .kind = "mos1", .card = "nmos(level=1 vto=0.5 kp=100u tox=1e-8 cgdo=3e-10 cgso=3e-10", .inside = "m1 d g 0 0 n w=10u l=1u\n", .within = " rd=70 rs=50", .outside = "rd d x 70\nrs y 0 50\nm1 x g y 0 n w=10u l=1u\n.ic v(x)=2 v(y)=0\n" },
+        // Its channel conducts more at zero volts than either resistance.
+        .{ .kind = "jfet", .card = "njf(beta=10m vto=-2 cgs=1p cgd=1p", .inside = "j1 d g 0 n\n", .within = " rd=50 rs=50", .outside = "rd d x 50\nrs y 0 50\nj1 x g y n\n.ic v(x)=2 v(y)=0\n" },
+        .{ .kind = "gummel_poon", .card = "npn(is=1e-16 bf=100 cje=1p cjc=1p tf=10p", .inside = "q1 d g 0 n\n", .within = " rb=100 rc=50 re=1", .outside = "rc d x 50\nrb g y 100\nre z 0 1\nq1 x y z n\n.ic v(x)=2 v(y)=0.9 v(z)=0\n" },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case.kind});
+        if (std.meta.stringToEnum(device.Kind, case.kind) == null) continue; // `-Dmodels=all` has it
+        const text = "conducts\nv1 sup 0 2\nr1 sup d 1k\nr2 sup g 10k\ncg g 0 1p\n.ic v(sup)=2 v(d)=2 v(g)=0.9\n.options reltol=1e-6\n.tran 1p 100p uic\n.model n {s}{s})\n{s}";
+        const inside = try answer(arena.allocator(), try std.fmt.allocPrint(arena.allocator(), text, .{ case.card, case.within, case.inside }));
+        const outside = try answer(arena.allocator(), try std.fmt.allocPrint(arena.allocator(), text, .{ case.card, "", case.outside }));
+        try testing.expectEqual(.complete, inside.statuses[0]);
+        for ([_][]const u8{ "v(d)", "v(g)" }) |name| try testing.expectApproxEqAbs(try last(outside.results[0], name), try last(inside.results[0], name), 1e-5);
+    }
+}
+
 test "measurements are read as ngspice reads them" {
     // Oracle: a ramp of 1 V in 1 s from 1 s on, by hand; what each prints is the output layer's, tested there.
     const gpa = testing.allocator;
@@ -1098,6 +1173,40 @@ test "a floating gate whose charge is summed along the path stands where slowly 
     try testing.expectApproxEqAbs(0.015691, try last(answers.results[0], "v(out)"), 1e-4);
 }
 
+test "an operating point whose latches stand between their states says how many and names them; a ring's does not" {
+    // Oracle: by hand: two equal inverters in a loop rest at one voltage, where each has a gain over
+    // one, so any push grows; ngspice 47 leaves them there too, by `.op` and through 20 ns, and says
+    // nothing. Three in a loop swing instead, and their point is the only one. A nodeset chooses.
+    // The first node is the one the deck names first: a transistor's drain, `r0`.
+    const models = "cells\n.model n nmos level=1 vto=0.5 kp=100u tox=1e-8\n.model p pmos level=1 vto=-0.5 kp=40u tox=1e-8\nvdd vdd 0 1.8\n";
+    const Case = struct { loops: []const []const []const u8, more: []const u8 = "", says: ?[]const u8 };
+    const three: []const []const []const u8 = &.{ &.{ "q0", "r0" }, &.{ "q1", "r1" }, &.{ "q2", "r2" } };
+    for ([_]Case{
+        .{ .loops = three, .says = "cells of this operating point balanced between two states: 3 (first: r0)" },
+        .{ .loops = three, .more = ".nodeset v(q0)=1.8 v(r0)=0 v(q2)=0 v(r2)=1.8\n", .says = "cells of this operating point balanced between two states: 1 (first: r1)" },
+        .{ .loops = three, .more = ".nodeset v(q0)=1.8 v(r0)=0 v(q1)=1.8 v(r1)=0 v(q2)=0 v(r2)=1.8\n", .says = null },
+        .{ .loops = &.{&.{ "a", "b", "c" }}, .says = null },
+    }) |case| for ([_][]const u8{ ".op\n", ".dc vdd 1.8 1.7 -0.05\n", ".tran 10p 1n\n" }) |analysis| {
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var deck: std.ArrayList(u8) = .empty;
+        try deck.appendSlice(arena.allocator(), models);
+        for (case.loops, 0..) |loop, l| for (loop, 0..) |in, k| {
+            const out = loop[(k + 1) % loop.len];
+            try deck.print(arena.allocator(), "mp{d}{d} {s} {s} vdd vdd p w=2u l=1u\nmn{d}{d} {s} {s} 0 0 n w=1u l=1u\nc{d}{d} {s} 0 10f\n", .{ l, k, out, in, l, k, out, in, l, k, out });
+        };
+        try deck.print(arena.allocator(), "{s}{s}", .{ case.more, analysis });
+        errdefer std.debug.print("{s}\n", .{deck.items});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const answers = try answerWith(arena.allocator(), &notes, deck.items);
+        try testing.expectEqual(.complete, answers.statuses[0]);
+        errdefer for (notes.rows.items) |note| std.debug.print("said: {s}\n", .{note.text});
+        try testing.expectEqual(@as(usize, if (case.says == null) 0 else 1), notes.rows.items.len);
+        if (case.says) |words| try testing.expect(std.mem.startsWith(u8, notes.rows.items[0].text, words));
+    };
+}
+
 test "what cannot run is refused by name and line" {
     // Oracle: by hand, the line and the kind of fault put into each deck.
     tells = false;
@@ -1105,6 +1214,9 @@ test "what cannot run is refused by name and line" {
     const Case = struct { []const u8, frontend.Code, u32 };
     for ([_]Case{
         .{ "t\nv1 a 0 1\nb1 a 0 v=i(v1)\n.op\n", .unsupported, 3 },
+        .{ "t\n.tran 1p 5n\n.end\n", .form, 1 },
+        .{ "v1 a 0 1\n.op\n", .form, 1 },
+        .{ "t\nr1 0 0 1k\nx1 a s\n.subckt s p\n.ends\n.dc temp 0 10 10\n", .form, 1 },
         .{ "t\nv1 a 0 1\nr1 a 0 -5\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 {x}\n.op\n", .unknown, 3 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 none\n.op\n", .unknown, 3 },

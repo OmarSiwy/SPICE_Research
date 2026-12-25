@@ -148,6 +148,9 @@ CARDS = {
     "bsim4_body_tunnel_depleted_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igbmod=1 ngate=5e19 toxe=1e-9", "w=5e-6 l=5e-6", SHORT, ""),
     "bsim4_ends_no_pitch_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=16.88 rgeomod=7 dmcgt=3.59e-8", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_tunnel_ends_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 dlcig=2e-9 toxe=1e-9", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_tunnel_ends_below_zero_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 pigcd=1 lint=-2e-9 toxe=1e-9", "w=1e-6 l=1e-7", SHORT, ""),
+    # Two fingers have no end diffusion at the one side: dmdg over none of them is 0 / 0, which is a short.
+    "bsim4_ends_none_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=7 geomod=5", "w=1e-6 l=1e-7 nf=2 rgeomod=7", SHORT, ""),
     # A transistor that shares its source with its neighbour, as extracted ones do: the area is counted once.
     "bsim4_source_shared_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2", "w=1e-6 l=1e-7 ad=1e-13 pd=1.2e-6 as=0 ps=0", BODY_FORWARD, ""),
     # Six volts over 1.5 nm: the thickness of the charge layer before its smoothing is e^30 of what it is after.

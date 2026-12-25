@@ -86,8 +86,17 @@ pub const Notes = struct {
     /// Says something that stops nothing.
     pub fn warn(notes: *Notes, files: *const Files, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Allocator.Error!void {
         @branchHint(.cold);
+        // A deck of many runs says each thing once.
+        const before = notes.rows.items.len;
+        try notes.append(files, code, false, notes.warnings + 1, place, format, arguments);
+        if (notes.rows.items.len > before) {
+            const last = notes.rows.items[before];
+            for (notes.rows.items[0..before]) |known| if (known.line == last.line and known.code == last.code and std.mem.eql(u8, known.text, last.text) and std.mem.eql(u8, known.path, last.path)) {
+                notes.rows.items.len = before;
+                return;
+            };
+        }
         notes.warnings += 1;
-        try notes.append(files, code, false, notes.warnings, place, format, arguments);
     }
 
     /// `warn` with a sentence that is said of the first place alone, however many it holds of.

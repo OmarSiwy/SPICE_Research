@@ -12,6 +12,8 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 | It says | Usually |
 |---|---|
 | no .model is called this | a typing mistake, or the `.lib` that defines it is missing |
+| the circuit has no node but ground | the only element stands on the first line, which is the title |
+| no coils are coupled so | a `K` above 1, or several that contradict each other |
 | no .subckt is called this | the same; or the call lists a parameter without its `=` |
 | this call names 4 nodes and its subcircuit 5 | a node forgotten on the `X` card |
 | no parameter is called 'x' | defined in another subcircuit, or misspelled |
@@ -24,7 +26,7 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 
 If the first element is missing, it stood on the first line, which is the title.
 
-`NOT COMPLETE` is not a refusal: the deck was read and the analysis gave up. Mostly no operating point was found. Look for a node that only capacitors or current sources hold, two voltage sources in parallel, or a feedback loop that needs a `.nodeset`.
+`NOT COMPLETE` is not a refusal: the deck was read and the analysis gave up. Mostly no operating point was found. Look for a node that only capacitors or current sources hold, two voltage sources in parallel, a voltage source straight across a coil (give the coil its resistance), or a feedback loop that needs a `.nodeset`.
 Where the engine would not run the analysis at all, the last line says why: `refused: its matrix is singular whatever its values` is, for one, two voltage sources across one node, whose currents nothing decides.
 
 ## Not built
@@ -33,26 +35,42 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 |---|---|
 | `E` or `G` with `table`, `poly`, `laplace` | `value=` ([elements](3-elements.md#b-and-values-that-follow-the-circuit)); Verilog-A models, built into the engine |
 | a value that follows a current or the time; a source's, an inductor's or a parameter's that follows a voltage | a B, an E, a G, an R or a C by voltages ([elements](3-elements.md#b-and-values-that-follow-the-circuit)) |
-| `K`, coupled coils | none |
 | `.dc` over a switch with `vh` | a slow ramp and `.tran` |
 | `T`, `O`, `U`, `P`, `Y`, lines | a ladder of L and C |
 | `sffm`, `am`, `trnoise` sources; `pwl` that repeats; `pulse` with a count | `pwl` |
 | the noise of ports (`.sp ... 1`) | `.noise` with the port as its source |
 | `.meas fft` | the figures `.fft` gives by itself |
+| HSPICE's `sweep monte=200` | `.mc 200` |
 | `.ic` without `uic` | `uic`, or `.nodeset` |
 | `ic=` on an element, under `uic` | `.ic` with its nodes |
 | noise away from 27 degrees | none yet |
 | a negative resistance | `G` with its own nodes as control |
 | more than one tone in `.hb`; `.pss` beside `.hb`; small signals and noise about an oscillator | two decks; none yet |
 | 1/f noise in `.hbnoise`, `.pnoise` and `.trannoise` | `.noise`, which has it; a warning says where it is missing |
-| `.disto`, `.mc`, `.phasenoise`, `.stb` and other cards of ESpice | none yet |
+| `.disto`, `.dcmatch`, `.phasenoise`, `.stb` and other cards of ESpice | none yet |
 | `.control` blocks | the cards of the deck; the block is set aside with a warning |
 | Verilog-A at run time (`.hdl`, `.va` files) | build the model in |
+
+## Refused here, passed over there
+
+An old deck may hold one of these. ngspice 47 runs it, without a word that something on the card is lost; here it is refused, and the fix is a word less or a pair of braces.
+
+| Card | ngspice takes |
+|---|---|
+| `x1 a b inv w=4 5` | `w=4`; the 5 is dropped |
+| `x1 a b inv w=2 + 2`, `w={2}*2` | `w=2`; write `w={2 + 2}` |
+| `c1 a 0 1u 5` | 5 farads: the last number, not the first |
+| `.tran 1n 10n uic more`, `.ac dec 5 1 1k more` | the card without its last word |
+| `pulse(0 1 0 1n 1n 5n 10n 3 7 9)` | the first eight numbers; the 7 and the 9 are dropped |
+
+Of several values on one `.param` card, `.param b=1 a=b * 2`, the second ends at its first blank in both, so `a` is 1; here a warning names what is left out. `.param a={2} + 5`, alone on its card, is the other way round: ngspice stops there, and here it is 7.
 
 ## Where this differs from ngspice
 
 - A resistor whose value names a voltage, only to multiply it with zero, has its thermal noise here. ngspice gives such a one none unless it says `noisy=1`. `noisy=0` takes it away in both.
 - `m=` on a call multiplies the `m=` of the elements inside. ngspice replaces it.
+- `m=2` on a call with coupled coils inside is two transformers side by side. ngspice halves the coils and keeps their mutual inductance, which gives twice the voltage.
+- Coupled coils that no real ones could be are refused. ngspice warns "not positive definite" and runs on, in one case to 1e62 V.
 - `.option scale` applies to a BSIM4 transistor's `sa`, `sb` and `sd` as to its other lengths. ngspice does so for cards of `version` 4.5 and below, and not above, where `sa=0.28` is then 28 centimetres.
 - Every BSIM4 card runs by the equations of version 4.8. On SkyWater's cards, which say 4.5, that is at most 0.4% of the current and 0.5% of the largest capacitance.
 - A level 2 transistor with `vmax` and without `nfs` carries nothing under its threshold. ngspice lets it carry up to 0.3 mA there. The deck's reader names such a card.
@@ -61,9 +79,10 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 - A MESFET of level 2 whose gate stands at its flat band, some 0.87 V, has no small signal and no transient here: the run says `NOT COMPLETE`. ngspice goes on with ten million farads at the gate, for its formula divides by a depth that is 0 there. With 10 ohms at source and drain (`rs`, `rd`) or 50 at the gate (`rg`) both programs answer, and alike to four digits.
 - `.options tnom` holds for VBIC too, and `af` is 1 where a BSIM2 card leaves it out, as ngspice's manual says; the program does neither.
 - `.step` is ESpice's; ngspice has no such card.
-- Statistical functions give their nominal value.
-- `.param x = {a} + b`, alone on its card, is the sum. ngspice stops there, unless a random function is in it. With several values on one card each ends at its first blank, in both; what is left out so is named here, and dropped without a word there.
+- Statistical functions give their nominal value, but under an `.mc`. Its numbers are not ngspice's, only their spread is: a run is the same on any number of threads, alone or among others.
+- A `.param` with a random function is drawn once a run, so all that use it move together. ngspice draws anew at every use: with SkyWater's process variation on, two equal transistors on one chip are uncorrelated there (-0.04 over 200 runs), and a current mirror looks far worse than it is.
 - `.end` does not end the deck: cards after it are read, as in ngspice.
 - Results named `i(...)` exist for V, L, E and H.
 - `@m1[gm]`, a value inside a device, is there for the models that name one ([test benches](8-test-benches.md)); BSIM3 and MOS levels 1, 2, 3, 6 and 9 name none. A `.save` of one that is not there says so and gives the rest.
+- Under `uic` a bipolar's substrate junction starts at the volts its nodes are given. ngspice starts it at 0 V whatever they are, so a collector given 2 V falls to about 1 V in the first picosecond where the card has `cjs`. And the excess phase of a card with `ptf` starts empty here, in ngspice with the current the bipolar has: a transistor that conducts from its given volts on is off for some ten times `tf`.
 - `@m1[gm]` is always the slope of `@m1[id]`. ngspice's strays from it by up to 1% where a BSIM4 card limits the velocity (`vtl`).

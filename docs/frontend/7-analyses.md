@@ -35,6 +35,8 @@ If no operating point is found, tell the solver where you expect one:
 
 A nodeset only starts the search there. It cannot change the answer of a circuit that has one, but it chooses between the two of a latch.
 
+A latch has a third answer, halfway between its states, where any push makes it fall. ngspice gives it without a word; here a warning counts such cells and names a node of one, and a `.nodeset` or `.ic` chooses. A latch built of ideal sources by formula is not seen.
+
 ## .dc
 
 `.dc name start stop step`. The name may be
@@ -81,14 +83,14 @@ Results are complex. In `.meas`, `vm(x)` is the magnitude, `vdb(x)` the magnitud
 - `stop`: the end.
 - `start`: results before this time are not kept. The run still begins at 0.
 - `longest`: a limit of your own on the step. Lower it when a waveform looks angular.
-- `uic`: start from initial conditions instead of an operating point. Each node starts where an `.ic` card puts it, and every other at 0 V. A source that is not at 0 V then steps there at time zero, and the capacitors behind it feel that step; name its node in the `.ic` if they should not. The row at time zero holds what the `.ic` gives, and for everything else what the first step finds a hundredth of a print step later; ngspice prints no such row.
+- `uic`: start from initial conditions instead of an operating point. Each node starts where an `.ic` card puts it, and every other at 0 V. A source that is not at 0 V then steps there at time zero, and the capacitors behind it feel that step; name its node in the `.ic` if they should not. The row at time zero holds what the `.ic` gives, and for everything else what the first step finds a hundredth of a print step later; ngspice prints no such row. A node inside a device, behind a series resistance, starts at the volts of its terminal.
 
 ```text
 .ic v(a)=0 v(b)=1.2
 .tran 1p 5n uic
 ```
 
-An oscillator needs this: its operating point is a balance it would never leave.
+An oscillator needs this: its operating point is a balance it would never leave. A latch does not: `.nodeset v(q)=1.8 v(qb)=0` and a plain `.tran` start it on the side you name, from a true operating point.
 
 ## .noise
 

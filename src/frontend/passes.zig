@@ -25,6 +25,7 @@ const names = @import("names.zig");
 const outlines = @import("outline.zig");
 const Control = outlines.Control;
 const Cursor = @import("cursor.zig").Cursor;
+const Draw = @import("dice.zig").Draw;
 const Evaluator = @import("expression.zig").Evaluator;
 const Key = names.Key;
 const Notes = @import("notes.zig").Notes;
@@ -55,6 +56,9 @@ pub const Pass = struct {
     at: f64 = 0,
     /// What the `.step` cards put into the names of its plots: `rl=1000, temp=85`.
     label: []const u8 = "",
+    /// Its numbers, where it is a run of a Monte Carlo; and the row of the card that asks for one.
+    draw: ?Draw = null,
+    scatter: u32 = outlines.none,
 };
 
 /// Something that moves from `start` to `stop` by `step`, and what it is.
@@ -120,6 +124,20 @@ pub fn list(evaluator: *Evaluator) Error![]const Pass {
             });
         };
     };
+    for (controls, 0..) |control, row| if (control.kind == .scatter) {
+        const told = try scatterOf(evaluator, control);
+        const before = steps.items;
+        if (before.len > 0 and before[0].draw != null) return refuse(evaluator, control.card, "a second .mc", .{});
+        if (before.len * @as(u64, told.runs) > passes_max) return refuse(evaluator, control.card, "more than {d} runs of the deck", .{passes_max});
+        steps = .empty;
+        for (before) |outer| for (0..told.runs) |k| {
+            var pass = outer;
+            pass.draw = told.first;
+            pass.draw.?.run += @intCast(k);
+            pass.scatter = @intCast(row);
+            try steps.append(arena, pass);
+        };
+    };
     var passes: std.ArrayList(Pass) = .empty;
     for (steps.items, 0..) |stepped, index| {
         var step = stepped;
@@ -137,7 +155,7 @@ pub fn list(evaluator: *Evaluator) Error![]const Pass {
                 if (sweep.outer) |outer| try overrides.append(arena, .{ .target = outer.target, .name = outer.name, .value = valueAt(outer, j) });
                 const at = valueAt(sweep.inner, k);
                 if (!sweep.inner.is_source) try overrides.append(arena, .{ .target = sweep.inner.target, .name = sweep.inner.name, .value = at });
-                try passes.append(arena, .{ .overrides = overrides.items, .step = step.step, .control = @intCast(row), .point = !sweep.inner.is_source, .at = at, .label = step.label });
+                try passes.append(arena, .{ .overrides = overrides.items, .step = step.step, .control = @intCast(row), .point = !sweep.inner.is_source, .at = at, .label = step.label, .draw = step.draw, .scatter = step.scatter });
             };
         };
     }
@@ -145,6 +163,34 @@ pub fn list(evaluator: *Evaluator) Error![]const Pass {
 }
 
 // ---- private ----
+
+/// `.mc runs [sigma] [seed=n] [first=n]`: how many runs, and the first of them.
+fn scatterOf(evaluator: *Evaluator, control: Control) Error!struct { runs: u32, first: Draw } {
+    var cursor = evaluator.outline.files.at(control.rest);
+    var draw: Draw = .{ .run = 0 };
+    var runs: u32 = 0;
+    var numbers: usize = 0;
+    while (cursor.item()) |item| {
+        const Key_ = enum { seed, first, none };
+        const key: Key_ = if (item.key == 0) .none else std.meta.stringToEnum(Key_, names.spelled(&item.key)) orelse
+            return refuse(evaluator, item.place, "'{s}' of a .mc is not read", .{names.spelled(&item.key)});
+        const value = try evaluator.value(&cursor);
+        if (key == .none and numbers == 1) {
+            if (!(value >= 0) or !std.math.isFinite(value)) return refuse(evaluator, item.place, "elements stray by a share of themselves, not by {d}", .{value});
+            draw.sigma = value;
+        } else {
+            if (!(value >= 0 and value <= std.math.maxInt(u32)) or value != @trunc(value) or numbers > 1) return refuse(evaluator, item.place, "it is '.mc runs [sigma] [seed=n] [first=n]', the runs counted from 0", .{});
+            switch (key) {
+                .seed => draw.seed = @intFromFloat(value),
+                .first => draw.run = @intFromFloat(value),
+                .none => runs = @intFromFloat(value),
+            }
+        }
+        numbers += @intFromBool(key == .none);
+    }
+    if (runs == 0) return refuse(evaluator, control.card, "how many runs: '.mc 200'", .{});
+    return .{ .runs = runs, .first = draw };
+}
 
 /// What a name of a sweep or a step is.
 fn targetOf(evaluator: *Evaluator, word: []const u8, place: Place) Error!Target {
