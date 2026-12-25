@@ -84,9 +84,9 @@ mesh_600.tran	driver	mesh_600.tran.txt
 logic_1k_coil.tran	driver	logic_1k_coil.tran.txt	
 logic_10k_asleep.tran	driver	logic_10k_asleep.tran.txt	
 logic_10k_awake.tran	driver	logic_10k_awake.tran.txt	
-digital_pll_use, card	driver	digital_pll_use.txt	workers=4 window=12 evaluate=cuda repeats=3
-logic_10k, card	driver	logic_10k.txt	workers=4 window=16 evaluate=cuda repeats=3
-layout_rw, card	driver	layout_rw.txt	workers=4 window=12 evaluate=cuda
+digital_pll_use, card	driver	digital_pll_use.txt	workers=4 window=12 evaluate=cuda
+logic_10k, card	driver	logic_10k.txt	workers=4 window=16 evaluate=cuda
+layout_rw_start, card	driver	layout_rw_start.txt	workers=4 window=12 evaluate=cuda
 buck_converter.tran	driver	buck_converter.tran.txt	
 active_filter.tran	driver	active_filter.tran.txt	
 active_filter.ac	driver	active_filter.ac.txt	

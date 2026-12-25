@@ -10,10 +10,10 @@ of docs/OPTIMIZATIONS.md that its run spends its instructions in.
 
 <build>: a folder with bin/vs-driver and bin/circuit-spice (or one of them: the lines of the other are left out), or a file that `record` wrote.
 
-*Instructions* (user space, one worker) repeat to a millionth at any load, so they see what a clock on a busy machine cannot. Red: off by over `MORE`, up or down
-(where threads wait they spin: the least of three runs, and what the three lie apart is granted on top).
-Fewer is as suspicious as more: who takes out a prefetch, a copy that brings data together or a pack by tiles counts less and runs slower. The clock decides. A line on
-the card has the least of its run's nanoseconds instead, off by over `CARD`, for its work is in no counter; `CUDA_VISIBLE_DEVICES=0` before busy.sh asks for them. *Counts* (steps, iterations, factors,
+*Instructions* (user space, one worker) repeat to a millionth at any load, so they see what a clock on a busy machine cannot. Red: off by over `MORE`, up or down. Where several
+threads run they spin while they wait, so there the counts and the answers alone are compared, and a deck as a user types it is counted once more on one thread.
+Fewer is as suspicious as more: who takes out a prefetch, a copy that brings data together or a pack by tiles counts less and runs slower. The clock decides. What a card saves
+is in no counter either: its lines are the clock's, and `CUDA_VISIBLE_DEVICES=0` asks for them. *Counts* (steps, iterations, factors,
 solves, evaluations), what the command prints, and *memory* (the peak, over `ROOM` more) must stay, and the bytes of the answers. *Clock*: red where new over old is off by over `SLOWER` more than the old one's own copy is.
 What each red line may have lost is printed after it: its rows, the largest share first. A line of a held-out circuit has counts alone and names nothing.
 Decks: those of `ledger/`, then of $LEDGER_DECKS: the folder that research/coverage writes (ngspice's `.cir` beside ours) and the testbed's circuits. `command` lines run circuit-spice with
@@ -36,7 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 DECKS = [os.path.join(HERE, "ledger"), *os.environ.get("LEDGER_DECKS", "/home/omare/Documents/Projects/Ongoing/spice-work/coverage/decks:/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/decks").split(":")]
 KIT = os.environ.get("LEDGER_KIT", os.path.expanduser("~/.ciel/sky130A"))
-MORE, ROOM, SLOWER, CARD = 0.005, 0.05, 0.02, 0.15
+MORE, ROOM, SLOWER = 0.005, 0.05, 0.02
 SMALL = 64  # MB: under it a peak hangs on which page came first
 SAMPLES = 20_000
 AT_ONCE = 6  # programs side by side
@@ -66,7 +66,8 @@ def lines(asked=()):
         if not asked or name in asked:
             card = "evaluate=cuda" in words
             if not card or os.environ.get("CUDA_VISIBLE_DEVICES", "0"):  # busy.sh hides the card from whoever does not ask for it
-                yield {"name": name, "program": program, "deck": deck, "words": words.split(), "held": deck.split(".")[0] in held, "card": card}
+                yield {"name": name, "program": program, "deck": deck, "words": words.split(), "held": deck.split(".")[0] in held, "card": card,
+                       "several": any(word.startswith("workers=") and word != "workers=1" for word in words.split())}
 
 
 def typed(deck, folder):
@@ -92,6 +93,11 @@ def command(line, build, folder):
     return [os.path.join(build, "bin", "circuit-spice"), typed(deck, folder), *line["words"], f"out={out}"], out
 
 
+def seen(line):
+    """The surroundings of a run: a card's driver is found by its path."""
+    return os.environ | {"LD_LIBRARY_PATH": "/run/opengl-driver/lib"} if line["card"] else None
+
+
 def has(build, line):
     return os.path.exists(os.path.join(build, "bin", "vs-driver" if line["program"] == "driver" else "circuit-spice"))
 
@@ -111,37 +117,39 @@ def told(line, out, printed):
     return counts, hashlib.sha1("\n".join(row for row in text.decode().split("\n") if row.startswith("row ")).encode()).hexdigest()[:12]
 
 
-def measure(line, build):
-    """One run of a line: its instructions, its peak memory in MB (perf's own 20 in a small one), its counts, the sum of its answers."""
+def once(line, build, more=()):
+    """One run: its instructions, its peak memory in MB, its counts, the sum of its answers."""
     with tempfile.TemporaryDirectory(dir="/dev/shm") as folder:
         words, out = command(line, build, folder)
         stat, peak = os.path.join(folder, "stat"), os.path.join(folder, "peak")
-        seen = os.environ | {"LD_LIBRARY_PATH": "/run/opengl-driver/lib"} if line["card"] else None
-        done = subprocess.run([sys.executable, "-I", "-c", WATCH, peak, tool("perf"), "stat", "-x,", "-o", stat, "-e", "instructions:u", *words], capture_output=True, text=True, errors="replace", cwd=folder, env=seen)
+        done = subprocess.run([sys.executable, "-I", "-c", WATCH, peak, tool("perf"), "stat", "-x,", "-o", stat, "-e", "instructions:u", *words, *more],
+                              capture_output=True, text=True, errors="replace", cwd=folder, env=seen(line))
         counts, answers = told(line, out, done.stdout)
         found = re.search(r"^(\d+),,instructions", open(stat).read(), re.M) if os.path.exists(stat) else None
         if not found or int(found[1]) == 0:
             raise RuntimeError(f"{line['name']}: {words[0]} did not run: {done.stderr[-300:]}")
-        ran = re.search(r"^run_ns (.*)$", open(out).read(), re.M) if line["card"] and os.path.exists(out) else None
-        return {"instructions": min(map(int, ran[1].split())) if ran else int(found[1]), "memory": int(open(peak).read()) / 1024, "counts": counts | {"exit": done.returncode}, "answers": answers}
+        return {"instructions": int(found[1]), "memory": int(open(peak).read()) / 1024, "counts": counts | {"exit": done.returncode}, "answers": answers}
 
+
+def measure(line, build):
+    """What the ledger compares of a line. Threads that wait spin, so where several run no instruction is counted; a deck as a user types it runs once more on one thread for that."""
+    found = once(line, build)
+    if line["program"] == "driver":
+        return found | {"instructions": None} if line["several"] else found
+    alone = once(line, build, ["threads=1"])
+    same = {} if alone["answers"] == found["answers"] else {"on one thread": alone["answers"]}
+    return alone | {"counts": found["counts"] | same, "answers": found["answers"]}
 
 
 def record(build, asked=()):
-    """Every line's measures."""
+    """Every line's measures, those on the card one at a time."""
     if os.path.isfile(build):
         kept = json.load(open(build))
         return {name: kept[name] for name in kept if not asked or name in asked}
-    mine = sorted((line for line in lines(asked) if has(build, line)), key=lambda line: line["card"])
-    alone = {line["name"]: measure(line, build) for line in mine if line["card"]}  # one user at a time
-    mine = [line for line in mine if not line["card"]]
+    mine = [line for line in lines(asked) if has(build, line)]
     with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
-        runs = [[pool.submit(measure, line, build) for _ in range(1 if "workers=" not in " ".join(line["words"]) and line["program"] == "driver" else 3)] for line in mine]  # waiting threads spin, which only adds
-        kept = {}
-        for line, some in zip(mine, runs):
-            found = sorted((run.result() for run in some), key=lambda one: one["instructions"])
-            kept[line["name"]] = found[0] | {"spread": found[-1]["instructions"] / max(found[0]["instructions"], 1) - 1}
-        return kept | alone
+        kept = dict(zip((line["name"] for line in mine if not line["card"]), pool.map(lambda line: measure(line, build), (line for line in mine if not line["card"]))))
+    return kept | {line["name"]: measure(line, build) for line in mine if line["card"]}
 
 
 def expect(path, new, why, asked):
@@ -178,14 +186,15 @@ def counts(old, new, asked):
         if not a or not b:
             continue
         said = [f"{key} {a['counts'].get(key)} to {b['counts'].get(key)}" for key in sorted({*a["counts"], *b["counts"]}) if a["counts"].get(key) != b["counts"].get(key)]
-        more, room = b["instructions"] / max(a["instructions"], 1) - 1, max(b["memory"], SMALL) / max(a["memory"], SMALL) - 1
+        uncounted = line["held"] or a["instructions"] is None
+        more, room = 0 if uncounted else b["instructions"] / a["instructions"] - 1, max(b["memory"], SMALL) / max(a["memory"], SMALL) - 1
         said += [f"answers {a['answers']} to {b['answers']}"] * (a["answers"] != b["answers"])
         if not line["held"]:
-            said += [f"memory {a['memory']:.0f} to {b['memory']:.0f} MB"] * (abs(room) > ROOM) + ["ask the clock"] * (abs(more) > (CARD if line["card"] else MORE + max(a.get("spread", 0), b.get("spread", 0))))
+            said += [f"memory {a['memory']:.0f} to {b['memory']:.0f} MB"] * (abs(room) > ROOM) + ["ask the clock"] * (abs(more) > MORE)
         bad = bool(said)
         if "expected" in a:
             said.append(f"(expected, and in the baseline: {a['expected']})")
-        print(f"{'RED ' if bad else 'ok  '} {line['name']:34} {'nanoseconds ' if line['card'] else 'instructions'} {'not compared' if line['held'] else f'{100 * more:+.2f}%'}  {'; '.join(said) or 'answers ' + b['answers']}", flush=True)
+        print(f"{'RED ' if bad else 'ok  '} {line['name']:34} instructions {'not compared' if uncounted else f'{100 * more:+.2f}%'}  {'; '.join(said) or 'answers ' + b['answers']}", flush=True)
         if bad:
             red += 1
             blame(line, rows)
@@ -193,7 +202,7 @@ def counts(old, new, asked):
     return red > 0
 
 
-def clock(old, new, asked, turns=9):
+def clock(old, new, asked):
     """The least of a process's repeats, in turns with a fresh copy of each program (one file keeps its pages, and unlucky ones cost up to 1.39 times)."""
     rows, red, cores = carried(), 0, os.environ.get("CPUS", "4-7")
     for line in lines(asked):
@@ -201,13 +210,13 @@ def clock(old, new, asked, turns=9):
             continue
         took = {side: [] for side in ("old", "new", "copy")}
         with tempfile.TemporaryDirectory(dir="/dev/shm") as folder:
-            for turn in range(turns):
+            for turn in range(3 if line["card"] else 9):
                 for side in (("old", "new", "copy") if turn % 2 == 0 else ("copy", "new", "old")):
                     words, out = command(line, new if side == "new" else old, folder)
                     words[0] = shutil.copy(words[0], os.path.join(folder, f"program-{side}"))
                     done = subprocess.run(["taskset", "-c", cores, "/usr/bin/env", "python3", "-c",
                                            "import subprocess,sys,time; t=time.perf_counter(); c=subprocess.run(sys.argv[1:],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode; print(time.perf_counter()-t)", *words],
-                                          capture_output=True, text=True, cwd=folder)
+                                          capture_output=True, text=True, cwd=folder, env=seen(line))
                     ran = re.search(r"^run_ns (.*)$", open(out).read(), re.M) if line["program"] == "driver" and os.path.exists(out) else None
                     took[side].append(min(map(int, ran[1].split())) * 1e-9 if ran else float(done.stdout))
         ratio = statistics.median(b / statistics.mean((a, c)) for a, b, c in zip(took["old"], took["new"], took["copy"]))
@@ -243,7 +252,7 @@ def function(name):
 
 def sampled(line, build):
     """A line's samples, one every so many instructions: each address's weight, and its (file, function) pairs, the inlined ones and those around them."""
-    total = max(measure(line, build)["instructions"], 10_000_000)
+    total = max(once(line, build)["instructions"], 10_000_000)
     with tempfile.TemporaryDirectory(dir="/dev/shm") as folder:
         words, _ = command(line, build, folder)
         data = os.path.join(folder, "data")
