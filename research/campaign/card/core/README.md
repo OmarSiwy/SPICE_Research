@@ -474,3 +474,14 @@ Of 56.3 s on the RTX 3070 beside 16 cores (46.0 the card, 8.4 the inverses, 2.0 
 
 The two cards' ratio on the solve is 4.0 here (45.98 s for 11.43), not 5: 16 for the transistors, 1.6 to 2.3 for the long pieces, 3.4 to 3.7 for the rest.
 
+### Lever 1, long rows over several groups: its line (25 December 2026, before its code)
+
+A row of over 4,096 entries, for which a group's 32 pieces would be over 128 long, is cut into parts of at most 32 pieces of 64. A part is a row of its own in the product, its sum laid behind the unknowns; a second launch of the same kernel adds a row's parts. Shorter rows are cut as before, so a circuit without such a row keeps its bytes and its launches. It goes in if:
+
+1. `layout_rw` takes at least 3 s less of the 56.3 on the RTX 3070, in turns with the program before it, alone on the machine;
+2. it takes the same 1,015 steps and 1 rejected, reads 0xa5a5a5a5, and gives the same bytes run after run;
+3. every node of `layout_100k` stands within 1e-5 V of the host's window, as before; how far the sums' new order moves a node is written down;
+4. `digital_pll_use`, `caravel_clocking_use`, `logic_10k` and `sram_10k` give the bytes they gave, in at most 1.01 of the time;
+5. a test holds a product with such a row to its definition, seen red without the second launch;
+6. it costs at most 40 lines of `src/`.
+
