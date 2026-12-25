@@ -2882,6 +2882,20 @@ before the card (now the card first). Shapes differ where a card fixes a whole e
 *Held-out circuits were used,* against the rule of `research/coverage/circuits.tsv`: the line itself judges by `gilbert_mixer` and `vreg`, and the two shapes without a resistance are `vreg`'s own cards.
 So neither says anything of a circuit not seen; without them the middle is 0.95 of 12 rows. Evaluation is now 20 to 50% of a run; the rest is
 assembly, factor and steps, and on `linear_supply` and `bandgap` devices without a kernel, the diode and MOS1.
+*The rows still lost, split* (25 December 2026, `main` 9a05da98, the table's harness, one core; the lost rows at the median of six turns of three first runs, the rest one turn). 8 of 18 counted rows are lost as at 1acd50ab, the median 1.18 for 1.21. Milliseconds; the parts are a first run's, by a second driver with the probe:
+
+| Row | Gain | ngspice | Ours | Evaluation | Stamp to convergence test, step control | Plan, schedule, symbolic, output | Gain if the first run cost as a warm one | Iterations, ours and ngspice's |
+|---|---|---|---|---|---|---|---|---|
+| `colpitts.op` | 0.32 | 0.086 | 0.271 | 0.01 | 0.03 | 0.27 | 1.0 | 9, 6 |
+| `lna_sige.op` | 0.37 | 0.160 | 0.431 | 0.05 | 0.05 | 0.30 | 0.95 | 11, 6 |
+| `bandgap.dc` | 0.54 | 1.050 | 1.941 | 0.73 | 0.78 | 0.21 | 0.63 | 622, 582 |
+| `vreg.dc` | 0.74 | 0.996 | 1.341 | 0.45 | 0.41 | 0.40 | 0.95 | 220, 195 |
+| `schmitt_sweep.down` | 0.77 | 1.500 | 1.943 | 0.32 | 1.27 | 0.19 | 0.92 | 1,176, 1,197 |
+| `schmitt_sweep.dc` | 0.83 | 1.379 | 1.662 | 0.26 | 1.07 | 0.37 | 1.0 | 937, 1,061 |
+| `bandgap.tran` | 0.91 | 5.145 | 5.658 | 2.78 | 2.52 | 0.34 | 0.98 | 2,035, 2,231 |
+
+The eighth is `opamp_741.ac`, 0.64, held out: its time is all that was looked at, and it stays closed (the lead, 25 December). The warm run is the best of five in one process, so that column flatters us.
+What is lost is the first run in most rows; beside it the work around the evaluation, 1.1 us an iteration of two transistors where ngspice's factor and solve take 0.25. `bandgap` has three MOS1 without a kernel, some 300 ns each for a bipolar's 137: with one its sweep would stand at about 0.64.
 
 **VK13. The reference's row and column only where the model has them. (The line below was committed before its code, 24 December 2026.)**
 A kernel stages nothing for its reference (VK3); the core restores its row and column as minus the sum of the others', for every partial. Where
