@@ -134,6 +134,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
             asked.settings.names = asked.settings.names or cursor.text[cursor.at] == '@';
         },
         .initial, .nodeset, .step, .four, .fft => {},
+        .scatter => rests.* = true,
     }
 }
 

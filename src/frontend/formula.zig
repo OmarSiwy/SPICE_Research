@@ -26,7 +26,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const device = @import("device");
 const names = @import("names.zig");
-const Builtin = @import("expression.zig").Builtin;
+const Builtin = @import("builtin.zig").Builtin;
 const Key = names.Key;
 
 /// The nodes one card of `bsource.va` follows.

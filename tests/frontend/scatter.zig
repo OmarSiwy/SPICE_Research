@@ -1,0 +1,176 @@
+//! Suite: Monte Carlo and mismatch, from the deck to the table: what is
+//! drawn once a run and what once a device, by which spread, that a run is
+//! the same whoever computes it and whenever, and what is told.
+//! Cites: ngspice 47 `frontend/numparam/xpressn.c` (`agauss`, `gauss`,
+//! `aunif`, `unif`, `limit`); research/frontend/monte-carlo.md.
+//!
+//! Contents:
+//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const exec = @import("exec");
+const frontend = @import("frontend");
+const plan = @import("plan");
+const run = @import("run");
+
+const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
+
+const Unpinned = struct {
+    pub fn prepare(_: Unpinned, _: *run.Session) void {}
+};
+
+// ---- private ----
+
+/// The answers of the deck `text` by `workers` workers; in `arena`. What was said goes into `notes`.
+fn answerWith(arena: Allocator, notes: *frontend.Notes, workers: u32, text: []const u8) !frontend.Simulated {
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, workers);
+    defer pool.deinit(gpa);
+    var deck = try frontend.readText(gpa, testing.io, &pool, notes, "deck", text);
+    defer deck.deinit();
+    var memory: run.Memory = .init(gpa, testing.io);
+    defer memory.deinit();
+    return deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, Unpinned{});
+}
+
+/// The one table of the deck `text`.
+fn tableOf(arena: Allocator, text: []const u8) !core.Result {
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
+    const told = try answerWith(arena, &notes, 1, text);
+    try testing.expectEqual(1, told.results.len);
+    try testing.expectEqualStrings("Monte Carlo", told.results[0].plotname);
+    return told.results[0];
+}
+
+/// Column `name` of `table`, a value a run; in `arena`.
+fn column(arena: Allocator, table: core.Result, name: []const u8) ![]f64 {
+    for (table.varnames, 0..) |varname, at| if (std.mem.eql(u8, varname, name)) {
+        const values = try arena.alloc(f64, table.npoints);
+        for (values, 0..) |*value, row| value.* = table.data[row * table.varnames.len + at];
+        return values;
+    };
+    std.debug.print("no column '{s}'\n", .{name});
+    return error.NoColumn;
+}
+
+/// Mean and sigma of `values`, held to `mean` and `sigma` within five errors of a sample: one test in two million fails by chance.
+fn expectSpread(values: []const f64, mean: f64, sigma: f64) !void {
+    const count: f64 = @floatFromInt(values.len);
+    var sum: f64 = 0;
+    for (values) |value| sum += value;
+    var squares: f64 = 0;
+    for (values) |value| squares += (value - sum / count) * (value - sum / count);
+    errdefer std.debug.print("mean {e}, sigma {e}, not {e} and {e}\n", .{ sum / count, @sqrt(squares / (count - 1)), mean, sigma });
+    try testing.expect(@abs(sum / count - mean) <= 5 * sigma / @sqrt(count));
+    try testing.expect(@abs(@sqrt(squares / (count - 1)) - sigma) <= 5 * sigma / @sqrt(2 * count));
+}
+
+// ---- tests ----
+
+test "each function draws with ngspice's spread" {
+    // Oracle: ngspice's formulas, by hand: agauss(m, a, s) has the sigma a / s, gauss(m, r, s) m r / s, aunif(m, a) is
+    // even in m +- a, whose sigma is a / sqrt(3), unif(m, r) the same with m r, and limit(m, a) is m + a or m - a.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "spreads\n.param g=agauss(2,0.3,3) h=gauss(2,0.3,3) u=aunif(2,0.3) w=unif(2,0.1) l=limit(2,0.3)\n" ++
+        "v1 a 0 {g}\nv2 b 0 {h}\nv3 c 0 {u}\nv4 d 0 {w}\nv5 e 0 {l}\nr1 a b 1\nr2 c d 1\nr3 e 0 1\n.op\n.mc 2000\n";
+    const table = try tableOf(arena.allocator(), deck);
+    try testing.expectEqual(2000, table.npoints);
+    const third = 1.0 / @sqrt(3.0);
+    for ([_][]const u8{ "v(a)", "v(b)", "v(c)", "v(d)", "v(e)" }, [_]f64{ 0.1, 0.2, 0.3 * third, 0.2 * third, 0.3 }) |name, sigma| {
+        errdefer std.debug.print("{s}\n", .{name});
+        try expectSpread(try column(arena.allocator(), table, name), 2, sigma);
+    }
+    for (try column(arena.allocator(), table, "v(e)")) |value| try testing.expect(value == 1.7 or value == 2.3);
+    for (try column(arena.allocator(), table, "v(c)")) |value| try testing.expect(@abs(value - 2) <= 0.3);
+    for (try column(arena.allocator(), table, "run"), 1..) |value, due| try testing.expectEqual(@as(f64, @floatFromInt(due)), value);
+}
+
+test "a parameter of the deck is drawn once a run, one of a subcircuit once a call" {
+    // Oracle: by hand. Two cells of 1 mA through 1 k: what the deck draws moves both alike, so their difference is still;
+    // what each cell draws moves them apart, by sqrt(2) of one's spread; an m= is one device drawn once.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "cells\n.param chip=agauss(0,10,1)\n.subckt cell a w=1\n.param own=agauss(0,50,1)\ni1 0 a 1m\nr1 a 0 '1k+chip+own/sqrt(w)'\n.ends\n" ++
+        "x1 a cell\nx2 b cell\nx3 c cell w=4\nx4 d cell w=4\n.op\n.mc 2000\n";
+    const table = try tableOf(arena.allocator(), deck);
+    var cells: [4][]f64 = undefined;
+    for (&cells, [_][]const u8{ "v(a)", "v(b)", "v(c)", "v(d)" }) |*cell, name| cell.* = try column(arena.allocator(), table, name);
+    try expectSpread(cells[0], 1, @sqrt(0.05 * 0.05 + 0.01 * 0.01));
+    const apart = try arena.allocator().alloc(f64, cells[0].len);
+    for (apart, cells[0], cells[1]) |*into, one, two| into.* = one - two;
+    try expectSpread(apart, 0, 0.05 * @sqrt(2.0));
+    for (apart, cells[2], cells[3]) |*into, one, two| into.* = one - two;
+    try expectSpread(apart, 0, 0.025 * @sqrt(2.0));
+    const together = try tableOf(arena.allocator(), "chip\n.param chip=agauss(0,10,1)\n.subckt cell a\ni1 0 a 1m\nr1 a 0 '1k+chip'\n.ends\nx1 a cell\nx2 b cell\n.op\n.mc 50\n");
+    for (try column(arena.allocator(), together, "v(a)"), try column(arena.allocator(), together, "v(b)")) |one, two| try testing.expectEqual(one, two);
+}
+
+test "a run is itself: on any workers, alone, and beside other cards" {
+    // Oracle: the same deck. A draw hangs on the seed, the run and the names of what it is for, and on nothing else.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "same\n.subckt cell a\ni1 0 a 1m\nr1 a 0 {agauss(1k,50,1)}\nr2 a 0 {agauss(1k,50,1)}\n.ends\nx1 a cell\nx2 b cell\n.op\n";
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const text = struct {
+        fn of(gpa: Allocator, before: []const u8, card: []const u8) ![]const u8 {
+            return std.mem.concat(gpa, u8, &.{ before, card });
+        }
+    }.of;
+    const one = (try answerWith(arena.allocator(), &notes, 1, try text(arena.allocator(), deck, ".mc 40\n"))).results[0];
+    const eight = (try answerWith(arena.allocator(), &notes, 8, try text(arena.allocator(), deck, ".mc 40\n"))).results[0];
+    try testing.expectEqualSlices(f64, one.data, eight.data);
+    const alone = (try answerWith(arena.allocator(), &notes, 1, try text(arena.allocator(), deck, ".mc 1 first=17\n"))).results[0];
+    try testing.expectEqualSlices(f64, one.data[16 * one.varnames.len ..][0..one.varnames.len], alone.data);
+    const other = (try answerWith(arena.allocator(), &notes, 1, try text(arena.allocator(), deck, ".mc 40 seed=2\n"))).results[0];
+    try testing.expect(!std.mem.eql(f64, one.data, other.data));
+    const beside = (try answerWith(arena.allocator(), &notes, 1, "same\nr9 z 0 5\nv9 z 0 {agauss(1,1,1)}\n.subckt cell a\ni1 0 a 1m\nr1 a 0 {agauss(1k,50,1)}\nr2 a 0 {agauss(1k,50,1)}\n.ends\nx0 y cell\nx1 a cell\nx2 b cell\n.op\n.mc 40\n")).results[0];
+    try testing.expectEqualSlices(f64, try column(arena.allocator(), one, "v(b)"), try column(arena.allocator(), beside, "v(b)"));
+    // Two resistors of one text in one cell are two draws.
+    const cell = try column(arena.allocator(), one, "v(a)");
+    var differ = false;
+    for (cell) |value| differ = differ or @abs(value - cell[0]) > 1e-6;
+    try testing.expect(differ);
+}
+
+test "measurements are gathered, a row a run, and a sweep of all elements by one sigma" {
+    // Oracle: by hand. The time to half of a step through R and C is R C ln 2, and so is its spread by R's; ESpice's
+    // `.mc runs sigma` moves each element by that share of itself: a source of 1 V by 0.05 V.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const delays = try tableOf(arena.allocator(), "delay\nv1 a 0 pulse(0 1 0 1p 1p 1 2)\nr1 a b {agauss(1k,30,1)}\nc1 b 0 1n\n.option reltol=1e-5\n.tran 10n 3u\n" ++
+        ".meas tran half when v(b)=0.5 rise=1\n.meas tran late param='half*2'\n.mc 200\n");
+    try testing.expectEqual(3, delays.varnames.len);
+    const half = try column(arena.allocator(), delays, "half");
+    try expectSpread(half, 1e-6 * @log(2.0), 0.03e-6 * @log(2.0));
+    for (half, try column(arena.allocator(), delays, "late")) |one, two| try testing.expectApproxEqRel(2 * one, two, 1e-12);
+    const sources = try tableOf(arena.allocator(), "all\nv1 out 0 1\nr1 out 0 1k\n.mc 2000 0.05\n");
+    try expectSpread(try column(arena.allocator(), sources, "v(out)"), 1, 0.05);
+    const still = try tableOf(arena.allocator(), "all\nv1 in 0 10\nr1 in out 1000\nr2 out 0 3000\n.mc 9 0\n");
+    for (try column(arena.allocator(), still, "v(out)")) |value| try testing.expectEqual(7.5, value);
+}
+
+test "a deck in which nothing is drawn is told so, and without the card nothing is" {
+    // Oracle: by hand; ngspice's nominal value, the first argument, is what a deck without the card has.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const deck = "switch\n.param mc_switch=0 r=agauss(1k,100,1)\nv1 a 0 1\nr1 a b 1k\nr2 b 0 {1k+mc_switch*agauss(0,100,1)}\n.op\n";
+    _ = try answerWith(arena.allocator(), &notes, 1, deck ++ ".mc 20\n");
+    for (notes.rows.items) |note| {
+        if (std.mem.find(u8, note.text, "drawn") != null) break;
+    } else return error.NotTold;
+    const nominal = try answerWith(arena.allocator(), &notes, 1, deck);
+    try testing.expectEqualStrings("Operating Point", nominal.results[0].plotname);
+    for ([_][]const u8{ ".mc\n", ".mc 0\n", ".mc 10 colour=1\n", ".mc 1.5\n" }) |card| {
+        errdefer std.debug.print("{s}", .{card});
+        try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, 1, try std.mem.concat(arena.allocator(), u8, &.{ deck, card })));
+    }
+}

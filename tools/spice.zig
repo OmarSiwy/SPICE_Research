@@ -181,6 +181,8 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     var status: u8 = 0;
     for (answers.results, answers.statuses) |result, ended| {
         if (ended != .complete) status = 1;
+        // Its spread is printed below, not its rows.
+        if (std.mem.startsWith(u8, result.plotname, frontend.Answers.scatter_plot)) continue;
         try writer.print("\n{s}: ", .{result.plotname});
         if (ended != .complete) try writer.print("NOT COMPLETE ({t}), ", .{ended});
         try writer.print("{d} point{s}\n", .{ result.npoints, plural(result.npoints) });
@@ -205,6 +207,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
         try advise.printRefusal(answers.refusal, writer);
         try writer.writeByte('\n');
     }
+    try answers.printSpreads(writer);
     try answers.printMeasures(writer, measures);
     return status;
 }
