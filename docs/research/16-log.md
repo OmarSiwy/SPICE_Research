@@ -9,7 +9,6 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| fault: `pwr()` of constants inside a formula loses its sign | `v='pwr(-2,3)*v(c)'` gives 8 for ngspice's -8; the constant is folded by the rule of `.param` | with c6 |
 | fault: the forecast never ends for a source with a delay or an edge of 1e-18 s | five lines, `pulse(0 1 1e-18 1u 1u 1u 10u)` over 10 us: without `threads=` no end after 10 s, with it 146 points in 0.02 s; found by an agent that types each line of the guide | `src/advise/extent.zig`, with `steps` |
 | decided: the short look goes in with two of its four lines missed | 3,876 and 4,074 cycles beside the evaluation where 2,330 and 2,680 were asked, 29 code lines where none were; but `schmitt_sweep` 0.78, `bandgap` 0.80, `vreg` 0.87 of the instructions, no one of 132 rows over 1.0005, the same steps and iterations; small sweeps are where we lose to ngspice. After `nodeset-offset`: on its own it carried a nodeset into the next point, 1.423 V for 1.538 | SI1, branch `small-iteration` |
 | decided: an ESpice dialect for SPRack, and after the paper the netlists of the Conformance-Suite as SPRack Python (the owner, 25 December) | a fork, OmarSiwy/SPRack, with `espice.spgrammar` for the language of `docs/frontend`, begun now; after the paper the suite's netlists in SPRack form, a bench in Python here that writes each in any dialect, and ngspice, Xyce and VACASK raced on them | `spice-work/sprack-fork` |
