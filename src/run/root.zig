@@ -348,10 +348,9 @@ const Spine = struct {
                     if (fault) |found| return .{ .parameter = found };
                 };
                 // So is a node to be held at other volts than a source gives it.
-                if (@hasField(A.Params, "held")) for (view.lanes) |lane| {
-                    const held = operating_point.held.of(spine.gpa, .{ .circuit = spine.session.circuit, .system = &topology.system }, rows[spine.row_queries[lane.index()].params]) catch return .out_of_memory;
-                    if (held == .clash) return .{ .held = held.clash };
-                    spine.gpa.free(held.free);
+                if (@hasField(A.Params, "held")) for (view.lanes) |lane| switch (operating_point.held.of(spine.gpa, .{ .circuit = spine.session.circuit, .system = &topology.system }, rows[spine.row_queries[lane.index()].params]) catch return .out_of_memory) {
+                    .clash => |clash| return .{ .held = clash },
+                    .free => |free| spine.gpa.free(free),
                 };
                 // So is what walks no path where a charge is only given along one: a periodic analysis, and an alternating
                 // sensitivity, which moves a device from a point it remembers.
@@ -376,7 +375,7 @@ const Spine = struct {
                         .minimum_degree, .independent_sets => &topology.sparse,
                         .nested_dissection => &topology.dissected.?,
                     },
-                    .form = @enumFromInt(@intFromEnum(placed.where.solve_form)),
+                    .form = @fromBackingInt(@intCast(@backingInt(placed.where.solve_form))),
                     .schedule = if (form_schedule.*) |*built| built else null,
                     .lanes = if (placed.where.ordering == .independent_sets) &topology.lanes.? else null,
                 };
@@ -417,7 +416,9 @@ const Spine = struct {
                 if (placed.what.bypass != .none and !@hasField(@TypeOf(context), "bypass")) return .{ .not_built = .bypass };
                 if (placed.what.estimator == .multilevel and !@hasField(@TypeOf(context), "estimator")) return .{ .not_built = .estimator };
                 inline for (.{ "bypass", "initialiser", "estimator", "sweep" }) |name| if (@hasField(@TypeOf(context), name)) {
-                    @field(context, name) = switch (@field(placed.what, name)) { inline else => |choice| @field(@FieldType(@TypeOf(context), name), @tagName(choice)) };
+                    @field(context, name) = switch (@field(placed.what, name)) {
+                        inline else => |choice| @field(@FieldType(@TypeOf(context), name), @tagName(choice)),
+                    };
                 };
                 if (spine.planning != null) return null;
                 const schedule = spine.schedule.?;
