@@ -1376,8 +1376,8 @@ Accepted steps are committed to transistors whose charge is summed along the pat
 and ngspice's transient with every input still moves no node of it by 1 mV in 1 us; (2) the three layouts of C13 no slower than now, and `digital_pll_use`
 either finds a point that ngspice holds so, or fails as now; (3) the tests of C13 and K26 pass unchanged, their levels by hand; (4) every deck that has a point
 without C13 keeps its bytes; (5) at most 60 lines in `src/`. `dac` waits for `mos2-vmax`.
-*Result, 25 December 2026: held but for one judge.* `smult20` finds its point in 7.6 s, `pc_frame` in 11.7, `dac` in 0.8 on four busy cores; ngspice 47 none for the first in
-170 s, 131 s for the second, some 5 for the third. (1) Every node put at our volts, every source held still: ngspice moves none of `smult20`, `dac`, `digital_pll`, `caravel_clocking` and
+*Result, 25 December 2026: held but for one judge.* `dac` finds its point in 0.66 s, `smult20` in 6.7, `pc_frame` in 9.6 on four cores, the least of three runs beside others' work
+and so upper bounds; ngspice 47 with KLU on one core takes 7.6 and 84 s for the first and the last, a run each, and had none for `smult20` when it was stopped at 170 s of a clock that may have run through a halt. (1) Every node put at our volts, every source held still: ngspice moves none of `smult20`, `dac`, `digital_pll`, `caravel_clocking` and
 `caravel_clocking_use` by more than 0.31 uV in 1 us (the table below). **For `pc_frame` it gives no verdict:** it cannot take its first step there under any option tried. Our own transient holds its 35,098 unknowns
 within 1 nV; ngspice's own point is over 1 V away at 269 of its 6,527 nodes, and nobody knows
 yet which is right: it was put down to two states of a memory at first, but the circuit has no cross-coupled pair. (2) and (4) The three layouts have today's bytes; `digital_pll_use` fails as before. (3) Pass. (5) 59 lines.

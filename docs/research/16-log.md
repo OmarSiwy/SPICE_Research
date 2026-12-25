@@ -85,7 +85,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| fault: one stray wire between two capacitors kept a circuit from its operating point | `smult20`, 11,559 transistors, 7.6 s now, ngspice 47 none in 170 s; `pc_frame` 11.7 s, `dac` 0.8 with level 2 mended | C14 |
+| fault: one stray wire between two capacitors kept a circuit from its operating point | `smult20`, 11,559 transistors, 6.7 s now on four cores beside others' work, ngspice 47 none when stopped at 170 s (clock ran through a halt, perhaps); `pc_frame` 9.6 s for ngspice's 84, `dac` 0.66 for 7.6 | C14 |
 | fault: a floating gate whose charge is summed along the path stood 12 mV off | 0.08 mV now, the sources raised by shares; ngspice 47 itself has 1.1658 V with sources that jump, 1.1447 raised, 1.1577 by `.op` | C14 |
 | out: the settling's steps committed alone | three lines closed 33 mV against an oracle that was itself one leap; against the slow rise 21 mV off for 12 | C14 |
 | open: the size of each rise from the charge's own error, as a transient's step is | a sixteenth a step leaves 0.08 mV with 1 pF behind the inverter, 0.6 to 1.1 with 1 fF | C14 |
