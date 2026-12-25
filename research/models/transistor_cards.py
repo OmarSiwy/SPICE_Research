@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Random cards of the old transistor levels, ours against ngspice: every terminal's current at rest and its capacitive part at 1 MHz.
 
-Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <mos1|mos2|mos3|mos6|mos9|jfet|jfet2> <cards> <seed> [always=<name>,...]
+Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <mos1|mos2|mos3|mos6|mos9|jfet|jfet2|mes|mesa|hfet1|hfet2> <cards> <seed> [always=<name>,...]
 
 Every parameter of the level and of its element is there with a chance of 0.1, 0.3 or 0.6 a card, those of `always` in each, and
 one in ten of those that may be is given as 0, which is not the same as left out. A card stands at 24 biases, both directions of the channel and a bulk a little forward among them, each transistor on sources of its
@@ -45,6 +45,14 @@ THIRD = MOS | SHORT | {
     "kp": power(-6, -4), "eta": power(-2, 0), "theta": power(-2, -0.5), "kappa": power(-2, 0.3), "delvto": between(-0.3, 0.3), "xl": between(-1e-7, 1e-7),
     "wd": power(-8, -7), "xw": between(-1e-7, 1e-7),
 }
+HETERO = {
+    "rd": power(0, 2), "rs": power(0, 2), "rdi": power(0, 2), "rsi": power(0, 2), "lambda": between(0.01, 0.2), "mu": between(0.02, 0.5), "vs": between(0.7e5, 2e5), "eta": between(1.1, 2), "m": between(1, 4),
+    "mc": between(2, 4), "sigma0": between(0.02, 0.15), "vsigmat": between(0.2, 1.2), "vsigma": between(0.05, 0.3), "nmax": power(16, 16.7), "gamma": between(2, 4), "epsi": between(1e-10, 1.2e-10), "del": between(0.02, 0.06),
+}
+LAYERS = {
+    "vto": between(-0.5, 0.5), "di": power(-7.7, -7.1), "deltad": power(-8.7, -8), "delta": between(2, 5), "p": between(0.8, 1.2), "eta1": between(1.5, 2.5), "eta2": between(1.5, 2.5), "d1": power(-7.8, -7.2),
+    "d2": power(-7, -6.5), "vt1": between(0.2, 1), "vt2": between(-0.5, 0.5), "kvto": power(-4, -3), "kmu": power(-4, -3), "klambda": power(-4, -3),
+}
 MODELS = {
     "mos1": ("nmos", "pmos", 1, MOS | {"kp": power(-6, -4), "lambda": power(-3, -1)}),
     "mos2": ("nmos", "pmos", 2, MOS | SHORT | {"kp": power(-6, -4), "lambda": power(-3, -1), "uexp": between(0.05, 0.5), "ucrit": power(3, 5), "neff": between(0.5, 10)}),
@@ -65,6 +73,25 @@ MODELS = {
         "hfg1": power(-3, -2), "hfg2": power(-3, -2), "hfeta": power(-3, -1), "hfe1": power(-3, -2), "hfe2": power(-3, -2), "taug": power(-9, -6), "taud": power(-9, -6),
         "xc": between(0, 1), "acgam": power(-3, -1),
     }),
+    "mes": ("nmf", "pmf", 1, {name: JUNCTION[name] for name in ("rd", "rs", "fc", "is", "pb")} | {
+        "vto": between(-3, -0.3), "beta": power(-4, -2), "b": between(0.1, 1), "alpha": between(1, 4), "lambda": power(-3, -1), "cgs": power(-14, -11), "cgd": power(-14, -11),
+    }),
+    # Its level is drawn too: Shur's model for a uniform channel, a two-layer or delta-doped one, and a unified one.
+    "mesa": ("nmf", "nmf", 2, HETERO | {
+        "level": one(2, 3, 4), "vto": between(-2, -0.3), "beta": power(-3, -1.5), "tc": power(-3, -1), "alpha": power(-3, -1), "theta": power(-3, -1), "n": between(1, 1.5), "ri": power(0, 2),
+        "rf": power(0, 2), "ks": power(-3, -1), "vsg": power(-2, 0), "ag": power(-2, 0), "d": power(-7.2, -6.7), "nd": power(23, 23.6), "du": power(-7.7, -7.2), "ndu": power(21.5, 22.5),
+        "th": power(-8.3, -7.7), "ndelta": power(24.5, 25), "delta": between(3, 6), "cas": between(0.5, 1.5), "cbs": between(0.5, 1.5), "phib": between(0.4, 0.6), "phib1": power(-5, -4),
+        "astar": power(4.3, 4.9), "ggr": power(1, 2), "xchi": between(0.02, 0.05), "rtc1": power(-4, -3), "rtc2": power(-7, -6), "tvto": power(-4, -3), "tlambda": between(300, 3000),
+        "teta0": between(300, 3000), "teta1": power(-4, -3), "tmu": between(250, 400), "xtm0": between(0, 1), "xtm1": between(0, 1), "xtm2": between(0, 1), "zeta": between(0.8, 1.2),
+        "mu1": power(-4, -2), "mu2": power(-4, -2), "lambdahf": power(-3, -1), "tf": between(0, 60), "flo": power(5, 7), "delfo": power(4, 6),
+    }),
+    "hfet1": ("nhfet", "phfet", 5, HETERO | LAYERS | {
+        "rgs": power(1, 3), "rgd": power(1, 3), "js1d": power(-2, 1), "js1s": power(-2, 1), "js2d": power(5, 7), "js2s": power(5, 7), "m1d": between(1.1, 1.5), "m1s": between(1.1, 1.5),
+        "m2d": between(5, 8), "m2s": between(5, 8), "ggr": power(1, 2), "astar": power(4.3, 4.9), "phib": between(0.4, 0.6), "talpha": between(800, 1600), "mt1": between(2, 5), "mt2": between(7, 12),
+        "ck1": between(0.5, 1.5), "ck2": power(-2, 0), "cm1": between(2, 4), "cm2": power(-2, 0), "cm3": between(0.1, 0.3), "a1": power(-2, 0), "a2": power(-2, 0), "mv1": between(2, 4),
+        "cds": power(-15, -13), "gatemod": one(0, 1), "tf": between(0, 60),
+    }),
+    "hfet2": ("nhfet", "phfet", 6, HETERO | LAYERS | {"n": between(1, 6), "js": power(-4, 0), "ggr": power(-4, 1), "cf": power(-15, -13), "knmax": power(12, 14)}),
 }
 TEMPERATURE = {"temp": between(-40, 120), "dtemp": between(-20, 40)}
 MOS_ELEMENT = TEMPERATURE | {
@@ -72,12 +99,15 @@ MOS_ELEMENT = TEMPERATURE | {
     "nrs": power(-1, 1),
 }
 JFET_ELEMENT = TEMPERATURE | {"area": power(-1, 1), "m": one(2, 3)}
+ELEMENTS = {"mes": {"area": power(-1, 1), "m": one(2, 3)}, "mesa": {"l": power(-6.3, -5.3), "w": power(-5, -4), "dtemp": between(-20, 40), "ts": between(-40, 120), "td": between(-40, 120), "m": one(2, 3)}}
+ELEMENTS |= {name: TEMPERATURE | {"l": power(-6.3, -5.3), "w": power(-5, -4), "m": one(2, 3)} for name in ("hfet1", "hfet2")}
 # What ngspice takes at 0 too, and a user may write so.
 ZERO = set("""gamma vto cbd cbs cj cjsw js nss lambda lambda0 lambda1 gamma1 sigma kappa theta eta delta nfs vmax xj uexp cgso cgdo cgbo ld delvto wd xl xw ad as pd ps nrd nrs
     cgs cgd cds hfgam lfgam hfeta hfe1 hfe2 hfg1 hfg2 lfg1 lfg2 taug taud xc mxi vst mvst acgam ibd tcv vtotc bex betatce xti""".split())
 # Drain, gate, source, bulk of an n channel.
 MOS_BIASES = [(vd + vs, vg + vs, vs, 0) for vg in (0.4, 1.1, 1.9, 3.1, 5.2) for vd, vs in ((0.13, 0), (1.7, 0), (5.1, 0), (-1.3, 2.1))]
 MOS_BIASES += [(2.3, 1.3, 0, 0.35), (0.4, 3.3, 0, 0.35), (-0.3, 2.7, 0, 0), (0, 2.2, 0, -1.7)]
+HETERO_BIASES = [(vd, vg, 0, 0) for vg in (-1.4, -0.4, 0, 0.3, 0.6, 0.9) for vd in (0.13, 0.8, 2.1, -0.7)]
 JFET_BIASES = [(vd, vg, 0, 0) for vg in (-3.3, -2.1, -1.2, -0.6, 0, 0.3) for vd in (0.13, 1.7, 5.1, -0.7)]
 
 
@@ -87,12 +117,20 @@ def card(kind, seed, number, always):
     chance = dice.choice((0.1, 0.3, 0.6))
     positive, negative, level, table = MODELS[kind]
     mos = kind.startswith("mos")
-    draws = (table, MOS_ELEMENT if mos else JFET_ELEMENT)
+    draws = (table, elementOf(kind))
     model, element = ({name: 0 if name in ZERO and dice.random() < 0.1 else draw(dice) for name, draw in values.items() if dice.random() < chance or name in always} for values in draws)
     down = dice.random() < 0.5
     if down and mos and "vto" in model:
         model["vto"] = -model["vto"]
     return negative if down else positive, {"level": level} | model, element
+
+
+def elementOf(kind):
+    return ELEMENTS.get(kind, MOS_ELEMENT if kind.startswith("mos") else JFET_ELEMENT)
+
+
+def biasesOf(kind):
+    return MOS_BIASES if kind.startswith("mos") else JFET_BIASES if kind.startswith("jfet") else HETERO_BIASES
 
 
 def deck(kind, cards, tail):
@@ -102,24 +140,24 @@ def deck(kind, cards, tail):
     for number, (channel, model, element) in cards.items():
         lines.append(f".model m{number} {channel}({spelled(model)})")
         sign = -1 if channel.startswith("p") else 1
-        for at, volts in enumerate(MOS_BIASES if mos else JFET_BIASES):
+        for at, volts in enumerate(biasesOf(kind)):
             here = f"{number}_{at}"
             for terminal, value, drive in zip("dgsb", volts, (0.7, 1, 0, 0.4)):
                 if mos or terminal != "b":
                     lines.append(f"v{terminal}{here} {terminal}{here} 0 dc {sign * value} ac {drive}")
             nodes = " ".join(terminal + here for terminal in ("dgsb" if mos else "dgs"))
-            lines.append(f"{'m' if mos else 'j'}{here} {nodes} m{number} {spelled(element)}")
+            lines.append(f"{'m' if mos else 'j' if kind.startswith('jfet') else 'z'}{here} {nodes} m{number} {spelled(element)}")
     return "\n".join([*lines, ".options reltol=1e-7 abstol=1e-16 vntol=1e-10 gmin=1e-15", *tail, ".end", ""])
 
 
 def places(kind, number):
     mos = kind.startswith("mos")
-    return [f"v{terminal}{number}_{at}" for at in range(len(MOS_BIASES if mos else JFET_BIASES)) for terminal in ("dgb" if mos else "dg")]
+    return [f"v{terminal}{number}_{at}" for at in range(len(biasesOf(kind))) for terminal in ("dgb" if mos else "dg")]
 
 
 def purely(kind, model):
     """Whether the part out of phase is the capacitances' alone."""
-    return kind != "mos6" and not {"rd", "rs", "rsh"} & set(model)
+    return kind != "mos6" and not {"rd", "rs", "rsh", "rg", "rgs", "rgd", "rdi", "rsi", "ri", "rf"} & set(model)
 
 
 def ngspice(program, kind, folder, cards):
@@ -202,7 +240,7 @@ def main():
     with ThreadPoolExecutor(8) as crew:
         judged = list(crew.map(lambda part: compare(programs, kind, part), parts))
     off, silent = ([row for part in judged for row in part[which]] for which in (0, 1))
-    given = lambda number: {name for name in (*cards[number][1], *cards[number][2]) if name != "level"}
+    given = lambda number: {name if name != "level" or kind != "mesa" else f"level={cards[number][1][name]}" for name in (*cards[number][1], *cards[number][2]) if name != "level" or kind == "mesa"}
     for number, much, where, place, theirs, mine in off:
         print(f"{number}: {much:.1e} {where}, {place}: ngspice {theirs:.6g}, ours {mine:.6g} | {cards[number][0]} {' '.join(sorted(given(number)))}")
     if off:
