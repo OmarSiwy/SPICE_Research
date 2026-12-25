@@ -368,7 +368,7 @@ fn readDeck(arena: Allocator, body: []const u8, workers: u32, scope: u32, notes:
     const outline = try arena.create(Outline);
     outline.* = .{};
     try walk(outline, arena, testing.io, &pool, notes, try outline.files.add(arena, &pool, "deck", body));
-    const template = try read(arena, testing.allocator, outline, &pool, notes, scope);
+    const template = try read(arena, testing.allocator, outline, &pool, notes, scope, false);
     if (template.named.len > 0) try testing.expectEqualStrings("Alpha", template.spelling(&outline.files, 0));
     return template;
 }

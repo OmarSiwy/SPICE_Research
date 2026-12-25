@@ -612,6 +612,7 @@ const Walked = struct {
 test "expressions bind and round as ngspice's formula does" {
     // Oracle: each value worked by hand from `xpressn.c`, and ngspice 47's own
     // but for three of them (`research/frontend/expressions.py`).
+    // `k * 2` stands before another value on its card, so it ends at the blank (NL22).
     const cases = [_]struct { []const u8, f64 }{
         .{ "{1+2*3}", 7 },               .{ "{(1+2)*3}", 9 },           .{ "'2^3^2'", 64 },
         .{ "{-2^2}", -4 },               .{ "{2*-3}", -6 },             .{ "{2**3}", 8 },
@@ -621,7 +622,7 @@ test "expressions bind and round as ngspice's formula does" {
         .{ "{!0+1}", 2 },                .{ "{max(1,2)-min(1,2)}", 1 }, .{ "{ternary_fcn(1,5,6)}", 5 },
         .{ "{nint(2.5)+nint(3.5)}", 6 }, .{ "{int(-1.7)}", -1 },        .{ "{sgn(-3)}", -1 },
         .{ "{agauss(5,1,3)}", 5 },       .{ "2*k", 6 },                 .{ "k*2", 6 },
-        .{ "k * 2", 6 },                 .{ "{k == 3}", 1 },            .{ "{k != 3}", 0 },
+        .{ "k * 2", 3 },                 .{ "{k == 3}", 1 },            .{ "{k != 3}", 0 },
         .{ "{twice(k)+later}", 13 },     .{ "{twice(twice(1))}", 4 },   .{ "{temper}", 27 },
         .{ "{sum(1, 2)}", 3 },           .{ "{1.5meg/1k}", 1500 },      .{ "{ln(exp(2))}", 2 },
         .{ "{1 +\n+ 2}", 3 },            .{ "{sqrt(16)*(2 > 1)}", 4 },  .{ "1u", 1e-6 },
