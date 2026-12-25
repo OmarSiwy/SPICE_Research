@@ -27,7 +27,7 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **What it is.** Run minimum degree on the given numbering and on the reversed breadth-first one, and keep the order with fewer pairs. Only where the factor has 64 pairs an entry or more.
 - **Reasoning.** After SO1 the mesh still cost 1.40x between its best and worst numbering because minimum degree breaks ties by number. The second run costs 1.8 ms on the mesh and is repaid by a few 1.4 ms refactors; chains never pay it.
 - **What it assumed.** One circuit that refactors tens of times. With a batch or a long transient the budget for ordering grows in proportion to the refactors, so more tries pay.
-- **What would improve or reopen it.** See `lin-many-orderings`: the published form tries ten.
+- **What would improve or reopen it.** See `lin-many-orderings`: the published form tries ten. Where one factor is made it is left out: [lin-order-once](#lin-order-once-one-order-for-a-factor-made-once-taken).
 - **Evidence.** [DECISIONS SO2](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: `sparse_lu/numbering.zig`.
 
 ### lin-many-orderings Try many orderings, keep the least fill (CKTSO): DISCARDED
@@ -164,6 +164,30 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **What went wrong on the way.** With the exact factor alone that grid became slower, 100 s for 56 on a busy machine: its loads' corners change the step's length 290 times, and each change is a factor of 0.8 billion pairs. It is held again, by a price that says what an exact solve costs a linear circuit.
 - **What would improve or reopen it.** A length of step that lasts repays a factor of its own after some 25 solves; the shelf does not count that yet.
 - **Evidence.** [DECISIONS SO12](../../DECISIONS.md), [log](../../../research/giants/logs/linear.txt). Code: `src/core/circuit.zig` (`isLinear`), `src/plan/holding.zig`; `tests/transient.zig`.
+
+### lin-paired-sources The current of a source eliminated beside its node, planned beforehand: TAKEN
+
+- **What it is.** The two pivots of a source between nodes, its node with its row and its current with the node's, stand behind each other in the planned order, and the order is made on the symmetric pattern.
+- **Reasoning.** The matching has to give the current some row, and any it gives spoils the symmetry an ordering counts on. Bunch and Kaufman find such pairs while they factor; here the pattern says where they are.
+- **What it gave.** Beside a controlled source, where neither the held factor nor AS2 can act, 2.27 to 1.14 of the time without ammeters; with the exact factor pinned 2.27, 1.76 and 2.26 to 1.15, 1.21 and 1.15.
+- **The line, missed.** 1.05 on three decks. What is left is 5.7% more iterations, which ngspice takes too, and an assembly of three unknowns a drain for one.
+- **What would improve or reopen it.** The two nodes one from the assembly on, the current read from the residual of the one that is gone. It would no longer be tested, which is a care ngspice takes.
+- **Evidence.** [DECISIONS SO13](../../DECISIONS.md), [log](../../../research/kernels/logs/ammeters.txt). Code: `sparse_lu/pairs.zig` and its test.
+
+### lin-sources-out-of-transistors Sources between nodes out of the matrix beside transistors too: DISCARDED
+
+- **What it is.** [lin-tied-sources](#lin-tied-sources-sources-between-two-nodes-out-of-a-linear-circuits-exact-factor-taken) without its condition that the circuit be linear; one condition less in `topology.zig`.
+- **Reasoning.** It was the first thing to try, for it is already there. It acts only where every ideal source can leave the matrix, so one coil or controlled source switches it off, and 2.26 stays 2.26.
+- **What it gave.** 1.162 on the plain deck, where pairing gives 1.167: no difference to pay a second way for.
+- **Evidence.** [DECISIONS SO13](../../DECISIONS.md), [log](../../../research/kernels/logs/ammeters.txt); branch `taken-out`, 66835642.
+### lin-order-once One order for a factor made once: TAKEN
+
+- **What it is.** A linear circuit at rest is ordered on its own numbering alone, where [core-SO2](#core-so2-minimum-degree-on-two-numberings-cheaper-kept-taken) tries two.
+- **Reasoning.** SO2's own arithmetic: the second order repays itself in 15 factors, and here there is one. On a supply grid at rest the order is most of the run, and it is serial.
+- **What it gave.** One core, alone, three pairs: `ibmpg6` 0.833 of its run, a grid of a million nodes 0.940; the factor 1.025 and 1.002. Beside others' work the same pairs read 0.909 and 0.973 with single runs up to twice apart, so that reading decided nothing.
+- **What it assumed.** That the circuit's own numbering is no worse than another. A netlist written by a layout tool numbers neighbours together; one with random names would lose up to a third of the factor and save the order's half.
+- **What would improve or reopen it.** The order is still 2.8 of 4.6 s, on one core. Where a factor is made often, the two orders could run on two cores.
+- **Evidence.** [DECISIONS SO2](../../DECISIONS.md#the-linear-solver-plan-step-4), [the line](../../../research/giants/logs/line.txt), written before the run. Code: `src/run/topology.zig`, `sparse_lu/symbolic.zig` and its test.
 
 ### dev-timer-state The timers of a source's waveform are no state: TAKEN
 

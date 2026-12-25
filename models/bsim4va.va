@@ -54,7 +54,7 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // - with the drain below the source the ionised current leaves the source, and the channel's two tunnelling currents change ends (b4ld.c);
 // - what a card leaves out is b4set.c's: wlpeb and plpeb zero and not wlpe0 and plpe0; aigbacc 1.36e-2, lwn 1, phig 4.05, tempeot 300.15 K,
 //   leffeot 1 and weffeot 10; ua, uc and uc1 of mobmod 5 and 6 those of 1 and 2; l and w 5 um. research/models/defaults.py compares the 835 both have;
-// - dlcigd left out is dlcig, not lint (b4set.c); the drain's junction is set up where the source's has no current too (b4temp.c);
+// - dlcigd left out is dlcig, not lint (b4set.c), and below zero both are zero (b4temp.c); the drain's junction is set up where the source's has no current too (b4temp.c);
 // - the charge layer's thickness under a strong gate is written so that its slope does not cancel (b4ld.c writes the slope out);
 // - tunnelling through the gate goes with the volts at the gate, Vgs and Vgs - Vbs, not with those behind its depleted layer (b4ld.c);
 // - with a metal gate the oxide's thickness is worked out from the device's own threshold, delvto and stress in it, not the model's (b4temp.c);
@@ -3170,6 +3170,11 @@ module bsim4va(d, g, s, b);
                 BSIM4dlcig = BSIM4Lint;
             if (!$param_given(dlcigd))
                 BSIM4dlcigd = BSIM4dlcig;
+            // An edge of the gate below zero draws nothing (b4temp.c, from 4.8.1).
+            if (BSIM4dlcig < 0.0)
+                BSIM4dlcig = 0.0;
+            if (BSIM4dlcigd < 0.0)
+                BSIM4dlcigd = 0.0;
             if (!$param_given(dwj))
                 BSIM4dwj = BSIM4dwc;
 
@@ -5273,8 +5278,9 @@ module bsim4va(d, g, s, b);
             if (BSIM4sourceConductance > 0.0)
                 BSIM4sourceConductance = 1.0 / BSIM4sourceConductance;
             else begin
-                //if (BSIM4sourceConductance == 0.0 ) begin /*TODO: always keeps internal nodes,we used all full static nodes at setup.*/
-                if (BSIM4sourceConductance <= 0.0 && (BSIM4rsh > 0
+                // Zero, below it, or no number: dmdg over no end diffusion, at geomod 5 and 7 with two fingers (b4temp.c asks for more than zero).
+                BSIM4sourceConductance = 0.0;
+                if ((BSIM4rsh > 0
                     && (!$param_given(nrs) && BSIM4rgeoMod != 0)
                     || BSIM4rdsMod != 0 || BSIM4tnoiMod == 1) ) begin
                     BSIM4sourceConductance = 1.0e3; /* mho */
@@ -5295,8 +5301,9 @@ module bsim4va(d, g, s, b);
             if (BSIM4drainConductance > 0.0)
                 BSIM4drainConductance = 1.0 / BSIM4drainConductance;
             else begin
-                //if (BSIM4drainConductance == 0.0 ) begin /*TODO: need to remove internal nodes? but we used all full static nodes at setup.*/
-                if (BSIM4drainConductance <= 0.0 && (BSIM4rsh > 0
+                // Zero, below it, or no number: dmdg over no end diffusion, at geomod 5 and 7 with two fingers (b4temp.c asks for more than zero).
+                BSIM4drainConductance = 0.0;
+                if ((BSIM4rsh > 0
                     && (!$param_given(nrd) && BSIM4rgeoMod != 0)
                     || BSIM4rdsMod != 0 || BSIM4tnoiMod == 1 ) ) begin
                     BSIM4drainConductance = 1.0e3; /* mho */
