@@ -211,7 +211,8 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     const count = linearized.lane_count;
     const frequencies = row.sweep.count();
 
-    var factors: small_signal.Factors = try .init(gpa, context, linearized, lane, row.sweep);
+    var factors: small_signal.Factors = undefined;
+    try factors.init(gpa, context, linearized, lane, row.sweep);
     defer factors.deinit(gpa);
     const hertz = factors.hertz;
 

@@ -183,7 +183,8 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     const frequencies = row.sweep.count();
     const ports = row.ports.len;
     assert(ports > 0);
-    var factors: small_signal.Factors = try .init(gpa, context, linearized, lane, row.sweep);
+    var factors: small_signal.Factors = undefined;
+    try factors.init(gpa, context, linearized, lane, row.sweep);
     defer factors.deinit(gpa);
 
     // A port's adjoint, with a zero row past the last unknown for ground, then the next port's.
