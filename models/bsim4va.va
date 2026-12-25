@@ -51,6 +51,8 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // - the ends at rdsmod = 0: rsh with nrd, nrs or rgeomod is a resistance and not a short (OpenFAT/ESpice 0830f89f);
 // - mulu0, which was not here: the mobility times it, after stress and the well's edge (b4temp.c; ngspice 47 alone forgets those two);
 // - cf where the card has none is worked out from the oxide as toxp or eot leave it (b4temp.c), not before they are read;
+// - what a card leaves out is b4set.c's: wlpeb and plpeb zero and not wlpe0 and plpe0; aigbacc 1.36e-2, lwn 1, phig 4.05, tempeot 300.15 K,
+//   leffeot 1 and weffeot 10; ua, uc and uc1 of mobmod 5 and 6 those of 1 and 2; l and w 5 um. research/models/defaults.py compares the 835 both have;
 // - nrd, nrs and nf are real, as in bsim4def.h: whole numbers here, they rounded a layout's 0.05 squares to none;
 // - the gate at rgatemod = 2: its resistance once, not a second time beside the series value that holds it;
 // - the gate at rgatemod = 3: the overlaps' charge at the middle node, which was summed (qgmid) and reached no contribution;
@@ -580,8 +582,8 @@ module bsim4va(d, g, s, b);
     // based on modelcard type (but can be overridden by netlist).
     `MPIcc( verbose        ,0              ,""            ,0           ,1           ,"debug flag to print DBG msg" )
     `MPIcc( type           ,1              ,""            ,-1          ,1           ,"NMOS=1 PMOS=-1" )
-    `IPRoz( l              ,10u            ,"m"                                     ,"Length" )
-    `IPRoz( w              ,10u            ,"m"                                     ,"Total width including fingers" )
+    `IPRoz( l              ,5u             ,"m"                                     ,"Length" )
+    `IPRoz( w              ,5u             ,"m"                                     ,"Total width including fingers" )
     `IPRco( nf             ,1              ,""            ,1           ,inf         ,"Number of fingers" )
     `IPRnb( nrs            ,1.0            ,""                                      ,"Number of squares in source" )
     `IPRnb( nrd            ,1.0            ,""                                      ,"Number of squares in drain" )
@@ -759,7 +761,7 @@ module bsim4va(d, g, s, b);
     `MPRnb( lln  ,1.0              ,"m"            ,"Length reduction parameter")
     `MPRnb( lw  ,0.0              ,"m"            ,"Length reduction parameter")
     `MPRnb( lwc  ,0.0              ,"m"            ,"Length reduction parameter for CV")
-    `MPRnb( lwn  ,0.0              ,"m"            ,"Length reduction parameter")
+    `MPRnb( lwn  ,1.0              ,"m"            ,"Length reduction parameter")
     `MPRnb( lwl  ,0.0              ,"m"            ,"Length reduction parameter")
     `MPRnb( lwlc  ,0.0              ,"m"            ,"Length reduction parameter for CV")
     `MPRnb( lmin  ,0.0              ,"m"            ,"Minimum length for the model")
@@ -807,7 +809,7 @@ module bsim4va(d, g, s, b);
     `MPRnb( aigsd  ,0.0              ,""            ,"Parameter for Igs d")
     `MPRnb( bigsd  ,0.0              ,""            ,"Parameter for Igs d")
     `MPRnb( cigsd  ,0.0              ,""            ,"Parameter for Igs d")
-    `MPRnb( aigbacc  ,9.49e-4              ,""            ,"Parameter for Igb")
+    `MPRnb( aigbacc  ,1.36e-2              ,""            ,"Parameter for Igb")
     `MPRnb( bigbacc  ,1.71e-3              ,""            ,"Parameter for Igb")
     `MPRnb( cigbacc  ,0.075              ,"1/V"            ,"Parameter for Igb")
     `MPRnb( aigbinv  ,1.11e-2              ,""            ,"Parameter for Igb")
@@ -1459,15 +1461,15 @@ module bsim4va(d, g, s, b);
     `MPRnb( tnjtsswd  ,0.0              ,""            ,"")
     `MPRnb( tnjtsswgd  ,0.0              ,""            ,"")
     `MPRnb( epsrsub  ,11.7              ,""            ,"")
-    `MPRnb( phig  ,0.0              ,""            ,"")
+    `MPRnb( phig  ,4.05             ,""            ,"")
     `MPRnb( easub  ,4.05              ,"eV"            ,"")
 
     `MPInb( mtrlcompatmod  ,0             ,""            ,"")
     `MPInb( mtrlmod        ,0             ,""            ,"")
 
-    `MPRnb( tempeot  ,27.0              ,"C"            ,"")
-    `MPRnb( leffeot  ,1e-6              ,""            ,"")
-    `MPRnb( weffeot  ,10e-6              ,""            ,"")
+    `MPRnb( tempeot  ,300.15            ,"K"            ,"")
+    `MPRnb( leffeot  ,1.0               ,""            ,"")
+    `MPRnb( weffeot  ,10.0               ,""            ,"")
     `MPRnb( vddeot  ,1.5              ,"V"            ,"")
     `MPRnb( eot  ,1.5e-9              ,""            ,"")
     `MPRnb( epsrgate  ,11.7              ,""            ,"")
@@ -3081,11 +3083,11 @@ module bsim4va(d, g, s, b);
             if (!$param_given(eu))
                 BSIM4eu = (BSIM4type == `NMOS) ? 1.67 : 1.0;
             if (!$param_given(ua))
-                BSIM4ua = (BSIM4mobMod == 2) ? 1.0e-15 : 1.0e-9; /* unit m/V */
+                BSIM4ua = (BSIM4mobMod == 2 || BSIM4mobMod == 6) ? 1.0e-15 : 1.0e-9; /* unit m/V */
             if (!$param_given(uc))
-                BSIM4uc = (BSIM4mobMod == 1) ? -0.0465 : -0.0465e-9;
+                BSIM4uc = (BSIM4mobMod == 1 || BSIM4mobMod == 5) ? -0.0465 : -0.0465e-9;
             if (!$param_given(uc1))
-                BSIM4uc1 = (BSIM4mobMod == 1) ? -0.056 : -0.056e-9;
+                BSIM4uc1 = (BSIM4mobMod == 1 || BSIM4mobMod == 5) ? -0.056 : -0.056e-9;
             if (!$param_given(u0))
                 BSIM4u0 = (BSIM4type == `NMOS) ? 0.067 : 0.025;
 
@@ -3141,11 +3143,6 @@ module bsim4va(d, g, s, b);
                 BSIM4ckappad = BSIM4ckappas;
             if (!$param_given(dmci))
                 BSIM4dmci = BSIM4dmcg;
-
-            if (!$param_given(wlpeb))
-                BSIM4wlpeb = BSIM4wlpe0;
-            if (!$param_given(plpeb))
-                BSIM4plpeb = BSIM4plpe0;
 
             // b4set.c:1950 — `if (!BSIM4tnomGiven) BSIM4tnom = ckt->CKTnomTemp`,
             // the CIRCUIT's `.options tnom` (degC, default 27): that is the

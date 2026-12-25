@@ -629,12 +629,14 @@ test "every production model's layout passes the start check, and a record that 
     // sizes, the model's name in its symbols, and the bounds of every list
     // the core indexes. Each mutation is one way a library built from
     // another ABI or another model would mislead the core's allocation.
-    // And the models' text: a coil's third unknown is its current; BSIM4 has four terminals,
+    // And the models' text: a current source is a function of time alone, so it remembers nothing between two points;
+    // a coil's third unknown is its current; BSIM4 has four terminals,
     // seven internal nodes, then a current for each of its seven branches of zero volts, which every card merges.
     for (production) |kind| {
         const record = device.layoutOf(kind);
         try device.checkLayout(device.productionOf(kind).?, record);
         try testing.expectEqual(@as(u64, 0), record.flows & ((@as(u64, 1) << @intCast(record.terminal_count)) - 1));
+        if (std.mem.eql(u8, std.mem.span(record.name), "isource")) try testing.expectEqual(@as(u32, 0), record.state_count);
         if (std.mem.eql(u8, std.mem.span(record.name), "inductor")) try testing.expectEqual(@as(u64, 1 << 2), record.flows);
         if (std.mem.eql(u8, std.mem.span(record.name), "bsim4va")) try testing.expectEqual(@as(u64, 0x7f << 11), record.flows);
     }
