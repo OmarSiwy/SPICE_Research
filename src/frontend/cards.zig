@@ -96,6 +96,19 @@ pub const Model = struct {
     }
 
     const since = "not here, nor in ngspice's own source since";
+
+    /// The first thing a BSIM4 card of `version` says that ngspice's model of that version takes otherwise than the one of 4.8, which every card has here.
+    fn unlikeVersion(model: *const Model, version: f64) ?[]const u8 {
+        const told = "ngspice runs a BSIM4 card of this version by that version's equations, which take '{s}' otherwise than those of 4.8 or do not know it; here every card has those of 4.8";
+        inline for (models.before_4_8) |row| {
+            comptime var names_of = std.mem.tokenizeScalar(u8, row[2], ' ');
+            inline while (comptime names_of.next()) |name| if (version < row[0] and @abs(model.worth(name) orelse 0) > row[1]) return std.fmt.comptimePrint(told, .{name});
+        }
+        // Without TOXE 4.7 has the fringe's capacitance from its default oxide (`b4v7set.c`), and 4.5 the length of the drain's field without EPSROX (`b4v5temp.c`, `litl`).
+        if (version < 4.8 and model.worth("toxp") != null and model.worth("toxe") == null) return comptime std.fmt.comptimePrint(told, .{"toxp"});
+        if (version < 4.6 and @abs((model.worth("epsrox") orelse 3.9) - 3.9) > 1e-9) return comptime std.fmt.comptimePrint(told, .{"epsrox"});
+        return null;
+    }
 };
 
 /// A model at one size: what the engine prepares, and `words` once it has.
@@ -222,6 +235,7 @@ pub const Cards = struct {
                 if (std.mem.eql(u8, row[0], name)) made.parameters = dropped(made.parameters, row[1]);
             };
             models.inUnits(name, version, made.parameters);
+            if (std.mem.eql(u8, name, "bsim4va")) if (made.unlikeVersion(version)) |what| try evaluator.notes.once(&outline.files, .ignored, card, what);
             if (released and std.mem.eql(u8, name, "bsim3")) made.parameters = try ofRelease(cards, evaluator, &outline.files, card, made.parameters, version);
         } else made.parameters = try passive.heard(evaluator, kind.letter, made.parameters, card, cards.noise);
         made.hash = hashOf(if (made.kind) |engine| @backingInt(engine) else 0, made.parameters);
