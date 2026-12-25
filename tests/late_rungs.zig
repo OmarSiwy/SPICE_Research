@@ -86,8 +86,10 @@ test "lanes that take the late rungs beside lanes that do not each equal their r
     const input = for (example.supplies, 0..) |supply, row| {
         if (std.mem.eql(u8, supply.plus, "in")) break row;
     } else return error.NoInput;
-    var points: [7]op.Params = undefined;
-    for (&points, 0..) |*point, k| point.* = .{ .source = .from(input), .volts = 0.2 * @as(f64, @floatFromInt(k)) };
+    // Plain, the settling, device gmin, gmin twice and plain twice. At 0.8 V the gmin rung alone takes 65,535 iterations and more.
+    const volts = [_]f64{ 0, 0.4, 0.5, 0.6, 0.7, 0.9, 1.0 };
+    var points: [volts.len]op.Params = undefined;
+    for (&points, volts) |*point, value| point.* = .{ .source = .from(input), .volts = value };
     const accuracy = short(5, 2, 1);
     var alone: [points.len]run.Report = undefined;
     var seen: std.EnumSet(continuation.Rung) = .empty;
