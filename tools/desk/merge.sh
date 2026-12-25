@@ -42,6 +42,8 @@ netlists() {
   say() { "$@" > "$logs/last" 2>&1; local code=$?; cat "$logs/last"; [ $code = 0 ] && echo "told $(tail -1 "$logs/last" | cut -c1-60)"; return $code; }
   # A Monte Carlo as a user types it, without `threads=`: every other test names the threads, and on 25 December none saw that it took one.
   say "$d/busy.sh" python3 -I research/frontend/command.py "$spice" || return 1
+  # 200 formulas and 200 whole decks nobody thought of, drawn by a fixed seed: they found five silent faults on 25 December.
+  say "$d/busy.sh" python3 -I research/frontend/drawn.py "$spice" || return 1
   say "$d/busy.sh" python3 -I research/frontend/corpus.py "$spice" "$suite" known=research/frontend/verdicts.tsv || return 1
   for kit in "sky130A $HOME/.ciel/sky130A" "gf180mcuD $HOME/.volare/gf180mcuD"; do set -- $kit
     say "$d/busy.sh" python3 -I research/frontend/kits.py "$spice" - "$2" kept="$kept/$1" known="research/frontend/kits-$1.tsv" || return 1
