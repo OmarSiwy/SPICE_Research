@@ -1920,23 +1920,23 @@ their capacitances, nothing at AC; BSIM4 hides second derivatives of what noise 
 the rule and are mended:* MOS1's body slope with the body forward (at 0.3 V the AC had 1.69e-4 S, the curve 1.33e-4), which two frozen copies had held at `mos1load.c`'s; and BSIM4 with VTL (M14).
 The survey of partials had missed MOS1's, for it ran default cards, whose `gamma` is 0, beside a bulk junction at a volt that hides every slope of the channel. It runs the five old levels now with a body effect, short-channel terms and hardly a junction (`tests/models.zig`): MOS1 was the only one wrong.
 *That survey held each model against itself, and so did not see a current that is wrong* (the same day). `mos2.va` took four Newton steps to the saturation voltage under VMAX where `mos2load.c` solves Baum's quartic in closed form, and kept the unlimited one where they missed: the current
-jumped, up to five times off, on 53 of the 54 cards of `dac`, 112 of 231 of `mem_plus`, both of `schmitfast` and one of two of `add32`. Its partials were the slopes of that current, so every check of ours passed; of each level one card had been held against ngspice, none with VMAX, NFS, XJ or DELTA.
+jumped, up to five times off, on 52 of the 54 cards of `dac`, at half of all biases, so that the deck had no operating point, and on one of two of `add32`; the cards of 17 other decks were right. Its partials were the slopes of that current, so every check of ours passed; of each level one card had been held against ngspice, none with VMAX, NFS, XJ or DELTA.
 So the load files were read beside ours and random cards held against ngspice 47, 24 biases each, every terminal's current at rest and its capacitive part at 1 MHz (`research/models/transistor_cards.py`). Off by more than 2e-4 before and since:
 | Level | before, of 200 | since, of 4,000 | what was wrong |
 |---|---|---|---|
 | `mos1` | 66 | 0 | PHI came from NSUB without TOX, where `mos1temp.c` leaves all of NSUB aside; a CBD or CBS given as 0 was taken for left out, and CJ took over |
-| `mos2` | 83 | @MOS2@ | the quartic; the narrow-width term divided by M; the punch-through limit without NSUB; a junction's current under -3 vt; CBD and CBS as `mos1` |
+| `mos2` | 83 | 6, below | the quartic; the narrow-width term divided by M; the punch-through limit without NSUB; a junction's current under -3 vt; CBD and CBS as `mos1` |
 | `mos3` | 50 | 0 | the least saturation conductance was each device's, not that of all M; CBD and CBS |
 | `mos6` | 77 | 0 | GMIN was 1e-12 whatever the options said, and did not count M times; PHI, CBD and CBS as `mos1` |
 | `mos9` | 63 | 0 | JS decided for each junction, where ngspice decides for the pair; a GAMMA or VTO of 0 that is given was taken for not given; CBD and CBS |
 | `jfet` | 0 | 0 | |
-| `jfet2` | 141 | 0 | the gate current's temperature with N in it; the channel's potential not at temperature; HFGAM, HFE1 and HFE2; the traps off at small signal; the gate charge split by a ratio whose slope is no capacitance |
-(The first run of 200 counted a few cards at 1 MHz whose series resistance let ngspice's own slopes in; the script leaves those out now.) *The decks' own cards:* the 289 of the four decks are ngspice's at each of 441 biases with their series resistance out; with it six stay up to some percent apart where
-ngspice stops short, for its slopes under VMAX are not those of its current and it does not converge tighter. *Where ngspice has no answer:* its closed form gives a NaN for one card in twenty with VMAX, and ours keeps the unlimited voltage; an RD of 0 that is given beside RSH leaves its transistor with
+| `jfet2` | 141 | 1, a current of 4e-10 A under ten times VST, where `psmodel.c` has 0 | the gate current's temperature with N in it; the channel's potential not at temperature; HFGAM, HFE1 and HFE2; the traps off at small signal; the gate charge split by a ratio whose slope is no capacitance |
+(The first run of 200 counted a few cards at 1 MHz whose series resistance let ngspice's own slopes in; the script leaves those out now.) *The decks' own cards:* the 289 of the four decks are ngspice's at each of 441 biases with their series resistance out, but for the law below that is not followed; with it six stay up to some percent apart where
+ngspice stops short, for its slopes under VMAX are not those of its current and it does not converge tighter. *The six of level 2:* two bulk currents of 1e-10 A and less that ngspice's own tolerance leaves uncertain behind a series resistance; three whose capacitances alone differ, for ngspice lost the root; one under the law below. *Where ngspice loses the root:* without a body effect (GAMMA 0) its closed form degenerates, and at about every other gate voltage it gives a NaN, at others the unlimited voltage; ours has the root; an RD of 0 that is given beside RSH leaves its transistor with
 an open end, and RSH counts here; `jfet2acld.c:52` hands on voltages as they are where `jfet2load.c:205` has turned the slopes round, so a reversed channel with a time constant of heat or traps has 25,000 A at 1 V, at its head 5314f238 too, and is not followed.
 *One law of level 2 is not followed.* With VMAX and without NFS, and only with the gate under the threshold, the least root puts the saturation voltage under 0, and ngspice's channel then carries up to 0.33 mA from the first nanovolt on, in either direction, and nothing at rest, where the same file calls it off (`mos2load.c:911` beside `:928`).
 A node behind such a transistor has no operating point: with that law `mem_plus` found none and `voter` stopped after 60 steps, where ngspice needs over 400 s on both. Here the saturation voltage is 0 at least, so the current is 0 up to the threshold and grows from there without a jump. On the cards of 17 decks, 240 gate and
-6 body voltages each, it is under 0 at 19,501 points, all under the threshold and all on the 178 cards of those two decks that have no NFS; the reader names such a card (`Model.unlikeRelease`).
+6 body voltages each, it is under 0 at 19,501 points, all under the threshold and all on the 178 cards of those two decks that have no NFS; the reader names such a card (`Model.unlikeRelease`). With the bulk 0.2 to 0.35 V forward it has been seen at the threshold of a card with NFS too, once in 4,000, with a VMAX of 2e4: there ours is off where ngspice has 9 uA.
 *At rest*, under 1e-10 V between drain and source, ngspice sets the current to 0 and not the conductance, which is the linear region's: it holds the node behind a pass gate, and ours is the same.
 *Upstream* has since mended level 2's partials (dfbbc64, 7 October 2026) towards the slopes of its current, which ours are; its currents are 47's.
 *Held* by nine more cards, n and p, of `tests/fixtures/ngspice_defaults.zon`, all red before, and by a pass gate at rest between two nodes, at 100 MHz to 1e-6.
@@ -4904,6 +4904,60 @@ the torn solver was charged a whole factor, 25 times what it took on
 `mesh_600`, and none of its Krylov steps; a wire's node was charged step
 control and convergence as a device's node, 4 times too much on
 `tran_post_2k`. The calibration now runs the chain with wires too.
+
+**FC14. A replayed run is priced by how many of its transistors are awake. (The line below was committed before the code, 24 December 2026.)**
+*What is wrong.* On 75 transients of `research/kinds`, one and four threads, nothing logged, `calibrate` as it comes: 39% of 150 tellings
+within 1.5 times. Without replay the median is 0.79 and 0.66 of the time taken, with replay 0.44 and 0.44, 0.08 at the worst: too short.
+(The first count, 2.1 times too long, was made with `size=quick`, whose chain of 20 transistors never replays and is stretched to 10,000.)
+*Why.* The rounds are told well; the prices are not. From 500 transistors on the reference chain replays too, and 98% of it sleeps: an
+edge runs through it, two transistors at a time. So evaluation is priced at a fifth of what circuits take that are 12% to 61% awake, while
+the three chains of the set are told to 2%. Neither the plan nor the price knew the share.
+*The rule.* The reference runs each size that replays twice, with replay off (all awake) and on (its own share). A stage's price at a share
+lies on the line between the two. The share is the log's; on a first day it is assumed: 0.005 to 0.6, middle 0.3, the least, median and most of `kinds`.
+*The line.* "Unseen" are the transients of the coverage list that `circuit-core` reads, are not held out, and are no circuit of `kinds`.
+1. Unseen, one and four threads, nothing logged, the ordinary calibration of this machine, the machine quiet: the middle within 1.5 times
+of the median of three runs in at least 9 of 10. `kinds` is reported beside it, and not judged: the rule was made with it in view.
+2. The time inside the range in at least 9 of 10, the median range no wider than today's on the same runs.
+3. The operating points, sweeps and AC runs of `research/forecast/accept.py`: as many inside their range as today.
+4. The ordinary calibration at most 40 s on four cores (33 today). `size=full` ends within 5 minutes, or goes.
+5. `circuit-spice` says before a run told to last over 2 s how long it will take, at no more than 1% of that run, and nothing is measured on a short one.
+6. At most 90 code lines more in `src/` and `tools/`, tests aside.
+*Amended before any unseen deck's telling was read, 24 December 2026.* `circuit-core` reads 3 of the 40 unseen decks, so
+they are judged through `circuit-spice` on their netlists, patched to say what it tells and what the spine takes (`judge.sh`), with every model built in and
+calibrated so. Thirty are judged: `unseen.txt`, and `unseen-long.txt` with two turns for three. Ten are not, by one run each of which only the status and the
+length were read: `logic_1k_psp`, `chain_1k_psp`, `linear_supply` and `logic_1k_flipflop` do not run from a netlist, `smult20`, `pc_frame` and `dac` stop, and
+`chip2`, `power_grid_ibm_tran` and `ram2k` take minutes, more than the quiet time holds; what those three are told is reported beside, on a busy machine. Three of the forty are near relatives of a circuit of `kinds`
+(`tran_post_200_shuffled`, `mesh_16_stiff`, `sampler_10k`); they stay. The assumed share is not touched after this, whatever the result: chains with one edge
+in them (1 to 2% awake) are known to be told 1.5 to 3 times too long. Where nothing is logged the range is told and no number in its middle.
+
+*The result, 24 December 2026: missed, and most of what it repairs holds.* Quiet machine, every call alone on it, cores 0 to 3, median of three runs
+(two for the four long decks); `research/forecast/logs/first-day-*.jsonl`.
+| Of the line | | |
+|---|---|---|
+| 1. unseen decks told within 1.5 times | 29 of 60, asked 54 | **missed** |
+| 2. inside the range | 48 of 60, asked 54; on `kinds` 150 of 150, but the median range is 12.4 times wide where it was 5.0 | **missed** |
+| 3. operating points, sweeps, AC inside their range | 15 of 18, before 18 | **missed** |
+| 4. calibration | 21 s for 28, twice alike; `size=full` 61 s, off the command line since | met |
+| 5. `circuit-spice` on a run of 10 ms | 11.9 ms a process, 12.5 with `threads=1`, which asks for no forecast | met |
+| 6. code lines in `src/` and `tools/`, the shipped calibration aside | 99 of 90 | **missed** |
+| `kinds`, within 1.5 times (not judged) | 129 of 150, before 104 | |
+| of these, circuits that replay and are no single chain, one thread and four | 28 and 26 of 30, before 10 and 18; median 0.93 and 1.10 of the time, before 0.52 and 0.77 | |
+| of these, chains with one edge in them | 1 of 12, before 8; told 2.7 and 2.3 times too long | |
+*With a log* (`research/forecast/with_log.py`, `kinds`, one and four threads, reckoned from the same quiet times): with one run of every other family logged, 126 of
+150 tellings within 1.5 times and 147 inside a range 5.1 times wide; with one run of the circuit itself, 142 of 150, 137 inside a range 1.8 times wide.
+*A price of nothing is a price.* On a disturbed machine the fit may give a factor's whole time to its entries and nothing to its pairs. That was written as not
+measured, so the forecast had no price for the factor ("NOT AN ESTIMATE") and the planner none either; now the pairs cost 0 where the entries have a price
+(`slow.calibration` failed so once in some forty runs, found by `rivals`).
+*The numbers under "What is wrong" were taken on a disturbed machine* and are too low by up to a third; the two "before" above replace them.
+*Why the unseen miss.* Not for replay: one of the thirty replays. Half of the misses are rounds: `ecl_chain_1k`, `pchip`, `mux8` and `mcnc_latch` take 3 to
+9 times the iterations told, for the assumed habits come from logic on a print step that holds its steps. The other half are prices: the older levels, bipolars and
+sixteen-node grids take about twice what is told with the iterations known, 83% of it in the evaluation. A model's price is that of its default card, which has
+no charges, no overlap and no series resistance for MOS1 to MOS3. After one run of the same circuit neither matters: the log has both.
+*What it says for a first day.* No constant will do it. Two things would, neither built: a model's price from the user's own card instead of the default one (a
+pass of some microseconds at set-up), and the time told once more after the first second of the run, by the share of the simulated time that is done.
+*Found on the way.* `circuit-spice` started the card's driver on every deck to read its name (0.3 to 0.46 s, HG4's `driver/circuit-spice`).
+With a calibration of more cores than the shipped one it refused every deck, for its threads were chosen on one machine file and the run planned on the other;
+no version in `main` did. A calibrated machine now runs a deck on as many cores as pay: `logic_1k` 0.27 and a longer `logic_10k` 0.65 of the time of the whole process.
 
 ## A session's memory between its runs (the plan's step 2)
 

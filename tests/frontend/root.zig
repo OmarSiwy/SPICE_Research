@@ -711,7 +711,8 @@ test "a node no DC current reaches stands where its charge puts it, and the deck
 
 test "a nodeset picks the state a latch is swept in, as it picks its operating point's" {
     // Oracle: ngspice 47 on this deck, `.dc` and `.op`: the first point has the nodesets and every
-    // later one starts from the point before (`dctrcurv.c`). 201 points are three pieces.
+    // later one starts from the point before (`dctrcurv.c`). 201 points are three pieces. The gain
+    // is ngspice's `.ac` at 1 Hz; the pole is -1 / R C by hand, R the gain over the megohm's current.
     const latch =
         \\latch
         \\.model n nmos level=1 vto=0.5 kp=100u
@@ -723,6 +724,7 @@ test "a nodeset picks the state a latch is swept in, as it picks its operating p
         \\mp2 qb q vdd vdd p w=2u l=1u
         \\mn2 qb q 0 0 n w=1u l=1u
         \\rl q in 1meg
+        \\cq q 0 1p
         \\
     ;
     for ([_]struct { []const u8, f64, f64 }{ .{ ".nodeset v(q)=1.8 v(qb)=0\n", 1.782744, 1.786598 }, .{ ".nodeset v(q)=0 v(qb)=1.8\n", 1.381679e-8, 3.057016e-3 } }) |case| for ([_][]const u8{ ".dc vin 0 0.4 0.002\n", ".op\n" }, 0..) |analysis, k| {
@@ -733,6 +735,14 @@ test "a nodeset picks the state a latch is swept in, as it picks its operating p
         const column = for (result.varnames, 0..) |name, at| (if (std.mem.eql(u8, name, "v(q)")) break at) else return error.NoColumn;
         try testing.expectApproxEqAbs(case[1], result.data[column], 2e-6);
         try testing.expectApproxEqAbs(if (k == 0) case[2] else case[1], try last(result, "v(q)"), 4e-6);
+    };
+    for ([_]struct { []const u8, f64 }{ .{ ".nodeset v(q)=1.8 v(qb)=0\n", 9.650694e-3 }, .{ ".nodeset v(q)=0 v(qb)=1.8\n", 7.633588e-3 } }) |case| for ([_][]const u8{ ".tf v(q) vin\n", ".sens v(q)\n", ".pz in 0 q 0 vol pz\n" }, 0..) |analysis, k| {
+        errdefer std.debug.print("{s}{s}\n", .{ case[0], analysis });
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const found = (try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ latch, case[0], analysis }))).results[0].data;
+        const want = if (k == 2) -1 / (case[1] * 1e6 * 1e-12) else case[1];
+        try testing.expectApproxEqRel(want, found[if (k == 1) 1 else 0], 1e-6);
     };
 }
 
