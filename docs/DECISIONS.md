@@ -5030,6 +5030,20 @@ piece, a tenth, and a jump for each threshold, which the test holds.
 *Open:* P4's sweeps still start afresh. Pinned on that trigger it solves 11 of 51 pieces twice, 2.4 times one piece; a trigger of BSIM4 transistors would pay
 the same. Walking only after a first seam has parted would spare it and cost the others nothing.
 
+**ST14. A torn node is held by the resistance of its whole path to the source, not by its nearest link.** (The line, written before the code.)
+ST1 compares a node's links to neighbours of its own origin with the rest of its row. A load of 2 kohm, 50 ohm and 2 kohm from a gate's output to ground
+passes that at every node: each has a neighbour at ground, and the gate's output starts at 0 V with its load though its transistors put it at 0.47 V.
+`logic_10k` with one such load takes 131 iterations for 2. *The rule now:* with R the resistance Dijkstra found from the node to its source, the node is
+held while what else pulls on it is under 1/R: the devices' partials, a resistor to a node of another origin, and for a neighbour already freed the
+link in series with the load that freed that one. The link in full instead of in series would be one term less, but no link of a mesh is under 1/R of any node
+behind it, so one freed point would free the whole mesh.
+*What it gives, by hand:* a point of a supply mesh with its loads is held while its load is under 1/R; a gate fed through 1 kohm is held, for a gate at rest
+draws nothing; the middle of a divider from the supply to ground takes the volts of the nearer end, and of two equal ends neither: it is an unknown then and
+gets the volts of both. *Not covered:* R is that of the best path alone, so on a wide mesh a point is freed sooner than its many paths ask.
+*In only if:* `logic_10k` with 1, 3 and 10 loads (`one4`, `w3`, `w10`) and with two resistors in series at one gate find their operating point in at most 5
+iterations; no open circuit with a resistor net takes more iterations than today; the bytes are the same wherever the start does not move, and where it moves the
+answer lies within what two grids of the same circuit lie apart; the two loaded 6 by 6 meshes of `tests/wave_order.zig` keep their 70 torn nodes.
+
 **ST10. What plan step 3 leaves open** (held by the owner's call: architecture research first).
 (1) Both sweeps miss their line, 3 times ngspice, on one worker; the model
 is 86% of them and waits for 1A and 1C. (2) A loaded rail behind a
