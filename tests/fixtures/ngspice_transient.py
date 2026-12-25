@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generates tests/fixtures/ngspice_transient.zon: ngspice 47's transients
-of seven decks, each a fixture with its own tolerance (brief decision 6.12).
+of nine decks, each a fixture with its own tolerance (brief decision 6.12).
 
 Usage:
     python3 -I tests/fixtures/ngspice_transient.py <ngspice> > tests/fixtures/ngspice_transient.zon
@@ -38,6 +38,11 @@ The decks, written below and typed once more in tests/ngspice_transient.zig:
 
 7. `sky130_drawn`: deck 6 as a layout has it, 0.29 um of diffusion at either end of a gate: 0.29 and 0.145 squares
    of one ohm, and the junctions that go with it. Five nodes inside every transistor.
+
+8. `rc_held`: deck 1 to 4 ns from an operating point that holds the output at 1 V (`.ic` without `uic`) and lets it go.
+
+9. `sky130_cells`: two memory cells of deck 7's inverters, a pass transistor of 1 um from the 1.8 V supply, its gate at
+   0 V, at each of their nodes, 1 fF there; one is held at 1.2 and 0.6 V and the other the other way round, and let go, to 1 ns.
 
 Each deck runs twice. With the step capped at 2 ps (the round-4 decks'
 cap) the script keeps every accepted point at least `SPACING` after the
@@ -105,6 +110,11 @@ RC_GIVEN = RC_PULSE | {
     "tran": (0.1e-9, 4e-9),
     "reason": "A linear deck under the same rules: the same points, the corner at the first print step "
               "among them, and values within rounding.",
+}
+RC_HELD = RC_PULSE | {
+    "held": {"out": 1.0},
+    "tran": (0.1e-9, 4e-9),
+    "reason": "A linear deck under the same rules: the same 66 points, and values within 1.0e-13 V, for 1e10 siemens hold a volt no better.",
 }
 RECTIFIER = {
     "lines": ["v1 in 0 sin(0 2 1g)", "q1 in in out qn", "c1 out 0 1p", "r1 out 0 1k",
@@ -195,6 +205,17 @@ for stage in range(5):
         f"c{stage} o{stage} 0 2f",
     ]
     previous = f"o{stage}"
+SKY130_CELLS = dict(SKY130_DRAWN, lines=SKY130_CHAIN["lines"][:1] + SKY130_CHAIN["lines"][2:4], tran=(10e-12, 1e-9), nodes=["q0", "b0", "q1", "b1"],
+                    held={"q0": 1.2, "b0": 0.6, "q1": 0.6, "b1": 1.2}, capped=1e-10, default=1e-10,
+                    reason="The same 108 points, 0 rejections and as many iterations as ngspice's own BSIM4; the values within 5.9e-12 V.")
+for cell in range(2):
+    for out, gate in ((f"q{cell}", f"b{cell}"), (f"b{cell}", f"q{cell}")):
+        SKY130_CELLS["lines"] += [
+            f"mn{out} {out} {gate} 0 0 sky130_nfet_01v8 w=1u l=0.15u ad=0.29p as=0.29p pd=2.58u ps=2.58u nrd=0.29 nrs=0.29",
+            f"ma{out} vdd 0 {out} 0 sky130_nfet_01v8 w=1u l=0.15u ad=0.29p as=0.29p pd=2.58u ps=2.58u nrd=0.29 nrs=0.29",
+            f"mp{out} {out} {gate} vdd vdd sky130_pfet_01v8 w=2u l=0.15u ad=0.58p as=0.58p pd=4.58u ps=4.58u nrd=0.145 nrs=0.145",
+            f"c{out} {out} 0 1f",
+        ]
 STAGES = 5
 previous = "in"
 for stage in range(STAGES):
@@ -212,11 +233,11 @@ def run_ngspice(ngspice, deck, tmax):
         path = os.path.join(work, "deck.cir")
         out = os.path.join(work, "out.txt")
         vectors = " ".join(f"v({name})" for name in deck["nodes"])
-        given = " ".join(f"v({name})={value!r}" for name, value in deck.get("given", {}).items())
+        given = " ".join(f"v({name})={value!r}" for name, value in deck.get("given", deck.get("held", {})).items())
         body = deck["lines"] + ([f".ic {given}"] if given else []) + [
             deck.get("options", HAND_WRITTEN_TEMPERATURE),
             ".control", "set wr_singlescale", "set wr_vecnames", "option numdgt=17",
-            f"tran {step!r} {stop!r}{cap}{' uic' if given else ''}", f"wrdata {out} {vectors}", "rusage traniter rejected",
+            f"tran {step!r} {stop!r}{cap}{' uic' if 'given' in deck else ''}", f"wrdata {out} {vectors}", "rusage traniter rejected",
             "quit", ".endc", ".end",
         ]
         with open(path, "w") as handle:
@@ -396,6 +417,9 @@ def main():
     write_deck(out, "rc_pulse", RC_PULSE, rc, [
         f".closed_form_capped_volts = {capped!r},", f".closed_form_default_volts = {default!r},"])
     write_deck(out, "rc_given", RC_GIVEN, measure(ngspice, RC_GIVEN), [".given = .{ " + ", ".join(map(repr, RC_GIVEN["unknowns"])) + " },"])
+    held = lambda deck: [".held = .{ " + ", ".join(f'.{{ "v({name})", {value!r} }}' for name, value in deck["held"].items()) + " },"]  # noqa: E731
+    write_deck(out, "rc_held", RC_HELD, measure(ngspice, RC_HELD), held(RC_HELD))
+    write_deck(out, "sky130_cells", SKY130_CELLS, measure(ngspice, SKY130_CELLS), held(SKY130_CELLS))
     for name, deck in (("rectifier", RECTIFIER), ("inverter_chain", INVERTER_CHAIN), ("bsim4_chain", BSIM4_CHAIN), ("sky130_chain", SKY130_CHAIN), ("sky130_drawn", SKY130_DRAWN)):
         measured = measure(ngspice, deck)
         if "updated" in deck:

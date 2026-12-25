@@ -100,12 +100,14 @@ Never merge: `held-red`, `held-dump`, `crew-lab`, `crew-before`, `layouts-run`, 
 |---|---|---|---|
 | 10,000 of SkyWater's transistors as drawn (25 December, the reversed channel right) | 24.1 s, 21.7 with OpenMP | 1.15 s, **20.9 times** | 0.528 s, **41 times** |
 | 1,000 of them | 2.16 s, 1.42 with OpenMP | 0.54 s, 4.0 times | 0.25 s, 5.6 times |
-| 1,000 FinFETs of ASAP7, 7 nm | 5.0 s | 4.34 s; 0.41 to 0.50 with kernels, busy machine, branch `finfet-kernel` | |
+| 1,000 FinFETs of ASAP7, 7 nm, all switching (chains of 125; two pairs ALONE) | 5.2 to 5.6 s, 1.9 on four threads | 0.42 s, 13 times | 0.126 s, 15 times |
+| 4,000 of them | 28.6 to 31.9 s, 14.1 to 16.1 on four threads | 1.67 s, 18 times | 0.47 s, 30 times |
 | `layout_100k`, an extracted memory of 162,890 transistors, 0.3 ns | 1,015 s, one thread, on a busy machine | 16.0 s, 63 times | 7.9 s, **129 times**; RTX 3070 11.3 s |
 | `layout_rw`, the same writing and reading a word, 19.4 ns | about 3.6 hours, projected | | 148 s, 136 in another quiet run; RTX 3070 **56.2 s** in the same run, branch `card-in` |
 
-At rest: a grid of a million nodes 19.2 to 5.6 s, IBM's `ibmpg6` 42.5 to 4.1 s, 5.4e-6 V from its published solution, on four cores before and after AS2. The 3 times on every circuit does not hold yet: bipolars, old MOS levels and HEMTs are
-at ngspice's speed or below.
+At rest: a grid of a million nodes 19.2 to 5.6 s, IBM's `ibmpg6` 42.5 to 4.1 s, 5.4e-6 V from its published solution, on four cores before and after AS2. The 3 times on every circuit does not hold yet. The table
+of 25 December (`research/coverage/table.tsv`, engine 1acd50ab): 143 of 174 rows count, median 2.95 on one core and 2.75 on four, 23 and 15 lost, none wrong on our side alone. Over 1 s for ngspice none is lost; what
+stays under 3 there is mostly MOS2 and MOS3, which have no kernel yet, and 17 of the 23 lost rows take ngspice less than 10 ms.
 
 **On the Ryzen 9 3950X, both on the same cores, ngspice the fastest of its builds and solvers** (23 December, `main` 183905d0, before `setup`,
 `research/vs-ngspice/logs/zen2`, medians of 3; `digital_pll_use` ran once):

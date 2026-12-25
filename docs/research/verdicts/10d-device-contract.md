@@ -264,11 +264,12 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Not built. Shown first: that the difference of the two books is what stops `add20` at its second point.
 - **Evidence.** [15 robustness](../15-robustness.md); Quarles 1989, 3.2.2.2.
 
-### core-partials Partials held on cards that switch the physics on: DISCARDED where it changes a model, the check TAKEN
+### core-partials Partials held on cards that switch the physics on: TAKEN
 
 - **What it is.** Each partial held to the slope of its value on real cards, beside the largest of its own row; and the slope of the gate's capacitances put back in `hfet1`, `hfet2` and `mesa`.
-- **Reasoning.** The old check held capacitances beside conductances and could not see a wrong one. The slope put back saves iterations, but the steps grow to ngspice's and so does the error: past the line.
-- **What would improve or reopen it.** A step control for these devices that asks for the accuracy Newton's failures give today by chance.
+- **Reasoning.** The old check held capacitances beside conductances and could not see a wrong one. The slope put back saves iterations, and the steps and the error become ngspice's: past the first line, which asked for the smaller error of the day.
+- **Taken at last** (DECISIONS M19): complete partials have ngspice's error, 0.96 to 1.03 by pairs on six circuits, and the owner's rule asks for no more. What the marks gave beyond it came from Newton failing, and was gone at half the print step.
+- **What would improve or reopen it.** Nothing here; a step bound of these devices' own has nothing to hold, for the print step bounds the steps.
 - **Best number.** 26% fewer iterations for an error 1 to 8 times today's, which is ngspice's (measured). **Where:** `research/partials/`, `tests/models.zig`.
 - **On a card.** The same partials.
 ### core-finfet BSIM-CMG: the FinFET's model: TAKEN
@@ -276,7 +277,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What it is.** The model every process under 20 nm speaks. It lay in `models/` and no build took it, for one word it leaves in its instance when a card gives a length of zero.
 - **Tried.** With ten lines it runs: the currents of 26 biases within 5e-19 A of ngspice 47 with another compiler's build of the same file, a chain of 40 transistors by ngspice's own 432 steps, on ngspice's example card and on ASAP7's.
 - **Taken before it is fast** (DECISIONS M15): a right answer at less than ngspice's speed is better than a refusal. AC, noise, self-heating and a card the model stops on are held by `tests/finfet.zig`.
-- **Its kernels** (DECISIONS VK16): five shapes serve ASAP7's cards; 1,000 transistors take 0.40 s on one core where they took 17.8, then 4.6 once the 0 V branches were gone (core-zero-branches), and ngspice 47 takes 5.2. The forecast of 2,000 operations was a scratch copy's; it is 3,310.
+- **Its kernels** (DECISIONS VK16): five shapes serve ASAP7's cards; 1,000 transistors take 0.40 s on one core where they took 17.8, then 4.6 once the 0 V branches were gone (core-zero-branches), and ngspice 47 takes 5.2; most of that chain is at rest, and where all switch it is 0.42 for 5.4. The forecast of 2,000 operations was a scratch copy's; it is 3,310.
 - **What is missing.** A kernel for a card with a resistance at its gate or its ends, or with self-heating; nobody has asked for one.
 - **On a card.** The kernels are generic over the lane family; nothing was tried.
 - **Lesson.** The first table was made with cards that had lost their `TYPE`: 40 transistors that all agreed with ngspice and none of which switched. Look at what a test circuit does before at how well two programs agree on it.
