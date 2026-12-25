@@ -2034,7 +2034,7 @@ SkyWater's now agree to 1e-8. Three of GlobalFoundries' stay 4e-4 to 7e-4 away i
 rest nothing, each by the model and by the kernel that takes the card; SkyWater's plain and drawn ones have one. ngspice judges them by its 4.8 code, whatever version the kit's card asks for. GlobalFoundries' cards set `vtl`: the drain's conductance is held to
 1e-3 there, since ngspice's lies up to 8e-4 from the slope of its own current (5e-4 at 3 V with the body half a volt further down, where ours is that slope to eight digits).
 *Of our published comparisons* only decks with SkyWater's cards can have met it. Five were run before and after (713c291a, 6479fbbe): `sky_1k`, `sky_10k`, `drawn_1k` and `drawn_10k` take the same steps and iterations (1,398, 349, 1,397 and 340) and their volts lie within 1.8e-10; `sky_pll_use` takes the same 1,017 steps, 3,625 iterations for 3,626, and lies up to 5 mV aside on an edge of 1e11 V/s, 50 fs, 0.2 mV in the mean square. The drawn ones were timed anew (DN4). The bench's cards have no `alpha0`, so `sram_10k`, `logic_10k`, `layout_100k`, the layouts of `caravel_clocking`, `digital_pll` and RAM128 and the other 80 decks draw what they drew.
-*Eight causes more* (25 December). `steps` drew 2,000 random cards against ngspice 47: a third of those that were off gave `vbx`, and without it 76 of the 1,908 that have an answer were. Then a script compared every assignment of `b4temp.c` and `b4ld.c` with the file (`research/models/assignments.py`), which also found two that no card at its nominal temperature shows.
+*Ten causes more* (25 December). `steps` drew 2,000 random cards against ngspice 47: a third of those that were off gave `vbx`, and without it 76 of the 1,908 that have an answer were. Then a script compared every assignment of `b4temp.c` and `b4ld.c` with the file (`research/models/assignments.py`), which also found two that no card at its nominal temperature shows. A bias with the body over the drain, new in `steps`' script, showed the last two.
 
 | Cause | Counts where | Met by |
 |---|---|---|
@@ -2045,8 +2045,11 @@ rest nothing, each by the model and by the kernel that takes the card; SkyWater'
 | `ucs` did not follow the temperature; `ud` only under `tempmod=3` | `mobmod=3`; `ud` with `ud1` | none, so SkyWater's `tnom` of 30 shows neither |
 | An end by `rgeomod` took 0.2 um for a distance of zero, or conducted backwards for one below it | `rsh` with `rgeomod` 2 to 8 and no `nrd` or `nrs` | none |
 | An overlap below zero was set to zero | `cgsl` or `cgdl` over `dlc` times the oxide's capacitance, `cgso` left out | none |
+| `dlcigd` left out was `lint` and not `dlcig` | `igcmod` with `dlcig` | none: PTM's cards give no `dlcig`, the kits' have `igcmod=0` |
+| The drain's junction was set up only where the source's has a current, so it did not conduct forward | `as=0 ps=0` beside a drain with an area, the drain under the body | 21 to 49 transistors in each of GlobalFoundries' memories and 38 in SkyWater's cells are drawn so; no deck of ours |
 
-No card of either kit, the netlists or the decks meets one of them, so nothing published moves.
+No card of either kit, the netlists or the decks meets one of the first nine, and no deck has a transistor of the tenth, so nothing published moves.
+*What random cards still show and is ngspice's:* `ku0` with `sa`, and `ku0we` with `wpemod`, up to 0.5%, since ngspice 47 multiplies by `mulu0` what it had before both (its head agrees to 3e-16); with `rbodymod=2` a body current of 3e-13 A, one rounding of a volt across the 1,000 S it puts for `rbpb`, in 47 and the head alike.
 *Not a fault of theirs:* the sign of `vddeot` looked as if it turned with every p transistor of one card; one, two, three and four of them draw the same to twelve digits (a local of that name).
 
 ## The model library (production models precompiled)
