@@ -19,6 +19,8 @@ for _ in $(seq 240); do [ -n "$(builds)" ] || break; sleep 5; done
 [ -z "$(builds)" ] || { echo "cache ${size} GB: builds still run after 20 minutes, not collected"; exit 0; }
 trash=$cache/.collected.$$; mkdir -p "$trash"
 for part in o h z tmp; do [ ! -e "$cache/$part" ] || mv "$cache/$part" "$trash/"; done
+# The compiled models come back from seed.sh's copy, before a build may start.
+seed=$d/../zig-seed; [ ! -d "$seed/o" ] || { cp -al "$seed/o" "$cache/"; for part in h z; do [ ! -e "$seed/$part" ] || cp -a "$seed/$part" "$cache/"; done; }
 flock -u 8; exec 8>&-
 nice -n 19 rm -rf "$cache"/.collected.*
 echo "collected ${size} GB; $(df --block-size=1G --output=avail "$cache" | tail -1 | tr -d ' ') GB free"

@@ -1173,6 +1173,10 @@ current, here as in ngspice, and a latch of two formula sources stood between it
 nodeset's volts into the first iterate too. So does `op.Batch.prepare` now, but only for such a node (`homotopy.carriesCurrent`): done for every nodeset it
 sent the latch of `tests/continuation.zig` to the wrong side, for our transistors read the first iterate and ngspice's do not (MODEINITJCT).
 Every other nodeset keeps its bytes.
+*A fault that came with it, mended on 25 December 2026.* The step-size devices were then linearised at that first iterate and not at zero, so a coil, an E or an F whose node had a nodeset
+kept its volts as an offset for good: `.nodeset v(b)=0.5` at a coil's end stood 0.5 V across the coil in every `.op`, in a transient's first point and in a sweep's, and nobody was told. `stampStepSize` puts the
+iterate aside now, whatever set it. *Held by* nine decks with values by hand in `tests/frontend/coils.zig` and by three lanes of one batch in `tests/continuation.zig`. No published number was touched: of the
+decks judged by then, those with a nodeset at a source's node have transistors and resistors there and no such device.
 
 **C6. MOS limiting for SQL follows `mos1load.c`, through the existing `limit` hook.**
 Forward (the last `vds` not negative): `DEVfetlim` on `vgs` with `vgd`
@@ -5999,7 +6003,10 @@ An amplifier whose feedback goes through resistors is no loop: the node it reads
 straight behind each other double them each time, a running sum of `n` has `n` squared. The exact factor takes such a circuit as it is.
 *The line, written before the code* (`research/kernels/logs/controlled.txt`): 1.05 of the deck without the source on both decks, with `E` and with `F`, on one worker and four; 150 lines; no byte moved elsewhere; no answer further from the exact factor's.
 *What came out.* One worker 1.01 to 1.03, ALONE. Four workers: `logic_10k` with `E` 1.053 and with `F` 1.043 (the copy 1.001), `drawn_10k` 1.029 and 1.054 (the copy 0.989), in a window with 83% of one core of others' work over sixteen: missed by 0.003 and 0.004 and taken by the lead, for it was 4.96 and 2.28; the final measurement repeats it.
-Coupled coils, four of them, each behind `F`'s ammeters, are held at `k` 0.5 and 0.999, 1.7e-9 and 3.7e-9 V from the exact factor's. 87 of 87 decks keep their bytes. *Missed by the letter:* with `F` on `logic_10k` the answer is 3.7e-11 V from the exact factor's
+Coupled coils, four of them, each behind `F`'s ammeters, are held at `k` 0.5 and 0.999, 1.7e-9 and 3.7e-9 V from the exact factor's: 464 and 441 ms on one worker for 2,386 and 1,981 the exact way (ALONE).
+*An ammeter a coil and no more* goes too: `F` puts the coil's current into a node `y` with a conductance to ground, and each coupling is a `G` from the other's `y` across the coil. **That conductance must be 1 uS, not 1 S.** The held solve stops at a thousandth of a node's own test, and `y`'s is 1 uV: at 1 S that is 1 nA into a
+kiloohm, a whole test at the coil's node, and thirty coils took 486 iterations and four rejected steps for the exact way's 300 and none. At 1 uS its test is 1 pA, SPICE's for a current: 306 iterations for 300 with thirty coils, 305 for 304 with a hundred, 13.7 and 10.9 directions a solve, 1.4e-10 and 3.3e-10 V off.
+87 of 87 decks keep their bytes. *Missed too, and taken on the distance:* with `F` on `logic_10k` the answer is 3.7e-11 V from the exact factor's
 where the deck without it is 1.5e-11; the other three are no further than their deck.
 *Where it gives nothing:* a circuit whose exact factor is cheap has that factor anyway, `logic_10k_awake` for one.
 *Not taken:* a border, the sources kept beside the held factor and eliminated from its solves. It costs a solve more for each new factor and dense vectors, and the elimination is exact without.
