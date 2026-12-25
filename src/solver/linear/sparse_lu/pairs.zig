@@ -74,8 +74,8 @@ pub const Pairs = struct {
     currents: []u32,
     count: usize,
 
-    /// Finds them; null where there are none, or where they close a loop,
-    /// which no pairing solves. Caller owns the result and must `deinit` it with `gpa`.
+    /// Finds them; null where there are none, or more of them than nodes to
+    /// pair with, which a controlled source's other columns can make solvable. Caller owns the result and must `deinit` it with `gpa`.
     pub fn init(gpa: Allocator, given: Given) Allocator.Error!?Pairs {
         const n = given.row_of_column.len;
         const natural = try gpa.alloc(bool, n);
@@ -180,7 +180,7 @@ pub const Pairs = struct {
     }
 
     /// Gives each source a node, the nodes asked in the sequence of `order`: the first `n` of `words` are then each node's
-    /// source, the next `n` each source's node, `none` where there is none. False where a source is left, in a loop.
+    /// source, the next `n` each source's node, `none` where there is none. False where a source is left without.
     fn share(pairs: *const Pairs, order: []const u32, words: []u32) bool {
         const n = pairs.natural.len;
         @memset(words, none);
@@ -322,26 +322,35 @@ test "a circuit with ammeters keeps every planned pivot, and costs little more t
     }
 }
 
-test "forty sources on a hub keep the plan whichever number it has, and a loop of two is left to the matching" {
-    // Oracle: the threshold rule, as above. A second source between the same two nodes leaves no node over, one equation twice, so no
-    // pairing exists; what is asked there is a sequence at all, which `Symbolic.init` holds to be one pivot a row and a column.
+test "forty sources on a hub keep the plan whichever number it has, and more sources than nodes are left to the matching" {
+    // Oracle: the threshold rule, as above. Then a controlled source whose output is a node that a source to ground holds already: two
+    // currents, each read elsewhere, and one node: solvable by the column the controlled one reads. What is asked there is a sequence, which
+    // `Symbolic.init` holds to be one pivot a row and a column.
     const gpa = testing.allocator;
     const sources = 40;
     for ([_]usize{ 0, sources }) |hub| {
         var entries: Entries = .{ .gpa = gpa };
         defer entries.deinit();
         for (0..sources + 1) |node| try entries.conductance(node, node, if (node == hub) 1e-3 else 1e-6);
-        for (0..sources + 1) |k| {
-            if (k == sources) try testing.expectEqual(@as(u64, 0), (try entries.left(2 * sources + 1, .minimum_degree))[0]);
-            const leaf = @min(k, sources - 1) + @intFromBool(hub == 0);
-            for ([2]usize{ leaf, hub }, [2]f64{ 1, -1 }) |end, sign| {
-                try entries.add(end, sources + 1 + k, sign);
-                try entries.add(sources + 1 + k, end, sign);
-            }
+        for (0..sources) |k| for ([2]usize{ k + @intFromBool(hub == 0), hub }, [2]f64{ 1, -1 }) |end, sign| {
+            try entries.add(end, sources + 1 + k, sign);
+            try entries.add(sources + 1 + k, end, sign);
+        };
+        try testing.expectEqual(@as(u64, 0), (try entries.left(2 * sources + 1, .minimum_degree))[0]);
+        const held = 2 * sources + 1;
+        for ([_]usize{ held, held + 1, held + 2 }) |node| try entries.conductance(node, node, 1e-3);
+        try entries.conductance(held, held + 1, 1e-3);
+        try entries.conductance(held + 1, held + 2, 1e-3);
+        for ([_]usize{ held + 3, held + 4 }) |current| {
+            try entries.add(held, current, 1);
+            try entries.add(current, held, 1);
         }
-        var looped = try core.pattern.build(gpa, 2 * sources + 2, entries.rows.items, entries.columns.items);
-        defer looped.deinit(gpa);
-        var planned: symbolic.Symbolic = try .init(gpa, looped.pattern, .minimum_degree);
+        try entries.add(held + 4, held + 1, -2);
+        try entries.add(held + 1, held + 3, 0.5);
+        try entries.add(held + 2, held + 4, 0.5);
+        var crowded = try core.pattern.build(gpa, held + 5, entries.rows.items, entries.columns.items);
+        defer crowded.deinit(gpa);
+        var planned: symbolic.Symbolic = try .init(gpa, crowded.pattern, .minimum_degree);
         planned.deinit(gpa);
     }
 }
