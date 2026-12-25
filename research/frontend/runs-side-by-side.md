@@ -1,6 +1,6 @@
 # Monte Carlo's runs side by side: the plan
 
-25 December 2026, before any code. Step 2 of `monte-carlo.md`.
+25 December 2026, written before any code; built the same day (DECISIONS NL27, `src/frontend/runs.zig`), what came out at the end. Step 2 of `monte-carlo.md`.
 
 **What must hold first:** the same bytes at every number of threads, and no more memory than the machine has. The first is so
 by the way a number is drawn: it hangs on the seed, the run and the name of what it is for (DECISIONS NL23), and on nothing that
