@@ -70,6 +70,8 @@ pub const all = [_]Shape{
     .{ .name = "mos2_square", .model = "mos2", .reference = "s", .units = false, .cards = &mos2_square },
     .{ .name = "mos2_series", .model = "mos2", .reference = "s", .units = false, .cards = &mos2_series },
     .{ .name = "mos3_plain", .model = "mos3", .reference = "s", .units = false, .cards = &mos3_plain },
+    .{ .name = "b3soidd_n", .model = "b3soidd", .reference = "s", .units = false, .cards = &soidd_n },
+    .{ .name = "b3soidd_p", .model = "b3soidd", .reference = "s", .units = false, .cards = &soidd_p },
     .{ .name = "gummel_poon_npn_plain", .model = "gummel_poon", .reference = "e", .units = true, .cards = &npn_plain },
     .{ .name = "gummel_poon_npn", .model = "gummel_poon", .reference = "e", .units = false, .cards = &npn },
     .{ .name = "gummel_poon_npn_graded", .model = "gummel_poon", .reference = "e", .units = false, .cards = &npn_graded },
@@ -181,6 +183,16 @@ const diode_zener = [_]Shape.Card{
 const diode_power = [_]Shape.Card{
     .{ .parameters = ".{ .name = \"is\", .value = 1e-9 }, .{ .name = \"n\", .value = 1.05 }, .{ .name = \"rs\", .value = 0.05 }, .{ .name = \"cjo\", .value = 2e-10 }, .{ .name = \"bv\", .value = 2 }, .{ .name = \"ibv\", .value = 0.001 }, .{ .name = \"tt\", .value = 2e-8 }," },
     .{ .parameters = ".{ .name = \"is\", .value = 1e-12 }, .{ .name = \"rs\", .value = 3 }, .{ .name = \"cjo\", .value = 1e-10 }, .{ .name = \"vj\", .value = 0.7 }, .{ .name = \"m\", .value = 0.4 }, .{ .name = \"bv\", .value = 10 }, .{ .name = \"ibv\", .value = 0.005 }, .{ .name = \"tt\", .value = 1e-7 }," },
+};
+/// A dynamically depleted SOI transistor with a floating body, its card a threshold, a mobility and three thicknesses.
+const soidd_n = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"type\", .value = 1 }, .{ .name = \"vth0\", .value = 0.4 }, .{ .name = \"u0\", .value = 400 }, .{ .name = \"tox\", .value = 5e-09 }, .{ .name = \"tsi\", .value = 1e-07 }, .{ .name = \"tbox\", .value = 1e-07 }, .{ .name = \"w\", .value = 2e-06 }, .{ .name = \"l\", .value = 2.5e-07 }" },
+    .{ .parameters = ".{ .name = \"type\", .value = 1 }, .{ .name = \"vth0\", .value = 0.35 }, .{ .name = \"u0\", .value = 350 }, .{ .name = \"tox\", .value = 5e-09 }, .{ .name = \"tsi\", .value = 1e-07 }, .{ .name = \"tbox\", .value = 1e-07 }, .{ .name = \"w\", .value = 1e-06 }, .{ .name = \"l\", .value = 2.5e-07 }" },
+};
+/// The same, a p channel.
+const soidd_p = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"type\", .value = -1 }, .{ .name = \"vth0\", .value = -0.4 }, .{ .name = \"u0\", .value = 130 }, .{ .name = \"tox\", .value = 5e-09 }, .{ .name = \"tsi\", .value = 1e-07 }, .{ .name = \"tbox\", .value = 1e-07 }, .{ .name = \"w\", .value = 4e-06 }, .{ .name = \"l\", .value = 2.5e-07 }" },
+    .{ .parameters = ".{ .name = \"type\", .value = -1 }, .{ .name = \"vth0\", .value = -0.35 }, .{ .name = \"u0\", .value = 120 }, .{ .name = \"tox\", .value = 5e-09 }, .{ .name = \"tsi\", .value = 1e-07 }, .{ .name = \"tbox\", .value = 1e-07 }, .{ .name = \"w\", .value = 2e-06 }, .{ .name = \"l\", .value = 2.5e-07 }" },
 };
 /// A level-1 transistor with an oxide, a body effect and junctions, no resistance.
 const mos1_oxide = [_]Shape.Card{
