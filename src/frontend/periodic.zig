@@ -264,10 +264,7 @@ pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Re
             made.plotname = name;
             const varnames = try arena.dupe([]const u8, result.varnames);
             made.varnames = varnames;
-            // The shares are called as those of a `.noise` are: `onoise_r1_thermal`.
-            for (varnames) |*column| if (std.mem.findScalar(u8, column.*, ':')) |colon| {
-                column.* = try arena.print("onoise_{s}_{s}", .{ column.*[0..colon], column.*[colon + 1 ..] });
-            } else if (std.mem.eql(u8, column.*, "onoise_sigma")) {
+            for (varnames) |*column| if (std.mem.eql(u8, column.*, "onoise_sigma")) {
                 column.* = "onoise";
             };
         },

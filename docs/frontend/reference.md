@@ -107,7 +107,7 @@ Read and ignored: `.end .title .print .plot .probe .graph .width .protect .unpro
 | `i(v1)`, `i(l1)`, `i(e1)`, `i(h1)` | the current that enters the first node |
 | `time`, `frequency` | the axis of `.tran`, and of `.ac` and `.noise` |
 | `v(v-sweep)`, `i(i-sweep)`, `temp-sweep`, `res-sweep`, the parameter's name | the axis of a `.dc` |
-| `onoise_spectrum`, `inoise_spectrum`, `onoise_r1_thermal`; `onoise_total`, `inoise_total` | `.noise` |
+| `onoise_spectrum`, `inoise_spectrum`, `onoise_r1`, `onoise_r1_thermal`; `onoise_total`, `inoise_total` | `.noise` |
 | `transfer_function`, `output_impedance_at_v(out)`, `v1#input_impedance` | `.tf` |
 | `r1`, `v1`, `x1.r3` | `.sens` |
 | `pole(1)`, `zero(1)` | `.pz` |

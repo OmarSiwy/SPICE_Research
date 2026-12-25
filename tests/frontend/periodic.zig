@@ -211,6 +211,23 @@ test "about a circuit that does not bend, small signals and noise are those of r
     }
 }
 
+test "the parts of a noise are in its own unit, and each element has its whole" {
+    // Oracle: ngspice 47 on this deck, which has them so: a diode's `rs` and `id` and both, two resistors, the output.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const spectrum = (try answer(arena.allocator(), "parts\n.model d d is=1e-14 rs=100\nv1 in 0 0.8 ac 1\nr1 in a 1k\nd1 a out d\nr2 out 0 500\n.option reltol=1e-9 abstol=1e-18 vntol=1e-12\n.noise v(out) v1 lin 1 1k 1k 1\n")).results[0];
+    var squares: f64 = 0;
+    for ([_][]const u8{ "onoise_d1_rs", "onoise_d1_id" }) |name| squares += (try at(spectrum, name, 0)).squaredMagnitude();
+    const diode = (try at(spectrum, "onoise_d1", 0)).re;
+    try testing.expectApproxEqRel(@sqrt(squares), diode, 1e-12);
+    const whole = std.math.hypot(std.math.hypot(diode, (try at(spectrum, "onoise_r1", 0)).re), (try at(spectrum, "onoise_r2", 0)).re);
+    try testing.expectApproxEqRel((try at(spectrum, "onoise_spectrum", 0)).re, whole, 1e-9);
+    for ([_][]const u8{ "onoise_d1_rs", "onoise_d1_id", "onoise_d1", "onoise_r1_thermal", "onoise_r1", "onoise_r2" }, [_]f64{ 3.5602201144075604e-10, 3.6320147527603007e-10, 5.085931421804726e-10, 1.1258404533073134e-9, 1.1258404533073134e-9, 2.0828049981626e-9 }) |name, want| {
+        errdefer std.debug.print("{s}\n", .{name});
+        try testing.expectApproxEqRel(want, (try at(spectrum, name, 0)).re, 2e-6);
+    }
+}
+
 test "the noise of a transient at its moments, and what it leaves out is told" {
     // Oracle: by hand. A resistor charges its capacitor with noise from none: (k T / C) (1 - exp(-2 t / R C)).
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

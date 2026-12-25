@@ -264,8 +264,44 @@ fn shown(arena: Allocator, names: *const Names, result: Result, without: []const
         if (inside.len == 0 or isCurrent(names.of(inside))) try columns.append(arena, at);
     }
     var copy = try picked(arena, result, columns.items);
+    if (std.mem.find(u8, result.plotname, "oise") != null or std.mem.find(u8, result.plotname, "NOISE") != null) copy = try parted(arena, names, copy);
     copy.varnames = try rename(arena, names, copy.varnames);
     copy.plotname = try arena.dupe(u8, result.plotname);
+    return copy;
+}
+
+/// A noise with its parts as ngspice has them: the core's are squares, ngspice's in the unit of the whole; and behind
+/// them per element the whole of its parts, `onoise_d1`.
+fn parted(arena: Allocator, names: *const Names, result: Result) Allocator.Error!Result {
+    const stride = result.varnames.len;
+    // Per column the element it is a part of, counted from one.
+    const owners = try arena.alloc(usize, stride);
+    @memset(owners, 0);
+    var elements: std.StringArrayHashMapUnmanaged(void) = .empty;
+    const varnames = try arena.dupe([]const u8, result.varnames);
+    for (result.varnames, owners, varnames) |column, *owner, *varname| {
+        const found = names.of(std.mem.cutPrefix(u8, column, "onoise.") orelse column) orelse continue;
+        if (found.part.len == 0) continue;
+        owner.* = (try elements.getOrPut(arena, try arena.dupe(u8, found.name))).index + 1;
+        varname.* = try arena.print("onoise_{s}_{s}", .{ found.name, found.part });
+    }
+    const wide = stride + elements.count();
+    const data = try arena.alloc(f64, result.npoints * wide);
+    for (0..result.npoints) |point| {
+        const row = data[point * wide ..][0..wide];
+        @memcpy(row[0..stride], result.data[point * stride ..][0..stride]);
+        @memset(row[stride..], 0);
+        for (owners, 0..) |owner, column| if (owner > 0) {
+            row[stride + owner - 1] += row[column];
+            row[column] = @sqrt(row[column]);
+        };
+        for (row[stride..]) |*whole| whole.* = @sqrt(whole.*);
+    }
+    const wholes = try arena.alloc([]const u8, elements.count());
+    for (wholes, elements.keys()) |*whole, element| whole.* = try arena.print("onoise_{s}", .{element});
+    var copy = result;
+    copy.varnames = try std.mem.concat(arena, []const u8, &.{ varnames, wholes });
+    copy.data = data;
     return copy;
 }
 
@@ -302,12 +338,7 @@ fn rename(arena: Allocator, names: *const Names, columns: []const []const u8) Al
     for (renamed, columns) |*into, column| {
         into.* = if (std.mem.cutPrefix(u8, column, "i(")) |rest|
             if (names.of(std.mem.cutSuffix(u8, rest, ")") orelse rest)) |found| try arena.print("i({s})", .{found.name}) else try arena.dupe(u8, column)
-        else if (std.mem.cutPrefix(u8, column, "onoise.")) |rest| contribution: {
-            const found = names.of(rest) orelse break :contribution try arena.dupe(u8, column);
-            const part = try arena.dupe(u8, found.part);
-            // `white(rd)` is `rd`, as ngspice calls it.
-            break :contribution try arena.print("onoise_{s}_{s}", .{ found.name, part });
-        } else if (std.mem.cutSuffix(u8, column, "#input_impedance")) |source|
+        else if (std.mem.cutSuffix(u8, column, "#input_impedance")) |source|
             try arena.print("{s}#input_impedance", .{if (names.of(source)) |found| found.name else source})
         else if (names.of(column)) |found|
             // A sensitivity: the element, or one of its values.

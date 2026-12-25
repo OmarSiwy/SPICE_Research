@@ -92,7 +92,7 @@ An oscillator needs this: its operating point is a balance it would never leave.
 
 ## .noise
 
-`.noise v(out) vin dec 20 1 1g` gives two plots. The first holds, per frequency, `onoise_spectrum`, the noise at the output, and `inoise_spectrum`, the same divided by the gain from `vin`, both in volts per root hertz, and the part of every resistor and device (`onoise_r1_thermal`). The second, `Integrated Noise`, holds the totals over the band in volts: `onoise_total` and `inoise_total`.
+`.noise v(out) vin dec 20 1 1g` gives two plots. The first holds, per frequency, `onoise_spectrum`, the noise at the output, and `inoise_spectrum`, the same divided by the gain from `vin`, both in volts per root hertz, and in the same unit the part of every resistor and device: `onoise_m1` for all of a transistor, `onoise_m1_id` for one of its sources. Parts add up by their squares. The second, `Integrated Noise`, holds the totals over the band in volts: `onoise_total` and `inoise_total`.
 
 A total from few points a decade is rough in every simulator: it adds up what lies between the points by a rule. With 3 points a decade the `inoise_total` of a one-transistor stage was 4 % off here and 14 % in ngspice; with 1,000 the two agree to 0.05 %. Ask for 20 or more where the total matters.
 
@@ -272,10 +272,11 @@ c1 out 0 1p
 Transient Noise Analysis: 1 point
   time                     1.000000e-9
   onoise                   5.985972e-5
-  onoise_r1_thermal        3.583186e-9
+  onoise_r1_thermal        5.985972e-5
+  onoise_r1                5.985972e-5
 ```
 
-`onoise` is in volts, the parts in volts squared. Without `time=` there are 20 moments, with `points=50` fifty. This one is `sqrt(kT/C·(1 - exp(-2)))` by hand.
+`onoise` and its parts are in volts. Without `time=` there are 20 moments, with `points=50` fifty. This one is `sqrt(kT/C·(1 - exp(-2)))` by hand.
 
 ## Options
 

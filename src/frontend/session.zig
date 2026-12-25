@@ -159,10 +159,10 @@ pub const Asker = struct {
         const left = cursor.peek();
         if (reads_all or left == 0) return;
         const at = cursor.place();
-        // How often a noise prints what each part gives: the parts are not told.
+        // How often a noise prints what each part gives: here at every frequency.
         if (control.kind == .noise and std.ascii.isDigit(left)) {
             _ = try evaluator.value(cursor);
-            if (cursor.peek() == 0) return evaluator.notes.warn(&evaluator.outline.files, .ignored, at, "the noise of each element is not given, only the sum", .{});
+            if (cursor.peek() == 0) return;
         }
         return asker.refuse(.unsupported, at, "what stands from here on this card is not read", .{});
     }
