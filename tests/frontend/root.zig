@@ -1208,6 +1208,40 @@ test "a floating gate whose charge is summed along the path stands where slowly 
     try testing.expectApproxEqAbs(0.015691, try last(answers.results[0], "v(out)"), 1e-4);
 }
 
+test "an operating point whose latches stand between their states says how many and names them; a ring's does not" {
+    // Oracle: by hand: two equal inverters in a loop rest at one voltage, where each has a gain over
+    // one, so any push grows; ngspice 47 leaves them there too, by `.op` and through 20 ns, and says
+    // nothing. Three in a loop swing instead, and their point is the only one. A nodeset chooses.
+    // The first node is the one the deck names first: a transistor's drain, `r0`.
+    const models = "cells\n.model n nmos level=1 vto=0.5 kp=100u tox=1e-8\n.model p pmos level=1 vto=-0.5 kp=40u tox=1e-8\nvdd vdd 0 1.8\n";
+    const Case = struct { loops: []const []const []const u8, more: []const u8 = "", says: ?[]const u8 };
+    const three: []const []const []const u8 = &.{ &.{ "q0", "r0" }, &.{ "q1", "r1" }, &.{ "q2", "r2" } };
+    for ([_]Case{
+        .{ .loops = three, .says = "cells of this operating point balanced between two states: 3 (first: r0)" },
+        .{ .loops = three, .more = ".nodeset v(q0)=1.8 v(r0)=0 v(q2)=0 v(r2)=1.8\n", .says = "cells of this operating point balanced between two states: 1 (first: r1)" },
+        .{ .loops = three, .more = ".nodeset v(q0)=1.8 v(r0)=0 v(q1)=1.8 v(r1)=0 v(q2)=0 v(r2)=1.8\n", .says = null },
+        .{ .loops = &.{&.{ "a", "b", "c" }}, .says = null },
+    }) |case| for ([_][]const u8{ ".op\n", ".dc vdd 1.8 1.7 -0.05\n", ".tran 10p 1n\n" }) |analysis| {
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var deck: std.ArrayList(u8) = .empty;
+        try deck.appendSlice(arena.allocator(), models);
+        for (case.loops, 0..) |loop, l| for (loop, 0..) |in, k| {
+            const out = loop[(k + 1) % loop.len];
+            try deck.print(arena.allocator(), "mp{d}{d} {s} {s} vdd vdd p w=2u l=1u\nmn{d}{d} {s} {s} 0 0 n w=1u l=1u\nc{d}{d} {s} 0 10f\n", .{ l, k, out, in, l, k, out, in, l, k, out });
+        };
+        try deck.print(arena.allocator(), "{s}{s}", .{ case.more, analysis });
+        errdefer std.debug.print("{s}\n", .{deck.items});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const answers = try answerWith(arena.allocator(), &notes, deck.items);
+        try testing.expectEqual(.complete, answers.statuses[0]);
+        errdefer for (notes.rows.items) |note| std.debug.print("said: {s}\n", .{note.text});
+        try testing.expectEqual(@as(usize, if (case.says == null) 0 else 1), notes.rows.items.len);
+        if (case.says) |words| try testing.expect(std.mem.startsWith(u8, notes.rows.items[0].text, words));
+    };
+}
+
 test "what cannot run is refused by name and line" {
     // Oracle: by hand, the line and the kind of fault put into each deck.
     tells = false;

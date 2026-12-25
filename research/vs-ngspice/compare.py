@@ -11,6 +11,7 @@ Usage (from this directory, after `./build.sh`):
     # release on one worker with that plan field pinned;
     # logs: where the records go, under this directory (default logs)
     python3 -I compare.py list
+    python3 -I compare.py check    # that a run which stands still is refused
 
 Each description is written once, below, and rendered twice: as an ngspice
 deck (ngspice's built-in C BSIM4, LEVEL=54, on the bench's `.model` lines,
@@ -701,6 +702,34 @@ def compare_counts(name, ngspice, core):
             core["steps"]["rejected"] == int(ngspice["rejected"]) and 0 <= extra <= EXTRA_ITERATIONS.get(name, 0)}
 
 
+def refuse_still(name, theirs, ours, rival="ngspice"):
+    """No time against a rival whose answer was not looked at. Refuses a comparison of two runs, rows of a scale and then the
+    watched nodes, where one of them moves a node less than half as far as the other does, a node's move counted from a
+    hundredth of the largest. Three times a rival, or we, had stood still and been timed: a ring with its load taken out, a
+    channel never reversed, ngspice 47's HFET1 chain at a wrong operating point (docs/DECISIONS.md M17)."""
+    swings = [[max(column) - min(column) for column in list(zip(*rows))[1:]] for rows in (theirs, ours)]
+    least = 0.01 * max(map(max, swings))
+    if least == 0:
+        raise SystemExit(f"{name}: nothing moves in either run, so their times say nothing")
+    for node, (their, our) in enumerate(zip(*swings), 1):
+        if max(their, our) > least and min(their, our) < 0.5 * max(their, our):
+            raise SystemExit(f"{name}: watched node {node} moves by {their:.3g} V in {rival} and by {our:.3g} V here: look at the waveforms before the times")
+
+
+def check():
+    """`refuse_still` lets two alike through and stops a rival that stands still, ours that does, and a pair that both do."""
+    wave = [[k, (k % 7) / 6, 1e-6 * k] for k in range(50)]
+    still = [[k, 0.2, 0.0] for k in range(50)]
+    refuse_still("alike", wave, [[t, 0.9 * v, w] for t, v, w in wave])
+    for theirs, ours in ((still, wave), (wave, still), (still, still)):
+        try:
+            refuse_still("still", theirs, ours)
+        except SystemExit:
+            continue
+        raise AssertionError("a run that stands still was compared")
+    print("refuse_still: right")
+
+
 def watch_swinging(description, work, name):
     """For a case that watches what switches: one ngspice run with every node
     kept picks `WATCHED` nodes, spread over the declared order, among those
@@ -842,6 +871,9 @@ def measure(name, runs, extras):
             if "+osdi" in extras:
                 osdi_runs.append(run_ngspice(NGSPICE_OSDI, osdi_deck, work, name + "_osdi"))
         ng_answers = ngspice_answers(description, ng_runs[-1], ng_out)
+        if kind in ("tran", "dc"):
+            for key in variants:
+                refuse_still(name, ng_answers, core_runs[key][-1]["rows"])
         record["agreement"] = {key: compare(description, ng_answers, core_runs[key][-1]) for key in variants}
         if kind == "tran":
             # Agreement with ngspice finds bugs, in its own mode only; who is closer to the truth is `accuracy.py`'s to say.
@@ -931,6 +963,9 @@ def main():
     if not arguments:
         sys.stderr.write(__doc__)
         return 2
+    if arguments == ["check"]:
+        check()
+        return 0
     if arguments == ["list"]:
         print("\n".join(CASES))
         return 0

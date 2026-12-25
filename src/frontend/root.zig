@@ -211,6 +211,7 @@ pub const Deck = struct {
                     try answers.add(&job, &report);
                     try sayLoop(deck, notes, &job, &report);
                     if (report.adrift.len != 0) try sayAdrift(deck, notes, &job, report.adrift);
+                    if (report.undecided.cells > 0) try sayUndecided(deck, notes, &job, report.undecided.cells, report.undecided.node);
                 }
                 if (part != .resting) break;
                 part = .moving;
@@ -406,6 +407,12 @@ fn sayAdrift(deck: *const Deck, notes: *Notes, job: *const Job, nodes: []const c
     for (nodes[0..@min(nodes.len, 8)]) |node| try named.print(arena, " {s}", .{job.built.circuit.nodeName(.from(node.index()))});
     if (nodes.len > 8) try named.print(arena, " and {d} more", .{nodes.len - 8});
     try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "no DC current reaches{s}: such a node stands where its capacitors divide the voltage when all start without charge, and an operating point fails where it has none", .{named.items});
+}
+
+/// Says that an operating point has cells between two states, and how a user chooses.
+fn sayUndecided(deck: *const Deck, notes: *Notes, job: *const Job, cells: u32, node: u32) Allocator.Error!void {
+    const name = if (node < job.built.circuit.nodeCount()) job.built.circuit.nodeName(.from(node)) else "inside a device";
+    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "cells of this operating point balanced between two states: {d} (first: {s}); a transient from here may fall either way; give a .nodeset or .ic to choose", .{ cells, name });
 }
 
 // ---- tests ----

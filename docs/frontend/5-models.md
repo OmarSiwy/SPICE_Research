@@ -54,6 +54,7 @@ ngspice 47 is what the models here are held against. These places are left on pu
 - **Bipolar, level 1:** the area counts once in the base-collector current. Not told: `iss` over temperature goes by `ns`, and the epitaxial layer (`rco`) is that of ngspice's later source.
 - **VBIC:** `gmin` lies between the inner nodes of the collector alone, as in ngspice's later source. Not told.
 - **BSIM4:** `dtemp` warms the transistor. ngspice reads it and leaves the transistor cold.
+- **BSIM3, versions 3.2 and 3.2.2 with `tcj`, `tcjsw` or `tcjswg`:** a second `.ac` or `.tran` gives the junctions' capacitances again. In ngspice they change a little with every `alter`: 13% after a loop of 100 points on one of SkyWater's memory transistors. Not told.
 - **BSIM3, version 3.1 with `alpha0`:** the ionised current leaves the drain, into which the carriers run. ngspice's 3.1 takes it from the source, its later versions from the drain.
 - **BSIM3SOI, level 56:** equal transistors draw equal currents. In ngspice only the first of each size has the leakage that holds its body, and the second draws up to 2% less under its threshold.
 - **BSIM3SOI, level 56:** `xdif` is the temperature exponent of the diffusion current, as its name says. ngspice stores it as `xbjt`. Not told.
@@ -81,7 +82,7 @@ mn out in 0   0   nmos_rvt l=20n nfin=3
 
 A transistor names four nodes. Its temperature is a fifth of its own: with `shmod=1` on the card it heats itself.
 
-**How fast.** ASAP7's cards have code written for speed: a chain of 500 inverters takes 0.40 s where ngspice 47 takes 5.2 (one core, 25 December 2026), at any temperature from -40 to 125 degrees and any length from 20 to 100 nm. A longer channel, and a card with other flags, with self-heating (`shmod=1`), or with a resistance at the gate or the ends (`rgatemod`, `rdsmod`) is evaluated some ten times slower, about as fast as in ngspice.
+**How fast.** ASAP7's cards have code written for speed: 1,000 transistors, all switching, take 0.42 s where ngspice 47 takes 5.4 on one core, and 0.13 for 1.9 on four (25 December 2026), at any temperature from -40 to 125 degrees and any length from 20 to 100 nm. A longer channel, and a card with other flags, with self-heating (`shmod=1`), or with a resistance at the gate or the ends (`rgatemod`, `rdsmod`) is evaluated some ten times slower, about as fast as in ngspice.
 
 ## Bins
 

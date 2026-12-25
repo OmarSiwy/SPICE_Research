@@ -13,6 +13,8 @@ is a device and what is asked of it:
   BSIM4's matrix jumps there, by which end is the drain, and a loop lands on either side by its rounding. The supply is the
   device's rating, the first number in its name. A device whose bench names no drain and source areas gets those of one
   finger with ends of `END`, as it is drawn.
+  Three of SkyWater's memory transistors are BSIM3 of version 3.2 with a `tcj`, asked at 30 degrees, their `tnom`: ngspice multiplies the junctions' capacitances of
+  their cards by the temperature's factor again at every `alter` (`b3v32temp.c:116`), and is 13% off itself after 102 points (docs/DECISIONS.md M18).
 `junction`, of every diode: its capacitance from 80% of its breakdown to 0.4 V forward.
 `reverse`, of every diode: its current from there to 0 V; what it does forward would hide its leakage.
 `curves`, of every bipolar: both currents against the base's volts at 2 V on the collector, and against the collector's from
@@ -141,6 +143,8 @@ def judge_signals(spice, ngspice, kit, kept, name, decks, points, asked, places)
 def charge(kit, device, text):
     """Of a transistor."""
     head, _, nodes, rest = parted(text)
+    if re.search("special_.fet_(pass|latch)$", device):  # BSIM3 3.2 with a TCJ, at its TNOM
+        head = f".temp 30\n{head}"
     supply = 1.8 if "_01v8" in device or re.search("fet_(pass|latch)", device) else min(float(re.search(r"(\d+)v(\d+)", device)[0].replace("v", ".")), 6)
     sign = -1 if "pfet" in device else 1
     ends = [(d * sign, s * sign, -b * sign) for b in (2 * BESIDE, BELOW) for d, s in ((BESIDE, 0), (supply, 0), (0, supply))]

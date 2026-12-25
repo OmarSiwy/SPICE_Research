@@ -162,7 +162,7 @@ N3	closed, measured: its verdict	won there in another form: with its one-way lin
 ng-bypass	closed, measured: its verdict	closed: it moves waveforms by 1.6 to 3.3 mV, the same on any machine, where 1% of the 2 to 100 mV that ngspice itself is off allows 0.02 to 1 mV. Priced as well: 24 to 35% fewer evaluations are at most 4 to 6% of the loop
 C12-balance	taken, built: once an operating point, free where the last residual already balances	taken with the loop: one reduction over the rows, once an operating point
 C13-islands	taken, built: only climbs that have failed pay	the host's: a card's failed lanes are climbed there one by one already
-op-metastable	open, estimated: two factors an operating point	the same two factors, a lane each
+op-metastable	taken: at most one iteration of the climb or a twentieth of it, once an operating point	open: a cell is a small dense determinant, a lane each; the search for the cells is the host's
 ST12-seams	taken, built: one more point a segment, and a segment again where a seam parts	taken with sweeps on a card: a seam is one more lane; where seams part the sweep is a chain and belongs on the host
 NG-Currents	open: no BSIM4 deck where it asks for anything	open: one more reduction an iteration, over devices, in a launch that is there already
 NG-Equal	taken, measured: 0.84 of the error for 1.003 of the time, worse on some rings	taken with it: the step is chosen by the host's rule, and as many launches follow
@@ -527,7 +527,7 @@ lin-constant-models	built: the step-size plane, and one factor a length of step	
 dev-timer-state	built: 408 values an instance less	applies: the same planes would lie in the card's memory
 lin-tied-sources	built: the sources of a linear circuit leave before the factor, exactly	the same mathematics before the launch; the card's factor then needs no pivoting on such a grid
 mem-kept-unknowns	built: nothing is written that nobody asked for	applies: what leaves the card each step is what was asked for
-core-partials	closed, measured: no other model hides one; the marks of hfet1, hfet2 and mesa stay	closed, argued: the same partials on a card
+core-partials	built: every model's partials are the slopes of its values	closed, argued: the same partials on a card
 core-finfet	built, with kernels for ASAP7's cards	open: the kernels are generic over the lane family; nothing was tried
 core-zero-branches	built	open: the same pattern, smaller; no card path takes these models
 line-k	applies: constant partials, stamped once a step size; a group of coils leaves the held matrix by a small dense inverse	applies: the same table; a package's dense group is work a card does well
