@@ -6,7 +6,7 @@
 
 A row's *Where* names files and what stands in them; each must be there, outside of comments. What a row says *shows its loss* must stand in the file it
 names. `ledger: <line>; ...` there says that research/audit/ledger.py goes red on those lines of its ledger.tsv when the optimization goes, `clock only: <line>; ...` that
-no count shows it and the ledger's clock has to be run on them; the first must be lines whose run goes through the row's code (ledger-map.tsv). `none needed: <why>`: it costs a running program nothing. Every idea of docs/research/ideas.tsv that is `built` and saves time or memory has a row with its id, or a line in "Built ideas without a row".
+no count shows it and the ledger's clock has to be run on them; the first must be lines whose run goes through the row's code (ledger-map.tsv), unless it says `ledger, by the work it avoids: <line>`, which no sample can find. `none needed: <why>`: it costs a running program nothing. Every idea of docs/research/ideas.tsv that is `built` and saves time or memory has a row with its id, or a line in "Built ideas without a row".
 Whoever takes an optimization out writes into its *Where* `taken out by <who>, <date>: <the number that says it may go>`, and the row stays.
 """
 import collections
@@ -80,12 +80,12 @@ def faults():
                 last = word.split(".")[-1].strip()
                 if last and not re.search(rf"(?<!\w){re.escape(last)}(?!\w)", text):
                     bad.append(f"{name}: no {last} in {path}. Taken out, or renamed?")
-        by_ledger = re.match(r"(?:ledger|clock only): (.+)$", shows)
+        by_ledger = re.match(r"(?:ledger|ledger, by the work it avoids|clock only): (.+)$", shows)
         if by_ledger:
             for line in by_ledger[1].split("; "):
                 if line not in lines_of_ledger:
                     bad.append(f"{name}: the ledger has no line {line}")
-                elif shows.startswith("ledger") and (line, bare_name(name)) not in carried:
+                elif shows.startswith("ledger:") and (line, bare_name(name)) not in carried:
                     bad.append(f"{name}: {line} does not run its code, says ledger-map.tsv")
         elif not re.match(r"nothing|none needed: \w", shows):
             held = re.findall(r"`([^`]+)`: \"(.*?)\"(?=;|$)", shows)
@@ -117,7 +117,7 @@ def main():
         return bool(bad)
     bare = [row for row in found if row[COLUMNS[5]].startswith("nothing")]
     of = lambda word: sum(row[COLUMNS[5]].startswith(word) for row in found)
-    print(f"{len(found)} optimizations: {len(bare)} whose loss nothing shows, {of('ledger:')} that the ledger's counts hold, {of('clock only:')} its clock alone, {sum('not on record' in row[COLUMNS[0]] for row in found)} not on record")
+    print(f"{len(found)} optimizations: {len(bare)} whose loss nothing shows, {of('ledger')} that the ledger's counts hold, {of('clock only:')} its clock alone, {sum('not on record' in row[COLUMNS[0]] for row in found)} not on record")
     for subsystem, count in collections.Counter(row["subsystem"] for row in found).items():
         print(f"  {count:4} {sum(row['subsystem'] == subsystem for row in bare):4}  {subsystem}")
     return bool(bad)

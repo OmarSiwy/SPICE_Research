@@ -10,6 +10,10 @@ typed.poles	command	poles.cir
 typed.instants	command	instants.cir	
 typed.measured	command	measured.cir	
 typed.cards	command	cards.cir	
+typed.coils	command	coils.cir	
+typed.names	command	names.cir	
+typed.found	command	found.cir	
+typed.measured, raw	command	measured.cir	format=raw
 typed.logic_10k_awake.tran	command	logic_10k_awake.tran.cir	
 typed.logic_1k.tran	command	logic_1k.tran.cir	
 typed.grid_1m.op	command	grid_1m.op.cir	
@@ -18,6 +22,9 @@ typed.filter_bank_1k.noise	command	filter_bank_1k.noise.cir
 typed.sense_amp_column.tran	command	sense_amp_column.tran.cir	
 digital_pll, 4 workers	driver	digital_pll.txt	workers=4
 logic_10k, 4 workers	driver	logic_10k.txt	workers=4
+logic_1k, 4 workers	driver	logic_1k.txt	workers=4
+tran_chain_10k, 4 workers	driver	tran_chain_10k.txt	workers=4
+logic_1k_flipflop.tran	driver	logic_1k_flipflop.tran.txt	
 logic_1k, window	driver	logic_1k.txt	workers=4 window=16
 ring_1k, window	driver	ring_1k.txt	workers=4 window=16
 mesh_600, torn	driver	mesh_600.txt	linear=torn_krylov

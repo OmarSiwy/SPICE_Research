@@ -2,7 +2,7 @@
 """Does the speed ledger see an optimization go? Takes them out of the code one at a time, builds, and asks ledger.py.
 
     trial.py <worktree> <old build> <folder of builds> [number]...     in a scratch worktree of its own, whose sources it changes and puts back
-    trial.py <worktree> check                                         whether each still compiles without its optimization
+    trial.py <worktree> check [number]...                                   whether each still compiles without its optimization
 
 The seventeen were drawn, not chosen: the register shuffled with seed 47, per subsystem the first of each kind (held by a check, by none) that a small edit can
 take out; the card's is the trap that its owner named. Passed over, as no small edit removes them: replay's estimates without branches, copies in short groups,
@@ -48,6 +48,18 @@ OUT = [
     ("Digits gathered in an integer", False, "src/frontend/number.zig", "if (i - first <= 15) @floatFromInt(whole) else gathered(text[first..i])", "gathered(text[first..i])"),
     ("Equal device cards share one batch", True, "src/frontend/cards.zig", "        if (!entry.found_existing) {\n            entry.value_ptr", "        {\n            entry.value_ptr"),
     ("No digits for unread listings", True, "src/output/measure/sci.zig", "        if (w.vtable == &quiet_vtable) return;\n", ""),
+    # The second draw, seed 48, among the rows that no sample shows and that were placed on a line by reading. Passed over: a build's mode, words that would have to grow,
+    # parameters all worked out at once, a file rewritten a plot.
+    ("Room for crossings only where one is watched", False, "src/window/root.zig", ".watches = of.watch.sides.len > 0", ".watches = true"),
+    ("Sets joined by halved paths", False, "src/operating_point/supplies.zig", "            supplies.joined[at] = supplies.joined[supplies.joined[at]];\n", ""),
+    ("Plain sweep as one query", False, "src/frontend/passes.zig", "return sweep.outer == null and sweep.inner.is_source;", "return sweep.outer == null and sweep.inner.is_source and sweep.inner.spelled.len == 0;"),
+    ("Krylov steps bounded by their worth", False, "src/solver/linear/torn_krylov/root.zig", "return if (bound < 1) 1 else if (bound >= depth_max) depth_max else @intFromFloat(bound);", "return if (bound < 1e300) depth_max else 1;"),
+    ("Values looked at every 16 vectors", False, "src/solver/linear/sparse_eigen.zig", "const stride = 16;", "const stride = 1;"),
+    ("Long vector loops in eights", False, "src/solver/linear/sparse_eigen.zig", ("const whole = a.len - a.len % 8;", "const whole = x.len - x.len % 8;"), ("const whole = (a.len - a.len % 8) * 0;", "const whole = (x.len - x.len % 8) * 0;")),
+    ("Fallen lane's direct factor kept", False, "src/solver/linear/torn_krylov/root.zig", "if (numeric.fallbacks[lane].epoch != numeric.epoch) pairs", "if (numeric.fallbacks[lane].epoch <= numeric.epoch) pairs"),
+    ("Crossings only where sides changed", False, "src/solver/integrate/watch.zig", "            if (sideOf(new, level) == side) continue;\n            const cubic = dense_output.cubicOf(ends, node, lane, level);\n",
+     "            const cubic = dense_output.cubicOf(ends, node, lane, level);\n            if (sideOf(new, level) == side) continue;\n"),
+    ("Tied nodes joined before factoring", False, "src/run/topology.zig", "var tied = if (fixed == .taken_out and session.circuit.isLinear())", "var tied = if (fixed == .taken_out and session.circuit.isLinear() and session.circuit.batches.len > 1 << 30)"),
 ]
 
 
@@ -68,8 +80,8 @@ def zig(tree, *words):
 
 
 def main():
-    if sys.argv[2:] == ["check"]:
-        for at in range(len(OUT)):
+    if sys.argv[2:3] == ["check"]:
+        for at in [int(word) - 1 for word in sys.argv[3:]] or range(len(OUT)):
             path, whole = taken(sys.argv[1], at)
             built = zig(sys.argv[1], "check")
             open(os.path.join(sys.argv[1], path), "w").write(whole)
