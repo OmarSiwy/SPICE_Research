@@ -235,6 +235,7 @@ pub fn run(
             converged = converged and batch.state.verdicts[point] == .converged;
             iterations += batch.ladder.records[point].total();
             small_pivot = batch.ladder.records[point].small_pivot orelse small_pivot;
+            if (index == 0) outcome.continuation[row.index()].undecided = batch.ladder.records[point].undecided;
             if (batch.ladder.records[point].adrift) outcome.continuation[row.index()].adrift = true;
             if (batch.state.verdicts[point] != .converged) outcome.continuation[row.index()].unbalanced = batch.ladder.records[point].unbalanced;
         }
@@ -402,6 +403,7 @@ fn runWarm(
         while (segment_at < segment_count and segments[segment_at].lane == lane) : (segment_at += 1) {
             sum += iterations[segment_at];
             const last = records[segment_at];
+            if (segments[segment_at].first == 0) outcome.continuation[row.index()].undecided = last.undecided;
             small_pivot = last.small_pivot orelse small_pivot;
             if (last.adrift) outcome.continuation[row.index()].adrift = true;
             if (last.converged_on == null) outcome.continuation[row.index()].unbalanced = last.unbalanced;
@@ -484,6 +486,7 @@ fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u3
     } else try batch.solve(gpa, context);
     var total = record(&batch, segment.offset, shared.solutions, shared.settled, n);
     var kept = if (start == null) batch.ladder.records[0] else shared.records[index];
+    const undecided = kept.undecided;
     for (1..segment.length) |step| {
         @memcpy(last, batch.x);
         try batch.solveNext(gpa, context, pointOf(sweep, segment.first + @as(u32, @intCast(step))), last);
@@ -499,6 +502,7 @@ fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u3
         if (kept.converged_on != null) kept = batch.ladder.records[0];
     }
     shared.iterations[index] += total;
+    kept.undecided = undecided; // its first point's
     shared.records[index] = kept;
 }
 

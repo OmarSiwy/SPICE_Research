@@ -162,7 +162,7 @@ N3	closed, measured: its verdict	won there in another form: with its one-way lin
 ng-bypass	closed, measured: its verdict	closed: it moves waveforms by 1.6 to 3.3 mV, the same on any machine, where 1% of the 2 to 100 mV that ngspice itself is off allows 0.02 to 1 mV. Priced as well: 24 to 35% fewer evaluations are at most 4 to 6% of the loop
 C12-balance	taken, built: once an operating point, free where the last residual already balances	taken with the loop: one reduction over the rows, once an operating point
 C13-islands	taken, built: only climbs that have failed pay	the host's: a card's failed lanes are climbed there one by one already
-op-metastable	open, estimated: two factors an operating point	the same two factors, a lane each
+op-metastable	taken: at most one iteration of the climb or a twentieth of it, once an operating point	open: a cell is a small dense determinant, a lane each; the search for the cells is the host's
 ST12-seams	taken, built: one more point a segment, and a segment again where a seam parts	taken with sweeps on a card: a seam is one more lane; where seams part the sweep is a chain and belongs on the host
 NG-Currents	open: no BSIM4 deck where it asks for anything	open: one more reduction an iteration, over devices, in a launch that is there already
 NG-Equal	taken, measured: 0.84 of the error for 1.003 of the time, worse on some rings	taken with it: the step is chosen by the host's rule, and as many launches follow

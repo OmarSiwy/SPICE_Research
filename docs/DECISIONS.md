@@ -1423,6 +1423,29 @@ alone and fails after the 25,706 iterations of main's run of 23 December, as ngs
 *Why 1 S holds the nodes.* No DC current reaches them, so any conductance puts them at 0 V exactly. `gmin` would do for a lone node and not for an island with resistors inside: 1,000 S beside
 1e-12 S leaves too few digits, and K26's test refuses the factor.
 
+**C15. An operating point that time would not hold is told, and left.** (The line, written before any code.)
+Newton finds a latch halfway between its states as readily as in one of them, and calls it complete. Two are known: `caravel_clocking_use` from a climb that held its stray nodes (C14's dropped
+form), still for 18 ns in ngspice's transient and then 31 nodes fell; and `mem_plus`, today's climb, all 1,024 memory cells undecided where ngspice 47 has them decided, so that an output reads 1 for its 0 over 24 ns.
+At such a point `G + s C` has a root at a real `s > 0`. An oscillator at rest has growing roots too, but in pairs that swing: its point is right, there is no other, and it must stay. The sign of a determinant,
+the idea on record, sees neither 1,024 equal cells, which turn it an even number of times, nor how many there are.
+*First a study, on the matrices of real points, outside the core:* which cheap test finds the real growing roots; the roots themselves, by a sparse eigensolver, are its oracle. *The line for what is then built:*
+(1) it finds both points above; (2) it is silent on every point that holds: `smult20`, `dac`, `digital_pll`, `caravel_clocking`, `caravel_clocking_use` as they stand, which ngspice holds for 1 us, and every
+open deck of the coverage set whose point has no real growing root; oscillators and rings keep their bytes; (3) at most a twentieth of the climb's time on every open deck, one core; (4) a point it finds is pushed along
+the direction found and solved again; the new one must pass the test itself and be held by ngspice for 1 us, else the first stands and the report says that it is balanced; the report counts the nodes that were
+pushed over; (5) at most 120 lines in `src/`.
+*Known beforehand:* ngspice's `.op` has no such test and reports a balanced point as we do. `tests/continuation.zig` holds a latch to it for that reason, from equal halves and no nodeset. This would part from ngspice there, on purpose.
+*The study, 25 December 2026* (`research/balanced`). A cell is a strongly connected part of `G` once entries under a thousandth of their row's pivot are left out; it is undecided where its determinant has another
+sign with 1e6 S from each of its nodes to ground. That tells one cell of `caravel_clocking_use`'s false point, 6 of `mem_plus` as `vs-driver` finds it and 1,024 as `circuit-spice` does, 250 of `latches_1k`, which
+is made so, and one of `mcnc_latch`; and none on the 119 other points looked at, rings, a VCO and a Colpitts among them, whose growing roots swing. Wherever an eigensolver was asked it agreed. It needs
+the last `G` and its pivots, no `C`.
+*For clause (3):* every undecided point but the layout's came from plain Newton, in 2 to 65 iterations, so the test cannot be kept for climbs that were hard.
+*What is built instead of clause (4), 25 December 2026:* **a warning that counts them, never a push.** ngspice stands on such points too, and a push chooses a state nobody asked for. The deck is told once how many cells there are, the first node of one, and that a `.nodeset` or an `.ic` chooses; `Report.undecided` has it for a
+caller. Asked are operating points, a transient's among them, and a sweep's first. The form (`src/solver/nonlinear/undecided.zig`): the core's structural matching, entries under a thousandth of their row's largest left out, a cell of over 64 unknowns cut again at 0.01 and 0.1, and each cell's sign with 1e-12 and with 1e6 S from its
+nodes to ground from the elimination that small systems have (`solveDense`). *Result:* (1) in the core 6 and 1,024 cells of `mem_plus`, 250 of `latches_1k`, 1 of `mcnc_latch`; (2) none on the 117 other points asked in the core; the false point of `caravel_clocking_use` is no longer reached, and was told by the study's form.
+(3) No more than one iteration of the climb or a twentieth of it, whichever is more: 0.3 to 4.6% on nine operating points and nothing measurable on the tenth, one core, the dearest against its allowance `schmitt_sweep`, 1.4 us of 3.0. (5) **Missed:** 199 lines in `src/` without tests, 143 of them the cells; 120 was the line, and 200 was granted after
+it was missed.
+*What it cannot see.* Two latches in one cell; a cell of over 64 unknowns that no cut divides, which was resistor mesh wherever it was looked at; a latch of ideal sources given by formula, whose gain stands in rows without a conductance beside it.
+
 **C16. A transient's operating point may hold nodes at given volts, and lets them go at its first step.** (The line, written before the code, 25 December 2026.)
 `.ic` without `uic`, as most write a latch: ngspice solves the operating point of a transient with 1e10 S from each named node to its volts, on every rung, the volts scaled with the sources (`cktload.c`, MODETRANOP), and starts the transient without them. The reader refused such a deck. An operating point here holds a nodeset until it first
 passes; it now may hold others to the end, by the list that already holds the nodes without a DC path in C14. The line: (1) the transient starts from that point as from any other, `tran.zig` unchanged; (2) the balance of an accepted point (C12) leaves out the held nodes and no other; (3) against ngspice 47: an RC let go from

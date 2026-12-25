@@ -118,6 +118,9 @@ pub const Report = struct {
     /// point needed them: they stand where their charge puts them, having
     /// started without any, or nowhere, and the query failed (DECISIONS C13).
     adrift: []const core.UnknownId,
+    /// The cells of the first operating point that has some between two states: Newton's point is
+    /// right and time would not hold it, so a transient falls either way (DECISIONS C15).
+    undecided: solver.nonlinear.undecided.Undecided,
     /// The times of the events each transient query settled.
     events: [][]const f64,
     /// The point of its converged steps each transient published
@@ -599,6 +602,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .small_pivots = try arena.alloc(?core.UnknownId, query_count),
         .held_refused = if (spine.topology) |*topology| topology.held_refused else null,
         .adrift = if (spine.structurally_singular or for (spine.continuation) |record| (if (record.adrift) break true) else false) try operating_point.adrift.of(arena, session.circuit) else &.{},
+        .undecided = for (spine.continuation) |record| (if (record.undecided.cells > 0) break record.undecided) else .{},
         .events = try arena.alloc([]const f64, query_count),
         .published = try arena.alloc(?publishing.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),

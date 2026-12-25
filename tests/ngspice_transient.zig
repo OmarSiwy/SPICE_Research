@@ -140,6 +140,7 @@ fn runDeck(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const C
         .machine = &machine,
     });
     try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+    try testing.expectEqual(0, report.undecided.cells); // no point here is balanced between two states; a cell held off its balance is held
     return .{ .result = report.results[0], .steps = report.steps[0] };
 }
 

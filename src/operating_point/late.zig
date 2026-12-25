@@ -179,6 +179,13 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
                 while (alone.state.running()) try alone.iterate(gpa, context);
             }
         }
+        if (alone.state.verdicts[0] == .converged) {
+            // No Newton step ended at a settled point: its matrix is assembled there.
+            assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
+            assembly.linearize(.iteration, context.circuit, context.layout, &alone.stage, alone.x, context.pool, context.width, context.site);
+            T.assemble(context.system, alone.stage, &alone.planes, alone.x[0..context.system.unknown_count], context.pool, context.width, context.site);
+            try alone.judge(gpa, context, 0);
+        }
         alone.nameSmallPivots(context);
         batch.ladder.copyLane(lane, &alone.ladder, 0);
         batch.state.verdicts[lane] = alone.state.verdicts[0];
