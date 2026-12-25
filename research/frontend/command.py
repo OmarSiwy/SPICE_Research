@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What the command itself does with the runs of a deck, for the suites ask the library and name the workers: that a Monte
-Carlo started as a user types it goes on several threads, and that its table is the same at every number of them.
+Carlo started as a user types it goes on several threads, and that its table is the same at every number of them, and whether one worker or four have read the deck.
 
 Usage: python3 -I command.py <circuit-spice>
 Ends with 1 and a line for each fault. On a machine that gives it one core it holds the bytes alone.
@@ -12,6 +12,8 @@ import sys
 import tempfile
 
 RUNS = 32
+# `large_deck` of tools/spice.zig.
+LARGE = 2 << 20
 DECK = f"""runs as they are typed
 .subckt cell a
 r1 a b {{agauss(1k,50,1)}}
@@ -48,6 +50,11 @@ def main():
         for threads in (1, 4, 16):
             if run(spice, folder, DECK + f".mc {RUNS}\n", f"threads={threads}")[1] != table:
                 faults.append(f"threads={threads} has another table than none")
+        # Four workers read a deck from 2 MB on, one below it.
+        for pad, side in ((LARGE - 4096, "under"), (LARGE + 4096, "over")):
+            lines = "* a comment as long as many a card of a layout is\n" * (pad // 50)
+            if run(spice, folder, DECK + lines + f".mc {RUNS}\n")[1] != table:
+                faults.append(f"a deck just {side} the size that several workers read has another table")
         if "at a time" in run(spice, folder, DECK)[0]:
             faults.append("a deck of one run speaks of several")
     print("\n".join(faults) or f"{due} runs at a time without 'threads=', one table at 1, 4 and 16")

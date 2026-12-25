@@ -495,7 +495,8 @@ reference-entries	taken	taken: the card's pattern is built from the same record,
 kernel-diode	taken	taken: the card's kernels are made from the same shapes; not timed there
 kernel-one	taken	does not apply: a card pads no vector
 kernel-old-mos	taken	taken: the card's kernels are made from the same shapes; not timed there
-kernel-many-cards	planned: a table by lane, for circuits of few transistors a size	open: a card has no vector to fill, but a launch a card is dearer still
+kernel-soi	taken	taken: the card's kernels are made from the same shapes; not timed there
+kernel-many-cards	closed: 1.000 of the time, the table by lane costs what the fuller vector saves	open: a card has no vector to fill, but a launch a card is dearer still
 replay-inner	built: the judged rule on a closed transistor, a record of 384 bytes and one of 320	the same rule; the record suits a host's cache lines, a card wants its columns
 inner-closed	built: dense elimination of up to five rows a transistor, four side by side	a good fit: no transistor waits for another, and the matrix loses three rows of four
 held-own-g	closed: more directions on three decks of four	the same counts
@@ -547,3 +548,5 @@ lin-sources-out-of-transistors	no: pairing gives as much and more	no: the same
 lin-order-once	built: one order where one factor is made	applies: the order is the host's there too
 held-single-solve	built: linear circuits behind a held factor	applies: a solve less a step is a launch less
 held-lasting	no: its solve is serial, so four workers gain 14% where 40 were asked	open: a kept factor is worth more where a factor is dear to launch; eight must fit its memory
+held-controlled	built: 150 lines, none in a sweep; the matrix without the currents copied in stretches	the same mathematics: the row leaves before the solve; the shares are a scatter of a few entries a source
+held-border	no: the elimination is exact without it, and cheaper	no: dense vectors and small solves between launches

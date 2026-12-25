@@ -1,0 +1,40 @@
+One controlled source beside ten thousand transistors (25 December 2026). Ryzen 9 3950X, timed.sh, both runs ALONE (others 19 and 22% of a core), main 9a05da98, 7 turns in random order, fresh copies; the deck without a source runs twice a turn.
+E reads the gate g0_6 with a gain of 2 and drives 1 kohm and 10 fF; F senses the current of 1 fF hung on g0_6, a gain of 2 into the same load.
+
+                        without            over itself   with E   with F
+one worker  logic_10k    318 ms, held      1.008         5.67     5.71    both by the exact factor
+            drawn_10k  1,185 ms, held      1.003         2.39     2.42
+four        logic_10k    138 ms, held      1.026         4.96     4.95
+            drawn_10k    511 ms, held      1.004         2.29     2.28
+
+Why: `held/taken.zig` takes a current out where its row reads its own two nodes and it enters their rows alone. E's row reads a third node, F's current enters a third row. One of them refuses the held factor for the whole circuit (HF13, request 72).
+
+The lines, written before the code (09:56). The source leaves the held matrix exactly, as an ideal source does today, but with weights: the gone node's column goes to its partner and, times the gain, to what the source reads; the gone
+node's row goes to its partner and, times the gain, to the rows its current enters. The held factor is made of resistors and capacitors alone and does not see either; the directions repair it, as they do a transistor's gm.
+Expected: the held factor kept on all four; one direction or two more a solve, 1.00 to 1.04 of the deck without the source; c6's coupled coils (each behind a wire, a source of (M/L) i beside it) come out by the same rule, without an inverse.
+Kill lines: over 1.05 of the deck without the source on any of the four, one worker or four, ALONE, the deck over itself within 0.005 of one; over 150 lines in `src/` without tests; a byte moved on any deck that has no such source;
+an answer further from the exact factor's than the deck's without the source is.
+Not asked: a source that reads another's current by value (H), a loop of them. They go the exact way, as today.
+
+What came out (25 December). Directions, and the largest distance of the watched nodes from the run with the exact factor pinned, one worker, 029e462b:
+
+logic_10k      as it is              1,627   1.50e-11 V
+               E                     1,627   1.50e-11
+               F                     1,632   3.71e-11   (missed: no further than without was asked)
+               10, 100, 1,000 E      1,628, 1,627, 1,634   1.21e-11, 1.12e-11, 0.91e-11
+               amplifier, 1e5        1,686   4.94e-11   (inverts through two resistors)
+               follower, 1e5         1,729   1.93e-10   (reads g0_6, drives the four gates it drove)
+               4 coupled coils       2,304 at k 0.5, 2,770 at 0.999   1.72e-9, 3.66e-9
+drawn_10k      as it is              3,992   2.82e-10
+               E, F                  3,992, 3,537   2.80e-10, 1.44e-10
+
+Bytes: of 157 decks 87 run by both programs, 87 the same, against main 2dcd1acd. Lines in src/ without tests: 150.
+Netlists through circuit-spice, the largest distance from the exact way's run of main: E 4.27e-9 V, F 4.15e-9, B v= 3.38e-9; without a source the same bytes; H the exact way in both.
+
+The clock, over the deck without, 15 to 31 turns; "itself" is that deck over its own second run, and a run counts where it is ALONE and that is within 0.005 of one.
+one worker     62b2fa40  logic_10k E 1.02, F 1.02 (itself 1.000); drawn_10k 1.01, 1.03 (0.997)
+four workers   c6746e70  the matrix copied an entry at a time: 1.08, 1.07; 1.01, 1.06 (1.009, 0.954: does not count)
+               the copy shared by the workers: 1.08, 1.07; 1.04, 1.06 (1.001, 1.006: the second does not count by 0.001)
+               62b2fa40  whole stretches copied: 1.07, 1.05 (0.997); 1.04, 1.09 (1.004)
+               092b31ca  one lane known beforehand: logic_10k 1.05, 1.04 (0.997)
+four workers   029e462b  everything of ours halted, 25 December 14:55: logic_10k E 1.053, F 1.043 (copy 1.001); drawn_10k E 1.029, F 1.054 (copy 0.989); others 83% of one core over sixteen
