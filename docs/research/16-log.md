@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault of ours, silent: a HICUM card of level 8 without `flcomp` loses its `hjei` | 10.70 uA at the collector for 6.10 at `hjei=2` and for 17.13 at 0.5; with `flcomp=2.3` both agree | `research/stranger/transient/faults.txt`, `models/hicumL2_v320.va` 449: 3.2 reads the old name only up to `flcomp` 300 and has 310 itself |
 | fault of ngspice 47: BSIM3 3.1 raises a drain's perimeter to the width for one transistor of each size | of three alike 0.070, 0.070 and 3.775 fC in the bulk; all alike here | `research/stranger/transient/faults.txt`, `b3v1temp.c` 524 asks once a size |
 | fault of ngspice 47: a bipolar's substrate starts at 0 V under `uic`, whatever `.ic` says | `cjs` alone on 1k: 1e-9 V at 1 ns for 0.147 by hand, 0.148 here | `research/stranger/transient/faults.txt`, `bjtload.c` 243 to 264 |
 | fault of ours, silent: BSIM4 with `trnqsmod=1` has no channel charge, and `acnqsmod=1` does nothing | the gate takes 0.000 fC for 20.55 with the overlaps at 0; four inverters 141 ps for 157; at 10 GHz the gate has no real part | `research/stranger/transient/faults.txt`, `models/bsim4va.va` 9569 |
