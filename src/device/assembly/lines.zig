@@ -133,9 +133,10 @@ pub const Lines = struct {
                 };
                 const when = before + line.card.seconds;
                 if (when <= time or when >= clock.lanes[lane].end - merge or !lines.turns(line, index, x, lane, clock.*)) continue;
-                // Of two within `merge` the earlier.
+                // Of two within `merge` the earlier; and one within Berkeley's `CKTminBreak` of another is no other: rounding sets corners too, and each comes back.
                 const at = std.sort.partitionPoint(f64, corners.items, when, reached);
-                if (corners.items[at] - when <= merge) corners.items[at] = when else if (at == 0 or when - corners.items[at - 1] > merge) try corners.insert(arena, at, when);
+                const apart = 5e-5 * clock.lanes[lane].grid.step_max;
+                if (corners.items[at] - when <= merge) corners.items[at] = when else if (corners.items[at] - when > apart and (at == 0 or when - corners.items[at - 1] > apart)) try corners.insert(arena, at, when);
             }
             clock.grew(lane);
             try times.append(arena, time);

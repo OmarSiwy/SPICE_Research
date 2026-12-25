@@ -163,6 +163,35 @@ test "a corner that could not move the wave by a microvolt is none, unless the c
     }
 }
 
+test "corners that rounding sets do not crowd until no step fits between them" {
+    // Oracle: by hand. The step behind a corner is a tenth of the way to the next, so with corners at least 5e-5 of the longest step apart, 1 fs here, none is under
+    // 0.1 fs. With `abs` at ngspice's 1 V/s rounding sets corners, each comes back a delay later with more of it, and here steps fell to 0.014 fs, behind a
+    // driver of SkyWater's to 1.5e-19 s, where the run stopped.
+    const gpa = testing.allocator;
+    const ground = core.circuit.ground;
+    var circuit = built: {
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 3, .voltage_sources = 1, .waveform_values = 8, .resistors = 1, .capacitors = 2, .batches = 1 });
+        errdefer b.deinit();
+        const s = b.node("s");
+        const near = b.node("a");
+        const far = b.node("b");
+        b.voltageWaveform(s, ground, .{ .pulse = .{ .low = 0, .high = 1.8, .delay = 5e-10, .rise = 5e-11, .fall = 5e-11, .width = 4e-9, .period = 1e-8 } });
+        b.resistor(s, near, 100);
+        (try device.card(&b, .line, .{}, 1)).instance(&b, .{ near, ground, far, ground }, .{ .ohms = 50, .seconds = 1e-10, .absolute = 1 });
+        b.capacitor(far, ground, 5e-14);
+        b.capacitor(near, ground, 1e-13);
+        break :built try b.finish();
+    };
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const report = try solve(arena.allocator(), &circuit, "tran", .{ .op = &.{.{}}, .tran = &.{.{ .end = 5e-9, .print_step = 2e-11 }} });
+    try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+    const result = report.results[0];
+    const width = result.varnames.len;
+    for (1..result.npoints) |point| try testing.expect(result.data[point * width] - result.data[(point - 1) * width] > 0.99e-16);
+}
+
 test "at rest a line is a wire, and at a frequency the two-port of its delay" {
     // Oracle: by hand. At rest 1 V over 10 and 100 ohms. At `w` what comes back from 100 ohms is a third of what arrives and from
     // 10 ohms -2/3 of it, so with e = exp(-j w td) v(b) = 5/6 (1 + 1/3) e / (1 + 2/9 e^2) and v(a) = 5/6 (1 + e^2 / 3) / (1 + 2/9 e^2).
