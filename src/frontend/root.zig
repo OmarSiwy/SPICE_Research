@@ -330,4 +330,5 @@ test {
     _ = @import("template.zig");
     _ = @import("source.zig");
     _ = @import("models.zig");
+    _ = @import("line.zig");
 }

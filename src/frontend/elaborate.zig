@@ -35,6 +35,7 @@ const expression = @import("expression.zig");
 const Formula = @import("formula.zig").Formula;
 const isFollowing = @import("formula.zig").isFollowing;
 const ladder = @import("ladder.zig");
+const line = @import("line.zig");
 const models = @import("models.zig");
 const names = @import("names.zig");
 const outlines = @import("outline.zig");
@@ -132,6 +133,7 @@ pub const Variant = struct {
     coupled: coupling.Coupled = .{},
     /// Per rank of a line's text what it is made of.
     ladders: []const ladder.Ladder = &.{},
+    lines: []const line.Line = &.{},
 };
 
 /// The letters whose elements are cards of the engine's models. A current
@@ -242,6 +244,7 @@ pub const Elaborator = struct {
             for (rows.place[0..@min(rows.place.len, faults_max)]) |place| try elaborator.fault(.unsupported, place, "the engine has no '{c}' element", .{std.ascii.toUpper(@intCast(letter))});
         }
         made.ladders = try ladder.of(elaborator, template, parallel);
+        made.lines = try line.of(elaborator, template, parallel);
         made.asked = evaluator.outside.items;
         if (evaluator.dice) |dice| made.drew = dice.count != drawn;
         const row: u32 = @intCast(elaborator.variants.items.len);
