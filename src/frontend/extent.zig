@@ -11,6 +11,7 @@
 //! - `pub fn terminalsOf(elaborator: *const Elaborator, placed: elaborate.Placed) u8`
 
 const std = @import("std");
+const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const engine = @import("device");
 const elaborate = @import("elaborate.zig");
@@ -46,7 +47,9 @@ const Marks = struct {
         if (node & templates.global_bit != 0) {
             marks.globals[node & ~templates.global_bit] = true;
         } else if (node & templates.port_bit != 0) {
-            marks.ports[node & ~templates.port_bit] = true;
+            const port = node & ~templates.port_bit;
+            assert(port < marks.ports.len);
+            marks.ports[port] = true;
         } else if (marks.own.len != 0) marks.own[node] = 1;
     }
 };
@@ -57,7 +60,8 @@ pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const 
     const files = &elaborator.outline.files;
     const calls = template.of('x');
     const named = template.named.len;
-    const ports = try arena.alloc(bool, portsOf(variant));
+    // As its card lists them, for a formula may read one that no element is at.
+    const ports = try arena.alloc(bool, elaborator.outline.scopes.items[template.scope].ports.len);
     @memset(ports, false);
     // With no call every node a card names is touched by it.
     const own = try arena.alloc(u32, if (calls.place.len == 0) 0 else named);
@@ -129,16 +133,4 @@ pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const 
 /// How many terminals the model of an element has.
 pub fn terminalsOf(elaborator: *const Elaborator, placed: elaborate.Placed) u8 {
     return engine.layoutOf(elaborator.cards.rows.items[placed.card].model.kind.?).terminal_count;
-}
-
-// ---- private ----
-
-/// The nodes the card of the body of `variant` lists: the greatest its elements name, one more.
-fn portsOf(variant: *const Variant) usize {
-    if (variant.template.scope == 0) return 0;
-    var count: usize = 0;
-    for (variant.template.nodes) |node| {
-        if (node & (templates.global_bit | templates.port_bit) == templates.port_bit) count = @max(count, (node & ~templates.port_bit) + 1);
-    }
-    return count;
 }
