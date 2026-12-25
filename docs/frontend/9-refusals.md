@@ -37,6 +37,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | `E` or `G` with `table`, `poly`, `laplace` | `value=` ([elements](3-elements.md#b-and-values-that-follow-the-circuit)); Verilog-A models, built into the engine |
 | a value that follows a current or the time; a source's, an inductor's or a parameter's that follows a voltage | a B, an E, a G, an R or a C by voltages ([elements](3-elements.md#b-and-values-that-follow-the-circuit)) |
 | `.dc` over a switch with `vh` | a slow ramp and `.tran` |
+| a switch under `.pss`, `.hb`, what rests on them, and `.trannoise` | `.tran` until it repeats, and `.four` or `.fft` |
 | `T`, `O`, `P`, `Y`, lines with inductance | a ladder of L and C; `U` for one of R and C |
 | `sffm`, `am`, `trnoise` sources; `pwl` that repeats; `pulse` with a count | `pwl` |
 | the noise of ports (`.sp ... 1`) | `.noise` with the port as its source |

@@ -25,6 +25,7 @@
 //! - `pub fn oscillation(arena: Allocator, orbit: core.Result) Allocator.Error!core.Result`
 //! - `pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, initial: []const Nodeset) (Allocator.Error || run.Error)!?u32`
 //! - `pub fn shaped(arena: Allocator, shape: Shape, result: core.Result) Allocator.Error!core.Result`
+//! - `pub fn solvedWith(given: u16) u16`: the harmonics behind those given out.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -296,12 +297,12 @@ pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Re
     return made;
 }
 
-// ---- private ----
-
-/// The harmonics a period is solved with to give out `given`.
-fn solvedWith(given: u16) u16 {
+/// The harmonics a period is solved with to give out `given`; who asks for as many has them doubled.
+pub fn solvedWith(given: u16) u16 {
     return @max(32, 2 * given);
 }
+
+// ---- private ----
 
 fn refuse(evaluator: *Evaluator, code: @import("notes.zig").Code, at: Place, comptime format: []const u8, arguments: anytype) Error {
     return evaluator.notes.refuse(&evaluator.outline.files, code, at, format, arguments);

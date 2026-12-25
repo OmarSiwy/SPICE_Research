@@ -269,6 +269,20 @@ test "the noise of a transient at its moments, and what it leaves out is told" {
     }
 }
 
+test "too few harmonics for sharp edges are told, with how many to ask for" {
+    // Oracle: the program itself, asked as it says: this inverter fails with 1 and with 32 harmonics and is solved with 64.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const failed = try answerWith(arena.allocator(), &notes, "inverter\n.model n nmos level=1 vto=0.4 kp=300u\n.model p pmos level=1 vto=-0.4 kp=120u\nvdd vdd 0 1.8\n" ++
+        "v1 a 0 pulse(0 1.8 0 20p 20p 480p 1n)\nmn b a 0 0 n w=2u l=0.2u\nmp b a vdd vdd p w=5u l=0.2u\nc1 b 0 1f\n.hb 1g 32\n");
+    try testing.expect(failed.statuses[0] != .complete);
+    for (notes.rows.items) |note| {
+        if (std.mem.find(u8, note.text, "ask for 64") != null) break;
+    } else return error.NotTold;
+}
+
 test "what a circuit that repeats is not asked is refused by name" {
     // Oracle: by hand.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
