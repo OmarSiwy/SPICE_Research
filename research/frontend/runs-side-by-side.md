@@ -56,3 +56,18 @@ A circuit so large that only one run fits goes as today.
   (`monte-carlo.md`, step 3).
 
 `.step` is the same loop and would gain the same.
+
+## What came out
+
+Built as above in 150 lines (`runs.zig`), the copying of answers in 60. The tables of the three decks are the old program's, bit for bit, at 1, 4 and 16
+workers, and in eight repeats at 16. In seconds, all other jobs halted (`timed.sh all`, which marks it DISTURBED: others had 83% of one core of the sixteen, its limit is 60):
+
+| | 4 workers, before | 4, now | 16, before | 16, now |
+|---|---|---|---|---|
+| 10 transistors at rest, 3,201 runs | 6.6 and 8.3 | 2.8 | 6.3 | **0.75** |
+| 1,000 transistors at rest, 65 runs | 16.1 | 6.7 | 14.6 | **2.4** |
+| 10 transistors, 2 ns, 321 runs | 8.8 | 4.1 | 9.4 | **1.15** |
+
+Before, sixteen threads were no faster than four. 1,000 runs of 1,000 transistors are now about 35 s for 220 on sixteen, from these times. One worker is as before.
+The memory is 33 MB for 10 runs and for 160, where it was 26 and 49. The old program closed with "783 more warnings", the same few counted again at every run; they are said once now.
+Not done: runs handed out as they end, for the parts are equal in number; the points of one sweep that take a pass each.
