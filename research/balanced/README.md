@@ -11,12 +11,12 @@ is compared with that of `G + 1e15 C`. An odd number of real roots between the t
 | Point | n | Real growing roots over 1e7/s | Cells told |
 |---|---|---|---|
 | `caravel_clocking_use`, C14's dropped form: fell after 18 ns in ngspice | 5,166 | 1, at 1.198e9 | 1 |
-| `mem_plus` as `vs-driver` finds it | 17,788 | not asked; 12 nodes in the middle | 6, those 12 nodes and no other |
+| `mem_plus` as `vs-driver` finds it | 17,788 | at 2.564e9, its direction on 12 nodes, the ones in the middle | 6, those 12 nodes and no other |
 | `mem_plus` with every cell put in the middle, as `circuit-spice` finds it | 17,788 | not asked; 2,048 nodes in the middle | 1,024, those 2,048 nodes and no other |
 | `latches_1k`: "no input tells them which way" | 502 | 250, at 2.53e9 | 250 |
 | `mcnc_latch`, bipolars | 65 | 1, at 1.2e9 | 1 |
 | `caravel_clocking_use`, `caravel_clocking`, `digital_pll`, `dac` as they stand | 4,163 to 6,366 | none | 0 |
-| `smult20`, `pc_frame` as they stand | 28,759, 35,098 | not asked | 0 |
+| `smult20`, `pc_frame` as they stand | 28,759, 35,098 | none between 0 and 6e9 | 0 |
 | 111 more circuits: the open coverage set and our own decks, without `chip2`, `layout_rw` (no point) and the grids and layouts past 100,000 | | none in the 15 asked | 0 |
 
 - `eps` from 0.003 to 1e-5 gives this table; at 1e-6 the seven large points still do. **From 0.01 up it misses `mem_plus`:** a series resistance of 0.02 S stands beside the 1e-4 S that closes the loop.
@@ -31,5 +31,13 @@ points, which builds no `C`, has all of it when it ends.
 *What fails.* The sign of the whole determinant: equal cells cancel. Counting the pivots that change sign in one order: 8 to 20 do on points that hold, in pairs within a cell, for 23 on the false one.
 A random push in every unknown and four linear time steps at each of five lengths (`push`): it tells 20 to 400 nodes on every point that holds, for a push grows on its way down a chain of gates, and
 more steps to outlast that cost more. Roots under 1e7/s are no latches here: a node without a DC path has a root at zero, which rounding puts at 1e3 to 2e6.
+
+*The three largest points* have inverse iteration for their oracle: at a real shift it ends at the root nearest to it, and at 3e8 and 3e9 on `smult20` and `pc_frame` it ends at the slowest modes, so no real root
+lies between 0 and twice the larger. Arnoldi had listed one at 1.8e8 on `pc_frame`, unconverged: iteration at that very shift leaves it for the slow modes, from two starts.
+
+**The form in the core** (`cells_recut`) gives the table on 125 of 125 points too: the core's structural matching in place of pivots, so that it depends on no solver; an entry measured against its row's largest;
+a cell of over 64 unknowns cut again at 0.01 and 0.1, for a coarser cut only ever misses. At 32 unknowns `mcnc_latch` is missed. What stays larger at the last cut is resistor mesh.
+
+*Not seen by it:* a latch of ideal voltage sources by formula. It has no capacitance that would set a rate, and a conductance to ground changes nothing against such a source.
 
 *Not known yet:* what it costs in the core; two latches inside one cell cancel, seen nowhere so far.
