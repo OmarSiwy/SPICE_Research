@@ -147,7 +147,7 @@ module mos2(d, g, s, b);
     real vbin, xws, xwd, argss, argsd, gamasd, vth, xn, von, vgseff;
     real udenom, ufact, ueff, gammad, argv, sargv, arg, vdsat, vdsat_gf;
     real xv, v1, v2, a1, b1, c1, d1, xr, fx, fx0, fpx, xdv, xlv, xls;
-    real q1, q2, q3, q4, qb, qc, qr, qs, qp, qd, y3, a3, b3, a4, b4, delta4, root4, xt;
+    real q1, q2, q3, q4, qb, qc, qr, qs, qp, qd, rq, cq, tq, y3, a3, b3, a4, b4, delta4, root4, xt;
     real dl, clfact, xwb, xld, xleff, beta, vdson, bargd, body, id, gm;
     real ibs, ibd, qbs, qbd;
     real vgst, vdsp, coxm, vddif, vddif1, vddif2;
@@ -398,7 +398,10 @@ module mos2(d, g, s, b);
             // The closed form as mos2load.c has it, on copies without slopes:
             // a root y3 of the resolvent cubic, its cube roots without their
             // sign and its angle by atan, both of which can miss it; then the
-            // four quadratic factors. Where no root counts, Vdsat stays the
+            // four quadratic factors. The cosine of a third of that angle, whose
+            // own cosine is cq, is the root of 4 t^3 - 3 t = cq over 0.866: three
+            // Newton steps from the line between its ends give it to the last bit,
+            // and a kernel can take them. Where no root counts, Vdsat stays the
             // Grove-Frohman value.
             (* vera_nodiff *) q1 = a1;
             (* vera_nodiff *) q2 = b1;
@@ -411,8 +414,13 @@ module mos2(d, g, s, b);
             qp = qs*qs/4.0 + qr*qr*qr/27.0;
             qd = sqrt(abs(qp));
             if (qp < 0.0) begin
-                y3 = (qs != 0.0) ? atan(-2.0*qd/qs) : 0.5*`M_PI;
-                y3 = 2.0*exp(ln(sqrt(qs*qs/4.0 + abs(qp)))/3.0)*cos(y3/3.0) + q2/3.0;
+                rq = max(sqrt(qs*qs/4.0 + abs(qp)), 1.0e-300);
+                cq = 0.5*abs(qs)/rq;
+                tq = 0.8660254037844386 + 0.1339745962155614*cq;
+                tq = tq - ((4.0*tq*tq - 3.0)*tq - cq)/(12.0*tq*tq - 3.0);
+                tq = tq - ((4.0*tq*tq - 3.0)*tq - cq)/(12.0*tq*tq - 3.0);
+                tq = tq - ((4.0*tq*tq - 3.0)*tq - cq)/(12.0*tq*tq - 3.0);
+                y3 = 2.0*exp(ln(rq)/3.0)*tq + q2/3.0;
             end else begin
                 y3 = exp(ln(max(abs(-qs/2.0 + qd), 1.0e-300))/3.0)
                    + exp(ln(max(abs(-qs/2.0 - qd), 1.0e-300))/3.0) + q2/3.0;
