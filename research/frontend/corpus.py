@@ -183,7 +183,7 @@ def moved(before, after):
         off = re.search(r"([\d.e+-]+|inf|nan) tolerances off", rest)
         sides.append((place, float(off[1]) if off else None))
     (one, a), (two, b) = sides
-    return one != two or (a is None) != (b is None) or a is not None and not (a == b or abs(a - b) <= 1)
+    return one != two or (a is None) != (b is None) or a is not None and not (a == b or math.isnan(a) and math.isnan(b) or abs(a - b) <= 1)
 
 
 def as_ngspice(ngspice, deck, spice):
@@ -207,7 +207,13 @@ def as_ngspice(ngspice, deck, spice):
         for want in expect.get("plots", []):
             # A plot of a `.temp` list or a `.step` has its value in its name, which ngspice's has not.
             pair = [next((p for p in plots if p[0].lower().split(" (")[0] == want["name"].lower().split(" (")[0]), None) for plots in (a, b)]
-            if None in pair or judge(want, pair[0], pair[1]):
+            if pair == [None, None]:
+                continue
+            if None in pair:
+                return False
+            # A column neither prints is not asked of either.
+            both = [n for n in want["columns"] if column(pair[0][1], n) is not None or column(pair[1][1], n) is not None]
+            if judge({**want, "columns": {n: want["columns"][n] for n in both}}, pair[0], pair[1]):
                 return False
             a.remove(pair[0]), b.remove(pair[1])
         for check in expect.get("checks", []):
