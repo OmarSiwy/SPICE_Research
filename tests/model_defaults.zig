@@ -190,7 +190,7 @@ test "the leak beside a junction is the circuit's gmin in every model that has o
     // terminal grows by gmin times the volts across its junctions, a tenth of a volt or more at every card here. HFET2 has none.
     const gpa = testing.allocator;
     var compared: u32 = 0;
-    for (fixture.cards) |card| {
+    for (fixture.cards) |card| for ([_]bool{ false, true }) |by_kernel| {
         const kind = std.meta.stringToEnum(device.Kind, card.model) orelse continue;
         if (card.on_bench or std.mem.eql(u8, card.model, "hfet2")) continue;
         compared += 1;
@@ -201,7 +201,7 @@ test "the leak beside a junction is the circuit's gmin in every model that has o
             const parameters = try std.mem.concat(arena.allocator(), device.Parameter, &.{ card.parameters, &.{.{ .name = "$gmin", .value = gmin }} });
             var leaky = card;
             leaky.parameters = parameters;
-            var circuit = try build(gpa, leaky, kind);
+            var circuit = try build(gpa, leaky, kind, by_kernel);
             defer circuit.deinit();
             var pool: exec.Pool = try .init(gpa, testing.io, 1);
             defer pool.deinit(gpa);
@@ -215,7 +215,7 @@ test "the leak beside a junction is the circuit's gmin in every model that has o
         for (drawn[0], drawn[1]) |usual, more| most = @max(most, @abs(more - usual));
         errdefer std.debug.print("{s}: {e} A more\n", .{ card.name, most });
         try testing.expect(most > 1e-8);
-    }
+    };
     if (compared == 0) return error.SkipZigTest;
 }
 
