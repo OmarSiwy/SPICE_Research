@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| out: more poles or a ladder for the rule of a lossy line | 32 to 64 terms graded at both ends of the cut gave 1e-4 to 6e-3; equal steps in v with x = sech^2 v give 1e-4 with 12 to 19 | `research/lines/README.md` |
 | measured: LTRA with its compaction of the past | `.options trytocompact` turns it on, without it the whole past is summed; one pulse of 200 ns then took 956,871 points and 41 s for 1,420 and 0.09 s | T18 |
 | open: a line with loss as resistors, capacitors and one ideal line, weights by formula | 16 to 19 terms are 5e-6 to 2.5e-4 V from the exact answer where ngspice's LTRA is 3e-4 to 1.5e-2 at the same steps; one line costs a quarter of LTRA at 1,000 points and a fortieth at 10,000, a hundred equal ones three times as much at 1,000; not built | T18, `research/lines/loss.py` |
 | fault: a line shorter than the longest step | each end then reads past the last known point and rounding grows from echo to echo: 959,009 points for 20 ns on a linear deck, no end at all behind a BSIM4 driver at 1 ps, where ngspice 47 stops with 'Timestep too small'; the longest step is now half the shortest delay at most, and the same deck takes under 3,000 | `tests/lines.zig`, T17 |
