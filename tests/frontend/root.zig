@@ -966,6 +966,26 @@ test "a resistor told to be quiet makes no noise and carries the same current" {
     try testing.expectApproxEqRel(@sqrt(0.75), seen[2] / seen[0], 1e-9);
 }
 
+test "a resistor of its own temperature has the noise of that, and the same sensitivity" {
+    // Oracle: by hand, `4 k T / R` each into all of them side by side; ngspice 47 has the same parts within its older k.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "warm\nv1 a 0 1 ac 1\nr1 a b 1k\nr2 b 0 5k dtemp=30\nr3 b 0 10k temp=127 tc1=1m\nx1 b 0 half m=2\n.subckt half p q\nr4 p q 8k dtemp=-100\n.ends\n";
+    const told = try answer(arena.allocator(), deck ++ ".noise v(b) v1 lin 1 1k 1k\n.sens v(b)\n");
+    const ohms = [_]f64{ 1e3, 5e3, 1.1e4, 4e3 };
+    var siemens: f64 = 0;
+    for (ohms) |one| siemens += 1 / one;
+    var whole: f64 = 0;
+    for (ohms, [_]f64{ 27, 57, 127, -73 }, [_][]const u8{ "onoise_r1", "onoise_r2", "onoise_r3", "onoise_x1.r4" }) |one, celsius, name| {
+        const power = 4 * 1.380649e-23 * (celsius + 273.15) / one / (siemens * siemens);
+        try testing.expectApproxEqRel(@sqrt(power), try last(told.results[0], name), 1e-6);
+        whole += power;
+    }
+    try testing.expectApproxEqRel(@sqrt(whole), try last(told.results[0], "onoise_spectrum"), 1e-6);
+    const alone = try answer(arena.allocator(), deck ++ ".sens v(b)\n");
+    for ([_][]const u8{ "r1", "r2", "r3", "x1.r4" }) |name| try testing.expectApproxEqRel(try last(alone.results[0], name), try last(told.results[1], name), 1e-9);
+}
+
 test "a library gives its section, and files are found beside the one that names them" {
     // Oracle: the cards written in place.
     try expectEqualDecks("files\n.lib 'frontend/corners.lib' fast\n.include \"frontend/load.inc\"\nr1 in out {speed}\nv1 in 0 1\n.op\n", "flat\nr9 out 0 5\nr1 in out 2\nv1 in 0 1\n.op\n");

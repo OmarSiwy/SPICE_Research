@@ -13,6 +13,8 @@
 //! - `pub fn passiveAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, read: passive.Value, formula: *Formula, parallel: f64) Error!Placed`: an R or a C.
 //! - `pub fn quieted(elaborator: *Elaborator, rows: *const templates.Rows, ohms: []const f64, quiet: []const u32, carried: *[]Placed) Error!void`
 //! - `pub fn places(arena: Allocator, count: usize) Allocator.Error![]Placed`
+//! - `pub const Warm = struct`: a resistor of its own temperature.
+//! - `pub fn warmed(elaborator: *Elaborator, made: *Variant, warm: []const Warm) Error!void`
 //! - `pub fn portsOf(elaborator: *Elaborator, rows: *const templates.Rows, sources: []const Source, carried: *[]Placed) Error!void`
 
 const std = @import("std");
@@ -34,7 +36,11 @@ const Placed = elaborate.Placed;
 const Place = cursors.Place;
 const Source = @import("source.zig").Source;
 const Template = templates.Template;
+const Variant = elaborate.Variant;
 const Error = Notes.Error;
+
+/// A resistor by its row and how warm it is, over the circuit's kelvin.
+pub const Warm = struct { row: u32, heat: f64 };
 
 /// What a card's formula gives, and by it the variant of `bsource.va`.
 const Quantity = enum { volts, amperes, coulombs };
@@ -96,6 +102,25 @@ pub fn quieted(elaborator: *Elaborator, rows: *const templates.Rows, ohms: []con
         if (carried.len == 0) carried.* = try places(elaborator.arena, ohms.len);
         carried.*[row].card = try elaborator.linear('g', 1 / ohms[row], 1, rows.place[row], rows.place[row]);
     }
+}
+
+/// Gives each resistor of `warm` the noise of its own temperature. The engine's are all at the circuit's: one `heat` times
+/// as warm is `heat` times its siemens there, and beside it a source that makes no noise and takes the rest of the current.
+pub fn warmed(elaborator: *Elaborator, made: *Variant, warm: []const Warm) Error!void {
+    if (warm.len == 0) return;
+    const ohms = try elaborator.arena.dupe(f64, made.values[0]);
+    const shares = try elaborator.arena.dupe(f64, made.shares);
+    if (made.carried[0].len == 0) made.carried[0] = try places(elaborator.arena, ohms.len);
+    for (warm) |one| {
+        // Placing a resistor of another value says what is wrong with it.
+        if (!(ohms[one.row] > 0) or !std.math.isFinite(ohms[one.row])) continue;
+        const place = made.template.of('r').place[one.row];
+        made.carried[0][one.row] = .{ .card = try elaborator.linear('g', (1 - one.heat) / ohms[one.row], 1, place, place), .parallel = 1, .is_beside = true };
+        ohms[one.row] /= one.heat;
+        shares[one.row] /= one.heat * one.heat;
+    }
+    made.values[0] = ohms;
+    made.shares = shares;
 }
 
 /// A place each for the cards that may stand for `count` elements, none of them yet.

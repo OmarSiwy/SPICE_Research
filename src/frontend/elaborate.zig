@@ -92,12 +92,14 @@ pub const Settings = struct {
 /// for F, H and W the row, in the same body, of the voltage source whose current they follow;
 /// for S and W the card of the source of gain 1 whose node is their control;
 /// for a source that computes a formula the nodes of the body that it follows.
+/// `is_beside`: it stands beside a resistor, not in its place.
 pub const Placed = struct {
     card: u32,
     parallel: f64,
     sensed: u32 = outlines.none,
     lead: u32 = outlines.none,
     is_formula: bool = false,
+    is_beside: bool = false,
     controls: []const u32 = &.{},
 };
 
@@ -225,14 +227,18 @@ pub const Elaborator = struct {
         var made: Variant = .{ .template = template, .frame = frame, .caller = caller };
         const drawn = if (evaluator.dice) |dice| dice.count else 0;
         var quiet: std.ArrayList(u32) = .empty;
-        for ("rcl", &made.values, made.carried[0..3]) |letter, *values, *carried| values.* = try elaborator.passives(template, letter, parallel, &quiet, carried, &made.shares);
+        var warm: std.ArrayList(behaviour.Warm) = .empty;
+        for ("rcl", &made.values, made.carried[0..3]) |letter, *values, *carried| values.* = try elaborator.passives(template, letter, parallel, &quiet, &warm, carried, &made.shares);
         made.sources = try elaborator.sourcesOf(template.of('v'));
         made.currents = try elaborator.sourcesOf(template.of('i'));
         try behaviour.portsOf(elaborator, template.of('v'), made.sources, &made.carried[3]);
         for (made.currents, template.of('i').place) |current, place| if (current.port != 0) try elaborator.fault(.form, place, "a current source is no port: 'portnum' is a voltage source's", .{});
         made.drivers = try elaborator.driversOf(template.of('i'), made.currents, parallel);
         if (caller == null) for (elaborator.settings.overrides) |override| if (override.target == .element) try elaborator.put(&made, override);
-        if (elaborator.settings.noise) try behaviour.quieted(elaborator, template.of('r'), made.values[0], quiet.items, &made.carried[0]);
+        if (elaborator.settings.noise) {
+            try behaviour.quieted(elaborator, template.of('r'), made.values[0], quiet.items, &made.carried[0]);
+            try behaviour.warmed(elaborator, &made, warm.items);
+        }
         for (device_letters) |letter| made.devices[letter - 'a'] = try elaborator.devicesOf(template, letter, parallel, &made.bound);
         made.calls = try calls.of(elaborator, template, parallel);
         made.coupled = coupling.of(elaborator, template, made.values[2]) catch |err| switch (err) {
@@ -285,9 +291,9 @@ pub const Elaborator = struct {
     }
 
     /// The values of R, C or L: the template's own column where every one is a plain number.
-    /// `quiet` gets the rows of those that make no noise, `carried` the cards of those that follow the circuit,
+    /// `quiet` gets the rows of those that make no noise, `warm` those of a temperature of their own, `carried` the cards of those that follow the circuit,
     /// `shares` a resistor's (`Variant.shares`).
-    fn passives(elaborator: *Elaborator, template: *const Template, letter: u8, parallel: f64, quiet: *std.ArrayList(u32), carried: *[]Placed, shares: *[]const f64) Error![]const f64 {
+    fn passives(elaborator: *Elaborator, template: *const Template, letter: u8, parallel: f64, quiet: *std.ArrayList(u32), warm: *std.ArrayList(behaviour.Warm), carried: *[]Placed, shares: *[]const f64) Error![]const f64 {
         const rows = template.of(letter);
         const are_astray = elaborator.strays();
         if (!rows.has_text and parallel == 1 and !are_astray) return rows.value;
@@ -316,7 +322,8 @@ pub const Elaborator = struct {
                 }
                 value.* = read.amount;
                 if (of_cards.len > 0) of_cards[row] = read.share;
-                if (read.quiet) try quiet.append(elaborator.arena, @intCast(row));
+                const heat = (read.celsius + zero_celsius) / (elaborator.settings.temperature + zero_celsius);
+                if (read.quiet or heat <= 0) try quiet.append(elaborator.arena, @intCast(row)) else if (letter == 'r' and heat != 1) try warm.append(elaborator.arena, .{ .row = @intCast(row), .heat = heat });
             } else |err| switch (err) {
                 error.Refused => value.* = 1, // it is in the notes, and the next card may have more to say
                 error.OutOfMemory => return err,
@@ -589,6 +596,9 @@ pub const Elaborator = struct {
         return elaborator.evaluator.notes.fault(&elaborator.outline.files, code, place, format, arguments);
     }
 };
+
+/// Zero degrees Celsius in kelvin.
+const zero_celsius = 273.15;
 
 /// The most calls inside each other.
 const depth_max = 64;

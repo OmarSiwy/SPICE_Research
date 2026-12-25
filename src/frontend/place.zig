@@ -387,13 +387,13 @@ const Placer = struct {
         if (half < 0) try placer.turns.append(placer.elaborator.kept, .{ .node = control, .volts = middle + half, .start = start });
     }
 
-    /// Puts the card that stands for a resistor or a capacitor where `carried` has one; whether it has.
+    /// Puts the card that stands for a resistor or a capacitor, or beside it, where `carried` has one; whether it stands for it.
     fn carries(placer: *Placer, carried: []const elaborate.Placed, row: usize, ends: [2]NodeId, nodes: Nodes, place: Place) Error!bool {
         if (carried.len == 0 or carried[row].card == outlines.none) return false;
         // No current ever flows between a node and itself.
         const placed = carried[row];
         if (placed.is_formula) try placer.putFormula(placed, ends, nodes, place) else try placer.device(placed, &.{ ends[0], ends[1], ends[0], ends[1] }, place, false);
-        return true;
+        return !placed.is_beside;
     }
 
     /// A source that computes a formula: its two ends, the nodes it follows, and ground for the rest.
