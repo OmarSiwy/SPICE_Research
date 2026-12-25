@@ -1379,7 +1379,8 @@ without C13 keeps its bytes; (5) at most 60 lines in `src/`. `dac` waits for `mo
 *Result, 25 December 2026: held but for one judge.* `smult20` finds its point in 7.6 s, `pc_frame` in 11.7, `dac` in 0.8 on four busy cores; ngspice 47 none for the first in
 170 s, 131 s for the second, some 5 for the third. (1) Every node put at our volts, every source held still: ngspice moves none of `smult20`, `dac`, `digital_pll`, `caravel_clocking` and
 `caravel_clocking_use` by more than 0.31 uV in 1 us (the table below). **For `pc_frame` it gives no verdict:** it cannot take its first step there under any option tried. Our own transient holds its 35,098 unknowns
-within 1 nV; ngspice's own point has 269 of its 6,527 nodes on the other rail, the cells of a memory. (2) and (4) The three layouts have today's bytes; `digital_pll_use` fails as before. (3) Pass. (5) 59 lines.
+within 1 nV; ngspice's own point is over 1 V away at 269 of its 6,527 nodes, and nobody knows
+yet which is right: it was put down to two states of a memory at first, but the circuit has no cross-coupled pair. (2) and (4) The three layouts have today's bytes; `digital_pll_use` fails as before. (3) Pass. (5) 59 lines.
 *Two changes to the form above, each forced by a measurement.* **The settling from zero comes first, the held climb only where it fails.** The other way round `caravel_clocking_use` stood on a memory
 cell balanced between its states: it solves the DC equations, Newton finds it, and in ngspice's transient it stood for 18 ns and fell. Time from zero ends in a real state. The held climb can still
 end so, as any operating point by Newton can. **The sources are raised by shares, a sixteenth a step at most, where an adrift node ends at a transistor that sums a charge along its path** (M6: levels 1, 2, 3, 6
