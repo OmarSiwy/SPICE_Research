@@ -52,3 +52,23 @@ Then, in `src/`, it goes in if:
 4. at most 80 lines of `src/` for A, and none of C to E costs over 15.
 
 C to E are judged one by one: each stays in only if `layout_rw` is faster with it by the clock.
+
+## The count (25 December 2026, trial on branch `card-beside-trial`)
+
+Every `K` rounds all inverses in use are made again, of the state saved `K` rounds before; so one is of a state `K` rounds old when it is handed over and `2 K` when it goes. Where a solve wears out all the same, today's rule renews on the spot. `layout_rw` once for each, on the RTX 3070; all take 1,015 steps and reject 1.
+
+| `K` | Applications | Rounds | Inverses | Renewed on the spot |
+|---|---|---|---|---|
+| today's rule | 5,505 | 525 | 14 | 7 times |
+| 12 | 4,898 (0.89) | 533 | 54 | 0 |
+| 25 | 5,380 (0.98) | 533 | 31 | 3 |
+| 30 | 5,458 (0.99) | 538 | 29 | 5 |
+| 40 | 5,108 (0.93) | 532 | 24 | 3 |
+| 60 | 5,414 (0.98) | 527 | 18 | 3 |
+
+**The line of 1.03 holds at every age.** Between 25 and 60 rounds the count lies at 0.93 to 0.99, and no age is better than another: 30 takes 7% more than 40 and as many as 60, so *which moment* a state is taken at counts for more than how old it is. One deck does not choose a `K`. The rounds go up by 0.4 to 2.5%, which belongs into the price.
+
+**Three to five renewals still stop the card**, so a beat does not free all nine. Open, one more count: begin a making when the solves begin to grow, at some 15 applications, and hand it over a fixed number of rounds later. It takes no state at a wrong moment and uses what is counted already.
+
+**It is not free.** A making on four cores is 0.93 s: 14 inverses are 52 core-seconds, 24 are 89, 31 are 115, of the 184 that four cores have while the card works. Cores that another program wants are not idle.
+
