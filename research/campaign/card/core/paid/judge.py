@@ -22,6 +22,13 @@ want = dict(re.findall(r"^(\S+) (\w{16})$", open(__file__.replace("judge.py", "r
 answers = [(r["deck"], r["rows"] == want[r["deck"] + "@" + re.search(r"window=(\d+)", r["pins"])[1]]) for r in runs if "cuda" in r["pins"] and r["deck"] + "@" + re.search(r"window=(\d+)", r["pins"])[1] in want]
 word = re.findall(r"^ *[\d.]+ ns +(\w{8}), (\d+) bits off", text, re.M)
 print("== answers"); print("the rows of the desk's RTX 3070:", ", ".join(f"{d} {'the same' if same else 'OTHER'}" for d, same in answers) or "not run"); print("the word read back:", word or "not run")
+print("== where the time goes: one run of a process, with the probe")
+for chunk in re.split(r"^@ ", text, flags=re.M)[1:]:
+    regions = {k: (int(n), int(ns) / 1e9) for k, n, ns in re.findall(r"^region (\w+) (\d+) \d+ (\d+)", chunk, re.M)}
+    if "cuda" in chunk.split("\n")[0] and regions.get("launch_sync"):
+        whole = int(re.search(r"run_ns (\d+)", chunk)[1]) / 1e9
+        card, (made, host) = regions["launch_sync"][1], regions["factor"]
+        print(f"{chunk.split()[0]}: {whole:.2f} s, {card:.2f} waiting for the card, {host:.2f} the host making {made} inverses, {whole - card - host:.2f} the host's rest")
 print("== the line")
 for deck, desk in DESK.items():
     mine = [r["next"] or r["first"] for r in runs if r["deck"] == deck and "cuda" in r["pins"] and "window=12" in r["pins"]]

@@ -13,25 +13,24 @@
 ## The prediction (25 December 2026, before the run)
 
 From this card, each kernel waited for at this size (`../README.md`, section 10), and the first run's H100: 0.56 to 1.31 ns a transistor, 8 to 16 us of a launch that no width shortens. Work shrinks by 7.5, the two memories' ratio, at best and by 3.5 at worst; an application's fixed part is 62 to 119 us, as before. The host is 1.2 to 3 times slower than the desk: 1.2 is what its small inverses showed, 1.8 to 3 its whole runs on the CPU.
-The method holds here: it gives 44.1 s for the RTX 3070's solves on `layout_rw`, and 41 to 44 were read.
+The method holds here: for the dry run's 525 rounds and 5,505 applications it gives 45.9 s of this card, and the run waited 45.98 s for it.
 
 | Seconds | `layout_rw`, best | worst | `layout_100k`, best | worst |
 |---|---|---|---|---|
 | Card: the transistors | 0.5 | 0.8 | 0.04 | 0.06 |
 | Card: the rest of 525 and 40 rounds | 0.7 | 1.4 | 0.05 | 0.1 |
-| Card: 5,100 and 677 applications | 3.2 | 6.8 | 0.6 | 1.3 |
-| **The card** | **4.3** | **9.0** | **0.7** | **1.4** |
-| Host: 11 and 5 inverses on 16 cores | 8.2 | 20.5 | 3.7 | 9.3 |
-| Host: the plan, the symbolic step, tables | 2.8 | 7.1 | 2.8 | 7.1 |
-| Host: points written down, decisions | 1.8 | 4.6 | 0.1 | 0.4 |
-| **In all** | **17** | **41** | **7** | **18** |
-| Desk, alone: four cores; RTX 3070 | 136 and 148; 56.2 | | 7.9; 11.3 | |
+| Card: 5,505 and 679 applications | 3.5 | 7.3 | 0.6 | 1.3 |
+| **The card** | **4.6** | **9.5** | **0.7** | **1.5** |
+| Host: 14 and 7 inverses on 16 cores, 0.6 s each on the desk | 10.2 | 25.4 | 5.1 | 12.7 |
+| Host: the plan, the symbolic step, tables, points, decisions; 2.0 and 1.5 s on the desk | 2.3 | 5.9 | 1.8 | 4.4 |
+| **In all** | **17** | **41** | **7.5** | **19** |
+| Desk, alone: four cores; RTX 3070 | 136 and 148; 56.3 | | 7.9; 11.4 | |
 
 - **`layout_rw`: 3.3 to 8 times the desk's four cores**, by the better of their two quiet times, 136 s. The line of 34 s is likely to hold, and not sure to.
 - **`layout_100k`: a tie at best.**
-- **Launches are nothing here:** some 72,000 of 1 to 2 us, 0.1 s. The circuit costs hardly more of them than the PLL, as the lead guessed. What grew in their place is the host: two thirds to three quarters of the run.
+- **Launches are nothing here:** some 72,000 of 1 to 2 us, 0.1 s. The circuit costs hardly more of them than the PLL, as the lead guessed. What grew in their place is the host: some three quarters of the run, for 18% on the desk.
 
-**What would prove it wrong.** The card's part of `layout_rw` over 9 s or under 4.3 (the probe's `solve` and `launch_sync`): the price of work is wrong. An inverse over 1.9 s (`factor`): the host is worse than any seen. Rounds or applications other than here: the answers are not the same, and line 1 has failed already.
+**What would prove it wrong.** The card's part of `layout_rw` over 9.5 s or under 4.6 (the probe's `launch_sync`; `judge.py` prints the split): the price of work is wrong. An inverse over 1.9 s (`factor`): the host is worse than any seen. Rounds or applications other than here: the answers are not the same, and line 1 has failed already.
 
 ## The parts, by what they decide
 
@@ -62,6 +61,12 @@ An image that is cut off costs its share and starts no card. The first run was e
 
 ## The dry run
 
-`python3 run.py --dry` on the desk's RTX 3070, from a clean clone of e84ded5c, 25 December 2026, 01:39 to 01:59. The image took 11.5 minutes from empty caches. The word was read back; both decks and the four circuits gave the rows of `rows.txt`, which are also those of the program built for this processor alone. **Its times are void: seven other jobs ran beside it.** `short` and `cpu` ran out of their time for that, and `wide` had none left.
+From a clean clone of 34bcad55, on the desk's RTX 3070 and 16 cores of its Ryzen 9 3950X, 25 December 2026, 05:48 to 06:10: `dry-layout.txt`. The image took 12.3 minutes from empty caches beside other jobs. **All five parts ran to their end with nothing beside them**, in two calls of `timed.sh all`: `long`, `regions` and `short` DISTURBED (128% of a core), `cpu` and `control` ALONE. Together 290 s of the 510 there are. The word was read back; every row is that of `rows.txt`, which another build gave.
+
+| | Seconds | Waiting for the card | The host's inverses | The host's rest |
+|---|---|---|---|---|
+| `layout_rw`, 16 cores | 56.3 to 57.1 | 46.0 | 8.4, 14 of them | 2.0 |
+| `layout_100k`, 16 cores | 11.4 to 11.6 | 5.6 | 4.4, 7 of them | 1.5 |
+| `layout_100k` on the CPU, 1, 4, 8 and 16 cores | 16.5, 9.5, 6.2, 6.5 | | | |
 
 **Sixteen steps at once are out of the script.** They ran here on 25 December: 471 rounds for 525, but 7,490 evaluations for 6,289, and 114 s for 91 on the same busy machine.
