@@ -296,6 +296,8 @@ pub const Stage = struct {
     /// the pending state `accept` writes: one entry per state field and
     /// instance, laid out as `fields`. Starts at each model's defaults.
     state: events.state.Planes,
+    /// Whether that pending state is of the point an attempt has reached (`assembly.look`).
+    looked: bool = false,
     /// The column pointers of the production batches' library calls, inputs
     /// then outputs (`columnsNeeded`): in the first half scratch for a call
     /// of one batch, in the second, one batch behind the other, those of `shares`.

@@ -1,0 +1,291 @@
+//! The passes of a deck, run: the steps of a `.step` and the runs of an `.mc` in, the plots and tables they come to out.
+//! The passes that make up one step or one run are a group. The first group has every worker, reads every body that is
+//! called and shows what a group takes; the others go side by side, as many at once as there are workers and as fit in
+//! half the free memory, each with an equal part of the workers. What a group says and finds stands in a slot of its own,
+//! and the slots are put together in the deck's order: so the bytes hang on no number of workers (docs/DECISIONS.md NL27).
+//!
+//! Contents:
+//! - `pub const Setting = struct`: what the groups of a deck run with.
+//! - `pub fn count(passes: []const Pass) u32`: how many groups may go side by side.
+//! - `pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!u64`
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const device = @import("device");
+const exec = @import("exec");
+const plan = @import("plan");
+const probe = @import("probe");
+const run = @import("run");
+const periodic = @import("periodic.zig");
+const starts = @import("starts.zig");
+const Answers = @import("answers.zig").Answers;
+const Deck = @import("root.zig").Deck;
+const Job = @import("root.zig").Job;
+const Notes = @import("notes.zig").Notes;
+const Pass = @import("passes.zig").Pass;
+const Template = @import("template.zig").Template;
+/// `arena` keeps the answers. It and the system behind `memory` are asked by several workers at once.
+pub const Setting = struct {
+    memory: *run.Memory,
+    arena: Allocator,
+    io: std.Io,
+    pool: *exec.Pool,
+    machine: *const plan.machine.Machine,
+    /// What a Monte Carlo measures of a run.
+    measured: []const core.Measure,
+};
+
+const Error = Notes.Error || run.Error;
+
+/// What one group came to.
+const Slot = struct {
+    answers: Answers = undefined,
+    notes: Notes,
+    drawn: u64 = 0,
+    failure: ?Error = null,
+};
+
+/// What a worker keeps from group to group. The deck is a view of the one all read, with a list of bodies of its own.
+const Worker = struct { deck: Deck, memory: run.Memory, pool: exec.Pool, scratch: std.heap.ArenaAllocator };
+
+/// What a group did that the next ones have to know.
+const Told = struct { drawn: u64 = 0, on_card: bool = false };
+
+/// How many steps and runs `passes` are: more than so many workers have nothing to do.
+pub fn count(passes: []const Pass) u32 {
+    var groups: u32 = 1;
+    for (passes[1..], passes[0 .. passes.len - 1]) |pass, before| groups += @intFromBool(pass.step != before.step);
+    return groups;
+}
+
+/// Runs `passes` and puts what they come to into `answers`. Returns how many random numbers were drawn. Errors: the first
+/// group's, in the deck's order, that failed, with what was said up to there in `notes`.
+pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!u64 {
+    const groups = try groupsOf(setting.arena, passes);
+    if (groups.len == 1) return (try group(deck, setting, notes, setup, passes, answers)).drawn;
+
+    const system = setting.memory.system;
+    var scratch: std.heap.ArenaAllocator = .init(system);
+    defer scratch.deinit();
+    var first = try answers.fresh(scratch.allocator());
+    const threads = setting.pool.workerCount();
+    // What one run is best given, where the caller knows: the other workers are for the runs beside it.
+    const alone: u32 = if (@hasField(@TypeOf(setup), "alone")) @min(setup.alone, threads) else threads;
+    var few = setting.pool.first(alone);
+    var ahead = setting;
+    ahead.pool = &few;
+    const told = try group(deck, ahead, notes, setup, groups[0], &first);
+    try answers.take(try first.settled(setting.arena, &.{}));
+    var taken: u64 = scratch.queryCapacity();
+    for (setting.memory.blocks[0..setting.memory.block_count]) |block| taken += block.len;
+    const others = groups[1..];
+
+    const wanted: u32 = @intCast(@min(threads, others.len));
+    const free = if (freeBytes(setting.io)) |bytes| bytes / 2 else std.math.maxInt(u64);
+    const fits: u32 = @intCast(std.math.clamp(free / @max(taken, 1), 1, wanted));
+    // A card serves one run at a time.
+    const at_once = if (told.on_card) 1 else fits;
+    if (fits < wanted) try notes.warn(&deck.outline.files, .ignored, deck.outline.scopes.items[0].place, "{d} runs at once for {d}: one takes {d} MB, and half of the free memory is {d}", .{ fits, wanted, taken >> 20, free >> 20 });
+
+    const slots = try system.alloc(Slot, others.len);
+    defer system.free(slots);
+    for (slots) |*slot| slot.* = .{ .notes = .init(system) };
+    defer for (slots) |*slot| slot.notes.deinit();
+    const workers = try system.alloc(Worker, at_once);
+    defer system.free(workers);
+    var ready: usize = 0;
+    defer for (workers[0..ready]) |*worker| {
+        worker.scratch.deinit();
+        worker.memory.deinit();
+        worker.pool.deinit(system);
+        worker.deck.deinit();
+    };
+    for (workers) |*worker| {
+        var own: std.heap.ArenaAllocator = .init(system);
+        errdefer own.deinit();
+        const templates = try own.allocator().dupe(?*const Template, deck.templates);
+        const pool = exec.Pool.init(system, setting.io, @min(alone, @max(1, threads / at_once))) catch return error.OutOfMemory;
+        worker.* = .{ .deck = .{ .arena = own, .outline = deck.outline, .templates = templates }, .memory = .init(system, setting.io), .pool = pool, .scratch = .init(system) };
+        ready += 1;
+    }
+    var context: Side(@TypeOf(setup)) = .{ .setting = setting, .setup = setup, .answers = answers, .groups = others, .slots = slots, .workers = workers };
+    var side = setting.pool.first(at_once);
+    side.run(@intCast(others.len), &context, Side(@TypeOf(setup)).one);
+
+    var drawn = told.drawn;
+    for (slots) |*slot| {
+        try notes.take(&slot.notes);
+        if (slot.failure) |failure| return failure;
+        try answers.take(slot.answers);
+        drawn += slot.drawn;
+    }
+    return drawn;
+}
+
+// ---- private ----
+
+/// The groups that go side by side.
+fn Side(comptime Setup: type) type {
+    return struct {
+        setting: Setting,
+        setup: Setup,
+        /// Of the groups before, read alone.
+        answers: *const Answers,
+        groups: []const []const Pass,
+        slots: []Slot,
+        workers: []Worker,
+        /// The first group that failed so far: nobody asks for one behind it.
+        failed: std.atomic.Value(u32) = .init(std.math.maxInt(u32)),
+
+        const Self = @This();
+
+        fn one(side: *Self, row: u32, which: u32) void {
+            if (row > side.failed.load(.monotonic)) return;
+            const slot = &side.slots[row];
+            side.fill(slot, &side.workers[which], side.groups[row]) catch |failure| {
+                slot.failure = failure;
+                _ = side.failed.fetchMin(row, .monotonic);
+            };
+        }
+
+        fn fill(side: *Self, slot: *Slot, worker: *Worker, passes: []const Pass) Error!void {
+            defer _ = worker.scratch.reset(.retain_capacity);
+            var own = side.setting;
+            own.memory = &worker.memory;
+            own.pool = &worker.pool;
+            var answers = try side.answers.fresh(worker.scratch.allocator());
+            slot.drawn = (try group(&worker.deck, own, &slot.notes, side.setup, passes, &answers)).drawn;
+            slot.answers = try answers.settled(side.setting.arena, side.answers.tables.items);
+        }
+    };
+}
+
+/// `passes` cut where a new step or run begins.
+fn groupsOf(arena: Allocator, passes: []const Pass) Allocator.Error![]const []const Pass {
+    var groups: std.ArrayList([]const Pass) = .empty;
+    var from: usize = 0;
+    for (1..passes.len + 1) |at| {
+        if (at < passes.len and passes[at].step == passes[from].step) continue;
+        try groups.append(arena, passes[from..at]);
+        from = at;
+    }
+    return groups.items;
+}
+
+/// The bytes a program can have before others are pushed out; null where the system does not say.
+fn freeBytes(io: std.Io) ?u64 {
+    var buffer: [4096]u8 = undefined;
+    const text = std.Io.Dir.cwd().readFile(io, "/proc/meminfo", &buffer) catch return null;
+    const at = std.mem.find(u8, text, "MemAvailable:") orelse return null;
+    var words = std.mem.tokenizeScalar(u8, text[at + "MemAvailable:".len ..], ' ');
+    return 1024 * (std.fmt.parseInt(u64, words.next() orelse return null, 10) catch return null);
+}
+
+/// Runs the passes of one step or run, one after the other.
+fn group(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!Told {
+    var told: Told = .{};
+    for (passes) |whole| {
+        var part = whole.part;
+        while (true) {
+            var pass = whole;
+            pass.part = part;
+            var job = try deck.build(setting.memory.allocator(), setting.pool, notes, setting.machine, pass);
+            defer job.deinit();
+            told.drawn += job.drawn;
+            if (part == .all and job.built.parted) {
+                part = .resting;
+                continue;
+            }
+            if (job.session.queries.len != 0) told.on_card = try solve(deck, setting, notes, setup, &job, answers) or told.on_card;
+            if (part != .resting) break;
+            part = .moving;
+        }
+        setting.memory.settle();
+    }
+    if (passes[0].draw != null) try answers.gather(passes[passes.len - 1], setting.measured);
+    return told;
+}
+
+/// Runs the session of `job`; whether a card did any of it.
+fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job, answers: *Answers) Error!bool {
+    const gpa = setting.memory.allocator();
+    // How a card's periods are found is the card's to say.
+    const steady = job.session.overrides.steady;
+    setup.prepare(&job.session);
+    job.session.overrides.steady = steady;
+    if (try periodic.findStarts(gpa, job.arena.allocator(), setting.io, setting.pool, &job.session, job.initial)) |still| {
+        const card = deck.outline.controls.items[job.asks[still].control].card;
+        return notes.refuse(&deck.outline.files, .value, card, "the node this card names does not swing: let go from rest it stays there, or it takes far longer than the frequency given says", .{});
+    }
+    var ledger: probe.Ledger = try .init(gpa, setting.pool.workerCount(), @intCast(job.session.queries.len * run.rows_per_query));
+    defer ledger.deinit(gpa);
+    // The report's own tables go with the pass: `add` copies what stays.
+    var passing: std.heap.ArenaAllocator = .init(gpa);
+    defer passing.deinit();
+    if (job.pass.step == 0) try saySilent(deck, notes, job, try run.omittedNoise(passing.allocator(), job.session));
+    const report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, &ledger, job.session);
+    try sayHeld(deck, notes, job, &report);
+    try answers.add(job, &report);
+    try sayLoop(deck, notes, job, &report);
+    if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift);
+    if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node);
+    return for (report.plans) |planned| {
+        if (planned) |known| if (known.where.evaluate != .cpu) break true;
+    } else false;
+}
+
+/// Names, per card about noise, the kinds of it that its analysis leaves out.
+fn saySilent(deck: *const Deck, notes: *Notes, job: *const Job, silent: []const []const device.Omission) Allocator.Error!void {
+    for (silent, job.asks) |omissions, asked| {
+        if (omissions.len == 0) continue;
+        const arena = notes.arena.allocator();
+        var named: std.ArrayList(u8) = .empty;
+        for (omissions, 0..) |one, at| {
+            for (omissions[0..at]) |known| {
+                if (std.mem.eql(u8, known.model, one.model) and std.mem.eql(u8, known.source, one.source)) break;
+            } else try named.print(arena, "{s} {s} of {s}", .{ if (named.items.len > 0) "," else "", one.source, one.model });
+        }
+        try notes.warn(&deck.outline.files, .ignored, deck.outline.controls.items[asked.control].card, "this noise has no part of{s}, where a model's card gives any: the true noise is larger", .{named.items});
+    }
+}
+
+/// Refuses the deck where its `.ic` has a node at volts that it cannot have.
+fn sayHeld(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void {
+    for (report.refusals) |refusal| if (refusal) |why| if (why == .held) {
+        const card = for (deck.outline.controls.items) |control| {
+            if (control.kind == .initial) break control.card;
+        } else unreachable; // nothing else asks for a node to be held
+        const name = job.built.circuit.nodeName(.from(why.held.node.index()));
+        if (std.math.isNan(why.held.stands)) return notes.refuse(&deck.outline.files, .value, card, "the .ic has v({s}) at {d:.4} V, and a controlled source gives it its volts: leave it out, or start with 'uic'", .{ name, why.held.asked });
+        return notes.refuse(&deck.outline.files, .value, card, "the .ic has v({s}) at {d:.4} V, and a source, or a node of the .ic behind a coil, has it at {d:.4} V when the transient starts", .{ name, why.held.asked, why.held.stands });
+    };
+}
+
+/// Names a coil that has no current of its own at rest, where an analysis of `job` failed: the likely reason, and one a
+/// user can mend.
+fn sayLoop(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
+    for (report.statuses) |status| {
+        if (status != .complete) break;
+    } else return;
+    const loop = try starts.loopOf(notes.arena.allocator(), job.built) orelse return;
+    const card = deck.outline.controls.items[job.asks[0].control].card;
+    if (loop.source) |source| {
+        try notes.warn(&deck.outline.files, .unsettled, card, "{s} lies straight across {s}: at rest a coil is a wire, and nothing limits the current. Give it its resistance in series, or start a transient with 'uic'", .{ loop.coil, source });
+    } else try notes.warn(&deck.outline.files, .unsettled, card, "{s} closes a loop of coils and sources alone: at rest a coil is a wire, and nothing says how the current divides. Give it its resistance in series, or start a transient with 'uic'", .{loop.coil});
+}
+
+/// Names the first of `nodes`, which no DC current reaches, and says what their level is worth.
+fn sayAdrift(deck: *const Deck, notes: *Notes, job: *const Job, nodes: []const core.UnknownId) Allocator.Error!void {
+    const arena = notes.arena.allocator();
+    var named: std.ArrayList(u8) = .empty;
+    for (nodes[0..@min(nodes.len, 8)]) |node| try named.print(arena, " {s}", .{job.built.circuit.nodeName(.from(node.index()))});
+    if (nodes.len > 8) try named.print(arena, " and {d} more", .{nodes.len - 8});
+    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "no DC current reaches{s}: such a node stands where its capacitors divide the voltage when all start without charge, and an operating point fails where it has none", .{named.items});
+}
+
+/// Says that an operating point has cells between two states, and how a user chooses.
+fn sayUndecided(deck: *const Deck, notes: *Notes, job: *const Job, cells: u32, node: u32) Allocator.Error!void {
+    const name = if (node < job.built.circuit.nodeCount()) job.built.circuit.nodeName(.from(node)) else "inside a device";
+    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "cells of this operating point balanced between two states: {d} (first: {s}); a transient from here may fall either way; give a .nodeset or .ic to choose", .{ cells, name });
+}

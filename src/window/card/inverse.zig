@@ -107,12 +107,12 @@ pub fn Shelf(comptime Queue: type) type {
         gpa: Allocator,
         queue: *Queue,
         view: *layout.View,
-        /// Their weights, `count` of them, and either product's first group of each and of the next.
+        /// Their weights, `count` of them, and the groups `from .. to` of each of a held product's launches (`kernels.Held`).
         weights: [inverses_max]f64 = undefined,
         count: u32 = 0,
-        groups: [inverses_max + 1][2]u32 = @splat(.{ 0, 0 }),
-        /// Entries and pieces taken by either product, and the room there is.
-        used: [2][2]usize = @splat(.{ 0, 0 }),
+        groups: [inverses_max][3][2]u32 = undefined,
+        /// Entries, pieces and groups taken by either product, and the room there is.
+        used: [2][3]usize = @splat(@splat(0)),
         room: [2]usize = .{ 0, 0 },
 
         const Self = @This();
@@ -163,49 +163,80 @@ pub fn Shelf(comptime Queue: type) type {
                     .others = try queue.column(u16, shelf.room[0]),
                     .values = try queue.column(f32, shelf.room[0]),
                 };
-                view.held_pivot = try queue.column(f32, inverses_max * n);
+                // Over twice the parts that so many entries can have.
+                view.held_rows = @intCast(n + shelf.room[0] / inverses_max * 4 / (layout.group_pieces * piece_entries));
+                view.held_pivot = try queue.column(f32, inverses_max * view.held_rows);
+                view.middle = try queue.column(f32, view.held_rows * view.lanes);
             }
+            // The pivots of parts, and their entries in the long rows.
+            const ones = try queue.staging(f32, view.held_rows - n);
+            @memset(ones, 1);
+            try queue.upload(f32, view.held_pivot + index * view.held_rows + n, ones);
             for (&view.products, 0..) |*product, up| {
                 // Down reads the inverse by rows, up by columns.
                 const order = 1 - up;
-                const at_entry, const at_piece = shelf.used[up];
+                const at_entry, const at_piece, const at_group = shelf.used[up];
+                // What is cut, `from .. to` into a row: each row, one over two groups long by parts that are rows of their own
+                // behind the unknowns; then those long rows, whose entries are their parts.
+                var rows: std.ArrayList([3]u32) = .empty;
+                defer rows.deinit(gpa);
+                var long: std.ArrayList([3]u32) = .empty;
+                defer long.deinit(gpa);
+                const share: u32 = @intCast(layout.group_pieces - uppers);
+                const part = share * piece_entries;
+                var all: u32 = @intCast(entries);
+                for (made.starts[order][0..n], made.starts[order][1..], 0..) |from, to, row| {
+                    const parts = if (up == 1 or to - from <= 2 * part) 1 else @divCeil(to - from, part);
+                    for (0..parts) |k| try rows.append(gpa, .{ from + @as(u32, @intCast(k)) * part, if (k + 1 == parts) to else from + @as(u32, @intCast(k + 1)) * part, @intCast(if (parts == 1) row else n + all - entries + k) });
+                    if (parts == 1) continue;
+                    try long.append(gpa, .{ all, all + parts, @intCast(row) });
+                    all += parts;
+                }
+                const short = rows.items.len;
+                try rows.appendSlice(gpa, long.items);
                 var pieces: std.ArrayList(layout.Piece) = .empty;
                 defer pieces.deinit(gpa);
                 var cuts: std.ArrayList(u32) = .empty;
                 defer cuts.deinit(gpa);
                 try cuts.append(gpa, @intCast(at_piece));
                 var in_group: usize = 0;
-                for (made.starts[order][0..n], made.starts[order][1..], 0..) |from, to, row| {
-                    const size = @max(piece_entries, @divCeil(to - from, layout.group_pieces - uppers));
+                var joined: usize = 0;
+                for (rows.items, 0..) |of_row, at| {
+                    const from, const to, const row = of_row;
+                    const size = @max(piece_entries, @divCeil(to - from, share));
                     const first = pieces.items.len;
                     var start = from;
                     while (start < to) {
-                        const upper = made.others[order][start] >> 16;
+                        const upper = columnOf(made.others[order], n, start) >> 16;
                         var end = @min(to, start + size);
-                        while (made.others[order][end - 1] >> 16 != upper) end -= 1;
-                        try pieces.append(gpa, .{ .from = @intCast(at_entry + start), .to = @intCast(at_entry + end), .row = @intCast(row), .count = 0, .upper = @intCast(upper) });
+                        while (columnOf(made.others[order], n, end - 1) >> 16 != upper) end -= 1;
+                        try pieces.append(gpa, .{ .from = @intCast(at_entry + start), .to = @intCast(at_entry + end), .row = row, .count = 0, .upper = @intCast(upper) });
                         start = end;
                     }
                     const count = pieces.items.len - first;
                     pieces.items[first].count = @intCast(count);
-                    if (in_group + count > layout.group_pieces) {
+                    if (at == short) joined = cuts.items.len;
+                    if (in_group + count > layout.group_pieces or at == short) {
                         try cuts.append(gpa, @intCast(at_piece + first));
                         in_group = 0;
                     }
                     in_group += count;
                 }
                 try cuts.append(gpa, @intCast(at_piece + pieces.items.len));
-                if (at_entry + entries > shelf.room[0] or at_piece + pieces.items.len > shelf.room[1]) return error.Stopped;
-                try shelf.place(u32, product.groups + shelf.groups[index][up], cuts.items);
+                if (at_entry + all > shelf.room[0] or at_piece + pieces.items.len > shelf.room[1] or all - entries > ones.len) return error.Stopped;
+                try shelf.place(u32, product.groups + at_group, cuts.items);
                 try shelf.place(layout.Piece, product.pieces + at_piece, pieces.items);
-                const lower = try queue.staging(u16, entries);
-                for (lower, made.others[order]) |*own, other| own.* = @truncate(other);
+                const lower = try queue.staging(u16, all);
+                for (lower, 0..) |*own, entry| own.* = @truncate(columnOf(made.others[order], n, entry));
                 try queue.upload(u16, product.others + at_entry, lower);
                 try shelf.place(f32, product.values + at_entry, made.values[order]);
-                shelf.groups[index + 1][up] = shelf.groups[index][up] + @as(u32, @intCast(cuts.items.len - 1));
-                shelf.used[up] = .{ at_entry + entries, at_piece + pieces.items.len };
+                try queue.upload(f32, product.values + at_entry + entries, ones[0 .. all - entries]);
+                const ends = [2]u32{ @intCast(at_group + if (joined > 0) joined else cuts.items.len - 1), @intCast(at_group + cuts.items.len - 1) };
+                shelf.groups[index][up] = .{ @intCast(at_group), ends[0] };
+                if (up == 0) shelf.groups[index][2] = ends;
+                shelf.used[up] = .{ at_entry + all, at_piece + pieces.items.len, ends[1] };
             }
-            try shelf.place(f32, view.held_pivot + index * n, pivots);
+            try shelf.place(f32, view.held_pivot + index * view.held_rows, pivots);
             try queue.release(kept);
         }
 
@@ -219,6 +250,11 @@ pub fn Shelf(comptime Queue: type) type {
 }
 
 // ---- private ----
+
+/// The column of an entry: the inverse's own, or behind those the row of a part, for the parts are numbered on.
+fn columnOf(others: []const u32, n: usize, entry: usize) u32 {
+    return if (entry < others.len) others[entry] else @intCast(n + entry - others.len);
+}
 
 fn Making(comptime Lists: type) type {
     return struct {

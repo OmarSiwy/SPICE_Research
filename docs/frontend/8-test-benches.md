@@ -199,6 +199,8 @@ Monte Carlo: 200 runs
 - **Between two chips** (process): draw in a `.param` of the deck. It is drawn once a run, and every device that uses it moves together.
 - **With a kit,** switch its own statistics on: `.param mc_mm_switch=1` for mismatch and `mc_pr_switch=1` for process with SkyWater's, `sw_stat_mismatch=1` and `sw_stat_global=1` with GlobalFoundries', whose process moves in the corner `statistical` alone. Without them every run is the same, and a warning says so.
 - **What is collected:** the operating point and every `.meas`, a row a run; `out=` writes the table. With no `.meas` on it, each waveform is kept, with `(mc=17)` in its name.
+- **Threads:** the runs go side by side on all your cores, and the program says how many at a time; `threads=4` keeps it to four. The results are the same to the last bit on any number: 1,000 runs of 1,000 transistors at rest in about 35 seconds on 16 cores. So do the values of a `.step`. A warning that holds for every run is said once.
+- **Memory:** as much as the runs that go at once, not as all of them: 33 MB for 10 runs and for 160 of a small circuit, some 80 kB a transistor and run with mismatch. Waves that a `.meas` has read are let go; without one, every run's are kept.
 - **To look at one run,** the worst perhaps: `.mc 1 first=176` is run 176 again, alone; they are counted from 0. `seed=2` is another set of numbers.
 - **How many?** A sigma from `n` runs is known to 1 in `√(2n)`: 13% from 30, 5% from 200, 2% from 1,000. The mean is known sooner. To say something of 1 chip in 1,000 you need several thousand. Two examples from checking this against ngspice:
 

@@ -415,6 +415,31 @@ test "a point solved after a nodeset at the end of a coil has nothing of it" {
     for (ends) |end| try testing.expectApproxEqRel(@as(f64, 200.0 / 130.0), batch.x[end.index()], 1e-12);
 }
 
+test "a nodeset at a coil's end stays in no lane's answer, cold or from the waves" {
+    // Oracle: by hand, 1 V over 30 and 100 ohms with a coil between them, a wire at rest: 1 / 1.3 V at both its ends, and
+    // the same bits in a lane without a nodeset as in its run alone.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 3, .voltage_sources = 1, .resistors = 2, .batches = 1 });
+    const nodes = [3]NodeId{ b.node("s"), b.node("a"), b.node("b") };
+    b.voltageSource(nodes[0], ground, 1);
+    b.resistor(nodes[0], nodes[1], 30);
+    b.resistor(nodes[2], ground, 100);
+    (try device.card(&b, .lrs, .{}, 1)).instance(&b, .{ nodes[1], nodes[2] }, .{ .l = 1e-9, .rs = 0 });
+    var circuit = try b.finish();
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const points = [_]op.Params{ .{}, .{ .nodesets = &.{.{ .node = nodes[2], .volts = 0.5 }} }, .{ .nodesets = &.{ .{ .node = nodes[1], .volts = -2 }, .{ .node = nodes[2], .volts = 3 } } } };
+    for ([_]plan.Initialiser{ .continuation, .wave_order }) |start| {
+        const alone = try solvePinned(gpa, arena.allocator(), &pool, &circuit, .{}, points[0..1], .{ .initialiser = start });
+        const report = try solvePinned(gpa, arena.allocator(), &pool, &circuit, .{}, &points, .{ .initialiser = start });
+        try expectSameBits(alone.results[0].data, report.results[0].data);
+        for (report.results) |result| for (result.data[1..3]) |volts| try testing.expectApproxEqAbs(1.0 / 1.3, volts, 1e-9);
+    }
+}
+
 test "a latch lands in the state its nodesets select" {
     // Oracle: the latch's three operating points in closed form (`fixtures/ladder.py`):
     // from zero the equal halves stay equal and land on the metastable point; a nodeset

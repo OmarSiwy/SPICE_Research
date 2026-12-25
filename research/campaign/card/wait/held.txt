@@ -1,0 +1,19 @@
+NVIDIA GeForce RTX 3070, 46 processors; reads 401 GB/s; 152974 unknowns, 12 steps of 12, inverses in use 1
+inverse 0 stage 0, long rows cut: down 469, up 260 us; farthest from the old form 3.6e-12
+inverse 0 stage 0, 6 steps, 15001644 entries: today down 975, up 322 us; eight loads ahead 736, 286; wide, chunks of 4, 16, 64 deep: 620, 521, 546 (125.9 MB for 90.0); farthest 3.6e-12 of 3.3e-05
+inverse 0 stage 1, long rows cut: down 469, up 259 us; farthest from the old form 7.3e-12
+inverse 0 stage 1, 6 steps, 15001644 entries: today down 975, up 322 us; eight loads ahead 738, 286; wide, chunks of 4, 16, 64 deep: 618, 522, 547 (125.9 MB for 90.0); farthest 4.6e-11 of 9.7e-05
+an application's held products: LONG ROWS CUT 1457 us; before 2593 us (down 1950, up 643); ahead 2046; wide 1238, 1044, 1093; its bytes at 401 GB/s: 449 us
+NVIDIA GeForce RTX 3070, 22 processors; reads 396 GB/s; 152974 unknowns, 12 steps of 12, inverses in use 1
+inverse 0 stage 0, long rows cut: down 642, up 444 us; farthest from the old form 3.6e-12
+inverse 0 stage 0, 6 steps, 15001644 entries: today down 1086, up 587 us; eight loads ahead 819, 526; wide, chunks of 4, 16, 64 deep: 712, 571, 561 (125.9 MB for 90.0); farthest 3.6e-12 of 3.3e-05
+inverse 0 stage 1, long rows cut: down 642, up 444 us; farthest from the old form 7.3e-12
+inverse 0 stage 1, 6 steps, 15001644 entries: today down 1090, up 587 us; eight loads ahead 826, 526; wide, chunks of 4, 16, 64 deep: 709, 570, 564 (125.9 MB for 90.0); farthest 4.6e-11 of 9.7e-05
+an application's held products: LONG ROWS CUT 2173 us; before 3350 us (down 2176, up 1174); ahead 2698; wide 1420, 1142, 1126; its bytes at 396 GB/s: 455 us
+NVIDIA GeForce RTX 3070, 8 processors; reads 312 GB/s; 152974 unknowns, 12 steps of 12, inverses in use 1
+inverse 0 stage 0, long rows cut: down 1670, up 1164 us; farthest from the old form 3.6e-12
+inverse 0 stage 0, 6 steps, 15001644 entries: today down 1960, up 1571 us; eight loads ahead 1648, 1428; wide, chunks of 4, 16, 64 deep: 1536, 1342, 1323 (125.9 MB for 90.0); farthest 3.6e-12 of 3.3e-05
+inverse 0 stage 1, long rows cut: down 1672, up 1164 us; farthest from the old form 7.3e-12
+inverse 0 stage 1, 6 steps, 15001644 entries: today down 1957, up 1571 us; eight loads ahead 1647, 1428; wide, chunks of 4, 16, 64 deep: 1539, 1343, 1322 (125.9 MB for 90.0); farthest 4.6e-11 of 9.7e-05
+an application's held products: LONG ROWS CUT 5671 us; before 7058 us (down 3917, up 3142); ahead 6152; wide 3075, 2685, 2645; its bytes at 312 GB/s: 578 us
+ALONE on 0-3 (others: 34% of a core)

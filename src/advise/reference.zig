@@ -58,7 +58,7 @@ pub const Error = run.Error || std.Thread.SpawnError || error{
     ModelNotMeasured,
     /// A reference run did not converge or was refused.
     ReferenceFailed,
-};
+} || error{Disturbed};
 
 /// The stages of a run, the evaluation among them.
 const regions = &forecast.run_regions;
@@ -152,7 +152,8 @@ pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, machine: *const Mac
         }
     };
     result.wires = wires.items;
-    assert(!result.flawed());
+    // A clock is not ours: a host that takes the core, or a machine that sleeps in the middle, leaves rows out of order.
+    if (result.flawed()) return error.Disturbed;
     return result;
 }
 

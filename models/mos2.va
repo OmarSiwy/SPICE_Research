@@ -22,6 +22,8 @@
 //
 // Parameter names/defaults/units are ngspice's (mos2set.c, mos2temp.c).
 
+// 25 December 2026: Vdsat under VMAX without a body effect is what the quartic's root goes to, where mos2load.c's hangs on the sign of a
+// rounding (docs/DECISIONS.md M13); its angle is taken without atan and cos; it is named, as ngspice's @m[vdsat].
 // 24 December 2026, against mos2load.c: Vdsat under VMAX is the least positive
 // root of Baum's quartic by its closed form; four Newton steps from the
 // Grove-Frohman value stood here, and where they missed the root the current
@@ -145,9 +147,10 @@ module mos2(d, g, s, b);
     real vgs, vgd, vds, vbs, vbd, vcrits, vcritd, mode, vgsx, vdsx, vbx;
     real sarg, sarg3, phi_vbs, bargv, dsrgdb, dbrgdb, dgddvb, argjs, argjd;
     real vbin, xws, xwd, argss, argsd, gamasd, vth, xn, von, vgseff;
-    real udenom, ufact, ueff, gammad, argv, sargv, arg, vdsat, vdsat_gf;
-    real xv, v1, v2, a1, b1, c1, d1, xr, fx, fx0, fpx, xdv, xlv, xls;
-    real q1, q2, q3, q4, qb, qc, qr, qs, qp, qd, y3, a3, b3, a4, b4, delta4, root4, xt;
+    real udenom, ufact, ueff, gammad, argv, sargv, arg, vdsat_gf;
+    (* desc = "Saturation voltage", units = "V" *) real vdsat;
+    real xv, vov, v1, v2, a1, b1, c1, d1, xr, fx, fx0, fpx, xdv, xlv, xls;
+    real q1, q2, q3, q4, qb, qc, qr, qs, qp, qd, rq, cq, tq, y3, a3, b3, a4, b4, delta4, root4, xt;
     real dl, clfact, xwb, xld, xleff, beta, vdson, bargd, body, id, gm;
     real ibs, ibd, qbs, qbd;
     real vgst, vdsp, coxm, vddif, vddif1, vddif2;
@@ -398,7 +401,10 @@ module mos2(d, g, s, b);
             // The closed form as mos2load.c has it, on copies without slopes:
             // a root y3 of the resolvent cubic, its cube roots without their
             // sign and its angle by atan, both of which can miss it; then the
-            // four quadratic factors. Where no root counts, Vdsat stays the
+            // four quadratic factors. The cosine of a third of that angle, whose
+            // own cosine is cq, is the root of 4 t^3 - 3 t = cq over 0.866: three
+            // Newton steps from the line between its ends give it to the last bit,
+            // and a kernel can take them. Where no root counts, Vdsat stays the
             // Grove-Frohman value.
             (* vera_nodiff *) q1 = a1;
             (* vera_nodiff *) q2 = b1;
@@ -411,8 +417,13 @@ module mos2(d, g, s, b);
             qp = qs*qs/4.0 + qr*qr*qr/27.0;
             qd = sqrt(abs(qp));
             if (qp < 0.0) begin
-                y3 = (qs != 0.0) ? atan(-2.0*qd/qs) : 0.5*`M_PI;
-                y3 = 2.0*exp(ln(sqrt(qs*qs/4.0 + abs(qp)))/3.0)*cos(y3/3.0) + q2/3.0;
+                rq = max(sqrt(qs*qs/4.0 + abs(qp)), 1.0e-300);
+                cq = 0.5*abs(qs)/rq;
+                tq = 0.8660254037844386 + 0.1339745962155614*cq;
+                tq = tq - ((4.0*tq*tq - 3.0)*tq - cq)/(12.0*tq*tq - 3.0);
+                tq = tq - ((4.0*tq*tq - 3.0)*tq - cq)/(12.0*tq*tq - 3.0);
+                tq = tq - ((4.0*tq*tq - 3.0)*tq - cq)/(12.0*tq*tq - 3.0);
+                y3 = 2.0*exp(ln(rq)/3.0)*tq + q2/3.0;
             end else begin
                 y3 = exp(ln(max(abs(-qs/2.0 + qd), 1.0e-300))/3.0)
                    + exp(ln(max(abs(-qs/2.0 - qd), 1.0e-300))/3.0) + q2/3.0;
@@ -433,6 +444,13 @@ module mos2(d, g, s, b);
                 // Under the threshold without surface states the least root lies under 0, and ngspice's current then jumps at
                 // vds = 0, up to 0.3 mA in a channel its own load calls off at rest (mos2load.c:911 beside :928): not here.
                 vdsat = max(xr*xr - phi_vbs, 0.0);
+            end
+            // Without a body effect the quartic is a quadratic in x^2, and a3 above the root of a rounding: ngspice has its root at one
+            // gate voltage, no limit at the next and NaN at a third. This is the root at GAMMA 0, and what the other goes to: 2 uV from it
+            // at 1e-6, where doubles still give the other to 0.05 uV; at 1e-7 it is NaN at one place in twenty.
+            if (abs(gammad) < 1.0e-6) begin
+                vov   = max(v1 - v2, 0.0);
+                vdsat = 2.0*vov*xv/(vov + xv + sqrt(vov*vov + xv*xv));
             end
         end
 
@@ -522,7 +540,7 @@ module mos2(d, g, s, b);
         // Meyer's capacitances are no derivative of a charge. As ngspice does, each one's charge is added up from
         // the last accepted point by the mean of the capacitance there and here. A variable holds what that point
         // left until it is assigned, and $prev what an argument was there: the sums themselves take no $prev,
-        // which would be a point older. The overlaps are constant, so theirs is C v and needs no memory.
+        // which would be a point older. The overlaps' go in, so that each sum is the charge mos2trun.c tests.
         capgs = chgs;
         capgd = chgd;
         capgb = chgb;
@@ -531,13 +549,13 @@ module mos2(d, g, s, b);
         vgbf = V(g, b);
         // At the first accepted point, the start, a charge is C v: its size counts in the step's error bound.
         if (started == 0.0) begin
-            qmgs = capgs * vgsf;
-            qmgd = capgd * vgdf;
-            qmgb = capgb * vgbf;
+            qmgs = (capgs + cgsov) * vgsf;
+            qmgd = (capgd + cgdov) * vgdf;
+            qmgb = (capgb + cgbov) * vgbf;
         end else begin
-            qmgs = qmgs + 0.5 * (capgs + $prev(capgs)) * (vgsf - $prev(vgsf));
-            qmgd = qmgd + 0.5 * (capgd + $prev(capgd)) * (vgdf - $prev(vgdf));
-            qmgb = qmgb + 0.5 * (capgb + $prev(capgb)) * (vgbf - $prev(vgbf));
+            qmgs = qmgs + (0.5 * (capgs + $prev(capgs)) + cgsov) * (vgsf - $prev(vgsf));
+            qmgd = qmgd + (0.5 * (capgd + $prev(capgd)) + cgdov) * (vgdf - $prev(vgdf));
+            qmgb = qmgb + (0.5 * (capgb + $prev(capgb)) + cgbov) * (vgbf - $prev(vgbf));
         end
         started = 1.0;
 
@@ -548,9 +566,9 @@ module mos2(d, g, s, b);
         // qbd/qbs join no LTE check: mos2trun.c truncates qgs, qgd, qgb only.
         (* vera_lte = 0 *) I(b, di) <+ type*ddt(qbd);
         (* vera_lte = 0 *) I(b, si) <+ type*ddt(qbs);
-        I(g, si) <+ ddt(qmgs + cgsov * vgsf);
-        I(g, di) <+ ddt(qmgd + cgdov * vgdf);
-        I(g, b) <+ ddt(qmgb + cgbov * vgbf);
+        I(g, si) <+ ddt(qmgs);
+        I(g, di) <+ ddt(qmgd);
+        I(g, b) <+ ddt(qmgb);
         // RD/RS = 0 collapses d' onto d and s' onto s: the branch becomes a
         // 0 V source, not a large stand-in conductance.
         if (gdrain > 0.0) I(d, di) <+ gdrain*V(d, di);

@@ -42,7 +42,11 @@ and EPYCs with 1 to 2 MB of L2 and AVX-512: do not mix their times with ours.
 - **The gate runs everything anyway**, side by side since today. An offer is: the seconds above at 0, GitHub green or named as running, and what you could not run. Do not hold an offer back for a test the gate has.
 - **`main` into your branch once, before the offer**, not at every push of mine: each time compiles anew for everybody.
 - **Changes of models together.** One edit of a `.va`, of `src/vera` or of VerA's pin compiles for 10 to 17 minutes in every later build of all of us. Collect them on one branch and offer it once.
-- **Two lanes in `busy.sh`:** four short jobs, three long ones (ReleaseFast, `-Dmodels=all`, `programs`, `test`, corpus, kits). So a test of seconds no longer waits for a build of minutes.
+- **Many throw-away builds take a cache of their own:** `export ZIG_LOCAL_CACHE_DIR=$(../build/own-cache.sh trial-7)` has every model compiled in seconds, by hard links; `rm -rf` it afterwards. 26 trials in the shared one grew it by 25 GB in 25 minutes and emptied it for all. After an emptying the models come back by themselves (`seed.sh`): 49 s for 15 minutes.
+- **Two lanes in `busy.sh`:** four short jobs, which are builds alone, and seven long ones (ReleaseFast, `-Dmodels=all`, `programs`, `test`, every script), a build at most six processes, a long job only with 12 GB free. So a test of seconds no longer waits for a build of minutes.
+- **A new element or analysis is tried by one who has not written it, before it is offered:** read the code once, then type what a user would and the author has not: shared references, extreme values, `uic`, a sweep, `.ac` and `.noise`, 1 and 16 threads. On 25 December the transmission line was green everywhere and had four faults, each found that way, one of them wrong and silent.
+- **A judge says why a run has no answer:** over its limit, refused, not `complete`, or other bytes. On 25 December a run over 100 s on a full machine was told as DIFFER, and another over 300 s as an answer missing; both cost an hour. On a full machine a limit is five times the run's time alone.
+- **`busy.sh` before each build, never before a script that builds inside:** it sees the script's name alone, gives it a short slot and lets its builds start 32 processes; that is how the memory filled up on 25 December.
 - **Do not sit in a loop that waits.** Start the job with `echo done >> <file>` at its end, go on with the next thing, and where there is none end your turn and name the file: a watcher wakes you. A foreground wait of 20 minutes also keeps every message from you.
 - **`ci.sh` is the one push you make.** It pushes `check/<branch>` alone and takes it away when the run has ended. GitHub holds `main` and nothing else (the owner's word): no other branch goes there.
 
@@ -95,7 +99,7 @@ SendMessage reaches a helper by its id: `card` acard-ee2d572b2fd91fcb, `solver` 
 - A trial ends with its line in `docs/research/16-log.md` (date, what, number, where), in the same commit, taken or not. An idea that could come up again
   has its row in `ideas.tsv`, `paths.tsv` and a verdict as well, as before.
 - A branch that is given up is offered once more, with its records alone, so that they reach `main`. Numbers that stand only in a message are lost.
-- **Every decision goes into the research index** (the owner's word, 25 December, again): also one made in a message, by the lead or between two of you. Whoever makes it writes its line in `16-log.md` that day, and says "decided:" first.
+- **Every decision goes into the research index** (the owner's word, 25 December, again): also one made in a message, by the lead or between two of you. Whoever makes it writes its line in `16-log.md` that day, and says "decided:" first. `../build/decided.sh "<word>: <what>" "<result>" "<where>"` does it in one line, in your worktree. A line whose state changes is changed, not written a second time: `check.py` refuses two on one subject, and a merge of the log brings old forms back.
   A decision of `docs/DECISIONS.md` begins `**CODE. Title.**`, or `find.py` does not see it; `check.py` refuses a number taken twice. Take the next free number on `main` and look again when you merge.
 
 ## Room on the disk (24 December: 37 GB of programs in `bin/`, most of them of branches already in `main`)

@@ -103,7 +103,19 @@ small, and last.
 
 ## T: what the reader will hand to the core
 
-A row a line: four nodes, `z0`, `td`. Nothing else, for:
+A row a line:
+
+| Field | What it is |
+|---|---|
+| `ends: [2][2]NodeId` | plus and minus of end 1, then of end 2; each pair has a reference of its own |
+| `ohms` | `z0`, above zero; for `m` calls side by side the reader has divided it by `m` |
+| `seconds` | the delay, above zero |
+| `start: [2]{ volts, amperes }` | what an end stands at when a run starts under `uic`; zeros else, and read by nobody then |
+| `corner: { rel, abs }` | how far a slope has to turn to be sent on as a corner, 1 and 1 unless the card says so |
+
+Back I need the current into each end as an unknown with a name of its own (ngspice's `t1#i1` and `t1#i2`), and which line it is when one is refused.
+
+The card:
 
 | Card | ngspice 47 |
 |---|---|
@@ -113,7 +125,9 @@ A row a line: four nodes, `z0`, `td`. Nothing else, for:
 | `td` and `f`, `nl` | `td` counts |
 | no `z0` | refused |
 | `m=`, `len=`, a value without a name | refused |
-| `ic=v1,i1,v2,i2` | under `uic` |
+| `rel=`, `abs=` | taken, though its table lists them as answers alone: when a change of slope is a corner that travels; `rel=0.01` takes 143 points for 131 |
+| `ic=v1,i1,v2,i2`; `v1=` and the like | under `uic` |
+| `td=0` | runs to nonsense; here refused |
 
 `.ac`, `.noise` and `.sp` need the core's `exp(-j w td)`; `.pz`, `.hb`, `.pss` and what rests on them are refused by name.
 

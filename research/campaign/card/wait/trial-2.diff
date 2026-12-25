@@ -1,0 +1,344 @@
+diff --git a/build.zig b/build.zig
+index b92ece9c..d119f5ad 100644
+--- a/build.zig
++++ b/build.zig
+@@ -142,6 +142,9 @@ pub fn build(b: *std.Build) void {
+         addTests(b, check, tests, filters, every_model, name, suites(b, if (in == probe) &own else &flipped, in, probe), 16);
+     }
+ 
++    const images = b.step("images", "A trial's: the cards' images as files");
++    for (0..2) |k| images.dependOn(&b.addInstallFile(kernels.import_table.get(b.fmt("cuda_blob_{d}", .{k})).?.root_source_file.?, b.fmt("image{d}.ptx", .{k})).step);
++
+     for (graph.drivers) |driver| {
+         const root = consumer(b, &own, b.path(driver.path), target, optimize);
+         check.dependOn(&b.addExecutable(.{ .name = driver.name, .root_module = root }).step);
+diff --git a/research/vs-ngspice/driver.zig b/research/vs-ngspice/driver.zig
+index 20b2fdcd..d9d7e685 100644
+--- a/research/vs-ngspice/driver.zig
++++ b/research/vs-ngspice/driver.zig
+@@ -77,6 +77,16 @@ pub fn main(init: std.process.Init) !void {
+         session.parameters.tran = try arena.dupe(Transient, &.{watching});
+     }
+     for (arguments[5..]) |argument| {
++        if (valueOf(argument, "trial=")) |what| {
++            if (std.mem.eql(u8, what, "launches")) exec.trial.on = true;
++            if (valueOf(what, "dump:")) |at| exec.trial.dump_at = try std.fmt.parseInt(u32, at, 10);
++            if (valueOf(what, "stop:")) |at| exec.trial.stop = try std.fmt.parseFloat(f64, at);
++            if (std.mem.eql(u8, what, "awake")) exec.trial.awake = true;
++            if (valueOf(what, "near:")) |at| exec.trial.near = try std.fmt.parseFloat(f64, at);
++            if (valueOf(what, "under:")) |at| exec.trial.under = try std.fmt.parseFloat(f64, at);
++            exec.trial.rounds = true;
++            continue;
++        }
+         if (!description.pin(&session.overrides, argument) and !try description.option(&session.accuracy, argument) and !try description.setting(arena, &session, argument) and !try askNoise(arena, &session, parsed.names, argument)) return error.Usage;
+     }
+ 
+diff --git a/src/exec/queue.zig b/src/exec/queue.zig
+index 373b8941..102e6b26 100644
+--- a/src/exec/queue.zig
++++ b/src/exec/queue.zig
+@@ -161,6 +161,22 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
+             if (on_host) return group.run(K, groups, args);
+             const index = comptime std.mem.findScalar(type, kernels, K) orelse @compileError("kernel '" ++ K.name ++ "' is not one of its queue's");
+             var given = args;
++            const timed = trial.on;
++            if (trial.recording) {
++                var head: [48]u8 = @splat(0);
++                @memcpy(head[0..K.name.len], K.name);
++                for ([3]u32{ groups, K.size, @sizeOf(K.Args) }, 0..) |value, k| std.mem.writeInt(u32, head[36 + 4 * k ..][0..4], value, .little);
++                trial.launches.appendSlice(queue.gpa, &head) catch unreachable;
++                trial.launches.appendSlice(queue.gpa, std.mem.asBytes(&given)) catch unreachable;
++            }
++            if (timed) try queue.stream.synchronize();
++            const t = if (timed) trial.now() else 0;
++            defer if (timed) {
++                queue.stream.synchronize() catch {};
++                const ns = trial.now() - t;
++                const a = if (@hasField(K.Args, "stage")) [4]u32{ args.index, args.stage, args.held, args.first } else .{ 0, 0, 0, 0 };
++                std.debug.print("L {s} {d} {d} {d} {d} {d} {d}\n", .{ K.name, a[0], a[1], a[2], a[3], groups, ns });
++            };
+             try queue.entries[index].launchOn(&queue.stream, .{ .x = groups }, .{ .x = K.size }, 0, &.{g.interface.arg(&given)});
+         }
+ 
+@@ -168,7 +184,7 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
+         /// card records it into `record` the first time and replays that from
+         /// then on: the same groups, arguments and addresses, the numbers behind them as they then are.
+         pub fn replay(queue: *Self, record: *Record, context: anytype, comptime body: anytype) Error!void {
+-            if (on_host) return body(context);
++            if (on_host or trial.on or trial.recording) return body(context);
+             if (record.graph == null) {
+                 try queue.stream.beginCapture(.relaxed);
+                 const ran = body(context);
+@@ -188,6 +204,25 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
+             record.graph = null;
+         }
+ 
++        /// A trial's: every column, its zeros behind left out, and the launches since `recording`, for `replay.cpp`.
++        pub fn snapshot(queue: *Self) Error!void {
++            if (on_host) return;
++            const near = try queue.context.allocPinned(1 << 30);
++            defer queue.context.freePinned(near);
++            var table: [512][3]u64 = undefined;
++            for (queue.buffers.items, 0..) |*buffer, k| {
++                var name: [32]u8 = undefined;
++                assert(buffer.bytes <= near.len);
++                try buffer.downloadAtAsync(near.ptr, 0, buffer.bytes, &queue.stream);
++                try queue.wait();
++                const kept = std.mem.trimEnd(u8, near[0..buffer.bytes], "\x00").len;
++                table[k] = .{ if (backend == .cuda) buffer.handle else 0, buffer.bytes, kept };
++                trial.file(std.fmt.bufPrint(&name, "column{d}", .{k}) catch unreachable, near[0..kept]);
++            }
++            trial.file("columns", std.mem.sliceAsBytes(table[0..queue.buffers.items.len]));
++            trial.file("launches", trial.launches.items);
++        }
++
+         /// Returns once everything queued has run.
+         pub fn wait(queue: *Self) Error!void {
+             if (!on_host) try queue.stream.synchronize();
+@@ -201,6 +236,29 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
+     };
+ }
+ 
++/// A trial's: every launch waited for and written to stderr (`kernels=1` of the driver); the round whose planes are dumped.
++pub const trial = struct {
++    pub var on = false;
++    pub var rounds = false;
++    pub var awake = false;
++    pub var recording = false;
++    pub var stop: f64 = 1e-3;
++    pub var under: f64 = 0;
++    pub var near: f64 = 0;
++    pub var launches: std.ArrayList(u8) = .empty;
++    pub var dump_at: u32 = std.math.maxInt(u32);
++    pub var io: std.Io = undefined;
++    pub fn now() i96 {
++        return std.Io.Timestamp.now(io, .awake).nanoseconds;
++    }
++    pub fn file(name: []const u8, bytes: []const u8) void {
++        var path: [200]u8 = undefined;
++        var out = std.Io.Dir.cwd().createFile(io, std.fmt.bufPrint(&path, "dump/{s}", .{name}) catch unreachable, .{}) catch unreachable;
++        defer out.close(io);
++        out.writeStreamingAll(io, bytes) catch unreachable;
++    }
++};
++
+ // ---- private ----
+ 
+ fn entryTypes(comptime backend: Backend, comptime kernels: []const type) [if (backend == .cpu) 0 else kernels.len]type {
+diff --git a/src/exec/root.zig b/src/exec/root.zig
+index aee4c32d..4ee83c48 100644
+--- a/src/exec/root.zig
++++ b/src/exec/root.zig
+@@ -49,6 +49,7 @@ pub const mapRange = run.mapRange;
+ 
+ pub const Queue = queue.Queue;
+ pub const Room = queue.Room;
++pub const trial = queue.trial;
+ pub const host_room = &queue.host_room;
+ // ---- tests ----
+ 
+diff --git a/src/window/card/kernels.zig b/src/window/card/kernels.zig
+index df60233d..f1cbe8ba 100644
+--- a/src/window/card/kernels.zig
++++ b/src/window/card/kernels.zig
+@@ -174,7 +174,9 @@ pub const Correct = group.Elements("window_correct", Call, group.size, struct {
+         const view = &args.view;
+         const at = Cell.ofStage(args, element) orelse return;
+         const left = view.right[at.into] - productOf(view, view.a, view.guess, at);
+-        directionOf(view, view.z, args.index)[at.into] = @mulAdd(f32, left, view.pivot[at.into], view.guess[at.into]);
++        const z = @mulAdd(f32, left, view.pivot[at.into], view.guess[at.into]);
++        directionOf(view, view.z, args.index)[at.into] = z;
++        group.raise(&view.round[0].reach, @abs(z * view.scale[at.into] / view.pivot[at.into]));
+     }
+ }.body);
+ 
+diff --git a/src/window/card/loop.zig b/src/window/card/loop.zig
+index c3b696a0..ac12795d 100644
+--- a/src/window/card/loop.zig
++++ b/src/window/card/loop.zig
+@@ -49,7 +49,7 @@ pub const Error = exec.Error || Allocator.Error || error{Stopped};
+ pub const Totals = struct { end: clock.State, rounds: u32 = 0, iterations: u32 = 0, moves: u32 = 0 };
+ 
+ /// The residual a solve stops at, as a share of its first (`research/campaign/card/core/inverse.sh`).
+-const stop = 1e-3;
++const stop_unused = 1e-3;
+ /// What making the inverses counts for, in applications: by the held solver's rule (`held/shelf.zig`) they are worn when a
+ /// solve costs more than the mean, their making in it. From 200 to 400 the count is flat (`research/campaign/card/core/README.md`, section 10).
+ const price = 200;
+@@ -69,6 +69,7 @@ pub fn admits(circuit: *const core.circuit.Circuit, structure: *const held.Struc
+ pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, start: []const f64, last: []f64) Error!Totals {
+     assert(lanes >= 1 and lanes <= lanes_max);
+     const site = window.context.site;
++    exec.trial.io = site.io;
+     const making = probe.begin(site.io);
+     var loop: Loop(backend, @TypeOf(window)) = undefined;
+     var arena: std.heap.ArenaAllocator = .init(window.gpa);
+@@ -87,6 +88,11 @@ pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, la
+         try loop.send();
+         const used = try loop.solve();
+         try loop.close(used);
++        if (exec.trial.rounds) {
++            std.debug.print("W {d}", .{loop.totals.rounds});
++            for (loop.round.worst[0..loop.count]) |worst| std.debug.print(" {e:.2}", .{worst});
++            std.debug.print("\n", .{});
++        }
+         loop.solves += 1;
+         loop.spent += used;
+         if (used > window.context.linear.member.held_factor.options.renew and used * loop.solves > loop.spent) loop.renew();
+@@ -227,6 +233,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
+             loop.round.worst = @splat(0);
+             loop.round.bound = @splat(@splat(std.math.inf(f64)));
+             loop.round.limited = @splat(0);
++            loop.round.reach = 0;
+         }
+ 
+         /// The round as the host has it, down; the published points on their way up; every iterate where it stands now.
+@@ -274,13 +281,98 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
+             if (in_use != loop.in_use or round.live != loop.recorded_live) loop.forgetAll();
+             loop.in_use = in_use;
+             loop.recorded_live = round.live;
+-            try loop.queue.replay(&loop.opening, loop, open);
++            if (!exec.trial.awake) return loop.queue.replay(&loop.opening, loop, open);
++            try loop.launch(kernels.Place, groupsOf(view.rows, lanes_max), .{ .view = view.* });
++            try loop.countAwake();
++            try loop.openAfter();
++        }
++
++        /// How many transistors moved, any terminal, by more than each threshold since they were last evaluated under it. A step that
++        /// enters has the linear models of the nearest step before it that was evaluated.
++        fn countAwake(loop: *Self) Error!void {
++            const view = &loop.view;
++            const State = struct {
++                var ready = false;
++                var x: []f64 = undefined;
++                var rows: []u32 = undefined;
++                var known: [thresholds.len][]f32 = undefined;
++                var tally: [thresholds.len]u64 = @splat(0);
++                var all: u64 = 0;
++            };
++            const slots: usize = view.slots;
++            const batch = &loop.made.kinds[0].args;
++            const count: usize = batch.instances;
++            if (!State.ready) {
++                State.ready = true;
++                State.x = try loop.queue.staging(f64, view.rows * slots);
++                State.rows = try loop.queue.staging(u32, 4 * count);
++                try loop.queue.download(u32, State.rows, batch.rows);
++                for (&State.known) |*known| {
++                    known.* = try loop.gpa.alloc(f32, 4 * count * slots);
++                    @memset(known.*, std.math.inf(f32));
++                }
++            }
++            try loop.queue.download(f64, State.x, view.x);
++            try loop.queue.wait();
++            var k = loop.count;
++            while (k > 0) {
++                k -= 1;
++                const step = &loop.steps[k];
++                var j: usize = k + 1;
++                const source = while (j > 0) {
++                    j -= 1;
++                    if (loop.steps[j].iterates > 0) break loop.steps[j].slot;
++                } else loop.past[0].slot;
++                State.all += count;
++                const Counting = struct {
++                    x: []const f64,
++                    rows: []const u32,
++                    known: *[thresholds.len][]f32,
++                    tallies: [64][thresholds.len]u64 = @splat(@splat(0)),
++                    count: usize,
++                    slots: usize,
++                    slot: usize,
++                    source: usize,
++                    parts: usize,
++
++                    fn part(of: *@This(), index: u32, _: u32) void {
++                        for (of.count * index / of.parts..of.count * (index + 1) / of.parts) |i| {
++                            var now: [4]f32 = undefined;
++                            inline for (0..4) |terminal| now[terminal] = @floatCast(of.x[@as(usize, of.rows[terminal * of.count + i]) * of.slots + of.slot]);
++                            inline for (thresholds, 0..) |threshold, which| {
++                                const known = of.known[which];
++                                var far: f32 = 0;
++                                inline for (0..4) |terminal| far = @max(far, @abs(now[terminal] - known[(terminal * of.count + i) * of.slots + of.source]));
++                                const moved = !(far <= threshold);
++                                of.tallies[index][which] += @intFromBool(moved);
++                                inline for (0..4) |terminal| {
++                                    const at = (terminal * of.count + i) * of.slots;
++                                    known[at + of.slot] = if (moved) now[terminal] else known[at + of.source];
++                                }
++                            }
++                        }
++                    }
++                };
++                const parts_of: u32 = 64;
++                var counting: Counting = .{ .x = State.x, .rows = State.rows, .known = &State.known, .count = count, .slots = slots, .slot = step.slot, .source = source, .parts = parts_of };
++                loop.team.run(parts_of, &counting, Counting.part);
++                for (counting.tallies) |tallies| for (&State.tally, tallies) |*sum, tally| {
++                    sum.* += tally;
++                };
++            }
++            if (loop.totals.rounds % 25 == 0 or loop.totals.rounds >= 540) std.debug.print("A {d} {d} {any}\n", .{ loop.totals.rounds, State.all, State.tally });
+         }
++        const thresholds = [_]f32{ 1e-6, 1e-5, 1e-4, 1e-3, 1e-2 };
+ 
+         /// Every iterate placed, its system, and the first direction.
+         fn open(loop: *Self) exec.Error!void {
+             const view = &loop.view;
+             try loop.launch(kernels.Place, groupsOf(view.rows, lanes_max), .{ .view = view.* });
++            try loop.openAfter();
++        }
++
++        fn openAfter(loop: *Self) exec.Error!void {
++            const view = &loop.view;
+             try loop.assemble();
+             try loop.launch(kernels.System, groupsOf(view.unknowns, lanes_max), .{ .view = view.* });
+             try loop.launch(kernels.Dots, parts, .{ .view = view.* });
+@@ -345,7 +437,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
+             var g: [basis_max + 1]f64 = undefined;
+             g[0] = first;
+             var used: u32 = 0;
+-            while (first > 0 and @abs(g[used]) > stop * first and used < basis_max) : (used += 1) {
++            while (first > 0 and (used == 0 or (@abs(g[used]) > exec.trial.stop * first and @abs(g[used]) * loop.round.reach > exec.trial.near)) and used < basis_max) : (used += 1) {
+                 const Applied = struct {
+                     loop: *Self,
+                     j: u32,
+@@ -375,6 +467,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
+                 column[j] = length;
+                 g[j + 1] = -turns[j][1] * g[j];
+                 g[j] *= turns[j][0];
++                if (exec.trial.rounds) std.debug.print("G {d} {d} {e:.3} {e:.3}\n", .{ loop.totals.rounds, j + 1, @abs(g[j + 1]), loop.round.reach });
+             }
+             try loop.record();
+             var j = used;
+@@ -384,6 +477,10 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
+                 g[j] /= h[j][j];
+                 loop.round.solution[j] = g[j];
+             }
++            if (exec.trial.rounds) {
++                std.debug.print("R {d} {d} {d} {d} {e:.3} {e:.3} {e:.3}", .{ loop.totals.rounds, loop.count, loop.in_use, used, first, @abs(g[used]), loop.round.reach });
++                std.debug.print("\n", .{});
++            }
+             probe.end(solving, site.io, site.ledger, site.worker, site.query, .solve, used);
+             return used;
+         }
+@@ -406,6 +503,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
+             try loop.launch(kernels.Dots, parts * (j + 2), .{ .view = view.*, .index = j + 1 });
+             try loop.launch(kernels.Update, groupsOf(view.unknowns * view.lanes, 1), .{ .view = view.*, .index = j + 1 });
+             try loop.queue.download(f64, loop.sums[0 .. parts * (j + 2)], view.sums);
++            try loop.queue.download(f64, @as(*[1]f64, &loop.round.reach), @as([*]const f64, @ptrCast(&view.round[0].reach)));
+         }
+ 
+         /// The iterates after the update of `directions`, and what the host judges them by.
+diff --git a/src/window/card/view.zig b/src/window/card/view.zig
+index a4a86f47..9009caf6 100644
+--- a/src/window/card/view.zig
++++ b/src/window/card/view.zig
+@@ -58,6 +58,8 @@ pub const Round = extern struct {
+     worst: [lanes_max]f64,
+     bound: [2][lanes_max]f64,
+     limited: [lanes_max]u32,
++    /// The farthest a direction of this solve moves an unknown, in Newton's tolerances, for a residual of length one; raised.
++    reach: f64,
+ };
+ 
+ /// Entries `from .. to` of a row of a held product, and the upper half of all their columns; the first piece of a row knows how many it has, the others 0.

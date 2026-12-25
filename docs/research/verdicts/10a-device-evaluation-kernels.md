@@ -338,6 +338,39 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **On a card.** Does not apply.
 - **Evidence.** [DECISIONS VK15](../../DECISIONS.md).
 
+### kernel-old-mos Kernels for MOS1, MOS2 and MOS3: TAKEN
+
+- **What it is.** Eight shapes. The generator took MOS2 and MOS3 as they stand once their charges were kept by the model (M6), and MOS1 but for its limiter, whose threshold is the last solve's; the model limits for it.
+- **Measured.** 0.40 to 0.50 of the time where a card has a dozen transistors or more, 0.62 to 0.86 on small circuits, within 1e-12 of VerA's own from kept state on.
+- **What went wrong on the way.** The first times were better and worthless: the rule that bounds a step counted charge sites, a kernel has other ones, and only the body's charge was tested. Rejected steps fell on every deck, always down; that gave it away. The assertion against it stood in the code, and a released build has none.
+- **Lesson.** A direction is no rounding. Counts that move the same way on every deck have a cause.
+- **Lesson.** Run what a branch brings once in a Debug build, over decks and not only tests.
+- **Open.** Which bound is right for these models, each gate charge (ngspice) or each node's (BSIM4's rule): errors 0.96 of the first's in the mean, on seven decks.
+- **On a card.** The same shapes; not timed.
+- **Evidence.** [DECISIONS VK17](../../DECISIONS.md).
+
+### kernel-soi Kernels for BSIMSOI's dynamically depleted transistor: TAKEN
+
+- **What it is.** Two shapes of `b3soidd`, floating body, an n and a p, each on two cards.
+- **Measured.** `soi_ring`, 1,002 transistors, 0.273 of its time on one core and its operating point 0.317; the same points and errors on eight grids.
+- **What went wrong on the way.** VerA refused it: "its reference terminal is tied to ground". That read like a limit of the generator, and was the model's own form: five charges, each from its node to ground. They sum to zero, so four against the source say the same.
+- **Lesson.** When a generator refuses a model, compare the model's lines with one it takes before asking for a change of the generator.
+- **At vds of 0** model and kernel are both 4.6e-5 off the limit of the capacitances, neither nearer: the formulas lose the digits.
+- **On a card.** The same shapes; not timed.
+- **Evidence.** [DECISIONS VK18](../../DECISIONS.md).
+
+### kernel-many-cards One vector over transistors of several cards: DISCARDED
+
+- **What it is.** A batch is one card, and with the old levels every width and length is one. A kernel reads its card from a table; with the table by lane, transistors of one shape and different sizes share a vector.
+- **Why.** `ab_integ`: 31 transistors, 19 cards, 232 ns each; `nand`, 25 on fewer, 124. Small analogue circuits all look like the first.
+- **Counted** over 140 circuits of the coverage table (vectors of four, 25 December 2026): empty lanes 2% in the median circuit, a third and more in 36. BSIM4 11 of 81, bipolar 7 of 14, old MOS and JFET 13 of 35. It is the small circuit's loss, and that of `jge` (49%), `rich3` (47%), `arom` (43%), `ab_integ` and `ab_opamp` (59%); `add32`, `sram`, `sqrt` and `mux8` have 0 to 13%. If a vector took every size of a model, 2% would stay empty in the median of the old levels.
+- **Price.** At best 0.40 of the time on `ab_integ` for today's 0.69 (estimated).
+- **What it takes.** Batches of a shape instead of a card in the library's call, or one run over many batches with gathered tables. `r5-eval-K2` measured the second on BSIM4 as free.
+- **Measured** (25 December 2026, `lead-mixed`): the last transistors of each card joined with the next card's of the same kernel, one table a lane made for each vector. `jge`, 128 cards and vectors 51% full: the same bits, 1.000 of the time.
+- **Why it is closed.** The table by lane, made anew for each vector, eats what the fuller vector saves. `r5-eval-K2`'s free table was one that stood.
+- **What would reopen it.** Tables kept by lane between iterations, or cards that differ in few entries.
+- **On a card.** A launch a card is dear; one over many cards would help there first.
+
 ### replay-inner Replay for a transistor with a drain and a source node inside: TAKEN
 
 - **What it is.** Replay (`ce-budget`) keeps a transistor's last linear model over three directions, drain, gate and bulk against the source. A card with `rdsmod=1` has five.

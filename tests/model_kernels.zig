@@ -116,11 +116,9 @@ fn expectModel(gpa: std.mem.Allocator, kind: device.Kind, card: []const f64, ele
     const n: usize = record.unknown_count;
     var in: Columns = try .init(gpa, n + record.field_count + record.state_count);
     defer in.deinit(gpa);
-    points(record, &in, random, 1.2);
+    const span: f64 = if (record.state_count > 0) 5 else 1.2;
+    points(record, &in, random, span);
     for (in.values[n + 1 ..]) |*column| @memset(column, 0);
-    var out: Columns = try .init(gpa, record.linearize_count);
-    defer out.deinit(gpa);
-    out.run(device.entriesOf(kind).linearize, card, &in, 8, 0, elements);
 
     var roots: [64]u8 = undefined;
     const merges = device.mergesOf(model, card, roots[0..whole.unknown_count]);
@@ -140,6 +138,24 @@ fn expectModel(gpa: std.mem.Allocator, kind: device.Kind, card: []const f64, ele
     for (in_whole.values, 0..) |*column, index| {
         if (index < whole.unknown_count and place[index] == abi.no_row) @memset(column, 0) else if (index < whole.unknown_count) column.* = in.values[place[index]] else @memset(column, if (index == whole.unknown_count) 2 else 0);
     }
+    if (record.state_count > 0) {
+        // Each side keeps what its own first point leaves, and is asked at a second.
+        var kept: Columns = try .init(gpa, record.state_count);
+        defer kept.deinit(gpa);
+        kept.run(device.entriesOf(kind).accept, card, &in, 8, 0, elements);
+        var kept_whole: Columns = try .init(gpa, whole.state_count);
+        defer kept_whole.deinit(gpa);
+        kept_whole.run(device.entriesOf(model).accept, card, &in_whole, 1, 0, elements);
+        points(record, &in, random, span);
+        for (in.values[n + 1 ..], kept.values) |*into, column| into.* = column;
+        for (in_whole.values[0..whole.unknown_count], place[0..whole.unknown_count]) |*into, unknown| {
+            if (unknown != abi.no_row) into.* = in.values[unknown];
+        }
+        for (in_whole.values[whole.unknown_count + 1 ..], kept_whole.values) |*into, column| into.* = column;
+    }
+    var out: Columns = try .init(gpa, record.linearize_count);
+    defer out.deinit(gpa);
+    out.run(device.entriesOf(kind).linearize, card, &in, 8, 0, elements);
     var out_whole: Columns = try .init(gpa, whole.linearize_count);
     defer out_whole.deinit(gpa);
     out_whole.run(device.entriesOf(model).linearize, card, &in_whole, 1, 0, elements);
@@ -242,8 +258,10 @@ test "every kernel agrees with VerA's evaluation of the same card, sums over mer
     // capacitances within 1e-6 on +-1.2 V, with a floor of 1e-18 A, 1e-26 C,
     // 1e-15 S and 1e-26 F under them: near `vds = 0` a conductance is a
     // difference of rounding errors in both codes (r5 check, section 6).
+    // A model with a state is asked at a second point, within 5 V, from what each side kept at a first.
     // PSP103's conductances take 1e-6: VerA itself is 2e-8 off there
-    // against 60 digits (r5 evaluation, section 1).
+    // against 60 digits (r5 evaluation, section 1). A kernel with a memory (the old MOS levels'
+    // Meyer charges) first accepts other points, as its model does, and each goes on from its own.
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0xe9a1);
     var buffer: [64]device.Kind = undefined;
@@ -290,6 +308,59 @@ test "BSIM-CMG's kernels agree with VerA's evaluation of 200 random cards of eac
             errdefer std.debug.print("card {d}\n", .{tried});
             try expectModel(gpa, kind, card, 32, random);
         }
+    }
+}
+
+test "a kernel limits a point where its model does" {
+    // Oracle: the model's own `limit` on the same points, whose merged unknowns stand together and of which it
+    // moves one: a transistor's node behind the drain, not the drain. Within 1e-12 of 10 V.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x11417);
+    var buffer: [64]device.Kind = undefined;
+    for (kernels(&buffer)) |kind| {
+        const model = device.modelOfKernel(kind);
+        const record = device.layoutOf(kind);
+        const whole = device.layoutOf(model);
+        if (!record.limits) continue;
+        const card = try device.example(gpa, kind);
+        defer gpa.free(card);
+        const n: usize = record.unknown_count;
+        const m: usize = whole.unknown_count;
+        var roots: [64]u8 = undefined;
+        const merges = device.mergesOf(model, card, roots[0..m]).roots;
+        var in: Columns = try .init(gpa, 2 * n + record.field_count);
+        defer in.deinit(gpa);
+        for (in.values) |*column| for (column) |*value| {
+            value.* = 10 * (2 * prng.random().float(f64) - 1);
+        };
+        var in_whole: Columns = try .init(gpa, 2 * m + whole.field_count + whole.state_count);
+        defer in_whole.deinit(gpa);
+        for (in_whole.values) |*column| @memset(column, 1);
+        // The kernel's unknowns are the model's own roots, in order.
+        var place: [64]u8 = undefined;
+        var next: u8 = 0;
+        for (merges, 0..) |root, unknown| {
+            place[unknown] = if (root == unknown) next else place[root];
+            next += @intFromBool(root == unknown);
+        }
+        for (0..m) |unknown| {
+            in_whole.values[unknown] = in.values[place[unknown]];
+            in_whole.values[m + unknown] = in.values[n + place[unknown]];
+        }
+        var out: Columns = try .init(gpa, n);
+        defer out.deinit(gpa);
+        out.run(device.entriesOf(kind).limit, card, &in, 4, 0, count);
+        var out_whole: Columns = try .init(gpa, m);
+        defer out_whole.deinit(gpa);
+        out_whole.run(device.entriesOf(model).limit, card, &in_whole, 1, 0, count);
+        for (0..count) |element| for (0..n) |unknown| {
+            var want = in.values[unknown][element];
+            for (0..m) |member| {
+                if (place[member] == unknown and out_whole.values[member][element] != in_whole.values[member][element]) want = out_whole.values[member][element];
+            }
+            errdefer std.debug.print("{t}, unknown {d}, element {d}\n", .{ kind, unknown, element });
+            try testing.expectApproxEqAbs(want, out.values[unknown][element], 1e-11);
+        };
     }
 }
 
@@ -373,6 +444,30 @@ test "a card is evaluated by the first kernel whose shape it has, else by its mo
         var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 1, .batches = 2 });
         defer builder.deinit();
         try testing.expectEqual(kind, (try device.productionCard(&builder, .psp103, card, 1)).kind);
+    }
+}
+
+test "a build with the diode, the bipolar, an old level or BSIMSOI has its shapes, and each serves its own card" {
+    // Oracle: this list, which a shape leaves only by being taken out here (docs/OPTIMIZATIONS.md): without one every answer stays right
+    // and the runs of its decks take up to four times as long.
+    const gpa = testing.allocator;
+    inline for ([_]struct { []const u8, []const []const u8 }{
+        .{ "diode", &.{ "diode_plain", "diode_stored", "diode_bare", "diode_zener", "diode_power" } },
+        .{ "mos1", &.{ "mos1_oxide" } },
+        .{ "mos2", &.{ "mos2_ends", "mos2_sharp", "mos2_square", "mos2_series" } },
+        .{ "mos3", &.{ "mos3_ends", "mos3_bare", "mos3_plain" } },
+        .{ "b3soidd", &.{ "b3soidd_n", "b3soidd_p" } },
+        .{ "gummel_poon", &.{ "gummel_poon_npn_plain", "gummel_poon_npn", "gummel_poon_npn_graded", "gummel_poon_pnp_graded", "gummel_poon_npn_flat", "gummel_poon_npn_base", "gummel_poon_npn_bare", "gummel_poon_pnp_bare" } },
+    }) |model| {
+        if (@hasField(device.Kind, model[0])) inline for (model[1]) |shape| {
+            errdefer std.debug.print("{s}\n", .{shape});
+            const kind = std.meta.stringToEnum(device.Kind, shape) orelse return error.ShapeIsGone;
+            const card = try device.example(gpa, kind);
+            defer gpa.free(card);
+            var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 1, .batches = 1 });
+            defer builder.deinit();
+            try testing.expectEqual(kind, (try device.productionCard(&builder, @field(device.Kind, model[0]), card, 1)).kind);
+        };
     }
 }
 
@@ -520,7 +615,7 @@ test "a MOS transistor has a gate, a bipolar and a diode have none, kernel or no
         };
         defer circuit.deinit();
         const name = std.mem.span(device.layoutOf(kind).name);
-        const steered = for ([_][]const u8{ "bsim4va", "psp103", "bsimcmg" }) |mos| {
+        const steered = for ([_][]const u8{ "bsim4va", "psp103", "bsimcmg", "mos1", "mos2", "mos3", "b3soidd" }) |mos| {
             if (std.mem.startsWith(u8, name, mos)) break true;
         } else false;
         errdefer std.debug.print("{t}\n", .{kind});
