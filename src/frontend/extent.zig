@@ -101,6 +101,11 @@ pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const 
         inner += 1;
         extent.bytes += files.wordAt(place).len + 1;
     };
+    // Behind the wire of a coupled coil one, and one whose volts are its current.
+    if (variant.coupled.count > 0) for (variant.coupled.ranks, template.of('l').place) |rank, place| if (rank != outlines.none) {
+        inner += 2;
+        extent.bytes += 2 * files.wordAt(place).len + 3;
+    };
     // And one between a port's source and its impedance.
     for (variant.sources, template.of('v').place) |source, place| if (source.port != 0) {
         inner += 1;
