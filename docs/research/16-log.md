@@ -72,7 +72,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 |---|---|---|
 | in: S-, Y- and Z-parameters, `.sp`, one small-signal run a port | 24 of the corpus' 28 decks with ports; a stage of SkyWater's transistor as ngspice 47 within 6.1e-8 up to 10 GHz | NL17 |
 | in: the spectrum of a transient, `.four` and `.fft` | 19 of 23 decks; a clipped sine's ten harmonics are ngspice 47's in every digit it prints | NL18 |
-| in: the periodic steady state and what rests on it, `.pss`, `.hb`, `.pac`, `.hbac`, `.pnoise`, `.hbnoise`, and `.trannoise` | 32 more decks right, 597; sidebands within 1.3e-7 of a tone put in by hand | NL20 |
+| in: the periodic steady state and what rests on it, `.pss`, `.hb`, `.pac`, `.hbac`, `.pnoise`, `.hbnoise`, and `.trannoise` | 47 more decks right, 631 in all; sidebands within 1.3e-7 of a tone put in by hand | NL20 |
 | in: an oscillator started from a transient of forty guessed periods | a ring of five of SkyWater's inverters from a fifth to five times its frequency, within 7.9e-7 of its period; the corpus' four by `.hb` within 1.3e-6 and by `.pss` within 5.5e-5 and 2.6e-4 of their oracles, and as near ngspice 47's transients of twenty periods | NL20 |
 | out: a period solved with twice the harmonics asked and no floor | a rectifier asked for four: its first harmonic 6% off; 32 at least instead | NL20 |
 | out: the core's own `sp` for them | two ports of one impedance, `S` by way of `Y`; one factor for all ports is what it has over a run a port, not timed | NL17 |
