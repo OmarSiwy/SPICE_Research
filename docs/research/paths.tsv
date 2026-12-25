@@ -536,7 +536,7 @@ core-finfet	built, with kernels for ASAP7's cards	open: the kernels are generic 
 core-zero-branches	built	open: the same pattern, smaller; no card path takes these models
 line-k	applies: constant partials, stamped once a step size; a group of coils leaves the held matrix by a small dense inverse	applies: the same table; a package's dense group is work a card does well
 line-t	applies: a load a line and step; the circuit parts at its lines, so the pieces can be solved apart	applies: the past is a ring a line, read by index; the pieces are blocks
-line-o	applies: some tens of products a line and step, in lanes	applies from some hundreds of lines on (es-ltra)
+line-o	applies: as parts a hundred thousand instructions a line and point (counted), as terms outside the matrix some hundreds (by estimate)	applies from some hundreds of lines on (es-ltra)
 lin-paired-sources	built: in every exact factor's pivot sequence	applies: the plan is the host's, and the card's tiles take its order
 lin-sources-out-of-transistors	no: pairing gives as much and more	no: the same
 lin-order-once	built: one order where one factor is made	applies: the order is the host's there too
