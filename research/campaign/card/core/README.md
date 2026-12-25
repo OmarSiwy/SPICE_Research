@@ -435,7 +435,7 @@ A start from the matrix itself is 0.34 off and takes ten sweeps to 6e-3.
 
 ## 11. The H100 on the large layout: why 11.4 s, and what comes next
 
-The run and its line: `paid/README.md`. The card's part of `layout_rw` was priced at 4.6 to 9.5 s and took 11.43. Every kernel was timed for it on the RTX 3070, each launch waited for (25 December, by a trial build on `main` 8b200776; 525 rounds, 5,505 applications, 70,076 launches, 6,558 waits).
+The run and its line: `paid/README.md`. The card's part of `layout_rw` was priced at 4.6 to 9.5 s and took 11.43. Every kernel was timed for it on the RTX 3070, each launch waited for (25 December, by a trial build on `main` 8b200776, branch `card-kernel-timers`; 525 rounds, 5,505 applications, 70,076 launches, 6,558 waits).
 
 **None of the three suspects.** Launches at 1.2 us and waits at 6.9 (this card's first runs) are 0.13 s. All that the kernels read and write, counted, is some 5.7 TB: 1.7 s of an H100's 3.35 TB/s. The transistors take 1.1 s, at 1.10 ns each by the first run's widths of 6 and 16.
 

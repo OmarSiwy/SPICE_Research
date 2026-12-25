@@ -14,7 +14,7 @@
 | - the card | 4.6 to 9.5 | **11.43: missed.** The price of work was wrong (`../README.md`, section 11) |
 | - 14 inverses on the host | 10.2 to 25.4 | **7.64: missed.** 0.55 s each where the desk takes 0.60 |
 | - the host's rest | 2.3 to 5.9 | 1.92: missed too |
-| In all, `layout_100k` | 7.5 to 19 | 7.06; without the probe 7.00 and 6.71 |
+| In all, `layout_100k` | 7.5 to 19 | 7.06, just under: missed; without the probe 7.00 and 6.71 |
 | The first run's four circuits, over that run | none | 1.02, 1.00, 1.08, 0.84 |
 
 54% of the long run is the card and 36% the inverses, not a quarter and three quarters: the two misses went opposite ways and the sum came out right.
