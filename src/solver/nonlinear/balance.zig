@@ -21,6 +21,7 @@
 //! Contents:
 //! - `pub const Missing = struct`: a row that does not balance.
 //! - `pub fn roomOf(context: anytype) usize`: the scratch `missing` works in.
+//! - `pub fn holds(context: anytype, point: anytype, lane: usize) bool`
 //! - `pub fn missing(room: []f64, context: anytype, point: anytype, lane: usize) ?Missing`
 //! - `pub fn refuse(room: []f64, context: anytype, point: anytype, state: *newton.State, step: []const f64, lane: usize) void`
 
@@ -40,6 +41,23 @@ pub fn roomOf(context: anytype) usize {
     var instances: usize = 0;
     for (context.layout.offsets) |of| instances += of.instance_count;
     return 3 * @as(usize, context.system.unknown_count) + instances;
+}
+
+/// Whether `missing` finds nothing for certain, by the residual and the devices' currents alone: what else meets in a
+/// row only adds to what it may miss. False says nothing. A NaN is in the residual too, and is not within it.
+pub fn holds(context: anytype, point: anytype, lane: usize) bool {
+    if (context.layout.closed) return false;
+    const system = context.system;
+    const currents = system.currents.iteration;
+    // A thousandth under the limit of `worstRow`, which divides where this multiplies.
+    const worst = 0.999 / @sqrt(context.accuracy.reltol);
+    return for (0..system.unknown_count) |row| {
+        const residual = @abs(point.residual[laneIndex(row, lane, point.lanes)]);
+        var within: f64 = if (system.voltage[row]) context.accuracy.abstol else context.accuracy.vntol;
+        if (residual <= worst * within) continue;
+        for (currents.terms[currents.segment_starts[row]..currents.segment_starts[row + 1]]) |term| within += context.accuracy.reltol * @abs(point.cells[laneIndex(term.cell, lane, point.lanes)]);
+        if (!(residual <= worst * within)) break false;
+    } else true;
 }
 
 /// The row of `lane` that misses the most of its tolerance, with what it
