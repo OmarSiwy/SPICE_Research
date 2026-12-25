@@ -527,10 +527,10 @@ test "two equal floating-body transistors draw one current, and the reader says 
     defer arena.deinit();
     var notes: frontend.Notes = .init(testing.allocator);
     defer notes.deinit();
-    const answer = (try answerWith(arena.allocator(), &notes, deck)).results[0];
+    const drawn = (try answerWith(arena.allocator(), &notes, deck)).results[0];
     try testing.expectEqual(1, notes.rows.items.len);
     try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "floating body") != null);
-    try testing.expectEqual(try last(answer, "i(v1)"), try last(answer, "i(v2)"));
+    try testing.expectEqual(try last(drawn, "i(v1)"), try last(drawn, "i(v2)"));
 }
 
 test "a transistor's dtemp warms it, and the reader says once that ngspice leaves a BSIM4 cold" {

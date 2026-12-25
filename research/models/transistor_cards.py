@@ -241,16 +241,21 @@ def written(path):
 
 def moved(dice, of, base):
     """The values of a card of a file, a third of them moved, with a few of the table's beside; and the sizes it holds for."""
-    fixed = {"level", "version", "type", "tref", "lmin", "lmax", "wmin", "wmax", *of.names}
-    model = {name: value for name, value in base.items() if name not in fixed}
+    fixed = {"level", "version", "type", "tref", "lmin", "lmax", "wmin", "wmax", *of.names, *"lint wint ll lw lwl wl ww wwl lln lwn wln wwn xl xw binunit".split()}  # the size its bins are of
+    model = {name: value for name, value in base.items() if name not in of.names}
     for name, draw in of.card.items():
         if hasattr(draw, "seldom"):
-            continue  # a kit's length and width versions all but cancel
+            continue  # a kit's length and width versions move with their parameter
+        if name in fixed:
+            continue
         if name in model:
             if isinstance(of.card[name](random.Random(0)), int):
                 model[name] = draw(dice) if dice.random() < 0.1 else model[name]
             elif dice.random() < 1 / 3:
-                model[name] *= dice.uniform(0.7, 1.3)
+                factor = dice.uniform(0.7, 1.3)
+                for one_of in (name, *(kind + name for kind in "lwp")):  # they all but cancel at some sizes: what acts is moved, not its first part
+                    if one_of in model:
+                        model[one_of] *= factor
         elif dice.random() < 0.03:
             model[name] = draw(dice)
     return model, {side: (base[side + "min"], base[side + "max"]) for side in "lw" if base.get(side + "min") and base.get(side + "max")}
@@ -282,7 +287,7 @@ def card(kind, seed, number, always, never, given=(), started=None):
     if {"ad", "as", "pd", "ps"} <= set(of.element) and dice.random() < 0.2:  # a junction at one end alone, as where two transistors share one
         bare, whole = dice.choice(("sd", "ds"))
         element |= {"a" + bare: 0, "p" + bare: 0, "a" + whole: of.element["a" + whole](dice), "p" + whole: of.element["p" + whole](dice)}
-    if "binned" in never:
+    if "binned" in never and not bases:  # a kit's are what makes it its card
         never = {*never, *(name for name, draw in of.card.items() if hasattr(draw, "seldom"))}
     if kind == "vbic13_4t" and model.get("avc1"):
         model.setdefault("avc2", 18)  # without it the avalanche multiplies by more than two from a volt on
@@ -443,9 +448,10 @@ def smallest(programs, kind, whole, always, start):
     """The card without all that it stays off without, those of `always` aside; what `start` has goes back to its value there."""
     channel, model, element = whole
     fixed = MODELS[kind].names
-    every = [(where, name) for where, values in (("card", model), ("element", element)) for name in values if name not in fixed and (where == "element" or start.get(name) != values[name])]
+    along = lambda name: start and name in start and name[0] in "lwp" and name[1:] in start  # goes where its parameter goes
+    every = [(where, name) for where, values in (("card", model), ("element", element)) for name in values if name not in fixed and (where == "element" or start.get(name) != values[name] and not along(name))]
     kept, left = [pair for pair in every if pair[1] in always], [pair for pair in every if pair[1] not in always]
-    of = lambda names: (channel, fixed | start | {name: value for name, value in model.items() if ("card", name) in names}, {name: value for name, value in element.items() if ("element", name) in names})
+    of = lambda names: (channel, fixed | start | {name: value for name, value in model.items() if ("card", name[1:] if along(name) else name) in names}, {name: value for name, value in element.items() if ("element", name) in names})
     size = max(1, len(left) // 2)
     while True:
         at = 0
@@ -493,7 +499,7 @@ def main():
             struck = list(crew.map(lambda row: (smallest(programs, kind, cards[row[0]], lists.get("always", ()), started.get(row[0], {})), started.get(row[0], {})), off[:int(lists["smallest"][0])]))
         sets = defaultdict(list)
         for row, ((channel, model, element), start) in zip(off, struck):
-            model = {name: value for name, value in model.items() if start.get(name) != value}
+            model = {name: value for name, value in model.items() if start.get(name) != value and not (name in start and name[0] in "lwp" and name[1:] in start)}
             sets[" ".join([*sorted(set(model) - set(MODELS[kind].names)), *(name + "=" for name in sorted(element))]) + (f" ({CORNERS[row[0]]})" if CORNERS[row[0]] else "")].append((row[0], channel, model, element))
         for names, found in sorted(sets.items(), key=lambda pair: -len(pair[1])):
             number, channel, model, element = found[0]

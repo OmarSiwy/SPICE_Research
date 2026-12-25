@@ -255,7 +255,7 @@ Reading the C beside the file finds what one looks for; random cards find the re
    both directions and the bulk a little forward, at rest and at 1 MHz.
 4. **`smallest=<n>`** strikes each wrong card down to what it is wrong by, and counts the cards that end alike. It took minutes from "207 of
    400 bipolars off" to "`area` alone". Take a cause out with `without=`, or mend it, and run again: the next one was hidden behind it.
-5. **`from=<file>`** starts from a kit's own cards and moves a third of their values. A free draw seldom gives together what every kit card gives:
+5. **`from=<file>`** starts from a kit's own cards and moves a third of their values, each with its length and width versions: a kit's all but cancel, and a base moved alone is another transistor. A free draw seldom gives together what every kit card gives:
    BSIM4's ionised current left the wrong end in reverse on nearly every card of two kits, and showed on 2 of 1,908 free ones.
 6. **Before you call it a fault**, take the card's series resistances out, and solve the one device alone, tighter. ngspice stops short on its own
    tolerance where hundreds of devices stand in one deck; at 1 MHz it uses partials of its own, which a series resistance mixes into the rest.
