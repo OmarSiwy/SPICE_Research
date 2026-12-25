@@ -23,9 +23,11 @@
 //!
 //! Contents:
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
-//! - `pub const Nodeset = struct`: a node the first solve holds near a value.
+//! - `pub const Nodeset = struct`: a node the first solve holds near a value, or the whole of it.
 //! - `pub const Field = struct`: one instance field of the circuit at a value of its own.
 //! - `pub const Point = struct`: one operating point.
+//! - `pub const Anchor = struct`: a node on a conductance to a voltage through every rung.
+//!     - `pub fn isHeld(anchor: Anchor) bool`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub const Initialiser = enum`: where Newton starts.
 //! - `pub const Estimator = enum`: one factor per lane, or B4's shared nominal factor.
@@ -97,6 +99,23 @@ pub const Point = struct {
     field: ?Field = null,
     /// The nodes this point's first solve holds; the caller owns them for the run.
     nodesets: []const Nodeset = &.{},
+    /// The nodes it holds to its end, on every rung: what a transient that starts here lets go of (ngspice's `.ic`, DECISIONS
+    /// C16). None is a node that a source or a coil holds (`homotopy.canHold`); the caller owns them for the run.
+    held: []const Nodeset = &.{},
+};
+
+/// A node on a conductance to a voltage through every rung of `lane`: one
+/// that its point holds, or in a climb of C14 one without a DC path.
+pub const Anchor = struct {
+    node: core.UnknownId,
+    lane: u32 = 0,
+    volts: f64 = 0,
+    siemens: f64 = 1,
+
+    /// Whether its point holds it, so that its currents need not balance.
+    pub fn isHeld(anchor: Anchor) bool {
+        return anchor.siemens == homotopy.hold_siemens;
+    }
 };
 
 /// Where an operating point's Newton starts: from zero with the ladder
@@ -184,8 +203,8 @@ pub fn Batch(comptime T: type) type {
         census: Census = .{},
         /// Per lane, whether its point sets an instance field.
         own_fields: []bool,
-        /// Nodes without a DC path, each on 1 S to ground while the rest climbs (DECISIONS C14); borrowed.
-        anchors: []const core.UnknownId = &.{},
+        /// The nodes held through the whole climb.
+        anchors: std.ArrayList(Anchor) = .empty,
         /// Lanes that left B4's shared factor, when the context names it.
         left_shared: u32 = 0,
 
@@ -242,6 +261,7 @@ pub fn Batch(comptime T: type) type {
 
         /// Frees every plane with the `gpa` they were allocated from.
         pub fn deinit(batch: *Self, gpa: Allocator) void {
+            batch.anchors.deinit(gpa);
             batch.holds.deinit(gpa);
             batch.targets.deinit(gpa);
             batch.ladder.deinit(gpa);
@@ -272,6 +292,7 @@ pub fn Batch(comptime T: type) type {
             const holds: homotopy.Holds = try .init(gpa, nodesets);
             batch.holds.deinit(gpa);
             batch.holds = holds;
+            batch.anchors.clearRetainingCapacity();
             const sources = context.circuit.voltage_sources.volts;
             const pattern = context.system.conductance.pattern;
             @memset(batch.x, 0);
@@ -298,6 +319,7 @@ pub fn Batch(comptime T: type) type {
                     batch.holds.append(unknown, entry, @intCast(lane), nodeset.volts);
                 }
                 if (batch.holds.len > held) batch.ladder.hold(lane);
+                for (row.held) |hold| try batch.anchors.append(gpa, .{ .node = Circuit.unknownOf(hold.node), .lane = @intCast(lane), .volts = hold.volts, .siemens = homotopy.hold_siemens });
             }
             assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
         }
@@ -327,10 +349,11 @@ pub fn Batch(comptime T: type) type {
             // A rung scales the sources after the assembly, so any of them may move.
             batch.planes.form = if (context.system.reduced == null) .whole else if (batch.ladder.loading()) .reduced_with_columns else .reduced;
             T.assemble(context.system, batch.stage, &batch.planes, unknowns, context.pool, context.width, site);
-            for (batch.anchors) |node| if (homotopy.diagonalSlot(context.system.conductance.pattern, node.index())) |slot| {
+            for (batch.anchors.items) |anchor| if (homotopy.diagonalSlot(context.system.conductance.pattern, anchor.node.index())) |slot| {
                 const entry = if (context.linear.split) |split| split.entry_of[slot] else slot;
-                for (batch.planes.jacobian[entry * lanes ..][0..lanes]) |*value| value.* += 1;
-                for (batch.planes.residual[node.index() * lanes ..][0..lanes], unknowns[node.index() * lanes ..][0..lanes]) |*residual, volts| residual.* += volts;
+                const row = laneIndex(anchor.node.index(), anchor.lane, lanes);
+                batch.planes.jacobian[laneIndex(entry, anchor.lane, lanes)] += anchor.siemens;
+                batch.planes.residual[row] += anchor.siemens * (unknowns[row] - batch.ladder.scale[anchor.lane] * anchor.volts);
             };
             if (batch.ladder.loading()) {
                 const loaded = probe.begin(site.io);
@@ -367,7 +390,7 @@ pub fn Batch(comptime T: type) type {
         /// factor chooses its pivots afresh, and P4's tables. Errors:
         /// `OutOfMemory`, after which the batch is not to be iterated.
         pub fn solve(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
-            if (context.estimator == .multilevel and batch.lane_count > 1 and batch.holds.len == 0) {
+            if (context.estimator == .multilevel and batch.lane_count > 1 and batch.holds.len + batch.anchors.items.len == 0) {
                 batch.left_shared = try batch.solveOnNominal(gpa, context);
             } else if (context.initialiser == .wave_order) {
                 try batch.startWaves(gpa, context);
@@ -537,7 +560,7 @@ pub fn Batch(comptime T: type) type {
         fn missing(batch: *const Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!?solver.nonlinear.balance.Missing {
             const room = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(context));
             defer gpa.free(room);
-            return solver.nonlinear.balance.missing(room, context, .{ .lanes = batch.lane_count, .x = batch.x, .planes = &batch.planes, .cells = batch.stage.padded(), .residual = batch.planes.residual }, lane);
+            return solver.nonlinear.balance.missing(room, context, .{ .lanes = batch.lane_count, .x = batch.x, .planes = &batch.planes, .cells = batch.stage.padded(), .residual = batch.planes.residual, .anchors = batch.anchors.items }, lane);
         }
 
         /// An operating point is published after Newton's last step.

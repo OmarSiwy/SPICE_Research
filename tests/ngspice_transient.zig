@@ -79,6 +79,8 @@ const Deck = struct {
     default_iterations: u32,
     /// Every unknown at t = 0, of a run that solves no operating point.
     given: ?[]const f64 = null,
+    /// The nodes the operating point it starts from holds, and at how many volts.
+    held: []const struct { []const u8, f64 } = &.{},
     updated: ?Updated = null,
 };
 
@@ -90,6 +92,8 @@ const Fixture = struct {
     cap: f64,
     rc_pulse: Deck,
     rc_given: Deck,
+    rc_held: Deck,
+    sky130_cells: Deck,
     rectifier: Deck,
     inverter_chain: Deck,
     bsim4_chain: Deck,
@@ -122,10 +126,17 @@ pub fn invertersOnPoints(gpa: Allocator) anyerror!void {
 fn runDeck(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const Circuit, deck: Deck, step_max: f64, published: Published) !Ran {
     var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), 2);
     defer ledger.deinit(gpa);
+    const held = try arena.alloc(@import("operating_point").Nodeset, deck.held.len);
+    for (held, deck.held) |*hold, asked| {
+        const node = for (0..circuit.nodeCount()) |index| {
+            if (std.mem.eql(u8, circuit.nodeName(.from(index)), asked[0][2 .. asked[0].len - 1])) break index;
+        } else unreachable;
+        hold.* = .{ .node = .from(node), .volts = asked[1] };
+    }
     const report = try run.run(gpa, arena, testing.io, pool, &ledger, .{
         .circuit = circuit,
         .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
-        .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = deck.end, .print_step = deck.print_step, .step_max = step_max, .published = published, .start = if (deck.given) |values| .{ .initial = values } else .{ .operating_point = 0 } }} },
+        .parameters = .{ .op = &.{.{ .held = held }}, .tran = &.{.{ .end = deck.end, .print_step = deck.print_step, .step_max = step_max, .published = published, .start = if (deck.given) |values| .{ .initial = values } else .{ .operating_point = 0 } }} },
         .machine = &machine,
     });
     try testing.expectEqual(sched.Status.complete, report.statuses[0]);
@@ -333,6 +344,44 @@ test "an RC from given values: capped and at the default control, ngspice's poin
     var circuit = try rcPulse(gpa);
     defer circuit.deinit();
     try checkDeck(gpa, &circuit, fixture.rc_given, &.{"v(out)"}, .same);
+}
+
+test "an RC let go from 1 V: ngspice's points and values" {
+    // Oracle: ngspice 47 on the same deck with `.ic` and no `uic`: 1e10 S hold the output while the operating
+    // point is solved (`cktload.c`), and nothing does from the first step on.
+    const gpa = testing.allocator;
+    var circuit = try rcPulse(gpa);
+    defer circuit.deinit();
+    try checkDeck(gpa, &circuit, fixture.rc_held, &.{"v(out)"}, .same);
+}
+
+test "two memory cells of SkyWater's transistors as drawn, let go from either side of their balance, fall as ngspice's do" {
+    // Oracle: ngspice 47's own C BSIM4 on the same deck with `.ic` and no `uic`.
+    const gpa = testing.allocator;
+    var circuit = try sky130.cells(gpa, 2);
+    defer circuit.deinit();
+    try checkDeck(gpa, &circuit, fixture.sky130_cells, &.{ "v(q0)", "v(b0)", "v(q1)", "v(b1)" }, .same);
+}
+
+test "a node that a source holds is not held again, and the run says so" {
+    // Oracle: ngspice 47 takes it and the source carries 1e10 S times the difference: 5e9 A for half a volt.
+    const gpa = testing.allocator;
+    var circuit = try rcPulse(gpa);
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var ledger: probe.Ledger = try .init(gpa, 1, 2);
+    defer ledger.deinit(gpa);
+    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+        .circuit = &circuit,
+        .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }},
+        .parameters = .{ .op = &.{.{ .held = &.{.{ .node = .from(0), .volts = 0.5 }} }} },
+        .machine = &machine,
+    });
+    try testing.expectEqual(sched.Status.failed, report.statuses[0]);
+    try testing.expectEqual(core.UnknownId.from(0), report.refusals[0].?.held);
 }
 
 test "a rectifier with EM1: capped and at the default control, ngspice's points and values within the fixture's tolerances" {
