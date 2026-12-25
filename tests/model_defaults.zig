@@ -123,7 +123,7 @@ fn check(gpa: Allocator, card: Card, kind: device.Kind, by_kernel: bool) !u32 {
     var circuit = try build(gpa, card, kind, by_kernel);
     defer circuit.deinit();
     // The two shapes SkyWater's logic takes, bare and drawn, have a kernel.
-    if (by_kernel and std.mem.startsWith(u8, card.name, "sky130_reversed")) try testing.expect(device.kindOf(circuit.batches[0]) != kind);
+    if (by_kernel and std.mem.startsWith(u8, card.name, "sky130_reversed") and device.kindOf(circuit.batches[0]) == kind) return error.NoKernelTakesIt;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
     var ledger: probe.Ledger = try .init(gpa, 1, 3);

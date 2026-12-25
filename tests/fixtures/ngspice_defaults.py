@@ -88,14 +88,14 @@ CARDS = {
     "bsim4_mobility_6": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=6", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_sizeless": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2", "", MOS, ""),
     "bsim4_gate": ("bsim4va", "m", ("nmos", "pmos"), "rgatemod=2 rshg=5", "w=1e-6 l=1e-7", SHORT, ""),
-    # Two kits' own, driven backwards as a pass gate is: no bench of their makers has the drain under the source.
-    "sky130_reversed": ("bsim4va", "m", ("nmos", "pmos"), "sky130_01v8_tt.sp", "w=1e-6 l=1.5e-7 nrd=0 nrs=0", reversed_at(1.8), ""),
-    "sky130_reversed_drawn": ("bsim4va", "m", ("nmos", "pmos"), "sky130_01v8_tt.sp", "w=1e-6 l=1.5e-7 nrd=0.29 nrs=0.29", reversed_at(1.8), ""),
-    "sky130_5v_reversed": ("bsim4va", "m", ("nmos", "pmos"), "sky130_g5v0d10v5_tt.sp", "w=1e-6 l=5e-7 nrd=0 nrs=0", reversed_at(5.0), ""),
-    "gf180_3v_reversed": ("bsim4va", "m", ("nmos", "pmos"), "gf180_03v3_typical.sp", "w=1e-6 l=2.8e-7 nrd=0 nrs=0", reversed_at(3.3), ""),
-    "gf180_6v_reversed": ("bsim4va", "m", ("nmos", "pmos"), "gf180_06v0_typical.sp", "w=1e-6 l=7e-7 nrd=0 nrs=0", reversed_at(6.0), ""),
-    # The channel's tunnelling has two halves, one an end.
-    "bsim4_tunnel_reversed_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 toxe=1.8e-9", "w=1e-6 l=1e-7", reversed_at(1.8), ""),
+    # Two kits' own, driven backwards as a pass gate is: no bench of their makers has the drain under the source. With areas, as a kernel's cards have them.
+    "sky130_reversed": ("bsim4va", "m", ("nmos", "pmos"), "sky130_01v8_tt.sp", "w=1e-6 l=1.5e-7 ad=2.65e-13 as=2.65e-13 pd=2.53e-6 ps=2.53e-6 nrd=0 nrs=0", reversed_at(1.8), ""),
+    "sky130_reversed_drawn": ("bsim4va", "m", ("nmos", "pmos"), "sky130_01v8_tt.sp", "w=1e-6 l=1.5e-7 ad=2.9e-13 as=2.9e-13 pd=2.58e-6 ps=2.58e-6 nrd=0.29 nrs=0.29", reversed_at(1.8), ""),
+    "sky130_5v_reversed": ("bsim4va", "m", ("nmos", "pmos"), "sky130_g5v0d10v5_tt.sp", "w=1e-6 l=5e-7 ad=2.65e-13 as=2.65e-13 pd=2.53e-6 ps=2.53e-6 nrd=0 nrs=0", reversed_at(5.0), ""),
+    "gf180_3v_reversed": ("bsim4va", "m", ("nmos", "pmos"), "gf180_03v3_typical.sp", "w=1e-6 l=2.8e-7 ad=2.65e-13 as=2.65e-13 pd=2.53e-6 ps=2.53e-6 nrd=0 nrs=0", reversed_at(3.3), ""),
+    "gf180_6v_reversed": ("bsim4va", "m", ("nmos", "pmos"), "gf180_06v0_typical.sp", "w=1e-6 l=7e-7 ad=2.65e-13 as=2.65e-13 pd=2.53e-6 ps=2.53e-6 nrd=0 nrs=0", reversed_at(6.0), ""),
+    # The channel's tunnelling has two halves, one an end; a nanometre of oxide makes them count beside the channel's current.
+    "bsim4_tunnel_reversed_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 toxe=1e-9", "w=1e-6 l=5e-6", reversed_at(1.8), ""),
     "sky130_rf": ("bsim4va", "m", ("nmos", "pmos"), "sky130_rf_01v8_tt.sp", "w=1.65e-6 l=1.5e-7 nrd=0 nrs=0", SHORT, ""),
 }
 TERMINALS = {"q": 4, "m": 4, "d": 2, "j": 3}
@@ -113,7 +113,9 @@ def bsim4(polarity):
 def whole(name, type_):
     """The card of `type_` in a file of `models/cards/`: its line for ngspice."""
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "models", "cards", name)) as handle:
-        return re.search(rf"(?m)^\.model \S+ {type_} (.*(?:\n\+.*)*)", handle.read()).group(1).replace("\n+", " ")
+        card = re.search(rf"(?m)^\.model \S+ {type_} (.*(?:\n\+.*)*)", handle.read()).group(1).replace("\n+", " ")
+    # A kit may ask for an older BSIM4, for which ngspice has that version's code. The file here is 4.8's and is judged by 4.8's.
+    return re.sub(r"version=4\.[0-7]\S*", "version=4.8.2", card)
 
 
 def run(ngspice, letter, model, line, biases, polarity, responds, tolerances=TOLERANCES):
