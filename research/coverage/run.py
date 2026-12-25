@@ -4,8 +4,8 @@ tags     holds what circuits.tsv says of devices, sources, coils and size agains
 decks    writes every deck, ngspice's (.cir) and the core's (.txt), into $COVERAGE/decks
 reader   ngspice on a fetched netlist as it came against ngspice on our rendering of it: the check of fetched.py
 fine     ngspice at its most careful, once a deck, for the errors: $COVERAGE/fine; beside other work
-time     ngspice (Sparse and KLU, serial and OpenMP) and the core on one core and on four, into $COVERAGE/results; inside
-         `timed.sh`, resumed where it stopped, no longer than nine minutes a call
+time     one piece of under five minutes of the timings: ngspice (Sparse and KLU, serial and OpenMP) and the core on 1, 2 and 4
+         cores, a process a run, into $RESULTS/pending; `pieces.py` runs it inside `timed.sh` until all is done
 table    the results as research/coverage/TABLE.md and logs/table.tsv
 judge    holds the table's judge against waves made here: one that stands still, one that is slow, one that starts late
 working  runs ngspice once on each and says what its nodes do: a circuit that does not do its work measures nothing
@@ -22,6 +22,7 @@ import os
 import re
 import resource
 import shutil
+import statistics
 import subprocess
 import sys
 import time
@@ -104,9 +105,9 @@ def ngspice(d, stem, binary="ng", seconds=600, **how):
         file.write(d.ngspice_text(out, osdi=[OSDI[k] for k, _ in d.models.values() if k in OSDI][:1], **how))
     program = OSDI_NGSPICE if any(k in OSDI for k, _ in d.models.values()) else f"{ORACLE}/{binary}/bin/ngspice"
     try:
-        # To a file of at most 400 MB, for a run full of NaN prints a line for each until it is stopped.
+        # To a file of at most 400 MB, for a run full of NaN prints a line for each until it is stopped; in 24 GB, for Sparse fills a grid of a million nodes.
         with open(stem + ".log", "w") as told:
-            subprocess.run([program, "-b", stem + ".cir"], stdout=told, stderr=subprocess.STDOUT, timeout=seconds, cwd=os.path.dirname(stem), preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (400 << 20, 400 << 20)))
+            subprocess.run([program, "-b", stem + ".cir"], stdout=told, stderr=subprocess.STDOUT, timeout=seconds, cwd=os.path.dirname(stem), preexec_fn=lambda: [resource.setrlimit(kind, (most, most)) for kind, most in ((resource.RLIMIT_FSIZE, 400 << 20), (resource.RLIMIT_AS, 24 << 30))])
     except subprocess.TimeoutExpired:
         os.remove(stem + ".log")
         return None, [], f"stopped after {seconds:.0f} s"
@@ -182,7 +183,10 @@ def reader():
         print(f"{name}: {len(theirs)} points, {len(rows)} of ours, at most {apart:.2g} apart, {spent} s", flush=True)
 
 
-LIMIT = 400  # seconds a process may take
+LIMIT = 240  # seconds a process may take: no run that ever ended took over 150
+ONCE = 20  # seconds from which on one process is enough
+PIECE = 285  # seconds of a piece: others wait for the cores meanwhile
+RESULTS = os.environ.get("RESULTS", os.path.join(ROOT, "results"))
 MEMORY = "/dev/shm/coverage-timed"  # decks and answers of the timed runs, off the disk
 DRIVER = os.environ.get("DRIVER", "/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/bin/coverage/bin/vs-driver")
 
@@ -239,7 +243,7 @@ def fine():
             print(f"{name}.{word}: {spent} s, {len(rows)} rows, whole {whole(d, rows)}, {how}", flush=True)
 
 
-def core(text, stem, workers, repeats, pins=()):
+def core(text, stem, workers, repeats, pins=(), limit=LIMIT):
     """The timing driver on fresh copies, as ab.py does: its own report, or why there is none."""
     program, answers = stem + ".driver", stem + f".{workers}.out"
     shutil.copy(DRIVER, program)
@@ -249,9 +253,9 @@ def core(text, stem, workers, repeats, pins=()):
         os.remove(answers)
     os.sched_setaffinity(0, cores(workers))
     try:
-        done = subprocess.run([program, stem + ".txt", answers, f"workers={workers}", f"repeats={repeats}", *pins], capture_output=True, text=True, timeout=LIMIT)
+        done = subprocess.run([program, stem + ".txt", answers, f"workers={workers}", f"repeats={repeats}", *pins], capture_output=True, text=True, timeout=limit)
     except subprocess.TimeoutExpired:
-        return {"status": f"over {LIMIT} s", "rows": []}
+        return {"status": f"over {limit:.0f} s", "rows": []}
     finally:
         os.remove(program)
     if done.returncode or not os.path.exists(answers):
@@ -334,6 +338,7 @@ def judge():
     assert near(moves([(t, 1e-9 * v) for t, v in truth], [(t, 1e-9 * v) for t, v in truth]), 0, None)
     still = verdict({"core": {"1": {"status": "complete"}}}, None, {"seconds": 1}, [0, 0.82], [0, 0.46], 1.0)
     assert still == "wrong" and verdict({"core": {"1": {"status": "complete"}}}, None, {"seconds": 1}, [0, 0.82], [0, 0.46], 0.0) == ""
+    assert verdict({"core": {"1": {"status": "complete"}}}, None, {"seconds": 1}, [0, 0.82], [0, 0.46], 0.2, 0.3) == "both wrong"
     print("the judge sees what it should")
 
 
@@ -362,38 +367,39 @@ def rows_of_core(d, out):
     return [[row[0]] + [row[parts * k + p] for k in places for p in range(parts)] for row in out["rows"]]
 
 
-def once(name, word, d):
-    stem = os.path.join(MEMORY, f"{name}.{word}")
-    record = {"transistors": d.transistors(), "nodes": len(d.nodes), "ngspice": rivals(d, stem)}
-    record |= ours(d, stem, word)
-    for end in (".cir", ".data", ".txt"):
-        if os.path.exists(stem + end):
-            os.remove(stem + end)
-    return record
+SOLVERS = ("Sparse", "KLU")
+WAYS = [("ngspice", solver + (f", {n}" if n > 1 else ""), n) for n in (1, 2, 4) for solver in SOLVERS] + [("core", str(n), n) for n in (1, 2, 4)]
 
 
-def rivals(d, stem):
-    """ngspice's four ways of solving, by name."""
-    ran = {}
-    variants = (("Sparse", "", "ng", 0), ("KLU", "klu", "ng", 0), ("Sparse, 4", "", "ng-omp", 4), ("KLU, 4", "klu", "ng-omp", 4))
-    for tag, solver, binary, threads in variants if len(d.nodes) < 2000 else [variants[k] for k in (1, 3, 0, 2)]:
-        taken = [r["seconds"] for r in ran.values() if r["seconds"]]
-        if len(ran) >= 2 and not taken:
-            break  # neither of the likely fastest ended in LIMIT
-        try:
-            os.sched_setaffinity(0, cores(threads or 1))
-            runs, spent = [], 1.0
-            for _ in range(3):
-                spent, rows, log = ngspice(d, stem, binary=binary, solver=solver, threads=threads, seconds=min([LIMIT, *(1.1 * t + 5 for t in taken)]))  # the fastest is wanted
-                runs.append(spent)
-                if spent is None or spent > 5 or taken and spent > 2 * min(taken):
-                    break
-        except deck.Unsupported as error:
-            ran = {"refused": {"seconds": None, "said": str(error)}}
-            break
-        said = [line.strip() for line in log.splitlines() if re.search(r"error|too small|no convergence|aborted|stopped", line, re.I)]
-        ran[tag] = {"seconds": min(runs) if None not in runs else None, "steps": steps_of(log), "said": "; ".join(said)[:200], "whole": whole(d, rows), "rows": rows if solver == ("" if len(d.nodes) < 2000 else "klu") and not threads else []}
-    return ran
+def by_ngspice(d, stem, word, tag, threads, limit):
+    """One of ngspice's ways: its KLU or Sparse, serial or OpenMP. The middle of three processes, or one that takes over ONCE seconds."""
+    solver, runs, rows, log = "klu" if tag.startswith("KLU") else "", [], [], ""
+    os.sched_setaffinity(0, cores(threads))
+    try:
+        while len(runs) < 3 and (not runs or runs[-1] and runs[-1] < ONCE):
+            spent, rows, log = ngspice(d, stem, binary="ng" if threads == 1 else "ng-omp", solver=solver, threads=threads if threads > 1 else 0, seconds=limit)
+            runs.append(spent)
+    except deck.Unsupported as error:
+        return {"seconds": None, "said": str(error), "steps": [0, 0, 0], "rows": []}
+    said = [line.strip() for line in log.splitlines() if re.search(r"error|too small|no convergence|aborted|stopped", line, re.I)]
+    kept = threads == 1 and solver == ("" if len(d.nodes) < 2000 else "klu")
+    return {"seconds": statistics.median(runs) if None not in runs else None, "runs": runs, "steps": steps_of(log), "said": "; ".join(said)[:200], "whole": whole(d, rows), "rows": rows if kept else []}
+
+
+def by_core(d, stem, word, tag, threads, limit):
+    """The core on `threads` cores, building included, each run a process of its own as ngspice's is: its first run counts."""
+    try:
+        text = d.core_text()
+    except deck.Unsupported as error:
+        return {"status": f"no way in: {error}", "seconds": None, "rows": []}
+    if d.analysis[0] not in ("op", "tran") or len(d.watch) > 64:
+        d.watch = d.watch[:64]
+    runs, out = [], {}
+    while len(runs) < 3 and (not runs or runs[-1] and runs[-1] < ONCE):
+        out = core(text, stem, threads, 1, [f"noise={d.watch[0]}"] if word == "noise" else [], limit)
+        runs.append((out["run_ns"][0] + out["build_ns"]) / 1e9 if "run_ns" in out else None)
+    return {"status": out["status"], "seconds": statistics.median(runs) if None not in runs else None, "runs": runs, "stood in": d.stood_in, "rows": rows_of_core(d, out) if threads == 1 else [],
+            **{key: out.get(key) for key in ("steps", "unknowns", "krylov", "continuation", "evaluations", "plan")}}
 
 
 def driver():
@@ -402,80 +408,66 @@ def driver():
         return hashlib.sha256(file.read()).hexdigest()[:12]
 
 
-def ours(d, stem, word):
-    """The core on one core and on four."""
-    with open(DRIVER + ".commit") as file:
-        record = {"driver": driver(), "commit": file.read().strip(), "core": {}, "stood in": []}
-    try:
-        text = d.core_text()
-        if d.analysis[0] != "op" and d.analysis[0] != "tran" or len(d.watch) > 64:
-            d.watch = d.watch[:64]
-        record["stood in"] = d.stood_in
-        pins = [f"noise={d.watch[0]}"] if word == "noise" else []
-        for workers in (1, 4):
-            out = core(text, stem, workers, 1, pins)
-            if out.get("run_ns", [1e18])[0] < 3e9:
-                out = core(text, stem, workers, 5, pins)
-            rows = rows_of_core(d, out)
-            record["core"][str(workers)] = {"status": out["status"], "seconds": (min(out["run_ns"]) + out["build_ns"]) / 1e9 if "run_ns" in out else None, "steps": out.get("steps"), "unknowns": out.get("unknowns"),
-                                            "krylov": out.get("krylov"), "continuation": out.get("continuation"), "evaluations": out.get("evaluations"), "plan": out.get("plan"), "rows": rows}
-            if out["status"].startswith("over"):
-                break
-    except deck.Unsupported as error:
-        record["core"] = {"1": {"status": f"no way in: {error}", "seconds": None}}
-    return record
+def due(r, d, name, word):
+    """The ways of a row not taken yet, the likely fastest of ngspice's first; what cannot win or cannot end is written off."""
+    first = SOLVERS if len(d.nodes) < 2000 else SOLVERS[::-1]
+    for side, tag, threads in sorted(WAYS, key=lambda way: (way[0] == "core", way[2], way[0] == "ngspice" and way[1].split(",")[0] != first[0])):
+        serial = [r["ngspice"].get(solver) for solver in SOLVERS]
+        if tag in r[side]:
+            continue
+        if side == "ngspice" and threads > 1 and None not in serial and not any(way["seconds"] for way in serial):
+            r[side][tag] = {"seconds": None, "steps": [0, 0, 0], "said": "not tried: neither ends on one thread", "rows": []}
+            continue
+        yield side, tag, threads
+
+
+def timed():
+    """One piece: rows taken up where the last piece left them, until PIECE seconds would not hold the next way. Into `pending`, which
+    `pieces.py` keeps where `timed.sh` says that nobody disturbed it. Says `all done` when nothing is left."""
+    began, pending = time.time(), os.path.join(RESULTS, "pending")
+    shutil.rmtree(pending, ignore_errors=True)
+    os.makedirs(pending)
+    os.makedirs(MEMORY, exist_ok=True)
+    before = lambda name, word, side, tag: next((json.load(open(path))[side].get(tag.replace("2", "4"), {}).get("seconds") for path in [os.path.join(ROOT, "results", f"{name}.{word}.json")] if os.path.exists(path)), None)
+    for name in names():
+        if os.path.exists(os.path.join(RESULTS, name + ".done")):
+            continue
+        for word, d in decks(name) or ():
+            path = os.path.join(RESULTS, f"{name}.{word}.json")
+            r, waves = (json.load(open(path)), json.load(gzip.open(path[:-4] + "waves.gz", "rt"))) if os.path.exists(path) else (
+                {"driver": driver(), "commit": open(DRIVER + ".commit").read().strip(), "transistors": d.transistors(), "nodes": len(d.nodes), "ngspice": {}, "core": {}, "stood in": []}, {"ngspice": {}, "core": {}})
+            assert r["driver"] == driver(), f"{path} is another driver's: a table has one"
+            full = False
+            for side, tag, threads in due(r, d, name, word):
+                fastest = min((way["seconds"] for way in r["ngspice"].values() if way["seconds"]), default=None)
+                limit = min(LIMIT, 1.1 * fastest + 5) if side == "ngspice" and fastest else LIMIT  # the fastest is wanted
+                likely = before(name, word, side, tag) or limit
+                left = PIECE - (time.time() - began)
+                full = min(limit, likely * (3.3 if likely < ONCE else 1.3)) > left - 3 and left < PIECE - 20
+                if full:
+                    break
+                way = (by_ngspice if side == "ngspice" else by_core)(d, os.path.join(MEMORY, f"{name}.{word}"), word, tag, threads, min(limit, left))
+                waves[side][tag] = way.pop("rows")
+                r["stood in"] = way.pop("stood in", r["stood in"])
+                r[side][tag] = way
+                print(f"{name}.{word}: {side} {tag}: {way['seconds']} s {way.get('status', way.get('said', ''))}", flush=True)
+            with open(os.path.join(pending, os.path.basename(path)), "w") as file:
+                json.dump(r, file, indent=1)
+            with gzip.open(os.path.join(pending, os.path.basename(path)[:-4] + "waves.gz"), "wt", compresslevel=1) as file:
+                json.dump({side: {tag: rows for tag, rows in tags.items() if rows} for side, tags in waves.items()}, file)
+            for end in (".cir", ".data", ".txt"):
+                if os.path.exists(os.path.join(MEMORY, f"{name}.{word}{end}")):
+                    os.remove(os.path.join(MEMORY, f"{name}.{word}{end}"))
+            if full:
+                print("more to do", flush=True)
+                return
+        open(os.path.join(pending, name + ".done"), "w").close()
+    print("all done", flush=True)
 
 
 def truth_of(name, word):
     path = os.path.join(ROOT, "fine", f"{name}.{word}.json")
     return json.load(open(path))["rows"] if os.path.exists(path) else []
-
-
-def others(before=None):
-    """What others did on our cores and their siblings, as `timed.sh` counts it: a mark, then the share of one core since it."""
-    ours_ = cores(4) | {c + 16 for c in cores(4)}
-    busy = sum(sum(int(line.split()[k]) for k in (1, 2, 3, 6, 7)) for line in open("/proc/stat") if re.match(r"cpu\d", line) and int(line.split()[0][3:]) in ours_) / os.sysconf("SC_CLK_TCK")
-    own = sum(getattr(resource.getrusage(who), field) for who in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN) for field in ("ru_utime", "ru_stime"))
-    mark = (time.time(), busy - own)
-    return mark if before is None else (mark[1] - before[1]) / (mark[0] - before[0])
-
-
-def timed():
-    folder, began = os.path.join(ROOT, "results"), time.time()
-    os.makedirs(folder, exist_ok=True)
-    os.makedirs(MEMORY, exist_ok=True)
-    for name in names():
-        for word, d in decks(name) or ():
-            path = os.path.join(folder, f"{name}.{word}.json")
-            old = json.load(open(path)) if os.path.exists(path) else None
-            if old and old.get("driver") == driver():
-                continue
-            if time.time() - began > 300:
-                print("more to do", flush=True)
-                return
-            for _ in range(60):  # until a quiet second, or a minute has gone
-                mark = others()
-                time.sleep(1)
-                if others(mark) < 0.3:
-                    break
-            mark = others()
-            record = {**old, **ours(d, os.path.join(MEMORY, f"{name}.{word}"), word)} if old else once(name, word, d)
-            share = others(mark)
-            if share >= 0.6 and time.time() - mark[0] > 600:
-                record["others"] = share  # too long to take until it is alone: kept, and said so
-            elif share >= 0.6:
-                print(f"{name}.{word}: void, others took {share:.0%} of a core", flush=True)
-                continue
-            waves = {side: {tag: r.pop("rows", []) for tag, r in record[side].items()} for side in ("ngspice", "core")}
-            if old:
-                waves["ngspice"] = json.load(gzip.open(path[:-4] + "waves.gz", "rt"))["ngspice"]
-            with gzip.open(path[:-4] + "waves.gz", "wt", compresslevel=1) as file:
-                json.dump(waves, file)
-            with open(path, "w") as file:
-                json.dump(record, file, indent=1)
-            fast = lambda side: (least(side) or ("", {"seconds": None}))[1]["seconds"]
-            print(f"{name}.{word}: ngspice {fast(record['ngspice'])}, core {fast(record['core'])} ({record['core'].get('1', {}).get('status')})", flush=True)
-    print("all done", flush=True)
 
 
 def least(side, tags=None):
@@ -498,16 +490,16 @@ def paths(r):
     return f"{', '.join(ran) or 'exact'}{'; by ' + ', '.join(sorted(rungs)) if rungs else ''}; {models}"
 
 
-def verdict(r, one, mine, theirs, ours_, swing=None):
+def verdict(r, one, mine, theirs, ours_, swing=None, their_swing=None):
     """The row in a word. `complete` counts for nothing here: an answer over 0.5% off and over twice as far as ngspice's is wrong, and one
-    whose swing is off by more than a tenth, however far ngspice's is: an error that is large on both sides hides a circuit that stands still."""
+    whose swing is off by more than a tenth, however far ngspice's is: an error that is large on both sides hides a circuit that stands still. Where ngspice's own swing is off by as much the word is `both wrong`: a hard deck."""
     first = r["core"]["1"]["status"]
     if first.startswith("no way in"):
         return "refused"
     if not mine:
         return "stops" if one else "both stop"
     if swing and swing > 0.1:
-        return "wrong"
+        return "both wrong" if their_swing and their_swing > 0.1 else "wrong"
     if ours_ and ours_[1] > 5e-3 and ours_[1] > 2 * (theirs[1] if theirs else 0):
         return "wrong"
     return "slower" if one and one[1]["seconds"] < mine["seconds"] else ""
@@ -518,33 +510,32 @@ def table():
     root mean square distance from a careful ngspice run over the node's own swing there, the worst watched node's. Of a circuit that swings by
     itself (`drive=autonomous`) it says when it started, no more: there the period's stands in its place. `swing` is a transient's (`moves`)."""
     show = lambda v, digits=3: "" if v is None else f"{v:.{digits}g}"
-    out = ["circuit\tanalysis\tset\theld out\ttransistors\tunknowns\tngspice 1\tby\tngspice 4\tby\tcore 1\tcore 4\tgain 1\tgain 4\tngspice steps\tcore steps\tngspice error\tcore error\tngspice period\tcore period\tngspice swing\tcore swing\tverdict\tran\tsaid\tstood in\tcore at"]
+    out = ["circuit\tanalysis\tset\theld out\ttransistors\tunknowns\tngspice 1\tby\tngspice 2\tby\tngspice 4\tby\tcore 1\tcore 2\tcore 4\tgain 1\tgain 2\tgain 4\tngspice steps\tcore steps\tngspice error\tcore error\tngspice period\tcore period\tngspice swing\tcore swing\tverdict\tran\tsaid\tstood in\tcore at"]
     ends = collections.Counter()
     for c in CIRCUITS:
-        for path in sorted(glob.glob(os.path.join(ROOT, "results", c["name"] + ".*.json"))):
+        for path in sorted(glob.glob(os.path.join(RESULTS, c["name"] + ".*.json"))):
             r, word = json.load(open(path)), os.path.basename(path).split(".")[1]
             waves, truth = json.load(gzip.open(path[:-4] + "waves.gz", "rt")), truth_of(c["name"], word)
-            one, four = least(r["ngspice"], ("Sparse", "KLU")), least(r["ngspice"])
+            one, two, four = (least({tag: way for tag, way in r["ngspice"].items() if tag in SOLVERS or int(tag[-1]) <= n}) for n in (1, 2, 4))
             core = {k: v for k, v in r["core"].items() if v["status"] == "complete"}
-            mine, wide = core.get("1"), least(core)
+            mine, pair, wide = core.get("1"), least(core, ("1", "2")), least(core)
             first = r["core"]["1"]
             said = [] if mine else ["core: " + first["status"]]
-            said += [f"others took {r['others']:.0%} of a core meanwhile"] if "others" in r else []
             said += [] if one else ["ngspice: " + (next((v["said"] for v in r["ngspice"].values() if v["said"]), "") or "stops")]
             gain = lambda theirs, ours: show(theirs[1]["seconds"] / ours["seconds"]) if theirs and ours else ""
             error = lambda e: show(e[1], 2) if e else ""
-            theirs, ours_ = apart(word, waves["ngspice"].get("Sparse") or waves["ngspice"].get("KLU"), truth), apart(word, waves["core"]["1"], truth)
-            (their_swing, their_period), (swing, length) = (moves(rows, truth) if word == "tran" else (None, None) for rows in (waves["ngspice"].get("Sparse") or waves["ngspice"].get("KLU"), waves["core"]["1"]))
+            theirs, ours_ = apart(word, waves["ngspice"].get("Sparse") or waves["ngspice"].get("KLU"), truth), apart(word, waves["core"].get("1", []), truth)
+            (their_swing, their_period), (swing, length) = (moves(rows, truth) if word == "tran" else (None, None) for rows in (waves["ngspice"].get("Sparse") or waves["ngspice"].get("KLU"), waves["core"].get("1", [])))
             if length is not None and "drive=autonomous" in c["is"]:
                 theirs, ours_ = [their_period] * 2 if their_period is not None else None, [length] * 2
             else:
                 their_period = length = None
-            word_ = verdict(r, one, mine, theirs, ours_, swing)
+            word_ = verdict(r, one, mine, theirs, ours_, swing, their_swing)
             ends[word_] += 1
-            out.append("\t".join(map(str, (c["name"], word, c["set"], c["held out"], r["transistors"], first.get("unknowns") or "", show(one and one[1]["seconds"]), one[0] if one else "", show(four and four[1]["seconds"]),
-                       four[0] if four else "", show(mine and mine["seconds"]), show(wide and wide[1]["seconds"]), gain(one, mine), gain(four, wide and wide[1]), one[1]["steps"][0] or "" if one else "", (first.get("steps") or {}).get("accepted") or "",
+            out.append("\t".join(map(str, (c["name"], word, c["set"], c["held out"], r["transistors"], first.get("unknowns") or "", show(one and one[1]["seconds"]), one[0] if one else "", show(two and two[1]["seconds"]), two[0] if two else "", show(four and four[1]["seconds"]),
+                       four[0] if four else "", show(mine and mine["seconds"]), show(pair and pair[1]["seconds"]), show(wide and wide[1]["seconds"]), gain(one, mine), gain(two, pair and pair[1]), gain(four, wide and wide[1]), one[1]["steps"][0] or "" if one else "", (first.get("steps") or {}).get("accepted") or "",
                        *(('', '') if length is not None else (error(theirs), error(ours_))), show(their_period, 2), show(length, 2), show(their_swing, 2), show(swing, 2), word_, paths(first), "; ".join(said), "; ".join(r["stood in"]), r.get("commit", "becf724b")))))
-    out.append(f"# wrong and called complete: {ends['wrong']}; stops where ngspice finishes: {ends['stops']}; refused: {ends['refused']}; slower on one core: {ends['slower']}; both stop: {ends['both stop']}; rows: {sum(ends.values())}")
+    out.append(f"# wrong and called complete: {ends['wrong']}; wrong on both sides: {ends['both wrong']}; stops where ngspice finishes: {ends['stops']}; refused: {ends['refused']}; slower on one core: {ends['slower']}; both stop: {ends['both stop']}; rows: {sum(ends.values())}")
     print(out[-1])
     with open(os.path.join(HERE, "table.tsv"), "w") as file:
         file.write("\n".join(out) + "\n")
