@@ -290,6 +290,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| lesson: my suite for `T` had ground as every line's reference, though the guide says each end has its own | a line whose ends share a node over 20 ohms was up to 0.24 V off in `.ac` and as wrong in `.noise` and `.sp`, found by another's reading; now held there against the line's equations solved apart, as is a cable over a floating shield | `tests/frontend/line.zig` |
 | in: the runs of a Monte Carlo and the steps of a `.step` side by side, one a worker | the same bytes at 1, 4 and 16; 16 workers for 16 it takes 0.12 to 0.16 of the time, 4 for 4 it takes 0.38 to 0.47; memory no longer grows with the runs | NL27, `research/frontend/runs-side-by-side.md` |
 | in: `T`, a line without loss, from its card | closed forms at rest, over frequency and in time, on the first run of the core's model | NL28, T17 |
 | planned: `O`, `Y`, `P`, lines with loss | wait for what T's model can carry; what each card means in ngspice 47 and what the reader will hand over are written down | `research/frontend/coils-and-lines.md` |

@@ -140,6 +140,29 @@ test "a line whose reference is not ground: both ends on one node, and a cable o
     }
 }
 
+test "noise and the parameters of ports through a line whose two ends share a reference that is not ground" {
+    // Oracle: the same equations as above solved apart from this program: the three resistors' currents of 4 k T / R at
+    // 300.15 K to v(b), and two ports of 50 and 100 ohms. ngspice 47 meets the noise to 2e-7, its constants' digits, the rest to 1e-13.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const heard = try answer(arena.allocator(), &notes, "noise\nv1 s 0 ac 1\nr1 s a 30\nt1 a r b r z0=50 td=1n rel=0.9\nr2 b r 80\nr3 r 0 20\n.noise v(b) v1 lin 1 220meg 220meg\n");
+    for ([_][]const u8{ "onoise_spectrum", "inoise_spectrum" }, [_]f64{ 8.27385708749317e-10, 1.2024304092224584e-9 }) |name, due| {
+        const step: usize = if (heard.results[0].is_complex) 2 else 1;
+        try testing.expectApproxEqRel(due, heard.results[0].data[step * try columnOf(heard.results[0], name)], 1e-6);
+    }
+    const told = try answer(arena.allocator(), &notes, "ports\nv1 a 0 portnum 1 z0 50\nv2 b 0 portnum 2 z0 100\nt1 a r b r z0=75 td=1n rel=0.9\nr3 r 0 20\n.sp lin 1 220meg 220meg\n");
+    for ([_][]const u8{ "s_1_1", "s_2_1", "s_1_2", "s_2_2" }, [_][2]f64{
+        .{ 0.1223866924580137, 0.12663281377463392 }, .{ 0.18794702128962687, -0.7971352141866106 },
+        .{ 0.18794702128962687, -0.7971352141866106 }, .{ -0.02172710579837145, 0.2351898544361608 },
+    }) |name, due| {
+        errdefer std.debug.print("{s}\n", .{name});
+        const at = 2 * try columnOf(told.results[0], name);
+        for (due, told.results[0].data[at..][0..2]) |want, got| try testing.expectApproxEqAbs(want, got, 1e-9);
+    }
+}
+
 test "a line starts from what its card says under uic, and an analysis without a delay names it" {
     // Oracle: by hand. A line at 1 V along its length, both ends on its own impedance: each end falls to half at once, and to
     // zero when the other's wave is through.
