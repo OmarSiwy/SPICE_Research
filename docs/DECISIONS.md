@@ -4667,6 +4667,9 @@ One byte that differs and the idea dies.
 
 ngspice 47 takes 1.88 s on `rc` in the same turn: 2.7 times ours, 2.0 before.
 *How.* `Newton.Options.linear` accepts a first step that is finite; the factor's cache holds whether its first solve stood when it was tested once more. A factor that needed a third iteration is never trusted.
+*Behind a held factor* (24 December) no second solve tests anything: the held solve tests each of its answers on the matrix itself, whatever length of step its factor was made for. So a linear circuit there takes one solve a step from the first on:
+IBM's transient grid 1,424 solves for 2,012, at the same 1,425 times and within 0.26 microvolts of a run whose factor is whole, which is what both had before (60 nodes).
+Alone on the machine, two turns, 25 December 2026: four workers 37.6 to 31.0 s, one 61.2 to 50.1; the solve 0.82 and 0.81 of itself, where the line allowed 0.85. An exact factor kept for a length of step that lasts was tried behind it and is out by its line on four workers ([held-lasting](research/verdicts/06c-linear-solver-reuse-solve-sweeps.md)).
 *What stays out.* An inductor is a device batch, so a circuit with one iterates as before, though it is as linear; its flux is read from the last evaluation, which one solve would leave a point behind. Windows of several steps have a loop of their own (`window/pass.zig`) and are untouched.
 
 **SC17. Bipolars, JFETs, MESFETs, VBIC and the power MOS bound the step by the charges ngspice's own models test.** (Missed, and taken out. The line below was committed before any code, 24 December 2026.)
