@@ -1965,7 +1965,10 @@ No card of the kits, the corpus or the coverage set asks for the last six, and n
 ngspice gives our digits: it stops short where 290 stand in one deck, on the volts across a small resistance. Left out of the count: RBM without RB, where C's difference of the two is negative, and PTF with an Early voltage or a knee current (`bjtacld.c` delays
 what `bjtload.c` does not). The head is followed where it mended release 47: the base-collector current times the area twice (c071439; said once a run, `cards.zig`), ISS at a temperature by NR in place of NS (c071439), and the epitaxial layer, whose
 slope, charges and area were off (c071439, 209f9bf, 6dd312a, d329b97).
-*BSIM4, surveyed and not mended here* (`research/models/logs/cards-bsim4va.txt`): `vbx` of a card is never read, 0.29 of the current in weak inversion; without it and `dtemp` 76 of 1,908 cards are off, in six groups, most by the gate's tunnelling.
+*VBIC* (25 December 2026), beside the mends of `defaults` (`hrcf`, `gmin` from the deck, `tnom`). A transistor with `rth` over 0 heated itself, and ngspice's with four nodes does not, for `inp2q.c` ties the fifth, its temperature, to ground:
+27.6 mA for 18.7 at `rth=300`, silent, on both transistors of Infineon's file in ngspice's examples too. The reader leaves `rth` out with a word, and at 0 the node inside is gone, which held 1 mK/W before and showed as an output conductance of 7.2e-9 S for 1.1e-10.
+RCX, RBX, RE and RS of 0 are no resistance (they were a milliohm), and `gmin` counts once a device, whatever its area and `m`, across the inner collector's resistance alone, as the head has it (5c4e9ab; 47 adds the base-collector voltages).
+*BSIM4, surveyed and not mended here* (`research/models/logs/cards-bsim4va.txt`): `vbx` of a card is never read, 0.29 of the current in weak inversion; without it and `dtemp` 76 of 1,908 cards are off, in six groups, most by the gate's tunnelling. Two of the 76, cards 47 and 314, were off with the drain below the source alone, by the ionised current that left the wrong end (above); they were read as a matter of the length and width versions, for the table named parameters and not biases. It names both now, and every bias stands both ways.
 `dtemp` is stored by ngspice and never used, in 47 and in its head (`b4par.c`); here it warms the transistor, for the manual says so of a MOS transistor (1.4: "will set the temperature of device M2 at a delta of 20 degrees above the overall
 temperature", though 1.3 leaves BSIM models out of its temperature support), and the reader says once a run that ngspice leaves it cold. *Its versions:* the equations are 4.8's for every `version` (NL10). On real cards that costs nothing at rest (SkyWater's 1.8 V pair at 4.5 and PTM's 45 nm pair at 4.7 within 7e-7) and
 5e-4 to 9e-4 of the largest capacitive current of SkyWater's at 1 MHz. On random cards 157 of 400 are off by over 1% at 4.5, 65 at 4.6 and 23 at 4.7: `toxp` beside `toxe`, `mobmod` 4 to 6, `dmcgt`.
@@ -5015,6 +5018,7 @@ pass of some microseconds at set-up), and the time told once more after the firs
 *Found on the way.* `circuit-spice` started the card's driver on every deck to read its name (0.3 to 0.46 s, HG4's `driver/circuit-spice`).
 With a calibration of more cores than the shipped one it refused every deck, for its threads were chosen on one machine file and the run planned on the other;
 no version in `main` did. A calibrated machine now runs a deck on as many cores as pay: `logic_1k` 0.27 and a longer `logic_10k` 0.65 of the time of the whole process.
+The forecast before it, on the same 60 decks: 25 within 1.5 times and 36 inside the range, for 29 and 48. Those two are rough: its calibration was disturbed in all six tries.
 
 ## A session's memory between its runs (the plan's step 2)
 
