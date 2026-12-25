@@ -9,6 +9,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured: the gmin rung creeps where every solve is called slow | the test's `itl2=2` makes each converged solve one of over three quarters of it, so the step's factor falls to its least, 1.00005, and 460,000 solves lead to the bottom; ngspice's own rule (`cktop.c`), and with its `itl2=50` it takes 38 iterations a solve to get there; the only bound is the assertion on the whole climb | `tests/late_rungs.zig`, C2 |
+| decided: a line without loss takes a corner at 0.9 of its slope where the card says nothing | ngspice's 1 steps over an edge out of rest and is 0.77 V of 1.67 off the staircase by hand; the reader says so once, and what a card says stands, 1 included | T17 |
 | in: operating points that time would not hold are told, never pushed, by the sign of each strongly coupled cell's determinant at two shifts | 6 and 1,024 cells of `mem_plus`, 250 of `latches_1k`, 1 of `mcnc_latch`, 1 of a layout, each as an eigensolver or the nodes' levels have it; silent on 117 points, rings and LC oscillators among them; at most one iteration of the climb or a twentieth; 199 lines where 120 was the line | C15, `research/balanced` |
 | for the coverage table: `mcnc_latch` starts between its states, in ngspice 47 at the same volts to seven digits | which way it falls is rounding, so its row compares two chances; a `.nodeset` would make it a test | C15 |
 | open: an operating point from which a pair of roots grows and swings could say "it oscillates" | no sign turns there; two rings, a VCO and a Colpitts have such pairs | C15 |
@@ -57,6 +59,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault of ngspice 47: a line without loss (`T`) takes no corner from an edge after rest | `rel=1 abs=1`, its default, asks for a change of the slope over the slope itself (`traacct.c`, `tratrunc.c`); an echo between 10 ohms and an open end is up to 0.77 V off the staircase by hand, with `rel=0.9` 1.0e-7 V | T17, `research/lines/README.md` |
 | fault of ngspice: an `.ic` on a node that a source holds is taken without a word | the node keeps the source's volts and the source carries 5e9 A for half a volt | C16 |
 | fault: under `uic` the nodes inside a device started at 0 V, wherever its terminals stood | of 22 kinds 10 took no step and 5 moved by up to 2.0 V, said to be complete; the kits' plain transistors by 0.65 to 1.8 V, alone and in pairs all six | DN5, [`given_start.py`](../../research/models/given_start.py) |
 | fault: under `uic` a bipolar's excess phase (PTF) and JFET2's traps started empty, in ngspice at rest | up to 0.76 V at the collector with TF of 100 ps and PTF of 30 degrees, 20 mV for the traps; the nodes hold the distance from rest since: 2.2 mV, which is ngspice's own step, and 5 uV | DN5 |

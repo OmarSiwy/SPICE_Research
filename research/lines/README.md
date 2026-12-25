@@ -24,7 +24,35 @@ K, 6 for T, 14 for O, and 10 each for Y and P, older lossy and coupled lines tha
 - **Refuse or warn** as ngspice: it factors each group's matrix (`muttemp.c`, `cholesky`) and warns where it is not positive definite.
 - **Oracle.** Two equal coils fall into modes of `L + M` and `L - M`, each with a closed form; ngspice 47.
 
-## T, a line without loss
+## T as it will be built (25 December 2026, before the code; DECISIONS T17)
+
+**The row,** c6's as it stands, as the instance fields of a hand-written model `line`, so the circuit gets no table of its own: four nodes (plus and minus of end 1, then of end 2), `ohms`, `seconds`, `volts_1 amperes_1 volts_2 amperes_2` (`ic=`, read under `uic` alone), `relative` and `absolute` (the corner).
+Two currents a line are unknowns, into the plus of either end; the reader names them `t1#i1` and `t1#i2`. ngspice has four unknowns a line for the same.
+
+| | |
+|---|---|
+| **In time** | `v1 - Z0 i1 = E1(t)`, where `E1` is `v2 + Z0 i2` one delay ago, and the same the other way round: within a step the ends do not touch. The matrix is constant; `E` goes into the right-hand side, as a source's volts do |
+| **At rest** | a wire: `v1 - Z0 i1 = v2 + (1 - gmin) Z0 i2`, ngspice's. One field of the stage switches between the two; the four entries are in the pattern always |
+| **What is kept** | a lane keeps its accepted times and two waves a line at each, 8 + 16 bytes a line and point; what is older than the longest delay and two points goes, half the table at a time |
+| **Reading the past** | the parabola through three accepted points, as `traload.c` takes them, once a step |
+| **The step** | (a) where a slope of a wave has changed the next step ends at most one delay after the last point (`tratrunc.c`); (b) the point where it changed, one delay on, is a corner like a source's (`traacct.c`), put into the lane's list of breakpoints as it runs |
+| **Small signal** | the four entries times `exp(-j w td)`, set at each frequency: `.ac`, `.noise`, `.sp`. `.op`, `.dc`, `.tf`, `.sens` see the wire |
+| **Refused by name** | `.pz` (no polynomial), `.pss`, `.hb` and what rests on them, `.trannoise`, the window of steps, the card |
+| **The held factor** | refuses it at first: a current's row reads the other current at rest. In time it would fall into two pieces at every line; later, with a number |
+
+**The corner's default is not ngspice's.** It takes a corner where a slope changes by `rel` times the larger of the two plus `abs`, both 1 unless the card says so. From rest the change *is* the larger one, so an edge after a flat stretch, the commonest case, sets no corner and the step runs over it.
+10 ohms into 50 ohms open at the end, an edge of 10 ps, `.tran 1n 30n`, against the staircase by hand:
+
+| | points | furthest off |
+|---|---|---|
+| delay 5 ns, as the card leaves it | 93 | **0.77 V** of 1.67, over 10 mV at 19 points |
+| delay 1 ns, as the card leaves it | 409 | 0.45 V, at 163 points |
+| `rel=0.9`, delays of 5, 1, 0.7, 0.5 and 0.2 ns | 141 to 2,150 | 1.0e-7 V |
+| on a sine of 1 GHz for 10 periods: 1, 0.9, 0.5, 0.1 | 550, 552, 760, 1,615 | 6e-5 V each |
+
+So 0.9 here where the card says nothing, and what the card says where it does. A `rel=1` that is written is taken at its word.
+
+## T, a line without loss: the plan of 24 December
 
 - **Form.** A table in the core beside the voltage sources, not `models/tline.va`, whose `absdelay` the ABI cannot map. Each end is
   `v1 - Z0 i1 = E(t)`, and `E` is `v2 + Z0 i2` of the other end one delay earlier. It keeps two numbers an accepted point.

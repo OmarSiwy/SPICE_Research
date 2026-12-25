@@ -67,6 +67,7 @@ pub const Factors = struct {
             .conductance = linearized.conductance(),
             .capacitance = linearized.capacitance(),
             .capacitance_slots = system.capacitance_slots,
+            .delays = system.delays,
         }, point_of_lane, omega, values);
         probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots) * frequencies);
 

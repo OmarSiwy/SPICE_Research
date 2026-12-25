@@ -94,6 +94,10 @@ const Fixture = struct {
     rc_given: Deck,
     rc_held: Deck,
     sky130_cells: Deck,
+    line_matched: Deck,
+    line_open: Deck,
+    line_shorted: Deck,
+    line_ring: Deck,
     rectifier: Deck,
     inverter_chain: Deck,
     bsim4_chain: Deck,
@@ -423,6 +427,18 @@ test "a node to be held that something holds already is left out at the same vol
         if (case.c == 0) try testing.expectEqualSlices(f64, plain, volts);
         try testing.expectApproxEqAbs(case.c, volts[2], 1e-9);
         try testing.expectApproxEqAbs(case.c, volts[3], 1e-9);
+    }
+}
+
+test "lines without loss, matched, open, shorted and two in a ring: ngspice's points and values" {
+    // Oracle: ngspice 47 on the same decks with `rel=0.9` on its cards, the core's default: its rules for the step of a
+    // line and for the corner that comes out of it one delay later (`tratrunc.c`, `traacct.c`).
+    const gpa = testing.allocator;
+    inline for (.{ "line_matched", "line_open", "line_shorted", "line_ring" }, .{ 50, 10, 10, 1e3 }, [_]@import("fixtures/lined.zig").End{ .{ .ohms = 50 }, .open, .shorted, .ring }) |name, source, end| {
+        errdefer std.debug.print("{s}\n", .{name});
+        var circuit = try @import("fixtures/lined.zig").lined(gpa, source, end);
+        defer circuit.deinit();
+        try checkDeck(gpa, &circuit, @field(fixture, name), &.{ "v(a)", "v(b)" }, .same);
     }
 }
 

@@ -178,6 +178,7 @@ fn card(comptime kind: device.HandWritten) device.Device(kind).Model {
         .em1 => .{ .bf = 100, .br = 2, .temperature = 310 },
         .cubic => .{},
         .toggle => .{ .threshold = 0.45, .low = 0.1, .high = 1.1, .conductance = 2e-3, .capacitance = 3e-12 },
+        .line => .{},
         .nand => .{ .threshold = 0.55, .low = 0.05, .high = 0.95, .conductance = 5e-4, .capacitance = 2e-12 },
     };
 }

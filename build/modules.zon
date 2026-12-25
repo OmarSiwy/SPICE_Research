@@ -160,6 +160,8 @@
         .{ .path = "transient.zig" },
         // The transient against ngspice 45.2: three decks, each a fixture with its own tolerance.
         .{ .path = "ngspice_transient.zig" },
+        // A line without loss: its echoes by hand, its small signal, its wire at rest, its refusals.
+        .{ .path = "lines.zig" },
         // White and flicker noise of the production models against ngspice's own, and the sources a run leaves out, named.
         .{ .path = "device_noise.zig" },
         // The noise at several ports: Nyquist's theorem on a passive network, ngspice's `.sp` on an amplifier.
