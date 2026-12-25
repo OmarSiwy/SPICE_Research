@@ -5923,7 +5923,8 @@ third rows: the row of the node that leaves goes to its partner's and, times the
 *What the factor is made of has none of it.* A gain has no counterpart across the diagonal, so the held matrix would be one of branches no more. The directions repair it, as they do a transistor's transconductance: 1,627 on `logic_10k` with
 and without `E`, 1,632 with `F`, 1,686 with an amplifier of gain 100,000 in its own feedback.
 *Order.* A source comes after those that took the nodes it hangs on, reads or feeds; a tree of sources is rooted at a third node where one touches it, since that must stay: only so do coupled coils behind wires leave.
-*Refused, by its number:* a current that reads another current (`H`, and so a netlist's `K`, whose coils are sensed by `H`; ask for `F` there), a coil with a third node, a loop of sources by their ends or by what they read.
+*Refused, by its number:* a current that reads another current (`H`, and so a netlist's `K`, whose coils are sensed by `H`; ask for `F` there), a coil with a third node, a loop of sources by their ends or by what they read, and sources that read sources until their shares are more than the matrix has slots: seven differential stages
+straight behind each other double them each time, a running sum of `n` has `n` squared. The exact factor takes such a circuit as it is.
 *The line, written before the code* (`research/kernels/logs/controlled.txt`): 1.05 of the deck without the source on both decks, with `E` and with `F`, on one worker and four; 150 lines; no byte moved elsewhere; no answer further from the exact factor's.
 *What came out.* *The clock is being measured.*
 Coupled coils, four of them, each behind `F`'s ammeters: 0.94 and 0.82 s held at `k` 0.5 and 0.999 for 3.05 and 2.58 exact (beside others' work, so an order of size and no more). 87 of 87 decks keep their bytes. *Missed by the letter:* with `F` on `logic_10k` the answer is 3.7e-11 V from the exact factor's

@@ -453,21 +453,31 @@ test "controlled sources taken out before a held solve come back as the exact fa
 test "a current that reads another, a coil with a third node or a loop of sources stays, by its number" {
     // Oracle: by hand. The nodes are 0 to 24, the currents 25 on. Two coils coupled through an
     // entry between their currents; a coil whose row reads a third node; three sources in a
-    // ring, and two across one pair of nodes; two whose volts are each other's; one without a diagonal where only ideal sources may be so.
+    // ring, two across one pair of nodes, and two from one node to ground; two whose volts are each other's; one without a diagonal where only ideal sources may be so;
+    // seven stages of two, each reading both of the stage before, the last by 128 ways through them from two nodes.
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0x4e0);
     var bare: Grid = try .init(gpa, 5, prng.random());
     defer bare.deinit();
     const coils = [_]Grid.Wire{ .{ .from = 1, .to = 2, .henries = 1 }, .{ .from = 7, .to = 8, .henries = 1 } };
     const ring = [_]Grid.Wire{ .{ .from = 1, .to = 2 }, .{ .from = 2, .to = 3 }, .{ .from = 3, .to = 1 } };
+    var stages: [14]Grid.Wire = undefined;
+    var read: [14][2]Grid.Gain = undefined;
+    for (&stages, &read, 0..) |*wire, *pair, k| {
+        const before = if (k < 2) 20 else k / 2 * 2 - 2;
+        pair.* = .{ .{ .node = before, .gain = 1 }, .{ .node = before + 1, .gain = -1 } };
+        wire.* = .{ .from = k, .reads = pair };
+    }
     const Case = struct { wires: []const Grid.Wire, entry: ?[2]u32 = null, ideal: u32 = 28, refused: []const u32 };
     for ([_]Case{
         .{ .wires = &coils, .entry = .{ 25, 26 }, .refused = &.{ 25, 26 } },
         .{ .wires = coils[0..1], .entry = .{ 25, 9 }, .refused = &.{25} },
         .{ .wires = &ring, .refused = &.{ 25, 26, 27 } },
         .{ .wires = &.{ ring[0], .{ .from = 2, .to = 1 } }, .refused = &.{ 25, 26 } },
+        .{ .wires = &.{ .{ .from = 1 }, .{ .from = 1 } }, .refused = &.{ 25, 26 } },
         .{ .wires = &.{ .{ .from = 1, .reads = &.{.{ .node = 9, .gain = 1 }} }, .{ .from = 9, .reads = &.{.{ .node = 1, .gain = 2 }} } }, .refused = &.{ 25, 26 } },
         .{ .wires = ring[0..1], .ideal = 25, .refused = &.{25} },
+        .{ .wires = &stages, .ideal = 39, .refused = &.{25} },
     }) |case| {
         var grid = try bare.wired(case.wires);
         defer grid.deinit();

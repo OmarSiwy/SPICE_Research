@@ -16,7 +16,7 @@
 //! current is as good as the volts it is read from; Newton's own test of it stands.
 //! Controlled, its row reads third nodes or its current enters their rows, and it goes the same way with weights: `v_b` is
 //! `v_a` and a gain times what is read, and `b`'s row goes to those rows too. The matrix the factor is made of has neither, to stay one of branches.
-//! Refused, by its number: a current that reads another, a coil with third nodes, and a loop of sources, by their ends or by what they read.
+//! Refused, by its number: a current that reads another, a coil with third nodes, a loop of sources, by their ends or by what they read, and sources that come to more shares than the matrix has slots.
 //! Cites: docs/DECISIONS.md HF13 and HF17; Ho, Ruehli and Brennan (1975), whose
 //! modified nodal analysis has these currents.
 //!
@@ -150,11 +150,11 @@ pub const Taken = struct {
             count += 1;
         };
         assert(count == unknowns.len);
-        var shares: Shares = .{ .slot_count = matrix.slotCount(), .memory = memory, .at = at, .source_of = source_of, .sources = sources.items };
-        for (sources.items) |*source| try shares.of(source, thirds.items);
+        const slot_count = matrix.slotCount();
+        var shares: Shares = .{ .slot_count = slot_count, .memory = memory, .at = at, .source_of = source_of, .sources = sources.items };
+        for (sources.items) |*source| if (shares.terms.items.len <= slot_count) try shares.of(source, thirds.items);
 
         // Every slot goes to the entry of its two ends, or by their shares; a coil brings four more.
-        const slot_count = matrix.slotCount();
         const ends = try gpa.alloc(UnknownId, 2 * @as(usize, slot_count));
         defer gpa.free(ends);
         const rows = ends[0 .. ends.len / 2];
@@ -162,9 +162,14 @@ pub const Taken = struct {
         for (0..n) |column| for (matrix.column_starts[column]..matrix.column_starts[column + 1]) |slot| {
             rows[slot] = idOf(at[matrix.row_of[slot].index()]);
             columns[slot] = idOf(at[column]);
-            if (thirds.items.len > 0) try shares.feed(@intCast(slot), matrix.row_of[slot].index(), @intCast(column));
+            if (thirds.items.len > 0 and shares.scaled.items.len <= slot_count) try shares.feed(@intCast(slot), matrix.row_of[slot].index(), @intCast(column));
         };
         for (coils.items, 0..) |*coil, k| for (0..4) |place| try shares.feed(@intCast(slot_count + 4 * k + place), coil.branch.nodes[place / 2], coil.branch.nodes[place % 2]);
+        // Sources that read sources can come to more shares than the matrix has slots: a sum of many, or many ways to one node.
+        if (@max(shares.terms.items.len, shares.scaled.items.len) > slot_count) {
+            defer arena.deinit();
+            return .{ .refused = sources.items[0].branch.number };
+        }
         const located = try core.pattern.locate(memory, gpa, count, .{ .{ .rows = rows, .columns = columns }, .{ .rows = shares.rows.items, .columns = shares.columns.items } });
         defer gpa.free(located.slots);
         const from = try gpa.alloc(u32, located.pattern.slotCount());
@@ -574,12 +579,10 @@ fn hang(gpa: Allocator, sources: []Source, thirds: []const Third, unknown_count:
         next_at[2 * k + end] = first_at[node];
         first_at[node] = @intCast(2 * k + end);
     };
-    const known = try gpa.alloc(bool, unknown_count);
+    const known = try gpa.alloc(bool, unknown_count + sources.len);
     defer gpa.free(known);
     @memset(known, false);
-    const placed = try gpa.alloc(bool, sources.len);
-    defer gpa.free(placed);
-    @memset(placed, false);
+    const placed = known[unknown_count..];
     var hung: std.ArrayList(Source) = try .initCapacity(gpa, sources.len);
     defer hung.deinit(gpa);
     // Every held end first, then a tree for each node that stays: whatever hangs on what was placed is placed next.
@@ -594,7 +597,7 @@ fn hang(gpa: Allocator, sources: []Source, thirds: []const Third, unknown_count:
                 if (placed[link / 2]) continue;
                 const source = &sources[link / 2];
                 source.gone = @intCast(1 - link % 2);
-                if (known[source.node()]) return source.branch.number;
+                if (source.node() == none or known[source.node()]) return source.branch.number;
                 known[source.node()] = true;
                 placed[link / 2] = true;
                 hung.appendAssumeCapacity(source.*);
