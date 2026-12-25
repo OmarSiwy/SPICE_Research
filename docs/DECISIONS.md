@@ -4451,7 +4451,7 @@ took 60 iterations there under its own cap of 100; the core stops at `itl2`,
 **ST9. Segments are short only where P4 starts them.**
 A segment's first point costs P4 about a warm point, so a sweep is cut into
 at most 64 segments of 4 points or more; from zero it costs tens of
-iterations, so those segments keep 32. The cut depends on the sweep and the
+iterations, so those segments keep 32 (64 since ST13). The cut depends on the sweep and the
 plan alone. Replay along a segment (plan item 1C) goes where `solveNext`
 starts from the last point.
 
@@ -4484,6 +4484,35 @@ and without this: a node of it hangs on 1 pA there.
 halves its seams: `dc_sweep_64` takes 0.89 to 0.91 of the time at one worker and at four. Its bytes move, within the seam's own test.
 *A seam whose own solve fails* fails the sweep, by the row that solve names: the way there has no point, whatever a start of
 its own finds behind it. That solve falls back to the segment's own start, so today both fail together, and no test shows them apart.
+
+**ST13. The first points of a sweep's pieces are walked in order before the pieces run.** (The line, written before the code.)
+A piece starts from zero today, on whatever branch that finds, and is solved again behind a seam that parts (ST12): `schmitfast`
+takes 3,321 solves for 2,001 points, 7,499 iterations where one piece takes 4,092 and ngspice 47 4,127; `bandgap` 769 for 601,
+`schmitt_sweep.down` 1,728 for 1,139. From here the first points are solved first, in the sweep's order, each from the one
+before, on the whole pool; a piece starts from its own, and ST12's check compares the piece before with it, as now. A walk at that coarse
+step may still jump where the sweep would not: the check then has that piece solved again, so a wrong jump costs time and no answer.
+The walk is serial and a cold start is not, so this can lose on many workers. The line: (1) on one worker every open sweep
+of the coverage set within 1.10 of the iterations of the same sweep in one piece; (2) no point off that one piece by more than
+ST12's test, up and down, so no wrong branch; (3) the same bytes at 1, 4 and 16 workers; (4) in time no open sweep over 1.05 of
+today's on 1, 4 or 16 workers; where that fails for sweeps that P4 starts, whose cold start costs a warm point (ST9), those
+keep it and the walk is for the others; (5) no more lines in `src/analysis/dc.zig` than 20 over today's.
+*First form, every sweep walked: missed.* It gives the right points and the same bytes at 1, 4 and 16 workers on all seven sweeps, and
+`schmitfast` 4,262 iterations for 7,499, `schmitt_sweep` 1,001 for 1,427 up and 1,240 for 1,728 down. But `bandgap` takes 1.155 of one piece and
+`dc_sweep_64`, which P4 starts, 1.176, more than today's 1.074; and on 16 workers sweeps without hysteresis lose, `bandgap` some 1.8 times and the
+two of P4 1.5 (in windows that others disturbed). 31 lines.
+*Second line, written before its run:* P4's sweeps keep their own starts; the others walk, in pieces of 64 points or more instead of 32, for a
+walked point costs four of the sweep's. (1) every open sweep within 1.10 of one piece on one worker; (2) and (3) as before, and P4's
+sweeps keep today's bytes; (4) on one worker none over 1.05 of today's time; on 4 and 16 the price for `bandgap` is
+measured and written down, no condition; (5) 25 lines over today's.
+*Result: the second line holds.* (1) `schmitfast` 4,213 iterations, 1.030 of one piece; `bandgap` 622, 1.035; `schmitt_sweep` 937 and 1,176,
+1.026 and 1.032; `vreg`, 16 points, one piece; P4's two as before, 1.059 and 1.074. (2) and (3) Held, no point off. (4) On one core `schmitfast` 0.51 of the time,
+`schmitt_sweep` 0.70 and 0.71, `bandgap` 0.86, the rest 0.99 to 1.01; on four 0.27, 0.62, 0.64, 0.97 and 0.97 to 1.00. On sixteen `schmitfast` 0.23
+and `schmitt_sweep` 0.67 and 0.59, but `bandgap` 1.55, 0.45 to 0.71 ms: it has no second solution and four pieces instead of eight. (5) 25 lines.
+*Where 1.10 does not hold:* on `tests/balance.zig`'s trigger the way down takes 1.21 of one piece. No piece is solved twice; past the threshold
+Newton falls back on the ladder, some 100 to 200 iterations against 2.4 a point, and the walk makes that jump as well as the piece. So the bound is one
+piece, a tenth, and a jump for each threshold, which the test holds.
+*Open:* P4's sweeps still start afresh. Pinned on that trigger it solves 11 of 51 pieces twice, 2.4 times one piece; a trigger of BSIM4 transistors would pay
+the same. Walking only after a first seam has parted would spare it and cost the others nothing.
 
 **ST10. What plan step 3 leaves open** (held by the owner's call: architecture research first).
 (1) Both sweeps miss their line, 3 times ngspice, on one worker; the model

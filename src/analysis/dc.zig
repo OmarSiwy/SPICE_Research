@@ -10,12 +10,12 @@
 //! operating point alone (DECISIONS SS5). Warm (tolerance class, as
 //! ngspice's `dctrcurv.c` sweeps): each sweep is cut into segments of at
 //! most `segment_points` points; a segment's first point starts cold and
-//! every later one from the point before it, moved on by the last two
-//! points' difference (a first-order predictor), within `itl2`, falling
+//! every later one from the point before it, within `itl2`, falling
 //! back to zero on the ladder where that fails. Where a circuit has two
 //! solutions the way there picks one, so a segment also solves the next
 //! one's first point from its own last, and a segment that starts on another
-//! solution than that is solved again from there (DECISIONS ST12). The segments go to the
+//! solution than that is solved again from there (DECISIONS ST12); those that P4
+//! does not start are first walked to, one from the other (ST13). The segments go to the
 //! workers in contiguous blocks, each solved alone on a pool of one
 //! worker, and the cut depends on the sweep alone, so a point's bytes do
 //! not depend on the workers (DECISIONS PA2). The batch's spine, each stage one region: its
@@ -92,11 +92,11 @@ pub const sweeps = true;
 
 /// The fewest points a segment of a warm sweep holds, by where its first
 /// point starts. P4 starts one for about the price of a warm point, and a
-/// seam costs one more (DECISIONS ST12), so segments of 8 spread a short sweep over 8 workers for an eighth; from zero on the
-/// ladder a start costs tens of iterations, which 32 points repay.
+/// seam costs one more (DECISIONS ST12), so segments of 8 spread a short sweep over 8 workers for an eighth; elsewhere the walk
+/// to one costs four (ST13), which 64 points repay.
 /// Constants of the combination and not of the machine, so the cut, and
 /// with it a point's bytes, does not depend on the workers.
-pub const segment_points_min: std.enums.EnumArray(operating_point.Initialiser, u32) = .init(.{ .none = 32, .continuation = 32, .wave_order = 8 });
+pub const segment_points_min: std.enums.EnumArray(operating_point.Initialiser, u32) = .init(.{ .none = 32, .continuation = 64, .wave_order = 8 });
 
 /// The most segments one sweep is cut into.
 pub const segments_max = 64;
@@ -337,6 +337,7 @@ fn runWarm(
     defer gpa.free(solutions);
     const settled = try gpa.alloc(bool, total);
     defer gpa.free(settled);
+    @memset(settled, false);
     const seams = try gpa.alloc(f64, @as(usize, segment_count) * n);
     defer gpa.free(seams);
     const joined = try gpa.alloc(bool, segment_count);
@@ -357,6 +358,7 @@ fn runWarm(
     defer if (graph) |*built| built.deinit(gpa);
     if (graph) |*built| shared_context.graph = built else shared_context.initialiser = .continuation;
     const warm: Warm(T) = .{ .gpa = gpa, .context = shared_context, .table = table, .lanes = lanes, .segments = segments, .solutions = solutions, .settled = settled, .seams = seams, .joined = joined, .iterations = iterations, .records = records, .failed = failed };
+    if (graph == null) try walk(T, &warm);
     context.pool.run(segment_count, &warm, struct {
         fn segment(shared: *const Warm(T), index: u32, worker: u32) void {
             solveSegment(T, shared, index, worker, null) catch {
@@ -376,6 +378,7 @@ fn runWarm(
         const reached = seams[(index - 1) * n ..][0..n];
         const point: usize = segments[index].offset;
         if (settled[point] and oneSolution(context.system.voltage, context.accuracy, reached, solutions[point * n ..][0..n])) continue;
+        records[index] = records[index - 1]; // of the solve that found `reached`
         solveSegment(T, &warm, @intCast(index), context.site.worker, reached) catch return error.OutOfMemory;
     }
 
@@ -419,10 +422,31 @@ fn oneSolution(voltage: []const bool, accuracy: core.Accuracy, a: []const f64, b
     return true;
 }
 
+/// Every segment's first point on the whole pool, in order: a sweep's own
+/// cold on the ladder, each later one from the one before.
+fn walk(comptime T: type, shared: *const Warm(T)) Allocator.Error!void {
+    var memory: std.heap.ArenaAllocator = .init(shared.gpa);
+    defer memory.deinit();
+    const gpa = memory.allocator();
+    var batch: operating_point.Batch(T) = undefined;
+    for (shared.segments, 0..) |segment, index| {
+        const point = pointOf(shared.table[shared.lanes.parameterRow(segment.lane)], segment.first);
+        if (segment.first == 0) {
+            _ = memory.reset(.retain_capacity);
+            batch = try .init(gpa, shared.context, 1);
+            try batch.prepare(gpa, shared.context, &.{point});
+            batch.stampStepSize(shared.context);
+            try batch.solve(gpa, shared.context);
+        } else try batch.solveNext(gpa, shared.context, point, try gpa.dupe(f64, batch.x));
+        shared.iterations[index] = record(&batch, segment.offset, shared.solutions, shared.settled, batch.x.len - 1);
+        shared.records[index] = batch.ladder.records[0];
+    }
+}
+
 /// Segment `index` of `shared`, solved alone on a pool of one worker whose
-/// regions are charged to `worker`: its first point cold on the operating
-/// point's path (the ladder, or P4 when the plan names it), or `reached`,
-/// the sweep's own solution there; then each later point from the one
+/// regions are charged to `worker`: its first point `reached`, the sweep's
+/// own solution there, or as `walk` left it, or cold on the operating
+/// point's path (the ladder, or P4 when the plan names it); then each later point from the one
 /// before, and the next segment's first. Errors:
 /// `OutOfMemory`, `SystemResources` from a pool that cannot start.
 fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u32, reached: ?[]const f64) !void {
@@ -446,13 +470,14 @@ fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u3
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, 1);
 
     batch.stampStepSize(context);
-    if (reached) |solution| {
+    const start = reached orelse if (shared.settled[segment.offset]) shared.solutions[segment.offset * n ..][0..n] else null;
+    if (start) |solution| {
         @memcpy(batch.x[0..n], solution);
         batch.ladder.settle(0, 0);
         batch.state.verdicts[0] = .converged;
     } else try batch.solve(gpa, context);
     var total = record(&batch, segment.offset, shared.solutions, shared.settled, n);
-    var kept = batch.ladder.records[0];
+    var kept = if (start == null) batch.ladder.records[0] else shared.records[index];
     for (1..segment.length) |step| {
         @memcpy(last, batch.x);
         try batch.solveNext(gpa, context, pointOf(sweep, segment.first + @as(u32, @intCast(step))), last);
