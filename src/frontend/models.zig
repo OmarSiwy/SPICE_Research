@@ -28,7 +28,7 @@ const device = @import("device");
 pub const Type = struct { letter: u8, polarity: f64 = 1, name: ?[]const u8 = null };
 
 /// A model and a parameter the engine's has and ngspice's does not read on a `.model`.
-pub const unread = [_][2][]const u8{ .{ "hfet1", "tnom" }, .{ "hfet2", "tnom" }, .{ "mesa", "tnom" }, .{ "bsim1", "temp" } };
+pub const unread = [_][2][]const u8{ .{ "vbic13_4t", "rth" }, .{ "hfet1", "tnom" }, .{ "hfet2", "tnom" }, .{ "mesa", "tnom" }, .{ "bsim1", "temp" } };
 
 /// A model and a parameter that ngspice 47 reads in a noise analysis alone (`b4noi.c`), or for one: `b4set.c` makes
 /// the two nodes of TNOIMOD 1 only where the deck has a `.noise`, and the engine's model makes them for every card
@@ -92,7 +92,6 @@ const synonyms = [_][2][]const u8{
 /// are in that script. A dependence on length or width needs no row.
 const missing = [_][2][]const u8{
     .{ "diode", "rsw ttt1 ttt2 vp" },
-    .{ "vbic13_4t", "selft" },
     .{ "hfet1", "delf fgds kappa rf ri" },
     .{ "mos6", "nvth" },
     .{ "vdmos", "vp" },

@@ -92,7 +92,7 @@ CARDS = {
     "vbic_drift": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 rci=300 vo=1 gamm=1e-11 vef=60", "", [(c, b) for c in (0.1, 0.6, 3.0) for b in (0.6, 0.75, 0.85)], ""),
     "vbic": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 cje=3e-14 cjc=8e-15 cjcp=1.5e-14 isp=1e-19 tf=1.2e-12 rcx=8 rbx=12 re=2 rs=20", "", BIPOLAR, ""),
     # Without its outer resistances, whose nodes are then the terminals; and its leakage by GMIN, which is the device's and not its area's or its copies'.
-    "vbic_bare": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=1e-15 ibei=1e-17 ibci=1e-17 rci=0.01 rbi=0.01 rbp=0.01", "area=8", BIPOLAR, "head"),
+    "vbic_bare": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=1e-15 ibei=1e-17 ibci=1e-17 rci=20 rbi=20 rbp=20", "area=8", BIPOLAR, "head"),
     "vbic_leakage": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=1e-20 ibei=1e-22 ibci=1e-22 rcx=8 rbx=12 re=2 rs=20", "area=4 m=3", BIPOLAR, "head"),
     "bsim4_delvto": ("bsim4va", "m", ("nmos", "pmos"), "", "w=1e-6 l=1e-7 delvto=-0.05", [(d / 3, g / 4, b / 3) for d, g, b in MOS], ""),
     "bsim4_ends": ("bsim4va", "m", ("nmos", "pmos"), "rsh=20", "w=1e-6 l=1e-7 nrd=3 nrs=1", SHORT, ""),

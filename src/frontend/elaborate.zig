@@ -461,7 +461,7 @@ pub const Elaborator = struct {
         const counts = together != 1 and try elaborator.cards.countsItself(elaborator.gpa, model);
         if (counts) try geometry.append(elaborator.arena, .{ .name = "m", .value = together });
         placed.parallel = if (counts) 1 else together;
-        placed.card = try elaborator.cards.add(&elaborator.evaluator, model, geometry.items, place);
+        placed.card = try elaborator.cards.add(model, geometry.items, place);
         return placed;
     }
 
@@ -514,7 +514,7 @@ pub const Elaborator = struct {
         };
         const kind = models.kindOf(name) orelse return elaborator.refuse(.unsupported, place, "this build has no model '{s}' (zig build -Dmodels=... names those it has)", .{name});
         const parameters = try elaborator.arena.dupe(device.Parameter, &.{.{ .name = "gain", .value = gain }});
-        return elaborator.cards.add(&elaborator.evaluator, try elaborator.cards.own(kind, letter, parameters, at), &.{}, place);
+        return elaborator.cards.add(try elaborator.cards.own(kind, letter, parameters, at), &.{}, place);
     }
 
     /// Per current source the card that turns its source's volts into amperes.

@@ -184,5 +184,5 @@ fn cardOf(elaborator: *Elaborator, template: *const Template, gives: Quantity, f
         control.* = template.numberOf(elaborator.outline, node) orelse return elaborator.refuse(.unknown, place, "its formula follows node '{s}', which no element of this body is at", .{names.spelled(&node)});
     }
     const model = try elaborator.cards.own(kind, 'b', parameters, place);
-    return .{ .card = try elaborator.cards.add(&elaborator.evaluator, model, &.{}, place), .parallel = 1, .controls = controls, .is_formula = true };
+    return .{ .card = try elaborator.cards.add(model, &.{}, place), .parallel = 1, .controls = controls, .is_formula = true };
 }

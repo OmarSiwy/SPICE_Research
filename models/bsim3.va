@@ -30,6 +30,7 @@ module bsim3(d, g, s, b);
 
     // ---- model parameters (b3.c spellings, b3set.c defaults) --------------
     parameter real type = 1.0;           // +1 NMOS, -1 PMOS (builder-set)
+    parameter integer paramchk = 0;
     parameter integer mobmod = 1 from [1:3];
     parameter real tnom = $simparam("tnom");          // degC
     parameter real tox  = 150.0e-10;     // m
@@ -178,7 +179,7 @@ module bsim3(d, g, s, b);
     real vgs, vgd, vds, vbs, vbd, mode, vdsx, vgsx, vbsx;
     real vbseff, phis, sqrtphis, xdep, lt1, ltw, theta0, deltvth, dvthw;
     real tempratio, diblsft, vth, n, vgs_eff, vgst, vgsteff, expvgst;
-    real weffp, rds, abulk0, abulk, denomi, ueff, esat, esatl, lambda;
+    real weffp, rds, abulk0, abulk, denomi, ueff, esat, esatl, lambda, a1x, a2x;
     real wvcox, wvcoxrds, vgst2vtm, vdsat, vdseff, diffvds;
     real vasat, vaclm, vadibl, va, vascbe;
     real betax, fgche1, fgche2, gche, idl, idsa, id, isubst;
@@ -547,15 +548,24 @@ module bsim3(d, g, s, b);
         esat = 2.0 * vsattemp / ueff;
         esatl = esat * leff;
 
-        if (a1 == 0.0) lambda = a2;
-        else if (a1 > 0.0) begin
-            t0 = 1.0 - a2;
-            t1 = t0 - a1 * vgsteff - 0.0001;
+        a1x = a1;
+        a2x = a2;
+        if (paramchk == 1) begin // b3check.c
+            if (a2 < 0.01) a2x = 0.01;
+            else if (a2 > 1.0) begin
+                a2x = 1.0;
+                a1x = 0.0;
+            end
+        end
+        if (a1x == 0.0) lambda = a2x;
+        else if (a1x > 0.0) begin
+            t0 = 1.0 - a2x;
+            t1 = t0 - a1x * vgsteff - 0.0001;
             t2 = sqrt(t1 * t1 + 0.0004 * t0);
-            lambda = a2 + t0 - 0.5 * (t1 + t2);
+            lambda = a2x + t0 - 0.5 * (t1 + t2);
         end else begin
-            t1 = a2 + a1 * vgsteff - 0.0001;
-            t2 = sqrt(t1 * t1 + 0.0004 * a2);
+            t1 = a2x + a1x * vgsteff - 0.0001;
+            t2 = sqrt(t1 * t1 + 0.0004 * a2x);
             lambda = 0.5 * (t1 + t2);
         end
 

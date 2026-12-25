@@ -51,6 +51,7 @@ ngspice 47 is what the models here are held against. These places are left on pu
 - **Diode:** recombination in reverse (`isr`) grows with the voltage; `ibv` counts for the area; `m` counts once beside `w` and `l`.
 - **Bipolar, level 1:** the area counts once in the base-collector current. Not told: `iss` over temperature goes by `ns`, and the epitaxial layer (`rco`) is that of ngspice's later source.
 - **VBIC:** `gmin` lies between the inner nodes of the collector alone, as in ngspice's later source. Not told.
+- **VBIC:** no difference, but worth knowing: a transistor with four nodes does not heat itself in ngspice, whatever `rth` says, nor here, where `rth` is left out with a warning. One with a fifth node, its temperature, is refused.
 - **BSIM4:** `dtemp` warms the transistor. ngspice reads it and leaves the transistor cold.
 - **BSIM3SOI, level 56:** equal transistors draw equal currents. In ngspice only the first of each size has the leakage that holds its body, and the second draws up to 2% less under its threshold.
 - **BSIM3SOI, level 56:** `xdif` is the temperature exponent of the diffusion current, as its name says. ngspice stores it as `xbjt`. Not told.
