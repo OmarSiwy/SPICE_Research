@@ -591,7 +591,7 @@ test "a MOS transistor has a gate, a bipolar and a diode have none, kernel or no
         };
         defer circuit.deinit();
         const name = std.mem.span(device.layoutOf(kind).name);
-        const steered = for ([_][]const u8{ "bsim4va", "psp103", "bsimcmg", "mos1", "mos2", "mos3" }) |mos| {
+        const steered = for ([_][]const u8{ "bsim4va", "psp103", "bsimcmg", "mos1", "mos2", "mos3", "b3soidd" }) |mos| {
             if (std.mem.startsWith(u8, name, mos)) break true;
         } else false;
         errdefer std.debug.print("{t}\n", .{kind});

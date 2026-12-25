@@ -3010,6 +3010,11 @@ MOS1's limiter needs the threshold at the last iterate, which a kernel's cannot 
 - 37 s of compiling. `gm6`, `g1310` and `hussamp`, 5 to 16 transistors, would have gained 0.67 to 0.90 and have no shape for want of it.
 - Held out, once: `cram` 0.38, `ring` 0.44, `mosrect` 0.55, `pump` 0.89 (disturbed as well); errors `pump` 0.094 to 0.026 of the swing, `sram` 0.0030 to 0.0013, `mosrect` 7.4e-5 to 8.5e-5, the others as they were.
 
+**VK18. Kernels for BSIMSOI's dynamically depleted transistor, `b3soidd`.** (The line is committed before any run, 25 December 2026.)
+`soi_ring`, 1,002 of them with floating bodies on two cards, is 1.10 of ngspice 47 on one core at 1acd50ab, 95% of it evaluation through VerA, 881 ns a transistor; its lanes are full.
+*The line* (the lead's for the old levels, VK17), one core, pairs against the tree without: `soi_ring`'s evaluation at most half; no row slower than 1.10; the values of VerA's own at 5,260 points a shape as VK17 has it; the error against the careful runs no worse over eight grids.
+Two shapes, an n and a p of the deck's kind, each on two cards so that no value of the deck is folded.
+
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
 **KR1. Each model has its own SIMD width, and the factor has its own.**
