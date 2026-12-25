@@ -25,6 +25,8 @@ pub const Shape = struct {
     /// Whether card values that are 0, 1 or -1 on every card are folded.
     units: bool,
     cards: []const Card,
+    /// Whether it is also compiled for a card (`src/vera/window.zig`).
+    on_card: bool = false,
 
     /// A card: its ZON file (`bench/cards`, `models/cards`; none for the
     /// model's defaults) and what the shape adds, as `.{ .name, .value }` text.
@@ -33,7 +35,7 @@ pub const Shape = struct {
 
 /// Every shape, in the order a card is offered to them.
 pub const all = [_]Shape{
-    .{ .name = "bsim4va_bench", .model = "bsim4va", .reference = "s", .units = true, .cards = &bench },
+    .{ .name = "bsim4va_bench", .model = "bsim4va", .reference = "s", .units = true, .cards = &bench, .on_card = true },
     .{ .name = "bsim4va_bare", .model = "bsim4va", .reference = "s", .units = true, .cards = &bare },
     .{ .name = "bsim4va_ptm45", .model = "bsim4va", .reference = "s", .units = true, .cards = &ptm45 },
     .{ .name = "bsim4va_sky130_n", .model = "bsim4va", .reference = "s", .units = true, .cards = &sky130_n },

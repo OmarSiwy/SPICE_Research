@@ -24,9 +24,8 @@ Sources:
 | `src/core/requirements.zig` | circuit-sim-by-hand, `00-shared-example.md` section 6 | the eleven codes and their meanings |
 | `src/core/handles.zig` | standards 5c64ed7, `skills/dod/zig/zero-cost.md` ("Layout") | the sentinel-enum idiom |
 | `src/exec/device.zig` | Gompute abd75e4, `src/root.zig` and `src/device.zig` | the six polarity switches, under this module's names |
-| `src/exec/launch.zig` | round-3 `toolchain/spike/src/exec.zig` | ported: the argument list derived at comptime; now derived from the kernel declaration and checked against the entry |
 | `src/exec/run.zig` | round-3 `toolchain/spike/src/main.zig` (`mosLoop`, the vector loop with a scalar tail) | ported onto the pool with fixed chunks |
-| `src/kernel/exponential.zig` | round-3 `toolchain/spike/src/kernels.zig` (`diodeI`, `rawDiode`) | ported as the sample kernel |
+| `tests/fixtures/exponential.zig` | round-3 `toolchain/spike/src/kernels.zig` (`diodeI`, `rawDiode`) | ported as the sample kernel |
 | `build/registry.zig` | round-3 `toolchain/registry/build.zig` | ported: the glob, `dependOnDirectoryContents`, the generated module; made a function over a directory and a contract |
 | `src/registry/conform.zig` | round-3 `toolchain/registry/src/contract.zig` | ported: the message format; the shape checks are new |
 | `build.zig` (module DAG) | standards 5c64ed7, `skills/engineering/code-style/zig.md` ("Modules") | the leaves-first spec list |
@@ -46,7 +45,7 @@ Run the proofs from the root of this repository.
 
 | Here | From (ESpice `main` 9578555) | How | Proof |
 |---|---|---|---|
-| `src/output/` (26 files: 13 at the top, 13 in `measure/`) | `src/output/` | copied, byte-identical | `diff -r $ESPICE/src/output src/output` prints nothing. Without a checkout: `git rev-parse HEAD:src/output` prints `93e2e5bb865ff3c5a56a069f62cd90872fb31fe1`, the id `git -C $ESPICE rev-parse 9578555:src/output` prints |
+| `src/output/` (25 files: 13 at the top, 12 in `measure/`) | `src/output/` | ESpice's copy at 9578555, less the device passes of `.meas`, which the owner had removed on 24 December 2026 (docs/DECISIONS.md G9): `measure/device_scans.zig`; `Dev`, `Program`, `DevColumns` and `Find`'s state and `feed` in `passes.zig`; `DeviceScans`, `deviceScans`, `adoptScans` and their test in `Stream.zig` | The copy itself is `main`'s until 946c11a3, whose `git rev-parse 946c11a3:src/output` prints `93e2e5bb865ff3c5a56a069f62cd90872fb31fe1`, the id `git -C $ESPICE rev-parse 9578555:src/output` prints. What is left: `git diff --numstat 93e2e5bb865ff3c5a56a069f62cd90872fb31fe1 HEAD:src/output` names four files, and its ten added lines are all comments |
 | `src/core/result.zig` | `src/core/result.zig` | copied, byte-identical | `cmp $ESPICE/src/core/result.zig src/core/result.zig`; blob `9ec7d0ac0bdc5e5b176d9dcd1bc2444f8b29f430` in both |
 | `src/core/measure_card.zig` | `src/core/measure_card.zig` | copied, byte-identical | `cmp $ESPICE/src/core/measure_card.zig src/core/measure_card.zig`; blob `ca0895b1bb342f858631b1cc6ce1ceda05680eb7` in both |
 | `src/core/normal.zig` | `src/core/normal.zig` | copied, byte-identical | `cmp $ESPICE/src/core/normal.zig src/core/normal.zig`; blob `3f0dfbd1f6379e80815e41c8d71a80a2fe266174` in both |
@@ -57,11 +56,11 @@ Run the proofs from the root of this repository.
 | `build/modules.zon`, entries `measure` and `output` | `build.zig` lines 398, 466, 472 and 566 | the same three modules with the same imports; libc for the tests | |
 | `tests/output_round_trip.zig`, `docs/OUTPUT.md` | nothing | new | |
 
-The 26 files of `src/output/`: `ascii_raw.zig`, `citifile.zig`, `csv.zig`,
+The 25 files of `src/output/`: `ascii_raw.zig`, `citifile.zig`, `csv.zig`,
 `fsdb.zig`, `plot.zig`, `psf.zig`, `rawfile.zig`, `root.zig`, `session.zig`,
 `spice_print.zig`, `sst2.zig`, `touchstone.zig`, `write.zig`, and in
 `measure/`: `Scan.zig`, `Stream.zig`, `Wave.zig`, `card.zig`, `checks.zig`,
-`column.zig`, `device_scans.zig`, `json.zig`, `listing.zig`, `passes.zig`,
+`column.zig`, `json.zig`, `listing.zig`, `passes.zig`,
 `root.zig`, `rule.zig`, `sci.zig`.
 
 **Patch 1, `src/core/sss.zig`.** ESpice's `numerics.zig` re-exports the
@@ -146,15 +145,12 @@ Sources besides those above:
 | `src/sched/requests.zig`, `schedule.zig` | ESpice `main` 9578555, `src/analysis/session_sched.zig` (`gather`, `peerOf`, `nextReady`) | the idea: ready rows of one analysis on one circuit gathered into one lane batch. The interning of equal requests, the waves, the cut at `lanes_max` and the population are new |
 | `src/sched/run.zig` | ESpice `main` 9578555, `src/analysis/session_sched.zig` (`settle`, `settlePeers`, `follow`) | the idea: outcomes per lane, a dependent cancelled when its prerequisite failed. Running waves on the pool is new |
 | `src/sched/schedule.zig` (the six rules), `tests/schedule.zig` | ESpice `development` a5364cd, `docs/perf_research/15-design-sweeps.md` section 7 | the six rules that keep lanes independent, restated for this scheduler |
-| `src/plan/machine.zig` | ESpice `development` a5364cd, `src/analysis/machine.zig` (`Constants`, `Model`, `Lu`, `Lane`, `Family`) | ported: the kinds of row (constants, model times at several sizes, LU rows, lane rows per family). ZON, the evidence labels and the round-4 fields are new |
-| `src/plan/cost.zig` | ESpice `development` a5364cd, `src/analysis/price.zig` (the saving `evals x (cpu - M x gpu)` against the driver start) and `src/analysis/lu_price.zig` (factor rows by thickness, rent or buy); `docs/perf_research/08-placement.md` section 2 | ported: the shape of each price; interpolation only inside the rows, and the lane price max(single call, W x F x price) from build brief 2.5, are new |
-| `src/plan/place.zig` | ESpice `development` a5364cd, `docs/perf_research/08-placement.md` (Rule 1, the cost model, rent or buy); round-3 `hardware/REPORT.md` section 5 (H1, the host-ceiling gate; H4, the oracle bit) | the rules; the two decisions as separate functions are new |
+| `src/plan/machine.zig` | ESpice `development` a5364cd, `src/analysis/machine.zig` (`Constants`, `Model`, `Family`) | ported: the kinds of row (constants, model times at several sizes). ZON, the evidence labels and the round-4 fields are new |
+| `src/plan/cost.zig` | ESpice `development` a5364cd, `src/analysis/price.zig` (the prices of the host; those of a card went with DECISIONS G9); `docs/perf_research/08-placement.md` section 2 | ported: the shape of each price; interpolation only inside the rows, and the lane price max(single call, W x F x price) from build brief 2.5, are new |
+| `src/plan/place.zig` | ESpice `development` a5364cd, `docs/perf_research/08-placement.md` (Rule 1) | the rules; the two decisions as separate functions are new |
 | `src/plan/registered.zig` | build brief 2.5 ("Register these"); ESpice `development` a5364cd, `TODO.md` Part B (the 2g + 4 rule) | the nine items, their classes and admission rules |
 | `src/plan/features.zig` | circuit-sim-by-hand, `complexity/01-cpu-and-gpu-complexity.md` (the symbols N, m, z, z_LU, I, T_s, S, N_f, P, M, p) | the names |
-| `tests/placement/placement.tsv` | ESpice `development` a5364cd, `src/analysis/gpu/placement.tsv` | copied (identical by `diff`) |
-| `tests/placement/replay.zig` | ESpice `development` a5364cd, `src/analysis/price_tests.zig` (`deck_models`, the shape of the check) and `docs/perf_research/08-placement.md` section 1 ("The placement oracle", the tie margin 1.3) | ported: the model of each deck's batches and the check |
-| `tests/placement/machines/espice_fixture.zon` | ESpice `development` a5364cd, `src/analysis/price.machine.tsv` (constants and four model rows) and `src/analysis/lu_price.zig` (`rows_fixture`) | ported into this schema, row for row |
-| `tests/placement/machines/laptop_rtx4060.zon`, `a100.zon`, `h100.zon` | build brief 2.2 (the laptop), 2.5 and 2.6 (the A100 and H100 columns), each number with the brief's label | typed from the brief; each field's comment quotes its line |
+| `tests/placement/machines/laptop_rtx4060.zon` | build brief 2.2 (the laptop's host), each number with the brief's label | typed from the brief; each field's comment quotes its line |
 
 ## The slice
 
@@ -260,7 +256,7 @@ its argument rests on the fresh factor ported from ESpice `lu_factor.zig`
 | `models/` (every `.va`, licence, notice and release-notes file, `LICENSES.md`) | ESpice `main` 9578555, `models/` | copied byte for byte (`cmp` against the source tree, file by file, at the copy); `ltra_ac.zig` left out (an ESpice host file, not a model). Licences per model in `models/LICENSES.md`; **`bsim4va.va` is CC-BY-NC 4.0, no commercial use** |
 | `models/mos1.va`, `mos2.va`, `mos3.va`, `mos6.va`, `mos9.va` (gate charge; level 2's cut-off and channel length) | ngspice 47 `src/spicelib/devices/devsup.c` (`DEVqmeyer`), `mos1/mos1load.c`, `mos2/mos2load.c` (Berkeley, modified BSD) | changed here on 2026-12-24, no longer ESpice's bytes: the charge summed along the path, one split of `cgd` for both sides of threshold, `vbin` as cut-off (DECISIONS M6) |
 | `models/gummel_poon.va`, `mos1.va`, `mos2.va`, `mos3.va`, `mos6.va`, `mos9.va`, `vbic13_4t.va`, `bsim4va.va` | ngspice 47 `src/spicelib/devices/{bjt/bjtsetup.c, bjt/bjttemp.c, bjt/bjtload.c, mos2/mos2set.c, mos6/mos6set.c, mos*/mos*temp.c, vbic/vbicsetup.c, vbic/vbicmpar.c, bsim4/b4par.c}`, and its head 5314f238 for `bjttemp.c` | defaults and ranges as the C has them, 24 December 2026; the rules, no code; each file says at its head what changed (docs/DECISIONS.md M13) |
-| `models/bsim4va.va`, its ranges, its fatal tests, eight equations and thirteen defaults | ngspice 47 `src/spicelib/devices/bsim4/{b4check.c, b4set.c, b4ld.c, b4temp.c, bsim4def.h}`, and its source of 23 December 2026 (5314f238) for `mulu0` | what the C refuses and stamps, 24 December 2026; the rules, no code; the head of the file names each (docs/DECISIONS.md M14) |
+| `models/bsim4va.va`, its ranges, its fatal tests, and the equations and defaults its head names | ngspice 47 `src/spicelib/devices/bsim4/{b4check.c, b4set.c, b4ld.c, b4temp.c, bsim4def.h}`, and its source of 23 December 2026 (5314f238) for `mulu0` | what the C refuses and stamps, 24 December 2026; the rules, no code; the head of the file names each (docs/DECISIONS.md M14) |
 | `models/bsim4va.va`, its ends at `rdsmod = 0` | ESpice 0830f89f (`models/bsim4va.va`, 15 lines) | copied, 24 December 2026; the condition moved into two integers of the set-up, so that the kernels have it; found against ngspice 47's `b4set.c` and `b4ld.c` (`gspr`, `gdpr`) |
 | `models/gummel_poon.va` | ours, 24 December 2026 | the two nodes of the excess-phase filter are measured against the substrate instead of ground, and `xtf` is asked before the base-emitter voltage; the same equations, so that a kernel can be cut (docs/DECISIONS.md VK12) |
 | `models/bsource.va`, operations 38 to 40 | ngspice 47 `src/spicelib/parser/ptfuncs.c` (`PTpwr`) | cosh, sinh and the signed power as one operation each, 24 December 2026; the rule, no code |
@@ -336,6 +332,7 @@ The awake team and the window (plan item 1B, `r5w-W`).
 |---|---|---|
 | `src/exec/flag.zig`, `src/exec/pool.zig` | research round 5 `runtime/runtime_bench.c` (R1, R9: pause, yield, sleep; the two-level barrier); ESpice `main` 9578555 `src/core/par_eval.zig` lines 491 to 560 and 604 to 680, `par_lanes.zig` lines 45 to 100 (wait only for helpers that entered, an epoch checked on entry, sleepers counted before parking) | rewritten; ESpice's 4,096-pause spin left out |
 | `src/window/` | research round 5 `window/win.cpp` and its report (the window, the sliding front, the guessed grid, the counts); Saleh, White, Newton and Sangiovanni-Vincentelli, 1988 (the split of the work, by the report) | rewritten in Zig on the core's own clock, companion, assembly and factor; the walking sweep over flags, the rounds' ring, the state probe and TW5 (1) are new |
+| `src/window/card/`, `src/exec/group.zig`, `src/exec/queue.zig` | this repository's own prototypes: `research/campaign/card/kernel/loop.cu` and `research/campaign/card/core/` (counts, structure, the outside program of da6aabc7); Saad and Schultz 1986 (GMRES); Gompute abd75e4 (streams, captures, graphs) | written for the core |
 
 The matrix without the fixed nodes (plan step 2, `r5s-S3`).
 

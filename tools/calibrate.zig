@@ -1,12 +1,8 @@
-//! The calibration program: this machine and its first CUDA card in; the
-//! machine file on standard output, or into the file `out=` names. Run by
-//! `zig build calibrate -- [out=<path>] [driver=<text>] [commit=<sha>]
-//! [oracle=passed] [size=full|quick] [largest=<instances>]`, always
-//! ReleaseFast. `largest=` leaves out the host's model rows above that many
-//! instances, for a host whose memory a million do not fit. `oracle=passed`
-//! is given only by a caller whose run of the bitwise oracle suite
-//! (`tests/gpu_oracle.zig`) passed on this card in the same session; it
-//! sets the card's `oracle_passed`.
+//! The calibration program: this machine in; the machine file on standard
+//! output, or into the file `out=` names. Run by `zig build calibrate --
+//! [out=<path>] [commit=<sha>] [size=full|quick] [largest=<instances>]`,
+//! always ReleaseFast. `largest=` leaves out the host's model rows above that
+//! many instances, for a host whose memory a million do not fit.
 //! Cites: docs/REQUESTS.md requests 11 and 18; docs/ARCHITECTURE.md section 14.
 //!
 //! Contents:
@@ -35,16 +31,10 @@ pub fn main(init: std.process.Init) !void {
     for ((try init.minimal.args.toSlice(arena))[1..]) |argument| {
         if (valueOf(argument, "out=")) |path| {
             out = path;
-        } else if (valueOf(argument, "driver=")) |driver| {
-            options.record.driver = driver;
         } else if (valueOf(argument, "commit=")) |sha| {
             commit = sha;
-        } else if (std.mem.eql(u8, argument, "oracle=passed")) {
-            options.record.oracle_passed = true;
         } else if (std.mem.eql(u8, argument, "size=quick")) {
-            const record = options.record;
             options = calibrate.quick;
-            options.record = record;
         } else if (valueOf(argument, "largest=")) |text| {
             const largest = try std.fmt.parseInt(u32, text, 10);
             const sizes = options.host.instances;

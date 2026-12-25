@@ -3,17 +3,15 @@
 //! zero, so the result is the same bytes for every worker count and equals
 //! a serial scatter in contribution order. Slots are independent: on the
 //! host they are chunks across the pool, with the lanes of one slot summed
-//! as SIMD lanes; on a GPU one thread sums one lane of one slot.
+//! as SIMD lanes.
 //! Cites: build brief 4.3; ESpice `main` `src/device/kernels.zig`
 //! (`ReduceKernel`, `segmentSum`) (docs/PROVENANCE.md);
 //! docs/ARCHITECTURE.md section 6.1 ("Anything that is not a map runs on
 //! the pool directly").
 //!
 //! Contents:
-//! - `pub const name`: the GPU entry's exported name.
 //! - `pub const slots_per_chunk: u32`
 //! - `pub fn run(pool: *exec.Pool, width: exec.Width, map: PullMap, stage: []const f64, plane: []f64, lane_count: u32) void`
-//! - `pub fn entry(...) callconv(exec.device.entry_callconv) void`: the width-1 GPU form.
 //! - `pub inline fn signed(comptime F: type, value: F.V, negate: bool) F.V`: a term's value with its sign.
 
 const std = @import("std");
@@ -25,9 +23,6 @@ const PullMap = staging.PullMap;
 const Term = staging.Term;
 const Lanes = core.lanes.Lanes;
 const laneIndex = core.lanes.laneIndex;
-
-/// The exported name of the GPU entry.
-pub const name = "reduce";
 
 /// Slots per chunk, whatever the worker count.
 pub const slots_per_chunk: u32 = exec.chunk_len;
@@ -50,30 +45,6 @@ pub fn run(pool: *exec.Pool, width: exec.Width, map: PullMap, stage: []const f64
     }
 }
 
-
-/// The GPU entry: one thread per lane of a slot. `count` is slots times
-/// `lane_count`; `terms` holds each `Term` as its backing `u32`.
-pub fn entry(
-    segment_starts: exec.device.Global(u32),
-    terms: exec.device.Global(u32),
-    stage: exec.device.Global(f64),
-    plane: exec.device.Global(f64),
-    count: u64,
-    lane_count: u64,
-) callconv(exec.device.entry_callconv) void {
-    const element = exec.device.globalIndex();
-    if (element >= count) return;
-    const slot = element / lane_count;
-    const lane = element % lane_count;
-    var sum: f64 = 0;
-    var position: usize = segment_starts[slot];
-    const end: usize = segment_starts[slot + 1];
-    while (position < end) : (position += 1) {
-        const term: Term = @bitCast(terms[position]);
-        sum += signed(Lanes(f64, 1), stage[laneIndex(@as(usize, term.cell), lane, lane_count)], term.negate);
-    }
-    plane[element] = sum;
-}
 
 /// `value`, with its sign bit flipped when `negate`: a negation without a
 /// branch, the sign of a term in every pull.

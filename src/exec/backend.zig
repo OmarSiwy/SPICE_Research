@@ -9,9 +9,7 @@
 //! - `pub const Capability = struct`: what one backend offers on this machine.
 //!     - `pub fn available(capability: Capability) bool`
 //! - `pub fn capability(backend: Backend) Capability`
-//! - `pub const Description = struct`: what the driver reports about one device.
 //!     - `pub fn name(description: *const Description) []const u8`
-//! - `pub fn describe(comptime backend: Backend, ordinal: u32) Error!Description`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -37,27 +35,6 @@ pub const Capability = struct {
     }
 };
 
-/// What the driver reports about one device: the record a machine file
-/// keeps beside its measured rows, and the vendor's numbers it may price with.
-pub const Description = struct {
-    name_bytes: [256]u8,
-    name_len: u16,
-    /// Device memory in bytes.
-    memory_bytes: u64,
-    /// The vendor's FP32 over FP64 throughput ratio.
-    fp32_per_fp64: u32,
-    /// `major * 10 + minor`.
-    compute_capability: u32,
-    /// Streaming multiprocessors or compute units.
-    multiprocessors: u32,
-    clock_kilohertz: u32,
-
-    /// The device's name, as the driver spells it.
-    pub fn name(description: *const Description) []const u8 {
-        return description.name_bytes[0..description.name_len];
-    }
-};
-
 /// Asks the driver of `backend` how many devices it lists. Never fails: a
 /// missing driver or a failed query is a count of 0. Loads the driver
 /// library on the first call for a GPU backend.
@@ -69,35 +46,6 @@ pub fn capability(backend: Backend) Capability {
     };
     if (backend == .cpu) assert(device_count == 1);
     return .{ .device_count = device_count };
-}
-
-/// Asks the driver of `backend` about device `ordinal`. Retains the
-/// device's context, which the process keeps.
-/// Errors: `InitFailed` when no driver loads, `NoDevice` when `ordinal`
-/// names no device, `InvalidArgument` when the driver refuses a query.
-pub fn describe(comptime backend: Backend, ordinal: u32) Error!Description {
-    const Runtime = switch (backend) {
-        .cuda => g.runtime.cuda,
-        .hip => g.runtime.hip,
-        .cpu => @compileError("describe asks a GPU driver; the CPU has none"),
-    };
-    assert(ordinal <= std.math.maxInt(c_int));
-    var context = try Runtime.Context.init(@intCast(ordinal));
-    defer context.deinit();
-    const info = try context.info();
-    const spelled = info.name();
-    assert(spelled.len <= info.name_buf.len);
-    var description: Description = .{
-        .name_bytes = @splat(0),
-        .name_len = @intCast(spelled.len),
-        .memory_bytes = info.mem_total,
-        .fp32_per_fp64 = info.fp64_ratio,
-        .compute_capability = info.compute_capability,
-        .multiprocessors = info.sms,
-        .clock_kilohertz = info.clock_khz,
-    };
-    @memcpy(description.name_bytes[0..spelled.len], spelled);
-    return description;
 }
 
 // ---- tests ----

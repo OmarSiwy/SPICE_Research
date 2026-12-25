@@ -11,6 +11,7 @@
 //!
 //! Contents:
 //! - `pub fn of(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]core.UnknownId`
+//! - `pub fn bendsPath(circuit: *const Circuit, layout: assembly.Layout, nodes: []const core.UnknownId) bool`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -54,6 +55,22 @@ pub fn of(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]core.Unknow
         if (rootOf(parent, @intCast(node)) != rootOf(parent, n)) try nodes.append(gpa, .from(@intCast(node)));
     }
     return nodes.toOwnedSlice(gpa);
+}
+
+/// Whether one of `nodes`, ascending, is a terminal of a device that sums a
+/// charge along its path (DECISIONS M6): the node's level then depends on how the sources came on.
+pub fn bendsPath(circuit: *const Circuit, layout: assembly.Layout, nodes: []const core.UnknownId) bool {
+    for (circuit.batches, layout.offsets) |batch, offsets| {
+        if (device.layoutOf(device.kindOf(batch)).state_count == 0) continue;
+        for (layout.entries[offsets.first_unknown..][0 .. @as(usize, batch.terminal_count) * offsets.instance_count]) |entry| {
+            if (std.sort.binarySearch(core.UnknownId, nodes, entry, struct {
+                fn order(wanted: u32, candidate: core.UnknownId) std.math.Order {
+                    return std.math.order(wanted, candidate.index());
+                }
+            }.order) != null) return true;
+        }
+    }
+    return false;
 }
 
 // ---- private ----

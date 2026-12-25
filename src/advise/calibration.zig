@@ -46,7 +46,6 @@ pub const Sizes = struct { machine: calibrate.Options, reference: reference.Size
 pub const everyday: Sizes = everyday: {
     var sizes: Sizes = .{ .machine = calibrate.full, .reference = reference.full };
     sizes.machine.host.instances = sizes.machine.host.instances[0..4];
-    sizes.machine.card.instances = sizes.machine.card.instances[0..4];
     sizes.machine.host.repeats = 5;
     break :everyday sizes;
 };

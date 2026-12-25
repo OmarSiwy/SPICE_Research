@@ -51,6 +51,16 @@ struct Shifted {
         f.resize(n);
         if (single) for (Complexes* all : {&f, &value}) for (Complex& v : *all) v = Complex((float)v.real(), (float)v.imag());
     }
+    // One made elsewhere (research/campaign/card/core/inverse.zig), renumbered from its order of elimination to `lu`'s.
+    Shifted(const StaticLU& lu, FILE* made) : thin(true) {
+        double weight; unsigned size[2];
+        if (std::fread(&weight, 8, 1, made) != 1 || std::fread(size, 4, 2, made) != 2 || (int)size[0] != lu.n) refuse("inverse: no record left, or another circuit's");
+        const size_t n = size[0], entries = size[1]; std::vector<unsigned> place(n), from(n + 1); std::vector<unsigned short> others(entries); std::vector<float> values(entries), d(n);
+        if (std::fread(place.data(), 4, n, made) != n || std::fread(from.data(), 4, n + 1, made) != n + 1 || std::fread(others.data(), 2, entries, made) != entries || std::fread(values.data(), 4, entries, made) != entries || std::fread(d.data(), 4, n, made) != n) refuse("inverse: a record is cut short");
+        Ints theirs(n), ours(n); for (size_t u = 0; u < n; u++) { theirs[lu.place[u]] = place[u]; ours[place[u]] = lu.place[u]; }
+        shift = weight; f.resize(n); start.assign(1, 0);
+        for (size_t j = 0; j < n; j++) { const unsigned c = theirs[j]; f[j] = d[c]; for (unsigned p = from[c]; p < from[c + 1]; p++) { row.push_back(ours[others[p]]); value.push_back(values[p]); } start.push_back(row.size()); }
+    }
     size_t entries() const { return thin ? value.size() : f.size(); }
     void solve(const StaticLU& lu, Complexes& y) const {
         const int n = lu.n, m = lu.index.size();

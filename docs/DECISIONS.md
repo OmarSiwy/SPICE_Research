@@ -38,7 +38,7 @@ file imports `exec` for it and for the GPU vocabulary. Alternative: wrap the
 lane family in `exec` and add the functions as members, which repeats every
 member of `Lanes` in a second type.
 
-**F4. A GPU entry has explicit parameters; the launch checks them.**
+**F4. A GPU entry has explicit parameters; the launch checks them (superseded by G9).**
 Brief 6.11 default (explicit kernel parameters). A kernel declares its
 columns and `Params`, hand-writes `entry`, and `exec.Launch` verifies at
 compile time that the entry's parameter list is the flattening of the
@@ -46,6 +46,7 @@ declaration, so the wrapper cannot disagree with the body. Alternative: one
 by-value argument block (round 3, T1), which would let the entry be
 generated; whether a driver accepts a 200-byte by-value argument was never
 run on a card.
+*23 December 2026:* `exec.Launch` is gone (G2). The oracle lays every kernel's declaration flat for its launch, and an entry with another list does not compile there.
 
 **F5. The thread pool parks helpers on a futex and never spins.** Superseded by TM1.
 Chosen: persistent helper threads woken once per run through `std.Io`'s
@@ -102,7 +103,7 @@ that `build.zig` runs once per case and expects to abort with "reached
 unreachable code". Alternative: test only the predicates an assertion uses,
 which does not prove the assertion is there.
 
-**F14. The GPU oracle runs only where a CUDA device opens.**
+**F14. The GPU oracle runs only where a CUDA device opens (superseded by G9).**
 No card is reachable here and the brief forbids renting one for this step.
 The test in `tests/kernels.zig` compares the emitted kernel with the host
 bit for bit when a device opens and returns otherwise; the gap is listed in
@@ -444,11 +445,10 @@ the same name would make the two the same type.
 **P1. The machine file is ZON, every number a `Known(T)` with its evidence, and an unknown number is absent.**
 The standard library reads and writes it, a person can diff it, and a field
 the schema does not know is a parse error, so a misspelt row cannot price
-nothing silently. A path whose rows are absent is not priced (`rows_absent`)
-and its work stays on the host. Alternative: ESpice's TSV of keyed rows,
+nothing silently. A path whose rows are absent is not priced. Alternative: ESpice's TSV of keyed rows,
 which needs its own reader and writer.
 
-**P2. The example files take the end of each range that favours the host, and leave the rest absent.**
+**P2. The example files take the end of each range that favours the host, and leave the rest absent (superseded by G9).**
 `laptop_rtx4060.zon`, `a100.zon` and `h100.zon` hold only numbers from
 the brief (2.2, 2.5, 2.6), each with its label. The A100 and H100 hosts are
 the unidentified cloud core of round 4 (one core). Card memory of the RTX
@@ -459,6 +459,7 @@ everywhere: no kernel of this core has run on a card.
 `oracle_passed` is true because its walls are ESpice's own engine.
 
 **P3. The margin is 1.3, not ESpice's 3.3.**
+Since G9 it prices no card: it says when a gain of the ordering or of a forecast is more than a tie.
 1.3 is the tie margin of ESpice's placement oracle and the value its
 `calibrate` writes (`08-placement.md`). ESpice's `price.zig` on
 `development` uses 3.3, the largest error of its hand-built fixture, which
@@ -468,7 +469,7 @@ inside the tie margin, except `txl_wide_batch_1000`, whose TXL line has no
 row (a named known miss in `replay.zig`). Alternative: 3.3, safer while the
 fixture is hand-built.
 
-**P4. Rent or buy per pivot epoch: buy after the rent reaches the margin times the price of moving.**
+**P4. Rent or buy per pivot epoch: buy after the rent reaches the margin times the price of moving (superseded by G9).**
 A factor of one circuit moves to a card only when a card call is cheaper
 than a host refactor at the planned threads, and then only after
 `factor_buy_after` refactors, the first count whose saved time reaches 1.3
@@ -477,7 +478,7 @@ needs no guess of how long a pivot sequence lives. Alternative: ESpice's
 fixed device-LU bars (n and F thresholds), which the brief lists as source
 constants.
 
-**P5. The host-ceiling gate runs only where the host prices evaluation, factor and solve.**
+**P5. The host-ceiling gate runs only where the host prices evaluation, factor and solve (superseded by G9).**
 Without all three, the share that stays on the host is unknown, and the
 card must still win on price. The gate for a lane family reads the measured
 host part of the card path when the lane rows carry it.
@@ -490,7 +491,7 @@ weighed, so its gain decides only between equal priced costs. The lane
 width is the measured width of the dearest kernel, else
 `exec.width_suggested` with the reason `unmeasured_default`.
 
-**P7. A card without `oracle_passed` can be pinned, as tolerance class.**
+**P7. A card without `oracle_passed` can be pinned, as tolerance class (superseded by G9).**
 That is how the oracle itself gets run. A `reference` contract refuses the
 pin (`PinForbidden`); the planner never chooses such a card on its own.
 
@@ -1366,6 +1367,58 @@ the capacitors left it. Their charges are equal within 1e-8 in every case.
 *Open, a choice and not a fault:* ESpice's corpus wants an `.op` of such a circuit refused and a `.tran` of it run
 (`invalid/bench_topology_floating_node`). Here both run with the warning, as in ngspice 47 and Xyce.
 
+**C14. Nodes without a DC path are held while the rest climbs, and freed with the charge they began with.** (The line, written before the code.)
+C13 settles the whole circuit in time from zero volts for the sake of its few adrift nodes. `smult20`, 11,559 transistors, has one, a piece of wire between two
+capacitors that no transistor reads; its settling takes 400 steps and does not arrive, and ngspice 47 finds no point in 170 s. With that node on 1 Tohm
+to ground the ordinary ladder finds it in 2.05 s. No DC current reaches such a node, so any conductance holds it at 0 V and moves nothing else. From here a
+lane that failed on every rung and has such nodes climbs again with 1 S from each to ground; from that point the settling starts, the held nodes
+with the charge they have in the circuit at zero volts, so they end where C13 puts them. Where the second climb fails too, C13 stands as it is.
+Accepted steps are committed to transistors whose charge is summed along the path (M6), which C13 left out. The line: (1) `smult20` and `pc_frame` find a point,
+and ngspice's transient with every input still moves no node of it by 1 mV in 1 us; (2) the three layouts of C13 no slower than now, and `digital_pll_use`
+either finds a point that ngspice holds so, or fails as now; (3) the tests of C13 and K26 pass unchanged, their levels by hand; (4) every deck that has a point
+without C13 keeps its bytes; (5) at most 60 lines in `src/`. `dac` waits for `mos2-vmax`.
+*Result, 25 December 2026: held, one point by another judge than the line's.* `dac` finds its point in 0.66 s, `smult20` in 6.7, `pc_frame` in 9.6 on four cores, the least of three runs beside others' work
+and so upper bounds; ngspice 47 with KLU on one core takes 7.6 and 84 s for the first and the last, a run each, and had none for `smult20` when it was stopped at 170 s of a clock that may have run through a halt. (1) Every node put at our volts, every source held still: ngspice moves none of `smult20`, `dac`, `digital_pll`, `caravel_clocking` and
+`caravel_clocking_use` by more than 0.31 uV in 1 us (the table below). **For `pc_frame` it gives no verdict:** it cannot take its first step there under any option tried.
+**ngspice's own currents do** (`research/vs-ngspice/currents_at.py`): every node held at its volts by a source of its own, each source's current read, no Newton of the circuit in it. At our points none of the 6,486 nodes of
+`pc_frame`, 5,541 of `smult20`, 4,091 of `digital_pll` and 5,138 of either `caravel_clocking` misses its balance by 1 pA, SPICE's own tolerance; the most is 0.53 pA. `dac` misses at one of 1,092, by 3.5 pA at 5 V.
+**ngspice 47's own points do not solve its equations:** on `pc_frame` 4,581 nodes miss by over 1 pA, 415 by over 1 nA, the worst by 6.4 uA; on `dac` 900, the worst by 0.83 uA. Both came from its transient operating point, which stops at a
+time and not at rest. So the 269 nodes of `pc_frame` over 1 V apart are its error; they had been put down to two states of a memory here, for a circuit without one cross-coupled pair. Its `.op` started from either point says
+nothing: it fails on every rung and ends where its transient always ends. (2) and (4) The three layouts have today's bytes; `digital_pll_use` fails as before. (3) Pass. (5) 59 lines.
+*Two changes to the form above, each forced by a measurement.* **The settling from zero comes first, the held climb only where it fails.** The other way round `caravel_clocking_use` stood on a memory
+cell balanced between its states: it solves the DC equations, Newton finds it, and in ngspice's transient it stood for 18 ns and fell. Time from zero ends in a real state. The held climb can still
+end so, as any operating point by Newton can. **The sources are raised by shares, a sixteenth a step at most, where an adrift node ends at a transistor that sums a charge along its path** (M6: levels 1, 2, 3, 6
+and 9). Such a gate's level depends on how the sources come on, in ngspice as here: an inverter of level 1 on it has 1.16579 V where they jump, 1.14467 where they are raised, over 1 ps or
+10 us alike, and 1.15768 by ngspice's `.op`. The slow rise is the resolved path. We stand 0.08 mV from it on levels 1, 2, 3 and 6 with 1 pF behind the inverter, and up to 1.1 mV with 1 fF, where the rate itself is worth 3; before, 12 mV.
+No time is given for the rise, since none matters: the steps' own lengths do. Committing the settling's steps without raising the sources was offered for an hour as a mend and withdrawn: held against sources
+that jump it looked right, and it was 21 mV off for 12.
+*The farthest any node drifts* in ngspice's 1 us from our point, sources still:
+
+| circuit | nodes | drift | node |
+|---|---|---|---|
+| `smult20` | 5,591 | 4.3 nV | `1376` |
+| `dac` | 1,094 | 1.5 nV | `10` |
+| `digital_pll` | 4,127 | 0.31 uV | `n3752` |
+| `caravel_clocking` | 5,152 | 59 nV | `n5100` |
+| `caravel_clocking_use` | 5,152 | 0.12 nV | `n5091` |
+| `pc_frame` | 6,527 | no step taken; its currents balance | |
+| `digital_pll_use` | | no point: with every input still 406 nodes swing by over 0.6 V | |
+
+*The report cannot say "it oscillates".* The settling only knows that 400 steps went by and nothing came to rest, and `smult20`, which has a point, looks the same to it. So it says failed.
+*The oracle of a floating gate with a path charge is the slow rise, never `uic`.* Level 1, 1 pF behind the inverter, v(g):
+
+| | V |
+|---|---|
+| ngspice 47, sources raised over 1 ps, 1 ns, 100 ns, 10 us | 1.144672, 1.144671, 1.144670, 1.144669 |
+| our transient, raised over 1 ps, 1 ns | 1.144664, 1.144650 |
+| our operating point, C13 and C14 | 1.13273, 1.14475 |
+| ngspice 47, sources that jump (`uic`), at 200 ns and at 2 us alike | 1.16579 |
+| ngspice 47, `.op` | 1.15768 |
+
+*The two judges see different things.* Currents that balance show a solution, and a latch between its states has them too; a microsecond in time shows that it stays, and a node that only leaks looks still whatever it holds.
+*Why 1 S holds the nodes.* No DC current reaches them, so any conductance puts them at 0 V exactly. `gmin` would do for a lone node and not for an island with resistors inside: 1,000 S beside
+1e-12 S leaves too few digits, and K26's test refuses the factor.
+
 ## The transient loop and B5 (plan phase 2)
 
 **T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**
@@ -2034,6 +2087,27 @@ SkyWater's now agree to 1e-8. Three of GlobalFoundries' stay 4e-4 to 7e-4 away i
 rest nothing, each by the model and by the kernel that takes the card; SkyWater's plain and drawn ones have one. ngspice judges them by its 4.8 code, whatever version the kit's card asks for. GlobalFoundries' cards set `vtl`: the drain's conductance is held to
 1e-3 there, since ngspice's lies up to 8e-4 from the slope of its own current (5e-4 at 3 V with the body half a volt further down, where ours is that slope to eight digits).
 *Of our published comparisons* only decks with SkyWater's cards can have met it. Five were run before and after (713c291a, 6479fbbe): `sky_1k`, `sky_10k`, `drawn_1k` and `drawn_10k` take the same steps and iterations (1,398, 349, 1,397 and 340) and their volts lie within 1.8e-10; `sky_pll_use` takes the same 1,017 steps, 3,625 iterations for 3,626, and lies up to 5 mV aside on an edge of 1e11 V/s, 50 fs, 0.2 mV in the mean square. The drawn ones were timed anew (DN4). The bench's cards have no `alpha0`, so `sram_10k`, `logic_10k`, `layout_100k`, the layouts of `caravel_clocking`, `digital_pll` and RAM128 and the other 80 decks draw what they drew.
+*Eleven causes more* (25 December). `steps` drew 2,000 random cards against ngspice 47: a third of those that were off gave `vbx`, and without it 76 of the 1,908 that have an answer were. Then a script compared every assignment of `b4temp.c` and `b4ld.c` with the file (`research/models/assignments.py`), which also found two that no card at its nominal temperature shows. A bias with the body over the drain, new in `steps`' script, showed two, and `analyses` the last, on the fixture's own card.
+
+| Cause | Counts where | Met by |
+|---|---|---|
+| `vbx` of the card was worked over | neither `k1` nor `k2` given | none |
+| Tunnelling went with the volts behind the depleted gate | `igcmod` or `igbmod` with `ngate` | none |
+| The oxide of a metal gate from the model's threshold, not the device's | `mtrlmod=1` with `delvto` or stress | none |
+| The threshold's slope with silicon's permittivity | `mtrlmod=1` with `epsrsub` | none |
+| `ucs` did not follow the temperature; `ud` only under `tempmod=3` | `mobmod=3`; `ud` with `ud1` | none, so SkyWater's `tnom` of 30 shows neither |
+| An end by `rgeomod` took 0.2 um for a distance of zero, or conducted backwards for one below it | `rsh` with `rgeomod` 2 to 8 and no `nrd` or `nrs` | none |
+| An overlap below zero was set to zero | `cgsl` or `cgdl` over `dlc` times the oxide's capacitance, `cgso` left out | none |
+| `dlcigd` left out was `lint` and not `dlcig` | `igcmod` with `dlcig` | none: PTM's cards give no `dlcig`, the kits' have `igcmod=0` |
+| The drain's junction was set up only where the source's has a current, so it did not conduct forward | `as=0 ps=0` beside a drain with an area, the drain under the body | 554 of the 6,349 transistors of GlobalFoundries' 64x8 memory, 4,362 of 29,933 in its 512x8, nearly all of them the cells' access transistors, and 32 in SkyWater's level shifters; no deck of ours |
+| The slope of the charge layer's thickness was noise: a number e^30 too large times 1 - 1, in VerA's derivative two terms and in `b4ld.c` one | `capmod=2`, volts over the oxide near 34 times `toxp` in 1e-8 m over `acde`: 0.3% of the gate's current at 6 V over 1.5 nm | small signal and Newton's matrix alone, the charge was right; SkyWater's plain transistors as drawn are within 1.2e-3 of ngspice 47 in every capacitance |
+
+No card of either kit, the netlists or the decks meets one of the first nine, and no deck has a transistor of the tenth, so nothing published moves. The tenth's charge was right, against ngspice to every digit at 37 biases, so no cell was faster for it.
+*In use* the drains of the tenth hardly pass their body. The 64x8 memory at 5 V, without the mend, one corner, no wires' capacitances: a supply rising in 100 ns, a word written twice and read back right, another written, the supply falling in 100 ns. Of the 554 the furthest goes 0.27 V forward, a transistor of the decoder, where some 1e-11 A were missing; no storage node of a cell goes a millivolt under ground. With the supply at nothing two stand 0.5 V forward.
+*What random cards still show and is ngspice's:* `ku0` with `sa` and `sb`, and `ku0we` with `wpemod`, since ngspice 47 multiplies by `mulu0` what it had before both: 0.5% on random cards, and on SkyWater's own 1.8 V p card with `sa` and `sb` given 2% of the drain's current and up to 18% of the body's (its head agrees to 3e-16 there too, so a transistor with stress is judged by the head); with `rbodymod=2` a body current of 3e-13 A, one rounding of a volt across the 1,000 S it puts for `rbpb`, in 47 and the head alike.
+*And ours, left:* an end that `rgeomod` gives no length is 1,000 S here and no node in ngspice, 2e-7 of the current; one random card made 3% of it with a `keta` of 2e7.
+*The last one is a kind,* and `research/models/cancelling.py` searches the model files for it: a square root of x x + d with an exponential in x. In this file five more, all bounded: a size's power, or `Vgsteff`, whose exponential stands in a denominator. In BSIM3's charges, being written, the same line of the same `capmod=3`. In the other files none by reading, the quadratic roots of BSIM-SOI's and UTSOI's surface potentials not measured.
+*Not a fault of theirs:* the sign of `vddeot` looked as if it turned with every p transistor of one card; one, two, three and four of them draw the same to twelve digits (a local of that name).
 
 ## The model library (production models precompiled)
 
@@ -3605,7 +3679,7 @@ parameters drawn, not swept), which the session does not carry.
 
 ## GPU: the bitwise oracle on cards, the calibration tool, measured machine files (plan phase 6)
 
-**G1. One oracle test per exported CUDA entry, each entry's output equal bit for bit, a produced NaN equal as a class.**
+**G1. One oracle test per exported CUDA entry, each entry's output equal bit for bit, a produced NaN equal as a class (superseded by G9).**
 `tests/gpu_oracle.zig` holds one test per entry `kernel.exported` lists
 (31 today: `sample_exponential`, the eight hand-written models'
 `linearize` and `residual`, `gather`, `reduce`, `em1_limit`, `em1_shift`,
@@ -3627,7 +3701,7 @@ installed program; `zig build test`, which runs on any host, passes them
 (`runs_on_any_host` in `tests/runner.zig`). Alternative: a tolerance;
 refused, the brief asks for bits.
 
-**G2. `exec.EntryLaunch` launches an entry by its parameter list; `Launch(K)` wraps it.**
+**G2. `exec.EntryLaunch` launches an entry by its parameter list; `Launch(K)` wraps it (superseded by G9).**
 The solver entries take mixed `u32` and `f64` columns and scalars in an
 order of their own, which the kernel contract `K` (inputs, outputs,
 count, params) cannot name. `EntryLaunch(name, entry, backend)` reads the
@@ -3637,15 +3711,16 @@ entry's parameter types: a `Global(T)` pointer becomes a
 columns flattened, so both paths share one launch. `exec.describe` gives
 a card's name, memory, FP32:FP64 ratio, compute capability and clock from
 the driver. The device interface is unchanged (owner rule).
+*23 December 2026:* `Launch(K)` is out, 118 lines less in `src/`: only the calibration and the oracle launched through it, and each lays a kernel's columns and parameters flat in five lines. What is lost: the build named the parameter that disagreed (compile-fail case `kernel_entry_mismatch`); now the oracle names the kernel.
 
-**G3. The machine file records each row's evidence: `Sample`, `Card.driver`, `Machine.calibration`.**
+**G3. The machine file records each row's evidence: `Sample`, `Machine.calibration`.** (`Card.driver` went with G9.)
 A measured row may carry `sample = { repeats, spread }` (spread is the
 range over the median); a card its driver; the file the date and the tool
 (with its commit) that wrote it. `flaw` refuses a sample with no repeats
 or a negative spread. Nothing is guessed: a row the tool cannot measure
 is left out, and the planner refuses what it cannot price, as before.
 
-**G4. What each calibrated row measures.**
+**G4. What each calibrated row measures.** (The card's rows went with G9; the host's stand.)
 Launch and wait: the median of 2,000 launches of `sum2` over one element,
 each synchronised. Bus: the slower of upload and download of 2^25
 doubles from pageable memory, the path `DeviceColumn` takes. Stream:
@@ -3683,7 +3758,7 @@ card; G8). A later commit reaches the volume as a `diff` of the stripped
 trees, applied in order by the build script. Builds run on a 16-core CPU
 sandbox; the cards only run programs.
 
-**G6. On the cards the ReleaseFast oracle is the gate; the Debug one is reported beside it.**
+**G6. On the cards the ReleaseFast oracle is the gate; the Debug one is reported beside it (superseded by G9).**
 On every Modal GPU sandbox tried (L4 twice), the Debug build of the
 suite stops with `integer overflow` inside the test runner, before the
 runner prints its first test's name, and then prints no trace within 90
@@ -3702,7 +3777,7 @@ mask only where the count lies between 1 and the processors
 where the sandbox's `model name` reads `unknown`. Open: the Debug
 program on a card host outside gVisor.
 
-**G7. The bench prices against any machine file: `zig build bench -- machine=<file>`.**
+**G7. The bench prices against any machine file: `zig build bench -- machine=<file>`.** (The card files and their plans went with G9.)
 The planner's decisions on a calibrated file can be seen on every case
 without editing the bench's own file; with the argument, each case's
 table is followed by its plan. On the L4, A100 and H100 files the planner
@@ -3723,6 +3798,40 @@ compiled for `nvptx64` by the build as Gompute compiles the hand-written
 ones, `ptxas` per card architecture for SASS beside the PTX, and an oracle
 test per entry. Round 4 measured what it costs (research/gpu/REPORT.md
 section 5); it does not fit this phase's build budget (REQUESTS 46).
+
+**G9. The first path to a card is out: without a pin nothing leaves the host.** (A pin to a card was refused until TW12, the same day.)
+*24 December 2026.* Out of `src/`: the 31 CUDA entries and `launch.zig`, the
+card's calibration, the machine file's cards, every price and verdict on them
+(rent or buy, the host's ceiling, lane rows), the plan's `factor` backend, the
+oracle, and, by the owner's word, the `.meas` passes a card's lanes would run (`src/output/`). `main` at 106e4978 is
+the last that holds them. Kept: `exec.Backend`, `exec.device`, the pin
+`evaluate=cuda` with its refusal, and the sample kernel's entry, so that the
+build still makes a PTX and an HSACO image.
+Why: no simulation reached any of it. `run.unbuilt` refused each plan that named
+a card (request 45), so only the calibration and the oracle launched a kernel.
+What it did to a user, on this machine with its RTX 3070, before and after:
+
+| | Before | After |
+|---|---|---|
+| `estimate`, whole process, `logic_100` | 282 ms: it opened the driver for the card's name | 5 ms |
+| `estimate` says | "No graphics card: the card has not passed the bitwise oracle" | "This build runs nothing on a graphics card" |
+| `estimate --json`, `logic_100` | beside the CPU's 23.5 ms a card at 4.6 ms, which cannot run | the ways that run |
+| `calibrate` | names the card, times it, 300 lines nothing used | the host |
+| the same calibration, the card hidden | "NOT CALIBRATED: each price may be off 3x" | calibrated |
+| `evaluate=cuda` | refused: no body for that evaluate | the same |
+
+What it could do wrong: a card marked as proven in the file, a session without
+pins. A transient of 100,001 stages of the bench's ring was placed on the card,
+because the bytes over the bus were counted by tests alone, and then refused; with
+them the same plan stays on the host and runs. A sweep of 16,384
+transients of 25 stages was refused too, bus or not. `circuit-core` pinned the host and was never
+touched, and BSIM4 had no whole row on a card, so no user's circuit is known to have
+met it. Results: the same bytes on 13 circuits up to 10,000 transistors at 1
+and 4 workers, the plan's two lines about cards apart. A saved calibration that
+lists a card is not read any more: the program says so, and measuring again takes 21 s.
+What a sweep on a card would bring back is in docs/research, ES-JG.
+Alternative: keep it until the window of steps (TW12) replaces it; that path
+uses none of it, which its build showed.
 
 ## The second review
 
@@ -4907,16 +5016,16 @@ spreads are recorded and are smaller than what separates circuits.
 the time taken over the time priced (the pace) replaces the bands. A run of
 the same circuit repeats its counts, so its own record beats all others.
 
-**FC6. A card nobody measured is never picked.** Every row its evaluation
-is priced by must have been measured on a card, on this machine.
+**FC6. A card nobody measured is never picked.** Superseded by G9: no card is an option, and the answer says so.
 
 **FC7. `run.preview` is `run.run` stopped before the analysis**, not a second
 path: a plan foretold by other code would drift from the plan that runs.
 It costs a run's set-up, which is how that is timed.
 
-**FC8. A calibration names its hardware**: the processor's name, the cores,
-the card by its driver's description. On any other it is borrowed, and said
-to be. Alternative: a file per machine name; two machines share a name often.
+**FC8. A calibration names its hardware**: the processor's name and the cores.
+On any other it is borrowed, and said to be. (Until G9 the card too, which
+opened the driver in every estimate and made the host's prices strange when
+the card was away.) Alternative: a file per machine name; two machines share a name often.
 
 **FC9. The time told is `run.run`'s.** Reading the circuit is the front
 end's own. The pick is the least middle time among the ways that run; the
@@ -5582,6 +5691,46 @@ saw two counts. The nodes start on a line now. `tests/window.zig` counts the
 requests of a ladder of 1 to 16 sections at four places. *Not done:* one block of
 known size a lane, which would save the requests as well.
 
+**TW12. A card runs a window's rounds, its steps solved all at once.**
+*24 December 2026.* `evaluate=cuda` gives a transient's window (TW1) to a card, `src/window/card/`: 12 steps
+unless `window` says otherwise, 16 at most. A round assembles every step's system in one launch a kernel and solves
+them together, by GMRES behind held inverses (one a length of step, a factor 4 apart) and each row's own diagonal; a
+solve's launches are recorded once and replayed as a graph. The host decides by the window's own rules
+(`judge.zig`): the verdict, the grid ahead, the guesses, and the balance of a first step from given voltages (C12). It takes
+the start and the matrix without the devices from a window of one lane on the host, so the card has no assembly of its own.
+*What it takes:* one transient on ngspice's grid by the trapezoid, no crossing watched, behind a held factor without
+currents, its sources against ground, at most a million unknowns left in the matrix, every transistor on a kernel that has an image:
+today the bench's BSIM4 alone (`on_card` in `build/shapes.zig`). Any other pin is refused by its cause, as is one
+where no card opens. A plan that names a card runs on it or is refused (`Refusal.card`): without the memory for a run it
+says what it asked for and what was free, and one that stops midway publishes nothing. At first the host began again and only a flag said so:
+a timed run read the host's 168 s as the card's (24 December). When a planner may choose a card, its front end takes the next way on that refusal and says so.
+*Answers* (RTX 3070, against the host's window of the same width, every unknown): the same steps on four circuits, at most
+5.0e-6 V and 2.2e-8 A apart, reltol being 1e-3; the same bytes run after run, and as the kernels give on the host
+(`tests/card_window.zig`, `tests/card_oracle.zig`). Tolerance class.
+*Time*, a session's run after the process's first, four cores of a Ryzen 9 3950X beside it, in turns, ALONE:
+
+| | Transistors | `main` | RTX 3070 | | H100, its own host's CPU | Ratio | H100 over this desk's `main` |
+|---|---|---|---|---|---|---|---|
+| `digital_pll_use` | 4,343 | 994 ms | 799 | **0.80** | 395 for 3,466 ms | 0.11 | **0.40** |
+| `caravel_clocking_use` | 4,624 | 1,347 | 1,037 | **0.77** | 460 for 3,716 | 0.12 | **0.34** |
+| `logic_10k` | 10,444 | 144, 162 | 208, 216 | 1.33 to 1.45 | 134 for 308 | 0.44 | 0.83 to 0.93 |
+| `sram_10k` | 10,216 | 183, 193 | 224, 222 | 1.15 to 1.23 | 143 for 296 | 0.49 | 0.74 to 0.79 |
+
+The last column is the one to tell people: the H100's host was 1.8 to 3 times slower than this desk on the same circuits.
+*A process's first run costs more*, 140 to 360 ms here and some 435 on the H100: a driver to start and images to load. So a
+single run of a second gains nothing from this card, and nothing picks one unasked: no price is in the planner yet.
+On the H100 363 of some 416 ms do not grow with the width: the time is launches, not work.
+*Dropped:* launching applications ahead of the look (0.996 and 0.998 on the H100); recording a round's end (nothing);
+the held inverse by the rows a column meets (`held-met`: 1.010, 1.003, 0.999 on the card path).
+*Wear.* The inverses are of the matrix at the start. A solve of over 25 applications that costs more than the mean since they were made,
+their making counted as 200, has them made again of the matrix at the last published point (the held solver's rule, HF1 to HF6, at a card's price).
+Without it an extracted memory that switches ends nearly every solve at the cap of 40: 757 rounds for 119 on its first 3.5 ns. No circuit small
+enough for the suite wears them out: the check is `research/campaign/card/core/ram128.py`, a word written and read back in 1,015 steps.
+That deck, 162,890 transistors, takes this card 56.2 s for four cores' 148 in one quiet run, 136 in another; its first 300 ps, 78 steps, 11.3 for 7.9: the inverses must earn their making.
+*Width.* An entry of a held inverse is six bytes, two of them the lower half of its column's number; the upper half stands once
+a piece, and a row is cut where it changes (`card-upper`). `layout_100k`, 152,974 unknowns: 1.7 GB and some 90 MB an inverse.
+`src/` is 809 lines shorter than before G9 and this together, against `main` at 1bd95cf9.
+
 **RB8. The awake are collected and dealt, and a sleeper's rows come off one line.**
 Transistors that wake lie together, so blocks of 256 gave one of four workers 1.5 times an equal share of the evaluations. Now one pass
 tests every block and carries every element along its own line; the awake are collected batch by batch and dealt in packs of 64, a first cache of
@@ -6129,3 +6278,13 @@ coefficients of the `.model` it names are lost on the way to its B source; the m
 *An oscillator* is let go from its operating point, the named node pushed a tenth aside, for forty guessed periods of an ordinary transient; its last rise through the middle of its swing is time zero, and the time since the one before is the period Newton begins with. *Why not the core's own warm-up (`settle`):* it steps by the guess and keeps it, so a guess has to be good; here it only says how long to run. A ring of five of SkyWater's inverters is found from guesses
 between a fifth and five times its frequency, by harmonic balance within 7.9e-7 of a transient's period, by shooting of 512 steps within 2.7e-5. *Sidebands* are columns of one row a frequency, `v(out)_h-1`: a reader looks for a gain over frequency, not for every third row.
 *Noise left out is told:* `.pnoise` and `.trannoise` carry white noise alone (NO1), and every card about noise names the kinds its analysis does not have, once. *Held by* closed forms, `.ac` and `.noise` about a circuit that does not bend, a transient of twenty periods, and for the sidebands a tone of 100 uV put into a second harmonic balance: 1.3e-7 apart.
+
+**NL21. A transistor of a kit is right when it is right both ways.** The makers' benches drive the drain above the source alone, and by them 157 devices of SkyWater's and 50 of GlobalFoundries' read as ngspice's while BSIM4's ionised current left the wrong end of a reversed channel (M14, found by the held solver).
+`kits.py` runs every transistor's bench again with drain and source exchanged on its card, against ngspice 47 on the same deck, and takes the lower verdict. *What it shows:* before the mend 43 of SkyWater's 89 transistors and 6 of GlobalFoundries' 12 were off by more than 1e-3 of the curve, up to 78% (`special_nfet_pass_lvt`, at the 3.3 V its bench puts on a 1.8 V device); with it 72 and 12 are right both ways, 4 are off for a reason on record, and 13 are as below.
+*The thirteen:* where ngspice 47 writes a transistor's stress over (`b4temp.c:1763`), our forward number is the kit's record to its last digit and ngspice's is not; reversed there is no record. There the reversed verdict is `kit` when the distance from ngspice is the forward one within 5e-3 of the curve. *Why that is no excuse:* with `sa` and `sb` at 0 in a copy of the kit's files, which turns the stress off in both programs and changes nothing else, all thirteen agree with ngspice both ways, within 8e-13 of the curve.
+What no bench asks, of either kit, is a list in `research/frontend/README.md`; the first of it is charge: no bench of either measures a transistor's capacitance.
+*Past the makers' benches* (`research/frontend/beyond.py`): 16 capacitances of every transistor at 102 points, the junction and the leakage of every diode, the curves of every bipolar through saturation, the plain n and p hot and in `ss`. GlobalFoundries' 48 names have nothing of ours off: 43 are ngspice 47's (the worst capacitance by 1.4e-4 of the largest), and of 5 leakages ngspice gives its rounding. With our side 2 degrees warmer every bench goes red.
+Of SkyWater's 140, 106 are ngspice's as they are and 8 with the card marked 4.8: their cards say version 4.5, whose equations ngspice has apart (NL10), by at most 4.7e-3 of the largest capacitance. 14 stay off for a reason on record (13 the stress fault, proved as above, one a value the kit writes without quotes), of 6 leakages ngspice gives its rounding, 2 bipolars are asked wrongly by the maker's bench, and 4 are BSIM3, which has no charges here.
+*A comparison stays beside zero volts.* Three differences of tonight stood at exactly 0 V and were nobody's fault: (1) BSIM4's capacitances jump where drain and source are level, by which of them is the drain, and a loop of ngspice's lands on either side by its rounding: 13%; (2) so do the dummies of the kit's `rf_` devices, whose drain is on the bulk, where bulk and source are level: 17%;
+(3) version 4.5 makes a missing perimeter a negative one and counts its capacitance where the junction is at 0 V and nowhere else (`b4v5ld.c`, `if (vbs_jct == 0.0)`, against `if (czbssw > 0.0)` beside it): 9% there, 1.1e-3 at 2 mV. So nothing is said of it to a user. In the delay of five inverters the version is worth 0.25% without perimeters and under 0.001% drawn.
+*What a user should know instead:* a transistor without `ad`, `as`, `pd` and `ps` has no junctions to charge, and the same chain is 15% too fast, in ngspice as here. The guide says so.

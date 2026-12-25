@@ -154,9 +154,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
             if (advice.pick()) |pick| if (pick.unpriced().count() > 0 or pick.seconds.high * runs > told_from) {
                 if (circuit_core.calibrationIn(init, null) catch null) |own| {
                     calibration = own;
-                    known.hardware = try advise.hostNow(gpa, arena, io);
-                    // A deck runs on the host: its card is taken for granted, for asking starts the driver.
-                    known.hardware.card = own.hardware.card;
+                    known.hardware = try advise.hardwareNow(gpa, arena, io);
                     advice = try advise.ask(gpa, arena, io, job.session, known);
                 }
             };
