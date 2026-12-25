@@ -5245,7 +5245,7 @@ run; pages nobody writes are never mapped. Blocks double, so there are few.
 
 **KM3. The blocks go back when a run used under a quarter of them.**
 All of them, and the next run asks for what it needs: a rule with one number
-in place of one that picks blocks. The smallest always stays: 2 MiB, one huge page (KM5).
+in place of one that picks blocks. The smallest always stays: 2 MiB (KM5, KM7).
 `settle` is a call and not a guess at "nothing is in use", which also holds
 in the middle of a caller's own work.
 
@@ -5291,6 +5291,15 @@ a list that grows holds them up to 1.5 times over, the report's copy once more.
 *Measured*, busy machine, four workers: IBM's transient power grid, 238,573 unknowns at 1,425 points with one node watched: peak memory 10.38 to 1.45 GB, the writing of the points 4.2 s to 0.01.
 Not on: keeping the points in single precision or on the disk (all of it is still written at memory's speed; what nobody asked for is better not written).
 `vs-driver` names what its deck watches. The netlist reader knows the names of `.save`, `.print`, `.plot` and `.meas` and does not pass them yet (request 77).
+
+**KM7. The first block has small pages.** (Line written before the run, 25 December 2026.)
+KM5 asks huge pages for every block, and the kernel clears one whole, 2 MiB, at its first touch, whatever the run uses of it. Seen before the code, by switching huge pages off for the process
+(Ryzen 9 3950X, `vs-driver` at 1acd50ab, one core, 15 pairs, ALONE): the first run of six circuits of up to 7 transistors 250 to 364 us with them and 171 to 307 without, their second run the same to 2 us.
+*The line* (the lead's), first runs, a process each, against main 63cb59e1 and a second copy of it as control, one core:
+1. the 50 rows of the coverage table that count and take ngspice under 10 ms: median time at most 0.90 of main's;
+2. no row over 10 ms slower than 1.005;
+3. the control within 0.005 of 1 in the median of either group;
+4. the same bytes.
 
 ## The assembly (round 5, plan step 2)
 
