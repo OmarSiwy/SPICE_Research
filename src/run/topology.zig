@@ -102,7 +102,8 @@ pub const Topology = struct {
         const order = topology.sparse.column_of_step;
         if (session.overrides.linear == null and !admission.holdingMayPay(session.circuit.isLinear(), pattern, topology.sparse.counts, topology.laneCounts())) return;
         const unknowns: ?[]const u32 = if (topology.tied) |*tied| tied.unknowns else if (topology.system.reduced) |*reduced| reduced.split.unknowns else null;
-        switch (try Taken.init(gpa, pattern, unknowns, topology.system.voltage, idealEnd(session.circuit))) {
+        // A model's current without a diagonal is a source's too: a controlled one's, or its ammeter's.
+        switch (try Taken.init(gpa, pattern, unknowns, topology.system.voltage, session.circuit.unknown_count)) {
             .nothing => if (try solver.linear.held.Structure.init(gpa, pattern, order)) |structure| {
                 topology.held = .{ .structure = structure, .currents = null };
             },
