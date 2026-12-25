@@ -418,3 +418,75 @@ What a smaller error costs: worst in mV; rms in mV; points; Newton iterations ag
 | `ac_amp_100` | 2.8e-11 of the magnitude | 1.5e-11; 5.4e-12 | 1.4e-11; 5.5e-12 |
 | `op_mesh_1k` | 2.5e-13 V | 1.3e-13; 7.3e-14 | 6.4e-14; 3.2e-14 |
 | `op_mesh_1k_shuffled` | 2.2e-13 V | 1.3e-11; 4.6e-13 | 1.0e-13; 5.8e-14 |
+
+## 12. The whole set again, 25 December 2026
+
+Engine 0e6be8f4, ngspice 47, Ryzen 9 3950X. Every number here has its circuit, both waveforms looked at before the clock, a turn that `timed.sh` called ALONE, and its engine; `docs/paper/numbers.tsv` lists it. Records in `logs/main-25-dec`. The circuits of 10,000 in the first table ran once or twice, the others three times. *Alone* is said of the four cores a run has: others built on the rest of the machine, which slows whoever works in main memory.
+
+**What a ratio at 10,000 transistors is made of.** *Switching* is the share of transistors with a terminal that moves by half of the largest swing in the run. `logic_10k` stops at 0.36 ns, when 7% have. That alone does not make its ratio: to 2 ns 20% have, and it is 40 for 45. Two things do. **The matrix:** ngspice spends 52% of `logic_10k` in KLU's factor and 1 to 2% of `ring_10k`, `sram_10k`, `sampler_10k` and `tran_chain_10k`, where its time is the transistors' (80 to 87%). **Rest:** this core keeps the model of a transistor that does not move, which ngspice as it comes does not: it evaluates 14% of the transistors an iteration on `logic_10k`, 35 to 53% on the ring, the memory and the sampler, 1% on the chain. Where the matrix is thin and nearly all move, `logic_10k_awake`, 7.4 and 14.9 times are left. So no one number stands for 10,000 transistors.
+
+| Circuit, 10,000 transistors | Switching | ngspice, 1 core | Ours | Times | ngspice, OpenMP, 4 threads | Ours, 4 cores | Times |
+|---|---|---|---|---|---|---|---|
+| `logic_10k`, 0.36 ns | 7% | 16.2 s | 0.364 s | **44.6** | 14.7 s | 0.164 s | **89.7** |
+| the same to 2 ns | 20% | 56.3 s | 1.38 s | **40.8** | 47.2 s | 0.582 s | **81.1** |
+| with SkyWater's transistors, 0.36 ns | 21% | 18.8 s | 1.08 s | **17.4** | 15.4 s | 0.446 s | **34.4** |
+| those as drawn, 0.36 ns | 21% | 30 s | 1.69 s | **17.7** | 25.8 s | 0.678 s | **38.1** |
+| those as drawn, to 2 ns | 57% | 90.9 s | 7.22 s | **12.6** | 85.7 s | 3.31 s | **25.9** |
+| `logic_10k_awake` of the coverage table (1acd50ab): 1,250 chains of four on one clock | 75% | 4.48 s | 0.61 s | **7.35** | 2.7 s | 0.181 s | **14.9** |
+
+Of 1,000 transistors: SkyWater's bare 4.9 and 5.4 times on one core and four, as drawn 4.1 and 5.2, with 66% of them switching (`two_decks.py`, which looks at two decks and then times them).
+
+**Against the fastest ngspice** of KLU and Sparse 1.3, serial and OpenMP, on the same cores (`fastest.py`, medians of three; the circuits of 10,000 and the layouts were not run again by it). Its watched nodes are nodes that move now: `tran_chain_10k` and `tran_post_2k` had been timed on nodes that stood still on both sides.
+
+| Case | Switching | Transient: 1 core | 4 cores | Whole run: 1 core | 4 cores | rms, mV: ours, ngspice |
+|---|---|---|---|---|---|---|
+| `mesh_600` | 39% | 9.9 | 14.8 | 13.9 | 22.5 | 1.002, 1.005 |
+| `sampler_1k` | 37% | 5.9 | 5.3 | 5.8 | 4.5 | 1.156, 1.154 |
+| `ring_1k` | 69% | 8.9 | 6.8 | 8.6 | 5.8 | 0.508, 0.417 |
+| `tran_chain_1k` | 4% | 24.5 | 13.9 | 24.4 (ours 25.9 to 171 ms) | 4.1 (ours 22.4 to 399 ms) | 0.878, 0.855 |
+| `sram_1k` | 39% | 6.7 | 6.7 | 6.3 | 4.4 | 2.494, 2.495 |
+| `logic_1k` | 33% | 7.8 | 5.9 | 7.7 | 5.6 | 1.045, 1.045 |
+| `tran_post_2k` | under 1% | 18.2 | 29.8 | 18.9 | 31.9 | 0.744, 0.736 |
+
+**The 36 cases of `compare.py`**: ngspice's serial build with KLU against the core on one worker and on two; medians of three, ms. *Apart*: the farthest the two answers lie from each other, in volts, or as a share for AC.
+
+| Case | Transistors | Switching | ngspice | Ours, 1 | 2 | Times, 1 | 2 | Apart |
+|---|---|---|---|---|---|---|---|---|
+| `op_chain_100` | 100 | - | 2.77 | 0.523 | 0.509 | 5.29 | 5.44 | 7.8e-15 |
+| `op_chain_1k` | 1,000 | - | 74.5 | 1.67 | 1.27 | 44.61 | 58.43 | 4.4e-16 |
+| `op_chain_10k` | 10,000 | - | 4,190 | 12.5 | 10 | 335.96 | 417.62 | 4.4e-16 |
+| `tran_chain_100` | 100 | 36% | 58.5 | 11.9 | 8.21 | 4.91 | 7.12 | 1.9e-11 |
+| `tran_chain_1k` | 1,000 | 4% | 622 | 25.4 | 20.5 | 24.44 | 30.28 | 1.8e-04 |
+| `tran_chain_10k` | 10,000 | under 1% | 13,386 | 225 | 136 | 59.53 | 98.72 | 1.8e-04 |
+| `tran_post_200` | 200 | 4% | 142 | 29 | 21.9 | 4.89 | 6.48 | 7.7e-12 |
+| `tran_post_2k` | 2,000 | under 1% | 3,135 | 152 | 93.7 | 20.62 | 33.44 | 3.0e-05 |
+| `dc_sweep_64` | 100 | - | 21 | 3.54 | 2.05 | 5.92 | 10.24 | 1.5e-04 |
+| `dc_sweep_1024` | 100 | - | 193 | 36.4 | 18.3 | 5.30 | 10.55 | 3.7e-04 |
+| `ac_cs_1001` | 1 | - | 1.53 | 1.77 | 0.62 | 0.87 | 2.47 | 5.6e-12 |
+| `ac_amp_100` | 100 | - | 21.9 | 5.02 | 4.15 | 4.36 | 5.27 | 2.9e-11 |
+| `op_mesh_1k` | 1,152 | - | 211 | 12.6 | 11.2 | 16.77 | 18.88 | 1.8e-13 |
+| `ring_100` | 92 | 80% | 51.6 | 10.4 | 7.25 | 4.95 | 7.13 | 8.5e-11 |
+| `ring_1k` | 972 | 69% | 542 | 58.4 | 38 | 9.27 | 14.26 | 1.5e-03 |
+| `ring_10k` | 10,044 | 35% | 5,407 | 323 | 180 | 16.76 | 30.00 | 9.4e-05 |
+| `logic_100` | 98 | 54% | 112 | 24.6 | 16.6 | 4.54 | 6.73 | 1.3e-10 |
+| `logic_1k` | 1,046 | 33% | 1,316 | 169 | 117 | 7.77 | 11.26 | 1.0e-04 |
+| `logic_10k` | 10,444 | 7% | 16,068 | 373 | 222 | 43.10 | 72.40 | 3.7e-04 |
+| `sram_100` | 92 | 57% | 32.5 | 7.65 | 5.42 | 4.24 | 5.99 | 2.6e-08 |
+| `sram_1k` | 1,032 | 39% | 360 | 56.5 | 40.8 | 6.37 | 8.82 | 1.1e-04 |
+| `sram_10k` | 10,216 | 19% | 6,761 | 558 | 316 | 12.11 | 21.37 | 5.6e-05 |
+| `sampler_100` | 104 | 37% | 67.5 | 14.5 | 9.94 | 4.64 | 6.79 | 1.7e-12 |
+| `sampler_1k` | 962 | 37% | 649 | 112 | 68.8 | 5.79 | 9.44 | 8.2e-05 |
+| `sampler_10k` | 9,620 | 35% | 6,868 | 497 | 277 | 13.81 | 24.76 | 1.1e-04 |
+| `mesh_16` | 32 | 100% | 12.3 | 4.3 | 3.69 | 2.87 | 3.34 | 1.9e-07 |
+| `mesh_16_stiff` | 32 | 100% | 12.3 | 4.26 | 3.62 | 2.89 | 3.40 | 3.2e-07 |
+| `mesh_100` | 128 | 88% | 74.4 | 16.9 | 14 | 4.41 | 5.30 | 3.5e-07 |
+| `mesh_600` | 648 | 39% | 1,225 | 91.5 | 67 | 13.39 | 18.28 | 1.4e-04 |
+| `rc` | 0 | - | 0.346 | 0.654 | 0.505 | 0.53 | 0.69 | 8.9e-16 |
+| `rlc` | 0 | - | 0.432 | 0.508 | 0.497 | 0.85 | 0.87 | 2.4e-15 |
+| `ladder_20` | 0 | - | 0.744 | 0.584 | 0.556 | 1.27 | 1.34 | 2.3e-14 |
+| `one_transistor` | 1 | - | 0.707 | 0.861 | 0.734 | 0.82 | 0.96 | 1.6e-12 |
+| `logic_100_m4` | 98 | 54% | 116 | 25 | 17.2 | 4.63 | 6.74 | 1.3e-10 |
+| `tran_post_200_shuffled` | 200 | 4% | 150 | 34.6 | 25.1 | 4.32 | 5.95 | 7.8e-12 |
+| `op_mesh_1k_shuffled` | 1,152 | - | 312 | 19 | 17.7 | 16.42 | 17.61 | 1.3e-11 |
+
+Slower than ngspice on one worker: `ac_cs_1001`, `rc`, `rlc`, `one_transistor`, all under 2 ms. `logic_1k`, `logic_10k`, `sram_10k` and `mesh_16_stiff` do not pass the strict mode in which the core is to publish ngspice's own points to 1e-9 V (one or two iterations apart, or a step that ends on a corner to the last digit, SC13); their answers lie as close as the last column says.

@@ -5,7 +5,7 @@
 
 NGSPICE_THREADS=2,4 adds ngspice's OpenMP build on so many threads (its evaluation alone is threaded).
 
-ngspice 45.2 with KLU, one thread, one node saved: its own `Transient analysis time`. Ours: `loop_s` or `loop_ms`, the loop
+ngspice 47 with KLU, one thread, one node saved: its own `Transient analysis time`. Ours: `loop_s` or `loop_ms`, the loop
 from the first step to the last, every node of every point kept. Both leave out reading, set-up and the operating point. Medians of
 REPEATS (5); the added error and the parts come from a run of their own.
 """
@@ -91,9 +91,9 @@ def main():
     for case in sys.argv[1].split(","):
         stock, mine = [], {}
         teams = {int(t): [] for t in os.environ.get("NGSPICE_THREADS", "").split(",") if t}
-        for s in sides:                         # one run first: a program may refuse a case
+        for s in sides:                         # one run first: a program may refuse a case, and its waveform is looked at before its time
             try:
-                ours(case, s)
+                cases.beside_ngspice(case, lambda word: ours(case, s, word))
                 mine[s] = []
             except ValueError as why:
                 print(f"{case}: {s} {why}")

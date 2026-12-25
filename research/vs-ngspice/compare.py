@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ngspice 45.2 against the circuit core on the same circuits: one description
+"""ngspice 47 (what `NGSPICE` names) against the circuit core on the same circuits: one description
 per case in; an ngspice deck and a core description written from it, both
 simulators timed on this machine, their answers and counts compared, and one
 JSON record per case out (`logs/<case>.json`).
@@ -896,8 +896,8 @@ def measure(name, runs, extras):
             record[key] = core_summary(core_runs[key])
         if kind == "tran":
             record["counts_beyond_ngspice"] = compare_counts(name, record["ngspice"], record["core_1"])
-        instr = run_ngspice(NGSPICE_INSTR, deck, work, name + "_instr")
-        record["ngspice_bsim4"] = bsim4_instr(instr["log"])
+        # The instrumented build is another machine's: without it the record has no split of BSIM4's load.
+        record["ngspice_bsim4"] = bsim4_instr(run_ngspice(NGSPICE_INSTR, deck, work, name + "_instr")["log"]) if os.path.exists(NGSPICE_INSTR) else {}
         record["profile"] = profile("release_probe", description, work, name)
         if kind == "op" or name == "dc_sweep_64":
             record["profile_continuation"] = profile("release_probe", description, work, name,

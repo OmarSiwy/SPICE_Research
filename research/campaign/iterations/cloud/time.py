@@ -2,7 +2,7 @@
 """The relaxation against ngspice on one machine, interleaved. `time.py <case> <threads,...> [name=value ...]`
 VARIANTS="ci-relax-timed / ci-relax-packed batch=8 / ..." times several programs in the same turn (default: ci-relax-timed).
 
-ngspice: stock 45.2 on one thread with its two solvers (Sparse 1.3, its default, and KLU), and its OpenMP build on the most
+ngspice: stock 47 on one thread with its two solvers (Sparse 1.3, its default, and KLU), and its OpenMP build on the most
 threads asked. Its time is its own `Transient analysis time`; ours the loop from the first step to the last. Both leave out
 reading, set-up and the operating point. Writing the results is off for ngspice (one node is saved) and in for us."""
 import json
@@ -57,6 +57,8 @@ if max(threads) > 1:
 for v in VARIANTS:
     for t in threads:
         sides[f"{' '.join(v)}, {t}"] = lambda v=v, t=t: ours(v, t)["notes"]["loop_ms"] / 1e3
+for v in VARIANTS:
+    cases.beside_ngspice(case, lambda word: ours(v, 1, (word,)))
 seconds = {k: [] for k in sides}
 for _ in range(repeats):
     for name, run in sides.items():
