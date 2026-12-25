@@ -72,6 +72,8 @@ pub const Model = struct {
         if (std.mem.eql(u8, name, "bsim4va")) {
             return if (warmer == 0) null else "ngspice reads 'dtemp' of a BSIM4 transistor and leaves it as cold as the rest; here it is as much warmer as it says, as ngspice's manual has it (1.4)";
         }
+        // `b3soiddtemp.c` works a size out once, and gives it to the transistor it does it for.
+        if (std.mem.eql(u8, name, "b3soidd")) return "ngspice gives the leakage that holds a floating body to the first transistor of each size alone, so that a second equal one draws up to 2% less under its threshold; here equal ones are equal";
         const bipolar = std.mem.eql(u8, name, "gummel_poon");
         if (!bipolar and !std.mem.eql(u8, name, "diode")) return null;
         var area: f64 = 1;

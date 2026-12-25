@@ -723,7 +723,8 @@ module b3soidd(d, g, s, e);
         t1 = vdsat - vdsx - delta;
         t2 = sqrt(t1 * t1 + 4.0 * delta * vdsat);
         vdseff = vdsat - 0.5 * (t1 + t2);
-        if (vdseff > vdsx) vdseff = vdsx;
+        // Rounding alone puts it over vds; at vds of 0 the smooth form keeps its slope.
+        if ((vdseff > vdsx) && (vdsx > 0.0)) vdseff = vdsx;
         diffvds = vdsx - vdseff;
 
         // ============ output resistance (ld.c:1834-2025) =================

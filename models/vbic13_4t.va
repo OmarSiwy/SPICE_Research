@@ -20,6 +20,8 @@
 //  vbicsetup.c:42 takes 27 whatever they say.
 //  25 December 2026: rcx, rbx, re and rs of 0 are no resistance, their nodes one (vbicsetup.c:417-476); they were a milliohm. gmin is
 //  the simulator's, which was 1e-12 whatever the deck asked for, and counts once a device (vbicload.c:760-771, as ngspice's head 5314f238 has it).
+//  A transistor heats itself where rth is over 0 and selft, if given, is 1 (vbicsetup.c:471-480); at rth of 0 it did so across 1 mK/W.
+//  ngspice's needs a fifth node for it, its temperature (inp2q.c ties one that is not named to ground): the reader gives this one no rth.
 //
 //   1. Functions redefined to work properly in Verilog-A, previously
 //      they were substituted by special code to generate .va files
@@ -1008,6 +1010,7 @@ branch (xf2)          c_xf2;
 //
 
 `MPRco( rth       ,   0.0     ,"C/W"       ,   0.0,   inf, "thermal resistance")
+parameter integer selft = 1; // heats where rth is over 0, unless the card gives another number here
 `MPRco( cth       ,   0.0     ,"J/C"       ,   0.0,   inf, "thermal capacitance")
 
 //
@@ -1356,7 +1359,7 @@ analog begin : analogBlock
         Ge       =  re>0.0 ? 1.0/re_t : 0.0;
         Gbp      =  1.0/max(rbp_t,1.0e-2);
         Gs       =  rs>0.0 ? 1.0/rs_t : 0.0;
-        Gth      =  rth_t>1.0e-3 ? 1.0/rth_t  : 1.0e3;
+        Gth      =  rth>0.0 ? 1.0/rth_t : 0.0;
         Ivef     =  vef_t>0.0    ? 1.0/vef_t  : 0.0;
         Iver     =  ver_t>0.0    ? 1.0/ver_t  : 0.0;
         Iikf     =  ikf_t>0.0    ? 1.0/ikf_t  : 0.0;
@@ -1768,8 +1771,10 @@ analog begin : analogBlock
         if (rs > 0.0) I(b_rs) <+ Irs; else V(b_rs) <+ 0.0;
         I(b_xf1) <+ Ixf1;
         I(b_xf2) <+ Ixf2;
-        Pwr(b_rth) <+ Irth;
-        Pwr(b_ith) <+ Ith;
+        if ((rth > 0.0) && (selft == 1)) begin
+            Pwr(b_rth) <+ Irth;
+            Pwr(b_ith) <+ Ith;
+        end else Temp(b_rth) <+ 0.0;
     end // loadStatic
 
     begin : loadDynamic
@@ -1785,7 +1790,7 @@ analog begin : analogBlock
         // excess-phase or thermal ones.
         (* vera_lte = 0 *) I(c_xf1) <+ ddt(Qxf1);
         (* vera_lte = 0 *) I(c_xf2) <+ ddt(Qxf2);
-        (* vera_lte = 0 *) Pwr(b_rth) <+ ddt(Qcth);
+        if ((rth > 0.0) && (selft == 1)) (* vera_lte = 0 *) Pwr(b_rth) <+ ddt(Qcth);
     end // loadDynamic
 
     //

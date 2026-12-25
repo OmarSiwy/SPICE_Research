@@ -530,6 +530,17 @@ test "a memory cell of SkyWater's own transistors is written and read as in ngsp
         \\rbr dr br 20k
         \\.options reltol=1e-4 abstol=1e-15 vntol=1e-8
         \\.tran 1p 12n 0 10p
+test "a VBIC transistor with four nodes stays as cold as ngspice's, whatever its thermal resistance, and the reader says so" {
+    // Oracle: ngspice 47 and its head draw the same with `rth=300 selft=1`, `selft=0` and without: `inp2q.c` ties the node that is not
+    // named, the transistor's temperature, to ground. 17 K, which 19 mA at 3 V make across 300 K/W, would be 2% of the base's current and more.
+    if (!@hasField(device.Kind, "vbic13_4t")) return error.SkipZigTest;
+    const body =
+        \\heat
+        \\.model q npn level=4 is=1e-16 ibei=1e-18 ibci=1e-17 rcx=8{s}
+        \\v1 c 0 3
+        \\v2 b 0 0.85
+        \\q1 c b 0 0 q
+        \\.op
         \\
     ;
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -563,6 +574,37 @@ test "a memory cell of SkyWater's own transistors is written and read as in ngsp
     try testing.expectApproxEqAbs(0.2516159645, lifted[1], 1e-6);
     try testing.expectApproxEqAbs(0.9780452298, sunk[0], 1e-5);
     try testing.expectApproxEqAbs(0.9780453486, sunk[1], 1e-5);
+    const warm = (try answerWith(arena.allocator(), &notes, try arena.allocator().print(body, .{" rth=300 selft=1"}))).results[0];
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "'rth'") != null);
+    const cold = (try answerWith(arena.allocator(), &notes, try arena.allocator().print(body, .{""}))).results[0];
+    try testing.expectEqual(try last(cold, "i(v1)"), try last(warm, "i(v1)"));
+    try testing.expectApproxEqRel(-0.01870239173, try last(warm, "i(v1)"), 1e-6);
+}
+
+test "two equal floating-body transistors draw one current, and the reader says once that ngspice's do not" {
+    // Oracle: symmetry. `b3soiddtemp.c:744` of ngspice 47 stands inside the working out of a size, which the second of a size goes without;
+    // a third, 1e-7 wider, draws the first's again there (docs/DECISIONS.md M13).
+    if (!@hasField(device.Kind, "b3soidd")) return error.SkipZigTest;
+    const deck =
+        \\bodies
+        \\.model n nmos level=56
+        \\v1 a 0 0.9
+        \\v2 b 0 0.9
+        \\v3 g 0 0.675
+        \\m1 a g 0 0 n l=1e-6 w=1e-5
+        \\m2 b g 0 0 n l=1e-6 w=1e-5
+        \\.op
+        \\
+    ;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const drawn = (try answerWith(arena.allocator(), &notes, deck)).results[0];
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "floating body") != null);
+    try testing.expectEqual(try last(drawn, "i(v1)"), try last(drawn, "i(v2)"));
 }
 
 test "a transistor's dtemp warms it, and the reader says once that ngspice leaves a BSIM4 cold" {

@@ -308,6 +308,8 @@ def card(kind, seed, number, always, never, given=(), started=None):
     if {"ad", "as", "pd", "ps"} <= set(of.element) and dice.random() < 0.2:  # a junction at one end alone, as where two transistors share one
         bare, whole = dice.choice(("sd", "ds"))
         element |= {"a" + bare: 0, "p" + bare: 0, "a" + whole: of.element["a" + whole](dice), "p" + whole: of.element["p" + whole](dice)}
+    if kind == "bsim3v31":  # under the channel's width the first transistor of ngspice's list alone gets a sidewall (`b3v1ld.c`)
+        element |= {side: 2.2 * element.get("w", 5e-6) for side in ("pd", "ps")}
     if "binned" in never and not bases:  # a kit's are what makes it its card
         never = {*never, *(name for name, draw in of.card.items() if hasattr(draw, "seldom"))}
     if kind == "vbic13_4t" and model.get("avc1"):
@@ -334,7 +336,8 @@ def deck(kind, cards, tail):
             # b3soi*temp.c gives the body's leakage floor to the first transistor of each size alone, so each here has a width of its own.
             alone = {"w": f"{element.get('w', 5e-6) * (1 + 1e-9 * at):.12g}"} if kind.startswith("b3soi") else {}
             lines.append(f"{of.letter}{here} {nodes} m{number} {spelled(element | alone)}")
-    return "\n".join([*lines, ".options reltol=1e-7 abstol=1e-16 vntol=1e-10 gmin=1e-15", *tail, ".end", ""])
+    # `b3v1ld.c` counts gmin twice at the bulk.
+    return "\n".join([*lines, f".options reltol=1e-7 abstol=1e-16 vntol=1e-10 gmin={'1e-18' if kind == 'bsim3v31' else '1e-15'}", *tail, ".end", ""])
 
 
 def places(kind, number):

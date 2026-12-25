@@ -80,7 +80,7 @@ CARDS = {
     # BSIM3's charges by each of its four models, by each version ngspice keeps code of its own for, with bins, overlaps and junctions.
     "bsim3_sheet": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.2.4 capmod=0 xpart=1 tox=9e-9 cgso=2e-10 cgdo=3e-10 cgbo=1e-10 cj=1e-3 cjsw=3e-10 pb=0.8", "w=1e-5 l=1e-6 ad=1e-11 as=2e-11 pd=2.2e-5 ps=2.4e-5", SHORT, ""),
     "bsim3_bins": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.2.2 capmod=2 xpart=0.5 binunit=2 tox=5.8e-9 nch=2.4e17 k1=0.33 k2=0.04 lk1=9e-8 wk1=3e-8 pk1=-2.4e-14 lk2=-3.2e-8 la0=6.4e-7 a0=-1 lags=1.1e-6 ags=-4 lkt1=-1.7e-8 tnom=45 cgsl=1e-10 cgdl=2e-10 tcj=1e-3 tpb=1e-3", "w=5e-6 l=2.5e-7 ad=3e-12 as=3e-12 pd=1.1e-5 ps=3e-6", SHORT, ""),
-    "bsim3_first": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.1 tox=7e-9 capmod=1 dlc=2e-8 clc=3e-7 js=1e-3", "w=1e-5 l=5e-7 ad=1e-11 as=1e-11 pd=2.2e-5 ps=2.2e-5", SHORT, ""),
+    "bsim3_first": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.1 tox=7e-9 capmod=1 dlc=2e-8 clc=3e-7 js=1e-3", "w=1e-5 l=5e-7 ad=1e-11 as=1e-11 pd=2.2e-5 ps=2.2e-5", [bias for bias in SHORT if bias[1] > 1], ""),  # below it 47 has gmin twice at the bulk
     "bsim3_layer": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.3.0 capmod=3 xpart=0 tox=4e-9 nch=4e17 ngate=1e20", "w=1e-5 l=5e-7 ad=1e-11 as=1e-11 pd=2.2e-5 ps=2.2e-5", SHORT, ""),
     # The charge layer's thickness is an exponential here that its smoothing holds: the slope is that times 1 - 1.
     "bsim3_strong_gate": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.3.0 capmod=3 tox=2e-9 nch=2e16", "w=5e-6 l=5e-6", [(0.1, 5.0, -1.5), (0.1, 6.0, -1.5), (1.0, 6.0, -1.5)], ""),
@@ -101,7 +101,8 @@ CARDS = {
     "vbic_drift": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 rci=300 vo=1 gamm=1e-11 vef=60", "", [(c, b) for c in (0.1, 0.6, 3.0) for b in (0.6, 0.75, 0.85)], ""),
     "vbic": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 cje=3e-14 cjc=8e-15 cjcp=1.5e-14 isp=1e-19 tf=1.2e-12 rcx=8 rbx=12 re=2 rs=20", "", BIPOLAR, ""),
     # Without its outer resistances, whose nodes are then the terminals; and its leakage by GMIN, which is the device's and not its area's or its copies'.
-    "vbic_bare": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=1e-15 ibei=1e-17 ibci=1e-17 rci=0.01 rbi=0.01 rbp=0.01", "area=8", BIPOLAR, "head"),
+    # Not at 0.3 V, where the head's four currents miss each other by 6e-12 A, and only when it solves to under 1e-6.
+    "vbic_bare": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=1e-15 ibei=1e-17 ibci=1e-17 rci=20 rbi=20 rbp=20", "area=8", [bias for bias in BIPOLAR if bias[1] > 0.5], "head"),
     "vbic_leakage": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=1e-20 ibei=1e-22 ibci=1e-22 rcx=8 rbx=12 re=2 rs=20", "area=4 m=3", BIPOLAR, "head"),
     "bsim4_delvto": ("bsim4va", "m", ("nmos", "pmos"), "", "w=1e-6 l=1e-7 delvto=-0.05", [(d / 3, g / 4, b / 3) for d, g, b in MOS], ""),
     "bsim4_ends": ("bsim4va", "m", ("nmos", "pmos"), "rsh=20", "w=1e-6 l=1e-7 nrd=3 nrs=1", SHORT, ""),
