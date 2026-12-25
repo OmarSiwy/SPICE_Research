@@ -102,7 +102,7 @@ pub fn read(evaluator: *Evaluator, arena: Allocator, row: u32) Error!Card {
             continue;
         }
         const before = cursor;
-        const item = cursor.item().?;
+        const item = cursor.item() orelse break;
         if (item.key != 0) {
             if (!card.is_fft) return refuse(evaluator, .unsupported, at, "'{s}' of a .four is not read", .{names.spelled(&item.key)});
             try setting(evaluator, &cursor, &card, names.spelled(&item.key), at, end);

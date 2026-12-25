@@ -46,7 +46,7 @@ BELOW, BESIDE, GATES, HERTZ, END = 0.6, 1e-3, 17, 1e6, 0.29
 # The marked copy of SkyWater's kit, made when it is first asked for.
 COPY, LOCK = [], threading.Lock()
 STRESS = "ngspice 47 writes the stress on its mobility over with mulu0 (b4temp.c:1763); with sa and sb at 0 it is ngspice's (docs/DECISIONS.md NL21)"
-OURS = {"_aF0": STRESS, "nfet_20v0_nvt": "the kit writes a threshold's value without quotes, and ngspice ends it at the blank (docs/REQUESTS.md 76)"}
+OURS = {"_aF0": STRESS}
 PLAIN = ("sky130_fd_pr__nfet_01v8", "sky130_fd_pr__pfet_01v8", "nfet_03v3", "pfet_03v3")
 
 
