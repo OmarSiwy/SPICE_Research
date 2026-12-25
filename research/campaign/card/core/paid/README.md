@@ -1,6 +1,6 @@
 # The paid run of a large extracted layout
 
-`layout_100k` (162,890 transistors, 153,020 nodes) on one H100: 300 ps of it, and `layout_rw`, the same memory writing a word and reading it back (`../ram128.py`, 1,015 steps). **It ran once, on 25 December 2026, 10:12 to 10:27, with the owner's yes; what came is the first section. A further run needs the owner's word again.** What it needs is all in this folder; what ran is 035b2503. `run.py` clones a branch by its name, `BRANCH`: a later run puts one on GitHub for its hour and takes it away after. `run.py`, `run.sh` and `judge.py` replace those of the first run, which are in the history at 957ad5bb; its report is `window.md`.
+`layout_100k` (162,890 transistors, 153,020 nodes) on one H100: 300 ps of it, and `layout_rw`, the same memory writing a word and reading it back (`../ram128.py`, 1,015 steps). **It ran once, on 25 December 2026, 10:12 to 10:27, with the owner's yes; what came is the first section. A further run needs the owner's word again.** What it needs is all in this folder; what ran is 035b2503, branch `run/layout`, kept by the tag `archive-branches-2026-12-25`. `run.py` clones a branch by its name, `BRANCH`: a later run puts one on GitHub for its hour and takes it away after. `run.py`, `run.sh` and `judge.py` replace those of the first run, which are in the history at 957ad5bb; its report is `window.md`.
 
 ## What came
 

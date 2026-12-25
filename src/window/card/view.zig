@@ -115,10 +115,12 @@ pub const View = extern struct {
     guess: Global(f32),
     dx: Global(f32),
     sums: Global(f64),
-    /// The held inverses: down by rows, up by columns; one over the factor's pivots, an inverse after another.
+    /// The held inverses: down by rows, up by columns; one over the factor's pivots, an inverse after another, 1 for a part of a long row.
     products: [2]Product,
     held_pivot: Global(f32),
     unknowns: u32,
+    /// Rows of a held product: the unknowns, then room for the parts of its long rows.
+    held_rows: u32,
     /// Rows of the matrix, and of `x`.
     matrix_rows: u32,
     rows: u32,
