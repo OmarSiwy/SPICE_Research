@@ -10,6 +10,8 @@ used, and the script stops at a device whose answer, to the bench as it now is, 
 verdict that changed is printed, and the script ends with 1 only where one is worse than it was.
 Every bench is the kit's file with its names filled in, as its own script fills them. ngspice runs its control block;
 the engine, which runs none, is given the block's `dc`, `op` and `tran` lines as cards. Both are asked for the same accuracy.
+A transistor's bench is run a second time with its drain and source exchanged, for the kits drive the drain above the
+source alone; its verdict is the lower of the two, and what the second gave stands behind `reversed`.
 Per device one line: the verdict; the furthest any sampled current is from ngspice's, over the curve's largest current
 and over itself where it is above a millionth of that; the number the kit's script takes from the curves, of both; and
 the number the kit has on record, `-` where the kit has none. A transient's voltages count too, at ngspice's times. Verdicts: `same`, every current within `NEAR` of the curve's largest and the number
@@ -200,8 +202,27 @@ def theirs_of(ngspice, folder, deck, runs, mode):
     return [plots_of(file.read_bytes())[0] if file.exists() else None for file in files], took.read_text()
 
 
+def reversed_deck(text):
+    """The bench with the transistor's drain and source exchanged on its card: the channel runs the other way."""
+    turned, count = re.subn(r"^(X\S*\s+)(\S+)(\s+\S+\s+)(\S+)(\s+\S+\s.*fet_)", r"\1\4\3\2\5", text, flags=re.M | re.I)
+    if count != 1:
+        raise ValueError(f"{count} transistors in a bench of one")
+    return turned
+
+
 def judge(spice, ngspice, kit, kept, device):
+    """The verdict on `device`; on a transistor the lower of two, for its bench drives the drain above the source alone."""
     kind, text = kit.bench(device)
+    forth = judge_deck(spice, ngspice, kit, kept, device, kind, text)
+    if not kind.startswith(("nfet", "pfet")):
+        return forth
+    back = judge_deck(spice, ngspice, kit, kept, f"{device}.reversed", kind, reversed_deck(text))
+    verdict = min(forth[0], back[0], key=WORTH.get)
+    times = "\t".join(f"{float(a) + float(b):.2f}" for a, b in zip(forth[3].split("\t"), back[3].split("\t")))
+    return verdict, kind, forth[2] if back[0] == forth[0] == "refused" else f"{forth[2]}\treversed: {back[0]}, {back[2]}", times
+
+
+def judge_deck(spice, ngspice, kit, kept, device, kind, text):
     mine, theirs, runs = decks(text, kit.options)
     with tempfile.TemporaryDirectory() as made:
         folder = pathlib.Path(made)
