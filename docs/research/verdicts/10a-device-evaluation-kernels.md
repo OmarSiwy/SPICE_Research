@@ -349,6 +349,16 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **On a card.** The same shapes; not timed.
 - **Evidence.** [DECISIONS VK17](../../DECISIONS.md).
 
+### kernel-soi Kernels for BSIMSOI's dynamically depleted transistor: TAKEN
+
+- **What it is.** Two shapes of `b3soidd`, floating body, an n and a p, each on two cards.
+- **Measured.** `soi_ring`, 1,002 transistors, 0.273 of its time on one core and its operating point 0.317; the same points and errors on eight grids.
+- **What went wrong on the way.** VerA refused it: "its reference terminal is tied to ground". That read like a limit of the generator, and was the model's own form: five charges, each from its node to ground. They sum to zero, so four against the source say the same.
+- **Lesson.** When a generator refuses a model, compare the model's lines with one it takes before asking for a change of the generator.
+- **At vds of 0** model and kernel are both 4.6e-5 off the limit of the capacitances, neither nearer: the formulas lose the digits.
+- **On a card.** The same shapes; not timed.
+- **Evidence.** [DECISIONS VK18](../../DECISIONS.md).
+
 ### kernel-many-cards One vector over transistors of several cards: DISCARDED
 
 - **What it is.** A batch is one card, and with the old levels every width and length is one. A kernel reads its card from a table; with the table by lane, transistors of one shape and different sizes share a vector.
