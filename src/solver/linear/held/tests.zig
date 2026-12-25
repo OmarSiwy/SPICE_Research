@@ -428,7 +428,7 @@ test "currents taken out before a held solve come back as the exact factor has t
 test "controlled sources taken out before a held solve come back as the exact factor has them" {
     // Oracle: as above. Volts by volts, to ground and between two nodes, one that reads another's output, an ammeter and a coil hung on
     // such an output; a current by a current, between two nodes, one that enters the row of a node that left; and three coupled
-    // coils, each behind a wire whose current enters the others' rows, the outer end of the second the end of the first coil.
+    // coils, each behind a wire, the first behind two, whose currents enter the others' rows, the outer end of the second the end of the first coil.
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0xc012);
     var bare: Grid = try .init(gpa, 12, prng.random());
@@ -439,9 +439,9 @@ test "controlled sources taken out before a held solve come back as the exact fa
         &.{.{ .from = 40, .to = 41, .feeds = &.{ .{ .node = 70, .gain = 0.5 }, .{ .node = 71, .gain = -0.5 } } }},
         &.{ .{ .from = 40, .to = 41, .feeds = &.{.{ .node = 5, .gain = 2 }} }, .{ .from = 5, .to = 6, .reads = &.{.{ .node = 41, .gain = 0.3 }} } },
         &.{
-            .{ .from = 14, .to = 15, .feeds = &.{ .{ .node = 38, .gain = 0.4 }, .{ .node = 63, .gain = -0.2 } } }, .{ .from = 15, .to = 37, .henries = 0.2 },
-            .{ .from = 37, .to = 38, .feeds = &.{ .{ .node = 15, .gain = 0.4 }, .{ .node = 63, .gain = 0.1 } } },  .{ .from = 38, .henries = 0.2 },
-            .{ .from = 62, .to = 63, .feeds = &.{ .{ .node = 15, .gain = -0.2 }, .{ .node = 38, .gain = 0.1 } } }, .{ .from = 63, .henries = 0.1 },
+            .{ .from = 13, .to = 14, .feeds = &.{.{ .node = 38, .gain = 0.4 }} },                                 .{ .from = 14, .to = 15, .feeds = &.{.{ .node = 63, .gain = -0.2 }} }, .{ .from = 15, .to = 37, .henries = 0.2 },
+            .{ .from = 37, .to = 38, .feeds = &.{ .{ .node = 15, .gain = 0.4 }, .{ .node = 63, .gain = 0.1 } } }, .{ .from = 38, .henries = 0.2 },                                       .{ .from = 62, .to = 63, .feeds = &.{ .{ .node = 15, .gain = -0.2 }, .{ .node = 38, .gain = 0.1 } } },
+            .{ .from = 63, .henries = 0.1 },
         },
     }) |wires| {
         var grid = try bare.wired(wires);

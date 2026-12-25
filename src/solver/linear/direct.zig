@@ -198,7 +198,7 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
     }
     if (numeric.tied) |*space| {
         numeric.entries = values.jacobian;
-        read = space.enter(read);
+        read = space.enter(pool, read);
     }
     switch (numeric.member) {
         .sparse_lu => |*member| return member.refactor(symbolic.member.sparse_lu, read.jacobian, accuracy, gpa, pool, width),
