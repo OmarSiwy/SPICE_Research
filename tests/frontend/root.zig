@@ -900,9 +900,19 @@ test "an .ic without uic holds its nodes while a transient's start is solved, an
     }
     try testing.expectEqual(2, notes.rows.items.len);
     try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "as in ngspice") != null);
-    // What a coil holds the run finds.
-    try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, "coil\nv1 a 0 1\nr1 a b 1k\nl1 b 0 1u\n.ic v(b)=0.5\n.tran 1n 1u\n"));
-    try testing.expect(std.mem.find(u8, notes.rows.items[2].text, "v(b), which a coil") != null);
+    // Refused with both voltages: another than a source's, alone or in a chain, through a coil, or a controlled one's.
+    for ([_][3][]const u8{
+        .{ "v1 a 0 1.8\nr1 a 0 1k\n.ic v(a)=1.2\n", "v(a) at 1.2000 V", "at 1.8000 V" },
+        .{ "v1 a 0 1\nv2 b a 2\nr1 b 0 1k\n.ic v(b)=2\n", "v(b) at 2.0000 V", "at 3.0000 V" },
+        .{ "v1 a 0 1\nr1 a b 1k\nl1 b 0 1u\n.ic v(b)=0.5\n", "v(b) at 0.5000 V", "at 0.0000 V" },
+        .{ "v1 a 0 1\nr1 a 0 1k\ne1 b 0 a 0 2\nr2 b 0 1k\n.ic v(b)=2\n", "v(b) at 2.0000 V", "a controlled source" },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var refused: frontend.Notes = .init(testing.allocator);
+        defer refused.deinit();
+        try testing.expectError(error.Refused, answerWith(arena.allocator(), &refused, try std.mem.concat(arena.allocator(), u8, &.{ "clash\n", case[0], ".tran 1n 1u\n" })));
+        for (case[1..]) |words| try testing.expect(std.mem.find(u8, refused.rows.items[0].text, words) != null);
+    }
     const latch = "latch\nvdd vdd 0 1.8\nm1 q qb 0 0 n w=2u l=1u\nm2 qb q 0 0 n w=2u l=1u\nr1 vdd q 20k\nr2 vdd qb 20k\nc1 q 0 1f\nc2 qb 0 1f\n.model n nmos level=1 vto=0.5 kp=1m\n.tran 1p 1n\n";
     const low = (try answer(arena.allocator(), latch ++ ".ic v(q)=0.1 v(qb)=1.7\n")).results[0];
     const high = (try answer(arena.allocator(), latch ++ ".ic v(q)=1.7 v(qb)=0.1\n")).results[0];
@@ -1221,8 +1231,6 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\n.dc v1 0 1 0\n", .value, 3 },
         .{ "t\nv1 a 0 1\n.ac dec 0 1 10\n", .value, 3 },
         .{ "t\nv1 a 0 1\n.tran 0 1\n", .value, 3 },
-        .{ "t\nv1 a 0 1.8\n.ic v(a)=1.2\n.tran 1n 1u\n", .value, 3 },
-        .{ "t\nv1 a 0 1\nv2 b a 2\nr1 b 0 1k\n.ic v(b)=2\n.tran 1n 1u\n", .value, 5 },
         .{ "t\nv1 a a 1\n.op\n", .value, 2 },
         .{ "t\n.subckt s p\nx1 p s\n.ends\nx1 a s\nv1 a 0 1\n.op\n", .structure, 3 },
         .{ "t\nv1 a 0 1\n.option reltol=-1\n.op\n", .value, 3 },

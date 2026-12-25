@@ -1,13 +1,12 @@
-//! What a circuit at rest leaves open. Where a transient without `uic` starts: the volts a deck's `.ic` cards give in, the nodes its own operating point holds
-//! out. The core lets go of them at the first step (DECISIONS C16).
-//! Cites: ngspice 47 `spicelib/analysis/cktload.c` (MODETRANOP holds each named node through 1e10 S), and what it does with
-//! a node that a source holds: the source keeps it and carries the difference, 5e9 A for half a volt, without a word.
-//! And the loop of coils and sources in which nothing says what current flows; ngspice finds one by a transient.
+//! What a deck says of where its circuit stands: the volts of its `.ic` and `.nodeset` cards, each node once. And what a
+//! circuit at rest leaves open: a loop of coils and sources, in which nothing says what current flows; ngspice finds one of
+//! the many by a transient.
+//! Cites: ngspice 47 `spicelib/analysis/cktload.c`, by which an `.ic` holds what a `.nodeset` only hints at; docs/DECISIONS.md NL25.
 //!
 //! Contents:
 //! - `pub const Nodeset`: a node and the volts a card gives it.
 //! - `pub const Loop = struct`: a coil whose current nothing decides at rest.
-//! - `pub fn held(evaluator: *Evaluator, circuit: *const Circuit, given: []const Nodeset, card: Place) Error![]const Nodeset`
+//! - `pub fn last(arena: Allocator, given: []const Nodeset) Allocator.Error![]const Nodeset`
 //! - `pub fn loopOf(arena: Allocator, built: *const Built) Allocator.Error!?Loop`
 //! - `pub fn others(arena: Allocator, nodesets: []const Nodeset, taken: []const Nodeset) Allocator.Error![]const Nodeset`
 
@@ -18,9 +17,6 @@ const device = @import("device");
 const run = @import("run");
 const hidden = @import("place.zig").hidden;
 const Built = @import("place.zig").Built;
-const Evaluator = @import("expression.zig").Evaluator;
-const Error = @import("notes.zig").Notes.Error;
-const Place = @import("cursor.zig").Place;
 const Circuit = core.circuit.Circuit;
 const NodeId = core.circuit.NodeId;
 
@@ -35,28 +31,11 @@ const Link = struct { ends: [2]NodeId, batch: u32 = no_batch, instance: u32 = 0 
 
 const no_batch = std.math.maxInt(u32);
 
-/// How far a card's volts may be from a source's and still say the same: ngspice's `vntol`.
-const same_volts = 1e-6;
-
-/// Those of `given` that the operating point of a transient has to hold, the last one a node where a card names it twice.
-/// One on which the sources stand already, alone or in a chain from ground, says nothing new and is left out; one that
-/// would have them elsewhere is refused at `card`, and so is one that a coil or a source out of ground's reach holds.
-pub fn held(evaluator: *Evaluator, circuit: *const Circuit, given: []const Nodeset, card: Place) Error![]const Nodeset {
-    const stands = try volts(evaluator.arena, circuit);
-    const links = try linksOf(evaluator.arena, circuit);
+/// `given` with the last one of a node that is named twice.
+pub fn last(arena: Allocator, given: []const Nodeset) Allocator.Error![]const Nodeset {
     var kept: std.ArrayList(Nodeset) = .empty;
-    for (given, 0..) |one, at| {
-        if (indexOf(given[at + 1 ..], one.node) != null) continue;
-        const by_sources = stands[one.node.index()];
-        if (std.math.isNan(by_sources)) {
-            const is_held = for (links) |link| {
-                if (link.ends[0] == one.node or link.ends[1] == one.node) break true;
-            } else false;
-            if (is_held) try evaluator.notes.fault(&evaluator.outline.files, .unsupported, card, "the .ic has v({s}), which a coil or a source that follows another holds: its current would carry the difference. Give a coil its resistance in series, or start with 'uic'", .{circuit.nodeName(one.node)});
-            try kept.append(evaluator.arena, one);
-        } else if (@abs(by_sources - one.volts) > same_volts) {
-            try evaluator.notes.fault(&evaluator.outline.files, .value, card, "the .ic has v({s}) at {d} V, and a source holds it at {d} V when the transient starts", .{ circuit.nodeName(one.node), one.volts, by_sources });
-        }
+    for (given, 1..) |one, behind| {
+        if (indexOf(given[behind..], one.node) == null) try kept.append(arena, one);
     }
     return kept.items;
 }
@@ -122,24 +101,4 @@ fn rootOf(above: []u32, node: NodeId) u32 {
 fn indexOf(list: []const Nodeset, node: NodeId) ?usize {
     for (list, 0..) |one, at| if (one.node == node) return at;
     return null;
-}
-
-/// Per node the volts that voltage sources alone give it at time zero; not a number for one they do not reach from ground.
-fn volts(arena: Allocator, circuit: *const Circuit) Allocator.Error![]const f64 {
-    const sources = &circuit.voltage_sources;
-    const known = try arena.alloc(f64, circuit.nodeCount());
-    @memset(known, std.math.nan(f64));
-    // Each pass reaches a source further along every chain, and one that reaches nothing is the last.
-    for (0..sources.plus.len) |_| {
-        var reached = false;
-        for (sources.plus, sources.minus, sources.volts) |plus, minus, rise| {
-            const above = if (plus == core.circuit.ground) 0 else known[plus.index()];
-            const below = if (minus == core.circuit.ground) 0 else known[minus.index()];
-            if (std.math.isNan(above) == std.math.isNan(below)) continue;
-            if (std.math.isNan(above)) known[plus.index()] = below + rise else known[minus.index()] = above - rise;
-            reached = true;
-        }
-        if (!reached) break;
-    }
-    return known;
 }

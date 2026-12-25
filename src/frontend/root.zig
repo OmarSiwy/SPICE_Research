@@ -207,6 +207,7 @@ pub const Deck = struct {
                     defer passing.deinit();
                     if (pass.step == 0) try saySilent(deck, notes, &job, try run.omittedNoise(passing.allocator(), job.session));
                     const report = try run.run(gpa, passing.allocator(), io, pool, &ledger, job.session);
+                    try sayHeld(deck, notes, &job, &report);
                     try answers.add(&job, &report);
                     try sayLoop(deck, notes, &job, &report);
                     if (report.adrift.len != 0) try sayAdrift(deck, notes, &job, report.adrift);
@@ -371,6 +372,18 @@ fn saySilent(deck: *const Deck, notes: *Notes, job: *const Job, silent: []const 
         }
         try notes.warn(&deck.outline.files, .ignored, deck.outline.controls.items[asked.control].card, "this noise has no part of{s}, where a model's card gives any: the true noise is larger", .{named.items});
     }
+}
+
+/// Refuses the deck where its `.ic` has a node at volts that it cannot have.
+fn sayHeld(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void {
+    for (report.refusals) |refusal| if (refusal) |why| if (why == .held) {
+        const card = for (deck.outline.controls.items) |control| {
+            if (control.kind == .initial) break control.card;
+        } else unreachable; // nothing else asks for a node to be held
+        const name = job.built.circuit.nodeName(.from(why.held.node.index()));
+        if (std.math.isNan(why.held.stands)) return notes.refuse(&deck.outline.files, .value, card, "the .ic has v({s}) at {d:.4} V, and a controlled source gives it its volts: leave it out, or start with 'uic'", .{ name, why.held.asked });
+        return notes.refuse(&deck.outline.files, .value, card, "the .ic has v({s}) at {d:.4} V, and a source, or a node of the .ic behind a coil, has it at {d:.4} V when the transient starts", .{ name, why.held.asked, why.held.stands });
+    };
 }
 
 /// Names a coil that has no current of its own at rest, where an analysis of `job` failed: the likely reason, and one a
