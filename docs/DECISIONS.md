@@ -5931,6 +5931,10 @@ These two are the rows of the coverage table with such nodes and a given start; 
 *Open: a filter inside a device starts empty.* The excess phase of a bipolar (PTF) and JFET2's traps and heat are nodes here and memories of the device in ngspice, which has them at rest from the start (`psmodel.c`, `h = 0`). Conducting from its given volts a bipolar with TF of 10 ps and PTF of 30 degrees is up to
 0.11 V off at the collector and 6 mV after 100 ps; with TF of 100 ps 0.61 V off then, since the filter's time goes with TF. JFET2 with TAUG of 1 ns is 20 mV off after 100 ps, by its heat 0.4 mV. From an operating point the same bipolars are ngspice's to 0.1 mV. VBIC and HICUM have such nodes in ngspice too, where they start at 0 V.
 
+*What is done about it: the line, written before the code, 25 December 2026.* No rule in the core: VBIC's delay (TD) and HICUM's (`flnqs`) are nodes in ngspice as well and start at zero there, ours within 0.1 and 1.8 mV of it, and a rule that lets every filter rest would part from both. In `gummel_poon.va` and `jfet2.va` the filter's node is to
+hold its distance from rest instead of its value: the same equations, and zero is rest. (1) The collector of a bipolar that conducts from its given volts is within 1 mV of ngspice 47 from 2 to 100 ps, at TF of 10 and 100 ps with PTF of 30 degrees; JFET2 with TAUG and TAUD of 1 ns likewise. (2) No byte moves in a deck without PTF, or without
+TAUG and TAUD. (3) From an operating point, and at small signals, the same cards stay where they are: within 0.1 mV, and within 1e-6 of ngspice's `.ac`. (4) Nothing in `src/`.
+
 *Not copied:* ngspice starts a bipolar's substrate junction at 0 V whatever its nodes have (`bjtload.c`, `vsub=0`), and VBIC's: a collector given 2 V is at 1.05 a picosecond later. Without that capacitance both agree to 0.1 mV.
 
 ## The gaps to the original plan (branch `analyses-gaps`)
