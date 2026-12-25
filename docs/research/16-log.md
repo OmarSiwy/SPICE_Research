@@ -85,6 +85,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault of ngspice 47: a transient operating point that is no solution, and called one | `pc_frame`: 4,581 of 6,486 nodes off balance by over 1 pA, up to 6.4 uA, 269 of them over 1 V from the point that balances; `dac`: 900 of 1,092, up to 0.83 uA | C14, `research/vs-ngspice/currents_at.py` |
 | fault: one stray wire between two capacitors kept a circuit from its operating point | `smult20`, 11,559 transistors, 6.7 s now on four cores beside others' work, ngspice 47 none when stopped at 170 s (clock ran through a halt, perhaps); `pc_frame` 9.6 s for ngspice's 84, `dac` 0.66 for 7.6 | C14 |
 | fault: a floating gate whose charge is summed along the path stood 12 mV off | 0.08 mV now, the sources raised by shares; ngspice 47 itself has 1.1658 V with sources that jump, 1.1447 raised, 1.1577 by `.op` | C14 |
 | out: the settling's steps committed alone | three lines closed 33 mV against an oracle that was itself one leap; against the slow rise 21 mV off for 12 | C14 |

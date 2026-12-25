@@ -1376,12 +1376,14 @@ Accepted steps are committed to transistors whose charge is summed along the pat
 and ngspice's transient with every input still moves no node of it by 1 mV in 1 us; (2) the three layouts of C13 no slower than now, and `digital_pll_use`
 either finds a point that ngspice holds so, or fails as now; (3) the tests of C13 and K26 pass unchanged, their levels by hand; (4) every deck that has a point
 without C13 keeps its bytes; (5) at most 60 lines in `src/`. `dac` waits for `mos2-vmax`.
-*Result, 25 December 2026: held but for one judge.* `dac` finds its point in 0.66 s, `smult20` in 6.7, `pc_frame` in 9.6 on four cores, the least of three runs beside others' work
+*Result, 25 December 2026: held, one point by another judge than the line's.* `dac` finds its point in 0.66 s, `smult20` in 6.7, `pc_frame` in 9.6 on four cores, the least of three runs beside others' work
 and so upper bounds; ngspice 47 with KLU on one core takes 7.6 and 84 s for the first and the last, a run each, and had none for `smult20` when it was stopped at 170 s of a clock that may have run through a halt. (1) Every node put at our volts, every source held still: ngspice moves none of `smult20`, `dac`, `digital_pll`, `caravel_clocking` and
-`caravel_clocking_use` by more than 0.31 uV in 1 us (the table below). **For `pc_frame` it gives no verdict:** it cannot take its first step there under any option tried. Our own transient holds its 35,098 unknowns
-within 1 nV; ngspice's own point is over 1 V away at 269 of its 6,527 nodes, and nobody knows
-yet which is right: it was put down to two states of a memory at first, but the circuit has no cross-coupled pair. ngspice's `.op` started from our point by a nodeset on every node fails on every rung and
-ends at its own through its transient; started from its own point it fails on every rung too and comes back with 106 nodes moved. So that check says nothing of either. (2) and (4) The three layouts have today's bytes; `digital_pll_use` fails as before. (3) Pass. (5) 59 lines.
+`caravel_clocking_use` by more than 0.31 uV in 1 us (the table below). **For `pc_frame` it gives no verdict:** it cannot take its first step there under any option tried.
+**ngspice's own currents do** (`research/vs-ngspice/currents_at.py`): every node held at its volts by a source of its own, each source's current read, no Newton of the circuit in it. At our points none of the 6,486 nodes of
+`pc_frame`, 5,541 of `smult20`, 4,091 of `digital_pll` and 5,138 of either `caravel_clocking` misses its balance by 1 pA, SPICE's own tolerance; the most is 0.53 pA. `dac` misses at one of 1,092, by 3.5 pA at 5 V.
+**ngspice 47's own points do not solve its equations:** on `pc_frame` 4,581 nodes miss by over 1 pA, 415 by over 1 nA, the worst by 6.4 uA; on `dac` 900, the worst by 0.83 uA. Both came from its transient operating point, which stops at a
+time and not at rest. So the 269 nodes of `pc_frame` over 1 V apart are its error; they had been put down to two states of a memory here, for a circuit without one cross-coupled pair. Its `.op` started from either point says
+nothing: it fails on every rung and ends where its transient always ends. (2) and (4) The three layouts have today's bytes; `digital_pll_use` fails as before. (3) Pass. (5) 59 lines.
 *Two changes to the form above, each forced by a measurement.* **The settling from zero comes first, the held climb only where it fails.** The other way round `caravel_clocking_use` stood on a memory
 cell balanced between its states: it solves the DC equations, Newton finds it, and in ngspice's transient it stood for 18 ns and fell. Time from zero ends in a real state. The held climb can still
 end so, as any operating point by Newton can. **The sources are raised by shares, a sixteenth a step at most, where an adrift node ends at a transistor that sums a charge along its path** (M6: levels 1, 2, 3, 6
@@ -1398,7 +1400,7 @@ that jump it looked right, and it was 21 mV off for 12.
 | `digital_pll` | 4,127 | 0.31 uV | `n3752` |
 | `caravel_clocking` | 5,152 | 59 nV | `n5100` |
 | `caravel_clocking_use` | 5,152 | 0.12 nV | `n5091` |
-| `pc_frame` | 6,527 | no verdict | |
+| `pc_frame` | 6,527 | no step taken; its currents balance | |
 | `digital_pll_use` | | no point: with every input still 406 nodes swing by over 0.6 V | |
 
 *The report cannot say "it oscillates".* The settling only knows that 400 steps went by and nothing came to rest, and `smult20`, which has a point, looks the same to it. So it says failed.
@@ -1412,6 +1414,7 @@ that jump it looked right, and it was 21 mV off for 12.
 | ngspice 47, sources that jump (`uic`), at 200 ns and at 2 us alike | 1.16579 |
 | ngspice 47, `.op` | 1.15768 |
 
+*The two judges see different things.* Currents that balance show a solution, and a latch between its states has them too; a microsecond in time shows that it stays, and a node that only leaks looks still whatever it holds.
 *Why 1 S holds the nodes.* No DC current reaches them, so any conductance puts them at 0 V exactly. `gmin` would do for a lone node and not for an island with resistors inside: 1,000 S beside
 1e-12 S leaves too few digits, and K26's test refuses the factor.
 
