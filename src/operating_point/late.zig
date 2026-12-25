@@ -23,7 +23,7 @@
 //!     - `pub fn deinit(devices: *DeviceGmin, gpa: Allocator) void`
 //!     - `pub fn set(devices: *DeviceGmin, siemens: f64) void`
 //! - `pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void`
-//! - `pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []const f64, volts: []const f64, x: []f64, islands: []const core.UnknownId) Allocator.Error!bool`
+//! - `pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []const f64, volts: []const f64, x: []f64, islands: []const core.UnknownId, raised: bool) Allocator.Error!bool`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -90,6 +90,8 @@ const step_first = 1e-8;
 /// The step at which a circuit is at rest: any charge a circuit of volts and
 /// farads holds then drives under a millionth of a gmin's current a volt.
 const step_last = 1e6;
+/// The most a step raises the sources by, of their value: what the path of a gate charge is resolved to.
+const rise_max = 1.0 / 16.0;
 /// The steps tried, taken or not, before the run gives up.
 const steps_max = 400;
 
@@ -141,24 +143,31 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             // The rest of the circuit climbs with them held at 0 V, and they are let go from
             // there, or everything from zero where that climb fails too. No solve of the
             // resting circuit can confirm the point.
-            alone.anchors = nodes;
-            alone.stands = false;
+            // Where a gate's charge is summed along the path, the sources are raised first:
+            // the slow rise is the path (DECISIONS C14).
             @memset(alone.x, 0);
-            alone.state.restart(0, alone.ladder.coldStart(0));
-            assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
-            try alone.solve(gpa, context);
-            const held = alone.state.verdicts[0] == .converged;
-            if (!held) @memset(alone.x, 0);
+            const raised = adrift.bendsPath(context.circuit, context.layout, nodes) and try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x, nodes, true);
+            var held = false;
+            if (!raised) {
+                alone.anchors = nodes;
+                alone.stands = false;
+                @memset(alone.x, 0);
+                alone.state.restart(0, alone.ladder.coldStart(0));
+                assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
+                try alone.solve(gpa, context);
+                held = alone.state.verdicts[0] == .converged;
+                if (!held) @memset(alone.x, 0);
+            }
             alone.ladder.records[0].adrift = true;
             alone.state.verdicts[0] = .failed;
-            if (try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x, nodes)) {
+            if (raised or try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x, nodes, false)) {
                 alone.state.verdicts[0] = .converged;
                 if (!held) alone.ladder.acceptSettled(0);
             } else alone.ladder.records[0].converged_on = null;
         } else if (alone.state.verdicts[0] != .converged) {
             // From the last share of the sources that was solved, or from zero.
             @memcpy(alone.x[0..alone.ladder.saved.len], alone.ladder.saved);
-            if (try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x, &.{})) {
+            if (try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x, &.{}, false)) {
                 alone.state.restart(0, alone.ladder.startSettled(0));
                 assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
                 while (alone.state.running()) try alone.iterate(gpa, context);
@@ -177,10 +186,11 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
 /// it came to rest; false leaves `x` where the steps gave up. With the nodes
 /// of `islands` (`adrift.zig`), whose charge every step keeps, rest is the
 /// first point that balances its resting currents by SPICE's own tolerances
-/// and lies within Newton's of the one before. Builds the
+/// and lies within Newton's of the one before. With `raised` the sources come
+/// on by shares of their value, no more than `rise_max` a step. Builds the
 /// technique's system with its charges, and frees it.
 /// Errors: `OutOfMemory`. Asserts one lane's planes.
-pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []const f64, volts: []const f64, x: []f64, islands: []const core.UnknownId) Allocator.Error!bool {
+pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []const f64, volts: []const f64, x: []f64, islands: []const core.UnknownId, raised: bool) Allocator.Error!bool {
     const circuit = context.circuit;
     const layout = context.layout.opened();
     const pool = context.pool;
@@ -229,9 +239,18 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []cons
 
     var options: newton.Options = .of(context.accuracy);
     options.keeps_last_step = false;
+    const lifted = try gpa.alloc(f64, volts.len);
+    defer gpa.free(lifted);
+    var share: f64 = if (raised) 0 else 1;
+    var rise: f64 = rise_max;
     var h: f64 = step_first;
     for (0..steps_max) |_| {
         const weight = [1]f64{1 / h};
+        const height = @min(1, share + rise);
+        if (height != share) {
+            for (lifted, volts) |*now, full| now.* = height * full;
+            T.stampLinear(&system, circuit, stage, &planes, lifted, pool, width, site);
+        }
         T.stampCompanion(&system, &planes, &weight, jacobian_step, pool, width);
         for (history, charge) |*past, q| past.* = -weight[0] * q;
         @memcpy(next, x);
@@ -253,11 +272,14 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []cons
         }
         if (state.verdicts[0] != .converged) {
             h /= 8;
+            rise /= 2;
             // ngspice gives up at 1e-9 of its largest step; so does this, of its first.
             if (h < step_first * 1e-9) return false;
             continue;
         }
-        var still = islands.len > 0;
+        share = height;
+        rise = @min(rise_max, 2 * rise);
+        var still = islands.len > 0 and share == 1;
         for (x[0..n], next[0..n], system.voltage) |old, new, is_voltage| {
             still = still and newton.rowWithin(core.lanes.Lanes(f64, 1), old, new, if (is_voltage) context.accuracy.vntol else context.accuracy.abstol, context.accuracy.reltol);
         }
