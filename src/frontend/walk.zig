@@ -168,12 +168,16 @@ const Walker = struct {
                 walker.scope = scope.up;
             },
             .parameter => {
-                while (cursor.item()) |item| {
+                var values: std.ArrayList(Place) = .empty;
+                var count: usize = 0;
+                while (cursor.item()) |item| : (count += 1) {
                     if (item.key != 0) {
                         try scope.parameters.put(arena, item.key, cursor.place());
+                        try values.append(arena, cursor.place());
                         cursor.skipValue();
                     } else try walker.functionOf(cursor);
                 }
+                if (count > 1) for (values.items) |value| try walker.cut(value);
             },
             .function => return walker.functionOf(cursor),
             .model => return walker.model(card, cursor),
@@ -221,6 +225,21 @@ const Walker = struct {
         // The first definition holds, as in ngspice; the second is read, so that its cards go nowhere.
         if (!known.found_existing) known.value_ptr.* = row else try walker.notes.warn(&walker.outline.files, .ignored, place, "this subcircuit is defined before: that one holds", .{});
         walker.scope = row;
+    }
+
+    /// Ends the value at `place`, one of several on its `.param` card, where ngspice does (`inp_split_multi_param_lines`):
+    /// at the first blank or comma that no bracket encloses. What is left out so is told.
+    fn cut(walker: *Walker, place: Place) Error!void {
+        const files = &walker.outline.files;
+        var cursor = files.at(place);
+        cursor.skipUnbroken();
+        const end = cursor.at;
+        // Behind it the card's end, the next one's name, or what is lost.
+        const left = cursor.item() orelse return;
+        if (left.key != 0) return;
+        cursor.at = left.place.at;
+        try files.ends.put(walker.arena, place, end);
+        try walker.notes.warn(files, .ignored, left.place, "of several values on one .param card each ends at a blank, as in ngspice: what stands from '{s}' on is left out; put the value in braces", .{cursor.word()});
     }
 
     /// `name(a, b) = body`, `name(a, b) {body}`: the cursor stands at the name.
