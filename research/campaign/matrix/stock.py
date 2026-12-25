@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stock ngspice 45.2 (one thread) on a layout's deck, from the same start: with KLU, or with --sparse its default, Sparse 1.3.
+"""Stock ngspice 47 (one thread) on a layout's deck, from the same start: with KLU, or with --sparse its default, Sparse 1.3.
 
     python3 -I stock.py <name> [--fine | --finer] [--end <s>] [--no-write] [--sparse]
 

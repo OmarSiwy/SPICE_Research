@@ -1,0 +1,10 @@
+fastest	mesh_600	b2efafeb	0	DISTURBED on 4-7 (others: 160% of a core): void	mesh_600, whole, 4 core(s): core, replay, 66.79 (59 to 74.64), ngspice stock KLU OpenMP 1,309 (1,090 to 1,865) ms, gain 19.6
+fastest	mesh_600	b2efafeb	0	DISTURBED on 4-7 (others: 73% of a core): void	mesh_600, whole, 4 core(s): core, replay, 62.08 (51.65 to 63.38), ngspice stock KLU OpenMP 1,093 (1,092 to 1,100) ms, gain 17.6
+fastest	mesh_600	b2efafeb	0	ALONE on 4-7 (others: 17% of a core)	mesh_600, whole, 4 core(s): core, replay, 52.21 (50.9 to 52.86), ngspice stock KLU serial 1,173 (1,167 to 1,241) ms, gain 22.5
+fastest	sampler_1k	b2efafeb	0	ALONE on 4-7 (others: 32% of a core)	sampler_1k, whole, 4 core(s): core, replay, 50.73 (48.94 to 55.16), ngspice stock KLU OpenMP 265.5 (263.2 to 276.2) ms, gain 5.23
+fastest	ring_1k	b2efafeb	0	DISTURBED on 4-7 (others: 70% of a core): void	ring_1k, whole, 4 core(s): core, replay, 34.56 (30.7 to 47.73), ngspice stock KLU OpenMP 220 (218.3 to 220.1) ms, gain 6.37
+fastest	ring_1k	b2efafeb	0	ALONE on 4-7 (others: 33% of a core)	ring_1k, whole, 4 core(s): core, replay, 35.9 (33.56 to 44.77), ngspice stock KLU OpenMP 219.9 (217.3 to 223.4) ms, gain 6.12
+fastest	tran_chain_1k	b2efafeb	0	ALONE on 4-7 (others: 43% of a core)	tran_chain_1k, whole, 4 core(s): core, replay, 20.71 (17.62 to 84.8), ngspice stock KLU OpenMP 254.3 (252.7 to 259.6) ms, gain 12.3
+fastest	sram_1k	b2efafeb	0	ALONE on 4-7 (others: 22% of a core)	sram_1k, whole, 4 core(s): core, replay, 31.51 (31.29 to 31.56), ngspice stock KLU OpenMP 154.4 (149.1 to 160.4) ms, gain 4.9
+fastest	logic_1k	b2efafeb	0	ALONE on 4-7 (others: 37% of a core)	logic_1k, whole, 4 core(s): core, replay, 94.5 (92.1 to 140.5), ngspice stock KLU OpenMP 557.5 (551.6 to 563) ms, gain 5.9
+fastest	tran_post_2k	b2efafeb	0	ALONE on 4-7 (others: 49% of a core)	tran_post_2k, whole, 4 core(s): core, replay, 91.64 (67.82 to 99.5), ngspice stock KLU OpenMP 2,196 (2,062 to 2,296) ms, gain 24

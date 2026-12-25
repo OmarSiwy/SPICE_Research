@@ -1,0 +1,441 @@
+diff --git a/build.zig b/build.zig
+index b92ece9c..d119f5ad 100644
+--- a/build.zig
++++ b/build.zig
+@@ -142,6 +142,9 @@ pub fn build(b: *std.Build) void {
+         addTests(b, check, tests, filters, every_model, name, suites(b, if (in == probe) &own else &flipped, in, probe), 16);
+     }
+ 
++    const images = b.step("images", "A trial's: the cards' images as files");
++    for (0..2) |k| images.dependOn(&b.addInstallFile(kernels.import_table.get(b.fmt("cuda_blob_{d}", .{k})).?.root_source_file.?, b.fmt("image{d}.ptx", .{k})).step);
++
+     for (graph.drivers) |driver| {
+         const root = consumer(b, &own, b.path(driver.path), target, optimize);
+         check.dependOn(&b.addExecutable(.{ .name = driver.name, .root_module = root }).step);
+diff --git a/research/vs-ngspice/driver.zig b/research/vs-ngspice/driver.zig
+index 20b2fdcd..86e07f9c 100644
+--- a/research/vs-ngspice/driver.zig
++++ b/research/vs-ngspice/driver.zig
+@@ -77,6 +77,15 @@ pub fn main(init: std.process.Init) !void {
+         session.parameters.tran = try arena.dupe(Transient, &.{watching});
+     }
+     for (arguments[5..]) |argument| {
++        if (valueOf(argument, "trial=")) |what| {
++            if (std.mem.eql(u8, what, "launches")) exec.trial.on = true;
++            if (valueOf(what, "dump:")) |at| exec.trial.dump_at = try std.fmt.parseInt(u32, at, 10);
++            if (valueOf(what, "stop:")) |at| exec.trial.stop = try std.fmt.parseFloat(f64, at);
++            if (valueOf(what, "near:")) |at| exec.trial.near = try std.fmt.parseFloat(f64, at);
++            if (valueOf(what, "under:")) |at| exec.trial.under = try std.fmt.parseFloat(f64, at);
++            exec.trial.rounds = true;
++            continue;
++        }
+         if (!description.pin(&session.overrides, argument) and !try description.option(&session.accuracy, argument) and !try description.setting(arena, &session, argument) and !try askNoise(arena, &session, parsed.names, argument)) return error.Usage;
+     }
+ 
+diff --git a/src/exec/queue.zig b/src/exec/queue.zig
+index 373b8941..ce680be6 100644
+--- a/src/exec/queue.zig
++++ b/src/exec/queue.zig
+@@ -161,6 +161,22 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
+             if (on_host) return group.run(K, groups, args);
+             const index = comptime std.mem.findScalar(type, kernels, K) orelse @compileError("kernel '" ++ K.name ++ "' is not one of its queue's");
+             var given = args;
++            const timed = trial.on;
++            if (trial.recording) {
++                var head: [48]u8 = @splat(0);
++                @memcpy(head[0..K.name.len], K.name);
++                for ([3]u32{ groups, K.size, @sizeOf(K.Args) }, 0..) |value, k| std.mem.writeInt(u32, head[36 + 4 * k ..][0..4], value, .little);
++                trial.launches.appendSlice(queue.gpa, &head) catch unreachable;
++                trial.launches.appendSlice(queue.gpa, std.mem.asBytes(&given)) catch unreachable;
++            }
++            if (timed) try queue.stream.synchronize();
++            const t = if (timed) trial.now() else 0;
++            defer if (timed) {
++                queue.stream.synchronize() catch {};
++                const ns = trial.now() - t;
++                const a = if (@hasField(K.Args, "stage")) [4]u32{ args.index, args.stage, args.held, args.first } else .{ 0, 0, 0, 0 };
++                std.debug.print("L {s} {d} {d} {d} {d} {d} {d}\n", .{ K.name, a[0], a[1], a[2], a[3], groups, ns });
++            };
+             try queue.entries[index].launchOn(&queue.stream, .{ .x = groups }, .{ .x = K.size }, 0, &.{g.interface.arg(&given)});
+         }
+ 
+@@ -168,7 +184,7 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
+         /// card records it into `record` the first time and replays that from
+         /// then on: the same groups, arguments and addresses, the numbers behind them as they then are.
+         pub fn replay(queue: *Self, record: *Record, context: anytype, comptime body: anytype) Error!void {
+-            if (on_host) return body(context);
++            if (on_host or trial.on or trial.recording) return body(context);
+             if (record.graph == null) {
+                 try queue.stream.beginCapture(.relaxed);
+                 const ran = body(context);
+@@ -188,6 +204,25 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
+             record.graph = null;
+         }
+ 
++        /// A trial's: every column, its zeros behind left out, and the launches since `recording`, for `replay.cpp`.
++        pub fn snapshot(queue: *Self) Error!void {
++            if (on_host) return;
++            const near = try queue.context.allocPinned(1 << 30);
++            defer queue.context.freePinned(near);
++            var table: [512][3]u64 = undefined;
++            for (queue.buffers.items, 0..) |*buffer, k| {
++                var name: [32]u8 = undefined;
++                assert(buffer.bytes <= near.len);
++                try buffer.downloadAtAsync(near.ptr, 0, buffer.bytes, &queue.stream);
++                try queue.wait();
++                const kept = std.mem.trimEnd(u8, near[0..buffer.bytes], "\x00").len;
++                table[k] = .{ if (backend == .cuda) buffer.handle else 0, buffer.bytes, kept };
++                trial.file(std.fmt.bufPrint(&name, "column{d}", .{k}) catch unreachable, near[0..kept]);
++            }
++            trial.file("columns", std.mem.sliceAsBytes(table[0..queue.buffers.items.len]));
++            trial.file("launches", trial.launches.items);
++        }
++
+         /// Returns once everything queued has run.
+         pub fn wait(queue: *Self) Error!void {
+             if (!on_host) try queue.stream.synchronize();
+@@ -201,6 +236,28 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
+     };
+ }
+ 
++/// A trial's: every launch waited for and written to stderr (`kernels=1` of the driver); the round whose planes are dumped.
++pub const trial = struct {
++    pub var on = false;
++    pub var rounds = false;
++    pub var recording = false;
++    pub var stop: f64 = 1e-3;
++    pub var under: f64 = 0;
++    pub var near: f64 = 0;
++    pub var launches: std.ArrayList(u8) = .empty;
++    pub var dump_at: u32 = std.math.maxInt(u32);
++    pub var io: std.Io = undefined;
++    pub fn now() i96 {
++        return std.Io.Timestamp.now(io, .awake).nanoseconds;
++    }
++    pub fn file(name: []const u8, bytes: []const u8) void {
++        var path: [200]u8 = undefined;
++        var out = std.Io.Dir.cwd().createFile(io, std.fmt.bufPrint(&path, "dump/{s}", .{name}) catch unreachable, .{}) catch unreachable;
++        defer out.close(io);
++        out.writeStreamingAll(io, bytes) catch unreachable;
++    }
++};
++
+ // ---- private ----
+ 
+ fn entryTypes(comptime backend: Backend, comptime kernels: []const type) [if (backend == .cpu) 0 else kernels.len]type {
+diff --git a/src/exec/root.zig b/src/exec/root.zig
+index aee4c32d..4ee83c48 100644
+--- a/src/exec/root.zig
++++ b/src/exec/root.zig
+@@ -49,6 +49,7 @@ pub const mapRange = run.mapRange;
+ 
+ pub const Queue = queue.Queue;
+ pub const Room = queue.Room;
++pub const trial = queue.trial;
+ pub const host_room = &queue.host_room;
+ // ---- tests ----
+ 
+diff --git a/src/window/card/inverse.zig b/src/window/card/inverse.zig
+index f594844f..c6ec4490 100644
+--- a/src/window/card/inverse.zig
++++ b/src/window/card/inverse.zig
+@@ -94,6 +94,8 @@ const cut = 1e-5;
+ const taken = 32;
+ /// Entries in a piece of a row, but where the row would need over a group's.
+ const piece_entries = 64;
++/// Room for the parts of rows that only just need two.
++const long_max = 1 << 14;
+ /// How far the inverses' weights lie apart, as a ratio: no step is over its root from one.
+ const apart = 4.0;
+ /// The most of a run: twice what one was ever seen to need.
+@@ -111,6 +113,9 @@ pub fn Shelf(comptime Queue: type) type {
+         weights: [inverses_max]f64 = undefined,
+         count: u32 = 0,
+         groups: [inverses_max + 1][2]u32 = @splat(.{ 0, 0 }),
++        /// Of each, the first group that adds up the parts of a row no group takes whole, behind its others.
++        joins: [inverses_max][2]u32 = @splat(.{ 0, 0 }),
++        parts: usize = 0,
+         /// Entries and pieces taken by either product, and the room there is.
+         used: [2][2]usize = @splat(.{ 0, 0 }),
+         room: [2]usize = .{ 0, 0 },
+@@ -163,6 +168,8 @@ pub fn Shelf(comptime Queue: type) type {
+                     .others = try queue.column(u16, shelf.room[0]),
+                     .values = try queue.column(f32, shelf.room[0]),
+                 };
++                shelf.parts = entries / (piece_entries * layout.group_pieces) * 2 + long_max;
++                view.parts = try queue.column(f32, shelf.parts * view.lanes);
+                 view.held_pivot = try queue.column(f32, inverses_max * n);
+             }
+             for (&view.products, 0..) |*product, up| {
+@@ -175,18 +182,56 @@ pub fn Shelf(comptime Queue: type) type {
+                 defer cuts.deinit(gpa);
+                 try cuts.append(gpa, @intCast(at_piece));
+                 var in_group: usize = 0;
++                var parts: u32 = 0;
++                var joins: std.ArrayList([2]u32) = .empty; // a row, and one past its last part
++                defer joins.deinit(gpa);
+                 for (made.starts[order][0..n], made.starts[order][1..], 0..) |from, to, row| {
+-                    const size = @max(piece_entries, @divCeil(to - from, layout.group_pieces - uppers));
+                     const first = pieces.items.len;
+                     var start = from;
+                     while (start < to) {
+                         const upper = made.others[order][start] >> 16;
+-                        var end = @min(to, start + size);
++                        var end = @min(to, start + piece_entries);
+                         while (made.others[order][end - 1] >> 16 != upper) end -= 1;
+                         try pieces.append(gpa, .{ .from = @intCast(at_entry + start), .to = @intCast(at_entry + end), .row = @intCast(row), .count = 0, .upper = @intCast(upper) });
+                         start = end;
+                     }
+                     const count = pieces.items.len - first;
++                    if (count > layout.group_pieces) {
++                        // Every group's worth is a row of its own, whose sum a join adds up.
++                        var at = first;
++                        while (at < pieces.items.len) : (at += layout.group_pieces) {
++                            const own = pieces.items[at..@min(pieces.items.len, at + layout.group_pieces)];
++                            for (own) |*piece| piece.row = @intCast(n + parts);
++                            own[0].count = @intCast(own.len);
++                            parts += 1;
++                            if (in_group > 0) try cuts.append(gpa, @intCast(at_piece + at));
++                            in_group = own.len;
++                        }
++                        try joins.append(gpa, .{ @intCast(row), parts });
++                        continue;
++                    }
++                    pieces.items[first].count = @intCast(count);
++                    if (in_group + count > layout.group_pieces) {
++                        try cuts.append(gpa, @intCast(at_piece + first));
++                        in_group = 0;
++                    }
++                    in_group += count;
++                }
++                if (parts > shelf.parts) return error.Stopped;
++                shelf.joins[index][up] = shelf.groups[index][up] + @as(u32, @intCast(cuts.items.len));
++                if (joins.items.len > 0) try cuts.append(gpa, @intCast(at_piece + pieces.items.len));
++                in_group = 0;
++                var part: u32 = 0;
++                for (joins.items) |join| {
++                    const first = pieces.items.len;
++                    while (part < join[1]) {
++                        const end = @min(join[1], part + piece_entries, (part >> 16) + 1 << 16);
++                        // A join's entries are parts, one after another, and count whole: `from` and `to` name them.
++                        try pieces.append(gpa, .{ .from = part, .to = end, .row = join[0], .count = 0, .upper = 0 });
++                        part = end;
++                    }
++                    const count = pieces.items.len - first;
++                    assert(count <= layout.group_pieces);
+                     pieces.items[first].count = @intCast(count);
+                     if (in_group + count > layout.group_pieces) {
+                         try cuts.append(gpa, @intCast(at_piece + first));
+diff --git a/src/window/card/kernels.zig b/src/window/card/kernels.zig
+index dfb114e7..f72ef51b 100644
+--- a/src/window/card/kernels.zig
++++ b/src/window/card/kernels.zig
+@@ -137,12 +137,14 @@ pub const Right = group.Elements("window_right", Call, group.size, struct {
+     }
+ }.body);
+ 
+-/// One product of held inverse `held`, at the steps of a stage that are held to it: `index` 0 down (`D^-1 Y`), 1 up (`Y'`).
++/// One product of held inverse `held`, at the steps of a stage that are held to it: `index` 0 down (`D^-1 Y`), 1 up (`Y'`);
++/// 2 and 3 add up the rows of either that no group took whole, from their parts.
+ pub const Held = group.Kernel("window_held", Call, Pieced, [group.size]f32, group.size, .{ struct {
+     fn add(args: *const Call, at: At, own: *Pieced, sums: Pointer([group.size]f32)) void {
+         const view = &args.view;
++        const up = args.index & 1 == 1;
+         // Never indexed by a number of the run: that puts the whole view on every thread's stack, in the card's DRAM.
+-        const product = if (args.index == 0) view.products[0] else view.products[1];
++        const product = if (up) view.products[1] else view.products[0];
+         const own_group = args.first + at.group;
+         const index = product.groups[own_group] + at.thread / piece_lanes;
+         own.lane = at.thread % piece_lanes * 2 + args.stage;
+@@ -151,9 +153,13 @@ pub const Held = group.Kernel("window_held", Call, Pieced, [group.size]f32, grou
+         const piece = product.pieces[index];
+         own.row = piece.row;
+         own.count = piece.count;
+-        const from = (if (args.index == 0) view.right else view.middle) + (@as(usize, piece.upper) << 16) * view.lanes;
+         var sum: f32 = 0;
+-        for (piece.from..piece.to) |p| sum = @mulAdd(f32, product.values[p], from[@as(usize, product.others[p]) * view.lanes + own.lane], sum);
++        if (args.index >= 2) {
++            for (piece.from..piece.to) |p| sum += view.parts[p * view.lanes + own.lane];
++        } else {
++            const from = (if (up) view.middle else view.right) + (@as(usize, piece.upper) << 16) * view.lanes;
++            for (piece.from..piece.to) |p| sum = @mulAdd(f32, product.values[p], from[@as(usize, product.others[p]) * view.lanes + own.lane], sum);
++        }
+         sums[at.thread] = sum;
+     }
+ }.add, struct {
+@@ -163,7 +169,9 @@ pub const Held = group.Kernel("window_held", Call, Pieced, [group.size]f32, grou
+         var sum: f32 = 0;
+         for (0..own.count) |k| sum += sums[at.thread + k * piece_lanes];
+         const into = @as(usize, own.row) * view.lanes + own.lane;
+-        if (args.index == 1) view.guess[into] = sum else view.middle[into] = sum * view.held_pivot[@as(usize, args.held) * view.unknowns + own.row];
++        if (own.row >= view.unknowns) {
++            view.parts[into - @as(usize, view.unknowns) * view.lanes] = sum;
++        } else if (args.index & 1 == 1) view.guess[into] = sum else view.middle[into] = sum * view.held_pivot[@as(usize, args.held) * view.unknowns + own.row];
+     }
+ }.join });
+ 
+@@ -173,7 +181,9 @@ pub const Correct = group.Elements("window_correct", Call, group.size, struct {
+         const view = &args.view;
+         const at = Cell.ofStage(args, element) orelse return;
+         const left = view.right[at.into] - productOf(view, view.a, view.guess, at);
+-        directionOf(view, view.z, args.index)[at.into] = @mulAdd(f32, left, view.pivot[at.into], view.guess[at.into]);
++        const z = @mulAdd(f32, left, view.pivot[at.into], view.guess[at.into]);
++        directionOf(view, view.z, args.index)[at.into] = z;
++        group.raise(&view.round[0].reach, @abs(z * view.scale[at.into] / view.pivot[at.into]));
+     }
+ }.body);
+ 
+diff --git a/src/window/card/loop.zig b/src/window/card/loop.zig
+index bb08e6e8..98c8a72a 100644
+--- a/src/window/card/loop.zig
++++ b/src/window/card/loop.zig
+@@ -49,7 +49,7 @@ pub const Error = exec.Error || Allocator.Error || error{Stopped};
+ pub const Totals = struct { end: clock.State, rounds: u32 = 0, iterations: u32 = 0, moves: u32 = 0 };
+ 
+ /// The residual a solve stops at, as a share of its first (`research/campaign/card/core/inverse.sh`).
+-const stop = 1e-3;
++const stop_unused = 1e-3;
+ /// What making the inverses counts for, in applications: by the held solver's rule (`held/shelf.zig`) they are worn when a
+ /// solve costs more than the mean, their making in it. From 200 to 400 the count is flat (`research/campaign/card/core/README.md`, section 10).
+ const price = 200;
+@@ -69,6 +69,7 @@ pub fn admits(circuit: *const core.circuit.Circuit, structure: *const held.Struc
+ pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, start: []const f64, last: []f64) Error!Totals {
+     assert(lanes >= 1 and lanes <= lanes_max);
+     const site = window.context.site;
++    exec.trial.io = site.io;
+     const making = probe.begin(site.io);
+     var loop: Loop(backend, @TypeOf(window)) = undefined;
+     var arena: std.heap.ArenaAllocator = .init(window.gpa);
+@@ -84,9 +85,19 @@ pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, la
+     while (true) {
+         assert(loop.totals.rounds < rounds_max);
+         if (backend == .cpu and loop.totals.rounds == @import("../root.zig").card_on_host.?) return error.Stopped;
++        if (loop.totals.rounds == exec.trial.dump_at) {
++            loop.forgetAll();
++            exec.trial.recording = true;
++        }
+         try loop.send();
+         const used = try loop.solve();
+         try loop.close(used);
++        if (exec.trial.rounds) std.debug.print("W {d} {e:.2}\n", .{ loop.totals.rounds, loop.round.worst[0..loop.count] });
++        if (exec.trial.recording) {
++            try loop.queue.snapshot();
++            exec.trial.recording = false;
++            loop.forgetAll();
++        }
+         loop.solves += 1;
+         loop.spent += used;
+         if (used > window.context.linear.member.held_factor.options.renew and used * loop.solves > loop.spent) loop.renew();
+@@ -227,6 +238,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
+             loop.round.worst = @splat(0);
+             loop.round.bound = @splat(@splat(std.math.inf(f64)));
+             loop.round.limited = @splat(0);
++            loop.round.reach = 0;
+         }
+ 
+         /// The round as the host has it, down; the published points on their way up; every iterate where it stands now.
+@@ -345,7 +357,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
+             var g: [basis_max + 1]f64 = undefined;
+             g[0] = first;
+             var used: u32 = 0;
+-            while (first > 0 and @abs(g[used]) > stop * first and used < basis_max) : (used += 1) {
++            while (first > 0 and (used == 0 or (@abs(g[used]) > @max(exec.trial.stop * first, exec.trial.under) and @abs(g[used]) * loop.round.reach > exec.trial.near)) and used < basis_max) : (used += 1) {
+                 const Applied = struct {
+                     loop: *Self,
+                     j: u32,
+@@ -384,10 +396,54 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
+                 g[j] /= h[j][j];
+                 loop.round.solution[j] = g[j];
+             }
++            if (exec.trial.rounds) {
++                std.debug.print("R {d} {d} {d} {d} {e:.3} {e:.3} reach {e:.2}", .{ loop.totals.rounds, loop.count, loop.in_use, used, first, @abs(g[used]), loop.round.reach });
++                for (loop.steps[0..loop.count], 0..) |step, k| std.debug.print(" {d}:{d}:{d}:{d}:{e:.2}", .{ k, loop.round.held[k], step.iterates, @intFromBool(step.moves), step.turn.attempt.step });
++                std.debug.print("\n", .{});
++            }
++            if (loop.totals.rounds == exec.trial.dump_at) try loop.dump(used);
+             probe.end(solving, site.io, site.ledger, site.worker, site.query, .solve, used);
+             return used;
+         }
+ 
++        fn dump(loop: *Self, used: u32) Error!void {
++            const view = &loop.view;
++            const plane = @as(usize, view.rows) * view.lanes;
++            const entries = @as(usize, view.entries) * view.lanes;
++            exec.trial.file("sizes", std.mem.asBytes(&[_]u32{ view.unknowns, view.rows, view.lanes, view.entries, used, loop.inverses.count, loop.in_use, loop.round.live, view.matrix_rows, view.slots }));
++            exec.trial.file("round", std.mem.asBytes(loop.round));
++            exec.trial.file("held", std.mem.asBytes(&loop.round.held));
++            exec.trial.file("groups", std.mem.sliceAsBytes(loop.inverses.groups[0..]));
++            try loop.dumpOne(u32, "entry_starts", view.entry_starts, view.matrix_rows + 1);
++            try loop.dumpOne(u32, "entry_columns", view.entry_columns, view.entries);
++            inline for (.{ "a", "c", "g" }) |name| try loop.dumpOne(f32, name, @field(view, name), entries);
++            inline for (.{ "scale", "pivot", "right", "middle", "guess" }) |name| try loop.dumpOne(f32, name, @field(view, name), plane);
++            try loop.dumpOne(f64, "w", view.w, plane);
++            try loop.dumpOne(f64, "v", view.v, plane * (used + 1));
++            try loop.dumpOne(f32, "z", view.z, plane * used);
++            try loop.dumpOne(f32, "held_pivot", view.held_pivot, @as(usize, view.unknowns) * loop.inverses.count);
++            for (0..4) |which| {
++                const count: usize = if (which < 2) view.matrix_rows else view.entries;
++                try loop.dumpOne(u32, ([4][]const u8{ "starts0", "starts1", "starts2", "starts3" })[which], view.starts[which], count + 1);
++            }
++            inline for (.{ "down", "up" }, 0..) |name, at| {
++                const product = &view.products[at];
++                try loop.dumpOne(u32, name ++ "_groups", product.groups, loop.inverses.groups[loop.inverses.count][at] + 1);
++                try loop.dumpOne(layout.Piece, name ++ "_pieces", product.pieces, loop.inverses.used[at][1]);
++                try loop.dumpOne(u16, name ++ "_others", product.others, loop.inverses.used[at][0]);
++                try loop.dumpOne(f32, name ++ "_values", product.values, loop.inverses.used[at][0]);
++            }
++        }
++
++        fn dumpOne(loop: *Self, comptime V: type, name: []const u8, from: [*]const V, count: usize) Error!void {
++            const kept = loop.queue.pinned.items.len;
++            const near = try loop.queue.staging(V, count);
++            try loop.queue.download(V, near, from);
++            try loop.queue.wait();
++            exec.trial.file(name, std.mem.sliceAsBytes(near));
++            try loop.queue.release(kept);
++        }
++
+         /// What one application of the window's matrix behind the held inverses launches, its sums on their way up.
+         fn apply(loop: *Self, j: u32) exec.Error!void {
+             const view = &loop.view;
+@@ -398,7 +454,9 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
+                 for (0..2) |up| for (0..loop.inverses.count) |index| {
+                     if (loop.in_use >> @intCast(index) & 1 == 0) continue;
+                     const first = loop.inverses.groups[index][up];
+-                    try loop.launch(kernels.Held, loop.inverses.groups[index + 1][up] - first, .{ .view = view.*, .index = @intCast(up), .stage = at, .held = @intCast(index), .first = first });
++                    const join = loop.inverses.joins[index][up];
++                    try loop.launch(kernels.Held, join - first, .{ .view = view.*, .index = @intCast(up), .stage = at, .held = @intCast(index), .first = first });
++                    try loop.launch(kernels.Held, loop.inverses.groups[index + 1][up] - join, .{ .view = view.*, .index = @intCast(up + 2), .stage = at, .held = @intCast(index), .first = join });
+                 };
+                 try loop.launch(kernels.Correct, stage_groups, .{ .view = view.*, .index = j, .stage = at });
+             }
+@@ -406,6 +464,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
+             try loop.launch(kernels.Dots, parts * (j + 2), .{ .view = view.*, .index = j + 1 });
+             try loop.launch(kernels.Update, groupsOf(view.unknowns * view.lanes, 1), .{ .view = view.*, .index = j + 1 });
+             try loop.queue.download(f64, loop.sums[0 .. parts * (j + 2)], view.sums);
++            try loop.queue.download(f64, @as(*[1]f64, &loop.round.reach), @as([*]const f64, @ptrCast(&view.round[0].reach)));
+         }
+ 
+         /// The iterates after the update of `directions`, and what the host judges them by.
+diff --git a/src/window/card/view.zig b/src/window/card/view.zig
+index b8a49c34..3db94ec3 100644
+--- a/src/window/card/view.zig
++++ b/src/window/card/view.zig
+@@ -58,6 +58,8 @@ pub const Round = extern struct {
+     worst: [lanes_max]f64,
+     bound: [2][lanes_max]f64,
+     limited: [lanes_max]u32,
++    /// The farthest any direction of this solve moves an unknown, in Newton's tolerances, for a residual of length one.
++    reach: f64,
+ };
+ 
+ /// Entries `from .. to` of a row of a held product, and the upper half of all their columns; the first piece of a row knows how many it has, the others 0.
+@@ -118,6 +120,8 @@ pub const View = extern struct {
+     /// The held inverses: down by rows, up by columns; one over the factor's pivots, an inverse after another.
+     products: [2]Product,
+     held_pivot: Global(f32),
++    /// The sums of the parts of a held row that no group takes whole.
++    parts: Global(f32),
+     unknowns: u32,
+     /// Rows of the matrix, and of `x`.
+     matrix_rows: u32,

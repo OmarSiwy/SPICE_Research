@@ -1,0 +1,87 @@
+diff --git a/src/window/card/kernels.zig b/src/window/card/kernels.zig
+index df60233d..fda435ea 100644
+--- a/src/window/card/kernels.zig
++++ b/src/window/card/kernels.zig
+@@ -96,7 +96,7 @@ pub const Dots = group.Kernel("window_dots", Call, void, [group.size]f64, group.
+ }.store});
+ 
+ /// Vector `index` of the basis: `w` less its parts along the ones before, at
+-/// length one. One pass: on an f64 basis what is left of them is the square of the reduction, times its rounding.
++/// length one. One pass, and the basis in f32: a solve ends at a thousandth of its first residual, far above both roundings.
+ pub const Update = group.Kernel("window_update", Call, void, [layout.basis_max + 1]f64, group.size, .{ struct {
+     fn gather(args: *const Call, at: At, _: *void, along: Pointer([layout.basis_max + 1]f64)) void {
+         if (at.thread > args.index) return;
+@@ -117,8 +117,8 @@ pub const Update = group.Kernel("window_update", Call, void, [layout.basis_max +
+         const element = at.element();
+         if (element >= @as(usize, view.unknowns) * view.lanes) return;
+         var value = view.w[element];
+-        for (0..args.index) |k| value = @mulAdd(f64, -along[k], directionOf(view, view.v, k)[element], value);
+-        directionOf(view, view.v, args.index)[element] = value * along[args.index];
++        for (0..args.index) |k| value = @mulAdd(f32, @floatCast(-along[k]), directionOf(view, view.v, k)[element], value);
++        directionOf(view, view.v, args.index)[element] = value * @as(f32, @floatCast(along[args.index]));
+     }
+ }.store });
+ 
+@@ -127,7 +127,7 @@ pub const Right = group.Elements("window_right", Call, group.size, struct {
+     fn body(args: *const Call, element: usize) void {
+         const view = &args.view;
+         const at = Cell.ofStage(args, element) orelse return;
+-        var right = @as(f32, @floatCast(directionOf(view, view.v, args.index)[at.into])) / view.scale[at.into];
++        var right = directionOf(view, view.v, args.index)[at.into] / view.scale[at.into];
+         if (args.stage == 1) {
+             const round = &view.round[0];
+             const before: Cell = .{ .row = at.row, .lane = at.lane - 1, .into = at.into - 1 };
+@@ -391,7 +391,7 @@ fn Chain(comptime given: [:0]const u8, comptime T: type, comptime body: type) ty
+             }
+             const row = at.element() / lanes_max;
+             const lane = at.thread % lanes_max;
+-            if (row < view.unknowns and lane < view.lanes) view.w[row * view.lanes + lane] = if (own.cell) |cell| body.end(args, cell, own.begun, own.sum, beside) else 0;
++            if (row < view.unknowns and lane < view.lanes) view.w[row * view.lanes + lane] = if (own.cell) |cell| @floatCast(body.end(args, cell, own.begun, own.sum, beside)) else 0;
+         }
+     };
+     comptime std.debug.assert(lanes_max == 16); // four doublings, which leave the sums on side 0
+diff --git a/src/window/card/tables.zig b/src/window/card/tables.zig
+index 474a93f8..1e4931c6 100644
+--- a/src/window/card/tables.zig
++++ b/src/window/card/tables.zig
+@@ -183,9 +183,9 @@ pub const Tables = struct {
+         view.source_x = try queue.column(f64, sources * lanes);
+         view.out = try queue.column(f64, n * lanes);
+         const plane = rows * lanes;
+-        view.v = try queue.column(f64, (layout.basis_max + 1) * plane);
++        view.v = try queue.column(f32, (layout.basis_max + 1) * plane);
+         view.z = try queue.column(f32, layout.basis_max * plane);
+-        view.w = try queue.column(f64, plane);
++        view.w = try queue.column(f32, plane);
+         inline for (.{ "scale", "pivot", "right", "guess", "dx" }) |name| @field(view, name) = try queue.column(f32, plane);
+         view.sums = try queue.column(f64, layout.parts * (layout.basis_max + 2));
+         const last = try queue.column(f64, points * slots);
+diff --git a/src/window/card/view.zig b/src/window/card/view.zig
+index a4a86f47..a925d3bc 100644
+--- a/src/window/card/view.zig
++++ b/src/window/card/view.zig
+@@ -3,9 +3,9 @@
+ //! entry's, a site's) steps lie side by side, `[row * lanes + lane]`; what
+ //! outlives a round lies in pools of `slots` planes, `[row * slots + slot]`,
+ //! where a step keeps its slot as it moves to the front and into the past,
+-//! so nothing is copied. Residuals, charges and the basis are f64; the
+-//! matrices, the held inverses and the directions f32. Steps past the
+-//! window's end hold zeros.
++//! so nothing is copied. Residuals and charges are f64; the
++//! matrices, the held inverses, the basis and the directions f32. Steps past
++//! the window's end hold zeros.
+ //! Cites: `research/campaign/card/core/README.md`.
+ //!
+ //! Contents:
+@@ -105,9 +105,9 @@ pub const View = extern struct {
+     out: Global(f64),
+     /// The solve: the basis, the directions, the vector in the making, its scale, each row's inverted diagonal, the
+     /// stages' vectors, the update. A direction, a guess and the update have a row for each of `x`.
+-    v: Global(f64),
++    v: Global(f32),
+     z: Global(f32),
+-    w: Global(f64),
++    w: Global(f32),
+     scale: Global(f32),
+     pivot: Global(f32),
+     right: Global(f32),

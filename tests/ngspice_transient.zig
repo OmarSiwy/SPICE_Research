@@ -368,6 +368,27 @@ test "two memory cells of SkyWater's transistors as drawn, let go from either si
     try checkDeck(gpa, &circuit, fixture.sky130_cells, &.{ "v(q0)", "v(b0)", "v(q1)", "v(b1)" }, .same);
 }
 
+test "a transient cancelled for its operating point says why the point was refused" {
+    // Oracle: by hand: `in` is on a source at 0 V before its pulse, and the point is asked to hold it at 0.5.
+    const gpa = testing.allocator;
+    var circuit = try rcPulse(gpa);
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var ledger: probe.Ledger = try .init(gpa, 1, 2);
+    defer ledger.deinit(gpa);
+    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+        .circuit = &circuit,
+        .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
+        .parameters = .{ .op = &.{.{ .held = &.{.{ .node = .from(0), .volts = 0.5 }} }}, .tran = &.{.{ .end = 1e-9, .print_step = 1e-10 }} },
+        .machine = &machine,
+    });
+    try testing.expectEqual(sched.Status.cancelled, report.statuses[0]);
+    try testing.expectEqual(0.5, report.refusals[0].?.held.asked);
+}
+
 test "a node to be held that something holds already is left out at the same volts, and refused at others with both" {
     // Oracle: by hand. ngspice 47 takes every one of these, and its source carries 1e10 S times the difference, 5e9 A for
     // half a volt. `a` is on a source of 1 V, `f` 0.5 V above it by another, `b` on `a` by a coil. A coil joins `c` and `d`,

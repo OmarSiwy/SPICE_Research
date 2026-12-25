@@ -56,6 +56,8 @@ def main():
     print(f"{model}; {os.cpu_count()} processors on {len(set(siblings))} cores; load {os.getloadavg()[0]:.2f}; factor={a.factor} {a.more}", flush=True)
     for case in a.cases.split(","):
         took, answers = {}, {}
+        if a.stock:
+            turns.cases.beside_ngspice(case, lambda word: run(turns.PROGRAM, case, 1, f"factor={a.factor}", *more, word))
         for _ in range(int(os.environ.get("REPEATS", "5"))):
             if a.stock:
                 took.setdefault("ngspice KLU", []).append(turns.ngspice(case)[0])

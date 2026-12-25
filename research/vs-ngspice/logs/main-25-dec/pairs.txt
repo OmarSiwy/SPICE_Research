@@ -1,0 +1,115 @@
+-- sky_1k.1
+sky_1k, engine 0e6be8f4: 24 nodes looked at, swinging 0.000276 to 2.07 V in ngspice; 423 points for 423, 1398 iterations; apart by 2.94e-06 rms, 1.06e-04 at worst, of the largest swing
+  1 core(s): ours 0.4455 s (0.4416 to 0.4558), ngspice KLU serial 2.169 s (2.162 to 2.17): 4.9 times
+  OpenMP, 4 threads: not the serial build's bytes, 3.4e-14 at worst
+  OpenMP, 4 threads: not the serial build's bytes, 3.4e-14 at worst
+  OpenMP, 4 threads: not the serial build's bytes, 3.4e-14 at worst
+  4 core(s): ours 0.2021 s (0.2013 to 0.2049), ngspice KLU OpenMP, 4 threads 1.099 s (1.092 to 1.106): 5.4 times
+ALONE on 4-7 (others: 31% of a core)
+done sky_1k.1
+-- drawn_1k.1
+drawn_1k, engine 0e6be8f4: 24 nodes looked at, swinging 0.000266 to 2.07 V in ngspice; 423 points for 423, 1397 iterations; apart by 2.78e-06 rms, 6.14e-05 at worst, of the largest swing
+  1 core(s): ours 0.5795 s (0.5782 to 0.5798), ngspice KLU serial 2.364 s (2.359 to 2.382): 4.1 times
+  OpenMP, 4 threads: not the serial build's bytes, 1.3e-11 at worst
+  OpenMP, 4 threads: not the serial build's bytes, 1.3e-11 at worst
+  OpenMP, 4 threads: not the serial build's bytes, 1.3e-11 at worst
+  4 core(s): ours 0.2416 s (0.2404 to 0.2498), ngspice KLU OpenMP, 4 threads 1.315 s (1.283 to 1.391): 5.4 times
+ALONE on 4-7 (others: 25% of a core)
+done drawn_1k.1
+-- logic_10k.1
+logic_10k, engine 0e6be8f4: 24 nodes looked at, swinging 4.44e-13 to 1.29 V in ngspice; 106 points for 107, 297 iterations; apart by 3.13e-06 rms, 1.40e-04 at worst, of the largest swing
+  1 core(s): ours 0.4752 s (0.4752 to 0.4752), ngspice KLU serial 20.47 s (20.47 to 20.47): 43.1 times
+  4 core(s): ours 0.1809 s (0.1809 to 0.1809), ngspice KLU OpenMP, 4 threads 14.61 s (14.61 to 14.61): 80.8 times
+DISTURBED on 4-7 (others: 137% of a core): void
+-- sky_10k.1
+sky_10k, engine 0e6be8f4: 24 nodes looked at, swinging 4.42e-14 to 1.94 V in ngspice; 106 points for 107, 349 iterations; apart by 1.78e-05 rms, 5.93e-04 at worst, of the largest swing
+  1 core(s): ours 1.123 s (1.123 to 1.123), ngspice KLU serial 19.65 s (19.65 to 19.65): 17.5 times
+  OpenMP, 4 threads: not the serial build's bytes, 6.8e-15 at worst
+  4 core(s): ours 0.4928 s (0.4928 to 0.4928), ngspice KLU OpenMP, 4 threads 15.66 s (15.66 to 15.66): 31.8 times
+DISTURBED on 4-7 (others: 104% of a core): void
+-- drawn_10k.1
+drawn_10k, engine 0e6be8f4: 24 nodes looked at, swinging 1.25e-12 to 1.94 V in ngspice; 106 points for 107, 340 iterations; apart by 1.57e-05 rms, 5.86e-04 at worst, of the largest swing
+  1 core(s): ours 1.513 s (1.513 to 1.513), ngspice KLU serial 29.72 s (29.72 to 29.72): 19.6 times
+  OpenMP, 4 threads: not the serial build's bytes, 5.1e-12 at worst
+  4 core(s): ours 0.6475 s (0.6475 to 0.6475), ngspice KLU OpenMP, 4 threads 24.91 s (24.91 to 24.91): 38.5 times
+ALONE on 4-7 (others: 59% of a core)
+done drawn_10k.1
+-- logic_10k_2ns.1
+logic_10k_2ns, engine 0e6be8f4: 24 nodes looked at, swinging 1.12e-10 to 1.5 V in ngspice; 423 points for 423, 1235 iterations; apart by 7.15e-07 rms, 7.64e-06 at worst, of the largest swing
+  1 core(s): ours 1.756 s (1.756 to 1.756), ngspice KLU serial 63.94 s (63.94 to 63.94): 36.4 times
+  4 core(s): ours 0.6208 s (0.6208 to 0.6208), ngspice KLU OpenMP, 4 threads 46.41 s (46.41 to 46.41): 74.8 times
+DISTURBED on 4-7 (others: 92% of a core): void
+-- sky_1k.2
+sky_1k, engine 0e6be8f4: 24 nodes looked at, swinging 0.000276 to 2.07 V in ngspice; 423 points for 423, 1398 iterations; apart by 2.94e-06 rms, 1.06e-04 at worst, of the largest swing
+  1 core(s): ours 0.4443 s (0.4416 to 0.4448), ngspice KLU serial 2.185 s (2.184 to 2.201): 4.9 times
+  OpenMP, 4 threads: not the serial build's bytes, 3.4e-14 at worst
+  OpenMP, 4 threads: not the serial build's bytes, 3.4e-14 at worst
+  OpenMP, 4 threads: not the serial build's bytes, 3.4e-14 at worst
+  4 core(s): ours 0.2006 s (0.1988 to 0.2052), ngspice KLU OpenMP, 4 threads 1.083 s (1.065 to 1.134): 5.4 times
+ALONE on 4-7 (others: 26% of a core)
+done sky_1k.2
+-- drawn_1k.2
+drawn_1k, engine 0e6be8f4: 24 nodes looked at, swinging 0.000266 to 2.07 V in ngspice; 423 points for 423, 1397 iterations; apart by 2.78e-06 rms, 6.14e-05 at worst, of the largest swing
+  1 core(s): ours 0.5734 s (0.5733 to 0.5761), ngspice KLU serial 2.33 s (2.319 to 2.338): 4.1 times
+  OpenMP, 4 threads: not the serial build's bytes, 1.3e-11 at worst
+  OpenMP, 4 threads: not the serial build's bytes, 1.3e-11 at worst
+  OpenMP, 4 threads: not the serial build's bytes, 1.3e-11 at worst
+  4 core(s): ours 0.2457 s (0.2343 to 0.2613), ngspice KLU OpenMP, 4 threads 1.239 s (1.218 to 1.265): 5.0 times
+ALONE on 4-7 (others: 22% of a core)
+done drawn_1k.2
+-- logic_10k.2
+logic_10k, engine 0e6be8f4: 24 nodes looked at, swinging 4.44e-13 to 1.29 V in ngspice; 106 points for 107, 297 iterations; apart by 3.13e-06 rms, 1.40e-04 at worst, of the largest swing
+  1 core(s): ours 0.3442 s (0.3442 to 0.3442), ngspice KLU serial 15.29 s (15.29 to 15.29): 44.4 times
+  4 core(s): ours 0.1568 s (0.1568 to 0.1568), ngspice KLU serial 14.81 s (14.81 to 14.81): 94.4 times
+ALONE on 4-7 (others: 27% of a core)
+done logic_10k.2
+-- sky_10k.2
+sky_10k, engine 0e6be8f4: 24 nodes looked at, swinging 4.42e-14 to 1.94 V in ngspice; 106 points for 107, 349 iterations; apart by 1.78e-05 rms, 5.93e-04 at worst, of the largest swing
+  1 core(s): ours 0.9895 s (0.9895 to 0.9895), ngspice KLU serial 18.26 s (18.26 to 18.26): 18.4 times
+  OpenMP, 4 threads: not the serial build's bytes, 6.8e-15 at worst
+  4 core(s): ours 0.4353 s (0.4353 to 0.4353), ngspice KLU OpenMP, 4 threads 14.69 s (14.69 to 14.69): 33.7 times
+ALONE on 4-7 (others: 22% of a core)
+done sky_10k.2
+-- drawn_10k.2
+drawn_10k, engine 0e6be8f4: 24 nodes looked at, swinging 1.25e-12 to 1.94 V in ngspice; 106 points for 107, 340 iterations; apart by 1.57e-05 rms, 5.86e-04 at worst, of the largest swing
+  1 core(s): ours 1.868 s (1.868 to 1.868), ngspice KLU serial 30.22 s (30.22 to 30.22): 16.2 times
+  OpenMP, 4 threads: not the serial build's bytes, 5.1e-12 at worst
+  4 core(s): ours 0.7077 s (0.7077 to 0.7077), ngspice KLU OpenMP, 4 threads 26.7 s (26.7 to 26.7): 37.7 times
+ALONE on 4-7 (others: 28% of a core)
+done drawn_10k.2
+-- logic_10k_2ns.2
+logic_10k_2ns, engine 0e6be8f4: 24 nodes looked at, swinging 1.12e-10 to 1.5 V in ngspice; 423 points for 423, 1235 iterations; apart by 7.15e-07 rms, 7.64e-06 at worst, of the largest swing
+  1 core(s): ours 1.347 s (1.347 to 1.347), ngspice KLU serial 54.18 s (54.18 to 54.18): 40.2 times
+  4 core(s): ours 0.5322 s (0.5322 to 0.5322), ngspice KLU OpenMP, 4 threads 46 s (46 to 46): 86.4 times
+ALONE on 4-7 (others: 27% of a core)
+done logic_10k_2ns.2
+-- drawn_10k_2ns_one
+drawn_10k_2ns, engine 0e6be8f4: 24 nodes looked at, swinging 1.73e-05 to 2 V in ngspice; 423 points for 423, 1515 iterations; apart by 2.00e-06 rms, 4.82e-05 at worst, of the largest swing
+  1 core(s): ours 7.225 s (7.225 to 7.225), ngspice KLU serial 90.9 s (90.9 to 90.9): 12.6 times
+ALONE on 4-7 (others: 31% of a core)
+done drawn_10k_2ns_one
+-- drawn_10k_2ns_four
+drawn_10k_2ns, engine 0e6be8f4: 24 nodes looked at, swinging 1.73e-05 to 2 V in ngspice; 423 points for 423, 1515 iterations; apart by 2.00e-06 rms, 4.82e-05 at worst, of the largest swing
+  OpenMP, 4 threads: not the serial build's bytes, 2.8e-11 at worst
+  4 core(s): ours 3.315 s (3.315 to 3.315), ngspice KLU OpenMP, 4 threads 85.7 s (85.7 to 85.7): 25.9 times
+ALONE on 4-7 (others: 46% of a core)
+done drawn_10k_2ns_four
+-- logic_10k.1
+logic_10k, engine 0e6be8f4: 24 nodes looked at, swinging 4.44e-13 to 1.29 V in ngspice; 106 points for 107, 297 iterations; apart by 3.13e-06 rms, 1.40e-04 at worst, of the largest swing
+  1 core(s): ours 0.3829 s (0.3829 to 0.3829), ngspice KLU serial 17.12 s (17.12 to 17.12): 44.7 times
+  4 core(s): ours 0.1712 s (0.1712 to 0.1712), ngspice KLU OpenMP, 4 threads 14.6 s (14.6 to 14.6): 85.3 times
+ALONE on 4-7 (others: 51% of a core)
+done logic_10k.1
+-- sky_10k.1
+sky_10k, engine 0e6be8f4: 24 nodes looked at, swinging 4.42e-14 to 1.94 V in ngspice; 106 points for 107, 349 iterations; apart by 1.78e-05 rms, 5.93e-04 at worst, of the largest swing
+  1 core(s): ours 1.173 s (1.173 to 1.173), ngspice KLU serial 19.31 s (19.31 to 19.31): 16.5 times
+  OpenMP, 4 threads: not the serial build's bytes, 6.8e-15 at worst
+  4 core(s): ours 0.4575 s (0.4575 to 0.4575), ngspice KLU OpenMP, 4 threads 16.04 s (16.04 to 16.04): 35.1 times
+ALONE on 4-7 (others: 34% of a core)
+done sky_10k.1
+-- logic_10k_2ns.1
+logic_10k_2ns, engine 0e6be8f4: 24 nodes looked at, swinging 1.12e-10 to 1.5 V in ngspice; 423 points for 423, 1235 iterations; apart by 7.15e-07 rms, 7.64e-06 at worst, of the largest swing
+  1 core(s): ours 1.416 s (1.416 to 1.416), ngspice KLU serial 58.45 s (58.45 to 58.45): 41.3 times
+  4 core(s): ours 0.6315 s (0.6315 to 0.6315), ngspice KLU OpenMP, 4 threads 48.39 s (48.39 to 48.39): 76.6 times
+ALONE on 4-7 (others: 27% of a core)
+done logic_10k_2ns.1
