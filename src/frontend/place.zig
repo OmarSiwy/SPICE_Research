@@ -30,6 +30,7 @@ const Circuit = core.circuit.Circuit;
 const Elaborator = elaborate.Elaborator;
 const NodeId = core.circuit.NodeId;
 const Code = @import("notes.zig").Code;
+const Ladder = @import("ladder.zig").Ladder;
 const Notes = @import("notes.zig").Notes;
 const Place = @import("cursor.zig").Place;
 const Port = @import("ports.zig").Port;
@@ -210,6 +211,8 @@ const Placer = struct {
             const ends: [2]NodeId = if (share.amount > 0) .{ wire.minus, wire.behind } else .{ wire.behind, wire.minus };
             try placer.device(.{ .card = coupled.source, .parallel = @abs(share.amount) }, &.{ ends[0], ends[1], volts, core.circuit.ground }, wire.place, false);
         }
+        const lines = template.of('u');
+        for (lines.node, lines.tail, lines.place) |at, tail, place| try placer.putLadder(variant.ladders[tail], .{ nodes.of(at), nodes.of(at + 1) }, nodes.of(at + 2), place);
         try placer.putSources(variant, nodes);
         for (elaborate.device_letters) |letter| try placer.putDevices(variant, letter, nodes);
 
@@ -304,6 +307,32 @@ const Placer = struct {
         const volts = placer.builder.node(try placer.arena.print("{c}{c}{s}", .{ hidden, hidden, try placer.inPath(placer.elaborator.outline.files.wordAt(place)) }));
         try placer.device(.{ .card = card, .parallel = 1 }, &.{ volts, core.circuit.ground, ends[0], behind }, place, true);
         return .{ .behind = behind, .volts = volts, .minus = ends[1], .place = place };
+    }
+
+    /// The resistors and capacitors, or diodes, of a line between `ends` over `ground`, from both ends to its middle.
+    fn putLadder(placer: *Placer, ladder: Ladder, ends: [2]NodeId, ground: NodeId, place: Place) Error!void {
+        const name = try placer.nameAt(place);
+        var outer = ends;
+        var size: f64 = 1;
+        for (0..ladder.steps) |step| {
+            const is_middle = step + 1 == ladder.steps;
+            var inner: [2]NodeId = undefined;
+            for (0..2) |side| {
+                inner[side] = if (is_middle and side == 1) inner[0] else placer.builder.node(try placer.arena.print("{c}{s}#{d:0>5}", .{ hidden, name, 2 * step + side }));
+                placer.builder.resistor(outer[side], inner[side], ladder.ohms * size);
+                if (placer.elaborator.settings.names) try placer.resistors.append(placer.elaborator.kept, try placer.elaborator.kept.print("{s}#r{s}{d}", .{ name, if (side == 0) "lo" else "hi", step + 1 }));
+                if (is_middle and side == 1) continue;
+                if (ladder.diodes.len != 0) {
+                    try placer.device(.{ .card = ladder.diodes[step], .parallel = 1 }, &.{ inner[side], ground }, place, false);
+                    continue;
+                }
+                placer.builder.capacitor(inner[side], ground, ladder.farads * size);
+                const list = if (ground == core.circuit.ground) &placer.grounded else &placer.coupling;
+                if (placer.elaborator.settings.names) try list.append(placer.elaborator.kept, name);
+            }
+            outer = inner;
+            size *= ladder.growth;
+        }
     }
 
     /// A node of the reader's own for the element at `place`.
@@ -477,6 +506,12 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         if (variant.coupled.count > 0) {
             counts[variant.coupled.wire] += times * variant.coupled.count;
             counts[variant.coupled.source] += times * variant.coupled.shares.len;
+        }
+        for (variant.template.of('u').tail) |tail| {
+            const line = &variant.ladders[tail];
+            sizes.resistors += times * 2 * line.steps;
+            if (line.diodes.len == 0) sizes.capacitors += times * line.nodes();
+            for (line.diodes, 1..) |card, step| counts[card] += times * @as(u64, if (step == line.steps) 1 else 2);
         }
         // A current source is a voltage source and what it drives.
         sizes.sources += times * variant.currents.len;

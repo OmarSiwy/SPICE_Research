@@ -55,6 +55,7 @@ const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "r", Type{ .letter = 'r' } },                               .{ "res", Type{ .letter = 'r' } },
     .{ "c", Type{ .letter = 'c' } },                               .{ "cap", Type{ .letter = 'c' } },
     .{ "l", Type{ .letter = 'l' } },                               .{ "ind", Type{ .letter = 'l' } },
+    .{ "urc", Type{ .letter = 'u' } },
     .{ "sw", Type{ .letter = 's', .name = "ideal_switch" } },           .{ "csw", Type{ .letter = 'w', .name = "ideal_switch" } },
     // The names a deck written for OSDI loads its models under.
     .{ "psp103va", Type{ .letter = 'm', .name = "psp103" } },      .{ "psp103tva", Type{ .letter = 'm', .name = "psp103t" } },
