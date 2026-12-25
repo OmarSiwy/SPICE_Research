@@ -25,7 +25,7 @@ MOS = list(itertools.product((0.1, 1.0, 4.0), (0.3, 1.2, 2.0, 5.0), (0.0, -1.5))
 REST = [(0.0, g, b) for g in (0.2, 0.45, 0.6, 0.8, 1.5, 5.0) for b in (0.0, -1.5)]
 SHORT = list(itertools.product((0.1, 0.9, 1.8), (-1.0, 0.0, 0.6, 1.2), (0.0, -0.5)))  # of channels of 0.15 um and under, the gate below the source too
 JFET = list(itertools.product((0.1, 1.0, 4.0), (-1.5, -0.5, 0.2)))
-REVERSED = list(itertools.product((-0.4, -1.2), (0.0, 0.6, 1.2), (-1.5,)))  # the drain under the source, the body under both
+REVERSED = list(itertools.product((-0.4, -1.2, -1.8), (0.0, 0.6, 1.2), (-2.0,)))  # the drain under the source, the body under both
 BIPOLAR = list(itertools.product((0.1, 0.6, 3.0), (0.3, 0.6, 0.75, 0.85)))
 DIODE = [(volts, 0.0) for volts in (-6.05, -5.95, -3.0, -0.5, -0.09, -0.06, 0.2, 0.4, 0.55, 0.7)]
 JUNCTIONS = "cj=3e-4 cjsw=2e-10 pb=0.8"
@@ -74,7 +74,7 @@ CARDS = {
     "bsim4_mulu0": ("bsim4va", "m", ("nmos", "pmos"), "saref=1e-6 sbref=1e-6 ku0=-3e-8 wpemod=1 ku0we=2e-3 scref=1e-6", "w=1e-6 l=1e-7 sa=3e-7 sb=3e-7 sca=20 scb=0.02 scc=0.002 mulu0=0.8", SHORT, "head"),
     # The physical oxide alone: the electrical one follows from it, and the fringe capacitance from that.
     "bsim4_oxide_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 toxp=1.5e-9 dtox=3e-10", "w=1e-6 l=1e-7", SHORT, ""),
-    # What a bare card leaves out, each where the default was another than `b4set.c`'s: the widths' terms beside others of their kind that are given;
+    # What a card leaves out (the bench's own, with these beside), each where the default was another than `b4set.c`'s: the widths' terms beside others of their kind that are given;
     # tunnelling to the body; a metal gate; two models of the mobility; a device without a size.
     "bsim4_widths": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 binunit=2 wlpe0=-3.6e-14 plpe0=2e-21", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_width_of_length": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 lw=3e-15", "w=1e-6 l=1e-7", SHORT, ""),
@@ -83,23 +83,25 @@ CARDS = {
     "bsim4_mobility_5": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=5", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_mobility_6": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=6", "w=1e-6 l=1e-7", SHORT, ""),
     # Found by random cards, each struck down to what it was wrong by (research/models/transistor_cards.py).
-    "bsim4_overlap_below_zero": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 cgsl=2.5e-10 dlc=5e-9", "w=1e-6 l=1e-7", SHORT, ""),
-    "bsim4_ends_by_shape_8": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=15.64 rgeomod=8", "w=1e-6 l=1e-7", SHORT, ""),
-    "bsim4_ends_by_shape_7": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=15.64 rgeomod=7", "w=1e-6 l=1e-7", SHORT, ""),
-    "bsim4_metal_gate_substrate": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mtrlmod=1 epsrsub=11.14", "w=1e-6 l=1e-7", SHORT, ""),
-    "bsim4_metal_gate_shift": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mtrlmod=1", "w=1e-6 l=1e-7 delvto=0.03", SHORT, ""),
-    "bsim4_channel_tunnel": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1", "w=1e-6 l=1e-7", SHORT, ""),
-    "bsim4_channel_tunnel_2": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=2 ngate=5e19", "w=1e-6 l=1e-7", SHORT, ""),
-    "bsim4_body_tunnel_depleted": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igbmod=1 ngate=5e19 toxe=1.8e-9", "w=1e-6 l=1e-7", SHORT, ""),
-    "bsim4_ionised_by_length": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 alpha1=0.1643 lbeta0=0.1259", "w=1e-6 l=1e-7", SHORT, ""),
-    "bsim4_ends_no_pitch": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=16.88 rgeomod=7 dmcgt=3.59e-8", "w=1e-6 l=1e-7", SHORT, ""),
-    "bsim4_ionised_reversed": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 alpha1=0.1643 lbeta0=0.1259", "w=1e-6 l=1e-7", REVERSED, ""),
-    "bsim4_tunnel_reversed": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 toxe=1.8e-9", "w=1e-6 l=1e-7", REVERSED, ""),
+    "bsim4_overlap_below_zero_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 cgsl=2.5e-10 dlc=5e-9", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_ends_by_shape_8_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=15.64 rgeomod=8", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_ends_by_shape_7_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=15.64 rgeomod=7", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_metal_gate_substrate_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mtrlmod=1 epsrsub=11.14", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_metal_gate_shift_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mtrlmod=1", "w=1e-6 l=1e-7 delvto=0.03", SHORT, ""),
+    "bsim4_channel_tunnel_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_channel_tunnel_2_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=2 ngate=5e19", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_body_tunnel_depleted_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igbmod=1 ngate=5e19 toxe=1.8e-9", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_ionised_by_length_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 alpha1=0.1643 lbeta0=0.1259", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_ends_no_pitch_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=16.88 rgeomod=7 dmcgt=3.59e-8", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_ionised_reversed_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 alpha1=0.1643 lbeta0=0.1259", "w=1e-6 l=1e-7", REVERSED, ""),
+    "bsim4_tunnel_reversed_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 toxe=1.8e-9", "w=1e-6 l=1e-7", REVERSED, ""),
+    # The kit's own, whose ionised current is what a pass transistor of it had at the wrong end.
+    "sky130_reversed": ("bsim4va", "m", ("nmos", "pmos"), "sky130_01v8_tt.sp", "w=1e-6 l=1.5e-7 nrd=0.29 nrs=0.29", REVERSED, ""),
     # Off its nominal temperature: the laws of two parameters of the mobility, each under a tempmod that forgot it.
-    "bsim4_warm_ucs": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=3 tnom=60", "w=1e-6 l=1e-7", SHORT, ""),
-    "bsim4_warm_ud": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 ud=1e14 ud1=3e14 tnom=60", "w=1e-6 l=1e-7", SHORT, ""),
-    "bsim4_warm_ud_by_ratio": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 ud=1e14 ud1=0.01 tempmod=1 tnom=60", "w=1e-6 l=1e-7", SHORT, ""),
-    "bsim4_vbx": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 vbx=-1.9", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_warm_ucs_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=3 tnom=60", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_warm_ud_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 ud=1e14 ud1=3e14 tnom=60", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_warm_ud_by_ratio_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 ud=1e14 ud1=0.01 tempmod=1 tnom=60", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_vbx_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 vbx=-1.9", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_sizeless": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2", "", MOS, ""),
     "bsim4_gate": ("bsim4va", "m", ("nmos", "pmos"), "rgatemod=2 rshg=5", "w=1e-6 l=1e-7", SHORT, ""),
     "sky130_rf": ("bsim4va", "m", ("nmos", "pmos"), "sky130_rf_01v8_tt.sp", "w=1.65e-6 l=1.5e-7 nrd=0 nrs=0", SHORT, ""),
