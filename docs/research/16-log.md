@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured: ngspice 47 with one ideal line beside `logic_10k` | 21 s with KLU for 16 without the line, 161 points as ours; with Sparse 1,241 s for 180, a number that is not to be quoted: ngspice is raced at its fastest setting | `research/lines/README.md` |
 | decided, before the code: two corners of a line closer than 5e-5 of the longest step are one | Berkeley's `CKTminBreak`, 1 fs for steps of 20 ps, where ngspice 47 as built and we had 2e-21; the one that is there stays; c6's SkyWater driver with `abs=1` completes, which stops at 11.66 of 12 ns with steps of 1.5e-19 s; ngspice's points on the three lines stay to the last bit; at most 3 lines | T17 |
 | fault: a line whose ends share a node, in `.ac`, `.noise` and `.sp` | the whole slot was turned with the frequency where only the far end's share does, wrong without a word; found by a stranger's reading of `delaysOf` before the merge | T17, `tests/lines.zig` |
 | decided, before the code: the corner of an ideal line by volts where the card gives no `abs` | 16 `vntol` over the delay, so that a corner left out moves the wave by `vntol` at most; at most 5 lines; a hundred lines beside `logic_10k` under 1,000 points and no worse than 0.05 mV from the fine run; a written `abs` stands | T17 |
