@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| left: two loud stops where ngspice goes on, both with an ideal junction so far forward that it would carry 1e9 A | 1.6 V across a diode without a resistance in the first step under `uic`; two junctions in series across 3.3 V at `reltol=1e-6`; no real circuit, shrunk from two of the drawn ones; 399 of 400 drawn linear circuits run to their end and none is wrong | the transient's round, `espice` |
 | fault: VBIC with `aje` over 0 has another junction capacitance, silent | `cje=1p aje=0.5` at 0.6 V 2.425 pF where ngspice 47 and the hand have 1.563; release 1.3 has a factor more in `qj_z`; the usual -0.5 agrees to all digits | `models/vbic13_4t.va`, with `espice` |
 | fault: a HICUM card of level 8 without `flcomp` loses its `hjei`, silent | 10.70 uA whatever `hjei` is, ngspice 47 6.10 at 2 and 17.13 at 0.5; the model reads it only while `flcomp` is at most 300 and its default is 310; `itss` and `tnom` part on such a card too, for ngspice takes it for an older release | with c6, `src/frontend/cards.zig` |
 | fault: an edge shorter than 1e-10 of the longest step comes a whole step too early, silent | a pulse with 1 ps edges in a run of 1 s: 0.3007 V at the corner where the hand and ngspice 47 have 0; corners that close were joined and the later kept, so the step ended behind the edge; the earlier is to be landed on | `src/events/breakpoints.zig`, with `steps` |
