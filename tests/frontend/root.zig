@@ -662,6 +662,38 @@ test "two equal floating-body transistors draw one current, and the reader says 
     try testing.expectEqual(try last(drawn, "i(v1)"), try last(drawn, "i(v2)"));
 }
 
+test "a BSIM4 card under 4.8 is told once what its version takes otherwise, and those of two kits, which say nothing of the kind, are not" {
+    // Oracle: ngspice 47 against itself, the same card at `version=4.8` and at its own (docs/DECISIONS.md M14): IGCMOD 1 moves the gate's
+    // current at 4.6 and not at 4.7; EPSROX at 4.5; a kit writes both at the value that moves nothing.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const body = "t\n.model n nmos level=54 {s}\nv1 d 0 1\nv2 g 0 0.8\nm1 d g 0 0 n l=1e-7 w=1e-6\nm2 d g 0 0 n l=1e-7 w=2e-6\n.op\n";
+    for ([_]struct { []const u8, ?[]const u8 }{
+        .{ "version=4.6 igcmod=1", "'igcmod'" },
+        .{ "version=4.7 igcmod=1", null },
+        .{ "igcmod=1", null },
+        .{ "version=4.5 epsrox=3.7", "'epsrox'" },
+        .{ "version=4.5 epsrox=3.9 igcmod=0 mobmod=0 toxe=2e-9 toxp=2e-9", null },
+        .{ "version=4.7 toxp=2e-9", "'toxp'" },
+        .{ "version=4.6.5 mobmod=2 tvoffcv=-1e-3", "'tvoffcv'" },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        _ = try answerWith(arena.allocator(), &notes, try arena.allocator().print(body, .{case[0]}));
+        errdefer for (notes.rows.items) |note| std.debug.print("{s}\n", .{note.text});
+        try testing.expectEqual(@intFromBool(case[1] != null), notes.rows.items.len);
+        if (case[1]) |name| try testing.expect(std.mem.find(u8, notes.rows.items[0].text, name) != null);
+    }
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    for (model_cards.kits) |kit| {
+        const deck = try arena.allocator().print("t\n{s}\nv1 d 0 1\nv2 g 0 0.8\nm1 d g 0 0 {s} l=0.7u w=5u\nm2 0 g d d {s} l=0.7u w=5u\n.op\n", .{ kit[0], kit[1], kit[2] });
+        _ = try answerWith(arena.allocator(), &notes, deck);
+    }
+    try testing.expectEqual(0, notes.rows.items.len);
+}
+
 test "a transistor's dtemp warms it, and the reader says once that ngspice leaves a BSIM4 cold" {
     // Oracle: ngspice's manual, 1.4: "M2 d g s b MOSN dtemp=20 will set the temperature of device M2 at a delta of 20 degrees above
     // the overall temperature"; so it draws what every one draws with `.temp 47`. ngspice 47 stores it and reads it nowhere (`b4par.c`).
