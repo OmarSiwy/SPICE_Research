@@ -2,9 +2,12 @@
 """The netlist reader over a corpus of decks whose answers are known: every deck read and run, and one line each
 saying whether it passed, was refused and why, or answered wrong.
 
-Usage: python3 -I corpus.py <circuit-spice> <corpus/tests/netlist> [out=<tsv>] [known=<tsv>] [<part of a deck's path>...]
+Usage: python3 -I corpus.py <circuit-spice> <corpus/tests/netlist> [out=<tsv>] [known=<tsv>] [ngspice=<ngspice 47>] [<part of a deck's path>...]
 `known` is an earlier run's `out` (verdicts.tsv beside this script): every verdict that changed is printed, and the
-script ends with 1 where one is worse than it was, by `WORTH`, or a deck listed there is not in the corpus.
+script ends with 1 where one is worse than it was, by `WORTH`, where a wrong one is wrong elsewhere or by another
+tolerance or more (`moved`), or a deck listed there is not in the corpus.
+With `ngspice` every wrong deck is run there too, and where that answers as we do the verdict is `other`: the oracle
+is another program's or another release's. A run without it takes that verdict from `known`, unless the answer moved.
 A deck `<stem>.sp` has its oracle in `<stem>.expected.json` (Scouren/Conformance-Suite): plots by name, columns
 with their values and tolerances, matched row by row, at selected rows, at points of an axis or in any order.
 Verdicts: `pass`, every column of every plot within its tolerance; `refused`, with the reader's first sentence;
@@ -19,6 +22,7 @@ import glob
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -105,8 +109,8 @@ def at_axis(table, axis, col, x):
     return table.at(end, col) if len(table) > 0 and abs(table.at(end, axis).real - x) <= 1e-9 * abs(x) else complex(math.nan)
 
 
-def judge(want, plot):
-    """What is wrong with `plot`, or None."""
+def judge(want, plot, theirs=None):
+    """What is wrong with `plot`, or None. With `theirs`, ngspice's plot, that one's values take the oracle's place."""
     names, table = plot[1], plot[2]
     axis = want.get("axis")
     if set(want["columns"]) == {"pole"}:
@@ -153,9 +157,66 @@ def judge(want, plot):
                 got = complex(abs(got) if (rows[k] if rows else k) else got.real)
             elif name in ("pnoise_density", "hbnoise_density"):
                 got = got * got
+            if theirs is not None:
+                col = column(theirs[1], name)
+                row = rows[k] if rows else k
+                if col is None or want["match"] != "samples" and row >= len(theirs[2]):
+                    return "not in ngspice's answer"
+                wanted = at_axis(theirs[2], column(theirs[1], axis["name"]), col, axis["values"][k]) if want["match"] == "samples" else theirs[2].at(row, col)
             if not close(got, value(wanted), told["rtol"], told["atol"]):
-                return f"{name}[{k}] = {got.real:.9g}{f'{got.imag:+.9g}j' if got.imag else ''}, not {wanted}"
+                return f"{name}[{k}] = {got.real:.9g}{f'{got.imag:+.9g}j' if got.imag else ''}, not {wanted}{far(got, value(wanted), told)}"
     return None
+
+
+def far(got, wanted, told):
+    """How many of its tolerances `got` is off, for `moved` to read."""
+    allowed = told["atol"] + told["rtol"] * abs(wanted)
+    return f", {abs(got - wanted) / allowed if allowed else math.inf:.6g} tolerances off"
+
+
+def moved(before, after):
+    """Whether two reasons of a wrong deck are of two answers: another place, or a tolerance apart."""
+    sides = []
+    for why in (before, after):
+        why = why.split("; ")[0]
+        place, _, rest = why.partition(" = ")
+        off = re.search(r"([\d.e+-]+|inf|nan) tolerances off", rest)
+        sides.append((place, float(off[1]) if off else None))
+    (one, a), (two, b) = sides
+    return one != two or (a is None) != (b is None) or a is not None and not (a == b or abs(a - b) <= 1)
+
+
+def as_ngspice(ngspice, deck, spice):
+    """Whether ngspice, asked the deck of a wrong verdict, answers as we do."""
+    expect = json.load(open(deck[:-3] + ".expected.json"))["expect"]
+    with tempfile.TemporaryDirectory() as work:
+        ours, theirs = os.path.join(work, "ours"), os.path.join(work, "theirs")
+        try:
+            mine = subprocess.run([spice, os.path.basename(deck), f"out={ours}", "format=raw", "threads=1"], capture_output=True, text=True, errors="replace", timeout=120, cwd=os.path.dirname(deck))
+            told = subprocess.run([ngspice, "-b", "-r", theirs, os.path.basename(deck)], capture_output=True, text=True, errors="replace", timeout=120, cwd=os.path.dirname(deck), stdin=subprocess.DEVNULL)
+            a, b = plots_of(open(ours, "rb").read()), plots_of(open(theirs, "rb").read())
+        except (subprocess.TimeoutExpired, OSError, ValueError, KeyError, IndexError):
+            return False
+        if not a or not b or not len(b[0][2]):
+            return False
+        if expect["status"] == "error":
+            # Both took it: they agree where the last point of every column does.
+            one, two = a[0], b[0]
+            pairs = [(one[2].at(len(one[2]) - 1, k), two[2].at(len(two[2]) - 1, column(two[1], n))) for k, n in enumerate(one[1]) if column(two[1], n) is not None]
+            return bool(pairs) and all(close(x, y, 1e-3, 1e-9) for x, y in pairs)
+        for want in expect.get("plots", []):
+            # A plot of a `.temp` list or a `.step` has its value in its name, which ngspice's has not.
+            pair = [next((p for p in plots if p[0].lower().split(" (")[0] == want["name"].lower().split(" (")[0]), None) for plots in (a, b)]
+            if None in pair or judge(want, pair[0], pair[1]):
+                return False
+            a.remove(pair[0]), b.remove(pair[1])
+        for check in expect.get("checks", []):
+            if check["kind"] != "measure":
+                return False
+            found = [next((float(l.split("=")[1].split()[0]) for l in t.stdout.splitlines() if l.lower().split("=")[0].strip() == check["name"].lower()), math.nan) for t in (mine, told)]
+            if not close(complex(found[0]), complex(found[1]), max(check["rtol"], 1e-5), check["atol"]):
+                return False
+        return True
 
 
 def verdict(spice, deck):
@@ -219,12 +280,12 @@ def verdict(spice, deck):
             printed = line.split("=")[1].split()[0]
             half = 0.5 * 10 ** (float(printed.split("e")[1]) - len(printed.split("e")[0].split(".")[1])) if "e" in printed else 0
             if not close(complex(float(printed)), complex(check["value"]), check["rtol"], check["atol"] + half):
-                return "wrong", f"{check['name']} = {printed}, not {check['value']}"
+                return "wrong", f"{check['name']} = {printed}, not {check['value']}{far(complex(float(printed)), complex(check['value']), check)}"
         return "pass", ""
 
 
 # An answer that is off is worse than none, and none is worse than the right one.
-WORTH = {"pass": 2, "refused": 1, "failed": 1, "unjudged": 1, "wrong": 0, "crashed": 0}
+WORTH = {"pass": 2, "other": 2, "refused": 1, "failed": 1, "unjudged": 1, "wrong": 0, "crashed": 0}
 
 # Decks where ngspice is the one that is off, and why (docs/DECISIONS.md M13): their verdict stays `wrong` and says so.
 SLOPE = "ngspice's AC leaves out the base resistance's own slope; ours is the slope of its DC curve"
@@ -248,26 +309,41 @@ def main():
     parts = [a for a in sys.argv[3:] if "=" not in a]
     known = {}
     if "known" in told:
-        known = {deck: state for state, deck, _ in (line.rstrip("\n").split("\t") for line in open(told["known"]))}
+        known = {deck: (state, why) for state, deck, why in (line.rstrip("\n").split("\t") for line in open(told["known"]))}
     decks = sorted(os.path.relpath(d, root) for d in glob.glob(os.path.join(root, "**", "*.sp"), recursive=True) if os.path.exists(d[:-3] + ".expected.json"))
     decks = [d for d in decks if not parts or any(p in d for p in parts)]
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         verdicts = list(pool.map(lambda deck: verdict(spice, os.path.join(root, deck)), decks))
+        ngspice = os.path.abspath(told["ngspice"]) if "ngspice" in told else None
+        wrong = [k for k, (state, _) in enumerate(verdicts) if state == "wrong"]
+        if ngspice:
+            for k, same in zip(wrong, pool.map(lambda k: decks[k] not in OURS and as_ngspice(ngspice, os.path.join(root, decks[k]), spice), wrong)):
+                if same:
+                    verdicts[k] = ("other", verdicts[k][1] + "; ngspice 47 answers this deck as we do")
+    if not ngspice:
+        for k in wrong:
+            was = known.get(decks[k], ("", ""))
+            if was[0] == "other" and not moved(was[1], verdicts[k][1]):
+                verdicts[k] = was
     lines = [f"{state}\t{deck}\t{why}" + (f"; kept: {OURS[deck]}" if state == "wrong" and deck in OURS else "") for deck, (state, why) in zip(decks, verdicts)]
     if "out" in told:
         open(told["out"], "w").write("\n".join(lines) + "\n")
-    worse = [f"worse: {deck}, {known[deck]} before, is not in the corpus" for deck in known if not parts and deck not in decks]
+    worse = [f"worse: {deck}, {known[deck][0]} before, is not in the corpus" for deck in known if not parts and deck not in decks]
     better = []
-    for deck, line, (state, _) in zip(decks, lines, verdicts):
-        if state != known.get(deck, state):
-            falls = WORTH[state] < WORTH[known[deck]]
-            (worse if falls else better).append(f"{'worse' if falls else 'better or as good'}: {known[deck]} -> {line}")
+    shifted = []
+    for deck, line, (state, why) in zip(decks, lines, verdicts):
+        was, before = known.get(deck, (state, why))
+        if state != was:
+            falls = WORTH[state] < WORTH[was]
+            (worse if falls else better).append(f"{'worse' if falls else 'better or as good'}: {was} -> {line}")
+        elif state == "wrong" and moved(before, why):
+            shifted.append(f"moved: {deck}: {before.split('; ')[0]} -> {why}")
     if known:
-        print("\n".join(better + worse + [f"{len(worse)} worse"]))
+        print("\n".join(better + worse + shifted + [f"{len(worse)} worse, {len(shifted)} moved"]))
     elif "out" not in told:
         print("\n".join(lines))
     print(collections.Counter(state for state, _ in verdicts).most_common(), file=sys.stderr)
-    return 1 if worse else 0
+    return 1 if worse or shifted else 0
 
 
 if __name__ == "__main__":
