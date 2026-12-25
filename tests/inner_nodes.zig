@@ -285,20 +285,20 @@ test "every inner node of every model starts at the terminal it lies behind, or 
         .{ .kind = "mos6", .card = &ends, .starts = "02" },
         .{ .kind = "mos9", .card = &ends, .starts = "02" },
         .{ .kind = "bsim1", .card = &sheet, .geometry = &squares, .starts = "02" },
-        .{ .kind = "bsim2", .card = &sheet, .geometry = &squares, .starts = "02---" },
+        .{ .kind = "bsim2", .card = &sheet, .geometry = &squares, .starts = "02---" }, // the rates of three charges
         .{ .kind = "bsim3", .card = &sheet, .geometry = &squares, .starts = "02" },
         .{ .kind = "b3soidd", .card = &sheet, .geometry = &squares, .starts = "02-" }, // the body floats
         .{ .kind = "b3soifd", .card = &sheet, .geometry = &squares, .starts = "02" },
         .{ .kind = "bsim4va", .card = &.{ .{ .name = "rsh", .value = 70 }, .{ .name = "rgatemod", .value = 3 }, .{ .name = "rshg", .value = 10 }, .{ .name = "rbodymod", .value = 1 } }, .geometry = &squares, .starts = "0211333" },
-        .{ .kind = "bsimcmg", .card = &.{ .{ .name = "rgatemod", .value = 1 }, .{ .name = "rdsmod", .value = 1 } }, .starts = "" },
-        // The noise's node, which only a noise current reaches.
+        .{ .kind = "bsimcmg", .card = &.{ .{ .name = "rgatemod", .value = 1 }, .{ .name = "rdsmod", .value = 1 } }, .starts = "021" },
+        // The noise's node, which only a noise current reaches; so has `l_utsoi`.
         .{ .kind = "psp103", .card = &psp, .geometry = &squares, .starts = "-1203333" },
         .{ .kind = "psp103t", .card = &psp, .geometry = &squares, .starts = "-1203333" },
         .{ .kind = "psp104", .card = &psp, .geometry = &squares, .starts = "-1203333" },
         .{ .kind = "psp104t", .card = &psp, .geometry = &squares, .starts = "-1203333" },
-        .{ .kind = "l_utsoi", .card = &.{ .{ .name = "rg", .value = 10 }, .{ .name = "rse", .value = 70 }, .{ .name = "rde", .value = 70 }, .{ .name = "rwell", .value = 50 } }, .starts = "" },
+        .{ .kind = "l_utsoi", .card = &.{ .{ .name = "rg", .value = 10 }, .{ .name = "rse", .value = 70 }, .{ .name = "rde", .value = 70 }, .{ .name = "rwell", .value = 50 } }, .starts = "-2031" },
         .{ .kind = "jfet", .card = &ends, .starts = "02" },
-        .{ .kind = "jfet2", .card = &ends, .starts = "02---" }, // the filters of its traps and its heat
+        .{ .kind = "jfet2", .card = &ends, .starts = "02---" }, // the filters of its traps and of its heat, at rest in ngspice (`psmodel.c`)
         .{ .kind = "mes", .card = &ends, .starts = "02" },
         .{ .kind = "hfet2", .card = &ends, .starts = "02" },
         .{ .kind = "hfet1", .card = &(ends ++ .{P{ .name = "rg", .value = 10 }}), .starts = "021" },
@@ -309,13 +309,14 @@ test "every inner node of every model starts at the terminal it lies behind, or 
         .{ .kind = "gummel_poon", .card = &.{ .{ .name = "rb", .value = 100 }, .{ .name = "rc", .value = 50 }, .{ .name = "re", .value = 1 }, .{ .name = "tf", .value = 1e-11 }, .{ .name = "ptf", .value = 30 } }, .starts = "01233" },
         // It collapses none of its resistances. The parasitic base lies behind the collector's; the last two are the excess phase.
         .{ .kind = "vbic13_4t", .card = &.{ .{ .name = "rcx", .value = 10 }, .{ .name = "rci", .value = 60 }, .{ .name = "rbx", .value = 10 }, .{ .name = "rbi", .value = 40 }, .{ .name = "re", .value = 2 }, .{ .name = "rs", .value = 20 }, .{ .name = "rbp", .value = 40 } }, .starts = "0011203--" },
-        .{ .kind = "hicumL0", .card = &.{ .{ .name = "rbx", .value = 10 }, .{ .name = "rbi0", .value = 20 }, .{ .name = "rcx", .value = 10 }, .{ .name = "re", .value = 5 } }, .starts = "" },
-        .{ .kind = "hicumL2_va", .card = &.{ .{ .name = "rbx", .value = 10 }, .{ .name = "rbi0", .value = 20 }, .{ .name = "rcx", .value = 10 }, .{ .name = "re", .value = 5 }, .{ .name = "rsu", .value = 100 } }, .starts = "" },
-        // Their defaults are resistances already.
+        // The networks of the transit time and of the noise.
+        .{ .kind = "hicumL0", .card = &.{ .{ .name = "rbx", .value = 10 }, .{ .name = "rbi0", .value = 20 }, .{ .name = "rcx", .value = 10 }, .{ .name = "re", .value = 5 } }, .starts = "012---" },
+        .{ .kind = "hicumL2_va", .card = &.{ .{ .name = "rbx", .value = 10 }, .{ .name = "rbi0", .value = 20 }, .{ .name = "rcx", .value = 10 }, .{ .name = "re", .value = 5 }, .{ .name = "rsu", .value = 100 } }, .starts = "02113-----" },
+        // Their defaults are resistances already. An ESD device's second heat node lies behind a heat resistance from its heat terminal.
         .{ .kind = "mextram", .card = &.{}, .starts = "21100-" },
         .{ .kind = "mextram_t", .card = &.{}, .starts = "21100--" },
-        .{ .kind = "asmesd", .card = &.{}, .starts = "" },
-        .{ .kind = "asmesd_dio", .card = &.{}, .starts = "" },
+        .{ .kind = "asmesd", .card = &.{}, .starts = "0123--" },
+        .{ .kind = "asmesd_dio", .card = &.{}, .starts = "012-" },
     };
     var wrong: usize = 0;
     for (std.enums.values(device.Kind)) |kind| {

@@ -5802,7 +5802,7 @@ nothing to solve once closed, and stays open. The wave-order start walks from no
 `Layout.closeInner`, asked by `run/topology.zig` where every query is an operating point or a transient that watches no crossing (`admission.mayClose`) and a source's node leaves the matrix (AS1); any other session has the matrix with the nodes, which stays the oracle (`unknowns=whole`
 pins it; `tests/inner_nodes.zig`: the same steps and iterations, answers within 1e-6 of a column's greatest). Any kernel of four terminals with one to five inner nodes and no current among its unknowns is closed: `rdsmod = 1`, gate resistances and PSP103's nodes as well as a body network.
 The whole pattern then has no entry of an inner node, the row tables no row; the solver gives the terminals' steps and `reduction.giveOwn` the inner nodes', by the devices' own numbers. The balance of an accepted operating point (C12) reads an inner row as its device's staged currents.
-A start given by its nodes (`uic`) leaves inner nodes at zero volts, which inside a transistor at the supply holds a junction on; such nodes are put where they rest with their terminals held (`assembly.settleInner`).
+A start given by its nodes (`uic`) leaves inner nodes at zero volts, which inside a transistor at the supply holds a junction on: DN5 says where they start.
 
 **DN3. A closed transistor replays by the rule as it was judged.**
 To its terminals it is a device of three directions and four rows, so `ce-budget` reads the conductances and capacitances they show, `G_oo - G_oi G_ii^-1 G_io` and the charge taken by the same shares, and nothing of the rule changes. A sleeper's inner nodes follow from its terminals along its own line, exactly. What they do
@@ -5826,6 +5826,28 @@ Eight transistors in batches of `b`, all closed against none (`research/kernels/
 A circuit of a single one or of two alike: 1.11 and 0.99 (bipolar), 1.10 and 0.99 (an inverter, two inverters). So no size of batch is slower than with its nodes in the matrix. Where the run replays (500 transistors of BSIM4, RB5) an open one would be evaluated at every
 iteration, and a layout gives nearly every transistor a geometry of its own: 640 of them, a width each, took 0.65 of their time closed, 640 of two widths 0.38. `admission.mayReplay` asks what the plan will ask later. A bipolar never replays and stays with the border there too.
 The border counts instances and not lanes, so that no lane's bits depend on the lanes beside it. *Not taken:* closing one and two at a width of their own, a second path for 1 to 3 transistors; the border by the circuit's size, which the table does not show.
+
+**DN5. Under `uic` a node behind a resistance starts at its terminal's volts, any other at zero.** (25 December 2026)
+Nobody can name a node inside a device, so a start given by its nodes leaves it at 0 V. Until now only a batch closed over its inner nodes had them moved, to where they rest. In every other batch they stood at 0: a transistor at the supply then began with its junctions held on by all of it, and its terminals paid for
+what the inner nodes took to come up. Of 22 kinds of device with all terminals given 2 V, nothing to move, 10 could not take their first step and 5 moved by 1.1 to 2.0 V, with `complete` beside it. So did the plain transistors of both kits, drawn: 0.65 to 1.8 V alone and in pairs, and for three of the six in any number.
+ngspice takes a device's volts from its outer nodes there (`mos1ic.c`, `bjtgetic.c`, `diogetic.c`, `b4getic.c`): no drop on a resistance. A floating body it leaves at 0 V (`b3soiddgetic.c`). The rule is that, for closed and open batches alike (`src/device/assembly/seed_inner.zig`), and it solves nothing.
+*Which terminal is a node's own* is read from the conductances with every volt at zero, where junctions are off, step by step from the terminals inward. A tie conducts both ways: one way is a controlled source, and by it a bipolar's collector would have started at its substrate. A node with a way of its own to a terminal
+never takes one through a channel, which in a JFET may conduct more at zero volts than the resistance beside it. *The model's own collapse* with its resistances at zero says the same where it says anything, and is the oracle of the test, which has a row for every model of the build. It could not be the source: VBIC
+collapses none of its resistances and Mextram's defaults are not zero.
+*Withdrawn on the way:* **the inner nodes where they rest**, Newton on each device's own equations, as the closed batches had it. At one voltage everywhere it is the same, and all 22 kinds and five rings passed. Under current it is not: a diode, both JFETs and the MESFET were 0.13 to 0.22 V from ngspice for all of
+100 ps, and `soi_ring`, whose floating bodies need microseconds to come to rest, 0.90 V, where before the change it was 0.0014.
+*Measured against ngspice 47* (`research/models/given_start.py`):
+
+| | before | at rest | this rule |
+|---|---|---|---|
+| 22 kinds and six kit transistors, all terminals at one voltage, the most any moves in 100 ps | 2.0 V, or no first step | 0 | 3.3e-14 V |
+| the same, conducting, at 2, 10, 30 and 100 ps, without substrates | up to 1.9 V | up to 0.34 V | 0.9 mV |
+| rings of levels 1, 2, 3, 6, 9 with `rsh`, two periods, in parts of a period | 7.2e-2 | 1.1e-3 | 1.1e-5 |
+| `soi_ring`, five nodes over 5 ns, both at reltol 1e-5 | 1.4 mV | 0.90 V | 1.4 mV |
+| `lc_vco`, both nodes over 20 ns, both at reltol 1e-5 | 58 mV | not run | 0.9 mV |
+
+These two are the rows of the coverage table with such nodes and a given start; the BSIM4 cards of the other ten decks with one, the layouts among them, have no inner nodes, and no byte of theirs moves.
+*Not copied:* ngspice starts a bipolar's substrate junction at 0 V whatever its nodes have (`bjtload.c`, `vsub=0`), and VBIC's: a collector given 2 V is at 1.05 a picosecond later. Without that capacitance both agree to 0.1 mV.
 
 ## The gaps to the original plan (branch `analyses-gaps`)
 
