@@ -411,16 +411,16 @@ test "a power of a negative number keeps its sign in a formula of the circuit, a
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     for ([_]struct { []const u8, f64 }{
-        .{ "b1 o 0 v='pwr(-2,3)*v(c)'", -8 },                              .{ "b1 o 0 v={pwr(-2,3)}*v(c)", -8 },
-        .{ "b1 o 0 v=pwr(-2,3)", -8 },                                     .{ "b1 o 0 v=(-2)**3", -8 },
-        .{ "b1 o 0 v={(-2)^3}", -8 },                                      .{ "b1 o 0 v=(-2)**-3*v(c)", -0.125 },
-        .{ "b1 o 0 v=(-2)**2.5*v(c)", 0 },                                 .{ "b1 o 0 v=pow(-2,2.5)", 0 },
-        .{ "b1 o 0 v=pwr(-2,0.5)*v(c)", -1.4142135623730951 },             .{ "b1 o 0 v=0**0+pow(0,0)+pwr(0,0)", 2 },
-        .{ "e1 o 0 value={pwr(-2,3)*v(c)}", -8 },                          .{ "g1 0 o cur='pwr(-2,3)'", -8 },
-        .{ ".func f(x) {pwr(x,3)}\nb1 o 0 v={f(-2)}*v(c)", -8 },           .{ ".param q=-2\nb1 o 0 v='q**3*v(c)'", -8 },
-        .{ ".param x={pwr(-2,3)}\nb1 o 0 v='x*v(c)'", 8 },                 .{ ".param x={(-2)**3}\nb1 o 0 v='x*v(c)'", 8 },
-        .{ "v2 o 0 {pwr(-2,3)}", 8 },                                      .{ "i2 0 o 1\nr3 o p r='20+(0-2)**3+0*v(c)-1'\nr4 p 0 0", 11.0 / 12.0 },
-        .{ "i2 0 o 12\nr3 o 0 r='pwr(-2,3)+9+0*v(c)'", 6 },                .{ "i2 0 o 18\nr3 o 0 r='pwr(-2,3)+9'", 17 },
+        .{ "b1 o 0 v='pwr(-2,3)*v(c)'", -8 },                    .{ "b1 o 0 v={pwr(-2,3)}*v(c)", -8 },
+        .{ "b1 o 0 v=pwr(-2,3)", -8 },                           .{ "b1 o 0 v=(-2)**3", -8 },
+        .{ "b1 o 0 v={(-2)^3}", -8 },                            .{ "b1 o 0 v=(-2)**-3*v(c)", -0.125 },
+        .{ "b1 o 0 v=(-2)**2.5*v(c)", 0 },                       .{ "b1 o 0 v=pow(-2,2.5)", 0 },
+        .{ "b1 o 0 v=pwr(-2,0.5)*v(c)", -1.4142135623730951 },   .{ "b1 o 0 v=0**0+pow(0,0)+pwr(0,0)", 2 },
+        .{ "e1 o 0 value={pwr(-2,3)*v(c)}", -8 },                .{ "g1 0 o cur='pwr(-2,3)'", -8 },
+        .{ ".func f(x) {pwr(x,3)}\nb1 o 0 v={f(-2)}*v(c)", -8 }, .{ ".param q=-2\nb1 o 0 v='q**3*v(c)'", -8 },
+        .{ ".param x={pwr(-2,3)}\nb1 o 0 v='x*v(c)'", 8 },       .{ ".param x={(-2)**3}\nb1 o 0 v='x*v(c)'", 8 },
+        .{ "v2 o 0 {pwr(-2,3)}", 8 },                            .{ "i2 0 o 1\nr3 o p r='20+(0-2)**3+0*v(c)-1'\nr4 p 0 0", 11.0 / 12.0 },
+        .{ "i2 0 o 12\nr3 o 0 r='pwr(-2,3)+9+0*v(c)'", 6 },      .{ "i2 0 o 18\nr3 o 0 r='pwr(-2,3)+9'", 17 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         const told = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "sign\nv1 c 0 1\nr1 c 0 1\n", case[0], "\nr2 o 0 1\n.op\n" }));
@@ -1064,15 +1064,19 @@ test "zeros where there are none are an answer, and written as one beside the ot
     var folder = testing.tmpDir(.{});
     defer folder.cleanup();
     const path = try arena.allocator().print(".zig-cache/tmp/{s}/none.raw", .{folder.sub_path});
-    const told = try answer(arena.allocator(), "none\nv1 a 0 ac 1\nr1 a b 1k\nc1 b 0 1n\n.pz a 0 b 0 vol zer\n.pz a 0 b 0 vol pol\n.ac lin 1 1k 1k\n");
-    try testing.expectEqualStrings("Pole-Zero Analysis (no zeros)", told.results[0].plotname);
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try answerWith(arena.allocator(), &notes, "none\nv1 a 0 ac 1\nr1 a b 1k\nc1 b 0 1n\n.pz a 0 b 0 vol zer\n.pz a 0 b 0 vol pol\n.ac lin 1 1k 1k\n");
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "no zeros") != null);
+    try testing.expectEqualStrings("Pole-Zero Analysis", told.results[0].plotname);
     try testing.expectEqual(0, told.results[0].npoints);
     try testing.expectApproxEqRel(@as(f64, -1e6), told.results[1].data[0], 1e-9);
     try told.write(testing.allocator, testing.io, .{ .format = .binary, .path = path });
     const written = try folder.dir.readFileAlloc(testing.io, "none.raw", arena.allocator(), .unlimited);
     try testing.expect(std.mem.find(u8, written, "AC Analysis") != null);
-    const still = try answer(arena.allocator(), "still\nv1 a 0 1\nr1 a b 1k\nr2 b 0 1k\n.pz v(b) v1\n");
-    try testing.expectEqualStrings("Pole-Zero Analysis (no poles, no zeros)", still.results[0].plotname);
+    _ = try answerWith(arena.allocator(), &notes, "still\nv1 a 0 1\nr1 a b 1k\nr2 b 0 1k\n.pz v(b) v1\n");
+    try testing.expect(std.mem.find(u8, notes.rows.items[1].text, "no poles and no zeros") != null);
 }
 
 test "a resistor of its own temperature has the noise of that, and the same sensitivity" {

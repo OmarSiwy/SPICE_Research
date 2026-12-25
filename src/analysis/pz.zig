@@ -181,7 +181,7 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     _ = names;
     const poles: usize = if (points.len == 0) 0 else @intFromFloat(points[0]);
     const zeros: usize = if (points.len == 0) 0 else @intFromFloat(points[1]);
-    if (poles + zeros == 0) return .{ .plotname = if (points.len == 0) "Pole-Zero Analysis" else "Pole-Zero Analysis (no poles, no zeros)", .varnames = &.{"pole(1)"}, .is_complex = true, .npoints = 0, .data = &.{} };
+    if (poles + zeros == 0) return .{ .plotname = "Pole-Zero Analysis", .varnames = &.{"pole(1)"}, .is_complex = true, .npoints = 0, .data = &.{} };
     assert(poles <= circuit.unknown_count);
     assert(points.len == 2 + 3 * (poles + zeros));
     const varnames = try arena.alloc([]const u8, poles + zeros);

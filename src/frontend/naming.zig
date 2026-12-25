@@ -32,9 +32,8 @@ pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []c
     }
     // A pole-zero asked for one kind of roots that has the other alone.
     if (columns.items.len == 0 and without.len > 0) {
-        const kind = if (std.mem.eql(u8, without, "pole(")) "zero" else "pole";
-        const plotname = try arena.print("{s} (no {s}s)", .{ result.plotname, kind });
-        return .{ .plotname = plotname, .varnames = try arena.dupe([]const u8, &.{try arena.print("{s}(1)", .{kind})}), .is_complex = true, .npoints = 0, .data = &.{} };
+        const first = if (std.mem.eql(u8, without, "pole(")) "zero(1)" else "pole(1)";
+        return .{ .plotname = try arena.dupe(u8, result.plotname), .varnames = try arena.dupe([]const u8, &.{first}), .is_complex = true, .npoints = 0, .data = &.{} };
     }
     var copy = try picked(arena, result, columns.items);
     if (std.mem.find(u8, result.plotname, "oise") != null or std.mem.find(u8, result.plotname, "NOISE") != null) copy = try parted(arena, names, copy);
