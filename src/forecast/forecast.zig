@@ -5,7 +5,7 @@
 //! give the same forecast. The set-up is not in it: a caller that has
 //! planned the query has just timed it.
 //! Cites: docs/DECISIONS.md FC1 to FC6, FC10, FC14; `plan.cost` (the prices of the
-//! models, the pairs and the cards).
+//! models and the pairs).
 //!
 //! Contents:
 //! - `pub const Asked = struct`: everything a forecast reads.
@@ -19,7 +19,6 @@
 //!     - `pub fn waking(forecast: *const Forecast, steps: u64, iterations: u64) f64`
 //! - `pub const RegionSet`: a set of stages.
 //! - `pub fn of(asked: Asked) Forecast`
-//! - `pub fn cardMeasured(card: *const Card, features: *const Features) bool`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -35,7 +34,6 @@ const Count = stages_file.Count;
 const Price = stages_file.Price;
 const Region = probe.Region;
 const Features = plan.Features;
-const Card = plan.machine.Card;
 
 /// Everything a forecast reads.
 pub const Asked = struct {
@@ -157,24 +155,6 @@ pub fn of(asked: Asked) Forecast {
     return forecast;
 }
 
-/// Whether every row that prices this circuit's evaluation on `card` was
-/// measured on a card, over the whole pass, the fixed costs included. A card that is not
-/// measured never wins a pick, whatever its estimate (docs/DECISIONS.md FC6).
-pub fn cardMeasured(card: *const Card, features: *const Features) bool {
-    for ([_]?plan.machine.Known(f64){ card.evaluate_fixed_microseconds, card.driver_start_milliseconds, card.bus_gigabytes_per_second }) |known| {
-        if (!byMeasurement((known orelse return false).evidence)) return false;
-    }
-    for (features.models) |*model| {
-        // A price of the kernel alone is a least time, and one from another size is stretched.
-        const price = plan.cost.cardModelPrice(card, model, model.instances) orelse return false;
-        if (price.covers != .pass or price.basis != .measured) return false;
-        for (card.models) |row| if (std.mem.eql(u8, row.kernel, model.kernel)) {
-            for (row.evaluate) |time| if (!byMeasurement(time.evidence)) return false;
-        };
-    }
-    return true;
-}
-
 // ---- private ----
 
 /// The nanoseconds of `price`, told at the middle share of `habits`, with the share `awake` evaluated.
@@ -199,13 +179,6 @@ fn replays(asked: Asked) bool {
     return asked.extent == .tran and asked.plan.what.bypass == .budget;
 }
 
-fn byMeasurement(evidence: plan.machine.Evidence) bool {
-    return switch (evidence) {
-        .measured, .measured_on_card => true,
-        .espice_measured, .espice_model, .published, .argued => false,
-    };
-}
-
 /// A transient whose steps are iterated a window at a time: in each round a
 /// worker evaluates, assembles, factors and solves the steps it owns, at one
 /// thread's prices, while the sweep walks behind; what a step costs once is paid
@@ -218,6 +191,12 @@ fn ofWindow(asked: Asked) Forecast {
     loop.threads = 1;
     loop.pace = null;
     var forecast = of(loop);
+    // Nobody has timed a card: what is known of its time is that it is not the host's.
+    if (asked.plan.where.evaluate != .cpu) {
+        for (&forecast.terms) |*term| term.price = if (term.region == .evaluate) null else .{ .nanoseconds = 0, .basis = .measured };
+        forecast.seconds = .exactly(0);
+        return forecast;
+    }
     const owned: Range = .exactly(@floatFromInt(@divCeil(asked.window, asked.threads)));
     const rounds = rounds_file.inWindow(forecast.rounds.iterations, asked.window);
     forecast.seconds = .exactly(0);
@@ -310,39 +289,31 @@ fn underOrdering(asked: Asked) Features {
 }
 
 /// The device evaluation: on the host the bare pass of the machine file
-/// times what a run of this kind makes of it; on a card the planner's own
-/// estimate of the pass, its launch and its transfer.
+/// times what a run of this kind makes of it.
 fn evaluationOf(asked: Asked) ?Price {
     const features = asked.features;
     if (features.models.len == 0) return .{ .nanoseconds = 0, .basis = .measured };
-    if (asked.plan.where.evaluate == .cpu) {
-        const host = &asked.machine.host;
-        const basis = basisOf(plan.cost.evaluateBasis(host, features));
-        const bare = 1e3 * plan.cost.hostEvaluate(host, features, 1);
-        const whole = asked.stages.price(asked.extent, .evaluate, asked.threads, .whole, passSize(bare)) orelse return null;
-        if (!replays(asked)) return .{ .nanoseconds = whole.nanoseconds, .basis = basis.weaker(whole.basis) };
-        // Batches that cannot replay are evaluated whole beside those that do, by their share of the work.
-        var sleepers: u64 = 0;
-        var sleeping: f64 = 0;
-        for (features.models, 0..) |model, index| if (model.replays) {
-            var alone = features.*;
-            alone.models = features.models[index..][0..1];
-            sleepers += model.instances;
-            sleeping += 1e3 * plan.cost.hostEvaluate(host, &alone, 1);
-        };
-        const learning = asked.stages.price(asked.extent, .evaluate, asked.threads, .all, passSize(bare)) orelse whole;
-        var asleep = whole.nanoseconds * (1 - sleeping / bare);
-        const all: Price = .{ .nanoseconds = asleep + learning.nanoseconds * sleeping / bare, .basis = basis.weaker(whole.basis) };
-        if (sleepers > 0) if (asked.stages.price(asked.extent, .evaluate, asked.threads, .none, sleepers)) |price| {
-            asleep += price.nanoseconds;
-        };
-        return atShare(asked, all, asleep);
-    }
-    const passes: f64 = @floatFromInt(@max(features.passes(), 1));
-    var sum = asked.plan.estimate(.evaluate) orelse return null;
-    for ([_]Region{ .launch_sync, .transfer }) |region| sum += asked.plan.estimate(region) orelse return null;
-    const card = &asked.machine.cards[asked.plan.where.card.?];
-    return .{ .nanoseconds = sum / passes, .basis = if (cardMeasured(card, features)) .measured else .assumed };
+    const host = &asked.machine.host;
+    const basis = basisOf(plan.cost.evaluateBasis(host, features));
+    const bare = 1e3 * plan.cost.hostEvaluate(host, features, 1);
+    const whole = asked.stages.price(asked.extent, .evaluate, asked.threads, .whole, passSize(bare)) orelse return null;
+    if (!replays(asked)) return .{ .nanoseconds = whole.nanoseconds, .basis = basis.weaker(whole.basis) };
+    // Batches that cannot replay are evaluated whole beside those that do, by their share of the work.
+    var sleepers: u64 = 0;
+    var sleeping: f64 = 0;
+    for (features.models, 0..) |model, index| if (model.replays) {
+        var alone = features.*;
+        alone.models = features.models[index..][0..1];
+        sleepers += model.instances;
+        sleeping += 1e3 * plan.cost.hostEvaluate(host, &alone, 1);
+    };
+    const learning = asked.stages.price(asked.extent, .evaluate, asked.threads, .all, passSize(bare)) orelse whole;
+    var asleep = whole.nanoseconds * (1 - sleeping / bare);
+    const all: Price = .{ .nanoseconds = asleep + learning.nanoseconds * sleeping / bare, .basis = basis.weaker(whole.basis) };
+    if (sleepers > 0) if (asked.stages.price(asked.extent, .evaluate, asked.threads, .none, sleepers)) |price| {
+        asleep += price.nanoseconds;
+    };
+    return atShare(asked, all, asleep);
 }
 
 // ---- tests ----
@@ -365,7 +336,6 @@ const features_fixture: Features = .{
     .factor_nonzeros = 300,
     .newton_iterations = 300,
     .factor_pairs = 1_000,
-    .critical_path_depth = 10,
     .widest_front = 4,
     .models = &.{.{ .kernel = "device", .instances = 100, .outputs = 8 }},
 };
@@ -422,7 +392,7 @@ test "the factor priced is the one the plan's ordering and solver make" {
     // nested dissection it has 300 entries and 400 pairs, 3.4 us. The torn solver factors no pairs, 3 us, and its
     // solve of 2 us makes 2 x 5 + 4 = 14 passes over 300 entries at 1 ns more, 6.2 us.
     var features = features_fixture;
-    features.dissected = .{ .nonzeros = 300, .pairs = 400, .depth = 5, .widest_front = 4, .wide_front_share = 0 };
+    features.dissected = .{ .nonzeros = 300, .pairs = 400, .widest_front = 4, .wide_front_share = 0 };
     features.krylov_iterations = 5;
     var placed = try plan.place(&machine_fixture, &features_fixture, .{}, .{});
     var asked = askedOf(&placed);
@@ -539,28 +509,4 @@ test "a window's time is a model of its rounds on the workers that own its steps
     // Another machine's pace says nothing of a window, nor does the loop's.
     asked.pace = .{ .ratio = .exactly(9), .runs = 5 };
     try testing.expectApproxEqRel(@as(f64, 4004.7e-6), of(asked).seconds.middle, 1e-4);
-}
-
-test "a card is measured only when every row it is priced by was" {
-    // Oracle: a table of hand-made cards: one published constant, one absent model, one modelled row.
-    const fixed: plan.machine.Known(f64) = .{ .value = 40, .evidence = .measured };
-    var card: Card = .{
-        .name = "fixture card",
-        .backend = .cuda,
-        .evaluate_fixed_microseconds = fixed,
-        .driver_start_milliseconds = fixed,
-        .bus_gigabytes_per_second = fixed,
-        .models = &.{.{ .kernel = "device", .evaluate = &.{timeRow(100, 50)} }},
-    };
-    try testing.expect(cardMeasured(&card, &features_fixture));
-    card.bus_gigabytes_per_second = .{ .value = 25, .evidence = .published };
-    try testing.expect(!cardMeasured(&card, &features_fixture));
-    card.bus_gigabytes_per_second = fixed;
-    card.models = &.{.{ .kernel = "device", .evaluate = &.{.{ .size = 100, .microseconds = 50, .evidence = .espice_model }} }};
-    try testing.expect(!cardMeasured(&card, &features_fixture));
-    // A row of the kernel alone is a floor under the pass, never its price.
-    card.models = &.{.{ .kernel = "device", .covers = .kernel, .evaluate = &.{timeRow(100, 50)} }};
-    try testing.expect(!cardMeasured(&card, &features_fixture));
-    card.models = &.{};
-    try testing.expect(!cardMeasured(&card, &features_fixture));
 }

@@ -11,7 +11,8 @@
 //! (`index`), the dot cards to a structure (`walk`), a body's elements to
 //! columns (`template`), bodies and parameters to values (`elaborate`), the
 //! devices' cards on the pool (`cards`), everything into the core's builder
-//! (`place`), the analysis cards to a session (`session`).
+//! (`place`), the options and the analysis cards to a session (`options`,
+//! `session`).
 //! Cites: docs/FRONTEND.md; ESpice `docs/using/reference.md`, `dialects.md`.
 //!
 //! Contents:
@@ -38,6 +39,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const device = @import("device");
 const exec = @import("exec");
 const output = @import("output");
 const plan = @import("plan");
@@ -46,8 +48,10 @@ const run = @import("run");
 const elaborate = @import("elaborate.zig");
 const expression = @import("expression.zig");
 const measure = @import("measure.zig");
+const options = @import("options.zig");
 const outlines = @import("outline.zig");
 const passes_module = @import("passes.zig");
+const periodic = @import("periodic.zig");
 const place = @import("place.zig");
 const session = @import("session.zig");
 const walk = @import("walk.zig").walk;
@@ -130,7 +134,7 @@ pub const Deck = struct {
             .settings = .{},
             .cards = .{ .arena = way.allocator() },
         };
-        var asked = try session.options(&elaborator.evaluator);
+        var asked = try options.read(&elaborator.evaluator);
         for (pass.overrides) |override| if (override.target == .temperature) {
             asked.settings.temperature = override.value;
         };
@@ -150,9 +154,9 @@ pub const Deck = struct {
         built.* = try place.build(gpa, &elaborator);
         errdefer built.circuit.deinit();
         elaborator.evaluator.arena = kept.allocator();
-        var asks, const cards = try session.session(&elaborator.evaluator, &asked, built, machine, pass);
+        var asks, const cards, const initial = try session.session(&elaborator.evaluator, &asked, built, machine, pass);
         asks.title = try kept.allocator().dupe(u8, asks.title);
-        return .{ .arena = kept, .built = built, .session = asks, .asks = cards, .pass = pass };
+        return .{ .arena = kept, .built = built, .session = asks, .asks = cards, .initial = initial, .pass = pass };
     }
 
     /// Runs every pass of the deck one after the other and returns its plots
@@ -178,12 +182,20 @@ pub const Deck = struct {
                     continue;
                 }
                 if (job.session.queries.len != 0) {
+                    // How a card's periods are found is the card's to say.
+                    const steady = job.session.overrides.steady;
                     setup.prepare(&job.session);
+                    job.session.overrides.steady = steady;
+                    if (try periodic.findStarts(gpa, job.arena.allocator(), io, pool, &job.session, job.initial)) |still| {
+                        const card = deck.outline.controls.items[job.asks[still].control].card;
+                        return notes.refuse(&deck.outline.files, .value, card, "the node this card names does not swing: let go from rest it stays there, or it takes far longer than the frequency given says", .{});
+                    }
                     var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), @intCast(job.session.queries.len * run.rows_per_query));
                     defer ledger.deinit(gpa);
                     // The report's own tables go with the pass: `add` copies what stays.
                     var passing: std.heap.ArenaAllocator = .init(gpa);
                     defer passing.deinit();
+                    if (pass.step == 0) try saySilent(deck, notes, &job, try run.omittedNoise(passing.allocator(), job.session));
                     const report = try run.run(gpa, passing.allocator(), io, pool, &ledger, job.session);
                     try answers.add(&job, &report);
                     if (report.adrift.len != 0) try sayAdrift(deck, notes, &job, report.adrift);
@@ -235,6 +247,8 @@ pub const Job = struct {
     session: run.Session,
     /// Per query the card it is of.
     asks: []const session.Ask,
+    /// What the deck's `.ic` cards hold.
+    initial: []const session.Nodeset,
     pass: Pass,
 
     /// Frees the circuit and the session's tables. No report outlives it that borrows them.
@@ -282,6 +296,21 @@ fn finish(deck: *Deck, io: std.Io, pool: *exec.Pool, notes: *Notes, main: u32) E
     try walk(deck.outline, deck.arena.allocator(), io, pool, notes, main);
     deck.templates = try deck.arena.allocator().alloc(?*const Template, deck.outline.scopes.items.len);
     @memset(deck.templates, null);
+}
+
+/// Names, per card about noise, the kinds of it that its analysis leaves out.
+fn saySilent(deck: *const Deck, notes: *Notes, job: *const Job, silent: []const []const device.Omission) Allocator.Error!void {
+    for (silent, job.asks) |omissions, asked| {
+        if (omissions.len == 0) continue;
+        const arena = notes.arena.allocator();
+        var named: std.ArrayList(u8) = .empty;
+        for (omissions, 0..) |one, at| {
+            for (omissions[0..at]) |known| {
+                if (std.mem.eql(u8, known.model, one.model) and std.mem.eql(u8, known.source, one.source)) break;
+            } else try named.print(arena, "{s} {s} of {s}", .{ if (named.items.len > 0) "," else "", one.source, one.model });
+        }
+        try notes.warn(&deck.outline.files, .ignored, deck.outline.controls.items[asked.control].card, "this noise has no part of{s}, where a model's card gives any: the true noise is larger", .{named.items});
+    }
 }
 
 /// Names the first of `nodes`, which no DC current reaches, and says what their level is worth.

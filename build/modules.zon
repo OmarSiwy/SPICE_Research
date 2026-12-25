@@ -25,7 +25,7 @@
         // `vera_abi` and `production` are made by build.zig: the model library's ABI and the
         // production models' names (build/models.zig, docs/DECISIONS.md ML1).
         .{ .name = "device", .path = "src/device/root.zig", .imports = .{ "core", "exec", "vera_abi", "production" } },
-        .{ .name = "kernel", .path = "src/kernel/root.zig", .imports = .{ "core", "exec", "device", "solver" } },
+        .{ .name = "kernel", .path = "src/kernel/root.zig", .imports = .{ "core", "exec", "device" } },
         // The device stage of the spine: where the device kernels are driven and their regions open.
         .{ .name = "assembly", .path = "src/device/assembly/root.zig", .imports = .{ "core", "probe", "exec", "events", "device", "kernel", "solver" } },
         .{ .name = "registry", .path = "src/registry/root.zig", .imports = .{ "core", "probe", "exec", "solver", "assembly" } },
@@ -36,7 +36,7 @@
         // What the periodic analyses share: the shooting flow, harmonic balance, the conversion matrix of PAC and PNOISE.
         .{ .name = "periodic", .path = "src/periodic/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "small_signal" } },
         // Many consecutive time steps of one transient iterated together, one a worker.
-        .{ .name = "window", .path = "src/window/root.zig", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "assembly", "registry" } },
+        .{ .name = "window", .path = "src/window/root.zig", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "assembly", "registry", "vera_abi", "production" } },
         // ESpice's output layer, copied unchanged (docs/OUTPUT.md). One `measure`
         // test checks its digits against C's snprintf, so `measure` links libc.
         .{ .name = "measure", .path = "src/output/measure/root.zig", .imports = .{"core"}, .link_libc = true },
@@ -58,10 +58,10 @@
         .{ .name = "plan", .path = "src/plan/root.zig", .imports = .{ "core", "probe", "exec" } },
         // How long a run will take: rounds, the machine's stage rows, the log of earlier runs. Pure, on the planner's data.
         .{ .name = "forecast", .path = "src/forecast/root.zig", .imports = .{ "probe", "plan", "events", "solver" } },
-        // The calibration: this host and its first CUDA card measured through the core's own kernels, as a machine file.
+        // The calibration: this host measured through the core's own kernels, as a machine file.
         .{ .name = "calibrate", .path = "src/calibrate/root.zig", .imports = .{ "core", "probe", "exec", "device", "kernel", "solver", "assembly", "plan" } },
         // The spine of a session: below every module it drives.
-        .{ .name = "run", .path = "src/run/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "output", "operating_point", "small_signal", "techniques", "analyses", "sched", "plan" } },
+        .{ .name = "run", .path = "src/run/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "output", "operating_point", "small_signal", "techniques", "analyses", "window", "sched", "plan" } },
         // A plain dump of one circuit and one analysis, for tests and tools: never a netlist.
         .{ .name = "description", .path = "src/description.zig", .imports = .{ "core", "device", "plan", "run" } },
         // What a front end calls: how long its session will take here, the ways to run it, the calibration, the log's records.
@@ -119,8 +119,10 @@
         .{ .path = "probe_off.zig", .probe = .out },
         .{ .path = "registry/lists.zig" },
         .{ .path = "devices.zig" },
-        // Every exported GPU entry against the host's width-1 run, bit for bit, one test per entry: the oracle of a card.
-        .{ .path = "gpu_oracle.zig" },
+        // The card path of a window on the host: its kernels thread by thread, its steps against the window's.
+        .{ .path = "card_window.zig" },
+        // Its kernels on a card against the same bodies here, bit for bit.
+        .{ .path = "card_oracle.zig" },
         .{ .path = "assembly.zig", .probe = .in },
         .{ .path = "output_round_trip.zig" },
         .{ .path = "schedule.zig" },
@@ -132,6 +134,8 @@
         .{ .path = "frontend/switches.zig" },
         // A netlist's cards for radio circuits: ports of any number, each against what is worked out by hand.
         .{ .path = "frontend/radio.zig" },
+        // A netlist's cards for circuits that repeat, against closed forms, a long transient and a tone put in by hand.
+        .{ .path = "frontend/periodic.zig" },
         // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
         .{ .path = "frontend/guide.zig" },
         // FinFETs: a published card in a user's deck, against ngspice with another compiler's build of the model.
@@ -235,32 +239,16 @@
         "dense_solve_w4=NEGATIVE",      "replay_solve_w4=NEGATIVE",
     },
 
-    // What the kernels' PTX must hold: every entry src/kernel/root.zig exports, so that one that stops being exported fails the
-    // build, and a 64-bit divide (tests/gpu_oracle.zig covers the same entries on a card).
+    // What the PTX of a window's kernels must hold: every entry, and a 64-bit divide.
     .ptx = .{
-        "div.rn.f64",              ".entry sample_exponential(", ".entry gather(",           ".entry reduce(",
-        ".entry rt_linearize(",     ".entry rt_residual(",        ".entry lrs_linearize(",    ".entry lrs_residual(",
-        ".entry sql_linearize(",    ".entry sql_residual(",       ".entry cnl_linearize(",    ".entry cnl_residual(",
-        ".entry em1_linearize(",    ".entry em1_residual(",       ".entry cubic_linearize(",  ".entry cubic_residual(",
-        ".entry toggle_linearize(", ".entry toggle_residual(",    ".entry nand_linearize(",   ".entry nand_residual(",
-        ".entry em1_limit(",        ".entry em1_shift(",          ".entry sql_limit(",        ".entry sql_shift(",
-        ".entry sum2(",             ".entry sum3(",               ".entry apply_matrix(",     ".entry lu_factor(",
-        ".entry lu_solve(",         ".entry lu_replay(",          ".entry lu_replay_solve(",  ".entry newton_update(",
+        "div.rn.f64", ".entry window_rows(", ".entry window_entries(", ".entry window_system(", ".entry window_dots(",
+        ".entry window_update(", ".entry window_right(", ".entry window_held(", ".entry window_correct(", ".entry window_apply(",
+        ".entry window_solution(", ".entry window_close(", ".entry window_sites(", ".entry window_place(", ".entry window_publish(",
     },
 
     // Files that must fail to compile. The case passes only when one error
     // line ends with `message`.
     .compile_fail = .{
-        .{
-            .name = "launch_wrong_column",
-            .path = "tests/compile_fail/launch_wrong_column.zig",
-            .message = "expected type '*launch.DeviceColumn(.cuda,f64)', found '*launch.DeviceColumn(.cuda,f32)'",
-        },
-        .{
-            .name = "kernel_entry_mismatch",
-            .path = "tests/compile_fail/kernel_entry_mismatch.zig",
-            .message = "kernel 'mismatched': entry parameter 1 is [*]f32, its declaration needs [*]f64",
-        },
         .{
             .name = "requirement_unmet",
             .path = "tests/compile_fail/requirement_unmet.zig",

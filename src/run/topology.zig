@@ -12,6 +12,7 @@
 //!     - `pub fn factored(topology: *const Topology) Pattern`
 //!     - `pub fn hold(topology: *Topology, gpa: Allocator, session: Session) Allocator.Error!void`
 //!     - `pub fn extend(topology: *Topology, gpa: Allocator, session: Session) sparse_lu.Error!void`
+//!     - `pub fn fitsCard(topology: *const Topology, circuit: *const Circuit) bool`
 //!     - `pub fn deinit(topology: *Topology, gpa: Allocator) void`
 
 const std = @import("std");
@@ -22,6 +23,7 @@ const solver = @import("solver");
 const assembly = @import("assembly");
 const techniques = @import("techniques");
 const plan = @import("plan");
+const window = @import("window");
 const admission = @import("admission.zig");
 const Session = @import("root.zig").Session;
 const Pattern = core.pattern.Pattern;
@@ -156,6 +158,13 @@ pub const Topology = struct {
         topology.torn = try .init(gpa, pattern, topology.system.voltage, mesh_of, lumped, full, torn_krylov.iterationsMax(full.counts));
     }
 
+    /// Whether a card's kernels know all of `circuit` as the session split it (`window.card.admits`).
+    pub fn fitsCard(topology: *const Topology, circuit: *const core.circuit.Circuit) bool {
+        const held = if (topology.held) |*made| made else return false;
+        const reduced = if (topology.system.reduced) |*split| split else return false;
+        return held.currents == null and window.card.admits(circuit, &held.structure, &reduced.split);
+    }
+
     /// Frees everything built. Call it on the one that is in its place.
     pub fn deinit(topology: *Topology, gpa: Allocator) void {
         if (topology.held) |*held| held.deinit();
@@ -219,7 +228,9 @@ pub const Topology = struct {
         } else null;
         errdefer if (tied) |*sources| sources.deinit();
         // The order needs the pattern alone, and the assembly's tables nothing of the order.
-        var halves: Halves = .{ .gpa = gpa, .circuit = session.circuit, .layout = layout, .begun = &begun, .pattern = if (tied) |*sources| sources.pattern else begun.factored() };
+        // A linear circuit at rest is factored once.
+        const once = session.circuit.isLinear() and admission.readsNoCharge(session.queries);
+        var halves: Halves = .{ .order = if (once) .minimum_degree_once else .minimum_degree, .gpa = gpa, .circuit = session.circuit, .layout = layout, .begun = &begun, .pattern = if (tied) |*sources| sources.pattern else begun.factored() };
         pool.run(2, &halves, Halves.half);
         var system = halves.system catch |err| {
             if (halves.sparse) |*made| made.deinit(gpa) else |_| {}
@@ -245,6 +256,7 @@ pub const Topology = struct {
 
 /// The two halves of a build that share nothing but the pattern, one a worker.
 const Halves = struct {
+    order: sparse_lu.Ordering,
     gpa: Allocator,
     circuit: *const core.circuit.Circuit,
     layout: assembly.Layout,
@@ -256,7 +268,7 @@ const Halves = struct {
 
     fn half(halves: *Halves, index: u32, _: u32) void {
         switch (index) {
-            0 => halves.sparse = .init(halves.gpa, halves.pattern, .minimum_degree),
+            0 => halves.sparse = .init(halves.gpa, halves.pattern, halves.order),
             1 => halves.system = halves.begun.finish(halves.gpa, halves.circuit, halves.layout),
             else => unreachable,
         }

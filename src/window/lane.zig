@@ -31,6 +31,7 @@
 //!     - `pub fn turnAt(lane: *Self, round: u32) *Turn`
 //!     - `pub fn keep(lane: *Self, round: u32) void`
 //!     - `pub fn sourcesAt(lane: *Self, context: anytype, at: f64) void`
+//!     - `pub fn assemble(lane: *Self, context: anytype, charges: *const assembly.StepCharges, turn: *const Turn) void`
 //!     - `pub fn evaluate(lane: *Self, gpa: Allocator, context: anytype, charges: *const assembly.StepCharges, turn: *const Turn) Allocator.Error!void`
 
 const std = @import("std");
@@ -301,11 +302,25 @@ pub fn Lane(comptime T: type) type {
             waveform.valuesAt(sources.shapes, sources.parameter_starts, sources.parameters, &.{at}, &.{context.held}, &.{context.held_volts}, lane.volts);
         }
 
-        /// The parallel part of a round: the devices at the turn's iterate,
-        /// the parts of its Newton system that no other step enters, its
-        /// charges and its factor. A singular factor is flagged. Errors:
-        /// `OutOfMemory`, after which the lane has no factor.
+        /// The parallel part of a round: `assemble` and the lane's factor. A
+        /// singular one is flagged. Errors: `OutOfMemory`, after which the
+        /// lane has no factor.
         pub fn evaluate(lane: *Self, gpa: Allocator, context: anytype, charges: *const assembly.StepCharges, turn: *const Turn) Allocator.Error!void {
+            lane.assemble(context, charges, turn);
+            const site = context.site;
+            const factored = probe.begin(site.io);
+            lane.singular = true;
+            const linearised: T.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &lane.stage, .planes = &lane.planes };
+            const pairs = try direct.factor(context.linear, &lane.numeric, .{ .jacobian = lane.planes.jacobian, .jacobian_step = lane.jacobian_step, .weights = &.{turn.weights.current}, .iterate = turn.point.x[0..context.system.unknown_count], .passive = linearised.passive() }, context.accuracy, gpa, context.pool, context.width);
+            lane.singular = lane.numeric.singular()[0];
+            probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
+            lane.iterates += 1;
+            lane.evaluations += 1;
+        }
+
+        /// The devices at the turn's iterate, the parts of its Newton system
+        /// that no other step enters, and its charges.
+        pub fn assemble(lane: *Self, context: anytype, charges: *const assembly.StepCharges, turn: *const Turn) void {
             const site = context.site;
             const n: usize = context.system.unknown_count;
             const point = turn.point;
@@ -334,15 +349,6 @@ pub fn Lane(comptime T: type) type {
             charges.read(context.circuit, &lane.stage, point.x, point.device_charge, context.pool, context.width);
             assembly.limitedLanes(context.circuit, context.layout, &lane.stage, &lane.limited);
             probe.end(charged, site.io, site.ledger, site.worker, site.query, .assemble, lane.planes.capacitance.len + n);
-
-            const factored = probe.begin(site.io);
-            lane.singular = true;
-            const linearised: T.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &lane.stage, .planes = &lane.planes };
-            const pairs = try direct.factor(context.linear, &lane.numeric, .{ .jacobian = lane.planes.jacobian, .jacobian_step = lane.jacobian_step, .weights = &weight, .iterate = point.x[0..n], .passive = linearised.passive() }, context.accuracy, gpa, context.pool, context.width);
-            lane.singular = lane.numeric.singular()[0];
-            probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
-            lane.iterates += 1;
-            lane.evaluations += 1;
         }
     };
 }

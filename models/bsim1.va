@@ -5,6 +5,9 @@
 //   UC Berkeley BSIM group (B. J. Sheu, D. L. Scharfetter, P. K. Ko, M.-C. Jeng).
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
+// Changed here, 24 December 2026, against b1eval.c and b1ld.c: the gate's charge has all four regions, not saturation's
+// everywhere; a junction's charge follows its power law in reverse and its current there is a conductance; the leak beside it
+// is the circuit's GMIN, counted twice as ngspice does, not 1e-12.
 //
 // Laid out like models/mos1.va (same sections, same local names); the channel
 // core is b1eval.c's. Channel between d' and s', bulk diodes b-d'/b-s',
@@ -68,6 +71,7 @@ module bsim1(d, g, s, b);
     parameter real nrd  = 1.0 from [0:inf);   // squares of drain diffusion
     parameter real nrs  = 1.0 from [0:inf);   // squares of source diffusion
     parameter real js   = 0.0;
+    parameter real gmin = $simparam("gmin") from [0:inf);   // leak beside each junction [S]
     parameter real pb   = 0.1;
     parameter real mj   = 0.0;
     parameter real pbsw = 0.1;
@@ -118,7 +122,7 @@ module bsim1(d, g, s, b);
     real gfac, afac, arg, beta0, beta, c1, c2, vc, kfac, vdsat;
     real vdse, argl1, argl2, idmain, nsub, wds, wgs, iw0, ilim, isub, id;
     real gmnoi, gmsub;
-    real vth0, vgst0, qgsat, qbsat, qdsat, qbs, qbd, qdi;
+    real vth0, vgst0, vgbf, chan, ent, bow, qgi, qbi, qdx, qbs, qbd, qdi;
 
     // Bulk junction current. The exponent is tangent-continued above 80*vtx
     // so the restoring slope survives evaluations at unlimited v.
@@ -128,7 +132,24 @@ module bsim1(d, g, s, b);
         real u;
         begin
             u = min(v / vtx, 80.0);
-            jcur = isat * (exp(u) * (1.0 + (v / vtx - u)) - 1.0) + gm * v;
+            if (v <= 0.0)
+                jcur = (isat / vtx + 2.0 * gm) * v;
+            else
+                jcur = isat * (exp(u) * (1.0 + (v / vtx - u)) - 1.0) + 2.0 * gm * v;
+        end
+    endfunction
+
+    // Junction charge, b1ld.c: the integral of cj/(1 - v/pb)^mj in reverse,
+    // its series to the square forward.
+    analog function real jcharge;
+        input v, cz, czsw, pbx, pbswx, mjx, mjswx;
+        real v, cz, czsw, pbx, pbswx, mjx, mjswx;
+        begin
+            if (v < 0.0)
+                jcharge = pbx * cz * (1.0 - pow(1.0 - v / pbx, 1.0 - mjx)) / (1.0 - mjx)
+                        + pbswx * czsw * (1.0 - pow(1.0 - v / pbswx, 1.0 - mjswx)) / (1.0 - mjswx);
+            else
+                jcharge = v * (cz + czsw) + 0.5 * v * v * (cz * mjx / pbx + czsw * mjswx / pbswx);
         end
     endfunction
 
@@ -232,8 +253,8 @@ module bsim1(d, g, s, b);
         // Mode-free, on the true junction voltages: the swapped vbx below is
         // for the channel only; using it here would put the source diode on
         // d' when V(di,si) < 0.
-        ibs = jcur(vbs, isats, vt, 1e-12);
-        ibd = jcur(vbd, isatd, vt, 1e-12);
+        ibs = jcur(vbs, isats, vt, gmin);
+        ibd = jcur(vbd, isatd, vt, gmin);
 
         // ============ mode swap ===========================================
         // Vds is made positive, the gate and bulk references move to the true
@@ -321,26 +342,40 @@ module bsim1(d, g, s, b);
         gmnoi = (vgst > 0.0 ? beta * vdse / argl1 : 0.0) + gmsub;
 
         // ============ junction and gate charges ===========================
-        // Intrinsic 40/60 (or 0/100) saturation charges, in the swapped frame
-        // like the channel current.
+        // b1eval.c's four regions, in the swapped frame like the channel
+        // current: accumulation, subthreshold, triode, saturation; the drain
+        // has 40% of the channel's charge in saturation, or none (XPART).
         vth0  = vfbe + phie + k1e * sqvpb;          // threshold without DIBL
         vgst0 = vgsx - vth0;
-        qgsat = wlcox * (vgsx - vfbe - phie - vgst0 / (3.0 * afac));
-        qbsat = wlcox * (vfbe + phie - vth0 + (1.0 - afac) * vgst0 / (3.0 * afac));
-        qdsat = (xpart != 0) ? 0.0 : -(4.0 / 15.0) * wlcox * vgst0;
+        vgbf  = vgsx - vbx - vfbe;                  // gate to bulk past flat band
+        chan  = afac * vdsx;
+        if ((vgbf < 0.0) || (vgsx < vth0)) begin
+            if (vgbf < 0.0) qgi = wlcox * vgbf;
+            else if (k1e != 0.0) qgi = 0.5 * wlcox * k1e * k1e * (sqrt(1.0 + 4.0 * vgbf / (k1e * k1e)) - 1.0);
+            else qgi = 0.0;
+            qbi = -qgi;
+            qdx = 0.0;
+        end else if (chan < vgst0) begin
+            ent = max(vgst0 - 0.5 * chan, 1.0e-8);
+            bow = chan / (12.0 * ent);
+            qgi = wlcox * (vgsx - vfbe - phie - 0.5 * vdsx + vdsx * bow);
+            qbi = wlcox * (vfbe + phie - vth0 + (vdsx - chan) * (0.5 - bow));
+            if (xpart != 0) qdx = -wlcox * (0.5 * vgst0 - 0.75 * chan + 1.5 * chan * bow);
+            else qdx = -wlcox * (0.5 * (vgst0 - chan) + chan * (vgst0 * vgst0 / 6.0 - 0.125 * chan * vgst0 + 0.025 * chan * chan) / (ent * ent));
+        end else begin
+            qgi = wlcox * (vgsx - vfbe - phie - vgst0 / (3.0 * afac));
+            qbi = wlcox * (vfbe + phie - vth0 + (1.0 - afac) * vgst0 / (3.0 * afac));
+            qdx = (xpart != 0) ? 0.0 : -(4.0 / 15.0) * wlcox * vgst0;
+        end
 
         // Un-swap: the intrinsic drain charge belongs to the true drain, so with
         // V(di,si) < 0 node d' carries the swapped-source charge instead
         // (= -(Qg+Qb+Qd), b1ld.c's B1mosCap output swap).
-        // ponytail: saturation partition only, so this exchange steps at
-        // Vds=0; add B1mosCap's triode partition if a transient fixture needs it.
-        qdi = (mode > 0.0) ? qdsat : -(qgsat + qbsat + qdsat);
+        qdi = (mode > 0.0) ? qdx : -(qgi + qbi + qdx);
 
         // Junction depletion charges, on the true (typed) junction voltages.
-        qbs = vbs * (czbs + czbssw) +
-              0.5 * vbs * vbs * (czbs * mj / pbc + czbssw * mjsw / pbswc);
-        qbd = vbd * (czbd + czbdsw) +
-              0.5 * vbd * vbd * (czbd * mj / pbc + czbdsw * mjsw / pbswc);
+        qbs = jcharge(vbs, czbs, czbssw, pbc, pbswc, mj, mjsw);
+        qbd = jcharge(vbd, czbd, czbdsw, pbc, pbswc, mj, mjsw);
 
         // ============ contributions =======================================
         // Channel (sign follows the swap) and bulk diodes (type-folded).
@@ -350,13 +385,13 @@ module bsim1(d, g, s, b);
         // Junction + intrinsic charges: type-folded on the way out (b1ld.c
         // ceqqg/ceqqb/ceqqd), referenced to s' so q(s') = -(qg+qb+qd') holds.
         I(b, di)  <+ m * type * ddt(qbd);
-        I(b, si)  <+ m * type * ddt(qbsat + qbs);
+        I(b, si)  <+ m * type * ddt(qbi + qbs);
         // Overlap charges on the true node voltages, where the two type
         // factors cancel, so they are both mode- and PMOS-safe.
         I(g, si)  <+ m * ddt(cgso * wm   * V(g, si));
         I(g, di)  <+ m * ddt(cgdo * wm   * V(g, di));
         I(g, b)   <+ m * ddt(cgbo * leff * V(g, b));
-        I(g, si)  <+ m * type * ddt(qgsat);
+        I(g, si)  <+ m * type * ddt(qgi);
         I(di, si) <+ m * type * ddt(qdi);
 
         // Series resistances with their thermal noise, or node collapse when

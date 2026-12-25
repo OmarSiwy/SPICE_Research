@@ -21,10 +21,18 @@ import sys
 import tempfile
 
 HERTZ = 1e6
-MOS = list(itertools.product((0.1, 1.0, 4.0), (0.3, 1.2, 2.0, 5.0), (0.0, -1.5)))
+MOS = list(itertools.product((0.1, 1.0, 4.0), (0.3, 1.2, 2.0, 5.0), (0.0, -1.5))) + [(-1.3, g, -2.1) for g in (-0.9, 0.7, 3.1)]  # the last three with drain and source exchanged
 REST = [(0.0, g, b) for g in (0.2, 0.45, 0.6, 0.8, 1.5, 5.0) for b in (0.0, -1.5)]
 SHORT = list(itertools.product((0.1, 0.9, 1.8), (-1.0, 0.0, 0.6, 1.2), (0.0, -0.5)))  # of channels of 0.15 um and under, the gate below the source too
 JFET = list(itertools.product((0.1, 1.0, 4.0), (-1.5, -0.5, 0.2)))
+FORWARD = MOS[:24]
+EXCHANGED = [(d, g) for d in (-0.6, -0.2, 0.8) for g in (-1.5, -0.6, 0.0)]
+def reversed_at(supply):
+    """The channel run backwards: the drain and the body half the supply and all of it under the source, the gate over the drain."""
+    return [tuple(round(part * supply, 6) for part in (-below, gate - below, -below)) for below in (0.5, 1.0) for gate in (0.4, 0.6, 1.0)]
+
+
+FORWARD = [(0.0, 0.0, 0.5), (0.0, 0.0, 0.7), (-0.6, -0.6, 0.0)]  # the body over the drain
 BIPOLAR = list(itertools.product((0.1, 0.6, 3.0), (0.3, 0.6, 0.75, 0.85)))
 DIODE = [(volts, 0.0) for volts in (-6.05, -5.95, -3.0, -0.5, -0.09, -0.06, 0.2, 0.4, 0.55, 0.7)]
 JUNCTIONS = "cj=3e-4 cjsw=2e-10 pb=0.8"
@@ -43,6 +51,7 @@ CARDS = {
     # The current at the breakdown voltage is per area, which release 47 leaves out at level 1.
     "diode_breakdown": ("diode", "d", ("d",), "is=1e-12 bv=2.5 ibv=1e-3 rs=10 isr=1e-11", "area=8", DIODE, "head"),
     "diode_recombination": ("diode", "d", ("d",), "is=1e-15 isr=1e-10 ikr=1e-9 ikf=1e-4 cjo=1e-13 tt=1e-8", "", DIODE, "head"),
+    "diode_many": ("diode", "d", ("d",), "is=1e-15 cjo=1e-13 tt=1e-8", "area=2 m=3", DIODE, ""),  # of which gmin counts once
     "diode_plates": ("diode", "d", ("d",), "is=1e-15 level=3 xom=5000 lp=5e-6 wp=5e-6", "lm=1e-5 wm=1e-5", DIODE, ""),
     # SkyWater's diodes have a resistance under a nano-ohm.
     "diode_nanohm": ("diode", "d", ("d",), "is=1e-9 rs=9.81e-10", "area=5", [(0.8, 0.0), (0.9, 0.0), (1.0, 0.0)], ""),
@@ -63,6 +72,28 @@ CARDS = {
     "mos6_bare": ("mos6", "m", ("nmos", "pmos"), "level=6 vto=0.7 kc=4e-5 gamma=0.5 nsub=1e16", "w=2e-5 l=2e-6 m=3", MOS, ""),
     "mos9_junctions": ("mos9", "m", ("nmos", "pmos"), "level=9 vto=0 kp=3e-5 gamma=0 tox=2e-8 nsub=1e16 is=1e-10 js=1e-4 cbd=0 cj=3e-4", "w=2e-5 l=2e-6 ad=4e-11", MOS, ""),
     "jfet2_hot": ("jfet2", "j", ("njf", "pjf"), "level=2 vto=-1.8 beta=1e-3 n=1.3 p=2.5 q=1.8 lambda=0.02 delta=0.5 lfgam=0.05 lfg1=0.01 lfg2=0.02 hfeta=0.03 hfe1=0.01 hfe2=0.02 taug=1e-7 taud=2e-7 cgs=1e-12 cgd=5e-13 cds=2e-13 vst=0.05 rd=5 rs=5", "area=2 temp=85", JFET, ""),
+    # What ngspice sets by the polarity, on cards that say nothing.
+    "vdmos_bare": ("vdmos", "mv", ("vdmos nchan", "vdmos pchan"), "", "", [(d, g) for d in (0.2, 2.0, 8.0) for g in (2.0, 4.0, 7.0)], ""),
+    "hfet1_bare": ("hfet1", "z", ("nhfet", "phfet"), "level=5", "l=1e-6 w=2e-5", [(d, g) for d in (0.1, 0.8, 2.0) for g in (-0.2, 0.3, 0.7)], ""),
+    "hfet2_bare": ("hfet2", "z", ("nhfet", "phfet"), "level=6", "l=1e-6 w=2e-5", [(d, g) for d in (0.1, 0.8, 2.0) for g in (-0.2, 0.3, 0.7)], ""),
+    # Electron-volts and Celsius on the card, joules and kelvin in the model.
+    "mesa_units": ("mesa", "z", ("nmf",), "level=2 phib=0.55 phib1=2e-5 tlambda=900 teta0=1200 teta1=20 tmu=40 xtm0=0.8 rd=5 rs=5", "l=1e-6 w=2e-5 ts=60 td=60", [(d, g) for d in (0.1, 0.8, 2.0) for g in (-0.8, -0.2, 0.4)], ""),
+    # Its junctions' potentials are 0 where not given, which ngspice raises to 0.1.
+    "bsim2_junctions": ("bsim2", "m", ("nmos", "pmos"), "level=5 vfb=-0.8 phi=0.75 k1=0.6 mu0=500 tox=0.02 vdd=5 vgg=5 vbb=-5 n0=1.4 cj=3e-4 cjsw=2e-10 mj=0.5 mjsw=0.33", AREAS, FORWARD, ""),
+    "bsim1_junctions": ("bsim1", "m", ("nmos", "pmos"), "level=4 vfb=-0.8 phi=0.75 k1=0.6 muz=500 mus=520 tox=0.02 vdd=5 n0=1.4 cj=3e-4 cjsw=2e-10 mj=0.5 mjsw=0.33", AREAS, FORWARD, ""),
+    "bsim1_partition": ("bsim1", "m", ("nmos", "pmos"), "level=4 vfb=-0.8 phi=0.75 k1=0.6 muz=500 mus=520 tox=0.02 vdd=5 n0=1.4 xpart=1", "w=2e-5 l=2e-6", FORWARD, ""),
+    # The collector's resistance under high current: HRCF is 1 where not given, and read where VO is.
+    "vbic_drift": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 rci=300 vo=1 gamm=1e-11 vef=60", "", [(c, b) for c in (0.1, 0.6, 3.0) for b in (0.6, 0.75, 0.85)], ""),
+    # At rest alone: in reverse `b1ld.c` and `b2ld.c` keep the drain's capacitances from where nothing was put, and only the transient has them right.
+    "bsim1_reversed": ("bsim1", "m", ("nmos", "pmos"), "level=4 vfb=-0.8 phi=0.75 k1=0.6 muz=500 mus=520 tox=0.02 vdd=5 n0=1.4", AREAS, MOS[24:], ""),
+    "bsim2_reversed": ("bsim2", "m", ("nmos", "pmos"), "level=5 vfb=-0.8 phi=0.75 k1=0.6 mu0=500 tox=0.02 vdd=5 vgg=5 vbb=-5 n0=1.4", AREAS, MOS[24:], ""),
+    # Drain and source exchanged beside the ordinary way. Without the second JFET's traps and heat, and without the HFETs, which ngspice has wrong there (docs/DECISIONS.md M13);
+    # MESA against the head, for 47 computes every transistor after a reversed one as reversed; without series resistances, which would mix the slopes of its
+    # reversed current, whose `gm` nobody turns round (`mesaload.c:450`), into its charges.
+    "jfet_reversed": ("jfet", "j", ("njf", "pjf"), "is=1e-11 vto=-1.8 beta=1e-3 lambda=0.02 b=0.6 cgs=1e-12 cgd=5e-13 rd=5 rs=5", "area=2", EXCHANGED, ""),
+    "jfet2_reversed": ("jfet2", "j", ("njf", "pjf"), "level=2 vto=-1.8 beta=1e-3 p=2.5 q=1.8 lambda=0.02 lfgam=0.05 lfg1=0.01 lfg2=0.02 cgs=1e-12 cgd=5e-13 cds=2e-13 vst=0.05", "area=2", EXCHANGED, ""),
+    "mes_reversed": ("mes", "z", ("nmf", "pmf"), "level=1 is=1e-11 vto=-1.8 beta=2e-3 b=0.4 alpha=2.5 lambda=0.02 cgs=1e-12 cgd=5e-13", "area=2", EXCHANGED, ""),
+    "mesa_reversed": ("mesa", "z", ("nmf",), "level=3", "l=1e-6 w=2e-5", EXCHANGED, "head"),
     "vbic": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 cje=3e-14 cjc=8e-15 cjcp=1.5e-14 isp=1e-19 tf=1.2e-12 rcx=8 rbx=12 re=2 rs=20", "", BIPOLAR, ""),
     "bsim4_delvto": ("bsim4va", "m", ("nmos", "pmos"), "", "w=1e-6 l=1e-7 delvto=-0.05", [(d / 3, g / 4, b / 3) for d, g, b in MOS], ""),
     "bsim4_ends": ("bsim4va", "m", ("nmos", "pmos"), "rsh=20", "w=1e-6 l=1e-7 nrd=3 nrs=1", SHORT, ""),
@@ -73,7 +104,7 @@ CARDS = {
     "bsim4_mulu0": ("bsim4va", "m", ("nmos", "pmos"), "saref=1e-6 sbref=1e-6 ku0=-3e-8 wpemod=1 ku0we=2e-3 scref=1e-6", "w=1e-6 l=1e-7 sa=3e-7 sb=3e-7 sca=20 scb=0.02 scc=0.002 mulu0=0.8", SHORT, "head"),
     # The physical oxide alone: the electrical one follows from it, and the fringe capacitance from that.
     "bsim4_oxide_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 toxp=1.5e-9 dtox=3e-10", "w=1e-6 l=1e-7", SHORT, ""),
-    # What a bare card leaves out, each where the default was another than `b4set.c`'s: the widths' terms beside others of their kind that are given;
+    # What a card leaves out (the bench's own, with these beside), each where the default was another than `b4set.c`'s: the widths' terms beside others of their kind that are given;
     # tunnelling to the body; a metal gate; two models of the mobility; a device without a size.
     "bsim4_widths": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 binunit=2 wlpe0=-3.6e-14 plpe0=2e-21", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_width_of_length": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 lw=3e-15", "w=1e-6 l=1e-7", SHORT, ""),
@@ -82,10 +113,40 @@ CARDS = {
     "bsim4_mobility_5": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=5", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_mobility_6": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=6", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_sizeless": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2", "", MOS, ""),
+    # Found by random cards, each struck down to what it was wrong by (research/models/transistor_cards.py); bare, over no other card.
+    "bsim4_overlap_below_zero_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 cgsl=2.5e-10 dlc=5e-9", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_ends_by_shape_8_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=15.64 rgeomod=8", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_metal_gate_substrate_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mtrlmod=1 epsrsub=11.14", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_metal_gate_shift_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mtrlmod=1", "w=1e-6 l=1e-7 delvto=0.3", SHORT, ""),
+    "bsim4_channel_tunnel_depleted_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=2 ngate=5e19 toxe=1e-9", "w=1e-6 l=5e-6", SHORT, ""),
+    "bsim4_body_tunnel_depleted_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igbmod=1 ngate=5e19 toxe=1e-9", "w=5e-6 l=5e-6", SHORT, ""),
+    "bsim4_ends_no_pitch_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=16.88 rgeomod=7 dmcgt=3.59e-8", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_tunnel_ends_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 dlcig=2e-9 toxe=1e-9", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_tunnel_ends_below_zero_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 pigcd=1 lint=-2e-9 toxe=1e-9", "w=1e-6 l=1e-7", SHORT, ""),
+    # Two fingers have no end diffusion at the one side: dmdg over none of them is 0 / 0, which is a short.
+    "bsim4_ends_none_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=7 geomod=5", "w=1e-6 l=1e-7 nf=2 rgeomod=7", SHORT, ""),
+    # A transistor that shares its source with its neighbour, as extracted ones do: the area is counted once.
+    "bsim4_source_shared_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2", "w=1e-6 l=1e-7 ad=1e-13 pd=1.2e-6 as=0 ps=0", FORWARD, ""),
+    # Six volts over 1.5 nm: the thickness of the charge layer before its smoothing is e^30 of what it is after.
+    "bsim4_strong_gate_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 toxe=1.8e-9 toxp=1.5e-9", "w=5e-6 l=5e-6", [(0.1, 5.0, -1.5), (0.1, 6.0, -1.5), (1.0, 6.0, -1.5)], ""),
+    "bsim4_vbx_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 vbx=-1.9", "w=1e-6 l=1e-7", SHORT, ""),
+    # Off its nominal temperature: the laws of two parameters of the mobility, the second under each tempmod that forgot it.
+    "bsim4_warm_ucs_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=3 ud=0.5 ucste=-1 tnom=60", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_warm_ud_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 ud=1e16 ud1=3e16 tnom=60", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_warm_ud_by_ratio_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 ud=1e16 ud1=0.02 tempmod=1 tnom=60", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_gate": ("bsim4va", "m", ("nmos", "pmos"), "rgatemod=2 rshg=5", "w=1e-6 l=1e-7", SHORT, ""),
+    # Two kits' own, driven backwards as a pass gate is: no bench of their makers has the drain under the source. With areas, as a kernel's cards have them.
+    "sky130_reversed": ("bsim4va", "m", ("nmos", "pmos"), "sky130_01v8_tt.sp", "w=1e-6 l=1.5e-7 ad=2.65e-13 as=2.65e-13 pd=2.53e-6 ps=2.53e-6 nrd=0 nrs=0", reversed_at(1.8), ""),
+    "sky130_reversed_drawn": ("bsim4va", "m", ("nmos", "pmos"), "sky130_01v8_tt.sp", "w=1e-6 l=1.5e-7 ad=2.9e-13 as=2.9e-13 pd=2.58e-6 ps=2.58e-6 nrd=0.29 nrs=0.29", reversed_at(1.8), ""),
+    "sky130_5v_reversed": ("bsim4va", "m", ("nmos", "pmos"), "sky130_g5v0d10v5_tt.sp", "w=1e-6 l=5e-7 ad=2.65e-13 as=2.65e-13 pd=2.53e-6 ps=2.53e-6 nrd=0 nrs=0", reversed_at(5.0), ""),
+    "gf180_3v_reversed": ("bsim4va", "m", ("nmos", "pmos"), "gf180_03v3_typical.sp", "w=1e-6 l=2.8e-7 ad=2.65e-13 as=2.65e-13 pd=2.53e-6 ps=2.53e-6 nrd=0 nrs=0", reversed_at(3.3), ""),
+    "gf180_6v_reversed": ("bsim4va", "m", ("nmos", "pmos"), "gf180_06v0_typical.sp", "w=1e-6 l=7e-7 ad=2.65e-13 as=2.65e-13 pd=2.53e-6 ps=2.53e-6 nrd=0 nrs=0", reversed_at(6.0), ""),
+    # The channel's tunnelling has two halves, one an end; a nanometre of oxide makes them count beside the channel's current.
+    "bsim4_tunnel_reversed_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 toxe=1e-9", "w=1e-6 l=5e-6", reversed_at(1.8), ""),
     "sky130_rf": ("bsim4va", "m", ("nmos", "pmos"), "sky130_rf_01v8_tt.sp", "w=1.65e-6 l=1.5e-7 nrd=0 nrs=0", SHORT, ""),
 }
-TERMINALS = {"q": 4, "m": 4, "d": 2, "j": 3}
+TERMINALS = {"q": 4, "m": 4, "mv": 3, "d": 2, "j": 3, "z": 3}
+POLARITY = {"jfet": "jtype", "jfet2": "jtype", "mes": "ztype", "vdmos": "ty", "hfet2": "type_nfet"}  # what the core's model calls it, `type` elsewhere
 # The first at which ngspice finds the operating point: a gate behind a resistance that is all but open stops it at the tighter.
 TOLERANCES = ("reltol=1e-9 vntol=1e-12 abstol=1e-18", "reltol=1e-7 vntol=1e-10 abstol=1e-15")
 NOT_OURS = {"level", "version"}
@@ -100,7 +161,9 @@ def bsim4(polarity):
 def whole(name, type_):
     """The card of `type_` in a file of `models/cards/`: its line for ngspice."""
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "models", "cards", name)) as handle:
-        return re.search(rf"(?m)^\.model \S+ {type_} (.*(?:\n\+.*)*)", handle.read()).group(1).replace("\n+", " ")
+        card = re.search(rf"(?m)^\.model \S+ {type_} (.*(?:\n\+.*)*)", handle.read()).group(1).replace("\n+", " ")
+    # A kit may ask for an older BSIM4, for which ngspice has that version's code. The file here is 4.8's and is judged by 4.8's.
+    return re.sub(r"version=4\.[0-7]\S*", "version=4.8.2", card)
 
 
 def run(ngspice, letter, model, line, biases, polarity, responds, tolerances=TOLERANCES):
@@ -150,11 +213,13 @@ def main():
             on_bench = kind == "bsim4va" and text == card and not name.endswith("_bare")
             model = f".model dut {type_} {text}" if not on_bench else re.sub(r"^\.model\s+\S+", ".model dut", bsim4(polarity), flags=re.I).rstrip(")") + f" {text})"
             said = [pair.split("=") for pair in f"{text} {line}".split()]
-            parameters = [("jtype" if letter == "j" else "type", float(polarity))] * (not on_bench and kind != "diode") + [(key, float(value)) for key, value in said if key not in NOT_OURS or kind == "diode"]
+            parameters = [(POLARITY.get(kind, "type"), float(polarity))] * (not on_bench and kind not in ("diode", "mesa")) + [(key, float(value)) for key, value in said if key not in NOT_OURS or kind in ("diode", "mesa")]
             parameters = [(key, value * 1e-10 if key == "xom" else value) for key, value in parameters]  # a card's oxide is in angstrom, which the reader turns
-            out += ["        .{", f'            .name = "{name}_{type_}",', f'            .model = "{kind}",', f"            .on_bench = {str(on_bench).lower()},", f"            .polarity = {polarity},",
+            several = [f"            .several = {value:g}," for key, value in parameters if key == "m" and kind == "diode"]
+            parameters = [pair for pair in parameters if pair[0] != "m" or kind != "diode"]
+            out += ["        .{", *several, f'            .name = "{name}_{type_.replace(" ", "_")}",', f'            .model = "{kind}",', f"            .on_bench = {str(on_bench).lower()},", f"            .polarity = {polarity},",
                     "            .parameters = .{", *[f'                .{{ .name = "{key}", .value = {value!r} }},' for key, value in parameters], "            },", "            .points = .{"]
-            for bias, rest, by_second, by_first in run(sys.argv[2 if judge == "head" else 1], letter, model, line, biases, polarity, kind != "mos6"):  # ngspice's level 6 has no AC
+            for bias, rest, by_second, by_first in run(sys.argv[2 if judge == "head" else 1], letter, model, line, biases, polarity, kind != "mos6" and name not in ("bsim1_reversed", "bsim2_reversed")):  # ngspice's level 6 has no AC
                 volts = [polarity * bias[0], polarity * bias[1], 0.0, polarity * bias[2] if len(bias) > 2 else 0.0][: len(rest)]
                 out.append(f"                .{{ .volts = .{{ {short(volts)} }}, .rest = .{{ {short(rest)} }}, .by_second = .{{ {short(by_second)} }}, .by_first = .{{ {short(by_first)} }} }},")
             out += ["            },", "        },"]

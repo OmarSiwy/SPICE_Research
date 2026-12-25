@@ -7,6 +7,7 @@
 //! Contents:
 //! - `pub fn grade(window: anytype, context: anytype, lane: anytype, round: u32) void`
 //! - `pub fn boundsOf(window: anytype, context: anytype, turn: *const Turn, rates: ?[2][]const f64) grid.Bounds`
+//! - `pub fn regrid(track: grid.Track, turn: *Turn, pred: ?*const Turn) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -63,13 +64,11 @@ pub fn boundsOf(window: anytype, context: anytype, turn: *const Turn, rates: ?[2
     return .{ .bound = bound[0], .promoted = promoted[0] };
 }
 
-// ---- private ----
-
 /// Where `turn`'s lane stands next, now that the step before it,
 /// `pred` (null at the front), knows its own place: on the same
 /// attempt, on another, or past the end. Leaves the front as it is
 /// unless its attempt was rejected.
-fn regrid(track: grid.Track, turn: *Turn, pred: ?*const Turn) void {
+pub fn regrid(track: grid.Track, turn: *Turn, pred: ?*const Turn) void {
     if (pred == null and !turn.rejected) return;
     const from = if (turn.rejected) turn.after else pred.?.onward;
     if (from.status != .running) {

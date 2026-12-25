@@ -51,7 +51,9 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const take = core.take;
 const transversal = @import("transversal.zig");
+const Pairs = @import("pairs.zig").Pairs;
 const numbering = @import("numbering.zig");
+const minimum_degree = @import("minimum_degree.zig");
 const nested_dissection = @import("nested_dissection/root.zig");
 const independent_sets = @import("independent_sets.zig");
 const etree = @import("etree.zig");
@@ -65,6 +67,8 @@ pub const Ordering = enum(u8) {
     natural,
     /// Approximate minimum degree on the matched pattern's A + A^T.
     minimum_degree,
+    /// The same on the pattern's own numbering alone, for a matrix factored once: the second numbering (`numbering.zig`) repays itself in 15 factors.
+    minimum_degree_once,
     /// Nested dissection on the matched pattern's A + A^T, minimum degree on its leaves (registered item 1).
     nested_dissection,
     /// Rounds of independent sets on the matched pattern's A + A^T: the lane factor's shallow order (`lanes.zig`).
@@ -519,11 +523,11 @@ pub fn sequence(gpa: Allocator, pattern: Pattern, ordering: Ordering, column_of_
         .natural => for (column_of_step, 0..) |*column, step| {
             column.* = @intCast(step);
         },
-        .minimum_degree, .nested_dissection, .independent_sets => try orderLeadingThenRest(gpa, ordering, column_starts, rows, row_of_column, column_of_step),
+        .minimum_degree, .minimum_degree_once, .nested_dissection, .independent_sets => try orderLeadingThenRest(gpa, ordering, column_starts, rows, row_of_column, column_of_step),
     }
     for (column_of_step, 0..) |column, step| step_of_row[row_of_column[column]] = @intCast(step);
     // The same fill, with each subtree's steps contiguous (K25).
-    if (ordering == .minimum_degree or ordering == .nested_dissection) try etree.postorderSteps(gpa, column_starts, rows, column_of_step, step_of_row);
+    if (ordering != .natural and ordering != .independent_sets) try etree.postorderSteps(gpa, column_starts, rows, column_of_step, step_of_row);
 }
 
 /// The structure of L and U of the pattern `column_starts`, `rows` under a
@@ -572,7 +576,7 @@ pub fn structureOf(gpa: Allocator, column_starts: []const u32, rows: []const u32
 /// 1e60 after fifty) until the threshold rule leaves the source's unit
 /// pivot for it and the last pivot cancels below `pivtol`, which ended
 /// plain Newton at its second iteration (docs/DECISIONS.md PA3).
-fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []const u32, rows: []const u32, row_of_column: []const u32, elimination: []u32) Allocator.Error!void {
+fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []const u32, rows: []const u32, row_of_column: []u32, elimination: []u32) Allocator.Error!void {
     assert(ordering != .natural);
     const n = elimination.len;
     const words = try gpa.alloc(u32, 6 * n + 2 + 2 * rows.len);
@@ -624,6 +628,11 @@ fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []con
     for (queue[0..leading]) |column| left[column] = 1;
     if (leading == n) return;
 
+    // The currents of sources between nodes, which are eliminated beside one of them (DECISIONS SO13): the ordering sees the symmetric pattern.
+    const given: @import("pairs.zig").Given = .{ .column_starts = column_starts, .rows = rows, .row_starts = row_starts, .columns_of_row = columns_of_row, .row_of_column = row_of_column, .column_of_row = column_of_row, .led = left };
+    var pairs: ?Pairs = try .init(gpa, given);
+    defer if (pairs) |*found| found.deinit(gpa);
+
     // The rest, relabelled 0 .. n - leading in column order, by the ordering.
     var count: u32 = 0;
     for (left, 0..) |taken, column| {
@@ -637,7 +646,7 @@ fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []con
         local_starts[at] = entries;
         at += 1;
         for (rows[column_starts[column]..column_starts[column + 1]]) |row| {
-            const variable = local[column_of_row[row]];
+            const variable = local[if (pairs != null and pairs.?.natural[row]) row else column_of_row[row]];
             if (variable == none) continue;
             local_rows[entries] = variable;
             entries += 1;
@@ -649,6 +658,7 @@ fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []con
     switch (ordering) {
         .natural => unreachable,
         .minimum_degree => try numbering.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
+        .minimum_degree_once => _ = try minimum_degree.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
         .nested_dissection => try nested_dissection.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
         .independent_sets => try independent_sets.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
     }
@@ -660,6 +670,7 @@ fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []con
         remaining += 1;
     }
     for (rest_order) |*column| column.* = queue[column.*];
+    if (pairs) |*found| try found.arrange(gpa, given, rest_order, row_of_column);
 
     // A column whose pivot row holds nothing else leads the rest, the
     // rest's order otherwise kept: its step updates no later row, so it
@@ -730,7 +741,6 @@ fn nests(lower: []const u32, lower_starts: []const u32, step: u32) bool {
     return before[0] == step and std.mem.eql(u32, before[1..], here);
 }
 
-
 // ---- tests ----
 
 const testing = std.testing;
@@ -763,6 +773,40 @@ const Arrow = struct {
         return row == column or row == 0 or column == 0;
     }
 };
+
+test "ordered once, a matrix keeps the numbering's own luck: never cheaper than the better of two, and dearer on one numbering of four" {
+    // Oracle: a metamorphic relation. `minimum_degree` keeps the cheaper of two orders of which the first is `minimum_degree_once`'s, so it is never
+    // the dearer; on a thick grid under random numbers the second one must win somewhere, or both would be the same.
+    const gpa = testing.allocator;
+    const side = 40;
+    const n = side * side;
+    var prng: std.Random.DefaultPrng = .init(0x0dce);
+    var number: [n]u32 = undefined;
+    for (&number, 0..) |*to, from| to.* = @intCast(from);
+    var dearer: u32 = 0;
+    for (0..4) |_| {
+        prng.random().shuffle(u32, &number);
+        var rows: std.ArrayList(core.UnknownId) = .empty;
+        defer rows.deinit(gpa);
+        var columns: std.ArrayList(core.UnknownId) = .empty;
+        defer columns.deinit(gpa);
+        for (0..n) |at| for ([_]?usize{ at, if (at % side + 1 < side) at + 1 else null, if (at + side < n) at + side else null }) |maybe| if (maybe) |other| {
+            try rows.appendSlice(gpa, &.{ .from(number[at]), .from(number[other]) });
+            try columns.appendSlice(gpa, &.{ .from(number[other]), .from(number[at]) });
+        };
+        var assembled = try core.pattern.build(gpa, n, rows.items, columns.items);
+        defer assembled.deinit(gpa);
+        var pairs: [2]u64 = undefined;
+        for (&pairs, [_]Ordering{ .minimum_degree, .minimum_degree_once }) |*count, ordering| {
+            var symbolic: Symbolic = try .init(gpa, assembled.pattern, ordering);
+            defer symbolic.deinit(gpa);
+            count.* = symbolic.counts.pairs;
+        }
+        try testing.expect(pairs[0] <= pairs[1]);
+        dearer += @intFromBool(pairs[0] < pairs[1]);
+    }
+    try testing.expect(dearer > 0);
+}
 
 test "minimum degree against the natural order: a grid's full band and an arrow's complete fill, known answers" {
     // Oracle: closed forms. A k by k grid in natural order fills its band of half-width k

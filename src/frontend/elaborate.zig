@@ -65,6 +65,8 @@ pub const Settings = struct {
     nominal: f64 = 27,
     /// The least conductance of a junction, in siemens.
     gmin: f64 = 1e-12,
+    /// The relative tolerance, which a diode's breakdown voltage is solved to.
+    reltol: f64 = 1e-3,
     /// Siemens and farads from every node of the deck to ground.
     shunt: f64 = 0,
     shunt_farads: f64 = 0,
@@ -445,6 +447,7 @@ pub const Elaborator = struct {
             .{ "$temperature", degrees - absolute_zero, 27 - absolute_zero },
             .{ "$tnom", settings.nominal, 27 },
             .{ "$gmin", settings.gmin, 1e-12 },
+            .{ "$reltol", settings.reltol, 1e-3 },
         };
         for (surroundings) |value| {
             if (value[1] != value[2]) try geometry.append(elaborator.arena, .{ .name = value[0], .value = value[1] });
@@ -452,7 +455,7 @@ pub const Elaborator = struct {
         const layout = device.layoutOf(kind);
         if (settings.moves and layout.site_count == 0 and !switched) return elaborator.refuse(.unsupported, named, "{t} has no charges here, so it runs in .op, .dc, .tf and .sens only", .{kind});
         const terminals = layout.terminal_count;
-        if (terminals != nodes and !(letter == 'q' and terminals == 4) and !switched and !(models.isWarm(@tagName(kind)) and nodes + 1 == terminals)) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
+        if (terminals != nodes and !(letter == 'q' and terminals == 4) and !switched and !(models.isWarm(@tagName(kind)) and (nodes + 1 == terminals or letter == 'q'))) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
         const together = placed.parallel * parallel;
         if (model.unlikeRelease(geometry.items, together)) |what| try evaluator.notes.warn(&elaborator.outline.files, .ignored, model.place, "{s}", .{what});
         const counts = together != 1 and try elaborator.cards.countsItself(elaborator.gpa, model);
@@ -559,10 +562,8 @@ pub const Elaborator = struct {
         @memset(given, null);
         var together = parallel;
         while (cursor.item()) |item| {
-            if (item.key == 0) {
-                if (cursor.name() == comptime names.of("params:")) continue;
-                return elaborator.refuse(.form, item.place, "a value without its name", .{});
-            }
+            if (item.key == 0 and cursor.name() == comptime names.of("params:")) continue;
+            if (item.key == 0) return elaborator.refuse(.form, item.place, "a value without its name", .{});
             if (!body.parameters.contains(item.key)) {
                 if (item.key == comptime names.of("m")) {
                     const value = try evaluator.value(&cursor);
@@ -575,7 +576,7 @@ pub const Elaborator = struct {
                 continue;
             }
             given[body.parameters.getIndex(item.key).?] = cursor.place();
-            cursor.skipValue();
+            cursor.skipUnbroken();
         }
         // ngspice's order (`nupa_subcktcall`): the plain numbers, the body's own defaults among them; then what is computed, in
         // the order of the body's parameters. Each names those before it, whatever the caller calls so, and else the caller's.
@@ -590,6 +591,7 @@ pub const Elaborator = struct {
             for (given, frame.values, frame.states) |here, *value, *state| if (state.* == .absent) {
                 var value_at = files.at(here orelse continue);
                 value.* = try evaluator.value(&value_at);
+                try evaluator.noneLeft(&value_at);
                 state.* = .known;
             };
         }
