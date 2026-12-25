@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault of ngspice 47: BSIM3 3.1 raises a drain's perimeter to the width for one transistor of each size | of three alike 0.070, 0.070 and 3.775 fC in the bulk; all alike here | `research/stranger/transient/faults.txt`, `b3v1temp.c` 524 asks once a size |
 | fault of ngspice 47: a bipolar's substrate starts at 0 V under `uic`, whatever `.ic` says | `cjs` alone on 1k: 1e-9 V at 1 ns for 0.147 by hand, 0.148 here | `research/stranger/transient/faults.txt`, `bjtload.c` 243 to 264 |
 | fault of ours, silent: BSIM4 with `trnqsmod=1` has no channel charge, and `acnqsmod=1` does nothing | the gate takes 0.000 fC for 20.55 with the overlaps at 0; four inverters 141 ps for 157; at 10 GHz the gate has no real part | `research/stranger/transient/faults.txt`, `models/bsim4va.va` 9569 |
 | fault of ours, silent: an edge shorter than 1e-10 of the longest step comes a step early | 0.30 V for 0 at an edge of 1 ps in a run of 1 s; a `pwl` that jumps between two times a rounding apart, at any scale, up to 1.3 V off | `research/stranger/transient/faults.txt`, `src/events/breakpoints.zig` merge keeps the later corner, ngspice the earlier; DECISIONS 1495 |
