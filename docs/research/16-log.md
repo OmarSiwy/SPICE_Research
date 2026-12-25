@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: BSIM4 with the drain below the source took the ionised current from the drain and not the source | all 200 cards of gf180 and 6,341 of SkyWater's 6,482, up to 8.3% of the drain's current; no kit bench drives a transistor so | M14, lesson 35 |
 | in: formulas (`bsource`, three models) in the default build | a cold `zig build test` 219.2 and 218.8 s with them, 212.4 and 214.7 without; ten seconds more was the line | NL19 |
 | measured: FinFETs against ngspice 47 in the same quiet run, one core, two pairs | 1,000 transistors 4.34 s for 4.98 and 5.06; 4,000 transistors 17.9 s for 27.5 and 26.2 | M16 |
 
