@@ -9,6 +9,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured: where the card's waiting on `layout_rw` goes | RTX 3070, each launch waited for: transistors 17.5 of 47.7 s, held products 13.3, an application 4.7 ms; one thread walks 3,289 entries of a row of 98,652; the model for the H100 is 24% over its log; branch `card-wait` | `research/campaign/card/wait` |
+| out: a looser stop for the card's solves | 5,050 and 4,594 applications for 5,505, but 596 and 645 rounds for 525, up to 1.1e-3 V away; branch `card-wait` | card-stop |
+| open: held products a thread an entry | 1,037 us an application for 2,605 in a bench, disturbed, the long rows in it; branch `card-wait` | card-slices |
 | open: an exact factor's two triangular solves on several workers | with the kept factors the solve of IBM's transient grid takes 23.6 s on one worker and 19.8 on four, the held way 40.2 and 23.1; if it scaled, the kept factors would meet the line they missed; what the factor's shape allows (levels, the longest chain) comes before any code | held-lasting, ES-C5 |
 | open: one E or F source beside ten thousand transistors | sends the whole circuit the exact way: `logic_10k` 5.67 times on one worker and 4.96 on four, `drawn_10k` 2.39 and 2.29, F the same, alone; being mended, 1.05 asked; branch `controlled` | `research/kernels/logs/controlled.txt` |
 | out: a border around the held factor for such a source | a solve more for each new factor and dense vectors beside it; the source leaves by elimination with weights instead, as an ideal source does; by reading, not by a run; branch `controlled` | SO13 |

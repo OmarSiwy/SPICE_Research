@@ -1,0 +1,55 @@
+# Where a card's waiting goes: `layout_rw`, 25 December 2026
+
+Measured on an RTX 3070 and a Ryzen 9 3950X at 0e6be8f4 with `trial.diff`; the H100 is the paid run's log (`../core/paid`, branch `run/layout`) and arithmetic. The same question by `card`, with its own timers: `../core/README.md`, section 11, on `card-h100-record`.
+
+## The parts here
+
+Every launch waited for alone (`trial=launches`, `launches.py`, ALONE): 525 rounds, 5,505 applications, 70,076 launches, 47.7 s.
+
+| Kernel | s | Launches | us each |
+|---|---|---|---|
+| the transistors | 17.5 | 526 | 33,344 |
+| held down, held up | 9.4, 3.9 | 12,986 each | 726, 301 |
+| correct, apply, right | 2.9, 2.4, 2.1 | 11,010, 5,505, 11,010 | 265, 439, 189 |
+| dots, update | 2.9, 2.3 | 6,030 each | 476, 382 |
+| sites | 1.8 | 526 | 3,398 |
+| the other seven | 2.4 | | |
+
+An application takes 4.7 ms. The 8.4 of the brief had the rounds' transistors in it, which run inside the solve's first wait.
+
+**The long rows** (`rows.py`, the inverse in use in round 200): 7.50 million entries, 98,652 in the longest row, 114 in the longest column. A row is cut into at most 32 pieces, so its pieces reach 3,289 entries; the median piece has 5. The longest 1,000 rows hold 68% of the entries.
+
+## What binds a kernel
+
+One recorded round replayed launch by launch on fewer processors (`replay.cpp`, `replay.sh`, an MPS daemon of its own). **DISTURBED, so void as a time; not repeated yet, and `layout_100k` is missing.** us:
+
+| Processors | 46 | 32 | 22 | 16 | 8 | Read as |
+|---|---|---|---|---|---|---|
+| held down | 766 | 816 | 927 | 1,095 | 1,810 | some 490 us no processor shortens, one thread's walk |
+| held up | 287 | 399 | 568 | 773 | 1,519 | 27 + 11,930 / processors |
+| dots, 10 vectors before | 677 | 649 | 726 | 734 | 802 | memory |
+
+## The H100: a model, and where it fails
+
+`model.py`: the part that falls with the processors by 132 for 46, the walk as long as here, the rest by the memory both reach (397 GB/s read here, 2,600 assumed there), double precision from the first paid run. It says 14.1 s for the 11.43 waited, **24% too much**, and is 23% off on the average of seven kernels of the first run. So the long walk is 4.4 to 7.1 s there, 4.4 if the whole error is its; `card` has 2.5 to 3.7 by other arithmetic. Not settled.
+
+What was wrong in the prediction of 4.6 to 9.5 s: all work was scaled by the memories. The walk does not follow memory, the product up follows processors.
+
+**Floor (estimate).** By count 5.4 TB: 1.6 s at 3.35 TB/s, 2.1 at 2.6. With transistors (0.6 to 1.1) and launches (0.13) 2.3 to 3.3 s at today's 5,505 applications; 0.3 to 0.4 s for each 1,000 of them.
+
+## Fewer applications by a looser stop: out
+
+`trial=stop:`, `trial=under:`; counted, the watched nodes against today's card path (`apart.py`).
+
+| Stop, as a share of the first residual | Applications | Rounds | Farthest |
+|---|---|---|---|
+| 1e-3, today | 5,505 | 525 | |
+| 1e-2 | 5,050 | 596 | 1.1e-3 V, other times |
+| 1e-3, or a residual under 0.1 of Newton's tolerance | 4,594 | 645 | 8.7e-5 V |
+| 1e-2 with that floor | 4,356 | 761 | 1.1e-3 V, other times |
+
+A residual over its row's own diagonal does not bound the update. The update still missing, from the directions themselves, would (`trial=near:`): written, neither built nor run.
+
+## Held products in slices: a bench
+
+`held.cu`, one application's four products of one inverse, 46 processors, DISTURBED: today 2,605 us; eight loads asked for ahead of their sums 2,052; a thread an entry with the stage's steps side by side, long rows in chunks added by a second launch, 1,234, 1,037 and 1,090 at chunks 4, 16 and 64 deep. The largest difference from today's result is 4.6e-11 of 9.7e-5. Most of the gain is the long rows', which `card` writes.

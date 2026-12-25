@@ -51,6 +51,26 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 - **What would improve or reopen it.** The host's making of 10 inverses is some 9 s of the 57: card-sweeps.
 - **Evidence.** [card report, section 10](../../../research/campaign/card/core/README.md).
 
+### card-stop A looser stop for the window's solves: DISCARDED
+
+**2026-12-25.** Counted on `layout_rw`, RTX 3070.
+
+- **What it is.** GMRES ends at 1e-2 of its first residual in place of 1e-3, or once the residual is under 0.1 of Newton's tolerance.
+- **Counted.** Today 5,505 applications in 525 rounds. At 1e-2 5,050 in 596, other times and 1.1e-3 V away; with the floor alone 4,594 in 645, 8.7e-5 V; with both 4,356 in 761.
+- **Reasoning.** What an application saves comes back as rounds, each with every transistor evaluated. A residual over its row's own diagonal does not bound the update behind it, so the floor stops solves that still had to move something.
+- **What would reopen it.** The size of the update still missing, taken from the directions, as the measure.
+- **Evidence.** [Report](../../../research/campaign/card/wait/README.md).
+
+### card-slices Held products a thread an entry: OPEN
+
+**2026-12-25.** A bench outside the program, on a machine that was not quiet.
+
+- **What it is.** A thread takes one entry of a held inverse and all steps of the stage, which lie side by side; short rows lie in slices of 32 of like length, long ones in chunks whose sums a second launch adds.
+- **Measured** (RTX 3070, disturbed): one application's four products 1,037 us for today's 2,605. Most of that is the long rows, which are being cut apart from this.
+- **Reasoning.** A product by columns, which has no long row, takes 27 us and 11,930 over the processors: nearly all of it is work of the processors, and there a thread that loads for all steps at once does less.
+- **Kill line.** On 8 processors, over 0.7 of the products as they are once the long rows are cut.
+- **Evidence.** [Report](../../../research/campaign/card/wait/README.md).
+
 ### card-sweeps The held factor improved on the card: OPEN
 
 **2026-12-25.** Counted on the host, no kernel written.
