@@ -485,3 +485,19 @@ A row of over 4,096 entries, for which a group's 32 pieces would be over 128 lon
 5. a test holds a product with such a row to its definition, seen red without the second launch;
 6. it costs at most 40 lines of `src/`.
 
+**The result (25 December 2026): in, with one clause missed.** Program before and after in turns on the RTX 3070, the whole machine halted, both halts ALONE; 4a8439b9 against `main`'s 03cf17f3.
+
+| Line | Found | |
+|---|---|---|
+| 1. At least 3 s less | `layout_rw` 56.07 and 56.18 s before, 47.69 and 47.41 after: **8.6 s, 0.847** | holds |
+| 2. Steps, word, bytes | 1,015 and 1 rejected, 0xa5a5a5a5, both turns the same bytes; 542 rounds for 525 | holds |
+| 3. `layout_100k` against the host's window | 153,020 nodes at 79 points: at most 9.5e-6 V (`n126209`, the last point), as before; the new order of sums moved a node by at most 3.5e-8 V; two processes the same bytes | holds |
+| 4. Time of the small four, five turns | 1.002, 0.993, 1.000, 0.999 | holds |
+| 4. Bytes of the small four | three keep theirs; **`caravel_clocking_use` does not**: CARAVEL. Its 64 watched nodes moved by at most 7.3e-11 V; all 5,152 stand within 1.6e-7 V of the host's window | **missed** |
+| 5. A test, red without the second launch | `tests/card_oracle.zig`, a last row of 7,000 entries: 7 for 140,056 | holds |
+| 6. Lines | 39 | holds |
+
+The line of bytes was written on the belief that no small circuit has a row over 4,096 entries. The lead took it on the distance (25 December).
+
+COUNTS
+

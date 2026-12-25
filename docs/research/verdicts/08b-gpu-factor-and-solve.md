@@ -64,13 +64,14 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 - **Kill line.** More than 5 sweeps for a factor within 10% of the applications, counted on the host before any kernel.
 - **Evidence.** [card report, section 10](../../../research/campaign/card/core/README.md).
 
-### card-long-rows Long rows of a held inverse over several groups: OPEN
+### card-long-rows Long rows of a held inverse over several groups: TAKEN
 
-**2026-12-25.** On the CPU: cannot exist. On a card: priced, not written.
+**2026-12-25.** On the CPU: cannot exist. On a card: taken, `layout_rw` in 0.847 of its time on an RTX 3070; not run on an H100.
 
-- **What it is.** The product down reads `L^-1` by rows, in pieces that one thread each walks. A row has at most the 32 pieces of one group, so a row of 99,798 entries has pieces of 3,300. It would go on into further groups with pieces of 64, and a second step adds the groups' sums.
+- **What it is.** The product down reads `L^-1` by rows, in pieces that one thread each walks. A row has at most the 32 pieces of one group, so a row of 99,798 entries has pieces of 3,300. A row of over 4,096 is now cut into parts of 32 pieces of 64, rows of their own behind the unknowns; a second launch of the same kernel adds a row's parts. 39 lines.
 - **Measured** (RTX 3070, `layout_rw`): 779 us a launch down, 326 up, where columns end at 116 entries and the bytes are the same; 5.9 of 56 s. On `digital_pll_use` the longest piece is 127 and shorter ones gave nothing (1.002, 1.024).
 - **Argued.** On an H100 2.5 to 3.7 of 21 s: a chain of loads shrinks by about two between the cards, not by their memories' 7.5.
+- **Taken** (RTX 3070, in turns, ALONE): `layout_rw` 56.1 to 47.5 s; the small four 0.993 to 1.002. `layout_100k` moved by at most 3.5e-8 V. One clause of its line is missed: `caravel_clocking_use` has such a row and gives other bytes, at most 7.3e-11 V from the old on its 64 watched nodes.
 - **Kill line.** Under 3 s gained on `layout_rw`, or over 1.01 of the time on the small layouts.
 - **Evidence.** [card report, section 11](../../../research/campaign/card/core/README.md).
 

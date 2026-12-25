@@ -525,7 +525,7 @@ held-met	closed: 0.998 of the time over eight held circuits, for 11 lines; one i
 card-upper	not asked: the CPU's vectors take two bytes an index under 65,536 unknowns and four over (short-index)	taken: a matrix of up to a million rows at 6 bytes an entry; whole products to the bit, the host's 62 steps on 152,974 unknowns; not timed on a card yet
 card-renew	taken long ago: the held solver makes a factor of its own matrix when its directions grow (HF1 to HF6)	taken: 253 to 12 s of solves over 3.5 ns of a switching memory; a write and a read whole in at most 0.44 of four cores' time
 card-sweeps	not asked: the CPU factors by the tree, in 0.5 s	closed for now, counted: two sweeps do for 1.025 times the applications on one circuit, three and five do not (1.18, 1.20); no kernel written
-card-long-rows	cannot exist: the CPU walks a triangle's rows, it holds no inverse	open, priced: 5.9 of 56 s on an RTX 3070, 2.5 to 3.7 of 21 on an H100, for a circuit whose inverse has rows over 2,048 entries
+card-long-rows	cannot exist: the CPU walks a triangle's rows, it holds no inverse	taken: `layout_rw` 47.5 s for 56.1 on an RTX 3070, for circuits whose inverse has rows over 4,096 entries; 2.5 to 3.7 of 21 s argued for an H100, not run
 card-asleep	taken long ago: bypass by budget, 26.6% of the evaluations on `layout_rw`	open, priced: at most 13.3 of 56 s where double precision is 1/64, 0.8 of 21 on an H100
 lin-constant-models	built: the step-size plane, and one factor a length of step	applies: a constant matrix is one factor on the card and solves after it
 dev-timer-state	built: 408 values an instance less	applies: the same planes would lie in the card's memory
