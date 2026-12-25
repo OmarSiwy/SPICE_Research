@@ -71,7 +71,7 @@ least               =  -1.994200e-03 at=  1.800000e+00
 
 ## .ac
 
-`.ac dec 20 1 1g`: 20 points a decade from 1 Hz to 1 GHz. `oct` counts by octaves, and `lin 100 1k 2k` spreads 100 points evenly. At least one source needs an `ac` value. The circuit is taken as linear around its operating point, so `ac 1` is a convenience, not a voltage that could be too large: `v(out)` is then the gain.
+`.ac dec 20 1 1g`: 20 points a decade from 1 Hz to 1 GHz. `oct` counts by octaves, and `lin 100 1k 2k` spreads 100 points evenly. At least one source needs an `ac` value: without one every answer is zero, and a warning says so. The circuit is taken as linear around its operating point, so `ac 1` is a convenience, not a voltage that could be too large: `v(out)` is then the gain.
 
 Results are complex. In `.meas`, `vm(x)` is the magnitude, `vdb(x)` the magnitude in decibels, `vp(x)` the phase in radians, `vr(x)` and `vi(x)` the two parts.
 
