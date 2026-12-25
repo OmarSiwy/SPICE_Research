@@ -69,7 +69,7 @@ write every one down in `docs/research`, better or worse, with the reason.
 
 ## 3. The work, as of 24 December
 
-`main` is green at 4b5ce207 (25 December, 07:52). Merge one at a time with `build/merge.sh <branch> "<message>"` (branch `handoff-files`): it merges, checks, runs the gate in a worktree of its own and pushes. It refuses a new
+`main` is green at 4b5ce207 (25 December, 07:52). Merge one at a time with `build/merge.sh <branch> "<message>"` (a copy of `tools/desk/merge.sh`): it merges, checks, runs the gate in a worktree of its own and pushes. It refuses a new
 decision that no row of `docs/research` names. The gate runs every suite with every model, 1,097 netlists (`research/frontend/corpus.py`) and both kits (`kits.py`), and stops where a verdict got worse.
 Several small branches go in as one (`batch-NN`), tried with `test-suites -Dmodels=all` before their turn: two branches that are green alone can break each other.
 
@@ -90,7 +90,7 @@ defaults of BSIM4 were not ngspice's, and every one of these runs said complete.
 
 **Later:** the full table against ngspice 47 again, first runs counted on both sides (`research/coverage/run.py`), when the models are mended; `pairs` 86a9001d (old verdicts from single runs); the HEMTs, which lose to ngspice by 2.5 to 3.
 
-Never merge: `held-red`, `held-dump`, `crew-lab`, `crew-before`, `layouts-run`, `rest-probe`, `assembly-red`, `few-workers`, `whole-parts`, `blocks-a`, `blocks-base`, `blocks-judge`, `eval-lab`, `setup-lab2`, `trial-run`, `analyses-try`. `run/card-first` must not be overwritten: the card run's image clones it.
+GitHub holds `main` alone. Every branch it had on 25 December stands in the tag `archive-branches-2026-12-25`; the names and commits are in the message of its commit.
 
 ## 4. Where we stand in numbers
 
@@ -194,7 +194,7 @@ testbed's transistor, every deck and layout (about an hour), and the scripts bel
 - A branch to work on: `git worktree add spice-work/claude/work/cc-<name> -b <name> main`. All worktrees share one build cache.
 - The owner's coding standards: `AGENTS.md`; their skills are in the session's skill list.
 
-**Scripts** (`build/`, on branch `handoff-files`; they live in `spice-work/claude/work/build`)
+**Scripts** (`tools/desk/`; the copies in use live in `spice-work/claude/work/build`, and a change goes to both)
 
 | Script | Use |
 |---|---|
