@@ -3040,6 +3040,7 @@ MOS1's limiter needs the threshold at the last iterate, which a kernel's cannot 
 | `ab_integ.tran` | 0.77 | 0.80, 1.0 | 31, 59% |
 | `g1310`, `gm6`, `hussamp`, which no shape takes | 1.005, 1.012, 1.035 (601 rounds, the copy 1.000) | | 14, 5, 16 |
 
+- *Evaluation, half asked* (by the probe, ALONE at 57% of a core of others' work, 60 being the bound): `mux8` 0.365, `add20` 0.376, `sqrt` 0.384, `nand` 0.392. **Missed** on `ab_opamp` 0.699 and `ab_integ` 0.721. The rest of the run is what it was: on the three without a kernel 0.98 to 1.00 over 201 turns, the copy of the old program the same.
 - *What the three without a kernel pay:* asking four shapes more when the circuit is built, 26 to 60 us, some 30 once and a little for each card; and `hussamp`, whose 16 transistors have VMAX, 1.3% in the run for the new saturation voltage.
 - *What holds `ab_integ` and `ab_opamp` at ngspice's own time* (by region, the least of seven runs beside other work): evaluation is still 73% of them, 353 and 346 ns a transistor where `nand`'s same model has 190, for 31 transistors stand on 19 cards and most compute alone in their vector; and a third of what is evaluated is what a transistor remembers after an accepted step.
   A solve of 94 unknowns takes 22.6 us, 16.4 of them evaluation; ngspice needs 18 in all. At `nand`'s 190 ns it would be 15. The shared vector over several cards, which was to give that, brought nothing on `jge` (`kernel-many-cards`).
