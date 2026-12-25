@@ -1,5 +1,5 @@
 //! What the lines of a circuit remember in a transient: each lane's accepted points in; the wave that reaches
-//! every end at a later time, and where a corner of one comes out, out. A wave is `v + Z0 i` of an end, and at the other end one
+//! every end at a later time, and how far the next step may go, out. A wave is `v + Z0 i` of an end, and at the other end one
 //! delay later. Between two accepted points it is the parabola through one more, on the side where it bends less.
 //! What arrives is known for a delay ahead, and that bounds the step (`straight`): it goes as far as the known wave stays within SPICE's
 //! tolerance of a straight line, and ends on one of its points. So a corner that leaves one end ends a step at the other, one that is worth
@@ -7,7 +7,7 @@
 //! A line with loss: what an end admits and what a wave loses are sums of exponentials by formula (`termsOf`), each moved on by one product a
 //! step, exactly for a voltage and a wave that are straight over it. An end is then `v = Z i + E` with a `Z` of the step's length,
 //! and what leaves it `2 Z0 i + W`, where `W` is what arrived and was not lost: without loss the same as `v + Z0 i`.
-//! Cites: ngspice 47 `traload.c`, `tratrunc.c`, `traacct.c`, `cktsetbk.c`; docs/DECISIONS.md T17, T18.
+//! Cites: ngspice 47 `traload.c` (the equations); docs/DECISIONS.md T17, T18.
 //!
 //! Contents:
 //! - `pub const Delay = struct`: what an end reads of the other, which turns with the frequency.

@@ -26,7 +26,7 @@ K, 6 for T, 14 for O, and 10 each for Y and P, older lossy and coupled lines tha
 
 ## T as it will be built (25 December 2026, before the code; DECISIONS T17)
 
-**The row,** c6's as it stands, as the instance fields of a hand-written model `line`, so the circuit gets no table of its own: four nodes (plus and minus of end 1, then of end 2), `ohms`, `seconds`, `volts_1 amperes_1 volts_2 amperes_2` (`ic=`, read under `uic` alone), `relative` and `absolute` (the corner).
+**The row,** c6's as it stands, as the instance fields of a hand-written model `line`, so the circuit gets no table of its own: four nodes (plus and minus of end 1, then of end 2), `ohms`, `seconds`, `volts_1 amperes_1 volts_2 amperes_2` (`ic=`, read under `uic` alone).
 Two currents a line are unknowns, into the plus of either end; the reader names them `t1#i1` and `t1#i2`. ngspice has four unknowns a line for the same.
 
 | | |
@@ -34,26 +34,46 @@ Two currents a line are unknowns, into the plus of either end; the reader names 
 | **In time** | `v1 - Z0 i1 = E1(t)`, where `E1` is `v2 + Z0 i2` one delay ago, and the same the other way round: within a step the ends do not touch. The matrix is constant; `E` goes into the right-hand side, as a source's volts do |
 | **At rest** | a wire: `v1 - Z0 i1 = v2 + (1 - gmin) Z0 i2`, ngspice's. One field of the stage switches between the two; the four entries are in the pattern always |
 | **What is kept** | a lane keeps its accepted times and two waves a line at each, 8 + 16 bytes a line and point; what is older than the longest delay and two points goes, half the table at a time |
-| **Reading the past** | the parabola through three accepted points, as `traload.c` takes them, once a step |
-| **The step** | (a) at most half the shortest delay, which ngspice does not ask; its own rule, that after a turned wave a step ends at most one delay after the last point (`tratrunc.c`), then never binds; (b) the point where it changed, one delay on, is a corner like a source's (`traacct.c`), put into the lane's list of breakpoints as it runs |
+| **Reading the past** | a parabola through three accepted points, once a step |
+| **The step** | at most half the shortest delay, and as far as what arrives is straight (below) |
 | **Small signal** | the four entries times `exp(-j w td)`, set at each frequency: `.ac`, `.noise`, `.sp`. `.op`, `.dc`, `.tf`, `.sens` see the wire |
 | **Refused by name** | `.pz` (no polynomial), `.pss`, `.hb` and what rests on them, `.trannoise`, the window of steps, the card |
 | **The held factor** | takes its currents out as a coil's: in time the ends do not touch, and what one end reads of the other at rest is a zero that is left out |
 
-**The corner's default is not ngspice's,** nor is that of `abs` (below, "What stands"). It takes a corner where a slope changes by `rel` times the larger of the two plus `abs`, both 1 unless the card says so. From rest the change *is* the larger one, so an edge after a flat stretch, the commonest case, sets no corner and the step runs over it.
-10 ohms into 50 ohms open at the end, an edge of 10 ps, `.tran 1n 30n`, against the staircase by hand:
+**The step (25 December 2026, DECISIONS T17).** What arrives at an end is known for a delay ahead. A step goes as far as the known wave stays within a tolerance of a straight line from where it stands, and ends on one of its points: the slopes that pass every point so far within the tolerance are a cone, and the first point outside it ends the step at the one before. The end of the step
+itself is asked like a point. The tolerance is a tenth of `reltol` times the largest wave of the line so far, plus `vntol`. No step is over half the shortest delay.
+ngspice asks of each point alone whether the slope has changed by `rel` of itself plus `abs`, 1 and 1 V/s, and ends a step one delay on. Our first rule was that one, then with 0.9, then by what the corner is worth in volts. It is too much and too little at once: rounding moves faster than 1 V/s and each such corner comes back as several, and an edge's end that changes the slope by less than nine tenths is none.
 
-| | points | furthest off |
-|---|---|---|
-| delay 5 ns, as the card leaves it | 93 | **0.77 V** of 1.67, over 10 mV at 19 points |
-| delay 1 ns, as the card leaves it | 409 | 0.45 V, at 163 points |
-| `rel=0.9`, delays of 5, 1, 0.7, 0.5 and 0.2 ns | 141 to 2,150 | 1.0e-7 V |
-| on a sine of 1 GHz for 10 periods: 1, 0.9, 0.5, 0.1 | 550, 552, 760, 1,615 | 6e-5 V each |
+Points and rms / worst in mV from a fine run (`reltol=1e-5`, a twentieth of the step; two fine runs by the two rules lie at most 1.3 mV apart, and 0.4 on all but one). Drivers: the mean of 24 pulses moved a little, 6 for SkyWater's, against ngspice's own fine run, which has to reach the end; the driver's node for BSIM4, the line's far end for SkyWater, and the receiver's output where two stand.
 
-So 0.9 here where the card says nothing, and what the card says where it does. A `rel=1` that is written is taken at its word.
+| | by corners worth `vntol` | by the known wave | ngspice 47 |
+|---|---|---|---|
+| BSIM4 driver, 50 ps | 9,853; 5.2 / 65 | 3,996; 2.2 / 23 | 9,946; 5.0 / 67 |
+| 200 ps | 3,399; 7.7 / 63 | 1,719; 3.2 / 24 | 3,396; 7.9 / 63 |
+| 1 ns | 551; 2.1 / 28 | 469; 1.4 / 20 | 695; 2.2 / 30 |
+| SkyWater, open, 0.7 ns, steps of 20 ps | 5,108; 5.6 / 95 | 1,084; 5.4 / 88 | 7,180; 5.5 / 95 |
+| 5 ps | 11,281; 1.14 / 20 | **2,659; 1.17 / 17** | 13,540; 0.86 / 21 |
+| SkyWater, 0.3 ns and a receiver, 20 ps | 11,197; 6.8, 6.2 / 99, 101 | **1,467; 5.1, 4.5 / 82, 86** | 26,741; 5.1, 2.8 / 99, 52 |
+| 5 ps | 14,195; 1.17, 0.57 / 24, 14 | **2,599; 1.16, 0.69 / 16, 14** | 22,464; 0.83, 0.49 / 20, 11 |
+| 2 ps | 18,940; 0.38, 0.15 / 9, 3 | **6,242; 0.31, 0.12 / 6, 3** | 40,680; 0.23, 0.11 / 7, 2 |
+| `ltra1_1_line`, `ltra2_2_line` | 743, 735; 5.3 / 177 | 681, 704; 2.3 / 54 | 497, 509; 9.0, 13.1 / 96, 210 |
+| `ltra1_4_line` | 194,474; 0.94 / 25 | 8,656; 0.36 / 13 | 1,098; 12.9 / 185 |
+| `ltra3_2_line` | 14,433; 4.8 / 135 | 3,756; 2.8 / 83 | 431; 50 / 849 |
+| `ltra4_1_line`, `txl3_1_line` | 1,285, 1,007; 25, 35 / 265, 292 | 1,239, 1,040; 16, 13 / 151, 112 | 727, 263; 47, 86 / 470, 532 |
+| `ltra5_1_line`, `txl4_1_line` | 5,901; 0.38 / 5 | 2,982; 0.14 / 7 | 655, 148; 3.0, 78 / 40, 386 |
+| `ltra6_2_line`, `ltra7_4_line` | 4,818, 5,597; 4.1, 0.17 / 49, 2 | 2,909, 2,086; 1.3, 0.02 / 20, 0 | 739, 803; 5.8, 4.2 / 48, 39 |
+| `txl1_1_line`, `txl2_3_line` | 743, 1,084; 5.3, 3.7 / 177, 90 | 681, 712; 2.3, 3.4 / 54, 90 | 492, 493; 256, 627 / 565, 1,774 |
+| 10 and 100 lines in a chain | 188,721, 253,661; 0.04, 0.04 / 1, 1 | **5,578; 0.16 / 4**, 7,773; 0.18 / 4 | 28,545, 9,293; 0.13, 0.75 / 2, 4 |
+| 40 inverters, a line behind each | 56,230; 1.14 / 22 | 6,014; 1.26 / 26 | stops at 0.317 of 1.5 ns |
+| a hundred lines beside `logic_10k` | 893; 0.00 / 0 | 324; 0.00 / 0 | not run |
+| the same where every gate switches, 40 to 240 ps, all different | 39,422; 0.33 / 1 | 2,477; 0.17 / 1 | not through in 1,500 s |
 
-**What stands (25 December 2026).** Matched, open and shorted: ngspice 47's 115, 238 and 238 points, each time to the last bit, the volts within 1.2e-15. A ring of two lines: with steps of 2 ps ngspice's values within 1e-15 V; at the default control its steps end on corners to the last bit and either program rounds that its way,
-and there both are 4.91 mV from the fine run at most, for the edge of a small echo that rides on a larger one's changes the slope by less than nine tenths. `rel=0.5` makes that 0.2 mV for three times the points.
+In bold where ours is further off than ngspice at the same card. With `reltol` whole for a tenth there are fewer points again (629 in the last row) and more error where it counts (6.3 mV for 5.1 at the receiver, 0.83 for 0.36 on `ltra1_4_line`).
+*Lines of code, net, in the core:* the line, with loss, and its step: 339 by corners, 336 by the known wave; and the clock is as it was without lines.
+
+**A wave is read** between two points by the parabola through one more, on the side where it bends less. ngspice takes the point before, whose parabola lies over a bend that ends there: after a jump it swings by an eighth of it for two steps.
+
+**What stands.** Matched, open and shorted within 2e-14 V of ngspice's values at steps of 2 ps, on 101, 112 and 112 points where its default takes 115, 238 and 238; a ring of two lines within 1.1e-6 V on 156, where its default takes 1,337 and is 4.9 mV off. As its card leaves it, ngspice is 0.77 V off of 1.67 on 10 ohms into an open line of 5 ns: from rest the change of the slope *is* the slope.
 
 *One line beside ten thousand transistors* (`logic_10k`, 360 ps, 2 kilohms from a gate's output to the line, 2 kilohms and 2 fF at its end): as T was first built the whole circuit lost its held factor, 194 million instructions a point where a resistor in the line's place takes 30. What stood here before, 1.26 times, was measured on a coil. Now, in time alone (the whole run less one of 0.1 ps, which has the same operating point before it), instructions, no fallback in any:
 
@@ -64,16 +84,7 @@ and there both are 4.91 mV from the fine run at most, for the edge of a small ec
 | a hundred resistors | 106 | 2.02 G | 19.4 M | |
 | a hundred lines, each at a gate of its own | 4,853 | 65.5 G | 13.5 M | 4.1e-10 V |
 
-So a line's cost beside a large circuit is its points, and most of them are not the waves': with the held and the exact factor the hundred lines take 4,853 and 5,103 points to the same answers. A slope that changes by `abs`, 1 V/s as in ngspice, sets a corner, and Newton's last digits move faster than that. The same circuit by the card's `abs`, against a fine run (`reltol=1e-5`, 1,027 points):
-
-| `abs`, V/s | 1 | 1e3 | 1e6 | 1e8 | 1e9 |
-|---|---|---|---|---|---|
-| points | 4,853 | 2,025 | 747 | 161 | 106 |
-| off, rms / worst, mV | 0.049 / 1.18 | 0.002 / 0.02 | 0.002 / 0.02 | 0.027 / 0.39 | 0.037 / 0.34 |
-
-*Taken (T17):* a false corner costs a point and accuracy, for the step after it is short and of the first order. With steps of at most half a delay a corner left out moves the wave by a sixteenth of its change of slope times the delay at most, so 16 `vntol` over the delay is a threshold that knows the line: 893 points here, 0.002 and 0.03 mV.
-
-*A jump* (a line that starts charged, a switch) is as long as the step it falls into, and the parabola over it swings for two steps more, by an eighth of the jump: in ngspice to the same digits.
+@@BIG@@
 
 ## T, a line without loss: the plan of 24 December
 
