@@ -1,0 +1,69 @@
+=== mesfet-leaks-charge
+* the gate settles at its bias, -1 V by hand and -0.999 in ngspice; ours -1.460 (mes.va:138, a capacitance times a rate for a charge)
+vg a 0 pulse(-3 0 0.5n 0.05n 0.05n 1n 3n)
+cc a g 1p
+rg g b 10k
+vb b 0 -1
+z1 0 g 0 zn
+.model zn nmf vto=-1.5 cgs=0.3p cgd=0.05p is=1e-30
+.tran 0.01n 300n
+.end
+=== edge-a-step-early
+* v(b) just over the edge is 0 by hand and in ngspice; ours 0.3007, the step before the edge has become the edge (breakpoints.zig, merge keeps the later corner)
+v1 a 0 pulse(0 1 0.5 1p 1p 2 10)
+r1 a b 1k
+c1 b 0 20u
+.tran 20m 1
+.end
+=== jump-in-a-pwl
+* the same at any scale: v(b) at the jump is 0 by hand, 7 mV at most in ngspice; ours 41 mV
+v1 a 0 pwl(0 0 1e-9 0 1.0000000000000002e-9 1 3n 1)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 6n
+.end
+=== nqs-without-a-channel
+* the gate takes 20.55 fC by hand (as without the option), 18.39 in ngspice; ours 0.000 (bsim4va.va:9569, the node of the channel's charge is missing)
+.model n nmos level=54 version=4.8.2 toxe=2n vth0=0.4 u0=0.04 trnqsmod=1 cgso=0 cgdo=0 cgbo=0 cgsl=0 cgdl=0 cf=0
+vg g 0 pulse(0 1 50p 10p 10p 10n 30n)
+vd d 0 0
+m1 d g 0 0 n w=5u l=0.5u
+.tran 1p 2n
+.end
+=== acnqs-is-nothing
+* i(vg) at 10 GHz is -0.382m - 2.696m j in ngspice; ours 0 - 2.801m j, as without the option
+.model n nmos level=54 version=4.8.2 toxe=2n vth0=0.4 u0=0.04 acnqsmod=1
+vg g 0 dc 0.8 ac 1
+vd d 0 1
+m1 d g 0 0 n w=5u l=0.5u
+.ac lin 1 10g 10g
+.end
+=== start-far-forward
+* loud: a junction that .ic puts 1.6 V forward stops the first step; ngspice goes on, and stops at 4 V as well
+d1 0 b dd
+r2 b 0 1k
+.model dd d cjo=1p
+.ic v(b)=-1.6
+.tran 1n 20n uic
+.end
+=== ngspice-substrate-under-uic
+* ngspice's: v(b) at 1 ns is -0.4 exp(-1) = -0.147 V by hand and -0.1476 here (at 0.996 ns); ngspice starts a substrate at 0 V whatever .ic says (bjtload.c:243)
+q1 0 b 0 qp
+r2 b 0 1k
+.model qp pnp cjs=1p mjs=0
+.ic v(b)=-0.4
+.tran 0.1n 5n uic
+.end
+=== ngspice-perimeter-of-the-last
+* ngspice's: three transistors alike have 0.070, 0.070 and 3.775 fC in the bulk; at 3.1 it raises a short perimeter to the width for one of each size (b3v1temp.c:524)
+vg g 0 0
+vd d 0 pulse(0 1.8 0.1n 0.05n 0.05n 1n 5n)
+vb0 b0 0 0
+vb1 b1 0 0
+vb2 b2 0 0
+m0 d g 0 b0 x w=5u l=0.25u
+m1 d g 0 b1 x w=5u l=0.25u
+m2 d g 0 b2 x w=5u l=0.25u
+.model x nmos level=8 version=3.1 tox=5n vth0=0.5
+.tran 2p 0.9n
+.end
