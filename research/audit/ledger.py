@@ -199,7 +199,7 @@ def register():
     import optimizations
     for row in optimizations.rows():
         places = {(path.removeprefix("src/"), word.strip().split(".")[-1]) for path, words in re.findall(r"`([^`]+)`: ([^;`]+)", row["Where"]) for word in words.split(",")}
-        yield re.sub(r" \([^()]*(\([^()]*\))?[^()]*\)$", "", row["Name (record)"]), places
+        yield optimizations.bare_name(row["Name (record)"]), places
 
 
 def function(name):
