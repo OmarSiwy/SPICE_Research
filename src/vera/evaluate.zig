@@ -200,7 +200,8 @@ pub fn Evaluation(comptime V: type) type {
                     const values = valuesAt(chunk.inputs + n, element);
                     var instance = instanceOf(V, &values);
                     const both = if (@hasDecl(V, "evalQ")) V.evalQ(S, &x, model, &instance, sim) else .{ .res = V.eval(S, &x, model, &instance, sim), .q = .{} };
-                    const m = multiplier(V, instance);
+                    // A `$fatal` or `$error` of the model's: it returns zeros from then on, and no solve may take those.
+                    const m = if (@hasField(V.Instance, "vera_status__") and instance.vera_status__ != 0) std.math.nan(f64) else multiplier(V, instance);
                     inline for (outputs, 0..) |output, index| {
                         row[index] = m * switch (output.plane) {
                             .f => both.res[output.row].val(),

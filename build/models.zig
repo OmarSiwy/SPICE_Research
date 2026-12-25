@@ -113,7 +113,7 @@ const inside_models = [_][]const u8{"bsim4va"};
 /// exceed their branch quotas (docs/REQUESTS.md).
 const unmapped = [_][]const u8{
     "asmhemt",       "psp103_nqs",     "psp104_nqs",
-    "bsimbulk",      "bsimcmg",        "bsimimg",
+    "bsimbulk",      "bsimimg",
     "bsimsoi_va",    "coupled_ltra",   "coupled_ltra3",
     "coupled_ltra4", "coupled_tlines", "cswitch",
     "hisim2_va",     "hisimhv_va",     "hisimsoi",
@@ -328,7 +328,8 @@ fn generate(b: *Build, vera: *Build.Dependency, contract_files: []const Build.La
             run.addFileArg(shape);
         },
         .device => run.addArg("--check"),
-        .inside => run.addArgs(&.{ "--check", "-DINSIDE" }),
+        // No check of its own: VerA names the file it checks by the model alone, so this one would write over the device's.
+        .inside => run.addArg("-DINSIDE"),
     }
     for (escape_models) |name| if (std.mem.eql(u8, name, model.name)) run.addArg("--allow=W0149");
     run.addArgs(&.{ "--zig", b.graph.zig_exe, "--contract" });
