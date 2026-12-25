@@ -14,9 +14,8 @@
 //! thermal and shot, no flicker). The batch's spine, each stage one region:
 //! its lanes gathered (`schedule`); `G` and `C` at the operating points
 //! (`evaluate`, `stamp_linear`, `assemble`); the source densities
-//! (`evaluate`); then per lane its planes (`schedule`), `G`'s own pivot
-//! order (`factor`, `small_signal.Order`), `G + jwC` (`assemble`), the
-//! complex factor of its frequencies (`factor`), the transposed solve
+//! (`evaluate`); then per lane the factors of its frequencies
+//! (`small_signal.Factors`), the transposed solve
 //! (`solve`), the contributions and its rows (`output`).
 //! Cites: circuit-sim-by-hand `analyses/05-noise-and-sensitivity-adjoint.md`
 //! sections 1 and 2 (R1, R2, R5, R6, R7; the adjoint per frequency; sources
@@ -201,9 +200,8 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 // ---- private ----
 
 /// One lane's noise sweep at its operating point, lane `lane` of
-/// `linearized` and of `sources`: `G`'s own pivot order (`factor`), `G +
-/// jwC` and `e_out` per frequency (`schedule` for the planes, `assemble`),
-/// one complex factor of every frequency as lanes (`factor`), one
+/// `linearized` and of `sources`: the factor of every frequency
+/// (`small_signal.Factors`), `e_out` for each (`schedule`), one
 /// transposed solve (`solve`), the contributions and the rows appended to
 /// `waveform` (`output`). Returns whether every frequency had a factor.
 fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: small_signal.Linearized(T), sources: noise_sources.Sources, lane: usize, row: Params, waveform: *registry.analysis.Waveform) Allocator.Error!bool {
@@ -212,51 +210,24 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     const n: usize = system.unknown_count;
     const count = linearized.lane_count;
     const frequencies = row.sweep.count();
-    const slots: usize = system.conductance.pattern.slotCount();
+
+    var factors: small_signal.Factors = undefined;
+    try factors.init(gpa, context, linearized, lane, row.sweep);
+    defer factors.deinit(gpa);
+    const hertz = factors.hertz;
 
     const gathered = probe.begin(site.io);
-    const point_of_lane = try gpa.alloc(u32, frequencies);
-    defer gpa.free(point_of_lane);
-    const omega = try gpa.alloc(f64, 2 * @as(usize, frequencies));
-    defer gpa.free(omega);
-    const hertz = omega[frequencies..];
-    const values = try sparse_lu.allocatePlane(gpa, .complex, slots * frequencies);
-    defer sparse_lu.freePlane(gpa, values);
     // The adjoint, with a zero row past the last unknown for ground.
     const adjoint = try sparse_lu.allocatePlane(gpa, .complex, (n + 1) * frequencies);
     defer sparse_lu.freePlane(gpa, adjoint);
-    var numeric: sparse_lu.ComplexNumeric = try .init(gpa, frequencies);
-    defer numeric.deinit(gpa);
-    @memset(point_of_lane, @intCast(lane));
-    for (hertz, 0..) |*f, index| f.* = row.sweep.frequency(@intCast(index));
-    for (omega[0..frequencies], hertz) |*w, f| w.* = 2 * std.math.pi * f;
-    probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, frequencies);
-
-    const ordered = probe.begin(site.io);
-    var order: small_signal.Order = try .init(gpa, context.linear.member.sparse_lu.symbolic, linearized.conductance(), lane, count, context.accuracy, context.pool);
-    defer order.deinit(gpa);
-    probe.end(ordered, site.io, site.ledger, site.worker, site.query, .factor, slots);
-
-    const assembled = probe.begin(site.io);
-    small_signal.admittance.fill(.{
-        .point_count = count,
-        .conductance_slots = @intCast(slots),
-        .conductance = linearized.conductance(),
-        .capacitance = linearized.capacitance(),
-        .capacitance_slots = system.capacitance_slots,
-    }, point_of_lane, omega[0..frequencies], values);
     @memset(adjoint.re, 0);
     @memset(adjoint.im, 0);
     for (0..frequencies) |frequency| adjoint.re[laneIndex(row.output.index(), frequency, frequencies)] = 1;
-    probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots + n) * frequencies);
-
-    const factored = probe.begin(site.io);
-    const pairs = try sparse_lu.factor(order.symbolic(), &numeric, .{ .re = values.re, .im = values.im }, .of(context.accuracy), gpa, context.pool, context.width);
-    probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
+    probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, frequencies);
 
     const solved = probe.begin(site.io);
     const unknowns = n * frequencies;
-    sparse_lu.solveTransposed(&numeric, .{ .re = adjoint.re[0..unknowns], .im = adjoint.im[0..unknowns] }, context.pool, context.width);
+    sparse_lu.solveTransposed(&factors.numeric, .{ .re = adjoint.re[0..unknowns], .im = adjoint.im[0..unknowns] }, context.pool, context.width);
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, frequencies);
 
     const published = probe.begin(site.io);
@@ -310,7 +281,7 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
         white_before = white_now;
         gain_before = gain_squared;
         waveform.points.items[header..][0..leading_columns].* = .{ hertz[frequency], @sqrt(total), @sqrt(total / gain_squared), output_integral, input_integral };
-        factored_all = factored_all and !numeric.singular[frequency];
+        factored_all = factored_all and !factors.numeric.singular[frequency];
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, frequencies) * (leading_columns + sources.count) * @sizeOf(f64));
     return factored_all;

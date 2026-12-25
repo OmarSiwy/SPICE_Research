@@ -138,7 +138,7 @@ fn worstRow(room: []f64, context: anytype, point: anytype, lane: usize, resting:
     var found: ?Missing = null;
     var worst: f64 = if (@hasField(@TypeOf(point), "strict")) 1 else 1 / @sqrt(accuracy.reltol);
     for (met, sums, conductances, 0..) |size, sum, conductance, row| {
-        const solved_within = layout.closed and system.voltage[row] and row >= nodes;
+        const solved_within = solvedWithin(layout, row);
         if (solved_within and !resting) continue;
         const residual = if (solved_within) sum else point.residual[laneIndex(row, lane, lanes)];
         const floor = if (system.voltage[row]) accuracy.abstol + accuracy.vntol * @abs(conductance) else accuracy.vntol;
@@ -150,6 +150,14 @@ fn worstRow(room: []f64, context: anytype, point: anytype, lane: usize, resting:
         found = .{ .unknown = @intCast(row), .amount = residual };
     }
     return found;
+}
+
+/// Whether unknown `row` is an inner node of a batch closed over those: the matrix has no equation of it.
+fn solvedWithin(layout: anytype, row: usize) bool {
+    if (!layout.closed) return false;
+    return for (layout.blocked) |*blocked| {
+        if (row >= blocked.first_node and row - blocked.first_node < @as(usize, blocked.shape.node_count) * blocked.instance_count) break true;
+    } else false;
 }
 
 /// The instance, counted through every batch, whose evaluation staged `cell`.
