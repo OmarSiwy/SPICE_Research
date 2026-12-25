@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds the rivals for this processor under <out>, outside the repository: every source is untrusted and lies in a folder of its own.
-# Usage: busy.sh bash research/rivals/build.sh <out> ngspice | vacask | xyce | cuspice
+# Usage: busy.sh bash research/rivals/build.sh <out> ngspice | ngspice47 | vacask | xyce | cuspice
 # The steps below were run one by one in this form; the script as a whole has not been run through.
-# Commits: ngspice 5314f238 (branch pre-master-48), VACASK bcba8f49 (0.4), OpenVAF-reloaded 1b6858d4, SuperLU_MT v4.1.0, Xyce 69b98784
+# Commits: ngspice 5314f238 (branch pre-master-48) and a80f6e3e, its tag ngspice-47 (as src/ngspice-47), VACASK bcba8f49 (0.4), OpenVAF-reloaded 1b6858d4, SuperLU_MT v4.1.0, Xyce 69b98784
 # (7.12 in the making), Trilinos 16.1.0; nixpkgs' own Xyce 7.10.0 (serial, generic x86-64) is the one timed on one core.
 # Clone each to <out>/src/<name> first (names below). Licences: ngspice BSD, VACASK AGPL-3, OpenVAF GPL-3, Xyce GPL-3: nothing of theirs is in this repository.
 set -eu
@@ -14,6 +14,13 @@ ngspice) # flake.nix's flags for 45.2 but for OSDI, without which this commit do
   for build in ng48:--disable-openmp ng48-omp:--enable-openmp; do
     mkdir -p "$out/build/${build%%:*}" && cd "$out/build/${build%%:*}"
     CFLAGS="$native -w" tools "$out/src/ngspice/configure" --prefix="$out/${build%%:*}" --disable-debug --without-x --with-readline=no --enable-klu --disable-xspice --disable-cider --enable-osdi "${build#*:}"
+    tools make -j8 && tools make install
+  done ;;
+ngspice47) # release 47 with OSDI, for the FinFETs. Without XSPICE cktsopt.c names an option that only XSPICE declares: the serial build we time took that branch out as flake.nix does, the OpenMP one has XSPICE
+  (cd "$out/src/ngspice-47" && tools bash ./autogen.sh)
+  for build in ng47:--disable-openmp ng47-omp:--enable-openmp; do
+    mkdir -p "$out/build/${build%%:*}" && cd "$out/build/${build%%:*}"
+    CFLAGS="$native -w -std=gnu11" tools "$out/src/ngspice-47/configure" --prefix="$out/${build%%:*}" --disable-debug --without-x --with-readline=no --enable-klu --enable-xspice --disable-cider --enable-osdi "${build#*:}"
     tools make -j8 && tools make install
   done ;;
 vacask) # Cogenda's two models are for non-commercial use (sources/LICENSE): they go before anything is built
