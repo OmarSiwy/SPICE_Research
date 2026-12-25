@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: `.hb` and `.pss` with a MESFET or an HFET told wrong tones, silent | 0.128 V for 0.113 at the gate of a MESFET at 1 GHz, 0.070 for 0.094 with an HFET, where ours and ngspice's settled transients agree; a charge summed along its path is held still by a period; MOS1 to 9 are refused for it, four names lacked in the list | `src/device/batch.zig`, with `espice` |
 | left: two loud stops where ngspice goes on, both with an ideal junction so far forward that it would carry 1e9 A | 1.6 V across a diode without a resistance in the first step under `uic`; two junctions in series across 3.3 V at `reltol=1e-6`; no real circuit, shrunk from two of the drawn ones; 399 of 400 drawn linear circuits run to their end and none is wrong | the transient's round, `espice` |
 | fault: VBIC with `aje` over 0 has another junction capacitance, silent | `cje=1p aje=0.5` at 0.6 V 2.425 pF where ngspice 47 and the hand have 1.563; release 1.3 has a factor more in `qj_z`; the usual -0.5 agrees to all digits | `models/vbic13_4t.va`, with `espice` |
 | fault: a HICUM card of level 8 without `flcomp` loses its `hjei`, silent | 10.70 uA whatever `hjei` is, ngspice 47 6.10 at 2 and 17.13 at 0.5; the model reads it only while `flcomp` is at most 300 and its default is 310; `itss` and `tnom` part on such a card too, for ngspice takes it for an older release | with c6, `src/frontend/cards.zig` |
