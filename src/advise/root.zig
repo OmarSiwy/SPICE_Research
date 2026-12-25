@@ -8,7 +8,7 @@
 //!
 //! Contents:
 //! - `pub const calibration`: `Calibration`, `measure`, `write`, `parse` and the size sets.
-//! - `pub const Hardware`, `pub const hardwareNow`: what this machine says it is.
+//! - `pub const Hardware`, `pub const hardwareNow`, `pub const hostNow`: what this machine says it is, its card asked or not.
 //! - `pub const borrowed: Calibration`: another machine's, for one never calibrated.
 //! - the question (`ask.zig`): `Known`, `Standing`, `Told`, `Option`, `Answer`, `ask`, `record`
 //! - a run beside its forecast (`taken.zig`): `Taken`, `StageTaken`, `roundsOf`, `stagesOf`
@@ -28,6 +28,7 @@ pub const borrowed: calibration.Calibration = @import("borrowed.zon");
 
 pub const Hardware = calibrate.hardware.Hardware;
 pub const hardwareNow = calibrate.hardware.now;
+pub const hostNow = calibrate.hardware.host;
 
 pub const Known = asking.Known;
 pub const Standing = asking.Standing;

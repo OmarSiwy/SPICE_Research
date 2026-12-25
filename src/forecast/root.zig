@@ -3,13 +3,13 @@
 //! runs in; a range of seconds with its terms and their evidence out. Pure
 //! functions over plain data; `advise` runs them on a circuit. Imports
 //! `probe`, `plan`, `events` and `solver` (the step rule). Re-exports only.
-//! Cites: docs/ARCHITECTURE.md section 20; docs/DECISIONS.md FC1 to FC6.
+//! Cites: docs/ARCHITECTURE.md section 20; docs/DECISIONS.md FC1 to FC6, FC14.
 //!
 //! Contents:
 //! - `pub const history`: the log of runs, and the habits and pace read from it.
 //! - rounds (`rounds.zig`): `Range`, `Kind`, `Span`, `Extent`, `Habits`, `Rounds`, `leastSteps`, `least`, `inWindow`
-//! - the machine's stage rows (`stages.zig`): `Stages`, `Row`, `Wire`, `RatioRow`, `Evaluation`, `Count`,
-//!   `Basis`, `Price`, `run_regions`, `countOf`, `sizeOf`, `wiresOf`
+//! - the machine's stage rows (`stages.zig`): `Stages`, `Row`, `Awake`, `Wire`, `Count`, `Basis`,
+//!   `Price`, `run_regions`, `countOf`, `sizeOf`, `wiresOf`
 //! - the forecast (`forecast.zig`): `Asked`, `Term`, `Forecast`, `RegionSet`, `of`, `cardMeasured`
 
 const rounds = @import("rounds.zig");
@@ -31,9 +31,8 @@ pub const inWindow = rounds.inWindow;
 
 pub const Stages = stages.Stages;
 pub const Row = stages.Row;
+pub const Awake = stages.Awake;
 pub const Wire = stages.Wire;
-pub const RatioRow = stages.RatioRow;
-pub const Evaluation = stages.Evaluation;
 pub const Count = stages.Count;
 pub const Basis = stages.Basis;
 pub const Price = stages.Price;

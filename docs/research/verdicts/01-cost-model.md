@@ -135,3 +135,20 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Evidence.** model. [FIDELITY 3. Ordered work list](../sources/lead/FIDELITY.md#3-ordered-work-list); [r5 check 8. Combined](../sources/r5/check/REPORT.md#8-combined-estimate-16-cores-against-stock-ngspice-at-16-threads). Code: PLAN steps 0 to 5.
 
 **2026-12-22, campaign (machine).** Take. A work list, superseded item by item; it closes with the items. [report](../../../research/campaign/machine/REPORT.md)
+
+### forecast-awake A replayed run priced by the share of its transistors that is awake: TAKEN
+
+- **What it is.** The calibration runs its reference chain, in which one edge travels and 98% sleep, and as many inverters in short rows that switch at once. Every stage's price lies on the line between the two, at the share of transistors awake: the log's, or an assumed 0.3.
+- **Reasoning.** From 1,000 transistors on the reference replays too, so its price stood for a sleeping circuit; circuits of `kinds` are 12% to 61% awake and were told half their time on one thread.
+- **What failed.** Its line. Of thirty decks no one had looked at, 29 of 60 tellings came within 1.5 times where 54 were asked. Their steps and iterations are not those of our kinds, and the price of an older model is that of its default card. Chains with one edge are told 2.3 to 2.7 times too long, for they are 1% awake.
+- **Improve or reopen.** Price the user's own card at set-up; tell the time again once the run has gone for a second.
+- **Evidence.** measured on a quiet machine, 2026-12-24. [DECISIONS FC14](../../DECISIONS.md), `research/forecast/logs/first-day-*.jsonl`, `research/forecast/first_day.py`.
+
+### forecast-progress The time told again after the first second, from the run's own progress: OPEN
+
+- **What it is.** One line more on standard error, once: how much of the simulated time is done, and so how long the rest will take.
+- **Reasoning.** What a circuit will ask of the step control cannot be read off its netlist: four of thirty unseen decks took 3 to 9 times the iterations told. After a second the run has shown it.
+- **What it costs.** A look at the clock where a step is accepted, some 25 ns, or every 256th step.
+- **Assumed.** That a second of the run is like the rest of it. A circuit that starts quietly and gets busy breaks that.
+- **Evidence.** none measured.
+

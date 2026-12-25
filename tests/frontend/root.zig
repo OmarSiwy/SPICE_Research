@@ -410,6 +410,63 @@ test "a resistor and a capacitor given by their size have ngspice's value, and t
     try testing.expectEqualStrings("a model of type r has no parameter 'tref': left out", read.notes.rows.items[0].text);
 }
 
+// Oracle: `mos2load.c` of ngspice 47: the saturation voltage under VMAX is under 0 where the gate is under the threshold and no NFS is given, and nowhere else.
+test "a level 2 card whose transistors ngspice lets conduct under their threshold is named, once" {
+    if (!@hasField(@import("device").Kind, "mos2")) return error.SkipZigTest;
+    const deck =
+        \\level 2
+        \\.model bare nmos level=2 vto=1 vmax=1e5
+        \\.model states nmos level=2 vto=1 vmax=1e5 nfs=1e11
+        \\.model slow nmos level=2 vto=1
+        \\v1 a 0 0.6
+        \\m1 a a 0 0 bare
+        \\m2 a a 0 0 bare w=2e-5
+        \\m3 a a 0 0 states
+        \\m4 a a 0 0 slow
+        \\.op
+        \\
+    ;
+    var read: Read = undefined;
+    try read.init(testing.allocator, deck, 1);
+    defer read.deinit(testing.allocator);
+    try testing.expectEqual(@as(usize, 1), read.notes.rows.items.len);
+    try testing.expectEqual(@as(u32, 2), read.notes.rows.items[0].line);
+    try testing.expect(std.mem.find(u8, read.notes.rows.items[0].text, "under its threshold") != null);
+}
+
+// Oracle: the source of ngspice 47 beside its head (`dioload.c`, `diotemp.c`, `diosetup.c`), where the two draw another current: once a model, and nothing of a
+// diode where they agree. And the manual, 7.2.2: `AREAeff = AREA m`, so two side by side carry twice one's current, at level 3 with sides too, where 47 has four times.
+test "a diode that release 47 of ngspice treats otherwise than its own later source is named" {
+    const deck =
+        \\diodes
+        \\.model plain d is=1e-14 bv=5
+        \\.model leaky d is=1e-14 isr=1e-11
+        \\.model breaks d is=1e-14 bv=5
+        \\.model sides d is=1e-14 level=3 bv=5
+        \\v1 a 0 0.6
+        \\v2 b 0 0.6
+        \\v3 c 0 0.6
+        \\d1 a 0 plain
+        \\d2 a 0 leaky
+        \\d3 a 0 breaks area=2
+        \\d4 a 0 breaks area=3
+        \\d5 b 0 sides w=1 l=1
+        \\d6 c 0 sides w=1 l=1 m=2
+        \\.op
+        \\
+    ;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try answerWith(arena.allocator(), &notes, deck);
+    for ([_]struct { u32, []const u8 }{ .{ 3, "(isr)" }, .{ 4, "(ibv)" }, .{ 5, "'m' twice" } }, notes.rows.items) |wanted, note| {
+        try testing.expectEqual(wanted[0], note.line);
+        try testing.expect(std.mem.find(u8, note.text, wanted[1]) != null);
+    }
+    try testing.expectApproxEqRel(2 * try last(told.results[0], "i(v2)"), try last(told.results[0], "i(v3)"), 1e-9);
+}
+
 test "the values of a call name each other as ngspice has it" {
     // Oracle: ngspice 47's `print -1/i(v1)` of each deck, the sizes worked back by hand from 1000 w + 100 l + a.
     const Case = struct { []const u8, []const u8, f64 };
@@ -680,7 +737,8 @@ test "a node no DC current reaches stands where its charge puts it, and the deck
 
 test "a nodeset picks the state a latch is swept in, as it picks its operating point's" {
     // Oracle: ngspice 47 on this deck, `.dc` and `.op`: the first point has the nodesets and every
-    // later one starts from the point before (`dctrcurv.c`). 201 points are three pieces.
+    // later one starts from the point before (`dctrcurv.c`). 201 points are three pieces. The gain
+    // is ngspice's `.ac` at 1 Hz; the pole is -1 / R C by hand, R the gain over the megohm's current.
     const latch =
         \\latch
         \\.model n nmos level=1 vto=0.5 kp=100u
@@ -692,6 +750,7 @@ test "a nodeset picks the state a latch is swept in, as it picks its operating p
         \\mp2 qb q vdd vdd p w=2u l=1u
         \\mn2 qb q 0 0 n w=1u l=1u
         \\rl q in 1meg
+        \\cq q 0 1p
         \\
     ;
     for ([_]struct { []const u8, f64, f64 }{ .{ ".nodeset v(q)=1.8 v(qb)=0\n", 1.782744, 1.786598 }, .{ ".nodeset v(q)=0 v(qb)=1.8\n", 1.381679e-8, 3.057016e-3 } }) |case| for ([_][]const u8{ ".dc vin 0 0.4 0.002\n", ".op\n" }, 0..) |analysis, k| {
@@ -702,6 +761,14 @@ test "a nodeset picks the state a latch is swept in, as it picks its operating p
         const column = for (result.varnames, 0..) |name, at| (if (std.mem.eql(u8, name, "v(q)")) break at) else return error.NoColumn;
         try testing.expectApproxEqAbs(case[1], result.data[column], 2e-6);
         try testing.expectApproxEqAbs(if (k == 0) case[2] else case[1], try last(result, "v(q)"), 4e-6);
+    };
+    for ([_]struct { []const u8, f64 }{ .{ ".nodeset v(q)=1.8 v(qb)=0\n", 9.650694e-3 }, .{ ".nodeset v(q)=0 v(qb)=1.8\n", 7.633588e-3 } }) |case| for ([_][]const u8{ ".tf v(q) vin\n", ".sens v(q)\n", ".pz in 0 q 0 vol pz\n" }, 0..) |analysis, k| {
+        errdefer std.debug.print("{s}{s}\n", .{ case[0], analysis });
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const found = (try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ latch, case[0], analysis }))).results[0].data;
+        const want = if (k == 2) -1 / (case[1] * 1e6 * 1e-12) else case[1];
+        try testing.expectApproxEqRel(want, found[if (k == 1) 1 else 0], 1e-6);
     };
 }
 

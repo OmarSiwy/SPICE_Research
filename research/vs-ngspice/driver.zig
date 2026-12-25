@@ -80,6 +80,17 @@ pub fn main(init: std.process.Init) !void {
         if (!description.pin(&session.overrides, argument) and !try description.option(&session.accuracy, argument) and !try description.setting(arena, &session, argument) and !try askNoise(arena, &session, parsed.names, argument)) return error.Usage;
     }
 
+    // The transient holds the nodes that are written and no other, but where its noise is asked of it.
+    if (session.parameters.tran.len == 1 and session.parameters.tnoise.len == 0 and parsed.watched.len > 0) {
+        const kept = try arena.alloc(core.UnknownId, parsed.watched.len);
+        for (kept, parsed.watched) |*unknown, name| unknown.* = Circuit.unknownOf(for (parsed.names, 0..) |known, index| {
+            if (std.mem.eql(u8, known, name)) break .from(@intCast(index));
+        } else return error.UnknownWatched);
+        var keeping = session.parameters.tran[0];
+        keeping.kept = kept;
+        session.parameters.tran = try arena.dupe(Transient, &.{keeping});
+    }
+
     var last: ?run.Report = null;
     var regions: [probe.region_count]probe.Totals = undefined;
     // Per row of the session (the query, then the prerequisites it names): the

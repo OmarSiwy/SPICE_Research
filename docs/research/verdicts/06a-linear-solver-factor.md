@@ -171,6 +171,15 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **Reasoning.** They answer one question of VerA's, when the next corner is, and the core has that answer from its own table. Nothing else reads them, so nothing can move.
 - **Evidence.** [DECISIONS ML13](../../DECISIONS.md), [the line](../../../research/giants/logs/line.txt), written before the change: under 4 GB, the same bytes. Code: `src/vera/tables.zig`; `tests/models.zig`.
 
+### lin-tied-sources Sources between two nodes out of a linear circuit's exact factor: TAKEN
+
+- **What it is.** Nodes that ideal sources join become one before the factor, and each source's current is read back from its node's row. The code was there for the held factor; the exact one now uses it in linear circuits.
+- **Reasoning.** AS1 took out the sources on ground because their rows are long. Those between nodes were left in as harmless. They are a pivot of zero each, the frozen order fails on the first, and the factor that chooses its pivots is made for a rare rescue, not for 2.5 million unknowns.
+- **What it assumed.** That the grid's time was the symbolic step. By region a third was two pivoted factors nobody had asked for; the count of fallbacks said it at once.
+- **What went wrong on the way.** The walk that finds which source hangs on which compared every pair: harmless at 13 sources, endless at 836,239.
+- **What would improve or reopen it.** Coils at rest are the same row; a linear circuit with one still pivots.
+- **Evidence.** [DECISIONS AS2](../../DECISIONS.md). Code: `src/run/topology.zig` (`tiedOf`); `tests/reduced.zig`.
+
 ### lin-held-sum A held node's current summed in blocks of eight lanes (core SO10): DISCARDED
 
 - **What it is.** The current of an ideal source is its node's row times the step: 5,000 products on `tran_chain_10k`, each waiting for the subtraction before. Summed in eight lanes folded in one order, a lone circuit and a lane of a batch alike.
