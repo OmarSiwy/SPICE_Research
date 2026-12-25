@@ -70,11 +70,11 @@ same	sky130_fd_pr__npn_05v5_W1p00L2p00.curves	curves	8.9e-08	1.1e-07	0.05	10.11
 same	sky130_fd_pr__npn_11v0_W1p00L1p00.curves	curves	8.8e-11	1.7e-07	0.06	9.88
 neither	sky130_fd_pr__pnp_05v5_W0p68L0p68.curves	curves	mine.sp:5: refused: this call names 4 nodes and its subcircuit 3	0.05	9.65
 neither	sky130_fd_pr__pnp_05v5_W3p40L3p40.curves	curves	mine.sp:5: refused: this call names 4 nodes and its subcircuit 3	0.03	10.56
-refused	sky130_fd_pr__special_nfet_latch.charge	charge	sky130_fd_pr__special_nfet_latch.pm3.spice:33: refused: bsim3 has no charges here, so it runs in .op, .dc, .tf and .sens only	0.03	10.65
-refused	sky130_fd_pr__special_nfet_pass.charge	charge	sky130_fd_pr__special_nfet_pass.pm3.spice:33: refused: bsim3 has no charges here, so it runs in .op, .dc, .tf and .sens only	0.03	10.59
-refused	sky130_fd_pr__special_nfet_pass_flash.charge	charge	sky130_fd_pr__special_nfet_pass_flash.pm3.spice:29: refused: bsim3 has no charges here, so it runs in .op, .dc, .tf and .sens only	0.04	10.58
+same	sky130_fd_pr__special_nfet_latch.charge	charge	6.7e-16	3.4e-14	cbb at vd=1.8 vg=-0.6 vs=0 vb=-0.002: 3.7848e-16, ngspice 3.7848e-16	conductances 5.6e-16	0.22	8.57
+same	sky130_fd_pr__special_nfet_pass.charge	charge	6.6e-16	3.0e-14	cdd at vd=0.001 vg=1.65 vs=0 vb=-0.002: 2.4592e-16, ngspice 2.4592e-16	conductances 8.1e-16	0.39	11.19
+same	sky130_fd_pr__special_nfet_pass_flash.charge	charge	5.8e-16	3.5e-14	cbb at vd=0.001 vg=1.8 vs=0 vb=-0.002: 5.9788e-16, ngspice 5.9788e-16	conductances 5.8e-16	0.43	12.48
 same	sky130_fd_pr__special_nfet_pass_lvt.charge	charge	1.8e-04	2.8e-03	cds at vd=0.001 vg=0.3 vs=0 vb=-0.002: -3.6112e-17, ngspice -3.6012e-17	conductances 6.1e-14	0.34	10.71
-refused	sky130_fd_pr__special_pfet_latch.charge	charge	sky130_fd_pr__special_pfet_latch.pm3.spice:34: refused: bsim3 has no charges here, so it runs in .op, .dc, .tf and .sens only	0.04	10.72
+same	sky130_fd_pr__special_pfet_latch.charge	charge	5.7e-16	1.8e-14	csd at vd=0 vg=-1.65 vs=-1.8 vb=0.6: 4.3328e-17, ngspice 4.3328e-17	conductances 6.6e-16	0.24	8.90
 same	sky130_fd_pr__rf_nfet_01v8_bM02W1p65L0p15.charge	charge	9.6e-05	1.1e-02	cgb at vd=0.001 vg=0.75 vs=0 vb=-0.6: -3.8370e-16, ngspice -3.8486e-16	conductances 2.1e-04	0.50	10.50
 same	sky130_fd_pr__rf_nfet_01v8_bM02W1p65L0p18.charge	charge	9.9e-05	7.8e-03	cgb at vd=0.001 vg=0.75 vs=0 vb=-0.6: -5.1858e-16, ngspice -5.1977e-16	conductances 7.8e-05	0.54	10.84
 same	sky130_fd_pr__rf_nfet_01v8_bM02W1p65L0p25.charge	charge	2.3e-04	7.2e-03	cgb at vd=0.001 vg=0.75 vs=0 vb=-0.6: -6.8794e-16, ngspice -6.9098e-16	conductances 1.9e-05	0.55	10.81
