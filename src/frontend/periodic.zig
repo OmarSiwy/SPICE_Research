@@ -50,6 +50,7 @@ pub const Shape = union(enum) {
     harmonics: u16,
     /// Rows of a frequency's sidebands `-k .. k`, as columns.
     sidebands: struct { count: u16, name: []const u8 },
+    /// A noise, under this name.
     named: []const u8,
 };
 
@@ -165,7 +166,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             if (asker.pac.items.len == before) return refuse(evaluator, .form, control.card, "no source has a small signal ('ac 1')", .{});
         },
         .pnoise, .hbnoise => {
-            if (asker.asked.settings.temperature != 27) return refuse(evaluator, .unsupported, control.card, "noise at {d} degrees is not built, only at 27", .{asker.asked.settings.temperature});
+            try asker.noiseBuilt(control);
             const output = try asker.quantity(cursor);
             _ = try asker.source(cursor);
             const sweep = try asker.sweepOf(control, cursor);
@@ -249,7 +250,17 @@ pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Re
     var made = result;
     switch (shape) {
         .as_it_is => {},
-        .named => |name| made.plotname = name,
+        .named => |name| {
+            made.plotname = name;
+            const varnames = try arena.dupe([]const u8, result.varnames);
+            made.varnames = varnames;
+            // The shares are called as those of a `.noise` are: `onoise_r1_thermal`.
+            for (varnames) |*column| if (std.mem.findScalar(u8, column.*, ':')) |colon| {
+                column.* = try arena.print("onoise_{s}_{s}", .{ column.*[0..colon], column.*[colon + 1 ..] });
+            } else if (std.mem.eql(u8, column.*, "onoise_sigma")) {
+                column.* = "onoise";
+            };
+        },
         .harmonics => |given| return harmonicsOf(arena, result, given),
         .sidebands => |told| {
             const width = 2 * @as(usize, told.count) + 1;

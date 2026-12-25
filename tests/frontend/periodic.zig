@@ -1,7 +1,8 @@
 //! Suite: a netlist's cards for circuits that repeat, from the deck to the
 //! answer: the periodic steady state in time (`.pss`) and by harmonics
 //! (`.hb`), small signals and noise about it (`.pac`, `.hbac`, `.pnoise`,
-//! `.hbnoise`), and what is refused by name.
+//! `.hbnoise`), the noise of a transient (`.trannoise`), and what is refused
+//! by name.
 //! Cites: docs/DECISIONS.md P1 to P8 (the solvers, held by `tests/steady.zig`).
 //!
 //! Contents:
@@ -195,6 +196,27 @@ test "about a circuit that does not bend, small signals and noise are those of r
     }
 }
 
+test "the noise of a transient at its moments, and what it leaves out is told" {
+    // Oracle: by hand. A resistor charges its capacitor with noise from none: (k T / C) (1 - exp(-2 t / R C)).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "rc\nr1 out 0 1k\nc1 out 0 1p\n.tran 5p 3n\n.trannoise v(out) points=3\n.trannoise v(out) time=0.5n\n");
+    for ([_]core.Result{ told.results[1], told.results[1], told.results[1], told.results[2] }, [_]usize{ 0, 1, 2, 0 }, [_]f64{ 1e-9, 2e-9, 3e-9, 0.5e-9 }) |result, point, time| {
+        try testing.expectApproxEqRel(time, (try at(result, "time", point)).re, 1e-9);
+        const want = @sqrt(1.380649e-23 * 300.15 / 1e-12 * -std.math.expm1(-2 * time / 1e-9));
+        try testing.expectApproxEqRel(want, (try at(result, "onoise", point)).re, 1e-3);
+    }
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    _ = try answerWith(arena.allocator(), &notes, "told\n.model n nmos level=1 vto=0.5 kp=200u kf=1e-24\nv1 g 0 sin(1 0.1 1meg)\nvd d 0 1\nr1 d o 1k\nm1 o g 0 0 n w=1u l=1u\nc1 o 0 1p\n.pnoise v(o) v1 lin 1 1k 1k 1meg\n");
+    for (notes.rows.items) |note| {
+        if (std.mem.find(u8, note.text, "flicker") != null or std.mem.find(u8, note.text, "1overf") != null) break;
+    } else {
+        for (notes.rows.items) |note| std.debug.print("said: {s}\n", .{note.text});
+        return error.NotTold;
+    }
+}
+
 test "what a circuit that repeats is not asked is refused by name" {
     // Oracle: by hand.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -207,6 +229,8 @@ test "what a circuit that repeats is not asked is refused by name" {
         .{ ".hbac dec 3 1 10\n", ".hb" },
         .{ ".pss 1k\n.hb 1k\n", "deck of its own" },
         .{ "r2 b 0 1k\nc2 b 0 1n\n.pss v(b) 1k\n", "swing" },
+        .{ ".op\n.trannoise v(a)\n", ".tran" },
+        .{ ".tran 1u 1m\n.trannoise v(a) seed=3\n", "seed" },
         .{ "r2 b 0 1k\nc2 b 0 1n\n.hb v(b) 1k\n.hbac dec 3 1 10\n", "oscillator" },
     };
     for (cases) |case| {
