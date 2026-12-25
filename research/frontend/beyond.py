@@ -158,6 +158,10 @@ def charge(kit, device, text):
     more = " 0" * (len(nodes) - 4)
     body = "".join(f"x{k} {' '.join(t + str(k) for t in 'dgsb')}{more}{rest}\n" + "".join(f"v{t}{k} {t}{k} {t} 0{' ac 1' if t == 'dgsb'[k] else ''}\n" for t in "dgsb") for k in range(4))
     asked = [f"i(v{t}{k})" for k in range(4) for t in "dgsb"]
+    # ngspice 47 takes the junctions of a BSIM3 card of version 3.2 to the circuit's temperature again at every analysis of a
+    # loop, from where the last one left them (b3v32temp.c:116); at the card's own 30 degrees that is a factor of one.
+    if "__special_" in device:
+        body += ".option temp=30\n"
     return signals(kit, head, body, points, asked), points, asked, [f"c{t}{'dgsb'[k]}" for k in range(4) for t in "dgsb"]
 
 
