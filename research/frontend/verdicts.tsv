@@ -206,7 +206,7 @@ pass	dc/device_mos3_transfer.sp
 pass	dc/device_mos6.sp	
 pass	dc/device_mos9.sp	
 pass	dc/device_resistor_temp.sp	
-wrong	tran/uic_t0_row.sp	Transient Analysis: v(b)[0] = 0.000199980002, not 0.0, 199.98 tolerances off
+pass	dc/device_vbic_forced_output.sp	
 pass	dc/device_vbic_gummel.sp	
 pass	dc/device_vbic_output.sp	
 wrong	dc/device_vbic_temp.sp	DC transfer characteristic: no column i(q1)
