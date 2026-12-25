@@ -17,7 +17,7 @@
 //!     - `pub fn find(cards: *Cards, evaluator: *Evaluator, name: Key, place: Place, size: ?[2]f64) Error!Found`
 //!     - `pub fn choose(cards: *Cards, evaluator: *Evaluator, name: Key, size: ?[2]f64) Error!?Found`
 //!     - `pub fn evaluate(cards: *Cards, evaluator: *Evaluator, found: Found) Error!*const Model`
-//!     - `pub fn linear(cards: *Cards, kind: device.Kind, letter: u8, gain: f64, place: Place) Allocator.Error!*const Model`
+//!     - `pub fn own(cards: *Cards, kind: device.Kind, letter: u8, parameters: []device.Parameter, place: Place) Allocator.Error!*const Model`
 //!     - `pub fn add(cards: *Cards, model: *const Model, geometry: []const device.Parameter, place: Place) Allocator.Error!u32`
 //!     - `pub fn prepare(cards: *Cards, gpa: Allocator, pool: *exec.Pool, evaluator: *const Evaluator) Error!void`
 //!     - `pub fn countsItself(cards: *Cards, gpa: Allocator, model: *const Model) Allocator.Error!bool`
@@ -61,9 +61,15 @@ pub const Model = struct {
         return null;
     }
 
-    /// What release 47 of ngspice does with this diode that its manual or its later source does not, whom the
-    /// core follows (docs/DECISIONS.md M13); null where all agree. `together`: devices side by side.
+    /// What release 47 of ngspice does with this diode or level-2 transistor and the core does not (docs/DECISIONS.md
+    /// M13), as a sentence; null where both agree. `together`: devices side by side.
     pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64) ?[]const u8 {
+        const name = @tagName(model.kind.?);
+        if (std.mem.eql(u8, name, "mos2")) {
+            if ((model.worth("vmax") orelse 0) == 0 or (model.worth("nfs") orelse 0) != 0) return null;
+            return "ngspice 47 lets this transistor conduct under its threshold, for it has vmax and no nfs, and its current then jumps at 0 V between drain and source; not here";
+        }
+        if (!std.mem.eql(u8, name, "diode")) return null;
         var area: f64 = 1;
         var sides: u32 = 0;
         for (geometry) |parameter| {
@@ -71,11 +77,13 @@ pub const Model = struct {
             sides += @intFromBool(std.ascii.eqlIgnoreCase(parameter.name, "w") or std.ascii.eqlIgnoreCase(parameter.name, "l"));
         }
         const by_sides = model.worth("level") == 3;
-        if ((model.worth("isr") orelse 0) != 0) return "holds its recombination current (isr) in reverse at the value of -3 kT/q";
-        if ((model.worth("bv") orelse 0) != 0 and area != 1 and !by_sides) return "leaves the area out of its breakdown current (ibv)";
-        if (by_sides and sides == 2 and together != 1) return "counts its 'm' twice beside 'w' and 'l'";
+        if ((model.worth("isr") orelse 0) != 0) return "ngspice 47 holds its recombination current (isr) in reverse at the value of -3 kT/q; " ++ since;
+        if ((model.worth("bv") orelse 0) != 0 and area != 1 and !by_sides) return "ngspice 47 leaves the area out of its breakdown current (ibv); " ++ since;
+        if (by_sides and sides == 2 and together != 1) return "ngspice 47 counts its 'm' twice beside 'w' and 'l'; " ++ since;
         return null;
     }
+
+    const since = "not here, nor in ngspice's own source since";
 };
 
 /// A model at one size: what the engine prepares, and `words` once it has.
@@ -203,10 +211,9 @@ pub const Cards = struct {
         return made;
     }
 
-    /// The model of a linear controlled source of `gain`, given at `place`.
-    pub fn linear(cards: *Cards, kind: device.Kind, letter: u8, gain: f64, place: Place) Allocator.Error!*const Model {
+    /// A model no `.model` of the deck gives, for the element at `place`. `parameters` must outlive the cards.
+    pub fn own(cards: *Cards, kind: device.Kind, letter: u8, parameters: []device.Parameter, place: Place) Allocator.Error!*const Model {
         const made = try cards.arena.create(Model);
-        const parameters = try cards.arena.dupe(device.Parameter, &.{.{ .name = "gain", .value = gain }});
         made.* = .{ .letter = letter, .kind = kind, .parameters = parameters, .place = place, .hash = hashOf(@backingInt(kind), parameters) };
         return made;
     }

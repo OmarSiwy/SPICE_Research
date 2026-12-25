@@ -8,8 +8,8 @@
 //! and one transposed solve a port, `Y^T y_i = e_i`, whatever the number of
 //! sources; source `k` between rows `a` and `b` then stands at port `i` as
 //! `H_ik = y_i,a - y_i,b`. A port is two nodes, with whatever closes it in
-//! the circuit; the resistor that is its own impedance is named with it and
-//! makes no noise, since that belongs to what will be connected there. The
+//! the circuit; the resistor that is its own impedance is named among the
+//! silent, since its noise belongs to what will be connected there. The
 //! batch's spine: its lanes gathered (`schedule`); `G` and `C` at the
 //! operating points (`evaluate`, `stamp_linear`, `assemble`); the source
 //! densities (`evaluate`); then per lane its factors
@@ -24,7 +24,7 @@
 //! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const carried_noise: device.Carried`: the kinds of source it reads.
-//! - `pub const Port = struct`: two nodes and the resistor that closes them.
+//! - `pub const Port = struct`: two nodes.
 //! - `pub const Params = struct`: one sweep.
 //! - `pub const column_names`: a row's five values.
 //! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
@@ -74,8 +74,8 @@ pub const family = .frequency;
 /// No Newton iteration: one complex factor and one transposed solve a port per frequency.
 pub const iterations_estimate = 0;
 
-/// A port: its nodes, and the row of the circuit's resistor that is its own impedance, whose noise is left out.
-pub const Port = struct { plus: NodeId, minus: NodeId = core.circuit.ground, resistor: ?u32 = null };
+/// A port: its nodes.
+pub const Port = struct { plus: NodeId, minus: NodeId = core.circuit.ground };
 
 /// One sweep.
 pub const Params = struct {
@@ -83,6 +83,8 @@ pub const Params = struct {
     operating_point: u32 = 0,
     ports: []const Port,
     sweep: small_signal.Sweep,
+    /// Rows of the circuit's resistors that make no noise, as `noise`'s: the ports' own impedances among them.
+    silent: []const u32 = &.{},
 };
 
 /// A row: the frequency, two ports counted from zero in the order asked, and the correlation of the first
@@ -153,6 +155,7 @@ pub fn run(
     linearized.evaluate(context.circuit, context.layout, context.system, context.pool, context.width, site);
     const densities = probe.begin(site.io);
     sources.evaluate(context.circuit, context.layout, linearized.x, context.pool);
+    for (0..count) |lane| sources.silence(context.circuit, lane, table[lanes.parameterRow(lane)].silent);
     probe.end(densities, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, sources.count) * count);
 
     for (lanes.rows, 0..) |session_row, lane| {
@@ -215,15 +218,7 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     const published = probe.begin(site.io);
     const reached = try gpa.alloc([2]f64, ports);
     defer gpa.free(reached);
-    const first_resistor = sources.count - context.circuit.resistors.a.len;
     for (sources.row, sources.return_row, 0..) |into, from, source| {
-        const own = for (row.ports) |port| {
-            if (port.resistor) |resistor| {
-                assert(resistor < context.circuit.resistors.a.len);
-                if (first_resistor + resistor == source) break true;
-            }
-        } else false;
-        if (own) continue;
         const at_one = sources.density[laneIndex(source, lane, linearized.lane_count)];
         for (factors.hertz, 0..) |hertz, frequency| {
             const density = if (sources.flickers[source]) at_one * small_signal.flicker.at(hertz, sources.exponent[laneIndex(source, lane, linearized.lane_count)]) else at_one;

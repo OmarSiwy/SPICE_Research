@@ -1,0 +1,188 @@
+//! The elements whose value follows the circuit: a card of one and the
+//! formula the evaluator wrote down in; the card of `models/bsource.va` that
+//! computes it, and the nodes it follows, out. A B, an E and a G by value are
+//! such a source themselves; a resistor by formula becomes the current its
+//! ohms leave, a capacitor the charge that its farads are the slope of.
+//! Cites: ngspice 47 `frontend/inpcom.c` (`inp_compat`: what R, C, E and G by
+//! formula stand for), `spicelib/devices/asrc/` (a B's temperature
+//! coefficients, its `m`); docs/DECISIONS.md NL19.
+//!
+//! Contents:
+//! - `pub fn sourceAt(elaborator: *Elaborator, template: *const Template, place: Place, parallel: f64) Error!Placed`: a B.
+//! - `pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, form: Key, cursor: *Cursor, place: Place, parallel: f64) Error!Placed`: an E or a G by value.
+//! - `pub fn passiveAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, read: passive.Value, formula: *Formula, parallel: f64) Error!Placed`: an R or a C.
+//! - `pub fn quieted(elaborator: *Elaborator, rows: *const templates.Rows, ohms: []const f64, quiet: []const u32, carried: *[]Placed) Error!void`
+//! - `pub fn places(arena: Allocator, count: usize) Allocator.Error![]Placed`
+//! - `pub fn portsOf(elaborator: *Elaborator, rows: *const templates.Rows, sources: []const Source, carried: *[]Placed) Error!void`
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const cursors = @import("cursor.zig");
+const elaborate = @import("elaborate.zig");
+const formulas = @import("formula.zig");
+const models = @import("models.zig");
+const names = @import("names.zig");
+const outlines = @import("outline.zig");
+const passive = @import("passive.zig");
+const templates = @import("template.zig");
+const Notes = @import("notes.zig").Notes;
+const Cursor = cursors.Cursor;
+const Elaborator = elaborate.Elaborator;
+const Formula = formulas.Formula;
+const Key = names.Key;
+const Placed = elaborate.Placed;
+const Place = cursors.Place;
+const Source = @import("source.zig").Source;
+const Template = templates.Template;
+const Error = Notes.Error;
+
+/// What a card's formula gives, and by it the variant of `bsource.va`.
+const Quantity = enum { volts, amperes, coulombs };
+
+const Extra = enum { m, tc1, tc2, temp, dtemp, reciproctc };
+
+/// `v=formula` or `i=formula`, then `key=value ...`, after the two nodes of the B at `place`.
+pub fn sourceAt(elaborator: *Elaborator, template: *const Template, place: Place, parallel: f64) Error!Placed {
+    var cursor = elaborator.outline.files.at(place);
+    for (0..3) |_| _ = cursor.nodeName();
+    const item = cursor.item() orelse return elaborator.refuse(.form, place, "a B source without its v= or i=", .{});
+    const gives: Quantity = if (item.key == comptime names.of("v")) .volts else if (item.key == comptime names.of("i")) .amperes else return elaborator.refuse(.form, item.place, "a B source gives v= or i= first", .{});
+    return sourced(elaborator, template, gives, &cursor, place, parallel);
+}
+
+/// `value|vol|cur = formula`, then `key=value ...`, after the two nodes of the E or G (`letter`) at `place`. The
+/// cursor stands behind `form`, the word that is none of a linear one's nodes.
+pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, form: Key, cursor: *Cursor, place: Place, parallel: f64) Error!Placed {
+    for ([_]Key{ comptime names.of("value"), comptime names.of("vol"), comptime names.of("cur") }) |known| {
+        if (form != known) continue;
+        _ = cursor.take('=');
+        return sourced(elaborator, template, if (letter == 'e') .volts else .amperes, cursor, place, parallel);
+    }
+    return elaborator.refuse(.unsupported, place, "a controlled source by '{s}' is not built, only a linear one and one by value", .{names.spelled(&form)});
+}
+
+/// The source that stands for a resistor (`letter` r) of ohms, or a capacitor (c) of farads or of coulombs, that follow
+/// the circuit: `read.amount` is a row of `formula`.
+pub fn passiveAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, read: passive.Value, formula: *Formula, parallel: f64) Error!Placed {
+    const arena = elaborator.arena;
+    var cursor = elaborator.outline.files.at(place);
+    _ = cursor.nodeName();
+    const plus, const minus = .{ cursor.nodeName(), cursor.nodeName() };
+    if (read.is_tempered) try nominalTold(elaborator, place);
+    if (read.loses_model) try told(elaborator, place, "the temperature coefficients of its .model do not reach an element by formula, as in ngspice: write them on its own line", .{});
+    if (read.is_elsewhere) try told(elaborator, place, "'temp' and 'dtemp' of an element by formula are left out, as ngspice does", .{});
+    if (letter == 'r') {
+        if (elaborator.settings.noise) {
+            if (read.is_noisy) return elaborator.refuse(.unsupported, place, "the noise of a resistor that follows the circuit is not built", .{});
+            try told(elaborator, place, "a resistor that follows the circuit makes no noise, as in ngspice", .{});
+        }
+        const ohms = try scaled(elaborator, formula, read.amount, read.factor / parallel);
+        const current = try formula.record(arena, .over, &.{ try formula.voltage(arena, plus, minus), ohms });
+        return cardOf(elaborator, template, .amperes, formula, current, place);
+    }
+    if (letter != 'c') return elaborator.refuse(.unsupported, place, "an inductance that follows the circuit is not built", .{});
+    if (read.is_tempered) try told(elaborator, place, "the temperature coefficients of a capacitor by formula multiply it, as those of a plain one do and as ngspice's manual has it; ngspice 47 divides by them", .{});
+    // ngspice makes `c dv/dt` of farads by formula, which loses charge on every swing.
+    const charge = if (read.is_charge) read.amount else try formula.charge(arena, read.amount, plus, minus) orelse return elaborator.refuse(.unsupported, place, "the charge of this capacitance is not known here: it is of whole powers of the capacitor's own voltage and tanh of lines in it; write the charge itself, as q=", .{});
+    return cardOf(elaborator, template, .coulombs, formula, try scaled(elaborator, formula, charge, read.factor * parallel), place);
+}
+
+/// Puts a source that follows its own two nodes in the place of each resistor of `quiet`: a conductance of the engine's
+/// has its thermal noise, the source the same current and none.
+pub fn quieted(elaborator: *Elaborator, rows: *const templates.Rows, ohms: []const f64, quiet: []const u32, carried: *[]Placed) Error!void {
+    for (quiet) |row| {
+        // Placing a resistor of another value says what is wrong with it.
+        if (!(ohms[row] > 0) or !std.math.isFinite(ohms[row])) continue;
+        if (carried.len == 0) carried.* = try places(elaborator.arena, ohms.len);
+        carried.*[row].card = try elaborator.linear('g', 1 / ohms[row], rows.place[row], rows.place[row]);
+    }
+}
+
+/// A place each for the cards that may stand for `count` elements, none of them yet.
+pub fn places(arena: Allocator, count: usize) Allocator.Error![]Placed {
+    const made = try arena.alloc(Placed, count);
+    @memset(made, .{ .card = outlines.none, .parallel = 1 });
+    return made;
+}
+
+/// Puts the impedance of each port among `sources` in `carried`: it makes no noise in ngspice, so it is a resistor of the
+/// quiet kind.
+pub fn portsOf(elaborator: *Elaborator, rows: *const templates.Rows, sources: []const Source, carried: *[]Placed) Error!void {
+    var ports: std.ArrayList(u32) = .empty;
+    for (sources, 0..) |one, row| if (one.port != 0) try ports.append(elaborator.arena, @intCast(row));
+    if (ports.items.len == 0) return;
+    const ohms = try elaborator.arena.alloc(f64, sources.len);
+    for (ohms, sources) |*into, one| into.* = one.ohms;
+    return quieted(elaborator, rows, ohms, ports.items, carried);
+}
+
+// ---- private ----
+
+/// The formula at the cursor and what follows it on the card of a source.
+fn sourced(elaborator: *Elaborator, template: *const Template, gives: Quantity, cursor: *Cursor, place: Place, parallel: f64) Error!Placed {
+    const evaluator = &elaborator.evaluator;
+    var formula: Formula = .{};
+    const value = try evaluator.formulaOf(cursor, &formula, true);
+    var several = parallel;
+    var first: f64 = 0;
+    var second: f64 = 0;
+    var warmer: f64 = 0;
+    var own: ?f64 = null;
+    var is_inverse = false;
+    while (cursor.item()) |item| {
+        const key = std.meta.stringToEnum(Extra, names.spelled(&item.key)) orelse return elaborator.refuse(.unsupported, item.place, "a source by formula takes m, tc1, tc2, temp, dtemp and reciproctc after it", .{});
+        const worth = try evaluator.value(cursor);
+        switch (key) {
+            .m => several *= worth,
+            .tc1 => first = worth,
+            .tc2 => second = worth,
+            .temp => own = worth,
+            .dtemp => warmer = worth,
+            .reciproctc => is_inverse = worth != 0,
+        }
+    }
+    const above = (own orelse elaborator.settings.temperature) + warmer - elaborator.settings.nominal;
+    const factor = 1 + first * above + second * above * above;
+    if (factor != 1) try nominalTold(elaborator, place);
+    // Side by side, voltages are one and currents add.
+    const sides = if (gives == .volts) 1 else several;
+    return cardOf(elaborator, template, gives, &formula, try scaled(elaborator, &formula, value, sides * if (is_inverse) 1 / factor else factor), place);
+}
+
+/// Says what a user who compares would else find out.
+fn told(elaborator: *Elaborator, place: Place, comptime format: []const u8, arguments: anytype) Error!void {
+    return elaborator.evaluator.notes.warn(&elaborator.outline.files, .unsupported, place, format, arguments);
+}
+
+/// `asrcload.c` counts from 27 degrees whatever `tnom` says, and its manual from `tnom`.
+fn nominalTold(elaborator: *Elaborator, place: Place) Error!void {
+    if (elaborator.settings.nominal != 27) try told(elaborator, place, "temperature coefficients count from tnom, as ngspice's manual has it; ngspice 47 counts those of a formula from 27 degrees", .{});
+}
+
+/// `factor` times `value`, which may be a number.
+fn scaled(elaborator: *Elaborator, formula: *Formula, value: f64, factor: f64) Error!f64 {
+    if (!formulas.isFollowing(value)) return value * factor;
+    return if (factor == 1) value else formula.record(elaborator.arena, .times, &.{ value, factor });
+}
+
+/// The card of `bsource.va` that gives `value`, and the nodes it follows.
+fn cardOf(elaborator: *Elaborator, template: *const Template, gives: Quantity, formula: *const Formula, value: f64, place: Place) Error!Placed {
+    const arena = elaborator.arena;
+    const name = switch (gives) {
+        .volts => "bsource",
+        .amperes => "bsource_i",
+        .coulombs => "bsource_q",
+    };
+    const kind = models.kindOf(name) orelse return elaborator.refuse(.unsupported, place, "this build has no model '{s}', which computes a formula (zig build -Dmodels=... names those it has)", .{name});
+    if (formula.nodes.items.len > formulas.controls_max) return elaborator.refuse(.unsupported, place, "a formula of the voltages of more than {d} nodes is not built", .{formulas.controls_max});
+    const parameters = formula.tape(arena, value) catch |err| return switch (err) {
+        error.TooLong => elaborator.refuse(.unsupported, place, "a formula of more than 64 operations, 32 numbers or 16 brackets in each other is not built", .{}),
+        error.OutOfMemory => error.OutOfMemory,
+    };
+    const controls = try arena.alloc(u32, formula.nodes.items.len);
+    for (controls, formula.nodes.items) |*control, node| {
+        control.* = template.numberOf(elaborator.outline, node) orelse return elaborator.refuse(.unknown, place, "its formula follows node '{s}', which no element of this body is at", .{names.spelled(&node)});
+    }
+    const model = try elaborator.cards.own(kind, 'b', parameters, place);
+    return .{ .card = try elaborator.cards.add(model, &.{}, place), .parallel = 1, .controls = controls, .is_formula = true };
+}

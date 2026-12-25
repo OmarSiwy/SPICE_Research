@@ -1165,6 +1165,13 @@ the hold's current over 1e10 while held and by nothing after release.
 Nodesets are held in plain Newton only; ngspice also reloads them in the
 first solve of each stepping method (scaled by `CKTsrcFact`). A nodeset on
 a row with no diagonal slot is not held: a source already fixes that node.
+*Two holes, closed on 24 December 2026* (request 73). (1) A `.dc` had no nodesets and said nothing: a latch of four transistors with `.nodeset v(q)=0` was
+swept in its other state, 201 points of 201 called complete. The first point has them now, every later one starts from the point before, as in ngspice
+(`dctrcurv.c`); a cold sweep has them at every point. (2) Where a source sets the node, by its value or by a formula, the hold moves only that source's
+current, here as in ngspice, and a latch of two formula sources stood between its states. ngspice finds the right one because `cktic.c` writes a
+nodeset's volts into the first iterate too. So does `op.Batch.prepare` now, but only for such a node (`homotopy.carriesCurrent`): done for every nodeset it
+sent the latch of `tests/continuation.zig` to the wrong side, for our transistors read the first iterate and ngspice's do not (MODEINITJCT).
+Every other nodeset keeps its bytes.
 
 **C6. MOS limiting for SQL follows `mos1load.c`, through the existing `limit` hook.**
 Forward (the last `vds` not negative): `DEVfetlim` on `vgs` with `vgd`
@@ -1913,21 +1920,24 @@ their capacitances, nothing at AC; BSIM4 hides second derivatives of what noise 
 the rule and are mended:* MOS1's body slope with the body forward (at 0.3 V the AC had 1.69e-4 S, the curve 1.33e-4), which two frozen copies had held at `mos1load.c`'s; and BSIM4 with VTL (M14).
 The survey of partials had missed MOS1's, for it ran default cards, whose `gamma` is 0, beside a bulk junction at a volt that hides every slope of the channel. It runs the five old levels now with a body effect, short-channel terms and hardly a junction (`tests/models.zig`): MOS1 was the only one wrong.
 *That survey held each model against itself, and so did not see a current that is wrong* (the same day). `mos2.va` took four Newton steps to the saturation voltage under VMAX where `mos2load.c` solves Baum's quartic in closed form, and kept the unlimited one where they missed: the current
-jumped, up to five times off, on 53 of the 54 cards of `dac`, 112 of 231 of `mem_plus`, both of `schmitfast` and one of two of `add32`. Its partials were the slopes of that current, so every check of ours passed; of each level one card had been held against ngspice, none with VMAX, NFS, XJ or DELTA.
+jumped, up to five times off, on 52 of the 54 cards of `dac`, at half of all biases, so that the deck had no operating point, and on one of two of `add32`; the cards of 17 other decks were right. Its partials were the slopes of that current, so every check of ours passed; of each level one card had been held against ngspice, none with VMAX, NFS, XJ or DELTA.
 So the load files were read beside ours and random cards held against ngspice 47, 24 biases each, every terminal's current at rest and its capacitive part at 1 MHz (`research/models/transistor_cards.py`). Off by more than 2e-4 before and since:
 | Level | before, of 200 | since, of 4,000 | what was wrong |
 |---|---|---|---|
 | `mos1` | 66 | 0 | PHI came from NSUB without TOX, where `mos1temp.c` leaves all of NSUB aside; a CBD or CBS given as 0 was taken for left out, and CJ took over |
-| `mos2` | 83 | @MOS2@ | the quartic; the narrow-width term divided by M; the punch-through limit without NSUB; a junction's current under -3 vt; weak inversion, and rest, where Baum's root puts the saturation voltage under 0; CBD and CBS as `mos1` |
+| `mos2` | 83 | 6, below | the quartic; the narrow-width term divided by M; the punch-through limit without NSUB; a junction's current under -3 vt; CBD and CBS as `mos1` |
 | `mos3` | 50 | 0 | the least saturation conductance was each device's, not that of all M; CBD and CBS |
 | `mos6` | 77 | 0 | GMIN was 1e-12 whatever the options said, and did not count M times; PHI, CBD and CBS as `mos1` |
 | `mos9` | 63 | 0 | JS decided for each junction, where ngspice decides for the pair; a GAMMA or VTO of 0 that is given was taken for not given; CBD and CBS |
 | `jfet` | 0 | 0 | |
-| `jfet2` | 141 | 0 | the gate current's temperature with N in it; the channel's potential not at temperature; HFGAM, HFE1 and HFE2; the traps off at small signal; the gate charge split by a ratio whose slope is no capacitance |
-(The first run of 200 counted a few cards at 1 MHz whose series resistance let ngspice's own slopes in; the script leaves those out now.) *The decks' own cards:* the 289 of the four decks are ngspice's at each of 441 biases with their series resistance out; with it six stay up to some percent apart where
-ngspice stops short, for its slopes under VMAX are not those of its current and it does not converge tighter. *Where ngspice has no answer:* its closed form gives a NaN for one card in twenty with VMAX, and ours keeps the unlimited voltage; an RD of 0 that is given beside RSH leaves its transistor with
+| `jfet2` | 141 | 1, a current of 4e-10 A under ten times VST, where `psmodel.c` has 0 | the gate current's temperature with N in it; the channel's potential not at temperature; HFGAM, HFE1 and HFE2; the traps off at small signal; the gate charge split by a ratio whose slope is no capacitance |
+(The first run of 200 counted a few cards at 1 MHz whose series resistance let ngspice's own slopes in; the script leaves those out now.) *The decks' own cards:* the 289 of the four decks are ngspice's at each of 441 biases with their series resistance out, but for the law below that is not followed; with it six stay up to some percent apart where
+ngspice stops short, for its slopes under VMAX are not those of its current and it does not converge tighter. *The six of level 2:* two bulk currents of 1e-10 A and less that ngspice's own tolerance leaves uncertain behind a series resistance; three whose capacitances alone differ, for ngspice lost the root; one under the law below. *Where ngspice loses the root:* without a body effect (GAMMA 0) its closed form degenerates, and at about every other gate voltage it gives a NaN, at others the unlimited voltage; ours has the root; an RD of 0 that is given beside RSH leaves its transistor with
 an open end, and RSH counts here; `jfet2acld.c:52` hands on voltages as they are where `jfet2load.c:205` has turned the slopes round, so a reversed channel with a time constant of heat or traps has 25,000 A at 1 V, at its head 5314f238 too, and is not followed.
-*At rest*, under 1e-10 V between drain and source, `mos2load.c:910` sets the current to 0 and not the conductance, which is the linear region's: it holds the node behind a pass gate. So here; and none under the threshold without surface states, where that slope would be negative.
+*One law of level 2 is not followed.* With VMAX and without NFS, and only with the gate under the threshold, the least root puts the saturation voltage under 0, and ngspice's channel then carries up to 0.33 mA from the first nanovolt on, in either direction, and nothing at rest, where the same file calls it off (`mos2load.c:911` beside `:928`).
+A node behind such a transistor has no operating point: with that law `mem_plus` found none and `voter` stopped after 60 steps, where ngspice needs over 400 s on both. Here the saturation voltage is 0 at least, so the current is 0 up to the threshold and grows from there without a jump. On the cards of 17 decks, 240 gate and
+6 body voltages each, it is under 0 at 19,501 points, all under the threshold and all on the 178 cards of those two decks that have no NFS; the reader names such a card (`Model.unlikeRelease`). With the bulk 0.2 to 0.35 V forward it has been seen at the threshold of a card with NFS too, once in 4,000, with a VMAX of 2e4: there ours is off where ngspice has 9 uA.
+*At rest*, under 1e-10 V between drain and source, ngspice sets the current to 0 and not the conductance, which is the linear region's: it holds the node behind a pass gate, and ours is the same.
 *Upstream* has since mended level 2's partials (dfbbc64, 7 October 2026) towards the slopes of its current, which ours are; its currents are 47's.
 *Held* by nine more cards, n and p, of `tests/fixtures/ngspice_defaults.zon`, all red before, and by a pass gate at rest between two nodes, at 100 MHz to 1e-6.
 *Defaults by polarity* (the same day, from `solver`'s comparison of both sources, `research/models/defaults.py`; each run in ngspice 47 before it was believed). Mended: a power MOS without VTO or KP is 3 V and 20 for an n, -3 and 10 for a p (it was 0 and 1); a p-type HFET has a threshold, mobility, velocity,
@@ -4571,6 +4581,18 @@ measured and written down, no condition; (5) 25 lines over today's.
 1.026 and 1.032; `vreg`, 16 points, one piece; P4's two as before, 1.059 and 1.074. (2) and (3) Held, no point off. (4) On one core `schmitfast` 0.51 of the time,
 `schmitt_sweep` 0.70 and 0.71, `bandgap` 0.86, the rest 0.99 to 1.01; on four 0.27, 0.62, 0.64, 0.97 and 0.97 to 1.00. On sixteen `schmitfast` 0.23
 and `schmitt_sweep` 0.67 and 0.59, but `bandgap` 1.55, 0.45 to 0.71 ms: it has no second solution and four pieces instead of eight. (5) 25 lines.
+*Beside one piece*, ms, best of 21 (one, four and sixteen workers):
+
+| sweep | one piece, 1 | before, 1 / 4 / 16 | now, 1 / 4 / 16 |
+|---|---|---|---|
+| `schmitfast` | 16.6 | 30.1 / 16.3 / 14.6 | 16.9 / 4.88 / 3.39 |
+| `schmitt_sweep` up | 1.28 | 1.88 / 0.84 / 0.76 | 1.31 / 0.51 / 0.51 |
+| `schmitt_sweep` down | 1.52 | 2.20 / 1.22 / 1.14 | 1.56 / 0.77 / 0.67 |
+| `bandgap` | 1.51 | 1.86 / 0.60 / 0.45 | 1.58 / 0.58 / 0.71 |
+| `vreg` (16 points) | 0.88 | 0.87 / 0.87 / 0.88 | 0.88 / 0.86 / 0.90 |
+| `dc_sweep_1024` (P4) | 30.9 | 33.6 / 9.16 / 4.71 | the same code |
+| `dc_sweep_64` (P4) | 2.72 | 3.04 / 1.09 / 0.78 | the same code |
+
 *Where 1.10 does not hold:* on `tests/balance.zig`'s trigger the way down takes 1.21 of one piece. No piece is solved twice; past the threshold
 Newton falls back on the ladder, some 100 to 200 iterations against 2.4 a point, and the walk makes that jump as well as the piece. So the bound is one
 piece, a tenth, and a jump for each threshold, which the test holds.
@@ -5680,7 +5702,7 @@ flicker unless `AF` is 2.
 **NO4. The noise at several ports is one matrix of voltages a frequency, by an adjoint a port.** (In, 24 December 2026.)
 `.sp` with noise wants, for any number of ports, how their noises go together. `port_noise` gives `C_ij = sum_k H_ik conj(H_jk) S_k`, the voltages at the ports as the circuit stands, with one factor a frequency and one transposed solve a port, whatever the sources.
 Everything else is arithmetic on it and on `Y`: the currents of shorted ports are `J C J*` with `J = 1/z0 + Y` (ngspice's `Cy`), and a two-port's noise figure, its least, `Rn` and `Sopt` follow from those (`span.c`).
-*A port's own impedance makes no noise*, for that belongs to whatever will be connected there; it is a resistor of the circuit here, so a port names it. *The rows* are (frequency, port, port, re, im), every pair, so that their number of columns does not depend on the ports.
+*A port's own impedance makes no noise*, for that belongs to whatever will be connected there; it is a resistor of the circuit here, and `silent` names it: a list of resistors by row, the same in `noise` and `port_noise`, which a user's `noisy=0` is too. A silent one keeps its column, at zero; an empty list costs nothing. *The rows* are (frequency, port, port, re, im), every pair, so that their number of columns does not depend on the ports.
 *Oracles:* a passive network at one temperature needs no simulator: its voltages correlate as `2kT (Z + Z*)` (Nyquist for several ports, Bosma for the waves), held to 1e-12 on three unlike ports, one of them between two nodes; and ngspice 47's `Cy` of a level-1 stage with a diode between 50 and 75 ohms, to 1e-4.
 *Where ngspice is not followed:* its matrix has no 1/f noise at all (`nevalsrc.c` adds zero for `N_GAIN`); this one has, as `noise` does. *Refactored on the way:* a sweep's factors, which `noise` built itself, are `small_signal.Factors`, 30 lines for both.
 
@@ -5969,3 +5991,14 @@ It costs a factorisation a port where one would do: a request if a circuit of ma
 
 **NL18. A spectrum is made of the points the transient has.** `.four` is ngspice's `CKTfour`, 200 samples of the last period on the chords between points, and its table is ngspice's in every digit that prints. `.fft` is HSPICE's card on a transform of our own: a cosine's size in each bin, the mean in bin zero. *Why chords:* ngspice's rule makes ngspice an oracle, and its error is told: `(2 pi / n)^2 / 8` for `n` points a period.
 A curve of higher order would lower it and overshoot at every edge of a pulse; steps that land on the samples would end the question and are the core's to give. *What a converter is asked* (distortion, noise, both, bits, spur) is given with every `.fft` through no window. Through one a tone is several bins, and which of them are noise is a choice the deck has not made.
+
+**NL19. A value that follows the circuit is written down while it is read, and `bsource.va` computes it.** (The lead's choice from `research/expressions/README.md`, 24 December 2026.)
+NL15's value that follows the circuit is a NaN whose lower half is now the row of an operation in `formula.zig`; the grammar, the names and the `.func` calls of the evaluator stay as they are and compute with plain numbers, so a constant part is a number at the end. The rows become the postfix
+tape of `models/bsource.va` (B with `v=`, E by value), `bsource_i` (B with `i=`, G by value, an R as `v / ohms`) or `bsource_q` (a C). Each different set of numbers is a card of its own. *Refused by name:* currents, the time, more than 8 nodes, 64 operations, 32 numbers or 16 on the stack; `table`, `poly`, `laplace`.
+*Charge.* `q=` is taken as it is. Farads that follow the capacitor's own voltage are integrated here, polynomials and `tanh` of lines, exactly; other shapes are refused with the word to write the charge. ngspice makes `c(v) dv/dt`, which loses 12% of a swing in ten pulses at its own steps.
+*The oracle* (`tests/formulas.zig`): ngspice 47 for the value of 43 formulas at four points, every operation and function among them, within 1e-9, and for six elements' currents; its own charge for `q=`; the integral by hand for farads.
+*Where ngspice's is not followed.* (1) The slope: its small signal of `v^3` at -2 V is -12 and its values rise by 12; of `v^2.5` it has a slope left of 0 where the value is 0, of `pwr` none. Ours is the slope of the value (M13), held to differences of ngspice's values. (2) The temperature factor of a capacitor by formula: `inpcom.c` (47, lines 6945 to 6982) writes `reciproctc=1`
+as for the ohms and so divides the farads, where its manual multiplies (equation 3.13) and its plain capacitor does. Ours multiplies. (3) A formula's coefficients count from `tnom`, as the manual has it (5.1); `asrcload.c` counts from 27 degrees and has a FIXME at it. Upstream has all three still (5314f23, 23 December 2026). (2) and (3) are told where a
+deck uses them. `tran/behavioural_capacitor.sp` holds ngspice's rule for (2). *Where it is followed though it surprises:* `dtemp` and `temp` of an R or a C by formula and the
+coefficients of the `.model` it names are lost on the way to its B source; the manual's form for them (3.3.4, 3.3.9) has none of these, so they are left out here too, and that is told. SkyWater's `res_xhigh_po` names such a model, 25 degrees its `tnom`: 0.49% at 27 degrees, and the kit's own record is ngspice's.
+*Noise.* A resistor that follows the circuit makes none, as in ngspice, and a deck with a `.noise` is told so; `noisy=1` on one is refused. *Not in the default build:* the three take some 45 s of one core to compile, where the lead's line was ten (measured beside others' work; the size of the difference is what counts).

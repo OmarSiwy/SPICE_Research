@@ -120,6 +120,8 @@ def card(kind, seed, number, always):
     draws = (table, elementOf(kind))
     model, element = ({name: 0 if name in ZERO and dice.random() < 0.1 else draw(dice) for name, draw in values.items() if dice.random() < chance or name in always} for values in draws)
     down = dice.random() < 0.5
+    if kind == "mos2" and model.get("vmax") and not model.get("nfs"):
+        model["nfs"] = 1e10  # without it ngspice's current jumps at 0 V under the threshold, which is not followed (docs/DECISIONS.md M13)
     if down and mos and "vto" in model:
         model["vto"] = -model["vto"]
     return negative if down else positive, {"level": level} | model, element

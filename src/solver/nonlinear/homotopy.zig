@@ -28,6 +28,7 @@
 //!     - `pub fn append(holds: *Holds, row: u32, slot: u32, lane: u32, volts: f64) void`
 //! - `pub const Planes = struct`: the planes one load writes and reads.
 //! - `pub fn diagonalSlot(pattern: core.pattern.Pattern, row: u32) ?u32`
+//! - `pub fn carriesCurrent(pattern: core.pattern.Pattern, voltage: []const bool, node: u32) bool`
 //! - `pub fn load(targets: Targets, holds: Holds, ladder: *const Ladder, planes: Planes, pool: *exec.Pool, width: exec.Width) u64`
 
 const std = @import("std");
@@ -157,6 +158,20 @@ pub fn diagonalSlot(pattern: core.pattern.Pattern, row: u32) ?u32 {
     }.order) orelse return null;
     assert(column[found].index() == row);
     return first + @as(u32, @intCast(found));
+}
+
+/// Whether a branch current whose own equation reads `node` flows into it:
+/// a source sets its voltage, and a hold only moves that current (the
+/// `currents` of ngspice's `ZeroNoncurRow`). Costs the entries of `node`'s
+/// column and of those branches'. Asserts that `node` is an unknown of the pattern.
+pub fn carriesCurrent(pattern: core.pattern.Pattern, voltage: []const bool, node: u32) bool {
+    assert(node < pattern.unknownCount());
+    for (pattern.row_of[pattern.column_starts[node]..pattern.column_starts[node + 1]]) |reader| {
+        if (voltage[reader.index()]) continue;
+        const branch = pattern.row_of[pattern.column_starts[reader.index()]..pattern.column_starts[reader.index() + 1]];
+        if (std.mem.findScalar(core.UnknownId, branch, .from(node)) != null) return true;
+    }
+    return false;
 }
 
 /// Loads each lane's rung terms and held nodesets into `planes`. Returns

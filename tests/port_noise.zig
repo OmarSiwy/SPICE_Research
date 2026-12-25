@@ -34,14 +34,14 @@ const thermal = 4 * 1.380649e-23 * 300.15;
 // ---- private ----
 
 /// The correlation matrix of `ports`, a row of `ports.len` squared numbers a frequency.
-fn noiseOf(gpa: Allocator, arena: Allocator, circuit: *const Circuit, ports: []const port_noise.Port, sweep: @FieldType(port_noise.Params, "sweep")) ![]Complex {
+fn noiseOf(gpa: Allocator, arena: Allocator, circuit: *const Circuit, ports: []const port_noise.Port, silent: []const u32, sweep: @FieldType(port_noise.Params, "sweep")) ![]Complex {
     const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
     var pool: exec.Pool = try .init(gpa, testing.io, 2);
     defer pool.deinit(gpa);
     var ledger: probe.Ledger = try .init(gpa, 2, 4);
     defer ledger.deinit(gpa);
     const accuracy: core.Accuracy = .{ .reltol = 1e-9, .abstol = 1e-18, .vntol = 1e-12 };
-    const report = try run.run(gpa, arena, testing.io, &pool, &ledger, .{ .circuit = circuit, .accuracy = accuracy, .queries = &.{.{ .analysis = run.tagOf("port_noise"), .params = 0 }}, .parameters = .{ .op = &.{.{}}, .port_noise = &.{.{ .ports = ports, .sweep = sweep }} }, .machine = &machine });
+    const report = try run.run(gpa, arena, testing.io, &pool, &ledger, .{ .circuit = circuit, .accuracy = accuracy, .queries = &.{.{ .analysis = run.tagOf("port_noise"), .params = 0 }}, .parameters = .{ .op = &.{.{}}, .port_noise = &.{.{ .ports = ports, .silent = silent, .sweep = sweep }} }, .machine = &machine });
     try testing.expectEqual(sched.Status.complete, report.statuses[0]);
     const result = report.results[0];
     const found = try arena.alloc(Complex, result.npoints);
@@ -107,8 +107,8 @@ test "a passive network gives its ports the noise its impedances say, with and w
     defer arena.deinit();
     for ([_]bool{ false, true }) |silent| {
         var ports: [3]port_noise.Port = undefined;
-        for (&ports, ends, 0..) |*port, pair, index| port.* = .{ .plus = .from(@intCast(pair[0].?)), .minus = if (pair[1]) |node| .from(@intCast(node)) else ground, .resistor = if (silent) @intCast(index) else null };
-        const found = try noiseOf(gpa, arena.allocator(), &circuit, &ports, .{ .points = 1, .start = 1e8, .stop = 1e11 });
+        for (&ports, ends) |*port, pair| port.* = .{ .plus = .from(@intCast(pair[0].?)), .minus = if (pair[1]) |node| .from(@intCast(node)) else ground };
+        const found = try noiseOf(gpa, arena.allocator(), &circuit, &ports, if (silent) &.{ 0, 1, 2 } else &.{}, .{ .points = 1, .start = 1e8, .stop = 1e11 });
         for ([_]f64{ 1e8, 1e9, 1e10, 1e11 }, 0..) |hertz, point| {
             var admittance: [5][5]Complex = @splat(@splat(.init(0, 0)));
             const omega = 2 * std.math.pi * hertz;
@@ -179,8 +179,8 @@ test "an amplifier's noise at two ports of unlike impedance is ngspice's, turned
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    const ports = [2]port_noise.Port{ .{ .plus = .from(0), .resistor = 0 }, .{ .plus = .from(1), .resistor = 1 } };
-    const found = try noiseOf(gpa, arena.allocator(), &circuit, &ports, .{ .scale = .linear, .points = @intCast(fixture.len), .start = fixture[0].hertz, .stop = fixture[fixture.len - 1].hertz });
+    const ports = [2]port_noise.Port{ .{ .plus = .from(0) }, .{ .plus = .from(1) } };
+    const found = try noiseOf(gpa, arena.allocator(), &circuit, &ports, &.{ 0, 1 }, .{ .scale = .linear, .points = @intCast(fixture.len), .start = fixture[0].hertz, .stop = fixture[fixture.len - 1].hertz });
     for (fixture, 0..) |row, point| {
         var through: [2][2]Complex = undefined;
         for (0..2) |i| for (0..2) |j| {

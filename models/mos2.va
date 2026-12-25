@@ -26,10 +26,10 @@
 // root of Baum's quartic by its closed form; four Newton steps from the
 // Grove-Frohman value stood here, and where they missed the root the current
 // was up to five times off. The same day: the narrow-width term does not count
-// M, the punch-through limit without NSUB starts at the whole length, weak
-// inversion under a saturation voltage of 0 or less carries nothing, a junction
-// under -3 vt carries its whole saturation current, and a CBD or CBS of 0 that
-// is given is none, whatever CJ says.
+// M, the punch-through limit without NSUB starts at the whole length, a
+// junction under -3 vt carries its whole saturation current, and a CBD or CBS of
+// 0 that is given is none, whatever CJ says. Not followed: a saturation voltage
+// under 0, which without NFS lets a transistor under its threshold conduct.
 
 `include "constants.vams"
 `include "disciplines.vams"
@@ -430,7 +430,9 @@ module mos2(d, g, s, b);
                 (* vera_nodiff *) fx0 = fx;
                 fpx = ((4.0*xr + 3.0*q1)*xr + 2.0*q2)*xr + q3;
                 if (abs(fpx) > 1.0e-30) xr = xr - (fx - fx0)/fpx;
-                vdsat = xr*xr - phi_vbs;
+                // Under the threshold without surface states the least root lies under 0, and ngspice's current then jumps at
+                // vds = 0, up to 0.3 mA in a channel its own load calls off at rest (mos2load.c:911 beside :928): not here.
+                vdsat = max(xr*xr - phi_vbs, 0.0);
             end
         end
 
@@ -464,8 +466,7 @@ module mos2(d, g, s, b);
         // The full bulk-charge expression. bargd is barg at min(vds, vdsat)
         // (mos2load.c's barg in the linear region, bsarg in saturation) with
         // the same forward-bias guard as sarg.
-        // Baum's root can put vdsat under 0; at rest there is no current for it to carry (mos2load.c:909).
-        vdson = (vdsx > 1.0e-10) ? min(vdsx, vdsat) : vdsx;
+        vdson = min(vdsx, vdsat);
         if (vbx - vdson <= 0.0)
             bargd = sqrt(max(phi_vbs + vdson, 0.0));
         else
@@ -473,9 +474,8 @@ module mos2(d, g, s, b);
         body = bargd*bargd*bargd - sarg3;
         id   = beta*((vgseff - vbin - eta*vdson*0.5)*vdson - gamasd*body/1.5);
         if (nfs > 0.0) begin
-            if (vgsx < von) id = ((vdsat > 0.0) || (vdsx <= 1.0e-10)) ? id*exp(max((vgsx - von)/(vt*xn), -80.0)) : 0.0;
-        // mos2load.c's cutoff region; at rest it ends at von, under which the linear region's slope is negative (:912).
-        end else if ((vgsx <= vbin) || ((vdsx <= 1.0e-10) && (vgsx <= von))) id = 0.0;
+            if (vgsx < von) id = id*exp(max((vgsx - von)/(vt*xn), -80.0));
+        end else if (vgsx <= vbin) id = 0.0;             // mos2load.c's cutoff region
 
         // ============ junction and gate charges ===========================
         qbs = qdep(vbs, czbs, pbt, mj, fc) + qdep(vbs, czbssw, pbt, mjsw, fc);
