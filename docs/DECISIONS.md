@@ -6666,7 +6666,6 @@ GlobalFoundries' smallest 3.3 V pair, 12,000 runs for 3,000: mismatch n 23.98 an
 
 **NL25. An `.ic` without `uic` is held while a transient's own operating point is solved.** The deck's nodes go to the core as `Point.held` (C16) on a row of the `op` table that only the transient starts from; an `.op`, `.dc` or `.ac` beside it is the circuit's own, as in ngspice, and a note says that the first two do not use the card.
 *One place for the rule, the core's* (`operating_point/held.zig`): a node that a source holds at the card's volts already is left out without a word, for `.ic v(vdd)=1.8` beside a supply of 1.8 V stands in half of all decks; at other volts it is refused, where ngspice runs on with 5e9 A for half a volt. The reader says so with the deck's name of the node and both voltages.
-For that it asks for the point as a query of its own, which is not shown: a transient whose point is refused ends as cancelled and says nothing of why (request 81), and a point asked for twice is solved once.
 An `.ic` beats a `.nodeset` on the same node, and the last card a node's earlier ones.
 *Two reasons a circuit has no operating point that a user can mend* are named after a run that failed (`starts.loopOf`): a coil straight across a source, and a loop of coils and sources; ngspice finds one of the many answers by a transient (request 80).
 *Held by* the closed form of an RC let go, ngspice 47's end of a latch written to one side, and the corpus.

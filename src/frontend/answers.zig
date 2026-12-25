@@ -127,7 +127,6 @@ pub const Answers = struct {
         const arena = answers.arena;
         for (report.refusals) |refusal| answers.refusal = answers.refusal orelse refusal;
         for (report.results, report.statuses, job.asks, 0..) |result, status, ask, query| {
-            if (ask.is_silent) continue;
             // The runs of one card's ports follow each other, and the last has them all behind it.
             if (ask.ports.len > 0 and query + 1 < job.asks.len and job.asks[query + 1].control == ask.control) continue;
             var named = try naming.shown(arena, &job.built.names, if (ask.held) |held| try begun(arena, result, held) else result, ask.without);
