@@ -470,11 +470,7 @@ fn Batch(comptime T: type) type {
             T.stampLinear(context.system, context.circuit, self.stage, &self.planes, self.volts, context.pool, context.width, site);
             @memcpy(self.base, self.planes.offset);
             // A start given by its nodes does not say where a transistor's own are: the devices at zero volts do.
-            const given = for (0..count) |lane| (if (table[lanes.parameterRow(lane)].start == .initial) break assembly.seed_inner.has(context.circuit)) else false;
-            if (given) {
-                assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
-                assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
-            }
+            const given = for (0..count) |lane| (if (table[lanes.parameterRow(lane)].start == .initial) break assembly.seed_inner.ask(context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site)) else false;
             for (0..count) |lane| {
                 const values = startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome);
                 for (values, 0..) |value, unknown| self.x[laneIndex(unknown, lane, count)] = value;

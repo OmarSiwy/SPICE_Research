@@ -8,12 +8,13 @@
 //! Cites: ngspice 47 `mos1ic.c`, `bjtgetic.c`, `diogetic.c`, `b3soiddgetic.c`; docs/DECISIONS.md DN5.
 //!
 //! Contents:
-//! - `pub fn has(circuit: *const Circuit) bool`
+//! - `pub fn ask(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) bool`
 //! - `pub fn seed(circuit: *const Circuit, layout: Layout, stage: *const Stage, x: []f64) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
+const exec = @import("exec");
 const device = @import("device");
 const root = @import("root.zig");
 const staged = @import("staged.zig");
@@ -28,6 +29,40 @@ const tie_least = 1e-9;
 /// The share of a node's largest conductance that ties it. A channel at zero volts may conduct more than the resistance
 /// beside it, a junction there conducts far less.
 const tie_share = 1e-3;
+
+/// Evaluates every device for `seed`, with `x` zero throughout, where some have inner nodes; whether some have.
+pub fn ask(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: root.Site) bool {
+    for (circuit.batches) |batch| {
+        if (batch.plane == .iteration and batch.first_internal != .none) break;
+    } else return false;
+    root.seedLimits(circuit, layout, stage, x, pool);
+    root.linearize(.iteration, circuit, layout, stage, x, pool, width, site);
+    return true;
+}
+
+/// Moves the inner nodes of every device that has them all at zero in `x` to the volts of the terminals they lie
+/// behind, and leaves every other unknown. `x` is laid out as `linearize`'s; `stage` is as `ask` left it. Allocates nothing.
+pub fn seed(circuit: *const Circuit, layout: Layout, stage: *const Stage, x: []f64) void {
+    const lanes = stage.lane_count;
+    assert(x.len == @as(usize, layout.entry_count) * lanes);
+    for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| if (batch.plane == .iteration and batch.first_internal != .none) {
+        const own = terminalsOf(circuit, layout, stage, index);
+        for (0..@as(usize, offsets.instance_count) * lanes) |element| {
+            var at: [unknowns_max]usize = undefined;
+            var given = false;
+            for (at[0 .. batch.terminal_count + batch.internal_count], 0..) |*place, unknown| {
+                place.* = core.lanes.laneIndex(layout.entries[offsets.first_unknown + unknown * offsets.instance_count + element / lanes], element % lanes, lanes);
+                if (unknown >= batch.terminal_count and batch.ownsInternal(@intCast(unknown - batch.terminal_count))) given = given or x[place.*] != 0;
+            }
+            if (given) continue;
+            for (own[batch.terminal_count..], batch.terminal_count..) |terminal, unknown| if (terminal != absent) {
+                x[at[unknown]] = x[at[terminal]];
+            };
+        }
+    };
+}
+
+// ---- private ----
 
 /// Per unknown of the devices of batch `index` the terminal whose volts it starts at, `absent` for one that nothing ties: from
 /// the partials `stage` holds of the first of them at zero volts. A resistance conducts both ways; what goes one way is a
@@ -63,34 +98,4 @@ fn terminalsOf(circuit: *const Circuit, layout: Layout, stage: *const Stage, ind
         }
     }
     return own;
-}
-
-/// Whether some device has inner nodes that `seed` may move.
-pub fn has(circuit: *const Circuit) bool {
-    return for (circuit.batches) |batch| {
-        if (batch.plane == .iteration and batch.first_internal != .none) break true;
-    } else false;
-}
-
-/// Moves the inner nodes of every device that has them all at zero in `x` to the volts of the terminals they lie
-/// behind, and leaves every other unknown. `x` is laid out as `linearize`'s; `stage` is as `linearize` of the iteration
-/// plane left it with every unknown at zero. Allocates nothing.
-pub fn seed(circuit: *const Circuit, layout: Layout, stage: *const Stage, x: []f64) void {
-    const lanes = stage.lane_count;
-    assert(x.len == @as(usize, layout.entry_count) * lanes);
-    for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| if (batch.plane == .iteration and batch.first_internal != .none) {
-        const own = terminalsOf(circuit, layout, stage, index);
-        for (0..@as(usize, offsets.instance_count) * lanes) |element| {
-            var at: [unknowns_max]usize = undefined;
-            var given = false;
-            for (at[0 .. batch.terminal_count + batch.internal_count], 0..) |*place, unknown| {
-                place.* = core.lanes.laneIndex(layout.entries[offsets.first_unknown + unknown * offsets.instance_count + element / lanes], element % lanes, lanes);
-                if (unknown >= batch.terminal_count and batch.ownsInternal(@intCast(unknown - batch.terminal_count))) given = given or x[place.*] != 0;
-            }
-            if (given) continue;
-            for (own[batch.terminal_count..], batch.terminal_count..) |terminal, unknown| if (terminal != absent) {
-                x[at[unknown]] = x[at[terminal]];
-            };
-        }
-    };
 }

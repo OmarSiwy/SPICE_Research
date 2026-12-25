@@ -359,8 +359,7 @@ test "every inner node of every model starts at the terminal it lies behind, or 
         const x = try gpa.alloc(f64, layout.entry_count);
         defer gpa.free(x);
         @memset(x, 0);
-        assembly.seedLimits(&circuit, layout, &stage, x, &pool);
-        assembly.linearize(.iteration, &circuit, layout, &stage, x, &pool, .w1, .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) });
+        try testing.expect(assembly.seed_inner.ask(&circuit, layout, &stage, x, &pool, .w1, .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) }));
         const own = circuit.batches[0];
         try testing.expectEqual(kind, device.kindOf(own)); // no kernel, whose unknowns have numbers of their own
         for (0..record.terminal_count) |terminal| {
