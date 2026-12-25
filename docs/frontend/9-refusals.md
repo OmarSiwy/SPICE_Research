@@ -42,9 +42,11 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | `.meas fft` | the figures `.fft` gives by itself |
 | `.ic` without `uic` | `uic`, or `.nodeset` |
 | `ic=` on an element, under `uic` | `.ic` with its nodes |
-| noise away from 27 degrees, or of each element apart | none yet |
+| noise away from 27 degrees | none yet |
 | a negative resistance | `G` with its own nodes as control |
-| `.pss`, `.pac`, `.pnoise`, `.trannoise`, `.disto`, `.hb`, `.mc` and other cards of ESpice | none yet |
+| more than one tone in `.hb`; `.pss` beside `.hb`; small signals and noise about an oscillator | two decks; none yet |
+| 1/f noise in `.hbnoise`, `.pnoise` and `.trannoise` | `.noise`, which has it; a warning says where it is missing |
+| `.disto`, `.mc`, `.phasenoise`, `.stb` and other cards of ESpice | none yet |
 | `.control` blocks | the cards of the deck; the block is set aside with a warning |
 | Verilog-A at run time (`.hdl`, `.va` files) | build the model in |
 

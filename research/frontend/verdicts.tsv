@@ -93,10 +93,10 @@ pass	aliases/jitter.sp	'.jitter' is no card this reader knows
 pass	aliases/montecarlo.sp	'.montecarlo' is no card this reader knows
 pass	aliases/power.sp	'.power' is no card this reader knows
 pass	aliases/sn.sp	'.sn' is no card this reader knows
-pass	aliases/snac.sp	'.pss' is no card this reader knows
-pass	aliases/snnoise.sp	'.pss' is no card this reader knows
+pass	aliases/snac.sp	'.snac' is no card this reader knows
+pass	aliases/snnoise.sp	'.snnoise' is no card this reader knows
 pass	aliases/snosc.sp	'.snosc' is no card this reader knows
-pass	aliases/snxf.sp	'.pss' is no card this reader knows
+pass	aliases/snxf.sp	'.snxf' is no card this reader knows
 pass	aliases/stimuli.sp	'.stimuli' is no card this reader knows
 pass	aliases/tran_noise.sp	'.tran_noise' is no card this reader knows
 pass	aliases/value_scale.sp	a controlled source by 'value' is not built, only a linear one
@@ -211,7 +211,7 @@ pass	dc/device_vbic_gummel.sp
 pass	dc/device_vbic_output.sp	
 wrong	dc/device_vbic_temp.sp	DC transfer characteristic: no column i(q1)
 pass	dc/device_vdmos_output.sp	
-wrong	dc/diode_area_sidewall.sp	DC transfer characteristic: i(va)[0] = 2.35682998, not 2.356824271793954
+wrong	dc/diode_area_sidewall.sp	DC transfer characteristic: i(va)[0] = 2.66634055, not 2.356824271793954
 pass	dc/diode_forward.sp	
 pass	dc/diode_reverse.sp	
 pass	dc/diode_reverse_continuation.sp	
@@ -275,43 +275,43 @@ pass	four/phase_90.sp
 refused	four/polynomial_2.sp	the engine has no 'B' element
 refused	four/polynomial_3.sp	the engine has no 'B' element
 pass	four/sine.sp	
-refused	hb/current_driven_rc.sp	'.hb' is no card this reader knows
-refused	hb/dc_offset.sp	'.hb' is no card this reader knows
-refused	hb/diode_clipper.sp	'.hb' is no card this reader knows
-refused	hb/diode_rectifier_rc.sp	'.hb' is no card this reader knows
-refused	hb/fast_rc.sp	'.hb' is no card this reader knows
-refused	hb/kinduc_pair.sp	'.hb' is no card this reader knows
-refused	hb/lc_oscillator.sp	'.hb' is no card this reader knows
-refused	hb/negative_dc.sp	'.hb' is no card this reader knows
-refused	hb/one_harmonic.sp	'.hb' is no card this reader knows
-refused	hb/polynomial_2.sp	'.hb' is no card this reader knows
-refused	hb/polynomial_3.sp	'.hb' is no card this reader knows
-refused	hb/rc.sp	'.hb' is no card this reader knows
-refused	hb/rc_amplitude.sp	'.hb' is no card this reader knows
-refused	hb/ring_oscillator.sp	'.hb' is no card this reader knows
-refused	hb/subharms_cubic.sp	'.hb' is no card this reader knows
-refused	hb/subharms_two_tone_square.sp	'.hb' is no card this reader knows
-refused	hb/sweep_two_tone_cubic.sp	'.hb' is no card this reader knows
-refused	hb/three_tone_cubic.sp	'.hb' is no card this reader knows
-refused	hb/two_tone_box_square.sp	'.hb' is no card this reader knows
-refused	hb/two_tone_cubic_im3.sp	'.hb' is no card this reader knows
-refused	hb/two_tone_diode.sp	'.hb' is no card this reader knows
-refused	hb/two_tone_diode_vacask.sp	'.hb' is no card this reader knows
-refused	hbac/ideal_multiplier.sp	'.hbac' is no card this reader knows
-refused	hbac/multitone_multiplier.sp	'.hb' is no card this reader knows
-refused	hbac/multitone_rc.sp	'.hb' is no card this reader knows
-refused	hbac/rc.sp	'.hbac' is no card this reader knows
-refused	hbac/ss_tone_multiplier.sp	'.hb' is no card this reader knows
-refused	hbac/two_poles_hspice.sp	'.hb' is no card this reader knows
-refused	hbnoise/differential_rc.sp	'.hbnoise' is no card this reader knows
-refused	hbnoise/lti_rc.sp	'.hbnoise' is no card this reader knows
-refused	hbnoise/lti_rc_hspice.sp	'.hb' is no card this reader knows
-refused	hbnoise/multiplier_1.sp	'.hbnoise' is no card this reader knows
-refused	hbnoise/multiplier_2.sp	'.hbnoise' is no card this reader knows
-refused	hbnoise/multitone_multiplier.sp	'.hb' is no card this reader knows
-refused	hbxf/multitone_rc.sp	'.hb' is no card this reader knows
+pass	hb/current_driven_rc.sp	
+pass	hb/dc_offset.sp	
+pass	hb/diode_clipper.sp	
+pass	hb/diode_rectifier_rc.sp	
+pass	hb/fast_rc.sp	
+refused	hb/kinduc_pair.sp	the engine has no 'K' element
+refused	hb/lc_oscillator.sp	the engine has no 'B' element
+pass	hb/negative_dc.sp	
+pass	hb/one_harmonic.sp	
+refused	hb/polynomial_2.sp	the engine has no 'B' element
+refused	hb/polynomial_3.sp	the engine has no 'B' element
+pass	hb/rc.sp	
+pass	hb/rc_amplitude.sp	
+refused	hb/ring_oscillator.sp	the engine has no 'B' element
+refused	hb/subharms_cubic.sp	the engine has no 'B' element
+refused	hb/subharms_two_tone_square.sp	the engine has no 'B' element
+refused	hb/sweep_two_tone_cubic.sp	the engine has no 'B' element
+refused	hb/three_tone_cubic.sp	the engine has no 'B' element
+refused	hb/two_tone_box_square.sp	the engine has no 'B' element
+refused	hb/two_tone_cubic_im3.sp	the engine has no 'B' element
+refused	hb/two_tone_diode.sp	a circuit driven by more than one tone is not built
+refused	hb/two_tone_diode_vacask.sp	a circuit driven by more than one tone is not built
+refused	hbac/ideal_multiplier.sp	the engine has no 'B' element
+refused	hbac/multitone_multiplier.sp	the engine has no 'B' element
+refused	hbac/multitone_rc.sp	a circuit driven by more than one tone is not built
+pass	hbac/rc.sp	
+refused	hbac/ss_tone_multiplier.sp	the engine has no 'B' element
+pass	hbac/two_poles_hspice.sp	
+refused	hbnoise/differential_rc.sp	an output between two nodes is not built
+pass	hbnoise/lti_rc.sp	
+pass	hbnoise/lti_rc_hspice.sp	
+refused	hbnoise/multiplier_1.sp	the engine has no 'B' element
+refused	hbnoise/multiplier_2.sp	the engine has no 'B' element
+refused	hbnoise/multitone_multiplier.sp	the engine has no 'B' element
+refused	hbxf/multitone_rc.sp	'.hbxf' is no card this reader knows
 refused	hbxf/rc.sp	'.hbxf' is no card this reader knows
-refused	hbxf/two_poles_hspice.sp	'.hb' is no card this reader knows
+refused	hbxf/two_poles_hspice.sp	'.hbxf' is no card this reader knows
 refused	hdl/a09_absdelay_accepted_only.sp	'.hdl' is no card this reader knows
 refused	hdl/a09_abstime_per_attempt.sp	'.hdl' is no card this reader knows
 refused	hdl/a09_analog_initial_once.sp	'.hdl' is no card this reader knows
@@ -378,10 +378,10 @@ pass	hspice/fft_rect_ngspice.sp
 pass	hspice/gmindc.sp	
 refused	hspice/gshunt.sp	no method is called 'bdf'
 pass	hspice/gshunt_ngspice.sp	
-refused	hspice/hblin_mixer.sp	'.hb' is no card this reader knows
-refused	hspice/hblin_mixer_ngspice.sp	'.hb' is no card this reader knows
-refused	hspice/hblin_noise.sp	'.hb' is no card this reader knows
-refused	hspice/hblin_noise_ngspice.sp	'.hb' is no card this reader knows
+refused	hspice/hblin_mixer.sp	'.hblin' is no card this reader knows
+refused	hspice/hblin_mixer_ngspice.sp	'.hblin' is no card this reader knows
+refused	hspice/hblin_noise.sp	'.hblin' is no card this reader knows
+refused	hspice/hblin_noise_ngspice.sp	'.hblin' is no card this reader knows
 refused	hspice/hspice_expressions.sp	no element's name opens with '''
 refused	hspice/laplace_source.sp	a controlled source by 'laplace' is not built, only a linear one
 refused	hspice/lin_line.sp	'.lin' is no card this reader knows
@@ -405,7 +405,7 @@ refused	hspice/meas_lstb_ngspice.sp	'.lstb' is no card this reader knows
 refused	hspice/meas_match.sp	'.variation' is no card this reader knows
 refused	hspice/meas_match_ngspice.sp	'.variation' is no card this reader knows
 refused	hspice/meas_ptdnoise.sp	'.sn' is no card this reader knows
-refused	hspice/meas_ptdnoise_ngspice.sp	'.pss' is no card this reader knows
+refused	hspice/meas_ptdnoise_ngspice.sp	'.ptdnoise' is no card this reader knows
 refused	hspice/net_one_port.sp	'.net' is no card this reader knows
 refused	hspice/net_one_port_ngspice.sp	'.net' is no card this reader knows
 refused	hspice/net_tpad_y.sp	'.net' is no card this reader knows
@@ -425,9 +425,9 @@ refused	hspice/port_series_z0.sp	the engine has no 'P' element
 refused	hspice/power.sp	'.power' is no card this reader knows
 pass	hspice/power_ngspice.sp	
 refused	hspice/ptdnoise_diode.sp	'.sn' is no card this reader knows
-refused	hspice/ptdnoise_diode_ngspice.sp	'.pss' is no card this reader knows
+refused	hspice/ptdnoise_diode_ngspice.sp	'.ptdnoise' is no card this reader knows
 refused	hspice/ptdnoise_time_sweep.sp	'.sn' is no card this reader knows
-refused	hspice/ptdnoise_time_sweep_ngspice.sp	'.pss' is no card this reader knows
+refused	hspice/ptdnoise_time_sweep_ngspice.sp	'.ptdnoise' is no card this reader knows
 pass	hspice/pz_source.sp	
 wrong	hspice/resistor_default_tnom.sp	Operating Point: i(v1)[0] = -0.000505050505, not -0.0005
 refused	hspice/s_element.sp	this card ends before its nodes and what follows them
@@ -468,9 +468,9 @@ pass	invalid/current_into_capacitor_dc.sp
 pass	invalid/current_into_open_node.sp	
 pass	invalid/dc_missing_source.sp	'Missing' is no source, no parameter and no 'temp'
 pass	invalid/disto_f2_without_source.sp	'.disto' is no card this reader knows
-pass	invalid/floating_sense_node_hb.sp	'.hb' is no card this reader knows
+pass	invalid/floating_sense_node_hb.sp	the engine has no 'B' element
 pass	invalid/floating_sense_node_op.sp	the engine has no 'B' element
-pass	invalid/hb_negative_frequency.sp	'.hb' is no card this reader knows
+pass	invalid/hb_negative_frequency.sp	a circuit repeats with a frequency above zero, not -1000
 pass	invalid/hspice_brace_behavioural.sp	a controlled source by 'vol' is not built, only a linear one
 wrong	invalid/hspice_brace_expression.sp	accepted, and it must be refused
 wrong	invalid/hspice_brace_measure.sp	accepted, and it must be refused
@@ -529,7 +529,7 @@ refused	mosra/nmos_dc_stress.sp	'.appendmodel' is no card this reader knows
 refused	mosra/nmos_dc_stress_ngspice.sp	'.appendmodel' is no card this reader knows
 refused	mosra/nmos_dtemp_arrhenius.sp	'.appendmodel' is no card this reader knows
 refused	mosra/nmos_dtemp_arrhenius_ngspice.sp	'.appendmodel' is no card this reader knows
-refused	multi_analysis/bench_hb_tline_guard.sp	'.hb' is no card this reader knows
+refused	multi_analysis/bench_hb_tline_guard.sp	the engine has no 'T' element
 pass	multi_analysis/bench_ngspice_lowpass_filter.sp	
 pass	multi_analysis/bench_ngspice_rca3040.sp	
 refused	multi_analysis/bench_ngspice_res_array.sp	a value of its own for small signals is not built
@@ -705,40 +705,40 @@ refused	optimize/two_param_ladder.sp	'sweep' is no source, no parameter and no '
 refused	optimize/two_param_ladder_ngspice.sp	'sweep' is no source, no parameter and no 'temp'
 refused	optimize/unreachable_goal.sp	'sweep' is no source, no parameter and no 'temp'
 refused	optimize/unreachable_goal_ngspice.sp	'sweep' is no source, no parameter and no 'temp'
-refused	pac/divider.sp	'.pac' is no card this reader knows
-refused	pac/ideal_multiplier_1.sp	'.pac' is no card this reader knows
-refused	pac/ideal_multiplier_2.sp	'.pac' is no card this reader knows
-refused	pac/rc.sp	'.pac' is no card this reader knows
-refused	pac/two_poles.sp	'.pac' is no card this reader knows
+pass	pac/divider.sp	
+refused	pac/ideal_multiplier_1.sp	the engine has no 'B' element
+refused	pac/ideal_multiplier_2.sp	the engine has no 'B' element
+pass	pac/rc.sp	
+pass	pac/two_poles.sp	
 refused	phasenoise/acphasenoise_rc.sp	'.acphasenoise' is no card this reader knows
 refused	phasenoise/acphasenoise_rc_ngspice.sp	noise at 25 degrees is not built, only at 27
-refused	phasenoise/am_noise.sp	'.hb' is no card this reader knows
-refused	phasenoise/lc_oscillator.sp	'.hb' is no card this reader knows
-refused	phasenoise/meas_phasenoise.sp	'.hb' is no card this reader knows
-refused	phasenoise/varactor_flicker.sp	'.hb' is no card this reader knows
-refused	pnoise/clamped_output.sp	'.pnoise' is no card this reader knows
-refused	pnoise/differential_rc.sp	'.pnoise' is no card this reader knows
-refused	pnoise/lti_rc_sidebands_0.sp	'.pnoise' is no card this reader knows
-refused	pnoise/lti_rc_sidebands_1.sp	'.pnoise' is no card this reader knows
-refused	pnoise/lti_rc_sidebands_3.sp	'.pnoise' is no card this reader knows
-refused	pnoise/lti_rc_sidebands_7.sp	'.pnoise' is no card this reader knows
-refused	pnoise/noise_multiplier_1.sp	'.pnoise' is no card this reader knows
-refused	pnoise/noise_multiplier_2.sp	'.pnoise' is no card this reader knows
-refused	pss/bench_pss_diode_rect_driven.sp	'.pss' is no card this reader knows
-refused	pss/bench_pss_rlc_driven.sp	'.pss' is no card this reader knows
-refused	pss/dc_is_periodic.sp	'.pss' is no card this reader knows
-refused	pss/diode_clipper.sp	'.pss' is no card this reader knows
-refused	pss/diode_rectifier_rc.sp	'.pss' is no card this reader knows
-refused	pss/polynomial_2.sp	'.pss' is no card this reader knows
-refused	pss/polynomial_3.sp	'.pss' is no card this reader knows
-refused	pss/rc_default.sp	'.pss' is no card this reader knows
-refused	pss/rc_fast.sp	'.pss' is no card this reader knows
-refused	pss/rc_minimal_grid.sp	'.pss' is no card this reader knows
-refused	pss/rc_negative_amplitude.sp	'.pss' is no card this reader knows
-refused	pss/rc_offset.sp	'.pss' is no card this reader knows
-refused	pss/rc_slow_settling.sp	'.pss' is no card this reader knows
-refused	pss/ring_oscillator.sp	'.pss' is no card this reader knows
-refused	pss/ring_oscillator_krylov.sp	'.pss' is no card this reader knows
+refused	phasenoise/am_noise.sp	'.phasenoise' is no card this reader knows
+refused	phasenoise/lc_oscillator.sp	'.phasenoise' is no card this reader knows
+refused	phasenoise/meas_phasenoise.sp	'.phasenoise' is no card this reader knows
+refused	phasenoise/varactor_flicker.sp	'.phasenoise' is no card this reader knows
+pass	pnoise/clamped_output.sp	
+refused	pnoise/differential_rc.sp	an output between two nodes is not built
+pass	pnoise/lti_rc_sidebands_0.sp	
+pass	pnoise/lti_rc_sidebands_1.sp	
+pass	pnoise/lti_rc_sidebands_3.sp	
+pass	pnoise/lti_rc_sidebands_7.sp	
+refused	pnoise/noise_multiplier_1.sp	the engine has no 'B' element
+refused	pnoise/noise_multiplier_2.sp	the engine has no 'B' element
+pass	pss/bench_pss_diode_rect_driven.sp	
+pass	pss/bench_pss_rlc_driven.sp	
+pass	pss/dc_is_periodic.sp	
+pass	pss/diode_clipper.sp	
+pass	pss/diode_rectifier_rc.sp	
+refused	pss/polynomial_2.sp	the engine has no 'B' element
+refused	pss/polynomial_3.sp	the engine has no 'B' element
+pass	pss/rc_default.sp	
+pass	pss/rc_fast.sp	
+pass	pss/rc_minimal_grid.sp	
+pass	pss/rc_negative_amplitude.sp	
+pass	pss/rc_offset.sp	
+pass	pss/rc_slow_settling.sp	
+refused	pss/ring_oscillator.sp	the engine has no 'B' element
+refused	pss/ring_oscillator_krylov.sp	the engine has no 'B' element
 refused	pxf/divider.sp	'.pxf' is no card this reader knows
 refused	pxf/rc.sp	'.pxf' is no card this reader knows
 refused	pxf/two_poles.sp	'.pxf' is no card this reader knows
@@ -1053,18 +1053,18 @@ wrong	tran/uic_t0_row.sp	Transient Analysis: i(v1)[0] = 0, not -0.002
 pass	tran/vdmos_gate_charge.sp	
 refused	tran/zero_abstol_vntol.sp	'abstol' is out of its range
 refused	tran/zero_vntol_chgtol.sp	'vntol' is out of its range
-refused	tran_noise/hspice_samples.sp	'.trannoise' is no card this reader knows
-refused	tran_noise/hspice_samples_ngspice.sp	'.trannoise' is no card this reader knows
-refused	tran_noise/hspice_sde_flicker.sp	'.trannoise' is no card this reader knows
-refused	tran_noise/hspice_sde_flicker_ngspice.sp	'.trannoise' is no card this reader knows
-refused	tran_noise/hspice_sde_rc.sp	'.trannoise' is no card this reader knows
-refused	tran_noise/hspice_sde_rc_ngspice.sp	'.trannoise' is no card this reader knows
-refused	tran_noise/ideal_clamp_-2.sp	'.trannoise' is no card this reader knows
-refused	tran_noise/ideal_clamp_0.sp	'.trannoise' is no card this reader knows
-refused	tran_noise/ideal_clamp_2.sp	'.trannoise' is no card this reader knows
-refused	tran_noise/jfet_flicker.sp	'.trannoise' is no card this reader knows
-refused	tran_noise/jfet_flicker_ngspice.sp	'.trannoise' is no card this reader knows
-refused	tran_noise/rc_equilibrium.sp	'.trannoise' is no card this reader knows
+refused	tran_noise/hspice_samples.sp	'samples' is not read: the noise is worked out, no sample of it drawn
+refused	tran_noise/hspice_samples_ngspice.sp	noise at 25 degrees is not built, only at 27
+refused	tran_noise/hspice_sde_flicker.sp	'method' is not read: the noise is worked out, no sample of it drawn
+refused	tran_noise/hspice_sde_flicker_ngspice.sp	noise at 25 degrees is not built, only at 27
+refused	tran_noise/hspice_sde_rc.sp	'method' is not read: the noise is worked out, no sample of it drawn
+refused	tran_noise/hspice_sde_rc_ngspice.sp	noise at 25 degrees is not built, only at 27
+refused	tran_noise/ideal_clamp_-2.sp	this card is about the '.tran' above it, and there is none
+refused	tran_noise/ideal_clamp_0.sp	this card is about the '.tran' above it, and there is none
+refused	tran_noise/ideal_clamp_2.sp	this card is about the '.tran' above it, and there is none
+refused	tran_noise/jfet_flicker.sp	'fmin' is not read: the noise is worked out, no sample of it drawn
+refused	tran_noise/jfet_flicker_ngspice.sp	noise at 25 degrees is not built, only at 27
+refused	tran_noise/rc_equilibrium.sp	this card is about the '.tran' above it, and there is none
 refused	variants/alter_cumulative.sp	'.alter' is no card this reader knows
 refused	variants/alter_cumulative_ngspice.sp	'.alter' is no card this reader knows
 refused	variants/alter_if_block.sp	'.alter' is no card this reader knows

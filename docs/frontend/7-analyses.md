@@ -15,6 +15,10 @@ A deck may ask for as many as it likes. They run in the order of the cards, each
 | `.sp dec 20 1meg 10g` | S-, Y- and Z-parameters between ports |
 | `.four 1meg v(out)` | the harmonics and the distortion of a transient |
 | `.fft v(out) np=4096 window=hann` | its spectrum, and a converter's figures |
+| `.pss 1meg 256`, `.hb 1meg 16` | where a driven circuit ends up, as a wave or as harmonics |
+| `.hb v(out) 1g 16` | an oscillator, and its frequency |
+| `.hbac dec 5 1k 1meg`, `.hbnoise v(out) vin dec 5 1k 1meg` | small signals and noise about the `.hb` above |
+| `.trannoise v(out)` | the noise at moments of a transient |
 | `.step param r list 1k 2k` | everything, once per value |
 
 ## .op
@@ -205,6 +209,73 @@ FFT Figures v(out): 1 point
 - `freq=` names the fundamental of the figures, which is else the largest bin.
 
 A spectrum is as clean as the transient is fine. Between two points the curve is a straight line, which for a sine of `n` points a period is an error of `(2π/n)²/8`: 5 parts in a million for 1,000 points, 5 in 10,000 for 100. Choose the step of `.tran` by the distortion you want to see, and lower `reltol` with it.
+
+## .pss, .hb
+
+A slow filter or a rectifier takes a transient hundreds of periods to settle. These two go straight to where it ends up. All sources that move must fit into one period of the frequency on the card.
+
+- `.pss 1k 256` gives one period as a wave, in 256 steps. It is off by about `(2π/256)²/12` of itself.
+- `.hb 1k 16` gives the mean and 16 harmonics, complex, each the cosine that makes it: `v(out)` at 1 kHz is `-1j` for `sin(0 1 1k)`. It is exact for smooth waves; for square ones ask for many. It is solved with 32 or more however few you ask for.
+
+An oscillator has no source that sets its period. Name a node that swings, and guess the frequency:
+
+```spice
+A ring of three finds its frequency
+.model n nmos level=1 vto=0.5 kp=200u
+.model p pmos level=1 vto=-0.5 kp=80u
+.subckt inv in out vdd
+mn out in 0 0 n w=2u l=1u
+mp out in vdd vdd p w=5u l=1u
+cl out 0 100f
+.ends
+vdd vdd 0 1.8
+x1 a b vdd inv
+x2 b c vdd inv
+x3 c a vdd inv
+.hb v(a) 500meg 3
+.save v(a)
+.end
+```
+
+```text
+Oscillation: 1 point
+  frequency                3.273285e8
+  period                   3.055035e-9
+```
+
+It is let go from rest with that node pushed aside, or from the deck's `.ic`, and runs for forty of the guessed periods before the exact search. A ring of five of SkyWater's transistors was found from a fifth of its frequency to five times it. If the node does not swing by then, the card is refused.
+
+A deck has either `.pss` or `.hb`, not both, and one tone.
+
+## .hbac, .pac, .hbnoise, .pnoise
+
+What a mixer does to a small signal depends on where in its period it is, so a signal at `f` comes out at `f` and at every `f + k·f0`. With an `ac` value on a source, `.hbac dec 5 1k 1meg` after a `.hb` gives a column for each: `v(out)_h0` is the gain at the signal's own frequency, `v(out)_h1` what lands one tone above, `v(out)_h-1` one below. `.save v(out)` keeps them all.
+
+`.hbnoise v(out) vin dec 5 1k 1meg` is the noise at the output, `onoise_spectrum`, with what every harmonic folds down to it, and the part of each element. White noise only: 1/f noise is left out, and a warning says so where a model has any.
+
+`.pac 1meg dec 5 1k 100k 3` and `.pnoise v(out) vin dec 5 1k 100k 1meg` are the same with the tone on the card and no `.hb`. About an oscillator neither is built.
+
+## .trannoise
+
+How far noise scatters an output at a moment of the transient above it. No sample is drawn: the number is what infinitely many would give. The circuit is quiet before the transient begins.
+
+```spice
+Noise of a resistor charging a capacitor
+r1 out 0 1k
+c1 out 0 1p
+.tran 5p 3n
+.trannoise v(out) time=1n
+.end
+```
+
+```text
+Transient Noise Analysis: 1 point
+  time                     1.000000e-9
+  onoise                   5.985972e-5
+  onoise_r1_thermal        3.583186e-9
+```
+
+`onoise` is in volts, the parts in volts squared. Without `time=` there are 20 moments, with `points=50` fifty. This one is `sqrt(kT/C·(1 - exp(-2)))` by hand.
 
 ## Options
 
