@@ -32,9 +32,10 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const cursors = @import("cursor.zig");
-const Builtin = @import("builtin.zig").Builtin;
-const arguments_max = @import("builtin.zig").arguments_max;
-const pow = @import("builtin.zig").pow;
+const builtins = @import("builtin.zig");
+const Builtin = builtins.Builtin;
+const arguments_max = builtins.arguments_max;
+const pow = builtins.pow;
 const names = @import("names.zig");
 const number = @import("number.zig");
 const outlines = @import("outline.zig");
@@ -99,9 +100,9 @@ pub const Evaluator = struct {
     watched: ?*Frame = null,
     outside: std.ArrayList(Argument) = .empty,
     /// Where the value at hand last asked for a voltage or a current, and
-    /// where it took a negative number to a power.
+    /// whether it took a power that a parameter has otherwise.
     probe: ?Place = null,
-    turn: ?Place = null,
+    is_by_source: bool = false,
     /// Where what follows the circuit is written down; null where a value may not follow it.
     writes: ?*Formula = null,
     /// The numbers of this run of a Monte Carlo; null for a deck that has none.
@@ -123,22 +124,27 @@ pub const Evaluator = struct {
     }
 
     fn read(evaluator: *Evaluator, cursor: *Cursor, into: ?*Formula, closed: bool) Error!f64 {
-        const outer = .{ evaluator.probe, evaluator.turn, evaluator.writes };
-        defer evaluator.probe, evaluator.turn, evaluator.writes = outer;
-        evaluator.probe, evaluator.turn, evaluator.writes = .{ null, null, into };
+        const outer = .{ evaluator.probe, evaluator.is_by_source, evaluator.writes };
+        defer evaluator.probe, evaluator.is_by_source, evaluator.writes = outer;
+        evaluator.probe, evaluator.is_by_source, evaluator.writes = .{ null, false, into };
         const files = &evaluator.outline.files;
         _ = cursor.peek();
-        const start = cursor.place();
+        const start = cursor.*;
+        const undrawn = if (evaluator.dice) |dice| dice.* else null;
         const result = if (closed) try evaluator.formula(cursor, true) else try evaluator.enclosed(cursor);
+        // An R or a C whose formula asks for no voltage is worked out as a parameter is.
+        if (evaluator.is_by_source and !closed and evaluator.probe == null) {
+            cursor.* = start;
+            if (undrawn) |dice| evaluator.dice.?.* = dice;
+            return evaluator.read(cursor, null, false);
+        }
         // What follows the circuit is no finite number either, and has its own word below.
         if (!isFollowing(result) and !formulas.isUnwritten(result) and !std.math.isFinite(result)) {
-            return evaluator.notes.refuse(files, .value, start, "this comes to {d}, and nothing can be worked out with that: a division by zero, a root or a logarithm that has no value, or a number past 1e308", .{result});
+            return evaluator.notes.refuse(files, .value, start.place(), "this comes to {d}, and nothing can be worked out with that: a division by zero, a root or a logarithm that has no value, or a number past 1e308", .{result});
         }
         const probe = evaluator.probe orelse return result;
         if (isFollowing(result) and into == null) return evaluator.notes.refuse(files, .unsupported, probe, "a value that follows a voltage or a current of the circuit is not built here", .{});
         if (formulas.isUnwritten(result)) return evaluator.notes.refuse(files, .unsupported, probe, "a value that follows a current is not built", .{});
-        // Beside a voltage ngspice computes by its sources' rules, by which (-2)^3 is -8 and not 8.
-        if (evaluator.turn) |turn| return evaluator.notes.refuse(files, .unsupported, turn, "a negative number to a power, beside a voltage, is not built", .{});
         return result;
     }
 
@@ -173,7 +179,10 @@ pub const Evaluator = struct {
             };
             out = out or frame == evaluator.watched;
         }
-        if (name == comptime names.of("temper")) return evaluator.temperature;
+        if (name == comptime names.of("temper")) {
+            if (!std.math.isNan(evaluator.temperature)) return evaluator.temperature;
+            return evaluator.notes.refuse(&evaluator.outline.files, .unknown, place, "no temperature stands yet where an .if is decided, as in ngspice: ask a parameter, and set the temperature by it", .{});
+        }
         return evaluator.notes.refuse(&evaluator.outline.files, .unknown, place, "no parameter is called '{s}'", .{evaluator.spelled(place)});
     }
 
@@ -254,7 +263,6 @@ pub const Evaluator = struct {
             if (!closed and (operator == .remainder or operator == .whole)) {
                 return evaluator.refuse(cursor.place(), "ngspice reads the number before this alone: put the expression in braces", .{});
             }
-            if (operator == .power and left < 0) evaluator.turn = cursor.place();
             cursor.at += operator.bytes();
             // What a zero multiplies is drawn, for a parameter keeps it, but it moves nothing.
             const is_moot = operator == .times and left == 0;
@@ -266,7 +274,12 @@ pub const Evaluator = struct {
                 try evaluator.operand(cursor, closed)
             else
                 try evaluator.operations(cursor, closed, @fromBackingInt(@backingInt(binding) - 1), null);
-            left = if (isFollowing(left) or isFollowing(right)) try evaluator.fold(operator, left, right, cursor.place()) else apply(operator, left, right);
+            left = if (isFollowing(left) or isFollowing(right))
+                try evaluator.fold(operator, left, right, cursor.place())
+            else if (operator == .power and evaluator.writes != null)
+                evaluator.powerInSource(.operator, left, right)
+            else
+                apply(operator, left, right);
         }
     }
 
@@ -363,6 +376,11 @@ pub const Evaluator = struct {
                 const into = evaluator.writes orelse return unwritten;
                 return try into.call(evaluator.arena, known, arguments) orelse evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "'{s}' of what follows the circuit is not built", .{written});
             };
+            if (evaluator.writes != null) switch (known) {
+                .pow => return evaluator.powerInSource(.pow, arguments[0], arguments[1]),
+                .pwr => return evaluator.powerInSource(.pwr, arguments[0], arguments[1]),
+                else => {},
+            };
             return evaluator.drawn(known, arguments) orelse known.of(arguments);
         };
         if (own.arguments.len != arguments.len) return evaluator.refuse(place, "'{s}' takes {d} arguments, not {d}", .{ written, own.arguments.len, arguments.len });
@@ -378,6 +396,12 @@ pub const Evaluator = struct {
         const result = try evaluator.formula(&body, true);
         try evaluator.noneLeft(&body);
         return result;
+    }
+
+    /// A power inside what may follow the circuit, by the rules of ngspice's sources.
+    fn powerInSource(evaluator: *Evaluator, how: builtins.Power, x: f64, y: f64) f64 {
+        evaluator.is_by_source = evaluator.is_by_source or x <= 0;
+        return builtins.powerInSource(how, x, y);
     }
 
     /// Refuses what stands behind a value that took all it could, unless that is the next `key=` of the card.
