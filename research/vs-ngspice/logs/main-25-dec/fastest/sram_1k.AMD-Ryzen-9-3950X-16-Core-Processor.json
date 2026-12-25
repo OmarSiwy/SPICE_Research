@@ -1,0 +1,283 @@
+{
+ "case": "sram_1k",
+ "transistors": 1032,
+ "nodes": 361,
+ "machine": {
+  "cpu": "AMD Ryzen 9 3950X 16-Core Processor",
+  "vcpus": 32,
+  "memory_kb": 65753976
+ },
+ "real_cores": 4,
+ "load": [
+  "120.41",
+  "93.07",
+  "71.44"
+ ],
+ "times": {
+  "core default 1": {
+   "transient": {
+    "median": 0.052456276,
+    "least": 0.052099256000000004,
+    "most": 0.052481435,
+    "runs": 3
+   },
+   "whole": {
+    "median": 0.057595734,
+    "least": 0.056566057,
+    "most": 0.065570899,
+    "runs": 3
+   },
+   "dropped": false
+  },
+  "core replay 1": {
+   "transient": {
+    "median": 0.052344157,
+    "least": 0.04930757,
+    "most": 0.052412675000000006,
+    "runs": 3
+   },
+   "whole": {
+    "median": 0.056605458000000004,
+    "least": 0.056497318000000005,
+    "most": 0.056792368,
+    "runs": 3
+   },
+   "dropped": false
+  },
+  "stock Sparse 1.3 serial 1": {
+   "transient": {
+    "median": 0.356136,
+    "least": 0.354078,
+    "most": 0.362584,
+    "runs": 3
+   },
+   "whole": {
+    "median": 0.369396,
+    "least": 0.367399,
+    "most": 0.375834,
+    "runs": 3
+   },
+   "dropped": false
+  },
+  "stock KLU serial 1": {
+   "transient": {
+    "median": 0.348959,
+    "least": 0.348387,
+    "most": 0.352415,
+    "runs": 3
+   },
+   "whole": {
+    "median": 0.36428,
+    "least": 0.363653,
+    "most": 0.368546,
+    "runs": 3
+   },
+   "dropped": false
+  },
+  "core default 4": {
+   "transient": {
+    "median": 0.021251968000000003,
+    "least": 0.019930065,
+    "most": 0.021831226000000002,
+    "runs": 3
+   },
+   "whole": {
+    "median": 0.034838302,
+    "least": 0.032516061,
+    "most": 0.035082609,
+    "runs": 3
+   },
+   "dropped": false
+  },
+  "core replay 4": {
+   "transient": {
+    "median": 0.024330326000000003,
+    "least": 0.019981604,
+    "most": 0.024403836,
+    "runs": 3
+   },
+   "whole": {
+    "median": 0.031506195,
+    "least": 0.031287395,
+    "most": 0.031558875,
+    "runs": 3
+   },
+   "dropped": false
+  },
+  "stock Sparse 1.3 serial 4": {
+   "transient": {
+    "median": 0.36298,
+    "least": 0.36298,
+    "most": 0.36298,
+    "runs": 1
+   },
+   "whole": {
+    "median": 0.376343,
+    "least": 0.376343,
+    "most": 0.376343,
+    "runs": 1
+   },
+   "dropped": true
+  },
+  "stock Sparse 1.3 OpenMP 4": {
+   "transient": {
+    "median": 0.143679,
+    "least": 0.143425,
+    "most": 0.145166,
+    "runs": 3
+   },
+   "whole": {
+    "median": 0.154624,
+    "least": 0.153916,
+    "most": 0.15616,
+    "runs": 3
+   },
+   "dropped": false
+  },
+  "stock KLU serial 4": {
+   "transient": {
+    "median": 0.350962,
+    "least": 0.350962,
+    "most": 0.350962,
+    "runs": 1
+   },
+   "whole": {
+    "median": 0.366105,
+    "least": 0.366105,
+    "most": 0.366105,
+    "runs": 1
+   },
+   "dropped": true
+  },
+  "stock KLU OpenMP 4": {
+   "transient": {
+    "median": 0.141674,
+    "least": 0.136205,
+    "most": 0.147589,
+    "runs": 3
+   },
+   "whole": {
+    "median": 0.154401,
+    "least": 0.149131,
+    "most": 0.160376,
+    "runs": 3
+   },
+   "dropped": false
+  }
+ },
+ "ngspice": {
+  "accepted": 141,
+  "rejected": 2,
+  "iterations": 343,
+  "error": [
+   0.037588434560188455,
+   0.002494746779751472
+  ]
+ },
+ "core": {
+  "default": {
+   "steps": {
+    "accepted": 140,
+    "rejected": 2,
+    "iterations": 343,
+    "factors": 343,
+    "rounds": 343,
+    "moves": 0
+   },
+   "plan": [
+    "technique      charge_flux_mna              exact      the reference path",
+    "nonlinear      newton_limiting              exact      the reference path",
+    "linear         sparse_lu                    exact      the features do not admit the alternative",
+    "integrator     trapezoid_gear2              exact      the reference path",
+    "steady         none                         exact      does not apply here",
+    "initialiser    none                         exact      does not apply here",
+    "bypass         budget                       tolerance  registered item, admitted by the features and proven",
+    "estimator      none                         exact      does not apply here",
+    "sweep          none                         exact      does not apply here",
+    "unknowns       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "ordering       independent_sets             rounding   the thin factor's rows repeat enough to run in lanes",
+    "evaluate       cpu                          exact      a graphics card has no kernels for it",
+    "solve_form     replay                       exact      from the measured row of the binding kernel",
+    "preconditioner double                       exact      does not apply here",
+    "lane_width     w4                           exact      from the measured row of the binding kernel",
+    "model_width    w8                           exact      from the measured row of the binding kernel",
+    "threads        1                            exact      no measured row; the build's default",
+    "window         1                            exact      the features do not admit the alternative",
+    "estimate evaluate         32.423 ms",
+    "estimate factor           2.768 ms",
+    "estimate solve            1.124 ms"
+   ],
+   "evaluations": [
+    {
+     "model": "bsim4va",
+     "path": "kernel",
+     "instances": 1032,
+     "kind": "bsim4va_bench"
+    }
+   ],
+   "error": [
+    0.03759829724749997,
+    0.002494410695222044
+   ],
+   "same_bits": true,
+   "apart": {
+    "worst": 0.00010678151996937335,
+    "node": "q1_9",
+    "time": 9.549999999999993e-10,
+    "rms": 2.0810330324431286e-05
+   }
+  },
+  "replay": {
+   "steps": {
+    "accepted": 140,
+    "rejected": 2,
+    "iterations": 343,
+    "factors": 343,
+    "rounds": 343,
+    "moves": 0
+   },
+   "plan": [
+    "technique      charge_flux_mna              exact      the reference path",
+    "nonlinear      newton_limiting              exact      the reference path",
+    "linear         sparse_lu                    exact      the features do not admit the alternative",
+    "integrator     trapezoid_gear2              exact      the reference path",
+    "steady         none                         exact      does not apply here",
+    "initialiser    none                         exact      does not apply here",
+    "bypass         budget                       tolerance  pinned by the caller",
+    "estimator      none                         exact      does not apply here",
+    "sweep          none                         exact      does not apply here",
+    "unknowns       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "ordering       independent_sets             rounding   the thin factor's rows repeat enough to run in lanes",
+    "evaluate       cpu                          exact      a graphics card has no kernels for it",
+    "solve_form     replay                       exact      from the measured row of the binding kernel",
+    "preconditioner double                       exact      does not apply here",
+    "lane_width     w4                           exact      from the measured row of the binding kernel",
+    "model_width    w8                           exact      from the measured row of the binding kernel",
+    "threads        1                            exact      no measured row; the build's default",
+    "window         1                            exact      the features do not admit the alternative",
+    "estimate evaluate         32.423 ms",
+    "estimate factor           2.768 ms",
+    "estimate solve            1.124 ms"
+   ],
+   "evaluations": [
+    {
+     "model": "bsim4va",
+     "path": "kernel",
+     "instances": 1032,
+     "kind": "bsim4va_bench"
+    }
+   ],
+   "error": [
+    0.03759829724749997,
+    0.002494410695222044
+   ],
+   "same_bits": true,
+   "apart": {
+    "worst": 0.00010678151996937335,
+    "node": "q1_9",
+    "time": 9.549999999999993e-10,
+    "rms": 2.0810330324431286e-05
+   }
+  }
+ }
+}

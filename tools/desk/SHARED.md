@@ -42,7 +42,8 @@ and EPYCs with 1 to 2 MB of L2 and AVX-512: do not mix their times with ours.
 - **The gate runs everything anyway**, side by side since today. An offer is: the seconds above at 0, GitHub green or named as running, and what you could not run. Do not hold an offer back for a test the gate has.
 - **`main` into your branch once, before the offer**, not at every push of mine: each time compiles anew for everybody.
 - **Changes of models together.** One edit of a `.va`, of `src/vera` or of VerA's pin compiles for 10 to 17 minutes in every later build of all of us. Collect them on one branch and offer it once.
-- **Two lanes in `busy.sh`:** four short jobs, three long ones (ReleaseFast, `-Dmodels=all`, `programs`, `test`, corpus, kits). So a test of seconds no longer waits for a build of minutes.
+- **Two lanes in `busy.sh`:** four short jobs, seven long ones (ReleaseFast, `-Dmodels=all`, `programs`, `test`, corpus, kits), a build at most six processes, a long job only with 12 GB free. So a test of seconds no longer waits for a build of minutes.
+- **`busy.sh` before each build, never before a script that builds inside:** it sees the script's name alone, gives it a short slot and lets its builds start 32 processes; that is how the memory filled up on 25 December.
 - **Do not sit in a loop that waits.** Start the job with `echo done >> <file>` at its end, go on with the next thing, and where there is none end your turn and name the file: a watcher wakes you. A foreground wait of 20 minutes also keeps every message from you.
 - **`ci.sh` is the one push you make.** It pushes `check/<branch>` alone and takes it away when the run has ended. GitHub holds `main` and nothing else (the owner's word): no other branch goes there.
 
