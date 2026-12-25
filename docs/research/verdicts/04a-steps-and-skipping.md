@@ -262,11 +262,11 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 ### line-o A lossy line as sums of exponentials: OPEN
 
-- **What it is.** line-t's table with the line's admittance and its loss as sums of exponentials, fitted once a model.
-- **Reasoning.** es-ltra above timed the form: one product a term and step, however long the run. ngspice's own way grows with the square of the steps.
-- **What it assumes.** That a line with an inductance can be fitted as well as the RC line was. Not tried.
-- **What would improve or reopen it.** After line-t.
-- **Evidence.** [The plan](../../../research/lines/README.md); es-ltra for the times.
+- **What it is.** The line's wave admittance and what a wave loses, each as a sum of exponentials over the one cut both have, from `-R/L` to 0, with weights by formula. A term is a resistor and a capacitor in series, so a netlist can say it; or it is a number beside line-t's waves, moved on by one product a step.
+- **Reasoning.** ngspice's LTRA sums over the whole past at every step: 419 thousand instructions a point at 1,070 points, 3,854 at 10,040. The parts take some 100 at any length, and are nearer the exact answer at every step size tried. With a hundred beside ten thousand transistors the parts are 1.44 of ideal lines, 70 unknowns each, and the line drawn before allowed 1.3; as numbers beside line-t's waves they add no unknown.
+- **What it assumes.** `R/L` over `G/C`, and an inductance: a line of R and C alone has no gap at the cut's end and needs its own poles.
+- **What would improve or reopen it.** The parts, if somebody needs a lossy line where the core has none: they are in `loss.py`, tested.
+- **Evidence.** [The page](../../../research/lines/README.md) and `research/lines/loss.py`; DECISIONS T18; es-ltra for the second form's times.
 
 ### ce-publish Publish the point after the last update: TAKEN
 

@@ -460,10 +460,10 @@ test "a current that reads another, a third node or a loop of sources stays, by 
         const voltage = try gpa.alloc(bool, n);
         defer gpa.free(voltage);
         for (voltage, 0..) |*is_node, unknown| is_node.* = unknown < 25;
-        const found = try held.taken.Taken.init(gpa, built.pattern, null, voltage, case.ideal);
+        const found = try held.taken.Taken.init(gpa, built.pattern, null, voltage, case.ideal, null);
         try testing.expect(std.mem.findScalar(u32, case.refused, found.refused) != null);
         @memset(voltage, true);
-        try testing.expectEqual(.nothing, std.meta.activeTag(try held.taken.Taken.init(gpa, built.pattern, null, voltage, case.ideal)));
+        try testing.expectEqual(.nothing, std.meta.activeTag(try held.taken.Taken.init(gpa, built.pattern, null, voltage, case.ideal, null)));
     }
 }
 
@@ -477,7 +477,7 @@ fn agree(gpa: Allocator, grid: *const Grid) !void {
     const voltage = try gpa.alloc(bool, n);
     defer gpa.free(voltage);
     for (voltage, 0..) |*is_node, unknown| is_node.* = unknown < grid.side * grid.side;
-    var currents: ?held.taken.Taken = switch (try held.taken.Taken.init(gpa, pattern, null, voltage, @intCast(n))) {
+    var currents: ?held.taken.Taken = switch (try held.taken.Taken.init(gpa, pattern, null, voltage, @intCast(n), null)) {
         .nothing => null,
         .taken => |found| found,
         .refused => return error.TestUnexpectedResult,

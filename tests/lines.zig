@@ -50,38 +50,65 @@ test "an echo between 10 ohms and an open end is the staircase" {
     }
 }
 
-test "a line shorter than the longest step asked for holds the steps to half its delay" {
-    // Oracle: by hand, the staircase as above: 100 ohms send back a third of what arrives, 10 ohms -2/3 of it, for either edge. With longer steps
-    // each end reads past the last point known; ngspice 47 and this program did, and took 959,009 points here where it stops.
+test "the shortest line holds every lane's steps to half its delay, whatever they ask for" {
+    // Oracle: by hand. Behind 10 ohms a line of 50 ps ends in 100 ohms: the staircase as above, for 100 ohms send back a third of what arrives and
+    // 10 ohms -2/3 of it, for either edge. A second line of 1 ns stands at the source itself and ends in its own 50 ohms: the source, 1 ns later.
+    // The lanes ask for nothing, for less than half of 50 ps and for more; the first alone also for a window of four steps, which a line does without. With longer steps each end reads past the last point known; ngspice 47
+    // and this program did, and took 959,009 points here where ngspice stops.
     const gpa = testing.allocator;
+    const ground = core.circuit.ground;
     var circuit = built: {
-        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 3, .voltage_sources = 1, .waveform_values = 8, .resistors = 2, .batches = 1 });
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 4, .name_bytes = 4, .voltage_sources = 1, .waveform_values = 8, .resistors = 3, .batches = 1 });
         errdefer b.deinit();
         const s = b.node("s");
         const near = b.node("a");
         const far = b.node("b");
-        b.voltageWaveform(s, core.circuit.ground, .{ .pulse = .{ .low = 0, .high = 1, .delay = 1e-9, .rise = 1e-9, .fall = 1e-9, .width = 4e-9, .period = 1 } });
+        const late = b.node("c");
+        b.voltageWaveform(s, ground, .{ .pulse = .{ .low = 0, .high = 1, .delay = 1e-9, .rise = 1e-9, .fall = 1e-9, .width = 4e-9, .period = 1 } });
         b.resistor(s, near, 10);
-        b.resistor(far, core.circuit.ground, 100);
-        const lines = try device.card(&b, .line, .{}, 1);
-        lines.instance(&b, .{ near, core.circuit.ground, far, core.circuit.ground }, .{ .ohms = 50, .seconds = 5e-11 });
+        b.resistor(far, ground, 100);
+        b.resistor(late, ground, 50);
+        const lines = try device.card(&b, .line, .{}, 2);
+        lines.instance(&b, .{ s, ground, late, ground }, .{ .ohms = 50, .seconds = 1e-9 });
+        lines.instance(&b, .{ near, ground, far, ground }, .{ .ohms = 50, .seconds = 5e-11 });
         break :built try b.finish();
     };
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    const result = (try solve(arena.allocator(), &circuit, "tran", .{ .op = &.{.{}}, .tran = &.{.{ .end = 20e-9, .print_step = 2e-10 }} })).results[0];
-    try testing.expect(result.npoints > 20e-9 / 2.5e-11 and result.npoints < 3000);
-    const width = result.varnames.len;
-    for (0..result.npoints) |point| {
-        const time = result.data[point * width];
-        var want: f64 = 0;
-        var share: f64 = 5.0 / 6.0 * 4.0 / 3.0;
-        for (0..20) |k| {
-            for ([2]f64{ 1e-9, 6e-9 }, [2]f64{ share, -share }) |edge, height| want += height * std.math.clamp((time - edge - @as(f64, @floatFromInt(2 * k + 1)) * 5e-11) / 1e-9, 0, 1);
-            share *= -2.0 / 9.0;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const asked = [3]f64{ 0, 1e-11, 1e-10 };
+    var rows: [3]std.meta.Elem(@FieldType(run.Parameters, "tran")) = undefined;
+    var queries: [3]core.Query = undefined;
+    for (asked, &rows, &queries, 0..) |step_max, *row, *query, lane| {
+        row.* = .{ .end = 20e-9, .print_step = 2e-10, .step_max = step_max };
+        query.* = .{ .analysis = run.tagOf("tran"), .params = @intCast(lane) };
+    }
+    for ([2]?u32{ null, 4 }, [2]usize{ 3, 1 }) |window, count| {
+        var ledger: probe.Ledger = try .init(gpa, 1, 8);
+        defer ledger.deinit(gpa);
+        const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &circuit, .queries = queries[0..count], .parameters = .{ .op = &.{.{}}, .tran = &rows }, .machine = &machine, .overrides = .{ .window = window } });
+        for (report.results, asked[0..count]) |result, step_max| {
+            const longest = if (step_max == 1e-11) step_max else 2.5e-11;
+            const width = result.varnames.len;
+            try testing.expect(@as(f64, @floatFromInt(result.npoints)) < 3 * 20e-9 / longest);
+            for (0..result.npoints) |point| {
+                const row = result.data[point * width ..][0..width];
+                if (point > 0) try testing.expect(row[0] - result.data[(point - 1) * width] <= longest * (1 + 1e-9));
+                var want: [2]f64 = .{ 0, 0 };
+                for ([2]f64{ 1e-9, 6e-9 }, [2]f64{ 1, -1 }) |edge, height| {
+                    want[1] += height * std.math.clamp((row[0] - edge - 1e-9) / 1e-9, 0, 1);
+                    var share = height * 5.0 / 6.0 * 4.0 / 3.0;
+                    for (0..20) |k| {
+                        want[0] += share * std.math.clamp((row[0] - edge - @as(f64, @floatFromInt(2 * k + 1)) * 5e-11) / 1e-9, 0, 1);
+                        share *= -2.0 / 9.0;
+                    }
+                }
+                try testing.expectApproxEqAbs(want[0], row[3], 1e-6);
+                try testing.expectApproxEqAbs(want[1], row[4], 1e-6);
+            }
         }
-        try testing.expectApproxEqAbs(want, result.data[point * width + 3], 1e-6);
     }
 }
 
