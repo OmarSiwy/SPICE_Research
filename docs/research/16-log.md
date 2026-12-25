@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: a minus behind an operator was taken before the power, silent and with the wrong sign | `2*-v(a)**2` at 0.4 V: +0.32 for ngspice's -0.32, behind each of + - * /; a sign that opens an expression was right; 8,400 other formulas drawn at random agree with Python to 1e-9 | with c6, `src/frontend/expression.zig` |
 | fault: a load `i=sqrt(v(a))` whose node falls to 0 V never ends | ngspice 47 stops with a message; `v=sqrt(v(a))` ends NOT COMPLETE where ngspice completes; the cause is not known yet | with `steps` |
 | fault: a transistor whose size lies exactly on the edge of two model bins took the first card, silent | 0.697 mA where ngspice 47 has 0.420: it takes the bin defined last (`INPgetModBin`), the upper one in a kit of rising order; gf180's own cards agree at their edges to 0.2%, so no kit deck showed it | with c6, `src/frontend/cards.zig` |
 | fault: what stands on a `.meas` or `.four` card is worked out once for the deck, whatever a `.step` changes | `.meas tran t when v(b)={vdd/2}` over `.step param vdd list 1 2 4`: 2.235, 1.801, 1.545 ns where three decks give 2.235 each; `.four {f}` keeps the first frequency; exit 0. One root with the `.if`: a card's value is taken once; now per pass, for every card | with c6, `reader-steps` |
