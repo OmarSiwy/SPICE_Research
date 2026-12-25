@@ -6011,12 +6011,16 @@ collapses none of its resistances and Mextram's defaults are not zero.
 | `lc_vco`, both nodes over 20 ns, both at reltol 1e-5 | 58 mV | not run | 0.9 mV |
 
 These two are the rows of the coverage table with such nodes and a given start; the BSIM4 cards of the other ten decks with one, the layouts among them, have no inner nodes, and no byte of theirs moves.
-*Open: a filter inside a device starts empty.* The excess phase of a bipolar (PTF) and JFET2's traps and heat are nodes here and memories of the device in ngspice, which has them at rest from the start (`psmodel.c`, `h = 0`). Conducting from its given volts a bipolar with TF of 10 ps and PTF of 30 degrees is up to
+*A filter inside a device started empty, and in two models starts at rest since.* The excess phase of a bipolar (PTF) and JFET2's traps and heat are nodes here and memories of the device in ngspice, which has them at rest from the start (`psmodel.c`, `h = 0`). Conducting from its given volts a bipolar with TF of 10 ps and PTF of 30 degrees is up to
 0.11 V off at the collector and 6 mV after 100 ps; with TF of 100 ps 0.61 V off then, since the filter's time goes with TF. JFET2 with TAUG of 1 ns is 20 mV off after 100 ps, by its heat 0.4 mV. From an operating point the same bipolars are ngspice's to 0.1 mV. VBIC and HICUM have such nodes in ngspice too, where they start at 0 V.
 
 *What is done about it: the line, written before the code, 25 December 2026.* No rule in the core: VBIC's delay (TD) and HICUM's (`flnqs`) are nodes in ngspice as well and start at zero there, ours within 0.1 and 1.8 mV of it, and a rule that lets every filter rest would part from both. In `gummel_poon.va` and `jfet2.va` the filter's node is to
 hold its distance from rest instead of its value: the same equations, and zero is rest. (1) The collector of a bipolar that conducts from its given volts is within 1 mV of ngspice 47 from 2 to 100 ps, at TF of 10 and 100 ps with PTF of 30 degrees; JFET2 with TAUG and TAUD of 1 ns likewise. (2) No byte moves in a deck without PTF, or without
 TAUG and TAUD. (3) From an operating point, and at small signals, the same cards stay where they are: within 0.1 mV, and within 1e-6 of ngspice's `.ac`. (4) Nothing in `src/`.
+
+*Result, the same day.* `gummel_poon.va`: the nodes hold `x1 - u` and `x2 - u`, where `u` is the forward current; `jfet2.va`: the traps less their voltages, the mean power less the power. (1) JFET2's traps and heat: under 5 uV off ngspice 47 at every moment. The bipolar was up to 0.76 V off and is up to 2.2 mV, over the line of 1,
+and the 2.2 are ngspice's: its phase is a backward Euler step, and it comes to our curve as its step goes down, 2.2 mV at 1 ps, 0.33 at 0.1 and 0.07 at 0.02, while ours at 1 ps is within 0.05 mV of ours at 0.02. (2) Of 16 decks with such bipolars, none of which gives PTF, every computed row has main's bytes. JFET2 without TAUG and TAUD does not: up to 1.5e-11 V on an amplifier, rounding, for its nodes are there all the same. (3) From an operating point as before, 14 and 56 uV; at small signals the fixture `bipolar_phase` holds. (4) Nothing in `src/`.
+*What a card of the kits or a data sheet has:* none of our decks and none of the corpus gives PTF, which is why nothing had shown it.
 
 *Not copied:* ngspice starts a bipolar's substrate junction at 0 V whatever its nodes have (`bjtload.c`, `vsub=0`), and VBIC's: a collector given 2 V is at 1.05 a picosecond later. Without that capacitance both agree to 0.1 mV.
 
