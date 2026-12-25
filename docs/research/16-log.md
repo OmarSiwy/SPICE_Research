@@ -163,10 +163,15 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault: `mos2.va` under VMAX, complete and silent | four Newton steps for a quartic that ngspice solves in closed form: 53 of `dac`'s 54 cards wrong, 112 of 231 of `mem_plus` | M13 |
 | fault: `mos1`, `mos3`, `mos6`, `mos9` and `jfet2`, more of the kind | 50 to 141 of 200 random cards off by over 2e-4, since then none of 4,000 each | M13, [`transistor_cards.py`](../../research/models/transistor_cards.py) |
 | fault: defaults that ngspice sets by polarity | `vdmos`, `hfet1`, `bsim2` and `vbic13_4t`; no deck of ours meets one | M13, `research/models/defaults.py` |
+| fault: the JFET's gate current in reverse, its GMIN and the MESFET's | up to 0.4% of a leakage, and a GMIN that grew with AREA; hidden from 4,000 random cards by a noise floor taken over the whole card | M13 |
+| fault of ngspice: BSIM1 and BSIM2 reversed at small signal | the source has the drain's 40% of the channel charge as well; the transient has it right | M13 |
 | fault: BSIM1's gate charge had one of its four regions | 33 of 72 rows of its first card off; the file had been held against itself | M13 |
-| fault: a deck's `reltol` never reached a model | a diode's breakdown voltage is solved to it: 0.9% of the current at 1e-10 | M13 |
+| fault: a deck's `reltol` never reached a model | a diode's breakdown voltage is solved to it: 0.9% of the current at 1e-10; 6 corpus decks have a tolerance and a diode that reads it, no verdict changes, `dc/diode_area_sidewall` goes from 2e-6 beside ngspice's head to its twelfth digit | M13 |
 | fault: MESA took a card's electron-volts for joules and Celsius for kelvin | a card with PHIB had no gate current; 115 of 400 random cards off at rest | M13 |
-| fault of ngspice: a reversed HFET1 gets the gate voltage of the wrong end | `hfetload.c` asks `vds>0?vgs:vgd` after `vds=-vds`, at its head too; `hfet2` and `mesa` have it right | M13 |
+| fault of ngspice: a reversed HFET, of level 5 or 6, gets the gate voltage of the wrong end | `hfetload.c` and `hfet2load.c` ask `vds>0?vgs:vgd` after `vds=-vds`, at the head too; `mesaload.c` has it right; `hfet2.va` had copied it | M13 |
+| fault of ngspice: the small signal of the second JFET heats it by the drain's whole current | the gate's breakdown current is in it (`jfet2acld.c:51`), at rest and in time it is not (`psmodel.c:197`); one card of 4,000, 2% of the reactive current | M13 |
+| fault of ngspice: a reversed MESA's transconductance is not turned round | `mesaload.c:450` to 463; its currents and charges are right | M13 |
+| fault: a diode's GMIN counted M times | 1.6 times the leakage of three small diodes; the survey's floor was ten times GMIN | M13 |
 | fault of ngspice: a p-type HFET1's threshold changes its sign with every analysis of a run | `hfettemp.c:52` multiplies the model's own number by the type, at its head too | M13 |
 | fault: a leak that does not follow `.options gmin` | `bsim1`, `bsim2`, `vbic13_4t`, `mos6`; `bsim2` and `hfet2` had one from drain to source as well | M13 |
 | fault of ngspice 47: HFET1 and MESA never reset their flag for a reversed channel | every transistor after a reversed one is computed as reversed; mended upstream in 2faaabe, 12 October 2026 | M13 |
