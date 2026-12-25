@@ -64,12 +64,18 @@ pub inline fn eval(comptime S: type, x: [6]S.V, model: Model, instance: contract
     _ = model;
     const F = S.Lane;
     const v = contract.probes(@This(), S, x);
-    const across = [2]S.V{ v.p1.sub(v.n1), v.p2.sub(v.n2) };
-    const drop = [2]S.V{ v.i1.mul(S.lift(instance.ohms)), v.i2.mul(S.lift(instance.ohms)) };
     const resting = S.lift(F.splat(1) - instance.moving);
-    var missed: [2]S.V = undefined;
-    inline for (&missed, 0..) |*volts, end| volts.* = across[end].sub(drop[end]).sub(across[1 - end].add(drop[1 - end].mul(S.lift(F.splat(1 - lost)))).mul(resting));
-    return contract.rows(@This(), S, .{ .p1 = v.i1, .n1 = v.i1.neg(), .p2 = v.i2, .n2 = v.i2.neg(), .i1 = missed[0], .i2 = missed[1] });
+    const ohms = S.lift(instance.ohms);
+    const across = .{ v.p1.sub(v.n1), v.p2.sub(v.n2) };
+    const back = S.lift(instance.ohms * F.splat(1 - lost));
+    return contract.rows(@This(), S, .{
+        .p1 = v.i1,
+        .n1 = v.i1.neg(),
+        .p2 = v.i2,
+        .n2 = v.i2.neg(),
+        .i1 = across[0].sub(v.i1.mul(ohms)).sub(across[1].add(v.i2.mul(back)).mul(resting)),
+        .i2 = across[1].sub(v.i2.mul(ohms)).sub(across[0].add(v.i1.mul(back)).mul(resting)),
+    });
 }
 
 /// At rest: the pattern of every card.

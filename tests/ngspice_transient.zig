@@ -434,7 +434,7 @@ test "lines without loss, matched, open, shorted and two in a ring: ngspice's po
     // Oracle: ngspice 47 on the same decks with `rel=0.9` on its cards, the core's default: its rules for the step of a
     // line and for the corner that comes out of it one delay later (`tratrunc.c`, `traacct.c`).
     const gpa = testing.allocator;
-    inline for (.{ "line_matched", "line_open", "line_shorted", "line_ring" }, .{ 50, 10, 10, 1e3 }, .{ .{ .ohms = 50 }, .open, .shorted, .ring }) |name, source, end| {
+    inline for (.{ "line_matched", "line_open", "line_shorted", "line_ring" }, .{ 50, 10, 10, 1e3 }, [_]@import("fixtures/lined.zig").End{ .{ .ohms = 50 }, .open, .shorted, .ring }) |name, source, end| {
         errdefer std.debug.print("{s}\n", .{name});
         var circuit = try @import("fixtures/lined.zig").lined(gpa, source, end);
         defer circuit.deinit();
