@@ -353,6 +353,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 - **What it is.** A batch is one card, and with the old levels every width and length is one. A kernel reads its card from a table; with the table by lane, transistors of one shape and different sizes share a vector.
 - **Why.** `ab_integ`: 31 transistors, 19 cards, 232 ns each; `nand`, 25 on fewer, 124. Small analogue circuits all look like the first.
+- **Counted** over 140 circuits of the coverage table (vectors of four, 25 December 2026): empty lanes 2% in the median circuit, a third and more in 36. BSIM4 11 of 81, bipolar 7 of 14, old MOS and JFET 13 of 35. It is the small circuit's loss, and that of `jge` (49%), `rich3` (47%), `arom` (43%), `ab_integ` and `ab_opamp` (59%); `add32`, `sram`, `sqrt` and `mux8` have 0 to 13%. If a vector took every size of a model, 2% would stay empty in the median of the old levels.
 - **Price.** At best 0.40 of the time on `ab_integ` for today's 0.69 (estimated).
 - **What it takes.** Batches of a shape instead of a card in the library's call, or one run over many batches with gathered tables. `r5-eval-K2` measured the second on BSIM4 as free.
 - **On a card.** A launch a card is dear; one over many cards would help there first.

@@ -23,7 +23,7 @@ together=("test" "test -Dprobe" "test-suites -Dmodels=all" "test-suites test-sol
 # Tests, documents and research alone move no program.
 ! git diff --quiet origin/main -- src build build.zig build.zig.zon models tools bench tests || { together=("test"); alone=(); }
 # Every model, where what they are built of changed: the others build four of them.
-git diff --quiet origin/main -- src/vera src/device/contract.zig models build/models.zig build/shapes.zig build.zig.zon || together+=("check -Dmodels=all")
+git diff --quiet origin/main -- src/vera src/device/contract.zig models build/models.zig build/shapes.zig build.zig.zon || models=1
 # The gate builds in a worktree of its own: nobody edits there, whatever happens in the owner's folder meanwhile.
 commit=$(git rev-parse main); tree=$(cd "$d/.." && pwd)/cc-gate
 [ -d "$tree" ] || git worktree add -q --detach "$tree" "$commit"
@@ -33,12 +33,12 @@ void() { local left; left=$(grep '^FAIL' /tmp/gate.log | grep -v '^FAIL faults/'
 logs=$(mktemp -d /tmp/gate.XXXXXX)
 # A step's own log, its line, and the last of it where it fails.
 one() { local s name=$1; s=$(date +%s); shift; if "$@" > "$logs/$name" 2>&1; then echo "ok $name $(($(date +%s) - s)) s$(grep -h '^told ' "$logs/$name" | sed 's/^told /; /' | tr -d '\n')"; else tail -60 "$logs/$name"; echo "FAILED: $name"; return 4; fi; }
-build() { "$d/busy.sh" python3 -m ziglang build $1; }
+build() { "$d/busy.sh" python3 -m ziglang build -j12 $1; }
 # The netlists whose answers are known, on every model, then the two open kits' own benches, a device each, and past them (NL21:
 # capacitances, junctions in reverse, 125 degrees and the slow corner), against ngspice's kept answers. No verdict may get worse than the record's.
 netlists() {
   local suite=/home/omare/Documents/Projects/Ongoing/spice-work/conformance/tests/netlist spice=$logs/programs/bin/circuit-spice kept=/home/omare/Documents/Projects/Ongoing/spice-work/kits-kept
-  "$d/busy.sh" python3 -m ziglang build programs -Dmodels=all --prefix "$logs/programs" || return 1
+  "$d/busy.sh" python3 -m ziglang build -j12 programs -Dmodels=all --prefix "$logs/programs" || return 1
   say() { "$@" > "$logs/last" 2>&1; local code=$?; cat "$logs/last"; [ $code = 0 ] && echo "told $(tail -1 "$logs/last" | cut -c1-60)"; return $code; }
   say "$d/busy.sh" python3 -I research/frontend/corpus.py "$spice" "$suite" known=research/frontend/verdicts.tsv || return 1
   for kit in "sky130A $HOME/.ciel/sky130A" "gf180mcuD $HOME/.volare/gf180mcuD"; do set -- $kit
@@ -49,6 +49,7 @@ netlists() {
 # The first red step ends the others: their builds run in sessions of their own, named in `busy`.
 stop() { for s in $(ls "$d/busy"); do [ "$(readlink "/proc/$s/cwd")" != "$tree" ] || pkill -TERM -s "$s" || true; done; }
 one check build check
+[ -z "${models-}" ] || one "check -Dmodels=all" build "check -Dmodels=all"   # once and first: five builds that all want the models hold their memory five times
 python3 tools/check_style.py src tests bench tools build build.zig
 for step in "${together[@]}"; do if [ "$step" = "corpus and kits" ]; then one "$step" netlists & else one "$step" build "$step" & fi; done
 for _ in "${together[@]}"; do wait -n || { stop; wait || true; exit 4; }; done

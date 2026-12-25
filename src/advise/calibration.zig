@@ -61,11 +61,11 @@ pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, sizes: Sizes) !Cali
     var hardware = try calibrate.hardware.now(gpa, arena, io);
     // The cores it was measured on: how many a process may use can change meanwhile.
     hardware.cores = machine.host.cores.?.value;
-    return .{
-        .hardware = hardware,
-        .machine = machine,
-        .stages = try reference.measure(gpa, arena, io, &machine, sizes.reference),
-    };
+    // Three times at most, for a stall seldom comes twice in a few seconds; then the caller hears of it.
+    const stages = for (0..2) |_| {
+        break reference.measure(gpa, arena, io, &machine, sizes.reference) catch |err| if (err == error.Disturbed) continue else return err;
+    } else try reference.measure(gpa, arena, io, &machine, sizes.reference);
+    return .{ .hardware = hardware, .machine = machine, .stages = stages };
 }
 
 /// Writes `calibration` as the text `parse` reads.

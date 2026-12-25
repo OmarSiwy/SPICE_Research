@@ -15,5 +15,7 @@ if [ "${NICE:-10}" != 0 ] && [ -z "${BUSY_SLOT-}" ]; then
   done; export BUSY_SLOT
   [ -z "$long" ] || for _ in $(seq 300); do [ "$(awk '/^MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo)" -lt 12 ] || break; sleep 2; done
 fi
+# A model compiles in a process of 1 to 1.5 GB, and a build starts as many as there are processors: three at once took 61 GB on 25 December.
+if [ "${NICE:-10}" != 0 ] && [ "${2-} ${3-} ${4-}" = "-m ziglang build" ]; then case "$*" in *" -j"*) ;; *) set -- "$1" -m ziglang build -j6 "${@:5}" ;; esac; fi
 flock -s "$d/whole.lock" true
 exec setsid -w bash -c 'd=$1; cores=$2; shift 2; echo "$*" > "$d/busy/$$"; trap "rm -f \"$d/busy/$$\"" EXIT; taskset -c $cores nice -n ${NICE:-10} env CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES-}" "$@" 9>&-' busy "$d" "$(free_cores)" "$@"
