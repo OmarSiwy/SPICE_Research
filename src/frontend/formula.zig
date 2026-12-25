@@ -6,11 +6,12 @@
 //! evaluator goes on computing with plain numbers.
 //! Cites: `models/bsource.va` (the operations, their numbers, what one card
 //! holds); ngspice 47 `spicelib/parser/ptfuncs.c` (`PTpowerH`, `PTpower`,
-//! `PTpwr`) and `inpptree.c` (its functions); docs/DECISIONS.md NL16.
+//! `PTpwr`) and `inpptree.c` (its functions); docs/DECISIONS.md NL17.
 //!
 //! Contents:
 //! - `pub const Code = enum(u8)`: an operation, numbered as `bsource.va` has it.
-//! - `pub fn isFollowing(value: f64) bool`
+//! - `pub const unwritten: f64`: what follows the circuit and has no row.
+//! - `pub fn isFollowing(value: f64) bool`, `pub fn isUnwritten(value: f64) bool`
 //! - `pub const Formula = struct`
 //!     - `pub fn record(formula: *Formula, arena: Allocator, code: Code, of: []const f64) Allocator.Error!f64`
 //!     - `pub fn voltage(formula: *Formula, arena: Allocator, plus: Key, minus: Key) Allocator.Error!f64`
@@ -30,6 +31,10 @@ const Key = names.Key;
 
 /// The nodes one card of `bsource.va` follows.
 pub const controls_max = 8;
+
+/// What follows the circuit with no row to give it: a current, and anything read where nothing is written down. What
+/// takes one is one.
+pub const unwritten: f64 = @bitCast(mark << 32 | std.math.maxInt(u32));
 
 /// An operation. Numbers as in `models/bsource.va`, whose text says what each does to the stack.
 pub const Code = enum(u8) {
@@ -94,9 +99,10 @@ pub const Formula = struct {
     /// `of`: numbers, or values that follow the circuit.
     const Step = struct { code: Code, of: [3]f64 = @splat(0) };
 
-    /// Writes one operation down; the value it gives.
+    /// Writes one operation down; the value it gives. `unwritten` where it takes one that is.
     pub fn record(formula: *Formula, arena: Allocator, code: Code, of: []const f64) Allocator.Error!f64 {
         assert(of.len <= 3);
+        for (of) |operand| if (isUnwritten(operand)) return unwritten;
         var step: Step = .{ .code = code };
         @memcpy(step.of[0..of.len], of);
         try formula.steps.append(arena, step);
@@ -396,9 +402,14 @@ const Writer = struct {
     }
 };
 
-/// Whether `value` is a row of a formula and no number.
+/// Whether `value` follows the circuit and is no number: a row of a formula, or `unwritten`.
 pub fn isFollowing(value: f64) bool {
     return @as(u64, @bitCast(value)) >> 32 == mark;
+}
+
+/// Whether `value` follows the circuit and no row gives it.
+pub fn isUnwritten(value: f64) bool {
+    return @as(u64, @bitCast(value)) == @as(u64, @bitCast(unwritten));
 }
 
 // ---- private ----

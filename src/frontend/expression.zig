@@ -37,6 +37,7 @@ const Notes = @import("notes.zig").Notes;
 const formulas = @import("formula.zig");
 const Formula = formulas.Formula;
 const isFollowing = formulas.isFollowing;
+const unwritten = formulas.unwritten;
 const Cursor = cursors.Cursor;
 const Place = cursors.Place;
 const Key = names.Key;
@@ -205,6 +206,7 @@ pub const Evaluator = struct {
         const probe = evaluator.probe orelse return result;
         const files = &evaluator.outline.files;
         if (isFollowing(result) and into == null) return evaluator.notes.refuse(files, .unsupported, probe, "a value that follows a voltage or a current of the circuit is not built here", .{});
+        if (formulas.isUnwritten(result)) return evaluator.notes.refuse(files, .unsupported, probe, "a value that follows a current is not built", .{});
         // Beside a voltage ngspice computes by its sources' rules, by which (-2)^3 is -8 and not 8.
         if (evaluator.turn) |turn| return evaluator.notes.refuse(files, .unsupported, turn, "a negative number to a power, beside a voltage, is not built", .{});
         return result;
@@ -374,18 +376,17 @@ pub const Evaluator = struct {
         const probes = [_]Key{ comptime names.of("v"), comptime names.of("i") };
         if (std.mem.findScalar(Key, &probes, name) != null and evaluator.function(name) == null) {
             evaluator.probe = place;
-            if (evaluator.writes) |written| {
-                if (name == probes[1]) return evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "a value that follows a current is not built", .{});
+            if (evaluator.writes) |written| if (name == probes[0]) {
                 const plus = cursor.name();
                 const minus = if (cursor.take(',')) cursor.name() else comptime names.of("0");
                 if (plus == 0 or minus == 0 or !cursor.take(')')) return evaluator.refuse(place, "'v' takes a node or two", .{});
                 return written.voltage(evaluator.arena, plus, minus);
-            }
-            // Nodes and sources, no expression.
+            };
+            // Nodes and sources, no expression. A current has no row: it is refused where the value ends, unless a zero took it away.
             cursor.at -= 1;
             cursor.skipEnclosed('(', ')');
             if (cursor.text[cursor.at - 1] != ')') return evaluator.refuse(place, "a call without its ')'", .{});
-            return following;
+            return unwritten;
         }
         var arguments: [arguments_max]f64 = undefined;
         var count: usize = 0;
@@ -409,7 +410,7 @@ pub const Evaluator = struct {
             const least, const most = known.takes();
             if (arguments.len < least or arguments.len > most) return evaluator.refuse(place, "'{s}' takes {d} arguments, not {d}", .{ written, least, arguments.len });
             for (arguments) |argument| if (isFollowing(argument)) {
-                const into = evaluator.writes orelse return following;
+                const into = evaluator.writes orelse return unwritten;
                 return try into.call(evaluator.arena, known, arguments) orelse evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "'{s}' of what follows the circuit is not built", .{written});
             };
             return known.of(arguments);
@@ -429,7 +430,7 @@ pub const Evaluator = struct {
 
     /// An operation on a value that follows the circuit: a row where it is written down, else what says that it follows.
     fn followed(evaluator: *Evaluator, code: formulas.Code, of: []const f64) Error!f64 {
-        return if (evaluator.writes) |into| try into.record(evaluator.arena, code, of) else following;
+        return if (evaluator.writes) |into| try into.record(evaluator.arena, code, of) else unwritten;
     }
 
     /// `x operator y`, one of which follows the circuit. Nothing is left where a product or a quotient has a zero, for
@@ -449,11 +450,11 @@ pub const Evaluator = struct {
             .both => .both,
             .either => .either,
             .power => {
-                const into = evaluator.writes orelse return following;
+                const into = evaluator.writes orelse return unwritten;
                 return try into.power(evaluator.arena, x, y) orelse evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "a power to what follows the circuit, of a base that may be negative, is not built", .{});
             },
             .remainder, .whole => {
-                if (evaluator.writes == null) return following;
+                if (evaluator.writes == null) return unwritten;
                 return evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "a remainder or a whole quotient of what follows the circuit is not built", .{});
             },
             .question, .none => unreachable,
@@ -486,10 +487,6 @@ pub const Evaluator = struct {
 
 /// C's, as ngspice calls it: Zig's own is off by more in the last place.
 extern "c" fn pow(x: f64, y: f64) f64;
-
-/// What an expression is worth that follows a voltage or a current: a NaN no
-/// arithmetic makes, known by its bits.
-const following: f64 = @bitCast(@as(u64, 0x7ff8_766f_6c74_6167));
 
 /// The most expressions inside each other, parameters that name each other
 /// counted: each takes about a kilobyte of stack.
