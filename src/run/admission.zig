@@ -380,6 +380,7 @@ pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Lay
     defer gpa.free(x);
     @memset(x, 0);
     assembly.seedLimits(circuit, layout, &stage, x, pool);
+    assembly.setMoving(circuit, layout, &stage);
     assembly.linearize(.step_size, circuit, layout, &stage, x, pool, .w1, site);
     Technique.stampLinear(system, circuit, stage, &planes, circuit.voltage_sources.volts, pool, .w1, site);
     assembly.linearize(.iteration, circuit, layout, &stage, x, pool, .w1, site);

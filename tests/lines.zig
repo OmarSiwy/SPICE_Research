@@ -172,6 +172,57 @@ test "at rest a line is a wire, and at a frequency the two-port of its delay" {
     }
 }
 
+test "a line whose ends share a node is a line at a frequency too" {
+    // Oracle: by hand. 4 ohms before the line and 6 from its reference `r` to ground carry one current, and what 100 ohms take at the far end comes back at
+    // `r`: across the ends stand the volts of the test above, for 10 ohms and 100; with the far end crossed, those from `r` to `b`. Both ends on one node
+    // carry the same current, so together they admit 2 j tan(w td / 2) / 50 siemens, behind 10 ohms.
+    const Complex = std.math.Complex(f64);
+    const ground = core.circuit.ground;
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    for ([_]enum { local, crossed, looped }{ .local, .crossed, .looped }) |wiring| {
+        var circuit = built: {
+            var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 4, .name_bytes = 4, .voltage_sources = 1, .resistors = 3, .batches = 1 });
+            errdefer b.deinit();
+            const s = b.node("s");
+            const near = b.node("a");
+            const far = b.node("b");
+            const r = b.node("r");
+            b.voltageSource(s, ground, 1);
+            b.resistor(s, near, if (wiring == .looped) 10 else 4);
+            b.resistor(r, ground, 6);
+            b.resistor(far, r, 100);
+            (try device.card(&b, .line, .{}, 1)).instance(&b, switch (wiring) {
+                .local => .{ near, r, far, r },
+                .crossed => .{ near, r, r, far },
+                .looped => .{ near, ground, near, ground },
+            }, .{ .ohms = 50, .seconds = 1.3e-9 });
+            break :built try b.finish();
+        };
+        defer circuit.deinit();
+        const result = (try solve(arena.allocator(), &circuit, "ac", .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = .{ .points = 7, .start = 1e6, .stop = 1e10 } }} })).results[0];
+        const width = 2 * result.varnames.len;
+        for (0..result.npoints) |point| {
+            const row = result.data[point * width ..][0..width];
+            const angle = 2 * std.math.pi * row[0] * 1.3e-9;
+            const a, const b, const r = .{ Complex.init(row[4], row[5]), Complex.init(row[6], row[7]), Complex.init(row[8], row[9]) };
+            if (wiring == .looped) {
+                const want = Complex.init(1, 0).div(.init(1, 10 * 2 * @tan(angle / 2) / 50.0));
+                for ([2]f64{ want.re, want.im }, [2]f64{ a.re, a.im }) |wanted, got| try testing.expectApproxEqAbs(wanted, got, 1e-9);
+                continue;
+            }
+            const turned = std.math.complex.exp(Complex.init(0, -angle));
+            const twice = turned.mul(turned);
+            const below = Complex.init(1, 0).add(twice.mul(.init(2.0 / 9.0, 0)));
+            const near = Complex.init(1, 0).add(twice.mul(.init(1.0 / 3.0, 0))).div(below).mul(.init(5.0 / 6.0, 0));
+            const far = turned.mul(.init(10.0 / 9.0, 0)).div(below);
+            const across = if (wiring == .local) b.sub(r) else r.sub(b);
+            for ([4]f64{ near.re, near.im, far.re, far.im }, [4]f64{ a.sub(r).re, a.sub(r).im, across.re, across.im }) |want, got| try testing.expectApproxEqAbs(want, got, 1e-9);
+        }
+    }
+}
+
 test "a line that starts charged gives half its volts for twice its delay" {
     // Oracle: by hand, the pulse-forming line: charged to 1 V, 50 ohms at one end and nothing at the other, it divides with its own
     // 50 ohms until the edge has gone to the open end and back, and is empty then.

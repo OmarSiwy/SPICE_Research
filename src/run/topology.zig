@@ -108,7 +108,7 @@ pub const Topology = struct {
         @memset(silent, false);
         for (topology.system.delays) |delay| {
             const slot = if (topology.system.reduced) |*reduced| reduced.split.entry_of[delay.slot] else delay.slot;
-            if (slot < silent.len) silent[slot] = true;
+            if (slot < silent.len and !delay.own) silent[slot] = true;
         }
         switch (try Taken.init(gpa, pattern, unknowns, topology.system.voltage, idealEnd(session.circuit), silent)) {
             .nothing => if (try solver.linear.held.Structure.init(gpa, pattern, order)) |structure| {
