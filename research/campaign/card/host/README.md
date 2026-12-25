@@ -72,3 +72,12 @@ Every `K` rounds all inverses in use are made again, of the state saved `K` roun
 
 **It is not free.** A making on four cores is 0.93 s: 14 inverses are 52 core-seconds, 24 are 89, 31 are 115, of the 184 that four cores have while the card works. Cores that another program wants are not idle.
 
+## The second count and the line anew (25 December 2026, before both)
+
+The long rows (`../core/README.md`, section 11, lever 1) brought `layout_rw` from 56.1 to 47.5 s, so 51.2 s says nothing any more. The share stays: **at most 0.91 of the time of the program before it, 43.2 s for 47.5** beside 16 cores, and at most 1.00 beside 4. Lines 2 to 4 stand as written above.
+
+**The rule to be counted.** A solve of over 15 applications that costs more than the mean since the inverses were made begins a making, of the last published point; it is handed over a fixed number of rounds later, 25 and 40. What is worn while none is in the making is renewed on the spot, as today. Counted against today's rule in the same program, long rows in it. It goes into `src/` if, at 25 or at 40 rounds:
+
+1. the applications are at most 1.03 times today's;
+2. at most 2 renewals still stop the card: each costs 0.6 s for every length of step in use, and 4.3 s have to come from nine of them;
+3. it makes at most 24 inverses, what a beat of 40 rounds makes.
