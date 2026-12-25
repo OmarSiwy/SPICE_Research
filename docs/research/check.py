@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mechanical checks of the knowledge base. Prints only failures; exit code 1 if there is one.
 
-    python3 check.py        links, anchors, ledger against verdicts, coverage of every source
+    python3 check.py        links, anchors, ledger against verdicts, coverage of every source, the register of optimizations against the code
     python3 check.py -b     the same, and every closed idea judged on one path only
     python3 check.py -x     the same, then runs every example (compiled ones under the heavy lock)
 """
@@ -166,7 +166,9 @@ def examples():
             bad.append(f"{rel(path)}: exit {done.returncode}: {(done.stderr or done.stdout).strip()[-300:]}")
 
 
-links(); ledger(); paths(); coverage(); decisions()
+sys.path.insert(0, os.path.join(ROOT, "docs")); sys.dont_write_bytecode = True
+import optimizations  # noqa: E402
+links(); ledger(); paths(); coverage(); decisions(); bad.extend(optimizations.faults())
 if "-x" in sys.argv:
     examples()
 print("\n".join(sorted(set(bad))), end="\n" if bad else "")
