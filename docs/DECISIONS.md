@@ -5605,6 +5605,13 @@ so a closed switch is open in AC and noise.
 round is up to twice as loud; `M` power MOS in parallel are not `M` times one's
 flicker unless `AF` is 2.
 
+**NO4. The noise at several ports is one matrix of voltages a frequency, by an adjoint a port.** (In, 24 December 2026.)
+`.sp` with noise wants, for any number of ports, how their noises go together. `port_noise` gives `C_ij = sum_k H_ik conj(H_jk) S_k`, the voltages at the ports as the circuit stands, with one factor a frequency and one transposed solve a port, whatever the sources.
+Everything else is arithmetic on it and on `Y`: the currents of shorted ports are `J C J*` with `J = 1/z0 + Y` (ngspice's `Cy`), and a two-port's noise figure, its least, `Rn` and `Sopt` follow from those (`span.c`).
+*A port's own impedance makes no noise*, for that belongs to whatever will be connected there; it is a resistor of the circuit here, so a port names it. *The rows* are (frequency, port, port, re, im), every pair, so that their number of columns does not depend on the ports.
+*Oracles:* a passive network at one temperature needs no simulator: its voltages correlate as `2kT (Z + Z*)` (Nyquist for several ports, Bosma for the waves), held to 1e-12 on three unlike ports, one of them between two nodes; and ngspice 47's `Cy` of a level-1 stage with a diode between 50 and 75 ohms, to 1e-4.
+*Where ngspice is not followed:* its matrix has no 1/f noise at all (`nevalsrc.c` adds zero for `N_GAIN`); this one has, as `noise` does. *Refactored on the way:* a sweep's factors, which `noise` built itself, are `small_signal.Factors`, 30 lines for both.
+
 **SS13. Past 200 unknowns a pole-zero gives the roots nearest a point.** (In; the line was written before its first run.)
 The dense path gives every root and stops at 200 unknowns (SS8). A larger
 circuit has as many poles as nodes with charge: nobody wants them all, and a
