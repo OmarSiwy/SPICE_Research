@@ -86,8 +86,10 @@ test "lanes that take the late rungs beside lanes that do not each equal their r
     const input = for (example.supplies, 0..) |supply, row| {
         if (std.mem.eql(u8, supply.plus, "in")) break row;
     } else return error.NoInput;
-    var points: [13]op.Params = undefined;
-    for (&points, 0..) |*point, k| point.* = .{ .source = .from(input), .volts = 0.1 * @as(f64, @floatFromInt(k)) };
+    // Plain, the settling, device gmin, gmin twice and plain twice. At 0.8 V the gmin rung alone takes 65,535 iterations and more.
+    const volts = [_]f64{ 0, 0.4, 0.5, 0.6, 0.7, 0.9, 1.0 };
+    var points: [volts.len]op.Params = undefined;
+    for (&points, volts) |*point, value| point.* = .{ .source = .from(input), .volts = value };
     const accuracy = short(5, 2, 1);
     var alone: [points.len]run.Report = undefined;
     var seen: std.EnumSet(continuation.Rung) = .empty;
@@ -98,7 +100,8 @@ test "lanes that take the late rungs beside lanes that do not each equal their r
     }
     errdefer std.debug.print("rungs seen: {any}\n", .{seen});
     for ([_]continuation.Rung{ .plain, .device_gmin, .transient }) |rung| try testing.expect(seen.contains(rung));
-    for ([_]u32{ 1, 3 }) |workers| for ([_]exec.Width{ .w1, .w4 }) |width| {
+    // The width alone, then the workers alone: this was a quarter of all test time with both at once and once more as `alone`.
+    for ([_]u32{ 1, 3 }, [_]exec.Width{ .w4, .w1 }) |workers, width| {
         const report = try solve(gpa, arena.allocator(), workers, &circuit, accuracy, &points, width);
         for (alone, 0..) |want, lane| {
             try testing.expectEqual(want.statuses[0], report.statuses[lane]);
@@ -106,7 +109,7 @@ test "lanes that take the late rungs beside lanes that do not each equal their r
             try testing.expectEqual(want.continuation[0], report.continuation[lane]);
             for (want.results[0].data, report.results[lane].data) |a, b| try testing.expectEqual(@as(u64, @bitCast(a)), @as(u64, @bitCast(b)));
         }
-    };
+    }
 }
 
 test "nodes that only capacitors reach stand where they divide the voltage from no charge, and are named" {
@@ -142,6 +145,8 @@ test "nodes that only capacitors reach stand where they divide the voltage from 
             for ([_]run.Report{ alone, together }, [_]usize{ 0, k }) |report, query| {
                 try testing.expectEqual(if (farads == null) sched.Status.failed else .complete, report.statuses[query]);
                 try testing.expectEqualDeep(alone.continuation[0], report.continuation[query]);
+                // Every rung's matrix lacks the same equation once its conductance to ground is gone: none is climbed (DECISIONS C17).
+                for ([_]continuation.Rung{ .gmin, .device_gmin, .source }) |rung| try testing.expectEqual(0, report.continuation[query].iterations.get(rung));
                 const ends_at = farads orelse continue;
                 const want = point.volts * 1e-12 / (1e-12 + ends_at);
                 for ([_][]const u8{ "l", "r" }) |name| try testing.expectApproxEqAbs(want, examples.voltageOf(report.results[query], name), 1e-6 * want);
