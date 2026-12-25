@@ -434,27 +434,58 @@ const none = std.math.maxInt(u32);
 /// Puts `sources` in an order in which each hangs on a node known before it:
 /// the ones with an end that is held, then what hangs on those, then, tree by
 /// tree, the rest on one node each that stays. Returns the number of the current of a source
-/// whose ends are both known, a loop, or null. A pass over the rest for every link of the longest chain.
+/// whose ends are both known, a loop, or null.
 fn hang(gpa: Allocator, sources: []Source, unknown_count: usize) Allocator.Error!?u32 {
+    // The sources at each node, as lists: a source's next at its first end, then at its second.
+    const words = try gpa.alloc(u32, unknown_count + 2 * sources.len);
+    defer gpa.free(words);
+    const first_at = words[0..unknown_count];
+    const next_at = words[unknown_count..];
+    @memset(first_at, none);
+    for (sources, 0..) |*source, k| for (source.branch.nodes, 0..) |node, end| if (node != none) {
+        next_at[2 * k + end] = first_at[node];
+        first_at[node] = @intCast(2 * k + end);
+    };
     const known = try gpa.alloc(bool, unknown_count);
     defer gpa.free(known);
     @memset(known, false);
-    var hung: usize = 0;
-    while (hung < sources.len) {
-        const before = hung;
-        for (before..sources.len) |index| {
-            const nodes = sources[index].branch.nodes;
-            const first = known[nodes[0]];
-            const second = nodes[1] == none or known[nodes[1]];
-            if (first and second) return sources[index].branch.number;
-            if (!first and !second) continue;
-            sources[index].gone = @intFromBool(first);
-            known[sources[index].node()] = true;
-            std.mem.swap(Source, &sources[index], &sources[hung]);
-            hung += 1;
+    const placed = try gpa.alloc(bool, sources.len);
+    defer gpa.free(placed);
+    @memset(placed, false);
+    var hung: std.ArrayList(Source) = try .initCapacity(gpa, sources.len);
+    defer hung.deinit(gpa);
+    // Every held end first, then a tree for each node that stays: whatever hangs on what was placed is placed next.
+    for ([_]bool{ true, false }) |on_held| for (sources, 0..) |*root, k| {
+        if (placed[k] or (root.branch.nodes[1] == none) != on_held) continue;
+        if (!on_held) known[root.branch.nodes[0]] = true;
+        var looked = hung.items.len;
+        if (hangOne(sources, k, placed, known, &hung)) |loop| return loop;
+        while (looked < hung.items.len) : (looked += 1) {
+            for (hung.items[looked].branch.nodes) |node| {
+                if (node == none) continue;
+                var link = first_at[node];
+                while (link != none) : (link = next_at[link]) {
+                    if (!placed[link / 2]) if (hangOne(sources, link / 2, placed, known, &hung)) |loop| return loop;
+                }
+            }
         }
-        if (hung == before) known[sources[hung].branch.nodes[0]] = true;
-    }
+    };
+    @memcpy(sources, hung.items);
+    return null;
+}
+
+/// Hangs source `k` on its known end: its other node goes, and is known. Returns its current's number where both are.
+fn hangOne(sources: []Source, k: usize, placed: []bool, known: []bool, hung: *std.ArrayList(Source)) ?u32 {
+    const nodes = sources[k].branch.nodes;
+    const first = known[nodes[0]];
+    const second = nodes[1] == none or known[nodes[1]];
+    if (first and second) return sources[k].branch.number;
+    assert(first or second);
+    placed[k] = true;
+    var source = sources[k];
+    source.gone = @intFromBool(first);
+    known[source.node()] = true;
+    hung.appendAssumeCapacity(source);
     return null;
 }
 

@@ -35,6 +35,7 @@
 //!     - `pub fn deinit(circuit: *Circuit) void`
 //!     - `pub fn nodeCount(circuit: Circuit) u32`, `pub fn nodeName(circuit: Circuit, node: NodeId) []const u8`
 //!     - `pub fn unknownOf(node: NodeId) UnknownId`
+//!     - `pub fn isLinear(circuit: Circuit) bool`
 //! - `pub const Builder = struct`
 //!     - `pub fn init(gpa: Allocator, capacity: Capacity) Allocator.Error!Builder`
 //!     - `pub fn deinit(builder: *Builder) void`
@@ -112,6 +113,10 @@ pub const BatchSpec = struct {
     /// unknown it merges into: itself, or a lower one that merges into
     /// nothing. Empty when no unknown merges. Copied.
     merges: []const u8 = &.{},
+    /// Bit `u` set when the card holds device unknown `u` at ground: it is no
+    /// unknown of the circuit, reads zero and its row is dropped, as a
+    /// terminal at ground does. One set for a terminal asks that of each instance.
+    grounded: u64 = 0,
 };
 
 /// One card and its instances, as columns. A view into the circuit's
@@ -131,6 +136,8 @@ pub const Batch = struct {
     card: []const f64,
     /// As `BatchSpec.merges`: each device unknown's root, or empty for none merged.
     merges: []const u8,
+    /// As `BatchSpec.grounded`.
+    grounded: u64,
     /// Terminal `t` of instance `i` at `t * instance_count + i`.
     terminals: []const NodeId,
     /// Field `f` of instance `i` at `f * instance_count + i`.
@@ -169,24 +176,29 @@ pub const Batch = struct {
         return .from(@as(usize, batch.first_internal.index()) + rank * batch.instance_count + instance);
     }
 
-    /// Whether internal unknown `index` is an unknown of the circuit, not merged into another.
+    /// Whether internal unknown `index` is an unknown of the circuit, neither merged into another nor held at ground.
     /// Asserts that `index < internal_count`.
     pub fn ownsInternal(batch: Batch, index: u8) bool {
         assert(index < batch.internal_count);
         const unknown = batch.terminal_count + index;
-        return batch.merges.len == 0 or batch.merges[unknown] == unknown;
+        return !batch.isGrounded(unknown) and (batch.merges.len == 0 or batch.merges[unknown] == unknown);
     }
 
     /// The unknown device unknown `unknown` of `instance` lands in: its
-    /// terminal's node (`none` for ground), or its internal unknown, after
-    /// following its merge.
+    /// terminal's node (`none` for ground), or its internal unknown (`none`
+    /// where the card grounds it), after following its merge.
     /// Asserts that `unknown` is a device unknown and `instance < instance_count`.
     pub fn unknownOf(batch: Batch, unknown: u8, instance: u32) UnknownId {
         assert(unknown < batch.terminal_count + batch.internal_count);
         const root = if (batch.merges.len == 0) unknown else batch.merges[unknown];
         assert(batch.merges.len == 0 or batch.merges[root] == root);
+        if (batch.isGrounded(root)) return .none;
         if (root < batch.terminal_count) return Circuit.unknownOf(batch.terminal(root)[instance]);
         return batch.internal(root - batch.terminal_count, instance);
+    }
+
+    fn isGrounded(batch: Batch, unknown: u8) bool {
+        return unknown < 64 and batch.grounded >> @intCast(unknown) & 1 == 1;
     }
 
     /// Unmerged internal unknowns per instance: the circuit's unknowns each instance adds.
@@ -255,6 +267,14 @@ pub const Circuit = struct {
     pub fn nodeCount(circuit: Circuit) u32 {
         assert(circuit.name_starts.len >= 1);
         return @intCast(circuit.name_starts.len - 1);
+    }
+
+    /// Whether no batch stamps anew every iteration: the matrix then moves
+    /// with the step size alone, and a factor of it stands.
+    pub fn isLinear(circuit: Circuit) bool {
+        return for (circuit.batches) |batch| {
+            if (batch.plane == .iteration) break false;
+        } else true;
     }
 
     /// The name `node` was created with.
@@ -413,6 +433,7 @@ pub const Builder = struct {
             .first_internal = .none,
             .card = try memory.dupe(f64, spec.card),
             .merges = try memory.dupe(u8, spec.merges),
+            .grounded = spec.grounded,
             .terminals = terminals,
             .values = values,
             .class_of = &.{},
@@ -438,6 +459,7 @@ pub const Builder = struct {
         assert(columns.filled < shape.instance_count);
         assert(terminals.len == shape.terminal_count);
         assert(values.len == shape.field_count);
+        if (std.debug.runtime_safety) for (terminals, 0..) |at, index| assert(at == ground or !shape.isGrounded(@intCast(index)));
         for (terminals, 0..) |terminal, index| {
             builder.assertNode(terminal);
             columns.terminals[index * shape.instance_count + columns.filled] = terminal;

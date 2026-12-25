@@ -32,7 +32,9 @@ for an operating point it is in volts.
 
 **The table of 24 December 2026** is the engine of becf724b against ngspice 47 (its last column names the commit of each
 row). Its last line has the three numbers to watch: wrong and called `complete`, stopped where ngspice finishes, refused. `wrong` is an
-answer over 0.5% off and over twice as far as ngspice's own. Eight circuits of the list have no row: chip2, smult20, ram2k,
+answer over 0.5% off and over twice as far as ngspice's own, or a transient whose nodes swing over a tenth more or less than in the careful
+run over its second half, however far ngspice's is: `ring` stood still at 1.296 V and passed, for its rms of 0.46 stood beside ngspice's 0.82, both a
+matter of when it starts. Of a circuit that swings by itself the period is judged, in columns of its own, where the rms was (`run.py judge` holds the judge). Eight circuits of the list have no row: chip2, smult20, ram2k,
 mem_plus, pc_frame, grid_1m, power_grid_ibm_tran and layout_100k, and power_grid_ibm was disturbed; ngspice needs over 400 s
 for most of them. References come from 47, which multiplies the base-collector current of a bipolar by its area twice:
 `bandgap` is judged by the head from the next table on.

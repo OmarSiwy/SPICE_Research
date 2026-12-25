@@ -24,6 +24,7 @@
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, point_count: u32, carried: device.Carried) Allocator.Error!Sources`
 //!     - `pub fn deinit(sources: *Sources, gpa: Allocator) void`
 //!     - `pub fn evaluate(sources: *Sources, circuit: *const Circuit, layout: assembly.Layout, x: []const f64, pool: *exec.Pool) void`
+//!     - `pub fn silence(sources: *Sources, circuit: *const Circuit, point: usize, resistors: []const u32) void`
 //! - `pub fn count(circuit: *const Circuit, carried: device.Carried) u32`: how many sources a circuit has.
 //! - `pub fn name(arena: Allocator, circuit: *const Circuit, source: u32, carried: device.Carried) Allocator.Error![]const u8`: a source's name.
 
@@ -149,6 +150,17 @@ pub const Sources = struct {
             next += 1;
         }
         assert(next == sources.count);
+    }
+
+    /// Takes the noise of the circuit's `resistors`, by row, away at `point`: their sources stay, at a density of zero.
+    /// A row may be named twice. Asserts resistors of the circuit.
+    pub fn silence(sources: *Sources, circuit: *const Circuit, point: usize, resistors: []const u32) void {
+        assert(point < sources.point_count);
+        const first = sources.count - circuit.resistors.a.len;
+        for (resistors) |resistor| {
+            assert(resistor < circuit.resistors.a.len);
+            sources.density[laneIndex(first + resistor, point, sources.point_count)] = 0;
+        }
     }
 };
 

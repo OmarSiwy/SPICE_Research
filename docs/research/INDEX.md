@@ -25,6 +25,7 @@ Everything the project has researched, in one place: what the best simulator sho
 | What did ESpice do faster? | [the race](verdicts/13b-espice-race.md) |
 | Why does a circuit stop, or come out wrong, and how do we keep it from happening? | [15 robustness](15-robustness.md) |
 | Papers and patents, and our rule for each | [14 references and patents](14-references-and-patents.md) |
+| Did we ever try that, and on which day; what is a lead with a number and nobody on it? | [16 log](16-log.md) |
 
 **Asked often, answered in one line**
 

@@ -174,6 +174,8 @@ pub fn Batch(comptime T: type) type {
         numeric: direct.Numeric,
         state: newton.State,
         ladder: continuation.Ladder,
+        /// Whether `numeric` holds the one matrix a linear circuit has while no rung loads it.
+        stands: bool = false,
         /// Where a rung's terms land on the pattern.
         targets: homotopy.Targets,
         /// Every lane's held nodesets.
@@ -254,7 +256,7 @@ pub fn Batch(comptime T: type) type {
 
         /// Before the first iteration: every lane's source values, instance
         /// field and nodesets from its point (lane `l` solves `points[l]`),
-        /// the iterate at zero, and zero as every limiting device's
+        /// the iterate at zero but where a source sets a nodeset's node, and that as every limiting device's
         /// previous point. Allocates the holds, one per nodeset, each found
         /// by one binary search of its column. Errors: `OutOfMemory`, with
         /// the batch as it was. Asserts one point per lane of the batch,
@@ -270,6 +272,7 @@ pub fn Batch(comptime T: type) type {
             batch.holds = holds;
             const sources = context.circuit.voltage_sources.volts;
             const pattern = context.system.conductance.pattern;
+            @memset(batch.x, 0);
             for (points, 0..) |row, lane| {
                 if (row.source != .none) assert(row.source.index() < sources.len);
                 if (row.field) |field| {
@@ -286,13 +289,14 @@ pub fn Batch(comptime T: type) type {
                 for (row.nodesets) |nodeset| {
                     assert(nodeset.node.index() < context.circuit.nodeCount());
                     const unknown = Circuit.unknownOf(nodeset.node).index();
+                    // A source outweighs the hold there: its volts stand in the first iterate, as in ngspice's `cktic.c`.
+                    if (homotopy.carriesCurrent(pattern, context.system.voltage, unknown)) batch.x[laneIndex(unknown, lane, count)] = nodeset.volts;
                     const slot = homotopy.diagonalSlot(pattern, unknown) orelse continue;
                     const entry = if (context.linear.split) |split| split.entry_of[slot] else slot;
                     batch.holds.append(unknown, entry, @intCast(lane), nodeset.volts);
                 }
                 if (batch.holds.len > held) batch.ladder.hold(lane);
             }
-            @memset(batch.x, 0);
             assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
         }
 
@@ -302,6 +306,7 @@ pub fn Batch(comptime T: type) type {
         pub fn stampStepSize(batch: *Self, context: Context(T)) void {
             assembly.linearize(.step_size, context.circuit, context.layout, &batch.stage, batch.x, context.pool, context.width, context.site);
             T.stampLinear(context.system, context.circuit, batch.stage, &batch.planes, batch.volts, context.pool, context.width, context.site);
+            batch.stands = false;
         }
 
         /// One Newton iteration of every active lane, in the spine's five
@@ -329,7 +334,9 @@ pub fn Batch(comptime T: type) type {
 
             const factored = probe.begin(site.io);
             const values: direct.Values = .{ .jacobian = batch.planes.jacobian, .jacobian_step = batch.planes.conductance_step, .iterate = unknowns, .devices = batch.stage.padded() };
-            const pairs = try direct.factor(context.linear, &batch.numeric, values, context.accuracy, gpa, context.pool, context.width);
+            const constant = context.circuit.isLinear() and !batch.ladder.loading();
+            const pairs = if (constant and batch.stands) 0 else try direct.factor(context.linear, &batch.numeric, values, context.accuracy, gpa, context.pool, context.width);
+            batch.stands = constant;
             batch.state.fail(batch.numeric.singular());
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 

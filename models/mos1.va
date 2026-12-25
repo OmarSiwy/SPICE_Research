@@ -8,7 +8,8 @@
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
 // Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 are taken, as mos1temp.c takes them;
-// the body effect's partial is the slope of the current with the body forward too (docs/DECISIONS.md M13).
+// the body effect's partial is the slope of the current with the body forward too (docs/DECISIONS.md M13);
+// NSUB sets nothing without TOX, PHI neither; a CBD or CBS of 0 that is given is none, whatever CJ says.
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 //
@@ -174,26 +175,24 @@ module mos1(d, g, s, b);
         vtox = vto;
         // NSUB is a cm^-3 card value; ngspice scales it by 1e6 before both the
         // Ni test and the phi/gamma formulas (mos1temp.c:73-99).
-        if ($param_given(nsub) && nsub * 1.0e6 > 1.45e16) begin
+        // All of it stands in the TOX-given block there.
+        if ($param_given(nsub) && nsub * 1.0e6 > 1.45e16 && coxp > 0.0) begin
             if (!$param_given(phi)) begin
                 phix = 2.0 * vtnom * ln(nsub * 1.0e6 / 1.45e16);
                 if (phix < 0.1) phix = 0.1;
             end
-            // Both remaining overrides divide by Cox', so they need TOX.
-            if (coxp > 0.0) begin
-                if (!$param_given(gamma))
-                    gammax = sqrt(2.0 * 11.7 * 8.854214871e-12
-                                  * 1.6021766208e-19 * nsub * 1.0e6) / coxp;
-                if (!$param_given(vto)) begin
-                    fermis = type * 0.5 * phix;
-                    if (tpg != 0.0) begin       // poly gate
-                        fermig = tpg * type * 0.5 * egfet1;
-                        wkfng = 3.25 + 0.5 * egfet1 - fermig;
-                    end else wkfng = 3.2;       // aluminium gate
-                    wkfngs = wkfng - (3.25 + 0.5 * egfet1 + fermis);
-                    vfb = wkfngs - nss * 1.0e4 * 1.6021766208e-19 / coxp;
-                    vtox = vfb + type * (gammax * sqrt(phix) + phix);
-                end
+            if (!$param_given(gamma))
+                gammax = sqrt(2.0 * 11.7 * 8.854214871e-12
+                              * 1.6021766208e-19 * nsub * 1.0e6) / coxp;
+            if (!$param_given(vto)) begin
+                fermis = type * 0.5 * phix;
+                if (tpg != 0.0) begin       // poly gate
+                    fermig = tpg * type * 0.5 * egfet1;
+                    wkfng = 3.25 + 0.5 * egfet1 - fermig;
+                end else wkfng = 3.2;       // aluminium gate
+                wkfngs = wkfng - (3.25 + 0.5 * egfet1 + fermis);
+                vfb = wkfngs - nss * 1.0e4 * 1.6021766208e-19 / coxp;
+                vtox = vfb + type * (gammax * sqrt(phix) + phix);
             end
         end
         // The U0 path lives inside the TOX-given block in mos1temp.c:66-71, so
@@ -255,8 +254,8 @@ module mos1(d, g, s, b);
             isats = ist * m;
         end
 
-        if (cbd > 0.0) czbd = cbd * cfb * m; else czbd = cj * cfb * ad * m;
-        if (cbs > 0.0) czbs = cbs * cfb * m; else czbs = cj * cfb * as * m;
+        if ($param_given(cbd)) czbd = cbd * cfb * m; else czbd = cj * cfb * ad * m;
+        if ($param_given(cbs)) czbs = cbs * cfb * m; else czbs = cj * cfb * as * m;
         czbdsw = cjsw * cfsw * pd * m;
         czbssw = cjsw * cfsw * ps * m;
 

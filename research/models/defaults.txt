@@ -1,0 +1,414 @@
+# python3 -I research/models/defaults.py <ngspice 47>/src/spicelib/devices, 24 December 2026, models/ as on branch linear
+
+bsim4va.va beside bsim4: 893 parameters in both, 763 defaults equal, 130 to look at; 32 of ngspice's not in the file
+  not here: gidlclamp idovvds ketac lketac lvtho pketac pvtho vbd_max vbdr_max vbs_max vbsr_max vds_max vgb_max vgbr_max vgd_max vgdr_max vgs_max vgsr_max vtho wketac wvtho
+  DIFFERS  k1                   ngspice: 0.53                                               here: 0.5; asks whether it is given
+  DIFFERS  k2                   ngspice: -0.0186                                            here: 0.0; asks whether it is given
+  DIFFERS  vtl                  ngspice: 2.0e5                                              here: 2.05e5; asks whether it is given
+  WORKED   acnqsmod             ngspice: 0 | model->BSIM4acnqsMod                           here: 0
+  WORKED   agisl                ngspice: model->BSIM4agidl                                  here: 0.0; BSIM4agisl = BSIM4agidl
+  WORKED   aigc                 ngspice: (model->BSIM4type == NMOS) ? 1.36e-2 : 9.80e-3     here: 1.36e-2; BSIM4aigc = (BSIM4type == `NMOS) ? 1.36e-2 : 9.80e-3
+  WORKED   aigd                 ngspice: (model->BSIM4type == NMOS) ? 1.36e-2 : 9.80e-3     here: 1.36e-2; BSIM4aigd = (BSIM4type == `NMOS) ? 1.36e-2 : 9.80e-3
+  WORKED   aigs                 ngspice: (model->BSIM4type == NMOS) ? 1.36e-2 : 9.80e-3     here: 1.36e-2; BSIM4aigs = (BSIM4type == `NMOS) ? 1.36e-2 : 9.80e-3
+  WORKED   bgisl                ngspice: model->BSIM4bgidl                                  here: 2.3e9; BSIM4bgisl = BSIM4bgidl
+  WORKED   bigc                 ngspice: (model->BSIM4type == NMOS) ? 1.71e-3 : 7.59e-4     here: 1.71e-3; BSIM4bigc = (BSIM4type == `NMOS) ? 1.71e-3 : 7.59e-4
+  WORKED   bigd                 ngspice: (model->BSIM4type == NMOS) ? 1.71e-3 : 7.59e-4     here: 1.71e-3; BSIM4bigd = (BSIM4type == `NMOS) ? 1.71e-3 : 7.59e-4
+  WORKED   bigs                 ngspice: (model->BSIM4type == NMOS) ? 1.71e-3 : 7.59e-4     here: 1.71e-3; BSIM4bigs = (BSIM4type == `NMOS) ? 1.71e-3 : 7.59e-4
+  WORKED   bvd                  ngspice: model->BSIM4bvs                                    here: 10.0; BSIM4bvd = BSIM4bvs
+  WORKED   cf                   ngspice: 2.0 * epsrox * EPS0 / PI * log(1.0 + 0.4e-6 /toxe) here: 0.0; BSIM4cf = 2.0 * epsroxl * `EPS0 / `M_PI * ln(1.0 + 0.4e-6 / toxel)
+  WORKED   cgbo                 ngspice: 2.0 * model->BSIM4dwc * model->BSIM4coxe           here: 0.0; BSIM4cgbo = 2.0 * BSIM4dwc * BSIM4coxe
+  WORKED   cgdo                 ngspice: model->BSIM4dlc * model->BSIM4coxe - model->BSIM4cgdl | 0.6 * model->BSIM4xj * model->BSIM here: 0.0; asks whether it is given
+  WORKED   cgisl                ngspice: model->BSIM4cgidl                                  here: 0.5; BSIM4cgisl = BSIM4cgidl
+  WORKED   cgso                 ngspice: model->BSIM4dlc * model->BSIM4coxe - model->BSIM4cgsl | 0.6 * model->BSIM4xj * model->BSIM here: 0.0; asks whether it is given
+  WORKED   cigc                 ngspice: (model->BSIM4type == NMOS) ? 0.075 : 0.03          here: 0.075; BSIM4cigc = (BSIM4type == `NMOS) ? 0.075 : 0.03
+  WORKED   cigd                 ngspice: (model->BSIM4type == NMOS) ? 0.075 : 0.03          here: 0.075; BSIM4cigd = (BSIM4type == `NMOS) ? 0.075 : 0.03
+  WORKED   cigs                 ngspice: (model->BSIM4type == NMOS) ? 0.075 : 0.03          here: 0.075; BSIM4cigs = (BSIM4type == `NMOS) ? 0.075 : 0.03
+  WORKED   cjd                  ngspice: model->BSIM4SunitAreaJctCap                        here: 5.0e-4; BSIM4DunitAreaJctCap = BSIM4SunitAreaJctCap
+  WORKED   cjswd                ngspice: model->BSIM4SunitLengthSidewallJctCap              here: 5.0e-10; BSIM4DunitLengthSidewallJctCap = BSIM4SunitLengthSidewallJctCap
+  WORKED   cjswgd               ngspice: model->BSIM4SunitLengthGateSidewallJctCap          here: 5.0e-10; BSIM4DunitLengthGateSidewallJctCap = BSIM4SunitLengthGateSidewallJctCap
+  WORKED   cjswgs               ngspice: model->BSIM4SunitLengthSidewallJctCap              here: 5.0e-10; BSIM4SunitLengthGateSidewallJctCap = BSIM4SunitLengthSidewallJctCap
+  WORKED   ckappad              ngspice: model->BSIM4ckappas                                here: 0.6; BSIM4ckappad = BSIM4ckappas
+  WORKED   dlc                  ngspice: model->BSIM4Lint                                   here: 0.0; BSIM4dlc = BSIM4Lint
+  WORKED   dlcig                ngspice: model->BSIM4Lint                                   here: 0.0; BSIM4dlcig = BSIM4Lint
+  WORKED   dlcigd               ngspice: model->BSIM4dlcig | model->BSIM4Lint               here: 0.0; BSIM4dlcigd = BSIM4Lint
+  WORKED   dmci                 ngspice: model->BSIM4dmcg                                   here: 0.0; BSIM4dmci = BSIM4dmcg
+  WORKED   dsub                 ngspice: model->BSIM4drout                                  here: 0.56; BSIM4dsub = BSIM4drout
+  WORKED   dwc                  ngspice: model->BSIM4Wint                                   here: 0.0; BSIM4dwc = BSIM4Wint
+  WORKED   dwj                  ngspice: model->BSIM4dwc                                    here: 0.0; BSIM4dwj = BSIM4dwc
+  WORKED   egisl                ngspice: model->BSIM4egidl                                  here: 0.8; BSIM4egisl = BSIM4egidl
+  WORKED   eot                  ngspice: 15.0e-10 | if (!model->BSIM4eotGiven) && (model->BSIM4toxpGiven): (model->BSIM4toxp + mode here: 1.5e-9; asks whether it is given
+  WORKED   eu                   ngspice: (model->BSIM4type == NMOS) ? 1.67 : 1.0            here: 1.67; BSIM4eu = (BSIM4type == `NMOS) ? 1.67 : 1.0
+  WORKED   fgisl                ngspice: model->BSIM4fgidl                                  here: 1.0; BSIM4fgisl = BSIM4fgidl
+  WORKED   gamma1               ngspice: 0.0 | 5.753e-12 * sqrt(pParam->BSIM4ndep) / model->BSIM4coxe here: 0.0; BSIM4gamma1 = 5.753e-12 * sqrt(BSIM4ndep) / BSIM4coxe
+  WORKED   gamma2               ngspice: 0.0 | 5.753e-12 * sqrt(pParam->BSIM4nsub) / model->BSIM4coxe here: 0.0; BSIM4gamma2 = 5.753e-12 * sqrt(BSIM4nsub) / BSIM4coxe
+  WORKED   geomod               ngspice: 0 | model->BSIM4geoMod                             here: 0
+  WORKED   ijthdfwd             ngspice: model->BSIM4ijthsfwd                               here: 0.1; BSIM4ijthdfwd = BSIM4ijthsfwd
+  WORKED   ijthdrev             ngspice: model->BSIM4ijthsrev                               here: 0.1; BSIM4ijthdrev = BSIM4ijthsrev
+  WORKED   jsd                  ngspice: model->BSIM4SjctSatCurDensity                      here: 1.0e-4; BSIM4DjctSatCurDensity = BSIM4SjctSatCurDensity
+  WORKED   jswd                 ngspice: model->BSIM4SjctSidewallSatCurDensity              here: 0.0; BSIM4DjctSidewallSatCurDensity = BSIM4SjctSidewallSatCurDensity
+  WORKED   jswgd                ngspice: model->BSIM4SjctGateSidewallSatCurDensity          here: 0.0; BSIM4DjctGateSidewallSatCurDensity = BSIM4SjctGateSidewallSatCurDensity
+  WORKED   jtsd                 ngspice: model->BSIM4jtss                                   here: 0.0; BSIM4jtsd = BSIM4jtss
+  WORKED   jtsswd               ngspice: model->BSIM4jtssws                                 here: 0.0; BSIM4jtsswd = BSIM4jtssws
+  WORKED   jtsswgd              ngspice: model->BSIM4jtsswgs                                here: 0.0; BSIM4jtsswgd = BSIM4jtsswgs
+  WORKED   kgisl                ngspice: model->BSIM4kgidl                                  here: 0.0; BSIM4kgisl = BSIM4kgidl
+  WORKED   lagisl               ngspice: model->BSIM4lagidl                                 here: 0.0; BSIM4lagisl = BSIM4lagidl
+  WORKED   lbgisl               ngspice: model->BSIM4lbgidl                                 here: 0.0; BSIM4lbgisl = BSIM4lbgidl
+  WORKED   lcgisl               ngspice: model->BSIM4lcgidl                                 here: 0.0; BSIM4lcgisl = BSIM4lcgidl
+  WORKED   legisl               ngspice: model->BSIM4legidl                                 here: 0.0; BSIM4legisl = BSIM4legidl
+  WORKED   lfgisl               ngspice: model->BSIM4lfgidl                                 here: 0.0; BSIM4lfgisl = BSIM4lfgidl
+  WORKED   lkgisl               ngspice: model->BSIM4lkgidl                                 here: 0.0; BSIM4lkgisl = BSIM4lkgidl
+  WORKED   llc                  ngspice: model->BSIM4Ll                                     here: 0.0; BSIM4Llc = BSIM4Ll
+  WORKED   lrgisl               ngspice: model->BSIM4lrgidl                                 here: 0.0; BSIM4lrgisl = BSIM4lrgidl
+  WORKED   lwc                  ngspice: model->BSIM4Lw                                     here: 0.0; BSIM4Lwc = BSIM4Lw
+  WORKED   lwlc                 ngspice: model->BSIM4Lwl                                    here: 0.0; BSIM4Lwlc = BSIM4Lwl
+  WORKED   mjd                  ngspice: model->BSIM4SbulkJctBotGradingCoeff                here: 0.5; BSIM4DbulkJctBotGradingCoeff = BSIM4SbulkJctBotGradingCoeff
+  WORKED   mjswd                ngspice: model->BSIM4SbulkJctSideGradingCoeff               here: 0.33; BSIM4DbulkJctSideGradingCoeff = BSIM4SbulkJctSideGradingCoeff
+  WORKED   mjswgd               ngspice: model->BSIM4SbulkJctGateSideGradingCoeff           here: 0.33; BSIM4DbulkJctGateSideGradingCoeff = BSIM4SbulkJctGateSideGradingCoeff
+  WORKED   mjswgs               ngspice: model->BSIM4SbulkJctSideGradingCoeff               here: 0.33; BSIM4SbulkJctGateSideGradingCoeff = BSIM4SbulkJctSideGradingCoeff
+  WORKED   ndep                 ngspice: 1.7e17 | if !model->BSIM4ndepGiven && model->BSIM4gamma1Given: 3.01248e22 * T0 * T0 here: 1.7e17; asks whether it is given
+  WORKED   ngcon                ngspice: 1.0 | model->BSIM4ngcon                            here: 1.0
+  WORKED   njd                  ngspice: model->BSIM4SjctEmissionCoeff                      here: 0.0; BSIM4DjctEmissionCoeff = BSIM4SjctEmissionCoeff
+  WORKED   njtsd                ngspice: model->BSIM4njts | 20.0                            here: 20.0; asks whether it is given
+  WORKED   njtsswd              ngspice: model->BSIM4njtssw | 20.0                          here: 20.0; asks whether it is given
+  WORKED   njtsswgd             ngspice: model->BSIM4njtsswg | 20.0                         here: 20.0; asks whether it is given
+  WORKED   noia                 ngspice: 6.25e41 | 6.188e40                                 here: 6.25e41; asks whether it is given
+  WORKED   noib                 ngspice: 3.125e26 | 1.5e25                                  here: 3.125e26; asks whether it is given
+  WORKED   pagisl               ngspice: model->BSIM4pagidl                                 here: 0.0; BSIM4pagisl = BSIM4pagidl
+  WORKED   pbd                  ngspice: model->BSIM4SbulkJctPotential                      here: 1.0; BSIM4DbulkJctPotential = BSIM4SbulkJctPotential
+  WORKED   pbgisl               ngspice: model->BSIM4pbgidl                                 here: 0.0; BSIM4pbgisl = BSIM4pbgidl
+  WORKED   pbswd                ngspice: model->BSIM4SsidewallJctPotential                  here: 1.0; BSIM4DsidewallJctPotential = BSIM4SsidewallJctPotential
+  WORKED   pbswgd               ngspice: model->BSIM4SGatesidewallJctPotential              here: 1.0; BSIM4DGatesidewallJctPotential = BSIM4SGatesidewallJctPotential
+  WORKED   pbswgs               ngspice: model->BSIM4SsidewallJctPotential                  here: 1.0; BSIM4SGatesidewallJctPotential = BSIM4SsidewallJctPotential
+  WORKED   pcgisl               ngspice: model->BSIM4pcgidl                                 here: 0.0; BSIM4pcgisl = BSIM4pcgidl
+  WORKED   pegisl               ngspice: model->BSIM4pegidl                                 here: 0.0; BSIM4pegisl = BSIM4pegidl
+  WORKED   pfgisl               ngspice: model->BSIM4pfgidl                                 here: 0.0; BSIM4pfgisl = BSIM4pfgidl
+  WORKED   pkgisl               ngspice: model->BSIM4pkgidl                                 here: 0.0; BSIM4pkgisl = BSIM4pkgidl
+  WORKED   prgisl               ngspice: model->BSIM4prgidl                                 here: 0.0; BSIM4prgisl = BSIM4prgidl
+  WORKED   rbdb                 ngspice: 50.0 | model->BSIM4rbdb                            here: 50.0
+  WORKED   rbodymod             ngspice: 0 | model->BSIM4rbodyMod                           here: 0
+  WORKED   rbpb                 ngspice: 50.0 | model->BSIM4rbpb                            here: 50.0
+  WORKED   rbpd                 ngspice: 50.0 | model->BSIM4rbpd                            here: 50.0
+  WORKED   rbps                 ngspice: 50.0 | model->BSIM4rbps                            here: 50.0
+  WORKED   rbsb                 ngspice: 50.0 | model->BSIM4rbsb                            here: 50.0
+  WORKED   rgatemod             ngspice: 0 | model->BSIM4rgateMod                           here: 0
+  WORKED   rgisl                ngspice: model->BSIM4rgidl                                  here: 1.0; BSIM4rgisl = BSIM4rgidl
+  WORKED   sca (instance)       ngspice: 0.0 | if (!here->BSIM4scaGiven) && (!here->BSIM4scbGiven) && (!here->BSIM4sccGiven): model here: 0.0; asks whether it is given
+  WORKED   scb (instance)       ngspice: 0.0 | if (!here->BSIM4scaGiven) && (!here->BSIM4scbGiven) && (!here->BSIM4sccGiven): ( (0. here: 0.0; asks whether it is given
+  WORKED   scc (instance)       ngspice: 0.0 | if (!here->BSIM4scaGiven) && (!here->BSIM4scbGiven) && (!here->BSIM4sccGiven): ( (0. here: 0.0; asks whether it is given
+  WORKED   sd (instance)        ngspice: 2 * model->BSIM4dmcg                               here: 0.0; BSIM4sd = 2 * BSIM4dmcg
+  WORKED   tnjtsd               ngspice: model->BSIM4tnjts | 0.0                            here: 0.0; asks whether it is given
+  WORKED   tnjtsswd             ngspice: model->BSIM4tnjtssw | 0.0                          here: 0.0; asks whether it is given
+  WORKED   tnjtsswgd            ngspice: model->BSIM4tnjtsswg | 0.0                         here: 0.0; asks whether it is given
+  WORKED   toxe                 ngspice: 30.0e-10 | if (!model->BSIM4toxeGiven) && (model->BSIM4toxpGiven): model->BSIM4toxp + mode here: 3.0e-9; asks whether it is given
+  WORKED   toxm                 ngspice: model->BSIM4toxe | model->BSIM4toxe | model->BSIM4eot here: 3.0e-9; BSIM4toxm = BSIM4toxe
+  WORKED   toxp                 ngspice: model->BSIM4toxe | if (model->BSIM4toxeGiven) && (!model->BSIM4toxpGiven): model->BSIM4tox here: 3.0e-9; BSIM4toxp = BSIM4toxe
+  WORKED   trnqsmod             ngspice: 0 | model->BSIM4trnqsMod                           here: 0
+  WORKED   u0                   ngspice: (model->BSIM4type == NMOS) ? 0.067 : 0.025         here: 0.067; BSIM4u0 = (BSIM4type == `NMOS) ? 0.067 : 0.025
+  WORKED   ua                   ngspice: ((model->BSIM4mobMod == 2)) ? 1.0e-15 : 1.0e-9 | ((model->BSIM4mobMod == 2 || model->BSIM4 here: 1e-9; BSIM4ua = (BSIM4mobMod == 2 || BSIM4mobMod == 6) ? 1.0e-15 : 1.0e-9
+  WORKED   uc                   ngspice: (model->BSIM4mobMod == 1) ? -0.0465 : -0.0465e-9 | (model->BSIM4mobMod == 1 || model->BSIM here: -0.0465; BSIM4uc = (BSIM4mobMod == 1 || BSIM4mobMod == 5) ? -0.0465 : -0.0465e-9
+  WORKED   uc1                  ngspice: (model->BSIM4mobMod == 1) ? -0.056 : -0.056e-9 | (model->BSIM4mobMod == 1 || model->BSIM4m here: 0.056; BSIM4uc1 = (BSIM4mobMod == 1 || BSIM4mobMod == 5) ? -0.056 : -0.056e-9
+  WORKED   ucs                  ngspice: (model->BSIM4type == NMOS) ? 1.67 : 1.0            here: 1.67; BSIM4ucs = (BSIM4type == `NMOS) ? 1.67 : 1.0
+  WORKED   vbx                  ngspice: 0.0 | pParam->BSIM4phi - 7.7348e-4 * pParam->BSIM4ndep * pParam->BSIM4xt * pParam->BSIM4xt here: 0.0; asks whether it is given
+  WORKED   vddeot               ngspice: (model->BSIM4type == NMOS) ? 1.5 : -1.5            here: 1.5; BSIM4vddeot = (BSIM4type == `NMOS) ? 1.5 : -1.5
+  WORKED   vfb                  ngspice: -1.0 | model->BSIM4type * pParam->BSIM4vth0 - pParam->BSIM4phi - pParam->BSIM4k1 * pParam- here: -1.0; asks whether it is given
+  WORKED   vth0                 ngspice: (model->BSIM4type == NMOS) ? 0.7 : -0.7 | model->BSIM4type * (pParam->BSIM4vfb + pParam->B here: 0.7; BSIM4vth0 = (BSIM4type == `NMOS) ? 0.7 : -0.7
+  WORKED   vtsd                 ngspice: model->BSIM4vtss                                   here: 10.0; BSIM4vtsd = BSIM4vtss
+  WORKED   vtsswd               ngspice: model->BSIM4vtssws                                 here: 10.0; BSIM4vtsswd = BSIM4vtssws
+  WORKED   vtsswgd              ngspice: model->BSIM4vtsswgs                                here: 10.0; BSIM4vtsswgd = BSIM4vtsswgs
+  WORKED   wagisl               ngspice: model->BSIM4wagidl                                 here: 0.0; BSIM4wagisl = BSIM4wagidl
+  WORKED   wbgisl               ngspice: model->BSIM4wbgidl                                 here: 0.0; BSIM4wbgisl = BSIM4wbgidl
+  WORKED   wcgisl               ngspice: model->BSIM4wcgidl                                 here: 0.0; BSIM4wcgisl = BSIM4wcgidl
+  WORKED   wegisl               ngspice: model->BSIM4wegidl                                 here: 0.0; BSIM4wegisl = BSIM4wegidl
+  WORKED   wfgisl               ngspice: model->BSIM4wfgidl                                 here: 0.0; BSIM4wfgisl = BSIM4wfgidl
+  WORKED   wkgisl               ngspice: model->BSIM4wkgidl                                 here: 0.0; BSIM4wkgisl = BSIM4wkgidl
+  WORKED   wlc                  ngspice: model->BSIM4Wl                                     here: 1.0; BSIM4Wlc = BSIM4Wl
+  WORKED   wrgisl               ngspice: model->BSIM4wrgidl                                 here: 0.0; BSIM4wrgisl = BSIM4wrgidl
+  WORKED   wwc                  ngspice: model->BSIM4Ww                                     here: 0.0; BSIM4Wwc = BSIM4Ww
+  WORKED   wwlc                 ngspice: model->BSIM4Wwl                                    here: 0.0; BSIM4Wwlc = BSIM4Wwl
+  WORKED   xgw                  ngspice: 0.0 | model->BSIM4xgw                              here: 0.0
+  WORKED   xjbvd                ngspice: model->BSIM4xjbvs                                  here: 1.0; BSIM4xjbvd = BSIM4xjbvs
+  WORKED   xtid                 ngspice: model->BSIM4SjctTempExponent                       here: 0.0; BSIM4DjctTempExponent = BSIM4SjctTempExponent
+  WORKED   xtsd                 ngspice: model->BSIM4xtss                                   here: 0.02; BSIM4xtsd = BSIM4xtss
+  WORKED   xtsswd               ngspice: model->BSIM4xtssws                                 here: 0.02; BSIM4xtsswd = BSIM4xtssws
+  WORKED   xtsswgd              ngspice: model->BSIM4xtsswgs                                here: 0.02; BSIM4xtsswgd = BSIM4xtsswgs
+  UNITS    tnom                 ngspice: ckt->CKTnomTemp                                    here: $simparam("tnom")
+
+bsim3.va beside bsim3: 129 parameters in both, 104 defaults equal, 25 to look at; 313 of ngspice's not in the file
+  not here: acde acm acnqsmod binunit calcacm cf cgbo cgdl cgdo cgsl cgso cj cjsw cjswg ckappa elm hdif la0 la1 la2 lacde lags lalpha0 lalpha1 lat lb0 lb1 lbeta0 lcdsc lcdscb lcdscd lcf lcgdl lcgsl lcit lckappa lclc lcle ld ldelta and 268 more
+  WORKED   dlc                  ngspice: model->BSIM3Lint                                   here: 0.0; asks whether it is given
+  WORKED   dsub                 ngspice: model->BSIM3drout                                  here: 0.56; asks whether it is given
+  WORKED   dwc                  ngspice: model->BSIM3Wint                                   here: 0.0; asks whether it is given
+  WORKED   gamma1               ngspice: 5.753e-12 * sqrt(pParam->BSIM3npeak) / model->BSIM3cox here: 0.0; asks whether it is given
+  WORKED   gamma2               ngspice: 5.753e-12 * sqrt(pParam->BSIM3nsub) / model->BSIM3cox here: 0.0; asks whether it is given
+  WORKED   llc                  ngspice: model->BSIM3Ll                                     here: 0.0; asks whether it is given
+  WORKED   lwc                  ngspice: model->BSIM3Lw                                     here: 0.0; asks whether it is given
+  WORKED   lwlc                 ngspice: model->BSIM3Lwl                                    here: 0.0; asks whether it is given
+  WORKED   nch                  ngspice: 1.7e17 | if !model->BSIM3npeakGiven && model->BSIM3gamma1Given: 3.021E22 * T0 * T0 here: 1.7e17; asks whether it is given
+  WORKED   noia                 ngspice: 1e20 | 9.9e18                                      here: 1.0e20; asks whether it is given
+  WORKED   noib                 ngspice: 5e4 | 2.4e3                                        here: 5.0e4; asks whether it is given
+  WORKED   noic                 ngspice: -1.4e-12 | 1.4e-12                                 here: -1.4e-12; asks whether it is given
+  WORKED   nrd (instance)       ngspice: 1.0 | 0.0                                          here: 1.0
+  WORKED   nrs (instance)       ngspice: 1.0 | 0.0                                          here: 1.0
+  WORKED   toxm                 ngspice: model->BSIM3tox                                    here: 150.0e-10; asks whether it is given
+  WORKED   u0                   ngspice: (model->BSIM3type == NMOS) ? 0.067 : 0.025         here: 670.0; asks whether it is given
+  WORKED   uc                   ngspice: (model->BSIM3mobMod == 3) ? -0.0465 : -0.0465e-9   here: -4.65e-11; asks whether it is given
+  WORKED   uc1                  ngspice: (model->BSIM3mobMod == 3) ? -0.056 : -0.056e-9     here: -5.6e-11; asks whether it is given
+  WORKED   vbx                  ngspice: pParam->BSIM3phi - 7.7348e-4 * pParam->BSIM3npeak * pParam->BSIM3xt * pParam->BSIM3xt here: 0.0; asks whether it is given
+  WORKED   vfb                  ngspice: model->BSIM3type * pParam->BSIM3vth0 - pParam->BSIM3phi - pParam->BSIM3k1 * pParam->BSIM3s here: -1.0; asks whether it is given
+  WORKED   vth0                 ngspice: (model->BSIM3type == NMOS) ? 0.7 : -0.7 | model->BSIM3type * (pParam->BSIM3vfb + pParam->B here: 0.7; asks whether it is given
+  WORKED   wlc                  ngspice: model->BSIM3Wl                                     here: 0.0; asks whether it is given
+  WORKED   wwc                  ngspice: model->BSIM3Ww                                     here: 0.0; asks whether it is given
+  WORKED   wwlc                 ngspice: model->BSIM3Wwl                                    here: 0.0; asks whether it is given
+  UNITS    tnom                 ngspice: ckt->CKTnomTemp                                    here: $simparam("tnom")
+
+b3soidd.va beside bsim3soi_dd: 166 parameters in both, 143 defaults equal, 23 to look at; 238 of ngspice's not in the file
+  not here: cth0 la0 la1 la2 labp ladice0 lagidl lags laii lalpha0 lalpha1 lb0 lb1 lbeta0 lbgidl lbii lcdsc lcdscb lcdscd lcii lcit ldelp ldelta ldii ldrout ldsub ldvt0 ldvt0w ldvt1 ldvt1w ldvt2 ldvt2w ldwb ldwg ledl leta0 letab lisbjt lisdif lisrec and 195 more
+  WORKED   cf                   ngspice: 2.0 * EPSOX / PI * log(1.0 + 0.4e-6 / model->B3SOIDDtox) here: 0.0; asks whether it is given
+  WORKED   cgdo                 ngspice: model->B3SOIDDdlc * model->B3SOIDDcox - model->B3SOIDDcgdl | 0.6 * model->B3SOIDDxj * mode here: 0.0; asks whether it is given
+  WORKED   cgso                 ngspice: model->B3SOIDDdlc * model->B3SOIDDcox - model->B3SOIDDcgsl | 0.6 * model->B3SOIDDxj * mode here: 0.0; asks whether it is given
+  WORKED   csdmin               ngspice: tmp1 * model->B3SOIDDcbox / (tmp1 + model->B3SOIDDcbox) here: 0.0; asks whether it is given
+  WORKED   dlc                  ngspice: model->B3SOIDDLint                                 here: 0.0; asks whether it is given
+  WORKED   dsub                 ngspice: model->B3SOIDDdrout                                here: 0.56; asks whether it is given
+  WORKED   dwc                  ngspice: model->B3SOIDDWint                                 here: 0.0; asks whether it is given
+  WORKED   gamma1               ngspice: 5.753e-12 * sqrt(pParam->B3SOIDDnpeak) / model->B3SOIDDcox here: 0.0; asks whether it is given
+  WORKED   gamma2               ngspice: 5.753e-12 * sqrt(pParam->B3SOIDDnsub) / model->B3SOIDDcox here: 0.0; asks whether it is given
+  WORKED   nch                  ngspice: 1.7e17 | if !model->B3SOIDDnpeakGiven && model->B3SOIDDgamma1Given: 3.021E22 * T0 * T0 here: 1.7e17; asks whether it is given
+  WORKED   noia                 ngspice: 1e20 | 9.9e18                                      here: 1.0e20; asks whether it is given
+  WORKED   noib                 ngspice: 5e4 | 2.4e3                                        here: 5.0e4; asks whether it is given
+  WORKED   noic                 ngspice: -1.4e-12 | 1.4e-12                                 here: -1.4e-12; asks whether it is given
+  WORKED   u0                   ngspice: (model->B3SOIDDtype == NMOS) ? 0.067 : 0.025       here: 0.067; asks whether it is given
+  WORKED   uc                   ngspice: (model->B3SOIDDmobMod == 3) ? -0.0465 : -0.0465e-9 here: -0.0465e-9; asks whether it is given
+  WORKED   uc1                  ngspice: (model->B3SOIDDmobMod == 3) ? -0.056 : -0.056e-9   here: -0.056e-9; asks whether it is given
+  WORKED   vbx                  ngspice: pParam->B3SOIDDphi - 7.7348e-4 * pParam->B3SOIDDnpeak * pParam->B3SOIDDxt * pParam->B3SOID here: 0.0; asks whether it is given
+  WORKED   vsdfb                ngspice: -model->B3SOIDDtype * (model->B3SOIDDvtm*log(1e20 * pParam->B3SOIDDnsub / ni /ni) - 0.3) | here: 0.0; asks whether it is given
+  WORKED   vsdth                ngspice: pParam->B3SOIDDvsdfb + SDphi + SDgamma * sqrt(SDphi) | pParam->B3SOIDDvsdfb - SDphi - SDga here: 0.0; asks whether it is given
+  WORKED   vth0                 ngspice: (model->B3SOIDDtype == NMOS) ? 0.7 : -0.7          here: 0.7; asks whether it is given
+  WORKED   vtho                 ngspice: (model->B3SOIDDtype == NMOS) ? 0.7 : -0.7          here: 0.7
+  WORKED   xj                   ngspice: model->B3SOIDDtsi                                  here: 1.0e-7; asks whether it is given
+  UNITS    tnom                 ngspice: ckt->CKTnomTemp                                    here: $simparam("tnom")
+
+b3soifd.va beside bsim3soi_fd: 140 parameters in both, 117 defaults equal, 23 to look at; 264 of ngspice's not in the file
+  not here: agidl aii alpha0 alpha1 beta0 bgidl bii cii cjswg cth0 dii edl isbjt istun kbjt1 la0 la1 la2 labp ladice0 lagidl lags laii lalpha0 lalpha1 lb0 lb1 lbeta0 lbgidl lbii lcdsc lcdscb lcdscd lcii lcit ldelp ldelta ldii ldrout ldsub and 220 more
+  WORKED   cf                   ngspice: 2.0 * EPSOX / PI * log(1.0 + 0.4e-6 / model->B3SOIFDtox) here: 0.0; asks whether it is given
+  WORKED   cgdo                 ngspice: model->B3SOIFDdlc * model->B3SOIFDcox - model->B3SOIFDcgdl | 0.6 * model->B3SOIFDxj * mode here: 0.0; asks whether it is given
+  WORKED   cgso                 ngspice: model->B3SOIFDdlc * model->B3SOIFDcox - model->B3SOIFDcgsl | 0.6 * model->B3SOIFDxj * mode here: 0.0; asks whether it is given
+  WORKED   csdmin               ngspice: tmp1 * model->B3SOIFDcbox / (tmp1 + model->B3SOIFDcbox) here: 0.0; asks whether it is given
+  WORKED   dlc                  ngspice: model->B3SOIFDLint                                 here: 0.0; asks whether it is given
+  WORKED   dsub                 ngspice: model->B3SOIFDdrout                                here: 0.56; asks whether it is given
+  WORKED   dwc                  ngspice: model->B3SOIFDWint                                 here: 0.0; asks whether it is given
+  WORKED   gamma1               ngspice: 5.753e-12 * sqrt(pParam->B3SOIFDnpeak) / model->B3SOIFDcox here: 0.0; asks whether it is given
+  WORKED   gamma2               ngspice: 5.753e-12 * sqrt(pParam->B3SOIFDnsub) / model->B3SOIFDcox here: 0.0; asks whether it is given
+  WORKED   nch                  ngspice: 1.7e17 | if !model->B3SOIFDnpeakGiven && model->B3SOIFDgamma1Given: 3.021E22 * T0 * T0 here: 1.7e17; asks whether it is given
+  WORKED   noia                 ngspice: 1e20 | 9.9e18                                      here: 1.0e20; asks whether it is given
+  WORKED   noib                 ngspice: 5e4 | 2.4e3                                        here: 5.0e4; asks whether it is given
+  WORKED   noic                 ngspice: -1.4e-12 | 1.4e-12                                 here: -1.4e-12; asks whether it is given
+  WORKED   u0                   ngspice: (model->B3SOIFDtype == NMOS) ? 0.067 : 0.025       here: 0.067; asks whether it is given
+  WORKED   uc                   ngspice: (model->B3SOIFDmobMod == 3) ? -0.0465 : -0.0465e-9 here: -0.0465e-9; asks whether it is given
+  WORKED   uc1                  ngspice: (model->B3SOIFDmobMod == 3) ? -0.056 : -0.056e-9   here: -0.056e-9; asks whether it is given
+  WORKED   vbx                  ngspice: pParam->B3SOIFDphi - 7.7348e-4 * pParam->B3SOIFDnpeak * pParam->B3SOIFDxt * pParam->B3SOIF here: 0.0; asks whether it is given
+  WORKED   vsdfb                ngspice: -model->B3SOIFDtype * (model->B3SOIFDvtm*log(1e20 * pParam->B3SOIFDnsub / ni /ni) - 0.3) | here: 0.0; asks whether it is given
+  WORKED   vsdth                ngspice: pParam->B3SOIFDvsdfb + SDphi + SDgamma * sqrt(SDphi) | pParam->B3SOIFDvsdfb - SDphi - SDga here: 0.0; asks whether it is given
+  WORKED   vth0                 ngspice: (model->B3SOIFDtype == NMOS) ? 0.7 : -0.7          here: 0.7; asks whether it is given
+  WORKED   vtho                 ngspice: (model->B3SOIFDtype == NMOS) ? 0.7 : -0.7          here: 0.7
+  WORKED   xj                   ngspice: model->B3SOIFDtsi                                  here: 1.0e-7; asks whether it is given
+  UNITS    tnom                 ngspice: ckt->CKTnomTemp                                    here: $simparam("tnom")
+
+bsim1.va beside bsim1: 88 parameters in both, 84 defaults equal, 4 to look at; 4 of ngspice's not in the file
+  DIFFERS  pb                   ngspice: 0.0                                                here: 0.1
+  DIFFERS  pbsw                 ngspice: 0.0                                                here: 0.1
+  DIFFERS  temp                 ngspice: 0.0                                                here: 27.0
+  UNITS    xpart                ngspice: 0                                                  here: 0
+
+bsim2.va beside bsim2: 144 parameters in both, 140 defaults equal, 4 to look at; 4 of ngspice's not in the file
+  DIFFERS  pb                   ngspice: 0.0                                                here: 0.8
+  DIFFERS  pbsw                 ngspice: 0.0                                                here: 0.8
+  SILENT   af                   ngspice: zero                                               here: 1.0
+  UNITS    xpart                ngspice: 0                                                  here: 0
+
+mos1.va beside mos1: 45 parameters in both, 31 defaults equal, 14 to look at; 4 of ngspice's not in the file
+  SILENT   rsh                  ngspice: it asks whether it is given                        here: 0.0
+  SILENT   tox                  ngspice: zero                                               here: 1.0e-7; asks whether it is given
+  WORKED   ad (instance)        ngspice: ckt->CKTdefaultMosAD                               here: 0.0
+  WORKED   as (instance)        ngspice: ckt->CKTdefaultMosAS                               here: 0.0
+  WORKED   gamma                ngspice: 0 | sqrt(2 * 11.70 * 8.854214871e-12 * CHARGE * model->MOS1substrateDoping* 1e6 )/ model-> here: 0.0; gammax = sqrt(2.0 * 11.7 * 8.854214871e-12 * 1.6021766208e-19 * nsub * 1.0e6) / coxp
+  WORKED   kp                   ngspice: 2e-5 | model->MOS1surfaceMobility * model->MOS1oxideCapFactor * 1e-4 here: 2.0e-5; asks whether it is given
+  WORKED   l (instance)         ngspice: ckt->CKTdefaultMosL                                here: 1.0e-4
+  WORKED   m (instance)         ngspice: ckt->CKTdefaultMosM                                here: 1.0
+  WORKED   phi                  ngspice: .6 | 2*vtnom* log(model->MOS1substrateDoping* 1e6 /1.45e16) | MAX(.1,model->MOS1phi) here: 0.6; phix = 2.0 * vtnom * ln(nsub * 1.0e6 / 1.45e16)
+  WORKED   vt0                  ngspice: 0 | vfb + model->MOS1type * (model->MOS1gamma * sqrt(model->MOS1phi)+ model->MOS1phi) here: 0.0
+  WORKED   vto                  ngspice: 0 | vfb + model->MOS1type * (model->MOS1gamma * sqrt(model->MOS1phi)+ model->MOS1phi) here: 0.0; fermis = type * 0.5 * phix
+  WORKED   w (instance)         ngspice: ckt->CKTdefaultMosW                                here: 1.0e-4
+  UNITS    temp (instance)      ngspice: ckt->CKTtemp + here->MOS1dtemp                     here: 27.0; asks whether it is given
+  UNITS    tnom                 ngspice: ckt->CKTnomTemp                                    here: $simparam("tnom")
+
+mos2.va beside mos2: 52 parameters in both, 39 defaults equal, 13 to look at; 4 of ngspice's not in the file
+  WORKED   ad (instance)        ngspice: ckt->CKTdefaultMosAD                               here: 0.0
+  WORKED   as (instance)        ngspice: ckt->CKTdefaultMosAS                               here: 0.0
+  WORKED   cj                   ngspice: sqrt(EPSSIL*CHARGE* model->MOS2substrateDoping* 1e6 /(2*model->MOS2bulkJctPotential)) here: 0.0
+  WORKED   gamma                ngspice: 0 | sqrt(2 * 11.70 * 8.854214871e-12 * CHARGE * model->MOS2substrateDoping * 1e6 )/model-> here: 0.0; gammax = sqrt(2.0*eps_si*qe*nsub_si)/coxp
+  WORKED   kp                   ngspice: model->MOS2surfaceMobility * 1e-4 * model->MOS2oxideCapFactor here: 0.0; asks whether it is given
+  WORKED   l (instance)         ngspice: ckt->CKTdefaultMosL                                here: 1.0e-4
+  WORKED   m (instance)         ngspice: ckt->CKTdefaultMosM                                here: 1.0
+  WORKED   phi                  ngspice: .6 | 2*vtnom* log(model->MOS2substrateDoping* 1e6 /1.45e16) | MAX(.1,model->MOS2phi) here: 0.6; phix = max(0.1, 2.0*vtnom*ln(nsub*1.0e6/1.45e16))
+  WORKED   vt0                  ngspice: 0 | vfb + model->MOS2type * (model->MOS2gamma * sqrt(model->MOS2phi)+ model->MOS2phi) here: 0.0
+  WORKED   vto                  ngspice: 0 | vfb + model->MOS2type * (model->MOS2gamma * sqrt(model->MOS2phi)+ model->MOS2phi) here: 0.0; fermis = type*0.5*phix
+  WORKED   w (instance)         ngspice: ckt->CKTdefaultMosW                                here: 1.0e-4
+  UNITS    temp (instance)      ngspice: ckt->CKTtemp + here->MOS2dtemp                     here: 27.0; asks whether it is given
+  UNITS    tnom                 ngspice: ckt->CKTnomTemp                                    here: $simparam("tnom")
+
+mos3.va beside mos3: 56 parameters in both, 44 defaults equal, 12 to look at; 4 of ngspice's not in the file
+  WORKED   ad (instance)        ngspice: ckt->CKTdefaultMosAD                               here: 0.0
+  WORKED   as (instance)        ngspice: ckt->CKTdefaultMosAS                               here: 0.0
+  WORKED   gamma                ngspice: 0 | sqrt(2 * EPSSIL * CHARGE * model->MOS3substrateDoping* 1e6 )/ model->MOS3oxideCapFacto here: 0.0; gammax = sqrt(2.0 * 11.7 * 8.854214871e-12 * 1.6021766208e-19 * nsub * 1e6) / coxp
+  WORKED   kp                   ngspice: 2e-5 | model->MOS3surfaceMobility * model->MOS3oxideCapFactor * 1e-4 here: 2.07189e-5; asks whether it is given
+  WORKED   l (instance)         ngspice: ckt->CKTdefaultMosL                                here: 1e-4
+  WORKED   m (instance)         ngspice: ckt->CKTdefaultMosM                                here: 1.0
+  WORKED   phi                  ngspice: .6 | 2*vtnom* log(model->MOS3substrateDoping* 1e6 /ni_temp) | MAX(.1,model->MOS3phi) here: 0.6; phix = max(0.1, 2.0 * vtnom * ln(nsub * 1e6 / nitnom))
+  WORKED   vt0                  ngspice: 0 | vfb + model->MOS3type * (model->MOS3gamma * sqrt(model->MOS3phi)+ model->MOS3phi) here: 0.0
+  WORKED   vto                  ngspice: 0 | vfb + model->MOS3type * (model->MOS3gamma * sqrt(model->MOS3phi)+ model->MOS3phi) here: 0.0; fermis = type * 0.5 * phix
+  WORKED   w (instance)         ngspice: ckt->CKTdefaultMosW                                here: 1e-4
+  UNITS    temp (instance)      ngspice: ckt->CKTtemp + here->MOS3dtemp                     here: 27.0; asks whether it is given
+  UNITS    tnom                 ngspice: ckt->CKTnomTemp                                    here: $simparam("tnom")
+
+mos6.va beside mos6: 48 parameters in both, 33 defaults equal, 15 to look at; 5 of ngspice's not in the file
+  not here: nvth
+  SILENT   rsh                  ngspice: it asks whether it is given                        here: 0.0
+  WORKED   ad (instance)        ngspice: ckt->CKTdefaultMosAD                               here: 0.0
+  WORKED   as (instance)        ngspice: ckt->CKTdefaultMosAS                               here: 0.0
+  WORKED   gamma                ngspice: 0 | sqrt(2 * 11.70 * 8.854214871e-12 * CHARGE * model->MOS6substrateDoping* 1e6 )/ model-> here: 0.0; gammax = sqrt(2.0 * 11.7 * 8.854214871e-12 * 1.6021766208e-19 * nsub * 1e6) / coxp
+  WORKED   kc                   ngspice: 5e-5 | 0.5 * model->MOS6surfaceMobility * model->MOS6oxideCapFactor * 1e-4 here: 5e-5; asks whether it is given
+  WORKED   l (instance)         ngspice: ckt->CKTdefaultMosL                                here: 1e-4
+  WORKED   lambda0              ngspice: 0 | model->MOS6lambda                              here: 0.0; asks whether it is given
+  WORKED   nrd (instance)       ngspice: if (!here->MOS6drainSquaresGiven) || ( here->MOS6drainSquares==0): 1 here: 0.0
+  WORKED   nrs (instance)       ngspice: if (!here->MOS6sourceSquaresGiven) || ( here->MOS6sourceSquares==0): 1 here: 0.0
+  WORKED   phi                  ngspice: .6 | 2*vtnom* log(model->MOS6substrateDoping* 1e6 /1.45e16) | MAX(.1,model->MOS6phi) here: 0.6; phix = max(0.1, 2.0 * vtnom * ln(nsub * 1e6 / 1.45e16))
+  WORKED   vt0                  ngspice: 0 | vfb + model->MOS6type * (model->MOS6gamma * sqrt(model->MOS6phi)+ model->MOS6phi) here: 0.0
+  WORKED   vto                  ngspice: 0 | vfb + model->MOS6type * (model->MOS6gamma * sqrt(model->MOS6phi)+ model->MOS6phi) here: 0.0; fermis = ty * 0.5 * phix
+  WORKED   w (instance)         ngspice: ckt->CKTdefaultMosW                                here: 1e-4
+  UNITS    temp (instance)      ngspice: ckt->CKTtemp + here->MOS6dtemp                     here: 27.0; asks whether it is given
+  UNITS    tnom                 ngspice: ckt->CKTnomTemp                                    here: $simparam("tnom")
+
+mos9.va beside mos9: 54 parameters in both, 42 defaults equal, 12 to look at; 4 of ngspice's not in the file
+  WORKED   ad (instance)        ngspice: ckt->CKTdefaultMosAD                               here: 0.0
+  WORKED   as (instance)        ngspice: ckt->CKTdefaultMosAS                               here: 0.0
+  WORKED   gamma                ngspice: 0 | sqrt(2 * EPSSIL * CHARGE * model->MOS9substrateDoping* 1e6 )/ model->MOS9oxideCapFacto here: 0.0
+  WORKED   kp                   ngspice: 2e-5 | model->MOS9surfaceMobility * model->MOS9oxideCapFactor * 1e-4 here: 2.0e-5; asks whether it is given
+  WORKED   l (instance)         ngspice: ckt->CKTdefaultMosL                                here: 1.0e-4
+  WORKED   m (instance)         ngspice: ckt->CKTdefaultMosM                                here: 1.0
+  WORKED   phi                  ngspice: .6 | 2*vtnom* log(model->MOS9substrateDoping* 1e6 /ni_temp) | MAX(.1,model->MOS9phi) here: 0.6; asks whether it is given
+  WORKED   vt0                  ngspice: 0 | vfb + model->MOS9type * (model->MOS9gamma * sqrt(model->MOS9phi)+ model->MOS9phi) here: 0.0
+  WORKED   vto                  ngspice: 0 | vfb + model->MOS9type * (model->MOS9gamma * sqrt(model->MOS9phi)+ model->MOS9phi) here: 0.0
+  WORKED   w (instance)         ngspice: ckt->CKTdefaultMosW                                here: 1.0e-4
+  UNITS    temp (instance)      ngspice: ckt->CKTtemp + here->MOS9dtemp                     here: 27.0; asks whether it is given
+  UNITS    tnom                 ngspice: ckt->CKTnomTemp                                    here: $simparam("tnom")
+
+gummel_poon.va beside bjt: 129 parameters in both, 121 defaults equal, 8 to look at; 22 of ngspice's not in the file
+  not here: cn d gamma ib_max ibc ibe ic_max pd_max qco quasimod rco rth0 te_max vbc_max vbe_max vce_max vg vo
+  SILENT   fc                   ngspice: zero                                               here: 0.5
+  WORKED   areab (instance)     ngspice: here->BJTarea                                      here: 1.0; asks whether it is given
+  WORKED   areac (instance)     ngspice: here->BJTarea                                      here: 1.0; asks whether it is given
+  WORKED   rbm                  ngspice: model->BJTbaseResist                               here: 0.0; asks whether it is given
+  WORKED   subs                 ngspice: if !model->BJTsubsGiven || (model->BJTsubs != VERTICAL && model->BJTsubs != LATERAL): VERT here: 1; asks whether it is given
+  UNITS    temp (instance)      ngspice: ckt->CKTtemp + here->BJTdtemp                      here: 27.0; asks whether it is given
+  UNITS    tnom                 ngspice: ckt->CKTnomTemp                                    here: $simparam("tnom")
+  UNITS    tref                 ngspice: ckt->CKTnomTemp                                    here: $simparam("tnom")
+
+vbic13_4t.va beside vbic: 109 parameters in both, 106 defaults equal, 3 to look at; 25 of ngspice's not in the file
+  not here: bvbc bvbe bvce bvsub cbc0 cbe0 dtemp ebbe qc0 selft tref v0 vbc_max vbcfwd vbe_max vbefwd vce_max vers vref vsub_max vsubfwd xv0
+  DIFFERS  hrcf                 ngspice: 1.0                                                here: 0.0
+  DIFFERS  tnom                 ngspice: 27.0                                               here: $simparam("tnom")
+  UNITS    temp (instance)      ngspice: ckt->CKTtemp                                       here: 27.0; asks whether it is given
+
+jfet.va beside jfet: 27 parameters in both, 24 defaults equal, 3 to look at; 1 of ngspice's not in the file
+  DIFFERS  nlev                 ngspice: 2                                                  here: 0
+  UNITS    temp (instance)      ngspice: ckt->CKTtemp + here->JFETdtemp                     here: -273.15
+  UNITS    tnom                 ngspice: ckt->CKTnomTemp                                    here: $simparam("tnom")
+
+jfet2.va beside jfet2: 44 parameters in both, 41 defaults equal, 3 to look at; 2 of ngspice's not in the file
+  not here: vbi
+  WORKED   hfgam                ngspice: model->JFET2lfgam                                  here: 0.0
+  UNITS    temp (instance)      ngspice: ckt->CKTtemp + here->JFET2dtemp                    here: 27.0; asks whether it is given
+  UNITS    tnom                 ngspice: ckt->CKTnomTemp                                    here: $simparam("tnom")
+
+mes.va beside mes: 17 parameters in both, 17 defaults equal, 0 to look at; 2 of ngspice's not in the file
+
+mesa.va beside mesa: 67 parameters in both, 55 defaults equal, 12 to look at; 5 of ngspice's not in the file
+  not here: alphat tggr tphib
+  DIFFERS  epsi                 ngspice: 12.244*8.85418e-12                                 here: eps_gaas
+  WORKED   lambdahf             ngspice: model->MESAlambda                                  here: lambda
+  WORKED   m                    ngspice: 2.5 | 1.0                                          here: 2.5
+  UNITS    phib                 ngspice: 0.5*CHARGE                                         here: 8.010883104e-20
+  UNITS    phib1                ngspice: 0                                                  here: 0.0
+  UNITS    td (instance)        ngspice: ckt->CKTtemp + here->MESAdtemp                     here: 27.0; asks whether it is given
+  UNITS    teta0                ngspice: DBL_MAX                                            here: 1.0e300
+  UNITS    teta1                ngspice: 0                                                  here: 0.0
+  UNITS    tf                   ngspice: ckt->CKTtemp                                       here: 300.15
+  UNITS    tlambda              ngspice: DBL_MAX                                            here: 1.0e300
+  UNITS    tmu                  ngspice: 300.15                                             here: 300.15
+  UNITS    ts (instance)        ngspice: ckt->CKTtemp + here->MESAdtemp                     here: 27.0; asks whether it is given
+
+hfet1.va beside hfet1: 64 parameters in both, 51 defaults equal, 13 to look at; 7 of ngspice's not in the file
+  not here: delf fgds kappa rf ri
+  DIFFERS  d2                   ngspice: 0.2e-6                                             here: 0.0
+  DIFFERS  eta2                 ngspice: 2                                                  here: 0.0
+  WORKED   eta                  ngspice: 1.28 | 1.4                                         here: 1.28
+  WORKED   m                    ngspice: 3.0 | 1.0                                          here: 3.0
+  WORKED   mu                   ngspice: 0.4 | 0.03                                         here: 0.4
+  WORKED   vs                   ngspice: 1.5e5 | 0.8e5                                      here: 1.5e5
+  WORKED   vt0                  ngspice: 0.15 | -0.15                                       here: 0.15
+  WORKED   vt1                  ngspice: model->HFETAthreshold+CHARGE*model->HFETAnmax*model->HFETAdi/model->HFETAepsi here: -1e30
+  WORKED   vt2                  ngspice: 0 | model->HFETAthreshold                          here: -1e30
+  WORKED   vto                  ngspice: 0.15 | -0.15                                       here: 0.15
+  UNITS    phib                 ngspice: 0.5*CHARGE                                         here: 0.5
+  UNITS    temp (instance)      ngspice: ckt->CKTtemp + here->HFETAdtemp                    here: 27.0; asks whether it is given
+  UNITS    tf                   ngspice: ckt->CKTtemp                                       here: 27.0
+
+hfet2.va beside hfet2: 41 parameters in both, 30 defaults equal, 11 to look at; 2 of ngspice's not in the file
+  DIFFERS  d2                   ngspice: 0.2e-6                                             here: 0.0
+  DIFFERS  eta2                 ngspice: 2                                                  here: 0.0
+  WORKED   eta                  ngspice: 1.28 | 1.4                                         here: ((type_nfet > 0) ? 1.28 : 1.4)
+  WORKED   m                    ngspice: 3.0 | 1.0                                          here: 3.0
+  WORKED   mu                   ngspice: 0.4 | 0.03                                         here: ((type_nfet > 0) ? 0.4 : 0.03)
+  WORKED   vs                   ngspice: 1.5e5 | 0.8e5                                      here: ((type_nfet > 0) ? 1.5e5 : 0.8e5)
+  WORKED   vt0                  ngspice: 0.15 | -0.15                                       here: (type_nfet > 0) ?  0.15 : -0.15
+  WORKED   vt1                  ngspice: 0 | model->HFET2vto+CHARGE*model->HFET2nmax*model->HFET2di/model->HFET2epsi here: vto + 1.6021766208e-19 * nmax * di / epsi
+  WORKED   vt2                  ngspice: 0 | model->HFET2vto                                here: vto
+  WORKED   vto                  ngspice: 0.15 | -0.15                                       here: (type_nfet > 0) ?  0.15 : -0.15
+  UNITS    temp (instance)      ngspice: ckt->CKTtemp + here->HFET2dtemp                    here: 27.0; asks whether it is given
+
+diode.va beside dio: 77 parameters in both, 56 defaults equal, 21 to look at; 19 of ngspice's not in the file
+  not here: bv_max fv_max ib id_max ikp nz pd_max rsw tbv1 te_max ttt1 ttt2 var vp vrb
+  DIFFERS  isr                  ngspice: 1e-14                                              here: 0.0
+  DIFFERS  rth0                 ngspice: 0                                                  here: 1.0
+  SILENT   bv                   ngspice: it asks whether it is given                        here: 0.0
+  SILENT   ik                   ngspice: it asks whether it is given                        here: 0.0
+  SILENT   ikf                  ngspice: it asks whether it is given                        here: 0.0
+  SILENT   ikr                  ngspice: it asks whether it is given                        here: 0.0
+  SILENT   vb                   ngspice: it asks whether it is given                        here: 0.0
+  WORKED   area                 ngspice: 1.0 | model->DIOarea | 1                           here: 1.0; ae = 1.0
+  WORKED   cj                   ngspice: cdiode | 0.0 | 0.0                                 here: 0.0
+  WORKED   cj0                  ngspice: cdiode | 0.0 | 0.0                                 here: 0.0
+  WORKED   cjo                  ngspice: cdiode | 0.0 | 0.0                                 here: 0.0
+  WORKED   eg                   ngspice: 1.16 | 1.11                                        here: 1.11; asks whether it is given
+  WORKED   nbv                  ngspice: model->DIOemissionCoeff                            here: 1.0; asks whether it is given
+  WORKED   perim (instance)     ngspice: 0.0 | model->DIOpj | 0                             here: 0.0
+  WORKED   pj                   ngspice: 0.0 | model->DIOpj | 0                             here: 0.0; pe = 0.0
+  WORKED   rs                   ngspice: if (!model->DIOresistGiven) || (model->DIOresist==0): rsdiode here: 0.0
+  UNITS    temp (instance)      ngspice: ckt->CKTtemp + here->DIOdtemp                      here: 27.0; asks whether it is given
+  UNITS    tnom                 ngspice: ckt->CKTnomTemp                                    here: $simparam("tnom")
+  UNITS    tref                 ngspice: ckt->CKTnomTemp                                    here: $simparam("tnom")
+  UNITS    xoi                  ngspice: 1e4                                                here: 1e-6
+  UNITS    xom                  ngspice: 1e4                                                here: 1e-6
+
+vdmos.va beside vdmos: 52 parameters in both, 42 defaults equal, 10 to look at; 20 of ngspice's not in the file
+  not here: bex derating id_max idr_max pd_max phi rth_ext te_max vds_max vgd_max vgdr_max vgs_max vgsr_max vp vth0 vtotc
+  DIFFERS  bv                   ngspice: 1e99                                               here: 0.0
+  DIFFERS  cthj                 ngspice: 10e-06                                             here: 0.0
+  DIFFERS  m                    ngspice: .5                                                 here: 1.0
+  DIFFERS  rds                  ngspice: 1.0e+15                                            here: 0.0
+  DIFFERS  rthca                ngspice: 23                                                 here: 0.0
+  DIFFERS  rthjc                ngspice: 1.0                                                here: 0.0
+  WORKED   kp                   ngspice: 15 + 5 * model->VDMOStype                          here: 1.0
+  WORKED   vto                  ngspice: 3 * model->VDMOStype                               here: 0.0
+  UNITS    temp (instance)      ngspice: ckt->CKTtemp + here->VDMOSdtemp                    here: 27.0; asks whether it is given
+  UNITS    tnom                 ngspice: ckt->CKTnomTemp                                    here: $simparam("tnom")

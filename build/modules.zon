@@ -106,6 +106,8 @@
         .{ .name = "thin-crew", .path = "research/thin-crew/crew.zig" },
         .{ .name = "window-added", .path = "research/window/added.zig" },
         .{ .name = "window-memory", .path = "research/window/memory.zig" },
+        .{ .name = "card-slopes", .path = "research/partials/driver.zig" },
+        .{ .name = "card-shorts", .path = "research/partials/shorts.zig" },
     },
 
     // The suites, files under tests/. Each may import every module above, and runs with the probe as `-Dprobe` sets it
@@ -127,8 +129,16 @@
         .{ .path = "frontend/root.zig", .probe = .both },
         // A netlist's switches: where they stand and turn, an oscillator against its closed form, what is refused.
         .{ .path = "frontend/switches.zig" },
+        // A netlist's cards for radio circuits: ports of any number, each against what is worked out by hand.
+        .{ .path = "frontend/radio.zig" },
+        // A netlist's cards for circuits that repeat, against closed forms, a long transient and a tone put in by hand.
+        .{ .path = "frontend/periodic.zig" },
         // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
         .{ .path = "frontend/guide.zig" },
+        // FinFETs: a published card in a user's deck, against ngspice with another compiler's build of the model.
+        .{ .path = "finfet.zig" },
+        // Elements whose value follows the circuit, every operation of a formula against ngspice.
+        .{ .path = "formulas.zig" },
         .{ .path = "placement/root.zig" },
         .{ .path = "spine.zig", .probe = .both },
         // The memory a session keeps between runs: the same bytes, no call to the system, two at once, sizes, a run that fails.
@@ -145,6 +155,8 @@
         .{ .path = "ngspice_transient.zig" },
         // White and flicker noise of the production models against ngspice's own, and the sources a run leaves out, named.
         .{ .path = "device_noise.zig" },
+        // The noise at several ports: Nyquist's theorem on a passive network, ngspice's `.sp` on an amplifier.
+        .{ .path = "port_noise.zig" },
         // What a card leaves out is filled in as ngspice does: single devices of the older models; `-Dmodels=all` has every card.
         .{ .path = "model_defaults.zig" },
         // A pivot under pivtol: what is singular stays so, and a row of tiny conductances is solved, by every member.

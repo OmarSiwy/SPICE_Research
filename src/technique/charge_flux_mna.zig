@@ -50,6 +50,7 @@
 //!     - `pub fn factored(begun: *const Begun) core.pattern.Pattern`
 //!     - `pub fn deinit(begun: *Begun, gpa: Allocator) void`
 //!     - `pub fn finish(begun: *Begun, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
+//! - `pub fn voltagesOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]bool`
 //! - `pub fn unknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
 //! - `pub fn staticUnknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
 //! - `pub fn reduce(system: *System, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!bool`
@@ -316,6 +317,18 @@ pub const Begun = struct {
         begun.* = undefined;
     }
 };
+
+/// Per unknown of `circuit`, whether it is a node's voltage and no current. Caller owns it.
+pub fn voltagesOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]bool {
+    const voltage = try gpa.alloc(bool, circuit.unknown_count);
+    for (voltage, 0..) |*is_voltage, unknown| is_voltage.* = unknown < circuit.nodeCount();
+    for (circuit.batches) |batch| if (batch.instance_count > 0) for (0..batch.internal_count) |internal| {
+        const flows = device.layoutOf(device.kindOf(batch)).flows;
+        if (!batch.ownsInternal(@intCast(internal)) or flows >> @intCast(batch.terminal_count + internal) & 1 == 1) continue;
+        @memset(voltage[batch.internal(@intCast(internal), 0).index()..][0..batch.instance_count], true);
+    };
+    return voltage;
+}
 
 /// Builds the system of `circuit` on the device layout `layout`: the
 /// unknown table, both patterns and every pull map. Allocates into the
@@ -611,13 +624,7 @@ fn finished(begun: *Begun, gpa: Allocator, circuit: *const Circuit, layout: asse
     const charged = begun.charged;
     const device_slots = both.slots[0..begun.entries.device_count];
     const n = circuit.unknown_count;
-    const voltage = try memory.alloc(bool, n);
-    for (voltage, 0..) |*is_voltage, unknown| is_voltage.* = unknown < circuit.nodeCount();
-    for (circuit.batches) |batch| if (batch.instance_count > 0) for (0..batch.internal_count) |internal| {
-        const flows = device.layoutOf(device.kindOf(batch)).flows;
-        if (!batch.ownsInternal(@intCast(internal)) or flows >> @intCast(batch.terminal_count + internal) & 1 == 1) continue;
-        @memset(voltage[batch.internal(@intCast(internal), 0).index()..][0..batch.instance_count], true);
-    };
+    const voltage = try voltagesOf(memory, circuit);
     const sources = circuit.voltage_sources;
     const source_rows = try memory.alloc(u32, sources.volts.len);
     for (source_rows, 0..) |*row, k| row.* = @intCast(sources.first_branch.index() + k);

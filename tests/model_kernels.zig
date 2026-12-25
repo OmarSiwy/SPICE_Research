@@ -204,7 +204,7 @@ test "every kernel agrees with VerA's evaluation of the same card, sums over mer
         points(record, &in, prng.random(), span);
         for (in.values[n + 1 ..]) |*column| @memset(column, 0);
         var roots: [64]u8 = undefined;
-        const merges = device.mergesOf(model, card, roots[0..whole.unknown_count]);
+        const merges = device.mergesOf(model, card, roots[0..whole.unknown_count]).roots;
         var place: [64]u8 = undefined;
         var next: u8 = 0;
         for (merges, 0..) |root, unknown| {

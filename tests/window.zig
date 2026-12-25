@@ -136,6 +136,16 @@ fn offLevel(ran: Ran, watched: []const tran.Crossing, row: usize) !f64 {
     return furthest;
 }
 
+/// The points of `two`, a row that keeps unknowns 2 and 0, are the time and those columns of `every`, points of `stride`.
+fn expectColumns(every: []const f64, two: []const f64, stride: usize) !void {
+    try testing.expect(two.len > 3 * 50);
+    try testing.expectEqual(every.len / stride, two.len / 3);
+    for (0..two.len / 3) |point| {
+        const row = every[point * stride ..][0..stride];
+        try testing.expectEqualSlices(f64, &.{ row[0], row[3], row[1] }, two[point * 3 ..][0..3]);
+    }
+}
+
 /// A window of one lane on `params`, which the spine leaves to the loop,
 /// against that loop: the same steps, iterations and events, and every
 /// value within `ulps` units in the last place of the greatest one.
@@ -408,6 +418,43 @@ test "a window accepts and rejects the steps the loop does, corner after corner"
             try testing.expectEqual(loop.steps.rejected, ran.steps.rejected);
         }
     }
+}
+
+test "a transient that keeps two unknowns holds the whole one's columns of them, bit for bit: alone, in a window and beside another lane" {
+    // Oracle: the same runs with every unknown held. The two are named against the
+    // plane's order, and the other lane of the batch keeps every one.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try circuits.ring(gpa, ring);
+    defer circuit.deinit();
+    const start = try circuits.kicked(gpa, ring, circuits.supply_volts);
+    defer gpa.free(start);
+    const whole = ringParams(start, &.{});
+    var keeping = whole;
+    keeping.kept = &.{ .from(2), .from(0) };
+    const stride = circuit.unknown_count + 1;
+    for ([_]u32{ 1, 4 }) |lanes| {
+        const every = try transient(gpa, arena.allocator(), &circuit, whole, lanes, 1);
+        const two = try transient(gpa, arena.allocator(), &circuit, keeping, lanes, 1);
+        try testing.expectEqual(every.steps, two.steps);
+        try expectColumns(every.data, two.data, stride);
+    }
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 2);
+    defer ledger.deinit(gpa);
+    const tag = run.tagOf("tran");
+    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+        .circuit = &circuit,
+        .queries = &.{ .{ .analysis = tag, .params = 0 }, .{ .analysis = tag, .params = 1 } },
+        .parameters = .{ .tran = &.{ whole, keeping } },
+        .machine = &machine,
+        .overrides = .{ .lane_width = .w2, .window = 1 },
+    });
+    try testing.expectEqual(@as(usize, 3), report.results[1].varnames.len);
+    try testing.expectEqualStrings(report.results[0].varnames[3], report.results[1].varnames[1]);
+    try expectColumns(report.results[0].data, report.results[1].data, stride);
 }
 
 test "a window needs a fraction of the rounds and a little more work" {

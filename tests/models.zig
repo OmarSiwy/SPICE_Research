@@ -46,49 +46,53 @@ const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 /// The most columns one entry call of these tests takes.
 const columns_max = 1024;
 
-/// The models with a partial known to be wrong at some point: the gaps of the
-/// derivative test. `remembered`: at the point it remembers it is exact.
-const known_partials = [_]struct { name: []const u8, remembered: bool }{
-    // Leaves the slope of its capacitances out, as `mesaload.c` does.
-    .{ .name = "mesa", .remembered = true },
-    // The drain's current by the gate, some 1e-15 S beside a shunt of 1e-12 S. Its cause is not known.
-    .{ .name = "hfet2", .remembered = false },
-};
+/// The models with a partial known to be wrong at some point: the gaps of the derivative test. All three leave the slope of their gate's
+/// capacitances out by a mark in the file, as ngspice's C does, and are exact at the point they remember, so an answer and a small signal
+/// are right. With the slope Newton takes a quarter fewer iterations and the steps grow to ngspice's, with ngspice's error, which is up to
+/// eight times today's (research/partials/README.md).
+const known_partials = [_][]const u8{ "hfet1", "hfet2", "mesa" };
 
 /// What a comparison of a point's partials with differences finds.
 const Partials = union(enum) { straddles, right, wrong: struct { output: abi.Output, staged: f64, fine: f64 } };
 
 // ---- private ----
 
-/// Every partial `kind` stages at `in` against the difference of its values,
-/// columns the card merges (`roots`) taken together.
+/// Every partial `kind` stages at `in` against the difference of its values, columns the card merges (`roots`) taken together.
+/// Each is held beside the largest of its own row and plane: beside all of them a capacitance of 1e-15 F could be anything where some
+/// conductance is 1e-3 S. One whose differences at two steps disagree is not held.
 fn partialsAt(kind: device.Kind, card: []const f64, in: [1][columns_max]f64, roots: []const u8) Partials {
     const record = device.layoutOf(kind);
     const outputs = record.outputs[0..record.linearize_count];
     var out: [1][columns_max]f64 = undefined;
     call(device.entriesOf(kind).linearize, card, &in, inputCount(record), &out, record.linearize_count);
-    var scale: f64 = 1e-15;
-    for (outputs, out[0][0..outputs.len]) |output, value| if (output.plane == .g or output.plane == .c) {
-        scale = @max(scale, @abs(value));
-    };
+    var values: [1][columns_max]f64 = undefined;
+    call(device.entriesOf(kind).residual, card, &in, inputCount(record), &values, record.residual_count);
+    var straddles = false;
     for (outputs) |output| {
         if (output.plane != .g and output.plane != .c) continue;
+        // The staged partials of this row by every column merged with this one, and the row's largest.
+        var staged: f64 = 0;
+        var largest: f64 = 0;
+        for (outputs, out[0][0..outputs.len]) |other, value| {
+            if (other.plane != output.plane or other.row != output.row) continue;
+            largest = @max(largest, @abs(value));
+            if (roots[other.column] == roots[output.column]) staged += value;
+        }
         const coarse = difference(kind, card, in[0], output, roots, 1e-6);
         const fine = difference(kind, card, in[0], output, roots, 0.25e-6);
-        if (@abs(coarse - fine) > 1e-6 * scale) return .straddles;
-    }
-    for (outputs) |output| {
-        if (output.plane != .g and output.plane != .c) continue;
-        // The staged partials of this row by every column merged with this one.
-        var staged: f64 = 0;
-        for (outputs, out[0][0..outputs.len]) |other, value| {
-            if (other.plane == output.plane and other.row == output.row and roots[other.column] == roots[output.column]) staged += value;
+        largest = @max(largest, @abs(fine));
+        const rounding = 1e-8 * @abs(values[0][valueOf(record, output)]);
+        if (@abs(coarse - fine) > 1e-5 * largest + rounding) {
+            straddles = true;
+            continue;
         }
-        const fine = difference(kind, card, in[0], output, roots, 0.25e-6);
-        // A NaN is wrong too.
-        if (!(@abs(fine - staged) <= 1e-6 * scale + 1e-4 * @abs(staged))) return .{ .wrong = .{ .output = output, .staged = staged, .fine = fine } };
+        if (@abs(fine - staged) <= 1e-4 * largest + rounding) continue;
+        // What a step of a microvolt loses beside a larger current of the same node, a wide one shows. A NaN is wrong too.
+        const wide = difference(kind, card, in[0], output, roots, 1e-4);
+        const floor: f64 = if (output.plane == .g) 1e-16 else 1e-24;
+        if (!(@abs(wide - staged) <= 1e-3 * largest + floor)) return .{ .wrong = .{ .output = output, .staged = staged, .fine = wide } };
     }
-    return .right;
+    return if (straddles) .straddles else .right;
 }
 
 /// Names a wrong partial and fails.
@@ -164,10 +168,7 @@ fn difference(kind: device.Kind, card: []const f64, in: [columns_max]f64, output
         up[0][unknown] += h;
         down[0][unknown] -= h;
     };
-    const plane: abi.Plane = if (output.plane == .g) .f else .q;
-    const at = for (record.outputs[0..record.linearize_count], 0..) |candidate, index| {
-        if (candidate.plane == plane and candidate.row == output.row) break residualPosition(record, index);
-    } else unreachable;
+    const at = valueOf(record, output);
     var high: [1][columns_max]f64 = undefined;
     var low: [1][columns_max]f64 = undefined;
     call(device.entriesOf(kind).residual, card, &up, inputCount(record), &high, record.residual_count);
@@ -176,8 +177,8 @@ fn difference(kind: device.Kind, card: []const f64, in: [columns_max]f64, output
 }
 
 /// Expects every partial of `kind` on `card` to be the slope of its value at 64 random biases, and at the point each
-/// remembers; of a model with a gap `known`, one at least not to be.
-fn expectSlopes(kind: device.Kind, card: []const f64, known: ?@TypeOf(known_partials[0])) !void {
+/// remembers; of a model with a `gap`, one of the random ones at least not to be.
+fn expectSlopes(kind: device.Kind, card: []const f64, gap: bool) !void {
     // Its own points, whichever models are built beside it.
     var prng: std.Random.DefaultPrng = .init(0x5eed);
     const record = device.layoutOf(kind);
@@ -195,7 +196,7 @@ fn expectSlopes(kind: device.Kind, card: []const f64, known: ?@TypeOf(known_part
             .wrong => |found| {
                 smooth += 1;
                 wrong += 1;
-                if (known == null) return disagree(kind, "at a random point", found);
+                if (!gap) return disagree(kind, "at a random point", found);
             },
         }
         if (record.state_count == 0) continue;
@@ -204,13 +205,21 @@ fn expectSlopes(kind: device.Kind, card: []const f64, known: ?@TypeOf(known_part
         @memcpy(in[0][inputCount(record) - record.state_count ..][0..record.state_count], accepted[0][0..record.state_count]);
         switch (partialsAt(kind, card, in, &roots)) {
             .straddles, .right => {},
-            .wrong => |found| if (known == null or known.?.remembered) return disagree(kind, "at the point it remembers", found),
+            .wrong => |found| return disagree(kind, "at the point it remembers", found),
         }
     }
     errdefer std.debug.print("{t}: {d} of 64 points away from a boundary, {d} wrong\n", .{ kind, smooth, wrong });
     try testing.expect(3 * smooth >= 2 * 64);
     errdefer std.debug.print("{t}: right at every point, take it out of `known_partials`\n", .{kind});
-    if (known != null) try testing.expect(wrong > 0);
+    if (gap) try testing.expect(wrong > 0);
+}
+
+/// The position among `residual`'s outputs of the value that `output` differentiates.
+fn valueOf(record: *const abi.Layout, output: abi.Output) usize {
+    const plane: abi.Plane = if (output.plane == .g) .f else .q;
+    return for (record.outputs[0..record.linearize_count], 0..) |candidate, index| {
+        if (candidate.plane == plane and candidate.row == output.row) break residualPosition(record, index);
+    } else unreachable;
 }
 
 /// The position among `residual`'s outputs of `linearize`'s output `index`, an `f` or a `q`.
@@ -308,18 +317,18 @@ test "every production model's derivatives match a central finite difference at 
     // lanes under test. The unknowns the card's collapse merges move
     // together, as the core gathers them from one entry: the difference
     // perturbs each merged set at once and is compared with the sum of the
-    // set's partials. A point where the differences at h
-    // and h / 4 disagree straddles a region boundary of the model; it is
-    // not compared, and at most a third of the points may be such.
+    // set's partials. A partial whose differences at h and h / 4 disagree
+    // straddles a region boundary of the model and is not compared; at most
+    // a third of the points may hold one.
     // A model of `known_partials` must fail at some point, or it is no gap any more.
     const gpa = testing.allocator;
     for (production) |kind| {
-        const known = for (known_partials) |gap| {
-            if (std.mem.eql(u8, gap.name, @tagName(kind))) break gap;
-        } else null;
+        const gap = for (known_partials) |name| {
+            if (std.mem.eql(u8, name, @tagName(kind))) break true;
+        } else false;
         const card = try defaultCard(gpa, kind);
         defer gpa.free(card);
-        try expectSlopes(kind, card, known);
+        try expectSlopes(kind, card, gap);
     }
 }
 
@@ -339,7 +348,7 @@ test "BSIM4's derivatives are its values' slopes under the settings its default 
         const card = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, said);
         defer gpa.free(card);
         errdefer std.debug.print("with {s} {d}\n", .{ setting[0].name, setting[0].value });
-        try expectSlopes(.bsim4va, card, null);
+        try expectSlopes(.bsim4va, card, false);
     }
 }
 
@@ -365,7 +374,7 @@ test "the old MOS levels' derivatives are their values' slopes with a body effec
         defer gpa.free(said);
         const card = try device.prepare(gpa, kind, said, &.{});
         defer gpa.free(card);
-        expectSlopes(kind, card, null) catch |err| {
+        expectSlopes(kind, card, false) catch |err| {
             if (err == error.OutOfMemory) return err;
             wrong += 1;
         };
@@ -575,6 +584,34 @@ test "BSIM4's cold start is ngspice's MODEINITJCT in each card's polarity" {
     }
 }
 
+test "a MESFET or a HEMT has a node inside for each resistance its card gives, and none for the others" {
+    // Oracle: ngspice 47's `mesasetup.c` and `hfetsetup.c`, which make a node where the resistance is not 0 and take the
+    // outer one where it is.
+    const Case = struct { []const u8, []const device.Parameter, usize };
+    const rd: device.Parameter = .{ .name = "rd", .value = 20 };
+    const rs: device.Parameter = .{ .name = "rs", .value = 20 };
+    const rg: device.Parameter = .{ .name = "rg", .value = 5 };
+    for ([_]Case{
+        .{ "mesa", &.{}, 0 },
+        .{ "mesa", &.{ rd, rs }, 2 },
+        .{ "mesa", &.{ rd, rs, rg, .{ .name = "ri", .value = 1 }, .{ .name = "rf", .value = 1 } }, 5 },
+        .{ "hfet1", &.{}, 0 },
+        .{ "hfet1", &.{ rd, rs }, 2 },
+        .{ "hfet1", &.{ rd, rs, rg }, 3 },
+    }) |case| {
+        const kind = std.meta.stringToEnum(device.Kind, case[0]) orelse continue; // built with other models
+        const card = try device.prepare(testing.allocator, kind, case[1], &.{});
+        defer testing.allocator.free(card);
+        const record = device.layoutOf(kind);
+        var roots: [64]u8 = undefined;
+        _ = device.mergesOf(kind, card, roots[0..record.unknown_count]);
+        var inside: usize = 0;
+        for (roots[record.terminal_count..record.unknown_count], record.terminal_count..) |root, unknown| inside += @intFromBool(root == unknown);
+        errdefer std.debug.print("{s} with {d} resistances\n", .{ case[0], case[1].len });
+        try testing.expectEqual(case[2], inside);
+    }
+}
+
 test "a card is refused through the library for a name, a fraction or a range the model does not take" {
     // Oracle: the models' own declarations. bsim4va.va: no parameter `vth9`; `capmod` an
     // integer; its instance has `mfactor` but no `vth9`. diode.va: `n` above zero.
@@ -620,12 +657,14 @@ test "every production model's layout passes the start check, and a record that 
     // sizes, the model's name in its symbols, and the bounds of every list
     // the core indexes. Each mutation is one way a library built from
     // another ABI or another model would mislead the core's allocation.
-    // And the models' text: a coil's third unknown is its current; BSIM4 has four terminals,
+    // And the models' text: a current source is a function of time alone, so it remembers nothing between two points;
+    // a coil's third unknown is its current; BSIM4 has four terminals,
     // seven internal nodes, then a current for each of its seven branches of zero volts, which every card merges.
     for (production) |kind| {
         const record = device.layoutOf(kind);
         try device.checkLayout(device.productionOf(kind).?, record);
         try testing.expectEqual(@as(u64, 0), record.flows & ((@as(u64, 1) << @intCast(record.terminal_count)) - 1));
+        if (std.mem.eql(u8, std.mem.span(record.name), "isource")) try testing.expectEqual(@as(u32, 0), record.state_count);
         if (std.mem.eql(u8, std.mem.span(record.name), "inductor")) try testing.expectEqual(@as(u64, 1 << 2), record.flows);
         if (std.mem.eql(u8, std.mem.span(record.name), "bsim4va")) try testing.expectEqual(@as(u64, 0x7f << 11), record.flows);
     }
@@ -679,6 +718,7 @@ test "committed state: accept writes pending only, commit moves it, a snapshot r
             const batch = try device.productionCard(&builder, kind, card, 1);
             var terminals: [8]core.circuit.NodeId = undefined;
             for (terminals[0..record.terminal_count], "abcdefgh"[0..record.terminal_count]) |*terminal, name| terminal.* = builder.node(&.{name});
+            batch.tie(terminals[0..record.terminal_count]);
             try batch.instance(&builder, terminals[0..record.terminal_count], &.{});
             break :built try builder.finish();
         };
@@ -745,6 +785,7 @@ test "at a step's end a rejected lane keeps its device state bit for bit, and an
             const batch = try device.productionCard(&builder, kind, card, 1);
             var terminals: [8]core.circuit.NodeId = undefined;
             for (terminals[0..record.terminal_count], "abcdefgh"[0..record.terminal_count]) |*terminal, name| terminal.* = builder.node(&.{name});
+            batch.tie(terminals[0..record.terminal_count]);
             try batch.instance(&builder, terminals[0..record.terminal_count], &.{});
             break :built try builder.finish();
         };

@@ -12,6 +12,13 @@ A deck may ask for as many as it likes. They run in the order of the cards, each
 | `.tf v(out) vin` | gain, input and output impedance at rest |
 | `.sens v(out)` | how much each element's value moves an output |
 | `.pz`, `.pz v(out) source`, `.pz in 0 out 0 vol pz` | poles; poles and zeros |
+| `.sp dec 20 1meg 10g` | S-, Y- and Z-parameters between ports |
+| `.four 1meg v(out)` | the harmonics and the distortion of a transient |
+| `.fft v(out) np=4096 window=hann` | its spectrum, and a converter's figures |
+| `.pss 1meg 256`, `.hb 1meg 16` | where a driven circuit ends up, as a wave or as harmonics |
+| `.hb v(out) 1g 16` | an oscillator, and its frequency |
+| `.hbac dec 5 1k 1meg`, `.hbnoise v(out) vin dec 5 1k 1meg` | small signals and noise about the `.hb` above |
+| `.trannoise v(out)` | the noise at moments of a transient |
 | `.step param r list 1k 2k` | everything, once per value |
 
 ## .op
@@ -74,7 +81,7 @@ Results are complex. In `.meas`, `vm(x)` is the magnitude, `vdb(x)` the magnitud
 - `stop`: the end.
 - `start`: results before this time are not kept. The run still begins at 0.
 - `longest`: a limit of your own on the step. Lower it when a waveform looks angular.
-- `uic`: start from initial conditions instead of an operating point. Each node starts where an `.ic` card puts it, a node held by a source where the source is, and every other at 0 V.
+- `uic`: start from initial conditions instead of an operating point. Each node starts where an `.ic` card puts it, and every other at 0 V. A source that is not at 0 V then steps there at time zero, and the capacitors behind it feel that step; name its node in the `.ic` if they should not. The row at time zero holds what the `.ic` gives, and for everything else what the first step finds a hundredth of a print step later; ngspice prints no such row.
 
 ```text
 .ic v(a)=0 v(b)=1.2
@@ -85,7 +92,7 @@ An oscillator needs this: its operating point is a balance it would never leave.
 
 ## .noise
 
-`.noise v(out) vin dec 20 1 1g` gives two plots. The first holds, per frequency, `onoise_spectrum`, the noise at the output, and `inoise_spectrum`, the same divided by the gain from `vin`, both in volts per root hertz, and the part of every resistor and device (`onoise_r1_thermal`). The second, `Integrated Noise`, holds the totals over the band in volts: `onoise_total` and `inoise_total`.
+`.noise v(out) vin dec 20 1 1g` gives two plots. The first holds, per frequency, `onoise_spectrum`, the noise at the output, and `inoise_spectrum`, the same divided by the gain from `vin`, both in volts per root hertz, and in the same unit the part of every resistor and device: `onoise_m1` for all of a transistor, `onoise_m1_id` for one of its sources. Parts add up by their squares. The second, `Integrated Noise`, holds the totals over the band in volts: `onoise_total` and `inoise_total`.
 
 A total from few points a decade is rough in every simulator: it adds up what lies between the points by a rule. With 3 points a decade the `inoise_total` of a one-transistor stage was 4 % off here and 14 % in ngspice; with 1,000 the two agree to 0.05 %. Ask for 20 or more where the total matters.
 
@@ -123,6 +130,153 @@ Pole-Zero Analysis: 1 point
 ```
 
 A sensitivity is in volts per unit: `r1` says how many volts the output moves for one ohm. Poles are in radians a second. `.pz` alone gives the circuit's poles, `.pz v(out) vin` poles and zeros from a source to an output. ngspice's own form names the two nodes of the input, where a voltage source must stand, the two of the output, `vol`, and `pol`, `zer` or `pz`.
+
+## .sp
+
+A voltage source with `portnum` is a port: `portnum` counts from 1, `z0` is its impedance, 50 ohms where none is given. `.sp` has the sweep of `.ac`.
+
+```spice
+An attenuator between 50 ohm ports
+v1 in 0 portnum 1 z0 50
+r1 in 0 150
+r2 in out 50
+r3 out 0 150
+v2 out 0 portnum 2 z0 50
+.sp lin 1 1meg 1meg
+.save s_1_1 s_2_1 z_1_1
+.end
+```
+
+```text
+SP Analysis: 1 point
+  frequency                1.000000e6 0.000000e0j
+  s_1_1                    5.000000e-2 0.000000e0j
+  s_2_1                    4.500000e-1 0.000000e0j
+  z_1_1                    8.571429e1 0.000000e0j
+```
+
+`s_2_1` is what comes out of port 2 for what goes into port 1; `y_2_1` and `z_2_1` likewise. There may be any number of ports, each with its own `z0`, and one need not stand on ground. Beside them stand the voltages and currents while the last port drives. Two ports joined by nothing but a resistor have no Z: its numbers are then not finite.
+
+A port keeps its `z0` in series in every other analysis too, so `dc 1` gives half a volt into 50 ohms. That resistor makes no noise. The noise figure is not built.
+
+## .four, .fft
+
+`.four 1k v(out)` looks at the last period of the transient: 200 samples, as in ngspice, and out come the mean and nine harmonics. Another number at the end asks for as many, and there may be several outputs.
+
+```spice
+A sine through a pair of diodes
+.model d d is=1e-14
+v1 in 0 sin(0 1 1k)
+r1 in out 1k
+d1 out 0 d
+d2 0 out d
+.option reltol=1e-6
+.tran 1u 3m
+.four 1k v(out)
+.end
+```
+
+```text
+Total Harmonic Distortion in Percent: 1 point
+  v(out)                   1.586140e1
+```
+
+The table itself, printed on the screen, has the frequency, the magnitude and the phase of each harmonic.
+
+`.fft v(out)` takes `np` samples (1024; another number becomes the next power of two) from `start=` to `stop=`, the whole run where they are left out.
+
+```spice
+What a data sheet says of a converter
+v1 a   0 sin(0 1 1k)
+v2 out a sin(0 1m 3k)
+r1 out 0 1k
+.tran 1u 10m
+.fft v(out) np=1024
+.end
+```
+
+```text
+FFT Figures v(out): 1 point
+  fundamental              1.000000e3
+  thd_percent              9.999747e-2
+  sndr_db                  6.000022e1
+  enob_bits                9.674455e0
+  sfdr_db                  6.000023e1
+```
+
+- `window=` is `rect`, `bart`, `hann`, `hamm`, `black`, `harris` or `kaiser` (with `alfa=`, 3). The figures are given for `rect` alone: let the stretch hold whole periods.
+- `format=unorm` leaves each bin at its own size in volts; otherwise the largest is one.
+- `freq=` names the fundamental of the figures, which is else the largest bin.
+
+A spectrum is as clean as the transient is fine. Between two points the curve is a straight line, which for a sine of `n` points a period is an error of `(2π/n)²/8`: 5 parts in a million for 1,000 points, 5 in 10,000 for 100. Choose the step of `.tran` by the distortion you want to see, and lower `reltol` with it.
+
+## .pss, .hb
+
+A slow filter or a rectifier takes a transient hundreds of periods to settle. These two go straight to where it ends up. All sources that move must fit into one period of the frequency on the card.
+
+- `.pss 1k 256` gives one period as a wave, in 256 steps. It is off by about `(2π/256)²/12` of itself.
+- `.hb 1k 16` gives the mean and 16 harmonics, complex, each the cosine that makes it: `v(out)` at 1 kHz is `-1j` for `sin(0 1 1k)`. It is exact for smooth waves; for square ones ask for many. It is solved with 32 or more however few you ask for.
+
+An oscillator has no source that sets its period. Name a node that swings, and guess the frequency:
+
+```spice
+A ring of three finds its frequency
+.model n nmos level=1 vto=0.5 kp=200u
+.model p pmos level=1 vto=-0.5 kp=80u
+.subckt inv in out vdd
+mn out in 0 0 n w=2u l=1u
+mp out in vdd vdd p w=5u l=1u
+cl out 0 100f
+.ends
+vdd vdd 0 1.8
+x1 a b vdd inv
+x2 b c vdd inv
+x3 c a vdd inv
+.hb v(a) 500meg 3
+.save v(a)
+.end
+```
+
+```text
+Oscillation Frequency: 1 point
+  frequency                3.273285e8
+  period                   3.055035e-9
+```
+
+It is let go from rest with that node pushed aside, or from the deck's `.ic`, and runs for forty of the guessed periods before the exact search. A ring of five of SkyWater's transistors was found from a fifth of its frequency to five times it. If the node does not swing by then, the card is refused.
+
+A deck has either `.pss` or `.hb`, not both, and one tone.
+
+## .hbac, .pac, .hbnoise, .pnoise
+
+What a mixer does to a small signal depends on where in its period it is, so a signal at `f` comes out at `f` and at every `f + k·f0`. With an `ac` value on a source, `.hbac dec 5 1k 1meg` after a `.hb` gives a column for each: `v(out)_h0` is the gain at the signal's own frequency, `v(out)_h1` what lands one tone above, `v(out)_h-1` one below. `.save v(out)` keeps them all.
+
+`.hbnoise v(out) vin dec 5 1k 1meg` is the noise at the output, `onoise_spectrum`, with what every harmonic folds down to it, and the part of each element. White noise only: 1/f noise is left out, and a warning says so where a model has any.
+
+`.pac 1meg dec 5 1k 100k 3` and `.pnoise v(out) vin dec 5 1k 100k 1meg` are the same with the tone on the card and no `.hb`. About an oscillator neither is built.
+
+## .trannoise
+
+How far noise scatters an output at a moment of the transient above it. No sample is drawn: the number is what infinitely many would give. The circuit is quiet before the transient begins.
+
+```spice
+Noise of a resistor charging a capacitor
+r1 out 0 1k
+c1 out 0 1p
+.tran 5p 3n
+.trannoise v(out) time=1n
+.end
+```
+
+```text
+Transient Noise Analysis: 1 point
+  time                     1.000000e-9
+  onoise                   5.985972e-5
+  onoise_r1_thermal        5.985972e-5
+  onoise_r1                5.985972e-5
+```
+
+`onoise` and its parts are in volts. Without `time=` there are 20 moments, with `points=50` fifty. This one is `sqrt(kT/C·(1 - exp(-2)))` by hand.
 
 ## Options
 

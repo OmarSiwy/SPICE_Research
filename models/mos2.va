@@ -17,21 +17,39 @@
 //   Id = beta*[(vgseff - vbin - eta*vdson/2)*vdson - (2/3)*gamasd*(barg^3 - sarg^3)]
 // with gamasd the XJ junction-curvature-corrected body factor, UCRIT/UEXP
 // surface-mobility degradation, VMAX velocity-saturation Vdsat (Baum quartic,
-// Newton-refined from the Grove-Frohman root), NFS weak inversion and the
+// solved in closed form as mos2load.c does), NFS weak inversion and the
 // depletion-approximation channel-length modulation with punch-through clamp.
 //
 // Parameter names/defaults/units are ngspice's (mos2set.c, mos2temp.c).
 
-// One damped-Newton step on the Baum quartic x^4+a1x^3+b1x^2+c1x+d1 = 0.
-// Fixed trip count (four steps from the Grove-Frohman root).
+// 24 December 2026, against mos2load.c: Vdsat under VMAX is the least positive
+// root of Baum's quartic by its closed form; four Newton steps from the
+// Grove-Frohman value stood here, and where they missed the root the current
+// was up to five times off. The same day: the narrow-width term does not count
+// M, the punch-through limit without NSUB starts at the whole length, a
+// junction under -3 vt carries its whole saturation current, and a CBD or CBS of
+// 0 that is given is none, whatever CJ says. Not followed: a saturation voltage
+// under 0, which without NFS lets a transistor under its threshold conduct.
 
 `include "constants.vams"
 `include "disciplines.vams"
 
-`define BAUMSTEP \
-    fx  = (((xr + a1)*xr + b1)*xr + c1)*xr + d1; \
-    fpx = ((4.0*xr + 3.0*a1)*xr + 2.0*b1)*xr + c1; \
-    xr  = xr - fx*fpx/(fpx*fpx + 1.0e-30);
+// A candidate for the least positive root of x^4+q1x^3+q2x^2+q3x+q4; it
+// counts where it solves the quartic to 1e-6 (mos2load.c:804-820).
+`define BAUMTRY(x) \
+    xt = x; \
+    fx = xt*xt*xt*xt + q1*xt*xt*xt + q2*xt*xt + q3*xt + q4; \
+    if ((xt > 0.0) && (abs(fx) <= 1.0e-6) && ((xr < 0.0) || (xt < xr))) xr = xt;
+// The two roots of one of its four quadratic factors.
+`define BAUMPAIR(sa, sb) \
+    a4 = q1/2.0 + sa*a3; \
+    b4 = y3/2.0 + sb*b3; \
+    delta4 = a4*a4/4.0 - b4; \
+    if (delta4 >= 0.0) begin \
+        root4 = sqrt(delta4); \
+        `BAUMTRY(-a4/2.0 + root4) \
+        `BAUMTRY(-a4/2.0 - root4) \
+    end
 
 module mos2(d, g, s, b);
     inout d, g, s, b;
@@ -128,7 +146,8 @@ module mos2(d, g, s, b);
     real sarg, sarg3, phi_vbs, bargv, dsrgdb, dbrgdb, dgddvb, argjs, argjd;
     real vbin, xws, xwd, argss, argsd, gamasd, vth, xn, von, vgseff;
     real udenom, ufact, ueff, gammad, argv, sargv, arg, vdsat, vdsat_gf;
-    real xv, v1, v2, a1, b1, c1, d1, xr, fx, fpx, xdv, xlv, xls;
+    real xv, v1, v2, a1, b1, c1, d1, xr, fx, fx0, fpx, xdv, xlv, xls;
+    real q1, q2, q3, q4, qb, qc, qr, qs, qp, qd, y3, a3, b3, a4, b4, delta4, root4, xt;
     real dl, clfact, xwb, xld, xleff, beta, vdson, bargd, body, id, gm;
     real ibs, ibd, qbs, qbd;
     real vgst, vdsp, coxm, vddif, vddif1, vddif2;
@@ -232,7 +251,7 @@ module mos2(d, g, s, b);
         beta0 = kpt*m*weff/leff;
 
         // narrow-width term and its eta / vbin partners (mos2load.c)
-        factor = 0.25*`M_PI*eps_si*delta/(coxp*m*weff);
+        factor = 0.25*`M_PI*eps_si*delta/(coxp*weff);
         eta    = 1.0 + factor;
         ucrit_term = ucrit*1.0e2*eps_si/coxp;           // UCRIT*eps_si/Cox'
 
@@ -240,8 +259,8 @@ module mos2(d, g, s, b);
         // given: mos2load.c decides once for the pair, not per junction.
         isats  = ((js > 0.0) && (as > 0.0) && (ad > 0.0)) ? jst*as*m : ist*m;
         isatd  = ((js > 0.0) && (as > 0.0) && (ad > 0.0)) ? jst*ad*m : ist*m;
-        czbd   = ((cbd > 0.0) ? cbd : cj*ad)*m*cfb;
-        czbs   = ((cbs > 0.0) ? cbs : cj*as)*m*cfb;
+        czbd   = ($param_given(cbd) ? cbd : cj*ad)*m*cfb;
+        czbs   = ($param_given(cbs) ? cbs : cj*as)*m*cfb;
         czbdsw = cjsw*pd*m*cfsw;
         czbssw = cjsw*ps*m*cfsw;
 
@@ -277,8 +296,8 @@ module mos2(d, g, s, b);
 
         // ============ bulk junctions ======================================
         // limexp is tangent-continued above 80, so no flat-clamp hazard.
-        ibs = isats*(limexp(vbs/vt) - 1.0) + gmin*vbs;
-        ibd = isatd*(limexp(vbd/vt) - 1.0) + gmin*vbd;
+        ibs = isats*(((vbs > -3.0*vt) ? limexp(vbs/vt) : 0.0) - 1.0) + gmin*vbs;
+        ibd = isatd*(((vbd > -3.0*vt) ? limexp(vbd/vt) : 0.0) - 1.0) + gmin*vbd;
 
         // ============ mode swap ===========================================
         mode = (vds >= 0.0) ? 1.0 : -1.0;
@@ -376,18 +395,45 @@ module mos2(d, g, s, b);
             b1 = -2.0*(v1 + xv);
             c1 = -2.0*gammad*xv;
             d1 = 2.0*v1*(v2 + xv) - v2*v2 - (4.0/3.0)*gammad*sarg3;
-            xr = sqrt(max(vdsat_gf + phi_vbs, 0.0));
-            `BAUMSTEP
-            `BAUMSTEP
-            `BAUMSTEP
-            `BAUMSTEP
-            // Root acceptance as in mos2load.c: only a positive root that
-            // actually solves the quartic (|poly4| <= 1e-6) counts; anything
-            // else leaves Vdsat at its Grove-Frohman value. Velocity
-            // saturation can only lower Vdsat, hence the min.
-            fx = (((xr + a1)*xr + b1)*xr + c1)*xr + d1;
-            if ((xr > 0.0) && (abs(fx) <= 1.0e-6))
-                vdsat = max(min(xr*xr - phi_vbs, vdsat_gf), 0.0);
+            // The closed form as mos2load.c has it, on copies without slopes:
+            // a root y3 of the resolvent cubic, its cube roots without their
+            // sign and its angle by atan, both of which can miss it; then the
+            // four quadratic factors. Where no root counts, Vdsat stays the
+            // Grove-Frohman value.
+            (* vera_nodiff *) q1 = a1;
+            (* vera_nodiff *) q2 = b1;
+            (* vera_nodiff *) q3 = c1;
+            (* vera_nodiff *) q4 = d1;
+            qb = q1*q3 - 4.0*q4;
+            qc = -q4*(q1*q1 - 4.0*q2) - q3*q3;
+            qr = -q2*q2/3.0 + qb;
+            qs = -2.0*q2*q2*q2/27.0 + q2*qb/3.0 + qc;
+            qp = qs*qs/4.0 + qr*qr*qr/27.0;
+            qd = sqrt(abs(qp));
+            if (qp < 0.0) begin
+                y3 = (qs != 0.0) ? atan(-2.0*qd/qs) : 0.5*`M_PI;
+                y3 = 2.0*exp(ln(sqrt(qs*qs/4.0 + abs(qp)))/3.0)*cos(y3/3.0) + q2/3.0;
+            end else begin
+                y3 = exp(ln(max(abs(-qs/2.0 + qd), 1.0e-300))/3.0)
+                   + exp(ln(max(abs(-qs/2.0 - qd), 1.0e-300))/3.0) + q2/3.0;
+            end
+            a3 = sqrt(max(q1*q1/4.0 - q2 + y3, 0.0));
+            b3 = sqrt(max(y3*y3/4.0 - q4, 0.0));
+            xr = -1.0;
+            `BAUMPAIR( 1.0,  1.0)
+            `BAUMPAIR(-1.0,  1.0)
+            `BAUMPAIR( 1.0, -1.0)
+            `BAUMPAIR(-1.0, -1.0)
+            if (xr > 0.0) begin
+                // Its slope: that of the root of a quartic whose coefficients move.
+                fx  = (((xr + a1)*xr + b1)*xr + c1)*xr + d1;
+                (* vera_nodiff *) fx0 = fx;
+                fpx = ((4.0*xr + 3.0*q1)*xr + 2.0*q2)*xr + q3;
+                if (abs(fpx) > 1.0e-30) xr = xr - (fx - fx0)/fpx;
+                // Under the threshold without surface states the least root lies under 0, and ngspice's current then jumps at
+                // vds = 0, up to 0.3 mA in a channel its own load calls off at rest (mos2load.c:911 beside :928): not here.
+                vdsat = max(xr*xr - phi_vbs, 0.0);
+            end
         end
 
         // Channel-length modulation from the depletion approximation, with
@@ -408,7 +454,7 @@ module mos2(d, g, s, b);
             dl = lambda*vdsx*leff;
         end
         xwb    = (nsub > 0.0) ? xd*sqrt(max(pbt, 0.1)) : 0.25e-6;
-        xld    = leff - xwb;
+        xld    = (nsub > 0.0) ? leff - xwb : leff;
         xleff  = leff - dl;
         clfact = xleff/leff;
         if (xleff < xwb) begin

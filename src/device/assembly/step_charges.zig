@@ -264,7 +264,7 @@ const Reading = struct {
             const from, const to = shared(first, end, partial.charge, partial.count);
             for (from..to) |instance| for (0..lanes) |lane| {
                 const entry = charges.layout.entries[partial.first_entry + instance];
-                of.out[laneIndex(partial.charge + instance, lane, lanes)] += of.cells[laneIndex(partial.cell + instance, lane, lanes)] * of.x[laneIndex(entry, lane, lanes)];
+                of.out[laneIndex(partial.charge + instance, lane, lanes)] += partial.sign * of.cells[laneIndex(partial.cell + instance, lane, lanes)] * of.x[laneIndex(entry, lane, lanes)];
             };
         }
         const grounded = of.circuit.grounded_capacitors;
@@ -290,7 +290,7 @@ const Reading = struct {
 
 /// A step-size device's partial times the iterate, added the same way:
 /// element `i` reads entry `entries[first_entry + i]` of the layout.
-const Partial = struct { cell: u32, first_entry: u32, charge: u32, count: u32 };
+const Partial = struct { sign: f64, cell: u32, first_entry: u32, charge: u32, count: u32 };
 
 /// A batch whose sites are being listed.
 const Source = struct { batch: core.circuit.Batch, index: u32, offsets: planes.Offsets, staged: []const device.abi.Output };
@@ -355,8 +355,7 @@ fn list(gpa: Allocator, columns: *std.ArrayList(Column), partials: *std.ArrayLis
         switch (output.plane) {
             .q => try columns.append(gpa, .{ .batch = from.index, .cell = cell, .charge = charge, .count = count, .sign = sign }),
             .c => if (from.batch.plane == .step_size) {
-                assert(sign == 1);
-                try partials.append(gpa, .{ .cell = cell, .first_entry = from.offsets.first_unknown + @as(u32, output.column) * count, .charge = charge, .count = count });
+                try partials.append(gpa, .{ .sign = sign, .cell = cell, .first_entry = from.offsets.first_unknown + @as(u32, output.column) * count, .charge = charge, .count = count });
             },
             .f, .g => {},
         }
