@@ -166,6 +166,7 @@ pub fn Card(comptime V: type) type {
 
         /// Per unknown, the unknown VerA's `collapse` of the card merges it
         /// into, or itself. The unknowns its `collapse_ground` names, a bit each.
+        // ponytail: asked once a card, at `m = 1`; once an instance if a model's switch ever hangs on `$mfactor`.
         pub fn collapse(card: [*]const f64, roots: [*]u8) callconv(.c) u64 {
             const merged: [n]?u8 = if (@hasDecl(V, "collapse")) V.collapse(Bare, modelOf(@constCast(card)), &V.Instance{}) else @splat(null);
             for (roots[0..n], merged, 0..) |*root, into, unknown| root.* = into orelse @intCast(unknown);

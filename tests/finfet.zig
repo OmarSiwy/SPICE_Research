@@ -163,6 +163,23 @@ test "a cold card and a warm one in one circuit keep their own unknowns, and wha
     }
 }
 
+test "a sweep that switches self-heating on decides the nodes anew at each point" {
+    // Oracle: the fixture, whose cold and warm currents come of two cards. The card is one here, and its `shmod` the
+    // parameter that the sweep moves: at 0 the temperature's node is ground, at 1 it is an unknown.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    const cold = try transistors(memory, 1, false, ".param heat=0\n.step param heat list 0 1\n.op");
+    var said: std.ArrayList(u8) = .empty;
+    errdefer std.debug.print("{s}", .{said.items});
+    const answers = try answer(memory, try std.mem.replaceOwned(u8, memory, cold, "shmod   = 0", "shmod   = {heat}"), &said);
+    try testing.expectEqual(2, answers.results.len);
+    for ([2][]const f64{ fixture.n.drain, fixture.n.warm }, answers.results) |currents, result| for (currents, 0..) |amperes, k| {
+        const found = try at(result, 0, try std.fmt.allocPrint(memory, "i(vd{d})", .{k}));
+        try testing.expectApproxEqAbs(amperes, found[0], 1e-9 * @abs(amperes) + 1e-18);
+    };
+}
+
 test "their small signals are ngspice's, at the drain and at the gate" {
     // Oracle: the fixture, 1 V at every gate at 1 GHz: the transconductance and the capacitances of 18 biases.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
