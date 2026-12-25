@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: an edge shorter than 1e-10 of the longest step comes a whole step too early, silent | a pulse with 1 ps edges in a run of 1 s: 0.3007 V at the corner where the hand and ngspice 47 have 0; corners that close were joined and the later kept, so the step ended behind the edge; the earlier is to be landed on | `src/events/breakpoints.zig`, with `steps` |
 | fault: the level 1 MESFET loses gate charge every period, silent | a gate behind a capacitor settles at -1.460 V where ngspice 47 has -0.999 and the hand -1: `capgs*ddt(vgs) + capgd*ddt(vgd)` is no difference of the charge over a finite step; MESA and HFET sum `C dv` in ngspice too, so theirs stay; found in the transient's round, one fault in 185 decks | `models/mes.va`, with `analyses` |
 | fault: an `.if` inside a body is chosen by the deck's value of a name, where the body itself is worked out with the caller's | 109 V where ngspice 47 has 9: `.if (q>1)` in a body called from one that sets `q`; the refusal caught only names the body defines itself; found by whole decks drawn at random | with c6 |
 | found: why gf180's NMOS lies 0.05 to 0.28% above ngspice's near the threshold | a default, no formula: ngspice runs a card of `version=4.5` by BSIM4v5, where `ud` is 1e14 if the card gives none, and 0 from 4.6 on, as ours; with `ud=0` typed both agree to 1e-7. Of 763 defaults over ngspice's four releases the only one that acts by itself; being mended in the reader | with c6 |
