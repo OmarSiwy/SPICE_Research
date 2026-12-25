@@ -51,6 +51,7 @@
 //! - `pub fn evaluations(circuit: *const Circuit, kept: ?Kept, lane: usize, iterations: u32) u64`
 //! - `pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn accept(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
+//! - `pub fn look(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, accepted: []const bool, pool: *exec.Pool, width: exec.Width, site: Site) void`
 
 const std = @import("std");
@@ -383,6 +384,14 @@ pub fn accept(
         const items = @as(u64, batch.instance_count) * lane_count;
         probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
     }
+    stage.looked = false;
+}
+
+/// `accept` at the point an attempt has reached, before it is known to be
+/// taken: `acceptStep` at the same point then evaluates nothing.
+pub fn look(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void {
+    accept(circuit, layout, stage, x, pool, width, site);
+    stage.looked = true;
 }
 
 /// Ends a time step for device state: every stateful batch's update at
@@ -390,13 +399,16 @@ pub fn accept(
 /// and set back for every other, so a rejected or staged lane's committed
 /// state is what it was before the step (`events.state.Planes.settle`).
 /// Does nothing for a circuit without state, and evaluates nothing when no
-/// lane was accepted, since the two planes already agree then. Allocates nothing.
-/// Asserts one flag per lane.
+/// lane was accepted, since the two planes already agree then, nor after a
+/// `look` at `x`. Allocates nothing. Asserts one flag per lane.
 pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, accepted: []const bool, pool: *exec.Pool, width: exec.Width, site: Site) void {
     assert(accepted.len == stage.lane_count);
     if (layout.state_count == 0) return;
-    if (std.mem.findScalar(bool, accepted, true) == null) return;
-    accept(circuit, layout, stage, x, pool, width, site);
+    if (!stage.looked) {
+        if (std.mem.findScalar(bool, accepted, true) == null) return;
+        accept(circuit, layout, stage, x, pool, width, site);
+    }
+    stage.looked = false;
     stage.state.settle(accepted);
     if (std.debug.runtime_safety) assert(std.mem.eql(u8, std.mem.sliceAsBytes(stage.state.pending), std.mem.sliceAsBytes(stage.state.committed)));
 }

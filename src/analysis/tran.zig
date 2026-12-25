@@ -612,20 +612,21 @@ fn Batch(comptime T: type) type {
         /// ngspice's at the lane's order and, at order 1, at order 2
         /// (`step_control`).
         fn measure(self: *Self, context: Context(T)) void {
-            const count = self.lane_count;
-            const n: usize = context.system.unknown_count;
-            const site = context.site;
-            const measured = probe.begin(site.io);
+            var measured = probe.begin(context.site.io);
             // With replay the update, which every converged lane then takes, reads the charges where it leads.
-            if (self.stage.kept == null) T.charges(context.system, &self.stage, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
+            if (self.stage.kept == null) T.charges(context.system, &self.stage, &self.planes, self.x[0..self.dx.len], self.charges.at[0], context.pool, context.width);
             if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
-            @memcpy(self.unknowns.at[0], self.x[0 .. n * count]);
+            @memcpy(self.unknowns.at[0], self.x[0..self.dx.len]);
+            if (self.bounding.reads_states) {
+                // What the point would leave, which `commit` then need not evaluate again. Its regions are its own.
+                probe.end(measured, context.site.io, context.site.ledger, context.site.worker, context.site.query, .step_control, 0);
+                assembly.look(context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, context.site);
+                measured = probe.begin(context.site.io);
+            }
             self.rate(context);
             self.clock.bounds(&self.bounding.past, context.accuracy, self.orders, self.bounds, context.pool, context.width);
-            for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1]) |*outcome, verdict, bound, promoted| {
-                outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted };
-            }
-            probe.end(measured, site.io, site.ledger, site.worker, site.query, .step_control, count);
+            for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1]) |*outcome, verdict, bound, promoted| outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted };
+            probe.end(measured, context.site.io, context.site.ledger, context.site.worker, context.site.query, .step_control, self.lane_count);
         }
 
         /// The rates of the new point's charges and unknowns and, for the
@@ -659,12 +660,11 @@ fn Batch(comptime T: type) type {
             const site = context.site;
             const located = probe.begin(site.io);
             var found: u64 = 0;
-            const dense = self.interpolant();
             for (self.outcomes, self.theta, 0..) |outcome, *theta, lane| {
                 theta.* = 0;
                 self.flags[2][lane] = false;
                 if (self.crossings[lane].len == 0 or !outcome.converged or self.clock.column(.target)[lane] == self.clock.column(.aimed)[lane]) continue;
-                theta.* = self.watch.earliest(dense, lane, self.lanes[lane].grid.merge / self.clock.column(.step)[lane]) orelse continue;
+                theta.* = self.watch.earliest(self.interpolant(), lane, self.lanes[lane].grid.merge / self.clock.column(.step)[lane]) orelse continue;
                 self.flags[2][lane] = true;
                 found += 1;
             }
@@ -677,6 +677,7 @@ fn Batch(comptime T: type) type {
                 outcome.event = events.locate.decide(theta, passed);
                 if (outcome.event != .cut) continue;
                 self.cutAt(lane);
+                if (self.bounding.reads_states) assembly.accept(context.circuit, context.layout, &self.stage, self.interpolated, context.pool, context.width, site);
                 self.bounding.cut(context.circuit, &self.stage, self.interpolated, lane, theta * self.clock.column(.step)[lane], context.pool, context.width);
             }
         }

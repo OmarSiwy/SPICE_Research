@@ -395,7 +395,7 @@ module mos1(d, g, s, b);
         // Meyer's capacitances are no derivative of a charge. As ngspice does, each one's charge is added up from
         // the last accepted point by the mean of the capacitance there and here. A variable holds what that point
         // left until it is assigned, and $prev what an argument was there: the sums themselves take no $prev,
-        // which would be a point older. The overlaps are constant, so theirs is C v and needs no memory.
+        // which would be a point older. The overlaps' go in, so that each sum is the charge mos1trun.c tests.
         capgs = 2.0 * chgs;
         capgd = 2.0 * chgd;
         capgb = 2.0 * cgbh;
@@ -404,13 +404,13 @@ module mos1(d, g, s, b);
         vgbf = V(g, b);
         // At the first accepted point, the start, a charge is C v: its size counts in the step's error bound.
         if (started == 0.0) begin
-            qmgs = capgs * vgsf;
-            qmgd = capgd * vgdf;
-            qmgb = capgb * vgbf;
+            qmgs = (capgs + cgso * w * m) * vgsf;
+            qmgd = (capgd + cgdo * w * m) * vgdf;
+            qmgb = (capgb + cgbo * leff * m) * vgbf;
         end else begin
-            qmgs = qmgs + 0.5 * (capgs + $prev(capgs)) * (vgsf - $prev(vgsf));
-            qmgd = qmgd + 0.5 * (capgd + $prev(capgd)) * (vgdf - $prev(vgdf));
-            qmgb = qmgb + 0.5 * (capgb + $prev(capgb)) * (vgbf - $prev(vgbf));
+            qmgs = qmgs + (0.5 * (capgs + $prev(capgs)) + cgso * w * m) * (vgsf - $prev(vgsf));
+            qmgd = qmgd + (0.5 * (capgd + $prev(capgd)) + cgdo * w * m) * (vgdf - $prev(vgdf));
+            qmgb = qmgb + (0.5 * (capgb + $prev(capgb)) + cgbo * leff * m) * (vgbf - $prev(vgbf));
         end
         started = 1.0;
 
@@ -426,9 +426,9 @@ module mos1(d, g, s, b);
         // entry is exactly capgs. ddt(capgs*vgs) would add vgs*dcapgs/dv and
         // transcapacitances. The two `type` factors (capgs' frame and the
         // current) cancel.
-        I(g, si) <+ ddt(qmgs + cgso * w * m * vgsf);
-        I(g, di) <+ ddt(qmgd + cgdo * w * m * vgdf);
-        I(g, b) <+ ddt(qmgb + cgbo * leff * m * vgbf);
+        I(g, si) <+ ddt(qmgs);
+        I(g, di) <+ ddt(qmgd);
+        I(g, b) <+ ddt(qmgb);
 
         if (gdrain > 0.0) I(d, di) <+ gdrain * V(d, di);
         else V(d, di) <+ 0.0;
