@@ -9,6 +9,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault: BSIM3's steps were bounded by the source's charge in place of the drain's | its four charges went to ground, so its two junctions alone returned to a node, one to each end, and the first of equals was left out; found by counting the returns in the layouts (`res-models`); the ring of 0.25 um took 488 points where ngspice 47 takes 422 | SC2, `models/bsim3.va` |
+| open: a kernel for BSIM3 | nothing refuses one since its charges are against the source: 4 unknowns, 246 constants, 1,472 statements; not begun, for it would be a seventh optimization | M18 |
 | in: operating points that time would not hold are told, never pushed, by the sign of each strongly coupled cell's determinant at two shifts | 6 and 1,024 cells of `mem_plus`, 250 of `latches_1k`, 1 of `mcnc_latch`, 1 of a layout, each as an eigensolver or the nodes' levels have it; silent on 117 points, rings and LC oscillators among them; at most one iteration of the climb or a twentieth; 199 lines where 120 was the line | C15, `research/balanced` |
 | for the coverage table: `mcnc_latch` starts between its states, in ngspice 47 at the same volts to seven digits | which way it falls is rounding, so its row compares two chances; a `.nodeset` would make it a test | C15 |
 | open: an operating point from which a pair of roots grows and swings could say "it oscillates" | no sign turns there; two rings, a VCO and a Colpitts have such pairs | C15 |
