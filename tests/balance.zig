@@ -145,6 +145,58 @@ test "a point that does not balance names its row and the current that is missin
     try testing.expectApproxEqAbs(-1e-4, missing.amount, 1e-10);
 }
 
+test "the short look calls no point balanced that the whole sheet does not, and a planted false one neither" {
+    // Oracle: the sheet itself, `missing`, at 20,000 points anywhere about the circuit's own: evaluated there, then moved on
+    // as Newton's last step does, by a picovolt to ten volts each.
+    const gpa = testing.allocator;
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    const context = bench.context();
+    const n = bench.circuit.unknown_count;
+    var batch = try bench.cold();
+    defer batch.deinit(gpa);
+    const room = try gpa.alloc(f64, balance.roomOf(context));
+    defer gpa.free(room);
+    const rest = try gpa.dupe(f64, batch.x);
+    defer gpa.free(rest);
+    const point = .{ .lanes = 1, .x = batch.x, .planes = &batch.planes, .cells = batch.stage.cells, .residual = batch.planes.residual };
+    try testing.expect(balance.holds(context, point, 0));
+    var prng: std.Random.DefaultPrng = .init(0x511);
+    const random = prng.random();
+    var seen: [2][2]u32 = @splat(@splat(0));
+    for (0..20_000) |_| {
+        for ([2]bool{ true, false }) |evaluated| {
+            const size = std.math.pow(f64, 10, 13 * random.float(f64) - 12);
+            for (batch.x[0..n], rest[0..n]) |*x, at| x.* = (if (evaluated) at else x.*) + size * (2 * random.float(f64) - 1);
+            if (!evaluated) continue;
+            assembly.linearize(.iteration, &bench.circuit, context.layout, &batch.stage, batch.x, &bench.pool, .w1, context.site);
+            technique.assemble(context.system, batch.stage, &batch.planes, batch.x[0..n], &bench.pool, .w1, context.site);
+        }
+        const short, const whole = .{ balance.holds(context, point, 0), balance.missing(room, context, point, 0) == null };
+        try testing.expect(whole or !short);
+        seen[@intFromBool(short)][@intFromBool(whole)] += 1;
+    }
+    // Both ways were asked of right points and of false ones.
+    try testing.expect(seen[1][1] > 1000 and seen[0][0] > 1000);
+    // A false point planted in each row, and an unknown that ran off after the evaluation.
+    @memcpy(batch.x, rest);
+    assembly.linearize(.iteration, &bench.circuit, context.layout, &batch.stage, batch.x, &bench.pool, .w1, context.site);
+    technique.assemble(context.system, batch.stage, &batch.planes, batch.x[0..n], &bench.pool, .w1, context.site);
+    for (0..n) |row| {
+        const right = batch.planes.residual[row];
+        for ([_]f64{ 1e3, -1e3, std.math.nan(f64) }) |wrong| {
+            batch.planes.residual[row] = wrong;
+            try testing.expect(!balance.holds(context, point, 0));
+            try testing.expectEqual(row, balance.missing(room, context, point, 0).?.unknown);
+        }
+        batch.planes.residual[row] = right;
+        batch.x[row] = std.math.inf(f64);
+        try testing.expect(!balance.holds(context, point, 0));
+        batch.x[row] = rest[row];
+    }
+}
+
 test "a lane whose points never balance takes every rung once and fails: it goes round no ladder" {
     // Oracle: the ladder's own bound (`Options.iterationsMax`), with every solve converging in
     // two iterations and every point that would end the climb refused.

@@ -44,7 +44,8 @@ pub fn roomOf(context: anytype) usize {
 }
 
 /// Whether `missing` finds nothing for certain, by the residual and the devices' currents alone: what else meets in a
-/// row only adds to what it may miss. False says nothing. A NaN is in the residual too, and is not within it.
+/// row only adds to what it may miss (docs/DECISIONS.md SI1 has the inequality). False says nothing. A cell that is
+/// no number is in the residual, and not within it; an unknown may have become one since.
 pub fn holds(context: anytype, point: anytype, lane: usize) bool {
     if (context.layout.closed) return false;
     const system = context.system;
@@ -53,6 +54,7 @@ pub fn holds(context: anytype, point: anytype, lane: usize) bool {
     const worst = 0.999 / @sqrt(context.accuracy.reltol);
     return for (0..system.unknown_count) |row| {
         const residual = @abs(point.residual[laneIndex(row, lane, point.lanes)]);
+        if (!std.math.isFinite(point.x[laneIndex(row, lane, point.lanes)])) break false;
         var within: f64 = if (system.voltage[row]) context.accuracy.abstol else context.accuracy.vntol;
         if (residual <= worst * within) continue;
         for (currents.terms[currents.segment_starts[row]..currents.segment_starts[row + 1]]) |term| within += context.accuracy.reltol * @abs(point.cells[laneIndex(term.cell, lane, point.lanes)]);

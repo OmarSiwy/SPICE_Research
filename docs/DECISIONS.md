@@ -5409,6 +5409,10 @@ Every circuit of a few transistors pays it, and 50 rows of the coverage table ar
 3. No row over 10 ms slower than 1.005 of its time, in pairs with `main`'s own copy; the same bytes everywhere, on one worker and four.
 4. `src/` has no more code lines than before. A second path for small circuits is the last resort, and needs a number of its own.
 
+*The balance of a point, the short way* (`balance.holds`). With w = 1/sqrt(reltol) the sheet accepts a row where |r| <= w (reltol (M + |r - s|) + f): r its residual, s what its currents sum to at the point itself, M the sum of the sizes of all that meets there, the constant part, the devices' currents I and every g x, and f its floor, `abstol` + `vntol` |G| for a voltage and `vntol` for a branch.
+The short way accepts where |r| <= 0.999 w (reltol sum |I| + f0), f0 the floor without G. Every part left out is a size, so M >= sum |I|, f >= f0 and |r - s| >= 0: its right side is the smaller, and the thousandth is far over the rounding of either. So it accepts nothing that the sheet refuses, and where it does not the sheet is asked as before.
+*What is no number:* a cell, the constant part or a conductance that is none is in the sum r was made of, and no comparison with it is true. An unknown moves once more after r was taken, and an infinite one beside a conductance of 0 is a NaN in the sheet alone: so it must be finite. What a node holds it on makes M infinite, which only accepts more. A circuit closed over inner nodes is always asked by the sheet, for those rows have no residual of their own.
+
 ## The assembly (round 5, plan step 2)
 
 **AS1. The nodes ideal sources tie to ground leave the matrix that is factored; nothing else moves.**
