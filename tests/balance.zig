@@ -179,13 +179,20 @@ test "the short look calls no point balanced that the whole sheet does not, and 
     }
     // Both ways were asked of right points and of false ones.
     try testing.expect(seen[1][1] > 1000 and seen[0][0] > 1000);
-    // A false point planted in each row, and an unknown that ran off after the evaluation.
+    // False points planted in each row: far off, none, and the smallest that the sheet refuses, which a look three times
+    // too generous takes for right. And an unknown that ran off after the evaluation.
     @memcpy(batch.x, rest);
     assembly.linearize(.iteration, &bench.circuit, context.layout, &batch.stage, batch.x, &bench.pool, .w1, context.site);
     technique.assemble(context.system, batch.stage, &batch.planes, batch.x[0..n], &bench.pool, .w1, context.site);
     for (0..n) |row| {
         const right = batch.planes.residual[row];
-        for ([_]f64{ 1e3, -1e3, std.math.nan(f64) }) |wrong| {
+        var least: [2]f64 = .{ 0, 1e3 };
+        for (0..200) |_| {
+            const middle = if (least[0] == 0) least[1] / 2 else @sqrt(least[0] * least[1]);
+            batch.planes.residual[row] = middle;
+            least[@intFromBool(balance.missing(room, context, point, 0) != null)] = middle;
+        }
+        for ([_]f64{ 1e3, -1e3, std.math.nan(f64), least[1] }) |wrong| {
             batch.planes.residual[row] = wrong;
             try testing.expect(!balance.holds(context, point, 0));
             try testing.expectEqual(row, balance.missing(room, context, point, 0).?.unknown);
