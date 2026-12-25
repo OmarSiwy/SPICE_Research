@@ -264,6 +264,13 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Not built. Shown first: that the difference of the two books is what stops `add20` at its second point.
 - **Evidence.** [15 robustness](../15-robustness.md); Quarles 1989, 3.2.2.2.
 
+### core-partials Partials held on cards that switch the physics on: DISCARDED where it changes a model, the check TAKEN
+
+- **What it is.** Each partial held to the slope of its value on real cards, beside the largest of its own row; and the slope of the gate's capacitances put back in `hfet1`, `hfet2` and `mesa`.
+- **Reasoning.** The old check held capacitances beside conductances and could not see a wrong one. The slope put back saves iterations, but the steps grow to ngspice's and so does the error: past the line.
+- **What would improve or reopen it.** A step control for these devices that asks for the accuracy Newton's failures give today by chance.
+- **Best number.** 26% fewer iterations for an error 1 to 8 times today's, which is ngspice's (measured). **Where:** `research/partials/`, `tests/models.zig`.
+- **On a card.** The same partials.
 ### core-finfet BSIM-CMG: the FinFET's model: TAKEN
 
 - **What it is.** The model every process under 20 nm speaks. It lay in `models/` and no build took it, for one word it leaves in its instance when a card gives a length of zero.
