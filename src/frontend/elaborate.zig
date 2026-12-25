@@ -34,6 +34,7 @@ const coupling = @import("coupling.zig");
 const expression = @import("expression.zig");
 const Formula = @import("formula.zig").Formula;
 const isFollowing = @import("formula.zig").isFollowing;
+const ladder = @import("ladder.zig");
 const models = @import("models.zig");
 const names = @import("names.zig");
 const outlines = @import("outline.zig");
@@ -129,6 +130,8 @@ pub const Variant = struct {
     /// Per rank of a call's text the variant called.
     calls: []const u32 = &.{},
     coupled: coupling.Coupled = .{},
+    /// Per rank of a line's text what it is made of.
+    ladders: []const ladder.Ladder = &.{},
 };
 
 /// The letters whose elements are cards of the engine's models. A current
@@ -235,9 +238,10 @@ pub const Elaborator = struct {
             error.OutOfMemory => return err,
         };
         for (template.letters, 'a'..) |rows, letter| {
-            if (std.mem.findScalar(u8, "rclvixk" ++ device_letters, @intCast(letter)) != null) continue;
+            if (std.mem.findScalar(u8, "rclvixku" ++ device_letters, @intCast(letter)) != null) continue;
             for (rows.place[0..@min(rows.place.len, faults_max)]) |place| try elaborator.fault(.unsupported, place, "the engine has no '{c}' element", .{std.ascii.toUpper(@intCast(letter))});
         }
+        made.ladders = try ladder.of(elaborator, template, parallel);
         made.asked = evaluator.outside.items;
         if (evaluator.dice) |dice| made.drew = dice.count != drawn;
         const row: u32 = @intCast(elaborator.variants.items.len);

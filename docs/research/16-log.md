@@ -1,17 +1,65 @@
 # Log: what was tried on which day
 
-One line a trial, taken or not, with where its numbers stand; the reasons are in the verdicts. It is for the question "did we ever try that, and when", and for what has no row of its own. Newest first. Whoever ends a trial adds its line in the same commit.
+One line a trial, taken or not, with where its numbers stand; the reasons are in the verdicts. It is for the question "did we ever try that, and when", and for what has no row of its own. Newest first. Whoever ends a trial adds its line in the same commit; a decision made in a message is one too, and whoever makes it writes the line that day.
 The words: **in** (built, in `main`), **out** (measured and not taken), **fault** (something of ours or of another program was wrong), **open** (a lead with a number, not built), **measured** (a number worth finding again). A branch is named where `main` has not the thing yet.
 
 ## 25 December 2026
+
+### Decided on 25 December, and leads with a number
+
+| What | Result | Where |
+|---|---|---|
+| in: operating points that time would not hold are told, never pushed, by the sign of each strongly coupled cell's determinant at two shifts | 6 and 1,024 cells of `mem_plus`, 250 of `latches_1k`, 1 of `mcnc_latch`, 1 of a layout, each as an eigensolver or the nodes' levels have it; silent on 117 points, rings and LC oscillators among them; at most one iteration of the climb or a twentieth; 199 lines where 120 was the line | C15, `research/balanced` |
+| for the coverage table: `mcnc_latch` starts between its states, in ngspice 47 at the same volts to seven digits | which way it falls is rounding, so its row compares two chances; a `.nodeset` would make it a test | C15 |
+| open: an operating point from which a pair of roots grows and swings could say "it oscillates" | no sign turns there; two rings, a VCO and a Colpitts have such pairs | C15 |
+| out: a random push and four time steps at five lengths; counting pivots that turn; the whole determinant's sign | false alarms on every point that holds, twice; equal cells cancel | C15, `research/balanced` |
+| in: a transient's operating point that holds nodes at given volts, `.ic` without `uic` | an RC and two of SkyWater's cells let go: ngspice 47's own points, within 5.9e-12 V | C16 |
+| out: those nodes where they rest | the same as ngspice at one voltage, which is all that was asked at first; under current up to 0.34 V off, and `soi_ring` 0.90 V for 0.0014 before; a gate was about to take it | DN5 |
+| out: every filter of every model at rest under `uic` | VBIC's delay and HICUM's start at zero in ngspice, and ours lie within 0.1 and 1.8 mV of it as they are | DN5 |
+| out: the settling's steps committed alone | three lines closed 33 mV against an oracle that was itself one leap; against the slow rise 21 mV off for 12 | C14 |
+| open: `logic_1k_psp` stops, in both programs | the core after 25,706 iterations and 3,872 steps, ngspice 47 with "Timestep too small" at 35.6 ps; PSP's charge at a corner, perhaps | the coverage table |
+| open: the size of each rise from the charge's own error, as a transient's step is | a sixteenth a step leaves 0.08 mV with 1 pF behind the inverter, 0.6 to 1.1 with 1 fF | C14 |
+| out: the held climb before the settling from zero | `caravel_clocking_use` stood on a balanced memory cell that fell after 18 ns | C14 |
+| out: sources raised over 10 ns, 100 iterations for the first step | `smult20` does not arrive | C14, branch `settling` |
+| out: an inner node's terminal under `uic` taken from the model's own collapse | it names the nodes of most models, but VBIC collapses none of its resistances and Mextram's defaults are not zero; read from the conductances at zero volts, with the collapse as the oracle of the test, every node of every model of the build | DN5 |
+| out: a node to be held refused wherever a source or a coil lies on it | half the decks say `.ic v(vdd)=1.8` beside the source of 1.8 V, and every LC tank has a coil; dropped at the same volts, refused at others with both, and a coil that leads to no source is no obstacle | C16 |
+| measured: ngspice's excess phase is a backward Euler step | 2.2 mV off its own limit at steps of 1 ps, 0.33 at 0.1, 0.07 at 0.02, with TF of 10 ps and PTF of 30 degrees; ours, a trapezoid, 0.05 mV at 1 ps; so a test against it needs its refined numbers | DN5 |
+| open: a latch of ideal sources given by formula stands between its states unseen | its gain is in rows without a conductance beside it; the guide says so | C15 |
+| open: an exact factor's two triangular solves on several workers | with the kept factors the solve of IBM's transient grid takes 23.6 s on one worker and 19.8 on four, the held way 40.2 and 23.1; if it scaled, the kept factors would meet the line they missed; what the factor's shape allows (levels, the longest chain) comes before any code | held-lasting, ES-C5 |
+| open: one E or F source beside ten thousand transistors | sends the whole circuit the exact way: `logic_10k` 5.67 times on one worker and 4.96 on four, `drawn_10k` 2.39 and 2.29, F the same, alone; being mended, 1.05 asked; branch `controlled` | `research/kernels/logs/controlled.txt` |
+| out: a border around the held factor for such a source | a solve more for each new factor and dense vectors beside it; the source leaves by elimination with weights instead, as an ideal source does; by reading, not by a run; branch `controlled` | SO13 |
+| open: the first block of memory on small pages | one page of 2 MB is cleared whole at the first touch, 57 to 100 us of the 150 to 250 a first run of a small circuit loses, and 17 of the 23 rows we lose take ngspice under 10 ms; branch `first-page` | `src/run/memory.zig` |
+| open: kernels for MOS1, MOS2 and MOS3 | most rows over 0.1 s under 3 times are these levels: `add32` 1.58, `sram` 1.52, `sqrt` 1.40, `jge` 1.06, `mux8` 1.06, `cram` 0.93, `ab_integ` 0.80; MOS1 and MOS3 give today's currents to 1e-14 on 2,000 random cards each; branch `kernels-old-levels` | kernel-old-mos there |
+| open: `soi_ring` 1.10, `charge_pump` 1.56, `crystal_oscillator` 1.40 | the rows over 0.1 s under 3 times that are no old MOS level; not profiled | `research/coverage` |
+| open: four workers bring 2.3 times | `logic_10k` 318 to 138 ms, `drawn_10k` 1,185 to 511; where the other 1.7 goes is not measured | `research/coverage` |
+| open: BSIM3 in time | 1.7 to 2 times BSIM4 a point where all transistors switch, 4.8 times where most are quiet, for only BSIM4's are replayed; no kernel; still 1.2 to 1.3 times faster than ngspice's own | M18 |
+| open: Monte Carlo's runs side by side | they go one after another: 1,000 transistors at rest 0.73 s the first and 0.38 each further, so 1,000 runs some 6 minutes with most cores idle; after `K` and `U` | NL23 |
+| open: 200 coupled coils | 3,429 couplings 0.26 s for ngspice's 0.31 and 1,629 in 100 coils 0.34 for 0.15, no clock alone; beside transistors they send the circuit the exact way, as an F does | NL24 |
+| fault of ngspice 47: level 2 with VMAX and a GAMMA of 0, given or for want of NSUB | a quartic becomes a quadratic and rounding picks the law: of 70 gate voltages 37 with the velocity limit, 26 without, 7 NaN; ours threw the same coin. Decided: the closed form, M13's third kind; branch `kernels-old-levels` | M13 |
+| measured: where a night of six agents went | of 69 agent-hours 10% thinking and writing, 54% waiting for builds, tests and timings, 29% at rest; the gate held the machine 8.4 of 12 hours, 40 minutes a merge, 2.5 hours of it for six that failed or were stopped; one change of a model 10 to 17 minutes for every later build. Decided: the gate's steps side by side, short jobs in a lane of their own, GitHub's gate before an offer | `tools/desk` |
+| decided: GitHub holds `main` alone | 465 branches taken away on the 24th, 89 on the 25th, each kept in the tag `archive-branches-2026-12-25`; the checks `model` and `testbed` run by hand, for they build the transistor of 22 December | `tools/desk/ci.sh` |
+| decided: `opamp_741` and the other held-out circuits stay closed | a question about its cards was asked and taken back; a circuit once looked into judges nothing any more | `research/coverage/circuits.tsv` |
+| fault: an assertion judged a clock | the calibration died in a test while `timed.sh all` held the machine; a laptop that sleeps does the same to a user. Decided: measured once more, then an error | `src/advise/reference.zig` |
+| measured, running: `layout_rw` on an H100 | 17 to 41 s expected, for 136 s on four cores of the desk and 56 on its RTX 3070; worth a card at 34 s or less, not at over 68; started 10:12 with the owner's yes, $0.91 expected and $1.41 at most; branch `run/layout` | `research/campaign/card/core/paid` |
+| fault: two mends of one fault met in one merge | two agents had each set SkyWater's bench to 30 degrees, each right; together the deck was not the one whose answers were kept, and a gate was stopped for it | lesson 40 |
 
 ### Faults, ours and others'
 
 | What | Result | Where |
 |---|---|---|
+| fault of ngspice: an `.ic` on a node that a source holds is taken without a word | the node keeps the source's volts and the source carries 5e9 A for half a volt | C16 |
+| fault: under `uic` the nodes inside a device started at 0 V, wherever its terminals stood | of 22 kinds 10 took no step and 5 moved by up to 2.0 V, said to be complete; the kits' plain transistors by 0.65 to 1.8 V, alone and in pairs all six | DN5, [`given_start.py`](../../research/models/given_start.py) |
+| fault: under `uic` a bipolar's excess phase (PTF) and JFET2's traps started empty, in ngspice at rest | up to 0.76 V at the collector with TF of 100 ps and PTF of 30 degrees, 20 mV for the traps; the nodes hold the distance from rest since: 2.2 mV, which is ngspice's own step, and 5 uV | DN5 |
+| fault of ngspice 47: under `uic` a bipolar's substrate junction starts at 0 V whatever its nodes have | a collector given 2 V is at 1.05 V a picosecond later; VBIC too | DN5 |
+| fault of ngspice 47: a transient operating point that is no solution, and called one | `pc_frame`: 4,581 of 6,486 nodes off balance by over 1 pA, up to 6.4 uA, 269 of them over 1 V from the point that balances; `dac`: 900 of 1,092, up to 0.83 uA | C14, `research/vs-ngspice/currents_at.py` |
+| fault: one stray wire between two capacitors kept a circuit from its operating point | `smult20`, 11,559 transistors, 6.7 s now on four cores beside others' work, ngspice 47 none when stopped at 170 s (clock ran through a halt, perhaps); `pc_frame` 9.6 s for ngspice's 84, `dac` 0.66 for 7.6 | C14 |
+| fault: a floating gate whose charge is summed along the path stood 12 mV off | 0.08 mV now, the sources raised by shares; ngspice 47 itself has 1.1658 V with sources that jump, 1.1447 raised, 1.1577 by `.op` | C14 |
+| fault, on the way: a coupling that goes one way taken for a resistance | with excess phase on a bipolar's inner collector started at its substrate; found by the table of every model, not by 22 kinds conducting; a tie conducts both ways since | DN5 |
+| out: the time a run will take, told after its first second by the pace so far | 8 of 17 tellings on unseen circuits within 1.5 times where 9 of 10 were asked, the worst 145 times too long, from a start by `uic`; judged on `layout_100k`, `sqrt`, `pchip`, `mem_plus` and, for ten times their time, `logic_10k_mos1`, `jge`, `add20`, `mux8`, `ecl_chain_1k`, one thread and four; `chip2`, `power_grid_ibm_tran`, `ram2k` not run; open: a floor by the widest step; branch `forecast-progress` | FC15 |
 | in: BSIM3's charges and its bins | SkyWater's four memory transistors within 2e-4 of ngspice 47, a cell written and read to ten digits, random cards at 3.2.4 and 3.2.2 0 of 335 off; before, no `.tran` or `.ac` ran with a BSIM3; branch `bsim3-charges` | M18 |
-| fault of ngspice 47: BSIM3 of 3.2 and 3.2.2 loses junction capacitance at every `alter` | the temperature's factor goes into the card's own value each time; 10 to 13% of `cbb` after 102 points of SkyWater's memory transistors | M18, `b3v32temp.c:116` |
+| fault of ngspice 47: BSIM3 of 3.2 and 3.2.2 loses junction capacitance at every analysis of a run | the temperature's factor goes into the card's own value each time; 10 to 13% of `cbb` after 102 points of SkyWater's memory transistors | M18, `b3v32temp.c:116` |
 | fault of ngspice 47: BSIM3 of version 3.1 | `gmin` twice at the bulk, the ionised current out of the source, a sidewall for the first transistor alone; branch `bsim3-charges` | M18, `b3v1ld.c` |
+| in: a BSIM4 card under 4.8 is told what its version takes otherwise | 39 names that part ngspice's 4.5, 4.6 or 4.7 from its 4.8; silent on the eight cards of SkyWater and gf180, whose versions agree within 0.6% at rest; branch `bsim4-versions` | M14 |
 | fault: a test's card without the six zeros of its fixture's | BSIM3's noise 0.9% under ngspice's at 1 GHz once the model had overlap and junction charges; with the same card 2e-7; branch `bsim3-charges` | `tests/device_noise.zig` |
 | fault: `FORWARD` twice in one fixture script after two branches met, the second won | the junctions of BSIM1 and BSIM2 checked at 3 biases for 24; all 24 agree; branch `bsim3-charges` | `tests/fixtures/ngspice_defaults.py` |
 | measured: ngspice's small signal of BSIM3 at `capmod` 0 and 3 is not the slope of its charges | up to 2.5% of the bulk's current; its own ramp in time agrees with ours; branch `bsim3-charges` | M18 |
@@ -34,7 +82,10 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | measured: a test that compared nothing | a suite skips a model that is not in the build, and `gummel_poon` is not in the default one: green, and no card looked at. Count what was compared | M13 |
 | What | Result | Where |
 |---|---|---|
+| in: one solve a step behind a held factor in a linear circuit | IBM's transient grid, alone: 37.6 to 31.0 s on four workers, 61.2 to 50.1 on one; the solve 0.82 and 0.81 where 0.85 was allowed | SC16, held-single-solve |
+| out: an exact factor kept for a length of step that lasts | behind the line above the solve 0.59 on one worker and 0.86 on four, where 0.6 was the most: its solve is serial; the day before, on a busy machine, it had read 0.45 on both | held-lasting |
 | in, its line missed: the current of a source between two nodes paired with its node in the pivot sequence | an ammeter in every drain, over the deck without: 2.27 to 1.14 beside a controlled source, 1.18 to 1.17 and 1.09 to 1.08 without one, where 1.05 was asked; ngspice 47 pays 1.18 and the same 5.6% of iterations | SO13, lin-paired-sources |
+| open: the two nodes of an ammeter one from the assembly on, its current read from a residual | would take most of the 1.14 to 1.17 left; its price is a second numbering in the assembly, and that the current is no longer tested, which ngspice tests and pays 1.18 for | SO13 |
 | out: the same sources out of the matrix as in a linear circuit | 1.16 on the plain deck, 2.26 beside a controlled source | SO13, lin-sources-out-of-transistors |
 | in: a linear circuit at rest is ordered once and not twice | `ibmpg6` 5.53 to 4.61 s and a grid of a million nodes 9.22 to 8.66, one core, alone; lines 0.85 and 1.00 of the run, 0.833 and 0.940 | SO2, lin-order-once |
 | in: the planner's choice of a card is gone with what no simulation reaches; a card runs where a plan names it, or is refused | FC6 (a card nobody measured is never picked) has nothing left to say, a calibration names the processor and its cores alone (FC8); 741 lines fewer in `src/` | G9, TW12 |
@@ -142,6 +193,14 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| planned: the runs of a Monte Carlo side by side, one a thread | measured as four programs of a quarter of the runs: 2.1 to 2.4 times today's four threads, the same bytes; 80 kB a transistor and run | `research/frontend/runs-side-by-side.md` |
+| planned: `T`, `O`, `Y`, `P`, lines with inductance | wait for the core's table of lines; what each card means in ngspice 47, its defaults and what the reader will hand over are written down | `research/frontend/coils-and-lines.md` |
+| left out: HSPICE's `sweep monte=n` | 5 decks of the corpus; `.mc n` is the same, and the guide says so | `docs/frontend/9-refusals.md` |
+| found: SkyWater writes the spread of its sheet resistances as `GAUSS(0, 0.035, 1)`, a share of zero | a Monte Carlo of a SkyWater resistor has its mismatch and next to no process, in ngspice as here; the kit is read as it is written | `research/frontend/monte-carlo.md` |
+| not as ngspice: `m=2` on a call with coupled coils inside is two transformers side by side | ngspice halves the coils and keeps `M`: twice the voltage, and beyond `k` = 0.5 more energy than it takes | NL24 |
+| not as ngspice: a group of couplings that no coils can have is refused | ngspice warns and runs, to 1e62 V | NL24 |
+| not as ngspice: a card's words that are left over are refused, a node too many on a second call too | ngspice drops them without a word, `c1 a 0 1u 5` is 5 farads there | NL22, `docs/frontend/9-refusals.md` |
+| in: `U`, a line of R and C, as the ladder of ordinary elements ngspice makes of it | ngspice 47 within 1e-9 at 100 MHz, its own choice of steps and diodes among four lines | NL26 |
 | measured: SkyWater's five BSIM3 devices, the memory cells among them, with their charges | all 16 capacitances at 102 points, both ways round: four of the five within 7e-16 of ngspice's, the fifth 1.8e-4 | `research/frontend/beyond-sky130A.tsv` |
 | fault of ngspice: a BSIM3 card of version 3.2 has its junctions taken to the temperature again at every analysis (`b3v32temp.c:116`, `*=`) | 0.24% less a time at 27 degrees for a card of 30; 9% after the 102 points of a loop. The bench asks these at 30 | `beyond.py` |
 | in: `.ic` without `uic`, the nodes held while the start is solved | a latch written to one side ends at ngspice 47's volts; a card that contradicts a source is refused, where ngspice runs 5e9 A | NL25, C16 |
@@ -173,28 +232,10 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| in: operating points that time would not hold are told, never pushed, by the sign of each strongly coupled cell's determinant at two shifts | 6 and 1,024 cells of `mem_plus`, 250 of `latches_1k`, 1 of `mcnc_latch`, 1 of a layout, each as an eigensolver or the nodes' levels have it; silent on 117 points, rings and LC oscillators among them; at most one iteration of the climb or a twentieth; 199 lines where 120 was the line | C15, `research/balanced` |
-| for the coverage table: `mcnc_latch` starts between its states, in ngspice 47 at the same volts to seven digits | which way it falls is rounding, so its row compares two chances; a `.nodeset` would make it a test | C15 |
-| open: an operating point from which a pair of roots grows and swings could say "it oscillates" | no sign turns there; two rings, a VCO and a Colpitts have such pairs | C15 |
-| out: a random push and four time steps at five lengths; counting pivots that turn; the whole determinant's sign | false alarms on every point that holds, twice; equal cells cancel | C15, `research/balanced` |
-| fault: one stray wire between two capacitors kept a circuit from its operating point | `smult20`, 11,559 transistors, 7.6 s now, ngspice 47 none in 170 s; `pc_frame` 11.7 s, `dac` 0.8 with level 2 mended | C14 |
 | fault: the card's inverses were made at the start and never again | every solve at its cap of 40 applications once an extracted memory switched; four small circuits and 300 ps never showed it, a deck of 13 times the steps did | TW12 |
 | measured: the extracted memory at a clock of 1.25, 3, 8, 10 and 12 ns | nothing read, half a word, 0xffffffff, the upper half, the whole word: a read settles 6 ns behind the clock, the latches take a word while it is low, which needs more than 1 ns | `ram128.py` |
 | measured: a quiet run beside a frozen one | `timed.sh all` stops a job but not its hold on the card's memory: the quiet run found no room, and the host ran it, 168.4 s and 3,287 rounds for some 58 and 525, without a word but a flag. Shown again on purpose with a frozen run beside it; such a run is refused now, with the bytes asked for and the bytes free | [card report](../../research/campaign/card/core/README.md) |
-| in: a transient's operating point that holds nodes at given volts, `.ic` without `uic` | an RC and two of SkyWater's cells let go: ngspice 47's own points, within 5.9e-12 V | C16 |
-| fault of ngspice: an `.ic` on a node that a source holds is taken without a word | the node keeps the source's volts and the source carries 5e9 A for half a volt | C16 |
-| fault: under `uic` the nodes inside a device started at 0 V, wherever its terminals stood | of 22 kinds 10 took no step and 5 moved by up to 2.0 V, said to be complete; the kits' plain transistors by 0.65 to 1.8 V, alone and in pairs all six | DN5, [`given_start.py`](../../research/models/given_start.py) |
-| out: those nodes where they rest | the same as ngspice at one voltage, which is all that was asked at first; under current up to 0.34 V off, and `soi_ring` 0.90 V for 0.0014 before; a gate was about to take it | DN5 |
-| open: under `uic` a bipolar's excess phase (PTF) and JFET2's traps start empty, in ngspice at rest | up to 0.61 V at the collector with TF of 100 ps and PTF of 30 degrees, 20 mV for the traps; from an operating point 0.1 mV | DN5 |
-| fault of ngspice 47: under `uic` a bipolar's substrate junction starts at 0 V whatever its nodes have | a collector given 2 V is at 1.05 V a picosecond later; VBIC too | DN5 |
-| fault of ngspice 47: a transient operating point that is no solution, and called one | `pc_frame`: 4,581 of 6,486 nodes off balance by over 1 pA, up to 6.4 uA, 269 of them over 1 V from the point that balances; `dac`: 900 of 1,092, up to 0.83 uA | C14, `research/vs-ngspice/currents_at.py` |
-| fault: one stray wire between two capacitors kept a circuit from its operating point | `smult20`, 11,559 transistors, 6.7 s now on four cores beside others' work, ngspice 47 none when stopped at 170 s (clock ran through a halt, perhaps); `pc_frame` 9.6 s for ngspice's 84, `dac` 0.66 for 7.6 | C14 |
-| fault: a floating gate whose charge is summed along the path stood 12 mV off | 0.08 mV now, the sources raised by shares; ngspice 47 itself has 1.1658 V with sources that jump, 1.1447 raised, 1.1577 by `.op` | C14 |
-| out: the settling's steps committed alone | three lines closed 33 mV against an oracle that was itself one leap; against the slow rise 21 mV off for 12 | C14 |
-| open: `logic_1k_psp` stops, in both programs | the core after 25,706 iterations and 3,872 steps, ngspice 47 with "Timestep too small" at 35.6 ps; PSP's charge at a corner, perhaps | the coverage table |
-| open: the size of each rise from the charge's own error, as a transient's step is | a sixteenth a step leaves 0.08 mV with 1 pF behind the inverter, 0.6 to 1.1 with 1 fF | C14 |
-| out: the held climb before the settling from zero | `caravel_clocking_use` stood on a balanced memory cell that fell after 18 ns | C14 |
-| out: sources raised over 10 ns, 100 iterations for the first step | `smult20` does not arrive | C14, branch `settling` |
+| open: a HICUM card without `flcomp`, or with one under 2.3, has its delay on in ngspice whatever `flnqs` says | `hicum2setup.c:477`; with T0 of 5 ps, ALIT 0.33 and `flnqs=0` a conducting collector is 1.04 V off after 2 ps; with `flcomp=2.3` in the card 0.6 mV | for the bipolars' owner |
 | fault: `.tf`'s output resistance of a current was a conductance, negative | -2.7e-4 for 3,667 Ohm; the adjoint's entry at a branch is minus the loop's conductance. ngspice 47 prints 1e20 for each | `src/analysis/tf.zig` |
 | fault: two sizes of calibration, and both wrong about a circuit that sleeps | `size=quick` told 2.1 times too long, the ordinary one 0.52 on one thread; one is left, 21 s for 28; `full` ran over ten minutes for rows of a million devices that no price needed; branch `forecast-replay` | FC14 |
 | fault: a calibration on a disturbed machine could lose the price of a factor | the fit gave its pairs nothing, and nothing was read as not measured; `slow.calibration` failed so once in some forty runs; branch `forecast-replay` | FC14, `src/plan/cost.zig` |

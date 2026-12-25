@@ -545,7 +545,8 @@ fn Batch(comptime T: type) type {
 
         /// Newton on every running lane of the attempt, each limited to
         /// `itl4`. In a linear circuit a step is one linear solve: a second
-        /// iteration then only tests the factor, and runs on a new one.
+        /// iteration then only tests the factor, and runs on a new exact one; a
+        /// held one's answers are each tested on the matrix by the solve itself.
         fn solve(self: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
             const unknowns = self.x[0 .. @as(usize, context.system.unknown_count) * self.lane_count];
             const site = context.site;
@@ -558,7 +559,7 @@ fn Batch(comptime T: type) type {
             const linear = context.circuit.isLinear();
             const renewed = !linear or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] });
             // The updated point is moved by the last iteration, so both run where it is published.
-            const options: newton.Options = if (!renewed and self.cache.confirmed and std.mem.findScalar(Published, self.published, .updated) == null) .linear else .of(context.accuracy);
+            const options: newton.Options = if ((if (renewed) linear and self.numeric.member == .held_factor else self.cache.confirmed) and std.mem.findScalar(Published, self.published, .updated) == null) .linear else .of(context.accuracy);
             for (0..if (self.room.len > 0) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4) |iteration| {
                 if (!self.state.running()) break;
                 for (self.flags[1], self.state.verdicts) |*running, verdict| running.* = verdict == .active;

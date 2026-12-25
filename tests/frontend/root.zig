@@ -480,6 +480,15 @@ test "a diode that release 47 of ngspice treats otherwise than its own later sou
     try testing.expectApproxEqRel(2 * try last(told.results[0], "i(v2)") + 0.6e-12, try last(told.results[0], "i(v3)"), 1e-9);
 }
 
+test "a diode without a saturation current has ngspice's least" {
+    // Oracle: ngspice 47 on this deck (`diosetup.c`: whatever is below 1e-28 A is that).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "least\ni1 0 a 1m\nd1 a 0 none\ni2 0 b 1m\nd2 b 0 less area=2\n.model none d is=0\n.model less d is=1e-30\n.op\n");
+    try testing.expectApproxEqRel(1.488904446013, try last(told.results[0], "v(a)"), 1e-6);
+    try testing.expectApproxEqRel(1.470976251714, try last(told.results[0], "v(b)"), 1e-6);
+}
+
 test "a parameter's value is all that stands behind it, and on a card of several what stands before a blank" {
     // Oracle: ngspice 47 on these cards; where it stops with an error, an `x = {..} + ..` alone on its card without a
     // draw in it, the sum. SkyWater's kit writes its process so, `x = {1.0+0} + switch*agauss(..)`, and one threshold the other way.
@@ -679,6 +688,38 @@ test "two equal floating-body transistors draw one current, and the reader says 
     try testing.expectEqual(1, notes.rows.items.len);
     try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "floating body") != null);
     try testing.expectEqual(try last(drawn, "i(v1)"), try last(drawn, "i(v2)"));
+}
+
+test "a BSIM4 card under 4.8 is told once what its version takes otherwise, and those of two kits, which say nothing of the kind, are not" {
+    // Oracle: ngspice 47 against itself, the same card at `version=4.8` and at its own (docs/DECISIONS.md M14): IGCMOD 1 moves the gate's
+    // current at 4.6 and not at 4.7; EPSROX at 4.5; a kit writes both at the value that moves nothing.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const body = "t\n.model n nmos level=54 {s}\nv1 d 0 1\nv2 g 0 0.8\nm1 d g 0 0 n l=1e-7 w=1e-6\nm2 d g 0 0 n l=1e-7 w=2e-6\n.op\n";
+    for ([_]struct { []const u8, ?[]const u8 }{
+        .{ "version=4.6 igcmod=1", "'igcmod'" },
+        .{ "version=4.7 igcmod=1", null },
+        .{ "igcmod=1", null },
+        .{ "version=4.5 epsrox=3.7", "'epsrox'" },
+        .{ "version=4.5 epsrox=3.9 igcmod=0 mobmod=0 toxe=2e-9 toxp=2e-9", null },
+        .{ "version=4.7 toxp=2e-9", "'toxp'" },
+        .{ "version=4.6.5 mobmod=2 tvoffcv=-1e-3", "'tvoffcv'" },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        _ = try answerWith(arena.allocator(), &notes, try arena.allocator().print(body, .{case[0]}));
+        errdefer for (notes.rows.items) |note| std.debug.print("{s}\n", .{note.text});
+        try testing.expectEqual(@intFromBool(case[1] != null), notes.rows.items.len);
+        if (case[1]) |name| try testing.expect(std.mem.find(u8, notes.rows.items[0].text, name) != null);
+    }
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    for (model_cards.kits) |kit| {
+        const deck = try arena.allocator().print("t\n{s}\nv1 d 0 1\nv2 g 0 0.8\nm1 d g 0 0 {s} l=0.7u w=5u\nm2 0 g d d {s} l=0.7u w=5u\n.op\n", .{ kit[0], kit[1], kit[2] });
+        _ = try answerWith(arena.allocator(), &notes, deck);
+    }
+    try testing.expectEqual(0, notes.rows.items.len);
 }
 
 test "a transistor's dtemp warms it, and the reader says once that ngspice leaves a BSIM4 cold" {
@@ -1021,6 +1062,26 @@ test "under uic a resistance inside a device starts as one drawn outside whose i
         try testing.expectEqual(.complete, inside.statuses[0]);
         for ([_][]const u8{ "v(d)", "v(g)" }) |name| try testing.expectApproxEqAbs(try last(outside.results[0], name), try last(inside.results[0], name), 1e-5);
     }
+}
+
+test "under uic a bipolar's excess phase and the traps and the heat of a level 2 JFET start at rest" {
+    // Oracle: ngspice 47 on the same decks, the bipolars in steps of 0.02 and 0.1 ps, for its phase is a backward Euler step
+    // and 2.2 mV off at the 1 ps the core takes here: `bjtload.c` has the forward current in both of its past values at the
+    // first step (`cexbc`), `psmodel.c` the voltages and the power (`h = 0`). Empty at the start they are 6 mV, 0.61 V and 20 mV off after 100 ps.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const bipolar = "npn(is=1e-16 bf=100 rb=100 rc=50 re=1 cje=1p cjc=1p ";
+    const Case = struct { kind: []const u8, card: []const u8, more: []const u8, element: []const u8, volts: []const u8, after: [2]f64 };
+    for ([_]Case{
+        .{ .kind = "gummel_poon", .card = bipolar, .more = "tf=10p ptf=30", .element = "q1", .volts = "0.85", .after = .{ 1.768399, 1.505268 } },
+        .{ .kind = "gummel_poon", .card = bipolar, .more = "tf=100p ptf=30", .element = "q1", .volts = "0.85", .after = .{ 1.762476, 0.425495 } },
+        .{ .kind = "jfet2", .card = "njf(level=2 beta=1m vto=-2 rd=50 rs=50 cgs=1p cgd=1p ", .more = "lfgam=0.05 hfgam=0.1 hfeta=0.05 taug=1n delta=0.1 taud=1n", .element = "j1", .volts = "0.3", .after = .{ 1.951536, 1.509135 } },
+    }) |case| for ([_][]const u8{ "10p", "100p" }, case.after) |end, want| {
+        errdefer std.debug.print("{s} {s}, {s}\n", .{ case.kind, case.more, end });
+        if (std.meta.stringToEnum(device.Kind, case.kind) == null) continue; // `-Dmodels=all` has it
+        const text = try std.fmt.allocPrint(arena.allocator(), "phase\nv1 sup 0 2\nr1 sup d 1k\ncg g 0 1p\n{s} d g 0 n\n.model n {s}{s})\n.ic v(sup)=2 v(d)=2 v(g)={s}\n.tran 1p {s} uic\n", .{ case.element, case.card, case.more, case.volts, end });
+        try testing.expectApproxEqAbs(want, try last((try answer(arena.allocator(), text)).results[0], "v(d)"), 1e-3);
+    };
 }
 
 test "measurements are read as ngspice reads them" {

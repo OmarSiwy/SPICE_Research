@@ -4,9 +4,9 @@
 #   nix develop                     python3 with ziglang 0.17.1, perf, gcc, gh: AGENTS.md's commands work as written; `modal`
 #                                   too, for the paid runs of PRIORITY.md, which start only with the owner present
 #   nix develop .#gpu               the same and nvcc 13, for research/campaign/card (unfree, several GB)
-#   nix develop -c spice-env <cmd>  the same where the scripts of research/ and of branch handoff-files expect to be:
+#   nix develop -c spice-env <cmd>  the same where the scripts of research/ and of tools/desk expect to be:
 #                                   /home/claude/work and /bin/bash exist. A mount namespace: same kernel, same clocks
-#   nix develop -c spice-setup      once: fills that workspace (branch handoff-files' scripts, ngspice, the testbed's
+#   nix develop -c spice-setup      once: fills that workspace (the scripts of tools/desk, ngspice, the testbed's
 #                                   transistor, every deck and layout, checked against cases.json and matrices.json)
 #
 # The workspace is $SPICE_WORK, by default spice-work/claude beside the clone.
@@ -123,7 +123,7 @@
         root=$(git rev-parse --show-toplevel)
         exec ${spice-env}/bin/spice-env bash -euc '
           work=/home/claude/work; mkdir -p $work/build $work/testbed-data/model $work/r4/bigdesigns $work/r4/oracle
-          git -C "$0" archive origin/handoff-files build | tar -x -C $work
+          cp -n "$0"/tools/desk/* $work/build/
           ln -sfn ${oracle}/* $work/r4/oracle/
           cd "$0/research/testbed"
           [ -e $work/testbed-data/model/libmodel.so ] || { made=$(mktemp -d); bash model/public.sh "$made"; cp -P "$made"/*.so $work/testbed-data/model/; }

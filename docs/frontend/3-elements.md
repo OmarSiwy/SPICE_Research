@@ -8,6 +8,7 @@ The first letter of a name chooses the element. `[x]` may be left out. `key=valu
 | `C` | capacitor | `c1 a b 1p` |
 | `L` | inductor | `l1 a b 1n` |
 | `K` | coupled inductors | `k1 l1 l2 0.98` |
+| `U` | a line of resistance and capacitance | `u1 a b 0 wire l=1m` |
 | `V` | voltage source | `v1 plus minus 1.8` |
 | `I` | current source | `i1 from to 1m` |
 | `E` | voltage by a voltage | `e1 plus minus cplus cminus gain` |
@@ -68,6 +69,26 @@ high                =  1.986338e+00 at=  4.254667e-07
 - The card stands beside its coils, in the same subcircuit. It takes parameters: `k1 l1 l2 {kc}`.
 - `k = 1` works and has no leakage. More than 1 is refused, and so are three coils that no real ones could be, 0.9 and 0.9 and -0.9: such a group gives more energy than it takes.
 - `i(l1)` is the coil's own current.
+
+## U, a wire of resistance and capacitance
+
+```spice
+A step at the end of a long wire
+v1 in 0 pulse(0 1 0 1p 1p 1 2)
+u1 in out 0 wire l=1m
+.model wire urc(rperl=1meg cperl=200p)
+.tran 1p 1n
+.meas tran half when v(out)=0.5
+.end
+```
+
+```text
+half                =   7.60691e-11
+```
+
+`u1 a b ref model l=length` is a wire of `rperl` ohms and `cperl` farads a metre between `a` and `b`, its capacitance to `ref`; here 1 kohm and 200 fF over a millimetre. A long one is slower at its end than one resistor and one capacitor say: half the step is there after 0.38 `R C`, not 0.69.
+
+It becomes a ladder of ordinary resistors and capacitors, finer at both ends, as in ngspice. How many steps it takes from `fmax`, the highest frequency you care about (1 GHz unless you say), or from `n=` on the card. `isperl` in the model puts diodes in place of the capacitors, for a diffused resistor.
 
 ## V and I
 
