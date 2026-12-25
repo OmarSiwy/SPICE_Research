@@ -985,7 +985,7 @@ ring_10k	tran, candidate A	ngspice 45.2	2	2			15	testbed program, no commit	no		
 caravel_clocking	tran, candidate A	ngspice 45.2	2	2			13	testbed program, no commit	no		shared runner	HANDOFF.md	0.155	middle of 10 to 16	waveforms, ALONE, engine
 digital_pll	tran, candidate A	ngspice 45.2	2	2			12.5	testbed program, no commit	no		shared runner	HANDOFF.md	0.191	middle of 10 to 15	waveforms, ALONE, engine
 sram_10k	tran, candidate A	ngspice 45.2	2	2			12.5	testbed program, no commit	no		shared runner	HANDOFF.md	0.189	middle of 11 to 14	waveforms, ALONE, engine
-add20	tran, whole	ngspice 47 KLU	1	1	0.93	2.73	2.94	7419af7f	yes	coverage/run.py judge	ALONE	docs/DECISIONS.md M6	0.858		
+add20	tran, whole	ngspice 47 Sparse 1.3	1	1	0.93	2.73	2.94	7419af7f	yes	coverage/run.py judge	ALONE	docs/DECISIONS.md M6	0.858	not the faster solver: KLU takes 1.53 s, 1.6 times	the rival's faster solver
 logic_10k_mos1	tran, whole	ngspice 47 KLU	1	1	2.9	149	51.4	7419af7f	yes	coverage/run.py judge	another day's run	docs/DECISIONS.md M6	0.357		ALONE
 logic_10k_mos1	tran, whole, reltol 1e-4	ngspice 47 KLU	1	1	3.6	149	41.4	7419af7f	yes	coverage/run.py judge	another day's run	docs/DECISIONS.md M6	0.357		ALONE
 logic_1k_switch	tran, whole	ngspice 47 KLU	1	1	0.359	1.54	4.29	a66176a4	yes	rms against a careful run, eight phases	no word	docs/DECISIONS.md NL12			ALONE, the share that switches

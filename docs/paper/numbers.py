@@ -26,7 +26,7 @@ def table(path):
 
 
 def lacks(row):
-    return ", ".join(name for name, missing in (("waveforms", row["waveforms"] != "yes" or not row["looked at by"]), ("ALONE", row["alone"] != "ALONE"),
+    return ", ".join(name for name, missing in (("the rival's faster solver", "not the faster solver" in row["remark"]), ("waveforms", row["waveforms"] != "yes" or not row["looked at by"]), ("ALONE", row["alone"] != "ALONE"),
                                                 ("engine", not re.match(r"[0-9a-f]{7,40}\b", row["engine"])),
                                                 ("the share that switches", (row["what"].startswith("tran") or row["circuit"].endswith(".tran")) and not row["switching"])) if missing)
 
