@@ -2,7 +2,7 @@
 """Random cards of a transistor model, ours against ngspice: every terminal's current at rest and its capacitive part at 1 MHz.
 
 Usage: python3 -I research/models/transistor_cards.py <circuit-spice> <ngspice 47> <model> <cards> <seed> [always=<name>,...] [without=<name>,...] [smallest=<cards at most>] [apart=<ratio>] [from=<file of .model cards>]
-Models: mos1 mos2 mos3 mos6 mos9 jfet jfet2 gummel_poon vbic13_4t bsim4va bsim4v5 bsim4v6 bsim4v7 bsim3 bsim3v32. The bipolars are judged by ngspice's head, which mended what release 47 has wrong there.
+Models: mos1 mos2 mos3 mos6 mos9 jfet jfet2 gummel_poon vbic13_4t bsim4va bsim4v5 bsim4v6 bsim4v7 bsim3 bsim3v32 b3soidd b3soifd bsimsoi. The bipolars are judged by ngspice's head, which mended what release 47 has wrong there.
 
 Every parameter of the level and of its element is there with a chance of 0.1, 0.3 or 0.6 a card, those of `always` in each and never 0, and
 those of `without` in none (`binned`: no length, width or product version),
@@ -143,9 +143,9 @@ def possibly_none(table):
     return frozenset(name for name, values in table.items() if values[0] <= 0 <= values[-1])
 
 
-def thin(names, table, element, binned, supply=1, small=True):
+def thin(names, table, element, binned, supply=1, small=True, terminals="dgsb"):
     zero = possibly_none(table | element)
-    return Model(("nmos", "pmos"), names, drawn(table, binned), drawn(element) | TEMPERATURE, "m", "dgsb", [tuple(supply * volts for volts in bias) for bias in THIN_BIASES], (0.7, 1, 0, 0.4), zero, small)
+    return Model(("nmos", "pmos"), names, drawn(table, binned), drawn(element) | TEMPERATURE, "m", terminals, [tuple(supply * volts for volts in bias) for bias in THIN_BIASES], (0.7, 1, 0, 0.4), zero, small)
 
 
 def jfet(level, table):
@@ -177,6 +177,10 @@ MODELS = {
     "bsim4va": thin({"level": 14, "version": 4.8}, card_tables.BSIM4, card_tables.BSIM4_ELEMENT, card_tables.BSIM4_BINNED),
     **{f"bsim4v{digit}": thin({"level": 14, "version": f"4.{digit}"}, *({name: value for name, value in table.items() if name not in later} for table in (card_tables.BSIM4, card_tables.BSIM4_ELEMENT)), card_tables.BSIM4_BINNED)
        for digit, later in card_tables.BSIM4_LATER.items()},
+    # The fourth terminal is the wafer behind the oxide; the body floats.
+    **{kind: thin(names, table, card_tables.SOI_ELEMENT, binned, 1.5, terminals="dgse") for kind, names, table, binned in (
+        ("b3soidd", {"level": 56}, card_tables.B3SOI, card_tables.B3SOI_BINNED), ("b3soifd", {"level": 55}, card_tables.B3SOI, card_tables.B3SOI_BINNED),
+        ("bsimsoi", {"level": 10}, card_tables.BSIMSOI, card_tables.BSIMSOI_BINNED))},
     "bsim3": thin({"level": 8, "version": "3.3.0"}, card_tables.BSIM3, card_tables.BSIM3_ELEMENT, card_tables.BSIM3_BINNED, 2.5, False),
     "bsim3v32": thin({"level": 8, "version": "3.2.4"}, card_tables.BSIM3, card_tables.BSIM3_ELEMENT, card_tables.BSIM3_BINNED, 2.5, False),
 }

@@ -243,3 +243,22 @@ a CUDA device opens (DECISIONS F14), and no card has `oracle_passed`.
   block equals the table rendered.
 - Every backend a release claims has `oracle_passed` set from a run of the
   GPU oracle on that card model.
+
+## Holding a device model against ngspice
+
+A model that is wrong but agrees with itself passes every test of its own slopes, so its values are held against a second program.
+Reading the C beside the file finds what one looks for; random cards find the rest. In this order:
+
+1. **Build with every model**, `-Dmodels=all`. A suite skips a model that is not in the build, and the default build holds few.
+2. **Defaults**: `research/models/defaults.py <ngspice's src/spicelib/devices> <model>` lists what a card leaves out and the two sides fill in otherwise.
+3. **Random cards**: `research/models/transistor_cards.py` (`diode_cards.py` for a diode), 400 first. Each is one device at some 30 biases,
+   both directions and the bulk a little forward, at rest and at 1 MHz.
+4. **`smallest=<n>`** strikes each wrong card down to what it is wrong by, and counts the cards that end alike. It took minutes from "207 of
+   400 bipolars off" to "`area` alone". Take a cause out with `without=`, or mend it, and run again: the next one was hidden behind it.
+5. **`from=<file>`** starts from a kit's own cards and moves a third of their values. A free draw seldom gives together what every kit card gives:
+   BSIM4's ionised current left the wrong end in reverse on nearly every card of two kits, and showed on 2 of 1,908 free ones.
+6. **Before you call it a fault**, take the card's series resistances out, and solve the one device alone, tighter. ngspice stops short on its own
+   tolerance where hundreds of devices stand in one deck; at 1 MHz it uses partials of its own, which a series resistance mixes into the rest.
+7. **Which ngspice**: release 47, and its head where upstream has mended a fault of its own (docs/DECISIONS.md M13). A find that is gone against the head is 47's.
+8. **Pin it**: a card in `tests/fixtures/ngspice_defaults.py`, red with the old file, green with the new. Say how many cards were compared, not only how many were off.
+

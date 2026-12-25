@@ -1,6 +1,6 @@
 B3SOI(DD)V2.1 Parameter Check
-Model = md
-W = 4e-06, L = 4e-07
+Model = m0
+W = 5e-06, L = 5e-06
 , M = 1
 Warning: Pd = 0 is less than W.
 Warning: Ps = 0 is less than W.
