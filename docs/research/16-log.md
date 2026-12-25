@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: 0 V branches of a card cost no unknown, to ground neither | 1,000 transistors of ASAP7 18.6 to 4.3 s on one core (ngspice 47: 5.5 for 4.8 in pairs), 15.3 to 1.15 on four; DIODE_CMC 9 unknowns inside to 3, MEXTRAM 14 to 10 | M16, core-zero-branches |
 | in: models of constant partials stamped once a step size | `active_filter` 0.43 of the time, `rlc` 0.72, `opamp_macromodel` 0.88; the same error on 23 runs; branch `linear` | SO12, lin-constant-models |
 | in: the timers of a source's waveform out of a production model's state | peak memory of a grid of a million nodes 9.45 to 2.87 GB, of IBM's `ibmpg6` 12.7 to 2.8, with AS2; branch `linear` | ML13, dev-timer-state |
 | in: the inner nodes of bipolars closed as SkyWater's are, a batch of three or more; one or two alike stay in the matrix | `mcnc_opampal` 0.52, `mcnc_latch` 0.86; a lone one closed took 1.11, eight lone ones 1.33 and 1.16; branch `linear` | DN4, `research/kernels/border.py` |

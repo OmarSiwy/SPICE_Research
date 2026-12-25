@@ -38,7 +38,7 @@ const std = @import("std");
 /// The ABI's version. It is part of every symbol, so a core and a library
 /// built from different versions of this file do not link, and every
 /// layout records it, so a library that links is checked at start.
-pub const version: u32 = 8;
+pub const version: u32 = 9;
 
 /// What a card or instance entry answers.
 pub const Status = enum(u8) {
