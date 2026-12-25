@@ -375,7 +375,7 @@ const Spine = struct {
                         .minimum_degree, .independent_sets => &topology.sparse,
                         .nested_dissection => &topology.dissected.?,
                     },
-                    .form = @fromBackingInt(@intCast(@backingInt(placed.where.solve_form))),
+                    .form = @enumFromInt(@intFromEnum(placed.where.solve_form)),
                     .schedule = if (form_schedule.*) |*built| built else null,
                     .lanes = if (placed.where.ordering == .independent_sets) &topology.lanes.? else null,
                 };
@@ -416,9 +416,7 @@ const Spine = struct {
                 if (placed.what.bypass != .none and !@hasField(@TypeOf(context), "bypass")) return .{ .not_built = .bypass };
                 if (placed.what.estimator == .multilevel and !@hasField(@TypeOf(context), "estimator")) return .{ .not_built = .estimator };
                 inline for (.{ "bypass", "initialiser", "estimator", "sweep" }) |name| if (@hasField(@TypeOf(context), name)) {
-                    @field(context, name) = switch (@field(placed.what, name)) {
-                        inline else => |choice| @field(@FieldType(@TypeOf(context), name), @tagName(choice)),
-                    };
+                    @field(context, name) = switch (@field(placed.what, name)) { inline else => |choice| @field(@FieldType(@TypeOf(context), name), @tagName(choice)) };
                 };
                 if (spine.planning != null) return null;
                 const schedule = spine.schedule.?;
