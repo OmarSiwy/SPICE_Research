@@ -5344,6 +5344,9 @@ KM5 asks huge pages for every block, and the kernel clears one whole, 2 MiB, at 
 2. no row over 10 ms slower than 1.005;
 3. the control within 0.005 of 1 in the median of either group;
 4. the same bytes.
+*First form, missed:* the first block in small pages that fault one by one, 201 rounds of the 50 rows, ALONE: 0.996 in the median (operating points 0.87 to 0.89, AC and noise 1.17 to 1.33), and the control 0.955,
+for the copy lay in memory and the programs on disk. Counted by faults: an operating point or a small transient touches 32 to 100 KB of the 2 MiB, an AC run 300 to 570 KB, and a fault costs about 1 us.
+*Second form* (this line before its run, the four above as they stand, all three programs copied to one place): the kernel puts the small pages in place in one call a stretch, 64 KB first and then as much again each time.
 
 ## The assembly (round 5, plan step 2)
 
