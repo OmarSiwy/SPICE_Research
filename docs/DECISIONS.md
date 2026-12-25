@@ -1423,6 +1423,12 @@ alone and fails after the 25,706 iterations of main's run of 23 December, as ngs
 *Why 1 S holds the nodes.* No DC current reaches them, so any conductance puts them at 0 V exactly. `gmin` would do for a lone node and not for an island with resistors inside: 1,000 S beside
 1e-12 S leaves too few digits, and K26's test refuses the factor.
 
+**C16. A transient's operating point may hold nodes at given volts, and lets them go at its first step.** (The line, written before the code, 25 December 2026.)
+`.ic` without `uic`, as most write a latch: ngspice solves the operating point of a transient with 1e10 S from each named node to its volts, on every rung, the volts scaled with the sources (`cktload.c`, MODETRANOP), and starts the transient without them. The reader refused such a deck. An operating point here holds a nodeset until it first
+passes; it now may hold others to the end, by the list that already holds the nodes without a DC path in C14. The line: (1) the transient starts from that point as from any other, `tran.zig` unchanged; (2) the balance of an accepted point (C12) leaves out the held nodes and no other; (3) against ngspice 47: an RC let go from
+1 V within 1e-6 V at every point, a six-transistor cell of SkyWater's cards written to either state within 1 mV over 1 ns; (4) a circuit without such nodes keeps its bytes; (5) at most 60 lines in `src/` without tests; (6) a point that no rung finds with its nodes held fails: nothing settles in time around them.
+(7) A held node on a source or a coil is refused by name. ngspice takes it without a word, the node keeps the source's volts and the source carries the difference: 5e9 A for half a volt.
+
 ## The transient loop and B5 (plan phase 2)
 
 **T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**
