@@ -88,7 +88,7 @@ Results are complex. In `.meas`, `vm(x)` is the magnitude, `vdb(x)` the magnitud
 .tran 1p 5n uic
 ```
 
-An oscillator needs this: its operating point is a balance it would never leave.
+An oscillator needs this: its operating point is a balance it would never leave. A latch does not: `.nodeset v(q)=1.8 v(qb)=0` and a plain `.tran` start it on the side you name, from a true operating point.
 
 ## .noise
 

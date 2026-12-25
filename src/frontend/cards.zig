@@ -150,6 +150,8 @@ pub const Cards = struct {
         const outline = evaluator.outline;
         const caller = evaluator.enter(found.frame);
         defer evaluator.leave(caller);
+        const before = evaluator.drawFor(.model, outline.models.items[found.row].name);
+        defer evaluator.giveBack(before);
         var cursor = outline.files.at(outline.models.items[found.row].place);
         _ = cursor.peek();
         const card = cursor.place();

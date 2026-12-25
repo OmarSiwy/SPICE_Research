@@ -12,6 +12,7 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 | It says | Usually |
 |---|---|
 | no .model is called this | a typing mistake, or the `.lib` that defines it is missing |
+| the circuit has no node but ground | the only element stands on the first line, which is the title |
 | no .subckt is called this | the same; or the call lists a parameter without its `=` |
 | this call names 4 nodes and its subcircuit 5 | a node forgotten on the `X` card |
 | no parameter is called 'x' | defined in another subcircuit, or misspelled |
@@ -46,9 +47,23 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | a negative resistance | `G` with its own nodes as control |
 | more than one tone in `.hb`; `.pss` beside `.hb`; small signals and noise about an oscillator | two decks; none yet |
 | 1/f noise in `.hbnoise`, `.pnoise` and `.trannoise` | `.noise`, which has it; a warning says where it is missing |
-| `.disto`, `.mc`, `.phasenoise`, `.stb` and other cards of ESpice | none yet |
+| `.disto`, `.dcmatch`, `.phasenoise`, `.stb` and other cards of ESpice | none yet |
 | `.control` blocks | the cards of the deck; the block is set aside with a warning |
 | Verilog-A at run time (`.hdl`, `.va` files) | build the model in |
+
+## Refused here, passed over there
+
+An old deck may hold one of these. ngspice 47 runs it, without a word that something on the card is lost; here it is refused, and the fix is a word less or a pair of braces.
+
+| Card | ngspice takes |
+|---|---|
+| `x1 a b inv w=4 5` | `w=4`; the 5 is dropped |
+| `x1 a b inv w=2 + 2`, `w={2}*2` | `w=2`; write `w={2 + 2}` |
+| `c1 a 0 1u 5` | 5 farads: the last number, not the first |
+| `.tran 1n 10n uic more`, `.ac dec 5 1 1k more` | the card without its last word |
+| `pulse(0 1 0 1n 1n 5n 10n 3 7 9)` | the first eight numbers; the 7 and the 9 are dropped |
+
+Of several values on one `.param` card, `.param b=1 a=b * 2`, the second ends at its first blank in both, so `a` is 1; here a warning names what is left out. `.param a={2} + 5`, alone on its card, is the other way round: ngspice stops there, and here it is 7.
 
 ## Where this differs from ngspice
 
@@ -62,8 +77,8 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 - A MESFET of level 2 whose gate stands at its flat band, some 0.87 V, has no small signal and no transient here: the run says `NOT COMPLETE`. ngspice goes on with ten million farads at the gate, for its formula divides by a depth that is 0 there. With 10 ohms at source and drain (`rs`, `rd`) or 50 at the gate (`rg`) both programs answer, and alike to four digits.
 - `.options tnom` holds for VBIC too, and `af` is 1 where a BSIM2 card leaves it out, as ngspice's manual says; the program does neither.
 - `.step` is ESpice's; ngspice has no such card.
-- Statistical functions give their nominal value.
-- `.param x = {a} + b`, alone on its card, is the sum. ngspice stops there, unless a random function is in it. With several values on one card each ends at its first blank, in both; what is left out so is named here, and dropped without a word there.
+- Statistical functions give their nominal value, but under an `.mc`. Its numbers are not ngspice's, only their spread is: a run is the same on any number of threads, alone or among others.
+- A `.param` with a random function is drawn once a run, so all that use it move together. ngspice draws anew at every use: with SkyWater's process variation on, two equal transistors on one chip are uncorrelated there (-0.04 over 200 runs), and a current mirror looks far worse than it is.
 - `.end` does not end the deck: cards after it are read, as in ngspice.
 - Results named `i(...)` exist for V, L, E and H.
 - `@m1[gm]`, a value inside a device, is there for the models that name one ([test benches](8-test-benches.md)); BSIM3 and MOS levels 1, 2, 3, 6 and 9 name none. A `.save` of one that is not there says so and gives the rest.
