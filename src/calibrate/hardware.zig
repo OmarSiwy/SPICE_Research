@@ -10,6 +10,7 @@
 //!     - `pub fn same(a: Hardware, b: Hardware) bool`
 //!     - `pub fn hash(hardware: Hardware) u64`
 //! - `pub fn now(gpa: Allocator, arena: Allocator, io: std.Io) Allocator.Error!Hardware`
+//! - `pub fn host(gpa: Allocator, arena: Allocator, io: std.Io) Allocator.Error!Hardware`: without its card.
 //! - `pub fn cpuinfo(gpa: Allocator, io: std.Io) ?[]u8`
 //! - `pub fn cpuName(arena: Allocator, text: ?[]const u8) Allocator.Error![]const u8`
 //! - `pub fn coreCount(text: ?[]const u8) u32`
@@ -53,9 +54,7 @@ pub const Hardware = struct {
 /// This machine. Its strings live in `arena`. Loads the CUDA driver where
 /// there is one; a card its driver cannot describe counts as none.
 pub fn now(gpa: Allocator, arena: Allocator, io: std.Io) Allocator.Error!Hardware {
-    const text = cpuinfo(gpa, io);
-    defer if (text) |bytes| gpa.free(bytes);
-    var hardware: Hardware = .{ .cpu = try cpuName(arena, text), .cores = coreCount(text) };
+    var hardware = try host(gpa, arena, io);
     if (exec.capability(.cuda).available()) {
         if (exec.describe(.cuda, 0) catch null) |card| hardware.card = .{
             .name = try arena.dupe(u8, card.name()),
@@ -63,6 +62,14 @@ pub fn now(gpa: Allocator, arena: Allocator, io: std.Io) Allocator.Error!Hardwar
             .compute_capability = card.compute_capability,
         };
     }
+    return hardware;
+}
+
+/// `now` with no card asked: the driver's start takes 0.3 s, thirty times a small run.
+pub fn host(gpa: Allocator, arena: Allocator, io: std.Io) Allocator.Error!Hardware {
+    const text = cpuinfo(gpa, io);
+    defer if (text) |bytes| gpa.free(bytes);
+    const hardware: Hardware = .{ .cpu = try cpuName(arena, text), .cores = coreCount(text) };
     assert(hardware.cores >= 1);
     return hardware;
 }

@@ -77,7 +77,7 @@ Results are complex. In `.meas`, `vm(x)` is the magnitude, `vdb(x)` the magnitud
 - `stop`: the end.
 - `start`: results before this time are not kept. The run still begins at 0.
 - `longest`: a limit of your own on the step. Lower it when a waveform looks angular.
-- `uic`: start from initial conditions instead of an operating point. Each node starts where an `.ic` card puts it, a node held by a source where the source is, and every other at 0 V.
+- `uic`: start from initial conditions instead of an operating point. Each node starts where an `.ic` card puts it, and every other at 0 V. A source that is not at 0 V then steps there at time zero, and the capacitors behind it feel that step; name its node in the `.ic` if they should not. The row at time zero holds what the `.ic` gives, and for everything else what the first step finds a hundredth of a print step later; ngspice prints no such row.
 
 ```text
 .ic v(a)=0 v(b)=1.2
