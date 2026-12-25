@@ -25,6 +25,7 @@ MOS = list(itertools.product((0.1, 1.0, 4.0), (0.3, 1.2, 2.0, 5.0), (0.0, -1.5))
 REST = [(0.0, g, b) for g in (0.2, 0.45, 0.6, 0.8, 1.5, 5.0) for b in (0.0, -1.5)]
 SHORT = list(itertools.product((0.1, 0.9, 1.8), (-1.0, 0.0, 0.6, 1.2), (0.0, -0.5)))  # of channels of 0.15 um and under, the gate below the source too
 JFET = list(itertools.product((0.1, 1.0, 4.0), (-1.5, -0.5, 0.2)))
+REVERSED = list(itertools.product((-0.4, -1.2), (0.0, 0.6, 1.2), (-1.5,)))  # the drain under the source, the body under both
 BIPOLAR = list(itertools.product((0.1, 0.6, 3.0), (0.3, 0.6, 0.75, 0.85)))
 DIODE = [(volts, 0.0) for volts in (-6.05, -5.95, -3.0, -0.5, -0.09, -0.06, 0.2, 0.4, 0.55, 0.7)]
 JUNCTIONS = "cj=3e-4 cjsw=2e-10 pb=0.8"
@@ -91,6 +92,13 @@ CARDS = {
     "bsim4_channel_tunnel_2": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=2 ngate=5e19", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_body_tunnel_depleted": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igbmod=1 ngate=5e19 toxe=1.8e-9", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_ionised_by_length": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 alpha1=0.1643 lbeta0=0.1259", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_ends_no_pitch": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 rsh=16.88 rgeomod=7 dmcgt=3.59e-8", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_ionised_reversed": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 alpha1=0.1643 lbeta0=0.1259", "w=1e-6 l=1e-7", REVERSED, ""),
+    "bsim4_tunnel_reversed": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 toxe=1.8e-9", "w=1e-6 l=1e-7", REVERSED, ""),
+    # Off its nominal temperature: the laws of two parameters of the mobility, each under a tempmod that forgot it.
+    "bsim4_warm_ucs": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 mobmod=3 tnom=60", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_warm_ud": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 ud=1e14 ud1=3e14 tnom=60", "w=1e-6 l=1e-7", SHORT, ""),
+    "bsim4_warm_ud_by_ratio": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 ud=1e14 ud1=0.01 tempmod=1 tnom=60", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_vbx": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 vbx=-1.9", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_sizeless": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2", "", MOS, ""),
     "bsim4_gate": ("bsim4va", "m", ("nmos", "pmos"), "rgatemod=2 rshg=5", "w=1e-6 l=1e-7", SHORT, ""),

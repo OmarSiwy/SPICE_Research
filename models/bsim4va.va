@@ -58,6 +58,8 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // - ucs follows the temperature by ucste, and ud by ud1 under every tempmod, not under 3 alone (b4temp.c);
 // - an end's resistance by rgeomod is none where dmcg and dmci are zero, not that of 0.2 um (b4geo.c);
 // - an overlap below zero, of cgsl or cgdl over dlc times coxe, stays: b4check.c sets the model's to zero after the device took its own;
+// - with the channel reversed the ionised current leaves the source and the channel's two tunnelling currents change ends (b4ld.c);
+// - the threshold's slope takes the card's epsrsub under a metal gate, not silicon's (b4ld.c);
 // - vbx where the card gives it: a message stood under the test and the formula behind it, which then always ran (b4temp.c);
 // - nrd, nrs and nf are real, as in bsim4def.h: whole numbers here, they rounded a layout's 0.05 squares to none;
 // - the gate at rgatemod = 2: its resistance once, not a second time beside the series value that holds it;
@@ -1858,7 +1860,7 @@ module bsim4va(d, g, s, b);
     real diffVds, dAbulk_dVg;
     real beta, gche, fgche1, fgche2, Idl;
     real Idsa, Ids, Gm, Gds, Gmb, devbs_dvb, devbd_dvb;
-    real Isub;
+    real Isub, Isubd, Isubs;
     real CoxeffWovL, Rds, WVCox, WVCoxRds;
     real Vgst2Vtm, VdsatCV, Leff, Weff, AbulkCV;
     real qgdo, qgso;
@@ -5270,7 +5272,7 @@ module bsim4va(d, g, s, b);
                 BSIM4sourceConductance = 1.0 / BSIM4sourceConductance;
             else begin
                 //if (BSIM4sourceConductance == 0.0 ) begin /*TODO: always keeps internal nodes,we used all full static nodes at setup.*/
-                if (BSIM4sourceConductance == 0.0 && (BSIM4rsh > 0
+                if (BSIM4sourceConductance <= 0.0 && (BSIM4rsh > 0
                     && (!$param_given(nrs) && BSIM4rgeoMod != 0)
                     || BSIM4rdsMod != 0 || BSIM4tnoiMod == 1) ) begin
                     BSIM4sourceConductance = 1.0e3; /* mho */
@@ -5292,7 +5294,7 @@ module bsim4va(d, g, s, b);
                 BSIM4drainConductance = 1.0 / BSIM4drainConductance;
             else begin
                 //if (BSIM4drainConductance == 0.0 ) begin /*TODO: need to remove internal nodes? but we used all full static nodes at setup.*/
-                if (BSIM4drainConductance == 0.0 && (BSIM4rsh > 0
+                if (BSIM4drainConductance <= 0.0 && (BSIM4rsh > 0
                     && (!$param_given(nrd) && BSIM4rgeoMod != 0)
                     || BSIM4rdsMod != 0 || BSIM4tnoiMod == 1 ) ) begin
                     BSIM4drainConductance = 1.0e3; /* mho */
@@ -6792,7 +6794,7 @@ module bsim4va(d, g, s, b);
 `endif
 
         /* Calculate n */
-        tmp1 = `EPSSI / Xdep;
+        tmp1 = epssubl / Xdep;
         BSIM4nstar = BSIM4vtm / `Charge_q * (BSIM4coxe + tmp1 + BSIM4cit);
         tmp2 = BSIM4nfactor * tmp1;
         tmp3 = BSIM4cdsc + BSIM4cdscb * Vbseff + BSIM4cdscd * Vds;
@@ -9611,8 +9613,17 @@ module bsim4va(d, g, s, b);
 
         end // else: !if(BSIM4mode > 0)
 
+        Isubd = Isub;
+        Isubs = 0.0;
         if (BSIM4mode < 0) begin
             cdrain = - cdrain;
+            // The ends change places, and with them where the ionised pairs come from and which half of the
+            // channel's tunnelling an end carries (b4ld.c, both branches of BSIM4mode; b4noi.c for the noise of it).
+            Isubs = Isub;
+            Isubd = 0.0;
+            T0 = Igcs;
+            Igcs = Igcd;
+            Igcd = T0;
             //BSIM4cbs = - BSIM4cbs;
             //BSIM4cbd = - BSIM4cbd;
             //Igidl = - Igidl; //TODO check?
@@ -9621,8 +9632,8 @@ module bsim4va(d, g, s, b);
         I(di,si) <+ BSIM4type * cdrain;
         I(gi,si) <+ BSIM4type * Igs;
         I(gi,di) <+ BSIM4type * Igd;
-        I(di,bi) <+ BSIM4type * (Isub + Igidl);
-        I(si,bi) <+ BSIM4type * Igisl;
+        I(di,bi) <+ BSIM4type * (Isubd + Igidl);
+        I(si,bi) <+ BSIM4type * (Isubs + Igisl);
 
         if (BSIM4igcMod) begin
             I(gi,si) <+ BSIM4type * Igcs;
