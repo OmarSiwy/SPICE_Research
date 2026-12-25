@@ -38,7 +38,6 @@
 //!     - `pub fn attempt(clock: *Clock, weights: Weights) void`
 //!     - `pub fn bounds(clock: *const Clock, charges: *const Past, accuracy: core.Accuracy, orders: []u8, out: [2][]f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn settle(clock: *Clock, outcomes: []const Outcome, results: []Result) void`
-//!     - `pub fn grew(clock: *Clock, index: usize) void`, `pub fn breakpointsOf(clock: Clock, index: usize) []const f64`
 //! - `pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { State, StepWeights }`
 //! - `pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outcome) struct { State, Result }`
 
@@ -197,8 +196,6 @@ pub const Clock = struct {
     /// Lane `l`'s breakpoints are `breakpoints[starts[l] .. starts[l + 1]]`, its end last.
     breakpoints: []const f64,
     starts: []const u32,
-    /// Per lane, all its breakpoints where some come up as it runs, in place of `breakpoints`; the caller's.
-    growing: []std.ArrayList(f64) = &.{},
 
     /// The fields of `State`, as the argument of `column`.
     pub const Field = std.MultiArrayList(State).Field;
@@ -285,19 +282,10 @@ pub const Clock = struct {
         }
     }
 
-    /// Lane `index` has new breakpoints behind the point it was just accepted at: where that is one itself, the step from there is a tenth of the way to
-    /// the next of them at most.
-    pub fn grew(clock: *Clock, index: usize) void {
-        var state = clock.states.get(index);
-        if (!state.lands or state.status != .running) return;
-        const merge = clock.lanes[index].grid.merge;
-        state.proposed = policy.afterLanding(state.proposed, state.saved, breakpointAfter(clock.breakpointsOf(index), state.time, merge) - state.time, clock.lanes[index].grid);
-        clock.states.set(index, state);
-    }
+    // ---- private ----
 
     /// Lane `index`'s breakpoints, its end last.
-    pub fn breakpointsOf(clock: Clock, index: usize) []const f64 {
-        if (clock.growing.len > 0) return clock.growing[index].items;
+    fn breakpointsOf(clock: Clock, index: usize) []const f64 {
         return clock.breakpoints[clock.starts[index]..clock.starts[index + 1]];
     }
 };

@@ -1,8 +1,9 @@
 //! What the lines of a circuit remember in a transient: each lane's accepted points in; the wave that reaches
 //! every end at a later time, and where a corner of one comes out, out. A wave is `v + Z0 i` of an end, and at the other end one
-//! delay later. Between accepted points it is the parabola through three of them, and where a slope has changed the moment
-//! one delay after that point is a breakpoint, as in ngspice. Its other rule, that the next step ends there at the latest, never
-//! binds where no step is longer than half a delay (`longestStep`).
+//! delay later. Between two accepted points it is the parabola through one more, on the side where it bends less.
+//! What arrives is known for a delay ahead, and that bounds the step (`straight`): it goes as far as the known wave stays within SPICE's
+//! tolerance of a straight line, and ends on one of its points. So a corner that leaves one end ends a step at the other, one that is worth
+//! nothing does not, and a bend is followed as closely as it was sent. ngspice asks how much a slope has changed instead, for each point alone.
 //! A line with loss: what an end admits and what a wave loses are sums of exponentials by formula (`termsOf`), each moved on by one product a
 //! step, exactly for a voltage and a wave that are straight over it. An end is then `v = Z i + E` with a `Z` of the step's length,
 //! and what leaves it `2 Z0 i + W`, where `W` is what arrived and was not lost: without loss the same as `v + Z0 i`.
@@ -12,8 +13,8 @@
 //! - `pub const Delay = struct`: what an end reads of the other, which turns with the frequency.
 //!     - `pub fn at(delay: Delay, resting: f64, omega: f64) std.math.Complex(f64)`
 //! - `pub const Lines = struct`: one lane batch's.
-//!     - `pub fn init(arena: Allocator, circuit: *const Circuit, layout: root.Layout, stage: *root.Stage, pattern: core.pattern.Pattern, vntol: f64) Allocator.Error!Lines`
-//!     - `pub fn start(lines: *Lines, arena: Allocator, x: []const f64, given: []const bool, clock: *Clock) Allocator.Error!void`
+//!     - `pub fn init(arena: Allocator, circuit: *const Circuit, layout: root.Layout, stage: *root.Stage, pattern: core.pattern.Pattern, accuracy: core.Accuracy) Allocator.Error!Lines`
+//!     - `pub fn start(lines: *Lines, arena: Allocator, x: []const f64, given: []const bool) Allocator.Error!void`
 //!     - `pub fn arrive(lines: *const Lines, times: []const f64, base: []const f64, offset: []f64, jacobian_step: []f64) void`
 //!     - `pub fn accept(lines: *Lines, arena: Allocator, x: []const f64, clock: *Clock, results: []const integrate.clock.Result) Allocator.Error!void`
 //! - `pub fn setMoving(circuit: *const Circuit, layout: root.Layout, stage: *root.Stage) void`
@@ -58,18 +59,17 @@ pub const Delay = struct {
 pub const Lines = struct {
     lane_count: u32,
     all: []Line,
-    /// Per lane its accepted times; at each, two a line, the waves that leave its ends; all its breakpoints; and what its lines with loss keep (`keptOf`).
+    /// Per lane its accepted times; at each, two a line, the waves that leave its ends; per lane and line the largest of them so far; and what its lines with loss keep (`keptOf`).
     times: []std.ArrayList(f64),
     waves: []std.ArrayList(f64),
-    corners: []std.ArrayList(f64),
+    largest: []f64,
     kept: []f64,
     /// The longest delay of all: what is older than it, no end reads.
     longest: f64,
+    accuracy: core.Accuracy,
 
     /// The lines of `circuit`, whose matrix has `pattern`, which move from here on in `stage`: to be called before its first evaluation, with the arena of the batch.
-    /// A corner left out moves the wave by a sixteenth of its change of slope times the delay at most, for no step is over half a delay:
-    /// where the card does not say from which change on it counts, it is from `vntol`.
-    pub fn init(arena: Allocator, circuit: *const Circuit, layout: root.Layout, stage: *root.Stage, pattern: core.pattern.Pattern, vntol: f64) Allocator.Error!Lines {
+    pub fn init(arena: Allocator, circuit: *const Circuit, layout: root.Layout, stage: *root.Stage, pattern: core.pattern.Pattern, accuracy: core.Accuracy) Allocator.Error!Lines {
         const lanes = stage.lane_count;
         setMoving(circuit, layout, stage);
         var all: std.ArrayList(Line) = .empty;
@@ -79,7 +79,6 @@ pub const Lines = struct {
             for (0..batch.instance_count) |instance| try all.append(arena, .of(layout, index, &batch, instance));
             for (all.items[all.items.len - batch.instance_count ..]) |*line| {
                 longest = @max(longest, line.card.seconds);
-                if (line.card.absolute < 0) line.card.absolute = 16 * vntol / line.card.seconds;
                 if (line.card.loss == 0) continue;
                 line.terms = try termsOf(arena, line.card);
                 line.kept = kept;
@@ -88,16 +87,16 @@ pub const Lines = struct {
             }
         };
         const each = if (all.items.len > 0) lanes else 0;
-        const lists = try arena.alloc(std.ArrayList(f64), 3 * @as(usize, each));
+        const lists = try arena.alloc(std.ArrayList(f64), 2 * @as(usize, each));
         @memset(lists, .empty);
-        return .{ .lane_count = lanes, .all = all.items, .times = lists[0..each], .waves = lists[each..][0..each], .corners = lists[2 * each ..], .kept = try arena.alloc(f64, @as(usize, kept) * lanes), .longest = longest };
+        const largest = try arena.alloc(f64, all.items.len * lanes);
+        @memset(largest, 0);
+        return .{ .lane_count = lanes, .all = all.items, .times = lists[0..each], .waves = lists[each..], .largest = largest, .kept = try arena.alloc(f64, @as(usize, kept) * lanes), .longest = longest, .accuracy = accuracy };
     }
 
-    /// Every lane's past before its start at `x` (its unknowns, then ground), as if it had stood there, or at what the cards say in a lane
-    /// that is `given`; and its breakpoints from `clock`, which from here on has them of the lines.
-    pub fn start(lines: *Lines, arena: Allocator, x: []const f64, given: []const bool, clock: *Clock) Allocator.Error!void {
-        for (lines.times, lines.waves, lines.corners, 0..) |*times, *waves, *corners, lane| {
-            try corners.appendSlice(arena, clock.breakpointsOf(lane));
+    /// Every lane's past before its start at `x` (its unknowns, then ground), as if it had stood there, or at what the cards say in a lane that is `given`.
+    pub fn start(lines: *Lines, arena: Allocator, x: []const f64, given: []const bool) Allocator.Error!void {
+        for (lines.times, lines.waves, 0..) |*times, *waves, lane| {
             for ([3]f64{ -2, -1, 0 }) |before| {
                 try times.append(arena, before * lines.all[0].card.seconds);
                 for (lines.all) |line| for (0..2) |end| {
@@ -115,7 +114,6 @@ pub const Lines = struct {
                 };
             }
         }
-        clock.growing = lines.corners;
     }
 
     /// Writes the constant part of each end's equation into `offset`: what `base` has, less its `E` at `times[lane]`; and with loss its `Z` into `jacobian_step`.
@@ -128,27 +126,23 @@ pub const Lines = struct {
         };
     }
 
-    /// Keeps the point `x` of every lane that `clock` has just accepted, and gives the lane a breakpoint where the point before it comes out as a corner.
+    /// Keeps the point `x` of every lane that `clock` has just accepted, and bounds its next step by what arrives.
     pub fn accept(lines: *Lines, arena: Allocator, x: []const f64, clock: *Clock, results: []const integrate.clock.Result) Allocator.Error!void {
-        for (lines.times, lines.waves, lines.corners, results[0..lines.times.len], 0..) |*times, *waves, *corners, result, lane| {
+        for (lines.times, lines.waves, results[0..lines.times.len], 0..) |*times, *waves, result, lane| {
             const time = clock.column(.time)[lane];
-            const before = times.items[times.items.len - 1];
             const merge = clock.lanes[lane].grid.merge;
-            if (result != .accepted or time - before <= merge) continue;
-            for (lines.all, 0..) |line, index| {
-                if (line.terms.len > 0) for (0..2) |end| {
-                    _ = lines.over(line, index, end, lane, time, lines.endOf(line, end, x, lane)[0]);
-                };
-                const when = before + line.card.seconds;
-                if (when <= time or when >= clock.lanes[lane].end - merge or !lines.turns(line, index, x, lane, clock.*)) continue;
-                // Of two within `merge` the earlier; and one within Berkeley's `CKTminBreak` of another is no other: rounding sets corners too, and each comes back.
-                const at = std.sort.partitionPoint(f64, corners.items, when, reached);
-                const apart = 5e-5 * clock.lanes[lane].grid.step_max;
-                if (corners.items[at] - when <= merge) corners.items[at] = when else if (corners.items[at] - when > apart and (at == 0 or when - corners.items[at - 1] > apart)) try corners.insert(arena, at, when);
-            }
-            clock.grew(lane);
+            if (result != .accepted or time - times.items[times.items.len - 1] <= merge) continue;
+            for (lines.all, 0..) |line, index| if (line.terms.len > 0) for (0..2) |end| {
+                _ = lines.over(line, index, end, lane, time, lines.endOf(line, end, x, lane)[0]);
+            };
             try times.append(arena, time);
-            for (lines.all) |line| for (0..2) |end| try waves.append(arena, lines.waveOf(line, end, x, lane));
+            const proposed = &clock.column(.proposed)[lane];
+            for (lines.all, lines.largest[lane * lines.all.len ..][0..lines.all.len], 0..) |line, *largest, index| for (0..2) |end| {
+                const wave = lines.waveOf(line, end, x, lane);
+                try waves.append(arena, wave);
+                largest.* = @max(largest.*, @abs(wave));
+                proposed.* = @min(proposed.*, lines.straight(line, index, 1 - end, lane, time, proposed.*, merge));
+            };
             // What no end reads any more goes, half the table at a time.
             const half = times.items.len / 2;
             if (half < 32 or times.items[half + 2] >= time - lines.longest) continue;
@@ -184,18 +178,10 @@ pub const Lines = struct {
 
     /// `end` of line `index` over the step from the lane's last point to `time`: its `Z` over `Z0`, and its `E`. With the volts there the step is kept.
     fn over(lines: *const Lines, line: Line, index: usize, end: usize, lane: usize, time: f64, volts: ?f64) [2]f64 {
-        const known = lines.times[lane].items;
-        const then = time - line.card.seconds;
-        const last = @min(@max(2, std.sort.partitionPoint(f64, known, then, reached)), known.len - 1);
-        const t = known[last - 2 ..][0..3];
-        var wave: f64 = 0;
-        for (0..3) |k| {
-            const one, const other = .{ t[(k + 1) % 3], t[(k + 2) % 3] };
-            wave += (then - one) * (then - other) / ((t[k] - one) * (t[k] - other)) * lines.waves[lane].items[(last - 2 + k) * 2 * lines.all.len + 2 * index + 1 - end];
-        }
+        const wave = lines.arriving(index, end, lane, time - line.card.seconds);
         if (line.terms.len == 0) return .{ 1, wave };
         const kept = lines.keptOf(line, end, lane);
-        const step = time - known[known.len - 1];
+        const step = time - lines.times[lane].getLast();
         var admits: f64 = 1;
         var admitted: f64 = 0;
         var left = @exp(-0.5 * line.card.loss) * wave;
@@ -216,16 +202,39 @@ pub const Lines = struct {
         return .{ 1 / admits, (admitted + left) / admits };
     }
 
-    /// Whether a wave of line `index` leaves with another slope at `x` than between the two last points kept, by the card's measure.
-    fn turns(lines: *const Lines, line: Line, index: usize, x: []const f64, lane: usize, clock: Clock) bool {
-        const waves = lines.waves[lane].items;
+    /// The step from `time` on over which what arrives at `end` of line `index` is a straight line, `horizon` at most: to the last of its known
+    /// points before one from which a line to here passes another by more than the tolerance.
+    fn straight(lines: *const Lines, line: Line, index: usize, end: usize, lane: usize, time: f64, horizon: f64, merge: f64) f64 {
+        const known = lines.times[lane].items;
+        const then = time - line.card.seconds;
+        const here = lines.arriving(index, end, lane, then);
+        const tolerance = lines.accuracy.vntol + 0.1 * lines.accuracy.reltol * lines.largest[lane * lines.all.len + index];
+        var slopes = [2]f64{ -std.math.inf(f64), std.math.inf(f64) };
+        var reach: f64 = 0;
+        for (std.sort.partitionPoint(f64, known, then + merge, reached)..known.len) |at| {
+            const step = known[at] - then;
+            if (step > horizon) break;
+            const rise = lines.waves[lane].items[at * 2 * lines.all.len + 2 * index + 1 - end] - here;
+            if (rise < slopes[0] * step or rise > slopes[1] * step) return reach;
+            slopes = .{ @max(slopes[0], (rise - tolerance) / step), @min(slopes[1], (rise + tolerance) / step) };
+            reach = step;
+        }
+        return horizon;
+    }
+
+    /// The wave that reached `end` of line `index` when it left the other at `then`: between the two points about it the parabola through one more,
+    /// before or behind them, whichever bends less. So no parabola lies over a bend, which is a point of its own.
+    fn arriving(lines: *const Lines, index: usize, end: usize, lane: usize, then: f64) f64 {
+        const known = lines.times[lane].items;
+        const waves = lines.waves[lane].items[2 * index + 1 - end ..];
         const stride = 2 * lines.all.len;
-        return for (0..2) |end| {
-            const last = waves[waves.len - stride + 2 * index + end];
-            const now = (lines.waveOf(line, end, x, lane) - last) / clock.column(.taken)[lane];
-            const then = (last - waves[waves.len - 2 * stride + 2 * index + end]) / clock.column(.taken_before)[lane];
-            if (@abs(now - then) >= line.card.relative * @max(@abs(now), @abs(then)) + line.card.absolute) break true;
-        } else false;
+        const last = @min(@max(2, std.sort.partitionPoint(f64, known, then, reached)), known.len - 1);
+        var slopes: [3]f64 = undefined;
+        for (&slopes, last - 1..) |*slope, at| slope.* = if (at < known.len) (waves[at * stride] - waves[(at - 1) * stride]) / (known[at] - known[at - 1]) else 0;
+        const before = (slopes[1] - slopes[0]) / (known[last] - known[last - 2]);
+        const behind = if (last + 1 < known.len) (slopes[2] - slopes[1]) / (known[last + 1] - known[last - 1]) else before;
+        const bend = if (@abs(behind) < @abs(before)) behind else before;
+        return waves[(last - 1) * stride] + (then - known[last - 1]) * (slopes[1] + bend * (then - known[last]));
     }
 };
 

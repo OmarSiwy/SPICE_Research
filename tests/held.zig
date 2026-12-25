@@ -103,8 +103,8 @@ fn tangle(gpa: Allocator, nodes: u32, chords: u32, currents: enum { none, taken,
     if (taken) (try device.card(&b, .lrs, .{}, 1)).instance(&b, .{ ids[20], ids[200] }, .{ .l = 1e-9, .rs = 0.5 });
     if (currents == .lined) {
         const lines = try device.card(&b, .line, .{}, 3);
-        lines.instance(&b, .{ ids[40], ids[60], ids[300], ids[60] }, .{ .seconds = 4e-12, .absolute = 1e12 });
-        for ([2]core.circuit.NodeId{ ids[20], in }, [2]core.circuit.NodeId{ ids[200], ids[30] }) |near, far| lines.instance(&b, .{ near, core.circuit.ground, far, core.circuit.ground }, .{ .seconds = 4e-12, .absolute = 1e12 });
+        lines.instance(&b, .{ ids[40], ids[60], ids[300], ids[60] }, .{ .seconds = 4e-12 });
+        for ([2]core.circuit.NodeId{ ids[20], in }, [2]core.circuit.NodeId{ ids[200], ids[30] }) |near, far| lines.instance(&b, .{ near, core.circuit.ground, far, core.circuit.ground }, .{ .seconds = 4e-12 });
     }
     for (ids, 0..) |id, index| {
         b.resistor(if (index == 0) fed else ids[index - 1], id, 100);

@@ -23,12 +23,12 @@ pub fn lined(gpa: Allocator, source: f64, end: End) !Circuit {
     b.voltageWaveform(s, ground, .{ .pulse = .{ .low = 0, .high = 1, .delay = 1e-9, .rise = 0.1e-9, .fall = 0.1e-9, .width = 4e-9, .period = 1 } });
     b.resistor(s, near, source);
     const lines = try device.card(&b, .line, .{}, if (end == .ring) 2 else 1);
-    lines.instance(&b, .{ near, ground, far, ground }, .{ .ohms = 50, .seconds = if (end == .ring) 0.7e-9 else 1.3e-9, .absolute = if (end == .ring) 1e6 else 1 });
+    lines.instance(&b, .{ near, ground, far, ground }, .{ .ohms = 50, .seconds = if (end == .ring) 0.7e-9 else 1.3e-9 });
     switch (end) {
         .ohms => |ohms| b.resistor(far, ground, ohms),
         .open => {},
         .shorted => b.voltageSource(far, ground, 0),
-        .ring => lines.instance(&b, .{ far, ground, near, ground }, .{ .ohms = 75, .seconds = 1.1e-9, .absolute = 1e6 }),
+        .ring => lines.instance(&b, .{ far, ground, near, ground }, .{ .ohms = 75, .seconds = 1.1e-9 }),
     }
     return b.finish();
 }

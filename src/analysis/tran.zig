@@ -237,7 +237,7 @@ pub fn run(
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
     batch.start(context, lanes, table, outcome);
-    try batch.lines.start(batch.arena.allocator(), batch.x, batch.given, &batch.clock);
+    try batch.lines.start(batch.arena.allocator(), batch.x, batch.given);
     try batch.record(gpa, lanes, outcome, &.{}, site);
     // Every attempt moves a lane forward or shrinks its step; ngspice's
     // floor ends a lane after a bounded number of shrinks, so the bound is
@@ -437,7 +437,7 @@ fn Batch(comptime T: type) type {
             self.unknowns = try .init(own, @intCast(n), count);
             self.bounding = try .init(own, context.circuit, context.layout, count);
             self.stage = try .init(own, context.circuit, context.layout, count, context.bypass);
-            self.lines = try .init(own, context.circuit, context.layout, &self.stage, context.system.conductance.pattern, context.accuracy.vntol);
+            self.lines = try .init(own, context.circuit, context.layout, &self.stage, context.system.conductance.pattern, context.accuracy);
             if (context.bypass == .budget) try self.stage.replay(own, context.circuit, context.layout, .of(context.accuracy, longest), context.pool.workerCount());
             self.planes = try .init(own, context.system, count);
             self.state = try .init(own, count, context.accuracy.itl4);

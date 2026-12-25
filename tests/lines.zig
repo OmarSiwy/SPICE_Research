@@ -132,69 +132,39 @@ test "the shortest line holds every lane's steps to half its delay, whatever the
     }
 }
 
-test "a corner that could not move the wave by a microvolt is none, unless the card says so" {
-    // Oracle: by hand. An edge of 0.1 ns begins at 1 ns and comes out of a line of 1.3 ns at 2.3 ns to the last bit, where a corner ends a step. Left out, with
-    // steps of half a delay at most, it moves the wave by its slope times a sixteenth of the delay: 0.1 uV are 0.08 uV, 0.1 mV are 81. ngspice's 1 V/s takes both.
+test "a step ends where what arrives bends, by any share of its slope, and nowhere for what is worth nothing" {
+    // Oracle: by hand. A ramp of 1 V/ns from 1 ns on bends at 1.1 ns to `after` of that, and comes out of a matched line of 1.3 ns at 2.3 and 2.4 ns: a point ends there to the last
+    // bits, whether it bends by all, half or a tenth. Of a ramp of 1 V that bends by a millionth it does not, and every value is the ramp's by the known points.
+    // ngspice's rule takes the bend by all alone, for its slope has to change by the whole of itself.
     const gpa = testing.allocator;
     const ground = core.circuit.ground;
-    for ([_]struct { volts: f64, absolute: ?f64, corner: bool }{
-        .{ .volts = 1e-7, .absolute = null, .corner = false },
-        .{ .volts = 1e-7, .absolute = 1, .corner = true },
-        .{ .volts = 1e-4, .absolute = null, .corner = true },
-    }) |case| {
+    for ([_]struct { after: f64, ends: bool }{ .{ .after = 0, .ends = true }, .{ .after = 0.5, .ends = true }, .{ .after = 0.9, .ends = true }, .{ .after = 1 - 1e-6, .ends = false } }) |case| {
         var circuit = built: {
             var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 3, .voltage_sources = 1, .waveform_values = 8, .resistors = 2, .batches = 1 });
             errdefer b.deinit();
             const s = b.node("s");
             const near = b.node("a");
             const far = b.node("b");
-            b.voltageWaveform(s, ground, .{ .pulse = .{ .low = 0, .high = case.volts, .delay = 1e-9, .rise = 1e-10, .fall = 1e-10, .width = 1, .period = 2 } });
+            b.voltageWaveform(s, ground, .{ .pwl = &.{ .{ .time = 0, .volts = 0 }, .{ .time = 1e-9, .volts = 0 }, .{ .time = 1.1e-9, .volts = 0.1 }, .{ .time = 2.1e-9, .volts = 0.1 + case.after } } });
             b.resistor(s, near, 50);
             b.resistor(far, ground, 50);
-            var line: device.Device(.line).Instance = .{ .ohms = 50, .seconds = 1.3e-9 };
-            if (case.absolute) |absolute| line.absolute = absolute;
-            (try device.card(&b, .line, .{}, 1)).instance(&b, .{ near, ground, far, ground }, line);
+            (try device.card(&b, .line, .{}, 1)).instance(&b, .{ near, ground, far, ground }, .{ .ohms = 50, .seconds = 1.3e-9 });
             break :built try b.finish();
         };
         defer circuit.deinit();
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
-        const result = (try solve(arena.allocator(), &circuit, "tran", .{ .op = &.{.{}}, .tran = &.{.{ .end = 5e-9, .print_step = 1e-9 }} })).results[0];
+        const result = (try solve(arena.allocator(), &circuit, "tran", .{ .op = &.{.{}}, .tran = &.{.{ .end = 3.3e-9, .print_step = 1e-9 }} })).results[0];
         const width = result.varnames.len;
-        const found = for (0..result.npoints) |point| {
-            if (result.data[point * width] == 1e-9 + 1.3e-9) break true;
-        } else false;
-        try testing.expectEqual(case.corner, found);
+        var nearest: f64 = 1;
+        for (0..result.npoints) |point| {
+            const time = result.data[point * width];
+            nearest = @min(nearest, @abs(time - 2.4e-9));
+            const want = 0.5 * (0.1 * std.math.clamp((time - 2.3e-9) / 1e-10, 0, 1) + case.after * std.math.clamp((time - 2.4e-9) / 1e-9, 0, 1));
+            try testing.expectApproxEqAbs(want, result.data[point * width + 3], 1e-6);
+        }
+        try testing.expectEqual(case.ends, nearest < 1e-20);
     }
-}
-
-test "corners that rounding sets do not crowd until no step fits between them" {
-    // Oracle: by hand. The step behind a corner is a tenth of the way to the next, so with corners at least 5e-5 of the longest step apart, 1 fs here, none is under
-    // 0.1 fs. With `abs` at ngspice's 1 V/s rounding sets corners, each comes back a delay later with more of it, and here steps fell to 0.014 fs, behind a
-    // driver of SkyWater's to 1.5e-19 s, where the run stopped.
-    const gpa = testing.allocator;
-    const ground = core.circuit.ground;
-    var circuit = built: {
-        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 3, .voltage_sources = 1, .waveform_values = 8, .resistors = 1, .capacitors = 2, .batches = 1 });
-        errdefer b.deinit();
-        const s = b.node("s");
-        const near = b.node("a");
-        const far = b.node("b");
-        b.voltageWaveform(s, ground, .{ .pulse = .{ .low = 0, .high = 1.8, .delay = 5e-10, .rise = 5e-11, .fall = 5e-11, .width = 4e-9, .period = 1e-8 } });
-        b.resistor(s, near, 100);
-        (try device.card(&b, .line, .{}, 1)).instance(&b, .{ near, ground, far, ground }, .{ .ohms = 50, .seconds = 1e-10, .absolute = 1 });
-        b.capacitor(far, ground, 5e-14);
-        b.capacitor(near, ground, 1e-13);
-        break :built try b.finish();
-    };
-    defer circuit.deinit();
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
-    const report = try solve(arena.allocator(), &circuit, "tran", .{ .op = &.{.{}}, .tran = &.{.{ .end = 5e-9, .print_step = 2e-11 }} });
-    try testing.expectEqual(sched.Status.complete, report.statuses[0]);
-    const result = report.results[0];
-    const width = result.varnames.len;
-    for (1..result.npoints) |point| try testing.expect(result.data[point * width] - result.data[(point - 1) * width] > 0.99e-16);
 }
 
 test "at rest a line is a wire, and at a frequency the two-port of its delay" {
@@ -331,8 +301,8 @@ test "a line forgets what no end reads any more" {
     const x = try gpa.alloc(f64, circuit.unknown_count + 1);
     defer gpa.free(x);
     @memset(x, 0);
-    var lines: assembly.Lines = try .init(arena.allocator(), &circuit, layout, &stage, .{ .column_starts = &.{0}, .row_of = &.{} }, 1e-6);
-    try lines.start(arena.allocator(), x, &.{false}, &clock);
+    var lines: assembly.Lines = try .init(arena.allocator(), &circuit, layout, &stage, .{ .column_starts = &.{0}, .row_of = &.{} }, .{});
+    try lines.start(arena.allocator(), x, &.{false});
     var most: usize = 0;
     for (1..10_001) |step| {
         clock.column(.time)[0] = @as(f64, @floatFromInt(step)) * 1e-11;
