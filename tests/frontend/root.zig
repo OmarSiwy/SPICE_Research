@@ -1453,6 +1453,31 @@ test "an operating point whose latches stand between their states says how many 
     };
 }
 
+test "a port that only a formula reads is a port, wherever it stands on the card" {
+    // Oracle: by hand, `gain (v(p) - v(n))` of volts that sources give, by each element that follows a formula; ngspice 47
+    // has the first at -20. The ports read are the last, the middle and the first ones, one is not used at all, and two
+    // calls cross their nodes.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const sources = "ports\nv1 a 0 1\nv2 b 0 3\n";
+    for ([_]struct { []const u8, []const u8, f64 }{
+        .{ "r0 o 0 1k\nx1 o a b s\n.subckt s o p n\nb1 o 0 v=10*(v(p)-v(n))\n.ends\n", "v(o)", -20 },
+        .{ "r0 o 0 1k\nx1 a b o s\n.subckt s p n o\nb1 o 0 v=10*(v(p)-v(n))\n.ends\n", "v(o)", -20 },
+        .{ "r0 o 0 1k\nx1 a o b s\n.subckt s p o n\ne1 o 0 vol='10*(v(p)-v(n))'\n.ends\n", "v(o)", -20 },
+        .{ "r0 o 0 1k\nx1 o a b s\n.subckt s o p n\ng1 0 o cur='1m*(v(p)-v(n))'\n.ends\n", "v(o)", -2 },
+        .{ "r0 a o 1k\nx1 o b a s\n.subckt s o p n\nr1 o 0 r='1k*v(p)'\n.ends\n", "v(o)", 0.75 },
+        .{ "r0 o 0 1k\nx1 o a b a s\n.subckt s o p n idle\nb1 o 0 v=10*(v(p)-v(n))\n.ends\n", "v(o)", -20 },
+        .{ "r0 o 0 1k\nr9 q 0 1k\nx1 o a b s\nx2 q b a s\n.subckt s o p n\nb1 o 0 v=10*(v(p)-v(n))\n.ends\n", "v(q)", 20 },
+        .{ "x1 a s\n.subckt s a\nb1 n 0 v=v(a)\nr1 n 0 1k\n.ends\n", "v(x1.n)", 1 },
+        .{ "r0 o 0 1k\nx1 o a b t\n.subckt t o p n\nx2 o n p s\n.ends\n.subckt s o p n\nb1 o 0 v=10*(v(p)-v(n))\n.ends\n", "v(o)", 20 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const told = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ sources, case[0], ".op\n" }));
+        try testing.expectEqual(.complete, told.statuses[0]);
+        try testing.expectApproxEqAbs(case[2], try last(told.results[0], case[1]), 1e-6);
+    }
+}
+
 test "what cannot run is refused by name and line" {
     // Oracle: by hand, the line and the kind of fault put into each deck.
     tells = false;

@@ -1,0 +1,127 @@
+=== dctemp-own
+elements with a temperature of their own under a sweep of temp
+.model d d is=1e-14
+i1 0 a 1m
+d1 a 0 d temp=27
+i2 0 b 1m
+d2 b 0 d dtemp=10
+i3 0 c 1m
+r3 c 0 1k tc1=1m temp=60
+i4 0 e 1m
+r4 e 0 1k tc1=1m dtemp=20
+.dc temp 0 100 50
+.end
+=== temp-own
+the same at .temp 100
+.temp 100
+.model d d is=1e-14
+i1 0 a 1m
+d1 a 0 d temp=27
+i2 0 b 1m
+d2 b 0 d dtemp=10
+i3 0 c 1m
+r3 c 0 1k tc1=1m temp=60
+i4 0 e 1m
+r4 e 0 1k tc1=1m dtemp=20
+.op
+.end
+=== dctemp-ctemp
+capacitors with tc in ac at .temp
+.temp 100
+v1 a 0 ac 1
+r1 a b 1k
+c1 b 0 1n tc1=2m
+l1 b c 1m tc1=1m
+r2 c 0 50
+.ac dec 3 10k 1meg
+.end
+=== noise-hier
+noise at a node inside a call from a source inside a call
+.subckt amp in out
+r1 in m 1k
+r2 m 0 3k
+e1 out 0 m 0 2
+.ends
+v1 a 0 ac 1
+x1 a b amp
+rl b 0 1k
+.noise v(x1.m) v1 dec 1 1 10
+.end
+=== four-50
+fifty harmonics of a square
+v1 a 0 pulse(0 1 0 1n 1n 0.499999m 1m)
+r1 a 0 1k
+.tran 1u 3m
+.four 1k 50 v(a)
+.end
+=== four-120
+more harmonics than half the samples
+v1 a 0 sin(0 1 1k)
+r1 a 0 1k
+.tran 1u 3m
+.four 1k 120 v(a)
+.end
+=== dc-ic
+dc with a nodeset
+.model q npn bf=100 is=1e-15
+vcc vcc 0 5
+r1 vcc c1 1k
+r2 vcc c2 1k
+r3 c1 b2 10k
+r4 c2 b1 10k
+q1 c1 b1 0 q
+q2 c2 b2 0 q
+v1 x 0 0
+rx x b1 1meg
+.nodeset v(c1)=5 v(c2)=0
+.dc v1 0 1 0.5
+.op
+.end
+=== ac-latch
+ac of the latch set by its nodeset
+.model q npn bf=100 is=1e-15
+vcc vcc 0 5
+r1 vcc c1 1k
+r2 vcc c2 1k
+r3 c1 b2 10k
+r4 c2 b1 10k
+q1 c1 b1 0 q
+q2 c2 b2 0 q
+v1 x 0 0 ac 1
+rx x b1 10k
+.nodeset v(c1)=0 v(c2)=5
+.ac lin 1 1k 1k
+.noise v(c1) v1 lin 1 1k 1k
+.tf v(c1) v1
+.op
+.end
+=== inductor-loop
+dc through coils and sources in ac
+v1 a 0 dc 1 ac 1
+l1 a b 1u
+l2 b 0 1u
+r1 b 0 1k
+.ac dec 2 1k 1meg
+.end
+=== big
+a big sweep of two
+v1 a 0 1
+r1 a b 1k
+.model d d is=1e-14
+d1 b 0 d
+.dc v1 0 2 0.01 temp -40 120 20
+.end
+=== ac-neg-mag
+a negative magnitude and a phase over a turn
+v1 a 0 ac -1 450
+r1 a b 1k
+c1 b 0 1n
+.ac dec 2 1k 1meg
+.end
+=== ac-only-phase0
+ac without a number
+v1 a 0 dc 1 ac
+r1 a b 1k
+c1 b 0 1n
+.ac dec 2 1k 1meg
+.end
