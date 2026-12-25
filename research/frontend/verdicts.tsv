@@ -1,4 +1,4 @@
-refused	ac/behavioural_capacitor_gf180_mim.sp	a value that follows a voltage or a current of the circuit is not built
+pass	ac/behavioural_capacitor_gf180_mim.sp	
 pass	ac/bench_adversarial_extreme_values.sp	
 pass	ac/bench_bjt_common_emitter.sp	
 pass	ac/bench_medium_ladder_filter.sp	
@@ -99,7 +99,7 @@ pass	aliases/snosc.sp	'.snosc' is no card this reader knows
 pass	aliases/snxf.sp	'.pss' is no card this reader knows
 pass	aliases/stimuli.sp	'.stimuli' is no card this reader knows
 pass	aliases/tran_noise.sp	'.tran_noise' is no card this reader knows
-pass	aliases/value_scale.sp	a controlled source by 'value' is not built, only a linear one
+pass	aliases/value_scale.sp	a source by formula takes m, tc1, tc2, temp, dtemp and reciproctc after it
 pass	convergence/bench_diode_bridge.sp	
 pass	convergence/bench_high_gain_fb.sp	
 pass	convergence/bench_mos_latch_ladder.sp	
@@ -120,10 +120,10 @@ pass	convergence/diode_stack_32.sp
 pass	convergence/diode_stack_8.sp	
 pass	convergence/diode_weak_current.sp	
 pass	convergence/diode_zero.sp	
-refused	convergence/monotonic_cubic_0p001.sp	the engine has no 'B' element
-refused	convergence/monotonic_cubic_1.sp	the engine has no 'B' element
-refused	convergence/monotonic_cubic_1000.sp	the engine has no 'B' element
-refused	convergence/monotonic_cubic_1e-09.sp	the engine has no 'B' element
+pass	convergence/monotonic_cubic_0p001.sp	
+pass	convergence/monotonic_cubic_1.sp	
+pass	convergence/monotonic_cubic_1000.sp	
+pass	convergence/monotonic_cubic_1e-09.sp	
 pass	convergence/negative_feedback_1000.sp	
 pass	convergence/negative_feedback_1000000.sp	
 pass	convergence/negative_feedback_1000000000.sp	
@@ -132,8 +132,8 @@ pass	convergence/resistor_chain_31.sp
 pass	convergence/resistor_chain_64.sp	
 pass	convergence/resistor_chain_8.sp	
 pass	dc/ascending.sp	
-refused	dc/behavioural_resistor.sp	a value that follows a voltage or a current of the circuit is not built
-refused	dc/behavioural_resistor_gf180.sp	a value that follows a voltage or a current of the circuit is not built
+pass	dc/behavioural_resistor.sp	
+pass	dc/behavioural_resistor_gf180.sp	
 pass	dc/bench_bjt_diff_amp.sp	
 pass	dc/bench_dc_sweep_nested_sweep.sp	
 pass	dc/bench_dc_sweep_param_sweep.sp	
@@ -145,8 +145,8 @@ pass	dc/bench_sweep_amp_bias_sweep.sp
 pass	dc/bench_sweep_cmos_inv_sizing.sp	
 pass	dc/bench_sweep_nmos_wl_opt.sp	
 pass	dc/bench_sweep_pmos_wl_opt.sp	
-refused	dc/bsource_functions_ngspice.sp	the engine has no 'B' element
-refused	dc/bsource_split.sp	a value that follows a voltage or a current of the circuit is not built
+pass	dc/bsource_functions_ngspice.sp	
+refused	dc/bsource_split.sp	a formula of the voltages of more than 8 nodes is not built
 pass	dc/current_ascending.sp	
 pass	dc/current_descending.sp	
 pass	dc/descending.sp	
@@ -188,7 +188,7 @@ pass	dc/device_jfet2.sp
 wrong	dc/device_jfet2_temp.sp	DC transfer characteristic: i(vgs)[49] = -9.10361276e-05, not -9.102832635071503e-05
 pass	dc/device_jfet_output.sp	
 pass	dc/device_jfet_transfer.sp	
-refused	dc/device_mesa_inverter.sp	the engine has no 'B' element
+pass	dc/device_mesa_inverter.sp	
 pass	dc/device_mesa_output.sp	
 pass	dc/device_mesfet_output.sp	
 pass	dc/device_mesfet_subthreshold.sp	
@@ -211,15 +211,15 @@ pass	dc/device_vbic_gummel.sp
 pass	dc/device_vbic_output.sp	
 wrong	dc/device_vbic_temp.sp	DC transfer characteristic: no column i(q1)
 pass	dc/device_vdmos_output.sp	
-wrong	dc/diode_area_sidewall.sp	DC transfer characteristic: i(va)[0] = 2.35682998, not 2.356824271793954
+wrong	dc/diode_area_sidewall.sp	DC transfer characteristic: i(va)[0] = 2.66634055, not 2.356824271793954
 pass	dc/diode_forward.sp	
 pass	dc/diode_reverse.sp	
 pass	dc/diode_reverse_continuation.sp	
 pass	dc/fine_step.sp	
-refused	dc/hysteresis_segments_schmitt.sp	the engine has no 'B' element
+unjudged	dc/hysteresis_segments_schmitt.sp	stderr_line
 pass	dc/mixed_voltage_current.sp	
 pass	dc/nested_sources.sp	
-refused	dc/nodeset_sweep_latch.sp	the engine has no 'B' element
+pass	dc/nodeset_sweep_latch.sp	
 pass	dc/nondivisible_stop.sp	
 pass	dc/param_source_collision.sp	
 pass	dc/param_sweep.sp	
@@ -272,8 +272,8 @@ pass	four/phase_0.sp
 pass	four/phase_180.sp	
 pass	four/phase_30.sp	
 pass	four/phase_90.sp	
-refused	four/polynomial_2.sp	the engine has no 'B' element
-refused	four/polynomial_3.sp	the engine has no 'B' element
+pass	four/polynomial_2.sp	
+pass	four/polynomial_3.sp	
 pass	four/sine.sp	
 refused	hb/current_driven_rc.sp	'.hb' is no card this reader knows
 refused	hb/dc_offset.sp	'.hb' is no card this reader knows
@@ -349,12 +349,12 @@ refused	hdl/veriloga_wide_ladder.sp	'.hdl' is no card this reader knows
 pass	hdl/veriloga_wrong_node_count.sp	'.hdl' is no card this reader knows
 refused	hspice/ac_poi.sp	a sweep is 'dec', 'oct' or 'lin', its points, and two frequencies
 refused	hspice/ac_poi_ngspice.sp	a sweep is 'dec', 'oct' or 'lin', its points, and two frequencies
-refused	hspice/behavioural_capacitor_ctype0.sp	a value that follows a voltage or a current of the circuit is not built
-refused	hspice/behavioural_capacitor_ctype1.sp	a value that follows a voltage or a current of the circuit is not built
-refused	hspice/behavioural_inductor_ltype.sp	a value that follows a voltage or a current of the circuit is not built
-refused	hspice/behavioural_resistor.sp	a value that follows a voltage or a current of the circuit is not built
-refused	hspice/behavioural_sources.sp	a controlled source by 'value' is not built, only a linear one
-refused	hspice/behavioural_time_delay.sp	a controlled source by 'delay' is not built, only a linear one
+refused	hspice/behavioural_capacitor_ctype0.sp	'ctype' of an C is not read
+refused	hspice/behavioural_capacitor_ctype1.sp	'ctype' of an C is not read
+refused	hspice/behavioural_inductor_ltype.sp	a value that follows a current is not built
+wrong	hspice/behavioural_resistor.sp	DC transfer characteristic: i(vc)[0] = -0.0018272572, not -0.0018181818181818182; kept: HSPICE's rule, temperatures from 25 degrees where the deck has no tnom; ngspice 47 counts from 27 and says -1.827257196e-03 A on this deck, as ours
+refused	hspice/behavioural_sources.sp	a controlled source by 'poly' is not built, only a linear one and one by value
+refused	hspice/behavioural_time_delay.sp	a controlled source by 'delay' is not built, only a linear one and one by value
 refused	hspice/checks.sp	'.check' is no card this reader knows
 refused	hspice/checks_ngspice.sp	'.check' is no card this reader knows
 refused	hspice/connect.sp	'.connect' is no card this reader knows
@@ -383,7 +383,7 @@ refused	hspice/hblin_mixer_ngspice.sp	'.hb' is no card this reader knows
 refused	hspice/hblin_noise.sp	'.hb' is no card this reader knows
 refused	hspice/hblin_noise_ngspice.sp	'.hb' is no card this reader knows
 refused	hspice/hspice_expressions.sp	no element's name opens with '''
-refused	hspice/laplace_source.sp	a controlled source by 'laplace' is not built, only a linear one
+refused	hspice/laplace_source.sp	a controlled source by 'laplace' is not built, only a linear one and one by value
 refused	hspice/lin_line.sp	'.lin' is no card this reader knows
 refused	hspice/lin_line_ngspice.sp	'.lin' is no card this reader knows
 refused	hspice/lin_mixed_mode.sp	'.lin' is no card this reader knows
@@ -419,8 +419,8 @@ pass	hspice/param_distributions.sp
 pass	hspice/param_distributions_ngspice.sp	
 refused	hspice/pattern_source.sp	'.pat' is no card this reader knows
 refused	hspice/pattern_source_ngspice.sp	'.pat' is no card this reader knows
-refused	hspice/pole_source.sp	a controlled source by 'pole' is not built, only a linear one
-refused	hspice/pole_step.sp	a controlled source by 'pole' is not built, only a linear one
+refused	hspice/pole_source.sp	a controlled source by 'pole' is not built, only a linear one and one by value
+refused	hspice/pole_step.sp	a controlled source by 'pole' is not built, only a linear one and one by value
 refused	hspice/port_series_z0.sp	the engine has no 'P' element
 refused	hspice/power.sp	'.power' is no card this reader knows
 pass	hspice/power_ngspice.sp	
@@ -445,7 +445,7 @@ refused	hspice/snxf_rc.sp	'.sn' is no card this reader knows
 wrong	hspice/temp_list.sp	Operating Point (temp=-55): v(a)[0] = 0.897614569, not 0.8918258085313189
 wrong	hspice/tnom_default.sp	Operating Point: v(a)[0] = 0.791142267, not 0.7859038965696223
 wrong	hspice/tran_segments.sp	Transient Analysis: v(out)[0] = nan, not 0.18126924692201818
-refused	hspice/value_modifier.sp	a controlled source by 'value' is not built, only a linear one
+refused	hspice/value_modifier.sp	a source by formula takes m, tc1, tc2, temp, dtemp and reciproctc after it
 refused	hspice/vec_stim.sp	'.vec' is no card this reader knows
 refused	hspice/vec_stim_ngspice.sp	'.vec' is no card this reader knows
 refused	hspice/w_coupled_cpl.sp	no voltage source of this body is called '0'
@@ -469,9 +469,9 @@ pass	invalid/current_into_open_node.sp
 pass	invalid/dc_missing_source.sp	'Missing' is no source, no parameter and no 'temp'
 pass	invalid/disto_f2_without_source.sp	'.disto' is no card this reader knows
 pass	invalid/floating_sense_node_hb.sp	'.hb' is no card this reader knows
-pass	invalid/floating_sense_node_op.sp	the engine has no 'B' element
+pass	invalid/floating_sense_node_op.sp	its formula follows node 'a', which no element of this body is at
 pass	invalid/hb_negative_frequency.sp	'.hb' is no card this reader knows
-pass	invalid/hspice_brace_behavioural.sp	a controlled source by 'vol' is not built, only a linear one
+wrong	invalid/hspice_brace_behavioural.sp	accepted, and it must be refused; kept: HSPICE's rule, no braces after vol=; ngspice 47 takes them and says 2 V on this deck, as ours
 wrong	invalid/hspice_brace_expression.sp	accepted, and it must be refused
 wrong	invalid/hspice_brace_measure.sp	accepted, and it must be refused
 wrong	invalid/hspice_exponent_scale.sp	accepted, and it must be refused
@@ -537,7 +537,7 @@ refused	multi_analysis/bench_ngspice_res_partition.sp	a value of its own for sma
 pass	multi_analysis/bench_ngspice_rtlinv.sp	
 pass	multi_analysis/bench_pz_filt_bridge_t.sp	
 refused	multi_analysis/bench_sens_diffpair.sp	an output between two nodes is not built
-refused	multi_analysis/bsource_power_ngspice.sp	the engine has no 'B' element
+refused	multi_analysis/bsource_power_ngspice.sp	a power to what follows the circuit, of a base that may be negative, is not built
 pass	multi_analysis/device_jfet_vds_vgs.sp	
 refused	multi_analysis/device_vbic_ce_amp.sp	the input is a voltage: '.pz in 0 out 0 vol pz'
 refused	multi_analysis/ltra_rc_ac.sp	the engine has no 'O' element
@@ -610,8 +610,8 @@ pass	op/bench_medium_resistor_mesh.sp
 pass	op/bench_mosfet_nand2.sp	
 pass	op/bjt_instance_area.sp	
 pass	op/bsim4_rsh_nrd.sp	
-refused	op/bsource_brace_expr.sp	a controlled source by 'value' is not built, only a linear one
-refused	op/bsource_ln_zero_start.sp	the engine has no 'B' element
+pass	op/bsource_brace_expr.sp	
+pass	op/bsource_ln_zero_start.sp	
 pass	op/capacitor_open_dc.sp	
 pass	op/cccs_sign.sp	
 pass	op/ccvs_gain.sp	
@@ -805,8 +805,8 @@ pass	reference/mos_threshold.sp
 pass	reference/rlc_underdamped_step.sp	
 pass	reference/stiff_two_time_constants.sp	
 pass	reference/voltage_switch_hysteresis.sp	
-refused	regression/asrc_tc_1.sp	the engine has no 'B' element
-refused	regression/asrc_tc_2.sp	a value that follows a voltage or a current of the circuit is not built
+pass	regression/asrc_tc_1.sp	
+pass	regression/asrc_tc_2.sp	
 wrong	regression/bjt_card_tempco.sp	AC Analysis: i(vc1)[0] = -0.0828897007+0.000133708739j, not [-0.08262671638216418, 0.0001328753927276707]; kept: ngspice's AC leaves out the base resistance's own slope; ours is the slope of its DC curve
 pass	regression/bjt_card_vje.sp	
 pass	regression/bjt_instance_dtemp.sp	
@@ -926,8 +926,8 @@ pass	tf/negative_bias.sp
 pass	tf/second_source.sp	
 wrong	tf/tiny_input_conductance.sp	Transfer Function: input_resistance[0] = 1e+30, not 1e+20
 pass	tran/bbd_ten_cells.sp	
-refused	tran/behavioural_capacitor.sp	a value that follows a voltage or a current of the circuit is not built
-refused	tran/behavioural_inductor.sp	a value that follows a voltage or a current of the circuit is not built
+wrong	tran/behavioural_capacitor.sp	vc1 = 2.156470e-01, not 0.2583179581272428; kept: ngspice divides a capacitor by formula by its temperature factor and multiplies a plain one; ours multiplies both (docs/DECISIONS.md NL19)
+refused	tran/behavioural_inductor.sp	a value that follows a current is not built
 pass	tran/bench_bypass_burst_clock.sp	
 pass	tran/bench_bypass_gated_branch.sp	
 wrong	tran/bench_bypass_idle_ladder.sp	Transient Analysis: v(m4)[47] = 0.0896454938, not 0.09057576266410071
@@ -971,8 +971,8 @@ refused	tran/device_ic_uic.sp	an element's 'ic' under 'uic' is not built: give i
 pass	tran/device_inductor.sp	
 refused	tran/device_kinduc.sp	the engine has no 'K' element
 refused	tran/device_lossy_tline.sp	the engine has no 'O' element
-refused	tran/device_mesa_oscillator.sp	the engine has no 'B' element
-refused	tran/device_mesa_oscillator_fast.sp	the engine has no 'B' element
+pass	tran/device_mesa_oscillator.sp	
+unjudged	tran/device_mesa_oscillator_fast.sp	oscillation
 pass	tran/device_mos1_large_signal.sp	
 wrong	tran/device_mos6_inverter.sp	Transient Analysis: v(13)[54] = 0.89439617, not 0.89166217040845
 pass	tran/device_mos6_simpleinv.sp	
@@ -1087,8 +1087,8 @@ refused	variants/monte_tran_meas.sp	'.variation' is no card this reader knows
 refused	variants/monte_tran_meas_ngspice.sp	'.variation' is no card this reader knows
 refused	variants/step_alter_keeps_steps.sp	'.alter' is no card this reader knows
 refused	variants/step_alter_keeps_steps_ngspice.sp	'.alter' is no card this reader knows
-refused	variants/step_param_bsource_all_rebuilt.sp	the engine has no 'B' element
-refused	variants/step_param_bsource_bare.sp	the engine has no 'B' element
+pass	variants/step_param_bsource_all_rebuilt.sp	
+pass	variants/step_param_bsource_bare.sp	
 pass	variants/step_param_divider.sp	
 pass	variants/step_param_model_value.sp	
 pass	variants/step_temp_source.sp	

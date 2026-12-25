@@ -16,6 +16,7 @@ const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const description = @import("description");
+const device = @import("device");
 const exec = @import("exec");
 const frontend = @import("frontend");
 const output = @import("output");
@@ -652,13 +653,40 @@ test "a node no DC current reaches stands where its charge puts it, and the deck
     }
 }
 
+test "a nodeset picks the state a latch is swept in, as it picks its operating point's" {
+    // Oracle: ngspice 47 on this deck, `.dc` and `.op`: the first point has the nodesets and every
+    // later one starts from the point before (`dctrcurv.c`). 201 points are three pieces.
+    const latch =
+        \\latch
+        \\.model n nmos level=1 vto=0.5 kp=100u
+        \\.model p pmos level=1 vto=-0.5 kp=40u
+        \\vdd vdd 0 1.8
+        \\vin in 0 0
+        \\mp1 q qb vdd vdd p w=2u l=1u
+        \\mn1 q qb 0 0 n w=1u l=1u
+        \\mp2 qb q vdd vdd p w=2u l=1u
+        \\mn2 qb q 0 0 n w=1u l=1u
+        \\rl q in 1meg
+        \\
+    ;
+    for ([_]struct { []const u8, f64, f64 }{ .{ ".nodeset v(q)=1.8 v(qb)=0\n", 1.782744, 1.786598 }, .{ ".nodeset v(q)=0 v(qb)=1.8\n", 1.381679e-8, 3.057016e-3 } }) |case| for ([_][]const u8{ ".dc vin 0 0.4 0.002\n", ".op\n" }, 0..) |analysis, k| {
+        errdefer std.debug.print("{s}{s}\n", .{ case[0], analysis });
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const result = (try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ latch, case[0], analysis }))).results[0];
+        const column = for (result.varnames, 0..) |name, at| (if (std.mem.eql(u8, name, "v(q)")) break at) else return error.NoColumn;
+        try testing.expectApproxEqAbs(case[1], result.data[column], 2e-6);
+        try testing.expectApproxEqAbs(if (k == 0) case[2] else case[1], try last(result, "v(q)"), 4e-6);
+    };
+}
+
 test "what cannot run is refused by name and line" {
     // Oracle: by hand, the line and the kind of fault put into each deck.
     tells = false;
     defer tells = true;
     const Case = struct { []const u8, frontend.Code, u32 };
     for ([_]Case{
-        .{ "t\nv1 a 0 1\nb1 a 0 v=1\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nb1 a 0 v=i(v1)\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 -5\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 {x}\n.op\n", .unknown, 3 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 none\n.op\n", .unknown, 3 },
@@ -683,11 +711,11 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1 ac 1\n.ac dec 1 1 10 sweep x 1 2 1\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nd1 a 0 d\n.model d d rsw=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 ketac=1\n.op\n", .unsupported, 4 },
-        .{ "t\nv1 a 0 1\nr1 a 0 r='1+v(a,0)'\n.op\n", .unsupported, 3 },
-        .{ "t\nv1 a 0 1\nr1 a 0 r='1+1e-30*v(a)'\n.op\n", .unsupported, 3 },
-        .{ "t\nv1 a 0 1\nr1 a 0 r='1+v(a)-v(a)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='1+i(v1)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='1+1e-30*i(v1)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='1+i(v1)-i(v1)'\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 r='1+0**v(a)'\n.op\n", .unsupported, 3 },
-        .{ "t\nv1 a 0 1\nr1 a 0 r='-min(0,v(a))'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='-min(0,i(v1))'\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 r='20+(0-2)**3+0*v(a)'\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\n.param x='v(a)'\nr1 a 0 {x}\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 {1+0*v(a}\n.op\n", .expression, 3 },
