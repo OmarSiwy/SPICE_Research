@@ -82,7 +82,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| open: operating points that time would not hold, told by the sign of each strongly coupled cell's determinant at two shifts | 6 and 1,024 cells of `mem_plus`, 250 of `latches_1k`, 1 of `mcnc_latch`, 1 of a layout, each as an eigensolver or the nodes' levels have it; silent on 118 points, rings and LC oscillators among them | C15, `research/balanced` |
+| open: operating points that time would not hold, told by the sign of each strongly coupled cell's determinant at two shifts | 6 and 1,024 cells of `mem_plus`, 250 of `latches_1k`, 1 of `mcnc_latch`, 1 of a layout, each as an eigensolver or the nodes' levels have it; silent on 117 points, rings and LC oscillators among them | C15, `research/balanced` |
 | out: a random push and four time steps at five lengths; counting pivots that turn; the whole determinant's sign | false alarms on every point that holds, twice; equal cells cancel | C15, `research/balanced` |
 | fault: one stray wire between two capacitors kept a circuit from its operating point | `smult20`, 11,559 transistors, 7.6 s now, ngspice 47 none in 170 s; `pc_frame` 11.7 s, `dac` 0.8 with level 2 mended | C14 |
 | fault: a floating gate whose charge is summed along the path stood 12 mV off | 0.08 mV now, the sources raised by shares; ngspice 47 itself has 1.1658 V with sources that jump, 1.1447 raised, 1.1577 by `.op` | C14 |

@@ -105,6 +105,28 @@ def cells(G, C, eps, sigma=SIGMA, slow=SLOW):
     return turned, int((np.diff(starts) > 1).sum()), largest
 
 
+def cells_cheap(G, nodes, eps, gmin=1e-12, big=1e6):
+    """`cells` on what an operating point has already: no C, a large conductance from every node to ground in its place (the parity of the
+    real growing roots does not ask which positive capacitances stand there), and the pivots of G's own factor as the matching. Unscaled G."""
+    n = G.shape[0]; on = sp.diags((np.arange(n) < nodes).astype(float)).tocsc()
+    low, high = (G + gmin * on).tocsc(), (G + big * on).tocsr()
+    lu = sla.splu(low, permc_spec="COLAMD", diag_pivot_thresh=0.001)
+    column_of = np.empty(n, int); column_of[np.argsort(lu.perm_r)] = np.argsort(lu.perm_c)
+    L, H = low.tocsr()[:, column_of].tocsr(), high[:, column_of].tocsr()
+    diagonal = abs(L.diagonal()); strong = abs(L).tocsr()
+    strong.data = (strong.data > eps * np.repeat(diagonal, np.diff(strong.indptr))).astype(float); strong.eliminate_zeros()
+    count, label = csgraph.connected_components(strong, directed=True, connection="strong")
+    order = np.argsort(label, kind="stable"); starts = np.searchsorted(label[order], np.arange(count + 1)); turned, largest = [], 0
+    for k in np.nonzero(np.diff(starts) > 1)[0]:
+        at = order[starts[k]:starts[k + 1]]; largest = max(largest, len(at))
+        if len(at) > 1500:
+            continue
+        a, b = (np.linalg.slogdet(M[at][:, at].toarray())[0] for M in (L, H))
+        if a * b < 0:
+            turned.append(column_of[at])
+    return turned, int((np.diff(starts) > 1).sum()), largest
+
+
 LADDER = [1e-11 * 7 ** k for k in range(5)]  # h s in 0.25 to 1.75 for s from 1e7 to 1.75e11
 STEPS = 4
 

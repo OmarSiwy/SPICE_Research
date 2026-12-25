@@ -1424,6 +1424,11 @@ open deck of the coverage set whose point has no real growing root; oscillators 
 the direction found and solved again; the new one must pass the test itself and be held by ngspice for 1 us, else the first stands and the report says that it is balanced; the report counts the nodes that were
 pushed over; (5) at most 120 lines in `src/`.
 *Known beforehand:* ngspice's `.op` has no such test and reports a balanced point as we do. `tests/continuation.zig` holds a latch to it for that reason, from equal halves and no nodeset. This would part from ngspice there, on purpose.
+*The study, 25 December 2026* (`research/balanced`). A cell is a strongly connected part of `G` once entries under a thousandth of their row's pivot are left out; it is undecided where its determinant has another
+sign with 1e6 S from each of its nodes to ground. That tells one cell of `caravel_clocking_use`'s false point, 6 of `mem_plus` as `vs-driver` finds it and 1,024 as `circuit-spice` does, 250 of `latches_1k`, which
+is made so, and one of `mcnc_latch`; and none on the 119 other points looked at, rings, a VCO and a Colpitts among them, whose growing roots swing. Wherever an eigensolver was asked it agreed. It needs
+the last `G` and its pivots, no `C`.
+*For clause (3):* every undecided point but the layout's came from plain Newton, in 2 to 65 iterations, so the test cannot be kept for climbs that were hard.
 
 ## The transient loop and B5 (plan phase 2)
 

@@ -17,12 +17,16 @@ is compared with that of `G + 1e15 C`. An odd number of real roots between the t
 | `mcnc_latch`, bipolars | 65 | 1, at 1.2e9 | 1 |
 | `caravel_clocking_use`, `caravel_clocking`, `digital_pll`, `dac` as they stand | 4,163 to 6,366 | none | 0 |
 | `smult20`, `pc_frame` as they stand | 28,759, 35,098 | not asked | 0 |
-| 112 more circuits, every open one of the coverage set and the decks of our own up to 60,000 unknowns | | none in the 12 asked | 0 |
+| 111 more circuits: the open coverage set and our own decks, without `chip2`, `layout_rw` (no point) and the grids and layouts past 100,000 | | none in the 15 asked | 0 |
 
 - `eps` from 0.003 to 1e-5 gives this table; at 1e-6 the seven large points still do. **From 0.01 up it misses `mem_plus`:** a series resistance of 0.02 S stands beside the 1e-4 S that closes the loop.
 - *Oscillators are told apart.* Two rings (137 and 124 growing pairs), a VCO and a Colpitts have growing roots that swing, and no cell is told: a pair turns no sign.
 - The root's own direction on `caravel_clocking_use` has its ten largest entries on the cell told, `n1259` among them, which moved first in ngspice. exp(1.198e9 x 18 ns) is 2e9: a nanovolt reaches a volt in the time it stood.
 - All of `mem_plus`, `latches_1k` and `mcnc_latch` came from plain Newton. A test kept for climbs that needed another rung would see none of them.
+
+**The cheap form gives the same table** (`cells_cheap`): 125 of 125 points as wanted at `eps` 0.003, 0.001 and 0.0001. It takes `G` as the last Newton iteration left it, 1e6 S from every node to ground in
+place of `C` at a femtosecond, since the parity of the real growing roots does not ask which positive capacitances stand there, and the pivots of `G`'s own factor as the matching. So a session of operating
+points, which builds no `C`, has all of it when it ends.
 
 *What fails.* The sign of the whole determinant: equal cells cancel. Counting the pivots that change sign in one order: 8 to 20 do on points that hold, in pairs within a cell, for 23 on the false one.
 A random push in every unknown and four linear time steps at each of five lengths (`push`): it tells 20 to 400 nodes on every point that holds, for a push grows on its way down a chain of gates, and
