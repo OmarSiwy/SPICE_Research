@@ -1625,6 +1625,10 @@ integrators runnable); `tests/shared_example.zig` (`buildDriven`);
 transient cases); `build/modules.zon` (the suites). Each change adds;
 nothing an existing caller reads changed meaning.
 
+**T17. A line without loss keeps its two waves, and a corner of theirs comes back one delay later.** (The line, written before the code, 25 December 2026; the form is `research/lines/README.md`.)
+(1) Matched, open, shorted, and a lossless ring of two lines: ngspice 47's points, each within 1e-6 V, with `rel=0.9` on its card. (2) As the card leaves it, the staircase by hand within 1e-6 V, where ngspice 47 is up to 0.77 V off: its default takes no corner from an edge after rest, for the change of the slope is then never more
+than the slope. (3) `.ac` within 1e-9 of the line's two-port by hand. (4) No byte in a deck without a line. (5) At most 200 lines in `src/`. (6) What cannot have one is refused by name.
+
 **T16. Stateful devices are not driven by the loop yet (superseded by ML7).**
 No device on `main` declares `State`, so the loop moves only the
 unknowns' and charges' past (`integrate.past`); `events/state.zig`'s

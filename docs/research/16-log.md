@@ -57,6 +57,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault of ngspice 47: a line without loss (`T`) takes no corner from an edge after rest | `rel=1 abs=1`, its default, asks for a change of the slope over the slope itself (`traacct.c`, `tratrunc.c`); an echo between 10 ohms and an open end is up to 0.77 V off the staircase by hand, with `rel=0.9` 1.0e-7 V | T17, `research/lines/README.md` |
 | fault of ngspice: an `.ic` on a node that a source holds is taken without a word | the node keeps the source's volts and the source carries 5e9 A for half a volt | C16 |
 | fault: under `uic` the nodes inside a device started at 0 V, wherever its terminals stood | of 22 kinds 10 took no step and 5 moved by up to 2.0 V, said to be complete; the kits' plain transistors by 0.65 to 1.8 V, alone and in pairs all six | DN5, [`given_start.py`](../../research/models/given_start.py) |
 | fault: under `uic` a bipolar's excess phase (PTF) and JFET2's traps started empty, in ngspice at rest | up to 0.76 V at the collector with TF of 100 ps and PTF of 30 degrees, 20 mV for the traps; the nodes hold the distance from rest since: 2.2 mV, which is ngspice's own step, and 5 uV | DN5 |
