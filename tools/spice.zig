@@ -129,6 +129,8 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     const measures = try deck.measures(arena, notes);
     var threads = arguments.threads orelse 1;
     var chosen: Chosen = .{ .pins = .{} };
+    // The machine the runs are planned for: the one whose prices chose the pins.
+    var calibration = advise.borrowed;
     {
         var job = try deck.build(gpa, &single, notes, &advise.borrowed.machine, passes[0]);
         defer job.deinit();
@@ -142,18 +144,16 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
         try writer.print("{s}\n{d} node{s}, {d} element{s}, {d} run{s}\n", .{ deck.title(), nodes, plural(nodes), elements, plural(elements), passes.len, plural(passes.len) });
         if (arguments.checks) return 0;
         if (arguments.threads == null and job.session.queries.len != 0) {
-            var known: advise.Known = .{ .calibration = &advise.borrowed, .hardware = try advise.hardwareNow(gpa, arena, io), .log = &.{} };
+            const known: advise.Known = .{ .calibration = &calibration, .hardware = try advise.hardwareNow(gpa, arena, io), .log = &.{} };
             var advice = try advise.ask(gpa, arena, io, job.session, known);
             const runs: f64 = @floatFromInt(passes.len);
             // This machine's own prices are read only where the wait may be long, and a deck runs without them.
-            var own: ?advise.calibration.Calibration = null;
             if (advice.pick()) |pick| if (pick.unpriced().count() > 0 or pick.seconds.high * runs > told_from) {
-                own = circuit_core.calibrationIn(init, null) catch null;
+                if (circuit_core.calibrationIn(init, null) catch null) |own| {
+                    calibration = own;
+                    advice = try advise.ask(gpa, arena, io, job.session, known);
+                }
             };
-            if (own) |*calibration| {
-                known.calibration = calibration;
-                advice = try advise.ask(gpa, arena, io, job.session, known);
-            }
             if (advice.pick()) |pick| {
                 threads = pick.threads;
                 chosen.pins = pick.pins;
@@ -170,7 +170,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     defer pool.deinit(gpa);
     var memory: run.Memory = .init(gpa, io);
     defer memory.deinit();
-    const answers = try deck.simulate(&memory, arena, io, &pool, notes, &advise.borrowed.machine, chosen);
+    const answers = try deck.simulate(&memory, arena, io, &pool, notes, &calibration.machine, chosen);
     if (arguments.out) |path| try answers.write(gpa, io, .{ .format = arguments.format, .path = path });
     var status: u8 = 0;
     for (answers.results, answers.statuses) |result, ended| {
