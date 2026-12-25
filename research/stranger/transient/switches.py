@@ -31,7 +31,8 @@ def one(job,step="0.5p"):
     t=f"t\n{body}.options reltol=1e-6 vntol=1e-9 abstol=1e-14\n.tran 2p 1.2n 0 {step}\n.end\n"
     with tempfile.TemporaryDirectory(dir="/dev/shm") as d: A,s,_=run("o",t,d,"a"); N,sn,_=run("n",t,d,"n")
     say=" ".join(re.sub(r"^.*?: (warning|refused)",r"\1",l)[:170] for l in s.split("\n") if "refused" in l or "warning" in l)
-    if A is None or N is None or A[2][-1][0]<1.19e-9 or N[2][-1][0]<1.19e-9: return o,None,say or " ".join(s.split())[-120:]+" | "+" ".join(l for l in sn.split("\n") if "rror" in l)[:120]
+    broke=[who for who,P in(("ours",A),("ngspice",N)) if P is None or P[2][-1][0]<1.19e-9]
+    if broke: return o,None,say or " and ".join(broke)+(" does" if len(broke)==1 else " do")+" not come to the end"
     ta,tn=[np.array([x[0] for x in P[2]]) for P in(A,N)]; w=(0,"",0)
     for n in A[1][1:]:
         if n in N[1]:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Formulas, constants in sources and whole decks drawn at random, always the same ones: what nobody thought of writing down as a case.
+"""Formulas, constants in sources, whole decks and transients drawn at random, always the same ones: what nobody thought of writing down as a case.
 
 Usage: python3 -I drawn.py <circuit-spice> [ngspice=<ngspice 47>] [out=<tsv>] [first=<number>] [count=<number>]
 A formula is drawn in the reader's language and in Python's at once, and Python judges it: at the top, in a call, and in a B,
@@ -10,6 +10,8 @@ other, branches, multipliers, folded and commented lines, a `.step` around some.
 circuit written flat by this script: every value a number of Python's, every formula of a voltage in brackets throughout,
 one deck a step. So the reader's language is judged by Python and the circuit by ngspice, whose own reading of signs, of `m=`
 and of names is not asked. `drawn.tsv` keeps its answers, a constant's under `c`: a deck's number, a checksum of its text, the voltages in order.
+A transient, under `t`, is linear parts, diodes and transistors behind one or two sources that move. ngspice's run of fine steps is its oracle: ours of
+fine steps is to have the same volts at twelve times, and ours as typed is to err no more than thrice what ngspice errs as typed, which the row holds first.
 With `ngspice` it is asked instead, for cases from `first` on, and `out` writes the record anew.
 Prints every fault with its deck and ends with 1 where there is one.
 """
@@ -29,6 +31,10 @@ from corpus import plots_of  # noqa: E402
 KNOWN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "drawn.tsv")
 COUNT = 200
 NEAR = 1e-6
+TRANSIENTS = 100
+TIMES = 12
+FINE_NEAR = 3e-3  # of a node's swing: both programs at a thousandth of the run
+TYPED_NEAR = 1e-2
 TIGHT = ".option reltol=1e-9 abstol=1e-15 vntol=1e-12"
 
 # What a formula is made of, in both languages. Every form has a value for any operand and keeps it small enough that a
@@ -313,6 +319,83 @@ def bracketed(tree, scope, node):
     return repr(worth(ast.unparse(tree), scope))
 
 
+# ---- transients ----
+
+DEVICES = {
+    "d": ("d{k} {a} {b} d1", ".model d1 d is=1e-14 cjo=1p tt=1n vj=0.8 m=0.4 rs=3"),
+    "n": ("m{k} {a} {c} {b} 0 n1 w=5u l=0.5u ad=2p as=2p pd=6u ps=6u", ".model n1 nmos level=1 vto=0.7 kp=100u lambda=0.02 gamma=0.4 cgso=0.3n cgdo=0.3n tox=10n cj=0.5m cjsw=0.3n"),
+    "p": ("m{k} {a} {c} {b} s1 p1 w=5u l=0.5u ad=2p as=2p pd=6u ps=6u", ".model p1 pmos level=1 vto=-0.7 kp=40u lambda=0.02 gamma=0.4 cgso=0.3n cgdo=0.3n tox=10n cj=0.5m"),
+    "m": ("m{k} {a} {c} {b} 0 n4 w=5u l=0.1u ad=2p as=2p pd=6u ps=6u", ".model n4 nmos level=54 version=4.8.2 toxe=2n vth0=0.4 u0=0.04"),
+}
+
+
+def transient_case(number):
+    """The deck as typed and with fine steps, its nodes, and the times they are read at."""
+    draw = Draw(3_000_000 + number)
+    size = lambda low, high: 10 ** (low + (high - low) * draw.next())
+    end = size(-8.3, -6.5)
+    ohms, share = (lambda low, high: f"{size(low, high):.4g}"), (lambda low, high: f"{end * (low + (high - low) * draw.next()):.4g}")
+    volts = lambda: f"{3 * (2 * draw.next() - 1):.3g}"
+
+    def source():
+        kind = draw.one(("pulse", "pulse", "sin", "exp", "pwl"))
+        if kind == "pulse":
+            rise, fall, width = (end * share_of for share_of in (draw.one((1e-5, 1e-3, 0.02, 0.1)), draw.one((1e-5, 1e-3, 0.02, 0.1)), 0.02 + 0.4 * draw.next()))
+            return f"pulse({volts()} {volts()} {draw.one(('0', share(0, 0.4)))} {rise:.4g} {fall:.4g} {width:.4g} {(rise + fall + width) * (1.05 + 2 * draw.next()):.4g})"
+        if kind == "sin":
+            return f"sin({volts()} {volts()} {(0.5 + 11 * draw.next()) / end:.4g} {draw.one(('0', share(0, 0.3)))} {draw.one(('0', f'{3 / end:.4g}'))} {draw.one(('0', '30', '215'))})"
+        if kind == "exp":
+            return f"exp({volts()} {volts()} {share(0, 0.3)} {share(0.005, 0.2)} {share(0.4, 0.8)} {share(0.005, 0.2)})"
+        times = sorted({share(0.01, 1) for _ in range(1 + draw.below(7))}, key=float)
+        return f"pwl(0 {volts()} " + " ".join(f"{time} {volts()}" for time in times) + ")"
+
+    nodes = [f"n{k}" for k in range(1, 3 + draw.below(4))]
+    lines, cards = [f"v1 s1 0 {source()}", f"rs1 s1 n1 {ohms(1.5, 3.5)}"], {}
+    if draw.next() < 0.5:
+        lines += [f"v2 s2 0 {source()}", f"rs2 s2 {nodes[-1]} {ohms(1.5, 3.5)}"]
+    for k, node in enumerate(nodes):
+        lines += [f"rg{k} {node} 0 {ohms(3, 5)}"] + ([f"rn{k} {nodes[k - 1]} {node} {ohms(2, 4)}"] if k else [])
+        lines += [f"cg{k} {node} 0 {end * size(-6.5, -3.5):.4g}"] if draw.next() < 0.8 else []
+    for k in range(1 + draw.below(5)):
+        a, b, c = draw.one(nodes), draw.one(nodes + ["0"]), draw.one(nodes)
+        kind = draw.one("rclkegfddnpmm")
+        if a == b and kind != "k":
+            continue
+        if kind in DEVICES:
+            line, cards[kind] = DEVICES[kind]
+            lines.append(line.format(k=k, a=a, b=b, c=c))
+        elif kind == "k":
+            lines += [f"la{k} {a} ma{k} {end * size(0.5, 3):.4g}", f"ra{k} ma{k} 0 {ohms(1, 3)}", f"lb{k} {c} mb{k} {end * size(0.5, 3):.4g}", f"rb{k} mb{k} 0 {ohms(1, 3)}"]
+            lines.append(f"k{k} la{k} lb{k} {draw.one(('0.3', '0.9', '0.999', '1', '-0.8'))}")
+        else:
+            lines += {
+                "r": [f"r{k} {a} {b} {ohms(2, 5)}"], "c": [f"c{k} {a} {b} {end * size(-6.5, -3.5):.4g}"], "l": [f"l{k} {a} m{k} {end * size(0.5, 3):.4g}", f"rl{k} m{k} {b} {ohms(1, 3)}"],
+                "e": [f"e{k} o{k} 0 {a} {b} {volts()}", f"ro{k} o{k} {c} {ohms(4, 5)}"], "g": [f"g{k} {c} 0 {a} {b} {1e-5 * float(volts()):.4g}"], "f": [f"f{k} {c} 0 v1 {0.15 * float(volts()):.4g}"],
+            }[kind]
+    head = "\n".join(["drawn", *lines, *cards.values()])
+    typed = f"{head}\n.tran {end / draw.one((50, 100, 200)):.4g} {end:.6g}\n.end\n"
+    fine = f"{head}\n.options reltol=1e-5 vntol=1e-8 abstol=1e-13\n.tran {end / 200:.4g} {end:.6g} 0 {end / 1000:.4g}\n.end\n"
+    return typed, fine, nodes, [end * (k + 0.5) / TIMES for k in range(TIMES)]
+
+
+def at_times(told, nodes, times):
+    """The nodes' volts at `times`, on straight lines between the points of a run."""
+    names = told[0][0]
+    columns, rows, out, k = [names.index(f"v({node})") for node in nodes], [row for _, row in told], [], 0
+    for time in times:
+        while k + 2 < len(rows) and rows[k + 1][0] < time:
+            k += 1
+        a, b = rows[k], rows[k + 1]
+        part = (time - a[0]) / (b[0] - a[0])
+        out.append([a[column] + part * (b[column] - a[column]) for column in columns])
+    return out
+
+
+def apart(found, due):
+    """The largest distance of two runs at their times, a share of the node's swing."""
+    return max(max(abs(a - b) for a, b in zip(mine, theirs)) / max(1e-3, max(theirs) - min(theirs)) for mine, theirs in zip(zip(*found), zip(*due)))
+
+
 # ---- running ----
 
 
@@ -395,6 +478,31 @@ def judge_deck(mine, theirs, kept, number):
     return row, ""
 
 
+def judge_transient(mine, theirs, kept, number):
+    """The transient's row of the record, and its fault. A circuit ngspice does not take to its end, as an amplifier of its own noise, is none's."""
+    typed, fine, nodes, times = transient_case(number)
+    key, mark = f"t{number}", f"{zlib.crc32((typed + fine).encode()):08x}"
+    with tempfile.TemporaryDirectory() as folder:
+        if theirs:
+            told = [ask(theirs, deck, folder) for deck in (fine, typed)]
+            whole = all(not isinstance(one, str) and one[-1][1][0] > 0.999 * times[-1] and all(abs(volt) < 1e3 for volt in one[-1][1][1:]) for one in told)
+            due, coarse = (at_times(one, nodes, times) for one in told) if whole else ([], [])
+            points = [[apart(coarse, due)], *due] if whole else []
+        elif key not in kept or kept[key][0] != mark:
+            return None, f"transient {number}: the record is of another deck: write it anew with ngspice= and out="
+        else:
+            points = kept[key][1]
+        row = "\t".join([key, mark, *(" ".join(f"{value:.9g}" for value in point) for point in points)])
+        if not points:
+            return row, ""
+        ours = [ask(mine, deck, folder) for deck in (fine, typed)]
+    for one, deck, near in zip(ours, (fine, typed), (FINE_NEAR, max(TYPED_NEAR, 3 * points[0][0]))):
+        off = None if isinstance(one, str) else apart(at_times(one, nodes, times), points[1:])
+        if off is None or not off <= near:
+            return row, f"transient {number}: {one if off is None else f'{off:.2g} of a swing from ngspice, {near:.2g} at most'}\n{deck}"
+    return row, ""
+
+
 def main():
     words = dict(word.split("=", 1) for word in sys.argv[2:])
     first, count, theirs = int(words.get("first", 0)), int(words.get("count", COUNT)), words.get("ngspice")
@@ -410,10 +518,11 @@ def main():
         judged = [(None, fault) for fault in pool.map(lambda number: judge_formula(mine, number), numbers)]
         for judge in (judge_constant, judge_deck):
             judged += pool.map(lambda number, judge=judge: judge(mine, theirs, kept, number), numbers)
+        judged += pool.map(lambda number: judge_transient(mine, theirs, kept, number), numbers[:TRANSIENTS] if count == COUNT else numbers)
     faults = [fault for _, fault in judged if fault]
     if "out" in words:
         open(words["out"], "w").write("".join(f"{row}\n" for row, _ in judged if row))
-    print("\n".join(faults + [f"{count} formulas, {count} constants and {count} decks drawn, {len(faults)} faults"]))
+    print("\n".join(faults + [f"{count} formulas, {count} constants, {count} decks and {min(count, TRANSIENTS) if count == COUNT else count} transients drawn, {len(faults)} faults"]))
     return 1 if faults else 0
 
 
