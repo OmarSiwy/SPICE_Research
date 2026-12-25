@@ -1,4 +1,5 @@
-"""One card option at a time, an edge there and back at gate and drain, converged runs of both. switches.py <family of F>"""
+"""Volts by their distance and currents by the charge that has flowed, for both integrators ring in a current, each in its own phase.
+One card option at a time, an edge there and back at gate and drain, converged runs of both. switches.py all | <family>..., a table on standard output"""
 import sys,tempfile
 from circuits import *
 from concurrent.futures import ThreadPoolExecutor
@@ -20,26 +21,35 @@ F={"b4":("m1 d g 0 b x w=2u l=0.1u nf=2 ad=.4p as=.4p pd=4u ps=4u","nmos level=5
 "b2":("m1 d g 0 b x w=5u l=1u ad=5p as=5p pd=7u ps=7u","nmos level=5 vfb=-.8 phi=.7 k1=.6 mu0=500 tox=.02 vdd=5 vgg=5 vbb=5 ",2.5,opts(";xpart=0;xpart=1;xpart=.5;cgso=.3n cgdo=.2n cgbo=.1n;cj=1m mj=.4 pb=.7;cjsw=1n;dl=.1 dw=.1;eta0=.05;ua0=.05 u10=.05;n0=1;ai0=1 bi0=10;rsh=50")),
 "mesa":("z1 d g 0 x l=1u w=20u","nmf level=2 ",1.0,opts(";level=3;level=4;rd=20 rs=20;rg=20;ri=10 rf=10;eta=1.5;m=2;mc=2;gamma=2;beta=.1;delta=3;tm=.1;nd=2e23 d=.1u")),
 "hfet":("z1 d g 0 x l=1u w=20u","nhfet level=5 ",1.0,opts(";level=6;rd=20 rs=20;rg=20;ri=10 rf=10;cds=20f;gatemod=1;delf=20;m=2;mc=2;di=.05u;level=6 cf=5f;level=6 p=2;level=6 eta1=2"))}
-def one(a):
-    dev,card,v,o=a; card=card+o if not "level=" in o else re.sub(r"level=\S+ version=\S+ ","",card)+o
+def one(job,step="0.5p"):
+    dev,card,v,o=job; card=card+o if not "level=" in o else re.sub(r"level=\S+ (version=\S+ )?","",card)+o
     inst=""; 
     for k in ("nf=","geomod=","sca=","area=","pj="):
         for w in o.split():
             if w.startswith(k): card=card.replace(" "+w," ",1); inst+=" "+w
     dev2=dev if "nf=" not in inst else dev.replace("nf=2 ",""); body=f"vg s 0 pulse({-v/2} {v} 0.1n 0.05n 0.05n 0.4n 5n)\nrs s g 200\nvd t 0 pulse(0 {v} 0.3n 0.05n 0.05n 0.4n 5n)\nrd t d 500\nvb b 0 -0.1\nrb b 0 1k\n{dev2}{inst}\n.model x {card}\n"
-    t=f"t\n{body}.options reltol=1e-6 vntol=1e-9 abstol=1e-14\n.tran 2p 1.2n 0 0.5p\n.end\n"
+    t=f"t\n{body}.options reltol=1e-6 vntol=1e-9 abstol=1e-14\n.tran 2p 1.2n 0 {step}\n.end\n"
     with tempfile.TemporaryDirectory(dir="/dev/shm") as d: A,s,_=run("o",t,d,"a"); N,sn,_=run("n",t,d,"n")
     say=" ".join(re.sub(r"^.*?: (warning|refused)",r"\1",l)[:170] for l in s.split("\n") if "refused" in l or "warning" in l)
     if A is None or N is None or A[2][-1][0]<1.19e-9 or N[2][-1][0]<1.19e-9: return o,None,say or " ".join(s.split())[-120:]+" | "+" ".join(l for l in sn.split("\n") if "rror" in l)[:120]
     ta,tn=[np.array([x[0] for x in P[2]]) for P in(A,N)]; w=(0,"",0)
     for n in A[1][1:]:
         if n in N[1]:
-            y=np.array([x[N[1].index(n)] for x in N[2]]); z=np.interp(ta,tn,y); e=np.abs(np.array([x[A[1].index(n)] for x in A[2]])-z); s_=max(np.ptp(y),1e-9 if n[0]=="i" else 1e-3); k=e.argmax(); w=max(w,(e[k]/s_,n,ta[k]))
-    return o,w,say
+            y,a=np.array([x[N[1].index(n)] for x in N[2]]),np.array([x[A[1].index(n)] for x in A[2]])
+            if n[0]=="i": y,a=[np.concatenate([[0],np.cumsum(.5*(c[1:]+c[:-1])*np.diff(t))]) for c,t in((y,tn),(a,ta))]
+            e=np.abs(a-np.interp(ta,tn,y)); swing=max(np.ptp(y),1e-18 if n[0]=="i" else 1e-3); k=e.argmax(); w=max(w,(e[k]/swing,n,ta[k]))
+    return one(job,"0.1p") if w[0]>2e-3 and step=="0.5p" else (o,w,say)
+WHY={**{("hfet",o):"one point at turn-off, where the capacitance jumps and the two grids of steps differ; gone a step later" for o in ("level=6","level=6 cf=5f","level=6 p=2","level=6 eta1=2","cds=20f")},("b3","version=3.1"):"ngspice's: it raises a short perimeter to the width for one transistor of each size alone",("q","area=2"):"ngspice's, mended in its head: a base-collector current by the area twice",
+ ("vbic","aje=.5 ajc=.5 ajs=.5"):"ours, mended on model-charges: release 1.3's junction",("vbic","xrb=1 xrc=1 tnom=50"):"decided: ngspice's VBIC has 27 degrees whatever .options tnom says (M13)",
+ ("hicum","hjei=2 hjci=1"):"ours: hjei is read under flcomp 3.0 alone",**{("hicum",o):"another release of the model: ngspice takes a card without flcomp for 2.1" for o in ("itss=1e-18 tsf=1n","msf=1.1 itss=1e-18","tnom=50")}}
+def verdict(w,say):
+    """The row's word, its number and its reason: over 2e-3 of the swing, at the fine step too, is apart."""
+    if "refused" in say: return "refused","",say
+    if w is None: return "not judged","",say
+    return ("holds" if w[0]<=2e-3 else "apart"),f"{w[0]:.1e} at {w[1]}",say
 if __name__=="__main__":
-    dev,card,v,O=F[sys.argv[1]]; held=[]
-    with ThreadPoolExecutor(6) as x:
-        for o,w,say in x.map(one,[(dev,card,v,o) for o in O]):
-            if w is None or w[0]>2e-3 or say: print(f"{sys.argv[1]} [{o}]","none" if w is None else f"{w[0]:.2g} at {w[1]} {w[2]:.3g}",say)
-            if w is not None and w[0]<=2e-3: held.append(o or "plain")
-    print("held:",", ".join(held))
+    families=list(F) if sys.argv[1]=="all" else sys.argv[1:]; print("family\toption\tverdict\tworst difference, a share of the swing\tsaid by ours, or why it is not judged")
+    for f in families:
+        dev,card,v,O=F[f]; jobs=[(dev,card,v,o) for o in O]
+        with ThreadPoolExecutor(6) as x:
+            for o,w,say in x.map(one,jobs): print("\t".join([f,o or "plain",*verdict(w,say or WHY.get((f,o),''))]),flush=True)
