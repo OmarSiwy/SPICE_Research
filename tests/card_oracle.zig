@@ -82,7 +82,7 @@ fn Side(comptime backend: exec.Backend) type {
             var prng: std.Random.DefaultPrng = .init(0x3070);
             const random = prng.random();
             const view = &side.view;
-            const numbers = .{ .unknowns = unknowns, .matrix_rows = matrix_rows, .rows = rows, .entries = entries, .transistor_sites = 30, .sites = sites, .lanes = lanes, .slots = slots, .reltol = 1e-3, .vntol = 1e-6, .abstol = 1e-12, .chgtol = 1e-14, .trtol = 7 };
+            const numbers = .{ .unknowns = unknowns, .held_rows = unknowns, .matrix_rows = matrix_rows, .rows = rows, .entries = entries, .transistor_sites = 30, .sites = sites, .lanes = lanes, .slots = slots, .reltol = 1e-3, .vntol = 1e-6, .abstol = 1e-12, .chgtol = 1e-14, .trtol = 7 };
             inline for (@typeInfo(@TypeOf(numbers)).@"struct".field_names) |name| @field(view, name) = @field(numbers, name);
             inline for (lengths) |of| @field(view, of[0]) = try side.drawn(Child(of[0]), random, of[1]);
 
@@ -232,7 +232,8 @@ fn digestOf(view: *const View) u64 {
 }
 
 /// Both products of one inverse of 70,000 rows on `backend`: a band 35,000 off either side of the diagonal, and a last
-/// row and column of 2,334, so that rows lie in both halves of the columns and one is cut into every piece it may have.
+/// row and column of 7,000, so that rows lie in both halves of the columns, one up is cut into every piece it may have,
+/// and the same one down into parts of several groups.
 fn wideProducts(comptime backend: exec.Backend) !void {
     const n = 70_000;
     const gpa = testing.allocator;
@@ -249,10 +250,10 @@ fn wideProducts(comptime backend: exec.Backend) !void {
         starts[i] = @intCast(others.items.len);
         var j = if (i == n - 1) 0 else i % (n / 2);
         while (j < n) : (j += if (i == n - 1) 1 else n / 2) {
-            if (i != j and @max(i, j) - @min(i, j) != n / 2 and (@max(i, j) != n - 1 or @min(i, j) % 30 != 0)) continue;
+            if (i != j and @max(i, j) - @min(i, j) != n / 2 and (@max(i, j) != n - 1 or @min(i, j) % 10 != 0)) continue;
             try others.append(arena.allocator(), @intCast(j));
         }
-        if (i % 30 == 0 and i != n - 1 and others.getLast() != n - 1) try others.append(arena.allocator(), n - 1);
+        if (i % 10 == 0 and i != n - 1 and others.getLast() != n - 1) try others.append(arena.allocator(), n - 1);
         for (others.items[starts[i]..]) |column| {
             const value: f32 = @floatFromInt(1 + (i + column) % 5);
             try values.append(arena.allocator(), value);
@@ -274,15 +275,20 @@ fn wideProducts(comptime backend: exec.Backend) !void {
     const near = try side.queue.staging(f32, n);
     @memcpy(near, x);
     view.right = try side.up(f32, near);
-    view.middle = try side.up(f32, near);
     view.guess = try side.queue.column(f32, n);
     var shelf: card.inverse.Shelf(Side(backend).Queue) = .{ .gpa = gpa, .queue = &side.queue, .view = view };
     const pivots = try arena.allocator().alloc(f32, n);
     @memset(pivots, 1);
     // The matrix is its own transpose: by columns it is what it is by rows.
     try shelf.put(&.{ .starts = @splat(starts), .others = @splat(others.items), .values = @splat(values.items) }, pivots);
+    try side.queue.upload(f32, view.middle, near);
     inline for (.{ .{ 1, "guess" }, .{ 0, "middle" } }) |product| {
-        try side.queue.launch(kernels.Held, shelf.groups[1][product[0]], .{ .view = view.*, .index = product[0], .stage = 0, .held = 0, .first = 0 });
+        for ([_]u32{ product[0], 2 * (1 - product[0]) }) |index| {
+            const first, const end = shelf.groups[0][index];
+            try testing.expect(end > first);
+            try side.queue.launch(kernels.Held, end - first, .{ .view = view.*, .index = index, .stage = 0, .held = 0, .first = first });
+            if (index == 1) break;
+        }
         try expectBits(f32, want, try side.down(f32, @field(view, product[1]), n), product[1]);
     }
 }
