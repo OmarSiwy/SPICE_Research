@@ -18,7 +18,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | What | Result | Where |
 |---|---|---|
 | in: a card's rounds in the core, `evaluate=cuda` | an RTX 3070 over four cores: 0.80 and 0.77 of the time on two layouts, 1.33 to 1.45 on `logic_10k`; an H100 0.40, 0.34, 0.83 to 0.93 | TW12, cg-couple |
-| in: a card's held inverses made again when they wear out | an extracted memory of 162,890 transistors that switches: 757 to 119 rounds and solves 253 to 12 s on its first 3.5 ns; a word written and read back, 1,015 steps, 57 to 59 s for four cores' 136 | TW12, card-renew |
+| in: a card's held inverses made again when they wear out | an extracted memory of 162,890 transistors that switches: 757 to 119 rounds and solves 253 to 12 s on its first 3.5 ns; a word written and read back, 1,015 steps, 56.2 s for four cores' 148 in the same quiet run, 136 in another | TW12, card-renew |
 | out: each transistor's own conductance at such a renewal | first taken for the cure, and it was not: 5,178 applications for 5,042 with the card's means, as at the start; from the start on 1.19 and 1.25 times the applications on two layouts | card-renew |
 | measured: what making the inverses counts for in the rule that renews them | 25 (the CPU's), 100, 200, 400 and 1,000 applications: 15, 16, 10, 10 and 10 inverses; 200 taken, 1,000 doubles the applications | [card report](../../research/campaign/card/core/README.md) |
 | in: a held inverse's column numbers past 65,536, the upper half once a piece | 6 bytes an entry at any width; 1.007, 1.010, 1.004 and 0.998 of the time on four circuits under it | card-upper |

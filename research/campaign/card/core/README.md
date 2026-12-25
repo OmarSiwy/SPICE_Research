@@ -401,7 +401,7 @@ Inverting falls with every core. The factor stops at four: 85% of it is the tree
 | Clause | Asked | Read |
 |---|---|---|
 | 1 | the four small circuits keep their bytes, 1.01 | the same 1,018, 1,402, 106 and 141 rows; the program differs from the one timed only where a solve passes 25, and none there does |
-| 2 | `layout_rw`: the CPU's steps, its word, the same bytes, 0.6 of four cores | 1,015 taken and 1 rejected, 0xa5a5a5a5, the same rows from five processes; 56.8 to 59.4 s beside others' work for 136.2 s ALONE: **at most 0.44** |
+| 2 | `layout_rw`: the CPU's steps, its word, the same bytes, 0.6 of four cores | 1,015 taken and 1 rejected, 0xa5a5a5a5, the same rows from five processes; 56.2 s for four cores' 148 in one quiet run, ALONE: **0.38**; 136 s in another, 0.41 |
 | 3 | a test in the suite | **missed.** Seven chains of 4 to 48 transistors on wires of 3 to 24 pieces need at most 26 applications, and it shows in the rounds only past the cap of 40; the largest took 26 s in a Debug build. `layout_rw` stands in its place, outside the suite |
 | 4 | 50 lines | 42 |
 
