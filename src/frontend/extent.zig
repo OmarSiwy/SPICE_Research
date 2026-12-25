@@ -6,6 +6,7 @@
 //!
 //! Contents:
 //! - `pub const Extent = struct`: what one placing of a variant takes.
+//! - `pub const ladder_mark`: the bytes that mark a node inside a line.
 //! - `pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const Variant, extents: []const Extent, touched: []bool) Allocator.Error!Extent`
 //! - `pub fn terminalsOf(elaborator: *const Elaborator, placed: elaborate.Placed) u8`
 
@@ -31,6 +32,9 @@ pub const Extent = struct {
     /// Which of its ports an element inside touches.
     ports: []const bool = &.{},
 };
+
+/// The bytes of the name of a node inside a line, its element's not counted (`place.zig`).
+pub const ladder_mark = 7;
 
 const Marks = struct {
     own: []u32,
@@ -106,6 +110,11 @@ pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const 
         inner += 2;
         extent.bytes += 2 * files.wordAt(place).len + 3;
     };
+    for (template.of('u').tail, template.of('u').place) |tail, place| {
+        const nodes = variant.ladders[tail].nodes();
+        inner += nodes;
+        extent.bytes += nodes * (files.wordAt(place).len + ladder_mark);
+    }
     // And one between a port's source and its impedance.
     for (variant.sources, template.of('v').place) |source, place| if (source.port != 0) {
         inner += 1;
