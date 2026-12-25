@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| decided: an ESpice dialect for SPRack, and after the paper the netlists of the Conformance-Suite as SPRack Python (the owner, 25 December) | a fork, OmarSiwy/SPRack, with `espice.spgrammar` for the language of `docs/frontend`, begun now; after the paper the suite's netlists in SPRack form, a bench in Python here that writes each in any dialect, and ngspice, Xyce and VACASK raced on them | `spice-work/sprack-fork` |
 | fault: a minus behind an operator was taken before the power, silent and with the wrong sign | `2*-v(a)**2` at 0.4 V: +0.32 for ngspice's -0.32, behind each of + - * /; a sign that opens an expression was right; 8,400 other formulas drawn at random agree with Python to 1e-9 | with c6, `src/frontend/expression.zig` |
 | fault: a load `i=sqrt(v(a))` whose node falls to 0 V never ends | ngspice 47 stops with a message; `v=sqrt(v(a))` ends NOT COMPLETE where ngspice completes; the cause is not known yet | with `steps` |
 | fault: a transistor whose size lies exactly on the edge of two model bins took the first card, silent | 0.697 mA where ngspice 47 has 0.420: it takes the bin defined last (`INPgetModBin`), the upper one in a kit of rising order; gf180's own cards agree at their edges to 0.2%, so no kit deck showed it | with c6, `src/frontend/cards.zig` |
