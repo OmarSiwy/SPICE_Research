@@ -52,7 +52,7 @@ pub const Clip = struct {
 /// Every lane's breakpoints, in one allocation the caller owns and frees
 /// with `gpa`: the edges of each source's shape inside the lane's run
 /// (`waveform.breakpoints`; none for the source it holds) and its own corner,
-/// ascending, merged within its `merge`, then its end. Lane `l`'s are at
+/// ascending, of those within its `merge` the first, then its end. Lane `l`'s are at
 /// `[starts[l] .. starts[l + 1]]`. Errors: `OutOfMemory`, with nothing
 /// allocated. Asserts one start per lane plus one.
 pub fn gather(gpa: Allocator, circuit: *const Circuit, runs: []const Run, starts: []u32) Allocator.Error![]f64 {
@@ -111,22 +111,21 @@ pub fn clip(now: f64, proposed: f64, step_max: f64, breakpoints: []const f64, re
 
 // ---- private ----
 
-/// Merges breakpoints closer than `within` (keeping the later), drops any
-/// past `end`, and keeps `end` itself last. Returns how many remain.
+/// Makes one of the ascending breakpoints no further than `within` apart: the first, as ngspice does (`cktsetbk.c`), so that
+/// an edge shorter than that begins where it did and is over after the next step. The start of the run, time 0, and its
+/// `end`, which is among them and stays last, stand before any. Returns how many remain.
 fn merge(list: []f64, within: f64, end: f64) u32 {
     var kept: u32 = 0;
+    var last: f64 = 0;
     for (list) |time| {
-        if (time > end) continue;
-        if (kept > 0 and time - list[kept - 1] <= within) {
-            list[kept - 1] = time;
-            continue;
-        }
+        if (time - last <= within or end - time <= within) continue;
         list[kept] = time;
+        last = time;
         kept += 1;
     }
-    assert(kept >= 1);
-    assert(list[kept - 1] == end);
-    return kept;
+    assert(kept < list.len);
+    list[kept] = end;
+    return kept + 1;
 }
 
 /// Whether `breakpoint` is at or before `time`, so already reached.
@@ -188,7 +187,7 @@ test "a breakpoint within the resolution counts as reached, and none is left a s
 test "each lane gathers its sources' edges inside its run, merged, its end last, without the source it holds" {
     // Oracle: the edges listed by hand. Source 0 ramps over [1, 3] s, source 1 is a
     // pulse with corners at 2, 2.5, 4.5 and 5 s; lane 1 holds source 1 constant, lane 2
-    // ends at 2.5 s, and corners 1e-12 s apart merge into the later one.
+    // ends at 2.5 s, which stands before the corner half a second earlier that its merging takes for the same.
     const gpa = testing.allocator;
     var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 2, .voltage_sources = 2, .waveform_values = 11 });
     errdefer b.deinit();
@@ -208,7 +207,7 @@ test "each lane gathers its sources' edges inside its run, merged, its end last,
 
 test "a corner of no source stands among the sources' own, merged with one as near, and none lies past the end" {
     // Oracle: by hand. The source ramps over [1, 3] s; the corner given is at 2 s, then
-    // 1e-12 s before the source's at 3 s, then past the end of the run at 10 s.
+    // 1e-12 s before the source's at 3 s, of which the earlier stays, then past the end of the run at 10 s.
     const gpa = testing.allocator;
     var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 1, .voltage_sources = 1, .waveform_values = 4 });
     errdefer b.deinit();
@@ -219,6 +218,18 @@ test "a corner of no source stands among the sources' own, merged with one as ne
     const list = try gather(gpa, &circuit, &.{ .{ .end = 10, .merge = 1e-11, .corner = 2 }, .{ .end = 10, .merge = 1e-11, .corner = 3 - 1e-12 }, .{ .end = 10, .merge = 1e-11, .corner = 11 } }, &starts);
     defer gpa.free(list);
     try testing.expectEqualSlices(f64, &.{ 1, 2, 3, 10 }, list[starts[0]..starts[1]]);
-    try testing.expectEqualSlices(f64, &.{ 1, 3, 10 }, list[starts[1]..starts[2]]);
+    try testing.expectEqualSlices(f64, &.{ 1, 3 - 1e-12, 10 }, list[starts[1]..starts[2]]);
     try testing.expectEqualSlices(f64, &.{ 1, 3, 10 }, list[starts[2]..starts[3]]);
+}
+
+test "of corners too close to tell apart the first stays, and none stands beside the start or the end" {
+    // Oracle: ngspice's `cktsetbk.c`, "very close together - take earlier point", by hand. An edge of 1 ps in a run
+    // whose corners are one within 2 ps begins where it did; nine corners 1 ps apart are three, each over 2 ps behind the
+    // one kept, not the last alone; the start is a corner reached, and the end stays whatever stands before it.
+    var edge = [_]f64{ 0.5, 0.5 + 1e-12, 1 };
+    try testing.expectEqualSlices(f64, &.{ 0.5, 1 }, edge[0..merge(&edge, 2e-12, 1)]);
+    var row = [_]f64{ 10, 11, 12, 13, 14, 15, 16, 17, 18, 100 };
+    try testing.expectEqualSlices(f64, &.{ 10, 13, 16, 100 }, row[0..merge(&row, 2, 100)]);
+    var ends = [_]f64{ 1, 2, 3, 98, 99, 100, 101 };
+    try testing.expectEqualSlices(f64, &.{ 3, 100 }, ends[0..merge(&ends, 2, 100)]);
 }

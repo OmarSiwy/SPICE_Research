@@ -1378,6 +1378,32 @@ test "a nodeset picks the state a latch is swept in, as it picks its operating p
     };
 }
 
+test "an edge far shorter than a step starts where the deck says, whatever the length of the run" {
+    // Oracle: by hand, a source that jumps through a resistor onto a capacitor, `rc` its time constant: nothing before
+    // the jump, 1 - exp(-t / rc) after it. The edge is 1 ps in a run of 1 s, then one rounding of its time long.
+    // ngspice 47 is up to 12 mV from it on the first deck's steps, and lands on the jump too.
+    for ([_]struct { []const u8, f64, f64 }{
+        .{ "edge\nv1 a 0 pulse(0 1 0.5 1p 1p 2 10)\nr1 a b 1k\nc1 b 0 20u\n.tran 20m 1\n", 0.5, 20e-3 },
+        .{ "jump\nv1 a 0 pwl(0 0 1e-9 0 1.0000000000000002e-9 1 3n 1)\nr1 a b 1k\nc1 b 0 1p\n.tran 0.02n 3n\n", 1e-9, 1e-9 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const found = (try answer(arena.allocator(), case[0])).results[0];
+        const columns = found.varnames.len;
+        const volts = for (found.varnames, 0..) |name, column| (if (std.mem.eql(u8, name, "v(b)")) break column) else return error.NoColumn;
+        var landed = false;
+        for (0..found.data.len / columns) |point| {
+            const time = found.data[point * columns];
+            landed = landed or time == case[1];
+            const after = time - case[1];
+            const wanted: f64 = if (after <= 0) 0 else 1 - @exp(-after / case[2]);
+            try testing.expectApproxEqAbs(wanted, found.data[point * columns + volts], if (after <= 0) @as(f64, 1e-9) else 0.015);
+        }
+        try testing.expect(landed);
+    }
+}
+
 test "a node no DC current reaches is held while the rest climbs, where everything from zero does not settle" {
     // Oracle: by hand, two equal capacitors between 1.8 V and ground hold the wire between them at
     // 0.9 V; the diode's node is the one of the same deck without them, within SPICE's reltol for
