@@ -57,14 +57,13 @@ write every one down in `docs/research`, better or worse, with the reason.
 - The unused card code comes out of `src/output/`.
 - Every trial, better or worse, is written down so that it can be found: one line in `docs/research/16-log.md`, in the commit that ends it.
 - The reader's order: the cards of the analyses the core has, then Monte Carlo and mismatch, then transmission lines and coupled coils (`research/lines/README.md`).
-- The H100 is to be tried "on a much larger circuit, a heavy post-layout circuit" (`layout_100k`, `layout_rw`). Prepared by `card`; the owner still gives the "go", with the cost in front of them.
+- The H100 is to be tried "on a much larger circuit, a heavy post-layout circuit" (`layout_100k`, `layout_rw`): done on 25 December with their yes, 20.6 s. A further paid run needs their word again.
 - Branches on GitHub that are in `main` are deleted; of the 465 test branches deleted that evening a copy is `spice-work/github-branches-2026-12-24.bundle`. Some 52 work branches still hold commits of their own: ask before deleting.
 
 **Open with the owner**
 
 - Commercial use, ever? `bsim4va.va` is CC-BY-NC 4.0; Berkeley's own BSIM4 would replace it.
 - Author names and venue for the paper.
-- The "go" for the H100, when `card` has the prediction and the price.
 - Defaults that stand until they say otherwise: match ngspice's accuracy rather than spend speed on being better; CPU and card may differ in the last digits; early Newton stop off; one factor for a whole time step off.
 
 ## 3. The work, as of 24 December
@@ -85,7 +84,7 @@ defaults of BSIM4 were not ngspice's, and every one of these runs said complete.
 | `espice` | Operating points: `island-hold` (C14), nodes without a DC path held first and let go. `smult20` and `pc_frame` start, `digital_pll` 122 s to 4 (busy machine) | ngspice holds each point for 1 us to judge it. Then a floating gate of the old levels, whose charge depends on the path (`settle-commit` was withdrawn: a wrong oracle) |
 | `solver` | `paired`: 0 V sources beside transistors make the pivots leave their order, up to 2.8 times the run | Line 1.05 on three decks. Then the transient's kept factors on `giants` |
 | `rivals` | `zero-branches` (0 V branches of a card cost no unknown: 1,000 FinFETs 18.7 to 4.8 s, ngspice 5.5), `mesa-nodes`, HICUM's fifth node | Then a kernel for BSIM-CMG, line 1.7 s |
-| `card` | `card-in`: the card path without what no simulation reaches, and held inverses renewed when they tire | In the core's build the long layout ran without its window (168 s for the trial's 79): find out why. Then the prediction and `run.py` for the H100 |
+| `card` | The records of the H100's run; `card-in` is in `main` | The lead reads the levers first (`research/campaign/card/core/README.md`, section 11): long rows of the inverse, then transistors asleep. Then the price of a card in the planner |
 | c6 | `uic-start`, then `periodic` (`.pss`, `.hb`, `.pac`, `.pnoise`: 630 decks right) | Then Monte Carlo from the kits' own statistics |
 
 **Later:** the full table against ngspice 47 again, first runs counted on both sides (`research/coverage/run.py`), when the models are mended; `pairs` 86a9001d (old verdicts from single runs); the HEMTs, which lose to ngspice by 2.5 to 3.
@@ -103,7 +102,7 @@ GitHub holds `main` alone. Every branch it had on 25 December stands in the tag 
 | 1,000 FinFETs of ASAP7, 7 nm, all switching (chains of 125; two pairs ALONE) | 5.2 to 5.6 s, 1.9 on four threads | 0.42 s, 13 times | 0.126 s, 15 times |
 | 4,000 of them | 28.6 to 31.9 s, 14.1 to 16.1 on four threads | 1.67 s, 18 times | 0.47 s, 30 times |
 | `layout_100k`, an extracted memory of 162,890 transistors, 0.3 ns | 1,015 s, one thread, on a busy machine | 16.0 s, 63 times | 7.9 s, **129 times**; RTX 3070 11.3 s |
-| `layout_rw`, the same writing and reading a word, 19.4 ns | about 3.6 hours, projected | | 148 s, 136 in another quiet run; RTX 3070 **56.2 s** in the same run, branch `card-in` |
+| `layout_rw`, the same writing and reading a word, 19.4 ns | about 3.6 hours, projected | | 148 s, 136 in another quiet run; RTX 3070 **56.2 s**; a rented H100 with 16 cores **20.6 s**, its host alone not timed on this deck (some 65 s on 8 cores, estimated) |
 
 At rest: a grid of a million nodes 19.2 to 5.6 s, IBM's `ibmpg6` 42.5 to 4.1 s, 5.4e-6 V from its published solution, on four cores before and after AS2. The 3 times on every circuit does not hold yet. The table
 of 25 December (`research/coverage/table.tsv`, engine 1acd50ab): 143 of 174 rows count, median 2.95 on one core and 2.75 on four, 23 and 15 lost, none wrong on our side alone. Over 1 s for ngspice none is lost; what

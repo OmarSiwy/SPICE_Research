@@ -5915,6 +5915,7 @@ their making counted as 200, has them made again of the matrix at the last publi
 Without it an extracted memory that switches ends nearly every solve at the cap of 40: 757 rounds for 119 on its first 3.5 ns. No circuit small
 enough for the suite wears them out: the check is `research/campaign/card/core/ram128.py`, a word written and read back in 1,015 steps.
 That deck, 162,890 transistors, takes this card 56.2 s for four cores' 148 in one quiet run, 136 in another; its first 300 ps, 78 steps, 11.3 for 7.9: the inverses must earn their making.
+An H100 with 16 cores takes the long one in 20.6 s and the short in 6.7, where its host alone needs 3.8 (`research/campaign/card/core/paid`).
 *Width.* An entry of a held inverse is six bytes, two of them the lower half of its column's number; the upper half stands once
 a piece, and a row is cut where it changes (`card-upper`). `layout_100k`, 152,974 unknowns: 1.7 GB and some 90 MB an inverse.
 `src/` is 809 lines shorter than before G9 and this together, against `main` at 1bd95cf9.
