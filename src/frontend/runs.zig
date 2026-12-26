@@ -335,9 +335,9 @@ fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
         }
         if (status == .failed and !looped and (control.kind == .op or control.kind == .dc)) try notes.warn(files, .unsettled, control.card, "no operating point was found{s}", .{try missedAt(notes.arena.allocator(), job, climb.unbalanced)});
         const needed = waited orelse continue;
-        if (needed.query.analysis == comptime run.tagOf("op"))
-            try notes.warn(files, .unsettled, control.card, "it starts from the circuit at rest, and no operating point was found{s}", .{try missedAt(notes.arena.allocator(), job, needed.unbalanced)})
-        else if (needed.query.analysis == comptime run.tagOf("pss")) switch (control.kind) {
+        if (needed.query.analysis == comptime run.tagOf("op")) {
+            if (!looped) try notes.warn(files, .unsettled, control.card, "it starts from the circuit at rest, and no operating point was found{s}", .{try missedAt(notes.arena.allocator(), job, needed.unbalanced)});
+        } else if (needed.query.analysis == comptime run.tagOf("pss")) switch (control.kind) {
             .pac, .pnoise => try notes.warn(files, .unsettled, control.card, "the period this is about was not found, with up to {d} harmonics, the most there are", .{periodic.harmonics_max}),
             else => try notes.warn(files, .unsettled, control.card, "the period of the '.hb' this stands on was not found", .{}),
         };
