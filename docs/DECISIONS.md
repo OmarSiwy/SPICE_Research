@@ -4942,6 +4942,17 @@ large terms that cancel. No such case is known and none is excluded.
 complete, none with a false point, with the rule and without; it was never asked. With C12's check off the same count finds three. `schmitt_sweep` is a sweep,
 which the rule does not reach. `ab_opamp` keeps its bytes as planned, with `linear=held_factor`, and with that and `bypass=none`.
 
+**SC19. A run that finds no answer ends, however it keeps moving.** (The line, written before the number was measured, 25 December 2026.)
+Four kinds of run had no end, each traced attempt by attempt. (1) A step that fails within ten shortest steps of a breakpoint was cut to an eighth and stretched back to land there, the
+same step for ever (`events.breakpoints.clip`): it is stretched to twice its length at most, so every cut shortens it. (2) A guess carried past a corner lay where a device has no value,
+the root of less than zero, and the value that is no number stayed in the iterate through every shorter step: such an attempt is made once more from the accepted point. (3) One step
+stands and one twice as long fails, in turns, at the shortest step (a load of the root of its own node) or at 23 to 370 of them (a BSIM1 whose current jumps at vds = 0). (4) No step
+fails and each is cut at an event (a switch that its own closing opens). ngspice says "Timestep too small" to all of these. *The rule for (3) and (4):* after `creeping_max` accepted
+steps in a row that are each under `creeping_step` shortest steps the run ends, as at the shortest. 1,000 shortest steps are 1e-8 of the longest.
+*In only if:* the longest such row in any open transient that completes is at most a tenth of `creeping_max`; no byte of an open deck moves against `corner-reached`; the four decks and
+a MESFET with a thin channel at tight tolerances (ngspice stops at 120 ps) end within ten seconds and say so. If a healthy run comes nearer than a tenth, the number goes up, not the
+share.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
