@@ -27,6 +27,8 @@ pub const Verdict = enum { stands, moved, lost };
 
 /// How often the wires are weighed: Newton on their levels doubles its digits a time, a junction that must first open takes some.
 const rounds_max = 40;
+/// The least that a step may be divided by: the levels act back on themselves by all of what they are off, and a secant says nothing.
+const back_least = 1e-3;
 /// Of more wires at once each is weighed by its own slope alone.
 const dense_max = 200;
 /// How far off a level may be of a point that is left as it is, and how closely one is found once it moves: of what Newton allows a step.
@@ -227,6 +229,8 @@ pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, fo
         try weigher.look(alone.x);
     }
     var moved = !found;
+    // The steps that were taken, for what each says of the next.
+    var taken: std.ArrayList([]const f64) = .empty;
     for (0..rounds_max) |_| {
         if (!try weigher.weigh(alone.x, steps)) break;
         const near = for (steps, wires.first.items) |step, node| {
@@ -237,6 +241,16 @@ pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, fo
             return if (moved) .moved else .stands;
         }
         moved = true;
+        // What a level does to itself through what it drives is in no wire's own slopes: the rounds before tell it (Broyden 1965; for one wire a secant).
+        if (taken.items.len > 0) {
+            for (taken.items[0 .. taken.items.len - 1], taken.items[1..]) |one, next| addScaled(steps, next, dot(one, steps) / dot(one, one));
+            const last = taken.items[taken.items.len - 1];
+            const back = 1 - dot(last, steps) / dot(last, last);
+            if (@abs(back) > back_least) for (steps) |*step| {
+                step.* /= back;
+            };
+        }
+        try taken.append(arena, try arena.dupe(f64, steps));
         for (alone.x[0..n], wires.of[0..n], context.system.voltage) |*volts, group, is_voltage| {
             if (group != none and is_voltage) volts.* += steps[group];
         }
@@ -253,4 +267,17 @@ pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, fo
     }
     @memcpy(alone.x, before);
     return .lost;
+}
+
+// ---- private ----
+
+fn dot(one: []const f64, other: []const f64) f64 {
+    var sum: f64 = 0;
+    for (one, other) |a, b| sum += a * b;
+    return sum;
+}
+
+/// Adds `factor` times `other` to `one`.
+fn addScaled(one: []f64, other: []const f64, factor: f64) void {
+    for (one, other) |*a, b| a.* += factor * b;
 }
