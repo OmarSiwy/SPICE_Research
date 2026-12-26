@@ -69,6 +69,43 @@ fn refused(gpa: Allocator, circuit: *const Circuit, previous: []const f64, x: []
     assembly.limitedLanes(circuit, layout, &stage, flags);
 }
 
+test "a diode stands where its slope foretold it for a millivolt, and not for more" {
+    // Oracle: the diode law, by hand. At 0.6 V a default diode carries 1e-14 A exp(0.6 / Vt), 0.12 mA. A step of u thermal voltages leaves it
+    // exp(u) - 1 - u of that off its line, which is a thousandth of the new current at u = 0.0448, 1.16 mV at 27 degrees.
+    const gpa = testing.allocator;
+    var circuit = try single(gpa, .diode, &.{});
+    defer circuit.deinit();
+    var layout: assembly.Layout = try .init(gpa, &circuit);
+    defer layout.deinit(gpa);
+    const steps = [_]f64{ 0, 1e-5, 1.1e-3, 1.2e-3, 26e-3, -1.1e-3, -1.2e-3, std.math.nan(f64) };
+    const stands = [_]bool{ true, true, true, false, false, true, false, false };
+    var stage: assembly.Stage = try .init(gpa, &circuit, layout, steps.len, .none);
+    defer stage.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 1);
+    defer ledger.deinit(gpa);
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const site: assembly.Site = .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) };
+    const x = try gpa.alloc(f64, @as(usize, layout.entry_count) * steps.len);
+    defer gpa.free(x);
+    @memset(x, 0);
+    @memset(x[0..steps.len], 0.6);
+    const voltage = try gpa.alloc(bool, layout.entry_count - 1);
+    defer gpa.free(voltage);
+    @memset(voltage, true);
+    assembly.seedLimits(&circuit, layout, &stage, x, &pool);
+    assembly.linearize(.iteration, &circuit, layout, &stage, x, &pool, .w1, site);
+    // Nothing is foretold before anything was kept.
+    try testing.expect(!stage.foretold.holds(&circuit, layout, &stage, x, voltage, .{}, 0));
+    try stage.foretold.keep(gpa, &stage, x);
+    for (steps, x[0..steps.len]) |step, *volts| volts.* += step;
+    assembly.linearize(.iteration, &circuit, layout, &stage, x, &pool, .w1, site);
+    for (stands, 0..) |stood, lane| {
+        errdefer std.debug.print("a step of {e} V\n", .{steps[lane]});
+        try testing.expectEqual(stood, stage.foretold.holds(&circuit, layout, &stage, x, voltage, .{}, lane));
+    }
+}
+
 test "a device evaluated again at its own point is not refused, whichever way it conducts" {
     // Oracle: ngspice's three limiters return the new voltage where it equals the old one,
     // so none moves anything; read from `devsup.c`, not from the models. The points are
