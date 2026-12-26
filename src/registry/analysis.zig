@@ -232,7 +232,6 @@ pub const required = [_]conform.Required{
     .{ .name = "Params", .signature = "pub const Params: type", .shape = .type_declaration },
     .{ .name = "requires", .signature = "pub const requires: core.requirements.Set", .shape = .{ .exactly = core.requirements.Set } },
     .{ .name = "default_technique", .signature = "pub const default_technique = .<file in src/technique>", .shape = .link },
-    .{ .name = "forms_lane_batches", .signature = "pub const forms_lane_batches: bool", .shape = .flag },
     .{ .name = "family", .signature = "pub const family = .<tag of plan.Family>", .shape = .literal },
     .{ .name = "iterations_estimate", .signature = "pub const iterations_estimate: u32", .shape = .count },
     .{ .name = "depends", .signature = "pub fn depends(params: Params) registry.analysis.Prerequisites", .shape = .{ .signature = Depends } },
@@ -247,7 +246,6 @@ pub fn Entry(comptime Technique: type) type {
         name: []const u8,
         requires: core.requirements.Set,
         default_technique: Technique,
-        forms_lane_batches: bool,
     };
 }
 
@@ -259,7 +257,6 @@ pub fn entry(comptime M: type, comptime path: []const u8, comptime Technique: ty
         .name = M.name,
         .requires = M.requires,
         .default_technique = conform.linkedTag(Technique, M.default_technique),
-        .forms_lane_batches = M.forms_lane_batches,
     };
 }
 

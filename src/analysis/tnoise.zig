@@ -16,7 +16,7 @@
 //! round 1 `RESEARCH-challengers.md`, A6; docs/DECISIONS.md SS11, TN1.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const carried_noise`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const drops_positions`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const carried_noise`, `pub const default_technique`, `pub const drops_positions`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const Context`: what one lane batch runs on (`small_signal`).
 //! - `pub const Params = struct`: the noise of one transient.
@@ -50,9 +50,6 @@ pub const carried_noise: device.Carried = .white;
 
 /// The formulation it is written in unless the plan says otherwise.
 pub const default_technique = .charge_flux_mna;
-
-/// Rows of one circuit are independent.
-pub const forms_lane_batches = true;
 
 /// It linearises again between published points, where nothing says how a switch stood: a circuit with one is refused.
 pub const drops_positions = true;

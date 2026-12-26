@@ -20,8 +20,6 @@ const std = @import("std");
 pub const Shape = union(enum) {
     /// A string: `[]const u8` or a string literal.
     text,
-    /// A `bool`.
-    flag,
     /// A non-negative integer that fits `u32`.
     count,
     /// A value of exactly this type.
@@ -91,7 +89,6 @@ fn matches(comptime M: type, comptime r: Required, comptime Declared: type, comp
     const info = @typeInfo(Declared);
     return switch (r.shape) {
         .text => isText(Declared),
-        .flag => Declared == bool,
         .count => switch (info) {
             .comptime_int => @field(M, r.name) >= 0 and @field(M, r.name) <= std.math.maxInt(u32),
             .int => |int| int.signedness == .unsigned and int.bits <= 32,
@@ -131,7 +128,6 @@ fn isText(comptime T: type) bool {
 
 const Conforming = struct {
     pub const name = "conforming";
-    pub const forms_lane_batches = true;
     pub const size = 10_000;
     pub const requires: std.EnumSet(Color) = .initOne(.red);
     pub const binding = .green;
@@ -147,7 +143,6 @@ test conform {
     // is tests/registry/*_missing and *_wrong, which must fail with this file's messages.
     comptime conform(Conforming, "tests/conforming.zig", &.{
         .{ .name = "name", .signature = "pub const name: []const u8", .shape = .text },
-        .{ .name = "forms_lane_batches", .signature = "pub const forms_lane_batches: bool", .shape = .flag },
         .{ .name = "size", .signature = "pub const size: u32", .shape = .count },
         .{ .name = "requires", .signature = "pub const requires: Set", .shape = .{ .exactly = std.EnumSet(Color) } },
         .{ .name = "binding", .signature = "pub const binding: Color", .shape = .{ .tag_of = Color } },

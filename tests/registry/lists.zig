@@ -30,10 +30,7 @@ test "entries carry each file's declarations in tag order" {
     try testing.expectEqualStrings("fixture mna", techniques.entries[@backingInt(techniques.Tag.mna)].name);
     try testing.expectEqualStrings("fixture nodal", techniques.entries[@backingInt(techniques.Tag.nodal)].name);
     const ac = analyses.entries[@backingInt(analyses.Tag.ac)];
-    const op = analyses.entries[@backingInt(analyses.Tag.op)];
     try testing.expectEqualStrings("fixture ac", ac.name);
-    try testing.expect(ac.forms_lane_batches);
-    try testing.expect(!op.forms_lane_batches);
     try testing.expect(ac.requires.eql(.initMany(&.{ .fq_split, .complex_solves })));
     try testing.expect(techniques.entries[0].provides.contains(.analytic_jacobians));
 }

@@ -21,7 +21,7 @@
 //! 6.4; docs/DECISIONS.md P1 to P6.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const drops_positions`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const drops_positions`, `pub const family`
 //! - `pub const iterations_estimate`: the planner's guess of a row's Newton iterations.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Steady = enum(u8)`: the plan's solver.
@@ -64,9 +64,6 @@ pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_j
 
 /// The formulation a periodic steady state is written in unless the plan says otherwise.
 pub const default_technique = .charge_flux_mna;
-
-/// Periodic steady states of one circuit are independent: a sweep's points are lanes.
-pub const forms_lane_batches = true;
 
 /// Device state is held at its committed value through the period: a
 /// digital primitive or a switch, which moves along it, is refused, never run on

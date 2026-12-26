@@ -2,7 +2,7 @@
 //! Cites: docs/ARCHITECTURE.md section 6.2.
 //!
 //! Contents: `name`, `Params`, `requires`, `default_technique`,
-//! `forms_lane_batches`, `family`, `iterations_estimate`, `depends`, `run`.
+//! `family`, `iterations_estimate`, `depends`, `run`.
 
 const std = @import("std");
 const core = @import("core");
@@ -12,7 +12,6 @@ pub const name = "fixture op";
 pub const Params = struct { points: u32 = 1 };
 pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .complex_solves });
 pub const default_technique = .mna;
-pub const forms_lane_batches = false;
 pub const family = .operating_point;
 pub const iterations_estimate = 1;
 

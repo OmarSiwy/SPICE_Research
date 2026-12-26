@@ -25,7 +25,7 @@
 //! through that file; build brief 4.5; docs/DECISIONS.md SN1.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Alternating = struct`: the AC response a sensitivity is of.
@@ -62,9 +62,6 @@ pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_j
 
 /// The formulation a sensitivity is written in unless the plan says otherwise.
 pub const default_technique = .charge_flux_mna;
-
-/// Sensitivities of one circuit are independent.
-pub const forms_lane_batches = true;
 
 /// The lane family the planner prices a batch as.
 pub const family = .operating_point;

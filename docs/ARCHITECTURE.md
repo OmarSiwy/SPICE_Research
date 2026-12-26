@@ -264,7 +264,6 @@ the worker count.
 | `pub const Params: type` | one plain struct per query row |
 | `pub const requires: core.requirements.Set` | the R-codes it needs |
 | `pub const default_technique` | an enum literal naming a file in `src/technique/` |
-| `pub const forms_lane_batches: bool` | whether the scheduler may gather its rows into one lane batch |
 | `pub const family` | an enum literal of `plan.Family`: how the planner prices its lane batches |
 | `pub const iterations_estimate: u32` | Newton iterations a row is expected to take, for `Features.newton_iterations` |
 | `pub fn depends(params: Params) registry.analysis.Prerequisites` | the queries a row needs first, each an analysis name and a row of its table |
@@ -689,7 +688,6 @@ as plain data (request 9).
 | The scheduler needs | The spine asks | and writes it into |
 |---|---|---|
 | the queries a row needs first | the analysis's `depends(params)` | `Requests.request` for each, then `Requests.depend(prerequisite, row)` |
-| whether rows of the analysis may be lanes of one batch | `forms_lane_batches` of its registry entry | `Limits.forms_lane_batches[tag]` |
 
 | Table | Owner | Columns | Notes |
 |---|---|---|---|

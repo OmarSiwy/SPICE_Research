@@ -21,7 +21,7 @@
 //! which turns these voltages into the currents of shorted ports).
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const carried_noise: device.Carried`: the kinds of source it reads.
 //! - `pub const Port = struct`: two nodes.
@@ -61,9 +61,6 @@ pub const carried_noise: device.Carried = .white_and_flicker;
 
 /// The formulation a sweep is written in unless the plan says otherwise.
 pub const default_technique = .charge_flux_mna;
-
-/// Sweeps of one circuit are independent; their frequencies are lanes.
-pub const forms_lane_batches = true;
 
 /// The lane family the planner prices a batch of sweeps as.
 pub const family = .frequency;

@@ -559,9 +559,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     const rows = try gpa.alloc(core.QueryId, query_count);
     defer gpa.free(rows);
     for (session.queries, rows) |query, *row| row.* = request(&requests, session, query);
-    var forms: [analysis_count]bool = undefined;
-    inline for (comptime std.enums.values(analyses.Tag), 0..) |tag, index| forms[index] = analyses.Module(tag).forms_lane_batches;
-    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .forms_lane_batches = &forms });
+    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .analysis_count = analysis_count });
     defer schedule.deinit();
 
     const row_count = schedule.queryCount();

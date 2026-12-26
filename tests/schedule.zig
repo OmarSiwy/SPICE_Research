@@ -16,8 +16,8 @@ const exec = @import("exec");
 const sched = @import("sched");
 const QueryId = core.QueryId;
 
-/// The analyses of every session here, by tag. `op` forms no lane batch.
-const forms_lane_batches = [_]bool{ true, false, true, true };
+/// The analyses of every session here, by tag.
+const analysis_count = 4;
 const ac = 0;
 const op = 1;
 const tran = 2;
@@ -112,7 +112,7 @@ fn generate(gpa: Allocator, count: u32) ![]Planned {
     for (planned, 0..) |*slot, index| {
         state = state *% 1_664_525 +% 1_013_904_223;
         const draw = state >> 8;
-        slot.* = .{ .row = .{ .analysis = @intCast(draw % forms_lane_batches.len), .params = @intCast(index) } };
+        slot.* = .{ .row = .{ .analysis = @intCast(draw % analysis_count), .params = @intCast(index) } };
         if (index == 0) continue;
         if (draw % 5 < 3) slot.needs[0] = (draw >> 9) % @as(u32, @intCast(index));
         if (draw % 5 == 0) slot.needs[1] = (draw >> 13) % @as(u32, @intCast(index));
@@ -139,7 +139,7 @@ fn runSession(gpa: Allocator, planned: []const Planned, order: []const u32, work
     defer gpa.free(ids);
     requestAll(&requests, planned, order, ids);
 
-    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .forms_lane_batches = &forms_lane_batches, .lanes_max = 6 });
+    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .analysis_count = analysis_count, .lanes_max = 6 });
     defer schedule.deinit();
     var pool: exec.Pool = try .init(gpa, testing.io, worker_count);
     defer pool.deinit(gpa);
@@ -226,7 +226,7 @@ fn expectLanes(expected: []const u32, batch: sched.Batch) !void {
 fn buildAndFree(gpa: Allocator) !void {
     var requests = try handSession(gpa);
     defer requests.deinit(gpa);
-    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .forms_lane_batches = &forms_lane_batches });
+    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .analysis_count = analysis_count });
     defer schedule.deinit();
 }
 
@@ -241,19 +241,18 @@ fn shapeOf(gpa: Allocator, planned: []const Planned, order: []const u32) ![]Shap
     const ids = try gpa.alloc(QueryId, count);
     defer gpa.free(ids);
     requestAll(&requests, planned, order, ids);
-    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .forms_lane_batches = &forms_lane_batches });
+    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .analysis_count = analysis_count });
     defer schedule.deinit();
 
     const by_id = try gpa.alloc(Shape, count);
     defer gpa.free(by_id);
     @memset(by_id, .{ .wave = std.math.maxInt(u32), .population = 0 });
-    var lanes_seen: [forms_lane_batches.len]u32 = @splat(0);
+    var lanes_seen: [analysis_count]u32 = @splat(0);
     for (0..schedule.waveCount()) |wave_index| {
         const block = schedule.wave(@intCast(wave_index));
         for (block.first..block.end) |batch_index| {
             const batch = schedule.batch(.from(batch_index));
             lanes_seen[batch.analysis] += @intCast(batch.lanes.len);
-            try testing.expect(forms_lane_batches[batch.analysis] or batch.lanes.len == 1);
             for (batch.lanes, 0..) |lane, position| {
                 try testing.expectEqual(batch.analysis, requests.rows.items[lane.index()].analysis);
                 try testing.expect(position == 0 or batch.lanes[position - 1].index() < lane.index());
@@ -263,7 +262,7 @@ fn shapeOf(gpa: Allocator, planned: []const Planned, order: []const u32) ![]Shap
             }
         }
     }
-    for (requests.rows.items, by_id) |row, seen| try testing.expectEqual(if (forms_lane_batches[row.analysis]) lanes_seen[row.analysis] else 1, seen.population);
+    for (requests.rows.items, by_id) |row, seen| try testing.expectEqual(lanes_seen[row.analysis], seen.population);
     const shape = try gpa.alloc(Shape, count);
     for (ids, shape) |id, *slot| slot.* = by_id[id.index()];
     return shape;
@@ -277,12 +276,12 @@ test "a shared operating point is one row and runs one wave before its dependent
     defer requests.deinit(gpa);
     try testing.expectEqual(@as(u32, 8), requests.queryCount());
 
-    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .forms_lane_batches = &forms_lane_batches });
+    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .analysis_count = analysis_count });
     defer schedule.deinit();
     try testing.expectEqual(@as(u32, 2), schedule.waveCount());
-    try testing.expectEqual(@as(u32, 5), schedule.batchCount());
-    try testing.expectEqual(exec.Block{ .first = 0, .end = 3 }, schedule.wave(0));
-    try testing.expectEqual(exec.Block{ .first = 3, .end = 5 }, schedule.wave(1));
+    try testing.expectEqual(@as(u32, 4), schedule.batchCount());
+    try testing.expectEqual(exec.Block{ .first = 0, .end = 2 }, schedule.wave(0));
+    try testing.expectEqual(exec.Block{ .first = 2, .end = 4 }, schedule.wave(1));
     try testing.expectEqualSlices(QueryId, &.{.from(0)}, schedule.prerequisitesOf(.from(1)));
     try testing.expectEqualSlices(QueryId, &.{.from(0)}, schedule.prerequisitesOf(.from(2)));
     try testing.expectEqualSlices(QueryId, &.{.from(5)}, schedule.prerequisitesOf(.from(7)));
@@ -290,19 +289,18 @@ test "a shared operating point is one row and runs one wave before its dependent
 }
 
 test "ready rows of one analysis become one lane batch, those of each wave their own" {
-    // Oracle: the same session by hand. Wave 0: the operating points alone (`op` forms no
-    // batch) and the two transients that need nothing together. Wave 1: the three sweeps
-    // together and the third transient alone, of a population of three.
+    // Oracle: the same session by hand. Wave 0: the two operating points together and the two
+    // transients that need nothing together. Wave 1: the three sweeps together and the third
+    // transient alone, of a population of three.
     const gpa = testing.allocator;
     var requests = try handSession(gpa);
     defer requests.deinit(gpa);
-    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .forms_lane_batches = &forms_lane_batches });
+    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .analysis_count = analysis_count });
     defer schedule.deinit();
 
     const expected = [_]struct { analysis: u16, population: u32, lanes: []const u32 }{
-        .{ .analysis = op, .population = 1, .lanes = &.{0} },
+        .{ .analysis = op, .population = 2, .lanes = &.{ 0, 5 } },
         .{ .analysis = tran, .population = 3, .lanes = &.{ 3, 4 } },
-        .{ .analysis = op, .population = 1, .lanes = &.{5} },
         .{ .analysis = ac, .population = 3, .lanes = &.{ 1, 2, 6 } },
         .{ .analysis = tran, .population = 3, .lanes = &.{7} },
     };
@@ -321,7 +319,7 @@ test "rules 5 and 6: a family past the lane limit is cut in row order and every 
     var requests: sched.Requests = try .init(gpa, .{ .queries_max = 10, .edges_max = 0 });
     defer requests.deinit(gpa);
     for (0..10) |point| _ = requests.request(.{ .analysis = tran, .params = @intCast(point) });
-    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .forms_lane_batches = &forms_lane_batches, .lanes_max = 4 });
+    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .analysis_count = analysis_count, .lanes_max = 4 });
     defer schedule.deinit();
 
     try testing.expectEqual(@as(u32, 3), schedule.batchCount());
@@ -342,7 +340,7 @@ test "a dependency cycle is refused and leaks nothing" {
     requests.depend(free, left);
     requests.depend(left, right);
     requests.depend(right, left);
-    try testing.expectError(error.DependencyCycle, sched.Schedule.build(gpa, &requests, .{ .forms_lane_batches = &forms_lane_batches }));
+    try testing.expectError(error.DependencyCycle, sched.Schedule.build(gpa, &requests, .{ .analysis_count = analysis_count }));
 }
 
 test "an empty session is an empty schedule" {
@@ -350,7 +348,7 @@ test "an empty session is an empty schedule" {
     const gpa = testing.allocator;
     var requests: sched.Requests = try .init(gpa, .{ .queries_max = 0, .edges_max = 0 });
     defer requests.deinit(gpa);
-    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .forms_lane_batches = &forms_lane_batches });
+    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .analysis_count = analysis_count });
     defer schedule.deinit();
     try testing.expectEqual(@as(u32, 0), schedule.waveCount());
     try testing.expectEqual(@as(u32, 0), schedule.batchCount());

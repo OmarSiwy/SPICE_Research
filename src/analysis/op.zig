@@ -28,7 +28,7 @@
 //! and 6.2; docs/DECISIONS.md C1 to C8.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`, `pub const static`, `pub const reduces`
+//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const family`, `pub const static`, `pub const reduces`
 //! - `pub const SourceId`, `pub const Nodeset`, `pub const Params`: a source, a held node, one operating point (`operating_point.zig`).
 //! - `pub const iterations_estimate`: the planner's guess of Newton iterations.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
@@ -55,10 +55,6 @@ pub const requires: core.requirements.Set = .initMany(&.{ .analytic_jacobians, .
 
 /// The formulation an operating point is written in unless the plan says otherwise.
 pub const default_technique = .charge_flux_mna;
-
-/// Operating points of one circuit are independent: a sweep's points are
-/// the lanes of one batch.
-pub const forms_lane_batches = true;
 
 /// The lane family the planner prices a batch of operating points as.
 pub const family = .operating_point;

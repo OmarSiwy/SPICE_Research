@@ -22,7 +22,7 @@
 //! input); `00-shared-example.md` section 6 (R11); build brief 4.5.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Context`: what one lane batch runs on (`small_signal`).
@@ -56,9 +56,6 @@ pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_j
 
 /// The formulation a two-port sweep is written in unless the plan says otherwise.
 pub const default_technique = .charge_flux_mna;
-
-/// Two-port sweeps of one circuit are independent; their frequencies are lanes.
-pub const forms_lane_batches = true;
 
 /// The lane family the planner prices a batch of two-port sweeps as.
 pub const family = .frequency;

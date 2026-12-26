@@ -31,7 +31,7 @@
 //! docs/ARCHITECTURE.md section 6.2; docs/DECISIONS.md T1 to T16.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`, `pub const reduces`
+//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const family`, `pub const reduces`
 //! - `pub const iterations_estimate`: the planner's guess of a row's Newton iterations.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Start = union(enum)`: where a lane starts.
@@ -75,9 +75,6 @@ pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_j
 
 /// The formulation a transient is written in unless the plan says otherwise.
 pub const default_technique = .charge_flux_mna;
-
-/// Transients of one circuit are independent: a sweep's points are lanes.
-pub const forms_lane_batches = true;
 
 /// The lane family the planner prices a batch of transients as.
 pub const family = .transient;

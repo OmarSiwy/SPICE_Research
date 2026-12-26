@@ -29,7 +29,7 @@
 //! vstart vstop vincr`); build brief 4.5.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`, `pub const static`, `pub const reduces`
+//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const family`, `pub const static`, `pub const reduces`
 //! - `pub const iterations_estimate`: the planner's guess of Newton iterations per point.
 //! - `pub const sweeps`: a sweep's points are ordered, so each may start from the one before.
 //! - `pub const segment_points_min`, `pub const segments_max`: how a warm sweep is cut.
@@ -64,9 +64,6 @@ pub const requires: core.requirements.Set = .initMany(&.{ .analytic_jacobians, .
 
 /// The formulation a sweep is written in unless the plan says otherwise.
 pub const default_technique = .charge_flux_mna;
-
-/// Sweeps of one circuit are independent, and so are their points.
-pub const forms_lane_batches = true;
 
 /// The lane family the planner prices a batch of sweeps as.
 pub const family = .operating_point;

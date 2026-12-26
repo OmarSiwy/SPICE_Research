@@ -24,7 +24,7 @@
 //! build brief 4.5.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const carried_noise: device.Carried`: the kinds of source it reads.
@@ -64,9 +64,6 @@ pub const carried_noise: device.Carried = .white_and_flicker;
 
 /// The formulation a noise sweep is written in unless the plan says otherwise.
 pub const default_technique = .charge_flux_mna;
-
-/// Noise sweeps of one circuit are independent; their frequencies are lanes.
-pub const forms_lane_batches = true;
 
 /// The lane family the planner prices a batch of noise sweeps as.
 pub const family = .frequency;
