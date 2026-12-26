@@ -38,7 +38,7 @@ c1 a b 1p
 l1 a b 1n
 ```
 
-The value at temperature T is `value * (1 + tc1 (T - 27) + tc2 (T - 27)^2)`. `m=2` is two of them side by side. With a `.model` of type `r`, a resistance comes from a sheet resistance and a size: `rsh * l / w`. A capacitor does the same with `cj` and `cjsw`.
+The value at temperature T is `value * (1 + tc1 (T - 27) + tc2 (T - 27)^2)`. `m=2` is two of them side by side. With a `.model` of type `r`, a resistance comes from a sheet resistance and a size: `rsh * l / w`. A capacitor does the same with `cj` and `cjsw`. A resistor's model may give it 1/f noise too, `kf`, `af`, `ef`, `lf` and `wf`; its area is that of the `l=` and `w=` on the element, less `short` and `narrow` on both sides.
 
 `noisy=0` gives a resistor that makes no thermal noise: a load you want left out of a `.noise`.
 
