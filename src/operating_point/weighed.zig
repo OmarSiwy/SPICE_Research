@@ -34,6 +34,8 @@ pub const Outcome = struct { verdict: Verdict, charged: bool = false, missing: ?
 const rounds_max = 40;
 /// After how many rounds a point that was found must have come half the way.
 const creeping_max = 6;
+/// How often a step that the rest of the circuit cannot follow is taken again, a quarter as long.
+const shorter_max = 5;
 /// How much more than all of a step must come back before the last one says anything.
 const back_least = 1e-3;
 /// How far off a level may be of a point that is left as it is, and how closely one is found once it moves: of what Newton allows a step.
@@ -103,9 +105,14 @@ const Weigher = struct {
         const steps = try arena.alloc(f64, count);
         var opening: f64 = 0;
         var moved = !found;
-        // The step that was taken last: none yet.
-        const last = try arena.alloc(f64, count);
-        @memset(last, 0);
+        // What was weighed last and the step that was taken for it, none yet; where it started. None is longer than a few times what the sources span.
+        const planes = try arena.alloc(f64, 2 * count);
+        @memset(planes, 0);
+        const weighed = planes[0..count];
+        const last = planes[count..];
+        const good = try arena.alloc(f64, n + 1);
+        var span: f64 = 1;
+        for (alone.volts) |volts| span = @max(span, @abs(volts));
         for (0..rounds_max) |round| {
             if (!try weigher.weigh(alone.x, steps, .at_point)) break;
             const near = for (steps, wires.first.items) |step, node| {
@@ -120,25 +127,37 @@ const Weigher = struct {
             if (round == 0) opening = size;
             if (found and round >= creeping_max and size > 0.5 * opening) break;
             moved = true;
-            // What a level does to itself through what it drives is in no wire's own slopes. Where the steps turn back or grow, the last one says how much of it
-            // comes back (Broyden 1965; for one wire a secant). Steps that creep the same way are a junction that opens, and are left as they are.
-            const back = dot(last, steps) / dot(last, last);
-            if (back < 0 or back > 1 + back_least) for (steps) |*step| {
-                step.* /= 1 - back;
-            };
-            @memcpy(last, steps);
-            for (alone.x[0..n], wires.of[0..n], context.system.voltage) |*volts, group, is_voltage| {
-                if (group != none and is_voltage) volts.* += steps[group];
+            // What a level does to itself through what it drives is in no wire's own slopes. Where more than all or less than none of the last step came back,
+            // that says what the next one will do (Broyden 1965; for one wire a secant). Steps that creep the same way are a junction that opens, and stay.
+            const turned = dot(last, steps) - dot(last, weighed);
+            const back = 1 + turned / dot(last, last);
+            const share = dot(last, steps) / turned;
+            for (steps, weighed, last) |*step, *before, went| {
+                const now = step.*;
+                if (back < 0 or back > 1 + back_least) step.* -= share * (now - before.* + went);
+                before.* = now;
             }
-            alone.anchors.clearRetainingCapacity();
-            for (wires.first.items) |node| try alone.anchors.append(gpa, .{ .node = .from(node), .volts = alone.x[node] });
-            alone.stands = false;
-            alone.ladder.refuseSettled(0);
-            alone.state.verdicts[0] = .failed;
-            alone.state.restart(0, alone.ladder.startSettled(0));
-            assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
-            while (alone.state.running()) try alone.iterate(gpa, context);
-            if (alone.state.verdicts[0] != .converged) break;
+            @memcpy(good, alone.x);
+            var largest: f64 = 0;
+            for (steps) |step| largest = @max(largest, @abs(step));
+            var taken = @min(1, 4 * span / largest);
+            for (0..shorter_max) |_| {
+                @memcpy(alone.x, good);
+                for (alone.x[0..n], wires.of[0..n], context.system.voltage) |*volts, wire, is_voltage| {
+                    if (wire != none and is_voltage) volts.* += taken * steps[wire];
+                }
+                alone.anchors.clearRetainingCapacity();
+                for (wires.first.items) |node| try alone.anchors.append(gpa, .{ .node = .from(node), .volts = alone.x[node] });
+                alone.stands = false;
+                alone.ladder.refuseSettled(0);
+                alone.state.verdicts[0] = .failed;
+                alone.state.restart(0, alone.ladder.startSettled(0));
+                assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
+                while (alone.state.running()) try alone.iterate(gpa, context);
+                if (alone.state.verdicts[0] == .converged) break;
+                taken /= 4;
+            } else break;
+            for (last, steps) |*went, step| went.* = taken * step;
             try weigher.look(alone.x);
         }
         return .lost;
