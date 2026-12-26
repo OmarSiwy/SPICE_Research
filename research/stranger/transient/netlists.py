@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Every netlist with a transient on two programs: which end otherwise, and which move a byte.
-OURS=<circuit-spice> BEFORE=<circuit-spice of main> [JOBS=4] netlists.py [folder or file]...     some ten minutes with the conformance suite's tests/netlist
+OURS=<circuit-spice> BEFORE=<circuit-spice of main> [JOBS=4] netlists.py [folder or file]...     619 netlists in a minute with the conformance suite's tests/netlist
 The decks are those beside this file (`decks`, `pulses`, `faults.txt`), of research/events/decks and research/stranger/switches/decks, and what is named. Each runs on one worker, 60 s and 3 GB at most.
 Exit 1: a deck that both end has other bytes, or one ends that did not, or the other way round. A cleanup exits 0; a change of the steps names what is printed here, each with its judge.
 26 December 2026: it held short-edge, 535 netlists that both programs end and no byte moved, and found that 40 which ended anew were another branch's."""
