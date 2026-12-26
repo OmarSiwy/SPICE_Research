@@ -108,7 +108,7 @@ pub fn calibrationIn(init: std.process.Init, store: ?[]const u8) !?advise.calibr
     return advise.calibration.parse(init.gpa, init.arena.allocator(), text) catch |err| switch (err) {
         error.OutOfMemory => return err,
         error.ParseZon, error.InvalidMachine => {
-            std.debug.print("the saved calibration cannot be read; run circuit-core calibrate\n", .{});
+            std.debug.print("the saved calibration is of another version and is left aside; circuit-core calibrate measures this machine again\n", .{});
             return null;
         },
     };

@@ -8,7 +8,7 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Reasoning.** The reference: no assumption, unbiased, and the oracle for everything below. Its error falls as one over the root of the count.
 - **Assumed; does it still hold?** Holds; the kernel makes each sample about ten times cheaper and leaves every ratio below unchanged.
 - **Improve or reopen.** None.
-- **Evidence.** measured, toy; built. [A13 2. Monte Carlo](../sources/collection/analyses/13-statistical-monte-carlo-pce.md#2-monte-carlo); [build brief 4.5](../sources/lead/circuit-core-build-prompt.md#45-techniques-analyses-the-registry-and-capabilities). Code: `src/estimate/points.zig`, operating-point lanes.
+- **Evidence.** measured, toy; built. [A13 2. Monte Carlo](../sources/collection/analyses/13-statistical-monte-carlo-pce.md#2-monte-carlo); [build brief 4.5](../sources/lead/circuit-core-build-prompt.md#45-techniques-analyses-the-registry-and-capabilities). Code: operating-point lanes.
 
 ### cA13-dc Mismatch by sensitivities: OPEN
 
@@ -28,9 +28,11 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Reasoning.** 313 times fewer samples for the mean, 110 for sigma, about 120 for a 3-sigma tail on six parameters. The gain is `1/(1 - rho^2)`: 10 at a correlation of 0.95. It is unbiased whatever the correlation, so a bad model costs only efficiency.
 - **Assumed; does it still hold?** Holds. Absorbed by [r2-B4](05b-ensembles-and-mixed-signal.md#r2-b4-multilevel-monte-carlo-over-the-iteration-index-discarded-as-a-default); the shift is built as one weight function.
 - **Improve or reopen.** An amplifier offset and a ring frequency with BSIM4 mismatch. Dead as a default under 5 times on both.
-- **Evidence.** measured, toy. [round 1 A5](../sources/lead/RESEARCH-challengers.md#a5-adjoint-control-variate-monte-carlo-with-linear-model-importance-sampling); [round 2 A5](../sources/lead/RESEARCH-challengers-v2.md#a5-control-variate-and-importance-sampled-monte-carlo-stands-fused-into-b4). Code: `src/estimate/combine.zig`.
+- **Evidence.** measured, toy. [round 1 A5](../sources/lead/RESEARCH-challengers.md#a5-adjoint-control-variate-monte-carlo-with-linear-model-importance-sampling); [round 2 A5](../sources/lead/RESEARCH-challengers-v2.md#a5-control-variate-and-importance-sampled-monte-carlo-stands-fused-into-b4).
 
 **2026-12-22, campaign.** Tried on a five-transistor amplifier's offset and a ring's period with mismatch in every transistor, against a harness with a known answer. The control passes its line (under 5x on both kills it): 836 to 1,030x fewer runs for the ring's mean and 61 to 74x for its sigma, 53,000 to 94,000x and 9,500x for the offset with 10 parameters. Split every transistor into twelve small ones, 120 parameters of 26 mV each, and the circuit is no longer near linear: 3.9 to 4.6x and 1.9 to 2.0x. **The shift to the linear model's failure point fails**: on an SRAM write it points 14 sigma out where the failure lies at 3.9, and the estimate is zero. On a card a run is a lane, so runs saved are lanes saved on either machine. [report](../../../research/campaign/evaluations/REPORT.md), `estimators.py`.
+
+**2026-12-26, cleanup.** `src/estimate` is gone ([R16](../../DECISIONS.md#the-registered-items-and-the-time-loop)); the control was built there as one weight function and one linear surrogate that no analysis called.
 
 ### r1-A4 One nominal factor for every lane: TAKEN
 
@@ -48,9 +50,11 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Reasoning.** 580 times fewer passes than plain sampling for the mean and 82 for the second moment, with no refactor; 590 at 400 mismatch parameters on one 120-unknown cascade. It stands 1.68 times above the floor of its own control variate under independent sampling.
 - **Assumed; does it still hold?** The structure holds; the size is from toys at DC. Passes became ten times cheaper for every estimator alike.
 - **Improve or reopen.** Plan step 5: admitted by features, Sobol points, mean-shift sampling, unbiased against plain sampling. Dead as a default if level 2's variance is over a quarter of level 1's.
-- **Evidence.** measured, toys; built, pinned. [round 2 B4](../sources/lead/RESEARCH-challengers-v2.md#b4-iteration-level-multilevel-monte-carlo-on-a-shared-factor-new-estimator-fuses-a4-a5-a14-and-a6s-adjoint); [build brief 2.5](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research); [round-3 audit (g) The ensemble](../sources/lead/round3-AUDIT.md#g-the-ensemble-estimators); [FIDELITY 1. The fidelity table](../sources/lead/FIDELITY.md#1-the-fidelity-table); [PLAN Step 5](../sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan). Code: `src/estimate/multilevel.zig`; example `multilevel_monte_carlo.py`.
+- **Evidence.** measured, toys; built, pinned. [round 2 B4](../sources/lead/RESEARCH-challengers-v2.md#b4-iteration-level-multilevel-monte-carlo-on-a-shared-factor-new-estimator-fuses-a4-a5-a14-and-a6s-adjoint); [build brief 2.5](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research); [round-3 audit (g) The ensemble](../sources/lead/round3-AUDIT.md#g-the-ensemble-estimators); [FIDELITY 1. The fidelity table](../sources/lead/FIDELITY.md#1-the-fidelity-table); [PLAN Step 5](../sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan). Example `multilevel_monte_carlo.py`.
 
 **2026-12-22, campaign.** Killed by its line on real BSIM4. On the nominal factor a chord pass does not contract at a mismatch of 7.5 mV: the second and third passes leave as much as the first. The obvious repair, every lane started where the linear model puts it, makes the first level 1,000 times smaller and leaves the ratio at 1.14 and 0.49. At 3 mV it contracts (7x a pass), as on the toys that made its name. Its control variate, r1-A5, is all of its gain. On a card its levels do not shorten the chain: the last level still runs every pass, and passes saved in the others are work. [report](../../../research/campaign/evaluations/REPORT.md).
+
+**2026-12-26, cleanup.** `src/estimate` is gone ([R16](../../DECISIONS.md#the-registered-items-and-the-time-loop)); nobody could reach it but its tests. The chord on one nominal factor stays under its pin.
 
 ### r2-B4f32 A cheap level in f32: DISCARDED with r2-B4 (it works; what it speeds does not)
 
@@ -70,7 +74,7 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Reasoning.** 15 to 53 times less variance on B4's first level at 64 to 1,024 lanes with six parameters; 3 to 5.5 on a 2-sigma indicator. Published: 1.9 to 51 times at 31 to 403 variables with the dimensions ordered by importance.
 - **Assumed; does it still hold?** Holds. In 96 dimensions 24.8 in plain order; putting the gradient first made it worse (13.2), against expectation.
 - **Improve or reopen.** A deck with 100 or more parameters. Dead under 2 at 1,024 lanes.
-- **Evidence.** measured, toy; published. [r3 crossfield X4](../sources/r3/crossfield/REPORT.md#x4-scrambled-sobol-lanes-under-the-b4-telescope); [round-3 audit (g) The ensemble](../sources/lead/round3-AUDIT.md#g-the-ensemble-estimators); [PLAN Step 5](../sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan). Code: `src/estimate/points.zig`.
+- **Evidence.** measured, toy; published. [r3 crossfield X4](../sources/r3/crossfield/REPORT.md#x4-scrambled-sobol-lanes-under-the-b4-telescope); [round-3 audit (g) The ensemble](../sources/lead/round3-AUDIT.md#g-the-ensemble-estimators); [PLAN Step 5](../sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan).
 
 **2026-12-22, campaign.** Passes its line (2x at 1,024 runs) for the mean everywhere, from 39x at 256 runs with 120 parameters to 8,400x at 1,024 with 10, and for sigma up to 20 parameters (6 to 137x). For **sigma with 120 parameters it is 1.4 to 1.7x, under the line**. With the linear control: 24,000x on the ring's mean, at least. On a card a run is a lane, so runs saved are lanes saved on either machine; the points are made in index order, so a lane can make its own. [report](../../../research/campaign/evaluations/REPORT.md).
 

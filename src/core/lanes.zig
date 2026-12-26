@@ -26,7 +26,6 @@
 //!     - `pub inline fn lane(v: V, l: usize) T`
 //!     - `pub inline fn both(a: Mask, b: Mask) Mask`, `either`, `not`
 //!     - `pub inline fn each(m: Mask) Iter`, `pub const Iter`, `Iter.next`
-//! - `pub fn Of(comptime V: type) type`: the family whose `V` is `V`.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -164,14 +163,6 @@ pub fn Lanes(comptime T: type, comptime W: usize) type {
     };
 }
 
-/// The `Lanes` whose `V` is `V`: `f32`, `f64`, or a vector of either.
-pub fn Of(comptime V: type) type {
-    return switch (@typeInfo(V)) {
-        .vector => |vector| Lanes(vector.child, vector.len),
-        else => Lanes(V, 1),
-    };
-}
-
 // ---- private ----
 
 /// Whether a plane of type `Plane` carries its length: a slice or a pointer
@@ -235,7 +226,6 @@ fn expectScalarAgreement(comptime T: type, comptime W: usize) !void {
     try testing.expectEqual(@as(T, 3), L.lane(L.splat(3), W - 1));
     try testing.expect(!L.any(L.none));
     try testing.expect(L.all(L.every));
-    try testing.expect(Of(L.V) == L);
 }
 
 test "load and store move exactly W adjacent values" {

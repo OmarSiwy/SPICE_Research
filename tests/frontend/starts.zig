@@ -2,37 +2,20 @@
 //! call, beside an `.ic`; and what cannot start so.
 //! Cites: ngspice 47 `spicelib/devices/cap/capload.c`, `ind/indload.c`; docs/DECISIONS.md NL32.
 //!
-//! Contents:
-//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+//! Contents: tests only.
 
 const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const exec = @import("exec");
 const frontend = @import("frontend");
-const plan = @import("plan");
-const run = @import("run");
-
-const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
-
-const Unpinned = struct {
-    pub fn prepare(_: Unpinned, _: *run.Session) void {}
-};
+const asks = @import("asked.zig");
 
 // ---- private ----
 
 /// The first plot of the deck `text`, run on one worker; in `arena`.
 fn answer(arena: Allocator, notes: *frontend.Notes, text: []const u8) !core.Result {
-    const gpa = testing.allocator;
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var deck = try frontend.readText(gpa, testing.io, &pool, notes, "deck", text);
-    defer deck.deinit();
-    var memory: run.Memory = .init(gpa, testing.io);
-    defer memory.deinit();
-    const told = try deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, Unpinned{});
-    return told.results[0];
+    return (try asks.answerWith(arena, notes, text)).results[0];
 }
 
 /// `name` at `time`, on the straight line between the points around it.
