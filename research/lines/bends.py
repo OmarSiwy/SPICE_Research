@@ -15,6 +15,8 @@ Fixed before the first run as well:
 - A ramp without a known point in its middle: a step of the old rule's run that holds over 5% of a node's swing, with under a tenth of that in each of
   the steps beside it, and inside of which another accepted point, less the delay of a line of the deck, falls. By nodes, not by waves: a node of a
   matched end is the wave but for a factor.
+- A deck that holds a line only by its exception is named: on the corpus' four TXL decks ngspice's own error is its model's, hundreds of millivolts,
+  and a tenth of that would let anything pass.
 Millivolts over all nodes that both runs name, on 20,001 instants of the run. ngspice runs with KLU; its fine run stands beside for comparison alone.
 """
 import csv,os,random,re,subprocess,sys,tempfile
@@ -93,7 +95,8 @@ def main():
     whole=[r for r in R if "gone" not in r]; small=lambda r,k:"ng" in r and max(r["old"][k],r["new"][k])<.1*r["ng"][k]
     for line,k,most in ((1,0,1.05),(2,1,1.2)):
         fit=[r for r in whole if r["apart"][k]<=.1*min(r["old"][k],r["new"][k])]; bad=[f"{r['deck']} {r['new'][k]/r['old'][k]:.2f}" for r in fit if r["new"][k]>most*r["old"][k] and not small(r,k)]
-        print(f"line {line}: {'MISSED by '+', '.join(bad) if bad else 'held'}; judged by {len(fit)} decks; cannot judge: {', '.join(r['deck'] for r in whole if r not in fit) or 'none'}")
+        spared=[f"{r['deck']} {r['new'][k]/r['old'][k]:.2f}" for r in fit if r["new"][k]>most*r["old"][k] and small(r,k)]
+        print(f"line {line}: {'MISSED by '+', '.join(bad) if bad else 'held'}; held by the exception alone: {', '.join(spared) or 'none'}; judged by {len(fit)} decks; cannot judge: {', '.join(r['deck'] for r in whole if r not in fit) or 'none'}")
     P=[sum(r["points"][k] for r in whole) for k in (0,1)]; bad=[f"{r['deck']} {r['points'][1]/r['points'][0]:.3f}" for r in whole if r["points"][1]>1.05*r["points"][0]]
     print(f"line 3: {'MISSED' if bad or P[1]>1.01*P[0] else 'held'}; {P[0]} points by the old rule, {P[1]} by the new, {P[1]/P[0]:.4f}; over 1.05: {', '.join(bad) or 'none'}")
     seen=[r for r in whole if r["blind"]]; fit=[r for r in seen if r["apart"][0]<=.1*min(r["old"][0],r["new"][0])]; bad=[f"{r['deck']} {r['new'][0]/r['old'][0]:.3f}" for r in fit if r["new"][0]>=r["old"][0]]
