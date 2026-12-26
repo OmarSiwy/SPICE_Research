@@ -24,11 +24,6 @@ const Circuit = core.circuit.Circuit;
 /// An unknown of no such wire.
 pub const none = std.math.maxInt(u32);
 
-/// A link of less than this share of the strongest on either side says nothing in a matrix that has both: seven digits are left of it.
-const share = 1e-9;
-/// More siemens than a device passes: a junction at a hundred amperes. One that passes more is met by the full look.
-const device_most = 1e4;
-
 /// The tables of one circuit, and the wires of the last look.
 pub const Wires = struct {
     arena: std.heap.ArenaAllocator,
@@ -233,6 +228,11 @@ pub const Wires = struct {
         wires.strongest[b] = @max(most, if (std.math.isInf(link.siemens)) 0 else link.siemens);
     }
 };
+
+/// A link of less than this share of the strongest on either side says nothing in a matrix that has both: seven digits are left of it.
+const share = 1e-9;
+/// More siemens than a device passes: a junction at a hundred amperes. One that passes more is met by the full look.
+const device_most = 1e4;
 
 /// A pair of unknowns that pass current to each other, and how strongly.
 const Link = struct { a: u32, b: u32, siemens: f64 };

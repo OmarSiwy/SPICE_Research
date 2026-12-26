@@ -26,12 +26,6 @@ const island = "vi i1 0 5\nci1 i1 i2 1p\nci2 i2 0 3p\n";
 
 /// The volts of `nodes` at the operating point of `cards`, or null where it has none.
 fn rest(comptime nodes: []const []const u8, cards: []const u8) !?[nodes.len]f64 {
-    var weak = false;
-    return restHeard(nodes, cards, &weak);
-}
-
-/// The same, and whether the user hears that the level of a wire of nodes `w` hangs on the last digits of what holds it.
-fn restHeard(comptime nodes: []const []const u8, cards: []const u8, weak: *bool) !?[nodes.len]f64 {
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -45,9 +39,6 @@ fn restHeard(comptime nodes: []const []const u8, cards: []const u8, weak: *bool)
     var memory: run.Memory = .init(gpa, testing.io);
     defer memory.deinit();
     const told = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Unpinned{});
-    weak.* = for (notes.rows.items) |note| {
-        if (std.mem.startsWith(u8, note.text, "what holds the wire at w")) break true;
-    } else false;
     if (told.statuses[0] != .complete) return null;
     var volts: [nodes.len]f64 = undefined;
     for (&volts, nodes) |*value, node| value.* = for (told.results[0].varnames, told.results[0].data) |name, volt| {
@@ -174,31 +165,41 @@ test "a wire with a joint of milli-ohms stands at its volts, though what is left
     try testing.expect(gated[1] < 1);
 }
 
-test "a leak under the least pivot holds a wire at its volts, and none is told where rounding holds it" {
-    // Oracle: by hand. No current flows, so the wire stands at the 1.8 V behind its leak, whatever that is. `sprack`: from 1e13 ohm up, 1e-13 S, the least pivot, such a wire
-    // had its point by the luck of drawn signs and then none. At 1e17 ohm the leak is less than the last digit of the wire's 0.1 S: nobody can tell its level.
-    inline for (.{ "9.9e12", "1.01e13", "1.1e13", "1e14" }) |ohms| {
-        errdefer std.debug.print("{s} ohm\n", .{ohms});
-        const volts = (try rest(&.{ "v(w0)", "v(w1)" }, "va a 0 1.8\nrl w0 a " ++ ohms ++ "\nr1 w1 w0 10\nr2 w2 w1 33\nc1 w0 0 1p\n")).?;
-        for (volts) |volt| try testing.expectApproxEqAbs(1.8, volt, 0.03 * 1.8);
-    }
-    try testing.expectEqual(null, try rest(&.{"v(w0)"}, "va a 0 1.8\nrl w0 a 1e17\nr1 w1 w0 10\nr2 w2 w1 33\nc1 w0 0 1p\n"));
+test "a leak holds a wire at its volts, however little it is beside the wire's own resistors" {
+    // Oracle: by hand. No current flows, so the wire stands at the 1.8 V behind its leak, whatever that is: what its own resistors pass is no part of the sum.
+    // `sprack`: from 1e13 ohm up, 1e-13 S, the least pivot, it had its point by luck or none; `rivals`: 1.34e12 ohm and 0.1 milli-ohm, -1.6e10 V told.
+    inline for (.{ "9.9e12", "1.01e13", "1e15", "1e17" }) |ohms| inline for (.{ "10", "5m", "1u" }) |wire| {
+        errdefer std.debug.print("{s} ohm and {s}\n", .{ ohms, wire });
+        const volts = (try rest(&.{ "v(w0)", "v(w2)" }, "va a 0 1.8\nrl w0 a " ++ ohms ++ "\nr1 w1 w0 " ++ wire ++ "\nr2 w2 w1 33\nc1 w0 0 1p\n")).?;
+        for (volts) |volt| try testing.expectApproxEqAbs(1.8, volt, 1e-3 * 1.8);
+    };
 }
 
-test "a level that hangs on the last digits of a leak is told with a word on it, whichever way it was found" {
-    // Oracle: by hand. 10 ohm beside a leak of G leave 1e-17 of a siemens to rounding: 1e-5 of 1e-12 S, under `reltol`, and 1e-2 of 1e-15 S. The first two find
-    // their point at once, the third by the last solve alone; beside a diode that conducts the second goes the long way.
-    const wire = "va a 0 1.8\nr1 w0 w1 10\nc1 w0 0 1p\n";
-    for ([_]struct { []const u8, bool }{
-        .{ wire ++ "rl w0 a 1e12\n", false },
-        .{ "va a 0 1.8\nr1 w0 w1 10m\nc1 w0 0 1p\nrl w0 a 5e12\n", true },
-        .{ wire ++ "rl w0 a 1e15\n", true },
-        .{ wire ++ "rl w0 a 1e15\nd1 a 0 dd\n.model dd d is=1e-14\n", true },
-    }) |case| {
-        errdefer std.debug.print("{s}\n", .{case[0]});
-        var heard = false;
-        const volts = (try restHeard(&.{"v(w0)"}, case[0], &heard)).?;
-        try testing.expectApproxEqAbs(1.8, volts[0], @as(f64, if (case[1]) 0.18 else 0.0018));
-        try testing.expectEqual(case[1], heard);
+test "a gate on a wire stands where its capacitors have it, however small its resistors are, and its transistor with it" {
+    // Oracle: by hand. A capacitor without charge has no volts across it, and the transistor has no oxide: the gate stands at the supply. The drain is
+    // 1.2 V less 1 kilohm of a saturated transistor's current. `sprack`: 1.144 V were told for 5 and 50 milli-ohm on 1 fF, and 9.66 V with 5 milli-ohm on 100 fF.
+    const stage = "vs s 0 1.2\nrd s d 1k\nm1 d w4 0 0 n w=5u l=1u\n.model n nmos level=1 vto=0.7 kp=100u lambda=0.02\n";
+    inline for (.{ "r1 w1 w0 0.05\nr2 w2 w1 1k\nr3 w3 w2 4.7k\nr4 w4 w1 0.5\nc0 w3 s 1f\n", "r1 w1 w0 22k\nr2 w2 w1 22k\nr3 w3 w2 5m\nr4 w4 w3 22k\nc0 w1 s 100f\n" }) |wire| {
+        const volts = (try rest(&.{ "v(w0)", "v(w4)", "v(d)" }, stage ++ wire)).?;
+        for (volts[0..2]) |volt| try testing.expectApproxEqAbs(1.2, volt, 2e-4);
+        try testing.expectApproxEqAbs(1.2 - 1e3 * 0.5 * 5e-4 * 0.5 * 0.5 * (1 + 0.02 * volts[2]), volts[2], 1e-3);
+    }
+}
+
+test "a shut transistor and its gmin hold a wire of milli-ohms at the volts behind them" {
+    // Oracle: by hand. Nothing flows, so the wire stands at the 0.3 V of the transistor's other three terminals. `rivals`: -0.70 V told, complete; the junction to the
+    // bulk is then open by a volt.
+    const volts = (try rest(&.{ "v(w)", "v(x)" }, "vs s 0 0.3\nr1 n1 s 25\nm1 w n1 n1 n1 ml w=1u l=1u\nr2 w x 3m\nc1 w 0 30f\nc2 x 0 32f\n.model ml nmos level=1 vto=1 kp=1u is=1e-40\n.options gmin=1e-15\n")).?;
+    for (volts) |volt| try testing.expectApproxEqAbs(0.3, volt, 1e-4);
+}
+
+test "a wire that acts back on itself through what it drives comes to its level" {
+    // Oracle: by hand. The stage's output is 1.8 V less 80 volts for each volt of its gate over 0.5 V, and a tenth of it comes back by charge: 1 aF from the output and
+    // 9 aF from ground leave g = 0.1 o, so g = 0.1 (1.8 + 40) / (1 + 8). A step by the wire's own capacitance alone comes back eightfold, and the rounds run away.
+    inline for (.{ "1m", "10u" }) |ohms| {
+        errdefer std.debug.print("{s} ohm\n", .{ohms});
+        const volts = (try rest(&.{ "v(g)", "v(h)", "v(o)" }, "b1 o 0 v=1.8-80*(v(h)-0.5)\nr1 g h " ++ ohms ++ "\nc1 o g 1e-18\nc2 g 0 9e-18\n")).?;
+        for (volts[0..2]) |volt| try testing.expectApproxEqAbs(4.18 / 9.0, volt, 1e-6);
+        try testing.expectApproxEqAbs(41.8 / 9.0, volts[2], 1e-4);
     }
 }
