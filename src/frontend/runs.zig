@@ -265,6 +265,11 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     try sayStopped(deck, notes, job, &report);
     try sayShort(deck, notes, job, &report);
     if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift);
+    const weak = report.weak;
+    if (weak.off > 0) {
+        const name = if (weak.unknown < job.built.circuit.nodeCount()) job.built.circuit.nodeName(.from(weak.unknown)) else "a node inside a device";
+        try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "what holds {s} is among the last digits of the conductances beside it: its level may be off by {d:.1}%", .{ name, 100 * weak.off });
+    }
     if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node);
     return for (report.plans) |planned| {
         if (planned) |known| if (known.where.evaluate != .cpu) break true;
@@ -503,7 +508,7 @@ fn sayAdrift(deck: *const Deck, notes: *Notes, job: *const Job, nodes: []const c
     var named: std.ArrayList(u8) = .empty;
     for (nodes[0..@min(nodes.len, 8)]) |node| try named.print(arena, " {s}", .{job.built.circuit.nodeName(.from(node.index()))});
     if (nodes.len > 8) try named.print(arena, " and {d} more", .{nodes.len - 8});
-    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "no DC current reaches{s}: such a node stands where its capacitors divide the voltage when all start without charge, and an operating point fails where it has none", .{named.items});
+    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "no DC current reaches{s}: such a node stands where its capacitors divide the voltage when all start without charge, may drift from there in a long run, and an operating point fails where it has none", .{named.items});
 }
 
 /// Says that an operating point has cells between two states, and how a user chooses.

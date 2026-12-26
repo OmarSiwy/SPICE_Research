@@ -264,7 +264,7 @@ pub fn areTied(gpa: Allocator, circuit: *const Circuit) Allocator.Error!bool {
 /// strayed at its point. The caller owns them. Errors: `OutOfMemory`.
 pub fn told(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, records: []const Record, asked: bool) Allocator.Error![]const core.UnknownId {
     if (asked or for (records) |record| (if (record.adrift) break true) else false) return of(gpa, circuit, pool, site, null);
-    const stray = for (records) |record| (if (record.stray) |node| break node) else return &.{};
+    const stray = for (records) |record| (if (std.math.isInf(record.loose.off)) break record.loose.unknown) else return &.{};
     return gpa.dupe(core.UnknownId, &.{.from(stray)});
 }
 

@@ -164,3 +164,14 @@ test "a wire with a joint of milli-ohms stands at its volts, though what is left
     try testing.expectApproxEqAbs(3.75, gated[0], 1e-3);
     try testing.expect(gated[1] < 1);
 }
+
+test "a leak under the least pivot holds a wire at its volts, and none is told where rounding holds it" {
+    // Oracle: by hand. No current flows, so the wire stands at the 1.8 V behind its leak, whatever that is. `sprack`: from 1e13 ohm up, 1e-13 S, the least pivot, such a wire
+    // had its point by the luck of drawn signs and then none. At 1e17 ohm the leak is less than the last digit of the wire's 0.1 S: nobody can tell its level.
+    inline for (.{ "9.9e12", "1.01e13", "1.1e13", "1e14" }) |ohms| {
+        errdefer std.debug.print("{s} ohm\n", .{ohms});
+        const volts = (try rest(&.{ "v(w0)", "v(w1)" }, "va a 0 1.8\nrl w0 a " ++ ohms ++ "\nr1 w1 w0 10\nr2 w2 w1 33\nc1 w0 0 1p\n")).?;
+        for (volts) |volt| try testing.expectApproxEqAbs(1.8, volt, 0.03 * 1.8);
+    }
+    try testing.expectEqual(null, try rest(&.{"v(w0)"}, "va a 0 1.8\nrl w0 a 1e17\nr1 w1 w0 10\nr2 w2 w1 33\nc1 w0 0 1p\n"));
+}
