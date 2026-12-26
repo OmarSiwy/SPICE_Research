@@ -1914,7 +1914,10 @@ recorded; where an earlier entry holds it, this names it.
 - **6.3** (which classes the planner picks alone): any registered item that
   meets its own oracle (`Contract.proven`) and whose class is within the
   contract's ceiling, and rounding-class solve forms on a card; `.reference`
-  restricts to exact (ARCHITECTURE section 14, `plan.Contract`).
+  restricts to exact (ARCHITECTURE section 14, `plan.Contract`). The contract
+  went on 26 December 2026, for only tests set it: `Item.proven` is what its
+  list was. It is wanted again when somebody asks for a run on exact levers
+  alone and pins (`linear=sparse_lu`, `sweep=cold`, `unknowns=whole`) are too many to write.
 - **6.4** (analysis or solver): P9; periodic steady state is the analysis,
   shooting and harmonic balance its solvers.
 - **6.5** (ngspice parity as an oracle): no. The oracles are the

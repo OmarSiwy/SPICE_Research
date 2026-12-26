@@ -76,7 +76,7 @@ cases.
 | `measure` | `src/output/measure/root.zig` | `core` | `.meas` evaluation over a result | real, ESpice's, without its device passes (DECISIONS G9) |
 | `output` | `src/output/root.zig` | `core`, `measure` | the writers (raw, CSV, PSF, Touchstone, CITI, SST2, FSDB, print), plots and the session | real, ESpice's, unchanged; no importer yet |
 | `sched` | `src/sched/root.zig` | `core`, `exec` | the request tables (queries, edges), the schedule (waves, lane batches, symbolic steps), the run; section 13 | real |
-| `plan` | `src/plan/root.zig` | `core`, `probe`, `exec` | the machine file, problem features, the registered items and the accuracy contract, the cost model, `place` and the plan; section 14 | real |
+| `plan` | `src/plan/root.zig` | `core`, `probe`, `exec` | the machine file, problem features, the registered items, the cost model, `place` and the plan; section 14 | real |
 | `forecast` | `src/forecast/root.zig` | `probe`, `plan`, `events`, `solver` | how long a query will take, as a pure function: its rounds from the step rule, the machine's stage rows, the log's records; section 20 | real |
 | `advise` | `src/advise/root.zig` | `core`, `probe`, `exec`, `events`, `solver`, `device`, `registry`, `circuits`, `bench_cards`, `plan`, `forecast`, `calibrate`, `run` | what a front end calls: the ways to run a session here and their times, a calibration of whole runs, a run's record; section 20 | real |
 | `frontend` | `src/frontend/root.zig` | `core`, `probe`, `exec`, `device`, `plan`, `run`, `output` | the netlist reader: a deck's text to circuits, sessions and named answers; nothing imports it but tests and tools ([FRONTEND.md](FRONTEND.md)) | real |
@@ -436,7 +436,7 @@ error past that). Pole-zero's only solver (DECISIONS SS8).
 
 `core.LeverClass` is `exact`, `rounding`, `tolerance` or `mode`, in order of
 distance from the reference path. Every alternative path declares one, and
-`within(class, ceiling)` is the test a plan uses to admit it.
+a plan says the class of each of its choices.
 
 ## 7. The result boundary
 
@@ -736,11 +736,11 @@ section 7), as this module carries them:
 
 ## 14. Planner (`src/plan/`)
 
-In: a machine file, a problem's features, the accuracy contract and the
+In: a machine file, a problem's features and the
 caller's pins. Out: one `Plan`, or the pin it refused.
 
 ```zig
-const placed = try plan.place(&machine, &features, .{ .proven = proven_items }, .{ .threads = 4 });
+const placed = try plan.place(&machine, &features, .{ .threads = 4 });
 try placed.print(writer);   // for a person
 ```
 
@@ -748,7 +748,7 @@ try placed.print(writer);   // for a person
 |---|---|
 | `machine.zig` | the machine file's schema, `parse`, `write`, `flaw` |
 | `features.zig` | `Features`, the planner's whole view of a problem |
-| `registered.zig` | the registered items, their classes and the features that admit them; the accuracy contract |
+| `registered.zig` | the registered items, their classes, the features that admit them and whether each is proven |
 | `cost.zig` | prices: measured rows times counts, null where a row is absent |
 | `plan.zig` | the plan's types and `print` |
 | `place.zig` | `place` and `refusal` |
@@ -761,11 +761,11 @@ table and a mutable opaque pointer, so neither can be among its arguments.
 a run-time global is possible. `tests/placement/purity.zig` checks both and
 compares the compile-time plan with the run-time one byte for byte.
 
-**Two decisions.** `combine(features, contract, pins)` writes the
+**Two decisions.** `combine(features, pins)` writes the
 combination with the class and reason of each choice; `locate(machine,
-features, contract, pins)` reads it and writes the placement. A machine file
+features, pins)` reads it and writes the placement. A machine file
 can change where and how, never what. The
-suite checks it over 400 generated problems and six contracts on two
+suite checks it over 2,400 generated problems on two
 machines against one with no row.
 
 | Half | Choices |
@@ -773,19 +773,16 @@ machines against one with no row.
 | `Combination` (what) | technique, nonlinear, linear, integrator, steady, initialiser, bypass, estimator |
 | `Placement` (where and how) | unknowns, ordering, evaluate, solve_form, preconditioner, lane_width, threads, window |
 
-Every choice carries a `Class` (`exact`, `rounding`, `tolerance`, `mode`,
-`analysis`, `estimator`) and a `Reason`. `estimate_nanoseconds` holds one
+Every choice carries a `Class` (`exact`, `rounding`, `tolerance`, `mode`)
+and a `Reason`. `estimate_nanoseconds` holds one
 estimate per `probe.Region` for the whole query, null where no row prices
 the region, so the bench can set estimate beside actual per region. A lane
 batch placed by measured lane rows has no estimate per region: those rows
 time the batch whole.
 
-**The accuracy contract** is `Contract { ceiling, proven }`. The planner
-picks a registered item on its own when the features admit it, its class is
-within `ceiling` and it is in `proven` (empty until an item's builder proves
-it against its own oracle). `.reference` sets the ceiling to `exact`: the
-incumbent with exact levers only. A pin of a class the ceiling forbids is
-`error.PinForbidden`, a pin of a field that does not apply is
+**What is chosen.** The planner picks a registered item on its own when the
+features admit it (`Item.admits`) and it has met its own oracle
+(`Item.proven`). A pin of a field that does not apply is
 `error.PinNotApplicable`, a pin the machine cannot serve is
 `error.PinUnavailable`; `refusal` names the field. No pin is replaced.
 
