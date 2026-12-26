@@ -8,7 +8,7 @@
 //! - `pub const LanePlan`: the thin factor's rows laid out in lanes for this host.
 //! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query, workers: u32) sparse_lu.Error!?LanePlan`
 //! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, operations: u64) bool`
-//! - `pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!plan.FixedNodes`
+//! - `pub fn fixedNodes(overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) plan.FixedNodes`
 //! - `pub fn mayClose(overrides: plan.Overrides, queries: []const core.Query, parameters: anytype) bool`
 //! - `pub fn mayReplay(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, parameters: anytype) bool`
 //! - `pub fn readsNoCharge(queries: []const core.Query) bool`
@@ -78,21 +78,14 @@ const Technique = techniques.Module(.charge_flux_mna);
 /// Whether the session may solve on the matrix without the nodes that ideal
 /// sources fix: `.taken_out`, or the first reason against it. One matrix
 /// serves the whole session, so every query's analysis must factor through
-/// `linear.direct` and nothing else, as its file declares (`reduces`); the
-/// contract must allow rounding class; and N2, which splits the whole
-/// matrix itself, or a supply mesh one may tear out of it, keeps it whole.
-pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!plan.FixedNodes {
+/// `linear.direct` and nothing else, as its file declares (`reduces`), and the
+/// contract must allow rounding class.
+pub fn fixedNodes(overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) plan.FixedNodes {
     if (overrides.unknowns == .whole) return .none;
     if (!contract.allows(.rounding)) return .contract_forbids;
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
         inline else => |tag| if (!@hasDecl(analyses.Module(tag), "reduces")) return .read_whole,
     };
-    // N2 may tear a mesh out of the whole matrix, never of a linear circuit, which factors once; a session whose transient may hold a factor has the better of it without.
-    if (overrides.linear == null and !circuit.isLinear() and contract.allows(plan.Item.torn_krylov.class()) and !mayHold(circuit, overrides, contract, queries)) {
-        var blocks = try core.classes.meshBlocks(gpa, circuit, plan.mesh_block_unknowns_min);
-        defer blocks.deinit(gpa);
-        if (blocks.count() != 0) return .mesh_may_tear;
-    }
     return .taken_out;
 }
 

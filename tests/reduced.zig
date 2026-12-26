@@ -371,11 +371,10 @@ test "each lane of a supply sweep has the bytes of its run alone, at every width
     };
 }
 
-test "a session that reads the whole matrix, forbids rounding or may tear a mesh keeps it, by name and bit for bit" {
+test "a session that reads the whole matrix or forbids rounding keeps it, by name and bit for bit; one with a supply mesh does not" {
     // Oracle: the run that pins the whole matrix, bit for bit, and the plan's reason. An AC
-    // sweep factors G + jwC itself; the reference contract holds exact choices only; the
-    // grid's two meshes of 144 points are over the 64 that N2 tears. A pin of the reduced
-    // matrix is refused in each, and taken on the grid once the direct solver is pinned.
+    // sweep factors G + jwC itself; the reference contract holds exact choices only. A pin of the reduced
+    // matrix is refused in each. The grid's two meshes of 144 points were kept whole for a solver that tore them, until 26 December 2026.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var circuit = try everySource(testing.allocator);
@@ -392,7 +391,6 @@ test "a session that reads the whole matrix, forbids rounding or may tear a mesh
     for ([_]Case{
         .{ .circuit = &circuit, .asked = small, .reason = .matrix_read_whole, .cause = error.PinNotApplicable },
         .{ .circuit = &circuit, .asked = .{ .queries = &one_op, .parameters = .{ .op = &.{.{}} }, .contract = .reference }, .reason = .contract_forbids, .cause = error.PinForbidden },
-        .{ .circuit = &grid, .asked = .{ .queries = &one_op, .parameters = .{ .op = &.{.{}} } }, .reason = .mesh_may_tear, .cause = error.PinNotApplicable },
     }) |case| {
         try expectWhole(arena.allocator(), case.circuit, case.asked, case.reason);
         const refused = try solve(arena.allocator(), case.circuit, pinned(case.asked, .reduced));
@@ -404,7 +402,7 @@ test "a session that reads the whole matrix, forbids rounding or may tear a mesh
         }
         try testing.expect(refused.refusals[0] != null);
     }
-    _ = try expectSame(arena.allocator(), &grid, .{ .queries = &one_op, .parameters = .{ .op = &.{.{}} }, .pins = .{ .linear = .sparse_lu } });
+    _ = try expectSame(arena.allocator(), &grid, .{ .queries = &one_op, .parameters = .{ .op = &.{.{}} } });
 }
 
 test "two sources on one node and sources in a loop are singular with the fixed nodes and without them" {
