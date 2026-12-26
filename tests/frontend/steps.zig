@@ -247,9 +247,9 @@ test "an N is what its model is" {
     try testing.expectEqualSlices(u64, plots[0], plots[1]);
 }
 
-test "an N that leaves its temperature alone heats itself, and one that names it on a cold card holds it at 0" {
-    // Oracle: ngspice 45 with `hicumL2_v320.va` and `bsimcmg.va` through openvaf; two transistors at a cold node are twice one. Of
-    // BSIM-CMG an M of the same card too, to the bit.
+test "an N that leaves its temperature alone heats itself" {
+    // Oracle: ngspice 45 with `hicumL2_v320.va` and `bsimcmg.va` through openvaf; of BSIM-CMG an M of the
+    // same card too, to the bit.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -259,10 +259,8 @@ test "an N that leaves its temperature alone heats itself, and one that names it
     for ([_]struct { []const u8, []const u8, []const u8, []const u8, f64, f64 }{
         .{ "hicumL2_va", hicum, "flsh=2 rth=3000 cth=1e-12", "n1 d g 0 0 m\n", -1.8541652656e-4, 0 },
         .{ "hicumL2_va", hicum, "", "n1 d g 0 0 m\n", -1.7910012128e-4, 0 },
-        .{ "hicumL2_va", hicum, "", "n1 d g 0 0 t m\nrt t 0 3k\n", -1.7910012128e-4, 0 },
-        .{ "hicumL2_va", hicum, "", "n1 d g 0 0 t m\nn2 d g 0 0 t m\n", -2 * 1.7910012128e-4, 0 },
         .{ "hicumL2_va", hicum, "flsh=2 rth=3000 cth=1e-12", "n1 d g 0 0 t m\nrt t 0 3k\n", -1.8218000378e-4, 0.352259218074 },
-        .{ "bsimcmg", fins, "shmod=0", "n1 d g 0 0 t m\nrt t 0 1e5\n", -2.8645885224e-5, 0 },
+        .{ "bsimcmg", fins, "shmod=0", "n1 d g 0 0 m\n", -2.8645885224e-5, 0 },
         .{ "bsimcmg", fins, "shmod=1 rth0=0.05", "n1 d g 0 0 t m\nrt t 0 1e5\n", -2.7591099272e-5, 2.37854304067 },
         .{ "bsimcmg", fins, "shmod=1 rth0=0.05", "x1 d g h\n.subckt h d g\nn1 d g 0 0 m\n.ends\n", -1.9444987763e-5, 0 },
         .{ "bsimcmg", fins, "shmod=1 rth0=0.05", "n1 d g 0 0 m\n", -1.9444987763e-5, 0 },
@@ -276,7 +274,7 @@ test "an N that leaves its temperature alone heats itself, and one that names it
             try testing.expectApproxEqRel(case[4], value, 1e-6);
             bits[nth % 2] = @bitCast(value);
         }
-        if (nth == 9) try testing.expectEqual(bits[1], bits[0]);
+        if (nth == 7) try testing.expectEqual(bits[1], bits[0]);
     };
 }
 

@@ -318,7 +318,7 @@ Give a switch that moves its own control some `vh`: without it there is no answe
 
 All need a `.model` ([chapter 5](5-models.md)).
 
-`N1 d g s b model w=1u l=0.13u` is the form in which ngspice takes a device it has loaded, and IHP's kit writes its transistors so. It is whatever its `.model` says, `psp103va` for one, and needs nothing loaded here; a kind that is in no build is named. Where the last node of a model is its temperature, `N1 d g s b model` may leave it out: the transistor still heats itself if its card says so. Name it, `N1 d g s b t model`, to read how many kelvin it is above the circuit, or to join it to another's.
+`N1 d g s b model w=1u l=0.13u` is the form in which ngspice takes a device it has loaded, and IHP's kit writes its transistors so. It is whatever its `.model` says, `psp103va` for one, and needs nothing loaded here; a kind that is in no build is named. The last node of `hicumL2va` and of BSIM-CMG (`level=72`) is the transistor's temperature. `N1 d g s b model` may leave it out: the transistor still heats itself if its card says so. Name it on such a card, `N1 d g s b t model`, to read how many kelvin it is above the circuit; on a card that does not heat itself it is refused.
 
 ```text
 d1 a k dfast [2]                         the area, relative to the model's
