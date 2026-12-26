@@ -360,6 +360,37 @@ test "charge/flux MNA provides what every analysis the matrix marks native needs
     try testing.expect(technique.provides.subsetOf(used));
 }
 
+test "the symbolic step is taken once for the circuit, however many analyses, batches and workers there are" {
+    // Oracle: a session of one operating point, which has one batch. An operating point at two supplies, a sweep over the second and a
+    // transient on the first are four batches in two waves; the probe counts the same symbolic regions, and none with the probe off.
+    const gpa = testing.allocator;
+    var circuit = try shared_example.build(gpa, .reference);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const alone = [_]core.Query{.{ .analysis = run.tagOf("op"), .params = 0 }};
+    const many = [_]core.Query{ alone[0], .{ .analysis = run.tagOf("op"), .params = 1 }, .{ .analysis = run.tagOf("dc"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 0 } };
+    var once: ?u64 = null;
+    for ([_]struct { []const core.Query, u32 }{ .{ &alone, 1 }, .{ &many, 1 }, .{ &many, 3 } }) |case| {
+        const queries, const workers = case;
+        var pool: exec.Pool = try .init(gpa, testing.io, workers);
+        defer pool.deinit(gpa);
+        var ledger: probe.Ledger = try .init(gpa, workers, run.rows_per_query * many.len);
+        defer ledger.deinit(gpa);
+        const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &circuit,
+            .queries = queries,
+            .parameters = .{ .op = &.{ .{}, .{ .source = .from(1), .volts = 0.8 } }, .dc = &.{.{ .swept = .{ .source = .from(1) }, .start = 0, .stop = 1, .step = 0.5 }}, .tran = &.{.{ .end = 1e-6, .print_step = 1e-7 }} },
+            .machine = &machine,
+        });
+        for (report.statuses) |status| try testing.expectEqual(sched.Status.complete, status);
+        var calls: u64 = 0;
+        for (0..run.rows_per_query * many.len) |row| calls += ledger.totals(.from(row), .symbolic).calls;
+        if (once) |wanted| try testing.expectEqual(wanted, calls) else once = calls;
+    }
+    if (probe.enabled) try testing.expect(once.? > 0);
+}
+
 test "a row whose prerequisite failed is cancelled: it evaluates nothing and publishes no point" {
     // Oracle: the scheduler's own rule (`sched.Status.cancelled`: the lane never ran). One
     // Newton iteration and no stepping leave the operating point unconverged, so the

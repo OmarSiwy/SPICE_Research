@@ -1,15 +1,14 @@
 //! The schedule: the request tables in, waves of lane batches out. A wave is
 //! one ready set of the dependency DAG (every row whose prerequisites are in
-//! earlier waves); inside a wave, rows of one lane family on one sparsity
-//! pattern become one lane batch, and each pattern's symbolic work is listed
-//! once, before its first use. The result is a pure function of the tables:
-//! no job count, no clock and no completion order enters it, so it can be
-//! printed without running and one job and N jobs execute the same batches.
+//! earlier waves); inside a wave, rows of one analysis that forms batches
+//! become one lane batch. The result is a pure function of the tables:
+//! no job count, no clock and no completion order enters it, so one job and
+//! N jobs execute the same batches.
 //!
 //! The six rules that keep lanes independent (ESpice's, section 7), as this
 //! module carries them; `tests/schedule.zig` names the rule each test checks:
-//! 1. symbolic work is keyed by the pattern alone, never by a batch or its
-//!    first lane (`symbolic`, asserted unique in `build`);
+//! 1. symbolic work belongs to the circuit alone, never to a batch or its
+//!    first lane: the spine does it once, before any batch;
 //! 2. a batch is fixed when the schedule is built and no outcome regroups it
 //!    (`run` takes the schedule as a constant);
 //! 3. nothing here depends on how many lanes failed (`run` cancels a row on
@@ -36,21 +35,17 @@
 //!     - `pub fn queryCount(schedule: Schedule) u32`
 //!     - `pub fn wave(schedule: Schedule, index: u32) exec.Block`
 //!     - `pub fn batch(schedule: Schedule, id: BatchId) Batch`
-//!     - `pub fn symbolicOf(schedule: Schedule, wave_index: u32) []const PatternId`
 //!     - `pub fn prerequisitesOf(schedule: Schedule, query: QueryId) []const QueryId`
 //!     - `pub fn inherited(schedule: *const Schedule, values: anytype, row: QueryId) @TypeOf(values[0])`: a row's, or what it needed's.
 //!     - `pub fn laneOf(schedule: Schedule, query: QueryId) u32`
-//!     - `pub fn print(schedule: Schedule, writer: *std.Io.Writer, names: []const []const u8) std.Io.Writer.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
-const requesting = @import("requests.zig");
 const QueryId = core.QueryId;
-const PatternId = requesting.PatternId;
-const Requests = requesting.Requests;
+const Requests = @import("requests.zig").Requests;
 
 /// One lane batch of a schedule, numbered in execution order: wave by wave,
 /// and inside a wave by the batch's first row. Its own handle kind, apart
@@ -69,15 +64,13 @@ pub const Limits = struct {
 };
 
 /// One lane batch: rows that run as the lanes of one kernel batch. Every
-/// lane has the same analysis and the same pattern. A view into the
-/// schedule; valid until `Schedule.deinit`.
+/// lane has the same analysis. A view into the schedule; valid until
+/// `Schedule.deinit`.
 pub const Batch = struct {
     /// The analysis tag every lane shares.
     analysis: u16,
-    /// The sparsity pattern every lane shares, or `.none`.
-    pattern: PatternId,
-    /// Rows of this lane family in the whole session: the batch dimension a
-    /// planner places on, the same for every batch the family was cut into.
+    /// Rows of this analysis in the whole session: the batch dimension a
+    /// planner places on, the same for every batch they were cut into.
     population: u32,
     /// The rows, ascending.
     lanes: []const QueryId,
@@ -102,11 +95,7 @@ pub const Schedule = struct {
     /// The position of each row in `lanes`.
     lane_of: []const u32,
     batch_analysis: []const u16,
-    batch_pattern: []const PatternId,
     batch_population: []const u32,
-    /// Wave `w` first uses patterns `symbolic[symbolic_starts[w] .. symbolic_starts[w + 1]]`.
-    symbolic_starts: []const u32,
-    symbolic: []const PatternId,
     /// Row `q` needs rows `prerequisites[prerequisite_starts[q] .. prerequisite_starts[q + 1]]`.
     prerequisite_starts: []const u32,
     prerequisites: []const QueryId,
@@ -127,8 +116,7 @@ pub const Schedule = struct {
         const kept = arena.allocator();
         const scratch = scratch_arena.allocator();
 
-        const queries = requests.rows.column(.query);
-        const patterns = requests.rows.column(.pattern);
+        const queries = requests.rows.items;
         const row_count: u32 = requests.queryCount();
         const edge_prerequisites = requests.edges.column(.prerequisite);
         const edge_dependents = requests.edges.column(.dependent);
@@ -140,29 +128,27 @@ pub const Schedule = struct {
         // Rows of each wave, ascending: a counting sort keeps row order.
         const wave_rows = try bucket(scratch, waves.of_row, waves.count);
 
-        const families = try population(scratch, queries, patterns, limits.forms_lane_batches);
+        // Rows of each analysis in the whole session.
+        const population = try scratch.alloc(u32, limits.forms_lane_batches.len);
+        @memset(population, 0);
+        for (queries) |query| population[query.analysis] += 1;
 
-        // Pass 1: give every row its batch, wave by wave. A family's open
+        // Pass 1: give every row its batch, wave by wave. An analysis's open
         // batch takes rows until it holds `lanes_max`.
         const batch_of = try scratch.alloc(u32, row_count);
         const wave_starts = try kept.alloc(u32, waves.count + 1);
         var batch_sizes: std.ArrayList(u32) = try .initCapacity(scratch, row_count);
-        var open: std.AutoHashMapUnmanaged(Family, u32) = .empty;
-        try open.ensureTotalCapacity(scratch, row_count);
+        const open = try scratch.alloc(?u32, limits.forms_lane_batches.len);
         for (0..waves.count) |wave_index| {
             wave_starts[wave_index] = @intCast(batch_sizes.items.len);
-            open.clearRetainingCapacity();
+            @memset(open, null);
             for (wave_rows.items[wave_rows.starts[wave_index]..wave_rows.starts[wave_index + 1]]) |row| {
-                const query = queries[row];
-                assert(query.analysis < limits.forms_lane_batches.len);
-                const forms = limits.forms_lane_batches[query.analysis];
-                const family: Family = .{ .analysis = query.analysis, .pattern = patterns[row] };
-                const candidate: ?u32 = if (forms) open.get(family) else null;
-                const joined: ?u32 = if (candidate) |found| (if (batch_sizes.items[found] < limits.lanes_max) found else null) else null;
+                const analysis = queries[row].analysis;
+                const joined: ?u32 = if (open[analysis]) |found| (if (batch_sizes.items[found] < limits.lanes_max) found else null) else null;
                 const chosen = joined orelse blk: {
                     const created: u32 = @intCast(batch_sizes.items.len);
                     batch_sizes.appendAssumeCapacity(0);
-                    if (forms) open.putAssumeCapacity(family, created);
+                    if (limits.forms_lane_batches[analysis]) open[analysis] = created;
                     break :blk created;
                 };
                 batch_of[row] = chosen;
@@ -176,7 +162,6 @@ pub const Schedule = struct {
         // order, ascending, leaves every batch's lanes ascending.
         const batch_starts = try kept.alloc(u32, batch_count + 1);
         const batch_analysis = try kept.alloc(u16, batch_count);
-        const batch_pattern = try kept.alloc(PatternId, batch_count);
         const batch_population = try kept.alloc(u32, batch_count);
         const lanes = try kept.alloc(QueryId, row_count);
         const lane_of = try kept.alloc(u32, row_count);
@@ -198,28 +183,8 @@ pub const Schedule = struct {
             lanes[at] = .from(row);
             lane_of[row] = at;
             batch_analysis[into] = queries[row].analysis;
-            batch_pattern[into] = patterns[row];
-            batch_population[into] = if (limits.forms_lane_batches[queries[row].analysis])
-                families.get(.{ .analysis = queries[row].analysis, .pattern = patterns[row] }).?
-            else
-                1;
+            batch_population[into] = if (limits.forms_lane_batches[queries[row].analysis]) population[queries[row].analysis] else 1;
         }
-
-        // Symbolic work: each pattern once, in the wave of its first batch.
-        const symbolic_starts = try kept.alloc(u32, waves.count + 1);
-        var symbolic: std.ArrayList(PatternId) = try .initCapacity(kept, batch_count);
-        var listed: std.AutoHashMapUnmanaged(PatternId, void) = .empty;
-        try listed.ensureTotalCapacity(scratch, batch_count);
-        for (0..waves.count) |wave_index| {
-            symbolic_starts[wave_index] = @intCast(symbolic.items.len);
-            for (batch_pattern[wave_starts[wave_index]..wave_starts[wave_index + 1]]) |pattern| {
-                if (pattern == .none) continue;
-                if (listed.getOrPutAssumeCapacity(pattern).found_existing) continue;
-                symbolic.appendAssumeCapacity(pattern);
-            }
-        }
-        symbolic_starts[waves.count] = @intCast(symbolic.items.len);
-        assert(symbolic.items.len == listed.count());
 
         const schedule: Schedule = .{
             .arena = arena,
@@ -228,17 +193,14 @@ pub const Schedule = struct {
             .lanes = lanes,
             .lane_of = lane_of,
             .batch_analysis = batch_analysis,
-            .batch_pattern = batch_pattern,
             .batch_population = batch_population,
-            .symbolic_starts = symbolic_starts,
-            .symbolic = symbolic.items,
             .prerequisite_starts = needs.starts,
             .prerequisites = needs.items,
         };
         if (std.debug.runtime_safety) {
-            var lanes_seen: std.AutoHashMapUnmanaged(Family, u32) = .empty;
-            try lanes_seen.ensureTotalCapacity(scratch, batch_count);
-            schedule.assertLanesIndependent(queries, patterns, waves.of_row, limits.forms_lane_batches, &lanes_seen);
+            const lanes_seen = try scratch.alloc(u32, limits.forms_lane_batches.len);
+            @memset(lanes_seen, 0);
+            schedule.assertLanesIndependent(queries, waves.of_row, limits.forms_lane_batches, lanes_seen);
         }
         return schedule;
     }
@@ -284,19 +246,9 @@ pub const Schedule = struct {
         assert(lanes.len >= 1);
         return .{
             .analysis = schedule.batch_analysis[index],
-            .pattern = schedule.batch_pattern[index],
             .population = schedule.batch_population[index],
             .lanes = lanes,
         };
-    }
-
-    /// The patterns whose symbolic work must finish before wave `wave_index`
-    /// starts: those no earlier wave used. Each pattern of the session
-    /// appears in exactly one wave's list.
-    /// Asserts that `wave_index < waveCount()`.
-    pub fn symbolicOf(schedule: Schedule, wave_index: u32) []const PatternId {
-        assert(wave_index < schedule.waveCount());
-        return schedule.symbolic[schedule.symbolic_starts[wave_index]..schedule.symbolic_starts[wave_index + 1]];
     }
 
     /// The rows `query` needs first, one per edge, in edge order.
@@ -325,47 +277,20 @@ pub const Schedule = struct {
         return lane;
     }
 
-    /// Writes the schedule as text, one line per wave, symbolic step and
-    /// batch, without running anything. `names[tag]` is the name of the
-    /// analysis with that tag. The bytes depend on the request tables and
-    /// the limits alone.
-    /// Asserts that every batch's analysis tag indexes `names`.
-    pub fn print(schedule: Schedule, writer: *std.Io.Writer, names: []const []const u8) std.Io.Writer.Error!void {
-        for (0..schedule.waveCount()) |wave_index| {
-            const block = schedule.wave(@intCast(wave_index));
-            try writer.print("wave {d}: {d} batches\n", .{ wave_index, block.end - block.first });
-            for (schedule.symbolicOf(@intCast(wave_index))) |pattern| {
-                try writer.print("  symbolic: pattern {d}\n", .{pattern.index()});
-            }
-            for (block.first..block.end) |batch_index| {
-                const view = schedule.batch(.from(batch_index));
-                assert(view.analysis < names.len);
-                try writer.print("  batch {d}: {s} x{d} of {d}", .{ batch_index, names[view.analysis], view.lanes.len, view.population });
-                if (view.pattern != .none) try writer.print(", pattern {d}", .{view.pattern.index()});
-                try writer.writeAll(", rows");
-                for (view.lanes) |lane| try writer.print(" {d}", .{lane.index()});
-                try writer.writeByte('\n');
-            }
-        }
-    }
-
     // ---- private ----
 
     /// The rules of the file header that a finished schedule can be checked
-    /// for: every row once, a wave after all its prerequisites, one family
-    /// per batch, lanes ascending, each pattern's symbolic work once, and
-    /// every batch of a family reporting the rows its batches sum to.
-    /// `lanes_seen` is empty scratch with room for one entry per batch.
+    /// for: every row once, a wave after all its prerequisites, one analysis
+    /// per batch, lanes ascending, and every batch of an analysis reporting
+    /// the rows its batches sum to. `lanes_seen` is scratch, a zero an analysis.
     fn assertLanesIndependent(
         schedule: Schedule,
         queries: []const core.Query,
-        patterns: []const PatternId,
         wave_of_row: []const u32,
         forms_lane_batches: []const bool,
-        lanes_seen: *std.AutoHashMapUnmanaged(Family, u32),
+        lanes_seen: []u32,
     ) void {
         assert(schedule.lanes.len == queries.len);
-        assert(lanes_seen.count() == 0);
         for (0..schedule.waveCount()) |wave_index| {
             const block = schedule.wave(@intCast(wave_index));
             for (block.first..block.end) |batch_index| {
@@ -374,28 +299,21 @@ pub const Schedule = struct {
                     const row = lane.index();
                     assert(wave_of_row[row] == wave_index);
                     assert(queries[row].analysis == view.analysis);
-                    assert(patterns[row] == view.pattern);
                     if (position > 0) assert(view.lanes[position - 1].index() < row);
                     for (schedule.prerequisitesOf(lane)) |needed| assert(wave_of_row[needed.index()] < wave_index);
                 }
             }
         }
-        for (schedule.symbolic, 0..) |pattern, position| {
-            assert(pattern != .none);
-            for (schedule.symbolic[0..position]) |earlier| assert(earlier != pattern);
-        }
 
         // Rule 5: the population is counted from the rows; the lanes are summed here from the batches.
         for (0..schedule.batchCount()) |batch_index| {
             const view = schedule.batch(.from(batch_index));
-            if (!forms_lane_batches[view.analysis]) continue;
-            const entry = lanes_seen.getOrPutAssumeCapacity(.{ .analysis = view.analysis, .pattern = view.pattern });
-            entry.value_ptr.* = if (entry.found_existing) entry.value_ptr.* + @as(u32, @intCast(view.lanes.len)) else @intCast(view.lanes.len);
+            lanes_seen[view.analysis] += @intCast(view.lanes.len);
         }
         for (0..schedule.batchCount()) |batch_index| {
             const view = schedule.batch(.from(batch_index));
             if (forms_lane_batches[view.analysis]) {
-                assert(view.population == lanes_seen.get(.{ .analysis = view.analysis, .pattern = view.pattern }).?);
+                assert(view.population == lanes_seen[view.analysis]);
             } else {
                 assert(view.population == 1);
                 assert(view.lanes.len == 1);
@@ -403,9 +321,6 @@ pub const Schedule = struct {
         }
     }
 };
-
-/// One lane family: rows that may be lanes of one batch.
-const Family = struct { analysis: u16, pattern: PatternId };
 
 /// A graph in compressed rows: row `r` lists `items[starts[r] .. starts[r + 1]]`.
 const Adjacency = struct { starts: []u32, items: []QueryId };
@@ -490,29 +405,8 @@ fn bucket(scratch: Allocator, wave_of_row: []const u32, wave_count: u32) Allocat
     return .{ .starts = starts, .items = items };
 }
 
-/// How many rows each lane family holds in the whole session.
-fn population(
-    scratch: Allocator,
-    queries: []const core.Query,
-    patterns: []const PatternId,
-    forms_lane_batches: []const bool,
-) Allocator.Error!std.AutoHashMapUnmanaged(Family, u32) {
-    assert(queries.len == patterns.len);
-    var families: std.AutoHashMapUnmanaged(Family, u32) = .empty;
-    try families.ensureTotalCapacity(scratch, @intCast(queries.len));
-    for (queries, patterns) |query, pattern| {
-        assert(query.analysis < forms_lane_batches.len);
-        if (!forms_lane_batches[query.analysis]) continue;
-        const entry = families.getOrPutAssumeCapacity(.{ .analysis = query.analysis, .pattern = pattern });
-        entry.value_ptr.* = if (entry.found_existing) entry.value_ptr.* + 1 else 1;
-    }
-    assert(families.count() <= queries.len);
-    return families;
-}
-
 comptime {
     assert(@sizeOf(BatchId) == 4);
-    assert(@sizeOf(Family) == 8);
 }
 
 // ---- tests ----

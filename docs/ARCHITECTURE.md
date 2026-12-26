@@ -637,7 +637,6 @@ against a deliberate break of the code it guards.
 | The six lane rules | `tests/schedule.zig`, the tests named "rule 1" to "rules 5 and 6"; assertions in `build` and `run` | hand-worked sessions |
 | 1 job and N jobs give the same bytes | `tests/schedule.zig`, "one job and N jobs ..." (1, 2, 3, 4, 8 workers; both run modes) | a serial evaluation that uses neither the schedule nor the pool |
 | Reordering the queries changes nothing but order | `tests/schedule.zig`, "metamorphic: ..." | the session in its planned order |
-| The schedule prints without running | `tests/schedule.zig`, "the schedule prints without running" | the text written by hand |
 | `place` reaches no clock, allocator or file, and is pure | `tests/placement/purity.zig`, the first two tests | the types of `std.Io` and `Allocator`; the compile-time evaluator |
 | The machine file never changes the combination | `tests/placement/purity.zig`, "changing only the machine file ..." | the plan on a machine with no row and no card |
 | Placement keeps its rules | `tests/placement/cases.zig` (thick and thin decks, orderings, widths, replay, solve forms, pins, the reference setting, a pin to a card) | the brief's verdicts; arithmetic by hand in each test |
@@ -708,31 +707,27 @@ as plain data (request 9).
 |---|---|---|
 | the queries a row needs first | the analysis's `depends(params)` | `Requests.request` for each, then `Requests.depend(prerequisite, row)` |
 | whether rows of the analysis may be lanes of one batch | `forms_lane_batches` of its registry entry | `Limits.forms_lane_batches[tag]` |
-| which circuit the row runs on | the circuit's sparsity pattern | `Row.pattern` |
 
 | Table | Owner | Columns | Notes |
 |---|---|---|---|
-| requests | `sched/requests.zig` | `query`, `pattern` (`PatternId`) per row; `prerequisite`, `dependent` per edge | sized once by `Capacity`; an equal (analysis, params, pattern) request returns the row it already has, so a shared operating point is one row |
-| schedule | `sched/schedule.zig` | `wave_starts`, `batch_starts`, `lanes`, `lane_of`, `batch_analysis`, `batch_pattern`, `batch_work`, `batch_population`, `symbolic_starts`, `symbolic`, `prerequisite_starts`, `prerequisites` | one arena, compressed rows throughout; `BatchId` is `Handle("lane_batch")` |
+| requests | `sched/requests.zig` | a `core.Query` per row; `prerequisite`, `dependent` per edge | sized once by `Capacity`; an equal (analysis, params) request returns the row it already has, so a shared operating point is one row |
+| schedule | `sched/schedule.zig` | `wave_starts`, `batch_starts`, `lanes`, `lane_of`, `batch_analysis`, `batch_population`, `prerequisite_starts`, `prerequisites` | one arena, compressed rows throughout; `BatchId` is `Handle("lane_batch")` |
 
 **Build**, O(rows + edges): the edges become adjacency lists both ways; the
 wave of a row is the length of the longest chain of prerequisites before it
 (the ready set drained breadth first; rows that never become ready are
-`error.DependencyCycle`); a lane family is (analysis, pattern), and its rows
-in one wave become one batch, ascending, cut at `lanes_max` in row order;
-every batch records its family's population over the whole session; each
-pattern's symbolic work is listed once, in the wave of its first batch. The
-schedule depends on the tables and the limits alone, and `print` writes it
-without running anything.
+`error.DependencyCycle`); the rows of an analysis that forms batches, in one
+wave, become one batch, ascending, cut at `lanes_max` in row order; every
+batch records its analysis's population over the whole session. The
+schedule depends on the tables and the limits alone.
 
-**Run**: `run(schedule, pool, outcomes, context, runSymbolic, runBatch)`.
-Waves in order. Before a wave, a lane whose prerequisite did not complete
-is cancelled; then the symbolic work of each pattern the wave is the first
-to use runs, once per pattern; then the wave's batches. Steps of one kind
-in one wave run one per worker, with no pool, when there are at least as
+**Run**: `run(schedule, pool, outcomes, context, runBatch)`. The spine has
+taken the circuit's symbolic step before. Waves in order. Before a wave, a
+lane whose prerequisite did not complete is cancelled; then the wave's
+batches run, one per worker, with no pool, when there are at least as
 many as workers; otherwise one after another on the calling thread, each
 given the whole pool for its own kernels, so one batch of 8,192 lanes still
-uses every core. A step writes only its pattern's or its rows' memory and
+uses every core. A batch writes only its rows' memory and
 its worker's, so 1 and N workers give the same bytes.
 
 The six rules that keep lanes independent (ESpice `15-design-sweeps.md`
@@ -740,7 +735,7 @@ section 7), as this module carries them:
 
 | Rule | Here | Assertion | Test (`tests/schedule.zig`) |
 |---|---|---|---|
-| 1. symbolic work comes once from the template, every batch replays it | keyed by pattern alone; `run` calls `runSymbolic` once per pattern, before its first batch | `build`: each pattern once in `symbolic` | "rule 1: ..." (two); "one job and N jobs" (every lane reads its pattern's symbolic result, and each step runs once) |
+| 1. symbolic work comes once from the template, every batch replays it | the spine takes it once, before `sched.run` | `Spine.symbolic`: no topology yet | `tests/spine.zig`, "the symbolic step is taken once for the circuit, ..." |
 | 2. a lane that fails peels alone; nothing regroups the others | batches are fixed at build | `run` takes `*const Schedule` | "rules 2 to 4" |
 | 3. nothing depends on how many lanes failed | a lane is cancelled on its own prerequisites only | `run`: a prerequisite's outcome is final before its dependent's wave | "rules 2 to 4" |
 | 4. fallbacks are per lane | one `Status` per lane | `run`: no lane left pending | "rules 2 to 4" |

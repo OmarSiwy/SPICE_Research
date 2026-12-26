@@ -178,7 +178,7 @@ comptime {
     }
 }
 
-/// The state `sched.run` hands back to the spine for each step: the
+/// The state `sched.run` hands back to the spine for each batch: the
 /// session, the topology built by the symbolic step, and the per-row
 /// tables batches write. A batch writes only its own rows.
 const Spine = struct {
@@ -228,7 +228,7 @@ const Spine = struct {
         }
     }
 
-    /// The symbolic step of the pattern: the device layout, the technique's
+    /// The symbolic step of the circuit, before any batch: the device layout, the technique's
     /// system, the sparse LU's symbolic step under minimum degree, under
     /// nested dissection too where its counts repay it or the ordering is
     /// pinned, and, when pinned, the dense factor's shape, as one `symbolic`
@@ -236,11 +236,10 @@ const Spine = struct {
     /// region what they leave to build (`Topology.extend`); then, where N2 is torn
     /// but not pinned, its trial solve (DECISIONS OR4). The evaluations and
     /// assemblies of both are their own regions.
-    fn symbolic(spine: *Spine, pattern: sched.PatternId, worker: u32, whole_pool: ?*exec.Pool) void {
-        assert(pattern == sched.PatternId.from(0));
+    fn symbolic(spine: *Spine, pool: *exec.Pool) void {
         assert(spine.topology == null);
         const scope = probe.begin(spine.io);
-        spine.topology = Topology.init(spine.gpa, whole_pool orelse &spine.solo[worker], spine.session) catch |err| switch (err) {
+        spine.topology = Topology.init(spine.gpa, pool, spine.session) catch |err| switch (err) {
             error.StructurallySingular => {
                 spine.structurally_singular = true;
                 return;
@@ -255,9 +254,9 @@ const Spine = struct {
             spine.out_of_memory = true;
         };
         const slots = topology.system.conductance.pattern.slotCount();
-        probe.end(scope, spine.io, spine.ledger, worker, .from(0), .symbolic, slots);
-        const trying: assembly.Site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = .from(0) };
-        if (topology.held) |*held| held.entries = admission.heldEntries(spine.gpa, spine.session.circuit, topology.layout, &topology.system, &held.structure, if (held.currents) |*taken| taken else if (topology.tied) |*tied| tied else null, whole_pool orelse &spine.solo[worker], trying) catch blk: {
+        probe.end(scope, spine.io, spine.ledger, 0, .from(0), .symbolic, slots);
+        const trying: assembly.Site = .{ .io = spine.io, .ledger = spine.ledger, .worker = 0, .query = .from(0) };
+        if (topology.held) |*held| held.entries = admission.heldEntries(spine.gpa, spine.session.circuit, topology.layout, &topology.system, &held.structure, if (held.currents) |*taken| taken else if (topology.tied) |*tied| tied else null, pool, trying) catch blk: {
             spine.out_of_memory = true;
             break :blk null;
         };
@@ -266,10 +265,10 @@ const Spine = struct {
             error.StructurallySingular => spine.structurally_singular = true,
             error.OutOfMemory => spine.out_of_memory = true,
         };
-        probe.end(extended, spine.io, spine.ledger, worker, .from(0), .symbolic, 0);
+        probe.end(extended, spine.io, spine.ledger, 0, .from(0), .symbolic, 0);
         const torn = if (topology.torn) |*built| built else return;
         if (spine.session.overrides.linear == .torn_krylov) return;
-        topology.trial = admission.trial(spine.gpa, spine.session.circuit, topology.layout, &topology.system, torn, spine.session.accuracy, whole_pool orelse &spine.solo[worker], trying) catch blk: {
+        topology.trial = admission.trial(spine.gpa, spine.session.circuit, topology.layout, &topology.system, torn, spine.session.accuracy, pool, trying) catch blk: {
             spine.out_of_memory = true;
             break :blk null;
         };
@@ -297,7 +296,6 @@ const Spine = struct {
     /// why they did not run, or null.
     fn runLanes(spine: *Spine, view: sched.Batch, worker: u32, whole_pool: ?*exec.Pool) ?Refusal {
         assert(view.lanes.len >= 1);
-        assert(view.pattern == sched.PatternId.from(0));
         const first = view.lanes[0];
         const topology = if (spine.topology) |*built| built else return if (spine.structurally_singular) .structurally_singular else .out_of_memory;
         switch (@as(analyses.Tag, @fromBackingInt(view.analysis))) {
@@ -574,7 +572,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     var spine: Spine = .{
         .planning = planning,
         .session = session,
-        .row_queries = requests.rows.column(.query),
+        .row_queries = requests.rows.items,
         .io = io,
         .ledger = ledger,
         .gpa = gpa,
@@ -614,7 +612,8 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     defer gpa.free(outcomes);
     probe.end(scheduled, io, ledger, 0, .from(0), .schedule, requests.queryCount());
 
-    sched.run(&schedule, pool, outcomes, &spine, Spine.symbolic, Spine.batch);
+    if (schedule.queryCount() > 0) spine.symbolic(pool);
+    sched.run(&schedule, pool, outcomes, &spine, Spine.batch);
     if (spine.out_of_memory) return error.OutOfMemory;
 
     const published = probe.begin(io);
