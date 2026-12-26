@@ -222,6 +222,7 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
     const values = try gpa.alloc(f64, 2 * (@as(usize, slots) + 3));
     defer gpa.free(values);
     const all: u16 = if (wantsAll(n)) std.math.maxInt(u16) else nearest_default;
+    assert(row.against != row.output);
     const wanted = @max(row.nearest orelse all, 1);
     const first = points.items.len;
     try points.appendSlice(gpa, &.{ 0, 0 });

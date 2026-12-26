@@ -8,7 +8,6 @@
 //! Contents:
 //! - `pub const Share = struct`: what the current of one coil adds to that of another.
 //! - `pub const Coupled = struct`: the coupled coils of a body.
-//! - `pub const sensed`: the siemens under the node that stands for a coil's current.
 //! - `pub fn of(elaborator: *Elaborator, template: *const Template, henries: []const f64) Error!Coupled`
 
 const std = @import("std");
@@ -28,16 +27,10 @@ pub const Coupled = struct {
     ranks: []const u32 = &.{},
     count: u32 = 0,
     shares: []const Share = &.{},
-    /// The card that takes a coil's current to a node of its own, one a coil, and the one that turns that node's volts back,
-    /// one a share; one more a coil is the conductance under the node, `sensed` siemens.
+    /// The card that makes a volt of an ampere, one a coil, and the one that turns it back, one a share.
     wire: u32 = outlines.none,
     source: u32 = outlines.none,
 };
-
-/// The siemens under the node that stands for a coil's current, a megavolt an ampere. A held factor's solve stops at a
-/// thousandth of a node's test, 1 nV: at 1 S that was 1 nA into the coil's node, a whole test over a kiloohm, and thirty
-/// coils beside ten thousand transistors took 486 iterations for 300 (HF17's count, 25 December 2026); now 306.
-pub const sensed = 1e-6;
 
 /// What of a coil's own share may be left by rounding where its couplings take all of it (`k = 1`).
 const rounding = 1e-9;
@@ -144,7 +137,7 @@ pub fn of(elaborator: *Elaborator, template: *const Template, henries: []const f
         .ranks = reader.ranks,
         .count = @intCast(members.len),
         .shares = shares,
-        .wire = try elaborator.linear('f', 1, 1, cards[0], cards[0]),
+        .wire = try elaborator.linear('h', 1, 1, cards[0], cards[0]),
         .source = try elaborator.linear('g', 1, 1, cards[0], cards[0]),
     };
 }

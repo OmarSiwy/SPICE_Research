@@ -79,6 +79,8 @@ for step in ${alone[@]+"${alone[@]}"}; do
   echo "ok $step $(($(date +%s) - s)) s"
 done
 [ "$(git rev-parse HEAD)" = "$commit" ] && [ -z "$(git status --porcelain -uno)" ] || { echo "the gate's own tree changed"; exit 7; }
+# `touch hold` keeps a gate that runs from pushing: a fault told of its batch while it ran.
+[ ! -e "$d/hold" ] || { echo "held, not pushed: $(cat "$d/hold")"; exit 8; }
 git push -q github "$commit:refs/heads/main" && git fetch -q origin && echo "pushed $(git log --oneline -1)"
 # The command with every model, as pushed, is there for everybody: four agents had each built it for half an hour on 25 December.
 if [ -x "$logs/programs/bin/circuit-spice" ]; then rm -rf "$d/../bin/main-all.new"; mkdir -p "$d/../bin/main-all.new"; cp "$logs/programs/bin/circuit-spice" "$d/../bin/main-all.new/"
