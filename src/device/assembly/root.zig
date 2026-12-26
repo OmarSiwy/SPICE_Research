@@ -380,7 +380,7 @@ inline fn linearizeSome(circuit: *const Circuit, layout: Layout, stage: *Stage, 
     assert(first < end);
     assert(end <= offsets.instance_count);
     if (moved) |by| assert(batch.merges.len == 0 or batch.merges[by.unknown] == by.unknown);
-    const scope = probe.begin(site.io);
+    const scope = probe.begin(site.io, site.ledger);
     gatherInstances(circuit, layout, stage.unknowns, lanes, x, index, first, end, pool);
     if (moved) |by| for (0..batch.terminal_count + batch.internal_count) |own| {
         if ((if (batch.merges.len == 0) own else batch.merges[own]) != by.unknown) continue;
