@@ -86,3 +86,24 @@ test "a current into an island has no point, and two that cancel have one" {
     try testing.expectApproxEqAbs(0, volts[0], 1e-9);
     try testing.expectApproxEqAbs(1, volts[1], 1e-9);
 }
+
+test "beside an island a resistor of micro-ohms leaves a point as it does without one, though the circuit is not linear" {
+    // Oracle: by hand, and the same circuit without the island. No current flows in 1 kilohm at rest, so v(c) is the source's 4 V; the diode is closed by
+    // 6 V. 100 micro-ohm carry one last digit of 4 V as 9 pA, over `abstol`, so the solve ends where rounding is left (SC18). `rivals`: 33 of 1,500.
+    const slow = "vs s 0 4\nrs s c 1k\nrj c cj 100u\ncc cj 0 1u\nvd d 0 10\nd1 c d dd\n.model dd d is=1e-14\n";
+    for ([_]?[1]f64{ try rest(&.{"v(c)"}, slow), try rest(&.{"v(c)"}, slow ++ island) }) |volts| try testing.expectApproxEqAbs(4, volts.?[0], 1e-6);
+}
+
+test "a source that gives nothing at rest moves no gate that stands by its charge" {
+    // Oracle: the same circuit without the source. The input of a charge amplifier: a source of 0 A, or two that cancel, bring a gate no charge.
+    const gate = "vdd d 0 1.8\nrd d o 10k\nm1 o g 0 0 n w=2u l=1u\n.model n nmos level=1 vto=0.4 kp=200u\nc1 d g 10f\nc2 g 0 10f\n";
+    const alone = (try rest(&.{ "v(g)", "v(o)" }, gate)).?;
+    try testing.expectApproxEqAbs(0.9, alone[0], 1e-9);
+    inline for (.{ "i1 0 g 0\n", "i1 0 g dc 0 ac 1\n", "i1 0 g pulse(0 1u 1n)\n", "i1 0 g 1n\ni2 g 0 1n\n" }) |source| {
+        errdefer std.debug.print("{s}", .{source});
+        const volts = (try rest(&.{ "v(g)", "v(o)" }, gate ++ source)).?;
+        for (alone, volts) |want, got| try testing.expectApproxEqAbs(want, got, 1e-9);
+    }
+    // A current that is not nothing charges it for ever.
+    try testing.expectEqual(null, try rest(&.{"v(g)"}, gate ++ "i1 0 g 1n\n"));
+}
