@@ -103,9 +103,11 @@ const rise_max = 1.0 / 16.0;
 /// From what the question about digits reads on, a point that was found is held against the graph: the least read of an island is 4e14.
 const graph_from = 1e12;
 /// The most it may read where a leak holds a node that the graph says is held: its level is off by 3% there in the middle of 60,000 drawn and by 30% at
-/// worst, and ten times farther on it is rounding's. And by what share it may be off for each of what is read.
+/// worst, and ten times farther on it is rounding's.
 const weak_max = 1e15;
-const off_per_read = 3e-16;
+/// By what share a level may be off at most for each of what is read: 3e-16 on a leak that is a resistor; a junction conducts more at a wrong level than at
+/// its own and is read as better held, 1.6e-15 at worst of 1,478 drawn.
+const off_per_read = 2e-15;
 /// An unknown and what the question about digits reads there.
 const Held = struct { unknown: u32, read: f64 };
 /// The steps tried, taken or not, before the run gives up.

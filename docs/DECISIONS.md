@@ -7111,12 +7111,18 @@ leak is off its level by 3e-17 of the reading in the middle of 60,000 drawn and 
 *A leak that reads more* holds its node all the same. An operating point that every rung
 failed is solved once more without `pivtol` where the graph (C18) finds no node afloat;
 it counts up to a reading of 1e15, where no node strays at it. From 1e13 on its user is
-told which node and by how many percent at most it may be off; so are they of a point
+told which wire and by how many percent at most it may be off, 2e-15 of the reading, or
+that its level may be rounding and nothing else, where that is all of it. A junction is
+read as better held than it is, for it conducts more at a wrong level: of 1,478 wires
+behind one the worst was off by 1.6e-15 of the reading. So are they told of a point
 found on the ordinary way or by the late climb, unless resistors and sources tie every
-node to ground with no less than 1e-9 of the strongest. Beyond 1e15 the level is rounding and there is no point.
+node to ground with no less than 1e-9 of the strongest. Beyond 1e15 the last solve gives no point.
 `research/stranger/transient/leaks.py`, 3,300 wires on 1e12 to 1e17 ohm: none off by more
 than `reltol` without the word, none by more than the word says; main had 65 so, and at
-1e13 ohm no point for 104 of 300. None of 908 decks that run gets the word.
+1e13 ohm no point for 104 of 300. `sprack`'s 3,000 wires on leaks and behind shut devices,
+held against the same circuit with the wire as one node: without the word 1,242 of 1,242
+within `reltol`; 404 of the 670 whose level may be rounding are right to 0.2%, so none of
+these is taken away. None of 908 decks that run gets the word.
 *The line.* (1) Every matrix that factors today keeps its pivots and its bits, and a
 reused factor's code is the same, instruction for instruction. (2) Singular as
 before: a floating node; islands of 1,000 resistors, a chain, a mesh and a tree;

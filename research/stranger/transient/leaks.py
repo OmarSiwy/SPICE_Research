@@ -24,9 +24,9 @@ def told(program, seed, leak):
     if "no operating point" in said or "NOT COMPLETE" in said:
         return "no point", 0
     off = max(abs(float(volts) - 1.8) for volts in re.findall(r"v\(w\d+\)\s+(\S+)", said)) / 1.8 * 100
-    word = re.search(r"may be off by ([0-9.]+)%", said)
+    word = re.search(r"may be (?:off by ([0-9.]+)%|rounding)", said)
     # The word has one digit behind the point.
-    if off <= (float(word[1]) + 0.05 if word else 0.1):
+    if off <= (float(word[1] or "inf") + 0.05 if word else 0.1):
         return "within its word" if word else "within reltol", off
     return "BEYOND ITS WORD", off
 
