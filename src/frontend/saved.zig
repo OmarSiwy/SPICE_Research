@@ -1,0 +1,192 @@
+//! What a deck saves: the `.save` cards in, and what a `.print` and a `.meas` ask of the inside of a device; of each result the
+//! columns asked for, in the order they are asked for. A name that asks for a value inside a device, `@m1[gm]`, has it worked
+//! out here, from the points a run has already solved.
+//! Cites: ngspice 47 `frontend/outitf.c`.
+//!
+//! Contents:
+//! - `pub const Saved = struct`
+//! - `pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, bool }`
+//! - `pub fn withInside(arena: Allocator, saved: []Saved, built: *const Built, solved: Result, named: Result) Allocator.Error!Result`
+//! - `pub fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Result`
+//! - `pub fn sayMissing(evaluator: *Evaluator, arena: Allocator, saved: []const Saved) Allocator.Error!void`
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const device = @import("device");
+const Result = @import("core").Result;
+const naming = @import("naming.zig");
+const plots = @import("plots.zig");
+const Evaluator = @import("expression.zig").Evaluator;
+const Built = @import("place.zig").Built;
+const Error = @import("notes.zig").Notes.Error;
+
+/// A name of a `.save` card as a column, where it stands, and whether a plot
+/// has it. For a value inside a device that is there, what its model names.
+pub const Saved = struct { column: []const u8, place: @import("cursor.zig").Place, found: bool = false, offers: ?[]const [*:0]const u8 = null };
+
+/// What the `.save` cards name, and whether every column is kept: where they
+/// name nothing, or `all`. Of a `.print` and a `.meas` only what is inside a
+/// device is read, the one thing a plot has not got by itself.
+pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, bool } {
+    var list: std.ArrayList(Saved) = .empty;
+    var inside: std.StringHashMapUnmanaged(void) = .empty;
+    var all = false;
+    var names_some = false;
+    for (evaluator.outline.controls.items) |control| if (control.kind == .save or control.kind == .print or control.kind == .measure) {
+        var cursor = evaluator.outline.files.at(control.rest);
+        while (cursor.peek() != 0) {
+            const place = cursor.place();
+            // ngspice's `@m1[id]`: a current, a slope or a voltage inside a device.
+            if (cursor.insideName()) |word| {
+                names_some = names_some or control.kind == .save;
+                const column = try arena.dupe(u8, word);
+                _ = std.ascii.lowerString(column, column);
+                if (!(try inside.getOrPut(arena, column)).found_existing) try list.append(arena, .{ .column = column, .place = place });
+                continue;
+            }
+            if (control.kind != .save) {
+                cursor.at += 1;
+                continue;
+            }
+            names_some = true;
+            if (cursor.take(',')) continue;
+            const word = cursor.word();
+            if (std.ascii.eqlIgnoreCase(word, "all")) {
+                all = true;
+                continue;
+            }
+            if (word.len == 0) return evaluator.refuse(.form, place, "a name to save is missing", .{});
+            // A name alone is a node's voltage, `v1#branch` a current; `v(a,b)`
+            // keeps both, and `v(a)/10` keeps `v(a)`, as ngspice does.
+            const current = std.mem.cutSuffix(u8, word, "#branch");
+            const enclosed = cursor.take('(');
+            const letter: u8 = if (enclosed) std.ascii.toLower(word[0]) else if (current != null) 'i' else 'v';
+            var name = if (enclosed) cursor.word() else current orelse word;
+            if (!enclosed and word[0] == '/' or word[0] == '*') continue;
+            while (name.len != 0) {
+                try list.append(arena, .{ .column = try plots.columnOf(arena, letter, name), .place = place });
+                name = if (enclosed and cursor.take(',')) cursor.word() else "";
+            }
+            if (enclosed and !cursor.take(')')) return evaluator.refuse(.form, place, "a '(' without its ')'", .{});
+        }
+    };
+    all = all or !names_some;
+    // Beside `all`, only what is inside a device has to be looked for.
+    if (all) for (list.items) |*one| {
+        one.found = one.column[0] != '@';
+    };
+    return .{ list.items, all };
+}
+
+/// `named` and, behind its columns, the saved values inside the devices
+/// of `built`, each worked out at every point of `solved`: the same
+/// result as the core gave it, a scale at most and then every unknown.
+pub fn withInside(arena: Allocator, saved: []Saved, built: *const Built, solved: Result, named: Result) Allocator.Error!Result {
+    const scale = solved.varnames.len - built.circuit.unknown_count;
+    var rows: std.ArrayList(u32) = .empty;
+    var asked: std.ArrayList([]const u8) = .empty;
+    for (saved, 0..) |one, row| {
+        if (one.column[0] != '@' or !std.mem.endsWith(u8, one.column, "]")) continue;
+        const open = std.mem.findScalar(u8, one.column, '[') orelse continue;
+        try rows.append(arena, @intCast(row));
+        try asked.append(arena, one.column[1..open]);
+    }
+    if (rows.items.len == 0) return named;
+    const places = try built.names.find(arena, asked.items);
+    var columns: std.ArrayList([]const u8) = try .initCapacity(arena, rows.items.len);
+    const points = named.npoints;
+    const worked_out = try arena.alloc(f64, rows.items.len * points);
+    for (rows.items, asked.items, places) |row, name, place| {
+        const batch_row, const instance = place orelse continue;
+        const one = &saved[row];
+        const batch = built.circuit.batches[batch_row];
+        const offers = device.insideOf(batch);
+        one.offers = offers;
+        const which = for (offers, 0..) |offer, at| {
+            if (std.ascii.eqlIgnoreCase(std.mem.span(offer), one.column["@[".len + name.len .. one.column.len - 1])) break at;
+        } else continue;
+        one.found = true;
+        const values = try arena.alloc(f64, offers.len * points);
+        // The arena takes the last of its blocks back.
+        defer arena.free(values);
+        try device.inside(arena, batch, instance, .{ .data = solved.data, .stride = solved.varnames.len, .first = scale }, values);
+        @memcpy(worked_out[columns.items.len * points ..][0..points], values[which * points ..][0..points]);
+        columns.appendAssumeCapacity(one.column);
+    }
+    const stride = named.varnames.len;
+    const wide = stride + columns.items.len;
+    const data = try arena.alloc(f64, points * wide);
+    for (0..points) |point| {
+        @memcpy(data[point * wide ..][0..stride], named.data[point * stride ..][0..stride]);
+        for (data[point * wide + stride ..][0..columns.items.len], 0..) |*into, column| into.* = worked_out[column * points + point];
+    }
+    var result = named;
+    result.varnames = try std.mem.concat(arena, []const u8, &.{ named.varnames, columns.items });
+    result.data = data;
+    return result;
+}
+
+/// `result` with its first column, where that is a scale, and the columns
+/// `saved` names; marks those found. A result that has none of them, like
+/// a noise spectrum, stays whole.
+pub fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Result {
+    var asked: naming.Asked = .{};
+    const firsts = try arena.alloc(u32, saved.len);
+    for (saved, firsts, 0..) |one, *first, row| first.* = try asked.put(arena, one.column, @intCast(row));
+    // Of each column every row that asks for it, the row first: they stand in the order they are asked for.
+    var hits: std.ArrayList([2]u32) = .empty;
+    var bare: std.ArrayList(u8) = .empty;
+    for (result.varnames, 0..) |name, column| {
+        const at: u32 = @intCast(column);
+        if (asked.get(name)) |row| try hits.append(arena, .{ row, at });
+        // A voltage and a current end so, and are neither of the two below.
+        if (std.mem.endsWith(u8, name, ")")) continue;
+        // A name read as a node's voltage, of a column that is no voltage: `s_1_1`, `onoise_spectrum`.
+        bare.clearRetainingCapacity();
+        try bare.print(arena, "v({s})", .{name});
+        if (asked.get(bare.items)) |row| try hits.append(arena, .{ row, at });
+        // One of the sidebands of what is asked for: `v(out)_h0`.
+        var from: usize = 0;
+        while (std.mem.findPos(u8, name, from, "_h")) |cut| : (from = cut + 1) {
+            if (asked.get(name[0..cut])) |row| try hits.append(arena, .{ row, at });
+        }
+    }
+    std.mem.sort([2]u32, hits.items, {}, isEarlier);
+    var columns: std.ArrayList(usize) = .empty;
+    var is_taken: std.DynamicBitSetUnmanaged = try .initEmpty(arena, result.varnames.len);
+    var is_met: std.DynamicBitSetUnmanaged = try .initEmpty(arena, saved.len);
+    for (hits.items) |hit| {
+        is_met.set(hit[0]);
+        if (is_taken.isSet(hit[1])) continue;
+        is_taken.set(hit[1]);
+        try columns.append(arena, hit[1]);
+    }
+    for (saved, firsts) |*one, first| one.found = one.found or is_met.isSet(first);
+    if (columns.items.len == 0) return result;
+    const is_scale = result.npoints != 1 or !std.mem.eql(u8, result.plotname, "Operating Point");
+    if (is_scale and columns.items[0] != 0) try columns.insert(arena, 0, 0);
+    return plots.picked(arena, result, columns.items);
+}
+
+/// Warns of each name no plot had: nobody is called so, or its model does not give that value.
+pub fn sayMissing(evaluator: *Evaluator, arena: Allocator, saved: []const Saved) Allocator.Error!void {
+    for (saved) |one| {
+        if (one.found) continue;
+        const files = &evaluator.outline.files;
+        if (one.column[0] != '@') {
+            try evaluator.notes.warn(files, .unknown, one.place, "nothing called '{s}' to save", .{one.column});
+        } else if (one.offers) |offers| {
+            var list: std.ArrayList(u8) = .empty;
+            for (offers) |offer| try list.print(arena, " {s}", .{offer});
+            _ = std.ascii.lowerString(list.items, list.items);
+            try evaluator.notes.warn(files, .unsupported, one.place, "'{s}' is not given: its model names{s}", .{ one.column, if (offers.len == 0) " no value of its own" else list.items });
+        } else try evaluator.notes.warn(files, .unsupported, one.place, "'{s}' is not given: it is no transistor or diode of an '.op', '.dc' or '.tran'", .{one.column});
+    }
+}
+
+// ---- private ----
+
+/// Whether hit `a`, the row that asks and the column, stands before `b`.
+fn isEarlier(_: void, a: [2]u32, b: [2]u32) bool {
+    return if (a[0] != b[0]) a[0] < b[0] else a[1] < b[1];
+}
