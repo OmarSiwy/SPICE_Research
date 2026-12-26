@@ -894,6 +894,9 @@ formula, ready for its body.
 **R16. Point sets draw each replicate from its own stream, seeded by the seed and the replicate.**
 A replicate's points then do not depend on the replicate count. Independent
 normal sampling is the default (6.7); Sobol is not built.
+*Gone since 26 December 2026*, with the point sets, the levels and B4's driver (`src/estimate`, 222 lines that only tests
+reached): on BSIM4 it took 0.2 to 7 times plain sampling, its control variate alone 4 to 94,000. It would be wanted again for
+an analysis that draws its own samples; its first level over a shared factor stays (RM8).
 
 Zig 0.17.1 notes: `@typeInfo(T).@"struct"` has `field_types` and
 `field_names`, not `fields`; a pointer's constness is `.pointer.attrs.@"const"`;
@@ -2001,8 +2004,13 @@ has its tables); a comma list names some. `gummel_poon` maps and compiles
 but nothing in the suites or the bench uses it, and it would add a
 ReleaseFast library to every build (docs/BENCH.md section 11 has
 every model). `all` is the 48 models the core compiles, and `bsimcmg` since
-M15: what the mapping takes less the NQS PSPs, whose size exceeds the core's
-comptime quotas (request 30); `zig build check -Dmodels=all` passes. The suites name
+M15; `zig build check -Dmodels=all` passes.
+*Since 26 December 2026* 15 files that no build compiled are gone, 7,582 lines; they stand in 3dbc33f5. Named one by one, each stopped in `src/vera/tables.zig`,
+for VerA generates them all: the lines, delays, Laplace sources, S and W elements remember an array (`coupled_tlines`, `lossy_tline`, `sparam_1`, `tline`, `vccs_delay`,
+`vcvs_delay`, `vcvs_laplace`, `wline_1`), others an integer wider than 53 bits (`coupled_ltra`, `cswitch`, `txl`, `vswitch`), `ltra` has a `setupInstance`, and
+`asmhemt` and `mvsg` are past 64 charge sites. The core has a line, a switch and delayed sources of its own.
+*Eleven compile and are in no `all`* (`unjudged` in `build/models.zig`, until then a list that said naming one stops the build): BSIM-BULK, BSIM-IMG, BSIMSOI, the four HiSIMs, the two NQS PSPs,
+`mosvar` and `r3_cmc`. Naming one builds it; nobody has judged what it answers, and `hisim2_va` is in dispute (docs/research/16-log.md). They are off `all` for the time they take to compile and for that. The suites name
 `bsim4va` and `psp103` (and the device suite `diode` and `mos1` through
 its default cards), so `zig build test` needs them in the choice.
 Alternative: always build every model, about 90 libraries.
@@ -4155,9 +4163,8 @@ factor, not built. The spine now gives an operating-point batch its
 population as `Features.samples`, so B4 is admitted there; it is not in
 `Contract.proven`: a DC sweep is such a batch too, and its far points leave
 the nominal factor after `itl1` chord iterations, so it runs under a pin
-(`estimator=multilevel` on the bench). The multilevel estimator's levels
-are the caller's: `tests/shared_factor.zig` drives it with a one-iteration
-chord as the cheap level and each lane's own Newton as the fine one.
+(`estimator=multilevel` on the bench). The sampling over levels that it was
+built for is gone (R16).
 Alternative: a features signal that a batch is an ensemble (its lanes'
 parameters drawn, not swept), which the session does not carry.
 

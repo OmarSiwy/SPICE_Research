@@ -3,7 +3,8 @@
 //! planner's tag (`item`), its class (`class`) and the requirement codes it
 //! needs (`requires`); the planner owns the class and the features that
 //! admit it. The two must agree, every item but the host-ceiling gate (a
-//! rule of `plan.place` itself) must have exactly one file, and an item's
+//! rule of `plan.place` itself) and the shared nominal factor (a mode of the
+//! operating point) must have exactly one file, and an item's
 //! codes must be met by the technique's and the devices' codes together.
 //! Cites: build brief 2.5 ("Register these"), 4.5 and 4.9.
 //!
@@ -13,16 +14,15 @@ const std = @import("std");
 const testing = std.testing;
 const core = @import("core");
 const solver = @import("solver");
-const estimate = @import("estimate");
 const plan = @import("plan");
 const analyses = @import("analyses");
 
 /// The file of each registered item, in the brief's order. The host-ceiling
-/// gate has none: it is a rule of `plan.place`.
+/// gate has none: it is a rule of `plan.place`; nor has `multilevel_monte_carlo`,
+/// whose pin runs `operating_point.Batch.chord`.
 const files = .{
     solver.linear.nested_dissection,
     analyses.Module(.tnoise),
-    estimate.multilevel,
     solver.linear.torn_krylov,
     solver.nonlinear.bypass,
     solver.nonlinear.wave_order,
@@ -31,10 +31,10 @@ const files = .{
     solver.nonlinear.budget,
 };
 
-test "each registered item's file declares the planner's tag and class, and every item but the gate has one" {
+test "each registered item's file declares the planner's tag and class, and every item but the shared factor has one" {
     // Oracle: the planner's table (`plan.Item`, `Item.class`), which the planner's own
     // tests check against the brief item by item. The names of the items with a file,
-    // and the gate in its place, must be the enum's names in order.
+    // must be the enum's names in order.
     var seen: std.ArrayList([]const u8) = .empty;
     defer seen.deinit(testing.allocator);
     inline for (files) |file| {
@@ -43,6 +43,7 @@ test "each registered item's file declares the planner's tag and class, and ever
         try testing.expect(@TypeOf(file.requires) == core.requirements.Set);
         try seen.append(testing.allocator, @tagName(item));
     }
+    try seen.insert(testing.allocator, @intFromEnum(plan.Item.multilevel_monte_carlo), "multilevel_monte_carlo");
     const names = std.meta.fieldNames(plan.Item);
     try testing.expectEqual(names.len, seen.items.len);
     for (names, seen.items) |expected, actual| try testing.expectEqualStrings(expected, actual);

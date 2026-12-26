@@ -617,7 +617,7 @@ to `src/device/vera_map.zig` rebuilds all four: `zig build test` then took
 -Dmodels=all` (48 libraries) took 395 s from a cache holding the default
 four.
 
-**Which models build.** `python3 -I tools/survey_models.py VERA ZIG
+**Which models build.** (As it was then. Of the 36 that did not, 15 files went on 26 December 2026 and the others compile: docs/DECISIONS.md M2.) `python3 -I tools/survey_models.py VERA ZIG
 CONTRACT` generates each of the 86 models ESpice `main` builds with the
 build's flags and compiles its library under the mapping file (Debug, the
 quickest full compile):

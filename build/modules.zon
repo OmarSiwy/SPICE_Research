@@ -18,7 +18,6 @@
         // Committed device state, breakpoints, located events and their scope: what the time loop does between solves.
         .{ .name = "events", .path = "src/events/root.zig", .imports = .{"core"} },
         // The estimator layer: point sets, levels, the combiner and B4's driver, as plain data.
-        .{ .name = "estimate", .path = "src/estimate/root.zig", .imports = .{"core"} },
         // The solvers by purpose. Above `kernel`, whose root exports their GPU entries.
         .{ .name = "solver", .path = "src/solver/root.zig", .imports = .{ "core", "exec", "events" } },
         // What a device is, and the hand-written models. Above `kernel`, whose root exports their GPU entries.
