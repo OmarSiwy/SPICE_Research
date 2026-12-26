@@ -170,7 +170,7 @@ index c3b696a0..ac12795d 100644
      assert(lanes >= 1 and lanes <= lanes_max);
      const site = window.context.site;
 +    exec.trial.io = site.io;
-     const making = probe.begin(site.io);
+     const making = probe.begin(site.io, site.ledger);
      var loop: Loop(backend, @TypeOf(window)) = undefined;
      var arena: std.heap.ArenaAllocator = .init(window.gpa);
 @@ -87,6 +88,11 @@ pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, la

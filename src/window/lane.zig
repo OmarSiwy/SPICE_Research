@@ -308,7 +308,7 @@ pub fn Lane(comptime T: type) type {
         pub fn evaluate(lane: *Self, gpa: Allocator, context: anytype, charges: *const assembly.StepCharges, turn: *const Turn) Allocator.Error!void {
             lane.assemble(context, charges, turn);
             const site = context.site;
-            const factored = probe.begin(site.io);
+            const factored = probe.begin(site.io, site.ledger);
             lane.singular = true;
             const linearised: T.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &lane.stage, .planes = &lane.planes };
             const pairs = try direct.factor(context.linear, &lane.numeric, .{ .jacobian = lane.planes.jacobian, .jacobian_step = lane.jacobian_step, .weights = &.{turn.weights.current}, .iterate = turn.point.x[0..context.system.unknown_count], .passive = linearised.passive() }, context.accuracy, gpa, context.pool, context.width);
@@ -328,7 +328,7 @@ pub fn Lane(comptime T: type) type {
             assert(turn.live);
             assert(turn.attempt.step > 0);
 
-            const stamping = probe.begin(site.io);
+            const stamping = probe.begin(site.io, site.ledger);
             var items: u64 = lane.volts.len;
             if (lane.stamped != weight[0]) {
                 T.stampCompanion(context.system, &lane.planes, &weight, lane.jacobian_step, context.pool, context.width);
@@ -343,7 +343,7 @@ pub fn Lane(comptime T: type) type {
             if (lane.limited[0] and !turn.front) assembly.carryCharges(context.circuit, context.layout, &lane.stage);
             T.assembleAhead(context.system, &lane.stage, &lane.planes, point.x[0..n], &weight, lane.jacobian_step, context.pool, context.width, site);
 
-            const charged = probe.begin(site.io);
+            const charged = probe.begin(site.io, site.ledger);
             T.capacitance(context.system, &lane.stage, &lane.planes, context.pool, context.width);
             T.charges(context.system, &lane.stage, &lane.planes, point.x[0..n], point.charge, context.pool, context.width);
             charges.read(context.circuit, &lane.stage, point.x, point.device_charge, context.pool, context.width);
