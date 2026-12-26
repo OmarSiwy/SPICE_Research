@@ -19,9 +19,9 @@
 
 const std = @import("std");
 
-/// The largest entry `x` may have. A node that a leak holds is off its level by 3e-17 of what is read in the middle of
-/// 60,000 drawn, 3e-16 at worst: up to here within `reltol`. The least read of an island, whose level is rounding alone, is 4e14.
-pub const condition_max = 1e13;
+/// The largest entry `x` may have: four digits of an answer are left there. The least read of an island, whose level is rounding alone, is 4e14; a leak that
+/// holds a wire reads more than this too, and is found by what it passes instead (DECISIONS C19).
+pub const condition_max = 1e12;
 
 /// In a list of unknowns, one per lane: no pivot was taken under `pivtol`.
 pub const none = std.math.maxInt(u32);
