@@ -113,13 +113,16 @@ const steps_max = 400;
 pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void {
     assert(!batch.state.running());
     const lanes = batch.lane_count;
-    if (batch.anchors.items.len == 0 and !try weighed.isTied(gpa, context.circuit)) for (0..lanes) |lane| {
-        if (batch.state.verdicts[lane] != .converged) continue;
+    // Not of a climb around wires that are held for it, which would begin itself again.
+    const weighs = batch.anchors.items.len == 0;
+    if (weighs and batch.wires == null) batch.wires = try .init(gpa, context.circuit, context.layout.opened(), context.system.voltage);
+    if (weighs) for (0..lanes) |lane| {
+        if (batch.state.verdicts[lane] != .converged or try batch.wires.?.find(batch.stage.cells, lane, lanes) == 0) continue;
         var alone: @TypeOf(batch.*) = try .init(gpa, context, 1);
         defer alone.deinit(gpa);
         try takeLane(gpa, context, batch, &alone, lane);
         for (alone.x, 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, lanes)];
-        switch (try weighed.level(gpa, context, &alone, true)) {
+        switch (try weighed.level(gpa, context, &alone, &batch.wires.?, true)) {
             .stands => {},
             .moved => for (alone.x, 0..) |value, unknown| {
                 batch.x[laneIndex(unknown, lane, lanes)] = value;
@@ -240,10 +243,9 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             defer gpa.free(ended);
             if (!try startLast(gpa, context, &alone)) @memcpy(alone.x, ended);
         }
-        // Not of a climb around wires that are held for it, which would begin itself again.
-        if (batch.anchors.items.len == 0 and !try weighed.isTied(gpa, context.circuit)) {
+        if (weighs and !batch.wires.?.never) {
             // A wire that next to nothing holds has its level from what is outside of it, and where that hid all else in the matrix the circuit is found around it.
-            const lost = try weighed.level(gpa, context, &alone, alone.state.verdicts[0] == .converged) == .lost;
+            const lost = try weighed.level(gpa, context, &alone, &batch.wires.?, alone.state.verdicts[0] == .converged) == .lost;
             alone.state.verdicts[0] = if (lost) .failed else .converged;
             if (lost) alone.ladder.refuseSettled(0);
         }

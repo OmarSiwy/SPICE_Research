@@ -65,6 +65,7 @@ const continuation = solver.nonlinear.continuation;
 const homotopy = solver.nonlinear.homotopy;
 const waves = @import("waves.zig");
 const late = @import("late.zig");
+const Wires = @import("wires.zig").Wires;
 /// The nodes no DC current reaches (`adrift.zig`).
 pub const adrift = @import("adrift.zig");
 /// Which of the nodes a point asks to be held need it (`held.zig`).
@@ -211,6 +212,8 @@ pub fn Batch(comptime T: type) type {
         own_fields: []bool,
         /// The nodes held through the whole climb.
         anchors: std.ArrayList(Anchor) = .empty,
+        /// What finds the wires that next to nothing holds (`wires.zig`), from the first point on.
+        wires: ?Wires = null,
         /// Lanes that left B4's shared factor, when the context names it.
         left_shared: u32 = 0,
 
@@ -267,6 +270,7 @@ pub fn Batch(comptime T: type) type {
 
         /// Frees every plane with the `gpa` they were allocated from.
         pub fn deinit(batch: *Self, gpa: Allocator) void {
+            if (batch.wires) |*wires| wires.deinit();
             batch.anchors.deinit(gpa);
             batch.holds.deinit(gpa);
             batch.targets.deinit(gpa);

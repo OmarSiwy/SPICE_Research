@@ -1,0 +1,249 @@
+//! The wires of a circuit that next to nothing holds: the slopes of its devices as the last iteration left them in; per unknown the wire it is on out.
+//! Two nodes on a milli-ohm share a row of 1e3 S, whose last digit is 1e-13 S, so what holds both by less is lost in the matrix. Links join in
+//! the order of their strength: resistors, and what a device passes both ways. One of less than `share` of the strongest link on either
+//! side joins nothing, and what does not end with ground is such a wire. The tables are made once; a look costs a few numbers a device.
+//! Cites: docs/DECISIONS.md C18 (the graphs of what holds a node at all), C19.
+//!
+//! Contents:
+//! - `pub const none`: an unknown of no such wire.
+//! - `pub const Wires = struct`: the tables, and what the last look found.
+//!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, voltage: []const bool) Allocator.Error!Wires`
+//!     - `pub fn deinit(wires: *Wires) void`
+//!     - `pub fn entry(wires: *const Wires, index: usize, unknown: usize, instance: usize) u32`
+//!     - `pub fn find(wires: *Wires, cells: []const f64, lane: usize, lanes: usize) Allocator.Error!usize`
+//! - `pub fn unknownOf(node: core.circuit.NodeId, ground: u32) u32`: a node's unknown, or `ground`.
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const device = @import("device");
+const assembly = @import("assembly");
+const Circuit = core.circuit.Circuit;
+
+/// An unknown of no such wire.
+pub const none = std.math.maxInt(u32);
+
+/// A link of less than this share of the strongest on either side says nothing in a matrix that has both: seven digits are left of it.
+const share = 1e-9;
+
+/// The tables of one circuit, and the wires of the last look.
+pub const Wires = struct {
+    arena: std.heap.ArenaAllocator,
+    circuit: *const Circuit,
+    layout: assembly.Layout,
+    voltage: []const bool,
+    /// Whether resistors and ideal sources tie every node to ground, each by no less than `share` of the strongest: then there is nothing to look for.
+    never: bool,
+    /// Per batch its pairs, and the terms of all.
+    pairs: []const []const Pair,
+    terms: []const Term,
+    /// Per unknown and ground the wire it is on or `none`, and per wire one of its nodes.
+    of: []u32,
+    first: std.ArrayList(u32) = .empty,
+    /// The sets with the ideal sources joined, before any look; the sets and the strongest link of each in one.
+    sourced: []u32,
+    parent: []u32,
+    strongest: []f64,
+    links: std.ArrayList(Link) = .empty,
+
+    /// Makes the tables; `voltage` says which unknowns are no currents. Everything lives in an arena on `gpa` until `deinit`. `layout`, open, and
+    /// `circuit` outlive it.
+    pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, voltage: []const bool) Allocator.Error!Wires {
+        var arena_state: std.heap.ArenaAllocator = .init(gpa);
+        errdefer arena_state.deinit();
+        const arena = arena_state.allocator();
+        const n = circuit.unknown_count;
+        const numbers = try arena.alloc(u32, 3 * (n + 1));
+        const sourced = numbers[0 .. n + 1];
+        const parent = numbers[n + 1 ..][0 .. n + 1];
+        for (sourced, 0..) |*of_one, index| of_one.* = @intCast(index);
+        for (circuit.voltage_sources.plus, circuit.voltage_sources.minus) |a, b| sourced[rootOf(sourced, unknownOf(a, n))] = rootOf(sourced, unknownOf(b, n));
+        const never = areTied(circuit, sourced, parent);
+        var terms: std.ArrayList(Term) = .empty;
+        const pairs = try arena.alloc([]const Pair, circuit.batches.len);
+        for (pairs, circuit.batches, 0..) |*of_batch, batch, index| {
+            of_batch.* = if (never) &.{} else try pairsOf(arena, device.layoutOf(device.kindOf(batch)), layout.staged[index].outputs, &terms);
+        }
+        const strongest = try arena.alloc(f64, n + 1);
+        return .{ .arena = arena_state, .circuit = circuit, .layout = layout, .voltage = voltage, .never = never, .pairs = pairs, .terms = terms.items, .of = numbers[2 * (n + 1) ..], .sourced = sourced, .parent = parent, .strongest = strongest };
+    }
+
+    /// Frees the tables.
+    pub fn deinit(wires: *Wires) void {
+        wires.arena.deinit();
+        wires.* = undefined;
+    }
+
+    /// The unknown behind local unknown `unknown` of an instance, the unknown count for ground.
+    pub fn entry(wires: *const Wires, index: usize, unknown: usize, instance: usize) u32 {
+        const offsets = wires.layout.offsets[index];
+        return wires.layout.entries[offsets.first_unknown + unknown * offsets.instance_count + instance];
+    }
+
+    /// Finds the wires where lane `lane` of `lanes` staged `cells`; returns how many, `of` and `first` naming them. Allocates only on the first look.
+    pub fn find(wires: *Wires, cells: []const f64, lane: usize, lanes: usize) Allocator.Error!usize {
+        if (wires.never) return 0;
+        const arena = wires.arena.allocator();
+        const n: u32 = wires.circuit.unknown_count;
+        @memcpy(wires.parent, wires.sourced);
+        @memset(wires.strongest, 0);
+        wires.links.clearRetainingCapacity();
+        var most: f64 = 0;
+        const resistors = wires.circuit.resistors;
+        for (resistors.a, resistors.b, resistors.siemens) |a, b, siemens| {
+            try wires.links.append(arena, .{ .a = unknownOf(a, n), .b = unknownOf(b, n), .siemens = @abs(siemens) });
+            most = @max(most, @abs(siemens));
+        }
+        for (wires.pairs, 0..) |pairs, index| for (0..wires.layout.offsets[index].instance_count) |instance| for (pairs) |pair| {
+            const element = instance * lanes + lane;
+            const siemens = @min(@abs(wires.slope(index, pair.first, pair.second, cells, element, lanes)), @abs(wires.slope(index, pair.second, pair.end, cells, element, lanes)));
+            const a = wires.entry(index, pair.a, instance);
+            const b = wires.entry(index, pair.b, instance);
+            if (!(siemens > 0) or a == b) continue;
+            // A branch's own current ties the two sides of an ideal one, which has no conductance whose digits could hide another.
+            if (a != n and !wires.voltage[a] or b != n and !wires.voltage[b]) {
+                wires.join(.{ .a = a, .b = b, .siemens = std.math.inf(f64) });
+                continue;
+            }
+            try wires.links.append(arena, .{ .a = a, .b = b, .siemens = siemens });
+            most = @max(most, siemens);
+        };
+        // What passes beside the strongest of all passes in any order.
+        var weak: usize = 0;
+        for (wires.links.items) |link| {
+            if (link.siemens >= share * most) {
+                wires.join(link);
+            } else {
+                wires.links.items[weak] = link;
+                weak += 1;
+            }
+        }
+        const rest = wires.links.items[0..weak];
+        std.mem.sortUnstable(Link, rest, {}, struct {
+            fn before(_: void, one: Link, other: Link) bool {
+                return one.siemens > other.siemens;
+            }
+        }.before);
+        for (rest) |link| wires.join(link);
+        return wires.name(arena);
+    }
+
+    // ---- private ----
+
+    /// Numbers the sets that do not end with ground. A node alone has no row that hides what holds it: where there is nothing else no level is hidden.
+    /// Beside a wire it may hang on that.
+    fn name(wires: *Wires, arena: Allocator) Allocator.Error!usize {
+        const n: usize = wires.circuit.unknown_count;
+        const ground = rootOf(wires.parent, @intCast(n));
+        wires.first.clearRetainingCapacity();
+        for (0..n) |unknown| {
+            const root = rootOf(wires.parent, @intCast(unknown));
+            if (root != ground and wires.strongest[root] != 0) break;
+        } else return 0;
+        @memset(wires.of, none);
+        for (0..n) |unknown| {
+            const root = rootOf(wires.parent, @intCast(unknown));
+            if (root == ground or wires.of[root] != none or !wires.voltage[unknown]) continue;
+            wires.of[root] = @intCast(wires.first.items.len);
+            try wires.first.append(arena, @intCast(unknown));
+        }
+        // From the roots to the rest: a root's own name is written over by itself.
+        for (0..n + 1) |unknown| wires.of[unknown] = wires.of[rootOf(wires.parent, @intCast(unknown))];
+        return wires.first.items.len;
+    }
+
+    /// The sum of terms `from .. to` for element `element` of batch `index`.
+    fn slope(wires: *const Wires, index: usize, from: u32, to: u32, cells: []const f64, element: usize, lanes: usize) f64 {
+        var sum: f64 = 0;
+        for (wires.terms[from..to]) |term| {
+            const cell = cells[@as(usize, wires.layout.cell(.from(index), term.output, 0)) * lanes + element];
+            sum += if (term.minus) -cell else cell;
+        }
+        return sum;
+    }
+
+    /// Joins the two ends of `link` unless it is lost beside the strongest link of either; what ends with ground has no strength of its own.
+    fn join(wires: *Wires, link: Link) void {
+        const a = rootOf(wires.parent, link.a);
+        const b = rootOf(wires.parent, link.b);
+        if (a == b) return;
+        const held = rootOf(wires.parent, wires.circuit.unknown_count);
+        const most = @max(if (a == held) 0 else wires.strongest[a], if (b == held) 0 else wires.strongest[b]);
+        if (link.siemens < share * most) {
+            // Through it the digits that the stronger side lacks are lacking on the other too, whatever little holds that one.
+            if (a != held and b != held) wires.strongest[a], wires.strongest[b] = .{ most, most };
+            return;
+        }
+        wires.parent[a] = b;
+        wires.strongest[b] = @max(most, if (std.math.isInf(link.siemens)) 0 else link.siemens);
+    }
+};
+
+/// A pair of unknowns that pass current to each other, and how strongly.
+const Link = struct { a: u32, b: u32, siemens: f64 };
+
+/// One staged slope that enters an entry of a device's own matrix.
+const Term = struct { output: u16, minus: bool };
+
+/// Two unknowns of a device with a slope either way: the terms of the one entry, then those of the other, up to where the next pair's begin.
+const Pair = struct { a: u8, b: u8, first: u32, second: u32, end: u32 };
+
+/// A node's unknown, which is its number, or `ground`.
+pub fn unknownOf(node: core.circuit.NodeId, ground: u32) u32 {
+    return if (node == .none) ground else node.index();
+}
+
+// ---- private ----
+
+/// Whether resistors that count beside the strongest tie every node to ground, on top of `sourced`. `parent` is scratch.
+fn areTied(circuit: *const Circuit, sourced: []const u32, parent: []u32) bool {
+    const n = circuit.unknown_count;
+    // Each joins two sets at most, so fewer than the nodes cannot.
+    if (circuit.resistors.a.len + circuit.voltage_sources.plus.len < circuit.nodeCount()) return false;
+    @memcpy(parent, sourced);
+    var most: f64 = 0;
+    for (circuit.resistors.siemens) |siemens| most = @max(most, @abs(siemens));
+    for (circuit.resistors.a, circuit.resistors.b, circuit.resistors.siemens) |a, b, siemens| {
+        if (@abs(siemens) >= share * most) parent[rootOf(parent, unknownOf(a, n))] = rootOf(parent, unknownOf(b, n));
+    }
+    return for (0..circuit.nodeCount()) |node| {
+        if (rootOf(parent, @intCast(node)) != rootOf(parent, n)) break false;
+    } else true;
+}
+
+/// The pairs of `record`'s unknowns whose slopes may link them, each entry of its matrix by the staged `outputs` that enter it, appended to `terms`.
+fn pairsOf(arena: Allocator, record: anytype, outputs: anytype, terms: *std.ArrayList(Term)) Allocator.Error![]const Pair {
+    const width: usize = record.unknown_count;
+    const entries = try arena.alloc(std.ArrayList(Term), width * width);
+    @memset(entries, .empty);
+    for (outputs, 0..) |output, number| {
+        if (output.plane != .g) continue;
+        var buffer: [assembly.places_max]assembly.Place = undefined;
+        for (assembly.placesOf(record, output, &buffer)) |place| {
+            try entries[@as(usize, place.row) * width + place.column.?].append(arena, .{ .output = @intCast(number), .minus = place.minus });
+        }
+    }
+    var pairs: std.ArrayList(Pair) = .empty;
+    for (0..width) |a| for (0..a) |b| {
+        const one = entries[a * width + b].items;
+        const other = entries[b * width + a].items;
+        if (one.len == 0 or other.len == 0) continue;
+        const first: u32 = @intCast(terms.items.len);
+        try terms.appendSlice(arena, one);
+        try terms.appendSlice(arena, other);
+        try pairs.append(arena, .{ .a = @intCast(a), .b = @intCast(b), .first = first, .second = first + @as(u32, @intCast(one.len)), .end = @intCast(terms.items.len) });
+    };
+    return pairs.items;
+}
+
+/// The root of `one`'s set, every second link on the way shortened.
+fn rootOf(parent: []u32, one: u32) u32 {
+    var at = one;
+    while (parent[at] != at) {
+        parent[at] = parent[parent[at]];
+        at = parent[at];
+    }
+    assert(at < parent.len);
+    return at;
+}
