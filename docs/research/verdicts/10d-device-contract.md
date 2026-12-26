@@ -44,6 +44,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### V8 Declared inputs of an evaluation (`class_inputs`, ESpice's `field_use`): TAKEN
 
+**26 December 2026: the declaration is gone,** for no device made it; every field of an instance counts.
+
 - **What it is.** Which instance fields can change a residual, a partial or a charge. One mask a field. ESpice asked for read and write bits.
 - **Reasoning.** It is P2's key and was the missing fact behind ESpice's 3% bypass. Replay's key is voltages, so its remaining use is to prove that state does not reach currents.
 - **What it assumed.** Bit-equal sharing.
@@ -60,9 +62,11 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [device interface, 6. State](../../DEVICE_INTERFACE.md#6-state-time-events-and-digital-blocks), [r1, A9.](../sources/lead/RESEARCH-challengers.md#a9-restart-free-one-step-integration-with-a-commitrollback-device-state-protocol).
 - **Best number.** none. **Where:** `src/events/state.zig`.
 
-### V11 Breakpoints, crossings, response delay (V11, V12, V13): OPEN
+### V11 Breakpoints, crossings, response delay (V11, V12, V13): DISCARDED
 
-**2026-12-22, campaign (interface).** The same three functions as [D-D7](12i-device-decisions.md#d-d7-hooks-declared-with-no-caller-crossing-region-q_unlatched-min_response_delay-breakpoint-open), with a measured caller now: crossing and least delay are worth having together, for refused steps and digital runs, not for iterations. [report](../../../research/campaign/steps/REPORT.md).
+**26 December 2026: gone with D-D7,** checked and never called.
+
+**2026-12-22, campaign (interface).** The same three functions as [D-D7](12i-device-decisions.md#d-d7-hooks-declared-with-no-caller-crossing-region-q_unlatched-min_response_delay-breakpoint-discarded), with a measured caller now: crossing and least delay are worth having together, for refused steps and digital runs, not for iterations. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Three functions a lane: next known event, event functions, least delay from input to output. `breakpoint(t)`, `crossing(x)` at an interpolated uncommitted state, `min_response_delay`.
 - **Reasoning.** Checked, no caller: the transient takes crossings the caller names, and `accept` receives no time, so digital models have no delay of their own. VerA's rejections a crossing fell from 7.00 to 1.00 with two patches in ESpice.

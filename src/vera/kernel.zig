@@ -17,7 +17,7 @@
 //!     - `pub fn admit(card: [*]const f64, table: [*]f64) callconv(.c) bool`
 //!     - `pub fn dcPattern(card: [*]const f64, rows: [*]u64) callconv(.c) void`
 //!     - `pub const dc_pattern`, `linearize_static`, `window`: entries under their names in the ABI.
-//!     - `pub fn linearize`, `linearizeStatic`, `residual`, `seed`, `limit`, `accept`, `noise`: the chunk entries.
+//!     - `pub fn linearize`, `linearizeStatic`, `seed`, `limit`, `accept`, `noise`: the chunk entries.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -85,7 +85,6 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             record.word_count = K.constant_count;
             record.state_count = K.latches.len;
             record.linearize_count = staged.len;
-            record.residual_count = K.currents.len + K.charges.len;
             record.outputs = &staged;
             record.q_stamps = &stamps;
             record.q_stamp_count = stamps.len;
@@ -135,11 +134,6 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         pub fn linearizeStatic(chunk: *const abi.Chunk) callconv(.c) void {
             run(.static, evaluation_inputs, K.currents.len + K.conductances.len, chunk);
             carry(chunk);
-        }
-
-        /// As `linearize`, the currents and charges only.
-        pub fn residual(chunk: *const abi.Chunk) callconv(.c) void {
-            run(.values, evaluation_inputs, K.currents.len + K.charges.len, chunk);
         }
 
         /// Inputs: the iterate, the previous point, the multiplier.

@@ -67,8 +67,7 @@ pub const Shared = struct { asked: ?Asked = null, count: usize = 0, elements: u6
 pub const Offsets = struct { first_unknown: u32, first_field: u32, first_state: u32, first_cell: u32, instance_count: u32, batch: u32 };
 
 /// The offsets of every batch and the gather tape, built once per topology.
-/// Cells are laid out for `linearize`; `residual` stages into the first
-/// cells of the same range.
+/// Cells are laid out for `linearize`.
 pub const Layout = struct {
     /// One row per batch, in batch order.
     offsets: []const Offsets,

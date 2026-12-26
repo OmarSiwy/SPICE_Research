@@ -225,7 +225,6 @@ test "every kernel gives an element the width-1 bits at every width and wherever
             .{ .entry = entries.linearize, .inputs = evaluated, .outputs = record.linearize_count, .carried = true },
             .{ .entry = entries.linearize_static, .inputs = evaluated, .outputs = staticCount(record), .carried = true },
             .{ .entry = entries.linearize_static, .inputs = evaluated, .outputs = staticCount(record) },
-            .{ .entry = entries.residual, .inputs = evaluated, .outputs = record.residual_count },
             .{ .entry = entries.accept, .inputs = evaluated, .outputs = record.state_count },
             .{ .entry = entries.limit, .inputs = 2 * n, .outputs = if (record.limits) n else 0 },
         }) |case| {

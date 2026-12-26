@@ -178,7 +178,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What it assumed.** Kernels: the `values` body follows the same graph; equality there is a test, not a construction.
 - **What would improve or reopen it.** Nothing known.
 - **Evidence.** [device interface, 3. Scalar](../../DEVICE_INTERFACE.md#3-scalar-families), [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera).
-- **Best number.** 0.57 to 0.62 of a full evaluation (measured). **Where:** `kernel.evaluate`, mode `residual`.
+- **Best number.** 0.57 to 0.62 of a full evaluation (measured). **Where:** in no code since 26 December 2026 ([DECISIONS D20](../../DECISIONS.md)).
 
 ### r4-evalQ One pass for currents and charges (`evalQ`): TAKEN
 

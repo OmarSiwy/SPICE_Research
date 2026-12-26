@@ -27,7 +27,6 @@
 //! state protocol); docs/DECISIONS.md D8.
 //!
 //! Contents:
-//! - `pub const Mode`: `linearize` or `residual`, from the contract.
 //! - `pub const Site = struct`: where a region is recorded.
 //! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Kept`, `pub const stateCount`: the layout and the planes (`stage.zig`).
 //! - `pub const Place`, `pub const places_max`, `pub const placesOf`: where a staged output enters the planes (`staged.zig`).
@@ -38,7 +37,6 @@
 //! - `pub const inner`: its inner nodes, taken out of the matrix inside it.
 //! - `pub const seed_inner`: those a start leaves at zero, at the volts of their terminals (`seed_inner.zig`).
 //! - `pub const carryCharges`, `pub const moveCharges`: staged charges moved along their linear models (`moved_charges.zig`).
-//! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn zeroLimits(stage: *Stage, lane: usize) void`
 //! - `pub fn seedJunctions(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
@@ -49,7 +47,6 @@
 //! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, limited: []bool) void`
 //! - `pub const canReplay`: whether replay on a budget takes a batch (`replay.zig`).
 //! - `pub fn evaluations(circuit: *const Circuit, kept: ?Kept, lane: usize, iterations: u32) u64`
-//! - `pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn accept(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn look(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, accepted: []const bool, pool: *exec.Pool, width: exec.Width, site: Site) void`
@@ -73,12 +70,9 @@ pub const inner = @import("inner.zig");
 pub const seed_inner = @import("seed_inner.zig");
 const kept_shape = @import("kept_shape.zig");
 const moved_charges = @import("moved_charges.zig");
-const staging = device.staging;
-const contract = device.contract;
 const Batch = core.circuit.Batch;
 const Circuit = core.circuit.Circuit;
 const ValuePlane = core.circuit.ValuePlane;
-const PullMap = staging.PullMap;
 
 /// The lines without loss of a transient.
 pub const Lines = @import("lines.zig").Lines;
@@ -100,8 +94,6 @@ pub const moveCharges = moved_charges.moveCharges;
 pub const Blocked = blocks.Blocked;
 /// A staged partial and which of its places an entry of such a block is.
 pub const Source = kept_shape.Source;
-/// `linearize` or `residual`: which planes an evaluation fills.
-pub const Mode = contract.Mode;
 
 /// Where a region is recorded: the clock, the ledger, and the worker and
 /// query it is charged to. The thread that calls `evaluate` or `assemble`
@@ -128,36 +120,6 @@ pub const Kept = replay.Kept;
 pub const canReplay = replay.canReplay;
 /// The committed state fields of one instance of a batch.
 pub const stateCount = planes.stateCount;
-
-/// Evaluates every batch of `circuit` at the unknowns `x` into the staging
-/// cells of `stage`, in `mode`. `x` holds `layout.entry_count` entries of
-/// `stage.lane_count` lanes; its last entry is ground. Opens one
-/// `evaluate` region per batch, with the batch's instances times lanes as
-/// items. The staged bytes do not depend on the pool's worker count, nor on
-/// `width`. Allocates nothing.
-/// Asserts the size of `x` and that its ground entry is zero in every lane.
-pub fn evaluate(
-    mode: Mode,
-    circuit: *const Circuit,
-    layout: Layout,
-    stage: *Stage,
-    x: []const f64,
-    pool: *exec.Pool,
-    width: exec.Width,
-    site: Site,
-) void {
-    const lane_count = stage.lane_count;
-    assert(x.len == @as(usize, layout.entry_count) * lane_count);
-    if (std.debug.runtime_safety) for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
-    for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
-        const scope = probe.begin(site.io);
-        run.gather(device.layoutOf(device.kindOf(batch)).unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
-        run.evaluate(mode, batch, offsets, stage, pool, layout.widthOf(index, width));
-        const items = @as(u64, batch.instance_count) * lane_count;
-        probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
-    }
-    @memset(stage.block_weights, std.math.nan(f64));
-}
 
 /// Makes `x` the previous point of every limiting batch, so that the first
 /// `linearize` of a Newton solve evaluates each at its own unknowns. Call
@@ -207,8 +169,8 @@ pub fn seedInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: 
 /// declares `limit` is evaluated at the point its `limit` hook gives from
 /// `x` and from its previous point in `stage.limited`, and its staged `f`
 /// is then carried back to `x` along its staged `g`; `stage.limited` keeps
-/// that point for the next iteration. Every other batch is evaluated as
-/// `evaluate` evaluates it. But for a cold start the production
+/// that point for the next iteration. Every other batch is evaluated
+/// at `x`. But for a cold start the production
 /// batches go as one run across `pool`, cut over all of them
 /// (`kernel.library.run`). Opens one `evaluate` region for those and one for
 /// every other batch, with the instances evaluated times lanes as items; the
@@ -318,19 +280,6 @@ pub fn evaluations(circuit: *const Circuit, kept: ?Kept, lane: usize, iterations
         if (!replays) count += @as(u64, iterations) * batch.instance_count;
     }
     return count;
-}
-
-/// Pulls one destination plane out of the staged cells: every slot of
-/// `map` becomes the signed sum of its terms, in term order. Opens one
-/// `assemble` region with the slots times lanes as items, as `evaluate`
-/// counts instances times lanes. Allocates nothing.
-/// Asserts that `plane` holds the map's slots at the stage's lane count.
-pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void {
-    assert(plane.len == @as(usize, map.slotCount()) * stage.lane_count);
-    const scope = probe.begin(site.io);
-    kernel.reduce.run(pool, width, map, stage.cells, plane, stage.lane_count);
-    const items = @as(u64, map.slotCount()) * stage.lane_count;
-    probe.end(scope, site.io, site.ledger, site.worker, site.query, .assemble, items);
 }
 
 /// Writes into the pending state plane, for every batch whose model
