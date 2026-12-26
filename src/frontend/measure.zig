@@ -232,6 +232,7 @@ const Reader = struct {
 
     fn operations(reader: *Reader, cursor: *Cursor, probes: bool, loosest: Binding, depth: u32, ops: *std.ArrayList(Op)) Error!void {
         if (depth > 100) return reader.refuse(cursor.place(), "an expression nested too deep", .{});
+        const first = ops.items.len;
         try reader.operand(cursor, probes, depth, ops);
         while (true) {
             const binding: Binding, const op: Op = switch (cursor.peek()) {
@@ -244,7 +245,16 @@ const Reader = struct {
             };
             if (@backingInt(binding) > @backingInt(loosest)) return;
             cursor.at += if (op == .pow and cursor.text[cursor.at] == '*') 2 else 1;
+            // A parameter's power is of the size, `|x|^y`: `(x*x)^(y/2)`, but where `x` is no less than zero as it stands.
+            const base = ops.items[first..];
+            const is_sized = binding == .power and !probes and base[base.len - 1] != .pow and (base[0] != .num or base.len > 1 or base[0].num < 0);
+            if (is_sized) {
+                if (base.len > 1000) return reader.refuse(cursor.place(), "powers of so long an expression inside each other", .{});
+                try ops.appendSlice(reader.arena, try reader.arena.dupe(Op, base));
+                try ops.append(reader.arena, .mul);
+            }
             if (binding == .power) try reader.operand(cursor, probes, depth + 1, ops) else try reader.operations(cursor, probes, @fromBackingInt(@backingInt(binding) - 1), depth + 1, ops);
+            if (is_sized) try ops.appendSlice(reader.arena, &.{ .{ .num = 2 }, .div });
             try ops.append(reader.arena, op);
         }
     }
