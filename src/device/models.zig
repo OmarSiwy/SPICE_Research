@@ -134,7 +134,7 @@ comptime {
 /// The layout record of hand-written device `D`.
 fn layoutFrom(comptime D: type) abi.Layout {
     @setEvalBranchQuota(100_000);
-    const outputs = comptime contract.outputs(D, .linearize);
+    const outputs = comptime contract.outputs(D);
     const staged = comptime list: {
         var list: [outputs.len]abi.Output = undefined;
         for (&list, outputs) |*into, output| into.* = .{ .plane = @fromBackingInt(@backingInt(output.plane)), .row = output.row, .column = output.column };
@@ -186,7 +186,6 @@ fn layoutFrom(comptime D: type) abi.Layout {
         .word_count = @typeInfo(D.Model).@"struct".field_names.len,
         .state_count = state_fields.len,
         .linearize_count = outputs.len,
-        .residual_count = contract.outputCount(D, .residual),
         .q_stamp_count = stamps.len,
         .outputs = &staged,
         .q_stamps = stamps.ptr,

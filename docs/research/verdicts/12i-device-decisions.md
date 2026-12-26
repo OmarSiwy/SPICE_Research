@@ -1,6 +1,8 @@
 # Verdicts: the builders' choices in devices and models
 
-### D-D7 Hooks declared with no caller (`crossing`, `region`, `q_unlatched`, `min_response_delay`, `breakpoint`): OPEN
+### D-D7 Hooks declared with no caller (`crossing`, `region`, `q_unlatched`, `min_response_delay`, `breakpoint`): DISCARDED
+
+**26 December 2026: gone from the contract** ([DECISIONS D7](../../DECISIONS.md)): no caller came. What follows stands for whoever brings one.
 
 **2026-12-22, campaign (interface).** Two of the hooks have a measured use: a named crossing and a declared delay together remove every refused step at a digital boundary and one run in three of the digital side; without the declared delay the crossing alone costs more than the incumbent. The case that would call them exists now: 16 and 64 behavioural flip-flops on a BSIM4 clock tree ([r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-taken-for-correctness-of-a-window-and-for-the-digital-sides-runs)). Worth a contract entry for correctness and for windows, not for speed: iterations fall by 1 to 3%. Card and CPU alike. [report](../../../research/campaign/steps/REPORT.md).
 

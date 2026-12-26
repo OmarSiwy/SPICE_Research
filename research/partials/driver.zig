@@ -80,7 +80,7 @@ fn survey(out: *std.Io.Writer, batch: core.circuit.Batch) !void {
     var roots: [abi_unknowns]u8 = undefined;
     _ = device.mergesOf(kind, batch.card, roots[0..n]);
     const outputs = record.outputs[0..record.linearize_count];
-    const values = record.residual_count;
+    const values = @as(usize, record.row_count) + record.site_count;
     for (&found) |*all| for (all[0..values]) |*row| {
         row.* = @splat(.{});
     };
@@ -118,7 +118,6 @@ fn report(out: *std.Io.Writer, all: *const [columns_max][abi_unknowns]Found, nam
 
 /// Judges every partial of the values at `in`.
 fn judge(kind: device.Kind, record: *const abi.Layout, card: []const f64, in: *[columns_max]f64, roots: []const u8, outputs: []const abi.Output, into_all: *[columns_max][abi_unknowns]Found) void {
-    const values = record.residual_count;
     var staged: [columns_max]f64 = undefined;
     call(device.entriesOf(kind).linearize, card, in, &staged, record.linearize_count);
     for (roots, 0..) |root, column| if (root == column) {
@@ -127,11 +126,11 @@ fn judge(kind: device.Kind, record: *const abi.Layout, card: []const f64, in: *[
             for (roots, moved[0..roots.len]) |other, *unknown| {
                 if (other == column) unknown.* += shift;
             }
-            call(device.entriesOf(kind).residual, card, &moved, &shifted[column][which][side], values);
+            call(device.entriesOf(kind).linearize, card, &moved, &shifted[column][which][side], record.linearize_count);
         };
     };
     var value: usize = 0;
-    for (outputs) |of| if (of.plane == .f or of.plane == .q) {
+    for (outputs, 0..) |of, at| if (of.plane == .f or of.plane == .q) {
         defer value += 1;
         const plane: abi.Plane = if (of.plane == .f) .g else .c;
         var partials: [abi_unknowns]f64 = @splat(0);
@@ -145,16 +144,16 @@ fn judge(kind: device.Kind, record: *const abi.Layout, card: []const f64, in: *[
         for (roots, 0..) |root, column| {
             if (root != column or !declared[column]) continue;
             const sides = &shifted[column];
-            const coarse = (sides[0][0][value] - sides[0][1][value]) / (2 * steps[0]);
-            const fine = (sides[1][0][value] - sides[1][1][value]) / (2 * steps[1]);
+            const coarse = (sides[0][0][at] - sides[0][1][at]) / (2 * steps[0]);
+            const fine = (sides[1][0][at] - sides[1][1][at]) / (2 * steps[1]);
             // What rounding of the value itself makes of a difference.
-            const rounding = 1e-8 * (@abs(sides[1][0][value]) + @abs(sides[1][1][value]));
+            const rounding = 1e-8 * (@abs(sides[1][0][at]) + @abs(sides[1][1][at]));
             const row = @max(largest, @abs(fine));
             if (!(@abs(coarse - fine) <= 1e-5 * row + rounding)) continue;
             const into = &into_all[value][column];
             into.judged += 1;
             if (@abs(fine - partials[column]) <= 1e-4 * row + rounding) continue;
-            const wide = (sides[2][0][value] - sides[2][1][value]) / (2 * steps[2]);
+            const wide = (sides[2][0][at] - sides[2][1][at]) / (2 * steps[2]);
             const off = @abs(wide - partials[column]);
             if (off <= 1e-3 * row + @as(f64, if (plane == .g) 1e-16 else 1e-24)) continue;
             into.wrong += 1;

@@ -59,8 +59,6 @@ fn partialsAt(kind: device.Kind, card: []const f64, in: [1][columns_max]f64, roo
     const outputs = record.outputs[0..record.linearize_count];
     var out: [1][columns_max]f64 = undefined;
     call(device.entriesOf(kind).linearize, card, &in, inputCount(record), &out, record.linearize_count);
-    var values: [1][columns_max]f64 = undefined;
-    call(device.entriesOf(kind).residual, card, &in, inputCount(record), &values, record.residual_count);
     var straddles = false;
     for (outputs) |output| {
         if (output.plane != .g and output.plane != .c) continue;
@@ -75,7 +73,7 @@ fn partialsAt(kind: device.Kind, card: []const f64, in: [1][columns_max]f64, roo
         const coarse = difference(kind, card, in[0], output, roots, 1e-6);
         const fine = difference(kind, card, in[0], output, roots, 0.25e-6);
         largest = @max(largest, @abs(fine));
-        const rounding = 1e-8 * @abs(values[0][valueOf(record, output)]);
+        const rounding = 1e-8 * @abs(out[0][valueOf(record, output)]);
         if (@abs(coarse - fine) > 1e-5 * largest + rounding) {
             straddles = true;
             continue;
@@ -152,7 +150,7 @@ fn inputCount(record: *const abi.Layout) usize {
 }
 
 /// The central difference, by its column with every unknown `roots`
-/// merges with it and with step `h`, of the residual-only output that
+/// merges with it and with step `h`, of the value that
 /// `output` differentiates.
 fn difference(kind: device.Kind, card: []const f64, in: [columns_max]f64, output: abi.Output, roots: []const u8, h: f64) f64 {
     const record = device.layoutOf(kind);
@@ -165,9 +163,15 @@ fn difference(kind: device.Kind, card: []const f64, in: [columns_max]f64, output
     const at = valueOf(record, output);
     var high: [1][columns_max]f64 = undefined;
     var low: [1][columns_max]f64 = undefined;
-    call(device.entriesOf(kind).residual, card, &up, inputCount(record), &high, record.residual_count);
-    call(device.entriesOf(kind).residual, card, &down, inputCount(record), &low, record.residual_count);
+    call(device.entriesOf(kind).linearize, card, &up, inputCount(record), &high, record.linearize_count);
+    call(device.entriesOf(kind).linearize, card, &down, inputCount(record), &low, record.linearize_count);
     return (high[0][at] - low[0][at]) / (2 * h);
+}
+
+/// Stages every batch of `circuit` at `x`: a limiter whose last point was `x` leaves it there.
+fn evaluateAll(circuit: *const core.circuit.Circuit, layout: assembly.Layout, stage: *assembly.Stage, x: []const f64, pool: *exec.Pool, site: assembly.Site) void {
+    assembly.seedLimits(circuit, layout, stage, x, pool);
+    for (std.enums.values(core.circuit.ValuePlane)) |plane| assembly.linearize(plane, circuit, layout, stage, x, pool, .w1, site);
 }
 
 /// Expects every partial of `kind` on `card` to be the slope of its value at 64 random biases, and at the point each remembers.
@@ -200,19 +204,12 @@ fn expectSlopes(kind: device.Kind, card: []const f64) !void {
     try testing.expect(3 * smooth >= 2 * 64);
 }
 
-/// The position among `residual`'s outputs of the value that `output` differentiates.
+/// The position of the value that `output` differentiates.
 fn valueOf(record: *const abi.Layout, output: abi.Output) usize {
     const plane: abi.Plane = if (output.plane == .g) .f else .q;
     return for (record.outputs[0..record.linearize_count], 0..) |candidate, index| {
-        if (candidate.plane == plane and candidate.row == output.row) break residualPosition(record, index);
+        if (candidate.plane == plane and candidate.row == output.row) break index;
     } else unreachable;
-}
-
-/// The position among `residual`'s outputs of `linearize`'s output `index`, an `f` or a `q`.
-fn residualPosition(record: *const abi.Layout, index: usize) usize {
-    var position: usize = 0;
-    for (record.outputs[0..index]) |output| position += @intFromBool(output.plane == .f or output.plane == .q);
-    return position;
 }
 
 test "a BSIM4 inverter from its cards, at its operating point" {
@@ -413,30 +410,6 @@ test "a SOI transistor's slopes with both ends of its channel at one voltage are
     if (left_out) return error.SkipZigTest;
 }
 
-test "the residual-only mode equals the values of the full evaluation, bitwise" {
-    // Oracle: the full evaluation, whose values VerA computes in a family
-    // that carries every lane; the residual-only one carries the `ddx` lanes only.
-    const gpa = testing.allocator;
-    var prng: std.Random.DefaultPrng = .init(0xb17);
-    for (production) |kind| {
-        const record = device.layoutOf(kind);
-        const card = try defaultCard(gpa, kind);
-        defer gpa.free(card);
-        for (0..32) |_| {
-            var in: [1][columns_max]f64 = undefined;
-            inputs(record, &in, prng.random());
-            var full: [1][columns_max]f64 = undefined;
-            var values: [1][columns_max]f64 = undefined;
-            call(device.entriesOf(kind).linearize, card, &in, inputCount(record), &full, record.linearize_count);
-            call(device.entriesOf(kind).residual, card, &in, inputCount(record), &values, record.residual_count);
-            for (record.outputs[0..record.linearize_count], 0..) |output, index| {
-                if (output.plane != .f and output.plane != .q) continue;
-                try testing.expectEqual(@as(u64, @bitCast(full[0][index])), @as(u64, @bitCast(values[0][residualPosition(record, index)])));
-            }
-        }
-    }
-}
-
 test "a chunk of points equals each point alone, bitwise, in every entry" {
     // Oracle: the same entry on each point as a chunk of one, as the core
     // calls it when a batch's chunk ends there; elements never read their
@@ -450,11 +423,10 @@ test "a chunk of points equals each point alone, bitwise, in every entry" {
         const card = try defaultCard(gpa, kind);
         defer gpa.free(card);
         const n: usize = record.unknown_count;
-        var cases: [5]Case = undefined;
+        var cases: [4]Case = undefined;
         var case_count: usize = 0;
         for ([_]Case{
             .{ .entry = entries.linearize, .input_count = inputCount(record), .output_count = record.linearize_count },
-            .{ .entry = entries.residual, .input_count = inputCount(record), .output_count = record.residual_count },
             .{ .entry = entries.noise, .input_count = inputCount(record), .output_count = 2 * @as(usize, record.generator_count) },
             .{ .entry = entries.accept, .input_count = inputCount(record), .output_count = record.state_count },
             .{ .entry = entries.limit, .input_count = 2 * n + record.field_count, .output_count = n, .limit = true },
@@ -740,7 +712,7 @@ test "every production model's layout passes the start check, and a record that 
     @memcpy(outputs[0..real.linearize_count], real.outputs[0..real.linearize_count]);
     var stamps: [64]abi.QStamp = undefined;
     @memcpy(stamps[0..real.q_stamp_count], real.q_stamps[0..real.q_stamp_count]);
-    const Mutation = enum { version, layout_bytes, chunk_bytes, name, residual_count, output_row, stamp_site, first_output };
+    const Mutation = enum { version, layout_bytes, chunk_bytes, name, output_row, stamp_site, first_output };
     for (std.enums.values(Mutation)) |mutation| {
         var record = real;
         record.outputs = &outputs;
@@ -752,7 +724,6 @@ test "every production model's layout passes the start check, and a record that 
             .layout_bytes => record.layout_bytes -= 8,
             .chunk_bytes => record.chunk_bytes += 8,
             .name => record.name = "psp103",
-            .residual_count => record.residual_count += 1,
             .output_row => outputs[real.row_count].row = real.unknown_count,
             .stamp_site => stamps[0].site = real.site_count,
             .first_output => outputs[0].plane = .g,
@@ -762,6 +733,19 @@ test "every production model's layout passes the start check, and a record that 
             return failure;
         };
     }
+}
+
+test "a model that carries nothing from step to step has no state, whatever VerA keeps for its host" {
+    // Oracle: the generated files, read model by model on 26 December 2026: these three keep `bound_step` and
+    // `discontinuity_order` alone, which are the host's, for their text has a `$error`; the other two carry variables of their own.
+    var found: u32 = 0;
+    for ([_][]const u8{ "bsimcmg", "mosvar", "r3_cmc", "bsim4va", "mos1" }, [_]bool{ false, false, false, true, true }) |name, carries| {
+        const kind = std.meta.stringToEnum(device.Kind, name) orelse continue;
+        found += 1;
+        errdefer std.debug.print("{s}: {d} values\n", .{ name, device.layoutOf(kind).state_count });
+        try testing.expectEqual(carries, device.layoutOf(kind).state_count > 0);
+    }
+    if (found == 0) return error.SkipZigTest;
 }
 
 test "committed state: accept writes pending only, an accepted end moves it, and the state put back gives the evaluation bit for bit" {
@@ -808,7 +792,7 @@ test "committed state: accept writes pending only, an accepted end moves it, and
         first[first.len - 1] = 0;
         second[second.len - 1] = 0;
 
-        assembly.evaluate(.linearize, &circuit, layout, &stage, first, &pool, .w1, site);
+        evaluateAll(&circuit, layout, &stage, first, &pool, site);
         const before = try gpa.dupe(f64, stage.cells);
         defer gpa.free(before);
         const saved = try gpa.dupe(f64, stage.state.committed);
@@ -826,7 +810,7 @@ test "committed state: accept writes pending only, an accepted end moves it, and
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(pending), std.mem.sliceAsBytes(stage.state.committed));
 
         @memcpy(stage.state.committed, saved);
-        assembly.evaluate(.linearize, &circuit, layout, &stage, first, &pool, .w1, site);
+        evaluateAll(&circuit, layout, &stage, first, &pool, site);
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(before), std.mem.sliceAsBytes(stage.cells));
     };
     try testing.expect(stateful >= 1);

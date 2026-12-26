@@ -19,7 +19,7 @@ const evaluate = @import("evaluate.zig");
 const contract = device.contract;
 
 /// The kernel that runs device `D`'s `accept`. Inputs: as
-/// `evaluate.Evaluate(D, mode)`'s, the unknowns, the instance fields and
+/// `evaluate.Evaluate(D)`'s, the unknowns, the instance fields and
 /// the committed state. Outputs: the state after the point, one column per
 /// field of `D.State` in declaration order. A device with no State does
 /// not compile here.
