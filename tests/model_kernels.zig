@@ -160,6 +160,18 @@ fn expectModel(gpa: std.mem.Allocator, kind: device.Kind, card: []const f64, ele
     defer out_whole.deinit(gpa);
     out_whole.run(device.entriesOf(model).linearize, card, &in_whole, 1, 0, elements);
 
+    // Both densities are the model's one function at one point: the same bits.
+    var loud: Columns = try .init(gpa, 2 * record.generator_count);
+    defer loud.deinit(gpa);
+    loud.run(device.entriesOf(kind).noise, card, &in, 1, 0, elements);
+    var loud_whole: Columns = try .init(gpa, 2 * whole.generator_count);
+    defer loud_whole.deinit(gpa);
+    loud_whole.run(device.entriesOf(model).noise, card, &in_whole, 1, 0, elements);
+    for (loud_whole.values, loud.values, 0..) |*want, *have, column| {
+        errdefer std.debug.print("{t}: noise column {d}\n", .{ kind, column });
+        try testing.expectEqualSlices(u64, @ptrCast(want[0..elements]), @ptrCast(have[0..elements]));
+    }
+
     const bounds: [4]f64 = .{ 1e-9, if (model == .bsim4va) 1e-9 else 1e-6, 1e-9, 1e-6 };
     const floors: [4]f64 = .{ 1e-18, 1e-15, 1e-26, 1e-26 };
     for (0..elements) |element| {
@@ -262,6 +274,7 @@ test "every kernel agrees with VerA's evaluation of the same card, sums over mer
     // PSP103's conductances take 1e-6: VerA itself is 2e-8 off there
     // against 60 digits (r5 evaluation, section 1). A kernel with a memory (the old MOS levels'
     // Meyer charges) first accepts other points, as its model does, and each goes on from its own.
+    // The noise densities are the model's bits: MOS2, MOS3 and BSIM3SOI read a slope for theirs.
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0xe9a1);
     var buffer: [64]device.Kind = undefined;
