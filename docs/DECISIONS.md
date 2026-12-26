@@ -5107,6 +5107,19 @@ swings some picoseconds long, and in a run of 26 s, whose shortest step is 5 ps,
 sentence names both causes and what helps with each. *Not covered:* two switches that turn each other take the count from each other, and SC19 ends them after ten thousand steps without a name; an oscillation of a few steps a turn in a run far
 longer than itself has no end, here and before (`research/stranger/transient/pulses/6-no-end-in-a-minute.cir`).
 
+**SC23. Corners are one only where no step fits between them, and a pulse that is lost is told.** (The line, written before any change of the code, 26 December 2026; the fault found by `sprack`.)
+A packet of 1 pC on 1 pF in a run of 50 s, whose shortest step is 10 ps, measured by its width: up to 10 shortest steps it counts 0, from 25 to 100 it counts 1.03 to 1.04, from 150 on 1. No word is said, here or in ngspice. *Why:* corners within ten
+shortest steps of one another are one, and a step that ends within ten of a corner is stretched onto it (ngspice's `CKTminBreak`). Of a pulse as narrow as that only its two ends are seen, where the source stands at zero. *And between:* the step
+behind a corner is backward Euler's, which counts half an edge too much on the way up and half an edge too little on the way down. That is even where both edges are stepped alike, and they are not, for an edge under ten shortest steps has lost
+the corner at its end: 0.050 too much at the rise, 0.044 of the 0.050 back at the fall. *The rule:* corners are one within two shortest steps, which is the shortest step behind a corner; and where three corners of one source lie so near
+that a pulse may still be lost, the run says how many there are, the first one's time and the source, and that a shorter run or a smaller longest step helps.
+*In only if:*
+- the packet counts within 2% from 5 shortest steps of width on, at its four places in the run, with edges of a hundredth, a tenth and half of its width, and as a triangle; what counts worse than that is told, every time;
+- `sprack`'s forty packets, his pulse that was lost and his pulse that counted twice give 1 V within 2%, or say so;
+- of the decks judged for SC20 none comes out worse by more than a tenth of its error, and the tank in 1000 s, 0 V without a word on `main`, gives its ring or says so;
+- no byte of an open deck moves, unless it is named before with the corners that did it; the endless decks of SC19 end, its healthy ones keep their points, the clocks of 10 GHz among them;
+- the warning is not said of any of the 752 netlists whose answer is right without it.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
