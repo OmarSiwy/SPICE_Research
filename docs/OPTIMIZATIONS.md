@@ -17,11 +17,13 @@ misses and no instructions; its guard is `ledger.py clock` on those lines, and n
 says so: `clock only, by trial 29`. `none needed`: it costs a running program nothing.
 
 **`nothing` says that no check and no line of the ledger was shown to see the row, not that it is worthless, and a green ledger does not free it.** Whoever wants to take one out makes a trial of its own first: old against new in turns, on
-a circuit on which the row's own number was measured, and writes the result into the row. On the word of the ledger's counts alone go only rows that a check or a trial of the ledger holds.
+a circuit on which the row's own number was measured, and writes the result into the row. On the word of the ledger's counts alone go only rows that a check or a trial of the ledger holds. A whole pass takes 202 s on the machine at work
+(107 lines, 6 at once, the card's too); `ledger.py counts <baseline> <build> short` takes the 80 lines that cost at most 3 G instructions, a ninth of the work, for after every step.
 
 **The baseline** is `research/audit/baseline.json`, of the commit it names; `research/audit/baseline.sh <commit> <file>` records another, and the cleanup starts with one of its own. After 333f28dc two merges come before that. *Expected to move:* with the
 formulas of `.param` and `.meas` (signs and powers) the instructions of the decks that are mostly reading, `typed.kit` first, then `typed.cards`, `typed.names`, `typed.monte_carlo`, `typed.step`, `typed.measured` and `typed.found`, and no answer, for the only minus before a power
-in them, `abs(v(c))-v(d)^2` of `typed.measured`, is a subtraction, which every reading takes alike; with the lines `T`, `O`, `Y` and the start of linear circuits from given volts nothing, for no line of the ledger has either. Whatever else goes red then is news. **What comes in after the baseline has no guard until it has a line:** whoever adds an optimization adds the line of the
+in them, `abs(v(c))-v(d)^2` of `typed.measured`, is a subtraction, which every reading takes alike; with the lines `T`, `O`, `Y` and the start of linear circuits from given volts nothing, for no line of the ledger has either. Whatever else goes red then is news. *Came true:* c3acecb9, 0 red of 23 typed lines, no answer moved, the instructions of reading by 0.19% at most (`typed.cards`). *Expected of bf35f004,* written before it: nothing. A resistor's noise at 27 degrees keeps its last bit, for `4 k T` is multiplied
+in the same order, and no line of the ledger has coupled coils, so it cannot guard them either. **What comes in after the baseline has no guard until it has a line:** whoever adds an optimization adds the line of the
 ledger that goes red without it, sees it red, and records that line into the baseline.
 An optimization of two sides is one row. The generator of the kernels is VerA's, another repository: what it does stands under "Built ideas without a row".
 

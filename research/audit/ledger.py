@@ -3,6 +3,7 @@
 of docs/OPTIMIZATIONS.md that its run spends its instructions in.
 
     busy.sh python3 ledger.py counts <old> <new> [line]...   on a machine at work, in minutes: instructions, counts, memory, answers; exit 1 where one is red
+                                                             [line] may be the word `short`: the lines of at most `SHORT` instructions, after every step; the whole before a merge
     timed.sh python3 ledger.py clock <old> <new> [line]...   the clock, in turns with a second copy of the old; for what no instruction shows
     baseline.sh <commit> <file>                       builds a commit and records its measures; the file names the commit and may stand for <old> or <new>
     ledger.py record <build>                          the same of a build that is there, on standard output; its folder holds a file `commit`
@@ -40,6 +41,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 DECKS = [os.path.join(HERE, "ledger"), *os.environ.get("LEDGER_DECKS", "/home/omare/Documents/Projects/Ongoing/spice-work/coverage/decks:/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/decks").split(":")]
 KIT = os.environ.get("LEDGER_KIT", os.path.expanduser("~/.ciel/sky130A"))
 MORE, ROOM, SLOWER = 0.005, 0.05, 0.02
+SHORT = 3e9
 SMALL = 64  # MB: under it a peak hangs on which page came first
 SAMPLES = 20_000
 AT_ONCE = 6  # programs side by side
@@ -191,6 +193,8 @@ def blame(line, rows):
 
 
 def counts(old, new, asked):
+    if asked == ["short"]:
+        asked = [name for name, found in record(old).items() if (found["instructions"] or 0) <= SHORT]
     was, now, rows, red = record(old, asked), record(new, asked), carried(), 0
     both, bare = was.keys() & now.keys(), now.keys() - was.keys()
     if bare or not both:
