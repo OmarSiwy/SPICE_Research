@@ -137,7 +137,7 @@ test run {
     const second = requests.request(.{ .analysis = 0, .params = 1 });
     _ = requests.request(.{ .analysis = 0, .params = 2 });
     requests.depend(first, second);
-    var schedule: Schedule = try .build(gpa, &requests, .{ .forms_lane_batches = &.{false} });
+    var schedule: Schedule = try .build(gpa, &requests, .{ .analysis_count = 1, .lanes_max = 1 });
     defer schedule.deinit();
     var pool: exec.Pool = try .init(gpa, std.testing.io, 2);
     defer pool.deinit(gpa);

@@ -25,13 +25,13 @@
 //! (20.9988 nV/rtHz by three routes); docs/DECISIONS.md P8.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const carried_noise: device.Carried`: the kinds of source it folds.
 //! - `pub const Context`: what one lane batch runs on (`small_signal`).
 //! - `pub const Params = struct`: one PNOISE sweep.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn excess(context: anytype, lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) ?registry.analysis.Excess`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
@@ -44,7 +44,7 @@ const probe = @import("probe");
 const exec = @import("exec");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const registry = @import("registry");
 const small_signal = @import("small_signal");
 const periodic = @import("periodic");
@@ -62,12 +62,6 @@ pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_j
 /// White sources alone: a sideband folds a flicker source by its own
 /// frequency, which this sum does not. A run names those it leaves out (NO1).
 pub const carried_noise: device.Carried = .white;
-
-/// The formulation PNOISE is written in unless the plan says otherwise.
-pub const default_technique = .charge_flux_mna;
-
-/// Sweeps of one circuit are independent.
-pub const forms_lane_batches = true;
 
 /// The lane family the planner prices a batch of PNOISE sweeps as.
 pub const family = .frequency;
@@ -121,14 +115,13 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
 /// them before it returns; the waveform is grown with `gpa`. Errors:
 /// `OutOfMemory`. Asserts an output unknown of the circuit.
 pub fn run(
-    comptime technique: techniques.Tag,
     gpa: Allocator,
-    context: Context(techniques.Module(technique)),
+    context: Context(technique),
     lanes: registry.analysis.Lanes,
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = techniques.Module(technique);
+    const T = technique;
     const site = context.site;
     const n: usize = context.system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);

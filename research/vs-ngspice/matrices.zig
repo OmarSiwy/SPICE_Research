@@ -14,10 +14,9 @@ const core = @import("core");
 const exec = @import("exec");
 const probe = @import("probe");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
 const small_signal = @import("small_signal");
 const deck = @import("deck.zig");
-const technique = techniques.Module(.charge_flux_mna);
+const technique = @import("technique");
 
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
