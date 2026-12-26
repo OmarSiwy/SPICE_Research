@@ -32,7 +32,6 @@ const Pattern = core.pattern.Pattern;
 const sparse_lu = solver.linear.sparse_lu;
 const dense_lu = solver.linear.dense_lu;
 const torn_krylov = solver.linear.torn_krylov;
-const solve_forms = sparse_lu.solve_forms;
 const Taken = solver.linear.held.taken.Taken;
 
 /// What a held factor is made on, the currents taken out of the matrix for
@@ -51,9 +50,8 @@ pub const Held = struct {
 /// What the symbolic step builds once for the circuit's one pattern:
 /// the device layout, the technique's system, the sparse LU's symbolic
 /// step (whose counts the planner prices), the dense LU's shape when
-/// the session pins it on a system small enough for it, the schedules
-/// of a pinned rounding-class solve form, and N2's tearing when the
-/// session pins it.
+/// the session pins it on a system small enough for it, and N2's tearing
+/// when the session pins it.
 pub const Topology = struct {
     layout: assembly.Layout,
     system: techniques.Module(.charge_flux_mna).System,
@@ -66,8 +64,6 @@ pub const Topology = struct {
     dense: ?dense_lu.Symbolic,
     /// The thin factor's rows laid out in lanes, where that repays it.
     lanes: ?admission.LanePlan = null,
-    /// The solve forms' schedules of `sparse` and of `dissected`.
-    schedules: [2]?solve_forms.Schedule = .{ null, null },
     /// N2's symbolic part, borrowing `sparse` for its fallback.
     torn: ?torn_krylov.Symbolic = null,
     /// The sources between two nodes of a linear circuit, taken out of the matrix that is factored.
@@ -131,7 +127,7 @@ pub const Topology = struct {
 
     /// The parts of the topology that borrow its own fields, built once it
     /// has its place and `held` is settled: nested dissection's symbolic step, where a
-    /// held factor put it off and does not make it idle (DECISIONS HF11); the schedules of a pinned rounding-class solve form,
+    /// held factor put it off and does not make it idle (DECISIONS HF11),
     /// and, where the session pins N2 or its contract allows N2's class and a supply
     /// mesh could make it pay (`admission.tearingMayPay`), its tearing (the
     /// supply meshes of at least `plan.mesh_block_unknowns_min` unknowns,
@@ -145,10 +141,6 @@ pub const Topology = struct {
             if (!idle) topology.dissected = try admission.dissectedOf(gpa, session.circuit.isLinear(), topology.factored(), &topology.sparse, session.overrides, session.contract, session.queries);
             topology.put_off = false;
         }
-        if (session.overrides.solve_form) |form| if (form != .replay) {
-            topology.schedules[0] = try .init(gpa, &topology.sparse);
-            if (topology.dissected) |*dissected| topology.schedules[1] = try .init(gpa, dissected);
-        };
         const pinned = session.overrides.linear == .torn_krylov;
         if (!pinned and !session.contract.allows(plan.Item.torn_krylov.class())) return;
         // N2 splits the whole matrix: without the fixed nodes it cannot run, so nothing is built for it.
@@ -181,7 +173,6 @@ pub const Topology = struct {
         if (topology.held) |*held| held.deinit();
         if (topology.lanes) |*laid| laid.deinit();
         inline for (.{ &topology.torn, &topology.dense, &topology.dissected }) |part| if (part.*) |*built| built.deinit(gpa);
-        for (&topology.schedules) |*schedule| if (schedule.*) |*built| built.deinit(gpa);
         topology.sparse.deinit(gpa);
         if (topology.tied) |*tied| tied.deinit();
         topology.system.deinit();

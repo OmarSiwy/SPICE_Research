@@ -3509,6 +3509,7 @@ it: its own condition estimate times that format's epsilon below one, the
 planner's guard (`place`) on measured pivots.
 
 **K16. Solve forms: built and measured, chosen from host rows; the spine runs replay only.**
+*Gone since 26 December 2026 (the owner's yes): the two inverted forms, which a pin alone reached and which were slower here. The solve with one shared factor stays (`solve_forms.solveReplay`).*
 Inverted blocks cut the steps into pivot blocks (fundamental supernodes
 amalgamated while L joins them, the block at most 64 wide (G1) and its L
 triangle at least half full; wider supernodes cut at 64), invert both
@@ -3533,7 +3534,7 @@ own and one per sensitivity parameter), and a card keeps its count rule.
 The spine runs replay only and refuses another form as not built, as it
 did; wiring the forms into the factor calls is request 36.
 
-**K17. The partitioned inverse in step order has more factors than the factor has levels.**
+**K17. The partitioned inverse in step order has more factors than the factor has levels.** (Gone with K16's forms.)
 Greedy in the order the symbolic step fixed, the thick array's L splits
 into 12,868 factors (minimum degree; depth 1,691) and the thin ring's under
 nested dissection into 59,448 (depth 133): consecutive steps of different
@@ -3570,7 +3571,7 @@ Fresh factors are dearer (K11), which shows where every lane falls back:
 the DC sweeps and the ensemble take 0.73 to 0.79x of `main`'s factor time
 (0.1 to 1.8 ms). The symbolic step adds the sort and the supernode tables
 (thick: 144 to 166 ms). Alternative: sort only the columns a supernode
-test reads; not done, since the order also serves the solve forms.
+test reads; not done, since the order also served the solve forms, which are gone.
 
 ## Torn: circuit classes, N2, the solve forms in the spine (plan phase 4b)
 
@@ -3633,7 +3634,7 @@ on mesh structure, so `Contract.proven` holds it beside nested
 dissection. It is still chosen automatically only where the features
 admit it, which needs a known g (TK8).
 
-**TK7. The solve forms in the spine (request 36).**
+**TK7. The solve forms in the spine (request 36).** (Gone with K16's forms, 26 December 2026.)
 `direct.Sparse` carries the plan's form and its schedule; `direct.factor`
 inverts after each factor for the lanes on the planes when the planes hold
 the schedule's structure, else replays; `sparse_lu.solveApplied` (one
@@ -4594,7 +4595,7 @@ kernels showed one break (a 0.3 V lane) and a search showed two more.
   growth read as infinite.
 - A lane has one slot of its own, first given and kept. A lane that went
   back on trial used to forget it and take another, one more each time.
-- Under a pinned solve form the planes keep the order's own structure. The
+- (Gone with K16's forms.) Under a pinned solve form the planes keep the order's own structure. The
   form runs there and nowhere else, so a lane on the order's sequence got
   the form or the replay depending on which lane had seated the planes. A
   batch that re-pivots as one no longer shares planes under a form (K22

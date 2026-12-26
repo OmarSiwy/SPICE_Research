@@ -62,7 +62,6 @@ const dense_lu = solver.linear.dense_lu;
 const direct = solver.linear.direct;
 const publishing = solver.integrate.published;
 const torn_krylov = solver.linear.torn_krylov;
-const solve_forms = sparse_lu.solve_forms;
 const Circuit = core.circuit.Circuit;
 
 pub const Evaluations = @import("evaluations.zig").Evaluations;
@@ -383,17 +382,12 @@ const Spine = struct {
                 if (placed.what.linear == .held_factor and unmet(A, solver.linear.held.provides)) return .{ .not_built = .linear };
                 // N2 is torn where the session pins it or its trial ran; a plan that chose it otherwise is refused.
                 if (placed.what.linear == .torn_krylov and topology.torn == null) return .{ .not_built = .linear };
-                const ordered: usize = if (placed.where.ordering == .nested_dissection) 1 else 0;
-                const form_schedule = &topology.schedules[ordered];
-                // A rounding-class form runs where its schedule was built: under a pin.
-                if (placed.where.solve_form != .replay and form_schedule.* == null) return .{ .not_built = .solve_form };
+                if (placed.where.solve_form != .replay) return .{ .not_built = .solve_form };
                 const exact: solver.linear.exact.Exact = .{
                     .symbolic = switch (placed.where.ordering) {
                         .minimum_degree, .independent_sets => &topology.sparse,
                         .nested_dissection => &topology.dissected.?,
                     },
-                    .form = @enumFromInt(@intFromEnum(placed.where.solve_form)),
-                    .schedule = if (form_schedule.*) |*built| built else null,
                     .lanes = if (placed.where.ordering == .independent_sets) &topology.lanes.? else null,
                 };
                 const member: direct.Member = switch (placed.what.linear) {
