@@ -349,10 +349,10 @@ pub const Asker = struct {
 
     /// The row of the source called next: a current source's is the voltage that drives it.
     pub fn source(asker: *Asker, cursor: *Cursor) Error!@FieldType(Row("ac"), "source") {
-        return asker.sourceCalled(.{ .at = cursor.nextPlace(), .word = cursor.word() });
+        return asker.sourceCalled(cursor.called());
     }
 
-    fn sourceCalled(asker: *Asker, called: expression.Called) Error!@FieldType(Row("ac"), "source") {
+    fn sourceCalled(asker: *Asker, called: @import("cursor.zig").Called) Error!@FieldType(Row("ac"), "source") {
         for (asker.built.names.sources, 0..) |named, row| if (std.ascii.eqlIgnoreCase(named.name, called.word)) return .from(row);
         return asker.refuse(.unknown, called.at, "no source is called '{s}'", .{called.word});
     }

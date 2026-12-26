@@ -18,7 +18,6 @@
 //! - `pub const Frame = struct`: the parameters of one body, called once.
 //!     - `pub fn init(arena: Allocator, outline: *const Outline, scope: u32, up: ?*Frame, state: State) Allocator.Error!Frame`
 //! - `pub const Caller = struct`: where an evaluator stood.
-//! - `pub const Called = struct`: a word and its place.
 //! - `pub const Evaluator = struct`
 //!     - `pub fn value(evaluator: *Evaluator, cursor: *Cursor) Error!f64`
 //!     - `pub fn formulaOf(evaluator: *Evaluator, cursor: *Cursor, into: *Formula, closed: bool) Error!f64`
@@ -92,9 +91,6 @@ pub const Frame = struct {
 
 /// The frames an evaluator stood in before it entered another.
 pub const Caller = struct { frame: *Frame, watched: ?*Frame };
-
-/// A word of the deck and where it stands: what an output names.
-pub const Called = struct { at: Place, word: []const u8 };
 
 /// Reads expressions in the names of a frame.
 pub const Evaluator = struct {
@@ -227,14 +223,14 @@ pub const Evaluator = struct {
 
     /// The nodes of the output at `at`, or its source: `(a)` or `(a,b)` behind `letter`, as they are written; an empty word for no
     /// second. Refused for a letter that is neither `v` nor `i`.
-    pub fn pair(evaluator: *const Evaluator, cursor: *Cursor, at: Place, letter: u8) Error![2]Called {
+    pub fn pair(evaluator: *const Evaluator, cursor: *Cursor, at: Place, letter: u8) Error![2]cursors.Called {
         const is_output = (letter == 'v' or letter == 'i') and cursor.take('(');
-        const first: Called = .{ .at = cursor.nextPlace(), .word = cursor.word() };
+        const first = cursor.called();
         const has_second = cursor.take(',');
-        const second: Called = if (has_second) .{ .at = cursor.nextPlace(), .word = cursor.word() } else .{ .at = at, .word = "" };
+        const second = if (has_second) cursor.called() else @TypeOf(first){ .at = at, .word = "" };
         if (is_output and first.word.len != 0 and has_second == (second.word.len != 0) and cursor.take(')')) return .{ first, second };
-        var written = cursor.text[at.at..cursor.end];
-        written = written[0 .. std.mem.findAny(u8, written, " \t\r\n") orelse written.len];
+        var words = std.mem.splitAny(u8, cursor.text[at.at..cursor.end], " \t\r\n");
+        var written = words.first();
         if (written.len == 0) return evaluator.refuse(.form, at, "an output is missing here: 'v(node)', 'v(node,node)' or 'i(source)'", .{});
         // `w(b)` whole; of a function around an output, `abs(v(b))`, its name.
         if (std.mem.findScalar(u8, written, '(')) |open| if (std.mem.findAnyPos(u8, written, open + 1, "()")) |next| {
