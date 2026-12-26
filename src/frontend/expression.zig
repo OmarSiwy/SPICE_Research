@@ -100,7 +100,7 @@ pub const Evaluator = struct {
     watched: ?*Frame = null,
     outside: std.ArrayList(Argument) = .empty,
     /// Where the value at hand last asked for a voltage or a current, and
-    /// whether it took a power that a parameter has otherwise.
+    /// whether it took a power that ngspice's parameters have otherwise.
     probe: ?Place = null,
     is_by_source: bool = false,
     /// Where what follows the circuit is written down; null where a value may not follow it.
@@ -237,17 +237,22 @@ pub const Evaluator = struct {
     }
 
     fn formula(evaluator: *Evaluator, cursor: *Cursor, closed: bool) Error!f64 {
+        // A sign that opens it stands between a zero and all it is a product of: `-7\2` is -3, where `(-7)\2` is 3.
+        const sign = cursor.peek();
+        return evaluator.choice(cursor, closed, if (sign == '-' or sign == '+') 0 else null);
+    }
+
+    /// `formula`, its first operand `given` or the next. A sign behind a `?` or a `:` opens nothing.
+    fn choice(evaluator: *Evaluator, cursor: *Cursor, closed: bool, given: ?f64) Error!f64 {
         evaluator.depth += 1;
         defer evaluator.depth -= 1;
         if (evaluator.depth > depth_max) return evaluator.refuse(cursor.place(), "expressions are nested or parameters chained more than {d} deep", .{depth_max});
-        // A sign that opens it stands between a zero and all it is a product of: `-7\2` is -3, where `(-7)\2` is 3.
-        const sign = cursor.peek();
-        const condition = try evaluator.operations(cursor, closed, .either, if (sign == '-' or sign == '+') 0 else null);
+        const condition = try evaluator.operations(cursor, closed, .either, given);
         if (operatorAt(cursor, closed) != .question) return condition;
         cursor.at += 1;
-        const yes = try evaluator.formula(cursor, closed);
+        const yes = try evaluator.choice(cursor, closed, null);
         if (!cursor.take(':')) return evaluator.refuse(cursor.place(), "a '?' without its ':'", .{});
-        const no = try evaluator.formula(cursor, closed);
+        const no = try evaluator.choice(cursor, closed, null);
         if (isFollowing(condition)) return evaluator.followed(.select, &.{ condition, yes, no });
         return if (condition != 0) yes else no;
     }
@@ -284,6 +289,8 @@ pub const Evaluator = struct {
     }
 
     fn operand(evaluator: *Evaluator, cursor: *Cursor, closed: bool) Error!f64 {
+        _ = cursor.peek();
+        const place = cursor.place();
         // A run of signs is no nesting: each is taken here.
         var negative = false;
         var is_signed = false;
@@ -315,6 +322,11 @@ pub const Evaluator = struct {
             evaluator.depth += 1;
             defer evaluator.depth -= 1;
             if (evaluator.depth > depth_max) return evaluator.refuse(cursor.place(), "expressions are nested or parameters chained more than {d} deep", .{depth_max});
+            // A value that asks for no voltage is read again as a parameter's (`read`), and it is said there.
+            var ahead = cursor.*;
+            if (operatorAt(&ahead, closed) == .power) if (evaluator.writes != null) {
+                evaluator.is_by_source = true;
+            } else try evaluator.notes.once(&evaluator.outline.files, .expression, place, sign_note);
             break :powers try evaluator.operations(cursor, closed, .power, plain);
         };
         if (isFollowing(result)) {
@@ -499,6 +511,9 @@ const depth_max = 500;
 
 
 /// How tightly an operator binds, the tightest first.
+const sign_note = "a minus between an operator and a power is the power's here, 1+-2**2 is -3, and in ngspice outside of a source's formula it is not: 5 there. " ++
+    "Both read 1+(-2**2) as -3 and 1+(-2)**2 as 5";
+
 const Binding = enum(u8) { power, product, sum, comparison, both, either };
 
 const Operator = enum {

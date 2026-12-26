@@ -405,6 +405,47 @@ test "a minus is of the power behind it, in a source that follows the circuit as
     }
 }
 
+test "a minus between an operator and a power is told where ngspice reads it otherwise, and only there" {
+    // Oracle: the value by mathematics, the minus being of the power behind it; ngspice 47 on each deck: another number on those with a
+    // line here (5 for the first), the same on the others. Neither kit has such a formula.
+    for ([_]struct { []const u8, f64, u32 }{
+        .{ ".param x=1+-2**2\nv1 a 0 {x}\n", -3, 3 },
+        .{ "v1 a 0 {1+-q**2}\n", -3, 3 },
+        .{ "v1 a 0 {2*-2^2}\n", -8, 3 },
+        .{ "v1 a 0 {1?-2**2:3}\n", -4, 3 },
+        .{ "v1 a 0 {0?1:-q**2}\n", -4, 3 },
+        .{ "v1 a 0 {2**-2**3}\n", 0.00390625, 3 },
+        .{ "i1 0 a 1\nr2 a 0 r='10+-2**2'\n", 6, 4 },
+        .{ ".func f(x)={10+-x**2}\nv1 a 0 {f(2)}\n", 6, 3 },
+        .{ "x1 a s w='10+-2**2'\n.subckt s p w=1\nv1 p 0 {w}\n.ends\n", 6, 3 },
+        .{ ".if (1+-2**2>0)\nv1 a 0 1\n.else\nv1 a 0 2\n.endif\n", 2, 3 },
+        // Said once a deck, of the first.
+        .{ ".param x=1+-2**2 y=1+-3**2\nv1 a 0 {x+y}\nv2 b 0 {1--2**2}\nr2 b 0 1\n", -11, 3 },
+        .{ "v1 a 0 {-2**2}\n", -4, 0 },
+        .{ "v1 a 0 {1+(-2**2)}\n", -3, 0 },
+        .{ "v1 a 0 {1+(-2)**2}\n", 5, 0 },
+        .{ "v1 a 0 {max(-2**2,2*-3)}\n", -4, 0 },
+        .{ "v1 a 0 {2**-1}\n", 0.5, 0 },
+        // The sign behind a '?' opens nothing: it is the number's, as behind any operator.
+        .{ "v1 a 0 {1?-7\\2:3}\n", 3, 0 },
+        .{ "b1 a 0 v=1+-2**2\n", -3, 0 },
+        .{ "e1 a 0 vol='1+-q**2'\n", -3, 0 },
+        .{ ".func f(x)={10+-x**2}\nv2 b 0 2\nb1 a 0 v=f(v(b))\n", 6, 0 },
+        .{ "i1 0 a 1\nr2 a 0 r='10+-2**2+0*v(a)'\n", 6, 0 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const deck = try std.mem.concat(arena.allocator(), u8, &.{ "signs\n.param q=2\n", case[0], ".op\n" });
+        const told = try answerWith(arena.allocator(), &notes, deck);
+        try testing.expectApproxEqAbs(case[1], try last(told.results[0], "v(a)"), 1e-9);
+        try testing.expectEqual(@intFromBool(case[2] != 0), notes.rows.items.len);
+        if (case[2] != 0) try testing.expectEqual(case[2], notes.rows.items[0].line);
+    }
+}
+
 test "a power of a negative number keeps its sign in a formula of the circuit, and loses it in a parameter" {
     // Oracle: ngspice 47's operating points of these decks, one volt at `c`. Its sources and its parameters are two
     // programs; an R belongs to the first where its formula asks for a voltage, if only times zero.
