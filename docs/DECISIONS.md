@@ -5284,6 +5284,9 @@ deck's bytes move unless named before; and a deck shows that the limit on creepi
 points where the run gave up with 9; ngspice ends them with 121, stepping over the bits. All the endless decks of SC19 still end, and its healthy ones keep their points. *Missed on one deck:* a ring oscillator put to
 sleep after 20 us, in a run of 50 s. ngspice ends it with 59 points, stepping over the ringing too. Here every step of it stands at the shortest length, 1e-11 s, two million of them until it falls asleep, and SC19 ends
 the run after ten thousand: at the shortest step nothing tells a ring that will stop from a run without an end. In runs of 15 and 20 s, where ngspice says "Timestep too small" at 0.05 ns, it goes on and had not ended after 60 s.
+*Not where it would not move the time* (the lead, by reading): of a run of 1 s at steps of 1 us the shortest step is 1e-17 s, lost beside 0.5 s, and two points would have stood at one time. Such a step fails as before.
+That a step stretched onto a corner always moves the time, on which the clock's "refused here" rests, is a test of `events.breakpoints`: a corner is ahead only past the time and the merging distance as the machine
+rounds them. *The name in the warning* is a voltage or a current source's; both stand in one table.
 
 **SC21. A transient whose steps cannot be numbers is refused by name.** (The line, with the lead's, written before any code, 25 December 2026.)
 `.tran 1n 1e-300`, `.tran 1e-300 1u`, `.tran 1n 1u 0 1e-300` and a line's `td=1e-300` meet an assertion of the clock and nothing else, so a release does something there, whatever it is. *The rule:* a run is refused

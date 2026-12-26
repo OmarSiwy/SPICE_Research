@@ -312,6 +312,7 @@ pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { Stat
     var next = state;
     var clipped = events.breakpoints.clip(state.time, state.proposed, lane.grid.step_max, breakpoints, lane.grid.merge, if (lane.kind == .fixed) .proposed else .equal);
     // A step that was refused here (its target still ahead) is not stretched onto the breakpoint: it would be the refused one again.
+    // One that was stretched has its target ahead, for it always moves the time (`events.breakpoints`' test).
     if (state.target > state.time and clipped.step > state.proposed) clipped = .{ .step = @min(clipped.step / 2, state.proposed), .lands = false };
     next.target = if (clipped.lands) breakpointAfter(breakpoints, state.time, lane.grid.merge) else state.time + clipped.step;
     if (state.aimed <= next.target) {
@@ -352,8 +353,9 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
         .ngspice => if (outcome.converged) policy.judge(state.order, step, outcome.bound, outcome.promoted, first) else policy.afterFailure(step),
         .fixed => if (outcome.converged) .{ .accept = true, .next = lane.print_step, .order = lane.method.order() } else policy.afterFailure(step),
     };
-    // What is there is shorter than the run resolves: Newton has its point, and only the error asks for a step that there is not.
-    if (!judged.accept and outcome.converged and step <= lane.grid.step_min and !std.math.isNan(outcome.bound)) {
+    // What is there is shorter than the run resolves: Newton has its point, and only the error asks for a step that there is not. Not
+    // where the shortest step is lost beside the time: two points would share one.
+    if (!judged.accept and outcome.converged and step <= lane.grid.step_min and state.target > state.time and !std.math.isNan(outcome.bound)) {
         judged = .{ .accept = true, .next = step, .order = judged.order };
         if (std.math.isNan(next.unresolved)) next.unresolved = state.time;
     }
@@ -527,6 +529,23 @@ test "a step at the shortest length stands where the error alone refuses it, and
             state, _ = verdict(lane, &.{50}, state, .{ .converged = true, .bound = 0.1 * state.step, .promoted = 0 });
         } else return error.NoEnd;
     }
+}
+
+test "a step at the shortest length that does not move the time stands nowhere" {
+    // Oracle: by hand. Of a run of 1 s at steps of 1 us the shortest is 1e-17 s, and numbers near 0.5 lie 1.1e-16 apart. An error
+    // that always asks for a tenth brings the step down there, and the run ends as it does where Newton finds nothing.
+    const lane: Lane = .{ .end = 1, .print_step = 1e-6, .grid = .of(1e-6), .kind = .ngspice, .method = .gear2 };
+    var state: State = .init(lane, 1);
+    state.accepted = 1;
+    state.time = 0.5;
+    for (0..64) |_| {
+        state, _ = propose(lane, &.{1}, state);
+        state, const result = verdict(lane, &.{1}, state, .{ .converged = true, .bound = 0.1 * state.step, .promoted = 0 });
+        try testing.expectEqual(Result.rejected, result);
+        if (state.status == .failed) break;
+    } else return error.NoEnd;
+    try testing.expectEqual(@as(f64, 0.5), state.time);
+    try testing.expect(std.math.isNan(state.unresolved));
 }
 
 test "a step refused before a breakpoint is never tried as long again" {
