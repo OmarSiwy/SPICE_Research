@@ -1,7 +1,9 @@
 //! The walk over a deck's dot cards that gives it its structure: the main
 //! file in; the outline out, every included file and library section read,
 //! every branch of an `.if` chosen, every element card given to the body it
-//! stands in. Only the first letter of an element is looked at.
+//! stands in. Only the first letter of an element is looked at. An `.if` in
+//! a body is the calls' to answer: the body is read again for each set of
+//! answers, one more body of the outline.
 //! Cites: ngspice 47 `frontend/inpcom.c` (`.lib` sections, `.control` set
 //! aside, `.end` read past) and `frontend/inp.c` `dotifeval`; ESpice
 //! `docs/using/reference.md` for the cards.
@@ -9,6 +11,8 @@
 //! Contents:
 //! - `pub fn walk(outline: *Outline, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, main: u32) Notes.Error!void`
 //! - `pub fn walkWithin(outline: *Outline, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, main: u32, pass: Pass) Notes.Error!void`
+//! - `pub fn frameOf(evaluator: *const expression.Evaluator, outline: *const Outline, scope: u32, given: []const expression.Argument) Error!expression.Frame`
+//! - `pub fn answered(outline: *Outline, arena: Allocator, io: std.Io, pool: *exec.Pool, evaluator: *expression.Evaluator, scope: u32, given: []const expression.Argument) Error!u32`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -30,6 +34,9 @@ const Error = Notes.Error;
 
 /// The most files inside each other.
 const depth_max = 32;
+
+/// The most sets of branches one body is read with.
+const sets_max = 256;
 
 /// What a dot card does, by its keyword.
 const Card = enum { subcircuit, ends, parameter, function, model, include, library, end_library, when, otherwise_when, otherwise, end_when, global, control, silent, unsupported };
@@ -75,6 +82,31 @@ const meanings: std.StaticStringMap(Meaning) = .initComptime(.{
 /// One `.if` still open: whether its branch at hand is read, and whether one was.
 const Choice = struct { reading: bool, chosen: bool };
 
+/// What a body is read for: what a call gives it, and the evaluator that stands in the caller's frame.
+const Call = struct {
+    evaluator: *expression.Evaluator,
+    given: []const expression.Argument,
+    /// The body that is made, and the one its card stands in.
+    scope: u32,
+    above: u32,
+
+    /// Whether the condition at `place` holds in body `scope` of this call.
+    fn ask(call: *const Call, outline: *const Outline, scope: u32, place: Place) Error!bool {
+        const caller = call.evaluator;
+        const frame = try caller.arena.create(expression.Frame);
+        frame.* = try frameOf(caller, outline, scope, call.given);
+        var evaluator = caller.*;
+        evaluator.frame = frame;
+        evaluator.watched = frame;
+        evaluator.outside = .empty;
+        var cursor = outline.files.at(place);
+        const holds = try evaluator.value(&cursor) != 0;
+        // What it asked of the caller, that one may ask of its own.
+        for (evaluator.outside.items) |one| _ = try caller.parameter(one.name, place);
+        return holds;
+    }
+};
+
 const Walker = struct {
     outline: *Outline,
     arena: Allocator,
@@ -86,8 +118,9 @@ const Walker = struct {
     depth: u32 = 0,
     choices: std.ArrayList(Choice) = .empty,
     in_control: bool = false,
-    /// The names a condition inside a subcircuit asked of the bodies around it, and where.
-    asked: std.ArrayList(struct { name: Key, place: Place }) = .empty,
+    /// The call that a body is read for, and what its conditions said; null while the deck itself is read.
+    call: ?Call = null,
+    answers: std.ArrayList(outlines.Answer) = .empty,
     /// What a condition is asked with: the pass's values in place of the deck's, and its random numbers.
     pass: Pass = .{},
 
@@ -119,6 +152,7 @@ const Walker = struct {
                     error.Refused => {}, // it is in the notes, and the next card may have more to say
                     error.OutOfMemory => return err,
                 };
+                if (walker.call) |call| if (walker.scope == call.above) return;
             }
         }
         const place: Place = .{ .at = 0, .file = row };
@@ -209,6 +243,15 @@ const Walker = struct {
 
     /// `.subckt name ports... [params:] [key=value ...]`: a new body, which cards go to from here on.
     fn subcircuit(walker: *Walker, cursor: *Cursor) Error!void {
+        const up = walker.scope;
+        const name = try walker.body(cursor);
+        const known = try walker.outline.scopes.items[up].subcircuits.getOrPut(walker.arena, name);
+        // The first definition holds, as in ngspice; the second is read, so that its cards go nowhere.
+        if (!known.found_existing) known.value_ptr.* = walker.scope else try walker.notes.warn(&walker.outline.files, .ignored, walker.outline.scopes.items[walker.scope].place, "this subcircuit is defined before: that one holds", .{});
+    }
+
+    /// The body whose card stands at `cursor`, behind its first word, empty yet and the one cards go to; its name.
+    fn body(walker: *Walker, cursor: *Cursor) Error!Key {
         const arena = walker.arena;
         const place: Place = place: {
             _ = cursor.peek();
@@ -230,12 +273,9 @@ const Walker = struct {
             }
         }
         scope.ports = ports.items;
-        const row: u32 = @intCast(walker.outline.scopes.items.len);
+        walker.scope = @intCast(walker.outline.scopes.items.len);
         try walker.outline.scopes.append(arena, scope);
-        const known = try walker.outline.scopes.items[walker.scope].subcircuits.getOrPut(arena, name);
-        // The first definition holds, as in ngspice; the second is read, so that its cards go nowhere.
-        if (!known.found_existing) known.value_ptr.* = row else try walker.notes.warn(&walker.outline.files, .ignored, place, "this subcircuit is defined before: that one holds", .{});
-        walker.scope = row;
+        return name;
     }
 
     /// Ends the value at `place`, one of several on its `.param` card, where ngspice does (`inp_split_multi_param_lines`):
@@ -333,6 +373,11 @@ const Walker = struct {
         if (what == .when) {
             // Inside a branch left out nothing is asked, and no branch is ever chosen.
             const enclosing = walker.isReading();
+            // In a body it is a call's to say.
+            if (enclosing and walker.scope != 0 and (walker.call == null or walker.call.?.scope != walker.scope)) {
+                walker.outline.scopes.items[walker.scope].has_choices = true;
+                return choices.append(walker.arena, .{ .reading = false, .chosen = true });
+            }
             const holds = enclosing and (walker.condition(cursor) catch |err| {
                 // Its `.else` and `.endif` are not to be told that none is open.
                 if (err == error.Refused) try choices.append(walker.arena, .{ .reading = false, .chosen = true });
@@ -353,50 +398,24 @@ const Walker = struct {
         }
     }
 
-    /// Whether the condition at the cursor holds, in the parameters read so
-    /// far. In a subcircuit those of its own differ from call to call, and
-    /// one of them is refused; so is, once all bodies are known (`refuseHidden`),
-    /// one that a caller may have by the same name.
+    /// Whether the condition at the cursor holds, in the parameters read so far.
     fn condition(walker: *Walker, cursor: *Cursor) Error!bool {
-        var up: ?*expression.Frame = null;
-        var bodies: usize = 0;
-        var scope = walker.scope;
-        while (scope != outlines.none) : (scope = walker.outline.scopes.items[scope].up) bodies += 1;
-        const chain = try walker.arena.alloc(expression.Frame, bodies);
-        scope = walker.scope;
-        var made = bodies;
-        while (scope != outlines.none) : (scope = walker.outline.scopes.items[scope].up) {
-            made -= 1;
-            chain[made] = try .init(walker.arena, walker.outline, scope, null, if (scope == 0) .unread else .withheld);
+        _ = cursor.peek();
+        if (walker.call) |*call| {
+            const place = cursor.place();
+            const holds = try call.ask(walker.outline, walker.scope, place);
+            try walker.answers.append(walker.arena, .{ .condition = place, .holds = holds });
+            return holds;
         }
-        for (chain) |*frame| {
-            frame.up = up;
-            up = frame;
-        }
-        passes.give(&chain[0], walker.outline, walker.pass.overrides);
+        var frame: expression.Frame = try .init(walker.arena, walker.outline, 0, null, .unread);
+        passes.give(&frame, walker.outline, walker.pass.overrides);
         var dice: Dice = .{ .draw = walker.pass.draw orelse .{ .run = 0 } };
         // A `.temp` may stand in the very branch that is asked for: no temperature is one yet.
-        var evaluator: expression.Evaluator = .{ .outline = walker.outline, .notes = walker.notes, .arena = walker.arena, .frame = up.?, .temperature = std.math.nan(f64), .dice = if (walker.pass.draw != null) &dice else null };
-        _ = cursor.peek();
-        const place = cursor.place();
-        if (walker.scope != 0) evaluator.watched = up;
+        var evaluator: expression.Evaluator = .{ .outline = walker.outline, .notes = walker.notes, .arena = walker.arena, .frame = &frame, .temperature = std.math.nan(f64), .dice = if (walker.pass.draw != null) &dice else null };
         const holds = try evaluator.value(cursor) != 0;
-        for (evaluator.outside.items) |one| try walker.asked.append(walker.arena, .{ .name = one.name, .place = place });
         try walker.outline.turns.append(walker.arena, holds);
         walker.outline.drawn += dice.count;
         return holds;
-    }
-
-    /// Refuses a condition of a subcircuit on a name that another body has too: a call from there would mean that one, and the
-    /// branch is chosen once.
-    // ponytail: refused whether such a call exists or not; a branch a call, as the elements' values are, once a deck wants it.
-    fn refuseHidden(walker: *Walker) Error!void {
-        const scopes = walker.outline.scopes.items;
-        for (walker.asked.items) |one| for (scopes[1..]) |*scope| if (scope.parameters.contains(one.name)) {
-            const files = &walker.outline.files;
-            try walker.notes.fault(files, .unsupported, one.place, "this .if goes by '{s}', which the subcircuit '{s}' has as well: called from there it would be that one, and the branch is chosen once for all calls", .{ names.spelled(&one.name), files.wordAt(scope.place) });
-            break;
-        };
     }
 
     fn refuse(walker: *Walker, code: @import("notes.zig").Code, place: Place, comptime format: []const u8, arguments: anytype) Error {
@@ -420,8 +439,41 @@ pub fn walkWithin(outline: *Outline, arena: Allocator, io: std.Io, pool: *exec.P
     var walker: Walker = .{ .outline = outline, .arena = arena, .io = io, .pool = pool, .notes = notes, .pass = pass };
     try walker.file(main, 0, title_end);
     if (walker.scope != 0) try notes.fault(&outline.files, .structure, outline.scopes.items[walker.scope].place, "this subcircuit has no .ends", .{});
-    try walker.refuseHidden();
     try notes.settled();
+}
+
+/// The frame of a call of body `scope` from where `evaluator` stands: `given` is known, the rest the body's to work out.
+pub fn frameOf(evaluator: *const expression.Evaluator, outline: *const Outline, scope: u32, given: []const expression.Argument) Error!expression.Frame {
+    var frame: expression.Frame = try .init(evaluator.arena, outline, scope, evaluator.frame, .unread);
+    const parameters = &outline.scopes.items[scope].parameters;
+    for (given) |one| if (parameters.getIndex(one.name)) |row| {
+        frame.values[row], frame.states[row] = .{ one.value, .known };
+    };
+    return frame;
+}
+
+/// The body that `scope`, one with conditions, is for a call that gives it `given`: read anew where no call before had the same
+/// answers. `outline` grows by it; `arena` lives as long as that.
+pub fn answered(outline: *Outline, arena: Allocator, io: std.Io, pool: *exec.Pool, evaluator: *expression.Evaluator, scope: u32, given: []const expression.Argument) Error!u32 {
+    const files = &outline.files;
+    const place = outline.scopes.items[scope].place;
+    var call: Call = .{ .evaluator = evaluator, .given = given, .scope = @intCast(outline.scopes.items.len), .above = outline.scopes.items[scope].up };
+    for (outline.scopes.items[scope].sets.items) |set| {
+        for (set.answers) |answer| {
+            if (try call.ask(outline, set.scope, answer.condition) != answer.holds) break;
+        } else return set.scope;
+    }
+    if (outline.scopes.items[scope].sets.items.len == sets_max) return evaluator.notes.refuse(files, .unsupported, place, "the conditions of this subcircuit come out in more than {d} ways", .{sets_max});
+    var walker: Walker = .{ .outline = outline, .arena = arena, .io = io, .pool = pool, .notes = evaluator.notes, .scope = call.above, .call = call };
+    var cursor = files.at(place);
+    _ = try walker.body(&cursor);
+    assert(walker.scope == call.scope);
+    _ = cursor.peek();
+    const before = evaluator.notes.refusals;
+    try walker.file(place.file, 0, cursor.at);
+    if (evaluator.notes.refusals != before) return error.Refused;
+    try outline.scopes.items[scope].sets.append(arena, .{ .answers = walker.answers.items, .scope = call.scope });
+    return call.scope;
 }
 
 // ---- tests ----

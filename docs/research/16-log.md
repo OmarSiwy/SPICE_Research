@@ -512,6 +512,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| done: a call asks for the kinds of device its body has | it entered a function for each of thirteen letters: 30,000 calls 94.7 to 89.4 M instructions, one thread, `check`. The copies of the outline for a Monte Carlo's workers are 0.24 % of eight runs over ten thousand calls | `place.zig`; `runs.zig` |
+| done: IHP's kit SG13G2 from its own files | its MOS, MOS capacitors, MIM capacitors, diodes and ESD devices, 55 of 64 devices and sizes within 1e-3 of ngspice; its resistors, varactor, HBT and `rfmode=1` want models no build has. An `.if` in a subcircuit is each call's; `N` is what its model is; a diode's `ibv=0` is raised as ngspice does | NL37; `research/frontend/ihp.py` |
+| on the way: ngspice at `abstol=1e-16` | stops short of a gate current without a word, 5.8e-9 A for 6.2e-12 at one point of a MOS capacitor; at 1e-14 every point is ours to 1e-6 | `ihp.py` |
 | found by a stranger to the code (`espice`), before main: PSpice's switches | two of one model in a body had the control of the first, a half bridge its middle at the wrong rail, silent. Never in main. The makers' parts had agreed, for none was driven to where they close; the judge drives them a fifth past the supplies now, and sees it at 8 of 12 points | NL34; the pairs in `tests/formulas.zig` |
 | found by the same: a formula cut at a node without an operating point | one of 700: a root of a part, whose node starts at 0 V. The node carries the part less its value at zero; 700 of 700 | NL33 |
 | open: operating points past the supplies | of 50 of five makers' op-amps 5 are not found and say so; ngspice finds them by a transient at last | NL34; `makers.py` |
