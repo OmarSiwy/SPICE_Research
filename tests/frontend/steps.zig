@@ -206,13 +206,53 @@ test "an .if on a drawn number turns run by run" {
     }
 }
 
+test "an .if in a subcircuit is each call's to answer" {
+    // Oracle: ngspice 47 on the first six; the seventh and eighth by hand. One ampere into each call: its volts are its ohms.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const fingers = ".subckt s a w=1 ng=1 as=0\n.param twice={2*w}\n.if (as<=1e-50)\n.if (floor(floor(ng/2+0.501)*2+0.001) != ng)\nr1 a 0 {twice}\n.else\n.param more=5\nr1 a 0 {twice*more}\n.endif\n.else\nr1 a 0 {as}\n.endif\n.ends\n";
+    const outer = ".subckt s a\n.if (2*q>1)\nr1 a 0 {q}\n.else\nr1 a 0 {100+q}\n.endif\n.ends\n";
+    for ([_]struct { []const []const u8, []const u8, []const f64 }{
+        .{ &.{ "s", "s w=3" }, ".subckt s a w=1\n.if (w>2)\nr1 a 0 1k\n.else\nr1 a 0 2k\n.endif\n.ends\n", &.{ 2000, 1000 } },
+        .{ &.{ "s ng=3 w=4", "s ng=2 w=4", "s ng=2 w=4 as=1", "s w=7", "s ng=2 w=9" }, fingers, &.{ 8, 40, 1, 14, 90 } },
+        // The name is the caller's where the body has none of its own, whatever the deck calls so.
+        .{ &.{ "t", "s" }, ".param q=0.3\n.subckt t a\n.param q=9\nx1 a s\n.ends\n" ++ outer, &.{ 9, 100.3 } },
+        .{ &.{ "t q=11", "t", "t q=0.1" }, ".param q=0.3\n.subckt t a q=3\nx1 a s\n.ends\n" ++ outer, &.{ 11, 3, 100.1 } },
+        // Two callers alike but for a name neither has: what the inner condition asked, each asks of its own caller.
+        .{ &.{ "u q=11", "u q=0.1" }, ".subckt u a q=1\nx1 a t\n.ends\n.subckt t a\nx1 a s\n.ends\n" ++ outer, &.{ 11, 100.1 } },
+        .{ &.{ "s k=1", "s k=2", "s k=3" }, ".subckt s a k=1\n.if (k==1)\nr1 a 0 1\n.elseif (k==2)\nr1 a b 1\nr2 b 0 1\n.else\nr1 a 0 7\n.endif\n.ends\n", &.{ 1, 2, 7 } },
+        // A model, a parameter and a body of a branch are that branch's; a body in it has conditions of its own.
+        .{ &.{ "s k=1", "s k=2", "s k=2 w=5" }, ".subckt s a k=1 w=1\n.if (k==1)\n.model m r(rsh=3)\nr1 a 0 m l=1 w=1\n.else\n.model m r(rsh=4)\n.subckt in p v=1\n.if (v>3)\nr1 p 0 m l=2 w=1\n.else\nr1 p 0 m l=1 w=1\n.endif\n.ends\nx1 a in v={w}\n.endif\n.ends\n", &.{ 3, 4, 8 } },
+        .{ &.{ "s", "s big=1" }, ".if (1)\n.subckt s a big=0\n.if (big)\nr1 a 0 50\n.else\nr1 a 0 5\n.endif\n.ends\n.endif\n", &.{ 5, 50 } },
+    }) |case| {
+        const calls, const body, const ohms = case;
+        errdefer std.debug.print("{s}", .{body});
+        var deck: std.ArrayList(u8) = .empty;
+        try deck.appendSlice(a, "calls\n");
+        for (calls, 0..) |call, k| try deck.print(a, "i{d} 0 o{d} 1\nx{d} o{d} {s}\n", .{ k, k, k, k, call });
+        try deck.print(a, "{s}.op\n", .{body});
+        const told = try answer(a, deck.items, 1);
+        const plot = told.plots.results[0];
+        for (ohms, 0..) |due, k| {
+            const name = try a.print("v(o{d})", .{k});
+            const column = for (plot.varnames, 0..) |one, row| {
+                if (std.mem.eql(u8, one, name)) break row;
+            } else return error.NoColumn;
+            try testing.expectApproxEqRel(due, plot.data[column], 1e-9);
+        }
+    }
+    // Under a Monte Carlo several workers read bodies at once, and of a step each value has its branch: the same bytes at any number.
+    const drawn = "chance\n.param x=agauss(0,1,1)\ni1 0 a 1\nx1 a s k={x}\nx2 a s k={-x}\n.subckt s n k=0\n.if (k>0)\n.if (k>1)\nr1 n 0 {4+k}\n.else\nr1 n 0 {3+k}\n.endif\n.else\nr1 n 0 1\n.endif\n.ends\n.op\n.save v(a)\n.mc 200\n";
+    const one, const three = .{ try answer(a, drawn, 1), try answer(a, drawn, 3) };
+    try testing.expectEqualSlices(f64, one.plots.results[0].data, three.plots.results[0].data);
+    try expectEachItsOwn("i1 0 d 1\nx1 d s k={p}\nx2 d s k={3-p}\n.subckt s n k=0\n.if (k>1.5)\nr1 n 0 {4+k}\n.else\nr1 n 0 1\n.endif\n.ends\n.op\n", &.{ "1", "2", "3", "1" }, 3);
+}
+
 test "what an .if cannot decide is refused by name, and nothing is said of its .else and .endif" {
     // Oracle: by hand; ngspice 47 stops at the first, "Undefined parameter [temper]".
     for ([_]struct { []const u8, []const u8, u32 }{
         .{ "t\nv1 a 0 1\n.if (temper>50)\nr1 a 0 1k\n.elseif (1)\nr1 a 0 2k\n.else\nr1 a 0 3k\n.endif\n.temp 100\n.op\n", "no temperature stands yet", 3 },
-        .{ "t\nv1 a 0 1\nx1 a s\n.subckt s n w=1\n.if (w>2)\nr1 n 0 1k\n.else\nr1 n 0 2k\n.endif\n.ends\n.op\n", "'w' differs from call to call", 5 },
-        .{ "t\n.param q=0.3\nx1 o t\n.subckt t a\n.param q=9\nx1 a s\n.ends\n.subckt s a\ni1 0 a 1\n.if (q>1)\nr1 a 0 {q}\n.else\nr1 a 0 {100+q}\n.endif\n.ends\n.op\n", "this .if goes by 'q', which the subcircuit 't' has as well", 10 },
-        .{ "t\n.param q=0.3\n.subckt s a\n.if (2*q>1)\nr1 a 0 {q}\n.else\nr1 a 0 {100+q}\n.endif\n.ends\nx1 o t q=11\ni1 0 o 1\n.subckt t a q=3\nx1 a s\n.ends\n.op\n", "this .if goes by 'q', which the subcircuit 't' has as well", 4 },
         .{ "t\n.param p=1 q=1\nv1 a 0 1\nr1 a 0 {p*q}\n.op\n.step param q list 1 {p}\n.step param p list 1 2\n", "the values of this .step go by what", 6 },
         .{ "t\n.param p=1\nv1 a 0 1\nr1 a 0 1k\n.op\n.if (p==2)\n.tran 1n 5n\n.endif\n.step param p list 1 2\n", "an analysis or option card in an .if", 7 },
     }) |case| {

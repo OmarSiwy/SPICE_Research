@@ -12,8 +12,10 @@
 //! - `pub const Function = struct`, `pub const Model = struct`
 //! - `pub const Bins = struct`: the models one name may mean.
 //! - `pub const Scope = struct`: the deck's body or a subcircuit's.
+//! - `pub const Answer = struct`, `pub const Set = struct`: which branches of a body are read.
 //! - `pub const Control = struct`, `Control.Kind = enum`: a dot card the later stages read.
 //! - `pub const Outline = struct`
+//!     - `pub fn copied(outline: *const Outline, arena: std.mem.Allocator) std.mem.Allocator.Error!*Outline`
 //!     - `pub fn subcircuit(outline: *const Outline, scope: u32, name: Key) ?u32`
 
 const std = @import("std");
@@ -52,7 +54,15 @@ pub const Scope = struct {
     functions: std.AutoHashMapUnmanaged(Key, Function) = .empty,
     models: std.AutoHashMapUnmanaged(Key, Bins) = .empty,
     subcircuits: std.AutoHashMapUnmanaged(Key, u32) = .empty,
+    /// Whether an `.if` stands in it: which of its cards are read hangs on the values of a call, and it is read again for each
+    /// set of answers (`walk.answered`), a body of its own.
+    has_choices: bool = false,
+    sets: std.ArrayList(Set) = .empty,
 };
+
+/// How a condition turned out, and what a body is where all of `answers` do so.
+pub const Answer = struct { condition: Place, holds: bool };
+pub const Set = struct { answers: []const Answer, scope: u32 };
 
 /// A dot card of the deck's own body that asks for something.
 pub const Control = struct {
@@ -77,6 +87,17 @@ pub const Outline = struct {
     turns: std.ArrayList(bool) = .empty,
     /// The random numbers these conditions asked for that may matter.
     drawn: u64 = 0,
+
+    /// A copy for one who adds bodies to it beside others: what it grows by is its own, all else the same memory.
+    pub fn copied(outline: *const Outline, arena: std.mem.Allocator) std.mem.Allocator.Error!*Outline {
+        const own = try arena.create(Outline);
+        own.* = outline.*;
+        own.files = try outline.files.copied(arena);
+        own.scopes = try outline.scopes.clone(arena);
+        own.models = try outline.models.clone(arena);
+        for (own.scopes.items) |*scope| scope.sets = try scope.sets.clone(arena);
+        return own;
+    }
 
     /// The body `name` calls from inside `scope`: the nearest one out that defines it.
     pub fn subcircuit(outline: *const Outline, scope: u32, name: Key) ?u32 {

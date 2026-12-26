@@ -169,9 +169,11 @@ pub const Elaborator = struct {
     deck: Allocator,
     gpa: Allocator,
     pool: *exec.Pool,
-    outline: *const Outline,
+    outline: *Outline,
+    /// What reads a body's cards anew: files its branches name.
+    io: std.Io,
     /// Per scope its template, read when it is first called; kept between rows.
-    templates: []?*const Template,
+    templates: *std.ArrayList(?*const Template),
     evaluator: Evaluator,
     settings: Settings,
     cards: Cards,
@@ -303,10 +305,12 @@ pub const Elaborator = struct {
     }
 
     fn templateOf(elaborator: *Elaborator, scope: u32) Error!*const Template {
-        if (elaborator.templates[scope]) |known| return known;
+        const read = elaborator.templates;
+        if (scope >= read.items.len) try read.appendNTimes(elaborator.deck, null, scope + 1 - read.items.len);
+        if (read.items[scope]) |known| return known;
         const made = try elaborator.deck.create(Template);
         made.* = try templates.read(elaborator.deck, elaborator.gpa, elaborator.outline, elaborator.pool, elaborator.evaluator.notes, scope, elaborator.evaluator.dice != null);
-        elaborator.templates[scope] = made;
+        read.items[scope] = made;
         return made;
     }
 

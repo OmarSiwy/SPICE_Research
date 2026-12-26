@@ -86,7 +86,7 @@ pub const Deck = struct {
     arena: std.heap.ArenaAllocator,
     outline: *outlines.Outline,
     /// Per body its elements, once it was called.
-    templates: []?*const Template,
+    templates: *std.ArrayList(?*const Template),
     /// For the files that only a branch of an `.if` includes.
     io: std.Io,
     /// The deck as its other branches have it, those a pass took.
@@ -166,8 +166,8 @@ pub const Deck = struct {
             const card = if (row < theirs.len) theirs[row].card else mine[row].card;
             return notes.refuse(&outline.files, .unsupported, card, "an analysis or option card in an .if that a step turns ({s}): these are the whole deck's, so put it outside, or make it two decks", .{pass.label});
         }
-        const templates = try kept.alloc(?*const Template, outline.scopes.items.len);
-        @memset(templates, null);
+        const templates = try kept.create(std.ArrayList(?*const Template));
+        templates.* = .empty;
         try deck.others.append(kept, .{ .outline = outline, .templates = templates });
         return deck.others.items[deck.others.items.len - 1];
     }
@@ -201,6 +201,7 @@ pub const Deck = struct {
             .gpa = gpa,
             .pool = pool,
             .outline = within.branch.outline,
+            .io = deck.io,
             .templates = within.branch.templates,
             .evaluator = within.evaluator,
             .settings = .{},
@@ -352,7 +353,7 @@ pub const Job = struct {
 };
 
 /// A deck as the conditions of its `.if` cards leave it: its structure, and per body its elements, once it was called.
-const Branch = struct { outline: *outlines.Outline, templates: []?*const Template };
+const Branch = struct { outline: *outlines.Outline, templates: *std.ArrayList(?*const Template) };
 
 /// Reads the netlist at `path` and every file it includes, on `pool`. The
 /// caller owns the deck and must `deinit` it. Errors: `Refused`, the notes
@@ -361,7 +362,7 @@ pub fn read(gpa: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, path: [
     var deck = try begun(gpa, io);
     errdefer deck.arena.deinit();
     const main = try deck.outline.files.open(deck.arena.allocator(), io, pool, path);
-    try finish(&deck, io, pool, notes, main);
+    try walk.walk(deck.outline, deck.arena.allocator(), io, pool, notes, main);
     return deck;
 }
 
@@ -371,7 +372,7 @@ pub fn readText(gpa: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, pat
     var deck = try begun(gpa, io);
     errdefer deck.arena.deinit();
     const main = try deck.outline.files.add(deck.arena.allocator(), pool, path, text);
-    try finish(&deck, io, pool, notes, main);
+    try walk.walk(deck.outline, deck.arena.allocator(), io, pool, notes, main);
     return deck;
 }
 
@@ -379,18 +380,13 @@ pub fn readText(gpa: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, pat
 
 /// A deck of no file.
 fn begun(gpa: Allocator, io: std.Io) Allocator.Error!Deck {
-    var deck: Deck = .{ .arena = .init(gpa), .outline = undefined, .templates = &.{}, .io = io };
+    var deck: Deck = .{ .arena = .init(gpa), .outline = undefined, .templates = undefined, .io = io };
     errdefer deck.arena.deinit();
     deck.outline = try deck.arena.allocator().create(outlines.Outline);
     deck.outline.* = .{};
+    deck.templates = try deck.arena.allocator().create(std.ArrayList(?*const Template));
+    deck.templates.* = .empty;
     return deck;
-}
-
-/// Walks file `main` of `deck` and makes room for what is read of each body.
-fn finish(deck: *Deck, io: std.Io, pool: *exec.Pool, notes: *Notes, main: u32) Error!void {
-    try walk.walk(deck.outline, deck.arena.allocator(), io, pool, notes, main);
-    deck.templates = try deck.arena.allocator().alloc(?*const Template, deck.outline.scopes.items.len);
-    @memset(deck.templates, null);
 }
 
 // ---- tests ----

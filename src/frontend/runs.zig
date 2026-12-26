@@ -107,9 +107,12 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
     for (workers) |*worker| {
         var own: std.heap.ArenaAllocator = .init(system);
         errdefer own.deinit();
-        const templates = try own.allocator().dupe(?*const Template, deck.templates);
+        const templates = try own.allocator().create(std.ArrayList(?*const Template));
+        templates.* = try deck.templates.clone(own.allocator());
+        // Bodies with conditions are read as calls want them, and each worker adds its own.
+        const outline = try deck.outline.copied(own.allocator());
         const pool = exec.Pool.init(system, setting.io, @min(alone, @max(1, threads / at_once))) catch return error.OutOfMemory;
-        worker.* = .{ .deck = .{ .arena = own, .outline = deck.outline, .templates = templates, .io = setting.io }, .memory = .init(system, setting.io), .pool = pool, .scratch = .init(system) };
+        worker.* = .{ .deck = .{ .arena = own, .outline = outline, .templates = templates, .io = setting.io }, .memory = .init(system, setting.io), .pool = pool, .scratch = .init(system) };
         ready += 1;
     }
     var context: Side(@TypeOf(setup)) = .{ .setting = setting, .setup = setup, .answers = answers, .groups = others, .slots = slots, .workers = workers };
