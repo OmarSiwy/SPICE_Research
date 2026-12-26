@@ -226,6 +226,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault, mended: `.pac` and `.pnoise` whose period is not found said "cancelled" and nothing else | each names its card now and says to ask with `.hb` for more harmonics; `.hbac` and `.hbnoise` point at the `.hb` they stand on; the `.hb` itself says how many were asked and how many it is solved with, where it had told a user of 16 that 32 are too few and to ask for 32. Found by `solver` | `src/frontend/runs.zig`, `tests/frontend/periodic.zig` |
 | kill line for the periodic small signal's mend | each sideband above 1e-6 of the largest within 1e-3 of a dense solve of the whole matrix: held, 8e-10 on six circuits, where main was off by 60% to 13 times of itself on each. Iterations at most doubled: missed against the old end, which stopped after 1 step on four of six and takes 10 to 37 now; against the old at reltol=1e-6, where its carriers were right, 0.3 to 1.0 times | r3-S7 |
 | fault, mended: a small signal of 1e200 volts was answered with zeros, silent | the square of its norm is past a double, and a tolerance of infinity is met by everything; the sweep ends there now and the reader names the frequency | `src/periodic/conversion.zig` |
 | `.pnoise` and `.hbnoise` between two nodes against an ideal E across them | 24 cases of a pair in BSIM4 and in level 1 and a ring of diodes: all complete, 7.1e-11 at worst, where 13 completed and lay up to 5e-3 apart; the line of 1e-6 that was missed is held | `solver`'s script |
