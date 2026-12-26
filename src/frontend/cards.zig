@@ -404,7 +404,8 @@ pub const Cards = struct {
         return entry.value_ptr.*;
     }
 
-    /// `model` without the parameters its engine model does not have, which are named once.
+    /// `model` without the parameters its engine model does not have, which are named in one sentence, said once of all models with
+    /// the same: nMOS and pMOS of a kit have their limits of safe operation in common.
     fn trim(cards: *Cards, gpa: Allocator, model: *const Model, evaluator: *const Evaluator) Error!*const Model {
         const entry = try cards.trimmed.getOrPut(cards.arena, model);
         if (entry.found_existing) return entry.value_ptr.*;
@@ -412,15 +413,20 @@ pub const Cards = struct {
         made.* = model.*;
         entry.value_ptr.* = made;
         var kept: std.ArrayList(device.Parameter) = .empty;
+        var unknown: std.ArrayList(u8) = .empty;
+        var count: usize = 0;
         for (model.parameters) |parameter| {
             if (try cards.has(gpa, model.kind.?, parameter.name)) {
                 try kept.append(cards.arena, parameter);
             } else if (parameter.value != 0 and (models.isMissing(@tagName(model.kind.?), parameter.name) or try cards.isBinning(gpa, model.kind.?, parameter.name))) {
                 return refuse(evaluator, .unsupported, model.place, "{t} has no '{s}' here, which ngspice's model has: its answer would be another's", .{ model.kind.?, parameter.name });
             } else if (!isLimit(parameter.name)) {
-                try evaluator.notes.warn(&evaluator.outline.files, .ignored, model.place, "{t} has no parameter '{s}': left out", .{ model.kind.?, parameter.name });
+                count += 1;
+                if (count <= named_max) try unknown.print(cards.arena, "{s}'{s}'", .{ if (count == 1) "" else ", ", parameter.name });
             }
         }
+        if (count > named_max) try unknown.print(cards.arena, " and {d} more", .{count - named_max});
+        if (count > 0) try evaluator.notes.once(&evaluator.outline.files, .ignored, model.place, try cards.arena.print("{t} has no parameter{s} {s}: left out", .{ model.kind.?, if (count == 1) "" else "s", unknown.items }));
         made.parameters = kept.items;
         return made;
     }
@@ -447,6 +453,9 @@ pub const Cards = struct {
 
 /// The lengths and widths of one bin, least and most, in metres.
 const Limits = struct { length: [2]f64, width: [2]f64 };
+
+/// The most unknown parameters of a model that are named: any of them may be the one mistyped.
+const named_max = 20;
 
 /// The most models one is a kind of, one after the other.
 const kinds_max = 16;

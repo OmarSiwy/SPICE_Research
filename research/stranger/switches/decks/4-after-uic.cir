@@ -1,0 +1,11 @@
+an on typed on the card is forgotten by what follows a run with uic
+v1 s 0 dc 5 ac 1
+r1 s n 1k
+vc c 0 dc 0.3 pulse(0.3 -2 10u 1u 1u 50u 1)
+s1 n 0 c 0 sm on
+c1 n 0 1n
+.model sm sw(vt=0.3 vh=0.2 ron=50 roff=1e9)
+.tran 1u 200u uic
+.ac lin 1 1k 1k
+.op
+.end

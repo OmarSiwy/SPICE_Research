@@ -1,0 +1,9 @@
+the guide own relaxation: it has no rest, for closed it opens and open it closes
+v1 in 0 dc 5 ac 1
+r1 in c 1k
+c1 c 0 1n
+s1 c 0 c 0 trigger
+.model trigger sw(vt=2.5 vh=1 ron=10)
+.op
+.ac lin 1 1k 1k
+.end

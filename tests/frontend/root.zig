@@ -411,11 +411,11 @@ test "the same warning on the same line of two files is said of both, and counte
     defer arena.deinit();
     var folder = testing.tmpDir(.{});
     defer folder.cleanup();
-    for ([_][2][]const u8{ .{ "a.inc", ".model d1 d is=1e-14 zzq=1\n" }, .{ "b.inc", ".model d1b d is=2e-14 zzq=1\n" } }) |file| try folder.dir.writeFile(testing.io, .{ .sub_path = file[0], .data = file[1] });
+    for ([_][2][]const u8{ .{ "a.inc", ".model n1 r rsh=1 zzq=1\n" }, .{ "b.inc", ".model n1b r rsh=2 zzq=1\n" } }) |file| try folder.dir.writeFile(testing.io, .{ .sub_path = file[0], .data = file[1] });
     const at = try arena.allocator().print(".zig-cache/tmp/{s}", .{folder.sub_path});
     var notes: frontend.Notes = .init(testing.allocator);
     defer notes.deinit();
-    _ = try answerWith(arena.allocator(), &notes, try arena.allocator().print("two\nv1 a 0 1\nd1 a 0 d1\nd2 a 0 d1b\n.include {s}/a.inc\n.include {s}/b.inc\n.step v1 1 3 1\n.op\n", .{ at, at }));
+    _ = try answerWith(arena.allocator(), &notes, try arena.allocator().print("two\nv1 a 0 1\nr1 a 0 1k n1\nr2 a 0 1k n1b\n.include {s}/a.inc\n.include {s}/b.inc\n.step v1 1 3 1\n.op\n", .{ at, at }));
     try testing.expectEqual(2, notes.rows.items.len);
     try testing.expectEqual(2, notes.warnings);
     try testing.expect(!std.mem.eql(u8, notes.rows.items[0].path, notes.rows.items[1].path));
@@ -574,6 +574,27 @@ test "powers inside each other in a measurement are refused before they fill the
     defer deck.deinit();
     try testing.expectError(error.Refused, deck.measures(arena.allocator(), &notes, .{}));
     try testing.expectEqual(6, notes.rows.items[0].line);
+}
+
+test "the parameters a model does not know are told in one sentence, once of all models that say the same" {
+    // Oracle: by hand.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var many: std.ArrayList(u8) = .empty;
+    for (0..23) |k| try many.print(a, " odd{d}=1", .{k});
+    for ([_]struct { []const u8, []const []const u8 }{
+        .{ ".model n nmos vto=1 swsoa=1 vgs_max=2\n.model p pmos vto=-1 swsoa=1 vgs_max=2\n", &.{"mos1 has no parameters 'swsoa', 'vgs_max': left out"} },
+        .{ ".model n nmos vto=1 swsoa=1\n.model p pmos vto=-1 swsoa=1 vtoo=2\n", &.{ "mos1 has no parameter 'swsoa': left out", "mos1 has no parameters 'swsoa', 'vtoo': left out" } },
+        .{ try a.print(".model n nmos vto=1{s}\n.model p pmos vto=-1\n", .{many.items}), &.{"'odd19' and 3 more: left out"} },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        _ = try answerWith(a, &notes, try a.print("unknown\nv1 a 0 1\nm1 a a 0 0 n\nm2 0 0 a a p\n{s}.op\n", .{case[0]}));
+        try testing.expectEqual(case[1].len, notes.rows.items.len);
+        for (case[1], notes.rows.items) |due, note| try testing.expect(std.mem.endsWith(u8, note.text, due));
+    }
 }
 
 test "a sum without braces among the coefficients of a poly is told, and nothing else there is" {
