@@ -77,7 +77,7 @@ Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig`,
 - **Best number.** 4.7 ns an evaluation as a tape over lanes for 181 by `bsource.va`; 43 formulas within 1e-9 of ngspice 47, and no device of either open kit refused (measured). **Where:** `tests/formulas.zig`, `research/expressions/README.md`.
 - **On a card.** Open: one order of operations a batch suits it; no production model has an entry there.
 
-### nl-logarithm Large numbers of a formula by their logarithm: CLOSED
+### nl-logarithm Large numbers of a formula by their logarithm: DISCARDED
 
 - **What it is.** Past 1e280 a number on the tape is `1e280 (1 + L - ln 1e280)` with its sign. Sums, products, quotients and powers of such numbers work on the logarithms `L`, `ln` gives it back, and what leaves the tape is a plain number.
 - **Reasoning.** ln(1+e^x), softmax and tanh by exponentials are right at every steepness, and nothing under 1e280 changes. Four forms were counted on `cards`: a question at every operation 4.8% dearer, one behind a flag 29%, a sum in the arms 26%, a sum behind them and a second reading of the tape 2.2%. A value that two branches can give is kept by the generated code in a table with all its slopes, and an arm with two results is worked out unasked.
