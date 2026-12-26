@@ -9,16 +9,19 @@
 //!
 //! Contents:
 //! - `pub fn sourceAt(elaborator: *Elaborator, template: *const Template, place: Place, parallel: f64) Error!Placed`: a B.
-//! - `pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, form: Key, cursor: *Cursor, place: Place, parallel: f64) Error!Placed`: an E or a G by value.
+//! - `pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, together: f64) Error!Placed`: an E, F, G or H.
 //! - `pub fn passiveAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, read: passive.Value, formula: *Formula, parallel: f64) Error!Placed`: an R or a C.
 //! - `pub fn quieted(elaborator: *Elaborator, rows: *const templates.Rows, ohms: []const f64, quiet: []const u32, carried: *[]Placed) Error!void`
 //! - `pub fn places(arena: Allocator, count: usize) Allocator.Error![]Placed`
 //! - `pub const Warm = struct`: a resistor of its own temperature.
 //! - `pub fn warmed(elaborator: *Elaborator, made: *Variant, warm: []const Warm) Error!void`
+//! - `pub const Flickering = struct`: a resistor with 1/f noise.
+//! - `pub fn flickered(elaborator: *Elaborator, made: *Variant, flickering: []const Flickering) Error!void`
 //! - `pub fn portsOf(elaborator: *Elaborator, rows: *const templates.Rows, sources: []const Source, carried: *[]Placed) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const device = @import("device");
 const cursors = @import("cursor.zig");
 const elaborate = @import("elaborate.zig");
 const formulas = @import("formula.zig");
@@ -42,6 +45,9 @@ const Error = Notes.Error;
 /// A resistor by its row and how warm it is, over the circuit's kelvin.
 pub const Warm = struct { row: u32, heat: f64 };
 
+/// A resistor by its row, its temperature, how many of it there are, and its 1/f noise.
+pub const Flickering = struct { row: u32, celsius: f64, parallel: f64, of: passive.Flicker };
+
 /// What a card's formula gives, and by it the variant of `bsource.va`.
 const Quantity = enum { volts, amperes, coulombs };
 
@@ -56,15 +62,43 @@ pub fn sourceAt(elaborator: *Elaborator, template: *const Template, place: Place
     return sourced(elaborator, template, gives, &cursor, place, parallel);
 }
 
-/// `value|vol|cur = formula`, then `key=value ...`, after the two nodes of the E or G (`letter`) at `place`. The
-/// cursor stands behind `form`, the word that is none of a linear one's nodes.
-pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, form: Key, cursor: *Cursor, place: Place, parallel: f64) Error!Placed {
+/// `gain [m=value]` or `gain=value ...` after the four nodes of a linear E or G (`letter`), or after the two of an F or H
+/// and the name of the source whose current it follows; for an E or a G also `value|vol|cur = formula` after two.
+pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, together: f64) Error!Placed {
+    const evaluator = &elaborator.evaluator;
+    var cursor = elaborator.outline.files.at(place);
+    for (0..3) |_| _ = cursor.nodeName();
+    while (cursor.take(')')) {}
+    var third = cursor.nodeName();
     for ([_]Key{ comptime names.of("value"), comptime names.of("vol"), comptime names.of("cur") }) |known| {
-        if (form != known) continue;
+        if (third != known) continue;
         _ = cursor.take('=');
-        return sourced(elaborator, template, if (letter == 'e') .volts else .amperes, cursor, place, parallel);
+        return sourced(elaborator, template, if (letter == 'e') .volts else .amperes, &cursor, place, together);
     }
-    return elaborator.refuse(.unsupported, place, "a controlled source by '{s}' is not built, only a linear one and one by value", .{names.spelled(&form)});
+    if (templates.isLinear(letter, third)) third = cursor.nodeName() else if (templates.isForm(third))
+        return elaborator.refuse(.unsupported, place, "a controlled source by '{s}' is not built, only a linear one and one by value", .{names.spelled(&third)});
+    var placed: Placed = .{ .card = 0, .parallel = 1 };
+    if (letter == 'e' or letter == 'g') {
+        _ = cursor.nodeName();
+        while (cursor.take(')')) {}
+    } else {
+        placed.sensed = try elaborator.followed(template, third, place);
+    }
+    _ = cursor.peek();
+    const at = cursor.place();
+    var ahead = cursor;
+    if (ahead.item()) |item| cursor = if (item.key == comptime names.of("gain")) ahead else cursor;
+    const gain = try evaluator.value(&cursor);
+    var parallel = together;
+    while (cursor.item()) |item| {
+        if (item.key != comptime names.of("m")) return elaborator.refuse(.unsupported, item.place, "a linear controlled source is its gain and 'm'", .{});
+        // Named twice, the last counts.
+        parallel = together * try evaluator.value(&cursor);
+    }
+    // Side by side, voltages are one and currents add.
+    const drives_current = letter == 'g' or letter == 'f';
+    placed.card = try elaborator.linear(letter, gain, if (drives_current) parallel else 1, at, place);
+    return placed;
 }
 
 /// The source that stands for a resistor (`letter` r) of ohms, or a capacitor (c) of farads or of coulombs, that follow
@@ -101,6 +135,7 @@ pub fn quieted(elaborator: *Elaborator, rows: *const templates.Rows, ohms: []con
         if (!(ohms[row] > 0) or !std.math.isFinite(ohms[row])) continue;
         if (carried.len == 0) carried.* = try places(elaborator.arena, ohms.len);
         carried.*[row].card = try elaborator.linear('g', 1 / ohms[row], 1, rows.place[row], rows.place[row]);
+        try withoutRow(elaborator, rows.place[row]);
     }
 }
 
@@ -123,6 +158,27 @@ pub fn warmed(elaborator: *Elaborator, made: *Variant, warm: []const Warm) Error
     made.shares = shares;
 }
 
+/// Puts `resistor.va` in the place of each resistor of `flickering`: the engine's own has its thermal noise alone. The
+/// ohms are those at its temperature already.
+pub fn flickered(elaborator: *Elaborator, made: *Variant, flickering: []const Flickering) Error!void {
+    for (flickering) |one| {
+        const ohms = made.values[0][one.row];
+        // Placing a resistor of another value says what is wrong with it.
+        if (!(ohms > 0) or !std.math.isFinite(ohms)) continue;
+        const place = made.template.of('r').place[one.row];
+        if (!(one.of.coefficient > 0) or !(one.of.area > 0)) return elaborator.refuse(.value, place, "the model of this resistor gives its 1/f noise kf={e} over an area of {e}", .{ one.of.coefficient, one.of.area });
+        const kind = models.kindOf("resistor") orelse return elaborator.refuse(.unsupported, place, "this build has no model 'resistor', which has a resistor's 1/f noise (zig build -Dmodels=... names those it has)", .{});
+        if (made.carried[0].len == 0) made.carried[0] = try places(elaborator.arena, made.values[0].len);
+        const parameters = try elaborator.arena.dupe(device.Parameter, &.{
+            .{ .name = "r", .value = ohms * one.parallel }, .{ .name = "temp", .value = one.celsius },
+            .{ .name = "kf", .value = one.of.coefficient }, .{ .name = "af", .value = one.of.current },
+            .{ .name = "ef", .value = one.of.frequency },   .{ .name = "area", .value = one.of.area },
+        });
+        try withoutRow(elaborator, place);
+        made.carried[0][one.row] = .{ .card = try elaborator.cards.add(try elaborator.cards.own(kind, 'r', parameters, place), &.{}, place), .parallel = one.parallel };
+    }
+}
+
 /// A place each for the cards that may stand for `count` elements, none of them yet.
 pub fn places(arena: Allocator, count: usize) Allocator.Error![]Placed {
     const made = try arena.alloc(Placed, count);
@@ -142,6 +198,12 @@ pub fn portsOf(elaborator: *Elaborator, rows: *const templates.Rows, sources: []
 }
 
 // ---- private ----
+
+/// Says once that a sensitivity, which has a row for each resistor of the engine's own, has none for one that a model stands for.
+fn withoutRow(elaborator: *Elaborator, place: Place) Allocator.Error!void {
+    if (!elaborator.settings.sensitivity) return;
+    try elaborator.evaluator.notes.once(&elaborator.outline.files, .unsupported, place, "beside a noise '.sens' has no row for a resistor that makes none or has 1/f noise, as this one: ask for it in a deck without the noise");
+}
 
 /// The formula at the cursor and what follows it on the card of a source.
 fn sourced(elaborator: *Elaborator, template: *const Template, gives: Quantity, cursor: *Cursor, place: Place, parallel: f64) Error!Placed {

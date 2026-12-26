@@ -20,6 +20,7 @@
 //!     - `pub fn accept(past: *Past, lanes: []const bool) void`
 //!     - `pub fn discard(past: *const Past, lanes: []const bool, into: []f64) void`
 //!     - `pub fn predict(past: *const Past, factors: []const f64, lanes: []const bool, into: []f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn isFinite(past: *const Past, lane: usize) bool`
 //!     - `pub fn replace(past: *Past, lane: usize, values: []const f64, rates: []const f64) void`
 
 const std = @import("std");
@@ -128,6 +129,15 @@ pub const Past = struct {
         assert(lanes.len == past.lane_count and into.len >= past.at[1].len);
         const context: Prediction = .{ .past = past, .factors = factors, .lanes = lanes, .into = into };
         elements.run(pool, width, past.lane_count, past.at[1].len / past.lane_count, &context, predictEntries);
+    }
+
+    /// Whether every entry of lane `lane`'s new point is a finite number.
+    pub fn isFinite(past: *const Past, lane: usize) bool {
+        assert(lane < past.lane_count);
+        for (0..past.at[0].len / past.lane_count) |entry| {
+            if (!std.math.isFinite(past.at[0][laneIndex(entry, lane, past.lane_count)])) return false;
+        }
+        return true;
     }
 
     /// Makes lane `lane`'s new point and its rate those of `values` and

@@ -1532,6 +1532,8 @@ iterations on every deck that moves. *Missed on one, and taken by the lead all t
 (`vs-driver`, every model, four workers) keep both, with no value further off than 2.7e-8 V (`logic_10k_mos1`) and 2.9e-10 V (`sky_1k`). `logic_1k_psp` keeps its 3,872 accepted
 and 1,258 rejected steps and takes 25,702 iterations for 25,706, no value further off than 8.8e-11 V. *The control:* the program before, with every pulse's delay moved by one rounding, takes 25,711 up
 and 25,713 down, 8.8e-11 and 4.1e-11 V off; the deck scatters by itself. The counts of `caravel_clocking` and `power_grid_ibm_tran` were not compared, for their runs are too long.
+The bytes of 268 open runs and 10 of long decks, on one worker and four: 20 decks differ, all of the 23. Three of the 23 are not among them: `logic_1k_psp` ran over its time there,
+`sky_1k` is not in that set, and `power_grid_ibm_tran` is left out of it as too long. Held out, 40 of 42 runs are the same; the two others are one deck.
 
 **T2. One pattern for the operating point and the transient.**
 `G`'s pattern in `charge_flux_mna` is the union of `G`'s and `C`'s
@@ -5038,6 +5040,52 @@ large terms that cancel. No such case is known and none is excluded.
 complete, none with a false point, with the rule and without; it was never asked. With C12's check off the same count finds three. `schmitt_sweep` is a sweep,
 which the rule does not reach. `ab_opamp` keeps its bytes as planned, with `linear=held_factor`, and with that and `bypass=none`.
 
+**SC19. A run that finds no answer ends, however it keeps moving.** (The line, written before the number was measured, 25 December 2026.)
+Four kinds of run had no end, each traced attempt by attempt. (1) A step refused shortly before a breakpoint, by a failure cut to an eighth or by an
+error that asks for seven tenths, was stretched back to land there where less than ten shortest steps would have been left over: the same step, for ever. After a refusal no step is lengthened
+(`integrate.clock.propose`); ngspice never lengthens one. (2) A guess carried past a corner lay where a device has no value,
+the root of less than zero, and the value that is no number stayed in the iterate through every shorter step: such an attempt is made once more from the accepted point. (3) One step
+stands and one twice as long fails, in turns, at the shortest step (a load of the root of its own node) or at 23 to 370 of them (a BSIM1 whose current jumps at vds = 0). (4) No step
+fails and each is cut at an event (a switch that its own closing opens). ngspice says "Timestep too small" to all of these. *The rule for (3) and (4):* after `creeping_max` accepted
+steps in a row that are each under `creeping_step` shortest steps the run ends, as at the shortest. 1,000 shortest steps are 1e-8 of the longest.
+*Out in this form, before any count of the open set:* a shortest step is 1e-11 of the longest, so in a run of 1 s 1,000 of them are 0.2 ns. A gate driven by 200 edges in 200 ns and then
+held for a second takes 3,083 points and completes; the rule broke it off at 67 ns. No open deck is of that kind. And a MESFET with a thin channel creeps at 450 to several thousand shortest
+steps, one longer step among them ending the row each time, so the rule missed what it was made for.
+*A second form, by each step's seconds, was written and never counted:* one longer step would still have ended the row.
+*The rule now, by the way covered* (the lead's; this line was written before its count): at every 10,000th accepted step the time is held against that at the look before, and a run that has
+come less than 10,000 times a creeping step ends. A creeping step is 1e-18 s, where nothing in a circuit moves; in a run whose shortest step is not far below that it is 1.5 shortest steps, for
+the turns at the shortest advance one a time; and 20 of them where a tenth of the steps ended on an event, for the switch advances some 6. Not 20 for all: in a run of 1 s they are 4e-12 s,
+and `logic_10k` at work takes 3.4e-12 s a step.
+*In only if:* the least way any completing transient covers between two looks is at least ten times the limit, over the open set and over ten of its decks drawn out to 1 s, with their pulses
+going on until 20,000 steps are taken; the burst above completes with the points it had; no byte of an open deck moves against `corner-reached`; the load, the BSIM1, the switch, the MESFET and
+the switch in a run of 1 ms end within ten seconds and say so. *And a fifth, the lead's, set before the count too:* 1,000 periods of a 10 GHz clock with edges of 1 ps, then held up to 1 s,
+complete with the points they have without the rule: into an inverter, with a switch that follows the clock, and with three switches of different thresholds, so that over a tenth of the
+steps end on an event (a crossing found inside a step; a source's corner is none). If one is broken off, the 20 is lowered or goes, and the switch in a run of 1 ms is recorded as open: a
+healthy run broken off is the greater harm. *Not covered:* a circuit without an answer in a run whose longest step is over some 1e-8 s, where it creeps at over 1.5 shortest
+steps without an event, as the BSIM1 would at 65.
+*The half with 20 shortest steps is out,* before the count and without a run broken off: the three clock decks take 4.4e-12 s a step without a switch, 4.0e-12 with one and 4.2e-12 with three
+(23,017, 25,082 and 23,785 points), and in a run of 1 s that limit is 4.0e-12, where a factor of ten is asked for. So the rule is one number: 1e-18 s or 1.5 shortest steps, the greater. *Open
+with it:* a switch without an answer in a run of 1 ms, which advances some 6 shortest steps a step, has no end here; in espice's run of 20 ns it ends.
+*In, 25 December 2026; the line is met but for the bytes, which stand below it.* The four end and say so in 0.1 to 1.2 s: the load at 1 us, the BSIM1 at 45.50 ps where ngspice stops at 45, the switch at
+5.0095 ns, the MESFET at 119.58 ps where ngspice stops at 119.57. The burst has its 3,083 points and the clocks their 23,017, 25,082 and 23,785. *The count:* of the open transients with a count two take
+10,000 accepted steps, and their least way is 1.2e9 (`charge_pump`) and 2.0e9 times the limit (`crystal_oscillator`); the other 134 never come to a look, nor do `sqrt`, `pchip`, `mem_plus` and `power_grid_ibm_tran` (1,424 steps). Not counted: `layout_100k`, too long, and the held out. Ten decks drawn out to 1 s, their pulses given until 22,000
+steps of their own size were over: at least 21.6 times by 10,000 steps and 21.4 by 1,000 (`logic_1k`), where ten are asked for. *What the user reads:* the time, the way of the last 10,000 steps where that was the reason, and
+the voltage that still moved most.
+*A sixth condition, set before its run,* from `rivals`, who tried the rule as a stranger: 1e-18 s is no limit for a run whose own longest step is that short, which scaled units give. 1 ohm and
+1e-21 F under a sine in `.tran 1e-22 4e-18` takes its longest step 40,008 times and would have been broken off after a quarter; so would two more. A run at its longest step does not creep. So
+the 1e-18 s are at most a millionth of the longest step: the limit is the greater of 1.5 shortest steps and the lesser of 1e-18 s and that millionth. The MESFET creeps at 6.5e-8 of its longest
+step, the nearest of the four. *In only if* the three complete with their points and the four still end.
+*And 1.1 shortest steps in place of 1.5* (the lead, before its run): what creeps there advances one shortest step a time, and a ring oscillator put to sleep after 20 us stands at 5.4 times the 1.5 in a
+run of 10 s. So the limit is 10,000 times the greater of 1.1 shortest steps and the lesser of 1e-18 s and a millionth of the longest step. A circuit that rings at such steps for the whole of its run may be
+ended: it would take some 1e12 of them. *In only if* the load ends in a run of 1 s too, where this half is what ends it.
+*(1) was first mended too narrowly,* in `clip`, by stretching to twice the length at most: enough for the eighth and not for the seven tenths. `rivals` found it as a stranger, with 50 ohm, 1 pF and one edge
+of 0.1 ns in a run of 20 s, which had no end on `main` either and has 59 points in ngspice. *Open beside it:* in a run of 50 s that edge is no longer than the run's ten shortest steps, and the run
+gives up there with 8 points. ngspice goes on in both runs, for its first step goes over the pulse and its source stands at 0 V all the way (SC20).
+*At the end, on 83910162:* the bytes of 137 open runs and 5 long ones against `main` 318dc55f, on one thread, are the same, and of 21 held out. The endless decks end in 0.01 to 0.3 s, the load in a run of
+1 s and the RC in 20 s with them, whose wave has the pulse's 1 V; so do the larger decks of `rivals`' that had no end, a struck tank in 20 to 70 s and 2,000 bits in 200 s. The three runs of attoseconds
+complete, 9.5e5 times the limit away; of the healthy runs `rivals` looked for near it none was broken off: a ring oscillator put to sleep after 20 us stands at 6.2 times in a run of
+12 s, 20,000 corners a picosecond apart in one of 1 s at 6.9, a struck tank in one of 70 s at 8.6. They are nearer than the ten asked of the open decks. The ring gave up on `main` from 15 s on, for want of a shorter step.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
@@ -6978,6 +7026,8 @@ The two currents are `v(t1#i1)` and `v(t1#i2)`, an `O`'s alike, as in ngspice's 
 *A sensitivity is by the number the card says,* so the reader multiplies the core's, which is by the ohms the resistor has, by their share (`Variant.shares`: `m=`, the call's `m=`, `scale=`, the temperature). The gains of the linear `E`, `F`, `G`, `H` are asked for by name, `m=` a parameter of its own beside them. *Not by ngspice:* its own `.sens` differs from its own operating points for a resistor away from its nominal temperature and for a `G`.
 *A current source* is a voltage that drives a device here (`nl-compose`), so its input impedance is the volts between the two nodes of that device an ampere (`tf.Drive`), whatever its `m=`.
 *A resistor of its own temperature* makes `4 k T / R` of that one. The engine's resistors are all at the circuit's: so it is `T / T0` of the siemens as one of them and a source without noise for the rest, which is negative where it is warm. Every noise analysis has it with no line of its own, and `.sens` beside it too. *Not taken:* the library's `resistor.va`, one more model in every build and a device where a table row does; a temperature a row in the circuit's table, which only a noise would read.
+
+*A resistor's 1/f noise* is its model's `kf`, as ngspice 47 has it (`resnoise.c`): `m kf |I/m|^af / (L^lf W^wf f^ef)`, L and W without twice `short` and `narrow`, and an area of one where the element's own line names neither. In a deck that asks for a noise such a resistor is the library's `resistor.va`, which had the formula already, one card a value; every other deck has the engine's own, and `kf` is read and does nothing. So the core has no line of it, and the model is one of the default build's: gf180mcuD gives 18 of its 23 resistor models a `kf`, SkyWater none of 50. *Judged* by hand in five cases and against ngspice 47 on six of gf180's resistors, four sizes and temperatures each, 1 Hz to 1 MHz: 1.7e-7, the two Boltzmann constants apart. ngspice itself makes a source without noise of the kit's body resistors, for their formula names `temper` and a voltage (NL15), and has up to 25 times too little at 1 Hz; the comparison is with the temperature typed in. *Beside a `.sens`* such a resistor, or a quiet one, has no row there, for a model stands for it; it was silent for the quiet one and is said once now.
 *The circuit's own temperature* is one number of the circuit, `Circuit.kelvin`, 27 degrees unless its builder says otherwise; the noise of its resistors is all that reads it, so `.noise`, `.hbnoise` and `.trannoise` follow `.temp` through the one line that makes `4 k T G`. *Not taken:* the two elements above for every resistor of a deck at another temperature, which would double them for its transient too and miss those the reader makes itself, a `U` line's.
 *An output between two nodes* is a second entry of the right side, `against`, in the seven analyses that take one.
 *Held by* a test each, red before, in `tests/frontend/`, against ngspice 47 or by hand.
