@@ -96,13 +96,9 @@ const escape_models = [_][]const u8{ "hisim2_va", "hisimsotb" };
 /// Sources with a part only `INSIDE` reads: the slopes of a value they name of themselves.
 const inside_models = [_][]const u8{"bsim4va"};
 
-/// The models `all` leaves out (docs/BENCH.md section 11); naming one stops
-/// the build at its compile error. The mapping file refuses 36: they declare
-/// `setupInstance`, remember an array or an integer wider than 53 bits, or
-/// have more than 64 charge sites (`asmhemt`). The NQS PSPs (55 unknowns,
-/// 346 outputs) map, but the core's comptime walks over a device's outputs
-/// exceed their branch quotas (docs/REQUESTS.md).
-const unmapped = [_][]const u8{
+/// The models `all` leaves out: they compile, and naming one builds it, but
+/// nobody has judged what they answer (docs/DECISIONS.md M2).
+const unjudged = [_][]const u8{
     "bsimbulk",
     "bsimimg",
     "bsimsoi_va",
@@ -145,8 +141,8 @@ const Objects = struct {
     }
 };
 
-/// Generates the models `choice` names, `default`, `all` (every model the
-/// mapping accepts) or a comma list of names, and declares the library.
+/// Generates the models `choice` names, `default`, `all` (every model but
+/// the `unjudged`) or a comma list of names, and declares the library.
 /// Panics, naming it, on a name that is no model.
 pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8) Production {
     const vera = b.dependency("vera", .{ .target = b.resolveTargetQuery(.{ .cpu_model = .baseline }), .optimize = .debug });
@@ -283,7 +279,7 @@ fn choose(b: *Build, catalog: []const Model, choice: []const u8) []const Model {
     var names: std.ArrayList([]const u8) = .empty;
     if (std.mem.eql(u8, choice, "all")) {
         for (catalog) |model| {
-            for (unmapped) |name| {
+            for (unjudged) |name| {
                 if (std.mem.eql(u8, model.name, name)) break;
             } else names.append(b.allocator, model.name) catch @panic("OOM");
         }
