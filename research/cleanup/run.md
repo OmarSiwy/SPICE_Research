@@ -25,6 +25,11 @@ It can go: 222 lines, and no user can reach it. Only `tests/registered.zig` and 
 | The set-up of the two trial solves; the ten tables of a run; a pool of one for each worker | `run/admission.zig`, `run/root.zig` | 35 | the set-up compared line by line; a pool of one serves any number of threads (`pool.zig`) |
 | `globalIndex`, `lanes.Of`, `onPath`, `Plan.write` and others of a few lines | several | 45 | (r) |
 
+*Taken out on 26 December 2026, branch `clean-run-1`:* every row of this table, 725 code lines of `src` and 218 of `tests`. Two things came out otherwise. The set-up of
+the two trial solves stays: what they share, written once, took 37 lines for 25. The search for the next breakpoint was one already (SC23).
+*Found on the way, not cut:* `Counts.wide_pairs` with `wide_front` in `sparse_lu/symbolic.zig` and `Kernel.precision` in `front.zig` have no reader any more; `normalCdf`, `tempAt`, `axisAt` and
+`goalError` in `src/core` have no caller; `core.QuerySchema` has none outside `src/output`; `Features.time_steps` is set by tests alone and goes with the estimate by region.
+
 *In scripts and tests, by the way:* `tools/desk/three.sh`, `count.sh` and `alone.py` (74 lines) work on `/home/claude`, which is gone, and nothing calls them. In `tests/`, 335 lines: nineteen fixtures of `tests/registry`, most alike but for one declaration (250 of 442), BSIM4's chain of five built in `ngspice_static.zig` and `ngspice_transient.zig` (22), the amplifier of five in `pole_zero.zig` and `small_signal.zig` (22), the front end's `answer` and `at` in three files (40). By their names and by runs of the same code, no two of the 892 tests say the same of the same code but one pair, "the residual-only mode equals the values", which goes with that mode (analyses.md).
 
 *These need the owner's word: 2,280 lines.*
