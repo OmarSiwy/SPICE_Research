@@ -339,6 +339,21 @@ test "a transistor whose last terminal is its temperature heats itself there, na
     };
 }
 
+test "the shunts of an option load every node, make no noise and are no element of the deck" {
+    // Oracle: ngspice 45. Its resistances of `rshunt` are in the matrix alone.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const deck = "shunts\nv1 a 0 1 ac 1\nr1 a b 1g\nc1 b 0 1p\nr2 b c 2g\nc2 c b 3p\n.option rshunt=1e9 cshunt=1p\n";
+    const noise = (try answer(a, deck ++ ".noise v(c) v1 lin 1 100 100\n", 1)).plots.results[0];
+    try testing.expectApproxEqRel(1.14254281691e-6, noise.data[1], 1e-6);
+    for (noise.varnames) |name| try testing.expect(std.mem.find(u8, name, "r3") == null and std.mem.find(u8, name, "vccs") == null);
+    const change = (try answer(a, deck ++ ".sens v(c)\n", 1)).plots.results[0];
+    try testing.expectEqual(5, change.varnames.len);
+    for ([_][]const u8{ "v1", "r1", "r2", "c1", "c2" }, change.varnames) |due, name| try testing.expectEqualStrings(due, name);
+    for ([_]f64{ 1.42857142845e-1, -8.1632571433e-11, -4.0816285716e-11 }, change.data[0..3]) |due, value| try testing.expectApproxEqRel(due, value, 2e-6);
+}
+
 test "a mosvar is ngspice's, and of its own type where its card names none" {
     // Oracle: ngspice 45 with the kit's `mosvar.va`, 1.3.0, through openvaf; ours is 1.4.0. `type` is -1 by the model's own default.
     if (!@hasField(@import("device").Kind, "mosvar")) return error.SkipZigTest;

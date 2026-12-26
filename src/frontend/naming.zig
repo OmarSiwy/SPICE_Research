@@ -64,7 +64,8 @@ pub const Names = struct {
     pub const Part = struct { name: []const u8, part: []const u8, drives: bool = false, batch: usize = 0 };
 
     /// The element the core calls `v3`, `r0`, `c1`, `cc2`, `batch2.0.4`,
-    /// `diode.2.0.white` or `r1.thermal`; null for what is no element's.
+    /// `diode.2.0.white` or `r1.thermal`; null for what is no element's. One
+    /// past the deck's own, a capacitance of `cshunt`, has a hidden name.
     pub fn of(all: *const Names, called: []const u8) ?Part {
         var parts = std.mem.splitScalar(u8, called, '.');
         const head = parts.first();
@@ -75,7 +76,7 @@ pub const Names = struct {
         if (row) |at| {
             if (std.mem.eql(u8, kind, "v")) return if (at < all.sources.len) .{ .name = all.sources[at].name, .part = rest, .drives = all.sources[at].drives } else null;
             for ([_]struct { []const u8, []const []const u8 }{ .{ "r", all.resistors }, .{ "c", all.grounded }, .{ "cc", all.coupling } }) |table| {
-                if (std.mem.eql(u8, kind, table[0])) return if (at < table[1].len) .{ .name = table[1][at], .part = rest } else null;
+                if (std.mem.eql(u8, kind, table[0])) return .{ .name = if (at < table[1].len) table[1][at] else &.{hidden}, .part = rest };
             }
         }
         // `batch<b>.<instance>.<unknown>`, or `<model>.<b>.<instance>.<field>`.
@@ -141,6 +142,7 @@ pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []c
     var columns: std.ArrayList(usize) = .empty;
     for (result.varnames, 0..) |column, at| {
         if (std.mem.findScalar(u8, column, hidden) != null) continue;
+        if (names.of(column)) |found| if (found.name[0] == hidden) continue;
         if (without.len > 0 and std.mem.startsWith(u8, column, without)) continue;
         // A coil is its inductance: what else the core's has, its deck did not write.
         if (std.mem.startsWith(u8, column, "lrs.") and !std.mem.endsWith(u8, column, ".l")) continue;

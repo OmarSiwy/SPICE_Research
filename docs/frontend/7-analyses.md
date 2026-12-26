@@ -326,7 +326,7 @@ Transient Noise Analysis: 1 point
 | `temp` | 27 | the circuit's temperature; `.temp 85` is the same, and `.temp -40 27 85` runs the deck at each |
 | `tnom` | 27 | the temperature the models were measured at |
 | `scale` | 1 | multiplies transistor sizes |
-| `rshunt`, `gshunt`, `cshunt` | none | a resistance, conductance or capacitance from every node to ground |
+| `rshunt`, `gshunt`, `cshunt` | none | a resistance, conductance or capacitance from every node to ground. They load the circuit in every analysis, make no noise and stand in no list. ngspice reads `gshunt` and does nothing with it, and one built without XSPICE passes `rshunt` over |
 | `delmax` | none | the longest step of a transient that names none |
 
 Options about printing are ignored. Any other is named in a warning.

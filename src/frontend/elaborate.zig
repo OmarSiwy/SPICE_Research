@@ -190,11 +190,15 @@ pub const Elaborator = struct {
     depth: u32 = 0,
     /// Of the body at hand, until its own elements are read.
     inner: std.ArrayList(Inner) = .empty,
+    /// The card of `rshunt` in a deck that asks for noise: ngspice's makes none, so each is a source that follows its own node.
+    shunt: u32 = outlines.none,
 
     /// Evaluates the deck's body and all it calls. The deck's own is the last of `order`.
     pub fn run(elaborator: *Elaborator) Error!void {
         assert(elaborator.variants.items.len == 0);
         _ = try elaborator.vary(elaborator.evaluator.frame, null, 1, .{ .scope = 0, .hash = 0 });
+        const everywhere = elaborator.outline.scopes.items[0].place;
+        if (elaborator.settings.noise and elaborator.settings.shunt > 0) elaborator.shunt = try elaborator.linear('g', elaborator.settings.shunt, 1, everywhere, everywhere);
         try elaborator.evaluator.notes.settled();
     }
 
