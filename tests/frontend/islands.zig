@@ -152,3 +152,15 @@ test "a stage that saturates finds its point behind a capacitor back to its own 
     // With a current into its input it has none.
     try testing.expectEqual(null, try rest(&.{"v(g)"}, "b1 o 0 v=1.65-1.65*tanh(10*(v(g)-1.2))\ncf o g 1n\nci g 0 10p\ni1 0 g 1n\n"));
 }
+
+test "a wire with a joint of milli-ohms stands at its volts, though what is left of its sums is over the least pivot" {
+    // Oracle: by hand. No current flows in the wire, and its charge is none at 5 V 3 pF / (3 pF + 1 pF). Its middle row is 529 S, whose last digit, 1.1e-13, is
+    // over `pivtol`: such a pivot was never asked for its digits, and the wire stood at 0 V without a word.
+    const wire = "v0 s 0 5\nr1 a b 114\nr2 c b 2.41m\nr3 d c 8.64m\nc1 b s 3p\nc2 a 0 1p\n";
+    const volts = (try rest(&.{ "v(a)", "v(d)" }, wire)).?;
+    for (volts) |volt| try testing.expectApproxEqAbs(3.75, volt, 1e-6);
+    // Beside a transistor, whose gate it is: 3.75 V open it.
+    const gated = (try rest(&.{ "v(a)", "v(o)" }, wire ++ "rl s o 10k\nm1 o d 0 0 n w=10u l=1u\n.model n nmos level=1 vto=0.7 kp=100u\n")).?;
+    try testing.expectApproxEqAbs(3.75, gated[0], 1e-3);
+    try testing.expect(gated[1] < 1);
+}
