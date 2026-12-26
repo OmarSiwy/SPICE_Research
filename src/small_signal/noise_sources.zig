@@ -24,7 +24,7 @@
 //! - `pub const Sources = struct`: every source of a circuit.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, point_count: u32, carried: device.Carried) Allocator.Error!Sources`
 //!     - `pub fn deinit(sources: *Sources, gpa: Allocator) void`
-//!     - `pub fn evaluate(sources: *Sources, circuit: *const Circuit, layout: assembly.Layout, x: []const f64, pool: *exec.Pool) void`
+//!     - `pub fn evaluate(sources: *Sources, circuit: *const Circuit, layout: assembly.Layout, x: []const f64, remembered: []const f64, pool: *exec.Pool) void`
 //!     - `pub fn silence(sources: *Sources, circuit: *const Circuit, point: usize, resistors: []const u32) void`
 //!     - `pub fn response(sources: *const Sources, source: usize, point: usize, gains: anytype) Response`: its rows' amplitudes at an output, summed.
 //!     - `pub fn power(sources: *const Sources, source: usize, point: usize, gains: anytype) f64`: the square of that.
@@ -145,21 +145,21 @@ pub const Sources = struct {
 
     /// Writes every source's density at each operating point: `x` holds
     /// the points, `x[unknown * point_count + point]`, then ground at zero
-    /// (`Linearized.x`). Each device generator is the model's `noise` at
+    /// (`Linearized.x`), `remembered` what the devices remember there (the committed
+    /// state of `Linearized.stage`). Each device generator is the model's `noise` at
     /// its instance's unknowns, evaluated one point at a time (a production
-    /// model's through its library, at its default state, as the operating
-    /// point commits none); a linear resistor's is `4 k T G`. A batch's instances
+    /// model's through its library); a linear resistor's is `4 k T G`. A batch's instances
     /// are shared out over `pool`; the bytes do not depend on it. Allocates nothing.
-    /// Asserts the size of `x`.
-    pub fn evaluate(sources: *Sources, circuit: *const Circuit, layout: assembly.Layout, x: []const f64, pool: *exec.Pool) void {
+    /// Asserts the sizes of both.
+    pub fn evaluate(sources: *Sources, circuit: *const Circuit, layout: assembly.Layout, x: []const f64, remembered: []const f64, pool: *exec.Pool) void {
         const points = sources.point_count;
-        assert(x.len == @as(usize, layout.entry_count) * points);
+        assert(x.len == @as(usize, layout.entry_count) * points and remembered.len == @as(usize, layout.state_count) * points);
         var next: usize = 0;
         for (circuit.batches, layout.offsets) |batch, offsets| {
             const kind = device.kindOf(batch);
             const here = @as(usize, carriedOf(device.layoutOf(kind), sources.carried)) * batch.instance_count;
             if (here == 0) continue;
-            const pass: Pass = .{ .sources = sources, .kind = kind, .batch = batch, .offsets = offsets, .layout = layout, .x = x, .first = next };
+            const pass: Pass = .{ .sources = sources, .kind = kind, .batch = batch, .offsets = offsets, .layout = layout, .x = x, .remembered = remembered, .first = next };
             pool.run(@divCeil(batch.instance_count, Pass.stretch), &pass, Pass.part);
             next += here;
         }
@@ -236,6 +236,7 @@ const Pass = struct {
     offsets: assembly.Offsets,
     layout: assembly.Layout,
     x: []const f64,
+    remembered: []const f64,
     first: usize,
 
     /// Instances a part: some 10 us of a compact model at one point.
@@ -289,8 +290,10 @@ const Pass = struct {
         for (0..inputs) |column| in[column] = values[column..].ptr;
         for (0..2 * generators) |column| out[column] = densities[column..].ptr;
         for (values[n..][0..record.field_count], 0..) |*value, field| value.* = pass.batch.field(@intCast(field))[instance];
-        @memcpy(values[n + record.field_count ..][0..record.state_count], record.state_defaults[0..record.state_count]);
         for (0..pass.sources.point_count) |point| {
+            for (values[n + record.field_count ..][0..record.state_count], 0..) |*value, state| {
+                value.* = pass.remembered[laneIndex(pass.offsets.first_state + state * pass.offsets.instance_count + instance, point, pass.sources.point_count)];
+            }
             pass.gather(instance, point, values[0..n]);
             device.entriesOf(pass.kind).noise(&.{ .inputs = &in, .outputs = &out, .card = pass.batch.card.ptr, .first = 0, .end = 1 });
             pass.keep(instance, point, densities[0..generators], densities[generators..][0..generators]);

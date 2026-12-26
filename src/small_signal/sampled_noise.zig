@@ -239,7 +239,7 @@ fn Sweep(comptime T: type) type {
             sweep.points.evaluate(context.circuit, context.layout, system, context.pool, context.width, context.site);
             const site = context.site;
             const densities = probe.begin(site.io);
-            sweep.sources.evaluate(context.circuit, context.layout, sweep.points.x, context.pool);
+            sweep.sources.evaluate(context.circuit, context.layout, sweep.points.x, sweep.points.stage.state.committed, context.pool);
             probe.end(densities, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, sweep.sources.count) * lanes);
 
             // Each lane's matrix: the stage's `C + w G` with `w = gamma h / 2`, the end's with

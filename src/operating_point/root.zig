@@ -445,6 +445,8 @@ pub fn Batch(comptime T: type) type {
             assert(batch.lane_count == 1);
             assert(next.nodesets.len == 0);
             assert(last.len == batch.x.len);
+            // What a climb behind the point before remembers of its own time is that point's (`late.climb`).
+            @memcpy(batch.stage.state.committed, batch.stage.state.pending);
             const ladder = &batch.ladder;
             if (next.field) |field| {
                 batch.own_fields[0] = true;

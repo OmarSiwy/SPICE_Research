@@ -311,8 +311,7 @@ fn heldRow(row: Params) u32 {
 
 /// Lane `lane`'s `n` start values: its operating point's row, or its own.
 fn startOf(n: usize, lanes: registry.analysis.Lanes, lane: usize, row: Params, outcome: registry.analysis.Outcome) []const f64 {
-    if (row.start == .initial) return row.start.initial[0..n];
-    return outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n];
+    return if (row.start == .initial) row.start.initial[0..n] else outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n];
 }
 
 /// The working planes of one lane batch on technique `T`.
@@ -478,6 +477,7 @@ fn Batch(comptime T: type) type {
             for (0..count) |lane| for (startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome), 0..) |value, unknown| {
                 self.x[laneIndex(unknown, lane, count)] = value;
             };
+            for (0..count) |lane| if (table[lanes.parameterRow(lane)].start != .initial) outcome.remind(&self.stage, lane, lanes.prerequisite(lane, 0));
             if (given) assembly.seed_inner.seed(context.circuit, context.layout, &self.stage, self.x);
             for (0..count) |lane| _ = self.watch.settle(lane, self.x, 0, self.lanes[lane].grid.step_max);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);

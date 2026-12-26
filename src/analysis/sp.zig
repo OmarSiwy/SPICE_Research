@@ -157,6 +157,7 @@ pub fn run(
         assert(row.impedance > 0);
         if (std.debug.runtime_safety) for (row.ports) |port| assert(port.index() < system.source_rows.len);
         linearized.set(lane, outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n]);
+        outcome.remind(&linearized.stage, lane, lanes.prerequisite(lane, 0));
     }
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
