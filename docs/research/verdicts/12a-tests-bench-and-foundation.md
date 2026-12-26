@@ -36,7 +36,7 @@
 - **What it is.** Writers for raw, CSV, PSF, Touchstone and the `.meas` passes, byte-identical.
 - **Reasoning.** The output layer is ESpice's, unchanged, with six of its core files cut out as the boundary. Stubs would have been new code with no oracle; taking all fifteen files would have made ESpice's request format part of this core. A round-trip suite was seen red on eight mutated writers before it was trusted.
 - **What would improve or reopen it.** Nothing to win here; output is outside the hot path.
-- **Since 26 December 2026** it is cut to what a deck can reach, 1,851 code lines fewer ([DECISIONS O10](../../DECISIONS.md#output)); the bytes are the same.
+- **Since 26 December 2026** it is cut to what a deck can reach, 1,874 code lines fewer ([DECISIONS O10](../../DECISIONS.md#output)); the bytes are the same.
 - **Evidence.** Round-trip suite red on eight mutated writers. Best number: no number. [DECISIONS O1](../../DECISIONS.md#output), [DECISIONS O7](../../DECISIONS.md#output). Code: `src/output/`.
 
 ### D-B8 Bench checks 1 against N workers on every run: TAKEN

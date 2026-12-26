@@ -238,7 +238,7 @@ asks the foundation how the gate should treat them. Alternative: restyle
 the copy, which ends its byte identity with ESpice.
 
 **O10. The output layer holds what a deck can reach; it is ESpice's copy no longer.** (The owner's yes, 26 December 2026.)
-Gone, 1,501 code lines of 2,767 in `src/output` and 350 of 1,795 in `src/core`: `.meas` row by row (`Stream`, `Scan`, `rule`, `Result.measured`); the functions of
+Gone, 1,513 code lines of 2,767 in `src/output` and 361 of 1,795 in `src/core`: `.meas` row by row (`Stream`, `Scan`, `rule`, `Result.measured`); the functions of
 `.meas` that the reader has no word for (the ERR family, the FFT figures, jitter, EM_AVG, the checks, `_CONT`, goals, `soa_count`); streams and side files of a session, and
 a batch behind its `finish`; JSON, sweep points, trial statistics and scaled sigma (O3's `sss`, `normal`, `variants`); the check before a run with `QuerySchema` and `Schema`; and
 33 of `Kind`'s 36 tags (O2), which is `MeasureAnalysis` now. None had a caller but its tests. What is left gives the same bytes. `boundary.zig` (F9, O4), which only named ten
