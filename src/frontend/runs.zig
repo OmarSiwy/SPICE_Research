@@ -315,9 +315,10 @@ fn sayLoop(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run
 }
 
 /// Says of a `.hb` that found no period how many harmonics to ask for: too few for sharp edges is the likely reason. What
-/// stands on a period that was not found says that it is that.
+/// was cancelled says what it waited for: a period, or the operating point it starts from.
 fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
-    for (report.statuses, report.refusals, job.asks) |status, refusal, asked| {
+    const files = &deck.outline.files;
+    for (report.statuses, report.refusals, report.waited, job.asks) |status, refusal, waited, asked| {
         if (refusal != null) continue;
         const control = deck.outline.controls.items[asked.control];
         if (status == .failed and asked.shape == .harmonics) {
@@ -325,13 +326,16 @@ fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
             const solved = periodic.solvedWith(given);
             const more = @min(solved, periodic.harmonics_max);
             if (more > given)
-                try notes.warn(&deck.outline.files, .unsettled, control.card, "no period was found with {d} harmonics, for which it is solved with {d}: sharp edges need more, so ask for {d}, or for a '.pss'", .{ given, solved, more })
+                try notes.warn(files, .unsettled, control.card, "no period was found with {d} harmonics, for which it is solved with {d}: sharp edges need more, so ask for {d}, or for a '.pss'", .{ given, solved, more })
             else
-                try notes.warn(&deck.outline.files, .unsettled, control.card, "no period was found with {d} harmonics, the most there are: ask for a '.pss'", .{given});
-        } else if (status == .cancelled) switch (control.kind) {
-            .hbac, .hbnoise => try notes.warn(&deck.outline.files, .unsettled, control.card, "the period of the '.hb' this stands on was not found", .{}),
-            .pac, .pnoise => try notes.warn(&deck.outline.files, .unsettled, control.card, "the period this is about was not found, with up to {d} harmonics, the most there are", .{periodic.harmonics_max}),
-            else => {},
+                try notes.warn(files, .unsettled, control.card, "no period was found with {d} harmonics, the most there are: ask for a '.pss'", .{given});
+        }
+        const needed = waited orelse continue;
+        if (needed.analysis == comptime run.tagOf("op"))
+            try notes.warn(files, .unsettled, control.card, "it starts from the circuit at rest, and no operating point was found", .{})
+        else if (needed.analysis == comptime run.tagOf("pss")) switch (control.kind) {
+            .pac, .pnoise => try notes.warn(files, .unsettled, control.card, "the period this is about was not found, with up to {d} harmonics, the most there are", .{periodic.harmonics_max}),
+            else => try notes.warn(files, .unsettled, control.card, "the period of the '.hb' this stands on was not found", .{}),
         };
     }
 }
