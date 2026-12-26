@@ -76,13 +76,13 @@
         // The time windows' circuits, which tests/window.zig and research/window share.
         .{ .name = "fixture", .path = "tests/fixtures/time_window.zig", .imports = .{ "core", "device", "exec", "probe", "solver", "assembly", "events", "techniques", "analyses", "run" }, .tested = false },
 
-        // Registries over tests/registry/: two that conform and three that must not compile.
+        // Registries over tests/registry/: two that conform and four that must not compile, whose files are a conforming one's but for one declaration.
         .{ .name = "fixture_techniques", .glob = "tests/registry/techniques", .contract = "technique", .imports = .{ "core", "exec", "assembly" } },
         .{ .name = "fixture_analyses", .glob = "tests/registry/analyses", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry", "fixture_techniques" } },
-        .{ .name = "fixture_technique_missing", .glob = "tests/registry/technique_missing", .contract = "technique", .imports = .{ "core", "exec", "assembly" } },
-        .{ .name = "fixture_analysis_wrong", .glob = "tests/registry/analysis_wrong", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry", "fixture_techniques" } },
-        .{ .name = "fixture_analysis_signature", .glob = "tests/registry/analysis_signature", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry", "fixture_techniques" } },
-        .{ .name = "fixture_analysis_unlinked", .glob = "tests/registry/analysis_unlinked", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry", "fixture_techniques" } },
+        .{ .name = "fixture_technique_missing", .glob = "tests/registry/technique_missing", .contract = "technique", .imports = .{ "core", "exec", "assembly", "fixture_techniques" } },
+        .{ .name = "fixture_analysis_wrong", .glob = "tests/registry/analysis_wrong", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry", "fixture_techniques", "fixture_analyses" } },
+        .{ .name = "fixture_analysis_signature", .glob = "tests/registry/analysis_signature", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry", "fixture_techniques", "fixture_analyses" } },
+        .{ .name = "fixture_analysis_unlinked", .glob = "tests/registry/analysis_unlinked", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry", "fixture_techniques", "fixture_analyses" } },
         // Bench-case registries that must not compile.
         .{ .name = "fixture_case_missing", .glob = "tests/registry/case_missing", .contract = "case", .linked = "fixture_analyses", .imports = .{ "core", "probe", "registry" } },
         .{ .name = "fixture_case_signature", .glob = "tests/registry/case_signature", .contract = "case", .linked = "fixture_analyses", .imports = .{ "core", "probe", "registry" } },

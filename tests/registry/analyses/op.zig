@@ -2,8 +2,7 @@
 //! Cites: docs/ARCHITECTURE.md section 6.2.
 //!
 //! Contents: `name`, `Params`, `requires`, `default_technique`,
-//! `forms_lane_batches`, `family`, `iterations_estimate`, `schema`, `depends`,
-//! `evaluations`, `run`.
+//! `forms_lane_batches`, `family`, `iterations_estimate`, `depends`, `run`.
 
 const std = @import("std");
 const core = @import("core");

@@ -7,27 +7,19 @@
 //! `points`, `expected_binding`, `evidence`.
 
 const std = @import("std");
-const Allocator = std.mem.Allocator;
 const core = @import("core");
-const probe = @import("probe");
+const good = @import("chain.zig");
 
 pub const name = "ring";
-pub const row = "Pre-layout, single circuit";
-pub const Size = struct { stages: u32 };
-pub const size: Size = .{ .stages = 3 };
-pub const analysis = .op;
-pub const expected_binding: probe.Region = .evaluate;
-pub const evidence = "a fixture";
-pub const Point = struct { volts: f64 };
+pub const row = good.row;
+pub const Size = good.Size;
+pub const size = good.size;
+pub const analysis = good.analysis;
+pub const Point = good.Point;
+pub const points = good.points;
+pub const expected_binding = good.expected_binding;
+pub const evidence = good.evidence;
 
-pub fn build(gpa: Allocator, stages: u32) Allocator.Error!core.circuit.Circuit {
-    _ = stages;
-    var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 1 });
-    errdefer builder.deinit();
-    return builder.finish();
-}
-
-pub fn points(arena: Allocator, at: Size) Allocator.Error![]const Point {
-    _ = at;
-    return arena.dupe(Point, &.{.{ .volts = 0 }});
+pub fn build(gpa: std.mem.Allocator, stages: u32) std.mem.Allocator.Error!core.circuit.Circuit {
+    return good.build(gpa, .{ .stages = stages });
 }
