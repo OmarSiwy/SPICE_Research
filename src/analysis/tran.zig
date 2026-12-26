@@ -31,7 +31,7 @@
 //! docs/ARCHITECTURE.md section 6.2; docs/DECISIONS.md T1 to T16.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`, `pub const reduces`
+//! - `pub const name`, `pub const requires`, `pub const family`, `pub const reduces`
 //! - `pub const iterations_estimate`: the planner's guess of a row's Newton iterations.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Start = union(enum)`: where a lane starts.
@@ -41,7 +41,7 @@
 //!     - `pub fn corner(params: Params) f64`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
-//! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
 const std = @import("std");
@@ -53,7 +53,7 @@ const probe = @import("probe");
 const exec = @import("exec");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const registry = @import("registry");
 const laneIndex = core.lanes.laneIndex;
 const direct = solver.linear.direct;
@@ -72,12 +72,6 @@ pub const name = "tran";
 /// R1 (the f/q split, for charge conservation), R2 (both Jacobians) and R4
 /// (index at most one and a consistent start), as A03's requirement box states them.
 pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_jacobians, .index_one });
-
-/// The formulation a transient is written in unless the plan says otherwise.
-pub const default_technique = .charge_flux_mna;
-
-/// Transients of one circuit are independent: a sweep's points are lanes.
-pub const forms_lane_batches = true;
 
 /// The lane family the planner prices a batch of transients as.
 pub const family = .transient;
@@ -198,14 +192,13 @@ pub fn Context(comptime T: type) type {
 /// working planes from `gpa` and frees them before it returns. Errors:
 /// `OutOfMemory`. Asserts that `outcome` holds waveforms and step counts.
 pub fn run(
-    comptime technique: techniques.Tag,
     gpa: Allocator,
-    context: Context(techniques.Module(technique)),
+    context: Context(technique),
     lanes: registry.analysis.Lanes,
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = techniques.Module(technique);
+    const T = technique;
     const site = context.site;
     const count = lanes.count();
     const n: usize = context.system.unknown_count;
