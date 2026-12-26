@@ -1,10 +1,10 @@
 //! How many harmonics the period under a small signal or a noise is solved
 //! with, where the deck does not say: a job about to run in; the same with
 //! as many as its answers need out, and a word where that is not 32 or where
-//! an answer still moves. The answers themselves are asked: the middle
-//! frequency of each sweep is solved with half of the harmonics and with all
-//! of them, and they are doubled from there until nothing moves by a
-//! thousandth. What a period's own spectrum foretells was tried and is not
+//! an answer still moves. The answers themselves are asked: the first, the
+//! middle and the last frequency of each sweep are solved with half of the
+//! harmonics and with all of them, and they are doubled from there until
+//! nothing moves by a thousandth. What a period's own spectrum foretells was tried and is not
 //! good enough (`research/periodic/rough.py`). Who types a number gets it,
 //! and a warning by the same comparison.
 //! Cites: docs/DECISIONS.md NL33.
@@ -35,14 +35,15 @@ const open_noise = 1e-2;
 /// The sidebands on each side that are compared: those further out are less settled at any number.
 const sidebands_compared = 3;
 
-/// What is asked about one period, at one frequency each.
+/// What is asked about one period, at three frequencies of each sweep.
+// ponytail: a tank narrower than a sweep's half can hide between them; the whole sweep in their place costs what the answer does.
 const Trial = struct {
     gpa: Allocator,
     /// Where its answers live.
     arena: Allocator,
     io: std.Io,
     pool: *exec.Pool,
-    /// The job's queries about this period, by row.
+    /// The job's query, by row, that each query of `session` asks for.
     asks: []const u32,
     /// The period, and those queries alone.
     session: run.Session,
@@ -57,9 +58,13 @@ const Trial = struct {
             const tag = query.analysis;
             inline for (.{ "pac", "pnoise" }, .{ &signals, &noises }) |name, table| if (tag == comptime run.tagOf(name)) {
                 var row = @field(asked.parameters, name)[query.params];
-                if (row.periodic == orbit) {
-                    const hertz = row.sweep.frequency(row.sweep.count() / 2);
-                    row.periodic = 0;
+                if (row.periodic != orbit) continue;
+                row.periodic = 0;
+                const sweep = row.sweep;
+                const last = sweep.count() - 1;
+                for ([_]u32{ 0, (last + 1) / 2, last }, 0..) |point, number| {
+                    if (number > 0 and point == 0 or number == 2 and point == (last + 1) / 2) continue;
+                    const hertz = sweep.frequency(point);
                     row.sweep = .{ .scale = .linear, .points = 1, .start = hertz, .stop = hertz };
                     try queries.append(arena, .{ .analysis = tag, .params = @intCast(table.items.len) });
                     try table.append(arena, row);
@@ -120,12 +125,17 @@ pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, n
         if (here == null and !is_free) continue;
         // Per answer about how far it is off: how far it moved from the last number to this one.
         var open = try trial.moves(try trial.with(first / 2), here);
+        // More harmonics than were taken, with which no period was found: then nothing says how far the answer is off.
+        var without: u16 = 0;
         while (std.mem.max(f64, open) >= settled) {
             const now = orbit.harmonics;
             const next = @min(2 * now, 2 * periodic.harmonics_max);
             if (next == now) break;
             const there = try trial.with(next);
-            if (there == null and here != null) break;
+            if (there == null and here != null) {
+                without = next / 2;
+                break;
+            }
             const moved = try trial.moves(here, there);
             if (std.mem.max(f64, moved) < settled or !is_free) {
                 open = moved;
@@ -137,7 +147,7 @@ pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, n
             orbit.harmonics = next;
             here = there;
         }
-        if (here == null) orbit.harmonics = first else try say(deck, notes, job, trial, open, orbit.harmonics, first, is_free);
+        if (here == null) orbit.harmonics = first else try say(deck, notes, job, trial, open, orbit.harmonics, first, without, is_free);
     }
 }
 
@@ -172,20 +182,26 @@ fn signalMove(before: core.Result, after: core.Result, nodes: usize) f64 {
 }
 
 /// Says per card with how many harmonics it is solved where that is not what it starts from, and how far its answer may be off.
-fn say(deck: *const Deck, notes: *Notes, job: *const Job, trial: Trial, open: []const f64, harmonics: u16, first: u16, is_free: bool) Allocator.Error!void {
+fn say(deck: *const Deck, notes: *Notes, job: *const Job, trial: Trial, open: []const f64, harmonics: u16, first: u16, without: u16, is_free: bool) Allocator.Error!void {
     const files = &deck.outline.files;
     const given = harmonics / 2;
     var before: ?u32 = null;
-    for (trial.asks, open) |query, by| {
+    for (trial.asks) |query| {
         const row = job.asks[query].control;
-        // A `.pac` is asked once a source.
+        // A card is asked at three frequencies, and a `.pac` once a source: it is off by the most of them.
         if (before == row) continue;
         before = row;
+        var by: f64 = 0;
+        for (trial.asks, open) |other, one| if (job.asks[other].control == row) {
+            by = @max(by, one);
+        };
         const control = deck.outline.controls.items[row];
         const is_noise = control.kind == .pnoise or control.kind == .hbnoise;
         const what, const of = if (is_noise) .{ "the noise", "itself" } else .{ "a sideband", "the largest" };
         const is_open = by > @as(f64, if (is_noise) open_noise else settled);
-        if (is_free and is_open)
+        if (without > 0 and by >= settled)
+            try notes.warn(files, .unsettled, control.card, "solved with {d} harmonics, and with {d} no period is found: {s} moved by {e:.1} of {s} from half as many, and nothing says how far it is off", .{ given, without, what, by, of })
+        else if (is_free and is_open)
             try notes.warn(files, .unsettled, control.card, "solved with {d} harmonics, and {s} may still be off by about {e:.1} of {s}", .{ given, what, by, of })
         else if (is_free and harmonics != first)
             try notes.warn(files, .unsettled, control.card, "solved with {d} harmonics: with fewer the answer still moved", .{given})

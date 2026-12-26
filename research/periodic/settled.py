@@ -5,8 +5,8 @@ Usage: python3 settled.py <circuit-spice> <the same with room for 256 harmonics>
 Each with every model. The second is a throw-away build: `samples_max` 1025 in `src/solver/steady/spectral.zig`, `harmonics_max` 256 in
 `src/frontend/periodic.zig`.
 
-The program asks twice. It solves the middle frequency of the sweep with half of its 32 harmonics and with all of them, and
-doubles them from there until the answer moves by less than a thousandth, up to 100, the most there are; then the sweep runs
+The program asks twice. It solves the first, the middle and the last frequency of the sweep (until 26 December 2026 the middle
+alone) with half of its 32 harmonics and with all of them, and doubles them from there until the answer moves by less than a thousandth, up to 100, the most there are; then the sweep runs
 at that number. Who types a number gets it, and a warning by the same comparison.
 
 The line, set on 25 December 2026 before it was built, on the 18 circuits of `rough.py` and its ten others:
@@ -19,6 +19,11 @@ The line, set on 25 December 2026 before it was built, on the 18 circuits of `ro
 The first run was stopped after nine rows: the script took the last letter of `100meg` for giga and swept to a thousand times
 the clock. A clock is read by `hertz_of` now, `meg` as 1e6 and `g` as 1e9, which are the two the circuits have. The line is as
 it was. The second run, `settled-1.txt`: held, 21 circuits of 28 with a truth, cost 2.30 on the median.
+The third run's line, set on 26 December 2026 before the rule asked at the ends as well; a stranger had found six sweeps right in
+the middle and 1.5 to 61% off at an end, in silence. The four above on the same circuits, the cost included; and on the
+stranger's nine, `middle.py`, no silent answer of `.pnoise` or `.pac` that is over a hundredth off but the four of a pulse of
+3 ns that stands between the samples, which a check of the period itself is to tell. A card whose period more harmonics do not find is told so without a
+number, and counts as told.
 Missed is recorded as missed. A circuit whose period 256 harmonics do not find is named and counts for nothing.
 """
 import concurrent.futures
@@ -83,12 +88,13 @@ def one(job):
     before, _, cost_before, data_before = run(programs[2], head + asked, True)
     got, had = answer(now, kind), answer(before, kind)
     told = TOLD.search(said)
+    unknown = "nothing says how far it is off" in said
     taken = re.search(r"solved with (\d+) harmonics", said)
     return {
         "name": name, "kind": kind, "true": bool(true), "complete": len(got) == len(true) and bool(got),
         "off": distance(kind, got, true) if true and len(got) == len(true) else None,
         "was": distance(kind, had, true) if true and len(had) == len(true) else None,
-        "told": float(told[1]) if told else 0, "taken": int(taken[1]) if taken else 32,
+        "told": float(told[1]) if told else 0, "unknown": unknown, "taken": int(taken[1]) if taken else 32,
         "cost": cost / cost_before if cost_before and had else None, "same": data == data_before, "said": " ".join(said.split())[-150:],
     }
 
@@ -110,7 +116,7 @@ def main():
     good = True
     for kind, bound in (("noise", 1e-2), ("sidebands", 2e-3)):
         mine = [row for row in rows if row["kind"] == kind]
-        bad = [row["name"] for row in mine if row["off"] is None or (row["off"] > bound and not 0.25 <= row["told"] / row["off"] <= 4)]
+        bad = [row["name"] for row in mine if row["off"] is None or (row["off"] > bound and not row["unknown"] and not 0.25 <= row["told"] / row["off"] <= 4)]
         good = good and not bad
         print(f"{kind}: {len(mine) - len(bad)} of {len(mine)} within {bound:g} or told; {sum(row['was'] is None or row['was'] > bound for row in mine)} were not before.", *bad)
     costs = [row["cost"] for row in rows if row["cost"]]
