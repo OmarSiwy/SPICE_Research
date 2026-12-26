@@ -241,6 +241,75 @@ test "what no card of a formula holds is refused by name" {
     // Request 73: the start does not reach that node, and a latch would rest between its states.
 }
 
+test "a root of a node that falls to zero: a source stands there after it, a load ends its run and says where" {
+    // Oracle: for the source by hand, the root of what a voltage source sets, zero included. The node is at 0 V from
+    // 1 us to 2 us, and the first guess of the step to it below by rounding, where the root is no number. For the load
+    // ngspice 47, which stops with "Timestep too small" before its node is empty at 1 us (at 0.9914 us on its grid):
+    // from any charge left Newton's tangent leads to below zero.
+    if (!@hasField(device.Kind, "bsource")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const root = try only(arena.allocator(), "root\nv1 a 0 pwl(0 1 1u 0 2u 0 3u 1)\nr1 a 0 1k\nb1 b 0 v=sqrt(v(a))\nr2 b 0 1k\n.tran 10n 3u\n");
+    const points = root.data.len / root.varnames.len;
+    for (0..points) |point| try testing.expectApproxEqAbs(@sqrt(try at(root, point, "v(a)")), try at(root, point, "v(b)"), 1e-6);
+    try testing.expectEqual(@as(f64, 3e-6), try at(root, points - 1, "time"));
+
+    var said: std.ArrayList(u8) = .empty;
+    const load = try answer(arena.allocator(), "load\nv1 s 0 pwl(0 1 1u 0 3u 0)\nr1 s a 1k\nc1 a 0 1p\nb1 a 0 i=sqrt(v(a))*1m\n.tran 10n 3u\n", &said);
+    try testing.expectEqual(1, load.results.len);
+    try testing.expect(load.statuses[0] != .complete);
+    const drained = load.results[0];
+    const last = try at(drained, drained.data.len / drained.varnames.len - 1, "time");
+    try testing.expect(last > 0.99e-6 and last <= 1e-6);
+}
+
+test "a run of a second that begins with a hundred edges in as many nanoseconds goes to its end" {
+    // Oracle: by hand. The cell behind its pass gate holds what the last edges wrote, through a gate that inverts: the
+    // input ends low, so the gate stands at 1.8 V, and the cell a threshold of 0.5 V under it. Over a thousand of
+    // the steps are under 1,000 of the run's shortest, and none of them creeps.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var text: std.ArrayList(u8) = .empty;
+    try text.appendSlice(arena.allocator(), "burst\nvdd vdd 0 1.8\nvin in 0 pwl(0 0");
+    for (0..100) |edge| try text.print(arena.allocator(), "\n+ {d}n {s} {d}.1n {s}", .{ edge + 1, if (edge % 2 == 0) "0" else "1.8", edge + 1, if (edge % 2 == 0) "1.8" else "0" });
+    try text.appendSlice(arena.allocator(), ")\nm1 out in 0 0 n w=1u l=0.2u\nm2 out in vdd vdd p w=2u l=0.2u\nm3 cell vdd out 0 n w=1u l=0.2u\nc1 out 0 10f\nc2 cell 0 30f\n" ++
+        ".model n nmos level=1 vto=0.5 kp=100u\n.model p pmos level=1 vto=-0.5 kp=40u\n.tran 20m 1\n");
+    const held = try only(arena.allocator(), text.items);
+    const points = held.data.len / held.varnames.len;
+    try testing.expectEqual(@as(f64, 1), try at(held, points - 1, "time"));
+    try testing.expectApproxEqAbs(@as(f64, 1.3), try at(held, points - 1, "v(cell)"), 0.01);
+    try testing.expect(points > 1100);
+}
+
+test "a clock of 10 GHz with a switch that follows it, then held up to a second, goes to its end" {
+    // Oracle: by hand. After 700 periods the input stays low, so the switch is open and its node at the supply, within SPICE's
+    // reltol: the trapezoid's last ringing does not die where a step is far longer than the node's 2 ps. The first 10,000 steps, after
+    // which the clock looks how far the run has come, are of some 4e-12 s, 20 of the run's shortest, and healthy.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var text: std.ArrayList(u8) = .empty;
+    try text.appendSlice(arena.allocator(), "clock\nvdd vdd 0 1.2\nvin in 0 pwl(0 0");
+    for (0..700) |k| try text.print(arena.allocator(), "\n+ {d}p 0 {d}p 1.2 {d}p 1.2 {d}p 0", .{ 100 * k + 10, 100 * k + 11, 100 * k + 60, 100 * k + 61 });
+    try text.appendSlice(arena.allocator(), ")\nrin in g 100\ncg g 0 5f\nr1 vdd s 1k\nc1 s 0 2f\ns1 s 0 g 0 w\n.model w sw vt=0.6 vh=0.05 ron=100 roff=1g\n.tran 20m 1\n");
+    const held = try only(arena.allocator(), text.items);
+    const points = held.data.len / held.varnames.len;
+    try testing.expectEqual(@as(f64, 1), try at(held, points - 1, "time"));
+    try testing.expectApproxEqRel(@as(f64, 1.2), try at(held, points - 1, "v(s)"), 1e-3);
+    try testing.expect(points > 10_000);
+}
+
+test "a run of attoseconds, at its longest step all the way, goes to its end" {
+    // Oracle: by hand, 1 ohm and 1e-21 F follow a sine of 2.5e17 Hz with 1.6e-3 of lag, so the ends are the sine's within that.
+    // Its 12,000 steps of 1e-22 s are the longest it may take, though nothing else in the suite is that short.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const scaled = try only(arena.allocator(), "scaled\nv1 a 0 sin(0 1 2.5e17)\nr1 a b 1\nc1 b 0 1e-21\n.tran 1e-22 1.2e-18 0 1e-22\n");
+    const points = scaled.data.len / scaled.varnames.len;
+    try testing.expectEqual(@as(f64, 1.2e-18), try at(scaled, points - 1, "time"));
+    try testing.expectApproxEqAbs(try at(scaled, points - 1, "v(a)"), try at(scaled, points - 1, "v(b)"), 2e-3);
+    try testing.expect(points > 12_000);
+}
+
 test "a nodeset picks a latch's side even where a formula's source sets the node" {
     // Oracle: by hand, x = tanh(3 x) has 0 and 0.9949 for its solutions, and the latch stays at 0
     // only where nothing pushes it; ngspice 47 has 0.9949015 from a nodeset on both nodes or one,
