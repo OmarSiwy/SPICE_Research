@@ -464,8 +464,8 @@ test "a node called ground is node 0, and it is said once where ngspice has anot
 }
 
 test "both coefficients of a tc may be computed" {
-    // Oracle: ngspice 47 on the same deck: 0.4866180 V, with the second in braces and without.
-    for ([_][]const u8{ "2u", "{2u}", "'1u*2'", "{k}" }) |second| {
+    // Oracle: ngspice 47 on the same deck: 0.4866180 V, with the second in braces and without, behind a comma or a blank.
+    for ([_][]const u8{ "2u", "{2u}", "'1u*2'", "{k}", ", 2u", ",2u" }) |second| {
         errdefer std.debug.print("{s}\n", .{second});
         var arena: std.heap.ArenaAllocator = .init(testing.allocator);
         defer arena.deinit();

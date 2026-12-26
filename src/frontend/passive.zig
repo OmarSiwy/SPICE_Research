@@ -136,7 +136,7 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
             .tc => {
                 given.first = worth;
                 // `tc=1m 2u` gives both.
-                if (std.mem.findScalar(u8, "0123456789-.{'\"", cursor.peek()) != null) given.second = try evaluator.value(&cursor);
+                if (cursor.another()) given.second = try evaluator.value(&cursor);
             },
             .tc1 => given.first = worth,
             .tc2 => given.second = worth,
