@@ -113,6 +113,8 @@ pub const Outcome = struct {
     promoted: f64,
     /// What an event located inside the attempt's step decided.
     event: events.locate.Decision = .none,
+    /// Whether it failed and left a value that is no number, which no further iteration mends.
+    lost: bool = false,
 };
 
 /// What a verdict did with a lane's attempt.
@@ -144,6 +146,10 @@ pub const State = struct {
     order: u8,
     /// Whether the attempt ends on a breakpoint.
     lands: bool = false,
+    /// Whether the attempt starts from the accepted point itself, for one that was carried on from it was lost.
+    unguessed: bool = false,
+    /// The time at the last look at how far the run has come (`policy.creeps`).
+    seen_time: f64 = 0,
     /// Accepted steps; 0 before the first.
     accepted: u32 = 0,
     /// Rejected attempts.
@@ -312,6 +318,8 @@ pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { Stat
     assert(state.time < lane.end);
     var next = state;
     var clipped = events.breakpoints.clip(state.time, state.proposed, lane.grid.step_max, breakpoints, lane.grid.merge, if (lane.kind == .fixed) .proposed else .equal);
+    // A step that was refused here (its target still ahead) is not stretched onto the breakpoint: it would be the refused one again.
+    if (state.target > state.time and clipped.step > state.proposed) clipped = .{ .step = @min(clipped.step / 2, state.proposed), .lands = false };
     next.target = if (clipped.lands) breakpointAfter(breakpoints, state.time, lane.grid.merge) else state.time + clipped.step;
     if (state.aimed <= next.target) {
         clipped = .{ .step = state.aimed - state.time, .lands = true };
@@ -325,7 +333,7 @@ pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { Stat
     const method: coefficients.Method = if (state.order == 1) .backward_euler else lane.method;
     const w = coefficients.weights(method, next.step, state.taken);
     // Before the first accepted step the point before is the start itself.
-    const predict = if (state.accepted == 0) 0 else next.step / state.taken;
+    const predict = if (state.accepted == 0 or state.unguessed) 0 else next.step / state.taken;
     return .{ next, .{ .current = w.current, .previous = w.previous, .before = w.before, .slope = w.slope, .predict = predict } };
 }
 
@@ -340,6 +348,12 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     var next = state;
     next.event_time = std.math.nan(f64);
     if (state.status != .running) return .{ next, .idle };
+    // A guess carried past a corner may lie where a device has no value, the root of less than zero: once more without it.
+    next.unguessed = outcome.lost;
+    if (outcome.lost and !state.unguessed) {
+        next.rejected += 1;
+        return .{ next, .rejected };
+    }
     const step = state.step;
     const first = state.accepted == 0;
     var judged: policy.Verdict = switch (lane.kind) {
@@ -392,6 +406,10 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
         },
         .fixed => {},
     };
+    if (next.accepted % policy.look_every == 0) {
+        if (policy.creeps(next.time - state.seen_time, lane.grid)) next.status = .failed;
+        next.seen_time = next.time;
+    }
     if (next.time >= lane.end - lane.grid.merge) next.status = .done;
     return .{ next, .accepted };
 }
@@ -493,6 +511,76 @@ test "a lane that keeps failing Newton fails under the shortest step; its neighb
     try testing.expectEqual(Status.failed, clock.column(.status)[0]);
     try testing.expectEqual(@as(u32, 0), clock.column(.accepted)[0]);
     try testing.expect(clock.column(.accepted)[1] >= attempts);
+}
+
+test "a step refused before a breakpoint is never tried as long again" {
+    // Oracle: `dctran.c`, which never lengthens a step onto a breakpoint. In a run of 20 s breakpoints within 4e-11 s are one, and
+    // the next is 1e-10 s away. An error that asks for 0.7 of the step leaves 3e-11, less than that, and a failure cut to an
+    // eighth in the end too: stretched to land, either would be the step that was refused, for ever.
+    const lane: Lane = .{ .end = 20, .print_step = 0.4, .grid = .of(0.4), .kind = .ngspice, .method = .gear2 };
+    for ([_]bool{ true, false }) |converged| {
+        var state: State = .init(lane, 1e-10);
+        state.accepted = 1;
+        state.proposed = 1e-10;
+        var before = std.math.inf(f64);
+        for (0..40) |_| {
+            state, _ = propose(lane, &.{ 1e-10, 20 }, state);
+            try testing.expect(state.step < before);
+            before = state.step;
+            state, const result = verdict(lane, &.{ 1e-10, 20 }, state, .{ .converged = converged, .bound = 0.7 * state.step, .promoted = 0 });
+            try testing.expectEqual(Result.rejected, result);
+            if (state.status == .failed) break;
+        }
+        try testing.expectEqual(Status.failed, state.status);
+    }
+}
+
+test "a run that comes nowhere in ten thousand steps ends, whether its steps fail or not" {
+    // Oracle: by hand. In a run of 10 s the shortest step is 2e-11 s: ten thousand of 1 of them come 2e-7 s where 1.1 are asked
+    // for, and of 10 of them 2e-6 s, which is enough. In a run of 10 ns it is 1e-21, and 500 of them, 5e-19 s, are under
+    // the 1e-18 asked for there. One step of 20,000 shortest more is way enough for the first. A run of 1e-17 s at its
+    // longest step, 1e-22 s, comes as far as it can, though each is far under 1e-18.
+    const long: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .gear2 };
+    const short: Lane = .{ .end = 1e-8, .print_step = 1e-10, .grid = .of(1e-10), .kind = .ngspice, .method = .gear2 };
+    const scaled: Lane = .{ .end = 1e-17, .print_step = 1e-22, .grid = .of(1e-22), .kind = .ngspice, .method = .gear2 };
+    for ([_]struct { Lane, f64, f64, Status }{
+        .{ long, 1, 1, .failed },      .{ long, 1, 20_000, .running },    .{ long, 10, 10, .running },
+        .{ short, 500, 500, .failed }, .{ short, 5000, 5000, .running }, .{ scaled, 1e11, 1e11, .running },
+    }) |case| {
+        const lane, const times, const once, const expected = case;
+        var state: State = .init(lane, lane.end);
+        for (0..policy.look_every) |k| {
+            try testing.expectEqual(Status.running, state.status);
+            state.proposed = (if (k == 7) once else times) * lane.grid.step_min;
+            const good: Outcome = .{ .converged = true, .bound = 1, .promoted = 1 };
+            state, const result = verdict(lane, &.{lane.end}, (propose(lane, &.{lane.end}, state))[0], good);
+            try testing.expectEqual(Result.accepted, result);
+        }
+        try testing.expectEqual(expected, state.status);
+    }
+}
+
+test "an attempt that ends in no number is tried again whole from the accepted point, and cut if that ends so too" {
+    // Oracle: by hand. After two steps the guess carries the last difference on, a factor over 0; the attempt after the
+    // one lost is as long and carries nothing on. Lost again it is a failure like any other, an eighth. A step that
+    // stands ends it: the next has its guess, and may be lost once more.
+    const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .gear2 };
+    const good: Outcome = .{ .converged = true, .bound = 1, .promoted = 1 };
+    const lost: Outcome = .{ .converged = false, .bound = 0, .promoted = 0, .lost = true };
+    var state: State = .init(lane, 10);
+    for (0..2) |_| state, _ = verdict(lane, &.{10}, (propose(lane, &.{10}, state))[0], good);
+    for (0..2) |_| {
+        const whole, const guessed = propose(lane, &.{10}, state);
+        try testing.expect(guessed.predict > 0);
+        state, const result = verdict(lane, &.{10}, whole, lost);
+        try testing.expectEqual(Result.rejected, result);
+        const again, const plain = propose(lane, &.{10}, state);
+        try testing.expectEqual(whole.step, again.step);
+        try testing.expectEqual(@as(f64, 0), plain.predict);
+        const cut, _ = verdict(lane, &.{10}, again, lost);
+        try testing.expectEqual(whole.step / 8, (propose(lane, &.{10}, cut))[0].step);
+        state, _ = verdict(lane, &.{10}, again, good);
+    }
 }
 
 test "a grid judged ahead on a copy leaves the state it started from, and the real one follows it" {

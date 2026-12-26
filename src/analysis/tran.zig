@@ -632,7 +632,7 @@ fn Batch(comptime T: type) type {
             }
             self.rate(context);
             self.clock.bounds(&self.bounding.past, context.accuracy, self.orders, self.bounds, context.pool, context.width);
-            for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1]) |*outcome, verdict, bound, promoted| outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted };
+            for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1], 0..) |*outcome, verdict, bound, promoted, lane| outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted, .lost = verdict == .failed and !self.unknowns.isFinite(lane) };
             probe.end(measured, context.site.io, context.site.ledger, context.site.worker, context.site.query, .step_control, self.lane_count);
         }
 
