@@ -89,5 +89,7 @@ git push -q github "$commit:refs/heads/main" && git fetch -q origin && echo "pus
 # The command with every model, as pushed, is there for everybody: four agents had each built it for half an hour on 25 December.
 if [ -x "$logs/programs/bin/circuit-spice" ]; then rm -rf "$d/../bin/main-all.new"; mkdir -p "$d/../bin/main-all.new"; cp "$logs/programs/bin/circuit-spice" "$d/../bin/main-all.new/"
   echo "$commit" > "$d/../bin/main-all.new/commit"; rm -rf "$d/../bin/main-all"; mv "$d/../bin/main-all.new" "$d/../bin/main-all"; fi
+# And its compiled models, for own-cache.sh: after gate 140 the copy was old, and three agents compiled every model for a quarter of an hour each.
+"$d/seed.sh"
 rm -rf "$logs"
 "$d/gc.sh" || true
