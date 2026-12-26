@@ -10,6 +10,7 @@ for t in /dev/shm/tmp*/; do
   [ -e "${t}0-0" ] && [ -e "${t}0-1" ] && [ -n "$(find "$t" -maxdepth 0 -mmin +180)" ] && ! ls -l /proc/[0-9]*/exe /proc/[0-9]*/cwd 2>/dev/null | grep -qF "${t%/}/" && rm -rf "$t"
 done
 d=$(cd "$(dirname "$0")" && pwd); cache=/home/omare/Documents/Projects/Ongoing/SPICE_Research/.zig-cache; budget=${1:-125}
+"$d/links.sh"; [ "$budget" != 1 ] || [ "$(df --block-size=1G --output=avail "$cache" | tail -1)" -lt 25 ] || { echo "the copies of programs were enough"; exit 0; }
 size=$(du -s --block-size=1G "$cache" 2>/dev/null | cut -f1); free=$(df --block-size=1G --output=avail "$cache" | tail -1 | tr -d ' ')
 [ "$size" -gt "$budget" ] || { echo "cache ${size} GB of $budget, $free GB free"; exit 0; }
 exec 8> "$d/whole.lock"; flock 8

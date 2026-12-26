@@ -2249,13 +2249,15 @@ test "times that are no numbers beside each other are refused by the card, or by
 test "a transient that gives up says when, how little its last steps brought, and which node moved most" {
     // Oracle: by hand. The switch closes at 0.5 V, which the source passes at 5 ns, and its closing pulls `b` under where it opens;
     // `quiet` hangs on nothing that moves. The load draws the root of its own node, which has no charge left at 1 us, and there
-    // the ramp of `s` moves more than `a`, but a source gives it. ngspice 47 says "Timestep too small" and its time.
+    // the ramp of `s` moves more than `a`, but a source gives it. ngspice 47 says "Timestep too small" and its time. No switch is
+    // spoken of where the deck has none; beside one that rests, `s1`, it may be the cause.
     const Case = struct { []const u8, u32, []const []const u8 };
     for ([_]Case{
         .{ "switch\nv1 a 0 pwl(0 0 10n 1)\nr1 a b {rr}\ns1 b 0 b 0 sw\n.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg\nv2 quiet 0 5\nr2 quiet 0 1k\n.param rr=1\n.tran 0.1n 20n\n.step param rr list 380\n", 9, &.{ "time step too small at 5.0", "e-9 s in the run with rr=380, for the last 10,000 steps together advanced only ", "e-17 s. s1 turns there without rest" } },
         // A run of 1 ms goes some six shortest steps a point there, over the limit on creeping: the switch's own row ends it (SC22).
         .{ "slower\nv1 a 0 pwl(0 0 0.5m 1)\nr1 a b 380\n.subckt gate n\nsx n 0 n 0 sw\n.ends\nx1 b gate\n.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg\n.tran 5u 1m\n", 9, &.{ "time step too small at 2.5", "e-4 s", "sx", " turns there without rest" } },
-        .{ "load\nv1 s 0 pwl(0 1 1u 0 3u 0)\nr1 s a 1k\nc1 a 0 1p\nb1 a 0 i=sqrt(v(a))*1m\n.tran 10n 3u\n", 6, &.{ "time step too small at 1.0", "e-6 s. v(a) still moved most" } },
+        .{ "load\nv1 s 0 pwl(0 1 1u 0 3u 0)\nr1 s a 1k\nc1 a 0 1p\nb1 a 0 i=sqrt(v(a))*1m\n.tran 10n 3u\n", 6, &.{ "time step too small at 1.0", "e-6 s. v(a) still moved most: a current or a charge may jump there", "cshunt" } },
+        .{ "beside\nv1 s 0 pwl(0 1 1u 0 3u 0)\nr1 s a 1k\nc1 a 0 1p\nb1 a 0 i=sqrt(v(a))*1m\ns1 s 0 far 0 sw\nv2 far 0 0\n.model sw sw vt=0.3 vh=0.2 ron=1k roff=10meg\n.tran 10n 3u\n", 9, &.{"v(a) still moved most: there may be a switch that undoes itself"} },
     }) |case| {
         const deck, const line, const parts = case;
         var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -2663,6 +2665,7 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nn1 a a 0 0 n w=1u l=1u\n.model n pspnqs103va type=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nn1 a a 0 n w=1u l=1u\n.model n psp103va type=1\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nn1 a a 0 0 none w=1u l=1u\n.op\n", .unknown, 3 },
+        .{ "t\nv1 a 0 1\nm1 a a 0 0 h w=1u l=1u\n.model h nmos level=68\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\nm2 a a 0 n l=1u w=1u\n.model n nmos level=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nv2 b 0 {1+i(v1)}\n.op\n", .unsupported, 3 },
         .{ "t\n.tran 1p 5n\n.end\n", .form, 1 },

@@ -357,7 +357,7 @@ fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
         if (status == .failed and !looped and (control.kind == .op or control.kind == .dc)) try notes.warn(files, .unsettled, control.card, "no operating point was found{s}", .{try missedAt(notes.arena.allocator(), job, climb.unbalanced)});
         const needed = waited orelse continue;
         if (needed.query.analysis == comptime run.tagOf("op")) {
-            if (!looped) try notes.warn(files, .unsettled, control.card, "it starts from the circuit at rest, and no operating point was found{s}", .{try missedAt(notes.arena.allocator(), job, needed.unbalanced)});
+            if (!looped) try notes.warn(files, .unsettled, control.card, "it starts from the circuit at rest, and no operating point was found{s}{s}", .{ try missedAt(notes.arena.allocator(), job, needed.unbalanced), if (control.kind == .tran) ". With 'uic' on this card it starts without one, from the volts of the .ic cards and 0 V elsewhere" else "" });
         } else if (needed.query.analysis == comptime run.tagOf("pss")) switch (control.kind) {
             .pac, .pnoise => try notes.warn(files, .unsettled, control.card, "the period this is about was not found, with up to {d} harmonics, the most there are", .{periodic.harmonics_max}),
             else => try notes.warn(files, .unsettled, control.card, "the period of the '.hb' this stands on was not found", .{}),
@@ -452,7 +452,7 @@ fn sayStopped(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
             // Two levels at most of one switch, and the node of its own that carries its control has its name.
             const name = std.mem.trimStart(u8, job.built.circuit.nodeName(job.built.turns[place].node), &.{hidden});
             break :blk try std.fmt.allocPrint(arena, ". {s} turns there without rest, each turn undone by the very next step: either neither position is an answer (a wider vh helps, or a small capacitor to ground at what it senses), or it switches faster than this run resolves (a shorter run or a smaller longest step helps)", .{name});
-        } else if (steps.unresolved.places > 0) try std.fmt.allocPrint(arena, ". {s} still moved most. A shorter run or a smaller longest step typed on this card helps, for something is faster than this one resolves", .{moved orelse "nothing"}) else if (moved) |name| try std.fmt.allocPrint(arena, ". {s} still moved most: there may be a switch that undoes itself (a wider vh helps), or a current or a charge that jumps (a small capacitor to ground helps)", .{name}) else "";
+        } else if (steps.unresolved.places > 0) try std.fmt.allocPrint(arena, ". {s} still moved most. A shorter run or a smaller longest step typed on this card helps, for something is faster than this one resolves", .{moved orelse "nothing"}) else if (moved) |name| try std.fmt.allocPrint(arena, ". {s} still moved most: {s}a current or a charge may jump there, or no capacitance hold it (a small capacitor to ground helps; '.options cshunt=1e-17' puts one at every node)", .{ name, if (job.built.turns.len > 0) "there may be a switch that undoes itself (a wider vh helps), " else "" }) else "";
         const of = if (job.pass.label.len > 0) try std.fmt.allocPrint(arena, " in the run with {s}", .{job.pass.label}) else "";
         try notes.warn(&deck.outline.files, .unsettled, control.card, "time step too small at {e:.6} s{s}{s}{s}", .{ time, of, crept, where });
     }
