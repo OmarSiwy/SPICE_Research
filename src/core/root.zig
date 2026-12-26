@@ -13,7 +13,7 @@
 //! - classes (`levers.zig`): `LeverClass`
 //! - queries (`queries.zig`): `Query`, `Dependency`
 //! - the result boundary (`boundary.zig`, filled by the output builder): `Result`,
-//!   `Measured`, `Schema`, `QuerySchema`, `Measure`, `MeasureClause`, `MeasureFunc`,
+//!   `Schema`, `QuerySchema`, `Measure`, `MeasureClause`, `MeasureFunc`,
 //!   `MeasureOp`, `MeasureRef`, `Check`, `Variants`, `measure_unset`, `measure_last`,
 //!   `measure_no_at`, `query`, `sss`
 
@@ -54,7 +54,6 @@ pub const Query = queries.Query;
 pub const Dependency = queries.Dependency;
 
 pub const Result = boundary.Result;
-pub const Measured = boundary.Measured;
 pub const Schema = boundary.Schema;
 pub const QuerySchema = boundary.QuerySchema;
 pub const Measure = boundary.Measure;

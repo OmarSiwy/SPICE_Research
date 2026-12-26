@@ -93,7 +93,6 @@ pub fn print(out: *Writer, err: *Writer, measures: []const core.Measure, analysi
     // As ngspice's measure.c, PARAM cards read every other card's result,
     // so those are evaluated first; each card still prints in deck order.
     var values: [cards_max]f64 = @splat(nan);
-    var done: Wave.Done = undefined;
     // The first pass keeps each card's printed text (and error), so the
     // second prints it instead of evaluating the card again: a sweep prints
     // a block per point, and each number goes through `%e`'s exact decimal
@@ -110,14 +109,14 @@ pub fn print(out: *Writer, err: *Writer, measures: []const core.Measure, analysi
         if (!card.targets(m, analysis, result) or m.func == .param or i >= values.len) continue;
         var w: Writer = .fixed(text[used..]);
         var jw: Writer = .fixed(json_text[json_used..]);
-        var wave = card.cardWave(result, analysis, &values, i, &done);
+        var wave: Wave = .{ .result = result, .analysis = analysis, .values = &values };
         if (json) |j| wave.json = .{ .out = &jw, .head = j.head };
         const r = card.evaluate(&w, m, wave);
         if (r == error.WriteFailed) {
             // Out of buffer: the value as before, through a discarding writer.
             var discard_buf: [64]u8 = undefined;
             var discard = quiet(&discard_buf);
-            values[i] = card.evaluate(&discard.writer, m, card.cardWave(result, analysis, &values, i, &done)) catch nan;
+            values[i] = card.evaluate(&discard.writer, m, .{ .result = result, .analysis = analysis, .values = &values }) catch nan;
             continue;
         }
         values[i] = r catch nan;
@@ -143,7 +142,7 @@ pub fn print(out: *Writer, err: *Writer, measures: []const core.Measure, analysi
         const status: Kept = if (i < kept.len) kept[i] else .fresh;
         const outcome: card.Error!f64 = switch (status) {
             .fresh => blk: {
-                var wave = card.cardWave(result, analysis, &values, i, &done);
+                var wave: Wave = .{ .result = result, .analysis = analysis, .values = &values };
                 wave.json = json;
                 break :blk card.evaluate(out, m, wave);
             },
@@ -305,10 +304,9 @@ fn statistics(measures: []const core.Measure, analysis: Kind, trials: []const co
         // One pass in deck order: a card reads only the cards before it (a
         // later one is still NaN), so each card sees what it would alone.
         var values: [cards_max]f64 = @splat(nan);
-        var done: Wave.Done = undefined;
-        for (cards, 0..) |m, k| {
+            for (cards, 0..) |m, k| {
             if (m.analysis != analysis) continue;
-            values[k] = card.evaluate(&discard.writer, m, card.cardWave(result, analysis, &values, k, &done)) catch nan;
+            values[k] = card.evaluate(&discard.writer, m, .{ .result = result, .analysis = analysis, .values = &values }) catch nan;
             const x = values[k];
             if (!std.math.isFinite(x)) continue;
             const a = &acc[k];

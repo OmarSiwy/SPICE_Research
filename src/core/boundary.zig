@@ -9,7 +9,7 @@
 //! Contents:
 //! - `pub const query` (`query.zig`): the namespace of `Kind`, the analysis tag.
 //! - `pub const sss` (`sss.zig`): scaled-sigma sampling, `Estimate`, `Error`, `sigmaOf`, `fit`.
-//! - `pub const Result`, `Measured`, `Schema`, `QuerySchema` (`result.zig`).
+//! - `pub const Result`, `Schema`, `QuerySchema` (`result.zig`).
 //! - `pub const Measure`, `MeasureClause`, `MeasureFunc`, `MeasureOp`, `MeasureRef`, `Check`,
 //!   `measure_unset`, `measure_last`, `measure_no_at` (`measure_card.zig`).
 //! - `pub const Variants` (`variants.zig`).
@@ -25,8 +25,6 @@ pub const sss = @import("sss.zig");
 
 /// A finished analysis table: what every writer takes.
 pub const Result = result.Result;
-/// What one `.meas` card found while its run streamed, in place of columns.
-pub const Measured = result.Measured;
 /// A result's column layout, known before any sample exists.
 pub const Schema = result.Schema;
 /// What a query will publish, known before it runs.

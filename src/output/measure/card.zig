@@ -13,7 +13,6 @@
 //! - `pub fn evaluateOutcomes(measures: []const core.Measure, analysis: Kind, result: core.Result, out: []f64, missing: ?[]bool) void`
 //! - `pub fn sample(c: Clause, result: core.Result, at: []const f64, out: []f64) error{NoSuchVector}!void`
 //! - `pub fn targets(m: core.Measure, analysis: Kind, result: core.Result) bool`
-//! - `pub fn cardWave(result: core.Result, analysis: Kind, values: []const f64, i: usize, done: *Wave.Done) Wave`
 //! - `pub fn resolve(c: Clause, values: []const f64) error{OutOfInterval}!Clause`
 //! - `pub fn lastEvent(c: Clause) bool`
 //! - `pub fn paramValue(ops: []const core.MeasureOp, values: []const f64, soa: f64) f64`
@@ -186,10 +185,9 @@ pub fn evaluateOutcomes(measures: []const core.Measure, analysis: Kind, result: 
     if (missing) |ms| @memset(ms, false);
     var discard_buf: [64]u8 = undefined;
     var discard = quiet(&discard_buf);
-    var done: Wave.Done = undefined;
     for ([_]bool{ false, true }) |param| for (measures, out, 0..) |m, *v, i| {
         if (!targets(m, analysis, result) or (m.func == .param) != param) continue;
-        v.* = evaluate(&discard.writer, m, cardWave(result, analysis, out, i, &done)) catch |e| blk: {
+        v.* = evaluate(&discard.writer, m, .{ .result = result, .analysis = analysis, .values = out }) catch |e| blk: {
             if (e == error.NoSuchVector) if (missing) |ms| {
                 ms[i] = true;
             };
@@ -200,8 +198,7 @@ pub fn evaluateOutcomes(measures: []const core.Measure, analysis: Kind, result: 
 
 /// Writes clause `c`'s waveform over transient `result` at each time in
 /// `at` into `out`, interpolated linearly and held flat past either end. A
-/// result with no samples (none computed, or streamed to a file) reads NaN
-/// everywhere. O(len(at) · log samples). Asserts that `at.len == out.len`.
+/// result with no samples reads NaN everywhere. O(len(at) · log samples). Asserts that `at.len == out.len`.
 pub fn sample(c: Clause, result: core.Result, at: []const f64, out: []f64) error{NoSuchVector}!void {
     assert(at.len == out.len);
     const w: Wave = .{ .result = result, .analysis = .tran };
@@ -230,20 +227,6 @@ pub fn targets(m: core.Measure, analysis: Kind, result: core.Result) bool {
     if (m.analysis != analysis) return false;
     if ((analysis != .fft and analysis != .lstb and analysis != .pnoise) or m.func == .param) return true;
     return columns.columnIndex(result.varnames, m.first.vec) != null;
-}
-
-/// Returns the wave card `i` reads over `result`: its columns, or what its
-/// run found (`core.Result.measured`) through `done`, which must outlive
-/// the wave.
-pub fn cardWave(result: core.Result, analysis: Kind, values: []const f64, i: usize, done: *Wave.Done) Wave {
-    var w: Wave = .{ .result = result, .analysis = analysis, .values = values };
-    if (i < result.measured.len and result.measured[i].scans > 0) {
-        const m = &result.measured[i];
-        assert(m.scans <= m.found.len);
-        done.* = .{ .found = m.found[0..m.scans] };
-        w.done = done;
-    }
-    return w;
 }
 
 /// Returns `c` with its refs to earlier results applied; `OutOfInterval`

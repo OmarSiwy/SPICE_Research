@@ -1,9 +1,7 @@
 //! The `.meas` passes that read a waveform one sample at a time, in order
 //! (ngspice com_measure2.c): event counting, value at a point, extremum and
 //! average, and the integral. `feed` returns true where the whole-waveform
-//! loop would stop. Wave.zig runs them over a recording, Stream.zig
-//! over a transient as it goes, so both give the same values, to the bit.
-//! std only.
+//! loop would stop. std only.
 //! Cites: ngspice 45 com_measure2.c (com_measure_when, measure_at,
 //! measure_minMaxAvg, measure_rms_integral), maths/misc/equality.c.
 //!
@@ -14,7 +12,6 @@
 //! - `pub fn almostEqualUlps(a: f64, b: f64) bool`
 //! - `pub const Cross` (`init`, `feed`, `finish`), `pub const At` (`feed`),
 //!   `pub const Extremum` (`Op`, `feed`, `stat`), `pub const Integ` (`feed`, `panel`, `result`)
-//! - `pub const Find` (`push`)
 
 const std = @import("std");
 
@@ -322,17 +319,6 @@ pub const Integ = extern struct {
         const to = if (s.cut) s.cut_x else s.px;
         const total = s.sum[0] + s.sum[1] + s.sum[2];
         return .{ .value = if (s.rms) @sqrt(total / (to - from)) else total, .from = from, .to = to };
-    }
-};
-
-/// The rows a FIND or DERIV ... WHEN keeps until its WHEN's event.
-pub const Find = extern struct {
-    /// Appends `row` to the `len` rows of `ring`, dropping the oldest once
-    /// it holds three.
-    pub fn push(ring: *[3][2]f64, len: *u8, row: [2]f64) void {
-        if (len.* == ring.len) std.mem.copyForwards([2]f64, ring[0..2], ring[1..3]);
-        len.* = @min(len.* + 1, ring.len);
-        ring[len.* - 1] = row;
     }
 };
 

@@ -1,16 +1,14 @@
 //! The result one `.meas` card reads, and the whole-waveform measurements
-//! over it: a result (or what its run already found, `Done`) and a clause
+//! over it: a result and a clause
 //! in, an event time, a value at a point, an extremum, an average, an
 //! integral, an error figure or jitter out. Each runs a one-sample-at-a-time
-//! pass (passes.zig, or `EmAvg`, `RelError` here) over every sample in order,
-//! so a `Stream` that feeds the same passes row by row gets the same bits.
+//! pass (passes.zig, or `EmAvg`, `RelError` here) over every sample in order.
 //! Cites: ngspice 45 com_measure2.c (com_measure_when, measure_at,
 //! measure_minMaxAvg, measure_rms_integral); HSPICE [SA Ch.11 "Error
 //! Equations"], [CR .MEASURE (AVG, EM_AVG, ...)].
 //!
 //! Contents:
-//! - fields `result`, `analysis`, `values`, `done`, `json`
-//! - `pub const Done = struct` with `pub fn take(*Done) error{NoSuchVector}![3]f64`
+//! - fields `result`, `analysis`, `values`, `json`
 //! - `pub const Error = error{NoSuchVector}`
 //! - `pub const Jitter`, `pub const EmAvg` and `pub const RelError` (each `pub fn feed`, `result`/`value`)
 //! - `pub fn bounds(c: Clause) scan.Bounds`, `pub fn modeOf(analysis: Kind) scan.Mode`
@@ -44,27 +42,8 @@ result: core.Result,
 analysis: Kind,
 /// Results of the cards evaluated so far, by card index.
 values: []const f64 = &.{},
-/// What the card found while its run went, read in place of `result`.
-done: ?*Done = null,
 /// Where `evaluate` also writes each line as a JSON result.
 json: ?results_json.Json = null,
-
-/// A card's passes as its run found them (`core.Measured`), handed to the
-/// evaluator in the order it reads them. Borrows `found`.
-pub const Done = struct {
-    found: []const core.Measured.Found,
-    next: usize = 0,
-
-    /// Returns the next pass's numbers; `NoSuchVector` for a pass that named
-    /// a vector the run lacked. Asserts that a pass is left.
-    pub fn take(d: *Done) Error![3]f64 {
-        assert(d.next < d.found.len);
-        const f = d.found[d.next];
-        d.next += 1;
-        assert(d.next <= d.found.len);
-        return if (f.missing) error.NoSuchVector else f.v;
-    }
-};
 
 /// A clause names a vector the result lacks (ngspice "no such vector").
 pub const Error = error{NoSuchVector};
@@ -156,7 +135,7 @@ pub fn modeOf(analysis: Kind) scan.Mode {
     };
 }
 
-/// Returns the sample count; 0 for a result whose rows streamed to a file.
+/// Returns the sample count; 0 for a result without samples.
 pub fn len(w: Wave) usize {
     return if (w.result.data.len == 0) 0 else w.result.npoints;
 }
@@ -197,7 +176,6 @@ pub fn waveform(w: Wave, name: []const u8, ops: []const core.MeasureOp, vectype:
 /// Returns the scale value of the event `c` names; NaN when it never
 /// happens (ngspice com_measure_when).
 pub fn when(w: Wave, c: Clause) Error!f64 {
-    if (w.done) |d| return (try d.take())[0];
     var t: [1]f64 = .{nan};
     _ = try w.crossings(c, &t);
     return t[0];
@@ -239,7 +217,6 @@ pub fn slopeAt(w: Wave, c: Clause, at: f64) Error!f64 {
 /// ERR3 takes e = +-log|M/C| / log(M), signed as M/C, reduced as ERR1.
 /// Points with |M| outside [ymin, ymax] are skipped; NaN when none is left.
 pub fn relError(w: Wave, c: Clause, func: core.MeasureFunc) Error!f64 {
-    if (w.done) |d| return (try d.take())[0];
     const x = w.scale();
     const mv = try w.waveform(c.vec, c.ops, c.vectype);
     const cv = try w.column(c.vec2, c.vectype);
@@ -252,10 +229,6 @@ pub fn relError(w: Wave, c: Clause, func: core.MeasureFunc) Error!f64 {
 /// read) over the window, without interpolating its ends (ngspice
 /// measure_minMaxAvg).
 pub fn extremum(w: Wave, c: Clause, op: scan.Extremum.Op) Error!scan.Stat {
-    if (w.done) |d| {
-        const v = try d.take();
-        return .{ .value = v[0], .at = v[1] };
-    }
     const x = w.scale();
     const y = try w.waveform(c.vec, c.ops, c.vectype);
     var s: scan.Extremum = .{ .c = bounds(c), .dc = w.analysis == .dc, .op = op };
@@ -309,10 +282,6 @@ pub fn jitter(w: Wave, c: Clause) error{ NoSuchVector, OutOfInterval }!Jitter {
 /// `c.val` (`.option em_recovery`) times min(I+, I-). The window ends are
 /// samples, as AVG's.
 pub fn emAvg(w: Wave, c: Clause) Error!scan.Integral {
-    if (w.done) |d| {
-        const v = try d.take();
-        return .{ .value = v[0], .from = v[1], .to = v[2] };
-    }
     const x = w.scale();
     const y = try w.waveform(c.vec, c.ops, c.vectype);
     var s: EmAvg = .{ .c = c };
@@ -325,10 +294,6 @@ pub fn emAvg(w: Wave, c: Clause) Error!scan.Integral {
 /// trapezoid panels as the sample spacing allows (ngspice
 /// measure_rms_integral).
 pub fn rmsInteg(w: Wave, c: Clause, rms: bool) Error!scan.Integral {
-    if (w.done) |d| {
-        const v = try d.take();
-        return .{ .value = v[0], .from = v[1], .to = v[2] };
-    }
     const x = w.scale();
     const y = try w.waveform(c.vec, c.ops, c.vectype);
     var s: scan.Integ = .{ .c = bounds(c), .rms = rms };
@@ -353,7 +318,6 @@ pub fn positiveArea(v0: f64, v1: f64, dx: f64) f64 {
 // ---- private ----
 
 fn segment(w: Wave, c: Clause, pass: scan.At) Error!f64 {
-    if (w.done) |d| return (try d.take())[0];
     const x = w.scale();
     const y = try w.waveform(c.vec, c.ops, c.vectype);
     var s = pass;
