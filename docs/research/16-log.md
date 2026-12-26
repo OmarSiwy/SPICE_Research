@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault, on main since 61622f92 (26 December): naming the columns of a result grows with the square of the coils | `rivals`, by the cleanup's fresh baseline: a row of coils and `.op`, 10,000 in 0.61 s for 0.018, 30,000 in 3.4 s for 0.08; `typed.coils` +523% instructions. `naming.shown` asks `isAlone` for every `i(...)`, and that walks through all names, though the branch of an H alone uses it. Under mend: `names-linear` | `src/frontend/naming.zig` |
 | mended: the copy of compiled models that throw-away caches start from was hours old | own-cache.sh gave the models of 05:06, gate 140 had changed what every model hangs on, and three builds of the cleanup compiled all of them again, a quarter of an hour each; seed.sh now runs behind every push | `tools/desk/merge.sh` |
 | decided: BSIM4's licence is left for later; the final measurement needs no night | the owner: commercial use, yes, one day, with a model of their own in place of `bsim4va.va` (CC-BY-NC 4.0); nobody begins one now. The machine is ours alone, so the last measurement comes right behind the cleanup | the owner, 26 December, 07:52 |
 | decided: the cleanup begins, by the owner's yes to all (26 December, 07:47) | What may go is what the four lists name; the chord stays; not a byte of an answer moves; a seventh optimization, skipping that switches itself off, comes with it and there is no eighth; vector transforms after it | `research/cleanup/README.md`, AGENTS.md |
