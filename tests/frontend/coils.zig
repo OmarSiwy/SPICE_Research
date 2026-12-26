@@ -176,6 +176,31 @@ test "two equal coils swing in their two modes" {
     try testing.expectApproxEqAbs(4, worst[0] / worst[1], 0.6);
 }
 
+test "coils coupled to the last digit run where no resistor lies in their loop" {
+    // Oracle: ngspice 47 runs each. What is left of a coil's row at the end is `1 - k^2` of it, under the least pivot of 1e-13 once
+    // the row is in microsiemens. The first is a deck of the stranger's.
+    const loop = "l0 0 a0 1.732e-05\nc0 a0 0 7.161e-11\nl1 a0 b1 8.444e-05\n";
+    for ([_][]const u8{
+        loop ++ "d1 b1 0 dd\nk0 l1 l0 1\n",
+        loop ++ "d1 b1 0 dd\nk0 l1 l0 -1\n",
+        loop ++ "d1 b1 0 dd\nk0 l1 l0 0.99999999\n",
+        loop ++ "d1 b1 0 dd\nk0 l1 l0 0.999999999999\n",
+        loop ++ "cb b1 0 1p\nd2 s1 x dd\nr2 x 0 1k\nk0 l1 l0 1\n",
+        loop ++ "l2 b1 c1 3e-5\nd1 b1 0 dd\nd2 c1 0 dd\nk0 l0 l1 1\nk1 l1 l2 1\nk2 l0 l2 1\n",
+        loop ++ "l2 b1 c1 3e-5\nd1 b1 0 dd\nd2 c1 0 dd\nk0 l0 l1 0.9\nk1 l1 l2 0.9\nk2 l0 l2 0.62\n",
+        "l0 0 a0 1.732\nc0 a0 0 7.161e-6\nl1 a0 b1 8.444\nd1 b1 0 dd\nk0 l1 l0 1\n",
+        "l0 s1 a0 1u\nc0 a0 0 1n\nl1 b1 0 100u\nd1 b1 o dd\nco o 0 1n\nk0 l1 l0 1\n",
+    }) |cards| {
+        errdefer std.debug.print("{s}\n", .{cards});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "tight\nv1 s1 0 pulse(0.4831 -0.5102 0 3.612e-11 3.612e-11 8.826e-07 1.303e-06)\n", cards, ".model dd d is=1e-14 rs=1 cjo=1p\n.tran 1.806e-08 3.612e-06\n" }));
+        try testing.expectEqual(.complete, told.statuses[0]);
+    }
+}
+
 test "a K that names no coil, or couples as no coils do, is refused" {
     // Oracle: by hand; ngspice 47 warns "not positive definite" of the groups and runs on, to 1e62 V.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

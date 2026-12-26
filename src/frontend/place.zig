@@ -218,7 +218,7 @@ const Placer = struct {
         for (coupled.shares) |share| {
             const wire, const volts = .{ placer.wires.items[share.coil], placer.wires.items[share.other].volts };
             const ends: [2]NodeId = if (share.amount > 0) .{ wire.minus, wire.behind } else .{ wire.behind, wire.minus };
-            try placer.device(.{ .card = coupled.source, .parallel = @abs(share.amount) * coupling_module.sensed }, &.{ ends[0], ends[1], volts, core.circuit.ground }, wire.place, false);
+            try placer.device(.{ .card = coupled.source, .parallel = @abs(share.amount) * coupled.scale() }, &.{ ends[0], ends[1], volts, core.circuit.ground }, wire.place, false);
         }
         const lines = template.of('u');
         for (lines.node, lines.tail, lines.place) |at, tail, place| try placer.putLadder(variant.ladders[tail], .{ nodes.of(at), nodes.of(at + 1) }, nodes.of(at + 2), place);
@@ -314,8 +314,10 @@ const Placer = struct {
     fn putWire(placer: *Placer, coupled: *const coupling_module.Coupled, ends: [2]NodeId, place: Place) Error!Wire {
         const behind = try placer.own(place);
         const volts = placer.builder.node(try placer.arena.print("{c}{c}{s}", .{ hidden, hidden, try placer.inPath(placer.elaborator.outline.files.wordAt(place)) }));
-        try placer.device(.{ .card = coupled.wire, .parallel = 1 }, &.{ core.circuit.ground, volts, ends[0], behind }, place, true);
-        try placer.device(.{ .card = coupled.source, .parallel = coupling_module.sensed }, &.{ volts, core.circuit.ground, volts, core.circuit.ground }, place, false);
+        const ground = core.circuit.ground;
+        const fed: [2]NodeId = if (coupled.is_tight) .{ volts, ground } else .{ ground, volts };
+        try placer.device(.{ .card = coupled.wire, .parallel = 1 }, &(fed ++ .{ ends[0], behind }), place, true);
+        if (!coupled.is_tight) try placer.device(.{ .card = coupled.source, .parallel = coupling_module.sensed }, &.{ volts, ground, volts, ground }, place, false);
         return .{ .behind = behind, .volts = volts, .minus = ends[1], .place = place };
     }
 
@@ -517,7 +519,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         }
         if (variant.coupled.count > 0) {
             counts[variant.coupled.wire] += times * variant.coupled.count;
-            counts[variant.coupled.source] += times * (variant.coupled.count + variant.coupled.shares.len);
+            counts[variant.coupled.source] += times * (variant.coupled.shares.len + if (variant.coupled.is_tight) 0 else variant.coupled.count);
         }
         for (variant.template.of('u').tail) |tail| {
             const line = &variant.ladders[tail];
