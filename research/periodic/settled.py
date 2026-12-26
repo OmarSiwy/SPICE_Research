@@ -27,6 +27,8 @@ number as a chosen one:
    hundredth off, but those whose period itself is wrong, for a pulse stands between the samples: a check of the period is to
    tell them, on a branch of its own.
 A card whose period more harmonics do not find is told so without a number, and counts as told.
+Held, `settled-2.txt`, on b7828d88 against main of gate 135: cost 3.35 on the median, 31.4 at the most. Of the stranger's 48 answers and twelve about three tanks more none is
+silent over a hundredth: where a pulse stands between the samples the check of the period (P15) says so.
 Missed is recorded as missed. A circuit whose period 256 harmonics do not find is named and counts for nothing.
 """
 import concurrent.futures
