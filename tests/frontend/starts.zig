@@ -66,6 +66,10 @@ test "a capacitor starts at its volts and a coil at its current" {
             .{ "i(l1)", 0, 1e-3 },               .{ "i(l2)", 0, 0 },                  .{ "v(a)", 5e-7, -5.2948040918e-1 }, .{ "v(b)", 5e-7, -2.0499665132e-1 },
             .{ "v(a)", 2e-6, -1.2438686650e-1 }, .{ "v(b)", 2e-6, -2.2330614712e-1 },
         } },
+        // Both coils told, coupled loosely and so tightly that their currents are sensed by another source.
+        .{ "r1 a 0 1k\nr2 b 0 2k\nl1 a 0 1m ic=1m\nl2 b 0 4m ic=-0.2m\nk1 l1 l2 0.5\n", &.{ .{ "v(a)", 5e-7, -4.88481e-1 }, .{ "v(b)", 5e-7, 8.87942e-2 }, .{ "i(l1)", 1e-7, 8.64097e-4 }, .{ "i(l2)", 1e-7, -1.57127e-4 } } },
+        .{ "r1 a 0 1k\nr2 b 0 2k\nl1 a 0 1m ic=1m\nl2 b 0 4m ic=-0.2m\nk1 l1 l2 0.9\n", &.{ .{ "v(a)", 5e-7, -1.74580e-1 }, .{ "v(b)", 5e-7, -3.05368e-1 }, .{ "i(l1)", 1e-7, 5.62145e-4 }, .{ "i(l2)", 1e-7, 1.35437e-6 } } },
+        .{ "r1 a 0 1k\nr2 b 0 2k\nl1 a 0 1m ic=1m\nl2 b 0 4m ic=-0.2m\nk1 l1 l2 1\n", &.{ .{ "v(a)", 5e-7, -1.69296e-1 }, .{ "v(b)", 5e-7, -3.38593e-1 }, .{ "i(l1)", 1e-7, 1.93443e-4 }, .{ "i(l2)", 1e-7, 1.93443e-4 } } },
         .{ "v1 vdd 0 5\nc1 vdd a 1n ic=1\nr1 a 0 1k\nc2 a b 1n ic=2\nr2 b 0 1k\n", &.{
             .{ "v(a)", 5e-7, 2.1924637764 }, .{ "v(b)", 5e-7, -1.4715913223e-1 }, .{ "v(a)", 2e-6, 9.4230456242e-1 }, .{ "v(b)", 2e-6, -5.5857946285e-1 },
         } },
