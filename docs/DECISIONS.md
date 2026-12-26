@@ -7077,8 +7077,8 @@ A floating-body SOI transistor's body conducts some 1e-16 S and `pivtol` is
 "solves" a floating node, by rounding. Here size does not decide, digits do.
 *The rule.* Where no candidate of a column passes `pivtol`, the lane's factor is
 made again with no absolute floor, and stands only if the matrix still has
-digits: with `w` the sum of magnitudes of each row, the solution of `A x = w`,
-its rows' signs drawn once and for all, is at most 1e12 in every unknown. That
+digits: with `w` the sum of magnitudes of each row, times a share of 1/2 to 1 of
+the row's own, the solution of `A x = w` is at most 1e12 in every unknown. That
 is Skeel's condition number, blind to a row's scale: the body's row is as good as
 any. A floating island gives one over what rounding leaves, 1e13 and more,
 whatever its conductances, since `w` holds the whole island's, and a loop of
@@ -7086,6 +7086,15 @@ sources the same. A row's own size alone would not do: 1e-2 S and 1e-10 S in
 one island leave 1e-8 of the small one's row.
 *A lane on such a factor* is replayed with no floor and tested so again, at two
 solves an iteration. Every other lane is replayed by the same code as before.
+*The shares are positive* (since 26 December 2026). They had signs, drawn once a
+row. An island's rows sum to nothing as they stand, by Kirchhoff's law, so signs
+can cancel in `w` where the matrix does: a wire of 1 kilohm and 1 ohm behind a
+capacitor to 5 V read 4.5e11 in rows 5 to 7 and was told at 0 V without a word
+(`sprack`, two of 30,000 drawn circuits). In doubles, 184,962 drawn islands:
+signs passed 18, positive shares none, the least reading 4.3e14; 87,575 loops of
+sources: neither passed one. *Left:* a slope added to a slot and taken off again,
+a transistor with its drain on its source, leaves 1e-10 of a small row; of
+54,591 such islands 43 still pass, 80 fewer than with signs.
 *The line.* (1) Every matrix that factors today keeps its pivots and its bits, and a
 reused factor's code is the same, instruction for instruction. (2) Singular as
 before: a floating node; islands of 1,000 resistors, a chain, a mesh and a tree;

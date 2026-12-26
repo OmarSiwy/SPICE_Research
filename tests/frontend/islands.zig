@@ -107,3 +107,17 @@ test "a source that gives nothing at rest moves no gate that stands by its charg
     // A current that is not nothing charges it for ever.
     try testing.expectEqual(null, try rest(&.{"v(g)"}, gate ++ "i1 0 g 1n\n"));
 }
+
+test "a wire of unequal resistors behind one capacitor stands at its volts, whatever is numbered before it" {
+    // Oracle: by hand. No current flows in the wire, and nothing but the capacitor holds it: all of it stands at the 5 V behind that. Its last pivot is
+    // the rounding of 1 S, 1e-16; `sprack`: one wire of 7,000 was told at 0 V without a word, for the test of its digits drew signs that cancelled there.
+    const others = "ra a 0 1k\nrb b 0 1k\nrc c 0 1k\nrd d 0 1k\nre e 0 1k\nrf f 0 1k\nrg g 0 1k\nrh h 0 1k\n";
+    for (0..9) |before| {
+        errdefer std.debug.print("{d} nodes before it\n", .{before});
+        var cards: std.Io.Writer.Allocating = .init(testing.allocator);
+        defer cards.deinit();
+        try cards.writer.print("v0 f0 0 5\n{s}r9 i11 i10 1k\nr10 i12 i11 1\nc11 i12 f0 1n\n", .{others[0 .. before * "ra a 0 1k\n".len]});
+        const volts = (try rest(&.{ "v(i10)", "v(i11)", "v(i12)" }, cards.written())).?;
+        for (volts) |volt| try testing.expectApproxEqAbs(5, volt, 1e-6);
+    }
+}
