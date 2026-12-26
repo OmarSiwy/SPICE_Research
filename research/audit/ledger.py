@@ -244,10 +244,13 @@ def clock(old, new, asked):
             for turn in range(3 if line["card"] else 9):
                 for side in (("old", "new", "copy") if turn % 2 == 0 else ("copy", "new", "old")):
                     words, out = command(line, new if side == "new" else old, folder)
-                    words[0] = shutil.copy(words[0], os.path.join(folder, f"program-{side}"))
+                    os.makedirs(os.path.join(folder, side), exist_ok=True)  # its own name stays: the one binary runs the program it is named after
+                    words[0] = shutil.copy(words[0], os.path.join(folder, side))
                     done = subprocess.run([tool("taskset"), "-c", cores, sys.executable, "-I", "-c",
-                                           "import subprocess,sys,time; t=time.perf_counter(); c=subprocess.run(sys.argv[1:],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode; print(time.perf_counter()-t)", *words],
+                                           "import subprocess,sys,time; t=time.perf_counter(); c=subprocess.run(sys.argv[1:],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode; print(time.perf_counter()-t); sys.exit(c)", *words],
                                           capture_output=True, text=True, cwd=folder, env=seen(line))
+                    if done.returncode:
+                        sys.exit(f"{line['name']}: the {side} program ended with {done.returncode}, so nothing was timed")
                     ran = re.search(r"^run_ns (.*)$", open(out).read(), re.M) if line["program"] == "driver" and os.path.exists(out) else None
                     took[side].append(min(map(int, ran[1].split())) * 1e-9 if ran else float(done.stdout))
         ratio = statistics.median(b / statistics.mean((a, c)) for a, b, c in zip(took["old"], took["new"], took["copy"]))
