@@ -76,6 +76,7 @@ pub const Files = struct {
     pub fn at(files: *const Files, place: Place) Cursor {
         const file = files.rows.items[place.file];
         assert(place.at <= file.bytes);
+        // Asked before the table is, which asks it itself, but later: 11 instructions a card, 0.8% of reading a row of resistors.
         const end = if (files.ends.count() == 0) null else files.ends.get(place);
         return .{ .text = file.text, .at = place.at, .end = end orelse file.bytes, .file = place.file };
     }

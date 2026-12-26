@@ -6669,6 +6669,24 @@ A sleeper's state must not change while it sleeps. That is a condition on the ba
 *Gives:* `logic_1k_flipflop` 0.636 of its time at one worker, 0.373 at four. Circuits without such a model keep their bytes.
 *For later models:* a switch, a line or a transistor that keeps something from step to step needs nothing here; its own batch does not replay until its state is part of the rule.
 
+**RB10. What an evaluation teaches is worked out in columns at fixed places, and neighbours that are all awake are carried whole.** (26 December 2026; the owner's seventh optimization.)
+Where nearly all transistors are awake, replay cost more than it saved: `logic_10k_awake`, three in four switching, 5.09 G instructions at one worker with it and 3.95 with `bypass=none`.
+*The lines, committed before the runs they judge.* The lead's: `logic_10k_awake` at most 0.82 of its instructions and under 0.85 of its time, at one core and at four, in pairs with a copy within 0.005 of 1 (`timed.sh`); no other of the large
+circuits over 1.003 in instructions. Added here: no byte of any answer moves, at any number of workers and of lanes, on any deck that has one; drawn circuits, half awake and with the awake scattered, not over 1.003 either.
+Known when this was written: the instructions of a prototype on seven circuits at one worker (0.812 on this one, 0.861 to 0.993 on the others, the same bytes). Not known: any time of it, four cores, other decks, drawn circuits.
+*Where the work was.* Beside an awake transistor's equations, 981 instructions, stood 680 more. About an eighth of them carried it to its evaluation and back; the rest worked out how curved it is, so that it may sleep later (`budget.learn`), and most of that was not arithmetic but
+finding some 80 numbers of the batch, each by a pointer of its own, and moving what found no register.
+*What stands.* A pack's numbers lie in one struct a worker, whose places are known when it is compiled (`made.zig`). The kernel writes its outputs there, the arithmetic reads and writes there at four lanes, and the batch's columns are carried to and from it one after the other.
+64 neighbours that are all awake are carried by whole vectors, unlisted. A block of 256 that is all awake is not carried along its old lines first. Terminals are gathered four at a time. The rule, its tolerances and the order of every sum are what they were.
+*Measured* (Ryzen 9 3950X, both runs ALONE, copies 1.001): `logic_10k_awake` 0.831 of its time at one worker and 0.839 at four, 0.8117 of its instructions. The line holds. Before the one run at four that counts ten were disturbed, 0.811 to 0.844, and one of the whole machine, 0.866.
+The other large circuits by instructions: `sram_10k` 0.862, `sampler_10k` 0.874, `ring_10k` 0.913, `tran_chain_10k` 0.917, `layout_100k` 0.921, `logic_10k` 0.954, `drawn_10k` 0.972, `digital_pll_use` 0.973; of 188 decks none over 1.0003.
+*Bytes.* The same on all: 376 runs of 188 decks at one worker and at three, two decks without an answer from either program in 1,500 s; 24 runs of the twelve decks that `rivals` drew; 100 drawn circuits, a tenth to all of their rows switched, by one clock or by five, in order or shuffled, of one card or eight
+(`research/replay/awake.py`), 0.814 to 0.934 of their instructions.
+*The order of a netlist* decides little. Our own circuits are written gate by gate; with their transistors shuffled `logic_10k_awake` is at 0.811, `sram_10k` at 0.854, `ring_10k` at 0.919, `logic_10k` at 0.961, `digital_pll` at 0.996, the same bytes at one, three and sixteen workers. What others have
+written: `layout_rw` 0.952, `caravel_clocking` 0.972 and `caravel_clocking_use` 0.977; ten thousand transistors with SkyWater's cards 0.969.
+*Other models* are not touched, for replay takes BSIM4 alone: PSP, MOS1, SOI and bipolar chains of a thousand and more count 1.0000. No model is compiled anew; the driver with all of them is 18 KB of code smaller.
+*Tried and left:* pauses in the learning, groups of eight, groups with sleepers among them (`docs/research`, `rb-pause`, `rb-columns`).
+
 ## A device's own nodes (branch `sky130`)
 
 **DN1. The cards of a real process as fast as our own: what it takes, and the lines.**

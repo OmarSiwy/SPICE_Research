@@ -218,22 +218,24 @@
    "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output"
   },
   "typed.logic_10k_awake.tran": {
-   "instructions": 5361512868,
-   "memory": 42.72265625,
+   "instructions": 4401518569,
+   "memory": 42.16796875,
    "counts": {
     "prints": "33300b66dc69",
     "exit": 0
    },
-   "answers": "8deec2678728"
+   "answers": "8deec2678728",
+   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005"
   },
   "typed.logic_1k.tran": {
-   "instructions": 1689852790,
-   "memory": 19.80859375,
+   "instructions": 1608374034,
+   "memory": 19.44140625,
    "counts": {
     "prints": "73b638b68949",
     "exit": 0
    },
-   "answers": "6680ad48d188"
+   "answers": "6680ad48d188",
+   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005"
   },
   "typed.grid_1m.op": {
    "instructions": 67169911561,
@@ -265,13 +267,14 @@
    "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.sense_amp_column.tran": {
-   "instructions": 4552111858,
-   "memory": 68.0078125,
+   "instructions": 4141142552,
+   "memory": 67.1953125,
    "counts": {
     "prints": "11eef720422b",
     "exit": 0
    },
-   "answers": "0a141ba4ab17"
+   "answers": "0a141ba4ab17",
+   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005"
   },
   "digital_pll, 4 workers": {
    "instructions": null,
