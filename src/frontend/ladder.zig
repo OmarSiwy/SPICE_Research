@@ -7,15 +7,21 @@
 //! - `pub const Ladder = struct`: the steps of one line.
 //!     - `pub fn nodes(ladder: Ladder) u32`
 //! - `pub fn of(elaborator: *Elaborator, template: *const Template, parallel: f64) Error![]const Ladder`
+//! - `pub fn put(placer: *Placer, ladder: Ladder, ends: [2]NodeId, ground: NodeId, place: Place) Error!void`
 
 const std = @import("std");
+const core = @import("core");
 const device = @import("device");
 const models = @import("models.zig");
 const names = @import("names.zig");
+const placing = @import("place.zig");
 const Elaborator = @import("elaborate.zig").Elaborator;
 const Notes = @import("notes.zig").Notes;
 const Place = @import("cursor.zig").Place;
+const Placer = placing.Placer;
 const Template = @import("template.zig").Template;
+const NodeId = core.circuit.NodeId;
+const hidden = placing.hidden;
 const Error = Notes.Error;
 
 /// `steps` pairs of resistors, the outermost of `ohms`, each next one `growth` times that; behind each resistor `farads`
@@ -48,6 +54,32 @@ pub fn of(elaborator: *Elaborator, template: *const Template, parallel: f64) Err
         };
     }
     return made;
+}
+
+/// The resistors and capacitors, or diodes, of a line between `ends` over `ground`, from both ends to its middle.
+pub fn put(placer: *Placer, ladder: Ladder, ends: [2]NodeId, ground: NodeId, place: Place) Error!void {
+    const name = try placer.nameAt(place);
+    var outer = ends;
+    var size: f64 = 1;
+    for (0..ladder.steps) |step| {
+        const is_middle = step + 1 == ladder.steps;
+        var inner: [2]NodeId = undefined;
+        for (0..2) |side| {
+            inner[side] = if (is_middle and side == 1) inner[0] else placer.builder.node(try placer.arena.print("{c}{s}#{d:0>5}", .{ hidden, name, 2 * step + side }));
+            placer.builder.resistor(outer[side], inner[side], ladder.ohms * size);
+            if (placer.elaborator.settings.names) try placer.resistors.append(placer.elaborator.kept, try placer.elaborator.kept.print("{s}#r{s}{d}", .{ name, if (side == 0) "lo" else "hi", step + 1 }));
+            if (is_middle and side == 1) continue;
+            if (ladder.diodes.len != 0) {
+                try placer.device(.{ .card = ladder.diodes[step], .parallel = 1 }, &.{ inner[side], ground }, place, false);
+                continue;
+            }
+            placer.builder.capacitor(inner[side], ground, ladder.farads * size);
+            const list = if (ground == core.circuit.ground) &placer.grounded else &placer.coupling;
+            if (placer.elaborator.settings.names) try list.append(placer.elaborator.kept, name);
+        }
+        outer = inner;
+        size *= ladder.growth;
+    }
 }
 
 // ---- private ----

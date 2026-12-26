@@ -13,6 +13,7 @@
 //! - `pub const absolute_zero`: in degrees Celsius.
 //! - `pub const Settings = struct`: what options say of values.
 //! - `pub const Placed = struct`: a card and its devices side by side.
+//! - `pub const Felt = struct`: a source's current as the volts of a node.
 //! - `pub const Start = struct`: where a capacitor or a coil starts.
 //! - `pub const Variant = struct`: a body called with one set of values.
 //! - `pub const device_letters`: the elements that are cards of the engine's models.
@@ -107,7 +108,12 @@ pub const Placed = struct {
     is_formula: bool = false,
     is_beside: bool = false,
     controls: []const u32 = &.{},
+    /// What of the formula had no room in the card: side by side with it where they are amperes, in series where they are volts.
+    rest: []const Placed = &.{},
 };
+
+/// The current of voltage source `row` as the volts of a node, for the formulas that follow it: `card` is an H of gain 1.
+pub const Felt = struct { row: u32, card: u32 };
 
 /// Row `row` of a body's capacitors (`c`) or coils (`l`) starts at `value`, volts or amperes: its `ic`.
 pub const Start = struct { letter: u8, row: u32, value: f64 };
@@ -145,6 +151,7 @@ pub const Variant = struct {
     /// Per rank of a call's text the variant called.
     calls: []const u32 = &.{},
     coupled: coupling.Coupled = .{},
+    felt: []const Felt = &.{},
     /// Per rank of a line's text what it is made of.
     ladders: []const ladder.Ladder = &.{},
     lines: [line.letters.len][]const line.Line = @splat(&.{}),
@@ -175,6 +182,8 @@ pub const Elaborator = struct {
     /// By scope and the values handed over, the first variant that has them.
     known: std.AutoHashMapUnmanaged(Call, u32) = .empty,
     depth: u32 = 0,
+    /// Of the body at hand, until its own elements are read.
+    felt: std.ArrayList(Felt) = .empty,
 
     /// Evaluates the deck's body and all it calls. The deck's own is the last of `order`.
     pub fn run(elaborator: *Elaborator) Error!void {
@@ -255,6 +264,7 @@ pub const Elaborator = struct {
             try behaviour.flickered(elaborator, &made, flickering.items);
         }
         for (device_letters) |letter| made.devices[letter - 'a'] = try elaborator.devicesOf(template, letter, parallel, &made.bound);
+        made.felt = try elaborator.felt.toOwnedSlice(elaborator.arena);
         made.calls = try calls.of(elaborator, template, parallel);
         made.coupled = coupling.of(elaborator, template, made.values[2]) catch |err| switch (err) {
             error.Refused => .{},
@@ -438,7 +448,7 @@ pub const Elaborator = struct {
         var by_finger = elaborator.settings.by_finger;
         const switched = letter == 's' or letter == 'w';
         var placed: Placed = .{ .card = 0, .parallel = 1 };
-        if (letter == 'w') placed.sensed = try elaborator.followed(template, third, place);
+        if (letter == 'w') placed.sensed = try behaviour.followed(elaborator, template, third, place);
         if (switched) placed.lead = try elaborator.linear(if (letter == 's') 'e' else 'h', 1, 1, place, place);
         // One value alone is the area, right behind the model's name and nowhere else (`inp2q.c`).
         const unnamed: ?Place = if (letter != 'm' and std.mem.findScalar(u8, "0123456789.+-{'\"", cursor.peek()) != null) cursor.place() else null;
@@ -543,15 +553,6 @@ pub const Elaborator = struct {
         placed.parallel = if (counts) 1 else together;
         placed.card = try elaborator.cards.add(model, geometry.items, place);
         return placed;
-    }
-
-    /// The row of the body's voltage source `called`, whose current the element at `place` follows.
-    pub fn followed(elaborator: *Elaborator, template: *const Template, called: names.Key, place: Place) Error!u32 {
-        // ponytail: one source after the other; a table by name if a body ever has thousands of both.
-        for (template.of('v').place, 0..) |source_place, row| {
-            if (names.of(elaborator.outline.files.wordAt(source_place)) == called) return @intCast(row);
-        }
-        return elaborator.refuse(.unknown, place, "no voltage source of this body is called '{s}'", .{names.spelled(&called)});
     }
 
     /// The card of `parallel` linear controlled sources of `gain`, written at `at` of the element at `place`.
