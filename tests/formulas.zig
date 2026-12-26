@@ -242,16 +242,16 @@ test "what no card of a formula holds is refused by name" {
 }
 
 test "a root of a node that falls to zero: a source stands there after it, a load ends its run and says where" {
-    // Oracle: for the source by hand, the root of what a voltage source sets, and a picovolt that keeps the slope finite.
-    // The node is at 0 V from 1 us to 2 us, and the first guess of the step to it below by rounding. For the load
+    // Oracle: for the source by hand, the root of what a voltage source sets, zero included. The node is at 0 V from
+    // 1 us to 2 us, and the first guess of the step to it below by rounding, where the root is no number. For the load
     // ngspice 47, which stops with "Timestep too small" before its node is empty at 1 us (at 0.9914 us on its grid):
     // from any charge left Newton's tangent leads to below zero.
     if (!@hasField(device.Kind, "bsource")) return error.SkipZigTest;
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const root = try only(arena.allocator(), "root\nv1 a 0 pwl(0 1 1u 0 2u 0 3u 1)\nr1 a 0 1k\nb1 b 0 v=sqrt(v(a)+1e-12)\nr2 b 0 1k\n.tran 10n 3u\n");
+    const root = try only(arena.allocator(), "root\nv1 a 0 pwl(0 1 1u 0 2u 0 3u 1)\nr1 a 0 1k\nb1 b 0 v=sqrt(v(a))\nr2 b 0 1k\n.tran 10n 3u\n");
     const points = root.data.len / root.varnames.len;
-    for (0..points) |point| try testing.expectApproxEqAbs(@sqrt(try at(root, point, "v(a)") + 1e-12), try at(root, point, "v(b)"), 1e-6);
+    for (0..points) |point| try testing.expectApproxEqAbs(@sqrt(try at(root, point, "v(a)")), try at(root, point, "v(b)"), 1e-6);
     try testing.expectEqual(@as(f64, 3e-6), try at(root, points - 1, "time"));
 
     var said: std.ArrayList(u8) = .empty;
@@ -261,6 +261,20 @@ test "a root of a node that falls to zero: a source stands there after it, a loa
     const drained = load.results[0];
     const last = try at(drained, drained.data.len / drained.varnames.len - 1, "time");
     try testing.expect(last > 0.99e-6 and last <= 1e-6);
+}
+
+test "a switch that its own closing opens ends its run and says where" {
+    // Oracle: by hand, no state is steady: closed, its 20 ohm under 380 pull the node far below the 0.1 V it opens at;
+    // open, the node follows the source over the 0.5 V it closes at, from 5 ns on. ngspice 47 stops there with "Timestep too small".
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var said: std.ArrayList(u8) = .empty;
+    const endless = try answer(arena.allocator(), "switch\nv1 a 0 pwl(0 0 10n 1)\nr1 a b 380\ns1 b 0 b 0 sw\n.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg\n.tran 0.1n 20n\n", &said);
+    try testing.expectEqual(1, endless.results.len);
+    try testing.expect(endless.statuses[0] != .complete);
+    const found = endless.results[0];
+    const last = try at(found, found.data.len / found.varnames.len - 1, "time");
+    try testing.expect(last >= 5e-9 and last < 5.1e-9);
 }
 
 test "a nodeset picks a latch's side even where a formula's source sets the node" {

@@ -23,6 +23,7 @@
 //! Contents:
 //! - `pub const History = struct`: the charges, rates and steps the bound reads.
 //! - `pub const Verdict = struct`: one lane's outcome of a converged step.
+//! - `pub const creeping_step`, `pub const creeping_max`: how small, and how long in a row, before a run ends.
 //! - `pub const Grid = struct`: the run's constants of ngspice's grid.
 //!     - `pub fn of(step_max: f64) Grid`
 //! - `pub fn bounds(method: coefficients.Method, orders: []const u8, history: History, accuracy: core.Accuracy, out: []f64, pool: *exec.Pool, width: exec.Width) void`
@@ -67,6 +68,12 @@ pub const Verdict = struct {
     /// The order the next step integrates at: 1 is backward Euler.
     order: u8,
 };
+
+/// A step under this many of the shortest is one no healthy run stays at, and after this many of them accepted in a
+/// row the run ends as if at the shortest. A corner may lead through such steps, a few doublings long; a circuit
+/// without an answer keeps to them for ever, though none need fail and none be the shortest.
+pub const creeping_step = 1000;
+pub const creeping_max = 1000;
 
 /// The constants of ngspice's grid for one run, from its largest step.
 pub const Grid = struct {
