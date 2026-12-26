@@ -178,6 +178,47 @@ test "a small signal about a period comes out at its sidebands" {
     }
 }
 
+test "a mixer's gains are those by hand at the options a deck has" {
+    // Oracle: by hand. A conductance g (1 + m cos wt) couples a sideband to its two neighbours by g m / 2 and nothing
+    // else does, so the harmonics' currents at the node are one tridiagonal system, solved here from -60 to 60.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const pump = 1e8;
+    const reach = 60;
+    for ([_][2]f64{ .{ 1e-3, 0.9 }, .{ 1e-2, 0.99 }, .{ 1e-5, 0.5 } }) |conductance| for ([_][]const u8{ ".pac 100meg dec 1 1k 1g\n", ".hb 100meg 16\n.hbac dec 1 1k 1g\n" }) |card| {
+        const deck = "mixer\nvck ck 0 sin(0 1 100meg 0 0 90)\nvs s 0 0 ac 1\nrs s p 1k\nc1 p 0 1p\nb1 p 0 i={e}*v(p)*(1+{d}*v(ck))\nrq p q 1k\nc2 q 0 0.2p\n{s}";
+        const told = try answer(arena.allocator(), try arena.allocator().print(deck, .{ conductance[0], conductance[1], card }));
+        const gains = told.results[told.results.len - 1];
+        try testing.expectEqual(7, gains.npoints);
+        for (0..gains.npoints) |point| {
+            const hertz = (try at(gains, "frequency", point)).re;
+            var diagonal: [2 * reach + 1]Complex = undefined;
+            var volts: [2 * reach + 1]Complex = @splat(.init(0, 0));
+            volts[reach] = .init(1e-3, 0);
+            const beside: Complex = .init(conductance[0] * conductance[1] / 2, 0);
+            for (&diagonal, 0..) |*one, index| {
+                const w = 2 * std.math.pi * (hertz + (@as(f64, @floatFromInt(index)) - reach) * pump);
+                const behind: Complex = .init(0, w * 0.2e-12);
+                one.* = Complex.init(1e-3 + conductance[0], w * 1e-12).add(behind.div(.init(1, w * 0.2e-9)));
+            }
+            for (1..volts.len) |row| {
+                const share = beside.div(diagonal[row - 1]);
+                diagonal[row] = diagonal[row].sub(share.mul(beside));
+                volts[row] = volts[row].sub(share.mul(volts[row - 1]));
+            }
+            volts[volts.len - 1] = volts[volts.len - 1].div(diagonal[volts.len - 1]);
+            for (1..volts.len) |up| {
+                const row = volts.len - 1 - up;
+                volts[row] = volts[row].sub(beside.mul(volts[row + 1])).div(diagonal[row]);
+            }
+            for ([_][]const u8{ "v(p)_h-3", "v(p)_h-2", "v(p)_h-1", "v(p)_h0", "v(p)_h1", "v(p)_h2", "v(p)_h3" }, reach - 3..) |name, row| {
+                errdefer std.debug.print("{s} at {e} Hz, g {e}: {s}", .{ name, hertz, conductance[0], card });
+                try expectNear(volts[row], try at(gains, name, point), 1e-6 * volts[row].magnitude());
+            }
+        }
+    };
+}
+
 test "a ring finds its own period, in time and by harmonics" {
     // Oracle: a transient of the same ring at 1/500 of a period and reltol 1e-6, its tenth to twentieth rise through the
     // middle. The card's guess is a third too high on purpose. The two solvers have no code in common but the devices'.
