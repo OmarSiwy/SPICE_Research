@@ -114,6 +114,7 @@ what must stay refused; two that judge should look at different circuits; the le
 | Packets of picoseconds behind a transmission line | silent | a lead with half its cause: `lines.zig` keeps no second point of a line's history within ten shortest steps |
 | A resonator struck by an edge of a nanosecond in a run of 40 s rings 18 to 30% off | silent | a lead: the step of the rest before is still in the error test's reckoning |
 | An `on` typed on a switch is forgotten by what follows a `.tran ... uic` | silent | NL12 names it |
+| A formula with exponentials has no operating point where two infinite numbers meet (tanh or softmax written by exponentials), where a logarithm is taken of one (`ln(1+exp(x))` past 709), where a product of two exponentials overflows and neither does alone, or where an argument stands within ln(steepness) of 709: 619 of 1,694 points in `research/frontend/steep.py` once `exp-bound` is in (861 before it), none wrong | loud | the second session's; the guide says how to write tanh and softplus instead (NL39) |
 | A leaking gate of 6 nm behind its own resistance; the pnp ring from 1.7 to 2.2 V; an `.hb` of 64 harmonics on 1 fF that takes 20 s to give up | loud | leads |
 
 **As it stands on 26 December, 14:20.** `main` is 5fd8ed93 (gate 149): cleanup packages 3a and 3d, the ledger's clock mended. Package 2 was held one step before `main`: **nested dissection stays** (thick networks from some 6,000 nodes need 1.1 to 1.7 times the instructions without it, K14, `research/cleanup/cube.py`), `solver` takes its removal
