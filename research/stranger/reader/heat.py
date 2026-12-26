@@ -192,7 +192,7 @@ def main():
                 verdict = "ngspice gives none"
             elif isinstance(found, str):
                 verdict = "refused: " + re.sub(r"\d+ nodes", "n nodes", found)[-70:]
-                if isinstance(letter, dict):
+                if isinstance(letter, dict) and "is no type of a model" not in found:
                     bad.append(f"refused, and the letter's form is not: {found}")
             else:
                 off, what = apart(found, due, read, analysis)

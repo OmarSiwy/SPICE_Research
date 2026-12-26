@@ -1,6 +1,6 @@
 # A stranger's round over the reader
 
-Eight judges, by one who had not read the reader. Each holds two programs against each other byte by byte, exit code, words and files; a refusal's words and the line it names are the answer. The oracle is the older program.
+Nine judges, by one who had not read the reader. Each holds two programs against each other byte by byte, exit code, words and files; a refusal's words and the line it names are the answer. The oracle is the older program.
 
 ```sh
 export OURS=<circuit-spice> BEFORE=<circuit-spice> NETLISTS=<conformance suite>/tests/netlist
@@ -10,6 +10,7 @@ busy.sh python3 loops.py 3000     # loops of coils and sources, up to 100,000 of
 busy.sh python3 alone.py          # every element alone, two of it, and beside one source, under every card: no signal, no silence, no endless run
 busy.sh python3 outputs.py        # 153 spellings of an output in 33 cards that may read one: half a minute; `all` names every deck
 busy.sh python3 mutate.py 12      # 25,848 broken netlists: 10 minutes; `mutate.py 3 run` runs what is taken, too
+busy.sh python3 heat.py 4         # the temperature node of an `N` card, 16 ways, hot and cold; wants NG with OSDI and our .va compiled in OSDI: two minutes
 busy.sh python3 cross.py          # 24 analyses with 45 settings and 10 cards beside them: a minute
 busy.sh python3 analyses.py 3000  # drawn circuits under every analysis: a minute
 ```
@@ -20,3 +21,5 @@ setting was taken from one analysis, 66 and 24 places, of which `analyses.py` fo
 The same day, 34d8aced against reader-approved (cdcb20d6): 0 different in all six. `digits.py` seen red in 130 places where a full-width or an Arabic digit counts as one, `loops.py` in 100 of 400 where a coil is named otherwise.
 
 The same day, main 01a3f154 against one-output (ef112527): `outputs.py` finds 30 answers that became refusals (`v(b,)`, `v(b, )`, `i(v1,)` in ten cards, meant) and 1,044 other sentences; `edges.py` 12, `mutate.py 3 run` 27, `mutate.py 12` 93, all of them sentences. `.print` and `.probe` are read by nobody in that main, so their decks prove nothing there.
+
+The same day, `heat.py`: main 9fc660f3 has 717 faults in 7,200 questions, an `N` of `hicumL2va` or of `level=72` that leaves its node out and stays cold; n-heat c557f110 none. Its first head, f47aca23, held a cold card's node to ground with a micro-ohm: a heated transistor on the same node stood at 0 K for ngspice's 9.31, which only the pair of a hot and a cold one shows.
