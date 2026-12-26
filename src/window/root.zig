@@ -118,7 +118,7 @@ pub const Totals = struct {
     accepted: u32,
     rejected: u32,
     /// As in `registry.analysis.Steps`.
-    unresolved: ?f64,
+    unresolved: clock.Unresolved,
     /// Rounds: Newton iterations that had to follow one another.
     rounds: u32,
     /// Newton iterations over every lane: evaluations and factors.

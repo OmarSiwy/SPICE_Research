@@ -26,6 +26,8 @@ elements and cards, in any order
 | `Vname + - [dc] value [ac mag [phase]] [shape]` | |
 | `Iname from to [dc] value [ac mag [phase]] [shape] [m=]` | the current leaves the second node |
 | `Ename + - c+ c- gain` | |
+| `Ename + - poly(n) c1+ c1- ... p0 p1 ...`, `Fname + - poly(n) vname1 ... p0 p1 ...` | so `G` and `H` |
+| `Ename + - table {formula} = (x,y) (x,y) ...` | so `G`; or `Ename + - c+ c- table=(x,y, ...)` |
 | `Gname from to c+ c- siemens [m=]` | |
 | `Fname from to Vname gain [m=]` | |
 | `Hname + - Vname ohms` | |

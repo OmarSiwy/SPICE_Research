@@ -117,8 +117,7 @@ pub const Waveform = struct {
 pub const Steps = struct {
     accepted: u32 = 0,
     rejected: u32 = 0,
-    /// When, in seconds, the first step stood that was too long for its error and could be no shorter; null for none (DECISIONS SC20).
-    unresolved: ?f64 = null,
+    unresolved: solver.integrate.clock.Unresolved = .{},
     /// Of a run that failed, the row's crossing whose turns undid themselves then, by its place among them; null for none (DECISIONS SC22).
     restless: ?u32 = null,
     /// Newton iterations over every attempt; each factors once unless its factor stands.

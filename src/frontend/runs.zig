@@ -403,39 +403,49 @@ fn sayStopped(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
         const where = if (steps.restless) |place| blk: {
             // Two levels at most of one switch, and the node of its own that carries its control has its name.
             const name = std.mem.trimStart(u8, job.built.circuit.nodeName(job.built.turns[place].node), &.{hidden});
-            break :blk try std.fmt.allocPrint(arena, ". {s} turns there without rest: each turn moves what it senses back over its level at once, so neither position is an answer (a wider vh helps, or a small capacitor to ground at what it senses)", .{name});
-        } else if (moved) |name| try std.fmt.allocPrint(arena, ". {s} still moved most: there may be a switch that undoes itself (a wider vh helps), or a current or a charge that jumps (a small capacitor to ground helps)", .{name}) else "";
+            break :blk try std.fmt.allocPrint(arena, ". {s} turns there without rest, each turn undone by the very next step: either neither position is an answer (a wider vh helps, or a small capacitor to ground at what it senses), or it switches faster than this run resolves (a shorter run or a smaller longest step helps)", .{name});
+        } else if (steps.unresolved.places > 0) try std.fmt.allocPrint(arena, ". {s} still moved most. A shorter run or a smaller longest step typed on this card helps, for something is faster than this one resolves", .{moved orelse "nothing"}) else if (moved) |name| try std.fmt.allocPrint(arena, ". {s} still moved most: there may be a switch that undoes itself (a wider vh helps), or a current or a charge that jumps (a small capacitor to ground helps)", .{name}) else "";
         const of = if (job.pass.label.len > 0) try std.fmt.allocPrint(arena, " in the run with {s}", .{job.pass.label}) else "";
         try notes.warn(&deck.outline.files, .unsettled, control.card, "time step too small at {e:.6} s{s}{s}{s}", .{ time, of, crept, where });
     }
 }
 
-/// Says of a transient that something in it was shorter than its steps could be: when first, and which source has a corner there.
+/// Says of a transient that something in it was shorter than its steps could be: when first, which source has a corner there, how often,
+/// and how many pulses of the sources are as short, for one that no step stood in may be missing altogether.
 fn sayShort(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
     for (report.steps, report.results, job.asks) |steps, result, asked| {
-        const time = steps.unresolved orelse continue;
+        const short = steps.unresolved;
+        if (short.places == 0) continue;
         const arena = notes.arena.allocator();
-        const end = result.data[(result.npoints - 1) * result.varnames.len];
-        const at = if (try cornerNear(arena, job, time, end)) |name| try std.fmt.allocPrint(arena, ", where {s} has an edge", .{name}) else "";
-        try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[asked.control].card, "at {e:.6} s{s}, something is faster than a run of this length resolves, for its shortest step goes with its longest: it was walked over at that step, less exactly than asked. A shorter run, a smaller longest step typed on this card or a slower edge helps", .{ time, at });
+        const near = try cornersNear(arena, job, short.first, short.shortest, result.data[(result.npoints - 1) * result.varnames.len]);
+        const at = if (near.name) |name| try std.fmt.allocPrint(arena, ", where {s} has an edge", .{name}) else "";
+        const often = if (short.places > 1) try std.fmt.allocPrint(arena, " So it was {d} times.", .{short.places}) else "";
+        const close = if (near.pulses > 0) try std.fmt.allocPrint(arena, " Pulses of the sources that are as short, {d} in all, may have been left out altogether.", .{near.pulses}) else "";
+        try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[asked.control].card, "at {e:.6} s{s}, something is faster than this run's shortest step, {e:.0} s, resolves: it was walked over, and what follows may be wrong.{s}{s} A shorter run, a smaller longest step typed on this card or a slower edge helps", .{ short.first, at, short.shortest, often, close });
     }
 }
 
-/// The source whose edge begins or ends nearest to `time`, within a billionth of the run to `end`; null for none.
-fn cornerNear(arena: Allocator, job: *const Job, time: f64, end: f64) Allocator.Error!?[]const u8 {
+/// The source whose edge begins or ends nearest to `time`, within a billionth of the run to `end`, null for none; and how many pulses the
+/// sources have, three corners or more, whose corners are one to the run: ten `shortest` steps apart or less.
+fn cornersNear(arena: Allocator, job: *const Job, time: f64, shortest: f64, end: f64) Allocator.Error!struct { name: ?[]const u8, pulses: usize } {
     const waveform = core.circuit.waveform;
     const sources = job.built.circuit.voltage_sources;
     var nearest = 1e-9 * end;
     var found: ?[]const u8 = null;
+    var pulses: usize = 0;
     for (sources.shapes, sources.parameter_starts[0..sources.shapes.len], 0..) |shape, start, row| {
         const corners = try arena.alloc(f64, waveform.breakpoints(shape, sources.parameters[start..], end, null));
         _ = waveform.breakpoints(shape, sources.parameters[start..], end, corners);
-        for (corners) |corner| if (@abs(corner - time) <= nearest) {
+        var joined: usize = 0;
+        for (corners, 0..) |corner, k| {
+            joined = if (k > 0 and corner - corners[k - 1] <= 10 * shortest) joined + 1 else 0;
+            pulses += @intFromBool(joined == 2);
+            if (@abs(corner - time) > nearest) continue;
             nearest = @abs(corner - time);
             found = job.built.names.sources[row].name;
-        };
+        }
     }
-    return found;
+    return .{ .name = found, .pulses = pulses };
 }
 
 /// Whether `voltage`, `v(name)`, is of a node that a voltage source ties to ground.
