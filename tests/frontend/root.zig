@@ -1649,7 +1649,7 @@ test "a transient that gives up says when, how little its last steps brought, an
     try testing.expectEqual(1, notes.rows.items.len);
     errdefer std.debug.print("{s}\n", .{notes.rows.items[0].text});
     try testing.expectEqual(8, notes.rows.items[0].line);
-    for ([_][]const u8{ "time step too small at 5.0", "e-9 s, for the last 10,000 steps together came ", "e-17 s. v(b) still moved most" }) |part| try testing.expect(std.mem.find(u8, notes.rows.items[0].text, part) != null);
+    for ([_][]const u8{ "time step too small at 5.0", "e-9 s, for the last 10,000 steps together advanced only ", "e-17 s. v(b) still moved most" }) |part| try testing.expect(std.mem.find(u8, notes.rows.items[0].text, part) != null);
 }
 
 test "an edge far shorter than a step starts where the deck says, whatever the length of the run" {

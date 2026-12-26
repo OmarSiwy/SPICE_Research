@@ -353,7 +353,7 @@ fn sayStopped(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
         };
         // What the clock looks at (docs/DECISIONS.md SC19), read off the answer's own times.
         const way = if (last > 10_000) time - result.data[(last - 10_000) * columns] else time;
-        const crept = if (way < 1e-6 * time) try std.fmt.allocPrint(arena, ", for the last 10,000 steps together came {e:.1} s", .{way}) else "";
+        const crept = if (way < 1e-6 * time) try std.fmt.allocPrint(arena, ", for the last 10,000 steps together advanced only {e:.1} s", .{way}) else "";
         const where = if (moved) |name| try std.fmt.allocPrint(arena, ". {s} still moved most: look for what gives it no steady value there, a current or a charge that jumps, or a switch that undoes itself", .{name}) else "";
         try notes.warn(&deck.outline.files, .unsettled, control.card, "time step too small at {e:.6} s{s}{s}", .{ time, crept, where });
     }
