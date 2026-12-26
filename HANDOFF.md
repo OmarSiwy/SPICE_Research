@@ -74,9 +74,11 @@ write every one down in `docs/research`, better or worse, with the reason.
 - Model files that no build compiles go, all but `r3_cmc`, `mosvar`, `psp103_nqs` and the VBICs, which IHP's kit wants. The first two are being tried by the reader's session, the others after the cleanup.
 - A seventh optimization, and no eighth: skipping that switches itself off where nearly all are awake. After the cleanup: vector transforms between samples and harmonics.
 - SPRack: two optional slots (`oscnode`, `harms`), the branch into the fork's `main`, four fixes offered upstream.
-- One night alone on the machine for the final measurement: which one is still to be said.
+- The final measurement: the machine is ours alone, no night has to be waited for (the owner, 26 December). It comes right behind the cleanup, with all work of our own halted.
 
-**Still open with the owner**, for a yes does not answer them: which night; the paper's authors and venue; commercial use, ever (`bsim4va.va` is CC-BY-NC 4.0; Berkeley's own BSIM4 would replace it).
+**And, on 26 December, 07:52:** the paper's author is Omar El-Sawy. The program will be used commercially one day; the BSIM4 whose licence forbids it (`bsim4va.va`, CC-BY-NC 4.0) is "a problem for later": the owner wants to make a model of their own. Nobody replaces it or begins one; until then no commercial use of a build that has it.
+
+**Still open with the owner:** where the paper goes (IEEE, which journal or conference).
 
 Defaults that stand until they say otherwise: match ngspice's accuracy rather than spend speed on being better; CPU and card may differ in the last digits; early Newton stop off; one factor for a whole time step off.
 
