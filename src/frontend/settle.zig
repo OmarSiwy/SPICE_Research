@@ -10,6 +10,7 @@
 //! Cites: docs/DECISIONS.md NL33.
 //!
 //! Contents:
+//! - `pub fn atPeaks(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, notes: *Notes, job: *const Job, results: []const core.Result) (Allocator.Error || run.Error)!void`
 //! - `pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, notes: *Notes, job: *Job) (Allocator.Error || run.Error)!void`
 
 const std = @import("std");
@@ -45,8 +46,8 @@ const quiet = 1e-9;
 /// How far an answer moved: of a noise, or of one node's largest sideband.
 const Move = struct { by: f64, node: u32 = 0 };
 
-/// What is asked about one period, at three frequencies of each sweep.
-// ponytail: a tank narrower than a sweep's half can hide between them; the whole sweep in their place costs what the answer does.
+/// What is asked about one period, at three frequencies of each sweep; once it has run, at the peak of each noise between them.
+// ponytail: a notch between them stays unseen, where the noise that is off is what fills it; the whole sweep in their place costs what the answer does.
 const Trial = struct {
     gpa: Allocator,
     /// Where its answers live.
@@ -58,7 +59,7 @@ const Trial = struct {
     /// The period, and those queries alone.
     session: run.Session,
 
-    fn about(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, job: *const Job, orbit: u32) Allocator.Error!Trial {
+    fn about(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, job: *const Job, orbit: u32, results: ?[]const core.Result) Allocator.Error!Trial {
         const asked = job.session;
         var asks: std.ArrayList(u32) = .empty;
         var queries: std.ArrayList(core.Query) = .empty;
@@ -70,7 +71,10 @@ const Trial = struct {
                 const row = @field(asked.parameters, name)[query.params];
                 const sweep = row.sweep;
                 const last = sweep.count() - 1;
-                const points = [_]u32{ 0, (last + 1) / 2, last };
+                const three = [_]u32{ 0, (last + 1) / 2, last };
+                const peak = [_]u32{if (results) |found| peakOf(found[at]) else 0};
+                const is_hidden = (comptime std.mem.eql(u8, name, "pnoise")) and std.mem.findScalar(u32, &three, peak[0]) == null;
+                const points: []const u32 = if (results == null) &three else if (is_hidden) &peak else &.{};
                 for (points, 0..) |point, number| if (row.periodic == orbit and std.mem.findScalar(u32, points[0..number], point) == null) {
                     const hertz = sweep.frequency(point);
                     var one = row;
@@ -128,16 +132,15 @@ pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, n
     for (rows, 0..) |*orbit, index| {
         var passing: std.heap.ArenaAllocator = .init(gpa);
         defer passing.deinit();
-        const trial: Trial = try .about(gpa, passing.allocator(), io, pool, job, @intCast(index));
+        const trial: Trial = try .about(gpa, passing.allocator(), io, pool, job, @intCast(index), null);
         if (trial.asks.len == 0 or orbit.oscillator != null) continue;
         const kind = deck.outline.controls.items[job.asks[trial.asks[0]].control].kind;
         const is_free = kind == .pac or kind == .pnoise;
         const first = orbit.harmonics;
         var here = try trial.with(first);
         if (here == null and !is_free) continue;
-        // Per answer about how far it is off: how far it moved from the last number to this one. The most there are is held
-        // against the number under them of those that are tried, whoever chose them.
-        const less = if (first == harmonics_most) harmonics_under else first / 2;
+        // Per answer about how far it is off: how far it moved from the last number to this one.
+        const less = under(first);
         var open = try trial.moves(try trial.with(less), here, shareLeft(less, first));
         // More harmonics than were taken, with which no period was found: then nothing says how far the answer is off.
         var without: u16 = 0;
@@ -160,7 +163,41 @@ pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, n
     }
 }
 
+/// Asks once more where a sweep that has run has the peak of its noise, unless it was asked there: with fewer harmonics,
+/// against the answer itself. A sweep's three frequencies may all lie beside what is off.
+pub fn atPeaks(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, notes: *Notes, job: *const Job, results: []const core.Result) (Allocator.Error || run.Error)!void {
+    for (job.session.parameters.pss, 0..) |orbit, index| {
+        var passing: std.heap.ArenaAllocator = .init(gpa);
+        defer passing.deinit();
+        const trial: Trial = try .about(gpa, passing.allocator(), io, pool, job, @intCast(index), results);
+        if (trial.asks.len == 0 or orbit.oscillator != null) continue;
+        const fewer = try trial.with(under(orbit.harmonics)) orelse continue;
+        for (trial.asks, fewer) |query, one| {
+            const row = results[query].data[peakOf(results[query]) * results[query].varnames.len ..][0..one.data.len];
+            const by = noiseMove(one.data, row) * shareLeft(under(orbit.harmonics), orbit.harmonics);
+            if (by <= open_noise) continue;
+            const card = deck.outline.controls.items[job.asks[query].control].card;
+            try notes.warn(&deck.outline.files, .unsettled, card, "at {e:.3} Hz, where it is largest, the noise may still be off by about {e:.1} of itself with {d} harmonics", .{ row[0], by, orbit.harmonics / 2 });
+        }
+    }
+}
+
 // ---- private ----
+
+/// The number of harmonics `more` is held against: half as many, and for the most there are the one under them of those that are tried.
+fn under(more: u16) u16 {
+    return if (more == harmonics_most) harmonics_under else more / 2;
+}
+
+/// The point of a noise's sweep where it is largest.
+fn peakOf(noise: core.Result) u32 {
+    const columns = noise.varnames.len;
+    var peak: u32 = 0;
+    for (0..noise.npoints) |point| if (noise.data[point * columns + 1] > noise.data[peak * columns + 1]) {
+        peak = @intCast(point);
+    };
+    return peak;
+}
 
 /// What falls as one over the harmonics is still off by its last move where they were doubled, and by more where they were not.
 fn shareLeft(less: u16, more: u16) f64 {

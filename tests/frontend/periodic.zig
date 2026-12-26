@@ -307,7 +307,7 @@ test "the harmonics are asked at both ends of a sweep, and where no more of them
 }
 
 test "a typed number of harmonics is kept, and said to be too small where more move the answer" {
-    // Oracle: the same card with as many as it asks for: the first sideband moves from one to the other by what was said.
+    // Oracle: the same card with as many as it asks for: the furthest sideband moves from one to the other by what was said of the largest.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const deck = "typed\nvl lo 0 sin(0 1 1meg)\nvs s 0 0 ac 1\nrs s p 1k\nb1 p 0 i=v(p)*1m*(1+tanh(400*v(lo)))\n.hb 1meg {d}\n.hbac lin 1 1k 1k\n";
@@ -318,10 +318,12 @@ test "a typed number of harmonics is kept, and said to be too small where more m
     try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "with 32 harmonics in place of 16") != null);
     const many = try answer(arena.allocator(), try arena.allocator().print(deck, .{32}));
     var furthest: f64 = 0;
+    var largest: f64 = 0;
     for ([_][]const u8{ "v(p)_h0", "v(p)_h1", "v(p)_h2", "v(p)_h3" }) |name| {
         furthest = @max(furthest, (try at(few.results[1], name, 0)).sub(try at(many.results[1], name, 0)).magnitude());
+        largest = @max(largest, (try at(many.results[1], name, 0)).magnitude());
     }
-    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, try arena.allocator().print("moves by about {e:.1} of the largest", .{furthest})) != null);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, try arena.allocator().print("moves by about {e:.1} of the largest", .{furthest / largest})) != null);
 }
 
 test "a resistor's noise through a clocked pair is what a current across it does from every sideband" {
