@@ -42,6 +42,9 @@ the two trial solves stays: what they share, written once, took 37 lines for 25.
 | The inverted solve forms and the machine file's rows for them; `pattern.build` with `SlotMap`, which the calibration and tests alone call | 162 | three rows; the first needs `solver` as well, up to 565 lines there |
 | `Contract`, which only tests set (60); fields of the machine file nobody reads (69); the plan's estimate by region, which the bench's report alone prints (58); `assertLanesIndependent` (48) | 235 | decision 6.3; saved calibrations, for the reader refuses a field it does not know; a column of the bench; an assertion |
 
+*Taken out on 26 December 2026, branch `clean-run-3`:* the last row, 241 code lines. The rules of a finished schedule are checked in `tests/schedule.zig` over 300 drawn rows in two orders, no longer at every
+schedule a checked build makes. The machine files under `research/*/runs` keep the old fields: they are records, and this version does not read them.
+
 ## 3. A fault met on the way
 
 `circuit-spice` offers `format=touchstone` and `format=citi`, and no deck gets either: a two-port with `.sp` ends with `NotSParameterData`, exit code 2, where `csv` writes it. `frontend/ports.zig` names the columns `s_1_1`, and `output/plot.zig` asks for `S(1,1)` or `v(S_1_1)`. Mend the names on the way out, or drop some 150 lines.
