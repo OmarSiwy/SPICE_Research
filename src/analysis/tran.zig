@@ -586,7 +586,7 @@ fn Batch(comptime T: type) type {
                 assembly.limitedLanes(context.circuit, context.layout, &self.stage, self.state.limited);
                 // The last iteration allowed: a lane that is left with rounding alone stands where it was linearised.
                 if (iteration + 1 == context.accuracy.itl4) for (self.state.verdicts, self.state.limited, 0..) |*verdict, limited, lane| {
-                    if (verdict.* != .active or limited or !T.isRounding(context.system, &self.planes, unknowns, step, context.accuracy.vntol, lane, self.interpolated[0..context.system.unknown_count])) continue;
+                    if (verdict.* != .active or limited or !T.isRounding(context.system, &self.planes, self.stage.padded(), unknowns, step, context.accuracy.vntol, lane, self.interpolated[0..context.system.unknown_count])) continue;
                     verdict.* = .converged;
                     self.state.iterations[lane] += 1;
                 };

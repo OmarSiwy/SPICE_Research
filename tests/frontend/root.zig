@@ -2023,6 +2023,20 @@ test "every kind of card behind a point that is not found says so, and none cras
     }
 }
 
+test "a point stands where a source's current is only the rounding of what cancels in it" {
+    // Oracle: the same circuit with an abstol above that rounding; ngspice 47 finds it too. Some 1e5 A go from `h` through a divider back to `r`,
+    // which `eref` holds with what little is left: one last digit of them is more than abstol.
+    const deck = "mine\nvi ip 0 0.458\neref r 0 z 0 1\nrz z 0 1k\ng1 r a ip in 119m\nra a r 1k\ng2 r b a r 33u\nrb b r 1000meg\ne3 h r b r 1000k\nr9 h m 1\nr10 m r 10u\ngo 0 o m r 10m\nro o 0 1k\nd1 o 0 d\nd2 b r d\nd3 in e d\nre e 0 100k\nra2 a r 1meg\n.model d d is=1e-15\nrf o in 10k\nrg in 0 10k\n";
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const loose = try answer(arena.allocator(), deck ++ ".options abstol=1e-9\n.op\n");
+    const told = try answer(arena.allocator(), deck ++ ".op\n");
+    try testing.expect(loose.statuses[0] == .complete and told.statuses[0] == .complete);
+    for (loose.results[0].varnames, loose.results[0].data, told.results[0].data) |name, want, value| {
+        if (name[0] == 'v') try testing.expectApproxEqAbs(want, value, 1e-6 + 1e-6 * @abs(want));
+    }
+}
+
 test "a sensitivity is by what the card says, and a gain has one" {
     // Oracle: ngspice 47's operating points of this deck with one number moved to either side by a thousandth, over the
     // move, which leaves a millionth. Its own
