@@ -742,7 +742,6 @@ caller's pins. Out: one `Plan`, or the pin it refused.
 ```zig
 const placed = try plan.place(&machine, &features, .{ .proven = proven_items }, .{ .threads = 4 });
 try placed.print(writer);   // for a person
-try placed.write(writer);   // ZON, for a test or the bench
 ```
 
 | File | Holds |
@@ -762,11 +761,10 @@ table and a mutable opaque pointer, so neither can be among its arguments.
 a run-time global is possible. `tests/placement/purity.zig` checks both and
 compares the compile-time plan with the run-time one byte for byte.
 
-**Two decisions.** `combine(features, contract, pins)` returns the
-combination with the class and reason of each choice; `locate(combination,
-machine, features, contract, pins)` takes the combination by value and
-returns the placement only, and its `set` does not compile for a field of
-the other half. A machine file can change where and how, never what. The
+**Two decisions.** `combine(features, contract, pins)` writes the
+combination with the class and reason of each choice; `locate(machine,
+features, contract, pins)` reads it and writes the placement. A machine file
+can change where and how, never what. The
 suite checks it over 400 generated problems and six contracts on two
 machines against one with no row.
 
