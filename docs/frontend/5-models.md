@@ -80,7 +80,7 @@ SG13G2 is read as it is published: `.lib '.../ngspice/models/cornerMOSlv.lib' mo
 - With `-Dmodels=all`, or `r3_cmc` and `mosvar` named there: its resistors `rsil`, `rppd` and `rhigh`, and its varactor. The varactor's model is release 1.4.0, where the kit has 1.3.0; on the kit's cards the two are the same.
 - Not yet: the bipolars, whose model heats itself by a fifth node, and `rfmode=1`.
 
-Every device was held against ngspice with the kit's own models. One thing differs: the well of the varactor has the thermal noise of a resistor here, and none in ngspice.
+Every device was held against ngspice with the kit's own models, at the typical corner, at rest, over a sweep, in small signals, in noise and after a step. Nobody has judged the resistors and the varactor under `.pss`, `.hb` and `.sens`, nor a resistor of your own with `sw_accpo` 2 or 3 and contact resistances: ngspice has no answer there to hold it against. One thing differs: the well of the varactor has the thermal noise of a resistor here, and none in ngspice.
 
 ## FinFETs
 

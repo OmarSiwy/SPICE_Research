@@ -317,6 +317,11 @@ test "every inner node of every model starts at the terminal it lies behind, or 
         .{ .kind = "mextram_t", .card = &.{}, .starts = "21100--" },
         .{ .kind = "asmesd", .card = &.{}, .starts = "0123--" },
         .{ .kind = "asmesd_dio", .card = &.{}, .starts = "012-" },
+        // Two resistances from the gate, one from `bi`, which is a terminal; the last is the node of its time constant, tied to nothing.
+        .{ .kind = "mosvar", .card = &.{}, .starts = "001-" },
+        // They lie behind `n1` and `n2`, but its contacts are branches with a current of their own, and no conductance stands between
+        // the two ends of one. ngspice 45 starts them at zero too: under `uic` the first current of a card of ours is its own to nine digits.
+        .{ .kind = "r3_cmc", .card = &.{.{ .name = "rc", .value = 20 }}, .geometry = &.{ .{ .name = "c1", .value = 1 }, .{ .name = "c2", .value = 1 } }, .starts = "--" },
     };
     var wrong: usize = 0;
     for (std.enums.values(device.Kind)) |kind| {
