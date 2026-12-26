@@ -14,12 +14,10 @@
 //! - `pub fn directionsNanoseconds(features: *const Features, sweep_entries: u64) f64`: one iteration's solve behind a held factor.
 //! - `pub fn pays(features: *const Features) bool`
 //! - `pub fn mayPay(features: *const Features) bool`: whether it is worth finding out.
-//! - `pub fn paysWhateverOrder(features: *const Features) bool`: whether it is so before any other order is made.
 //! - `pub const directions_a_factor`, `pub const factors_a_run`, `pub const directions_a_solve`: what making the held factors comes to.
 
 const std = @import("std");
 const assert = std.debug.assert;
-const ordering = @import("ordering.zig");
 const Features = @import("features.zig").Features;
 const FactorPrice = @import("factor_price.zig").FactorPrice;
 
@@ -65,7 +63,6 @@ const solve_entry = 1.0;
 /// of the orders the symbolic step built.
 pub fn price(features: *const Features) Price {
     var exact = exactOf(features, exact_price.columns(features.factor_nonzeros, features.factor_pairs), features.factor_nonzeros);
-    if (features.dissected) |other| exact = @min(exact, exactOf(features, exact_price.columns(other.nonzeros, other.pairs), other.nonzeros));
     if (features.rows_in_lanes) exact = @min(exact, exactOf(features, exact_price.lanes(features.lane_operations, features.unknowns), features.factor_nonzeros));
     return .{ .exact = exact };
 }
@@ -86,19 +83,6 @@ pub fn pays(features: *const Features) bool {
 pub fn mayPay(features: *const Features) bool {
     const others = real(features.jacobian_nonzeros -| features.unknowns);
     return directionsNanoseconds(features, @intFromFloat(least_entries * others)) < price(features).exact;
-}
-
-/// Whether the held factor is the cheaper whatever an order not yet made
-/// would give the exact one: no fewer entries and pairs than the best share
-/// of minimum degree's that nested dissection has given on a matrix of its size.
-/// Asserts that no such order was made.
-pub fn paysWhateverOrder(features: *const Features) bool {
-    assert(features.dissected == null);
-    const share = if (features.unknowns <= ordering.small_unknowns) ordering.ratio_best_small else ordering.ratio_best;
-    var best = features.*;
-    best.factor_pairs = @intFromFloat(share * real(features.factor_pairs));
-    best.factor_nonzeros = @intFromFloat(share * real(features.factor_nonzeros));
-    return pays(&best);
 }
 
 // ---- private ----
@@ -122,7 +106,7 @@ test "a thick factor is held, a thin one made anew, by their counts" {
     // 300,000 entries cost 4,440,000 ns exactly; 40,000 entries of the held sweeps add
     // 108,000, the 17,250 it is granted unseen 46,575. The same matrix at 1.25 million
     // pairs and 28,000 entries costs 310,450: worth a trial, and less than the held one.
-    var features: Features = .{ .family = .transient, .unknowns = 5_000, .devices = 10_000, .jacobian_nonzeros = 28_000, .factor_nonzeros = 300_000, .newton_iterations = 300, .factor_pairs = 24_000_000, .widest_front = 200 };
+    var features: Features = .{ .family = .transient, .unknowns = 5_000, .jacobian_nonzeros = 28_000, .factor_nonzeros = 300_000, .factor_pairs = 24_000_000 };
     try testing.expectApproxEqRel(@as(f64, 4_440_000), price(&features).exact, 1e-12);
     try testing.expectApproxEqRel(@as(f64, 313_440), directionsNanoseconds(&features, 40_000), 1e-12);
     try testing.expect(mayPay(&features));
@@ -138,7 +122,7 @@ test "a thick factor is held, a thin one made anew, by their counts" {
     features.factor_pairs = 690_000;
     try testing.expect(!mayPay(&features));
     // The first matrix in a linear circuit: a fifth of its price and 0.8 ns for each of its entries.
-    var linear: Features = .{ .family = .transient, .unknowns = 5_000, .linear = true, .devices = 10_000, .jacobian_nonzeros = 28_000, .factor_nonzeros = 300_000, .newton_iterations = 300, .factor_pairs = 24_000_000, .widest_front = 200 };
+    var linear: Features = .{ .family = .transient, .unknowns = 5_000, .linear = true, .jacobian_nonzeros = 28_000, .factor_nonzeros = 300_000, .factor_pairs = 24_000_000 };
     try testing.expectApproxEqRel(@as(f64, 1_128_000), price(&linear).exact, 1e-12);
     linear.held_entries = 40_000;
     try testing.expect(pays(&linear));
@@ -147,22 +131,4 @@ test "a thick factor is held, a thin one made anew, by their counts" {
     features.lane_operations = 100_000;
     try testing.expectApproxEqRel(@as(f64, 125_000), price(&features).exact, 1e-12);
     try testing.expect(!mayPay(&features));
-}
-
-test paysWhateverOrder {
-    // Oracle: the counts of two circuits (research/held/logs) and hand arithmetic with the prices above.
-    // `digital_pll`: held 0.34 ms, exact 1.66; at 0.6 of its entries and pairs 1.00. `logic_1k`: 29.9 us against
-    // 44.9 and 26.9, so that a dissection could still win. The first at 30,000 unknowns, priced at
-    // 0.38, is open too: 0.63 ms, and its vectors alone cost 0.90.
-    var pll: Features = .{ .family = .transient, .unknowns = 4_091, .devices = 0, .jacobian_nonzeros = 29_961, .newton_iterations = 1, .factor_pairs = 5_554_261, .factor_nonzeros = 168_605, .widest_front = 1, .held_entries = 59_108 };
-    try testing.expect(pays(&pll) and paysWhateverOrder(&pll));
-    var logic = pll;
-    logic.unknowns = 523;
-    logic.jacobian_nonzeros = 2_747;
-    logic.factor_pairs = 39_786;
-    logic.factor_nonzeros = 6_355;
-    logic.held_entries = 3_230;
-    try testing.expect(pays(&logic) and !paysWhateverOrder(&logic));
-    pll.unknowns = 30_000;
-    try testing.expect(!paysWhateverOrder(&pll));
 }

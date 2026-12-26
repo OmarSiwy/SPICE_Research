@@ -6,16 +6,16 @@
 //!
 //! Contents:
 //! - `pub const LanePlan`: the thin factor's rows laid out in lanes for this host.
-//! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query, workers: u32) sparse_lu.Error!?LanePlan`
+//! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, queries: []const core.Query, workers: u32) sparse_lu.Error!?LanePlan`
 //! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, operations: u64) bool`
-//! - `pub fn fixedNodes(overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) plan.FixedNodes`
+//! - `pub fn fixedNodes(overrides: plan.Overrides, queries: []const core.Query) plan.FixedNodes`
 //! - `pub fn mayClose(overrides: plan.Overrides, queries: []const core.Query, parameters: anytype) bool`
-//! - `pub fn mayReplay(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, parameters: anytype) bool`
+//! - `pub fn mayReplay(circuit: *const Circuit, overrides: plan.Overrides, parameters: anytype) bool`
 //! - `pub fn readsNoCharge(queries: []const core.Query) bool`
 //! - `pub fn expectedRefactors(queries: []const core.Query) u64`
 //! - `pub fn layingOf(session: Session) Technique.Laying`
-//! - `pub fn blocksOf(overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Technique.Blocks`
-//! - `pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) bool`
+//! - `pub fn blocksOf(overrides: plan.Overrides, queries: []const core.Query) Technique.Blocks`
+//! - `pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, queries: []const core.Query) bool`
 //! - `pub fn holdingMayPay(linear: bool, pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool`
 //! - `pub fn heldPrice(problem: *const plan.Features) solver.linear.held.Price`
 //! - `pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *solver.linear.held.Structure, currents: ?*const solver.linear.held.taken.Taken, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64`
@@ -78,11 +78,9 @@ const Technique = techniques.Module(.charge_flux_mna);
 /// Whether the session may solve on the matrix without the nodes that ideal
 /// sources fix: `.taken_out`, or the first reason against it. One matrix
 /// serves the whole session, so every query's analysis must factor through
-/// `linear.direct` and nothing else, as its file declares (`reduces`), and the
-/// contract must allow rounding class.
-pub fn fixedNodes(overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) plan.FixedNodes {
+/// `linear.direct` and nothing else, as its file declares (`reduces`).
+pub fn fixedNodes(overrides: plan.Overrides, queries: []const core.Query) plan.FixedNodes {
     if (overrides.unknowns == .whole) return .none;
-    if (!contract.allows(.rounding)) return .contract_forbids;
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
         inline else => |tag| if (!@hasDecl(analyses.Module(tag), "reduces")) return .read_whole,
     };
@@ -107,9 +105,9 @@ pub fn mayClose(overrides: plan.Overrides, queries: []const core.Query, paramete
 /// Whether the session's transients will replay their transistors, as the
 /// plan decides it (`plan.place`, `bypassOf`) once the matrix stands: one with inner nodes
 /// replays only closed, so that a lone one is closed there too.
-pub fn mayReplay(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, parameters: anytype) bool {
+pub fn mayReplay(circuit: *const Circuit, overrides: plan.Overrides, parameters: anytype) bool {
     if (overrides.bypass) |pin| return pin == .budget;
-    if (parameters.tran.len == 0 or !contract.allows(plan.Item.replay_budget.class()) or !contract.proven.contains(.replay_budget)) return false;
+    if (parameters.tran.len == 0) return false;
     for (parameters.tran) |row| if (features.replayBarOf(row) != .none) return false;
     var instances: u64 = 0;
     for (circuit.batches) |batch| instances += if (assembly.canReplay(batch)) batch.instance_count else 0;
@@ -150,23 +148,22 @@ pub fn layingOf(session: Session) Technique.Laying {
 
 /// Whether the session's system may hold the tables that a step of a stage
 /// that replays reads (docs/DECISIONS.md GA4): where a pin asks for replay, or the planner may choose it.
-pub fn blocksOf(overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Technique.Blocks {
-    const may = if (overrides.bypass) |pin| pin == .budget else contract.allows(.tolerance) and contract.proven.contains(.replay_budget);
+pub fn blocksOf(overrides: plan.Overrides, queries: []const core.Query) Technique.Blocks {
+    const may = if (overrides.bypass) |pin| pin == .budget else true;
     return if (may and expectedRefactors(queries) >= grouped_iterations_min) .where_less else .never;
 }
 
 /// The thin factor of `pattern` laid out in lanes (`sparse_lu.row_lanes`),
-/// which the caller owns, or null where it would not repay itself: under a
-/// contract without rounding class, on a factor too thick for the order
+/// which the caller owns, or null where it would not repay itself: on a factor too thick for the order
 /// (`incumbent`, minimum degree's counts), where no query refactors often, or
 /// where too few rows are alike. A pin of the order builds it on any pattern.
 /// One transient alone has its rows shared out to as many of `workers` as repay their meetings by the counts;
 /// the workers at hand may decide that, for the bits are the same for any number (docs/DECISIONS.md SO9).
 /// Allocates the plan from `gpa`. Errors: `OutOfMemory`, `StructurallySingular`.
-pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query, workers: u32) sparse_lu.Error!?LanePlan {
+pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, queries: []const core.Query, workers: u32) sparse_lu.Error!?LanePlan {
     const pinned = overrides.ordering == .independent_sets;
     if (!pinned) {
-        if (overrides.ordering != null or !contract.allows(.rounding)) return null;
+        if (overrides.ordering != null) return null;
         if (!lanesMayPay(pattern.unknownCount(), incumbent)) return null;
         for (queries) |query| {
             if (refactorsOften(query)) break;
@@ -206,14 +203,11 @@ pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, operations: u64) boo
 }
 
 /// Whether a session may solve a transient behind a held factor: one it
-/// pins, or one its contract may choose; never without a transient, or
+/// pins, or one the planner may choose; never without a transient, or
 /// on a circuit with no device, whose exact factor stands anyway.
-pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) bool {
+pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, queries: []const core.Query) bool {
     if (circuit.batches.len == 0) return false;
-    if (!contract.allows(plan.Item.held_factor.class())) return false;
-    if (overrides.linear) |pin| {
-        if (pin != .held_factor) return false;
-    } else if (!contract.proven.contains(.held_factor)) return false;
+    if (overrides.linear) |pin| if (pin != .held_factor) return false;
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
         inline else => |tag| if (analyses.Module(tag).family == .transient) return true,
     };
@@ -268,12 +262,9 @@ fn holdingFeatures(linear: bool, pattern: Pattern, incumbent: sparse_lu.Counts, 
         .family = .transient,
         .unknowns = pattern.unknownCount(),
         .linear = linear,
-        .devices = 0,
         .jacobian_nonzeros = pattern.slotCount(),
-        .newton_iterations = 1,
         .factor_pairs = incumbent.pairs,
         .factor_nonzeros = incumbent.nonzeros,
-        .widest_front = incumbent.widest_front,
         .rows_in_lanes = lanes != null,
         .lane_operations = if (lanes) |laid| laid.operations else 0,
         .held_entries = entries,

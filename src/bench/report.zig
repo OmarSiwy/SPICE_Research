@@ -1,7 +1,7 @@
 //! The report: one case's measurement in, its summary and two texts out. The
 //! summary takes the median and the spread of the repeats per region, sets
-//! each region beside its two ceilings (the machine file's rate for its own
-//! item, and the plan's estimate for the case), and names the weakest
+//! each region beside its ceiling (the machine file's rate for its own
+//! item), and names the weakest
 //! region: among the regions that hold at least a tenth of wall time, the
 //! one with the largest share of wall time spent above its ceiling (a
 //! region with no ceiling counts all its time); when none is above its
@@ -55,8 +55,6 @@ pub const Line = struct {
     maximum: u64,
     /// The machine file's time for one item of this region, in nanoseconds, or null.
     rate: ?f64,
-    /// The plan's estimate of this region for the whole case, in nanoseconds, or null.
-    estimate: ?f64,
 
     /// Median nanoseconds per item; null when the region counted no items.
     pub fn perItem(line: Line) ?f64 {
@@ -66,15 +64,11 @@ pub const Line = struct {
     }
 
     /// The time the region would take at its ceiling, in nanoseconds: its
-    /// items at the machine file's rate, else the plan's estimate; null
-    /// when neither prices it.
+    /// items at the machine file's rate; null when that does not price it.
     pub fn ceiling(line: Line) ?f64 {
-        if (line.rate) |rate| {
-            assert(rate > 0);
-            return rate * @as(f64, @floatFromInt(line.items));
-        }
-        if (line.estimate) |estimate| assert(estimate >= 0);
-        return line.estimate;
+        const rate = line.rate orelse return null;
+        assert(rate > 0);
+        return rate * @as(f64, @floatFromInt(line.items));
     }
 
     /// The median over the ceiling: 1 at the ceiling, larger when slower. Null without a ceiling.
@@ -91,7 +85,7 @@ pub const Reading = enum(u8) {
     at_ceiling,
     /// Farther: fix the code.
     far_from_ceiling,
-    /// Neither the machine file nor the plan prices it: measure its rate.
+    /// The machine file does not price it: measure its rate.
     no_ceiling,
 };
 
@@ -175,7 +169,6 @@ pub fn summarize(measurement: Measurement) Summary {
             .minimum = spread.minimum,
             .maximum = spread.maximum,
             .rate = measurement.rates[at],
-            .estimate = measurement.plan.estimate(region),
         };
         summary.line_count += 1;
         attributed += @intCast(spread.median);
@@ -202,7 +195,7 @@ pub fn summarize(measurement: Measurement) Summary {
 /// The column names of `writeTsv`, one line.
 pub fn writeTsvHeader(writer: *std.Io.Writer) std.Io.Writer.Error!void {
     try writer.writeAll("case\tregion\tcalls\titems\tmedian_ns\tmin_ns\tmax_ns\tns_per_item\tshare\t" ++
-        "rate_ns_per_item\tceiling_distance\testimate_ns\tactual_over_estimate\n");
+        "rate_ns_per_item\tceiling_distance\n");
 }
 
 /// One row per region that ran, in the regions' own order so rows line up
@@ -218,19 +211,14 @@ pub fn writeTsv(writer: *std.Io.Writer, case: Case, summary: Summary) std.Io.Wri
         try optional(writer, line.rate, "{d:.4}");
         try writer.writeByte('\t');
         try optional(writer, line.distance(), "{d:.3}");
-        try writer.writeByte('\t');
-        try optional(writer, line.estimate, "{d:.0}");
-        try writer.writeByte('\t');
-        const over: ?f64 = if (line.estimate) |estimate| (if (estimate > 0) @as(f64, @floatFromInt(line.median)) / estimate else null) else null;
-        try optional(writer, over, "{d:.3}");
         try writer.writeByte('\n');
     };
-    try writer.print("{s}\tunattributed\t-\t-\t{d}\t-\t-\t-\t{d:.4}\t-\t-\t-\t-\n", .{ case.name, summary.unattributed, summary.share(@floatFromInt(summary.unattributed)) });
-    try writer.print("{s}\twall\t-\t-\t{d}\t{d}\t{d}\t-\t1.0000\t-\t-\t-\t-\n", .{ case.name, summary.wall_median, summary.wall_minimum, summary.wall_maximum });
+    try writer.print("{s}\tunattributed\t-\t-\t{d}\t-\t-\t-\t{d:.4}\t-\t-\n", .{ case.name, summary.unattributed, summary.share(@floatFromInt(summary.unattributed)) });
+    try writer.print("{s}\twall\t-\t-\t{d}\t{d}\t{d}\t-\t1.0000\t-\t-\n", .{ case.name, summary.wall_median, summary.wall_minimum, summary.wall_maximum });
 }
 
 /// The case for a person: its heading, the regions largest first with
-/// both ceilings, the unattributed time, then the verdict line (the
+/// their ceilings, the unattributed time, then the verdict line (the
 /// weakest region and why, beside the region the research expected) and
 /// the notes that qualify it.
 pub fn writeTable(writer: *std.Io.Writer, case: Case, measurement: Measurement, summary: Summary) std.Io.Writer.Error!void {
@@ -251,7 +239,7 @@ pub fn writeTable(writer: *std.Io.Writer, case: Case, measurement: Measurement, 
         milliseconds(summary.wall_median),  measuring.repeats,                  spreadPercent(summary.wall_median, summary.wall_minimum, summary.wall_maximum),
         milliseconds(summary.wall_minimum), milliseconds(summary.wall_maximum),
     });
-    try writer.writeAll("  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est\n");
+    try writer.writeAll("  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance\n");
     for (summary.ran()) |line| {
         try writer.print("  {s:<15} {d:>6.1}% {d:>9} {d:>14} ", .{ @tagName(line.region), 100 * summary.share(@floatFromInt(line.median)), line.calls, line.items });
         try optionalColumn(writer, line.perItem(), "{d:>12.3}");
@@ -259,11 +247,6 @@ pub fn writeTable(writer: *std.Io.Writer, case: Case, measurement: Measurement, 
         try optionalColumn(writer, line.rate, "{d:>14.3}");
         try writer.writeByte(' ');
         try optionalColumn(writer, line.distance(), "{d:>8.2}x");
-        try writer.writeByte(' ');
-        try optionalColumn(writer, if (line.estimate) |estimate| estimate / 1e6 else null, "{d:>12.4}");
-        try writer.writeByte(' ');
-        const over: ?f64 = if (line.estimate) |estimate| (if (estimate > 0) @as(f64, @floatFromInt(line.median)) / estimate else null) else null;
-        try optionalColumn(writer, over, "{d:>11.2}");
         try writer.writeByte('\n');
     }
     try writer.print("  {s:<15} {d:>6.1}% {s:>9} {s:>14} {s:>12} {d:>12.4}\n", .{ "unattributed", 100 * summary.share(@floatFromInt(summary.unattributed)), "", "", "", @as(f64, @floatFromInt(summary.unattributed)) / 1e6 });
@@ -324,10 +307,9 @@ fn writeVerdict(writer: *std.Io.Writer, case: Case, measurement: Measurement, su
 
 fn writeReading(writer: *std.Io.Writer, line: Line) std.Io.Writer.Error!void {
     assert(line.calls >= 1);
-    const source = if (line.rate != null) "the machine file's rate" else "the plan's estimate";
     switch (reading(line)) {
-        .at_ceiling => try writer.print("{d:.2}x {s}: at its ceiling, change the algorithm", .{ line.distance().?, source }),
-        .far_from_ceiling => try writer.print("{d:.2}x {s}: far from its ceiling, fix the code", .{ line.distance().?, source }),
+        .at_ceiling => try writer.print("{d:.2}x the machine file's rate: at its ceiling, change the algorithm", .{line.distance().?}),
+        .far_from_ceiling => try writer.print("{d:.2}x the machine file's rate: far from its ceiling, fix the code", .{line.distance().?}),
         .no_ceiling => try writer.writeAll("no ceiling to compare against: measure its rate"),
     }
 }
@@ -370,11 +352,9 @@ fn measured(regions: []const struct { region: Region, median: u64, items: u64 = 
         .rates = @splat(null),
         .plan = .{
             .what = .{ .technique = .charge_flux_mna, .nonlinear = .newton_limiting, .linear = .dense_lu, .integrator = .none, .steady = .none, .initialiser = .continuation, .bypass = .none, .estimator = .none, .sweep = .none },
-            .where = .{ .ordering = .minimum_degree, .evaluate = .cpu, .solve_form = .replay, .preconditioner = .double, .lane_width = .w1, .model_width = .w1, .threads = 1, .window = 1 },
+            .where = .{ .ordering = .minimum_degree, .evaluate = .cpu, .preconditioner = .double, .lane_width = .w1, .model_width = .w1, .threads = 1, .window = 1 },
             .classes = @splat(.exact),
             .reasons = @splat(.incumbent),
-            .estimate_nanoseconds = @splat(null),
-            .evaluate_basis = .measured,
         },
         .outcome = .{ .queries = 1, .failed = 0, .iterations_max = 6 },
         .evaluations = .{ .instances = .initFill(0) },

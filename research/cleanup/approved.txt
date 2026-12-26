@@ -1,0 +1,57 @@
+# The ground on which rows of docs/OPTIMIZATIONS.md may go, by the owner's yes of 26 December 2026 to the tables "needs the owner's word" of the four lists. judge.py reads it:
+# a row may leave the register only if every place its *Where* names lies on this ground; any other row keeps its place and loses at most what lies here.
+# <path, * for any> [: <name in it>, ...]  # the list and its table. A path without names is the whole file. `keep` before a line takes it out of the ground again.
+# `row <how its name begins>` frees a row whose places others share. The device interface, src/device/contract.zig, is on no ground: the owner is asked for it.
+src/device/assembly/bypass.zig                                   # analyses 1: bit-equal bypass, P1 and P2
+src/device/assembly/stage.zig: Remembered, Bypass, heldCount, setField, classes, own_fields, representative    # analyses 1: `Remembered` and what it holds
+src/solver/nonlinear/bypass.zig                                  # analyses 1
+tests/bypass/*                                                   # analyses 1, its tests
+src/device/assembly/root.zig: evaluate, assemble                  # analyses 1: values without slopes (V5); not `assemble` of the technique, which nine callers have
+src/device/assembly/run.zig: evaluate                            # analyses 1: V5
+src/kernel/evaluate.zig: residual                                # analyses 1: V5
+src/vera/evaluate.zig: residual, outputsOf                       # analyses 1: V5; `residual` of the library's interface is asked of the owner
+src/registry/technique.zig                                       # analyses 3, proposal 2: the seam of techniques, with `default_technique` and `forms_lane_batches`
+src/analysis/*: default_technique, forms_lane_batches            # analyses 1 and 3
+src/solver/linear/sparse_lu/nested_dissection/*                  # solver 2: nested dissection
+src/plan/ordering.zig                                            # solver 2
+src/run/admission.zig: dissectedOf, dissectionThatPays, expectedRefactors, holdsWhateverOrder    # solver 2: nested dissection, "its admission, `put_off`"
+src/run/topology.zig: put_off                                    # solver 2
+src/plan/holding.zig: paysWhateverOrder                          # solver 2
+src/plan/factoring.zig: orderingByCounts                         # solver 2
+src/plan/cost.zig: margin                                        # solver 2
+src/solver/linear/sparse_lu/symbolic.zig: Ordering               # solver 2: the tag; the enum goes when it has one left
+src/run/admission.zig: trial, tearingMayPay, Trial               # solver 2: N2's admission
+src/solver/linear/torn_krylov/*                                  # solver 2: the torn solver N2
+src/run/topology.zig: extend                                     # solver 2
+src/core/classes.zig: meshBlocks                                 # solver 2
+src/plan/features.zig: mesh_block_unknowns_min                   # solver 2
+src/plan/registered.zig: iterativePays                           # solver 2
+src/solver/linear/cache.zig: Preconditioner, admits              # solver 2
+src/solver/linear/sparse_lu/schedule.zig                         # solver 2: the inverted solve forms
+src/solver/linear/sparse_lu/solve_forms.zig                      # solver 2
+src/solver/linear/dense_lu.zig                                   # solver 2: dense LU as a member
+src/solver/linear/sparse_lu/relax.zig                            # solver 2: dead
+src/plan/features.zig: sharedRightHandSides                      # run 2: the planner's side of the inverted solve forms
+src/plan/machine.zig: SolveFormRow                               # run 2
+src/plan/place.zig: solveForm                                    # run 2
+src/core/pattern.zig: SlotMap, build, Assembly                   # run 2: `pattern.build`, which the calibration and tests alone call
+src/plan/registered.zig: Contract                                # run 2: no row
+src/plan/root.zig: Contract                                      # run 2: no row
+src/plan/estimate.zig                                            # run 2: the plan's estimate by region
+src/sched/schedule.zig: assertLanesIndependent, forms_lane_batches    # run 2: no row; analyses 3
+src/estimate/*                                                   # run 1
+src/output/measure/Stream.zig                                    # run 2: `.meas` row by row
+src/output/measure/Scan.zig                                      # run 2
+src/output/session.zig: beginStream, endStream, beginSide, endSide, copySide, Stream, Streamed, createSideFile    # run 2: streams and side files
+src/output/measure/card.zig: sample                              # run 2: a waveform sampled by bisection, dead already
+# run 2 speaks of five rows in src/output. Three stand here for certain (the lead, 26 December); `espice` names the others, each with the deck it tried to reach it by, before it cuts.
+# "All crossings in one scan" only if no deck can ask for JITTER. The columns of an expression, the fold, the kept text, one file replacement and the quiet digits serve cards that decks ask for.
+row Measurements taken row by row                                # run 2: its places in Wave, card and passes are shared
+src/frontend/starts.zig: rootOf                                  # frontend 2, "go"
+src/frontend/number.zig: digit                                   # frontend 2, "go"
+row Text on a cache line                                         # frontend 2, "go": `add` and `open`, where two rows live that stay
+src/frontend/files.zig: ends                                     # frontend 2, "go": asked whether it is empty before it is asked; the table itself stays
+keep src/operating_point/root.zig: chord, solveOnNominal, left_shared    # rule 2: the chord on a nominal factor stays
+keep src/solver/linear/sparse_lu/root.zig: solveShared            # rule 2
+keep src/solver/linear/dense_lu.zig: solveDense                  # waves, undecided and shooting call it
+keep src/solver/linear/sparse_lu/solve_forms.zig: solveReplay, Ownership, factorAt    # the chord on a nominal factor stays

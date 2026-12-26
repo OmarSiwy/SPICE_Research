@@ -1,10 +1,9 @@
 //! The host's rows of a machine file: this machine's processor in; its
-//! identity, stream rate, sparse factor's prices, width and thread gain, and
+//! name, cores, sparse factor's prices, width and thread gain, and
 //! each device model's evaluation rows out, each measured through
-//! the core's own code (the sum kernel, the sparse LU, the device stage of
+//! the core's own code (the sparse LU, the device stage of
 //! the spine), never a stand-in.
-//! Cites: build brief 4.9 ("Machine file": per host, sockets, memory
-//! channels, NUMA nodes, thread-scaling rows, the measured lane width per
+//! Cites: build brief 4.9 ("Machine file": per host, thread-scaling rows, the measured lane width per
 //! kernel); docs/REQUESTS.md request 18.
 //!
 //! Contents:
@@ -20,7 +19,6 @@ const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
 const device = @import("device");
-const kernel = @import("kernel");
 const solver = @import("solver");
 const assembly = @import("assembly");
 const plan = @import("plan");
@@ -43,8 +41,6 @@ pub const Sizes = struct {
     factor_front: u32,
     /// Doubles written before each timed factor and solve.
     between_elements: u32,
-    /// Elements of each of the three columns of the stream kernel.
-    stream_elements: usize,
     /// Timed runs of each measurement.
     repeats: u32,
     /// Timed runs a short pass of a model may take: a shared host disturbs it more.
@@ -80,9 +76,6 @@ pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, sizes: Sizes) !Host
     return .{
         .name = try hardware.cpuName(arena, cpuinfo),
         .cores = .{ .value = cores, .evidence = .measured },
-        .sockets = if (cpuinfo) |text| sockets(text) else null,
-        .numa_nodes = numaNodes(io),
-        .stream_gigabytes_per_second = try stream(gpa, io, &all, sizes),
         .factor = try factor(gpa, arena, io, &one, &all, sizes),
         .models = try models(gpa, arena, io, &one, &all, sizes),
     };
@@ -133,55 +126,6 @@ pub fn passTime(gpa: Allocator, io: std.Io, kind: device.Kind, count: u32, pool:
 }
 
 // ---- private ----
-
-/// Distinct `physical id` values of `/proc/cpuinfo`, or null when it lists none.
-fn sockets(text: []const u8) ?Known(u32) {
-    var seen: std.bit_set.Integer(256) = .empty;
-    var lines = std.mem.splitScalar(u8, text, '\n');
-    while (lines.next()) |line| {
-        if (!std.mem.startsWith(u8, line, "physical id")) continue;
-        const colon = std.mem.findScalar(u8, line, ':') orelse continue;
-        const id = std.fmt.parseInt(u8, std.mem.trim(u8, line[colon + 1 ..], " \t"), 10) catch continue;
-        seen.set(id);
-    }
-    const count: u32 = @intCast(seen.count());
-    return if (count == 0) null else .{ .value = count, .evidence = .measured };
-}
-
-/// The `node<N>` directories of `/sys/devices/system/node`, or null when
-/// the system does not list them.
-fn numaNodes(io: std.Io) ?Known(u32) {
-    var directory = std.Io.Dir.openDirAbsolute(io, "/sys/devices/system/node", .{ .iterate = true }) catch return null;
-    defer directory.close(io);
-    var count: u32 = 0;
-    var entries = directory.iterate();
-    while (entries.next(io) catch return null) |entry| {
-        const digits = if (std.mem.startsWith(u8, entry.name, "node")) entry.name["node".len..] else continue;
-        _ = std.fmt.parseInt(u32, digits, 10) catch continue;
-        count += 1;
-    }
-    return if (count == 0) null else .{ .value = count, .evidence = .measured };
-}
-
-/// The rate of the core's two-column sum on every core, counting the
-/// stream's own bytes: two columns read and one written per element.
-fn stream(gpa: Allocator, io: std.Io, pool: *exec.Pool, sizes: Sizes) !Known(f64) {
-    const K = kernel.sum.Sum(2);
-    const n = sizes.stream_elements;
-    const columns = try gpa.alloc(f64, 3 * n);
-    defer gpa.free(columns);
-    for (columns, 0..) |*value, index| value.* = @floatFromInt(index % 1024);
-    const Stream = struct {
-        pool: *exec.Pool,
-        args: exec.HostArgs(K),
-        fn run(work: *const @This()) error{}!void {
-            exec.map(K, work.pool, exec.width_suggested, work.args);
-        }
-    };
-    const work: Stream = .{ .pool = pool, .args = .{ .inputs = .{ columns[0..n], columns[n..][0..n] }, .outputs = .{columns[2 * n ..]}, .params = .{} } };
-    const timed = try timing.time(io, sizes.repeats, &work, Stream.run);
-    return .{ .value = 24 * @as(f64, @floatFromInt(n)) / timed.nanoseconds, .evidence = .measured, .sample = timed.sample };
-}
 
 /// The sparse factor: on a grid under minimum degree the width at which
 /// eight lanes replay fastest and the gain of one lane's replay on every
@@ -343,12 +287,8 @@ fn models(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *e
         var width: exec.Width = .w1;
         if (device.inLanes(kind)) {
             var fastest = std.math.inf(f64);
-            const candidates = std.enums.values(exec.Width);
-            const widths = try arena.alloc(machine.WidthRow, candidates.len);
-            row.widths = widths;
-            for (candidates, widths) |candidate, *width_row| {
+            for (std.enums.values(exec.Width)) |candidate| {
                 const timed = try passTime(gpa, io, kind, typical, one, candidate, repeatsAt(sizes, typical));
-                width_row.* = .{ .width = candidate, .size = typical, .microseconds = timed.nanoseconds * 1e-3, .evidence = .measured, .sample = timed.sample };
                 if (timed.nanoseconds >= fastest) continue;
                 fastest = timed.nanoseconds;
                 width = candidate;
@@ -379,13 +319,6 @@ fn repeatsAt(sizes: Sizes, count: u32) u32 {
 // ---- tests ----
 
 const testing = std.testing;
-
-test "sockets counts the physical ids of /proc/cpuinfo" {
-    // Oracle: a hand-written cpuinfo of two sockets.
-    const text = "processor\t: 0\nmodel name\t: Test CPU @ 1.00GHz\nphysical id\t: 0\n\nprocessor\t: 1\nmodel name\t: Test CPU @ 1.00GHz\nphysical id\t: 1\n";
-    try testing.expectEqual(@as(u32, 2), sockets(text).?.value);
-    try testing.expectEqual(@as(?Known(u32), null), sockets("processor\t: 0\n"));
-}
 
 test "a pass of a hand-written model and of a production model times something" {
     // Oracle: a time must be positive and its sample hold every run.

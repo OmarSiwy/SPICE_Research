@@ -1,5 +1,5 @@
 //! What one session builds once for its circuit's sparsity pattern: the
-//! circuit, the queries, the pins and the contract in; the device layout,
+//! circuit, the queries and the pins in; the device layout,
 //! the technique's system and the linear solvers' symbolic parts out. The
 //! spine (`root.zig`) times it as `symbolic` and shares it, read only, with
 //! every lane batch.
@@ -76,11 +76,11 @@ pub const Topology = struct {
         return if (topology.system.reduced) |*reduced| reduced.split.pattern else topology.system.conductance.pattern;
     }
 
-    /// The held factor's structure where the session pins it, or its
-    /// contract may choose it and the matrix's counts leave it a chance.
+    /// The held factor's structure where the session pins it, or the
+    /// planner may choose it and the matrix's counts leave it a chance.
     /// Call it before `extend`, and count its entries between the two.
     pub fn hold(topology: *Topology, gpa: Allocator, session: Session) Allocator.Error!void {
-        if (!admission.mayHold(session.circuit, session.overrides, session.contract, session.queries)) return;
+        if (!admission.mayHold(session.circuit, session.overrides, session.queries)) return;
         const pattern = topology.factored();
         const order = topology.sparse.column_of_step;
         if (session.overrides.linear == null and !admission.holdingMayPay(session.circuit.isLinear(), pattern, topology.sparse.counts, topology.laneCounts())) return;
@@ -162,9 +162,9 @@ pub const Topology = struct {
         errdefer layout.deinit(gpa);
         const technique = techniques.Module(.charge_flux_mna);
         // The factor's matrix: without the nodes that ideal sources fix, where the whole session allows it (AS1).
-        var fixed = admission.fixedNodes(session.overrides, session.contract, session.queries);
-        const wanted: technique.Wanted = .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session), .blocks = admission.blocksOf(session.overrides, session.contract, session.queries) };
-        if (fixed == .taken_out and admission.mayClose(session.overrides, session.queries, session.parameters)) try layout.closeInner(session.circuit, admission.mayReplay(session.circuit, session.overrides, session.contract, session.parameters));
+        var fixed = admission.fixedNodes(session.overrides, session.queries);
+        const wanted: technique.Wanted = .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session), .blocks = admission.blocksOf(session.overrides, session.queries) };
+        if (fixed == .taken_out and admission.mayClose(session.overrides, session.queries, session.parameters)) try layout.closeInner(session.circuit, admission.mayReplay(session.circuit, session.overrides, session.parameters));
         var begun = try technique.begin(gpa, session.circuit, layout, wanted);
         if (begun.split == null and layout.closed) {
             // No source's node leaves, so the matrix stays whole, and the devices open.
@@ -193,7 +193,7 @@ pub const Topology = struct {
         if (system.replayed == null and !layout.closed) layout.dropBlocks();
         if (system.reduced == null and fixed == .taken_out) fixed = .none;
         const pattern = halves.pattern;
-        var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.contract, session.queries, pool.workerCount());
+        var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.queries, pool.workerCount());
         errdefer if (lanes) |*made| made.deinit();
         return .{ .layout = layout, .system = system, .tied = tied, .sparse = sparse, .lanes = lanes, .fixed_nodes = fixed };
     }

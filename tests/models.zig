@@ -764,11 +764,11 @@ test "every production model's layout passes the start check, and a record that 
     }
 }
 
-test "committed state: accept writes pending only, commit moves it, a snapshot restores evaluation bit for bit" {
+test "committed state: accept writes pending only, an accepted end moves it, and the state put back gives the evaluation bit for bit" {
     // Oracle: a model of the state protocol (build brief 4.4). Evaluation
-    // reads the committed plane alone, so restoring a snapshot restores
-    // every staged output bit for bit; a discarded step leaves the committed
-    // plane as it was; a commit makes the pending plane committed.
+    // reads the committed plane alone, so the plane put back restores
+    // every staged output bit for bit; a rejected step leaves the committed
+    // plane as it was; an accepted one makes the pending plane committed.
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
@@ -816,16 +816,16 @@ test "committed state: accept writes pending only, commit moves it, a snapshot r
 
         assembly.accept(&circuit, layout, &stage, second, &pool, .w1, site);
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(saved), std.mem.sliceAsBytes(stage.state.committed));
-        stage.state.discard(&.{true});
+        stage.state.settle(&.{false});
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(saved), std.mem.sliceAsBytes(stage.state.pending));
 
         assembly.accept(&circuit, layout, &stage, second, &pool, .w1, site);
         const pending = try gpa.dupe(f64, stage.state.pending);
         defer gpa.free(pending);
-        stage.state.commit(&.{true});
+        stage.state.settle(&.{true});
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(pending), std.mem.sliceAsBytes(stage.state.committed));
 
-        stage.state.restore(saved);
+        @memcpy(stage.state.committed, saved);
         assembly.evaluate(.linearize, &circuit, layout, &stage, first, &pool, .w1, site);
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(before), std.mem.sliceAsBytes(stage.cells));
     };
@@ -834,7 +834,7 @@ test "committed state: accept writes pending only, commit moves it, a snapshot r
 
 test "at a step's end a rejected lane keeps its device state bit for bit, and an accepted lane commits its point's" {
     // Oracle: the state protocol (build brief 4.4 and 4.7) on two lanes of
-    // one stateful model: a snapshot of the committed plane taken before the
+    // one stateful model: a copy of the committed plane taken before the
     // step, which a rejected lane must still hold after `acceptStep`, and
     // `accept` alone at the accepted lane's point, which that lane must hold.
     const gpa = testing.allocator;
@@ -883,7 +883,7 @@ test "at a step's end a rejected lane keeps its device state bit for bit, and an
         assembly.accept(&circuit, layout, &stage, second, &pool, .w1, site);
         const expected = try gpa.dupe(f64, stage.state.pending);
         defer gpa.free(expected);
-        stage.state.discard(&.{ true, true });
+        stage.state.settle(&.{ false, false });
 
         // The next step: lane 0 accepted, lane 1 rejected.
         assembly.acceptStep(&circuit, layout, &stage, second, &.{ true, false }, &pool, .w1, site);

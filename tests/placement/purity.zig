@@ -21,7 +21,6 @@ const Features = plan.Features;
 const Input = struct {
     machine: *const Machine,
     features: Features,
-    contract: plan.Contract = .{},
     overrides: plan.Overrides = .{},
 };
 
@@ -68,7 +67,7 @@ fn bytesOf(gpa: std.mem.Allocator, outcome: plan.Error!plan.Plan, refused: ?plan
     errdefer text.deinit();
     if (outcome) |placed| {
         try testing.expectEqual(@as(?plan.Refusal, null), refused);
-        try placed.write(&text.writer);
+        try std.zon.stringify.serialize(placed, .{}, &text.writer);
     } else |cause| {
         try testing.expectEqual(cause, refused.?.cause);
         try text.writer.print("refused {t}: {t}\n", .{ refused.?.field, cause });
@@ -91,23 +90,16 @@ fn generate(random: std.Random, models: *[3]plan.ModelCount) Features {
     return .{
         .family = family,
         .unknowns = unknowns,
-        .devices = random.uintAtMost(u32, 40_000),
         .jacobian_nonzeros = @as(u64, unknowns) * 6,
         .factor_nonzeros = factor_nonzeros,
-        .newton_iterations = random.uintAtMost(u32, 40),
-        .time_steps = if (family == .transient) random.intRangeAtMost(u32, 1, 10_000) else 1,
-        .frequencies = if (family == .frequency) random.uintAtMost(u32, 200) else 0,
-        .parameters = random.uintAtMost(u32, 4),
         .samples = if (random.boolean()) 1 else random.intRangeAtMost(u32, 2, 1_024),
         .lanes = if (random.boolean()) 1 else random.intRangeAtMost(u32, 2, 16_384),
         .linear_parasitic_share = random.float(f64),
         .duplicate_state_fraction = if (random.boolean()) 0 else random.float(f64),
         .factor_pairs = @as(u64, unknowns) * pairs_per_unknown,
-        .widest_front = random.uintAtMost(u32, 3_600),
         .models = models[0..model_count],
         .krylov_iterations = if (random.boolean()) null else random.intRangeAtMost(u32, 1, 80),
         .scaled_condition = if (random.boolean()) null else std.math.pow(f64, 10, 12 * random.float(f64)),
-        .hints = .{ .linear = random.boolean(), .stiff = random.boolean(), .oscillatory = random.boolean() },
     };
 }
 
@@ -131,14 +123,10 @@ fn problem(family: plan.Family, lanes: u32, models: []const plan.ModelCount) Fea
     return .{
         .family = family,
         .unknowns = 5_000,
-        .devices = 8_002,
         .jacobian_nonzeros = 30_000,
         .factor_nonzeros = 100_000,
-        .newton_iterations = 3,
-        .time_steps = 2_000,
         .lanes = lanes,
         .factor_pairs = 1_000_000,
-        .widest_front = 40,
         .models = models,
     };
 }
@@ -149,14 +137,10 @@ fn thickProblem(unknowns: u32, pairs: u64) Features {
     return .{
         .family = .transient,
         .unknowns = unknowns,
-        .devices = 10_000,
         .jacobian_nonzeros = @as(u64, unknowns) * 8,
         .factor_nonzeros = pairs / 100,
-        .newton_iterations = 3,
-        .time_steps = 370,
         .linear_parasitic_share = 0.8,
         .factor_pairs = pairs,
-        .widest_front = 615,
         .krylov_iterations = 30,
         .scaled_condition = 1.8e6,
     };
@@ -165,15 +149,14 @@ fn thickProblem(unknowns: u32, pairs: u64) Features {
 test "place reaches only immutable plain data, so no clock, allocator or file is in its reach" {
     // Oracle: the standard library itself. On Zig 0.17 every clock is `std.Io.Clock.now(io)`
     // and every file and thread hangs off a `std.Io`; memory comes from an `Allocator`. Each
-    // carries a function table and a mutable opaque pointer. `place` takes four values whose
+    // carries a function table and a mutable opaque pointer. `place` takes three values whose
     // every reachable part is a number, an enum or a const pointer to more of the same, so
     // none of them can be among its arguments; the controls show the check rejects each one.
     const signature = @typeInfo(@TypeOf(plan.place)).@"fn";
-    try testing.expectEqual(4, signature.param_types.len);
+    try testing.expectEqual(3, signature.param_types.len);
     try testing.expectEqual(*const Machine, signature.param_types[0].?);
     try testing.expectEqual(*const Features, signature.param_types[1].?);
-    try testing.expectEqual(plan.Contract, signature.param_types[2].?);
-    try testing.expectEqual(plan.Overrides, signature.param_types[3].?);
+    try testing.expectEqual(plan.Overrides, signature.param_types[2].?);
     inline for (signature.param_types) |param| try testing.expect(comptime isPlainData(param.?));
     try testing.expect(comptime isPlainData(signature.return_type.?));
 
@@ -193,15 +176,15 @@ test "place gives the same bytes at compile time, at run time, and from a copy o
     const gpa = testing.allocator;
     const inputs = comptime [_]Input{
         .{ .machine = &machines.laptop, .features = problem(.transient, 8_192, &.{}) },
-        .{ .machine = &machines.laptop, .features = thickProblem(73_000, 146_000_000), .contract = .{ .proven = .full } },
-        .{ .machine = &machines.laptop, .features = thickProblem(73_000, 146_000_000), .contract = .reference, .overrides = .{ .linear = .torn_krylov } },
+        .{ .machine = &machines.laptop, .features = thickProblem(73_000, 146_000_000) },
+        .{ .machine = &machines.laptop, .features = thickProblem(73_000, 146_000_000), .overrides = .{ .linear = .torn_krylov } },
     };
     inline for (inputs) |input| {
         const at_compile_time = comptime blk: {
             @setEvalBranchQuota(1_000_000);
             break :blk .{
-                plan.place(input.machine, &input.features, input.contract, input.overrides),
-                plan.refusal(input.machine, &input.features, input.contract, input.overrides),
+                plan.place(input.machine, &input.features, input.overrides),
+                plan.refusal(input.machine, &input.features, input.overrides),
             };
         };
         const expected = try bytesOf(gpa, at_compile_time[0], at_compile_time[1]);
@@ -209,8 +192,8 @@ test "place gives the same bytes at compile time, at run time, and from a copy o
 
         const at_run_time = try bytesOf(
             gpa,
-            plan.place(input.machine, &input.features, input.contract, input.overrides),
-            plan.refusal(input.machine, &input.features, input.contract, input.overrides),
+            plan.place(input.machine, &input.features, input.overrides),
+            plan.refusal(input.machine, &input.features, input.overrides),
         );
         defer gpa.free(at_run_time);
         try testing.expectEqualStrings(expected, at_run_time);
@@ -218,53 +201,43 @@ test "place gives the same bytes at compile time, at run time, and from a copy o
         const copy = try gpa.create(Features);
         defer gpa.destroy(copy);
         copy.* = input.features;
-        const from_copy = try bytesOf(gpa, plan.place(input.machine, copy, input.contract, input.overrides), plan.refusal(input.machine, copy, input.contract, input.overrides));
+        const from_copy = try bytesOf(gpa, plan.place(input.machine, copy, input.overrides), plan.refusal(input.machine, copy, input.overrides));
         defer gpa.free(from_copy);
         try testing.expectEqualStrings(expected, from_copy);
     }
 }
 
 test "changing only the machine file never changes the combination" {
-    // Oracle: the same problem, contract and pins planned on a machine with no row and no
+    // Oracle: the same problem and pins planned on a machine with no row and no
     // card. On every other machine the combination, the class and the reason of each of
     // its choices, and any refused pin must be the same; only the placement may move, and
     // it must move somewhere, or the test proved nothing.
     var prng: std.Random.DefaultPrng = .init(0x5EED_0F_91A4);
     const random = prng.random();
-    const contracts = [_]plan.Contract{
-        .{},
-        .reference,
-        .{ .proven = .full },
-        .{ .ceiling = .exact, .proven = .full },
-        .{ .ceiling = .rounding, .proven = .full },
-        .{ .ceiling = .tolerance, .proven = .initMany(&.{ .torn_krylov, .nested_dissection }) },
-    };
     var placements_moved: u32 = 0;
     var refusals: u32 = 0;
-    for (0..400) |_| {
+    for (0..2_400) |_| {
         var models: [3]plan.ModelCount = undefined;
         const features = generate(random, &models);
         const overrides: plan.Overrides = if (random.boolean()) .{} else generatePins(random);
-        for (contracts) |contract| {
-            const oracle = plan.place(machine_set[0], &features, contract, overrides);
-            const oracle_refusal = plan.refusal(machine_set[0], &features, contract, overrides);
-            for (machine_set[1..]) |machine| {
-                const placed = plan.place(machine, &features, contract, overrides);
-                try testing.expectEqual(oracle_refusal, plan.refusal(machine, &features, contract, overrides));
-                const expected = oracle catch |cause| {
-                    try testing.expectError(cause, placed);
-                    refusals += 1;
-                    continue;
-                };
-                const actual = try placed;
-                try testing.expectEqual(expected.what, actual.what);
-                inline for (comptime std.enums.values(plan.Field)) |field| {
-                    if (comptime !@hasField(plan.Combination, @tagName(field))) continue;
-                    try testing.expectEqual(expected.classOf(field), actual.classOf(field));
-                    try testing.expectEqual(expected.reasonOf(field), actual.reasonOf(field));
-                }
-                placements_moved += @intFromBool(!std.meta.eql(expected.where, actual.where));
+        const oracle = plan.place(machine_set[0], &features, overrides);
+        const oracle_refusal = plan.refusal(machine_set[0], &features, overrides);
+        for (machine_set[1..]) |machine| {
+            const placed = plan.place(machine, &features, overrides);
+            try testing.expectEqual(oracle_refusal, plan.refusal(machine, &features, overrides));
+            const expected = oracle catch |cause| {
+                try testing.expectError(cause, placed);
+                refusals += 1;
+                continue;
+            };
+            const actual = try placed;
+            try testing.expectEqual(expected.what, actual.what);
+            inline for (comptime std.enums.values(plan.Field)) |field| {
+                if (comptime !@hasField(plan.Combination, @tagName(field))) continue;
+                try testing.expectEqual(expected.classOf(field), actual.classOf(field));
+                try testing.expectEqual(expected.reasonOf(field), actual.reasonOf(field));
             }
+            placements_moved += @intFromBool(!std.meta.eql(expected.where, actual.where));
         }
     }
     try testing.expect(placements_moved > 1_000);

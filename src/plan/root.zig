@@ -1,18 +1,17 @@
-//! The `plan` module: the planner. A machine file, problem features, the
-//! accuracy contract and the caller's pins in; one plan per query out, as
-//! plain data and as text. Imports `core`, `probe` and `exec`. Re-exports only.
+//! The `plan` module: the planner. A machine file, problem features and
+//! the caller's pins in; one plan per query out, as
+//! plain data and as text. Imports `core` and `exec`. Re-exports only.
 //! Cites: build brief 4.9; docs/ARCHITECTURE.md section 14.
 //!
 //! Contents:
 //! - `pub const machine`: the machine file, its reader and its writer.
 //! - `pub const cost`: the prices a plan is decided on.
 //! - `pub const holding`: what a held factor costs against an exact one.
-//! - `pub const ordering`: the admission of nested dissection by counts, at the symbolic step.
 //! - `pub const FactorPrice`: the form of an exact factor's price (`factor_price.zig`).
-//! - features (`features.zig`): `Family`, `Hints`, `ModelCount`, `Factor`, `FixedNodes`, `ReplayBar`, `Features`, `thick_pairs_per_unknown`, `mesh_block_unknowns_min`
-//! - the registered items (`registered.zig`): `Class`, `Item`, `ItemSet`, `Contract`, `replay_instances_min`
+//! - features (`features.zig`): `Family`, `ModelCount`, `FixedNodes`, `ReplayBar`, `Features`, `mesh_block_unknowns_min`
+//! - the registered items (`registered.zig`): `Class`, `Item`, `replay_instances_min`
 //! - the plan (`plan.zig`): `Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`,
-//!   `Initialiser`, `Bypass`, `Estimator`, `Sweep`, `Unknowns`, `Ordering`, `SolveForm`, `Combination`,
+//!   `Initialiser`, `Bypass`, `Estimator`, `Sweep`, `Unknowns`, `Ordering`, `Combination`,
 //!   `Placement`, `Field`, `Reason`, `Basis`, `Overrides`, `Plan`
 //! - placement (`place.zig`): `Error`, `Refusal`, `place`, `refusal`, `modelWidths`,
 //!   `windowWidth`
@@ -30,24 +29,17 @@ pub const cost = @import("cost.zig");
 pub const holding = @import("holding.zig");
 /// The form of an exact factor's price.
 pub const FactorPrice = @import("factor_price.zig").FactorPrice;
-/// Whether nested dissection's factor structure is worth building: `worthOrdering`, `pays`.
-pub const ordering = @import("ordering.zig");
 
 pub const Family = features.Family;
-pub const Hints = features.Hints;
 pub const ModelCount = features.ModelCount;
-pub const Factor = features.Factor;
 pub const FixedNodes = features.FixedNodes;
 pub const ReplayBar = features.ReplayBar;
 pub const Features = features.Features;
-pub const thick_pairs_per_unknown = features.thick_pairs_per_unknown;
 pub const mesh_block_unknowns_min = features.mesh_block_unknowns_min;
 
 pub const Class = registered.Class;
 pub const Item = registered.Item;
 pub const replay_instances_min = registered.replay_instances_min;
-pub const ItemSet = registered.Set;
-pub const Contract = registered.Contract;
 
 pub const Technique = planning.Technique;
 pub const Nonlinear = planning.Nonlinear;
@@ -61,7 +53,6 @@ pub const Estimator = planning.Estimator;
 pub const Sweep = planning.Sweep;
 pub const Unknowns = planning.Unknowns;
 pub const Ordering = planning.Ordering;
-pub const SolveForm = planning.SolveForm;
 pub const Combination = planning.Combination;
 pub const Placement = planning.Placement;
 pub const Field = planning.Field;
@@ -85,7 +76,6 @@ test {
     _ = cost;
     _ = holding;
     _ = @import("factor_price.zig");
-    _ = ordering;
     _ = registered;
     _ = planning;
     _ = placing;

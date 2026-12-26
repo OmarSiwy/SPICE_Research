@@ -43,7 +43,7 @@ pub fn main(init: std.process.Init) !void {
     // serves every case: case names, `workers=<n>` for the full pool's size
     // (default: the cores the process may use), `width=w1|w2|w4|w8` to
     // pin the lane width, and `linear=`, `preconditioner=`, `ordering=`,
-    // `solve_form=`, `bypass=`, `initialiser=` or `estimator=` with a value
+    // `bypass=`, `initialiser=` or `estimator=` with a value
     // of that plan field to pin it, and `machine=<file>` to price against
     // that machine file instead of the bench's own (each case's plan is then
     // printed after its table).
@@ -103,11 +103,11 @@ pub fn main(init: std.process.Init) !void {
 // ---- private ----
 
 /// Pins the plan field `argument` names (`<field>=<value>`, one of
-/// `linear`, `preconditioner`, `ordering`, `solve_form`, `bypass`,
+/// `linear`, `preconditioner`, `ordering`, `bypass`,
 /// `initialiser`, `estimator`); false when it
 /// names none of them. `InvalidPin` when the value is no value of the field.
 fn pinned(overrides: *@TypeOf(bottleneck.pins), argument: []const u8) error{InvalidPin}!bool {
-    inline for (.{ "linear", "preconditioner", "ordering", "solve_form", "bypass", "initialiser", "estimator" }) |field| {
+    inline for (.{ "linear", "preconditioner", "ordering", "bypass", "initialiser", "estimator" }) |field| {
         if (std.mem.startsWith(u8, argument, field ++ "=")) {
             const Value = @typeInfo(@FieldType(@TypeOf(bottleneck.pins), field)).optional.child;
             @field(overrides, field) = std.meta.stringToEnum(Value, argument[field.len + 1 ..]) orelse return error.InvalidPin;

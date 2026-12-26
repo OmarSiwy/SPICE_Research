@@ -14,7 +14,6 @@
 //!
 //! Contents:
 //! - `pub fn scatterScaled(pool: *exec.Pool, width: exec.Width, weights: []const f64, slots: []const u32, values: []const f64, out: []f64) void`
-//! - `pub fn residual(pool: *exec.Pool, width: exec.Width, weights: []const f64, currents: []const f64, charges: []const f64, history: []const f64, out: []f64) void`
 //! - `pub fn rate(pool: *exec.Pool, width: exec.Width, weights: []const f64, charges: []const f64, history: []const f64, out: []f64) void`
 //! - `pub fn history(pool: *exec.Pool, width: exec.Width, weights: [4][]const f64, planes: [4][]const f64, out: []f64) void`
 
@@ -52,31 +51,6 @@ pub fn scatterScaled(pool: *exec.Pool, width: exec.Width, weights: []const f64, 
             for (shared.slots, 0..) |slot, source| {
                 const at = laneIndex(slot, first, lanes);
                 F.store(shared.out, at, F.load(shared.out, at) + weight * F.load(shared.values, laneIndex(source, first, lanes)));
-            }
-        }
-    }.group);
-}
-
-/// `out = currents + weights[lane] * charges + history`, entry by entry and
-/// lane by lane: the residual of a transient step from the currents and the
-/// charges at the iterate and the step's history part of `dq/dt`.
-/// Allocates nothing. Asserts planes of one length, a whole number of lanes.
-pub fn residual(pool: *exec.Pool, width: exec.Width, weights: []const f64, currents: []const f64, charges: []const f64, history_plane: []const f64, out: []f64) void {
-    const lane_count: u32 = @intCast(weights.len);
-    assert(out.len % lane_count == 0);
-    assert(currents.len == out.len);
-    assert(charges.len == out.len);
-    assert(history_plane.len == out.len);
-    const Context = struct { weights: []const f64, currents: []const f64, charges: []const f64, history: []const f64, out: []f64 };
-    const context: Context = .{ .weights = weights, .currents = currents, .charges = charges, .history = history_plane, .out = out };
-    groups.run(pool, width, lane_count, &context, struct {
-        fn group(comptime F: type, shared: *const Context, first: usize) void {
-            const lanes = shared.weights.len;
-            const weight = F.load(shared.weights, first);
-            for (0..shared.out.len / lanes) |entry| {
-                const at = laneIndex(entry, first, lanes);
-                const dynamic = weight * F.load(shared.charges, at) + F.load(shared.history, at);
-                F.store(shared.out, at, F.load(shared.currents, at) + dynamic);
             }
         }
     }.group);
@@ -147,11 +121,9 @@ test "every lane is scaled by its own weight and equals its run alone, at every 
     const slots = [_]u32{ 2, 0 };
     var values: [2 * lanes]f64 = undefined;
     for (&values, 0..) |*v, i| v.* = 0.25 * @as(f64, @floatFromInt(i + 1));
-    var currents: [3 * lanes]f64 = undefined;
     var charges: [3 * lanes]f64 = undefined;
     var past: [3 * lanes]f64 = undefined;
-    for (&currents, &charges, &past, 0..) |*c, *q, *h, i| {
-        c.* = @as(f64, @floatFromInt(i)) - 4;
+    for (&charges, &past, 0..) |*q, *h, i| {
         q.* = 1e-12 * @as(f64, @floatFromInt(i * i));
         h.* = 1e-3 / @as(f64, @floatFromInt(i + 1));
     }
@@ -159,20 +131,19 @@ test "every lane is scaled by its own weight and equals its run alone, at every 
         var matrix: [3 * lanes]f64 = @splat(1);
         scatterScaled(&pool, width, &weights, &slots, &values, &matrix);
         var out: [3 * lanes]f64 = undefined;
-        residual(&pool, width, &weights, &currents, &charges, &past, &out);
+        rate(&pool, width, &weights, &charges, &past, &out);
         for (0..lanes) |lane| {
             var one_matrix: [3]f64 = @splat(1);
             var one_values: [2]f64 = undefined;
             for (&one_values, 0..) |*v, s| v.* = values[laneIndex(s, lane, lanes)];
             scatterScaled(&pool, .w1, weights[lane..][0..1], &slots, &one_values, &one_matrix);
             var one_out: [3]f64 = undefined;
-            var parts: [3][3]f64 = undefined;
+            var parts: [2][3]f64 = undefined;
             for (0..3) |entry| {
-                parts[0][entry] = currents[laneIndex(entry, lane, lanes)];
-                parts[1][entry] = charges[laneIndex(entry, lane, lanes)];
-                parts[2][entry] = past[laneIndex(entry, lane, lanes)];
+                parts[0][entry] = charges[laneIndex(entry, lane, lanes)];
+                parts[1][entry] = past[laneIndex(entry, lane, lanes)];
             }
-            residual(&pool, .w1, weights[lane..][0..1], &parts[0], &parts[1], &parts[2], &one_out);
+            rate(&pool, .w1, weights[lane..][0..1], &parts[0], &parts[1], &one_out);
             for (0..3) |entry| {
                 try testing.expectEqual(@as(u64, @bitCast(one_matrix[entry])), @as(u64, @bitCast(matrix[laneIndex(entry, lane, lanes)])));
                 try testing.expectEqual(@as(u64, @bitCast(one_out[entry])), @as(u64, @bitCast(out[laneIndex(entry, lane, lanes)])));

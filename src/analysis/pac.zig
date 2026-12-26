@@ -20,9 +20,7 @@
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Params = struct`: one PAC sweep.
-//! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn evaluations(params: Params, circuit: *const Circuit) u64`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn excess(context: anytype, lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) ?registry.analysis.Excess`
@@ -79,23 +77,9 @@ pub const Params = struct {
     sidebands: u16 = 2,
 };
 
-/// What a sweep publishes on `circuit`: the sideband's frequency, then every unknown, complex.
-pub fn schema(circuit: *const Circuit) core.QuerySchema {
-    assert(circuit.unknown_count >= 1);
-    return .{ .kind = .pac, .columns = circuit.unknown_count + 1, .portless = false, .plotname = "PAC Analysis", .scale = "frequency" };
-}
-
 /// A sweep needs its periodic steady state first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
     return .{ .analyses = .{ "pss", "", "", "" }, .params = .{ params.periodic, 0, 0, 0 }, .count = 1 };
-}
-
-/// One evaluation of every instance at every sample of the orbit (an estimate of 17).
-pub fn evaluations(params: Params, circuit: *const Circuit) u64 {
-    _ = params;
-    var instances: u64 = 0;
-    for (circuit.batches) |batch| instances += batch.instance_count;
-    return 17 * instances;
 }
 
 /// What one lane batch runs on, as an operating point's.

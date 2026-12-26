@@ -230,14 +230,12 @@ pub const Krylov = solver.linear.system.Totals;
 pub const required = [_]conform.Required{
     .{ .name = "name", .signature = "pub const name: []const u8", .shape = .text },
     .{ .name = "Params", .signature = "pub const Params: type", .shape = .type_declaration },
-    .{ .name = "schema", .signature = "pub fn schema(circuit: *const core.circuit.Circuit) core.QuerySchema", .shape = .{ .signature = Schema } },
     .{ .name = "requires", .signature = "pub const requires: core.requirements.Set", .shape = .{ .exactly = core.requirements.Set } },
     .{ .name = "default_technique", .signature = "pub const default_technique = .<file in src/technique>", .shape = .link },
     .{ .name = "forms_lane_batches", .signature = "pub const forms_lane_batches: bool", .shape = .flag },
     .{ .name = "family", .signature = "pub const family = .<tag of plan.Family>", .shape = .literal },
     .{ .name = "iterations_estimate", .signature = "pub const iterations_estimate: u32", .shape = .count },
     .{ .name = "depends", .signature = "pub fn depends(params: Params) registry.analysis.Prerequisites", .shape = .{ .signature = Depends } },
-    .{ .name = "evaluations", .signature = "pub fn evaluations(params: Params, circuit: *const core.circuit.Circuit) u64", .shape = .{ .signature = Evaluations } },
     .{ .name = "run", .signature = "pub fn run(comptime technique: <tag of the technique registry>, gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void", .shape = .{ .generic = Run } },
 };
 
@@ -267,20 +265,9 @@ pub fn entry(comptime M: type, comptime path: []const u8, comptime Technique: ty
 
 // ---- private ----
 
-/// The type of `schema`: what a query of the analysis publishes on a circuit.
-fn Schema(comptime M: type) type {
-    _ = M;
-    return fn (circuit: *const core.circuit.Circuit) core.QuerySchema;
-}
-
 /// The type of `depends`: the queries one parameter row needs run first.
 fn Depends(comptime M: type) type {
     return fn (params: M.Params) Prerequisites;
-}
-
-/// The type of `evaluations`: the planner's estimate of one row's device evaluations on a circuit.
-fn Evaluations(comptime M: type) type {
-    return fn (params: M.Params, circuit: *const core.circuit.Circuit) u64;
 }
 
 /// The types of `run`, as the spine calls it once per lane batch: the

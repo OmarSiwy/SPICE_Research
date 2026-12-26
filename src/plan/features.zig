@@ -9,21 +9,11 @@
 //!
 //! Contents:
 //! - `pub const Family = enum(u8)`: the lane family of a query.
-//! - `pub const Hints = struct`: what the caller knows about the circuit's behaviour.
 //! - `pub const ModelCount = struct`: one device batch.
-//! - `pub const Factor = struct`: what one ordering gives the factor.
 //! - `pub const FixedNodes = enum`: what became of the nodes that ideal sources fix.
 //! - `pub const ReplayBar = enum`: what replay on a budget was not judged with.
 //! - `pub const Features = struct`: the planner's whole view of a problem.
-//!     - `pub fn withFactor(features: Features, factor: Factor) Features
-//!     - `pub fn passes(features: Features) u64`
-//!     - `pub fn refactors(features: Features) u64`
-//!     - `pub fn rightHandSides(features: Features) u64`
-//!     - `pub fn sharedRightHandSides(features: Features) u64`
-//!     - `pub fn pairsPerUnknown(features: Features) f64`
-//!     - `pub fn thick(features: Features) bool`
 //! - `pub const mesh_block_unknowns_min: u32`: the smallest supply mesh N2 tears out.
-//! - `pub const thick_pairs_per_unknown: f64`: where a block starts to count as thick.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -40,17 +30,6 @@ pub const Family = enum(u8) {
     periodic,
     /// Small-signal frequency points: AC, noise, S-parameters.
     frequency,
-};
-
-/// What the caller knows about the circuit's behaviour. Each hint is
-/// independent of the others; all false means nothing is known.
-pub const Hints = struct {
-    /// Linear or mildly nonlinear: few harmonics carry the response.
-    linear: bool = false,
-    /// Widely separated time constants.
-    stiff: bool = false,
-    /// An autonomous oscillator sets the fast time scale.
-    oscillatory: bool = false,
 };
 
 /// One device batch of the circuit: the instances that share a kernel and a
@@ -78,20 +57,6 @@ pub const ModelCount = struct {
     replays: bool = false,
 };
 
-/// What one ordering gives a block's factor: the planner's three objectives
-/// (fill, critical-path depth, widest front) and the share of the work in
-/// wide fronts. The symbolic step counts it (`sparse_lu.Counts`).
-pub const Factor = struct {
-    /// nnz(L+U).
-    nonzeros: u64,
-    /// F: multiply-add pairs of one refactor.
-    pairs: u64,
-    /// Order of the widest front.
-    widest_front: u32,
-    /// The share of F in wide fronts, 0 to 1.
-    wide_front_share: f64,
-};
-
 /// What the symbolic step did with the nodes that ideal sources fix.
 pub const FixedNodes = enum(u8) {
     /// They are out of the factored matrix.
@@ -102,8 +67,6 @@ pub const FixedNodes = enum(u8) {
     read_whole,
     /// A supply mesh may be torn out of it.
     mesh_may_tear,
-    /// The contract allows no rounding class.
-    contract_forbids,
     /// The pinned solver takes the whole matrix.
     other_solver,
 };
@@ -131,22 +94,10 @@ pub const Features = struct {
     unknowns: u32,
     /// Whether no device moves the matrix (`Circuit.isLinear`): an exact factor stands while the step's length does.
     linear: bool = false,
-    /// m: device instances, all models together.
-    devices: u32,
     /// z: structural nonzeros of that matrix.
     jacobian_nonzeros: u64,
     /// z_LU, nnz(L+U): structural nonzeros of the factors.
     factor_nonzeros: u64,
-    /// I: Newton iterations per solved point. 0 for a linear solve.
-    newton_iterations: u32,
-    /// T_s: time points solved; 1 for an operating point.
-    time_steps: u32 = 1,
-    /// S: fast-time samples of a periodic analysis.
-    fast_samples: u32 = 1,
-    /// N_f: frequency points, each one complex factorisation.
-    frequencies: u32 = 0,
-    /// P: parameters of a sensitivity; each adds one right-hand side.
-    parameters: u32 = 0,
     /// M: samples of an ensemble.
     samples: u32 = 1,
     /// p: the declared population of the lane family this query belongs to
@@ -167,14 +118,6 @@ pub const Features = struct {
 
     /// F: multiply-add pairs of one numeric refactor.
     factor_pairs: u64,
-    /// Order of the widest front.
-    widest_front: u32,
-    /// The share of F in wide fronts, once known.
-    wide_front_share: ?f64 = null,
-    /// The factor under nested dissection, when the symbolic step built it
-    /// (a pin, or counts that repay it, `plan.ordering.pays`); the four
-    /// fields above are minimum degree's.
-    dissected: ?Factor = null,
     /// Whether the symbolic step laid the thin factor's rows out in lanes
     /// (a pin, or counts that repay it, `run.admission.lanesPay`).
     rows_in_lanes: bool = false,
@@ -200,96 +143,9 @@ pub const Features = struct {
     krylov_iterations: ?u32 = null,
     /// The condition number of the Jacobian after diagonal scaling.
     scaled_condition: ?f64 = null,
-    hints: Hints = .{},
-
-    /// Device-evaluation passes of one lane: I x T_s.
-    pub fn passes(features: Features) u64 {
-        assert(features.time_steps >= 1);
-        return @as(u64, features.newton_iterations) * features.time_steps;
-    }
-
-    /// Numeric factorisations of one lane: one per pass and one per frequency.
-    pub fn refactors(features: Features) u64 {
-        return features.passes() + features.frequencies;
-    }
-
-    /// Right-hand sides solved against one factor at a time: every lane,
-    /// and for each one solve per sensitivity parameter besides its own.
-    pub fn rightHandSides(features: Features) u64 {
-        assert(features.lanes >= 1);
-        return @as(u64, features.lanes) * (1 + @as(u64, features.parameters));
-    }
-
-    /// Right-hand sides one lane's factor serves at once: its own and one
-    /// per sensitivity parameter.
-    pub fn sharedRightHandSides(features: Features) u64 {
-        return 1 + @as(u64, features.parameters);
-    }
-
-    /// F/n: refactor pairs per unknown, the thickness of the factor.
-    /// Asserts that the circuit has at least one unknown.
-    pub fn pairsPerUnknown(features: Features) f64 {
-        assert(features.unknowns >= 1);
-        return @as(f64, @floatFromInt(features.factor_pairs)) / @as(f64, @floatFromInt(features.unknowns));
-    }
-
-    /// Whether the factor is a thick block: F/n at or above `thick_pairs_per_unknown`.
-    pub fn thick(features: Features) bool {
-        return features.pairsPerUnknown() >= thick_pairs_per_unknown;
-    }
-
-    /// The same problem with the factor `factor` describes in place of the
-    /// incumbent's: what the prices of a plan under another ordering read.
-    /// Asserts that the factor holds at least the matrix's own entries.
-    pub fn withFactor(features: Features, factor: Factor) Features {
-        assert(factor.nonzeros >= features.jacobian_nonzeros);
-        assert(factor.wide_front_share >= 0);
-        var priced = features;
-        priced.factor_nonzeros = factor.nonzeros;
-        priced.factor_pairs = factor.pairs;
-        priced.widest_front = factor.widest_front;
-        priced.wide_front_share = factor.wide_front_share;
-        return priced;
-    }
 };
 
 /// The fewest unknowns a supply mesh holds to be torn into a block of its
 /// own (`core.classes.meshBlocks`, N2): one pivot block's width (G1), so
 /// a block's own factor and its bridge repay their set-up.
 pub const mesh_block_unknowns_min: u32 = 64;
-
-/// F/n from which a block counts as thick. It is the per-unknown bar of
-/// ESpice's device-LU rule (F/n >= 500), the same class of factor that
-/// nested dissection is registered for.
-pub const thick_pairs_per_unknown: f64 = 500;
-
-// ---- tests ----
-
-test "Features derives its work counts from the symbols" {
-    // Oracle: hand arithmetic. A transient of 100 points at 3 iterations is 300 passes; with
-    // 5 frequencies 305 factorisations; 8 lanes with 2 parameters are 24 right-hand sides.
-    const features: Features = .{
-        .family = .transient,
-        .unknowns = 1_000,
-        .devices = 400,
-        .jacobian_nonzeros = 5_000,
-        .factor_nonzeros = 20_000,
-        .newton_iterations = 3,
-        .time_steps = 100,
-        .frequencies = 5,
-        .parameters = 2,
-        .lanes = 8,
-        .factor_pairs = 600_000,
-        .widest_front = 30,
-    };
-    try std.testing.expectEqual(@as(u64, 300), features.passes());
-    try std.testing.expectEqual(@as(u64, 305), features.refactors());
-    try std.testing.expectEqual(@as(u64, 24), features.rightHandSides());
-    try std.testing.expectEqual(@as(f64, 600), features.pairsPerUnknown());
-    try std.testing.expect(features.thick());
-    var thin = features;
-    thin.factor_pairs = 499_999;
-    try std.testing.expect(!thin.thick());
-    const dissected = features.withFactor(.{ .nonzeros = 30_000, .pairs = 300_000, .widest_front = 40, .wide_front_share = 0 });
-    try std.testing.expectEqual(@as(f64, 300), dissected.pairsPerUnknown());
-}

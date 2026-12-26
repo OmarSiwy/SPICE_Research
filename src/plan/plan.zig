@@ -10,28 +10,24 @@
 //! Contents:
 //! - `pub const Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`, `Initialiser`,
 //!   `Bypass`, `Estimator`, `Sweep`: the names of one combination, per purpose.
-//! - `pub const Unknowns`, `Ordering`, `SolveForm`: the names of three placement choices.
+//! - `pub const Unknowns`, `Ordering`: the names of two placement choices.
 //! - `pub const Combination = struct`: what is computed.
 //! - `pub const Placement = struct`: where and how it runs.
-//! - `pub const Field = enum(u8)`: one choice of a plan.
+//! - `pub const Field`: one choice of a plan, an enum of the names in the two above.
 //! - `pub const field_count`: how many there are.
 //! - `pub const Reason = enum(u8)`: why a choice came out as it did.
 //!     - `pub fn text(reason: Reason) []const u8`
 //! - `pub const Basis = enum(u8)`: what the price of an evaluation rests on.
-//!     - `pub fn text(basis: Basis) []const u8`
-//! - `pub const Overrides = struct`: the caller's pins.
+//! - `pub const Overrides`: the caller's pins, one optional a choice.
 //! - `pub const Plan = struct`
 //!     - `pub fn classOf(plan: Plan, field: Field) Class`
 //!     - `pub fn reasonOf(plan: Plan, field: Field) Reason`
 //!     - `pub fn workers(plan: Plan, available: u32) u32`
-//!     - `pub fn estimate(plan: Plan, region: probe.Region) ?f64`
 //!     - `pub fn print(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void`
-//!     - `pub fn write(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
-const probe = @import("probe");
 const exec = @import("exec");
 const Class = @import("registered.zig").Class;
 
@@ -69,16 +65,12 @@ pub const Sweep = enum(u8) { none, cold, warm };
 /// those left when each node an ideal source ties to ground, and the
 /// source's current, are read off their own rows (`linear.reduction`).
 pub const Unknowns = enum(u8) { whole, reduced };
-/// The ordering of the factor. The first two reduce its fill; independent
+/// The ordering of the factor. Minimum degree reduces its fill; independent
 /// sets make a thin one shallow, so that its alike rows run in lanes
 /// (`sparse_lu.row_lanes`): another elimination order, rounding class.
-pub const Ordering = enum(u8) { minimum_degree, nested_dissection, independent_sets };
-/// How a factor is applied to right-hand sides. Replay is the reference;
-/// the other two reorder sums and are rounding class.
-pub const SolveForm = enum(u8) { replay, inverted_blocks, inverse_products };
-
+pub const Ordering = enum(u8) { minimum_degree, independent_sets };
 /// What is computed: the technique and one solver per purpose. A function
-/// of the problem features and the accuracy contract alone; no machine file
+/// of the problem features alone; no machine file
 /// can change it.
 pub const Combination = struct {
     technique: Technique,
@@ -100,7 +92,6 @@ pub const Placement = struct {
     ordering: Ordering,
     /// Where the query runs: a card's part is the rounds of a window (`src/window/card/`).
     evaluate: exec.Backend,
-    solve_form: SolveForm,
     /// The float type of a preconditioner's factor; `.double` when the linear solver has none.
     preconditioner: core.precision.Precision,
     /// The SIMD width of the host's kernels over the planes: the factor's,
@@ -123,30 +114,11 @@ pub const Placement = struct {
 };
 
 /// One choice of a plan: a field of `Combination` or of `Placement`, by the
-/// same name.
-pub const Field = enum(u8) {
-    technique,
-    nonlinear,
-    linear,
-    integrator,
-    steady,
-    initialiser,
-    bypass,
-    estimator,
-    sweep,
-    unknowns,
-    ordering,
-    evaluate,
-    solve_form,
-    preconditioner,
-    lane_width,
-    model_width,
-    threads,
-    window,
-};
+/// same name and in that order.
+pub const Field = @Enum(u8, .exhaustive, choice_names, &std.simd.iota(u8, field_count));
 
 /// The number of choices in a plan.
-pub const field_count = @typeInfo(Field).@"enum".field_names.len;
+pub const field_count = choice_names.len;
 
 /// Why a choice came out as it did. One reason per field of every plan.
 pub const Reason = enum(u8) {
@@ -156,22 +128,16 @@ pub const Reason = enum(u8) {
     pinned,
     /// The purpose does not apply to this analysis family or this solver.
     not_applicable,
-    /// A registered item: the features admit it, the contract allows its class, and it is proven.
+    /// A registered item: the features admit it, and it is proven.
     registered,
     /// An alternative exists and the features do not admit it.
     features_do_not_admit,
-    /// The alternative is admitted, and the incumbent's counts are as low on the objective that binds.
-    incumbent_counts_lower,
-    /// The features admit an alternative whose class the contract does not allow.
-    contract_forbids,
     /// The features admit a registered alternative that has not met its own oracle yet.
     oracle_pending,
     /// Replay on a budget stepped back: a query asks for ngspice's own point, which it does not publish.
     ngspice_point_asked,
     /// Replay on a budget stepped back: it was not judged with something this batch asks for or holds.
     replay_not_judged,
-    /// The circuit is hinted linear, where few harmonics carry the response.
-    hint_linear,
     /// A graphics card could run it, and runs what it is pinned to.
     card_by_pin,
     /// A graphics card's kernels do not know its devices, its sources or what it asks.
@@ -205,12 +171,9 @@ pub const Reason = enum(u8) {
             .not_applicable => "does not apply here",
             .registered => "registered item, admitted by the features and proven",
             .features_do_not_admit => "the features do not admit the alternative",
-            .incumbent_counts_lower => "the incumbent's counts are as low on the objective that binds",
-            .contract_forbids => "the accuracy contract does not allow the alternative's class",
             .oracle_pending => "the alternative has not met its oracle",
             .ngspice_point_asked => "a query asks for ngspice's own point, which replay does not publish",
             .replay_not_judged => "replay was not judged with the method, grid, crossings or window here",
-            .hint_linear => "the circuit is hinted linear",
             .card_by_pin => "a graphics card only where pinned",
             .card_does_not_know => "a graphics card has no kernels for it",
             .condition_guard => "the scaled condition number admits single precision",
@@ -237,43 +200,13 @@ pub const Basis = enum(u8) {
     model_row,
     /// A model without any row, at a default a staged output (`cost`).
     class_default,
-
-    /// The basis as a clause a person can read after the price; empty when measured.
-    pub fn text(basis: Basis) []const u8 {
-        return switch (basis) {
-            .measured => "",
-            .nearest_row => "  a model outside its rows, in proportion to the nearest",
-            .model_row => "  a kernel without a row, at its model's own evaluation",
-            .class_default => "  a model without a row, at a default an output",
-        };
-    }
 };
 
-/// The caller's pins: any field set here is taken as given. `place`
-/// returns an error for a pin the accuracy contract forbids, one that does
-/// not apply to the query, or one the machine cannot serve; it never
-/// replaces a pin silently.
-pub const Overrides = struct {
-    technique: ?Technique = null,
-    nonlinear: ?Nonlinear = null,
-    linear: ?Linear = null,
-    integrator: ?Integrator = null,
-    steady: ?Steady = null,
-    initialiser: ?Initialiser = null,
-    bypass: ?Bypass = null,
-    estimator: ?Estimator = null,
-    sweep: ?Sweep = null,
-    unknowns: ?Unknowns = null,
-    ordering: ?Ordering = null,
-    evaluate: ?exec.Backend = null,
-    solve_form: ?SolveForm = null,
-    preconditioner: ?core.precision.Precision = null,
-    /// Pins the models' width too, unless `model_width` pins that.
-    lane_width: ?exec.Width = null,
-    model_width: ?exec.Width = null,
-    threads: ?u32 = null,
-    window: ?u32 = null,
-};
+/// The caller's pins, `null` where there is none: any choice set here is taken as given. `place`
+/// returns an error for a pin that does not apply to the query, or one the machine cannot serve; it never
+/// replaces a pin silently. `lane_width` pins the models' width too, unless
+/// `model_width` pins that.
+pub const Overrides = @Struct(.auto, null, choice_names, &pinTypes(), &noPins());
 
 /// The plan of one query, or of one lane batch placed whole.
 pub const Plan = struct {
@@ -283,12 +216,6 @@ pub const Plan = struct {
     classes: [field_count]Class,
     /// Why each choice came out as it did, indexed by `Field`.
     reasons: [field_count]Reason,
-    /// The estimated time of each region for the whole query, all lanes
-    /// together, indexed by `probe.Region`. Null where no row of the
-    /// machine file prices the region.
-    estimate_nanoseconds: [probe.region_count]?f64,
-    /// The weakest basis any model's host price rests on.
-    evaluate_basis: Basis,
 
     /// The class of the choice `field`.
     pub fn classOf(plan: Plan, field: Field) Class {
@@ -318,11 +245,6 @@ pub const Plan = struct {
         return @min(wanted, available);
     }
 
-    /// The estimated nanoseconds of `region`, or null when no row prices it.
-    pub fn estimate(plan: Plan, region: probe.Region) ?f64 {
-        return plan.estimate_nanoseconds[@backingInt(region)];
-    }
-
     /// Writes the plan as text: one line per choice with its value, class
     /// and reason, then one line per priced region.
     pub fn print(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void {
@@ -334,36 +256,31 @@ pub const Plan = struct {
             try writer.splatByteAll(' ', value_width -| column);
             try writer.print(" {s:<10} {s}\n", .{ @tagName(plan.classOf(field)), plan.reasonOf(field).text() });
         }
-        for (plan.estimate_nanoseconds, 0..) |priced, index| {
-            const nanoseconds = priced orelse continue;
-            const region: probe.Region = @fromBackingInt(@as(u8, @intCast(index)));
-            const basis = if (region == .evaluate and plan.where.evaluate == .cpu) plan.evaluate_basis.text() else "";
-            try writer.print("estimate {s:<16} {d:.3} ms{s}\n", .{ @tagName(region), nanoseconds / 1e6, basis });
-        }
-    }
-
-    /// Writes the plan as plain data: ZON that `std.zon.parse.fromSlice(Plan, ...)`
-    /// reads back to an equal plan, with every float in its shortest
-    /// round-trip form, so a test can compare two plans by these bytes.
-    pub fn write(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void {
-        try std.zon.stringify.serialize(plan, .{}, writer);
-        try writer.writeByte('\n');
     }
 };
 
 /// The column the class starts at, counted from the start of the value.
 const value_width = 28;
 
-comptime {
-    for (std.enums.values(Field)) |field| {
-        assert(@hasField(Combination, @tagName(field)) != @hasField(Placement, @tagName(field)));
-        assert(@hasField(Overrides, @tagName(field)));
-    }
-    assert(@typeInfo(Combination).@"struct".field_names.len + @typeInfo(Placement).@"struct".field_names.len == field_count);
-    assert(@typeInfo(Overrides).@"struct".field_names.len == field_count);
-}
+/// The names and types of a plan's choices, the combination's before the placement's.
+const choice_names = @typeInfo(Combination).@"struct".field_names ++ @typeInfo(Placement).@"struct".field_names;
+const choice_types = @typeInfo(Combination).@"struct".field_types ++ @typeInfo(Placement).@"struct".field_types;
 
 // ---- private ----
+
+/// The type of each choice's pin.
+fn pinTypes() [field_count]type {
+    var list: [field_count]type = undefined;
+    for (&list, choice_types) |*pin, T| pin.* = ?T;
+    return list;
+}
+
+/// No pin, as every field's default.
+fn noPins() [field_count]std.lang.Type.Struct.FieldAttributes {
+    var list: [field_count]std.lang.Type.Struct.FieldAttributes = undefined;
+    for (&list, choice_types) |*attributes, T| attributes.* = .{ .default_value_ptr = @ptrCast(&@as(?T, null)) };
+    return list;
+}
 
 /// Writes one choice's value and returns the bytes written.
 fn printValue(writer: *std.Io.Writer, value: anytype) std.Io.Writer.Error!usize {
@@ -381,7 +298,7 @@ fn printCounted(writer: *std.Io.Writer, comptime format: []const u8, arguments: 
 
 // ---- tests ----
 
-test "Plan.print writes one line per choice and one per priced region" {
+test "Plan.print writes one line per choice" {
     // Oracle: the text written by hand from the plan below.
     const plan = samplePlan();
 
@@ -401,46 +318,14 @@ test "Plan.print writes one line per choice and one per priced region" {
         \\unknowns       whole                        exact      the reference path
         \\ordering       minimum_degree               exact      the reference path
         \\evaluate       cuda                         exact      pinned by the caller
-        \\solve_form     replay                       exact      the reference path
         \\preconditioner double                       exact      the reference path
         \\lane_width     w4                           exact      the reference path
         \\model_width    w8                           exact      the reference path
         \\threads        8                            exact      the reference path
         \\window         1                            exact      the reference path
-        \\estimate evaluate         2500.000 ms
-        \\estimate factor           1.250 ms
         \\
     , text.written());
     try std.testing.expectEqual(Reason.pinned, plan.reasonOf(.evaluate));
-    try std.testing.expectEqual(@as(?f64, null), plan.estimate(.solve));
-}
-
-test "Plan.write reads back to the same plan, and a changed field changes the bytes" {
-    // Oracle: the round trip through the standard library's ZON reader, an independent
-    // parser of the format; then the same plan with one estimate moved by one ulp.
-    const gpa = std.testing.allocator;
-    var plan = samplePlan();
-    plan.estimate_nanoseconds[@backingInt(probe.Region.transfer)] = 1.0 / 3.0;
-    var text: std.Io.Writer.Allocating = .init(gpa);
-    defer text.deinit();
-    try plan.write(&text.writer);
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
-    var diagnostics: std.zon.parse.Diagnostics = undefined;
-    const read = try std.zon.parse.fromSliceNoAlloc(Plan, .{
-        .gpa = gpa,
-        .arena = arena.allocator(),
-        .source = try arena.allocator().dupeSentinel(u8, text.written(), 0),
-        .diagnostics = &diagnostics,
-    });
-    try std.testing.expectEqualDeep(plan, read);
-
-    var moved = plan;
-    moved.estimate_nanoseconds[@backingInt(probe.Region.transfer)] = std.math.nextAfter(f64, 1.0 / 3.0, 1);
-    var moved_text: std.Io.Writer.Allocating = .init(gpa);
-    defer moved_text.deinit();
-    try moved.write(&moved_text.writer);
-    try std.testing.expect(!std.mem.eql(u8, text.written(), moved_text.written()));
 }
 
 test "a transient nobody counted for wakes at most eight workers, another analysis or a pin what there is" {
@@ -472,21 +357,16 @@ fn samplePlan() Plan {
         .where = .{
             .ordering = .minimum_degree,
             .evaluate = .cuda,
-            .solve_form = .replay,
             .preconditioner = .double,
             .lane_width = .w4,
             .model_width = .w8,
             .threads = 8,
             .window = 1,
         },
-        .evaluate_basis = .measured,
         .classes = @splat(.exact),
         .reasons = @splat(.incumbent),
-        .estimate_nanoseconds = @splat(null),
     };
     plan.reasons[@backingInt(Field.evaluate)] = .pinned;
     plan.reasons[@backingInt(Field.steady)] = .not_applicable;
-    plan.estimate_nanoseconds[@backingInt(probe.Region.evaluate)] = 2.5e9;
-    plan.estimate_nanoseconds[@backingInt(probe.Region.factor)] = 1_250_000;
     return plan;
 }

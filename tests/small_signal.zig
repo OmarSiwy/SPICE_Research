@@ -27,6 +27,7 @@ const run = @import("run");
 const analyses = @import("analyses");
 const device = @import("device");
 const shared_example = @import("shared_example.zig");
+const stages_of = @import("stages.zig");
 const fixture = @import("fixtures/small_signal.zon");
 const Circuit = core.circuit.Circuit;
 const Nodes = shared_example.Nodes;
@@ -378,8 +379,7 @@ test "a warm DC sweep lies within the solve tolerance of the cold one, in fewer 
     // within twice its bound (reltol |x| plus vntol, the larger floor, on every unknown)
     // of the cold one. (2) The iteration counts: from the point before, a point settles in fewer
     // iterations than from zero. (3) Determinism: the segments are cut by the sweep alone,
-    // so one worker and two give the same bytes. The default contract chooses warm; the
-    // `reference` contract keeps the cold path.
+    // so one worker and two give the same bytes. The planner chooses warm.
     const gpa = testing.allocator;
     var circuit = try shared_example.build(gpa, .reference);
     defer circuit.deinit();
@@ -783,32 +783,10 @@ test "the poles and zeros of a five-stage amplifier rebuild its AC response, and
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const stages = 5;
     for ([_]bool{ false, true }) |bridged| {
-        var circuit = built: {
-            var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2 + stages, .name_bytes = 32, .voltage_sources = 2, .resistors = stages + 1, .capacitors = 2 * stages, .batches = 1 });
-            errdefer b.deinit();
-            const vdd = b.node("vdd");
-            var nodes: [stages + 1]core.circuit.NodeId = undefined;
-            for (&nodes, 0..) |*node, k| {
-                var label: [4]u8 = undefined;
-                node.* = b.node(try std.fmt.bufPrint(&label, "s{d}", .{k}));
-            }
-            b.voltageSource(vdd, ground, 5);
-            b.voltageSource(nodes[0], ground, 1);
-            const card = try device.card(&b, .sql, .{ .vth = 0.5 }, stages);
-            for (nodes[0..stages], nodes[1..], 1..) |gate, drain, k| {
-                const step: f64 = @floatFromInt(k);
-                card.instance(&b, .{ drain, gate, ground }, .{ .k = 2e-3 });
-                b.resistor(vdd, drain, 16e3);
-                b.capacitor(drain, ground, 1e-14 * step);
-                b.capacitor(gate, drain, 1e-15 / step);
-            }
-            if (bridged) b.resistor(nodes[2], nodes[4], 20e3);
-            break :built try b.finish();
-        };
+        var circuit = try stages_of.amplifier(gpa, bridged);
         defer circuit.deinit();
-        const out: core.UnknownId = .from(1 + stages);
+        const out: core.UnknownId = .from(1 + stages_of.count);
         const sweeps = [_]ac.Params{.{ .source = .from(1), .sweep = .{ .points = 3, .start = 1e6, .stop = 1e12 } }};
         const queries = [_]core.Query{
             .{ .analysis = run.tagOf("ac"), .params = 0 },
@@ -821,8 +799,8 @@ test "the poles and zeros of a five-stage amplifier rebuild its AC response, and
         const roots = report.results[1];
         var poles: usize = 0;
         for (roots.varnames) |varname| poles += @intFromBool(std.mem.startsWith(u8, varname, "pole"));
-        try testing.expectEqual(@as(usize, stages), poles);
-        try testing.expectEqual(@as(usize, stages), roots.varnames.len - poles);
+        try testing.expectEqual(@as(usize, stages_of.count), poles);
+        try testing.expectEqual(@as(usize, stages_of.count), roots.varnames.len - poles);
         const response = report.results[0];
         var scale: std.math.Complex(f64) = undefined;
         for (0..response.npoints) |point| {

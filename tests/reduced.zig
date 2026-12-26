@@ -43,7 +43,6 @@ const Asked = struct {
     queries: []const core.Query,
     parameters: run.Parameters,
     accuracy: core.Accuracy = .{},
-    contract: plan.Contract = .{},
     pins: plan.Overrides = .{},
     workers: u32 = 1,
 };
@@ -111,7 +110,6 @@ fn solve(arena: Allocator, circuit: *const Circuit, asked: Asked) !run.Report {
         .parameters = asked.parameters,
         .accuracy = asked.accuracy,
         .machine = &machine,
-        .contract = asked.contract,
         .overrides = asked.pins,
     });
 }
@@ -371,10 +369,10 @@ test "each lane of a supply sweep has the bytes of its run alone, at every width
     };
 }
 
-test "a session that reads the whole matrix or forbids rounding keeps it, by name and bit for bit; one with a supply mesh does not" {
+test "a session that reads the whole matrix keeps it, by name and bit for bit; one with a supply mesh does not" {
     // Oracle: the run that pins the whole matrix, bit for bit, and the plan's reason. An AC
-    // sweep factors G + jwC itself; the reference contract holds exact choices only. A pin of the reduced
-    // matrix is refused in each. The grid's two meshes of 144 points were kept whole for a solver that tore them, until 26 December 2026.
+    // sweep factors G + jwC itself. A pin of the reduced
+    // matrix is refused there. The grid's two meshes of 144 points were kept whole for a solver that tore them, until 26 December 2026.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var circuit = try everySource(testing.allocator);
@@ -387,16 +385,15 @@ test "a session that reads the whole matrix or forbids rounding keeps it, by nam
         .tran = &.{.{ .end = 4e-9, .print_step = 1e-10 }},
         .ac = &.{.{ .source = .from(input), .sweep = .{ .points = 5, .start = 1e6, .stop = 1e10 } }},
     } };
-    const Case = struct { circuit: *const Circuit, asked: Asked, reason: plan.Reason, cause: plan.Error };
+    const Case = struct { circuit: *const Circuit, asked: Asked, reason: plan.Reason };
     for ([_]Case{
-        .{ .circuit = &circuit, .asked = small, .reason = .matrix_read_whole, .cause = error.PinNotApplicable },
-        .{ .circuit = &circuit, .asked = .{ .queries = &one_op, .parameters = .{ .op = &.{.{}} }, .contract = .reference }, .reason = .contract_forbids, .cause = error.PinForbidden },
+        .{ .circuit = &circuit, .asked = small, .reason = .matrix_read_whole },
     }) |case| {
         try expectWhole(arena.allocator(), case.circuit, case.asked, case.reason);
         const refused = try solve(arena.allocator(), case.circuit, pinned(case.asked, .reduced));
         // The operating point is refused, and with it, unplanned, what starts from it.
         for (refused.refusals, refused.plans, refused.statuses) |refusal, placed, status| {
-            if (refusal) |cause| try testing.expectEqual(run.Refusal{ .pin = .{ .field = .unknowns, .cause = case.cause } }, cause);
+            if (refusal) |cause| try testing.expectEqual(run.Refusal{ .pin = .{ .field = .unknowns, .cause = error.PinNotApplicable } }, cause);
             try testing.expectEqual(null, placed);
             try testing.expect(status != .complete);
         }

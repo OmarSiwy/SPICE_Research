@@ -1,5 +1,5 @@
 //! The choices that shape the factor's matrix: which unknowns are in it and
-//! in what order they are eliminated. The features' counts, the contract
+//! in what order they are eliminated. The features' counts
 //! and the pins in; one choice each out, with its class and its reason.
 //! What the symbolic step already did for the whole session (`run`'s
 //! admission) is a feature here: the plan says it and refuses a pin it
@@ -9,8 +9,7 @@
 //! Contents:
 //! - `pub fn Choice(comptime T: type) type`: one choice as it is decided.
 //! - `pub fn unknownsOf(features: *const Features, overrides: Overrides) Error!Choice(planning.Unknowns)`
-//! - `pub fn orderingByCounts(choice: Choice(planning.Ordering), features: *const Features) Choice(planning.Ordering)`
-//! - `pub fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combination, features: *const Features, contract: Contract, overrides: Overrides) Error!Choice(planning.Ordering)`
+//! - `pub fn orderingOf(what: planning.Combination, features: *const Features, overrides: Overrides) Error!Choice(planning.Ordering)`
 //! - `pub fn pricedUnder(features: *const Features, ordering: planning.Ordering) Features`
 
 const std = @import("std");
@@ -21,7 +20,6 @@ const registered = @import("registered.zig");
 const Features = @import("features.zig").Features;
 const Error = @import("place.zig").Error;
 const Class = registered.Class;
-const Contract = registered.Contract;
 const Reason = planning.Reason;
 const Overrides = planning.Overrides;
 
@@ -36,63 +34,39 @@ pub fn Choice(comptime T: type) type {
 /// eliminates in another order. A pin the step could not meet is refused.
 pub fn unknownsOf(features: *const Features, overrides: Overrides) Error!Choice(planning.Unknowns) {
     if (features.fixed_nodes == .taken_out) return .{ .value = .reduced, .class = .rounding, .reason = if (overrides.unknowns == null) .sources_fix_nodes else .pinned };
-    if (overrides.unknowns == .reduced) return if (features.fixed_nodes == .contract_forbids) error.PinForbidden else error.PinNotApplicable;
+    if (overrides.unknowns == .reduced) return error.PinNotApplicable;
     if (overrides.unknowns == .whole) return .{ .value = .whole, .reason = .pinned };
     return .{ .value = .whole, .reason = switch (features.fixed_nodes) {
         .taken_out => unreachable,
         .none => .no_source_fixes_a_node,
         .read_whole => .matrix_read_whole,
         .mesh_may_tear => .mesh_may_tear,
-        .contract_forbids => .contract_forbids,
         .other_solver => .not_applicable,
     } };
 }
 
-/// The registered choice of ordering, kept only where a refactor streams
-/// fewer pairs than under the incumbent. A pin is kept whatever its counts;
-/// an admitted alternative with no counts loses.
-pub fn orderingByCounts(choice: Choice(planning.Ordering), features: *const Features) Choice(planning.Ordering) {
-    if (choice.reason != .registered) return choice;
-    assert(choice.value == .nested_dissection);
-    const incumbent: Choice(planning.Ordering) = .{ .value = .minimum_degree, .reason = .features_do_not_admit };
-    const dissected = features.dissected orelse return incumbent;
-    if (dissected.pairs >= features.factor_pairs) return .{ .value = .minimum_degree, .reason = .incumbent_counts_lower };
-    return choice;
-}
-
-/// The lane factor's order in place of `filling`, the choice made for its
-/// fill: where the symbolic step laid the thin factor out in lanes and the
+/// The order of the factor: minimum degree's, or the lane factor's where the
+/// symbolic step laid the thin factor out in lanes and the
 /// analysis refactors enough to repay it whatever its rows ask for, a
-/// transient or a warm sweep, on the host, replayed. It never reads the
+/// transient or a warm sweep. It never reads the
 /// lane count: a lane of a batch has the order, and so the bits, of its run
 /// alone (DECISIONS SO7). A pin takes any Newton analysis.
-pub fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combination, features: *const Features, contract: Contract, overrides: Overrides) Error!Choice(planning.Ordering) {
-    const pinned = overrides.ordering == .independent_sets;
-    if (!pinned and filling.value != .minimum_degree) return filling;
-    if (overrides.ordering != null and !pinned) return filling;
+pub fn orderingOf(what: planning.Combination, features: *const Features, overrides: Overrides) Error!Choice(planning.Ordering) {
+    if (overrides.ordering == .minimum_degree) return .{ .value = .minimum_degree, .reason = .pinned };
+    const pinned = overrides.ordering != null;
     const steps = features.family == .operating_point or features.family == .transient;
     const repeats = features.family == .transient or what.sweep == .warm;
-    const replayed = (overrides.solve_form orelse .replay) == .replay;
-    const admitted = features.rows_in_lanes and (repeats or pinned and steps) and replayed and (what.linear == .sparse_lu or what.linear == .held_factor);
+    if (features.rows_in_lanes and (repeats or pinned and steps) and (what.linear == .sparse_lu or what.linear == .held_factor))
+        return .{ .value = .independent_sets, .class = .rounding, .reason = if (pinned) .pinned else .rows_alike };
     // A session's pin says nothing to its analyses that never step a real factor.
-    if (pinned and !steps) return .{ .value = .minimum_degree, .reason = .not_applicable };
-    if (pinned and !admitted) return error.PinNotApplicable;
-    if (!admitted) return filling;
-    if (!contract.allows(.rounding)) return if (pinned) error.PinForbidden else .{ .value = filling.value, .class = filling.class, .reason = .contract_forbids };
-    return .{ .value = .independent_sets, .class = .rounding, .reason = if (pinned) .pinned else .rows_alike };
+    if (pinned and steps) return error.PinNotApplicable;
+    return .{ .value = .minimum_degree, .reason = if (pinned) .not_applicable else .features_do_not_admit };
 }
 
-/// The problem as the prices of a plan under `ordering` read it: the
-/// dissected factor's counts under nested dissection when they are known,
-/// the lane plan's under independent sets.
+/// The problem as the prices of a plan under `ordering` read it: the lane
+/// plan's counts under independent sets, else minimum degree's.
 pub fn pricedUnder(features: *const Features, ordering: planning.Ordering) Features {
-    return switch (ordering) {
-        .minimum_degree => features.*,
-        .independent_sets => in_lanes: {
-            var priced = features.*;
-            priced.factor_in_lanes = features.lane_operations > 0;
-            break :in_lanes priced;
-        },
-        .nested_dissection => if (features.dissected) |factor| features.withFactor(factor) else features.*,
-    };
+    var priced = features.*;
+    priced.factor_in_lanes = ordering == .independent_sets and features.lane_operations > 0;
+    return priced;
 }
