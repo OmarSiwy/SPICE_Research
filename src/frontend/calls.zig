@@ -10,6 +10,7 @@ const std = @import("std");
 const expression = @import("expression.zig");
 const names = @import("names.zig");
 const outlines = @import("outline.zig");
+const walk = @import("walk.zig");
 const pathOf = @import("dice.zig").pathOf;
 const Elaborator = @import("elaborate.zig").Elaborator;
 const Frame = expression.Frame;
@@ -97,10 +98,24 @@ fn at(elaborator: *Elaborator, from: u32, place: Place, nodes: u32, parallel: f6
     for (given, frame.states) |here, *state| {
         if (here == null) state.* = .unread;
     }
+    if (body.has_choices) try choose(elaborator, frame, given);
     const made = try elaborator.call(frame, together, place);
     // A value drawn on the card itself: its variant is this call's alone.
     if (evaluator.dice) |dice| if (dice.count != drawn) {
         elaborator.variants.items[made].drew = true;
     };
     return made;
+}
+
+/// Puts `frame`, of a body with conditions, into the body that this one is with the values `given` on its call.
+fn choose(elaborator: *Elaborator, frame: *Frame, given: []const ?Place) Error!void {
+    const parameters = &elaborator.outline.scopes.items[frame.scope].parameters;
+    var arguments: std.ArrayList(expression.Argument) = .empty;
+    for (given, parameters.keys(), frame.values) |here, name, value| {
+        if (here != null) try arguments.append(elaborator.arena, .{ .name = name, .value = value });
+    }
+    const path = frame.path;
+    const scope = try walk.answered(elaborator.outline, elaborator.deck, elaborator.io, elaborator.pool, &elaborator.evaluator, frame.scope, arguments.items);
+    frame.* = try walk.frameOf(&elaborator.evaluator, elaborator.outline, scope, arguments.items);
+    frame.path = path;
 }

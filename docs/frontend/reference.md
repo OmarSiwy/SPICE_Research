@@ -58,7 +58,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.global node ...` | |
 | `.include "file"` | |
 | `.lib "file" section`; in the file `.lib section` ... `.endl` | |
-| `.if (condition)` `.elseif (condition)` `.else` `.endif` | |
+| `.if (condition)` `.elseif (condition)` `.else` `.endif` | in a subcircuit each call's to answer |
 
 ## Analyses
 

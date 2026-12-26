@@ -22,6 +22,7 @@ What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan
 | `spellings.py`, `spellings.tsv` | 41 cards in 1,548 spellings, their words swapped, left out, doubled, in braces, with commas for blanks: ngspice's answers are kept, and where both answer otherwise and nobody is told it ends with 1, but for the eight that have their reason beside them. Three seconds |
 | `polynomials.py` | E, F, G and H by POLY and TABLE and formulas with currents, drawn at random, against an ngspice that has XSPICE |
 | `drawn_formulas.py`, `drawn_polys.py` | `espice`'s, written without knowing the reader: formulas in PSpice's words over a sweep and at a temperature, judged by Python's own arithmetic, and POLYs, tables of up to 60 pairs, `ako:` and `tce=` by ngspice in its PSpice mode and by hand |
+| `ihp.py` | IHP's 130 nm kit, each device from its corner file against ngspice with the kit's own PSP |
 | `makers.py` | ten parts of five makers, written for PSpice, from ngspice's own examples: at rest, small signal and transient against ngspice in its PSpice mode |
 | `refusals.py` | why other people's netlists are not read: `circuit-spice check` over a folder of them, the reasons counted |
 | `prototype.zig` | the throwaway the plan's timings come from: the masks, the names in one table and in shards, with and without prefetch, beside a plain reader |
