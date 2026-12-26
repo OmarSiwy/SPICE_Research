@@ -419,9 +419,6 @@ test "the noise of a transient at its moments, and what it leaves out is told" {
     }
 }
 
-<<<<<<< HEAD
-test "too few harmonics for sharp edges are told, with how many to ask for, and what stands on the period says so" {
-=======
 test "each of four oscillator cards of one deck is the one it is alone" {
     // Oracle: the same card in a deck of its own, bit for bit.
     const tank = "tank\nl1 x 0 1u\nc1 x 0 1n\nb1 x 0 i='-4m*v(x)+1m*v(x)*v(x)*v(x)'\n.ic v(x)=0.5\n";
@@ -446,8 +443,7 @@ test "each of four oscillator cards of one deck is the one it is alone" {
     try testing.expectEqual(cards.len, seen);
 }
 
-test "too few harmonics for sharp edges are told, with how many to ask for" {
->>>>>>> oscillator-cards
+test "too few harmonics for sharp edges are told, with how many to ask for, and what stands on the period says so" {
     // Oracle: the program itself, asked as it says: this inverter fails with 1 and with 32 harmonics and is solved with 64.
     // The lines are counted by hand.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

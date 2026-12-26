@@ -189,7 +189,6 @@ pub fn run(
         if (row.start == .initial) assert(row.start.initial.len == n);
     }
     switch (context.steady) {
-<<<<<<< HEAD
         // Lanes that go through a period together take the same steps: those that ask for others go by themselves.
         .shooting => {
             var first: usize = 0;
@@ -206,11 +205,7 @@ pub fn run(
                 first = end;
             }
         },
-        .harmonic_balance => for (0..lanes.count()) |lane| try balance(T, gpa, context, lanes, lane, table[lanes.parameterRow(lane)], outcome),
-=======
-        .shooting => try shoot(T, gpa, context, lanes, table, outcome),
         .harmonic_balance => for (0..lanes.count()) |lane| try balance(T, gpa, context, lanes, lane, table, outcome),
->>>>>>> oscillator-cards
     }
 }
 
