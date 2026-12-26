@@ -92,7 +92,8 @@ pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: 
     var parallel = together;
     while (cursor.item()) |item| {
         if (item.key != comptime names.of("m")) return elaborator.refuse(.unsupported, item.place, "a linear controlled source is its gain and 'm'", .{});
-        parallel *= try evaluator.value(&cursor);
+        // Named twice, the last counts.
+        parallel = together * try evaluator.value(&cursor);
     }
     // Side by side, voltages are one and currents add.
     const drives_current = letter == 'g' or letter == 'f';
@@ -219,7 +220,8 @@ fn sourced(elaborator: *Elaborator, template: *const Template, gives: Quantity, 
         const key = std.meta.stringToEnum(Extra, names.spelled(&item.key)) orelse return elaborator.refuse(.unsupported, item.place, "a source by formula takes m, tc1, tc2, temp, dtemp and reciproctc after it", .{});
         const worth = try evaluator.value(cursor);
         switch (key) {
-            .m => several *= worth,
+            // Named twice, the last counts, but on a G ngspice multiplies them.
+            .m => several = (if (std.ascii.toLower(elaborator.outline.files.wordAt(place)[0]) == 'b') parallel else several) * worth,
             .tc1 => first = worth,
             .tc2 => second = worth,
             .temp => own = worth,

@@ -159,6 +159,9 @@ pub fn build(b: *std.Build) void {
 
     const fast = shared.instance(target, .fast, true);
     const compiled = b.addExecutable(.{ .name = "circuit-core", .root_module = consumer(b, &fast, b.path("tools/programs.zig"), target, .fast) });
+    // A release has no assertions: what a user types is held against them by this one (`research/frontend/senseless.py`).
+    const safe = shared.instance(target, .safe, probe);
+    b.step("safe", "Install circuit-spice with its safety on into bin").dependOn(&b.addInstallArtifact(b.addExecutable(.{ .name = "circuit-spice", .root_module = consumer(b, &safe, b.path("tools/spice.zig"), target, .safe) }), .{}).step);
     const names = b.addWriteFiles();
     const programs = b.step("programs", "Install the command line, the bench, the calibration and the hot-path program, ReleaseFast, into zig-out/bin");
     var program: std.StringHashMapUnmanaged(std.Build.LazyPath) = .empty;

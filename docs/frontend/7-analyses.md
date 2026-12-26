@@ -102,7 +102,7 @@ Each capacitor starts with the charge of its own `ic`, 0 V where its card says n
 
 ## .noise
 
-`.noise v(out) vin dec 20 1 1g` gives two plots. The first holds, per frequency, `onoise_spectrum`, the noise at the output, and `inoise_spectrum`, the same divided by the gain from `vin`, both in volts per root hertz, and in the same unit the part of every resistor and device: `onoise_m1` for all of a transistor, `onoise_m1_id` for one of its sources. Parts add up by their squares. The second, `Integrated Noise`, holds the totals over the band in volts: `onoise_total` and `inoise_total`.
+`.noise v(out) vin dec 20 1 1g` gives two plots. The first holds, per frequency, `onoise_spectrum`, the noise at the output, and `inoise_spectrum`, the same divided by the gain from `vin`, both in volts per root hertz, and in the same unit the part of every resistor and device: `onoise_m1` for all of a transistor, `onoise_m1_id` for one of its sources. The names are ngspice's, so those of a BSIM3, a BSIM4 and a B3SOI have points: `onoise.m1.id`, `onoise.m1.1overf`. A model ngspice has not keeps its author's names, in small letters. Parts add up by their squares. The second, `Integrated Noise`, holds the totals over the band in volts: `onoise_total` and `inoise_total`.
 
 A total from few points a decade is rough in every simulator: it adds up what lies between the points by a rule. With 3 points a decade the `inoise_total` of a one-transistor stage was 4 % off here and 14 % in ngspice; with 1,000 the two agree to 0.05 %. Ask for 20 or more where the total matters.
 
@@ -227,7 +227,7 @@ A spectrum is as clean as the transient is fine. Between two points the curve is
 A slow filter or a rectifier takes a transient hundreds of periods to settle. These two go straight to where it ends up. Every source that moves must go through a whole number of its own periods in one of the card's, undamped, or be a `pwl` or a lone pulse that ends within it; one that does not is refused by name. A delay moves the wave and is otherwise forgotten: what is given is the state long after every start.
 
 - `.pss 1k 256` gives one period as a wave, in 256 steps. It is off by about `(2π/256)²/12` of itself.
-- `.hb 1k 16` gives the mean and 16 harmonics, complex, each the cosine that makes it: `v(out)` at 1 kHz is `-1j` for `sin(0 1 1k)`. It is exact for smooth waves; for square ones ask for many. It is solved with 32 or more however few you ask for. Where they do not settle, a note says how many to ask for.
+- `.hb 1k 16` gives the mean and 16 harmonics, complex, each the cosine that makes it: `v(out)` at 1 kHz is `-1j` for `sin(0 1 1k)`. It is exact for smooth waves; for square ones ask for many, 100 at most. It is solved with 32 or more however few you ask for. Where they do not settle, a note says how many to ask for.
 
 An oscillator has no source that sets its period. Name a node that swings, and guess the frequency:
 
