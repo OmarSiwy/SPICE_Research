@@ -133,3 +133,14 @@ cb b 0 1p
 k1 l1 l2 1
 .tran 20n 4u
 .end
+=== pnp-far-forward-by-its-collector
+* open: under uic from 1.7 to 2.2 V no first step stands, begun anew or not (C12); it says NOT COMPLETE. ngspice runs it, with ten iterations
+vdd vdd 0 2.5
+q0 b a vdd qp
+c0 b 0 200f
+q2 a c vdd qp
+c2 a 0 200f
+.ic v(a)=1.85
+.model qp pnp is=1e-16 cje=50f cjc=20f tf=20p
+.tran 5p 15n uic
+.end

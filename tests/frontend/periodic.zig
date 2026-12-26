@@ -241,6 +241,125 @@ test "a mixer's gains and its noise are those by hand at the options a deck has"
     }
 }
 
+test "a noise and a small signal take the harmonics their answers need, and are otherwise as they were" {
+    // Oracle: by hand. Nothing here has a memory, so at each moment the node is that of a divider: 1 kilohm against the
+    // switch, `r(t)` in parallel. The noise is the root of the mean of `4 k T / R r(t)^2` and the sideband the harmonic of
+    // `r(t) / R`, both over 400,001 moments. The switch at 400 turns within a thousandth of the period.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const switched = "switch\nvl lo 0 sin(0 1 1meg)\nvs s 0 0 ac 1\nrs s p 1k\nb1 p 0 i=v(p)*1m*(1+tanh({d}*v(lo)))\n";
+    for ([_]f64{ 20, 400 }, [_]?[]const u8{ null, "solved with 64 harmonics" }) |sharpness, said| {
+        errdefer std.debug.print("tanh({d} v)\n", .{sharpness});
+        var square: f64 = 0;
+        var first: f64 = 0;
+        const moments = 400_001;
+        for (0..moments) |moment| {
+            const wave = @sin(2 * std.math.pi * @as(f64, @floatFromInt(moment)) / moments);
+            const ohms = 1 / (1e-3 + 1e-3 * (1 + std.math.tanh(sharpness * wave)));
+            square += ohms * ohms / moments;
+            first += ohms / 1e3 * wave / moments;
+        }
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const deck = try arena.allocator().print(switched, .{sharpness});
+        const told = try answerWith(arena.allocator(), &notes, try arena.allocator().print("{s}.pnoise v(p) vs lin 1 1k 1k 1meg\n.pac 1meg lin 1 1k 1k\n", .{deck}));
+        for (told.statuses) |status| try testing.expectEqual(.complete, status);
+        try testing.expectApproxEqRel(@sqrt(4 * 1.380649e-23 * 300.15 / 1e3 * square), (try at(told.results[0], "onoise_spectrum", 0)).re, 1e-3);
+        try testing.expectApproxEqAbs(@abs(first), (try at(told.results[1], "v(p)_h1", 0)).magnitude(), 1e-3);
+        if (said) |words| {
+            // The sidebands move by less than a thousandth from 32 to 64, the noise by 1.1.
+            try testing.expectEqual(1, notes.rows.items.len);
+            try testing.expectEqual(6, notes.rows.items[0].line);
+            try testing.expect(std.mem.find(u8, notes.rows.items[0].text, words) != null);
+        } else {
+            // 32 are enough, and it is what it is where they are typed.
+            try testing.expectEqual(0, notes.rows.items.len);
+            const typed = try answer(arena.allocator(), try arena.allocator().print("{s}.hb 1meg 32\n.hbnoise v(p) vs lin 1 1k 1k\n", .{deck}));
+            try testing.expectEqualSlices(f64, typed.results[1].data, told.results[0].data);
+        }
+    }
+}
+
+test "the harmonics are asked at both ends of a sweep, and of a typed number as of the program's own" {
+    // Oracle: the program itself with typed numbers, by `.hbac` at one frequency. The hold's sidebands move by 1e-4 from 16 to 32
+    // harmonics at 9 kHz, the middle of its sweep, and at 900 kHz, its end, by 1e-2 and by 3e-3 to 64. The faster one's still
+    // move by 6e-3 there from 64 to 100. What is said where more of them find no period is in `accident.py`, for such a solve takes a minute to fail.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const hold = "hold\nvl lo 0 sin(0 1 1meg)\niin 0 in 0 ac 1\nr1 in 0 1k\nb1 in h i='v(in,h)*5m*(1+tanh(60*(v(lo)-0.5)))'\nc1 h 0 20p\nr2 h 0 10meg\n";
+    const fast = "fast\nvl lo 0 sin(0 1 1meg)\niin 0 in 0 ac 1\nr1 in 0 1k\nb1 in h i='v(in,h)*5m*(1+tanh(400*(v(lo)-0.5)))'\nc1 h 0 2p\nr2 h 0 10meg\n";
+    for ([_][3][]const u8{
+        .{ hold, ".hb 1meg 32\n.hbac dec 1 9 900k\n", "with 64 harmonics in place of 32 a sideband of v(h) moves by about" },
+        .{ fast, ".hb 1meg 100\n.hbac lin 1 900k 900k\n", "the most there are, a sideband of v(h) may be off by about" },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[1]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, case[0..2]));
+        for (told.statuses) |status| try testing.expectEqual(.complete, status);
+        for (notes.rows.items) |note| {
+            if (std.mem.find(u8, note.text, case[2]) != null) break;
+        } else return error.NotTold;
+    }
+}
+
+test "about a period that is not kept its own word is said, and none about more harmonics" {
+    // Oracle: the two checks each by itself. The faster hold's period is off by 3.4% of its swing with 16 harmonics, and its sidebands move besides; the
+    // slower one's is kept with 16, and its sidebands move. One card must not send its reader to a '.pss' and to more harmonics both.
+    const hold = "hold\nvl lo 0 sin(0 1 1meg)\niin 0 in dc 1u ac 1\nr1 in 0 1k\nb1 in h i='v(in,h)*5m*(1+tanh({d}*(v(lo)-0.5)))'\nc1 h 0 2p\nr2 h 0 100k\n.hb 1meg 16\n.hbac lin 1 900k 900k\n";
+    for ([_]f64{ 400, 60 }, [_]usize{ 2, 0 }) |sharpness, due| {
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        errdefer for (notes.rows.items) |note| std.debug.print("  {s}\n", .{note.text});
+        _ = try answerWith(arena.allocator(), &notes, try arena.allocator().print(hold, .{sharpness}));
+        var of_period: usize = 0;
+        for (notes.rows.items) |note| of_period += @intFromBool(std.mem.find(u8, note.text, "in time") != null);
+        try testing.expectEqual(due, of_period);
+        try testing.expectEqual(@max(due, 1), notes.rows.items.len);
+    }
+}
+
+test "a band of noise between the tried frequencies is told by the source that fills it" {
+    // Oracle: the program itself with 100 harmonics: at 31.6 kHz, where a tank passes what the hold folds down, the noise with 32 is 3.3e-2
+    // off, and at 1 Hz, 1 kHz and 316 kHz, which are tried, under 1e-3: there a slow noise and a quiet resistor are nearly all of it.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "band\nvl lo 0 sin(0 1 1meg)\niin 0 in 0 ac 1\nr1 in 0 1k\nb1 in h i='v(in,h)*5m*(1+tanh(400*(v(lo)-0.5)))'\nc1 h 0 2p\nr2 h 0 10meg\n" ++
+        "g1 0 y h 0 1m\nr3 y 0 1k\nl1 y 0 530.5u\nc3 y 0 53.05n\nr4 s 0 1meg\nc4 s 0 1n\nr5 w 0 1k\ng2 0 o s 0 1\ng3 0 o y 0 1\ng4 0 o w 0 0.25\nr6 o 0 1\n.hb 1meg 32\n";
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try answerWith(arena.allocator(), &notes, deck ++ ".hbnoise v(o) iin dec 2 1 900k\n");
+    for (told.statuses) |status| try testing.expectEqual(.complete, status);
+    try testing.expectEqual(1, notes.rows.items.len);
+    const text = notes.rows.items[0].text;
+    try testing.expect(std.mem.startsWith(u8, text, "at 3.162e4 Hz the noise may be off by about "));
+    const number = text["at 3.162e4 Hz the noise may be off by about ".len..];
+    const by = try std.fmt.parseFloat(f64, number[0..std.mem.findScalar(u8, number, ' ').?]);
+    try testing.expect(by > 3.3e-2 / 2.0 and by < 3.3e-2 * 2.0);
+}
+
+test "a typed number of harmonics is kept, and said to be too small where more move the answer" {
+    // Oracle: the same card with as many as it asks for: the furthest sideband moves from one to the other by what was said of the largest.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "typed\nvl lo 0 sin(0 1 1meg)\nvs s 0 0 ac 1\nrs s p 1k\nb1 p 0 i=v(p)*1m*(1+tanh(400*v(lo)))\n.hb 1meg {d}\n.hbac lin 1 1k 1k\n";
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const few = try answerWith(arena.allocator(), &notes, try arena.allocator().print(deck, .{16}));
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "with 32 harmonics in place of 16") != null);
+    const many = try answer(arena.allocator(), try arena.allocator().print(deck, .{32}));
+    var furthest: f64 = 0;
+    var largest: f64 = 0;
+    for ([_][]const u8{ "v(p)_h0", "v(p)_h1", "v(p)_h2", "v(p)_h3" }) |name| {
+        furthest = @max(furthest, (try at(few.results[1], name, 0)).sub(try at(many.results[1], name, 0)).magnitude());
+        largest = @max(largest, (try at(many.results[1], name, 0)).magnitude());
+    }
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, try arena.allocator().print("moves by about {e:.1} of the largest", .{furthest / largest})) != null);
+}
+
 test "a resistor's noise through a clocked pair is what a current across it does from every sideband" {
     // Oracle: the other way round. The noise is one transposed solve; here it is summed from forward ones, 4 k T / R times
     // the squared volts at the output from an ampere across the resistor at each sideband: those above by a sweep from
@@ -419,6 +538,49 @@ test "the noise of a transient at its moments, and what it leaves out is told" {
     }
 }
 
+test "a period that its own transient does not keep is told where it was asked for and where it is used, and one it keeps is not" {
+    // Oracle: by hand. 1 fF and 1 gigohm take 1 nA to 1 - exp(-1/2) = 0.393 V in the half period that a conductance is off, and 1 mS empties them within
+    // a thousandth of the other: a mean of 0.107 V, where eight harmonics have 0.49. The divider beside it is right by any number of them. A pulse of
+    // 5 ns in a microsecond stands between 65 samples, and between 130: its mean is 0.004 V and no sample has it. A square wave of half a period
+    // is high at 33 samples of 65, 0.508 V for 0.500; the filter behind it, slow by ten periods, keeps its wrong start and cannot tell. A sine of 65 times the tone stands
+    // at every sample, a mean of 1 V in a swing of 2. A square wave of twice the tone has no first harmonic, and on 65 samples its 33rd, of 4 / 33 pi, stands in
+    // the first's place, 1.9% of the swing: a run on the same 65 would have it too.
+    const held = "held\ni1 0 x 1n\nr1 x 0 1g\nc1 x 0 1f\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\nvl lo 0 sin(0 1 1meg) ac 1\n";
+    // A deck, how many cards say that the period is not kept, and what is said.
+    const cases = [_]struct { []const u8, usize, []const []const u8 }{
+        .{ held ++ ".hb 1meg 8\n.hbac lin 1 1k 1k\n", 2, &.{ "v(x) is off by", "ask for a '.pss' of 1024 steps", "this is about a period that is not kept" } },
+        .{ "short\nv1 a 0 pulse(0 1 100n 1n 1n 3n 1u)\nr1 a b 1k\nr2 b 0 1k\n.hb 1meg 8\n", 1, &.{"is off by"} },
+        .{ "filter\nv1 a 0 pulse(0 1 100n 1n 1n 499n 1u)\nr1 a b 10k\nc1 b 0 1n\n.hb 1meg 8\n", 1, &.{"v(a) is off by"} },
+        .{ "aliased\nv1 a 0 sin(0 1 65meg 0 0 90)\nr1 a 0 1k\n.hb 1meg 8\n", 1, &.{ "is off by 50.0%", "'v1' has 65000000 Hz, 65 times the card's" } },
+        .{ "above all\nv1 a 0 sin(0 1 256meg 0 0 90)\nr1 a 0 1k\n.hb 1meg 100\n", 0, &.{"Ask for 4096 steps of a '.pss' or more"} },
+        .{ "missed\nv1 a 0 pulse(0 1 100n 0.1n 0.1n 0.5n 1u)\nr1 a b 1k\nd1 b 0 dm\n.model dm d is=1e-14\n.hb 1meg 8\n", 0, &.{"'v1' has a pulse of 6.0e-10 s that falls between the 65 points of the period this is solved at: they see 0% of its swing. Ask for 7693 steps of a '.pss' or more"} },
+        .{ "missed by steps\nv1 a 0 pulse(0 1 102.5n 0.1n 0.1n 3n 1u)\nr1 a 0 1k\n.pss 1meg 128\n", 0, &.{"between the 128 points"} },
+        .{ "a short gap\nv1 a 0 pulse(1 0 101.5n 0.5n 0.5n 3n 1u)\nr1 a 0 1k\n.hb 1meg 32\n", 1, &.{ "falls between the 129 points", "Ask for 81 harmonics or more" } },
+        .{ "sawtooth\nv1 a 0 pulse(0 1 3n 998n 1n 0 1u)\nr1 a 0 1k\n.pss 1meg 65\n", 0, &.{} },
+        .{ "corners\nv1 a 0 pwl(0 0 101.5n 0 102n 1 105n 1 105.5n 0 1u 0)\nr1 a 0 1k\n.pss 1meg 128\n", 0, &.{"'v1' has corners that fall between the 128 points"} },
+        .{ "folded\nv1 a 0 sin(0 1 2meg)\nr1 a 0 1k\nb1 0 x i='1m*tanh(1000*v(a))'\nr2 x 0 1k\nc1 x 0 1p\n.hb 1meg 8\n", 1, &.{"is off by 1."} },
+        .{ "slow\nv1 a 0 sin(0 1 32meg 0 0 90)\nr1 a 0 1k\n.hb 1meg 8\n", 0, &.{} },
+        .{ "linear\nv1 a 0 sin(0 1 1meg)\nr1 a b 10\nl1 b c 1u\nc1 c 0 25.33n\n.hb 1meg 8\n", 0, &.{} },
+        .{ "kept\nv1 a 0 sin(1 1 1meg) ac 1\nr1 a b 1k\nc1 b 0 100p\nd1 b 0 dm\n.model dm d is=1e-14\n.hb 1meg 8\n.hbac lin 1 1k 1k\n", 0, &.{} },
+    };
+    for (cases) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        errdefer for (notes.rows.items) |note| std.debug.print("  {s}\n", .{note.text});
+        const told = try answerWith(arena.allocator(), &notes, case[0]);
+        for (told.statuses) |status| try testing.expect(status == .complete);
+        var said: usize = 0;
+        for (notes.rows.items) |note| said += @intFromBool(std.mem.find(u8, note.text, "in time") != null);
+        try testing.expectEqual(case[1], said);
+        for (case[2]) |due| for (notes.rows.items) |note| {
+            if (std.mem.find(u8, note.text, due) != null) break;
+        } else return error.NotTold;
+    }
+}
+
 test "each of four oscillator cards of one deck is the one it is alone" {
     // Oracle: the same card in a deck of its own, bit for bit.
     const tank = "tank\nl1 x 0 1u\nc1 x 0 1n\nb1 x 0 i='-4m*v(x)+1m*v(x)*v(x)*v(x)'\n.ic v(x)=0.5\n";
@@ -452,7 +614,6 @@ test "too few harmonics for sharp edges are told, with how many to ask for, and 
         "v1 a 0 pulse(0 1.8 0 20p 20p 480p 1n) ac 1\nmn b a 0 0 n w=2u l=0.2u\nmp b a vdd vdd p w=5u l=0.2u\nc1 b 0 1f\n";
     for ([_]struct { []const u8, []const []const u8 }{
         .{ ".hb 1g 32\n.hbac lin 1 1meg 1meg\n.hbnoise v(b) v1 lin 1 1meg 1meg\n", &.{ "ask for 64", "'.hb' this stands on", "'.hb' this stands on" } },
-        .{ ".pac 1g lin 1 1meg 1meg\n", &.{"ask with '.hb'"} },
     }) |case| {
         var notes: frontend.Notes = .init(testing.allocator);
         defer notes.deinit();
@@ -467,18 +628,19 @@ test "too few harmonics for sharp edges are told, with how many to ask for, and 
     }
 }
 
-test "a hundred harmonics are solved for and one more is refused by the core" {
+test "a hundred harmonics are solved for, and one more is refused in the card's own number" {
     // Oracle: by hand, 401 samples of a period and four for each harmonic asked for.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const deck = "room\nv1 a 0 sin(0 1 1k) ac 1\nr1 a b 1k\nc1 b 0 100n\n.hb 1k {d}\n";
-    const most = try answer(arena.allocator(), try arena.allocator().print(deck, .{100}));
+    const room = "room\nv1 a 0 sin(0 1 1k) ac 1\nr1 a b 1k\nc1 b 0 100n\n";
+    const most = try answer(arena.allocator(), room ++ ".hb 1k 100\n");
     try testing.expectEqual(101, most.results[0].npoints);
-    var notes: frontend.Notes = .init(testing.allocator);
-    defer notes.deinit();
-    const past = try answerWith(arena.allocator(), &notes, try arena.allocator().print(deck, .{101}));
-    try testing.expectEqual(.failed, past.statuses[0]);
-    try testing.expectEqualDeep(run.Refusal{ .excess = .{ .what = .harmonics, .asked = 202, .most = 200 } }, past.refusal.?);
+    for ([_][]const u8{ ".hb 1k 101\n", ".hbac lin 1 1k 1k 1k 101\n" }) |card| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, try arena.allocator().print("{s}{s}", .{ room, card })));
+        try testing.expectEqualStrings("101 harmonics: 1 to 100", notes.rows.items[0].text);
+    }
 }
 
 test "two shooting cards of one deck take each its own steps" {
@@ -490,6 +652,26 @@ test "two shooting cards of one deck take each its own steps" {
     for (both.results, [_]usize{ 51, 81, 51 }) |result, points| try testing.expectEqual(points, result.npoints);
     const alone = try answer(arena.allocator(), deck ++ ".pss 1k 80\n");
     try testing.expectEqualSlices(f64, alone.results[0].data, both.results[1].data);
+}
+
+test "what waits for an operating point that is not found says so, whatever it is" {
+    // Oracle: by hand. With the clock at zero the node hangs on a conductance of zero, so there is no point; a quarter of
+    // a turn on there is one, and everything runs.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "waiting\ni1 0 x 1n\nc1 x 0 1p\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\nvl lo 0 {s} ac 1\n{s}\n";
+    for ([_][]const u8{ ".hb 1meg 32", ".pss 1meg", ".tran 1n 10n", ".ac dec 1 1 10", ".pac 1meg lin 1 1k 1k", ".op" }) |card| {
+        errdefer std.debug.print("{s}\n", .{card});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, try arena.allocator().print(deck, .{ "sin(0 1 1meg)", card }));
+        try testing.expectEqual(@as(@TypeOf(told.statuses[0]), if (std.mem.eql(u8, card, ".op")) .failed else .cancelled), told.statuses[0]);
+        for (notes.rows.items) |note| {
+            // The nanoampere has nowhere to go while the node hangs on nothing.
+            if (note.line == 6 and std.mem.find(u8, note.text, "no operating point was found") != null and std.mem.find(u8, note.text, "1.00e-9 A at x") != null) break;
+        } else return error.NotTold;
+        _ = try answer(arena.allocator(), try arena.allocator().print(deck, .{ "sin(0 1 1meg 0 0 90)", card }));
+    }
 }
 
 test "what a circuit that repeats is not asked is refused by name" {

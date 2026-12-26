@@ -216,36 +216,47 @@ test "the Newton matrix and residual pulled at the slots devices touch are bitwi
             try expectSameBits(want_charge, planes.charge);
         };
         // What is rounding (SC18): here against the terms' magnitudes summed row by row. Drawn residuals are none.
-        stage.cells[stage.cells.len / 2] = 1;
         const step: technique.Companion = .{ .weights = weights, .jacobian_step = jacobian_step, .history = history };
         const accuracy: core.Accuracy = .{};
         const lane = lanes - 1;
-        try testing.expect(!technique.isRounding(&system, &planes, stage.cells, x, step, accuracy.vntol, lane, products[0..n]));
+        try testing.expect(!technique.isRounding(&system, &planes, x, step, accuracy.vntol, lane, products[0..n]));
         @memset(planes.residual, 0);
-        try testing.expect(technique.isRounding(&system, &planes, stage.cells, x, step, accuracy.vntol, lane, products[0..n]));
+        try testing.expect(technique.isRounding(&system, &planes, x, step, accuracy.vntol, lane, products[0..n]));
         for (0..n) |row| {
             const at = laneIndex(row, lane, lanes);
             var terms = @abs(planes.offset[at]) + @abs(weights[lane] * planes.charge[at]) + @abs(history[at]);
             for (0..n) |column| for (g_pattern.column_starts[column]..g_pattern.column_starts[column + 1]) |slot| {
-                if (g_pattern.row_of[slot].index() != row) continue;
-                var slope = @abs(jacobian_step[laneIndex(slot, lane, lanes)]);
-                const k = touched_at[slot];
-                if (k != std.math.maxInt(u32)) for (segment(system.jacobian.conductance, k)) |term| {
-                    slope += @abs(stage.cells[laneIndex(term.cell, lane, lanes)]);
-                };
-                if (std.mem.findScalar(u32, system.capacitance_slots, @intCast(slot))) |inner| for (segment(system.capacitance_iteration, inner)) |term| {
-                    slope += @abs(weights[lane] * stage.cells[laneIndex(term.cell, lane, lanes)]);
-                };
-                terms += slope * @max(@abs(x[laneIndex(column, lane, lanes)]), if (system.voltage[column]) accuracy.vntol else 0);
+                if (g_pattern.row_of[slot].index() == row) terms += @abs(jacobian_step[laneIndex(slot, lane, lanes)] * x[laneIndex(column, lane, lanes)]);
             };
             const allowed = 1e-12 * terms + if (system.voltage[row]) 0 else accuracy.vntol;
             for ([_]f64{ 0.99 * allowed, -1.01 * allowed, std.math.nan(f64) }, [_]bool{ true, false, false }) |residual, rounding| {
                 planes.residual[at] = residual;
                 // Another lane's row says nothing of this one.
                 if (lanes > 1) planes.residual[laneIndex(row, 0, lanes)] = 1;
-                try testing.expectEqual(rounding, technique.isRounding(&system, &planes, stage.cells, x, step, accuracy.vntol, lane, products[0..n]));
+                try testing.expectEqual(rounding, technique.isRounding(&system, &planes, x, step, accuracy.vntol, lane, products[0..n]));
             }
             planes.residual[at] = 0;
+        }
+        // And at rest, of one lane, where the devices' slopes count and no voltage is smaller than `vntol`.
+        if (lanes > 1) continue;
+        stage.cells[stage.cells.len / 2] = 1;
+        for (0..n) |row| {
+            var terms = @abs(planes.offset[row]);
+            for (0..n) |column| for (g_pattern.column_starts[column]..g_pattern.column_starts[column + 1]) |slot| {
+                if (g_pattern.row_of[slot].index() != row) continue;
+                var slope = @abs(planes.conductance_step[slot]);
+                const k = touched_at[slot];
+                if (k != std.math.maxInt(u32)) for (segment(system.jacobian.conductance, k)) |term| {
+                    slope += @abs(stage.cells[term.cell]);
+                };
+                terms += slope * @max(@abs(x[column]), if (system.voltage[column]) accuracy.vntol else 0);
+            };
+            const allowed = 1e-12 * terms + if (system.voltage[row]) 0 else accuracy.vntol;
+            for ([_]f64{ 0.99 * allowed, -1.01 * allowed, std.math.nan(f64) }, [_]bool{ true, false, false }) |residual, rounding| {
+                planes.residual[row] = residual;
+                try testing.expectEqual(rounding, technique.restsInRounding(&system, &planes, stage.cells, x, accuracy.vntol, products[0..n]));
+            }
+            planes.residual[row] = 0;
         }
     }
 }

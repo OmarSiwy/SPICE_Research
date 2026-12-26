@@ -44,6 +44,11 @@ Two of a real process, whose flicker is of a channel longer than the current's (
 11. `sky130_n`, `sky130_p`: SkyWater's own 1.8 V transistors (`models/cards/sky130_01v8_tt.sp`, at `version` 4.8.2, the
     model the core holds), 1 um and 2 um by 0.15 um, their gates near the threshold.
 
+One whose flicker source the card puts in one of two places:
+
+12. `hicum_inner`, `hicum_outer`: HICUM/L2 with `cfbe` -1 and -2, its base resistances and its emitter's
+    large enough that the places differ by 2.3 at the output and the bias hardly by the two releases' constants.
+
 Per circuit: the output's density at one point a decade, with the flicker
 part of its (first) device alone, and the noise integrated over the band,
 from ngspice's own run at `PER_DECADE` points a decade. ngspice integrates
@@ -82,6 +87,9 @@ CIRCUITS = {
                ".model j2 njf level=2 vto=-2 beta=1m lambda=0.02 rd=20 rs=30 is=1e-14 kf=1e-17 af=1"], "vg", "onoise_j1_1overf"),
     "vbic": (["vdd vdd 0 2", "vg g 0 dc 0.82 ac 1", "rl vdd out 500", "q1 out g 0 0 qv",
               ".model qv npn level=4 is=5e-18 ibei=2e-20 iben=1e-17 ibci=1e-20 cje=3e-13 cjc=8e-14 rcx=8 rbx=12 re=20 rs=20 tf=1.2p kfn=1e-9"], "vg", "onoise_q1_1overfbe"),
+    **{name: (["vdd vdd 0 1.5", "vg g 0 dc 0.8 ac 1", "rl vdd out 1k", "q1 out g 0 0 qh",
+               f".model qh npn level=8 flcomp=2.4 c10=2e-30 qp0=2e-14 t0=5e-12 rbx=20 rcx=5 re=200 rbi0=300 kf=1e-7 cfbe={place}"], "vg", "onoise_q1_1overfbe")
+       for name, place in (("hicum_inner", -1), ("hicum_outer", -2))},
     "sky130_n": (["vdd vdd 0 1.8", "vg g 0 dc 0.7 ac 1", "rl vdd out 10k",
                   "m1 out g 0 0 sky130_nfet_01v8 w=1u l=0.15u ad=0.265p as=0.265p pd=2.53u ps=2.53u nrd=0 nrs=0"], "vg", "onoise.m1.1overf"),
     "sky130_p": (["vdd vdd 0 1.8", "vg g 0 dc 0.8 ac 1", "rl out 0 10k",

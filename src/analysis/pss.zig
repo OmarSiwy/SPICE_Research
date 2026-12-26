@@ -108,6 +108,8 @@ pub const Params = struct {
     steps: u32 = 100,
     /// Harmonics `K` of harmonic balance; its period has `2K + 1` samples.
     harmonics: u16 = 8,
+    /// Whether a period found by harmonics is held against its own transient (DECISIONS P15): not where it is a trial.
+    checked: bool = true,
     start: Start = .{ .operating_point = 0 },
     /// The phase condition of an autonomous circuit, or null for a driven one.
     oscillator: ?Oscillator = null,
@@ -123,6 +125,37 @@ pub const Params = struct {
     /// it to the memory it takes (`shooting.movedBy`), and `Steps.moved`
     /// says which it was.
     moved: ?shooting.Moved = null,
+};
+
+/// The least steps of the period in time that decides whether a found one stands.
+const steps_checked = 1024;
+
+/// How far a coarse look may be off for the found one to stand: a third of what is told.
+const looked_max = registry.analysis.Strayed.told / 3.0;
+
+/// The mean of a wave over its period, twice its first harmonic, and between what it swings.
+const Wave = struct {
+    mean: f64 = 0,
+    first: [2]f64 = @splat(0),
+    low: f64 = std.math.inf(f64),
+    high: f64 = -std.math.inf(f64),
+
+    /// Point `at` of the period's `count`.
+    fn add(wave: *Wave, at: usize, count: usize, value: f64) void {
+        const share = value / @as(f64, @floatFromInt(count));
+        const angle = 2 * std.math.pi * @as(f64, @floatFromInt(at)) / @as(f64, @floatFromInt(count));
+        wave.mean += share;
+        wave.first[0] += 2 * share * @cos(angle);
+        wave.first[1] += 2 * share * @sin(angle);
+        wave.low = @min(wave.low, value);
+        wave.high = @max(wave.high, value);
+    }
+
+    /// How far `other`'s mean or first harmonic is from `wave`'s, over the larger swing; zero up to `floor`.
+    fn apart(wave: Wave, other: Wave, floor: f64) f64 {
+        const off = @max(@abs(wave.mean - other.mean), std.math.hypot(wave.first[0] - other.first[0], wave.first[1] - other.first[1]));
+        return if (off > floor) off / (@max(wave.high, other.high) - @min(wave.low, other.low)) else 0;
+    }
 };
 
 /// What a periodic steady state publishes on `circuit`: the time, then one column per unknown.
@@ -231,6 +264,55 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 }
 
 // ---- private ----
+
+/// The unknown whose wave a period in time from `start` does not keep, and how far it is off by its mean or its first harmonic, over its
+/// swing (DECISIONS P15), or that a step of it fails. `found[unknown * samples + sample]` is the period of `length` that was found, on the one lane of `lanes`.
+/// A run of one step more than there are samples serves where it keeps them all and no source has more between the samples than in them; else a run of `steps_checked` or more decides.
+fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, start: []const f64, length: f64, found: []const f64, samples: usize) Allocator.Error!registry.analysis.Strayed {
+    assert(lanes.count() == 1 and found.len == start.len * samples);
+    // Not on the samples' own grid: what folds onto the first harmonic there would fold alike.
+    for ([_]usize{ samples + 1, @max(steps_checked, 2 * samples) }, [_]bool{ false, true }) |steps, decides| {
+        var flow = try rerun(T, gpa, context, lanes, table, start, &.{length}, @intCast(steps));
+        defer flow.deinit(gpa);
+        if (flow.failed[0]) continue;
+        var furthest: registry.analysis.Strayed = .{};
+        for (0..start.len) |unknown| {
+            var ran: Wave = .{};
+            for (0..steps) |step| ran.add(step, steps, flow.point(step)[unknown]);
+            var had: Wave = .{};
+            for (found[unknown * samples ..][0..samples], 0..) |value, sample| had.add(sample, samples, value);
+            // What Newton may leave of a level is no matter of the samples.
+            const floor = context.accuracy.reltol * @max(@abs(ran.low), @abs(ran.high)) + if (context.system.voltage[unknown]) context.accuracy.vntol else context.accuracy.abstol;
+            const share = ran.apart(had, floor);
+            if (share > furthest.share) furthest = .{ .unknown = .from(@intCast(unknown)), .share = share };
+        }
+        if (decides or furthest.share < looked_max and !sourcesStray(context.circuit, samples, length, looked_max)) return furthest;
+    }
+    return .{ .unsolved = true };
+}
+
+/// Whether `samples` points of the period miss a source: a sine above the harmonics they hold, or corners whose mean or first harmonic
+/// is another on a fine grid by more than `share` of the swing.
+// ponytail: a pulse shorter than a thousandth of the period is missed; take the mean between its corners if one ever is that short.
+fn sourcesStray(circuit: *const Circuit, samples: usize, length: f64, share: f64) bool {
+    const waveform = core.circuit.waveform;
+    const sources = circuit.voltage_sources;
+    return for (sources.shapes, sources.parameter_starts) |shape, first| {
+        const parameters = sources.parameters[first..];
+        const strays = switch (shape) {
+            .constant, .step, .exponential => false, // these repeat only where they stand still (`waveform.repeats`)
+            .sine => 2 * parameters[2] * length > @as(f64, @floatFromInt(samples)),
+            .pulse, .pwl => corners: {
+                var waves: [2]Wave = @splat(.{});
+                for (&waves, [_]usize{ steps_checked, samples }) |*wave, count| for (0..count) |at| {
+                    wave.add(at, count, waveform.steadyValue(shape, parameters, length * @as(f64, @floatFromInt(at)) / @as(f64, @floatFromInt(count))));
+                };
+                break :corners waves[0].apart(waves[1], 0) > share;
+            },
+        };
+        if (strays) break true;
+    } else false;
+}
 
 /// Shooting on every lane at once: one period of the flow, then each
 /// active lane's Newton update, until every lane is settled or failed or
@@ -379,6 +461,7 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     const site = context.site;
     const row = table[lanes.parameterRow(lane)];
     const n: usize = context.system.unknown_count;
+    const one: registry.analysis.Lanes = .{ .rows = lanes.rows[lane..][0..1], .queries = lanes.queries, .prerequisite_starts = lanes.prerequisite_starts, .prerequisites = lanes.prerequisites };
     const samples: usize = 2 * @as(usize, row.harmonics) + 1;
 
     // The stage's step-size planes open their own regions.
@@ -397,13 +480,10 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     } else {
         // The warm-up, then one period of the flow, four steps a sample, as the guess.
         const per_sample = 4;
-        const one: registry.analysis.Lanes = .{ .rows = lanes.rows[lane..][0..1], .queries = lanes.queries, .prerequisite_starts = lanes.prerequisite_starts, .prerequisites = lanes.prerequisites };
         try warmUp(T, gpa, context, one, table, start, &.{row.period}, @intCast(per_sample * samples));
         if (row.oscillator) |phase| start[phase.entry.index()] = phase.level;
-        var flow: periodic.Flow(T) = try .init(gpa, context, 1, @intCast(per_sample * samples), 0, false);
+        var flow = try rerun(T, gpa, context, one, table, start, &.{row.period}, @intCast(per_sample * samples));
         defer flow.deinit(gpa);
-        if (row.source != .none) flow.hold(0, hold.source, hold.volts);
-        try flow.period(gpa, context, start, &.{row.period});
         for (0..samples) |sample| for (0..n) |unknown| {
             guess[unknown * samples + sample] = flow.point(per_sample * sample)[unknown];
         };
@@ -416,8 +496,11 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     const values = solve.solution();
     outcome.converged[row_index] = result.converged;
     outcome.iterations[row_index] = result.iterations;
-    outcome.steps[row_index] = .{ .iterations = result.krylov, .factors = result.iterations };
     for (0..n) |unknown| outcome.values[row_index * n + unknown] = values[unknown * samples];
+    // A linear circuit has no harmonic but its sources': where the samples hold those, the balance is the answer.
+    const exact = context.circuit.isLinear() and !sourcesStray(context.circuit, samples, result.period, 0);
+    if (result.converged and row.checked and outcome.strayed.len != 0 and !exact) outcome.strayed[row_index] = try strayedFrom(T, gpa, context, one, table, outcome.values[row_index * n ..][0..n], result.period, values, samples);
+    outcome.steps[row_index] = .{ .iterations = result.krylov, .factors = result.iterations };
     const waveform = &outcome.waveforms[row_index];
     for (0..samples + 1) |sample| {
         const time = result.period * @as(f64, @floatFromInt(sample)) / @as(f64, @floatFromInt(samples));

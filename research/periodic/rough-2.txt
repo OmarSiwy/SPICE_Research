@@ -1,0 +1,31 @@
+a NAND, BSIM4, pulse              16 harmonics: sidebands off by 1.3e-03, told 7.0e-03; noise off by 7.0e-03, told 1.0e-01
+a NAND, BSIM4, pulse              32 harmonics: sidebands off by 1.0e-04, told 1.0e-03; noise off by 3.2e-03, told 2.0e-02
+a NAND, BSIM4, pulse              64 harmonics: sidebands off by 1.9e-05, told 0.0e+00; noise off by 6.1e-04, told 1.0e-03
+a NAND, BSIM4, sine               16 harmonics: sidebands off by 1.2e-04, told 6.0e-04; noise off by 4.3e-03, told 5.0e-02
+a NAND, BSIM4, sine               32 harmonics: sidebands off by 6.3e-05, told 0.0e+00; noise off by 1.0e-03, told 6.0e-04
+a NAND, BSIM4, sine               64 harmonics: sidebands off by 4.1e-06, told 0.0e+00; noise off by 2.9e-05, told 0.0e+00
+a NAND, level 1, pulse            16 harmonics: sidebands off by 5.8e-04, told 6.0e-03; noise off by 3.7e-02, told 5.0e-01
+a NAND, level 1, pulse            32 harmonics: sidebands off by 2.8e-04, told 5.0e-04; noise off by 4.4e-02, told 3.0e-02
+a NAND, level 1, pulse            64 harmonics: sidebands off by 3.8e-05, told 0.0e+00; noise off by 9.3e-04, told 3.0e-03
+a NAND, level 1, much load: no period with 100 harmonics: beek/d.cir:12: warning: no period was found with the 200 harmonics it is solved with: sharp edges need more, so ask for 200, or for a '.pss'
+a switched current                16 harmonics: sidebands off by 2.6e-03, told 8.0e-03; noise off by 7.6e-04, told 8.0e-03
+a switched current                32 harmonics: sidebands off by 7.8e-04, told 3.0e-03; noise off by 2.1e-04, told 3.0e-03
+a switched current                64 harmonics: sidebands off by 3.2e-05, told 8.0e-04; noise off by 7.3e-06, told 8.0e-04
+a bipolar pair, driven over       16 harmonics: sidebands off by 3.2e-05, told 0.0e+00; noise off by 6.2e-09, told 1.0e-03
+a bipolar pair, driven over       32 harmonics: sidebands off by 3.8e-10, told 0.0e+00; noise off by 2.8e-12, told 0.0e+00
+a bipolar pair, driven over       64 harmonics: sidebands off by 1.4e-11, told 0.0e+00; noise off by 3.6e-14, told 0.0e+00
+a diode sampler                   16 harmonics: sidebands off by 4.1e-05, told 0.0e+00; noise off by 4.2e-07, told 0.0e+00
+a diode sampler                   32 harmonics: sidebands off by 1.7e-07, told 0.0e+00; noise off by 1.7e-09, told 0.0e+00
+a diode sampler                   64 harmonics: sidebands off by 4.0e-09, told 0.0e+00; noise off by 2.2e-12, told 0.0e+00
+a push-pull stage, level 1        16 harmonics: sidebands off by 1.4e-02, told 0.0e+00; noise off by 8.3e-04, told 3.0e-02
+a push-pull stage, level 1        32 harmonics: sidebands off by 1.2e-02, told 0.0e+00; noise off by 6.1e-03, told 6.0e-02
+a push-pull stage, level 1        64 harmonics: sidebands off by 1.7e-03, told 0.0e+00; noise off by 6.3e-04, told 1.0e-02
+a follower that turns off         16 harmonics: sidebands off by 6.3e-07, told 0.0e+00; noise off by 4.1e-08, told 0.0e+00
+a follower that turns off         32 harmonics: sidebands off by 8.0e-11, told 0.0e+00; noise off by 2.0e-10, told 0.0e+00
+a follower that turns off         64 harmonics: sidebands off by 2.3e-14, told 0.0e+00; noise off by 4.4e-16, told 0.0e+00
+a pump of two diodes: no period with 100 harmonics: frc9/d.cir:11: warning: no period was found with the 200 harmonics it is solved with: sharp edges need more, so ask for 200, or for a '.pss'
+24 numbers, 15 with a note
+1. off by more than 1e-3 without a note: 0 of 7
+2. off by less than 1e-5 with one: 2 of 10 ('a switched current', 64, 7.330523002835321e-06, 0.0008) ('a bipolar pair, driven over', 16, 6.202352187401061e-09, 0.001)
+3. told within ten times: 6 of 15; told less than a tenth: 0
+the line is MISSED

@@ -44,6 +44,7 @@
 //!     - `pub fn solve(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void`
 //!     - `pub fn solveNext(batch: *Self, gpa: Allocator, context: Context(T), next: Point, last: []const f64) Allocator.Error!void`
 //!     - `pub fn judge(batch: *Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!void`
+//!     - `pub fn missing(batch: *const Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!?solver.nonlinear.balance.Missing`
 //!     - `pub fn nameSmallPivots(batch: *Self, context: Context(T)) void`
 //!     - `pub fn waveGraph(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!?Graph`
 //!     - `pub fn chord(batch: *Self, gpa: Allocator, context: Context(T), nominal: *const Self, chords: *newton.State) Allocator.Error!bool`
@@ -383,7 +384,7 @@ pub fn Batch(comptime T: type) type {
             batch.state.fail(batch.numeric.singular());
             // Without a DC path no rung has an equation for a node either: the lane goes where time finds one (DECISIONS C17).
             for (batch.numeric.singular(), batch.ladder.phases, batch.ladder.records) |fails, phase, *kept| if (fails and (phase == .plain or phase == .cold) and batch.anchors.items.len == 0) {
-                const nodes = try adrift.of(gpa, context.circuit, context.pool, site);
+                const nodes = try adrift.of(gpa, context.circuit, context.pool, site, null);
                 defer gpa.free(nodes);
                 kept.adrift = nodes.len > 0;
             };
@@ -479,6 +480,15 @@ pub fn Batch(comptime T: type) type {
             }
             try late.climb(T, gpa, context, batch);
             batch.nameSmallPivots(context);
+        }
+
+        /// The row of `lane` that does not balance where the last assembly stood (`solver.nonlinear.balance`).
+        pub fn missing(batch: *const Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!?solver.nonlinear.balance.Missing {
+            const point = .{ .lanes = batch.lane_count, .x = batch.x, .planes = &batch.planes, .cells = batch.stage.padded(), .residual = batch.planes.residual, .anchors = batch.anchors.items };
+            if (solver.nonlinear.balance.holds(context, point, lane)) return null;
+            const room = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(context));
+            defer gpa.free(room);
+            return solver.nonlinear.balance.missing(room, context, point, lane);
         }
 
         /// Notes in every lane's record the unknown its factors took under `pivtol`, if any.
@@ -592,7 +602,7 @@ pub fn Batch(comptime T: type) type {
             if (!batch.stood or !stood or batch.state.verdicts[0] != .active or batch.state.iterations[0] + 1 != batch.state.limits[0]) return;
             const room = try gpa.alloc(f64, unknowns.len);
             defer gpa.free(room);
-            if (!T.isRounding(context.system, &batch.planes, batch.stage.padded(), unknowns, null, context.accuracy.vntol, 0, room)) return;
+            if (!T.restsInRounding(context.system, &batch.planes, batch.stage.padded(), unknowns, context.accuracy.vntol, room)) return;
             batch.state.verdicts[0] = .converged;
             batch.state.iterations[0] += 1;
         }
@@ -612,15 +622,6 @@ pub fn Batch(comptime T: type) type {
             if (context.linear.split) |part| if (found.node < part.unknowns.len) {
                 found.node = part.unknowns[found.node];
             };
-        }
-
-        /// The row of `lane` that does not balance where the last assembly stood (`solver.nonlinear.balance`).
-        fn missing(batch: *const Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!?solver.nonlinear.balance.Missing {
-            const point = .{ .lanes = batch.lane_count, .x = batch.x, .planes = &batch.planes, .cells = batch.stage.padded(), .residual = batch.planes.residual, .anchors = batch.anchors.items };
-            if (solver.nonlinear.balance.holds(context, point, lane)) return null;
-            const room = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(context));
-            defer gpa.free(room);
-            return solver.nonlinear.balance.missing(room, context, point, lane);
         }
 
         /// An operating point is published after Newton's last step.

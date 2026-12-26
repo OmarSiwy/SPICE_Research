@@ -414,3 +414,16 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Why ngspice does not meet it.** Its test is ours to the letter (`niconv.c`), its solve is not. It solves for the new point itself (`niiter.c`): the linear conductances stand in the matrix alone, and what a source carries comes out of the elimination, where the large terms cancel as coefficients. Ours sums the currents that flow, all of them, into a residual and solves for the step; so a source's leftover is formed anew from large numbers in every iteration. That is another solver and not a mend of this one: the residual is what the balance test, the bypass and the held factor read.
 - **At the operating point too** (26 December 2026). Every slope counts, the devices' as well, times the unknown it is taken at. A row whose terms are small currents made of large differences is then judged by the differences.
 - **Evidence.** DECISIONS SC18, [stops.txt](../../../research/events/logs/stops.txt), [against.txt](../../../research/events/logs/against.txt).; `research/rounding/drawn.py`
+- **Evidence.** DECISIONS SC18, [stops.txt](../../../research/events/logs/stops.txt), [against.txt](../../../research/events/logs/against.txt).
+
+### given-cold A run from given volts begun anew as an operating point begins, cold: DISCARDED
+
+**2026-12-26, built, measured, replaced by the devices limited from zero volts** (DECISIONS C12, which has the numbers).
+
+- **What it is.** Where the first steps of a transient from given volts fail, the devices begin once more at their models' own start instead of at the given volts.
+- **Reasoning.** A junction the given volts put far forward comes down by a thermal voltage an iteration, and a shorter step finds it there again; an operating point's start has no such junction.
+- **Why it is out.** It ran 571 of 588 beginnings where 130 ran before, and turned a stop into a wrong answer: a memory cell of level 1 whose supply the `.ic` does not name ended at 0.73 V from print steps of 100 ns on, in both states. The models' start is not the state that was asked for.
+- **What is in its place.** A first step of at most 1e-11 s, always, and where that fails once more with the limiter at zero while the iterate keeps the given volts: 567 of the 588, and none of 1,370 beginnings of a latch ends in a wrong state, where 95 did.
+- **Between the two,** also out: the limiter at zero, begun at the full first length after eight failures. It passed the 588 and sixteen latches, and on decks its author had not seen 70 stops became wrong states and 13 right runs were lost: over a long step a latch has three solutions, however its devices are limited.
+- **What would reopen it.** Nothing by a count of runs that end. A form that keeps every state of `research/stranger/transient/states.py` and starts the pnp of `pnp-far-forward-by-its-collector`.
+- **Evidence.** measured, `states.py` on 320 runs and 588 beginnings, 2026-12-25 and 26.
