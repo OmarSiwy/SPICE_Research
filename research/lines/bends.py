@@ -18,7 +18,7 @@ Fixed before the first run as well:
 - The exception of lines 1 and 2 does not hold on the corpus' four TXL decks (`txl*`; the lead, before the first run): ngspice's error there is its
   model's and not its steps', hundreds of millivolts. On them the plain limits count.
 - A deck that holds a line only by the exception is named.
-- Changed for the load, 25 December 2026, 20:25, after one deck of 36 was through in six minutes and before any verdict was read: six decks at a time, and
+- Changed for the load, 25 December 2026, 20:21, after one deck of 36 was through in six minutes (`chain40`, its row was seen; no verdict was): six decks at a time, and
   300 s for each run of ngspice in place of 100, since that limit is a clock. All 36 are run anew. Nothing else in the kill line is a clock.
 Millivolts over all nodes that both runs name, on 20,001 instants of the run. ngspice runs with KLU; its fine run stands beside for comparison alone.
 """
