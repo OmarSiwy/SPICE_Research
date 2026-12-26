@@ -2176,6 +2176,35 @@ test "a sensitivity is by what the card says, and a gain has one" {
     try testing.expectEqual(@as(usize, 12), result.varnames.len);
 }
 
+test "a node whose conductance is nothing at rest keeps its charge, and the deck's user is told its name" {
+    // Oracle: by hand. The clock is at 0 V at rest, so the source is no conductance at any volts of `x`: two capacitors divide
+    // 1 V there, 1 pF and 3 pF, or nothing charges the one. The clock then empties `x` into ground, or fills it from 1 V.
+    // ngspice 47 has the same volts by its transient op, 1.9e-6 V off where it divides. A quarter of a turn on, the conductance is there.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, f64, []const u8, bool }{
+        .{ "c2 vdd x 3p\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\n", 0.75, "sin(0 1 1meg)", true },
+        .{ "b1 x 0 i='v(x)*1m*max(0,v(lo))'\n", 0, "sin(0 1 1meg)", true },
+        .{ "b1 vdd x i='v(vdd,x)*1m*max(0,v(lo))'\n", 0, "sin(0 1 1meg)", true },
+        .{ "g1 0 y x 0 1\nr2 y 0 1k\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\n", 0, "sin(0 1 1meg)", true },
+        // A source of gain one: from held nodes it holds `y`, which is not named; from `x` it has `y` stray with it.
+        .{ "e1 y vdd lo 0 1\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\n", 0, "sin(0 1 1meg)", true },
+        .{ "e1 y vdd x 0 1\nr2 y 0 1k\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\n", 0, "sin(0 1 1meg)", true },
+        .{ "b1 vdd x i='v(vdd,x)*1m*max(0,v(lo))'\n", 1, "sin(0 1 1meg 0 0 90)", false },
+    }) |case| for ([_][]const u8{ ".op", ".dc vdd 1 1 1", ".tran 1n 2u" }) |card| {
+        errdefer std.debug.print("{s}{s} {s}\n", .{ case[0], case[2], card });
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const answers = try answerWith(arena.allocator(), &notes, try std.fmt.allocPrint(arena.allocator(), "hangs\nvdd vdd 0 1\nvl lo 0 {s}\n{s}c1 x 0 1p\n{s}\n", .{ case[2], case[0], card }));
+        try testing.expectEqual(.complete, answers.statuses[0]);
+        const result = answers.results[0];
+        const column = for (result.varnames, 0..) |name, at| (if (std.mem.eql(u8, name, "v(x)")) break at) else unreachable;
+        try testing.expectApproxEqAbs(case[1], result.data[column], 1e-6);
+        const said = for (notes.rows.items) |note| (if (std.mem.find(u8, note.text, "no DC current reaches x:") != null) break true) else false;
+        try testing.expectEqual(case[3], said);
+    };
+}
+
 test "beside a node that strays none is named that a source of gain one sets from held ones" {
     // Oracle: by hand. `e` from `x` to `a` by `b` says v(x) = v(a) + v(b) where its gain is one: x and a may move together, and so may x and b, and with
     // a and b on resistors neither can. Where the other end of it strays, or what it reads does and nothing loads x, x strays with that one.

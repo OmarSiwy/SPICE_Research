@@ -237,6 +237,7 @@ pub fn run(
             small_pivot = batch.ladder.records[point].small_pivot orelse small_pivot;
             if (index == 0) outcome.continuation[row.index()].undecided = batch.ladder.records[point].undecided;
             if (batch.ladder.records[point].adrift) outcome.continuation[row.index()].adrift = true;
+            if (batch.ladder.records[point].stray) |node| outcome.continuation[row.index()].stray = node;
             if (batch.state.verdicts[point] != .converged) outcome.continuation[row.index()].unbalanced = batch.ladder.records[point].unbalanced;
         }
         outcome.converged[row.index()] = converged;
@@ -406,6 +407,7 @@ fn runWarm(
             if (segments[segment_at].first == 0) outcome.continuation[row.index()].undecided = last.undecided;
             small_pivot = last.small_pivot orelse small_pivot;
             if (last.adrift) outcome.continuation[row.index()].adrift = true;
+            if (last.stray) |node| outcome.continuation[row.index()].stray = node;
             if (last.converged_on == null) outcome.continuation[row.index()].unbalanced = last.unbalanced;
         }
         outcome.converged[row.index()] = std.mem.allEqual(bool, settled[first..][0..sweep.count()], true);

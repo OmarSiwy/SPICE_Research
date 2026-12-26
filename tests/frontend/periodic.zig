@@ -660,14 +660,15 @@ test "what waits for an operating point that is not found says so, whatever it i
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const deck = "waiting\ni1 0 x 1n\nc1 x 0 1p\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\nvl lo 0 {s} ac 1\n{s}\n";
-    for ([_][]const u8{ ".hb 1meg 32", ".pss 1meg", ".tran 1n 10n", ".ac dec 1 1 10", ".pac 1meg lin 1 1k 1k" }) |card| {
+    for ([_][]const u8{ ".hb 1meg 32", ".pss 1meg", ".tran 1n 10n", ".ac dec 1 1 10", ".pac 1meg lin 1 1k 1k", ".op" }) |card| {
         errdefer std.debug.print("{s}\n", .{card});
         var notes: frontend.Notes = .init(testing.allocator);
         defer notes.deinit();
         const told = try answerWith(arena.allocator(), &notes, try arena.allocator().print(deck, .{ "sin(0 1 1meg)", card }));
-        try testing.expectEqual(.cancelled, told.statuses[0]);
+        try testing.expectEqual(@as(@TypeOf(told.statuses[0]), if (std.mem.eql(u8, card, ".op")) .failed else .cancelled), told.statuses[0]);
         for (notes.rows.items) |note| {
-            if (note.line == 6 and std.mem.find(u8, note.text, "no operating point was found") != null) break;
+            // The nanoampere has nowhere to go while the node hangs on nothing.
+            if (note.line == 6 and std.mem.find(u8, note.text, "no operating point was found") != null and std.mem.find(u8, note.text, "1.00e-9 A at x") != null) break;
         } else return error.NotTold;
         _ = try answer(arena.allocator(), try arena.allocator().print(deck, .{ "sin(0 1 1meg 0 0 90)", card }));
     }

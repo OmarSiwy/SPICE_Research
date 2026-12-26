@@ -207,7 +207,7 @@ test "a controlled current that reads the node it feeds holds that node, and one
             break :built try b.finish();
         };
         defer circuit.deinit();
-        const found = try adrift.of(gpa, &circuit, &pool, .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) });
+        const found = try adrift.of(gpa, &circuit, &pool, .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) }, null);
         defer gpa.free(found);
         try testing.expectEqual(case[2].len, found.len);
         for (case[2], found) |due, node| try testing.expectEqual(due, node.index());

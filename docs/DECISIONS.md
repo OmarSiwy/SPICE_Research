@@ -1524,8 +1524,13 @@ of its terminals does; terminals on one node are added up now. What stayed: resi
 *Not mended:* with `rgatemod=3` both programs find 0 V, by a pivot that rounding leaves, and the rule is not asked.
 *Nor is a gate that leaks behind its resistance* (`igcmod=1 igbmod=1` with `rgatemod=1`): it ends as not complete, at 0.476 V where the same gate without the resistance has 0. Its leak at rest is 3e-17 S
 beside 0.06 S of the gate, and the factor takes what is left of the pivot for rounding. That it is this and nothing else: `rshg` alone, 5, 50, 500, 5e3 and 5e4 ohm a square, has the leak at some 5e-16, 5e-15, 5e-14, 5e-13 and 5e-12 of the
-gate's own siemens; the first three stop, the other two and all above them end at 0 V. *A lead, for a real deck that needs it:* ask the rule at the point where the matrix was singular, so that such a node counts as stray and keeps its charge. At the probe points
-the leak is larger, so the node is no stray one either; and time would need some ten minutes to bring it to rest, so where the settling stops is chance (0.476 V, 0.019 V).
+gate's own siemens; the first three stop, the other two and all above them end at 0 V. At the probe points the leak is larger, so the node is no stray one either; and time would need some ten minutes to bring it to rest, so where the settling stops is chance (0.476 V, 0.019 V).
+*Asked again where the climb ended* (26 December 2026; the lead above, taken for a deck of `solver`'s: 1 pF beside `i='v(x)*1m*max(0,v(lo))'` whose clock is 0 at rest). A conductance may be nothing at the solution and something at both probe points: the matrix is singular at rest on every rung and the wiring
+names nobody. So once every rung and the settling in time have failed, the same rule is put to the one point the climb ended on, and what is off ground there is settled as an island, keeps its charge, and is named; the point counts only if its resting currents balance, as for every island. It comes last, for a slope that is
+nothing at one iterate is common, `v^2` at 0, and the rungs before it find such a circuit's point. Where any of them does, nothing is asked and no bit moves.
+*Not mended by it:* the gate that leaks behind its own resistance. With oxides of 6 nm and five kinds of gate resistance it ends as not complete as before, at 0.83 to 0.86 V, and the rule finds no node astray there.
+*Where no point is* the record keeps the row that misses most where the climb gave up, and the sentence names it: 1 nA into that node has nowhere to go, at any volts. ngspice 47 answers 10 mV there and runs on from them, which is 1 nA for the 10 us of its transient op into 1 pF and no point at rest: ours says no.
+*Held by* four circuits by hand under `.op`, `.dc` and `.tran`, a quarter of a turn on as well, where the conductance is there and nothing is told, and by the sentence under six cards, all red before.
 
 **T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**
 `Builder.voltageWaveform` stores a shape (constant, step, pulse, sine,

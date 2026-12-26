@@ -42,11 +42,13 @@ pub const Rung = enum(u8) {
 
 /// How one lane's operating point was reached.
 pub const Record = struct {
-    /// The row that kept the lane from its last refused point; null where none was.
+    /// The row that kept the lane from its last refused point, or that misses most where it gave up; null where none was.
     unbalanced: ?balance.Missing = null,
     /// Whether the circuit has nodes without a DC path, whose charge alone
     /// says where they stand, or nothing where the lane failed (DECISIONS C13).
     adrift: bool = false,
+    /// The first node that nothing holds at the point the lane came to, though something would at others (DECISIONS C18).
+    stray: ?u32 = null,
     /// The cells of the point that stand between two states (DECISIONS C15);
     /// of a sweep its first point's.
     undecided: Undecided = .{},
