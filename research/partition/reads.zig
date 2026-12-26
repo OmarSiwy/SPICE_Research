@@ -27,10 +27,9 @@ const kernel = @import("kernel");
 const probe = @import("probe");
 const run = @import("run");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
 const bottleneck = @import("bottleneck");
 const description = @import("description");
-const Technique = techniques.Module(.charge_flux_mna);
+const Technique = @import("technique");
 const linux = std.os.linux;
 
 /// Who touches a worker's cells, or its outputs, between two assemblies.

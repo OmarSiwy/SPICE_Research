@@ -73,6 +73,8 @@ python3 tools/check_style.py src tests bench tools build build.zig
 for step in "${together[@]}"; do if [ "$step" = "corpus and kits" ]; then one "$step" netlists & else one "$step" build "$step" & fi; done
 for _ in "${together[@]}"; do wait -n || { stop; wait || true; exit 4; }; done
 for step in ${alone[@]+"${alone[@]}"}; do
+  # The last step counts page faults, and on a full machine it repeated itself for half an hour (gates 149 to 151): new long jobs wait while it runs.
+  if [ "$step" = hotpath ]; then for slot in 5 6 7 8 9 10 11; do ( exec 9> "$d/slots/$slot"; flock 9; while kill -0 $$ 2>/dev/null; do sleep 2; done ) & done; fi
   s=$(date +%s); passed=1; build "$step" > /tmp/gate.log 2>&1 || passed=0
   # Page faults alone: void while some process waited for memory (the kernel's own count, over 10 ms of it), for then pages are
   # taken from everybody; run again when it is quiet, ten times at most. In a quiet run they are a fault of ours, and it takes two.
@@ -93,8 +95,9 @@ done
 [ ! -e "$d/hold" ] || { echo "held, not pushed: $(cat "$d/hold")"; exit 8; }
 git push -q github "$commit:refs/heads/main" && git fetch -q origin && echo "pushed $(git log --oneline -1)"
 # The command with every model, as pushed, is there for everybody: four agents had each built it for half an hour on 25 December.
-if [ -x "$logs/programs/bin/circuit-spice" ]; then rm -rf "$d/../bin/main-all.new"; mkdir -p "$d/../bin/main-all.new"; cp "$logs/programs/bin/circuit-spice" "$d/../bin/main-all.new/"
-  echo "$commit" > "$d/../bin/main-all.new/commit"; rm -rf "$d/../bin/main-all"; mv "$d/../bin/main-all.new" "$d/../bin/main-all"; fi
+# Under its commit it never changes, so a comparison that runs for an hour keeps its old side; main-all points at the newest. The last four stay.
+if [ -x "$logs/programs/bin/circuit-spice" ]; then own="main-${commit:0:8}"; mkdir -p "$d/../bin/$own"; cp "$logs/programs/bin/circuit-spice" "$d/../bin/$own/"; echo "$commit" > "$d/../bin/$own/commit"
+  ln -sfn "$own" "$d/../bin/main-all"; ls -dt "$d"/../bin/main-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f] | tail -n +5 | xargs -r rm -rf; fi
 # And its compiled models, for own-cache.sh: after gate 140 the copy was old, and three agents compiled every model for a quarter of an hour each.
 "$d/seed.sh" || true
 rm -rf "$logs"

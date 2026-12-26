@@ -23,6 +23,8 @@ const sparse_lu = solver.linear.sparse_lu;
 /// One lane's complex factors, lane `f` of `numeric` at `hertz[f]`.
 pub const Factors = struct {
     hertz: []f64,
+    /// The same in radians a second.
+    omega: []f64,
     /// `numeric` points into it (the planes borrow its structure), so a `Factors` stays where it was made.
     order: Order,
     numeric: sparse_lu.ComplexNumeric,
@@ -37,30 +39,30 @@ pub const Factors = struct {
         const frequencies = sweep.count();
         const slots: usize = system.conductance.pattern.slotCount();
 
-        const gathered = probe.begin(site.io);
+        const gathered = probe.begin(site.io, site.ledger);
         const point_of_lane = try gpa.alloc(u32, frequencies);
         defer gpa.free(point_of_lane);
-        const omega = try gpa.alloc(f64, frequencies);
-        defer gpa.free(omega);
         factors.hertz = try gpa.alloc(f64, frequencies);
         errdefer gpa.free(factors.hertz);
+        factors.omega = try gpa.alloc(f64, frequencies);
+        errdefer gpa.free(factors.omega);
         const values = try sparse_lu.allocatePlane(gpa, .complex, slots * frequencies);
         defer sparse_lu.freePlane(gpa, values);
         factors.numeric = try .init(gpa, frequencies);
         errdefer factors.numeric.deinit(gpa);
         @memset(point_of_lane, @intCast(lane));
-        for (factors.hertz, omega, 0..) |*f, *w, index| {
+        for (factors.hertz, factors.omega, 0..) |*f, *w, index| {
             f.* = sweep.frequency(@intCast(index));
             w.* = 2 * std.math.pi * f.*;
         }
         probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, frequencies);
 
-        const ordered = probe.begin(site.io);
+        const ordered = probe.begin(site.io, site.ledger);
         factors.order = try .init(gpa, context.linear.member.sparse_lu.symbolic, linearized.conductance(), lane, count, context.accuracy, context.pool);
         errdefer factors.order.deinit(gpa);
         probe.end(ordered, site.io, site.ledger, site.worker, site.query, .factor, slots);
 
-        const assembled = probe.begin(site.io);
+        const assembled = probe.begin(site.io, site.ledger);
         admittance.fill(.{
             .point_count = count,
             .conductance_slots = @intCast(slots),
@@ -68,10 +70,10 @@ pub const Factors = struct {
             .capacitance = linearized.capacitance(),
             .capacitance_slots = system.capacitance_slots,
             .delays = system.delays,
-        }, point_of_lane, omega, values);
+        }, point_of_lane, factors.omega, values);
         probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots) * frequencies);
 
-        const factored = probe.begin(site.io);
+        const factored = probe.begin(site.io, site.ledger);
         const pairs = try sparse_lu.factor(factors.order.symbolic(), &factors.numeric, .{ .re = values.re, .im = values.im }, .of(context.accuracy), gpa, context.pool, context.width);
         probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
     }
@@ -79,6 +81,7 @@ pub const Factors = struct {
     /// Frees what `init` allocated, with the same `gpa`.
     pub fn deinit(factors: *Factors, gpa: Allocator) void {
         gpa.free(factors.hertz);
+        gpa.free(factors.omega);
         factors.numeric.deinit(gpa);
         factors.order.deinit(gpa);
         factors.* = undefined;

@@ -9,6 +9,7 @@
 //! - `pub const ladder_mark`: the bytes that mark a node inside a line.
 //! - `pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const Variant, extents: []const Extent, touched: []bool) Allocator.Error!Extent`
 //! - `pub fn terminalsOf(elaborator: *const Elaborator, placed: elaborate.Placed) u8`
+//! - `pub fn writtenOf(letter: u8, placed: elaborate.Placed) u32`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -107,8 +108,9 @@ pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const 
         inner += template.of(letter).place.len;
         for (template.of(letter).place) |place| extent.bytes += files.wordAt(place).len + 1;
     }
-    for ("mq") |letter| for (template.of(letter).tail, template.of(letter).place) |tail, place| {
-        if (terminalsOf(elaborator, variant.devices[letter - 'a'][tail]) <= templates.references(letter)) continue;
+    for ("mqn") |letter| for (template.of(letter).tail, template.of(letter).place) |tail, place| {
+        const placed = variant.devices[letter - 'a'][tail];
+        if (terminalsOf(elaborator, placed) <= writtenOf(letter, placed)) continue;
         inner += 1;
         extent.bytes += files.wordAt(place).len + 1;
     };
@@ -142,4 +144,10 @@ pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const 
 /// How many terminals the model of an element has.
 pub fn terminalsOf(elaborator: *const Elaborator, placed: elaborate.Placed) u8 {
     return engine.layoutOf(elaborator.cards.rows.items[placed.card].model.kind.?).terminal_count;
+}
+
+/// How many nodes the card of an element gives, ground for those it may leave out: one less than its model has terminals where
+/// the last is a temperature that it does not name.
+pub fn writtenOf(letter: u8, placed: elaborate.Placed) u32 {
+    return if (letter == 'n') placed.nodes else templates.references(letter);
 }

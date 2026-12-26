@@ -359,11 +359,11 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
         while (state.running()) {
             assembly.linearize(.iteration, circuit, layout, &stage, next, pool, width, site);
             T.assembleTransient(&system, &stage, &planes, next[0..n], .{ .weights = &weight, .jacobian_step = jacobian_step, .history = history }, pool, width, site);
-            const factored = probe.begin(site.io);
+            const factored = probe.begin(site.io, site.ledger);
             const pairs = try sparse_lu.factor(&symbolic, &numeric, planes.jacobian, .of(context.accuracy), gpa, pool, width);
             state.fail(numeric.singular);
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
-            const solved = probe.begin(site.io);
+            const solved = probe.begin(site.io, site.ledger);
             for (step, planes.residual) |*entry, residual| entry.* = -residual;
             sparse_lu.solve(&numeric, step, pool, width);
             assembly.limitedLanes(circuit, layout, &stage, state.limited);

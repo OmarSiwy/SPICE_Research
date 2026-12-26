@@ -43,7 +43,6 @@ logic_1k, window on one	driver	logic_1k.txt	window=16
 ring_1k, window on one	driver	ring_1k.txt	window=16
 mesh_600, torn	driver	mesh_600.txt	linear=torn_krylov
 mesh_100, dense	driver	mesh_100.txt	linear=dense_lu
-logic_1k, bit-equal	driver	logic_1k.txt	bypass=bit_equal
 dc_sweep_1024.dc, cold	driver	dc_sweep_1024.dc.txt	sweep=cold
 op_chain_1k.op, waves	driver	op_chain_1k.op.txt	initialiser=wave_order
 logic_1k, torn	driver	logic_1k.txt	linear=torn_krylov

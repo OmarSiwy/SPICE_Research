@@ -247,6 +247,37 @@ test "an N is what its model is" {
     try testing.expectEqualSlices(u64, plots[0], plots[1]);
 }
 
+test "an N that leaves its temperature alone heats itself" {
+    // Oracle: ngspice 45 with `hicumL2_v320.va` and `bsimcmg.va` through openvaf; of BSIM-CMG an M of the
+    // same card too, to the bit.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const hicum = "vd d 0 1.2\nvg g 0 0.85\n.model m hicumL2va c10=2e-32 qp0=2e-14 t0=5e-12 ibeis=1e-19 ";
+    const fins = "vd d 0 1\nvg g 0 0.8\n.model m nmos level=72 ";
+    var bits: [2]u64 = undefined;
+    for ([_]struct { []const u8, []const u8, []const u8, []const u8, f64, f64 }{
+        .{ "hicumL2_va", hicum, "flsh=2 rth=3000 cth=1e-12", "n1 d g 0 0 m\n", -1.8541652656e-4, 0 },
+        .{ "hicumL2_va", hicum, "", "n1 d g 0 0 m\n", -1.7910012128e-4, 0 },
+        .{ "hicumL2_va", hicum, "flsh=2 rth=3000 cth=1e-12", "n1 d g 0 0 t m\nrt t 0 3k\n", -1.8218000378e-4, 0.352259218074 },
+        .{ "bsimcmg", fins, "shmod=0", "n1 d g 0 0 m\n", -2.8645885224e-5, 0 },
+        .{ "bsimcmg", fins, "shmod=1 rth0=0.05", "n1 d g 0 0 t m\nrt t 0 1e5\n", -2.7591099272e-5, 2.37854304067 },
+        .{ "bsimcmg", fins, "shmod=1 rth0=0.05", "x1 d g h\n.subckt h d g\nn1 d g 0 0 m\n.ends\n", -1.9444987763e-5, 0 },
+        .{ "bsimcmg", fins, "shmod=1 rth0=0.05", "n1 d g 0 0 m\n", -1.9444987763e-5, 0 },
+        .{ "bsimcmg", fins, "shmod=1 rth0=0.05", "m1 d g 0 0 m\n", -1.9444987763e-5, 0 },
+    }, 0..) |case, nth| if (std.meta.stringToEnum(@import("device").Kind, case[0]) != null) {
+        errdefer std.debug.print("{s}{s}\n{s}", .{ case[1], case[2], case[3] });
+        const plot = (try answer(a, try a.print("heat\n{s}{s}\n{s}.option reltol=1e-9 abstol=1e-18 vntol=1e-12\n.op\n", .{ case[1], case[2], case[3] }), 1)).plots.results[0];
+        for (plot.varnames, plot.data) |name, value| {
+            if (std.mem.eql(u8, name, "v(t)")) try testing.expectApproxEqAbs(case[5], value, 1e-6);
+            if (!std.mem.eql(u8, name, "i(vd)")) continue;
+            try testing.expectApproxEqRel(case[4], value, 1e-6);
+            bits[nth % 2] = @bitCast(value);
+        }
+        if (nth == 7) try testing.expectEqual(bits[1], bits[0]);
+    };
+}
+
 test "a mosvar is ngspice's, and of its own type where its card names none" {
     // Oracle: ngspice 45 with the kit's `mosvar.va`, 1.3.0, through openvaf; ours is 1.4.0. `type` is -1 by the model's own default.
     if (!@hasField(@import("device").Kind, "mosvar")) return error.SkipZigTest;

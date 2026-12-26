@@ -10,14 +10,13 @@
 //! - `pub const Names = struct`: what the deck calls the elements the core numbers.
 //!     - `pub fn of(all: *const Names, called: []const u8) ?Part`
 //!     - `pub fn find(all: *const Names, arena: Allocator, asked: []const []const u8) Allocator.Error![]const ?[2]u32`
-//! - `pub fn width(result: Result) usize`
 //! - `pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []const u8) Allocator.Error!Result`
-//! - `pub fn picked(arena: Allocator, result: Result, columns: []const usize) Allocator.Error!Result`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Result = @import("core").Result;
 const lines = @import("line.zig");
+const plots = @import("plots.zig");
 const hidden = @import("place.zig").hidden;
 const Place = @import("cursor.zig").Place;
 
@@ -136,11 +135,6 @@ const noises = [_]struct { []const u8, []const u8, []const []const u8 }{
 /// The models whose noises ngspice parts by points, `onoise.m1.id`, and not by `_`.
 const dotted = [_][]const u8{ "bsim3", "bsim4va", "b3soi" };
 
-/// The doubles of one value of a result.
-pub fn width(result: Result) usize {
-    return if (result.is_complex) 2 else 1;
-}
-
 /// A copy of `result` with the deck's names in place of the core's numbers
 /// and without the columns that are the reader's own or start with `without`.
 pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []const u8) Allocator.Error!Result {
@@ -158,7 +152,7 @@ pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []c
         const first = if (std.mem.eql(u8, without, "pole(")) "zero(1)" else "pole(1)";
         return .{ .plotname = try arena.dupe(u8, result.plotname), .varnames = try arena.dupe([]const u8, &.{first}), .is_complex = true, .npoints = 0, .data = &.{} };
     }
-    var copy = try picked(arena, result, columns.items);
+    var copy = try plots.picked(arena, result, columns.items);
     if (std.mem.find(u8, result.plotname, "oise") != null or std.mem.find(u8, result.plotname, "NOISE") != null) copy = try parted(arena, names, copy);
     if (std.mem.startsWith(u8, result.plotname, "Sensitivity")) {
         // By the ohms a card says, where the core has it by those the resistor has.
@@ -173,22 +167,6 @@ pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []c
     }
     copy.varnames = try rename(arena, names, copy.varnames);
     copy.plotname = try arena.dupe(u8, result.plotname);
-    return copy;
-}
-
-/// A copy of `result` that holds its columns `columns`, in that order.
-pub fn picked(arena: Allocator, result: Result, columns: []const usize) Allocator.Error!Result {
-    const each = width(result);
-    const stride = result.varnames.len * each;
-    const names = try arena.alloc([]const u8, columns.len);
-    const data = try arena.alloc(f64, result.npoints * names.len * each);
-    for (names, columns) |*name, at| name.* = result.varnames[at];
-    for (0..result.npoints) |point| for (columns, 0..) |at, into| {
-        @memcpy(data[(point * names.len + into) * each ..][0..each], result.data[point * stride + at * each ..][0..each]);
-    };
-    var copy = result;
-    copy.varnames = names;
-    copy.data = data;
     return copy;
 }
 

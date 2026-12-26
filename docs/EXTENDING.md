@@ -14,10 +14,10 @@ Where a new thing goes, what it must define, and what must not change. One page;
 | To add | Do | Existing code edited | Checked by |
 |---|---|---|---|
 | An analysis | one file, `src/analysis/<name>.zig` | none | the build |
-| A technique | one file, `src/technique/<name>.zig` | none, **but see the gap below** | the build, in part |
+| A technique | there is one, `src/technique/charge_flux_mna.zig`, which everybody names; a second is a change of code | every reader of its `System` | the tests of the analyses |
 | A bench case | one file, `bench/<name>.zig` | none | the build |
-| A device written by hand | one file in `src/device/models/`, a tag and an arm in `device.Kind` and `device.Device` | the switch | `device.validate` |
-| A production model | one `.va` file in `models/` | none | the model library's checks |
+| A device written by hand | one file in `src/device/models/` and one entry of `hand_written` in `src/device/models.zig` | that list | `device.validate` |
+| A production model | one `.va` file in `models/`; a line of `upstream` in `build/models.zig` where its module is not named as its file; `-Dmodels=` with its name, or `all` | none in the core; for a deck to reach it, a row in the tables of `src/frontend/models.zig` | the model library's checks |
 | A transistor kernel for a card | `.on_card = true` on its shape in `build/shapes.zig`: a straight-line kernel without state or inner nodes | none | `tests/card_oracle.zig` |
 | A linear solver | a member of the closed union in `src/solver/linear/direct.zig` | its switches; the compiler lists them | the shared residual tests |
 | An integrator | there is one, `src/solver/integrate/coefficients.zig`; a second needs a case it wins at equal error (DECISIONS SC15) | the clock's grid | observed order on RC and RLC |
@@ -32,26 +32,12 @@ Where a new thing goes, what it must define, and what must not change. One page;
 |---|---|
 | `name`, `Params` | what the user asks for; one plain struct a query |
 | `requires` | the capabilities it needs from the technique, the solver and the devices (R1 to R11) |
-| `default_technique` | the technique it runs on unless the user pins another |
-| `forms_lane_batches`, `family` | whether its queries run side by side, and how the planner prices them |
+| `family` | how the planner prices its batches |
 | `iterations_estimate` | the planner's estimate |
 | `depends(params)` | the queries that must run first |
-| `run(technique, gpa, context, lanes, table, outcome)` | solves one batch and writes each lane's row |
+| `run(gpa, context, lanes, table, outcome)` | solves one batch and writes each lane's row |
 
 The exact signatures are in `src/registry/analysis.zig`; a file that misses one does not compile, and the message names it.
-
-### A technique
-
-| Name | What it does | In the contract? |
-|---|---|---|
-| `name`, `provides`, `System`, `Planes` | identity, capabilities, the system of one topology, the values of one batch | yes |
-| `unknowns(gpa, circuit, layout)` | builds the unknowns, the patterns and the maps | yes |
-| `stampLinear(...)` | the part that changes only with the step size | yes |
-| `assemble(...)` | the Newton system at an iterate | yes |
-| `stampSources`, `stampCompanion` | sources at a time; the integration weights | **no** |
-| `assembleTransient`, `capacitance`, `charges` | the transient system, `C`, and the charges | **no** |
-
-**Known gap (found 2026-12-22).** The analyses call those six functions, and read fields such as `system.unknown_count`, `conductance`, `capacitance`, `source_rows` and `voltage`, without the contract asking for them. A second technique with only the declared functions would pass the registry and then fail inside `tran` or `ac` with an unhelpful message. Only charge/flux MNA exists, so nothing has shown it. To fix before a second technique is written: put the six functions in `src/registry/technique.zig`, grouped by capability (static, dynamic, sources), replace field reads by the named views an analysis needs, and prove it with a small second technique (plain nodal analysis on a circuit without voltage sources).
 
 ### A device
 
@@ -67,9 +53,9 @@ Required: `name`, `Unknown`, `terminal_count`, `Model`, `Instance`, `jac_rows`, 
 | The planner's choice of method never depends on the machine | a price may cost time, never change an answer | `tests/placement/purity.zig` |
 | Lane values are reached through `laneIndex` | one definition of the layout | the lane suite |
 | Only `src/exec/` names Gompute | upgrades stay in one folder | the build's import table |
-| No allocation in a hot loop; no per-element dispatch | the five properties | `zig build hotpath` |
+| No allocation in a hot loop; no per-element dispatch | speed, on a card too | `zig build hotpath` |
 | No joint solve for the state and an event's time (O-TI) | the owner's decision | a test in `src/events/locate.zig` |
-| Every accepted step passes ngspice's acceptance and truncation tests | comparability | the ngspice fixtures and `compare.py` |
+| Every accepted step passes ngspice's acceptance and truncation tests | comparability | the ngspice fixtures and `research/vs-ngspice/compare.py` |
 
 Everything else may change if research shows a better architecture. A change to a rule above is the owner's decision, recorded in [DECISIONS.md](DECISIONS.md).
 
@@ -114,11 +100,11 @@ if (advise.record(&answer, pick, session, known, &report, &ledger, seconds)) |re
 
 A front end that runs a session more than once makes one `run.Memory` (`run.Memory.init(gpa, io)`), gives `memory.allocator()` to every run and calls `memory.settle()` between them, its results freed or elsewhere: from the second equal run on, no page is touched for the first time and the system's allocator is not called.
 
-Both are text; where it is kept is the front end's. `advise.print` and `printJson` say an answer in words. `tools/circuit_core.zig` (`zig build command`) is such a front end over a plain dump of a circuit, for tests and tools.
+Both are text; where it is kept is the front end's. `advise.print` and `printJson` say an answer in words. `tools/circuit_core.zig` (`circuit-core`, one of `zig build programs`) is such a front end over a plain dump of a circuit, for tests and tools.
 
 ## The path of a new idea
 
-1. Search the ledger; read its verdict and its relatives'.
+1. Search [research/INDEX.md](research/INDEX.md); read its verdict and its relatives'.
 2. Write the experiment and its kill line before running it. Test on quiet and busy circuits, a real layout, shuffled node numbers.
 3. File the result in `docs/research/`: TAKEN, DISCARDED or OPEN, with the reasoning.
 4. If taken, add it to the plan with its oracle; then build it behind a pin, prove it, and let the planner reach it.

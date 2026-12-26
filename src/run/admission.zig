@@ -23,17 +23,17 @@
 //! - `pub fn readsNoCharge(queries: []const core.Query) bool`
 //! - `pub fn dissectedOf(gpa: Allocator, linear: bool, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, queries: []const core.Query) sparse_lu.Error!?sparse_lu.Symbolic`
 //! - `pub fn expectedRefactors(queries: []const core.Query) u64`
-//! - `pub fn layingOf(session: Session) Technique.Laying`
-//! - `pub fn blocksOf(overrides: plan.Overrides, queries: []const core.Query) Technique.Blocks`
+//! - `pub fn layingOf(session: Session) technique.Laying`
+//! - `pub fn blocksOf(overrides: plan.Overrides, queries: []const core.Query) technique.Blocks`
 //! - `pub fn dissectionThatPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, refactors: u64) sparse_lu.Error!?sparse_lu.Pivots`
 //! - `pub fn tearingMayPay(blocks: core.classes.Blocks, incumbent: sparse_lu.Counts) bool`
 //! - `pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, queries: []const core.Query) bool`
 //! - `pub fn holdingMayPay(linear: bool, pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool`
 //! - `pub fn holdsWhateverOrder(linear: bool, pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts, entries: u64, overrides: plan.Overrides, queries: []const core.Query) bool`
 //! - `pub fn heldPrice(problem: *const plan.Features) solver.linear.held.Price`
-//! - `pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *solver.linear.held.Structure, currents: ?*const solver.linear.held.taken.Taken, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64`
+//! - `pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const technique.System, structure: *solver.linear.held.Structure, currents: ?*const solver.linear.held.taken.Taken, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64`
 //! - `pub const Trial = struct`: what N2's trial solve measured.
-//! - `pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, torn: *const torn_krylov.Symbolic, accuracy: core.Accuracy, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?Trial`
+//! - `pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const technique.System, torn: *const torn_krylov.Symbolic, accuracy: core.Accuracy, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?Trial`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -42,11 +42,11 @@ const core = @import("core");
 const exec = @import("exec");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
 const analyses = @import("analyses");
 const plan = @import("plan");
 const features = @import("features.zig");
 const Session = @import("root.zig").Session;
+const technique = @import("technique");
 const sparse_lu = solver.linear.sparse_lu;
 const torn_krylov = solver.linear.torn_krylov;
 const nested_dissection = sparse_lu.nested_dissection;
@@ -96,9 +96,6 @@ const crew_operations = 4_000;
 
 /// The weight of `C` in a trapezoidal step of 1 ps.
 const trial_weight = 2e12;
-
-/// The technique the trial assembles, the operating point's.
-const Technique = techniques.Module(.charge_flux_mna);
 
 /// Whether the session may solve on the matrix without the nodes that ideal
 /// sources fix: `.taken_out`, or the first reason against it. One matrix
@@ -188,7 +185,7 @@ pub fn expectedRefactors(queries: []const core.Query) u64 {
 /// How the assembly's tables are laid for the session of `queries`:
 /// grouped where a row is expected to take the iterations that repay the
 /// sorting (docs/DECISIONS.md GA3), a sweep's over all its points. The bytes are the same either way.
-pub fn layingOf(session: Session) Technique.Laying {
+pub fn layingOf(session: Session) technique.Laying {
     var iterations = expectedRefactors(session.queries);
     for (session.parameters.dc) |sweep| iterations = @max(iterations, @as(u64, sweep.count()) * analyses.Module(.dc).iterations_estimate);
     return if (iterations >= grouped_iterations_min) .grouped else .listed;
@@ -196,7 +193,7 @@ pub fn layingOf(session: Session) Technique.Laying {
 
 /// Whether the session's system may hold the tables that a step of a stage
 /// that replays reads (docs/DECISIONS.md GA4): where a pin asks for replay, or the planner may choose it.
-pub fn blocksOf(overrides: plan.Overrides, queries: []const core.Query) Technique.Blocks {
+pub fn blocksOf(overrides: plan.Overrides, queries: []const core.Query) technique.Blocks {
     const may = if (overrides.bypass) |pin| pin == .budget else true;
     return if (may and expectedRefactors(queries) >= grouped_iterations_min) .where_less else .never;
 }
@@ -299,12 +296,12 @@ pub fn tearingMayPay(blocks: core.classes.Blocks, incumbent: sparse_lu.Counts) b
 /// g stays unknown and the planner does not admit N2. Records its evaluation
 /// and assembly as the spine's regions of query `site.query`. Scratch from
 /// `gpa`, freed before it returns.
-pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, torn: *const torn_krylov.Symbolic, accuracy: core.Accuracy, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?Trial {
+pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const technique.System, torn: *const torn_krylov.Symbolic, accuracy: core.Accuracy, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?Trial {
     const n: usize = system.unknown_count;
     assert(torn.pattern.unknownCount() == n);
     var stage: assembly.Stage = try .init(gpa, circuit, layout, 1, .none);
     defer stage.deinit(gpa);
-    var planes: Technique.Planes = try .init(gpa, system, 1);
+    var planes: technique.Planes = try .init(gpa, system, 1);
     defer planes.deinit(gpa);
     const x = try gpa.alloc(f64, n + 1);
     defer gpa.free(x);
@@ -312,9 +309,9 @@ pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, s
     const width: exec.Width = .w1;
     assembly.seedLimits(circuit, layout, &stage, x, pool);
     assembly.linearize(.step_size, circuit, layout, &stage, x, pool, width, site);
-    Technique.stampLinear(system, circuit, stage, &planes, circuit.voltage_sources.volts, pool, width, site);
+    technique.stampLinear(system, circuit, stage, &planes, circuit.voltage_sources.volts, pool, width, site);
     assembly.linearize(.iteration, circuit, layout, &stage, x, pool, width, site);
-    Technique.assemble(system, stage, &planes, x[0..n], pool, width, site);
+    technique.assemble(system, stage, &planes, x[0..n], pool, width, site);
 
     var numeric: torn_krylov.Numeric = try .init(gpa, torn, .double, 1);
     defer numeric.deinit(gpa);
@@ -368,10 +365,10 @@ pub fn heldPrice(problem: *const plan.Features) solver.linear.held.Price {
 /// weight for every session so that no lane's solver depends on the rows
 /// beside it. The structure is cut into parts by that factor. Null where the matrix has none. Records the
 /// evaluation as query `site.query`'s. Scratch from `gpa`, freed before it returns.
-pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *solver.linear.held.Structure, currents: ?*const solver.linear.held.taken.Taken, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64 {
+pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const technique.System, structure: *solver.linear.held.Structure, currents: ?*const solver.linear.held.taken.Taken, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64 {
     var stage: assembly.Stage = try .init(gpa, circuit, layout, 1, .none);
     defer stage.deinit(gpa);
-    var planes: Technique.Planes = try .init(gpa, system, 1);
+    var planes: technique.Planes = try .init(gpa, system, 1);
     defer planes.deinit(gpa);
     const x = try gpa.alloc(f64, @as(usize, system.unknown_count) + 1);
     defer gpa.free(x);
@@ -379,9 +376,9 @@ pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Lay
     assembly.seedLimits(circuit, layout, &stage, x, pool);
     assembly.setMoving(circuit, layout, &stage);
     assembly.linearize(.step_size, circuit, layout, &stage, x, pool, .w1, site);
-    Technique.stampLinear(system, circuit, stage, &planes, circuit.voltage_sources.volts, pool, .w1, site);
+    technique.stampLinear(system, circuit, stage, &planes, circuit.voltage_sources.volts, pool, .w1, site);
     assembly.linearize(.iteration, circuit, layout, &stage, x, pool, .w1, site);
-    const linearised: Technique.Linearised = .{ .circuit = circuit, .layout = layout, .system = system, .stage = &stage, .planes = &planes };
+    const linearised: technique.Linearised = .{ .circuit = circuit, .layout = layout, .system = system, .stage = &stage, .planes = &planes };
     const nodes: ?solver.linear.held.taken.Passive = if (currents) |taken| .{ .taken = taken, .inner = linearised.passive() } else null;
     const passive = if (nodes) |*own| own.of() else linearised.passive();
     const values = try gpa.alloc(f64, structure.slot_count);

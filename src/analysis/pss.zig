@@ -21,7 +21,7 @@
 //! 6.4; docs/DECISIONS.md P1 to P6.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const drops_positions`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const drops_positions`, `pub const family`
 //! - `pub const iterations_estimate`: the planner's guess of a row's Newton iterations.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Steady = enum(u8)`: the plan's solver.
@@ -30,7 +30,7 @@
 //! - `pub const Params = struct`: one periodic steady state.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
-//! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn excess(context: anytype, lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) ?registry.analysis.Excess`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
@@ -45,7 +45,7 @@ const solver = @import("solver");
 const rowWithin = solver.nonlinear.newton.rowWithin;
 const device = @import("device");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const registry = @import("registry");
 const periodic = @import("periodic");
 const laneIndex = core.lanes.laneIndex;
@@ -61,12 +61,6 @@ pub const name = "pss";
 /// `G + jkwC` (A07). R8 is met by recomputing `G` and `C` along the period
 /// (shooting carries the sensitivities, harmonic balance holds its samples).
 pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_jacobians, .index_one, .complex_solves });
-
-/// The formulation a periodic steady state is written in unless the plan says otherwise.
-pub const default_technique = .charge_flux_mna;
-
-/// Periodic steady states of one circuit are independent: a sweep's points are lanes.
-pub const forms_lane_batches = true;
 
 /// Device state is held at its committed value through the period: a
 /// digital primitive or a switch, which moves along it, is refused, never run on
@@ -189,14 +183,13 @@ pub fn Context(comptime T: type) type {
 /// `gpa`, as the spine expects. Errors: `OutOfMemory`. Asserts
 /// valid rows.
 pub fn run(
-    comptime technique: techniques.Tag,
     gpa: Allocator,
-    context: Context(techniques.Module(technique)),
+    context: Context(technique),
     lanes: registry.analysis.Lanes,
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = techniques.Module(technique);
+    const T = technique;
     const n: usize = context.system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
     for (0..lanes.count()) |lane| {
@@ -315,7 +308,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     }
 
     const moved = shooting.movedBy(table[lanes.parameterRow(0)].moved, n, steps);
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     const starts = try gpa.alloc(f64, n * count + (n + 1) * count + 2 * @as(usize, count) + n * n + 3 * (n + 1) + (n + 1) * (n + 1));
     defer gpa.free(starts);
     var rest = starts[n * count ..];
@@ -340,12 +333,8 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     @memset(last, 0);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
     // The flow's step-size planes open their own regions.
-    var flow: periodic.Flow(T) = try .init(gpa, context, count, steps, @intCast(n + @intFromBool(autonomous)), moved == .by_sensitivities);
+    var flow = try flowOf(T, gpa, context, lanes, table, steps, @intCast(n + @intFromBool(autonomous)), moved == .by_sensitivities);
     defer flow.deinit(gpa);
-    for (0..count) |lane| {
-        const row = table[lanes.parameterRow(lane)];
-        if (row.source != .none) flow.hold(lane, @intCast(row.source.index()), row.volts);
-    }
     try warmUp(T, gpa, context, lanes, table, starts[0 .. n * count], periods, steps);
     for (0..count) |lane| {
         const row = table[lanes.parameterRow(lane)];
@@ -356,7 +345,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     for (0..context.accuracy.itl1) |iteration| {
         if (active == 0) break;
         try flow.period(gpa, context, starts[0 .. n * count], periods);
-        const converging = probe.begin(site.io);
+        const converging = probe.begin(site.io, site.ledger);
         for (0..count) |lane| {
             if (settled[lane] != 0) continue;
             totals[lane] += @floatFromInt(flow.iterations[lane]);
@@ -396,7 +385,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     }
 
     // The orbit after the last step of its start and period (DECISIONS SC10).
-    const moving = probe.begin(site.io);
+    const moving = probe.begin(site.io, site.ledger);
     for (starts[0 .. n * count], last[0 .. n * count]) |*value, change| value.* += change;
     for (periods, last[n * count ..]) |*length, change| length.* += change;
     if (moved == .by_sensitivities) flow.moveBy(last[0 .. @as(usize, flow.columns) * count]);
@@ -408,7 +397,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
         total.* += @floatFromInt(iterations);
     };
     const orbit = if (again) |*period| period else &flow;
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     for (lanes.rows, 0..) |session_row, lane| {
         const row_index = session_row.index();
         const runs: u32 = if (settled[lane] == 0 or settled[lane] == std.math.maxInt(u16)) context.accuracy.itl1 else settled[lane];
@@ -425,15 +414,22 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * (steps + 1) * (n + 1) * @sizeOf(f64));
 }
 
-/// One period of the flow from `starts` over `periods`, without
-/// sensitivities: the orbit of a start that has moved. Caller owns the flow.
-fn rerun(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, starts: []const f64, periods: []const f64, steps: u32) Allocator.Error!periodic.Flow(T) {
-    var flow: periodic.Flow(T) = try .init(gpa, context, lanes.count(), steps, 0, false);
-    errdefer flow.deinit(gpa);
+/// The flow of `lanes`, `steps` a period, each row's source held at its volts; with `columns` of sensitivities, `kept` at every
+/// step. Caller owns it.
+fn flowOf(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, steps: u32, columns: u32, kept: bool) Allocator.Error!periodic.Flow(T) {
+    var flow: periodic.Flow(T) = try .init(gpa, context, lanes.count(), steps, columns, kept);
     for (0..lanes.count()) |lane| {
         const row = table[lanes.parameterRow(lane)];
         if (row.source != .none) flow.hold(lane, @intCast(row.source.index()), row.volts);
     }
+    return flow;
+}
+
+/// One period of the flow from `starts` over `periods`, without
+/// sensitivities: the orbit of a start that has moved. Caller owns the flow.
+fn rerun(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, starts: []const f64, periods: []const f64, steps: u32) Allocator.Error!periodic.Flow(T) {
+    var flow = try flowOf(T, gpa, context, lanes, table, steps, 0, false);
+    errdefer flow.deinit(gpa);
     try flow.period(gpa, context, starts, periods);
     return flow;
 }
@@ -451,7 +447,7 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     // The stage's step-size planes open their own regions.
     var solve: periodic.Balance(T) = try .init(gpa, context, row.harmonics, row.oscillator != null);
     defer solve.deinit(gpa);
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     const guess = try gpa.alloc(f64, n * samples + n);
     defer gpa.free(guess);
     const start = guess[n * samples ..];
@@ -475,7 +471,7 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     const pinned: ?shooting.Phase = if (row.oscillator) |phase| .{ .entry = @intCast(phase.entry.index()), .level = phase.level } else null;
     const result = try solve.solve(gpa, context, guess[0 .. n * samples], row.period, pinned, hold);
 
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     const row_index = lanes.rows[lane].index();
     const values = solve.solution();
     outcome.converged[row_index] = result.converged;
@@ -504,12 +500,8 @@ fn warmUp(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry
     var most: u16 = 0;
     for (0..count) |lane| most = @max(most, table[lanes.parameterRow(lane)].settle);
     if (most == 0) return;
-    var flow: periodic.Flow(T) = try .init(gpa, context, count, steps, 0, false);
+    var flow = try flowOf(T, gpa, context, lanes, table, steps, 0, false);
     defer flow.deinit(gpa);
-    for (0..count) |lane| {
-        const row = table[lanes.parameterRow(lane)];
-        if (row.source != .none) flow.hold(lane, @intCast(row.source.index()), row.volts);
-    }
     for (0..most) |period| {
         try flow.period(gpa, context, starts, periods);
         for (0..count) |lane| {

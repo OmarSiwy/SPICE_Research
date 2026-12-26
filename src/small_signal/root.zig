@@ -10,6 +10,7 @@
 //! build brief 4.5 and 4.6.
 //!
 //! Contents:
+//! - `pub const Context`: what a lane batch of small-signal rows runs on (`linearized.zig`).
 //! - `pub const Linearized`: `G` and `C` at a lane batch of operating points (`linearized.zig`).
 //! - `pub const admittance`: `G + jwC` of frequency lanes (`admittance.zig`).
 //! - `pub const Order`: the pivot order of one operating point, for its frequencies' factors (`order.zig`).
@@ -22,6 +23,8 @@
 //! - `pub const bilinear`: what devices' admittances do between two phasors, and its gradient by the operating point (`bilinear.zig`).
 //! - `pub const parameters`: the circuit's parameters and the derivatives the core has of them (`parameters.zig`).
 
+/// What a lane batch of small-signal rows runs on.
+pub const Context = @import("linearized.zig").Context;
 /// `G` and `C` at a lane batch of operating points.
 pub const Linearized = @import("linearized.zig").Linearized;
 /// `G + jwC` of frequency lanes.

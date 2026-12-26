@@ -8,39 +8,45 @@
 
 const std = @import("std");
 
-/// The rows of `from` as columns: number `i` of vector `j` is number `j` of vector `i`.
+/// The rows of `from` as columns: number `i` of vector `j` is number `j` of vector `i`. Both counts are powers of two.
 pub inline fn turned(comptime count: usize, comptime length: usize, from: [count]@Vector(length, f32)) [length]@Vector(count, f32) {
-    if (count == 8 and length == 8) {
-        // Three rounds of interleaving the first half with the second, as a deck is shuffled, give the transpose.
-        const low = comptime interleaving(0);
-        const high = comptime interleaving(4);
-        var now = from;
-        inline for (0..3) |_| {
-            var next: [8]@Vector(8, f32) = undefined;
-            inline for (0..4) |i| {
-                next[2 * i] = @shuffle(f32, now[i], now[i + 4], low);
-                next[2 * i + 1] = @shuffle(f32, now[i], now[i + 4], high);
-            }
-            now = next;
+    const half = comptime @as(usize, @max(count, length)) / 2;
+    if (count < length) {
+        var first: [count]@Vector(half, f32) = undefined;
+        var last: [count]@Vector(half, f32) = undefined;
+        inline for (&first, &last, from) |*low, *high, vector| {
+            const numbers: [length]f32 = vector;
+            low.* = numbers[0..half].*;
+            high.* = numbers[half..].*;
         }
-        return now;
+        return turned(count, half, first) ++ turned(count, half, last);
     }
-    var out: [length][count]f32 = undefined;
-    inline for (0..count) |i| {
-        const numbers: [length]f32 = from[i];
-        inline for (0..length) |j| out[j][i] = numbers[j];
+    if (count > length) {
+        var vectors: [length]@Vector(count, f32) = undefined;
+        inline for (&vectors, turned(half, length, from[0..half].*), turned(half, length, from[half..].*)) |*vector, first, last| {
+            vector.* = @as([half]f32, first) ++ @as([half]f32, last);
+        }
+        return vectors;
     }
-    var vectors: [length]@Vector(count, f32) = undefined;
-    inline for (&vectors, out) |*vector, numbers| vector.* = numbers;
-    return vectors;
+    // As many rounds of interleaving the first half with the second, as a deck is shuffled, as the count has halvings give the transpose.
+    var now = from;
+    inline for (0..comptime std.math.log2_int(usize, count)) |_| {
+        var next: [count]@Vector(count, f32) = undefined;
+        inline for (0..half) |i| {
+            next[2 * i] = @shuffle(f32, now[i], now[i + half], interleaving(count, 0));
+            next[2 * i + 1] = @shuffle(f32, now[i], now[i + half], interleaving(count, half));
+        }
+        now = next;
+    }
+    return now;
 }
 
 // ---- private ----
 
-/// The shuffle that takes `first`, `first + 1`, .. of two vectors in turn.
-fn interleaving(comptime first: i32) @Vector(8, i32) {
-    var mask: [8]i32 = undefined;
-    for (0..4) |i| {
+/// The shuffle that takes `first`, `first + 1`, .. of two vectors of `length` in turn.
+fn interleaving(comptime length: usize, comptime first: i32) @Vector(length, i32) {
+    var mask: [length]i32 = undefined;
+    for (0..length / 2) |i| {
         mask[2 * i] = first + @as(i32, @intCast(i));
         mask[2 * i + 1] = ~(first + @as(i32, @intCast(i)));
     }
