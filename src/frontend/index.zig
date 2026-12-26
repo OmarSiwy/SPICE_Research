@@ -2,7 +2,7 @@
 //! starts, word ends, and the first word and first letter of every card out. Text is read 64
 //! bytes at a time as bit masks. A comment and the `+` that continues a card
 //! vanish in the masks, so a continued card is one run of words and nothing
-//! is copied, joined or folded.
+//! is copied, joined or folded. (`\\` at a line's end is such a `+` by then: `files.zig`.)
 //! A word is a run of bytes that are neither blank nor one of `= ( ) ,`.
 //! Quotes and braces are bytes of words here: a reader that meets one reads
 //! the text itself (`cursor.zig`).

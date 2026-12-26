@@ -197,7 +197,7 @@ Operating Point: 1 point
   i(h1)                    -5.000000e-4
 ```
 
-`e1` is twice `v(in)`. `g1` drives 1 mA for each volt of `v(in)`, out of its second node like any current source. `f1` and `h1` follow the current of a voltage source, here the ammeter `vs`, which must stand in the same body. `m=` counts them side by side.
+`e1` is twice `v(in)`. `g1` drives 1 mA for each volt of `v(in)`, out of its second node like any current source. `f1` and `h1` follow the current of a voltage source, here the ammeter `vs`, which must stand in the same body. `m=` counts them side by side. The factor may be named, `gain=2`, and the element may say what it is before what it follows: `e1 e 0 vcvs in 0 2`, and so `vccs`, `cccs` and `ccvs`.
 
 An ideal amplifier is an E with a large gain. Give it a real one, 1e5 and not 1e12, and the solver will thank you.
 
