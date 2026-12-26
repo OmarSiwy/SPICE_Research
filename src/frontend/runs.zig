@@ -28,7 +28,6 @@ const Job = @import("root.zig").Job;
 const Notes = @import("notes.zig").Notes;
 const Pass = @import("passes.zig").Pass;
 const Template = @import("template.zig").Template;
-const hidden = @import("place.zig").hidden;
 
 /// `arena` keeps the answers. It and the system behind `memory` are asked by several workers at once.
 pub const Setting = struct {
