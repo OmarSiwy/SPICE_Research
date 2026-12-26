@@ -5340,6 +5340,19 @@ thousand. At the default tolerance the runs of 200 and 500 s keep the ring 12 an
 *No limit on the steps that stand in a row* (the lead's thought, tried on 99 circuits not looked at before, against their exact answers). Before this mend it told right from wrong: 12 at most where the answer was right, 47 and more where a
 ring was lost. Behind it, it does not: of the 60 that stand somewhere, those with 13 to 200 in a row are within 6%, the worst have 1 to 3, by their pulse, and what rings for ever SC19 ends. *What the run says* is its shortest step, how
 often it stood so, how many pulses of the sources are as short, and that what follows may be wrong, not only less exact; found by `sprack`, with ten packets of charge of which one was counted.
+*Every deck that `main` gives up on and that ends now, judged* (759 netlists on both, 26 December 2026; none that `main` ends has another byte, and every one of these is warned of):
+
+| Deck | From the exact answer |
+|---|---|
+| the RC of 50 s; bits in 300 and 600 s | 5.7% at worst; 1.9% each (2.0 in a short run) |
+| tank at `reltol=1e-6` in 10, 20 and 30 s | the ring within half a percent in height and 0.1% in period, after a microsecond too |
+| tank in 100, 200 and 500 s | the ring 10, 12 and 14% low, its period 5.5% long as in a short run |
+| the same by Gear | the ring 84 to 90% low, 82% in a short run |
+| crystal in 3000 s | 12.1% at worst, its ring 14% low |
+| ring oscillator put to sleep, in 15, 30 and 50 s | its period within 0.3% of that in the run of 12 s, which `main` ends; asleep where it should be. The deck missed above ends now |
+| the same in 20 s | right at 0.1 us, from 10 us on its period 10% long and its swing 8% short |
+| a sampler, one of 336 circuits that remember | 0.294 V for 0.249; the other 18 of these that `main` gives up on are right or below any tolerance |
+| spark gap | no judge: it cuts the current of its coil, 1e9 V |
 
 **SC21. A transient whose steps cannot be numbers is refused by name.** (The line, with the lead's, written before any code, 25 December 2026.)
 `.tran 1n 1e-300`, `.tran 1e-300 1u`, `.tran 1n 1u 0 1e-300` and a line's `td=1e-300` meet an assertion of the clock and nothing else, so a release does something there, whatever it is. *The rule:* a run is refused
