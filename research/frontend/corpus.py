@@ -318,8 +318,8 @@ TOTAL = "ngspice's total at 3 points a decade; at 1,000 it is ours"
 SUMS = "3 points a decade: at 2,000 both programs have one total; at 3 the output's is 4.5% off here and 1.2% there, the input's 0.4% and 29%"
 VTL = "ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current"
 STEPS = "the kept answer is ngspice's at its own steps, 86 to 194 mV from its own fine run at the worst; ours is 54 mV from that and from its own, which are 1.8 mV apart (docs/DECISIONS.md T18)"
-TXL = ("ngspice's TXL is no line at such a loss: this one, 0.72 neper, behind 200 ohm of a 1 V source settles at 1.042 V; the telegraph equations and LTRA say 0.9993, and so does ours "
-       "(docs/DECISIONS.md T18)")
+TXL = ("over the whole wave, not at this first sample alone, the kept answer of ngspice 44 is 0.48 V from ours at v(2) and 0.56 V at v(3); 47 is within 0.06 V of 44. TXL is no line at such a loss: "
+       "this one, 0.72 neper, behind 200 ohm of a 1 V source settles at 1.042 V in 47; the telegraph equations and LTRA say 0.9993, and so does ours (docs/DECISIONS.md T18)")
 OURS = {"dc/diode_area_sidewall.sp": "IBV counts per area at level 1 too, by the manual (7.2.2, IBVeff = IBV AREAeff) and ngspice's source since e828574, whose build says 2.684085039 as ours; 47 says 2.666334846, 45 the corpus' 2.356824272 (docs/DECISIONS.md M13)",
         "regression/bjt_rbb_irb_ac.sp": SLOPE, "regression/bjt_rbb_rbm_ac.sp": SLOPE, "regression/bjt_card_tempco.sp": SLOPE,
         "noise/ngspice_mos1_cs.sp": TOTAL, "noise/ngspice_mos3_cs.sp": TOTAL, "noise/ngspice_vdmos_cs.sp": SUMS, "noise/ngspice_vdmos_theta.sp": SUMS,
