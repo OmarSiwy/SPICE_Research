@@ -129,14 +129,6 @@ pub fn windowWidth(cores: u32) u32 {
 
 // ---- private ----
 
-/// What one of the two decisions returns: the values of `Values`
-/// (`Combination` or `Placement`) and the class and reason of each of its
-/// choices, in `Field` order.
-fn Decided(comptime Values: type) type {
-    const count = comptime fieldsOf(Values);
-    return struct { values: Values, classes: [count]Class, reasons: [count]Reason };
-}
-
 /// The spine: the combination, then the placement, then the estimate.
 /// `at` names the field being decided when an error returns.
 fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Features, contract: Contract, overrides: Overrides) Error!void {
@@ -149,17 +141,9 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
         assert(share >= 0);
         assert(share <= 1);
     }
-    const what = try combine(at, features, contract, overrides);
-    const where = try locate(at, what.values, machine, features, contract, overrides);
-    const priced = factoring.pricedUnder(features, where.values.ordering);
-    plan.what = what.values;
-    plan.where = where.values;
-    inline for (comptime std.enums.values(Field)) |field| {
-        const from = if (comptime @hasField(planning.Combination, @tagName(field))) &what else &where;
-        const index = comptime positionIn(@TypeOf(from.values), field);
-        plan.classes[@backingInt(field)] = from.classes[index];
-        plan.reasons[@backingInt(field)] = from.reasons[index];
-    }
+    try combine(plan, at, features, contract, overrides);
+    try locate(plan, at, machine, features, contract, overrides);
+    const priced = factoring.pricedUnder(features, plan.where.ordering);
     plan.estimate_nanoseconds = estimating.nanoseconds(plan.what.linear, plan.where, machine, &priced);
     plan.evaluate_basis = cost.evaluateBasis(&machine.host, &priced);
 
@@ -167,14 +151,13 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
 }
 
 /// What is computed. The machine file is not a parameter.
-fn combine(at: *Field, features: *const Features, contract: Contract, overrides: Overrides) Error!Decided(planning.Combination) {
+fn combine(plan: *Plan, at: *Field, features: *const Features, contract: Contract, overrides: Overrides) Error!void {
     const family = features.family;
-    var combined: Decided(planning.Combination) = undefined;
 
     at.* = .technique;
-    set(&combined, .technique, pinnedOr(planning.Technique, overrides.technique, .charge_flux_mna));
+    set(plan, .technique, pinnedOr(planning.Technique, overrides.technique, .charge_flux_mna));
     at.* = .nonlinear;
-    set(&combined, .nonlinear, pinnedOr(planning.Nonlinear, overrides.nonlinear, .newton_limiting));
+    set(plan, .nonlinear, pinnedOr(planning.Nonlinear, overrides.nonlinear, .newton_limiting));
     at.* = .linear;
     // Dense LU, the stand-in for tiny systems, is chosen only by a pin and
     // reorders the elimination against replay.
@@ -186,7 +169,7 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
         if (!contract.allows(Item.held_factor.class())) return error.PinForbidden;
         if (family != .transient or features.held_entries == null) return error.PinNotApplicable;
     }
-    set(&combined, .linear, if (overrides.linear == .dense_lu)
+    set(plan, .linear, if (overrides.linear == .dense_lu)
         Choice(planning.Linear){ .value = .dense_lu, .class = .rounding, .reason = .pinned }
     else if (holds)
         try registeredOr(planning.Linear, overrides.linear, .sparse_lu, .held_factor, .held_factor, features, contract)
@@ -200,11 +183,11 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
         (if (pin == .none) return error.PinNotApplicable else .{ .value = pin, .reason = .pinned })
     else
         .{ .value = .shooting, .reason = .incumbent };
-    set(&combined, .steady, steady);
+    set(plan, .steady, steady);
 
     at.* = .integrator;
     const steps_in_time = family == .transient or steady.value == .shooting;
-    set(&combined, .integrator, if (!steps_in_time)
+    set(plan, .integrator, if (!steps_in_time)
         try unused(planning.Integrator, overrides.integrator)
     else if (overrides.integrator == .none)
         return error.PinNotApplicable
@@ -212,7 +195,7 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
         pinnedOr(planning.Integrator, overrides.integrator, .trapezoid_gear2));
 
     at.* = .initialiser;
-    set(&combined, .initialiser, if (family != .operating_point or !features.chooses_start)
+    set(plan, .initialiser, if (family != .operating_point or !features.chooses_start)
         try unused(planning.Initialiser, overrides.initialiser)
     else if (overrides.initialiser == .none)
         return error.PinNotApplicable
@@ -220,10 +203,10 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
         try registeredOr(planning.Initialiser, overrides.initialiser, .continuation, .wave_order, .wave_order_start, features, contract));
 
     at.* = .bypass;
-    set(&combined, .bypass, try bypassOf(features, contract, overrides));
+    set(plan, .bypass, try bypassOf(features, contract, overrides));
 
     at.* = .estimator;
-    set(&combined, .estimator, if (features.samples == 1)
+    set(plan, .estimator, if (features.samples == 1)
         try unused(planning.Estimator, overrides.estimator)
     else if (overrides.estimator == .none)
         return error.PinNotApplicable
@@ -234,30 +217,28 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
     // allows a tolerance-class choice; `reference` keeps them cold.
     at.* = .sweep;
     const warm: Choice(planning.Sweep) = .{ .value = .warm, .class = .tolerance, .reason = .previous_point };
-    set(&combined, .sweep, if (!features.sweep)
+    set(plan, .sweep, if (!features.sweep)
         try unused(planning.Sweep, overrides.sweep)
     else if (overrides.sweep) |pin| switch (pin) {
         .none => return error.PinNotApplicable,
         .cold => Choice(planning.Sweep){ .value = .cold, .reason = .pinned },
         .warm => if (contract.allows(.tolerance)) Choice(planning.Sweep){ .value = .warm, .class = .tolerance, .reason = .pinned } else return error.PinForbidden,
     } else if (contract.allows(.tolerance)) warm else Choice(planning.Sweep){ .value = .cold, .reason = .contract_forbids });
-    return combined;
 }
 
-/// Where and how `what` runs. It returns only the placement, so no price
-/// can reach the combination.
-fn locate(at: *Field, what: planning.Combination, machine: *const Machine, problem: *const Features, contract: Contract, overrides: Overrides) Error!Decided(planning.Placement) {
+/// Where and how the plan's combination, which it reads and does not write, runs.
+fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Features, contract: Contract, overrides: Overrides) Error!void {
     const host = &machine.host;
-    var located: Decided(planning.Placement) = undefined;
+    const what = plan.what;
 
     // The factor's matrix first: every price after it reads its counts.
     at.* = .unknowns;
-    set(&located, .unknowns, try factoring.unknownsOf(problem, overrides));
+    set(plan, .unknowns, try factoring.unknownsOf(problem, overrides));
     at.* = .ordering;
     const registered_ordering = try registeredOr(planning.Ordering, overrides.ordering, .minimum_degree, .nested_dissection, .nested_dissection, problem, contract);
     const filling = factoring.orderingByCounts(registered_ordering, problem);
-    set(&located, .ordering, try factoring.orderingInLanes(filling, what, problem, contract, overrides));
-    const priced = factoring.pricedUnder(problem, located.values.ordering);
+    set(plan, .ordering, try factoring.orderingInLanes(filling, what, problem, contract, overrides));
+    const priced = factoring.pricedUnder(problem, plan.where.ordering);
     const features = &priced;
 
     at.* = .threads;
@@ -270,7 +251,7 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
         .{ .value = pin, .reason = .pinned }
     else
         .{ .value = measured.count, .reason = if (measured.measured) .measured_row else .unmeasured_default };
-    set(&located, .threads, thread_choice);
+    set(plan, .threads, thread_choice);
 
     // A card has the bits of the host's window, whose steps start elsewhere; it runs behind a held factor alone.
     at.* = .evaluate;
@@ -278,11 +259,11 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     const on_card = pinned_backend != .cpu;
     if (on_card and !contract.allows(.tolerance)) return error.PinForbidden;
     if (on_card and (!features.on_card or what.linear != .held_factor)) return error.PinNotApplicable;
-    set(&located, .evaluate, Choice(exec.Backend){ .value = pinned_backend, .class = if (on_card) .tolerance else .exact, .reason = if (overrides.evaluate != null) .pinned else if (features.on_card) .card_by_pin else .card_does_not_know });
+    set(plan, .evaluate, Choice(exec.Backend){ .value = pinned_backend, .class = if (on_card) .tolerance else .exact, .reason = if (overrides.evaluate != null) .pinned else if (features.on_card) .card_by_pin else .card_does_not_know });
 
     at.* = .window;
     if (on_card and (overrides.window orelse 1) > card_window_max) return error.PinUnavailable;
-    set(&located, .window, if (on_card and overrides.window == null)
+    set(plan, .window, if (on_card and overrides.window == null)
         Choice(u32){ .value = card_window, .class = .tolerance, .reason = .pinned }
     else
         try window(host, features, contract, overrides.window));
@@ -294,7 +275,7 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
         .{ .value = known.value, .reason = .measured_row }
     else
         .{ .value = exec.width_suggested, .reason = .unmeasured_default };
-    set(&located, .lane_width, width_choice);
+    set(plan, .lane_width, width_choice);
 
     // The models' cells are columns of their own: no plane is laid out by either width.
     at.* = .model_width;
@@ -304,7 +285,7 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
         .{ .value = cost.modelWidth(host, binding) orelse exec.width_suggested, .reason = if (cost.modelWidth(host, binding) != null) .measured_row else .model_has_no_row }
     else
         .{ .value = width_choice.value, .reason = .not_applicable };
-    set(&located, .model_width, model_choice);
+    set(plan, .model_width, model_choice);
 
     at.* = .solve_form;
     const form_choice: Choice(planning.SolveForm) = if (overrides.solve_form) |pin| blk: {
@@ -313,12 +294,12 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
         if (pin != .replay and what.linear == .held_factor) return error.PinNotApplicable;
         break :blk .{ .value = pin, .class = class, .reason = .pinned };
     } else solveForm(host, features, contract);
-    set(&located, .solve_form, form_choice);
+    set(plan, .solve_form, form_choice);
     // Lanes of rows replay; a form takes the order made for its fill.
-    if (located.values.ordering == .independent_sets and located.values.solve_form != .replay) {
+    if (plan.where.ordering == .independent_sets and plan.where.solve_form != .replay) {
         at.* = .ordering;
         if (overrides.ordering != null) return error.PinNotApplicable;
-        set(&located, .ordering, filling);
+        set(plan, .ordering, filling);
     }
 
     // A single-precision factor used only as a preconditioner errs by about
@@ -339,8 +320,7 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     else
         .{ .value = .double, .reason = .features_do_not_admit };
     assert(core.precision.allowed(.preconditioner, precision_choice.value));
-    set(&located, .preconditioner, precision_choice);
-    return located;
+    set(plan, .preconditioner, precision_choice);
 }
 
 /// Which transistors an iteration evaluates: the pin where it applies and the
@@ -386,31 +366,12 @@ fn window(host: *const Host, features: *const Features, contract: Contract, pin:
     return .{ .value = windowWidth(cores), .class = .tolerance, .reason = .registered };
 }
 
-/// Writes one choice into the half of the plan it belongs to: its value,
-/// its class and its reason. A field of the other half does not compile.
-fn set(decided: anytype, comptime field: Field, choice: anytype) void {
-    const index = comptime positionIn(@TypeOf(decided.values), field);
-    @field(decided.values, @tagName(field)) = choice.value;
-    decided.classes[index] = choice.class;
-    decided.reasons[index] = choice.reason;
-}
-
-/// How many choices of a plan name a field of `Values`.
-fn fieldsOf(comptime Values: type) usize {
-    var count: usize = 0;
-    for (std.enums.values(Field)) |field| count += @intFromBool(@hasField(Values, @tagName(field)));
-    return count;
-}
-
-/// The position of `field` among the choices that name a field of `Values`.
-fn positionIn(comptime Values: type, comptime field: Field) usize {
-    if (!@hasField(Values, @tagName(field))) @compileError(@tagName(field) ++ " is no choice of " ++ @typeName(Values));
-    var position: usize = 0;
-    for (std.enums.values(Field)) |other| {
-        if (other == field) return position;
-        position += @intFromBool(@hasField(Values, @tagName(other)));
-    }
-    unreachable;
+/// Writes one choice into the plan: its value, its class and its reason.
+fn set(plan: *Plan, comptime field: Field, choice: anytype) void {
+    const name = @tagName(field);
+    @field(if (comptime @hasField(planning.Combination, name)) &plan.what else &plan.where, name) = choice.value;
+    plan.classes[@backingInt(field)] = choice.class;
+    plan.reasons[@backingInt(field)] = choice.reason;
 }
 
 /// A field with one registered name: the pin, or the incumbent.

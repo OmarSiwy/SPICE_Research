@@ -13,13 +13,13 @@
 //! - `pub const Unknowns`, `Ordering`, `SolveForm`: the names of three placement choices.
 //! - `pub const Combination = struct`: what is computed.
 //! - `pub const Placement = struct`: where and how it runs.
-//! - `pub const Field = enum(u8)`: one choice of a plan.
+//! - `pub const Field`: one choice of a plan, an enum of the names in the two above.
 //! - `pub const field_count`: how many there are.
 //! - `pub const Reason = enum(u8)`: why a choice came out as it did.
 //!     - `pub fn text(reason: Reason) []const u8`
 //! - `pub const Basis = enum(u8)`: what the price of an evaluation rests on.
 //!     - `pub fn text(basis: Basis) []const u8`
-//! - `pub const Overrides = struct`: the caller's pins.
+//! - `pub const Overrides`: the caller's pins, one optional a choice.
 //! - `pub const Plan = struct`
 //!     - `pub fn classOf(plan: Plan, field: Field) Class`
 //!     - `pub fn reasonOf(plan: Plan, field: Field) Reason`
@@ -123,30 +123,11 @@ pub const Placement = struct {
 };
 
 /// One choice of a plan: a field of `Combination` or of `Placement`, by the
-/// same name.
-pub const Field = enum(u8) {
-    technique,
-    nonlinear,
-    linear,
-    integrator,
-    steady,
-    initialiser,
-    bypass,
-    estimator,
-    sweep,
-    unknowns,
-    ordering,
-    evaluate,
-    solve_form,
-    preconditioner,
-    lane_width,
-    model_width,
-    threads,
-    window,
-};
+/// same name and in that order.
+pub const Field = @Enum(u8, .exhaustive, choice_names, &std.simd.iota(u8, field_count));
 
 /// The number of choices in a plan.
-pub const field_count = @typeInfo(Field).@"enum".field_names.len;
+pub const field_count = choice_names.len;
 
 /// Why a choice came out as it did. One reason per field of every plan.
 pub const Reason = enum(u8) {
@@ -246,31 +227,12 @@ pub const Basis = enum(u8) {
     }
 };
 
-/// The caller's pins: any field set here is taken as given. `place`
+/// The caller's pins, `null` where there is none: any choice set here is taken as given. `place`
 /// returns an error for a pin the accuracy contract forbids, one that does
 /// not apply to the query, or one the machine cannot serve; it never
-/// replaces a pin silently.
-pub const Overrides = struct {
-    technique: ?Technique = null,
-    nonlinear: ?Nonlinear = null,
-    linear: ?Linear = null,
-    integrator: ?Integrator = null,
-    steady: ?Steady = null,
-    initialiser: ?Initialiser = null,
-    bypass: ?Bypass = null,
-    estimator: ?Estimator = null,
-    sweep: ?Sweep = null,
-    unknowns: ?Unknowns = null,
-    ordering: ?Ordering = null,
-    evaluate: ?exec.Backend = null,
-    solve_form: ?SolveForm = null,
-    preconditioner: ?core.precision.Precision = null,
-    /// Pins the models' width too, unless `model_width` pins that.
-    lane_width: ?exec.Width = null,
-    model_width: ?exec.Width = null,
-    threads: ?u32 = null,
-    window: ?u32 = null,
-};
+/// replaces a pin silently. `lane_width` pins the models' width too, unless
+/// `model_width` pins that.
+pub const Overrides = @Struct(.auto, null, choice_names, &pinTypes(), &noPins());
 
 /// The plan of one query, or of one lane batch placed whole.
 pub const Plan = struct {
@@ -351,16 +313,25 @@ pub const Plan = struct {
 /// The column the class starts at, counted from the start of the value.
 const value_width = 28;
 
-comptime {
-    for (std.enums.values(Field)) |field| {
-        assert(@hasField(Combination, @tagName(field)) != @hasField(Placement, @tagName(field)));
-        assert(@hasField(Overrides, @tagName(field)));
-    }
-    assert(@typeInfo(Combination).@"struct".field_names.len + @typeInfo(Placement).@"struct".field_names.len == field_count);
-    assert(@typeInfo(Overrides).@"struct".field_names.len == field_count);
-}
+/// The names and types of a plan's choices, the combination's before the placement's.
+const choice_names = @typeInfo(Combination).@"struct".field_names ++ @typeInfo(Placement).@"struct".field_names;
+const choice_types = @typeInfo(Combination).@"struct".field_types ++ @typeInfo(Placement).@"struct".field_types;
 
 // ---- private ----
+
+/// The type of each choice's pin.
+fn pinTypes() [field_count]type {
+    var list: [field_count]type = undefined;
+    for (&list, choice_types) |*pin, T| pin.* = ?T;
+    return list;
+}
+
+/// No pin, as every field's default.
+fn noPins() [field_count]std.lang.Type.Struct.FieldAttributes {
+    var list: [field_count]std.lang.Type.Struct.FieldAttributes = undefined;
+    for (&list, choice_types) |*attributes, T| attributes.* = .{ .default_value_ptr = @ptrCast(&@as(?T, null)) };
+    return list;
+}
 
 /// Writes one choice's value and returns the bytes written.
 fn printValue(writer: *std.Io.Writer, value: anytype) std.Io.Writer.Error!usize {
