@@ -1,5 +1,5 @@
-//! The registered items: the nine names of the build brief's section 2.5,
-//! each with its class and the features that admit it, and the accuracy
+//! The registered items: those of the build brief's section 2.5 that a planner
+//! can choose, the held factor and replay on a budget, each with its class and the features that admit it, and the accuracy
 //! contract that says which of them a plan may hold. Names only: no solver,
 //! analysis or estimator is implemented here. Features and a contract in;
 //! "may this item be chosen" out.
@@ -9,9 +9,8 @@
 //! not in `07-prior-work.md`).
 //!
 //! Contents:
-//! - `pub const Class = enum(u8)`: what kind of choice an item is.
-//!     - `pub fn lever(class: Class) ?core.LeverClass`
-//! - `pub const Item = enum(u8)`: the registered items, the brief's nine first.
+//! - `pub const Class = core.LeverClass`: what kind of choice an item is.
+//! - `pub const Item = enum(u8)`: the registered items.
 //!     - `pub fn class(item: Item) Class`
 //!     - `pub fn admits(item: Item, features: *const Features) bool`
 //! - `pub const Set = std.EnumSet(Item)`: a set of items.
@@ -28,30 +27,8 @@ const core = @import("core");
 const Features = @import("features.zig").Features;
 const holding = @import("holding.zig");
 
-/// What kind of choice a plan entry is. The first four are the lever
-/// classes of `core.LeverClass`, by distance from the reference path; the
-/// last two are choices that are not levers on one run.
-pub const Class = enum(u8) {
-    exact,
-    rounding,
-    tolerance,
-    mode,
-    /// A different analysis: the user asked for it by name.
-    analysis,
-    /// A different estimator over many runs: equal in expectation, not run by run.
-    estimator,
-
-    /// The lever class of `class`, or null for the two that are not levers.
-    pub fn lever(class: Class) ?core.LeverClass {
-        return switch (class) {
-            .exact => .exact,
-            .rounding => .rounding,
-            .tolerance => .tolerance,
-            .mode => .mode,
-            .analysis, .estimator => null,
-        };
-    }
-};
+/// What kind of choice a plan entry is: the lever classes, by distance from the reference path.
+pub const Class = core.LeverClass;
 
 /// One registered item. The doc of each tag gives its name in the research
 /// reports, its class and the features that admit it.
@@ -60,9 +37,8 @@ pub const Item = enum(u8) {
     /// counted it (`Features.dissected`): it builds the ordering's factor
     /// structure only where its counts repay it (`plan.ordering.pays`).
     nested_dissection,
-    /// A6, adjoint sampled noise. An analysis. Admitted by a transient.
-    adjoint_sampled_noise,
-    /// B4, multilevel Monte Carlo on a shared factor. An estimator. Admitted by more than one sample.
+    /// B4, multilevel Monte Carlo on a shared factor. Mode: another estimator, equal in expectation and not run by run.
+    /// Admitted by more than one sample.
     multilevel_monte_carlo,
     /// N2, the torn-Krylov solver. Tolerance. Admitted when linear
     /// parasitics exist, the iteration count g is known and refactor pairs
@@ -73,8 +49,6 @@ pub const Item = enum(u8) {
     /// P4, the wave-order operating-point initialiser. Mode. Admitted by an
     /// operating point whose devices are dear to evaluate (`dearEvaluation`).
     wave_order_start,
-    /// S4, the warped envelope. An analysis. Admitted by a transient of an autonomous oscillator.
-    warped_envelope,
     /// The held factor: one factor that no device's state enters, thinned,
     /// kept for a length of step, and GCR on the exact matrix (the campaign's
     /// Y5c with mx-incomplete). Tolerance. Admitted by a transient whose
@@ -90,9 +64,7 @@ pub const Item = enum(u8) {
         return switch (item) {
             .nested_dissection, .bit_equal_bypass => .exact,
             .torn_krylov, .held_factor, .replay_budget => .tolerance,
-            .wave_order_start => .mode,
-            .adjoint_sampled_noise, .warped_envelope => .analysis,
-            .multilevel_monte_carlo => .estimator,
+            .wave_order_start, .multilevel_monte_carlo => .mode,
         };
     }
 
@@ -101,14 +73,12 @@ pub const Item = enum(u8) {
     pub fn admits(item: Item, features: *const Features) bool {
         return switch (item) {
             .nested_dissection => features.dissected != null,
-            .adjoint_sampled_noise => features.family == .transient,
             .multilevel_monte_carlo => features.samples > 1,
             .torn_krylov => iterativePays(features),
             .held_factor => features.family == .transient and holding.pays(features),
             .bit_equal_bypass => features.duplicate_state_fraction > 0,
             .replay_budget => features.family == .transient and features.replay_bar == .none and judgedForReplay(features),
             .wave_order_start => features.family == .operating_point and dearEvaluation(features),
-            .warped_envelope => features.family == .transient and features.hints.oscillatory,
         };
     }
 };
@@ -123,7 +93,7 @@ pub const Set = std.EnumSet(Item);
 pub const Contract = struct {
     /// The widest lever class a plan may hold. `.mode` is the default of
     /// decision 6.3; `.exact` is its `reference` setting.
-    ceiling: core.LeverClass = .mode,
+    ceiling: Class = .mode,
     /// The items that have met the requested accuracy against their own
     /// oracle. Only these are chosen automatically; any other is chosen
     /// only by a pin. Nested dissection is proven (its tests in
@@ -144,17 +114,9 @@ pub const Contract = struct {
     /// The `reference` setting: the incumbent with exact levers, for regression runs.
     pub const reference: Contract = .{ .ceiling = .exact };
 
-    /// Whether a plan under this contract may hold a choice of `class` at
-    /// all, pinned or not. An analysis is the user's request and always
-    /// allowed; an estimator changes results run by run, so it needs the
-    /// widest ceiling.
+    /// Whether a plan under this contract may hold a choice of `class` at all, pinned or not.
     pub fn allows(contract: Contract, class: Class) bool {
-        if (class.lever()) |lever| return lever.within(contract.ceiling);
-        return switch (class) {
-            .analysis => true,
-            .estimator => contract.ceiling == .mode,
-            .exact, .rounding, .tolerance, .mode => unreachable,
-        };
+        return class.within(contract.ceiling);
     }
 
     /// Whether the planner picks `item` on its own: the features admit it,
@@ -220,10 +182,6 @@ fn iterativePays(features: *const Features) bool {
     return pairs > bar * nonzeros;
 }
 
-comptime {
-    assert(@typeInfo(Item).@"enum".field_names.len == 9);
-}
-
 // ---- tests ----
 
 const base_features: Features = .{
@@ -241,13 +199,11 @@ test "Item.class is the class the brief registers each item under" {
     // Oracle: build brief 2.5, "Register these", read item by item and typed here.
     const expected = [_]struct { Item, Class }{
         .{ .nested_dissection, .exact },
-        .{ .adjoint_sampled_noise, .analysis },
-        .{ .multilevel_monte_carlo, .estimator },
+        .{ .multilevel_monte_carlo, .mode },
         .{ .torn_krylov, .tolerance },
         .{ .bit_equal_bypass, .exact },
         .{ .replay_budget, .tolerance },
         .{ .wave_order_start, .mode },
-        .{ .warped_envelope, .analysis },
         .{ .held_factor, .tolerance },
     };
     for (expected) |pair| try std.testing.expectEqual(pair[1], pair[0].class());
@@ -264,8 +220,6 @@ test "Item.admits follows the features each item is registered for" {
     thick.factor_pairs = 500_000;
     var mixed = base_features;
     mixed.family = .transient;
-    var oscillator = mixed;
-    oscillator.hints.oscillatory = true;
     var ensemble = base_features;
     ensemble.samples = 64;
     var duplicates = base_features;
@@ -299,10 +253,6 @@ test "Item.admits follows the features each item is registered for" {
         .{ .features = base_features, .item = .nested_dissection, .expected = false },
         .{ .features = thick, .item = .nested_dissection, .expected = false },
         .{ .features = counted, .item = .nested_dissection, .expected = true },
-        .{ .features = oscillator, .item = .warped_envelope, .expected = true },
-        .{ .features = mixed, .item = .warped_envelope, .expected = false },
-        .{ .features = mixed, .item = .adjoint_sampled_noise, .expected = true },
-        .{ .features = base_features, .item = .adjoint_sampled_noise, .expected = false },
         .{ .features = base_features, .item = .multilevel_monte_carlo, .expected = false },
         .{ .features = ensemble, .item = .multilevel_monte_carlo, .expected = true },
         .{ .features = base_features, .item = .bit_equal_bypass, .expected = false },
@@ -346,8 +296,6 @@ test "Contract: the reference setting holds exact choices only, and only proven 
         .{ .rounding, true, false },
         .{ .tolerance, true, false },
         .{ .mode, true, false },
-        .{ .analysis, true, true },
-        .{ .estimator, true, false },
     };
     for (allowed) |row| {
         try std.testing.expectEqual(row[1], standard.allows(row[0]));

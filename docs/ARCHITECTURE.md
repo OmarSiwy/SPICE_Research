@@ -671,7 +671,7 @@ is docs/TESTING.md; the rows above are the foundation's and the slice's.
 
 - Every body that is not built is a row of the known-gap table,
   `tests/known_gaps.zig`, listed in docs/TESTING.md: three rows today
-  (`exact_product_front`, `periodic_digital_state`, `warped_envelope`). Each row's check runs and
+  (`exact_product_front`, `periodic_digital_state`, `settled_device_currents`). Each row's check runs and
   must fail as its row says.
 - Cards: a transient's window of steps, by a pin, on CUDA (DECISIONS TW12); run
   on an RTX 3070 and an H100. One transistor kernel has an image, the bench's
@@ -757,7 +757,7 @@ try placed.write(writer);   // ZON, for a test or the bench
 |---|---|
 | `machine.zig` | the machine file's schema, `parse`, `write`, `flaw` |
 | `features.zig` | `Features`, the planner's whole view of a problem |
-| `registered.zig` | the nine registered items, their classes and the features that admit them; the accuracy contract |
+| `registered.zig` | the registered items, their classes and the features that admit them; the accuracy contract |
 | `cost.zig` | prices: measured rows times counts, null where a row is absent |
 | `plan.zig` | the plan's types, `print` and `write` |
 | `place.zig` | `place` and `refusal` |
@@ -802,12 +802,10 @@ incumbent with exact levers only. A pin of a class the ceiling forbids is
 | Item | Class | Admitted by | Plan field |
 |---|---|---|---|
 | nested dissection | exact | a thick block, F/n at least 500 | `ordering` |
-| A6 adjoint sampled noise | analysis | a transient | (an analysis; the user asks for it) |
-| B4 multilevel Monte Carlo | estimator | more than one sample | `estimator` |
+| B4 multilevel Monte Carlo | mode | more than one sample | `estimator` |
 | N2 torn Krylov | tolerance | linear parasitics, a known g, and F / nnz(L+U) above 2g + 4 | `linear` |
 | P1 and P2 bit-equal bypass | exact | duplicate device states | `bypass` |
 | P4 wave-order start | mode | an operating point | `initialiser` |
-| S4 warped envelope | analysis | a transient with an oscillator hint | (an analysis) |
 | Y5c held factor | tolerance | a transient on the host whose matrix has a held factor cheaper than its exact one (`plan/holding.zig`, HF5, HF9) | `linear` |
 
 **Where a part runs.** On the host, unless `evaluate` is pinned to a card: then a
@@ -910,7 +908,7 @@ distance from two ceilings and the weakest region out (docs/BENCH.md).
 ## 17. The time loop, events and the registered items
 
 The contracts the transient (`src/analysis/tran.zig`) runs on, and the
-nine registered items of brief 2.5. The transient starts each lane at its
+registered items. The transient starts each lane at its
 operating point or at given unknowns and steps it on its own clock:
 charge-form companions (trapezoid and Gear-2 opening at backward Euler),
 ngspice's step control, breakpoints landed by clipping, watched crossings
@@ -944,20 +942,17 @@ the same `commit_snapshot` stage when a model declares it (T16).
 | # | Registered item | File | Class | Body |
 |---|---|---|---|---|
 | 1 | Nested dissection | `src/solver/linear/sparse_lu/nested_dissection/` | exact | real; proven by default; the spine builds it for thick blocks of sessions that refactor many times, or when pinned (DECISIONS K14) |
-| 3 | A6 adjoint sampled noise | `src/analysis/tnoise.zig`, `src/small_signal/sampled_noise.zig` | analysis | real, on the published run, without events (DECISIONS TN1) |
-| 4 | B4 multilevel Monte Carlo | `src/estimate/multilevel.zig`; the shared factor `src/operating_point/root.zig` (`chord`), `sparse_lu.solveShared` | estimator | real; the shared factor under a pin (DECISIONS RM8) |
+| 4 | B4 multilevel Monte Carlo | `src/estimate/multilevel.zig`; the shared factor `src/operating_point/root.zig` (`chord`), `sparse_lu.solveShared` | mode | real; the shared factor under a pin (DECISIONS RM8) |
 | 5 | N2 torn Krylov | `src/solver/linear/torn_krylov/` (and `gmres.zig`) | tolerance | real; proven by default; runs where the session pins it, since g is not measured per circuit (DECISIONS TK1 to TK9, BENCH section 16) |
 | 6 | P1 and P2 bypass | `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | exact | real, pinned |
 | 7 | P4 wave-order start | `src/solver/nonlinear/wave_order.zig`, `src/operating_point/waves.zig` | mode | real, chosen for dear devices |
-| 8 | S4 warped envelope | `src/solver/integrate/warped_envelope.zig` | analysis | known gap |
 | 9 | Y5c held factor | `src/solver/linear/held/`, `src/technique/mna/passive.zig` | tolerance | real; proven by default; chosen by counts (DECISIONS HF1 to HF9, BENCH sections 33, 38); a pin on a small circuit may use 0.86 of the accuracy limit |
 | 10 | H1 host-ceiling gate | `src/plan/place.zig` | exact | real |
 
 Each file's header carries its contract, codes, class, admitting features
 (the planner's `Item.admits`), fallback, oracle and kill experiment;
 `tests/registered.zig` checks `item` and `class` against `plan.Item`.
-S4 is an analysis by class but lives with its solver (DECISIONS R2). docs/RESEARCH.md holds the evidence behind
-each.
+docs/RESEARCH.md holds the evidence behind each.
 
 ## 18. The small-signal analyses
 

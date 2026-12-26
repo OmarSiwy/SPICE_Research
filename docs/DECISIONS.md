@@ -808,6 +808,7 @@ an open gap. Alternative: Zig's skip error, which the method forbids; or
 one marker per test file, which spreads the list.
 
 **R2. A6 and S4 are contracts in `src/solver/integrate/`, not files of `src/analysis/`.**
+(A6 is `src/analysis/tnoise.zig` since TN1; S4's empty contract went on 26 December 2026, see P13.)
 The task brief allows registered-item files in both. An analysis file joins
 a registry the spine instantiates for every query (`run.Parameters`,
 `Spine.batch`), and its requirement codes must be met by the combination at
@@ -3807,6 +3808,8 @@ sensitivity column per unknown; affordable at a few stages, left for the
 next phase.
 
 **P13. S4 stays a known gap.**
+(Gone from the source on 26 December 2026, for it had no body and stood where none can be written. It is wanted again,
+as an analysis over `periodic.Balance`, when a loop with an oscillator is asked for: 127 Newton iterations against 6,281 on round 3's toy.)
 What remains: the warped envelope is harmonic balance with the slow axis's
 BDF2 companion (`w1 q_n + history_n` added to every sample's residual and
 `w1 C_n` to its diagonal blocks) and `w` an unknown per slow step with the

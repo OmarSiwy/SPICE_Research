@@ -8,10 +8,9 @@
 //! the committed state. A stage point gets a `Stage`, whose device state is
 //! a read-only view: that a stage point never commits is a fact of the
 //! types (`tests/compile_fail/stage_commits.zig`). The coefficient tables
-//! of the incumbent (backward Euler, the trapezoid, Gear-2) are real; the
-//! registered items here are contracts whose bodies are known gaps.
+//! are backward Euler's, the trapezoid's and Gear-2's.
 //! Re-exports, and the stage contract.
-//! Cites: build brief 4.6, 4.7 and 2.5 item 8.
+//! Cites: build brief 4.6 and 4.7.
 //!
 //! Contents:
 //! - `pub const published`: which point of a converged step a run publishes.
@@ -24,7 +23,6 @@
 //! - `pub const dense_output`: `DenseOutput`, `hermite`.
 //! - `pub const elements`: a step's passes over every entry, in vectors at any lane count.
 //! - `pub const policy`: ngspice's time-grid policy.
-//! - `pub const warped_envelope`: S4 (a known gap).
 //! - `pub const published`: which point of a converged step a run publishes.
 
 const std = @import("std");
@@ -47,8 +45,6 @@ pub const dense_output = @import("dense_output.zig");
 pub const elements = @import("elements.zig");
 /// ngspice's time-grid policy.
 pub const policy = @import("policy.zig");
-/// S4, the warped envelope.
-pub const warped_envelope = @import("warped_envelope.zig");
 /// Which point of a converged step a run publishes.
 pub const published = @import("published.zig");
 
@@ -82,6 +78,5 @@ test {
     _ = dense_output;
     _ = elements;
     _ = policy;
-    _ = warped_envelope;
     _ = published;
 }

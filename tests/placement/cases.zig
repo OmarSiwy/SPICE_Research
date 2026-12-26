@@ -329,7 +329,7 @@ test "the reference setting keeps the incumbent with exact levers; the default t
         .estimator = .multilevel,
         .sweep = .none,
     }, standard.what);
-    try testing.expectEqual(plan.Class.estimator, standard.classOf(.estimator));
+    try testing.expectEqual(plan.Class.mode, standard.classOf(.estimator));
 
     const reference = try plan.place(&machines.laptop, &features, .{ .ceiling = .exact, .proven = all_proven }, .{});
     try testing.expectEqual(plan.Combination{

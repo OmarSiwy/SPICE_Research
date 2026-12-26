@@ -108,7 +108,6 @@ Gate on the exit code, never on a piped tail.
 | A registered candidate drifting: B4 | plain Monte Carlo on independent points, which B4 must match without bias, and the biased coarse level it must not: on a toy whose levels are Newton budgets, and on a chain whose cheap level is one chord iteration on the shared nominal factor (16,000 points); each lane on the shared factor within the acceptance bound of its own Newton, a lane that leaves it bitwise the incumbent's; the shared solve bitwise each right-hand side's single-lane solve at every width and worker count, a singular factor refused | `src/estimate/multilevel.zig`, `tests/shared_factor.zig`, `src/solver/linear/sparse_lu/root.zig` | merge |
 | A registered candidate drifting: P1 and P2 | every instance evaluated (bypass off, one worker, width 1), bitwise: the staged cells and limited points of one batch of every model of the build through iterates that move every node, one node or nothing, a lane's field set and state committed between, at 1 and 3 lanes, widths 1 and 4, 1 and 2 workers; op, dc and tran through the spine on an SRAM and a BSIM4 chain, every value, iteration and step count; the evaluations counted by hand on nine instances in three states; the selection's word compare at every length through three vector widths, its first-occurrence table against a quadratic scan, the widest gaps against a sort | `tests/bypass/stage.zig`, `tests/bypass/spine.zig`, `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | merge |
 | A registered candidate drifting: P4 | the unchanged acceptance test: the collection's operating point of the shared example; Newton's point from zero on a BSIM4 chain and the square-law chain, within the acceptance bound, in fewer Newton iterations; the waves of a chain by hand; the graph's matching and levels by hand (a torn rail, a cycle, parallel components, a cut edge, no zero-free diagonal); supply meshes that drop, and rails no ideal source holds, against the ladder and the rail by hand; the memo's copies counted by hand; a sweep on an allocator that hands out NaN; each lane of a batch bitwise its own run, at every width, 1 and 3 workers (`tests/wave_lanes.zig`) | `tests/wave_order.zig`, `src/solver/nonlinear/wave_order.zig` | merge |
-| A registered candidate drifting: S4 | brief 4.10's oracle: a closed-form envelope | known gaps, `tests/known_gaps/` | merge (expected failures) |
 | A registered item's declarations drift from the planner's | `plan.Item` and `Item.class`; every item has one file | `tests/registered.zig` | merge |
 | Wrong placement | table-driven cases; purity by types and compile-time evaluation | `tests/placement/` | merge |
 | A circuit placed where it cannot run | without a pin every plan stays on the host; a pin to a card whose kernels do not know the circuit is refused by the spine and by an estimate | `tests/placement/cases.zig`, `tests/advise.zig` | merge |
@@ -203,12 +202,11 @@ plain test beside the body. The block below is generated from the table; a
 test fails when it differs, and prints the block to paste.
 
 <!-- known gaps: generated from the table in tests/known_gaps.zig; edit it there -->
-| Marker | Registered item (brief 2.5) | Body | To adapt | Fails with |
+| Marker | Belongs to | Body | To adapt | Fails with |
 |---|---|---|---|---|
 | `exact_product_front` | none: B3, a hook for FP64-poor cards | `src/solver/linear/sparse_lu/front.zig` (`exactProduct`) | Ozaki, Ogita, Oishi and Rump, Numer. Algorithms 59, 2012 (error-free splitting); round 4 brief 2.5, "Narrow precision" | `NotBuilt` |
 | `periodic_digital_state` | none: a digital primitive's bits in a periodic steady state | `src/analysis/pss.zig` (`shoot`) and `src/periodic/flow.zig` | ESpice `development` `src/analysis/pss/Shoot.zig` and `TODO.md` Part B 5.2 (a5364cd) | `LaneFailed` |
 | `settled_device_currents` | none: ngspice 47's test of each device's own current | `src/solver/nonlinear/newton.zig` (`accept`) | ngspice 47 `niconv.c`, `mos1conv.c`, `b4cvtest.c` (0638aaa16) | `TestUnexpectedResult` |
-| `warped_envelope` | 7, `warped_envelope` | `src/solver/integrate/warped_envelope.zig` | round 3 `timescales/s2_envelope.py` | `NotBuilt` |
 <!-- end of known gaps -->
 
 Before this table was committed, six checks were run against stand-in
@@ -218,8 +216,7 @@ force (its body has since landed and its tests are `tests/bypass/`), P4 as a sta
 their check pass (A6's backward sweep equals the forward covariance
 recursion to 1e-12 with a `G` that is not symmetric; A6's body has since
 landed and its check moved beside it), and nested dissection
-replaced by the natural order was refused by its fill test. The check of
-S4 has not been run against any body.
+replaced by the natural order was refused by its fill test.
 
 Registered items without a row: nested dissection (item 1) is built, its
 check closed and moved beside the body

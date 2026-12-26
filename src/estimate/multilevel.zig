@@ -54,7 +54,7 @@ const combine = @import("combine.zig");
 /// The planner's tag for this item (`plan.Item`).
 pub const item = .multilevel_monte_carlo;
 /// Its class (`plan.Class`): equal to plain Monte Carlo in expectation, not run by run.
-pub const class = .estimator;
+pub const class = .mode;
 /// Nothing beyond what its analysis requires: an estimator only changes
 /// parameters between runs (A13's box).
 pub const requires: core.requirements.Set = .empty;
