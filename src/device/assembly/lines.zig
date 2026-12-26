@@ -18,7 +18,7 @@
 //!     - `pub fn arrive(lines: *const Lines, times: []const f64, base: []const f64, offset: []f64, jacobian_step: []f64) void`
 //!     - `pub fn accept(lines: *Lines, arena: Allocator, x: []const f64, clock: *Clock, results: []const integrate.clock.Result) Allocator.Error!void`
 //! - `pub fn setMoving(circuit: *const Circuit, layout: root.Layout, stage: *root.Stage) void`
-//! - `pub fn longestStep(circuit: *const Circuit) f64`
+//! - `pub fn longestStep(circuit: *const Circuit, row: anytype) struct { f64, ?[2]u32 }`
 //! - `pub fn delaysOf(gpa: Allocator, circuit: *const Circuit, layout: root.Layout, pattern: core.pattern.Pattern) Allocator.Error![]Delay`
 
 const std = @import("std");
@@ -267,14 +267,20 @@ pub fn setMoving(circuit: *const Circuit, layout: root.Layout, stage: *root.Stag
     for (circuit.batches, layout.offsets) |batch, offsets| if (device.kindOf(batch) == .line) @memset(stage.field(offsets, std.meta.fieldIndex(Instance, "moving").?), 1);
 }
 
-/// The longest step that may be taken on `circuit`: half its shortest delay. ngspice has no such bound: its rule for the step after a turned
+/// The longest step that the transient `row` (`analyses.tran.Params`) may take on `circuit`, and the line, by batch and instance, that
+/// bounds it, if one does: what the row asks for, and at most half the shortest delay. ngspice has no such bound: its rule for the step after a turned
 /// wave leaves nothing of a step near one delay, and past a delay an end reads what is not known yet, where rounding grows from echo to echo.
-pub fn longestStep(circuit: *const Circuit) f64 {
-    var shortest = std.math.inf(f64);
-    for (circuit.batches) |batch| if (device.kindOf(batch) == .line and batch.instance_count > 0) {
-        shortest = @min(shortest, std.mem.min(f64, batch.field(std.meta.fieldIndex(Instance, "seconds").?)));
+pub fn longestStep(circuit: *const Circuit, row: anytype) struct { f64, ?[2]u32 } {
+    if (row.grid == .fixed) return .{ row.print_step, null };
+    var longest = integrate.policy.stepMax(row.step_max, row.print_step, row.end);
+    var line: ?[2]u32 = null;
+    for (circuit.batches, 0..) |batch, index| if (device.kindOf(batch) == .line) {
+        for (batch.field(std.meta.fieldIndex(Instance, "seconds").?), 0..) |seconds, instance| if (0.5 * seconds < longest) {
+            longest = 0.5 * seconds;
+            line = .{ @intCast(index), @intCast(instance) };
+        };
     };
-    return 0.5 * shortest;
+    return .{ longest, line };
 }
 
 /// Of every line of `circuit` what each end's equation reads of the other end, and with loss of its own current, in slots of `pattern`. The caller owns them.

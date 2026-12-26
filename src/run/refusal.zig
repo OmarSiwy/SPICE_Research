@@ -53,6 +53,9 @@ pub const Refusal = union(enum) {
     held: operating_point.held.Clash,
     /// A row asks for more of this than the core has room for.
     excess: registry.analysis.Excess,
+    /// A transient's longest step is no number beside its end, or its shortest no normal one (DECISIONS SC21): the step, the end, and
+    /// the line whose delay bounds it, by batch and instance, if one does.
+    steps: struct { longest: f64, end: f64, line: ?[2]u32 },
     /// The circuit's matrix has no zero-free diagonal: it is singular
     /// whatever its values, and no factor exists.
     structurally_singular,

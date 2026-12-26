@@ -27,6 +27,7 @@ const Job = @import("root.zig").Job;
 const Notes = @import("notes.zig").Notes;
 const Pass = @import("passes.zig").Pass;
 const Template = @import("template.zig").Template;
+const hidden = @import("place.zig").hidden;
 
 /// `arena` keeps the answers. It and the system behind `memory` are asked by several workers at once.
 pub const Setting = struct {
@@ -247,6 +248,7 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     if (job.pass.step == 0) try saySilent(deck, notes, job, try run.omittedNoise(passing.allocator(), job.session));
     const report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, &ledger, job.session);
     try sayHeld(deck, notes, job, &report);
+    try saySteps(deck, notes, job, &report);
     try sayDelay(deck, notes, job, &report);
     try answers.add(job, &report);
     try sayLoop(deck, notes, job, &report);
@@ -298,6 +300,19 @@ fn sayDelay(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
         for (lines[0..@min(lines.len, 8)]) |name| try named.print(arena, " {s}", .{name});
         if (lines.len > 8) try named.print(arena, " and {d} more", .{lines.len - 8});
         try notes.warn(&deck.outline.files, .unsupported, deck.outline.controls.items[asked.control].card, "this analysis has no way to say a delay, and the deck has lines:{s}", .{named.items});
+    };
+}
+
+/// Refuses the deck where a transient's steps cannot be numbers beside its end: by the line whose delay asks for them, else by its card.
+fn saySteps(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void {
+    for (report.refusals, job.asks) |refusal, asked| if (refusal) |why| if (why == .steps) {
+        const card = deck.outline.controls.items[asked.control].card;
+        const steps = why.steps;
+        if (steps.line) |line| {
+            const name = std.mem.trimStart(u8, job.built.names.devices[line[0]][line[1]], &.{hidden});
+            return notes.refuse(&deck.outline.files, .value, card, "{s} has a delay of {e} s, and a run takes steps of half the shortest: added to {e} s, where this one ends, they are no numbers", .{ name, 2 * steps.longest, steps.end });
+        }
+        return notes.refuse(&deck.outline.files, .value, card, "steps of {e} s at the longest cannot be taken to {e} s: added to it they change nothing, or the shortest that goes with them is no number", .{ steps.longest, steps.end });
     };
 }
 
@@ -398,7 +413,7 @@ fn sayShort(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
         const arena = notes.arena.allocator();
         const end = result.data[(result.npoints - 1) * result.varnames.len];
         const at = if (try cornerNear(arena, job, steps.unresolved, end)) |name| try std.fmt.allocPrint(arena, ", where {s} has an edge", .{name}) else "";
-        try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[asked.control].card, "at {e:.6} s{s}, something is faster than a run of this length resolves, for its shortest step goes with its longest: it was walked over at that step, less exactly than asked. A shorter run, a longest step typed on this card or a slower edge helps", .{ steps.unresolved, at });
+        try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[asked.control].card, "at {e:.6} s{s}, something is faster than a run of this length resolves, for its shortest step goes with its longest: it was walked over at that step, less exactly than asked. A shorter run, a smaller longest step typed on this card or a slower edge helps", .{ steps.unresolved, at });
     }
 }
 

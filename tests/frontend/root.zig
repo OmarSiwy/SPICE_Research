@@ -1869,6 +1869,32 @@ test "an edge of a tenth of a nanosecond is walked over in runs of twenty and of
     }
 }
 
+test "times that are no numbers beside each other are refused by the card, or by the line that asks for them" {
+    // Oracle: by hand, the table of docs/DECISIONS.md SC21; the test of `policy.isSteppable` holds the runs that would take too long here.
+    for ([_]struct { []const u8, []const u8 }{
+        .{ ".tran 1n 1e-300\n", "steps of 2e-302 s" },
+        .{ ".tran 1e-300 1u\n", "steps of 1e-300 s" },
+        .{ ".tran 1n 1u 0 1e-300\n", "steps of 1e-300 s" },
+        .{ "t9 a 0 b 0 z0=50 td=1e-300\nr9 b 0 50\n.tran 1n 1u\n", "t9 has a delay of 1e-300 s" },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const deck = try std.mem.concat(arena.allocator(), u8, &.{ "times\nv1 a 0 sin(0 1 1meg)\nr1 a 0 1k\n", case[0] });
+        if (answerWith(arena.allocator(), &notes, deck)) |_| return error.NotRefused else |_| {}
+        const said = notes.rows.items[notes.rows.items.len - 1].text;
+        errdefer std.debug.print("{s}\n", .{said});
+        try testing.expect(std.mem.find(u8, said, case[1]) != null);
+    }
+    // An ordinary run goes on.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const ordinary = try answer(arena.allocator(), "ordinary\nv1 a 0 sin(0 1 1)\nr1 a 0 1k\n.tran 1m 1 0 1m\n");
+    try testing.expectEqual(.complete, ordinary.statuses[0]);
+}
+
 test "a transient that gives up says when, how little its last steps brought, and which node moved most" {
     // Oracle: by hand. The switch closes at 0.5 V, which the source passes at 5 ns, and its closing pulls `b` under where it opens;
     // `quiet` hangs on nothing that moves. The load draws the root of its own node, which has no charge left at 1 us, and there

@@ -348,6 +348,12 @@ const Spine = struct {
                     const fault = small_signal.changed.faultOf(spine.gpa, spine.session.circuit, rows[spine.row_queries[lane.index()].params].devices) catch return .out_of_memory;
                     if (fault) |found| return .{ .parameter = found };
                 };
+                // So is a transient whose steps cannot be numbers.
+                if (@hasField(A.Params, "step_max")) for (view.lanes) |lane| {
+                    const row = rows[spine.row_queries[lane.index()].params];
+                    const longest, const line = assembly.longestStep(spine.session.circuit, row);
+                    if (!solver.integrate.policy.isSteppable(longest, row.end)) return .{ .steps = .{ .longest = longest, .end = row.end, .line = line } };
+                };
                 // So is a node to be held at other volts than a source gives it.
                 if (@hasField(A.Params, "held")) for (view.lanes) |lane| switch (operating_point.held.of(spine.gpa, .{ .circuit = spine.session.circuit, .system = &topology.system }, rows[spine.row_queries[lane.index()].params]) catch return .out_of_memory) {
                     .clash => |clash| return .{ .held = clash },
