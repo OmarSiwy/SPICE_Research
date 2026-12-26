@@ -12,6 +12,7 @@
 //! `docs/using/dialects.md`: the statistical functions give their nominal value.
 //!
 //! Contents:
+//! - `pub const sign_note`: what is said of a minus that ngspice reads otherwise.
 //! - `pub const State = enum(u8)`: how far a parameter is.
 //! - `pub const Argument = struct`: a name and its value.
 //! - `pub const Frame = struct`: the parameters of one body, called once.
@@ -52,6 +53,10 @@ const Place = cursors.Place;
 const Key = names.Key;
 const Outline = outlines.Outline;
 const Error = Notes.Error;
+
+/// Said of the first formula ngspice has another number for.
+pub const sign_note = "a minus between an operator and a power is the power's here, 1+-2**2 is -3, and in ngspice outside of a source's formula it is not: 5 there. " ++
+    "Both read 1+(-2**2) as -3 and 1+(-2)**2 as 5";
 
 /// How far a parameter of a frame is. `withheld` ones differ from call to
 /// call, and whoever asks for one asks too early. An `absent` one is not
@@ -511,9 +516,6 @@ const depth_max = 500;
 
 
 /// How tightly an operator binds, the tightest first.
-const sign_note = "a minus between an operator and a power is the power's here, 1+-2**2 is -3, and in ngspice outside of a source's formula it is not: 5 there. " ++
-    "Both read 1+(-2**2) as -3 and 1+(-2)**2 as 5";
-
 const Binding = enum(u8) { power, product, sum, comparison, both, either };
 
 const Operator = enum {
