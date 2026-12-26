@@ -260,24 +260,31 @@ fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: reg
                 if (share > furthest.share) furthest = .{ .unknown = .from(@intCast(unknown)), .share = share };
             }
             outcome.strayed[row.index()] = if (failed) null else furthest;
-            stood.* = !failed and furthest.share < looked_max and !sourcesStray(context.circuit, samples, length);
+            stood.* = !failed and furthest.share < looked_max and !sourcesStray(context.circuit, samples, length, looked_max);
         };
     }
 }
 
-/// Whether a source with corners has another mean or first harmonic on a fine grid than at `samples` points of the period.
+/// Whether `samples` points of the period miss a source: a sine above the harmonics they hold, or corners whose mean or first harmonic
+/// is another on a fine grid by more than `share` of the swing.
 // ponytail: a pulse shorter than a thousandth of the period is missed; take the mean between its corners if one ever is that short.
-fn sourcesStray(circuit: *const Circuit, samples: usize, length: f64) bool {
+fn sourcesStray(circuit: *const Circuit, samples: usize, length: f64, share: f64) bool {
     const waveform = core.circuit.waveform;
     const sources = circuit.voltage_sources;
     return for (sources.shapes, sources.parameter_starts) |shape, first| {
-        if (shape != .pulse and shape != .pwl) continue;
-        var waves: [2]Wave = @splat(.{});
-        for (&waves, [_]usize{ steps_checked, samples }) |*wave, count| for (0..count) |at| {
-            const time = length * @as(f64, @floatFromInt(at)) / @as(f64, @floatFromInt(count));
-            wave.add(at, count, waveform.steadyValue(shape, sources.parameters[first..], time));
+        const parameters = sources.parameters[first..];
+        const strays = switch (shape) {
+            .constant, .step, .exponential => false, // these repeat only where they stand still (`waveform.repeats`)
+            .sine => 2 * parameters[2] * length > @as(f64, @floatFromInt(samples)),
+            .pulse, .pwl => corners: {
+                var waves: [2]Wave = @splat(.{});
+                for (&waves, [_]usize{ steps_checked, samples }) |*wave, count| for (0..count) |at| {
+                    wave.add(at, count, waveform.steadyValue(shape, parameters, length * @as(f64, @floatFromInt(at)) / @as(f64, @floatFromInt(count))));
+                };
+                break :corners waves[0].apart(waves[1], 0) > share;
+            },
         };
-        if (waves[0].apart(waves[1], 0) >= looked_max) break true;
+        if (strays) break true;
     } else false;
 }
 
@@ -472,7 +479,9 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     outcome.converged[row_index] = result.converged;
     outcome.iterations[row_index] = result.iterations;
     for (0..n) |unknown| outcome.values[row_index * n + unknown] = values[unknown * samples];
-    if (result.converged and outcome.strayed.len != 0) {
+    // A linear circuit has no harmonic but its sources': where the samples hold those, the balance is the answer.
+    const exact = context.circuit.isLinear() and !sourcesStray(context.circuit, samples, result.period, 0);
+    if (result.converged and outcome.strayed.len != 0 and !exact) {
         const had = try gpa.alloc(Wave, n);
         defer gpa.free(had);
         @memset(had, .{});

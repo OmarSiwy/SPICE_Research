@@ -356,9 +356,9 @@ fn sayStrayed(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
         const text = if (asked.shape == .harmonics) harmonics: {
             const given = asked.shape.harmonics;
             const solved = periodic.solvedWith(given);
-            break :harmonics try arena.print("{s}: {s} is off by {d:.1}% of its swing. {d} harmonics, solved with {d}, are too few: ask for {d}, or for a '.pss'", .{ again, place, percent, given, solved, solved });
+            break :harmonics try arena.print("{s}: {s} is off by {d:.1}% of its swing, and a slow node may be by more. {d} harmonics, solved with {d}, are too few: ask for {d}, or for a '.pss'", .{ again, place, percent, given, solved, solved });
         } else if (control.kind == .pss)
-            try arena.print("{s}: {s} is off by {d:.1}% of its swing. {d} steps are too few: ask for {d}", .{ again, place, percent, result.npoints - 1, 4 * (result.npoints - 1) })
+            try arena.print("{s}: {s} is off by {d:.1}% of its swing, and a slow node may be by more. {d} steps are too few: ask for {d}", .{ again, place, percent, result.npoints - 1, 4 * (result.npoints - 1) })
         else
             try arena.print("this is about a period that is not kept when it is run once more in time: {s} is off by {d:.1}% of its swing", .{ place, percent });
         try notes.once(&deck.outline.files, .unsettled, control.card, text);
