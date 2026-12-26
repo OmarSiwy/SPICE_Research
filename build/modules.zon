@@ -132,6 +132,8 @@
         .{ .path = "frontend/root.zig", .probe = .both },
         // A netlist's switches: where they stand and turn, an oscillator against its closed form, what is refused.
         .{ .path = "frontend/switches.zig" },
+        // Nodes that capacitors alone hold: their level by charge, and that they move nothing else.
+        .{ .path = "frontend/islands.zig" },
         // A netlist's cards for radio circuits: ports of any number, each against what is worked out by hand.
         .{ .path = "frontend/radio.zig" },
         // A netlist's cards for circuits that repeat, against closed forms, a long transient and a tone put in by hand.

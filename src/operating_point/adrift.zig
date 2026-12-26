@@ -15,6 +15,9 @@
 //!
 //! Contents:
 //! - `pub fn of(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]core.UnknownId`
+//! - `pub const no_island`: an unknown that belongs to none.
+//! - `pub fn islandsOf(gpa: Allocator, circuit: *const Circuit, voltage: []const bool, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]u32`
+//! - `pub fn areFelt(gpa: Allocator, circuit: *const Circuit, islands: []const u32, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error!bool`
 //! - `pub fn told(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, records: []const Record, asked: bool) Allocator.Error![]const core.UnknownId`
 //! - `pub fn bendsPath(circuit: *const Circuit, layout: assembly.Layout, nodes: []const core.UnknownId) bool`
 
@@ -27,6 +30,9 @@ const exec = @import("exec");
 const assembly = @import("assembly");
 const Circuit = core.circuit.Circuit;
 const Record = @import("solver").nonlinear.continuation.Record;
+
+/// An unknown that belongs to no island.
+pub const no_island = std.math.maxInt(u32);
 
 /// Which way a device's partials are summed: its currents, or the volts they feel.
 const Side = enum { rows, columns };
@@ -171,12 +177,92 @@ const Choices = struct {
 /// volts, or with a point `at` (its unknowns, then ground) there, where a
 /// conductance may be nothing that is some elsewhere. The caller owns them. Errors: `OutOfMemory`.
 pub fn of(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]core.UnknownId {
+    const n = circuit.unknown_count;
+    const parents = try graphsOf(gpa, circuit, pool, site, at);
+    defer gpa.free(parents);
+    var nodes: std.ArrayList(core.UnknownId) = .empty;
+    errdefer nodes.deinit(gpa);
+    for (0..circuit.nodeCount()) |node| for ([_][]u32{ parents[0 .. n + 1], parents[n + 1 ..] }) |parent| if (rootOf(parent, @intCast(node)) != rootOf(parent, n)) {
+        try nodes.append(gpa, .from(@intCast(node)));
+        break;
+    };
+    return nodes.toOwnedSlice(gpa);
+}
+
+/// Per unknown of `circuit` the island it belongs to, named by its first unknown, or `no_island`: the nodes no current reaches from ground, together where
+/// one passes between them, and of the others those that nobody feels, together where they are felt against each other. A current (`voltage` false) belongs
+/// to none. With a point `at` as `of` reads it. The caller owns it. Errors: `OutOfMemory`.
+pub fn islandsOf(gpa: Allocator, circuit: *const Circuit, voltage: []const bool, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]u32 {
+    const n = circuit.unknown_count;
+    const parents = try graphsOf(gpa, circuit, pool, site, at);
+    defer gpa.free(parents);
+    const islands = try gpa.alloc(u32, n);
+    errdefer gpa.free(islands);
+    // Per graph and root the first unknown that was met there.
+    const first = try gpa.alloc(u32, 2 * (n + 1));
+    defer gpa.free(first);
+    @memset(first, no_island);
+    for (islands, voltage, 0..) |*island, is_voltage, unknown| {
+        island.* = no_island;
+        if (is_voltage) for ([_]usize{ 0, n + 1 }) |graph| {
+            const parent = parents[graph..][0 .. n + 1];
+            const own = rootOf(parent, @intCast(unknown));
+            if (own == rootOf(parent, n)) continue;
+            if (first[graph + own] == no_island) first[graph + own] = @intCast(unknown);
+            island.* = first[graph + own];
+            break;
+        };
+    }
+    return islands;
+}
+
+/// Whether something outside of `islands` (`islandsOf` at the same point) feels the level of one of them, as a transistor does its gate's: else the rest of the
+/// circuit stands where it would stand without them. Errors: `OutOfMemory`.
+pub fn areFelt(gpa: Allocator, circuit: *const Circuit, islands: []const u32, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error!bool {
+    const n = circuit.unknown_count;
+    const parents = try graphsOf(gpa, circuit, pool, site, at);
+    defer gpa.free(parents);
+    const parent = parents[n + 1 ..];
+    return for (islands, 0..) |island, unknown| {
+        if (island != no_island and rootOf(parent, @intCast(unknown)) == rootOf(parent, n)) break true;
+    } else false;
+}
+
+/// The nodes the user of `records` is told of: those `of` finds whatever the
+/// volts where one of them needed it, or it is `asked`; else the first that
+/// strayed at its point. The caller owns them. Errors: `OutOfMemory`.
+pub fn told(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, records: []const Record, asked: bool) Allocator.Error![]const core.UnknownId {
+    if (asked or for (records) |record| (if (record.adrift) break true) else false) return of(gpa, circuit, pool, site, null);
+    const stray = for (records) |record| (if (record.stray) |node| break node) else return &.{};
+    return gpa.dupe(core.UnknownId, &.{.from(stray)});
+}
+
+/// Whether one of `nodes`, ascending, is a terminal of a device that sums a
+/// charge along its path (DECISIONS M6): the node's level then depends on how the sources came on.
+pub fn bendsPath(circuit: *const Circuit, layout: assembly.Layout, nodes: []const core.UnknownId) bool {
+    for (circuit.batches, layout.offsets) |batch, offsets| {
+        if (device.layoutOf(device.kindOf(batch)).state_count == 0) continue;
+        for (layout.entries[offsets.first_unknown..][0 .. @as(usize, batch.terminal_count) * offsets.instance_count]) |entry| {
+            if (std.sort.binarySearch(core.UnknownId, nodes, entry, struct {
+                fn order(wanted: u32, candidate: core.UnknownId) std.math.Order {
+                    return std.math.order(wanted, candidate.index());
+                }
+            }.order) != null) return true;
+        }
+    }
+    return false;
+}
+
+// ---- private ----
+
+/// The two graphs of `circuit`, one behind the other, over its unknowns and then ground: who passes current to whom, then who is felt against whom.
+/// An entry names another of its set, or itself at the set's root. The caller owns them.
+fn graphsOf(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]u32 {
     var layout: assembly.Layout = try .init(gpa, circuit);
     defer layout.deinit(gpa);
     const n = circuit.unknown_count;
-    // Who passes current to whom, then who is felt against whom: per unknown, and ground last, another of its set, or itself at the set's root.
     const parents = try gpa.alloc(u32, 2 * (n + 1));
-    defer gpa.free(parents);
+    errdefer gpa.free(parents);
     const graphs = [2][]u32{ parents[0 .. n + 1], parents[n + 1 ..] };
     for (graphs) |parent| {
         for (parent, 0..) |*of_one, index| of_one.* = @intCast(index);
@@ -221,41 +307,8 @@ pub fn of(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assem
         }
     }
     choices.settle(&graphs, n);
-    var nodes: std.ArrayList(core.UnknownId) = .empty;
-    errdefer nodes.deinit(gpa);
-    for (0..circuit.nodeCount()) |node| for (graphs) |parent| if (rootOf(parent, @intCast(node)) != rootOf(parent, n)) {
-        try nodes.append(gpa, .from(@intCast(node)));
-        break;
-    };
-    return nodes.toOwnedSlice(gpa);
+    return parents;
 }
-
-/// The nodes the user of `records` is told of: those `of` finds whatever the
-/// volts where one of them needed it, or it is `asked`; else the first that
-/// strayed at its point. The caller owns them. Errors: `OutOfMemory`.
-pub fn told(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, records: []const Record, asked: bool) Allocator.Error![]const core.UnknownId {
-    if (asked or for (records) |record| (if (record.adrift) break true) else false) return of(gpa, circuit, pool, site, null);
-    const stray = for (records) |record| (if (record.stray) |node| break node) else return &.{};
-    return gpa.dupe(core.UnknownId, &.{.from(stray)});
-}
-
-/// Whether one of `nodes`, ascending, is a terminal of a device that sums a
-/// charge along its path (DECISIONS M6): the node's level then depends on how the sources came on.
-pub fn bendsPath(circuit: *const Circuit, layout: assembly.Layout, nodes: []const core.UnknownId) bool {
-    for (circuit.batches, layout.offsets) |batch, offsets| {
-        if (device.layoutOf(device.kindOf(batch)).state_count == 0) continue;
-        for (layout.entries[offsets.first_unknown..][0 .. @as(usize, batch.terminal_count) * offsets.instance_count]) |entry| {
-            if (std.sort.binarySearch(core.UnknownId, nodes, entry, struct {
-                fn order(wanted: u32, candidate: core.UnknownId) std.math.Order {
-                    return std.math.order(wanted, candidate.index());
-                }
-            }.order) != null) return true;
-        }
-    }
-    return false;
-}
-
-// ---- private ----
 
 /// A fraction in [0, 1) that spreads the unknowns of a probe point: splitmix64's finaliser of `index`.
 fn fractionOf(index: usize) f64 {
