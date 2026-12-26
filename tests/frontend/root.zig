@@ -1829,11 +1829,13 @@ test "an edge of a tenth of a nanosecond is walked over in runs of twenty and of
     // Oracle: by hand, 50 ohm and 1 pF, 0.05 ns, follow a pulse that stands at 1 V for 0.4 ns within exp(-8) of it, and end at its
     // low, 0 V. In the longer run the edge is ten of the shortest steps, and corners that near are one. ngspice 47 steps over
     // the pulse in both and has 0 V all the way.
-    for ([_][]const u8{ "0.4 20", "1 50" }) |run_of| {
+    for ([_][]const u8{ "0.4 20", "1 50" }, 0..) |run_of, longer| {
         errdefer std.debug.print("{s}\n", .{run_of});
         var arena: std.heap.ArenaAllocator = .init(testing.allocator);
         defer arena.deinit();
-        const answers = try answer(arena.allocator(), try std.fmt.allocPrint(arena.allocator(), "edge\nv1 s 0 pulse(0 1 1n 0.1n 0.1n 0.4n 1e6)\nr1 s a 50\nc1 a 0 1p\n.tran {s}\n", .{run_of}));
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const answers = try answerWith(arena.allocator(), &notes, try std.fmt.allocPrint(arena.allocator(), "edge\nv1 s 0 pulse(0 1 1n 0.1n 0.1n 0.4n 1e6)\nr1 s a 50\nc1 a 0 1p\n.tran {s}\n", .{run_of}));
         try testing.expectEqual(.complete, answers.statuses[0]);
         const wave = answers.results[0];
         const volts = for (wave.varnames, 0..) |name, column| (if (std.mem.eql(u8, name, "v(a)")) break column) else return error.NoColumn;
@@ -1843,6 +1845,9 @@ test "an edge of a tenth of a nanosecond is walked over in runs of twenty and of
         try testing.expectApproxEqAbs(@as(f64, 0), try last(wave, "v(a)"), 1e-3);
         // Twice what a run of 10 s takes, 118.
         try testing.expect(wave.npoints <= 236);
+        // What the longer run could not resolve it says once, by the source's name; the shorter has nothing to say.
+        try testing.expectEqual(longer, notes.rows.items.len);
+        for (notes.rows.items) |note| for ([_][]const u8{ "at 1.0", "e-9 s, where v1 has an edge", "A shorter run" }) |part| try testing.expect(std.mem.find(u8, note.text, part) != null);
     }
 }
 

@@ -111,6 +111,8 @@ pub const Waveform = struct {
 pub const Steps = struct {
     accepted: u32 = 0,
     rejected: u32 = 0,
+    /// When, in seconds, the first step stood that was too long for its error and could be no shorter; NaN for none (DECISIONS SC20).
+    unresolved: f64 = std.math.nan(f64),
     /// Newton iterations over every attempt; each factors once unless its factor stands.
     iterations: u32 = 0,
     /// Newton iterations that had to follow one another: every one, or the

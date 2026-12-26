@@ -254,6 +254,7 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     try sayUnsolved(deck, notes, job, &report);
     try sayRootless(deck, notes, job, &report);
     try sayStopped(deck, notes, job, &report);
+    try sayShort(deck, notes, job, &report);
     if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift);
     if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node);
     return for (report.plans) |planned| {
@@ -375,6 +376,34 @@ fn sayStopped(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
         const of = if (job.pass.label.len > 0) try std.fmt.allocPrint(arena, " in the run with {s}", .{job.pass.label}) else "";
         try notes.warn(&deck.outline.files, .unsettled, control.card, "time step too small at {e:.6} s{s}{s}{s}", .{ time, of, crept, where });
     }
+}
+
+/// Says of a transient that something in it was shorter than its steps could be: when first, and which source has a corner there.
+fn sayShort(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
+    for (report.steps, report.results, job.asks) |steps, result, asked| {
+        if (std.math.isNan(steps.unresolved)) continue;
+        const arena = notes.arena.allocator();
+        const end = result.data[(result.npoints - 1) * result.varnames.len];
+        const at = if (try cornerNear(arena, job, steps.unresolved, end)) |name| try std.fmt.allocPrint(arena, ", where {s} has an edge", .{name}) else "";
+        try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[asked.control].card, "at {e:.6} s{s}, something is faster than a run of this length resolves, for its shortest step goes with its longest: it was walked over at that step, less exactly than asked. A shorter run, a longest step typed on this card or a slower edge helps", .{ steps.unresolved, at });
+    }
+}
+
+/// The source whose edge begins or ends nearest to `time`, within a billionth of the run to `end`; null for none.
+fn cornerNear(arena: Allocator, job: *const Job, time: f64, end: f64) Allocator.Error!?[]const u8 {
+    const waveform = core.circuit.waveform;
+    const sources = job.built.circuit.voltage_sources;
+    var nearest = 1e-9 * end;
+    var found: ?[]const u8 = null;
+    for (sources.shapes, sources.parameter_starts[0..sources.shapes.len], 0..) |shape, start, row| {
+        const corners = try arena.alloc(f64, waveform.breakpoints(shape, sources.parameters[start..], end, null));
+        _ = waveform.breakpoints(shape, sources.parameters[start..], end, corners);
+        for (corners) |corner| if (@abs(corner - time) <= nearest) {
+            nearest = @abs(corner - time);
+            found = job.built.names.sources[row].name;
+        };
+    }
+    return found;
 }
 
 /// Whether `voltage`, `v(name)`, is of a node that a voltage source ties to ground.

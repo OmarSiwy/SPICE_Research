@@ -520,6 +520,12 @@ test "a step at the shortest length stands where the error alone refuses it, and
         try testing.expectEqual(if (converged) Status.running else Status.failed, state.status);
         if (converged) try testing.expectEqual(lane.grid.step_min, state.taken);
         try testing.expectEqual(converged, !std.math.isNan(state.unresolved));
+        // Where every step is refused so, the run stands a shortest step further each time, and the look at its way ends it (SC19).
+        if (converged) for (0..3 * policy.look_every) |_| {
+            if (state.status == .failed) break;
+            state, _ = propose(lane, &.{50}, state);
+            state, _ = verdict(lane, &.{50}, state, .{ .converged = true, .bound = 0.1 * state.step, .promoted = 0 });
+        } else return error.NoEnd;
     }
 }
 
