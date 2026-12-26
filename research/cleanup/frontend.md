@@ -71,6 +71,8 @@ Each takes a row of docs/OPTIMIZATIONS.md with it or weakens it.
 
 **The order to read in:** `names`, `number`, `cursor`, `index`, `files`; `outline`, `walk`; `template`; `expression`, `builtin`, `formula`; `elaborate` with `passive`, `source`, `cards`, `models`, `calls`; `extent`, `place`; then `options`, `passes`, `session`; `runs`, `answers`, `naming`; `measure`, `spectra`, `periodic`, `ports` last.
 
+**Since the count, for the cleanup:** a W has an ammeter and a node of its own (`placer.putSources`, `Placed.lead`), and `Variant.inner` has the same once for each element whose current a formula follows. A W on that node needs neither, and several W on one source share it. Some ten lines, a guess. It changes the matrix of every deck with a W. *Judge:* the decks with a W, the same to 1e-12, and the count of their unknowns.
+
 ## 5. The sum
 
 | | Lines |
