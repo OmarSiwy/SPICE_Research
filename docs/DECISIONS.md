@@ -5260,6 +5260,14 @@ within 0.17 mV. Of 144 open operating points, 89 with resistors, none takes more
 over 630 kohm no longer outweighs the transistors; 3 iterations either way. *What it costs:* two resistors of 20 kohm in series at the same gate take 3 iterations for 2, for the
 middle one's node is held at 0 V by the series rule where the old rule freed it; accepted.
 
+**SC20. A step at the shortest length that only the error test refuses stands, and the run says so.** (The line, the lead's, written before any code, 25 December 2026.)
+A pulse of 0.1 ns into 50 ohm and 1 pF, 1 ns after the start: in a run of 50 s the shortest step is 1e-11 s and the edge ten of them, which the run counts as one corner. Newton converges there,
+the error test refuses every step down to the shortest, and the run gives up with 8 points. ngspice ends it in 59 because its first step of 5 ms goes over the pulse, whose source stands at 0 V all
+the way; so neither its wave nor its points are a measure. *The rule:* such a step stands, with one warning a run: at which time, that the edge there is shorter than a run of this length
+resolves, that a shorter run or a slower edge helps, and the source's name if one has a corner there. *In only if:* every deck of `rivals`' that ngspice ends ends here too, and the wave has the pulse in it,
+its peak within 1e-2 of the closed form for the RC, for the others of the same circuit in a run that resolves the edge; its points are at most twice those of the same deck in a run of 10 s; no open
+deck's bytes move unless named before; and a deck shows that the limit on creeping (SC19) still ends a run that would take such steps for ever.
+
 **ST10. What plan step 3 leaves open** (held by the owner's call: architecture research first).
 (1) Both sweeps miss their line, 3 times ngspice, on one worker; the model
 is 86% of them and waits for 1A and 1C. (2) A loaded rail behind a
