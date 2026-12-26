@@ -5,6 +5,7 @@
 //! HSPICE [CR .MEASURE].
 //!
 //! Contents:
+//! - `pub const MeasureAnalysis = enum(u8) { ac, dc, tran }`
 //! - `pub const MeasureFunc = enum(u8)`
 //! - `pub const MeasureOp = union(enum)`
 //! - `pub const MeasureRef = struct`, `MeasureRef.Field = enum(u8)`
@@ -13,7 +14,9 @@
 //! - `pub const Measure = struct`
 
 const std = @import("std");
-const Kind = @import("query.zig").Kind;
+
+/// The analyses a card can measure; each has its own scale and window rules.
+pub const MeasureAnalysis = enum(u8) { ac, dc, tran };
 
 /// What a `.meas` card computes, after ngspice com_measure2.c, plus the
 /// HSPICE forms `deriv` and `param` (an expression over other results).
@@ -73,8 +76,8 @@ pub const MeasureClause = struct {
 /// A parsed `.meas` card. Its slices borrow from the arena the deck was
 /// parsed into.
 pub const Measure = struct {
-    /// `tran`, `ac` or `dc`: the results it is evaluated over.
-    analysis: Kind,
+    /// The results it is evaluated over.
+    analysis: MeasureAnalysis,
     name: []const u8,
     func: MeasureFunc,
     /// TRIG, FIND's vector, WHEN's condition, or the vector a window

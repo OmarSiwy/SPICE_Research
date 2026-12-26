@@ -28,7 +28,7 @@ pub const Integral = struct { value: f64, from: f64, to: f64 };
 /// `Wave.when`'s event count (ngspice com_measure_when).
 pub const Cross = struct {
     c: Clause,
-    analysis: core.query.Kind,
+    analysis: core.MeasureAnalysis,
     td: f64,
     rise: i32 = 0,
     fall: i32 = 0,

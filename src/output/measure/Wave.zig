@@ -26,11 +26,11 @@ const Column = columns.Column;
 const Waveform = columns.Waveform;
 const Part = columns.Part;
 const Clause = core.MeasureClause;
-const Kind = core.query.Kind;
+const Analysis = core.MeasureAnalysis;
 const Wave = @import("Wave.zig");
 
 result: core.Result,
-analysis: Kind,
+analysis: Analysis,
 /// Results of the cards evaluated so far, by card index.
 values: []const f64 = &.{},
 

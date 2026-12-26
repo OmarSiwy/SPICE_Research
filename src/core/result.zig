@@ -1,28 +1,9 @@
-//! What an analysis publishes: the shape known before it runs, and the
-//! finished payload. Plain data; an analysis writes it, the output layer and
-//! the embedders read it.
+//! What an analysis publishes. Plain data; an analysis writes it, the output
+//! layer and the embedders read it.
 //! Cites: none (ESPice's own analysis/output contract).
 //!
 //! Contents:
-//! - `pub const QuerySchema = struct`
 //! - `pub const Result = struct`
-
-const std = @import("std");
-const Kind = @import("query.zig").Kind;
-
-/// What a query will publish, known before it runs: enough for an output
-/// format to refuse it up front (`analysis.schemaOf`, `output.validateQuery`).
-pub const QuerySchema = struct {
-    kind: Kind,
-    /// Variables (columns) of the published result.
-    columns: usize,
-    /// An `.sp` with no ports of its own and no deck source to drive it.
-    portless: bool,
-    /// Plot name and scale column of a sweep whose rows can stream before
-    /// the run ends (a transient or AC sweep); empty for every other query.
-    plotname: []const u8 = "",
-    scale: []const u8 = "",
-};
 
 /// A completed analysis payload. Every slice borrows from the owning
 /// Problem and is valid until it is destroyed.

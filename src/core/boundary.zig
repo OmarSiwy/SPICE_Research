@@ -1,30 +1,26 @@
-//! The result boundary: the result, query-schema and measure types that
+//! The result boundary: the result and measure types that
 //! `src/output/` reads, re-exported for `root.zig`. In: the files beside
 //! this one that came from ESpice `src/core/` (docs/PROVENANCE.md). Out: one
-//! re-export per name `root.zig` reserves, the sixteen the output layer
+//! re-export per name `root.zig` reserves, the ten the output layer
 //! reads and no other. An analysis fills these types and the output layer
 //! writes them (docs/OUTPUT.md).
 //! Cites: build brief section 1 ("The output layer is already written").
 //!
 //! Contents:
-//! - `pub const query` (`query.zig`): the namespace of `Kind`, the analysis tag.
-//! - `pub const Result`, `QuerySchema` (`result.zig`).
-//! - `pub const Measure`, `MeasureClause`, `MeasureFunc`, `MeasureOp`, `MeasureRef`,
+//! - `pub const Result` (`result.zig`).
+//! - `pub const Measure`, `MeasureAnalysis`, `MeasureClause`, `MeasureFunc`, `MeasureOp`, `MeasureRef`,
 //!   `measure_unset`, `measure_last`, `measure_no_at` (`measure_card.zig`).
 
 const result = @import("result.zig");
 const measure_card = @import("measure_card.zig");
 
-/// `query.Kind` says which analysis made a result, a schema or a `.meas` card.
-pub const query = @import("query.zig");
-
 /// A finished analysis table: what every writer takes.
 pub const Result = result.Result;
-/// What a query will publish, known before it runs.
-pub const QuerySchema = result.QuerySchema;
 
 /// One `.meas` card. This core reads no netlist, so a caller builds it.
 pub const Measure = measure_card.Measure;
+/// Which analysis a card measures.
+pub const MeasureAnalysis = measure_card.MeasureAnalysis;
 /// One clause of a card, with ngspice's defaults.
 pub const MeasureClause = measure_card.MeasureClause;
 /// What a card computes.
@@ -43,7 +39,6 @@ pub const measure_no_at = measure_card.measure_no_at;
 // ---- tests ----
 
 test {
-    _ = query;
     _ = result;
     _ = measure_card;
 }

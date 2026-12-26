@@ -8,7 +8,7 @@
 //! Contents:
 //! - `pub const Error = Writer.Error || error{ NoSuchVector, OutOfInterval }`
 //! - `pub fn evaluate(out: *Writer, m: core.Measure, w: Wave) Error!f64`
-//! - `pub fn evaluateAll(measures: []const core.Measure, analysis: Kind, result: core.Result, out: []f64) void`
+//! - `pub fn evaluateAll(measures: []const core.Measure, analysis: Analysis, result: core.Result, out: []f64) void`
 //! - `pub fn resolve(c: Clause, values: []const f64) error{OutOfInterval}!Clause`
 //! - `pub fn paramValue(ops: []const core.MeasureOp, values: []const f64) f64`
 //! - `Results.leaf`, public for `column.fold`
@@ -22,7 +22,7 @@ const Wave = @import("Wave.zig");
 const sci = @import("sci.zig").sci;
 const quiet = @import("sci.zig").quiet;
 const Clause = core.MeasureClause;
-const Kind = core.query.Kind;
+const Analysis = core.MeasureAnalysis;
 
 /// Why a card has no value. `NoSuchVector`: a clause names a vector the
 /// result lacks. `OutOfInterval`: its event never happens, or a value it
@@ -110,7 +110,7 @@ pub fn evaluate(out: *Writer, m: core.Measure, w: Wave) Error!f64 {
 /// order, as `print` does. A card that does not target the result, or
 /// whose event never happens, reads NaN. Asserts that
 /// `out.len == measures.len`.
-pub fn evaluateAll(measures: []const core.Measure, analysis: Kind, result: core.Result, out: []f64) void {
+pub fn evaluateAll(measures: []const core.Measure, analysis: Analysis, result: core.Result, out: []f64) void {
     assert(out.len == measures.len);
     @memset(out, nan);
     var discard_buf: [64]u8 = undefined;

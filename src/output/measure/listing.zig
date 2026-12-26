@@ -6,7 +6,7 @@
 //! PARAM cards evaluated after the others).
 //!
 //! Contents:
-//! - `pub fn print(out: *Writer, err: *Writer, measures: []const core.Measure, analysis: Kind, result: core.Result) Writer.Error!void`
+//! - `pub fn print(out: *Writer, err: *Writer, measures: []const core.Measure, analysis: Analysis, result: core.Result) Writer.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -17,7 +17,7 @@ const Wave = @import("Wave.zig");
 const sci = @import("sci.zig").sci;
 const quiet = @import("sci.zig").quiet;
 const Clause = core.MeasureClause;
-const Kind = core.query.Kind;
+const Analysis = core.MeasureAnalysis;
 
 /// Cards `print` keeps results for; a PARAM card reads NaN for any card past
 /// it.
@@ -44,7 +44,7 @@ comptime {
 /// A card that names a missing vector or whose event never happens writes
 /// ngspice's error line to `err` and no value. A PARAM card reads NaN for any
 /// card past the 256th.
-pub fn print(out: *Writer, err: *Writer, measures: []const core.Measure, analysis: Kind, result: core.Result) Writer.Error!void {
+pub fn print(out: *Writer, err: *Writer, measures: []const core.Measure, analysis: Analysis, result: core.Result) Writer.Error!void {
     // As ngspice's measure.c, PARAM cards read every other card's result,
     // so those are evaluated first; each card still prints in deck order.
     var values: [cards_max]f64 = @splat(nan);
@@ -117,20 +117,11 @@ pub fn print(out: *Writer, err: *Writer, measures: []const core.Measure, analysi
 // ---- private ----
 
 /// ngspice's block heading.
-fn writeHeading(out: *Writer, analysis: Kind) Writer.Error!void {
+fn writeHeading(out: *Writer, analysis: Analysis) Writer.Error!void {
     try out.print("\n  Measurements for {s} Analysis\n\n", .{switch (analysis) {
         .tran => "Transient",
-        .tran_noise => "Transient Noise",
         .ac => "AC",
-        .sp => "SP",
-        .fft => "FFT",
-        .dcmatch => "DC Mismatch",
-        .acmatch => "AC Mismatch",
-        .lstb => "Loop Stability",
-        .phasenoise => "Phase Noise",
-        .pnoise => "Periodic Time-Dependent Noise",
-        .op => "Operating Point",
-        else => "DC", // else: any other analysis takes the DC heading; a kind with its own title adds an arm
+        .dc => "DC",
     }});
 }
 
