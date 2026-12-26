@@ -409,20 +409,20 @@ test "a minus in a measurement is of the power behind it, as everywhere, and tol
     // Oracle: ngspice 47's `.meas` on each, but for the three with a note, which are by mathematics: there it says 14, 0.5 and 0.015625.
     const gpa = testing.allocator;
     for ([_]struct { []const u8, f64, usize }{
-        .{ "param='-2**2'", -4, 0 },             .{ "param='-top**2'", -4, 0 },
-        .{ "param='-2**2*3'", -12, 0 },          .{ "param='1+(-2**2)'", -3, 0 },
-        .{ "param='1+(-2)**2'", 5, 0 },          .{ "param='10-2**2'", 6, 0 },
-        .{ "param='2**-2'", 0.25, 0 },           .{ "param='-top*2'", -4, 0 },
-        .{ "param='10+-2**2'", 6, 1 },           .{ "param='2*-top**2'", -8, 1 },
-        .{ "param='2**-2**3'", 0.00390625, 1 },  .{ "max par('-v(a)**2')", 0, 0 },
-        .{ "max par('10+-2**2')", 6, 0 },        .{ "find par('2*-v(a)**2') at=4n", -8, 0 },
+        .{ "param='-2**2'", -4, 0 },              .{ "param='-top**2'", -4, 0 },
+        .{ "param='-2**2*3'", -12, 0 },           .{ "param='1+(-2**2)'", -3, 0 },
+        .{ "param='1+(-2)**2'", 5, 0 },           .{ "param='10-2**2'", 6, 0 },
+        .{ "param='2**-2'", 0.25, 0 },            .{ "param='-top*2'", -4, 0 },
+        .{ "param='10+-2**2'", 6, 1 },            .{ "param='2*-top**2'", -8, 1 },
+        .{ "param='2**-2**3'", 0.00390625, 1 },   .{ "max par('-v(a)**2')", 0, 0 },
+        .{ "max par('10+-2**2')", 6, 0 },         .{ "find par('2*-v(a)**2') at=4n", -8, 0 },
         .{ "find par('10--2**2') at=4n", 14, 0 }, .{ "find par('2**-2**3') at=4n", 0.00390625, 0 },
         // A `param=` takes the power of the size, as a parameter does, and a `par()` as a source does.
-        .{ "param='(-2)**3'", 8, 0 },            .{ "param='(-2)**2'", 4, 0 },
-        .{ "param='0**0'", 1, 0 },               .{ "param='(-2)**-1'", 0.5, 0 },
-        .{ "param='(top-5)**3'", 27, 0 },        .{ "param='(-2)**3**2'", 64, 0 },
-        .{ "param='(1-top)**2*3'", 3, 0 },       .{ "param='(0-top)**3+1'", 9, 0 },
-        .{ "param='top**3'", 8, 0 },             .{ "find par('(-v(a))**3') at=4n", -8, 0 },
+        .{ "param='(-2)**3'", 8, 0 },             .{ "param='(-2)**2'", 4, 0 },
+        .{ "param='0**0'", 1, 0 },                .{ "param='(-2)**-1'", 0.5, 0 },
+        .{ "param='(top-5)**3'", 27, 0 },         .{ "param='(-2)**3**2'", 64, 0 },
+        .{ "param='(1-top)**2*3'", 3, 0 },        .{ "param='(0-top)**3+1'", 9, 0 },
+        .{ "param='top**3'", 8, 0 },              .{ "find par('(-v(a))**3') at=4n", -8, 0 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -2026,6 +2026,53 @@ test "a HICUM card of level 8 has its delay unless it names a release of 2.3 or 
             errdefer std.debug.print("card '{s}' after {s}\n", .{ card[0], end });
             try testing.expectApproxEqAbs(wanted, try last(told.results[0], "v(d)"), 3e-4);
         }
+    }
+}
+
+test "a number without a name is an area right behind the model alone, and else of the list before it or refused" {
+    // Oracle: ngspice 47 on each card, `print i(v1)`; what it refuses is refused here. Of a MESFET of level 1 it forgets an area
+    // without its name (`inp2z.c`), and is told of; a diode's it cannot read, for its name is then looked for in the number.
+    const q = "v1 a 0 3\nv2 b 0 0.7\n.model qm npn is=1e-16 bf=100\n";
+    const j = "v1 a 0 3\nv2 g 0 0\n.model jm njf vto=-2 beta=1e-4\n";
+    const z = "v1 a 0 3\nv2 g 0 0\n.model zm nmf level=1 vto=-2 beta=1e-3 alpha=2\n";
+    const d = "v1 a 0 0.6\n.model dm d is=1e-14\n";
+    const m = "v1 a 0 3\nv2 g 0 2\n.model n nmos level=1 vto=0.7 kp=1e-4\n";
+    for ([_]struct { []const u8, ?f64, bool }{
+        .{ q ++ "q1 a b 0 qm 2", -1.13407e-4, false },                       .{ q ++ "q1 a b 0 0 qm 2 off", -1.13407e-4, false },
+        .{ q ++ "q1 a b 0 qm ic=0.7 2", -5.67035e-5, false },                .{ q ++ "q1 a b 0 qm ic=0.7 0", -5.67035e-5, false },
+        .{ q ++ "q1 a b 0 0 qm ic=0.7, 2", -5.67035e-5, false },             .{ q ++ "q1 a b 0 qm ic={0.7} '1+1' area=3", -1.70110e-4, false },
+        .{ q ++ "q1 a b 0 qm 2 ic=0.7 0", -1.13407e-4, false },              .{ q ++ "q1 a b 0 qm ic=0.7 2 3", null, false },
+        .{ q ++ "q1 a b 0 qm off 2", null, false },                          .{ q ++ "q1 a b 0 qm temp=50 2", null, false },
+        .{ q ++ "q1 a b 0 qm m=2 3", null, false },                          .{ q ++ "q1 a b 0 qm 2 3", null, false },
+        .{ j ++ "j1 a g 0 jm 2 off", -8e-4, false },                         .{ j ++ "j1 a g 0 jm ic=1 2", -4e-4, false },
+        .{ j ++ "j1 a g 0 jm ic=1 0", -4e-4, false },                        .{ j ++ "j1 a g 0 jm off 2", null, false },
+        .{ j ++ "j1 a g 0 jm ic=1 2 3", null, false },                       .{ z ++ "z1 a g 0 zm ic=1 2", -2.5e-3, false },
+        .{ z ++ "z1 a g 0 zm ic=1 0 area=2", -5e-3, false },                 .{ z ++ "z1 a g 0 zm 2", -5e-3, true },
+        .{ d ++ "d1 a 0 dm 2", -2.37439e-4, false },                         .{ d ++ "d1 a 0 dm ic=0.5", -1.18720e-4, false },
+        .{ d ++ "d1 a 0 dm ic=0.5 2", null, false },                         .{ d ++ "d1 a 0 dm off 2", null, false },
+        .{ m ++ "m1 a g 0 0 n w=10u l=1u ic=1 0 0", -8.45e-4, false },       .{ m ++ "m1 a g 0 0 n ic=1 0 0 w=10u l=1u", -8.45e-4, false },
+        .{ m ++ "m1 a g 0 0 n w=10u l=1u off ic=1 0 m=2", -1.69e-3, false }, .{ m ++ "m1 a g 0 0 n w=10u l=1u ic=1 0 0 5", null, false },
+        .{ m ++ "m1 a g 0 0 n 2 w=10u l=1u", null, false },
+    }) |case| {
+        // A build without the model of a card has nothing to say of it; `-Dmodels=all` has them.
+        if (std.mem.find(u8, case[0], "\nq1") != null and !@hasField(device.Kind, "gummel_poon")) continue;
+        if (std.mem.find(u8, case[0], "\nj1") != null and !@hasField(device.Kind, "jfet")) continue;
+        if (std.mem.find(u8, case[0], "\nz1") != null and !@hasField(device.Kind, "mes")) continue;
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "bare\n", case[0], "\n.op\n" }));
+        const due = case[1] orelse {
+            try testing.expectError(error.Refused, told);
+            continue;
+        };
+        try testing.expectApproxEqRel(due, try last((try told).results[0], "i(v1)"), 1e-4);
+        const is_told = for (notes.rows.items) |note| {
+            if (std.mem.find(u8, note.text, "forgets the area of a MESFET") != null) break true;
+        } else false;
+        try testing.expectEqual(case[2], is_told);
     }
 }
 
