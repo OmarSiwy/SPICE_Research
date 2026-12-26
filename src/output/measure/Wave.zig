@@ -7,7 +7,7 @@
 //! measure_minMaxAvg, measure_rms_integral).
 //!
 //! Contents:
-//! - fields `result`, `analysis`, `values`, `json`
+//! - fields `result`, `analysis`, `values`
 //! - `pub const Error = error{NoSuchVector}`
 //! - `pub fn bounds(c: Clause) scan.Bounds`, `pub fn modeOf(analysis: Kind) scan.Mode`
 //! - `pub fn len(Wave) usize`, `pub fn scale(Wave) Column`, `pub fn col(Wave, usize, Part) Column`,
@@ -17,7 +17,6 @@
 //! - `pub fn valueAt(Wave, Clause, f64) Error!f64`, `pub fn slopeAt(Wave, Clause, f64) Error!f64`
 //! - `pub fn extremum(Wave, Clause, scan.Extremum.Op) Error!scan.Stat`
 //! - `pub fn rmsInteg(Wave, Clause, bool) Error!scan.Integral`
-//! - `pub fn record(Wave, []const u8, f64, results_json.Extra) Writer.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -29,16 +28,12 @@ const Waveform = columns.Waveform;
 const Part = columns.Part;
 const Clause = core.MeasureClause;
 const Kind = core.query.Kind;
-const results_json = @import("json.zig");
-const Writer = std.Io.Writer;
 const Wave = @import("Wave.zig");
 
 result: core.Result,
 analysis: Kind,
 /// Results of the cards evaluated so far, by card index.
 values: []const f64 = &.{},
-/// Where `evaluate` also writes each line as a JSON result.
-json: ?results_json.Json = null,
 
 /// A clause names a vector the result lacks (ngspice "no such vector").
 pub const Error = error{NoSuchVector};
@@ -157,11 +152,6 @@ pub fn rmsInteg(w: Wave, c: Clause, rms: bool) Error!scan.Integral {
     var s: scan.Integ = .{ .c = bounds(c), .rms = rms };
     for (0..w.len()) |i| if (s.feed(x.get(i), y.get(i))) break;
     return s.result();
-}
-
-/// Writes card `name`'s line to `json` too, when set.
-pub fn record(w: Wave, name: []const u8, value: f64, extra: results_json.Extra) Writer.Error!void {
-    if (w.json) |j| try results_json.writeResult(j, name, value, extra, null);
 }
 
 // ---- private ----

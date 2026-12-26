@@ -57,58 +57,49 @@ pub fn evaluate(out: *Writer, m: core.Measure, w: Wave) Error!f64 {
             const trig = try defined(if (a.at == core.measure_no_at) try w.when(a) else a.at);
             const targ = try defined(if (b.at == core.measure_no_at) try w.when(b) else b.at);
             try out.print("{s:<20}=  {f} targ=  {f} trig=  {f}\n", .{ m.name, sci(targ - trig, 6), sci(targ, 6), sci(trig, 6) });
-            try w.record(m.name, targ - trig, .{});
             return targ - trig;
         },
         .find, .deriv => {
             const at = if (a.at == core.measure_no_at) try defined(try w.when(b)) else a.at;
             const v = try defined(if (m.func == .find) try w.valueAt(a, at) else try w.slopeAt(a, at));
             try out.print("{s:<20}=  {f}\n", .{ m.name, sci(v, 6) });
-            try w.record(m.name, v, .{});
             return v;
         },
         .when => {
             const v = try defined(try w.when(a));
             try out.print("{s:<20}=   {f}\n", .{ m.name, sci(v, 5) });
-            try w.record(m.name, v, .{});
             return v;
         },
         .rms, .integ => {
             const r = try w.rmsInteg(a, m.func == .rms);
             try out.print("{s:<20}=   {f} from=  {f} to=  {f}\n", .{ m.name, sci(try defined(r.value), 5), sci(r.from, 5), sci(r.to, 5) });
-            try w.record(m.name, r.value, .{ .from = r.from, .to = r.to });
             return r.value;
         },
         .avg => {
             const r = try w.extremum(a, .avg);
             const from = if (a.at == core.measure_no_at) a.from else a.at;
             try out.print("{s:<20}=  {f} from=  {f} to=  {f}\n", .{ m.name, sci(try defined(r.value), 6), sci(from, 6), sci(r.at, 6) });
-            try w.record(m.name, r.value, .{ .from = from, .to = r.at });
             return r.value;
         },
         .min, .max => {
             const r = try w.extremum(a, if (m.func == .min) .min else .max);
             try out.print("{s:<20}=  {f} at=  {f}\n", .{ m.name, sci(try defined(r.value), 6), sci(r.at, 6) });
-            try w.record(m.name, r.value, .{ .at = r.at });
             return r.value;
         },
         .min_at, .max_at => {
             const r = try w.extremum(a, if (m.func == .min_at) .min else .max);
             try out.print("{s:<20}=  {f} with=  {f}\n", .{ m.name, sci(try defined(r.at), 6), sci(r.value, 6) });
-            try w.record(m.name, r.at, .{});
             return r.at;
         },
         .pp => {
             const lo = try defined((try w.extremum(a, .min)).value);
             const hi = try defined((try w.extremum(a, .max)).value);
             try out.print("{s:<20}=  {f} from=  {f} to=  {f}\n", .{ m.name, sci(hi - lo, 6), sci(a.from, 6), sci(a.to, 6) });
-            try w.record(m.name, hi - lo, .{ .from = a.from, .to = a.to });
             return hi - lo;
         },
         .param => {
             const v = try defined(paramValue(m.expr, w.values));
             try out.print("{s:<20}=  {f}\n", .{ m.name, sci(v, 5) });
-            try w.record(m.name, v, .{});
             return v;
         },
     }

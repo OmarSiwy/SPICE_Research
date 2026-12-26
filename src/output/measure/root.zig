@@ -5,10 +5,7 @@
 //! Cites: ngspice 45 com_measure2.c, measure.c; HSPICE [CR .MEASURE].
 //!
 //! Contents:
-//! - `pub const passes`, `pub const Point`
-//! - `pub const print`, `pub const printFailed`, `pub const printStatistics`, `pub const writeStatistics`
-//! - `pub const Sss`, `pub const printSss`, `pub const writeSss`
-//! - `pub const Json`, `pub const writeNumber`, `pub const writeVariant`
+//! - `pub const passes`, `pub const print`
 //! - `pub const evaluateAll`
 
 const std = @import("std");
@@ -18,20 +15,9 @@ const core = @import("core");
 pub const passes = @import("passes.zig");
 const listing = @import("listing.zig");
 const card = @import("card.zig");
-const results_json = @import("json.zig");
 const Wave = @import("Wave.zig");
 
-pub const Point = listing.Point;
 pub const print = listing.print;
-pub const printFailed = listing.printFailed;
-pub const printStatistics = listing.printStatistics;
-pub const writeStatistics = listing.writeStatistics;
-pub const Sss = listing.Sss;
-pub const printSss = listing.printSss;
-pub const writeSss = listing.writeSss;
-pub const Json = results_json.Json;
-pub const writeNumber = results_json.writeNumber;
-pub const writeVariant = results_json.writeVariant;
 pub const evaluateAll = card.evaluateAll;
 
 comptime {
@@ -46,6 +32,5 @@ test {
     _ = Wave;
     _ = card;
     _ = listing;
-    _ = results_json;
     _ = passes;
 }

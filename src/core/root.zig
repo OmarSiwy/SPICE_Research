@@ -14,8 +14,8 @@
 //! - queries (`queries.zig`): `Query`, `Dependency`
 //! - the result boundary (`boundary.zig`, filled by the output builder): `Result`,
 //!   `Schema`, `QuerySchema`, `Measure`, `MeasureClause`, `MeasureFunc`,
-//!   `MeasureOp`, `MeasureRef`, `Variants`, `measure_unset`, `measure_last`,
-//!   `measure_no_at`, `query`, `sss`
+//!   `MeasureOp`, `MeasureRef`, `measure_unset`, `measure_last`,
+//!   `measure_no_at`, `query`
 
 const std = @import("std");
 const handles = @import("handles.zig");
@@ -61,12 +61,10 @@ pub const MeasureClause = boundary.MeasureClause;
 pub const MeasureFunc = boundary.MeasureFunc;
 pub const MeasureOp = boundary.MeasureOp;
 pub const MeasureRef = boundary.MeasureRef;
-pub const Variants = boundary.Variants;
 pub const measure_unset = boundary.measure_unset;
 pub const measure_last = boundary.measure_last;
 pub const measure_no_at = boundary.measure_no_at;
 pub const query = boundary.query;
-pub const sss = boundary.sss;
 
 // ---- tests ----
 

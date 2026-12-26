@@ -8,20 +8,15 @@
 //!
 //! Contents:
 //! - `pub const query` (`query.zig`): the namespace of `Kind`, the analysis tag.
-//! - `pub const sss` (`sss.zig`): scaled-sigma sampling, `Estimate`, `Error`, `sigmaOf`, `fit`.
 //! - `pub const Result`, `Schema`, `QuerySchema` (`result.zig`).
 //! - `pub const Measure`, `MeasureClause`, `MeasureFunc`, `MeasureOp`, `MeasureRef`,
 //!   `measure_unset`, `measure_last`, `measure_no_at` (`measure_card.zig`).
-//! - `pub const Variants` (`variants.zig`).
 
 const result = @import("result.zig");
 const measure_card = @import("measure_card.zig");
-const variants = @import("variants.zig");
 
 /// `query.Kind` says which analysis made a result, a schema or a `.meas` card.
 pub const query = @import("query.zig");
-/// Scaled-sigma sampling: the failure-rate estimate a `.meas` listing prints.
-pub const sss = @import("sss.zig");
 
 /// A finished analysis table: what every writer takes.
 pub const Result = result.Result;
@@ -47,16 +42,10 @@ pub const measure_last = measure_card.measure_last;
 /// A clause's `AT` when the card gives none.
 pub const measure_no_at = measure_card.measure_no_at;
 
-/// The sweep, `.alter` and Monte Carlo rows a result's JSON can name.
-pub const Variants = variants.Variants;
-
 // ---- tests ----
 
 test {
     _ = query;
-    _ = sss;
-    _ = @import("normal.zig");
     _ = result;
     _ = measure_card;
-    _ = variants;
 }
