@@ -70,11 +70,10 @@ pub fn next(evaluator: *Evaluator, cursor: *Cursor) Error!?Pair {
     if (cursor.peek() == 0) return null;
     const form = "this card is 'v(node)=value ...'";
     const start = cursor.place();
-    if (cursor.name() != (comptime names.of("v")) or !cursor.take('(')) return evaluator.notes.refuse(&evaluator.outline.files, .form, start, form, .{});
-    _ = cursor.peek();
-    const at = cursor.place();
+    if (cursor.name() != (comptime names.of("v")) or !cursor.take('(')) return evaluator.refuse(.form, start, form, .{});
+    const at = cursor.nextPlace();
     const word = cursor.word();
-    if (!cursor.take(')') or !cursor.take('=')) return evaluator.notes.refuse(&evaluator.outline.files, .form, start, form, .{});
+    if (!cursor.take(')') or !cursor.take('=')) return evaluator.refuse(.form, start, form, .{});
     return .{ .at = at, .word = word, .volts = try evaluator.value(cursor) };
 }
 

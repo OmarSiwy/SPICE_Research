@@ -23,7 +23,6 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const names = @import("names.zig");
-const outlines = @import("outline.zig");
 const Code = @import("notes.zig").Code;
 const Cursor = @import("cursor.zig").Cursor;
 const Evaluator = @import("expression.zig").Evaluator;
@@ -78,7 +77,7 @@ pub fn read(evaluator: *Evaluator, arena: Allocator, row: u32) Error!Card {
         over = @intCast(at);
     };
     var card: Card = .{ .control = row, .place = control.card, .outputs = &.{}, .is_fft = control.kind == .fft, .over = over orelse
-        return refuse(evaluator, .form, control.card, "a spectrum is of a transient, and the deck has no .tran", .{}) };
+        return evaluator.refuse(.form, control.card, "a spectrum is of a transient, and the deck has no .tran", .{}) };
     var end: f64 = undefined;
     {
         var cursor = evaluator.outline.files.at(controls[card.over].rest);
@@ -89,29 +88,29 @@ pub fn read(evaluator: *Evaluator, arena: Allocator, row: u32) Error!Card {
     var cursor = evaluator.outline.files.at(control.rest);
     if (!card.is_fft) {
         card.fundamental = try evaluator.value(&cursor);
-        if (!(card.fundamental > 0) or !std.math.isFinite(card.fundamental)) return refuse(evaluator, .value, control.card, "a fundamental of {d} hertz", .{card.fundamental});
-        if (1 / card.fundamental > end * (1 + 1e-9)) return refuse(evaluator, .value, control.card, "a period of {e} s is longer than the transient", .{1 / card.fundamental});
+        if (!(card.fundamental > 0) or !std.math.isFinite(card.fundamental)) return evaluator.refuse(.value, control.card, "a fundamental of {d} hertz", .{card.fundamental});
+        if (1 / card.fundamental > end * (1 + 1e-9)) return evaluator.refuse(.value, control.card, "a period of {e} s is longer than the transient", .{1 / card.fundamental});
     }
     while (cursor.peek() != 0) {
         if (cursor.take(',')) continue;
         const at = cursor.place();
         if (!card.is_fft and std.ascii.isDigit(cursor.peek())) {
             const count = try evaluator.value(&cursor);
-            if (!(count >= 1 and count < grid / 2)) return refuse(evaluator, .value, at, "{d} harmonics: 1 to {d}, of {d} samples a period", .{ count, grid / 2 - 1, grid });
+            if (!(count >= 1 and count < grid / 2)) return evaluator.refuse(.value, at, "{d} harmonics: 1 to {d}, of {d} samples a period", .{ count, grid / 2 - 1, grid });
             card.harmonics = @intFromFloat(count);
             continue;
         }
         const before = cursor;
         const item = cursor.item() orelse break;
         if (item.key != 0) {
-            if (!card.is_fft) return refuse(evaluator, .unsupported, at, "'{s}' of a .four is not read", .{names.spelled(&item.key)});
+            if (!card.is_fft) return evaluator.refuse(.unsupported, at, "'{s}' of a .four is not read", .{names.spelled(&item.key)});
             try setting(evaluator, &cursor, &card, names.spelled(&item.key), at, end);
             continue;
         }
         cursor = before;
         try outputs.append(arena, try outputAt(evaluator, arena, &cursor));
     }
-    if (outputs.items.len == 0) return refuse(evaluator, .form, control.card, "an output is missing: 'v(node)', 'v(node,node)' or 'i(source)'", .{});
+    if (outputs.items.len == 0) return evaluator.refuse(.form, control.card, "an output is missing: 'v(node)', 'v(node,node)' or 'i(source)'", .{});
     card.outputs = outputs.items;
     return card;
 }
@@ -154,33 +153,29 @@ pub fn plots(arena: Allocator, card: *const Card, transient: Result) Allocator.E
 
 // ---- private ----
 
-fn refuse(evaluator: *Evaluator, code: Code, at: Place, comptime format: []const u8, arguments: anytype) Error {
-    return evaluator.notes.refuse(&evaluator.outline.files, code, at, format, arguments);
-}
-
 /// `key`'s value at the cursor into the `.fft` `card`.
 fn setting(evaluator: *Evaluator, cursor: *Cursor, card: *Card, key: []const u8, at: Place, end: f64) Error!void {
     const Key = enum { np, window, alfa, format, start, from, stop, to, freq };
-    switch (std.meta.stringToEnum(Key, key) orelse return refuse(evaluator, .unsupported, at, "'{s}' of an .fft is not read", .{key})) {
+    switch (std.meta.stringToEnum(Key, key) orelse return evaluator.refuse(.unsupported, at, "'{s}' of an .fft is not read", .{key})) {
         .np => {
             const count = try evaluator.value(cursor);
-            if (!(count >= 4 and count <= samples_max)) return refuse(evaluator, .value, at, "{d} samples: 4 to {d}", .{ count, samples_max });
+            if (!(count >= 4 and count <= samples_max)) return evaluator.refuse(.value, at, "{d} samples: 4 to {d}", .{ count, samples_max });
             card.samples = std.math.ceilPowerOfTwoAssert(u32, @intFromFloat(@ceil(count)));
         },
         .window => {
             const word = cursor.name();
-            card.window = std.meta.stringToEnum(Window, names.spelled(&word)) orelse return refuse(evaluator, .unsupported, at, "no window is called '{s}': rect, bart, hann, hamm, black, harris, kaiser", .{names.spelled(&word)});
+            card.window = std.meta.stringToEnum(Window, names.spelled(&word)) orelse return evaluator.refuse(.unsupported, at, "no window is called '{s}': rect, bart, hann, hamm, black, harris, kaiser", .{names.spelled(&word)});
         },
         .alfa => card.alfa = try evaluator.value(cursor),
         .format => card.is_normal = switch (cursor.name()) {
             names.of("norm") => true,
             names.of("unorm") => false,
-            else => return refuse(evaluator, .form, at, "a format is 'norm' or 'unorm'", .{}),
+            else => return evaluator.refuse(.form, at, "a format is 'norm' or 'unorm'", .{}),
         },
         .start, .from => card.start = try evaluator.value(cursor),
         .stop, .to => {
             const stop = try evaluator.value(cursor);
-            if (!(stop <= end * (1 + 1e-9))) return refuse(evaluator, .value, at, "it would stop at {e} s, after the transient", .{stop});
+            if (!(stop <= end * (1 + 1e-9))) return evaluator.refuse(.value, at, "it would stop at {e} s, after the transient", .{stop});
             card.stop = stop;
         },
         .freq => card.fundamental = try evaluator.value(cursor),
@@ -192,10 +187,10 @@ fn outputAt(evaluator: *Evaluator, arena: Allocator, cursor: *Cursor) Error!Outp
     const at = cursor.place();
     const word = cursor.word();
     const letter = if (word.len == 1) std.ascii.toLower(word[0]) else 0;
-    if ((letter != 'v' and letter != 'i') or !cursor.take('(')) return refuse(evaluator, .form, at, "an output is 'v(node)', 'v(node,node)' or 'i(source)'", .{});
+    if ((letter != 'v' and letter != 'i') or !cursor.take('(')) return evaluator.refuse(.form, at, "an output is 'v(node)', 'v(node,node)' or 'i(source)'", .{});
     var parts: [2][]const u8 = .{ cursor.word(), "" };
     if (cursor.take(',')) parts[1] = cursor.word();
-    if (parts[0].len == 0 or !cursor.take(')')) return refuse(evaluator, .form, at, "an output is 'v(node)', 'v(node,node)' or 'i(source)'", .{});
+    if (parts[0].len == 0 or !cursor.take(')')) return evaluator.refuse(.form, at, "an output is 'v(node)', 'v(node,node)' or 'i(source)'", .{});
     const name = try if (parts[1].len == 0) arena.print("{c}({s})", .{ letter, parts[0] }) else arena.print("{c}({s},{s})", .{ letter, parts[0], parts[1] });
     var output: Output = .{ .name = std.ascii.lowerString(name, name), .columns = .{ "", "" } };
     for (&output.columns, parts) |*column, part| if (part.len > 0 and !names.isGround(names.of(part))) {

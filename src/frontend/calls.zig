@@ -15,6 +15,7 @@ const pathOf = @import("dice.zig").pathOf;
 const Elaborator = @import("elaborate.zig").Elaborator;
 const Frame = expression.Frame;
 const Notes = @import("notes.zig").Notes;
+const unlessRefused = @import("notes.zig").unlessRefused;
 const Place = @import("cursor.zig").Place;
 const Template = @import("template.zig").Template;
 const Error = Notes.Error;
@@ -24,10 +25,7 @@ pub fn of(elaborator: *Elaborator, template: *const Template, parallel: f64) Err
     const rows = template.of('x');
     const made = try elaborator.arena.alloc(u32, rows.first.len);
     for (made, rows.first) |*into, row| {
-        into.* = at(elaborator, template.scope, rows.place[row], @intFromFloat(rows.value[row]), parallel) catch |err| switch (err) {
-            error.Refused => outlines.none,
-            error.OutOfMemory => return err,
-        };
+        into.* = try unlessRefused(at(elaborator, template.scope, rows.place[row], @intFromFloat(rows.value[row]), parallel), outlines.none);
     }
     return made;
 }
@@ -42,8 +40,7 @@ fn at(elaborator: *Elaborator, from: u32, place: Place, nodes: u32, parallel: f6
     _ = cursor.word();
     for (0..nodes) |_| _ = cursor.nodeName();
     while (cursor.take(')')) {}
-    _ = cursor.peek();
-    const named = cursor.place();
+    const named = cursor.nextPlace();
     const scope = elaborator.outline.subcircuit(from, cursor.nodeName()) orelse return elaborator.refuse(.unknown, named, "no .subckt is called this", .{});
     const body = &elaborator.outline.scopes.items[scope];
     if (body.ports.len != nodes) return elaborator.refuse(.form, place, "this call names {d} nodes and its subcircuit {d}", .{ nodes, body.ports.len });
