@@ -24,7 +24,7 @@ pass	ac/device_bsim4_capmod2.sp
 pass	ac/device_capacitor_ac.sp	
 pass	ac/device_diode_capacitance.sp	
 pass	ac/device_inductor_ac.sp	
-refused	ac/device_tline_delay.sp	the engine has no 'T' element
+pass	ac/device_tline_delay.sp	
 pass	ac/device_urc_ac.sp	
 pass	ac/diode_linearization_0p4.sp	
 pass	ac/diode_linearization_0p7.sp	
@@ -55,8 +55,8 @@ pass	ac/lane_tail_7.sp
 pass	ac/lane_tail_8.sp	
 pass	ac/lane_tail_9.sp	
 pass	ac/lin_zero_hz.sp	
-refused	ac/ltra_ac_lossless_limit.sp	the engine has no 'O' element
-refused	ac/ltra_ac_lossy_telegrapher.sp	the engine has no 'O' element
+pass	ac/ltra_ac_lossless_limit.sp	
+pass	ac/ltra_ac_lossy_telegrapher.sp	
 pass	ac/mos2_mos3_meyer_weak_inversion.sp	
 pass	ac/no_ac_drive.sp	
 pass	ac/notch_tank.sp	
@@ -479,7 +479,7 @@ other	invalid/hspice_percent_operator.sp	accepted, and it must be refused; ngspi
 pass	invalid/hspice_unary_not.sp	
 wrong	invalid/hspice_unquoted_expression.sp	accepted, and it must be refused
 pass	invalid/limit_three_args.sp	'limit' takes 2 arguments, not 3
-pass	invalid/ltra_card_len.sp	the engine has no 'O' element
+pass	invalid/ltra_card_len.sp	the length of an O stands in its .model, 'len='
 pass	invalid/model_kind_mismatch_refused.sp	this model is another element's
 wrong	invalid/netlist_swept_param_on_analysis.sp	accepted, and it must be refused
 wrong	invalid/netlist_swept_param_on_analysis_order.sp	accepted, and it must be refused
@@ -529,7 +529,7 @@ refused	mosra/nmos_dc_stress.sp	'.appendmodel' is no card this reader knows
 refused	mosra/nmos_dc_stress_ngspice.sp	'.appendmodel' is no card this reader knows
 refused	mosra/nmos_dtemp_arrhenius.sp	'.appendmodel' is no card this reader knows
 refused	mosra/nmos_dtemp_arrhenius_ngspice.sp	'.appendmodel' is no card this reader knows
-refused	multi_analysis/bench_hb_tline_guard.sp	the engine has no 'T' element
+refused	multi_analysis/bench_hb_tline_guard.sp	batch 0 is of transmission lines, and this analysis has no way to say a delay
 pass	multi_analysis/bench_ngspice_lowpass_filter.sp	
 pass	multi_analysis/bench_ngspice_rca3040.sp	
 refused	multi_analysis/bench_ngspice_res_array.sp	a value of its own for small signals is not built
@@ -540,7 +540,7 @@ wrong	multi_analysis/bench_sens_diffpair.sp	Sensitivity Analysis: no column v(q1
 refused	multi_analysis/bsource_power_ngspice.sp	a power to what follows the circuit, of a base that may be negative, is not built
 pass	multi_analysis/device_jfet_vds_vgs.sp	
 refused	multi_analysis/device_vbic_ce_amp.sp	the input is a voltage: '.pz in 0 out 0 vol pz'
-refused	multi_analysis/ltra_rc_ac.sp	the engine has no 'O' element
+refused	multi_analysis/ltra_rc_ac.sp	a line of 'r' and 'c' alone has no delay: a U with a .model of type urc is one
 refused	noise/balanced_temp_0.sp	noise at 0 degrees is not built, only at 27
 refused	noise/balanced_temp_125.sp	noise at 125 degrees is not built, only at 27
 pass	noise/balanced_temp_27.sp	
@@ -630,7 +630,7 @@ pass	op/device_hfet1.sp
 pass	op/device_hfet2.sp	
 pass	op/device_hicum2.sp	
 pass	op/device_jfet.sp	
-refused	op/device_lossy_tline_rg.sp	the engine has no 'O' element
+refused	op/device_lossy_tline_rg.sp	a line that leaks along its way ('g') is not built
 pass	op/device_mesa.sp	
 pass	op/device_mesfet.sp	
 pass	op/device_vbic.sp	
@@ -647,7 +647,7 @@ pass	op/inductor_short_dc.sp
 pass	op/isource_multiplier_ngspice.sp	
 pass	op/jfet_pjf.sp	
 pass	op/kilovolt_supply.sp	
-refused	op/ltra_op_series_resistance.sp	the engine has no 'O' element
+pass	op/ltra_op_series_resistance.sp	
 pass	op/mfactor_parallel_copies.sp	
 pass	op/milliohm_load.sp	
 pass	op/millivolt_supply.sp	
@@ -794,7 +794,7 @@ pass	reference/diode_reverse_breakdown.sp
 pass	reference/diode_reverse_recovery.sp	
 pass	reference/diode_series_resistance.sp	
 pass	reference/jfet_common_source_ac.sp	
-refused	reference/lossless_transmission_line.sp	the engine has no 'T' element
+pass	reference/lossless_transmission_line.sp	
 pass	reference/mos_body_effect.sp	
 pass	reference/mos_common_source_ac.sp	
 pass	reference/mos_cutoff.sp	
@@ -946,13 +946,13 @@ pass	tran/bench_power_buck_open.sp
 pass	tran/bench_power_rectifier.sp	
 refused	tran/bench_tline_cpl3_4_line.sp	the engine has no 'P' element
 refused	tran/bench_tline_cpl_ibm2.sp	the engine has no 'P' element
-refused	tran/bench_tline_delay_line.sp	the engine has no 'T' element
-refused	tran/bench_tline_ideal_tline.sp	the engine has no 'T' element
-refused	tran/bench_tline_ltra1_1_line.sp	the engine has no 'O' element
-refused	tran/bench_tline_ltra2_2_line.sp	the engine has no 'O' element
-refused	tran/bench_tline_terminated.sp	the engine has no 'T' element
-refused	tran/bench_tline_txl1_1_line.sp	the engine has no 'Y' element
-refused	tran/bench_tline_txl2_3_line.sp	the engine has no 'Y' element
+pass	tran/bench_tline_delay_line.sp	
+pass	tran/bench_tline_ideal_tline.sp	
+wrong	tran/bench_tline_ltra1_1_line.sp	Transient Analysis: v(2)[100] = 2.22233762, not 2.1844204394673, 5.78424 tolerances off; kept: the kept answer is ngspice's at its own steps, 86 to 194 mV from its own fine run at the worst; ours is 54 mV from that and from its own, which are 1.8 mV apart (docs/DECISIONS.md T18)
+wrong	tran/bench_tline_ltra2_2_line.sp	Transient Analysis: v(2)[101] = 2.76422863, not 2.7367642161123, 3.34431 tolerances off; kept: the kept answer is ngspice's at its own steps, 86 to 194 mV from its own fine run at the worst; ours is 54 mV from that and from its own, which are 1.8 mV apart (docs/DECISIONS.md T18)
+pass	tran/bench_tline_terminated.sp	
+wrong	tran/bench_tline_txl1_1_line.sp	Transient Analysis: v(2)[92] = 4.43013017, not 4.450281902416, 1.50917 tolerances off; kept: over the whole wave, not at this first sample alone, the kept answer of ngspice 44 is 0.48 V from ours at v(2) and 0.56 V at v(3); 47 is within 0.06 V of 44. TXL is no line at such a loss: this one, 0.72 neper, behind 200 ohm of a 1 V source settles at 1.042 V in 47; the telegraph equations and LTRA say 0.9993, and so does ours (docs/DECISIONS.md T18)
+wrong	tran/bench_tline_txl2_3_line.sp	Transient Analysis: v(2)[91] = 3.92352578, not 3.9377548034834, 1.20429 tolerances off; kept: over the whole wave, not at this first sample alone, the kept answer of ngspice 44 is 0.48 V from ours at v(2) and 0.56 V at v(3); 47 is within 0.06 V of 44. TXL is no line at such a loss: this one, 0.72 neper, behind 200 ohm of a 1 V source settles at 1.042 V in 47; the telegraph equations and LTRA say 0.9993, and so does ours (docs/DECISIONS.md T18)
 pass	tran/bench_tran_exp_source.sp	
 pass	tran/bench_tran_fourbitadder.sp	
 other	tran/bench_tran_rc_pulse.sp	Transient Analysis: v(out)[23] = 0.024971265, not 0.022772045857090212, 1.06329 tolerances off; ngspice 47 answers this deck as we do
@@ -970,7 +970,7 @@ pass	tran/device_ic_no_uic.sp
 refused	tran/device_ic_uic.sp	an element's 'ic' under 'uic' is not built: give its nodes with .ic
 pass	tran/device_inductor.sp	
 pass	tran/device_kinduc.sp	
-refused	tran/device_lossy_tline.sp	the engine has no 'O' element
+pass	tran/device_lossy_tline.sp	
 pass	tran/device_mesa_oscillator.sp	
 unjudged	tran/device_mesa_oscillator_fast.sp	oscillation
 pass	tran/device_mos1_large_signal.sp	
@@ -978,7 +978,7 @@ wrong	tran/device_mos6_inverter.sp	Transient Analysis: v(13)[54] = 0.89439617, n
 pass	tran/device_mos6_simpleinv.sp	
 pass	tran/device_switch.sp	
 pass	tran/device_switch_hysteresis.sp	
-refused	tran/device_tline.sp	the engine has no 'T' element
+pass	tran/device_tline.sp	
 other	tran/device_urc.sp	Transient Analysis: i(v1)[82] = 1.04529835e-07, not 1.0758874275127e-07, 9.19236 tolerances off; ngspice 47 answers this deck as we do
 pass	tran/device_vsource.sp	
 refused	tran/diode_self_heating_tran.sp	'dmod' after a model's name: more nodes than this element has here, or a value without its name
@@ -994,12 +994,12 @@ pass	tran/island_series_short.sp
 refused	tran/jitter_sffm.sp	no measurement is called 'jitter'
 pass	tran/lc_energy_gear.sp	
 pass	tran/lc_energy_trap.sp	
-refused	tran/ltra_tran_edge_past_8192.sp	the engine has no 'O' element
-refused	tran/ltra_tran_long_run_past_8192.sp	the engine has no 'O' element
-refused	tran/ltra_tran_mismatched_load.sp	the engine has no 'O' element
-refused	tran/ltra_tran_rejected_step_retry.sp	the engine has no 'O' element
-refused	tran/ltra_tran_shorted_far_end.sp	the engine has no 'O' element
-refused	tran/ltra_tran_uic_initial_conditions.sp	the engine has no 'O' element
+pass	tran/ltra_tran_edge_past_8192.sp	
+pass	tran/ltra_tran_long_run_past_8192.sp	
+pass	tran/ltra_tran_mismatched_load.sp	
+pass	tran/ltra_tran_rejected_step_retry.sp	
+pass	tran/ltra_tran_shorted_far_end.sp	
+refused	tran/ltra_tran_uic_initial_conditions.sp	a line of 'r' and 'c' alone has no delay: a U with a .model of type urc is one
 refused	tran/meas_param_expr.sp	'max' takes 2 arguments, not 1
 pass	tran/mfactor_scale_rlc.sp	
 refused	tran/mos2_mos3_meyer_weak_inversion.sp	an order of 1 is not built: a transient runs at order two
@@ -1041,14 +1041,14 @@ pass	tran/switch_w_on_uic.sp
 refused	tran/trap_maxord1_ngspice.sp	an order of 1 is not built: a transient runs at order two
 refused	tran/trap_xmu_damping.sp	a damped trapezoid is not built
 unjudged	tran/tstart_tmax_ngspice.sp	axis_bounds
-refused	tran/txl_tran_card_length_ignored.sp	the engine has no 'Y' element
-refused	tran/txl_tran_long_run_past_2048.sp	the engine has no 'Y' element
-refused	tran/txl_tran_lossless_r0.sp	the engine has no 'Y' element
-refused	tran/txl_tran_lossless_step_bound.sp	the engine has no 'Y' element
-refused	tran/txl_tran_matched_step.sp	the engine has no 'Y' element
-refused	tran/txl_tran_mismatched_load.sp	the engine has no 'Y' element
-refused	tran/txl_tran_sine_past_2048.sp	the engine has no 'Y' element
-refused	tran/txl_wide_batch_1000.sp	the engine has no 'Y' element
+wrong	tran/txl_tran_card_length_ignored.sp	o_8 = 4.999500e-01, not 0.5, 99.8004 tolerances off; kept: 0.5 exp(-0.01/100), by hand: the line has 0.01 ohm, which ngspice's TXL throws away
+pass	tran/txl_tran_long_run_past_2048.sp	
+pass	tran/txl_tran_lossless_r0.sp	
+pass	tran/txl_tran_lossless_step_bound.sp	
+pass	tran/txl_tran_matched_step.sp	
+pass	tran/txl_tran_mismatched_load.sp	
+pass	tran/txl_tran_sine_past_2048.sp	
+pass	tran/txl_wide_batch_1000.sp	
 wrong	tran/uic_t0_row.sp	Transient Analysis: v(b)[0] = 0.000199980002, not 0.0, 199.98 tolerances off
 pass	tran/vdmos_gate_charge.sp	
 refused	tran/zero_abstol_vntol.sp	'abstol' is out of its range

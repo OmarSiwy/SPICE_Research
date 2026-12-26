@@ -1,0 +1,124 @@
+=== mesfet-leaks-charge
+* the gate settles at its bias, -1 V by hand and -0.999 in ngspice; ours -1.460 (mes.va:138, a capacitance times a rate for a charge)
+vg a 0 pulse(-3 0 0.5n 0.05n 0.05n 1n 3n)
+cc a g 1p
+rg g b 10k
+vb b 0 -1
+z1 0 g 0 zn
+.model zn nmf vto=-1.5 cgs=0.3p cgd=0.05p is=1e-30
+.tran 0.01n 300n
+.end
+=== edge-a-step-early
+* v(b) just over the edge is 0 by hand and in ngspice; ours 0.3007, the step before the edge has become the edge (breakpoints.zig, merge keeps the later corner)
+v1 a 0 pulse(0 1 0.5 1p 1p 2 10)
+r1 a b 1k
+c1 b 0 20u
+.tran 20m 1
+.end
+=== jump-in-a-pwl
+* the same at any scale: v(b) at the jump is 0 by hand, 7 mV at most in ngspice; ours 41 mV
+v1 a 0 pwl(0 0 1e-9 0 1.0000000000000002e-9 1 3n 1)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 6n
+.end
+=== nqs-without-a-channel
+* the gate takes 20.55 fC by hand (as without the option), 18.39 in ngspice; ours 0.000 (bsim4va.va:9569, the node of the channel's charge is missing)
+.model n nmos level=54 version=4.8.2 toxe=2n vth0=0.4 u0=0.04 trnqsmod=1 cgso=0 cgdo=0 cgbo=0 cgsl=0 cgdl=0 cf=0
+vg g 0 pulse(0 1 50p 10p 10p 10n 30n)
+vd d 0 0
+m1 d g 0 0 n w=5u l=0.5u
+.tran 1p 2n
+.end
+=== acnqs-is-nothing
+* i(vg) at 10 GHz is -0.382m - 2.696m j in ngspice; ours 0 - 2.801m j, as without the option
+.model n nmos level=54 version=4.8.2 toxe=2n vth0=0.4 u0=0.04 acnqsmod=1
+vg g 0 dc 0.8 ac 1
+vd d 0 1
+m1 d g 0 0 n w=5u l=0.5u
+.ac lin 1 10g 10g
+.end
+=== hicum-hjei-is-nothing
+* the collector takes 6.10 uA in ngspice with hjei=2, 17.13 with 0.5; ours 10.70 whatever it is, for a card without flcomp is release 3.1 here (hicumL2_v320.va:449, 628)
+vb g 0 0.85
+vd d 0 1
+q1 d g 0 0 x
+.model x npn level=8 c10=1e-32 qp0=5e-14 cjei0=1e-13 cjci0=5e-14 t0=5p rci0=50 rbi0=50 re=5 rcx=10 rbx=10 ibeis=1e-20 hjei=2
+.op
+.end
+=== vbic-smoothed-junction
+* the base-emitter capacitance at 0.6 V is 1.563 pF by hand and in ngspice; ours 2.425: release 1.3 has a factor more where aje is over 0 (vbic13_4t.va:444)
+vb b 0 dc 0.6 ac 1
+q1 0 b 0 0 x
+.model x npn level=4 is=1e-30 ibei=1e-32 ibci=1e-34 ibeip=1e-34 cje=1p rbx=1u rbi=1u rci=1u rcx=1u re=1u aje=0.5
+.ac lin 1 1meg 1meg
+.end
+=== bsim1-never-ends
+* ngspice stops at 45 ps, timestep too small; ours does not come back: the model's current jumps at a drain of 0 V, where this one runs out
+vg g 0 2.5
+rd d 0 1k
+cd d 0 10f
+m1 d g 0 0 x w=5u l=1u
+.model x nmos level=4 vfb=-.8 phi=.7 k1=.6 muz=500 mus=500 tox=.02 vdd=5
+.ic v(d)=1
+.tran 10p 1n
+.end
+=== hb-of-a-mesfet
+* the first tone at the gate is 0.1127 V in the settled transient of both programs; .hb 0.1279, exit 0: the charge is a sum along a path, which .hb does not walk (batch.zig, chargeOfPath)
+vdd v 0 3
+rd v d 100
+vg a 0 dc -0.7 sin(-0.7 0.6 1g)
+rg a g 200
+z1 d g 0 zn
+.model zn nmf vto=-1.5 beta=10m alpha=2 cgs=3p cgd=1p
+.hb 1g 8
+.end
+=== hb-of-a-jfet-of-level-2
+* the same: 0.1010 V in the transient, 0.0534 by .hb
+vdd v 0 3
+rd v d 100
+vg a 0 dc -0.7 sin(-0.7 0.6 1g)
+rg a g 200
+j1 d g 0 zn
+.model zn njf level=2 vto=-1.5 beta=10m cgs=3p cgd=1p
+.hb 1g 16
+.end
+=== hb-of-a-mos1-on-its-kernel
+* the second tone at the gate is 0.0105 V in the transient, 0.0018 by .hb: MOS1 is refused by name, and its kernel is called mos1_oxide
+vdd v 0 3
+rd v d 100
+vg a 0 dc 1 sin(1 0.8 1g)
+rg a g 200
+m1 d g 0 0 zn w=100u l=2u ad=100p as=100p pd=100u ps=100u
+.model zn nmos level=1 vto=.7 uo=600 tox=2e-8 nsub=1e16 cgso=2e-10 cgdo=2e-10 cj=3e-4 cjsw=2e-10 pb=0.8
+.hb 1g 16
+.end
+=== start-far-forward
+* loud: a junction that .ic puts 1.6 V forward stops the first step; ngspice goes on, and stops at 4 V as well
+d1 0 b dd
+r2 b 0 1k
+.model dd d cjo=1p
+.ic v(b)=-1.6
+.tran 1n 20n uic
+.end
+=== ngspice-substrate-under-uic
+* ngspice's: v(b) at 1 ns is -0.4 exp(-1) = -0.147 V by hand and -0.1476 here (at 0.996 ns); ngspice starts a substrate at 0 V whatever .ic says (bjtload.c:243)
+q1 0 b 0 qp
+r2 b 0 1k
+.model qp pnp cjs=1p mjs=0
+.ic v(b)=-0.4
+.tran 0.1n 5n uic
+.end
+=== ngspice-perimeter-of-the-last
+* ngspice's: three transistors alike have 0.070, 0.070 and 3.775 fC in the bulk; at 3.1 it raises a short perimeter to the width for one of each size (b3v1temp.c:524)
+vg g 0 0
+vd d 0 pulse(0 1.8 0.1n 0.05n 0.05n 1n 5n)
+vb0 b0 0 0
+vb1 b1 0 0
+vb2 b2 0 0
+m0 d g 0 b0 x w=5u l=0.25u
+m1 d g 0 b1 x w=5u l=0.25u
+m2 d g 0 b2 x w=5u l=0.25u
+.model x nmos level=8 version=3.1 tox=5n vth0=0.5
+.tran 2p 0.9n
+.end

@@ -584,6 +584,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
     try notes.settled();
     var circuit = try builder.finish();
     errdefer circuit.deinit();
+    circuit.kelvin = settings.temperature - elaborate.absolute_zero;
     // The batches as they were opened: every card an element uses, then the coils, then the lines.
     const devices = try kept.alloc([]const []const u8, circuit.batches.len);
     const batch_of = try arena.alloc(usize, placer.lists.len);

@@ -8,7 +8,7 @@
 //!
 //! Contents:
 //! - `pub const Asker = struct`: turns analysis cards into rows and queries.
-//!     - `pub fn last(asker: *Asker) *Ask`, `pub fn query(asker: *Asker, comptime analysis: []const u8, row: usize) Allocator.Error!void`, `pub fn noiseBuilt(asker: *Asker, control: Control) Error!void`
+//!     - `pub fn last(asker: *Asker) *Ask`, `pub fn query(asker: *Asker, comptime analysis: []const u8, row: usize) Allocator.Error!void`
 //!     - `pub fn sweepOf(asker: *Asker, control: Control, cursor: *Cursor)`, `pub fn source(asker: *Asker, cursor: *Cursor)`, `pub fn quantity(asker: *Asker, cursor: *Cursor)`
 //! - `pub const Ask = struct`: a query's card.
 //! - `pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine, pass: Pass) Error!struct { run.Session, []const Ask, []const Nodeset }`
@@ -121,7 +121,6 @@ pub const Asker = struct {
             },
             .tran => try asker.transient(control, cursor),
             .noise => {
-                try asker.noiseBuilt(control);
                 const output, const against = try asker.quantity(cursor);
                 const from = try asker.source(cursor);
                 try asker.noise.append(arena, .{ .output = output, .against = against, .source = from, .sweep = try asker.sweepOf(control, cursor) });
@@ -288,16 +287,9 @@ pub const Asker = struct {
         return &asker.asks.items[asker.asks.items.len - 1];
     }
 
-    /// Refuses a noise away from 27 degrees: the core's resistors make theirs there.
-    pub fn noiseBuilt(asker: *Asker, control: Control) Error!void {
-        const degrees = asker.asked.settings.temperature;
-        if (degrees != 27) return asker.refuse(.unsupported, control.card, "noise at {d} degrees is not built, only at 27", .{degrees});
-    }
-
     /// `.trannoise output [points=n|time=t]`: how far noise scatters an
     /// output at `n` moments of the transient above, or at one.
     fn noiseInTime(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
-        try asker.noiseBuilt(control);
         if (asker.tran.items.len == 0) return asker.refuse(.form, control.card, "this card is about the '.tran' above it, and there is none", .{});
         const end = asker.tran.items[asker.tran.items.len - 1].end;
         const output, const against = try asker.quantity(cursor);
