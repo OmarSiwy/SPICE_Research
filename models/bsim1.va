@@ -8,6 +8,7 @@
 // Changed here, 24 December 2026, against b1eval.c and b1ld.c: the gate's charge has all four regions, not saturation's
 // everywhere; a junction's charge follows its power law in reverse and its current there is a conductance; the leak beside it
 // is the circuit's GMIN, counted twice as ngspice does, not 1e-12.
+// 26 December 2026: at rest the channel has its conductance, which a max() with 0 and an abs() had taken.
 //
 // Laid out like models/mos1.va (same sections, same local names); the channel
 // core is b1eval.c's. Channel between d' and s', bulk diodes b-d'/b-s',
@@ -259,9 +260,10 @@ module bsim1(d, g, s, b);
         // ============ mode swap ===========================================
         // Vds is made positive, the gate and bulk references move to the true
         // source, and `mode` carries the sign back to the channel stamp.
-        vdsx   = abs(vds);
-        vdsneg = min(vds, 0.0);
+        // By the sign and not by abs(), whose slope at 0 is -1 by the language (x > 0 ? x : -x), where the sign is 1.
         mode   = vds >= 0.0 ? 1.0 : -1.0;
+        vdsx   = mode * vds;
+        vdsneg = min(vds, 0.0);
         vgsx   = vgs - vdsneg;
         vbx    = vbst - vdsneg;
 
@@ -325,7 +327,7 @@ module bsim1(d, g, s, b);
         gmsub = 0.0;
         if (n0e < 200.0 && bz0 > 0.0) begin
             nsub = max(n0e + nbe * vbx + nde * vdsx, 0.5);
-            wds  = 1.0 - exp(-min(max(vdsx / vt, 0.0), 80.0));
+            wds  = 1.0 - exp(-min(vdsx / vt, 80.0));
             wgs  = exp(min(vgst / (nsub * vt), 80.0));
             iw0  = 6.04965 * vt * vt * bz0 * wgs * wds;
             ilim = 4.5 * vt * vt * bz0;
@@ -334,7 +336,9 @@ module bsim1(d, g, s, b);
                     * iw0 / (nsub * vt);
         end
 
-        id = max(idmain + isub, 0.0);
+        // Not by max(): at rest its two sides are level, and the slope there is the current's.
+        id = idmain + isub;
+        if (id < 0.0) id = 0.0;
 
         // gm for the noise PSDs only (AD owns the Jacobian).
         // ponytail: dId/dVgs of the triode core without the beta(vgst) and

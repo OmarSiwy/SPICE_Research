@@ -13,7 +13,7 @@
 //
 // Changed here, 25 December 2026, from ngspice 47's b3ld.c, b3temp.c, b3set.c, b3check.c and their namesakes of bsim3v32 and bsim3v1:
 // the charges (capmod 0 to 3, xpart, overlaps, junctions), the length, width and product versions of 82 parameters, and three
-// places where a version is another (docs/DECISIONS.md M18). A2 over 1 is 1 where the card asks for the check.
+// places where a version is another (docs/DECISIONS.md M18); 26 December, the slope at rest. A2 over 1 is 1 where the card asks for the check.
 // The software is Berkeley's BSIM Research Group's: B3TERMS_OF_USE lets it be used, changed and passed on, with its notice kept.
 //
 // Not implemented:
@@ -309,7 +309,7 @@ module bsim3(d, g, s, b);
     real vbseff, phis, sqrtphis, xdep, lt1, ltw, theta0, deltvth, dvthw;
     real tempratio, diblsft, vth, n, vgs_eff, vgst, vgsteff, expvgst;
     real weffp, rds, abulk0, abulk, denomi, ueff, esat, esatl, lambda, a1x, a2x;
-    real wvcox, wvcoxrds, vgst2vtm, vdsat, vdseff, diffvds;
+    real wvcox, wvcoxrds, vgst2vtm, vdsat, vdseff, t2vds, diffvds;
     real vasat, vaclm, vadibl, va, vascbe;
     real betax, fgche1, fgche2, gche, idl, idsa, id, isubst;
     real ibs, ibd;
@@ -897,8 +897,8 @@ module bsim3(d, g, s, b);
 
         // ---- Vdseff
         t1 = vdsat - vdsx - delta_at;
-        t2 = sqrt(t1 * t1 + 4.0 * delta_at * vdsat);
-        vdseff = vdsat - 0.5 * (t1 + t2);
+        t2vds = sqrt(t1 * t1 + 4.0 * delta_at * vdsat);
+        vdseff = vdsat - 0.5 * (t1 + t2vds);
 
         // ---- VAsat (uses Vdsat, pre-clamp Vdseff)
         tmp4 = 1.0 - 0.5 * abulk * vdsat / vgst2vtm;
@@ -908,8 +908,9 @@ module bsim3(d, g, s, b);
         t1 = 2.0 / lambda - 1.0 + t9;
         vasat = t0 / t1;
 
-        // Rounding alone puts it over vds; at vds of 0 the smooth form keeps its slope, which the channel's conductance there is.
-        if ((vdseff > vdsx) && (vdsx > 0.0)) vdseff = vdsx;
+        // Rounding alone puts it over vds, where vds is next to nothing. There it is the same form without the difference, whose
+        // slope is the channel's conductance at rest; vds itself, as b3ld.c has it, would have a slope of one.
+        if ((vdseff > vdsx) && (vdsx > 0.0)) vdseff = 2.0 * vdsat * vdsx / (vdsat + vdsx + delta_at + t2vds);
         diffvds = vdsx - vdseff;
 
         // ---- VACLM, VADIBL, VA, VASCBE
