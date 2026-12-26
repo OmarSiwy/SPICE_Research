@@ -1,8 +1,8 @@
 //! The chunk entries of a generated device: one chunk of a batch's columns
 //! in (`abi.Chunk`); per element, one instance at one lane, VerA's own
 //! entry point at that point out, written to the chunk's output columns.
-//! `linearize` and `residual` run `evalQ` (or `eval`) in VerA's reference
-//! family with the card's collapse applied, and write the layout's outputs
+//! `linearize` runs `evalQ` (or `eval`) in VerA's reference
+//! family with the card's collapse applied, and writes the layout's outputs
 //! in staging order times `$mfactor`; `seed` gives VerA's cold-start point;
 //! `limit` runs VerA's `limit`; `accept`
 //! runs `updateState` then `stateCtl(.commit)`; `noise` gives the white
@@ -15,7 +15,6 @@
 //! Contents:
 //! - `pub fn Evaluation(comptime V: type) type`: the chunk entries of device `V`.
 //!     - `pub fn linearize(chunk: *const abi.Chunk) callconv(.c) void`
-//!     - `pub fn residual(chunk: *const abi.Chunk) callconv(.c) void`
 //!     - `pub fn seed(chunk: *const abi.Chunk) callconv(.c) void`
 //!     - `pub fn limit(chunk: *const abi.Chunk) callconv(.c) void`
 //!     - `pub fn accept(chunk: *const abi.Chunk) callconv(.c) void`
@@ -48,26 +47,56 @@ pub fn Evaluation(comptime V: type) type {
     const T = Tables(V);
     const n = T.unknown_count;
     const deriv_reads: u64 = if (@hasDecl(V, "deriv_reads")) V.deriv_reads else T.all;
-    const ddx_reads: u64 = if (@hasDecl(V, "ddx_reads")) V.ddx_reads else T.all;
     return struct {
         /// VerA's reference family with a lane per unknown the body
         /// differentiates by, the card's collapse applied by the circuit.
         const Full = vera.RefFamily(f64, &laneTable(n, deriv_reads), .{ .collapse_applied = true });
-        /// The same with only the lanes `ddx` reads: values bit-equal to `Full`'s.
-        const Plain = vera.RefFamily(f64, &laneTable(n, ddx_reads), .{ .collapse_applied = true });
         /// No lane: the hooks that read values only. A `ddx` is 0 here without a word.
         const Bare = vera.RefFamily(f64, &laneTable(n, 0), .{ .collapse_applied = true });
 
         /// Inputs: unknowns, instance fields, state. Outputs: the layout's
         /// outputs, values and partials.
+        /// Evaluates `block` elements at a time into one row each, then
+        /// writes each output's `block` values side by side: one store
+        /// stream per output and block rather than per element. On BSIM4's
+        /// 142 outputs the per-element streams were about a third of the
+        /// entry's time.
         pub fn linearize(chunk: *const abi.Chunk) callconv(.c) void {
-            evaluate(true, chunk);
-        }
-
-        /// As `linearize`, the `f` and `q` outputs only, in the family that
-        /// carries the `ddx` lanes alone: bit for bit `linearize`'s values.
-        pub fn residual(chunk: *const abi.Chunk) callconv(.c) void {
-            evaluate(false, chunk);
+            @setEvalBranchQuota(1_000_000);
+            const model = modelOf(chunk.card);
+            assert(chunk.first <= chunk.end);
+            var rows: [block][T.outputs.len]f64 = undefined;
+            var first = chunk.first;
+            while (first < chunk.end) : (first += block) {
+                const count = @min(block, chunk.end - first);
+                for (rows[0..count], first..) |*row, element| {
+                    const x = pointAt(chunk.inputs, element);
+                    const values = valuesAt(chunk.inputs + n, element);
+                    var instance = instanceOf(V, &values);
+                    const both = if (@hasDecl(V, "evalQ")) V.evalQ(Full, &x, model, &instance, sim) else .{ .res = V.eval(Full, &x, model, &instance, sim), .q = .{} };
+                    // A `$fatal` or `$error` of the model's: it returns zeros from then on, and no solve may take those.
+                    const m = if (@hasField(V.Instance, "vera_status__") and instance.vera_status__ != 0) std.math.nan(f64) else multiplier(V, instance);
+                    inline for (T.outputs, 0..) |output, index| {
+                        row[index] = m * switch (output.plane) {
+                            .f => both.res[output.row].val(),
+                            .g => partial(model, both.res[output.row], output.row, output.column),
+                            .q => both.q[output.row].val(),
+                            .c => if (comptime deriv_reads & (@as(u64, 1) << output.column) != 0) both.q[output.row].ddxAt(output.column) else 0,
+                        };
+                    }
+                    if (chunk.iterate) |iterate| carry(row, &x, iterate, element);
+                }
+                var stored: usize = 0;
+                for (0..T.outputs.len) |index| {
+                    const at = if (chunk.places) |places| places[index] else index;
+                    const values = chunk.outputs[at][first..][0..count];
+                    assert(at <= stored);
+                    if (at == stored) {
+                        for (values, rows[0..count]) |*value, *row| value.* = row[index];
+                        stored += 1;
+                    } else for (values, rows[0..count]) |*value, *row| value.* += row[index];
+                }
+            }
         }
 
         /// Inputs: the instance fields. Outputs: VerA's cold-start point
@@ -159,62 +188,6 @@ pub fn Evaluation(comptime V: type) type {
         }
 
         // ---- private ----
-
-        /// The outputs of one mode: all of them with `full`, else the `f` and `q` ones.
-        fn outputsOf(comptime full: bool) []const abi.Output {
-            if (full) return &T.outputs;
-            var list: []const abi.Output = &.{};
-            for (T.outputs) |output| {
-                if (output.plane == .f or output.plane == .q) list = list ++ .{output};
-            }
-            assert(list.len == T.residual_count);
-            return list;
-        }
-
-        /// Evaluates `block` elements at a time into one row each, then
-        /// writes each output's `block` values side by side: one store
-        /// stream per output and block rather than per element. On BSIM4's
-        /// 142 outputs the per-element streams were about a third of the
-        /// entry's time.
-        fn evaluate(comptime full: bool, chunk: *const abi.Chunk) void {
-            @setEvalBranchQuota(1_000_000);
-            const S = if (full) Full else Plain;
-            const outputs = comptime outputsOf(full);
-            const model = modelOf(chunk.card);
-            assert(chunk.first <= chunk.end);
-            var rows: [block][outputs.len]f64 = undefined;
-            var first = chunk.first;
-            while (first < chunk.end) : (first += block) {
-                const count = @min(block, chunk.end - first);
-                for (rows[0..count], first..) |*row, element| {
-                    const x = pointAt(chunk.inputs, element);
-                    const values = valuesAt(chunk.inputs + n, element);
-                    var instance = instanceOf(V, &values);
-                    const both = if (@hasDecl(V, "evalQ")) V.evalQ(S, &x, model, &instance, sim) else .{ .res = V.eval(S, &x, model, &instance, sim), .q = .{} };
-                    // A `$fatal` or `$error` of the model's: it returns zeros from then on, and no solve may take those.
-                    const m = if (@hasField(V.Instance, "vera_status__") and instance.vera_status__ != 0) std.math.nan(f64) else multiplier(V, instance);
-                    inline for (outputs, 0..) |output, index| {
-                        row[index] = m * switch (output.plane) {
-                            .f => both.res[output.row].val(),
-                            .g => partial(model, both.res[output.row], output.row, output.column),
-                            .q => both.q[output.row].val(),
-                            .c => if (comptime deriv_reads & (@as(u64, 1) << output.column) != 0) both.q[output.row].ddxAt(output.column) else 0,
-                        };
-                    }
-                    if (full) if (chunk.iterate) |iterate| carry(row, &x, iterate, element);
-                }
-                var stored: usize = 0;
-                for (0..outputs.len) |index| {
-                    const at = if (chunk.places) |places| places[index] else index;
-                    const values = chunk.outputs[at][first..][0..count];
-                    assert(at <= stored);
-                    if (at == stored) {
-                        for (values, rows[0..count]) |*value, *row| value.* = row[index];
-                        stored += 1;
-                    } else for (values, rows[0..count]) |*value, *row| value.* += row[index];
-                }
-            }
-        }
 
         /// The currents of `row` carried from the point `x` to `iterate`
         /// along its conductances, each row's terms in ascending column

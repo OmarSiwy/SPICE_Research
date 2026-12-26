@@ -37,7 +37,6 @@
 //! - `pub fn inside(gpa: Allocator, batch: Batch, instance: u32, points: Points, out: []f64) Allocator.Error!void`: those of one instance at them.
 //! - `pub fn gated(batch: Batch) bool`: whether a terminal steers it without DC current of its own.
 //! - `pub fn plane(comptime D: type) ValuePlane`: the value plane a device stamps.
-//! - `pub fn classFields(comptime D: type) u64`: the instance fields that determine an evaluation.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -95,8 +94,7 @@ pub const ProductionCard = struct {
 
 /// Production models that remember, from accepted point to accepted point, something else than a charge of theirs: a number of the
 /// card, a value for the noise, a switch's position; HICUM and MEXTRAM a charge at nodes that noise alone moves, or one whose factor is the card's.
-/// `mosvar` and `r3_cmc` remember nothing: what counts as their state are two constants of VerA's own, kept for the `$error` in their texts.
-const remember_no_charge = [_][]const u8{ "bsim4va", "bsimcmg", "hicumL2_va", "ideal_switch", "isource", "mextram", "mosvar", "psp104", "psp104t", "r3_cmc", "vbic13_4t", "vsource" };
+const remember_no_charge = [_][]const u8{ "bsim4va", "hicumL2_va", "ideal_switch", "isource", "mextram", "psp104", "psp104t", "vbic13_4t", "vsource" };
 
 /// A batch of hand-written model `kind` in a builder: the handle instances are added through.
 pub fn Card(comptime kind: HandWritten) type {
@@ -156,7 +154,6 @@ pub fn card(
         .internal_count = contract.unknownCount(D) - D.terminal_count,
         .field_count = @typeInfo(D.Instance).@"struct".field_names.len,
         .plane = plane(D),
-        .class_fields = classFields(D),
         .card = &flat,
     }, instance_capacity) };
 }
@@ -247,7 +244,6 @@ pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, in
         .internal_count = record.unknown_count - record.terminal_count,
         .field_count = record.field_count,
         .plane = if (record.constant) .step_size else .iteration,
-        .class_fields = everyField(record.field_count),
         .card = model_card,
         .merges = merges.roots,
         .grounded = merges.grounded,
@@ -415,27 +411,9 @@ pub fn plane(comptime D: type) ValuePlane {
     return if (fixed.g and fixed.c) .step_size else .iteration;
 }
 
-/// One bit per field of `D.Instance` that determines an evaluation: the
-/// fields `class_inputs` names, or every field when the device does not
-/// declare it.
-pub fn classFields(comptime D: type) u64 {
-    const count = @typeInfo(D.Instance).@"struct".field_names.len;
-    comptime assert(count <= 64);
-    if (comptime !contract.declares(D, .class_inputs)) return everyField(count);
-    var set: u64 = 0;
-    for (D.class_inputs) |field| set |= @as(u64, 1) << @backingInt(field);
-    return set;
-}
-
 // ---- private ----
 
 /// Whether `batch` is of switches (`models/ideal_switch.va`).
 fn isSwitch(batch: Batch) bool {
     return std.mem.eql(u8, @tagName(kindOf(batch)), "ideal_switch");
-}
-
-/// The class mask of every one of `count` fields.
-fn everyField(count: u32) u64 {
-    assert(count <= 64);
-    return if (count == 64) ~@as(u64, 0) else (@as(u64, 1) << @intCast(count)) - 1;
 }

@@ -102,9 +102,6 @@ pub const BatchSpec = struct {
     /// Fields of one instance; one column each.
     field_count: u8,
     plane: ValuePlane,
-    /// Bit `f` set when instance field `f` determines an evaluation. Two
-    /// instances that agree bit for bit on these fields share a class.
-    class_fields: u64 = std.math.maxInt(u64),
     /// The card every instance of the batch shares, one value per field of
     /// the model. Copied.
     card: []const f64,
@@ -401,11 +398,9 @@ pub const Builder = struct {
 
     /// Opens a batch of shape `spec` for at most `instance_capacity`
     /// instances and returns it. Allocates the batch's columns.
-    /// Asserts that the batch capacity is not exceeded and that
-    /// `spec.field_count` fits the 64 bits of `class_fields`.
+    /// Asserts that the batch capacity is not exceeded.
     pub fn batch(builder: *Builder, spec: BatchSpec, instance_capacity: u32) Allocator.Error!BatchId {
         assert(builder.batch_count < builder.capacity.batches);
-        assert(spec.field_count <= 64);
         assert(instance_capacity <= handles.index_max);
         assert(spec.merges.len == 0 or spec.merges.len == spec.terminal_count + spec.internal_count);
         if (std.debug.runtime_safety) for (spec.merges, 0..) |root, unknown| assert(root <= unknown and spec.merges[root] == root);
@@ -433,7 +428,6 @@ pub const Builder = struct {
             .terminals = terminals,
             .values = values,
             .filled = 0,
-            .class_fields = spec.class_fields,
         };
         builder.batch_count += 1;
         return id;
@@ -479,8 +473,8 @@ pub const Builder = struct {
 
         // Fallible work is done before the first batch row changes.
         const classes = try memory.alloc(Classes, batches.len);
-        for (batches, builder.filling[0..batches.len], classes) |shape, columns, *result| {
-            result.* = try classify(memory, scratch, shape, columns.class_fields);
+        for (batches, classes) |shape, *result| {
+            result.* = try classify(memory, scratch, shape);
         }
         for (batches, classes, first_internal) |*shape, result, first| {
             shape.class_of = result.class_of;
@@ -534,9 +528,9 @@ const GroundedRow = struct { node: NodeId, farads: f64 };
 const CouplingRow = struct { a: NodeId, b: NodeId, farads: f64 };
 const RowId = handles.Handle("linear_row");
 
-/// A batch while it fills: its writable columns, how many instances it
-/// holds so far, and the fields its classes are keyed on.
-const Filling = struct { terminals: []NodeId, values: []f64, filled: u32, class_fields: u64 };
+/// A batch while it fills: its writable columns and how many instances it
+/// holds so far.
+const Filling = struct { terminals: []NodeId, values: []f64, filled: u32 };
 
 /// The classes of one batch.
 const Classes = struct { class_of: []const u32, count: u32 };
@@ -548,11 +542,10 @@ comptime {
 
 // ---- private ----
 
-/// Groups the instances of `shape` by the bits of the fields in
-/// `class_fields`. Classes are numbered in order of first appearance, so
+/// Groups the instances of `shape` by the bits of their fields. Classes are numbered in order of first appearance, so
 /// instance 0 is always class 0. O(n log n) in the instance count; the
 /// result lives in `memory`, the sort's arrays in `scratch`.
-fn classify(memory: Allocator, scratch: Allocator, shape: Batch, class_fields: u64) Allocator.Error!Classes {
+fn classify(memory: Allocator, scratch: Allocator, shape: Batch) Allocator.Error!Classes {
     const count = shape.instance_count;
     const class_of = try memory.alloc(u32, count);
     const leaders = try scratch.alloc(u32, count);
@@ -563,12 +556,10 @@ fn classify(memory: Allocator, scratch: Allocator, shape: Batch, class_fields: u
 
     const Key = struct {
         shape: Batch,
-        class_fields: u64,
 
-        /// Compares two instances by the bits of their class fields.
+        /// Compares two instances by the bits of their fields.
         fn compare(key: @This(), a: u32, b: u32) std.math.Order {
             for (0..key.shape.field_count) |index| {
-                if (key.class_fields >> @intCast(index) & 1 == 0) continue;
                 const column = key.shape.field(@intCast(index));
                 const left: u64 = @bitCast(column[a]);
                 const right: u64 = @bitCast(column[b]);
@@ -586,7 +577,7 @@ fn classify(memory: Allocator, scratch: Allocator, shape: Batch, class_fields: u
             };
         }
     };
-    const key: Key = .{ .shape = shape, .class_fields = class_fields };
+    const key: Key = .{ .shape = shape };
     std.mem.sort(u32, order, key, Key.lessThan);
 
     // Each run of equal keys is one class, led by its lowest instance.
@@ -642,7 +633,6 @@ fn buildSample(gpa: Allocator) !Circuit {
         .internal_count = 1,
         .field_count = 2,
         .plane = .iteration,
-        .class_fields = 0b01,
         .card = &.{ 1, 2, 3 },
     }, 3);
     builder.instance(nonlinear, &.{ out, ground }, &.{ 1e-3, 10 });
@@ -701,7 +691,7 @@ test "a built circuit holds its nodes, tables, batches and unknowns as they were
     try testing.expectEqual(UnknownId.from(6), nonlinear.internal(0, 2));
 }
 
-test "instances share a class exactly when their class fields agree bit for bit" {
+test "instances share a class exactly when their fields agree bit for bit" {
     // Oracle: every pair compared field by field, which uses no sort and no class id.
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0xc1a55);
@@ -711,13 +701,11 @@ test "instances share a class exactly when their class fields agree bit for bit"
         var builder: Builder = try .init(gpa, .{ .nodes = 1, .batches = 1 });
         errdefer builder.deinit();
         const only = builder.node("");
-        const class_fields: u64 = 0b101;
         const id = try builder.batch(.{
             .kind = 0,
             .terminal_count = 1,
             .field_count = 3,
             .plane = .iteration,
-            .class_fields = class_fields,
             .card = &.{},
         }, count);
         for (0..count) |_| {
@@ -734,7 +722,7 @@ test "instances share a class exactly when their class fields agree bit for bit"
             var seen = false;
             for (0..a) |b| {
                 var agree = true;
-                for ([_]u8{ 0, 2 }) |index| {
+                for ([_]u8{ 0, 1, 2 }) |index| {
                     agree = agree and @as(u64, @bitCast(shape.field(index)[a])) == @as(u64, @bitCast(shape.field(index)[b]));
                 }
                 try testing.expectEqual(agree, shape.class_of[a] == shape.class_of[b]);
