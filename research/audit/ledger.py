@@ -120,6 +120,7 @@ def told(line, out, printed):
     text = b"".join(open(path, "rb").read() for path in [out, *plots] if os.path.exists(path))
     if line["program"] != "driver":
         printed = re.sub(r"(?m)^(about|between) .* on \d+ threads?.*$", "", printed)  # how long it will take and on how many, as this machine is just now
+        printed = re.sub(r"(?m)^up to \d+ runs at a time$", "up to 32 runs at a time", printed)  # as many as there are processors free: fewer while a clock holds some
         return {"prints": hashlib.sha1(printed.encode()).hexdigest()[:12]}, hashlib.sha1(text).hexdigest()[:12]
     head = [row for row in text.decode().split("\n") if row and not row.startswith(("row ", "columns ", "parse_ns", "build_ns", "run_ns", "workers", "plan"))]
     counts = {}

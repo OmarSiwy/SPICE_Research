@@ -12,24 +12,24 @@
    "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.monte_carlo": {
-   "instructions": 7762246300,
-   "memory": 17.84375,
+   "instructions": 7762266489,
+   "memory": 17.04296875,
    "counts": {
-    "prints": "a6f5a57884ac",
+    "prints": "a03b9322a6b2",
     "exit": 0
    },
    "answers": "f8dc181d8c23",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told"
   },
   "typed.step": {
-   "instructions": 2758644241,
-   "memory": 17.59375,
+   "instructions": 2758617506,
+   "memory": 17.44140625,
    "counts": {
-    "prints": "febb4cdca0e2",
+    "prints": "f032805014b5",
     "exit": 0
    },
    "answers": "5f2620981fb5",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told"
   },
   "typed.kit": {
    "instructions": 171468946,
