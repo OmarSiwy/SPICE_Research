@@ -25,6 +25,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OWN = os.path.dirname(os.path.dirname(HERE))
@@ -164,7 +165,8 @@ def guards(before, after, base, branch):
                 yield f"the guard {name} ({kind}) is gone, and no row that went names it"
         for name in sorted(now - was):
             print(f"   new, {kind}: {name}")
-    was, now = hot_checks(before, base), hot_checks(after, branch)
+    with ThreadPoolExecutor(2) as pool:
+        was, now = pool.map(hot_checks, (before, after), (base, branch))
     if not was or not now:
         yield "the hot path's gate says nothing"
     yield from lost("hot path", was.keys(), now.keys())
