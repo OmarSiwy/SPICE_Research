@@ -23,7 +23,7 @@
 //!     - `pub fn deinit(devices: *DeviceGmin, gpa: Allocator) void`
 //!     - `pub fn set(devices: *DeviceGmin, siemens: f64) void`
 //! - `pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void`
-//! - `pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []const f64, volts: []const f64, x: []f64, islands: []const core.UnknownId, raised: bool) Allocator.Error!bool`
+//! - `pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly.Stage, volts: []const f64, x: []f64, islands: []const core.UnknownId, raised: bool) Allocator.Error!bool`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -151,10 +151,12 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         if (alone.state.verdicts[0] != .converged and !holds and nodes.len == 0) {
             // From the last share of the sources that was solved, or from zero.
             @memcpy(alone.x[0..alone.ladder.saved.len], alone.ladder.saved);
-            if (try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x, &.{}, false)) {
+            if (try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, &.{}, false)) {
                 alone.state.restart(0, alone.ladder.startSettled(0));
                 assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
                 while (alone.state.running()) try alone.iterate(gpa, context);
+                // The rungs behind know nothing of the time it took to come here.
+                if (alone.state.verdicts[0] != .converged) @memcpy(alone.stage.state.committed, alone.stage.state.pending);
             }
             // What holds a node elsewhere may be nothing here, and then its charge says where it stands (DECISIONS C18). Not of a
             // climb around islands that are held for it: that is one step of finding them, and it would begin itself again.
@@ -168,7 +170,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             @memset(alone.x, 0);
             const raised = adrift.bendsPath(context.circuit, context.layout, islands);
             var climbed = false;
-            var rests = try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x, islands, raised);
+            var rests = try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, islands, raised);
             if (!rests) {
                 // The rest of the circuit climbs with them held at 0 V, and they are let go from there.
                 for (islands) |node| try alone.anchors.append(gpa, .{ .node = node });
@@ -178,7 +180,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
                 assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
                 try alone.solve(gpa, context);
                 climbed = alone.state.verdicts[0] == .converged;
-                rests = climbed and try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x, islands, false);
+                rests = climbed and try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, islands, false);
             }
             alone.ladder.records[0].adrift = nodes.len > 0;
             if (rests and strays.len > 0) alone.ladder.records[0].stray = strays[0].index();
@@ -200,16 +202,17 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
 }
 
 /// Lets the one lane at `x` (its unknowns, then ground) settle in time with
-/// its sources at `volts` and its instance fields `fields`, every one from
+/// its sources at `volts` and the instance fields of `own`, every one from
 /// now on as it is: `x` then holds the last point reached. Returns whether
-/// it came to rest; false leaves `x` where the steps gave up. With the nodes
+/// it came to rest, and then what every device remembers there is `own`'s: a switch inside its band stands where it came from, which
+/// no solve of the resting circuit can tell. False leaves `x` where the steps gave up and `own` as it was. With the nodes
 /// of `islands` (`adrift.zig`), whose charge every step keeps, rest is the
 /// first point that balances its resting currents by SPICE's own tolerances
 /// and lies within Newton's of the one before. With `raised` the sources come
 /// on by shares of their value, no more than `rise_max` a step. Builds the
 /// technique's system with its charges, and frees it.
 /// Errors: `OutOfMemory`. Asserts one lane's planes.
-pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []const f64, volts: []const f64, x: []f64, islands: []const core.UnknownId, raised: bool) Allocator.Error!bool {
+pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly.Stage, volts: []const f64, x: []f64, islands: []const core.UnknownId, raised: bool) Allocator.Error!bool {
     const circuit = context.circuit;
     const layout = context.layout.opened();
     const pool = context.pool;
@@ -229,8 +232,8 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []cons
     defer numeric.deinit(gpa);
     var stage: assembly.Stage = try .init(gpa, circuit, layout, 1, .none);
     defer stage.deinit(gpa);
-    assert(stage.fields.len == fields.len);
-    @memcpy(stage.fields, fields);
+    assert(stage.fields.len == own.fields.len and stage.state.committed.len == own.state.committed.len);
+    @memcpy(stage.fields, own.fields);
     var planes: T.Planes = try .init(gpa, &system, 1);
     defer planes.deinit(gpa);
     var state: newton.State = try .init(gpa, 1, context.accuracy.itl4);
@@ -310,18 +313,24 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []cons
             const scratch = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(context));
             defer gpa.free(scratch);
             const resting = .{ .circuit = circuit, .layout = layout, .system = &system, .accuracy = context.accuracy };
-            if (solver.nonlinear.balance.missing(scratch, resting, .{ .lanes = 1, .x = x, .planes = &planes, .cells = stage.cells, .residual = step, .strict = true }, 0) == null) return true;
+            if (solver.nonlinear.balance.missing(scratch, resting, .{ .lanes = 1, .x = x, .planes = &planes, .cells = stage.cells, .residual = step, .strict = true }, 0) == null) return remembered(own, stage);
         }
         // What Newton left of the step is made up by the next one, or an island would lose it for good.
         for (islands) |node| charge[node.index()] -= h * planes.residual[node.index()];
         assembly.acceptStep(circuit, layout, &stage, x, &.{true}, pool, width, site);
-        if (h >= step_last) return islands.len == 0;
+        if (h >= step_last) return islands.len == 0 and remembered(own, stage);
         h *= 2;
     }
     return false;
 }
 
 // ---- private ----
+
+/// Gives `own` what the devices of `stage` remember; its pending plane keeps what it had. Returns true.
+fn remembered(own: *assembly.Stage, stage: assembly.Stage) bool {
+    @memcpy(own.state.committed, stage.state.committed);
+    return true;
+}
 
 fn isProduction(batch: Batch) bool {
     return device.productionOf(device.kindOf(batch)) != null;

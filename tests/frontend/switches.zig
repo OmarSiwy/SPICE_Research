@@ -211,6 +211,17 @@ test "a converter runs on at tight tolerances, through steps where one last digi
     try testing.expectApproxEqRel(2.3274, points.value(last, try points.column("i(l1)")), 1e-3);
 }
 
+test "a point where a closed switch stands inside its band is found" {
+    // Oracle: by hand, and ngspice 47 to its seven digits. A clamp to 15 V closes when its node is 0.5 V above and opens at 0.1 V. Open, 300 ohm from 18 V bring the node to 18 V: it
+    // closes; closed, the node is (18/300 + 15/50) / (1/300 + 1/50 + 1/1meg), 0.43 V above, where a closed switch stays so. No other position has a point.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "clamp\nvp p 0 15\nvi ip 0 18\nr1 ip a 300\nr2 a 0 1meg\ns1 p a a p sm\n.model sm sw(ron=50 roff=1e9 vt=0.3 vh=0.2)\n.op\n");
+    try testing.expect(told.statuses[0] == .complete);
+    const points: Points = .{ .result = told.results[0] };
+    try testing.expectApproxEqRel((18.0 / 300.0 + 15.0 / 50.0) / (1.0 / 300.0 + 1.0 / 50.0 + 1e-6), points.value(0, try points.column("v(a)")), 1e-8);
+}
+
 test "a switch that holds a coil's current between two levels turns at every one of them" {
     // Oracle: the levels, by hand. A W turns at 300 and 400 mA; between them 47 uH lets the current move by at most
     // 12 V / 47 uH, 13 mA in a step of 50 ns, so it never leaves 285 to 415 mA once it is there, and by the slopes of
