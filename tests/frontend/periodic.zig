@@ -280,8 +280,34 @@ test "a noise and a small signal take the harmonics their answers need, and are 
     }
 }
 
+test "the harmonics are asked at both ends of a sweep, and where no more of them find a period that is said" {
+    // Oracle: `solver`'s of the same decks, by time steps of a thousandth of an edge and by the slope of two shooting runs. The sampler's sidebands
+    // are 3.5e-4 off at 1 kHz, the middle of its sweep, and 4.7e-2 at 464 kHz, its end, with as many harmonics as there are.
+    // Those of 1 fF behind 1 mS are 2.9 times themselves off, and 64 harmonics find no period.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const sampler = "sampler\nvck ck 0 pulse(0 1 100n 1n 1n 20n 1u)\niin 0 in 0 ac 1\nr1 in 0 1k\nb1 in h i='v(in,h)*10m*v(ck)'\nc1 h 0 10p\nr2 h 0 10meg\n";
+    const hung = "hung\nvl lo 0 sin(0 1 1meg)\nvin in 0 0.4 ac 1\nr1 x in 1g\nc1 x 0 1f\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\ni1 0 x 1n\n";
+    for ([_][3][]const u8{
+        .{ sampler, ".pac 1meg dec 3 1 900k 3\n", "a sideband of v(h) may still be off by about" },
+        .{ sampler, ".pac 1meg lin 2 1k 464k 3\n", "a sideband of v(h) may still be off by about" },
+        // 3.4e-2 off at 1 kHz, and 7.9e-2 where the number is the program's: it is asked in the same way where it is typed.
+        .{ sampler, ".hbnoise v(h) iin lin 1 1k 1k 1meg 100\n", "the noise may be off by about" },
+        .{ hung, ".pac 1meg lin 1 1k 1k 3\n", "with 64 no period is found" },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[1]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, case[0..2]));
+        try testing.expectEqual(.complete, told.statuses[0]);
+        for (notes.rows.items) |note| {
+            if (note.line == 8 and std.mem.find(u8, note.text, case[2]) != null) break;
+        } else return error.NotTold;
+    }
+}
+
 test "a typed number of harmonics is kept, and said to be too small where more move the answer" {
-    // Oracle: the same card with as many as it asks for: the first sideband moves from one to the other by what was said.
+    // Oracle: the same card with as many as it asks for: the furthest sideband moves from one to the other by what was said of the largest.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const deck = "typed\nvl lo 0 sin(0 1 1meg)\nvs s 0 0 ac 1\nrs s p 1k\nb1 p 0 i=v(p)*1m*(1+tanh(400*v(lo)))\n.hb 1meg {d}\n.hbac lin 1 1k 1k\n";
@@ -292,10 +318,12 @@ test "a typed number of harmonics is kept, and said to be too small where more m
     try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "with 32 harmonics in place of 16") != null);
     const many = try answer(arena.allocator(), try arena.allocator().print(deck, .{32}));
     var furthest: f64 = 0;
+    var largest: f64 = 0;
     for ([_][]const u8{ "v(p)_h0", "v(p)_h1", "v(p)_h2", "v(p)_h3" }) |name| {
         furthest = @max(furthest, (try at(few.results[1], name, 0)).sub(try at(many.results[1], name, 0)).magnitude());
+        largest = @max(largest, (try at(many.results[1], name, 0)).magnitude());
     }
-    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, try arena.allocator().print("moves by about {e:.1} of the largest", .{furthest})) != null);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, try arena.allocator().print("moves by about {e:.1} of the largest", .{furthest / largest})) != null);
 }
 
 test "a resistor's noise through a clocked pair is what a current across it does from every sideband" {
