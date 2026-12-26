@@ -65,7 +65,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.tran step stop [start [longest]] [uic]` | |
 | `.noise v(out) source dec\|oct\|lin points from to` | |
 | `.tf v(out)\|i(source) source` | |
-| `.sens v(out)\|i(source)` | |
+| `.sens v(out)\|v(a,b)\|i(source)` | an output between two nodes in `.tf`, `.noise`, `.pz`, `.pnoise`, `.hbnoise` and `.trannoise` too |
 | `.pz` | the circuit's poles |
 | `.pz in+ in- out 0 vol pol\|zer\|pz`, `.pz v(out) source` | of a transfer from a voltage source |
 | `.sp dec\|oct\|lin points from to` | sources with `portnum`, 1 and up |
@@ -112,7 +112,7 @@ Read and ignored: `.end .title .print .plot .probe .graph .width .protect .unpro
 | `v(v-sweep)`, `i(i-sweep)`, `temp-sweep`, `res-sweep`, the parameter's name | the axis of a `.dc` |
 | `onoise_spectrum`, `inoise_spectrum`, `onoise_r1`, `onoise_r1_thermal`; `onoise_total`, `inoise_total` | `.noise` |
 | `transfer_function`, `output_impedance_at_v(out)`, `v1#input_impedance` | `.tf` |
-| `r1`, `v1`, `x1.r3` | `.sens` |
+| `r1`, `v1`, `x1.r3`, `e1_gain` | `.sens` |
 | `pole(1)`, `zero(1)` | `.pz` |
 | `s_2_1`, `y_2_1`, `z_2_1`; `v(v1#res)` | `.sp`: into port 2 from port 1; the source behind a port's impedance |
 | `harmonic`, `frequency`, `magnitude`, `phase_deg`, `normalized_magnitude`, `normalized_phase_deg` | `.four` |

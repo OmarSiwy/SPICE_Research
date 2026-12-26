@@ -259,7 +259,7 @@ pub fn Balance(comptime T: type) type {
             spectral.differentiation(samples_count, omega, balance.d);
             for (balance.times, 0..) |*time, sample| time.* = 2 * std.math.pi / omega * @as(f64, @floatFromInt(sample)) / @as(f64, @floatFromInt(samples_count));
             const sources = context.circuit.voltage_sources;
-            waveform.valuesAt(sources.shapes, sources.parameter_starts, sources.parameters, balance.times, balance.held, balance.held_volts, balance.volts);
+            waveform.steadyValuesAt(sources.shapes, sources.parameter_starts, sources.parameters, balance.times, balance.held, balance.held_volts, balance.volts);
             T.stampSources(system, &balance.planes, balance.base, balance.volts);
             assembly.linearize(.iteration, context.circuit, context.layout, &balance.stage, balance.x, context.pool, context.width, context.site);
             assembly.limitedLanes(context.circuit, context.layout, &balance.stage, balance.limited);

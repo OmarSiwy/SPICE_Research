@@ -249,6 +249,8 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     try sayHeld(deck, notes, job, &report);
     try answers.add(job, &report);
     try sayLoop(deck, notes, job, &report);
+    try sayRough(deck, notes, job, &report);
+    try sayRootless(deck, notes, job, &report);
     if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift);
     if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node);
     return for (report.plans) |planned| {
@@ -294,6 +296,29 @@ fn sayLoop(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run
     if (loop.source) |source| {
         try notes.warn(&deck.outline.files, .unsettled, card, "{s} lies straight across {s}: at rest a coil is a wire, and nothing limits the current. Give it its resistance in series, or start a transient with 'uic'", .{ loop.coil, source });
     } else try notes.warn(&deck.outline.files, .unsettled, card, "{s} closes a loop of coils and sources alone: at rest a coil is a wire, and nothing says how the current divides. Give it its resistance in series, or start a transient with 'uic'", .{loop.coil});
+}
+
+/// Says of a `.hb` that found no period how many harmonics to ask for: too few for sharp edges is the likely reason.
+fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
+    for (report.statuses, report.refusals, job.asks) |status, refusal, asked| {
+        if (status != .failed or refusal != null or asked.shape != .harmonics) continue;
+        const solved = periodic.solvedWith(asked.shape.harmonics);
+        try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[asked.control].card, "no period was found with the {d} harmonics it is solved with: sharp edges need more, so ask for {d}, or for a '.pss'", .{ solved, solved });
+    }
+}
+
+/// Says of a pole-zero that has none of what it was asked that this is its answer.
+fn sayRootless(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
+    for (report.statuses, report.results, job.asks) |status, result, asked| {
+        const control = deck.outline.controls.items[asked.control];
+        if (control.kind != .pz or status != .complete) continue;
+        const has_any = result.npoints > 0 and for (result.varnames) |name| {
+            if (asked.without.len == 0 or !std.mem.startsWith(u8, name, asked.without)) break true;
+        } else false;
+        if (has_any) continue;
+        const none = if (asked.without.len == 0) "no poles and no zeros" else if (std.mem.eql(u8, asked.without, "pole(")) "no zeros" else "no poles";
+        try notes.warn(&deck.outline.files, .unsettled, control.card, "there are {s}: the answer has no point", .{none});
+    }
 }
 
 /// Names the first of `nodes`, which no DC current reaches, and says what their level is worth.

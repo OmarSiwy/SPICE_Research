@@ -1,0 +1,23 @@
+Noise at moments of a transient, on a chain of twenty transistors
+.model nch nmos level=1 vto=0.45 kp=200u lambda=0.1 gamma=0.4 phi=0.8 tox=4n cgso=0.3n cgdo=0.3n kf=1e-25 af=1
+.model pch pmos level=1 vto=-0.45 kp=80u lambda=0.1 gamma=0.4 phi=0.8 tox=4n cgso=0.3n cgdo=0.3n kf=1e-25 af=1
+.subckt inv a y vdd
+mp y a vdd vdd pch w=2u l=0.18u
+mn y a 0 0 nch w=1u l=0.18u
+cl y 0 5f
+.ends
+vdd vdd 0 1.8
+v1 a 0 pulse(0 1.8 0.1n 20p 20p 1n 2n)
+x0 a n1 vdd inv
+x1 n1 n2 vdd inv
+x2 n2 n3 vdd inv
+x3 n3 n4 vdd inv
+x4 n4 n5 vdd inv
+x5 n5 n6 vdd inv
+x6 n6 n7 vdd inv
+x7 n7 n8 vdd inv
+x8 n8 n9 vdd inv
+x9 n9 y vdd inv
+.tran 5p 2n
+.trannoise v(y)
+.end

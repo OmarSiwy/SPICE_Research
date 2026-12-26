@@ -17,7 +17,7 @@
 //!
 //! Contents:
 //! - `pub const item`, `pub const class`: registered item 3 (A6).
-//! - `pub const name`, `pub const requires`, `pub const carried_noise`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const carried_noise`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const drops_positions`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const Params = struct`: the noise of one transient.
 //! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
@@ -63,6 +63,9 @@ pub const default_technique = .charge_flux_mna;
 /// Rows of one circuit are independent.
 pub const forms_lane_batches = true;
 
+/// It linearises again between published points, where nothing says how a switch stood: a circuit with one is refused.
+pub const drops_positions = true;
+
 /// The lane family the planner prices a batch as.
 pub const family = .frequency;
 
@@ -75,6 +78,8 @@ pub const Params = struct {
     transient: u32 = 0,
     /// The unknown whose noise is asked for.
     output: core.UnknownId,
+    /// The node its volts are measured against; `.none` for ground.
+    against: core.UnknownId = .none,
     /// When, in seconds, each after the transient's first point and not after
     /// its last; the caller owns them for the run.
     instants: []const f64,
@@ -116,8 +121,7 @@ pub fn Context(comptime T: type) type {
 /// Runs one lane batch on `technique`: lane `l` is session row
 /// `lanes.rows[l]` at its row of `table`. Writes into that row's waveform, an
 /// instant after the other: the instant, the output's standard deviation and
-/// each source's share of its variance; and whether every instant had one:
-/// none of a circuit with digital primitives.
+/// each source's share of its variance; and whether every instant had one.
 /// An instant outside the run, or an output without a variance, stops the row
 /// there. Allocates from `gpa` and frees. Errors: `OutOfMemory`. Asserts a
 /// sparse factor and an output of the circuit.
@@ -133,10 +137,6 @@ pub fn run(
     const site = context.site;
     const n: usize = context.system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
-    if (device.holdsDigitalState(context.circuit)) {
-        for (lanes.rows) |session_row| outcome.converged[session_row.index()] = false;
-        return;
-    }
     const shares = try gpa.alloc(f64, noise_sources.count(context.circuit, carried_noise));
     defer gpa.free(shares);
     for (lanes.rows, 0..) |session_row, lane| {
@@ -149,7 +149,7 @@ pub fn run(
         outcome.iterations[session_row.index()] = 0;
         outcome.converged[session_row.index()] = for (row.instants) |instant| {
             if (recorded.len < 2 * (n + 1) or !(instant > recorded[0] and instant <= recorded[recorded.len - n - 1])) break false;
-            const total = try small_signal.sampled_noise.variance(T, gpa, context, .{ .rows = recorded, .unknowns = n }, .{ .output = @intCast(row.output.index()), .instant = instant, .tolerance = row.tolerance }, shares) orelse break false;
+            const total = try small_signal.sampled_noise.variance(T, gpa, context, .{ .rows = recorded, .unknowns = n }, .{ .output = row.output, .against = row.against, .instant = instant, .tolerance = row.tolerance }, shares) orelse break false;
             const published = probe.begin(site.io);
             try points.ensureUnusedCapacity(gpa, 2 + shares.len);
             points.appendSliceAssumeCapacity(&.{ instant, @sqrt(total) });

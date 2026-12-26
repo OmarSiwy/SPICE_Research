@@ -239,3 +239,32 @@ test "a system that refuses a block leaves the memory as it was" {
     failing.fail_index = std.math.maxInt(usize);
     memory.allocator().free(try memory.allocator().alloc(u8, 10));
 }
+
+test "a block is asked for as huge pages" {
+    // Oracle: the kernel's own list of this process's mappings, which flags one so advised `hg` (proc_pid_smaps(5)).
+    if (builtin.os.tag != .linux) return error.SkipZigTest;
+    std.Io.Dir.cwd().access(testing.io, "/sys/kernel/mm/transparent_hugepage/enabled", .{}) catch return error.SkipZigTest;
+    var memory: Memory = .init(std.heap.page_allocator, testing.io);
+    defer memory.deinit();
+    const piece = try memory.allocator().alloc(u8, 3 * huge_page);
+    defer memory.allocator().free(piece);
+    const file = try std.Io.Dir.cwd().openFile(testing.io, "/proc/self/smaps", .{});
+    defer file.close(testing.io);
+    var buffer: [4096]u8 = undefined;
+    var reader = file.readerStreaming(testing.io, &buffer); // the kernel makes the text as it is read, so it has no length before
+    const mappings = try reader.interface.allocRemaining(testing.allocator, .limited(1 << 28));
+    defer testing.allocator.free(mappings);
+    var inside = false;
+    var lines = std.mem.splitScalar(u8, mappings, '\n');
+    while (lines.next()) |line| {
+        const range = line[0 .. std.mem.findScalar(u8, line, ' ') orelse line.len];
+        if (std.mem.findScalar(u8, range, '-')) |dash| {
+            const from = std.fmt.parseInt(usize, range[0..dash], 16) catch continue;
+            const to = std.fmt.parseInt(usize, range[dash + 1 ..], 16) catch continue;
+            inside = from <= @intFromPtr(piece.ptr) and @intFromPtr(piece.ptr) < to;
+        } else if (inside and std.mem.startsWith(u8, line, "VmFlags:")) {
+            return testing.expect(std.mem.find(u8, line, " hg") != null);
+        }
+    }
+    return error.TestUnexpectedResult; // the piece lies in no mapping
+}
