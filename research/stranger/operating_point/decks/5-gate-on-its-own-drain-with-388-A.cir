@@ -1,0 +1,32 @@
+* As deck 4, with a base on ground through 10 milliohm and so 388 A in it: of 600 like it islands-rest loses 129 and gains 202
+* rest: f4=4.982025 f2=4.064862 i00=4.084605
+* known: not found since islands-rest 6fd1d412, loud; main ae7444d4 finds it
+* As deck 4: a source of volts at the gate, moved until 22n (g - f4) + 1u (g - f2) = 0
+.model dd d(is=1e-14)
+.model ds d(is=1e-9 rs=1m n=1.2)
+.model qn npn(is=1e-16 bf=100 vaf=80)
+.model qp pnp(is=1e-16 bf=60)
+.model mn nmos(level=1 vto=0.7 kp=100u lambda=0.02)
+.model mp pmos(level=1 vto=-0.8 kp=40u lambda=0.03)
+.model bn nmos(level=54 version=4.8)
+.model bp pmos(level=54 version=4.8)
+Vdd f0 0 5
+R1 f1 0 10m
+R2 f2 f1 50
+R3 f3 f1 1k
+R4 f4 f1 1
+R5 f1 0 10k
+R6 f2 0 10k
+R7 f3 0 1
+R8 f4 0 100k
+Q11 f4 f1 f0 qp
+Q12 0 f2 f4 qp
+M13 f2 i00 f4 0 bn w=1u l=1u
+D14 0 f0 ds
+R9 i01 i00 100k
+R10 i02 i01 333
+I15 f0 i01 0
+C16 i00 f4 22n
+C17 i02 f2 1u
+.op
+.end

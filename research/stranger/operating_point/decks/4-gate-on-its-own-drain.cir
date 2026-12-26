@@ -1,0 +1,21 @@
+* A BSIM4 whose gate a capacitor ties to its own drain, between two pnp
+* rest: f4=3.282072 f2=2.889519 i0=2.889516
+* known: not found since islands-rest 6fd1d412, loud; main ae7444d4 finds it
+* Without a floating node: a source of volts at the gate, moved until the drain stands at the same volts, 2.8904; the gate's own charge is the rest
+.model dd d(is=1e-14)
+.model ds d(is=1e-9 rs=1m n=1.2)
+.model qn npn(is=1e-16 bf=100 vaf=80)
+.model qp pnp(is=1e-16 bf=60)
+.model mn nmos(level=1 vto=0.7 kp=100u lambda=0.02)
+.model mp pmos(level=1 vto=-0.8 kp=40u lambda=0.03)
+.model bn nmos(level=54 version=4.8)
+.model bp pmos(level=54 version=4.8)
+Vdd f0 0 3.3
+R1 f1 0 8.94e+03
+Q11 f4 f1 f0 qp
+Q12 0 f2 f4 qp
+M13 f2 i0 f4 0 bn w=10u l=3u
+I5 0 i0 dc 0 ac 1
+C20 i0 f2 2.87e-08
+.op
+.end
