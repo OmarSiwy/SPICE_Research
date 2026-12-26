@@ -133,6 +133,11 @@ fn expectEachItsOwn(body: []const u8, values: []const []const u8, workers: u32) 
     try testing.expectEqualStrings(measured.items, try unnamed(a, whole.measured));
 }
 
+fn columnOf(result: core.Result, name: []const u8) ?usize {
+    for (result.varnames, 0..) |column, at| if (std.mem.eql(u8, column, name)) return at;
+    return null;
+}
+
 // ---- tests ----
 
 test "a stepped value on any card is the value typed there" {
@@ -245,4 +250,60 @@ test "an element that a sweep or a step moves keeps what else its card says" {
     defer arena.deinit();
     const swept = try answer(arena.allocator(), "t\nv1 a 0 1\nr1 a b 1k\nr2 b 0 7k m=2\n.dc r2 1k 2k 1k\n.save v(b)\n", 1);
     for ([_]f64{ 1.0 / 3.0, 0.5 }, 0..) |due, point| try testing.expectApproxEqAbs(due, swept.plots.results[0].data[2 * point + 1], 1e-9);
+}
+
+test "every run of a swept temperature makes its noise at its own" {
+    // Oracle: a deck of its own per temperature, to the bit, on one worker and on sixteen; for the drawn resistors and the
+    // orbit by hand: 4 k T R, R as `.op` has it, and 4 k T R / (1 + (w R C)^2).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    const celsius = [_]f64{ -40, 27, 125 };
+    const amplifier = "warm\nvd vdd 0 1.8\nvg g 0 dc 0.8 ac 1\nm1 d g 0 0 nm w=10u l=1u\nrd vdd d 5k tc1=1m dtemp=10\nr2 d 0 50k\n.model nm nmos level=1 vto=0.5 kp=200u lambda=0.05 tox=10n kf=1e-26 af=1\n";
+    const ask = ".noise v(d) vg dec 3 1k 1meg\n";
+    var alone: [3]core.Result = undefined;
+    for (&alone, celsius) |*one, degrees| one.* = (try answer(memory, try memory.print("{s}{s}.temp {d}\n", .{ amplifier, ask, degrees }), 1)).plots.results[0];
+    try testing.expect(!std.mem.eql(f64, alone[0].data, alone[1].data));
+    for ([_][]const u8{ ".step temp list -40 27 125\n", ".temp -40 27 125\n", ".step temp list -40 27 125\n.step param q list 1\n.param q=1\n" }) |sweep| for ([_]u32{ 1, 16 }) |workers| {
+        errdefer std.debug.print("{s} on {d} workers\n", .{ sweep, workers });
+        const told = try answer(memory, try memory.print("{s}{s}{s}", .{ amplifier, ask, sweep }), workers);
+        var next: usize = 0;
+        for (told.plots.results) |result| {
+            if (result.varnames.len != alone[0].varnames.len) continue;
+            try testing.expectEqualSlices(f64, alone[next].data, result.data);
+            next += 1;
+        }
+        try testing.expectEqual(3, next);
+    };
+    // A sweep of the temperature beside a noise leaves the noise where the deck stands.
+    const beside = try answer(memory, amplifier ++ ask ++ ".dc temp -40 125 82.5\n", 1);
+    const at_27 = for (beside.plots.results) |result| {
+        if (result.varnames.len == alone[1].varnames.len and std.mem.eql(f64, result.data, alone[1].data)) break true;
+    } else false;
+    try testing.expect(at_27);
+    const boltzmann = 1.380649e-23;
+    for ([_]u32{ 1, 16 }) |workers| {
+        const drawn = "drawn\nv1 a 0 ac 1\nr1 a b {agauss(1k,100,1)}\n";
+        const noisy = try answer(memory, drawn ++ ".noise v(b) v1 lin 1 1k 1k\n.temp 125\n.mc 20\n", workers);
+        const ohms = try answer(memory, "drawn\nv1 a 0 0\nr1 a b {agauss(1k,100,1)}\ni1 0 b 1\n.op\n.temp 125\n.mc 20\n", workers);
+        var runs: usize = 0;
+        for (noisy.plots.results) |result| {
+            const column = columnOf(result, "onoise_spectrum") orelse continue;
+            // The operating points of the runs are one table, a row a run.
+            const resting = ohms.plots.results[0];
+            const ohm = resting.data[runs * resting.varnames.len + columnOf(resting, "v(b)").?];
+            try testing.expectApproxEqRel(@sqrt(4 * boltzmann * 398.15 * ohm), result.data[column], 1e-9);
+            runs += 1;
+        }
+        try testing.expectEqual(20, runs);
+    }
+    for (celsius) |degrees| {
+        const told = try answer(memory, try memory.print("orbit\nv1 a 0 sin(0 1 1meg) ac 1\nr1 a b 1k tc1=1m\nc1 b 0 100p\n.pnoise v(b) v1 lin 1 1meg 1meg 1meg\n.temp {d}\n", .{degrees}), 1);
+        const ohm = 1e3 * (1 + 1e-3 * (degrees - 27));
+        const corner = 2 * std.math.pi * 1e6 * ohm * 1e-10;
+        const found = for (told.plots.results) |result| {
+            if (columnOf(result, "onoise_spectrum")) |column| break result.data[column];
+        } else return error.NoNoise;
+        try testing.expectApproxEqRel(@sqrt(4 * boltzmann * (degrees + 273.15) * ohm / (1 + corner * corner)), found, 1e-3);
+    }
 }
