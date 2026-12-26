@@ -77,7 +77,7 @@ A path is found from the folder of the file that names it, not from where you st
 .endif
 ```
 
-The condition is any expression of parameters defined above it. The branches not taken are not read at all, so what they name need not exist. Inside a subcircuit a condition may not use that subcircuit's own parameters: they differ from call to call; nor a name that another subcircuit has too, for a call from there would mean that one. Nor may it use `temper`, as in ngspice.
+The condition is any expression of parameters defined above it. The branches not taken are not read at all, so what they name need not exist. Inside a subcircuit a condition is each call's to answer, by the call's values and the subcircuit's defaults, as in ngspice: IHP's transistors choose by their fingers so. It may ask nothing the circuit decides, a voltage or a current, and one outside of all subcircuits may not use `temper`, as in ngspice.
 
 Corners in one go: with `.step param corner list 1 2 3` each run takes its own branch, and so does each point of a `.dc` over a parameter and each run of an `.mc` that draws one. Analysis and option cards (`.tran`, `.option`, `.ic`, `.meas`, ...) are the whole deck's: in a branch that a step turns they are refused.
 

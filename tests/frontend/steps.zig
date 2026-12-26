@@ -249,6 +249,20 @@ test "an .if in a subcircuit is each call's to answer" {
     try expectEachItsOwn("i1 0 d 1\nx1 d s k={p}\nx2 d s k={3-p}\n.subckt s n k=0\n.if (k>1.5)\nr1 n 0 {4+k}\n.else\nr1 n 0 1\n.endif\n.ends\n.op\n", &.{ "1", "2", "3", "1" }, 3);
 }
 
+test "an N is what its model is" {
+    // Oracle: the M of the same words, to the bit; its nodes are the words before the model's name, and a model that no build has is named.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const deck = "loaded\nvd d 0 1 ac 1\nvg g 0 0.8\n.param k=1u\n?1 d g 0 0 mos w={2*k} l=0.13u mult=2\nx1 d g inner w=1u\n.model mos psp103va type=1\n" ++
+        ".subckt inner a b w=9u\n.model mos psp103va type=1 vfbo=-0.9\n?2 a b 0 0 mos w=w l=0.2u\n.ends\n.op\n.ac lin 1 1k 1k\n";
+    var plots: [2][]const u64 = undefined;
+    for ([_][]const u8{ "m", "n" }, &plots) |letter, *plot| {
+        plot.* = @ptrCast((try answer(a, try std.mem.replaceOwned(u8, a, deck, "?", letter), 1)).plots.results[1].data);
+    }
+    try testing.expectEqualSlices(u64, plots[0], plots[1]);
+}
+
 test "what an .if cannot decide is refused by name, and nothing is said of its .else and .endif" {
     // Oracle: by hand; ngspice 47 stops at the first, "Undefined parameter [temper]".
     for ([_]struct { []const u8, []const u8, u32 }{

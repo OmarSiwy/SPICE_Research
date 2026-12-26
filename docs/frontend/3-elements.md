@@ -315,6 +315,8 @@ Give a switch that moves its own control some `vh`: without it there is no answe
 
 All need a `.model` ([chapter 5](5-models.md)).
 
+`N1 d g s b model w=1u l=0.13u` is the form in which ngspice takes a device it has loaded, and IHP's kit writes its transistors so. It is whatever its `.model` says, `psp103va` for one, and needs nothing loaded here; a kind that is in no build is named.
+
 ```text
 d1 a k dfast [2]                         the area, relative to the model's
 q1 c b e npn1 [2]                        the same
