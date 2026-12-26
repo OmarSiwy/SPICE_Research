@@ -2,7 +2,9 @@
 """The mechanical half of judging a cleanup branch: does it do what its base does, at the price its base has, and has it taken away no more than was approved?
 
 Usage: judge.py <build before> <build after> <base> <branch> [part]...
-A build is a folder with bin/ of `programs` and `vs-driver` (`-Dmodels=all`) and a file `commit`. Run it in a worktree of the branch, through busy.sh.
+A build is a folder with bin/ of `programs` and `vs-driver` (`-Dmodels=all`) and a file `commit`. Start it in a clean worktree of the branch, through busy.sh; the judge
+itself, what is approved, the netlists, the corpus and the ledger are those of the tree that this file lies in, so that a branch without them can be judged. It wants
+CUDA_VISIBLE_DEVICES=0 before that or the ledger's three lines of the card do not run, and with a Python that has numpy (netlists.py) and `perf` in PATH.
 $NETLISTS: the conformance suite's tests/netlist. $BASELINE: what the ledger is held against, research/audit/baseline.json unless given.
 Parts, all unless named; exit 1 where one is RED:
 - `builds`: each build is of the commit it is taken for, or of one whose sources are the same, and holds every program. Three builds were judged under a wrong name on 26 December.
@@ -24,7 +26,8 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
+OWN = os.path.dirname(os.path.dirname(HERE))
+ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True).stdout.strip()
 PROGRAMS = ("circuit-spice", "circuit-core", "circuit-core-bench", "circuit-core-calibrate", "circuit-core-hotpath", "vs-driver")
 OVER, UNDER = 1.001, 0.999
 SOURCES = ("src", "models", "*.zig", "*.zon", ":!tests")
@@ -182,7 +185,7 @@ def netlists(before, after, base, branch):
     if not named:
         yield "$NETLISTS is not set: 265 of the 732 decks are the conformance suite's"
     programs = {"BEFORE": os.path.join(before, "bin", "circuit-spice"), "OURS": os.path.join(after, "bin", "circuit-spice")}
-    done = subprocess.run([sys.executable, "-B", "research/stranger/transient/netlists.py", *named], cwd=ROOT, env=os.environ | programs, capture_output=True, text=True)
+    done = subprocess.run([sys.executable, "-B", "research/stranger/transient/netlists.py", *named], cwd=OWN, env=os.environ | programs, capture_output=True, text=True)
     print("   " + "\n   ".join(done.stdout.strip().split("\n")[-2:]))
     if done.returncode:
         yield "\n".join(done.stdout.strip().split("\n")[:12]) or done.stderr[-400:]
@@ -196,7 +199,7 @@ def corpus(before, after, base, branch):
         tables = []
         for at, build in enumerate((before, after)):
             table = os.path.join(folder, f"{at}.tsv")
-            subprocess.run([sys.executable, "-I", "research/frontend/corpus.py", os.path.join(build, "bin", "circuit-spice"), os.environ["NETLISTS"], f"out={table}"], cwd=ROOT, capture_output=True, text=True)
+            subprocess.run([sys.executable, "-I", "research/frontend/corpus.py", os.path.join(build, "bin", "circuit-spice"), os.environ["NETLISTS"], f"out={table}"], cwd=OWN, capture_output=True, text=True)
             tables.append(open(table).read().split("\n") if os.path.exists(table) else [])
     if not tables[0] or not tables[1]:
         yield "corpus.py wrote no verdicts"
@@ -207,15 +210,15 @@ def corpus(before, after, base, branch):
 
 
 def ledger(before, after, base, branch):
-    baseline = os.path.abspath(os.environ.get("BASELINE", os.path.join(ROOT, "research/audit/baseline.json")))
+    baseline = os.path.abspath(os.environ.get("BASELINE", os.path.join(OWN, "research/audit/baseline.json")))
     with tempfile.TemporaryDirectory() as folder:
         record = os.path.join(folder, "after.json")
         with open(record, "w") as file:
-            done = subprocess.run([sys.executable, "-B", "research/audit/ledger.py", "record", after], cwd=ROOT, stdout=file, stderr=subprocess.PIPE, text=True)
+            done = subprocess.run([sys.executable, "-B", "research/audit/ledger.py", "record", after], cwd=OWN, stdout=file, stderr=subprocess.PIPE, text=True)
         if done.returncode:
             yield f"the ledger ran not: {done.stderr[-400:]}"
             return
-        told = subprocess.run([sys.executable, "-B", "research/audit/ledger.py", "counts", baseline, record], cwd=ROOT, capture_output=True, text=True).stdout
+        told = subprocess.run([sys.executable, "-B", "research/audit/ledger.py", "counts", baseline, record], cwd=OWN, capture_output=True, text=True).stdout
         was, now = json.load(open(baseline)), json.load(open(record))
     print(f"   against {was['commit'][:8]}, {len(now['lines'])} lines")
     yield from (line[:300] for line in told.split("\n") if line.startswith("RED") and re.search(r"answers \w+ to|memory| to ", line))
@@ -258,6 +261,9 @@ def main():
         sys.exit(f"{ROOT} does not stand on {sys.argv[4]}, clean: the checks that read files would judge another tree")
     given = [os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), *sys.argv[3:5]]
     print(f"{sys.argv[4]} ({git('rev-parse', '--short', sys.argv[4]).strip()}) against {sys.argv[3]} ({git('rev-parse', '--short', sys.argv[3]).strip()})")
+    for word, build in zip(("before", "after"), given):
+        named = os.path.join(build, "commit")
+        print(f"{word}: {open(named).read().strip() if os.path.exists(named) else 'NO FILE commit'} in {build}")
     red = []
     for part in sys.argv[5:] or PARTS:
         print(f"-- {part}", flush=True)
