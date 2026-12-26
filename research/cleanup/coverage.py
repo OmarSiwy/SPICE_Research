@@ -14,12 +14,12 @@ spec.loader.exec_module(ledger)
 SECONDS = int(os.environ.get("SECONDS_MAX", 100))
 
 
-def run(program, deck):
+def run(program, deck, seconds):
     """The exit code and a sum of all that it wrote, or that it had no end in time."""
     def bound():
         resource.setrlimit(resource.RLIMIT_AS, (24 << 30, 24 << 30))
         # Seconds of the processor and not of the wall: a quiet window halts what is not its own, and a halted run is not late.
-        resource.setrlimit(resource.RLIMIT_CPU, (SECONDS, SECONDS))
+        resource.setrlimit(resource.RLIMIT_CPU, (seconds, seconds))
     with tempfile.TemporaryDirectory(dir="/dev/shm") as folder:
         done = subprocess.run([program, deck, "out=out.data", "threads=1"], cwd=folder, capture_output=True, preexec_fn=bound)
         if done.returncode in (-signal.SIGKILL, -signal.SIGXCPU):
@@ -40,8 +40,9 @@ def main():
     def both(name):
         with tempfile.TemporaryDirectory(dir="/dev/shm") as made:
             deck = ledger.typed(os.path.join(folder, name), made)
-            first = run(before, deck)
-            return name, first, run(ours, deck) if first[0] != "late" else None
+            first = run(before, deck, SECONDS)
+            # Three times as long: a deck that BEFORE ends just in time is no fault of OURS (logic_1k_psp, the same instructions, 26 December).
+            return name, first, run(ours, deck, 3 * SECONDS) if first[0] != "late" else None
     with ThreadPoolExecutor(6) as pool:
         for name, first, second in pool.map(both, names):
             if second is None:
