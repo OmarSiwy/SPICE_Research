@@ -9,6 +9,7 @@
 //! - `pub const Key = u128`
 //! - `pub inline fn key(text: [*]const u8, start: u32, end: u32) Key`
 //! - `pub fn of(name: []const u8) Key`
+//! - `pub const grounds`, `pub const ground`, `pub const ground_note`, `pub fn isGround(name: Key) bool`: the reference node.
 //! - `pub fn isShort(name: Key) bool`
 //! - `pub fn spelled(name: *const Key) []const u8`
 //! - `pub inline fn mark(name: Key) u32`
@@ -26,6 +27,11 @@ const Allocator = std.mem.Allocator;
 /// after them; or, past fifteen bytes, a hash under a last byte of 255. Zero
 /// is no name.
 pub const Key = u128;
+
+/// The names of the reference node. The last is HSPICE's: in ngspice it is a node like any other, and `ground_note` says so.
+pub const grounds = [_]Key{ of("0"), of("gnd"), ground };
+pub const ground = of("ground");
+pub const ground_note = "'ground' is node 0 here, as in HSPICE; ngspice has a node of its own by that name. Where node 0 is meant write 0, and else another name";
 
 /// Names ranked by first appearance in an open table, which grows with the
 /// different names and not with how often they are named: a circuit names
@@ -137,6 +143,11 @@ pub fn of(name: []const u8) Key {
     var bytes: [16]u8 = @splat(0);
     @memcpy(bytes[0..name.len], name);
     return @bitCast(folded(bytes));
+}
+
+/// Whether `name` is one of the reference node's.
+pub fn isGround(name: Key) bool {
+    return std.mem.findScalar(Key, &grounds, name) != null;
 }
 
 /// Whether `name` is its own spelling.

@@ -198,7 +198,7 @@ fn outputAt(evaluator: *Evaluator, arena: Allocator, cursor: *Cursor) Error!Outp
     if (parts[0].len == 0 or !cursor.take(')')) return refuse(evaluator, .form, at, "an output is 'v(node)', 'v(node,node)' or 'i(source)'", .{});
     const name = try if (parts[1].len == 0) arena.print("{c}({s})", .{ letter, parts[0] }) else arena.print("{c}({s},{s})", .{ letter, parts[0], parts[1] });
     var output: Output = .{ .name = std.ascii.lowerString(name, name), .columns = .{ "", "" } };
-    for (&output.columns, parts) |*column, part| if (part.len > 0 and !std.mem.eql(u8, part, "0")) {
+    for (&output.columns, parts) |*column, part| if (part.len > 0 and !names.isGround(names.of(part))) {
         const made = try arena.print("{c}({s})", .{ letter, part });
         column.* = std.ascii.lowerString(made, made);
     };

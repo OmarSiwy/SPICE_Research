@@ -342,7 +342,7 @@ pub const Cards = struct {
                         continue;
                     },
                 };
-                plain = plain and std.ascii.isDigit(cursor.peek());
+                plain = plain and cursor.plainNumber() != null;
                 into.* = try evaluator.value(&cursor);
                 left -= 1;
             }
