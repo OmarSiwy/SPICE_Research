@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault of ours, silent: `.hb` and `.pss` with a charge summed along the path that no list named | a MESFET 0.1279 V for 0.1127, a HEMT 0.0698 for 0.0943, a JFET of level 2 0.0534 for 0.1010 at the gate; a level 1 MOS on its kernel 0.0018 for 0.0105 in the second tone; no recorded number has one | M20: whatever VerA gives a state is refused, by the model behind a kernel, but for ten that were looked at |
 | in: a VBIC junction with AJE or AJS over 0 is `vbicload.c`'s | 1.563 pF for 2.425 at 0.6 V, `cje=1p aje=0.5`; no byte moves at 0 and under | M20, `models/vbic13_4t.va` |
 | in: a MESFET's gate gives back the charge it took | `mesload.c`'s four-point difference for a capacitance times a rate: 579.5 fC both ways for 622 up and 544 down at 10 ps; behind 1 pF the bias stands at -1 V, not at -1.46 | M20, `models/mes.va`; `tests/ngspice_transient.zig` |
 | fault: an edge shorter than 1e-10 of the longest step comes a whole step too early, silent | a pulse with 1 ps edges in a run of 1 s: 0.3007 V at the corner where the hand and ngspice 47 have 0; corners that close were joined and the later kept, so the step ended behind the edge; the earlier is to be landed on | `src/events/breakpoints.zig`, with `steps` |
