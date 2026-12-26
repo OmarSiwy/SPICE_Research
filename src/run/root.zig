@@ -565,7 +565,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
 
     const row_count = schedule.queryCount();
     var remembered: usize = 0;
-    for (session.circuit.batches) |batch| remembered += @as(usize, assembly.stateCount(batch)) * batch.instance_count;
+    for (session.circuit.batches) |batch| remembered += if (device.holdsPosition(batch)) @as(usize, assembly.stateCount(batch)) * batch.instance_count else 0;
     // The rows' planes live and die together, also when one of them is refused.
     var planes: std.heap.ArenaAllocator = .init(gpa);
     defer planes.deinit();
