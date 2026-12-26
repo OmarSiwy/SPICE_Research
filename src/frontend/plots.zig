@@ -1,9 +1,11 @@
-//! What only cuts and turns a plot of the core: a result in, one like it out, with other columns, points or phases.
+//! What only cuts and turns a plot of the core: a result in, one like it out, with other columns, points or phases. And the names of
+//! its columns: how a deck writes an output, and what the column is called.
 //! Cites: ngspice 47 `spicelib/analysis/noisean.c` (the integrated noise).
 //!
 //! Contents:
 //! - `pub fn width(result: Result) usize`
 //! - `pub fn columnOf(arena: Allocator, letter: u8, name: []const u8) Allocator.Error![]const u8`
+//! - `pub fn pair(evaluator: *const Evaluator, cursor: *Cursor, at: Place, letter: u8) Error![2]Called`
 //! - `pub fn picked(arena: Allocator, result: Result, columns: []const usize) Allocator.Error!Result`
 //! - `pub fn turn(result: Result, degrees: f64) void`
 //! - `pub fn begun(arena: Allocator, result: Result, held: []const session.Nodeset) Allocator.Error!Result`
@@ -15,6 +17,11 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const Result = @import("core").Result;
 const session = @import("session.zig");
+const Called = @import("cursor.zig").Called;
+const Cursor = @import("cursor.zig").Cursor;
+const Place = @import("cursor.zig").Place;
+const Error = @import("notes.zig").Notes.Error;
+const Evaluator = @import("expression.zig").Evaluator;
 
 /// The doubles of one value of a result.
 pub fn width(result: Result) usize {
@@ -25,6 +32,26 @@ pub fn width(result: Result) usize {
 pub fn columnOf(arena: Allocator, letter: u8, name: []const u8) Allocator.Error![]const u8 {
     const made = try arena.print("{c}({s})", .{ letter, name });
     return std.ascii.lowerString(made, made);
+}
+
+/// The nodes of the output at `at`, or its source: `(a)` or `(a,b)` behind `letter`, as they are written; an empty word for no
+/// second. Refused for a letter that is neither `v` nor `i`.
+pub fn pair(evaluator: *const Evaluator, cursor: *Cursor, at: Place, letter: u8) Error![2]Called {
+    const is_output = (letter == 'v' or letter == 'i') and cursor.take('(');
+    const first = cursor.called();
+    const has_second = cursor.take(',');
+    const second = if (has_second) cursor.called() else @TypeOf(first){ .at = at, .word = "" };
+    const is_named = is_output and first.word.len != 0 and has_second == (second.word.len != 0);
+    if (is_named and cursor.take(')')) return .{ first, second };
+    var words = std.mem.splitAny(u8, cursor.text[at.at..cursor.end], " \t\r\n");
+    var written = words.first();
+    if (written.len == 0) return evaluator.refuse(.form, at, "an output is missing here: 'v(node)', 'v(node,node)' or 'i(source)'", .{});
+    // `w(b)` whole; of a function around an output, `abs(v(b))`, its name.
+    if (std.mem.findScalar(u8, written, '(')) |open| if (std.mem.findAnyPos(u8, written, open + 1, "()")) |next| {
+        written = written[0 .. if (written[next] == ')') next + 1 else open + 1];
+    };
+    if (is_named) return evaluator.refuse(.form, at, "'{s}' lacks its ')'", .{written});
+    return evaluator.refuse(.form, at, "'{s}' is no output: one is 'v(node)', 'v(node,node)' or 'i(source)'", .{written});
 }
 
 /// A copy of `result` that holds its columns `columns`, in that order.

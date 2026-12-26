@@ -212,7 +212,7 @@ const Reader = struct {
 
     /// The operations that read `letter(name)` or `letter(name,name)`, the cursor at the parenthesis.
     fn probe(reader: *Reader, cursor: *Cursor, at: Place, letter: u8) Error![]const Op {
-        const one, const other = try reader.evaluator.pair(cursor, at, letter);
+        const one, const other = try plots.pair(reader.evaluator, cursor, at, letter);
         const first = try reader.side(letter, one.word);
         if (other.word.len == 0 or names.isGround(names.of(other.word))) return reader.arena.dupe(Op, &.{first});
         return reader.arena.dupe(Op, &.{ first, try reader.side(letter, other.word), .sub });

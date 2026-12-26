@@ -615,6 +615,28 @@ test "what is saved stands in the order it is asked for, each once" {
     }
 }
 
+test "of a wrong output the refusal says what is wrong with it, as it is written" {
+    // Oracle: by hand.
+    for ([_][2][]const u8{
+        .{ ".tf w(b) v1", "'w(b)' is no output: one is" },
+        .{ ".tf b v1", "'b' is no output: one is" },
+        .{ ".tf v(b v1", "'v(b' lacks its ')'" },
+        .{ ".tf v(b,a v1", "'v(b,a' lacks its ')'" },
+        .{ ".tf v(b,) v1", "'v(b,)' is no output: one is" },
+        .{ ".tf v() v1", "'v()' is no output: one is" },
+        .{ ".tf", "an output is missing here: 'v(node)'" },
+        .{ ".tran 1n 9n\n.meas tran x max par('abs(v(b)-v(a))')", "'abs(' is no output: one is" },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, try arena.allocator().print("wrong\nv1 a 0 1\nr1 a b 1k\nr2 b 0 1k\n{s}\n", .{case[0]})));
+        try testing.expect(std.mem.startsWith(u8, notes.rows.items[0].text, case[1]));
+    }
+}
+
 test "beside a .save a .probe keeps its names too, and a .print whose outputs are not kept is told" {
     // Oracle: the variables of ngspice 47's raw file on these decks; what is said, by hand.
     const deck = "kept\nv1 a 0 sin(0 1 1meg)\nr1 a b 1k\nr3 b 0 1k\nh1 c 0 v1 10\nr2 c 0 1k\n{s}.tran 10n 100n\n";
