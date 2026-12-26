@@ -578,15 +578,18 @@ pub fn Batch(comptime T: type) type {
             }
         }
 
-        /// Accepts where it was linearised each lane in the last iteration its solve may take that no device limits and that is left with
-        /// rounding alone (DECISIONS SC18): a source's current that is what remains of far larger ones never stands still to `abstol`.
+        /// Accepts where it was linearised each lane in the last iteration its solve may take that no device limits, whose voltages all stand
+        /// still and that is left with rounding alone (DECISIONS SC18): a source's current that is what remains of far larger ones never stands
+        /// still to `abstol`. Not by the rounding alone: beside a micro-ohm that hides all the current a circuit has, wherever Newton is.
         fn acceptRounding(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
             const n = context.system.unknown_count;
             for (batch.state.verdicts, batch.state.limited, batch.state.iterations, batch.state.limits, 0..) |*verdict, limited, *taken, limit, lane| {
                 if (verdict.* != .active or limited or taken.* + 1 != limit) continue;
+                const unknowns = batch.x[0 .. @as(usize, n) * batch.lane_count];
+                if (!newton.voltsStand(unknowns, batch.step, context.system.voltage, optionsOf(context), lane, batch.lane_count)) continue;
                 const room = try gpa.alloc(f64, n);
                 defer gpa.free(room);
-                if (!T.isRounding(context.system, &batch.planes, batch.stage.padded(), batch.x[0 .. @as(usize, n) * batch.lane_count], null, context.accuracy.vntol, lane, room)) continue;
+                if (!T.isRounding(context.system, &batch.planes, batch.stage.padded(), unknowns, null, context.accuracy.vntol, lane, room)) continue;
                 verdict.* = .converged;
                 taken.* += 1;
             }

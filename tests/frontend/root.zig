@@ -2037,6 +2037,22 @@ test "a point stands where a source's current is only the rounding of what cance
     }
 }
 
+test "beside a small resistor no point is told that is none" {
+    // Oracle: by hand. A current of 1 uA atan(100 (v - 2)) is zero at 2 V alone, whatever stands in series; and 2 V behind 10 megohm meet a source that takes 200 nA above 1 V
+    // and nothing below in no point. Two volts over a micro-ohm are 2 MA, beside which neither circuit has a current worth a last digit.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    inline for (.{ "1", "1m", "100u", "10u", "1u", "1n" }) |ohms| {
+        errdefer std.debug.print("{s} ohm\n", .{ohms});
+        const one = try answer(arena.allocator(), "one\nb1 c 0 i='1u*atan(100*(v(c)-2))'\nrz b c " ++ ohms ++ "\nr1 b 0 1g\n.op\n");
+        if (one.statuses[0] == .complete) for (one.results[0].varnames, one.results[0].data) |name, value| {
+            if (name[0] == 'v') try testing.expectApproxEqAbs(2, value, 1e-3);
+        };
+        const none = try answer(arena.allocator(), "none\nv1 s 0 2\nr1 s b 10meg\nrz b c " ++ ohms ++ "\nb1 c 0 i='v(c)>1?200n:0'\n.op\n");
+        try testing.expect(none.statuses[0] != .complete);
+    }
+}
+
 test "a circuit at rest runs to its end where a limiter takes the difference of two volts that are almost one" {
     // Oracle: by hand: no source moves, so every node stays at its operating point, within what the truncation test lets a step be off. The limiter's node has one
     // resistor and stands at microvolts: what is lost of `v(p)-v(q)` is a last digit of a tenth of a volt, and no share of the current it makes.
