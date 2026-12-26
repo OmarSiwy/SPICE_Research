@@ -5287,6 +5287,11 @@ the run after ten thousand: at the shortest step nothing tells a ring that will 
 *Not where it would not move the time* (the lead, by reading): of a run of 1 s at steps of 1 us the shortest step is 1e-17 s, lost beside 0.5 s, and two points would have stood at one time. Such a step fails as before.
 That a step stretched onto a corner always moves the time, on which the clock's "refused here" rests, is a test of `events.breakpoints`: a corner is ahead only past the time and the merging distance as the machine
 rounds them. *The name in the warning* is a voltage or a current source's; both stand in one table.
+*A step that stands is followed by one of order 2* (found by judging, 26 December 2026; this line was written before the mend). 752 netlists on both programs: where main gives up and this rule ends the run, the answer was held against the
+exact one. The RC, the bits and a crystal are within 1.6 to 7%, but a tank of 1 GHz struck by 0.6 ns loses its ring: 98 and 100% of it 5 ns later in runs of 200 and 500 s, and at `reltol=1e-6` 89 to 100% in runs of 50 to 500 s, where
+the shortest step is still a twentieth of its period and a short run is right. A step that stood kept the order it had, after an edge that is 1, and a row of steps by backward Euler damps whatever rings. The trapezoid does not.
+*In only if:* the ring 5 ns after the pulse is within 10% of the exact one wherever the shortest step is a twentieth of its period or less (the runs of 50 and 70 s at 1e-6), and nothing else judged comes out worse; the endless decks of SC19
+still end and its healthy ones keep their points; no open deck's bytes move. *And where the ring is still lost,* because the pulse itself is under ten shortest steps, a run must give up as before, not answer: a warning is no excuse for that.
 
 **SC21. A transient whose steps cannot be numbers is refused by name.** (The line, with the lead's, written before any code, 25 December 2026.)
 `.tran 1n 1e-300`, `.tran 1e-300 1u`, `.tran 1n 1u 0 1e-300` and a line's `td=1e-300` meet an assertion of the clock and nothing else, so a release does something there, whatever it is. *The rule:* a run is refused
