@@ -36,6 +36,7 @@ const Code = @import("notes.zig").Code;
 const Cursor = @import("cursor.zig").Cursor;
 const Evaluator = expression.Evaluator;
 const Notes = @import("notes.zig").Notes;
+const unlessRefused = @import("notes.zig").unlessRefused;
 const Pass = passes.Pass;
 const Asked = @import("options.zig").Asked;
 const Place = @import("cursor.zig").Place;
@@ -424,7 +425,7 @@ pub const Asker = struct {
     }
 
     fn refuse(asker: *Asker, code: Code, at: Place, comptime format: []const u8, arguments: anytype) Error {
-        return asker.evaluator.notes.refuse(&asker.evaluator.outline.files, code, at, format, arguments);
+        return asker.evaluator.refuse(code, at, format, arguments);
     }
 
     fn fault(asker: *Asker, code: Code, at: Place, comptime format: []const u8, arguments: anytype) Error!void {
@@ -464,10 +465,7 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
         }
         if (pass.part != .all and (control.kind == .tran or control.kind == .trannoise or periodic.is(control.kind)) != (pass.part == .moving)) continue;
         var cursor = evaluator.outline.files.at(control.rest);
-        asker.ask(control, &cursor) catch |err| switch (err) {
-            error.Refused => {}, // it is in the notes, and the next card may have more to say
-            error.OutOfMemory => return err,
-        };
+        try unlessRefused(asker.ask(control, &cursor), {});
     }
     // A Monte Carlo of a deck that asks nothing is of its operating point.
     if (asker.queries.items.len == 0 and pass.scatter != outlines.none and pass.part != .moving and pass.control == outlines.none and !asksMore(controls)) {
@@ -488,7 +486,7 @@ pub fn asksAny(evaluator: *Evaluator) Error!void {
         .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise, .scatter => return,
         .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .four, .fft => {},
     };
-    return refuse(evaluator, .form, .{ .at = 0, .file = evaluator.outline.scopes.items[0].place.file }, "the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)", .{});
+    return evaluator.refuse(.form, .{ .at = 0, .file = evaluator.outline.scopes.items[0].place.file }, "the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)", .{});
 }
 
 /// The row type of the analysis `name`.
@@ -541,8 +539,4 @@ fn asksMore(controls: []const Control) bool {
         .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .four, .fft, .scatter => {},
     };
     return false;
-}
-
-fn refuse(evaluator: *Evaluator, code: Code, at: Place, comptime format: []const u8, arguments: anytype) Error {
-    return evaluator.notes.refuse(&evaluator.outline.files, code, at, format, arguments);
 }

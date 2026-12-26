@@ -108,7 +108,7 @@ pub fn sweepOf(evaluator: *Evaluator, control: Control) Error!Sweep {
     var cursor = evaluator.outline.files.at(control.rest);
     const inner = try axisOf(evaluator, &cursor);
     const outer = if (cursor.peek() != 0) try axisOf(evaluator, &cursor) else null;
-    if (cursor.peek() != 0) return refuse(evaluator, cursor.place(), "a sweep is 'name start stop step', once or twice", .{});
+    if (cursor.peek() != 0) return evaluator.refuse(.form, cursor.place(), "a sweep is 'name start stop step', once or twice", .{});
     return .{ .inner = inner, .outer = outer };
 }
 
@@ -134,7 +134,7 @@ pub fn list(evaluator: *Evaluator, deck: anytype) Error![]const Pass {
             var within = try deck.under(arena, evaluator.notes, outer);
             cursor = evaluator.outline.files.at(control.rest);
             const told = if (control.kind == .step) try valuesOf(&within.evaluator, control, &cursor) else try temperaturesOf(&within.evaluator, &cursor);
-            if (steps.items.len + told.values.len > passes_max) return refuse(evaluator, control.card, "more than {d} runs of the deck", .{passes_max});
+            if (steps.items.len + told.values.len > passes_max) return evaluator.refuse(.form, control.card, "more than {d} runs of the deck", .{passes_max});
             if (ends[0].len == 0) ends[0] = told.values;
             ends[1] = told.values;
             for (told.values) |value| {
@@ -152,16 +152,16 @@ pub fn list(evaluator: *Evaluator, deck: anytype) Error![]const Pass {
         var within = try deck.under(arena, evaluator.notes, step);
         var cursor = evaluator.outline.files.at(one.control.rest);
         const there = try valuesOf(&within.evaluator, one.control, &cursor);
-        if (!std.mem.eql(f64, there.values, one.ends[which])) return refuse(evaluator, one.control.card, "the values of this .step go by what a .step behind it moves: put that one first", .{});
+        if (!std.mem.eql(f64, there.values, one.ends[which])) return evaluator.refuse(.form, one.control.card, "the values of this .step go by what a .step behind it moves: put that one first", .{});
     };
     for (controls, 0..) |control, row| if (control.kind == .scatter) {
         const before = steps.items;
-        if (before.len > 0 and before[0].draw != null) return refuse(evaluator, control.card, "a second .mc", .{});
+        if (before.len > 0 and before[0].draw != null) return evaluator.refuse(.form, control.card, "a second .mc", .{});
         steps = .empty;
         for (before) |outer| {
             var within = try deck.under(arena, evaluator.notes, outer);
             const told = try scatterOf(&within.evaluator, control);
-            if (steps.items.len + @as(u64, told.runs) > passes_max) return refuse(evaluator, control.card, "more than {d} runs of the deck", .{passes_max});
+            if (steps.items.len + @as(u64, told.runs) > passes_max) return evaluator.refuse(.form, control.card, "more than {d} runs of the deck", .{passes_max});
             for (0..told.runs) |k| {
                 var pass = outer;
                 pass.draw = told.first;
@@ -185,7 +185,7 @@ pub fn list(evaluator: *Evaluator, deck: anytype) Error![]const Pass {
             }
             const outers = if (sweep.outer) |outer| try countOf(evaluator, control, outer) else 1;
             const inners = if (sweep.inner.is_source) 1 else try countOf(evaluator, control, sweep.inner);
-            if (passes.items.len + @as(u64, outers) * inners > passes_max) return refuse(evaluator, control.card, "more than {d} runs of the deck", .{passes_max});
+            if (passes.items.len + @as(u64, outers) * inners > passes_max) return evaluator.refuse(.form, control.card, "more than {d} runs of the deck", .{passes_max});
             for (0..outers) |j| for (0..inners) |k| {
                 var overrides: std.ArrayList(Override) = .empty;
                 try overrides.appendSlice(arena, step.overrides);
@@ -210,13 +210,13 @@ fn scatterOf(evaluator: *Evaluator, control: Control) Error!struct { runs: u32, 
     while (cursor.item()) |item| {
         const Key_ = enum { seed, first, none };
         const key: Key_ = if (item.key == 0) .none else std.meta.stringToEnum(Key_, names.spelled(&item.key)) orelse
-            return refuse(evaluator, item.place, "'{s}' of a .mc is not read", .{names.spelled(&item.key)});
+            return evaluator.refuse(.form, item.place, "'{s}' of a .mc is not read", .{names.spelled(&item.key)});
         const value = try evaluator.value(&cursor);
         if (key == .none and numbers == 1) {
-            if (!(value >= 0) or !std.math.isFinite(value)) return refuse(evaluator, item.place, "elements stray by a share of themselves, not by {d}", .{value});
+            if (!(value >= 0) or !std.math.isFinite(value)) return evaluator.refuse(.form, item.place, "elements stray by a share of themselves, not by {d}", .{value});
             draw.sigma = value;
         } else {
-            if (!(value >= 0 and value <= std.math.maxInt(u32)) or value != @trunc(value) or (key == .none and numbers > 1)) return refuse(evaluator, item.place, "it is '.mc runs [sigma] [seed=n] [first=n]', the runs counted from 0", .{});
+            if (!(value >= 0 and value <= std.math.maxInt(u32)) or value != @trunc(value) or (key == .none and numbers > 1)) return evaluator.refuse(.form, item.place, "it is '.mc runs [sigma] [seed=n] [first=n]', the runs counted from 0", .{});
             switch (key) {
                 .seed => draw.seed = @intFromFloat(value),
                 .first => draw.run = @intFromFloat(value),
@@ -225,20 +225,20 @@ fn scatterOf(evaluator: *Evaluator, control: Control) Error!struct { runs: u32, 
         }
         numbers += @intFromBool(key == .none);
     }
-    if (runs == 0) return refuse(evaluator, control.card, "how many runs: '.mc 200'", .{});
+    if (runs == 0) return evaluator.refuse(.form, control.card, "how many runs: '.mc 200'", .{});
     return .{ .runs = runs, .first = draw };
 }
 
 /// What a name of a sweep or a step is.
 fn targetOf(evaluator: *Evaluator, word: []const u8, place: Place) Error!Target {
-    if (word.len == 0) return refuse(evaluator, place, "the name of what moves is missing", .{});
+    if (word.len == 0) return evaluator.refuse(.form, place, "the name of what moves is missing", .{});
     const name = names.of(word);
     if (name == comptime names.of("temp")) return .temperature;
     // A source and a parameter of one name: ngspice moves the source.
     if (std.mem.findScalar(u8, "vi", std.ascii.toLower(word[0])) != null and isElement(evaluator, name)) return .element;
     if (evaluator.outline.scopes.items[0].parameters.contains(name)) return .parameter;
     if (std.mem.findScalar(u8, "virlc", std.ascii.toLower(word[0])) != null) return .element;
-    return evaluator.notes.refuse(&evaluator.outline.files, .unknown, place, "'{s}' is no source, no parameter and no 'temp'", .{word});
+    return evaluator.refuse(.unknown, place, "'{s}' is no source, no parameter and no 'temp'", .{word});
 }
 
 /// Whether the deck's own body has an element called `name`.
@@ -266,13 +266,13 @@ fn axisOf(evaluator: *Evaluator, cursor: *Cursor) Error!Axis {
     if ((stop - start) * step < 0) step = -step;
     // A sweep of one point needs no step.
     if (start == stop and step == 0) step = 1;
-    if (step == 0 or !std.math.isFinite((stop - start) / step) or (stop - start) / step > 1e8) return evaluator.notes.refuse(&evaluator.outline.files, .value, place, "a sweep of {e} to {e} by {e}", .{ start, stop, step });
+    if (step == 0 or !std.math.isFinite((stop - start) / step) or (stop - start) / step > 1e8) return evaluator.refuse(.value, place, "a sweep of {e} to {e} by {e}", .{ start, stop, step });
     return .{ .target = target, .name = names.of(word), .spelled = word, .is_source = target == .element and (std.ascii.toLower(word[0]) == 'v' or std.ascii.toLower(word[0]) == 'i'), .start = start, .stop = stop, .step = step };
 }
 
 fn countOf(evaluator: *Evaluator, control: Control, axis: Axis) Error!u32 {
     const count = @floor((axis.stop - axis.start) / axis.step + 1e-6) + 1;
-    if (count > passes_max) return refuse(evaluator, control.card, "more than {d} runs of the deck", .{passes_max});
+    if (count > passes_max) return evaluator.refuse(.form, control.card, "more than {d} runs of the deck", .{passes_max});
     return @intFromFloat(count);
 }
 
@@ -322,13 +322,13 @@ fn valuesOf(evaluator: *Evaluator, control: Control, cursor: *Cursor) Error!Told
         const start = try evaluator.value(cursor);
         const stop = try evaluator.value(cursor);
         const step = try evaluator.value(cursor);
-        if (cursor.peek() != 0) return refuse(evaluator, cursor.place(), "a step is 'name start stop step' or 'name list value ...'", .{});
+        if (cursor.peek() != 0) return evaluator.refuse(.form, cursor.place(), "a step is 'name start stop step' or 'name list value ...'", .{});
         const count: f64 = switch (spread) {
             .lin => (stop - start) / step,
             .dec => @log10(stop / start) * step,
             .oct => @log2(stop / start) * step,
         };
-        if (!(count >= 0) or count > passes_max) return refuse(evaluator, control.card, "a step of {e} to {e} by {e}", .{ start, stop, step });
+        if (!(count >= 0) or count > passes_max) return evaluator.refuse(.form, control.card, "a step of {e} to {e} by {e}", .{ start, stop, step });
         for (0..@as(usize, @intFromFloat(@floor(count + 1e-6))) + 1) |k| {
             const along: f64 = @floatFromInt(k);
             try values.append(arena, switch (spread) {
@@ -338,11 +338,7 @@ fn valuesOf(evaluator: *Evaluator, control: Control, cursor: *Cursor) Error!Told
             });
         }
     }
-    if (values.items.len == 0) return refuse(evaluator, control.card, "a step through no value", .{});
+    if (values.items.len == 0) return evaluator.refuse(.form, control.card, "a step through no value", .{});
     const spelled = try arena.dupe(u8, word);
     return .{ .target = target, .name = names.of(word), .spelled = std.ascii.lowerString(spelled, spelled), .values = values.items };
-}
-
-fn refuse(evaluator: *Evaluator, place: Place, comptime format: []const u8, arguments: anytype) Error {
-    return evaluator.notes.refuse(&evaluator.outline.files, .form, place, format, arguments);
 }

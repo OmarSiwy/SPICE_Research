@@ -119,16 +119,16 @@ pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64 {
             if (cursor.peek() == '(') cursor.skipEnclosed('(', ')') else cursor = before;
             const ahead = cursor;
             // `tones=1k` is HSPICE's word for it.
-            const item = cursor.item() orelse return refuse(evaluator, .form, control.card, "a frequency is missing", .{});
+            const item = cursor.item() orelse return evaluator.refuse(.form, control.card, "a frequency is missing", .{});
             if (item.key == 0) cursor = ahead;
         },
         .pac => {},
         else => unreachable, // `is` says which come here
     }
-    if (cursor.peek() == 0) return refuse(evaluator, .form, control.card, "a frequency is missing", .{});
+    if (cursor.peek() == 0) return evaluator.refuse(.form, control.card, "a frequency is missing", .{});
     const at = cursor.place();
     const tone = try evaluator.value(&cursor);
-    if (!(tone > 0) or !std.math.isFinite(tone)) return refuse(evaluator, .value, at, "a circuit repeats with a frequency above zero, not {d}", .{tone});
+    if (!(tone > 0) or !std.math.isFinite(tone)) return evaluator.refuse(.value, at, "a circuit repeats with a frequency above zero, not {d}", .{tone});
     return tone;
 }
 
@@ -136,7 +136,7 @@ pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64 {
 pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
     const evaluator = asker.evaluator;
     const steady: @TypeOf(asker.steady) = if (control.kind == .pss) .shooting else .harmonic_balance;
-    if (asker.steady != null and asker.steady != steady) return refuse(evaluator, .unsupported, control.card, "a '.pss' and a card solved by harmonics ('.hb', '.pac', '.pnoise') each want a deck of its own", .{});
+    if (asker.steady != null and asker.steady != steady) return evaluator.refuse(.unsupported, control.card, "a '.pss' and a card solved by harmonics ('.hb', '.pac', '.pnoise') each want a deck of its own", .{});
     asker.steady = steady;
     const tone = try toneOf(evaluator, control);
     switch (control.kind) {
@@ -150,7 +150,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
                 if (names_node) {
                     const place = cursor.place();
                     const entry, const against = try asker.quantity(cursor);
-                    if (against != .none) return refuse(evaluator, .form, place, "an oscillator is named by one node", .{});
+                    if (against != .none) return evaluator.refuse(.form, place, "an oscillator is named by one node", .{});
                     row.oscillator = .{ .entry = entry, .level = 0 };
                 }
             }
@@ -178,7 +178,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
                 asker.last().phase = signal.phase;
                 asker.last().shape = .{ .sidebands = .{ .count = sidebands, .name = if (control.kind == .pac) "Periodic AC Analysis" else "Harmonic Balance AC Analysis" } };
             };
-            if (asker.pac.items.len == before) return refuse(evaluator, .form, control.card, "no source has a small signal ('ac 1')", .{});
+            if (asker.pac.items.len == before) return evaluator.refuse(.form, control.card, "no source has a small signal ('ac 1')", .{});
         },
         .pnoise, .hbnoise => {
             const output, const against = try asker.quantity(cursor);
@@ -315,16 +315,12 @@ pub fn solvedWith(given: u16) u16 {
 
 // ---- private ----
 
-fn refuse(evaluator: *Evaluator, code: @import("notes.zig").Code, at: Place, comptime format: []const u8, arguments: anytype) Error {
-    return evaluator.notes.refuse(&evaluator.outline.files, code, at, format, arguments);
-}
-
 /// A whole number of `what` from `least` to `most`.
 fn count(evaluator: *Evaluator, cursor: *Cursor, comptime what: []const u8, least: u32, most: u32) Error!u16 {
     const at = cursor.place();
     const value = try evaluator.value(cursor);
     if (!(value >= @as(f64, @floatFromInt(least)) and value <= @as(f64, @floatFromInt(most))) or value != @trunc(value))
-        return refuse(evaluator, .value, at, "{d} " ++ what ++ ": {d} to {d}", .{ value, least, most });
+        return evaluator.refuse(.value, at, "{d} " ++ what ++ ": {d} to {d}", .{ value, least, most });
     return @intFromFloat(value);
 }
 
@@ -334,22 +330,22 @@ fn card(evaluator: *Evaluator, control: Control, cursor: *Cursor, row: *Row("pss
     while (cursor.item()) |item| {
         const Key = enum { tones, nharms, none };
         const key: Key = if (item.key == 0) .none else std.meta.stringToEnum(Key, names.spelled(&item.key)) orelse
-            return refuse(evaluator, .unsupported, item.place, "'{s}' on this card is not read", .{names.spelled(&item.key)});
-        if (key == .none and std.ascii.isAlphabetic(cursor.peek())) return refuse(evaluator, .unsupported, item.place, "'{s}' on this card is not read", .{cursor.word()});
+            return evaluator.refuse(.unsupported, item.place, "'{s}' on this card is not read", .{names.spelled(&item.key)});
+        if (key == .none and std.ascii.isAlphabetic(cursor.peek())) return evaluator.refuse(.unsupported, item.place, "'{s}' on this card is not read", .{cursor.word()});
         if (key == .tones or (key == .none and numbers == 0)) {
             _ = try evaluator.value(cursor);
             numbers += 1;
             // Two numbers behind `tones=` are two tones.
-            if (key == .tones and cursor.peek() != 0 and !std.ascii.isAlphabetic(cursor.peek())) return refuse(evaluator, .unsupported, item.place, "a circuit driven by more than one tone is not built", .{});
+            if (key == .tones and cursor.peek() != 0 and !std.ascii.isAlphabetic(cursor.peek())) return evaluator.refuse(.unsupported, item.place, "a circuit driven by more than one tone is not built", .{});
         } else if (key == .nharms or numbers == 1) {
             if (control.kind == .hb) row.harmonics = try count(evaluator, cursor, "harmonics", 1, harmonics_max) else {
                 const at = cursor.place();
                 const value = try evaluator.value(cursor);
-                if (!(value >= 8 and value <= steps_max) or value != @trunc(value)) return refuse(evaluator, .value, at, "{d} points a period: 8 to {d}", .{ value, steps_max });
+                if (!(value >= 8 and value <= steps_max) or value != @trunc(value)) return evaluator.refuse(.value, at, "{d} points a period: 8 to {d}", .{ value, steps_max });
                 row.steps = @intFromFloat(value);
             }
             numbers += 1;
-        } else return refuse(evaluator, .unsupported, item.place, "what stands from here on this card is not read", .{});
+        } else return evaluator.refuse(.unsupported, item.place, "what stands from here on this card is not read", .{});
     }
 }
 
@@ -358,8 +354,8 @@ fn card(evaluator: *Evaluator, control: Control, cursor: *Cursor, row: *Row("pss
 /// sweep, and behind that of an `.hb...` its harmonics.
 fn orbitOf(asker: *Asker, control: Control, tone: ?f64, cursor: *Cursor) Error!Orbit {
     const own = tone orelse {
-        const balance = asker.balance orelse return refuse(asker.evaluator, .form, control.card, "this card is about the period of a '.hb' above it, and there is none", .{});
-        if (asker.pss.items[balance.row].oscillator != null) return refuse(asker.evaluator, .unsupported, control.card, "small signals and noise about an oscillator are not built", .{});
+        const balance = asker.balance orelse return asker.evaluator.refuse(.form, control.card, "this card is about the period of a '.hb' above it, and there is none", .{});
+        if (asker.pss.items[balance.row].oscillator != null) return asker.evaluator.refuse(.unsupported, control.card, "small signals and noise about an oscillator are not built", .{});
         return balance;
     };
     var harmonics: u16 = harmonics_under;
@@ -381,13 +377,13 @@ fn mustRepeat(asker: *Asker, control: Control, tone: ?f64, points: ?u32) Error!v
         const own = tone orelse {
             const least, const most = waveform.span(kind, parameters);
             if (least == most) continue;
-            return refuse(asker.evaluator, .unsupported, control.card, "'{s}' moves, and beside a source that does an oscillator is not built", .{named.name});
+            return asker.evaluator.refuse(.unsupported, control.card, "'{s}' moves, and beside a source that does an oscillator is not built", .{named.name});
         };
         if (waveform.repeats(kind, parameters, 1 / own)) {
             if (points) |count_of| try sayUnseen(asker, control, own, count_of, named.name, kind, parameters);
             continue;
         }
-        return refuse(asker.evaluator, .value, control.card, "'{s}' does not repeat with {d} Hz: a source that moves goes through a whole number of its periods in one of the card's, undamped, or ends within it", .{ named.name, own });
+        return asker.evaluator.refuse(.value, control.card, "'{s}' does not repeat with {d} Hz: a source that moves goes through a whole number of its periods in one of the card's, undamped, or ends within it", .{ named.name, own });
     }
 }
 

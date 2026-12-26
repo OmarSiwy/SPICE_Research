@@ -17,6 +17,7 @@ const names = @import("names.zig");
 const outlines = @import("outline.zig");
 const Elaborator = @import("elaborate.zig").Elaborator;
 const Notes = @import("notes.zig").Notes;
+const unlessRefused = @import("notes.zig").unlessRefused;
 const Place = @import("cursor.zig").Place;
 const Template = @import("template.zig").Template;
 const Error = Notes.Error;
@@ -130,10 +131,7 @@ pub fn of(elaborator: *Elaborator, template: *const Template, henries: []const f
     var reader: Reader = .{ .elaborator = elaborator, .ranks = try arena.alloc(u32, coils.len) };
     @memset(reader.ranks, outlines.none);
     for (coils, 0..) |place, row| try reader.rows.put(arena, names.of(elaborator.outline.files.wordAt(place)), @intCast(row));
-    for (cards) |place| reader.card(place) catch |err| switch (err) {
-        error.Refused => {},
-        error.OutOfMemory => return err,
-    };
+    for (cards) |place| try unlessRefused(reader.card(place), {});
 
     const members = reader.members.items;
     const roots = try arena.alloc(f64, members.len);

@@ -526,7 +526,7 @@ fn savedNames(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, b
                 all = true;
                 continue;
             }
-            if (word.len == 0) return evaluator.notes.refuse(&evaluator.outline.files, .form, place, "a name to save is missing", .{});
+            if (word.len == 0) return evaluator.refuse(.form, place, "a name to save is missing", .{});
             // A name alone is a node's voltage, `v1#branch` a current; `v(a,b)`
             // keeps both, and `v(a)/10` keeps `v(a)`, as ngspice does.
             const current = std.mem.cutSuffix(u8, word, "#branch");
@@ -539,7 +539,7 @@ fn savedNames(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, b
                 try list.append(arena, .{ .column = std.ascii.lowerString(column, column), .place = place });
                 name = if (enclosed and cursor.take(',')) cursor.word() else "";
             }
-            if (enclosed and !cursor.take(')')) return evaluator.notes.refuse(&evaluator.outline.files, .form, place, "a '(' without its ')'", .{});
+            if (enclosed and !cursor.take(')')) return evaluator.refuse(.form, place, "a '(' without its ')'", .{});
         }
     };
     all = all or !names_some;

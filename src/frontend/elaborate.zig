@@ -54,6 +54,7 @@ const Frame = expression.Frame;
 const Key = names.Key;
 const Notes = @import("notes.zig").Notes;
 const Code = @import("notes.zig").Code;
+const unlessRefused = @import("notes.zig").unlessRefused;
 const Outline = outlines.Outline;
 const Place = cursors.Place;
 const Template = templates.Template;
@@ -212,7 +213,7 @@ pub const Elaborator = struct {
         while (candidate != outlines.none) : (candidate = elaborator.variants.items[candidate].next) {
             if (try elaborator.serves(&elaborator.variants.items[candidate], caller, place)) return candidate;
         }
-        if (elaborator.depth == depth_max) return evaluator.notes.refuse(&elaborator.outline.files, .structure, place, "calls are inside each other more than {d} deep", .{depth_max});
+        if (elaborator.depth == depth_max) return evaluator.refuse(.structure, place, "calls are inside each other more than {d} deep", .{depth_max});
         elaborator.depth += 1;
         defer elaborator.depth -= 1;
         const made = try elaborator.vary(frame, caller, parallel, key);
@@ -269,10 +270,7 @@ pub const Elaborator = struct {
         for (device_letters) |letter| made.devices[letter - 'a'] = try elaborator.devicesOf(template, letter, parallel, &made.bound);
         made.inner = try elaborator.inner.toOwnedSlice(elaborator.arena);
         made.calls = try calls.of(elaborator, template, parallel);
-        made.coupled = coupling.of(elaborator, template, made.values[2]) catch |err| switch (err) {
-            error.Refused => .{},
-            error.OutOfMemory => return err,
-        };
+        made.coupled = try unlessRefused(coupling.of(elaborator, template, made.values[2]), .{});
         for (template.letters, 'a'..) |rows, letter| {
             if (std.mem.findScalar(u8, "rclvixku" ++ line.letters ++ device_letters, @intCast(letter)) != null) continue;
             for (rows.place[0..@min(rows.place.len, faults_max)]) |place| try elaborator.fault(.unsupported, place, "the engine has no '{c}' element", .{std.ascii.toUpper(@intCast(letter))});
@@ -340,10 +338,7 @@ pub const Elaborator = struct {
                 if (read.start) |start| try beside.starts.append(elaborator.arena, .{ .letter = letter, .row = @intCast(row), .value = start });
                 if (read.is_charge or isFollowing(read.amount)) {
                     if (beside.carried.len == 0) beside.carried.* = try behaviour.places(elaborator.arena, values.len);
-                    beside.carried.*[row] = behaviour.passiveAt(elaborator, template, letter, place, read, &formula, parallel) catch |err| switch (err) {
-                        error.Refused => beside.carried.*[row],
-                        error.OutOfMemory => return err,
-                    };
+                    beside.carried.*[row] = try unlessRefused(behaviour.passiveAt(elaborator, template, letter, place, read, &formula, parallel), beside.carried.*[row]);
                     value.* = 1;
                     continue;
                 }
@@ -386,10 +381,7 @@ pub const Elaborator = struct {
             if (std.math.isNan(value)) {
                 var cursor = elaborator.outline.files.at(place);
                 for (0..3) |_| _ = cursor.nodeName();
-                into.* = source.read(&elaborator.evaluator, &cursor, elaborator.settings.clock) catch |err| switch (err) {
-                    error.Refused => .{ .constant = 0 },
-                    error.OutOfMemory => return err,
-                };
+                into.* = try unlessRefused(source.read(&elaborator.evaluator, &cursor, elaborator.settings.clock), .{ .constant = 0 });
             }
             if (elaborator.strays()) if (into.constant) |rest| {
                 into.constant = elaborator.astray(rest);
@@ -407,10 +399,7 @@ pub const Elaborator = struct {
             const before = elaborator.evaluator.drawFor(.element, names.of(elaborator.outline.files.wordAt(place)));
             defer elaborator.evaluator.giveBack(before);
             const read = if (letter == 'b') behaviour.sourceAt(elaborator, template, place, parallel) else if (std.mem.findScalar(u8, "egfh", letter) != null) behaviour.controlledAt(elaborator, template, letter, place, parallel) else elaborator.deviceAt(template, letter, place, parallel, bound);
-            into.* = read catch |err| switch (err) {
-                error.Refused => .{ .card = 0, .parallel = 1 },
-                error.OutOfMemory => return err,
-            };
+            into.* = try unlessRefused(read, .{ .card = 0, .parallel = 1 });
         }
         return made;
     }
@@ -593,17 +582,13 @@ pub const Elaborator = struct {
     fn driversOf(elaborator: *Elaborator, rows: *const templates.Rows, currents: []const source.Source, parallel: f64) Error![]const Placed {
         const made = try elaborator.arena.alloc(Placed, currents.len);
         for (made, currents, rows.place) |*into, current, place| {
-            into.* = .{ .card = 0, .parallel = 1 };
-            into.card = elaborator.linear('g', parallel * current.parallel, 1, place, place) catch |err| switch (err) {
-                error.Refused => continue,
-                error.OutOfMemory => return err,
-            };
+            into.* = .{ .card = try unlessRefused(elaborator.linear('g', parallel * current.parallel, 1, place, place), 0), .parallel = 1 };
         }
         return made;
     }
 
     pub fn refuse(elaborator: *Elaborator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error {
-        return elaborator.evaluator.notes.refuse(&elaborator.outline.files, code, place, format, arguments);
+        return elaborator.evaluator.refuse(code, place, format, arguments);
     }
 
     fn fault(elaborator: *Elaborator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error!void {

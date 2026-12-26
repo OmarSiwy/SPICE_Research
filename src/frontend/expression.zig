@@ -26,6 +26,7 @@
 //!     - `pub fn knowsModel(evaluator: *const Evaluator, name: Key) bool`
 //!     - `pub fn enter(evaluator: *Evaluator, frame: *Frame) Caller`
 //!     - `pub fn leave(evaluator: *Evaluator, caller: Caller) void`
+//!     - `pub fn refuse(evaluator: *const Evaluator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error`
 //!     - `pub fn drawFor(evaluator: *Evaluator, what: What, name: Key) ?Owner`: what is drawn next is for `name`.
 //!     - `pub fn giveBack(evaluator: *Evaluator, before: ?Owner) void`
 
@@ -40,6 +41,7 @@ const pow = builtins.pow;
 const names = @import("names.zig");
 const number = @import("number.zig");
 const outlines = @import("outline.zig");
+const Code = @import("notes.zig").Code;
 const Notes = @import("notes.zig").Notes;
 const formulas = @import("formula.zig");
 const Formula = formulas.Formula;
@@ -131,7 +133,6 @@ pub const Evaluator = struct {
         const outer = .{ evaluator.probe, evaluator.is_by_source, evaluator.writes };
         defer evaluator.probe, evaluator.is_by_source, evaluator.writes = outer;
         evaluator.probe, evaluator.is_by_source, evaluator.writes = .{ null, false, into };
-        const files = &evaluator.outline.files;
         _ = cursor.peek();
         const start = cursor.*;
         const undrawn = if (evaluator.dice) |dice| dice.* else null;
@@ -144,10 +145,10 @@ pub const Evaluator = struct {
         }
         // What follows the circuit is no finite number either, and has its own word below.
         if (!isFollowing(result) and !std.math.isFinite(result)) {
-            return evaluator.notes.refuse(files, .value, start.place(), "this comes to {d}, and nothing can be worked out with that: a division by zero, a root or a logarithm that has no value, or a number past 1e308", .{result});
+            return evaluator.refuse(.value, start.place(), "this comes to {d}, and nothing can be worked out with that: a division by zero, a root or a logarithm that has no value, or a number past 1e308", .{result});
         }
         const probe = evaluator.probe orelse return result;
-        if (isFollowing(result) and into == null) return evaluator.notes.refuse(files, .unsupported, probe, "a value that follows a voltage or a current of the circuit is not built here", .{});
+        if (isFollowing(result) and into == null) return evaluator.refuse(.unsupported, probe, "a value that follows a voltage or a current of the circuit is not built here", .{});
         return result;
     }
 
@@ -164,7 +165,7 @@ pub const Evaluator = struct {
         // ngspice drops the double quotes inside braces; decks write them around all of it.
         const quoted = close == '}' and cursor.take('"');
         const result = try evaluator.formula(cursor, true);
-        if ((quoted and !cursor.take('"')) or !cursor.take(close)) return evaluator.refuse(place, "the expression has no closing {c}, or something in it that is no operator", .{close});
+        if ((quoted and !cursor.take('"')) or !cursor.take(close)) return evaluator.refuse(.expression, place, "the expression has no closing {c}, or something in it that is no operator", .{close});
         return result;
     }
 
@@ -184,14 +185,14 @@ pub const Evaluator = struct {
         }
         if (name == comptime names.of("temper")) {
             if (!std.math.isNan(evaluator.temperature)) return evaluator.temperature;
-            return evaluator.notes.refuse(&evaluator.outline.files, .unknown, place, "no temperature stands yet where an .if is decided, as in ngspice: ask a parameter, and set the temperature by it", .{});
+            return evaluator.refuse(.unknown, place, "no temperature stands yet where an .if is decided, as in ngspice: ask a parameter, and set the temperature by it", .{});
         }
         // PSpice's, where no parameter has the name: the circuit's temperature and kT/q at it, as ngspice defines the two for such a deck.
         if (!std.math.isNan(evaluator.temperature)) {
             if (name == comptime names.of("temp")) return evaluator.temperature;
             if (name == comptime names.of("vt")) return (evaluator.temperature + 273.15) * 8.6173303e-5;
         }
-        return evaluator.notes.refuse(&evaluator.outline.files, .unknown, place, "no parameter is called '{s}'", .{evaluator.spelled(place)});
+        return evaluator.refuse(.unknown, place, "no parameter is called '{s}'", .{evaluator.spelled(place)});
     }
 
     /// Whether `name` is a `.model`, or the bins of one, to the evaluator's frame.
@@ -219,13 +220,18 @@ pub const Evaluator = struct {
         evaluator.watched = caller.watched;
     }
 
+    /// Says why the deck cannot run, of a card of its own files; always an error, for `return`.
+    pub fn refuse(evaluator: *const Evaluator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error {
+        return evaluator.notes.refuse(&evaluator.outline.files, code, place, format, arguments);
+    }
+
     // ---- private ----
 
     /// The value of row `row` of `frame`, evaluated in that frame when nobody asked before.
     fn settle(evaluator: *Evaluator, frame: *Frame, row: usize, place: Place) Error!f64 {
         switch (frame.states[row]) {
             .known => return frame.values[row],
-            .reading => return evaluator.refuse(place, "'{s}' is defined by itself", .{evaluator.spelled(place)}),
+            .reading => return evaluator.refuse(.expression, place, "'{s}' is defined by itself", .{evaluator.spelled(place)}),
             .unread => {},
             .absent => unreachable, // `parameter` passed it by
         }
@@ -253,12 +259,12 @@ pub const Evaluator = struct {
     fn choice(evaluator: *Evaluator, cursor: *Cursor, closed: bool, given: ?f64) Error!f64 {
         evaluator.depth += 1;
         defer evaluator.depth -= 1;
-        if (evaluator.depth > depth_max) return evaluator.refuse(cursor.place(), "expressions are nested or parameters chained more than {d} deep", .{depth_max});
+        if (evaluator.depth > depth_max) return evaluator.refuse(.expression, cursor.place(), "expressions are nested or parameters chained more than {d} deep", .{depth_max});
         const condition = try evaluator.operations(cursor, closed, .either, given);
         if (operatorAt(cursor, closed) != .question) return condition;
         cursor.at += 1;
         const yes = try evaluator.choice(cursor, closed, null);
-        if (!cursor.take(':')) return evaluator.refuse(cursor.place(), "a '?' without its ':'", .{});
+        if (!cursor.take(':')) return evaluator.refuse(.expression, cursor.place(), "a '?' without its ':'", .{});
         const no = try evaluator.choice(cursor, closed, null);
         if (isFollowing(condition)) return evaluator.followed(.select, &.{ condition, yes, no });
         return if (condition != 0) yes else no;
@@ -273,7 +279,7 @@ pub const Evaluator = struct {
             const binding = operator.binding() orelse return left;
             if (@backingInt(binding) > @backingInt(loosest)) return left;
             if (!closed and (operator == .remainder or operator == .whole)) {
-                return evaluator.refuse(cursor.place(), "ngspice reads the number before this alone: put the expression in braces", .{});
+                return evaluator.refuse(.expression, cursor.place(), "ngspice reads the number before this alone: put the expression in braces", .{});
             }
             cursor.at += operator.bytes();
             if ((operator == .both or operator == .either) and cursor.text[cursor.at] == cursor.text[cursor.at - 1]) cursor.at += 1;
@@ -311,25 +317,25 @@ pub const Evaluator = struct {
             },
             '+' => cursor.at += 1,
             '!' => {
-                if (negative) return evaluator.refuse(cursor.place(), "a '!' after a '-'", .{});
+                if (negative) return evaluator.refuse(.expression, cursor.place(), "a '!' after a '-'", .{});
                 inverted = !(inverted orelse false);
                 cursor.at += 1;
             },
             '(' => {
                 cursor.at += 1;
                 const inner = try evaluator.formula(cursor, true);
-                if (!cursor.take(')')) return evaluator.refuse(cursor.place(), "a '(' without its ')'", .{});
+                if (!cursor.take(')')) return evaluator.refuse(.expression, cursor.place(), "a '(' without its ')'", .{});
                 break inner;
             },
             '{', '\'', '"' => break try evaluator.enclosed(cursor),
-            '0'...'9', '.' => break number.read(cursor.text, &cursor.at) orelse return evaluator.refuse(cursor.place(), "a point without a digit", .{}),
+            '0'...'9', '.' => break number.read(cursor.text, &cursor.at) orelse return evaluator.refuse(.expression, cursor.place(), "a point without a digit", .{}),
             else => break try evaluator.named(cursor),
         };
         // A minus is of the power behind it, wherever it stands: `2*-3^2` is -18, as in ngspice's sources and in mathematics.
         const result = if (!is_signed) plain else powers: {
             evaluator.depth += 1;
             defer evaluator.depth -= 1;
-            if (evaluator.depth > depth_max) return evaluator.refuse(cursor.place(), "expressions are nested or parameters chained more than {d} deep", .{depth_max});
+            if (evaluator.depth > depth_max) return evaluator.refuse(.expression, cursor.place(), "expressions are nested or parameters chained more than {d} deep", .{depth_max});
             // A value that asks for no voltage is read again as a parameter's (`read`), and it is said there.
             var ahead = cursor.*;
             if (operatorAt(&ahead, closed) == .power) if (evaluator.writes != null) {
@@ -352,7 +358,7 @@ pub const Evaluator = struct {
         const place = cursor.place();
         const start = cursor.at;
         while (isName(cursor.text[cursor.at], cursor.at == start)) cursor.at += 1;
-        if (cursor.at == start) return evaluator.refuse(place, "a value is missing", .{});
+        if (cursor.at == start) return evaluator.refuse(.expression, place, "a value is missing", .{});
         const name = names.key(cursor.text, start, cursor.at);
         if (cursor.text[cursor.at] != '(' and (cursor.peek() != '(' or !isFunction(evaluator, name))) return evaluator.parameter(name, place);
         assert(cursor.take('('));
@@ -363,20 +369,20 @@ pub const Evaluator = struct {
                 const first = cursor.name();
                 const is_voltage = name == probes[0];
                 const minus = if (is_voltage and cursor.take(',')) cursor.name() else comptime names.of("0");
-                if (first == 0 or minus == 0 or !cursor.take(')')) return evaluator.refuse(place, "'v' takes a node or two, 'i' a voltage source", .{});
+                if (first == 0 or minus == 0 or !cursor.take(')')) return evaluator.refuse(.expression, place, "'v' takes a node or two, 'i' a voltage source", .{});
                 return if (is_voltage) written.voltage(evaluator.arena, first, minus) else written.current(evaluator.arena, first);
             }
             // Nodes and sources, no expression.
             cursor.at -= 1;
             cursor.skipEnclosed('(', ')');
-            if (cursor.text[cursor.at - 1] != ')') return evaluator.refuse(place, "a call without its ')'", .{});
+            if (cursor.text[cursor.at - 1] != ')') return evaluator.refuse(.expression, place, "a call without its ')'", .{});
             return unwritten;
         }
         var arguments: [arguments_max]f64 = undefined;
         var count: usize = 0;
         while (!cursor.take(')')) {
-            if (count > 0 and !cursor.take(',')) return evaluator.refuse(cursor.place(), "a call without its ')'", .{});
-            if (count == arguments_max) return evaluator.refuse(cursor.place(), "a call of more than {d} arguments", .{arguments_max});
+            if (count > 0 and !cursor.take(',')) return evaluator.refuse(.expression, cursor.place(), "a call without its ')'", .{});
+            if (count == arguments_max) return evaluator.refuse(.expression, cursor.place(), "a call of more than {d} arguments", .{arguments_max});
             arguments[count] = try evaluator.formula(cursor, true);
             count += 1;
         }
@@ -390,13 +396,13 @@ pub const Evaluator = struct {
     fn call(evaluator: *Evaluator, name: Key, arguments: []const f64, place: Place) Error!f64 {
         const written = evaluator.spelled(place);
         const own = evaluator.function(name) orelse {
-            const known = builtin(name) orelse return evaluator.notes.refuse(&evaluator.outline.files, .unknown, place, "no function is called '{s}'", .{written});
+            const known = builtin(name) orelse return evaluator.refuse(.unknown, place, "no function is called '{s}'", .{written});
             const least, const most = known.takes();
-            if (arguments.len < least or arguments.len > most) return evaluator.refuse(place, "'{s}' takes {d} arguments, not {d}", .{ written, least, arguments.len });
+            if (arguments.len < least or arguments.len > most) return evaluator.refuse(.expression, place, "'{s}' takes {d} arguments, not {d}", .{ written, least, arguments.len });
             if (known == .limit and arguments.len == 3) try evaluator.notes.once(&evaluator.outline.files, .expression, place, "limit of three values is PSpice's, the first kept between the other two; ngspice has that in its PSpice mode alone, and otherwise another number without a word");
             for (arguments) |argument| if (isFollowing(argument)) {
                 const into = evaluator.writes orelse return unwritten;
-                return try into.call(evaluator.arena, known, arguments) orelse evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "'{s}' of what follows the circuit is not built", .{written});
+                return try into.call(evaluator.arena, known, arguments) orelse evaluator.refuse(.unsupported, place, "'{s}' of what follows the circuit is not built", .{written});
             };
             if (evaluator.writes != null) switch (known) {
                 .pow => return evaluator.powerInSource(.pow, arguments[0], arguments[1]),
@@ -405,7 +411,7 @@ pub const Evaluator = struct {
             };
             return evaluator.drawn(known, arguments) orelse known.of(arguments);
         };
-        if (own.arguments.len != arguments.len) return evaluator.refuse(place, "'{s}' takes {d} arguments, not {d}", .{ written, own.arguments.len, arguments.len });
+        if (own.arguments.len != arguments.len) return evaluator.refuse(.expression, place, "'{s}' takes {d} arguments, not {d}", .{ written, own.arguments.len, arguments.len });
         var given: [arguments_max]Argument = undefined;
         for (given[0..arguments.len], own.arguments, arguments) |*into, argument, worth| into.* = .{ .name = argument, .value = worth };
         var frame: Frame = .{ .scope = outlines.none, .up = evaluator.frame, .arguments = given[0..arguments.len], .path = evaluator.frame.path };
@@ -430,7 +436,7 @@ pub const Evaluator = struct {
     pub fn noneLeft(evaluator: *Evaluator, cursor: *Cursor) Error!void {
         const left = cursor.item() orelse return;
         const word = evaluator.outline.files.wordAt(left.place);
-        if (left.key == 0 and !std.ascii.startsWithIgnoreCase(word, "params")) return evaluator.refuse(left.place, "'{s}' stands behind a value and is no part of it", .{word});
+        if (left.key == 0 and !std.ascii.startsWithIgnoreCase(word, "params")) return evaluator.refuse(.expression, left.place, "'{s}' stands behind a value and is no part of it", .{word});
     }
 
     /// What `known` draws, null where it is none that does or nothing is drawn. As in `xpressn.c`: a spread of zero
@@ -481,11 +487,11 @@ pub const Evaluator = struct {
             .either => .either,
             .power => {
                 const into = evaluator.writes orelse return unwritten;
-                return try into.power(evaluator.arena, x, y) orelse evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "a power to what follows the circuit, of a base that may be negative, is not built", .{});
+                return try into.power(evaluator.arena, x, y) orelse evaluator.refuse(.unsupported, place, "a power to what follows the circuit, of a base that may be negative, is not built", .{});
             },
             .remainder, .whole => {
                 if (evaluator.writes == null) return unwritten;
-                return evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "a remainder or a whole quotient of what follows the circuit is not built", .{});
+                return evaluator.refuse(.unsupported, place, "a remainder or a whole quotient of what follows the circuit is not built", .{});
             },
             .question, .none => unreachable,
         };
@@ -502,10 +508,6 @@ pub const Evaluator = struct {
         return null;
     }
 
-    fn refuse(evaluator: *Evaluator, place: Place, comptime format: []const u8, arguments: anytype) Error {
-        return evaluator.notes.refuse(&evaluator.outline.files, .expression, place, format, arguments);
-    }
-
     /// The name at `place` as the deck writes it.
     fn spelled(evaluator: *Evaluator, place: Place) []const u8 {
         const cursor = evaluator.outline.files.at(place);
@@ -518,7 +520,6 @@ pub const Evaluator = struct {
 /// The most expressions inside each other, parameters that name each other
 /// counted: each takes about a kilobyte of stack.
 const depth_max = 500;
-
 
 /// How tightly an operator binds, the tightest first.
 const Binding = enum(u8) { power, product, sum, comparison, both, either };

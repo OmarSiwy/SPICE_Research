@@ -25,6 +25,7 @@ const outlines = @import("outline.zig");
 const passes = @import("passes.zig");
 const Dice = @import("dice.zig").Dice;
 const Notes = @import("notes.zig").Notes;
+const unlessRefused = @import("notes.zig").unlessRefused;
 const Control = outlines.Control;
 const Cursor = cursors.Cursor;
 const Place = cursors.Place;
@@ -149,10 +150,7 @@ const Walker = struct {
                 const start = words.starts[words.cards[dot]];
                 assert(text[start] == '.');
                 const card: Place = .{ .at = start, .file = row };
-                walker.structure(card, section, &reading, &found) catch |err| switch (err) {
-                    error.Refused => {}, // it is in the notes, and the next card may have more to say
-                    error.OutOfMemory => return err,
-                };
+                try unlessRefused(walker.structure(card, section, &reading, &found), {});
                 if (walker.call) |call| if (walker.scope == call.above) return;
             }
         }
@@ -466,7 +464,7 @@ pub fn answered(outline: *Outline, arena: Allocator, io: std.Io, pool: *exec.Poo
             if (try call.ask(outline, set.scope, answer.condition) != answer.holds) break;
         } else return set.scope;
     }
-    if (outline.scopes.items[scope].sets.items.len == sets_max) return evaluator.notes.refuse(files, .unsupported, place, "the conditions of this subcircuit come out in more than {d} ways", .{sets_max});
+    if (outline.scopes.items[scope].sets.items.len == sets_max) return evaluator.refuse(.unsupported, place, "the conditions of this subcircuit come out in more than {d} ways", .{sets_max});
     var walker: Walker = .{ .outline = outline, .arena = arena, .io = io, .pool = pool, .notes = evaluator.notes, .scope = call.above, .call = call };
     var cursor = files.at(place);
     _ = try walker.body(&cursor);

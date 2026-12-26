@@ -15,6 +15,7 @@ const pathOf = @import("dice.zig").pathOf;
 const Elaborator = @import("elaborate.zig").Elaborator;
 const Frame = expression.Frame;
 const Notes = @import("notes.zig").Notes;
+const unlessRefused = @import("notes.zig").unlessRefused;
 const Place = @import("cursor.zig").Place;
 const Template = @import("template.zig").Template;
 const Error = Notes.Error;
@@ -24,10 +25,7 @@ pub fn of(elaborator: *Elaborator, template: *const Template, parallel: f64) Err
     const rows = template.of('x');
     const made = try elaborator.arena.alloc(u32, rows.first.len);
     for (made, rows.first) |*into, row| {
-        into.* = at(elaborator, template.scope, rows.place[row], @intFromFloat(rows.value[row]), parallel) catch |err| switch (err) {
-            error.Refused => outlines.none,
-            error.OutOfMemory => return err,
-        };
+        into.* = try unlessRefused(at(elaborator, template.scope, rows.place[row], @intFromFloat(rows.value[row]), parallel), outlines.none);
     }
     return made;
 }

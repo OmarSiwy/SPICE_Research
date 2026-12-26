@@ -17,6 +17,7 @@ const names = @import("names.zig");
 const placing = @import("place.zig");
 const Elaborator = @import("elaborate.zig").Elaborator;
 const Notes = @import("notes.zig").Notes;
+const unlessRefused = @import("notes.zig").unlessRefused;
 const Place = @import("cursor.zig").Place;
 const Placer = placing.Placer;
 const Template = @import("template.zig").Template;
@@ -48,10 +49,7 @@ pub fn of(elaborator: *Elaborator, template: *const Template, parallel: f64) Err
     const rows = template.of('u');
     const made = try elaborator.arena.alloc(Ladder, rows.first.len);
     for (made, rows.first) |*into, row| {
-        into.* = at(elaborator, rows.place[row], parallel) catch |err| switch (err) {
-            error.Refused => .{ .steps = 0 },
-            error.OutOfMemory => return err,
-        };
+        into.* = try unlessRefused(at(elaborator, rows.place[row], parallel), .{ .steps = 0 });
     }
     return made;
 }
