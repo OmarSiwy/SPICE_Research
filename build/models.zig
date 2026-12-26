@@ -58,17 +58,6 @@ const Model = struct {
 const variants = [_]struct { name: []const u8, base: []const u8, defines: []const u8 }{
     .{ .name = "bsource_i", .base = "bsource.va", .defines = "`define BSRC_CURRENT\n" },
     .{ .name = "bsource_q", .base = "bsource.va", .defines = "`define BSRC_CHARGE\n" },
-    .{ .name = "vccs_laplace", .base = "vcvs_laplace.va", .defines = "`define LAPLACE_CURRENT\n" },
-    .{ .name = "vcvs_pole", .base = "vcvs_laplace.va", .defines = "`define LAPLACE_ZP\n" },
-    .{ .name = "vccs_pole", .base = "vcvs_laplace.va", .defines = "`define LAPLACE_ZP\n`define LAPLACE_CURRENT\n" },
-    .{ .name = "sparam_2", .base = "sparam_1.va", .defines = "`define SP_N 2\n`define SP_2\n" },
-    .{ .name = "sparam_3", .base = "sparam_1.va", .defines = "`define SP_N 3\n`define SP_3\n" },
-    .{ .name = "sparam_4", .base = "sparam_1.va", .defines = "`define SP_N 4\n`define SP_4\n" },
-    .{ .name = "wline_2", .base = "wline_1.va", .defines = "`define W_N 2\n`define W_2\n" },
-    .{ .name = "wline_3", .base = "wline_1.va", .defines = "`define W_N 3\n`define W_3\n" },
-    .{ .name = "wline_4", .base = "wline_1.va", .defines = "`define W_N 4\n`define W_4\n" },
-    .{ .name = "coupled_ltra3", .base = "coupled_ltra.va", .defines = "`define CPL_N 3\n`define CPL_MODULE coupled_ltra3\n" },
-    .{ .name = "coupled_ltra4", .base = "coupled_ltra.va", .defines = "`define CPL_N 4\n`define CPL_MODULE coupled_ltra4\n" },
 };
 
 /// Third-party releases, whose module names and keyword sets differ from
@@ -97,8 +86,6 @@ const upstream = [_]struct { name: []const u8, file: []const u8, module: []const
     .{ .name = "diode_cmc", .file = "diode_cmc.va", .module = "DIODE_CMC" },
     .{ .name = "r2_cmc", .file = "r2_cmc.va", .module = "r2_cmc" },
     .{ .name = "r3_cmc", .file = "r3_cmc.va", .module = "r3_cmc" },
-    .{ .name = "asmhemt", .file = "asmhemt.va", .module = "asmhemt" },
-    .{ .name = "mvsg", .file = "mvsg_cmc_5.0.0.va", .module = "mvsg_cmc" },
     .{ .name = "asmesd", .file = "asmesd.va", .module = "asmesd" },
     .{ .name = "asmesd_dio", .file = "asmesd_dio.va", .module = "asmesd_dio" },
 };
@@ -109,26 +96,20 @@ const escape_models = [_][]const u8{ "hisim2_va", "hisimsotb" };
 /// Sources with a part only `INSIDE` reads: the slopes of a value they name of themselves.
 const inside_models = [_][]const u8{"bsim4va"};
 
-/// The models `all` leaves out (docs/BENCH.md section 11); naming one stops
-/// the build at its compile error. The mapping file refuses 36: they declare
-/// `setupInstance`, remember an array or an integer wider than 53 bits, or
-/// have more than 64 charge sites (`asmhemt`). The NQS PSPs (55 unknowns,
-/// 346 outputs) map, but the core's comptime walks over a device's outputs
-/// exceed their branch quotas (docs/REQUESTS.md).
-const unmapped = [_][]const u8{
-    "asmhemt",       "psp103_nqs",     "psp104_nqs",
-    "bsimbulk",      "bsimimg",
-    "bsimsoi_va",    "coupled_ltra",   "coupled_ltra3",
-    "coupled_ltra4", "coupled_tlines", "cswitch",
-    "hisim2_va",     "hisimhv_va",     "hisimsoi",
-    "hisimsotb",     "lossy_tline",    "ltra",
-    "mosvar",        "mvsg",           "r3_cmc",
-    "sparam_1",      "sparam_2",       "sparam_3",
-    "sparam_4",      "tline",          "txl",
-    "vccs_delay",    "vccs_laplace",   "vccs_pole",
-    "vcvs_delay",    "vcvs_laplace",   "vcvs_pole",
-    "vswitch",       "wline_1",        "wline_2",
-    "wline_3",       "wline_4",
+/// The models `all` leaves out: they compile, and naming one builds it, but
+/// nobody has judged what they answer (docs/DECISIONS.md M2).
+const unjudged = [_][]const u8{
+    "bsimbulk",
+    "bsimimg",
+    "bsimsoi_va",
+    "hisim2_va",
+    "hisimhv_va",
+    "hisimsoi",
+    "hisimsotb",
+    "mosvar",
+    "psp103_nqs",
+    "psp104_nqs",
+    "r3_cmc",
 };
 
 /// What VerA makes of a model: its device, the device with the slopes only
@@ -160,8 +141,8 @@ const Objects = struct {
     }
 };
 
-/// Generates the models `choice` names, `default`, `all` (every model the
-/// mapping accepts) or a comma list of names, and declares the library.
+/// Generates the models `choice` names, `default`, `all` (every model but
+/// the `unjudged`) or a comma list of names, and declares the library.
 /// Panics, naming it, on a name that is no model.
 pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8) Production {
     const vera = b.dependency("vera", .{ .target = b.resolveTargetQuery(.{ .cpu_model = .baseline }), .optimize = .debug });
@@ -298,7 +279,7 @@ fn choose(b: *Build, catalog: []const Model, choice: []const u8) []const Model {
     var names: std.ArrayList([]const u8) = .empty;
     if (std.mem.eql(u8, choice, "all")) {
         for (catalog) |model| {
-            for (unmapped) |name| {
+            for (unjudged) |name| {
                 if (std.mem.eql(u8, model.name, name)) break;
             } else names.append(b.allocator, model.name) catch @panic("OOM");
         }

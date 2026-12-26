@@ -994,9 +994,9 @@ source name. All of them reach `noise`; `pnoise` folds the white ones (NO2).
 
 | Sources | Models |
 |---|---|
-| white and flicker | `L_UTSOI_102`, `asmesd`, `asmesd_dio`, `asmhemt`, `b3soidd`, `b3soifd`, `bjt505`, `bjt505t`, `bsim1`, `bsim2`, `bsim3`, `bsim4va`, `bsimbulk`, `bsimcmg`, `bsimimg`, `bsimsoi`, `diode`, `diode_cmc`, `gummel_poon`, `hicumL0_v2p1p0`, `hicumL2_v320`, `hisim2_va`, `hisimhv`, `hisimsoi`, `hisimsotb`, `jfet`, `jfet2`, `mes`, `mos1`, `mos2`, `mos3`, `mos6`, `mos9`, `mvsg_cmc_5.0.0`, `psp103`, `psp103_nqs`, `psp103t`, `psp104`, `psp104_nqs`, `psp104t`, `r2_cmc`, `r3_cmc`, `resistor`, `vbic13_4t`, `vdmos` |
-| white alone | `cswitch`, `ideal_switch`, `juncap200`, `mosvar`, `vswitch` |
-| none | `bsource`, `capacitor`, `cccs`, `ccvs`, `coupled_ltra`, `coupled_tlines`, `hfet1`, `hfet2`, `inductor`, `isource`, `kinduc`, `lossy_tline`, `ltra`, `mesa`, `sparam_1`, `tline`, `txl`, `vccs`, `vccs_delay`, `vcvs`, `vcvs_delay`, `vcvs_laplace`, `vsource`, `wline_1` |
+| white and flicker | `L_UTSOI_102`, `asmesd`, `asmesd_dio`, `b3soidd`, `b3soifd`, `bjt505`, `bjt505t`, `bsim1`, `bsim2`, `bsim3`, `bsim4va`, `bsimbulk`, `bsimcmg`, `bsimimg`, `bsimsoi`, `diode`, `diode_cmc`, `gummel_poon`, `hicumL0_v2p1p0`, `hicumL2_v320`, `hisim2_va`, `hisimhv`, `hisimsoi`, `hisimsotb`, `jfet`, `jfet2`, `mes`, `mos1`, `mos2`, `mos3`, `mos6`, `mos9`, `psp103`, `psp103_nqs`, `psp103t`, `psp104`, `psp104_nqs`, `psp104t`, `r2_cmc`, `r3_cmc`, `resistor`, `vbic13_4t`, `vdmos` |
+| white alone | `ideal_switch`, `juncap200`, `mosvar` |
+| none | `bsource`, `capacitor`, `cccs`, `ccvs`, `hfet1`, `hfet2`, `inductor`, `isource`, `kinduc`, `mesa`, `vccs`, `vcvs`, `vsource` |
 
 No file has less than ngspice's own model of the device (NO3).
 The others without noise are sources, lines and storage, which have none in
