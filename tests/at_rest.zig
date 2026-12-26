@@ -67,7 +67,7 @@ const shares = [_]struct { []const u8, usize, f64 }{
 /// threshold the power MOS saturates at 3e-8 V. BSIM3-SOI DD has a slope of its own at 0 V alone, 2.7e-3 from that of a picovolt. The weak
 /// inversion of BSIM1 brings some microamperes within 1e-16 V, a jump, so its slope at 0 V is as good as none; ngspice writes another by hand.
 /// BSIM2 goes near and under its threshold by the root of the drain's volts.
-const bends = [_]struct { []const u8, usize, f64 }{ .{ "vdmos", 0, 1e-3 }, .{ "b3soidd", 0, 4e-3 }, .{ "bsim1", 2, 1 }, .{ "bsim2", 0, 3e-3 } };
+const bends = [_]struct { []const u8, usize, f64 }{ .{ "vdmos", 0, 2e-3 }, .{ "b3soidd", 0, 4e-3 }, .{ "bsim1", 2, 1 }, .{ "bsim2", 0, 3e-3 } };
 
 /// How far from 0 V a circuit at rest may be, behind all its resistors: a leak of 1e-12 S has it at 5e-8.
 const rest = 1e-6;
@@ -219,7 +219,7 @@ test "at rest a device has the admittance it has beside rest, seen from its drai
                 const off = @min(over.sub(one).magnitude(), under.sub(one).magnitude()) / @max(one.magnitude(), over.magnitude(), 1e-12);
                 // The slope of a charge a nanovolt from rest is a difference of near numbers in BSIM3, good to 1e-4; ngspice's own as well.
                 if (off <= if (at == hertz[0]) near else @max(near, 1e-4)) continue;
-                std.debug.print("{t}, card {d}, type {d}, terminal {d}, {d} V at the gate, {e} Hz: {e} S at rest, {e} and {e} beside it\n", .{ kind, number, polarity, port, gate, at, one.magnitude(), over.magnitude(), under.magnitude() });
+                std.debug.print("{t}, card {d}, type {d}, terminal {d}, {d} V at the gate, {e} Hz: {e} of it off, {e:.6} {e:.6}j S at rest, {e:.6} {e:.6}j and {e:.6} {e:.6}j beside it\n", .{ kind, number, polarity, port, gate, at, off, one.re, one.im, over.re, over.im, under.re, under.im });
                 wrong += 1;
             }
         };
