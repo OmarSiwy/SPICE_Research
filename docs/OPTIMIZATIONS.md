@@ -30,7 +30,7 @@ a circuit on which the row's own number was measured, and writes the result into
 | 9100cc19, `T`, `O`, `Y` and the start under `uic` | nothing, for no line has either | no answer; **red** on `typed.vias` +0.78% and `typed.coils` +0.53%, some 60 instructions an element. Missed because every deck passes the places where the reader now looks for a line: what a deck does not use it still walks by |
 | bf35f004, noise at any temperature | nothing: at 27 degrees `4 k T` keeps its last bit | |
 | reader-finds, a bin's limits and nodes called ground | no answer and no red; `typed.kit` first, by less than 0.3% | |
-| coils-held, a coupled coil by an F | nothing on the lines there are: none has a `K`. Its own line `typed.coupled` comes with it | |
+| coils-held, a coupled coil by an F | nothing on the lines there are: none has a `K`. Its deck `coupled` waits in `decks.py`; its line comes with it, or the baseline would hold the slow number | |
 | gate-stray, C18 | no answer and no red: the rule is asked once a climb has failed, and no line of `vs-driver` climbs a rung | |
 
 **What comes in after the baseline has no guard until it has a line:** whoever adds an optimization adds the line of the
