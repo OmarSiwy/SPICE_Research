@@ -4071,6 +4071,9 @@ transistors are numbered at random.
 
 ## The remaining items (plan phase 7)
 
+*Taken out on 26 December 2026: bit-equal bypass, P1 and P2, and with it what RM1, RM2 and RM4 say of it.* It skipped 0.06 to 4.7% of BSIM4's evaluations where its line was 30%, and no circuit got it by itself, for its item was never proven; the pin `bypass=bit_equal` is refused now. RM3's folder stands, without `bypass.zig`.
+It lies at 01a3f154.
+
 **RM1. Bypass's key: the unknowns each element reads, a limiting model's previous point and the committed state, compared by bits; the fields through `Stage.setField`, the class for P2.**
 *Gone since 26 December 2026*, with RM2 and RM4, by the owner's yes: only a pin reached it, and it skipped 0.06 to 4.7% of BSIM4's evaluations where its line asked for 30%.
 The brief keys P1 and P2 on "the model row, the unknowns read and the
@@ -6535,7 +6538,7 @@ where the deck without it is 1.5e-11; the other three are no further than their 
 ## Replay on a budget (`ce-budget`; branch `replay`)
 
 **RB1. Replay is a third bypass, and what it keeps has planes of its own.**
-`plan.Bypass.budget` beside `none` and `bit_equal`: a pin, a class
+`plan.Bypass.budget` beside `none` (and `bit_equal`, until 26 December 2026): a pin, a class
 (tolerance), an item the planner may choose (`Item.replay_budget`). The
 staged cells go on holding what their readers want, currents and charges at
 the iterate and the partials, so the pulls, the step's charges and the
