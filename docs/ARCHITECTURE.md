@@ -810,14 +810,13 @@ binds.
 is a `Known(T)`: the value and its `Evidence` (the brief's labels). A number
 nobody measured is absent, and the planner refuses to price a path whose
 rows are absent instead of guessing. A field the schema does
-not know is a parse error. Host: cores, sockets, memory channels, NUMA nodes,
-stream rate, the factor's pair price, width and thread scaling, and per
+not know is a parse error, and a saved calibration that holds one is left aside
+with a sentence. Host: cores, the factor's prices, width and thread scaling, and per
 model its width, evaluation rows and thread scaling. It holds nothing of a
 card. An example file and a calibrated one are in `tests/placement/machines/`.
 
 `Features` is filled by three owners (requests 7 to 9): the circuit
-(counts, shares, device batches), the symbolic factorisation (nnz(L+U), F,
-widest front) and the analysis (family, iterations, steps, lanes).
+(counts, shares, device batches), the symbolic factorisation (nnz(L+U), F) and the analysis (family, iterations, steps, lanes).
 
 ## 15. The slice (`src/run/`, `src/analysis/op.zig`, `src/technique/`, `src/solver/`)
 
