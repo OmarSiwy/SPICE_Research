@@ -16,6 +16,8 @@ The line, set on 25 December 2026 before it was built, on the 18 circuits of `ro
 3. Where 32 harmonics were enough no byte changes.
 4. `.pac`, a line of the author's: the sidebands from -3 to 3 of every node within 2e-3 of the largest of them, or a number
    within four times.
+The first run was stopped after nine rows: the script took the last letter of `100meg` for giga and swept to a thousand times
+the clock. The line is as it was.
 Missed is recorded as missed. A circuit whose period 256 harmonics do not find is named and counts for nothing.
 """
 import concurrent.futures
@@ -27,7 +29,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from rough import CIRCUITS, SECOND, tables  # noqa: E402
+from rough import CIRCUITS, SECOND, hertz_of, tables  # noqa: E402
 
 TOLD = re.compile(r"about ([0-9.e+-]+) of (itself|the largest)")
 PERF = os.environ.get("PERF", "perf")
@@ -67,7 +69,7 @@ def distance(kind, got, true):
 
 def one(job):
     name, (body, tone, output, source), kind, programs = job
-    hertz = float(re.match("[0-9]+", tone)[0]) * {"g": 1e9, "e": 1e6}[tone[-1]]
+    hertz = hertz_of(tone)
     head = f"settled\n{body}"
     if kind == "noise":
         sweep = f"dec 1 {hertz * 1e-4:g} {hertz:g}"
