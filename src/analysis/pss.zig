@@ -265,16 +265,15 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 
 /// Writes for each lane that converged the unknown whose wave a period in time from its start does not keep, and how far it is off by its mean or its
 /// first harmonic, over its swing (DECISIONS P15); null where a step of it fails. `had[unknown, lane]` is the wave found at `samples` points. A run of `look`
-/// steps a sample serves a lane where it keeps them all and no source has more between the samples than in them; else one of `steps_checked` decides.
-fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, starts: []const f64, periods: []const f64, had: []const Wave, samples: usize, look: u32, outcome: registry.analysis.Outcome) Allocator.Error!void {
+/// steps serves a lane where it keeps them all and no source has more between the samples than in them; else one of `steps_checked` or more decides.
+fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, starts: []const f64, periods: []const f64, had: []const Wave, samples: usize, look: usize, outcome: registry.analysis.Outcome) Allocator.Error!void {
     const count = lanes.count();
     assert(had.len == starts.len and periods.len == count);
     const stands = try gpa.alloc(bool, count);
     defer gpa.free(stands);
     for (stands, lanes.rows) |*stood, row| stood.* = !outcome.converged[row.index()];
-    for ([_]usize{ look, @max(2, @divCeil(steps_checked, samples)) }) |per_sample| {
+    for ([_]usize{ look, @max(steps_checked, 2 * samples) }) |steps| {
         if (std.mem.findScalar(bool, stands, false) == null) return;
-        const steps = per_sample * samples;
         var flow = try rerun(T, gpa, context, lanes, table, starts, periods, @intCast(steps));
         defer flow.deinit(gpa);
         for (lanes.rows, stands, periods, flow.failed, 0..) |row, *stood, length, failed, lane| if (!stood.*) {
@@ -447,8 +446,8 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     defer gpa.free(had);
     @memset(had, .{});
     for (0..steps) |step| for (had, orbit.point(step)[0..had.len]) |*wave, value| wave.add(step, steps, value);
-    // Two steps for one of the period's own: on its own grid it is what it was.
-    try strayedFrom(T, gpa, context, lanes, table, starts[0 .. n * count], periods, had, steps, 2, outcome);
+    // On its own grid the period is what it was; with half the steps it is off by three times what it is itself, the rule being of second order.
+    try strayedFrom(T, gpa, context, lanes, table, starts[0 .. n * count], periods, had, steps, @max(1, steps / 2), outcome);
 }
 
 /// One period of the flow from `starts` over `periods`, without
@@ -514,7 +513,7 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
         defer gpa.free(had);
         @memset(had, .{});
         for (had, 0..) |*wave, unknown| for (values[unknown * samples ..][0..samples], 0..) |value, sample| wave.add(sample, samples, value);
-        try strayedFrom(T, gpa, context, one, table, outcome.values[row_index * n ..][0..n], &.{result.period}, had, samples, 1, outcome);
+        try strayedFrom(T, gpa, context, one, table, outcome.values[row_index * n ..][0..n], &.{result.period}, had, samples, samples, outcome);
     }
     outcome.steps[row_index] = .{ .iterations = result.krylov, .factors = result.iterations };
     const waveform = &outcome.waveforms[row_index];
