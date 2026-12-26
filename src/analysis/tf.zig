@@ -19,9 +19,9 @@
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Drive = struct`: what makes a current source of one.
+//! - `pub const Context`: what one lane batch runs on (`small_signal`).
 //! - `pub const Params = struct`: one transfer function.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
@@ -38,7 +38,6 @@ const registry = @import("registry");
 const small_signal = @import("small_signal");
 const laneIndex = core.lanes.laneIndex;
 const sparse_lu = solver.linear.sparse_lu;
-const direct = solver.linear.direct;
 const Circuit = core.circuit.Circuit;
 
 /// The name a user asks for.
@@ -67,6 +66,9 @@ pub const SourceId = core.Handle("voltage_source");
 /// from, the node it brings it to, and its amperes a volt.
 pub const Drive = struct { from: core.circuit.NodeId, into: core.circuit.NodeId, siemens: f64 };
 
+/// What one lane batch runs on.
+pub const Context = small_signal.Context;
+
 /// One transfer function.
 pub const Params = struct {
     /// The row of the session's `op` table it linearises at.
@@ -84,20 +86,6 @@ pub const Params = struct {
 /// A transfer function needs its operating point first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
     return .{ .analyses = .{ "op", "", "", "" }, .params = .{ params.operating_point, 0, 0, 0 }, .count = 1 };
-}
-
-/// What one lane batch runs on, as an operating point's.
-pub fn Context(comptime T: type) type {
-    return struct {
-        circuit: *const Circuit,
-        layout: assembly.Layout,
-        system: *const T.System,
-        linear: direct.Symbolic,
-        accuracy: core.Accuracy,
-        pool: *exec.Pool,
-        width: exec.Width,
-        site: assembly.Site,
-    };
 }
 
 /// Runs one lane batch of transfer functions on `technique`: lane `l` is

@@ -12,6 +12,7 @@
 //! for `G` and `C`; the step-size devices linearised at zero).
 //!
 //! Contents:
+//! - `pub fn Context(comptime T: type) type`: what a lane batch of small-signal rows runs on.
 //! - `pub fn Linearized(comptime T: type) type`: `G` and `C` of a lane batch of operating points.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const T.System, lane_count: u32) Allocator.Error!Self`
 //!     - `pub fn deinit(linearized: *Self, gpa: Allocator) void`
@@ -25,9 +26,24 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
+const solver = @import("solver");
 const assembly = @import("assembly");
 const laneIndex = core.lanes.laneIndex;
 const Circuit = core.circuit.Circuit;
+
+/// What a lane batch of small-signal rows runs on, as an operating point's.
+pub fn Context(comptime T: type) type {
+    return struct {
+        circuit: *const Circuit,
+        layout: assembly.Layout,
+        system: *const T.System,
+        linear: solver.linear.direct.Symbolic,
+        accuracy: core.Accuracy,
+        pool: *exec.Pool,
+        width: exec.Width,
+        site: assembly.Site,
+    };
+}
 
 /// `G` and `C` at the operating point of each of `lane_count` lanes, on
 /// technique `T` (its `System`, `Planes`, `stampLinear`, `assemble` and

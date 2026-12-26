@@ -25,10 +25,10 @@
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const carried_noise: device.Carried`: the kinds of source it reads.
 //! - `pub const Port = struct`: two nodes.
+//! - `pub const Context`: what one lane batch runs on (`small_signal`).
 //! - `pub const Params = struct`: one sweep.
 //! - `pub const column_names`: a row's five values.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
@@ -46,7 +46,6 @@ const registry = @import("registry");
 const small_signal = @import("small_signal");
 const laneIndex = core.lanes.laneIndex;
 const sparse_lu = solver.linear.sparse_lu;
-const direct = solver.linear.direct;
 const noise_sources = small_signal.noise_sources;
 const Circuit = core.circuit.Circuit;
 const NodeId = core.circuit.NodeId;
@@ -75,6 +74,9 @@ pub const iterations_estimate = 0;
 /// A port: its nodes.
 pub const Port = struct { plus: NodeId, minus: NodeId = core.circuit.ground };
 
+/// What one lane batch runs on.
+pub const Context = small_signal.Context;
+
 /// One sweep.
 pub const Params = struct {
     /// The row of the session's `op` table it linearises at.
@@ -92,20 +94,6 @@ pub const column_names = [_][]const u8{ "frequency", "port", "with", "re", "im" 
 /// A sweep needs its operating point first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
     return .{ .analyses = .{ "op", "", "", "" }, .params = .{ params.operating_point, 0, 0, 0 }, .count = 1 };
-}
-
-/// What one lane batch runs on, as `noise`'s.
-pub fn Context(comptime T: type) type {
-    return struct {
-        circuit: *const Circuit,
-        layout: assembly.Layout,
-        system: *const T.System,
-        linear: direct.Symbolic,
-        accuracy: core.Accuracy,
-        pool: *exec.Pool,
-        width: exec.Width,
-        site: assembly.Site,
-    };
 }
 
 /// Runs one lane batch of sweeps on `technique`: lane `l` is session row
