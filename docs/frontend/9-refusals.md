@@ -37,8 +37,8 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 
 | Not built | Instead |
 |---|---|
-| `E` or `G` with `table`, `poly`, `laplace` | `value=` ([elements](3-elements.md#b-and-values-that-follow-the-circuit)); Verilog-A models, built into the engine |
-| a value that follows a current or the time; a source's, an inductor's or a parameter's that follows a voltage | a B, an E, a G, an R or a C by voltages ([elements](3-elements.md#b-and-values-that-follow-the-circuit)) |
+| `E` or `G` with `laplace`, `freq` or a gate (`and`, `or`) | an RC for a pole, `value=` for a gate ([elements](3-elements.md#b-and-values-that-follow-the-circuit)); Verilog-A models, built into the engine |
+| a value that follows the time, or the current of anything but a voltage source; a source's, an inductor's or a parameter's that follows a voltage | a B, an E, a G, an R or a C by voltages and `i(v1)` ([elements](3-elements.md#b-and-values-that-follow-the-circuit)) |
 | `.dc` over a switch with `vh` | a slow ramp and `.tran` |
 | `P`, coupled lines | one `O` or `T` a line, without what they couple |
 | a switch under `.pss`, `.hb`, what rests on them, and `.trannoise` | `.tran` until it repeats, and `.four` or `.fft` |
@@ -86,6 +86,7 @@ Of several values on one `.param` card, `.param b=1 a=b * 2`, the second ends at
 - A MESFET of level 2 whose gate stands at its flat band, some 0.87 V, has no small signal and no transient here: the run says `NOT COMPLETE`. ngspice goes on with ten million farads at the gate, for its formula divides by a depth that is 0 there. With 10 ohms at source and drain (`rs`, `rd`) or 50 at the gate (`rg`) both programs answer, and alike to four digits.
 - The noise of a BSIM1 or BSIM2 transistor, level 4 or 5, is that of its own current and slope here. ngspice takes for both the number of the place where it keeps them, siemens and amperes where there are micros, so its channel noise came out 477 times ours on a plain transistor.
 - The flicker noise of a JFET or MESFET goes by the current in its channel; ngspice adds that of a conducting gate. With the gate reverse biased, as it is used, the two agree.
+- HICUM's smallest noises, `ibci`, `ijbcx` and `ijsc`, have the current of `gmin` in them in ngspice, some 4e-13 V, and not here.
 - Of an option named twice on one card, `.option temp=77 temp=1`, the last counts here and the first in ngspice. On two cards the last counts in both.
 - `.options tnom` holds for VBIC too, and `af` is 1 where a BSIM2 card leaves it out, as ngspice's manual says; the program does neither.
 - The small signal of `sqrt(x)` where `x` is exactly 0 is 0 here and 1e32 in ngspice; by hand it is infinite.

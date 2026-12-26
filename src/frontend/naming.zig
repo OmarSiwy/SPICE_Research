@@ -113,7 +113,7 @@ pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []c
         // A coil is its inductance: what else the core's has, its deck did not write.
         if (std.mem.startsWith(u8, column, "lrs.") and !std.mem.endsWith(u8, column, ".l")) continue;
         const inside = std.mem.cutSuffix(u8, std.mem.cutPrefix(u8, column, "i(") orelse "", ")") orelse "";
-        if (inside.len == 0 or isCurrent(names.of(inside))) try columns.append(arena, at);
+        if (inside.len == 0 or isCurrent(names.of(inside), isAlone(result, inside))) try columns.append(arena, at);
     }
     // A pole-zero asked for one kind of roots that has the other alone.
     if (columns.items.len == 0 and without.len > 0) {
@@ -221,17 +221,26 @@ fn parted(arena: Allocator, names: *const Names, result: Result) Allocator.Error
 /// Whether an unknown of `element` is a current its deck can ask for: that
 /// of a voltage source, of a coil, of an E, of a B that gives volts or of an H's output. What else a
 /// device solves for inside is its own.
-fn isCurrent(element: ?Names.Part) bool {
+fn isCurrent(element: ?Names.Part, is_alone: bool) bool {
     const found = element orelse return false;
-    if (found.drives) return false;
+    if (found.drives or found.name[0] == hidden) return false;
     return switch (leafOf(found.name)) {
         'v', 'e', 'b', 't', 'o', 'y' => true,
         // Its own, or that of the wire before a coupled one, whose second is the wire's volts'.
         'l' => std.mem.eql(u8, found.part, "0"),
-        // Its first unknown is the current it follows.
-        'h' => std.mem.eql(u8, found.part, "1"),
+        // A linear one's first unknown is the current it follows; a source by formula has its own alone.
+        'h' => is_alone or std.mem.eql(u8, found.part, "1"),
         else => false,
     };
+}
+
+/// Whether the device of `current`, one its first by the core's name, has no second.
+fn isAlone(result: Result, current: []const u8) bool {
+    if (!std.mem.endsWith(u8, current, ".0")) return false;
+    const device = current[0 .. current.len - 1];
+    return for (result.varnames) |other| {
+        if (other.len == current.len + "i()".len and std.mem.startsWith(u8, other, "i(") and std.mem.eql(u8, other["i(".len..][0..device.len], device) and other[other.len - 2] == '1') break false;
+    } else true;
 }
 
 /// The letter of the element `name`, its path before it left out.

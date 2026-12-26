@@ -576,6 +576,24 @@ test "powers inside each other in a measurement are refused before they fill the
     try testing.expectEqual(6, notes.rows.items[0].line);
 }
 
+test "a sum without braces among the coefficients of a poly is told, and nothing else there is" {
+    // Oracle: ngspice 45 on `poly(1) (a,0) 1+2 3` at 2 V: 7, of 1 and 3; worked out it is 9. A number, its sign and its unit are plain.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, u32, f64 }{
+        .{ "1+2 3", 1, 9 },         .{ "{1+2} 3", 0, 9 },   .{ "1 +3", 0, 7 },
+        .{ "-1 -3", 0, -7 },        .{ "1e+0, 3e-0", 0, 7 }, .{ "1V 3Volt", 0, 7 },
+        .{ "'1+2' 3*1 4/2", 1, 17 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, try arena.allocator().print("sum\nva a 0 2\nrl y 0 1k\ne1 y 0 poly(1) (a,0) {s}\n.op\n", .{case[0]}));
+        try testing.expectApproxEqRel(case[2], try last(told.results[0], "v(y)"), 1e-9);
+        try testing.expectEqual(case[1], notes.warnings);
+    }
+}
+
 test "a minus between an operator and a power is told where ngspice reads it otherwise, and only there" {
     // Oracle: the value by mathematics, the minus being of the power behind it; ngspice 47 on each deck: another number on those with a
     // line here (5 for the first), the same on the others. Neither kit has such a formula.
@@ -2148,7 +2166,8 @@ test "what cannot run is refused by name and line" {
     defer tells = true;
     const Case = struct { []const u8, frontend.Code, u32 };
     for ([_]Case{
-        .{ "t\nv1 a 0 1\nb1 a 0 v=i(v1)\n.op\n", .unsupported, 3 },
+        .{ "t\nl1 a 0 1\nb1 b 0 v=i(l1)\n.op\n", .unknown, 3 },
+        .{ "t\nv1 a 0 1\nv2 b 0 {1+i(v1)}\n.op\n", .unsupported, 3 },
         .{ "t\n.tran 1p 5n\n.end\n", .form, 1 },
         .{ "v1 a 0 1\n.op\n", .form, 1 },
         .{ "t\nr1 0 0 1k\nx1 a s\n.subckt s p\n.ends\n.dc temp 0 10 10\n", .form, 1 },
@@ -2176,11 +2195,7 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nd1 a 0 d\n.model d d rsw=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 ketac=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 mult_i=1.2\n.op\n", .unsupported, 4 },
-        .{ "t\nv1 a 0 1\nr1 a 0 r='1+i(v1)'\n.op\n", .unsupported, 3 },
-        .{ "t\nv1 a 0 1\nr1 a 0 r='1+1e-30*i(v1)'\n.op\n", .unsupported, 3 },
-        .{ "t\nv1 a 0 1\nr1 a 0 r='1+i(v1)-i(v1)'\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 r='1+0**v(a)'\n.op\n", .unsupported, 3 },
-        .{ "t\nv1 a 0 1\nr1 a 0 r='-min(0,i(v1))'\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\n.param x='v(a)'\nr1 a 0 {x}\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 {1+0*v(a}\n.op\n", .expression, 3 },
         .{ "t\nv1 a 0 1\nc1 a 0 mc l=1u w=1u\n.model mc c thick=1n\n.op\n", .unsupported, 4 },
