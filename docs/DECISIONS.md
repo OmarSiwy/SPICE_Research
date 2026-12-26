@@ -5241,8 +5241,9 @@ by hand (`research/stranger/transient/corners_near.py`) 384 are right for 364; t
 - *Missed: the instructions.* A deck of a thousand clocks, their resistors and nothing else takes 1.07% more where 0.5 were allowed, four instructions a clock and attempt; a thousand gates 0.003%.
 - *One of `remembered.py` is wrong without a word that was wrong with one:* a sampler whose third pulse, at 79 s, has edges of 13 fs, 0.134 V for 0.044. Fifteen digits do not tell the ends of that edge apart, so it is one corner, and the switch sees its
 control fall over the whole next step. Not told: a jump is written the same way, as two times a rounding apart, and is right.
-- *Open, silent, a lead:* what arrives through a transmission line. Its far end has corners of its own, the source's and the delay, on which no step lands, and its history is read by interpolation. Of 40 packets behind a line 16 are wrong without a word: eight
-that are shorter than the shortest step are lost, and of eight the amount is wrong, up to 688 V and 16,590 V for 1 at delays of 0.1 and 0.03 s.
+- *Open, silent, a lead:* what arrives through a transmission line. Its far end has corners of its own, the source's and the delay, on which no step lands, and its history is read by interpolation. Of 40 packets behind a line 16 are wrong without a word. The
+eight that are lost whole are all narrower than ten shortest steps, 0.4 to 8.2, and no two points of a line's history lie nearer than that (`device/assembly/lines.zig`, `accept`); of the eight others, 16 to 152 wide, the amount is wrong, up to 688 V and
+16,590 V for 1 at delays of 0.1 and 0.03 s. By reading, not tried.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
