@@ -4,7 +4,8 @@ columns. Two programs side by side.
 
 Usage: python3 -I everycard.py <circuit-spice before> <circuit-spice after> [<ngspice>]
 One line a card and circuit: how each program ended, and whether what they wrote is the same bytes. `no body` is the planner's choice refused by the run, `signal`
-a crash; "over 120 s" is an answer. With an ngspice the `.ac` of the amplifiers is held against it at three frequencies, over the largest volts of each.
+a crash; "over 120 s" is an answer. With an ngspice `.ac` at three frequencies and `.noise` at one are held against it, on the amplifiers and on
+the SRAM with its cells set. `-` for both programs leaves the table out: python3 -I everycard.py - <circuit-spice> <ngspice>.
 Ends with the number of cards that the second program ends by `no body`, by a signal, or, for `.op`, `.dc` and `.tran`, with other bytes than the first.
 Why it is here: until `small-signal-solver` twelve kinds of card did not run on either circuit, and nobody had tried one on a mesh that is torn. `everycard.txt` is
 its table of 26 December 2026, 9b6979a9 against 4ea264fb. The SRAM starts cold there, so its cells stand balanced between their two states, and `.pz` finds no pole."""
@@ -42,8 +43,9 @@ def amplifiers(count=300, side=16, seed=1):
     return "\n".join(lines) + "\n"
 
 
-def sram(rows=32, columns=64):
-    """`src/bench/circuits/sram.zig` as a deck, by a level 1 card; its loads are written as currents, for a resistor would join each cell to the mesh."""
+def sram(rows=32, columns=64, holds=False):
+    """`src/bench/circuits/sram.zig` as a deck, by a level 1 card; its loads are written as currents, for a resistor would join each cell to the mesh.
+    Started cold its cells stand between their two states; where it `holds`, a `.nodeset` gives them a checkerboard."""
     lines = [".model n nmos level=1 vto=0.5 kp=1m", "vdd p0_0 0 1.8", "{input}"]
     for r in range(rows):
         for c in range(columns):
@@ -61,6 +63,8 @@ def sram(rows=32, columns=64):
             for own, other, width, line in (("q", "qb", wide, "bl"), ("qb", "q", narrow, "bb")):
                 lines += [f"bl{own}{r}_{c} p{r}_{c} {own}{r}_{c} i='v(p{r}_{c},{own}{r}_{c})/20k'", f"m{own}{r}_{c} {own}{r}_{c} {other}{r}_{c} 0 0 n w={width}u l=1u",
                           f"c{own}{r}_{c} {own}{r}_{c} 0 10f", f"ma{own}{r}_{c} {line}{c}_{r} w{r}_{c} {own}{r}_{c} 0 n w=1u l=1u"]
+        if holds:
+            lines.append(".nodeset " + " ".join(f"v(q{r}_{c})={1.8 * ((r + c) % 2)} v(qb{r}_{c})={1.8 * ((r + c + 1) % 2)}" for c in range(columns)))
     return "\n".join(lines) + "\n"
 
 
@@ -103,35 +107,40 @@ def ended(program, deck):
     return ("runs" if told.returncode == 0 and wrote else f"exit {told.returncode} without a word"), wrote
 
 
-def against_ngspice(program, ngspice):
-    """`.ac` of the amplifiers at 1 kHz, 1 MHz and 1 GHz: the furthest node of ours from ngspice's, over the largest of the frequency."""
+def against_ngspice(program, ngspice, name, deck, noises):
+    """`.ac` at 1 kHz, 1 MHz and 1 GHz, the furthest node of ours from ngspice's over the largest volts, and `.noise` at 1 kHz of the nodes named."""
     import numpy
 
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend"))
     from corpus import plots_of
 
-    deck = "amplifiers\n" + CIRCUITS[0][1].replace("{input}", "vin in 0 0.55 ac 1")
-    tables = []
-    for name, tight in (("ours", ".options reltol=1e-6\n"), ("ngspice", ".options reltol=1e-6\n")):
+    def table(ours, cards, column):
         with tempfile.TemporaryDirectory(dir="/dev/shm") as folder:
             with open(f"{folder}/d.cir", "w") as file:
-                file.write(f"{deck}{tight}.ac dec 1 1k 1g\n.end\n")
-            command = [program, f"{folder}/d.cir", f"out={folder}/o.raw", "format=raw"] if name == "ours" else [ngspice, "-b", "-r", f"{folder}/o.raw", f"{folder}/d.cir"]
-            subprocess.run(command, capture_output=True, timeout=600)
-            _, columns, rows = next(plot for plot in plots_of(open(f"{folder}/o.raw", "rb").read()) if plot[0].startswith("AC"))
-            tables.append({column.lower(): numpy.array([rows.at(row, at) for row in range(len(rows))]) for at, column in enumerate(columns)})
-    ours, theirs = tables
+                file.write(f"{name}\n{deck}.options reltol=1e-6\n{cards}\n.end\n")
+            command = [program, f"{folder}/d.cir", f"out={folder}/o.raw", "format=raw"] if ours else [ngspice, "-b", "-r", f"{folder}/o.raw", f"{folder}/d.cir"]
+            told = subprocess.run(command, capture_output=True, text=True, timeout=1800)
+            plots = plots_of(open(f"{folder}/o.raw", "rb").read()) if os.path.exists(f"{folder}/o.raw") else []
+        for _, columns, rows in plots:
+            if column in columns:
+                return {title.lower(): numpy.array([rows.at(row, at) for row in range(len(rows))]) for at, title in enumerate(columns)}
+        raise SystemExit(f"{name}, {cards}: no {column} from {'ours' if ours else 'ngspice'}: {(told.stdout + told.stderr)[-300:]}")
+
+    ours, theirs = (table(which, ".ac dec 1 1k 1g", "frequency") for which in (True, False))
     nodes = sorted(column for column in ours if column.startswith("v(") and column in theirs)
     for hertz in (1e3, 1e6, 1e9):
-        row, other = (int(numpy.argmin(abs(table["frequency"].real - hertz))) for table in tables)
+        row, other = (int(numpy.argmin(abs(found["frequency"].real - hertz))) for found in (ours, theirs))
         assert abs(ours["frequency"][row].real / hertz - 1) < 1e-6 and abs(theirs["frequency"][other].real / hertz - 1) < 1e-6
-        largest = max(abs(theirs[node][other]) for node in nodes)
-        off, node = max((abs(ours[node][row] - theirs[node][other]) / largest, node) for node in nodes)
-        print(f".ac at {hertz:g} Hz against ngspice: {len(nodes)} nodes, furthest {off:.1e} of the largest at {node}; v(o58) {abs(ours['v(o58)'][row]):.6g} for {abs(theirs['v(o58)'][other]):.6g}")
+        one, two = (numpy.array([found[node][at] for node in nodes]) for found, at in ((ours, row), (theirs, other)))
+        off, moved = abs(one - two), abs(two) > 1e-6
+        print(f"{name}, .ac at {hertz:g} Hz: {len(nodes)} nodes, furthest {off.max() / abs(two).max():.1e} of the largest at {nodes[off.argmax()]}; of the {moved.sum()} over a microvolt {(off[moved] / abs(two[moved])).max():.1e} of itself at most")
+    for node in noises:
+        one, two = (table(which, f".noise v({node}) vin lin 1 1k 1k{'' if which else ' 1'}", "onoise_spectrum")["onoise_spectrum"][0].real for which in (True, False))
+        print(f"{name}, .noise at {node}, 1 kHz: {one:.6g} for {two:.6g} V/rtHz, {abs(one / two - 1):.1e} apart")
 
 
 if __name__ == "__main__":
-    asked = [(name, card, f"{name}\n{deck.replace('{input}', source)}{text}\n.end\n") for name, deck, output, level in CIRCUITS for card, source, text in cards(output, level)]
+    asked = [] if sys.argv[1] == "-" else [(name, card, f"{name}\n{deck.replace('{input}', source)}{text}\n.end\n") for name, deck, output, level in CIRCUITS for card, source, text in cards(output, level)]
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         both = list(pool.map(lambda job: [ended(program, job[2]) for program in sys.argv[1:3]], asked))
     broken = 0
@@ -141,5 +150,8 @@ if __name__ == "__main__":
         broken += bad
         print(f"{name:24} {card:12} before: {before:32} after: {after:32} {same}{'  BROKEN' if bad else ''}")
     if len(sys.argv) > 3:
-        against_ngspice(sys.argv[2], sys.argv[3])
+        held = sram(holds=True)
+        against_ngspice(*sys.argv[2:4], "amplifiers", CIRCUITS[0][1].replace("{input}", "vin in 0 0.55 ac 1"), ["o58"])
+        against_ngspice(*sys.argv[2:4], "SRAM from its word lines", held.replace("{input}", "vin in 0 0 ac 1"), ["bl5_3", "q3_5"])
+        against_ngspice(*sys.argv[2:4], "SRAM from its supply", held.replace("{input}", "vin in 0 0").replace("vdd p0_0 0 1.8", "vdd p0_0 0 1.8 ac 1"), [])
     sys.exit(broken)
