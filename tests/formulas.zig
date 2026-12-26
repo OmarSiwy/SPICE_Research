@@ -263,6 +263,24 @@ test "a root of a node that falls to zero: a source stands there after it, a loa
     try testing.expect(last > 0.99e-6 and last <= 1e-6);
 }
 
+test "a run of a second that begins with a hundred edges in as many nanoseconds goes to its end" {
+    // Oracle: by hand. The cell behind its pass gate holds what the last edges wrote, through a gate that inverts: the
+    // input ends low, so the gate stands at 1.8 V, and the cell a threshold of 0.5 V under it. Over a thousand of
+    // the steps are under 1,000 of the run's shortest, and none of them creeps.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var text: std.ArrayList(u8) = .empty;
+    try text.appendSlice(arena.allocator(), "burst\nvdd vdd 0 1.8\nvin in 0 pwl(0 0");
+    for (0..100) |edge| try text.print(arena.allocator(), "\n+ {d}n {s} {d}.1n {s}", .{ edge + 1, if (edge % 2 == 0) "0" else "1.8", edge + 1, if (edge % 2 == 0) "1.8" else "0" });
+    try text.appendSlice(arena.allocator(), ")\nm1 out in 0 0 n w=1u l=0.2u\nm2 out in vdd vdd p w=2u l=0.2u\nm3 cell vdd out 0 n w=1u l=0.2u\nc1 out 0 10f\nc2 cell 0 30f\n" ++
+        ".model n nmos level=1 vto=0.5 kp=100u\n.model p pmos level=1 vto=-0.5 kp=40u\n.tran 20m 1\n");
+    const held = try only(arena.allocator(), text.items);
+    const points = held.data.len / held.varnames.len;
+    try testing.expectEqual(@as(f64, 1), try at(held, points - 1, "time"));
+    try testing.expectApproxEqAbs(@as(f64, 1.3), try at(held, points - 1, "v(cell)"), 0.01);
+    try testing.expect(points > 1100);
+}
+
 test "a switch that its own closing opens ends its run and says where" {
     // Oracle: by hand, no state is steady: closed, its 20 ohm under 380 pull the node far below the 0.1 V it opens at;
     // open, the node follows the source over the 0.5 V it closes at, from 5 ns on. ngspice 47 stops there with "Timestep too small".

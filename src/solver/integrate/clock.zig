@@ -145,7 +145,7 @@ pub const State = struct {
     lands: bool = false,
     /// Whether the attempt starts from the accepted point itself, for one that was carried on from it was lost.
     unguessed: bool = false,
-    /// Accepted steps in a row, up to the last, that were under `policy.creeping_step` of the shortest.
+    /// Accepted steps in a row, up to the last, that crept (`policy.creeps`).
     creeping: u32 = 0,
     /// Accepted steps; 0 before the first.
     accepted: u32 = 0,
@@ -387,7 +387,7 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
         },
         .fixed => {},
     };
-    next.creeping = if (next.taken < policy.creeping_step * lane.grid.step_min) state.creeping + 1 else 0;
+    next.creeping = if (policy.creeps(next.taken, lane.grid)) state.creeping + 1 else 0;
     if (next.creeping > policy.creeping_max) next.status = .failed;
     if (next.time >= lane.end - lane.grid.merge) next.status = .done;
     return .{ next, .accepted };
@@ -493,19 +493,22 @@ test "a lane that keeps failing Newton fails under the shortest step; its neighb
 }
 
 test "a run that creeps ends, and one longer step sets it free" {
-    // Oracle: by hand. The shortest step is 2e-11 s. Of steps of 500 of them, each accepted, `creeping_max` stand and the
-    // next ends the run, though none failed; with one of 2,000 among them the count begins anew.
-    const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .gear2 };
-    for ([_]bool{ false, true }) |freed| {
-        var state: State = .init(lane, 10);
+    // Oracle: by hand. In a run of 10 s the shortest step is 2e-11 s, and one of 10 of them creeps; in one of 10 ns it is
+    // 1e-21, and one of 500 of them, 5e-19 s, creeps too. Each accepted, `creeping_max` stand and the next ends the run,
+    // though none failed; with one of 5,000 shortest among them the count begins anew.
+    for ([_]Lane{
+        .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .gear2 },
+        .{ .end = 1e-8, .print_step = 1e-10, .grid = .of(1e-10), .kind = .ngspice, .method = .gear2 },
+    }, [_]f64{ 10, 500 }) |lane, times| for ([_]bool{ false, true }) |freed| {
+        var state: State = .init(lane, lane.end);
         for (0..policy.creeping_max + 1) |k| {
             try testing.expectEqual(Status.running, state.status);
-            state.proposed = if (freed and k == 7) 2000 * lane.grid.step_min else 500 * lane.grid.step_min;
-            state, const result = verdict(lane, &.{10}, (propose(lane, &.{10}, state))[0], .{ .converged = true, .bound = 1, .promoted = 1 });
+            state.proposed = (if (freed and k == 7) 5000 else times) * lane.grid.step_min;
+            state, const result = verdict(lane, &.{lane.end}, (propose(lane, &.{lane.end}, state))[0], .{ .converged = true, .bound = 1, .promoted = 1 });
             try testing.expectEqual(Result.accepted, result);
         }
         try testing.expectEqual(if (freed) Status.running else Status.failed, state.status);
-    }
+    };
 }
 
 test "an attempt that ends in no number is tried again whole from the accepted point, and cut if that ends so too" {

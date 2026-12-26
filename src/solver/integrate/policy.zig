@@ -23,7 +23,7 @@
 //! Contents:
 //! - `pub const History = struct`: the charges, rates and steps the bound reads.
 //! - `pub const Verdict = struct`: one lane's outcome of a converged step.
-//! - `pub const creeping_step`, `pub const creeping_max`: how small, and how long in a row, before a run ends.
+//! - `pub const creeping_max`: how many steps in a row may creep.
 //! - `pub const Grid = struct`: the run's constants of ngspice's grid.
 //!     - `pub fn of(step_max: f64) Grid`
 //! - `pub fn bounds(method: coefficients.Method, orders: []const u8, history: History, accuracy: core.Accuracy, out: []f64, pool: *exec.Pool, width: exec.Width) void`
@@ -32,6 +32,7 @@
 //! - `pub fn stepMax(asked: f64, print_step: f64, end: f64) f64`
 //! - `pub fn firstStep(print_step: f64, end: f64, grid: Grid, first_breakpoint: f64) f64`
 //! - `pub fn afterLanding(next: f64, saved: f64, gap: f64, grid: Grid) f64`
+//! - `pub fn creeps(step: f64, grid: Grid) bool`
 //! - `pub fn floor(step: f64, last: f64, grid: Grid) ?f64`
 
 const std = @import("std");
@@ -69,11 +70,9 @@ pub const Verdict = struct {
     order: u8,
 };
 
-/// A step under this many of the shortest is one no healthy run stays at, and after this many of them accepted in a
-/// row the run ends as if at the shortest. A corner may lead through such steps, a few doublings long; a circuit
-/// without an answer keeps to them for ever, though none need fail and none be the shortest.
-pub const creeping_step = 1000;
-pub const creeping_max = 1000;
+/// Accepted steps in a row that creep (`creeps`) before a run ends as if at its shortest. A corner may lead through some, a few
+/// doublings long; a circuit without an answer keeps to them for ever, though none need fail and none be the shortest.
+pub const creeping_max = 10_000;
 
 /// The constants of ngspice's grid for one run, from its largest step.
 pub const Grid = struct {
@@ -202,6 +201,12 @@ pub fn afterLanding(next: f64, saved: f64, gap: f64, grid: Grid) f64 {
     assert(saved > 0);
     assert(gap > 0);
     return @max(@min(next, 0.1 * @min(saved, gap)), 2 * grid.step_min);
+}
+
+/// Whether a step of `step` seconds is one at which nothing in a circuit moves: under 1e-18 s, or, in a run so long that its shortest step
+/// is not far below that, under 20 of them. Not by the longest step alone: a run of 1 s may begin with 200 ns of edges (DECISIONS SC19).
+pub fn creeps(step: f64, grid: Grid) bool {
+    return step < @max(1e-18, 20 * grid.step_min);
 }
 
 /// The step a run takes after a rejection proposed `step` from a step of
