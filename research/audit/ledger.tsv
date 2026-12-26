@@ -51,6 +51,7 @@ sram_10k.tran	driver	sram_10k.tran.txt
 logic_1k.tran	driver	logic_1k.tran.txt	
 logic_10k.tran	driver	logic_10k.tran.txt	
 tran_chain_10k.tran	driver	tran_chain_10k.tran.txt	
+tran_chain_10k, rail	driver	tran_chain_10k_rail.txt	
 dc_sweep_1024.dc	driver	dc_sweep_1024.dc.txt	
 schmitfast.dc	driver	schmitfast.dc.txt	
 ladder_20.tran	driver	ladder_20.tran.txt	
