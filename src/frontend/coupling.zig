@@ -50,9 +50,10 @@ pub const sensed = 1e-6;
 /// The least that may be left of a coil, `1 - k^2` for a pair, where its current is sensed by an `F`. The node's row is in
 /// microsiemens, and what is left of it at the end of the elimination is that much of a millionth and what the circuit adds:
 /// under the least pivot of 1e-13 from `1 - k` = 5e-8 on, where no resistor lies in the coils' loop. An `H` has a row in
-/// ohms there, and sends the circuit to the exact factor.
+/// ohms there, and sends the circuit to the exact factor. At 1e-3 a deck of diodes and tolerances of 1e-7, 1 nV and 1 fA was
+/// seen to end early by the `F` and not by the `H`, for a cause not known yet; the bound is a decade above.
 // ponytail: asked of a body and not of a group, for one `H` takes the held factor from the whole circuit; a form whose rows stay in ohms if tight coils ever stand beside ten thousand transistors.
-const tight = 1e-3;
+const tight = 1e-2;
 
 /// What of a coil's own share may be left by rounding where its couplings take all of it (`k = 1`).
 const rounding = 1e-9;
@@ -152,7 +153,10 @@ pub fn of(elaborator: *Elaborator, template: *const Template, henries: []const f
     }
     if (firstImpossible(matrix, members.len)) |rank| {
         const name = elaborator.outline.files.wordAt(coils[members[rank]]);
-        return elaborator.refuse(.value, reader.named.items[rank], "no coils are coupled so: '{s}' and those named before it would give more energy than they were given, without end", .{name});
+        const several = for (roots) |root| {
+            if (root != 1) break ", for 'm=' divides a coil and leaves what couples it as it was, as in ngspice";
+        } else "";
+        return elaborator.refuse(.value, reader.named.items[rank], "no coils are coupled so: '{s}' and those named before it would give more energy than they were given, without end{s}", .{ name, several });
     }
     if (shares.len == 0) return .{};
     // On the diagonal stands now what is left of each coil beside those before it.
