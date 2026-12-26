@@ -368,13 +368,11 @@ fn sayStrayed(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
             try arena.print("v({s})", .{job.built.circuit.nodeName(.from(at))})
         else if (at >= nodes and at - nodes < sources.len) try arena.print("i({s})", .{sources[at - nodes].name}) else "a node inside a device";
         const percent = 100 * strayed.share;
-        const text = if (asked.shape == .harmonics) harmonics: {
-            const given = asked.shape.harmonics;
-            const solved = periodic.solvedWith(given);
-            const more = @min(solved, periodic.harmonics_max);
-            const advice = if (more > given) try arena.print("{d}, or for a '.pss' of 1024 steps", .{more}) else "a '.pss' of 1024 steps";
-            break :harmonics try arena.print("run once more in time from its own start, this period is not kept: {s} is off by {d:.1}% of its swing, and a slow node may be by more. {d} harmonics, solved with {d}, are too few: ask for {s}", .{ place, percent, given, solved, advice });
-        } else try arena.print("this is about a period that is not kept when it is run once more in time: {s} is off by {d:.1}% of its swing", .{ place, percent });
+        // Not more harmonics: a period told at 32 was further off at 64, and silent.
+        const text = if (asked.shape == .harmonics)
+            try arena.print("run once more in time from its own start, this period is not kept: {s} is off by {d:.1}% of its swing, and a slow node may be by more. {d} harmonics are too few here: ask for a '.pss' of 1024 steps", .{ place, percent, asked.shape.harmonics })
+        else
+            try arena.print("this is about a period that is not kept when it is run once more in time: {s} is off by {d:.1}% of its swing", .{ place, percent });
         try notes.once(&deck.outline.files, .unsettled, control.card, text);
     }
 }
