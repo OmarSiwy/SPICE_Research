@@ -40,8 +40,7 @@ fn at(elaborator: *Elaborator, from: u32, place: Place, nodes: u32, parallel: f6
     _ = cursor.word();
     for (0..nodes) |_| _ = cursor.nodeName();
     while (cursor.take(')')) {}
-    _ = cursor.peek();
-    const named = cursor.place();
+    const named = cursor.nextPlace();
     const scope = elaborator.outline.subcircuit(from, cursor.nodeName()) orelse return elaborator.refuse(.unknown, named, "no .subckt is called this", .{});
     const body = &elaborator.outline.scopes.items[scope];
     if (body.ports.len != nodes) return elaborator.refuse(.form, place, "this call names {d} nodes and its subcircuit {d}", .{ nodes, body.ports.len });

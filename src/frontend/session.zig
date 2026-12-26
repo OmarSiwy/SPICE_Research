@@ -349,8 +349,7 @@ pub const Asker = struct {
 
     /// The row of the source called next: a current source's is the voltage that drives it.
     pub fn source(asker: *Asker, cursor: *Cursor) Error!@FieldType(Row("ac"), "source") {
-        _ = cursor.peek();
-        const at = cursor.place();
+        const at = cursor.nextPlace();
         const word = cursor.word();
         for (asker.built.names.sources, 0..) |named, row| if (std.ascii.eqlIgnoreCase(named.name, word)) return .from(row);
         return asker.refuse(.unknown, at, "no source is called '{s}'", .{word});
@@ -358,8 +357,7 @@ pub const Asker = struct {
 
     /// `v(node)`, `v(node,node)` or `i(source)`: the unknown it is, and the one it is measured against, `.none` for ground.
     pub fn quantity(asker: *Asker, cursor: *Cursor) Error![2]core.UnknownId {
-        _ = cursor.peek();
-        const at = cursor.place();
+        const at = cursor.nextPlace();
         const what = cursor.name();
         if (!cursor.take('(')) return asker.refuse(.form, at, "an output is 'v(node)' or 'i(source)'", .{});
         const unknownOf = core.circuit.Circuit.unknownOf;
@@ -393,8 +391,7 @@ pub const Asker = struct {
 
     /// The node called next; ground is refused.
     fn node(asker: *Asker, cursor: *Cursor) Error!core.circuit.NodeId {
-        _ = cursor.peek();
-        const at = cursor.place();
+        const at = cursor.nextPlace();
         return asker.nodeCalled(cursor.word(), at);
     }
 

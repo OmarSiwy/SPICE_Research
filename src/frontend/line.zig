@@ -91,8 +91,7 @@ fn lossy(elaborator: *Elaborator, letter: u8, place: Place) Error!Line {
     const files = &evaluator.outline.files;
     var cursor = files.at(place);
     for (0..5) |_| _ = cursor.nodeName();
-    _ = cursor.peek();
-    const named = cursor.place();
+    const named = cursor.nextPlace();
     const model = try elaborator.cards.evaluate(evaluator, try elaborator.cards.find(evaluator, cursor.name(), named, null));
     if (model.letter != letter) return evaluator.refuse(.value, named, "this model is another element's", .{});
     var length = model.worth(if (letter == 'o') "len" else "length") orelse 0;

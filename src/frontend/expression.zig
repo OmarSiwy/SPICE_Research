@@ -303,8 +303,7 @@ pub const Evaluator = struct {
     }
 
     fn operand(evaluator: *Evaluator, cursor: *Cursor, closed: bool) Error!f64 {
-        _ = cursor.peek();
-        const place = cursor.place();
+        const place = cursor.nextPlace();
         // A run of signs is no nesting: each is taken here.
         var negative = false;
         var is_signed = false;

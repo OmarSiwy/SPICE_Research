@@ -255,8 +255,7 @@ fn isElement(evaluator: *Evaluator, name: Key) bool {
 }
 
 fn axisOf(evaluator: *Evaluator, cursor: *Cursor) Error!Axis {
-    _ = cursor.peek();
-    const place = cursor.place();
+    const place = cursor.nextPlace();
     const word = cursor.word();
     const target = try targetOf(evaluator, word, place);
     const start = try evaluator.value(cursor);
@@ -294,19 +293,16 @@ fn temperaturesOf(evaluator: *Evaluator, cursor: *Cursor) Error!Told {
 fn valuesOf(evaluator: *Evaluator, control: Control, cursor: *Cursor) Error!Told {
     const arena = evaluator.arena;
     var spread: enum { lin, dec, oct } = .lin;
-    _ = cursor.peek();
-    var place = cursor.place();
+    var place = cursor.nextPlace();
     var word = cursor.word();
     inline for (.{ "lin", "dec", "oct" }) |known| if (std.ascii.eqlIgnoreCase(word, known)) {
         spread = @field(@TypeOf(spread), known);
-        _ = cursor.peek();
-        place = cursor.place();
+        place = cursor.nextPlace();
         word = cursor.word();
         break;
     };
     if (std.ascii.eqlIgnoreCase(word, "param")) {
-        _ = cursor.peek();
-        place = cursor.place();
+        place = cursor.nextPlace();
         word = cursor.word();
     }
     const target = try targetOf(evaluator, word, place);

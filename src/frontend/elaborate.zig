@@ -443,8 +443,7 @@ pub const Elaborator = struct {
             for (0..nodes) |_| _ = cursor.nodeName();
         }
         while (cursor.take(')')) {}
-        _ = cursor.peek();
-        const named = cursor.place();
+        const named = cursor.nextPlace();
         const name = cursor.name();
         if (letter == 's') if (try elaborator.cards.choose(evaluator, name, null)) |found| {
             const model = try elaborator.cards.evaluate(evaluator, found);

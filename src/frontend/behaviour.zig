@@ -103,8 +103,7 @@ pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: 
     } else {
         placed.sensed = try followed(elaborator, template, third, place);
     }
-    _ = cursor.peek();
-    const at = cursor.place();
+    const at = cursor.nextPlace();
     var ahead = cursor;
     if (ahead.item()) |item| cursor = if (item.key == comptime names.of("gain")) ahead else cursor;
     const gain = try evaluator.value(&cursor);

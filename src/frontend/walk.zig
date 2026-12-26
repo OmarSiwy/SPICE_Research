@@ -254,10 +254,7 @@ const Walker = struct {
     /// The body whose card stands at `cursor`, behind its first word, empty yet and the one cards go to; its name.
     fn body(walker: *Walker, cursor: *Cursor) Error!Key {
         const arena = walker.arena;
-        const place: Place = place: {
-            _ = cursor.peek();
-            break :place cursor.place();
-        };
+        const place = cursor.nextPlace();
         const name = cursor.name();
         if (name == 0) return walker.refuse(.form, place, "a subcircuit without a name", .{});
         var scope: outlines.Scope = .{ .up = walker.scope, .place = place };
@@ -296,8 +293,7 @@ const Walker = struct {
 
     /// `name(a, b) = body`, `name(a, b) {body}`: the cursor stands at the name.
     fn functionOf(walker: *Walker, cursor: *Cursor) Error!void {
-        _ = cursor.peek();
-        const place = cursor.place();
+        const place = cursor.nextPlace();
         const name = cursor.name();
         if (name == 0 or !cursor.take('(')) return walker.refuse(.form, place, "neither 'name=value' nor 'name(arguments)=value'", .{});
         var arguments: std.ArrayList(Key) = .empty;
