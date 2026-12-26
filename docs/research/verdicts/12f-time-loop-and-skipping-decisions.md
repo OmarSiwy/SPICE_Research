@@ -263,6 +263,24 @@
 - **On a card.** All transistors of a window are evaluated: choosing costs more than it saves.
 - **Evidence.** DECISIONS RB8; `research/audit/`.
 
+### rb-columns What an evaluation teaches in columns at fixed places, whole packs carried whole: TAKEN
+
+- **What it is.** Where nearly all transistors are awake, replay cost more than it saved: 1.29 times the instructions of a run without it on `logic_10k_awake`. An evaluated pack's outputs, its last partials and all it keeps now lie in one struct a worker, at places known when it is compiled; the batch's columns are carried to and from it one after the other, by whole vectors where 64 neighbours are all awake.
+- **Reasoning.** 680 instructions stood beside the 981 of an awake transistor's equations. The first reading, that they carry it out and back one number at a time, was wrong: with whole vectors 590 were left. They were the rule's arithmetic and, more than that, some 80 pointers, tests and spilled registers around it.
+- **Measured.** `logic_10k_awake` 0.831 of its time at one worker, 0.839 at four; instructions 0.812, `sram_10k` 0.862, `ring_10k` 0.913, `logic_10k` 0.954, no deck of 188 over 1.0003, not a byte moved.
+- **On the way** (instructions of `logic_10k_awake`, main 1): groups of eight with at least five awake, all evaluated and the sleepers' results thrown away, 0.966; that with the columns named once a pack and the loops unrolled 0.875; at four lanes in place of eight 0.879, the arithmetic cheaper and the pointers dearer; blocks that are all awake not carried first 0.863; columns at fixed places and only whole groups of eight 0.840; whole packs beside the groups 0.820, by a `memcpy` 0.846; whole packs alone, the rest one by one in unrolled loops, 0.812, and the shortest of them.
+- **On a card.** Nothing: every transistor of a window is evaluated there.
+- **What would improve or reopen it.** `made.zig`'s columns are 45 KB, more than a first cache; half a pack was not tried. The transistors closed over inner nodes still learn in the old way.
+- **Evidence.** DECISIONS RB10; `research/replay/awake.py`; trials 41 to 44 of `research/audit/trial.py`.
+
+### rb-pause Learning paused for a transistor that is awake again and again: DISCARDED
+
+- **What it is.** The lead's proposal was a run that stops skipping for some iterations where too few sleep. Its better form: each transistor counts its own evaluations in a row, and one that is awake time after time is evaluated without learning, for one, two, four or eight times, then learns once to see whether it may sleep.
+- **Reasoning.** By the run is the wrong unit: `logic_10k_awake` switches at an edge every 100 ps, 185 of its 268 iterations have all awake and 29 nearly none, and a window meets both. By the transistor no lane looks at its neighbours and edges and rests differ. But one that has not learned is evaluated at the next iteration whatever it would have done.
+- **Worked out**, not built, from who was awake in each iteration of seven circuits: once the learning is cheap (`rb-columns`: 220 instructions, an evaluation 1,350), the best of seven settings saves 2% of `logic_10k_awake` and under 1% of `sram_10k` and `ring_10k`, and costs elsewhere; the same settings with longer pauses cost `sram_10k` 3%. After two evaluations in a row only half are awake a third time. And bytes would move.
+- **What would improve or reopen it.** A sign other than the count that says whether a transistor will sleep next, right in more than six of seven cases.
+- **Evidence.** DECISIONS RB10.
+
 ### rb-lines A sleeper's rows off one line: DISCARDED as a gain
 
 - **What it is.** A sleeping transistor's row entries come from one number a terminal and its block, 12 numbers in place of the 30 of its staged currents and charges.
