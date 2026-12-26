@@ -1,0 +1,22 @@
+sky_1k default: 423 points, 0.0 rejected, 1399.0 iterations; load 12.511 s, factor 1.5024, analysis 17.6892 (busy machine)
+sky_1k bypass=1: 423 points, 0.0 rejected, 1414.0 iterations; load 11.1506 s, factor 1.9259, analysis 17.0644 (busy machine)
+sky_1k careful: 9086 points, 2839.0 rejected, 30903.0 iterations; load 351.397 s, factor 44.9376, analysis 491.166 (busy machine)
+sky_1k default from the careful run: rms 1.975 mV, worst 39.8 mV at 1974 ps
+sky_1k bypass=1 from the careful run: rms 1.989 mV, worst 39.9 mV at 1974 ps
+sky_1k bypass=1 from the default: rms 0.262 mV, worst 5.5 mV at 827 ps; swing 2.08 V
+drawn_1k default: 423 points, 0.0 rejected, 1396.0 iterations; load 7.34926 s, factor 1.57727, analysis 12.115 (busy machine)
+drawn_1k bypass=1: 423 points, 0.0 rejected, 1404.0 iterations; load 6.89911 s, factor 1.67444, analysis 11.969 (busy machine)
+drawn_1k careful: 9005 points, 2864.0 rejected, 31485.0 iterations; load 164.269 s, factor 31.4689, analysis 246.874 (busy machine)
+drawn_1k default from the careful run: rms 1.964 mV, worst 36.8 mV at 1040 ps
+drawn_1k bypass=1 from the careful run: rms 1.980 mV, worst 36.8 mV at 1040 ps
+drawn_1k bypass=1 from the default: rms 0.274 mV, worst 5.4 mV at 834 ps; swing 2.08 V
+logic_10k default: 107 points, 0.0 rejected, 298.0 iterations; load 11.0661 s, factor 13.1887, analysis 32.9907 (busy machine)
+logic_10k bypass=1: 107 points, 0.0 rejected, 322.0 iterations; load 10.338 s, factor 13.6429, analysis 30.8107 (busy machine)
+logic_10k careful: 1517 points, 577.0 rejected, 4389.0 iterations; load 192.244 s, factor 254.119, analysis 508.335 (busy machine)
+logic_10k default from the careful run: rms 0.031 mV, worst 0.3 mV at 140 ps
+logic_10k bypass=1 from the careful run: rms 0.113 mV, worst 1.1 mV at 335 ps
+logic_10k bypass=1 from the default: rms 0.098 mV, worst 1.0 mV at 335 ps; swing 1.29 V
+sky_10k default: 107 points, 0.0 rejected, 351.0 iterations; load 26.088 s, factor 31.1005, analysis 74.5962 (busy machine)
+sky_10k bypass=1: 107 points, 0.0 rejected, 363.0 iterations; load 15.4407 s, factor 21.5157, analysis 51.3816 (busy machine)
+Terminated                 taskset -c $cores nice -n ${NICE:-10} env CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES-}" "$@" 9>&-
+# sky_10k and drawn_10k: stopped, for the pairs show bypass within 6e-4 of the swing of the default at worst, a tenth of what the judge calls wrong

@@ -5,7 +5,8 @@
     python3 docs/optimizations.py <words>     the rows that hold every word, whole; `nothing` lists what no check holds
 
 A row's *Where* names files and what stands in them; each must be there, outside of comments. What a row says *shows its loss* must stand in the file it
-names. Every idea of docs/research/ideas.tsv that is `built` and saves time or memory has a row with its id, or a line in "Built ideas without a row".
+names. `ledger: <line>; ...` there says that research/audit/ledger.py goes red on those lines of its ledger.tsv when the optimization goes, `clock only: <line>; ...` that
+no count shows it and the ledger's clock has to be run on them; the first must be lines whose run goes through the row's code (ledger-map.tsv). `ledger, by trial <n>: <line>; ...`: seen red there when removal <n> of research/audit/trial.py took it out. `none needed: <why>`: it costs a running program nothing. Every idea of docs/research/ideas.tsv that is `built` and saves time or memory has a row with its id, or a line in "Built ideas without a row".
 Whoever takes an optimization out writes into its *Where* `taken out by <who>, <date>: <the number that says it may go>`, and the row stays.
 """
 import collections
@@ -44,7 +45,21 @@ def code_of(path, cache={}):
     return cache[path]
 
 
+def ledger():
+    """The ledger's lines, and which rows each carries."""
+    folder = os.path.join(ROOT, "research", "audit")
+    lines, carried = ([line.rstrip("\n").split("\t") for line in open(os.path.join(folder, name), encoding="utf-8") if not line.startswith("#")] for name in ("ledger.tsv", "ledger-map.tsv"))
+    return {line[0] for line in lines}, {(line[0], line[2]) for line in carried}
+
+
+def bare_name(name):
+    """A row's name without its record."""
+    return re.sub(r" \([^()]*(\([^()]*\))?[^()]*\)$", "", name)
+
+
 def faults():
+    lines_of_ledger, carried = ledger()
+    trials = dict(enumerate(re.findall(r'(?m)^    \("(.+?)", (?:True|False), "', open(os.path.join(ROOT, "research", "audit", "trial.py"), encoding="utf-8").read()), 1))
     bad, names, recorded = [], collections.Counter(), set()
     for row in rows():
         name, where, shows = row[COLUMNS[0]], row[COLUMNS[2]], row[COLUMNS[5]]
@@ -66,7 +81,16 @@ def faults():
                 last = word.split(".")[-1].strip()
                 if last and not re.search(rf"(?<!\w){re.escape(last)}(?!\w)", text):
                     bad.append(f"{name}: no {last} in {path}. Taken out, or renamed?")
-        if not shows.startswith("nothing"):
+        by_ledger = re.match(r"(?:ledger|ledger, by trial (\d+)|clock only): (.+)$", shows)
+        if by_ledger:
+            if by_ledger[1] and not name.startswith(trials.get(int(by_ledger[1]), "no such trial")):
+                bad.append(f"{name}: trial {by_ledger[1]} takes out {trials.get(int(by_ledger[1]), 'nothing')}")
+            for line in by_ledger[2].split("; "):
+                if line not in lines_of_ledger:
+                    bad.append(f"{name}: the ledger has no line {line}")
+                elif shows.startswith("ledger:") and (line, bare_name(name)) not in carried:
+                    bad.append(f"{name}: {line} does not run its code, says ledger-map.tsv")
+        elif not re.match(r"nothing|none needed: \w", shows):
             held = re.findall(r"`([^`]+)`: \"(.*?)\"(?=;|$)", shows)
             if not held:
                 bad.append(f"{name}: neither `nothing` nor a check")
@@ -95,7 +119,8 @@ def main():
                 print("\n".join(f"{column}: {row[column]}" for column in ("subsystem",) + COLUMNS), end="\n\n")
         return bool(bad)
     bare = [row for row in found if row[COLUMNS[5]].startswith("nothing")]
-    print(f"{len(found)} optimizations: {len(bare)} whose loss nothing shows, {sum('not on record' in row[COLUMNS[0]] for row in found)} not on record")
+    of = lambda word: sum(row[COLUMNS[5]].startswith(word) for row in found)
+    print(f"{len(found)} optimizations: {len(bare)} whose loss nothing shows, {of('ledger')} that the ledger's counts hold, {of('clock only:')} its clock alone, {sum('not on record' in row[COLUMNS[0]] for row in found)} not on record")
     for subsystem, count in collections.Counter(row["subsystem"] for row in found).items():
         print(f"  {count:4} {sum(row['subsystem'] == subsystem for row in bare):4}  {subsystem}")
     return bool(bad)

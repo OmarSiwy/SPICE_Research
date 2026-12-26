@@ -161,12 +161,41 @@ fn pulse(evaluator: *Evaluator, place: Place, given: []const f64, clock: ?Clock)
         .period = aboveZero(given, 6, told.end),
     };
     if (orElse(given, 7, 0) > 0) return refuse(evaluator, .unsupported, place, "a pulse of a number of periods is not built", .{});
-    if (shape.rise + shape.width + shape.fall > shape.period) {
-        // One period or more of the run: the pulse never comes again.
-        if (shape.delay + shape.period < told.end) return refuse(evaluator, .value, place, "a pulse longer than its period", .{});
-        shape.period = 0;
+    const whole = shape.rise + shape.width + shape.fall;
+    if (whole <= shape.period) return .{ .pulse = shape };
+    // Times that add up to the period but for a rounding do, as 1n, 8n and 1n to 10n.
+    if (whole <= (1 + 1e-9) * shape.period) {
+        shape.width = @max(0, (1 - 1e-12) * shape.period - shape.rise - shape.fall);
+        return .{ .pulse = shape };
     }
-    return .{ .pulse = shape };
+    const period = shape.period;
+    shape.period = 0;
+    // One period or more of the run: the pulse never comes again.
+    if (shape.delay + period >= told.end) return .{ .pulse = shape };
+    return cutOff(evaluator, place, shape, period, told);
+}
+
+/// A pulse longer than its period, by its corners in the run: each period begins at `low` anew, wherever the one before it
+/// had come to. ngspice falls there within the step it happens to take; this one falls in a thousandth of the deck's.
+fn cutOff(evaluator: *Evaluator, place: Place, once: waveform.Pulse, period: f64, told: Clock) Error!waveform.Shape {
+    const periods = @ceil((told.end - once.delay) / period);
+    if (periods > 1 << 20) return refuse(evaluator, .value, place, "a pulse longer than its period, {d} times in the run", .{periods});
+    const last = period - @min(period, told.step) / 1000;
+    var parameters: [7]f64 = undefined;
+    var alone = once;
+    alone.delay = 0;
+    (waveform.Shape{ .pulse = alone }).store(&parameters);
+    var list: std.ArrayList(waveform.Point) = .empty;
+    for (0..@intFromFloat(periods)) |count| {
+        const start = once.delay + @as(f64, @floatFromInt(count)) * period;
+        var before: f64 = -1;
+        for ([_]f64{ 0, once.rise, once.rise + once.width, last }) |phase| {
+            if (phase <= before or phase > last) continue;
+            try list.append(evaluator.arena, .{ .time = start + phase, .volts = waveform.value(.pulse, &parameters, phase) });
+            before = phase;
+        }
+    }
+    return .{ .pwl = list.items };
 }
 
 fn sine(given: []const f64, clock: ?Clock) waveform.Shape {
@@ -254,11 +283,35 @@ test "a source's card gives its rest, its small signal and its shape" {
     try testing.expectEqualDeep(Source{ .shape = .{ .constant = 3 } }, try readCard(arena.allocator(), "pulse(3 1)", null, &notes));
 }
 
+test "a pulse longer than its period begins anew at the period's end" {
+    // Oracle: by hand, after ngspice 47's `vsrcload.c`, which takes the time in the period and then the pulse.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: Notes = .init(testing.allocator);
+    defer notes.deinit();
+    for ([_]struct { []const u8, []const [2]f64 }{
+        // Cut off at the top.
+        .{ "pulse(0 1 1n 1n 1n 30n 20n)", &.{ .{ 0.5, 0 }, .{ 1.5, 0.5 }, .{ 10, 1 }, .{ 20.99, 1 }, .{ 21, 0 }, .{ 21.5, 0.5 }, .{ 40.99, 1 }, .{ 41, 0 }, .{ 59, 1 } } },
+        // Cut off on its way down, a quarter of it done.
+        .{ "pulse(0 1 0 1n 4n 8n 10n)", &.{ .{ 9, 1 }, .{ 9.5, 0.875 }, .{ 9.99, 0.7525 }, .{ 10, 0 }, .{ 10.5, 0.5 }, .{ 55, 1 } } },
+        // Cut off on its way up.
+        .{ "pulse(0 1 0 20n 1n 1n 10n)", &.{ .{ 5, 0.25 }, .{ 9.99, 0.4995 }, .{ 10, 0 }, .{ 55, 0.25 } } },
+        // Its times add up to the period but for a rounding: no pulse is cut.
+        .{ "pulse(0 1 0 1n 1n 8n 10n)", &.{ .{ 9, 1 }, .{ 9.5, 0.5 }, .{ 10, 0 }, .{ 10.5, 0.5 }, .{ 59.5, 0.5 } } },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const shape = (try readCard(arena.allocator(), case[0], .{ .step = 1e-10, .end = 6e-8 }, &notes)).shape.?;
+        const parameters = try arena.allocator().alloc(f64, shape.parameterCount());
+        shape.store(parameters);
+        for (case[1]) |due| try testing.expectApproxEqAbs(due[1], waveform.value(shape, parameters, due[0] * 1e-9), 1e-6);
+    }
+}
+
 test "a source the engine has no shape for is refused" {
     // Oracle: by hand.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    for ([_][]const u8{ "sffm(0 1 1n)", "exp(0)", "exp(0 1 1n -1n)", "pwl(0 0 0 1)", "pwl(0 0 1)", "pulse(1)", "pulse(0 1 0 1n 1n 5n 2n)", "pulse(0 1", "nobody", "colour=1", "0 3", "dc 1 3" }) |card| {
+    for ([_][]const u8{ "sffm(0 1 1n)", "exp(0)", "exp(0 1 1n -1n)", "pwl(0 0 0 1)", "pwl(0 0 1)", "pulse(1)", "pulse(0 1 0 1f 1f 5f 2f)", "pulse(0 1", "nobody", "colour=1", "0 3", "dc 1 3" }) |card| {
         var notes: Notes = .init(testing.allocator);
         defer notes.deinit();
         errdefer std.debug.print("{s}\n", .{card});

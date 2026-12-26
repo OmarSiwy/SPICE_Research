@@ -264,3 +264,15 @@
 - **Lesson.** `schmitfast` was called complete for as long as it was in our tables; it was found by comparing values, not states.
 - **Improve or reopen.** Longer segments on short sweeps.
 - **Where:** `src/analysis/dc.zig`.
+
+### small-iteration Less work around the evaluation at a sweep's next point: TAKEN
+
+- **What it is.** From the second point of a warm sweep the offset alone is stamped again, a sweep's tables are sorted for its whole length, and an accepted point is first asked by a short look before the whole sheet of its currents.
+- **Taken, 2026-12-25** (DECISIONS SI1), with two of its four lines missed: half the cycles beside the evaluation was asked and a sixth to a quarter came, for 29 lines of code where none were allowed. Small sweeps take 13 to 22% fewer instructions, no row of 132 takes more than 1.0005.
+- **Lesson.** The short way rested on what the first stamp left behind, and a `.nodeset` could spoil that. No sweep showed it, for the check of the seams repaired the answer; a test of one batch did.
+
+### always-sorted The assembly's tables sorted in every session: DISCARDED
+
+- **What it is.** One form of the pull maps instead of two, and no rule to choose between them.
+- **Out, 2026-12-25.** 18 of 132 rows take 0.6 to 4.4% more instructions, all of them operating points or small-signal runs of few iterations, where the sorting is not repaid.
+- **What it showed.** `ecl_chain_1k.op` takes 0.674: the rule expects 11 iterations of an operating point, and one that climbs the ladder takes 1,274. The iterations and pivots are the same; the pass that sums the cells takes 0.46 G instructions for 1.79.

@@ -70,7 +70,7 @@ fn check(gpa: Allocator, example: Example) !u32 {
     errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
     var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "guide.sp", example.deck);
     defer deck.deinit();
-    const cards = try deck.measures(arena.allocator(), &notes);
+    const cards = try deck.measures(arena.allocator(), &notes, .{});
     var memory: run.Memory = .init(gpa, testing.io);
     defer memory.deinit();
     const told = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Unpinned{});
@@ -141,7 +141,7 @@ fn readAll(gpa: Allocator, arena: Allocator, pool: *exec.Pool, notes: *frontend.
     const passes = try deck.passes(arena, notes);
     var job = try deck.build(gpa, pool, notes, &machine, passes[0]);
     defer job.deinit();
-    _ = try deck.measures(arena, notes);
+    _ = try deck.measures(arena, notes, .{});
 }
 
 // ---- tests ----

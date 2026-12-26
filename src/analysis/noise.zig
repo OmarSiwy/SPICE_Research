@@ -86,6 +86,8 @@ pub const Params = struct {
     operating_point: u32 = 0,
     /// The output whose noise is asked for: a node voltage or a branch current.
     output: core.UnknownId,
+    /// The node its volts are measured against; `.none` for ground.
+    against: core.UnknownId = .none,
     /// The source the noise is referred to; `none` publishes no input-referred noise (NaN).
     source: SourceId = .none,
     sweep: small_signal.Sweep,
@@ -226,6 +228,9 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     @memset(adjoint.re, 0);
     @memset(adjoint.im, 0);
     for (0..frequencies) |frequency| adjoint.re[laneIndex(row.output.index(), frequency, frequencies)] = 1;
+    if (row.against != .none) for (0..frequencies) |frequency| {
+        adjoint.re[laneIndex(row.against.index(), frequency, frequencies)] = -1;
+    };
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, frequencies);
 
     const solved = probe.begin(site.io);

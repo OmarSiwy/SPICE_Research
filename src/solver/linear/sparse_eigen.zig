@@ -20,6 +20,7 @@
 //! - `pub const Pencil = struct`: what the shifted pencil is applied by.
 //! - `pub const Settings = struct`: how many, and how well.
 //! - `pub const Error`: why no eigenvalues came out.
+//! - `pub const infinite_share`: how far beyond the nearest a shift sees.
 //! - `pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, out: []std.math.Complex(f64), pool: *exec.Pool, width: exec.Width) Error!usize`
 //! - `pub fn inner(a: []const f64, b: []const f64) f64`
 
@@ -56,6 +57,11 @@ pub const Error = Allocator.Error || error{
     /// The wanted values did not settle within `Settings.vectors_max`.
     NoConvergence,
 };
+
+/// A `mu` under this share of the largest is taken for infinity's: an
+/// infinite eigenvalue on a chain of two comes out of rounding at about
+/// 1.5e-8. What is farther `pencil.zig` asks another shift for (DECISIONS SS15).
+pub const infinite_share = 1e-6;
 
 /// A complex number.
 const Complex = std.math.Complex(f64);
@@ -210,11 +216,6 @@ const Search = struct {
         return true;
     }
 };
-
-/// A `mu` under this share of the largest is taken for infinity's: an
-/// infinite eigenvalue on a chain of two comes out of rounding at about
-/// 1.5e-8 (DECISIONS SS8, whose cut this is).
-const infinite_share = 1e-6;
 
 /// The least a vector may have of its own beside those locked: less, and the digits of what is left are few.
 const own_share = 1e-3;

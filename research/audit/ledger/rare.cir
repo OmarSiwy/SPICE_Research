@@ -1,0 +1,17 @@
+The analyses that few decks ask for, on one amplifier
+.model nch nmos level=1 vto=0.5 kp=200u lambda=0.1 gamma=0.4 phi=0.8 tox=4n cgso=0.3n cgdo=0.3n kf=1e-25 af=1
+v1 in 0 dc 0.7 ac 1
+vdd vdd 0 1.8
+r1 in g 1k
+c1 g 0 50f
+m1 d g 0 0 nch w=10u l=0.5u
+r2 vdd d 4k
+c2 d 0 100f
+r3 d out 2k
+c3 out 0 200f
+.op
+.tf v(out) v1
+.sens v(out)
+.pz
+.noise v(out) v1 dec 40 1k 10g
+.end
