@@ -26,6 +26,12 @@ const island = "vi i1 0 5\nci1 i1 i2 1p\nci2 i2 0 3p\n";
 
 /// The volts of `nodes` at the operating point of `cards`, or null where it has none.
 fn rest(comptime nodes: []const []const u8, cards: []const u8) !?[nodes.len]f64 {
+    var weak = false;
+    return restHeard(nodes, cards, &weak);
+}
+
+/// The same, and whether the user hears that the level of a wire of nodes `w` hangs on the last digits of what holds it.
+fn restHeard(comptime nodes: []const []const u8, cards: []const u8, weak: *bool) !?[nodes.len]f64 {
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -39,6 +45,9 @@ fn rest(comptime nodes: []const []const u8, cards: []const u8) !?[nodes.len]f64 
     var memory: run.Memory = .init(gpa, testing.io);
     defer memory.deinit();
     const told = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Unpinned{});
+    weak.* = for (notes.rows.items) |note| {
+        if (std.mem.startsWith(u8, note.text, "what holds the wire at w")) break true;
+    } else false;
     if (told.statuses[0] != .complete) return null;
     var volts: [nodes.len]f64 = undefined;
     for (&volts, nodes) |*value, node| value.* = for (told.results[0].varnames, told.results[0].data) |name, volt| {
@@ -174,4 +183,22 @@ test "a leak under the least pivot holds a wire at its volts, and none is told w
         for (volts) |volt| try testing.expectApproxEqAbs(1.8, volt, 0.03 * 1.8);
     }
     try testing.expectEqual(null, try rest(&.{"v(w0)"}, "va a 0 1.8\nrl w0 a 1e17\nr1 w1 w0 10\nr2 w2 w1 33\nc1 w0 0 1p\n"));
+}
+
+test "a level that hangs on the last digits of a leak is told with a word on it, whichever way it was found" {
+    // Oracle: by hand. 10 ohm beside a leak of G leave 1e-17 of a siemens to rounding: 1e-5 of 1e-12 S, under `reltol`, and 1e-2 of 1e-15 S. The first two find
+    // their point at once, the third by the last solve alone; beside a diode that conducts the second goes the long way.
+    const wire = "va a 0 1.8\nr1 w0 w1 10\nc1 w0 0 1p\n";
+    for ([_]struct { []const u8, bool }{
+        .{ wire ++ "rl w0 a 1e12\n", false },
+        .{ "va a 0 1.8\nr1 w0 w1 10m\nc1 w0 0 1p\nrl w0 a 5e12\n", true },
+        .{ wire ++ "rl w0 a 1e15\n", true },
+        .{ wire ++ "rl w0 a 1e15\nd1 a 0 dd\n.model dd d is=1e-14\n", true },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var heard = false;
+        const volts = (try restHeard(&.{"v(w0)"}, case[0], &heard)).?;
+        try testing.expectApproxEqAbs(1.8, volts[0], @as(f64, if (case[1]) 0.18 else 0.0018));
+        try testing.expectEqual(case[1], heard);
+    }
 }

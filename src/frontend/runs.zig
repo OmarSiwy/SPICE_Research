@@ -268,7 +268,7 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     const weak = report.weak;
     if (weak.off > 0) {
         const name = if (weak.unknown < job.built.circuit.nodeCount()) job.built.circuit.nodeName(.from(weak.unknown)) else "a node inside a device";
-        try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "what holds {s} is among the last digits of the conductances beside it: its level may be off by {d:.1}%", .{ name, 100 * weak.off });
+        try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "what holds the wire at {s} is among the last digits of its own conductances: its level may be off by {d:.1}%", .{ name, 100 * weak.off });
     }
     if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node);
     return for (report.plans) |planned| {
