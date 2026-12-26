@@ -116,8 +116,7 @@ warm-up, and its spread), then one line per region, largest first:
 | ns/item | median nanoseconds per item |
 | median ms, spread | the median of the five repeats, and (slowest - fastest) / median |
 | rate ns/item | the machine file's time for one item, where the file has a rate in the region's unit |
-| distance | the median over the ceiling: the rate times the items, else the plan's estimate. 1 is at the ceiling |
-| estimate ms, actual/est | the planner's estimate of the region for the case (`Plan.estimate_nanoseconds`, request 10) and the actual over it |
+| distance | the median over the ceiling: the rate times the items. 1 is at the ceiling |
 | unattributed | wall median minus the regions' medians: the regions and it add up to the wall median by construction. Negative when medians overlap |
 
 **Ceilings.** The machine file (`src/bench/machine.zon`) holds the one
@@ -125,10 +124,9 @@ measured host rate the brief gives: ESpice's host LU on the reference
 laptop, 0.4 ns per multiply-add pair (brief 2.2). No calibration tool has
 run on any machine, so no model row exists and `evaluate` has no rate; the
 runner reads the models' rows when a file has them (`ratesOf` in
-`src/bench/measure.zig`). The plan's estimate prices `factor` and `solve`
-from the same pair price and the analysis's `iterations_estimate` (11 for
-an operating point), so a ratio away from 1 is a wrong price or a wrong
-iteration count: compare the calls.
+`src/bench/measure.zig`). The runs below from before 26 December 2026 have
+two columns more, the plan's own estimate of a region and the actual over
+it; what a run takes is the forecast's to say (ARCHITECTURE section 20).
 
 **The verdict line.** `weakest` names, among the regions holding at least a
 tenth of wall time, the one with the largest share of wall time spent above
@@ -617,7 +615,7 @@ to `src/device/vera_map.zig` rebuilds all four: `zig build test` then took
 -Dmodels=all` (48 libraries) took 395 s from a cache holding the default
 four.
 
-**Which models build.** `python3 -I tools/survey_models.py VERA ZIG
+**Which models build.** (As it was then. Of the 36 that did not, 15 files went on 26 December 2026 and the others compile: docs/DECISIONS.md M2.) `python3 -I tools/survey_models.py VERA ZIG
 CONTRACT` generates each of the 86 models ESpice `main` builds with the
 build's flags and compiles its library under the mapping file (Debug, the
 quickest full compile):

@@ -19,8 +19,7 @@
 //! (`Stage.replay`) evaluates only the transistors that left their budget and
 //! reads the others off their last linear models (`replay.zig`). A stateful model reads its
 //! committed state plane while it is evaluated; `accept` writes the pending
-//! plane from a point, and the caller commits, snapshots and restores
-//! through `Stage.state` (`events.state.Planes`).
+//! plane from a point, and `acceptStep` ends the step for both.
 //! Root of the `assembly` module: imports `core`, `probe`, `exec`, `events`,
 //! `device`, `kernel` and `solver`. It sits above `kernel`, which is why it
 //! is not part of the `device` module beside it.
