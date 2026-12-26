@@ -205,7 +205,7 @@ const Reader = struct {
         if (part == 0 and word.len != 1) return reader.refuse(before.place(), "'{s}(' is no quantity: 'v(', 'i(', or of a small signal 'vm(', 'vdb(', 'vp(', 'vr(', 'vi('", .{word});
         const ops = try reader.probe(cursor, std.ascii.toLower(word[0]));
         // One vector is read as it is; a difference is computed point by point.
-        return if (ops.len == 1) .{ ops[0].vector, &.{}, part } else .{ "par", ops, part };
+        return if (ops.len == 1 and ops[0] == .vector) .{ ops[0].vector, &.{}, part } else .{ "par", ops, part };
     }
 
     /// The operations that read `letter(name)` or `letter(name,name)`, the cursor at the parenthesis.
@@ -216,9 +216,14 @@ const Reader = struct {
         const one = cursor.word();
         const other = if (cursor.take(',')) cursor.word() else "";
         if (one.len == 0 or !cursor.take(')')) return reader.refuse(place, "a quantity is 'v(node)', 'v(node,node)' or 'i(source)'", .{});
-        const first: Op = .{ .vector = try reader.column(letter, one) };
-        if (other.len == 0 or std.mem.eql(u8, other, "0")) return reader.arena.dupe(Op, &.{first});
-        return reader.arena.dupe(Op, &.{ first, .{ .vector = try reader.column(letter, other) }, .sub });
+        const first = try reader.side(letter, one);
+        if (other.len == 0 or names.isGround(names.of(other))) return reader.arena.dupe(Op, &.{first});
+        return reader.arena.dupe(Op, &.{ first, try reader.side(letter, other), .sub });
+    }
+
+    /// One side of a pair: the column of a node or a source, and for ground zero.
+    fn side(reader: *Reader, letter: u8, name: []const u8) Allocator.Error!Op {
+        return if (letter == 'v' and names.isGround(names.of(name))) .{ .num = 0 } else .{ .vector = try reader.column(letter, name) };
     }
 
     fn column(reader: *Reader, letter: u8, name: []const u8) Allocator.Error![]const u8 {

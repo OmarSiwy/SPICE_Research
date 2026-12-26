@@ -416,6 +416,5 @@ pub fn isUnwritten(value: f64) bool {
 
 /// `node`, or the one name of the reference node.
 fn named(node: Key) Key {
-    for ([_]Key{ comptime names.of("gnd"), comptime names.of("ground") }) |other| if (node == other) return ground;
-    return node;
+    return if (names.isGround(node)) ground else node;
 }

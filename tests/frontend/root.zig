@@ -405,6 +405,104 @@ test "a minus is of the power behind it, in a source that follows the circuit as
     }
 }
 
+test "the same warning on the same line of two files is said of both, and counted once each" {
+    // Oracle: by hand.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var folder = testing.tmpDir(.{});
+    defer folder.cleanup();
+    for ([_][2][]const u8{ .{ "a.inc", ".model d1 d is=1e-14 zzq=1\n" }, .{ "b.inc", ".model d1b d is=2e-14 zzq=1\n" } }) |file| try folder.dir.writeFile(testing.io, .{ .sub_path = file[0], .data = file[1] });
+    const at = try arena.allocator().print(".zig-cache/tmp/{s}", .{folder.sub_path});
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    _ = try answerWith(arena.allocator(), &notes, try arena.allocator().print("two\nv1 a 0 1\nd1 a 0 d1\nd2 a 0 d1b\n.include {s}/a.inc\n.include {s}/b.inc\n.step v1 1 3 1\n.op\n", .{ at, at }));
+    try testing.expectEqual(2, notes.rows.items.len);
+    try testing.expectEqual(2, notes.warnings);
+    try testing.expect(!std.mem.eql(u8, notes.rows.items[0].path, notes.rows.items[1].path));
+}
+
+test "a bin's limits that go by a parameter are of each call, however they are written" {
+    // Oracle: the same limits in braces, which ngspice 47 has at 16.5 and 57.0 uA; by hand, a length of 1.5 um is in the second
+    // bin where the edge is at 1 um and in the first where it is at 2.
+    const deck = "bins\nva a 0 1\nvb b 0 1\nx1 a s k={A}\nx2 b s k={B}\n.subckt s d k=1\nm1 d d 0 0 n w=1u l=1.5u\n" ++
+        ".model n.1 nmos level=54 vth0=0.3 lmin=0.1u lmax={E} wmin=0.1u wmax=10u\n.model n.2 nmos level=54 vth0=0.6 lmin={E} lmax=9u wmin=0.1u wmax=10u\n.ends\n.op\n";
+    for ([_][2][]const u8{ .{ "1", "2" }, .{ "2", "1" } }) |calls| for ([_][]const u8{ "{1u*k}", "1u*k", "'1u*k'" }) |edge| {
+        errdefer std.debug.print("k={s} first, edge {s}\n", .{ calls[0], edge });
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const a = arena.allocator();
+        var text: []const u8 = deck;
+        for ([_][2][]const u8{ .{ "{A}", calls[0] }, .{ "{B}", calls[1] }, .{ "{E}", edge } }) |put| text = try std.mem.replaceOwned(u8, a, text, put[0], put[1]);
+        const told = try answer(a, text);
+        for ([_][]const u8{ "i(va)", "i(vb)" }, calls) |name, k| {
+            const due: f64 = if (k[0] == '1') -1.65066e-5 else -5.70186e-5;
+            try testing.expectApproxEqRel(due, try last(told.results[0], name), 1e-3);
+        }
+    };
+}
+
+test "a node called ground is node 0, and it is said once where ngspice has another" {
+    // Oracle: by hand, node 0 in each; ngspice 47 has 0.5 V at `b` in the second and a third in the others, for there it is a node of its own.
+    for ([_]struct { []const u8, u32 }{
+        .{ "r1 a ground 1k\nr2 ground b 1k\n", 4 },
+        .{ "x1 a b s\n.subckt s p ground\nr1 p ground 1k\n.ends\n", 5 },
+        .{ ".global ground\nr1 a ground 1k\nr2 GROUND b 1k\n", 4 },
+        .{ "x1 a b s\n.subckt s p q\nr1 p ground 1k\nr2 ground q 1k\n.ends\n", 6 },
+        .{ "r1 a gnd 1k\nr2 0 b 1k\nrground a b2 1k\n", 0 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "word\nv1 a 0 1\nr3 b 0 1k\n", case[0], ".op\n" }));
+        try testing.expectEqual(0, try last(told.results[0], "v(b)"));
+        for (told.results[0].varnames) |name| try testing.expect(std.mem.find(u8, name, "ground") == null or name[0] != 'v');
+        try testing.expectEqual(@intFromBool(case[1] != 0), notes.rows.items.len);
+        if (case[1] != 0) try testing.expectEqual(case[1], notes.rows.items[0].line);
+    }
+}
+
+test "both coefficients of a tc may be computed" {
+    // Oracle: ngspice 47 on the same deck: 0.4866180 V, with the second in braces and without.
+    for ([_][]const u8{ "2u", "{2u}", "'1u*2'", "{k}" }) |second| {
+        errdefer std.debug.print("{s}\n", .{second});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const told = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "tc\n.param k=2u\nv1 a 0 1\nr1 a b 1k tc=1m ", second, "\nr2 b 0 1k\n.temp 77\n.op\n" }));
+        try testing.expectApproxEqAbs(0.4866180, try last(told.results[0], "v(b)"), 1e-7);
+    }
+}
+
+test "ground is ground in a pair of an output, by each of its names" {
+    // Oracle: ngspice 47's `.meas` with `v(0,b)` and `v(a,gnd)` in a `par()`; the spectra are those of the node alone.
+    const gpa = testing.allocator;
+    for ([_][]const u8{ "0", "gnd", "GND", "ground" }) |ground| {
+        errdefer std.debug.print("{s}\n", .{ground});
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(gpa);
+        defer notes.deinit();
+        const text = try std.mem.replaceOwned(u8, arena.allocator(), "pair\nv1 a 0 sin(0 1 1meg)\nr1 a b 1k\nr2 b 0 1k\n.tran 5n 2u\n.meas tran m1 max v(a,GG)\n.meas tran m2 max v(GG,b)\n" ++
+            ".meas tran m3 max par('v(a,GG)*2')\n.meas tran m4 max par('v(GG,b)*2')\n.meas tran m5 max par('v(b)-v(GG)')\n.meas tran m6 max v(GG)\n.four 1meg v(b,GG)\n.fft v(GG,b) np=64\n", "GG", ground);
+        const told = try answerWith(arena.allocator(), &notes, text);
+        try testing.expectEqual(0, notes.rows.items.len);
+        // The wave, the harmonics and their figures, the spectrum and its figures.
+        try testing.expectEqual(5, told.results.len);
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text);
+        defer deck.deinit();
+        const cards = try deck.measures(arena.allocator(), &notes, .{});
+        const values = try arena.allocator().alloc(f64, cards.len);
+        output.measureValues(cards, .tran, told.results[0], values);
+        for ([_]f64{ 1, 0.5, 2, 1, 0.5, 0 }, values, cards) |due, value, card| {
+            errdefer std.debug.print("{s}\n", .{card.name});
+            try testing.expectApproxEqAbs(due, value, 1e-3);
+        }
+    }
+}
+
 test "a minus in a measurement is of the power behind it, as everywhere, and told where ngspice's is not" {
     // Oracle: ngspice 47's `.meas` on each, but for the three with a note, which are by mathematics: there it says 14, 0.5 and 0.015625.
     const gpa = testing.allocator;
