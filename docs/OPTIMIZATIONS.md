@@ -18,6 +18,10 @@ says so: `clock only, by trial 29`. `none needed`: it costs a running program no
 
 **`nothing` says that no check and no line of the ledger was shown to see the row, not that it is worthless, and a green ledger does not free it.** Whoever wants to take one out makes a trial of its own first: old against new in turns, on
 a circuit on which the row's own number was measured, and writes the result into the row. On the word of the ledger's counts alone go only rows that a check or a trial of the ledger holds.
+
+**The baseline** is `research/audit/baseline.json`, of the commit it names; `research/audit/baseline.sh <commit> <file>` records another, and the cleanup starts with one of its own. After 333f28dc two merges come before that. *Expected to move:* with the
+formulas of `.param` and `.meas` (signs and powers) the instructions of the decks that are mostly reading, `typed.kit` first, then `typed.cards`, `typed.names`, `typed.monte_carlo`, `typed.step`, `typed.measured` and `typed.found`, and no answer, for none of the ledger's own formulas
+has a minus before a power; with the lines `T`, `O`, `Y` and the start of linear circuits from given volts nothing, for no line of the ledger has either. Whatever else goes red then is news.
 An optimization of two sides is one row. The generator of the kernels is VerA's, another repository: what it does stands under "Built ideas without a row".
 
 | Subsystem | Optimizations | Nothing shows their loss | Not on record |
