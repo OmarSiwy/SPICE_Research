@@ -22,9 +22,11 @@
 //! - `pub const watched_max`: the most nodes a description may watch.
 //! - `pub const Analysis = union(enum)`: the analysis asked for.
 //! - `pub const Description = struct`: a description parsed.
+//! - `pub const Fault = struct`: what a text gets wrong, and in which line.
 //! - `pub fn parse(arena: Allocator, text: []const u8) !Description`
+//! - `pub fn read(arena: Allocator, text: []const u8, fault: *Fault) !Description`: `parse`, and what was wrong.
 //! - `pub fn build(gpa: Allocator, parsed: Description) !Circuit`
-//! - `pub fn sessionOf(arena: Allocator, circuit: *const Circuit, parsed: Description, machine: *const plan.machine.Machine) Allocator.Error!run.Session`
+//! - `pub fn sessionOf(arena: Allocator, circuit: *const Circuit, parsed: Description, machine: *const plan.machine.Machine) (Allocator.Error || error{NoSource})!run.Session`
 //! - `pub fn setting(arena: Allocator, session: *run.Session, argument: []const u8) Allocator.Error!bool`
 //! - `pub fn pin(overrides: *plan.Overrides, argument: []const u8) bool`
 //! - `pub fn option(accuracy: *core.Accuracy, argument: []const u8) !bool`
@@ -66,6 +68,15 @@ pub const Description = struct {
     watched: []const []const u8,
     /// What the circuit's builder must hold.
     census: Census,
+    /// The line that asks for the analysis, counted from one; 0 where none does.
+    analysis_line: u32,
+};
+
+/// What a text gets wrong, for one that came from outside.
+pub const Fault = struct {
+    /// Counted from one; 0 where no single line is to blame.
+    line: u32 = 0,
+    why: []const u8 = "",
 };
 
 /// What the first pass over a description counts, to size the builder once.
@@ -94,11 +105,17 @@ const Element = union(enum) {
 /// A node the operating point's first solve holds near a value.
 const Nodeset = @typeInfo(@FieldType(@typeInfo(@FieldType(run.Parameters, "op")).pointer.child, "nodesets")).pointer.child;
 
+/// The words of a line.
+const Fields = std.mem.TokenIterator(u8, .scalar);
+
 /// The node index that stands for ground.
 const ground_index = std.math.maxInt(u32);
 
-/// A production card as parsed: its model, its instance count, its geometry and its parameters.
+/// A production card as parsed: its name and line, its model, its instance count and how many followed, its geometry and its parameters.
 const CardLine = struct {
+    name: []const u8,
+    line: u32,
+    made: u32 = 0,
     kind: device.Kind,
     instances: u32,
     geometry: []const device.Parameter,
@@ -109,68 +126,18 @@ const CardLine = struct {
 /// and in `text`, which must outlive it. Errors: `BadLine` and the names of
 /// what a line gets wrong, `OutOfMemory`.
 pub fn parse(arena: Allocator, text: []const u8) !Description {
-    const census = try count(text);
-    var names: std.ArrayList([]const u8) = try .initCapacity(arena, census.nodes);
-    var cards: std.ArrayList(CardLine) = try .initCapacity(arena, census.cards);
-    var card_names: std.StringHashMapUnmanaged(u16) = .empty;
-    var indices: std.StringHashMapUnmanaged(u32) = .empty;
-    try indices.ensureTotalCapacity(arena, census.nodes);
-    var elements: std.ArrayList(Element) = .empty;
-    var nodesets: std.ArrayList(Nodeset) = .empty;
-    var starts: std.ArrayList(Nodeset) = .empty;
-    var watched: std.ArrayList([]const u8) = .empty;
-    var analysis: Analysis = .op;
-    var lines = std.mem.tokenizeScalar(u8, text, '\n');
-    var line_count: u64 = 0;
-    while (lines.next()) |line| : (line_count += 1) {
-        assert(line_count < 1 << 32);
-        var fields = std.mem.tokenizeScalar(u8, line, ' ');
-        const head = fields.next() orelse continue;
-        if (eql(head, "node")) {
-            const name = fields.next().?;
-            indices.putAssumeCapacityNoClobber(name, @intCast(names.items.len));
-            names.appendAssumeCapacity(name);
-        } else if (eql(head, "card")) {
-            try card_names.put(arena, fields.next().?, @intCast(cards.items.len));
-            cards.appendAssumeCapacity(try cardLine(arena, &fields));
-        } else if (eql(head, "vdc")) {
-            try elements.append(arena, .{ .vdc = .{ .plus = try node(indices, fields.next()), .minus = try node(indices, fields.next()), .volts = try number(fields.next()) } });
-        } else if (eql(head, "vpulse")) {
-            const plus = try node(indices, fields.next());
-            const minus = try node(indices, fields.next());
-            var values: [7]f64 = undefined;
-            for (&values) |*value| value.* = try number(fields.next());
-            try elements.append(arena, .{ .vpulse = .{ .plus = plus, .minus = minus, .values = values } });
-        } else if (eql(head, "r")) {
-            try elements.append(arena, .{ .resistor = .{ .a = try node(indices, fields.next()), .b = try node(indices, fields.next()), .ohms = try number(fields.next()) } });
-        } else if (eql(head, "c")) {
-            try elements.append(arena, .{ .capacitor = .{ .a = try node(indices, fields.next()), .b = try node(indices, fields.next()), .farads = try number(fields.next()) } });
-        } else if (eql(head, "l")) {
-            try elements.append(arena, .{ .inductor = .{ .a = try node(indices, fields.next()), .b = try node(indices, fields.next()), .henries = try number(fields.next()) } });
-        } else if (eql(head, "m")) {
-            const owner = card_names.get(fields.next().?) orelse return error.UnknownCard;
-            var terminals: [4]u32 = undefined;
-            for (&terminals) |*terminal| terminal.* = try node(indices, fields.next());
-            try elements.append(arena, .{ .transistor = .{ .card = owner, .terminals = terminals, .parallel = if (fields.next()) |field| try number(field) else 1 } });
-        } else if (eql(head, "nodeset")) {
-            try nodesets.append(arena, .{ .node = .from(try node(indices, fields.next())), .volts = try number(fields.next()) });
-        } else if (eql(head, "start")) {
-            try starts.append(arena, .{ .node = .from(try node(indices, fields.next())), .volts = try number(fields.next()) });
-        } else if (eql(head, "op")) {
-            analysis = .op;
-        } else if (eql(head, "tran")) {
-            analysis = .{ .tran = .{ .print_step = try number(fields.next()), .end = try number(fields.next()), .step_max = if (fields.next()) |field| try number(field) else 0 } };
-        } else if (eql(head, "dc")) {
-            analysis = .{ .dc = .{ .source = try std.fmt.parseInt(u32, fields.next().?, 10), .start = try number(fields.next()), .stop = try number(fields.next()), .step = try number(fields.next()) } };
-        } else if (eql(head, "ac")) {
-            analysis = .{ .ac = .{ .source = try std.fmt.parseInt(u32, fields.next().?, 10), .per_decade = try std.fmt.parseInt(u32, fields.next().?, 10), .start = try number(fields.next()), .stop = try number(fields.next()) } };
-        } else if (eql(head, "watch")) {
-            while (fields.next()) |name| try watched.append(arena, name);
-        } else return error.BadLine;
-    }
-    if (watched.items.len > watched_max) return error.TooManyWatched;
-    assert(names.items.len == census.nodes);
-    return .{ .names = names.items, .cards = cards.items, .elements = elements.items, .nodesets = nodesets.items, .starts = starts.items, .analysis = analysis, .watched = watched.items, .census = census };
+    var unheard: Fault = .{};
+    return read(arena, text, &unheard);
+}
+
+/// `parse`; where it fails `fault` says in words what is wrong and in which line, but of `OutOfMemory`. What it returns can be
+/// built: every condition of `core.circuit.Builder` that a text can break is asked here, for a fast build asks none.
+pub fn read(arena: Allocator, text: []const u8, fault: *Fault) !Description {
+    fault.* = .{};
+    return linesOf(arena, text, fault) catch |failure| {
+        if (fault.why.len == 0) fault.why = whyOf(failure);
+        return failure;
+    };
 }
 
 /// The circuit of `parsed`, through the core's public builder. Caller owns
@@ -216,8 +183,12 @@ pub fn build(gpa: Allocator, parsed: Description) !Circuit {
 /// The session of one query of `analysis` on `circuit`, as the bench asks one:
 /// row 0 of the `op` table is the circuit as built with its nodesets, the start of a transient
 /// and the linearisation of an AC sweep, as ngspice's own `tran` and `ac` do.
-/// Its tables live in `arena`; it borrows `circuit` and `machine`.
-pub fn sessionOf(arena: Allocator, circuit: *const Circuit, parsed: Description, machine: *const plan.machine.Machine) Allocator.Error!run.Session {
+/// Its tables live in `arena`; it borrows `circuit` and `machine`. Errors: `NoSource` where a sweep names a source row that `circuit` has not, `OutOfMemory`.
+pub fn sessionOf(arena: Allocator, circuit: *const Circuit, parsed: Description, machine: *const plan.machine.Machine) (Allocator.Error || error{NoSource})!run.Session {
+    switch (parsed.analysis) {
+        inline .dc, .ac => |row| if (row.source >= circuit.voltage_sources.volts.len) return error.NoSource,
+        else => {},
+    }
     var parameters: run.Parameters = undefined;
     inline for (@typeInfo(run.Parameters).@"struct".field_names) |field| @field(parameters, field) = &.{};
     parameters.op = try arena.dupe(@typeInfo(@TypeOf(parameters.op)).pointer.child, &.{.{ .nodesets = parsed.nodesets }});
@@ -313,6 +284,82 @@ pub fn option(accuracy: *core.Accuracy, argument: []const u8) !bool {
 
 // ---- private ----
 
+/// The second pass: every line read, its number kept in `fault`, and what a card announces held against what followed.
+fn linesOf(arena: Allocator, text: []const u8, fault: *Fault) !Description {
+    const census = try count(text);
+    var names: std.ArrayList([]const u8) = try .initCapacity(arena, census.nodes);
+    var cards: std.ArrayList(CardLine) = try .initCapacity(arena, census.cards);
+    var card_names: std.StringHashMapUnmanaged(u16) = .empty;
+    var indices: std.StringHashMapUnmanaged(u32) = .empty;
+    try indices.ensureTotalCapacity(arena, census.nodes);
+    var elements: std.ArrayList(Element) = .empty;
+    var nodesets: std.ArrayList(Nodeset) = .empty;
+    var starts: std.ArrayList(Nodeset) = .empty;
+    var watched: std.ArrayList([]const u8) = .empty;
+    var analysis: Analysis = .op;
+    var analysis_line: u32 = 0;
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    while (lines.next()) |line| {
+        fault.line += 1;
+        var fields = std.mem.tokenizeScalar(u8, line, ' ');
+        const head = fields.next() orelse continue;
+        if (eql(head, "node")) {
+            const name = fields.next() orelse return error.BadLine;
+            const slot = indices.getOrPutAssumeCapacity(name);
+            if (slot.found_existing) return error.NodeTwice;
+            slot.value_ptr.* = @intCast(names.items.len);
+            names.appendAssumeCapacity(name);
+        } else if (eql(head, "card")) {
+            const name = fields.next() orelse return error.BadLine;
+            try card_names.put(arena, name, @intCast(cards.items.len));
+            cards.appendAssumeCapacity(try cardLine(arena, name, fault.line, &fields));
+        } else if (eql(head, "vdc")) {
+            const plus, const minus = try ends(indices, &fields);
+            try elements.append(arena, .{ .vdc = .{ .plus = plus, .minus = minus, .volts = try number(fields.next()) } });
+        } else if (eql(head, "vpulse")) {
+            const plus, const minus = try ends(indices, &fields);
+            var values: [7]f64 = undefined;
+            for (&values) |*value| value.* = try number(fields.next());
+            const rise, const fall, const width, const period = values[3..7].*;
+            if (!(rise > 0 and fall > 0 and width >= 0 and (period == 0 or rise + width + fall <= period))) return error.BadPulse;
+            try elements.append(arena, .{ .vpulse = .{ .plus = plus, .minus = minus, .values = values } });
+        } else if (eql(head, "r")) {
+            const a, const b = try ends(indices, &fields);
+            const ohms = try number(fields.next());
+            if (ohms <= 0) return error.NotAboveZero;
+            try elements.append(arena, .{ .resistor = .{ .a = a, .b = b, .ohms = ohms } });
+        } else if (eql(head, "c")) {
+            const a, const b = try ends(indices, &fields);
+            try elements.append(arena, .{ .capacitor = .{ .a = a, .b = b, .farads = try number(fields.next()) } });
+        } else if (eql(head, "l")) {
+            try elements.append(arena, .{ .inductor = .{ .a = try node(indices, fields.next()), .b = try node(indices, fields.next()), .henries = try number(fields.next()) } });
+        } else if (eql(head, "m")) {
+            const owner = card_names.get(fields.next() orelse return error.BadLine) orelse return error.UnknownCard;
+            cards.items[owner].made += 1;
+            var terminals: [4]u32 = undefined;
+            for (&terminals) |*terminal| terminal.* = try node(indices, fields.next());
+            try elements.append(arena, .{ .transistor = .{ .card = owner, .terminals = terminals, .parallel = if (fields.next()) |field| try number(field) else 1 } });
+        } else if (eql(head, "nodeset")) {
+            try nodesets.append(arena, .{ .node = try started(indices, fields.next()), .volts = try number(fields.next()) });
+        } else if (eql(head, "start")) {
+            try starts.append(arena, .{ .node = try started(indices, fields.next()), .volts = try number(fields.next()) });
+        } else if (eql(head, "op") or eql(head, "tran") or eql(head, "dc") or eql(head, "ac")) {
+            analysis = try analysisOf(head, &fields);
+            analysis_line = fault.line;
+        } else if (eql(head, "watch")) {
+            while (fields.next()) |name| try watched.append(arena, name);
+        } else return error.BadLine;
+    }
+    fault.line = 0;
+    if (names.items.len == 0) return error.NoNodes;
+    if (watched.items.len > watched_max) return error.TooManyWatched;
+    for (cards.items) |card| if (card.made != card.instances) {
+        fault.* = .{ .line = card.line, .why = try std.fmt.allocPrint(arena, "card {s} announces {d} device{s}, and {d} follow{s}", .{ card.name, card.instances, if (card.instances == 1) "" else "s", card.made, if (card.made == 1) "s" else "" }) };
+        return error.CardCount;
+    };
+    return .{ .names = names.items, .cards = cards.items, .elements = elements.items, .nodesets = nodesets.items, .starts = starts.items, .analysis = analysis, .watched = watched.items, .census = census, .analysis_line = analysis_line };
+}
+
 /// The first pass: what the builder must hold.
 fn count(text: []const u8) !Census {
     var census: Census = .{};
@@ -324,7 +371,7 @@ fn count(text: []const u8) !Census {
         const head = fields.next() orelse continue;
         if (eql(head, "node")) {
             census.nodes += 1;
-            census.name_bytes += @intCast((fields.next() orelse return error.BadLine).len);
+            if (fields.next()) |name| census.name_bytes += @intCast(name.len); // one without a name is told by the second pass, with its line
         } else if (eql(head, "vdc")) {
             census.sources += 1;
         } else if (eql(head, "vpulse")) {
@@ -337,18 +384,18 @@ fn count(text: []const u8) !Census {
         } else if (eql(head, "l")) {
             census.inductors += 1;
         } else if (eql(head, "card")) {
+            if (census.cards == std.math.maxInt(u16)) return error.TooManyCards;
             census.cards += 1;
         }
     }
-    assert(census.nodes > 0);
     return census;
 }
 
 /// A card line's fields after its name: `<model> <count> geometry k=v... parameters k=v...`.
-fn cardLine(arena: Allocator, fields: *std.mem.TokenIterator(u8, .scalar)) !CardLine {
-    const kind = std.meta.stringToEnum(device.Kind, fields.next().?) orelse return error.UnknownModel;
-    const instances = try std.fmt.parseInt(u32, fields.next().?, 10);
-    if (!eql(fields.next().?, "geometry")) return error.BadLine;
+fn cardLine(arena: Allocator, name: []const u8, line: u32, fields: *Fields) !CardLine {
+    const kind = std.meta.stringToEnum(device.Kind, fields.next() orelse return error.BadLine) orelse return error.UnknownModel;
+    const instances = try std.fmt.parseInt(u32, fields.next() orelse return error.BadLine, 10);
+    if (!eql(fields.next() orelse return error.BadLine, "geometry")) return error.BadLine;
     var geometry: std.ArrayList(device.Parameter) = .empty;
     var parameters: std.ArrayList(device.Parameter) = .empty;
     var into = &geometry;
@@ -361,7 +408,45 @@ fn cardLine(arena: Allocator, fields: *std.mem.TokenIterator(u8, .scalar)) !Card
         try into.append(arena, .{ .name = field[0..split], .value = try number(field[split + 1 ..]) });
     }
     if (parameters.items.len == 0) return error.BadLine;
-    return .{ .kind = kind, .instances = instances, .geometry = geometry.items, .parameters = parameters.items };
+    return .{ .name = name, .line = line, .kind = kind, .instances = instances, .geometry = geometry.items, .parameters = parameters.items };
+}
+
+/// The analysis that the line beginning with `head` asks for. A sweep must lead from its start to its stop.
+fn analysisOf(head: []const u8, fields: *Fields) !Analysis {
+    if (eql(head, "op")) return .op;
+    if (eql(head, "tran")) return .{ .tran = .{ .print_step = try number(fields.next()), .end = try number(fields.next()), .step_max = if (fields.next()) |field| try number(field) else 0 } };
+    const source = try std.fmt.parseInt(u32, fields.next() orelse return error.BadLine, 10);
+    if (eql(head, "dc")) {
+        const start, const stop, const step = .{ try number(fields.next()), try number(fields.next()), try number(fields.next()) };
+        if (step == 0 or (stop - start) / step < 0) return error.BadSweep;
+        return .{ .dc = .{ .source = source, .start = start, .stop = stop, .step = step } };
+    }
+    assert(eql(head, "ac"));
+    const per_decade = try std.fmt.parseInt(u32, fields.next() orelse return error.BadLine, 10);
+    const start, const stop = .{ try number(fields.next()), try number(fields.next()) };
+    if (per_decade == 0 or !(start > 0 and start <= stop)) return error.BadSweep;
+    return .{ .ac = .{ .source = source, .per_decade = per_decade, .start = start, .stop = stop } };
+}
+
+/// The words for a line that failed with `failure`.
+fn whyOf(failure: anyerror) []const u8 {
+    return switch (failure) {
+        error.BadLine => "no line of a dump, or a word of it is missing",
+        error.InvalidCharacter, error.Overflow => "a word that should be a number is none, or none that can be used",
+        error.UnknownNode => "it names a node that no line before it has",
+        error.NodeTwice => "this node is named already",
+        error.NoNodes => "it has no node",
+        error.OneNode => "both ends are one node",
+        error.GroundStarts => "ground is at 0 V and starts nowhere else",
+        error.NotAboveZero => "a resistor's ohms are above 0",
+        error.BadPulse => "a pulse takes time to rise and to fall, and both and its width fit in its period",
+        error.BadSweep => "this sweep does not lead from its start to its stop",
+        error.UnknownCard => "it names a card that no line before it has",
+        error.UnknownModel => "this build has no such model",
+        error.TooManyCards => "it has more than 65,535 cards",
+        error.TooManyWatched => std.fmt.comptimePrint("it watches more than {d} nodes", .{watched_max}),
+        else => @errorName(failure),
+    };
 }
 
 fn at(ids: []const NodeId, index: u32) NodeId {
@@ -374,8 +459,22 @@ fn node(indices: std.StringHashMapUnmanaged(u32), name: ?[]const u8) !u32 {
     return indices.get(wanted) orelse error.UnknownNode;
 }
 
+/// The two nodes of an element, which must differ.
+fn ends(indices: std.StringHashMapUnmanaged(u32), fields: *Fields) ![2]u32 {
+    const both: [2]u32 = .{ try node(indices, fields.next()), try node(indices, fields.next()) };
+    return if (both[0] == both[1]) error.OneNode else both;
+}
+
+/// A node that can be given a volt to start from: any but ground.
+fn started(indices: std.StringHashMapUnmanaged(u32), name: ?[]const u8) !NodeId {
+    const index = try node(indices, name);
+    return if (index == ground_index) error.GroundStarts else .from(index);
+}
+
+/// A finite number.
 fn number(field: ?[]const u8) !f64 {
-    return std.fmt.parseFloat(f64, field orelse return error.BadLine);
+    const value = try std.fmt.parseFloat(f64, field orelse return error.BadLine);
+    return if (std.math.isFinite(value)) value else error.InvalidCharacter;
 }
 
 fn eql(a: []const u8, b: []const u8) bool {
@@ -433,6 +532,57 @@ test "a coil adds its current as an unknown, and a transient's third number caps
     const machine: plan.machine.Machine = .{ .host = .{ .name = "none" } };
     const session = try sessionOf(arena.allocator(), &circuit, parsed, &machine);
     try testing.expectEqual(@as(f64, 5e-13), session.parameters.tran[0].step_max);
+}
+
+test "what a dump gets wrong is said with its line, before anything is built of it" {
+    // Oracle: by hand, the line counted from one, empty ones too, and the numbers of the sentence. Before this check each of them ended a fast build
+    // by a signal, ran without end, or gave an answer made of memory that was not the dump's.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const nodes = "node a\n\nnode b\n";
+    const card = "card nch bsim4va 2 geometry w=4e-07 l=1e-07 parameters type=1.0\n";
+    const cases = [_]struct { []const u8, u32, []const u8 }{
+        .{ nodes ++ card ++ "m nch b a 0 0\nm nch b a 0 0\nm nch b a 0 0\nop\n", 4, "card nch announces 2 devices, and 3 follow" },
+        .{ nodes ++ card ++ "m nch b a 0 0\nop\n", 4, "card nch announces 2 devices, and 1 follows" },
+        .{ nodes ++ "node a\n", 4, "named already" },
+        .{ "op\n", 0, "no node" },
+        .{ nodes ++ "m\n", 4, "missing" },
+        .{ nodes ++ "card nch bsim4va\n", 4, "missing" },
+        .{ nodes ++ "ac\n", 4, "missing" },
+        .{ nodes ++ "r a b nan\n", 4, "number" },
+        .{ nodes ++ "r a b 1\nr a b 0\n", 5, "above 0" },
+        .{ nodes ++ "c b b 1\n", 4, "one node" },
+        .{ nodes ++ "vpulse a 0 0 1 0 0 1e-12 1e-9 2e-9\n", 4, "pulse" },
+        .{ nodes ++ "start 0 1\n", 4, "ground" },
+        .{ nodes ++ "nodeset 0 1\n", 4, "ground" },
+        .{ nodes ++ "vdc a 0 1\ndc 0 0 1 -0.1\n", 5, "sweep" },
+        .{ nodes ++ "vdc a 0 1\ndc 0 0 1 0\n", 5, "sweep" },
+        .{ nodes ++ "vdc a 0 1\nac 0 0 1e3 1e9\n", 5, "sweep" },
+        .{ nodes ++ "vdc a 0 1\nac 0 5 1e9 1e3\n", 5, "sweep" },
+        .{ nodes ++ "r a zz 1\n", 4, "node" },
+    };
+    for (cases) |case| {
+        const text, const line, const words = case;
+        errdefer std.debug.print("{s}\n", .{text});
+        var fault: Fault = .{};
+        if (read(arena.allocator(), text, &fault)) |_| return error.NotRefused else |_| {}
+        errdefer std.debug.print("said: {d}: {s}\n", .{ fault.line, fault.why });
+        try testing.expectEqual(line, fault.line);
+        try testing.expect(std.mem.find(u8, fault.why, words) != null);
+    }
+    // The source rows are the circuit's: a transient's pulse is one, and the first is 0.
+    const machine: plan.machine.Machine = .{ .host = .{ .name = "none" } };
+    for ([_]struct { []const u8, bool }{ .{ "ac 0 5 1e3 1e9\n", true }, .{ "dc 1 0 1 0.1\n", true }, .{ "ac 2 5 1e3 1e9\n", false }, .{ "dc 2 0 1 0.1\n", false } }) |case| {
+        const parsed = try parse(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ nodes, "vdc a 0 1\nvpulse b 0 0 1 0 1e-12 1e-12 1e-9 2e-9\n", case[0] }));
+        try testing.expectEqual(6, parsed.analysis_line);
+        var circuit = try build(gpa, parsed);
+        defer circuit.deinit();
+        if (sessionOf(arena.allocator(), &circuit, parsed, &machine)) |_| try testing.expect(case[1]) else |failure| {
+            try testing.expectEqual(error.NoSource, failure);
+            try testing.expect(!case[1]);
+        }
+    }
 }
 
 test "pin and option set the field they name and refuse what they do not know" {
