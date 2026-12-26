@@ -70,7 +70,7 @@ pub const Turn = struct { node: NodeId, volts: f64, band: f64 = 0, start: f64 = 
 pub const Charge = struct { ends: [2]NodeId, volts: f64, place: Place };
 
 /// An unknown of the circuit, a coil's current, that starts at `amperes`.
-pub const Flow = struct { unknown: core.circuit.UnknownId, amperes: f64 };
+pub const Flow = struct { unknown: core.UnknownId, amperes: f64 };
 
 /// `instance` is the wire's own among those of its card.
 const Wire = struct { behind: NodeId, volts: NodeId, minus: NodeId, place: Place, instance: u32 };
