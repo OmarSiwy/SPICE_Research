@@ -247,6 +247,14 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
         assembly.linearize(.iteration, context.circuit, context.layout, &alone.stage, alone.x, context.pool, context.width, context.site);
         T.assemble(context.system, alone.stage, &alone.planes, alone.x[0..context.system.unknown_count], context.pool, context.width, context.site);
+        if (alone.state.verdicts[0] == .converged and !holds and islands.len == 0 and !try adrift.areTied(gpa, context.circuit)) {
+            // What a level is worth is asked of a point that was found here as of any other.
+            const values: direct.Values = .{ .jacobian = alone.planes.jacobian, .jacobian_step = alone.planes.conductance_step, .iterate = alone.x[0..context.system.unknown_count], .devices = alone.stage.padded() };
+            var bare = context.accuracy;
+            bare.pivtol = 0;
+            _ = try direct.factor(context.linear, &alone.numeric, values, bare, gpa, context.pool, context.width);
+            if (!alone.numeric.singular()[0]) alone.ladder.records[0].loose = looseOf(try weakest(gpa, context, &alone, 0));
+        }
         if (alone.state.verdicts[0] == .converged) try alone.judge(gpa, context, 0) else alone.ladder.records[0].unbalanced = try alone.missing(gpa, context, 0);
         alone.nameSmallPivots(context);
         batch.ladder.copyLane(lane, &alone.ladder, 0);
