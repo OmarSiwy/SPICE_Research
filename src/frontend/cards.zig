@@ -231,7 +231,10 @@ pub const Cards = struct {
             }
             const value = try evaluator.value(&cursor);
             if (item.key == comptime names.of("level")) level = value;
-            try list.append(cards.arena, .{ .name = outline.files.wordAt(item.place), .value = value });
+            // Cut here, not read as a word: 0.3% of reading a deck of cards.
+            const spelled = outline.files.at(item.place);
+            const end = std.mem.findAnyPos(u8, spelled.text[0..spelled.end], spelled.at, " \t\r\n=").?;
+            try list.append(cards.arena, .{ .name = spelled.text[spelled.at..end], .value = value });
         }
         const made = try cards.arena.create(Model);
         made.* = .{ .letter = kind.letter, .kind = null, .parameters = list.items, .place = card, .hash = 0 };

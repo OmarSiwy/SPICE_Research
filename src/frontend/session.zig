@@ -452,9 +452,7 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
         }
     }
     try asker.op.append(asker.arena, .{ .nodesets = asker.nodesets.items });
-    var is_asked = false;
     for (controls, 0..) |control, row| {
-        is_asked = is_asked or asks(control.kind);
         asker.control = @intCast(row);
         if (pass.control != outlines.none and pass.control != row) continue;
         if (pass.point) {
@@ -467,7 +465,9 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
         try unlessRefused(asker.ask(control, &cursor), {});
     }
     // A Monte Carlo of a deck that asks nothing is of its operating point.
-    if (asker.queries.items.len == 0 and pass.scatter != outlines.none and pass.part != .moving and pass.control == outlines.none and !is_asked) {
+    if (asker.queries.items.len == 0 and pass.scatter != outlines.none and pass.part != .moving and pass.control == outlines.none and for (controls) |control| {
+        if (asks(control.kind)) break false;
+    } else true) {
         asker.control = pass.scatter;
         try asker.query("op", 0);
     }
