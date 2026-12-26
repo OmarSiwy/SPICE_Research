@@ -16,8 +16,6 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
-import numpy as np
-
 BOUND = 1e-3
 # ngspice holds a diode's recombination current in reverse at the value it has at 0 V, which the reader tells, and with it what its
 # transit time stores.
@@ -73,7 +71,7 @@ def benches():
 def numbers(path):
     lines = open(path).read().split("\n")
     names = lines[0].split(",")
-    return names, np.array([[float(value) for value in line.split(",")] for line in lines[1:] if line and line[0] in "-0123456789"])
+    return names, [[float(value) for value in line.split(",")] for line in lines[1:] if line and line[0] in "-0123456789"]
 
 
 def judged(bench):
@@ -97,15 +95,15 @@ def judged(bench):
             if not os.path.exists(folder + "/n.txt"):
                 return name, None, "ngspice: " + " / ".join(re.findall(r".*(?:rror|failed).*", run.stdout + run.stderr)[:2])[:170]
             names, mine = numbers(folder + "/a.csv")
-            theirs = np.loadtxt(folder + "/n.txt", ndmin=2)
+            theirs = [[float(value) for value in line.split()] for line in open(folder + "/n.txt") if line.strip()]
             columns = [at for one in vectors for at, column in enumerate(names) if column.startswith(one)]
-            if len(mine) != len(theirs) or len(columns) != theirs.shape[1] - 1:
-                return name, None, f"{len(mine)} points of {len(columns)} columns here, {len(theirs)} of {theirs.shape[1] - 1} in ngspice"
+            if len(mine) != len(theirs) or len(columns) != len(theirs[0]) - 1:
+                return name, None, f"{len(mine)} points of {len(columns)} columns here, {len(theirs)} of {len(theirs[0]) - 1} in ngspice"
             for at in range(0, len(columns), 2 if is_small else 1):
                 wide = 2 if is_small else 1
-                a, b = mine[:, columns[at : at + wide]], theirs[:, 1 + at : 1 + at + wide]
-                largest = np.max(np.abs(b))
-                said.append((np.max(np.abs(a - b)) / largest if largest > 1e-14 else 0.0, f"{analysis.split()[0]} {vectors[at // wide]} of {largest:.3g} A"))
+                pairs = [(row[columns[at + part]], other[1 + at + part]) for row, other in zip(mine, theirs) for part in range(wide)]
+                largest = max(abs(due) for _, due in pairs)
+                said.append((max(abs(found - due) for found, due in pairs) / largest if largest > 1e-14 else 0.0, f"{analysis.split()[0]} {vectors[at // wide]} of {largest:.3g} A"))
     worst = max(said)
     return name, worst[0], worst[1]
 
