@@ -4540,8 +4540,8 @@ if all stay under 1.03; between the two the owner's word decides.
 | `logic_1k` | 0.916 | 0.992 | 0.917 | 1.654 |
 | `logic_10k` | 1.258 | 1.093 | 1.258 | 4.518 |
 
-and of `logic_1k` the `.op` 1.041, the `.ac` 1.140 and the `.noise` 1.042. Without ammeters nothing moves, a byte neither. Five of the eleven are over 1.10. HF17 did what was hoped of it, a deck with an `E` counts what the one without does, but behind the held
-factor stand exact ones, and at ten thousand transistors they are a fifth of the run without the pairing; where the held factor is refused (`H`) or there is none (`.ac`) the pairing is all there is.
+and of `logic_1k` the `.op` 1.041, the `.ac` 1.140 and the `.noise` 1.042. Without ammeters nothing moves, a byte neither. Five of the eleven are over 1.10. HF17 did what was hoped of it, a deck with an `E` counts what the one without does, but the pairing still
+saves a fifth of the run at ten thousand transistors, by the exact factors behind the held one as I read it, which is not counted apart; where the held factor is refused (`H`) or there is none (`.ac`) the pairing is all there is.
 *Against it:* at a thousand transistors the run is 8% less without it, and why is not looked into. The answers are the same to rounding where the exact factor serves, and within 1.6e-8 V where the held one does; with the coil 818 points for 815.
 These are instructions and not the clock.
 
