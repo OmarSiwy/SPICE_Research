@@ -292,58 +292,13 @@ test "a pin the plan cannot honour is an error that names its field, never a fal
     try expectRefused(.threads, error.PinUnavailable, laptop, &small, .{ .threads = 0 });
     try expectRefused(.threads, error.PinUnavailable, laptop, &small, .{ .threads = 9 });
 
-    const pinned = try plan.place(laptop, &thick, .{ .linear = .torn_krylov, .threads = 4, .lane_width = .w2, .ordering = .minimum_degree, .solve_form = .inverse_products });
+    const pinned = try plan.place(laptop, &thick, .{ .linear = .torn_krylov, .threads = 4, .lane_width = .w2, .ordering = .minimum_degree });
     try testing.expectEqual(plan.Linear.torn_krylov, pinned.what.linear);
     try testing.expectEqual(plan.Class.tolerance, pinned.classOf(.linear));
     try testing.expectEqual(@as(u32, 4), pinned.where.threads);
     try testing.expectEqual(exec.Width.w2, pinned.where.lane_width);
     try testing.expectEqual(plan.Ordering.minimum_degree, pinned.where.ordering);
-    try testing.expectEqual(plan.SolveForm.inverse_products, pinned.where.solve_form);
-    try testing.expectEqual(plan.Class.rounding, pinned.classOf(.solve_form));
-    for ([_]plan.Field{ .linear, .threads, .lane_width, .ordering, .solve_form }) |field| try testing.expectEqual(plan.Reason.pinned, pinned.reasonOf(field));
-}
-
-test "on the host the solve form follows the measured rows by thickness and by the right-hand sides one factor serves" {
-    // Oracle: a table of counts against two rows, by hand: inverse products from 32
-    // shared right-hand sides on a thin factor (gain 1.12) and, for the table's sake,
-    // inverted blocks from 16 on a thin factor (gain 1.05) and from 8 on a thick one
-    // (gain 1.3). The largest gain among the rows the count reaches wins; no row reached
-    // keeps replay by the measured rows; a host with
-    // no rows keeps the incumbent.
-    const rows = [_]plan.machine.SolveFormRow{
-        .{ .form = .inverse_products, .thick = false, .right_hand_sides_min = 32, .gain = 1.12, .evidence = .measured },
-        .{ .form = .inverted_blocks, .thick = false, .right_hand_sides_min = 16, .gain = 1.05, .evidence = .argued },
-        .{ .form = .inverted_blocks, .thick = true, .right_hand_sides_min = 8, .gain = 1.3, .evidence = .argued },
-    };
-    var host = machines.laptop.host;
-    host.factor.solve_forms = &rows;
-    const machine: Machine = .{ .host = host };
-    try testing.expectEqual(null, plan.machine.flaw(&machine));
-    const Row = struct { thick: bool, parameters: u32, form: plan.SolveForm, reason: plan.Reason };
-    const table = [_]Row{
-        .{ .thick = false, .parameters = 0, .form = .replay, .reason = .measured_row },
-        .{ .thick = false, .parameters = 14, .form = .replay, .reason = .measured_row },
-        .{ .thick = false, .parameters = 15, .form = .inverted_blocks, .reason = .measured_row },
-        .{ .thick = false, .parameters = 30, .form = .inverted_blocks, .reason = .measured_row },
-        .{ .thick = false, .parameters = 31, .form = .inverse_products, .reason = .measured_row },
-        .{ .thick = true, .parameters = 6, .form = .replay, .reason = .measured_row },
-        .{ .thick = true, .parameters = 7, .form = .inverted_blocks, .reason = .measured_row },
-        .{ .thick = true, .parameters = 100, .form = .inverted_blocks, .reason = .measured_row },
-    };
-    for (table) |row| {
-        var features = if (row.thick) thick else small;
-        try testing.expectEqual(row.thick, features.thick());
-        features.parameters = row.parameters;
-        const placed = try plan.place(&machine, &features, .{});
-        try testing.expectEqual(row.form, placed.where.solve_form);
-        try testing.expectEqual(row.reason, placed.reasonOf(.solve_form));
-        try testing.expectEqual(if (row.form == .replay) plan.Class.exact else plan.Class.rounding, placed.classOf(.solve_form));
-    }
-    var repeated = rows;
-    repeated[1].form = .inverse_products;
-    repeated[1].thick = false;
-    host.factor.solve_forms = &repeated;
-    try testing.expectEqual(plan.machine.Flaw.key_repeated, plan.machine.flaw(&.{ .host = host }).?);
+    for ([_]plan.Field{ .linear, .threads, .lane_width, .ordering }) |field| try testing.expectEqual(plan.Reason.pinned, pinned.reasonOf(field));
 }
 
 test "a single-precision preconditioner is admitted by the scaled condition number alone" {

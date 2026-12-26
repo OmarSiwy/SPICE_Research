@@ -36,7 +36,6 @@ const factoring = @import("factoring.zig");
 const Choice = factoring.Choice;
 const Machine = machine_file.Machine;
 const Host = machine_file.Host;
-const SolveFormRow = machine_file.SolveFormRow;
 const Features = describing.Features;
 const ModelCount = describing.ModelCount;
 const Item = registered.Item;
@@ -266,19 +265,6 @@ fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Feat
         .{ .value = width_choice.value, .reason = .not_applicable };
     set(plan, .model_width, model_choice);
 
-    at.* = .solve_form;
-    const form_choice: Choice(planning.SolveForm) = if (overrides.solve_form) |pin| blk: {
-        if (pin != .replay and what.linear == .held_factor) return error.PinNotApplicable;
-        break :blk .{ .value = pin, .class = if (pin == .replay) .exact else .rounding, .reason = .pinned };
-    } else solveForm(host, features);
-    set(plan, .solve_form, form_choice);
-    // Lanes of rows replay; a form takes the order made for its fill.
-    if (plan.where.ordering == .independent_sets and plan.where.solve_form != .replay) {
-        at.* = .ordering;
-        if (overrides.ordering != null) return error.PinNotApplicable;
-        set(plan, .ordering, Choice(planning.Ordering){ .value = .minimum_degree, .reason = .features_do_not_admit });
-    }
-
     // A single-precision factor used only as a preconditioner errs by about
     // the scaled condition number times the single-precision epsilon; past 1
     // it stops being a preconditioner. The bound is the float format's, not
@@ -370,21 +356,6 @@ fn registeredOr(comptime T: type, pin: ?T, incumbent: T, alternative: T, item: I
     return .{ .value = alternative, .class = known.class, .reason = .registered };
 }
 
-/// The solve form when no pin names one. On the host, the measured row of
-/// the factor's thickness with the largest gain whose count the right-hand
-/// sides sharing one lane's factor reach, else replay.
-fn solveForm(host: *const Host, features: *const Features) Choice(planning.SolveForm) {
-    const rows = host.factor.solve_forms;
-    if (rows.len == 0) return .{ .value = .replay, .reason = .incumbent };
-    var best: ?SolveFormRow = null;
-    for (rows) |row| {
-        if (row.thick != features.thick() or features.sharedRightHandSides() < row.right_hand_sides_min) continue;
-        if (best == null or row.gain > best.?.gain) best = row;
-    }
-    const chosen = best orelse return .{ .value = .replay, .reason = .measured_row };
-    return .{ .value = chosen.form, .class = .rounding, .reason = .measured_row };
-}
-
 // ---- tests ----
 
 test "place with nothing known keeps the incumbent on one host thread" {
@@ -414,7 +385,6 @@ test "place with nothing known keeps the incumbent on one host thread" {
     try std.testing.expectEqual(planning.Placement{
         .ordering = .minimum_degree,
         .evaluate = .cpu,
-        .solve_form = .replay,
         .preconditioner = .double,
         .lane_width = exec.width_suggested,
         .model_width = exec.width_suggested,

@@ -13,11 +13,7 @@
 //! - `pub const FixedNodes = enum`: what became of the nodes that ideal sources fix.
 //! - `pub const ReplayBar = enum`: what replay on a budget was not judged with.
 //! - `pub const Features = struct`: the planner's whole view of a problem.
-//!     - `pub fn sharedRightHandSides(features: Features) u64`
-//!     - `pub fn pairsPerUnknown(features: Features) f64`
-//!     - `pub fn thick(features: Features) bool`
 //! - `pub const mesh_block_unknowns_min: u32`: the smallest supply mesh N2 tears out.
-//! - `pub const thick_pairs_per_unknown: f64`: where a block starts to count as thick.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -102,8 +98,6 @@ pub const Features = struct {
     jacobian_nonzeros: u64,
     /// z_LU, nnz(L+U): structural nonzeros of the factors.
     factor_nonzeros: u64,
-    /// P: parameters of a sensitivity; each adds one right-hand side.
-    parameters: u32 = 0,
     /// M: samples of an ensemble.
     samples: u32 = 1,
     /// p: the declared population of the lane family this query belongs to
@@ -149,50 +143,9 @@ pub const Features = struct {
     krylov_iterations: ?u32 = null,
     /// The condition number of the Jacobian after diagonal scaling.
     scaled_condition: ?f64 = null,
-
-    /// Right-hand sides one lane's factor serves at once: its own and one
-    /// per sensitivity parameter.
-    pub fn sharedRightHandSides(features: Features) u64 {
-        return 1 + @as(u64, features.parameters);
-    }
-
-    /// F/n: refactor pairs per unknown, the thickness of the factor.
-    /// Asserts that the circuit has at least one unknown.
-    pub fn pairsPerUnknown(features: Features) f64 {
-        assert(features.unknowns >= 1);
-        return @as(f64, @floatFromInt(features.factor_pairs)) / @as(f64, @floatFromInt(features.unknowns));
-    }
-
-    /// Whether the factor is a thick block: F/n at or above `thick_pairs_per_unknown`.
-    pub fn thick(features: Features) bool {
-        return features.pairsPerUnknown() >= thick_pairs_per_unknown;
-    }
 };
 
 /// The fewest unknowns a supply mesh holds to be torn into a block of its
 /// own (`core.classes.meshBlocks`, N2): one pivot block's width (G1), so
 /// a block's own factor and its bridge repay their set-up.
 pub const mesh_block_unknowns_min: u32 = 64;
-
-/// F/n from which a block counts as thick. It is the per-unknown bar of
-/// ESpice's device-LU rule (F/n >= 500), the same class of factor that
-/// nested dissection is registered for.
-pub const thick_pairs_per_unknown: f64 = 500;
-
-// ---- tests ----
-
-test "a factor is thick from 500 pairs an unknown" {
-    // Oracle: hand arithmetic on pairs over unknowns, about the bar of 500.
-    const features: Features = .{
-        .family = .transient,
-        .unknowns = 1_000,
-        .jacobian_nonzeros = 5_000,
-        .factor_nonzeros = 20_000,
-        .factor_pairs = 600_000,
-    };
-    try std.testing.expectEqual(@as(f64, 600), features.pairsPerUnknown());
-    try std.testing.expect(features.thick());
-    var thin = features;
-    thin.factor_pairs = 499_999;
-    try std.testing.expect(!thin.thick());
-}

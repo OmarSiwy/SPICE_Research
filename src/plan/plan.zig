@@ -10,7 +10,7 @@
 //! Contents:
 //! - `pub const Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`, `Initialiser`,
 //!   `Bypass`, `Estimator`, `Sweep`: the names of one combination, per purpose.
-//! - `pub const Unknowns`, `Ordering`, `SolveForm`: the names of three placement choices.
+//! - `pub const Unknowns`, `Ordering`: the names of two placement choices.
 //! - `pub const Combination = struct`: what is computed.
 //! - `pub const Placement = struct`: where and how it runs.
 //! - `pub const Field`: one choice of a plan, an enum of the names in the two above.
@@ -69,10 +69,6 @@ pub const Unknowns = enum(u8) { whole, reduced };
 /// sets make a thin one shallow, so that its alike rows run in lanes
 /// (`sparse_lu.row_lanes`): another elimination order, rounding class.
 pub const Ordering = enum(u8) { minimum_degree, independent_sets };
-/// How a factor is applied to right-hand sides. Replay is the reference;
-/// the other two reorder sums and are rounding class.
-pub const SolveForm = enum(u8) { replay, inverted_blocks, inverse_products };
-
 /// What is computed: the technique and one solver per purpose. A function
 /// of the problem features alone; no machine file
 /// can change it.
@@ -96,7 +92,6 @@ pub const Placement = struct {
     ordering: Ordering,
     /// Where the query runs: a card's part is the rounds of a window (`src/window/card/`).
     evaluate: exec.Backend,
-    solve_form: SolveForm,
     /// The float type of a preconditioner's factor; `.double` when the linear solver has none.
     preconditioner: core.precision.Precision,
     /// The SIMD width of the host's kernels over the planes: the factor's,
@@ -323,7 +318,6 @@ test "Plan.print writes one line per choice" {
         \\unknowns       whole                        exact      the reference path
         \\ordering       minimum_degree               exact      the reference path
         \\evaluate       cuda                         exact      pinned by the caller
-        \\solve_form     replay                       exact      the reference path
         \\preconditioner double                       exact      the reference path
         \\lane_width     w4                           exact      the reference path
         \\model_width    w8                           exact      the reference path
@@ -363,7 +357,6 @@ fn samplePlan() Plan {
         .where = .{
             .ordering = .minimum_degree,
             .evaluate = .cuda,
-            .solve_form = .replay,
             .preconditioner = .double,
             .lane_width = .w4,
             .model_width = .w8,

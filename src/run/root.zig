@@ -380,7 +380,6 @@ const Spine = struct {
                 if (placed.what.linear == .held_factor and unmet(A, solver.linear.held.provides)) return .{ .not_built = .linear };
                 // N2 is torn where the session pins it or its trial ran; a plan that chose it otherwise is refused.
                 if (placed.what.linear == .torn_krylov and topology.torn == null) return .{ .not_built = .linear };
-                if (placed.where.solve_form != .replay) return .{ .not_built = .solve_form };
                 const exact: solver.linear.exact.Exact = .{
                     .symbolic = &topology.sparse,
                     .lanes = if (placed.where.ordering == .independent_sets) &topology.lanes.? else null,

@@ -48,7 +48,7 @@ pub fn unknownsOf(features: *const Features, overrides: Overrides) Error!Choice(
 /// The order of the factor: minimum degree's, or the lane factor's where the
 /// symbolic step laid the thin factor out in lanes and the
 /// analysis refactors enough to repay it whatever its rows ask for, a
-/// transient or a warm sweep, on the host, replayed. It never reads the
+/// transient or a warm sweep. It never reads the
 /// lane count: a lane of a batch has the order, and so the bits, of its run
 /// alone (DECISIONS SO7). A pin takes any Newton analysis.
 pub fn orderingOf(what: planning.Combination, features: *const Features, overrides: Overrides) Error!Choice(planning.Ordering) {
@@ -56,8 +56,7 @@ pub fn orderingOf(what: planning.Combination, features: *const Features, overrid
     const pinned = overrides.ordering != null;
     const steps = features.family == .operating_point or features.family == .transient;
     const repeats = features.family == .transient or what.sweep == .warm;
-    const replayed = (overrides.solve_form orelse .replay) == .replay;
-    if (features.rows_in_lanes and (repeats or pinned and steps) and replayed and (what.linear == .sparse_lu or what.linear == .held_factor))
+    if (features.rows_in_lanes and (repeats or pinned and steps) and (what.linear == .sparse_lu or what.linear == .held_factor))
         return .{ .value = .independent_sets, .class = .rounding, .reason = if (pinned) .pinned else .rows_alike };
     // A session's pin says nothing to its analyses that never step a real factor.
     if (pinned and steps) return error.PinNotApplicable;
