@@ -294,6 +294,8 @@ test "a transient from given voltages runs through points that balance, or says 
             var arena: std.heap.ArenaAllocator = .init(gpa);
             defer arena.deinit();
             const report = try run.run(gpa, arena.allocator(), testing.io, &bench.pool, &bench.ledger, .{ .circuit = &bench.circuit, .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }}, .parameters = .{ .tran = &[_]tran.Params{.{ .end = 1e-9, .print_step = 1e-11, .start = .{ .initial = given } }} }, .machine = &machine, .overrides = .{ .window = steps } });
+            // One step at a time every start comes to the point; a window of steps may give up.
+            if (steps == 1) try testing.expectEqual(.complete, report.statuses[0]);
             if (report.statuses[0] != .complete) continue;
             reached += 1;
             const result = report.results[0];

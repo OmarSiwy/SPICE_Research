@@ -96,7 +96,7 @@ To start from volts of your own you have three ways:
 - **`.nodeset` and a plain `.tran`.** Only a hint of where to look for the operating point. A latch starts on the side you name, at rest.
 - **`.ic` and `uic`.** No operating point at all: what you do not name starts at 0 V. For a circuit that has none. Here `c1 a b 1n ic=2` starts with the charge of 2 V and `l1 a b 1m ic=1m` with 1 mA in it, and so in a subcircuit or with `ic={v0}`.
 
-Each capacitor starts with the charge of its own `ic`, 0 V where its card says nothing, and in the first instant those on one node share it, as in ngspice: 1 nF at `ic=2` beside 1 nF without starts at 1 V. If you want 2 V there, say `ic=2` on both, or put the node into the `.ic`, which speaks for all that say nothing. A gate or a junction on that node is charged to its volts here from the start; in ngspice it begins at 0 V and takes its share. Without `uic` an `ic=` does nothing, and the program says so.
+Each capacitor starts with the charge of its own `ic`, 0 V where its card says nothing, and in the first instant those on one node share it, as in ngspice: 1 nF at `ic=2` beside 1 nF without starts at 1 V. If you want 2 V there, say `ic=2` on both, or put the node into the `.ic`, which speaks for all that say nothing. A gate or a junction on that node is charged to its volts here from the start; in ngspice it begins at 0 V and takes its share. So beside gates larger than itself a capacitor's `ic` means two different starts in the two programs; put the node into the `.ic`, and they start alike. Without `uic` an `ic=` does nothing, and the program says so.
 
 `.op`, `.dc` and `.ac` do not use an `.ic`.
 
