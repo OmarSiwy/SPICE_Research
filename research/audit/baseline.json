@@ -2,43 +2,44 @@
  "commit": "3dbc33f5b0d0755edb4c8c3ff28918be17e23e52",
  "lines": {
   "typed.small": {
-   "instructions": 134218722,
-   "memory": 17.91015625,
+   "instructions": 118588491,
+   "memory": 17.48828125,
    "counts": {
     "prints": "88871d56a102",
     "exit": 0
    },
    "answers": "f94e0db41559",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.monte_carlo": {
-   "instructions": 7762266489,
-   "memory": 17.04296875,
+   "instructions": 7548943509,
+   "memory": 17.3046875,
    "counts": {
     "prints": "a03b9322a6b2",
     "exit": 0
    },
    "answers": "f8dc181d8c23",
-   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told"
+   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told; a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.step": {
-   "instructions": 2758617506,
-   "memory": 17.44140625,
+   "instructions": 2590260411,
+   "memory": 17.30859375,
    "counts": {
     "prints": "f032805014b5",
     "exit": 0
    },
    "answers": "5f2620981fb5",
-   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told"
+   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told; a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.kit": {
-   "instructions": 171468946,
-   "memory": 26.109375,
+   "instructions": 167106778,
+   "memory": 25.046875,
    "counts": {
     "prints": "27035d22f21e",
     "exit": 0
    },
-   "answers": "445fd602d9e3"
+   "answers": "445fd602d9e3",
+   "expected": "a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.rare": {
    "instructions": 4036864,
@@ -51,14 +52,14 @@
    "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.periodic": {
-   "instructions": 17009322,
-   "memory": 17.92578125,
+   "instructions": 15581170,
+   "memory": 17.5859375,
    "counts": {
     "prints": "498283fde3bd",
     "exit": 0
    },
    "answers": "e97cf44f7839",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.balance": {
    "instructions": 796929059,
@@ -88,14 +89,14 @@
    "answers": "35b7df3150b9"
   },
   "typed.measured": {
-   "instructions": 8108035931,
-   "memory": 99.0703125,
+   "instructions": 7155510131,
+   "memory": 98.8828125,
    "counts": {
     "prints": "07a9f6144dd7",
     "exit": 0
    },
    "answers": "af14f2ca478a",
-   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output"
+   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output; a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.cards": {
    "instructions": 613887746,
@@ -138,14 +139,14 @@
    "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.lines": {
-   "instructions": 1128324453,
-   "memory": 19.671875,
+   "instructions": 1046134144,
+   "memory": 20.19140625,
    "counts": {
     "prints": "321a7bce14ae",
     "exit": 0
    },
    "answers": "e74457f0c40f",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.network": {
    "instructions": 1093466367,
@@ -198,24 +199,24 @@
    "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.found": {
-   "instructions": 7876387976,
-   "memory": 67.1640625,
+   "instructions": 6923954246,
+   "memory": 67.76171875,
    "counts": {
     "prints": "3b199074e512",
     "exit": 0
    },
    "answers": "e254e62d875a",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.measured, raw": {
-   "instructions": 6548051256,
-   "memory": 98.9609375,
+   "instructions": 5599525962,
+   "memory": 98.515625,
    "counts": {
     "prints": "07a9f6144dd7",
     "exit": 0
    },
    "answers": "8c811a0e16fa",
-   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output"
+   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output; a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.logic_10k_awake.tran": {
    "instructions": 5361512868,
@@ -245,14 +246,14 @@
    "answers": "ce1f868db07b"
   },
   "typed.opamp_two_stage.op": {
-   "instructions": 2499702,
-   "memory": 17.890625,
+   "instructions": 2479425,
+   "memory": 17.48828125,
    "counts": {
     "prints": "55cc9dda8df9",
     "exit": 0
    },
    "answers": "3975f6faa652",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.filter_bank_1k.noise": {
    "instructions": 347151876,
@@ -1519,14 +1520,14 @@
    "answers": "13c7745cc20a"
   },
   "typed.columns": {
-   "instructions": 1611021678,
-   "memory": 24.828125,
+   "instructions": 1368405506,
+   "memory": 24.546875,
    "counts": {
     "prints": "d471f38c3b01",
     "exit": 0
    },
    "answers": "bed0cc22d126",
-   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output"
+   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output; a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.saved": {
    "instructions": 59800032,
