@@ -111,8 +111,7 @@ const Reader = struct {
 
     /// How many coils side by side the one at `place` stands for: `K` is about one of them.
     fn several(reader: *Reader, place: Place) Error!f64 {
-        var cursor = reader.elaborator.outline.files.at(place);
-        for (0..3) |_| _ = cursor.nodeName();
+        var cursor = reader.elaborator.outline.files.behind(place, 3);
         while (cursor.item()) |item| {
             if (item.key == comptime names.of("m")) return reader.elaborator.evaluator.value(&cursor);
             cursor.skipValue();

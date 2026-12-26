@@ -114,8 +114,7 @@ const Given = struct {
 
 /// The value of the R, C or L (`letter`) at `place`: `value|model [key=value ...]` after its two nodes.
 pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, around: Surroundings, formula: *Formula) Error!Value {
-    var cursor = evaluator.outline.files.at(place);
-    for (0..3) |_| _ = cursor.nodeName();
+    var cursor = evaluator.outline.files.behind(place, 3);
     var value: ?f64 = null;
     var model: ?*const Model = null;
     var given: Given = .{};

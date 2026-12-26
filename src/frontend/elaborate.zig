@@ -379,8 +379,7 @@ pub const Elaborator = struct {
             defer elaborator.evaluator.giveBack(before);
             into.* = .{ .constant = value };
             if (std.math.isNan(value)) {
-                var cursor = elaborator.outline.files.at(place);
-                for (0..3) |_| _ = cursor.nodeName();
+                var cursor = elaborator.outline.files.behind(place, 3);
                 into.* = try unlessRefused(source.read(&elaborator.evaluator, &cursor, elaborator.settings.clock), .{ .constant = 0 });
             }
             if (elaborator.strays()) if (into.constant) |rest| {
@@ -426,15 +425,13 @@ pub const Elaborator = struct {
         if (short) nodes = 3;
         cursor = before;
         if (letter == 'd') {
-            cursor = elaborator.outline.files.at(place);
-            for (0..3) |_| _ = cursor.nodeName();
+            cursor = elaborator.outline.files.behind(place, 3);
             nodes = 2;
         }
         if (nodes == 4) _ = cursor.nodeName();
         // An N is what its model is, the way ngspice names the devices it loads; its nodes are those before that name.
         if (letter == 'n') {
-            cursor = elaborator.outline.files.at(place);
-            _ = cursor.nodeName();
+            cursor = elaborator.outline.files.behind(place, 1);
             var ahead = cursor;
             // Four where none of them is a model, so that the fifth is named as one that is not there.
             nodes = for (0..templates.references(letter) + 1) |count| {

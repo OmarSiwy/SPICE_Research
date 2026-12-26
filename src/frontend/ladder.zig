@@ -85,8 +85,7 @@ pub fn put(placer: *Placer, ladder: Ladder, ends: [2]NodeId, ground: NodeId, pla
 /// `name a b ref model l=length [n=steps]`.
 fn at(elaborator: *Elaborator, place: Place, parallel: f64) Error!Ladder {
     const evaluator = &elaborator.evaluator;
-    var cursor = elaborator.outline.files.at(place);
-    for (0..4) |_| _ = cursor.nodeName();
+    var cursor = elaborator.outline.files.behind(place, 4);
     const named = cursor.nextPlace();
     const model = try elaborator.cards.evaluate(evaluator, try elaborator.cards.find(evaluator, cursor.name(), named, null));
     if (model.letter != 'u') return elaborator.refuse(.value, named, "this model is another element's", .{});

@@ -74,8 +74,7 @@ const corner_narrow = 0.001;
 
 /// `v=formula` or `i=formula`, then `key=value ...`, after the two nodes of the B at `place`.
 pub fn sourceAt(elaborator: *Elaborator, template: *const Template, place: Place, parallel: f64) Error!Placed {
-    var cursor = elaborator.outline.files.at(place);
-    for (0..3) |_| _ = cursor.nodeName();
+    var cursor = elaborator.outline.files.behind(place, 3);
     const item = cursor.item() orelse return elaborator.refuse(.form, place, "a B source without its v= or i=", .{});
     const gives: Quantity = if (item.key == comptime names.of("v")) .volts else if (item.key == comptime names.of("i")) .amperes else return elaborator.refuse(.form, item.place, "a B source gives v= or i= first", .{});
     return sourced(elaborator, template, gives, &cursor, place, parallel);
@@ -85,8 +84,7 @@ pub fn sourceAt(elaborator: *Elaborator, template: *const Template, place: Place
 /// whose current it follows; or one of its other forms: by value, a POLY, a TABLE.
 pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, together: f64) Error!Placed {
     const evaluator = &elaborator.evaluator;
-    var cursor = elaborator.outline.files.at(place);
-    for (0..3) |_| _ = cursor.nodeName();
+    var cursor = elaborator.outline.files.behind(place, 3);
     while (cursor.take(')')) {}
     var third = cursor.nodeName();
     if (templates.isLinear(letter, third)) third = cursor.nodeName();
@@ -137,8 +135,7 @@ pub fn switchAt(elaborator: *Elaborator, template: *const Template, model: *cons
     const opens, const closes = .{ model.worth("voff") orelse 0, model.worth("von") orelse 1 };
     if (!(on > 0 and off > 0 and opens != closes)) return elaborator.refuse(.value, model.place, "a switch goes from roff to ron, both over zero, between two different volts, voff and von", .{});
     if (elaborator.settings.noise) try told(elaborator, place, "a switch of the kind of 'vswitch' makes no noise", .{});
-    var nodes = elaborator.outline.files.at(place);
-    _ = nodes.nodeName();
+    var nodes = elaborator.outline.files.behind(place, 1);
     const ends, const control = .{ [2]Key{ nodes.nodeName(), nodes.nodeName() }, [2]Key{ nodes.nodeName(), nodes.nodeName() } };
     var formula: Formula = .{};
     const span = closes - opens;
@@ -157,8 +154,7 @@ pub fn switchAt(elaborator: *Elaborator, template: *const Template, model: *cons
 /// the circuit: `read.amount` is a row of `formula`.
 pub fn passiveAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, read: passive.Value, formula: *Formula, parallel: f64) Error!Placed {
     const arena = elaborator.arena;
-    var cursor = elaborator.outline.files.at(place);
-    _ = cursor.nodeName();
+    var cursor = elaborator.outline.files.behind(place, 1);
     const plus, const minus = .{ cursor.nodeName(), cursor.nodeName() };
     if (read.is_tempered) try nominalTold(elaborator, place);
     if (read.loses_model) try told(elaborator, place, "the temperature coefficients of its .model do not reach an element by formula, as in ngspice: write them on its own line", .{});

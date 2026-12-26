@@ -57,8 +57,7 @@ pub fn of(elaborator: *Elaborator, template: *const Template, letter: u8, parall
 /// `name a+ a- b+ b- z0=ohms td=seconds|f=hertz [nl=waves] [ic=v1,i1,v2,i2]`.
 fn ideal(evaluator: *Evaluator, place: Place) Error!Line {
     const files = &evaluator.outline.files;
-    var cursor = files.at(place);
-    for (0..5) |_| _ = cursor.nodeName();
+    var cursor = files.behind(place, 5);
     var line: Line = .{ .ohms = 0 };
     var hertz: ?f64 = null;
     var waves: f64 = 0.25;
@@ -89,8 +88,7 @@ fn ideal(evaluator: *Evaluator, place: Place) Error!Line {
 fn lossy(elaborator: *Elaborator, letter: u8, place: Place) Error!Line {
     const evaluator = &elaborator.evaluator;
     const files = &evaluator.outline.files;
-    var cursor = files.at(place);
-    for (0..5) |_| _ = cursor.nodeName();
+    var cursor = files.behind(place, 5);
     const named = cursor.nextPlace();
     const model = try elaborator.cards.evaluate(evaluator, try elaborator.cards.find(evaluator, cursor.name(), named, null));
     if (model.letter != letter) return evaluator.refuse(.value, named, "this model is another element's", .{});
