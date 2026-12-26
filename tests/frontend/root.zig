@@ -1337,6 +1337,39 @@ test "an all-pass lattice has its zero in the right half, whichever node comes f
     };
 }
 
+test "a five-transistor amplifier and one of two ports are ngspice's at the options a deck has" {
+    // Oracle: ngspice 47 on these decks at reltol=1e-9, abstol=1e-17 and vntol=1e-12; its `.sens` takes a difference, which
+    // leaves 1e-6. Ours run at the options a user gets, which no other test of these four on a circuit that bends does.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const models = ".model n nmos level=54 version=4.8 vth0=0.35 toxe=2.5n u0=0.03\n.model p pmos level=54 version=4.8 vth0=-0.35 toxe=2.5n u0=0.01\n";
+    const amplifier = "amplifier\n" ++ models ++ "vdd vdd 0 1.2\nvcm cm 0 0.7\nvin ip cm dc 1m ac 1\nvim im cm 0\nvb nb 0 0.5\nm1 x ip t 0 n w=10u l=0.2u\n" ++
+        "m2 o im t 0 n w=10u l=0.2u\nm3 x x vdd vdd p w=20u l=0.2u\nm4 o x vdd vdd p w=20u l=0.2u\nm5 t nb 0 0 n w=10u l=0.4u\nr1 o f 10k\nr2 f 0 90k\n" ++
+        ".tf v(o,x) vin\n.sens v(o,x)\n.noise v(o,x) vin dec 1 1k 1g\n";
+    const told = try answer(arena.allocator(), amplifier);
+    try testing.expectApproxEqRel(13.56631713, try last(told.results[0], "transfer_function"), 1e-6);
+    try testing.expectApproxEqRel(77643.44425, try last(told.results[0], "output_impedance_at_v(o,x)"), 1e-6);
+    for ([_][]const u8{ "vdd", "vin", "vb", "r1", "r2" }, [_]f64{ 0.4721084644, 13.56631713, 2.950431923, 1.6077408e-6, 1.6077408e-6 }) |name, size| {
+        errdefer std.debug.print("{s}\n", .{name});
+        try testing.expectApproxEqRel(size, @abs(try last(told.results[1], name)), 2e-6);
+    }
+    const noise = told.results[2];
+    const densities = [_]f64{ 2.7575967645e-6, 8.8273995168e-7, 3.1099577664e-7, 1.6868185243e-7, 1.4357816017e-7, 5.8998832513e-8, 5.9377411447e-9 };
+    try testing.expectEqual(densities.len, noise.npoints);
+    for (densities, 0..) |density, point| {
+        try testing.expectEqualStrings("onoise_spectrum", noise.varnames[1]);
+        try testing.expectApproxEqRel(density, noise.data[point * noise.varnames.len + 1], 1e-6);
+    }
+    const ports = try answer(arena.allocator(), "ports\n" ++ models ++ "v1 a 0 dc 0.8 ac 1 portnum 1 z0 50\nv2 b 0 dc 1 portnum 2 z0 50\nm1 b a 0 0 n w=20u l=0.2u\nc1 a b 20f\n.sp lin 1 1g 1g\n");
+    const table = ports.results[0];
+    for ([_][]const u8{ "s_1_1", "s_1_2", "s_2_1", "s_2_2" }, [_][2]f64{ .{ 0.996015976, -0.0804557029 }, .{ 0.0017351186, 0.0289793425 }, .{ -0.679198522, 0.0774777384 }, .{ 0.963480155, -0.048197842 } }) |name, parts| {
+        const column = for (table.varnames, 0..) |varname, at| {
+            if (std.mem.eql(u8, varname, name)) break at;
+        } else return error.NoColumn;
+        for (parts, 0..) |part, which| try testing.expectApproxEqAbs(part, table.data[2 * column + which], 1e-6);
+    }
+}
+
 test "zeros where there are none are an answer, and written as one beside the others" {
     // Oracle: by hand: an RC has a pole at -1e6 and no zero, two resistors have neither.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
