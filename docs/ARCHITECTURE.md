@@ -1022,7 +1022,7 @@ solved on its own and its bytes are its run alone.
 | `steady.shooting` | `src/solver/steady/shooting.zig` | the dense update `(M - I) dx = -(x(T) - x(0))`, bordered for an oscillator with the period's column and the phase row |
 | `Balance` | `src/periodic/balance.zig` | Newton on `f(x_n) - b(t_n) + sum_m D_nm q(x_m)` at `S = 2K + 1` samples, flexible GMRES (`solver.linear.gmres`) preconditioned by the mean `G + jkwC` per harmonic, one complex factor with `K + 1` lanes; the oscillator's `w` bordered (P4) |
 | `steady.spectral` | `src/solver/steady/spectral.zig` | the real and complex transforms on the samples and the spectral differentiation matrix (odd and even `S`) |
-| `Conversion` | `src/periodic/conversion.zig` | `(G_n + jwC_n) p_n + sum_m D_nm C_m p_m` at the published samples, forward (PAC) and transposed (PNOISE), by GMRES on the real equivalent with the mean preconditioner per sideband (P6, P8) |
+| `Conversion` | `src/periodic/conversion.zig` | `(G_n + jwC_n) p_n + sum_m D_nm C_m p_m` at the published samples, forward (PAC) and transposed (PNOISE), by GMRES on the real equivalent, preconditioned by the mean per sideband and a march through the samples behind it, to 1e-12 of the answer (P6, P8, r3-S7) |
 
 | Analysis | Params | Publishes | Oracle |
 |---|---|---|---|

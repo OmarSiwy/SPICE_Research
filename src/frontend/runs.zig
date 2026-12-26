@@ -251,6 +251,7 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     try answers.add(job, &report);
     try sayLoop(deck, notes, job, &report);
     try sayRough(deck, notes, job, &report);
+    try sayUnsolved(deck, notes, job, &report);
     try sayRootless(deck, notes, job, &report);
     try sayStopped(deck, notes, job, &report);
     if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift);
@@ -318,6 +319,21 @@ fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
         if (status != .failed or refusal != null or asked.shape != .harmonics) continue;
         const solved = periodic.solvedWith(asked.shape.harmonics);
         try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[asked.control].card, "no period was found with the {d} harmonics it is solved with: sharp edges need more, so ask for {d}, or for a '.pss'", .{ solved, solved });
+    }
+}
+
+/// Says of a small signal or a noise about a period at which frequency it ended before its sweep did.
+fn sayUnsolved(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
+    for (report.statuses, report.refusals, report.results, job.session.queries, job.asks) |status, refusal, result, query, asked| {
+        if (status != .failed or refusal != null) continue;
+        const control = deck.outline.controls.items[asked.control];
+        const sweep, const rows = switch (control.kind) {
+            .pac, .hbac => .{ job.session.parameters.pac[query.params].sweep, 2 * @as(usize, asked.shape.sidebands.count) + 1 },
+            .pnoise, .hbnoise => .{ job.session.parameters.pnoise[query.params].sweep, 1 },
+            else => continue,
+        };
+        const hertz = sweep.frequency(@intCast(result.npoints / rows));
+        try notes.warn(&deck.outline.files, .unsettled, control.card, "at {e} Hz the solve that holds every sideband at once does not end: the answer stops before it", .{hertz});
     }
 }
 

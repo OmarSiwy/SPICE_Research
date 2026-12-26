@@ -940,6 +940,50 @@ test "a parameter's value is all that stands behind it, and on a card of several
     }
 }
 
+test "a controlled source that names its gain or itself, and two backslashes at a line's end" {
+    // Oracle: the plain writing of the same cards; ngspice 47 reads each of these as that.
+    try expectEqualDecks(
+        \\forms \\
+        \\ of cards
+        \\v1 a 0 1.5
+        \\e1 b 0 a 0 gain=2
+        \\e2 c 0 VCVS a b {1+1}
+        \\e3 (d 0) vcvs (a b) gain = 2
+        \\g1 b 0 a 0 gain=2m m=3
+        \\g2 b 0 vccs a 0 2m
+        \\f1 c 0 v1 gain=2
+        \\f2 c 0 cccs v1 2
+        \\h1 e 0 v1 gain=2k
+        \\h2 f 0 ccvs v1 2k
+        \\* a comment's own goes nowhere \\
+        \\vk k 0 dc \\  
+        \\3 \\
+        \\ac 1
+        \\r1 k 0 {1k + \\
+        \\1k}
+        \\.param x = 1k + \\
+        \\2k
+        \\r2 k 0 {x}
+        \\.op
+    ,
+        \\plain
+        \\v1 a 0 1.5
+        \\e1 b 0 a 0 2
+        \\e2 c 0 a b 2
+        \\e3 d 0 a b 2
+        \\g1 b 0 a 0 2m m=3
+        \\g2 b 0 a 0 2m
+        \\f1 c 0 v1 2
+        \\f2 c 0 v1 2
+        \\h1 e 0 v1 2k
+        \\h2 f 0 v1 2k
+        \\vk k 0 dc 3 ac 1
+        \\r1 k 0 2k
+        \\r2 k 0 3k
+        \\.op
+    );
+}
+
 test "an element takes ngspice's second names, as its model's card does" {
     // Oracle: ngspice 47 on these decks. `min` puts the odd end of four fingers at the source, and the drain leaks more;
     // the reader knew neither name on an element.
@@ -2243,6 +2287,7 @@ test "a number without a name is an area right behind the model alone, and else 
         .{ q ++ "q1 a b 0 qm 2 ic=0.7 0", -1.13407e-4, false },              .{ q ++ "q1 a b 0 qm ic=0.7 2 3", null, false },
         .{ q ++ "q1 a b 0 qm off 2", null, false },                          .{ q ++ "q1 a b 0 qm temp=50 2", null, false },
         .{ q ++ "q1 a b 0 qm m=2 3", null, false },                          .{ q ++ "q1 a b 0 qm 2 3", null, false },
+        .{ q ++ "q1 a b 0 qm (2)", null, false },                            .{ q ++ "q1 a b 0 qm, 2", null, false },
         .{ j ++ "j1 a g 0 jm 2 off", -8e-4, false },                         .{ j ++ "j1 a g 0 jm ic=1 2", -4e-4, false },
         .{ j ++ "j1 a g 0 jm ic=1 0", -4e-4, false },                        .{ j ++ "j1 a g 0 jm off 2", null, false },
         .{ j ++ "j1 a g 0 jm ic=1 2 3", null, false },                       .{ z ++ "z1 a g 0 zm ic=1 2", -2.5e-3, false },

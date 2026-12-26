@@ -11,6 +11,8 @@ m1 out in 0 0 nch   $ a transistor
 + ad=0.2p as=0.2p
 ```
 
+A line that ends in `\\` goes on in the next, which then begins without a `+`.
+
 Case does not matter: `R1`, `r1`, `.TRAN` and `.tran` are the same. Blanks and tabs are the same, and as many as you like. Parentheses around nodes and commas between them are allowed: `r1 (in, out) 1k`.
 
 ## Comments
