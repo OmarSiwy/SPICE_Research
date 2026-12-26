@@ -88,6 +88,8 @@ A transistor names four nodes. Its temperature is a fifth of its own: with `shmo
 
 ## Bins
 
+`.model mine ako:other npn(bf=150)` is PSpice's "a kind of": all that the `.model other` says, and then what stands here.
+
 `.model nch.1 ...`, `.model nch.2 ...` are bins of one model `nch`. Each says for which sizes it was fitted (`lmin lmax wmin wmax`), and a transistor that names `nch` gets the bin that holds its length and width. A size on the edge of two is of the one that begins there, `lmin <= l < lmax`: HSPICE's rule, and ngspice's in the mode SkyWater's kit sets. Without that mode ngspice takes the card that stands later in the file, which on SkyWater's `pfet_01v8_hvt` at 0.18 um is another bin and a quarter less current. With `.option wnflag=1` the width of one finger, `w/nf`, chooses. SkyWater's kit wants that: its start-up file sets it for ngspice, and no deck shows it. Where the two rules choose differently and the deck does not say, the reader warns.
 
 ## Process kits
