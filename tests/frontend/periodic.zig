@@ -228,8 +228,8 @@ test "a resistor's noise through a clocked pair is what a current across it does
     defer arena.deinit();
     const pair = "pair\n.model n nmos level=1 vto=0.4 kp=300u lambda=0.1 cgso=0.3n cgdo=0.3n\nvdd vdd 0 1.5\nvs s1 0 0.75\nrs s1 ip 1k\nvb in 0 0.75\n" ++
         "vc ck 0 sin(0.7 0.5 100meg)\nm1 a ip t 0 n w=5u l=0.2u\nm2 b in t 0 n w=5u l=0.2u\nmt t ck 0 0 n w=4u l=0.2u\nr1 vdd a 3k\nr2 vdd b 5k\nc1 a 0 50f\nc2 b 0 20f\n.hb 100meg 12\n";
-    const above = (try answer(arena.allocator(), pair ++ "i1 s1 ip ac 1\n.hbac lin 5 1meg 401meg\n")).results[1];
-    const below = (try answer(arena.allocator(), pair ++ "i1 s1 ip ac 1\n.hbac lin 4 99meg 399meg\n")).results[1];
+    const told = try answer(arena.allocator(), pair ++ "i1 s1 ip ac 1\n.hbac lin 5 1meg 401meg\n.hbac lin 4 99meg 399meg\n.hbnoise v(a) vs lin 1 1meg 1meg\n");
+    const above, const below, const noise = .{ told.results[1], told.results[2], told.results[3] };
     var sum: f64 = 0;
     for (0..5) |k| {
         const name = if (k == 0) "v(a)_h0" else try arena.allocator().print("v(a)_h-{d}", .{k});
@@ -237,8 +237,7 @@ test "a resistor's noise through a clocked pair is what a current across it does
         const down = if (k == 0) 0 else (try at(below, name, k - 1)).magnitude();
         sum += up * up + down * down;
     }
-    const noise = try answer(arena.allocator(), pair ++ ".hbnoise v(a) vs lin 1 1meg 1meg\n");
-    try testing.expectApproxEqRel(@sqrt(4 * 1.380649e-23 * 300.15 / 1e3 * sum), (try at(noise.results[1], "onoise_rs", 0)).re, 1e-3);
+    try testing.expectApproxEqRel(@sqrt(4 * 1.380649e-23 * 300.15 / 1e3 * sum), (try at(noise, "onoise_rs", 0)).re, 1e-3);
 }
 
 test "a ring finds its own period, in time and by harmonics" {
