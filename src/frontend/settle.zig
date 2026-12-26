@@ -4,14 +4,17 @@
 //! an answer still moves. The answers themselves are asked: the first, the
 //! middle and the last frequency of each sweep are solved with half of the
 //! harmonics and with all of them, and they are doubled from there until
-//! nothing moves by a thousandth. What a period's own spectrum foretells was tried and is not
-//! good enough (`research/periodic/rough.py`). Who types a number gets it,
-//! and a warning by the same comparison.
+//! nothing moves by a thousandth. Between the three a noise is held to its
+//! own sources, once it has run: how far each moves of itself, by its share
+//! at every frequency. What a period's own spectrum foretells was tried and
+//! is not good enough (`research/periodic/rough.py`). Who types a number
+//! gets it, and a warning by the same comparison.
 //! Cites: docs/DECISIONS.md NL33.
 //!
 //! Contents:
-//! - `pub fn atPeaks(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, notes: *Notes, job: *const Job, results: []const core.Result) (Allocator.Error || run.Error)!void`
-//! - `pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, notes: *Notes, job: *Job) (Allocator.Error || run.Error)!void`
+//! - `pub const Asked = struct`: what is known of a noise before its sweep.
+//! - `pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, notes: *Notes, job: *Job) (Allocator.Error || run.Error)![]const Asked`
+//! - `pub fn between(deck: *const Deck, notes: *Notes, job: *const Job, known: []const Asked, results: []const core.Result) Allocator.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -26,6 +29,10 @@ const Notes = @import("notes.zig").Notes;
 const Row = @import("session.zig").Row;
 const Deck = root.Deck;
 const Job = root.Job;
+
+/// What the three frequencies told of the noise of query `query`: how far each source's share moved, of itself, at most, and how far off the
+/// whole was said to be; zero where nothing was.
+pub const Asked = struct { query: u32, sources: []f64, told: f64 };
 
 /// A move by less than this share is none: of a noise, or of the largest sideband.
 const settled = 1e-3;
@@ -43,11 +50,13 @@ const harmonics_under = 2 * std.math.floorPowerOfTwo(u16, periodic.harmonics_max
 /// A node whose sidebands are all under this share of the largest of any node carries rounding, and is not asked.
 const quiet = 1e-9;
 
+/// A source of a noise under this share of the whole is known by its rounding alone.
+const rounding = 1e-12;
+
 /// How far an answer moved: of a noise, or of one node's largest sideband.
 const Move = struct { by: f64, node: u32 = 0 };
 
-/// What is asked about one period, at three frequencies of each sweep; once it has run, at the peak of each noise between them.
-// ponytail: a notch between them stays unseen, where the noise that is off is what fills it; the whole sweep in their place costs what the answer does.
+/// What is asked about one period, at three frequencies of each sweep.
 const Trial = struct {
     gpa: Allocator,
     /// Where its answers live.
@@ -59,7 +68,7 @@ const Trial = struct {
     /// The period, and those queries alone.
     session: run.Session,
 
-    fn about(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, job: *const Job, orbit: u32, results: ?[]const core.Result) Allocator.Error!Trial {
+    fn about(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, job: *const Job, orbit: u32) Allocator.Error!Trial {
         const asked = job.session;
         var asks: std.ArrayList(u32) = .empty;
         var queries: std.ArrayList(core.Query) = .empty;
@@ -72,10 +81,7 @@ const Trial = struct {
                 const sweep = row.sweep;
                 const last = sweep.count() - 1;
                 const three = [_]u32{ 0, (last + 1) / 2, last };
-                const peak = [_]u32{if (results) |found| peakOf(found[at]) else 0};
-                const is_hidden = (comptime std.mem.eql(u8, name, "pnoise")) and std.mem.findScalar(u32, &three, peak[0]) == null;
-                const points: []const u32 = if (results == null) &three else if (is_hidden) &peak else &.{};
-                for (points, 0..) |point, number| if (row.periodic == orbit and std.mem.findScalar(u32, points[0..number], point) == null) {
+                for (three, 0..) |point, number| if (row.periodic == orbit and std.mem.findScalar(u32, three[0..number], point) == null) {
                     const hertz = sweep.frequency(point);
                     var one = row;
                     one.periodic = 0;
@@ -121,18 +127,37 @@ const Trial = struct {
         }
         return made;
     }
+
+    /// Adds to `known`, in `arena`, what the two answers of `pair` say of each noise's sources, times `share`. A source that is under the
+    /// rounding of the whole at a frequency says nothing there.
+    fn sourcesOf(trial: Trial, arena: Allocator, known: *std.ArrayList(Asked), pair: [2]?[]const core.Result, share: f64, open: []const Move) Allocator.Error!void {
+        const one, const two = .{ pair[0] orelse return, pair[1] orelse return };
+        for (trial.asks, trial.session.queries, one, two, open) |query, asked, before, after, move| if (asked.analysis == comptime run.tagOf("pnoise")) {
+            if (known.items.len == 0 or known.getLast().query != query) {
+                const sources = try arena.alloc(f64, after.data.len - 2);
+                @memset(sources, 0);
+                try known.append(arena, .{ .query = query, .sources = sources, .told = 0 });
+            }
+            const of = &known.items[known.items.len - 1];
+            of.told = @max(of.told, move.by);
+            for (of.sources, before.data[2..], after.data[2..]) |*by, was, is| {
+                if (is > rounding * after.data[1] * after.data[1]) by.* = @max(by.*, share * @abs(was - is) / (2 * is));
+            }
+        };
+    }
 };
 
 /// Gives each period that a `.pac` or a `.pnoise` of `job` has for itself the harmonics its answers need, and says of a
 /// typed number whether it is enough. A period that no number finds, or an analysis that is refused, is left to the run,
-/// which says why. The rows live in the job's arena.
-pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, notes: *Notes, job: *Job) (Allocator.Error || run.Error)!void {
+/// which says why. The rows live in the job's arena, and what it returns, for `between` once the sweeps have run.
+pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, notes: *Notes, job: *Job) (Allocator.Error || run.Error)![]const Asked {
+    var known: std.ArrayList(Asked) = .empty;
     const rows = try job.arena.allocator().dupe(Row("pss"), job.session.parameters.pss);
     job.session.parameters.pss = rows;
     for (rows, 0..) |*orbit, index| {
         var passing: std.heap.ArenaAllocator = .init(gpa);
         defer passing.deinit();
-        const trial: Trial = try .about(gpa, passing.allocator(), io, pool, job, @intCast(index), null);
+        const trial: Trial = try .about(gpa, passing.allocator(), io, pool, job, @intCast(index));
         if (trial.asks.len == 0 or orbit.oscillator != null) continue;
         const kind = deck.outline.controls.items[job.asks[trial.asks[0]].control].kind;
         const is_free = kind == .pac or kind == .pnoise;
@@ -140,8 +165,11 @@ pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, n
         var here = try trial.with(first);
         if (here == null and !is_free) continue;
         // Per answer about how far it is off: how far it moved from the last number to this one.
-        const less = under(first);
-        var open = try trial.moves(try trial.with(less), here, shareLeft(less, first));
+        const less = if (first == harmonics_most) harmonics_under else first / 2;
+        // The last two answers that were held against each other, and what the later one is still off by, over their move.
+        var pair = [2]?[]const core.Result{ try trial.with(less), here };
+        var share = shareLeft(less, first);
+        var open = try trial.moves(pair[0], here, share);
         // More harmonics than were taken, with which no period was found: then nothing says how far the answer is off.
         var without: u16 = 0;
         while (largestOf(open) >= settled) {
@@ -154,50 +182,43 @@ pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, n
                 break;
             }
             // Whoever types a number is told how far more of them move the answer.
-            open = try trial.moves(here, there, if (is_free) shareLeft(now, next) else 1);
+            share = if (is_free) shareLeft(now, next) else 1;
+            pair = .{ here, there };
+            open = try trial.moves(here, there, share);
             if (largestOf(open) < settled or !is_free) break;
             orbit.harmonics = next;
             here = there;
         }
-        if (here == null) orbit.harmonics = first else try say(deck, notes, job, trial, open, orbit.harmonics, first, without, is_free);
+        if (here == null) {
+            orbit.harmonics = first;
+            continue;
+        }
+        try say(deck, notes, job, trial, open, orbit.harmonics, first, without, is_free);
+        try trial.sourcesOf(job.arena.allocator(), &known, pair, share, open);
     }
+    return known.items;
 }
 
-/// Asks once more where a sweep that has run has the peak of its noise, unless it was asked there: with fewer harmonics,
-/// against the answer itself. A sweep's three frequencies may all lie beside what is off.
-pub fn atPeaks(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, notes: *Notes, job: *const Job, results: []const core.Result) (Allocator.Error || run.Error)!void {
-    for (job.session.parameters.pss, 0..) |orbit, index| {
-        var passing: std.heap.ArenaAllocator = .init(gpa);
-        defer passing.deinit();
-        const trial: Trial = try .about(gpa, passing.allocator(), io, pool, job, @intCast(index), results);
-        if (trial.asks.len == 0 or orbit.oscillator != null) continue;
-        const fewer = try trial.with(under(orbit.harmonics)) orelse continue;
-        for (trial.asks, fewer) |query, one| {
-            const row = results[query].data[peakOf(results[query]) * results[query].varnames.len ..][0..one.data.len];
-            const by = noiseMove(one.data, row) * shareLeft(under(orbit.harmonics), orbit.harmonics);
-            if (by <= open_noise) continue;
-            const card = deck.outline.controls.items[job.asks[query].control].card;
-            try notes.warn(&deck.outline.files, .unsettled, card, "at {e:.3} Hz, where it is largest, the noise may still be off by about {e:.1} of itself with {d} harmonics", .{ row[0], by, orbit.harmonics / 2 });
+/// Says where a noise that has been swept may be off between the frequencies that were asked: there a source may be most of it that was
+/// little of it at all three. How far that source moves, of itself, is known, and so is its share at every frequency.
+pub fn between(deck: *const Deck, notes: *Notes, job: *const Job, known: []const Asked, results: []const core.Result) Allocator.Error!void {
+    for (known) |asked| {
+        const swept = results[asked.query];
+        const columns = swept.varnames.len;
+        var most: f64 = @max(open_noise, asked.told);
+        var where: ?f64 = null;
+        for (0..swept.npoints) |point| {
+            const row = swept.data[point * columns ..][0..columns];
+            var off: f64 = 0;
+            for (asked.sources, row[2..]) |by, share| off += by * share / (row[1] * row[1]);
+            if (off > most) most, where = .{ off, row[0] };
         }
+        const control = deck.outline.controls.items[job.asks[asked.query].control];
+        if (where) |hertz| try notes.warn(&deck.outline.files, .unsettled, control.card, "at {e:.3} Hz the noise may be off by about {e:.1} of itself, more than where its sweep was tried", .{ hertz, most });
     }
 }
 
 // ---- private ----
-
-/// The number of harmonics `more` is held against: half as many, and for the most there are the one under them of those that are tried.
-fn under(more: u16) u16 {
-    return if (more == harmonics_most) harmonics_under else more / 2;
-}
-
-/// The point of a noise's sweep where it is largest.
-fn peakOf(noise: core.Result) u32 {
-    const columns = noise.varnames.len;
-    var peak: u32 = 0;
-    for (0..noise.npoints) |point| if (noise.data[point * columns + 1] > noise.data[peak * columns + 1]) {
-        peak = @intCast(point);
-    };
-    return peak;
-}
 
 /// What falls as one over the harmonics is still off by its last move where they were doubled, and by more where they were not.
 fn shareLeft(less: u16, more: u16) f64 {
