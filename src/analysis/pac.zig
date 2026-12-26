@@ -25,6 +25,7 @@
 //! - `pub fn evaluations(params: Params, circuit: *const Circuit) u64`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn excess(context: anytype, lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) ?registry.analysis.Excess`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
 const std = @import("std");
@@ -173,6 +174,18 @@ pub fn run(
         outcome.converged[session_row.index()] = converged;
         outcome.iterations[session_row.index()] = 0;
     }
+}
+
+/// An orbit of more samples than a small signal has room for, or more sidebands than its samples resolve.
+pub fn excess(context: anytype, lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) ?registry.analysis.Excess {
+    for (0..lanes.count()) |lane| {
+        const samples = periodic.samplesOf(outcome.waveforms[lanes.prerequisite(lane, 0).index()].points.items, context.system.unknown_count);
+        if (samples > spectral.samples_max) return .{ .what = .samples, .asked = samples, .most = spectral.samples_max };
+        const sidebands = table[lanes.parameterRow(lane)].sidebands;
+        const most = (samples - 1) / 2;
+        if (sidebands > most) return .{ .what = .sidebands, .asked = sidebands, .most = most };
+    }
+    return null;
 }
 
 /// The result of one sweep: per frequency and sideband, the sideband's
