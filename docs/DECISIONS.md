@@ -5232,6 +5232,18 @@ both answers and a fine run, and the lead decides;
 - the fixtures of ngspice and every test stay as they are;
 - at most 12 lines more in `src/` without tests.
 
+*In, 26 December 2026. From this merge on the bytes of the coverage are new:* a repeating pulse stands in most of its decks, and that they move is the mend itself. The coil has 1 A and the packet from time 0 has 1 V. Of `rivals`' 400 sources with a truth
+by hand (`research/stranger/transient/corners_near.py`) 384 are right for 364; the 16 left all wait at the far end of a line (below). Of its 364 circuits that remember (`remembered.py`) 355 for 353.
+- *The open decks:* of 98 transients 57 move and of five long ones two, all with the same points, steps and iterations but three: `charge_pump` takes one step fewer of 30,818 and is as near to its fine run as before, 1.86906 mV rms for 1.86928;
+`logic_1k_psp`, which completes nowhere, 12 iterations more of 25,702; `mcnc_latch` one more. Forty-two move by less than 1e-6 of a value's tolerance. Over it are, with the largest shift in tolerances: `mesh_100` 5.3e-2, `mesh_16` 5.8e-3,
+`mesh_16_stiff` 4.0e-3, `logic_10k_mos1` 3.5e-3, `logic_1k_psp` 8.5e-5, `caravel_clocking_use` 5.0e-5, `mesh_600` 4.5e-5, `load_switch` 3.3e-5, `layout_100k` 2.6e-5, `logic_1k_coil` 6.9e-6, `digital_pll` 5.5e-6, `caravel_clocking` 2.8e-6,
+`logic_1k_t50` 1.9e-6, `sky_10k` 1.6e-6 and `logic_1k_rc` 1.3e-6. The largest four solve with a held factor and stop at the solver's own bound; none of them is over 0.11 microvolt. Of the held out 4 of 21 differ.
+- *Missed: the instructions.* A deck of a thousand clocks, their resistors and nothing else takes 1.07% more where 0.5 were allowed, four instructions a clock and attempt; a thousand gates 0.003%.
+- *One of `remembered.py` is wrong without a word that was wrong with one:* a sampler whose third pulse, at 79 s, has edges of 13 fs, 0.134 V for 0.044. Fifteen digits do not tell the ends of that edge apart, so it is one corner, and the switch sees its
+control fall over the whole next step. Not told: a jump is written the same way, as two times a rounding apart, and is right.
+- *Open, silent, a lead:* what arrives through a transmission line. Its far end has corners of its own, the source's and the delay, on which no step lands, and its history is read by interpolation. Of 40 packets behind a line 16 are wrong without a word: eight
+that are shorter than the shortest step are lost, and of eight the amount is wrong, up to 688 V and 16,590 V for 1 at delays of 0.1 and 0.03 s.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
