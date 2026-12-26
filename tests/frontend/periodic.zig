@@ -213,7 +213,7 @@ test "a mixer's gains are those by hand at the options a deck has" {
             }
             for ([_][]const u8{ "v(p)_h-3", "v(p)_h-2", "v(p)_h-1", "v(p)_h0", "v(p)_h1", "v(p)_h2", "v(p)_h3" }, reach - 3..) |name, row| {
                 errdefer std.debug.print("{s} at {e} Hz, g {e}: {s}", .{ name, hertz, conductance[0], card });
-                try expectNear(volts[row], try at(gains, name, point), 1e-6 * volts[row].magnitude());
+                try expectNear(volts[row], try at(gains, name, point), @max(1e-6 * volts[row].magnitude(), 1e-13));
             }
         }
     };

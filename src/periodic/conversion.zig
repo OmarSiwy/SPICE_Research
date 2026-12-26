@@ -8,11 +8,15 @@
 //! `w + k w0`. Forward solves give PAC (one input to every sideband);
 //! transposed solves, `J^T y = c`, give PNOISE's transfers from every
 //! source at every sideband to one output (the adjoint, R5). Each solve is
-//! flexible GMRES (`solver.linear.gmres`) on the real equivalent `[Re J, -Im J; Im J, Re J]`,
-//! preconditioned block-diagonally in harmonics by the orbit's mean
-//! `G + j(w + k w0) C` (its transpose for a transposed solve), the `S`
-//! harmonics the lanes of one complex factor. `D` is antisymmetric, so
-//! `J^T y = G^T y + C^T (jw y - D y)`.
+//! GMRES (`solver.linear.gmres`) on the real equivalent `[Re J, -Im J; Im J, Re J]`
+//! seen through two preconditioners, one after the other: by harmonics, the
+//! orbit's mean `G + j(w + k w0) C`, the `S` harmonics the lanes of one complex
+//! factor; then, on what that leaves, one march of backward Euler through the
+//! period from rest, `(G_n + (jw + 1/h) C_n) p_n = r_n + C_(n-1) p_(n-1) / h`.
+//! The first is exact for a circuit that does not bend and knows nothing of one
+//! that switches; the second is the other way round (`docs/research/16-log.md`).
+//! A transposed solve has the transposes, the march backwards. `D` is
+//! antisymmetric, so `J^T y = G^T y + C^T (jw y - D y)`.
 //! Cites: circuit-sim-by-hand `analyses/09-periodic-small-signal-pac-pnoise.md`
 //! section 1 (the conversion matrix on the samples; PAC forward, PXF and
 //! PNOISE by one adjoint solve) and `scripts/s05b.py` (`pac`) and
@@ -45,8 +49,13 @@ const Pattern = core.pattern.Pattern;
 /// A forward solve (`J p = b`, PAC) or a transposed one (`J^T y = c`, PNOISE).
 pub const Direction = enum(u8) { forward, transposed };
 
-/// The most GMRES steps of one solve, as harmonic balance's.
+/// The most GMRES steps of one solve, as harmonic balance's; six circuits that switch take 10 to 45.
 const depth = 128;
+
+/// The share of the answer at which a solve ends, read through the preconditioners and so in the unknowns' own units: a
+/// small signal is as good as `.ac` makes it, by a factor, whatever `reltol` asks of the orbit. A sideband far below the
+/// carrier is wanted as well, and a residual in amperes and volts at once says nothing of either.
+const share = 1e-12;
 
 /// The conversion matrix of one orbit on technique `T`. `context` names
 /// the circuit, its layout, the system, the linear solver's symbolic part
@@ -67,6 +76,11 @@ pub fn Conversion(comptime T: type) type {
         work: [3]Split([]f64),
         admittances: Split([]f64),
         factor: sparse_lu.ComplexNumeric,
+        /// The march: a factor a sample, one sample's matrix and vector, and what the harmonics leave.
+        marched: []sparse_lu.ComplexNumeric,
+        stepped: Split([]f64),
+        point: Split([]f64),
+        left: []f64,
         order: small_signal.Order,
         /// The Krylov workspace of one system, the operator's scaled image and the solution.
         krylov: solver.linear.gmres.Space,
@@ -100,15 +114,17 @@ pub fn Conversion(comptime T: type) type {
             errdefer conversion.linearized.deinit(gpa);
             for (0..samples) |sample| conversion.linearized.set(sample, points[sample * (n + 1) + 1 ..][0..n]);
             conversion.linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, context.site);
-            conversion.memory = try gpa.alloc(f64, samples * samples + 2 * samples + g_slots + c_slots + 6 * plane + 6 * plane + 2 * g_slots * samples);
+            conversion.memory = try gpa.alloc(f64, samples * samples + 2 * samples + g_slots + c_slots + 8 * plane + 6 * plane + 2 * g_slots * samples + 2 * g_slots + 2 * n);
             errdefer gpa.free(conversion.memory);
             var rest = conversion.memory;
             conversion.d = take(&rest, samples * samples);
             conversion.roots = .{ .cos = take(&rest, samples), .sin = take(&rest, samples) };
             conversion.mean = .{ take(&rest, g_slots), take(&rest, c_slots) };
-            inline for (.{ "rhs", "image", "result" }) |field| @field(conversion, field) = take(&rest, 2 * plane);
+            inline for (.{ "rhs", "image", "result", "left" }) |field| @field(conversion, field) = take(&rest, 2 * plane);
             for (&conversion.work) |*work| work.* = .{ .re = take(&rest, plane), .im = take(&rest, plane) };
             conversion.admittances = .{ .re = take(&rest, g_slots * samples), .im = take(&rest, g_slots * samples) };
+            conversion.stepped = .{ .re = take(&rest, g_slots), .im = take(&rest, g_slots) };
+            conversion.point = .{ .re = take(&rest, n), .im = take(&rest, n) };
             assert(rest.len == 0);
             spectral.differentiation(samples, conversion.omega_pump, conversion.d);
             conversion.roots.fill();
@@ -118,6 +134,11 @@ pub fn Conversion(comptime T: type) type {
             errdefer conversion.order.deinit(gpa);
             conversion.factor = try .init(gpa, samples);
             errdefer conversion.factor.deinit(gpa);
+            conversion.marched = try gpa.alloc(sparse_lu.ComplexNumeric, samples);
+            errdefer gpa.free(conversion.marched);
+            var made: usize = 0;
+            errdefer for (conversion.marched[0..made]) |*one| one.deinit(gpa);
+            while (made < samples) : (made += 1) conversion.marched[made] = try .init(gpa, 1);
             conversion.krylov = try .init(gpa, @intCast(2 * plane), @intCast(@min(2 * plane, depth)), 1);
             return conversion;
         }
@@ -125,6 +146,8 @@ pub fn Conversion(comptime T: type) type {
         /// Frees everything with the `gpa` that `init` used.
         pub fn deinit(conversion: *Self, gpa: Allocator) void {
             conversion.krylov.deinit(gpa);
+            for (conversion.marched) |*one| one.deinit(gpa);
+            gpa.free(conversion.marched);
             conversion.factor.deinit(gpa);
             conversion.order.deinit(gpa);
             gpa.free(conversion.memory);
@@ -135,9 +158,9 @@ pub fn Conversion(comptime T: type) type {
         /// Solves `J p = rhs` (forward) or `J^T y = rhs` (transposed) at
         /// the small-signal angular frequency `omega`; `rhs` is the real
         /// equivalent of a complex plane (`[unknown * S + sample]` real
-        /// parts, then imaginary ones). Returns whether GMRES met
-        /// `reltol` times the right-hand side's norm; `solution()` holds
-        /// the result either way. Errors: `OutOfMemory`.
+        /// parts, then imaginary ones). Returns whether GMRES came
+        /// to `share` of the answer; `solution()` holds the result either
+        /// way. Errors: `OutOfMemory`.
         /// Asserts the right-hand side's size.
         pub fn solve(conversion: *Self, gpa: Allocator, context: anytype, omega: f64, direction: Direction, rhs: []const f64) Allocator.Error!bool {
             const samples = conversion.sample_count;
@@ -157,25 +180,27 @@ pub fn Conversion(comptime T: type) type {
                 .capacitance = conversion.mean[1],
                 .capacitance_slots = context.system.capacitance_slots,
             }, point_of_lane[0..samples], omegas[0..samples], conversion.admittances);
-            const pairs = try sparse_lu.factor(conversion.order.symbolic(), &conversion.factor, .{ .re = conversion.admittances.re, .im = conversion.admittances.im }, .of(context.accuracy), gpa, context.pool, context.width);
+            var pairs = try sparse_lu.factor(conversion.order.symbolic(), &conversion.factor, .{ .re = conversion.admittances.re, .im = conversion.admittances.im }, .of(context.accuracy), gpa, context.pool, context.width);
+            pairs += try conversion.factorMarch(gpa, context, omega);
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
             const solved = probe.begin(site.io);
-            // GMRES on the system scaled by its tolerance, `reltol` of the
-            // right-hand side: it stops at an estimate of 1.
+            // GMRES on the preconditioned system scaled by its tolerance: it stops at an estimate of 1.
+            conversion.precondition(context, omega, direction, conversion.rhs, conversion.image);
             var norm: f64 = 0;
-            for (rhs) |value| norm += value * value;
-            const tolerance = context.accuracy.reltol * @sqrt(norm);
+            for (conversion.image) |value| norm += value * value;
+            const tolerance = share * @sqrt(norm);
             if (tolerance == 0) {
                 @memset(conversion.result, 0);
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 0);
                 return true;
             }
-            for (conversion.rhs) |*value| value.* /= tolerance;
+            for (conversion.rhs, conversion.image) |*into, value| into.* = value / tolerance;
             conversion.krylov.start(conversion.rhs, context.pool, context.width);
             var j: u16 = 0;
             while (conversion.krylov.running()) : (j += 1) {
-                conversion.precondition(context, direction, conversion.krylov.vector(j), conversion.krylov.direction(j));
-                conversion.apply(context, omega, direction, conversion.krylov.direction(j), conversion.image);
+                @memcpy(conversion.krylov.direction(j), conversion.krylov.vector(j));
+                conversion.apply(context, omega, direction, conversion.krylov.direction(j), conversion.rhs);
+                conversion.precondition(context, omega, direction, conversion.rhs, conversion.image);
                 for (conversion.image) |*value| value.* /= tolerance;
                 conversion.krylov.arnoldi(j, conversion.image, context.pool, context.width);
             }
@@ -236,25 +261,95 @@ pub fn Conversion(comptime T: type) type {
             }
         }
 
-        /// `out = M^-1 in` or `M^-T in`: through the harmonics and the
-        /// factor of each harmonic's `G + j(w + k w0) C`.
-        fn precondition(conversion: *Self, context: anytype, direction: Direction, in: []const f64, out: []f64) void {
+        /// `out` is what the two preconditioners make of `in`: `z` from
+        /// the harmonics, and the march's answer to what `in - J z` leaves.
+        fn precondition(conversion: *Self, context: anytype, omega: f64, direction: Direction, in: []const f64, out: []f64) void {
+            const left = conversion.left;
+            conversion.harmonics(context, direction, in, out);
+            conversion.apply(context, omega, direction, out, left);
+            for (left, in) |*rest, value| rest.* = value - rest.*;
+            conversion.march(context, direction, .{ .re = left[0 .. left.len / 2], .im = left[left.len / 2 ..] });
+            for (out, left) |*sum, more| sum.* += more;
+        }
+
+        /// `out = M^-1 in` or `M^-T in`, `M` the mean: through the harmonics
+        /// and the factor of each harmonic's `G + j(w + k w0) C`.
+        fn harmonics(conversion: *Self, context: anytype, direction: Direction, in: []const f64, out: []f64) void {
             const plane = in.len / 2;
             const v: Split([]const f64) = .{ .re = in[0..plane], .im = in[plane..] };
             const y: Split([]f64) = .{ .re = out[0..plane], .im = out[plane..] };
-            const harmonics = conversion.work[2];
+            const bins = conversion.work[2];
             switch (direction) {
                 .forward => {
-                    spectral.forward(conversion.roots, v, harmonics);
-                    sparse_lu.solve(&conversion.factor, harmonics, context.pool, context.width);
-                    spectral.inverse(conversion.roots, .{ .re = harmonics.re, .im = harmonics.im }, y);
+                    spectral.forward(conversion.roots, v, bins);
+                    sparse_lu.solve(&conversion.factor, bins, context.pool, context.width);
+                    spectral.inverse(conversion.roots, .{ .re = bins.re, .im = bins.im }, y);
                 },
                 .transposed => {
                     // `M^T = F Lambda^T F^-1`: the transforms swap their order.
-                    spectral.inverse(conversion.roots, v, harmonics);
-                    sparse_lu.solveTransposed(&conversion.factor, harmonics, context.pool, context.width);
-                    spectral.forward(conversion.roots, .{ .re = harmonics.re, .im = harmonics.im }, y);
+                    spectral.inverse(conversion.roots, v, bins);
+                    sparse_lu.solveTransposed(&conversion.factor, bins, context.pool, context.width);
+                    spectral.forward(conversion.roots, .{ .re = bins.re, .im = bins.im }, y);
                 },
+            }
+        }
+
+        /// One over the time between two samples.
+        fn perStep(conversion: *const Self) f64 {
+            return conversion.omega_pump * @as(f64, @floatFromInt(conversion.sample_count)) / (2 * std.math.pi);
+        }
+
+        /// Factors `G_n + (jw + 1/h) C_n` of every sample, each by itself:
+        /// the march solves them one after the other. Returns the pairs.
+        fn factorMarch(conversion: *Self, gpa: Allocator, context: anytype, omega: f64) Allocator.Error!u64 {
+            const samples = conversion.sample_count;
+            const c = conversion.linearized.capacitance();
+            var pairs: u64 = 0;
+            for (conversion.marched, 0..) |*numeric, sample| {
+                small_signal.admittance.fill(.{
+                    .point_count = samples,
+                    .conductance_slots = context.system.conductance.pattern.slotCount(),
+                    .conductance = conversion.linearized.conductance(),
+                    .capacitance = c,
+                    .capacitance_slots = context.system.capacitance_slots,
+                }, &.{@intCast(sample)}, &.{omega}, conversion.stepped);
+                for (context.system.capacitance_slots, 0..) |slot, from| conversion.stepped.re[slot] += conversion.perStep() * c[laneIndex(from, sample, samples)];
+                pairs += try sparse_lu.factor(conversion.order.symbolic(), numeric, .{ .re = conversion.stepped.re, .im = conversion.stepped.im }, .of(context.accuracy), gpa, context.pool, .w1);
+            }
+            return pairs;
+        }
+
+        /// `r` becomes `B^-1 r` or `B^-T r`, `B` backward Euler from rest:
+        /// `B p = (G_n + (jw + 1/h) C_n) p_n - C_(n-1) p_(n-1) / h`.
+        fn march(conversion: *Self, context: anytype, direction: Direction, r: Split([]f64)) void {
+            const samples = conversion.sample_count;
+            const pattern: Pattern = context.system.capacitance.pattern;
+            const c = conversion.linearized.capacitance();
+            const point = conversion.point;
+            for (0..samples) |step| {
+                const sample = if (direction == .forward) step else samples - 1 - step;
+                for (point.re, point.im, 0..) |*re, *im, unknown| {
+                    re.* = r.re[laneIndex(unknown, sample, samples)];
+                    im.* = r.im[laneIndex(unknown, sample, samples)];
+                }
+                switch (direction) {
+                    .forward => sparse_lu.solve(&conversion.marched[sample], point, context.pool, .w1),
+                    .transposed => sparse_lu.solveTransposed(&conversion.marched[sample], point, context.pool, .w1),
+                }
+                for (point.re, point.im, 0..) |re, im, unknown| {
+                    r.re[laneIndex(unknown, sample, samples)] = re;
+                    r.im[laneIndex(unknown, sample, samples)] = im;
+                }
+                if (step + 1 == samples) break;
+                // What this sample's charge hands to the next one of the march.
+                const next = if (direction == .forward) sample + 1 else sample - 1;
+                for (0..pattern.unknownCount()) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+                    const row = pattern.row_of[slot].index();
+                    const into, const from, const at = if (direction == .forward) .{ row, column, sample } else .{ column, row, next };
+                    const value = conversion.perStep() * c[laneIndex(slot, at, samples)];
+                    r.re[laneIndex(into, next, samples)] += value * point.re[from];
+                    r.im[laneIndex(into, next, samples)] += value * point.im[from];
+                };
             }
         }
     };
