@@ -4,37 +4,17 @@
 //! Cites: ngspice 47 `frontend/numparam/xpressn.c` (`agauss`, `gauss`,
 //! `aunif`, `unif`, `limit`); research/frontend/monte-carlo.md.
 //!
-//! Contents:
-//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+//! Contents: tests only.
 
 const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const exec = @import("exec");
 const frontend = @import("frontend");
-const plan = @import("plan");
-const run = @import("run");
-
-const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
-
-const Unpinned = struct {
-    pub fn prepare(_: Unpinned, _: *run.Session) void {}
-};
+const asks = @import("asked.zig");
+const answerWith = asks.answerBy;
 
 // ---- private ----
-
-/// The answers of the deck `text` by `workers` workers; in `arena`. What was said goes into `notes`.
-fn answerWith(arena: Allocator, notes: *frontend.Notes, workers: u32, text: []const u8) !frontend.Simulated {
-    const gpa = testing.allocator;
-    var pool: exec.Pool = try .init(gpa, testing.io, workers);
-    defer pool.deinit(gpa);
-    var deck = try frontend.readText(gpa, testing.io, &pool, notes, "deck", text);
-    defer deck.deinit();
-    var memory: run.Memory = .init(gpa, testing.io);
-    defer memory.deinit();
-    return deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, Unpinned{});
-}
 
 /// The one table of the deck `text`.
 fn tableOf(arena: Allocator, text: []const u8) !core.Result {

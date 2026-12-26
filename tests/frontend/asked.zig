@@ -1,5 +1,5 @@
 //! What the front end's suites ask of a deck in the same words: every answer
-//! of a text on one worker, and a column of one.
+//! of a text, on one worker or several, and a column of one.
 //! Cites: none; it is the way of `tools/spice.zig` without its command line.
 //!
 //! Contents:
@@ -8,6 +8,8 @@
 //!     - `pub fn prepare(_: Unpinned, _: *run.Session) void`
 //! - `pub fn answer(arena: Allocator, text: []const u8) !frontend.Simulated`
 //! - `pub fn answerWith(arena: Allocator, notes: *frontend.Notes, text: []const u8) !frontend.Simulated`
+//! - `pub fn answerBy(arena: Allocator, notes: *frontend.Notes, workers: u32, text: []const u8) !frontend.Simulated`
+//! - `pub fn columnOf(result: core.Result, name: []const u8) !usize`
 //! - `pub fn at(result: core.Result, name: []const u8, point: usize) !std.math.Complex(f64)`
 
 const std = @import("std");
@@ -27,19 +29,24 @@ pub const Unpinned = struct {
     pub fn prepare(_: Unpinned, _: *run.Session) void {}
 };
 
-/// Everything the deck `text` asks for, run on one worker; in `arena`.
+/// Everything the deck `text` asks for, run on one worker; in `arena`. What was said is printed where that is refused.
 pub fn answer(arena: Allocator, text: []const u8) !frontend.Simulated {
     var notes: frontend.Notes = .init(testing.allocator);
     defer notes.deinit();
+    errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
     return answerWith(arena, &notes, text);
 }
 
-/// `answer`, and into `notes` what was said on the way, printed where the deck has none.
+/// `answer`, and into `notes` what was said on the way; nothing is printed, for a refusal may be what is due.
 pub fn answerWith(arena: Allocator, notes: *frontend.Notes, text: []const u8) !frontend.Simulated {
+    return answerBy(arena, notes, 1, text);
+}
+
+/// `answerWith` on `workers` workers.
+pub fn answerBy(arena: Allocator, notes: *frontend.Notes, workers: u32, text: []const u8) !frontend.Simulated {
     const gpa = testing.allocator;
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    var pool: exec.Pool = try .init(gpa, testing.io, workers);
     defer pool.deinit(gpa);
-    errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
     var deck = try frontend.readText(gpa, testing.io, &pool, notes, "deck", text);
     defer deck.deinit();
     var memory: run.Memory = .init(gpa, testing.io);
@@ -49,10 +56,13 @@ pub fn answerWith(arena: Allocator, notes: *frontend.Notes, text: []const u8) !f
 
 /// Column `name` of `result` at `point`; a real result has no second part.
 pub fn at(result: core.Result, name: []const u8, point: usize) !std.math.Complex(f64) {
-    for (result.varnames, 0..) |column, row| if (std.mem.eql(u8, column, name)) {
-        const value = point * result.varnames.len + row;
-        return if (result.is_complex) .init(result.data[2 * value], result.data[2 * value + 1]) else .init(result.data[value], 0);
-    };
+    const value = point * result.varnames.len + try columnOf(result, name);
+    return if (result.is_complex) .init(result.data[2 * value], result.data[2 * value + 1]) else .init(result.data[value], 0);
+}
+
+/// The place of column `name` in a row of `result`; the names there are printed where it has none.
+pub fn columnOf(result: core.Result, name: []const u8) !usize {
+    for (result.varnames, 0..) |column, place| if (std.mem.eql(u8, column, name)) return place;
     std.debug.print("no column '{s}' among", .{name});
     for (result.varnames) |column| std.debug.print(" {s}", .{column});
     std.debug.print("\n", .{});

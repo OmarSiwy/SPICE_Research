@@ -32,9 +32,9 @@ the two trial solves stays: what they share, written once, took 37 lines for 25.
 
 *In scripts and tests, by the way:* `tools/desk/three.sh`, `count.sh` and `alone.py` (74 lines) work on `/home/claude`, which is gone, and nothing calls them. In `tests/`, 335 lines: nineteen fixtures of `tests/registry`, most alike but for one declaration (250 of 442), BSIM4's chain of five built in `ngspice_static.zig` and `ngspice_transient.zig` (22), the amplifier of five in `pole_zero.zig` and `small_signal.zig` (22), the front end's `answer` and `at` in three files (40). By their names and by runs of the same code, no two of the 892 tests say the same of the same code but one pair, "the residual-only mode equals the values", which goes with that mode (analyses.md).
 
-*Done on 26 December 2026, branch `clean-run-4`:* the three scripts, the two circuits (`tests/stages.zig`), the three suites (`tests/frontend/asked.zig`), and the fixtures that must not compile, which borrow what is not
-their fault from the one that conforms: 168 lines of tests. The two that conform and the two bench cases stay whole, for each file of a registry is a module of its own and cannot import its neighbour.
-*Found on the way, not cut:* six more suites of the front end (`line`, `coils`, `starts`, `switches`, `scatter`, `steps`) hold the same `answer`, some 75 lines.
+*Done on 26 December 2026, branch `clean-run-4`:* the three scripts, the two circuits (`tests/stages.zig`), nine suites of the front end (`tests/frontend/asked.zig`: the three named here and `line`, `coils`,
+`starts`, `switches`, `scatter`, `steps`, by the lead's yes), and the fixtures that must not compile, which borrow what is not their fault from the one that conforms. The two that conform and the two bench cases
+stay whole, for each file of a registry is a module of its own and cannot import its neighbour.
 
 *These need the owner's word: 2,280 lines.*
 
