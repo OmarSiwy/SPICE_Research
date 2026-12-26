@@ -35,8 +35,8 @@ pub const Names = struct {
     /// Per batch of the circuit its instances; empty for a batch nobody asks of.
     devices: []const []const []const u8 = &.{},
 
-    /// An element, and which of its values or noises.
-    pub const Part = struct { name: []const u8, part: []const u8, drives: bool = false };
+    /// An element, and which of its values or noises; of a device, how many its batch has.
+    pub const Part = struct { name: []const u8, part: []const u8, drives: bool = false, batch: usize = 0 };
 
     /// The element the core calls `v3`, `r0`, `c1`, `cc2`, `batch2.0.4`,
     /// `diode.2.0.white` or `r1.thermal`; null for what is no element's.
@@ -57,7 +57,7 @@ pub const Names = struct {
         const batch = if (row != null and std.mem.eql(u8, kind, "batch")) row.? else std.fmt.parseInt(u32, parts.next() orelse return null, 10) catch return null;
         const instance = std.fmt.parseInt(u32, parts.next() orelse return null, 10) catch return null;
         if (batch >= all.devices.len or instance >= all.devices[batch].len) return null;
-        return .{ .name = all.devices[batch][instance], .part = parts.rest() };
+        return .{ .name = all.devices[batch][instance], .part = parts.rest(), .batch = all.devices[batch].len };
     }
 
     /// The batch and the instance of the device its deck calls `name`, in
@@ -113,7 +113,7 @@ pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []c
         // A coil is its inductance: what else the core's has, its deck did not write.
         if (std.mem.startsWith(u8, column, "lrs.") and !std.mem.endsWith(u8, column, ".l")) continue;
         const inside = std.mem.cutSuffix(u8, std.mem.cutPrefix(u8, column, "i(") orelse "", ")") orelse "";
-        if (inside.len == 0 or isCurrent(names.of(inside), isAlone(result, inside))) try columns.append(arena, at);
+        if (inside.len == 0 or isCurrent(names.of(inside), result.varnames, at)) try columns.append(arena, at);
     }
     // A pole-zero asked for one kind of roots that has the other alone.
     if (columns.items.len == 0 and without.len > 0) {
@@ -221,7 +221,7 @@ fn parted(arena: Allocator, names: *const Names, result: Result) Allocator.Error
 /// Whether an unknown of `element` is a current its deck can ask for: that
 /// of a voltage source, of a coil, of an E, of a B that gives volts or of an H's output. What else a
 /// device solves for inside is its own.
-fn isCurrent(element: ?Names.Part, is_alone: bool) bool {
+fn isCurrent(element: ?Names.Part, columns: []const []const u8, at: usize) bool {
     const found = element orelse return false;
     if (found.drives or found.name[0] == hidden) return false;
     return switch (leafOf(found.name)) {
@@ -229,18 +229,19 @@ fn isCurrent(element: ?Names.Part, is_alone: bool) bool {
         // Its own, or that of the wire before a coupled one, whose second is the wire's volts'.
         'l' => std.mem.eql(u8, found.part, "0"),
         // A linear one's first unknown is the current it follows; a source by formula has its own alone.
-        'h' => is_alone or std.mem.eql(u8, found.part, "1"),
+        'h' => std.mem.eql(u8, found.part, "1") or isAlone(columns, at, found.batch),
         else => false,
     };
 }
 
-/// Whether the device of `current`, one its first by the core's name, has no second.
-fn isAlone(result: Result, current: []const u8) bool {
-    if (!std.mem.endsWith(u8, current, ".0")) return false;
-    const device = current[0 .. current.len - 1];
-    return for (result.varnames) |other| {
-        if (other.len == current.len + "i()".len and std.mem.startsWith(u8, other, "i(") and std.mem.eql(u8, other["i(".len..][0..device.len], device) and other[other.len - 2] == '1') break false;
-    } else true;
+/// Whether the device of column `at`, its first unknown, has no second. The core writes the first unknown of every device
+/// of a batch and then their second ones (`Batch.internal`), so that one stands a `batch` further on.
+fn isAlone(columns: []const []const u8, at: usize, batch: usize) bool {
+    const own = columns[at];
+    std.debug.assert(batch > 0 and std.mem.endsWith(u8, own, ".0)"));
+    if (at + batch >= columns.len) return true;
+    const other = columns[at + batch];
+    return other.len != own.len or !std.mem.eql(u8, own[0 .. own.len - "0)".len], other[0 .. own.len - "0)".len]);
 }
 
 /// The letter of the element `name`, its path before it left out.

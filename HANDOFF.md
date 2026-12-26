@@ -106,7 +106,7 @@ what must stay refused; two that judge should look at different circuits; the le
 
 | Fault | Loud? | Who has it |
 |---|---|---|
-| An operating point beside a node that only capacitors hold may be told before a slow node has moved: 4e-7 V for 4 in a linear circuit; of 628 drawn ones 64 wrong, of 258 without a point 107 told one (`research/stranger`, `islands.py`) | silent, but for the word that names the node | `solver`: the island's charge as an equation at rest, no time in it. **The cleanup waits for this one** |
+| A run from the right point walks away from it where a milli-ohm stands inside a net that only capacitors hold: 5 of 4,500 drawn linear circuits, one from 3.18 to 4.09 V (`research/rounding/island352.cir`, `island974.cir`) | silent | a lead: one last digit of the resistor's row moves the net's level at every step |
 | A formula's exponential on a node over 26 V is taken for converged while it creeps | silent | `creep`, SC18's question in the plain test for devices without a limiter |
 | Op-amps at rest at print steps of a picosecond, seeds 693 and 107 (`research/stranger/transient/sixkv`) | silent | the current of a small capacitor formed as ngspice forms it: a lead |
 | Packets of picoseconds behind a transmission line | silent | a lead with half its cause: `lines.zig` keeps no second point of a line's history within ten shortest steps |
@@ -114,7 +114,7 @@ what must stay refused; two that judge should look at different circuits; the le
 | An `on` typed on a switch is forgotten by what follows a `.tran ... uic` | silent | NL12 names it |
 | A leaking gate of 6 nm behind its own resistance; the pnp ring from 1.7 to 2.2 V; an `.hb` of 64 harmonics on 1 fF that takes 20 s to give up | loud | leads |
 
-**The way to the end:** the islands; `creep` if it is ready with them; then nothing new; the cleanup when the owner has answered, guarded by the register, the ledger, the clock and `research/stranger/transient/netlists.py` (467 netlists on two programs in 40 s, byte for byte, exit 1 where one moves); the final measurement on a machine alone (`timed.sh all` halts what is ours; ten turns; ngspice at its fastest right setting; its whole run of `layout_rw`; many workers on a crowded machine; the sidebands' clock); the
+**The way to the end:** the cleanup, begun on 26 December by the owner's yes, branch by branch behind `rivals`' word (`research/cleanup/README.md`); `creep`'s one more form and the seventh optimization if they make their lines; then nothing new; the cleanup when the owner has answered, guarded by the register, the ledger, the clock and `research/stranger/transient/netlists.py` (467 netlists on two programs in 40 s, byte for byte, exit 1 where one moves); the final measurement on a machine alone (`timed.sh all` halts what is ours; ten turns; ngspice at its fastest right setting; its whole run of `layout_rw`; many workers on a crowded machine; the sidebands' clock); the
 paper (`docs/paper/`); then the bench of four programs.
 
 GitHub holds `main` alone. Every branch it had on 25 December stands in the tag `archive-branches-2026-12-25`; the names and commits are in the message of its commit.
