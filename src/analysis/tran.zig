@@ -584,9 +584,10 @@ fn Batch(comptime T: type) type {
                 const converged = probe.begin(site.io);
                 const iterating: u64 = std.mem.countScalar(newton.Verdict, self.state.verdicts, .active);
                 assembly.limitedLanes(context.circuit, context.layout, &self.stage, self.state.limited);
-                // The last iteration allowed: a lane that is left with rounding alone stands where it was linearised.
+                // The last iteration allowed: a lane whose voltages stand still and that is left with rounding alone stands where it was linearised. Not by the
+                // rounding alone: beside a micro-ohm that hides all the current a circuit has, and Newton across a jump swings by hundreds of volts there.
                 if (iteration + 1 == context.accuracy.itl4) for (self.state.verdicts, self.state.limited, 0..) |*verdict, limited, lane| {
-                    if (verdict.* != .active or limited or !T.isRounding(context.system, &self.planes, self.stage.padded(), unknowns, step, context.accuracy.vntol, lane, self.interpolated[0..context.system.unknown_count])) continue;
+                    if (verdict.* != .active or limited or !newton.voltsStand(unknowns, self.dx, context.system.voltage, options, lane, self.lane_count) or !T.isRounding(context.system, &self.planes, self.stage.padded(), unknowns, step, context.accuracy.vntol, lane, self.interpolated[0..context.system.unknown_count])) continue;
                     verdict.* = .converged;
                     self.state.iterations[lane] += 1;
                 };

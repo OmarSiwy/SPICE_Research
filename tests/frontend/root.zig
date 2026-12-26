@@ -2053,6 +2053,24 @@ test "beside a small resistor no point is told that is none" {
     }
 }
 
+test "a step across a jump takes no point that is none beside a small resistor" {
+    // Oracle: by hand. The current is zero where v(c) is 1 V, and 3 V once the ramp has passed 0.503 V; 1 pF over a gigohm is long done in 10 ms. So v(c) is
+    // between the two at every point, whatever stands in series. The jump is in the formula: Newton does not follow it in one step.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    inline for (.{ "1m", "100u", "10u" }) |ohms| {
+        errdefer std.debug.print("{s} ohm\n", .{ohms});
+        const told = try answer(arena.allocator(), "jump\nvr ra 0 pwl(0 0 1 1)\nb1 c 0 i='1u*atan(100*(v(c)-(v(ra)>0.503?3:1)))'\nrz b c " ++ ohms ++ "\nr1 b 0 1g\nc1 b 0 1p\n.tran 10m 1\n");
+        try testing.expect(told.statuses[0] == .complete);
+        const result = told.results[0];
+        const width = result.varnames.len;
+        const column = for (result.varnames, 0..) |name, at_name| {
+            if (std.mem.eql(u8, name, "v(c)")) break at_name;
+        } else return error.NoColumn;
+        for (0..result.npoints) |point| try testing.expectApproxEqAbs(2, result.data[point * width + column], 1.01);
+    }
+}
+
 test "a circuit at rest runs to its end where a limiter takes the difference of two volts that are almost one" {
     // Oracle: by hand: no source moves, so every node stays at its operating point, within what the truncation test lets a step be off. The limiter's node has one
     // resistor and stands at microvolts: what is lost of `v(p)-v(q)` is a last digit of a tenth of a volt, and no share of the current it makes.
