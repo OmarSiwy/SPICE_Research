@@ -23,7 +23,7 @@
 //! Contents:
 //! - `pub const History = struct`: the charges, rates and steps the bound reads.
 //! - `pub const Verdict = struct`: one lane's outcome of a converged step.
-//! - `pub const creeping_max`: how many steps in a row may creep.
+//! - `pub const look_every`: how many accepted steps pass between two looks at the way covered.
 //! - `pub const Grid = struct`: the run's constants of ngspice's grid.
 //!     - `pub fn of(step_max: f64) Grid`
 //! - `pub fn bounds(method: coefficients.Method, orders: []const u8, history: History, accuracy: core.Accuracy, out: []f64, pool: *exec.Pool, width: exec.Width) void`
@@ -32,7 +32,7 @@
 //! - `pub fn stepMax(asked: f64, print_step: f64, end: f64) f64`
 //! - `pub fn firstStep(print_step: f64, end: f64, grid: Grid, first_breakpoint: f64) f64`
 //! - `pub fn afterLanding(next: f64, saved: f64, gap: f64, grid: Grid) f64`
-//! - `pub fn creeps(step: f64, grid: Grid) bool`
+//! - `pub fn creeps(way: f64, events: u32, grid: Grid) bool`
 //! - `pub fn floor(step: f64, last: f64, grid: Grid) ?f64`
 
 const std = @import("std");
@@ -70,9 +70,8 @@ pub const Verdict = struct {
     order: u8,
 };
 
-/// Accepted steps in a row that creep (`creeps`) before a run ends as if at its shortest. A corner may lead through some, a few
-/// doublings long; a circuit without an answer keeps to them for ever, though none need fail and none be the shortest.
-pub const creeping_max = 10_000;
+/// Accepted steps between two looks at how far a run has come (`creeps`).
+pub const look_every = 10_000;
 
 /// The constants of ngspice's grid for one run, from its largest step.
 pub const Grid = struct {
@@ -203,10 +202,13 @@ pub fn afterLanding(next: f64, saved: f64, gap: f64, grid: Grid) f64 {
     return @max(@min(next, 0.1 * @min(saved, gap)), 2 * grid.step_min);
 }
 
-/// Whether a step of `step` seconds is one at which nothing in a circuit moves: under 1e-18 s, or, in a run so long that its shortest step
-/// is not far below that, under 20 of them. Not by the longest step alone: a run of 1 s may begin with 200 ns of edges (DECISIONS SC19).
-pub fn creeps(step: f64, grid: Grid) bool {
-    return step < @max(1e-18, 20 * grid.step_min);
+/// Whether a run that came `way` seconds in `look_every` accepted steps, `events` of which ended on one, finds no answer where it is and
+/// ends as if at its shortest step. Its steps then come to less than 1e-18 s each, where nothing in a circuit moves, or in a run so
+/// long that its shortest step is not far below that, to about that one; a switch that its own closing opens takes some more. Never by the
+/// longest step alone: a run of 1 s may begin with 200 ns of edges (DECISIONS SC19).
+pub fn creeps(way: f64, events: u32, grid: Grid) bool {
+    const shortest: f64 = if (events >= look_every / 10) 20 else 1.5;
+    return way < look_every * @max(1e-18, shortest * grid.step_min);
 }
 
 /// The step a run takes after a rejection proposed `step` from a step of

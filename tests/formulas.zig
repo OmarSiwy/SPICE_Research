@@ -283,16 +283,21 @@ test "a run of a second that begins with a hundred edges in as many nanoseconds 
 
 test "a switch that its own closing opens ends its run and says where" {
     // Oracle: by hand, no state is steady: closed, its 20 ohm under 380 pull the node far below the 0.1 V it opens at;
-    // open, the node follows the source over the 0.5 V it closes at, from 5 ns on. ngspice 47 stops there with "Timestep too small".
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    var said: std.ArrayList(u8) = .empty;
-    const endless = try answer(arena.allocator(), "switch\nv1 a 0 pwl(0 0 10n 1)\nr1 a b 380\ns1 b 0 b 0 sw\n.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg\n.tran 0.1n 20n\n", &said);
-    try testing.expectEqual(1, endless.results.len);
-    try testing.expect(endless.statuses[0] != .complete);
-    const found = endless.results[0];
-    const last = try at(found, found.data.len / found.varnames.len - 1, "time");
-    try testing.expect(last >= 5e-9 and last < 5.1e-9);
+    // open, the node follows the source over the 0.5 V it closes at, from the middle of its ramp on. ngspice 47 stops there with
+    // "Timestep too small". In the longer run the shortest step is 1e-16 s.
+    for ([_]struct { []const u8, []const u8, f64 }{ .{ "10n", "0.1n 20n", 5e-9 }, .{ "1m", "10u 2m", 0.5e-3 } }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[1]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var said: std.ArrayList(u8) = .empty;
+        const text = try std.fmt.allocPrint(arena.allocator(), "switch\nv1 a 0 pwl(0 0 {s} 1)\nr1 a b 380\ns1 b 0 b 0 sw\n.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg\n.tran {s}\n", .{ case[0], case[1] });
+        const endless = try answer(arena.allocator(), text, &said);
+        try testing.expectEqual(1, endless.results.len);
+        try testing.expect(endless.statuses[0] != .complete);
+        const found = endless.results[0];
+        const last = try at(found, found.data.len / found.varnames.len - 1, "time");
+        try testing.expect(last >= case[2] and last < 1.02 * case[2]);
+    }
 }
 
 test "a nodeset picks a latch's side even where a formula's source sets the node" {
