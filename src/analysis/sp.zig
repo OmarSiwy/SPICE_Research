@@ -27,7 +27,6 @@
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Params = struct`: one two-port sweep.
 //! - `pub const column_names`: the twelve parameters a row holds, in order.
-//! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
@@ -91,12 +90,6 @@ pub const column_names = [_][]const u8{
 
 /// A complex number.
 const Complex = std.math.Complex(f64);
-
-/// What a two-port sweep publishes: the frequency and twelve parameters, complex.
-pub fn schema(circuit: *const Circuit) core.QuerySchema {
-    _ = circuit;
-    return .{ .kind = .sp, .columns = 1 + column_names.len, .portless = false, .plotname = "SP Analysis", .scale = "frequency" };
-}
 
 /// A two-port sweep needs its operating point first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {

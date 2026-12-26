@@ -38,7 +38,6 @@
 //! - `pub const Swept = union(enum)`: what a sweep moves.
 //! - `pub const Params = struct`: one sweep.
 //!     - `pub fn count(params: Params) u32`, `pub fn value(params: Params, index: u32) f64`
-//! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub const Context`: what one lane batch runs on (`operating_point.zig`).
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
@@ -150,12 +149,6 @@ pub const Context = operating_point.Context;
 /// batch's sweep `lane`, whose solutions start at point `offset` of the
 /// batch's whole list.
 const Segment = struct { lane: u32, first: u32, length: u32, offset: u32 };
-
-/// What a sweep publishes on `circuit`: the swept value, then every unknown.
-pub fn schema(circuit: *const Circuit) core.QuerySchema {
-    assert(circuit.unknown_count >= 1);
-    return .{ .kind = .dc, .columns = circuit.unknown_count + 1, .portless = false, .plotname = "DC transfer characteristic", .scale = "sweep" };
-}
 
 /// A sweep needs nothing run before it.
 pub fn depends(params: Params) registry.analysis.Prerequisites {

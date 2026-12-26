@@ -230,7 +230,6 @@ pub const Krylov = solver.linear.torn_krylov.Totals;
 pub const required = [_]conform.Required{
     .{ .name = "name", .signature = "pub const name: []const u8", .shape = .text },
     .{ .name = "Params", .signature = "pub const Params: type", .shape = .type_declaration },
-    .{ .name = "schema", .signature = "pub fn schema(circuit: *const core.circuit.Circuit) core.QuerySchema", .shape = .{ .signature = Schema } },
     .{ .name = "requires", .signature = "pub const requires: core.requirements.Set", .shape = .{ .exactly = core.requirements.Set } },
     .{ .name = "default_technique", .signature = "pub const default_technique = .<file in src/technique>", .shape = .link },
     .{ .name = "forms_lane_batches", .signature = "pub const forms_lane_batches: bool", .shape = .flag },
@@ -265,12 +264,6 @@ pub fn entry(comptime M: type, comptime path: []const u8, comptime Technique: ty
 }
 
 // ---- private ----
-
-/// The type of `schema`: what a query of the analysis publishes on a circuit.
-fn Schema(comptime M: type) type {
-    _ = M;
-    return fn (circuit: *const core.circuit.Circuit) core.QuerySchema;
-}
 
 /// The type of `depends`: the queries one parameter row needs run first.
 fn Depends(comptime M: type) type {

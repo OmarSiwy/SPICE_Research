@@ -20,7 +20,6 @@
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Drive = struct`: what makes a current source of one.
 //! - `pub const Params = struct`: one transfer function.
-//! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
@@ -81,12 +80,6 @@ pub const Params = struct {
     /// What a current source is: `source` is then the voltage that drives it. Null for a voltage source.
     drive: ?Drive = null,
 };
-
-/// What a transfer function publishes: the gain, the output resistance and the input resistance.
-pub fn schema(circuit: *const Circuit) core.QuerySchema {
-    assert(circuit.unknown_count >= 1);
-    return .{ .kind = .tf, .columns = 3, .portless = false };
-}
 
 /// A transfer function needs its operating point first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {

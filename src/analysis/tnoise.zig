@@ -20,7 +20,6 @@
 //! - `pub const name`, `pub const requires`, `pub const carried_noise`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const drops_positions`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const Params = struct`: the noise of one transient.
-//! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
@@ -85,11 +84,6 @@ pub const Params = struct {
     /// The variance's error, over itself.
     tolerance: f64 = 1e-4,
 };
-
-/// What it publishes: the instant, the output's standard deviation, one share per source.
-pub fn schema(circuit: *const Circuit) core.QuerySchema {
-    return .{ .kind = .tran_noise, .columns = 2 + noise_sources.count(circuit, carried_noise), .portless = false, .plotname = "Transient Noise Analysis", .scale = "time" };
-}
 
 /// It needs its transient first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {

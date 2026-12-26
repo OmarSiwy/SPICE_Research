@@ -270,7 +270,6 @@ the worker count.
 |---|---|
 | `pub const name: []const u8` | the name a user asks for |
 | `pub const Params: type` | one plain struct per query row |
-| `pub fn schema(circuit: *const core.circuit.Circuit) core.QuerySchema` | what a query publishes on a circuit |
 | `pub const requires: core.requirements.Set` | the R-codes it needs |
 | `pub const default_technique` | an enum literal naming a file in `src/technique/` |
 | `pub const forms_lane_batches: bool` | whether the scheduler may gather its rows into one lane batch |

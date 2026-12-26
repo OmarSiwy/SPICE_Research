@@ -28,7 +28,6 @@
 //! - `pub const Start = union(enum)`: where a lane's first guess comes from.
 //! - `pub const Oscillator = struct`: the phase condition of an autonomous circuit.
 //! - `pub const Params = struct`: one periodic steady state.
-//! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
@@ -156,12 +155,6 @@ const Wave = struct {
         return if (off > floor) off / (@max(wave.high, other.high) - @min(wave.low, other.low)) else 0;
     }
 };
-
-/// What a periodic steady state publishes on `circuit`: the time, then one column per unknown.
-pub fn schema(circuit: *const Circuit) core.QuerySchema {
-    assert(circuit.unknown_count >= 1);
-    return .{ .kind = .pss, .columns = circuit.unknown_count + 1, .portless = false, .plotname = "Periodic Steady State", .scale = "time" };
-}
 
 /// A start from an operating point needs that point first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {

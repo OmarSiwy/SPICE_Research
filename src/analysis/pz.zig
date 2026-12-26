@@ -25,7 +25,6 @@
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Params = struct`: one pole-zero analysis.
 //! - `pub const nearest_default`: the roots a large circuit is given.
-//! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
@@ -96,11 +95,6 @@ const unsettled = -1;
 
 /// A complex number.
 const Complex = std.math.Complex(f64);
-
-/// What a pole-zero analysis publishes: its poles and zeros, as many as it finds.
-pub fn schema(circuit: *const Circuit) core.QuerySchema {
-    return .{ .kind = .pz, .columns = 2 * @as(usize, circuit.unknown_count) + 1, .portless = false, .plotname = "Pole-Zero Analysis" };
-}
 
 /// A pole-zero analysis needs its operating point first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {

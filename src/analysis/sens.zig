@@ -30,7 +30,6 @@
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Alternating = struct`: the AC response a sensitivity is of.
 //! - `pub const Params = struct`: one sensitivity analysis.
-//! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
@@ -104,11 +103,6 @@ pub const Params = struct {
 /// Jacobians along `dx/dp`: a millionth of the parameter, where the
 /// difference's truncation and rounding errors are both near 1e-10 of it.
 const relative_step = 1e-6;
-
-/// What a sensitivity publishes: one derivative per parameter of the circuit (and the frequency for AC).
-pub fn schema(circuit: *const Circuit) core.QuerySchema {
-    return .{ .kind = .sens, .columns = 1 + parameters.count(circuit, &.{}), .portless = false, .plotname = "Sensitivity Analysis" };
-}
 
 /// A sensitivity needs its operating point first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {

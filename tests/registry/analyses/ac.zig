@@ -17,10 +17,6 @@ pub const forms_lane_batches = true;
 pub const family = .operating_point;
 pub const iterations_estimate = 1;
 
-pub fn schema(circuit: *const core.circuit.Circuit) core.QuerySchema {
-    return .{ .kind = .op, .columns = circuit.unknown_count, .portless = false };
-}
-
 pub fn depends(params: Params) registry.analysis.Prerequisites {
     _ = params;
     return .{};

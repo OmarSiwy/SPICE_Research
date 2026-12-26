@@ -29,7 +29,6 @@
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const carried_noise: device.Carried`: the kinds of source it folds.
 //! - `pub const Params = struct`: one PNOISE sweep.
-//! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
@@ -105,12 +104,6 @@ const Gains = struct {
         return parts;
     }
 };
-
-/// What a sweep publishes on `circuit`: the frequency, the output's
-/// density, then one column per noise source.
-pub fn schema(circuit: *const Circuit) core.QuerySchema {
-    return .{ .kind = .pnoise, .columns = 2 + noise_sources.count(circuit, carried_noise), .portless = false, .plotname = "PNOISE Analysis", .scale = "frequency" };
-}
 
 /// A sweep needs its periodic steady state first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {

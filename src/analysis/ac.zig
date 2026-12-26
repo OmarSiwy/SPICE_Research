@@ -27,7 +27,6 @@
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Params = struct`: one AC sweep.
-//! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
@@ -86,12 +85,6 @@ pub const Params = struct {
 /// its factors stay under, a quarter of a core's second cache; constants, so the cut depends on neither the machine nor the workers.
 const segment_lanes = 64;
 const segment_bytes = 128 << 10;
-
-/// What a sweep publishes on `circuit`: the frequency, then every unknown, complex.
-pub fn schema(circuit: *const Circuit) core.QuerySchema {
-    assert(circuit.unknown_count >= 1);
-    return .{ .kind = .ac, .columns = circuit.unknown_count + 1, .portless = false, .plotname = "AC Analysis", .scale = "frequency" };
-}
 
 /// A sweep needs its operating point first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
