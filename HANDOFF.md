@@ -74,7 +74,7 @@ write every one down in `docs/research`, better or worse, with the reason.
 - Model files that no build compiles go, all but `r3_cmc`, `mosvar`, `psp103_nqs` and the VBICs, which IHP's kit wants. The first two are being tried by the reader's session, the others after the cleanup.
 - A seventh optimization, and no eighth: skipping that switches itself off where nearly all are awake. After the cleanup: vector transforms between samples and harmonics.
 - SPRack: two optional slots (`oscnode`, `harms`), the branch into the fork's `main`, four fixes offered upstream.
-- The final measurement: the machine is ours alone, no night has to be waited for (the owner, 26 December). It comes right behind the cleanup, with all work of our own halted.
+- The final measurement: the machine is ours alone, no night has to be waited for (the owner, 26 December). It comes right behind the cleanup, with all work of our own halted. Look first whether the owner's MVM project simulates: at 07:51 that day, just as they said so, 25 of its ngspice runs were going. They are not ours to halt; ask.
 
 **And, on 26 December, 07:52:** the paper's author is Omar El-Sawy. The program will be used commercially one day; the BSIM4 whose licence forbids it (`bsim4va.va`, CC-BY-NC 4.0) is "a problem for later": the owner wants to make a model of their own. Nobody replaces it or begins one; until then no commercial use of a build that has it.
 
