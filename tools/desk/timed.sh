@@ -8,10 +8,13 @@
 d=$(cd "$(dirname "$0")" && pwd); . "$d/cores.sh"
 if [ "$1" = all ]; then
   shift; exec 7> "$d/group0.lock" 6> "$d/group1.lock" 8> "$d/whole.lock"; flock 7; flock 6; flock 8; cpus=0-15; set_=$(seq 0 31)
-  stopped=$(ls "$d/busy"); halt=$(date +%s); trap 'for s in $stopped; do pkill -CONT -s "$s"; done; kill -CONT $strays 2>/dev/null; echo "$halt $(date +%s)" >> "$d/halts"' EXIT
+  stopped=$(ls "$d/busy"); halt=$(date +%s); trap 'for s in $stopped; do pkill -CONT -s "$s"; done; kill $keeper 2>/dev/null; wait $keeper 2>/dev/null; kill -CONT $(cat "$late") 2>/dev/null; rm -f "$late"; echo "$halt $(date +%s)" >> "$d/halts"' EXIT
   for s in $stopped; do pkill -STOP -s "$s"; done
   # And ours that were started past the queue, but for what belongs to this run.
-  strays=$(python3 -I "$d/strays.py" $stopped "$(ps -o sid= -p $$ | tr -d ' ')"); [ -z "$strays" ] || kill -STOP $strays; sleep 0.3
+  late=$(mktemp); me=$(ps -o sid= -p $$ | tr -d ' ')
+  halt_strays() { found=$(python3 -I "$d/strays.py" $stopped "$me"); [ -z "$found" ] || { echo $found >> "$late"; kill -STOP $found 2>/dev/null; }; }
+  # Again twice a second, for an agent may start one while the clock goes; on a core that no timed run is pinned to.
+  halt_strays; (taskset -cp 15 $BASHPID > /dev/null; while sleep 0.5; do halt_strays; done) 6>&- 7>&- 8>&- & keeper=$!; sleep 0.3
 else
   while :; do
     exec 7> "$d/group1.lock"; flock -n 7 && { group=1; cpus=4-7; set_="4 5 6 7 20 21 22 23"; break; }

@@ -34,6 +34,7 @@
 //!     - `pub fn enter(reduction: *const Reduction, jacobian: []const f64, rhs: []const f64, inner: []f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn leave(reduction: *const Reduction, jacobian: []const f64, inner: []f64, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn giveOwn(reduction: *const Reduction, devices: []const f64, iterate: []const f64, x: []f64, pool: *exec.Pool) void`
+//!     - `pub fn negated(reduction: *const Reduction, residual: []const f64, x: []f64) void`
 //!     - `pub fn anyMoves(reduction: *const Reduction, rhs: []const f64) bool`
 //!     - `pub fn leaveStep(reduction: *const Reduction, jacobian: []const f64, residual: []const f64, x: []f64) void`
 //! - `pub const Held = struct`: one source against ground.
@@ -293,6 +294,21 @@ pub const Reduction = struct {
         var parts: usize = 0;
         for (reduction.own) |own| parts += @divCeil(own.instance_count * giving.lanes, Giving.part_len);
         pool.run(@intCast(parts), &giving, Giving.part);
+    }
+
+    /// `-residual` into `x` at the unknowns a solve under this split reads: the remaining ones and each source's two. The
+    /// devices' own nodes, nine in ten of an extracted circuit's, `giveOwn` writes unread. Asserts one length.
+    pub fn negated(reduction: *const Reduction, residual: []const f64, x: []f64) void {
+        assert(residual.len == x.len);
+        const lanes = @divExact(x.len, reduction.whole_count);
+        for (reduction.stretches) |each| {
+            const first = each.whole * lanes;
+            for (x[first..][0 .. each.count * lanes], residual[first..][0 .. each.count * lanes]) |*entry, right| entry.* = -right;
+        }
+        for (reduction.sources) |source| for ([_]u32{ source.node, source.branch }) |unknown| {
+            const first = @as(usize, unknown) * lanes;
+            for (x[first..][0..lanes], residual[first..][0..lanes]) |*entry, right| entry.* = -right;
+        };
     }
 
     /// Whether a source moves its node in the one lane `rhs` is of: only then does `enter` change a row.
@@ -640,4 +656,21 @@ test "a lane whose source stands keeps its right-hand side's bits beside one who
         try testing.expectEqual(@as(f64, 1), inner[0]);
         try testing.expectEqual(@as(u64, @bitCast(@as(f64, -0.0))), @as(u64, @bitCast(inner[1])));
     }
+}
+
+test "the negated residual stands wherever a solve reads it, and the devices' own nodes are left alone" {
+    // Oracle: by hand. Node 0 is held by branch 5, nodes 1 and 2 remain, nodes 3 and 4 are two devices' own; two lanes.
+    const gpa = testing.allocator;
+    const rows = [_]core.UnknownId{ .from(0), .from(1), .from(2), .from(1), .from(0), .from(5) };
+    const columns = [_]core.UnknownId{ .from(0), .from(1), .from(2), .from(2), .from(5), .from(0) };
+    var whole = try core.pattern.build(gpa, 6, &rows, &columns);
+    defer whole.deinit(gpa);
+    const ground = [_]u32{ 6, 6 };
+    const own = [_]Own{.{ .first_node = 3, .node_count = 1, .instance_count = 2, .terminals = @splat(&ground), .first_cell = 0, .cell_step = 4 }};
+    var reduction: Reduction = try .init(gpa, whole.pattern, &.{.{ .node = 0, .branch = 5, .negative = false }}, &own);
+    defer reduction.deinit();
+    const residual = [_]f64{ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -11, 0 };
+    var x: [12]f64 = @splat(99);
+    reduction.negated(&residual, &x);
+    for ([_]f64{ -1, -2, -3, -4, -5, -6, 99, 99, 99, 99, 11, -0.0 }, x) |want, got| try testing.expectEqual(@as(u64, @bitCast(want)), @as(u64, @bitCast(got)));
 }

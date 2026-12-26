@@ -37,6 +37,14 @@ pub fn scatterScaled(pool: *exec.Pool, width: exec.Width, weights: []const f64, 
     assert(out.len % lane_count == 0);
     const Context = struct { weights: []const f64, slots: []const u32, values: []const f64, out: []f64 };
     const context: Context = .{ .weights = weights, .slots = slots, .values = values, .out = out };
+    // One lane is one worker's group, so its slots are cut instead: each has a destination of its own.
+    if (lane_count == 1) return pool.run(@intCast(@divCeil(slots.len, exec.chunk_len)), &context, struct {
+        fn chunk(shared: *const Context, index: u32, _: u32) void {
+            const first = @as(usize, index) * exec.chunk_len;
+            const end = @min(shared.slots.len, first + exec.chunk_len);
+            for (shared.slots[first..end], shared.values[first..end]) |slot, value| shared.out[slot] += shared.weights[0] * value;
+        }
+    }.chunk);
     groups.run(pool, width, lane_count, &context, struct {
         fn group(comptime F: type, shared: *const Context, first: usize) void {
             const lanes = shared.weights.len;
