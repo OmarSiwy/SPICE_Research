@@ -9,7 +9,7 @@
 //! - `pub const holding`: what a held factor costs against an exact one.
 //! - `pub const ordering`: the admission of nested dissection by counts, at the symbolic step.
 //! - `pub const FactorPrice`: the form of an exact factor's price (`factor_price.zig`).
-//! - features (`features.zig`): `Family`, `Hints`, `ModelCount`, `Factor`, `FixedNodes`, `ReplayBar`, `Features`, `thick_pairs_per_unknown`, `mesh_block_unknowns_min`
+//! - features (`features.zig`): `Family`, `ModelCount`, `Factor`, `FixedNodes`, `ReplayBar`, `Features`, `thick_pairs_per_unknown`, `mesh_block_unknowns_min`
 //! - the registered items (`registered.zig`): `Class`, `Item`, `ItemSet`, `Contract`, `replay_instances_min`
 //! - the plan (`plan.zig`): `Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`,
 //!   `Initialiser`, `Bypass`, `Estimator`, `Sweep`, `Unknowns`, `Ordering`, `SolveForm`, `Combination`,
@@ -34,7 +34,6 @@ pub const FactorPrice = @import("factor_price.zig").FactorPrice;
 pub const ordering = @import("ordering.zig");
 
 pub const Family = features.Family;
-pub const Hints = features.Hints;
 pub const ModelCount = features.ModelCount;
 pub const Factor = features.Factor;
 pub const FixedNodes = features.FixedNodes;

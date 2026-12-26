@@ -23,7 +23,6 @@ pub fn nanoseconds(linear: planning.Linear, where: planning.Placement, machine: 
     const host = &machine.host;
     const lanes: f64 = @floatFromInt(features.lanes);
     const passes: f64 = @floatFromInt(features.passes());
-    const refactors: f64 = @floatFromInt(features.refactors());
     const host_evaluate = cost.hostEvaluate(host, features, where.threads);
     const host_factor = cost.hostFactor(host, features, where.threads);
     const host_solve = cost.hostSolve(host, features);
@@ -36,11 +35,11 @@ pub fn nanoseconds(linear: planning.Linear, where: planning.Placement, machine: 
     if (linear == .held_factor) {
         // Whatever the machine file says of factors: its prices are its own (`holding.zig`).
         const solve = 1e-3 * holding.directionsNanoseconds(features, features.held_entries.?);
-        microseconds[@backingInt(probe.Region.solve)] = refactors * lanes * solve;
+        microseconds[@backingInt(probe.Region.solve)] = passes * lanes * solve;
         microseconds[@backingInt(probe.Region.factor)] = lanes * holding.factors_a_run * holding.directions_a_factor * solve / holding.directions_a_solve;
     } else {
-        if (host_factor) |one| microseconds[@backingInt(probe.Region.factor)] = refactors * lanes * one;
-        if (host_solve) |one| microseconds[@backingInt(probe.Region.solve)] = refactors * lanes * one;
+        if (host_factor) |one| microseconds[@backingInt(probe.Region.factor)] = passes * lanes * one;
+        if (host_solve) |one| microseconds[@backingInt(probe.Region.solve)] = passes * lanes * one;
     }
 
     var priced: [probe.region_count]?f64 = undefined;

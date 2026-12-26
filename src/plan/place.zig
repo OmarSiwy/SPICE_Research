@@ -198,8 +198,6 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
         try unused(planning.Steady, overrides.steady)
     else if (overrides.steady) |pin|
         (if (pin == .none) return error.PinNotApplicable else .{ .value = pin, .reason = .pinned })
-    else if (features.hints.linear)
-        .{ .value = .harmonic_balance, .reason = .hint_linear }
     else
         .{ .value = .shooting, .reason = .incumbent };
     set(&combined, .steady, steady);
@@ -470,13 +468,11 @@ test "place with nothing known keeps the incumbent on one host thread" {
     const features: Features = .{
         .family = .transient,
         .unknowns = 100,
-        .devices = 40,
         .jacobian_nonzeros = 500,
         .factor_nonzeros = 900,
         .newton_iterations = 3,
         .time_steps = 50,
         .factor_pairs = 2_000,
-        .widest_front = 6,
         .models = &.{.{ .kernel = "diode", .instances = 40 }},
     };
     const plan = try place(&bare, &features, .{}, .{});

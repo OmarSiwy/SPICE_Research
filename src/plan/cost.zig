@@ -291,7 +291,7 @@ const rows_fixture = [_]TimeRow{
 test "a factor whose fit left nothing to its pairs is priced by its entries, one nobody measured not at all" {
     // Oracle: hand arithmetic, 300 entries at 4 ns; and the rule that a price nobody measured is absent.
     // A disturbed calibration gives the entries everything (`calibrate.fit.two`), and the pairs' row is then missing.
-    var features: Features = .{ .family = .transient, .unknowns = 50, .devices = 0, .jacobian_nonzeros = 200, .factor_nonzeros = 300, .newton_iterations = 1, .factor_pairs = 1000, .widest_front = 4, .models = &.{} };
+    var features: Features = .{ .family = .transient, .unknowns = 50, .jacobian_nonzeros = 200, .factor_nonzeros = 300, .newton_iterations = 1, .factor_pairs = 1000, .models = &.{} };
     features.factor_in_lanes = false;
     const entries_alone: Host = .{ .name = "test", .factor = .{ .nanoseconds_per_entry = .{ .value = 4, .evidence = .measured } } };
     try std.testing.expectApproxEqRel(@as(f64, 1.2), hostFactor(&entries_alone, &features, 1).?, 1e-12);
@@ -344,13 +344,11 @@ const host_fixture: Host = .{
 const features_fixture: Features = .{
     .family = .transient,
     .unknowns = 2_000,
-    .devices = 1_124,
     .jacobian_nonzeros = 12_000,
     .factor_nonzeros = 40_000,
     .newton_iterations = 3,
     .time_steps = 100,
     .factor_pairs = 200_000,
-    .widest_front = 40,
     .models = &.{ .{ .kernel = "heavy", .instances = 1024 }, .{ .kernel = "cheap", .instances = 100 } },
 };
 

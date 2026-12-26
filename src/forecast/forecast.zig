@@ -331,12 +331,10 @@ const machine_fixture: plan.machine.Machine = .{ .host = .{
 const features_fixture: Features = .{
     .family = .transient,
     .unknowns = 50,
-    .devices = 100,
     .jacobian_nonzeros = 200,
     .factor_nonzeros = 300,
     .newton_iterations = 300,
     .factor_pairs = 1_000,
-    .widest_front = 4,
     .models = &.{.{ .kernel = "device", .instances = 100, .outputs = 8 }},
 };
 
@@ -392,7 +390,7 @@ test "the factor priced is the one the plan's ordering and solver make" {
     // nested dissection it has 300 entries and 400 pairs, 3.4 us. The torn solver factors no pairs, 3 us, and its
     // solve of 2 us makes 2 x 5 + 4 = 14 passes over 300 entries at 1 ns more, 6.2 us.
     var features = features_fixture;
-    features.dissected = .{ .nonzeros = 300, .pairs = 400, .widest_front = 4, .wide_front_share = 0 };
+    features.dissected = .{ .nonzeros = 300, .pairs = 400 };
     features.krylov_iterations = 5;
     var placed = try plan.place(&machine_fixture, &features_fixture, .{}, .{});
     var asked = askedOf(&placed);

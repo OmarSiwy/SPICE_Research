@@ -23,37 +23,32 @@ const Features = plan.Features;
 const small: Features = .{
     .family = .transient,
     .unknowns = 1_000,
-    .devices = 500,
     .jacobian_nonzeros = 6_000,
     .factor_nonzeros = 10_000,
     .newton_iterations = 3,
     .time_steps = 1_000,
     .factor_pairs = 100_000,
-    .widest_front = 20,
 };
 
 /// A thick post-layout deck: 2,000 pairs per unknown, 100 pairs per factor nonzero.
 const thick: Features = .{
     .family = .transient,
     .unknowns = 73_000,
-    .devices = 10_000,
     .jacobian_nonzeros = 600_000,
     .factor_nonzeros = 1_460_000,
     .newton_iterations = 3,
     .time_steps = 1_000,
     .linear_parasitic_share = 0.8,
     .factor_pairs = 146_000_000,
-    .widest_front = 615,
     .models = &.{.{ .kernel = "bsim4", .instances = 10_000 }},
     .krylov_iterations = 30,
 };
 
 /// The same deck with its factor counted under nested dissection too: half
-/// minimum degree's pairs (the brief's 0.38 to 0.55 on real designs) and a
-/// shallower chain.
+/// minimum degree's pairs (the brief's 0.38 to 0.55 on real designs).
 const thick_dissected: Features = blk: {
     var dissected = thick;
-    dissected.dissected = .{ .nonzeros = 1_300_000, .pairs = 73_000_000, .widest_front = 640, .wide_front_share = 0.9 };
+    dissected.dissected = .{ .nonzeros = 1_300_000, .pairs = 73_000_000 };
     break :blk dissected;
 };
 
@@ -461,7 +456,7 @@ test "a single-precision preconditioner is admitted by the scaled condition numb
     try testing.expectEqual(plan.Reason.not_applicable, direct.reasonOf(.preconditioner));
 }
 
-test "periodic steady state is solved by shooting, by harmonic balance on a linear hint, or as pinned" {
+test "periodic steady state is solved by shooting, or as pinned" {
     // Oracle: decision 6.4 of the brief (the two are solvers the planner chooses, and
     // `hb` is a pinned shorthand), enumerated by hand.
     var features = small;
@@ -470,14 +465,8 @@ test "periodic steady state is solved by shooting, by harmonic balance on a line
     try testing.expectEqual(plan.Steady.shooting, shooting.what.steady);
     try testing.expectEqual(plan.Integrator.trapezoid_gear2, shooting.what.integrator);
 
-    features.hints.linear = true;
-    const balanced = try plan.place(&machines.laptop, &features, .reference, .{});
-    try testing.expectEqual(plan.Steady.harmonic_balance, balanced.what.steady);
-    try testing.expectEqual(plan.Reason.hint_linear, balanced.reasonOf(.steady));
-    try testing.expectEqual(plan.Integrator.none, balanced.what.integrator);
-
-    features.hints.linear = false;
     const pinned = try plan.place(&machines.laptop, &features, .reference, .{ .steady = .harmonic_balance });
     try testing.expectEqual(plan.Steady.harmonic_balance, pinned.what.steady);
     try testing.expectEqual(plan.Reason.pinned, pinned.reasonOf(.steady));
+    try testing.expectEqual(plan.Integrator.none, pinned.what.integrator);
 }

@@ -170,8 +170,6 @@ pub const Reason = enum(u8) {
     ngspice_point_asked,
     /// Replay on a budget stepped back: it was not judged with something this batch asks for or holds.
     replay_not_judged,
-    /// The circuit is hinted linear, where few harmonics carry the response.
-    hint_linear,
     /// A graphics card could run it, and runs what it is pinned to.
     card_by_pin,
     /// A graphics card's kernels do not know its devices, its sources or what it asks.
@@ -210,7 +208,6 @@ pub const Reason = enum(u8) {
             .oracle_pending => "the alternative has not met its oracle",
             .ngspice_point_asked => "a query asks for ngspice's own point, which replay does not publish",
             .replay_not_judged => "replay was not judged with the method, grid, crossings or window here",
-            .hint_linear => "the circuit is hinted linear",
             .card_by_pin => "a graphics card only where pinned",
             .card_does_not_know => "a graphics card has no kernels for it",
             .condition_guard => "the scaled condition number admits single precision",

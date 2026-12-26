@@ -499,9 +499,10 @@ pin (`PinForbidden`); the planner never chooses such a card on its own.
 The bound is the float format's (about 8.4e6), not an accuracy number of
 this core (brief 6.1 and 6.12). Unknown condition: double.
 
-**P9. Periodic steady state: shooting by default, harmonic balance on a linear hint or a pin.**
+**P9. Periodic steady state: shooting by default, harmonic balance on a pin.**
 Brief 6.4. Shooting brings the time integrator with it; harmonic balance
-does not.
+does not. (The hint "linear" that chose it too went on 26 December 2026: nothing
+ever gave one. `Circuit.isLinear` would, if a linear circuit's steady state is asked for often.)
 
 **P10. No consumer for "price an f64 divide or square root as 8 multiplies on H1".**
 Every price here is a measured row times a count; nothing prices a kernel

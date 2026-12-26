@@ -187,12 +187,10 @@ fn iterativePays(features: *const Features) bool {
 const base_features: Features = .{
     .family = .operating_point,
     .unknowns = 1_000,
-    .devices = 500,
     .jacobian_nonzeros = 6_000,
     .factor_nonzeros = 10_000,
     .newton_iterations = 30,
     .factor_pairs = 100_000,
-    .widest_front = 20,
 };
 
 test "Item.class is the class the brief registers each item under" {
@@ -215,7 +213,7 @@ test "Item.admits follows the features each item is registered for" {
     // Nested dissection is admitted by its counts being known (the symbolic step built
     // them only where they repay it, `plan.ordering`), not by thickness.
     var counted = base_features;
-    counted.dissected = .{ .nonzeros = 12_000, .pairs = 60_000, .widest_front = 20, .wide_front_share = 0 };
+    counted.dissected = .{ .nonzeros = 12_000, .pairs = 60_000 };
     var thick = base_features;
     thick.factor_pairs = 500_000;
     var mixed = base_features;
@@ -303,7 +301,7 @@ test "Contract: the reference setting holds exact choices only, and only proven 
     }
 
     var counted = base_features;
-    counted.dissected = .{ .nonzeros = 12_000, .pairs = 60_000, .widest_front = 20, .wide_front_share = 0 };
+    counted.dissected = .{ .nonzeros = 12_000, .pairs = 60_000 };
     try std.testing.expect(standard.chooses(.nested_dissection, &counted));
     try std.testing.expect(!standard.chooses(.nested_dissection, &base_features));
     const unproven: Contract = .{ .proven = .empty };

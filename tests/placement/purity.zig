@@ -91,23 +91,19 @@ fn generate(random: std.Random, models: *[3]plan.ModelCount) Features {
     return .{
         .family = family,
         .unknowns = unknowns,
-        .devices = random.uintAtMost(u32, 40_000),
         .jacobian_nonzeros = @as(u64, unknowns) * 6,
         .factor_nonzeros = factor_nonzeros,
         .newton_iterations = random.uintAtMost(u32, 40),
         .time_steps = if (family == .transient) random.intRangeAtMost(u32, 1, 10_000) else 1,
-        .frequencies = if (family == .frequency) random.uintAtMost(u32, 200) else 0,
         .parameters = random.uintAtMost(u32, 4),
         .samples = if (random.boolean()) 1 else random.intRangeAtMost(u32, 2, 1_024),
         .lanes = if (random.boolean()) 1 else random.intRangeAtMost(u32, 2, 16_384),
         .linear_parasitic_share = random.float(f64),
         .duplicate_state_fraction = if (random.boolean()) 0 else random.float(f64),
         .factor_pairs = @as(u64, unknowns) * pairs_per_unknown,
-        .widest_front = random.uintAtMost(u32, 3_600),
         .models = models[0..model_count],
         .krylov_iterations = if (random.boolean()) null else random.intRangeAtMost(u32, 1, 80),
         .scaled_condition = if (random.boolean()) null else std.math.pow(f64, 10, 12 * random.float(f64)),
-        .hints = .{ .linear = random.boolean(), .stiff = random.boolean(), .oscillatory = random.boolean() },
     };
 }
 
@@ -131,14 +127,12 @@ fn problem(family: plan.Family, lanes: u32, models: []const plan.ModelCount) Fea
     return .{
         .family = family,
         .unknowns = 5_000,
-        .devices = 8_002,
         .jacobian_nonzeros = 30_000,
         .factor_nonzeros = 100_000,
         .newton_iterations = 3,
         .time_steps = 2_000,
         .lanes = lanes,
         .factor_pairs = 1_000_000,
-        .widest_front = 40,
         .models = models,
     };
 }
@@ -149,14 +143,12 @@ fn thickProblem(unknowns: u32, pairs: u64) Features {
     return .{
         .family = .transient,
         .unknowns = unknowns,
-        .devices = 10_000,
         .jacobian_nonzeros = @as(u64, unknowns) * 8,
         .factor_nonzeros = pairs / 100,
         .newton_iterations = 3,
         .time_steps = 370,
         .linear_parasitic_share = 0.8,
         .factor_pairs = pairs,
-        .widest_front = 615,
         .krylov_iterations = 30,
         .scaled_condition = 1.8e6,
     };
