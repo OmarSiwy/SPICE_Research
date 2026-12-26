@@ -93,10 +93,11 @@ pub const Waveform = union(enum) {
 
     /// Returns sample `i`; a `par()` waveform that names a missing column
     /// past its cached ones reads NaN there.
-    pub fn get(w: Waveform, i: usize) f64 {
-        return switch (w) {
+    pub inline fn get(w: *const Waveform, i: usize) f64 {
+        return switch (w.*) {
             .column => |c| c.get(i),
-            .par => |p| fold(p.ops, Sample{ .par = p, .i = i }),
+            // Never inlined: a plain column would save the registers of an expression at every sample.
+            .par => |*p| @call(.never_inline, fold, .{ p.ops, Sample{ .par = p, .i = i } }),
         };
     }
 };
@@ -105,7 +106,7 @@ const nan = std.math.nan(f64);
 
 /// Sample `i` of the columns a `par()` waveform reads.
 const Sample = struct {
-    par: Par,
+    par: *const Par,
     i: usize,
 
     pub fn leaf(s: Sample, op: core.MeasureOp, v: usize) f64 {
