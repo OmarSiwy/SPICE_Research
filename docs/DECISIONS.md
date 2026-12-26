@@ -1329,7 +1329,22 @@ but zero, no first step was ever accepted. Every later step keeps its one solve.
 `Newton.Options.linear` on. Each row of a `.step` or `.mc` starts from its own operating point or from given volts, never from the row before, and the
 run-up of an oscillator's `.pss` is a transient from given volts, so it goes the same way. Cubes of 8, 10, 12 and 16 nodes a side with one inductor and
 one node given 0.5 V failed at their first point and run now, 121 points each. Nothing else moved a byte: the same cubes from zero and from their operating
-point, 400 drawn linear circuits, and the corpus's 241 transients without a line. The IBM grid was not compared: the machine was too full for it.
+point, 400 drawn linear circuits, the corpus's 241 transients without a line, and the IBM grid.
+*A run from given volts begins with a first step of at most 1e-11 s*, since 26 December (`clock.first_given`). Backward Euler over a step `h` solves
+`C (v - v0) / h = i(v)`. For a short `h` there is one solution beside `v0`; over one longer than a cell's own time a latch has three, and which of them Newton meets is chance. ngspice's first step is a two-hundredth of
+the print step whatever the circuit. Of 1,370 beginnings of latches by an `.ic`, in both states at ten print steps (`research/stranger/transient/latches.py`), 95 ended in a wrong state without a word, all from 10 ns of print step on, and ngspice 47 ends 193 so; now none does. 397 run that stopped, and 6 stop that ran, all aloud: a bipolar trigger with its emitter given in between at 10 us, 100 us and 1 ms of print step, the same with its output alone at 10 us, and a thyristor with its anode alone at 10 and 100 us.
+They find no first step limited from zero, and the first try found one closer to the floor than the hundred.
+*Where that fails, once more, the devices limited from zero volts* (`clock.State.anew`, `assembly.zeroLimits`). Limited from the given volts a junction they put far forward begins there, comes down by a thermal
+voltage an iteration, and is as far forward again at every shorter step: in a ring with `.ic v(a)=2.5` a pMOS sees its supply at 0 V before that steps. ngspice's devices begin at zero volts and are limited from there to
+the given ones. The iterate and the charges stay those of the given volts, and the attempt has an operating point's `itl1` iterations. It is begun where the first try has been cut to under a hundred of the grid's shortest
+steps: a first step so near the floor leaves the next one, which the error test may want shorter, no room. Where the longest step is over 10 ms a hundred of the grid's shortest are longer than 1e-11 s,
+and rivals found 16 fresh runs in a wrong state there; so until the run has come so far its shortest step is 1e-13 s (`gridAt`), and the grid's own after that. Limited from zero from the start instead, 29 of main's right runs are lost, all bipolar.
+Of 588 beginnings of an inverter and of rings of three, 1.0 to 3.4 V, 458 did not come through and 21 do not now, all of a pnp ring from 1.7 to 2.2 V; of 3,000 random given volts of the trigger all come to its one operating point, where of the 2,000 above 474 completed.
+*Two forms went before and are out.* Begun anew cold, at the models' own start, a memory cell ended between its states: the volts a model puts in are not those of the state. Begun anew at the full first length after eight failures,
+70 runs that had stopped ended in a wrong state, and 13 right ones were lost. **Both had been passed by counts that had not asked in which state a run ends**; the second also by sixteen latches that could not tell the lengths apart, and was
+found by decks its author had not seen. The judges for any change here are `states.py` and `latches.py` before a count.
+*Not in a window of steps:* begun anew there, one start of the trigger ended at -160 V for 3.04 and was called complete. The line had been asked for there, and the suite's own test (`tests/balance.zig`) refused it.
+A window gives up on such a start as before, and is never chosen unasked.
 
 **C13. Nodes that no DC current reaches stand where their charge puts them, and are named.** (The line, written before the code.)
 The currents of an island without a DC path sum to zero whatever its level, so
@@ -2048,7 +2063,8 @@ before the scaling). Alternative: an instance field VerA ignores.
 
 **M10. Noise maps the white and flicker generators, not tables.**
 Thermal and shot generators map as `coeff^2 * white`, times `mfactor`;
-flicker ones, since NO2, as their density at 1 Hz and an exponent. A table is
+flicker ones, since NO2, as their density at 1 Hz and an exponent. The rows of
+one source keep the sign of `coeff` and name each other (NO5). A table is
 left out, and a generator whose term is correlated reads NaN (V18). What is
 left out is named in every noise run's report (NO1).
 
@@ -6680,6 +6696,33 @@ Everything else is arithmetic on it and on `Y`: the currents of shorted ports ar
 *Oracles:* a passive network at one temperature needs no simulator: its voltages correlate as `2kT (Z + Z*)` (Nyquist for several ports, Bosma for the waves), held to 1e-12 on three unlike ports, one of them between two nodes; and ngspice 47's `Cy` of a level-1 stage with a diode between 50 and 75 ohms, to 1e-4.
 *Where ngspice is not followed:* its matrix has no 1/f noise at all (`nevalsrc.c` adds zero for `N_GAIN`); this one has, as `noise` does. *Refactored on the way:* a sweep's factors, which `noise` built itself, are `small_signal.Factors`, 30 lines for both.
 
+**NO5. A noise source is heard where its statement runs, in every row it reaches, and its rows add as amplitudes.** (In, 26 December 2026.)
+Four faults, all silent, and one rule that was missing. The first was found on 25 December by reading the generated code beside the model's text; each of the others while the one before was being proved.
+*1. A source under a condition lost it* (VerA). Its density and its factor were kept, not the `if` it stands under: where the density was worked out before the `if`, both arms were heard. The factor is a value of the analog block now, as the contributed current is: 0 on entry, added to where the `<+` runs, read at the end. The same form mends one source used in both arms (it had the sum of both factors, or stopped VerA in its own check), a flow that a `V() <+` discards, and a variable given another value.
+*2. A kernel worked its noise out by itself* (5c2477fe, 21 December), without the slopes a density may read; the ordinary entry had them since NO3 (33fc4caf, 23 December). So MOS2 and MOS3 on a kernel had no channel noise since a0bb6afc (24 December), and BSIM3SOI-DD none of its channel's under `noimod` 1 and 3 since 49b87d63 (25 December). Both entries call `evaluate.densities` now.
+*3. A source to ground was handed on as "in at n, out at n"* (`src/vera/tables.zig`, a3ebada8 and a46b0458, 20 December) and summed to 0: 18 model files.
+*4. A source read back through its branch's current,* `I(di,si) <+ x * I(NOII)`, had no row in the current that reads it (VerA; `psp103*`, `psp104*`, `L_UTSOI_102`).
+*The rule* (LRM 4.6.4.6): a generator on several branches is one, and its rows add as signed amplitudes before anything is squared. A row names the first of its source (`abi.Generator.first`, ABI 11) and has its factor's sign on its density; `Sources.response` adds them up, and `noise`, `pnoise`, `port_noise` and `tnoise` give the first row the share of all and the others 0. A row alone takes the old expression, so a circuit without such a source keeps its bytes.
+*What each family lost.* Whole output noise of one transistor, its resistors silent, main 61622f92 against the judge below:
+
+| model and card | 1 kHz | ft/10 | ft/3 | ft |
+|---|---|---|---|---|
+| PSP103, IHP's low-voltage n, its card typed flat | 0.0% | -9.3% | -7.8% | -7.5% |
+| PSP103, IHP's low-voltage p, likewise | 0.0% | -7.5% | -5.5% | -5.1% |
+| PSP104, 0.1 um | 0.0% | -7.1% | -5.5% | -5.3% |
+| BSIM-CMG, ASAP7 with `tnoimod=1` | 0.0% | +40% | +48% | +49% |
+| BSIM-CMG, ASAP7 as it is | 0.0% | 0.0% | 0.0% | 0.0% |
+| MEXTRAM, its default card | -22% | -23% | -25% | -38% |
+| HICUM/L2, `flcono=1` | -26% | -27% | -38% | -67% |
+
+Since then every cell is within 0.001%, for the whole and for the shared source alone. HICUM/L2 also had its flicker at both of its places under every `cfbe`, the default with them: 1.216e-9 for 1.170e-9 and 3.232e-10 of ngspice 47. MOS2 on a kernel was 5 to 22% low, MOS3 3 to 16%. SkyWater and gf180 (BSIM4) have none of the four, nor has ASAP7 as it ships. Nine of the 18 files are in no program yet (`unmapped` in `build/models.zig`: the HiSIMs, BSIM-BULK, BSIM-IMG, BSIMSOI, the NQS PSPs), and IHP's own MOS files are refused by the reader, so only a card typed flat met the fault there.
+*The judge* is our own model text through a compiler and a simulator that are not ours: openvaf-r's library in ngspice 45 with OSDI (`tests/fixtures/shared_noise.py` says how it is run; both were run, nothing of theirs was read). It carries a shared source as one: added as powers, PSP would be 7 to 16% high above ft/10. VerA's own OSDI library cannot be asked for that, for OSDI 0.4 has no word for "the same source" and its rows add as powers there (W1098).
+*Held by* `tests/shared_noise.zig` (rows that add and cancel by hand, white and flicker; PSP103 and L-UTSOI against the judge to 0.1% up to ft; `port_noise`, `pnoise` and `tnoise` against `noise`), `tests/device_noise.zig` (HICUM's `cfbe=-2` against ngspice 47, BSIM-CMG's `tnoimod=1` by hand, no source of any model that leaves by the row it enters), `tests/model_kernels.zig` (every kernel's noise bit for bit its model's) and 14 tests in VerA. Each was seen red.
+*What did not change.* Old device against new, 77,251 cards with one or two parameters moved and 75,000 drawn, over 50 models: no bit of a current, a charge or a slope. All 45 kernels are the same text but for numbering, and 226,528 cards, 50,624 of the kits' BSIM4 among them, are admitted as before with the same tables. 144 decks with a noise in them (`.noise`, `.pnoise`, `.sp`, `.trannoise`; 107 write an answer) give the same bytes as main 61622f92, and so do the transients below; a deck with PSP103, put there to differ, differs.
+*Instructions*, main 61622f92 against new, one worker: the transients of `logic_1k`, `logic_10k`, `sky_10k` and of 400 inverters on `mos2_square` within 1e-6. The `.noise` of `logic_1k` 1.9% more, over the line of 1% it was given and taken for what it mends: 2.3 million once, 2.0 of them in BSIM4's own noise body, which its kernels now ask for with the slopes and as a noise analysis, and 0.15 million a frequency, in the sum over its 14,600 columns, some ten instructions each. No pass looks for shared sources that a model without one could skip.
+*Not taken.* A first form followed the factors into the kernels, where each became a condition on the cards a kernel admits (8 more for seven of BSIM4's); all were redundant on the same cards, and a condition that decides nothing is a line to keep. And one line in each of seven model files, the current written from the noise node's voltage: no change in the core, but more entries and one more charge in every evaluation of a PSP transistor, asked for noise or not (argued, not measured).
+*Known gap:* a source on a branch whose contribution reads that branch's own current is missing in that current; none of our files does it, and VerA's code says so.
+
 **SS13. Past 200 unknowns a pole-zero gives the roots nearest a point.** (In; the line was written before its first run.)
 The dense path gives every root and stops at 200 unknowns (SS8). A larger
 circuit has as many poles as nodes with charge: nobody wants them all, and a
@@ -7081,7 +7124,7 @@ The two currents are `v(t1#i1)` and `v(t1#i2)`, an `O`'s alike, as in ngspice's 
 **NL32. Under `uic` the capacitors' own `ic` give the nodes their charge, and with it ngspice's first instant.** ngspice keeps a charge a capacitor, `C ic`, with 0 V for one that says nothing, or the volts an `.ic` gives its nodes; the first step then shares them out. The core starts a transient from where every unknown stands and has no charge of its own for a capacitor. It needs none: the first step is told the sum of the charges on a node and not whose they are. So the nodes start where `sum C (v_a - v_b) = sum C ic` at each of them (`starts.settle`, conjugate gradients over the circuit's capacitors from the volts of the `.ic` on; what no `ic` touches stays there). A group that hangs on nothing keeps its mean, for a shift of all of it moves no charge.
 *Held by* a paper trial before the code, 150 random nets with silent and contradicting capacitors, 5e-12 V from ngspice 47 at the first instant; tests of twelve nets, each with its cards in other orders and its capacitors turned round; and random transients. The first form walked from node to node along the capacitors that say something, refused a loop that does not close and gave a silent one the volts of its nodes. `espice`, as the stranger, found six nets it had wrong without a word, in three of which the order of a capacitor's nodes decided.
 *A coil's current* is an unknown and is set as it is; of coupled coils the wire's current is the card's, and the coil in it starts with what the others add, so that the fluxes are `L1 i1 + M i2`.
-*Where ngspice still differs:* the charge inside a transistor or a diode is that of its nodes' volts here and of 0 V there, so a gate beside a charged capacitor starts charged. `ic=` on a transistor or a diode is refused; on a capacitor by a formula of the circuit it is left out with a word, as ngspice does without one. Without `uic` an `ic` counts for nothing in both, and is told once.
+*Where ngspice still differs:* the charge inside a transistor or a diode is that of its nodes' volts here and of 0 V there, so a gate beside a charged capacitor starts charged. In a memory cell with `ic=1.8` on 1 fF beside gates of several, node a is at 1.81 V after 50 ps here and at 1.13 in ngspice (level 3; BSIM3 and BSIM4 alike), a run in steps of 4 fs from the same `ic` says 1.81 too, with the nodes in an `.ic` both have 1.81, and at rest all have 1.8. `ic=` on a transistor or a diode is refused; on a capacitor by a formula of the circuit it is left out with a word, as ngspice does without one. Without `uic` an `ic` counts for nothing in both, and is told once.
 
 **NL33. A formula may follow the current of a voltage source; a POLY that has no room in one card is cut in two until it has.** Makers' op-amps want both: Boyle's drives its output stage by a POLY of five currents.
 *A current* is what an F, an H and a W follow already: an ammeter behind the source. For a formula an H of gain 1 stands there, whose hidden node has the amperes as volts, once for each source followed, however many follow it (`Variant.felt`, `templates.current_bit`). It costs two nodes and two currents. `bsource.va` could read the row of the source's own current for nothing, but a row has no number before the circuit is built, and the core is not to change for it.

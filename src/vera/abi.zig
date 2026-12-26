@@ -40,7 +40,7 @@ const std = @import("std");
 /// The ABI's version. It is part of every symbol, so a core and a library
 /// built from different versions of this file do not link, and every
 /// layout records it, so a library that links is checked at start.
-pub const version: u32 = 10;
+pub const version: u32 = 11;
 
 /// What a card or instance entry answers.
 pub const Status = enum(u8) {
@@ -71,8 +71,11 @@ pub const Output = extern struct { plane: Plane, row: u8, column: u8 };
 pub const QStamp = extern struct { site: u8, row: u8, minus: bool };
 
 /// A noise source injected into `row` and drawn from `return_row`
-/// (`no_row` for none), named `name`.
-pub const Generator = extern struct { name: [*:0]const u8, row: u8, return_row: u8, kind: NoiseKind = .white };
+/// (`no_row` for none), named `name`. One source may stand in several rows, each
+/// with a factor of its own (LRM 4.6.4.6): `first` is the position of the first of
+/// them, its own for a row alone. The densities of such rows have their factors' signs,
+/// for they add as amplitudes; a row alone has a density as it is, never negative.
+pub const Generator = extern struct { name: [*:0]const u8, row: u8, return_row: u8, kind: NoiseKind = .white, first: u8 };
 
 /// How a generator's density goes with frequency: not at all, or as one over
 /// the frequency to its exponent.

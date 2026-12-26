@@ -42,6 +42,7 @@
 //! - `pub const carryCharges`, `pub const moveCharges`: staged charges moved along their linear models (`moved_charges.zig`).
 //! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
+//! - `pub fn zeroLimits(stage: *Stage, lane: usize) void`
 //! - `pub fn seedJunctions(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn seedInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool) void`
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
@@ -172,6 +173,15 @@ pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []c
     kernel.gather.run(pool, x, stage.lane_count, layout.entries, stage.limited);
     stage.moved_known = false;
     @memset(stage.junction_lanes, false);
+}
+
+/// Behind `seedLimits`, makes zero volts the previous point of `lane`'s
+/// limiting batches: their first `linearize` then comes up to the lane's
+/// unknowns as far as a limiter lets it, as ngspice's devices begin a
+/// transient from given voltages. Asserts a lane of the stage.
+pub fn zeroLimits(stage: *Stage, lane: usize) void {
+    assert(lane < stage.lane_count);
+    for (0..stage.limited.len / stage.lane_count) |entry| stage.limited[entry * stage.lane_count + lane] = 0;
 }
 
 /// A cold start of every lane, SPICE's `MODEINITJCT`: `seedLimits`, and the
