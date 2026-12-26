@@ -21,7 +21,8 @@ a circuit on which the row's own number was measured, and writes the result into
 
 **The baseline** is `research/audit/baseline.json`, of the commit it names; `research/audit/baseline.sh <commit> <file>` records another, and the cleanup starts with one of its own. After 333f28dc two merges come before that. *Expected to move:* with the
 formulas of `.param` and `.meas` (signs and powers) the instructions of the decks that are mostly reading, `typed.kit` first, then `typed.cards`, `typed.names`, `typed.monte_carlo`, `typed.step`, `typed.measured` and `typed.found`, and no answer, for the only minus before a power
-in them, `abs(v(c))-v(d)^2` of `typed.measured`, is a subtraction, which every reading takes alike; with the lines `T`, `O`, `Y` and the start of linear circuits from given volts nothing, for no line of the ledger has either. Whatever else goes red then is news.
+in them, `abs(v(c))-v(d)^2` of `typed.measured`, is a subtraction, which every reading takes alike; with the lines `T`, `O`, `Y` and the start of linear circuits from given volts nothing, for no line of the ledger has either. Whatever else goes red then is news. **What comes in after the baseline has no guard until it has a line:** whoever adds an optimization adds the line of the
+ledger that goes red without it, sees it red, and records that line into the baseline.
 An optimization of two sides is one row. The generator of the kernels is VerA's, another repository: what it does stands under "Built ideas without a row".
 
 | Subsystem | Optimizations | Nothing shows their loss | Not on record |
