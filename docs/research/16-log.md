@@ -3,6 +3,13 @@
 One line a trial, taken or not, with where its numbers stand; the reasons are in the verdicts. It is for the question "did we ever try that, and when", and for what has no row of its own. Newest first. Whoever ends a trial adds its line in the same commit; a decision made in a message is one too, and whoever makes it writes the line that day.
 The words: **in** (built, in `main`), **out** (measured and not taken), **fault** (something of ours or of another program was wrong), **open** (a lead with a number, not built), **measured** (a number worth finding again). A branch is named where `main` has not the thing yet.
 
+## 26 December 2026
+
+| What | Result | Where |
+|---|---|---|
+| fault, kept off main: a run begun anew from given volts at its full first length ends in a false state, in silence | `given-first-guess` a496038e had passed 588 beginnings, 3,000 starts of a trigger and 320 runs of states.py, whose cells were all of equal halves and began clearly in one state. 74 latches that are not, each in two states at ten print steps: at every one up to 10 ns only gains; from 100 ns on 58 faults, 13 of them runs main ends right by cutting its first step to 3e-15 s, where the branch begins anew at 50 or 500 ns after eight cuts, and the balance point solves the equations too. With a first step of 1e-11 s none ends wrong, but more give up: on a long run the cuts meet the smallest step before the eighth | `research/stranger/transient/latches.py`, three of its circuits in `states.py` too; `rivals`, `espice` |
+| open, silent, in ngspice too: a latch begun by `.ic` under `uic` with a long print step may end in the state nobody chose | 95 of 1,422 runs on main 7b4ec915, all from a print step of 10 ns up, 23 of 143 at 1 ms; ngspice 47 in 226 of them. A first step long against the cell's own time has several solutions | `latches.py` counts them behind its faults |
+
 ## 25 December 2026
 
 ### Decided on 25 December, and leads with a number
