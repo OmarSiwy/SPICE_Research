@@ -111,6 +111,9 @@ const Fields = std.mem.TokenIterator(u8, .scalar);
 /// The node index that stands for ground.
 const ground_index = std.math.maxInt(u32);
 
+/// The steps of a sweep stay below it: both sweeps count their points as a `u32`.
+const points_max = std.math.maxInt(u32) - 1;
+
 /// A production card as parsed: its name and line, its model, its instance count and how many followed, its geometry and its parameters.
 const CardLine = struct {
     name: []const u8,
@@ -347,7 +350,7 @@ fn linesOf(arena: Allocator, text: []const u8, fault: *Fault) !Description {
             analysis = try analysisOf(head, &fields);
             analysis_line = fault.line;
         } else if (eql(head, "watch")) {
-            while (fields.next()) |name| try watched.append(arena, name);
+            while (fields.next()) |name| try watched.append(arena, if (indices.contains(name)) name else return error.UnknownNode);
         } else return error.BadLine;
     }
     fault.line = 0;
@@ -411,7 +414,7 @@ fn cardLine(arena: Allocator, name: []const u8, line: u32, fields: *Fields) !Car
     return .{ .name = name, .line = line, .kind = kind, .instances = instances, .geometry = geometry.items, .parameters = parameters.items };
 }
 
-/// The analysis that the line beginning with `head` asks for. A sweep must lead from its start to its stop.
+/// The analysis that the line beginning with `head` asks for. A sweep must lead from its start to its stop, in fewer points than its 32 bits count.
 fn analysisOf(head: []const u8, fields: *Fields) !Analysis {
     if (eql(head, "op")) return .op;
     if (eql(head, "tran")) return .{ .tran = .{ .print_step = try number(fields.next()), .end = try number(fields.next()), .step_max = if (fields.next()) |field| try number(field) else 0 } };
@@ -419,12 +422,14 @@ fn analysisOf(head: []const u8, fields: *Fields) !Analysis {
     if (eql(head, "dc")) {
         const start, const stop, const step = .{ try number(fields.next()), try number(fields.next()), try number(fields.next()) };
         if (step == 0 or (stop - start) / step < 0) return error.BadSweep;
+        if ((stop - start) / step >= points_max) return error.TooManyPoints;
         return .{ .dc = .{ .source = source, .start = start, .stop = stop, .step = step } };
     }
     assert(eql(head, "ac"));
     const per_decade = try std.fmt.parseInt(u32, fields.next() orelse return error.BadLine, 10);
     const start, const stop = .{ try number(fields.next()), try number(fields.next()) };
     if (per_decade == 0 or !(start > 0 and start <= stop)) return error.BadSweep;
+    if (@log10(stop / start) * @as(f64, @floatFromInt(per_decade)) >= points_max) return error.TooManyPoints;
     return .{ .ac = .{ .source = source, .per_decade = per_decade, .start = start, .stop = stop } };
 }
 
@@ -441,6 +446,7 @@ fn whyOf(failure: anyerror) []const u8 {
         error.NotAboveZero => "a resistor's ohms are above 0",
         error.BadPulse => "a pulse takes time to rise and to fall, and both and its width fit in its period",
         error.BadSweep => "this sweep does not lead from its start to its stop",
+        error.TooManyPoints => "this sweep has more points than 32 bits count",
         error.UnknownCard => "it names a card that no line before it has",
         error.UnknownModel => "this build has no such model",
         error.TooManyCards => "it has more than 65,535 cards",
@@ -561,6 +567,10 @@ test "what a dump gets wrong is said with its line, before anything is built of 
         .{ nodes ++ "vdc a 0 1\nac 0 0 1e3 1e9\n", 5, "sweep" },
         .{ nodes ++ "vdc a 0 1\nac 0 5 1e9 1e3\n", 5, "sweep" },
         .{ nodes ++ "r a zz 1\n", 4, "node" },
+        // A sweep counts its points in 32 bits: 1e12 steps, and six decades of 4e9, are more.
+        .{ nodes ++ "vdc a 0 1\ndc 0 0 1 1e-12\n", 5, "points" },
+        .{ nodes ++ "vdc a 0 1\nac 0 4000000000 1e3 1e9\n", 5, "points" },
+        .{ nodes ++ "watch a zz\n", 4, "node" },
     };
     for (cases) |case| {
         const text, const line, const words = case;
