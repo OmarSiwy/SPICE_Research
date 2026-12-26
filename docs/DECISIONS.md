@@ -5017,6 +5017,10 @@ with it:* a switch without an answer in a run of 1 ms, which advances some 6 sho
 10,000 accepted steps, and their least way is 1.2e9 (`charge_pump`) and 2.0e9 times the limit (`crystal_oscillator`); the other 134 never come to a look, nor do `sqrt`, `pchip` and `mem_plus`. Not counted: `power_grid_ibm_tran` and `layout_100k`, too long, and the held out. Ten decks drawn out to 1 s, their pulses given until 22,000
 steps of their own size were over: at least 21.6 times by 10,000 steps and 21.4 by 1,000 (`logic_1k`), where ten are asked for. *What the user reads:* the time, the way of the last 10,000 steps where that was the reason, and
 the voltage that still moved most.
+*A sixth condition, set before its run,* from `rivals`, who tried the rule as a stranger: 1e-18 s is no limit for a run whose own longest step is that short, which scaled units give. 1 ohm and
+1e-21 F under a sine in `.tran 1e-22 4e-18` takes its longest step 40,008 times and would have been broken off after a quarter; so would two more. A run at its longest step does not creep. So
+the 1e-18 s are at most a millionth of the longest step: the limit is the greater of 1.5 shortest steps and the lesser of 1e-18 s and that millionth. The MESFET creeps at 6.5e-8 of its longest
+step, the nearest of the four. *In only if* the three complete with their points and the four still end.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
