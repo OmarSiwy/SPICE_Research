@@ -403,7 +403,7 @@ a device that reads `ddx` in `eval`. A value never reads a lane it does not
 hold, so the result is still bit-identical to the full evaluation
 (`tests/devices.zig`, the `Sloped` mock).
 *Gone since 26 December 2026,* from the contract, the kernels and the library
-alike (ABI 12): nothing in `src` asked for values alone. It is wanted again once a run
+alike (ABI 12): nothing in `src` asked for values alone. The library with every model is 41.97 MB of machine code for 47.70, with the default ones 16.81 for 19.80, and `circuit-spice` with every model 47.42 for 53.16. It is wanted again once a run
 does, for a residual test, say: at 0.57 to 0.62 of a full evaluation it saves
 0.4 of each such pass.
 
