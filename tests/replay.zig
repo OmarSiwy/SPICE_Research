@@ -17,6 +17,7 @@ const probe = @import("probe");
 const assembly = @import("assembly");
 const plan = @import("plan");
 const run = @import("run");
+const budget = @import("solver").nonlinear.budget;
 const circuits = @import("circuits");
 const cards = @import("bench_cards");
 const technique = @import("techniques").Module(.charge_flux_mna);
@@ -99,6 +100,15 @@ fn expectPartialsSummed(bench: *fixture.Bench, stage: assembly.Stage, planes: te
         };
         try testing.expectApproxEqAbs(sum, planes.jacobian[laneIndex(slot, lane, lanes)], 1e-14 * largest);
     };
+}
+
+/// Every number of `alone`, a plane of one lane, against lane `lane` of `among`, bit for bit.
+fn expectLane(comptime T: type, alone: []const T, among: []const T, lane: usize) !void {
+    const lanes = among.len / alone.len;
+    for (alone, 0..) |want, at| {
+        const got = among[laneIndex(at, lane, lanes)];
+        try testing.expectEqualSlices(u8, std.mem.asBytes(&want), std.mem.asBytes(&got));
+    }
 }
 
 test "a kept transistor's cells are its last evaluation's linear model at the iterate, and moving its charges leaves the model" {
@@ -297,6 +307,135 @@ test "a transistor's own block is its partials' sum, and its rows' entries its c
             technique.assemble(&replaying, stage.*, &planes, x[0 .. n * lanes], &pool, width, site);
             try testing.expectEqualSlices(u64, @ptrCast(again), @ptrCast(planes.jacobian));
         };
+    }
+}
+
+test "transistors carried whole to their evaluation, all their neighbours awake, have the bytes each has carried alone" {
+    // Oracle: the same transistors in one lane of eight whose other seven stand still, so that of any eight side by side at most
+    // one is awake and each is carried by its number. Everything replay keeps and the assembly reads, along a walk that
+    // wakes all of them, some and none, told the step's weight and not told.
+    const gpa = testing.allocator;
+    const lanes = 8;
+    const lane = 3;
+    // A batch of 72 a kind: a whole pack, and eight behind it.
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 72, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer circuit.deinit();
+    var bench: fixture.Bench = try .init(gpa, testing.io, &circuit);
+    defer bench.deinit(gpa);
+    var stages: [2]assembly.Stage = undefined;
+    for (&stages, [2]u32{ 1, lanes }, 0..) |*stage, count, made| {
+        errdefer for (stages[0..made]) |*before| before.deinit(gpa);
+        stage.* = try .init(gpa, &circuit, bench.layout, count, .budget);
+        errdefer stage.deinit(gpa);
+        try stage.replay(gpa, &circuit, bench.layout, .of(.{}, params.end), 1);
+    }
+    defer for (&stages) |*stage| stage.deinit(gpa);
+    const alone = &stages[0];
+    const among = &stages[1];
+    const x = try gpa.alloc(f64, bench.layout.entry_count);
+    defer gpa.free(x);
+    const beside = try gpa.alloc(f64, x.len * lanes);
+    defer gpa.free(beside);
+    var random_state: std.Random.DefaultPrng = .init(17);
+    const random = random_state.random();
+    somewhere(x, random);
+    for (x, 0..) |value, at| @memset(beside[at * lanes ..][0..lanes], value);
+    for (&stages, [2][]const f64{ x, beside }) |*stage, plane| assembly.seedLimits(&circuit, bench.layout, stage, plane, &bench.pool);
+    const weights: [lanes]f64 = @splat(3e10);
+    var carried_whole: u32 = 0;
+    for (0..48) |round| {
+        // The first rounds let the limiters come to rest in every lane; then all nodes move, a few, none.
+        const moves: f64 = if (round < 16) 0 else switch (round % 4) {
+            0 => 1,
+            1 => 0.05,
+            else => 0,
+        };
+        for (x[0 .. x.len - 1]) |*value| {
+            if (random.float(f64) < moves) value.* = 1.1 * random.float(f64);
+        }
+        // Then the gates and the drains of a whole pack, some of the eight behind it asleep.
+        if (round >= 16 and round % 4 == 2) for (circuit.batches, bench.layout.offsets) |batch, offsets| for (0..2) |terminal| {
+            for (bench.layout.entries[offsets.first_unknown + terminal * batch.instance_count ..][0..66]) |at| x[at] = 1.1 * random.float(f64);
+        };
+        for (x, 0..) |value, at| beside[laneIndex(at, lane, lanes)] = value;
+        for (&stages, [2][]const f64{ x, beside }) |*stage, plane| {
+            stage.expect(if (round % 8 < 6) weights[0..stage.lane_count] else &.{}, &.{});
+            linearize(&bench, &circuit, stage, plane, .w4);
+        }
+        if (round >= 16) {
+            const kept = &alone.kept.?;
+            for (kept.packs[0..kept.collect()]) |of| carried_whole += @intFromBool(of.whole);
+            for (among.kept.?.standing) |of| for (of) |which| try testing.expect(which & ~@as(u64, 0x0101010101010101 << lane) == 0);
+        }
+        try expectLane(f64, alone.cells, among.cells, lane);
+        try expectLane(f64, alone.pulled, among.pulled, lane);
+        try expectLane(f64, alone.limited, among.limited, lane);
+        try expectLane(f64, alone.kept.?.hot, among.kept.?.hot, lane);
+        try expectLane(@typeInfo(@TypeOf(alone.kept.?.shown)).pointer.child, alone.kept.?.shown, among.kept.?.shown, lane);
+        try testing.expectEqual(alone.moved_lanes[0], among.moved_lanes[lane]);
+    }
+    // Both kinds, at each of the sixteen rounds in which all nodes moved or those of a whole pack.
+    try testing.expect(carried_whole >= 32);
+}
+
+test "what an evaluation teaches comes from it and the one before" {
+    // Oracle: the rule's own body at width one, along three evaluations whose points and partials are those of a stage that
+    // evaluates everything.
+    const gpa = testing.allocator;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
+    defer circuit.deinit();
+    var bench: fixture.Bench = try .init(gpa, testing.io, &circuit);
+    defer bench.deinit(gpa);
+    var stage = try replayingStage(gpa, &bench, &circuit);
+    defer stage.deinit(gpa);
+    var plain: assembly.Stage = try .init(gpa, &circuit, bench.layout, 1, .none);
+    defer plain.deinit(gpa);
+    const x = try gpa.alloc(f64, bench.layout.entry_count);
+    defer gpa.free(x);
+    var random_state: std.Random.DefaultPrng = .init(23);
+    const random = random_state.random();
+    somewhere(x, random);
+    for ([_]*assembly.Stage{ &plain, &stage }) |each| assembly.seedLimits(&circuit, bench.layout, each, x, &bench.pool);
+    const kept = &stage.kept.?;
+    const Past = struct { known: budget.Known(f64), at: [budget.directions]f64, partials: budget.Partials(f64), weight: [budget.directions]f64 };
+    const past = try gpa.alloc(Past, kept.count);
+    defer gpa.free(past);
+    // As a run begins: evaluated nowhere, nothing known, no direction measured.
+    for (past) |*of| of.* = .{ .known = .{ .current = @splat(@splat(0)), .charge = @splat(@splat(0)), .travelled = @splat(budget.unknown_travel) }, .at = @splat(1e30), .partials = .{ .g = @splat(@splat(0)), .c = @splat(@splat(0)) }, .weight = undefined };
+    for (0..3) |round| {
+        if (round > 0) for (x[0 .. x.len - 1]) |*value| {
+            value.* += 0.03 + 0.02 * random.float(f64) * @as(f64, if (random.boolean()) 1 else -1);
+        };
+        for ([_]*assembly.Stage{ &plain, &stage }) |each| linearize(&bench, &circuit, each, x, .w4);
+        for (circuit.batches, bench.layout.offsets, kept.shapes, kept.first) |batch, offsets, places, first| for (0..batch.instance_count) |instance| {
+            const of = &past[first + instance];
+            var volts: [budget.rows]f64 = undefined;
+            for (&volts, places.unknown[0..budget.rows]) |*volt, unknown| volt.* = plain.limited[offsets.first_unknown + unknown * batch.instance_count + instance];
+            var move: [budget.directions]f64 = undefined;
+            for (&move, &of.at, volts[0..budget.directions]) |*by, *at, volt| {
+                by.* = volt - volts[budget.directions] - at.*;
+                at.* = volt - volts[budget.directions];
+            }
+            var now: budget.Partials(f64) = undefined;
+            for ([2]*[budget.directions][budget.directions]f64{ &now.g, &now.c }, [2]*const @TypeOf(places.conductance){ &places.conductance, &places.capacitance }) |plane, outputs| {
+                for (plane, outputs[0..budget.directions]) |*row, which| for (row, which[0..budget.directions]) |*value, output| {
+                    // One the card makes zero has no output.
+                    value.* = if (output == @TypeOf(places).absent) 0 else plain.cells[offsets.first_cell + output * batch.instance_count + instance];
+                };
+            }
+            of.weight = budget.learn(core.lanes.Lanes(f64, 1), kept.rule.?, &of.known, move, volts, now, of.partials);
+            // What is kept of it is in single precision.
+            for ([2]*[budget.directions][budget.rows]f64{ &of.known.current, &of.known.charge }) |curvature| for (curvature) |*along| for (along) |*value| {
+                value.* = @as(f32, @floatCast(value.*));
+            };
+            of.partials = now;
+        };
+        for (past, 0..) |of, element| {
+            inline for (0..budget.directions) |k| {
+                try testing.expectEqual(of.weight[k], kept.column(.of("weight", k))[element]);
+                try testing.expectEqual(of.known.travelled[k], kept.column(.of("travelled", k))[element]);
+            }
+        }
     }
 }
 

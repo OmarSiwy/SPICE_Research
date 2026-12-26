@@ -11,11 +11,12 @@
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32, worker_count: u32) Allocator.Error!Kept`
 //!     - `pub fn deinit(kept: *Kept, gpa: Allocator) void`
 //!     - `pub fn replays(kept: Kept, index: usize) bool`
-//!     - `pub fn collect(kept: *Kept, lanes: u32) u32`
+//!     - `pub fn list(kept: *Kept, index: usize) void`
+//!     - `pub fn collect(kept: *Kept) u32`
 //!     - `pub fn recordOf(kept: *const Kept, index: usize, element: usize) []f64`
 //!     - `pub fn column(kept: Kept, of: Column) []f64`
 //! - `pub const block_len`, `pub const pack`: how many elements are tested, and evaluated, at a time.
-//! - `pub const Column = enum(u8)`, `pub const Block = struct`, `pub const Shown`: what the planes hold.
+//! - `pub const Column = enum(u8)`, `pub const Block = struct`, `pub const Awake`, `pub const Pack = struct`, `pub const Shown`: what the planes hold.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -24,6 +25,7 @@ const core = @import("core");
 const device = @import("device");
 const solver = @import("solver");
 const Shape = @import("kept_shape.zig").Shape;
+const Made = @import("made.zig").Made;
 const Layout = @import("stage.zig").Layout;
 const budget = solver.nonlinear.budget;
 const Circuit = core.circuit.Circuit;
@@ -52,12 +54,15 @@ pub const Kept = struct {
     /// The blocks of all replaying batches, in batch order, and the elements each found awake in the last `linearize`, a number a lane.
     blocks: []Block,
     found: []u32,
-    /// The elements to evaluate, ascending: a block's from its first element's place on, once collected a batch's from its own; and the packs of them.
+    /// Per block, which are awake. Those that lie `pack` side by side stay where they are; the others' numbers, ascending, are in `awake`: a
+    /// block's from its first element's place on, once collected a batch's from its own. And the packs of both.
+    standing: []Awake,
     awake: []u32,
-    packs: []Block,
+    packs: []Pack,
     /// Per worker, the columns of one pack.
     scratch: []align(64) f64,
     pointers: [][*]f64,
+    made: []Made,
     columns_max: usize,
     /// Per lane, the elements evaluated since its number was last set to zero.
     evaluations: []u64,
@@ -127,11 +132,15 @@ pub const Kept = struct {
         assert(next == block_count);
         kept.awake = try gpa.alloc(u32, count);
         errdefer gpa.free(kept.awake);
-        kept.packs = try gpa.alloc(Block, block_count * (block_len / pack));
+        kept.standing = try gpa.alloc(Awake, block_count);
+        errdefer gpa.free(kept.standing);
+        kept.packs = try gpa.alloc(Pack, block_count * (block_len / pack));
         errdefer gpa.free(kept.packs);
         kept.scratch = try gpa.alignedAlloc(f64, .@"64", kept.columns_max * pack * worker_count);
         errdefer gpa.free(kept.scratch);
         kept.pointers = try gpa.alloc([*]f64, kept.columns_max * worker_count);
+        errdefer gpa.free(kept.pointers);
+        kept.made = try gpa.alloc(Made, worker_count);
         // Far from everywhere, so that the first test wakes every element, and its first evaluation teaches nothing.
         @memset(kept.hot, 0);
         for ([_]Column{ .at_0, .at_1, .at_2 }) |at| @memset(kept.column(at), 1e30);
@@ -142,7 +151,7 @@ pub const Kept = struct {
 
     /// Frees the planes with the `gpa` they were allocated from.
     pub fn deinit(kept: *Kept, gpa: Allocator) void {
-        inline for (.{ "first", "shapes", "hot", "shown", "records", "first_record", "record_len", "awake", "found", "evaluations", "blocks", "packs", "scratch", "pointers" }) |name| gpa.free(@field(kept, name));
+        inline for (.{ "first", "shapes", "hot", "shown", "records", "first_record", "record_len", "awake", "standing", "found", "evaluations", "blocks", "packs", "scratch", "pointers", "made" }) |name| gpa.free(@field(kept, name));
         kept.* = undefined;
     }
 
@@ -151,21 +160,41 @@ pub const Kept = struct {
         return kept.first[index] != none;
     }
 
-    /// Moves each batch's awake elements together and cuts them into packs, whose number it returns.
-    pub fn collect(kept: *Kept, lanes: u32) u32 {
+    /// Lists the awake elements of block `index`, but for whole packs of them.
+    pub fn list(kept: *Kept, index: usize) void {
+        const block = kept.blocks[index];
+        const into = kept.awake[kept.first[block.batch] + block.from ..];
+        var count: usize = 0;
+        for (kept.standing[index], 0..) |which, k| {
+            var left = if (which == all) 0 else which;
+            while (left != 0) : (left &= left - 1) {
+                into[count] = @intCast(block.from + pack * k + @ctz(left));
+                count += 1;
+            }
+        }
+    }
+
+    /// Moves each batch's listed elements together and cuts them into packs, whose number it returns with the whole ones'.
+    pub fn collect(kept: *Kept) u32 {
         var packs: u32 = 0;
         var filled: u32 = 0;
-        for (kept.blocks, 0..) |block, index| {
+        for (kept.blocks, kept.standing, 0..) |block, standing, index| {
             if (block.from == 0) filled = 0;
             var count: u32 = 0;
-            for (kept.found[index * lanes ..][0..lanes]) |found| count += found;
+            for (standing, 0..) |which, k| if (which == all) {
+                const from: u32 = @intCast(block.from + pack * k);
+                kept.packs[packs] = .{ .batch = block.batch, .from = from, .end = from + pack, .whole = true };
+                packs += 1;
+            } else {
+                count += @popCount(which);
+            };
             const own = kept.awake[kept.first[block.batch]..];
             std.mem.copyForwards(u32, own[filled..][0..count], own[block.from..][0..count]);
             filled += count;
             if (index + 1 < kept.blocks.len and kept.blocks[index + 1].batch == block.batch) continue;
             var from: u32 = 0;
             while (from < filled) : (from += pack) {
-                kept.packs[packs] = .{ .batch = block.batch, .from = from, .end = @min(filled, from + pack) };
+                kept.packs[packs] = .{ .batch = block.batch, .from = from, .end = @min(filled, from + pack), .whole = false };
                 packs += 1;
             }
         }
@@ -220,8 +249,14 @@ pub const Column = enum(u8) {
     }
 };
 
-/// Elements `from .. end` of one batch, or of its awake ones: what a worker takes at a time.
+/// Elements `from .. end` of one batch: what a worker tests at a time.
 pub const Block = struct { batch: u32, from: u32, end: u32 };
+
+/// Which elements of a block are awake, a bit each.
+pub const Awake = [block_len / pack]u64;
+
+/// What a worker evaluates at a time: elements `from .. end` of one batch, or of its listed ones.
+pub const Pack = struct { batch: u32, from: u32, end: u32, whole: bool };
 
 /// What an element has shown of its curvature, in half the bits: a vector a
 /// direction, its rows' currents, then their charges. Eight elements' vectors
@@ -229,10 +264,13 @@ pub const Block = struct { batch: u32, from: u32, end: u32 };
 /// at a time cost as much as the evaluation.
 pub const Shown = [directions]@Vector(2 * rows, f32);
 
+/// A whole pack of a block awake.
+const all = std.math.maxInt(u64);
+
 /// Where the elements start of a batch that is evaluated whole.
 const none = std.math.maxInt(u32);
 
 comptime {
     assert(@sizeOf(Shown) == 96);
-    assert(pack % 8 == 0 and block_len % pack == 0);
+    assert(pack == @bitSizeOf(u64) and block_len % pack == 0);
 }
