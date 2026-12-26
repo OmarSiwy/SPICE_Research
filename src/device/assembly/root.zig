@@ -28,7 +28,6 @@
 //!
 //! Contents:
 //! - `pub const Mode`: `linearize` or `residual`, from the contract.
-//! - `pub const Moved = struct`: an unknown of a device's own read shifted.
 //! - `pub const Site = struct`: where a region is recorded.
 //! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Kept`, `pub const stateCount`: the layout and the planes (`stage.zig`).
 //! - `pub const Place`, `pub const places_max`, `pub const placesOf`: where a staged output enters the planes (`staged.zig`).
@@ -45,7 +44,8 @@
 //! - `pub fn seedJunctions(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn seedInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool) void`
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
-//! - `pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, moved: ?Moved, pool: *exec.Pool, width: exec.Width, site: Site) void`
+//! - `pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void`
+//! - `pub fn linearizeMoved(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, unknown: u8, by: f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, limited: []bool) void`
 //! - `pub const canReplay`: whether replay on a budget takes a batch (`replay.zig`).
 //! - `pub fn evaluations(circuit: *const Circuit, kept: ?Kept, lane: usize, iterations: u32) u64`
@@ -102,10 +102,6 @@ pub const Blocked = blocks.Blocked;
 pub const Source = kept_shape.Source;
 /// `linearize` or `residual`: which planes an evaluation fills.
 pub const Mode = contract.Mode;
-
-/// A device's own unknown `unknown`, and each that its card merges into it, read `volts` more than an iterate holds: the column
-/// a derivative by it needs.
-pub const Moved = struct { unknown: u8, volts: f64 };
 
 /// Where a region is recorded: the clock, the ledger, and the worker and
 /// query it is charged to. The thread that calls `evaluate` or `assemble`
@@ -283,29 +279,18 @@ pub fn linearize(
 /// them (limited against `stage.limited`, which keeps their new points):
 /// the sub-batch evaluation P4 solves one wave with. Every instance is
 /// computed alone, so their staged bytes are those of evaluating the whole
-/// batch at `x`. With `moved` every one of these devices reads one unknown of its
-/// own shifted. Opens one `evaluate`
+/// batch at `x`. Opens one `evaluate`
 /// region, with the instances times lanes as items. Allocates nothing.
-/// Asserts the size of `x`, that the instances lie in the batch, and that nothing merges a moved unknown away.
-pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, moved: ?Moved, pool: *exec.Pool, width: exec.Width, site: Site) void {
-    const lanes = stage.lane_count;
-    const offsets = layout.offsets[index];
-    const batch = circuit.batches[index];
-    assert(x.len == @as(usize, layout.entry_count) * lanes);
-    assert(first < end);
-    assert(end <= offsets.instance_count);
-    if (moved) |by| assert(batch.merges.len == 0 or batch.merges[by.unknown] == by.unknown);
-    const scope = probe.begin(site.io);
-    gatherInstances(circuit, layout, stage.unknowns, lanes, x, index, first, end, pool);
-    if (moved) |by| for (0..batch.terminal_count + batch.internal_count) |own| {
-        if ((if (batch.merges.len == 0) own else batch.merges[own]) != by.unknown) continue;
-        const column = offsets.first_unknown + own * offsets.instance_count;
-        for (stage.unknowns[(column + first) * lanes .. (column + end) * lanes]) |*value| value.* += by.volts;
-    };
-    run.linearize(batch, offsets, stage, .{ .first = @as(usize, first) * lanes, .end = @as(usize, end) * lanes }, .nothing, pool, layout.widthOf(index, width));
-    stage.moved_known = false;
-    @memset(stage.block_weights, std.math.nan(f64));
-    probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, end - first) * lanes);
+/// Asserts the size of `x` and that the instances lie in the batch.
+pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void {
+    linearizeSome(circuit, layout, stage, x, index, first, end, null, pool, width, site);
+}
+
+/// `linearizeInstances` of all of batch `index`, where every device reads its own unknown `unknown`, and each that its card
+/// merges into it, `by` more than `x` holds: the column a derivative by a device's own unknown needs, for the whole batch.
+/// Asserts an unknown nothing merges away.
+pub fn linearizeMoved(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, unknown: u8, by: f64, pool: *exec.Pool, width: exec.Width, site: Site) void {
+    linearizeSome(circuit, layout, stage, x, index, 0, layout.offsets[index].instance_count, .{ .unknown = unknown, .volts = by }, pool, width, site);
 }
 
 /// Writes into `limited` whether each lane had some instance's branch
@@ -435,6 +420,28 @@ fn wayOf(stage: *const Stage, asked: planes.Asked, batch: Batch, index: usize) ?
     const kind = device.kindOf(batch);
     const alone = device.handWrittenOf(kind) != null or (asked.starting and device.layoutOf(kind).limits);
     return if (alone) .alone else .shared;
+}
+
+/// `linearizeInstances`, and with one unknown `moved` `linearizeMoved`; inline, for a wave calls the first an instance at a time.
+inline fn linearizeSome(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, moved: ?struct { unknown: u8, volts: f64 }, pool: *exec.Pool, width: exec.Width, site: Site) void {
+    const lanes = stage.lane_count;
+    const offsets = layout.offsets[index];
+    const batch = circuit.batches[index];
+    assert(x.len == @as(usize, layout.entry_count) * lanes);
+    assert(first < end);
+    assert(end <= offsets.instance_count);
+    if (moved) |by| assert(batch.merges.len == 0 or batch.merges[by.unknown] == by.unknown);
+    const scope = probe.begin(site.io);
+    gatherInstances(circuit, layout, stage.unknowns, lanes, x, index, first, end, pool);
+    if (moved) |by| for (0..batch.terminal_count + batch.internal_count) |own| {
+        if ((if (batch.merges.len == 0) own else batch.merges[own]) != by.unknown) continue;
+        const column = offsets.first_unknown + own * offsets.instance_count;
+        for (stage.unknowns[(column + first) * lanes .. (column + end) * lanes]) |*value| value.* += by.volts;
+    };
+    run.linearize(batch, offsets, stage, .{ .first = @as(usize, first) * lanes, .end = @as(usize, end) * lanes }, .nothing, pool, layout.widthOf(index, width));
+    stage.moved_known = false;
+    @memset(stage.block_weights, std.math.nan(f64));
+    probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, end - first) * lanes);
 }
 
 /// Gathers the unknowns of instances `first .. end` of batch `index` from

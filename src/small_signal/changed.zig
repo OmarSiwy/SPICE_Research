@@ -165,7 +165,7 @@ pub const Changed = struct {
         @memset(differences, 0);
         for (offsets, weights) |offset, weight| {
             changed.move(at.stage, parameter, offset * step);
-            assembly.linearizeInstances(&changed.circuit, changed.layout, at.stage, at.x, parameter.batch, first, end, null, at.pool, at.width, at.site);
+            assembly.linearizeInstances(&changed.circuit, changed.layout, at.stage, at.x, parameter.batch, first, end, at.pool, at.width, at.site);
             for (0..outputs) |output| {
                 const staged = at.stage.cells[changed.layout.cell(.from(parameter.batch), @intCast(output), first)..][0 .. end - first];
                 for (differences[output * (end - first) ..][0 .. end - first], staged) |*sum, cell| sum.* += weight / step * cell;

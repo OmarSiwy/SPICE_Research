@@ -106,7 +106,7 @@ pub fn gradient(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
             if (batch.merges.len > 0 and batch.merges[unknown] != unknown) continue; // moves with the one it merges into
             @memset(differences, 0);
             for (changed.offsets, changed.weights) |offset, weight| {
-                assembly.linearizeInstances(circuit, layout, at.stage, at.x, index, 0, count, .{ .unknown = @intCast(unknown), .volts = offset * reach }, at.pool, at.width, at.site);
+                assembly.linearizeMoved(circuit, layout, at.stage, at.x, index, @intCast(unknown), offset * reach, at.pool, at.width, at.site);
                 const first = layout.cell(.from(index), 0, 0);
                 for (differences, at.stage.cells[first..][0..differences.len]) |*sum, cell| sum.* += weight / reach * cell;
             }
