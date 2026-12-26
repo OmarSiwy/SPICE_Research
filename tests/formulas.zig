@@ -565,12 +565,12 @@ test "a formula cut at a node has the slopes of the whole one" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const formula = "tanh(v(a)*v(b))+exp(-v(a)/3)*sqrt(v(b))+v(a)**3/(1+v(b)**2)+i(v2)*v(a)";
+    const formula = "tanh(v(a)*v(b))+exp(-v(a)/3)*sqrt(1+v(b)**2)+v(a)**3/(1+v(b)**2)+i(v2)*v(a)";
     var long: std.ArrayList(u8) = .empty;
     try long.appendSlice(a, formula);
     for (0..40) |k| try long.print(a, "+1e-2{d}*v(a)*v(b)", .{k + 10});
-    for ([_][]const u8{ "v", "i" }) |gives| for ([_][]const u8{ ".op", ".ac dec 1 1k 1meg", ".noise v(o) v1 dec 1 1k 10k", ".sens v(o)" }) |analysis| {
-        const deck = "slopes\nv1 s 0 1.3 ac 1\nr1 s a 1k\nc1 a 0 1n\nv2 t 0 0.7\nr2 t b 2k\nr3 b a 5k\nb1 o 0 {s}={s}\nr4 o 0 1k\nr5 o b 3k\n{s}\n" ++ rest;
+    for ([_][]const u8{ "v=1", "i=1m" }) |gives| for ([_][]const u8{ ".op", ".ac dec 1 1k 1meg", ".noise v(o) v1 dec 1 1k 10k", ".sens v(o)" }) |analysis| {
+        const deck = "slopes\nv1 s 0 1.3 ac 1\nr1 s a 1k\nc1 a 0 1n\nv2 t 0 0.7\nr2 t b 2k\nr3 b a 5k\nb1 o 0 {s}*({s})\nr4 o 0 1k\nr5 o b 3k\n{s}\n" ++ rest;
         const whole = (try answerOf(a, try std.fmt.allocPrint(a, deck, .{ gives, formula, analysis })))[0];
         const cut = (try answerOf(a, try std.fmt.allocPrint(a, deck, .{ gives, long.items, analysis })))[0];
         try testing.expectEqual(whole.varnames.len, cut.varnames.len);

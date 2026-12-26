@@ -137,7 +137,7 @@ pub const Placer = struct {
         const resistors = template.of('r');
         for (resistors.node, variant.values[0], resistors.place, 0..) |at, ohms, place, which| {
             const a, const b = nodes.pair(at);
-            if (try placer.carries(variant.carried[0], which, .{ a, b }, nodes, place)) continue;
+            if (variant.carried[0].len != 0 and try placer.carries(variant.carried[0], which, .{ a, b }, nodes, place)) continue;
             if (a == b) continue; // no current ever flows in it
             // ngspice takes a smaller one for this.
             const least = if (@abs(ohms) < ohms_min) ohms_min else ohms;
@@ -153,7 +153,7 @@ pub const Placer = struct {
         const capacitors = template.of('c');
         for (capacitors.node, variant.values[1], capacitors.place, 0..) |at, farads, place, which| {
             const a, const b = nodes.pair(at);
-            if (try placer.carries(variant.carried[1], which, .{ a, b }, nodes, place)) continue;
+            if (variant.carried[1].len != 0 and try placer.carries(variant.carried[1], which, .{ a, b }, nodes, place)) continue;
             if (a == b) continue;
             if (!std.math.isFinite(farads)) try placer.fault(.value, place, "{e} farads", .{farads});
             placer.builder.capacitor(a, b, farads);
@@ -365,9 +365,9 @@ pub const Placer = struct {
         if (half < 0) try placer.turns.append(placer.elaborator.kept, .{ .node = control, .volts = middle + half, .start = start });
     }
 
-    /// Puts the card that stands for a resistor or a capacitor, or beside it, where `carried` has one; whether it stands for it.
+    /// Puts the card that stands for a resistor or a capacitor, or beside it, where `carried`, which is not empty, has one; whether it stands for it.
     fn carries(placer: *Placer, carried: []const elaborate.Placed, row: usize, ends: [2]NodeId, nodes: Nodes, place: Place) Error!bool {
-        if (carried.len == 0 or carried[row].card == outlines.none) return false;
+        if (carried[row].card == outlines.none) return false;
         // No current ever flows between a node and itself.
         const placed = carried[row];
         if (placed.is_formula) try placer.putFormula(placed, ends, nodes, place) else try placer.device(placed, (&[4]NodeId{ ends[0], ends[1], ends[0], ends[1] })[0..engine.layoutOf(placer.elaborator.cards.rows.items[placed.card].model.kind.?).terminal_count], place, false);
