@@ -563,12 +563,12 @@ fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Result
     for (result.varnames, 0..) |name, column| {
         const at: u32 = @intCast(column);
         if (asked.get(name)) |row| try hits.append(arena, .{ row, at });
+        // A voltage and a current end so, and are neither of the two below.
+        if (std.mem.endsWith(u8, name, ")")) continue;
         // A name read as a node's voltage, of a column that is no voltage: `s_1_1`, `onoise_spectrum`.
-        if (std.mem.findScalar(u8, name, '(') == null) {
-            bare.clearRetainingCapacity();
-            try bare.print(arena, "v({s})", .{name});
-            if (asked.get(bare.items)) |row| try hits.append(arena, .{ row, at });
-        }
+        bare.clearRetainingCapacity();
+        try bare.print(arena, "v({s})", .{name});
+        if (asked.get(bare.items)) |row| try hits.append(arena, .{ row, at });
         // One of the sidebands of what is asked for: `v(out)_h0`.
         var from: usize = 0;
         while (std.mem.findPos(u8, name, from, "_h")) |cut| : (from = cut + 1) {

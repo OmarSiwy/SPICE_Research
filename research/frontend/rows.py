@@ -5,7 +5,7 @@
 
 `coils` in a row; `h`, currents felt by H, all in one batch; `poly`, the same by a formula, where `sparse_lu.transversal.match`
 grows with the square (26 December 2026, 86% of 1,690 million instructions at 10,000); `save`, every node of a row of resistors by a
-`.save` of its own; `inside`, a value inside each of as many transistors.
+`.save` of its own; `inside`, a value inside each of as many diodes.
 """
 import sys
 
@@ -14,7 +14,7 @@ KINDS = {
     "h": ("v1 a 0 1\nr0 a 0 1k\n", lambda k: f"h{k} b{k} 0 v1 1k\nr{k}x b{k} 0 1k\n", "", None),
     "poly": ("v1 a 0 1\nr0 a 0 1k\n", lambda k: f"h{k} b{k} 0 poly(1) v1 0 1k\nr{k}x b{k} 0 1k\n", "", None),
     "save": ("v1 n0 0 1\n", lambda k: f"r{k} n{k} n{k + 1} 1\n", "rl n{n} 0 1k\n", lambda k: f".save v(n{k})\n"),
-    "inside": ("vd d 0 1\nvg g 0 1\n.model n nmos vto=0.5 kp=1e-4\n", lambda k: f"m{k} d g 0 0 n w=1u l=1u\n", "", lambda k: f".save @m{k}[gm]\n"),
+    "inside": ("v1 a 0 1\n.model d d\n", lambda k: f"d{k} a n{k} d\nr{k} n{k} 0 1k\n", "", lambda k: f".save @d{k}[vd]\n"),
 }
 
 if len(sys.argv) != 3 or sys.argv[1] not in KINDS:

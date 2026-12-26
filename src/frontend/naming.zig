@@ -88,7 +88,7 @@ pub const Names = struct {
 
     /// The batch and the instance of each device of `asked`, as its deck
     /// calls it, in small letters: `x1.m1`, or `m.x1.m1` as ngspice has it.
-    /// Null for no device. It reads every name once, however many are asked.
+    /// Null for no device. It reads each name once at most, however many are asked.
     pub fn find(all: *const Names, arena: Allocator, asked: []const []const u8) Allocator.Error![]const ?[2]u32 {
         const found = try arena.alloc(?[2]u32, asked.len);
         const firsts = try arena.alloc(u32, asked.len);
@@ -100,9 +100,13 @@ pub const Names = struct {
             const lettered = leaf > 2 and name[1] == '.' and name[0] != 'x' and leaf < name.len and name[0] == name[leaf];
             first.* = try rows.put(arena, if (lettered) name[2..] else name, @intCast(row));
         }
-        for (all.devices, 0..) |batch, at| for (batch, 0..) |known, instance| {
+        var left = rows.rows.count();
+        walk: for (all.devices, 0..) |batch, at| for (batch, 0..) |known, instance| {
+            if (left == 0) break :walk;
             const row = rows.get(known) orelse continue;
-            if (found[row] == null) found[row] = .{ @intCast(at), @intCast(instance) };
+            if (found[row] != null) continue;
+            found[row] = .{ @intCast(at), @intCast(instance) };
+            left -= 1;
         };
         for (found, firsts) |*own, first| own.* = found[first];
         return found;
