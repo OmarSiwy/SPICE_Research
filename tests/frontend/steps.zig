@@ -277,22 +277,24 @@ test "a model is known by its module's name, under which ngspice with OSDI has i
     try testing.expectEqualSlices(u64, plots[0], plots[1]);
 }
 
-test "an N that leaves its temperature alone heats itself, and one that names it on a cold card holds it at 0" {
-    // Oracle: ngspice 45 with `hicumL2_v320.va` and `bsimcmg.va` through openvaf; two transistors at a cold node are twice one. Of
-    // BSIM-CMG an M of the same card too, to the bit.
+test "an N that leaves its temperature alone heats itself, and a cold one leaves the node it names alone" {
+    // Oracle: ngspice 45 with `hicumL2_v320.va` and `bsimcmg.va` through openvaf; of BSIM-CMG an M of the
+    // same card too, to the bit.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
     const hicum = "vd d 0 1.2\nvg g 0 0.85\n.model m hicumL2va c10=2e-32 qp0=2e-14 t0=5e-12 ibeis=1e-19 ";
+    const still = ".model c hicumL2va c10=2e-32 qp0=2e-14 t0=5e-12 ibeis=1e-19\n";
     const fins = "vd d 0 1\nvg g 0 0.8\n.model m nmos level=72 ";
     var bits: [2]u64 = undefined;
     for ([_]struct { []const u8, []const u8, []const u8, []const u8, f64, f64 }{
         .{ "hicumL2_va", hicum, "flsh=2 rth=3000 cth=1e-12", "n1 d g 0 0 m\n", -1.8541652656e-4, 0 },
         .{ "hicumL2_va", hicum, "", "n1 d g 0 0 m\n", -1.7910012128e-4, 0 },
-        .{ "hicumL2_va", hicum, "", "n1 d g 0 0 t m\nrt t 0 3k\n", -1.7910012128e-4, 0 },
-        .{ "hicumL2_va", hicum, "", "n1 d g 0 0 t m\nn2 d g 0 0 t m\n", -2 * 1.7910012128e-4, 0 },
         .{ "hicumL2_va", hicum, "flsh=2 rth=3000 cth=1e-12", "n1 d g 0 0 t m\nrt t 0 3k\n", -1.8218000378e-4, 0.352259218074 },
-        .{ "bsimcmg", fins, "shmod=0", "n1 d g 0 0 t m\nrt t 0 1e5\n", -2.8645885224e-5, 0 },
+        .{ "hicumL2_va", hicum, "flsh=2 rth=3000", "n1 d g 0 0 t m\nn2 d g 0 0 t c\nrt t 0 3k\n" ++ still, -3.61280125e-4, 0.3522592181 },
+        .{ "hicumL2_va", hicum, "", "n1 d g 0 0 t m\nvt t 0 10\n", -1.7910012128e-4, 10 },
+        .{ "bsimcmg", fins, "shmod=0", "n1 d g 0 0 t m\nrt t 0 1e9\n", -2.8645885224e-5, 0 },
+        .{ "bsimcmg", fins, "shmod=0", "n1 d g 0 0 m\n", -2.8645885224e-5, 0 },
         .{ "bsimcmg", fins, "shmod=1 rth0=0.05", "n1 d g 0 0 t m\nrt t 0 1e5\n", -2.7591099272e-5, 2.37854304067 },
         .{ "bsimcmg", fins, "shmod=1 rth0=0.05", "x1 d g h\n.subckt h d g\nn1 d g 0 0 m\n.ends\n", -1.9444987763e-5, 0 },
         .{ "bsimcmg", fins, "shmod=1 rth0=0.05", "n1 d g 0 0 m\n", -1.9444987763e-5, 0 },
@@ -306,7 +308,7 @@ test "an N that leaves its temperature alone heats itself, and one that names it
             try testing.expectApproxEqRel(case[4], value, 1e-6);
             bits[nth % 2] = @bitCast(value);
         }
-        if (nth == 9) try testing.expectEqual(bits[1], bits[0]);
+        if (nth == 10) try testing.expectEqual(bits[1], bits[0]);
     };
 }
 

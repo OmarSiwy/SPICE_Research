@@ -324,10 +324,9 @@ pub const Placer = struct {
             const written = @min(count, extents_of.writtenOf(letter, placed));
             for (terminals[0..written], 0..) |*terminal, node| terminal.* = nodes.of(@intCast(at + node));
             if (letter == 'e') terminals[1] = try placer.metered(variant, letter, row, terminals[1]);
-            if (count > written or letter == 'n') {
-                const is_cold = placer.cards[placed.card].grounded >> @intCast(count - 1) & 1 == 1;
-                if (is_cold) terminals[count - 1] = core.circuit.ground else if (count > written) terminals[written] = try placer.own(place);
-            }
+            if (count > written) terminals[written] = if (placer.cards[placed.card].grounded >> @intCast(written) & 1 == 1) core.circuit.ground else try placer.own(place);
+            // An N may name it all the same: ngspice leaves such a node to the others on it.
+            if (letter == 'n') placer.cards[placed.card].tie(terminals[0..count]);
             if (letter == 's') try placer.putSwitch(placed, terminals[0..2].*, terminals[2..4].*, place) else try placer.device(placed, terminals[0..count], place, letter == 'e');
         }
     }
