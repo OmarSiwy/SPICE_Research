@@ -2,6 +2,8 @@
 
 One command, no processor to rent beside the card: everything is packed in `pack/` and compiled while the image is made. An H100 runs the parts below in this order, then an A100, then each a second time on another machine. Every part has its own time limit and writes its result as it ends.
 
+`pack/` is a record of the build it was packed with: since 25 December 2026 a run of `logic_10k` differs from `expected-logic_10k.json` in its last digits (docs/DECISIONS.md T1).
+
 | Part | Program | What it decides |
 |---|---|---|
 | `barrier` | `barrier.cu` | Can the loop live in one kernel? Launches are about half of a layout's priced time |

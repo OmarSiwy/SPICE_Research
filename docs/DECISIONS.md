@@ -1492,9 +1492,20 @@ source at t = 0, so a transient from it starts at rest. A step with no
 rise jumps just after its delay (its value at the delay is `from`), so the
 delay is a breakpoint the loop lands on before the jump. Each lane's
 breakpoints are its sources' corners up to its end, without the source it
-holds, merged within ngspice's `10 delmin` keeping the later, its end last
+holds, of those within ngspice's `10 delmin` the first, its end last
 (`events.breakpoints.gather`). The source table is the foundation's
 (`src/core/circuit.zig`); the shapes live in `core/waveform.zig`.
+*Of corners too close to tell apart the first stays* (25 December 2026; the last stayed until then, for no reason on record). ngspice does so (`cktsetbk.c`,
+"very close together - take earlier point"). Such corners are an edge far shorter than a step, 1 ps in a run of 1 s: landed on where it ends, the step before it,
+17 ms long, saw its source ramp all the way, and an RC of 20 ms stood at 0.301 V where it is 0, with nothing said. Landed on where it begins, the edge is over
+in the next step, which is short and of first order. The mark is the corner that stayed and not the last one read, so a row of corners 1 ps apart leaves one in
+three and not its last alone. Time 0 is a corner reached, and the end of the run stays whatever stands before it.
+*What it moves.* A run sees it through its list of corners alone. Of 108 open transients 85 keep theirs; 23 have a corner of two sources that was computed twice, 5e-11 and
+4.9999999999999995e-11 s, no pair further apart than 2.6e-16 of itself, and as many corners as before; of 14 held out 13 keep theirs. *The lead's condition:* the same steps and
+iterations on every deck that moves. *Missed on one, and taken by the lead all the same,* because the silent edge was wrong by 0.30 V. 20 of the 21 decks compared
+(`vs-driver`, every model, four workers) keep both, with no value further off than 2.7e-8 V (`logic_10k_mos1`) and 2.9e-10 V (`sky_1k`). `logic_1k_psp` keeps its 3,872 accepted
+and 1,258 rejected steps and takes 25,702 iterations for 25,706, no value further off than 8.8e-11 V. *The control:* the program before, with every pulse's delay moved by one rounding, takes 25,711 up
+and 25,713 down, 8.8e-11 and 4.1e-11 V off; the deck scatters by itself. The counts of `caravel_clocking` and `power_grid_ibm_tran` were not compared, for their runs are too long.
 
 **T2. One pattern for the operating point and the transient.**
 `G`'s pattern in `charge_flux_mna` is the union of `G`'s and `C`'s
@@ -1756,7 +1767,7 @@ function's bordered pencil) rounds to about 1.5e-8, and a finite pole more
 than about 1e6 shifts away is dropped with them. Zeros are the bordered
 pencil `[G + sC, -e_b; e_out^T, 0]`. Past 200 unknowns (`unknowns_max`)
 the lane fails and nothing runs in its place (tested); a sparse
-shift-and-invert Arnoldi is what larger circuits need. The port's dense
+shift-and-invert Arnoldi is what larger circuits need. (SS15 took the cut at 1e-6 away.) The port's dense
 factor first swapped whole rows while its solve applied swaps one column at
 a time, and a test with eigenvalues hidden by a similarity caught it.
 
@@ -1942,7 +1953,7 @@ behind the integrator's (a held variable is itself the last point's); (2) `mos2.
 (`step_charges.zig`), and all five walk ngspice 47's own points: 235, 231, 232, 230 and 232 on three inverters.
 *Measured against ngspice 47* (its careful run is the truth; rms over a node's swing, ours and ngspice's as it comes): `nand` 0.0014, 0.0014; `add20` 0.0042, 0.0044; `jge` 0.00031, 0.00031; `mux8` 0.0056, 0.0062; `ab_integ` 9e-6, 3.5e-5; `ab_opamp` 8e-6, 8e-6; `gm6` 0.0033, 0.0032; `gm17` 0.0026, 0.0026; `hussamp` 0.0014, 0.0015;
 `g1310` 0.0029, 0.0031; `sqrt` 0.0012, 0.0009 (it ended in a crash). `mem_plus` and `add32` finish; no careful run of theirs does. The three inverters at 24 phases of their input, our rms over ngspice's: 1.02, 1.00, 0.97, 1.00 and 0.97 for levels 1, 2, 3, 6 and 9; 350 DC currents of these cards within 1e-4.
-*Time*, one core, alone: `add20` 0.93 s for ngspice 47's 2.73; `logic_10k_mos1` 2.9 s, for which the coverage table has 149 s of ngspice 47 with KLU, another day's run (without KLU it had not finished after 200 s, where it was stopped).
+*Time*, one core, alone: `add20` 0.93 s for ngspice 47's 2.73 (with Sparse 1.3, its default, as was found on the 25th; with KLU it takes 1.53, so 1.6 times and not 2.9); `logic_10k_mos1` 2.9 s, for which the coverage table has 149 s of ngspice 47 with KLU, another day's run (without KLU it had not finished after 200 s, where it was stopped).
 *Why `logic_10k_mos1` errs more than ngspice 47 as it comes* (0.062 rms against 0.035 in the coverage table): two causes. (1) The table's reference is none: the careful run went over its time, and what stands there is `trtol=1` at a third of the longest step, 204 points, 0.023 rms from a real one. Against ngspice 47 at a tenth of the step with `reltol=1e-4 trtol=1` (550 points; ours at a tenth lies 0.0003 from it) it is 0.055 for ours and 0.026 for ngspice.
 (2) The rest is truncation, for ours takes 126 points and ngspice 179; Newton's tolerance ten and a hundred times tighter alone moves nothing. Both take the same steps to the digit up to 44.178 ps. There ngspice's Newton does not settle and it cuts the step to an eighth, 29 times in the run, at some hundred iterations each: 5,293 iterations for our 619.
 More room (`itl4=200`) and a Newton tolerance up to 50 times looser leave the failures where they are, and so do cards without junction current; without the gate overlaps they are 35 instead of 2 in the first 60 ps. So the iteration cycles on level 1's gate capacitances. That these forced small steps are what makes it more exact is the likely reading and not shown: no run of ngspice without the failures could be had.
@@ -2316,6 +2327,22 @@ At half the print step the marks had no advantage left, and in one run each thei
 *Found on the way:* the slopes now computed met a `1 / (1/bb + 1/2)` in `hfet2.va` whose own slope is 0 times infinity some 12 V below threshold: no number, on an ordinary card, where there had been one. It is written `bb / (1 + bb/2)` now, the same value; `tests/models.zig` holds both HEMTs to numbers at up to 30 V, seen red. `mesa.va` bounds none of its exponentials and has currents that are no number from some 10 V on, as before.
 *Not taken:* a bound on the step for these devices alone. The print step bounds the steps here, and `trtol` from 7 to 1 has little to act on.
 `tests/models.zig` has no list of known gaps any more: every model's partials are the slopes of its values.
+
+**M20. A MESFET's gate gives back the charge it took, and a periodic analysis refuses it by name.** (The lead, 25 December 2026, on two faults a stranger's transients met.)
+*The charge.* `mes.va` had `capgs * ddt(vgs) + capgd * ddt(vgd)`, right in calculus and not over a step: VerA adds up the capacitance at the step's end times the step. A gate went from -3 to 0 V and back at 10 ps and took 622 fC and gave back 544, where Statz' formula has 579.5 both ways; behind 1 pF its bias settled at -1.46 V for -1.
+It takes `mesload.c`'s way now (350 to 362): of the one charge `qgg(vgs, vgd)`, the difference that each junction's step makes, with the other at its old volts and at its new, by halves. The two add up to the whole difference, whatever the step.
+*Not taken:* two functions of the volts whose sum is `qgg`, which would need no memory. No such pair has C's capacitances. The natural one (`cgs` and `cgd` shared by the smooth sign of `vds`) put 138 of 551 fC at the wrong end of a pass transistor, 268 of 555 at a drain that ran into its linear region; C's sum is 3.5 and 8.6 off a fine run, on ngspice's own points.
+*Periodic analyses.* The model remembered its last point before too. Harmonic balance and the periodic steady state hold what a device remembers and saw `C(v) (v - v0)`, complete and silent, where MOS1's Meyer charge was refused by name since M6. That list held names, and two things were not on it.
+Other models with such a sum: `mes`, `mesa`, `hfet1`, `hfet2` (VerA makes one of every `C(v) * ddt(v)`), `jfet2`, `asmesd`, `asmesd_dio`, `mextram_t`. And the kernels: a level 1 card with a body effect, overlaps and junctions runs as `mos1_oxide`, a level 2 with squares of diffusion as `mos2_ends`.
+| first tone at the gate, 1 GHz | harmonic balance | settled transient |
+|---|---|---|
+| MESFET, HEMT of level 5, JFET of level 2 | 0.1279, 0.0698, 0.0534 | 0.1127, 0.0943, 0.1010 |
+| the second tone of a level 1 and a level 2 MOS on their kernels | 0.0018, 0.0010 | 0.0105, 0.0076 |
+| HICUM, VBIC, Gummel-Poon, BSIM3, BSIM4, the power MOS, the JFET of level 1 | the same | to five digits |
+The rule is turned round (`device.sumsCharge`): what VerA gives a state is refused, by its model and by its kernels, and the ten that remember something else are named, each with its reason. A new model is refused until somebody has looked; a test holds the list against every kind of a build.
+*The other places that know a model by its name* let no kernel through, read and held: `gated` and the replay's `Shape.judged` compare by the beginning of a name, and every kernel's begins with its model's; `ruleOf` asks for the model; a switch and the linear models of `starts.zig` have no kernel. Two tests of `tests/model_kernels.zig` hold the gate and the steps of every kernel against its model.
+A MESFET or a JFET of level 2 without CGS and CGD has no such charge and runs, as MOS1 without TOX does. *Left open:* these transistors in harmonic balance, which wants `C(v) dv/dt` as a product in time.
+*VBIC's AJE and AJS over 0.* Release 1.3, our file, lets a junction's capacitance grow with the voltage above `fc p` where it passes smoothly; `vbicload.c` has release 1.2's constant, and so has our file for AJC. 2.43 pF for 1.56 at 0.6 V, `cje=1p aje=0.5`. It is C's now (M13); at 0 and under, where cards have them, no byte moves.
 
 **ML1. Two link paths, one core: a development build links the model library, a release build compiles the models inline.**
 `build/models.zig` compiles each chosen model as one object, rooted at a
@@ -6522,8 +6549,8 @@ vector has none of its own the next of the chain is locked, `(H - mu) y =` the l
 `tests/pole_zero.zig` holds all three on a loop of 150 stages with known poles.
 Now 20 of 20 outputs of five decks are answered, 366 to 2,200 unknowns, 0.01 to 1.6 s; the
 long inner products run in vectors of eight (1.17 to 1.60 times the speed).
-*Not covered:* after a root the next is told from infinity for six decades only, so one zero
-at 300 rad/s beside others at 1e10 comes alone; the result's name says how many it gives.
+*Not covered then:* after a root the next is told from infinity for six decades only, so one zero
+at 300 rad/s beside others at 1e10 came alone. SS15 mended it.
 *Held* (`tests/pole_zero.zig`), and two pairs of the hot-path gate that failed on
 size now run.
 
@@ -6542,6 +6569,20 @@ core or four; (3) at most 10 lines in `src/`.
 record.
 *Result: held.* On one core `ac_amp_100` 0.735, `lna_sige` 0.860, `grid_ac_1k` 0.466, `filter_bank_1k` 0.654; on four 0.753, 0.904, 0.345 and
 0.318; the five others 0.985 to 1.022. The same bytes on 1, 4 and 16 workers, 10 lines in `src/`.
+
+**SS15. Infinity is taken out of a pole-zero's pencil by elimination, never by a size.** (25 December 2026.)
+*The fault.* SS8 took every root a million times beyond the shift for infinity's and said nothing: of an RC of 1 ms beside one of 1 ns
+the fast pole was lost, and an amplifier gave three of its seven poles. A circuit's poles span fifteen decades, so no size tells them from infinity.
+*What does* is the pencil: a row of `B` that is nothing is an equation of `A` alone, which gives one unknown by the others. It is
+taken out, and again until `B` is regular (`linear/deflation.zig`); what is left has finite roots only, as many as its order. Whether an entry
+is nothing is asked of a bound on the rounding of its own computation, kept beside each. Then the roots come in windows of 1e5
+about shifts that go outwards, for one QR gives only the near ones their digits. Where a pivot was mostly its own rounding the farthest
+root may be rounding's: it is given, and the plot's name calls it in doubt.
+*Past 100 unknowns in one block* (`sparse_eigen.zig`) no elimination is made. Where a shift finds fewer than were asked for, the next stands off by a
+tenth of what has been seen, and sees five decades farther; four shifts at most.
+*Judged* by random circuits: 25,787 roots of ordinary parts against 80 digits, none lost and none invented, the worst off by 2e-9, where the old cut lost
+494; 25,787 over sixteen decades, one lost (its digits are not in the matrix) where 5,233 were. Beside ngspice 47, 3,000 circuits, 6,780 roots of its own: 35 that it alone gives, 25 of them of 1e19 to 1e22 on circuits of kilohms and nanofarads, the other ten in two
+circuits, and five that we alone give; both circuits and our fifth root settled by determinants in 120 digits, which have ours and not its. Our roots rebuild the circuit's own `.ac` in all 3,000.
 
 **TN1. The noise of a transient at an instant: `tnoise`, a sweep back over the published run.** (In; the line was written before its first run.)
 A6's sweep (SS11) reads a store the transient never filled, under backward
@@ -6847,6 +6888,13 @@ all three circuits below by more than the disturbed window they were timed in ca
 *And two of a value:* a minus is of the power behind it wherever it stands, `2*-3^2` is -18, where only a minus that opened an expression was so, ngspice's rule for its sources and mathematics' (in braces ngspice 47 gives 12.5 for `{2*-q**2}` at 0.4, and is no judge). A value that comes to no finite number is refused where it is read, `{ln(-1)}` and `{1/0}`, as ngspice refuses them; a branch of a `?:` that is not taken may be one.
 *And a size on the edge of two bins* is of the one that begins there, `min <= size < max`, whatever the order of the cards: HSPICE's rule, and ngspice's for the bins inside a subcircuit in the mode SkyWater's start-up file sets (`subckt.c`); without that mode it takes the card that stands later (`inpgmod.c`), 18.3 uA for 23.7 in SkyWater's `pfet_01v8_hvt` at W 1 and L 0.18 um. We took the first card, which was right on SkyWater by the order of its files. `research/frontend/edges.py` asks every edge two bins of a kit share.
 *And ngspice has two worlds for a power,* its parameters and its sources, and so has the reader: `pwr(-2,3)`, `(-2)**3` and `(-2)^3` are 8 in a `.param` or a plain value and -8 in the formula of a B, an E or a G, braces and a `.func` in it included; `(-2)**2.5` is 5.66 and 0. An R or a C is of the second where its formula asks for a voltage, if only times zero. A constant in a source's formula was folded by the parameter's rule before (`pwr`), or refused (`**`).
+
+**NL31. What an analysis is asked of a card it does by the card, or says that it does not.** One who had not written the analyses typed 283 decks (`research/stranger/analyses`) and found seven that answered wrong without a word. *A period* has each source as it is once every delay is over (`waveform.steadyValue`): a pulse and a sine moved by their delay, a `pwl` or a lone pulse run once. One that cannot repeat with the card's tone is refused by name: no whole number of periods (to 1e-6), a damped sine, a step, an `exp`.
+*A sensitivity is by the number the card says,* so the reader multiplies the core's, which is by the ohms the resistor has, by their share (`Variant.shares`: `m=`, the call's `m=`, `scale=`, the temperature). The gains of the linear `E`, `F`, `G`, `H` are asked for by name, `m=` a parameter of its own beside them. *Not by ngspice:* its own `.sens` differs from its own operating points for a resistor away from its nominal temperature and for a `G`.
+*A current source* is a voltage that drives a device here (`nl-compose`), so its input impedance is the volts between the two nodes of that device an ampere (`tf.Drive`), whatever its `m=`.
+*A resistor of its own temperature* makes `4 k T / R` of that one. The engine's resistors are all at the circuit's: so it is `T / T0` of the siemens as one of them and a source without noise for the rest, which is negative where it is warm. Every noise analysis has it with no line of its own, and `.sens` beside it too. *Not taken:* the library's `resistor.va`, one more model in every build and a device where a table row does; a temperature a row in the circuit's table, which only a noise would read.
+*An output between two nodes* is a second entry of the right side, `against`, in the seven analyses that take one.
+*Held by* a test each, red before, in `tests/frontend/`, against ngspice 47 or by hand.
 
 **NL30. Every card is worked out with the values of its pass, in one place.** `Deck.under` gives a pass its branch of the `.if` cards, its options and an evaluator that knows its values; the building, the sweeps, the steps behind a step, `.mc`, `.meas`, `.four` and `.fft` all go through it. Before, only the building did: `.meas ... when v(b)={vdd/2}` under `.step param vdd` had the first step's threshold in every step (2.24, 1.80 and 1.54 ns where each deck of its own gives 2.24), `.four {f}` the first one's frequency, and every step the first one's branch of an `.if`, all without a word.
 *An `.if`* is decided anew for each pass whose parameters differ or are drawn: the dot cards are walked again, and where a condition turns out otherwise the deck has another outline, kept for the next pass that takes it. A deck without an `.if`, or a pass without a value of its own, pays nothing. The plots and options go by the number of their card, so an analysis or option card in a branch that turns is refused by name. `temper` in a condition is refused, as ngspice 47 stops there.

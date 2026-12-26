@@ -97,6 +97,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 
 **2026-12-23: built past 200 unknowns** ([DECISIONS SS13](../../DECISIONS.md)). The pencil is cut into the blocks of its pattern first, which takes the chains at infinity apart; a block over 100 unknowns is solved by Arnoldi on its sparse factor, nearest a point, each value tested by Newton. Circuits of equal gates needed the subspace of a cluster locked, not its vectors. Code: `src/solver/linear/pencil.zig`, `sparse_eigen.zig`.
 
+**2026-12-25: infinity by elimination** ([DECISIONS SS15](../../DECISIONS.md)). The cut by size at 1e-6 lost every root six decades beyond the shift, in silence. *Tried first:* the same cut at the rounding of the reciprocal, after balancing the pencil; it either keeps roots that are none or loses true ones, for the rounding of one QR is of the nearest root's size and not of the root's own. *Taken:* rows where `B` is nothing are eliminated until `B` is regular, "nothing" by a running bound on the entry's own rounding, then windows of 1e5 about shifts that go outwards. *Kept:* the peeling of rows with one entry before it; without it a cascade's zeros come to 7e-12 for 1e-12. *Doubt:* a pivot over a thousandth of which is its bound makes the farthest root doubtful, and that is told. Code: `src/solver/linear/deflation.zig`, `dense_eigen.zig`.
+
 ### cA04-sp S-parameters: TAKEN
 
 - **What it is.** Drive each port's source, read currents, form Y, then S; never by way of H, which does not exist for a gate input.

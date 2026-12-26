@@ -144,8 +144,8 @@ pub fn of(elaborator: *Elaborator, template: *const Template, henries: []const f
         .ranks = reader.ranks,
         .count = @intCast(members.len),
         .shares = shares,
-        .wire = try elaborator.linear('f', 1, cards[0], cards[0]),
-        .source = try elaborator.linear('g', 1, cards[0], cards[0]),
+        .wire = try elaborator.linear('f', 1, 1, cards[0], cards[0]),
+        .source = try elaborator.linear('g', 1, 1, cards[0], cards[0]),
     };
 }
 

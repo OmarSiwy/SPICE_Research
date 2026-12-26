@@ -25,6 +25,7 @@
 //! - `pub fn oscillation(arena: Allocator, orbit: core.Result) Allocator.Error!core.Result`
 //! - `pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, initial: []const Nodeset) (Allocator.Error || run.Error)!?u32`
 //! - `pub fn shaped(arena: Allocator, shape: Shape, result: core.Result) Allocator.Error!core.Result`
+//! - `pub fn solvedWith(given: u16) u16`: the harmonics behind those given out.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -141,11 +142,17 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
                 _ = cursor.word();
                 const names_node = cursor.peek() == '(';
                 cursor.* = before;
-                if (names_node) row.oscillator = .{ .entry = try asker.quantity(cursor), .level = 0 };
+                if (names_node) {
+                    const place = cursor.place();
+                    const entry, const against = try asker.quantity(cursor);
+                    if (against != .none) return refuse(evaluator, .form, place, "an oscillator is named by one node", .{});
+                    row.oscillator = .{ .entry = entry, .level = 0 };
+                }
             }
             try card(evaluator, control, cursor, &row);
             const given = row.harmonics;
             row.harmonics = solvedWith(given);
+            try mustRepeat(asker, control, if (row.oscillator == null) tone.? else null);
             asker.balance = .{ .row = @intCast(asker.pss.items.len), .given = given };
             try asker.pss.append(asker.arena, row);
             try asker.query("pss", asker.pss.items.len - 1);
@@ -170,13 +177,13 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
         },
         .pnoise, .hbnoise => {
             try asker.noiseBuilt(control);
-            const output = try asker.quantity(cursor);
+            const output, const against = try asker.quantity(cursor);
             _ = try asker.source(cursor);
             const sweep = try asker.sweepOf(control, cursor);
             const orbit = try orbitOf(asker, control, tone, cursor);
             // How many sidebands fold: here all the period has do.
             if (cursor.peek() != 0) _ = try evaluator.value(cursor);
-            try asker.pnoise.append(asker.arena, .{ .periodic = orbit.row, .output = output, .sweep = sweep });
+            try asker.pnoise.append(asker.arena, .{ .periodic = orbit.row, .output = output, .against = against, .sweep = sweep });
             try asker.query("pnoise", asker.pnoise.items.len - 1);
             asker.last().shape = .{ .named = if (control.kind == .pnoise) "Periodic Noise Analysis" else "Harmonic Balance Noise Analysis" };
         },
@@ -295,12 +302,12 @@ pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Re
     return made;
 }
 
-// ---- private ----
-
-/// The harmonics a period is solved with to give out `given`.
-fn solvedWith(given: u16) u16 {
+/// The harmonics a period is solved with to give out `given`; who asks for as many has them doubled.
+pub fn solvedWith(given: u16) u16 {
     return @max(32, 2 * given);
 }
+
+// ---- private ----
 
 fn refuse(evaluator: *Evaluator, code: @import("notes.zig").Code, at: Place, comptime format: []const u8, arguments: anytype) Error {
     return evaluator.notes.refuse(&evaluator.outline.files, code, at, format, arguments);
@@ -352,8 +359,25 @@ fn orbitOf(asker: *Asker, control: Control, tone: ?f64, cursor: *Cursor) Error!O
     var harmonics: u16 = harmonics_under;
     if (control.kind != .pac) _ = try asker.evaluator.value(cursor);
     if ((control.kind == .hbac or control.kind == .hbnoise) and cursor.peek() != 0) harmonics = try count(asker.evaluator, cursor, "harmonics", 1, harmonics_max);
+    try mustRepeat(asker, control, own);
     try asker.pss.append(asker.arena, .{ .period = 1 / own, .harmonics = solvedWith(harmonics) });
     return .{ .row = @intCast(asker.pss.items.len - 1), .given = harmonics };
+}
+
+/// Refuses the card, by the name of the source, where one moves and does not repeat with `tone`: with none an oscillator's own period is asked for.
+fn mustRepeat(asker: *Asker, control: Control, tone: ?f64) Error!void {
+    const waveform = core.circuit.waveform;
+    const sources = asker.built.circuit.voltage_sources;
+    for (sources.shapes, sources.parameter_starts, asker.built.names.sources) |kind, first, named| {
+        const parameters = sources.parameters[first..];
+        const own = tone orelse {
+            const least, const most = waveform.span(kind, parameters);
+            if (least == most) continue;
+            return refuse(asker.evaluator, .unsupported, control.card, "'{s}' moves, and beside a source that does an oscillator is not built", .{named.name});
+        };
+        if (waveform.repeats(kind, parameters, 1 / own)) continue;
+        return refuse(asker.evaluator, .value, control.card, "'{s}' does not repeat with {d} Hz: a source that moves goes through a whole number of its periods in one of the card's, undamped, or ends within it", .{ named.name, own });
+    }
 }
 
 /// The first row of `name` alone, of the session `asked`; null where it did not get to its end. In `arena`.

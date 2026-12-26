@@ -1,0 +1,22 @@
+logic_10k_awake, 1 core(s): 818.6 ms, without skipping 684.5: 0.84 times; iterations 267 and 267
+logic_10k_awake, 4 core(s): 337.6 ms, without skipping 240.0: 0.71 times; iterations 267 and 267
+logic_10k, 1 core(s): 557.2 ms, without skipping 832.7: 1.49 times; iterations 297 and 297
+logic_10k, 4 core(s): 591.6 ms, without skipping 700.8: 1.18 times; iterations 297 and 297
+logic_10k_2ns, 1 core(s): 1636.9 ms, without skipping 2966.9: 1.81 times; iterations 1235 and 1235
+logic_10k_2ns, 4 core(s): 607.8 ms, without skipping 977.9: 1.61 times; iterations 1235 and 1235
+sky_10k, 1 core(s): 1179.6 ms, without skipping 1824.9: 1.55 times; iterations 349 and 347
+sky_10k, 4 core(s): 508.7 ms, without skipping 653.6: 1.28 times; iterations 349 and 347
+drawn_10k, 1 core(s): 1693.2 ms, without skipping 2734.5: 1.62 times; iterations 340 and 340
+drawn_10k, 4 core(s): 842.3 ms, without skipping 967.7: 1.15 times; iterations 340 and 340
+logic_1k, 1 core(s): 168.4 ms, without skipping 262.6: 1.56 times; iterations 1180 and 1180
+logic_1k, 4 core(s): 94.9 ms, without skipping 117.3: 1.24 times; iterations 1180 and 1180
+ring_10k, 1 core(s): 323.7 ms, without skipping 517.8: 1.60 times; iterations 268 and 268
+ring_10k, 4 core(s): 101.7 ms, without skipping 149.0: 1.47 times; iterations 268 and 268
+sram_10k, 1 core(s): 566.5 ms, without skipping 728.3: 1.29 times; iterations 339 and 338
+sram_10k, 4 core(s): 201.7 ms, without skipping 231.5: 1.15 times; iterations 339 and 338
+tran_chain_10k, 1 core(s): 211.8 ms, without skipping 1067.0: 5.04 times; iterations 589 and 589
+tran_chain_10k, 4 core(s): 90.0 ms, without skipping 315.1: 3.50 times; iterations 589 and 589
+digital_pll, 1 core(s): 2490.8 ms, without skipping 2662.5: 1.07 times; iterations 494 and 494
+digital_pll, 4 core(s): 1193.8 ms, without skipping 1380.6: 1.16 times; iterations 494 and 494
+DISTURBED on 4-7 (others: 104% of a core): void; .claude-unwrapp in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 9%; .klayout-wrappe in Projects/Ongoing/MVM/analog/interleaved_adc/build/validation: 8%; river in /home/omare: 6%
+all done

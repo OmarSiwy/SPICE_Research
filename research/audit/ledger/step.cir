@@ -1,0 +1,19 @@
+Forty values of a load, everything repeated
+.param load=5f
+.model nch nmos level=1 vto=0.45 kp=200u lambda=0.1 gamma=0.4 phi=0.8 tox=4n cgso=0.3n cgdo=0.3n
+.model pch pmos level=1 vto=-0.45 kp=80u lambda=0.1 gamma=0.4 phi=0.8 tox=4n cgso=0.3n cgdo=0.3n
+.subckt inv a y vdd
+mp y a vdd vdd pch w=2u l=0.18u
+mn y a 0 0 nch w=1u l=0.18u
+cl y 0 {load}
+.ends
+vdd vdd 0 1.8
+v1 a 0 pulse(0 1.8 0.1n 20p 20p 1n 2n)
+x1 a b vdd inv
+x2 b c vdd inv
+x3 c d vdd inv
+x4 d e vdd inv
+.step param load 1f 40f 1f
+.tran 2p 2n
+.meas tran delay trig v(a) val=0.9 rise=1 targ v(e) val=0.9 rise=1
+.end
