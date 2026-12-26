@@ -93,8 +93,7 @@ pub fn gather(gpa: Allocator, circuit: *const Circuit, runs: []const Run, starts
 /// (ngspice since release 46; DECISIONS SC13). A breakpoint within `resolution` of `now` counts
 /// as reached, and a step that ends within `resolution` before one is
 /// stretched to land on it, so no step shorter than `resolution` is left
-/// over. It is stretched to twice its length at most: a step cut after a failure would else grow back to the one that
-/// failed, for ever. Asserts a positive step and bound, a non-negative resolution, and
+/// over. Asserts a positive step and bound, a non-negative resolution, and
 /// `breakpoints` ascending around the one found.
 pub fn clip(now: f64, proposed: f64, step_max: f64, breakpoints: []const f64, resolution: f64, last_two: LastTwo) Clip {
     assert(proposed > 0);
@@ -106,7 +105,7 @@ pub fn clip(now: f64, proposed: f64, step_max: f64, breakpoints: []const f64, re
     if (next > 0) assert(breakpoints[next - 1] <= breakpoints[next]);
     const gap = breakpoints[next] - now;
     assert(gap > resolution);
-    if (bounded < gap - resolution or 2 * bounded < gap) return .{ .step = if (last_two == .equal and now + 1.9 * bounded > breakpoints[next]) gap / 2 else bounded, .lands = false };
+    if (bounded < gap - resolution) return .{ .step = if (last_two == .equal and now + 1.9 * bounded > breakpoints[next]) gap / 2 else bounded, .lands = false };
     return .{ .step = gap, .lands = true };
 }
 
@@ -183,21 +182,6 @@ test "a breakpoint within the resolution counts as reached, and none is left a s
     const stretched = clip(0.5, 0.4995, 10, &edges, 1e-3, .equal);
     try testing.expect(stretched.lands);
     try testing.expectEqual(@as(f64, 0.5), stretched.step);
-}
-
-test "a step cut again and again before a breakpoint grows shorter every time" {
-    // Oracle: `dctran.c`, which cuts a failed step to an eighth and does not clip it again, so that its shortest step
-    // comes after finitely many. The gap is the one a square root's load stood still before, a merge distance and 2.8% of
-    // it: an eighth leaves less than the distance over, and stretched to land it would be the step that failed.
-    const edges = [_]f64{1};
-    const shortest = 1e-10;
-    var step: f64 = 1.028 * 10 * shortest;
-    for (0..3) |_| {
-        const taken = clip(1 - 1.028 * 10 * shortest, @max(step / 8, shortest), 1, &edges, 10 * shortest, .equal);
-        try testing.expect(taken.step <= step / 2 or taken.step == shortest);
-        step = taken.step;
-    }
-    try testing.expectEqual(shortest, step);
 }
 
 test "each lane gathers its sources' edges inside its run, merged, its end last, without the source it holds" {

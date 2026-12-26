@@ -4988,8 +4988,9 @@ complete, none with a false point, with the rule and without; it was never asked
 which the rule does not reach. `ab_opamp` keeps its bytes as planned, with `linear=held_factor`, and with that and `bypass=none`.
 
 **SC19. A run that finds no answer ends, however it keeps moving.** (The line, written before the number was measured, 25 December 2026.)
-Four kinds of run had no end, each traced attempt by attempt. (1) A step that fails within ten shortest steps of a breakpoint was cut to an eighth and stretched back to land there, the
-same step for ever (`events.breakpoints.clip`): it is stretched to twice its length at most, so every cut shortens it. (2) A guess carried past a corner lay where a device has no value,
+Four kinds of run had no end, each traced attempt by attempt. (1) A step refused shortly before a breakpoint, by a failure cut to an eighth or by an
+error that asks for seven tenths, was stretched back to land there where less than ten shortest steps would have been left over: the same step, for ever. After a refusal no step is lengthened
+(`integrate.clock.propose`); ngspice never lengthens one. (2) A guess carried past a corner lay where a device has no value,
 the root of less than zero, and the value that is no number stayed in the iterate through every shorter step: such an attempt is made once more from the accepted point. (3) One step
 stands and one twice as long fails, in turns, at the shortest step (a load of the root of its own node) or at 23 to 370 of them (a BSIM1 whose current jumps at vds = 0). (4) No step
 fails and each is cut at an event (a switch that its own closing opens). ngspice says "Timestep too small" to all of these. *The rule for (3) and (4):* after `creeping_max` accepted
@@ -5024,6 +5025,9 @@ step, the nearest of the four. *In only if* the three complete with their points
 *And 1.1 shortest steps in place of 1.5* (the lead, before its run): what creeps there advances one shortest step a time, and a ring oscillator put to sleep after 20 us stands at 5.4 times the 1.5 in a
 run of 10 s. So the limit is 10,000 times the greater of 1.1 shortest steps and the lesser of 1e-18 s and a millionth of the longest step. A circuit that rings at such steps for the whole of its run may be
 ended: it would take some 1e12 of them. *In only if* the load ends in a run of 1 s too, where this half is what ends it.
+*(1) was first mended too narrowly,* in `clip`, by stretching to twice the length at most: enough for the eighth and not for the seven tenths. `rivals` found it as a stranger, with 50 ohm, 1 pF and one edge
+of 0.1 ns in a run of 20 s, which had no end on `main` either and has 59 points in ngspice. *Open beside it:* in a run of 50 s that edge is no longer than the run's ten shortest steps, and the run
+gives up there with 8 points, where ngspice goes on; it can hardly have seen the pulse.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 

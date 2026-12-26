@@ -309,6 +309,8 @@ pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { Stat
     assert(state.time < lane.end);
     var next = state;
     var clipped = events.breakpoints.clip(state.time, state.proposed, lane.grid.step_max, breakpoints, lane.grid.merge, if (lane.kind == .fixed) .proposed else .equal);
+    // A step that was refused here (its target still ahead) is not stretched onto the breakpoint: it would be the refused one again.
+    if (state.target > state.time and clipped.step > state.proposed) clipped = .{ .step = @min(clipped.step / 2, state.proposed), .lands = false };
     next.target = if (clipped.lands) breakpointAfter(breakpoints, state.time, lane.grid.merge) else state.time + clipped.step;
     if (state.aimed <= next.target) {
         clipped = .{ .step = state.aimed - state.time, .lands = true };
@@ -492,6 +494,28 @@ test "a lane that keeps failing Newton fails under the shortest step; its neighb
     try testing.expectEqual(Status.failed, clock.column(.status)[0]);
     try testing.expectEqual(@as(u32, 0), clock.column(.accepted)[0]);
     try testing.expect(clock.column(.accepted)[1] >= attempts);
+}
+
+test "a step refused before a breakpoint is never tried as long again" {
+    // Oracle: `dctran.c`, which never lengthens a step onto a breakpoint. In a run of 20 s breakpoints within 4e-11 s are one, and
+    // the next is 1e-10 s away. An error that asks for 0.7 of the step leaves 3e-11, less than that, and a failure cut to an
+    // eighth in the end too: stretched to land, either would be the step that was refused, for ever.
+    const lane: Lane = .{ .end = 20, .print_step = 0.4, .grid = .of(0.4), .kind = .ngspice, .method = .gear2 };
+    for ([_]bool{ true, false }) |converged| {
+        var state: State = .init(lane, 1e-10);
+        state.accepted = 1;
+        state.proposed = 1e-10;
+        var before = std.math.inf(f64);
+        for (0..40) |_| {
+            state, _ = propose(lane, &.{ 1e-10, 20 }, state);
+            try testing.expect(state.step < before);
+            before = state.step;
+            state, const result = verdict(lane, &.{ 1e-10, 20 }, state, .{ .converged = converged, .bound = 0.7 * state.step, .promoted = 0 });
+            try testing.expectEqual(Result.rejected, result);
+            if (state.status == .failed) break;
+        }
+        try testing.expectEqual(Status.failed, state.status);
+    }
 }
 
 test "a run that comes nowhere in ten thousand steps ends, whether its steps fail or not" {
