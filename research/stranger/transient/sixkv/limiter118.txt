@@ -1,0 +1,25 @@
+vs s mid 0.299
+e1 mid 0 z 0 1
+rz z 0 1k
+r14 mid 0 1t
+r1 s p 10
+r3 o q 10k
+r4 q mid 10k
+b1 mid x i='min(max(1u*(v(p)-v(q)),-1m),1m)'
+r5 x mid 1meg
+g0 mid c x mid 10m
+r15 c mid 1meg
+c3 c mid 1n
+g1 mid u c mid 87
+r6 u mid 1
+c1 u w 16u
+r7 w u 10k
+r8 w mid 10k
+g3 mid y w mid 3.8
+r9 y mid 1
+c2 v mid 20f
+r10 y v 1k
+g4 mid t v mid 100
+r11 t mid 1
+r12 t o 10k
+r13 o mid 2k

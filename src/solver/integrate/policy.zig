@@ -80,7 +80,7 @@ pub const Grid = struct {
     step_max: f64,
     /// The shortest step a run may take (`delmin`, `1e-11 tmax`).
     step_min: f64,
-    /// Breakpoints closer than this are one (`CKTminBreak`, ten `delmin`).
+    /// The rest before a breakpoint that a step is stretched over (`CKTminBreak`, ten `delmin`).
     merge: f64,
 
     /// The grid of a run whose longest step is `step_max` (ngspice
@@ -195,12 +195,13 @@ pub fn firstStep(print_step: f64, end: f64, grid: Grid, first_breakpoint: f64) f
 /// The next step after a step that landed on a breakpoint: order 1, and at
 /// most a tenth of the smaller of `saved` (the step proposed before it was
 /// clipped onto the breakpoint) and `gap` (the time to the next one), but
-/// not under twice the shortest step (`dctran.c`). Asserts positive steps.
+/// not under twice the shortest step (`dctran.c`) unless the tenth of `gap` is: a source is a straight line up to there, and of all it
+/// brings this step alone takes the end value for the whole (DECISIONS SC23). Asserts positive steps.
 pub fn afterLanding(next: f64, saved: f64, gap: f64, grid: Grid) f64 {
     assert(next > 0);
     assert(saved > 0);
     assert(gap > 0);
-    return @max(@min(next, 0.1 * @min(saved, gap)), 2 * grid.step_min);
+    return @max(@min(next, 0.1 * @min(saved, gap)), @min(2 * grid.step_min, 0.1 * gap));
 }
 
 /// Whether a run to `end` can be stepped through at a longest step of `step_max`: such a step still moves the time at the
@@ -523,6 +524,9 @@ test "dctran.c's rules: the first step, promotion, a Newton failure, a landing a
     try testing.expectApproxEqRel(@as(f64, 1e-11), firstStep(1e-9, 100e-9, grid, 5e-9), 1e-15);
     // After a landing: a tenth of min(saved 4, gap 2).
     try testing.expectEqual(@as(f64, 0.2), afterLanding(1, 4, 2, .of(10)));
+    // Twice the shortest step of 1e-10 s, but a tenth of the way to a corner nearer than twenty of those.
+    try testing.expectApproxEqRel(@as(f64, 2e-10), afterLanding(1, 1e-12, 1e-8, .of(10)), 1e-12);
+    try testing.expectApproxEqRel(@as(f64, 1e-11), afterLanding(1, 1e-12, 1e-10, .of(10)), 1e-12);
     try testing.expectEqual(@as(?f64, 1e-20), floor(1e-21, 1e-15, grid));
     try testing.expectEqual(@as(?f64, null), floor(1e-21, 1e-20, grid));
 }

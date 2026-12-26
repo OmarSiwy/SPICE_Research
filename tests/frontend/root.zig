@@ -2109,9 +2109,9 @@ test "an edge of a tenth of a nanosecond is walked over in runs of twenty and of
     }
 }
 
-test "what a long run walked over is told with how often, what else is as short, and that the rest may be wrong" {
+test "what a long run walked over is told with how often, and that the rest may be wrong" {
     // Oracle: by hand. Ten packets of charge, each a hundred ps wide with edges of ten, 0.1 s apart, in a run whose shortest step is
-    // 10 ps: ten pulses whose corners are ten such steps apart or less. The run stands at that step in the first alone. The
+    // 10 ps: 1 V in all on 1 pF, and it stands at the first. Four bits into a coil and 20 pF, 0 V at the end, take it twice. The
     // load draws the root of its own node and stops the run at 1.9 ns, when the edge at 1 ns has been walked over: no switch is there.
     var packets: std.ArrayList(u8) = .empty;
     defer packets.deinit(testing.allocator);
@@ -2122,12 +2122,13 @@ test "what a long run walked over is told with how often, what else is as short,
     }
     try packets.appendSlice(testing.allocator, ")\nc1 b 0 1p\nr1 b 0 1e18\n.tran 1 50\n");
     const load = "load\nv1 s 0 pulse(0 1 1n 0.1n 0.1n 0.4n 1e6)\nr1 s a 50\nc1 a 0 1p\nb1 a 0 i=sqrt(v(a))*1m\n.tran 1 50\n";
-    const all = [_][]const u8{ "at 1.0", "shortest step, 1e-11 s", "may be wrong", "a smaller longest step" };
-    for ([_]struct { []const u8, []const []const u8, ?[]const u8 }{
-        .{ packets.items, &.{ "where i1 has an edge", "10 in all" }, null },
-        .{ load, &.{"where v1 has an edge"}, "v(a) still moved most. A shorter run or a smaller longest step" },
+    const all = [_][]const u8{ "at 1.0", "may be wrong", "a smaller longest step" };
+    for ([_]struct { []const u8, []const []const u8, ?[]const u8, f64 }{
+        .{ packets.items, &.{ "where i1 has an edge", "shortest step, 1e-11 s" }, null, 1 },
+        .{ "bits\nv1 s 0 pwl(0 0 1n 0 2n 1 10n 1 11n 0 20n 0 21n 1 30n 1 31n 0)\nr1 s a 50\nl1 a c 50n\nc1 c 0 20p\nr2 c b 1m\nr3 b 0 1k\n.tran 6 300\n", &.{ "where v1 has an edge", "shortest step, 6e-11 s", "So it was 2 times" }, null, 0 },
+        .{ load, &.{ "where v1 has an edge", "shortest step, 1e-11 s" }, "v(a) still moved most. A shorter run or a smaller longest step", 0 },
     }) |case| {
-        const deck, const words, const stopped = case;
+        const deck, const words, const stopped, const volts = case;
         var arena: std.heap.ArenaAllocator = .init(testing.allocator);
         defer arena.deinit();
         var notes: frontend.Notes = .init(testing.allocator);
@@ -2135,10 +2136,34 @@ test "what a long run walked over is told with how often, what else is as short,
         const answers = try answerWith(arena.allocator(), &notes, deck);
         errdefer for (notes.rows.items) |note| std.debug.print("{d}: {s}\n", .{ note.line, note.text });
         try testing.expectEqual(stopped == null, answers.statuses[0] == .complete);
+        if (stopped == null) try testing.expectApproxEqAbs(volts, try last(answers.results[0], "v(b)"), 1e-3);
         try testing.expectEqual(@as(usize, if (stopped == null) 1 else 2), notes.rows.items.len);
         if (stopped) |part| try testing.expect(std.mem.find(u8, notes.rows.items[0].text, part) != null);
         for ([_][]const []const u8{ &all, words }) |parts| for (parts) |part| try testing.expect(std.mem.find(u8, notes.rows.items[notes.rows.items.len - 1].text, part) != null);
     }
+}
+
+test "a packet of charge counts whole in a long run, however narrow" {
+    // Oracle: by hand. A current that brings 1 pC onto 1 pF leaves 1 V there, whatever its width, its edges and its time. The run's
+    // shortest step is 10 ps, and the widths go from one of them to a hundred (docs/DECISIONS.md SC23).
+    for ([_]f64{ 1e-9, 3.0000001, 25, 49.99 }) |start| for ([_]f64{ 1, 2, 3, 5, 8, 12, 20, 30, 50, 100 }) |width| for ([_]f64{ 0.01, 0.1, 0.5, 1 }) |share| {
+        const wide = width * 1e-11;
+        const edge = share * wide;
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        // Up in an edge, down in one, as much charge as the width at full height: with a share of 1 a triangle.
+        const top = if (share < 1) try std.fmt.allocPrint(arena.allocator(), " {e} {e}", .{ start + edge, 1e-12 / wide }) else "";
+        const deck = try std.fmt.allocPrint(arena.allocator(), "packet\ni1 0 b pwl(0 0 {e} 0{s} {e} {e} {e} 0)\nc1 b 0 1p\nr1 b 0 1e18\n.tran 1 50\n", .{ start, top, start + wide, 1e-12 / wide, start + wide + edge });
+        errdefer std.debug.print("start {e}, {d} shortest steps wide, edges {d} of that\n", .{ start, width, share });
+        const answers = try answerWith(arena.allocator(), &notes, deck);
+        const volts = try last(answers.results[0], "v(b)");
+        errdefer std.debug.print("{d} V\n", .{volts});
+        try testing.expectApproxEqAbs(@as(f64, 1), volts, 0.02);
+        // Nothing is said of one whose corners are twenty shortest steps apart, for which the clock does nothing special.
+        if (share * width >= 20) try testing.expectEqual(0, notes.rows.items.len);
+    };
 }
 
 test "times that are no numbers beside each other are refused by the card, or by the line that asks for them" {
@@ -2487,7 +2512,7 @@ test "what cannot run is refused by name and line" {
     defer tells = true;
     const Case = struct { []const u8, frontend.Code, u32 };
     for ([_]Case{
-        .{ "t\nl1 a 0 1\nb1 b 0 v=i(l1)\n.op\n", .unknown, 3 },
+        .{ "t\nr1 a 0 1\nb1 b 0 v=i(r1)\n.op\n", .unknown, 3 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\nm2 a a 0 n l=1u w=1u\n.model n nmos level=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nv2 b 0 {1+i(v1)}\n.op\n", .unsupported, 3 },
         .{ "t\n.tran 1p 5n\n.end\n", .form, 1 },

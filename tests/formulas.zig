@@ -62,6 +62,16 @@ fn only(arena: Allocator, text: []const u8) !core.Result {
     return answers.results[0];
 }
 
+/// All results of `text`, complete runs.
+fn answerOf(arena: Allocator, text: []const u8) ![]const core.Result {
+    if (!@hasField(device.Kind, "bsource")) return error.SkipZigTest;
+    var said: std.ArrayList(u8) = .empty;
+    errdefer std.debug.print("{s}\n", .{said.items});
+    const answers = try answer(arena, text, &said);
+    for (answers.statuses) |status| try testing.expectEqual(.complete, status);
+    return answers.results;
+}
+
 /// The real part of column `name` at `point`.
 fn at(result: core.Result, point: usize, name: []const u8) !f64 {
     const parts: usize = if (result.is_complex) 2 else 1;
@@ -277,7 +287,7 @@ test "the coefficients of a POLY stand in SPICE 2G6's order, on an E, F, G and H
     try testing.expectApproxEqRel(3.5, try at(small, 0, "v(o)"), 1e-9);
 }
 
-test "a POLY of many controls, of a high order, and the one that wants more than its card has" {
+test "a POLY of many controls and of a high order, and the one that is refused" {
     // Oracle: by hand: 40 volts of 2 V at 0.01 each over 0.5; the powers of 2 up to the twentieth, a millionth each.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
@@ -303,7 +313,7 @@ test "a POLY of many controls, of a high order, and the one that wants more than
     try refused(a, "e1 c 0 poly(0) 1\nr1 c 0 1", "1 to 64");
     try refused(a, "e1 c 0 poly(1.5) a 0 1\nr1 c 0 1", "1 to 64");
     try refused(a, "e1 c 0 poly(65) a 0 1\nr1 c 0 1", "1 to 64");
-    try refused(a, "e1 c 0 poly(1) a 0 1 2 tc1=3\nr1 c 0 1", "its numbers and 'm'");
+    try refused(a, "e1 c 0 poly(1) a 0 1 2 tc1=3\nr1 c 0 1", "stand its numbers and 'm'");
     try refused(a, "e1 c 0 poly(1) a nowhere 1 2\nr1 c 0 1", "'nowhere'");
 }
 
@@ -324,7 +334,41 @@ test "a TABLE goes through its pairs, turns each corner on a parabola as ngspice
     try refused(a, "e1 c 0 table {v(a)} (0,0) (1,1) (1,2)\nr1 c 0 1", "from left to right");
     try refused(a, "e1 c 0 table {v(a)} (0,0) (1)\nr1 c 0 1", "pairs of numbers");
     try refused(a, "e1 c 0 table {v(a)}\nr1 c 0 1", "pairs of numbers");
-    try refused(a, "e1 c 0 table {v(a)} (0,0) (1,1) (2,1) (3,1) (4,1) (5,1) (6,1) (7,1) (8,1) (9,1) (10,1) (11,1) (12,1) (13,1) (14,1) (15,1)\nr1 c 0 1", "a table of 16 pairs: up to 15");
+}
+
+test "a TABLE of any length has the corners of one" {
+    // Oracle: by hand, as for a short one: 40 pairs of `x^2` with lines of 1, 2 and 3 V in turn. In the middle of a line the mean of
+    // its ends, at a corner a quarter of its width times the change of the slope over the pair, a tenth of the shorter line wide.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var xs: [40]f64 = undefined;
+    var x: f64 = -40;
+    for (&xs, 0..) |*into, k| {
+        into.* = x;
+        x += @floatFromInt(k % 3 + 1);
+    }
+    var pairs: std.ArrayList(u8) = .empty;
+    for (xs) |at_x| try pairs.print(a, " ({d},{d})", .{ at_x, at_x * at_x });
+    var deck: std.ArrayList(u8) = .empty;
+    try deck.appendSlice(a, "long table\n");
+    for (0..79) |k| {
+        const at_x = if (k % 2 == 0) xs[k / 2] else 0.5 * (xs[k / 2] + xs[k / 2 + 1]);
+        try deck.print(a, "v{d} i{d} 0 {d}\ne{d} o{d} 0 table {{v(i{d})}} ={s}\nr{d} o{d} 0 1k\n", .{ k, k, at_x, k, k, k, pairs.items, k, k });
+    }
+    const result = try only(a, try std.mem.concat(a, u8, &.{ deck.items, ".op\n", rest }));
+    for (0..79) |k| {
+        errdefer std.debug.print("point {d}\n", .{k});
+        const n = k / 2;
+        const want = if (k % 2 == 1) 0.5 * (xs[n] * xs[n] + xs[n + 1] * xs[n + 1]) else corner: {
+            const before = if (n > 0) xs[n] - xs[n - 1] else xs[n + 1] - xs[n];
+            const behind = if (n < 39) xs[n + 1] - xs[n] else before;
+            const lower = if (n > 0) xs[n] + xs[n - 1] else 0;
+            const upper = if (n < 39) xs[n] + xs[n + 1] else 0;
+            break :corner xs[n] * xs[n] + 0.1 * @min(before, behind) / 4 * (upper - lower);
+        };
+        try testing.expectApproxEqAbs(want, try at(result, 0, try std.fmt.allocPrint(a, "v(o{d})", .{k})), 1e-8);
+    }
 }
 
 test "a current followed is that of its own call, and no result names what the reader put there" {
@@ -415,16 +459,46 @@ test "an op-amp in Boyle's form has the gain and the offset that its coefficient
     try testing.expectApproxEqRel(-184929, (volts[2][1] - volts[0][1]) / (volts[2][0] - volts[0][0]), 1e-4);
 }
 
-test "two cards that end alike are two where their nodes differ" {
-    // Oracle: the same deck with the second's end spelt otherwise, by which nothing joins the two; with the order turned round the first
-    // is the other.
+test "PSpice's switch goes from its one resistance to the other by a cubic in the logarithm" {
+    // Oracle: PSpice's Reference Guide, by hand: between `voff` and `von` the ohms are `exp(Lm + 3 Lr u / 2 - 2 Lr u^3)`, `Lm` the mean
+    // of the two logarithms, `Lr` their difference, `u` the way from the middle over the whole. 1 V stands over the switch, so its
+    // current is one over them; `ron` 1, `roff` 1e6 and 0 to 1 V where the card names none.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const models = ".model s{s} sw(vt=0.5 vh=0 ron=1 roff=1meg)\n.model c{s} csw(it=-1m ron=1 roff=1meg)\n.model d{s} d(is=1e-14)\n";
+    const Case = struct { model: []const u8, control: f64, ohms: f64 };
+    for ([_]Case{
+        .{ .model = "ron=10 roff=1meg von=2 voff=1", .control = 0, .ohms = 1e6 },
+        .{ .model = "ron=10 roff=1meg von=2 voff=1", .control = 1.5, .ohms = @sqrt(1e7) },
+        .{ .model = "ron=10 roff=1meg von=2 voff=1", .control = 1.75, .ohms = @sqrt(1e7) * std.math.pow(f64, 1e-5, 1.5 * 0.25 - 2 * 0.25 * 0.25 * 0.25) },
+        .{ .model = "ron=10 roff=1meg von=2 voff=1", .control = 9, .ohms = 10 },
+        .{ .model = "ron=10 roff=1meg von=1 voff=2", .control = 1.25, .ohms = @sqrt(1e7) * std.math.pow(f64, 1e-5, 1.5 * 0.25 - 2 * 0.25 * 0.25 * 0.25) },
+        .{ .model = "ron=10 roff=1meg von=1 voff=2", .control = 3, .ohms = 1e6 },
+        .{ .model = "", .control = 0.5, .ohms = 1e3 },
+    }) |case| {
+        errdefer std.debug.print("{s} at {d} V\n", .{ case.model, case.control });
+        const result = try only(a, try std.fmt.allocPrint(a, "switch\nv1 a 0 1\nvc c 0 {d}\ns1 a 0 c 0 sm\n.model sm vswitch({s})\n.op\n" ++ rest, .{ case.control, case.model }));
+        try testing.expectApproxEqRel(-1 / case.ohms, try at(result, 0, "i(v1)"), 1e-9);
+    }
+    try refused(a, "s1 a 0 b 0 sm\n.model sm vswitch(vt=1 vh=0.1)", "'vt' of a model of type s is not built");
+    try refused(a, "s1 a 0 b 0 sm\n.model sm vswitch(von=1 voff=1)", "two different volts");
+    try refused(a, "s1 a 0 b 0 sm on\n.model sm vswitch(von=1)", "on");
+}
+
+test "two cards that end alike are two where their nodes differ" {
+    // Oracle: the same deck with the second's end spelt otherwise, by which nothing joins the two; with the order turned round the first
+    // is the other. And by hand what `espice` found: a half bridge of two switches of one model.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const models = ".model p{s} vswitch(ron=1 roff=1meg von=0.5 voff=-0.5)\n.model s{s} sw(vt=0.5 vh=0 ron=1 roff=1meg)\n.model c{s} csw(it=-1m ron=1 roff=1meg)\n.model d{s} d(is=1e-14)\n";
     const deck = "alike\nva a 0 1\nvb b 0 2\nvc c 0 -1\nvs s 0 0.3 ac 1\nr0 s 0 1k\nr1 a x 1k\nr2 b y 1k\nr3 x y 9k\nr4 u 0 1k\nr5 w 0 2k\nr6 u w 7k\n.model mm nmos(level=1 vto=0.1)\n" ++
         models ++ models ++ "{s}{s}\n{s}{s}\n{s}\n" ++ rest;
     for ([_][4][]const u8{
+        .{ "s1 x 0 c 0", "s2 y 0 0 c", " pt", " pq" },
+        .{ "s1 x 0 c 0", "s2 y 0 a 0", " pt", " pq" },
+        .{ "s1 x y c x", "s2 y 0 x 0", " pt", " pq" },
+        .{ "s1 x 0 x 0", "s2 y 0 c 0", " pt", " pq" },
         .{ "s1 x 0 c 0", "s2 y 0 a 0", " sm", " sn" },
         .{ "s1 x 0 0 c", "s2 0 y c 0", " sm", " sn" },
         .{ "e1 u 0 a 0", "e2 w 0 b x", " table=(0,0, 5,5)", " table=(0,0,  5,5)" },
@@ -445,25 +519,174 @@ test "two cards that end alike are two where their nodes differ" {
     }) |pair| for ([_][]const u8{ ".op", ".ac lin 1 1k 1k" }) |analysis| for (0..2) |turn| {
         const one, const other = .{ pair[turn], pair[1 - turn] };
         errdefer std.debug.print("{s} and {s}{s}, {s}\n", .{ one, other, pair[2], analysis });
-        const joined = try only(a, try std.fmt.allocPrint(a, deck, .{ "m", "m", "m", "n", "n", "n", one, pair[2], other, pair[2], analysis }));
-        const apart = try only(a, try std.fmt.allocPrint(a, deck, .{ "m", "m", "m", "n", "n", "n", one, pair[2], other, pair[3], analysis }));
+        const joined = try only(a, try std.fmt.allocPrint(a, deck, .{ "t", "m", "m", "m", "q", "n", "n", "n", one, pair[2], other, pair[2], analysis }));
+        const apart = try only(a, try std.fmt.allocPrint(a, deck, .{ "t", "m", "m", "m", "q", "n", "n", "n", one, pair[2], other, pair[3], analysis }));
         for (apart.varnames, joined.varnames) |due, name| try testing.expectEqualStrings(due, name);
         for (apart.data, joined.data) |due, found| try testing.expectApproxEqAbs(due, found, 1e-9 * @abs(due) + 1e-12);
     };
+    const bridge = try only(a, "bridge\nv1 a 0 1\nvg g x 1\nvk k 0 -1\ns1 a x g x sm\ns2 x 0 k 0 sm\nr1 x 0 1meg\n.model sm vswitch(ron=1 roff=1meg von=0.5 voff=-0.5)\n.op\n");
+    try testing.expectApproxEqAbs(1 - 2e-6, try at(bridge, 0, "v(x)"), 1e-8);
 }
 
-test "what no card of a formula holds is refused by name" {
-    // Oracle: `models/bsource.va`, by hand: 8 nodes and currents, 64 operations, 32 numbers; no time.
+test "the words of PSpice's formulas" {
+    // Oracle: by hand, at 85 degrees; `kT/q` with ngspice's constants. A deck's own parameter of the name goes before the word.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    try refused(a, "b1 c 0 v=i(r9)\nr1 c 0 1", "no voltage source of this body is called 'r9'");
+    const deck = "words\n.temp 85\nv1 a 0 2\nv2 b 0 3\n{s}b1 c 0 v={s}\nr1 c 0 1k\n.op\n" ++ rest;
+    for ([_]struct { []const u8, []const u8, f64 }{
+        .{ "", "if(v(a)>v(b), 1, 7)", 7 },                     .{ "", "if(v(a)<=2 & v(b)>=3, 1, 7)", 1 },
+        .{ "", "if((v(a)>9 | v(b)>2), 1, 7)", 1 },             .{ "", "if(v(a)>9||v(b)>9&&v(a)>1, 1, 7)", 7 },
+        .{ "", "pwrs(-v(a), 3)+stp(v(b))+stp(-v(b))", -7 },     .{ ".param x={pwrs(-2,3)+stp(0)+stp(4)}\n", "x*v(a)", -14 },
+        .{ "", "limit(10*v(a), -5, 5)", 5 },                   .{ "", "limit(-10*v(a), 5, -5)", -5 },
+        .{ "", "limit(v(a), -v(b), v(b))", 2 },                .{ ".param x={limit(7,1,3)}\n", "x*v(a)", 6 },
+        .{ "", "v(a)+1m*(temp-27)", 2 + 0.058 },               .{ "", "v(a)+vt", 2 + 358.15 * 8.6173303e-5 },
+        .{ ".param temp=5 vt=0.25\n", "v(a)+temp+vt", 7.25 }, .{ ".param y={if(1>2,3,4)}\n", "y*v(a)", 8 },
+    }) |case| {
+        errdefer std.debug.print("{s}{s}\n", .{ case[0], case[1] });
+        try testing.expectApproxEqRel(case[2], try at(try only(a, try std.fmt.allocPrint(a, deck, .{ case[0], case[1] })), 0, "v(c)"), 1e-9);
+    }
+}
+
+test "a resistor by an exponential coefficient, and a noise at the absolute zero" {
+    // Oracle: ngspice's `restemp.c` by hand: 1.01 to the power of percent times degrees, in the place of tc1 and tc2. At -273.15
+    // degrees 4kT is 0: of two equal resistors one is left, half of the power.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for ([_][]const u8{ "r1 a 0 m 1k\n.model m res(tce=9)", "r1 a 0 1k tce=9 tc1=5", "r1 a 0 m 1k tce=9\n.model m r(tce=3 tc1=1)" }) |card| {
+        const result = try only(a, try std.fmt.allocPrint(a, "tce\n.temp 37\nv1 a 0 1\n{s}\n.op\n", .{card}));
+        try testing.expectApproxEqRel(-1e-3 / std.math.pow(f64, 1.01, 90), try at(result, 0, "i(v1)"), 1e-9);
+    }
+    const deck = "cold\nv1 a 0 1 ac 1\nr1 a o 1k\nr2 o 0 q 1k\n.model q res({s})\n.noise v(o) v1 lin 1 1k 1k\n";
+    const both = try at((try answerOf(a, try std.fmt.allocPrint(a, deck, .{""})))[0], 0, "onoise_spectrum");
+    const one = try at((try answerOf(a, try std.fmt.allocPrint(a, deck, .{"t_abs=-273.15"})))[0], 0, "onoise_spectrum");
+    try testing.expectApproxEqRel(both * @sqrt(0.5), one, 1e-6);
+    try refused(a, "c1 a 0 1p tce=3", "a resistor's");
+}
+
+test "a model that is a kind of another says all that one says, and then its own" {
+    // Oracle: the same circuit with the whole card written out: the same numbers, bit for bit.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const deck = "kind\nv1 a 0 0.7\nv2 b 0 3\nd1 a 0 mine\nd2 b a mine\n{s}\n.op\n";
+    const whole = try only(a, try std.fmt.allocPrint(a, deck, .{".model mine d(is=2e-15 rs=7 n=1.1)"}));
+    for ([_][]const u8{
+        ".model base d(is=1e-15 rs=7 n=1.1)\n.model mine ako:base d(is=2e-15)",
+        ".model mine ako:base (is=2e-15)\n.model base d(is=1e-15 rs=7 n=1.1)",
+        ".model first d(is=5 rs=7)\n.model base ako:first d(is=4 n=1.1)\n.model mine AKO:BASE d is=2e-15",
+    }) |cards| {
+        errdefer std.debug.print("{s}\n", .{cards});
+        try testing.expectEqualSlices(f64, whole.data, (try only(a, try std.fmt.allocPrint(a, deck, .{cards}))).data);
+    }
+    try refused(a, "d1 a 0 m\n.model m ako:none d(is=1)", "no .model is called 'none'");
+    try refused(a, "d1 a 0 m\n.model m ako:n d(is=1)\n.model n ako:m d(is=1)", "a kind of each other");
+}
+
+test "a formula follows the current of an E, H, L or B, and of the source it drives itself" {
+    // Oracle: by hand: 1 V over 1 ohm behind each; what drives a load has its current from its first node through itself, so minus the
+    // load's. `5 + 10 i(e1)` over 10 ohms is 5 V behind 10 ohms, 2.5; the coil's 1 A is at rest what its resistor lets through.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for ([_]struct { []const u8, f64 }{
+        .{ "e1 x 0 a 0 1\nr1 x 0 1\nb9 o 0 v=3*i(e1)", -3 },                 .{ "e1 x 0 value={v(a)}\nr1 x 0 1\nb9 o 0 v=3*i(e1)", -3 },
+        .{ "vs a x 0\nr1 x 0 1\nh1 y 0 vs 2\nr2 y 0 1\nb9 o 0 v=3*i(h1)", -6 }, .{ "vs a x 0\nr1 x 0 1\nh1 y 0 poly(1) vs 0 2\nr2 y 0 1\nb9 o 0 v=3*i(h1)", -6 },
+        .{ "l1 a x 1m\nr1 x 0 1\nb9 o 0 v=3*i(l1)", 3 },                     .{ "b1 x 0 v=v(a)\nr1 x 0 1\nb9 o 0 v=3*i(b1)", -3 },
+        .{ "b1 0 x i=v(a)\nr1 x 0 1\nb9 o 0 v=3*i(b1)", 3 },                 .{ "e1 o 0 value={5+10*i(e1)}\nr1 o 0 10", 2.5 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const result = try only(a, try std.fmt.allocPrint(a, "currents\nv1 a 0 1\n{s}\nr9 o 0 1meg\n.op\n" ++ rest, .{case[0]}));
+        // The megohm beside the ten ohms takes one part in a hundred thousand.
+        try testing.expectApproxEqRel(case[1], try at(result, 0, "v(o)"), 1e-5);
+    }
+}
+
+test "a part of a formula starts where the whole one would have it" {
+    // Oracle: by hand: at a node that starts at 0 V instead a root of a part has no slope, and no operating point was found. The sums
+    // are 1 at zero volts and 361 at 2 and 3; the first deck is what `espice` found: a part is the square of 0 V, and so all of it is 0, as in ngspice 45 and 47 with 27 for `temp`.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const found = "v={sqrt(abs(if(sqrt(abs(IF(ATAN(if(1 | (v(0,a)>0.523),v(0,a),v(0,a)))<=0.416,v(0,a),(IF(1<=-0.151,1,v(a))+v(0,a))))+0.1)<=-0.12,v(b),max(if((max(v(b),1)>0.51) | (((v(0,a)*V(a))-exp(-v(b)*v(b)))),((v(0,a)*V(a))-exp(-v(b)*v(b))),(if(v(b)>=0.143,(1k*v(b)),temp))),((if((if(v(b)>=0.953,v(0,a),1)>0.199) & (if(v(a)<0.545,v(b),1)>-0.206),if(v(a)<0.545,v(b),1),((v(0,a))**2)))**2)))))}";
+    const one = try only(a, "found\nv1 a 0 0\nv2 b 0 1.99\nb2 o 0 " ++ found ++ "\nr2 o 0 1\n.op\n" ++ rest);
+    try testing.expectApproxEqAbs(0, try at(one, 0, "v(o)"), 1e-9);
+    for ([_][]const u8{ "sqrt({s})", "ln({s})", "1/({s})", "abs({s})**0.5", "log10(abs({s}))" }, [_]f64{ @sqrt(361.0), @log(361.0), 1.0 / 361.0, @sqrt(361.0), @log10(361.0) }) |form, due| {
+        var sum: std.ArrayList(u8) = .empty;
+        try sum.appendSlice(a, "1");
+        for (0..60) |_| try sum.appendSlice(a, "+v(a)*v(b)");
+        const text = try std.mem.replaceOwned(u8, a, form, "{s}", sum.items);
+        errdefer std.debug.print("{s}\n", .{form});
+        const result = try only(a, try std.fmt.allocPrint(a, "root\nv1 a 0 2\nv2 b 0 3\nb1 o 0 v={s}\nr1 o 0 1\n.op\n" ++ rest, .{text}));
+        try testing.expectApproxEqRel(due, try at(result, 0, "v(o)"), 1e-9);
+    }
+}
+
+test "a formula cut at a node has the slopes of the whole one" {
+    // Oracle: the same formula where it just fits one card: rest, small signal, noise and sensitivity, column by column. The long one has
+    // terms beside it that the circuit does move and that come to under 1e-200.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const formula = "tanh(v(a)*v(b))+exp(-v(a)/3)*sqrt(1+v(b)**2)+v(a)**3/(1+v(b)**2)+i(v2)*v(a)";
+    var long: std.ArrayList(u8) = .empty;
+    try long.appendSlice(a, formula);
+    for (0..40) |k| try long.print(a, "+1e-2{d}*v(a)*v(b)", .{k + 10});
+    for ([_][]const u8{ "v=1", "i=1m" }) |gives| for ([_][]const u8{ ".op", ".ac dec 1 1k 1meg", ".noise v(o) v1 dec 1 1k 10k", ".sens v(o)" }) |analysis| {
+        const deck = "slopes\nv1 s 0 1.3 ac 1\nr1 s a 1k\nc1 a 0 1n\nv2 t 0 0.7\nr2 t b 2k\nr3 b a 5k\nb1 o 0 {s}*({s})\nr4 o 0 1k\nr5 o b 3k\n{s}\n" ++ rest;
+        const whole = (try answerOf(a, try std.fmt.allocPrint(a, deck, .{ gives, formula, analysis })))[0];
+        const cut = (try answerOf(a, try std.fmt.allocPrint(a, deck, .{ gives, long.items, analysis })))[0];
+        try testing.expectEqual(whole.varnames.len, cut.varnames.len);
+        for (whole.varnames, cut.varnames) |one, other| try testing.expectEqualStrings(one, other);
+        for (whole.data, cut.data) |one, other| {
+            errdefer std.debug.print("{s} {s}\n", .{ gives, analysis });
+            try testing.expectApproxEqAbs(one, other, 1e-9 * @abs(one) + 1e-15);
+        }
+    };
+}
+
+test "a formula of any length: what one card has no room for has nodes of its own" {
+    // Oracle: by hand: sums of products of 2 and 3 V; forty nodes of a chain of forty equal resistors under 41 V; a bound that is
+    // itself long, read twice. Small signal: the slope, 60 v(b) = 180 for each of the 60 products.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var card: std.ArrayList(u8) = .empty;
+    try card.appendSlice(a, "long\nv1 a 0 2 ac 1\nv2 b 0 3\nr1 c 0 1\nb1 c 0 v=1");
+    for (0..60) |_| try card.appendSlice(a, "+v(a)*v(b)");
+    try testing.expectApproxEqRel(361, try at(try only(a, try std.mem.concat(a, u8, &.{ card.items, "\n.op\n", rest })), 0, "v(c)"), 1e-9);
+    try testing.expectApproxEqRel(180, try at(try only(a, try std.mem.concat(a, u8, &.{ card.items, "\n.ac lin 1 1k 1k\n", rest })), 0, "v(c)"), 1e-9);
+    card.clearRetainingCapacity();
+    try card.appendSlice(a, "chain\nv1 n0 0 41\n");
+    for (0..41) |k| try card.print(a, "r{d} n{d} {s}{d} 1\n", .{ k, k, if (k == 40) "" else "n", if (k == 40) 0 else k + 1 });
+    try card.appendSlice(a, "b1 c 0 i=0");
+    for (0..41) |k| try card.print(a, "-v(n{d})", .{k});
+    try card.appendSlice(a, "\nrc c 0 1\n.op\n" ++ rest);
+    try testing.expectApproxEqRel(41 * 42 / 2, try at(try only(a, card.items), 0, "v(c)"), 1e-9);
+    // A table that fills a card, of a long formula that is not 0 where all is: 300 pairs of a line of slope 2, 1 + 16 products of 6.
+    card.clearRetainingCapacity();
+    try card.appendSlice(a, "both\nv1 a 0 2\nv2 b 0 3\nr1 c 0 1\ne1 c 0 table {1");
+    for (0..16) |_| try card.appendSlice(a, "+v(a)*v(b)");
+    try card.appendSlice(a, "}");
+    for (0..300) |k| try card.print(a, " ({d},{d})", .{ @as(i32, @intCast(k)) - 150, 2 * (@as(i32, @intCast(k)) - 150) });
+    try card.appendSlice(a, "\n.op\n" ++ rest);
+    try testing.expectApproxEqRel(194, try at(try only(a, card.items), 0, "v(c)"), 1e-9);
+    card.clearRetainingCapacity();
+    try card.appendSlice(a, "bound\nv1 a 0 2\nv2 b 0 3\nr1 c 0 1\nb1 c 0 v=limit(v(a)*1000, 0");
+    for (0..12) |k| try card.print(a, "+{d}*v(a)", .{k});
+    try card.appendSlice(a, ", v(b))\n.op\n" ++ rest);
+    try testing.expectApproxEqRel(132, try at(try only(a, card.items), 0, "v(c)"), 1e-9);
+}
+
+test "what no card of a formula holds is refused by name" {
+    // Oracle: `models/bsource.va`, by hand: no time, no whole powers of another voltage.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try refused(a, "b1 c 0 v=i(r9)\nr1 c 0 1", "L or B of this body is called 'r9'");
     try refused(a, "b1 c 0 v=v(nowhere)\nr1 c 0 1", "'nowhere'");
     try refused(a, "b1 c 0 v=v(a)^v(b)\nr1 c 0 1", "a power to what follows");
-    var long: std.ArrayList(u8) = .empty;
-    try long.appendSlice(a, "r1 c 0 1\nb1 c 0 v=v(a)");
-    for (0..30) |_| try long.appendSlice(a, "+v(b)*v(a)");
-    try refused(a, long.items, "64 operations");
     try refused(a, "c1 a 0 c='1p*exp(v(a))'", "write the charge itself");
     try refused(a, "c1 a 0 c='1p*v(b)'", "write the charge itself");
     try refused(a, "l1 a c '1m*v(b)'\nr1 c 0 1", "inductance");

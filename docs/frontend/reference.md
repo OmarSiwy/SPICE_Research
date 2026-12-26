@@ -31,7 +31,7 @@ elements and cards, in any order
 | `Gname from to c+ c- siemens [m=]` | |
 | `Fname from to Vname gain [m=]` | |
 | `Hname + - Vname ohms` | |
-| `Sname a b c+ c- model [on]` | `.model name sw(vt= vh= ron= roff=)` |
+| `Sname a b c+ c- model [on]` | `.model name sw(vt= vh= ron= roff=)`, or `vswitch(ron= roff= von= voff=)` |
 | `Wname a b Vname model [on]` | `.model name csw(it= ih= ron= roff=)` |
 | `Dname anode cathode model [area] [m=]` | an area without its name stands right behind the model, here and below; elsewhere `area=` |
 | `Qname c b e [s] model [area] [m=]` | |

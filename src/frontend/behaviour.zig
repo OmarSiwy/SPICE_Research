@@ -11,6 +11,7 @@
 //! - `pub fn sourceAt(elaborator: *Elaborator, template: *const Template, place: Place, parallel: f64) Error!Placed`: a B.
 //! - `pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, together: f64) Error!Placed`: an E, F, G or H.
 //! - `pub fn followed(elaborator: *Elaborator, template: *const Template, called: Key, place: Place) Error!u32`
+//! - `pub fn switchAt(elaborator: *Elaborator, template: *const Template, model: *const Model, cursor: *Cursor, place: Place, parallel: f64) Error!Placed`: an S of PSpice's kind.
 //! - `pub fn passiveAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, read: passive.Value, formula: *Formula, parallel: f64) Error!Placed`: an R or a C.
 //! - `pub fn quieted(elaborator: *Elaborator, rows: *const templates.Rows, ohms: []const f64, quiet: []const u32, carried: *[]Placed) Error!void`
 //! - `pub fn places(arena: Allocator, count: usize) Allocator.Error![]Placed`
@@ -38,6 +39,7 @@ const Cursor = cursors.Cursor;
 const Elaborator = elaborate.Elaborator;
 const Formula = formulas.Formula;
 const Key = names.Key;
+const Model = @import("cards.zig").Model;
 const Placed = elaborate.Placed;
 const Place = cursors.Place;
 const Source = @import("source.zig").Source;
@@ -58,6 +60,9 @@ const Extra = enum { m, tc1, tc2, temp, dtemp, reciproctc };
 
 /// What a POLY follows: two nodes, or a voltage source and zero.
 const Input = [2]Key;
+
+/// The letters whose elements have a current that a formula may follow, as in ngspice.
+const measured = "vehlb";
 
 /// The most a POLY follows.
 const inputs_max = 64;
@@ -120,6 +125,33 @@ pub fn followed(elaborator: *Elaborator, template: *const Template, called: Key,
         if (names.of(elaborator.outline.files.wordAt(source_place)) == called) return @intCast(row);
     }
     return elaborator.refuse(.unknown, place, "no voltage source of this body is called '{s}'", .{names.spelled(&called)});
+}
+
+/// PSpice's switch, whose `model` stands behind the four nodes of the S at `place`: ohms that go smoothly from `roff` to
+/// `ron` while its control goes from `voff` to `von`, by a cubic in the logarithm that is level at both (PSpice's
+/// Reference Guide, "Voltage-controlled switch"). It has no memory, unlike the switch of ngspice's `sw`.
+pub fn switchAt(elaborator: *Elaborator, template: *const Template, model: *const Model, cursor: *Cursor, place: Place, parallel: f64) Error!Placed {
+    const arena = elaborator.arena;
+    var several = parallel;
+    if ((try numbersOf(elaborator, cursor, &several)).len != 0) return elaborator.refuse(.form, place, "a number behind the model of a switch", .{});
+    const on, const off = .{ model.worth("ron") orelse 1, model.worth("roff") orelse 1e6 };
+    const opens, const closes = .{ model.worth("voff") orelse 0, model.worth("von") orelse 1 };
+    if (!(on > 0 and off > 0 and opens != closes)) return elaborator.refuse(.value, model.place, "a switch goes from roff to ron, both over zero, between two different volts, voff and von", .{});
+    if (elaborator.settings.noise) try told(elaborator, place, "a switch of the kind of 'vswitch' makes no noise", .{});
+    var nodes = elaborator.outline.files.at(place);
+    _ = nodes.nodeName();
+    const ends, const control = .{ [2]Key{ nodes.nodeName(), nodes.nodeName() }, [2]Key{ nodes.nodeName(), nodes.nodeName() } };
+    var formula: Formula = .{};
+    const span = closes - opens;
+    // From -1/2, open, to 1/2, closed.
+    const line = try formula.record(arena, .plus, &.{ try formula.record(arena, .times, &.{ try formula.voltage(arena, control[0], control[1]), 1 / span }), -0.5 * (opens + closes) / span });
+    const way = try formula.record(arena, .max, &.{ try formula.record(arena, .min, &.{ line, 0.5 }), -0.5 });
+    const swing = @log(on / off);
+    const bend = try formula.record(arena, .times, &.{ 2 * swing, try formula.record(arena, .whole_power, &.{ way, 3 }) });
+    const slope = try formula.record(arena, .times, &.{ -1.5 * swing, way });
+    const siemens = try formula.record(arena, .exp, &.{try formula.record(arena, .plus, &.{ try formula.record(arena, .plus, &.{ slope, bend }), -0.5 * @log(on) - 0.5 * @log(off) })});
+    const current = try formula.record(arena, .times, &.{ siemens, try formula.voltage(arena, ends[0], ends[1]) });
+    return cardOf(elaborator, template, .amperes, &formula, try scaled(elaborator, &formula, current, several), place);
 }
 
 /// The source that stands for a resistor (`letter` r) of ohms, or a capacitor (c) of farads or of coulombs, that follow
@@ -286,7 +318,7 @@ fn numbersOf(elaborator: *Elaborator, cursor: *Cursor, several: *f64) Error![]co
         var end = cursor.at;
         if (item.key == 0 and number.read(cursor.text, &end) != null and std.mem.findScalar(u8, "+-*/^%", cursor.text[end]) != null) try told(elaborator, item.place, "a sum without braces is worked out here, and ngspice takes its first number alone: write it in braces, and both work it out", .{});
         const worth = try elaborator.evaluator.value(cursor);
-        if (item.key == 0) try list.append(elaborator.arena, worth) else if (item.key == comptime names.of("m")) several.* *= worth else return elaborator.refuse(.unsupported, item.place, "a source by poly or table takes its numbers and 'm'", .{});
+        if (item.key == 0) try list.append(elaborator.arena, worth) else if (item.key == comptime names.of("m")) several.* *= worth else return elaborator.refuse(.unsupported, item.place, "behind a poly, a table or the model of a switch stand its numbers and 'm'", .{});
     }
     return list.items;
 }
@@ -306,32 +338,12 @@ fn polynomialAt(elaborator: *Elaborator, template: *const Template, letter: u8, 
     var several = parallel;
     const coefficients = try numbersOf(elaborator, cursor, &several);
     if (coefficients.len == 0) return elaborator.refuse(.form, place, "a poly({d}) without coefficients: fewer nodes or sources than it follows, or none behind them", .{inputs.len});
-    if (coefficients.len == 1) try told(elaborator, place, "the one coefficient of this poly is a constant, as in ngspice; SPICE 2 and HSPICE take it for the slope: write a 0 before it if that is meant", .{});
-    const terms = try polynomials.termsOf(elaborator.arena, inputs.len, coefficients);
-    const made = try pieces(elaborator, template, givenBy(letter), inputs, terms, if (givenBy(letter) == .volts) 1 else several, place);
-    var first = made[0];
-    first.rest = made[1..];
-    return first;
-}
-
-/// The cards of `terms`: one where they fit in one, else those of each half.
-fn pieces(elaborator: *Elaborator, template: *const Template, gives: Quantity, inputs: []const Input, terms: []const polynomials.Term, sides: f64, place: Place) Error![]Placed {
-    const arena = elaborator.arena;
+    if (coefficients.len == 1) try told(elaborator, place, "the one coefficient of this poly is a constant here, as in ngspice up to 44; later ones refuse it, and SPICE 2 and HSPICE take it for the slope: write a 0 before it if that is meant", .{});
     var formula: Formula = .{};
-    const values = try arena.alloc(f64, inputs.len);
-    for (values, inputs, 0..) |*value, input, nth| {
-        const is_read = for (terms) |term| {
-            if (term.powers[nth] != 0) break true;
-        } else false;
-        value.* = if (!is_read) 0 else if (input[1] == 0) try formula.current(arena, input[0]) else try formula.voltage(arena, input[0], input[1]);
-    }
-    const value = try scaled(elaborator, &formula, try polynomials.sum(&formula, arena, values, terms), sides);
-    if (terms.len < 2 or formula.fits(arena, value) catch |err| return err) return arena.dupe(Placed, &.{try cardOf(elaborator, template, gives, &formula, value, place)});
-    const half = terms.len / 2;
-    return std.mem.concat(arena, Placed, &.{
-        try pieces(elaborator, template, gives, inputs, terms[0..half], sides, place),
-        try pieces(elaborator, template, gives, inputs, terms[half..], sides, place),
-    });
+    const values = try elaborator.arena.alloc(f64, inputs.len);
+    for (values, inputs) |*value, input| value.* = if (is_voltage) try formula.voltage(elaborator.arena, input[0], input[1]) else try formula.current(elaborator.arena, input[0]);
+    const value = try polynomials.sum(&formula, elaborator.arena, values, try polynomials.termsOf(elaborator.arena, inputs.len, coefficients));
+    return cardOf(elaborator, template, givenBy(letter), &formula, try scaled(elaborator, &formula, value, if (givenBy(letter) == .volts) 1 else several), place);
 }
 
 /// The pairs at the cursor, and the line through them at `x`, a value of `formula`.
@@ -339,7 +351,6 @@ fn tabled(elaborator: *Elaborator, template: *const Template, letter: u8, formul
     var several = parallel;
     const pairs = try numbersOf(elaborator, cursor, &several);
     if (pairs.len == 0 or pairs.len % 2 != 0) return elaborator.refuse(.form, place, "a table is pairs of numbers, (x, y); this one has {d} numbers", .{pairs.len});
-    if (pairs.len > 2 * formulas.pairs_max) return elaborator.refuse(.unsupported, place, "a table of {d} pairs: up to {d} are built", .{ pairs.len / 2, formulas.pairs_max });
     var at: usize = 2;
     while (at < pairs.len) : (at += 2) if (!(pairs[at] > pairs[at - 2])) return elaborator.refuse(.value, place, "a table goes from left to right; {e} comes after {e}", .{ pairs[at], pairs[at - 2] });
     const value = try formula.table(elaborator.arena, x, corner, pairs);
@@ -362,8 +373,8 @@ fn scaled(elaborator: *Elaborator, formula: *Formula, value: f64, factor: f64) E
     return if (factor == 1) value else formula.record(elaborator.arena, .times, &.{ value, factor });
 }
 
-/// The card of `bsource.va` that gives `value`, and the nodes it follows.
-fn cardOf(elaborator: *Elaborator, template: *const Template, gives: Quantity, formula: *const Formula, value: f64, place: Place) Error!Placed {
+/// The card of `bsource.va` that gives `value`, and the nodes it follows. What it has no room for is worked out at nodes of its own.
+fn cardOf(elaborator: *Elaborator, template: *const Template, gives: Quantity, formula: *Formula, value: f64, place: Place) Error!Placed {
     const arena = elaborator.arena;
     const name = switch (gives) {
         .volts => "bsource",
@@ -371,28 +382,43 @@ fn cardOf(elaborator: *Elaborator, template: *const Template, gives: Quantity, f
         .coulombs => "bsource_q",
     };
     const kind = models.kindOf(name) orelse return elaborator.refuse(.unsupported, place, "this build has no model '{s}', which computes a formula (zig build -Dmodels=... names those it has)", .{name});
-    if (formula.controls.items.len > formulas.controls_max) return elaborator.refuse(.unsupported, place, "a formula of the voltages and currents of more than {d} nodes and sources is not built", .{formulas.controls_max});
-    const parameters = formula.tape(arena, value) catch |err| return switch (err) {
-        error.TooLong => elaborator.refuse(.unsupported, place, "a formula of more than 64 operations, 32 numbers or 16 brackets in each other is not built", .{}),
-        error.OutOfMemory => error.OutOfMemory,
+    // Every round takes one operation out at least, and there are no more than it has steps.
+    const fitting: ?formulas.Tape = for (0..formula.steps.items.len + 1) |_| {
+        break formula.tape(arena, value) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.TooLong => {
+                const part = try formula.largest(arena, value) orelse break null;
+                // The node starts at zero as every other: that is to be what the part starts at, or a root of it has no slope there.
+                const start = try formula.atZero(arena, part);
+                const moved = if (start == 0) part else try formula.record(arena, .less, &.{ part, start });
+                const placed = try cardOf(elaborator, template, .volts, formula, moved, place);
+                try elaborator.inner.append(arena, .{ .placed = placed, .place = place });
+                try formula.replace(arena, part, elaborator.inner.items.len - 1, start);
+                continue;
+            },
+        };
+    } else null;
+    const tape = fitting orelse return elaborator.refuse(.unsupported, place, "this formula has no room in one source and no part of it that has", .{});
+    const controls = try arena.alloc(u32, tape.controls.len);
+    for (controls, tape.controls) |*control, one| control.* = switch (one.what) {
+        .volts => template.numberOf(elaborator.outline, one.name) orelse return elaborator.refuse(.unknown, place, "its formula follows node '{s}', which no element of this body is at", .{names.spelled(&one.name)}),
+        .amperes => try feltAt(elaborator, template, one.name, place),
+        .part => templates.inner_bit | @as(u32, @intCast(one.name)),
     };
-    const controls = try arena.alloc(u32, formula.controls.items.len);
-    for (controls, formula.controls.items) |*control, one| {
-        control.* = if (one.is_current) try feltAt(elaborator, template, one.name, place) else template.numberOf(elaborator.outline, one.name) orelse return elaborator.refuse(.unknown, place, "its formula follows node '{s}', which no element of this body is at", .{names.spelled(&one.name)});
-    }
-    const model = try elaborator.cards.own(kind, 'b', parameters, place);
+    const model = try elaborator.cards.own(kind, 'b', tape.parameters, place);
     return .{ .card = try elaborator.cards.add(model, &.{}, place), .parallel = 1, .controls = controls, .is_formula = true };
 }
 
-/// The number of the node whose volts are the amperes of source `called`.
+/// The number of the node whose volts are the amperes through the element `called`.
 fn feltAt(elaborator: *Elaborator, template: *const Template, called: Key, place: Place) Error!u32 {
-    const row = try followed(elaborator, template, called, place);
-    const at = for (elaborator.felt.items, 0..) |known, at| {
-        if (known.row == row) break at;
-    } else at: {
-        const there = template.of('v').place[row];
-        try elaborator.felt.append(elaborator.arena, .{ .row = row, .card = try elaborator.linear('h', 1, 1, there, there) });
-        break :at elaborator.felt.items.len - 1;
-    };
-    return templates.current_bit | @as(u32, @intCast(at));
+    // ponytail: one element after the other, as `followed`.
+    const letter: u8, const row: u32 = found: for (measured) |letter| {
+        for (template.of(letter).place, 0..) |there, row| {
+            if (names.of(elaborator.outline.files.wordAt(there)) == called) break :found .{ letter, @intCast(row) };
+        }
+    } else return elaborator.refuse(.unknown, place, "no V, E, H, L or B of this body is called '{s}', whose current its formula follows", .{names.spelled(&called)});
+    for (elaborator.inner.items, 0..) |known, at| if (known.letter == letter and known.row == row) return templates.inner_bit | @as(u32, @intCast(at));
+    const there = template.of(letter).place[row];
+    try elaborator.inner.append(elaborator.arena, .{ .letter = letter, .row = row, .placed = .{ .card = try elaborator.linear('h', 1, 1, there, there), .parallel = 1 }, .place = there });
+    return templates.inner_bit | @as(u32, @intCast(elaborator.inner.items.len - 1));
 }

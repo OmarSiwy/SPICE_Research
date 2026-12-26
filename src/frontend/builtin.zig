@@ -36,6 +36,10 @@ pub const Builtin = enum {
     cosh,
     tanh,
     ternary_fcn,
+    /// PSpice's name for it, and two more of its own: a power with its base's sign, and 1 above zero.
+    @"if",
+    pwrs,
+    stp,
     sgn,
     ceil,
     floor,
@@ -55,10 +59,12 @@ pub const Builtin = enum {
 
     pub fn takes(function: Builtin) [2]usize {
         return switch (function) {
-            .pow, .pwr, .unif, .aunif, .limit => .{ 2, 2 },
+            .pow, .pwr, .pwrs, .unif, .aunif => .{ 2, 2 },
+            // Two draw at random, as in ngspice; three are PSpice's: a value and the two it stays between.
+            .limit => .{ 2, 3 },
             // ESpice takes more than two of these; ngspice reads two.
             .max, .min => .{ 2, arguments_max },
-            .ternary_fcn, .agauss, .gauss => .{ 3, 3 },
+            .ternary_fcn, .@"if", .agauss, .gauss => .{ 3, 3 },
             else => .{ 1, 1 },
         };
     }
@@ -77,6 +83,8 @@ pub const Builtin = enum {
             .abs => @abs(x),
             .pow => pow(x, given[1]),
             .pwr => pow(@abs(x), given[1]),
+            .pwrs => std.math.copysign(pow(@abs(x), given[1]), x),
+            .stp => @floatFromInt(@intFromBool(x > 0)),
             .max, .min => extreme: {
                 var found = x;
                 for (given[1..]) |other| found = if ((other > found) == (function == .max)) other else found;
@@ -87,7 +95,7 @@ pub const Builtin = enum {
             .sinh => std.math.sinh(x),
             .cosh => std.math.cosh(x),
             .tanh => std.math.tanh(x),
-            .ternary_fcn => if (x != 0) given[1] else given[2],
+            .ternary_fcn, .@"if" => if (x != 0) given[1] else given[2],
             .sgn => if (x > 0) 1 else if (x == 0) 0 else -1,
             .ceil => @ceil(x),
             .floor => @floor(x),
@@ -97,7 +105,8 @@ pub const Builtin = enum {
             .acosh => std.math.acosh(x),
             .atanh => std.math.atanh(x),
             .tan => @tan(x),
-            .agauss, .gauss, .unif, .aunif, .limit => x,
+            .limit => if (given.len == 2) x else @max(@min(given[1], given[2]), @min(x, @max(given[1], given[2]))),
+            .agauss, .gauss, .unif, .aunif => x,
         };
     }
 };
