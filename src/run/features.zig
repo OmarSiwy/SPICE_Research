@@ -29,8 +29,6 @@ const Pattern = core.pattern.Pattern;
 /// What the analysis and the schedule say of one lane batch.
 pub const Analysis = struct {
     family: plan.Family,
-    /// Newton iterations one lane is expected to take.
-    newton_iterations: u32,
     /// The lane family's whole population (`sched.Batch.population`).
     lanes: u32,
     /// The samples of an ensemble: an operating point's population, whose
@@ -87,7 +85,6 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
         .linear = circuit.isLinear(),
         .jacobian_nonzeros = factored.slotCount(),
         .factor_nonzeros = counts.nonzeros,
-        .newton_iterations = analysis.newton_iterations,
         .lanes = analysis.lanes,
         .samples = analysis.samples,
         .sweep = analysis.sweep,

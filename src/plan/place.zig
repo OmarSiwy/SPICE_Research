@@ -26,14 +26,12 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
-const probe = @import("probe");
 const exec = @import("exec");
 const machine_file = @import("machine.zig");
 const describing = @import("features.zig");
 const registered = @import("registered.zig");
 const planning = @import("plan.zig");
 const cost = @import("cost.zig");
-const estimating = @import("estimate.zig");
 const factoring = @import("factoring.zig");
 const Choice = factoring.Choice;
 const Machine = machine_file.Machine;
@@ -87,7 +85,7 @@ const card_window_max = 16;
 /// Plans one query, or one lane batch as a whole.
 /// Returns an error for a pin the plan cannot honour; `refusal` names it.
 /// Asserts that `machine_file.flaw(machine)` is null, that `features.lanes`,
-/// `time_steps`, `samples` and `unknowns` are at least 1, and that the
+/// `samples` and `unknowns` are at least 1, and that the
 /// three shares lie in 0 to 1.
 pub fn place(machine: *const Machine, features: *const Features, overrides: Overrides) Error!Plan {
     var plan: Plan = undefined;
@@ -124,12 +122,11 @@ pub fn windowWidth(cores: u32) u32 {
 
 // ---- private ----
 
-/// The spine: the combination, then the placement, then the estimate.
+/// The spine: the combination, then the placement.
 /// `at` names the field being decided when an error returns.
 fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Features, overrides: Overrides) Error!void {
     assert(machine_file.flaw(machine) == null);
     assert(features.lanes >= 1);
-    assert(features.time_steps >= 1);
     assert(features.samples >= 1);
     assert(features.unknowns >= 1);
     for ([_]f64{ features.linear_parasitic_share, features.duplicate_state_fraction }) |share| {
@@ -138,9 +135,6 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
     }
     try combine(plan, at, features, overrides);
     try locate(plan, at, machine, features, overrides);
-    const priced = factoring.pricedUnder(features, plan.where.ordering);
-    plan.estimate_nanoseconds = estimating.nanoseconds(plan.what.linear, plan.where, machine, &priced);
-    plan.evaluate_basis = cost.evaluateBasis(&machine.host, &priced);
 
     if (plan.what.linear != .torn_krylov) assert(plan.where.preconditioner == .double);
 }
@@ -403,8 +397,6 @@ test "place with nothing known keeps the incumbent on one host thread" {
         .unknowns = 100,
         .jacobian_nonzeros = 500,
         .factor_nonzeros = 900,
-        .newton_iterations = 3,
-        .time_steps = 50,
         .factor_pairs = 2_000,
         .models = &.{.{ .kernel = "diode", .instances = 40 }},
     };
@@ -433,9 +425,8 @@ test "place with nothing known keeps the incumbent on one host thread" {
     try std.testing.expectEqual(Reason.card_does_not_know, plan.reasonOf(.evaluate));
     try std.testing.expectEqual(Reason.unmeasured_default, plan.reasonOf(.threads));
     for (plan.classes) |class| try std.testing.expectEqual(registered.Class.exact, class);
-    // Nothing but the diodes has a price, and the plan says that it is a default.
-    for (std.enums.values(probe.Region), plan.estimate_nanoseconds) |region, priced| try std.testing.expectEqual(region == .evaluate, priced != null);
-    try std.testing.expectEqual(planning.Basis.class_default, plan.evaluate_basis);
+    // Nothing but the diodes has a price, and it is a default.
+    try std.testing.expectEqual(planning.Basis.class_default, cost.evaluateBasis(&bare.host, &features));
     try std.testing.expectEqual(Reason.model_has_no_row, plan.reasonOf(.model_width));
     try std.testing.expectEqual(@as(?Refusal, null), refusal(&bare, &features, .{}));
 }

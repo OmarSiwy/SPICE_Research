@@ -2,7 +2,7 @@
 //! deck, a thick post-layout deck, an LU-bound deck, lane sweeps on each
 //! side of a crossover, a host-bound lane family, a card that has not
 //! passed its oracle, and the pin rules. A machine and one
-//! `Features` in; the plan's choices, reasons and estimates out, each
+//! `Features` in; the plan's choices and reasons out, each
 //! against a verdict the build brief records or arithmetic done by hand in
 //! the test's comment.
 //! Cites: build brief 2.2 (the measured laptop verdicts), 2.5 and 2.6 (the
@@ -25,8 +25,6 @@ const small: Features = .{
     .unknowns = 1_000,
     .jacobian_nonzeros = 6_000,
     .factor_nonzeros = 10_000,
-    .newton_iterations = 3,
-    .time_steps = 1_000,
     .factor_pairs = 100_000,
 };
 
@@ -36,8 +34,6 @@ const thick: Features = .{
     .unknowns = 73_000,
     .jacobian_nonzeros = 600_000,
     .factor_nonzeros = 1_460_000,
-    .newton_iterations = 3,
-    .time_steps = 1_000,
     .linear_parasitic_share = 0.8,
     .factor_pairs = 146_000_000,
     .models = &.{.{ .kernel = "bsim4", .instances = 10_000 }},
@@ -149,12 +145,9 @@ test "the unknowns of the factor are what the symbolic step built, and a pin it 
     try testing.expectEqual(plan.Reason.pinned, kept.reasonOf(.unknowns));
 }
 
-test "the ordering follows its counts on the objective that binds, and its counts price the factor" {
+test "the ordering follows its counts" {
     // Oracle: the rule of `orderingByCounts` by hand. Without its counts it is not taken; with half
-    // the pairs it is, and the factor is priced from them: 3,000 refactors of 73M pairs at
-    // 0.4 ns are 87.6 s. With as many pairs as minimum degree it is not. With the factor
-    // pinned to a card the chain's depth binds: 450 levels against 1,103 win there, and
-    // 2,000 lose, whatever the pairs.
+    // the pairs it is. With as many pairs as minimum degree it is not.
     const laptop = &machines.laptop;
     const unknown = try plan.place(laptop, &thick, .{});
     try testing.expectEqual(plan.Ordering.minimum_degree, unknown.where.ordering);
@@ -164,7 +157,6 @@ test "the ordering follows its counts on the objective that binds, and its count
     try testing.expectEqual(plan.Ordering.nested_dissection, halved.where.ordering);
     try testing.expectEqual(plan.Reason.registered, halved.reasonOf(.ordering));
     try testing.expectEqual(plan.Class.exact, halved.classOf(.ordering));
-    try testing.expectApproxEqRel(@as(f64, 87.6e9), halved.estimate(.factor).?, 1e-12);
 
     var level = thick_dissected;
     level.dissected.?.pairs = thick.factor_pairs;
@@ -204,15 +196,16 @@ test "rows laid out in lanes order a thin circuit's factor by its analysis, neve
 }
 
 test "a thick deck on the laptop: the factor is priced from the host's pair row and the threads from BSIM4's gain" {
-    // Oracle: hand arithmetic on the brief's laptop numbers. 3,000 refactors of 146M pairs
-    // at 0.4 ns are 175.2 s; 3,000 solves of 1.46M pairs are 1.752 s. No row times BSIM4,
+    // Oracle: hand arithmetic on the brief's laptop numbers. A refactor of 146M pairs
+    // at 0.4 ns is 58.4 ms; a solve of 1.46M pairs 584 us. No row times BSIM4,
     // so a default prices it, 20 outputs at 2 ns over its measured gain of 3.3 at 8 threads:
-    // 3,000 passes of 10,000 x 40 / 3.3 ns, 0.3636 s, said to be a default. The gain picks the threads.
+    // 10,000 x 40 / 3.3 ns, 121.2 us, said to be a default. The gain picks the threads.
     const placed = try plan.place(&machines.laptop, &thick, .{});
-    try testing.expectApproxEqRel(@as(f64, 175.2e9), placed.estimate(.factor).?, 1e-12);
-    try testing.expectApproxEqRel(@as(f64, 1.752e9), placed.estimate(.solve).?, 1e-12);
-    try testing.expectApproxEqRel(@as(f64, 1.2e9 / 3.3), placed.estimate(.evaluate).?, 1e-12);
-    try testing.expectEqual(plan.Basis.class_default, placed.evaluate_basis);
+    const host = &machines.laptop.host;
+    try testing.expectApproxEqRel(@as(f64, 58.4e3), plan.cost.hostFactor(host, &thick, placed.where.threads).?, 1e-12);
+    try testing.expectApproxEqRel(@as(f64, 584), plan.cost.hostSolve(host, &thick).?, 1e-12);
+    try testing.expectApproxEqRel(@as(f64, 400.0 / 3.3), plan.cost.hostEvaluate(host, &thick, placed.where.threads), 1e-12);
+    try testing.expectEqual(plan.Basis.class_default, plan.cost.evaluateBasis(host, &thick));
     try testing.expectEqual(plan.Reason.model_has_no_row, placed.reasonOf(.model_width));
     try testing.expectEqual(@as(u32, 8), placed.where.threads);
     try testing.expectEqual(plan.Reason.measured_row, placed.reasonOf(.threads));
@@ -243,7 +236,7 @@ test "the factor's width and each model's are chosen apart, and a kernel without
         try testing.expectEqual(exec.Width.w4, placed.where.lane_width);
         try testing.expectEqual(exec.Width.w8, placed.where.model_width);
         try testing.expectEqual(plan.Reason.measured_row, placed.reasonOf(.model_width));
-        try testing.expectEqual(plan.Basis.measured, placed.evaluate_basis);
+        try testing.expectEqual(plan.Basis.measured, plan.cost.evaluateBasis(&host.host, &features));
         var widths: [2]exec.Width = undefined;
         plan.modelWidths(&placed, &host, &models, &widths);
         try testing.expectEqualSlices(exec.Width, &.{ .w8, .w1 }, &widths);
@@ -252,8 +245,8 @@ test "the factor's width and each model's are chosen apart, and a kernel without
     const unmeasured = try plan.place(&host, &features, .{});
     try testing.expectEqual(plan.Reason.model_has_no_row, unmeasured.reasonOf(.model_width));
     try testing.expectEqual(exec.width_suggested, unmeasured.where.model_width);
-    try testing.expectEqual(plan.Basis.model_row, unmeasured.evaluate_basis);
-    try testing.expect(unmeasured.estimate(.evaluate).? > 0);
+    try testing.expectEqual(plan.Basis.model_row, plan.cost.evaluateBasis(&host.host, &features));
+    try testing.expect(plan.cost.hostEvaluate(&host.host, &features, 1) > 0);
     const models_pinned = try plan.place(&host, &features, .{ .model_width = .w2 });
     try testing.expectEqual(exec.Width.w4, models_pinned.where.lane_width);
     try testing.expectEqual(exec.Width.w2, models_pinned.where.model_width);
@@ -309,7 +302,6 @@ test "every proven item is taken where the features admit it, and the two unprov
 
     var cold = features;
     cold.family = .operating_point;
-    cold.time_steps = 1;
     cold.models = &.{.{ .kernel = "bsim4va", .instances = 100, .outputs = 142, .gated = true }};
     try testing.expectEqual(plan.Initialiser.wave_order, (try plan.place(&machines.laptop, &cold, .{})).what.initialiser);
     // A lane that reads a solved point starts from nothing, whatever its circuit admits.

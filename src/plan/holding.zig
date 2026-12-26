@@ -122,7 +122,7 @@ test "a thick factor is held, a thin one made anew, by their counts" {
     // 300,000 entries cost 4,440,000 ns exactly; 40,000 entries of the held sweeps add
     // 108,000, the 17,250 it is granted unseen 46,575. The same matrix at 1.25 million
     // pairs and 28,000 entries costs 310,450: worth a trial, and less than the held one.
-    var features: Features = .{ .family = .transient, .unknowns = 5_000, .jacobian_nonzeros = 28_000, .factor_nonzeros = 300_000, .newton_iterations = 300, .factor_pairs = 24_000_000 };
+    var features: Features = .{ .family = .transient, .unknowns = 5_000, .jacobian_nonzeros = 28_000, .factor_nonzeros = 300_000, .factor_pairs = 24_000_000 };
     try testing.expectApproxEqRel(@as(f64, 4_440_000), price(&features).exact, 1e-12);
     try testing.expectApproxEqRel(@as(f64, 313_440), directionsNanoseconds(&features, 40_000), 1e-12);
     try testing.expect(mayPay(&features));
@@ -138,7 +138,7 @@ test "a thick factor is held, a thin one made anew, by their counts" {
     features.factor_pairs = 690_000;
     try testing.expect(!mayPay(&features));
     // The first matrix in a linear circuit: a fifth of its price and 0.8 ns for each of its entries.
-    var linear: Features = .{ .family = .transient, .unknowns = 5_000, .linear = true, .jacobian_nonzeros = 28_000, .factor_nonzeros = 300_000, .newton_iterations = 300, .factor_pairs = 24_000_000 };
+    var linear: Features = .{ .family = .transient, .unknowns = 5_000, .linear = true, .jacobian_nonzeros = 28_000, .factor_nonzeros = 300_000, .factor_pairs = 24_000_000 };
     try testing.expectApproxEqRel(@as(f64, 1_128_000), price(&linear).exact, 1e-12);
     linear.held_entries = 40_000;
     try testing.expect(pays(&linear));
@@ -154,7 +154,7 @@ test paysWhateverOrder {
     // `digital_pll`: held 0.34 ms, exact 1.66; at 0.6 of its entries and pairs 1.00. `logic_1k`: 29.9 us against
     // 44.9 and 26.9, so that a dissection could still win. The first at 30,000 unknowns, priced at
     // 0.38, is open too: 0.63 ms, and its vectors alone cost 0.90.
-    var pll: Features = .{ .family = .transient, .unknowns = 4_091, .jacobian_nonzeros = 29_961, .newton_iterations = 1, .factor_pairs = 5_554_261, .factor_nonzeros = 168_605, .held_entries = 59_108 };
+    var pll: Features = .{ .family = .transient, .unknowns = 4_091, .jacobian_nonzeros = 29_961, .factor_pairs = 5_554_261, .factor_nonzeros = 168_605, .held_entries = 59_108 };
     try testing.expect(pays(&pll) and paysWhateverOrder(&pll));
     var logic = pll;
     logic.unknowns = 523;

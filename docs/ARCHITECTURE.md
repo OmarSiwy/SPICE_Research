@@ -76,7 +76,7 @@ cases.
 | `measure` | `src/output/measure/root.zig` | `core` | `.meas` evaluation over a result | real, ESpice's, without its device passes (DECISIONS G9) |
 | `output` | `src/output/root.zig` | `core`, `measure` | the writers (raw, CSV, PSF, Touchstone, CITI, SST2, FSDB, print), plots and the session | real, ESpice's, unchanged; no importer yet |
 | `sched` | `src/sched/root.zig` | `core`, `exec` | the request tables (queries, edges), the schedule (waves, lane batches, symbolic steps), the run; section 13 | real |
-| `plan` | `src/plan/root.zig` | `core`, `probe`, `exec` | the machine file, problem features, the registered items, the cost model, `place` and the plan; section 14 | real |
+| `plan` | `src/plan/root.zig` | `core`, `exec` | the machine file, problem features, the registered items, the cost model, `place` and the plan; section 14 | real |
 | `forecast` | `src/forecast/root.zig` | `probe`, `plan`, `events`, `solver` | how long a query will take, as a pure function: its rounds from the step rule, the machine's stage rows, the log's records; section 20 | real |
 | `advise` | `src/advise/root.zig` | `core`, `probe`, `exec`, `events`, `solver`, `device`, `registry`, `circuits`, `bench_cards`, `plan`, `forecast`, `calibrate`, `run` | what a front end calls: the ways to run a session here and their times, a calibration of whole runs, a run's record; section 20 | real |
 | `frontend` | `src/frontend/root.zig` | `core`, `probe`, `exec`, `device`, `plan`, `run`, `output` | the netlist reader: a deck's text to circuits, sessions and named answers; nothing imports it but tests and tools ([FRONTEND.md](FRONTEND.md)) | real |
@@ -774,11 +774,7 @@ machines against one with no row.
 | `Placement` (where and how) | unknowns, ordering, evaluate, solve_form, preconditioner, lane_width, threads, window |
 
 Every choice carries a `Class` (`exact`, `rounding`, `tolerance`, `mode`)
-and a `Reason`. `estimate_nanoseconds` holds one
-estimate per `probe.Region` for the whole query, null where no row prices
-the region, so the bench can set estimate beside actual per region. A lane
-batch placed by measured lane rows has no estimate per region: those rows
-time the batch whole.
+and a `Reason`. What a run will take is the forecast's to say (section 20), not the plan's.
 
 **What is chosen.** The planner picks a registered item on its own when the
 features admit it (`Item.admits`) and it has met its own oracle

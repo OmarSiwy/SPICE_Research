@@ -1,6 +1,6 @@
 //! The `plan` module: the planner. A machine file, problem features and
 //! the caller's pins in; one plan per query out, as
-//! plain data and as text. Imports `core`, `probe` and `exec`. Re-exports only.
+//! plain data and as text. Imports `core` and `exec`. Re-exports only.
 //! Cites: build brief 4.9; docs/ARCHITECTURE.md section 14.
 //!
 //! Contents:

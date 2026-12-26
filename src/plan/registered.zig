@@ -160,7 +160,6 @@ const base_features: Features = .{
     .unknowns = 1_000,
     .jacobian_nonzeros = 6_000,
     .factor_nonzeros = 10_000,
-    .newton_iterations = 30,
     .factor_pairs = 100_000,
 };
 

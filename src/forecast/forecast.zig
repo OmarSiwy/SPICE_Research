@@ -333,7 +333,6 @@ const features_fixture: Features = .{
     .unknowns = 50,
     .jacobian_nonzeros = 200,
     .factor_nonzeros = 300,
-    .newton_iterations = 300,
     .factor_pairs = 1_000,
     .models = &.{.{ .kernel = "device", .instances = 100, .outputs = 8 }},
 };

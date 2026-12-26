@@ -15,7 +15,6 @@
 //! - `pub const ReplayBar = enum`: what replay on a budget was not judged with.
 //! - `pub const Features = struct`: the planner's whole view of a problem.
 //!     - `pub fn withFactor(features: Features, factor: Factor) Features
-//!     - `pub fn passes(features: Features) u64`
 //!     - `pub fn sharedRightHandSides(features: Features) u64`
 //!     - `pub fn pairsPerUnknown(features: Features) f64`
 //!     - `pub fn thick(features: Features) bool`
@@ -113,10 +112,6 @@ pub const Features = struct {
     jacobian_nonzeros: u64,
     /// z_LU, nnz(L+U): structural nonzeros of the factors.
     factor_nonzeros: u64,
-    /// I: Newton iterations per solved point. 0 for a linear solve.
-    newton_iterations: u32,
-    /// T_s: time points solved; 1 for an operating point.
-    time_steps: u32 = 1,
     /// P: parameters of a sensitivity; each adds one right-hand side.
     parameters: u32 = 0,
     /// M: samples of an ensemble.
@@ -169,12 +164,6 @@ pub const Features = struct {
     /// The condition number of the Jacobian after diagonal scaling.
     scaled_condition: ?f64 = null,
 
-    /// Device-evaluation passes of one lane, and its numeric factorisations: I x T_s.
-    pub fn passes(features: Features) u64 {
-        assert(features.time_steps >= 1);
-        return @as(u64, features.newton_iterations) * features.time_steps;
-    }
-
     /// Right-hand sides one lane's factor serves at once: its own and one
     /// per sensitivity parameter.
     pub fn sharedRightHandSides(features: Features) u64 {
@@ -217,18 +206,15 @@ pub const thick_pairs_per_unknown: f64 = 500;
 
 // ---- tests ----
 
-test "Features derives its work counts from the symbols" {
-    // Oracle: hand arithmetic. A transient of 100 points at 3 iterations is 300 passes.
+test "a factor is thick from 500 pairs an unknown" {
+    // Oracle: hand arithmetic on pairs over unknowns, about the bar of 500.
     const features: Features = .{
         .family = .transient,
         .unknowns = 1_000,
         .jacobian_nonzeros = 5_000,
         .factor_nonzeros = 20_000,
-        .newton_iterations = 3,
-        .time_steps = 100,
         .factor_pairs = 600_000,
     };
-    try std.testing.expectEqual(@as(u64, 300), features.passes());
     try std.testing.expectEqual(@as(f64, 600), features.pairsPerUnknown());
     try std.testing.expect(features.thick());
     var thin = features;

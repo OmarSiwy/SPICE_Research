@@ -55,7 +55,7 @@
         // The scheduler and the planner take plain data in and give plain data
         // out; neither imports a registry.
         .{ .name = "sched", .path = "src/sched/root.zig", .imports = .{ "core", "exec" } },
-        .{ .name = "plan", .path = "src/plan/root.zig", .imports = .{ "core", "probe", "exec" } },
+        .{ .name = "plan", .path = "src/plan/root.zig", .imports = .{ "core", "exec" } },
         // How long a run will take: rounds, the machine's stage rows, the log of earlier runs. Pure, on the planner's data.
         .{ .name = "forecast", .path = "src/forecast/root.zig", .imports = .{ "probe", "plan", "events", "solver" } },
         // The calibration: this host measured through the core's own kernels, as a machine file.

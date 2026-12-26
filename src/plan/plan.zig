@@ -18,19 +18,16 @@
 //! - `pub const Reason = enum(u8)`: why a choice came out as it did.
 //!     - `pub fn text(reason: Reason) []const u8`
 //! - `pub const Basis = enum(u8)`: what the price of an evaluation rests on.
-//!     - `pub fn text(basis: Basis) []const u8`
 //! - `pub const Overrides`: the caller's pins, one optional a choice.
 //! - `pub const Plan = struct`
 //!     - `pub fn classOf(plan: Plan, field: Field) Class`
 //!     - `pub fn reasonOf(plan: Plan, field: Field) Reason`
 //!     - `pub fn workers(plan: Plan, available: u32) u32`
-//!     - `pub fn estimate(plan: Plan, region: probe.Region) ?f64`
 //!     - `pub fn print(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
-const probe = @import("probe");
 const exec = @import("exec");
 const Class = @import("registered.zig").Class;
 
@@ -211,16 +208,6 @@ pub const Basis = enum(u8) {
     model_row,
     /// A model without any row, at a default a staged output (`cost`).
     class_default,
-
-    /// The basis as a clause a person can read after the price; empty when measured.
-    pub fn text(basis: Basis) []const u8 {
-        return switch (basis) {
-            .measured => "",
-            .nearest_row => "  a model outside its rows, in proportion to the nearest",
-            .model_row => "  a kernel without a row, at its model's own evaluation",
-            .class_default => "  a model without a row, at a default an output",
-        };
-    }
 };
 
 /// The caller's pins, `null` where there is none: any choice set here is taken as given. `place`
@@ -237,12 +224,6 @@ pub const Plan = struct {
     classes: [field_count]Class,
     /// Why each choice came out as it did, indexed by `Field`.
     reasons: [field_count]Reason,
-    /// The estimated time of each region for the whole query, all lanes
-    /// together, indexed by `probe.Region`. Null where no row of the
-    /// machine file prices the region.
-    estimate_nanoseconds: [probe.region_count]?f64,
-    /// The weakest basis any model's host price rests on.
-    evaluate_basis: Basis,
 
     /// The class of the choice `field`.
     pub fn classOf(plan: Plan, field: Field) Class {
@@ -272,11 +253,6 @@ pub const Plan = struct {
         return @min(wanted, available);
     }
 
-    /// The estimated nanoseconds of `region`, or null when no row prices it.
-    pub fn estimate(plan: Plan, region: probe.Region) ?f64 {
-        return plan.estimate_nanoseconds[@backingInt(region)];
-    }
-
     /// Writes the plan as text: one line per choice with its value, class
     /// and reason, then one line per priced region.
     pub fn print(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void {
@@ -287,12 +263,6 @@ pub const Plan = struct {
             const column = try printValue(writer, value);
             try writer.splatByteAll(' ', value_width -| column);
             try writer.print(" {s:<10} {s}\n", .{ @tagName(plan.classOf(field)), plan.reasonOf(field).text() });
-        }
-        for (plan.estimate_nanoseconds, 0..) |priced, index| {
-            const nanoseconds = priced orelse continue;
-            const region: probe.Region = @fromBackingInt(@as(u8, @intCast(index)));
-            const basis = if (region == .evaluate and plan.where.evaluate == .cpu) plan.evaluate_basis.text() else "";
-            try writer.print("estimate {s:<16} {d:.3} ms{s}\n", .{ @tagName(region), nanoseconds / 1e6, basis });
         }
     }
 };
@@ -336,7 +306,7 @@ fn printCounted(writer: *std.Io.Writer, comptime format: []const u8, arguments: 
 
 // ---- tests ----
 
-test "Plan.print writes one line per choice and one per priced region" {
+test "Plan.print writes one line per choice" {
     // Oracle: the text written by hand from the plan below.
     const plan = samplePlan();
 
@@ -362,12 +332,9 @@ test "Plan.print writes one line per choice and one per priced region" {
         \\model_width    w8                           exact      the reference path
         \\threads        8                            exact      the reference path
         \\window         1                            exact      the reference path
-        \\estimate evaluate         2500.000 ms
-        \\estimate factor           1.250 ms
         \\
     , text.written());
     try std.testing.expectEqual(Reason.pinned, plan.reasonOf(.evaluate));
-    try std.testing.expectEqual(@as(?f64, null), plan.estimate(.solve));
 }
 
 test "a transient nobody counted for wakes at most eight workers, another analysis or a pin what there is" {
@@ -406,14 +373,10 @@ fn samplePlan() Plan {
             .threads = 8,
             .window = 1,
         },
-        .evaluate_basis = .measured,
         .classes = @splat(.exact),
         .reasons = @splat(.incumbent),
-        .estimate_nanoseconds = @splat(null),
     };
     plan.reasons[@backingInt(Field.evaluate)] = .pinned;
     plan.reasons[@backingInt(Field.steady)] = .not_applicable;
-    plan.estimate_nanoseconds[@backingInt(probe.Region.evaluate)] = 2.5e9;
-    plan.estimate_nanoseconds[@backingInt(probe.Region.factor)] = 1_250_000;
     return plan;
 }
