@@ -53,8 +53,8 @@ def delays(cards):
         m=re.match(r'(?i)^\s*\.model\s+(\S+)\s+(ltra|txl)\b(.*)',c)
         if m: v=pairs(m[3]); model[m[1].lower()]=v.get("len",v.get("length",1))*np.sqrt(v.get("l",0)*v.get("c",0))
     for c in cards:
-        w=c.split(); v=pairs(c)
-        if w[0][0].lower()=="t": out.add(v["td"] if "td" in v else v.get("nl",.25)/v["f"])
+        w=c.split(); v=pairs(c) if w[0][0].lower()=="t" else {}
+        if v: out.add(v["td"] if "td" in v else v.get("nl",.25)/v["f"])
         if w[0][0].lower() in "oy": out|={model[x.lower()] for x in w if x.lower() in model}
     return sorted(out)
 def blind(old,cards,names):
