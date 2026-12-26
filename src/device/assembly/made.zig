@@ -157,7 +157,5 @@ pub const Made = struct {
     }
 };
 
-// ---- private ----
-
 /// A number an element of the pack.
 const Column = [state.pack]f64;
