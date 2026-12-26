@@ -60,3 +60,9 @@ keep src/operating_point/root.zig: chord, solveOnNominal, left_shared    # rule 
 keep src/solver/linear/sparse_lu/root.zig: solveShared            # rule 2
 keep src/solver/linear/dense_lu.zig: solveDense                  # waves, undecided and shooting call it
 keep src/solver/linear/sparse_lu/solve_forms.zig: solveReplay, Ownership, factorAt    # the chord on a nominal factor stays
+src/device/assembly/staged.zig: residual_places                  # analyses 1: V5, the staging's second list
+src/solver/linear/sparse_lu/root.zig: relax, reseats              # solver 2: `relax.zig`; without the inverted forms the planes are always re-keyed, which its test holds on
+row Dissection put off until the held factor is known            # solver 2: nested dissection's `put_off`; `hold` itself stays
+row Inverted blocks and inverse products                         # solver 2: the inverted solve forms; of `exact.zig` only what chose them
+row Replay bodies in single precision                            # solver 2: the torn solver alone asked for them; the held factor has its own in `held/`
+row Mesh factor in single precision under a guard                # solver 2: the torn solver
