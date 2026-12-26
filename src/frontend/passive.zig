@@ -35,7 +35,7 @@ pub const Surroundings = struct { temperature: f64, nominal: f64, scale: f64, st
 /// one that is said to make some; `is_charge`: coulombs, not farads; `is_elsewhere`: it asks for a temperature that is not
 /// the circuit's; `is_tempered`: its coefficients count in `factor`;
 /// `loses_model`: those of its `.model` do not.
-pub const Value = struct { amount: f64, factor: f64 = 1, quiet: bool = false, is_noisy: bool = false, is_charge: bool = false, is_elsewhere: bool = false, is_tempered: bool = false, loses_model: bool = false };
+pub const Value = struct { amount: f64, factor: f64 = 1, quiet: bool = false, is_noisy: bool = false, is_charge: bool = false, is_elsewhere: bool = false, is_tempered: bool = false, loses_model: bool = false, start: ?f64 = null };
 
 /// What a `.model` of a letter may say: what is read here, and what ngspice
 /// reads and this does not. A resistor's `kf` counts in a noise.
@@ -61,6 +61,7 @@ const Given = struct {
     own: ?f64 = null,
     quiet: bool = false,
     is_noisy: bool = false,
+    start: ?f64 = null,
 
     /// The value `model` gives an element of this size; null where it gives none.
     fn ofModel(given: Given, letter: u8, model: ?*const Model) ?f64 {
@@ -141,7 +142,10 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
             .scale => given.scale = worth,
             .dtemp => given.warmer = given.warmer orelse worth,
             // Without `uic` ngspice reads an `ic` and does nothing with it.
-            .ic => if (around.starts) return refuse(evaluator, .unsupported, item.place, "an element's 'ic' under 'uic' is not built: give its nodes with .ic", .{}),
+            .ic => if (around.starts) {
+                if (letter == 'r') return refuse(evaluator, .unsupported, item.place, "a resistor has no 'ic'", .{});
+                given.start = worth;
+            },
             .noisy, .noise => {
                 given.quiet = worth == 0;
                 given.is_noisy = worth != 0;
@@ -169,10 +173,10 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
         const warmth = around.temperature - around.nominal;
         const change = ((given.second orelse 0) * warmth + (given.first orelse 0)) * warmth;
         const factor = (change + 1) * given.scale;
-        return .{ .amount = at_nominal, .factor = if (letter == 'c') factor * given.parallel else factor / given.parallel, .is_noisy = given.is_noisy, .is_charge = is_charge, .is_elsewhere = own != null or (given.warmer orelse 0) != 0, .is_tempered = change != 0, .loses_model = (second * above + first) * above != 0 and given.first == null and given.second == null };
+        return .{ .amount = at_nominal, .factor = if (letter == 'c') factor * given.parallel else factor / given.parallel, .is_noisy = given.is_noisy, .is_charge = is_charge, .is_elsewhere = own != null or (given.warmer orelse 0) != 0, .is_tempered = change != 0, .loses_model = (second * above + first) * above != 0 and given.first == null and given.second == null, .start = given.start };
     }
     const whole = at_nominal * ((second * above + first) * above + 1) * given.scale;
-    return .{ .amount = if (letter == 'c') whole * given.parallel else whole / given.parallel, .quiet = given.quiet };
+    return .{ .amount = if (letter == 'c') whole * given.parallel else whole / given.parallel, .quiet = given.quiet, .start = given.start };
 }
 
 /// The parameters of a `.model` of `letter` this file reads, in the order

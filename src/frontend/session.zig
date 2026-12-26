@@ -261,6 +261,7 @@ pub const Asker = struct {
             // the capacitors behind it (ngspice 47 `traninit.c`, `dctran.c`).
             for (asker.built.turns) |turn| values[turn.node.index()] = turn.start;
             for (asker.initial.items) |told_node| values[told_node.node.index()] = told_node.volts;
+            try starts.spread(asker.arena, evaluator.notes, &evaluator.outline.files, asker.built, asker.initial.items, values);
             row.start = .{ .initial = values };
         } else if (asker.initial.items.len != 0) {
             const held = try starts.last(asker.arena, asker.initial.items);

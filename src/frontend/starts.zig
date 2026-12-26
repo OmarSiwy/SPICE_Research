@@ -8,6 +8,7 @@
 //! - `pub const Loop = struct`: a coil whose current nothing decides at rest.
 //! - `pub fn last(arena: Allocator, given: []const Nodeset) Allocator.Error![]const Nodeset`
 //! - `pub fn loopOf(arena: Allocator, built: *const Built) Allocator.Error!?Loop`
+//! - `pub fn spread(arena: Allocator, notes: *Notes, files: *const Files, built: *const Built, initial: []const Nodeset, values: []f64) Notes.Error!void`: what the elements' own `ic` make of a start under `uic`.
 //! - `pub fn others(arena: Allocator, nodesets: []const Nodeset, taken: []const Nodeset) Allocator.Error![]const Nodeset`
 
 const std = @import("std");
@@ -17,6 +18,9 @@ const device = @import("device");
 const run = @import("run");
 const hidden = @import("place.zig").hidden;
 const Built = @import("place.zig").Built;
+const Charge = @import("place.zig").Charge;
+const Files = @import("files.zig").Files;
+const Notes = @import("notes.zig").Notes;
 const Circuit = core.circuit.Circuit;
 const NodeId = core.circuit.NodeId;
 
@@ -69,7 +73,66 @@ pub fn others(arena: Allocator, nodesets: []const Nodeset, taken: []const Nodese
     return kept.items;
 }
 
+/// Puts into `values`, where every unknown stands as `uic` has it, what the capacitors and coils say of themselves. A
+/// capacitor gives one of its nodes the volts of the other: from ground, from a node of an `.ic`, else from a source's
+/// node, which stands at zero before its step, else from its second, at zero. Refuses one that cannot have its volts.
+/// ngspice keeps a charge apiece and so takes any, and shares them out in the first step.
+pub fn spread(arena: Allocator, notes: *Notes, files: *const Files, built: *const Built, initial: []const Nodeset, values: []f64) Notes.Error!void {
+    for (built.flows) |flow| values[flow.unknown.index()] = flow.amperes;
+    const charges = built.charges;
+    if (charges.len == 0) return;
+    const is_known = try arena.alloc(bool, values.len);
+    @memset(is_known, false);
+    for (initial) |told| is_known[told.node.index()] = true;
+    const is_fed = try arena.alloc(bool, values.len);
+    @memset(is_fed, false);
+    const sources = &built.circuit.voltage_sources;
+    for ([_][]const NodeId{ sources.plus, sources.minus }) |ends| for (ends) |node| if (node != core.circuit.ground) {
+        is_fed[node.index()] = true;
+    };
+    // ponytail: every group of capacitors apart from the others walks the list again; a search by node if a deck has thousands.
+    for (0..charges.len + 1) |_| {
+        while (follow(charges, is_known, values)) {}
+        var next: ?NodeId = null;
+        for (charges) |charge| {
+            if (stands(charge.ends[0], is_known, values) != null) continue;
+            next = for (charge.ends) |end| {
+                if (is_fed[end.index()]) break end;
+            } else next orelse charge.ends[1];
+            if (is_fed[next.?.index()]) break;
+        }
+        is_known[(next orelse break).index()] = true;
+    }
+    for (charges) |charge| {
+        const a = stands(charge.ends[0], is_known, values).?;
+        const b = stands(charge.ends[1], is_known, values).?;
+        if (@abs(a - b - charge.volts) > 1e-9 + 1e-6 * @max(@abs(a), @abs(b)))
+            return notes.refuse(files, .value, charge.place, "this capacitor cannot start at {d} V: by the .ic and the other capacitors its nodes start {d} V apart", .{ charge.volts, a - b });
+    }
+}
+
 // ---- private ----
+
+/// The volts of `node` before the first step; null while nothing says them.
+fn stands(node: NodeId, is_known: []const bool, values: []const f64) ?f64 {
+    if (node == core.circuit.ground) return 0;
+    return if (is_known[node.index()]) values[node.index()] else null;
+}
+
+/// Goes once over `charges` and gives each node that has a known one across its capacitor its volts; whether there was one.
+fn follow(charges: []const Charge, is_known: []bool, values: []f64) bool {
+    var moved = false;
+    for (charges) |charge| {
+        const a = stands(charge.ends[0], is_known, values);
+        const b = stands(charge.ends[1], is_known, values);
+        if ((a == null) == (b == null)) continue;
+        const node = charge.ends[if (a == null) 0 else 1];
+        values[node.index()] = if (a) |volts| volts - charge.volts else b.? + charge.volts;
+        is_known[node.index()] = true;
+        moved = true;
+    }
+    return moved;
+}
 
 /// Every link of `circuit`, the coils last.
 fn linksOf(arena: Allocator, circuit: *const Circuit) Allocator.Error![]const Link {
