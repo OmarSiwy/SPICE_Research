@@ -368,18 +368,53 @@ test "the noise of a transient at its moments, and what it leaves out is told" {
     }
 }
 
-test "too few harmonics for sharp edges are told, with how many to ask for" {
+test "too few harmonics for sharp edges are told, with how many to ask for, and what stands on the period says so" {
     // Oracle: the program itself, asked as it says: this inverter fails with 1 and with 32 harmonics and is solved with 64.
+    // The lines are counted by hand.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
+    const inverter = "inverter\n.model n nmos level=1 vto=0.4 kp=300u\n.model p pmos level=1 vto=-0.4 kp=120u\nvdd vdd 0 1.8\n" ++
+        "v1 a 0 pulse(0 1.8 0 20p 20p 480p 1n) ac 1\nmn b a 0 0 n w=2u l=0.2u\nmp b a vdd vdd p w=5u l=0.2u\nc1 b 0 1f\n";
+    for ([_]struct { []const u8, []const []const u8 }{
+        .{ ".hb 1g 32\n.hbac lin 1 1meg 1meg\n.hbnoise v(b) v1 lin 1 1meg 1meg\n", &.{ "ask for 64", "'.hb' this stands on", "'.hb' this stands on" } },
+        .{ ".pac 1g lin 1 1meg 1meg\n", &.{"ask with '.hb'"} },
+    }) |case| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, try arena.allocator().print("{s}{s}", .{ inverter, case[0] }));
+        for (told.statuses) |status| try testing.expect(status != .complete);
+        for (case[1], 9..) |words, line| {
+            errdefer std.debug.print("line {d}: {s}\n", .{ line, words });
+            for (notes.rows.items) |note| {
+                if (note.line == line and std.mem.find(u8, note.text, words) != null) break;
+            } else return error.NotTold;
+        }
+    }
+}
+
+test "a hundred harmonics are solved for and one more is refused by the core" {
+    // Oracle: by hand, 401 samples of a period and four for each harmonic asked for.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "room\nv1 a 0 sin(0 1 1k) ac 1\nr1 a b 1k\nc1 b 0 100n\n.hb 1k {d}\n";
+    const most = try answer(arena.allocator(), try arena.allocator().print(deck, .{100}));
+    try testing.expectEqual(101, most.results[0].npoints);
     var notes: frontend.Notes = .init(testing.allocator);
     defer notes.deinit();
-    const failed = try answerWith(arena.allocator(), &notes, "inverter\n.model n nmos level=1 vto=0.4 kp=300u\n.model p pmos level=1 vto=-0.4 kp=120u\nvdd vdd 0 1.8\n" ++
-        "v1 a 0 pulse(0 1.8 0 20p 20p 480p 1n)\nmn b a 0 0 n w=2u l=0.2u\nmp b a vdd vdd p w=5u l=0.2u\nc1 b 0 1f\n.hb 1g 32\n");
-    try testing.expect(failed.statuses[0] != .complete);
-    for (notes.rows.items) |note| {
-        if (std.mem.find(u8, note.text, "ask for 64") != null) break;
-    } else return error.NotTold;
+    const past = try answerWith(arena.allocator(), &notes, try arena.allocator().print(deck, .{101}));
+    try testing.expectEqual(.failed, past.statuses[0]);
+    try testing.expectEqualDeep(run.Refusal{ .excess = .{ .what = .harmonics, .asked = 202, .most = 200 } }, past.refusal.?);
+}
+
+test "two shooting cards of one deck take each its own steps" {
+    // Oracle: the counts on the cards, and the same card alone, to the bit.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "steps\nv1 a 0 sin(0 1 1k)\nr1 a b 1k\nc1 b 0 100n\n";
+    const both = try answer(arena.allocator(), deck ++ ".pss 1k 50\n.pss 1k 80\n.pss 1k 50\n");
+    for (both.results, [_]usize{ 51, 81, 51 }) |result, points| try testing.expectEqual(points, result.npoints);
+    const alone = try answer(arena.allocator(), deck ++ ".pss 1k 80\n");
+    try testing.expectEqualSlices(f64, alone.results[0].data, both.results[1].data);
 }
 
 test "what a circuit that repeats is not asked is refused by name" {

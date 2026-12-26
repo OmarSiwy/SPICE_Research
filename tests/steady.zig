@@ -455,6 +455,42 @@ test "PAC's sidebands are the collection's on the harmonic-balance orbit, and th
     }
 }
 
+test "what a period and a small signal about it have no room for is refused, and the most they have is run" {
+    // Oracle: by hand, `spectral.samples_max` samples of a period, two for a harmonic and one for the mean, and as many
+    // sidebands on each side as harmonics. The most of each comes to its end.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var circuit = try bench.driven(gpa);
+    defer circuit.deinit();
+    const Asked = struct { harmonics: u16 = 8, steps: u32 = 40, sidebands: u16 = 1, steady: plan.Steady = .harmonic_balance, refused: ?run.Refusal = null };
+    for ([_]Asked{
+        .{ .harmonics = 200 },
+        .{ .harmonics = 201, .refused = .{ .excess = .{ .what = .harmonics, .asked = 201, .most = 200 } } },
+        .{ .harmonics = 8, .sidebands = 8 },
+        .{ .harmonics = 8, .sidebands = 9, .refused = .{ .excess = .{ .what = .sidebands, .asked = 9, .most = 8 } } },
+        .{ .steady = .shooting, .steps = 401 },
+        .{ .steady = .shooting, .steps = 402, .refused = .{ .excess = .{ .what = .samples, .asked = 402, .most = 401 } } },
+    }) |asked| {
+        errdefer std.debug.print("{any}\n", .{asked});
+        const sweep: @FieldType(@typeInfo(@FieldType(run.Parameters, "pac")).pointer.child, "sweep") = .{ .scale = .linear, .points = 1, .start = 1e3, .stop = 1e3 };
+        const queries = [_]core.Query{ .{ .analysis = run.tagOf("pac"), .params = 0 }, .{ .analysis = run.tagOf("pnoise"), .params = 0 } };
+        const report = try runSession(gpa, arena.allocator(), &pool, &circuit, &queries, .{
+            .op = &.{.{}},
+            .pss = &.{.{ .period = 1.0 / fixture.driven.hertz, .harmonics = asked.harmonics, .steps = asked.steps }},
+            .pac = &.{.{ .source = .from(1), .sweep = sweep, .sidebands = asked.sidebands }},
+            .pnoise = &.{.{ .output = .from(4), .sweep = sweep }},
+        }, asked.steady, .{});
+        try testing.expectEqualDeep(asked.refused, report.refusals[0]);
+        try testing.expectEqual(asked.refused == null, report.statuses[0] == .complete);
+        // A noise has no sidebands to ask for too many of.
+        const noise_runs = asked.refused == null or asked.sidebands == 9;
+        try testing.expectEqual(noise_runs, report.statuses[1] == .complete);
+    }
+}
+
 test "PNOISE on the pumped circuit is the collection's 20.9988 nV/rtHz, and the stationary noise without the pump" {
     // Oracle: s08_sup.py's `pnoise(0.1, 8)` through the fixture, the figure round 3
     // confirmed by two independent routes (a 147-lane sideband-injection transient

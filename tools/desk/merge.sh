@@ -47,6 +47,8 @@ netlists() {
   say "$d/busy.sh" python3 -I research/frontend/command.py "$spice" || return 1
   # 200 formulas and 200 whole decks nobody thought of, drawn by a fixed seed: they found five silent faults on 25 December.
   say "$d/busy.sh" python3 -I research/frontend/drawn.py "$spice" || return 1
+  # Every kind of card in 1,548 spellings, against ngspice's kept answers: a new silent difference ends it. 3 s.
+  [ ! -e research/frontend/spellings.py ] || say "$d/busy.sh" python3 -I research/frontend/spellings.py "$spice" || return 1
   say "$d/busy.sh" python3 -I research/frontend/corpus.py "$spice" "$suite" known=research/frontend/verdicts.tsv || return 1
   for kit in "sky130A $HOME/.ciel/sky130A" "gf180mcuD $HOME/.volare/gf180mcuD"; do set -- $kit
     say "$d/busy.sh" python3 -I research/frontend/kits.py "$spice" - "$2" kept="$kept/$1" known="research/frontend/kits-$1.tsv" || return 1

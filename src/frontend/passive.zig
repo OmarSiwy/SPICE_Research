@@ -142,7 +142,7 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
             .tc2 => given.second = worth,
             .m => given.parallel = worth,
             .scale => given.scale = worth,
-            .dtemp => given.warmer = given.warmer orelse worth,
+            .dtemp => given.warmer = worth,
             .ic => {
                 if (letter == 'r') return refuse(evaluator, .unsupported, item.place, "a resistor has no 'ic'", .{});
                 if (around.settings.starts) given.start = worth else if (around.settings.moves) try evaluator.notes.once(&evaluator.outline.files, .ignored, item.place, idle_note);

@@ -8,6 +8,8 @@
 //! Contents:
 //! - `pub const Share = struct`: what the current of one coil adds to that of another.
 //! - `pub const Coupled = struct`: the coupled coils of a body.
+//!     - `pub fn scale(coupled: *const Coupled) f64`
+//! - `pub const sensed`: the siemens under the node that stands for a coil's current.
 //! - `pub fn of(elaborator: *Elaborator, template: *const Template, henries: []const f64) Error!Coupled`
 
 const std = @import("std");
@@ -27,10 +29,31 @@ pub const Coupled = struct {
     ranks: []const u32 = &.{},
     count: u32 = 0,
     shares: []const Share = &.{},
-    /// The card that makes a volt of an ampere, one a coil, and the one that turns it back, one a share.
+    /// The card that takes a coil's current to a node of its own, one a coil, and the one that turns that node's volts back,
+    /// one a share; one more a coil is the conductance under the node, `sensed` siemens. For coils coupled so tightly that
+    /// what is left of one beside the others is under `tight`, the wire gives volts for amperes and the node has none.
     wire: u32 = outlines.none,
     source: u32 = outlines.none,
+    is_tight: bool = false,
+
+    /// What a share is multiplied with: amperes over the volts of the node it reads.
+    pub fn scale(coupled: *const Coupled) f64 {
+        return if (coupled.is_tight) 1 else sensed;
+    }
 };
+
+/// The siemens under the node that stands for a coil's current, a megavolt an ampere. A held factor's solve stops at a
+/// thousandth of a node's test, 1 nV: at 1 S that was 1 nA into the coil's node, a whole test over a kiloohm, and thirty
+/// coils beside ten thousand transistors took 486 iterations for 300 (HF17's count, 25 December 2026); now 306.
+pub const sensed = 1e-6;
+
+/// The least that may be left of a coil, `1 - k^2` for a pair, where its current is sensed by an `F`. The node's row is in
+/// microsiemens, and what is left of it at the end of the elimination is that much of a millionth and what the circuit adds:
+/// under the least pivot of 1e-13 from `1 - k` = 5e-8 on, where no resistor lies in the coils' loop. An `H` has a row in
+/// ohms there, and sends the circuit to the exact factor. At 1e-3 a deck of diodes and tolerances of 1e-7, 1 nV and 1 fA was
+/// seen to end early by the `F` and not by the `H`, for a cause not known yet; the bound is a decade above.
+// ponytail: asked of a body and not of a group, for one `H` takes the held factor from the whole circuit; a form whose rows stay in ohms if tight coils ever stand beside ten thousand transistors.
+const tight = 1e-2;
 
 /// What of a coil's own share may be left by rounding where its couplings take all of it (`k = 1`).
 const rounding = 1e-9;
@@ -130,14 +153,22 @@ pub fn of(elaborator: *Elaborator, template: *const Template, henries: []const f
     }
     if (firstImpossible(matrix, members.len)) |rank| {
         const name = elaborator.outline.files.wordAt(coils[members[rank]]);
-        return elaborator.refuse(.value, reader.named.items[rank], "no coils are coupled so: '{s}' and those named before it would give more energy than they were given, without end", .{name});
+        const several = for (roots) |root| {
+            if (root != 1) break ", for 'm=' divides a coil and leaves what couples it as it was, as in ngspice";
+        } else "";
+        return elaborator.refuse(.value, reader.named.items[rank], "no coils are coupled so: '{s}' and those named before it would give more energy than they were given, without end{s}", .{ name, several });
     }
     if (shares.len == 0) return .{};
+    // On the diagonal stands now what is left of each coil beside those before it.
+    const is_tight = for (0..members.len) |rank| {
+        if (matrix[rank * members.len + rank] < tight) break true;
+    } else false;
     return .{
+        .is_tight = is_tight,
         .ranks = reader.ranks,
         .count = @intCast(members.len),
         .shares = shares,
-        .wire = try elaborator.linear('h', 1, 1, cards[0], cards[0]),
+        .wire = try elaborator.linear(if (is_tight) 'h' else 'f', 1, 1, cards[0], cards[0]),
         .source = try elaborator.linear('g', 1, 1, cards[0], cards[0]),
     };
 }
@@ -145,7 +176,7 @@ pub fn of(elaborator: *Elaborator, template: *const Template, henries: []const f
 // ---- private ----
 
 /// The first row of the symmetric `matrix`, of `count` rows with its lower half given, by which it has a negative
-/// direction; null for one that has none. The lower half is lost. A row that the ones before take up whole is allowed.
+/// direction; null for one that has none. Below the diagonal it is lost; on it stands what is left of each row. A row that the ones before take up whole is allowed.
 fn firstImpossible(matrix: []f64, count: usize) ?usize {
     for (0..count) |column| {
         const own = matrix[column * count + column];

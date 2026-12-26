@@ -67,7 +67,7 @@
         // What a front end calls: how long its session will take here, the ways to run it, the calibration, the log's records.
         .{ .name = "advise", .path = "src/advise/root.zig", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "assembly", "registry", "circuits", "bench_cards", "plan", "forecast", "calibrate", "run" } },
         // The netlist reader: a front end like any other, which nothing above it is. It asks the modules it imports for what any front end may.
-        .{ .name = "frontend", .path = "src/frontend/root.zig", .imports = .{ "core", "probe", "exec", "device", "plan", "run", "output" }, .link_libc = true },
+        .{ .name = "frontend", .path = "src/frontend/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "plan", "run", "output" }, .link_libc = true },
         // The documents a suite checks, embedded so that an edit to one reruns it.
         .{ .name = "documents", .path = "docs/documents.zig", .tested = false },
         // The bench beside the spine: runs a case of bench/, records its regions and names the weakest.

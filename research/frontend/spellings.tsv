@@ -1,0 +1,1549 @@
+# kind, spelling, card, ngspice 47's answer, what ours is beside it, why: spellings.py writes this file
+R	as it is	r1 a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5	0.3987917	same	
+R	upper case	R1 A B 1K TC1=1M TC2=2U M=2 SCALE=3 DTEMP=5	0.3987917	same	
+R	blanks round =	r1 a b 1k tc1 = 1m tc2 = 2u m = 2 scale = 3 dtemp = 5	0.3987917	same	
+R	= then blank	r1 a b 1k tc1= 1m tc2= 2u m= 2 scale= 3 dtemp= 5	0.3987917	same	
+R	carried on	r1 a b 1k tc1=1m tc2=2u m=2 scale=3\n+ dtemp=5	0.3987917	same	
+R	comma at the end	r1 a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5,	0.3987917	same	
+R	a number behind	r1 a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5 7		neither	
+R	a word behind	r1 a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5 zq		neither	
+R	a pair behind	r1 a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5 zq=7		neither	
+R	comment ;	r1 a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5 ; 7	0.3987917	same	
+R	comment $	r1 a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5 $ 7	0.3987917	same	
+R	comment //	r1 a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5 // 7	0.3987917	same	
+R	tc1 in braces	r1 a b 1k tc1={1m} tc2=2u m=2 scale=3 dtemp=5	0.3987917	same	
+R	tc1 in quotes	r1 a b 1k tc1='1m' tc2=2u m=2 scale=3 dtemp=5	0.3987917	same	
+R	tc1 twice	r1 a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5 tc1=1	0.09999925	same	
+R	tc1 without a value	r1 a b 1k tc1 tc2=2u m=2 scale=3 dtemp=5	0.399988	refused	
+R	tc1 empty	r1 a b 1k tc1= tc2=2u m=2 scale=3 dtemp=5		neither	
+R	tc1 as tc1*1	r1 a b 1k tc1=1m*1 tc2=2u m=2 scale=3 dtemp=5		alone	
+R	tc2 in braces	r1 a b 1k tc1=1m tc2={2u} m=2 scale=3 dtemp=5	0.3987917	same	
+R	tc2 in quotes	r1 a b 1k tc1=1m tc2='2u' m=2 scale=3 dtemp=5	0.3987917	same	
+R	tc2 twice	r1 a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5 tc2=1	0.02499531	same	
+R	tc2 without a value	r1 a b 1k tc1=1m tc2 m=2 scale=3 dtemp=5	0.3988036	refused	
+R	tc2 empty	r1 a b 1k tc1=1m tc2= m=2 scale=3 dtemp=5		neither	
+R	tc2 as tc2*1	r1 a b 1k tc1=1m tc2=2u*1 m=2 scale=3 dtemp=5		alone	
+R	m in braces	r1 a b 1k tc1=1m tc2=2u m={2} scale=3 dtemp=5	0.3987917	same	
+R	m in quotes	r1 a b 1k tc1=1m tc2=2u m='2' scale=3 dtemp=5	0.3987917	same	
+R	m twice	r1 a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5 m=1	0.2490567	same	
+R	m without a value	r1 a b 1k tc1=1m tc2=2u m scale=3 dtemp=5	0.0	refused	
+R	m empty	r1 a b 1k tc1=1m tc2=2u m= scale=3 dtemp=5		neither	
+R	m as m*1	r1 a b 1k tc1=1m tc2=2u m=2*1 scale=3 dtemp=5		alone	
+R	scale in braces	r1 a b 1k tc1=1m tc2=2u m=2 scale={3} dtemp=5	0.3987917	same	
+R	scale in quotes	r1 a b 1k tc1=1m tc2=2u m=2 scale='3' dtemp=5	0.3987917	same	
+R	scale twice	r1 a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5 scale=1	0.6655463	same	
+R	scale without a value	r1 a b 1k tc1=1m tc2=2u m=2 scale dtemp=5		neither	
+R	scale empty	r1 a b 1k tc1=1m tc2=2u m=2 scale= dtemp=5		neither	
+R	scale as scale*1	r1 a b 1k tc1=1m tc2=2u m=2 scale=3*1 dtemp=5		alone	
+R	dtemp in braces	r1 a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp={5}	0.3987917	same	
+R	dtemp in quotes	r1 a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp='5'	0.3987917	same	
+R	dtemp twice	r1 a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5 dtemp=1	0.3997597	same	
+R	dtemp without a value	r1 a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp	0.4	refused	
+R	dtemp empty	r1 a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=		neither	
+R	dtemp as dtemp*1	r1 a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5*1		alone	
+R	swap 1k tc1=1m	r1 a b tc1=1m 1k tc2=2u m=2 scale=3 dtemp=5		alone	
+R	swap tc1=1m tc2=2u	r1 a b 1k tc2=2u tc1=1m m=2 scale=3 dtemp=5	0.3987917	same	
+R	swap tc2=2u m=2	r1 a b 1k tc1=1m m=2 tc2=2u scale=3 dtemp=5	0.3987917	same	
+R	swap m=2 scale=3	r1 a b 1k tc1=1m tc2=2u scale=3 m=2 dtemp=5	0.3987917	same	
+R	swap scale=3 dtemp=5	r1 a b 1k tc1=1m tc2=2u m=2 dtemp=5 scale=3	0.3987917	same	
+R	without a	r1 b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5	0.0	refused	
+R	a twice	r1 a a b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5		neither	
+R	without b	r1 a 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5	0.0	refused	
+R	b twice	r1 a b b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5		neither	
+R	without 1k	r1 a b tc1=1m tc2=2u m=2 scale=3 dtemp=5	0.9999985	refused	
+R	1k twice	r1 a b 1k 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5	0.3987917	refused	
+R	without tc1=1m	r1 a b 1k tc2=2u m=2 scale=3 dtemp=5	0.399988	same	
+R	without tc2=2u	r1 a b 1k tc1=1m m=2 scale=3 dtemp=5	0.3988036	same	
+R	without m=2	r1 a b 1k tc1=1m tc2=2u scale=3 dtemp=5	0.2490567	same	
+R	without scale=3	r1 a b 1k tc1=1m tc2=2u m=2 dtemp=5	0.6655463	same	
+R	without dtemp=5	r1 a b 1k tc1=1m tc2=2u m=2 scale=3	0.4	same	
+R	comma behind a	r1 a,b 1k tc1=1m tc2=2u m=2 scale=3 dtemp=5	0.3987917	same	
+R	comma behind b	r1 a b,1k tc1=1m tc2=2u m=2 scale=3 dtemp=5	0.3987917	same	
+R	comma behind 1k	r1 a b 1k,tc1=1m tc2=2u m=2 scale=3 dtemp=5	0.3987917	same	
+R	comma behind tc1=1m	r1 a b 1k tc1=1m,tc2=2u m=2 scale=3 dtemp=5	0.3987917	same	
+R	comma behind tc2=2u	r1 a b 1k tc1=1m tc2=2u,m=2 scale=3 dtemp=5	0.3987917	same	
+R	comma behind m=2	r1 a b 1k tc1=1m tc2=2u m=2,scale=3 dtemp=5	0.3987917	same	
+R	comma behind scale=3	r1 a b 1k tc1=1m tc2=2u m=2 scale=3,dtemp=5	0.3987917	same	
+Rmod	as it is	r1 a b rm l=10u w=2u	0.6666667	same	
+Rmod	upper case	R1 A B RM L=10U W=2U	0.6666667	same	
+Rmod	blanks round =	r1 a b rm l = 10u w = 2u	0.6666667	same	
+Rmod	= then blank	r1 a b rm l= 10u w= 2u	0.6666667	same	
+Rmod	carried on	r1 a b rm l=10u\n+ w=2u	0.6666667	same	
+Rmod	comma at the end	r1 a b rm l=10u w=2u,	0.6666667	same	
+Rmod	a number behind	r1 a b rm l=10u w=2u 7		alone	
+Rmod	a word behind	r1 a b rm l=10u w=2u zq		neither	
+Rmod	a pair behind	r1 a b rm l=10u w=2u zq=7		neither	
+Rmod	comment ;	r1 a b rm l=10u w=2u ; 7	0.6666667	same	
+Rmod	comment $	r1 a b rm l=10u w=2u $ 7	0.6666667	same	
+Rmod	comment //	r1 a b rm l=10u w=2u // 7	0.6666667	same	
+Rmod	l in braces	r1 a b rm l={10u} w=2u	0.6666667	same	
+Rmod	l in quotes	r1 a b rm l='10u' w=2u	0.6666667	same	
+Rmod	l twice	r1 a b rm l=10u w=2u l=1	1.99996e-05	same	
+Rmod	l without a value	r1 a b rm l w=2u	0.999999	refused	
+Rmod	l empty	r1 a b rm l= w=2u		neither	
+Rmod	l as l*1	r1 a b rm l=10u*1 w=2u		alone	
+Rmod	w in braces	r1 a b rm l=10u w={2u}	0.6666667	same	
+Rmod	w in quotes	r1 a b rm l=10u w='2u'	0.6666667	same	
+Rmod	w twice	r1 a b rm l=10u w=2u w=1	0.999999	same	
+Rmod	w without a value	r1 a b rm l=10u w	0.999999	refused	
+Rmod	w empty	r1 a b rm l=10u w=		neither	
+Rmod	w as w*1	r1 a b rm l=10u w=2u*1		alone	
+Rmod	swap rm l=10u	r1 a b l=10u rm w=2u		alone	
+Rmod	swap l=10u w=2u	r1 a b rm w=2u l=10u	0.6666667	same	
+Rmod	without a	r1 b rm l=10u w=2u	0.0	refused	
+Rmod	a twice	r1 a a b rm l=10u w=2u		neither	
+Rmod	without b	r1 a rm l=10u w=2u	0.0	refused	
+Rmod	b twice	r1 a b b rm l=10u w=2u		neither	
+Rmod	without rm	r1 a b l=10u w=2u	0.999999	refused	
+Rmod	rm twice	r1 a b rm rm l=10u w=2u		alone	
+Rmod	without l=10u	r1 a b rm w=2u	0.6666667	same	
+Rmod	without w=2u	r1 a b rm l=10u	0.9090909	same	
+Rmod	comma behind a	r1 a,b rm l=10u w=2u		alone	
+Rmod	comma behind b	r1 a b,rm l=10u w=2u		alone	
+Rmod	comma behind rm	r1 a b rm,l=10u w=2u		alone	
+Rmod	comma behind l=10u	r1 a b rm l=10u,w=2u	0.6666667	same	
+C	as it is	c1 a b 100p tc1=1m m=2 scale=3 dtemp=5	0.966889	same	
+C	upper case	C1 A B 100P TC1=1M M=2 SCALE=3 DTEMP=5	0.966889	same	
+C	blanks round =	c1 a b 100p tc1 = 1m m = 2 scale = 3 dtemp = 5	0.966889	same	
+C	= then blank	c1 a b 100p tc1= 1m m= 2 scale= 3 dtemp= 5	0.966889	same	
+C	carried on	c1 a b 100p tc1=1m m=2 scale=3\n+ dtemp=5	0.966889	same	
+C	comma at the end	c1 a b 100p tc1=1m m=2 scale=3 dtemp=5,	0.966889	same	
+C	a number behind	c1 a b 100p tc1=1m m=2 scale=3 dtemp=5 7		neither	
+C	a word behind	c1 a b 100p tc1=1m m=2 scale=3 dtemp=5 zq		neither	
+C	a pair behind	c1 a b 100p tc1=1m m=2 scale=3 dtemp=5 zq=7		neither	
+C	comment ;	c1 a b 100p tc1=1m m=2 scale=3 dtemp=5 ; 7	0.966889	same	
+C	comment $	c1 a b 100p tc1=1m m=2 scale=3 dtemp=5 $ 7	0.966889	same	
+C	comment //	c1 a b 100p tc1=1m m=2 scale=3 dtemp=5 // 7	0.966889	same	
+C	tc1 in braces	c1 a b 100p tc1={1m} m=2 scale=3 dtemp=5	0.966889	same	
+C	tc1 in quotes	c1 a b 100p tc1='1m' m=2 scale=3 dtemp=5	0.966889	same	
+C	tc1 twice	c1 a b 100p tc1=1m m=2 scale=3 dtemp=5 tc1=1	0.999024	same	
+C	tc1 without a value	c1 a b 100p tc1 m=2 scale=3 dtemp=5	0.966573	refused	
+C	tc1 empty	c1 a b 100p tc1= m=2 scale=3 dtemp=5		neither	
+C	tc1 as tc1*1	c1 a b 100p tc1=1m*1 m=2 scale=3 dtemp=5		alone	
+C	m in braces	c1 a b 100p tc1=1m m={2} scale=3 dtemp=5	0.966889	same	
+C	m in quotes	c1 a b 100p tc1=1m m='2' scale=3 dtemp=5	0.966889	same	
+C	m twice	c1 a b 100p tc1=1m m=2 scale=3 dtemp=5 m=1	0.884348	same	
+C	m without a value	c1 a b 100p tc1=1m m scale=3 dtemp=5	0.0	refused	
+C	m empty	c1 a b 100p tc1=1m m= scale=3 dtemp=5		neither	
+C	m as m*1	c1 a b 100p tc1=1m m=2*1 scale=3 dtemp=5		alone	
+C	scale in braces	c1 a b 100p tc1=1m m=2 scale={3} dtemp=5	0.966889	same	
+C	scale in quotes	c1 a b 100p tc1=1m m=2 scale='3' dtemp=5	0.966889	same	
+C	scale twice	c1 a b 100p tc1=1m m=2 scale=3 dtemp=5 scale=1	0.783989	same	
+C	scale without a value	c1 a b 100p tc1=1m m=2 scale dtemp=5	0.0	refused	
+C	scale empty	c1 a b 100p tc1=1m m=2 scale= dtemp=5		neither	
+C	scale as scale*1	c1 a b 100p tc1=1m m=2 scale=3*1 dtemp=5		alone	
+C	dtemp in braces	c1 a b 100p tc1=1m m=2 scale=3 dtemp={5}	0.966889	same	
+C	dtemp in quotes	c1 a b 100p tc1=1m m=2 scale=3 dtemp='5'	0.966889	same	
+C	dtemp twice	c1 a b 100p tc1=1m m=2 scale=3 dtemp=5 dtemp=1	0.966636	same	
+C	dtemp without a value	c1 a b 100p tc1=1m m=2 scale=3 dtemp	0.966573	refused	
+C	dtemp empty	c1 a b 100p tc1=1m m=2 scale=3 dtemp=		neither	
+C	dtemp as dtemp*1	c1 a b 100p tc1=1m m=2 scale=3 dtemp=5*1		alone	
+C	swap 100p tc1=1m	c1 a b tc1=1m 100p m=2 scale=3 dtemp=5		alone	
+C	swap tc1=1m m=2	c1 a b 100p m=2 tc1=1m scale=3 dtemp=5	0.966889	same	
+C	swap m=2 scale=3	c1 a b 100p tc1=1m scale=3 m=2 dtemp=5	0.966889	same	
+C	swap scale=3 dtemp=5	c1 a b 100p tc1=1m m=2 dtemp=5 scale=3	0.966889	same	
+C	without a	c1 b 100p tc1=1m m=2 scale=3 dtemp=5		neither	
+C	a twice	c1 a a b 100p tc1=1m m=2 scale=3 dtemp=5		neither	
+C	without b	c1 a 100p tc1=1m m=2 scale=3 dtemp=5		neither	
+C	b twice	c1 a b b 100p tc1=1m m=2 scale=3 dtemp=5		neither	
+C	without 100p	c1 a b tc1=1m m=2 scale=3 dtemp=5	0.0	refused	
+C	100p twice	c1 a b 100p 100p tc1=1m m=2 scale=3 dtemp=5	0.966889	refused	
+C	without tc1=1m	c1 a b 100p m=2 scale=3 dtemp=5	0.966573	same	
+C	without m=2	c1 a b 100p tc1=1m scale=3 dtemp=5	0.884348	same	
+C	without scale=3	c1 a b 100p tc1=1m m=2 dtemp=5	0.783989	same	
+C	without dtemp=5	c1 a b 100p tc1=1m m=2 scale=3	0.966573	same	
+C	comma behind a	c1 a,b 100p tc1=1m m=2 scale=3 dtemp=5	0.966889	same	
+C	comma behind b	c1 a b,100p tc1=1m m=2 scale=3 dtemp=5	0.966889	same	
+C	comma behind 100p	c1 a b 100p,tc1=1m m=2 scale=3 dtemp=5	0.966889	same	
+C	comma behind tc1=1m	c1 a b 100p tc1=1m,m=2 scale=3 dtemp=5	0.966889	same	
+C	comma behind m=2	c1 a b 100p tc1=1m m=2,scale=3 dtemp=5	0.966889	same	
+C	comma behind scale=3	c1 a b 100p tc1=1m m=2 scale=3,dtemp=5	0.966889	same	
+L	as it is	l1 a b 100u m=2 scale=3	0.727727	same	
+L	upper case	L1 A B 100U M=2 SCALE=3	0.727727	same	
+L	blanks round =	l1 a b 100u m = 2 scale = 3	0.727727	same	
+L	= then blank	l1 a b 100u m= 2 scale= 3	0.727727	same	
+L	carried on	l1 a b 100u m=2\n+ scale=3	0.727727	same	
+L	comma at the end	l1 a b 100u m=2 scale=3,	0.727727	same	
+L	a number behind	l1 a b 100u m=2 scale=3 7		neither	
+L	a word behind	l1 a b 100u m=2 scale=3 zq		neither	
+L	a pair behind	l1 a b 100u m=2 scale=3 zq=7		neither	
+L	comment ;	l1 a b 100u m=2 scale=3 ; 7	0.727727	same	
+L	comment $	l1 a b 100u m=2 scale=3 $ 7	0.727727	same	
+L	comment //	l1 a b 100u m=2 scale=3 // 7	0.727727	same	
+L	m in braces	l1 a b 100u m={2} scale=3	0.727727	same	
+L	m in quotes	l1 a b 100u m='2' scale=3	0.727727	same	
+L	m twice	l1 a b 100u m=2 scale=3 m=1	0.46865	same	
+L	m without a value	l1 a b 100u m scale=3		neither	
+L	m empty	l1 a b 100u m= scale=3		neither	
+L	m as m*1	l1 a b 100u m=2*1 scale=3		alone	
+L	scale in braces	l1 a b 100u m=2 scale={3}	0.727727	same	
+L	scale in quotes	l1 a b 100u m=2 scale='3'	0.727727	same	
+L	scale twice	l1 a b 100u m=2 scale=3 scale=1	0.954028	same	
+L	scale without a value	l1 a b 100u m=2 scale	1.0	refused	
+L	scale empty	l1 a b 100u m=2 scale=		neither	
+L	scale as scale*1	l1 a b 100u m=2 scale=3*1		alone	
+L	swap 100u m=2	l1 a b m=2 100u scale=3		alone	
+L	swap m=2 scale=3	l1 a b 100u scale=3 m=2	0.727727	same	
+L	without a	l1 b 100u m=2 scale=3	0.0	refused	
+L	a twice	l1 a a b 100u m=2 scale=3		neither	
+L	without b	l1 a 100u m=2 scale=3	0.0	refused	
+L	b twice	l1 a b b 100u m=2 scale=3		neither	
+L	without 100u	l1 a b m=2 scale=3	1.0	refused	
+L	100u twice	l1 a b 100u 100u m=2 scale=3	0.727727	refused	
+L	without m=2	l1 a b 100u scale=3	0.46865	same	
+L	without scale=3	l1 a b 100u m=2	0.954028	same	
+L	comma behind a	l1 a,b 100u m=2 scale=3	0.727727	same	
+L	comma behind b	l1 a b,100u m=2 scale=3	0.727727	same	
+L	comma behind 100u	l1 a b 100u,m=2 scale=3	0.727727	same	
+L	comma behind m=2	l1 a b 100u m=2,scale=3	0.727727	same	
+Vpulse	as it is	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 3u 10u)	2.0	same	
+Vpulse	upper case	V1 B 0 DC 1 PULSE(0 2 1U 1U 1U 3U 10U)	2.0	same	
+Vpulse	blanks round =	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 3u 10u)	2.0	same	
+Vpulse	= then blank	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 3u 10u)	2.0	same	
+Vpulse	carried on	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 3u\n+ 10u)	2.0	same	
+Vpulse	comma at the end	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 3u 10u),	2.0	same	
+Vpulse	a number behind	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 3u 10u) 7	2.0	refused	
+Vpulse	a word behind	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 3u 10u) zq		neither	
+Vpulse	a pair behind	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 3u 10u) zq=7		neither	
+Vpulse	comment ;	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 3u 10u) ; 7	2.0	same	
+Vpulse	comment $	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 3u 10u) $ 7	2.0	same	
+Vpulse	comment //	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 3u 10u) // 7	2.0	same	
+Vpulse	no brackets	v1 b 0 dc 1 pulse 0 2 1u 1u 1u 3u 10u 	2.0	same	
+Vpulse	commas inside	v1 b 0 dc 1 pulse(0,2,1u,1u,1u,3u,10u)	2.0	same	
+Vpulse	blank before (	v1 b 0 dc 1 pulse (0 2 1u 1u 1u 3u 10u)	2.0	same	
+Vpulse	blanks inside	v1 b 0 dc 1 pulse( 0 2 1u 1u 1u 3u 10u )	2.0	same	
+Vpulse	last left out	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 3u)	2.0	same	
+Vpulse	one more inside	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 3u 10u 7)	2.0	refused	
+Vpulse	swap 1u 3u	v1 b 0 dc 1 pulse(0 2 1u 1u 3u 1u 10u)	0.733333	same	
+Vpulse	swap 3u 10u)	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 10u) 3u	1.8	refused	
+Vpulse	without b	v1 0 dc 1 pulse(0 2 1u 1u 1u 3u 10u)	0.0	same	
+Vpulse	b twice	v1 b b 0 dc 1 pulse(0 2 1u 1u 1u 3u 10u)		neither	
+Vpulse	without 0	v1 b dc 1 pulse(0 2 1u 1u 1u 3u 10u)	0.0	same	
+Vpulse	0 twice	v1 b 0 0 dc 1 pulse(0 2 1u 1u 1u 3u 10u)	2.0	refused	
+Vpulse	without dc	v1 b 0 1 pulse(0 2 1u 1u 1u 3u 10u)	2.0	same	
+Vpulse	dc twice	v1 b 0 dc dc 1 pulse(0 2 1u 1u 1u 3u 10u)	2.0	refused	
+Vpulse	without 1	v1 b 0 dc pulse(0 2 1u 1u 1u 3u 10u)	2.0	refused	
+Vpulse	1 twice	v1 b 0 dc 1 1 pulse(0 2 1u 1u 1u 3u 10u)		neither	
+Vpulse	without pulse(0	v1 b 0 dc 1 2 1u 1u 1u 3u 10u)		neither	
+Vpulse	pulse(0 twice	v1 b 0 dc 1 pulse(0 pulse(0 2 1u 1u 1u 3u 10u)		neither	
+Vpulse	without 2	v1 b 0 dc 1 pulse(0 1u 1u 1u 3u 10u)	1e-06	same	
+Vpulse	2 twice	v1 b 0 dc 1 pulse(0 2 2 1u 1u 1u 3u 10u)	0.0	refused	
+Vpulse	without 1u	v1 b 0 dc 1 pulse(0 2 1u 1u 3u 10u)	2.0	same	
+Vpulse	1u twice	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 1u 3u 10u)	0.0	refused	
+Vpulse	without 1u	v1 b 0 dc 1 pulse(0 2 1u 1u 3u 10u)	2.0	same	
+Vpulse	1u twice	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 1u 3u 10u)	0.0	refused	
+Vpulse	without 1u	v1 b 0 dc 1 pulse(0 2 1u 1u 3u 10u)	2.0	same	
+Vpulse	1u twice	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 1u 3u 10u)	0.0	refused	
+Vpulse	without 3u	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 10u)	2.0	same	
+Vpulse	3u twice	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 3u 3u 10u)	0.0	refused	
+Vpulse	without 10u)	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 3u	2.0	refused	
+Vpulse	10u) twice	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 3u 10u) 10u)	0.0	refused	
+Vpulse	comma behind b	v1 b,0 dc 1 pulse(0 2 1u 1u 1u 3u 10u)	2.0	same	
+Vpulse	comma behind 0	v1 b 0,dc 1 pulse(0 2 1u 1u 1u 3u 10u)	2.0	same	
+Vpulse	comma behind dc	v1 b 0 dc,1 pulse(0 2 1u 1u 1u 3u 10u)	2.0	refused	
+Vpulse	comma behind 1	v1 b 0 dc 1,pulse(0 2 1u 1u 1u 3u 10u)	2.0	same	
+Vpulse	comma behind pulse(0	v1 b 0 dc 1 pulse(0,2 1u 1u 1u 3u 10u)	2.0	same	
+Vpulse	comma behind 2	v1 b 0 dc 1 pulse(0 2,1u 1u 1u 3u 10u)	2.0	same	
+Vpulse	comma behind 1u	v1 b 0 dc 1 pulse(0 2 1u,1u 1u 3u 10u)	2.0	same	
+Vpulse	comma behind 1u	v1 b 0 dc 1 pulse(0 2 1u 1u,1u 3u 10u)	2.0	same	
+Vpulse	comma behind 1u	v1 b 0 dc 1 pulse(0 2 1u 1u 1u,3u 10u)	2.0	same	
+Vpulse	comma behind 3u	v1 b 0 dc 1 pulse(0 2 1u 1u 1u 3u,10u)	2.0	same	
+Vsin	as it is	v1 b 0 sin(1 2 100k 1u 1e4 30)	-0.781885	same	
+Vsin	upper case	V1 B 0 SIN(1 2 100K 1U 1E4 30)	-0.781885	same	
+Vsin	blanks round =	v1 b 0 sin(1 2 100k 1u 1e4 30)	-0.781885	same	
+Vsin	= then blank	v1 b 0 sin(1 2 100k 1u 1e4 30)	-0.781885	same	
+Vsin	carried on	v1 b 0 sin(1 2 100k 1u 1e4\n+ 30)	-0.781885	same	
+Vsin	comma at the end	v1 b 0 sin(1 2 100k 1u 1e4 30),	-0.781885	same	
+Vsin	a number behind	v1 b 0 sin(1 2 100k 1u 1e4 30) 7	-0.781885	same	
+Vsin	a word behind	v1 b 0 sin(1 2 100k 1u 1e4 30) zq		neither	
+Vsin	a pair behind	v1 b 0 sin(1 2 100k 1u 1e4 30) zq=7		neither	
+Vsin	comment ;	v1 b 0 sin(1 2 100k 1u 1e4 30) ; 7	-0.781885	same	
+Vsin	comment $	v1 b 0 sin(1 2 100k 1u 1e4 30) $ 7	-0.781885	same	
+Vsin	comment //	v1 b 0 sin(1 2 100k 1u 1e4 30) // 7	-0.781885	same	
+Vsin	no brackets	v1 b 0 sin 1 2 100k 1u 1e4 30 	-0.781885	same	
+Vsin	commas inside	v1 b 0 sin(1,2,100k,1u,1e4,30)	-0.781885	same	
+Vsin	blank before (	v1 b 0 sin (1 2 100k 1u 1e4 30)	-0.781885	same	
+Vsin	blanks inside	v1 b 0 sin( 1 2 100k 1u 1e4 30 )	-0.781885	same	
+Vsin	last left out	v1 b 0 sin(1 2 100k 1u 1e4)	-0.812541	same	
+Vsin	one more inside	v1 b 0 sin(1 2 100k 1u 1e4 30 7)	-0.781885	refused	
+Vsin	swap 1u 1e4	v1 b 0 sin(1 2 100k 1e4 1u 30)	2.0	same	
+Vsin	swap 1e4 30)	v1 b 0 sin(1 2 100k 1u 30) 1e4	1.11075	SILENT	nonsense: a number behind the bracket
+Vsin	without b	v1 0 sin(1 2 100k 1u 1e4 30)		neither	
+Vsin	b twice	v1 b b 0 sin(1 2 100k 1u 1e4 30)		neither	
+Vsin	without 0	v1 b sin(1 2 100k 1u 1e4 30)		neither	
+Vsin	0 twice	v1 b 0 0 sin(1 2 100k 1u 1e4 30)	-0.781885	same	
+Vsin	without sin(1	v1 b 0 2 100k 1u 1e4 30)		neither	
+Vsin	sin(1 twice	v1 b 0 sin(1 sin(1 2 100k 1u 1e4 30)		neither	
+Vsin	without 2	v1 b 0 sin(1 100k 1u 1e4 30)	1.0	same	
+Vsin	2 twice	v1 b 0 sin(1 2 2 100k 1u 1e4 30)	-0.969616	refused	
+Vsin	without 100k	v1 b 0 sin(1 2 1u 1e4 30)	1.0	same	
+Vsin	100k twice	v1 b 0 sin(1 2 100k 100k 1u 1e4 30)	-0.969616	refused	
+Vsin	without 1u	v1 b 0 sin(1 2 100k 1e4 30)	1.0	same	
+Vsin	1u twice	v1 b 0 sin(1 2 100k 1u 1u 1e4 30)	1.11077	refused	
+Vsin	without 1e4	v1 b 0 sin(1 2 100k 1u 30)	-0.94616	same	
+Vsin	1e4 twice	v1 b 0 sin(1 2 100k 1u 1e4 1e4 30)	1.10317	refused	
+Vsin	without 30)	v1 b 0 sin(1 2 100k 1u 1e4	-0.812541	refused	
+Vsin	30) twice	v1 b 0 sin(1 2 100k 1u 1e4 30) 30)	-0.781885	same	
+Vsin	comma behind b	v1 b,0 sin(1 2 100k 1u 1e4 30)	-0.781885	same	
+Vsin	comma behind 0	v1 b 0,sin(1 2 100k 1u 1e4 30)	-0.781885	same	
+Vsin	comma behind sin(1	v1 b 0 sin(1,2 100k 1u 1e4 30)	-0.781885	same	
+Vsin	comma behind 2	v1 b 0 sin(1 2,100k 1u 1e4 30)	-0.781885	same	
+Vsin	comma behind 100k	v1 b 0 sin(1 2 100k,1u 1e4 30)	-0.781885	same	
+Vsin	comma behind 1u	v1 b 0 sin(1 2 100k 1u,1e4 30)	-0.781885	same	
+Vsin	comma behind 1e4	v1 b 0 sin(1 2 100k 1u 1e4,30)	-0.781885	same	
+Vpwl	as it is	v1 b 0 pwl(0 0 1u 1 2u 3 9u 5)	3.82857	same	
+Vpwl	upper case	V1 B 0 PWL(0 0 1U 1 2U 3 9U 5)	3.82857	same	
+Vpwl	blanks round =	v1 b 0 pwl(0 0 1u 1 2u 3 9u 5)	3.82857	same	
+Vpwl	= then blank	v1 b 0 pwl(0 0 1u 1 2u 3 9u 5)	3.82857	same	
+Vpwl	carried on	v1 b 0 pwl(0 0 1u 1 2u 3 9u\n+ 5)	3.82857	same	
+Vpwl	comma at the end	v1 b 0 pwl(0 0 1u 1 2u 3 9u 5),	3.82857	same	
+Vpwl	a number behind	v1 b 0 pwl(0 0 1u 1 2u 3 9u 5) 7	3.82857	same	
+Vpwl	a word behind	v1 b 0 pwl(0 0 1u 1 2u 3 9u 5) zq		neither	
+Vpwl	a pair behind	v1 b 0 pwl(0 0 1u 1 2u 3 9u 5) zq=7		neither	
+Vpwl	comment ;	v1 b 0 pwl(0 0 1u 1 2u 3 9u 5) ; 7	3.82857	same	
+Vpwl	comment $	v1 b 0 pwl(0 0 1u 1 2u 3 9u 5) $ 7	3.82857	same	
+Vpwl	comment //	v1 b 0 pwl(0 0 1u 1 2u 3 9u 5) // 7	3.82857	same	
+Vpwl	no brackets	v1 b 0 pwl 0 0 1u 1 2u 3 9u 5 	3.82857	same	
+Vpwl	commas inside	v1 b 0 pwl(0,0,1u,1,2u,3,9u,5)	3.82857	same	
+Vpwl	blank before (	v1 b 0 pwl (0 0 1u 1 2u 3 9u 5)	3.82857	same	
+Vpwl	blanks inside	v1 b 0 pwl( 0 0 1u 1 2u 3 9u 5 )	3.82857	same	
+Vpwl	last left out	v1 b 0 pwl(0 0 1u 1 2u 3 9u)	1.75714	refused	
+Vpwl	one more inside	v1 b 0 pwl(0 0 1u 1 2u 3 9u 5 7)	3.82857	refused	
+Vpwl	swap 3 9u	v1 b 0 pwl(0 0 1u 1 2u 9u 3 5)	1.38333e-05	same	
+Vpwl	swap 9u 5)	v1 b 0 pwl(0 0 1u 1 2u 3 5) 9u	3.0	refused	
+Vpwl	without b	v1 0 pwl(0 0 1u 1 2u 3 9u 5)		neither	
+Vpwl	b twice	v1 b b 0 pwl(0 0 1u 1 2u 3 9u 5)		neither	
+Vpwl	without 0	v1 b pwl(0 0 1u 1 2u 3 9u 5)		neither	
+Vpwl	0 twice	v1 b 0 0 pwl(0 0 1u 1 2u 3 9u 5)	3.82857	same	
+Vpwl	without pwl(0	v1 b 0 0 1u 1 2u 3 9u 5)		neither	
+Vpwl	pwl(0 twice	v1 b 0 pwl(0 pwl(0 0 1u 1 2u 3 9u 5)		neither	
+Vpwl	without 0	v1 b 0 pwl(0 1u 1 2u 3 9u 5)	1e-06	refused	
+Vpwl	0 twice	v1 b 0 pwl(0 0 0 1u 1 2u 3 9u 5)	1e-06	refused	
+Vpwl	without 1u	v1 b 0 pwl(0 0 1 2u 3 9u 5)	9.8e-12	refused	
+Vpwl	1u twice	v1 b 0 pwl(0 0 1u 1u 1 2u 3 9u 5)	1e-06	refused	
+Vpwl	without 1	v1 b 0 pwl(0 0 1u 2u 3 9u 5)	2.00001e-06	refused	
+Vpwl	1 twice	v1 b 0 pwl(0 0 1u 1 1 2u 3 9u 5)	0.999996	refused	
+Vpwl	without 2u	v1 b 0 pwl(0 0 1u 1 3 9u 5)	0.999999	refused	
+Vpwl	2u twice	v1 b 0 pwl(0 0 1u 1 2u 2u 3 9u 5)	2.00001e-06	refused	
+Vpwl	without 3	v1 b 0 pwl(0 0 1u 1 2u 9u 5)	8.99999e-06	refused	
+Vpwl	3 twice	v1 b 0 pwl(0 0 1u 1 2u 3 3 9u 5)	3.0	refused	
+Vpwl	without 9u	v1 b 0 pwl(0 0 1u 1 2u 3 5)	3.0	refused	
+Vpwl	9u twice	v1 b 0 pwl(0 0 1u 1 2u 3 9u 9u 5)	1.75715	refused	
+Vpwl	without 5)	v1 b 0 pwl(0 0 1u 1 2u 3 9u	1.75714	refused	
+Vpwl	5) twice	v1 b 0 pwl(0 0 1u 1 2u 3 9u 5) 5)	3.82857	same	
+Vpwl	comma behind b	v1 b,0 pwl(0 0 1u 1 2u 3 9u 5)	3.82857	same	
+Vpwl	comma behind 0	v1 b 0,pwl(0 0 1u 1 2u 3 9u 5)	3.82857	same	
+Vpwl	comma behind pwl(0	v1 b 0 pwl(0,0 1u 1 2u 3 9u 5)	3.82857	same	
+Vpwl	comma behind 0	v1 b 0 pwl(0 0,1u 1 2u 3 9u 5)	3.82857	same	
+Vpwl	comma behind 1u	v1 b 0 pwl(0 0 1u,1 2u 3 9u 5)	3.82857	same	
+Vpwl	comma behind 1	v1 b 0 pwl(0 0 1u 1,2u 3 9u 5)	3.82857	same	
+Vpwl	comma behind 2u	v1 b 0 pwl(0 0 1u 1 2u,3 9u 5)	3.82857	same	
+Vpwl	comma behind 3	v1 b 0 pwl(0 0 1u 1 2u 3,9u 5)	3.82857	same	
+Vpwl	comma behind 9u	v1 b 0 pwl(0 0 1u 1 2u 3 9u,5)	3.82857	same	
+Vexp	as it is	v1 b 0 exp(0 2 1u 1u 4u 1u)	0.773053	same	
+Vexp	upper case	V1 B 0 EXP(0 2 1U 1U 4U 1U)	0.773053	same	
+Vexp	blanks round =	v1 b 0 exp(0 2 1u 1u 4u 1u)	0.773053	same	
+Vexp	= then blank	v1 b 0 exp(0 2 1u 1u 4u 1u)	0.773053	same	
+Vexp	carried on	v1 b 0 exp(0 2 1u 1u 4u\n+ 1u)	0.773053	same	
+Vexp	comma at the end	v1 b 0 exp(0 2 1u 1u 4u 1u),	0.773053	same	
+Vexp	a number behind	v1 b 0 exp(0 2 1u 1u 4u 1u) 7	0.773053	same	
+Vexp	a word behind	v1 b 0 exp(0 2 1u 1u 4u 1u) zq		neither	
+Vexp	a pair behind	v1 b 0 exp(0 2 1u 1u 4u 1u) zq=7		neither	
+Vexp	comment ;	v1 b 0 exp(0 2 1u 1u 4u 1u) ; 7	0.773053	same	
+Vexp	comment $	v1 b 0 exp(0 2 1u 1u 4u 1u) $ 7	0.773053	same	
+Vexp	comment //	v1 b 0 exp(0 2 1u 1u 4u 1u) // 7	0.773053	same	
+Vexp	no brackets	v1 b 0 exp 0 2 1u 1u 4u 1u 	0.773053	same	
+Vexp	commas inside	v1 b 0 exp(0,2,1u,1u,4u,1u)	0.773053	same	
+Vexp	blank before (	v1 b 0 exp (0 2 1u 1u 4u 1u)	0.773053	same	
+Vexp	blanks inside	v1 b 0 exp( 0 2 1u 1u 4u 1u )	0.773053	same	
+Vexp	last left out	v1 b 0 exp(0 2 1u 1u 4u)	-0.0402424	same	
+Vexp	one more inside	v1 b 0 exp(0 2 1u 1u 4u 1u 7)	0.773053	refused	
+Vexp	swap 1u 4u	v1 b 0 exp(0 2 1u 4u 1u 1u)	-0.713904	same	
+Vexp	swap 4u 1u)	v1 b 0 exp(0 2 1u 1u 1u) 4u	0.713904	SILENT	nonsense: a number behind the bracket
+Vexp	without b	v1 0 exp(0 2 1u 1u 4u 1u)		neither	
+Vexp	b twice	v1 b b 0 exp(0 2 1u 1u 4u 1u)		neither	
+Vexp	without 0	v1 b exp(0 2 1u 1u 4u 1u)		neither	
+Vexp	0 twice	v1 b 0 0 exp(0 2 1u 1u 4u 1u)	0.773053	same	
+Vexp	without exp(0	v1 b 0 2 1u 1u 4u 1u)		neither	
+Vexp	exp(0 twice	v1 b 0 exp(0 exp(0 2 1u 1u 4u 1u)		neither	
+Vexp	without 2	v1 b 0 exp(0 1u 1u 4u 1u)	-3.77204e-07	same	
+Vexp	2 twice	v1 b 0 exp(0 2 2 1u 1u 4u 1u)	0.0	refused	
+Vexp	without 1u	v1 b 0 exp(0 2 1u 4u 1u)	-0.754409	same	
+Vexp	1u twice	v1 b 0 exp(0 2 1u 1u 1u 4u 1u)	0.713904	refused	
+Vexp	without 1u	v1 b 0 exp(0 2 1u 4u 1u)	-0.754409	same	
+Vexp	1u twice	v1 b 0 exp(0 2 1u 1u 1u 4u 1u)	0.713904	refused	
+Vexp	without 4u	v1 b 0 exp(0 2 1u 1u 1u)	-0.0405046	same	
+Vexp	4u twice	v1 b 0 exp(0 2 1u 1u 4u 4u 1u)	1.55658	refused	
+Vexp	without 1u)	v1 b 0 exp(0 2 1u 1u 4u	-0.0402424	refused	
+Vexp	1u) twice	v1 b 0 exp(0 2 1u 1u 4u 1u) 1u)	0.773053	same	
+Vexp	comma behind b	v1 b,0 exp(0 2 1u 1u 4u 1u)	0.773053	same	
+Vexp	comma behind 0	v1 b 0,exp(0 2 1u 1u 4u 1u)	0.773053	same	
+Vexp	comma behind exp(0	v1 b 0 exp(0,2 1u 1u 4u 1u)	0.773053	same	
+Vexp	comma behind 2	v1 b 0 exp(0 2,1u 1u 4u 1u)	0.773053	same	
+Vexp	comma behind 1u	v1 b 0 exp(0 2 1u,1u 4u 1u)	0.773053	same	
+Vexp	comma behind 1u	v1 b 0 exp(0 2 1u 1u,4u 1u)	0.773053	same	
+Vexp	comma behind 4u	v1 b 0 exp(0 2 1u 1u 4u,1u)	0.773053	same	
+Vac	as it is	v1 a 0 dc 2 ac 3 45	1.06066	same	
+Vac	upper case	V1 A 0 DC 2 AC 3 45	1.06066	same	
+Vac	blanks round =	v1 a 0 dc 2 ac 3 45	1.06066	same	
+Vac	= then blank	v1 a 0 dc 2 ac 3 45	1.06066	same	
+Vac	carried on	v1 a 0 dc 2 ac 3\n+ 45	1.06066	same	
+Vac	comma at the end	v1 a 0 dc 2 ac 3 45,	1.06066	same	
+Vac	a number behind	v1 a 0 dc 2 ac 3 45 7		neither	
+Vac	a word behind	v1 a 0 dc 2 ac 3 45 zq		neither	
+Vac	a pair behind	v1 a 0 dc 2 ac 3 45 zq=7		neither	
+Vac	comment ;	v1 a 0 dc 2 ac 3 45 ; 7	1.06066	same	
+Vac	comment $	v1 a 0 dc 2 ac 3 45 $ 7	1.06066	same	
+Vac	comment //	v1 a 0 dc 2 ac 3 45 // 7	1.06066	same	
+Vac	swap ac 3	v1 a 0 dc 2 3 ac 45		neither	
+Vac	swap 3 45	v1 a 0 dc 2 ac 45 3	22.4692	same	
+Vac	without a	v1 0 dc 2 ac 3 45	0.0	same	
+Vac	a twice	v1 a a 0 dc 2 ac 3 45		neither	
+Vac	without 0	v1 a dc 2 ac 3 45	0.0	same	
+Vac	0 twice	v1 a 0 0 dc 2 ac 3 45	1.06066	refused	
+Vac	without dc	v1 a 0 2 ac 3 45	1.06066	same	
+Vac	dc twice	v1 a 0 dc dc 2 ac 3 45	1.06066	refused	
+Vac	without 2	v1 a 0 dc ac 3 45	1.06066	refused	
+Vac	2 twice	v1 a 0 dc 2 2 ac 3 45		neither	
+Vac	without ac	v1 a 0 dc 2 3 45		neither	
+Vac	ac twice	v1 a 0 dc 2 ac ac 3 45	1.06066	same	
+Vac	without 3	v1 a 0 dc 2 ac 45	22.5	same	
+Vac	3 twice	v1 a 0 dc 2 ac 3 3 45		neither	
+Vac	without 45	v1 a 0 dc 2 ac 3	1.5	same	
+Vac	45 twice	v1 a 0 dc 2 ac 3 45 45		neither	
+Vac	comma behind a	v1 a,0 dc 2 ac 3 45	1.06066	same	
+Vac	comma behind 0	v1 a 0,dc 2 ac 3 45	1.06066	same	
+Vac	comma behind dc	v1 a 0 dc,2 ac 3 45	1.06066	refused	
+Vac	comma behind 2	v1 a 0 dc 2,ac 3 45	1.06066	same	
+Vac	comma behind ac	v1 a 0 dc 2 ac,3 45	1.06066	refused	
+Vac	comma behind 3	v1 a 0 dc 2 ac 3,45	1.06066	refused	
+I	as it is	i1 0 b dc 1m ac 2 m=3	3.0	same	
+I	upper case	I1 0 B DC 1M AC 2 M=3	3.0	same	
+I	blanks round =	i1 0 b dc 1m ac 2 m = 3	3.0	same	
+I	= then blank	i1 0 b dc 1m ac 2 m= 3	3.0	same	
+I	carried on	i1 0 b dc 1m ac 2\n+ m=3	3.0	same	
+I	comma at the end	i1 0 b dc 1m ac 2 m=3,	3.0	same	
+I	a number behind	i1 0 b dc 1m ac 2 m=3 7		neither	
+I	a word behind	i1 0 b dc 1m ac 2 m=3 zq		neither	
+I	a pair behind	i1 0 b dc 1m ac 2 m=3 zq=7		neither	
+I	comment ;	i1 0 b dc 1m ac 2 m=3 ; 7	3.0	same	
+I	comment $	i1 0 b dc 1m ac 2 m=3 $ 7	3.0	same	
+I	comment //	i1 0 b dc 1m ac 2 m=3 // 7	3.0	same	
+I	m in braces	i1 0 b dc 1m ac 2 m={3}	3.0	same	
+I	m in quotes	i1 0 b dc 1m ac 2 m='3'	3.0	same	
+I	m twice	i1 0 b dc 1m ac 2 m=3 m=1	1.0	same	
+I	m without a value	i1 0 b dc 1m ac 2 m	0.0	refused	
+I	m empty	i1 0 b dc 1m ac 2 m=		neither	
+I	m as m*1	i1 0 b dc 1m ac 2 m=3*1		alone	
+I	swap ac 2	i1 0 b dc 1m 2 ac m=3		neither	
+I	swap 2 m=3	i1 0 b dc 1m ac m=3 2		neither	
+I	without 0	i1 b dc 1m ac 2 m=3	-3.0	refused	
+I	0 twice	i1 0 0 b dc 1m ac 2 m=3		neither	
+I	without b	i1 0 dc 1m ac 2 m=3	0.0	refused	
+I	b twice	i1 0 b b dc 1m ac 2 m=3		neither	
+I	without dc	i1 0 b 1m ac 2 m=3	3.0	same	
+I	dc twice	i1 0 b dc dc 1m ac 2 m=3	3.0	refused	
+I	without 1m	i1 0 b dc ac 2 m=3	0.0	refused	
+I	1m twice	i1 0 b dc 1m 1m ac 2 m=3		neither	
+I	without ac	i1 0 b dc 1m 2 m=3		neither	
+I	ac twice	i1 0 b dc 1m ac ac 2 m=3	3.0	same	
+I	without 2	i1 0 b dc 1m ac m=3	3.0	same	
+I	2 twice	i1 0 b dc 1m ac 2 2 m=3	3.0	same	
+I	without m=3	i1 0 b dc 1m ac 2	1.0	same	
+I	comma behind 0	i1 0,b dc 1m ac 2 m=3	3.0	same	
+I	comma behind b	i1 0 b,dc 1m ac 2 m=3	3.0	same	
+I	comma behind dc	i1 0 b dc,1m ac 2 m=3	3.0	refused	
+I	comma behind 1m	i1 0 b dc 1m,ac 2 m=3	3.0	same	
+I	comma behind ac	i1 0 b dc 1m ac,2 m=3	3.0	refused	
+I	comma behind 2	i1 0 b dc 1m ac 2,m=3	3.0	same	
+E	as it is	e1 b 0 a 0 3	6.0	same	
+E	upper case	E1 B 0 A 0 3	6.0	same	
+E	blanks round =	e1 b 0 a 0 3	6.0	same	
+E	= then blank	e1 b 0 a 0 3	6.0	same	
+E	carried on	e1 b 0 a 0\n+ 3	6.0	same	
+E	comma at the end	e1 b 0 a 0 3,	6.0	same	
+E	a number behind	e1 b 0 a 0 3 7		neither	
+E	a word behind	e1 b 0 a 0 3 zq		neither	
+E	a pair behind	e1 b 0 a 0 3 zq=7		neither	
+E	comment ;	e1 b 0 a 0 3 ; 7	6.0	same	
+E	comment $	e1 b 0 a 0 3 $ 7	6.0	same	
+E	comment //	e1 b 0 a 0 3 // 7	6.0	same	
+E	swap a 0	e1 b 0 0 a 3	-6.0	same	
+E	swap 0 3	e1 b 0 a 3 0		neither	
+E	without b	e1 0 a 0 3		neither	
+E	b twice	e1 b b 0 a 0 3		neither	
+E	without 0	e1 b a 0 3		neither	
+E	0 twice	e1 b 0 0 a 0 3		neither	
+E	without a	e1 b 0 0 3		neither	
+E	a twice	e1 b 0 a a 0 3		neither	
+E	without 0	e1 b 0 a 3		neither	
+E	0 twice	e1 b 0 a 0 0 3		neither	
+E	without 3	e1 b 0 a 0	0.0	refused	
+E	3 twice	e1 b 0 a 0 3 3		neither	
+E	comma behind b	e1 b,0 a 0 3	6.0	same	
+E	comma behind 0	e1 b 0,a 0 3	6.0	same	
+E	comma behind a	e1 b 0 a,0 3	6.0	same	
+E	comma behind 0	e1 b 0 a 0,3	6.0	refused	
+Evol	as it is	e1 b 0 vol='2*v(a)+1'	5.0	same	
+Evol	upper case	E1 B 0 VOL='2*V(A)+1'	5.0	same	
+Evol	blanks round =	e1 b 0 vol = '2*v(a)+1'	5.0	same	
+Evol	= then blank	e1 b 0 vol= '2*v(a)+1'	5.0	same	
+Evol	carried on	e1 b 0\n+ vol='2*v(a)+1'	5.0	same	
+Evol	comma at the end	e1 b 0 vol='2*v(a)+1',	5.0	same	
+Evol	a number behind	e1 b 0 vol='2*v(a)+1' 7		neither	
+Evol	a word behind	e1 b 0 vol='2*v(a)+1' zq		neither	
+Evol	a pair behind	e1 b 0 vol='2*v(a)+1' zq=7		neither	
+Evol	comment ;	e1 b 0 vol='2*v(a)+1' ; 7	5.0	same	
+Evol	comment $	e1 b 0 vol='2*v(a)+1' $ 7	5.0	same	
+Evol	comment //	e1 b 0 vol='2*v(a)+1' // 7	5.0	same	
+Evol	no brackets	e1 b 0 vol='2*v a +1'		neither	
+Evol	commas inside	e1 b 0 vol='2*v(a)+1'	5.0	same	
+Evol	blank before (	e1 b 0 vol='2*v (a)+1'	5.0	refused	
+Evol	blanks inside	e1 b 0 vol='2*v( a )+1'	5.0	same	
+Evol	last left out	e1 b 0 vol='2*v(a)+1'	5.0	same	
+Evol	one more inside	e1 b 0 vol='2*v(a 7)+1'		neither	
+Evol	vol in braces	e1 b 0 vol={2*v(a)+1}	5.0	same	
+Evol	vol in quotes	e1 b 0 vol='2*v(a)+1'	5.0	same	
+Evol	vol twice	e1 b 0 vol='2*v(a)+1' vol=1		neither	
+Evol	vol without a value	e1 b 0 vol		neither	
+Evol	vol empty	e1 b 0 vol=		neither	
+Evol	vol as vol*1	e1 b 0 vol='2*v(a)+1'*1	5.0	same	
+Evol	swap b 0	e1 0 b vol='2*v(a)+1'	-5.0	same	
+Evol	swap 0 vol='2*v(a)+1'	e1 b vol='2*v(a)+1' 0		neither	
+Evol	without b	e1 0 vol='2*v(a)+1'		neither	
+Evol	b twice	e1 b b 0 vol='2*v(a)+1'		neither	
+Evol	without 0	e1 b vol='2*v(a)+1'		neither	
+Evol	0 twice	e1 b 0 0 vol='2*v(a)+1'	5.0	refused	
+Evol	without vol='2*v(a)+1'	e1 b 0		neither	
+Evol	comma behind b	e1 b,0 vol='2*v(a)+1'	5.0	same	
+Evol	comma behind 0	e1 b 0,vol='2*v(a)+1'		alone	
+G	as it is	g1 0 b a 0 2m m=2	8.0	same	
+G	upper case	G1 0 B A 0 2M M=2	8.0	same	
+G	blanks round =	g1 0 b a 0 2m m = 2	8.0	same	
+G	= then blank	g1 0 b a 0 2m m= 2	8.0	same	
+G	carried on	g1 0 b a 0 2m\n+ m=2	8.0	same	
+G	comma at the end	g1 0 b a 0 2m m=2,	8.0	same	
+G	a number behind	g1 0 b a 0 2m m=2 7		neither	
+G	a word behind	g1 0 b a 0 2m m=2 zq		neither	
+G	a pair behind	g1 0 b a 0 2m m=2 zq=7		neither	
+G	comment ;	g1 0 b a 0 2m m=2 ; 7	8.0	same	
+G	comment $	g1 0 b a 0 2m m=2 $ 7	8.0	same	
+G	comment //	g1 0 b a 0 2m m=2 // 7	8.0	same	
+G	m in braces	g1 0 b a 0 2m m={2}	8.0	same	
+G	m in quotes	g1 0 b a 0 2m m='2'	8.0	same	
+G	m twice	g1 0 b a 0 2m m=2 m=1	4.0	same	
+G	m without a value	g1 0 b a 0 2m m	0.0	refused	
+G	m empty	g1 0 b a 0 2m m=		neither	
+G	m as m*1	g1 0 b a 0 2m m=2*1		alone	
+G	swap 0 2m	g1 0 b a 2m 0 m=2		neither	
+G	swap 2m m=2	g1 0 b a 0 m=2 2m		neither	
+G	without 0	g1 b a 0 2m m=2		neither	
+G	0 twice	g1 0 0 b a 0 2m m=2		neither	
+G	without b	g1 0 a 0 2m m=2		neither	
+G	b twice	g1 0 b b a 0 2m m=2		neither	
+G	without a	g1 0 b 0 2m m=2		neither	
+G	a twice	g1 0 b a a 0 2m m=2		neither	
+G	without 0	g1 0 b a 2m m=2		neither	
+G	0 twice	g1 0 b a 0 0 2m m=2		neither	
+G	without 2m	g1 0 b a 0 m=2	0.0	refused	
+G	2m twice	g1 0 b a 0 2m 2m m=2		neither	
+G	without m=2	g1 0 b a 0 2m	4.0	same	
+G	comma behind 0	g1 0,b a 0 2m m=2	8.0	same	
+G	comma behind b	g1 0 b,a 0 2m m=2	8.0	same	
+G	comma behind a	g1 0 b a,0 2m m=2	8.0	same	
+G	comma behind 0	g1 0 b a 0,2m m=2	8.0	refused	
+G	comma behind 2m	g1 0 b a 0 2m,m=2	8.0	same	
+F	as it is	f1 0 b v2 3 m=2	12.0	same	
+F	upper case	F1 0 B V2 3 M=2	12.0	same	
+F	blanks round =	f1 0 b v2 3 m = 2	12.0	same	
+F	= then blank	f1 0 b v2 3 m= 2	12.0	same	
+F	carried on	f1 0 b v2 3\n+ m=2	12.0	same	
+F	comma at the end	f1 0 b v2 3 m=2,	12.0	same	
+F	a number behind	f1 0 b v2 3 m=2 7		neither	
+F	a word behind	f1 0 b v2 3 m=2 zq		neither	
+F	a pair behind	f1 0 b v2 3 m=2 zq=7		neither	
+F	comment ;	f1 0 b v2 3 m=2 ; 7	12.0	same	
+F	comment $	f1 0 b v2 3 m=2 $ 7	12.0	same	
+F	comment //	f1 0 b v2 3 m=2 // 7	12.0	same	
+F	m in braces	f1 0 b v2 3 m={2}	12.0	same	
+F	m in quotes	f1 0 b v2 3 m='2'	12.0	same	
+F	m twice	f1 0 b v2 3 m=2 m=1	6.0	same	
+F	m without a value	f1 0 b v2 3 m	0.0	refused	
+F	m empty	f1 0 b v2 3 m=		neither	
+F	m as m*1	f1 0 b v2 3 m=2*1		alone	
+F	swap v2 3	f1 0 b 3 v2 m=2		neither	
+F	swap 3 m=2	f1 0 b v2 m=2 3		neither	
+F	without 0	f1 b v2 3 m=2		neither	
+F	0 twice	f1 0 0 b v2 3 m=2		neither	
+F	without b	f1 0 v2 3 m=2		neither	
+F	b twice	f1 0 b b v2 3 m=2		neither	
+F	without v2	f1 0 b 3 m=2		neither	
+F	v2 twice	f1 0 b v2 v2 3 m=2		neither	
+F	without 3	f1 0 b v2 m=2	0.0	refused	
+F	3 twice	f1 0 b v2 3 3 m=2		neither	
+F	without m=2	f1 0 b v2 3	6.0	same	
+F	comma behind 0	f1 0,b v2 3 m=2	12.0	same	
+F	comma behind b	f1 0 b,v2 3 m=2	12.0	same	
+F	comma behind v2	f1 0 b v2,3 m=2	12.0	refused	
+F	comma behind 3	f1 0 b v2 3,m=2	12.0	same	
+H	as it is	h1 b 0 v2 500	1.0	same	
+H	upper case	H1 B 0 V2 500	1.0	same	
+H	blanks round =	h1 b 0 v2 500	1.0	same	
+H	= then blank	h1 b 0 v2 500	1.0	same	
+H	carried on	h1 b 0 v2\n+ 500	1.0	same	
+H	comma at the end	h1 b 0 v2 500,	1.0	same	
+H	a number behind	h1 b 0 v2 500 7		neither	
+H	a word behind	h1 b 0 v2 500 zq		neither	
+H	a pair behind	h1 b 0 v2 500 zq=7		neither	
+H	comment ;	h1 b 0 v2 500 ; 7	1.0	same	
+H	comment $	h1 b 0 v2 500 $ 7	1.0	same	
+H	comment //	h1 b 0 v2 500 // 7	1.0	same	
+H	swap 0 v2	h1 b v2 0 500		neither	
+H	swap v2 500	h1 b 0 500 v2		neither	
+H	without b	h1 0 v2 500		neither	
+H	b twice	h1 b b 0 v2 500		neither	
+H	without 0	h1 b v2 500		neither	
+H	0 twice	h1 b 0 0 v2 500		neither	
+H	without v2	h1 b 0 500		neither	
+H	v2 twice	h1 b 0 v2 v2 500		neither	
+H	without 500	h1 b 0 v2	0.0	refused	
+H	500 twice	h1 b 0 v2 500 500		neither	
+H	comma behind b	h1 b,0 v2 500	1.0	same	
+H	comma behind 0	h1 b 0,v2 500	1.0	same	
+H	comma behind v2	h1 b 0 v2,500	1.0	refused	
+B	as it is	b1 b 0 v=2*v(a)+sin(0.5)	4.479426	same	
+B	upper case	B1 B 0 V=2*V(A)+SIN(0.5)	4.479426	same	
+B	blanks round =	b1 b 0 v = 2*v(a)+sin(0.5)	4.479426	same	
+B	= then blank	b1 b 0 v= 2*v(a)+sin(0.5)	4.479426	same	
+B	carried on	b1 b 0\n+ v=2*v(a)+sin(0.5)	4.479426	same	
+B	comma at the end	b1 b 0 v=2*v(a)+sin(0.5),	4.479426	same	
+B	a number behind	b1 b 0 v=2*v(a)+sin(0.5) 7		neither	
+B	a word behind	b1 b 0 v=2*v(a)+sin(0.5) zq		neither	
+B	a pair behind	b1 b 0 v=2*v(a)+sin(0.5) zq=7		neither	
+B	comment ;	b1 b 0 v=2*v(a)+sin(0.5) ; 7	4.479426	same	
+B	comment $	b1 b 0 v=2*v(a)+sin(0.5) $ 7	4.479426	same	
+B	comment //	b1 b 0 v=2*v(a)+sin(0.5) // 7	4.479426	same	
+B	no brackets	b1 b 0 v=2*v a +sin 0.5 		neither	
+B	commas inside	b1 b 0 v=2*v(a)+sin(0.5)	4.479426	same	
+B	blank before (	b1 b 0 v=2*v (a)+sin (0.5)		neither	
+B	blanks inside	b1 b 0 v=2*v( a )+sin( 0.5 )	4.479426	same	
+B	last left out	b1 b 0 v=2*v(a)+sin(0.5)	4.479426	same	
+B	one more inside	b1 b 0 v=2*v(a 7)+sin(0.5)		neither	
+B	v in braces	b1 b 0 v={2*v(a)+sin(0.5)}	4.479426	same	
+B	v in quotes	b1 b 0 v='2*v(a)+sin(0.5)'	4.479426	same	
+B	v twice	b1 b 0 v=2*v(a)+sin(0.5) v=1		neither	
+B	v without a value	b1 b 0 v		neither	
+B	v empty	b1 b 0 v=		neither	
+B	v as v*1	b1 b 0 v=2*v(a)+sin(0.5)*1	4.479426	same	
+B	swap b 0	b1 0 b v=2*v(a)+sin(0.5)	-4.47943	same	
+B	swap 0 v=2*v(a)+sin(0.5)	b1 b v=2*v(a)+sin(0.5) 0		neither	
+B	without b	b1 0 v=2*v(a)+sin(0.5)		neither	
+B	b twice	b1 b b 0 v=2*v(a)+sin(0.5)		neither	
+B	without 0	b1 b v=2*v(a)+sin(0.5)		neither	
+B	0 twice	b1 b 0 0 v=2*v(a)+sin(0.5)	4.479426	refused	
+B	without v=2*v(a)+sin(0.5)	b1 b 0		neither	
+B	comma behind b	b1 b,0 v=2*v(a)+sin(0.5)	4.479426	same	
+B	comma behind 0	b1 b 0,v=2*v(a)+sin(0.5)	4.479426	same	
+Bi	as it is	b1 0 b i=1m*v(a) m=2	4.0	same	
+Bi	upper case	B1 0 B I=1M*V(A) M=2	4.0	same	
+Bi	blanks round =	b1 0 b i = 1m*v(a) m = 2	4.0	same	
+Bi	= then blank	b1 0 b i= 1m*v(a) m= 2	4.0	same	
+Bi	carried on	b1 0 b i=1m*v(a)\n+ m=2	4.0	same	
+Bi	comma at the end	b1 0 b i=1m*v(a) m=2,	4.0	same	
+Bi	a number behind	b1 0 b i=1m*v(a) m=2 7		neither	
+Bi	a word behind	b1 0 b i=1m*v(a) m=2 zq		neither	
+Bi	a pair behind	b1 0 b i=1m*v(a) m=2 zq=7		neither	
+Bi	comment ;	b1 0 b i=1m*v(a) m=2 ; 7	4.0	same	
+Bi	comment $	b1 0 b i=1m*v(a) m=2 $ 7	4.0	same	
+Bi	comment //	b1 0 b i=1m*v(a) m=2 // 7	4.0	same	
+Bi	no brackets	b1 0 b i=1m*v a  m=2		neither	
+Bi	commas inside	b1 0 b i=1m*v(a) m=2	4.0	same	
+Bi	blank before (	b1 0 b i=1m*v (a) m=2		neither	
+Bi	blanks inside	b1 0 b i=1m*v( a ) m=2	4.0	same	
+Bi	last left out	b1 0 b i=1m*v(a) m=2	4.0	same	
+Bi	one more inside	b1 0 b i=1m*v(a 7) m=2		neither	
+Bi	i in braces	b1 0 b i={1m*v(a)} m=2	4.0	same	
+Bi	i in quotes	b1 0 b i='1m*v(a)' m=2	4.0	same	
+Bi	i twice	b1 0 b i=1m*v(a) m=2 i=1	2000.0	refused	
+Bi	i without a value	b1 0 b i m=2		neither	
+Bi	i empty	b1 0 b i= m=2		neither	
+Bi	i as i*1	b1 0 b i=1m*v(a)*1 m=2	4.0	same	
+Bi	m in braces	b1 0 b i=1m*v(a) m={2}	4.0	same	
+Bi	m in quotes	b1 0 b i=1m*v(a) m='2'	4.0	same	
+Bi	m twice	b1 0 b i=1m*v(a) m=2 m=1	2.0	same	
+Bi	m without a value	b1 0 b i=1m*v(a) m		neither	
+Bi	m empty	b1 0 b i=1m*v(a) m=	0.0	refused	
+Bi	m as m*1	b1 0 b i=1m*v(a) m=2*1		alone	
+Bi	swap b i=1m*v(a)	b1 0 i=1m*v(a) b m=2		neither	
+Bi	swap i=1m*v(a) m=2	b1 0 b m=2 i=1m*v(a)		neither	
+Bi	without 0	b1 b i=1m*v(a) m=2		neither	
+Bi	0 twice	b1 0 0 b i=1m*v(a) m=2		neither	
+Bi	without b	b1 0 i=1m*v(a) m=2		neither	
+Bi	b twice	b1 0 b b i=1m*v(a) m=2		neither	
+Bi	without i=1m*v(a)	b1 0 b m=2		neither	
+Bi	without m=2	b1 0 b i=1m*v(a)	2.0	same	
+Bi	comma behind 0	b1 0,b i=1m*v(a) m=2	4.0	same	
+Bi	comma behind b	b1 0 b,i=1m*v(a) m=2	4.0	same	
+Bi	comma behind i=1m*v(a)	b1 0 b i=1m*v(a),m=2	4.0	same	
+S	as it is	s1 a b c 0 sw	1.818182	same	
+S	upper case	S1 A B C 0 SW	1.818182	same	
+S	blanks round =	s1 a b c 0 sw	1.818182	same	
+S	= then blank	s1 a b c 0 sw	1.818182	same	
+S	carried on	s1 a b c 0\n+ sw	1.818182	same	
+S	comma at the end	s1 a b c 0 sw,		alone	
+S	a number behind	s1 a b c 0 sw 7	1.818182	refused	
+S	a word behind	s1 a b c 0 sw zq		neither	
+S	a pair behind	s1 a b c 0 sw zq=7		neither	
+S	comment ;	s1 a b c 0 sw ; 7	1.818182	same	
+S	comment $	s1 a b c 0 sw $ 7	1.818182	same	
+S	comment //	s1 a b c 0 sw // 7	1.818182	same	
+S	swap c 0	s1 a b 0 c sw	0.001998002	same	
+S	swap 0 sw	s1 a b c sw 0		neither	
+S	without a	s1 b c 0 sw		neither	
+S	a twice	s1 a a b c 0 sw		neither	
+S	without b	s1 a c 0 sw		neither	
+S	b twice	s1 a b b c 0 sw		neither	
+S	without c	s1 a b 0 sw		neither	
+S	c twice	s1 a b c c 0 sw		neither	
+S	without 0	s1 a b c sw		neither	
+S	0 twice	s1 a b c 0 0 sw		neither	
+S	without sw	s1 a b c 0		neither	
+S	sw twice	s1 a b c 0 sw sw		neither	
+S	comma behind a	s1 a,b c 0 sw		alone	
+S	comma behind b	s1 a b,c 0 sw		alone	
+S	comma behind c	s1 a b c,0 sw		alone	
+S	comma behind 0	s1 a b c 0,sw		neither	
+D	as it is	d1 b 0 dm area=2 m=3 temp=60	0.6895749	same	
+D	upper case	D1 B 0 DM AREA=2 M=3 TEMP=60	0.6895749	same	
+D	blanks round =	d1 b 0 dm area = 2 m = 3 temp = 60	0.6895749	same	
+D	= then blank	d1 b 0 dm area= 2 m= 3 temp= 60	0.6895749	same	
+D	carried on	d1 b 0 dm area=2 m=3\n+ temp=60	0.6895749	same	
+D	comma at the end	d1 b 0 dm area=2 m=3 temp=60,	0.6895749	same	
+D	a number behind	d1 b 0 dm area=2 m=3 temp=60 7		neither	
+D	a word behind	d1 b 0 dm area=2 m=3 temp=60 zq		neither	
+D	a pair behind	d1 b 0 dm area=2 m=3 temp=60 zq=7		neither	
+D	comment ;	d1 b 0 dm area=2 m=3 temp=60 ; 7	0.6895749	same	
+D	comment $	d1 b 0 dm area=2 m=3 temp=60 $ 7	0.6895749	same	
+D	comment //	d1 b 0 dm area=2 m=3 temp=60 // 7	0.6895749	same	
+D	area in braces	d1 b 0 dm area={2} m=3 temp=60	0.6895749	same	
+D	area in quotes	d1 b 0 dm area='2' m=3 temp=60	0.6895749	same	
+D	area twice	d1 b 0 dm area=2 m=3 temp=60 area=1	0.7132471	same	
+D	area without a value	d1 b 0 dm area m=3 temp=60		neither	
+D	area empty	d1 b 0 dm area= m=3 temp=60		neither	
+D	area as area*1	d1 b 0 dm area=2*1 m=3 temp=60		alone	
+D	m in braces	d1 b 0 dm area=2 m={3} temp=60	0.6895749	same	
+D	m in quotes	d1 b 0 dm area=2 m='3' temp=60	0.6895749	same	
+D	m twice	d1 b 0 dm area=2 m=3 temp=60 m=1	0.7272534	same	
+D	m without a value	d1 b 0 dm area=2 m temp=60	2.0	refused	
+D	m empty	d1 b 0 dm area=2 m= temp=60		neither	
+D	m as m*1	d1 b 0 dm area=2 m=3*1 temp=60		alone	
+D	temp in braces	d1 b 0 dm area=2 m=3 temp={60}	0.6895749	same	
+D	temp in quotes	d1 b 0 dm area=2 m=3 temp='60'	0.6895749	same	
+D	temp twice	d1 b 0 dm area=2 m=3 temp=60 temp=1	0.7759607	same	
+D	temp without a value	d1 b 0 dm area=2 m=3 temp	0.7774049	refused	
+D	temp empty	d1 b 0 dm area=2 m=3 temp=		neither	
+D	temp as temp*1	d1 b 0 dm area=2 m=3 temp=60*1		alone	
+D	swap dm area=2	d1 b 0 area=2 dm m=3 temp=60		neither	
+D	swap area=2 m=3	d1 b 0 dm m=3 area=2 temp=60	0.6895749	same	
+D	swap m=3 temp=60	d1 b 0 dm area=2 temp=60 m=3	0.6895749	same	
+D	without b	d1 0 dm area=2 m=3 temp=60		neither	
+D	b twice	d1 b b 0 dm area=2 m=3 temp=60	2.0	refused	
+D	without 0	d1 b dm area=2 m=3 temp=60		neither	
+D	0 twice	d1 b 0 0 dm area=2 m=3 temp=60	0.6895749	refused	
+D	without dm	d1 b 0 area=2 m=3 temp=60		neither	
+D	dm twice	d1 b 0 dm dm area=2 m=3 temp=60		neither	
+D	without area=2	d1 b 0 dm m=3 temp=60	0.7132471	same	
+D	without m=3	d1 b 0 dm area=2 temp=60	0.7272534	same	
+D	without temp=60	d1 b 0 dm area=2 m=3	0.738168	same	
+D	comma behind b	d1 b,0 dm area=2 m=3 temp=60		alone	
+D	comma behind 0	d1 b 0,dm area=2 m=3 temp=60		neither	
+D	comma behind dm	d1 b 0 dm,area=2 m=3 temp=60		alone	
+D	comma behind area=2	d1 b 0 dm area=2,m=3 temp=60	0.6895749	same	
+D	comma behind m=3	d1 b 0 dm area=2 m=3,temp=60	0.6895749	same	
+Q	as it is	q1 b c 0 qm area=1 m=2 temp=60	1.697296	same	
+Q	upper case	Q1 B C 0 QM AREA=1 M=2 TEMP=60	1.697296	same	
+Q	blanks round =	q1 b c 0 qm area = 1 m = 2 temp = 60	1.697296	same	
+Q	= then blank	q1 b c 0 qm area= 1 m= 2 temp= 60	1.697296	same	
+Q	carried on	q1 b c 0 qm area=1 m=2\n+ temp=60	1.697296	same	
+Q	comma at the end	q1 b c 0 qm area=1 m=2 temp=60,	1.697296	same	
+Q	a number behind	q1 b c 0 qm area=1 m=2 temp=60 7		neither	
+Q	a word behind	q1 b c 0 qm area=1 m=2 temp=60 zq		neither	
+Q	a pair behind	q1 b c 0 qm area=1 m=2 temp=60 zq=7		neither	
+Q	comment ;	q1 b c 0 qm area=1 m=2 temp=60 ; 7	1.697296	same	
+Q	comment $	q1 b c 0 qm area=1 m=2 temp=60 $ 7	1.697296	same	
+Q	comment //	q1 b c 0 qm area=1 m=2 temp=60 // 7	1.697296	same	
+Q	area in braces	q1 b c 0 qm area={1} m=2 temp=60	1.697296	same	
+Q	area in quotes	q1 b c 0 qm area='1' m=2 temp=60	1.697296	same	
+Q	area twice	q1 b c 0 qm area=1 m=2 temp=60 area=1	1.697296	same	
+Q	area without a value	q1 b c 0 qm area m=2 temp=60		neither	
+Q	area empty	q1 b c 0 qm area= m=2 temp=60		neither	
+Q	area as area*1	q1 b c 0 qm area=1*1 m=2 temp=60		alone	
+Q	m in braces	q1 b c 0 qm area=1 m={2} temp=60	1.697296	same	
+Q	m in quotes	q1 b c 0 qm area=1 m='2' temp=60	1.697296	same	
+Q	m twice	q1 b c 0 qm area=1 m=2 temp=60 m=1	2.348648	same	
+Q	m without a value	q1 b c 0 qm area=1 m temp=60	3.0	refused	
+Q	m empty	q1 b c 0 qm area=1 m= temp=60		neither	
+Q	m as m*1	q1 b c 0 qm area=1 m=2*1 temp=60		alone	
+Q	temp in braces	q1 b c 0 qm area=1 m=2 temp={60}	1.697296	same	
+Q	temp in quotes	q1 b c 0 qm area=1 m=2 temp='60'	1.697296	same	
+Q	temp twice	q1 b c 0 qm area=1 m=2 temp=60 temp=1	2.976852	same	
+Q	temp without a value	q1 b c 0 qm area=1 m=2 temp	2.97868	refused	
+Q	temp empty	q1 b c 0 qm area=1 m=2 temp=		neither	
+Q	temp as temp*1	q1 b c 0 qm area=1 m=2 temp=60*1		alone	
+Q	swap qm area=1	q1 b c 0 area=1 qm m=2 temp=60		neither	
+Q	swap area=1 m=2	q1 b c 0 qm m=2 area=1 temp=60	1.697296	same	
+Q	swap m=2 temp=60	q1 b c 0 qm area=1 temp=60 m=2	1.697296	same	
+Q	without b	q1 c 0 qm area=1 m=2 temp=60		neither	
+Q	b twice	q1 b b c 0 qm area=1 m=2 temp=60	1.307188	same	
+Q	without c	q1 b 0 qm area=1 m=2 temp=60		neither	
+Q	c twice	q1 b c c 0 qm area=1 m=2 temp=60	3.0	same	
+Q	without 0	q1 b c qm area=1 m=2 temp=60		neither	
+Q	0 twice	q1 b c 0 0 qm area=1 m=2 temp=60	1.697296	same	
+Q	without qm	q1 b c 0 area=1 m=2 temp=60		neither	
+Q	qm twice	q1 b c 0 qm qm area=1 m=2 temp=60		neither	
+Q	without area=1	q1 b c 0 qm m=2 temp=60	1.697296	same	
+Q	without m=2	q1 b c 0 qm area=1 temp=60	2.348648	same	
+Q	without temp=60	q1 b c 0 qm area=1 m=2	2.83597	same	
+Q	comma behind b	q1 b,c 0 qm area=1 m=2 temp=60	1.697296	same	
+Q	comma behind c	q1 b c,0 qm area=1 m=2 temp=60	1.697296	same	
+Q	comma behind 0	q1 b c 0,qm area=1 m=2 temp=60		neither	
+Q	comma behind qm	q1 b c 0 qm,area=1 m=2 temp=60		alone	
+Q	comma behind area=1	q1 b c 0 qm area=1,m=2 temp=60	1.697296	same	
+Q	comma behind m=2	q1 b c 0 qm area=1 m=2,temp=60	1.697296	same	
+J	as it is	j1 b 0 0 jm area=2 m=3	1.093282	same	
+J	upper case	J1 B 0 0 JM AREA=2 M=3	1.093282	same	
+J	blanks round =	j1 b 0 0 jm area = 2 m = 3	1.093282	same	
+J	= then blank	j1 b 0 0 jm area= 2 m= 3	1.093282	same	
+J	carried on	j1 b 0 0 jm area=2\n+ m=3	1.093282	same	
+J	comma at the end	j1 b 0 0 jm area=2 m=3,	1.093282	same	
+J	a number behind	j1 b 0 0 jm area=2 m=3 7		neither	
+J	a word behind	j1 b 0 0 jm area=2 m=3 zq		neither	
+J	a pair behind	j1 b 0 0 jm area=2 m=3 zq=7		neither	
+J	comment ;	j1 b 0 0 jm area=2 m=3 ; 7	1.093282	same	
+J	comment $	j1 b 0 0 jm area=2 m=3 $ 7	1.093282	same	
+J	comment //	j1 b 0 0 jm area=2 m=3 // 7	1.093282	same	
+J	area in braces	j1 b 0 0 jm area={2} m=3	1.093282	same	
+J	area in quotes	j1 b 0 0 jm area='2' m=3	1.093282	same	
+J	area twice	j1 b 0 0 jm area=2 m=3 area=1	1.810745	same	
+J	area without a value	j1 b 0 0 jm area m=3	3.0	refused	
+J	area empty	j1 b 0 0 jm area= m=3		neither	
+J	area as area*1	j1 b 0 0 jm area=2*1 m=3		alone	
+J	m in braces	j1 b 0 0 jm area=2 m={3}	1.093282	same	
+J	m in quotes	j1 b 0 0 jm area=2 m='3'	1.093282	same	
+J	m twice	j1 b 0 0 jm area=2 m=3 m=1	2.2	same	
+J	m without a value	j1 b 0 0 jm area=2 m	3.0	refused	
+J	m empty	j1 b 0 0 jm area=2 m=		neither	
+J	m as m*1	j1 b 0 0 jm area=2 m=3*1		alone	
+J	swap jm area=2	j1 b 0 0 area=2 jm m=3		neither	
+J	swap area=2 m=3	j1 b 0 0 jm m=3 area=2	1.093282	same	
+J	without b	j1 0 0 jm area=2 m=3		neither	
+J	b twice	j1 b b 0 0 jm area=2 m=3		neither	
+J	without 0	j1 b 0 jm area=2 m=3		neither	
+J	0 twice	j1 b 0 0 0 jm area=2 m=3		neither	
+J	without 0	j1 b 0 jm area=2 m=3		neither	
+J	0 twice	j1 b 0 0 0 jm area=2 m=3		neither	
+J	without jm	j1 b 0 0 area=2 m=3		neither	
+J	jm twice	j1 b 0 0 jm jm area=2 m=3		neither	
+J	without area=2	j1 b 0 0 jm m=3	1.810745	same	
+J	without m=3	j1 b 0 0 jm area=2	2.2	same	
+J	comma behind b	j1 b,0 0 jm area=2 m=3		alone	
+J	comma behind 0	j1 b 0,0 jm area=2 m=3		alone	
+J	comma behind 0	j1 b 0 0,jm area=2 m=3		neither	
+J	comma behind jm	j1 b 0 0 jm,area=2 m=3		alone	
+J	comma behind area=2	j1 b 0 0 jm area=2,m=3	1.093282	same	
+M	as it is	m1 b c 0 0 nm w=10u l=2u m=2 ad=1p	0.4393049	same	
+M	upper case	M1 B C 0 0 NM W=10U L=2U M=2 AD=1P	0.4393049	same	
+M	blanks round =	m1 b c 0 0 nm w = 10u l = 2u m = 2 ad = 1p	0.4393049	same	
+M	= then blank	m1 b c 0 0 nm w= 10u l= 2u m= 2 ad= 1p	0.4393049	same	
+M	carried on	m1 b c 0 0 nm w=10u l=2u m=2\n+ ad=1p	0.4393049	same	
+M	comma at the end	m1 b c 0 0 nm w=10u l=2u m=2 ad=1p,	0.4393049	same	
+M	a number behind	m1 b c 0 0 nm w=10u l=2u m=2 ad=1p 7		neither	
+M	a word behind	m1 b c 0 0 nm w=10u l=2u m=2 ad=1p zq		neither	
+M	a pair behind	m1 b c 0 0 nm w=10u l=2u m=2 ad=1p zq=7		neither	
+M	comment ;	m1 b c 0 0 nm w=10u l=2u m=2 ad=1p ; 7	0.4393049	same	
+M	comment $	m1 b c 0 0 nm w=10u l=2u m=2 ad=1p $ 7	0.4393049	same	
+M	comment //	m1 b c 0 0 nm w=10u l=2u m=2 ad=1p // 7	0.4393049	same	
+M	w in braces	m1 b c 0 0 nm w={10u} l=2u m=2 ad=1p	0.4393049	same	
+M	w in quotes	m1 b c 0 0 nm w='10u' l=2u m=2 ad=1p	0.4393049	same	
+M	w twice	m1 b c 0 0 nm w=10u l=2u m=2 ad=1p w=1	3.750004e-06	same	
+M	w without a value	m1 b c 0 0 nm w l=2u m=2 ad=1p		neither	
+M	w empty	m1 b c 0 0 nm w= l=2u m=2 ad=1p		neither	
+M	w as w*1	m1 b c 0 0 nm w=10u*1 l=2u m=2 ad=1p		alone	
+M	l in braces	m1 b c 0 0 nm w=10u l={2u} m=2 ad=1p	0.4393049	same	
+M	l in quotes	m1 b c 0 0 nm w=10u l='2u' m=2 ad=1p	0.4393049	same	
+M	l twice	m1 b c 0 0 nm w=10u l=2u m=2 ad=1p l=1	2.999993	same	
+M	l without a value	m1 b c 0 0 nm w=10u l m=2 ad=1p		neither	
+M	l empty	m1 b c 0 0 nm w=10u l= m=2 ad=1p		neither	
+M	l as l*1	m1 b c 0 0 nm w=10u l=2u*1 m=2 ad=1p		alone	
+M	m in braces	m1 b c 0 0 nm w=10u l=2u m={2} ad=1p	0.4393049	same	
+M	m in quotes	m1 b c 0 0 nm w=10u l=2u m='2' ad=1p	0.4393049	same	
+M	m twice	m1 b c 0 0 nm w=10u l=2u m=2 ad=1p m=1	1.377953	same	
+M	m without a value	m1 b c 0 0 nm w=10u l=2u m ad=1p	3.0	refused	
+M	m empty	m1 b c 0 0 nm w=10u l=2u m= ad=1p		neither	
+M	m as m*1	m1 b c 0 0 nm w=10u l=2u m=2*1 ad=1p		alone	
+M	ad in braces	m1 b c 0 0 nm w=10u l=2u m=2 ad={1p}	0.4393049	same	
+M	ad in quotes	m1 b c 0 0 nm w=10u l=2u m=2 ad='1p'	0.4393049	same	
+M	ad twice	m1 b c 0 0 nm w=10u l=2u m=2 ad=1p ad=1	0.4393049	same	
+M	ad without a value	m1 b c 0 0 nm w=10u l=2u m=2 ad	0.4393049	refused	
+M	ad empty	m1 b c 0 0 nm w=10u l=2u m=2 ad=		neither	
+M	ad as ad*1	m1 b c 0 0 nm w=10u l=2u m=2 ad=1p*1		alone	
+M	swap nm w=10u	m1 b c 0 0 w=10u nm l=2u m=2 ad=1p		neither	
+M	swap w=10u l=2u	m1 b c 0 0 nm l=2u w=10u m=2 ad=1p	0.4393049	same	
+M	swap l=2u m=2	m1 b c 0 0 nm w=10u m=2 l=2u ad=1p	0.4393049	same	
+M	swap m=2 ad=1p	m1 b c 0 0 nm w=10u l=2u ad=1p m=2	0.4393049	same	
+M	without b	m1 c 0 0 nm w=10u l=2u m=2 ad=1p		neither	
+M	b twice	m1 b b c 0 0 nm w=10u l=2u m=2 ad=1p		neither	
+M	without c	m1 b 0 0 nm w=10u l=2u m=2 ad=1p		neither	
+M	c twice	m1 b c c 0 0 nm w=10u l=2u m=2 ad=1p		neither	
+M	without 0	m1 b c 0 nm w=10u l=2u m=2 ad=1p		neither	
+M	0 twice	m1 b c 0 0 0 nm w=10u l=2u m=2 ad=1p		neither	
+M	without 0	m1 b c 0 nm w=10u l=2u m=2 ad=1p		neither	
+M	0 twice	m1 b c 0 0 0 nm w=10u l=2u m=2 ad=1p		neither	
+M	without nm	m1 b c 0 0 w=10u l=2u m=2 ad=1p		neither	
+M	nm twice	m1 b c 0 0 nm nm w=10u l=2u m=2 ad=1p		neither	
+M	without w=10u	m1 b c 0 0 nm l=2u m=2 ad=1p	0.03791033	same	
+M	without l=2u	m1 b c 0 0 nm w=10u m=2 ad=1p	2.934122	same	
+M	without m=2	m1 b c 0 0 nm w=10u l=2u ad=1p	1.377953	same	
+M	without ad=1p	m1 b c 0 0 nm w=10u l=2u m=2	0.4393049	same	
+M	comma behind b	m1 b,c 0 0 nm w=10u l=2u m=2 ad=1p	0.4393049	same	
+M	comma behind c	m1 b c,0 0 nm w=10u l=2u m=2 ad=1p	0.4393049	same	
+M	comma behind 0	m1 b c 0,0 nm w=10u l=2u m=2 ad=1p	0.4393049	same	
+M	comma behind 0	m1 b c 0 0,nm w=10u l=2u m=2 ad=1p		neither	
+M	comma behind nm	m1 b c 0 0 nm,w=10u l=2u m=2 ad=1p		alone	
+M	comma behind w=10u	m1 b c 0 0 nm w=10u,l=2u m=2 ad=1p	0.4393049	same	
+M	comma behind l=2u	m1 b c 0 0 nm w=10u l=2u,m=2 ad=1p	0.4393049	same	
+M	comma behind m=2	m1 b c 0 0 nm w=10u l=2u m=2,ad=1p	0.4393049	same	
+M14	as it is	m1 b c 0 0 nm w=2u l=0.2u nf=2 m=2	0.03557543	same	
+M14	upper case	M1 B C 0 0 NM W=2U L=0.2U NF=2 M=2	0.03557543	same	
+M14	blanks round =	m1 b c 0 0 nm w = 2u l = 0.2u nf = 2 m = 2	0.03557543	same	
+M14	= then blank	m1 b c 0 0 nm w= 2u l= 0.2u nf= 2 m= 2	0.03557543	same	
+M14	carried on	m1 b c 0 0 nm w=2u l=0.2u nf=2\n+ m=2	0.03557543	same	
+M14	comma at the end	m1 b c 0 0 nm w=2u l=0.2u nf=2 m=2,	0.03557543	same	
+M14	a number behind	m1 b c 0 0 nm w=2u l=0.2u nf=2 m=2 7		neither	
+M14	a word behind	m1 b c 0 0 nm w=2u l=0.2u nf=2 m=2 zq		neither	
+M14	a pair behind	m1 b c 0 0 nm w=2u l=0.2u nf=2 m=2 zq=7		neither	
+M14	comment ;	m1 b c 0 0 nm w=2u l=0.2u nf=2 m=2 ; 7	0.03557543	same	
+M14	comment $	m1 b c 0 0 nm w=2u l=0.2u nf=2 m=2 $ 7	0.03557543	same	
+M14	comment //	m1 b c 0 0 nm w=2u l=0.2u nf=2 m=2 // 7	0.03557543	same	
+M14	w in braces	m1 b c 0 0 nm w={2u} l=0.2u nf=2 m=2	0.03557543	same	
+M14	w in quotes	m1 b c 0 0 nm w='2u' l=0.2u nf=2 m=2	0.03557543	same	
+M14	w twice	m1 b c 0 0 nm w=2u l=0.2u nf=2 m=2 w=1	6.239272e-08	same	
+M14	w without a value	m1 b c 0 0 nm w l=0.2u nf=2 m=2		neither	
+M14	w empty	m1 b c 0 0 nm w= l=0.2u nf=2 m=2		neither	
+M14	w as w*1	m1 b c 0 0 nm w=2u*1 l=0.2u nf=2 m=2		alone	
+M14	l in braces	m1 b c 0 0 nm w=2u l={0.2u} nf=2 m=2	0.03557543	same	
+M14	l in quotes	m1 b c 0 0 nm w=2u l='0.2u' nf=2 m=2	0.03557543	same	
+M14	l twice	m1 b c 0 0 nm w=2u l=0.2u nf=2 m=2 l=1	1.799994	same	
+M14	l without a value	m1 b c 0 0 nm w=2u l nf=2 m=2		neither	
+M14	l empty	m1 b c 0 0 nm w=2u l= nf=2 m=2		neither	
+M14	l as l*1	m1 b c 0 0 nm w=2u l=0.2u*1 nf=2 m=2		alone	
+M14	nf in braces	m1 b c 0 0 nm w=2u l=0.2u nf={2} m=2	0.03557543	same	
+M14	nf in quotes	m1 b c 0 0 nm w=2u l=0.2u nf='2' m=2	0.03557543	same	
+M14	nf twice	m1 b c 0 0 nm w=2u l=0.2u nf=2 m=2 nf=1	0.03482692	same	
+M14	nf without a value	m1 b c 0 0 nm w=2u l=0.2u nf m=2		neither	
+M14	nf empty	m1 b c 0 0 nm w=2u l=0.2u nf= m=2		neither	
+M14	nf as nf*1	m1 b c 0 0 nm w=2u l=0.2u nf=2*1 m=2		alone	
+M14	m in braces	m1 b c 0 0 nm w=2u l=0.2u nf=2 m={2}	0.03557543	same	
+M14	m in quotes	m1 b c 0 0 nm w=2u l=0.2u nf=2 m='2'	0.03557543	same	
+M14	m twice	m1 b c 0 0 nm w=2u l=0.2u nf=2 m=2 m=1	0.0746065	same	
+M14	m without a value	m1 b c 0 0 nm w=2u l=0.2u nf=2 m		neither	
+M14	m empty	m1 b c 0 0 nm w=2u l=0.2u nf=2 m=		neither	
+M14	m as m*1	m1 b c 0 0 nm w=2u l=0.2u nf=2 m=2*1		alone	
+M14	swap nm w=2u	m1 b c 0 0 w=2u nm l=0.2u nf=2 m=2		neither	
+M14	swap w=2u l=0.2u	m1 b c 0 0 nm l=0.2u w=2u nf=2 m=2	0.03557543	same	
+M14	swap l=0.2u nf=2	m1 b c 0 0 nm w=2u nf=2 l=0.2u m=2	0.03557543	same	
+M14	swap nf=2 m=2	m1 b c 0 0 nm w=2u l=0.2u m=2 nf=2	0.03557543	same	
+M14	without b	m1 c 0 0 nm w=2u l=0.2u nf=2 m=2		neither	
+M14	b twice	m1 b b c 0 0 nm w=2u l=0.2u nf=2 m=2		neither	
+M14	without c	m1 b 0 0 nm w=2u l=0.2u nf=2 m=2		neither	
+M14	c twice	m1 b c c 0 0 nm w=2u l=0.2u nf=2 m=2		neither	
+M14	without 0	m1 b c 0 nm w=2u l=0.2u nf=2 m=2		neither	
+M14	0 twice	m1 b c 0 0 0 nm w=2u l=0.2u nf=2 m=2		neither	
+M14	without 0	m1 b c 0 nm w=2u l=0.2u nf=2 m=2		neither	
+M14	0 twice	m1 b c 0 0 0 nm w=2u l=0.2u nf=2 m=2		neither	
+M14	without nm	m1 b c 0 0 w=2u l=0.2u nf=2 m=2		neither	
+M14	nm twice	m1 b c 0 0 nm nm w=2u l=0.2u nf=2 m=2		neither	
+M14	without w=2u	m1 b c 0 0 nm l=0.2u nf=2 m=2	0.01347678	same	
+M14	without l=0.2u	m1 b c 0 0 nm w=2u nf=2 m=2	0.7219878	same	
+M14	without nf=2	m1 b c 0 0 nm w=2u l=0.2u m=2	0.03482692	same	
+M14	without m=2	m1 b c 0 0 nm w=2u l=0.2u nf=2	0.0746065	same	
+M14	comma behind b	m1 b,c 0 0 nm w=2u l=0.2u nf=2 m=2	0.03557543	same	
+M14	comma behind c	m1 b c,0 0 nm w=2u l=0.2u nf=2 m=2	0.03557543	same	
+M14	comma behind 0	m1 b c 0,0 nm w=2u l=0.2u nf=2 m=2	0.03557543	same	
+M14	comma behind 0	m1 b c 0 0,nm w=2u l=0.2u nf=2 m=2		neither	
+M14	comma behind nm	m1 b c 0 0 nm,w=2u l=0.2u nf=2 m=2		alone	
+M14	comma behind w=2u	m1 b c 0 0 nm w=2u,l=0.2u nf=2 m=2	0.03557543	same	
+M14	comma behind l=0.2u	m1 b c 0 0 nm w=2u l=0.2u,nf=2 m=2	0.03557543	same	
+M14	comma behind nf=2	m1 b c 0 0 nm w=2u l=0.2u nf=2,m=2	0.03557543	same	
+Qsub	as it is	q1 b c 0 0 qm 2 temp=60	1.693596	same	
+Qsub	upper case	Q1 B C 0 0 QM 2 TEMP=60	1.693596	same	
+Qsub	blanks round =	q1 b c 0 0 qm 2 temp = 60	1.693596	same	
+Qsub	= then blank	q1 b c 0 0 qm 2 temp= 60	1.693596	same	
+Qsub	carried on	q1 b c 0 0 qm 2\n+ temp=60	1.693596	same	
+Qsub	comma at the end	q1 b c 0 0 qm 2 temp=60,	1.693596	same	
+Qsub	a number behind	q1 b c 0 0 qm 2 temp=60 7		neither	
+Qsub	a word behind	q1 b c 0 0 qm 2 temp=60 zq		neither	
+Qsub	a pair behind	q1 b c 0 0 qm 2 temp=60 zq=7		neither	
+Qsub	comment ;	q1 b c 0 0 qm 2 temp=60 ; 7	1.693596	same	
+Qsub	comment $	q1 b c 0 0 qm 2 temp=60 $ 7	1.693596	same	
+Qsub	comment //	q1 b c 0 0 qm 2 temp=60 // 7	1.693596	same	
+Qsub	temp in braces	q1 b c 0 0 qm 2 temp={60}	1.693596	same	
+Qsub	temp in quotes	q1 b c 0 0 qm 2 temp='60'	1.693596	same	
+Qsub	temp twice	q1 b c 0 0 qm 2 temp=60 temp=1	2.976851	same	
+Qsub	temp without a value	q1 b c 0 0 qm 2 temp		neither	
+Qsub	temp empty	q1 b c 0 0 qm 2 temp=		neither	
+Qsub	temp as temp*1	q1 b c 0 0 qm 2 temp=60*1		alone	
+Qsub	swap qm 2	q1 b c 0 0 2 qm temp=60		neither	
+Qsub	swap 2 temp=60	q1 b c 0 0 qm temp=60 2		neither	
+Qsub	without b	q1 c 0 0 qm 2 temp=60	3.0	same	
+Qsub	b twice	q1 b b c 0 0 qm 2 temp=60		neither	
+Qsub	without c	q1 b 0 0 qm 2 temp=60	3.0	same	
+Qsub	c twice	q1 b c c 0 0 qm 2 temp=60		neither	
+Qsub	without 0	q1 b c 0 qm 2 temp=60	1.693596	same	
+Qsub	0 twice	q1 b c 0 0 0 qm 2 temp=60		neither	
+Qsub	without 0	q1 b c 0 qm 2 temp=60	1.693596	same	
+Qsub	0 twice	q1 b c 0 0 0 qm 2 temp=60		neither	
+Qsub	without qm	q1 b c 0 0 2 temp=60		neither	
+Qsub	qm twice	q1 b c 0 0 qm qm 2 temp=60		neither	
+Qsub	without 2	q1 b c 0 0 qm temp=60	2.346798	same	
+Qsub	2 twice	q1 b c 0 0 qm 2 2 temp=60		neither	
+Qsub	without temp=60	q1 b c 0 0 qm 2	2.835905	same	
+Qsub	comma behind b	q1 b,c 0 0 qm 2 temp=60	1.693596	same	
+Qsub	comma behind c	q1 b c,0 0 qm 2 temp=60	1.693596	same	
+Qsub	comma behind 0	q1 b c 0,0 qm 2 temp=60	1.693596	same	
+Qsub	comma behind 0	q1 b c 0 0,qm 2 temp=60		neither	
+Qsub	comma behind qm	q1 b c 0 0 qm,2 temp=60		neither	
+Qsub	comma behind 2	q1 b c 0 0 qm 2,temp=60	1.693596	same	
+Z	as it is	z1 b 0 0 zm area=2 m=3	1.5	same	
+Z	upper case	Z1 B 0 0 ZM AREA=2 M=3	1.5	same	
+Z	blanks round =	z1 b 0 0 zm area = 2 m = 3	1.5	same	
+Z	= then blank	z1 b 0 0 zm area= 2 m= 3	1.5	same	
+Z	carried on	z1 b 0 0 zm area=2\n+ m=3	1.5	same	
+Z	comma at the end	z1 b 0 0 zm area=2 m=3,	1.5	same	
+Z	a number behind	z1 b 0 0 zm area=2 m=3 7		neither	
+Z	a word behind	z1 b 0 0 zm area=2 m=3 zq		neither	
+Z	a pair behind	z1 b 0 0 zm area=2 m=3 zq=7		neither	
+Z	comment ;	z1 b 0 0 zm area=2 m=3 ; 7	1.5	same	
+Z	comment $	z1 b 0 0 zm area=2 m=3 $ 7	1.5	same	
+Z	comment //	z1 b 0 0 zm area=2 m=3 // 7	1.5	same	
+Z	area in braces	z1 b 0 0 zm area={2} m=3	1.5	same	
+Z	area in quotes	z1 b 0 0 zm area='2' m=3	1.5	same	
+Z	area twice	z1 b 0 0 zm area=2 m=3 area=1	2.25	same	
+Z	area without a value	z1 b 0 0 zm area m=3	3.0	refused	
+Z	area empty	z1 b 0 0 zm area= m=3		neither	
+Z	area as area*1	z1 b 0 0 zm area=2*1 m=3		alone	
+Z	m in braces	z1 b 0 0 zm area=2 m={3}	1.5	same	
+Z	m in quotes	z1 b 0 0 zm area=2 m='3'	1.5	same	
+Z	m twice	z1 b 0 0 zm area=2 m=3 m=1	2.5	same	
+Z	m without a value	z1 b 0 0 zm area=2 m	3.0	refused	
+Z	m empty	z1 b 0 0 zm area=2 m=		neither	
+Z	m as m*1	z1 b 0 0 zm area=2 m=3*1		alone	
+Z	swap zm area=2	z1 b 0 0 area=2 zm m=3		neither	
+Z	swap area=2 m=3	z1 b 0 0 zm m=3 area=2	1.5	same	
+Z	without b	z1 0 0 zm area=2 m=3		neither	
+Z	b twice	z1 b b 0 0 zm area=2 m=3		neither	
+Z	without 0	z1 b 0 zm area=2 m=3		neither	
+Z	0 twice	z1 b 0 0 0 zm area=2 m=3		neither	
+Z	without 0	z1 b 0 zm area=2 m=3		neither	
+Z	0 twice	z1 b 0 0 0 zm area=2 m=3		neither	
+Z	without zm	z1 b 0 0 area=2 m=3		neither	
+Z	zm twice	z1 b 0 0 zm zm area=2 m=3		neither	
+Z	without area=2	z1 b 0 0 zm m=3	2.25	same	
+Z	without m=3	z1 b 0 0 zm area=2	2.5	same	
+Z	comma behind b	z1 b,0 0 zm area=2 m=3		alone	
+Z	comma behind 0	z1 b 0,0 zm area=2 m=3		alone	
+Z	comma behind 0	z1 b 0 0,zm area=2 m=3		neither	
+Z	comma behind zm	z1 b 0 0 zm,area=2 m=3		alone	
+Z	comma behind area=2	z1 b 0 0 zm area=2,m=3	1.5	same	
+W	as it is	w1 a b v2 cw	1.818182	same	
+W	upper case	W1 A B V2 CW	1.818182	same	
+W	blanks round =	w1 a b v2 cw	1.818182	same	
+W	= then blank	w1 a b v2 cw	1.818182	same	
+W	carried on	w1 a b v2\n+ cw	1.818182	same	
+W	comma at the end	w1 a b v2 cw,		alone	
+W	a number behind	w1 a b v2 cw 7	1.818182	refused	
+W	a word behind	w1 a b v2 cw zq		neither	
+W	a pair behind	w1 a b v2 cw zq=7		neither	
+W	comment ;	w1 a b v2 cw ; 7	1.818182	same	
+W	comment $	w1 a b v2 cw $ 7	1.818182	same	
+W	comment //	w1 a b v2 cw // 7	1.818182	same	
+W	swap b v2	w1 a v2 b cw		neither	
+W	swap v2 cw	w1 a b cw v2		neither	
+W	without a	w1 b v2 cw		neither	
+W	a twice	w1 a a b v2 cw		neither	
+W	without b	w1 a v2 cw		neither	
+W	b twice	w1 a b b v2 cw		neither	
+W	without v2	w1 a b cw		neither	
+W	v2 twice	w1 a b v2 v2 cw		neither	
+W	without cw	w1 a b v2		neither	
+W	cw twice	w1 a b v2 cw cw		neither	
+W	comma behind a	w1 a,b v2 cw		alone	
+W	comma behind b	w1 a b,v2 cw		alone	
+W	comma behind v2	w1 a b v2,cw		neither	
+O	as it is	o1 p 0 b 0 lm	0.640979	same	
+O	upper case	O1 P 0 B 0 LM	0.640979	same	
+O	blanks round =	o1 p 0 b 0 lm	0.640979	same	
+O	= then blank	o1 p 0 b 0 lm	0.640979	same	
+O	carried on	o1 p 0 b 0\n+ lm	0.640979	same	
+O	comma at the end	o1 p 0 b 0 lm,		alone	
+O	a number behind	o1 p 0 b 0 lm 7	0.640979	refused	
+O	a word behind	o1 p 0 b 0 lm zq		neither	
+O	a pair behind	o1 p 0 b 0 lm zq=7		neither	
+O	comment ;	o1 p 0 b 0 lm ; 7	0.640979	same	
+O	comment $	o1 p 0 b 0 lm $ 7	0.640979	same	
+O	comment //	o1 p 0 b 0 lm // 7	0.640979	same	
+O	swap b 0	o1 p 0 0 b lm	-0.640979	same	
+O	swap 0 lm	o1 p 0 b lm 0		neither	
+O	without p	o1 0 b 0 lm		neither	
+O	p twice	o1 p p 0 b 0 lm		neither	
+O	without 0	o1 p b 0 lm		neither	
+O	0 twice	o1 p 0 0 b 0 lm		neither	
+O	without b	o1 p 0 0 lm		neither	
+O	b twice	o1 p 0 b b 0 lm		neither	
+O	without 0	o1 p 0 b lm		neither	
+O	0 twice	o1 p 0 b 0 0 lm		neither	
+O	without lm	o1 p 0 b 0		neither	
+O	lm twice	o1 p 0 b 0 lm lm		neither	
+O	comma behind p	o1 p,0 b 0 lm		alone	
+O	comma behind 0	o1 p 0,b 0 lm		alone	
+O	comma behind b	o1 p 0 b,0 lm		alone	
+O	comma behind 0	o1 p 0 b 0,lm		neither	
+U	as it is	u1 a b 0 um l=2 n=4	0.832906	same	
+U	upper case	U1 A B 0 UM L=2 N=4	0.832906	same	
+U	blanks round =	u1 a b 0 um l = 2 n = 4	0.832906	same	
+U	= then blank	u1 a b 0 um l= 2 n= 4	0.832906	same	
+U	carried on	u1 a b 0 um l=2\n+ n=4	0.832906	same	
+U	comma at the end	u1 a b 0 um l=2 n=4,	0.832906	same	
+U	a number behind	u1 a b 0 um l=2 n=4 7		neither	
+U	a word behind	u1 a b 0 um l=2 n=4 zq		neither	
+U	a pair behind	u1 a b 0 um l=2 n=4 zq=7		neither	
+U	comment ;	u1 a b 0 um l=2 n=4 ; 7	0.832906	same	
+U	comment $	u1 a b 0 um l=2 n=4 $ 7	0.832906	same	
+U	comment //	u1 a b 0 um l=2 n=4 // 7	0.832906	same	
+U	l in braces	u1 a b 0 um l={2} n=4	0.832906	same	
+U	l in quotes	u1 a b 0 um l='2' n=4	0.832906	same	
+U	l twice	u1 a b 0 um l=2 n=4 l=1	0.909091	same	
+U	l without a value	u1 a b 0 um l n=4	1.0	refused	
+U	l empty	u1 a b 0 um l= n=4		neither	
+U	l as l*1	u1 a b 0 um l=2*1 n=4		alone	
+U	n in braces	u1 a b 0 um l=2 n={4}	0.832906	same	
+U	n in quotes	u1 a b 0 um l=2 n='4'	0.832906	same	
+U	n twice	u1 a b 0 um l=2 n=4 n=1	0.831501	same	
+U	n without a value	u1 a b 0 um l=2 n	0.0	refused	
+U	n empty	u1 a b 0 um l=2 n=		neither	
+U	n as n*1	u1 a b 0 um l=2 n=4*1		alone	
+U	swap um l=2	u1 a b 0 l=2 um n=4		neither	
+U	swap l=2 n=4	u1 a b 0 um n=4 l=2	0.832906	same	
+U	without a	u1 b 0 um l=2 n=4		neither	
+U	a twice	u1 a a b 0 um l=2 n=4		neither	
+U	without b	u1 a 0 um l=2 n=4		neither	
+U	b twice	u1 a b b 0 um l=2 n=4		neither	
+U	without 0	u1 a b um l=2 n=4		neither	
+U	0 twice	u1 a b 0 0 um l=2 n=4		neither	
+U	without um	u1 a b 0 l=2 n=4		neither	
+U	um twice	u1 a b 0 um um l=2 n=4		neither	
+U	without l=2	u1 a b 0 um n=4	1.0	refused	
+U	without n=4	u1 a b 0 um l=2	0.832881	same	
+U	comma behind a	u1 a,b 0 um l=2 n=4		alone	
+U	comma behind b	u1 a b,0 um l=2 n=4		alone	
+U	comma behind 0	u1 a b 0,um l=2 n=4		neither	
+U	comma behind um	u1 a b 0 um,l=2 n=4		alone	
+U	comma behind l=2	u1 a b 0 um l=2,n=4	0.832906	same	
+global	as it is	.global vd	0.6666667	same	
+global	upper case	.GLOBAL VD	0.6666667	same	
+global	blanks round =	.global vd	0.6666667	same	
+global	= then blank	.global vd	0.6666667	same	
+global	carried on	.global\n+ vd	0.6666667	same	
+global	comma at the end	.global vd,	0.0	refused	
+global	a number behind	.global vd 7	0.6666667	same	
+global	a word behind	.global vd zq	0.6666667	same	
+global	a pair behind	.global vd zq=7	0.6666667	refused	
+global	comment ;	.global vd ; 7	0.6666667	same	
+global	comment $	.global vd $ 7	0.6666667	same	
+global	comment //	.global vd // 7	0.6666667	same	
+global	without vd	.global	0.0	same	
+global	vd twice	.global vd vd	0.6666667	same	
+nodeset	as it is	.nodeset v(b)=0.1 v(c)=0.8	0.03028623	same	
+nodeset	upper case	.NODESET V(B)=0.1 V(C)=0.8	0.03028623	same	
+nodeset	blanks round =	.nodeset v(b) = 0.1 v(c) = 0.8	0.03028623	same	
+nodeset	= then blank	.nodeset v(b)= 0.1 v(c)= 0.8	0.03028623	same	
+nodeset	carried on	.nodeset v(b)=0.1\n+ v(c)=0.8	0.03028623	same	
+nodeset	comma at the end	.nodeset v(b)=0.1 v(c)=0.8,	0.03028623	same	
+nodeset	a number behind	.nodeset v(b)=0.1 v(c)=0.8 7		neither	
+nodeset	a word behind	.nodeset v(b)=0.1 v(c)=0.8 zq		neither	
+nodeset	a pair behind	.nodeset v(b)=0.1 v(c)=0.8 zq=7		neither	
+nodeset	comment ;	.nodeset v(b)=0.1 v(c)=0.8 ; 7	0.03028623	same	
+nodeset	comment $	.nodeset v(b)=0.1 v(c)=0.8 $ 7	0.03028623	same	
+nodeset	comment //	.nodeset v(b)=0.1 v(c)=0.8 // 7	0.03028623	same	
+nodeset	no brackets	.nodeset v b =0.1 v c =0.8	0.03028623	refused	
+nodeset	commas inside	.nodeset v(b)=0.1 v(c)=0.8	0.03028623	same	
+nodeset	blank before (	.nodeset v (b)=0.1 v (c)=0.8	0.03028623	same	
+nodeset	blanks inside	.nodeset v( b )=0.1 v( c )=0.8	0.03028623	same	
+nodeset	last left out	.nodeset v(b)=0.1 v(c)=0.8	0.03028623	same	
+nodeset	one more inside	.nodeset v(b 7)=0.1 v(c)=0.8		neither	
+nodeset	v(b) in braces	.nodeset v(b)={0.1} v(c)=0.8	0.03028623	same	
+nodeset	v(b) in quotes	.nodeset v(b)='0.1' v(c)=0.8	0.03028623	same	
+nodeset	v(b) twice	.nodeset v(b)=0.1 v(c)=0.8 v(b)=1	0.7517882	same	
+nodeset	v(b) without a value	.nodeset v(b) v(c)=0.8	0.03028985	refused	
+nodeset	v(b) empty	.nodeset v(b)= v(c)=0.8		neither	
+nodeset	v(b) as v(b)*1	.nodeset v(b)=0.1*1 v(c)=0.8		alone	
+nodeset	v(c) in braces	.nodeset v(b)=0.1 v(c)={0.8}	0.03028623	same	
+nodeset	v(c) in quotes	.nodeset v(b)=0.1 v(c)='0.8'	0.03028623	same	
+nodeset	v(c) twice	.nodeset v(b)=0.1 v(c)=0.8 v(c)=1	0.03029959	same	
+nodeset	v(c) without a value	.nodeset v(b)=0.1 v(c)	0.7811758	refused	
+nodeset	v(c) empty	.nodeset v(b)=0.1 v(c)=		neither	
+nodeset	v(c) as v(c)*1	.nodeset v(b)=0.1 v(c)=0.8*1		alone	
+nodeset	swap v(b)=0.1 v(c)=0.8	.nodeset v(c)=0.8 v(b)=0.1	0.03028623	same	
+nodeset	without v(b)=0.1	.nodeset v(c)=0.8	0.03028989	same	
+nodeset	without v(c)=0.8	.nodeset v(b)=0.1	0.03029157	same	
+nodeset	comma behind v(b)=0.1	.nodeset v(b)=0.1,v(c)=0.8	0.03028623	same	
+lmodel	as it is	.model rm r (r=2k tc1=1m)	0.6666667	same	
+lmodel	upper case	.MODEL RM R (R=2K TC1=1M)	0.6666667	same	
+lmodel	blanks round =	.model rm r (r = 2k tc1 = 1m)	0.6666667	same	
+lmodel	= then blank	.model rm r (r= 2k tc1= 1m)	0.6666667	same	
+lmodel	carried on	.model rm r (r=2k\n+ tc1=1m)	0.6666667	same	
+lmodel	comma at the end	.model rm r (r=2k tc1=1m),	0.6666667	same	
+lmodel	a number behind	.model rm r (r=2k tc1=1m) 7	0.6666667	refused	
+lmodel	a word behind	.model rm r (r=2k tc1=1m) zq	0.6666667	refused	
+lmodel	a pair behind	.model rm r (r=2k tc1=1m) zq=7	0.6666667	same	
+lmodel	comment ;	.model rm r (r=2k tc1=1m) ; 7	0.6666667	same	
+lmodel	comment $	.model rm r (r=2k tc1=1m) $ 7	0.6666667	same	
+lmodel	comment //	.model rm r (r=2k tc1=1m) // 7	0.6666667	same	
+lmodel	no brackets	.model rm r  r=2k tc1=1m 	0.6666667	same	
+lmodel	commas inside	.model rm r (r=2k,tc1=1m)	0.6666667	same	
+lmodel	blank before (	.model rm r  (r=2k tc1=1m)	0.6666667	same	
+lmodel	blanks inside	.model rm r ( r=2k tc1=1m )	0.6666667	same	
+lmodel	last left out	.model rm r (r=2k)	0.6666667	same	
+lmodel	one more inside	.model rm r (r=2k tc1=1m 7)	0.6666667	refused	
+lmodel	(r in braces	.model rm r (r={2k} tc1=1m)	0.6666667	same	
+lmodel	(r in quotes	.model rm r (r='2k' tc1=1m)	0.6666667	same	
+lmodel	(r twice	.model rm r (r=2k tc1=1m) (r=1	1.998002	same	
+lmodel	(r without a value	.model rm r (r tc1=1m)	1.999998	refused	
+lmodel	(r empty	.model rm r (r= tc1=1m)		neither	
+lmodel	(r as (r*1	.model rm r (r=2k*1 tc1=1m)	0.6666667	same	
+lmodel	tc1 in braces	.model rm r (r=2k tc1={1m)}		neither	
+lmodel	tc1 in quotes	.model rm r (r=2k tc1='1m)'		neither	
+lmodel	tc1 twice	.model rm r (r=2k tc1=1m) tc1=1	0.6666667	same	
+lmodel	tc1 without a value	.model rm r (r=2k tc1	0.6666667	refused	
+lmodel	tc1 empty	.model rm r (r=2k tc1=		neither	
+lmodel	tc1 as tc1*1	.model rm r (r=2k tc1=1m)*1	0.6666667	refused	
+lmodel	swap r (r=2k	.model rm (r=2k r tc1=1m)	0.6666667	refused	
+lmodel	swap (r=2k tc1=1m)	.model rm r tc1=1m) (r=2k	0.6666667	same	
+lmodel	without rm	.model r (r=2k tc1=1m)		neither	
+lmodel	rm twice	.model rm rm r (r=2k tc1=1m)		neither	
+lmodel	without r	.model rm (r=2k tc1=1m)	0.6666667	refused	
+lmodel	r twice	.model rm r r (r=2k tc1=1m)	0.6666667	refused	
+lmodel	without (r=2k	.model rm r tc1=1m)	1.999998	refused	
+lmodel	without tc1=1m)	.model rm r (r=2k	0.6666667	same	
+lmodel	comma behind rm	.model rm,r (r=2k tc1=1m)		neither	
+lmodel	comma behind r	.model rm r,(r=2k tc1=1m)	0.6666667	same	
+lmodel	comma behind (r=2k	.model rm r (r=2k,tc1=1m)	0.6666667	same	
+X	as it is	x1 a b div rt=3k rb=2k m=2	0.7995203	same	
+X	upper case	X1 A B DIV RT=3K RB=2K M=2	0.7995203	same	
+X	blanks round =	x1 a b div rt = 3k rb = 2k m = 2	0.7995203	same	
+X	= then blank	x1 a b div rt= 3k rb= 2k m= 2	0.7995203	same	
+X	carried on	x1 a b div rt=3k rb=2k\n+ m=2	0.7995203	same	
+X	comma at the end	x1 a b div rt=3k rb=2k m=2,		alone	
+X	a number behind	x1 a b div rt=3k rb=2k m=2 7	0.7995203	refused	
+X	a word behind	x1 a b div rt=3k rb=2k m=2 zq	0.7995203	refused	
+X	a pair behind	x1 a b div rt=3k rb=2k m=2 zq=7	0.7995203	same	
+X	comment ;	x1 a b div rt=3k rb=2k m=2 ; 7	0.7995203	same	
+X	comment $	x1 a b div rt=3k rb=2k m=2 $ 7	0.7995203	same	
+X	comment //	x1 a b div rt=3k rb=2k m=2 // 7	0.7995203	same	
+X	rt in braces	x1 a b div rt={3k} rb=2k m=2	0.7995203	same	
+X	rt in quotes	x1 a b div rt='3k' rb=2k m=2	0.7995203	same	
+X	rt twice	x1 a b div rt=3k rb=2k m=2 rt=1	1.999	same	
+X	rt without a value	x1 a b div rt rb=2k m=2		neither	
+X	rt empty	x1 a b div rt= rb=2k m=2	2.0	refused	
+X	rt as rt*1	x1 a b div rt=3k*1 rb=2k m=2	0.7995203	same	
+X	rb in braces	x1 a b div rt=3k rb={2k} m=2	0.7995203	same	
+X	rb in quotes	x1 a b div rt=3k rb='2k' m=2	0.7995203	same	
+X	rb twice	x1 a b div rt=3k rb=2k m=2 rb=1	0.0006664442	same	
+X	rb without a value	x1 a b div rt=3k rb m=2	0.4998126	refused	
+X	rb empty	x1 a b div rt=3k rb= m=2		neither	
+X	rb as rb*1	x1 a b div rt=3k rb=2k*1 m=2	0.7995203	same	
+X	m in braces	x1 a b div rt=3k rb=2k m={2}	0.7995203	same	
+X	m in quotes	x1 a b div rt=3k rb=2k m='2'	0.7995203	same	
+X	m twice	x1 a b div rt=3k rb=2k m=2 m=1	0.7990412	same	
+X	m without a value	x1 a b div rt=3k rb=2k m	0.7990412	refused	
+X	m empty	x1 a b div rt=3k rb=2k m=		neither	
+X	m as m*1	x1 a b div rt=3k rb=2k m=2*1	0.7995203	same	
+X	swap div rt=3k	x1 a b rt=3k div rb=2k m=2		neither	
+X	swap rt=3k rb=2k	x1 a b div rb=2k rt=3k m=2	0.7995203	same	
+X	swap rb=2k m=2	x1 a b div rt=3k m=2 rb=2k	0.7995203	same	
+X	without a	x1 b div rt=3k rb=2k m=2		neither	
+X	a twice	x1 a a b div rt=3k rb=2k m=2		neither	
+X	without b	x1 a div rt=3k rb=2k m=2		neither	
+X	b twice	x1 a b b div rt=3k rb=2k m=2		neither	
+X	without div	x1 a b rt=3k rb=2k m=2		neither	
+X	div twice	x1 a b div div rt=3k rb=2k m=2	0.7995203	refused	
+X	without rt=3k	x1 a b div rb=2k m=2	1.332889	same	
+X	without rb=2k	x1 a b div rt=3k m=2	0.4998126	same	
+X	without m=2	x1 a b div rt=3k rb=2k	0.7990412	same	
+X	comma behind a	x1 a,b div rt=3k rb=2k m=2	0.7995203	same	
+X	comma behind b	x1 a b,div rt=3k rb=2k m=2		alone	
+X	comma behind div	x1 a b div,rt=3k rb=2k m=2		alone	
+X	comma behind rt=3k	x1 a b div rt=3k,rb=2k m=2		alone	
+X	comma behind rb=2k	x1 a b div rt=3k rb=2k,m=2		alone	
+param	as it is	.param x=2 y='x*3'	8.0	same	
+param	upper case	.PARAM X=2 Y='X*3'	8.0	same	
+param	blanks round =	.param x = 2 y = 'x*3'	8.0	same	
+param	= then blank	.param x= 2 y= 'x*3'	8.0	same	
+param	carried on	.param x=2\n+ y='x*3'	8.0	same	
+param	comma at the end	.param x=2 y='x*3',	8.0	same	
+param	a number behind	.param x=2 y='x*3' 7	8.0	same	
+param	a word behind	.param x=2 y='x*3' zq	8.0	same	
+param	a pair behind	.param x=2 y='x*3' zq=7	8.0	same	
+param	comment ;	.param x=2 y='x*3' ; 7	8.0	same	
+param	comment $	.param x=2 y='x*3' $ 7	8.0	same	
+param	comment //	.param x=2 y='x*3' // 7	8.0	same	
+param	x in braces	.param x={2} y='x*3'	8.0	same	
+param	x in quotes	.param x='2' y='x*3'	8.0	same	
+param	x twice	.param x=2 y='x*3' x=1	4.0	same	
+param	x without a value	.param x y='x*3'		neither	
+param	x empty	.param x= y='x*3'		neither	
+param	x as x*1	.param x=2*1 y='x*3'	8.0	same	
+param	y in braces	.param x=2 y={x*3}	8.0	same	
+param	y in quotes	.param x=2 y='x*3'	8.0	same	
+param	y twice	.param x=2 y='x*3' y=1	3.0	same	
+param	y without a value	.param x=2 y		neither	
+param	y empty	.param x=2 y=		neither	
+param	y as y*1	.param x=2 y='x*3'*1		alone	
+param	swap x=2 y='x*3'	.param y='x*3' x=2	8.0	same	
+param	without x=2	.param y='x*3'		neither	
+param	without y='x*3'	.param x=2		neither	
+param	comma behind x=2	.param x=2,y='x*3'	8.0	same	
+func	as it is	.func f(a,b) {a*b+1}	7.0	same	
+func	upper case	.FUNC F(A,B) {A*B+1}	7.0	same	
+func	blanks round =	.func f(a,b) {a*b+1}	7.0	same	
+func	= then blank	.func f(a,b) {a*b+1}	7.0	same	
+func	carried on	.func f(a,b)\n+ {a*b+1}	7.0	same	
+func	comma at the end	.func f(a,b) {a*b+1},		alone	
+func	a number behind	.func f(a,b) {a*b+1} 7	23.0	refused	
+func	a word behind	.func f(a,b) {a*b+1} zq	7.0	refused	
+func	a pair behind	.func f(a,b) {a*b+1} zq=7	1.0	SILENT	nonsense: an assignment behind a function's body
+func	comment ;	.func f(a,b) {a*b+1} ; 7	7.0	same	
+func	comment $	.func f(a,b) {a*b+1} $ 7	7.0	same	
+func	comment //	.func f(a,b) {a*b+1} // 7	7.0	same	
+func	no brackets	.func f a,b  {a*b+1}		neither	
+func	commas inside	.func f(a,b) {a*b+1}	7.0	same	
+func	blank before (	.func f (a,b) {a*b+1}	7.0	same	
+func	blanks inside	.func f( a,b ) {a*b+1}	7.0	same	
+func	last left out	.func f(a,b) {a*b+1}	7.0	same	
+func	one more inside	.func f(a,b 7) {a*b+1}		neither	
+func	swap f(a,b) {a*b+1}	.func {a*b+1} f(a,b)		neither	
+func	without f(a,b)	.func {a*b+1}		neither	
+func	f(a,b) twice	.func f(a,b) f(a,b) {a*b+1}		neither	
+func	without {a*b+1}	.func f(a,b)		neither	
+func	{a*b+1} twice	.func f(a,b) {a*b+1} {a*b+1}	7.0	refused	
+func	comma behind f(a,b)	.func f(a,b),{a*b+1}		neither	
+model	as it is	.model dm d(is=1e-14 n=1.2 rs=2)	0.7943574	same	
+model	upper case	.MODEL DM D(IS=1E-14 N=1.2 RS=2)	0.7943574	same	
+model	blanks round =	.model dm d(is = 1e-14 n = 1.2 rs = 2)	0.7943574	same	
+model	= then blank	.model dm d(is= 1e-14 n= 1.2 rs= 2)	0.7943574	same	
+model	carried on	.model dm d(is=1e-14 n=1.2\n+ rs=2)	0.7943574	same	
+model	comma at the end	.model dm d(is=1e-14 n=1.2 rs=2),	0.7943574	same	
+model	a number behind	.model dm d(is=1e-14 n=1.2 rs=2) 7	0.7943574	refused	
+model	a word behind	.model dm d(is=1e-14 n=1.2 rs=2) zq	0.7943574	refused	
+model	a pair behind	.model dm d(is=1e-14 n=1.2 rs=2) zq=7	0.7943574	same	
+model	comment ;	.model dm d(is=1e-14 n=1.2 rs=2) ; 7	0.7943574	same	
+model	comment $	.model dm d(is=1e-14 n=1.2 rs=2) $ 7	0.7943574	same	
+model	comment //	.model dm d(is=1e-14 n=1.2 rs=2) // 7	0.7943574	same	
+model	no brackets	.model dm d is=1e-14 n=1.2 rs=2 	0.7943574	same	
+model	commas inside	.model dm d(is=1e-14,n=1.2,rs=2)	0.7943574	same	
+model	blank before (	.model dm d (is=1e-14 n=1.2 rs=2)	0.7943574	same	
+model	blanks inside	.model dm d( is=1e-14 n=1.2 rs=2 )	0.7943574	same	
+model	last left out	.model dm d(is=1e-14 n=1.2)	0.7920065	same	
+model	one more inside	.model dm d(is=1e-14 n=1.2 rs=2 7)	0.7943574	refused	
+model	d(is in braces	.model dm d(is={1e-14} n=1.2 rs=2)	0.7943574	same	
+model	d(is in quotes	.model dm d(is='1e-14' n=1.2 rs=2)	0.7943574	same	
+model	d(is twice	.model dm d(is=1e-14 n=1.2 rs=2) d(is=1	0.004053781	refused	
+model	d(is without a value	.model dm d(is n=1.2 rs=2)	1.744806	refused	
+model	d(is empty	.model dm d(is= n=1.2 rs=2)		neither	
+model	d(is as d(is*1	.model dm d(is=1e-14*1 n=1.2 rs=2)	0.7943574	same	
+model	n in braces	.model dm d(is=1e-14 n={1.2} rs=2)	0.7943574	same	
+model	n in quotes	.model dm d(is=1e-14 n='1.2' rs=2)	0.7943574	same	
+model	n twice	.model dm d(is=1e-14 n=1.2 rs=2) n=1	0.6652556	same	
+model	n without a value	.model dm d(is=1e-14 n rs=2)		neither	
+model	n empty	.model dm d(is=1e-14 n= rs=2)		neither	
+model	n as n*1	.model dm d(is=1e-14 n=1.2*1 rs=2)	0.7943574	same	
+model	rs in braces	.model dm d(is=1e-14 n=1.2 rs={2)}		neither	
+model	rs in quotes	.model dm d(is=1e-14 n=1.2 rs='2)'		neither	
+model	rs twice	.model dm d(is=1e-14 n=1.2 rs=2) rs=1	0.7931831	same	
+model	rs without a value	.model dm d(is=1e-14 n=1.2 rs	0.7920065	refused	
+model	rs empty	.model dm d(is=1e-14 n=1.2 rs=		neither	
+model	rs as rs*1	.model dm d(is=1e-14 n=1.2 rs=2)*1	0.7943574	refused	
+model	swap dm d(is=1e-14	.model d(is=1e-14 dm n=1.2 rs=2)		neither	
+model	swap d(is=1e-14 n=1.2	.model dm n=1.2 d(is=1e-14 rs=2)		neither	
+model	swap n=1.2 rs=2)	.model dm d(is=1e-14 rs=2) n=1.2	0.7943574	same	
+model	without dm	.model d(is=1e-14 n=1.2 rs=2)		neither	
+model	dm twice	.model dm dm d(is=1e-14 n=1.2 rs=2)		neither	
+model	without d(is=1e-14	.model dm n=1.2 rs=2)		neither	
+model	without n=1.2	.model dm d(is=1e-14 rs=2)	0.6652556	same	
+model	without rs=2)	.model dm d(is=1e-14 n=1.2	0.7920065	same	
+model	comma behind dm	.model dm,d(is=1e-14 n=1.2 rs=2)		neither	
+model	comma behind d(is=1e-14	.model dm d(is=1e-14,n=1.2 rs=2)	0.7943574	same	
+model	comma behind n=1.2	.model dm d(is=1e-14 n=1.2,rs=2)	0.7943574	same	
+temp	as it is	.temp 77	0.9756098	same	
+temp	upper case	.TEMP 77	0.9756098	same	
+temp	blanks round =	.temp 77	0.9756098	same	
+temp	= then blank	.temp 77	0.9756098	same	
+temp	carried on	.temp\n+ 77	0.9756098	same	
+temp	comma at the end	.temp 77,	1.0	SILENT	ngspice takes no temperature from it, 27 degrees
+temp	a number behind	.temp 77 7	1.0	SILENT	two temperatures are two runs here; ngspice takes neither
+temp	a word behind	.temp 77 zq	1.0	refused	
+temp	a pair behind	.temp 77 zq=7	1.0	refused	
+temp	comment ;	.temp 77 ; 7	0.9756098	same	
+temp	comment $	.temp 77 $ 7	0.9756098	same	
+temp	comment //	.temp 77 // 7	0.9756098	same	
+temp	without 77	.temp	1.013685	refused	
+temp	77 twice	.temp 77 77	1.0	SILENT	two temperatures are two runs here; ngspice takes neither
+option	as it is	.option temp=77 tnom=20	0.9722897	same	
+option	upper case	.OPTION TEMP=77 TNOM=20	0.9722897	same	
+option	blanks round =	.option temp = 77 tnom = 20	0.9722897	same	
+option	= then blank	.option temp= 77 tnom= 20	0.9722897	same	
+option	carried on	.option temp=77\n+ tnom=20	0.9722897	same	
+option	comma at the end	.option temp=77 tnom=20,	0.9722897	same	
+option	a number behind	.option temp=77 tnom=20 7	0.9722897	same	
+option	a word behind	.option temp=77 tnom=20 zq	0.9722897	same	
+option	a pair behind	.option temp=77 tnom=20 zq=7	0.9722897	same	
+option	comment ;	.option temp=77 tnom=20 ; 7	0.9722897	same	
+option	comment $	.option temp=77 tnom=20 $ 7	0.9722897	same	
+option	comment //	.option temp=77 tnom=20 // 7	0.9722897	same	
+option	temp in braces	.option temp={77} tnom=20	0.9722897	same	
+option	temp in quotes	.option temp='77' tnom=20	0.9722897	same	
+option	temp twice	.option temp=77 tnom=20 temp=1	0.9722897	SILENT	on one card ngspice keeps the first, here the last; on two cards both keep the last
+option	temp without a value	.option temp tnom=20	0.9965122	same	
+option	temp empty	.option temp= tnom=20	1.0	refused	
+option	temp as temp*1	.option temp=77*1 tnom=20	0.9722897	same	
+option	tnom in braces	.option temp=77 tnom={20}	0.9722897	same	
+option	tnom in quotes	.option temp=77 tnom='20'	0.9722897	same	
+option	tnom twice	.option temp=77 tnom=20 tnom=1	0.9722897	SILENT	on one card ngspice keeps the first, here the last; on two cards both keep the last
+option	tnom without a value	.option temp=77 tnom	0.9756098	same	
+option	tnom empty	.option temp=77 tnom=	1.0	refused	
+option	tnom as tnom*1	.option temp=77 tnom=20*1	0.9722897	same	
+option	swap temp=77 tnom=20	.option tnom=20 temp=77	0.9722897	same	
+option	without temp=77	.option tnom=20	0.9965122	same	
+option	without tnom=20	.option temp=77	0.9756098	same	
+option	comma behind temp=77	.option temp=77,tnom=20	0.9722897	same	
+subckt	as it is	.subckt div p q params: rt=3k	0.4996253	same	
+subckt	upper case	.SUBCKT DIV P Q PARAMS: RT=3K	0.4996253	same	
+subckt	blanks round =	.subckt div p q params: rt = 3k	0.4996253	same	
+subckt	= then blank	.subckt div p q params: rt= 3k	0.4996253	same	
+subckt	carried on	.subckt div p q params:\n+ rt=3k	0.4996253	same	
+subckt	comma at the end	.subckt div p q params: rt=3k,		alone	
+subckt	a number behind	.subckt div p q params: rt=3k 7	0.4996253	refused	
+subckt	a word behind	.subckt div p q params: rt=3k zq	0.4996253	refused	
+subckt	a pair behind	.subckt div p q params: rt=3k zq=7	0.4996253	same	
+subckt	comment ;	.subckt div p q params: rt=3k ; 7	0.4996253	same	
+subckt	comment $	.subckt div p q params: rt=3k $ 7	0.4996253	same	
+subckt	comment //	.subckt div p q params: rt=3k // 7	0.4996253	same	
+subckt	rt in braces	.subckt div p q params: rt={3k}	0.4996253	same	
+subckt	rt in quotes	.subckt div p q params: rt='3k'	0.4996253	same	
+subckt	rt twice	.subckt div p q params: rt=3k rt=1	1.998	same	
+subckt	rt without a value	.subckt div p q params: rt		neither	
+subckt	rt empty	.subckt div p q params: rt=		neither	
+subckt	rt as rt*1	.subckt div p q params: rt=3k*1	0.4996253	same	
+subckt	swap q params:	.subckt div p params: q rt=3k	0.4996253	same	
+subckt	swap params: rt=3k	.subckt div p q rt=3k params:	0.4996253	same	
+subckt	without div	.subckt p q params: rt=3k		neither	
+subckt	div twice	.subckt div div p q params: rt=3k		neither	
+subckt	without p	.subckt div q params: rt=3k		neither	
+subckt	p twice	.subckt div p p q params: rt=3k		neither	
+subckt	without q	.subckt div p params: rt=3k		neither	
+subckt	q twice	.subckt div p q q params: rt=3k		neither	
+subckt	without params:	.subckt div p q rt=3k	0.4996253	same	
+subckt	params: twice	.subckt div p q params: params: rt=3k	0.4996253	same	
+subckt	without rt=3k	.subckt div p q params:		neither	
+subckt	comma behind div	.subckt div,p q params: rt=3k		alone	
+subckt	comma behind p	.subckt div p,q params: rt=3k	0.4996253	same	
+subckt	comma behind q	.subckt div p q,params: rt=3k	0.4996253	same	
+subckt	comma behind params:	.subckt div p q params:,rt=3k	0.4996253	same	
+ic	as it is	.ic v(b)=2	1.22525	same	
+ic	upper case	.IC V(B)=2	1.22525	same	
+ic	blanks round =	.ic v(b) = 2	1.22525	same	
+ic	= then blank	.ic v(b)= 2	1.22525	same	
+ic	carried on	.ic\n+ v(b)=2	1.22525	same	
+ic	comma at the end	.ic v(b)=2,	1.22525	same	
+ic	a number behind	.ic v(b)=2 7		neither	
+ic	a word behind	.ic v(b)=2 zq		neither	
+ic	a pair behind	.ic v(b)=2 zq=7		neither	
+ic	comment ;	.ic v(b)=2 ; 7	1.22525	same	
+ic	comment $	.ic v(b)=2 $ 7	1.22525	same	
+ic	comment //	.ic v(b)=2 // 7	1.22525	same	
+ic	no brackets	.ic v b =2	1.22525	refused	
+ic	commas inside	.ic v(b)=2	1.22525	same	
+ic	blank before (	.ic v (b)=2	1.22525	same	
+ic	blanks inside	.ic v( b )=2	1.22525	same	
+ic	last left out	.ic v(b)=2	1.22525	same	
+ic	one more inside	.ic v(b 7)=2		neither	
+ic	v(b) in braces	.ic v(b)={2}	1.22525	same	
+ic	v(b) in quotes	.ic v(b)='2'	1.22525	same	
+ic	v(b) twice	.ic v(b)=2 v(b)=1	0.612625	same	
+ic	v(b) without a value	.ic v(b)	0.0	refused	
+ic	v(b) empty	.ic v(b)=		neither	
+ic	v(b) as v(b)*1	.ic v(b)=2*1		alone	
+ic	without v(b)=2	.ic	0.0	same	
+K	as it is	k1 l1 l2 0.8	0.889652	same	
+K	upper case	K1 L1 L2 0.8	0.889652	same	
+K	blanks round =	k1 l1 l2 0.8	0.889652	same	
+K	= then blank	k1 l1 l2 0.8	0.889652	same	
+K	carried on	k1 l1 l2\n+ 0.8	0.889652	same	
+K	comma at the end	k1 l1 l2 0.8,	0.889652	same	
+K	a number behind	k1 l1 l2 0.8 7		neither	
+K	a word behind	k1 l1 l2 0.8 zq		neither	
+K	a pair behind	k1 l1 l2 0.8 zq=7		neither	
+K	comment ;	k1 l1 l2 0.8 ; 7	0.889652	same	
+K	comment $	k1 l1 l2 0.8 $ 7	0.889652	same	
+K	comment //	k1 l1 l2 0.8 // 7	0.889652	same	
+K	swap l1 l2	k1 l2 l1 0.8	0.889652	same	
+K	swap l2 0.8	k1 l1 0.8 l2		neither	
+K	without l1	k1 l2 0.8		neither	
+K	l1 twice	k1 l1 l1 l2 0.8	0.971734	refused	
+K	without l2	k1 l1 0.8		neither	
+K	l2 twice	k1 l1 l2 l2 0.8	1.50044	refused	
+K	without 0.8	k1 l1 l2	0.0	refused	
+K	0.8 twice	k1 l1 l2 0.8 0.8		neither	
+K	comma behind l1	k1 l1,l2 0.8	0.889652	refused	
+K	comma behind l2	k1 l1 l2,0.8	0.889652	same	
+T	as it is	t1 p 0 b 0 z0=75 td=3n	0.666122	same	
+T	upper case	T1 P 0 B 0 Z0=75 TD=3N	0.666122	same	
+T	blanks round =	t1 p 0 b 0 z0 = 75 td = 3n	0.666122	same	
+T	= then blank	t1 p 0 b 0 z0= 75 td= 3n	0.666122	same	
+T	carried on	t1 p 0 b 0 z0=75\n+ td=3n	0.666122	same	
+T	comma at the end	t1 p 0 b 0 z0=75 td=3n,	0.666122	same	
+T	a number behind	t1 p 0 b 0 z0=75 td=3n 7		neither	
+T	a word behind	t1 p 0 b 0 z0=75 td=3n zq		neither	
+T	a pair behind	t1 p 0 b 0 z0=75 td=3n zq=7		neither	
+T	comment ;	t1 p 0 b 0 z0=75 td=3n ; 7	0.666122	same	
+T	comment $	t1 p 0 b 0 z0=75 td=3n $ 7	0.666122	same	
+T	comment //	t1 p 0 b 0 z0=75 td=3n // 7	0.666122	same	
+T	z0 in braces	t1 p 0 b 0 z0={75} td=3n	0.666122	same	
+T	z0 in quotes	t1 p 0 b 0 z0='75' td=3n	0.666122	same	
+T	z0 twice	t1 p 0 b 0 z0=75 td=3n z0=1	0.0753935	same	
+T	z0 without a value	t1 p 0 b 0 z0 td=3n		neither	
+T	z0 empty	t1 p 0 b 0 z0= td=3n		neither	
+T	z0 as z0*1	t1 p 0 b 0 z0=75*1 td=3n		alone	
+T	td in braces	t1 p 0 b 0 z0=75 td={3n}	0.666122	same	
+T	td in quotes	t1 p 0 b 0 z0=75 td='3n'	0.666122	same	
+T	td twice	t1 p 0 b 0 z0=75 td=3n td=1	0.0	same	
+T	td without a value	t1 p 0 b 0 z0=75 td		neither	
+T	td empty	t1 p 0 b 0 z0=75 td=		neither	
+T	td as td*1	t1 p 0 b 0 z0=75 td=3n*1		alone	
+T	swap 0 z0=75	t1 p 0 b z0=75 0 td=3n		neither	
+T	swap z0=75 td=3n	t1 p 0 b 0 td=3n z0=75	0.666122	same	
+T	without p	t1 0 b 0 z0=75 td=3n		neither	
+T	p twice	t1 p p 0 b 0 z0=75 td=3n	0.0	refused	
+T	without 0	t1 p b 0 z0=75 td=3n		neither	
+T	0 twice	t1 p 0 0 b 0 z0=75 td=3n	-0.666122	refused	
+T	without b	t1 p 0 0 z0=75 td=3n		neither	
+T	b twice	t1 p 0 b b 0 z0=75 td=3n	2.22045e-16	refused	
+T	without 0	t1 p 0 b z0=75 td=3n		neither	
+T	0 twice	t1 p 0 b 0 0 z0=75 td=3n	0.666122	refused	
+T	without z0=75	t1 p 0 b 0 td=3n		neither	
+T	without td=3n	t1 p 0 b 0 z0=75	0.666667	refused	
+T	comma behind p	t1 p,0 b 0 z0=75 td=3n	0.666122	same	
+T	comma behind 0	t1 p 0,b 0 z0=75 td=3n	0.666122	same	
+T	comma behind b	t1 p 0 b,0 z0=75 td=3n	0.666122	same	
+T	comma behind 0	t1 p 0 b 0,z0=75 td=3n	0.666122	same	
+T	comma behind z0=75	t1 p 0 b 0 z0=75,td=3n	0.666122	same	
