@@ -32,6 +32,7 @@
 //! - `pub fn stepMax(asked: f64, print_step: f64, end: f64) f64`
 //! - `pub fn firstStep(print_step: f64, end: f64, grid: Grid, first_breakpoint: f64) f64`
 //! - `pub fn afterLanding(next: f64, saved: f64, gap: f64, grid: Grid) f64`
+//! - `pub fn isSteppable(step_max: f64, end: f64) bool`
 //! - `pub fn creeps(way: f64, grid: Grid) bool`
 //! - `pub fn floor(step: f64, last: f64, grid: Grid) ?f64`
 
@@ -202,6 +203,13 @@ pub fn afterLanding(next: f64, saved: f64, gap: f64, grid: Grid) f64 {
     return @max(@min(next, 0.1 * @min(saved, gap)), 2 * grid.step_min);
 }
 
+/// Whether a run to `end` can be stepped through at a longest step of `step_max`: such a step still moves the time at the
+/// end, and the shortest step that goes with it is a normal number. Not whether the shortest one moves it: in a run of 1 s at
+/// steps of 1 us it does not, and never needs to (DECISIONS SC21).
+pub fn isSteppable(step_max: f64, end: f64) bool {
+    return step_max > 0 and end + step_max > end and std.math.isNormal(1e-11 * step_max);
+}
+
 /// Whether a run that came `way` seconds in `look_every` accepted steps finds no answer where it is and ends as if at its shortest
 /// step. Its steps then come to less than 1e-18 s each, where nothing in a circuit moves, and to less than a millionth of the longest,
 /// for a run of scaled units may be that short itself; or in a run so long that its shortest step is not far below that, to
@@ -346,6 +354,19 @@ fn secondOrder(comptime G: type, orders: []const u8, first: usize) G.F.Mask {
 // ---- tests ----
 
 const testing = std.testing;
+
+test "a run is refused where its longest step is no number beside its end, and no ordinary one is" {
+    // Oracle: by hand, the table of docs/DECISIONS.md SC21: numbers next to 1 lie 2.2e-16 apart, and the least normal one is 2.2e-308.
+    for ([_]struct { f64, f64, f64, bool }{
+        .{ 1e-9, 1e-300, 0, false },    .{ 1e-300, 1e-6, 0, false }, .{ 1e-9, 1e-6, 1e-300, false },   .{ 1e-9, 1, 1e-17, false },
+        .{ 1e-6, 1, 1e-6, true },       .{ 1e-9, 1e-3, 1e-9, true }, .{ 1e-9, 1.000001, 1e-9, true },
+        .{ 1e-22, 4e-18, 1e-22, true }, .{ 1e-21, 2e-17, 0, true },  .{ 5e-19, 2e-14, 5e-19, true },
+    }) |case| {
+        const print_step, const end, const asked, const expected = case;
+        errdefer std.debug.print("{e} {e} {e}\n", .{ print_step, end, asked });
+        try testing.expectEqual(expected, isSteppable(stepMax(asked, print_step, end), end));
+    }
+}
 
 test "the bound is ngspice's on a cubic charge, and its verdict accepts or rejects as dctran.c" {
     // Oracle: a spec example worked by hand from ngspice's formula (the `spice-engine`

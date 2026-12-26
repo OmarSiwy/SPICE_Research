@@ -117,6 +117,8 @@ pub const Totals = struct {
     done: bool,
     accepted: u32,
     rejected: u32,
+    /// As in `registry.analysis.Steps`.
+    unresolved: clock.Unresolved,
     /// Rounds: Newton iterations that had to follow one another.
     rounds: u32,
     /// Newton iterations over every lane: evaluations and factors.
@@ -218,7 +220,7 @@ fn onCard(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lan
         return .{ .refused = .card };
     };
     const end = totals.end;
-    return .{ .ran = .{ .done = end.status == .done, .accepted = end.accepted, .rejected = end.rejected, .rounds = totals.rounds, .iterations = totals.iterations, .moves = totals.moves, .events = end.events } };
+    return .{ .ran = .{ .done = end.status == .done, .accepted = end.accepted, .rejected = end.rejected, .unresolved = end.unresolved, .rounds = totals.rounds, .iterations = totals.iterations, .moves = totals.moves, .events = end.events } };
 }
 
 /// What every lane runs on: the transient's own context, but for a pool of
@@ -373,7 +375,7 @@ fn Window(comptime T: type) type {
             @memcpy(point.carried, point.charge);
             window.charges.start(context.circuit, &lane.stage, point.x, context.pool, context.width);
             @memcpy(point.device_charge, window.charges.past.at[1]);
-            window.watch.settle(0, point.x[0..n]);
+            _ = window.watch.settle(0, point.x[0..n], 0, window.track.lane.grid.step_max);
             @memcpy(point.updated, point.x);
             window.origin_point = point.*;
 
@@ -525,7 +527,7 @@ fn Window(comptime T: type) type {
 
         /// What the lanes did together.
         fn totals(window: *const Self) Totals {
-            var sum: Totals = .{ .done = window.end.status == .done, .accepted = window.end.accepted, .rejected = window.end.rejected, .rounds = window.rounds, .iterations = 0, .moves = 0, .events = window.end.events };
+            var sum: Totals = .{ .done = window.end.status == .done, .accepted = window.end.accepted, .rejected = window.end.rejected, .unresolved = window.end.unresolved, .rounds = window.rounds, .iterations = 0, .moves = 0, .events = window.end.events };
             for (window.lanes) |lane| {
                 sum.iterations += lane.evaluations;
                 sum.moves += lane.moves;
