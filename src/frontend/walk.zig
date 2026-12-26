@@ -193,6 +193,7 @@ const Walker = struct {
             .global => while (cursor.peek() != 0) {
                 const name = cursor.name();
                 if (name == 0) return walker.refuse(.form, card, "a name is missing", .{});
+                if (name == names.ground) try walker.notes.once(&walker.outline.files, .ignored, card, names.ground_note);
                 try walker.outline.globals.append(arena, name);
             },
             .include => return walker.include(card, cursor.string(), 0),
@@ -224,6 +225,7 @@ const Walker = struct {
             } else {
                 const port = cursor.name();
                 if (port == 0) return walker.refuse(.form, item.place, "no node can be called this", .{});
+                if (port == names.ground) try walker.notes.once(&walker.outline.files, .ignored, item.place, names.ground_note);
                 if (port != comptime names.of("params:")) try ports.append(arena, port);
             }
         }
