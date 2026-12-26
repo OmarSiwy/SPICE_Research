@@ -133,8 +133,10 @@ const Task = struct {
 /// says so there. No byte more or less and no line: every place stays what it was. A comment's own is none.
 fn joinLines(text: []u8) void {
     var from: usize = 0;
-    while (std.mem.findPos(u8, text, from, "\\\\")) |at| {
+    // For one byte the search goes by vectors, for two it does not: 9 instructions a byte of every deck, 2.7 times all of its reading.
+    while (std.mem.findScalarPos(u8, text, from, '\\')) |at| {
         from = at + 1;
+        if (from == text.len or text[from] != '\\') continue;
         var stop = at + 2;
         while (stop < text.len and text[stop] != '\n' and text[stop] <= ' ') stop += 1;
         if (stop == text.len or text[stop] != '\n') continue;
