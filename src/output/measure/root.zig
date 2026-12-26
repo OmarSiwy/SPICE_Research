@@ -8,8 +8,8 @@
 //! - `pub const passes`, `pub const Point`
 //! - `pub const print`, `pub const printFailed`, `pub const printStatistics`, `pub const writeStatistics`
 //! - `pub const Sss`, `pub const printSss`, `pub const writeSss`
-//! - `pub const Json`, `pub const writeNumber`, `pub const writeVariant`, `pub const positiveArea`
-//! - `pub const evaluateAll`, `pub const evaluateOutcomes`, `pub const sample`
+//! - `pub const Json`, `pub const writeNumber`, `pub const writeVariant`
+//! - `pub const evaluateAll`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -32,11 +32,7 @@ pub const writeSss = listing.writeSss;
 pub const Json = results_json.Json;
 pub const writeNumber = results_json.writeNumber;
 pub const writeVariant = results_json.writeVariant;
-/// Area under max(v, 0) over one linear segment; `--emir` (analysis/tran/emir.zig) reads it.
-pub const positiveArea = Wave.positiveArea;
 pub const evaluateAll = card.evaluateAll;
-pub const evaluateOutcomes = card.evaluateOutcomes;
-pub const sample = card.sample;
 
 comptime {
     // passes.zig imports only std, so it restates the core sentinels.
@@ -48,7 +44,6 @@ test {
     _ = @import("sci.zig");
     _ = @import("column.zig");
     _ = Wave;
-    _ = @import("checks.zig");
     _ = card;
     _ = listing;
     _ = results_json;

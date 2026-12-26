@@ -10,7 +10,7 @@
 //! - `pub const query` (`query.zig`): the namespace of `Kind`, the analysis tag.
 //! - `pub const sss` (`sss.zig`): scaled-sigma sampling, `Estimate`, `Error`, `sigmaOf`, `fit`.
 //! - `pub const Result`, `Schema`, `QuerySchema` (`result.zig`).
-//! - `pub const Measure`, `MeasureClause`, `MeasureFunc`, `MeasureOp`, `MeasureRef`, `Check`,
+//! - `pub const Measure`, `MeasureClause`, `MeasureFunc`, `MeasureOp`, `MeasureRef`,
 //!   `measure_unset`, `measure_last`, `measure_no_at` (`measure_card.zig`).
 //! - `pub const Variants` (`variants.zig`).
 
@@ -40,8 +40,6 @@ pub const MeasureFunc = measure_card.MeasureFunc;
 pub const MeasureOp = measure_card.MeasureOp;
 /// A clause value read from earlier cards' results.
 pub const MeasureRef = measure_card.MeasureRef;
-/// What a violation-counting card tests.
-pub const Check = measure_card.Check;
 /// A clause's event count when the card gives none.
 pub const measure_unset = measure_card.measure_unset;
 /// A clause's event count for `RISE=LAST` and its relatives.

@@ -1,28 +1,23 @@
 //! The result one `.meas` card reads, and the whole-waveform measurements
 //! over it: a result and a clause
-//! in, an event time, a value at a point, an extremum, an average, an
-//! integral, an error figure or jitter out. Each runs a one-sample-at-a-time
-//! pass (passes.zig, or `EmAvg`, `RelError` here) over every sample in order.
+//! in, an event time, a value at a point, an extremum, an average or an
+//! integral out. Each runs a one-sample-at-a-time pass (passes.zig) over
+//! every sample in order.
 //! Cites: ngspice 45 com_measure2.c (com_measure_when, measure_at,
-//! measure_minMaxAvg, measure_rms_integral); HSPICE [SA Ch.11 "Error
-//! Equations"], [CR .MEASURE (AVG, EM_AVG, ...)].
+//! measure_minMaxAvg, measure_rms_integral).
 //!
 //! Contents:
 //! - fields `result`, `analysis`, `values`, `json`
 //! - `pub const Error = error{NoSuchVector}`
-//! - `pub const Jitter`, `pub const EmAvg` and `pub const RelError` (each `pub fn feed`, `result`/`value`)
 //! - `pub fn bounds(c: Clause) scan.Bounds`, `pub fn modeOf(analysis: Kind) scan.Mode`
 //! - `pub fn len(Wave) usize`, `pub fn scale(Wave) Column`, `pub fn col(Wave, usize, Part) Column`,
 //!   `pub fn column(Wave, []const u8, u8) Error!Column`,
 //!   `pub fn waveform(Wave, []const u8, []const core.MeasureOp, u8) Error!Waveform`
 //! - `pub fn when(Wave, Clause) Error!f64`, `pub fn crossings(Wave, Clause, []f64) Error!usize`
 //! - `pub fn valueAt(Wave, Clause, f64) Error!f64`, `pub fn slopeAt(Wave, Clause, f64) Error!f64`
-//! - `pub fn relError(Wave, Clause, core.MeasureFunc) Error!f64`
 //! - `pub fn extremum(Wave, Clause, scan.Extremum.Op) Error!scan.Stat`
-//! - `pub fn jitter(Wave, Clause) error{ NoSuchVector, OutOfInterval }!Jitter`
-//! - `pub fn emAvg(Wave, Clause) Error!scan.Integral`, `pub fn rmsInteg(Wave, Clause, bool) Error!scan.Integral`
+//! - `pub fn rmsInteg(Wave, Clause, bool) Error!scan.Integral`
 //! - `pub fn record(Wave, []const u8, f64, results_json.Extra) Writer.Error!void`
-//! - `pub fn positiveArea(v0: f64, v1: f64, dx: f64) f64`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -48,77 +43,7 @@ json: ?results_json.Json = null,
 /// A clause names a vector the result lacks (ngspice "no such vector").
 pub const Error = error{NoSuchVector};
 
-/// `jitter`'s figures: the RMS and peak-to-peak time interval error, the
-/// recovered period and the events read.
-pub const Jitter = struct { rms: f64, pp: f64, period: f64, edges: u32 };
-
-/// `emAvg`'s pass.
-pub const EmAvg = struct {
-    c: Clause,
-    pos: f64 = 0,
-    neg: f64 = 0,
-    from: f64 = nan,
-    to: f64 = nan,
-    pv: f64 = 0,
-
-    /// Reads sample (`xv`, `v`); true at the first sample past a nonzero `to`.
-    pub fn feed(s: *EmAvg, xv: f64, v: f64) bool {
-        if (xv < s.c.from) return false;
-        if (s.c.to != 0 and xv > s.c.to) return true;
-        if (!std.math.isNan(s.from)) {
-            s.pos += positiveArea(s.pv, v, xv - s.to);
-            s.neg += positiveArea(-s.pv, -v, xv - s.to);
-        } else s.from = xv;
-        s.to = xv;
-        s.pv = v;
-        return false;
-    }
-
-    /// Returns the figure over the samples read; NaN over an empty window.
-    pub fn result(s: EmAvg) scan.Integral {
-        const span = s.to - s.from;
-        if (!(span > 0)) return .{ .value = nan, .from = s.from, .to = s.to };
-        return .{ .value = (@max(s.pos, s.neg) - s.c.val * @min(s.pos, s.neg)) / span, .from = s.from, .to = s.to };
-    }
-};
-
-/// `relError`'s pass.
-pub const RelError = struct {
-    c: Clause,
-    dc: bool,
-    func: core.MeasureFunc,
-    sum: f64 = 0,
-    count: f64 = 0,
-
-    /// Reads sample `xv` of the measured (`m`) and calculated (`calc`)
-    /// vectors; true at the first sample past a nonzero `to` (not in DC).
-    pub fn feed(s: *RelError, xv: f64, m: f64, calc: f64) bool {
-        const c = s.c;
-        if (s.dc) {
-            if (xv < c.from or xv > c.to) return false;
-        } else {
-            if (xv < c.from) return false;
-            if (c.to != 0 and xv > c.to) return true;
-        }
-        if (@abs(m) < c.ymin or @abs(m) > c.ymax) return false;
-        const d = if (@abs(m) < c.minval) c.minval else m;
-        // ponytail: the manual gives no reduction for ERR3; RMS, as ERR1.
-        const e = if (s.func == .err3) std.math.sign(m / calc) * @log(@abs(m / calc)) / @log(d) else (m - calc) / d;
-        s.sum += if (s.func == .err2) @abs(e) else e * e;
-        s.count += 1;
-        return false;
-    }
-
-    /// Returns the figure over the points read; NaN when none was.
-    pub fn value(s: RelError) f64 {
-        if (s.count == 0) return nan;
-        return if (s.func == .err2) s.sum / s.count else @sqrt(s.sum / s.count);
-    }
-};
-
 const nan = std.math.nan(f64);
-/// Events `jitter` reads; later ones are ignored.
-const jitter_events_max = 4096;
 
 /// Returns the numbers of clause `c` a shared pass reads.
 pub fn bounds(c: Clause) scan.Bounds {
@@ -211,20 +136,6 @@ pub fn slopeAt(w: Wave, c: Clause, at: f64) Error!f64 {
     return w.segment(c, .{ .at = at, .dc = w.analysis == .dc, .slope = true });
 }
 
-/// Returns HSPICE's ERR family over the window [SA Ch.11 "Error
-/// Equations"]: with e = (M - C) / M, M = `c.vec` floored at `c.minval`,
-/// C = `c.vec2`, ERR and ERR1 give the RMS of e and ERR2 the mean of |e|.
-/// ERR3 takes e = +-log|M/C| / log(M), signed as M/C, reduced as ERR1.
-/// Points with |M| outside [ymin, ymax] are skipped; NaN when none is left.
-pub fn relError(w: Wave, c: Clause, func: core.MeasureFunc) Error!f64 {
-    const x = w.scale();
-    const mv = try w.waveform(c.vec, c.ops, c.vectype);
-    const cv = try w.column(c.vec2, c.vectype);
-    var s: RelError = .{ .c = c, .dc = w.analysis == .dc, .func = func };
-    for (0..w.len()) |i| if (s.feed(x.get(i), mv.get(i), cv.get(i))) break;
-    return s.value();
-}
-
 /// Returns MIN/MAX (value, where) or AVG (trapezoidal mean, last scale
 /// read) over the window, without interpolating its ends (ngspice
 /// measure_minMaxAvg).
@@ -234,59 +145,6 @@ pub fn extremum(w: Wave, c: Clause, op: scan.Extremum.Op) Error!scan.Stat {
     var s: scan.Extremum = .{ .c = bounds(c), .dc = w.analysis == .dc, .op = op };
     for (0..w.len()) |i| if (s.feed(x.get(i), y.get(i))) break;
     return s.stat();
-}
-
-/// Returns the time interval error of the repeating event `c` names
-/// (rising edges unless it counts falls or crossings) after `c.td`: each
-/// event time minus the least-squares line through event time against
-/// index, the ideal clock the edges recover. `OutOfInterval` below three
-/// events. Reads the first `jitter_events_max` events.
-pub fn jitter(w: Wave, c: Clause) error{ NoSuchVector, OutOfInterval }!Jitter {
-    var times: [jitter_events_max]f64 = undefined;
-    var e = c;
-    if (c.fall > 0) e.fall = 1 else if (c.cross > 0) e.cross = 1 else e.rise = 1;
-    const n = try w.crossings(e, &times);
-    if (n < 3) return error.OutOfInterval;
-    const count: f64 = @floatFromInt(n);
-    var sx: f64 = 0;
-    var st: f64 = 0;
-    for (times[0..n], 0..) |t, i| {
-        sx += @floatFromInt(i);
-        st += t;
-    }
-    const mx = sx / count;
-    const mt = st / count;
-    var sxx: f64 = 0;
-    var sxt: f64 = 0;
-    for (times[0..n], 0..) |t, i| {
-        const dx = @as(f64, @floatFromInt(i)) - mx;
-        sxx += dx * dx;
-        sxt += dx * (t - mt);
-    }
-    const period = sxt / sxx;
-    var sum2: f64 = 0;
-    var lo: f64 = std.math.inf(f64);
-    var hi: f64 = -std.math.inf(f64);
-    for (times[0..n], 0..) |t, i| {
-        const tie = t - (mt + period * (@as(f64, @floatFromInt(i)) - mx));
-        sum2 += tie * tie;
-        lo = @min(lo, tie);
-        hi = @max(hi, tie);
-    }
-    return .{ .rms = @sqrt(sum2 / count), .pp = hi - lo, .period = period, .edges = @intCast(n) };
-}
-
-/// Returns HSPICE EM_AVG over the window [CR .MEASURE (AVG, EM_AVG, ...)]:
-/// with I+ and I- the trapezoidal averages of the positive and negative
-/// parts (each segment split at its zero crossing), max(I+, I-) minus
-/// `c.val` (`.option em_recovery`) times min(I+, I-). The window ends are
-/// samples, as AVG's.
-pub fn emAvg(w: Wave, c: Clause) Error!scan.Integral {
-    const x = w.scale();
-    const y = try w.waveform(c.vec, c.ops, c.vectype);
-    var s: EmAvg = .{ .c = c };
-    for (0..w.len()) |i| if (s.feed(x.get(i), y.get(i))) break;
-    return s.result();
 }
 
 /// Returns the integral, or with `rms` the RMS, of the vector over [from,
@@ -304,15 +162,6 @@ pub fn rmsInteg(w: Wave, c: Clause, rms: bool) Error!scan.Integral {
 /// Writes card `name`'s line to `json` too, when set.
 pub fn record(w: Wave, name: []const u8, value: f64, extra: results_json.Extra) Writer.Error!void {
     if (w.json) |j| try results_json.writeResult(j, name, value, extra, null);
-}
-
-/// Area under max(v, 0) over one linear segment from `v0` to `v1`, `dx`
-/// wide; `--emir` folds its EM_AVG halves with it too (#237).
-pub fn positiveArea(v0: f64, v1: f64, dx: f64) f64 {
-    if (v0 >= 0 and v1 >= 0) return 0.5 * (v0 + v1) * dx;
-    if (v0 <= 0 and v1 <= 0) return 0;
-    const hi = @max(v0, v1);
-    return 0.5 * hi * dx * hi / (hi - @min(v0, v1));
 }
 
 // ---- private ----
@@ -351,26 +200,5 @@ test "one crossings scan finds what when finds for each raised count" {
             const want = try w.when(e);
             if (k == n) try std.testing.expect(std.math.isNan(want)) else try std.testing.expectEqual(want, times[k]);
         }
-    }
-}
-
-test "jitter: an ideal clock has none, an alternating one its residual" {
-    // Low from 0, then rising through 0.5 at each edge time (a 0.1-wide ramp
-    // centred on it) and falling back 1 later. An edge in the first interval
-    // would be ngspice's primed count, read off the next segment.
-    const cases = [_]struct { [4]f64, f64, f64, f64 }{
-        .{ .{ 0.55, 2.55, 4.55, 6.55 }, 2, 0, 0 },
-        // Least squares: period 10.1/5, residuals -0.02, 0.06, -0.06, 0.02.
-        .{ .{ 0.55, 2.65, 4.55, 6.65 }, 2.02, @sqrt(0.002), 0.12 },
-    };
-    for (cases) |case| {
-        var data: [2 + 2 * 4 * 4]f64 = @splat(0);
-        for (case[0], 0..) |e, k| data[2 + 8 * k ..][0..8].* = .{ e - 0.05, 0, e + 0.05, 1, e + 0.95, 1, e + 1.05, 0 };
-        const r: core.Result = .{ .plotname = "t", .varnames = &.{ "time", "v(c)" }, .is_complex = false, .npoints = 17, .data = &data };
-        const j = try (Wave{ .result = r, .analysis = .tran }).jitter(.{ .vec = "v(c)", .val = 0.5 });
-        try std.testing.expectEqual(4, j.edges);
-        try std.testing.expectApproxEqAbs(case[1], j.period, 1e-12);
-        try std.testing.expectApproxEqAbs(case[2], j.rms, 1e-12);
-        try std.testing.expectApproxEqAbs(case[3], j.pp, 1e-12);
     }
 }

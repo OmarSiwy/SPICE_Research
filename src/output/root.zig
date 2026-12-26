@@ -10,8 +10,7 @@
 //! - `pub const printMeasures`, `pub const printFailedMeasures`, `pub const MeasurePoint`,
 //!   `pub const printMeasureStatistics`, `pub const MeasureJson`, `pub const writeMeasureStatistics`,
 //!   `pub const Sss`, `pub const printSss`, `pub const writeSss`, `pub const writeVariantJson`,
-//!   `pub const writeJsonNumber`, `pub const measureValues`, `pub const measureOutcomes`,
-//!   `pub const sampleMeasure`
+//!   `pub const writeJsonNumber`, `pub const measureValues`
 //! - `pub fn parseFormat(s: []const u8) ?Format`
 
 const std = @import("std");
@@ -50,10 +49,6 @@ pub const writeVariantJson = measure.writeVariant;
 pub const writeJsonNumber = measure.writeNumber;
 /// Every `.meas` card's value over one result; see `measure.evaluateAll`.
 pub const measureValues = measure.evaluateAll;
-/// `measureValues`, also flagging cards that name a missing vector.
-pub const measureOutcomes = measure.evaluateOutcomes;
-/// A measure clause's transient waveform at given times (HSPICE `.stim`).
-pub const sampleMeasure = measure.sample;
 
 const format_names: std.StaticStringMap(Format) = .initComptime(.{
     .{ "binary", .binary },         .{ "raw", .binary },

@@ -106,7 +106,7 @@ pub fn print(out: *Writer, err: *Writer, measures: []const core.Measure, analysi
     var kept_len: [cards_max]u16 = @splat(0);
     var kept_json_len: [cards_max]u16 = @splat(0);
     for (measures, 0..) |m, i| {
-        if (!card.targets(m, analysis, result) or m.func == .param or i >= values.len) continue;
+        if (m.analysis != analysis or m.func == .param or i >= values.len) continue;
         var w: Writer = .fixed(text[used..]);
         var jw: Writer = .fixed(json_text[json_used..]);
         var wave: Wave = .{ .result = result, .analysis = analysis, .values = &values };
@@ -136,7 +136,7 @@ pub fn print(out: *Writer, err: *Writer, measures: []const core.Measure, analysi
     var replayed: usize = 0;
     var json_replayed: usize = 0;
     for (measures, 0..) |m, i| {
-        if (!card.targets(m, analysis, result)) continue;
+        if (m.analysis != analysis) continue;
         if (!headed) try writeHeading(out, analysis, point);
         headed = true;
         const status: Kept = if (i < kept.len) kept[i] else .fresh;
@@ -341,9 +341,8 @@ test "measurements match ngspice on a sampled ramp" {
         .{ .analysis = .tran, .name = "mx", .func = .max, .first = .{ .vec = "v(a)", .to = 3 } },
         .{ .analysis = .tran, .name = "gone", .func = .when, .first = .{ .vec = "v(a)", .val = 9 } },
         .{ .analysis = .ac, .name = "skipped", .func = .max, .first = .{ .vec = "v(a)" } },
-        // HSPICE forms: DERIVATIVE, ERR2 (t = 0 falls under YMIN), PARAM.
+        // HSPICE forms: DERIVATIVE, PARAM.
         .{ .analysis = .tran, .name = "s", .func = .deriv, .first = .{ .vec = "v(b)", .at = 2.5 } },
-        .{ .analysis = .tran, .name = "e", .func = .err2, .first = .{ .vec = "v(a)", .vec2 = "v(b)" } },
         .{ .analysis = .tran, .name = "p", .func = .param, .first = .{}, .expr = &.{ .{ .measure = 0 }, .{ .num = 2 }, .mul } },
     };
     var out_buf: [1024]u8 = undefined;
@@ -363,7 +362,6 @@ test "measurements match ngspice on a sampled ramp" {
         \\i                   =   8.00000e+00 from=  0.00000e+00 to=  4.00000e+00
         \\mx                  =  3.000000e+00 at=  3.000000e+00
         \\s                   =  -1.000000e+00
-        \\e                   =  9.166667e-01
         \\p                   =  4.00000e+00
         \\
     , out.buffered());
@@ -376,7 +374,7 @@ test "print's JSON results: each printed line in order, the ramp's exact values,
         .{ .analysis = .tran, .name = "d", .func = .trig_targ, .first = .{ .vec = "v(a)", .val = 0.5, .rise = 1 }, .second = .{ .vec = "b", .val = 1.5, .fall = 1 } },
         .{ .analysis = .tran, .name = "i", .func = .integ, .first = .{ .vec = "v(a)" } },
         .{ .analysis = .tran, .name = "mx", .func = .max, .first = .{ .vec = "v(a)", .to = 3 } },
-        .{ .analysis = .tran, .name = "c", .func = .find, .cont = true, .first = .{ .vec = "v(a)", .at = 1.5 } },
+        .{ .analysis = .tran, .name = "c", .func = .find, .first = .{ .vec = "v(a)", .at = 1.5 } },
         .{ .analysis = .tran, .name = "p", .func = .param, .first = .{}, .expr = &.{ .{ .measure = 0 }, .{ .num = 2 }, .mul } },
         .{ .analysis = .tran, .name = "gone", .func = .when, .first = .{ .vec = "v(a)", .val = 9 } },
     };
@@ -408,33 +406,12 @@ test "print's JSON results: each printed line in order, the ramp's exact values,
     try std.testing.expectEqual(@as(f64, 8), jsonFloat(results[1].object.get("value").?));
     try std.testing.expectEqual(@as(f64, 4), jsonFloat(results[1].object.get("to").?));
     try std.testing.expectEqual(@as(f64, 3), jsonFloat(results[2].object.get("at").?));
-    try std.testing.expectEqualStrings("c[1]", results[3].object.get("name").?.string);
+    try std.testing.expectEqualStrings("c", results[3].object.get("name").?.string);
     const gone = results[5].object;
     try std.testing.expectEqualStrings("gone", gone.get("name").?.string);
     try std.testing.expect(gone.get("value").? == .null);
     try std.testing.expectEqualStrings("out of interval", gone.get("error").?.string);
     try std.testing.expectEqual(@as(usize, 6), results.len);
-}
-
-test "a _CONT FIND or DERIV at a fixed AT= has one event and prints one line" {
-    const cards = [_]core.Measure{
-        .{ .analysis = .tran, .name = "x", .func = .find, .cont = true, .first = .{ .vec = "v(a)", .at = 1.5 } },
-        .{ .analysis = .tran, .name = "d", .func = .deriv, .cont = true, .first = .{ .vec = "v(b)", .at = 1.5 } },
-    };
-    var values: [cards.len]f64 = undefined;
-    card.evaluateAll(&cards, .tran, ramp, &values);
-    try std.testing.expectEqualSlices(f64, &.{ 1.5, -1 }, &values);
-    var buf: [256]u8 = undefined;
-    var out: Writer = .fixed(&buf);
-    try print(&out, &out, &cards, .tran, ramp, null, null);
-    try std.testing.expectEqualStrings(
-        \\
-        \\  Measurements for Transient Analysis
-        \\
-        \\x[1]                =  1.500000e+00
-        \\d[1]                =  -1.000000e+00
-        \\
-    , out.buffered());
 }
 
 test "every function over a result with no samples reads NaN or zero, never panics" {
@@ -444,7 +421,7 @@ test "every function over a result with no samples reads NaN or zero, never pani
     var empty = ramp;
     empty.npoints = 0;
     empty.data = &.{};
-    // A streamed result keeps its point count but no samples.
+    // A point count without its samples.
     var streamed = ramp;
     streamed.data = &.{};
     var buf: [64]u8 = undefined;
@@ -453,15 +430,11 @@ test "every function over a result with no samples reads NaN or zero, never pani
         var values: [funcs.len]f64 = undefined;
         card.evaluateAll(&cards, .tran, result, &values);
         for (cards, values) |c, v| switch (c.func) {
-            // ngspice measure_minMaxAvg reports 0 over an empty window, and
-            // a check over no samples counts no violation.
-            .avg, .min, .max, .min_at, .max_at, .pp, .check_slew, .check_forbid, .check_require, .check_level, .dout => try std.testing.expectEqual(0, v),
+            // ngspice measure_minMaxAvg reports 0 over an empty window.
+            .avg, .min, .max, .min_at, .max_at, .pp => try std.testing.expectEqual(0, v),
             else => try std.testing.expect(std.math.isNan(v)), // else: every other function has no value over no samples
         };
         try print(&sink.writer, &sink.writer, &cards, .tran, result, null, null);
-        var out: [3]f64 = undefined;
-        try card.sample(.{ .vec = "v(a)" }, result, &.{ -1, 0, 9 }, &out);
-        for (out) |v| try std.testing.expect(std.math.isNan(v));
     }
 }
 
