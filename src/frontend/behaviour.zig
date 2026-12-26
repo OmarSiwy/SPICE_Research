@@ -9,7 +9,7 @@
 //!
 //! Contents:
 //! - `pub fn sourceAt(elaborator: *Elaborator, template: *const Template, place: Place, parallel: f64) Error!Placed`: a B.
-//! - `pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, form: Key, cursor: *Cursor, place: Place, parallel: f64) Error!Placed`: an E or a G by value.
+//! - `pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, together: f64) Error!Placed`: an E, F, G or H.
 //! - `pub fn passiveAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, read: passive.Value, formula: *Formula, parallel: f64) Error!Placed`: an R or a C.
 //! - `pub fn quieted(elaborator: *Elaborator, rows: *const templates.Rows, ohms: []const f64, quiet: []const u32, carried: *[]Placed) Error!void`
 //! - `pub fn places(arena: Allocator, count: usize) Allocator.Error![]Placed`
@@ -56,15 +56,42 @@ pub fn sourceAt(elaborator: *Elaborator, template: *const Template, place: Place
     return sourced(elaborator, template, gives, &cursor, place, parallel);
 }
 
-/// `value|vol|cur = formula`, then `key=value ...`, after the two nodes of the E or G (`letter`) at `place`. The
-/// cursor stands behind `form`, the word that is none of a linear one's nodes.
-pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, form: Key, cursor: *Cursor, place: Place, parallel: f64) Error!Placed {
+/// `gain [m=value]` or `gain=value ...` after the four nodes of a linear E or G (`letter`), or after the two of an F or H
+/// and the name of the source whose current it follows; for an E or a G also `value|vol|cur = formula` after two.
+pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, together: f64) Error!Placed {
+    const evaluator = &elaborator.evaluator;
+    var cursor = elaborator.outline.files.at(place);
+    for (0..3) |_| _ = cursor.nodeName();
+    while (cursor.take(')')) {}
+    var third = cursor.nodeName();
     for ([_]Key{ comptime names.of("value"), comptime names.of("vol"), comptime names.of("cur") }) |known| {
-        if (form != known) continue;
+        if (third != known) continue;
         _ = cursor.take('=');
-        return sourced(elaborator, template, if (letter == 'e') .volts else .amperes, cursor, place, parallel);
+        return sourced(elaborator, template, if (letter == 'e') .volts else .amperes, &cursor, place, together);
     }
-    return elaborator.refuse(.unsupported, place, "a controlled source by '{s}' is not built, only a linear one and one by value", .{names.spelled(&form)});
+    if (templates.isLinear(letter, third)) third = cursor.nodeName() else if (templates.isForm(third))
+        return elaborator.refuse(.unsupported, place, "a controlled source by '{s}' is not built, only a linear one and one by value", .{names.spelled(&third)});
+    var placed: Placed = .{ .card = 0, .parallel = 1 };
+    if (letter == 'e' or letter == 'g') {
+        _ = cursor.nodeName();
+        while (cursor.take(')')) {}
+    } else {
+        placed.sensed = try elaborator.followed(template, third, place);
+    }
+    _ = cursor.peek();
+    const at = cursor.place();
+    var ahead = cursor;
+    if (ahead.item()) |item| cursor = if (item.key == comptime names.of("gain")) ahead else cursor;
+    const gain = try evaluator.value(&cursor);
+    var parallel = together;
+    while (cursor.item()) |item| {
+        if (item.key != comptime names.of("m")) return elaborator.refuse(.unsupported, item.place, "a linear controlled source is its gain and 'm'", .{});
+        parallel *= try evaluator.value(&cursor);
+    }
+    // Side by side, voltages are one and currents add.
+    const drives_current = letter == 'g' or letter == 'f';
+    placed.card = try elaborator.linear(letter, gain, if (drives_current) parallel else 1, at, place);
+    return placed;
 }
 
 /// The source that stands for a resistor (`letter` r) of ohms, or a capacitor (c) of farads or of coulombs, that follow

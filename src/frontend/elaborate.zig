@@ -18,6 +18,7 @@
 //! - `pub const Elaborator = struct`
 //!     - `pub fn run(elaborator: *Elaborator) Notes.Error!void`
 //!     - `pub fn places(elaborator: *Elaborator, count: usize) Error![]Placed`
+//!     - `pub fn followed(elaborator: *Elaborator, template: *const Template, called: names.Key, place: Place) Error!u32`
 //!     - `pub fn linear(elaborator: *Elaborator, letter: u8, gain: f64, parallel: f64, at: Place, place: Place) Error!u32`
 //!     - `pub fn refuse(elaborator: *Elaborator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error`
 
@@ -381,7 +382,7 @@ pub const Elaborator = struct {
             const place = rows.place[row];
             const before = elaborator.evaluator.drawFor(.element, names.of(elaborator.outline.files.wordAt(place)));
             defer elaborator.evaluator.giveBack(before);
-            const read = if (letter == 'b') behaviour.sourceAt(elaborator, template, place, parallel) else if (std.mem.findScalar(u8, "egfh", letter) != null) elaborator.controlledAt(template, letter, place, parallel) else elaborator.deviceAt(template, letter, place, parallel, bound);
+            const read = if (letter == 'b') behaviour.sourceAt(elaborator, template, place, parallel) else if (std.mem.findScalar(u8, "egfh", letter) != null) behaviour.controlledAt(elaborator, template, letter, place, parallel) else elaborator.deviceAt(template, letter, place, parallel, bound);
             into.* = read catch |err| switch (err) {
                 error.Refused => .{ .card = 0, .parallel = 1 },
                 error.OutOfMemory => return err,
@@ -539,41 +540,8 @@ pub const Elaborator = struct {
         return placed;
     }
 
-    /// `gain [m=value]` after the four nodes of a linear controlled source, or
-    /// after two nodes and the name of the source whose current it follows.
-    fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, together: f64) Error!Placed {
-        const evaluator = &elaborator.evaluator;
-        var cursor = elaborator.outline.files.at(place);
-        for (0..3) |_| _ = cursor.nodeName();
-        while (cursor.take(')')) {}
-        var third = cursor.nodeName();
-        if (templates.isLinear(letter, third)) third = cursor.nodeName();
-        var placed: Placed = .{ .card = 0, .parallel = 1 };
-        if (templates.isForm(third)) return behaviour.controlledAt(elaborator, template, letter, third, &cursor, place, together);
-        if (letter == 'e' or letter == 'g') {
-            _ = cursor.nodeName();
-            while (cursor.take(')')) {}
-        } else {
-            placed.sensed = try elaborator.followed(template, third, place);
-        }
-        _ = cursor.peek();
-        const at = cursor.place();
-        var ahead = cursor;
-        if (ahead.item()) |item| cursor = if (item.key == comptime names.of("gain")) ahead else cursor;
-        const gain = try evaluator.value(&cursor);
-        var parallel = together;
-        while (cursor.item()) |item| {
-            if (item.key != comptime names.of("m")) return elaborator.refuse(.unsupported, item.place, "a linear controlled source is its gain and 'm'", .{});
-            parallel *= try evaluator.value(&cursor);
-        }
-        // Side by side, voltages are one and currents add.
-        const drives_current = letter == 'g' or letter == 'f';
-        placed.card = try elaborator.linear(letter, gain, if (drives_current) parallel else 1, at, place);
-        return placed;
-    }
-
     /// The row of the body's voltage source `called`, whose current the element at `place` follows.
-    fn followed(elaborator: *Elaborator, template: *const Template, called: names.Key, place: Place) Error!u32 {
+    pub fn followed(elaborator: *Elaborator, template: *const Template, called: names.Key, place: Place) Error!u32 {
         // ponytail: one source after the other; a table by name if a body ever has thousands of both.
         for (template.of('v').place, 0..) |source_place, row| {
             if (names.of(elaborator.outline.files.wordAt(source_place)) == called) return @intCast(row);
