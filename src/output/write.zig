@@ -83,6 +83,8 @@ pub fn encode(w: *Io.Writer, format: Format, plot: Plot) Io.Writer.Error!void {
     };
 }
 
+// ---- tests ----
+
 test "a character device is written in place, not renamed over" {
     const plot: Plot = .{ .title = "t", .result = .{
         .plotname = "p",

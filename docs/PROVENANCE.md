@@ -45,64 +45,15 @@ Run the proofs from the root of this repository.
 
 | Here | From (ESpice `main` 9578555) | How | Proof |
 |---|---|---|---|
-| `src/output/` (25 files: 13 at the top, 12 in `measure/`) | `src/output/` | ESpice's copy at 9578555, less the device passes of `.meas`, which the owner had removed on 24 December 2026 (docs/DECISIONS.md G9): `measure/device_scans.zig`; `Dev`, `Program`, `DevColumns` and `Find`'s state and `feed` in `passes.zig`; `DeviceScans`, `deviceScans`, `adoptScans` and their test in `Stream.zig` | The copy itself is `main`'s until 946c11a3, whose `git rev-parse 946c11a3:src/output` prints `93e2e5bb865ff3c5a56a069f62cd90872fb31fe1`, the id `git -C $ESPICE rev-parse 9578555:src/output` prints. What is left: `git diff --numstat 93e2e5bb865ff3c5a56a069f62cd90872fb31fe1 HEAD:src/output` names four files, and its ten added lines are all comments |
-| `src/core/result.zig` | `src/core/result.zig` | copied, byte-identical | `cmp $ESPICE/src/core/result.zig src/core/result.zig`; blob `9ec7d0ac0bdc5e5b176d9dcd1bc2444f8b29f430` in both |
-| `src/core/measure_card.zig` | `src/core/measure_card.zig` | copied, byte-identical | `cmp $ESPICE/src/core/measure_card.zig src/core/measure_card.zig`; blob `ca0895b1bb342f858631b1cc6ce1ceda05680eb7` in both |
-| `src/core/normal.zig` | `src/core/normal.zig` | copied, byte-identical | `cmp $ESPICE/src/core/normal.zig src/core/normal.zig`; blob `3f0dfbd1f6379e80815e41c8d71a80a2fe266174` in both |
-| `src/core/sss.zig` | `src/core/sss.zig` | patched, one line (patch 1) | `diff $ESPICE/src/core/sss.zig src/core/sss.zig` prints patch 1 and nothing else |
-| `src/core/query.zig` | `src/core/query.zig` | cut to `Kind` (patch 2) | `diff <(sed -n '26p;92,141p;194,198p' $ESPICE/src/core/query.zig) <(sed -n '13p;15,64p;68,72p' src/core/query.zig)` prints nothing |
-| `src/core/variants.zig` | `src/core/deck.zig` | cut to `Variants` (patch 3) | `diff <(sed -n '29,30p;92,169p;400,426p' $ESPICE/src/core/deck.zig) <(sed -n '21,22p;24,101p;105,131p' src/core/variants.zig)` prints nothing |
-| `src/core/boundary.zig` | `src/core/root.zig` | the re-export list only, cut to the sixteen names `src/output/` reads; the doc comments are new | |
+| `src/output/` | `src/output/` | ESpice's copy at 9578555, cut to what a deck can reach (docs/DECISIONS.md G9, 24 December 2026, and O10, 26 December) | The copy itself is `main`'s until 946c11a3, whose `git rev-parse 946c11a3:src/output` prints `93e2e5bb865ff3c5a56a069f62cd90872fb31fe1`, the id `git -C $ESPICE rev-parse 9578555:src/output` prints; what went since is `git diff 946c11a3 HEAD -- src/output` |
+| `src/core/result.zig` | `src/core/result.zig` | copied, byte-identical until 3dbc33f5 (blob `9ec7d0ac0bdc5e5b176d9dcd1bc2444f8b29f430`), then cut to `Result`'s five fields | `git diff 3dbc33f5 HEAD -- src/core/result.zig` |
+| `src/core/measure_card.zig` | `src/core/measure_card.zig` | copied, byte-identical until 3dbc33f5 (blob `ca0895b1bb342f858631b1cc6ce1ceda05680eb7`), then cut to what the reader fills; `MeasureAnalysis` is what is left of `query.zig`'s `Kind` | `git diff 3dbc33f5 HEAD -- src/core/measure_card.zig` |
 | `build/modules.zon`, entries `measure` and `output` | `build.zig` lines 398, 466, 472 and 566 | the same three modules with the same imports; libc for the tests | |
 | `tests/output_round_trip.zig`, `docs/OUTPUT.md` | nothing | new | |
 
-The 25 files of `src/output/`: `ascii_raw.zig`, `citifile.zig`, `csv.zig`,
-`fsdb.zig`, `plot.zig`, `psf.zig`, `rawfile.zig`, `root.zig`, `session.zig`,
-`spice_print.zig`, `sst2.zig`, `touchstone.zig`, `write.zig`, and in
-`measure/`: `Scan.zig`, `Stream.zig`, `Wave.zig`, `card.zig`, `checks.zig`,
-`column.zig`, `json.zig`, `listing.zig`, `passes.zig`,
-`root.zig`, `rule.zig`, `sci.zig`.
-
-**Patch 1, `src/core/sss.zig`.** ESpice's `numerics.zig` re-exports the
-normal distribution from `normal.zig` and also holds the vector kernels, the
-frequency grid and the solver tolerances. `sss.zig` uses only
-`normalQuantile` and, in its tests, `normalTail`, so it imports `normal.zig`
-directly and `numerics.zig` stays behind.
-
-```diff
-15c15
-< const numerics = @import("numerics.zig");
----
-> const numerics = @import("normal.zig");
-```
-
-**Patch 2, `src/core/query.zig`.** Kept verbatim: line 26 (the `std`
-import), lines 92 to 141 (`Kind` and `Kind.transient`), lines 194 to 198
-(the test of `Kind.transient`). Deleted: lines 1 to 25 (the header, which
-described the deleted parts), 27 to 33 (imports of `freq_sweep.zig` and the
-six `query/` files), 35 to 38 (`QueryId`, `invalid_query`), 40 to 90 (the
-re-exports of every per-analysis option struct), 143 to 192 (the `Query`
-union and `Query.uic`) and 200 to 210 (the test of `Query.uic`). Added:
-lines 1 to 11 here (a header that says what the file is now) and line 66
-(`// ---- tests ----`, the separator `tools/check_style.py` asks for).
-
-**Patch 3, `src/core/variants.zig`.** Kept verbatim from `deck.zig`: lines
-29 and 30 (the `std` and `assert` aliases), lines 92 to 169 (`Variants`, its
-doc comment and its methods), lines 400 to 426 (its test). Everything else
-in `deck.zig` (the parsed deck, `.ic`, `.save`, `.stim`, MOSRA, SOA, the
-query bindings) is deleted. Added: lines 1 to 19 here (the header) and line
-103 (`// ---- tests ----`).
-
-**What was left in ESpice.** The names `src/output/` reads live in
-`result.zig`, `measure_card.zig`, `query.zig`, `deck.zig` and `sss.zig`.
-Taken unchanged, those five import ten more files: `freq_sweep.zig`,
-`numerics.zig`, `normal.zig`, `ids.zig` and `query/` (`card_names.zig`,
-`dc.zig`, `periodic.zig`, `sensitivity.zig`, `small_signal.zig`,
-`transient.zig`). That unchanged closure of 15 files was built and tested
-here on Zig 0.17.1 before the cut: 110 tests pass with no source change. The
-cut drops nine of the ten imported files (all but `normal.zig`) and most of
-`query.zig` and `deck.zig`: they describe ESpice's engine and netlist
-reader, and the output layer reads no name in them.
+`query.zig`, `sss.zig`, `normal.zig` and `variants.zig` of `src/core/`, ESpice's
+as well, went on 26 December 2026 (O10); their patches and proofs are this
+section's at 3dbc33f5.
 
 **Zig 0.17.1.** ESpice targets Zig 0.18.0-dev. No file above needed a change
 for 0.17.1: `src/output/` and the six core files compile and pass their own
@@ -194,7 +145,6 @@ the reference laptop, 0.4 ns per multiply-add).
 | `tests/fixtures/transient.py` | circuit-sim-by-hand `scripts/models.py` (`tran`, sha256 recorded in the fixture) | run, not copied: the collection's module computes every number |
 | `tests/fixtures/ngspice_transient.py` | ngspice 45.2 (the round-4 oracle's build, copied outside the repository) on decks the script writes | run: ngspice computes the fixture; the decks and the RC's closed form are new (DECISIONS T13) |
 | `tests/transient.zig` (events) | round 2 `x5_step_machine.py` (the pulse-train deck, the level midway between the operating point's outputs) | the deck and the level, retyped; the assertions are new |
-| `src/solver/integrate/warped_envelope.zig` | round 3 `timescales/REPORT.md`, S4 (the equation and the phase condition); `timescales/s2_envelope.py` | the formulation; the script named as the source of the body |
 | `src/solver/linear/torn_krylov/` (`root.zig`, `tear.zig`, `mesh.zig`) | round 4 `bigdesigns/lib.py` (`suite`, N2: `A_LL` with every coupling capacitor lumped, `P_GG` on the mesh, the bridge `A_GL`, FGMRES on the exact `A`; `Ckt.assemble`'s mesh rule) and round 3 `netlists/REPORT.md`, N2 | the method, rewritten for lanes and the frozen pattern; no code copied (the research is Python) |
 | `src/solver/linear/gmres.zig` | ESpice `main` 9578555, `src/solver/gmres.zig` (the Givens rotation by `hypot` with its two zero cases, the singular triangle's floor at epsilon times the largest diagonal, one workspace allocation) and `src/solver/kernels/gmres.zig` (per-point state, fixed-order partial sums); Saad 1993 (FGMRES) | ideas ported into a lane-batched, caller-driven step; no file copied |
 | `src/core/classes.zig` | round 4 `bigdesigns/lib.py` `Ckt.assemble` (the mesh: what a supply pin reaches through resistors without crossing a device); Tarjan 1972 (SCC) | the rules; the code is new |

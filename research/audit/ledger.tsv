@@ -9,6 +9,7 @@ typed.balance	command	balance.cir
 typed.poles	command	poles.cir	
 typed.instants	command	instants.cir	
 typed.measured	command	measured.cir	
+typed.columns	command	columns.cir	
 typed.cards	command	cards.cir	
 typed.coils	command	coils.cir	
 typed.vias	command	vias.cir	

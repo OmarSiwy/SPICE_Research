@@ -90,7 +90,7 @@ AC, noise, sensitivity, poles, periodic steady state, envelope, ensembles, mixed
 | AC, noise, S-parameters, tf, sens, pz | `src/analysis/`, `src/small_signal/` | built; flicker not in `pnoise`; past 200 unknowns the poles and zeros nearest a point |
 | Shooting, balance, periodic AC and noise | `src/periodic/`, `src/solver/steady/` | built; balance runs when pinned |
 | Sampled noise | `src/analysis/tnoise.zig`, `src/small_signal/sampled_noise.zig` | built on the published points, white sources, no events; its run may replay (`research/tnoise_replay`, DECISIONS TN1) |
-| Warped envelope | `src/solver/integrate/warped_envelope.zig` | stub: PLAN step 5 |
+| Warped envelope | none | PLAN step 5 |
 | Ensembles | `Batch.chord` | built, pinned; the sampling over levels was built and is gone (DECISIONS R16) |
 | Digital primitives | `src/device/models/toggle.zig`, `nand.zig`, `bridge.zig` | built |
 

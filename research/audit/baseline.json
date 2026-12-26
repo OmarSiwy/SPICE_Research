@@ -83,13 +83,14 @@
    "answers": "35b7df3150b9"
   },
   "typed.measured": {
-   "instructions": 8319207969,
-   "memory": 99.48046875,
+   "instructions": 8108035931,
+   "memory": 99.0703125,
    "counts": {
     "prints": "07a9f6144dd7",
     "exit": 0
    },
-   "answers": "af14f2ca478a"
+   "answers": "af14f2ca478a",
+   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output"
   },
   "typed.cards": {
    "instructions": 614602771,
@@ -192,13 +193,14 @@
    "answers": "e254e62d875a"
   },
   "typed.measured, raw": {
-   "instructions": 6755367382,
-   "memory": 99.7109375,
+   "instructions": 6548051256,
+   "memory": 98.9609375,
    "counts": {
     "prints": "07a9f6144dd7",
     "exit": 0
    },
-   "answers": "8c811a0e16fa"
+   "answers": "8c811a0e16fa",
+   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output"
   },
   "typed.logic_10k_awake.tran": {
    "instructions": 5361512868,
@@ -1465,6 +1467,16 @@
     "exit": 0
    },
    "answers": "13c7745cc20a"
+  },
+  "typed.columns": {
+   "instructions": 1611021678,
+   "memory": 24.828125,
+   "counts": {
+    "prints": "d471f38c3b01",
+    "exit": 0
+   },
+   "answers": "bed0cc22d126",
+   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output"
   }
  }
 }

@@ -25,7 +25,16 @@ It can go: 222 lines, and no user can reach it. Only `tests/registered.zig` and 
 | The set-up of the two trial solves; the ten tables of a run; a pool of one for each worker | `run/admission.zig`, `run/root.zig` | 35 | the set-up compared line by line; a pool of one serves any number of threads (`pool.zig`) |
 | `globalIndex`, `lanes.Of`, `onPath`, `Plan.write` and others of a few lines | several | 45 | (r) |
 
+*Taken out on 26 December 2026, branch `clean-run-1`:* every row of this table, 725 code lines of `src` and 218 of `tests`. Two things came out otherwise. The set-up of
+the two trial solves stays: what they share, written once, took 37 lines for 25. The search for the next breakpoint was one already (SC23).
+*Found on the way, not cut:* `Counts.wide_pairs` with `wide_front` in `sparse_lu/symbolic.zig` and `Kernel.precision` in `front.zig` have no reader any more; `normalCdf`, `tempAt`, `axisAt` and
+`goalError` in `src/core` have no caller; `core.QuerySchema` has none outside `src/output`; `Features.time_steps` is set by tests alone and goes with the estimate by region.
+
 *In scripts and tests, by the way:* `tools/desk/three.sh`, `count.sh` and `alone.py` (74 lines) work on `/home/claude`, which is gone, and nothing calls them. In `tests/`, 335 lines: nineteen fixtures of `tests/registry`, most alike but for one declaration (250 of 442), BSIM4's chain of five built in `ngspice_static.zig` and `ngspice_transient.zig` (22), the amplifier of five in `pole_zero.zig` and `small_signal.zig` (22), the front end's `answer` and `at` in three files (40). By their names and by runs of the same code, no two of the 892 tests say the same of the same code but one pair, "the residual-only mode equals the values", which goes with that mode (analyses.md).
+
+*Done on 26 December 2026, branch `clean-run-4`:* the three scripts, the two circuits (`tests/stages.zig`), nine suites of the front end (`tests/frontend/asked.zig`: the three named here and `line`, `coils`,
+`starts`, `switches`, `scatter`, `steps`, by the lead's yes), and the fixtures that must not compile, which borrow what is not their fault from the one that conforms. The two that conform and the two bench cases
+stay whole, for each file of a registry is a module of its own and cannot import its neighbour.
 
 *These need the owner's word: 2,280 lines.*
 
@@ -36,6 +45,9 @@ It can go: 222 lines, and no user can reach it. Only `tests/registered.zig` and 
 | `src/estimate` | 222 | one row |
 | The inverted solve forms and the machine file's rows for them; `pattern.build` with `SlotMap`, which the calibration and tests alone call | 162 | three rows; the first needs `solver` as well, up to 565 lines there |
 | `Contract`, which only tests set (60); fields of the machine file nobody reads (69); the plan's estimate by region, which the bench's report alone prints (58); `assertLanesIndependent` (48) | 235 | decision 6.3; saved calibrations, for the reader refuses a field it does not know; a column of the bench; an assertion |
+
+*Taken out on 26 December 2026, branch `clean-run-3`:* the last row, 241 code lines. The rules of a finished schedule are checked in `tests/schedule.zig` over 300 drawn rows in two orders, no longer at every
+schedule a checked build makes. The machine files under `research/*/runs` keep the old fields: they are records, and this version does not read them.
 
 ## 3. A fault met on the way
 
@@ -59,8 +71,10 @@ It can go: 222 lines, and no user can reach it. Only `tests/registered.zig` and 
 ## 5. Architecture: three proposals
 
 1. **Let the output layer thaw.** It is 4,133 lines and holds 500 more in `src/core` in its shape; 1,656 of the two serve nobody. Once that is allowed, `.meas` can give numbers first and text after, `Session` can become one function, and the measure types can move out of `core`: 140 lines more. *It moves* the comparison with ESpice's files, which ends; `tests/output_round_trip.zig` then stands alone for the formats.
-2. **One row an item in the planner.** Class, features and proof stand in an enum, two switches and a set: one table, 40 lines beyond those above. *It moves* `tests/registered.zig`.
-3. **One command line.** `circuit-core` (221 lines) reads a plain dump; `circuit-spice` reads decks and already takes the other's calibration. With `estimate` and `calibrate` in `circuit-spice` some 160 lines go. `description.zig` stays: the front end's tests read circuits back with it. *Not sure:* what the owner shows of a small front end is this program (EXTENDING.md).
+2. **One row an item in the planner.** Class, features and proof stand in an enum, two switches and a set: one table, 40 lines beyond those above. *It moves* `tests/registered.zig`. *Done on 26 December 2026, branch `clean-run-5`:* `Item.row`, one row an item. Little was left of the 40, for the contract and two items had gone before.
+3. **One command line.** `circuit-core` (221 lines) reads a plain dump; `circuit-spice` reads decks and already takes the other's calibration. With `estimate` and `calibrate` in `circuit-spice` some 160 lines go. `description.zig` stays: the front end's tests read circuits back with it. *Not sure:* what the owner shows of a small front end is this program (EXTENDING.md). *Not taken, 26 December 2026 (the lead):* some 55 of the 221 lines would have moved (`calibrate`, its folder, reading it back, `estimate`), so some 165 would go, by reading alone. For those `circuit-core` is
+   the only command line that takes pins, and so the only way to a card without writing code; the only writer of the log from which the forecast learns a machine (`forecast/history.zig`, 172 lines, would be left to tests); what
+   `research/forecast/first_day.py`, `accept.py` and `judge.sh` call; and the small example of a front end in EXTENDING.md.
 
 **Files with two owners:** `run/root.zig`, at the 500 lines the style allows, holds the public types, the spine and publishing; `run/admission.zig` rules of the planner and two trial solves; `events/state.zig` is the assembly's alone; `output/measure/card.zig` computes and prints.
 

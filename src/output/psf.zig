@@ -77,6 +77,8 @@ fn string(w: *Io.Writer, s: []const u8) Io.Writer.Error!void {
     try w.writeByte('"');
 }
 
+// ---- tests ----
+
 test "PSF: quotes and backslashes in strings are escaped" {
     var buf: [512]u8 = undefined;
     var w: Io.Writer = .fixed(&buf);
