@@ -164,13 +164,24 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Improve or reopen.** It runs only when pinned, because no session tells the planner "linear" or "smooth". Fill that hint, or compare both at K = 8 and choose.
 - **Evidence.** measured, toy; built. [A07 3. The shared circuit](../sources/collection/analyses/07-harmonic-balance.md#3-the-shared-circuit); [r3 timescales 3.1 Harmonic](../sources/r3/timescales/REPORT.md#31-harmonic-balance-preconditioners-s3_periodicpy-a-measured-here); [r3 timescales 3.3 Oscillators](../sources/r3/timescales/REPORT.md#33-oscillators-s3_periodicpy-c-measured-here); [DECISIONS P4](../../DECISIONS.md#scheduler-and-planner). Code: `src/periodic/balance.zig`; example `harmonic_balance_krylov.py`.
 
-### r3-S7 Two-level harmonic balance preconditioner: OPEN
+### r3-S7 Two-level harmonic balance preconditioner: TAKEN
 
 - **What it is.** The mean preconditioner followed by a time-domain sweep.
-- **Reasoning.** At strong drive 25 iterations against 73, but each costs three times the block solves: a tie in solves, a gain in stored vectors.
-- **Assumed; does it still hold?** Holds; reopens where Krylov memory or orthogonalisation binds.
-- **Improve or reopen.** A large N times S on a card.
-- **Evidence.** measured, toy. [r3 timescales 3.1 Harmonic](../sources/r3/timescales/REPORT.md#31-harmonic-balance-preconditioners-s3_periodicpy-a-measured-here); [r3 timescales S7. Two-level](../sources/r3/timescales/REPORT.md#s7-two-level-hb-preconditioner-p12-hook-only).
+- **Reasoning.** On round 3's ladder of diodes 25 iterations against 73 at strong drive, each at three times the block solves: a tie, so it was left. On transistors that switch it is no tie: the mean alone does not arrive. Steps to 1e-12 of the answer in the small signal about six orbits of 129 samples, forward and transposed, on the engine's own matrices:
+
+| Circuit | the mean | the mean, then one march from rest |
+|---|---|---|
+| a pair under a clocked tail, level 1 | none: 2e-5 and 2e-1 after 128 | 37, 39 |
+| the same, BSIM4 | none: 4e-6 and 1e-3 after 128 | 31, 31 |
+| a ring mixer of four diodes | none: 2e-5 after 128 | 40, 1 |
+| two switches, two capacitors, a filter | 58, 57 | 21, 21 |
+| a sampling gate | 43, 49 | 10, 11 |
+| a rectifier | 20, 20 | 13, 12 |
+
+  One march is enough, and from rest: round 3 went round twice. The march alone, closed round the period, takes 52 to 80. A factor of each sample's `G + sC` behind the mean with nothing carried from one to the next takes 22 to 128 for the best `s` of each, and with `s = 0` does not arrive on two. With `jw` left out of the march one real factor would do for every frequency: up to 1.6 times the steps at ten times the tone.
+- **Assumed; does it still hold?** The march is one sample after the other. On a card that is the worst shape; there the mean stays, and what replaces the march is open.
+- **Improve or reopen.** `.hb` has the mean alone inside Newton. It says when it does not arrive, and it asks for `reltol` only.
+- **Evidence.** measured; built, 25 December 2026. Code: `src/periodic/conversion.zig`; `tests/frontend/periodic.zig`; [DECISIONS P6](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). [r3 timescales 3.1 Harmonic](../sources/r3/timescales/REPORT.md#31-harmonic-balance-preconditioners-s3_periodicpy-a-measured-here); [r3 timescales S7. Two-level](../sources/r3/timescales/REPORT.md#s7-two-level-hb-preconditioner-p12-hook-only).
 
 ### hb-line Harmonic balance of a circuit with a line: OPEN
 
