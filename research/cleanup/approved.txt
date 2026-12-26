@@ -38,6 +38,8 @@ src/core/pattern.zig: SlotMap, build, Assembly                   # run 2: `patte
 src/plan/registered.zig: Contract                                # run 2: no row
 src/plan/root.zig: Contract                                      # run 2: no row
 src/plan/estimate.zig                                            # run 2: the plan's estimate by region
+src/sched/schedule.zig: symbolicOf                               # run 2: `PatternId`, `Schedule.print`: the pattern is 0 at its one call
+src/core/precision.zig: Role, allowed                            # run 2: `precision.zig` but for its type
 src/sched/schedule.zig: assertLanesIndependent, forms_lane_batches    # run 2: no row; analyses 3
 src/estimate/*                                                   # run 1
 src/output/measure/Stream.zig                                    # run 2: `.meas` row by row
