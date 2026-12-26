@@ -100,7 +100,7 @@ Gate on the exit code, never on a piped tail.
 | An event located late, early or not at all | cubics built from their roots, the earliest of three; a crossing on a dense output at a known time | `src/events/locate.zig`, `src/solver/integrate/dense_output.zig` | merge |
 | A breakpoint passed, or a sliver step left | hand arithmetic on edges, bounds and the resolution | `src/events/breakpoints.zig` | merge |
 | Decision 6.12 applied wrongly | the decision as the brief states it, case by case | `src/events/locate.zig` | merge |
-| A stage point commits device state | the types: a stage holds a read-only view; writing through it must not compile | `tests/compile_fail/stage_commits.zig`, the comptime checks of `src/events/state.zig` and `src/solver/integrate/root.zig` | merge |
+| An iterate commits device state | a model of the protocol: the committed plane before an evaluation and an `accept`, bitwise | `tests/models.zig` | merge |
 | A rejected step leaves state behind | a model of the protocol: the committed plane before the step, bitwise; a production model's state on a rejected lane at the step's end (`assembly.acceptStep`) | `src/events/state.zig`, `tests/models.zig` | merge |
 | A point set that is not what it claims | the standard normal's moments within five standard errors (fixed seeds); one seed, the same bytes; a replicate independent of the replicate count | `src/estimate/points.zig` | merge |
 | A wrong level allocation or telescope | hand arithmetic that meets the target variance exactly; a geometric series in closed form | `src/estimate/levels.zig`, `src/estimate/combine.zig` | merge |

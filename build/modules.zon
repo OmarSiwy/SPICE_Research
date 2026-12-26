@@ -15,7 +15,7 @@
         .{ .name = "probe", .path = "src/probe/root.zig", .imports = .{ "core", "probe_options" } },
         // Gompute loads the GPU drivers with dlopen, so `exec` links libc.
         .{ .name = "exec", .path = "src/exec/root.zig", .imports = .{ "core", "gompute" }, .link_libc = true },
-        // Committed device state, breakpoints, located events and their scope: what the time loop does between solves.
+        // Committed device state, breakpoints, located events: what the time loop does between solves.
         .{ .name = "events", .path = "src/events/root.zig", .imports = .{"core"} },
         // The estimator layer: point sets, levels, the combiner and B4's driver, as plain data.
         .{ .name = "estimate", .path = "src/estimate/root.zig", .imports = .{"core"} },
@@ -320,11 +320,6 @@
             .name = "device_pattern_mismatch",
             .path = "tests/compile_fail/device_pattern_mismatch.zig",
             .message = "device 'leaky': row 'p' depends on {p, n}, but jac_pattern declares {p}",
-        },
-        .{
-            .name = "stage_commits",
-            .path = "tests/compile_fail/stage_commits.zig",
-            .message = "error: cannot assign to constant",
         },
     },
 }

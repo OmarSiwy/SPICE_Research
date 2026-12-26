@@ -822,8 +822,9 @@ Alternative: analysis files with stub `run`s, which needs spine changes and
 a requirement set that lies.
 
 **R3. `events` is a module of its own, below `solver`, importing `core` only.**
-It owns the committed state planes, breakpoints, located events and their
-scope (brief 4.1). The integrators read its `View` and its cubic, so
+It owns the committed state planes, breakpoints and located events (brief
+4.1; the read-only `View`, the partitions and the event records nobody read
+went on 26 December 2026). The integrators read its cubic, so
 `solver` imports it; nothing in `events` needs a solver. Its crossing input
 is a plain cubic, not the dense-output type, so the two stay apart.
 

@@ -761,12 +761,12 @@ These a cleanup could take, and every test, the gate and `hotpath` would stay gr
 
 No optimization, or one that nobody can reach. The cleanup starts best here. Each was found by reading; whoever takes one out looks for callers once more.
 
-- **Only tests call it:** `src/estimate/` whole; `sparse_lu/relax.zig` with `Walk.never`; `level_starts` and `steps_by_level` of a fresh factor; `front.Kernel` and `exactProduct` (hooks); `sweeps.Layout.apply`, `Reduction.columnOf`, `Reduction.entryCount`, `direct.Numeric.growth`; `Planes.snapshot`, `src/events/scope.zig`; `assembly.evaluate` and `assembly.assemble` with the kernels' whole residual mode; `Sum(3)`; `Circuit.linear_only`, `device_touched`, `Batch.representative`; `src/output/session.zig` (`beginStream`, `beginSide`), `measure/Stream.zig` and `card.sample`.
+- **Only tests call it:** `src/estimate/` whole; `sparse_lu/relax.zig` with `Walk.never`; `level_starts` and `steps_by_level` of a fresh factor; `front.Kernel` and `exactProduct` (hooks); `sweeps.Layout.apply`, `Reduction.columnOf`, `Reduction.entryCount`, `direct.Numeric.growth`; `assembly.evaluate` and `assembly.assemble` with the kernels' whole residual mode; `Sum(3)`; `Circuit.linear_only`, `device_touched`, `Batch.representative`; `src/output/session.zig` (`beginStream`, `beginSide`), `measure/Stream.zig` and `card.sample`.
 - **No caller at all:** `exec.device.globalIndex`.
 - **Reached only by a pin:** the inverted solve forms (slower on this host), dense LU in lanes, bit-equal bypass P1 and P2 (its idea is discarded), the chord on a nominal factor.
 - **One value for ever:** `newton.Options.scale` is 1 for every caller; `gcr.Space`'s number type has one instance since HF14; `cache.Key.epoch` and `block`; the planner's window rule behind `window_proven = false`; `solveForm`'s count is never set.
 - **Empty:** `measure/passes.zig` is written for GPU passes that are gone.
-- **Twice:** the carry's arithmetic stands four times; `src/events/state.zig` `copyLanes` is a slower twin of `past.zig` `moveLanes`; `count.zig` holds a second elimination tree.
+- **Twice:** the carry's arithmetic stands four times; `count.zig` holds a second elimination tree.
 
 *Traps, that look like the same and are not:* the calls with `count == 1` in `sparse_lu/root.zig` (0.68 of the solve's time); `subtractMasked` in `tile.zig`, clumsy on purpose; `view.products[args.index]` in the card's kernels (15 times slower the plain way); `taken.zig`'s three lists, tried shorter and slower; `unseen` in `held/nodes.zig`, which is there for right answers; `extent.zig` and `place.zig`, which must count alike.
 

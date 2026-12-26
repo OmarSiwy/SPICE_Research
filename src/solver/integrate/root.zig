@@ -1,20 +1,12 @@
-//! The time-integration purpose. A step of a transient is: stage points,
-//! each a Newton solve at a place `theta` in the step; then the time-grid
-//! policy's verdict (`policy.zig`, ngspice's grid; the integrator gives it
-//! only its order and error constant); then, on accept, the state commit
-//! (`events.state.Planes.commit`) for the accepted lanes and the dense
-//! output (`dense_output.zig`); on reject, the
-//! discard (`events.state.Planes.discard`), so the next attempt starts from
-//! the committed state. A stage point gets a `Stage`, whose device state is
-//! a read-only view: that a stage point never commits is a fact of the
-//! types (`tests/compile_fail/stage_commits.zig`). The coefficient tables
-//! are backward Euler's, the trapezoid's and Gear-2's.
-//! Re-exports, and the stage contract.
+//! The time-integration purpose. An attempt at a step is a Newton solve at
+//! its end; then the time-grid policy's verdict (`policy.zig`, ngspice's
+//! grid; the integrator gives it only its order and error constant); then,
+//! on accept, the device state's end of the step (`events.state.Planes.settle`)
+//! and the dense output (`dense_output.zig`). The coefficient tables are
+//! backward Euler's, the trapezoid's and Gear-2's. Re-exports only.
 //! Cites: build brief 4.6 and 4.7.
 //!
 //! Contents:
-//! - `pub const published`: which point of a converged step a run publishes.
-//! - `pub const Stage = struct`: what one stage point reads.
 //! - `pub const coefficients`: `Method`, `Weights`, `weights`.
 //! - `pub const companion`: the per-lane companion system of a transient step.
 //! - `pub const past`: `Past`, the history of charges or unknowns on a lane batch's grids.
@@ -24,10 +16,6 @@
 //! - `pub const elements`: a step's passes over every entry, in vectors at any lane count.
 //! - `pub const policy`: ngspice's time-grid policy.
 //! - `pub const published`: which point of a converged step a run publishes.
-
-const std = @import("std");
-const assert = std.debug.assert;
-const events = @import("events");
 
 /// The coefficient tables of the incumbent's integrators.
 pub const coefficients = @import("coefficients.zig");
@@ -47,25 +35,6 @@ pub const elements = @import("elements.zig");
 pub const policy = @import("policy.zig");
 /// Which point of a converged step a run publishes.
 pub const published = @import("published.zig");
-
-/// What one stage point of a step reads: where it sits in the step, the
-/// weights that turn its charge history into `dq/dt`, and the committed
-/// device state, read-only. Nothing a stage point holds can commit state.
-pub const Stage = struct {
-    /// The stage's place in the step, in (0, 1].
-    theta: f64,
-    weights: coefficients.Weights,
-    state: events.state.View,
-};
-
-comptime {
-    // A stage holds no mutable pointer: its state is a view.
-    for (@typeInfo(Stage).@"struct".field_types) |field| switch (@typeInfo(field)) {
-        .pointer => |pointer| assert(pointer.attrs.@"const"),
-        else => {},
-    };
-    assert(@FieldType(Stage, "state") == events.state.View);
-}
 
 // ---- tests ----
 

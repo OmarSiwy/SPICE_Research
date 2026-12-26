@@ -44,7 +44,7 @@ Four properties the solver relies on, each enforced in the code:
 4. **Plain data.** `Model`, `Instance` and `State` are `extern struct`s of
    `f64` fields with defaults. A card crosses to a kernel by value; an
    instance is one column per field; state is one column per field, so a
-   snapshot and a restore are array copies.
+   commit is an array copy.
 
 ## 2. Declarations
 
@@ -274,8 +274,8 @@ reads one input column per field from the committed plane of
 started at each model's defaults); `kernel.accept.Accept(D)` runs a
 device's `accept`, a production model's library runs VerA's state update
 through its `accept` entry (section 9), and `assembly.accept` writes the
-result to the pending plane; commit, discard, snapshot and restore are the
-planes' array copies (`tests/models.zig`). Of the hand-written models,
+result to the pending plane; `Planes.settle` commits the accepted lanes and
+sets the others back (`tests/models.zig`). Of the hand-written models,
 `toggle` and `nand` (`src/device/models/`) hold state; the production
 models carry VerA's remembered fields (section 9).
 
@@ -316,7 +316,7 @@ is unchanged.
 | V7 | **`site_classes`**: per charge site `capacitive`, `inductive` or `gate` | The mask that separates gate-charge stamps from channel stamps (Y4, the torn-Krylov one-way blocks, G2) | Granularity: the host can stamp or cut one class |
 | V8 | **`class_inputs`**: the instance fields that determine an evaluation (ESpice's `field_use` read bits `res`, `jac`) | P2's key; a whole-`Instance` key fails in transient on BSIM4 (65 to 86% of equal-voltage pairs differ in bytes) | Retention: the host keys on data it already holds |
 | V9 | **`q_unlatched`**: the charges before the path latches, plus their constant | P2 on BSIM4 must re-read per-instance charges at 0.54 to 0.57 of a dual `evalQ` until this exists (brief 2.5 item 6) | Granularity: charge without the latch |
-| V10 | **State as plain columns and a pure `accept`**, in place of `updateState` writing `&state`, `stateCtl(.commit/.revert/.query)` and `acceptQ` | Commit, snapshot and restore become array copies the host schedules; a stage point cannot commit by accident; no revert depth limit ("exact when at most one `updateState` ran") | Retention: the device holds nothing between calls. Granularity: compute and commit are separate. Flow control: the host decides when |
+| V10 | **State as plain columns and a pure `accept`**, in place of `updateState` writing `&state`, `stateCtl(.commit/.revert/.query)` and `acceptQ` | A commit becomes an array copy the host schedules; a stage point cannot commit by accident; no revert depth limit ("exact when at most one `updateState` ran") | Retention: the device holds nothing between calls. Granularity: compute and commit are separate. Flow control: the host decides when |
 | V11 | **One `breakpoint(F, t, ...)` per lane, `+inf` for none**, in place of `nextBreakpoint(&model, t) ?f64` and `pendingBreakpoint(&inst, t) ?f64` | One call per batch at SIMD width; an optional does not vectorize | Redundancy: one route instead of two. Granularity: per instance, per lane |
 | V12 | **`crossing` functions** evaluable at an interpolated, uncommitted state, in place of `request_reject_at` and `stateCtl(.query)` | B5 locates an event as a root on the step's dense output and checks it with one evaluation; a reject request after the fact costs a step (rejections per waking crossing fell from 7.00 to 1.00 with two VerA patches, ESpice `TODO.md` Part B) | Flow control: the device returns values; the host decides to reject or land |
 | V13 | **`min_response_delay`** and an output-waveform descriptor for a digital block | S2 digital lookahead (engine runs per event from 3.0 to 5.3 to 1). The descriptor is room (section 8) | Granularity: the host schedules without running the engine |
