@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Every netlist with a transient on two programs: which end otherwise, and which move a byte.
-OURS=<circuit-spice> BEFORE=<circuit-spice of main> [JOBS=4] netlists.py [folder or file]...     619 netlists in a minute with the conformance suite's tests/netlist
-The decks are those beside this file (`decks`, `pulses`, `faults.txt`), of research/events/decks and research/stranger/switches/decks, and what is named. Each runs on one worker, 60 s and 3 GB at most.
+OURS=<circuit-spice> BEFORE=<circuit-spice of main> [JOBS=4] netlists.py [folder or file]...     467 netlists of the repository's own in 40 s; 265 more with the conformance suite's tests/netlist
+The decks are those beside this file (`decks`, `pulses`, `faults.txt`), of research/events/decks and research/stranger/switches/decks, the circuits that `long_runs.py` makes, and what is named. Each runs on one worker, 60 s and 3 GB at most.
 Exit 1: a deck that both end has other bytes, or one ends that did not, or the other way round. A cleanup exits 0; a change of the steps names what is printed here, each with its judge.
 26 December 2026: it held short-edge, 535 netlists that both programs end and no byte moved, and found that 40 which ended anew were another branch's."""
 import collections, glob, hashlib, os, re, resource, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
+import long_runs
 P = {who: os.path.abspath(os.environ[who]) for who in ("OURS", "BEFORE")}
 HERE = os.path.dirname(os.path.abspath(__file__)); TOP = os.path.join(HERE, "../../..")
 
@@ -20,7 +21,7 @@ def decks(named):
         parts = re.split(r"(?m)^=== ?(.*)$", text)[1:] if file.endswith(".txt") else ["", text]
         for title, body in zip(parts[::2], parts[1::2]):
             if re.search(r"(?im)^\s*\.?tran\b", body): found[(name + " " + title).strip()] = (title + body if title else body, os.path.dirname(file))
-    return found
+    return found | {"long_runs.py " + name: (f"{name}\n{c.cards}.tran {c.line}\n.end\n", HERE) for name, c in long_runs.circuits()}
 
 
 def run(who, text, folder):
