@@ -8,7 +8,7 @@
 //! Contents:
 //! - `pub const none`: an unknown of no island.
 //! - `pub const Verdict = enum`: what became of it.
-//! - `pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), islands: []const u32, charge: []const f64, x: []f64) Allocator.Error!Verdict`
+//! - `pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), islands: []const u32, charge: []const f64, x: []f64, held: bool) Allocator.Error!Verdict`
 //! - `pub fn Own(comptime T: type) type`: the system, the stage and the planes it is solved on.
 //! - `pub fn endAtRounding(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), state: *newton.State, x: []const f64, step: ?T.Companion, magnitude: []f64) Allocator.Error!void`
 
@@ -28,6 +28,10 @@ pub const none = std.math.maxInt(u32);
 /// for the rows of what was given for an island do not sum to nothing.
 pub const Verdict = enum { rests, nowhere, unsure };
 
+/// The first share of its own equation that an island is given when it is let go, and the least that is tried: then a step of volts is under a double's digits.
+const share_first = 1.0 / 16.0;
+const share_least = 1e-14;
+
 /// What is known before any solve: the unknowns whose volts ideal sources give (`adrift.knownOf`), and the slopes of the linear devices.
 const Given = struct { known: []const bool, linear: []const f64 };
 
@@ -37,9 +41,10 @@ pub fn Own(comptime T: type) type {
 }
 
 /// Solves for the point at rest nearest to `x` (the unknowns, then ground) that leaves every island its charge: `islands` names the island of each
-/// unknown, `charge` is every row's charge, summed over an island's. `x` holds it where it `rests` and is as it was elsewhere.
+/// unknown, `charge` is every row's charge, summed over an island's. `x` holds it where it `rests` and is as it was elsewhere. Where the islands are `held`
+/// at 0 V at `x`, they are let go by shares: a stage that saturates throws Newton from one of its flat ends to the other, and a share small enough does not.
 /// Errors: `OutOfMemory`. Asserts one lane and the sizes.
-pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), islands: []const u32, charge: []const f64, x: []f64) Allocator.Error!Verdict {
+pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), islands: []const u32, charge: []const f64, x: []f64, held: bool) Allocator.Error!Verdict {
     const system = own.system;
     const planes = own.planes;
     const n: usize = system.unknown_count;
@@ -83,8 +88,10 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
 
     // The matrix: `G` but for the replaced rows, and there `C` of all rows of the island.
     const c = system.capacitance.pattern;
-    const rows = [2][]core.UnknownId{ try arena.alloc(core.UnknownId, g.slotCount()), try arena.alloc(core.UnknownId, c.slotCount()) };
-    const columns = [2][]core.UnknownId{ try arena.alloc(core.UnknownId, g.slotCount()), try arena.alloc(core.UnknownId, c.slotCount()) };
+    // Behind it what holds an island, at the diagonal of its replaced row, which may have no other entry there.
+    const holds: usize = if (held) n else 0;
+    const rows = [2][]core.UnknownId{ try arena.alloc(core.UnknownId, g.slotCount()), try arena.alloc(core.UnknownId, c.slotCount() + holds) };
+    const columns = [2][]core.UnknownId{ try arena.alloc(core.UnknownId, g.slotCount()), try arena.alloc(core.UnknownId, c.slotCount() + holds) };
     for ([_]core.pattern.Pattern{ g, c }, rows, columns, 0..) |pattern, row_of, column_of, which| for (0..n) |column| {
         for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
             const row = pattern.row_of[slot].index();
@@ -94,7 +101,13 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
             column_of[slot] = .from(@intCast(column));
         }
     };
+    const of_c = rows[1][0..c.slotCount()];
+    for (rows[1][of_c.len..], columns[1][of_c.len..], replaced[0..holds], 0..) |*row_of, *column_of, is, row| {
+        row_of.* = if (is) .from(row) else .none;
+        column_of.* = .from(row);
+    }
     const located = try core.pattern.locate(arena, arena, @intCast(n), .{ .{ .rows = rows[0], .columns = columns[0] }, .{ .rows = rows[1], .columns = columns[1] } });
+    const slots_c = located.slots[g.slotCount()..][0..of_c.len];
     const values = try arena.alloc(f64, located.pattern.slotCount());
     var symbolic = sparse_lu.Symbolic.init(gpa, located.pattern, .minimum_degree) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
@@ -112,6 +125,11 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
     // One step ends a linear circuit; a source's current that is the rounding of far larger ones would never stand still.
     var options: newton.Options = if (context.circuit.isLinear()) .linear else .of(context.accuracy);
     if (!context.circuit.isLinear()) options.keeps_last_step = false;
+    // How much of its own equation an island has, the rest being 0 V; the last such share that was solved, there, and what is tried on top of it.
+    var share: f64 = if (held) 0 else 1;
+    var solved: f64 = 0;
+    var rise: f64 = share_first;
+    const from = try arena.dupe(f64, next);
     while (state.running()) {
         assembly.linearize(.iteration, context.circuit, own.layout, own.stage, next, context.pool, context.width, context.site);
         T.assemble(system, own.stage.*, planes, next[0..n], context.pool, context.width, context.site);
@@ -119,22 +137,25 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
         T.charges(system, own.stage, planes, next[0..n], now, context.pool, context.width);
 
         @memset(scale, 0);
-        for (located.slots[g.slotCount()..], planes.capacitance, rows[1]) |slot, farads, row| if (slot != none) {
+        for (slots_c, planes.capacitance, of_c) |slot, farads, row| if (slot != none) {
             scale[row.index()] = @max(scale[row.index()], @abs(farads));
         };
         @memset(values, 0);
         for (located.slots[0..g.slotCount()], planes.jacobian[0..g.slotCount()]) |slot, siemens| if (slot != none) {
             values[slot] += siemens;
         };
-        for (located.slots[g.slotCount()..], planes.capacitance, rows[1]) |slot, farads, row| if (slot != none) {
-            values[slot] += farads / scale[row.index()];
+        for (slots_c, planes.capacitance, of_c) |slot, farads, row| if (slot != none) {
+            values[slot] += share * (farads / scale[row.index()]);
+        };
+        for (located.slots[g.slotCount() + of_c.len ..]) |slot| if (slot != none) {
+            values[slot] += 1 - share;
         };
         for (step, planes.residual, replaced, wanted) |*right, residual, is, q| right.* = if (is) q else -residual;
         for (island_of, now) |island, q| if (island != none) {
             step[row_of_island[island]] -= q;
         };
-        for (step, replaced, scale) |*right, is, farads| if (is) {
-            right.* /= farads;
+        for (step, replaced, scale, next[0..n]) |*right, is, farads, volts| if (is) {
+            right.* = share * (right.* / farads) - (1 - share) * volts;
         };
         _ = try sparse_lu.factor(&symbolic, &numeric, values, .of(context.accuracy), gpa, context.pool, context.width);
         state.fail(numeric.singular);
@@ -142,6 +163,19 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
         assembly.limitedLanes(context.circuit, own.layout, own.stage, state.limited);
         try endAtRounding(T, gpa, context, own, &state, next, null, now);
         newton.accept(&state, next[0..n], step, system.voltage, options, context.pool, context.width);
+        if (!held or state.running() or (state.verdicts[0] == .converged and share == 1)) continue;
+        if (state.verdicts[0] == .converged) {
+            @memcpy(from, next);
+            solved = share;
+            rise *= 2;
+        } else {
+            if (rise < share_least) break;
+            @memcpy(next, from);
+            rise /= 8;
+        }
+        share = @min(1, solved + rise);
+        assembly.seedLimits(context.circuit, own.layout, own.stage, next, context.pool);
+        state.restart(0, context.accuracy.itl4);
     }
     if (state.verdicts[0] != .converged) return .nowhere;
 

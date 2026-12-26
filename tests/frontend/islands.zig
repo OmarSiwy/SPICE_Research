@@ -121,3 +121,29 @@ test "a wire of unequal resistors behind one capacitor stands at its volts, what
         for (volts) |volt| try testing.expectApproxEqAbs(5, volt, 1e-6);
     }
 }
+
+test "a stage that saturates finds its point behind a capacitor back to its own input" {
+    // Oracle: by hand. The input has no charge, so cf (v(o) - v(g)) = ci v(g): v(o) is 1.01 v(g), and the stage's curve falls, so it meets that line once. The root
+    // is by bisection here, on the curve as written. `sprack`: from a gain of 3 up no point was found, for the curve's flat ends throw Newton from one to the other.
+    const Curve = struct {
+        steep: f64,
+        fn above(curve: @This(), volts: f64) bool {
+            return 1.65 - 1.65 * std.math.tanh(curve.steep * (volts - 1.2)) > 1.01 * volts;
+        }
+    };
+    inline for (.{ "1", "10", "1000", "100k" }, .{ 1, 10, 1000, 1e5 }) |text, steep| {
+        errdefer std.debug.print("{s} a volt\n", .{text});
+        var low: f64, var high: f64 = .{ 0, 3.3 };
+        for (0..60) |_| if ((Curve{ .steep = steep }).above(0.5 * (low + high))) {
+            low = 0.5 * (low + high);
+        } else {
+            high = 0.5 * (low + high);
+        };
+        const volts = (try rest(&.{ "v(g)", "v(o)" }, "b1 o 0 v=1.65-1.65*tanh(" ++ text ++ "*(v(g)-1.2))\ncf o g 1n\nci g 0 10p\n")).?;
+        // Newton ends within `reltol` of the root; the charge it leaves is none to the last digits.
+        try testing.expectApproxEqAbs(low, volts[0], 1e-3 * low);
+        try testing.expectApproxEqAbs(1.01 * volts[0], volts[1], 1e-9);
+    }
+    // With a current into its input it has none.
+    try testing.expectEqual(null, try rest(&.{"v(g)"}, "b1 o 0 v=1.65-1.65*tanh(10*(v(g)-1.2))\ncf o g 1n\nci g 0 10p\ni1 0 g 1n\n"));
+}
