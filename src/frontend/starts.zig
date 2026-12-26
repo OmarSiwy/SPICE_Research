@@ -249,10 +249,7 @@ fn linksOf(arena: Allocator, circuit: *const Circuit) Allocator.Error![]const Li
 
 fn rootOf(above: []u32, node: NodeId) u32 {
     var at: u32 = if (node == core.circuit.ground) @intCast(above.len - 1) else node.index();
-    while (above[at] != at) {
-        above[at] = above[above[at]];
-        at = above[at];
-    }
+    while (above[at] != at) at = above[at];
     return at;
 }
 

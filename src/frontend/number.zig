@@ -32,15 +32,15 @@ pub fn read(text: [*]const u8, at: *u32) ?f64 {
     var i = at.*;
     const negative = text[i] == '-';
     i += @intFromBool(negative or text[i] == '+');
-    if (!digit(text[i]) and !(text[i] == '.' and digit(text[i + 1]))) return null;
+    if (!std.ascii.isDigit(text[i]) and !(text[i] == '.' and std.ascii.isDigit(text[i + 1]))) return null;
     const first = i;
     var whole: u64 = 0;
-    while (digit(text[i])) : (i += 1) whole = whole *% 10 +% (text[i] - '0');
+    while (std.ascii.isDigit(text[i])) : (i += 1) whole = whole *% 10 +% (text[i] - '0');
     var exponent: i32 = 0;
     if (text[i] == '.') {
         i += 1;
         const point = i;
-        while (digit(text[i])) : (i += 1) whole = whole *% 10 +% (text[i] - '0');
+        while (std.ascii.isDigit(text[i])) : (i += 1) whole = whole *% 10 +% (text[i] - '0');
         exponent = -@as(i32, @intCast(@min(i - point, exponent_max)));
     }
     // Up to fifteen digits are the same in a double and in an integer.
@@ -50,7 +50,7 @@ pub fn read(text: [*]const u8, at: *u32) ?f64 {
         const down = text[i] == '-';
         i += @intFromBool(down or text[i] == '+');
         var power: i32 = 0;
-        while (digit(text[i])) : (i += 1) power = @min(power * 10 + (text[i] - '0'), exponent_max);
+        while (std.ascii.isDigit(text[i])) : (i += 1) power = @min(power * 10 + (text[i] - '0'), exponent_max);
         exponent += if (down) -power else power;
     }
     switch (text[i] | 0x20) {
@@ -80,10 +80,6 @@ pub fn read(text: [*]const u8, at: *u32) ?f64 {
 }
 
 // ---- private ----
-
-fn digit(byte: u8) bool {
-    return byte -% '0' < 10;
-}
 
 /// The digits of a long number gathered in a double, as ngspice does, each step rounded.
 fn gathered(digits: []const u8) f64 {
