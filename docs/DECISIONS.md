@@ -306,7 +306,9 @@ signatures now, for functions nothing calls.
 declared either; `class_inputs`, so every field of an instance is a class
 field; and `limit_reads`, which two models declared and nobody read. An event of
 a device's own is wanted again with a digital block that has a delay
-(requests 40 and 41); then with its caller, in one commit.
+(requests 40 and 41): `crossing` and `min_response_delay` together were
+measured to take away every refused step at a digital boundary, for 1 to 3%
+fewer iterations (docs/research, D-D7). Then with its caller, in one commit.
 
 **D8. A stateful device is evaluated on its committed state (updated by M5).**
 Without the lead protocol a body that decides per point is wrong at width
