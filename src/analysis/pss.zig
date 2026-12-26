@@ -205,7 +205,7 @@ pub fn run(
                 first = end;
             }
         },
-        .harmonic_balance => for (0..lanes.count()) |lane| try balance(T, gpa, context, lanes, lane, table[lanes.parameterRow(lane)], outcome),
+        .harmonic_balance => for (0..lanes.count()) |lane| try balance(T, gpa, context, lanes, lane, table, outcome),
     }
 }
 
@@ -375,8 +375,9 @@ fn rerun(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
 /// Harmonic balance on one lane: its guess (the start in every sample, or
 /// for an oscillator one period of the flow from it), Newton, its samples
 /// published with the first again at the period.
-fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, lane: usize, row: Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
+fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, lane: usize, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
     const site = context.site;
+    const row = table[lanes.parameterRow(lane)];
     const n: usize = context.system.unknown_count;
     const samples: usize = 2 * @as(usize, row.harmonics) + 1;
 
@@ -397,7 +398,7 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
         // The warm-up, then one period of the flow, four steps a sample, as the guess.
         const per_sample = 4;
         const one: registry.analysis.Lanes = .{ .rows = lanes.rows[lane..][0..1], .queries = lanes.queries, .prerequisite_starts = lanes.prerequisite_starts, .prerequisites = lanes.prerequisites };
-        try warmUp(T, gpa, context, one, &.{row}, start, &.{row.period}, @intCast(per_sample * samples));
+        try warmUp(T, gpa, context, one, table, start, &.{row.period}, @intCast(per_sample * samples));
         if (row.oscillator) |phase| start[phase.entry.index()] = phase.level;
         var flow: periodic.Flow(T) = try .init(gpa, context, 1, @intCast(per_sample * samples), 0, false);
         defer flow.deinit(gpa);
