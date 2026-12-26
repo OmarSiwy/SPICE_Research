@@ -13,7 +13,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const naming = @import("naming.zig");
+const plots = @import("plots.zig");
 const names = @import("names.zig");
 const Control = @import("outline.zig").Control;
 const Cursor = @import("cursor.zig").Cursor;
@@ -186,11 +186,11 @@ const Reader = struct {
             if (std.mem.findScalar(u8, word, '#')) |at| {
                 const end = try std.ascii.allocLowerString(reader.arena, word[at..]);
                 const name = if (std.mem.eql(u8, end, "#branch"))
-                    try naming.columnOf(reader.arena, 'i', word[0..at])
+                    try plots.columnOf(reader.arena, 'i', word[0..at])
                 else if (std.mem.startsWith(u8, end, "#branch"))
                     try std.ascii.allocLowerString(reader.arena, word)
                 else
-                    try naming.columnOf(reader.arena, 'v', word);
+                    try plots.columnOf(reader.arena, 'v', word);
                 return .{ name, &.{}, 0 };
             }
             cursor.* = before;
@@ -219,7 +219,7 @@ const Reader = struct {
 
     /// One side of a pair: the column of a node or a source, and for ground zero.
     fn side(reader: *Reader, letter: u8, name: []const u8) Allocator.Error!Op {
-        return if (letter == 'v' and names.isGround(names.of(name))) .{ .num = 0 } else .{ .vector = try naming.columnOf(reader.arena, letter, name) };
+        return if (letter == 'v' and names.isGround(names.of(name))) .{ .num = 0 } else .{ .vector = try plots.columnOf(reader.arena, letter, name) };
     }
 
     /// An expression as operations in postfix order, in quotes, braces or bare.

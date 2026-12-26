@@ -22,7 +22,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const naming = @import("naming.zig");
+const columnOf = @import("plots.zig").columnOf;
 const names = @import("names.zig");
 const Code = @import("notes.zig").Code;
 const Cursor = @import("cursor.zig").Cursor;
@@ -190,9 +190,9 @@ fn outputAt(evaluator: *Evaluator, arena: Allocator, cursor: *Cursor) Error!Outp
     const letter = if (word.len == 1) std.ascii.toLower(word[0]) else 0;
     const called = try evaluator.pair(cursor, at, letter);
     const both = if (called[1].word.len == 0) called[0].word else try arena.print("{s},{s}", .{ called[0].word, called[1].word });
-    var output: Output = .{ .name = try naming.columnOf(arena, letter, both), .columns = .{ "", "" } };
+    var output: Output = .{ .name = try columnOf(arena, letter, both), .columns = .{ "", "" } };
     for (&output.columns, called) |*column, one| if (one.word.len > 0 and !names.isGround(names.of(one.word))) {
-        column.* = try naming.columnOf(arena, letter, one.word);
+        column.* = try columnOf(arena, letter, one.word);
     };
     return output;
 }
