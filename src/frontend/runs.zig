@@ -20,6 +20,7 @@ const run = @import("run");
 const measure = @import("measure.zig");
 const periodic = @import("periodic.zig");
 const spectra = @import("spectra.zig");
+const settle = @import("settle.zig").settle;
 const starts = @import("starts.zig");
 const Answers = @import("answers.zig").Answers;
 const Deck = @import("root.zig").Deck;
@@ -239,6 +240,7 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
         const card = deck.outline.controls.items[job.asks[still].control].card;
         return notes.refuse(&deck.outline.files, .value, card, "the node this card names does not swing: let go from rest it stays there, or it takes far longer than the frequency given says", .{});
     }
+    if (job.session.parameters.pac.len + job.session.parameters.pnoise.len > 0) try settle(gpa, setting.io, setting.pool, deck, notes, job);
     var ledger: probe.Ledger = try .init(gpa, setting.pool.workerCount(), @intCast(job.session.queries.len * run.rows_per_query));
     defer ledger.deinit(gpa);
     // The report's own tables go with the pass: `add` copies what stays.
@@ -328,7 +330,7 @@ fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
                 try notes.warn(&deck.outline.files, .unsettled, control.card, "no period was found with {d} harmonics, the most there are: ask for a '.pss'", .{given});
         } else if (status == .cancelled) switch (control.kind) {
             .hbac, .hbnoise => try notes.warn(&deck.outline.files, .unsettled, control.card, "the period of the '.hb' this stands on was not found", .{}),
-            .pac, .pnoise => try notes.warn(&deck.outline.files, .unsettled, control.card, "the period this is about was not found: sharp edges need more harmonics than it is solved with, so ask with '.hb' for 64 or {d}", .{periodic.harmonics_max}),
+            .pac, .pnoise => try notes.warn(&deck.outline.files, .unsettled, control.card, "the period this is about was not found, with up to {d} harmonics, the most there are", .{periodic.harmonics_max}),
             else => {},
         };
     }
