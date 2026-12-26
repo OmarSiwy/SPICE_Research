@@ -601,7 +601,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .krylov = try arena.alloc(registry.analysis.Krylov, query_count),
         .small_pivots = try arena.alloc(?core.UnknownId, query_count),
         .held_refused = if (spine.topology) |*topology| topology.held_refused else null,
-        .adrift = if (spine.structurally_singular or for (spine.continuation) |record| (if (record.adrift) break true) else false) try operating_point.adrift.of(arena, session.circuit) else &.{},
+        .adrift = if (spine.structurally_singular or for (spine.continuation) |record| (if (record.adrift) break true) else false) try operating_point.adrift.of(arena, session.circuit, pool, .{ .io = io, .ledger = ledger, .worker = 0, .query = .from(0) }) else &.{},
         .undecided = for (spine.continuation) |record| (if (record.undecided.cells > 0) break record.undecided) else .{},
         .events = try arena.alloc([]const f64, query_count),
         .published = try arena.alloc(?publishing.Published, query_count),

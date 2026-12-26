@@ -1484,6 +1484,18 @@ rungs. (4) 6 lines.
 
 ## The transient loop and B5 (plan phase 2)
 
+**C18. A node strays where no current can come to it from ground, or none feels it against ground.** (25 December 2026; found by `espice`.)
+*The fault.* A gate between two capacitors came to rest, and the same gate with `rgatemod=1` or 2 ended as not complete at the right volts, in `.op`, `.tran` and `.ac`: it passes a current to its own inner node,
+and `adrift.of` put every unknown of a device that carries a current and moves one into one set. So no node was stray, the settling in time found the point, and Newton at rest was asked to confirm it on a singular matrix.
+*The rule* has two graphs, for a level hangs on two things. In the first two nodes are together where a device can pass a current from one to the other, in the second where some current feels the one against the other; a node
+that is off ground in either is adrift. Within a device two nodes are together unless a set of its nodes with one of them alone sums to nothing, by rows in the first graph and by columns in the second, in
+the partials at two probe points and to 1e-13 of the largest beside them. Of up to 16 nodes every set is asked.
+*Not by columns alone:* a gate and its inner node moved together do change a current, the drain's; what is nothing is the sum of their rows. For the output of a current source it is the other way round.
+*Not by the pattern:* with `rgatemod=2` the resistance follows the channel's current, so that the gate's rows read the drain too, and only their sum is nothing.
+*Not in one graph,* as it was: a source that takes current out of `x` by `v(x, z)` with `z` held sets `x` to `z`, and stood as adrift.
+*Held by* fourteen wirings by hand (`tests/late_rungs.zig`) and the deck itself, 0.557332 V at rgatemod 0, 1 and 2 (`tests/frontend/root.zig`), both red before. ngspice 47 gives 0.55713 and 0.55696 there and this same number with its transient op at steps of 1 ps: it has no gmin at such a node either and ends by a transient of its own, whose step is what is left.
+*Not mended:* with `rgatemod=3` both programs find 0 V, by a pivot that rounding leaves, and the rule is not asked.
+
 **T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**
 `Builder.voltageWaveform` stores a shape (constant, step, pulse, sine,
 piecewise-linear) as a kind and a run of parameters in the source table;
