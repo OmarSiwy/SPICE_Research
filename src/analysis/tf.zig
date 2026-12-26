@@ -154,6 +154,7 @@ pub fn run(
     for (0..count) |lane| {
         const row = table[lanes.parameterRow(lane)];
         assert(row.output.index() < n);
+        assert(row.against != row.output);
         assert(row.source.index() < system.source_rows.len);
         linearized.set(lane, outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n]);
         adjoint[laneIndex(row.output.index(), lane, count)] = 1;

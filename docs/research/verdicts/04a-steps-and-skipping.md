@@ -429,3 +429,14 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **What it assumes.** That ramps, not the quiet stretches, hold the error on our grid too.
 - **What would improve or reopen it.** A circuit where `trtol` buys less than this. Then beside [NG-Equal](13-against-ngspice.md#ng-equal-two-equal-steps-before-a-corner-taken), which is built, on our grid, by 60 pairs over all kinds of circuit, rings included. Dead if a smaller `trtol` or a shorter longest step gives the same error for fewer steps. From VACASK alone (AGPL: the idea, no code); RSpice's rule of volts a step stays out.
 - **Evidence.** [rivals](../../../research/rivals/README.md).
+
+### line-one-rule A line's wave read by a straight line where the bends on its two sides are opposite: DISCARDED
+
+**2026-12-25, measured, out by its own line.** Three of the four conditions committed before the first run were missed ([lines](../../../research/lines/README.md)).
+
+- **What it is.** A line reads the wave of a delay ago by the parabola that bends less, the one through the point before or the one through the point behind. Where the two bend to opposite sides this reads a straight line instead.
+- **Reasoning.** On a ramp between two flat stretches the two bend equally and oppositely, both are wrong by an eighth of the ramp in its middle, and rounding decides between them: the plain and the held factor were 23 mV apart on one deck.
+- **Why it is out.** Over 36 decks the error falls 290 times on the deck it was made for and by up to a quarter on some, and grows by 1.09 and 1.21 (rms) on two and by 1.21 and 1.22 (worst point) on two, where 1.05 and 1.2 were allowed; six decks take 1.07 to 1.35 times the points, 1.006 over all.
+- **What was looked at next.** Straight only between two corners of a source: no accepted piece of any of the 36 decks runs from corner to corner, so it would change no byte and leave the lattice's 84 mV. Not built.
+- **What would reopen it.** A user's deck that shows it. The pieces read blind are echoes of a source's ramp, so the points of the past would have to carry a mark, a source's corner or one of those a delay later; with a line of its own, and a finer answer for `ltra4_1_line`, which this one could not judge and where the rms doubled.
+- **Evidence.** measured, `research/lines/bends.txt`, 2026-12-25. [lines](../../../research/lines/README.md).

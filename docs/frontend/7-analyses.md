@@ -310,6 +310,6 @@ Transient Noise Analysis: 1 point
 
 Options about printing are ignored. Any other is named in a warning.
 
-Every element follows the temperature, noise excepted: that is computed at 27 degrees only, for now. An element with `temp=60` has a temperature of its own, one with `dtemp=10` is ten degrees warmer than the circuit.
+Every element follows the temperature, and so does its noise. An element with `temp=60` has a temperature of its own, one with `dtemp=10` is ten degrees warmer than the circuit.
 
 Next: [test benches](8-test-benches.md).

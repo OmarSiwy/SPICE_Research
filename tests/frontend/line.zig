@@ -313,7 +313,7 @@ test "a line starts from what its card says under uic, and an analysis without a
     defer arena.deinit();
     var notes: frontend.Notes = .init(testing.allocator);
     defer notes.deinit();
-    const wave = (try answer(arena.allocator(), &notes, "given\nr1 a 0 50\nt1 a 0 b 0 z0=50 td=1n ic=1,0,1,0\nr2 b 0 50\n.tran 20p 3n uic\n")).results[0];
+    const wave = (try answer(arena.allocator(), &notes, "given\nr1 a 0 50\nt1 a 0 b 0 z0=50 td=1n ic=1 0, 1 {0}\nr2 b 0 50\n.tran 20p 3n uic\n")).results[0];
     const at = try columnOf(wave, "v(b)");
     for (1..wave.npoints) |point| {
         const row = wave.data[point * wave.varnames.len ..][0..wave.varnames.len];

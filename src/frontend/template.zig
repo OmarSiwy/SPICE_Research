@@ -316,7 +316,7 @@ pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool:
         if (apart) {
             for (rows.tail, 0..) |*tail, row| tail.* = @intCast(row);
             rows.first = rows.tail;
-        } else rows.first = try rank(arena, scratch, &.{}, tails, rows.tail);
+        } else rows.first = try rank(arena, scratch, &.{}, tails, rows.tail, null);
     };
     // Calls that end in one text are read once, and the first alone is held against its subcircuit.
     const calls = &reader.letters['x' - 'a'];
@@ -327,11 +327,20 @@ pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool:
     try notes.settled();
     var fixed: std.ArrayList(Fixed) = .empty;
     defer fixed.deinit(scratch);
-    for ([_][]const u8{ "0", "gnd", "ground" }) |name| try fixed.append(scratch, .{ names.of(name), ground });
+    const scope_ports = outline.scopes.items[scope].ports;
+    // The word `ground` is looked for once the names are known, and they are ranked anew where it is one of them.
+    const is_told = std.mem.findScalar(Key, outline.globals.items, names.ground) != null or std.mem.findScalar(Key, scope_ports, names.ground) != null;
+    for (names.grounds) |name| if (name != names.ground or is_told) try fixed.append(scratch, .{ name, ground });
     for (outline.globals.items, 0..) |name, row| try fixed.append(scratch, .{ name, global_bit | @as(u32, @intCast(row)) });
-    for (outline.scopes.items[scope].ports, 0..) |name, port| try fixed.append(scratch, .{ name, port_bit | @as(u32, @intCast(port)) });
+    for (scope_ports, 0..) |name, port| try fixed.append(scratch, .{ name, port_bit | @as(u32, @intCast(port)) });
     const nodes = try arena.alloc(u32, total.nodes);
-    const first = try rank(arena, scratch, fixed.items, reader.references, nodes);
+    var used: ?u32 = null;
+    var first = try rank(arena, scratch, fixed.items, reader.references, nodes, &used);
+    if (used) |word| if (word != ground) {
+        try notes.once(&outline.files, .ignored, reader.named[first[word]], names.ground_note);
+        try fixed.append(scratch, .{ names.ground, ground });
+        first = try rank(arena, scratch, fixed.items, reader.references, nodes, &used);
+    };
     const named = try arena.alloc(Place, first.len);
     for (named, first) |*place, reference| place.* = reader.named[reference];
     return .{ .scope = scope, .letters = reader.letters, .nodes = nodes, .named = named };
@@ -380,14 +389,15 @@ fn plainValue(text: [*]const u8, words: Words, letter: u8, after: u32, stop: u32
 }
 
 /// Ranks `keys` into `ids`, those of `fixed` apart, and returns per rank the
-/// first of `keys` that has it, in `arena`.
-fn rank(arena: Allocator, scratch: Allocator, fixed: []const Fixed, keys: []const Key, ids: []u32) Allocator.Error![]u32 {
+/// first of `keys` that has it, in `arena`. `word`: what `ground` got, null where no key is that.
+fn rank(arena: Allocator, scratch: Allocator, fixed: []const Fixed, keys: []const Key, ids: []u32, word: ?*?u32) Allocator.Error![]u32 {
     var held: std.heap.ArenaAllocator = .init(scratch);
     defer held.deinit();
     var ranks: names.Ranks = try .init(held.allocator());
     for (fixed) |pair| try ranks.fix(pair[0], pair[1]);
     const first = try held.allocator().alloc(u32, keys.len + 1);
     try ranks.rankAll(keys, ids, first);
+    if (word) |found| found.* = ranks.find(names.ground);
     return arena.dupe(u32, first[0..ranks.count]);
 }
 

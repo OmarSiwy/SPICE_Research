@@ -1323,6 +1323,13 @@ points and one with nothing else. ngspice takes given voltages the same way.
 completed runs held false points. Within `itl4` only 4 of 25 runs came to balance, so a solve that passes ngspice's test goes
 on up to `itl1`: a shorter step would start from the same voltages. Nine open decks start so. Five of them move their
 bytes, four by one iteration more in the first step; the steps taken and rejected are the same on all nine.
+*Behind a held factor it has its second iteration too* since 25 December. The balance is read from the residual at an iteration's start, which in
+the first iteration is that of the given volts, and a linear circuit there is otherwise solved once a step (SC16): with an inductor in it, from any volts
+but zero, no first step was ever accepted. Every later step keeps its one solve. No other analysis takes one solve for an answer: `tran.zig` alone hands
+`Newton.Options.linear` on. Each row of a `.step` or `.mc` starts from its own operating point or from given volts, never from the row before, and the
+run-up of an oscillator's `.pss` is a transient from given volts, so it goes the same way. Cubes of 8, 10, 12 and 16 nodes a side with one inductor and
+one node given 0.5 V failed at their first point and run now, 121 points each. Nothing else moved a byte: the same cubes from zero and from their operating
+point, 400 drawn linear circuits, and the corpus's 241 transients without a line. The IBM grid was not compared: the machine was too full for it.
 
 **C13. Nodes that no DC current reaches stand where their charge puts them, and are named.** (The line, written before the code.)
 The currents of an island without a DC path sum to zero whatever its level, so
@@ -1483,6 +1490,25 @@ rungs. (4) 6 lines.
 `caravel_clocking_use` stands on a balanced cell. Time from zero is the way a circuit comes on, and gives one state.
 
 ## The transient loop and B5 (plan phase 2)
+
+**C18. A node strays where no current can come to it from ground, or none feels it against ground.** (25 December 2026; found by `espice`.)
+*The fault.* A gate between two capacitors came to rest, and the same gate with `rgatemod=1` or 2 ended as not complete at the right volts, in `.op`, `.tran` and `.ac`: it passes a current to its own inner node,
+and `adrift.of` put every unknown of a device that carries a current and moves one into one set. So no node was stray, the settling in time found the point, and Newton at rest was asked to confirm it on a singular matrix.
+*The rule* has two graphs, for a level hangs on two things. In the first two nodes are together where a device can pass a current from one to the other, in the second where some current feels the one against the other; a node
+that is off ground in either is adrift. Within a device two nodes are together unless a set of its nodes with one of them alone sums to nothing, by rows in the first graph and by columns in the second, in
+the partials at two probe points and to 1e-13 of the largest beside them. Of up to 16 nodes, ground among them, every set is asked.
+*Not by columns alone:* a gate and its inner node moved together do change a current, the drain's; what is nothing is the sum of their rows. For the output of a current source it is the other way round.
+*Not by the pattern:* with `rgatemod=2` the resistance follows the channel's current, so that the gate's rows read the drain too, and only their sum is nothing.
+*Not in one graph,* as it was: a source that takes current out of `x` by `v(x, z)` with `z` held sets `x` to `z`, and stood as adrift.
+*What went of the old rule:* the pattern (`dcPatternOf`), and with it "carries a current" and "moves one" of each unknown by itself, the one set they made, and what request 82 had added to it, that a node carries or moves where any
+of its terminals does; terminals on one node are added up now. What stayed: resistors and sources tie their ends, and `bendsPath`. The file is some 80 lines longer, and asking costs one evaluation of every device at two points where it was a table a card: of a whole `.op` 0.6 to 4.4% more instructions on
+`digital_pll`, `pc_frame`, `caravel_clocking`, `smult20` and `dac`, the smallest, where it is most. Those five, `caravel_clocking_use` and `digital_pll_use` keep every byte of their point and every word that is told.
+*Held by* fourteen wirings by hand (`tests/late_rungs.zig`) and the deck itself, 0.557332 V at rgatemod 0, 1 and 2 (`tests/frontend/root.zig`), both red before. ngspice 47 gives 0.55713 and 0.55696 there and this same number with its transient op at steps of 1 ps: it has no gmin at such a node either and ends by a transient of its own, whose step is what is left.
+*Not mended:* with `rgatemod=3` both programs find 0 V, by a pivot that rounding leaves, and the rule is not asked.
+*Nor is a gate that leaks behind its resistance* (`igcmod=1 igbmod=1` with `rgatemod=1`): it ends as not complete, at 0.476 V where the same gate without the resistance has 0. Its leak at rest is 3e-17 S
+beside 0.06 S of the gate, and the factor takes what is left of the pivot for rounding. That it is this and nothing else: `rshg` alone, 5, 50, 500, 5e3 and 5e4 ohm a square, has the leak at some 5e-16, 5e-15, 5e-14, 5e-13 and 5e-12 of the
+gate's own siemens; the first three stop, the other two and all above them end at 0 V. *A lead, for a real deck that needs it:* ask the rule at the point where the matrix was singular, so that such a node counts as stray and keeps its charge. At the probe points
+the leak is larger, so the node is no stray one either; and time would need some ten minutes to bring it to rest, so where the settling stops is chance (0.476 V, 0.019 V).
 
 **T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**
 `Builder.voltageWaveform` stores a shape (constant, step, pulse, sine,
@@ -4584,6 +4610,24 @@ every branch's is; ngspice 47 takes 1,245 for 1,179 on the same circuit, and 1.1
 *Not taken:* the sources out of the exact factor's matrix as in a linear circuit (AS2 without its condition). It gives what pairing gives where the planner holds the factor, and nothing where a coil or a controlled source is about.
 *To close the gap* the two nodes would have to be one from the assembly on, the current read from the residual of the one that is gone, and no longer tested. While it is tested as ngspice tests it, the iterations alone are 1.057.
 *Every other deck* keeps its bytes: 86 of the 87 decks both programs can run, the one that moves has the ammeters.
+*Is it still worth its 148 lines, now that HF17 stands?* (25 December 2026; the line, written before its run.) HF17 lets the held factor run beside a controlled source, the one
+deck of the three that pairing had helped where the planner chooses. Two programs of one tree, the second with `Pairs.init` that finds none; instructions on one worker, the second over
+the first, each program twice so that its own spread is known. Cases a deck reaches by itself, with no pin: `logic_1k` and `logic_10k` with an ammeter in the drain of every p, alone, beside a coil, beside an `E`, beside an `H`, which
+HF17 refuses; and of `logic_1k` with the ammeters the `.op`, an `.ac` of 100 points and a `.noise`, which have no held factor at all. *It stays* if any of them takes 1.10 or more without it; it goes
+if all stay under 1.03; between the two the owner's word decides.
+*Result: it stays.* Instructions without the pairing over with it, each program run twice and a millionth apart, one worker, no pin:
+
+| | alone | coil | `E` | `H` |
+|---|---|---|---|---|
+| `logic_1k` | 0.916 | 0.992 | 0.917 | 1.654 |
+| `logic_10k` | 1.258 | 1.093 | 1.258 | 4.518 |
+
+and of `logic_1k` the `.op` 1.041, the `.ac` 1.140 and the `.noise` 1.042. Without ammeters nothing moves, a byte neither. Five of the eleven are over 1.10. HF17 did what was hoped of it, a deck with an `E` counts what the one without does, but the pairing still
+saves a fifth of the run at ten thousand transistors, by the exact factors behind the held one as I read it, which is not counted apart; where the held factor is refused (`H`) or there is none (`.ac`) the pairing is all there is.
+*Against it:* at a thousand transistors the run is 8% less without it. That is the plan's choice and not the pairs: they make the exact factor so cheap that the plan of a netlist's run takes it (38% of the instructions are its elimination and sweeps, none the held factor's),
+where it holds the same deck without ammeters. In a driver whose plan holds both, the pairing costs 0.3% there (2.021 G for 2.015) and saves 16% at ten thousand; and with it the held factor takes 2.02 G to the exact one's 2.25. *A lead, no condition:* the plan has one already, its price in
+nanoseconds, and here it may be some 10% off: SO13's clock of 25 December had 194 ms held and 215 exact on this deck, before the exact one went four workers wide. One clock on a quiet machine, both pinned, decides whether the price is to be mended. The answers are the same to rounding where the exact factor serves, and within 1.6e-8 V where the held one does; with the coil 818 points for 815.
+These are instructions and not the clock.
 
 ## Step control on the devices' charges (plan step 0)
 
@@ -6967,6 +7011,7 @@ The two currents are `v(t1#i1)` and `v(t1#i2)`, an `O`'s alike, as in ngspice's 
 *A sensitivity is by the number the card says,* so the reader multiplies the core's, which is by the ohms the resistor has, by their share (`Variant.shares`: `m=`, the call's `m=`, `scale=`, the temperature). The gains of the linear `E`, `F`, `G`, `H` are asked for by name, `m=` a parameter of its own beside them. *Not by ngspice:* its own `.sens` differs from its own operating points for a resistor away from its nominal temperature and for a `G`.
 *A current source* is a voltage that drives a device here (`nl-compose`), so its input impedance is the volts between the two nodes of that device an ampere (`tf.Drive`), whatever its `m=`.
 *A resistor of its own temperature* makes `4 k T / R` of that one. The engine's resistors are all at the circuit's: so it is `T / T0` of the siemens as one of them and a source without noise for the rest, which is negative where it is warm. Every noise analysis has it with no line of its own, and `.sens` beside it too. *Not taken:* the library's `resistor.va`, one more model in every build and a device where a table row does; a temperature a row in the circuit's table, which only a noise would read.
+*The circuit's own temperature* is one number of the circuit, `Circuit.kelvin`, 27 degrees unless its builder says otherwise; the noise of its resistors is all that reads it, so `.noise`, `.hbnoise` and `.trannoise` follow `.temp` through the one line that makes `4 k T G`. *Not taken:* the two elements above for every resistor of a deck at another temperature, which would double them for its transient too and miss those the reader makes itself, a `U` line's.
 *An output between two nodes* is a second entry of the right side, `against`, in the seven analyses that take one.
 *Held by* a test each, red before, in `tests/frontend/`, against ngspice 47 or by hand.
 
