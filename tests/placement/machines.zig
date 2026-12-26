@@ -66,7 +66,6 @@ test "every calibrated file names its tool and commit, and its measured rows car
         const calibration = machine.calibration.?;
         try testing.expect(std.mem.indexOf(u8, calibration.tool, "commit 9d539f1") != null);
         try testing.expect(machine.host.factor.nanoseconds_per_pair.?.sample != null);
-        try testing.expect(machine.host.stream_gigabytes_per_second.?.sample != null);
         for (machine.host.models) |model| for (model.evaluate) |row| try testing.expect(row.sample != null);
     }
 }

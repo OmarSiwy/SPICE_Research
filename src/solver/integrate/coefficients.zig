@@ -19,11 +19,9 @@
 //!     - `pub fn errorConstant(method: Method) f64`
 //! - `pub const Weights = struct`: the four weights of one step.
 //! - `pub fn weights(method: Method, step: f64, step_before: f64) Weights`
-//! - `pub inline fn rate(comptime F: type, w: Weights, q_new: F.V, q_old: F.V, q_older: F.V, rate_old: F.V) F.V`
 
 const std = @import("std");
 const assert = std.debug.assert;
-const core = @import("core");
 
 /// An integration method of the incumbent combination (build brief 3).
 pub const Method = enum(u8) {
@@ -87,16 +85,14 @@ comptime {
     assert(@sizeOf(Weights) == 4 * @sizeOf(f64));
 }
 
-/// `dq/dt` at the new point of every lane, from the charge history. The
-/// element body of the companion kernel, generic over the lane family.
-pub inline fn rate(comptime F: type, w: Weights, q_new: F.V, q_old: F.V, q_older: F.V, rate_old: F.V) F.V {
-    return F.splat(w.current) * q_new + F.splat(w.previous) * q_old + F.splat(w.before) * q_older + F.splat(w.slope) * rate_old;
-}
-
 // ---- tests ----
 
 const testing = std.testing;
-const Scalar = core.lanes.Lanes(f64, 1);
+
+/// `dq/dt` at a step's new point by its weights.
+fn rate(w: Weights, q_new: f64, q_old: f64, q_older: f64, rate_old: f64) f64 {
+    return w.current * q_new + w.previous * q_old + w.before * q_older + w.slope * rate_old;
+}
 
 /// One step of the scalar test equation `dq/dt = g(t)` from exact history:
 /// the charge the method gives at `t + h`, for the error-constant test.
@@ -151,7 +147,7 @@ fn rcDecay(method: Method, steps: u32, end: f64, stretch: f64) f64 {
         const history = w.previous * q_old + w.before * q_older + w.slope * rate_old;
         v = -history / (1 / resistance + w.current * capacitance);
         const q_new = capacitance * v;
-        rate_old = rate(Scalar, w, q_new, q_old, q_older, rate_old);
+        rate_old = rate(w, q_new, q_old, q_older, rate_old);
         q_older = q_old;
         q_old = q_new;
         step_before = step;
@@ -181,7 +177,7 @@ fn rlcRing(method: Method, steps: u32, end: f64) f64 {
         const det = a[0][0] * a[1][1] - a[0][1] * a[1][0];
         x = .{ (-history[0] * a[1][1] + history[1] * a[0][1]) / det, (-history[1] * a[0][0] + history[0] * a[1][0]) / det };
         const q_new = [2]f64{ capacitance * x[0], inductance * x[1] };
-        for (&rate_old, q_new, q_old, q_older) |*slope, new, old, older| slope.* = rate(Scalar, w, new, old, older, slope.*);
+        for (&rate_old, q_new, q_old, q_older) |*slope, new, old, older| slope.* = rate(w, new, old, older, slope.*);
         q_older = q_old;
         q_old = q_new;
     }
@@ -228,20 +224,5 @@ test "observed order on a ringing RLC: 2 for the trapezoid and Gear-2" {
         const order = observedOrder(exact, rlcRing(method, 4_000, end), rlcRing(method, 8_000, end));
         try testing.expect(order > 1.9);
         try testing.expect(order < 2.1);
-    }
-}
-
-test "the rate kernel at width 4 equals width 1, lane by lane, bitwise" {
-    // Oracle: the width-1 instantiation (the scalar oracle of every wider one).
-    const Wide = core.lanes.Lanes(f64, 4);
-    const w = weights(.gear2, 1e-9, 1.5e-9);
-    const q_new = [4]f64{ 1e-12, -3e-13, std.math.inf(f64), 0 };
-    const q_old = [4]f64{ 2e-12, 5e-13, 1, -0.0 };
-    const q_older = [4]f64{ 4e-12, 1e-13, 2, std.math.nan(f64) };
-    const rate_old = [4]f64{ 1e-3, -2e-3, 0, 1 };
-    const wide: [4]f64 = rate(Wide, w, Wide.load(&q_new, 0), Wide.load(&q_old, 0), Wide.load(&q_older, 0), Wide.load(&rate_old, 0));
-    for (0..4) |lane| {
-        const narrow = rate(Scalar, w, q_new[lane], q_old[lane], q_older[lane], rate_old[lane]);
-        try testing.expectEqual(@as(u64, @bitCast(narrow)), @as(u64, @bitCast(wide[lane])));
     }
 }

@@ -14,7 +14,6 @@
 //! - `pub inline fn body(comptime F: type, in: [input_count]F.V, params: Params) [output_count]F.V`
 
 const std = @import("std");
-const core = @import("core");
 const exec = @import("exec");
 
 /// An answer quantity, so `f64`.
@@ -45,7 +44,3 @@ pub inline fn body(comptime F: type, in: [input_count]F.V, params: Params) [outp
     return .{scale * (growth - F.splat(1.0)) + F.splat(params.slope) * voltage};
 }
 
-comptime {
-    std.debug.assert(core.precision.allowed(.answer, .double));
-    std.debug.assert(Scalar == core.precision.Float(.double));
-}

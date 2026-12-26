@@ -107,7 +107,7 @@ fn compare(init: std.process.Init, out: *std.Io.Writer, circuit: *const Circuit,
     }
     for (circuit.batches, other.batches) |one, two| {
         if (one.kind != two.kind) return error.Differ;
-        inline for (.{ "card", "terminals", "values", "class_of", "representative" }) |column| try same(out, "batch " ++ column, @field(one, column), @field(two, column));
+        inline for (.{ "card", "terminals", "values", "class_of" }) |column| try same(out, "batch " ++ column, @field(one, column), @field(two, column));
     }
     try out.print("SAME circuit as {s}\n", .{std.fs.path.basename(path)});
 }

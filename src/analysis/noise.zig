@@ -30,9 +30,7 @@
 //! - `pub const carried_noise: device.Carried`: the kinds of source it reads.
 //! - `pub const Params = struct`: one noise sweep.
 //! - `pub const leading_columns`: the columns before the contributions.
-//! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn evaluations(params: Params, circuit: *const Circuit) u64`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
@@ -99,22 +97,9 @@ pub const Params = struct {
 /// output and input densities (per root hertz) and their integrals (squared).
 pub const leading_columns = 5;
 
-/// What a noise sweep publishes: the leading columns, then one contribution per source.
-pub fn schema(circuit: *const Circuit) core.QuerySchema {
-    return .{ .kind = .noise, .columns = leading_columns + noise_sources.count(circuit, carried_noise), .portless = false, .plotname = "Noise Spectral Density Curves", .scale = "frequency" };
-}
-
 /// A noise sweep needs its operating point first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
     return .{ .analyses = .{ "op", "", "", "" }, .params = .{ params.operating_point, 0, 0, 0 }, .count = 1 };
-}
-
-/// Two evaluations of every instance: the linearisation and the densities.
-pub fn evaluations(params: Params, circuit: *const Circuit) u64 {
-    _ = params;
-    var instances: u64 = 0;
-    for (circuit.batches) |batch| instances += batch.instance_count;
-    return 2 * instances;
 }
 
 /// What one lane batch runs on, as an operating point's.

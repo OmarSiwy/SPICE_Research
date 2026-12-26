@@ -155,7 +155,7 @@
 - **Reasoning.** 127 iterations against 6,281 on a voltage-controlled oscillator. Not started for lack of time; the stub sits in a module that cannot evaluate devices.
 - **Lesson.** The seam was drawn before the algorithm was understood, so the body cannot be written where its stub is.
 - **What would improve or reopen it.** PLAN step 5, as an analysis over `periodic.Balance`.
-- **Evidence.** Contract only; the unwarped envelope is the same body with the frequency fixed. Best number: 127 against 6,281 iterations (prototype, VCO). [DECISIONS P13](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/solver/integrate/warped_envelope.zig` (`NotBuilt`).
+- **Evidence.** Contract only; the unwarped envelope is the same body with the frequency fixed. Best number: 127 against 6,281 iterations (prototype, VCO). [DECISIONS P13](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). No code: the empty stub went with the cleanup.
 
 ### D-RM8 Chord iteration on a shared nominal factor (B4): OPEN: re-judge
 
