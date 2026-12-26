@@ -223,7 +223,7 @@ pub const Elaborator = struct {
         var made: Variant = .{ .template = template, .frame = frame, .caller = caller };
         const drawn = if (evaluator.dice) |dice| dice.count else 0;
         var quiet: std.ArrayList(u32) = .empty;
-        for ("rcl", &made.values, made.carried[0..3]) |letter, *values, *carried| values.* = try elaborator.passives(template, letter, parallel, &quiet, carried);
+        for ("rcl", &made.values, made.carried[0..3]) |letter, *values, *carried| values.* = try elaborator.passives(template, letter, parallel, &quiet, carried, if (caller == null) elaborator.settings.overrides else &.{});
         made.sources = try elaborator.sourcesOf(template.of('v'));
         made.currents = try elaborator.sourcesOf(template.of('i'));
         try behaviour.portsOf(elaborator, template.of('v'), made.sources, &made.carried[3]);
@@ -250,23 +250,18 @@ pub const Elaborator = struct {
         return row;
     }
 
-    /// Puts the value of `override` in the place of an element's of the deck's own body.
+    /// Puts the volts or amperes of `override` in the place of a source's of the deck's own body; a resistor, a capacitor or a
+    /// coil has its own since it was read (`passives`).
     fn put(elaborator: *Elaborator, made: *Variant, override: passes.Override) Error!void {
-        for ("rclvi", 0..) |letter, table| {
+        for ("rclvi") |letter| {
             for (made.template.of(letter).place, 0..) |place, row| {
                 if (names.of(elaborator.outline.files.wordAt(place)) != override.name) continue;
-                if (letter == 'v' or letter == 'i') {
-                    const into = if (letter == 'v') &made.sources else &made.currents;
-                    const sources = try elaborator.arena.dupe(source.Source, into.*);
-                    sources[row].constant = override.value;
-                    sources[row].shape = null;
-                    into.* = sources;
-                } else {
-                    if (made.carried[table].len > 0 and made.carried[table][row].card != outlines.none) return elaborator.refuse(.unsupported, place, "a sweep of an element whose value follows the circuit is not built", .{});
-                    const values = try elaborator.arena.dupe(f64, made.values[table]);
-                    values[row] = override.value;
-                    made.values[table] = values;
-                }
+                if (letter != 'v' and letter != 'i') return;
+                const into = if (letter == 'v') &made.sources else &made.currents;
+                const sources = try elaborator.arena.dupe(source.Source, into.*);
+                sources[row].constant = override.value;
+                sources[row].shape = null;
+                into.* = sources;
                 return;
             }
         }
@@ -283,21 +278,28 @@ pub const Elaborator = struct {
     }
 
     /// The values of R, C or L: the template's own column where every one is a plain number.
-    /// `quiet` gets the rows of those that make no noise, `carried` the cards of those that follow the circuit.
-    fn passives(elaborator: *Elaborator, template: *const Template, letter: u8, parallel: f64, quiet: *std.ArrayList(u32), carried: *[]Placed) Error![]const f64 {
+    /// `quiet` gets the rows of those that make no noise, `carried` the cards of those that follow the circuit; one that
+    /// `moved` names has the value from there, and all else from its card.
+    fn passives(elaborator: *Elaborator, template: *const Template, letter: u8, parallel: f64, quiet: *std.ArrayList(u32), carried: *[]Placed, moved: []const passes.Override) Error![]const f64 {
         const rows = template.of(letter);
         const are_astray = elaborator.strays();
-        if (!rows.has_text and parallel == 1 and !are_astray) return rows.value;
+        if (!rows.has_text and parallel == 1 and !are_astray and moved.len == 0) return rows.value;
         const values = try elaborator.arena.dupe(f64, rows.value);
         for (values, rows.place, 0..) |*value, place, row| {
             var formula: Formula = .{};
-            const before = elaborator.evaluator.drawFor(.element, names.of(elaborator.outline.files.wordAt(place)));
+            const name = if (moved.len > 0 or are_astray or std.math.isNan(value.*)) names.of(elaborator.outline.files.wordAt(place)) else 0;
+            const before = elaborator.evaluator.drawFor(.element, name);
             defer elaborator.evaluator.giveBack(before);
-            if (std.math.isNan(value.*)) if (passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{
+            var moved_to: ?f64 = null;
+            for (moved) |override| if (override.target == .element and override.name == name) {
+                moved_to = override.value;
+            };
+            if (moved_to != null or std.math.isNan(value.*)) if (passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{
                 .temperature = elaborator.settings.temperature,
                 .nominal = elaborator.settings.nominal,
                 .scale = elaborator.settings.scale,
                 .starts = elaborator.settings.starts,
+                .moved_to = moved_to,
             }, &formula)) |read| {
                 if (read.is_charge or isFollowing(read.amount)) {
                     if (carried.len == 0) carried.* = try behaviour.places(elaborator.arena, values.len);
@@ -502,6 +504,12 @@ pub const Elaborator = struct {
         if (settings.moves and layout.site_count == 0 and !switched) return elaborator.refuse(.unsupported, named, "{t} has no charges here, so it runs in .op, .dc, .tf and .sens only", .{kind});
         const terminals = layout.terminal_count;
         if (terminals != nodes and !(letter == 'q' and terminals == 4) and !switched and !(models.isWarm(@tagName(kind)) and (nodes + 1 == terminals or letter == 'q'))) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
+        for (models.idle) |row| if (std.mem.eql(u8, row[0], @tagName(kind))) {
+            const asked = for (geometry.items) |given| {
+                if (std.ascii.eqlIgnoreCase(given.name, row[1])) break given.value;
+            } else model.worth(row[1]) orelse 0;
+            if (asked != 0) return elaborator.refuse(.unsupported, place, "'{s}={d}' is not built: the engine's model takes the word and would leave out what it stands for", .{ row[1], asked });
+        };
         const together = placed.parallel * parallel;
         if (model.unlikeRelease(geometry.items, together, if (own == null) warmer else 0)) |what| try evaluator.notes.once(&elaborator.outline.files, .ignored, model.place, what);
         const counts = together != 1 and try elaborator.cards.countsItself(elaborator.gpa, model);

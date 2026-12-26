@@ -20,9 +20,8 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from corpus import plots_of  # noqa: E402
 
-# gf180's NMOS are up to 2.8e-3 apart near their threshold at any size (kits-gf180mcuD.tsv), and its bins meet within 2e-3:
-# there this finds a bin that is missing, on SkyWater one that is another.
-NEAR = 3e-3
+# gf180's bins meet within 2e-3, SkyWater's do not: there another bin is a quarter of the current.
+NEAR = 1e-5
 LIMITS = ("lmin", "lmax", "wmin", "wmax")
 
 
