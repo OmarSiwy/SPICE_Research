@@ -337,6 +337,73 @@ test "a current followed is that of its own call, and no result names what the r
     }
 }
 
+test "an op-amp in Boyle's form has the gain and the offset that its coefficients say" {
+    // Oracle: by hand from them, half the pair alone and the base currents left out: the first stage turns volts at the input
+    // into `alpha rc / (re + VT / Ie)` times as many at the collectors, `ga` and `fb` those into volts over 100 ohms, loaded; at
+    // rest the input makes good what `gcm` takes of the volts at the emitters. ngspice 45: 184929 and 19.1985 uV, as here.
+    if (!@hasField(device.Kind, "gummel_poon")) return error.SkipZigTest; // `-Dmodels=all` has it
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const body =
+        \\op-amp
+        \\.subckt opamp741 inp inn vcc vee out
+        \\c1 11 12 8.661p
+        \\c2 6 7 30p
+        \\dc out 53 dx
+        \\de 54 out dx
+        \\dlp 90 91 dx
+        \\dln 92 90 dx
+        \\dp vee vcc dx
+        \\egnd 99 0 poly(2) (vcc,0) (vee,0) 0 .5 .5
+        \\fb 7 99 poly(5) vb vc ve vlp vln 0 10.61e6 -10e6 10e6 10e6 -10e6
+        \\ga 6 0 11 12 188.5e-6
+        \\gcm 0 6 10 99 5.961e-9
+        \\iee 10 vee dc 15.16e-6
+        \\hlim 90 0 vlim 1k
+        \\q1 11 inn 13 qx
+        \\q2 12 inp 14 qx
+        \\r2 6 9 100e3
+        \\rc1 vcc 11 5.305e3
+        \\rc2 vcc 12 5.305e3
+        \\re1 13 10 1.836e3
+        \\re2 14 10 1.836e3
+        \\ree 10 99 13.19e6
+        \\ro1 8 out 50
+        \\ro2 7 99 100
+        \\rp vcc vee 18.16e3
+        \\vb 9 0 dc 0
+        \\vc vcc 53 dc 1
+        \\ve 54 vee dc 1
+        \\vlim 7 8 dc 0
+        \\vlp 91 0 dc 40
+        \\vln 0 92 dc 40
+        \\.model dx d(is=800e-18 rs=1)
+        \\.model qx npn(is=800e-18 bf=93.75)
+        \\.ends
+        \\vp p 0 15
+        \\vn n 0 -15
+        \\r1 a m 1k
+        \\r2 m o 100k
+        \\x1 0 m p n o opamp741
+        \\rl o 0 2k
+        \\.op
+        \\
+    ;
+    var volts: [3][3]f64 = undefined;
+    for (&volts, [_][]const u8{ "-1m", "0", "1m" }) |*found, input| {
+        const result = try only(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ body, "vi a 0 ", input, "\n", rest }));
+        for (found, [_][]const u8{ "v(m)", "v(o)", "v(x1.10)" }) |*value, name| value.* = try at(result, 0, name);
+    }
+    const emitters = volts[1][2];
+    const each = (15.16e-6 + emitters / 13.19e6) / 2;
+    const first = 93.75 / 94.75 * 5.305e3 / (1.836e3 + 0.0258649 / each);
+    const load = 2e3 * 100e3 / 102e3;
+    const second = 188.5e-6 * 10.61e6 * 100 * load / (150 + load);
+    try testing.expectApproxEqRel(-first * second, (volts[2][1] - volts[0][1]) / (volts[2][0] - volts[0][0]), 5e-3);
+    try testing.expectApproxEqRel(-5.961e-9 * emitters / (188.5e-6 * first), volts[1][0], 5e-3);
+    try testing.expectApproxEqRel(-184929, (volts[2][1] - volts[0][1]) / (volts[2][0] - volts[0][0]), 1e-4);
+}
+
 test "what no card of a formula holds is refused by name" {
     // Oracle: `models/bsource.va`, by hand: 8 nodes and currents, 64 operations, 32 numbers; no time.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

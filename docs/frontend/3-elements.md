@@ -199,6 +199,47 @@ Operating Point: 1 point
 
 `e1` is twice `v(in)`. `g1` drives 1 mA for each volt of `v(in)`, out of its second node like any current source. `f1` and `h1` follow the current of a voltage source, here the ammeter `vs`, which must stand in the same body. `m=` counts them side by side. The factor may be named, `gain=2`, and the element may say what it is before what it follows: `e1 e 0 vcvs in 0 2`, and so `vccs`, `cccs` and `ccvs`.
 
+Makers write their op-amps with `poly` and `table`, and both are read:
+
+```spice
+Sources of a macromodel
+va a 0 2
+vb b 0 3
+vs s 0 0
+i1 0 s 10m
+e1 y 0 poly(2) (a,0) (b,0) 1 2 3 0 0.5
+f1 0 f poly(1) vs 0 1 5
+e2 z 0 table {v(a,b)} = (-5,-1) (0,0) (5,1)
+b1 w 0 v=100*i(vs)
+ry y 0 1k
+rf f 0 1k
+rz z 0 1k
+rw w 0 1k
+.op
+.end
+```
+
+```text
+Operating Point: 1 point
+  v(a)                     2.000000e0
+  v(b)                     3.000000e0
+  v(s)                     0.000000e0
+  v(y)                     1.700000e1
+  v(f)                     1.050000e1
+  v(z)                     -2.000000e-1
+  v(w)                     1.000000e0
+  i(va)                    0.000000e0
+  i(vb)                    0.000000e0
+  i(vs)                    1.000000e-2
+  i(e1)                    -1.700000e-2
+  i(e2)                    2.000000e-4
+  i(b1)                    -1.000000e-3
+```
+
+`poly(2)` says that two voltages follow, then come the coefficients: of 1, of `a`, of `b`, of `a^2`, `ab`, `b^2`, then of the cubes. So `e1` is `1 + 2a + 3b + ab/2`. An `F` or an `H` names voltage sources instead of nodes, up to 64 controls either way. **One coefficient alone is a constant here and in ngspice, and the slope in SPICE 2 and HSPICE**; a warning says so.
+
+A `table` goes from left to right through its pairs, in straight lines, and stays level past the ends. As in ngspice each corner is rounded, over a tenth of the shorter line beside it. `e2 z 0 a b table=(-5,-1, 0,0, 5,1)` is another way to write `e2`; there a corner takes a thousandth.
+
 An ideal amplifier is an E with a large gain. Give it a real one, 1e5 and not 1e12, and the solver will thank you.
 
 ## B, and values that follow the circuit
@@ -223,7 +264,7 @@ Operating Point: 1 point
   i(b1)                    -4.000000e-3
 ```
 
-A `B` gives volts (`v=`) or amperes (`i=`, from its first node through itself to its second) by a formula of the circuit's voltages, `v(a)` or `v(a,b)`. `E` with `value={...}` or `vol='...'` and `G` with `value={...}` or `cur='...'` do the same. After the formula may stand `m`, `tc1`, `tc2`, `temp`, `dtemp` and `reciproctc`. All of ngspice's functions but `pwl`, `table` and the ones that round (`nint`, `int`) are known. A formula holds the voltages of 8 nodes, 64 operations and 32 numbers. It may not follow a current, nor the time.
+A `B` gives volts (`v=`) or amperes (`i=`, from its first node through itself to its second) by a formula of the circuit's voltages, `v(a)` or `v(a,b)`, and of the currents of voltage sources in the same body, `i(v1)`. `E` with `value={...}` or `vol='...'` and `G` with `value={...}` or `cur='...'` do the same. After the formula may stand `m`, `tc1`, `tc2`, `temp`, `dtemp` and `reciproctc`. All of ngspice's functions but `pwl`, `table` and the ones that round (`nint`, `int`) are known. A formula holds 8 nodes and currents, 64 operations and 32 numbers. It may not follow the time. The current of a coil or an `E` is asked for with an ammeter, a `V` of 0 volts in series.
 
 A build that names its models itself needs `bsource`, `bsource_i` and `bsource_q` among them; a plain one has all three.
 
