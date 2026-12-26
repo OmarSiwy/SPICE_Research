@@ -370,7 +370,11 @@ fn join(parent: []u32, strongest: []f64, ground: u32, link: Link) void {
     if (a == b) return;
     const held = rootOf(parent, ground);
     const most = @max(if (a == held) 0 else strongest[a], if (b == held) 0 else strongest[b]);
-    if (link.siemens < share * most) return;
+    if (link.siemens < share * most) {
+        // Through it the digits that the stronger side lacks are lacking on the other too, whatever little holds that one.
+        if (a != held and b != held) strongest[a], strongest[b] = .{ most, most };
+        return;
+    }
     parent[a] = b;
     // An ideal source has no conductance whose digits could hide another.
     strongest[b] = @max(most, if (std.math.isInf(link.siemens)) 0 else link.siemens);
