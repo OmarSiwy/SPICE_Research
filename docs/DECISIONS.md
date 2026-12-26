@@ -5193,6 +5193,18 @@ warned of though they are right: the steps between near corners stand, and to be
 too short to turn them, in a run of 100 s, was not seen before. A longest step of 1 s brings them through in the right state, 0.2 s those with 10 ps, which were wrong without a word; the message at the stop says so. The tank in 1000 s, 0 V without a
 word before, stops aloud after 4 us.
 
+**SC24. At its corner a pulse has the corner's value, and the start of a run is a corner.** (The line, written before any code, 26 December 2026; both faults found by `rivals` as the stranger of SC23.)
+A step lands on the corner of a repeating pulse, and the pulse is read there. It works out its place in the period by subtraction, which leaves up to some three spacings of numbers of the time: at 13 ms 1.7e-18 s, over an edge of 3.2 ps 5e-7 V. That hair
+stands for the whole step that ends there, and after a long rest that step is long: 2.4 ms and then 3.1 ms into 1.07 nH make 3.17 A of 1, without a word, on `main` too. ngspice computes it the same way. A `pwl` and a single step compare the time itself and
+are exact. *The rule:* within 1e-15 of the time of one of its four corners the pulse has that corner's level. *And the first step:* a pulse that begins at time 0 in a run from its operating point counts its first edge whole, 1.148 for 1 with edges
+of three tenths, for the first step has a floor of two shortest steps where the one behind any other corner has a tenth of the way as well (SC23). It gets the same.
+*In only if:*
+- the coil has 1 A within 1%; of `rivals`' 400 sources with a truth by hand (`counted.py`, `more.py`) those wrong by either cause are right, and none that is right becomes wrong;
+- of the open decks each whose bytes move keeps its count of points, its rejected steps and its iterations, and no value in it moves by more than 1e-6 of what its column swings; one that does more is named with both answers and a
+fine run, and the lead decides;
+- the fixtures of ngspice and every test stay as they are;
+- at most 12 lines more in `src/` without tests.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
