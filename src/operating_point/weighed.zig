@@ -60,6 +60,8 @@ const Weigher = struct {
     wires: *const Wires,
     /// Of the last weighing: whether some wire is held by its charge alone, and the one that is off the most, with the current into it.
     charged: bool = false,
+    /// Whether some such charge hangs on the path, so that the wire was left where it is.
+    bent: bool = false,
     missing: solver.nonlinear.balance.Missing = .{ .unknown = 0, .amount = 0 },
 
     fn init(arena: Allocator, context: anytype, alone: anytype, wires: *const Wires) Allocator.Error!Weigher {
@@ -197,12 +199,24 @@ const Weigher = struct {
         for (circuit.grounded_capacitors.node, circuit.grounded_capacitors.farads) |a, value| try charge.pass(unknownOf(a, n), n, value);
         for (0..circuit.batches.len) |index| try weigher.devices(index, &current, &charge, by);
         weigher.charged = false;
+        weigher.bent = false;
         var worst: f64 = -1;
         for (steps, current.total, current.own, charge.total, charge.own, wires.first.items) |*step, amperes, *siemens, coulombs, farads, node| {
             // No current holds it: its charge does, and a current that goes into it has no point.
             const held = siemens.* != 0;
-            if (!held) siemens.* = farads;
             weigher.charged = weigher.charged or !held;
+            const wire = wires.of[node];
+            if (!held and charge.bent[wire] and @abs(amperes) <= weigher.abstol) {
+                // It stays where the slow rise of the sources put it (DECISIONS C14).
+                weigher.bent = true;
+                step.* = 0;
+                siemens.* = 1;
+                try current.slope(wire, node, 1);
+                current.own[wire] = 1;
+                charge.own[wire] = 0;
+                continue;
+            }
+            if (!held) siemens.* = farads;
             step.* = -(if (held) amperes else coulombs) / siemens.*;
             const lost = siemens.* == 0 or !held and !(@abs(amperes) <= weigher.abstol) or !std.math.isFinite(step.*);
             if (lost or @abs(step.*) > worst) {
@@ -247,6 +261,8 @@ const Weigher = struct {
         const record = device.layoutOf(device.kindOf(batch));
         const steady = batch.plane == .step_size or by == .at_rest;
         const cells = if (by == .at_rest) weigher.rest.cells else weigher.stage.cells;
+        // Its charge is summed along the path that its volts took (DECISIONS M6) and is no function of where they are.
+        const remembers = record.state_count != 0;
         for (0..weigher.layout.offsets[index].instance_count) |instance| {
             const touches = for (0..record.unknown_count) |unknown| {
                 if (weigher.wires.of[weigher.wires.entry(index, unknown, instance)] != none) break true;
@@ -280,8 +296,10 @@ const Weigher = struct {
                         // A device whose slopes never move gives what it gives at zero volts beside them, and its charge there is the one it began with.
                         .q => if (!steady) {
                             sum.total[wire] += value - @as(f64, @floatFromInt(net)) * weigher.rest.cells[at];
+                            sum.bent[wire] = sum.bent[wire] or remembers;
                         },
                         .g, .c => {
+                            sum.bent[wire] = sum.bent[wire] or remembers and output.plane == .c;
                             try sum.slope(wire, column, value);
                             if (steady) sum.total[wire] += value * sum.x[column];
                         },
@@ -300,6 +318,8 @@ const Sum = struct {
     total: []f64,
     /// Per wire what a volt of its own moves, and one contribution a line what a volt of each does, its own among them.
     own: []f64,
+    /// Per wire whether a device put charge on it that hangs on the path.
+    bent: []bool,
     rows: std.ArrayList(core.UnknownId) = .empty,
     columns: std.ArrayList(core.UnknownId) = .empty,
     values: std.ArrayList(f64) = .empty,
@@ -307,7 +327,9 @@ const Sum = struct {
     fn init(arena: Allocator, of: []const u32, x: []const f64, count: usize) Allocator.Error!Sum {
         const planes = try arena.alloc(f64, 2 * count);
         @memset(planes, 0);
-        return .{ .arena = arena, .of = of, .x = x, .total = planes[0..count], .own = planes[count..] };
+        const bent = try arena.alloc(bool, count);
+        @memset(bent, false);
+        return .{ .arena = arena, .of = of, .x = x, .total = planes[0..count], .own = planes[count..], .bent = bent };
     }
 
     /// Adds an element of `value` between `a` and `b`, unless both are on one wire.
@@ -350,6 +372,8 @@ pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, fo
         const verdict = try weigher.letGo(gpa, context, alone, true);
         if (verdict != .lost) return .{ .verdict = verdict, .charged = weigher.charged };
     }
+    // Only the slow rise puts a charge right that hangs on the path: held and let go it would be told where nobody knows it.
+    if (weigher.bent) return .{ .verdict = .lost, .charged = weigher.charged };
     // The wires stay the ones of the start: one that is held at a wrong level may have its diode open.
     const count = try wires.find(weigher.rest.cells, 0, 1);
     if (count == 0) return .{ .verdict = .lost };
@@ -363,7 +387,9 @@ pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, fo
             for (alone.x, wires.of) |*value, wire| if (wire != none) {
                 value.* = 0;
             };
-            if (!try weigher.weigh(alone.x, volts, .at_rest)) continue;
+            const guess = try weigher.weigh(alone.x, volts, .at_rest);
+            if (weigher.bent) break;
+            if (!guess) continue;
         }
         alone.anchors.clearRetainingCapacity();
         for (wires.first.items, volts) |node, level_there| try alone.anchors.append(gpa, .{ .node = .from(node), .volts = level_there });

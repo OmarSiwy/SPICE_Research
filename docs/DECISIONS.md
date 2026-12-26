@@ -1804,6 +1804,9 @@ g (a - b), a device's as its model gives it, and where no current holds it its c
 *Which wires.* Links join in the order of their strength, resistors and what a device passes both ways; one under 1e-9 of the strongest link on either side joins nothing and hands that strength on. What does not end with ground is such a wire. The slopes are the last iteration's.
 *The rest follows.* A gate's level moves its transistor, so the wire is held at its new level by 1 S, the rest is solved again, and it is weighed once more. Wires that lean on each other are solved together. What a level does to itself through what it drives is in no slope of
 its own: where a step turns back or grows, the last one corrects the next (Broyden 1965). A step that the circuit cannot follow is shortened.
+Each wire stays between its last level that was too low and its last that was too high, for one on a steep stage leaps over its own else (`digital_pll`).
+*What is left alone.* A charge that a model sums along the path of its volts (M6: levels 1 to 3 with an oxide, `state_count`) is no function of where they are. A wire that no current holds and that has such a charge on it stays where the slow rise of the sources put it (C14); weighed as the others
+one gate of `pc_frame` moved by 96 mV. So a floating gate of such a transistor beside milli-ohms is still as wrong as before, and beside a leak under `pivtol` such a circuit is not found, loudly.
 *Where no point was found*, or a found one comes to no rest, the climb is made once more with these wires held, first where the slopes without any volts would have them, then at 0 V, and they are let go from there. The set of wires stays the one of the start, for a wire at a
 wrong level has its junction open and looks tied to ground.
 *A point whose wires are all within a tenth of `reltol` is left as it is.* One that no level balances is no point, and its wire is named.

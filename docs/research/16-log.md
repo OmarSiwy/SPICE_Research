@@ -7,7 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| fault: a wire of small resistors that a leak, a shut junction or a small capacitor holds had its level from rounding, without a word | 0 V for 5, 1.144 and 9.66 V for 1.2 at a gate, -0.70 V for 0.30, -1.6e10 V for 12; on two layouts of the corpus 0.11 V (`pc_frame`) and some 7 mV (`digital_pll`). What enters the wire from outside is summed without its own resistors now, and sets its level | C19 |
+| fault: a wire of small resistors that a leak, a shut junction or a small capacitor holds had its level from rounding, without a word | 0 V for 5, 1.144 and 9.66 V for 1.2 at a gate, -0.70 V for 0.30, -1.6e10 V for 12; on a layout of the corpus 4.8 mV (`digital_pll`, two gates on 33.6 ohm and 0.8 fF). What enters the wire from outside is summed without its own resistors now, and sets its level | C19 |
 | fault: the digits' question under `pivtol` drew signs that cancel in an island's rows | one wire of 7,000 passed for sound; positive shares: 0 of 184,962 drawn islands pass, 18 before; loops of sources 0 of 87,575 as before | K26 |
 | out: a warning that names by how many percent rounding may have moved a level | too little by up to 5.4 times behind junctions, needless on 111 of 300 right circuits; the level itself is right now | C19 |
 | open: an island with a transistor whose drain is on its source may pass for sound | its slope, added to a slot and taken off again, leaves 1e-10 of a small row: 43 of 54,591 drawn matrices in doubles, 123 before; no deck of it yet | K26 |

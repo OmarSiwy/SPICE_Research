@@ -203,3 +203,13 @@ test "a wire that acts back on itself through what it drives comes to its level"
         try testing.expectApproxEqAbs(41.8 / 9.0, volts[2], 1e-4);
     }
 }
+
+test "beside a wire that is weighed a gate whose charge is summed along its path stays where the slow rise put it" {
+    // Oracle: the same circuit without the wire. The charge of a transistor of level 1 to 3 with an oxide hangs on how its volts came on (C14), and is no function of where
+    // they are: weighed as one it moved a gate of `pc_frame` by 96 mV. The wire beside it has its own level, by hand the 1.8 V behind its leak.
+    const gate = "vd d 0 1.8\nrd d o 10k\nm1 o g 0 0 n w=5u l=1u\n.model n nmos level=1 vto=0.5 kp=100u tox=20n cgso=1e-10 cgdo=1e-10\nc1 d g 5f\nc2 g 0 5f\n";
+    const alone = (try rest(&.{ "v(g)", "v(o)" }, gate)).?;
+    const beside = (try rest(&.{ "v(g)", "v(o)", "v(w0)" }, gate ++ "rl w0 d 1e12\nrw w0 w1 100u\ncw w1 0 1p\n")).?;
+    for (alone, beside[0..2]) |want, got| try testing.expectApproxEqAbs(want, got, 1e-9);
+    try testing.expectApproxEqAbs(1.8, beside[2], 1e-3);
+}
