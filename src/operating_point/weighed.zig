@@ -8,7 +8,8 @@
 //!
 //! Contents:
 //! - `pub const Verdict = enum`: what became of the point.
-//! - `pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, found: bool) Allocator.Error!Verdict`
+//! - `pub const Outcome = struct`: that, and what is told of its wires.
+//! - `pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, found: bool) Allocator.Error!Outcome`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -20,10 +21,14 @@ const solver = @import("solver");
 const Wires = @import("wires.zig").Wires;
 const none = @import("wires.zig").none;
 const unknownOf = @import("wires.zig").unknownOf;
+const sparse_lu = solver.linear.sparse_lu;
 const Circuit = core.circuit.Circuit;
 
 /// What became of the point: every wire stands where it was, or some level moved and the rest with it, or no level closes the balance of one.
 pub const Verdict = enum { stands, moved, lost };
+
+/// The verdict, whether some wire is held by its charge alone, and where it is lost the wire that was off the most, if they were let go at all.
+pub const Outcome = struct { verdict: Verdict, charged: bool = false, missing: ?solver.nonlinear.balance.Missing = null };
 
 /// How often the wires are weighed: Newton on their levels doubles its digits a time, a junction that must first open takes some.
 const rounds_max = 40;
@@ -31,8 +36,6 @@ const rounds_max = 40;
 const creeping_max = 6;
 /// How much more than all of a step must come back before the last one says anything.
 const back_least = 1e-3;
-/// Of more wires at once each is weighed by its own slope alone.
-const dense_max = 200;
 /// How far off a level may be of a point that is left as it is, and how closely one is found once it moves: of what Newton allows a step.
 const stands_within = 0.1;
 const closely = 1e-3;
@@ -53,6 +56,9 @@ const Weigher = struct {
     stage: assembly.Stage,
     rest: assembly.Stage,
     wires: *const Wires,
+    /// Of the last weighing: whether some wire is held by its charge alone, and the one that is off the most, with the current into it.
+    charged: bool = false,
+    missing: solver.nonlinear.balance.Missing = .{ .unknown = 0, .amount = 0 },
 
     fn init(arena: Allocator, context: anytype, alone: anytype, wires: *const Wires) Allocator.Error!Weigher {
         const layout = context.layout.opened();
@@ -141,40 +147,63 @@ const Weigher = struct {
     /// What every wire's level is off by at `x`, where the devices were last looked at, into `steps`. False where a current goes into one that nothing holds,
     /// or the slopes are none.
     fn weigh(weigher: *Weigher, x: []const f64, steps: []f64, by: By) Allocator.Error!bool {
-        const count = steps.len;
-        const wide = if (count <= dense_max) count else 1;
-        const amperes = try weigher.arena.alloc(f64, count);
-        const slopes = try weigher.arena.alloc(f64, count * wide);
-        const coulombs = try weigher.arena.alloc(f64, count);
-        const farads = try weigher.arena.alloc(f64, count * wide);
-        for ([_][]f64{ amperes, slopes, coulombs, farads }) |plane| @memset(plane, 0);
-        const current: Sum = .{ .of = weigher.wires.of, .x = x, .total = amperes, .slopes = slopes, .wide = wide };
-        const charge: Sum = .{ .of = weigher.wires.of, .x = x, .total = coulombs, .slopes = farads, .wide = wide };
-        const n: u32 = weigher.circuit.unknown_count;
+        const arena = weigher.arena;
+        const wires = weigher.wires;
+        var current: Sum = try .init(arena, wires.of, x, steps.len);
+        var charge: Sum = try .init(arena, wires.of, x, steps.len);
         const circuit = weigher.circuit;
-        for (circuit.resistors.a, circuit.resistors.b, circuit.resistors.siemens) |a, b, siemens| current.pass(unknownOf(a, n), unknownOf(b, n), siemens);
-        for (circuit.coupling_capacitors.a, circuit.coupling_capacitors.b, circuit.coupling_capacitors.farads) |a, b, value| charge.pass(unknownOf(a, n), unknownOf(b, n), value);
-        for (circuit.grounded_capacitors.node, circuit.grounded_capacitors.farads) |a, value| charge.pass(unknownOf(a, n), n, value);
-        for (0..circuit.batches.len) |index| weigher.devices(index, current, charge, by);
-        for (0..count) |at| {
-            const diagonal = at * wide + if (wide > 1) at else 0;
-            if (@abs(slopes[diagonal]) == 0) {
-                // No current holds it: its charge does, and a current that goes into it has no point.
-                if (!(@abs(amperes[at]) <= weigher.abstol)) return false;
-                amperes[at] = coulombs[at];
-                @memcpy(slopes[at * wide ..][0..wide], farads[at * wide ..][0..wide]);
+        const n: u32 = circuit.unknown_count;
+        for (circuit.resistors.a, circuit.resistors.b, circuit.resistors.siemens) |a, b, siemens| try current.pass(unknownOf(a, n), unknownOf(b, n), siemens);
+        for (circuit.coupling_capacitors.a, circuit.coupling_capacitors.b, circuit.coupling_capacitors.farads) |a, b, value| try charge.pass(unknownOf(a, n), unknownOf(b, n), value);
+        for (circuit.grounded_capacitors.node, circuit.grounded_capacitors.farads) |a, value| try charge.pass(unknownOf(a, n), n, value);
+        for (0..circuit.batches.len) |index| try weigher.devices(index, &current, &charge, by);
+        weigher.charged = false;
+        var worst: f64 = -1;
+        for (steps, current.total, current.own, charge.total, charge.own, wires.first.items) |*step, amperes, *siemens, coulombs, farads, node| {
+            // No current holds it: its charge does, and a current that goes into it has no point.
+            const held = siemens.* != 0;
+            if (!held) siemens.* = farads;
+            weigher.charged = weigher.charged or !held;
+            step.* = -(if (held) amperes else coulombs) / siemens.*;
+            const lost = siemens.* == 0 or !held and !(@abs(amperes) <= weigher.abstol) or !std.math.isFinite(step.*);
+            if (lost or @abs(step.*) > worst) {
+                worst = if (lost) std.math.inf(f64) else @abs(step.*);
+                weigher.missing = .{ .unknown = node, .amount = @floatCast(amperes) };
             }
-            const own = slopes[diagonal];
-            if (own == 0 or !std.math.isFinite(own)) return false;
-            steps[at] = -amperes[at] / own;
-            for (slopes[at * wide ..][0..wide]) |*slope| slope.* /= own;
+            // Which of the two an entry of its row is taken from.
+            charge.own[wires.of[node]] = if (held) 0 else 1;
         }
-        if (wide > 1) _ = solver.linear.dense_lu.solveDense(count, slopes, steps) catch return false;
-        return true;
+        if (worst == std.math.inf(f64)) return false;
+        if (steps.len == 1) return true;
+
+        // What the wires do to each other, each row over its own slope.
+        for ([_]*Sum{ &current, &charge }, [_]f64{ 0, 1 }) |sum, taken| for (sum.rows.items, sum.values.items) |*row, *value| {
+            value.* /= current.own[row.index()];
+            if (charge.own[row.index()] != taken) row.* = .none;
+        };
+        const located = try core.pattern.locate(arena, arena, @intCast(steps.len), .{ .{ .rows = current.rows.items, .columns = current.columns.items }, .{ .rows = charge.rows.items, .columns = charge.columns.items } });
+        const values = try arena.alloc(f64, located.pattern.slotCount());
+        @memset(values, 0);
+        for ([_][]const f64{ current.values.items, charge.values.items }, [_][]const u32{ located.slots[0..current.rows.items.len], located.slots[current.rows.items.len..] }) |from, slots| {
+            for (from, slots) |value, slot| if (slot != none) {
+                values[slot] += value;
+            };
+        }
+        const symbolic = sparse_lu.Symbolic.init(arena, located.pattern, .minimum_degree) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.StructurallySingular => return false,
+        };
+        var numeric: sparse_lu.Numeric = try .init(arena, 1);
+        _ = try sparse_lu.factor(&symbolic, &numeric, values, .{ .relative = 1e-3, .absolute = 0 }, arena, weigher.context_pool, .w1);
+        if (numeric.singular[0]) return false;
+        sparse_lu.solve(&numeric, steps, weigher.context_pool, .w1);
+        return for (steps) |step| {
+            if (!std.math.isFinite(step)) break false;
+        } else true;
     }
 
     /// Adds what the devices of batch `index` send into the wires, and the charge they hold there beyond the one at the start.
-    fn devices(weigher: *Weigher, index: usize, current: Sum, charge: Sum, by: By) void {
+    fn devices(weigher: *Weigher, index: usize, current: *Sum, charge: *Sum, by: By) Allocator.Error!void {
         const batch = weigher.circuit.batches[index];
         const record = device.layoutOf(device.kindOf(batch));
         const steady = batch.plane == .step_size or by == .at_rest;
@@ -214,7 +243,7 @@ const Weigher = struct {
                             sum.total[wire] += value - @as(f64, @floatFromInt(net)) * weigher.rest.cells[at];
                         },
                         .g, .c => {
-                            sum.slope(wire, column, value);
+                            try sum.slope(wire, column, value);
                             if (steady) sum.total[wire] += value * sum.x[column];
                         },
                     }
@@ -226,35 +255,48 @@ const Weigher = struct {
 
 /// Currents or charges into every wire, and what each moves by with each level.
 const Sum = struct {
+    arena: Allocator,
     of: []const u32,
     x: []const f64,
     total: []f64,
-    slopes: []f64,
-    wide: usize,
+    /// Per wire what a volt of its own moves, and one contribution a line what a volt of each does, its own among them.
+    own: []f64,
+    rows: std.ArrayList(core.UnknownId) = .empty,
+    columns: std.ArrayList(core.UnknownId) = .empty,
+    values: std.ArrayList(f64) = .empty,
+
+    fn init(arena: Allocator, of: []const u32, x: []const f64, count: usize) Allocator.Error!Sum {
+        const planes = try arena.alloc(f64, 2 * count);
+        @memset(planes, 0);
+        return .{ .arena = arena, .of = of, .x = x, .total = planes[0..count], .own = planes[count..] };
+    }
 
     /// Adds an element of `value` between `a` and `b`, unless both are on one wire.
-    fn pass(sum: Sum, a: u32, b: u32, value: f64) void {
+    fn pass(sum: *Sum, a: u32, b: u32, value: f64) Allocator.Error!void {
         if (sum.of[a] == sum.of[b]) return;
         const through = value * (sum.x[a] - sum.x[b]);
         for ([_]u32{ a, b }, [_]f64{ 1, -1 }) |end, sign| if (sum.of[end] != none) {
             sum.total[sum.of[end]] += sign * through;
-            sum.slope(sum.of[end], a, sign * value);
-            sum.slope(sum.of[end], b, -sign * value);
+            try sum.slope(sum.of[end], a, sign * value);
+            try sum.slope(sum.of[end], b, -sign * value);
         };
     }
 
     /// Adds `value` to what goes into `wire` a volt of unknown `column`.
-    fn slope(sum: Sum, wire: u32, column: u32, value: f64) void {
+    fn slope(sum: *Sum, wire: u32, column: u32, value: f64) Allocator.Error!void {
         const other = sum.of[column];
         if (other == none) return;
-        if (sum.wide > 1 or sum.total.len == 1) sum.slopes[wire * sum.wide + other] += value else if (other == wire) sum.slopes[wire] += value;
+        if (other == wire) sum.own[wire] += value;
+        try sum.rows.append(sum.arena, .from(wire));
+        try sum.columns.append(sum.arena, .from(other));
+        try sum.values.append(sum.arena, value);
     }
 };
 
 /// Moves every wire of the one lane of `alone` that next to nothing holds to its own level, the rest of the circuit following. `alone.x` is a point that
 /// was `found`; where none was, or that one comes to no rest, the climb is made once more with every such wire held by 1 S at one of its nodes, first where
 /// the slopes at rest would have it, then at 0 V, and they are let go from there. `alone.x` is as it was where the verdict is not `moved`. Errors: `OutOfMemory`. Asserts a lane that does not run.
-pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, found: bool) Allocator.Error!Verdict {
+pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, found: bool) Allocator.Error!Outcome {
     assert(alone.lane_count == 1 and !alone.state.running());
     assert(alone.anchors.items.len == 0);
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
@@ -265,13 +307,14 @@ pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, fo
     var weigher: Weigher = try .init(arena, context, alone, wires);
     if (found) {
         try weigher.look(alone.x);
-        if (try wires.find(weigher.stage.cells, 0, 1) == 0) return .stands;
+        if (try wires.find(weigher.stage.cells, 0, 1) == 0) return .{ .verdict = .stands };
         const verdict = try weigher.letGo(gpa, context, alone, true);
-        if (verdict != .lost) return verdict;
+        if (verdict != .lost) return .{ .verdict = verdict, .charged = weigher.charged };
     }
     // The wires stay the ones of the start: one that is held at a wrong level may have its diode open.
     const count = try wires.find(weigher.rest.cells, 0, 1);
-    if (count == 0) return .lost;
+    if (count == 0) return .{ .verdict = .lost };
+    var missing: ?solver.nonlinear.balance.Missing = null;
     const volts = try arena.alloc(f64, count);
     for ([_]bool{ true, false }) |guessed| {
         @memset(volts, 0);
@@ -294,10 +337,11 @@ pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, fo
         try alone.solve(gpa, context);
         if (alone.state.verdicts[0] != .converged) continue;
         try weigher.look(alone.x);
-        if (try weigher.letGo(gpa, context, alone, false) == .moved) return .moved;
+        if (try weigher.letGo(gpa, context, alone, false) == .moved) return .{ .verdict = .moved, .charged = weigher.charged };
+        missing = weigher.missing;
     }
     @memcpy(alone.x, before);
-    return .lost;
+    return .{ .verdict = .lost, .charged = weigher.charged, .missing = missing };
 }
 
 // ---- private ----

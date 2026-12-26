@@ -122,16 +122,14 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         defer alone.deinit(gpa);
         try takeLane(gpa, context, batch, &alone, lane);
         for (alone.x, 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, lanes)];
-        switch (try weighed.level(gpa, context, &alone, &batch.wires.?, true)) {
-            .stands => {},
-            .moved => for (alone.x, 0..) |value, unknown| {
-                batch.x[laneIndex(unknown, lane, lanes)] = value;
-            },
-            .lost => {
-                batch.state.verdicts[lane] = .failed;
-                batch.ladder.refuseSettled(lane);
-            },
-        }
+        const outcome = try weighed.level(gpa, context, &alone, &batch.wires.?, true);
+        if (outcome.charged) try tellAdrift(gpa, context, &alone, &batch.ladder.records[lane]);
+        if (outcome.verdict == .lost) {
+            batch.state.verdicts[lane] = .failed;
+            batch.ladder.refuseSettled(lane);
+        } else if (outcome.verdict == .moved) for (alone.x, 0..) |value, unknown| {
+            batch.x[laneIndex(unknown, lane, lanes)] = value;
+        };
     };
     if (std.mem.allEqual(newton.Verdict, batch.state.verdicts, .converged)) return;
     const nodes = for (batch.anchors.items) |anchor| {
@@ -243,9 +241,13 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             defer gpa.free(ended);
             if (!try startLast(gpa, context, &alone)) @memcpy(alone.x, ended);
         }
+        var unlevelled: ?solver.nonlinear.balance.Missing = null;
         if (weighs and !batch.wires.?.never) {
             // A wire that next to nothing holds has its level from what is outside of it, and where that hid all else in the matrix the circuit is found around it.
-            const lost = try weighed.level(gpa, context, &alone, &batch.wires.?, alone.state.verdicts[0] == .converged) == .lost;
+            const outcome = try weighed.level(gpa, context, &alone, &batch.wires.?, alone.state.verdicts[0] == .converged);
+            const lost = outcome.verdict == .lost;
+            unlevelled = outcome.missing;
+            if (outcome.charged) try tellAdrift(gpa, context, &alone, &alone.ladder.records[0]);
             alone.state.verdicts[0] = if (lost) .failed else .converged;
             if (lost) alone.ladder.refuseSettled(0);
         }
@@ -253,7 +255,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
         assembly.linearize(.iteration, context.circuit, context.layout, &alone.stage, alone.x, context.pool, context.width, context.site);
         T.assemble(context.system, alone.stage, &alone.planes, alone.x[0..context.system.unknown_count], context.pool, context.width, context.site);
-        if (alone.state.verdicts[0] == .converged) try alone.judge(gpa, context, 0) else alone.ladder.records[0].unbalanced = try alone.missing(gpa, context, 0);
+        if (alone.state.verdicts[0] == .converged) try alone.judge(gpa, context, 0) else alone.ladder.records[0].unbalanced = unlevelled orelse try alone.missing(gpa, context, 0);
         alone.nameSmallPivots(context);
         batch.ladder.copyLane(lane, &alone.ladder, 0);
         batch.state.verdicts[lane] = alone.state.verdicts[0];
@@ -439,6 +441,17 @@ fn startLast(gpa: Allocator, context: anytype, alone: anytype) Allocator.Error!b
     assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
     while (alone.state.running()) try alone.iterate(gpa, context);
     return alone.state.verdicts[0] == .converged;
+}
+
+/// Notes in `record` that some node of the point of `alone` stands by its charge alone: whatever the volts, or else at this point, by its name.
+fn tellAdrift(gpa: Allocator, context: anytype, alone: anytype, record: anytype) Allocator.Error!void {
+    const always = try adrift.of(gpa, context.circuit, context.pool, context.site, null);
+    defer gpa.free(always);
+    record.adrift = always.len > 0;
+    if (record.adrift) return;
+    const here = try adrift.of(gpa, context.circuit, context.pool, context.site, alone.x);
+    defer gpa.free(here);
+    if (here.len > 0) record.stray = here[0].index();
 }
 
 /// Makes the one lane of `alone` stand where the climb of lane `lane` of `batch` ended, its sources stamped and its iterate at zero.
