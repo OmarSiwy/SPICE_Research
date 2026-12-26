@@ -2093,6 +2093,40 @@ test "a sensitivity is by what the card says, and a gain has one" {
     try testing.expectEqual(@as(usize, 12), result.varnames.len);
 }
 
+test "beside a node that strays none is named that a source of gain one sets from held ones" {
+    // Oracle: by hand. `e` from `x` to `a` by `b` says v(x) = v(a) + v(b) where its gain is one: x and a may move together, and so may x and b, and with
+    // a and b on resistors neither can. Where the other end of it strays, or what it reads does and nothing loads x, x strays with that one.
+    const deck = "strays\nv1 a 0 0.1\nr1 a 0 1k\nr2 b 0 1k\ni2 0 b 1u\nc9 q a 1p\nc8 q 0 3p\n";
+    comptime var chain: []const u8 = "e0 n0 a b 0 1\n";
+    comptime {
+        for (1..40) |k| chain = std.fmt.comptimePrint("e{d} n{d} n{d} b 0 1\n", .{ k, k, k - 1 }) ++ chain;
+    }
+    for ([_][2][]const u8{
+        .{ "", " q" },
+        .{ "e1 x a b 0 1\n", " q" },
+        .{ "e1 x a b 0 1.000001\n", " q" },
+        .{ "e1 x a b 0 1\nv2 y x 10u\ne2 z y b 0 1\n", " q" },
+        .{ chain, " q" },
+        .{ "e1 x a b q 1\n", " q" },
+        .{ "e1 x a q 0 1\nr3 x 0 1k\n", " q" },
+        .{ "e1 x a q 0 1\n", " q x" },
+        .{ "e1 x y b 0 1\nc1 y 0 1p\n", " q x y" },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const text = try std.mem.concat(arena.allocator(), u8, &.{ deck, case[0], ".op\n" });
+        const told = try answerWith(arena.allocator(), &notes, text);
+        try testing.expect(told.statuses[0] == .complete);
+        const due = try std.fmt.allocPrint(arena.allocator(), "no DC current reaches{s}:", .{case[1]});
+        try testing.expect(for (notes.rows.items) |note| {
+            if (std.mem.startsWith(u8, note.text, due)) break true;
+        } else false);
+    }
+}
+
 test "a node no DC current reaches is held while the rest climbs, where everything from zero does not settle" {
     // Oracle: by hand, two equal capacitors between 1.8 V and ground hold the wire between them at
     // 0.9 V; the diode's node is the one of the same deck without them, within SPICE's reltol for

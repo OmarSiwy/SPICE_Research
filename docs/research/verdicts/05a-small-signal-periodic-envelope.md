@@ -183,6 +183,21 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Improve or reopen.** `.hb` has the mean alone inside Newton. It says when it does not arrive, and it asks for `reltol` only.
 - **Evidence.** measured; built, 25 December 2026. Code: `src/periodic/conversion.zig`; `tests/frontend/periodic.zig`; [DECISIONS P6](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). [r3 timescales 3.1 Harmonic](../sources/r3/timescales/REPORT.md#31-harmonic-balance-preconditioners-s3_periodicpy-a-measured-here); [r3 timescales S7. Two-level](../sources/r3/timescales/REPORT.md#s7-two-level-hb-preconditioner-p12-hook-only).
 
+### period-again A period that was found, run once more in time: TAKEN
+
+- **What it is.** Harmonic balance holds its equations at the samples and nowhere between. One period of the time loop from the start it found says what the circuit does with it: the mean and the first harmonic of each unknown, over its swing, against those of the samples. A warning from 0.3% on; no answer is changed.
+- **Reasoning.** The size of the last harmonic does not part right from wrong, and neither does the largest difference at one instant, a tenth of the swing at a right answer with sharp edges. A look of one step more than there are samples stands for most circuits; 1,024 steps decide where it is not kept, or where a source has more between the samples than in them. A linear circuit whose sources the samples hold needs none.
+- **Assumed; does it still hold?** That what is wrong shows within a period. A node slower than many periods keeps its wrong start: a filter behind a pulse is told by its source at 1.1%, and is itself 27% off.
+- **Improve or reopen.** The slowest decay of the period map would give a slow node its true error.
+- **Evidence.** measured, 26 December 2026: 50 answers, none missed and none told wrongly; 0.047 of the `.hb` on the median, over once on five of linear circuits under a pulse, 12.8 at most. [DECISIONS P15](../../DECISIONS.md). Code: `src/analysis/pss.zig`; `research/periodic/kept.py`.
+
+### period-again-pss The same behind shooting: DISCARDED
+
+- **What it is.** The same second run behind `.pss`, whose grid is fixed at 256 steps unless the card says otherwise.
+- **Reasoning.** Shooting has a few periods to pay, so one more of 1,024 steps costs as much as all of them. A first look of twice the steps cost 0.78 of the `.pss` on the median; of half the steps 0.21, and over once on 7 of 28 where the 1,024 are needed.
+- **Improve or reopen.** The error of each step along the last period, which the time loop knows how to estimate, costs no second run.
+- **Evidence.** measured on `period-check` b5ca3af2, 26 December 2026; its bytes were the same and it told the held node, 2.5% of its swing off, as 2.3%. [DECISIONS P15](../../DECISIONS.md).
+
 ### hb-line Harmonic balance of a circuit with a line: OPEN
 
 - **What it is.** A line without loss in harmonic balance and what rests on it. Today the engine refuses it by name.

@@ -12,9 +12,9 @@
 //! Cites: docs/DECISIONS.md NL35.
 //!
 //! Contents:
-//! - `pub const Asked = struct`: what is known of a noise before its sweep.
-//! - `pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, notes: *Notes, job: *Job) (Allocator.Error || run.Error)![]const Asked`
-//! - `pub fn between(deck: *const Deck, notes: *Notes, job: *const Job, known: []const Asked, results: []const core.Result) Allocator.Error!void`
+//! - `pub const Asked = struct`: what is known of an answer before its sweep.
+//! - `pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, job: *Job) (Allocator.Error || run.Error)![]const Asked`
+//! - `pub fn tell(deck: *const Deck, notes: *Notes, job: *const Job, known: []const Asked, report: *const run.Report) Allocator.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -30,9 +30,10 @@ const Row = @import("session.zig").Row;
 const Deck = root.Deck;
 const Job = root.Job;
 
-/// What the three frequencies told of the noise of query `query`. `points` are theirs in its sweep, ascending and without a double, and
-/// `sources` holds how far each source's share moved there, of itself, point by point; `told` is how far off the whole was said to be.
-pub const Asked = struct { query: u32, points: []const u32, sources: []const f64, told: f64 };
+/// What the three frequencies told of query `query`, to be said once the sweep has run: a word, or nothing; of a noise also `points`, theirs in
+/// its sweep, ascending and without a double, `sources`, how far each source's share moved there, of itself, point by point, and `told`, how far
+/// off the whole was found to be.
+pub const Asked = struct { query: u32, word: []const u8 = "", points: []const u32 = &.{}, sources: []const f64 = &.{}, told: f64 = 0 };
 
 /// A move by less than this share is none: of a noise, or of the largest sideband.
 const settled = 1e-3;
@@ -103,16 +104,21 @@ const Trial = struct {
         return .{ .gpa = gpa, .arena = arena, .io = io, .pool = pool, .asks = asks.items, .counts = counts.items, .session = alone };
     }
 
-    /// The answers with the period solved with `harmonics`; null where one did not come to its end.
-    fn with(trial: Trial, harmonics: u16) (Allocator.Error || run.Error)!?[]const core.Result {
+    /// The answers with the period solved with `harmonics`; null where one did not come to its end, and with `kept` where its own
+    /// transient does not keep that period (DECISIONS P15).
+    fn with(trial: Trial, harmonics: u16, kept: bool) (Allocator.Error || run.Error)!?[]const core.Result {
         var session = trial.session;
         var orbit = session.parameters.pss[0];
         orbit.harmonics = harmonics;
+        orbit.checked = kept;
         session.parameters.pss = &.{orbit};
         var ledger: probe.Ledger = try .init(trial.gpa, trial.pool.workerCount(), @intCast(session.queries.len * run.rows_per_query));
         defer ledger.deinit(trial.gpa);
         const report = try run.run(trial.gpa, trial.arena, trial.io, trial.pool, &ledger, session);
-        for (report.statuses) |status| if (status != .complete) return null;
+        for (report.statuses, report.strayed) |status, found| {
+            if (status != .complete) return null;
+            if (found) |strayed| if (strayed.share >= @TypeOf(strayed).told) return null;
+        }
         return report.results;
     }
 
@@ -170,8 +176,8 @@ const Trial = struct {
 
 /// Gives each period that a `.pac` or a `.pnoise` of `job` has for itself the harmonics its answers need, and says of a
 /// typed number whether it is enough. A period that no number finds, or an analysis that is refused, is left to the run,
-/// which says why. The rows live in the job's arena, and what it returns, for `between` once the sweeps have run.
-pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, notes: *Notes, job: *Job) (Allocator.Error || run.Error)![]const Asked {
+/// which says why. The rows live in the job's arena, and what it returns, for `tell` once the sweeps have run.
+pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, job: *Job) (Allocator.Error || run.Error)![]const Asked {
     var known: std.ArrayList(Asked) = .empty;
     const rows = try job.arena.allocator().dupe(Row("pss"), job.session.parameters.pss);
     job.session.parameters.pss = rows;
@@ -183,12 +189,13 @@ pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, n
         const kind = deck.outline.controls.items[job.asks[trial.asks[0]].control].kind;
         const is_free = kind == .pac or kind == .pnoise;
         const first = orbit.harmonics;
-        var here = try trial.with(first);
+        // Of a typed number whose period is not kept the run says so, and how much more of them would move it is no question.
+        var here = try trial.with(first, !is_free);
         if (here == null and !is_free) continue;
         // Per answer about how far it is off: how far it moved from the last number to this one.
         const less = if (first == harmonics_most) harmonics_under else first / 2;
         // The last two answers that were held against each other, and what the later one is still off by, over their move.
-        var pair = [2]?[]const core.Result{ try trial.with(less), here };
+        var pair = [2]?[]const core.Result{ try trial.with(less, false), here };
         var share = shareLeft(less, first);
         var open = try trial.moves(pair[0], here, share);
         // More harmonics than were taken, with which no period was found: then nothing says how far the answer is off.
@@ -197,7 +204,7 @@ pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, n
             const now = orbit.harmonics;
             const next = @min(2 * now, harmonics_most);
             if (next == now) break;
-            const there = try trial.with(next);
+            const there = try trial.with(next, false);
             if (there == null and here != null) {
                 without = next / 2;
                 break;
@@ -214,17 +221,22 @@ pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, n
             orbit.harmonics = first;
             continue;
         }
-        try say(deck, notes, job, trial, open, orbit.harmonics, first, without, is_free);
+        try addWords(deck, job, &known, trial, open, orbit.harmonics, first, without, is_free);
         try trial.sourcesOf(job.arena.allocator(), &known, pair, share, open);
     }
     return known.items;
 }
 
-/// Says where a noise that has been swept may be off between the frequencies that were asked: there a source may be most of it that was
-/// little of it at all three. How far that source moves, of itself, is known on either side, and its share at every frequency.
-pub fn between(deck: *const Deck, notes: *Notes, job: *const Job, known: []const Asked, results: []const core.Result) Allocator.Error!void {
+/// Says what was found before the sweeps ran, and where a noise may be off between the frequencies that were tried: there a source may be most
+/// of it that was little of it at all three. How far that source moves, of itself, is known on either side, and its share at every frequency.
+/// Nothing about a period that its own transient does not keep: that has been said, and a number for what stands on it is worth nothing.
+pub fn tell(deck: *const Deck, notes: *Notes, job: *const Job, known: []const Asked, report: *const run.Report) Allocator.Error!void {
     for (known) |asked| {
-        const swept = results[asked.query];
+        if (report.strayed[asked.query]) |strayed| if (strayed.share >= @TypeOf(strayed).told) continue;
+        const control = deck.outline.controls.items[job.asks[asked.query].control];
+        if (asked.word.len > 0) try notes.warn(&deck.outline.files, .unsettled, control.card, "{s}", .{asked.word});
+        if (asked.points.len == 0) continue;
+        const swept = report.results[asked.query];
         const columns = swept.varnames.len;
         var most: f64 = @max(open_noise, asked.told);
         var where: ?f64 = null;
@@ -240,7 +252,6 @@ pub fn between(deck: *const Deck, notes: *Notes, job: *const Job, known: []const
                 off += (near + way * (far - near)) * share / (row[1] * row[1]);
             if (off > most) most, where = .{ off, row[0] };
         }
-        const control = deck.outline.controls.items[job.asks[asked.query].control];
         if (where) |hertz| try notes.warn(&deck.outline.files, .unsettled, control.card, "at {e:.3} Hz the noise may be off by about {e:.1} of itself, more than where its sweep was tried", .{ hertz, most });
     }
 }
@@ -299,9 +310,9 @@ fn signalMove(before: core.Result, after: core.Result, nodes: usize) Move {
     return most;
 }
 
-/// Says per card with how many harmonics it is solved where that is not what it starts from, and how far its answer may be off.
-fn say(deck: *const Deck, notes: *Notes, job: *const Job, trial: Trial, open: []const Move, harmonics: u16, first: u16, without: u16, is_free: bool) Allocator.Error!void {
-    const files = &deck.outline.files;
+/// Adds to `known` a word per card: with how many harmonics it is solved where that is not what it starts from, and how far its answer may be off.
+fn addWords(deck: *const Deck, job: *Job, known: *std.ArrayList(Asked), trial: Trial, open: []const Move, harmonics: u16, first: u16, without: u16, is_free: bool) Allocator.Error!void {
+    const arena = job.arena.allocator();
     const given = harmonics / 2;
     var before: ?u32 = null;
     for (trial.asks) |query| {
@@ -316,17 +327,20 @@ fn say(deck: *const Deck, notes: *Notes, job: *const Job, trial: Trial, open: []
         const by = most.by;
         const control = deck.outline.controls.items[row];
         const is_noise = control.kind == .pnoise or control.kind == .hbnoise;
-        const what, const of = if (is_noise) .{ "the noise", "itself" } else .{ try notes.arena.allocator().print("a sideband of v({s})", .{job.built.circuit.nodeName(.from(most.node))}), "the largest" };
+        const what, const of = if (is_noise) .{ "the noise", "itself" } else .{ try arena.print("a sideband of v({s})", .{job.built.circuit.nodeName(.from(most.node))}), "the largest" };
         const is_open = by > @as(f64, if (is_noise) open_noise else settled);
-        if (without > 0 and by >= settled)
-            try notes.warn(files, .unsettled, control.card, "solved with {d} harmonics, and with {d} no period is found: nothing says how far {s} is off", .{ given, without, what })
+        const word = if (without > 0 and by >= settled)
+            try arena.print("solved with {d} harmonics, and with {d} no period is found: nothing says how far {s} is off", .{ given, without, what })
         else if (is_free and is_open)
-            try notes.warn(files, .unsettled, control.card, "solved with {d} harmonics, and {s} may still be off by about {e:.1} of {s}", .{ given, what, by, of })
+            try arena.print("solved with {d} harmonics, and {s} may still be off by about {e:.1} of {s}", .{ given, what, by, of })
         else if (is_free and harmonics != first)
-            try notes.warn(files, .unsettled, control.card, "solved with {d} harmonics: with fewer the answer still moved", .{given})
+            try arena.print("solved with {d} harmonics: with fewer the answer still moved", .{given})
         else if (is_open and given < periodic.harmonics_max)
-            try notes.warn(files, .unsettled, control.card, "with {d} harmonics in place of {d} {s} moves by about {e:.1} of {s}: ask for as many", .{ @min(2 * given, periodic.harmonics_max), given, what, by, of })
+            try arena.print("with {d} harmonics in place of {d} {s} moves by about {e:.1} of {s}: ask for as many", .{ @min(2 * given, periodic.harmonics_max), given, what, by, of })
         else if (is_open)
-            try notes.warn(files, .unsettled, control.card, "with {d} harmonics, the most there are, {s} may be off by about {e:.1} of {s}", .{ given, what, by, of });
+            try arena.print("with {d} harmonics, the most there are, {s} may be off by about {e:.1} of {s}", .{ given, what, by, of })
+        else
+            "";
+        if (word.len > 0) try known.append(arena, .{ .query = query, .word = word });
     }
 }
