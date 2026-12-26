@@ -484,7 +484,7 @@ test "replay with ngspice's point is refused by name" {
 }
 
 test "a session's rows say what replay was not judged with, and the planner then leaves it out" {
-    // Oracle: DECISIONS RB5 by hand, on a circuit of 500 transistors under a contract that holds replay for proven:
+    // Oracle: DECISIONS RB5 by hand, on a circuit of 500 transistors:
     // the plan, the point and that nothing is refused, for one row and for a row beside one that asks otherwise.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -493,8 +493,6 @@ test "a session's rows say what replay was not judged with, and the planner then
     large.stages = 250;
     var circuit = try circuits.cmosChain(gpa, .bsim4va, large);
     defer circuit.deinit();
-    var contract: plan.Contract = .{};
-    contract.proven.insert(.replay_budget);
     const crossing: tran.Crossing = .{ .node = .from(0), .threshold = 0.5 };
     var rows: [6]tran.Params = @splat(params);
     rows[1].published = .linearised;
@@ -509,7 +507,6 @@ test "a session's rows say what replay was not judged with, and the planner then
             .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
             .parameters = .{ .op = &.{.{}}, .tran = &.{row} },
             .machine = &machine,
-            .contract = contract,
         });
         try testing.expectEqual(null, seen.refusal);
         const planned = for (seen.rows) |each| {
@@ -523,7 +520,6 @@ test "a session's rows say what replay was not judged with, and the planner then
         .queries = &.{ .{ .analysis = run.tagOf("tran"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 1 } },
         .parameters = .{ .op = &.{.{}}, .tran = rows[0..2] },
         .machine = &machine,
-        .contract = contract,
     });
     try testing.expectEqual(null, beside.refusal);
     for (beside.rows) |row| if (row.query.analysis == run.tagOf("tran")) try testing.expectEqual(plan.Bypass.none, row.plan.what.bypass);
@@ -533,7 +529,6 @@ test "a session's rows say what replay was not judged with, and the planner then
         .queries = &.{.{ .analysis = run.tagOf("tnoise"), .params = 0 }},
         .parameters = .{ .op = &.{.{}}, .tran = rows[0..1], .tnoise = &.{.{ .output = .from(1), .instants = &.{1e-9} }} },
         .machine = &machine,
-        .contract = contract,
     });
     try testing.expectEqual(null, read.refusal);
     for (read.rows) |row| if (row.query.analysis == run.tagOf("tran")) {

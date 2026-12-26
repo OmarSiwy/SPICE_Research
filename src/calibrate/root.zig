@@ -48,7 +48,6 @@ pub const full: Options = .{
         .factor_side = 64,
         .factor_front = 512,
         .between_elements = 1 << 18,
-        .stream_elements = 1 << 24,
         .repeats = 7,
         .short_repeats = 100,
     },
@@ -57,7 +56,7 @@ pub const full: Options = .{
 
 /// A small set that runs in seconds: for this module's tests and a quick look.
 pub const quick: Options = .{
-    .host = .{ .instances = &.{ 1, 16, 256 }, .factor_side = 16, .factor_front = 96, .between_elements = 1 << 10, .stream_elements = 1 << 16, .repeats = 3, .short_repeats = 3 },
+    .host = .{ .instances = &.{ 1, 16, 256 }, .factor_side = 16, .factor_front = 96, .between_elements = 1 << 10, .repeats = 3, .short_repeats = 3 },
     .tool = "zig build calibrate",
 };
 
@@ -101,7 +100,6 @@ test "a quick calibration writes a file the planner accepts and leaves unmeasure
     const factor = &measured.host.factor;
     try testing.expect(factor.nanoseconds_per_pair != null or factor.nanoseconds_per_entry != null);
     for ([_]?plan.machine.Known(f64){ factor.nanoseconds_per_pair, factor.nanoseconds_per_entry, factor.nanoseconds_per_solve_entry }) |price| if (price) |known| try testing.expect(known.sample != null);
-    try testing.expectEqual(@as(?plan.machine.Known(u32), null), measured.host.memory_channels);
     for (measured.host.models) |model| try testing.expectEqual(quick.host.instances.len, model.evaluate.len);
     var text: std.Io.Writer.Allocating = .init(gpa);
     defer text.deinit();

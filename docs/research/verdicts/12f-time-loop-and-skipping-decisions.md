@@ -273,7 +273,7 @@
 - **On the way** (instructions of `logic_10k_awake`, main 1): groups of eight with at least five awake, all evaluated and the sleepers' results thrown away, 0.966, but `ring_10k` 1.056, `logic_10k` 1.011 and `sram_10k` 0.975; that with the columns named once a pack and the loops unrolled 0.875; at four lanes in place of eight 0.879, the arithmetic cheaper and the pointers dearer; blocks that are all awake not carried first 0.863; columns at fixed places and only whole groups of eight 0.840; whole packs beside the groups 0.820, by a `memcpy` 0.846; whole packs alone, the rest one by one in unrolled loops, 0.812, and the shortest of them.
 - **On a card.** Nothing: every transistor of a window is evaluated there.
 - **What would improve or reopen it.** `made.zig`'s columns are 45 KB, more than a first cache; half a pack was not tried. The transistors closed over inner nodes still learn in the old way.
-- **Evidence.** DECISIONS RB10; `research/replay/awake.py`; trials 41 to 44 of `research/audit/trial.py`.
+- **Evidence.** DECISIONS RB10; `research/replay/awake.py`; trials 42 to 45 of `research/audit/trial.py`.
 
 ### rb-pause Learning paused for a transistor that is awake again and again: DISCARDED
 

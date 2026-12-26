@@ -9,7 +9,6 @@
 //! - `pub const Path = enum`: the three evaluation paths.
 //! - `pub const Evaluations = struct`: the instances of each device kind.
 //!     - `pub fn of(circuit: *const Circuit) Evaluations`
-//!     - `pub fn onPath(evaluations: Evaluations, path: Path) u64`
 //!     - `pub fn print(evaluations: Evaluations, writer: *std.Io.Writer, prefix: []const u8) std.Io.Writer.Error!void`
 //! - `pub fn pathOf(kind: device.Kind) Path`: the path device kind `kind` takes.
 
@@ -37,15 +36,6 @@ pub const Evaluations = struct {
         var evaluations: Evaluations = .{ .instances = .initFill(0) };
         for (circuit.batches) |batch| evaluations.instances.getPtr(device.kindOf(batch)).* += batch.instance_count;
         return evaluations;
-    }
-
-    /// The instances evaluated by `path`.
-    pub fn onPath(evaluations: Evaluations, path: Path) u64 {
-        var sum: u64 = 0;
-        for (std.enums.values(device.Kind)) |kind| {
-            if (pathOf(kind) == path) sum += evaluations.instances.get(kind);
-        }
-        return sum;
     }
 
     /// Writes one line per device kind the circuit has: `prefix`, then
@@ -86,9 +76,6 @@ test "a circuit's devices are counted under the path that evaluates them" {
     };
     defer circuit.deinit();
     const evaluations: Evaluations = .of(&circuit);
-    try std.testing.expectEqual(@as(u64, 2), evaluations.onPath(.hand_written));
-    try std.testing.expectEqual(@as(u64, 0), evaluations.onPath(.kernel));
-    try std.testing.expectEqual(@as(u64, 3), evaluations.onPath(.vera));
     var buffer: [256]u8 = undefined;
     var writer: std.Io.Writer = .fixed(&buffer);
     try evaluations.print(&writer, "  ");

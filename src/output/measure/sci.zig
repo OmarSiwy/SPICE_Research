@@ -71,8 +71,8 @@ pub fn sci(x: f64, comptime precision: u8) Sci {
 
 /// Returns a discarding writer for an evaluation whose text nobody reads,
 /// only its value: `Sci` prints nothing into it, which skips the exact
-/// big-integer decimal (most of a card's cost when `point_measures` or a
-/// `Stream` re-evaluates thousands of points). `buffer` must outlive it.
+/// big-integer decimal: most of a card's cost where a Monte Carlo asks for
+/// thousands of values. `buffer` must outlive it.
 pub fn quiet(buffer: []u8) Writer.Discarding {
     var d: Writer.Discarding = .init(buffer);
     d.writer.vtable = &quiet_vtable;
@@ -113,6 +113,8 @@ fn exactDecimal(a: std.mem.Allocator, x: f64) !struct { []const u8, i32 } {
     }
     return .{ try d.toString(a, 10, .lower), @min(e, 0) };
 }
+
+// ---- tests ----
 
 test "a quiet writer skips the decimal, a fixed one still gets it" {
     var buf: [64]u8 = undefined;

@@ -73,7 +73,7 @@ When citing: open the source, mark it read, abstract, index or title; attach the
 2. **No search is recorded** for the items that now carry the plan: straight-line kernels, awake threads, the lane factor, the stage memo (REF-P6). The memo is nearer to US 6,577,992 than anything built before (REF-P4).
 3. **Licence**: say in the README and in `-Dmodels` that the default BSIM4 is non-commercial (T-Lic).
 4. Never opened: the dependent claims of US 7,555,416; all claims of 6,577,992 and 6,518,742; Hocevar, Lightner and Trick 1983 (IEEE TCAD 2:180-192), the origin of control variates in circuits.
-5. Quoted from memory in the code: Giles 2008, equation 12 (`src/estimate/levels.zig`), marked unverified in [PROVENANCE, The registered items](../PROVENANCE.md#the-registered-items-and-the-time-loop).
+5. Quoted from memory: Giles 2008, equation 12, unverified; the code that used it (`src/estimate`) is gone since 26 December 2026.
 
 ## Where it lives in the code
 

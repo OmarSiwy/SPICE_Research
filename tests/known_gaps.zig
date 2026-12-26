@@ -1,7 +1,6 @@
 //! Suite: the known gaps, in one table. A known gap is a body that is not
 //! built, a stub or a missing piece of the incumbent. Each row names its
-//! marker, the registered item of build brief 2.5 it belongs to (none for
-//! the incumbent's own), the file that will hold the body, the ESpice file
+//! marker, what it belongs to, the file that will hold the body, the ESpice file
 //! or research script to adapt, the error its check fails with while the
 //! gap is open, and the check: the test that holds once the body lands,
 //! written against its oracle. One test runs every check. A check that
@@ -21,10 +20,8 @@
 const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
-const plan = @import("plan");
 const documents = @import("documents");
 const linear = @import("known_gaps/linear.zig");
-const time = @import("known_gaps/time.zig");
 const periodic = @import("known_gaps/periodic.zig");
 const transients = @import("ngspice_transient.zig");
 
@@ -32,10 +29,8 @@ const transients = @import("ngspice_transient.zig");
 const Gap = struct {
     /// The marker: the gap's name, as docs/TESTING.md and the body's doc comment write it.
     name: []const u8,
-    /// The registered item it belongs to, or null for a piece of the incumbent.
-    item: ?plan.Item,
-    /// What it belongs to when it is neither: a hook the brief names outside the registered items.
-    hook: ?[]const u8 = null,
+    /// What it belongs to.
+    belongs: []const u8,
     /// The file that will hold the body.
     body: []const u8,
     /// What to adapt: an ESpice file at its branch and commit, or a research script.
@@ -49,10 +44,9 @@ const Gap = struct {
 /// Every known gap of the tree. Removing a body's stub without removing its
 /// row fails the run, and so does a row whose check stops failing.
 const gaps = [_]Gap{
-    .{ .name = "exact_product_front", .item = null, .hook = "none: B3, a hook for FP64-poor cards", .body = "`src/solver/linear/sparse_lu/front.zig` (`exactProduct`)", .source = "Ozaki, Ogita, Oishi and Rump, Numer. Algorithms 59, 2012 (error-free splitting); round 4 brief 2.5, \"Narrow precision\"", .expected = error.NotBuilt, .check = linear.exactProductFront },
-    .{ .name = "periodic_digital_state", .item = null, .hook = "none: a digital primitive's bits in a periodic steady state", .body = "`src/analysis/pss.zig` (`shoot`) and `src/periodic/flow.zig`", .source = "ESpice `development` `src/analysis/pss/Shoot.zig` and `TODO.md` Part B 5.2 (a5364cd)", .expected = error.LaneFailed, .check = periodic.periodicDigitalState },
-    .{ .name = "settled_device_currents", .item = null, .hook = "none: ngspice 47's test of each device's own current", .body = "`src/solver/nonlinear/newton.zig` (`accept`)", .source = "ngspice 47 `niconv.c`, `mos1conv.c`, `b4cvtest.c` (0638aaa16)", .expected = error.TestUnexpectedResult, .check = transients.invertersOnPoints },
-    .{ .name = "warped_envelope", .item = .warped_envelope, .body = "`src/solver/integrate/warped_envelope.zig`", .source = "round 3 `timescales/s2_envelope.py`", .expected = error.NotBuilt, .check = time.warpedEnvelope },
+    .{ .name = "exact_product_front", .belongs = "none: B3, a hook for FP64-poor cards", .body = "`src/solver/linear/sparse_lu/front.zig` (`exactProduct`)", .source = "Ozaki, Ogita, Oishi and Rump, Numer. Algorithms 59, 2012 (error-free splitting); round 4 brief 2.5, \"Narrow precision\"", .expected = error.NotBuilt, .check = linear.exactProductFront },
+    .{ .name = "periodic_digital_state", .belongs = "none: a digital primitive's bits in a periodic steady state", .body = "`src/analysis/pss.zig` (`shoot`) and `src/periodic/flow.zig`", .source = "ESpice `development` `src/analysis/pss/Shoot.zig` and `TODO.md` Part B 5.2 (a5364cd)", .expected = error.LaneFailed, .check = periodic.periodicDigitalState },
+    .{ .name = "settled_device_currents", .belongs = "none: ngspice 47's test of each device's own current", .body = "`src/solver/nonlinear/newton.zig` (`accept`)", .source = "ngspice 47 `niconv.c`, `mos1conv.c`, `b4cvtest.c` (0638aaa16)", .expected = error.TestUnexpectedResult, .check = transients.invertersOnPoints },
 };
 
 /// The lines that open and close the generated block of docs/TESTING.md.
@@ -93,16 +87,10 @@ fn contains(names: []const []const u8, name: []const u8) bool {
 
 /// The table as docs/TESTING.md lists it: a header and one row per gap.
 fn render(writer: *std.Io.Writer) !void {
-    try writer.writeAll("| Marker | Registered item (brief 2.5) | Body | To adapt | Fails with |\n");
+    try writer.writeAll("| Marker | Belongs to | Body | To adapt | Fails with |\n");
     try writer.writeAll("|---|---|---|---|---|\n");
     for (gaps) |gap| {
-        try writer.print("| `{s}` | ", .{gap.name});
-        if (gap.item) |item| {
-            try writer.print("{d}, `{s}`", .{ @backingInt(item) + 1, @tagName(item) });
-        } else {
-            try writer.writeAll(gap.hook orelse "the incumbent's");
-        }
-        try writer.print(" | {s} | {s} | `{s}` |\n", .{ gap.body, gap.source, @errorName(gap.expected) });
+        try writer.print("| `{s}` | {s} | {s} | {s} | `{s}` |\n", .{ gap.name, gap.belongs, gap.body, gap.source, @errorName(gap.expected) });
     }
 }
 

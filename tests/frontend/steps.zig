@@ -2,23 +2,14 @@
 //! of its own that has the value typed into it, whatever card the value stands on.
 //! Cites: docs/DECISIONS.md NL30; ngspice 47 `spicelib/analysis/dctrcurv.c` for a sweep over a resistor.
 //!
-//! Contents:
-//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+//! Contents: tests only.
 
 const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const exec = @import("exec");
 const frontend = @import("frontend");
-const plan = @import("plan");
-const run = @import("run");
-
-const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
-
-const Unpinned = struct {
-    pub fn prepare(_: Unpinned, _: *run.Session) void {}
-};
+const asks = @import("asked.zig");
 
 /// The kinds of card that ask for something, `outline.Control.Kind`.
 const Kind = kind: {
@@ -33,17 +24,10 @@ const Told = struct { plots: frontend.Simulated, measured: []const u8, notes: []
 
 /// Everything the deck `text` asks for, on `workers`; in `arena`.
 fn answer(arena: Allocator, text: []const u8, workers: u32) !Told {
-    const gpa = testing.allocator;
-    var notes: frontend.Notes = .init(gpa);
+    var notes: frontend.Notes = .init(testing.allocator);
     defer notes.deinit();
     errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
-    var pool: exec.Pool = try .init(gpa, testing.io, workers);
-    defer pool.deinit(gpa);
-    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "tests/frontend/deck", text);
-    defer deck.deinit();
-    var memory: run.Memory = .init(gpa, testing.io);
-    defer memory.deinit();
-    const plots = try deck.simulate(&memory, arena, testing.io, &pool, &notes, &machine, Unpinned{});
+    const plots = try asks.answerBy(arena, &notes, workers, text);
     var printed: std.Io.Writer.Allocating = .init(arena);
     try plots.printMeasures(&printed.writer);
     const said = try arena.alloc([]const u8, notes.rows.items.len);
@@ -275,15 +259,7 @@ test "what an .if cannot decide is refused by name, and nothing is said of its .
         defer arena.deinit();
         var notes: frontend.Notes = .init(testing.allocator);
         defer notes.deinit();
-        var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
-        defer pool.deinit(testing.allocator);
-        var memory: run.Memory = .init(testing.allocator, testing.io);
-        defer memory.deinit();
-        if (frontend.readText(testing.allocator, testing.io, &pool, &notes, "deck", case[0])) |read| {
-            var deck = read;
-            defer deck.deinit();
-            try testing.expectError(error.Refused, deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Unpinned{}));
-        } else |failure| try testing.expectEqual(error.Refused, failure);
+        try testing.expectError(error.Refused, asks.answerWith(arena.allocator(), &notes, case[0]));
         try testing.expectEqual(1, notes.rows.items.len);
         try testing.expect(std.mem.startsWith(u8, notes.rows.items[0].text, case[1]));
         try testing.expectEqual(case[2], notes.rows.items[0].line);

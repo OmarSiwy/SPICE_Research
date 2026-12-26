@@ -11,6 +11,7 @@ The owner said yes on 26 December 2026. The aim: the least code that does what `
    - `research/stranger/transient/netlists.py` against the program it started from, with the conformance suite's folder: 732 netlists, no byte moved, none ends otherwise. Also `research/frontend/corpus.py`.
    - The ledger: no line over 1.001 of the baseline in instructions. A line that falls is named.
    - Code lines before and after, as `tools/check_style.py` counts them.
+   - All of it that needs no clock in one run and one exit code: `research/cleanup/judge.py <build before> <build after> <base> <branch>`. It also finds a guard that fell silent: a check whose function has another name, a pair of machine code or a line of the ledger that is gone.
    - What is timed by a clock alone in `docs/OPTIMIZATIONS.md` and lies in a file you changed: a pair by `timed.sh`.
 5. **An approved optimization that goes** keeps its row in the register, marked `taken out by <who>, <date>: <number>`, for the number at which it would be wanted again has its place there. Its guard, its tests and its other words in `docs/` go; its decision gets one sentence, that it is gone and since when; its idea in `docs/research` keeps its verdict. Which rows may go stands in `approved.txt`, by the places they name.
 6. **Tests:** what a removed function was the oracle of gets another oracle, or the test goes with the function. No test is weakened for a deletion.

@@ -9,6 +9,7 @@ typed.balance	command	balance.cir
 typed.poles	command	poles.cir	
 typed.instants	command	instants.cir	
 typed.measured	command	measured.cir	
+typed.columns	command	columns.cir	
 typed.cards	command	cards.cir	
 typed.coils	command	coils.cir	
 typed.vias	command	vias.cir	
@@ -20,6 +21,7 @@ read.plain	check	plain.cir
 read.called	check	called.cir	
 typed.names	command	names.cir	
 typed.found	command	found.cir	
+typed.saved	command	saved.cir	
 typed.measured, raw	command	measured.cir	format=raw
 typed.logic_10k_awake.tran	command	logic_10k_awake.tran.cir	
 typed.logic_1k.tran	command	logic_1k.tran.cir	

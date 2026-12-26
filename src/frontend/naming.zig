@@ -4,9 +4,12 @@
 //!
 //! Contents:
 //! - `pub const Named = struct`: a source in its place.
+//! - `pub const Asked = struct`: names asked after, for many to be held against.
+//!     - `pub fn put(asked: *Asked, arena: Allocator, name: []const u8, row: u32) Allocator.Error!u32`
+//!     - `pub fn get(asked: *const Asked, name: []const u8) ?u32`
 //! - `pub const Names = struct`: what the deck calls the elements the core numbers.
 //!     - `pub fn of(all: *const Names, called: []const u8) ?Part`
-//!     - `pub fn find(all: *const Names, name: []const u8) ?struct { u32, u32 }`
+//!     - `pub fn find(all: *const Names, arena: Allocator, asked: []const []const u8) Allocator.Error![]const ?[2]u32`
 //! - `pub fn width(result: Result) usize`
 //! - `pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []const u8) Allocator.Error!Result`
 //! - `pub fn picked(arena: Allocator, result: Result, columns: []const usize) Allocator.Error!Result`
@@ -22,6 +25,29 @@ const Place = @import("cursor.zig").Place;
 /// card. `drives`: a current source, whose row of the circuit's table is the
 /// voltage that drives it.
 pub const Named = struct { name: []const u8, place: Place, drives: bool };
+
+/// Names somebody asks after, for many names to be held against in one walk.
+pub const Asked = struct {
+    rows: std.StringHashMapUnmanaged(u32) = .empty,
+    /// A bit for what an asked name's length and end come to: most others are passed by without a look at the table.
+    marks: u64 = 0,
+
+    /// Row `row` asks after `name`, which must outlive this; the first row that did.
+    pub fn put(asked: *Asked, arena: Allocator, name: []const u8, row: u32) Allocator.Error!u32 {
+        asked.marks |= markOf(name);
+        return (try asked.rows.getOrPutValue(arena, name, row)).value_ptr.*;
+    }
+
+    /// The first row that asks after `name`; null for none.
+    pub fn get(asked: *const Asked, name: []const u8) ?u32 {
+        return if (asked.marks & markOf(name) == 0) null else asked.rows.get(name);
+    }
+
+    fn markOf(name: []const u8) u64 {
+        if (name.len < 2) return 1;
+        return @as(u64, 1) << @truncate(name.len *% 7 +% name[name.len - 1] +% name[name.len - 2]);
+    }
+};
 
 /// What the deck calls the elements the core numbers, each with the path of
 /// its call. The passive elements' lists are empty unless an analysis names them.
@@ -60,18 +86,30 @@ pub const Names = struct {
         return .{ .name = all.devices[batch][instance], .part = parts.rest(), .batch = all.devices[batch].len };
     }
 
-    /// The batch and the instance of the device its deck calls `name`, in
-    /// small letters: `x1.m1`, or `m.x1.m1` as ngspice has it. Null for no
-    /// device. It reads every name: for the few a deck asks after.
-    pub fn find(all: *const Names, name: []const u8) ?struct { u32, u32 } {
-        const leaf = if (std.mem.findScalarLast(u8, name, '.')) |point| point + 1 else 0;
-        // Only a call's name goes before a point, and that starts with an 'x'.
-        const lettered = leaf > 2 and name[1] == '.' and name[0] != 'x' and leaf < name.len and name[0] == name[leaf];
-        const plain = if (lettered) name[2..] else name;
-        for (all.devices, 0..) |batch, row| for (batch, 0..) |known, instance| {
-            if (std.mem.eql(u8, known, plain)) return .{ @intCast(row), @intCast(instance) };
+    /// The batch and the instance of each device of `asked`, as its deck
+    /// calls it, in small letters: `x1.m1`, or `m.x1.m1` as ngspice has it.
+    /// Null for no device. It reads each name once at most, however many are asked.
+    pub fn find(all: *const Names, arena: Allocator, asked: []const []const u8) Allocator.Error![]const ?[2]u32 {
+        const found = try arena.alloc(?[2]u32, asked.len);
+        const firsts = try arena.alloc(u32, asked.len);
+        @memset(found, null);
+        var rows: Asked = .{};
+        for (asked, firsts, 0..) |name, *first, row| {
+            const leaf = if (std.mem.findScalarLast(u8, name, '.')) |point| point + 1 else 0;
+            // Only a call's name goes before a point, and that starts with an 'x'.
+            const lettered = leaf > 2 and name[1] == '.' and name[0] != 'x' and leaf < name.len and name[0] == name[leaf];
+            first.* = try rows.put(arena, if (lettered) name[2..] else name, @intCast(row));
+        }
+        var left = rows.rows.count();
+        walk: for (all.devices, 0..) |batch, at| for (batch, 0..) |known, instance| {
+            if (left == 0) break :walk;
+            const row = rows.get(known) orelse continue;
+            if (found[row] != null) continue;
+            found[row] = .{ @intCast(at), @intCast(instance) };
+            left -= 1;
         };
-        return null;
+        for (found, firsts) |*own, first| own.* = found[first];
+        return found;
     }
 };
 
