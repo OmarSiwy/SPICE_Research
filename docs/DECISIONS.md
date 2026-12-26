@@ -6121,6 +6121,9 @@ prices and a clock of its own, and the log of runs is `circuit-core run`'s. *The
 | `typed.opamp_two_stage.op` | 0.992 | not told apart: a run of 1 ms, 0.987 in the middle of ten fresh copies, the old one against itself 0.87 to 1.08 |
 
 Every line is met. Of the ledger's 112 lines 91 are counted and the largest is `read.plain` with 1.0001; the other 21, of several workers or held out, have the same counts and answers. A large circuit gains nothing.
+*Once more where it went in* (f83efa92 over b9d5a341, 26 December 2026). The ledger's 111 lines: the eleven above are down by what the table says, within 0.001, the other 100 unmoved, counts and answers the same. User cycles, 41 turns, on a machine at work, so a line counts only
+where the old one's copy is within 0.01 of 1: `typed.columns` 0.678, `typed.measured, raw` 0.716, `typed.found` 0.724, `typed.measured` 0.751, `typed.small` 0.796, `typed.step` 0.869, `typed.lines` 0.870, `typed.monte_carlo` 0.933, and `read.plain`, which has no run, 1.001.
+`typed.kit` (0.958, 0.977) and `typed.periodic` (0.875, 0.864) were read twice with copies off by 1 to 4%, so they are not decided here; `typed.opamp_two_stage.op` is not told apart, as before.
 *Without a branch* there were two ways, and neither is one. A ledger type known when compiled makes the core generic, so it is compiled twice. A clock that stands still, handed in with `io`, is one line; but the workers who wait read the same clock to know when to stop polling (`src/exec/flag.zig`),
 and would poll for ever. *Its test* (`tests/probe_counts.zig`) counts who asks the clock: a transient with one diode asked 7,346 times, now never, with the bytes of a timed run. Two mutants are red: a reader that hands in a ledger again (7,346, and 1.13 times the instructions of `typed.small`), and a `begin` that does not look at the pointer (3,673).
 *On a card* the regions around a launch are the host's, and few.
