@@ -1071,6 +1071,7 @@ Alternative: a region for set-up, which the brief's closed list does not
 have.
 
 **V5. The analysis contract fixes `run`'s signature.**
+*Since 26 December 2026 without its first parameter:* the registry of techniques held one file, and the spine named it by a constant. The formulation is the module `technique` now, and a second one would be a change of code.
 `run(comptime technique: <the technique registry's Tag>, gpa: Allocator,
 context: Context(technique), lanes: registry.analysis.Lanes, table: []const
 Params, outcome: registry.analysis.Outcome) Allocator.Error!void`, checked

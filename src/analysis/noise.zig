@@ -24,7 +24,7 @@
 //! build brief 4.5.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const carried_noise: device.Carried`: the kinds of source it reads.
@@ -32,7 +32,7 @@
 //! - `pub const Params = struct`: one noise sweep.
 //! - `pub const leading_columns`: the columns before the contributions.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
 const std = @import("std");
@@ -44,7 +44,7 @@ const probe = @import("probe");
 const exec = @import("exec");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const registry = @import("registry");
 const small_signal = @import("small_signal");
 const laneIndex = core.lanes.laneIndex;
@@ -61,9 +61,6 @@ pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_j
 
 /// White and flicker sources (NO2).
 pub const carried_noise: device.Carried = .white_and_flicker;
-
-/// The formulation a noise sweep is written in unless the plan says otherwise.
-pub const default_technique = .charge_flux_mna;
 
 /// The lane family the planner prices a batch of noise sweeps as.
 pub const family = .frequency;
@@ -113,14 +110,13 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
 /// its planes from `gpa` and frees them before it returns. Errors:
 /// `OutOfMemory`. Asserts a sparse factor, outputs and sources of the circuit.
 pub fn run(
-    comptime technique: techniques.Tag,
     gpa: Allocator,
-    context: Context(techniques.Module(technique)),
+    context: Context(technique),
     lanes: registry.analysis.Lanes,
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = techniques.Module(technique);
+    const T = technique;
     const site = context.site;
     const count = lanes.count();
     assert(outcome.waveforms.len == outcome.converged.len);

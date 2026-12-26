@@ -29,7 +29,7 @@
 //! vstart vstop vincr`); build brief 4.5.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const family`, `pub const static`, `pub const reduces`
+//! - `pub const name`, `pub const requires`, `pub const family`, `pub const static`, `pub const reduces`
 //! - `pub const iterations_estimate`: the planner's guess of Newton iterations per point.
 //! - `pub const sweeps`: a sweep's points are ordered, so each may start from the one before.
 //! - `pub const segment_points_min`, `pub const segments_max`: how a warm sweep is cut.
@@ -40,7 +40,7 @@
 //!     - `pub fn count(params: Params) u32`, `pub fn value(params: Params, index: u32) f64`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub const Context`: what one lane batch runs on (`operating_point.zig`).
-//! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
 const std = @import("std");
@@ -48,7 +48,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const registry = @import("registry");
 const exec = @import("exec");
 const solver = @import("solver");
@@ -61,9 +61,6 @@ pub const name = "dc";
 
 /// What an operating point needs, R2 and R3: A02's box for a sweep.
 pub const requires: core.requirements.Set = .initMany(&.{ .analytic_jacobians, .smoothness });
-
-/// The formulation a sweep is written in unless the plan says otherwise.
-pub const default_technique = .charge_flux_mna;
 
 /// The lane family the planner prices a batch of sweeps as.
 pub const family = .operating_point;
@@ -162,14 +159,13 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
 /// them before it returns; the waveform is grown with `gpa`. Errors:
 /// `OutOfMemory`. Asserts that `outcome` holds waveforms.
 pub fn run(
-    comptime technique: techniques.Tag,
     gpa: Allocator,
-    context: Context(techniques.Module(technique)),
+    context: Context(technique),
     lanes: registry.analysis.Lanes,
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = techniques.Module(technique);
+    const T = technique;
     const site = context.site;
     const count = lanes.count();
     const n: usize = context.system.unknown_count;

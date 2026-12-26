@@ -28,19 +28,19 @@
 //! and 6.2; docs/DECISIONS.md C1 to C8.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const family`, `pub const static`, `pub const reduces`
+//! - `pub const name`, `pub const requires`, `pub const family`, `pub const static`, `pub const reduces`
 //! - `pub const SourceId`, `pub const Nodeset`, `pub const Params`: a source, a held node, one operating point (`operating_point.zig`).
 //! - `pub const iterations_estimate`: the planner's guess of Newton iterations.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub const Context`, `pub const Batch`, `pub const Census`, `pub const Estimator`: what one lane batch runs on, its working planes, what P4's pass did and how its lanes are factored (`operating_point/`).
-//! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const registry = @import("registry");
 const operating_point = @import("operating_point");
 const laneIndex = core.lanes.laneIndex;
@@ -52,9 +52,6 @@ pub const name = "op";
 /// R2 (an analytic `G`) and R3 (continuous first derivatives), as A01's
 /// requirement box states them.
 pub const requires: core.requirements.Set = .initMany(&.{ .analytic_jacobians, .smoothness });
-
-/// The formulation an operating point is written in unless the plan says otherwise.
-pub const default_technique = .charge_flux_mna;
 
 /// The lane family the planner prices a batch of operating points as.
 pub const family = .operating_point;
@@ -111,14 +108,13 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
 /// `OutOfMemory`, with `outcome` untouched.
 /// Asserts that `outcome` holds the circuit's unknowns for every row.
 pub fn run(
-    comptime technique: techniques.Tag,
     gpa: Allocator,
-    context: Context(techniques.Module(technique)),
+    context: Context(technique),
     lanes: registry.analysis.Lanes,
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = techniques.Module(technique);
+    const T = technique;
     const site = context.site;
     const count = lanes.count();
     const n: usize = context.system.unknown_count;

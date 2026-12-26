@@ -24,7 +24,7 @@ const plan = @import("plan");
 const run = @import("run");
 const op = @import("analyses").Module(.op);
 const sens = @import("analyses").Module(.sens);
-const technique = @import("techniques").Module(.charge_flux_mna);
+const technique = @import("technique");
 const shared_example = @import("shared_example.zig");
 const Circuit = core.circuit.Circuit;
 

@@ -25,14 +25,14 @@
 //! through that file; build brief 4.5; docs/DECISIONS.md SN1.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Alternating = struct`: the AC response a sensitivity is of.
 //! - `pub const Context`: what one lane batch runs on (`small_signal`).
 //! - `pub const Params = struct`: one sensitivity analysis.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
 const std = @import("std");
@@ -43,7 +43,7 @@ const probe = @import("probe");
 const exec = @import("exec");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const registry = @import("registry");
 const small_signal = @import("small_signal");
 const laneIndex = core.lanes.laneIndex;
@@ -59,9 +59,6 @@ pub const name = "sens";
 /// sensitivities, which also needs `df/dp` from each device (checked per
 /// parameter, not as a code).
 pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_jacobians, .adjoint_solves, .complex_solves });
-
-/// The formulation a sensitivity is written in unless the plan says otherwise.
-pub const default_technique = .charge_flux_mna;
 
 /// The lane family the planner prices a batch as.
 pub const family = .operating_point;
@@ -117,14 +114,13 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
 /// before it returns. Errors: `OutOfMemory`. Asserts a sparse factor and
 /// outputs and sources of the circuit.
 pub fn run(
-    comptime technique: techniques.Tag,
     gpa: Allocator,
-    context: Context(techniques.Module(technique)),
+    context: Context(technique),
     lanes: registry.analysis.Lanes,
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = techniques.Module(technique);
+    const T = technique;
     assert(outcome.waveforms.len == outcome.converged.len);
     for (lanes.rows, 0..) |session_row, lane| {
         const row = table[lanes.parameterRow(lane)];

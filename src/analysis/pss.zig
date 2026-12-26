@@ -21,7 +21,7 @@
 //! 6.4; docs/DECISIONS.md P1 to P6.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const drops_positions`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const drops_positions`, `pub const family`
 //! - `pub const iterations_estimate`: the planner's guess of a row's Newton iterations.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Steady = enum(u8)`: the plan's solver.
@@ -30,7 +30,7 @@
 //! - `pub const Params = struct`: one periodic steady state.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
-//! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn excess(context: anytype, lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) ?registry.analysis.Excess`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
@@ -45,7 +45,7 @@ const solver = @import("solver");
 const rowWithin = solver.nonlinear.newton.rowWithin;
 const device = @import("device");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const registry = @import("registry");
 const periodic = @import("periodic");
 const laneIndex = core.lanes.laneIndex;
@@ -61,9 +61,6 @@ pub const name = "pss";
 /// `G + jkwC` (A07). R8 is met by recomputing `G` and `C` along the period
 /// (shooting carries the sensitivities, harmonic balance holds its samples).
 pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_jacobians, .index_one, .complex_solves });
-
-/// The formulation a periodic steady state is written in unless the plan says otherwise.
-pub const default_technique = .charge_flux_mna;
 
 /// Device state is held at its committed value through the period: a
 /// digital primitive or a switch, which moves along it, is refused, never run on
@@ -186,14 +183,13 @@ pub fn Context(comptime T: type) type {
 /// `gpa`, as the spine expects. Errors: `OutOfMemory`. Asserts
 /// valid rows.
 pub fn run(
-    comptime technique: techniques.Tag,
     gpa: Allocator,
-    context: Context(techniques.Module(technique)),
+    context: Context(technique),
     lanes: registry.analysis.Lanes,
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = techniques.Module(technique);
+    const T = technique;
     const n: usize = context.system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
     for (0..lanes.count()) |lane| {

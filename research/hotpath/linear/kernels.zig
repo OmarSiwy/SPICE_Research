@@ -18,14 +18,13 @@ const core = @import("core");
 const exec = @import("exec");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
 const small_signal = @import("small_signal");
 const Circuit = core.circuit.Circuit;
 const Lanes = core.lanes.Lanes;
 const linear = solver.linear;
 const sparse_lu = linear.sparse_lu;
 const Symbolic = sparse_lu.Symbolic;
-const technique = techniques.Module(.charge_flux_mna);
+const technique = @import("technique");
 
 const memory_max = 700 << 20;
 

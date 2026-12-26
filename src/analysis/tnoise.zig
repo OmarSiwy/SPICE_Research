@@ -16,12 +16,12 @@
 //! round 1 `RESEARCH-challengers.md`, A6; docs/DECISIONS.md SS11, TN1.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const carried_noise`, `pub const default_technique`, `pub const drops_positions`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const carried_noise`, `pub const drops_positions`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const Context`: what one lane batch runs on (`small_signal`).
 //! - `pub const Params = struct`: the noise of one transient.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
 const std = @import("std");
@@ -33,7 +33,7 @@ const probe = @import("probe");
 const exec = @import("exec");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const registry = @import("registry");
 const small_signal = @import("small_signal");
 const noise_sources = small_signal.noise_sources;
@@ -47,9 +47,6 @@ pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_j
 
 /// White sources alone. A run names those it leaves out (NO1).
 pub const carried_noise: device.Carried = .white;
-
-/// The formulation it is written in unless the plan says otherwise.
-pub const default_technique = .charge_flux_mna;
 
 /// It linearises again between published points, where nothing says how a switch stood: a circuit with one is refused.
 pub const drops_positions = true;
@@ -91,14 +88,13 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
 /// there. Allocates from `gpa` and frees. Errors: `OutOfMemory`. Asserts a
 /// sparse factor and an output of the circuit.
 pub fn run(
-    comptime technique: techniques.Tag,
     gpa: Allocator,
-    context: Context(techniques.Module(technique)),
+    context: Context(technique),
     lanes: registry.analysis.Lanes,
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = techniques.Module(technique);
+    const T = technique;
     const site = context.site;
     const n: usize = context.system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);

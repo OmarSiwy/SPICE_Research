@@ -15,14 +15,14 @@
 //! ngspice 44 manual 15.3.10 (`.tf outvar insrc`); build brief 4.5.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Drive = struct`: what makes a current source of one.
 //! - `pub const Context`: what one lane batch runs on (`small_signal`).
 //! - `pub const Params = struct`: one transfer function.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
 const std = @import("std");
@@ -33,7 +33,7 @@ const probe = @import("probe");
 const exec = @import("exec");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const registry = @import("registry");
 const small_signal = @import("small_signal");
 const laneIndex = core.lanes.laneIndex;
@@ -46,9 +46,6 @@ pub const name = "tf";
 /// R2 (`G` from the devices) and R5 (the transposed solve of the adjoint
 /// shortcut), as A02's requirement box states them.
 pub const requires: core.requirements.Set = .initMany(&.{ .analytic_jacobians, .adjoint_solves });
-
-/// The formulation a transfer function is written in unless the plan says otherwise.
-pub const default_technique = .charge_flux_mna;
 
 /// The lane family the planner prices a batch of transfer functions as.
 pub const family = .operating_point;
@@ -97,14 +94,13 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
 /// from `gpa` and frees them before it returns. Errors: `OutOfMemory`.
 /// Asserts a sparse factor, outputs and sources of the circuit.
 pub fn run(
-    comptime technique: techniques.Tag,
     gpa: Allocator,
-    context: Context(techniques.Module(technique)),
+    context: Context(technique),
     lanes: registry.analysis.Lanes,
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = techniques.Module(technique);
+    const T = technique;
     const site = context.site;
     const count = lanes.count();
     const system = context.system;
