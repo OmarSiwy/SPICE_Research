@@ -68,7 +68,8 @@ cases.
 | `operating_point` | `src/operating_point/root.zig` (and `waves.zig`, P4's pass with its memo, `wave_graph.zig`, what it knows of a circuit, and `supplies.zig`, the supply nets it tears) | `core`, `probe`, `exec`, `solver`, `device`, `assembly` | the operating-point Newton batch `op` and `dc` share: `Batch`, `Context`, `Point` (a source value, a field value and nodesets per lane), `prepare`, `solve` (DECISIONS SS6) | real |
 | `small_signal` | `src/small_signal/root.zig` | as `operating_point` | what the small-signal analyses share: `G` and `C` at a lane batch of operating points, `G + jwC` of frequency lanes, sweeps, noise sources, parameters, the pivot order at the operating point (section 18) | real |
 | `periodic` | `src/periodic/root.zig` | as `operating_point`, and `small_signal` | what the periodic analyses share: shooting's flow over one period with its sensitivities (`Flow`), harmonic balance on collocation samples (`Balance`), the conversion matrix of PAC and PNOISE (`Conversion`) (section 19) | real |
-| `analyses`, `techniques`, `cases` | generated | `registry`, one module per globbed file | the tag enum, the entry table, `Module(tag)` | real: `op`, `tran`, `dc`, `ac`, `tf`, `pz`, `sp`, `noise`, `port_noise`, `sens`, `pss`, `pac`, `pnoise`, `tnoise`, `charge_flux_mna`, every case under `bench/` |
+| `technique` | `src/technique/charge_flux_mna.zig` | `core`, `probe`, `exec`, `solver`, `device`, `kernel`, `assembly` | the one formulation, charge and flux in modified nodal analysis: the system of a topology, the planes of a lane batch, the stages that fill them (section 6.3) | real |
+| `analyses`, `cases` | generated | `registry`, one module per globbed file | the tag enum, the entry table, `Module(tag)` | real: `op`, `tran`, `dc`, `ac`, `tf`, `pz`, `sp`, `noise`, `port_noise`, `sens`, `pss`, `pac`, `pnoise`, `tnoise`, every case under `bench/` |
 | `circuit_core` | `src/root.zig` | all of the above except `circuits`, `cases` | re-exports | real |
 | `circuits` | `src/bench/circuits/root.zig` | `core`, `device` | the bench's circuit generators: chain, ring (bare, RC-wired, slow supply), SRAM-like array, toggling flip-flops, RC ladder and mesh, a ripple counter of toggle flip-flops (`digital`), a driven diode ladder (`driven`), a production model's CMOS chain and its inverter chains on two RC supply meshes (`cmos`, `grid`) | real |
 | `bench_cards` | `bench/cards/root.zig` | `circuits` | the `.model` cards of the round-4 BSIM4 deck, one constant per card, for every case and test that names one | real |
@@ -92,14 +93,13 @@ Rules:
   is one directory.
 - **Only the spine opens a probe region**, once per batch. `exec` and
   `kernel` do not import `probe`.
-- A globbed file (`src/analysis/*.zig`, `src/technique/*.zig`, `bench/*.zig`)
+- A globbed file (`src/analysis/*.zig`, `bench/*.zig`)
   is its own module and imports other modules by name, never by path.
 - Later modules (`device`, `solver`, `sched`, `plan`, `estimate`, `events`)
   are one entry each in `build/modules.zon`, placed below
-  everything they import. A module that analyses or techniques import goes
-  above the `techniques` entry and is added to the `imports` of the two
-  registries; a module that imports a registry (`sched`, `plan`) goes below
-  it. An import written `alias=module` imports `module` under the name
+  everything they import. A module that analyses import goes
+  above the `analyses` entry and is added to its `imports`; a module that
+  imports a registry goes below it. An import written `alias=module` imports `module` under the name
   `alias`.
 
 ## 3. The spine of one query
@@ -267,14 +267,14 @@ the worker count.
 | `pub const name: []const u8` | the name a user asks for |
 | `pub const Params: type` | one plain struct per query row |
 | `pub const requires: core.requirements.Set` | the R-codes it needs |
-| `pub const default_technique` | an enum literal naming a file in `src/technique/` |
-| `pub const forms_lane_batches: bool` | whether the scheduler may gather its rows into one lane batch |
 | `pub const family` | an enum literal of `plan.Family`: how the planner prices its lane batches |
 | `pub const iterations_estimate: u32` | Newton iterations a row is expected to take, for `Features.newton_iterations` |
 | `pub fn depends(params: Params) registry.analysis.Prerequisites` | the queries a row needs first, each an analysis name and a row of its table |
-| `pub fn run(comptime technique, gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void` | the spine of one lane batch: lane `l` is session row `lanes.rows[l]` at `table[lanes.parameterRow(l)]`; it writes each lane's values, whether it converged and its iterations into that row of `outcome`, and opens its own `schedule` and `output` regions around the stages |
+| `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void` | the spine of one lane batch: lane `l` is session row `lanes.rows[l]` at `table[lanes.parameterRow(l)]`; it writes each lane's values, whether it converged and its iterations into that row of `outcome`, and opens its own `schedule` and `output` regions around the stages |
 
-### 6.3 Technique (`src/technique/<name>.zig`)
+### 6.3 The technique (`src/technique/charge_flux_mna.zig`)
+
+The formulation is one module, `technique`, which everybody names; there is no registry of them since 26 December 2026. A second one would be a change of code.
 
 | Declaration | Meaning |
 |---|---|
@@ -301,15 +301,14 @@ the worker count.
 | `pub const evidence: []const u8` | what that rests on, citing the brief or a report |
 | `pub fn transient(arena: Allocator, size: Size) Allocator.Error!tran.Params` | optional: the run a query of `points` reads (`tnoise`), row 0 of the session's `tran` table |
 
-For 6.2 to 6.4 the check is `src/registry/`: a missing declaration or one of
+For 6.2 and 6.4 the check is `src/registry/`: a missing declaration or one of
 the wrong kind fails the build with
 `<path>: missing declaration \`<signature>\`` or
 `<path>: declaration \`<name>\` has type ..., expected \`<signature>\``.
 Every function's type is fixed in its contract row (shape `.signature`,
-built from the file's own `Params`, `System`, `Planes` and `Size`); an
-analysis's `run`, generic over the technique, is checked by shape
-`.generic`: every parameter type but the context's, and the return type
-(DECISIONS V5).
+built from the file's own `Params` and `Size`); an
+analysis's `run` is checked by shape
+`.partial`: every parameter type but the context's, and the return type.
 
 ### 6.5 Requirements
 
@@ -497,16 +496,15 @@ pub const entries = [_]Entry{ ... };               // contract.entry(file, path,
 pub fn Module(comptime tag: Tag) type              // the file's namespace
 ```
 
-`Linked` is the `Tag` of the registry an entry names in `linked`: analyses
-resolve `default_technique` against `techniques.Tag`, cases resolve
-`analysis` against `analyses.Tag`, and a literal that names no file fails
+`Linked` is the `Tag` of the registry an entry names in `linked`, or `void`:
+cases resolve `analysis` against `analyses.Tag`, and a literal that names no file fails
 the build. With no file in the directory `Tag` is `enum(noreturn) {}`, which
 is what Zig requires of an empty enum, and `entries` is empty.
 
 Dispatch is one exhaustive switch per batch in the caller:
 `switch (tag) { inline else => |t| analyses.Module(t).run(...) }`.
 
-Adding an analysis, a technique or a bench case is one new file. Proof:
+Adding an analysis or a bench case is one new file. Proof:
 `tests/registry/pickup.py` (a nested build that adds a file and compares the
 name lists; it fails when `dependOnDirectoryContents` is removed), the name
 lists in `tests/registry/lists.zig`, and three fixture directories under
@@ -693,7 +691,6 @@ as plain data (request 9).
 | The scheduler needs | The spine asks | and writes it into |
 |---|---|---|
 | the queries a row needs first | the analysis's `depends(params)` | `Requests.request` for each, then `Requests.depend(prerequisite, row)` |
-| whether rows of the analysis may be lanes of one batch | `forms_lane_batches` of its registry entry | `Limits.forms_lane_batches[tag]` |
 
 | Table | Owner | Columns | Notes |
 |---|---|---|---|
@@ -853,7 +850,6 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 | analysis of a batch | which analysis a row asks for | the fixture registries (one real analysis) | generated enum, `inline else` once per batch |
 | linear solver | which member of the linear purpose runs | sparse LU (default), the held factor (a transient with a thick matrix), dense LU (pin), the torn-Krylov solver (pin, or the planner where g is known; its tearing is built when the session pins it) | closed enum `plan.Linear` mapped to `direct.Kind`, one switch per call in `direct` |
 | solve form | how the sparse factor's L and U are applied | replay (default), inverted blocks and inverse products (rounding class; their schedules are built when the session pins a form) | `direct.Sparse.form`, `sparse_lu.Applied`, one switch per lane group in `solveWith` |
-| technique | which formulation | one registered (`plan.Technique`) | comptime parameter of `op.run`, `Batch(T)` |
 | limiting | whether a model declares `limit` | EM1 (`DEVpnjlim`) and SQL (`DEVfetlim`, `DEVlimvds`) do, the other three do not | comptime `contract.declares`, per batch |
 | ladder rung | which solve a lane runs next | plain Newton, gmin stepping (dynamic, fixed), the devices' own gmin, source stepping (Gillespie, fixed), Newton from rest in time; the third and the last by the lane alone (`operating_point/late.zig`, C11) | closed enum `Phase` with an exhaustive switch, per lane at a solve's end |
 

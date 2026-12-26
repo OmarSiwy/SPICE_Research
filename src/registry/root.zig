@@ -7,7 +7,6 @@
 //!
 //! Contents:
 //! - `pub const analysis`: the contract of `src/analysis/*.zig`.
-//! - `pub const technique`: the contract of `src/technique/*.zig`.
 //! - `pub const case`: the contract of `bench/*.zig`.
 //! - `pub const Shape`, `pub const Required`, `pub const conform`: the check they share.
 
@@ -15,8 +14,6 @@ const conforming = @import("conform.zig");
 
 /// The contract of an analysis file.
 pub const analysis = @import("analysis.zig");
-/// The contract of a technique file.
-pub const technique = @import("technique.zig");
 /// The contract of a bench case file.
 pub const case = @import("case.zig");
 
@@ -29,6 +26,5 @@ pub const conform = conforming.conform;
 test {
     _ = conforming;
     _ = analysis;
-    _ = technique;
     _ = case;
 }

@@ -2,7 +2,7 @@
 
 How a netlist's text becomes a circuit (`src/frontend/`). Plan and sizes: [FRONTEND](../../FRONTEND.md). Ledger: [ideas.tsv](../ideas.tsv).
 
-Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig`, which reads text into tables and builds no circuit.
+Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig` of 3dbc33f5, which read text into tables and built no circuit; it is gone since 26 December 2026.
 
 ### nl-masks Words of a netlist by bit masks: TAKEN
 
@@ -25,7 +25,7 @@ Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig`,
 - **What it is.** Hash twelve names ahead and prefetch their slots.
 - **Reasoning.** 7% faster to 10% slower on three decks: the table of a small deck is in the cache, and a large one is better cut into shards that are.
 - **What would improve or reopen it.** A table that cannot be cut and does not fit the last cache.
-- **Best number.** 0.93 to 1.10 of the time (measured, prototype). **Where:** `research/frontend/prototype.zig`.
+- **Best number.** 0.93 to 1.10 of the time (measured, prototype). **Where:** `research/frontend/prototype.zig` of 3dbc33f5.
 - **On a card.** Closed, argued: a card has no such table.
 
 ### nl-shards Names in shards, one worker a shard: OPEN
@@ -33,7 +33,7 @@ Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig`,
 - **What it is.** References are dealt by hash into shards that fit the second cache; each shard numbers its own names by first appearance and a prefix sum makes them ranks of the whole.
 - **Reasoning.** Same numbers as one table, checked in every run of the prototype; pays from about 10 MB of text.
 - **What would improve or reopen it.** Build it when a user's deck passes 10 MB; kill if reading is under a tenth of that deck's run anyway.
-- **Best number.** `ibmpg6`: 302 to 107 ms on four cores, 264 on one; no gain at 2 MB (measured, prototype). **Where:** `research/frontend/prototype.zig`.
+- **Best number.** `ibmpg6`: 302 to 107 ms on four cores, 264 on one; no gain at 2 MB (measured, prototype). **Where:** `research/frontend/prototype.zig` of 3dbc33f5.
 - **On a card.** Closed, argued: as nl-keys.
 
 ### nl-handover The first circuit handed to the first run: OPEN
@@ -76,6 +76,14 @@ Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig`,
 - **What would improve or reopen it.** A device of our own for the tape where these evaluations are over a tenth of a run.
 - **Best number.** 4.7 ns an evaluation as a tape over lanes for 181 by `bsource.va`; 43 formulas within 1e-9 of ngspice 47, and no device of either open kit refused (measured). **Where:** `tests/formulas.zig`, `research/expressions/README.md`.
 - **On a card.** Open: one order of operations a batch suits it; no production model has an entry there.
+
+### nl-logarithm Large numbers of a formula by their logarithm: DISCARDED
+
+- **What it is.** Past 1e280 a number on the tape is `1e280 (1 + L - ln 1e280)` with its sign. Sums, products, quotients and powers of such numbers work on the logarithms `L`, `ln` gives it back, and what leaves the tape is a plain number.
+- **Reasoning.** ln(1+e^x), softmax and tanh by exponentials are right at every steepness, and nothing under 1e280 changes. Four forms were counted on `cards`: a question at every operation 4.8% dearer, one behind a flag 29%, a sum in the arms 26%, a sum behind them and a second reading of the tape 2.2%. A value that two branches can give is kept by the generated code in a table with all its slopes, and an arm with two results is worked out unasked.
+- **What would improve or reopen it.** A deck that needs a softplus past 709, or a generated code without that table.
+- **Best number.** 1,694 of 1,694 points of eleven steep functions right against 1,075, at 2.2% of the instructions of `cards` (counted). **Where:** branch `exp-by-logarithm`, `research/frontend/steep.py`.
+- **On a card.** Closed, argued: a second reading of the tape for some lanes is a branch on data.
 
 ## The decisions, and where each comes from
 

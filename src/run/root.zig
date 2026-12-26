@@ -45,7 +45,7 @@ const solver = @import("solver");
 const assembly = @import("assembly");
 const output = @import("output");
 const registry = @import("registry");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const analyses = @import("analyses");
 const sched = @import("sched");
 const operating_point = @import("operating_point");
@@ -171,9 +171,8 @@ comptime {
     // (`unmet`).
     for (std.enums.values(analyses.Tag)) |tag| {
         const A = analyses.Module(tag);
-        const T = techniques.Module(analyses.entries[@backingInt(tag)].default_technique);
         const required = A.requires.differenceWith(device_scope);
-        core.requirements.assertMet(A.name ++ " on " ++ T.name ++ " with sparse LU", required, T.provides.unionWith(sparse_lu.provides));
+        core.requirements.assertMet(A.name ++ " on " ++ technique.name ++ " with sparse LU", required, technique.provides.unionWith(sparse_lu.provides));
     }
 }
 
@@ -304,8 +303,7 @@ const Spine = struct {
         switch (@as(analyses.Tag, @fromBackingInt(view.analysis))) {
             inline else => |tag| {
                 const A = analyses.Module(tag);
-                const technique = comptime @field(techniques.Tag, @tagName(plan.Technique.charge_flux_mna));
-                const Context = A.Context(techniques.Module(technique));
+                const Context = A.Context(technique);
                 const chooses_start = comptime @hasField(Context, "initialiser");
                 const planned = probe.begin(spine.io, spine.ledger);
                 const models = spine.gpa.alloc(plan.ModelCount, spine.session.circuit.batches.len) catch return .out_of_memory;
@@ -457,7 +455,7 @@ const Spine = struct {
                 };
                 // A number a caller names may be more than the core has room for, which a release would not notice.
                 if (@hasDecl(A, "excess")) if (A.excess(context, lanes, rows, outcome)) |found| return .{ .excess = found };
-                A.run(technique, spine.gpa, context, lanes, rows, outcome) catch return .out_of_memory;
+                A.run(spine.gpa, context, lanes, rows, outcome) catch return .out_of_memory;
                 // Every transient publishes its start, but one that a card did not run.
                 const waveform = spine.rows.items(.waveform)[first.index()];
                 if (@hasField(@TypeOf(context), "backend") and waveform.points.items.len == 0) return .{ .card = waveform.lacked };
@@ -557,9 +555,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     const rows = try gpa.alloc(core.QueryId, query_count);
     defer gpa.free(rows);
     for (session.queries, rows) |query, *row| row.* = request(&requests, session, query);
-    var forms: [analysis_count]bool = undefined;
-    inline for (comptime std.enums.values(analyses.Tag), 0..) |tag, index| forms[index] = analyses.Module(tag).forms_lane_batches;
-    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .forms_lane_batches = &forms });
+    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .analysis_count = analysis_count });
     defer schedule.deinit();
 
     const row_count = schedule.queryCount();
@@ -661,9 +657,8 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
 /// Whether analysis `A` on its default technique needs a code that the
 /// linear solver providing `provides` lacks.
 fn unmet(comptime A: type, provides: core.requirements.Set) bool {
-    const T = techniques.Module(analyses.entries[@backingInt(@field(analyses.Tag, A.name))].default_technique);
     const required = A.requires.differenceWith(device_scope);
-    return !required.subsetOf(T.provides.unionWith(provides));
+    return !required.subsetOf(technique.provides.unionWith(provides));
 }
 
 /// Writes every result through the output layer, in query order, when the

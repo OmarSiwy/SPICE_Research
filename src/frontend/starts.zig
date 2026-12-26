@@ -70,11 +70,10 @@ pub fn next(evaluator: *Evaluator, cursor: *Cursor) Error!?Pair {
     if (cursor.peek() == 0) return null;
     const form = "this card is 'v(node)=value ...'";
     const start = cursor.place();
-    if (cursor.name() != (comptime names.of("v")) or !cursor.take('(')) return evaluator.notes.refuse(&evaluator.outline.files, .form, start, form, .{});
-    _ = cursor.peek();
-    const at = cursor.place();
+    if (cursor.name() != (comptime names.of("v")) or !cursor.take('(')) return evaluator.refuse(.form, start, form, .{});
+    const at = cursor.nextPlace();
     const word = cursor.word();
-    if (!cursor.take(')') or !cursor.take('=')) return evaluator.notes.refuse(&evaluator.outline.files, .form, start, form, .{});
+    if (!cursor.take(')') or !cursor.take('=')) return evaluator.refuse(.form, start, form, .{});
     return .{ .at = at, .word = word, .volts = try evaluator.value(cursor) };
 }
 
@@ -250,10 +249,7 @@ fn linksOf(arena: Allocator, circuit: *const Circuit) Allocator.Error![]const Li
 
 fn rootOf(above: []u32, node: NodeId) u32 {
     var at: u32 = if (node == core.circuit.ground) @intCast(above.len - 1) else node.index();
-    while (above[at] != at) {
-        above[at] = above[above[at]];
-        at = above[at];
-    }
+    while (above[at] != at) at = above[at];
     return at;
 }
 

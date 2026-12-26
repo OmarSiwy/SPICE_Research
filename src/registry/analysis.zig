@@ -20,8 +20,8 @@
 //!     - `pub fn remind(outcome: Outcome, stage: *assembly.Stage, lane: usize, row: core.QueryId) void`
 //!     - `pub fn tellSolves(outcome: Outcome, row: core.QueryId, iterations: u64, krylov: Krylov, small_pivot: ?u32) void`
 //! - `pub const Krylov`: what N2's solves of a batch did (`solver.linear.torn_krylov.Totals`).
-//! - `pub fn Entry(comptime Technique: type) type`: the registry's row of one analysis.
-//! - `pub fn entry(comptime M: type, comptime path: []const u8, comptime Technique: type) Entry(Technique)`
+//! - `pub fn Entry(comptime Linked: type) type`: the registry's row of one analysis.
+//! - `pub fn entry(comptime M: type, comptime path: []const u8, comptime Linked: type) Entry(Linked)`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -225,42 +225,35 @@ pub const Outcome = struct {
 pub const Krylov = solver.linear.torn_krylov.Totals;
 
 /// The declarations every analysis file has. Every function's type is fixed
-/// here, from the file's own `Params`; `run` is generic over the technique
-/// the plan names, so its context's type is the one left free.
+/// here, from the file's own `Params`; the type of `run`'s context alone is
+/// the file's to choose.
 pub const required = [_]conform.Required{
     .{ .name = "name", .signature = "pub const name: []const u8", .shape = .text },
     .{ .name = "Params", .signature = "pub const Params: type", .shape = .type_declaration },
     .{ .name = "requires", .signature = "pub const requires: core.requirements.Set", .shape = .{ .exactly = core.requirements.Set } },
-    .{ .name = "default_technique", .signature = "pub const default_technique = .<file in src/technique>", .shape = .link },
-    .{ .name = "forms_lane_batches", .signature = "pub const forms_lane_batches: bool", .shape = .flag },
     .{ .name = "family", .signature = "pub const family = .<tag of plan.Family>", .shape = .literal },
     .{ .name = "iterations_estimate", .signature = "pub const iterations_estimate: u32", .shape = .count },
     .{ .name = "depends", .signature = "pub fn depends(params: Params) registry.analysis.Prerequisites", .shape = .{ .signature = Depends } },
-    .{ .name = "run", .signature = "pub fn run(comptime technique: <tag of the technique registry>, gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void", .shape = .{ .generic = Run } },
+    .{ .name = "run", .signature = "pub fn run(gpa: Allocator, context: <its own>, lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void", .shape = .{ .partial = Run } },
 };
 
 /// The registry's row of one analysis: the plain data a scheduler and a
-/// planner read without instantiating the analysis. `Technique` is the tag
-/// enum of the technique registry.
-pub fn Entry(comptime Technique: type) type {
+/// planner read without instantiating the analysis. `Linked` is unused: an
+/// analysis names no file of another registry, and the parameter keeps the
+/// two contracts one shape for the generator.
+pub fn Entry(comptime Linked: type) type {
+    comptime assert(Linked == void);
     return struct {
         name: []const u8,
         requires: core.requirements.Set,
-        default_technique: Technique,
-        forms_lane_batches: bool,
     };
 }
 
 /// Checks the file at `path` against `required` and returns its row. A file
 /// that does not conform fails the build with a message naming `path`.
-pub fn entry(comptime M: type, comptime path: []const u8, comptime Technique: type) Entry(Technique) {
-    comptime conform.conform(M, path, &required, Technique);
-    return .{
-        .name = M.name,
-        .requires = M.requires,
-        .default_technique = conform.linkedTag(Technique, M.default_technique),
-        .forms_lane_batches = M.forms_lane_batches,
-    };
+pub fn entry(comptime M: type, comptime path: []const u8, comptime Linked: type) Entry(Linked) {
+    comptime conform.conform(M, path, &required, Linked);
+    return .{ .name = M.name, .requires = M.requires };
 }
 
 // ---- private ----
@@ -271,12 +264,11 @@ fn Depends(comptime M: type) type {
 }
 
 /// The types of `run`, as the spine calls it once per lane batch: the
-/// technique's tag, the allocator, the context (whose type depends on the
-/// technique), the batch's lanes, the analysis's parameter table and the
-/// session's result tables.
-fn Run(comptime M: type, comptime Technique: type) conform.Generic {
+/// allocator, the context (whose type is the file's own), the batch's
+/// lanes, the analysis's parameter table and the session's result tables.
+fn Run(comptime M: type) conform.Partial {
     return .{
-        .params = &.{ Technique, std.mem.Allocator, null, Lanes, []const M.Params, Outcome },
+        .params = &.{ std.mem.Allocator, null, Lanes, []const M.Params, Outcome },
         .result = std.mem.Allocator.Error!void,
     };
 }

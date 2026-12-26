@@ -11,6 +11,7 @@
 //! - `pub const Flicker = struct`: the 1/f noise of a resistor's model.
 //! - `pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, around: Surroundings) Error!Value`
 //! - `pub fn heard(evaluator: *Evaluator, letter: u8, parameters: []Parameter, place: Place) Error![]Parameter`: what of a `.model` is read.
+//! - `pub fn isIn(list: []const []const u8, name: []const u8) bool`
 
 const std = @import("std");
 const Parameter = @import("device").Parameter;
@@ -113,8 +114,7 @@ const Given = struct {
 
 /// The value of the R, C or L (`letter`) at `place`: `value|model [key=value ...]` after its two nodes.
 pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, around: Surroundings, formula: *Formula) Error!Value {
-    var cursor = evaluator.outline.files.at(place);
-    for (0..3) |_| _ = cursor.nodeName();
+    var cursor = evaluator.outline.files.behind(place, 3);
     var value: ?f64 = null;
     var model: ?*const Model = null;
     var given: Given = .{};
@@ -125,7 +125,7 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
             const name = if (std.ascii.isAlphabetic(cursor.peek())) cursor.name() else 0;
             if (name != 0 and evaluator.knowsModel(name)) {
                 model = try cards.evaluate(evaluator, try cards.find(evaluator, name, item.place, null));
-                if (model.?.letter != letter) return refuse(evaluator, .value, item.place, "this model is another element's", .{});
+                if (model.?.letter != letter) return evaluator.refuse(.value, item.place, "this model is another element's", .{});
                 continue;
             }
             cursor.at = start;
@@ -134,12 +134,12 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
                 _ = cursor.name();
                 continue;
             }
-            if (value != null) return refuse(evaluator, .form, item.place, "a second value", .{});
+            if (value != null) return evaluator.refuse(.form, item.place, "a second value", .{});
             value = try evaluator.formulaOf(&cursor, formula, false);
             continue;
         }
         const spelled = names.spelled(&item.key);
-        const key = std.meta.stringToEnum(Key, spelled) orelse return refuse(evaluator, .unsupported, item.place, "'{s}' of an {c} is not read", .{ spelled, std.ascii.toUpper(letter) });
+        const key = std.meta.stringToEnum(Key, spelled) orelse return evaluator.refuse(.unsupported, item.place, "'{s}' of an {c} is not read", .{ spelled, std.ascii.toUpper(letter) });
         const worth = switch (key) {
             .r, .resistance, .q, .c, .cap, .capacitance, .inductance => try evaluator.formulaOf(&cursor, formula, false),
             .l => if (letter == 'l') try evaluator.formulaOf(&cursor, formula, false) else try evaluator.value(&cursor),
@@ -148,7 +148,7 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
         switch (key) {
             .r, .resistance, .c, .cap, .capacitance, .inductance => value = worth,
             .q => {
-                if (letter != 'c') return refuse(evaluator, .unsupported, item.place, "a charge is a capacitor's", .{});
+                if (letter != 'c') return evaluator.refuse(.unsupported, item.place, "a charge is a capacitor's", .{});
                 value = worth;
                 is_charge = true;
             },
@@ -170,7 +170,7 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
             .scale => given.scale = worth,
             .dtemp => given.warmer = worth,
             .ic => {
-                if (letter == 'r') return refuse(evaluator, .unsupported, item.place, "a resistor has no 'ic'", .{});
+                if (letter == 'r') return evaluator.refuse(.unsupported, item.place, "a resistor has no 'ic'", .{});
                 if (around.settings.starts) given.start = worth else if (around.settings.moves) try evaluator.notes.once(&evaluator.outline.files, .ignored, item.place, idle_note);
             },
             .noisy, .noise => {
@@ -179,18 +179,18 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
             },
             .bv_max, .nt => {},
             .temp => given.own = worth,
-            .ac => return refuse(evaluator, .unsupported, item.place, "a value of its own for small signals is not built", .{}),
+            .ac => return evaluator.refuse(.unsupported, item.place, "a value of its own for small signals is not built", .{}),
             .tce => {
-                if (letter != 'r') return refuse(evaluator, .unsupported, item.place, "an exponential temperature coefficient is a resistor's", .{});
+                if (letter != 'r') return evaluator.refuse(.unsupported, item.place, "an exponential temperature coefficient is a resistor's", .{});
                 given.exponential = worth;
             },
         }
     }
     if (around.moved_to != null) {
-        if (is_charge or isFollowing(value orelse 0)) return refuse(evaluator, .unsupported, place, "a sweep of an element whose value follows the circuit is not built", .{});
+        if (is_charge or isFollowing(value orelse 0)) return evaluator.refuse(.unsupported, place, "a sweep of an element whose value follows the circuit is not built", .{});
         value = around.moved_to;
     }
-    const at_nominal = value orelse given.ofModel(letter, model) orelse return refuse(evaluator, .value, place, "neither this element nor a model gives it a value", .{});
+    const at_nominal = value orelse given.ofModel(letter, model) orelse return evaluator.refuse(.value, place, "neither this element nor a model gives it a value", .{});
     const nominal = worthOf(model, &.{"tnom"}) orelse around.settings.nominal;
     // A temperature of its own leaves no room for a difference.
     const own = given.own orelse worthOf(model, &.{ "temp", "t_abs" });
@@ -200,7 +200,7 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
     const second = given.second orelse worthOf(model, &.{ "tc2", "tc2r" }) orelse 0;
     const exponential = given.exponential orelse if (letter == 'r') worthOf(model, &.{"tce"}) else null;
     if (is_charge or isFollowing(at_nominal)) {
-        if (given.exponential != null) return refuse(evaluator, .unsupported, place, "an exponential temperature coefficient beside a formula of the circuit is not built", .{});
+        if (given.exponential != null) return evaluator.refuse(.unsupported, place, "an exponential temperature coefficient beside a formula of the circuit is not built", .{});
         if (given.start != null) try evaluator.notes.warn(&evaluator.outline.files, .ignored, place, "the 'ic' of an element whose value is a formula of the circuit is left out, as ngspice does: give its node with .ic", .{});
         // ngspice's B source in its place stands at the circuit's temperature, whatever the element says, and has the
         // coefficients of the element's own line (`inpcom.c`, `eval_tc`).
@@ -229,26 +229,23 @@ pub fn heard(evaluator: *Evaluator, letter: u8, parameters: []Parameter, place: 
         } else if (!isIn(row[2], parameter.name)) {
             try evaluator.notes.warn(&evaluator.outline.files, .ignored, place, "a model of type {c} has no parameter '{s}': left out", .{ letter, parameter.name });
         } else if (parameter.value != 0) {
-            return refuse(evaluator, .unsupported, place, "'{s}' of a model of type {c} is not built", .{ parameter.name, letter });
+            return evaluator.refuse(.unsupported, place, "'{s}' of a model of type {c} is not built", .{ parameter.name, letter });
         }
     }
     return parameters[0..kept];
 }
 
-// ---- private ----
-
-fn isIn(list: []const []const u8, name: []const u8) bool {
+/// Whether `name`, in letters of any size, is one of `list`.
+pub fn isIn(list: []const []const u8, name: []const u8) bool {
     for (list) |one| if (std.ascii.eqlIgnoreCase(one, name)) return true;
     return false;
 }
+
+// ---- private ----
 
 /// What `model` gives the parameter of any of these names; null for none, or no model.
 fn worthOf(model: ?*const Model, spellings: []const []const u8) ?f64 {
     const card = model orelse return null;
     for (spellings) |name| if (card.worth(name)) |value| return value;
     return null;
-}
-
-fn refuse(evaluator: *Evaluator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error {
-    return evaluator.notes.refuse(&evaluator.outline.files, code, place, format, arguments);
 }

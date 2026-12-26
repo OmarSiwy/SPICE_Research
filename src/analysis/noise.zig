@@ -24,15 +24,15 @@
 //! build brief 4.5.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const carried_noise: device.Carried`: the kinds of source it reads.
+//! - `pub const Context`: what one lane batch runs on (`small_signal`).
 //! - `pub const Params = struct`: one noise sweep.
 //! - `pub const leading_columns`: the columns before the contributions.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
-//! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
 const std = @import("std");
@@ -44,12 +44,11 @@ const probe = @import("probe");
 const exec = @import("exec");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const registry = @import("registry");
 const small_signal = @import("small_signal");
 const laneIndex = core.lanes.laneIndex;
 const sparse_lu = solver.linear.sparse_lu;
-const direct = solver.linear.direct;
 const noise_sources = small_signal.noise_sources;
 const Circuit = core.circuit.Circuit;
 
@@ -63,12 +62,6 @@ pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_j
 /// White and flicker sources (NO2).
 pub const carried_noise: device.Carried = .white_and_flicker;
 
-/// The formulation a noise sweep is written in unless the plan says otherwise.
-pub const default_technique = .charge_flux_mna;
-
-/// Noise sweeps of one circuit are independent; their frequencies are lanes.
-pub const forms_lane_batches = true;
-
 /// The lane family the planner prices a batch of noise sweeps as.
 pub const family = .frequency;
 
@@ -77,6 +70,9 @@ pub const iterations_estimate = 0;
 
 /// A voltage source of the circuit: a row of its source table.
 pub const SourceId = core.Handle("voltage_source");
+
+/// What one lane batch runs on.
+pub const Context = small_signal.Context;
 
 /// One noise sweep.
 pub const Params = struct {
@@ -102,20 +98,6 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
     return .{ .analyses = .{ "op", "", "", "" }, .params = .{ params.operating_point, 0, 0, 0 }, .count = 1 };
 }
 
-/// What one lane batch runs on, as an operating point's.
-pub fn Context(comptime T: type) type {
-    return struct {
-        circuit: *const Circuit,
-        layout: assembly.Layout,
-        system: *const T.System,
-        linear: direct.Symbolic,
-        accuracy: core.Accuracy,
-        pool: *exec.Pool,
-        width: exec.Width,
-        site: assembly.Site,
-    };
-}
-
 /// Runs one lane batch of noise sweeps on `technique`: lane `l` is session
 /// row `lanes.rows[l]` at its row of `table`. Writes into that row's
 /// waveform, per frequency: the frequency; the output noise in units per
@@ -128,44 +110,32 @@ pub fn Context(comptime T: type) type {
 /// its planes from `gpa` and frees them before it returns. Errors:
 /// `OutOfMemory`. Asserts a sparse factor, outputs and sources of the circuit.
 pub fn run(
-    comptime technique: techniques.Tag,
     gpa: Allocator,
-    context: Context(techniques.Module(technique)),
+    context: Context(technique),
     lanes: registry.analysis.Lanes,
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = techniques.Module(technique);
+    const T = technique;
     const site = context.site;
     const count = lanes.count();
-    const system = context.system;
-    const n: usize = system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
 
-    const gathered = probe.begin(site.io, site.ledger);
-    var linearized: small_signal.Linearized(T) = try .init(gpa, context.circuit, context.layout, system, count);
+    var linearized: small_signal.Linearized(T) = try .at(gpa, context, lanes, outcome);
     defer linearized.deinit(gpa);
+    const densities = probe.begin(site.io);
     var sources: noise_sources.Sources = try .init(gpa, context.circuit, context.layout, count, carried_noise);
     defer sources.deinit(gpa);
-    for (0..count) |lane| {
-        const row = table[lanes.parameterRow(lane)];
-        assert(row.output.index() < n);
-        assert(row.against != row.output);
-        if (row.source != .none) assert(row.source.index() < system.source_rows.len);
-        linearized.set(lane, outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n]);
-        outcome.remind(&linearized.stage, lane, lanes.prerequisite(lane, 0));
-    }
-    probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
-
-    linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, site);
-    const densities = probe.begin(site.io, site.ledger);
     sources.evaluate(context.circuit, context.layout, linearized.x, linearized.stage.state.committed, context.pool);
     for (0..count) |lane| sources.silence(context.circuit, lane, table[lanes.parameterRow(lane)].silent);
     probe.end(densities, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, sources.count) * count);
 
     for (lanes.rows, 0..) |session_row, lane| {
-        const waveform = &outcome.waveforms[session_row.index()];
-        outcome.converged[session_row.index()] = try sweep(T, gpa, context, linearized, sources, lane, table[lanes.parameterRow(lane)], waveform);
+        const row = table[lanes.parameterRow(lane)];
+        assert(row.output.index() < context.system.unknown_count);
+        assert(row.against != row.output);
+        if (row.source != .none) assert(row.source.index() < context.system.source_rows.len);
+        outcome.converged[session_row.index()] = try sweep(T, gpa, context, linearized, sources, lane, row, &outcome.waveforms[session_row.index()]);
         outcome.iterations[session_row.index()] = 0;
     }
 }

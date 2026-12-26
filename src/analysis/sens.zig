@@ -25,14 +25,14 @@
 //! through that file; build brief 4.5; docs/DECISIONS.md SN1.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Alternating = struct`: the AC response a sensitivity is of.
+//! - `pub const Context`: what one lane batch runs on (`small_signal`).
 //! - `pub const Params = struct`: one sensitivity analysis.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
-//! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
 const std = @import("std");
@@ -43,12 +43,11 @@ const probe = @import("probe");
 const exec = @import("exec");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const registry = @import("registry");
 const small_signal = @import("small_signal");
 const laneIndex = core.lanes.laneIndex;
 const sparse_lu = solver.linear.sparse_lu;
-const direct = solver.linear.direct;
 const parameters = small_signal.parameters;
 const bilinear = small_signal.bilinear;
 const Circuit = core.circuit.Circuit;
@@ -60,12 +59,6 @@ pub const name = "sens";
 /// sensitivities, which also needs `df/dp` from each device (checked per
 /// parameter, not as a code).
 pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_jacobians, .adjoint_solves, .complex_solves });
-
-/// The formulation a sensitivity is written in unless the plan says otherwise.
-pub const default_technique = .charge_flux_mna;
-
-/// Sensitivities of one circuit are independent.
-pub const forms_lane_batches = true;
 
 /// The lane family the planner prices a batch as.
 pub const family = .operating_point;
@@ -82,6 +75,9 @@ pub const Alternating = struct {
     source: SourceId,
     sweep: small_signal.Sweep,
 };
+
+/// What one lane batch runs on.
+pub const Context = small_signal.Context;
 
 /// One sensitivity analysis.
 pub const Params = struct {
@@ -109,20 +105,6 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
     return .{ .analyses = .{ "op", "", "", "" }, .params = .{ params.operating_point, 0, 0, 0 }, .count = 1 };
 }
 
-/// What one lane batch runs on, as an operating point's.
-pub fn Context(comptime T: type) type {
-    return struct {
-        circuit: *const Circuit,
-        layout: assembly.Layout,
-        system: *const T.System,
-        linear: direct.Symbolic,
-        accuracy: core.Accuracy,
-        pool: *exec.Pool,
-        width: exec.Width,
-        site: assembly.Site,
-    };
-}
-
 /// Runs one lane batch of sensitivities on `technique`, one lane at a time
 /// (each lane's factors are its own): lane `l` is session row
 /// `lanes.rows[l]` at its row of `table`. Writes into that row's waveform,
@@ -132,14 +114,13 @@ pub fn Context(comptime T: type) type {
 /// before it returns. Errors: `OutOfMemory`. Asserts a sparse factor and
 /// outputs and sources of the circuit.
 pub fn run(
-    comptime technique: techniques.Tag,
     gpa: Allocator,
-    context: Context(techniques.Module(technique)),
+    context: Context(technique),
     lanes: registry.analysis.Lanes,
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = techniques.Module(technique);
+    const T = technique;
     assert(outcome.waveforms.len == outcome.converged.len);
     for (lanes.rows, 0..) |session_row, lane| {
         const row = table[lanes.parameterRow(lane)];
@@ -254,7 +235,6 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, a
     const exact = parameters.exactCount(circuit);
     const total = parameters.count(circuit, row.devices);
     const frequencies = alternating.sweep.count();
-    const slots: usize = system.conductance.pattern.slotCount();
     assert(alternating.source.index() < system.source_rows.len);
 
     // The operating point, then each exact parameter's point moved by +h dx/dp and -h dx/dp.
@@ -277,32 +257,19 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, a
             moved.set(1 + 2 * index + side, shifted);
         }
     }
-    const omega = try gpa.alloc(f64, 2 * @as(usize, frequencies));
-    defer gpa.free(omega);
-    const point_of_lane = try gpa.alloc(u32, frequencies);
-    defer gpa.free(point_of_lane);
-    @memset(point_of_lane, 0);
-    for (0..frequencies) |index| omega[index] = 2 * std.math.pi * alternating.sweep.frequency(@intCast(index));
-    const values = try sparse_lu.allocatePlane(gpa, .complex, slots * frequencies);
-    defer sparse_lu.freePlane(gpa, values);
     const response = try sparse_lu.allocatePlane(gpa, .complex, 2 * n * frequencies);
     defer sparse_lu.freePlane(gpa, response);
-    var numeric: sparse_lu.ComplexNumeric = try .init(gpa, frequencies);
-    defer numeric.deinit(gpa);
     const scratch = try gpa.alloc(f64, 6 * n);
     defer gpa.free(scratch);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, moved_count);
 
     moved.evaluate(circuit, context.layout, system, context.pool, context.width, site);
 
-    const assembled = probe.begin(site.io, site.ledger);
-    small_signal.admittance.fill(.{
-        .point_count = moved_count,
-        .conductance_slots = @intCast(slots),
-        .conductance = moved.conductance(),
-        .capacitance = moved.capacitance(),
-        .capacitance_slots = system.capacitance_slots,
-    }, point_of_lane, omega[0..frequencies], values);
+    var factors: small_signal.Factors = undefined;
+    try factors.init(gpa, context, moved, 0, alternating.sweep);
+    defer factors.deinit(gpa);
+
+    const assembled = probe.begin(site.io);
     @memset(response.re, 0);
     @memset(response.im, 0);
     const forward: sparse_lu.Split([]f64) = .{ .re = response.re[0 .. n * frequencies], .im = response.im[0 .. n * frequencies] };
@@ -312,17 +279,11 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, a
         adjoint.re[laneIndex(row.output.index(), lane, frequencies)] = 1;
         if (row.against != .none) adjoint.re[laneIndex(row.against.index(), lane, frequencies)] = -1;
     }
-    probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots + n) * frequencies);
+    probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, n) * frequencies);
 
-    const factored = probe.begin(site.io, site.ledger);
-    var order: small_signal.Order = try .init(gpa, context.linear.member.sparse_lu.symbolic, moved.conductance(), 0, moved_count, context.accuracy, context.pool);
-    defer order.deinit(gpa);
-    const pairs = try sparse_lu.factor(order.symbolic(), &numeric, .{ .re = values.re, .im = values.im }, .of(context.accuracy), gpa, context.pool, context.width);
-    probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
-
-    const solved = probe.begin(site.io, site.ledger);
-    sparse_lu.solve(&numeric, forward, context.pool, context.width);
-    sparse_lu.solveTransposed(&numeric, adjoint, context.pool, context.width);
+    const solved = probe.begin(site.io);
+    sparse_lu.solve(&factors.numeric, forward, context.pool, context.width);
+    sparse_lu.solveTransposed(&factors.numeric, adjoint, context.pool, context.width);
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 2 * @as(u64, frequencies));
 
     // Per frequency and parameter: -y . (dY/dp X), dY/dp the parameter's own
@@ -339,13 +300,13 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, a
     try out.ensureUnusedCapacity(gpa, stride * frequencies);
     var factored_all = true;
     for (0..frequencies) |lane| {
-        out.appendSliceAssumeCapacity(&.{ alternating.sweep.frequency(@intCast(lane)), 0 });
+        out.appendSliceAssumeCapacity(&.{ factors.hertz[lane], 0 });
         for (0..n) |unknown| {
             phasor[0][unknown] = forward.re[laneIndex(unknown, lane, frequencies)];
             phasor[1][unknown] = forward.im[laneIndex(unknown, lane, frequencies)];
         }
         for (0..exact) |index| {
-            parameters.admittanceSlope(circuit, parameters.at(circuit, row.devices, @intCast(index)), omega[lane], .{ phasor[0], phasor[1] }, own);
+            parameters.admittanceSlope(circuit, parameters.at(circuit, row.devices, @intCast(index)), factors.omega[lane], .{ phasor[0], phasor[1] }, own);
             // (G+ - G-) / 2h X and w (C+ - C-) / 2h X, slot by slot.
             for (shift) |part| @memset(part, 0);
             const plus = 1 + 2 * index;
@@ -359,7 +320,7 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, a
             };
             const reactive_pattern = system.capacitance.pattern;
             for (0..n) |column| for (reactive_pattern.column_starts[column]..reactive_pattern.column_starts[column + 1]) |slot| {
-                const c = (capacitance[laneIndex(slot, plus, moved_count)] - capacitance[laneIndex(slot, minus, moved_count)]) * scale * omega[lane];
+                const c = (capacitance[laneIndex(slot, plus, moved_count)] - capacitance[laneIndex(slot, minus, moved_count)]) * scale * factors.omega[lane];
                 const r = reactive_pattern.row_of[slot].index();
                 shift[0][r] -= c * phasor[1][column];
                 shift[1][r] += c * phasor[0][column];
@@ -377,10 +338,10 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, a
             out.appendSliceAssumeCapacity(&.{ -re, -im });
         }
         out.appendNTimesAssumeCapacity(0, 2 * @as(usize, total - exact));
-        factored_all = factored_all and !numeric.singular[lane];
+        factored_all = factored_all and !factors.numeric.singular[lane];
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, frequencies) * exact * 2 * @sizeOf(f64));
-    if (total > exact) try respondDevices(T, gpa, context, changed, at, static, .{ .omega = omega[0..frequencies], .response = .{ .re = forward.re, .im = forward.im }, .adjoint = .{ .re = adjoint.re, .im = adjoint.im } }, out.items[before..], stride, 2 * (1 + @as(usize, exact)));
+    if (total > exact) try respondDevices(T, gpa, context, changed, at, static, .{ .omega = factors.omega, .response = .{ .re = forward.re, .im = forward.im }, .adjoint = .{ .re = adjoint.re, .im = adjoint.im } }, out.items[before..], stride, 2 * (1 + @as(usize, exact)));
     return factored_all;
 }
 
