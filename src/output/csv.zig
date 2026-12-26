@@ -5,8 +5,6 @@
 //!
 //! Contents:
 //! - `pub fn encode(w: *Io.Writer, plot: Plot) Io.Writer.Error!void`
-//! - `pub fn writeHeader(w: *Io.Writer, plot: Plot) Io.Writer.Error!void`
-//! - `pub fn writeRows(w: *Io.Writer, stride: usize, rows: []const f64) Io.Writer.Error!void`
 
 const std = @import("std");
 const Io = std.Io;
@@ -17,13 +15,6 @@ const Plot = @import("plot.zig").Plot;
 /// Asserts that it has variables and one sample row per point.
 pub fn encode(w: *Io.Writer, plot: Plot) Io.Writer.Error!void {
     assert(plot.result.data.len == plot.result.npoints * plot.stride());
-    try writeHeader(w, plot);
-    try writeRows(w, plot.stride(), plot.result.data);
-}
-
-/// Writes the header row: what `encode` writes before the points. Asserts
-/// that `plot` has variables.
-pub fn writeHeader(w: *Io.Writer, plot: Plot) Io.Writer.Error!void {
     assert(plot.result.varnames.len > 0);
     for (plot.result.varnames, 0..) |name, i| {
         if (i > 0) try w.writeByte(',');
@@ -34,15 +25,8 @@ pub fn writeHeader(w: *Io.Writer, plot: Plot) Io.Writer.Error!void {
         } else try field(w, name, "");
     }
     try w.writeByte('\n');
-}
-
-/// Writes one line per point of `rows` (`stride` f64s each): what `encode`
-/// writes after the header. Asserts that `rows` holds whole points.
-pub fn writeRows(w: *Io.Writer, stride: usize, rows: []const f64) Io.Writer.Error!void {
-    assert(stride > 0);
-    assert(rows.len % stride == 0);
-    for (0..rows.len / stride) |k| {
-        for (rows[k * stride ..][0..stride], 0..) |x, i| {
+    for (0..plot.result.npoints) |pt| {
+        for (plot.point(pt), 0..) |x, i| {
             if (i > 0) try w.writeByte(',');
             try w.print("{e}", .{x});
         }

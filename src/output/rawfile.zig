@@ -1,15 +1,12 @@
 //! ngspice raw file header and binary body: a validated plot in, the text
 //! header then the samples as native-endian f64 out. ascii_raw.zig writes
-//! the same header before its text values; `Session` writes it in two halves
-//! around a point count it fills in after streaming the rows.
+//! the same header before its text values.
 //! Cites: ngspice 44 manual §17.5 (raw file format), as ngspice writes it.
 //!
 //! Contents:
 //! - `pub const Body = enum { binary, ascii }`
 //! - `pub fn encode(w: *Io.Writer, plot: Plot) Io.Writer.Error!void`
 //! - `pub fn writeHeader(w: *Io.Writer, plot: Plot, body: Body) Io.Writer.Error!void`
-//! - `pub fn writeHeaderHead(w: *Io.Writer, plot: Plot) Io.Writer.Error!void`
-//! - `pub fn writeHeaderTail(w: *Io.Writer, plot: Plot, body: Body) Io.Writer.Error!void`
 
 const std = @import("std");
 const Io = std.Io;
@@ -29,30 +26,14 @@ pub fn encode(w: *Io.Writer, plot: Plot) Io.Writer.Error!void {
 }
 
 /// Writes the raw header up to and including `Binary:` or `Values:`. The
-/// date is fixed so output is reproducible. Reads no samples, so a streamed
-/// plot's empty data is fine. Asserts that `plot` has variables.
+/// date is fixed so output is reproducible. Asserts that `plot` has variables.
 pub fn writeHeader(w: *Io.Writer, plot: Plot, body: Body) Io.Writer.Error!void {
-    try writeHeaderHead(w, plot);
-    try w.print("{d}", .{plot.result.npoints});
-    try writeHeaderTail(w, plot, body);
-}
-
-/// The header up to the point count: everything through `No. Points: `.
-/// Asserts that `plot` has variables.
-pub fn writeHeaderHead(w: *Io.Writer, plot: Plot) Io.Writer.Error!void {
     assert(plot.result.varnames.len > 0);
     try w.print("Title: {s}\n", .{plot.title});
     try w.writeAll("Date: Thu Jan  1 00:00:00 1970\n");
     try w.print("Plotname: {s}\n", .{plot.result.plotname});
     try w.writeAll(if (plot.result.is_complex) "Flags: complex\n" else "Flags: real\n");
-    try w.print("No. Variables: {d}\nNo. Points: ", .{plot.result.varnames.len});
-}
-
-/// The header after the point count: the variable table and the body marker.
-/// Asserts that `plot` has variables.
-pub fn writeHeaderTail(w: *Io.Writer, plot: Plot, body: Body) Io.Writer.Error!void {
-    assert(plot.result.varnames.len > 0);
-    try w.writeAll("\nVariables:\n");
+    try w.print("No. Variables: {d}\nNo. Points: {d}\nVariables:\n", .{ plot.result.varnames.len, plot.result.npoints });
     for (plot.result.varnames, 0..) |name, i| try w.print("\t{d}\t{s}\t{s}\n", .{ i, name, varType(name) });
     try w.writeAll(switch (body) {
         .binary => "Binary:\n",
