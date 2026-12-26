@@ -318,31 +318,46 @@ pub const Answers = struct {
     fn withInside(answers: *Answers, built: *const Built, solved: Result, named: Result) Allocator.Error!Result {
         const arena = answers.arena;
         const scale = solved.varnames.len - built.circuit.unknown_count;
-        var result = named;
-        for (answers.saved) |*one| {
+        var rows: std.ArrayList(u32) = .empty;
+        var asked: std.ArrayList([]const u8) = .empty;
+        for (answers.saved, 0..) |one, row| {
             if (one.column[0] != '@' or !std.mem.endsWith(u8, one.column, "]")) continue;
             const open = std.mem.findScalar(u8, one.column, '[') orelse continue;
-            const batch_row, const instance = built.names.find(one.column[1..open]) orelse continue;
+            try rows.append(arena, @intCast(row));
+            try asked.append(arena, one.column[1..open]);
+        }
+        if (rows.items.len == 0) return named;
+        const places = try built.names.find(arena, asked.items);
+        var columns: std.ArrayList([]const u8) = try .initCapacity(arena, rows.items.len);
+        const points = named.npoints;
+        const worked_out = try arena.alloc(f64, rows.items.len * points);
+        for (rows.items, asked.items, places) |row, name, place| {
+            const batch_row, const instance = place orelse continue;
+            const one = &answers.saved[row];
             const batch = built.circuit.batches[batch_row];
             const offers = device.insideOf(batch);
             one.offers = offers;
-            const row = for (offers, 0..) |offer, at| {
-                if (std.ascii.eqlIgnoreCase(std.mem.span(offer), one.column[open + 1 .. one.column.len - 1])) break at;
+            const which = for (offers, 0..) |offer, at| {
+                if (std.ascii.eqlIgnoreCase(std.mem.span(offer), one.column["@[".len + name.len .. one.column.len - 1])) break at;
             } else continue;
             one.found = true;
-            const stride = result.varnames.len;
-            result.varnames = try std.mem.concat(arena, []const u8, &.{ result.varnames, &.{one.column} });
-            const data = try arena.alloc(f64, result.npoints * (stride + 1));
+            const values = try arena.alloc(f64, offers.len * points);
             // The arena takes the last of its blocks back.
-            const values = try arena.alloc(f64, offers.len * result.npoints);
             defer arena.free(values);
             try device.inside(arena, batch, instance, .{ .data = solved.data, .stride = solved.varnames.len, .first = scale }, values);
-            for (0..result.npoints, values[row * result.npoints ..][0..result.npoints]) |point, value| {
-                @memcpy(data[point * (stride + 1) ..][0..stride], result.data[point * stride ..][0..stride]);
-                data[point * (stride + 1) + stride] = value;
-            }
-            result.data = data;
+            @memcpy(worked_out[columns.items.len * points ..][0..points], values[which * points ..][0..points]);
+            columns.appendAssumeCapacity(one.column);
         }
+        const stride = named.varnames.len;
+        const wide = stride + columns.items.len;
+        const data = try arena.alloc(f64, points * wide);
+        for (0..points) |point| {
+            @memcpy(data[point * wide ..][0..stride], named.data[point * stride ..][0..stride]);
+            for (data[point * wide + stride ..][0..columns.items.len], 0..) |*into, column| into.* = worked_out[column * points + point];
+        }
+        var result = named;
+        result.varnames = try std.mem.concat(arena, []const u8, &.{ named.varnames, columns.items });
+        result.data = data;
         return result;
     }
 
@@ -485,6 +500,7 @@ fn totals(arena: Allocator, spectrum: Result) Allocator.Error!?Result {
 /// device is read, the one thing a plot has not got by itself.
 fn savedNames(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, bool } {
     var list: std.ArrayList(Saved) = .empty;
+    var inside: std.StringHashMapUnmanaged(void) = .empty;
     var all = false;
     var names_some = false;
     for (evaluator.outline.controls.items) |control| if (control.kind == .save or control.kind == .print or control.kind == .measure) {
@@ -496,9 +512,7 @@ fn savedNames(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, b
                 names_some = names_some or control.kind == .save;
                 const column = try arena.dupe(u8, word);
                 _ = std.ascii.lowerString(column, column);
-                for (list.items) |known| {
-                    if (std.mem.eql(u8, known.column, column)) break;
-                } else try list.append(arena, .{ .column = column, .place = place });
+                if (!(try inside.getOrPut(arena, column)).found_existing) try list.append(arena, .{ .column = column, .place = place });
                 continue;
             }
             if (control.kind != .save) {
@@ -540,23 +554,45 @@ fn savedNames(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, b
 /// `saved` names; marks those found. A result that has none of them, like
 /// a noise spectrum, stays whole.
 fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Result {
+    var asked: naming.Asked = .{};
+    const firsts = try arena.alloc(u32, saved.len);
+    for (saved, firsts, 0..) |one, *first, row| first.* = try asked.put(arena, one.column, @intCast(row));
+    // Of each column every row that asks for it, the row first: they stand in the order they are asked for.
+    var hits: std.ArrayList([2]u32) = .empty;
+    var bare: std.ArrayList(u8) = .empty;
+    for (result.varnames, 0..) |name, column| {
+        const at: u32 = @intCast(column);
+        if (asked.get(name)) |row| try hits.append(arena, .{ row, at });
+        // A name read as a node's voltage, of a column that is no voltage: `s_1_1`, `onoise_spectrum`.
+        if (std.mem.findScalar(u8, name, '(') == null) {
+            bare.clearRetainingCapacity();
+            try bare.print(arena, "v({s})", .{name});
+            if (asked.get(bare.items)) |row| try hits.append(arena, .{ row, at });
+        }
+        // One of the sidebands of what is asked for: `v(out)_h0`.
+        var from: usize = 0;
+        while (std.mem.findPos(u8, name, from, "_h")) |cut| : (from = cut + 1) {
+            if (asked.get(name[0..cut])) |row| try hits.append(arena, .{ row, at });
+        }
+    }
+    std.mem.sort([2]u32, hits.items, {}, isEarlier);
     var columns: std.ArrayList(usize) = .empty;
-    for (saved) |*one| for (result.varnames, 0..) |name, at| if (std.mem.eql(u8, name, one.column) or isBare(name, one.column) or isSideband(name, one.column)) {
-        if (std.mem.findScalar(usize, columns.items, at) == null) try columns.append(arena, at);
-        one.found = true;
-    };
+    var is_taken: std.DynamicBitSetUnmanaged = try .initEmpty(arena, result.varnames.len);
+    var is_met: std.DynamicBitSetUnmanaged = try .initEmpty(arena, saved.len);
+    for (hits.items) |hit| {
+        is_met.set(hit[0]);
+        if (is_taken.isSet(hit[1])) continue;
+        is_taken.set(hit[1]);
+        try columns.append(arena, hit[1]);
+    }
+    for (saved, firsts) |*one, first| one.found = one.found or is_met.isSet(first);
     if (columns.items.len == 0) return result;
     const is_scale = result.npoints != 1 or !std.mem.eql(u8, result.plotname, "Operating Point");
     if (is_scale and columns.items[0] != 0) try columns.insert(arena, 0, 0);
     return naming.picked(arena, result, columns.items);
 }
 
-/// Whether `column`, a name read as a node's voltage, is of a column that is no voltage: `s_1_1`, `onoise_spectrum`.
-fn isBare(name: []const u8, column: []const u8) bool {
-    return column.len == name.len + "v()".len and column[0] == 'v' and std.mem.eql(u8, name, column[2 .. column.len - 1]);
-}
-
-/// Whether `name` is `column` at one of its sidebands: `v(out)_h-1`.
-fn isSideband(name: []const u8, column: []const u8) bool {
-    return std.mem.startsWith(u8, name, column) and std.mem.startsWith(u8, name[column.len..], "_h");
+/// Whether hit `a`, the row that asks and the column, stands before `b`.
+fn isEarlier(_: void, a: [2]u32, b: [2]u32) bool {
+    return if (a[0] != b[0]) a[0] < b[0] else a[1] < b[1];
 }
