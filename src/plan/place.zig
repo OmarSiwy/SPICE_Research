@@ -216,7 +216,9 @@ fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Feat
     at.* = .unknowns;
     set(plan, .unknowns, try factoring.unknownsOf(problem, overrides));
     at.* = .ordering;
-    set(plan, .ordering, try factoring.orderingOf(what, problem, overrides));
+    const registered_ordering = registeredOr(planning.Ordering, overrides.ordering, .minimum_degree, .nested_dissection, .nested_dissection, problem);
+    const filling = factoring.orderingByCounts(registered_ordering, problem);
+    set(plan, .ordering, try factoring.orderingInLanes(filling, what, problem, overrides));
     const priced = factoring.pricedUnder(problem, plan.where.ordering);
     const features = &priced;
 
