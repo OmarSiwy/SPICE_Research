@@ -368,14 +368,14 @@ pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, fo
     var weigher: Weigher = try .init(arena, context, alone, wires);
     if (found) {
         try weigher.look(alone.x);
-        if (try wires.find(weigher.stage.cells, 0, 1) == 0) return .{ .verdict = .stands };
+        if (try wires.find(weigher.stage.cells, 0, 1, .hidden) == 0) return .{ .verdict = .stands };
         const verdict = try weigher.letGo(gpa, context, alone, true);
         if (verdict != .lost) return .{ .verdict = verdict, .charged = weigher.charged };
     }
     // Only the slow rise puts a charge right that hangs on the path: held and let go it would be told where nobody knows it.
     if (weigher.bent) return .{ .verdict = .lost, .charged = weigher.charged };
     // The wires stay the ones of the start: one that is held at a wrong level may have its diode open.
-    const count = try wires.find(weigher.rest.cells, 0, 1);
+    const count = try wires.find(weigher.rest.cells, 0, 1, .all);
     if (count == 0) return .{ .verdict = .lost };
     var missing: ?solver.nonlinear.balance.Missing = null;
     const volts = try arena.alloc(f64, count);

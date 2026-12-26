@@ -47,7 +47,7 @@ const laneIndex = core.lanes.laneIndex;
 
 /// How a circuit begins to settle: from the volts it is given, its sources as they are or raised by shares, or at rest already but for the level of its islands,
 /// which is then found without time or not at all.
-pub const Begins = enum { as_it_is, raised, at_rest, held };
+pub const Begins = enum { as_it_is, raised, at_rest };
 
 /// A circuit that shares everything with another but its production models'
 /// cards, which read a `gmin` of its own.
@@ -122,7 +122,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         // device that is closed over its inner nodes has resistors that no pivot shows.
         if (!context.layout.closed and batch.numeric.pivotRatio(lane) * digits_share < 1) continue;
         if (batch.wires == null) batch.wires = try .init(gpa, context.circuit, context.layout.opened(), context.system.voltage);
-        if (try batch.wires.?.find(batch.stage.cells, lane, lanes) == 0) continue;
+        if (try batch.wires.?.find(batch.stage.cells, lane, lanes, .hidden) == 0) continue;
         var alone: @TypeOf(batch.*) = try .init(gpa, context, 1);
         defer alone.deinit(gpa);
         try takeLane(gpa, context, batch, &alone, lane);
@@ -224,14 +224,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             if (!rests and !context.circuit.isLinear()) {
                 // The rest of the circuit climbs with them held at 0 V, and they are let go from there.
                 climbed = try climbHolding(gpa, context, &alone, islands);
-                const held = try gpa.dupe(f64, alone.x);
-                defer gpa.free(held);
                 rests = climbed and try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, islands, island_of, .as_it_is);
-                // Time says nothing of a loop without any, a source that reads its own output through a capacitor: let go by shares (DECISIONS C19).
-                if (climbed and !rests and !raised) {
-                    @memcpy(alone.x, held);
-                    rests = try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, islands, island_of, .held);
-                }
             }
             alone.ladder.records[0].adrift = nodes.len > 0;
             if (rests and strays.len > 0) alone.ladder.records[0].stray = strays[0].index();
@@ -332,8 +325,8 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
 
     // Without time where it can be: a linear circuit has one point with these charges, or none.
     const resting: charged.Own(T) = .{ .layout = layout, .system = &system, .stage = &stage, .planes = &planes };
-    if (islands.len > 0 and (circuit.isLinear() or begins == .at_rest or begins == .held)) {
-        return try charged.rest(T, gpa, context, resting, island_of, charge, x, begins == .held) == .rests and !turns(circuit, layout, &stage, x, pool, width, site) and remembered(circuit, layout, own, stage);
+    if (islands.len > 0 and (circuit.isLinear() or begins == .at_rest)) {
+        return try charged.rest(T, gpa, context, resting, island_of, charge, x) == .rests and !turns(circuit, layout, &stage, x, pool, width, site) and remembered(circuit, layout, own, stage);
     }
 
     var options: newton.Options = .of(context.accuracy);
@@ -401,7 +394,7 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
         for (islands) |node| charge[node.index()] -= h * planes.residual[node.index()];
         // In so short a time a slow node has not moved either: what rests is found without time from here, or the steps go on.
         if (balances) @memcpy(stood, x);
-        if (balances) switch (try charged.rest(T, gpa, context, resting, island_of, charge, x, false)) {
+        if (balances) switch (try charged.rest(T, gpa, context, resting, island_of, charge, x)) {
             // Nothing confirms it, so it is believed when no node can still be on its way.
             .unsure => if (h >= step_last) return remembered(circuit, layout, own, stage) else {
                 asked_from = step_last;

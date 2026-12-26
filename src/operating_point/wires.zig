@@ -7,11 +7,12 @@
 //! Contents:
 //! - `pub const none`: an unknown of no such wire.
 //! - `pub const share`: how much weaker than another a link may be before it is lost beside that.
+//! - `pub const Which = enum`: whether nodes alone count.
 //! - `pub const Wires = struct`: the tables, and what the last look found.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, voltage: []const bool) Allocator.Error!Wires`
 //!     - `pub fn deinit(wires: *Wires) void`
 //!     - `pub fn entry(wires: *const Wires, index: usize, unknown: usize, instance: usize) u32`
-//!     - `pub fn find(wires: *Wires, cells: []const f64, lane: usize, lanes: usize) Allocator.Error!usize`
+//!     - `pub fn find(wires: *Wires, cells: []const f64, lane: usize, lanes: usize, which: Which) Allocator.Error!usize`
 //! - `pub fn unknownOf(node: core.circuit.NodeId, ground: u32) u32`: a node's unknown, or `ground`.
 
 const std = @import("std");
@@ -27,6 +28,9 @@ pub const none = std.math.maxInt(u32);
 
 /// A link of less than this share of the strongest on either side says nothing in a matrix that has both: seven digits are left of it.
 pub const share = 1e-9;
+
+/// Whether nodes alone count where no wire is: their rows hide nothing, but nothing may hold them.
+pub const Which = enum { hidden, all };
 
 /// The tables of one circuit, and the wires of the last look.
 pub const Wires = struct {
@@ -99,9 +103,9 @@ pub const Wires = struct {
         return wires.layout.entries[offsets.first_unknown + unknown * offsets.instance_count + instance];
     }
 
-    /// Finds the wires where lane `lane` of `lanes` staged `cells`; returns how many, `of` and `first` naming them. Allocates only on the first look.
-    pub fn find(wires: *Wires, cells: []const f64, lane: usize, lanes: usize) Allocator.Error!usize {
-        if (wires.never or wires.areHeld(cells, lane, lanes)) return 0;
+    /// Finds the wires where lane `lane` of `lanes` staged `cells`, nodes alone among them as `which` says; returns how many, `of` and `first` naming them. Allocates only on the first look.
+    pub fn find(wires: *Wires, cells: []const f64, lane: usize, lanes: usize, which: Which) Allocator.Error!usize {
+        if (wires.never or which == .hidden and wires.areHeld(cells, lane, lanes)) return 0;
         const arena = wires.arena.allocator();
         const n: u32 = wires.circuit.unknown_count;
         @memcpy(wires.parent, wires.sourced);
@@ -144,7 +148,7 @@ pub const Wires = struct {
             }
         }.before);
         for (rest) |link| wires.join(link);
-        return wires.name(arena);
+        return wires.name(arena, which);
     }
 
     // ---- private ----
@@ -198,11 +202,11 @@ pub const Wires = struct {
 
     /// Numbers the sets that do not end with ground. A node alone has no row that hides what holds it: where there is nothing else no level is hidden.
     /// Beside a wire it may hang on that.
-    fn name(wires: *Wires, arena: Allocator) Allocator.Error!usize {
+    fn name(wires: *Wires, arena: Allocator, which: Which) Allocator.Error!usize {
         const n: usize = wires.circuit.unknown_count;
         const ground = rootOf(wires.parent, @intCast(n));
         wires.first.clearRetainingCapacity();
-        for (0..n) |unknown| {
+        if (which == .hidden) for (0..n) |unknown| {
             const root = rootOf(wires.parent, @intCast(unknown));
             if (root != ground and wires.strongest[root] != 0) break;
         } else return 0;

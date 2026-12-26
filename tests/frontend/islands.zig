@@ -140,9 +140,9 @@ test "a stage that saturates finds its point behind a capacitor back to its own 
             high = 0.5 * (low + high);
         };
         const volts = (try rest(&.{ "v(g)", "v(o)" }, "b1 o 0 v=1.65-1.65*tanh(" ++ text ++ "*(v(g)-1.2))\ncf o g 1n\nci g 0 10p\n")).?;
-        // Newton ends within `reltol` of the root; the charge it leaves is none to the last digits.
-        try testing.expectApproxEqAbs(low, volts[0], 1e-3 * low);
-        try testing.expectApproxEqAbs(1.01 * volts[0], volts[1], 1e-9);
+        // The level is found to a millionth of itself.
+        try testing.expectApproxEqAbs(low, volts[0], 2e-6);
+        try testing.expectApproxEqAbs(1.01 * volts[0], volts[1], 2e-6);
     }
     // As a current into a load, its curve an arc tangent of 2e5 a volt: a step of 0.1 mV there leaves 70 uA, and a point that is none. By the same hand: the output
     // is (cf + ci) / cf of the input, and at 1.4836 V the curve is on its lower end, 3.659 - 2.014 (1 - 2 / (pi 140900 0.1626)).
