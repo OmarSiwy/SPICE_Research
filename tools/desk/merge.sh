@@ -59,7 +59,7 @@ netlists() {
   # The ledger's 28 lines that need the command alone, 50 s: naming many coils took 40 times as long for ten merges, and nobody had asked. A line that moves by over half a
   # per cent, up or down, ends it: one that is meant is renewed by name in the branch (`ledger.py expect`).
   if [ -e research/cleanup/judge.py ]; then echo "$commit" > "$logs/programs/commit"
-    say "$d/busy.sh" python3 research/audit/ledger.py counts research/audit/baseline.json "$logs/programs" || return 1; fi
+    say "$d/busy.sh" env BUSY_SLOT=0 python3 research/audit/ledger.py counts research/audit/baseline.json "$logs/programs" || return 1; fi
   # IHP's kit from its own files, its devices and sizes against ngspice with the kit's own models, compiled by openvaf-r: 9 s.
   [ ! -e research/frontend/ihp.py ] || say "$d/busy.sh" env IHP_SG13G2="$HOME/pdks/IHP-Open-PDK/ihp-sg13g2" OPENVAF="$d/../../../roots/openvaf-r/bin/openvaf-r" python3 research/frontend/ihp.py "$spice" /nix/store/mclawsglbgvysxshnl8rx09d1k7ld8bn-ngspice-45/bin/ngspice "$d/../ng47/oracle/ng/bin/ngspice" || return 1
 }
