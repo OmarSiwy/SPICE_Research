@@ -28,7 +28,7 @@ const measure_card = @import("measure_card.zig");
 pub const lanes = @import("lanes.zig");
 /// The sparsity pattern and the slot map of pull-style assembly.
 pub const pattern = @import("pattern.zig");
-/// Precision roles and the float types each may be carried in.
+/// The float types a plan may pick for a preconditioner.
 pub const precision = @import("precision.zig");
 /// Requirement codes R1 to R11 and the check that a combination meets them.
 pub const requirements = @import("requirements.zig");

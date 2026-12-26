@@ -15,7 +15,7 @@
 //! - `pub const Evidence = enum(u8)`: what a number rests on.
 //! - `pub const Sample = struct`: the runs a measured number is the median of.
 //! - `pub const Calibration = struct`: when and by what a file was measured.
-//! - `pub const TimeRow`, `ScalingRow`, `WidthRow`, `SolveFormRow`: measured rows.
+//! - `pub const TimeRow`, `ScalingRow`, `SolveFormRow`: measured rows.
 //! - `pub const HostModel`, `HostFactor`, `Host`: the host side.
 //! - `pub const Machine = struct`: one host and its calibration.
 //! - `pub const Flaw = enum(u8)`: why a machine cannot be planned on.
@@ -85,24 +85,12 @@ pub const ScalingRow = struct {
     sample: ?Sample = null,
 };
 
-/// One device model's evaluation pass on one core at one SIMD width.
-pub const WidthRow = struct {
-    width: exec.Width,
-    /// Instances of the pass.
-    size: u64,
-    microseconds: f64,
-    evidence: Evidence,
-    sample: ?Sample = null,
-};
-
 /// One device model on the host.
 pub const HostModel = struct {
     /// The model's kernel name: the key `Features.models` uses.
     kernel: []const u8,
     /// The SIMD width this kernel ran fastest at.
     width: ?Known(exec.Width) = null,
-    /// The passes `width` is the fastest of, for a model evaluated in lanes: one row a width.
-    widths: []const WidthRow = &.{},
     /// One evaluation pass on one core at `width`, by instance count.
     evaluate: []const TimeRow = &.{},
     /// Sorted by `threads`, strictly ascending.
@@ -152,11 +140,6 @@ pub const Host = struct {
     name: []const u8,
     /// Cores the thread pool may use; a plan never asks for more threads.
     cores: ?Known(u32) = null,
-    sockets: ?Known(u32) = null,
-    memory_channels: ?Known(u32) = null,
-    numa_nodes: ?Known(u32) = null,
-    /// Measured stream bandwidth of all sockets together.
-    stream_gigabytes_per_second: ?Known(f64) = null,
     factor: HostFactor = .{},
     models: []const HostModel = &.{},
 };
@@ -226,14 +209,11 @@ pub fn write(machine: Machine, writer: *std.Io.Writer) std.Io.Writer.Error!void 
 /// positive values are preconditions of the planner.
 pub fn flaw(machine: *const Machine) ?Flaw {
     const host = &machine.host;
-    for ([_]?Known(u32){ host.cores, host.sockets, host.memory_channels, host.numa_nodes }) |count| {
-        if (count) |known| if (known.value == 0) return .value_not_positive;
-    }
+    if (host.cores) |known| if (known.value == 0) return .value_not_positive;
     const factor = &host.factor;
     for ([_]?Known(f64){ factor.nanoseconds_per_pair, factor.nanoseconds_per_entry, factor.nanoseconds_per_solve_entry, factor.nanoseconds_per_lane_operation, factor.nanoseconds_per_lane_unknown }) |price| {
         if (price) |known| if (!positive(known.value)) return .value_not_positive;
     }
-    if (host.stream_gigabytes_per_second) |rate| if (!positive(rate.value)) return .value_not_positive;
     if (scalingFlaw(host.factor.scaling)) |found| return found;
     for (host.factor.solve_forms, 0..) |row, index| {
         if (row.form == .replay or row.right_hand_sides_min == 0 or !positive(row.gain)) return .value_not_positive;
@@ -243,10 +223,6 @@ pub fn flaw(machine: *const Machine) ?Flaw {
         for (host.models[0..index]) |earlier| if (std.mem.eql(u8, earlier.kernel, model.kernel)) return .key_repeated;
         if (timeFlaw(model.evaluate)) |found| return found;
         if (scalingFlaw(model.scaling)) |found| return found;
-        for (model.widths, 0..) |row, at| {
-            if (row.size == 0 or !positive(row.microseconds)) return .value_not_positive;
-            for (model.widths[0..at]) |earlier| if (earlier.width == row.width) return .key_repeated;
-        }
     }
     if (!samplesValid(machine.*)) return .sample_invalid;
     return null;
@@ -325,13 +301,13 @@ test "write then parse gives the machine back, and unknown fields stay absent" {
     var text: std.Io.Writer.Allocating = .init(gpa);
     defer text.deinit();
     try write(test_machine, &text.writer);
-    try std.testing.expect(std.mem.find(u8, text.written(), "sockets") == null);
+    try std.testing.expect(std.mem.find(u8, text.written(), "nanoseconds_per_entry") == null);
 
     const source = try arena_state.allocator().dupeSentinel(u8, text.written(), 0);
     var diagnostics: std.zon.parse.Diagnostics = undefined;
     const read = try parse(gpa, arena_state.allocator(), source, &diagnostics);
     try std.testing.expectEqualDeep(test_machine, read);
-    try std.testing.expectEqual(@as(?Known(u32), null), read.host.sockets);
+    try std.testing.expectEqual(null, read.host.factor.nanoseconds_per_entry);
 }
 
 test "parse refuses a field the schema does not know" {
@@ -340,7 +316,7 @@ test "parse refuses a field the schema does not know" {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     var diagnostics: std.zon.parse.Diagnostics = undefined;
-    const misspelt = ".{ .host = .{ .name = \"h\", .socket = .{ .value = 1, .evidence = .measured } } }";
+    const misspelt = ".{ .host = .{ .name = \"h\", .core = .{ .value = 1, .evidence = .measured } } }";
     try std.testing.expectError(error.ParseZon, parse(gpa, arena_state.allocator(), misspelt, &diagnostics));
 }
 

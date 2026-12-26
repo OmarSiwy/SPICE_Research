@@ -21,7 +21,7 @@ pub fn request(requests: *sched.Requests, session: Session, query: core.Query) c
             const table = @field(session.parameters, @tagName(tag));
             assert(query.params < table.len);
             const params = table[query.params];
-            const row = requests.request(.{ .query = query, .pattern = .from(0) });
+            const row = requests.request(query);
             const needs = A.depends(params);
             for (needs.analyses[0..needs.count], needs.params[0..needs.count]) |needed, needed_params| {
                 const prerequisite = request(requests, session, .{ .analysis = tagByName(needed), .params = needed_params });

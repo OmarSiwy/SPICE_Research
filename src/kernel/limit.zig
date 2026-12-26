@@ -93,10 +93,6 @@ pub fn Shift(comptime D: type) type {
     };
 }
 
-comptime {
-    assert(core.precision.allowed(.answer, .double));
-}
-
 // ---- private ----
 
 /// How many `g` outputs device `D` stages in `linearize`.

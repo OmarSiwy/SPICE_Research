@@ -8,8 +8,7 @@
 //! Cites: docs/FRONTEND.md section 7. The larger checks, whole corpora and
 //! ngspice's own answers, are `research/frontend/`.
 //!
-//! Contents:
-//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+//! Contents: tests only.
 
 const std = @import("std");
 const testing = std.testing;
@@ -21,11 +20,13 @@ const device = @import("device");
 const frontend = @import("frontend");
 const output = @import("output");
 const model_cards = @import("model_cards");
-const plan = @import("plan");
 const run = @import("run");
+const asks = @import("asked.zig");
+const machine = asks.machine;
+const Unpinned = asks.Unpinned;
+const answer = asks.answer;
+const answerWith = asks.answerWith;
 const Circuit = core.circuit.Circuit;
-
-const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
 
 /// A deck read and built on `workers` workers; what was said is printed when the test fails.
 const Read = struct {
@@ -53,11 +54,6 @@ const Read = struct {
 
 /// Whether a deck that is refused says why: off in the tests that refuse many.
 var tells = true;
-
-/// Pins nothing.
-const Unpinned = struct {
-    pub fn prepare(_: Unpinned, _: *run.Session) void {}
-};
 
 /// A deck of one of everything this build runs, for the tests that damage it.
 const everything =
@@ -186,26 +182,6 @@ fn writeBoth(arena: Allocator, source: std.Random, deck: *std.ArrayList(u8), dum
         card, used[card], widths[card % widths.len], @as([]const u8, if (card < widths.len) "type=1 vto=0.5 kp=2 lambda=0.5" else "type=-1 vto=-0.5 kp=1"),
     });
     try dump.appendSlice(arena, elements.items);
-}
-
-/// Everything the deck `text` asks for, run on one worker; in `arena`.
-fn answer(arena: Allocator, text: []const u8) !frontend.Simulated {
-    var notes: frontend.Notes = .init(testing.allocator);
-    defer notes.deinit();
-    return answerWith(arena, &notes, text);
-}
-
-/// `answer`, and into `notes` what was said on the way.
-fn answerWith(arena: Allocator, notes: *frontend.Notes, text: []const u8) !frontend.Simulated {
-    const gpa = testing.allocator;
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
-    var deck = try frontend.readText(gpa, testing.io, &pool, notes, "deck", text);
-    defer deck.deinit();
-    var memory: run.Memory = .init(gpa, testing.io);
-    defer memory.deinit();
-    return deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, Unpinned{});
 }
 
 /// Column `name` of the last point of `result`.
@@ -594,6 +570,48 @@ test "the parameters a model does not know are told in one sentence, once of all
         _ = try answerWith(a, &notes, try a.print("unknown\nv1 a 0 1\nm1 a a 0 0 n\nm2 0 0 a a p\n{s}.op\n", .{case[0]}));
         try testing.expectEqual(case[1].len, notes.rows.items.len);
         for (case[1], notes.rows.items) |due, note| try testing.expect(std.mem.endsWith(u8, note.text, due));
+    }
+}
+
+test "of several H each has its one current" {
+    // Oracle: by hand, volts over ohms; the names are ngspice's, one an element. Equal ones share a batch.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var deck: std.ArrayList(u8) = .empty;
+    try deck.appendSlice(arena.allocator(), "many\nv1 a 0 1\nr0 a 0 1k\n");
+    for (1..6) |k| try deck.print(arena.allocator(), "h{d} b{d} 0 {s}\nr{d} b{d} 0 1k\n", .{ k, k, ([_][]const u8{ "v1 1k", "v1 1k", "v1 3k", "poly(1) v1 0 2k", "poly(1) v1 0 2k" })[k - 1], k, k });
+    try deck.appendSlice(arena.allocator(), ".op\n");
+    const told = (try answer(arena.allocator(), deck.items)).results[0];
+    var currents: usize = 0;
+    for (told.varnames, told.data) |name, amperes| if (std.mem.startsWith(u8, name, "i(h")) {
+        const volts = ([_]f64{ -1, -1, -3, -2, -2 })[currents];
+        currents += 1;
+        try testing.expectEqualStrings(try arena.allocator().print("i(h{d})", .{currents}), name);
+        try testing.expectApproxEqRel(-volts / 1e3, amperes, 1e-9);
+    };
+    try testing.expectEqual(5, currents);
+}
+
+test "what is saved stands in the order it is asked for, each once" {
+    // Oracle: by hand, the order of the cards; the values are those of the whole table. h1 and h2 share a batch.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const deck = "saved\nv1 a 0 1\nr0 a 0 1k\nh1 b1 0 v1 1k\nr1 b1 0 1k\nh2 b2 0 v1 1k\nr2 b2 0 3k\nh3 b3 0 v1 3k\nr3 b3 0 1k\nd1 a c1 d\nr4 c1 0 1k\nx1 a s\n" ++
+        ".subckt s p\nd1 p q d\nr5 q 0 2k\n.ends\n.model d d\n.op\n";
+    const whole = (try answer(a, deck)).results[0];
+    const told = (try answer(a, deck ++ ".save i(h2) @d.x1.d1[vd] v(b3)\n.save v(a) i(h2) @d1[vd]\n.save v(b3,b1) i(h1) @x1.d1[vd] @d1[vd] v(nobody)\n")).results[0];
+    const due = [_][]const u8{ "i(h2)", "@d.x1.d1[vd]", "v(b3)", "v(a)", "@d1[vd]", "v(b1)", "i(h1)", "@x1.d1[vd]" };
+    try testing.expectEqual(due.len, told.varnames.len);
+    for (due, told.varnames) |name, column| try testing.expectEqualStrings(name, column);
+    for (told.varnames, told.data) |name, value| {
+        // A diode's volts are what its anode, at 1 V, has over its cathode.
+        const is_inside = name[0] == '@';
+        const node = if (!is_inside) name else if (std.mem.eql(u8, name, "@d1[vd]")) "v(c1)" else "v(x1.q)";
+        const at = for (whole.varnames, 0..) |other, at| {
+            if (std.mem.eql(u8, other, node)) break at;
+        } else return error.NoColumn;
+        try testing.expectApproxEqAbs(if (is_inside) 1 - whole.data[at] else whole.data[at], value, 1e-12);
     }
 }
 
