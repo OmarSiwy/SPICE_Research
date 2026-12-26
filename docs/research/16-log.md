@@ -581,6 +581,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault, loud, mended: a comparator by a logistic had no operating point | `1/(1+exp(1000*(2-v(g))))` starts at 0 V with one over e^2000, whose slope was no number. What overflows has the slope 0 now: 619 of 1,694 points of steep functions without an answer, 861 before, none wrong; 0.05% on formulas alone, 0 on `cards` | NL39; `research/frontend/steep.py`; found by `solver` |
+| tried, closed: large numbers of a formula by their logarithm | all 1,694 right, 2.2% on `cards` where half a per cent was the line; three forms before it cost 4.8 to 29% | `nl-logarithm`, branch `exp-by-logarithm` |
+| ngspice's, silent: `ln(1+exp(x))` is 227.96 for every larger x | it holds `exp` at 1e99; at a steepness of 1,000 a volt past the step reads 228 for 1,000 | `ptfuncs.c`, `PTexp` |
 | done: IHP's resistors and its varactor | `r3_cmc` and `mosvar` are in `-Dmodels=all`: 135 and 240 benches of the kit's own cards within 1e-3 of ngspice 45 with the kit's Verilog-A, over three temperatures, `.dc`, `.ac` to 100 GHz, noise and a step | NL38; `research/frontend/ihp.py` |
 | fault of ours, never on main: `type=1` written on a card whose type says no sign | the depletion of an `r3_cmc` had the wrong sign, up to 15% of its current; the kit's cards all but hide it, 6e-6. Found on a card of our own. The twelve other models reached so have 1 as their own default: the same | `cards.zig`; NL38 |
 | fault in VerA, mended: `$simparam("shrink")` was 1 | every length of an `r3_cmc` 1% short | pin 54b611d9 |
