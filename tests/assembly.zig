@@ -18,6 +18,7 @@ const exec = @import("exec");
 const probe = @import("probe");
 const device = @import("device");
 const assembly = @import("assembly");
+const kernel = @import("kernel");
 const shared_example = @import("shared_example.zig");
 const contract = device.contract;
 const Circuit = core.circuit.Circuit;
@@ -113,6 +114,12 @@ const Run = struct {
         run.x[laneIndex(Nodes.vdd.index(), lane, lanes)] = 5.0;
         run.x[laneIndex(Nodes.g.index(), lane, lanes)] = 1.0;
         for (reduced(run.circuit), fixture.circuit.x) |unknown, value| run.x[laneIndex(unknown, lane, lanes)] = value;
+    }
+
+    /// Stages every batch at `x`: a limiter whose last point was `x` leaves it there.
+    fn evaluate(run: *Run, pool: *exec.Pool, width: exec.Width) void {
+        assembly.seedLimits(&run.circuit, run.layout, &run.stage, run.x, pool);
+        for (std.enums.values(core.circuit.ValuePlane)) |plane| assembly.linearize(plane, &run.circuit, run.layout, &run.stage, run.x, pool, width, run.site());
     }
 
     fn site(run: *Run) assembly.Site {
@@ -324,7 +331,7 @@ test "the staged planes at the operating point match the collection's f, q, G an
     defer pool.deinit(gpa);
     var run: Run = try .init(gpa, .reference, 1);
     defer run.deinit(gpa);
-    assembly.evaluate(.linearize, &run.circuit, run.layout, &run.stage, run.x, &pool, .w1, run.site());
+    run.evaluate(&pool, .w1);
     var dense = try scatter(gpa, &run, 0);
     defer dense.deinit(gpa);
 
@@ -357,7 +364,7 @@ test "pulled planes equal a naive scatter in contribution order, bitwise, for 1 
         defer reference.deinit(gpa);
         reference.x[0 * lane_count + 1] = std.math.nan(f64);
         reference.x[1 * lane_count + 2] += 0.03;
-        assembly.evaluate(.linearize, &reference.circuit, reference.layout, &reference.stage, reference.x, &single, .w1, reference.site());
+        reference.evaluate(&single, .w1);
 
         inline for (.{ contract.Plane.f, contract.Plane.q, contract.Plane.g, contract.Plane.c }) |plane| {
             const list = try contributions(gpa, reference.circuit, reference.layout, plane);
@@ -395,7 +402,7 @@ test "pulled planes equal a naive scatter in contribution order, bitwise, for 1 
 
             const first = try gpa.alloc(f64, expected.len);
             defer gpa.free(first);
-            assembly.assemble(map, reference.stage, first, &single, .w1, reference.site());
+            kernel.reduce.run(&single, .w1, map, reference.stage.cells, first, lane_count);
             try expectSameSums(expected, first);
             for ([_]u32{ 1, 3 }) |worker_count| for (std.enums.values(exec.Width)) |width| {
                 var pool: exec.Pool = try .init(gpa, testing.io, worker_count);
@@ -403,12 +410,12 @@ test "pulled planes equal a naive scatter in contribution order, bitwise, for 1 
                 var run: Run = try .init(gpa, which, lane_count);
                 defer run.deinit(gpa);
                 @memcpy(run.x, reference.x);
-                assembly.evaluate(.linearize, &run.circuit, run.layout, &run.stage, run.x, &pool, width, run.site());
+                run.evaluate(&pool, width);
                 try expectSameBits(reference.stage.cells, run.stage.cells);
                 const pulled = try gpa.alloc(f64, expected.len);
                 defer gpa.free(pulled);
                 @memset(pulled, -1);
-                assembly.assemble(map, run.stage, pulled, &pool, width, run.site());
+                kernel.reduce.run(&pool, width, map, run.stage.cells, pulled, lane_count);
                 try expectSameBits(first, pulled);
             };
         }
@@ -423,37 +430,26 @@ test "each lane of a staged batch equals its own run alone, a NaN lane included"
     const lane_count = 4;
     var pool: exec.Pool = try .init(gpa, testing.io, 2);
     defer pool.deinit(gpa);
-    inline for (.{ contract.Mode.linearize, contract.Mode.residual }) |mode| {
-        var batch: Run = try .init(gpa, .reference, lane_count);
-        defer batch.deinit(gpa);
-        batch.x[Nodes.d.index() * lane_count + 1] = std.math.nan(f64);
-        batch.x[Nodes.out.index() * lane_count + 2] = std.math.inf(f64);
-        batch.x[Nodes.g.index() * lane_count + 3] = 0.2;
-        assembly.evaluate(mode, &batch.circuit, batch.layout, &batch.stage, batch.x, &pool, .w4, batch.site());
-        for (0..lane_count) |lane| {
-            var alone: Run = try .init(gpa, .reference, 1);
-            defer alone.deinit(gpa);
-            for (alone.x, 0..) |*value, entry| value.* = batch.x[laneIndex(entry, lane, lane_count)];
-            assembly.evaluate(mode, &alone.circuit, alone.layout, &alone.stage, alone.x, &pool, .w1, alone.site());
-            // `residual` stages into the first cells of each batch's range; the rest keep
-            // whatever the allocator left, so only the staged columns are compared.
-            for (batch.circuit.batches, batch.layout.offsets) |shape, offsets| {
-                const record = device.layoutOf(device.kindOf(shape));
-                for (0..if (mode == .linearize) record.linearize_count else record.residual_count) |output| {
-                    const wide = device.staging.column(f64, batch.stage.cells, offsets.first_cell, offsets.instance_count, @intCast(output), lane_count);
-                    const one = device.staging.column(f64, alone.stage.cells, offsets.first_cell, offsets.instance_count, @intCast(output), 1);
-                    for (one, 0..) |expected, instance| {
-                        try testing.expectEqual(@as(u64, @bitCast(expected)), @as(u64, @bitCast(wide[laneIndex(instance, lane, lane_count)])));
-                    }
-                }
-            }
+    var batch: Run = try .init(gpa, .reference, lane_count);
+    defer batch.deinit(gpa);
+    batch.x[Nodes.d.index() * lane_count + 1] = std.math.nan(f64);
+    batch.x[Nodes.out.index() * lane_count + 2] = std.math.inf(f64);
+    batch.x[Nodes.g.index() * lane_count + 3] = 0.2;
+    batch.evaluate(&pool, .w4);
+    for (0..lane_count) |lane| {
+        var alone: Run = try .init(gpa, .reference, 1);
+        defer alone.deinit(gpa);
+        for (alone.x, 0..) |*value, entry| value.* = batch.x[laneIndex(entry, lane, lane_count)];
+        alone.evaluate(&pool, .w1);
+        for (alone.stage.cells, 0..) |expected, cell| {
+            try testing.expectEqual(@as(u64, @bitCast(expected)), @as(u64, @bitCast(batch.stage.cells[laneIndex(cell, lane, lane_count)])));
         }
     }
 }
 
-test "the evaluate and assemble regions count batches, instances and slots, whatever the worker count" {
+test "the evaluate region counts batches and instances, whatever the worker count" {
     // Oracle: by hand. The reference circuit has 6 batches and 7 instances; a staging run
-    // at L lanes is 6 calls and 7 L items, and a pull of S slots is 1 call and S L items.
+    // at L lanes is 6 calls and 7 L items.
     comptime std.debug.assert(probe.enabled);
     const gpa = testing.allocator;
     const lane_count = 2;
@@ -462,23 +458,10 @@ test "the evaluate and assemble regions count batches, instances and slots, what
         defer pool.deinit(gpa);
         var run: Run = try .init(gpa, .reference, lane_count);
         defer run.deinit(gpa);
-        assembly.evaluate(.linearize, &run.circuit, run.layout, &run.stage, run.x, &pool, .w2, run.site());
-        assembly.evaluate(.residual, &run.circuit, run.layout, &run.stage, run.x, &pool, .w2, run.site());
-
-        var assembled = try core.pattern.build(gpa, 1, &.{ .from(0), .from(0) }, &.{ .from(0), .from(0) });
-        defer assembled.deinit(gpa);
-        var map = try device.staging.build(gpa, assembled.slot_map, &.{ .{ .cell = 0 }, .{ .cell = 1, .negate = true } });
-        defer map.deinit(gpa);
-        var plane: [lane_count]f64 = undefined;
-        assembly.assemble(map, run.stage, &plane, &pool, .w2, run.site());
-
+        for (0..2) |_| run.evaluate(&pool, .w2);
         const evaluated = run.ledger.totals(.from(0), .evaluate);
         try testing.expectEqual(@as(u64, 12), evaluated.calls);
         try testing.expectEqual(@as(u64, 2 * 7 * lane_count), evaluated.items);
-        const pulled = run.ledger.totals(.from(0), .assemble);
-        try testing.expectEqual(@as(u64, 1), pulled.calls);
-        try testing.expectEqual(@as(u64, 1 * lane_count), pulled.items);
-        for (0..lane_count) |lane| try testing.expectEqual(run.stage.cells[lane] - run.stage.cells[lane_count + lane], plane[lane]);
     }
 }
 

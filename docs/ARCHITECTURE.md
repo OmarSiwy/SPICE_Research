@@ -579,7 +579,7 @@ another worktree on the same cache rebuild no model (DECISIONS ML11).
 | steady solver | how a periodic steady state is found | shooting, harmonic balance | 4 closed enum `plan.Steady`, one choice per query | `tests/steady.zig` |
 | initialiser, bypass, estimator, solve form | the registered items' choices | continuation and wave order; none and bit-equal; independent and multilevel; replay, inverted blocks, inverse products | 4 closed enums of `plan`, each read once per batch by the spine | `tests/wave_order.zig`, `tests/bypass/`, `tests/shared_factor.zig`, `sparse_lu/solve_forms.zig` |
 | production model | which library entries a batch calls | every model of `-Dmodels` (4 by default, 48 with `all`) | 7 function-pointer table (`abi.Entries`) indexed by kind, one call per chunk; a layout record read by every stage that only lays out | `src/device/vera_map.zig`, `kernel/library.zig`; DECISIONS ML1 |
-| scalar family | derivative lanes carried, SIMD width | `linearize` and `residual`, widths 1 to 8 | 5 comptime | `tests/devices.zig` (finite difference, bitwise); probe by hand, DECISIONS D9 |
+| scalar family | derivative lanes carried, SIMD width | `linearize`, widths 1 to 8 | 5 comptime | `tests/devices.zig` (finite difference, bitwise); probe by hand, DECISIONS D9 |
 | batch function of `sched.run` | what a batch runs | each analysis's `run`; the suite's evaluator | 5 comptime parameter, one call per batch | `tests/schedule.zig` |
 | integration method | which companion weights a step uses | backward Euler, the trapezoid, Gear-2 | 4 closed enum `coefficients.Method`, one switch per step | `src/solver/integrate/coefficients.zig` |
 | a step's stage | what a stage point may read | every stage of every integrator | 1 concrete: `integrate.Stage` holds a read-only `events.state.View` | `tests/compile_fail/stage_commits.zig` |
@@ -613,7 +613,7 @@ against a deliberate break of the code it guards.
 | 1 thread and N threads give the same bytes | `tests/kernels.zig`, "one thread and N threads" | the run on a pool of one |
 | A lane does not leak | `tests/kernels.zig`, "a lane does not leak" (a NaN lane and an infinite lane) | each lane run alone at width 1 |
 | The wide body is SIMD | `tests/codegen.zig`, `wide_body` | a packed 256-bit divide in the emitted assembly |
-| The lane family and the bodies leave no residue and are vector code | `tests/codegen.zig`, pairs `rt_residual` (width 1 and 4), `exponential_w4`, `sum3_w4`, `multiply_w4`, `dense_solve_w4`, `replay_solve_w4`; verdicts pinned in `build.zig` | the same arithmetic by hand, explicit `@Vector(4, f64)` for width 4 |
+| The lane family and the bodies leave no residue and are vector code | `tests/codegen.zig`, pairs `rt_linearize` (width 1 and 4), `exponential_w4`, `sum3_w4`, `multiply_w4`, `dense_solve_w4`, `replay_solve_w4`; verdicts pinned in `build.zig` | the same arithmetic by hand, explicit `@Vector(4, f64)` for width 4 |
 | A plan that names a body the spine does not run is refused, and its rows publish NaN | `tests/spine.zig` | the rule that nothing is a silent fallback, pin by pin |
 | An accuracy option out of range stops the run | `tests/spine.zig` | `core.accuracy.invalidOption` |
 | A lane on trial is its own first factor | `sparse_lu/root.zig` | the lane factored alone, bitwise; a hand-worked matrix whose trial fails |
@@ -627,8 +627,9 @@ against a deliberate break of the code it guards.
 | A new file is picked up | `tests/registry/pickup.py` | the list of files on disk |
 | An unmet requirement does not compile | `tests/compile_fail/` | the exact message |
 | The kernel is emitted for the GPU without a card | the PTX check in `build.zig` | the entry name, the target and an `f64` divide in the PTX |
-| A device derivative is right | `tests/devices.zig`, finite difference | a central difference of the residual-only mode at random voltages |
-| The residual-only mode equals the full one | `tests/devices.zig` | the full evaluation, bitwise, specials included |
+| A device derivative is right | `tests/devices.zig`, finite difference | a central difference of the values at random voltages |
+| The library's values without slopes equal the full ones | `tests/models.zig` | the full evaluation, bitwise |
+| A value that reads a slope, and a fused evaluation, are right | `tests/devices.zig`, two mocks | the same by hand |
 | A device body at width N equals width 1, lanes do not leak | `tests/devices.zig`, `tests/assembly.zig` | each lane run alone at width 1, bitwise |
 | The five models give the collection's numbers | `tests/devices.zig`, `tests/assembly.zig` (f, q, G, C at the operating point) | `tests/fixtures/devices.zon`, generated from `scripts/models.py` |
 | The pull equals a naive scatter; 1 and N workers give the same bytes | `tests/assembly.zig` | a dense scatter in contribution order; the run on one worker |

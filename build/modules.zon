@@ -250,7 +250,7 @@
     // pinned because a side with more instructions but some packed ones is called NEGATIVE, and a real residue can be such a side.
     .codegen_pairs = .{
         "handle_index=IDENTICAL",       "lanes_select=FOLDED",       "lane_index=IDENTICAL",
-        "probe_off=FOLDED",             "rt_residual=EQUIVALENT",    "rt_residual_w4=IDENTICAL",
+        "probe_off=FOLDED",             "rt_linearize=EQUIVALENT",   "rt_linearize_w4=IDENTICAL",
         "exponential_w4=IDENTICAL",     "sum3_w4=IDENTICAL",         "multiply_w4=IDENTICAL",
         "dense_solve_w4=NEGATIVE",      "replay_solve_w4=NEGATIVE",
     },

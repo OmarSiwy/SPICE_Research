@@ -144,21 +144,21 @@ finite-difference and width tests below.
 as values. The value half of an operation never reads a lane, and a lane
 for unknown `u` is computed the same way whatever other lanes exist, so
 every value is bit-identical to the full evaluation's. A device may declare
-its own `residual` (a generated device's sliced values-only body); the test
-holds it to the same bits.
+its own `residual` (a generated device's sliced values-only body). No kernel
+of the core asks for it since 26 December 2026.
 
 **Tested**, every oracle independent of the code (`tests/devices.zig`):
 every derivative against a central finite difference at random voltages;
-the residual-only mode against the full one, bitwise, NaN, infinities,
-signed zeros and subnormals included; widths 2, 4 and 8 against width 1,
+a value that reads a slope and a device's own `evalQ` against the same by
+hand; widths 2, 4 and 8 against width 1,
 bitwise, with a NaN and an infinity in neighbouring lanes; the values,
 Jacobians and noise of the five models against `tests/fixtures/devices.zon`,
 generated from the research collection's `scripts/models.py` by
 `tests/fixtures/generate.py`.
 
 **Cost**, measured by hand with the foundation's probe (`tools/asm_probe.py`,
-x86-64-v3, ReleaseFast; docs/DECISIONS.md D9): RT's residual-only body at
-width 1 is IDENTICAL to the same arithmetic written by hand. SQL's
+x86-64-v3, ReleaseFast; docs/DECISIONS.md D9): RT's body at width 1 is
+EQUIVALENT to the same arithmetic written by hand, at width 4 IDENTICAL. SQL's
 linearize body at width 4 has the same 80 instructions and the same
 mnemonic multiset as a hand-written `@Vector(4, f64)` version of its chain
 rule, scheduled in another order; at width 1 it carries 3 more static
@@ -167,18 +167,15 @@ per-lane select as a blend instead of a mask.
 
 ## 4. The evaluation kernel
 
-`kernel.evaluate.Evaluate(D, mode)` is the device under the execution
+`kernel.evaluate.Evaluate(D)` is the device under the execution
 layer's kernel contract (docs/ARCHITECTURE.md 6.1). Its body is the
-device's own `evalQ` (or `residual`) flattened to columns, so the kernel
-adds no arithmetic of its own. Modes:
-
-- `linearize`: residual, charge and both Jacobians, for a Newton iteration.
-- `residual`: residual and charge only, bit-identical to the same values of
-  `linearize`, for a residual check, a defect audit or an event check.
+device's own `evalQ` flattened to columns, so the kernel
+adds no arithmetic of its own: residual, charge and both Jacobians, for a
+Newton iteration.
 
 **Columns.** Inputs: one column per unknown in `Unknown` order, then one per
 `Instance` field in declaration order. Parameters: the `Model` fields in
-declaration order, by value. Outputs (`contract.outputs(D, mode)`):
+declaration order, by value. Outputs (`contract.outputs(D, .linearize)`):
 
 1. `f` for each row of `jac_rows`, ascending;
 2. in `linearize`, `g` for each row, ascending, and within a row each column
@@ -268,7 +265,7 @@ ordinary `eval` rows (a level through a conductance), stamped inside Newton
 like any other; `min_response_delay` bounds how far ahead the host may
 schedule without them (S2). There is no second simulator.
 
-**Status: built.** `Evaluate(D, mode)` of a device that declares `State`
+**Status: built.** `Evaluate(D)` of a device that declares `State`
 reads one input column per field from the committed plane of
 `events.state.Planes`, which the assembly stage owns (`Stage.state`,
 started at each model's defaults); `kernel.accept.Accept(D)` runs a

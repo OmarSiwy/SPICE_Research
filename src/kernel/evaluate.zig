@@ -1,7 +1,7 @@
 //! The batched evaluation kernel of a device: one column per unknown, per
 //! instance field and, for a stateful device, per committed state field
 //! in, one column per staged output out, the device's card by value. The body is the device's own `eval` and `q` in the scalar
-//! family of the chosen mode, flattened to columns in `contract.outputs`
+//! family that carries every derivative, flattened to columns in `contract.outputs`
 //! order, so the kernel adds no arithmetic of its own. Each element is one
 //! instance at one lane; elements are independent, which is what lets the
 //! execution layer run the body at any SIMD width.
@@ -10,8 +10,7 @@
 //! contract); docs/DEVICE_INTERFACE.md sections 4 and 6; docs/DECISIONS.md D8.
 //!
 //! Contents:
-//! - `pub const Mode`: `linearize` or `residual`, from the contract.
-//! - `pub fn Evaluate(comptime D: type, comptime mode: Mode) type`: the kernel of device `D`.
+//! - `pub fn Evaluate(comptime D: type) type`: the kernel of device `D`.
 //!     - `pub const Scalar`, `pub const Params`
 //!     - `pub const input_count`, `pub const output_count`, `pub const outputs`
 //!     - `pub inline fn body(comptime F: type, in: [input_count]F.V, params: Params) [output_count]F.V`
@@ -25,20 +24,17 @@ const exec = @import("exec");
 const device = @import("device");
 const contract = device.contract;
 
-/// `linearize` or `residual`: which planes an evaluation fills.
-pub const Mode = contract.Mode;
-
 /// Compile-time loop budget one instantiation of a body may use. The
 /// default of 1,000 is spent by a three-terminal model.
 const branch_quota = 200_000;
 
-/// The evaluation kernel of device `D` in `mode`, under the kernel contract
+/// The evaluation kernel of device `D`, under the kernel contract
 /// of the execution layer. Inputs: the unknowns in `D.Unknown` order, the
 /// fields of `D.Instance` in declaration order, then, when `D` declares
 /// `State`, its committed state fields in declaration order. Outputs:
-/// `contract.outputs(D, mode)`, in that order. Fails to compile for a
+/// `contract.outputs(D, .linearize)`, in that order. Fails to compile for a
 /// device that declares `batch_lead`.
-pub fn Evaluate(comptime D: type, comptime mode: Mode) type {
+pub fn Evaluate(comptime D: type) type {
     if (contract.declares(D, .batch_lead) and D.batch_lead) @compileError("device '" ++ D.name ++
         "' declares batch_lead: its body decides per point, and the lead protocol is not built. " ++
         "Make the body straight-line, or sort its batch by `region` (docs/DEVICE_INTERFACE.md)");
@@ -53,11 +49,11 @@ pub fn Evaluate(comptime D: type, comptime mode: Mode) type {
         /// Columns read: unknowns, instance fields, then committed state fields.
         pub const input_count = unknown_count + field_names.len + state_names.len;
         /// Columns written: one per staged output.
-        pub const output_count = contract.outputCount(D, mode);
+        pub const output_count = contract.outputCount(D, .linearize);
         /// What each output column holds, in column order.
         pub const outputs = all: {
             @setEvalBranchQuota(branch_quota);
-            break :all contract.outputs(D, mode);
+            break :all contract.outputs(D, .linearize);
         };
 
         /// One instance at each lane of `F`. Pure and straight-line; a NaN
@@ -70,15 +66,6 @@ pub fn Evaluate(comptime D: type, comptime mode: Mode) type {
             inline for (field_names, 0..) |field, index| @field(instance, field) = in[unknown_count + index];
             const state = stateOf(D, F, in[unknown_count + field_names.len ..][0..state_names.len].*);
             var out: [output_count]F.V = undefined;
-            if (mode == .residual) {
-                const values = residual(D, F, x, params, instance, state);
-                inline for (outputs, 0..) |output, index| out[index] = switch (output.plane) {
-                    .f => values.f[comptime rowPosition(D, output.row)],
-                    .q => values.q[output.row],
-                    .g, .c => comptime unreachable,
-                };
-                return out;
-            }
             const both = evalQ(D, contract.Family(F, contract.allUnknowns(D)), x, params, instance, state);
             inline for (outputs, 0..) |output, index| {
                 out[index] = switch (output.plane) {
@@ -130,20 +117,6 @@ inline fn evalQ(comptime D: type, comptime S: type, x: anytype, model: D.Model, 
         .f = D.eval(S, x, model, instance, state),
         .q = if (comptime contract.declares(D, .q)) D.q(S, x, model, instance, state) else .{},
     };
-}
-
-/// `contract.residual`, with a stateful device's committed state passed
-/// last: its own `residual`, or `evalQ` in the family that carries only
-/// the `ddx_reads` lanes, whose values are the full evaluation's bit for bit.
-inline fn residual(comptime D: type, comptime F: type, x: anytype, model: D.Model, instance: anytype, state: State(D, F)) contract.Residual(D, F) {
-    if (comptime !contract.declares(D, .State)) return contract.residual(D, F, x, model, instance);
-    if (comptime contract.declares(D, .residual)) return D.residual(F, x, model, instance, state);
-    const reads: contract.Mask = if (comptime contract.declares(D, .ddx_reads)) D.ddx_reads else 0;
-    const both = evalQ(D, contract.Family(F, reads), x, model, instance, state);
-    var result: contract.Residual(D, F) = undefined;
-    inline for (0..contract.rowCount(D)) |position| result.f[position] = both.f[position].val();
-    inline for (0..contract.siteCount(D)) |site| result.q[site] = both.q[site].val();
-    return result;
 }
 
 /// The position of `row` among the rows `D.eval` writes.

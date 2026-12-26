@@ -276,10 +276,7 @@ Alternative: integer fields with a second column type.
 
 **D5. One staging column per output, in the order `f`, `g`, `q`, `c`.**
 Rows, sites and columns ascending (DEVICE_INTERFACE.md section 4). A
-batch's cells are laid out for `linearize`, and `residual` stages into the
-first cells of the same range, so one layout serves both modes and a pull
-map for `f` or `q` is the same in both. Alternative: one layout per mode,
-which doubles the layout and the pull maps for no saving in cells.
+batch's cells are laid out for `linearize`.
 
 **D6. GPU entries are written out by hand, one per model and mode.**
 Brief 6.11's default (explicit kernel parameters; F4). Zig cannot generate a
@@ -1076,7 +1073,7 @@ names an option outside its range; past that, the ranges are preconditions.
 The validation existed and nothing called it.
 
 **V8. Codegen pairs for the hot bodies, each hand side in the gen side's order.**
-Pinned: the scalar family at width 1 (`rt_residual`, EQUIVALENT: register
+Pinned: the scalar family at width 1 (`rt_linearize`, EQUIVALENT: register
 choice only) and at width 4 (IDENTICAL), the sample and sum bodies through
 `exec.mapRange` (IDENTICAL), `y = A x` (IDENTICAL), the dense LU's and the
 replay's lane solves (NEGATIVE: fewer instructions than the hand loops,

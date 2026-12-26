@@ -51,7 +51,8 @@ Gate on the exit code, never on a piped tail.
 | A wrong sparse structure or count | closed forms on a grid and an arrow (natural order against minimum degree); a dense boolean elimination of `P A Q` | `src/solver/linear/sparse_lu/symbolic.zig`, `minimum_degree.zig`, `transversal.zig` | merge |
 | A replay that is not the factor it replays; a pivot check that does not fire | the fresh pivoted factor's own elimination, bitwise where the pivots agree; a hand-worked matrix that needs a pivot change, the fallback counted; a supply chain whose rail must not take the pivots | `src/solver/linear/sparse_lu/root.zig`, `pivot.zig` | merge |
 | A wrong device derivative | a central finite difference at random voltages | `tests/devices.zig` | merge |
-| The residual-only mode disagrees with the full evaluation | the full evaluation, bitwise | `tests/devices.zig` | merge |
+| The library's values without slopes disagree with the full evaluation | the full evaluation, bitwise | `tests/models.zig` | merge |
+| A value that reads a slope, or a fused evaluation, is wrong | the same by hand | `tests/devices.zig` | merge |
 | A wide kernel differs from scalar | the width-1 instantiation, bitwise, NaN and infinities included | `tests/kernels.zig`, `tests/devices.zig`, `src/solver/linear/dense_lu.zig`, `src/solver/linear/sparse_lu/root.zig`, `src/solver/integrate/coefficients.zig`, `src/solver/integrate/dense_output.zig` | merge |
 | The wide body is not SIMD | a packed 256-bit divide in the emitted assembly | `tests/codegen.zig` through `build.zig` | merge |
 | An abstraction on a hot path leaves residue, or a body is not vector code | the same arithmetic by hand, explicit `@Vector(4, f64)` at width 4, each pair's verdict pinned: the scalar family (RT) at widths 1 and 4, the sample and sum bodies through `exec.mapRange`, `y = A x`, the dense LU's and the replay's lane solves | `tests/codegen.zig` through `build.zig` | merge |

@@ -154,7 +154,7 @@ test "Shift carries a linear device's current to the iterate exactly as evaluati
     // the iterate equals its current at another point plus g times the difference, up to
     // the rounding of the two routes. Shift needs no `limit`, so RT stands in for any model.
     const D = device.Device(.rt);
-    const Evaluate = @import("evaluate.zig").Evaluate(D, .linearize);
+    const Evaluate = @import("evaluate.zig").Evaluate(D);
     const K = Shift(D);
     const F = Lanes(f64, 1);
     const model: D.Model = .{ .tc1 = 1e-3, .tnom = 300, .temperature = 320 };

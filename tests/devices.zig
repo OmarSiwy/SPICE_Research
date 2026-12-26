@@ -1,12 +1,11 @@
 //! Suite: the five models through their evaluation kernel bodies. A device
 //! kind, a card and input columns in; the claims of the contract checked
 //! out, for every hand-written kind at once: derivatives against a
-//! finite difference, the residual-only mode against the full one, every
-//! width against width 1, lanes that do not leak, the staged output order,
+//! finite difference, every width against width 1, lanes that do not leak, the staged output order,
 //! and the values against the research collection; each GPU entry against
 //! the host is `tests/gpu_oracle.zig`'s. Three mock
 //! devices take the contract's paths no hand-written model takes: a `ddx`
-//! read in `eval`, a device's own `evalQ` and `residual`, and `State` with
+//! read in `eval`, a device's own `evalQ`, and `State` with
 //! its `accept`.
 //! Cites: build brief 4.10 (the oracle table); circuit-sim-by-hand
 //! `00-shared-example.md` sections 2 and 4, through `fixtures/devices.zon`.
@@ -16,7 +15,7 @@
 //! - `Sloped`: `pub const name`, `Unknown`, `terminal_count`, `Model`, `Instance`,
 //!   `jac_rows`, `jac_pattern`, `ddx_reads`, and `pub inline fn eval`.
 //! - `Fused`: the same without `ddx_reads`, with `q_pattern`, `q_stamps`, and
-//!   `pub inline fn eval`, `q`, `evalQ`, `residual`.
+//!   `pub inline fn eval`, `q`, `evalQ`.
 //! - `Latched`: the same as `Sloped` without `ddx_reads`, with `State`, and
 //!   `pub inline fn eval`, `accept`.
 
@@ -57,7 +56,7 @@ const Fixture = struct {
 
 /// A diode whose current adds a fraction of its own slope, read with
 /// `ddxAt` as Verilog-A `ddx` reads it: a value that needs a derivative
-/// lane in every family, the residual-only one included.
+/// lane.
 const Sloped = struct {
     pub const name = "sloped";
     pub const Unknown = enum(u8) { p, n };
@@ -116,8 +115,7 @@ const Latched = struct {
 };
 
 /// A nonlinear capacitor beside a conductance that declares its own fused
-/// `evalQ` and its own `residual` on plain lane values, as a generated
-/// device with sliced bodies would.
+/// `evalQ`, as a generated device does.
 const Fused = struct {
     pub const name = "fused";
     pub const Unknown = enum(u8) { p, n };
@@ -151,14 +149,6 @@ const Fused = struct {
             .f = contract.rows(@This(), S, .{ .p = current, .n = current.neg() }),
             .q = contract.sites(@This(), S, .{charge}),
         };
-    }
-
-    /// The expressions of `evalQ`, in its order, on plain lane values.
-    pub inline fn residual(comptime F: type, x: [2]F.V, model: Model, instance: contract.Lanes(Instance, F.V)) contract.Residual(@This(), F) {
-        const voltage = x[0] - x[1];
-        const current = voltage * instance.g;
-        const charge = (voltage + voltage * voltage * F.splat(0.5 * model.a)) * instance.c0;
-        return .{ .f = .{ current, -current }, .q = .{charge} };
     }
 
     comptime {
@@ -201,15 +191,15 @@ fn randomInputs(comptime K: type, comptime D: type, random: std.Random) [K.input
     return in;
 }
 
-/// The index in the `residual` outputs of the value an output of
-/// `linearize` in plane `g` or `c` differentiates.
+/// The index in the outputs of the value that an output in plane `g` or `c`
+/// differentiates.
 fn valueIndex(comptime D: type, comptime output: contract.Output) usize {
     const wanted: contract.Plane = switch (output.plane) {
         .g => .f,
         .c => .q,
         .f, .q => unreachable,
     };
-    for (contract.outputs(D, .residual), 0..) |candidate, index| {
+    for (contract.outputs(D, .linearize), 0..) |candidate, index| {
         if (candidate.plane == wanted and candidate.row == output.row) return index;
     }
     unreachable;
@@ -224,8 +214,8 @@ fn bits(value: f64) u64 {
 
 test "every model's derivatives match a central finite difference at random voltages" {
     @setEvalBranchQuota(1_000_000);
-    // Oracle: (v(x + h) - v(x - h)) / 2h on the residual-only mode, which runs in the family
-    // that carries no derivative. Tolerance: the difference's own truncation (1e-5 relative,
+    // Oracle: (v(x + h) - v(x - h)) / 2h of the values at the two points beside, which no
+    // derivative lane enters. Tolerance: the difference's own truncation (1e-5 relative,
     // which covers the jump of the square law's second derivative) plus its rounding floor,
     // taken from the largest value the two evaluations return: a junction current in
     // reverse is a difference of terms that large.
@@ -235,8 +225,7 @@ test "every model's derivatives match a central finite difference at random volt
     const random = prng.random();
     inline for (kinds) |kind| {
         const D = device.Device(kind);
-        const Full = Evaluate(D, .linearize);
-        const Values = Evaluate(D, .residual);
+        const Full = Evaluate(D);
         var checked: usize = 0;
         for (0..300) |_| {
             const in = randomInputs(Full, D, random);
@@ -248,8 +237,8 @@ test "every model's derivatives match a central finite difference at random volt
                 up[output.column] += h;
                 down[output.column] -= h;
                 const value = comptime valueIndex(D, output);
-                const above = Values.body(F, up, card(kind));
-                const below = Values.body(F, down, card(kind));
+                const above = Full.body(F, up, card(kind));
+                const below = Full.body(F, down, card(kind));
                 const slope = (above[value] - below[value]) / (2 * h);
                 var largest: f64 = 0;
                 for (above, below) |a, b| largest = @max(largest, @max(@abs(a), @abs(b)));
@@ -258,42 +247,29 @@ test "every model's derivatives match a central finite difference at random volt
                 checked += 1;
             }
         }
-        try testing.expectEqual(300 * (Full.output_count - Values.output_count), checked);
+        try testing.expectEqual(300 * (Full.output_count - contract.rowCount(D) - contract.siteCount(D)), checked);
     }
 }
 
-test "the residual-only mode equals the values of the full evaluation, bitwise" {
-    @setEvalBranchQuota(1_000_000);
-    // Oracle: the full evaluation. Every seventh input is a NaN, an infinity, a zero,
-    // a subnormal or a huge value. The two mocks take the derived residual through a
-    // `ddx` read and the device's own `residual`.
+test "a value that reads a slope, and a device's own fused evaluation, are what they are by hand" {
+    // Oracle: by hand, v = p - n. `Sloped`: is e^v and `fraction` of its slope, which is itself again.
+    // `Fused`: g v and c0 (v + a v^2 / 2), with the slopes g and c0 (1 + a v) by p and their negatives by n.
     const F = Lanes(f64, 1);
-    const specials = [_]f64{ std.math.nan(f64), std.math.inf(f64), -std.math.inf(f64), 0.0, -0.0, 4.9e-324, 1e300, -1e300 };
     var prng: std.Random.DefaultPrng = .init(0x5eed);
     const random = prng.random();
-    const subjects = .{
-        .{ device.Device(.rt), card(.rt) },   .{ device.Device(.cnl), card(.cnl) },
-        .{ device.Device(.lrs), card(.lrs) }, .{ device.Device(.sql), card(.sql) },
-        .{ device.Device(.em1), card(.em1) }, .{ Sloped, Sloped.Model{} },
-        .{ Fused, Fused.Model{} },
-    };
-    inline for (subjects) |subject| {
-        const D = subject[0];
-        const Full = Evaluate(D, .linearize);
-        const Values = Evaluate(D, .residual);
-        for (0..500) |round| {
-            var in = randomInputs(Full, D, random);
-            if (round % 7 == 3) in[round / 7 % in.len] = specials[round / 7 % specials.len];
-            const full = Full.body(F, in, subject[1]);
-            const values = Values.body(F, in, subject[1]);
-            var matched: usize = 0;
-            inline for (Full.outputs, 0..) |output, index| {
-                if (output.plane == .g or output.plane == .c) continue;
-                try testing.expectEqual(bits(full[index]), bits(values[matched]));
-                matched += 1;
-            }
-            try testing.expectEqual(@as(usize, Values.output_count), matched);
-        }
+    for (0..100) |_| {
+        const sloped = randomInputs(Evaluate(Sloped), Sloped, random);
+        const current = sloped[2] * @exp(sloped[0] - sloped[1]) * (1 + (Sloped.Model{}).fraction);
+        const seen = Evaluate(Sloped).body(F, sloped, .{});
+        for ([_]f64{ current, -current }, seen[0..2]) |due, value| try testing.expectApproxEqRel(due, value, 1e-14);
+
+        const fused = randomInputs(Evaluate(Fused), Fused, random);
+        const a = (Fused.Model{}).a;
+        const v = fused[0] - fused[1];
+        const g = fused[2];
+        const c = fused[3] * (1 + a * v);
+        const expected = [_]f64{ g * v, -g * v, g, -g, -g, g, fused[3] * (v + 0.5 * a * v * v), c, -c };
+        for (expected, Evaluate(Fused).body(F, fused, .{})) |due, value| try testing.expectApproxEqAbs(due, value, 1e-14 * (@abs(due) + @abs(g) + @abs(c)));
     }
 }
 
@@ -303,9 +279,9 @@ test "every width equals the width-1 instantiation and no lane leaks, bitwise" {
     // lane 1 an infinity, so a leak into a neighbour would change that neighbour's bits.
     var prng: std.Random.DefaultPrng = .init(0x1a9e);
     const random = prng.random();
-    inline for (kinds) |kind| inline for (.{ contract.Mode.linearize, contract.Mode.residual }) |mode| {
+    inline for (kinds) |kind| {
         const D = device.Device(kind);
-        const K = Evaluate(D, mode);
+        const K = Evaluate(D);
         inline for (wide_widths) |W| for (0..100) |round| {
             var scalar: [W][K.input_count]f64 = undefined;
             for (&scalar) |*in| in.* = randomInputs(K, D, random);
@@ -327,7 +303,7 @@ test "every width equals the width-1 instantiation and no lane leaks, bitwise" {
                 }
             }
         };
-    };
+    }
 }
 
 test "outputs are staged f, g, q, c with rows, sites and columns ascending" {
@@ -347,7 +323,11 @@ test "outputs are staged f, g, q, c with rows, sites and columns ascending" {
         .{ .plane = .q, .row = 0, .column = 0 }, .{ .plane = .c, .row = 0, .column = 2 },
     }, &contract.outputs(device.Device(.lrs), .linearize));
     try testing.expectEqualSlices(Output, &.{.{ .plane = .q, .row = 0, .column = 0 }}, &contract.outputs(device.Device(.cnl), .residual));
+    try testing.expectEqualSlices(Output, &.{
+        .{ .plane = .q, .row = 0, .column = 0 }, .{ .plane = .c, .row = 0, .column = 0 }, .{ .plane = .c, .row = 0, .column = 1 },
+    }, &contract.outputs(device.Device(.cnl), .linearize));
     try testing.expectEqual(12, contract.outputCount(device.Device(.em1), .linearize));
+    try testing.expectEqual(6, contract.outputCount(device.Device(.rt), .linearize));
     try testing.expectEqual(2, contract.outputCount(device.Device(.rt), .residual));
 }
 
@@ -363,7 +343,7 @@ test "model values, Jacobians and noise match the research collection" {
     for (fixture.cases) |case| switch (device.handWrittenOf(case.kind) orelse return error.NotHandWritten) {
         inline else => |kind| {
             const D = device.Device(kind);
-            const K = Evaluate(D, .linearize);
+            const K = Evaluate(D);
             var model: D.Model = undefined;
             const fields = @typeInfo(D.Model).@"struct".field_names;
             try testing.expectEqual(fields.len, case.card.len);
@@ -425,7 +405,7 @@ test "RT follows its temperature coefficient" {
     // Oracle: by hand. r0 = 1 kOhm, tc1 = 1e-3 /K, 100 K above tnom: R = 1.1 kOhm, so 1.1 V
     // drives 1 mA and the thermal noise is 4kT / R at 400 K.
     const D = device.Device(.rt);
-    const K = Evaluate(D, .linearize);
+    const K = Evaluate(D);
     const model: D.Model = .{ .tc1 = 1e-3, .tnom = 300, .temperature = 400 };
     const out = K.body(Lanes(f64, 1), .{ 1.6, 0.5, 1e3 }, model);
     try testing.expectApproxEqRel(@as(f64, 1e-3), out[0], 1e-14);
@@ -452,7 +432,7 @@ test "a stateful device evaluates on its committed state and accepts the next on
     // f_p = scale * g * held * (p - n) with partials of plus and minus
     // scale * g * held, and `accept` holding p - n; widths 2, 4 and 8
     // against width 1 lane by lane, bitwise.
-    const Full = Evaluate(Latched, .linearize);
+    const Full = Evaluate(Latched);
     const Next = kernel.accept.Accept(Latched);
     const one = Lanes(f64, 1);
     // Inputs: p, n, the instance's g, the committed state's held.
@@ -497,7 +477,7 @@ test "every hand-written model declares its DC pattern and its cold start, and t
         try testing.expect(contract.declares(D, .dcPattern));
         try testing.expectEqual(contract.declares(D, .limit), contract.declares(D, .seeds));
         const pattern = contract.dcPattern(D, card(kind));
-        const Full = Evaluate(D, .linearize);
+        const Full = Evaluate(D);
         for (0..300) |_| {
             const in = randomInputs(Full, D, random);
             const out = Full.body(F, in, card(kind));

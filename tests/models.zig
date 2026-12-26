@@ -59,8 +59,6 @@ fn partialsAt(kind: device.Kind, card: []const f64, in: [1][columns_max]f64, roo
     const outputs = record.outputs[0..record.linearize_count];
     var out: [1][columns_max]f64 = undefined;
     call(device.entriesOf(kind).linearize, card, &in, inputCount(record), &out, record.linearize_count);
-    var values: [1][columns_max]f64 = undefined;
-    call(device.entriesOf(kind).residual, card, &in, inputCount(record), &values, record.residual_count);
     var straddles = false;
     for (outputs) |output| {
         if (output.plane != .g and output.plane != .c) continue;
@@ -75,7 +73,7 @@ fn partialsAt(kind: device.Kind, card: []const f64, in: [1][columns_max]f64, roo
         const coarse = difference(kind, card, in[0], output, roots, 1e-6);
         const fine = difference(kind, card, in[0], output, roots, 0.25e-6);
         largest = @max(largest, @abs(fine));
-        const rounding = 1e-8 * @abs(values[0][valueOf(record, output)]);
+        const rounding = 1e-8 * @abs(out[0][valueOf(record, output)]);
         if (@abs(coarse - fine) > 1e-5 * largest + rounding) {
             straddles = true;
             continue;
@@ -152,7 +150,7 @@ fn inputCount(record: *const abi.Layout) usize {
 }
 
 /// The central difference, by its column with every unknown `roots`
-/// merges with it and with step `h`, of the residual-only output that
+/// merges with it and with step `h`, of the value that
 /// `output` differentiates.
 fn difference(kind: device.Kind, card: []const f64, in: [columns_max]f64, output: abi.Output, roots: []const u8, h: f64) f64 {
     const record = device.layoutOf(kind);
@@ -165,9 +163,15 @@ fn difference(kind: device.Kind, card: []const f64, in: [columns_max]f64, output
     const at = valueOf(record, output);
     var high: [1][columns_max]f64 = undefined;
     var low: [1][columns_max]f64 = undefined;
-    call(device.entriesOf(kind).residual, card, &up, inputCount(record), &high, record.residual_count);
-    call(device.entriesOf(kind).residual, card, &down, inputCount(record), &low, record.residual_count);
+    call(device.entriesOf(kind).linearize, card, &up, inputCount(record), &high, record.linearize_count);
+    call(device.entriesOf(kind).linearize, card, &down, inputCount(record), &low, record.linearize_count);
     return (high[0][at] - low[0][at]) / (2 * h);
+}
+
+/// Stages every batch of `circuit` at `x`: a limiter whose last point was `x` leaves it there.
+fn evaluateAll(circuit: *const core.circuit.Circuit, layout: assembly.Layout, stage: *assembly.Stage, x: []const f64, pool: *exec.Pool, site: assembly.Site) void {
+    assembly.seedLimits(circuit, layout, stage, x, pool);
+    for (std.enums.values(core.circuit.ValuePlane)) |plane| assembly.linearize(plane, circuit, layout, stage, x, pool, .w1, site);
 }
 
 /// Expects every partial of `kind` on `card` to be the slope of its value at 64 random biases, and at the point each remembers.
@@ -200,11 +204,11 @@ fn expectSlopes(kind: device.Kind, card: []const f64) !void {
     try testing.expect(3 * smooth >= 2 * 64);
 }
 
-/// The position among `residual`'s outputs of the value that `output` differentiates.
+/// The position of the value that `output` differentiates.
 fn valueOf(record: *const abi.Layout, output: abi.Output) usize {
     const plane: abi.Plane = if (output.plane == .g) .f else .q;
     return for (record.outputs[0..record.linearize_count], 0..) |candidate, index| {
-        if (candidate.plane == plane and candidate.row == output.row) break residualPosition(record, index);
+        if (candidate.plane == plane and candidate.row == output.row) break index;
     } else unreachable;
 }
 
@@ -808,7 +812,7 @@ test "committed state: accept writes pending only, commit moves it, a snapshot r
         first[first.len - 1] = 0;
         second[second.len - 1] = 0;
 
-        assembly.evaluate(.linearize, &circuit, layout, &stage, first, &pool, .w1, site);
+        evaluateAll(&circuit, layout, &stage, first, &pool, site);
         const before = try gpa.dupe(f64, stage.cells);
         defer gpa.free(before);
         const saved = try gpa.dupe(f64, stage.state.committed);
@@ -826,7 +830,7 @@ test "committed state: accept writes pending only, commit moves it, a snapshot r
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(pending), std.mem.sliceAsBytes(stage.state.committed));
 
         stage.state.restore(saved);
-        assembly.evaluate(.linearize, &circuit, layout, &stage, first, &pool, .w1, site);
+        evaluateAll(&circuit, layout, &stage, first, &pool, site);
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(before), std.mem.sliceAsBytes(stage.cells));
     };
     try testing.expect(stateful >= 1);
