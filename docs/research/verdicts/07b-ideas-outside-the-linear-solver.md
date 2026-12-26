@@ -410,3 +410,11 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What it assumed.** ngspice's grid as the reference.
 - **What would improve or reopen it.** Belongs to the transient topic as a grid policy.
 - **Evidence.** [r3 sources §2.3](../sources/r3/sources/REPORT.md#23-03-rspice), [ESpice 09](../sources/espice/09-after-the-levers.md#class-4-linear-circuits)
+
+### cores-between: What four workers wait for between their loops: TAKEN
+
+- **What.** The planes that one worker walked alone between the loops that all share: a copy, a negated residual, the charges of closed transistors one by one, one lane's companion, one lane's update.
+- **Measured** (Ryzen 9 3950X, four workers, the machine free): `drawn_10k` 0.971 and 0.966 of the time, `logic_10k` 0.988, `digital_pll` 0.999, `logic_1k` 1.001. Nothing is gained where a step is short.
+- **Before that** two runs on a crowded machine read 0.978 and 0.986 with copies at 1.007 and 1.009: undecided for thirteen hours, until the machine was free. The estimate from the report was 0.89 for `drawn_10k`.
+- **On a card.** Nothing: these are loops of the host.
+- **Reopen.** A machine whose last-level caches are shared by fewer cores, where a serial copy costs more.

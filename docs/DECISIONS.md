@@ -1497,6 +1497,8 @@ and `adrift.of` put every unknown of a device that carries a current and moves o
 *The rule* has two graphs, for a level hangs on two things. In the first two nodes are together where a device can pass a current from one to the other, in the second where some current feels the one against the other; a node
 that is off ground in either is adrift. Within a device two nodes are together unless a set of its nodes with one of them alone sums to nothing, by rows in the first graph and by columns in the second, in
 the partials at two probe points and to 1e-13 of the largest beside them. Of up to 16 nodes, ground among them, every set is asked.
+*From what is held outwards* (26 December 2026; found by `sprack` on a maker's op-amp). Two sets may share a node: a source of gain one says v(x) = v(a) + v(b), so x moves with a and moves with b, and what all its sets share is x alone.
+x was then tied to nobody and named as adrift, with a and b both held; with a gain of 1.000001 it was not. Where the smallest sets of a device share a node, the rule goes on: a node none of whose sets is free of a held one is held, until nothing changes. The seven decks keep their bytes and words, at 1.0002 of the instructions at most.
 *Not by columns alone:* a gate and its inner node moved together do change a current, the drain's; what is nothing is the sum of their rows. For the output of a current source it is the other way round.
 *Not by the pattern:* with `rgatemod=2` the resistance follows the channel's current, so that the gate's rows read the drain too, and only their sum is nothing.
 *Not in one graph,* as it was: a source that takes current out of `x` by `v(x, z)` with `z` held sets `x` to `z`, and stood as adrift.
@@ -3360,6 +3362,14 @@ the pull reads its context through a copy of its own, since a slice behind a poi
 *Its line and every number*: [step-cost](../research/step-cost/README.md) (Ryzen 9 3950X, whole runs over f6e2545e). The twelve circuits take 0.872 of the time on one core, `colpitts` 0.818, `load_switch` 0.788; larger ones 0.94 to 0.99 on one core and on four. The same bytes on 212 decks; six lines fewer in `src/`.
 *Not kept*: groups of the pull filled up by repeating a member (1.001). *On a card* nothing changes: these are frames of the host's loop.
 
+**KR11. What four workers wait for between their loops is done by all of them, or not at all.** (26 December 2026.)
+One transient step of ten thousand transistors has loops that share their work and, between them, planes that one worker walked alone. Five of these went: a plane is copied in the chunks of the loops around it (`exec.copy`), so that a worker
+writes the stretch it reads; the negated residual is written only at the unknowns that a split solve reads (`Reduction.negated`), one in ten of an extracted circuit's; the charges of closed transistors are replayed four at a time; a single lane's
+companion is cut among the workers by its slots; and the update of a single lane is taken where it lies, without a copy.
+*Its line*, set before the run: at four workers `drawn_10k` at most 0.980 of the time, one other of three at most 0.990, none over 1.005, each beside a copy of main within 0.005 of 1. *Measured* (Ryzen 9 3950X, the machine free, all other work halted):
+`drawn_10k` 0.9706 (copy 1.0048) and 0.9658 (0.9992), 21 turns each; `logic_10k` 0.9876 (1.0036); `digital_pll` 0.9993 (1.0003); `logic_1k` 1.0008 (1.0008). The same bytes over 202 runs, none without an answer. 88 lines net.
+*On a card* nothing changes: these are loops of the host.
+
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
 **K11. Every stored L and U column ascends by pivot step, so the supernodal path is the column walk, bit for bit.**
@@ -3785,6 +3795,26 @@ fixed. Not started: phases 1 to 3 and 5 took the time.
 `src/solver/root.zig` (`steady`), `build/modules.zon` (the `periodic`
 module, the `steady` and `digital` suites), `tests/known_gaps.zig` (P9's
 row) and docs/TESTING.md's generated block.
+
+**P15. A period that was found is run once more in time, and what it does not keep is told.** (25 and 26 December 2026; the line was written before any code, by the lead.)
+*The fault.* `.hb` ends as complete on a node that is sampled fast and held, however wrong: a BSIM4 switch on 20 fF at 10 MHz has a mean of 0.1216, 0.2891 and 0.2384 V with 8, 32 and 64 harmonics where two transients and `.pss` of 1,024 steps have 0.218. The equations hold at the samples; what the wave does between them nobody asks.
+*The check.* From the start that was found, one period of the shooting flow without its sensitivities, on a grid finer than the samples; the whole wave of each column is compared with the one found, not the end alone. It changes no answer and refuses none. At the card a warning says how far, at which node, that these
+harmonics are too few, and what to do: more of them, or `.pss`; every small signal about that period repeats it in one sentence.
+*What it cannot see:* a slow node, an RC of a thousand periods behind a rectifier, ends within a thousandth of where it began however wrong it stands.
+*The line.* Truth is `.tran` and `.pss` of 1,024 steps or more, where the two agree to 1e-3. (1) Warned: every deck of the judges with a column whose mean or first harmonic is off by over 1% of its swing. Not warned: every deck where all are under 0.1%. Between the two either will do. (2) The judges: the BSIM4 switch on 20 fF, 100 fF
+and 1 pF at 8, 32 and 64 harmonics, 1 fF through 1 mS, the clocked pair, a ring mixer, a switched capacitor, a rectifier with a slow output, an LC oscillator by `.hb`, a linear one, and the corpus's decks under `hb/`. (3) Cost: at most a quarter of the `.hb`'s own instructions on the median of them, never over once. (4) `.hb`'s
+own numbers keep their bytes. (5) `.pss` at its default of 256 steps is 5% off on the first of them: whether its own step control should have seen that. Then a stranger.
+*What was built.* `strayedFrom` in `src/analysis/pss.zig`, behind `.hb` and the periods `.pac` and `.pnoise` find for themselves. Compared are the mean and the first harmonic over the swing; the largest difference at one instant is no measure, a tenth of the swing at a right answer with sharp edges. Told from 0.3% on. A look of one step more than there are
+samples comes first, and stands where nothing is off by a third of that and the sources have no more between the samples than in them; else 1,024 steps decide. A linear circuit whose sources the samples hold is not run at all: `.hb` is its answer. With a pulse it is not, 27% off behind a filter of ten periods.
+*The line, on 8c519727* (`research/periodic/kept.py`). (1) 50 answers of 28 decks: none missed, none told wrongly; one more does not converge and says so. (3) 0.047 of the `.hb` on the median; **never over once is missed**: five answers, 2.3 to 12.8, each a linear circuit under a pulse whose `.hb` takes 1 to 6 M instructions. Taken by the lead,
+for these are the decks it is for. (4) All 50 tables the same bytes. (5) `.pss` has no step control: its grid is fixed, so nothing in it could have seen the 5%.
+*Behind `.pss`: tried and not taken.* The lead's line was a quarter on the median and never over once. A look of twice the steps: 0.78 on the median. Of half the steps, which is off by three times what the period is: 0.21 at the default 256 steps, and over once on 7 of 28, 1.78 at most. It told the 5% deck (2.5% of the swing off, told 2.3%). The guide says what
+256 and 1,024 steps are worth.
+*What it does not see:* besides a slow node, whatever leaves the mean and the first harmonic alone. The filter of ten periods with its pulse high for 37% is 1.6% of its ripple off with 64 harmonics, and told by its source alone, at 0.4%. Reopen for that with the slowest decay: the difference of one period over 1 less the multiplier, which shooting has and `.hb` has not.
+*What a card's points do not see of a source* is named before the solve, with what to ask for: a sine above what they can tell, and corners between them, where they have nine tenths of the swing or less. The run in time steps past such a pulse as the samples do: a stranger's of 0.07% of the period, 16% off at 8 to 100 harmonics, was silent. Not a hundredth, for a sawtooth's tip is always between two points and it keeps 97% on 65 of them. `.pac` and `.pnoise` have no word for a number, so it is not said there.
+*A stranger's table,* 120 cards against transients of 4,000 steps a period, on 8c519727: under 0.1% off 46, none accused; over 1% 49, 37 told; the other twelve are seven slow nodes, their means 0.7 to 5.2 mV off, 0.08 to 0.64% of themselves, and that one pulse at five counts.
+*The advice is `.pss` of 1,024 steps alone.* It was more harmonics first, and that can turn an error that is told into a larger one that is not: a slow filter 3.9% off at 32 and 6.7% at 64, a large capacitor 50% off at the number advised. `.pss` was right to 0.12% of the swing on 11 of the 12 circuits told, and to 0.93% of a ripple of 2.3 mV on the last.
+*At twice the card's tone* the mean and the first harmonic of a symmetric circuit are zero, so what is wrong in the second is seen by neither: not met in six such circuits. What was met is the fold: a limiter driven at twice the tone has no first harmonic, and on 65 samples its 33rd stands there, 1.5% of the swing, silent as long as the first look ran on the samples' own grid.
 
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 
