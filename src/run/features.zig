@@ -2,9 +2,8 @@
 //! system, the linear solver's symbolic part and the analysis's own
 //! estimates in; one `plan.Features` out. Each owner's numbers come from
 //! that owner's plain data: counts and shares from the circuit, `z` from
-//! the technique's pattern, `nnz(L+U)`, `F`, depth, the widest front and
-//! the share of F in wide fronts from the sparse LU's symbolic step, and the
-//! family, iterations and lanes from the analysis and the schedule.
+//! the technique's pattern, `nnz(L+U)` and `F` from the sparse LU's symbolic
+//! step, and the family, iterations and lanes from the analysis and the schedule.
 //! Cites: build brief 4.9 ("Features"); circuit-sim-by-hand
 //! `00-shared-example.md` section 7 (the symbols); docs/REQUESTS.md,
 //! requests 7, 8 and 9.
@@ -30,8 +29,6 @@ const Pattern = core.pattern.Pattern;
 /// What the analysis and the schedule say of one lane batch.
 pub const Analysis = struct {
     family: plan.Family,
-    /// Newton iterations one lane is expected to take.
-    newton_iterations: u32,
     /// The lane family's whole population (`sched.Batch.population`).
     lanes: u32,
     /// The samples of an ensemble: an operating point's population, whose
@@ -86,10 +83,8 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
         .family = analysis.family,
         .unknowns = factored.unknownCount(),
         .linear = circuit.isLinear(),
-        .devices = devices,
         .jacobian_nonzeros = factored.slotCount(),
         .factor_nonzeros = counts.nonzeros,
-        .newton_iterations = analysis.newton_iterations,
         .lanes = analysis.lanes,
         .samples = analysis.samples,
         .sweep = analysis.sweep,
@@ -97,14 +92,7 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
         .linear_parasitic_share = if (devices == 0) 0 else @as(f64, @floatFromInt(parasitics)) / @as(f64, @floatFromInt(devices)),
         .duplicate_state_fraction = if (instances == 0) 0 else 1 - @as(f64, @floatFromInt(classes)) / @as(f64, @floatFromInt(instances)),
         .factor_pairs = counts.pairs,
-        .widest_front = counts.widest_front,
-        .wide_front_share = wideShare(counts),
-        .dissected = if (dissected) |other| .{
-            .nonzeros = other.nonzeros,
-            .pairs = other.pairs,
-            .widest_front = other.widest_front,
-            .wide_front_share = wideShare(other),
-        } else null,
+        .dissected = if (dissected) |other| .{ .nonzeros = other.nonzeros, .pairs = other.pairs } else null,
         .rows_in_lanes = analysis.rows_in_lanes,
         .lane_operations = analysis.lane_operations,
         .held_entries = analysis.held_entries,
@@ -146,12 +134,6 @@ pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bo
 }
 
 // ---- private ----
-
-/// The share of F in wide fronts; 0 for a factor with no pairs.
-fn wideShare(counts: sparse_lu.Counts) f64 {
-    if (counts.pairs == 0) return 0;
-    return @as(f64, @floatFromInt(counts.wide_pairs)) / @as(f64, @floatFromInt(counts.pairs));
-}
 
 /// The kernel name of a device batch: its model's name, the key of its machine-file rows.
 fn kernelName(batch: core.circuit.Batch) []const u8 {

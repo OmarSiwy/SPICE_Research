@@ -25,7 +25,7 @@ const run = @import("run");
 const analyses = @import("analyses");
 const Circuit = core.circuit.Circuit;
 const ground = core.circuit.ground;
-const cards = @import("fixtures/models/circuits.zig").cards;
+const bsim4Chain = @import("stages.zig").bsim4Chain;
 const fixture: Fixture = @import("fixtures/ngspice_static.zon");
 const ac = analyses.Module(.ac);
 const noise = analyses.Module(.noise);
@@ -73,32 +73,6 @@ const Distance = struct { worst: f64, rms: f64 };
 
 // ---- private ----
 
-/// The fixture's deck: five CMOS inverters from 1.2 V, the input at `volts`.
-fn chain(gpa: Allocator, volts: f64) !Circuit {
-    const geometry_n: []const device.Parameter = &.{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 }, .{ .name = "ad", .value = 0.1e-12 }, .{ .name = "as", .value = 0.1e-12 }, .{ .name = "pd", .value = 1.3e-6 }, .{ .name = "ps", .value = 1.3e-6 } };
-    const geometry_p: []const device.Parameter = &.{ .{ .name = "w", .value = 0.8e-6 }, .{ .name = "l", .value = 0.1e-6 }, .{ .name = "ad", .value = 0.2e-12 }, .{ .name = "as", .value = 0.2e-12 }, .{ .name = "pd", .value = 2.1e-6 }, .{ .name = "ps", .value = 2.1e-6 } };
-    const n_card = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, geometry_n);
-    defer gpa.free(n_card);
-    const p_card = try device.prepare(gpa, .bsim4va, cards.bsim4_pch.parameters, geometry_p);
-    defer gpa.free(p_card);
-    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = first_output + stages, .name_bytes = 32, .voltage_sources = 2, .batches = 2 });
-    errdefer b.deinit();
-    const vdd = b.node("vdd");
-    const in = b.node("in");
-    b.voltageSource(vdd, ground, 1.2);
-    b.voltageSource(in, ground, volts);
-    const downs = try device.productionCard(&b, .bsim4va, n_card, stages);
-    const ups = try device.productionCard(&b, .bsim4va, p_card, stages);
-    var previous = in;
-    for (0..stages) |stage| {
-        const out = b.node(&.{ 's', '1' + @as(u8, @intCast(stage)) });
-        try downs.instance(&b, &.{ out, previous, ground, ground }, &.{});
-        try ups.instance(&b, &.{ out, previous, vdd, vdd }, &.{});
-        previous = out;
-    }
-    return b.finish();
-}
-
 /// One session of `queries` under `accuracy`: its results, in `arena`.
 fn session(gpa: Allocator, arena: Allocator, circuit: *const Circuit, accuracy: core.Accuracy, queries: []const core.Query, parameters: run.Parameters) ![]const core.Result {
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
@@ -112,7 +86,7 @@ fn session(gpa: Allocator, arena: Allocator, circuit: *const Circuit, accuracy: 
 
 /// The fixture's sweep under `accuracy`, against its truth.
 fn sweepError(gpa: Allocator, accuracy: core.Accuracy) !Distance {
-    var circuit = try chain(gpa, 0);
+    var circuit = try bsim4Chain(gpa, .{ .constant = 0 });
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -203,7 +177,7 @@ test "what linearises at a default operating point gives what it gives at the so
     // run's own relative tolerance; ngspice's default AC is within 2e-11 of its solved
     // one on such a chain (`research/vs-ngspice/logs/accuracy/ac_amp_100.json`).
     const gpa = testing.allocator;
-    var circuit = try chain(gpa, 0);
+    var circuit = try bsim4Chain(gpa, .{ .constant = 0 });
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -225,7 +199,7 @@ test "a transient's first point is the operating point its session publishes, bi
     // Oracle: the operating point's own row. In ngspice mode the steps keep the point
     // before Newton's last update, and the start must not (DECISIONS SC8).
     const gpa = testing.allocator;
-    var circuit = try chain(gpa, 0.55);
+    var circuit = try bsim4Chain(gpa, .{ .constant = 0.55 });
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();

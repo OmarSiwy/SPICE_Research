@@ -4,25 +4,11 @@
 //!
 //! Contents: `name`, `System`, `Planes`, `unknowns`, `stampLinear`, `assemble`.
 
-const std = @import("std");
-const core = @import("core");
-const exec = @import("exec");
-const assembly = @import("assembly");
+const good = @import("fixture_techniques").Module(.mna);
 
 pub const name = "fixture loop";
-
-pub const System = struct {};
-pub const Planes = struct {};
-
-pub fn unknowns(gpa: std.mem.Allocator, circuit: *const core.circuit.Circuit, layout: assembly.Layout) std.mem.Allocator.Error!System {
-    _ = .{ gpa, circuit, layout };
-    return .{};
-}
-
-pub fn stampLinear(system: *const System, circuit: *const core.circuit.Circuit, stage: assembly.Stage, planes: *Planes, volts: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void {
-    _ = .{ system, circuit, stage, planes, volts, pool, width, site };
-}
-
-pub fn assemble(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void {
-    _ = .{ system, stage, planes, x, pool, width, site };
-}
+pub const System = good.System;
+pub const Planes = good.Planes;
+pub const unknowns = good.unknowns;
+pub const stampLinear = good.stampLinear;
+pub const assemble = good.assemble;
