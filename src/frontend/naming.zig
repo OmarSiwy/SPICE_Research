@@ -76,13 +76,11 @@ pub const Names = struct {
 };
 
 /// ngspice's names for the noises our models call otherwise: the model, whose kernels begin with its name, or any; our label;
-/// and for each source of that label, in the core's order, ngspice's (`b4noi.c`, `vbicnoise.c`, `hicum2noise.c`, `hsm2noi.c`, `jfetnoi.c`).
+/// and for each source of that label, in the core's order, ngspice's (`b4noi.c`, `vbicnoise.c`, `hicum2noise.c`, `jfetnoi.c`).
 const noises = [_]struct { []const u8, []const u8, []const []const u8 }{
     .{ "bsim4va", "Rbulk", &.{ "rbps", "rbsb", "rbpb", "rbdb", "rbpd" } },
     .{ "bsim4va", "shot", &.{ "igs", "igs", "igd", "igd", "igb" } },
     .{ "bsim4va", "thermal", &.{"id"} },
-    .{ "bsimsoi", "ibs", &.{"fb_ibs"} },
-    .{ "bsimsoi", "ibd", &.{"fb_ibd"} },
     .{ "vbic", "Ibei shot noise", &.{"ib"} },
     .{ "vbic", "Ibei flicker noise", &.{"1overfbe"} },
     .{ "vbic", "Ibex flicker noise", &.{"1overfbex"} },
@@ -93,19 +91,12 @@ const noises = [_]struct { []const u8, []const u8, []const []const u8 }{
     .{ "vbic", "rbx thermal noise", &.{"rb"} },
     .{ "hicumL2", "flicker", &.{"1overfbe"} },
     .{ "hicumL2", "flicker_re", &.{"1overfre"} },
-    .{ "hisim", "iflick", &.{"1ovf"} },
-    .{ "hisim", "ids", &.{"id"} },
-    .{ "hisim", "isource", &.{"rs"} },
-    .{ "hisim", "idrain", &.{"rd"} },
-    .{ "hisim", "iigs", &.{"igs"} },
-    .{ "hisim", "iigd", &.{"igd"} },
-    .{ "hisim", "iigb", &.{"igb"} },
     .{ "", "flicker", &.{"1overf"} },
     .{ "", "channel", &.{"id"} },
 };
 
 /// The models whose noises ngspice parts by points, `onoise.m1.id`, and not by `_`.
-const dotted = [_][]const u8{ "bsim3", "bsim4va", "bsimsoi", "b3soi", "hisim2", "hisimhv" };
+const dotted = [_][]const u8{ "bsim3", "bsim4va", "b3soi" };
 
 /// The doubles of one value of a result.
 pub fn width(result: Result) usize {
