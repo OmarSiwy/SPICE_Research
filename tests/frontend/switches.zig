@@ -236,6 +236,20 @@ test "a point where a closed switch stands inside its band is found" {
     try testing.expectApproxEqRel((18.0 / 300.0 + 15.0 / 50.0) / (1.0 / 300.0 + 1.0 / 50.0 + 1e-6), points.value(0, try points.column("v(a)")), 1e-8);
 }
 
+test "no point is told where a switch would turn" {
+    // Oracle: by hand (the first is `sprack`'s, and the guide's own relaxation). Open, the resistor leaves 5 V on the switch's control, which closes it at 3.5 V; closed, 10 ohm leave 50 mV, which opens it
+    // at 1.5 V: no position has a point. The second has a diode beside it.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{
+        "v1 in 0 5\nr1 in c 1k\nc1 c 0 1n\ns1 c 0 c 0 sm\n.model sm sw(vt=2.5 vh=1 ron=10)\n",
+        "v1 in 0 5\nr1 in c 1k\nc1 c 0 1n\ns1 c 0 c 0 sm\nd1 c d dm\nr2 d 0 1meg\n.model dm d\n.model sm sw(vt=2.5 vh=1 ron=10)\n",
+    }) |cards| {
+        const told = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "none\n", cards, ".op\n" }));
+        try testing.expect(told.statuses[0] != .complete);
+    }
+}
+
 test "what starts from a point where a closed switch stands inside its band has it closed" {
     // Oracle: by hand. The clamp of the test above stays closed as long as nothing moves, so a run stands at its point. Its small signals see 300 ohm against 50 ohm and a megohm,
     // and the noise there is that of the three conductances, 4 k T over their sum. ngspice 47 has 0.9997 for the .ac, the switch open: in MODEINITSMSIG its `swload.c`
