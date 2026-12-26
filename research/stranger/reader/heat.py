@@ -19,9 +19,14 @@ MODELS = {
     "psp103tva": ("psp103tva", "psp103t", "m", "rtho=0", "rtho={rth:.4g} ctho={cth:.4g}", (1e4, 1e5)),
     "psp104tva": ("psp104tva", "psp104t", "m", "rtho=0", "rtho={rth:.4g} ctho={cth:.4g}", (1e4, 1e5)),
     "l_utsoi": ("l_utsoi", "L_UTSOI_102", "m", "swshe=0", "swshe=1 rth={rth:.4g} cth={cth:.4g} rtho={rth:.4g} ctho={cth:.4g} rthl=0 rthw=0 rthlw=0", (2e5, 2e6)),
+    "hicuml0va": ("hicuml0va", "hicumL0_v2p1p0", "q", "flsh=0", "flsh=1 rth={rth:.4g} cth={cth:.4g}", (2000, 20000)),
+    "bjt505t_va": ("bjt505t_va", "bjt505t", "q", "rth=1e-6 cth=0", "rth={rth:.4g} cth={cth:.4g}", (2000, 20000)),
+    "asmesd": ("asmesd", "asmesd", "", "shmod=0", "shmod={flag} rth0={rth:.4g} cth0={cth:.4g}", (2000, 20000)),
+    "asmesd_dio": ("asmesd_dio", "asmesd_dio", "", "shmod=0", "shmod={flag} rth0={rth:.4g} cth0={cth:.4g}", (2000, 20000)),
     "r3_cmc": ("r3_cmc", "r3_cmc", "", "rsh=200 gth0=1e6", "rsh=200 gth0={gth:.4g} cth0={cth:.4g}", (1e4, 2e5)),
 }
 SIZE = {"psp103tva": " w=10u l=0.1u", "psp104tva": " w=10u l=0.1u", "l_utsoi": " w=1u l=0.05u", "r3_cmc": " w=1u l=5u"}
+NODES = {"r3_cmc": 3, "asmesd": 3, "asmesd_dio": 2}  # before the temperature; four else
 WAYS = ("left out", "named", "grounded", "resistor", "capacitor", "warmer", "shared", "shared with the other kind", "inside, left out", "inside, named", "handed out", "handed out, resistor", "three, left out", "three, named", "three, mixed", "from inside, three")
 
 
@@ -31,7 +36,7 @@ def draw(model, hot, way, seed):
     word, _, letter, cold, warm, range_ = MODELS[model]
     rth = 10 ** r.uniform(*(math.log10(x) for x in range_))
     card = (warm if hot else cold).format(flag=r.choice((1, 2)), rth=rth, cth=r.uniform(0.5, 5) * 1e-9 / rth, gth=1 / rth, small=r.uniform(0.01, 0.2), cth0=10 ** r.uniform(-6, -4))
-    bipolar, resistor = letter == "q", word == "r3_cmc"
+    bipolar, resistor, count = letter == "q" or word == "asmesd", word == "r3_cmc", NODES.get(word, 4)
     high = {"hicuml2va": 1.5, "bsimcmg_va": 1.0, "l_utsoi": 1.0, "r3_cmc": 3.0}.get(word, 1.2) * r.uniform(0.8, 1.2)
     size = SIZE.get(word, "")
     load, below = (r.uniform(20, 100), r.uniform(20, 60)) if bipolar else (r.uniform(50, 500), 0)
@@ -40,16 +45,16 @@ def draw(model, hot, way, seed):
     def device(k, node, at="", model="x"):
         """One transistor with its own supply and load, its base or gate behind a divider so that each has another power; `node` is the temperature's word on the card."""
         drive = f"b{k}"
-        cards.extend([f"vc{k} h{k} 0 {high:.4g}", f"rc{k} h{k} c{k} {load:.4g}", f"e{k} {drive} 0 b 0 {1 - 0.06 * (k - 1):.4g}"] + ([f"re{k} e{k}x 0 {below:.4g}"] if below else []))
+        cards.extend([f"vc{k} h{k} b {0.4 - 0.1 * k:.4g}" if count == 2 else f"vc{k} h{k} 0 {high:.4g}", f"rc{k} h{k} c{k} {load:.4g}", f"e{k} {drive} 0 b 0 {1 - 0.06 * (k - 1):.4g}"] + ([f"re{k} e{k}x 0 {below:.4g}"] if below else []))
         source = f"e{k}x" if below else "0"
-        nodes = [f"c{k}", drive, "0"] if resistor else [f"c{k}", drive, source, "0"]
+        nodes = [f"c{k}", source] if count == 2 else [f"c{k}", drive, "0"] if resistor else [f"c{k}", drive, source, "0"][:count]
         read.extend([f"i(vc{k})", f"v(c{k})"])
         if at:
             cards.append(f"x{k} {' '.join(nodes)} {node} {at}".replace("  ", " "))
         else:
             cards.append(f"n{k} {' '.join(nodes)} {node} {model}{size}".replace("  ", " "))
 
-    inner = "a g z" if resistor else "a g y z"
+    inner = {2: "a z", 3: "a g z", 4: "a g y z"}[count]
     whole = lambda name, ports, node, more="": cards.append(f".subckt {name} {inner} {ports}\nn1 {inner} {node} x{size}\n{more}.ends")
     ohms = f"{rth * r.uniform(0.3, 3):.4g}"
     own = None
@@ -98,7 +103,7 @@ def draw(model, hot, way, seed):
 
 
 def analyses(model):
-    top = {"q": 0.9}.get(MODELS[model][2], 1.0)
+    top = 0.9 if MODELS[model][2] == "q" or model == "asmesd" else 1.0
     return ("op", f"dc vb {0.6 if top == 0.9 else 0} {top} {0.05 if top == 0.9 else 0.125}", "tran 20p 12n 0 5p", "ac dec 2 10k 10g", "noise v(c1) vb dec 1 10k 1g")
 
 
@@ -179,7 +184,7 @@ def main():
         found, due = ours(OURS, text, analysis, celsius, kinds[model]), theirs(text, read, analysis, celsius, model)
         letter = ours(OURS, form, analysis, celsius, {"bsimcmg_va": "nmos level=72"}.get(model, model)) if form else None
         # A cold transistor feels nothing of that node: the same deck with the word taken out of its cards has the same currents.
-        without = re.sub(rf"(?m)^(n\d(?: \S+){{{3 if model == 'r3_cmc' else 4}}}) \S+ x\b", r"\1 x", text)
+        without = re.sub(rf"(?m)^(n\d(?: \S+){{{NODES.get(model, 4)}}}) \S+ x\b", r"\1 x", text)
         bare = None if hot or way == "shared with the other kind" or without == text else ours(OURS, without, analysis, celsius, kinds[model])
         return job, text, read, found, due, letter, bare, ours(BEFORE, text, analysis, celsius, kinds[model]) if BEFORE else None
 
@@ -189,7 +194,7 @@ def main():
             kind = analysis.split()[0]
             bad = []
             if isinstance(due, str):
-                verdict = "ngspice gives none"
+                verdict = f"ngspice {due[:40]}; here " + ("an answer" if isinstance(found, dict) else re.sub("'[^']*'", "'..'", found)[-90:])
             elif isinstance(found, str):
                 verdict = "refused: " + re.sub(r"\d+ nodes", "n nodes", found)[-70:]
                 if isinstance(letter, dict) and "is no type of a model" not in found:
