@@ -4570,8 +4570,8 @@
     },
     .mesfet_gate = .{
         .capped_volts = 0.001,
-        .default_volts = 0.001,
-        .reason = "to be measured",
+        .default_volts = 0.02,
+        .reason = "Capped at 2 ps under 1 mV on a swing of 2 V. At the default control 648 points for ngspice's 637, for a node's whole charge bounds the step here and each junction's there: 11.7 mV apart, where ngspice is 17 mV (gate) and 56 mV (drain) from its own run at 0.1 ps. With the capacitances times their rates in place of the charge it was 54 mV capped and 256 mV.",
         .print_step = 1e-11,
         .end = 6e-09,
         .default_rejected = 3,

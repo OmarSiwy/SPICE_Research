@@ -214,8 +214,10 @@ MESFET_GATE = {
     "tran": (10e-12, 6e-9),
     "nodes": ["g", "d"],
     "capped": 1e-3,
-    "default": 1e-3,
-    "reason": "to be measured",
+    "default": 2e-2,
+    "reason": "Capped at 2 ps under 1 mV on a swing of 2 V. At the default control 648 points for ngspice's 637, for a node's whole charge bounds the step here "
+              "and each junction's there: 11.7 mV apart, where ngspice is 17 mV (gate) and 56 mV (drain) from its own run at 0.1 ps. With the capacitances times "
+              "their rates in place of the charge it was 54 mV capped and 256 mV.",
 }
 SKY130_CELLS = dict(SKY130_DRAWN, lines=SKY130_CHAIN["lines"][:1] + SKY130_CHAIN["lines"][2:4], tran=(10e-12, 1e-9), nodes=["q0", "b0", "q1", "b1"],
                     held={"q0": 1.2, "b0": 0.6, "q1": 0.6, "b1": 1.2}, capped=1e-10, default=1e-10,

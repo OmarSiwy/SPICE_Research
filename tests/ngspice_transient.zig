@@ -532,7 +532,7 @@ test "a BSIM4 CMOS chain that publishes the updated point has ngspice's steps so
 
 test "a MESFET's gate gives back the charge it took: behind a capacitor its bias stands where ngspice has it, period after period" {
     // Oracle: ngspice 47's own C (`mesload.c`) on the generator's deck, at 2 ps steps and at the default ones; its grid is not asked for, since here
-    // a node's whole charge bounds the step and there each junction's (DECISIONS SC17). A capacitance times a rate in place of the charge was 0.1 V off.
+    // a node's whole charge bounds the step and there each junction's (DECISIONS SC17). A capacitance times a rate in place of the charge was 0.05 and 0.26 V off.
     const kind = std.meta.stringToEnum(device.Kind, "mes") orelse return error.SkipZigTest;
     const gpa = testing.allocator;
     var circuit = try mesfetGate(gpa, kind);
