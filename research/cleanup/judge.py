@@ -230,6 +230,8 @@ def reach(before, after, base, branch):
 def main():
     if len(sys.argv) < 5 or set(sys.argv[5:]) - set(PARTS):
         sys.exit(__doc__)
+    if git("rev-parse", "HEAD") != git("rev-parse", sys.argv[4]) or git("status", "--porcelain", "--untracked-files=no"):
+        sys.exit(f"{ROOT} does not stand on {sys.argv[4]}, clean: the checks that read files would judge another tree")
     given = [os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), *sys.argv[3:5]]
     print(f"{sys.argv[4]} ({git('rev-parse', '--short', sys.argv[4]).strip()}) against {sys.argv[3]} ({git('rev-parse', '--short', sys.argv[3]).strip()})")
     red = []
