@@ -18,6 +18,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const assembly = @import("assembly");
 const newton = @import("solver").nonlinear.newton;
+const balance = @import("solver").nonlinear.balance;
 const sparse_lu = @import("solver").linear.sparse_lu;
 const knownOf = @import("adrift.zig").knownOf;
 
@@ -130,6 +131,8 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
     var solved: f64 = 0;
     var rise: f64 = share_first;
     const from = try arena.dupe(f64, next);
+    const point = .{ .circuit = context.circuit, .layout = own.layout, .system = system, .accuracy = context.accuracy };
+    const room_of_balance = try arena.alloc(f64, balance.roomOf(point));
     while (state.running()) {
         assembly.linearize(.iteration, context.circuit, own.layout, own.stage, next, context.pool, context.width, context.site);
         T.assemble(system, own.stage.*, planes, next[0..n], context.pool, context.width, context.site);
@@ -163,6 +166,13 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
         assembly.limitedLanes(context.circuit, own.layout, own.stage, state.limited);
         try endAtRounding(T, gpa, context, own, &state, next, null, now);
         newton.accept(&state, next[0..n], step, system.voltage, options, context.pool, context.width);
+        // On a steep curve a small step leaves a large current (DECISIONS C12). What holds an island is none of the circuit's.
+        if (state.verdicts[0] == .converged and !context.circuit.isLinear()) {
+            for (planes.residual, replaced) |*amperes, is| {
+                if (is and share < 1) amperes.* = 0;
+            }
+            balance.refuse(room_of_balance, point, .{ .lanes = 1, .x = next, .planes = planes, .cells = own.stage.cells, .residual = planes.residual, .strict = true }, &state, step, 0);
+        }
         if (!held or state.running() or (state.verdicts[0] == .converged and share == 1)) continue;
         if (state.verdicts[0] == .converged) {
             @memcpy(from, next);

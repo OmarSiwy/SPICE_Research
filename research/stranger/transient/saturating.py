@@ -10,10 +10,11 @@ import collections, math, os, random, sys
 from concurrent.futures import ThreadPoolExecutor
 from islands import run
 
+# The logistic one is kept from overflowing its exponential, where a formula's slope is not a number: that needs no island to fail.
 CURVES = {
     "tanh": ("tanh({})", math.tanh),
     "atan": ("(0.636619772367581*atan({}))", lambda x: math.atan(x) * 0.636619772367581),
-    "logistic": ("(2/(1+exp(-2*({})))-1)", lambda x: 2 / (1 + math.exp(-2 * x)) - 1 if x > -300 else -1.0),
+    "logistic": ("(2/(1+exp(min(600,-2*({}))))-1)", lambda x: 2 / (1 + math.exp(-2 * x)) - 1 if x > -300 else -1.0),
     "limits": ("min(1,max(-1,{}))", lambda x: min(1.0, max(-1.0, x))),
 }
 

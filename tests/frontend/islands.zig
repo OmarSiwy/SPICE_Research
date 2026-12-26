@@ -144,6 +144,11 @@ test "a stage that saturates finds its point behind a capacitor back to its own 
         try testing.expectApproxEqAbs(low, volts[0], 1e-3 * low);
         try testing.expectApproxEqAbs(1.01 * volts[0], volts[1], 1e-9);
     }
+    // As a current into a load, its curve an arc tangent of 2e5 a volt: a step of 0.1 mV there leaves 70 uA, and a point that is none. By the same hand: the output
+    // is (cf + ci) / cf of the input, and at 1.4836 V the curve is on its lower end, 3.659 - 2.014 (1 - 2 / (pi 140900 0.1626)).
+    const loaded = (try rest(&.{ "v(g)", "v(o)" }, "b1 0 o i=(3.659+2.014*(0.636619772367581*atan(-140900*(v(g)-1.321))))/5020\nrl o 0 5020\ncf o g 0.466u\nci g 0 50.7n\n")).?;
+    try testing.expectApproxEqAbs(1.645056 / (1 + 50.7 / 466.0), loaded[0], 2e-3);
+    try testing.expectApproxEqAbs(1.645056, loaded[1], 2e-3);
     // With a current into its input it has none.
     try testing.expectEqual(null, try rest(&.{"v(g)"}, "b1 o 0 v=1.65-1.65*tanh(10*(v(g)-1.2))\ncf o g 1n\nci g 0 10p\ni1 0 g 1n\n"));
 }
