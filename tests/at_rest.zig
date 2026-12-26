@@ -20,9 +20,10 @@ const plan = @import("plan");
 const probe = @import("probe");
 const run = @import("run");
 
+const ground = core.circuit.ground;
+
 const Complex = std.math.Complex(f64);
 const P = device.Parameter;
-const ground = core.circuit.ground;
 
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
@@ -50,8 +51,21 @@ const gates = [_]f64{ 0, 1.5, -1.5, 5, -5 };
 /// The frequencies the impedance is looked at; the noise is of the first.
 const hertz = [2]f64{ 1e3, 1e9 };
 
-/// The noise over Nyquist's of the kinds and cards (0 for the defaults) that have another, the furthest of the gates.
-const shares = [_]struct { []const u8, usize, f64 }{};
+/// The noise over Nyquist's of the kinds and cards (0 for the defaults) that have another, the furthest of the gates. A source that a current
+/// controls is no passive thing, and Nyquist says nothing of it.
+const shares = [_]struct { []const u8, usize, f64 }{
+    .{ "asmesd", 0, 1.0037 },  .{ "asmesd_dio", 0, 1.0037 }, .{ "b3soidd", 0, 0.6932 }, .{ "b3soifd", 0, 0.8956 },     .{ "bsim1", 1, 0.7921 },
+    .{ "bsim2", 0, 0.6565 },   .{ "bsim3", 0, 0.8865 },      .{ "bsim3", 3, 0.9987 },   .{ "bsim4va", 0, 1.0022 },     .{ "bsim4va", 4, 0.9993 },
+    .{ "bsimcmg", 0, 1.0094 }, .{ "cccs", 0, 2.4286 },       .{ "diode", 5, 0.7549 },   .{ "gummel_poon", 6, 0.6226 }, .{ "hfet1", 0, 0.9672 },
+    .{ "hfet2", 0, 0.9672 },   .{ "jfet", 0, 0.6656 },       .{ "jfet2", 0, 0.6656 },   .{ "mes", 0, 0.8314 },         .{ "mesa", 0, 0.9624 },
+    .{ "mos1", 0, 0.6656 },    .{ "mos2", 0, 0.6632 },       .{ "mos3", 0, 0.6632 },    .{ "mos6", 0, 0.6588 },        .{ "mos9", 0, 0.6632 },
+    .{ "psp103", 0, 1.0030 },  .{ "psp103t", 0, 1.0030 },    .{ "psp104", 0, 1.0036 },  .{ "psp104t", 0, 1.0036 },     .{ "vbic13_4t", 7, 0.7694 },
+    .{ "vdmos", 0, 0.9940 },
+};
+
+/// The kinds whose curve is another a nanovolt from rest, by how much of the admittance: under its threshold the power MOS saturates at 3e-8 V,
+/// and BSIM3-SOI DD has a slope of its own at 0 V alone, 2.7e-3 from that of a picovolt; both are so in ngspice 47.
+const bends = [_]struct { []const u8, f64 }{ .{ "vdmos", 1e-3 }, .{ "b3soidd", 4e-3 } };
 
 /// How far from 0 V a circuit at rest may be, behind all its resistors: a leak of 1e-12 S has it at 5e-8.
 const rest = 1e-6;
@@ -184,9 +198,7 @@ fn columnOf(table: core.Result, name: []const u8) !usize {
 
 test "at rest a device has the admittance it has beside rest, seen from its drain and from its source" {
     // Oracle: the same device with a nanovolt at that terminal, either way. A curve may turn at rest, where drain and source
-    // change places, but its slope there is one of the two. The power MOS is another curve a nanovolt on: under its threshold
-    // it saturates at 3e-8 V; so is BSIM2 near its own, whose current goes by the root of the drain's volts there: ngspice 47
-    // has the same at seven currents, to 1e-7.
+    // change places, but its slope there is one of the two.
     const gpa = testing.allocator;
     var wrong: u32 = 0;
     var walk: Walk = .{};
@@ -194,7 +206,9 @@ test "at rest a device has the admittance it has beside rest, seen from its drai
         const kind, const given, const number = item;
         const card = try std.mem.concat(gpa, P, &.{ given, if (polarity < 0) &.{.{ .name = "type", .value = -1 }} else &.{} });
         defer gpa.free(card);
-        const near: f64 = if (std.mem.eql(u8, @tagName(kind), "vdmos")) 1e-3 else 1e-6;
+        const near = for (bends) |known| {
+            if (std.mem.eql(u8, known[0], @tagName(kind))) break known[1];
+        } else 1e-6;
         for ([_]usize{ 0, 2 }) |port| for (gates) |gate| {
             const seen = try admittance(gpa, kind, card, port, gate, 0) orelse continue;
             const above = try admittance(gpa, kind, card, port, gate, 1e-9) orelse continue;

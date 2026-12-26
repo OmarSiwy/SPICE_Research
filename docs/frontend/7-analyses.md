@@ -104,6 +104,8 @@ Each capacitor starts with the charge of its own `ic`, 0 V where its card says n
 
 `.noise v(out) vin dec 20 1 1g` gives two plots. The first holds, per frequency, `onoise_spectrum`, the noise at the output, and `inoise_spectrum`, the same divided by the gain from `vin`, both in volts per root hertz, and in the same unit the part of every resistor and device: `onoise_m1` for all of a transistor, `onoise_m1_id` for one of its sources. The names are ngspice's, so those of a BSIM3, a BSIM4 and a B3SOI have points: `onoise.m1.id`, `onoise.m1.1overf`. A model ngspice has not keeps its author's names, in small letters. Parts add up by their squares. The second, `Integrated Noise`, holds the totals over the band in volts: `onoise_total` and `inoise_total`.
 
+**A transistor used as a switch: its noise depends on the model.** A channel without a voltage across it has the noise of its resistance, `4kT/r`, which on a sampling capacitor of 1 pF adds up to `sqrt(kT/C)`, 6.4e-5 V. BSIM4 gives that, and BSIM3 with `noimod=2` or `4`; its default, `noimod=1`, has two thirds of the power, 5.3e-5 V. MOS levels 1, 2, 3, 6 and 9, the power MOS, the JFETs and the MESFETs take their noise from `gm`, which is nothing there: 4.3e-9 V or less on that capacitor. All of it is as in ngspice.
+
 A total from few points a decade is rough in every simulator: it adds up what lies between the points by a rule. With 3 points a decade the `inoise_total` of a one-transistor stage was 4 % off here and 14 % in ngspice; with 1,000 the two agree to 0.05 %. Ask for 20 or more where the total matters.
 
 ## .tf, .sens, .pz
