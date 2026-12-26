@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: a VBIC junction with AJE or AJS over 0 is `vbicload.c`'s | 1.563 pF for 2.425 at 0.6 V, `cje=1p aje=0.5`; no byte moves at 0 and under | M20, `models/vbic13_4t.va` |
 | in: a MESFET's gate gives back the charge it took | `mesload.c`'s four-point difference for a capacitance times a rate: 579.5 fC both ways for 622 up and 544 down at 10 ps; behind 1 pF the bias stands at -1 V, not at -1.46 | M20, `models/mes.va`; `tests/ngspice_transient.zig` |
 | fault: an edge shorter than 1e-10 of the longest step comes a whole step too early, silent | a pulse with 1 ps edges in a run of 1 s: 0.3007 V at the corner where the hand and ngspice 47 have 0; corners that close were joined and the later kept, so the step ended behind the edge; the earlier is to be landed on | `src/events/breakpoints.zig`, with `steps` |
 | fault: the level 1 MESFET loses gate charge every period, silent | a gate behind a capacitor settles at -1.460 V where ngspice 47 has -0.999 and the hand -1: `capgs*ddt(vgs) + capgd*ddt(vgd)` is no difference of the charge over a finite step; MESA and HFET sum `C dv` in ngspice too, so theirs stay; found in the transient's round, one fault in 185 decks | `models/mes.va`, with `analyses` |
