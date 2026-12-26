@@ -1,13 +1,13 @@
 """Transients with |k| from 0.9 to 1 and fast edges, pairs and groups of three, by two programs with one thread each and, where they part, by ngspice 47.
-coupled.py old new first count; NG, KEEP. Every deck the old one runs the new one must run, at the same points."""
+coupled.py old new first count; NG, KEEP. Every deck the old one runs the new one must run; one that parts is a ring, for parts.py. TIGHT=1: |k| up to 0.995, reltol 1e-6 and abstol 1e-14."""
 import os,random,subprocess,sys,tempfile
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 os.environ.setdefault("OURS","x"); sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import circuits as K
-KEEP=os.environ.get("KEEP",".")
+KEEP=os.environ.get("KEEP","."); TIGHT=os.environ.get("TIGHT")
 def deck(seed):
-    r=random.Random(seed); f=lambda x:f"{x:.4g}"; kind=("under","near","one")[seed%3]; count=3 if r.random()<.4 else 2; series=r.random()<.5; diode=r.random()<.4; e=10**r.uniform(-12,-9); T=max(400*e,10**r.uniform(-8.5,-6)); l=10**r.uniform(-9,-3); sign=lambda:r.choice([1,1,-1])
-    def k(): return {"under":lambda:r.uniform(.9,.9995),"near":lambda:1-10**r.uniform(-12,-3.3),"one":lambda:1.}[kind]()
+    r=random.Random(seed); f=lambda x:f"{x:.4g}"; kind="under" if TIGHT else ("under","near","one")[seed%3]; count=3 if r.random()<.4 else 2; series=r.random()<.5; diode=r.random()<.4; e=10**r.uniform(-12,-9); T=max(400*e,10**r.uniform(-8.5,-6)); l=10**r.uniform(-9,-3); sign=lambda:r.choice([1,1,-1])
+    def k(): return {"under":lambda:r.uniform(.9,.995 if TIGHT else .9995),"near":lambda:1-10**r.uniform(-12,-3.3),"one":lambda:1.}[kind]()
     w=r.uniform(.1,.4)*T; d=r.choice([0,r.uniform(.02,.2)*T]); Z=10**r.uniform(1,3.5); C=lambda:f(10**r.uniform(-13,-9.5)); L=[f"v1 s 0 pulse(0 {r.choice([1,5])} {f(d)} {f(e)} {f(e)} {f(w)} {f(2.5*w+2*e)})",f"rs s a {f(Z)}"]; ls=[l*r.choice([1,1,4,.25,.01]) for _ in range(count)]
     # Couplings of a group that is possible: two as drawn, the third their product and a share of what is left (at k = 1 nothing is).
     if series:
@@ -19,7 +19,7 @@ def deck(seed):
     if diode: L+= [f"d1 {far} o dd",f"ro o 0 {f(Z*10**r.uniform(0,1.5))}",f"co o 0 {C()}",".model dd d is=1e-14 rs=1 cjo=1p"]
     a=sign()*k(); L.append(f"k1 l1 l2 {a!r}")
     if count==3: b=sign()*k(); c=a*b+r.choice([-.9,0,.5,1.])*(((1-a*a)*(1-b*b))**.5)*(1-1e-9); L+= [f"k2 l2 l3 {b!r}",f"k3 l1 l3 {c!r}"]
-    return "\n".join(["hard",*L,f".tran {f(T/r.choice([50,200]))} {f(T)}",".end",""]),[kind,"three" if count==3 else "pair","series" if series else "apart","diode" if diode else "linear"]
+    return "\n".join(["hard",*L,*([".options reltol=1e-6 abstol=1e-14"] if TIGHT else []),f".tran {f(T/r.choice([50,200]))} {f(T)}",".end",""]),[kind,"three" if count==3 else "pair","series" if series else "apart","diode" if diode else "linear"]
 def go(p,t,d,tag):
     f,o=f"{d}/{tag}.cir",f"{d}/{tag}.raw"; open(f,"w").write(t); ng="ngspice" in p; q=None
     try: q=subprocess.run([p,"-b","-r",o,f] if ng else [p,f,"out="+o,"format=raw","threads=1"],capture_output=True,text=True,timeout=120)
