@@ -145,6 +145,8 @@ pub const State = struct {
     lands: bool = false,
     /// Whether the attempt starts from the accepted point itself, for one that was carried on from it was lost.
     unguessed: bool = false,
+    /// Where the first step stood that was too long for its error and could be no shorter; NaN for none (DECISIONS SC20).
+    unresolved: f64 = std.math.nan(f64),
     /// The time at the last look at how far the run has come (`policy.creeps`).
     seen_time: f64 = 0,
     /// Accepted steps; 0 before the first.
@@ -350,6 +352,11 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
         .ngspice => if (outcome.converged) policy.judge(state.order, step, outcome.bound, outcome.promoted, first) else policy.afterFailure(step),
         .fixed => if (outcome.converged) .{ .accept = true, .next = lane.print_step, .order = lane.method.order() } else policy.afterFailure(step),
     };
+    // What is there is shorter than the run resolves: Newton has its point, and only the error asks for a step that there is not.
+    if (!judged.accept and outcome.converged and step <= lane.grid.step_min and !std.math.isNan(outcome.bound)) {
+        judged = .{ .accept = true, .next = step, .order = judged.order };
+        if (std.math.isNan(next.unresolved)) next.unresolved = state.time;
+    }
     // An event inside a step that stands either ends it there or sends it back.
     if (judged.accept) switch (outcome.event) {
         .none => {},
@@ -496,6 +503,26 @@ test "a lane that keeps failing Newton fails under the shortest step; its neighb
     try testing.expect(clock.column(.accepted)[1] >= attempts);
 }
 
+test "a step at the shortest length stands where the error alone refuses it, and fails where Newton does" {
+    // Oracle: by hand. The shortest step of a run of 50 s is 1e-11 s. An error that always asks for a tenth brings the step
+    // down to it, and there it stands, noted once with its time; a failure of Newton's there ends the run as in `dctran.c`.
+    const lane: Lane = .{ .end = 50, .print_step = 1, .grid = .of(1), .kind = .ngspice, .method = .gear2 };
+    for ([_]bool{ true, false }) |converged| {
+        var state: State = .init(lane, 50);
+        state.accepted = 1;
+        var result: Result = .rejected;
+        for (0..40) |_| {
+            state, _ = propose(lane, &.{50}, state);
+            state, result = verdict(lane, &.{50}, state, .{ .converged = converged, .bound = 0.1 * state.step, .promoted = 0 });
+            if (result == .accepted or state.status == .failed) break;
+        }
+        try testing.expectEqual(if (converged) Result.accepted else Result.rejected, result);
+        try testing.expectEqual(if (converged) Status.running else Status.failed, state.status);
+        if (converged) try testing.expectEqual(lane.grid.step_min, state.taken);
+        try testing.expectEqual(converged, !std.math.isNan(state.unresolved));
+    }
+}
+
 test "a step refused before a breakpoint is never tried as long again" {
     // Oracle: `dctran.c`, which never lengthens a step onto a breakpoint. In a run of 20 s breakpoints within 4e-11 s are one, and
     // the next is 1e-10 s away. An error that asks for 0.7 of the step leaves 3e-11, less than that, and a failure cut to an
@@ -511,10 +538,11 @@ test "a step refused before a breakpoint is never tried as long again" {
             try testing.expect(state.step < before);
             before = state.step;
             state, const result = verdict(lane, &.{ 1e-10, 20 }, state, .{ .converged = converged, .bound = 0.7 * state.step, .promoted = 0 });
-            try testing.expectEqual(Result.rejected, result);
-            if (state.status == .failed) break;
+            if (result == .accepted or state.status == .failed) break;
         }
-        try testing.expectEqual(Status.failed, state.status);
+        // At the shortest step, 4e-12 s, the one Newton solved stands (SC20) and the other ends the run.
+        try testing.expectEqual(if (converged) Status.running else Status.failed, state.status);
+        try testing.expectEqual(lane.grid.step_min, before);
     }
 }
 
