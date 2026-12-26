@@ -382,20 +382,23 @@ fn cardOf(elaborator: *Elaborator, template: *const Template, gives: Quantity, f
         .coulombs => "bsource_q",
     };
     const kind = models.kindOf(name) orelse return elaborator.refuse(.unsupported, place, "this build has no model '{s}', which computes a formula (zig build -Dmodels=... names those it has)", .{name});
-    // Every round leaves the formula shorter by what it takes out.
-    const tape = while (true) {
+    // Every round takes one operation out at least, and there are no more than it has steps.
+    const fitting: ?formulas.Tape = for (0..formula.steps.items.len + 1) |_| {
         break formula.tape(arena, value) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             error.TooLong => {
-                // There is one: a step and what it takes, one step each, fit.
-                const part = (try formula.largest(arena, value)).?;
-                const placed = try cardOf(elaborator, template, .volts, formula, part, place);
+                const part = try formula.largest(arena, value) orelse break null;
+                // The node starts at zero as every other: that is to be what the part starts at, or a root of it has no slope there.
+                const start = try formula.atZero(arena, part);
+                const moved = if (start == 0) part else try formula.record(arena, .less, &.{ part, start });
+                const placed = try cardOf(elaborator, template, .volts, formula, moved, place);
                 try elaborator.inner.append(arena, .{ .placed = placed, .place = place });
-                try formula.replace(arena, part, elaborator.inner.items.len - 1);
+                try formula.replace(arena, part, elaborator.inner.items.len - 1, start);
                 continue;
             },
         };
-    };
+    } else null;
+    const tape = fitting orelse return elaborator.refuse(.unsupported, place, "this formula has no room in one source and no part of it that has", .{});
     const controls = try arena.alloc(u32, tape.controls.len);
     for (controls, tape.controls) |*control, one| control.* = switch (one.what) {
         .volts => template.numberOf(elaborator.outline, one.name) orelse return elaborator.refuse(.unknown, place, "its formula follows node '{s}', which no element of this body is at", .{names.spelled(&one.name)}),

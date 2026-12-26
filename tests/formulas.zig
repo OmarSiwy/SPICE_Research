@@ -537,6 +537,7 @@ test "the words of PSpice's formulas" {
     for ([_]struct { []const u8, []const u8, f64 }{
         .{ "", "if(v(a)>v(b), 1, 7)", 7 },                     .{ "", "if(v(a)<=2 & v(b)>=3, 1, 7)", 1 },
         .{ "", "if((v(a)>9 | v(b)>2), 1, 7)", 1 },             .{ "", "if(v(a)>9||v(b)>9&&v(a)>1, 1, 7)", 7 },
+        .{ "", "pwrs(-v(a), 3)+stp(v(b))+stp(-v(b))", -7 },     .{ ".param x={pwrs(-2,3)+stp(0)+stp(4)}\n", "x*v(a)", -14 },
         .{ "", "limit(10*v(a), -5, 5)", 5 },                   .{ "", "limit(-10*v(a), 5, -5)", -5 },
         .{ "", "limit(v(a), -v(b), v(b))", 2 },                .{ ".param x={limit(7,1,3)}\n", "x*v(a)", 6 },
         .{ "", "v(a)+1m*(temp-27)", 2 + 0.058 },               .{ "", "v(a)+vt", 2 + 358.15 * 8.6173303e-5 },
@@ -602,6 +603,26 @@ test "a formula follows the current of an E, H, L or B, and of the source it dri
     }
 }
 
+test "a part of a formula starts where the whole one would have it" {
+    // Oracle: by hand: at a node that starts at 0 V instead a root of a part has no slope, and no operating point was found. The sums
+    // are 1 at zero volts and 361 at 2 and 3; the first deck is what `espice` found: a part is the square of 0 V, and so all of it is 0, as in ngspice 45 and 47 with 27 for `temp`.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const found = "v={sqrt(abs(if(sqrt(abs(IF(ATAN(if(1 | (v(0,a)>0.523),v(0,a),v(0,a)))<=0.416,v(0,a),(IF(1<=-0.151,1,v(a))+v(0,a))))+0.1)<=-0.12,v(b),max(if((max(v(b),1)>0.51) | (((v(0,a)*V(a))-exp(-v(b)*v(b)))),((v(0,a)*V(a))-exp(-v(b)*v(b))),(if(v(b)>=0.143,(1k*v(b)),temp))),((if((if(v(b)>=0.953,v(0,a),1)>0.199) & (if(v(a)<0.545,v(b),1)>-0.206),if(v(a)<0.545,v(b),1),((v(0,a))**2)))**2)))))}";
+    const one = try only(a, "found\nv1 a 0 0\nv2 b 0 1.99\nb2 o 0 " ++ found ++ "\nr2 o 0 1\n.op\n" ++ rest);
+    try testing.expectApproxEqAbs(0, try at(one, 0, "v(o)"), 1e-9);
+    for ([_][]const u8{ "sqrt({s})", "ln({s})", "1/({s})", "abs({s})**0.5", "log10(abs({s}))" }, [_]f64{ @sqrt(361.0), @log(361.0), 1.0 / 361.0, @sqrt(361.0), @log10(361.0) }) |form, due| {
+        var sum: std.ArrayList(u8) = .empty;
+        try sum.appendSlice(a, "1");
+        for (0..60) |_| try sum.appendSlice(a, "+v(a)*v(b)");
+        const text = try std.mem.replaceOwned(u8, a, form, "{s}", sum.items);
+        errdefer std.debug.print("{s}\n", .{form});
+        const result = try only(a, try std.fmt.allocPrint(a, "root\nv1 a 0 2\nv2 b 0 3\nb1 o 0 v={s}\nr1 o 0 1\n.op\n" ++ rest, .{text}));
+        try testing.expectApproxEqRel(due, try at(result, 0, "v(o)"), 1e-9);
+    }
+}
+
 test "a formula cut at a node has the slopes of the whole one" {
     // Oracle: the same formula where it just fits one card: rest, small signal, noise and sensitivity, column by column. The long one has
     // terms beside it that the circuit does move and that come to under 1e-200.
@@ -643,6 +664,14 @@ test "a formula of any length: what one card has no room for has nodes of its ow
     for (0..41) |k| try card.print(a, "-v(n{d})", .{k});
     try card.appendSlice(a, "\nrc c 0 1\n.op\n" ++ rest);
     try testing.expectApproxEqRel(41 * 42 / 2, try at(try only(a, card.items), 0, "v(c)"), 1e-9);
+    // A table that fills a card, of a long formula that is not 0 where all is: 300 pairs of a line of slope 2, 1 + 16 products of 6.
+    card.clearRetainingCapacity();
+    try card.appendSlice(a, "both\nv1 a 0 2\nv2 b 0 3\nr1 c 0 1\ne1 c 0 table {1");
+    for (0..16) |_| try card.appendSlice(a, "+v(a)*v(b)");
+    try card.appendSlice(a, "}");
+    for (0..300) |k| try card.print(a, " ({d},{d})", .{ @as(i32, @intCast(k)) - 150, 2 * (@as(i32, @intCast(k)) - 150) });
+    try card.appendSlice(a, "\n.op\n" ++ rest);
+    try testing.expectApproxEqRel(194, try at(try only(a, card.items), 0, "v(c)"), 1e-9);
     card.clearRetainingCapacity();
     try card.appendSlice(a, "bound\nv1 a 0 2\nv2 b 0 3\nr1 c 0 1\nb1 c 0 v=limit(v(a)*1000, 0");
     for (0..12) |k| try card.print(a, "+{d}*v(a)", .{k});

@@ -23,7 +23,8 @@
 //!     - `pub fn call(formula: *Formula, arena: Allocator, function: Builtin, given: []const f64) Allocator.Error!?f64`
 //!     - `pub fn charge(formula: *Formula, arena: Allocator, farads: f64, plus: Key, minus: Key) Allocator.Error!?f64`
 //!     - `pub fn largest(formula: *const Formula, arena: Allocator, value: f64) Allocator.Error!?f64`
-//!     - `pub fn replace(formula: *Formula, arena: Allocator, part: f64, row: usize) Allocator.Error!void`
+//!     - `pub fn replace(formula: *Formula, arena: Allocator, part: f64, row: usize, more: f64) Allocator.Error!void`
+//!     - `pub fn atZero(formula: *const Formula, arena: Allocator, value: f64) Allocator.Error!f64`
 //!     - `pub fn tape(formula: *const Formula, arena: Allocator, value: f64) (Allocator.Error || error{TooLong})!Tape`
 //! - `pub const controls_max`: the nodes one card follows.
 
@@ -33,6 +34,7 @@ const Allocator = std.mem.Allocator;
 const device = @import("device");
 const names = @import("names.zig");
 const Builtin = @import("builtin.zig").Builtin;
+const powerInSource = @import("builtin.zig").powerInSource;
 const Key = names.Key;
 
 /// The nodes one card of `bsource.va` follows.
@@ -85,6 +87,36 @@ pub const Code = enum(u8) {
     sinh = 39,
     /// Of the base's absolute value, to the number `of[1]`, with the base's sign.
     signed_power = 40,
+
+    /// What it makes of numbers; what it follows is zero, and a table no number.
+    fn of(code: Code, given: [3]f64) f64 {
+        const x, const y, const z = given;
+        return switch (code) {
+            .number, .across => 0,
+            .volts => y,
+            .minus => -x,
+            .not => @floatFromInt(@intFromBool(x == 0)),
+            .plus => x + y,
+            .less => x - y,
+            .times => x * y,
+            .over => x / y,
+            .whole_power, .signed_power => powerInSource(.pwr, x, y),
+            .power => powerInSource(.pwr, @abs(x), y),
+            .below => @floatFromInt(@intFromBool(x < y)),
+            .above => @floatFromInt(@intFromBool(x > y)),
+            .at_most => @floatFromInt(@intFromBool(x <= y)),
+            .at_least => @floatFromInt(@intFromBool(x >= y)),
+            .equal => @floatFromInt(@intFromBool(x == y)),
+            .unequal => @floatFromInt(@intFromBool(x != y)),
+            .both => @floatFromInt(@intFromBool(x != 0 and y != 0)),
+            .either => @floatFromInt(@intFromBool(x != 0 or y != 0)),
+            .select => if (x != 0) y else z,
+            .min => @min(x, y),
+            .max => @max(x, y),
+            inline .sqrt, .abs, .exp, .ln, .log10, .sin, .cos, .tan, .atan, .tanh, .floor, .ceil, .cosh, .sinh => |same| @field(Builtin, @tagName(same)).of(&.{x}),
+            .table => std.math.nan(f64),
+        };
+    }
 
     /// How many values it takes.
     fn arity(code: Code) u8 {
@@ -200,7 +232,8 @@ pub const Formula = struct {
         switch (function) {
             .sqr => return try formula.record(arena, .times, &.{ x, x }),
             .pow => return formula.power(arena, x, given[1]),
-            .pwr => return if (isFollowing(given[1])) null else try formula.record(arena, .signed_power, &.{ x, given[1] }),
+            .stp => return try formula.record(arena, .above, &.{ x, 0 }),
+            .pwr, .pwrs => return if (isFollowing(given[1])) null else try formula.record(arena, .signed_power, &.{ x, given[1] }),
             .min, .max => {
                 var found = x;
                 for (given[1..]) |other| found = try formula.record(arena, if (function == .min) .min else .max, &.{ found, other });
@@ -273,23 +306,42 @@ pub const Formula = struct {
             row -= 1;
             if (!is_read[row]) continue;
             const step = &formula.steps.items[row];
-            if (step.code != .volts and step.code != .across) for (step.of[0..@max(1, step.code.arity())]) |operand| if (isFollowing(operand)) {
+            // What only follows is no part: taken out it would be the same again.
+            if (step.code == .volts or step.code == .across) continue;
+            for (step.of[0..@max(1, step.code.arity())]) |operand| if (isFollowing(operand)) {
                 is_read[@as(u32, @truncate(@as(u64, @bitCast(operand))))] = true;
             };
             if (row == top) continue;
             const part: f64 = @bitCast(mark << 32 | @as(u64, row));
             var writer: Writer = .{ .formula = formula };
             writer.put(part, 0) catch continue;
-            if (writer.count <= most) continue;
+            // It is to have room for a number less than itself; a table, which has numbers for all of a card, starts at none (`atZero`).
+            const is_full = writer.count + 2 > steps_max or writer.number_count == numbers_max;
+            if (writer.count <= most or (is_full and step.code != .table)) continue;
             best, most = .{ part, writer.count };
         }
         return best;
     }
 
-    /// Puts the volts of the node of row `row` of `Variant.inner` in the place of `part`, wherever it is read.
-    pub fn replace(formula: *Formula, arena: Allocator, part: f64, row: usize) Allocator.Error!void {
+    /// Puts the volts of the node of row `row` of `Variant.inner`, and `more`, in the place of `part`, wherever it is read.
+    pub fn replace(formula: *Formula, arena: Allocator, part: f64, row: usize, more: f64) Allocator.Error!void {
         const at = try formula.controlRow(arena, .{ .name = row, .what = .part });
-        formula.steps.items[@as(u32, @truncate(@as(u64, @bitCast(part))))] = .{ .code = .volts, .of = .{ at, 0, 0 } };
+        formula.steps.items[@as(u32, @truncate(@as(u64, @bitCast(part))))] = .{ .code = .volts, .of = .{ at, more, 0 } };
+    }
+
+    /// What `value` is where all it follows is zero, as every solution starts; 0 where that is no number, or so large that
+    /// taking it off and adding it again would cost digits.
+    pub fn atZero(formula: *const Formula, arena: Allocator, value: f64) Allocator.Error!f64 {
+        const top: u32 = @truncate(@as(u64, @bitCast(value)));
+        const found = try arena.alloc(f64, top + 1);
+        for (found, formula.steps.items[0..found.len]) |*into, step| {
+            var of = step.of;
+            for (&of) |*operand| if (isFollowing(operand.*)) {
+                operand.* = found[@as(u32, @truncate(@as(u64, @bitCast(operand.*))))];
+            };
+            into.* = step.code.of(of);
+        }
+        return if (@abs(found[top]) < 1e6) found[top] else 0;
     }
 
     /// The card's parameters for `value`, one operation a step, its operands before it, and the numbers they name; and what it follows.
@@ -467,7 +519,12 @@ const Writer = struct {
         const from = writer.formula.stepOf(value);
         for (from.of[0..from.code.arity()]) |operand| try writer.put(operand, nested + 1);
         switch (from.code) {
-            .volts => return writer.step(from.code, try writer.control(from.of[0]), 0),
+            .volts => {
+                try writer.step(.volts, try writer.control(from.of[0]), 0);
+                if (from.of[1] == 0) return;
+                try writer.step(.number, try writer.number(from.of[1]), 0);
+                return writer.step(.plus, 0, 0);
+            },
             .across => return writer.step(from.code, try writer.control(from.of[0]), try writer.control(from.of[1])),
             .whole_power => return writer.step(from.code, @intFromFloat(from.of[1]), 0),
             .power, .signed_power => return writer.step(from.code, try writer.number(from.of[1]), 0),
