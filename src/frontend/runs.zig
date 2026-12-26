@@ -19,6 +19,7 @@ const probe = @import("probe");
 const run = @import("run");
 const measure = @import("measure.zig");
 const periodic = @import("periodic.zig");
+const hidden = @import("place.zig").hidden;
 const spectra = @import("spectra.zig");
 const settle = @import("settle.zig");
 const starts = @import("starts.zig");
@@ -240,7 +241,7 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
         const card = deck.outline.controls.items[job.asks[still].control].card;
         return notes.refuse(&deck.outline.files, .value, card, "the node this card names does not swing: let go from rest it stays there, or it takes far longer than the frequency given says", .{});
     }
-    const tried = if (job.session.parameters.pac.len + job.session.parameters.pnoise.len == 0) &.{} else try settle.settle(gpa, setting.io, setting.pool, deck, notes, job);
+    const tried = if (job.session.parameters.pac.len + job.session.parameters.pnoise.len == 0) &.{} else try settle.settle(gpa, setting.io, setting.pool, deck, job);
     var ledger: probe.Ledger = try .init(gpa, setting.pool.workerCount(), @intCast(job.session.queries.len * run.rows_per_query));
     defer ledger.deinit(gpa);
     // The report's own tables go with the pass: `add` copies what stays.
@@ -253,8 +254,9 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     try answers.add(job, &report);
     const looped = try sayLoop(deck, notes, job, &report);
     try sayRough(deck, notes, job, &report, looped);
+    try sayStrayed(deck, notes, job, &report);
+    try settle.tell(deck, notes, job, tried, &report);
     try sayUnsolved(deck, notes, job, &report);
-    try settle.between(deck, notes, job, tried, report.results);
     try sayRootless(deck, notes, job, &report);
     try sayStopped(deck, notes, job, &report);
     if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift);
@@ -366,6 +368,31 @@ fn sayUnsolved(deck: *const Deck, notes: *Notes, job: *const Job, report: *const
         };
         const hertz = sweep.frequency(@intCast(result.npoints / rows));
         try notes.warn(&deck.outline.files, .unsettled, control.card, "at {e} Hz the solve that holds every sideband at once does not end: the answer stops before it", .{hertz});
+    }
+}
+
+/// Says of a period that its own transient does not keep how far it is off and where, and of what is about it that it is about such a one (DECISIONS P15).
+fn sayStrayed(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
+    for (report.strayed, report.statuses, job.asks) |found, status, asked| {
+        const strayed = found orelse continue;
+        const control = deck.outline.controls.items[asked.control];
+        if (status != .complete) continue;
+        if (strayed.unsolved) try notes.once(&deck.outline.files, .unsettled, control.card, "this period could not be compared with one run in time from its own start: a step of that run is not solved");
+        if (strayed.share < @TypeOf(strayed).told) continue;
+        const arena = notes.arena.allocator();
+        const at = strayed.unknown.index();
+        const nodes = job.built.circuit.nodeCount();
+        const sources = job.built.names.sources;
+        const place = if (at < nodes and job.built.circuit.nodeName(.from(at))[0] != hidden)
+            try arena.print("v({s})", .{job.built.circuit.nodeName(.from(at))})
+        else if (at >= nodes and at - nodes < sources.len) try arena.print("i({s})", .{sources[at - nodes].name}) else "a node inside a device";
+        const percent = 100 * strayed.share;
+        // Not more harmonics: a period told at 32 was further off at 64, and silent.
+        const text = if (asked.shape == .harmonics)
+            try arena.print("run once more in time from its own start, this period is not kept: {s} is off by {d:.1}% of its swing, and a slow node may be by more. {d} harmonics are too few here: ask for a '.pss' of 1024 steps", .{ place, percent, asked.shape.harmonics })
+        else
+            try arena.print("this is about a period that is not kept when it is run once more in time: {s} is off by {d:.1}% of its swing", .{ place, percent });
+        try notes.once(&deck.outline.files, .unsettled, control.card, text);
     }
 }
 

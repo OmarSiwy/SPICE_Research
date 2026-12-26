@@ -1,0 +1,28 @@
+drawn 6569
+v0 s0 0 pwl(0 0 22.59 0 22.590000000002252 3.486)
+rs0 s0 n0 1000
+c0 n0 0 1.678e-13
+r0 n0 n3 1000000
+rz0 n0 0 1000000000.0
+c1 n1 0 1.774e-12
+r1 n1 n3 50
+rz1 n1 0 1000
+c2 n2 0 1.085e-11
+r2 n2 n3 10000
+rz2 n2 0 1000
+c3 n3 0 2.382e-11
+r3 n3 0 10000
+rz3 n3 0 1000
+c4 n4 0 4.007e-13
+r4 n4 n3 50
+rz4 n4 0 1000
+s0 0 n0 n0 0 sm
+d1 n3 0 dm
+cc2 n3 n2 3.96e-13
+.model dm d is=1e-15 cjo=2f tt=1p
+.model qm npn is=1e-16 bf=100 tf=1p cje=1f cjc=1f
+.model sm sw vt=0.6 vh=0.1 ron=10 roff=1e9
+.model nch nmos level=1 vto=0.4 kp=200u lambda=0.05 tox=4n cgso=0.3n cgdo=0.3n
+.model pch pmos level=1 vto=-0.4 kp=100u lambda=0.05 tox=4n cgso=0.3n cgdo=0.3n
+.tran 0.5162 25.81
+.end

@@ -303,6 +303,24 @@ test "the harmonics are asked at both ends of a sweep, and of a typed number as 
     }
 }
 
+test "about a period that is not kept its own word is said, and none about more harmonics" {
+    // Oracle: the two checks each by itself. The faster hold's period is off by 3.4% of its swing with 16 harmonics, and its sidebands move besides; the
+    // slower one's is kept with 16, and its sidebands move. One card must not send its reader to a '.pss' and to more harmonics both.
+    const hold = "hold\nvl lo 0 sin(0 1 1meg)\niin 0 in dc 1u ac 1\nr1 in 0 1k\nb1 in h i='v(in,h)*5m*(1+tanh({d}*(v(lo)-0.5)))'\nc1 h 0 2p\nr2 h 0 100k\n.hb 1meg 16\n.hbac lin 1 900k 900k\n";
+    for ([_]f64{ 400, 60 }, [_]usize{ 2, 0 }) |sharpness, due| {
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        errdefer for (notes.rows.items) |note| std.debug.print("  {s}\n", .{note.text});
+        _ = try answerWith(arena.allocator(), &notes, try arena.allocator().print(hold, .{sharpness}));
+        var of_period: usize = 0;
+        for (notes.rows.items) |note| of_period += @intFromBool(std.mem.find(u8, note.text, "in time") != null);
+        try testing.expectEqual(due, of_period);
+        try testing.expectEqual(@max(due, 1), notes.rows.items.len);
+    }
+}
+
 test "a band of noise between the tried frequencies is told by the source that fills it" {
     // Oracle: the program itself with 100 harmonics: at 31.6 kHz, where a tank passes what the hold folds down, the noise with 32 is 3.3e-2
     // off, and at 1 Hz, 1 kHz and 316 kHz, which are tried, under 1e-3: there a slow noise and a quiet resistor are nearly all of it.
@@ -517,6 +535,49 @@ test "the noise of a transient at its moments, and what it leaves out is told" {
     } else {
         for (notes.rows.items) |note| std.debug.print("said: {s}\n", .{note.text});
         return error.NotTold;
+    }
+}
+
+test "a period that its own transient does not keep is told where it was asked for and where it is used, and one it keeps is not" {
+    // Oracle: by hand. 1 fF and 1 gigohm take 1 nA to 1 - exp(-1/2) = 0.393 V in the half period that a conductance is off, and 1 mS empties them within
+    // a thousandth of the other: a mean of 0.107 V, where eight harmonics have 0.49. The divider beside it is right by any number of them. A pulse of
+    // 5 ns in a microsecond stands between 65 samples, and between 130: its mean is 0.004 V and no sample has it. A square wave of half a period
+    // is high at 33 samples of 65, 0.508 V for 0.500; the filter behind it, slow by ten periods, keeps its wrong start and cannot tell. A sine of 65 times the tone stands
+    // at every sample, a mean of 1 V in a swing of 2. A square wave of twice the tone has no first harmonic, and on 65 samples its 33rd, of 4 / 33 pi, stands in
+    // the first's place, 1.9% of the swing: a run on the same 65 would have it too.
+    const held = "held\ni1 0 x 1n\nr1 x 0 1g\nc1 x 0 1f\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\nvl lo 0 sin(0 1 1meg) ac 1\n";
+    // A deck, how many cards say that the period is not kept, and what is said.
+    const cases = [_]struct { []const u8, usize, []const []const u8 }{
+        .{ held ++ ".hb 1meg 8\n.hbac lin 1 1k 1k\n", 2, &.{ "v(x) is off by", "ask for a '.pss' of 1024 steps", "this is about a period that is not kept" } },
+        .{ "short\nv1 a 0 pulse(0 1 100n 1n 1n 3n 1u)\nr1 a b 1k\nr2 b 0 1k\n.hb 1meg 8\n", 1, &.{"is off by"} },
+        .{ "filter\nv1 a 0 pulse(0 1 100n 1n 1n 499n 1u)\nr1 a b 10k\nc1 b 0 1n\n.hb 1meg 8\n", 1, &.{"v(a) is off by"} },
+        .{ "aliased\nv1 a 0 sin(0 1 65meg 0 0 90)\nr1 a 0 1k\n.hb 1meg 8\n", 1, &.{ "is off by 50.0%", "'v1' has 65000000 Hz, 65 times the card's" } },
+        .{ "above all\nv1 a 0 sin(0 1 256meg 0 0 90)\nr1 a 0 1k\n.hb 1meg 100\n", 0, &.{"Ask for 4096 steps of a '.pss' or more"} },
+        .{ "missed\nv1 a 0 pulse(0 1 100n 0.1n 0.1n 0.5n 1u)\nr1 a b 1k\nd1 b 0 dm\n.model dm d is=1e-14\n.hb 1meg 8\n", 0, &.{"'v1' has a pulse of 6.0e-10 s that falls between the 65 points of the period this is solved at: they see 0% of its swing. Ask for 7693 steps of a '.pss' or more"} },
+        .{ "missed by steps\nv1 a 0 pulse(0 1 102.5n 0.1n 0.1n 3n 1u)\nr1 a 0 1k\n.pss 1meg 128\n", 0, &.{"between the 128 points"} },
+        .{ "a short gap\nv1 a 0 pulse(1 0 101.5n 0.5n 0.5n 3n 1u)\nr1 a 0 1k\n.hb 1meg 32\n", 1, &.{ "falls between the 129 points", "Ask for 81 harmonics or more" } },
+        .{ "sawtooth\nv1 a 0 pulse(0 1 3n 998n 1n 0 1u)\nr1 a 0 1k\n.pss 1meg 65\n", 0, &.{} },
+        .{ "corners\nv1 a 0 pwl(0 0 101.5n 0 102n 1 105n 1 105.5n 0 1u 0)\nr1 a 0 1k\n.pss 1meg 128\n", 0, &.{"'v1' has corners that fall between the 128 points"} },
+        .{ "folded\nv1 a 0 sin(0 1 2meg)\nr1 a 0 1k\nb1 0 x i='1m*tanh(1000*v(a))'\nr2 x 0 1k\nc1 x 0 1p\n.hb 1meg 8\n", 1, &.{"is off by 1."} },
+        .{ "slow\nv1 a 0 sin(0 1 32meg 0 0 90)\nr1 a 0 1k\n.hb 1meg 8\n", 0, &.{} },
+        .{ "linear\nv1 a 0 sin(0 1 1meg)\nr1 a b 10\nl1 b c 1u\nc1 c 0 25.33n\n.hb 1meg 8\n", 0, &.{} },
+        .{ "kept\nv1 a 0 sin(1 1 1meg) ac 1\nr1 a b 1k\nc1 b 0 100p\nd1 b 0 dm\n.model dm d is=1e-14\n.hb 1meg 8\n.hbac lin 1 1k 1k\n", 0, &.{} },
+    };
+    for (cases) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        errdefer for (notes.rows.items) |note| std.debug.print("  {s}\n", .{note.text});
+        const told = try answerWith(arena.allocator(), &notes, case[0]);
+        for (told.statuses) |status| try testing.expect(status == .complete);
+        var said: usize = 0;
+        for (notes.rows.items) |note| said += @intFromBool(std.mem.find(u8, note.text, "in time") != null);
+        try testing.expectEqual(case[1], said);
+        for (case[2]) |due| for (notes.rows.items) |note| {
+            if (std.mem.find(u8, note.text, due) != null) break;
+        } else return error.NotTold;
     }
 }
 
