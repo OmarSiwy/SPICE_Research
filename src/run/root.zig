@@ -21,6 +21,7 @@
 //! - `pub const Parameters`: one parameter table per analysis, by name.
 //! - `pub const Session = struct`: what one run is asked.
 //! - `pub const Refusal = union(enum)`: why a lane batch did not run.
+//! - `pub const Unmet = struct`: what a cancelled query waited for.
 //! - `pub const Report = struct`: what one run returns, per query.
 //! - `pub const Evaluations`: what evaluated the devices.
 //! - `pub const Planned = struct`, `pub const Preview = struct`: a session's queries as a run would plan them.
@@ -68,6 +69,7 @@ pub const Evaluations = @import("evaluations.zig").Evaluations;
 pub const writeCurrent = @import("names.zig").writeCurrent;
 pub const Memory = @import("memory.zig").Memory;
 pub const Refusal = @import("refusal.zig").Refusal;
+pub const Unmet = @import("refusal.zig").Unmet;
 pub const Planned = @import("planning.zig").Planned;
 pub const Preview = @import("planning.zig").Preview;
 
@@ -112,6 +114,8 @@ pub const Report = struct {
     /// ngspice warns of a small pivot; null for none. The matrix had digits
     /// all the same, or the query would have failed (DECISIONS K26).
     small_pivots: []?core.UnknownId,
+    /// Per query how far the period it found, or is about, is from its own transient (DECISIONS P15); null where none was run.
+    strayed: []?registry.analysis.Strayed,
     /// The current that kept the session's transients from a held factor its matrix is
     /// large enough for: it cannot be taken out of it (DECISIONS HF13), and `writeCurrent` names its element. Null for none.
     held_refused: ?core.UnknownId,
@@ -132,6 +136,8 @@ pub const Report = struct {
     plans: []?plan.Plan,
     /// Why each query's batch did not run, or that of what it waited for and was cancelled with; or null.
     refusals: []?Refusal,
+    /// Per query that was cancelled the one it waited for that failed, which may be none of the session's; null for every other.
+    waited: []?Unmet,
     /// The noise sources of the devices that each noise query leaves out:
     /// not empty, its densities are too small wherever those matter (NO1).
     omitted_noise: []const []const device.Omission,
@@ -197,6 +203,7 @@ const Spine = struct {
     /// What N2's solves did for row `r`'s batch.
     krylov: []registry.analysis.Krylov,
     small_pivots: []?core.UnknownId,
+    strayed: []?registry.analysis.Strayed,
     /// The schedule the run follows; its prerequisite lists reach the analyses.
     schedule: ?*const sched.Schedule = null,
     published: []?publishing.Published,
@@ -438,6 +445,7 @@ const Spine = struct {
                     .steps = spine.steps,
                     .krylov = spine.krylov,
                     .small_pivots = spine.small_pivots,
+                    .strayed = spine.strayed,
                 };
                 // A number a caller names may be more than the core has room for, which a release would not notice.
                 if (@hasDecl(A, "excess")) if (A.excess(context, lanes, rows, outcome)) |found| return .{ .excess = found };
@@ -568,6 +576,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .steps = try held.alloc(registry.analysis.Steps, row_count),
         .krylov = try held.alloc(registry.analysis.Krylov, row_count),
         .small_pivots = try held.alloc(?core.UnknownId, row_count),
+        .strayed = try held.alloc(?registry.analysis.Strayed, row_count),
         .published = try held.alloc(?publishing.Published, row_count),
         .plans = try held.alloc(?plan.Plan, row_count),
         .refusals = try held.alloc(?Refusal, row_count),
@@ -582,6 +591,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     spine.schedule = &schedule;
     @memset(spine.published, null);
     @memset(spine.small_pivots, null);
+    @memset(spine.strayed, null);
     @memset(spine.plans, null);
     @memset(spine.refusals, null);
     for (solo, 1..) |*one, built| {
@@ -605,16 +615,20 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .steps = try arena.alloc(registry.analysis.Steps, query_count),
         .krylov = try arena.alloc(registry.analysis.Krylov, query_count),
         .small_pivots = try arena.alloc(?core.UnknownId, query_count),
+        .strayed = try arena.alloc(?registry.analysis.Strayed, query_count),
         .held_refused = if (spine.topology) |*topology| topology.held_refused else null,
-        .adrift = if (spine.structurally_singular or for (spine.continuation) |record| (if (record.adrift) break true) else false) try operating_point.adrift.of(arena, session.circuit, pool, .{ .io = io, .ledger = ledger, .worker = 0, .query = .from(0) }) else &.{},
+        .adrift = try operating_point.adrift.told(arena, session.circuit, pool, .{ .io = io, .ledger = ledger, .worker = 0, .query = .from(0) }, spine.continuation, spine.structurally_singular),
         .undecided = for (spine.continuation) |record| (if (record.undecided.cells > 0) break record.undecided) else .{},
         .events = try arena.alloc([]const f64, query_count),
         .published = try arena.alloc(?publishing.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
         .refusals = try arena.alloc(?Refusal, query_count),
+        .waited = try arena.alloc(?Unmet, query_count),
         .omitted_noise = try omittedNoise(arena, session),
         .evaluations = .of(session.circuit),
     };
+    const failed = try held.alloc(?Unmet, row_count);
+    for (failed, spine.row_queries, 0..) |*one, query, row| one.* = if (outcomes[schedule.laneOf(.from(@intCast(row)))] == .failed) .{ .query = query, .unbalanced = spine.continuation[row].unbalanced } else null;
     for (rows, 0..) |row, query| {
         const lane = schedule.laneOf(row);
         report.statuses[query] = outcomes[lane];
@@ -622,11 +636,13 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.continuation[query] = spine.continuation[row.index()];
         report.steps[query] = spine.steps[row.index()];
         report.krylov[query] = spine.krylov[row.index()];
-        report.small_pivots[query] = inherited(&schedule, spine.small_pivots, row);
+        report.small_pivots[query] = schedule.inherited(spine.small_pivots, row);
+        report.strayed[query] = schedule.inherited(spine.strayed, row);
         report.events[query] = try arena.dupe(f64, spine.waveforms[row.index()].events.items);
         report.published[query] = spine.published[row.index()];
         report.plans[query] = spine.plans[row.index()];
-        report.refusals[query] = inherited(&schedule, spine.refusals, row);
+        report.refusals[query] = schedule.inherited(spine.refusals, row);
+        report.waited[query] = if (outcomes[lane] == .cancelled) schedule.inherited(failed, row) else null;
         const points = spine.waveforms[row.index()].points.items;
         // An analysis that publishes its own shape (a sweep's scale, complex
         // values, a table of its own columns) names its columns; the
@@ -655,16 +671,6 @@ fn unmet(comptime A: type, provides: core.requirements.Set) bool {
     const T = techniques.Module(analyses.entries[@backingInt(@field(analyses.Tag, A.name))].default_technique);
     const required = A.requires.differenceWith(device_scope);
     return !required.subsetOf(T.provides.unionWith(provides));
-}
-
-/// What `values` has of row `row`, or of the first row it needed that has something.
-fn inherited(schedule: *const sched.Schedule, values: anytype, row: core.QueryId) @TypeOf(values[0]) {
-    if (values[row.index()]) |own| return own;
-    if (schedule.prerequisite_starts.len == 0) return null;
-    for (schedule.prerequisites[schedule.prerequisite_starts[row.index()]..schedule.prerequisite_starts[row.index() + 1]]) |needed| {
-        if (inherited(schedule, values, needed)) |value| return value;
-    }
-    return null;
 }
 
 /// Writes every result through the output layer, in query order, when the

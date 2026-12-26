@@ -50,7 +50,7 @@ const Nodeset = session.Nodeset;
 const Row = session.Row;
 const Error = Notes.Error;
 
-/// The most harmonics a period can give out: the core has room for so many samples of one, and a harmonic given out takes four.
+/// The most harmonics a card may ask for, in its own number: the core, which refuses more by the ones it solves with, has room for so many samples of one, and a harmonic given out takes four.
 pub const harmonics_max: u16 = (solver.steady.spectral.samples_max - 1) / 4;
 
 /// What a result of the core becomes on its way to the deck's writer, and what it is called then.
@@ -84,9 +84,8 @@ const push_min = 0.1;
 /// Below this many volts from top to bottom nothing swings.
 const swing_min = 1e-3;
 
-/// The most a card may ask for; what the core has room for it says itself.
+/// The most a card may ask for.
 const steps_max = 1 << 20;
-const asked_max: u16 = 1 << 12;
 
 /// Sidebands on each side where a `.pac` names no number.
 const sidebands_default: u16 = 3;
@@ -158,7 +157,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             try card(evaluator, control, cursor, &row);
             const given = row.harmonics;
             row.harmonics = solvedWith(given);
-            try mustRepeat(asker, control, if (row.oscillator == null) tone.? else null);
+            try mustRepeat(asker, control, if (row.oscillator == null) tone.? else null, if (control.kind == .hb) 2 * @as(u32, row.harmonics) + 1 else row.steps);
             asker.balance = .{ .row = @intCast(asker.pss.items.len), .given = given };
             try asker.pss.append(asker.arena, row);
             try asker.query("pss", asker.pss.items.len - 1);
@@ -343,7 +342,7 @@ fn card(evaluator: *Evaluator, control: Control, cursor: *Cursor, row: *Row("pss
             // Two numbers behind `tones=` are two tones.
             if (key == .tones and cursor.peek() != 0 and !std.ascii.isAlphabetic(cursor.peek())) return refuse(evaluator, .unsupported, item.place, "a circuit driven by more than one tone is not built", .{});
         } else if (key == .nharms or numbers == 1) {
-            if (control.kind == .hb) row.harmonics = try count(evaluator, cursor, "harmonics", 1, asked_max) else {
+            if (control.kind == .hb) row.harmonics = try count(evaluator, cursor, "harmonics", 1, harmonics_max) else {
                 const at = cursor.place();
                 const value = try evaluator.value(cursor);
                 if (!(value >= 8 and value <= steps_max) or value != @trunc(value)) return refuse(evaluator, .value, at, "{d} points a period: 8 to {d}", .{ value, steps_max });
@@ -365,14 +364,16 @@ fn orbitOf(asker: *Asker, control: Control, tone: ?f64, cursor: *Cursor) Error!O
     };
     var harmonics: u16 = harmonics_under;
     if (control.kind != .pac) _ = try asker.evaluator.value(cursor);
-    if ((control.kind == .hbac or control.kind == .hbnoise) and cursor.peek() != 0) harmonics = try count(asker.evaluator, cursor, "harmonics", 1, asked_max);
-    try mustRepeat(asker, control, own);
+    if ((control.kind == .hbac or control.kind == .hbnoise) and cursor.peek() != 0) harmonics = try count(asker.evaluator, cursor, "harmonics", 1, harmonics_max);
+    // A `.pac` and a `.pnoise` have no word for a number of their own.
+    try mustRepeat(asker, control, own, if (control.kind == .hbac or control.kind == .hbnoise) 2 * @as(u32, solvedWith(harmonics)) + 1 else null);
     try asker.pss.append(asker.arena, .{ .period = 1 / own, .harmonics = solvedWith(harmonics) });
     return .{ .row = @intCast(asker.pss.items.len - 1), .given = harmonics };
 }
 
 /// Refuses the card, by the name of the source, where one moves and does not repeat with `tone`: with none an oscillator's own period is asked for.
-fn mustRepeat(asker: *Asker, control: Control, tone: ?f64) Error!void {
+/// Warns of what `points` of a period do not see of it.
+fn mustRepeat(asker: *Asker, control: Control, tone: ?f64, points: ?u32) Error!void {
     const waveform = core.circuit.waveform;
     const sources = asker.built.circuit.voltage_sources;
     for (sources.shapes, sources.parameter_starts, asker.built.names.sources) |kind, first, named| {
@@ -382,9 +383,43 @@ fn mustRepeat(asker: *Asker, control: Control, tone: ?f64) Error!void {
             if (least == most) continue;
             return refuse(asker.evaluator, .unsupported, control.card, "'{s}' moves, and beside a source that does an oscillator is not built", .{named.name});
         };
-        if (waveform.repeats(kind, parameters, 1 / own)) continue;
+        if (waveform.repeats(kind, parameters, 1 / own)) {
+            if (points) |count_of| try sayUnseen(asker, control, own, count_of, named.name, kind, parameters);
+            continue;
+        }
         return refuse(asker.evaluator, .value, control.card, "'{s}' does not repeat with {d} Hz: a source that moves goes through a whole number of its periods in one of the card's, undamped, or ends within it", .{ named.name, own });
     }
+}
+
+/// Warns of source `name` where a card that is solved at `points` of its period does not see it as it is: a sine that they take for a slower
+/// one, or corners between them, with nine tenths of the swing or less on them. A sawtooth's tip is always between two: it keeps 97% on 65.
+fn sayUnseen(asker: *Asker, control: Control, tone: f64, points: u32, name: []const u8, kind: core.circuit.waveform.Kind, parameters: []const f64) Error!void {
+    const evaluator = asker.evaluator;
+    const files = &evaluator.outline.files;
+    const count_of: f64 = @floatFromInt(points);
+    const is_steps = control.kind == .pss;
+    if (kind == .sine) {
+        const turns = @round(parameters[2] / tone);
+        if (parameters[1] == 0 or 2 * turns < count_of) return;
+        const wanted, const of = if (is_steps) .{ 16 * turns, "steps" } else if (turns <= harmonics_max) .{ turns, "harmonics" } else .{ 16 * turns, "steps of a '.pss'" };
+        return evaluator.notes.warn(files, .unsettled, control.card, "'{s}' has {d} Hz, {d} times the card's, and is taken for a slower sine: this is solved at {d} points of the period. Ask for {d} {s} or more", .{ name, parameters[2], turns, points, wanted, of });
+    }
+    const least, const most = core.circuit.waveform.span(kind, parameters);
+    var low, var high = .{ std.math.inf(f64), -std.math.inf(f64) };
+    for (0..points) |at| {
+        const volts = core.circuit.waveform.steadyValue(kind, parameters, @as(f64, @floatFromInt(at)) / count_of / tone);
+        low, high = .{ @min(low, volts), @max(high, volts) };
+    }
+    if (high - low >= 0.9 * (most - least)) return;
+    const seen = 100 * (high - low) / (most - least);
+    if (kind != .pulse) return evaluator.notes.warn(files, .unsettled, control.card, "'{s}' has corners that fall between the {d} points of the period this is solved at: they see {d:.0}% of its swing. Ask for more, or for a '.pss' of more steps", .{ name, points, seen });
+    // High or low, whichever is shorter; over nine tenths of the swing it stands for the flat part and a tenth of both edges.
+    const rise, const fall, const width, const own = parameters[3..7].*;
+    const flat = @min(width, (if (own > 0) own else 1 / tone) - rise - width - fall);
+    const needed = 1 / (tone * (flat + 0.1 * (rise + fall)));
+    const harmonics = @ceil((needed - 1) / 4);
+    const wanted, const of = if (is_steps) .{ @ceil(4 * needed), "steps" } else if (harmonics <= harmonics_max) .{ harmonics, "harmonics" } else .{ @ceil(4 * needed), "steps of a '.pss'" };
+    try evaluator.notes.warn(files, .unsettled, control.card, "'{s}' has a pulse of {e:.1} s that falls between the {d} points of the period this is solved at: they see {d:.0}% of its swing. Ask for {d} {s} or more", .{ name, flat + (rise + fall) / 2, points, seen, wanted, of });
 }
 
 /// The first row of `name` alone, of the session `asked`; null where it did not get to its end. In `arena`.

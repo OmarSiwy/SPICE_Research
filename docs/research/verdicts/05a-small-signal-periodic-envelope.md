@@ -183,12 +183,42 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Improve or reopen.** `.hb` has the mean alone inside Newton. It says when it does not arrive, and it asks for `reltol` only.
 - **Evidence.** measured; built, 25 December 2026. Code: `src/periodic/conversion.zig`; `tests/frontend/periodic.zig`; [DECISIONS P6](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). [r3 timescales 3.1 Harmonic](../sources/r3/timescales/REPORT.md#31-harmonic-balance-preconditioners-s3_periodicpy-a-measured-here); [r3 timescales S7. Two-level](../sources/r3/timescales/REPORT.md#s7-two-level-hb-preconditioner-p12-hook-only).
 
+### period-again A period that was found, run once more in time: TAKEN
+
+- **What it is.** Harmonic balance holds its equations at the samples and nowhere between. One period of the time loop from the start it found says what the circuit does with it: the mean and the first harmonic of each unknown, over its swing, against those of the samples. A warning from 0.3% on; no answer is changed.
+- **Reasoning.** The size of the last harmonic does not part right from wrong, and neither does the largest difference at one instant, a tenth of the swing at a right answer with sharp edges. A look of one step more than there are samples stands for most circuits; 1,024 steps decide where it is not kept, or where a source has more between the samples than in them. A linear circuit whose sources the samples hold needs none.
+- **Assumed; does it still hold?** That what is wrong shows within a period. A node slower than many periods keeps its wrong start: a filter behind a pulse is told by its source at 1.1%, and is itself 27% off.
+- **Improve or reopen.** The slowest decay of the period map would give a slow node its true error.
+- **Evidence.** measured, 26 December 2026: 50 answers, none missed and none told wrongly; 0.047 of the `.hb` on the median, over once on five of linear circuits under a pulse, 12.8 at most. [DECISIONS P15](../../DECISIONS.md). Code: `src/analysis/pss.zig`; `research/periodic/kept.py`.
+
+### period-again-pss The same behind shooting: DISCARDED
+
+- **What it is.** The same second run behind `.pss`, whose grid is fixed at 256 steps unless the card says otherwise.
+- **Reasoning.** Shooting has a few periods to pay, so one more of 1,024 steps costs as much as all of them. A first look of twice the steps cost 0.78 of the `.pss` on the median; of half the steps 0.21, and over once on 7 of 28 where the 1,024 are needed.
+- **Improve or reopen.** The error of each step along the last period, which the time loop knows how to estimate, costs no second run.
+- **Evidence.** measured on `period-check` b5ca3af2, 26 December 2026; its bytes were the same and it told the held node, 2.5% of its swing off, as 2.3%. [DECISIONS P15](../../DECISIONS.md).
+
 ### hb-line Harmonic balance of a circuit with a line: OPEN
 
 - **What it is.** A line without loss in harmonic balance and what rests on it. Today the engine refuses it by name.
 - **Reasoning.** At each harmonic the line is the two-port of `.ac`, linear and exact; `small_signal/admittance.zig` has its terms, which turn with the frequency. A shooting method would need the line's past as a state.
 - **Improve or reopen.** A user's circuit that asks for it. The corpus has one deck, `multi_analysis/bench_hb_tline_guard.sp`: a matched line, 0.5 V at both ends.
 - **Evidence.** argued.
+
+### hb-twice Harmonics under a small signal by asking twice: TAKEN
+
+- **What it is.** `.pac` and `.pnoise` have no word for their harmonics. The first, the middle and the last frequency of the sweep are solved with 16 and with 32, and with 64 and 100 while the noise, a source's share of it or a node's sideband up to the third, over that node's largest, moves by a thousandth. Between them each source's own move is weighed with its share.
+- **Reasoning.** 32 was nobody's measure: the noise of two inverters in level 1 was 48% off with it. The half first, for it costs a quarter of a period and settles 14 of 21 circuits for the noise and 17 for the sidebands. In the reader, ahead of the session, so the core has no line of it.
+- **Assumed; does it still hold?** That an answer which no longer moves is right. The middle alone was not enough: six answers about a stranger's nine circuits were 3 to 61% off at an end and silent, five of them right in the middle. An edge that all of the numbers miss alike is still silent here, and is for a check of the period.
+- **Improve or reopen.** The period is solved again by the run itself: its samples could be handed on. More than 100 want cheaper transforms.
+- **Evidence.** measured; built, 26 December 2026, against 256 harmonics by a line set before the code. `research/periodic/settled.py`, `settled-1.txt`, `settled-2.txt`; [DECISIONS NL35](../../DECISIONS.md). Code: `src/frontend/settle.zig`; `tests/frontend/periodic.zig`.
+
+### hb-spectrum Harmonics foretold by a spectrum: DISCARDED
+
+- **What it is.** The part of `G(t)` and `C(t)`, and for a noise of the terms of its own sum, that sampling folds onto the low harmonics, continued from the last quarter of the spectrum by the power it fell with. One transform.
+- **Reasoning.** On the six circuits it was made on it told the three that were off from the three that were not. On others it was silent for a push-pull stage 1.2% off, and for a noise nine of fifteen numbers were more than ten times too large. The error of a period itself does not show in it.
+- **Improve or reopen.** None while the answer itself can be asked twice.
+- **Evidence.** measured; its line missed twice. `research/periodic/rough.py`, `rough-1.txt`, `rough-2.txt`.
 
 ### r3-P2pc Time-domain sweep alone as the preconditioner: DISCARDED
 
