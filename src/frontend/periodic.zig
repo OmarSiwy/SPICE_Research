@@ -31,6 +31,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const device = @import("device");
 const exec = @import("exec");
 const probe = @import("probe");
 const run = @import("run");
@@ -207,6 +208,8 @@ pub fn oscillation(arena: Allocator, orbit: Result) Allocator.Error!Result {
 pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, initial: []const Nodeset) (Allocator.Error || run.Error)!?u32 {
     const rows = try arena.dupe(Row("pss"), asked.parameters.pss);
     asked.parameters.pss = rows;
+    // No period is found for a circuit with a delay: the run refuses it, and says so at once.
+    for (asked.circuit.batches) |batch| if (device.kindOf(batch) == .line) return null;
     for (asked.queries, 0..) |query, at| {
         if (query.analysis != comptime run.tagOf("pss")) continue;
         const row = &rows[query.params];

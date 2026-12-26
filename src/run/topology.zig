@@ -104,8 +104,16 @@ pub const Topology = struct {
         const order = topology.sparse.column_of_step;
         if (session.overrides.linear == null and !admission.holdingMayPay(session.circuit.isLinear(), pattern, topology.sparse.counts, topology.laneCounts())) return;
         const unknowns: ?[]const u32 = if (topology.tied) |*tied| tied.unknowns else if (topology.system.reduced) |*reduced| reduced.split.unknowns else null;
+        // What a line reads of its other end it reads at rest, and only a transient is held.
+        const silent = try gpa.alloc(bool, pattern.slotCount());
+        defer gpa.free(silent);
+        @memset(silent, false);
+        for (topology.system.delays) |delay| {
+            const slot = if (topology.system.reduced) |*reduced| reduced.split.entry_of[delay.slot] else delay.slot;
+            if (slot < silent.len and !delay.own) silent[slot] = true;
+        }
         // A model's current without a diagonal is a source's too: a controlled one's, or its ammeter's.
-        switch (try Taken.init(gpa, pattern, unknowns, topology.system.voltage, session.circuit.unknown_count)) {
+        switch (try Taken.init(gpa, pattern, unknowns, topology.system.voltage, session.circuit.unknown_count, silent)) {
             .nothing => if (try solver.linear.held.Structure.init(gpa, pattern, order)) |structure| {
                 topology.held = .{ .structure = structure, .currents = null };
             },
@@ -194,7 +202,7 @@ pub const Topology = struct {
     fn tiedOf(gpa: Allocator, circuit: *const core.circuit.Circuit, begun: *const techniques.Module(.charge_flux_mna).Begun) Allocator.Error!?Taken {
         const voltage = try techniques.Module(.charge_flux_mna).voltagesOf(gpa, circuit);
         defer gpa.free(voltage);
-        switch (try Taken.init(gpa, begun.factored(), if (begun.split) |*split| split.unknowns else null, voltage, idealEnd(circuit))) {
+        switch (try Taken.init(gpa, begun.factored(), if (begun.split) |*split| split.unknowns else null, voltage, idealEnd(circuit), null)) {
             .nothing, .refused => return null,
             .taken => |found| {
                 var taken = found;

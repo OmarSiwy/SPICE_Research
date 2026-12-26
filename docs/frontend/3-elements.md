@@ -9,6 +9,8 @@ The first letter of a name chooses the element. `[x]` may be left out. `key=valu
 | `L` | inductor | `l1 a b 1n` |
 | `K` | coupled inductors | `k1 l1 l2 0.98` |
 | `U` | a line of resistance and capacitance | `u1 a b 0 wire l=1m` |
+| `T` | a line without loss | `t1 a 0 b 0 z0=50 td=1n` |
+| `O`, `Y` | a line with loss | `o1 a 0 b 0 cable` |
 | `V` | voltage source | `v1 plus minus 1.8` |
 | `I` | current source | `i1 from to 1m` |
 | `E` | voltage by a voltage | `e1 plus minus cplus cminus gain` |
@@ -25,7 +27,7 @@ The first letter of a name chooses the element. `[x]` may be left out. `key=valu
 | `Z` | MESFET, HFET | `z1 drain gate source model` |
 | `X` | a subcircuit | `x1 nodes... name` ([chapter 6](6-blocks.md)) |
 
-`K`, `T`, `O`, `P`, `U`, `Y`, `N` and `A` are refused by name: [chapter 9](9-refusals.md).
+`P`, `N` and `A` are refused by name: [chapter 9](9-refusals.md).
 
 ## R, C, L
 
@@ -91,6 +93,65 @@ half                =   7.60691e-11
 `u1 a b ref model l=length` is a wire of `rperl` ohms and `cperl` farads a metre between `a` and `b`, its capacitance to `ref`; here 1 kohm and 200 fF over a millimetre. A long one is slower at its end than one resistor and one capacitor say: half the step is there after 0.38 `R C`, not 0.69.
 
 It becomes a ladder of ordinary resistors and capacitors, finer at both ends, as in ngspice. How many steps it takes from `fmax`, the highest frequency you care about (1 GHz unless you say), or from `n=` on the card. `isperl` in the model puts diodes in place of the capacitors, for a diffused resistor.
+
+## T, a cable without loss
+
+```spice
+An edge on a cable that is open at its end
+v1 s 0 pulse(0 1 0 10p 10p 1 2)
+r1 s a 10
+t1 a 0 b 0 z0=50 td=1n
+r2 b 0 1g
+.tran 20p 8n
+.meas tran first find v(b) at=2n
+.meas tran second find v(b) at=4n
+.end
+```
+
+```text
+first               =  1.666667e+00
+second              =  5.555556e-01
+```
+
+`t1 a+ a- b+ b- z0=50 td=1n` is a cable of 50 ohms that takes 1 ns from end to end. An edge that finds other than 50 ohms at an end comes back in part, as here: 5/6 V set out, double at the open end, and come back turned round.
+
+- The length is `td=`, or `f=` and `nl=`, a frequency and how many of its waves fit; a quarter without `nl=`.
+- Each end has a reference of its own, its second node. The two ends touch through the line alone.
+- `v(t1#i1)` and `v(t1#i2)` are the currents into either end, in ampere: ngspice's names, for a `.save` and a `.meas` too.
+- `ic=v1,i1,v2,i2` is what the ends stand at when a `.tran` starts with `uic`.
+- `rel=` and `abs=`, by which ngspice decides which edges it follows, are read and steer nothing, and the program says so once. A step here goes as far as the wave stays straight, which a line knows a delay ahead; `reltol` steers how straight.
+- Behind a fast driver give `.tran` a longest step well under the edge: a SkyWater inverter on an open 0.7 ns line is up to 84 mV off with steps of 20 ps, 18 mV with 5 ps and 4 mV with 2 ps, of 1.8 V; ngspice 102, 22 and 4 mV, with four to five times the points.
+- No step is longer than half the shortest delay, so a very short line in a long run costs many points: 1 ps of line over 5 ns are 10,000. Where so short a line does not matter, a plain wire is the better model; over ten million steps the program says so before it starts.
+- It works in `.op`, `.dc`, `.ac`, `.noise`, `.sp`, `.tf`, `.sens` at rest and `.tran`, not in `.pz`, `.trannoise`, `.pss`, `.hb` and what rests on those two.
+
+## O and Y, a cable that loses
+
+```spice
+Thirty centimetres of a board's trace, matched at both ends
+v1 s 0 pulse(0 1 0 20p 20p 1 2)
+r1 s a 50
+o1 a 0 b 0 trace
+r2 b 0 50
+.model trace ltra r=20 l=300n c=120p len=0.3
+.tran 20p 60n
+.meas tran front find v(b) at=2n
+.meas tran late find v(b) at=60n
+.end
+```
+
+```text
+front               =  4.709691e-01
+late                =  4.716991e-01
+```
+
+`o1 a+ a- b+ b- model` is a line of `r` ohms, `l` henries and `c` farads a metre, `len` metres long: here 50 ohms, 1.8 ns and 6 ohms along it. The front comes out smaller by `exp(-3/50)`, and the rest creeps after it until the 6 ohms are plain resistance: 50 of 106. ngspice calls the model `ltra`; `y1 ... model` with `.model name txl`, whose length is `length=`, or `len=` on the card, is the same line here.
+
+- Without `r` it is a `T`, to the last bit, and all that is said of a `T` holds: a reference at each end, half a delay a step, the analyses. The currents into the ends are `v(o1#i1)` and `v(o1#i2)`, and for a `Y` `y1#branch1` and `y1#branch2`. An `O` starts from `ic=v1,i1,v2,i2` under `uic`, a `Y` from rest. Give a state the line can rest in: `i2=-i1`, and `r len` times `i1` between `v1` and `v2`; else a warning says that its first steps are nobody's to tell.
+- `g`, a leak along the line, is refused, as in ngspice. A line of `r` and `c` alone has no delay: that is a [`U`](#u-a-wire-of-resistance-and-capacitance).
+- The words by which ngspice's `ltra` steps and forgets (`rel`, `abs`, `compactrel`, `truncnr`, `quadinterp`, ...) steer nothing here.
+- Against ngspice: its `ltra` comes to these numbers as its steps go to nothing. Its `txl` does not: on a line whose `r len` is 1.4 times `sqrt(l/c)` the far end settles 4% above the source, and here where Ohm's law has it.
+- Its loss makes no noise, as in ngspice: in a `.noise` that asks for it, put part of `r` outside as resistors.
+- Not built: `P`, several lines coupled.
 
 ## V and I
 

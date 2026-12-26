@@ -10,6 +10,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Result = @import("core").Result;
+const lines = @import("line.zig");
 const hidden = @import("place.zig").hidden;
 const Names = @import("place.zig").Names;
 
@@ -110,15 +111,19 @@ fn parted(arena: Allocator, names: *const Names, result: Result) Allocator.Error
 fn isCurrent(element: ?Names.Part) bool {
     const found = element orelse return false;
     if (found.drives) return false;
-    const leaf = found.name[if (std.mem.findScalarLast(u8, found.name, '.')) |point| point + 1 else 0..];
-    return switch (leaf[0]) {
-        'v', 'e', 'b' => true,
+    return switch (leafOf(found.name)) {
+        'v', 'e', 'b', 't', 'o', 'y' => true,
         // Its own, or that of the wire before a coupled one, whose second is the wire's volts'.
         'l' => std.mem.eql(u8, found.part, "0"),
         // Its first unknown is the current it follows.
         'h' => std.mem.eql(u8, found.part, "1"),
         else => false,
     };
+}
+
+/// The letter of the element `name`, its path before it left out.
+fn leafOf(name: []const u8) u8 {
+    return name[if (std.mem.findScalarLast(u8, name, '.')) |point| point + 1 else 0];
 }
 
 /// The columns of a result with the deck's names in place of the core's numbers.
@@ -128,7 +133,16 @@ fn rename(arena: Allocator, names: *const Names, columns: []const []const u8) Al
         into.* = if (std.mem.cutPrefix(u8, column, "output_impedance_at_")) |output|
             try arena.print("output_impedance_at_{s}", .{(try rename(arena, names, &.{output}))[0]})
         else if (std.mem.cutPrefix(u8, column, "i(")) |rest|
-            if (names.of(std.mem.cutSuffix(u8, rest, ")") orelse rest)) |found| try arena.print("i({s})", .{found.name}) else try arena.dupe(u8, column)
+            if (names.of(std.mem.cutSuffix(u8, rest, ")") orelse rest)) |found|
+                // A line has a current at either end: ngspice's names for them, whose files say `v(t1#i1)`.
+                if (std.mem.findScalar(u8, lines.letters, leafOf(found.name)) == null)
+                    try arena.print("i({s})", .{found.name})
+                else if (leafOf(found.name) == 'y')
+                    try arena.print("{s}#branch{s}", .{ found.name, if (found.part[0] == '0') "1" else "2" })
+                else
+                    try arena.print("v({s}#i{s})", .{ found.name, if (found.part[0] == '0') "1" else "2" })
+            else
+                try arena.dupe(u8, column)
         else if (std.mem.cutSuffix(u8, column, "#input_impedance")) |source|
             try arena.print("{s}#input_impedance", .{if (names.of(source)) |found| found.name else source})
         else if (names.of(column)) |found|
