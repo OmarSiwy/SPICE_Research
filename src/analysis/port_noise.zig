@@ -218,15 +218,16 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     const published = probe.begin(site.io);
     const reached = try gpa.alloc([2]f64, ports);
     defer gpa.free(reached);
-    for (sources.row, sources.return_row, 0..) |into, from, source| {
-        const at_one = sources.density[laneIndex(source, lane, linearized.lane_count)];
+    for (sources.follows, 0..) |follows, source| {
+        if (follows) continue; // in its source's first row
         for (factors.hertz, 0..) |hertz, frequency| {
-            const density = if (sources.flickers[source]) at_one * small_signal.flicker.at(hertz, sources.exponent[laneIndex(source, lane, linearized.lane_count)]) else at_one;
+            var at_one: f64 = undefined;
             for (reached, 0..) |*volts, index| {
-                const enters = index * stride + laneIndex(into, frequency, frequencies);
-                const leaves = index * stride + laneIndex(from, frequency, frequencies);
-                volts.* = .{ adjoint.re[enters] - adjoint.re[leaves], adjoint.im[enters] - adjoint.im[leaves] };
+                const answer = sources.response(source, lane, noise_sources.Gains{ .adjoint = .{ adjoint.re[index * stride ..], adjoint.im[index * stride ..] }, .frequency = frequency, .frequencies = frequencies });
+                volts.* = answer.gain;
+                at_one = answer.density;
             }
+            const density = if (sources.flickers[source]) at_one * small_signal.flicker.at(hertz, sources.exponent[laneIndex(source, lane, linearized.lane_count)]) else at_one;
             for (reached, 0..) |a, i| for (reached[0 .. i + 1], sums[(frequency * ports + i) * ports ..][0 .. i + 1]) |b, *sum| {
                 sum[0] += density * (a[0] * b[0] + a[1] * b[1]);
                 sum[1] += density * (a[1] * b[0] - a[0] * b[1]);

@@ -207,6 +207,8 @@ test "the start cards of a subcircuit are of each of its calls, with that call's
         .{ "v1 a 0 1\nx1 a s k=0.2\nx2 a s k=0.4\n.subckt s in k=1\n" ++ body ++ ".ic v(m)={k}\n.ends\n.tran 10n 20n uic\n", &.{ .{ "v(x1.m)", 0.2 }, .{ "v(x2.m)", 0.4 } }, 0 },
         .{ "v1 a 0 1\nr0 a q 1k\nx1 q s\n.subckt s in\n" ++ body ++ "c2 in 0 1n\n.ic v(in)=0.25, v(m)=0.1\n.ends\n.tran 10n 20n uic\n", &.{ .{ "v(q)", 0.25 }, .{ "v(x1.m)", 0.1 } }, 0 },
         .{ "v1 a 0 1\nx1 a t\n.subckt t p\nx2 p s\n.ends\n.subckt s in\n" ++ body ++ ".ic v(m)=0.3 v(0)=5\n.ends\n.tran 10n 20n uic\n", &.{.{ "v(x1.x2.m)", 0.3 }}, 0 },
+        // In a branch that the call chooses.
+        .{ "v1 a 0 1\nx1 a s k=1\nx2 a s k=2\n.subckt s in k=0\n" ++ body ++ ".if (k>1)\n.ic v(m)=0.6\n.else\n.ic v(m)={0.2*k}\n.endif\n.ends\n.tran 10n 20n uic\n", &.{ .{ "v(x1.m)", 0.2 }, .{ "v(x2.m)", 0.6 } }, 0 },
         // One outside, later in the deck, goes before that of the call; told, for in ngspice an earlier one would not.
         .{ "v1 a 0 1\nx1 a s\nx2 a s\n.subckt s in\n" ++ body ++ ".ic v(m)=0.3\n.ends\n.ic v(x1.m)=0.7\n.tran 10n 20n uic\n", &.{ .{ "v(x1.m)", 0.7 }, .{ "v(x2.m)", 0.3 } }, 1 },
         // The same of a body in a body: the outer one's, before its calls or behind them.

@@ -89,6 +89,24 @@ pub const Params = struct {
     sweep: small_signal.Sweep,
 };
 
+/// The output's response at one sample of the orbit to a unit that enters one unknown and leaves another, ground reading zero.
+const Gains = struct {
+    y: [2][]const f64,
+    ground: u32,
+    samples: u32,
+    sample: usize,
+
+    pub fn of(gains: Gains, into: u32, from: u32) [2]f64 {
+        var parts: [2]f64 = undefined;
+        for (&parts, gains.y) |*part, y| {
+            const a = if (into == gains.ground) 0 else y[into * gains.samples + gains.sample];
+            const b = if (from == gains.ground) 0 else y[from * gains.samples + gains.sample];
+            part.* = a - b;
+        }
+        return parts;
+    }
+};
+
 /// What a sweep publishes on `circuit`: the frequency, the output's
 /// density, then one column per noise source.
 pub fn schema(circuit: *const Circuit) core.QuerySchema {
@@ -176,14 +194,10 @@ pub fn run(
             const y = conversion.solution();
             var total: f64 = 0;
             for (shares, 0..) |*share, source| {
-                const into = sources.row[source];
-                const from = sources.return_row[source];
+                share.* = 0;
+                if (sources.follows[source]) continue; // in its source's first row
                 var sum: f64 = 0;
-                for (0..samples) |sample| {
-                    const re = transfer(y.re, into, from, sources.ground, samples, sample);
-                    const im = transfer(y.im, into, from, sources.ground, samples, sample);
-                    sum += (re * re + im * im) * sources.density[source * samples + sample];
-                }
+                for (0..samples) |sample| sum += sources.power(source, sample, Gains{ .y = .{ y.re, y.im }, .ground = sources.ground, .samples = samples, .sample = sample });
                 share.* = @as(f64, @floatFromInt(samples)) * sum;
                 total += share.*;
             }
@@ -220,13 +234,4 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     varnames[1] = "onoise_spectrum";
     for (varnames[2..], 0..) |*column, source| column.* = try noise_sources.name(arena, circuit, @intCast(source), carried_noise);
     return .{ .plotname = "PNOISE Analysis", .varnames = varnames, .is_complex = false, .npoints = points.len / columns, .data = try arena.dupe(f64, points) };
-}
-
-// ---- private ----
-
-/// `y_a - y_b` at sample `sample`, ground reading zero.
-fn transfer(y: []const f64, into: u32, from: u32, ground: u32, samples: u32, sample: usize) f64 {
-    const a = if (into == ground) 0 else y[into * samples + sample];
-    const b = if (from == ground) 0 else y[from * samples + sample];
-    return a - b;
 }

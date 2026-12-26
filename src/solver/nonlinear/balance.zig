@@ -33,8 +33,8 @@ const laneIndex = core.lanes.laneIndex;
 const newton = @import("newton.zig");
 
 /// A row whose currents (a branch's: voltages) do not sum to zero, and what
-/// they sum to, in amperes (volts).
-pub const Missing = struct { unknown: u32, amount: f64 };
+/// they sum to, in amperes (volts), to be told: narrow, for every lane's record holds one.
+pub const Missing = struct { unknown: u32, amount: f32 };
 
 /// How many numbers `missing` works in on the circuit of `context`.
 pub fn roomOf(context: anytype) usize {
@@ -176,7 +176,7 @@ fn worstRow(room: []f64, context: anytype, point: anytype, lane: usize, resting:
         // `<=` is false on NaN.
         if (share <= worst) continue;
         worst = if (std.math.isNan(share)) std.math.inf(f64) else share;
-        found = .{ .unknown = @intCast(row), .amount = residual };
+        found = .{ .unknown = @intCast(row), .amount = @floatCast(residual) };
     }
     return found;
 }

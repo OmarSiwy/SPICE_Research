@@ -45,7 +45,7 @@ It can go: 222 lines, and no user can reach it. Only `tests/registered.zig` and 
 
 - **`kind_name`** looks unused and is what makes every handle a type of its own.
 - **`Prerequisites.max`** and `rows_per_query`: see analyses.md.
-- **`Integrator`** has one value beside `none`, and `Plan.workers` reads `none` (KR7, 0.92). **`window_proven` is false for ever**, and the advisor reads why (TW9).
+- **`Integrator`** has one value beside `none`, and `Plan.workers` reads `none` (KR7, 0.92). **`window_proven` is false for ever**, and the advisor reads why (TW9). So no user's deck runs in a window of steps, and what mends the loop does not hold there by itself (C12, a run begun anew): whether `src/window` is worth its lines on a CPU is open.
 - **`vector_entry` is 0.25 before a run and 0.15 in it:** with one price 1.07 times as long (HF9). **`mayReplay` repeats `bypassOf`**, for it runs before a plan exists (DN1).
 - **`blocksOf` and `dropBlocks`:** 1.06 times as long without (GA4). **`tiedOf`:** 43.2 to 4.4 s (AS2). **`minimum_degree_once`:** 5.53 to 4.61 s (SO2).
 - **`capability` is asked behind a card's pin alone:** 0.3 to 0.46 s a process (FC14).
