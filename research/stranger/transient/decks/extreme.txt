@@ -1,0 +1,123 @@
+=== atto-run-of-slow-circuit
+v1 a 0 pulse(0 1 0 1n 1n 1u 2u)
+r1 a b 1k
+c1 b 0 1p
+.tran 1e-19 1e-18
+=== slow-source-short-run
+v1 a 0 sin(0 1 1k)
+r1 a b 1k
+c1 b 0 1n
+.tran 1p 10p
+=== year
+v1 a 0 pulse(0 1 1e6 1 1 1e7 3e7)
+r1 a b 1g
+c1 b 0 1m
+.tran 1e5 3e7
+=== one-step
+v1 a 0 pulse(0 1 0 1n 1n 1u 2u)
+r1 a b 1k
+c1 b 0 1p
+.tran 1n 1n 0 1n
+=== late-start-print
+v1 a 0 sin(0 1 1meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 1n 100u 99u
+=== ns-glitch-in-ms
+v1 a 0 pulse(0 1 1m 1n 1n 5n 10m)
+r1 a b 1k
+c1 b 0 5p
+.tran 10u 3m
+=== ps-glitch-in-s
+v1 a 0 pulse(0 1 0.5 1p 1p 5p 10)
+r1 a b 1k
+c1 b 0 0.005p
+.tran 10m 1
+=== two-corner-1as
+v1 a 0 pwl(0 0 1n 0 1.000000001n 1 2n 1)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 3n
+=== corner-at-stop-minus
+v1 a 0 pwl(0 0 2.9999999999n 0 3n 1)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 3n
+=== megavolt
+v1 a 0 pulse(0 1meg 1n 0.1n 0.1n 5n 20n)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 10n
+=== nanovolt
+v1 a 0 pulse(0 1n 1n 0.1n 0.1n 5n 20n)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 10n
+=== nanovolt-slow-tail
+v1 a 0 pulse(0 1u 1n 0.1n 0.1n 5n 20n)
+r1 a b 1k
+c1 b 0 1p
+r2 b c 100k
+c2 c 0 1p
+.tran 1n 1u
+=== tiny-c-chain
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 1k
+c1 b 0 1e-24
+r2 b c 1k
+c2 c 0 1p
+.tran 0.1n 10n
+=== farad
+v1 a 0 pulse(0 1 1 0.1 0.1 5 20)
+r1 a b 1m
+c1 b 0 1k
+.tran 0.1 10
+=== henry
+v1 a 0 pulse(0 1 1 0.1 0.1 5 20)
+r1 a b 1
+l1 b 0 1000
+.tran 0.1 10
+=== small-swing-on-large
+v1 a 0 dc 1000 sin(1000 1m 100meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 50n
+=== r-huge
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 1t
+c1 b 0 1f
+c2 a b 1f
+.tran 0.1n 10n
+=== leak-hold
+.ic v(b)=1
+r1 b 0 1e12
+c1 b 0 1p
+.tran 10m 2 uic
+=== resonator-1e4
+.ic v(b)=1
+l1 b 0 1u
+c1 b 0 1n
+r1 b 0 316k
+.tran 5n 20u uic
+=== i-pwl-coil
+i1 0 b pwl(0 0 1n 1m 5n 1m 5.1n 0)
+l1 b 0 1u
+r1 b 0 100k
+c1 b 0 0.1p
+.tran 0.05n 10n
+=== i-step-into-coil
+i1 0 b pulse(0 1m 1n 0 0 5n 20n)
+l1 b 0 1u
+.tran 0.05n 10n
+=== v-step-on-cap
+v1 b 0 pulse(0 1 1n 0 0 5n 20n)
+c1 b 0 1p
+.tran 0.05n 10n
+=== diff-of-ddt
+v1 a 0 sin(0 1 100meg)
+c1 a b 1p
+v2 b 0 0
+f1 0 c v2 1
+r1 c 0 1k
+c2 c 0 1p
+.tran 0.1n 30n

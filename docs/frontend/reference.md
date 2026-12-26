@@ -18,6 +18,9 @@ elements and cards, in any order
 | `Rname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp= noisy=]` | also `r=value` |
 | `Cname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp=]` | |
 | `Lname a b value\|model [tc1= tc2= m= scale= temp= dtemp=]` | |
+| `Tname a+ a- b+ b- z0=ohms td=seconds` | or `f=hertz [nl=waves]` for `td`; `[ic=v1,i1,v2,i2]` |
+| `Oname a+ a- b+ b- model [ic=v1,i1,v2,i2]` | `.model name ltra([r=] l= c= len=)`, a metre and metres |
+| `Yname a+ a- b+ b- model [len=metres]` | `.model name txl([r=] l= c= length=)` |
 | `Uname a b ref model l=length [n=steps]` | `.model name urc(rperl=1000 cperl=1p k=1.5 fmax=1g [isperl= rsperl=])` |
 | `Kname Lname Lname [Lname ...] k` | every pair of them coupled, `M = k sqrt(L1 L2)` |
 | `Vname + - [dc] value [ac mag [phase]] [shape]` | |

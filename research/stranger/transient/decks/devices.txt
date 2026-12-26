@@ -1,0 +1,183 @@
+=== d-turnoff
+v1 a 0 pulse(1 -5 20n 1n 1n 60n 200n)
+r1 a b 1k
+d1 b 0 dm
+.model dm d is=1e-14 cjo=2p tt=10n vj=0.8 m=0.4 rs=5
+.tran 0.1n 100n
+=== d-turnoff-notau
+v1 a 0 pulse(1 -5 20n 1n 1n 60n 200n)
+r1 a b 1k
+d1 b 0 dm
+.model dm d is=1e-14 cjo=2p
+.tran 0.1n 100n
+=== d-breakdown
+v1 a 0 sin(0 8 10meg)
+r1 a b 1k
+d1 0 b dm
+.model dm d is=1e-14 cjo=2p bv=5 ibv=1m tt=1n
+.tran 0.5n 200n
+=== d-rectifier
+v1 a 0 sin(0 10 1k)
+d1 a b dm
+r1 b 0 1k
+c1 b 0 10u
+.model dm d is=1e-12 cjo=10p tt=100n rs=0.1
+.tran 10u 5m
+=== d-bridge
+v1 a b sin(0 10 1k)
+d1 a p dm
+d2 b p dm
+d3 0 a dm
+d4 0 b dm
+r1 p 0 1k
+c1 p 0 10u
+.model dm d is=1e-12 cjo=10p rs=0.1
+.tran 10u 5m
+=== d-hard-drive
+v1 a 0 pulse(-1 5 1n 10p 10p 5n 20n)
+d1 a 0 dm
+.model dm d is=1e-14 cjo=2p rs=2
+.tran 0.01n 10n
+=== q-turnoff
+vcc c1 0 5
+rc c1 c 1k
+v1 a 0 pulse(5 0 20n 1n 1n 100n 300n)
+rb a b 10k
+q1 c b 0 qm
+.model qm npn bf=100 is=1e-15 cje=1p cjc=0.5p tf=0.1n tr=10n rb=100 rc=10 re=1 vaf=50
+.tran 0.1n 100n
+=== q-turnon
+vcc c1 0 5
+rc c1 c 1k
+v1 a 0 pulse(0 5 20n 1n 1n 100n 300n)
+rb a b 10k
+q1 c b 0 qm
+.model qm npn bf=100 is=1e-15 cje=1p cjc=0.5p tf=0.1n tr=10n rb=100 rc=10 re=1 vaf=50
+.tran 0.1n 100n
+=== q-ptf
+vcc c1 0 5
+rc c1 c 100
+v1 a 0 sin(0.75 0.02 1g)
+q1 c a 0 qm
+.model qm npn bf=100 is=1e-15 cje=0.1p cjc=0.05p tf=20p ptf=30 rb=10
+.tran 10p 5n
+=== q-pnp-sub
+vcc c1 0 5
+v1 a 0 pulse(5 3 20n 1n 1n 100n 300n)
+rb a b 10k
+q1 c b c1 0 qm
+rl c 0 1k
+.model qm pnp bf=50 is=1e-15 cje=1p cjc=0.5p cjs=1p tf=0.5n tr=20n
+.tran 0.1n 60n
+=== q-ecl
+vcc vc 0 5
+r1 vc o1 300
+r2 vc o2 300
+q1 o1 i1 e qm
+q2 o2 ref e qm
+re e 0 1.2k
+vr ref 0 3.7
+vi i1 0 pulse(3.3 4.1 1n 50p 50p 2n 5n)
+.model qm npn bf=100 is=1e-16 cje=50f cjc=30f tf=10p rb=50
+.tran 10p 10n
+=== m1-inverter
+.model n nmos level=1 vto=0.7 kp=100u lambda=0.02 cgso=0.3n cgdo=0.3n cj=0.5m cjsw=0.3n tox=10n
+.model p pmos level=1 vto=-0.7 kp=40u lambda=0.02 cgso=0.3n cgdo=0.3n cj=0.5m cjsw=0.3n tox=10n
+vdd vdd 0 3.3
+vi i 0 pulse(0 3.3 1n 0.1n 0.1n 2n 5n)
+m1 o i 0 0 n w=2u l=0.5u ad=2p pd=6u as=2p ps=6u
+m2 o i vdd vdd p w=5u l=0.5u ad=5p pd=12u as=5p ps=12u
+c1 o 0 20f
+.tran 0.02n 10n
+=== m2-inverter
+.model n nmos level=2 vto=0.7 kp=100u nsub=1e16 tox=20n cgso=0.3n cgdo=0.3n vmax=1e5 uo=600
+.model p pmos level=2 vto=-0.7 kp=40u nsub=1e16 tox=20n cgso=0.3n cgdo=0.3n
+vdd vdd 0 3.3
+vi i 0 pulse(0 3.3 1n 0.1n 0.1n 2n 5n)
+m1 o i 0 0 n w=2u l=1u
+m2 o i vdd vdd p w=5u l=1u
+c1 o 0 20f
+.tran 0.02n 10n
+=== m3-inverter
+.model n nmos level=3 vto=0.7 kp=100u theta=0.1 eta=0.05 vmax=1e5 nsub=1e16 tox=20n cgso=0.3n cgdo=0.3n
+.model p pmos level=3 vto=-0.7 kp=40u theta=0.1 nsub=1e16 tox=20n cgso=0.3n cgdo=0.3n
+vdd vdd 0 3.3
+vi i 0 pulse(0 3.3 1n 0.1n 0.1n 2n 5n)
+m1 o i 0 0 n w=2u l=1u
+m2 o i vdd vdd p w=5u l=1u
+c1 o 0 20f
+.tran 0.02n 10n
+=== m-bsim3
+.model n nmos level=8 version=3.3.0 vth0=0.5 tox=5n u0=400
+.model p pmos level=8 version=3.3.0 vth0=-0.5 tox=5n u0=150
+vdd vdd 0 1.8
+vi i 0 pulse(0 1.8 1n 0.05n 0.05n 2n 5n)
+m1 o i 0 0 n w=2u l=0.25u
+m2 o i vdd vdd p w=5u l=0.25u
+c1 o 0 10f
+.tran 0.01n 8n
+=== m-bsim4
+.model n nmos level=54 version=4.8.2 toxe=2n vth0=0.4 u0=0.04
+.model p pmos level=54 version=4.8.2 toxe=2n vth0=-0.4 u0=0.015
+vdd vdd 0 1.2
+vi i 0 pulse(0 1.2 1n 0.02n 0.02n 1n 3n)
+m1 o i 0 0 n w=1u l=0.1u
+m2 o i vdd vdd p w=2u l=0.1u
+c1 o 0 5f
+.tran 0.01n 5n
+=== m-pass
+.model n nmos level=1 vto=0.7 kp=100u gamma=0.4 cgso=0.3n cgdo=0.3n tox=10n
+vg g 0 pulse(0 3.3 1n 0.1n 0.1n 5n 20n)
+va a 0 pulse(0 3.3 3n 0.1n 0.1n 20n 50n)
+m1 a g b 0 n w=2u l=0.5u
+c1 b 0 50f
+.tran 0.02n 12n
+=== m-bootstrap
+.model n nmos level=1 vto=0.7 kp=100u gamma=0.4 cgso=0.3n cgdo=0.3n tox=10n
+vdd d 0 3.3
+vg gg 0 pulse(0 3.3 1n 0.1n 0.1n 20n 50n)
+mp gg d g 0 n w=1u l=0.5u
+m1 d g s 0 n w=10u l=0.5u
+cb g s 100f
+rl s 0 5k
+cl s 0 100f
+.tran 0.02n 12n
+=== j-switch
+.model jn njf vto=-2 beta=1m lambda=0.01 cgs=2p cgd=1p is=1e-14
+vdd vdd 0 10
+rd vdd d 1k
+vg g 0 pulse(-4 0 5n 0.5n 0.5n 20n 50n)
+rg g gi 100
+j1 d gi 0 jn
+.tran 0.1n 50n
+=== z-switch
+.model zn nmf vto=-1.5 beta=10m alpha=2 lambda=0.05 cgs=0.3p cgd=0.05p
+vdd vdd 0 3
+rd vdd d 100
+vg g 0 pulse(-2 0 0.5n 0.05n 0.05n 1n 3n)
+rg g gi 20
+z1 d gi 0 zn
+.tran 0.01n 5n
+=== vdmos-switch
+.model vd vdmos nchan vto=3 kp=10 rd=20m rs=10m rg=3 cgdmax=1n cgdmin=0.1n cgs=1n cjo=1n is=1e-12
+vdd vdd 0 20
+rl vdd d 10
+vg g 0 pulse(0 10 100n 10n 10n 500n 2u)
+rg g gi 10
+m1 d gi 0 vd
+.tran 2n 1u
+=== ring-osc
+.model n nmos level=1 vto=0.7 kp=100u lambda=0.02 cgso=0.3n cgdo=0.3n tox=10n
+.model p pmos level=1 vto=-0.7 kp=40u lambda=0.02 cgso=0.3n cgdo=0.3n tox=10n
+.ic v(a)=0 v(b)=3.3 v(c)=0
+vdd vdd 0 3.3
+m1 b a 0 0 n w=2u l=0.5u
+m2 b a vdd vdd p w=5u l=0.5u
+m3 c b 0 0 n w=2u l=0.5u
+m4 c b vdd vdd p w=5u l=0.5u
+m5 a c 0 0 n w=2u l=0.5u
+m6 a c vdd vdd p w=5u l=0.5u
+c1 a 0 20f
+c2 b 0 20f
+c3 c 0 20f
+.tran 0.01n 5n

@@ -9,6 +9,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assembly = @import("assembly");
 const core = @import("core");
 const events = @import("events");
 const forecast = @import("forecast");
@@ -26,7 +27,7 @@ pub fn extentOf(gpa: Allocator, arena: Allocator, session: run.Session, query: c
     if (query.analysis == run.tagOf("ac")) return .{ .ac = parameters.ac[query.params].sweep.count() };
     if (query.analysis != run.tagOf("tran")) return null;
     const row = parameters.tran[query.params];
-    const step_max = if (row.grid == .fixed) row.print_step else policy.stepMax(row.step_max, row.print_step, row.end);
+    const step_max = if (row.grid == .fixed) row.print_step else @min(policy.stepMax(row.step_max, row.print_step, row.end), assembly.longestStep(session.circuit));
     const held = if (row.source == .none) std.math.maxInt(u32) else @as(u32, @intCast(row.source.index()));
     var starts: [2]u32 = undefined;
     const corners = try events.breakpoints.gather(gpa, session.circuit, &.{.{ .end = row.end, .merge = policy.Grid.of(step_max).merge, .held = held, .corner = row.corner() }}, &starts);

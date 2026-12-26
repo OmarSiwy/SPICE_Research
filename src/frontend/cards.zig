@@ -202,6 +202,7 @@ pub const Cards = struct {
                     list.items[0].value = if (std.ascii.toLower(flag[0]) == 'p') -1 else 1;
                     continue;
                 };
+                if (kind.letter == 'o' and models.manners.has(names.spelled(&names.of(flag)))) continue;
                 if (flag.len == 0 or !std.ascii.isAlphabetic(flag[0])) return refuse(evaluator, .form, item.place, "a value without a name", .{});
                 return refuse(evaluator, .unsupported, item.place, "'{s}' in a .model is not read", .{flag});
             }
@@ -222,7 +223,7 @@ pub const Cards = struct {
         }
         const made = try cards.arena.create(Model);
         made.* = .{ .letter = kind.letter, .kind = null, .parameters = list.items, .place = card, .hash = 0 };
-        if (std.mem.findScalar(u8, "rclu", kind.letter) == null) {
+        if (std.mem.findScalar(u8, "rcluoy", kind.letter) == null) {
             const name = kind.name orelse models.nameOf(kind.letter, level) orelse return refuse(evaluator, .unsupported, card, "no model of type {s} has level {d}", .{ word, level });
             made.kind = models.kindOf(name) orelse return refuse(evaluator, .unsupported, card, "this build has no model '{s}' (zig build -Dmodels=... names those it has)", .{name});
             // ngspice's HICUM is 2.4: a card of a release under 2.3, or that names none, has its delay whatever its FLNQS says (hicum2setup.c:477).
