@@ -124,13 +124,10 @@ pub const Watch = struct {
     /// Of a run that failed, the crossing of lane `lane`, by its place in the lane's list, with the most turns in a row that
     /// the next point undid; null where none has a hundred, for a few undo themselves in a run that fails for another reason.
     pub fn restless(watch: Watch, lane: usize) ?u32 {
-        var most: u16 = 99;
-        var found: ?u32 = null;
-        for (watch.undone[watch.starts[lane]..watch.starts[lane + 1]], 0..) |undone, place| if (undone > most) {
-            most = undone;
-            found = @intCast(place);
-        };
-        return found;
+        const undone = watch.undone[watch.starts[lane]..watch.starts[lane + 1]];
+        if (undone.len == 0) return null;
+        const place = std.mem.findMax(u16, undone);
+        return if (undone[place] < 100) null else @intCast(place);
     }
 
     /// The earliest place in lane `lane`'s step, in (`minimum`, 1], where a
