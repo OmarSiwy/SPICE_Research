@@ -36,11 +36,10 @@ const device = @import("device");
 const exec = @import("exec");
 const adrift = @import("adrift.zig");
 const charged = @import("charged.zig");
+const weighed = @import("weighed.zig");
 const assembly = @import("assembly");
-const direct = solver.linear.direct;
 const newton = solver.nonlinear.newton;
 const sparse_lu = solver.linear.sparse_lu;
-const Loose = solver.nonlinear.continuation.Loose;
 const Batch = core.circuit.Batch;
 const Circuit = core.circuit.Circuit;
 const laneIndex = core.lanes.laneIndex;
@@ -100,16 +99,6 @@ const step_first = 1e-8;
 const step_last = 1e6;
 /// The most a step raises the sources by, of their value: what the path of a gate charge is resolved to.
 const rise_max = 1.0 / 16.0;
-/// From what the question about digits reads on, a point that was found is held against the graph: the least read of an island is 4e14.
-const graph_from = 1e12;
-/// The most it may read where a leak holds a node that the graph says is held: its level is off by 3% there in the middle of 60,000 drawn and by 30% at
-/// worst, and ten times farther on it is rounding's.
-const weak_max = 1e15;
-/// By what share a level may be off at most for each of what is read: 3e-16 on a leak that is a resistor; a junction conducts more at a wrong level than at
-/// its own and is read as better held, 1.6e-15 at worst of 1,478 drawn.
-const off_per_read = 2e-15;
-/// An unknown and what the question about digits reads there.
-const Held = struct { unknown: u32, read: f64 };
 /// The steps tried, taken or not, before the run gives up.
 const steps_max = 400;
 
@@ -124,7 +113,23 @@ const steps_max = 400;
 pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void {
     assert(!batch.state.running());
     const lanes = batch.lane_count;
-    try refuseAfloat(gpa, context, batch);
+    if (batch.anchors.items.len == 0 and !try weighed.isTied(gpa, context.circuit)) for (0..lanes) |lane| {
+        if (batch.state.verdicts[lane] != .converged) continue;
+        var alone: @TypeOf(batch.*) = try .init(gpa, context, 1);
+        defer alone.deinit(gpa);
+        try takeLane(gpa, context, batch, &alone, lane);
+        for (alone.x, 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, lanes)];
+        switch (try weighed.level(gpa, context, &alone, true)) {
+            .stands => {},
+            .moved => for (alone.x, 0..) |value, unknown| {
+                batch.x[laneIndex(unknown, lane, lanes)] = value;
+            },
+            .lost => {
+                batch.state.verdicts[lane] = .failed;
+                batch.ladder.refuseSettled(lane);
+            },
+        }
+    };
     if (std.mem.allEqual(newton.Verdict, batch.state.verdicts, .converged)) return;
     const nodes = for (batch.anchors.items) |anchor| {
         if (!anchor.isHeld()) break &.{};
@@ -134,18 +139,8 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         if (batch.state.verdicts[lane] == .converged) continue;
         var alone: @TypeOf(batch.*) = try .init(gpa, context, 1);
         defer alone.deinit(gpa);
-        alone.own_fields[0] = batch.own_fields[lane];
-        inline for (.{ .{ alone.volts, batch.volts }, .{ alone.stage.fields, batch.stage.fields } }) |pair| {
-            for (pair[0], 0..) |*value, entry| value.* = pair[1][laneIndex(entry, lane, lanes)];
-        }
-        for (batch.anchors.items) |anchor| if (anchor.isHeld() and anchor.lane == lane) {
-            try alone.anchors.append(gpa, .{ .node = anchor.node, .volts = anchor.volts, .siemens = anchor.siemens });
-        };
+        try takeLane(gpa, context, batch, &alone, lane);
         const holds = alone.anchors.items.len > 0;
-        alone.ladder.copyLane(0, &batch.ladder, lane);
-        alone.state.verdicts[0] = .failed;
-        @memset(alone.x, 0);
-        alone.stampStepSize(context);
         if (alone.ladder.waits(0)) {
             var devices: DeviceGmin = try .init(gpa, context.circuit);
             defer devices.deinit(gpa);
@@ -233,7 +228,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
                 }
             }
             alone.ladder.records[0].adrift = nodes.len > 0;
-            if (rests and strays.len > 0) alone.ladder.records[0].loose = .{ .unknown = strays[0].index(), .off = std.math.inf(f32) };
+            if (rests and strays.len > 0) alone.ladder.records[0].stray = strays[0].index();
             alone.state.verdicts[0] = if (rests) .converged else .failed;
             if (rests and !climbed) alone.ladder.acceptSettled(0);
             if (!rests) alone.ladder.records[0].converged_on = null;
@@ -245,18 +240,18 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             defer gpa.free(ended);
             if (!try startLast(gpa, context, &alone)) @memcpy(alone.x, ended);
         }
+        if (!holds and !try weighed.isTied(gpa, context.circuit)) {
+            // A wire that next to nothing holds has its level from what is outside of it, and where that hid all else in the matrix the circuit is found around it.
+            const found = alone.state.verdicts[0] == .converged;
+            if (found or try weighed.hold(gpa, context, &alone)) {
+                alone.state.verdicts[0] = if (try weighed.level(gpa, context, &alone, found) == .lost) .failed else .converged;
+                if (alone.state.verdicts[0] == .failed) alone.ladder.refuseSettled(0);
+            }
+        }
         // No Newton step ended at a settled point, nor where a climb gave up: its matrix is assembled there.
         assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
         assembly.linearize(.iteration, context.circuit, context.layout, &alone.stage, alone.x, context.pool, context.width, context.site);
         T.assemble(context.system, alone.stage, &alone.planes, alone.x[0..context.system.unknown_count], context.pool, context.width, context.site);
-        if (alone.state.verdicts[0] == .converged and !holds and islands.len == 0 and !try adrift.areTied(gpa, context.circuit)) {
-            // What a level is worth is asked of a point that was found here as of any other.
-            const values: direct.Values = .{ .jacobian = alone.planes.jacobian, .jacobian_step = alone.planes.conductance_step, .iterate = alone.x[0..context.system.unknown_count], .devices = alone.stage.padded() };
-            var bare = context.accuracy;
-            bare.pivtol = 0;
-            _ = try direct.factor(context.linear, &alone.numeric, values, bare, gpa, context.pool, context.width);
-            if (!alone.numeric.singular()[0]) alone.ladder.records[0].loose = looseOf(try weakest(gpa, context, &alone, 0));
-        }
         if (alone.state.verdicts[0] == .converged) try alone.judge(gpa, context, 0) else alone.ladder.records[0].unbalanced = try alone.missing(gpa, context, 0);
         alone.nameSmallPivots(context);
         batch.ladder.copyLane(lane, &alone.ladder, 0);
@@ -422,64 +417,6 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
 
 // ---- private ----
 
-/// Takes back every point of a climb in which some node is afloat: what is left of the sums in an island's rows let Newton through, and the
-/// level it told is that rounding's (DECISIONS C19). `pivtol` does not see it beside a milli-ohm, so where resistors and sources do not hold every
-/// node the last factor is asked for its digits, once a batch and at one solve, and where they are gone the graph: a circuit without an island keeps its point, however strained its matrix.
-fn refuseAfloat(gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void {
-    if (batch.anchors.items.len > 0) return;
-    const asked = std.mem.findScalar(newton.Verdict, batch.state.verdicts, .converged) orelse return;
-    if (batch.afloat == null) {
-        batch.afloat = false;
-        if (try adrift.areTied(gpa, context.circuit)) return;
-        const held = try weakest(gpa, context, batch, asked);
-        if (held.read <= graph_from) return;
-        const nodes = try adrift.of(gpa, context.circuit, context.pool, context.site, null);
-        defer gpa.free(nodes);
-        batch.afloat = nodes.len > 0;
-        if (nodes.len == 0) batch.ladder.records[asked].loose = looseOf(held);
-    }
-    if (!batch.afloat.?) return;
-    for (batch.state.verdicts, batch.ladder.records, 0..) |*verdict, *record, lane| if (verdict.* == .converged) {
-        verdict.* = .failed;
-        record.adrift = true;
-        batch.ladder.refuseSettled(lane);
-    };
-}
-
-/// What is told of the unknown that is held the least: nothing where its level is within `reltol`.
-fn looseOf(held: Held) Loose {
-    return if (solver.linear.digits.stand(held.read)) .{} else .{ .unknown = held.unknown, .off = @floatCast(off_per_read * held.read) };
-}
-
-/// The unknown of `lane` that is held the least in the matrix the last iteration factored, and what the question about digits reads there
-/// (`solver.linear.digits`). Overwrites the step.
-fn weakest(gpa: Allocator, context: anytype, batch: anytype, lane: usize) Allocator.Error!Held {
-    const lanes = batch.lane_count;
-    const split = context.linear.split;
-    const pattern = if (split) |part| part.pattern else context.system.conductance.pattern;
-    @memset(batch.step, 0);
-    for (pattern.row_of, 0..) |row, entry| {
-        const unknown = if (split) |part| part.unknowns[row.index()] else row.index();
-        batch.step[laneIndex(unknown, lane, lanes)] += @abs(batch.planes.jacobian[laneIndex(entry, lane, lanes)]);
-    }
-    for (0..pattern.unknownCount()) |row| {
-        const unknown = if (split) |part| part.unknowns[row] else row;
-        batch.step[laneIndex(unknown, lane, lanes)] *= solver.linear.digits.share(row);
-    }
-    try direct.solve(context.linear, &batch.numeric, batch.step, gpa, context.pool, context.width);
-    var unknown_at: usize = 0;
-    var read: f64 = 0;
-    for (0..pattern.unknownCount()) |row| {
-        const unknown = if (split) |part| part.unknowns[row] else row;
-        const size = @abs(batch.step[laneIndex(unknown, lane, lanes)]);
-        // What is no number is read as the most there is.
-        if (size <= read) continue;
-        unknown_at = unknown;
-        read = if (std.math.isNan(size)) std.math.inf(f64) else size;
-    }
-    return .{ .unknown = @intCast(unknown_at), .read = read };
-}
-
 /// Climbs once more from zero, with the one lane of `alone`, with 1 S from each of `nodes` to ground: no direct current reaches them, so that holds them at
 /// 0 V and moves nothing else (DECISIONS C14). Returns whether it converged; the caller lets them go. Asserts a lane that failed.
 fn climbHolding(gpa: Allocator, context: anytype, alone: anytype, nodes: []const core.UnknownId) Allocator.Error!bool {
@@ -494,30 +431,29 @@ fn climbHolding(gpa: Allocator, context: anytype, alone: anytype, nodes: []const
 }
 
 /// Plain Newton once more from zero with the one lane of `alone`, which failed on every rung; it may now stop where rounding alone is left (DECISIONS SC18): last,
-/// so that no lane that has a point gets another. Where that fails too, once without `pivtol`: the graph has found no node afloat, so a pivot under it is
-/// a leak that holds one. The point counts where nothing strays at it and the leak is more than rounding (K26). Returns whether it converged.
+/// so that no lane that has a point gets another. Returns whether it converged.
 fn startLast(gpa: Allocator, context: anytype, alone: anytype) Allocator.Error!bool {
-    var asked = context;
-    for ([_]f64{ context.accuracy.pivtol, 0 }) |floor| {
-        asked.accuracy.pivtol = floor;
-        alone.stands = false;
-        @memset(alone.x, 0);
-        alone.state.restart(0, alone.ladder.lastStart(0));
-        assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
-        while (alone.state.running()) try alone.iterate(gpa, asked);
-        if (alone.state.verdicts[0] == .converged) break;
-    } else return false;
-    if (asked.accuracy.pivtol != 0) return true;
-    const held = try weakest(gpa, context, alone, 0);
-    const strays = try adrift.of(gpa, context.circuit, context.pool, context.site, alone.x);
-    defer gpa.free(strays);
-    if (held.read <= weak_max and (strays.len == 0 or alone.anchors.items.len > 0)) {
-        alone.ladder.records[0].loose = looseOf(held);
-        return true;
+    @memset(alone.x, 0);
+    alone.state.restart(0, alone.ladder.lastStart(0));
+    assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
+    while (alone.state.running()) try alone.iterate(gpa, context);
+    return alone.state.verdicts[0] == .converged;
+}
+
+/// Makes the one lane of `alone` stand where the climb of lane `lane` of `batch` ended, its sources stamped and its iterate at zero.
+fn takeLane(gpa: Allocator, context: anytype, batch: anytype, alone: anytype, lane: usize) Allocator.Error!void {
+    const lanes = batch.lane_count;
+    alone.own_fields[0] = batch.own_fields[lane];
+    inline for (.{ .{ alone.volts, batch.volts }, .{ alone.stage.fields, batch.stage.fields } }) |pair| {
+        for (pair[0], 0..) |*value, entry| value.* = pair[1][laneIndex(entry, lane, lanes)];
     }
-    alone.ladder.refuseSettled(0);
+    for (batch.anchors.items) |anchor| if (anchor.isHeld() and anchor.lane == lane) {
+        try alone.anchors.append(gpa, .{ .node = anchor.node, .volts = anchor.volts, .siemens = anchor.siemens });
+    };
+    alone.ladder.copyLane(0, &batch.ladder, lane);
     alone.state.verdicts[0] = .failed;
-    return false;
+    @memset(alone.x, 0);
+    alone.stampStepSize(context);
 }
 
 /// Whether a device of `stage` that holds a position takes another one at `x`, by its own rule: the point that a solve found with the old one is then none.

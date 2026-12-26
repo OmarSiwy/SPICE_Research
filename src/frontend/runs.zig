@@ -265,13 +265,6 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     try sayStopped(deck, notes, job, &report);
     try sayShort(deck, notes, job, &report);
     if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift);
-    const weak = report.weak;
-    if (weak.off > 0) {
-        const name = if (weak.unknown < job.built.circuit.nodeCount()) job.built.circuit.nodeName(.from(weak.unknown)) else "a node inside a device";
-        const card = deck.outline.controls.items[job.asks[0].control].card;
-        const said = "what holds the wire at {s} is among the last digits of its own conductances: its level may be ";
-        if (weak.off < 1) try notes.warn(&deck.outline.files, .unsettled, card, said ++ "off by {d:.1}%", .{ name, 100 * weak.off }) else try notes.warn(&deck.outline.files, .unsettled, card, said ++ "rounding and nothing else", .{name});
-    }
     if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node);
     return for (report.plans) |planned| {
         if (planned) |known| if (known.where.evaluate != .cpu) break true;

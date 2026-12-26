@@ -35,8 +35,7 @@
 //! (docs/PROVENANCE.md); docs/DECISIONS.md C1 to C11.
 //!
 //! Contents:
-//! - `pub const Loose`, from `rungs.zig` as the next three: an unknown that little or nothing holds.
-//! - `pub const Rung`: plain Newton, gmin stepping, the devices' own, source stepping, a transient.
+//! - `pub const Rung`, from `rungs.zig` with the next two: plain Newton, gmin stepping, the devices' own, source stepping, a transient.
 //! - `pub const Record`: how one lane's operating point was reached.
 //! - `pub const Options`: the accuracy options the ladder reads.
 //! - `pub const Ladder = struct`: the ladder state of every lane of a batch.
@@ -72,7 +71,6 @@ const rungs = @import("rungs.zig");
 pub const Rung = rungs.Rung;
 /// How one lane's operating point was reached.
 pub const Record = rungs.Record;
-pub const Loose = rungs.Loose;
 /// The accuracy options the ladder reads, SPICE's own.
 pub const Options = rungs.Options;
 

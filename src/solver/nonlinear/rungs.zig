@@ -6,7 +6,6 @@
 //! C1 to C11.
 //!
 //! Contents:
-//! - `pub const Loose = struct`: an unknown that little or nothing holds.
 //! - `pub const Rung = enum(u8)`: plain Newton, gmin stepping, the devices' own, source stepping, a transient.
 //! - `pub const Record = struct`: how one lane's operating point was reached.
 //!     - `pub fn total(record: Record) u64`
@@ -41,10 +40,6 @@ pub const Rung = enum(u8) {
     transient,
 };
 
-/// An unknown that little or nothing holds: rounding may move its level by the share `off` of it, infinite where only its charge says
-/// where it stands. None where that is 0.
-pub const Loose = struct { unknown: u32 = 0, off: f32 = 0 };
-
 /// How one lane's operating point was reached.
 pub const Record = struct {
     /// The row that kept the lane from its last refused point, or that misses most where it gave up; null where none was.
@@ -52,8 +47,8 @@ pub const Record = struct {
     /// Whether the circuit has nodes without a DC path, whose charge alone
     /// says where they stand, or nothing where the lane failed (DECISIONS C13).
     adrift: bool = false,
-    /// The first node that nothing holds at the point the lane came to, though something would at others (DECISIONS C18), or that a leak holds there (K26).
-    loose: Loose = .{},
+    /// The first node that nothing holds at the point the lane came to, though something would at others (DECISIONS C18).
+    stray: ?u32 = null,
     /// The cells of the point that stand between two states (DECISIONS C15);
     /// of a sweep its first point's.
     undecided: Undecided = .{},

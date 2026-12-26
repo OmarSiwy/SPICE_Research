@@ -19,7 +19,6 @@
 //! - `pub fn islandsOf(gpa: Allocator, circuit: *const Circuit, voltage: []const bool, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]u32`
 //! - `pub fn areFelt(gpa: Allocator, circuit: *const Circuit, islands: []const u32, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error!bool`
 //! - `pub fn knownOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]bool`: the nodes that ideal sources alone hold.
-//! - `pub fn areTied(gpa: Allocator, circuit: *const Circuit) Allocator.Error!bool`: whether resistors and ideal sources hold them all.
 //! - `pub fn told(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, records: []const Record, asked: bool) Allocator.Error![]const core.UnknownId`
 //! - `pub fn bendsPath(circuit: *const Circuit, layout: assembly.Layout, nodes: []const core.UnknownId) bool`
 
@@ -44,9 +43,6 @@ const probe_count = 2;
 
 /// A sum this small beside the largest of its row or column is its rounding. The gmin of a junction beside a siemens is ten times more.
 const nothing = 1e-13;
-
-/// A resistor of less than this share of the strongest may leave a node's level to rounding.
-const leak_share = 1e-9;
 
 /// Of a device with more nodes only single ones are asked.
 // ponytail: every set of 16 nodes, ground among them, is 32,768 sums a device; cut a larger one by its own branches if a model ever hides a gate in it.
@@ -240,30 +236,11 @@ pub fn knownOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]bool {
     const parent = try gpa.alloc(u32, n + 1);
     defer gpa.free(parent);
     for (parent, 0..) |*of_one, index| of_one.* = @intCast(index);
-    joinEnds(parent, circuit.voltage_sources.plus, circuit.voltage_sources.minus);
+    const sources = circuit.voltage_sources;
+    for (sources.plus, sources.minus) |a, b| join(parent, if (a == .none) n else a.index(), if (b == .none) n else b.index());
     const known = try gpa.alloc(bool, n + 1);
     for (known, 0..) |*is, unknown| is.* = rootOf(parent, @intCast(unknown)) == rootOf(parent, n);
     return known;
-}
-
-/// Whether resistors and ideal sources alone tie every node of `circuit` to ground: `of` then finds none, whatever its devices do. A resistor that is a leak
-/// beside the strongest ties nothing. One walk over them, where `of` evaluates every device. Errors: `OutOfMemory`.
-pub fn areTied(gpa: Allocator, circuit: *const Circuit) Allocator.Error!bool {
-    const n = circuit.unknown_count;
-    // Each joins two sets at most, so fewer than the nodes cannot.
-    if (circuit.resistors.a.len + circuit.voltage_sources.plus.len < circuit.nodeCount()) return false;
-    const parent = try gpa.alloc(u32, n + 1);
-    defer gpa.free(parent);
-    for (parent, 0..) |*of_one, index| of_one.* = @intCast(index);
-    joinEnds(parent, circuit.voltage_sources.plus, circuit.voltage_sources.minus);
-    var strongest: f64 = 0;
-    for (circuit.resistors.siemens) |siemens| strongest = @max(strongest, @abs(siemens));
-    for (circuit.resistors.a, circuit.resistors.b, circuit.resistors.siemens) |a, b, siemens| {
-        if (@abs(siemens) > leak_share * strongest) joinEnds(parent, &.{a}, &.{b});
-    }
-    return for (0..circuit.nodeCount()) |node| {
-        if (rootOf(parent, @intCast(node)) != rootOf(parent, n)) break false;
-    } else true;
 }
 
 /// The nodes the user of `records` is told of: those `of` finds whatever the
@@ -271,7 +248,7 @@ pub fn areTied(gpa: Allocator, circuit: *const Circuit) Allocator.Error!bool {
 /// strayed at its point. The caller owns them. Errors: `OutOfMemory`.
 pub fn told(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, records: []const Record, asked: bool) Allocator.Error![]const core.UnknownId {
     if (asked or for (records) |record| (if (record.adrift) break true) else false) return of(gpa, circuit, pool, site, null);
-    const stray = for (records) |record| (if (std.math.isInf(record.loose.off)) break record.loose.unknown) else return &.{};
+    const stray = for (records) |record| (if (record.stray) |node| break node) else return &.{};
     return gpa.dupe(core.UnknownId, &.{.from(stray)});
 }
 
@@ -293,12 +270,6 @@ pub fn bendsPath(circuit: *const Circuit, layout: assembly.Layout, nodes: []cons
 
 // ---- private ----
 
-/// Joins the two ends of every resistor, or of every source, in `parent`, whose last entry is ground.
-fn joinEnds(parent: []u32, ones: []const core.circuit.NodeId, others: []const core.circuit.NodeId) void {
-    const ground: u32 = @intCast(parent.len - 1);
-    for (ones, others) |a, b| join(parent, if (a == .none) ground else a.index(), if (b == .none) ground else b.index());
-}
-
 /// The two graphs of `circuit`, one behind the other, over its unknowns and then ground: who passes current to whom, then who is felt against whom.
 /// An entry names another of its set, or itself at the set's root. The caller owns them.
 fn graphsOf(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]u32 {
@@ -310,8 +281,9 @@ fn graphsOf(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: ass
     const graphs = [2][]u32{ parents[0 .. n + 1], parents[n + 1 ..] };
     for (graphs) |parent| {
         for (parent, 0..) |*of_one, index| of_one.* = @intCast(index);
-        joinEnds(parent, circuit.resistors.a, circuit.resistors.b);
-        joinEnds(parent, circuit.voltage_sources.plus, circuit.voltage_sources.minus);
+        for ([_][2][]const core.circuit.NodeId{ .{ circuit.resistors.a, circuit.resistors.b }, .{ circuit.voltage_sources.plus, circuit.voltage_sources.minus } }) |ends| {
+            for (ends[0], ends[1]) |a, b| join(parent, if (a == .none) n else a.index(), if (b == .none) n else b.index());
+        }
     }
     var stage: assembly.Stage = try .init(gpa, circuit, layout, probe_count, .none);
     defer stage.deinit(gpa);

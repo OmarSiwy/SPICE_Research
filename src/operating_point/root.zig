@@ -201,8 +201,6 @@ pub fn Batch(comptime T: type) type {
         stands: bool = false,
         /// Whether every voltage stood still in the iteration before (`acceptRounding`).
         stood: bool = false,
-        /// Whether some node is afloat on what is left of a sum; null until a point was asked (`late.climb`).
-        afloat: ?bool = null,
         /// Where a rung's terms land on the pattern.
         targets: homotopy.Targets,
         /// Every lane's held nodesets.
@@ -712,7 +710,6 @@ pub fn Batch(comptime T: type) type {
             try nominal.prepare(gpa, nominal_context, &.{.{}});
             nominal.stampStepSize(nominal_context);
             try nominal.solve(gpa, nominal_context);
-            batch.afloat = nominal.afloat;
             if (nominal.state.verdicts[0] != .converged) return lanes;
             var chords: newton.State = try .init(gpa, lanes, context.accuracy.itl1);
             defer chords.deinit(gpa);
