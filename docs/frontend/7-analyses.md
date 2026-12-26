@@ -94,7 +94,9 @@ To start from volts of your own you have three ways:
 
 - **`.ic` and a plain `.tran`.** The nodes you name are held at those volts while everything else settles around them, and are let go when the transient starts. The way to write a memory cell, and to push an oscillator off its balance. A node that a source holds stays the source's: naming it with the same volts does nothing, with others it is refused.
 - **`.nodeset` and a plain `.tran`.** Only a hint of where to look for the operating point. A latch starts on the side you name, at rest.
-- **`.ic` and `uic`.** No operating point at all: what you do not name starts at 0 V. For a circuit that has none.
+- **`.ic` and `uic`.** No operating point at all: what you do not name starts at 0 V. For a circuit that has none. Here `c1 a b 1n ic=2` starts with 2 V between its nodes and `l1 a b 1m ic=1m` with 1 mA in it, and so in a subcircuit or with `ic={v0}`.
+
+A capacitor's `ic` is the volts of its nodes: one node gets them from the other, along a chain of them too, from ground, an `.ic` or a supply. So whatever else hangs on that node starts there as well, a second capacitor or a gate. ngspice gives each capacitor a charge of its own, 0 V where its card says nothing, and shares the charges out in the first step: 1 nF at `ic=2` beside 1 nF without is 2 V here and 1 V there. Two that contradict each other are refused by their line.
 
 `.op`, `.dc` and `.ac` do not use an `.ic`.
 

@@ -49,7 +49,7 @@ const Control = outlines.Control;
 /// a run that drives one port the circuit's ports, in the order of their runs;
 /// what the core's result becomes; whether its period was an unknown; and what
 /// the nodes of a transient were told to start at, null for one that starts from rest.
-pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is, oscillates: bool = false, is_silent: bool = false, held: ?[]const Nodeset = null };
+pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is, oscillates: bool = false, held: ?[]const Nodeset = null };
 
 /// Turns analysis cards into rows and queries.
 pub const Asker = struct {
@@ -267,9 +267,6 @@ pub const Asker = struct {
             const held = try starts.last(asker.arena, asker.initial.items);
             row.start = .{ .operating_point = @intCast(asker.op.items.len) };
             try asker.op.append(asker.arena, .{ .nodesets = try starts.others(asker.arena, asker.nodesets.items, held), .held = held });
-            // Asked for by itself as well, for a transient that waits for a point says nothing of why there is none.
-            try asker.query("op", asker.op.items.len - 1);
-            asker.last().is_silent = true;
         }
         const crossings = try asker.arena.alloc(@typeInfo(@FieldType(Row("tran"), "crossings")).pointer.child, asker.built.turns.len);
         for (crossings, asker.built.turns) |*crossing, turn| crossing.* = .{ .node = turn.node, .threshold = turn.volts, .band = turn.band };

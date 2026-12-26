@@ -23,7 +23,7 @@
 //! Contents:
 //! - `pub const Found = union(enum)`: what a matrix's currents come to.
 //! - `pub const Taken = struct`: one pattern's.
-//!     - `pub fn init(gpa: Allocator, matrix: Pattern, numbers: ?[]const u32, voltage: []const bool, ideal_end: u32) Allocator.Error!Found`
+//!     - `pub fn init(gpa: Allocator, matrix: Pattern, numbers: ?[]const u32, voltage: []const bool, ideal_end: u32, silent: ?[]const bool) Allocator.Error!Found`
 //!     - `pub fn deinit(taken: *Taken) void`
 //!     - `pub fn order(taken: *const Taken, gpa: Allocator, unknown_of: []const u32) Allocator.Error![]u32`
 //!     - `pub fn enter(taken: *const Taken, plane: []const f64, lanes: usize, coupled: bool, weights: []f64, out: []f64) void`
@@ -79,9 +79,10 @@ pub const Taken = struct {
     /// Sorts the currents of `matrix`, whose unknown `k` is `numbers[k]` of
     /// the whole system (or `k`), a node where `voltage` says so, by the whole
     /// system's numbers; a current under `ideal_end` is an ideal source's.
+    /// A slot that is `silent` is zero whenever the held solver is asked, and no entry.
     /// The caller owns what was taken and must `deinit` it; it borrows
     /// `matrix`. Scratch from `gpa`.
-    pub fn init(gpa: Allocator, matrix: Pattern, numbers: ?[]const u32, voltage: []const bool, ideal_end: u32) Allocator.Error!Found {
+    pub fn init(gpa: Allocator, matrix: Pattern, numbers: ?[]const u32, voltage: []const bool, ideal_end: u32, silent: ?[]const bool) Allocator.Error!Found {
         const n: usize = matrix.unknownCount();
         const branch_of = try gpa.alloc(u32, n);
         defer gpa.free(branch_of);
@@ -100,7 +101,7 @@ pub const Taken = struct {
         for ([_]bool{ true, false }) |reads| for (0..n) |column| for (matrix.column_starts[column]..matrix.column_starts[column + 1]) |slot| {
             const row = matrix.row_of[slot].index();
             const own = if (reads) row else column;
-            if (branch_of[own] == none) continue;
+            if (branch_of[own] == none or silent != null and silent.?[slot]) continue;
             const branch = &branches.items[branch_of[own]];
             if (row == column) {
                 branch.diagonal = @intCast(slot);
@@ -124,7 +125,7 @@ pub const Taken = struct {
         var coils: std.ArrayList(Coil) = .empty;
         var sources: std.ArrayList(Source) = .empty;
         const refused = for (branches.items) |branch| {
-            if (branch.nodes[0] == none or (if (branch.diagonal != none) branch.third != none else branch.number >= ideal_end)) break branch.number;
+            if (if (branch.diagonal != none) branch.third != none else branch.nodes[0] == none or branch.number >= ideal_end) break branch.number;
             if (branch.diagonal != none) try coils.append(memory, .{ .branch = branch }) else try sources.append(memory, .{ .branch = branch });
         } else try hang(gpa, sources.items, thirds.items, n);
         if (refused orelse if (branches.items.len + sources.items.len == n) branches.items[0].number else null) |number| {
@@ -441,7 +442,7 @@ const Branch = struct {
     number: u32,
     /// The slot of its diagonal, `none` for an ideal source.
     diagonal: u32 = none,
-    /// Its nodes in the matrix, the first there always; per node, the slot
+    /// Its nodes in the matrix, the first there always for an ideal source; per node, the slot
     /// of the branch's row in the node's column, and of the current in the node's row.
     nodes: [2]u32 = @splat(none),
     across: [2]u32 = @splat(none),

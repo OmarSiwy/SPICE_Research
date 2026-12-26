@@ -170,6 +170,13 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Improve or reopen.** A large N times S on a card.
 - **Evidence.** measured, toy. [r3 timescales 3.1 Harmonic](../sources/r3/timescales/REPORT.md#31-harmonic-balance-preconditioners-s3_periodicpy-a-measured-here); [r3 timescales S7. Two-level](../sources/r3/timescales/REPORT.md#s7-two-level-hb-preconditioner-p12-hook-only).
 
+### hb-line Harmonic balance of a circuit with a line: OPEN
+
+- **What it is.** A line without loss in harmonic balance and what rests on it. Today the engine refuses it by name.
+- **Reasoning.** At each harmonic the line is the two-port of `.ac`, linear and exact; `small_signal/admittance.zig` has its terms, which turn with the frequency. A shooting method would need the line's past as a state.
+- **Improve or reopen.** A user's circuit that asks for it. The corpus has one deck, `multi_analysis/bench_hb_tline_guard.sp`: a matched line, 0.5 V at both ends.
+- **Evidence.** argued.
+
 ### r3-P2pc Time-domain sweep alone as the preconditioner: DISCARDED
 
 **2026-12-22, campaign, both paths.** On a card: closed, counted: 48 to 65 iterations, and each is a sweep through the period's steps in a row, the worst shape for a card; the mean's block solves are independent.

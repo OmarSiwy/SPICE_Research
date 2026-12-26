@@ -1620,11 +1620,11 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 {sqrt(-4)}\nr1 a 0 1\n.op\n", .value, 2 },
         .{ "t\nv1 a 0 1e400\nr1 a 0 1\n.op\n", .value, 2 },
         .{ "t\nv1 a 0 1\n.param x={ln(-1)}\nr1 a 0 {x>2?1k:3k}\n.op\n", .value, 3 },
-        // `uic` wherever it stands, for ngspice 47 starts from these.
-        .{ "t\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1p ic=0.4\n.tran 5p 1n uic\n", .unsupported, 4 },
-        .{ "t\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1p ic=0.4\n.tran 5p 1n 0 uic\n", .unsupported, 4 },
-        .{ "t\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1p ic=0.4\n.tran 5p 1n, {0} '5p' UIC\n", .unsupported, 4 },
-        .{ "t\nv1 a 0 1\nr1 a b 1k\nl1 b 0 1n ic=1m\n.tran 5p 1n 0 5p uic\n", .unsupported, 4 },
+        // `uic` wherever it stands, for ngspice 47 starts from these; a diode's is not built.
+        .{ "t\nv1 a 0 1\nr1 a b 1k\nd1 b 0 d ic=0.4\n.model d d\n.tran 5p 1n uic\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nr1 a b 1k\nd1 b 0 d ic=0.4\n.model d d\n.tran 5p 1n 0 uic\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nr1 a b 1k\nd1 b 0 d ic=0.4\n.model d d\n.tran 5p 1n, {0} '5p' UIC\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nr1 a b 1k\nd1 b 0 d ic=0.4\n.model d d\n.tran 5p 1n 0 5p uic\n", .unsupported, 4 },
         // A word behind a value that is passed over.
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n\n.model n nmos level=14 version=4.5 zz9 vth0=0.4\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n ic=0.1, 2 zz9 l=1u\n.model n nmos level=1\n.op\n", .form, 3 },

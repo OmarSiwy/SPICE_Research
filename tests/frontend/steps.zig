@@ -146,6 +146,18 @@ test "a stepped value on any card is the value typed there" {
     try expectEachItsOwn(comptime deckOf(.measure), &.{ "1", "2", "3", "1.5", "2.5" }, 3);
 }
 
+test "a stepped value on a line's card or on its model is the value typed there" {
+    // Oracle: the same deck with the value typed into it, run by itself, to the bit.
+    const around = "v1 s 0 dc 1 ac 1 pulse(0 1 1n 0.1n 0.1n 5n 20n)\nr1 s a 50\nr2 b 0 100\n.tran 50p 12n\n.ac lin 3 10meg 300meg\n.meas tran most max v(b)\n";
+    for ([_][]const u8{
+        around ++ "t1 a 0 b 0 z0={p*50} td={p*1n}\n",
+        around ++ "t1 a 0 b 0 z0=50 f=1g nl={p*0.3}\n",
+        around ++ "o1 a 0 b 0 m\n.model m ltra r={p*10} l=250n g=0 c={p*100p} len={p*0.2}\n",
+        around ++ "y1 a 0 b 0 m len={p*0.2}\n.model m txl r=10 l={p*250n} g=0 c=100p length=1\n",
+        around ++ "x1 a b two part={p*0.2}\n.subckt two l r part=1\no1 l 0 m 0 m\no2 m 0 r 0 m\n.model m ltra r=10 l=250n g=0 c=100p len={part}\n.ends\n",
+    }) |body| for ([_]u32{ 1, 3 }) |workers| try expectEachItsOwn(body, &.{ "1", "2", "3", "1.5" }, workers);
+}
+
 test "an .if turns with the value of its step, wherever it stands" {
     // Oracle: the deck of its own; and by hand 2 V over 1k and 1k or 3k.
     const main = "v1 in 0 2\nr1 in d 1k\n";

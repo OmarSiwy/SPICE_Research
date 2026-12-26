@@ -10,7 +10,7 @@ With `ngspice` every wrong deck is run there too, and where that answers as we d
 is another program's or another release's. A run without it takes that verdict from `known`, unless the answer moved.
 A deck `<stem>.sp` has its oracle in `<stem>.expected.json` (Scouren/Conformance-Suite): plots by name, columns
 with their values and tolerances, matched row by row, at selected rows, at points of an axis or in any order.
-Verdicts: `pass`, every column of every plot within its tolerance; `refused`, with the reader's first sentence;
+Verdicts: `pass`, every column of every plot within its tolerance; `refused`, with the reader's first sentence or the engine's;
 `wrong`, with the first column that is off; `failed`, the run did not complete; `crashed`; `unjudged`, the oracle
 is one this script does not read (`checks`). A deck that must be refused passes when it is.
 """
@@ -71,7 +71,8 @@ def column(names, name):
     name = name.lower()
     # ngspice's raw file puts what is no node's voltage in `v()` too; ESpice calls two impedances resistances.
     inside = name[2:-1] if name.startswith(("v(", "i(")) and name.endswith(")") else name
-    for spelling in (name, f"v({name})", f"i({name.removesuffix('#branch')})", inside):
+    # Of a Y's two currents ngspice's file calls each `i(y1)`; the first is the one that is found by that name.
+    for spelling in (name, f"v({name})", f"i({name.removesuffix('#branch')})", inside, f"{inside}#branch1"):
         if spelling in names:
             return names.index(spelling)
     # ESpice's names about a period: `tf_h-1` is the output's sideband, and a density is ours squared (`judge`).
@@ -243,7 +244,9 @@ def verdict(spice, deck):
         if expect["status"] == "error":
             return ("pass" if states else "wrong"), "" if states else "accepted, and it must be refused"
         if states:
-            return "failed", states[0][:200]
+            # An analysis the engine refuses by name, such as harmonic balance with a line, says why below its plots.
+            told = [line.split("refused: ", 1)[1] for line in done.stdout.splitlines() if line.startswith("refused: ")]
+            return ("refused", told[0][:200]) if told and all(line.endswith(" 0 points") for line in states) else ("failed", states[0][:200])
         plots = plots_of(open(raw, "rb").read())
         every = list(plots)
         for want in expect.get("plots", []):
@@ -313,6 +316,9 @@ WORTH = {"pass": 2, "other": 2, "refused": 1, "failed": 1, "unjudged": 1, "wrong
 SLOPE = "ngspice's AC leaves out the base resistance's own slope; ours is the slope of its DC curve"
 TOTAL = "ngspice's total at 3 points a decade; at 1,000 it is ours"
 VTL = "ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current"
+STEPS = "the kept answer is ngspice's at its own steps, 86 to 194 mV from its own fine run at the worst; ours is 54 mV from that and from its own, which are 1.8 mV apart (docs/DECISIONS.md T18)"
+TXL = ("ngspice's TXL is no line at such a loss: this one, 0.72 neper, behind 200 ohm of a 1 V source settles at 1.042 V; the telegraph equations and LTRA say 0.9993, and so does ours "
+       "(docs/DECISIONS.md T18)")
 OURS = {"dc/diode_area_sidewall.sp": "IBV counts per area at level 1 too, by the manual (7.2.2, IBVeff = IBV AREAeff) and ngspice's source since e828574, whose build says 2.684085039 as ours; 47 says 2.666334846, 45 the corpus' 2.356824272 (docs/DECISIONS.md M13)",
         "regression/bjt_rbb_irb_ac.sp": SLOPE, "regression/bjt_rbb_rbm_ac.sp": SLOPE, "regression/bjt_card_tempco.sp": SLOPE,
         "noise/device_vbic_noise_scale.sp": "ngspice's total at 25 points a decade; at 1,000 it is ours", **{f"noise/device_bsim4_noise{deck}.sp": TOTAL for deck in ("", "_triode", "_tnoimod1", "_ad_body_bias", "_ad_multiplicity3", "_ad_n_forward", "_ad_n_reverse",
@@ -320,6 +326,8 @@ OURS = {"dc/diode_area_sidewall.sp": "IBV counts per area at level 1 too, by the
         **{f"noise/device_bsim4_noise_ad_velocity{deck}.sp": f"{VTL}; and {TOTAL}" for deck in ("", "_lc_explicit", "_lc_zero")},
         "noise/behavioural_resistor_noiseless.sp": "ngspice's rule, that a resistor whose value names a voltage makes no noise; ours has a resistor's (docs/DECISIONS.md NL15)",
         "tran/behavioural_capacitor.sp": "ngspice divides a capacitor by formula by its temperature factor and multiplies a plain one; ours multiplies both (docs/DECISIONS.md NL19)",
+        "tran/bench_tline_ltra1_1_line.sp": STEPS, "tran/bench_tline_ltra2_2_line.sp": STEPS, "tran/bench_tline_txl1_1_line.sp": TXL, "tran/bench_tline_txl2_3_line.sp": TXL,
+        "tran/txl_tran_card_length_ignored.sp": "0.5 exp(-0.01/100), by hand: the line has 0.01 ohm, which ngspice's TXL throws away",
         "hspice/behavioural_resistor.sp": "HSPICE's rule, temperatures from 25 degrees where the deck has no tnom; ngspice 47 counts from 27 and says -1.827257196e-03 A on this deck, as ours",
         "invalid/hspice_brace_behavioural.sp": "HSPICE's rule, no braces after vol=; ngspice 47 takes them and says 2 V on this deck, as ours"}
 
