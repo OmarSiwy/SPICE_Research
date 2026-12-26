@@ -92,9 +92,8 @@ pub const Params = struct {
 /// The poles, and the zeros, a circuit too large for all of them is given.
 pub const nearest_default = 40;
 
-/// In the place of a count of poles or zeros: why there is none.
+/// In the place of a count of poles or zeros whose search does not converge.
 const unsettled = -1;
-const singular = -2;
 
 /// A complex number.
 const Complex = std.math.Complex(f64);
@@ -138,7 +137,7 @@ pub fn Context(comptime T: type) type {
 /// the zeros do: a zeros' pencil that is singular is a transfer function
 /// that vanishes for every `s`, which has no zeros, and one whose iteration
 /// does not converge fails the lane with its poles written. A lane whose poles'
-/// pencil is singular or does not converge does not converge either. Where one of the two is not found, why stands in the place of its count. Allocates its
+/// search does not converge does not converge either. Where one of the two is not found, `unsettled` stands in the place of its count. Allocates its
 /// planes from `gpa` and frees them before it returns. Errors:
 /// `OutOfMemory`. Asserts sources and outputs of the circuit.
 pub fn run(
@@ -187,7 +186,7 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     const poles: usize = @intFromFloat(@max(0, counts[0]));
     const zeros: usize = @intFromFloat(@max(0, counts[1]));
     const missed = for (counts, [_][]const u8{ "poles", "zeros" }) |count, what| {
-        if (count < 0) break try std.fmt.allocPrint(arena, " (the {s} are not found: {s})", .{ what, if (count == singular) "the circuit's equations are singular at every frequency" else "their search does not converge" });
+        if (count < 0) break try std.fmt.allocPrint(arena, " (the {s} are not found: their search does not converge)", .{what});
     } else "";
     if (poles + zeros == 0) return .{ .plotname = try std.mem.concat(arena, u8, &.{ "Pole-Zero Analysis", missed }), .varnames = &.{"pole(1)"}, .is_complex = true, .npoints = 0, .data = &.{} };
     assert(poles <= circuit.unknown_count);
@@ -275,7 +274,9 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
             error.SingularPencil, error.NoConvergence => {
                 // A transfer function that vanishes for every `s` has no zeros.
                 if (bordered and err == error.SingularPencil) return true;
-                points.items[first + @intFromBool(bordered)] = if (err == error.SingularPencil) singular else unsettled;
+                // The poles' is regular where a point was found: its conductances were solved, or with an island's charges in
+                // the place of what they lack (DECISIONS C18).
+                points.items[first + @intFromBool(bordered)] = unsettled;
                 return false;
             },
         };

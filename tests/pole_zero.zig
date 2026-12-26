@@ -171,8 +171,8 @@ test "a pole that 250 equal cells share is found as often as it is asked for, af
     try expectSame(&want, got.poles, 1e-9);
 }
 
-test "poles or zeros that are not found are named in the plot, with the reason" {
-    // Oracle: by hand, from what `run` writes in the place of a count: -1 for a search that does not converge, -2 for a singular pencil. A search
+test "poles or zeros that are not found are named in the plot" {
+    // Oracle: by hand, from what `run` writes in the place of a count, -1 for a search that does not converge. One
     // that fails takes two minutes in this build: the SRAM of 16 by 32 cells started cold is such a one, seen by hand.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
@@ -180,7 +180,6 @@ test "poles or zeros that are not found are named in the plot, with the reason" 
     defer circuit.deinit();
     for ([_]struct { []const f64, []const u8, u32 }{
         .{ &.{ -1, 0 }, "Pole-Zero Analysis (the poles are not found: their search does not converge)", 0 },
-        .{ &.{ -2, 0 }, "Pole-Zero Analysis (the poles are not found: the circuit's equations are singular at every frequency)", 0 },
         .{ &.{ 1, -1, -5, 0, 0 }, "Pole-Zero Analysis (the zeros are not found: their search does not converge)", 1 },
         .{ &.{ 0, 0 }, "Pole-Zero Analysis", 0 },
         .{ &.{}, "Pole-Zero Analysis", 0 },
