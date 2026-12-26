@@ -75,6 +75,38 @@ pub const Names = struct {
     }
 };
 
+/// ngspice's names for the noises our models call otherwise: the model, whose kernels begin with its name, or any; our label;
+/// and for each source of that label, in the core's order, ngspice's (`b4noi.c`, `vbicnoise.c`, `hicum2noise.c`, `hsm2noi.c`, `jfetnoi.c`).
+const noises = [_]struct { []const u8, []const u8, []const []const u8 }{
+    .{ "bsim4va", "Rbulk", &.{ "rbps", "rbsb", "rbpb", "rbdb", "rbpd" } },
+    .{ "bsim4va", "shot", &.{ "igs", "igs", "igd", "igd", "igb" } },
+    .{ "bsim4va", "thermal", &.{"id"} },
+    .{ "bsimsoi", "ibs", &.{"fb_ibs"} },
+    .{ "bsimsoi", "ibd", &.{"fb_ibd"} },
+    .{ "vbic", "Ibei shot noise", &.{"ib"} },
+    .{ "vbic", "Ibei flicker noise", &.{"1overfbe"} },
+    .{ "vbic", "Ibex flicker noise", &.{"1overfbex"} },
+    .{ "vbic", "Ibep flicker noise", &.{"1overfbep"} },
+    .{ "vbic", "transport current shot noise", &.{"ic"} },
+    .{ "vbic", "parasitic transport current shot noise", &.{"iccp"} },
+    .{ "vbic", "rcx thermal noise", &.{"rc"} },
+    .{ "vbic", "rbx thermal noise", &.{"rb"} },
+    .{ "hicumL2", "flicker", &.{"1overfbe"} },
+    .{ "hicumL2", "flicker_re", &.{"1overfre"} },
+    .{ "hisim", "iflick", &.{"1ovf"} },
+    .{ "hisim", "ids", &.{"id"} },
+    .{ "hisim", "isource", &.{"rs"} },
+    .{ "hisim", "idrain", &.{"rd"} },
+    .{ "hisim", "iigs", &.{"igs"} },
+    .{ "hisim", "iigd", &.{"igd"} },
+    .{ "hisim", "iigb", &.{"igb"} },
+    .{ "", "flicker", &.{"1overf"} },
+    .{ "", "channel", &.{"id"} },
+};
+
+/// The models whose noises ngspice parts by points, `onoise.m1.id`, and not by `_`.
+const dotted = [_][]const u8{ "bsim3", "bsim4va", "bsimsoi", "b3soi", "hisim2", "hisimhv" };
+
 /// The doubles of one value of a result.
 pub fn width(result: Result) usize {
     return if (result.is_complex) 2 else 1;
@@ -131,37 +163,64 @@ pub fn picked(arena: Allocator, result: Result, columns: []const usize) Allocato
 
 // ---- private ----
 
-/// A noise with its parts as ngspice has them: the core's are squares, ngspice's in the unit of the whole; and behind
-/// them per element the whole of its parts, `onoise_d1`.
+/// What ngspice calls noise `label` of `model`, the `nth` of that label: from the table, else the label in small letters, without
+/// the words "shot noise" and "thermal noise" and with `_` for what ends a name in a file.
+fn noiseOf(arena: Allocator, model: []const u8, label: []const u8, nth: usize) Allocator.Error![]const u8 {
+    for (noises) |row| if (std.mem.startsWith(u8, model, row[0]) and std.mem.eql(u8, label, row[1])) return row[2][@min(nth, row[2].len - 1)];
+    const named = std.mem.cutSuffix(u8, label, " shot noise") orelse std.mem.cutSuffix(u8, label, " thermal noise") orelse label;
+    const own = try std.ascii.allocLowerString(arena, named);
+    for (own) |*byte| if (std.mem.findScalar(u8, " \t,=()", byte.*) != null) {
+        byte.* = '_';
+    };
+    return own;
+}
+
+/// A noise with its parts as ngspice has them: under its names, those of one name in one element summed; the core's are squares,
+/// ngspice's in the unit of the whole; and behind them per element the whole of its parts, `onoise_d1`.
 fn parted(arena: Allocator, names: *const Names, result: Result) Allocator.Error!Result {
     const stride = result.varnames.len;
-    // Per column the element it is a part of, counted from one.
+    // Per column where it goes, and the whole it is a part of, counted from one.
+    const into = try arena.alloc(usize, stride);
     const owners = try arena.alloc(usize, stride);
-    @memset(owners, 0);
-    var elements: std.StringArrayHashMapUnmanaged(void) = .empty;
-    const varnames = try arena.dupe([]const u8, result.varnames);
-    for (result.varnames, owners, varnames) |column, *owner, *varname| {
-        const found = names.of(std.mem.cutPrefix(u8, column, "onoise.") orelse column) orelse continue;
-        if (found.part.len == 0) continue;
-        owner.* = (try elements.getOrPut(arena, try arena.dupe(u8, found.name))).index + 1;
-        varname.* = try arena.print("onoise_{s}_{s}", .{ found.name, found.part });
+    var parts: std.StringArrayHashMapUnmanaged(usize) = .empty;
+    var wholes: std.StringArrayHashMapUnmanaged(void) = .empty;
+    var seen: std.StringHashMapUnmanaged(usize) = .empty;
+    var varnames: std.ArrayList([]const u8) = .empty;
+    for (result.varnames, into, owners) |column, *at, *owner| {
+        at.*, owner.* = .{ varnames.items.len, 0 };
+        const own = std.mem.cutPrefix(u8, column, "onoise.") orelse column;
+        const found = names.of(own) orelse Names.Part{ .name = "", .part = "" };
+        if (found.part.len == 0) {
+            try varnames.append(arena, column);
+            continue;
+        }
+        const model = own[0..std.mem.findScalar(u8, own, '.').?];
+        const between: u8 = for (dotted) |known| {
+            if (std.mem.startsWith(u8, model, known)) break '.';
+        } else '_';
+        const count = try seen.getOrPutValue(arena, column, 0);
+        const name = try noiseOf(arena, model, found.part, count.value_ptr.*);
+        count.value_ptr.* += 1;
+        const entry = try parts.getOrPutValue(arena, try arena.print("onoise{c}{s}{c}{s}", .{ between, found.name, between, name }), varnames.items.len);
+        at.* = entry.value_ptr.*;
+        if (at.* == varnames.items.len) try varnames.append(arena, entry.key_ptr.*);
+        owner.* = (try wholes.getOrPut(arena, try arena.print("onoise{c}{s}", .{ between, found.name }))).index + 1;
     }
-    const wide = stride + elements.count();
+    const wide = varnames.items.len + wholes.count();
     const data = try arena.alloc(f64, result.npoints * wide);
+    @memset(data, 0);
     for (0..result.npoints) |point| {
         const row = data[point * wide ..][0..wide];
-        @memcpy(row[0..stride], result.data[point * stride ..][0..stride]);
-        @memset(row[stride..], 0);
-        for (owners, 0..) |owner, column| if (owner > 0) {
-            row[stride + owner - 1] += row[column];
-            row[column] = @sqrt(row[column]);
-        };
-        for (row[stride..]) |*whole| whole.* = @sqrt(whole.*);
+        for (result.data[point * stride ..][0..stride], into, owners) |square, at, owner| {
+            row[at] += square;
+            if (owner > 0) row[varnames.items.len + owner - 1] += square;
+        }
+        for (parts.values()) |at| row[at] = @sqrt(row[at]);
+        for (row[varnames.items.len..]) |*whole| whole.* = @sqrt(whole.*);
     }
-    const wholes = try arena.alloc([]const u8, elements.count());
-    for (wholes, elements.keys()) |*whole, element| whole.* = try arena.print("onoise_{s}", .{element});
+    try varnames.appendSlice(arena, wholes.keys());
     var copy = result;
-    copy.varnames = try std.mem.concat(arena, []const u8, &.{ varnames, wholes });
+    copy.varnames = varnames.items;
     copy.data = data;
     return copy;
 }
