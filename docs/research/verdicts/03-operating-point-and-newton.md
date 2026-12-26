@@ -412,3 +412,14 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **What would improve or reopen it.** The window's Newton (`src/window`) has no such rule; no circuit that stops there is known.
 - **On a card.** The test is a row sum asked once in a failing solve: it goes with the host's Newton control.
 - **Evidence.** DECISIONS SC18, [stops.txt](../../../research/events/logs/stops.txt), [against.txt](../../../research/events/logs/against.txt).
+
+### given-cold A run from given volts begun anew as an operating point begins, cold: DISCARDED
+
+**2026-12-26, built, measured, replaced by the devices limited from zero volts** (DECISIONS C12, which has the numbers).
+
+- **What it is.** Where the first steps of a transient from given volts fail, the devices begin once more at their models' own start instead of at the given volts.
+- **Reasoning.** A junction the given volts put far forward comes down by a thermal voltage an iteration, and a shorter step finds it there again; an operating point's start has no such junction.
+- **Why it is out.** It ran 571 of 588 beginnings where 130 ran before, and turned a stop into a wrong answer: a memory cell of level 1 whose supply the `.ic` does not name ended at 0.73 V from print steps of 100 ns on, in both states. The models' start is not the state that was asked for.
+- **What is in its place.** The iterate keeps the given volts and the limiter begins at zero, as ngspice's devices do: 567 of the 588, no latch of sixteen goes wrong where ngspice's does not but the one that main has too.
+- **What would reopen it.** Nothing by a count of runs that end. A form that keeps every state of `research/stranger/transient/states.py` and starts the pnp of `pnp-far-forward-by-its-collector`.
+- **Evidence.** measured, `states.py` on 320 runs and 588 beginnings, 2026-12-25 and 26.
