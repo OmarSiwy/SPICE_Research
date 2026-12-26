@@ -24,6 +24,7 @@
 //!
 //! Contents:
 //! - `pub const Direction = enum(u8)`: a forward or a transposed solve.
+//! - `pub fn samplesOf(points: []const f64, unknown_count: u32) u32`: how many samples an orbit has.
 //! - `pub fn Conversion(comptime T: type) type`: the conversion matrix of one orbit on technique `T`.
 //!     - `pub fn init(gpa: Allocator, context: anytype, points: []const f64) Allocator.Error!Self`
 //!     - `pub fn deinit(conversion: *Self, gpa: Allocator) void`
@@ -56,6 +57,15 @@ const depth = 128;
 /// small signal is as good as `.ac` makes it, by a factor, whatever `reltol` asks of the orbit. A sideband far below the
 /// carrier is wanted as well, and a residual in amperes and volts at once says nothing of either.
 const share = 1e-12;
+
+/// The samples of an orbit as `pss` publishes it, its first point again at its end: `S + 1` points of the time and
+/// `unknown_count` unknowns. Asserts whole points and two at least.
+pub fn samplesOf(points: []const f64, unknown_count: u32) u32 {
+    const stride = @as(usize, unknown_count) + 1;
+    assert(points.len % stride == 0);
+    assert(points.len >= 2 * stride);
+    return @intCast(points.len / stride - 1);
+}
 
 /// The conversion matrix of one orbit on technique `T`. `context` names
 /// the circuit, its layout, the system, the linear solver's symbolic part
@@ -97,7 +107,7 @@ pub fn Conversion(comptime T: type) type {
             const system = context.system;
             const n: usize = system.unknown_count;
             assert(points.len % (n + 1) == 0);
-            const samples: u32 = @intCast(points.len / (n + 1) - 1);
+            const samples = samplesOf(points, system.unknown_count);
             assert(samples >= 3);
             assert(samples <= spectral.samples_max);
             const period = points[samples * (n + 1)];

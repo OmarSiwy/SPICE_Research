@@ -94,7 +94,9 @@ To start from volts of your own you have three ways:
 
 - **`.ic` and a plain `.tran`.** The nodes you name are held at those volts while everything else settles around them, and are let go when the transient starts. The way to write a memory cell, and to push an oscillator off its balance. A node that a source holds stays the source's: naming it with the same volts does nothing, with others it is refused.
 - **`.nodeset` and a plain `.tran`.** Only a hint of where to look for the operating point. A latch starts on the side you name, at rest.
-- **`.ic` and `uic`.** No operating point at all: what you do not name starts at 0 V. For a circuit that has none.
+- **`.ic` and `uic`.** No operating point at all: what you do not name starts at 0 V. For a circuit that has none. Here `c1 a b 1n ic=2` starts with the charge of 2 V and `l1 a b 1m ic=1m` with 1 mA in it, and so in a subcircuit or with `ic={v0}`.
+
+Each capacitor starts with the charge of its own `ic`, 0 V where its card says nothing, and in the first instant those on one node share it, as in ngspice: 1 nF at `ic=2` beside 1 nF without starts at 1 V. If you want 2 V there, say `ic=2` on both, or put the node into the `.ic`, which speaks for all that say nothing. A gate or a junction on that node is charged to its volts here from the start; in ngspice it begins at 0 V and takes its share. Without `uic` an `ic=` does nothing, and the program says so.
 
 `.op`, `.dc` and `.ac` do not use an `.ic`.
 
@@ -225,7 +227,7 @@ A spectrum is as clean as the transient is fine. Between two points the curve is
 A slow filter or a rectifier takes a transient hundreds of periods to settle. These two go straight to where it ends up. Every source that moves must go through a whole number of its own periods in one of the card's, undamped, or be a `pwl` or a lone pulse that ends within it; one that does not is refused by name. A delay moves the wave and is otherwise forgotten: what is given is the state long after every start.
 
 - `.pss 1k 256` gives one period as a wave, in 256 steps. It is off by about `(2π/256)²/12` of itself.
-- `.hb 1k 16` gives the mean and 16 harmonics, complex, each the cosine that makes it: `v(out)` at 1 kHz is `-1j` for `sin(0 1 1k)`. It is exact for smooth waves; for square ones ask for many. It is solved with 32 or more however few you ask for. Where they do not settle, a note says how many to ask for.
+- `.hb 1k 16` gives the mean and 16 harmonics, complex, each the cosine that makes it: `v(out)` at 1 kHz is `-1j` for `sin(0 1 1k)`. It is exact for smooth waves; for square ones ask for many, 100 at most. It is solved with 32 or more however few you ask for. Where they do not settle, a note says how many to ask for.
 
 An oscillator has no source that sets its period. Name a node that swings, and guess the frequency:
 
