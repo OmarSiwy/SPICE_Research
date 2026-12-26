@@ -75,13 +75,12 @@ test "op, dc and tran give the same bytes with bypass pinned as without, on an S
             for (plain.statuses, bypassed.statuses) |a, b| try testing.expectEqual(a, b);
             for (plain.statuses) |status| try testing.expectEqual(.complete, status);
             for (plain.steps, bypassed.steps) |a, b| inline for (@typeInfo(@TypeOf(a)).@"struct".field_names) |name| {
-                // An optional has no bits to compare; a transient's is null on both.
+                // An optional has bytes that nothing sets; a transient's is null on both.
                 if (@typeInfo(@FieldType(@TypeOf(a), name)) == .optional) {
                     try testing.expectEqual(@field(a, name), @field(b, name));
                     continue;
                 }
-                const Bits = @Int(.unsigned, @bitSizeOf(@FieldType(@TypeOf(a), name)));
-                try testing.expectEqual(@as(Bits, @bitCast(@field(a, name))), @as(Bits, @bitCast(@field(b, name))));
+                try testing.expectEqualSlices(u8, std.mem.asBytes(&@field(a, name)), std.mem.asBytes(&@field(b, name)));
             };
             for (plain.results, bypassed.results) |a, b| {
                 try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(a.data), std.mem.sliceAsBytes(b.data));

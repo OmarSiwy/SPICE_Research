@@ -1336,6 +1336,50 @@ test "a voltage in products with a zero is no voltage" {
     }
 }
 
+test "a transistor at rest has the slopes it has a picoampere away" {
+    // Oracle: a curve has no corner at zero drain volts, so the impedance there is that beside it, on either side; for BSIM1
+    // to 3 also ngspice 47's of these decks. At rest the drain stands at zero but for rounding, where a tie or a clamp
+    // in a model may hand on another branch's slope. BSIM2 near its threshold goes by the root of the drain's volts, so it is
+    // 1.4e-5 off a picoampere on, in ngspice too.
+    var wrong: u32 = 0;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, []const u8, ?f64 }{
+        .{ "mos1", "nmos level=1 vto=-1 kp=100u", null },
+        .{ "mos2", "nmos level=2 vto=-1 kp=100u tox=20n", null },
+        .{ "mos3", "nmos level=3 vto=-1 kp=100u tox=20n", null },
+        .{ "bsim1", "nmos level=4 vfb=-1.5 phi=0.7 k1=0.5 muz=600 mus=650 tox=0.02 vdd=5 n0=200", 2989.654 },
+        .{ "bsim1", "pmos level=4 vfb=-1.527 phi=0.622 k1=0.344 k2=0.0037 muz=567.8 mus=692 tox=0.0459 vdd=5 u0=0.0154 u1=0.0716 n0=200", 3269.855 },
+        // With a weak inversion ngspice's written-out conductance is not its current's slope there, "to prevent blow up at Vds=0" (`b1eval.c`).
+        .{ "bsim1", "nmos level=4 vfb=-1.5 phi=0.7 k1=0.5 muz=600 mus=650 tox=0.02 vdd=5 n0=1.4", null },
+        .{ "bsim2", "nmos level=5 vfb=-2 phi=0.7 k1=0.5 mu0=600 tox=0.02 vdd=5 vgg=5 vbb=-5", 2670.76 },
+        .{ "bsim2", "nmos level=5 vfb=-1.094 phi=0.849 k1=0.513 k2=0.0205 mu0=679.2 tox=0.0184 vdd=5 vgg=5 vbb=-5 n0=1.621 u10=0.0365", 9168.0864 },
+        .{ "bsim3", "nmos level=8 version=3.3 vth0=-1 tox=10n rdsw=500", 2441.188 },
+        .{ "bsim3", "nmos level=8 version=3.3 vth0=-1 tox=10n rdsw=2000", null },
+        .{ "bsim3", "nmos level=8 version=3.3.0 vth0=-0.173 tox=4.906n u0=235 k1=0.455 a0=0.72 pclm=1.4", 3592.963 },
+        .{ "bsim4va", "nmos level=54 version=4.8 vth0=-1 toxe=5n u0=0.04 rdsw=300", null },
+    }) |model| {
+        const is_built = inline for (@typeInfo(device.Kind).@"enum".field_names) |name| {
+            if (std.mem.eql(u8, name, model[0])) break true;
+        } else false;
+        if (!is_built) continue;
+        var ohms: [3]f64 = undefined;
+        for (&ohms, [_][]const u8{ "0", "1p", "-1p" }) |*one, current| {
+            const deck = "rest\ni1 0 d dc {s} ac 1\nrd d 0 10k\nrg g 0 2k\nrs s 0 3k\nrb b 0 4k\nm1 d g s b n w=20u l=1u\n.model n {s}\n.ac lin 1 1 1\n";
+            const table = (try answer(arena.allocator(), try arena.allocator().print(deck, .{ current, model[1] }))).results[0];
+            const column = for (table.varnames, 0..) |name, at| {
+                if (std.mem.eql(u8, name, "v(d)")) break at;
+            } else return error.NoColumn;
+            one.* = table.data[2 * column];
+        }
+        const beside = (ohms[1] + ohms[2]) / 2;
+        if (std.math.approxEqRel(f64, beside, ohms[0], 2e-5) and std.math.approxEqRel(f64, model[2] orelse ohms[0], ohms[0], 3e-6)) continue;
+        std.debug.print("{s}: {d} ohms at rest, {d} beside it, ngspice {?d}\n", .{ model[1], ohms[0], beside, model[2] });
+        wrong += 1;
+    }
+    try testing.expectEqual(0, wrong);
+}
+
 test "a resistor told to be quiet makes no noise and carries the same current" {
     // Oracle: by hand. 1 k above and two of 2 k below: at the output half the power is the first's and a quarter each
     // of the others', so the density without both of them is sqrt(1/2) of the whole and without one sqrt(3/4).
@@ -2055,15 +2099,118 @@ test "a nodeset picks the state a latch is swept in, as it picks its operating p
     };
 }
 
-test "an edge of a tenth of a nanosecond in a run of twenty seconds is walked over, and the run ends" {
-    // Oracle: by hand, 50 ohm and 1 pF follow their source within some 0.4 ns, so at the end both stand at the pulse's low, 0 V.
-    // ngspice 47 completes the run too. Its corners lie a little further apart than what the run counts as one.
+test "an edge of a tenth of a nanosecond is walked over in runs of twenty and of fifty seconds, with the pulse in the wave" {
+    // Oracle: by hand, 50 ohm and 1 pF, 0.05 ns, follow a pulse that stands at 1 V for 0.4 ns within exp(-8) of it, and end at its
+    // low, 0 V. In the longer run the edge is ten of the shortest steps, and corners that near are one. ngspice 47 steps over
+    // the pulse in both and has 0 V all the way. 20 mA through the 50 ohm make the same pulse of a current source.
+    for ([_]struct { []const u8, []const u8, usize }{
+        .{ "v1 s 0 pulse(0 1 1n 0.1n 0.1n 0.4n 1e6)\nr1 s a 50\nc1 a 0 1p\n.tran 0.4 20\n", "", 0 },
+        .{ "v1 s 0 pulse(0 1 1n 0.1n 0.1n 0.4n 1e6)\nr1 s a 50\nc1 a 0 1p\n.tran 1 50\n", "e-9 s, where v1 has an edge", 1 },
+        .{ "i1 0 a pulse(0 20m 1n 0.1n 0.1n 0.4n 1e6)\nr1 a 0 50\nc1 a 0 1p\n.tran 1 50\n", "e-9 s, where i1 has an edge", 1 },
+    }) |case| {
+        const cards, const words, const said = case;
+        errdefer std.debug.print("{s}\n", .{cards});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const answers = try answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "edge\n", cards }));
+        try testing.expectEqual(.complete, answers.statuses[0]);
+        const wave = answers.results[0];
+        const volts = for (wave.varnames, 0..) |name, column| (if (std.mem.eql(u8, name, "v(a)")) break column) else return error.NoColumn;
+        var peak: f64 = 0;
+        for (0..wave.npoints) |point| peak = @max(peak, wave.data[point * wave.varnames.len + volts]);
+        try testing.expectApproxEqAbs(@as(f64, 1), peak, 1e-2);
+        try testing.expectApproxEqAbs(@as(f64, 0), try last(wave, "v(a)"), 1e-3);
+        // Twice what a run of 10 s takes, 118.
+        try testing.expect(wave.npoints <= 236);
+        // What the longer runs could not resolve they say once, by the source's name; the shorter has nothing to say.
+        try testing.expectEqual(said, notes.rows.items.len);
+        for (notes.rows.items) |note| for ([_][]const u8{ "at 1.0", words, "a smaller longest step" }) |part| try testing.expect(std.mem.find(u8, note.text, part) != null);
+    }
+}
+
+test "what a long run walked over is told with how often, and that the rest may be wrong" {
+    // Oracle: by hand. Ten packets of charge, each a hundred ps wide with edges of ten, 0.1 s apart, in a run whose shortest step is
+    // 10 ps: 1 V in all on 1 pF, and it stands at the first. Four bits into a coil and 20 pF, 0 V at the end, take it twice. The
+    // load draws the root of its own node and stops the run at 1.9 ns, when the edge at 1 ns has been walked over: no switch is there.
+    var packets: std.ArrayList(u8) = .empty;
+    defer packets.deinit(testing.allocator);
+    try packets.appendSlice(testing.allocator, "packets\ni1 0 b pwl(0 0");
+    for (0..10) |k| {
+        const at = 0.1 * @as(f64, @floatFromInt(k)) + 1e-9;
+        try packets.print(testing.allocator, " {e} 0 {e} 1m {e} 1m {e} 0", .{ at, at + 1e-11, at + 1e-10, at + 1.1e-10 });
+    }
+    try packets.appendSlice(testing.allocator, ")\nc1 b 0 1p\nr1 b 0 1e18\n.tran 1 50\n");
+    const load = "load\nv1 s 0 pulse(0 1 1n 0.1n 0.1n 0.4n 1e6)\nr1 s a 50\nc1 a 0 1p\nb1 a 0 i=sqrt(v(a))*1m\n.tran 1 50\n";
+    const all = [_][]const u8{ "at 1.0", "may be wrong", "a smaller longest step" };
+    for ([_]struct { []const u8, []const []const u8, ?[]const u8, f64 }{
+        .{ packets.items, &.{ "where i1 has an edge", "shortest step, 1e-11 s" }, null, 1 },
+        .{ "bits\nv1 s 0 pwl(0 0 1n 0 2n 1 10n 1 11n 0 20n 0 21n 1 30n 1 31n 0)\nr1 s a 50\nl1 a c 50n\nc1 c 0 20p\nr2 c b 1m\nr3 b 0 1k\n.tran 6 300\n", &.{ "where v1 has an edge", "shortest step, 6e-11 s", "So it was 2 times" }, null, 0 },
+        .{ load, &.{ "where v1 has an edge", "shortest step, 1e-11 s" }, "v(a) still moved most. A shorter run or a smaller longest step", 0 },
+    }) |case| {
+        const deck, const words, const stopped, const volts = case;
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const answers = try answerWith(arena.allocator(), &notes, deck);
+        errdefer for (notes.rows.items) |note| std.debug.print("{d}: {s}\n", .{ note.line, note.text });
+        try testing.expectEqual(stopped == null, answers.statuses[0] == .complete);
+        if (stopped == null) try testing.expectApproxEqAbs(volts, try last(answers.results[0], "v(b)"), 1e-3);
+        try testing.expectEqual(@as(usize, if (stopped == null) 1 else 2), notes.rows.items.len);
+        if (stopped) |part| try testing.expect(std.mem.find(u8, notes.rows.items[0].text, part) != null);
+        for ([_][]const []const u8{ &all, words }) |parts| for (parts) |part| try testing.expect(std.mem.find(u8, notes.rows.items[notes.rows.items.len - 1].text, part) != null);
+    }
+}
+
+test "a packet of charge counts whole in a long run, however narrow" {
+    // Oracle: by hand. A current that brings 1 pC onto 1 pF leaves 1 V there, whatever its width, its edges and its time. The run's
+    // shortest step is 10 ps, and the widths go from one of them to a hundred (docs/DECISIONS.md SC23).
+    for ([_]f64{ 1e-9, 3.0000001, 25, 49.99 }) |start| for ([_]f64{ 1, 2, 3, 5, 8, 12, 20, 30, 50, 100 }) |width| for ([_]f64{ 0.01, 0.1, 0.5, 1 }) |share| {
+        const wide = width * 1e-11;
+        const edge = share * wide;
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        // Up in an edge, down in one, as much charge as the width at full height: with a share of 1 a triangle.
+        const top = if (share < 1) try std.fmt.allocPrint(arena.allocator(), " {e} {e}", .{ start + edge, 1e-12 / wide }) else "";
+        const deck = try std.fmt.allocPrint(arena.allocator(), "packet\ni1 0 b pwl(0 0 {e} 0{s} {e} {e} {e} 0)\nc1 b 0 1p\nr1 b 0 1e18\n.tran 1 50\n", .{ start, top, start + wide, 1e-12 / wide, start + wide + edge });
+        errdefer std.debug.print("start {e}, {d} shortest steps wide, edges {d} of that\n", .{ start, width, share });
+        const answers = try answerWith(arena.allocator(), &notes, deck);
+        const volts = try last(answers.results[0], "v(b)");
+        errdefer std.debug.print("{d} V\n", .{volts});
+        try testing.expectApproxEqAbs(@as(f64, 1), volts, 0.02);
+        // Nothing is said of one whose corners are twenty shortest steps apart, for which the clock does nothing special.
+        if (share * width >= 20) try testing.expectEqual(0, notes.rows.items.len);
+    };
+}
+
+test "times that are no numbers beside each other are refused by the card, or by the line that asks for them" {
+    // Oracle: by hand, the table of docs/DECISIONS.md SC21; the test of `policy.isSteppable` holds the runs that would take too long here.
+    for ([_]struct { []const u8, []const u8 }{
+        .{ ".tran 1n 1e-300\n", "steps of 2e-302 s" },
+        .{ ".tran 1e-300 1u\n", "steps of 1e-300 s" },
+        .{ ".tran 1n 1u 0 1e-300\n", "steps of 1e-300 s" },
+        .{ "t9 a 0 b 0 z0=50 td=1e-300\nr9 b 0 50\n.tran 1n 1u\n", "t9 has a delay of 1e-300 s" },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const deck = try std.mem.concat(arena.allocator(), u8, &.{ "times\nv1 a 0 sin(0 1 1meg)\nr1 a 0 1k\n", case[0] });
+        if (answerWith(arena.allocator(), &notes, deck)) |_| return error.NotRefused else |_| {}
+        const said = notes.rows.items[notes.rows.items.len - 1].text;
+        errdefer std.debug.print("{s}\n", .{said});
+        try testing.expect(std.mem.find(u8, said, case[1]) != null);
+    }
+    // An ordinary run goes on.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const answers = try answer(arena.allocator(), "edge\nv1 s 0 pulse(0 1 1n 0.1n 0.1n 0.4n 1e6)\nr1 s a 50\nc1 a 0 1p\n.tran 0.4 20\n");
-    try testing.expectEqual(.complete, answers.statuses[0]);
-    try testing.expectEqual(@as(f64, 20), try last(answers.results[0], "time"));
-    try testing.expectApproxEqAbs(@as(f64, 0), try last(answers.results[0], "v(a)"), 1e-3);
+    const ordinary = try answer(arena.allocator(), "ordinary\nv1 a 0 sin(0 1 1)\nr1 a 0 1k\n.tran 1m 1 0 1m\n");
+    try testing.expectEqual(.complete, ordinary.statuses[0]);
 }
 
 test "a transient that gives up says when, how little its last steps brought, and which node moved most" {
@@ -2072,7 +2219,9 @@ test "a transient that gives up says when, how little its last steps brought, an
     // the ramp of `s` moves more than `a`, but a source gives it. ngspice 47 says "Timestep too small" and its time.
     const Case = struct { []const u8, u32, []const []const u8 };
     for ([_]Case{
-        .{ "switch\nv1 a 0 pwl(0 0 10n 1)\nr1 a b {rr}\ns1 b 0 b 0 sw\n.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg\nv2 quiet 0 5\nr2 quiet 0 1k\n.param rr=1\n.tran 0.1n 20n\n.step param rr list 380\n", 9, &.{ "time step too small at 5.0", "e-9 s in the run with rr=380, for the last 10,000 steps together advanced only ", "e-17 s. v(b) still moved most" } },
+        .{ "switch\nv1 a 0 pwl(0 0 10n 1)\nr1 a b {rr}\ns1 b 0 b 0 sw\n.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg\nv2 quiet 0 5\nr2 quiet 0 1k\n.param rr=1\n.tran 0.1n 20n\n.step param rr list 380\n", 9, &.{ "time step too small at 5.0", "e-9 s in the run with rr=380, for the last 10,000 steps together advanced only ", "e-17 s. s1 turns there without rest" } },
+        // A run of 1 ms goes some six shortest steps a point there, over the limit on creeping: the switch's own row ends it (SC22).
+        .{ "slower\nv1 a 0 pwl(0 0 0.5m 1)\nr1 a b 380\n.subckt gate n\nsx n 0 n 0 sw\n.ends\nx1 b gate\n.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg\n.tran 5u 1m\n", 9, &.{ "time step too small at 2.5", "e-4 s", "sx", " turns there without rest" } },
         .{ "load\nv1 s 0 pwl(0 1 1u 0 3u 0)\nr1 s a 1k\nc1 a 0 1p\nb1 a 0 i=sqrt(v(a))*1m\n.tran 10n 3u\n", 6, &.{ "time step too small at 1.0", "e-6 s. v(a) still moved most" } },
     }) |case| {
         const deck, const line, const parts = case;
@@ -2083,12 +2232,30 @@ test "a transient that gives up says when, how little its last steps brought, an
         const answers = try answerWith(arena.allocator(), &notes, deck);
         try testing.expect(answers.statuses[0] != .complete);
         // No state is steady past 5 ns, so the switch's run ends there and does not go on for ever (docs/DECISIONS.md SC19).
-        try testing.expect(try last(answers.results[0], "time") < 1.01e-6);
+        try testing.expect(answers.results[0].npoints < 200_000);
         errdefer for (notes.rows.items) |note| std.debug.print("{d}: {s}\n", .{ note.line, note.text });
         try testing.expectEqual(1, notes.rows.items.len);
         try testing.expectEqual(line, notes.rows.items[0].line);
         for (parts) |part| try testing.expect(std.mem.find(u8, notes.rows.items[0].text, part) != null);
     }
+}
+
+test "a ring that a long run resolves with twenty steps a period dies by its own resistance, not by the steps" {
+    // Oracle: by hand. A tank of 1 GHz with R C = 1.592 ns, struck for half a nanosecond: from then on its height falls as
+    // exp(-t / 2 R C), whatever struck it, so between two whole nanoseconds 3 ns apart by exp(-3 / 3.183) = 0.390. In a run of
+    // 50 s at reltol 1e-6 every step is one the error refuses at the shortest length (docs/DECISIONS.md SC20).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const found = (try answer(arena.allocator(), "tank\ni1 0 a pulse(0 1m 1n 0.1n 0.1n 0.4n 1e6)\nl1 a 0 1.59155n\nc1 a 0 15.9155p\nr1 a 0 100\n.options reltol=1e-6\n.tran 1 50\n")).results[0];
+    const columns = found.varnames.len;
+    const volts = for (found.varnames, 0..) |name, column| (if (std.mem.eql(u8, name, "v(a)")) break column) else return error.NoColumn;
+    var heights: [2]f64 = @splat(0);
+    for (0..found.npoints) |point| for (&heights, [_]f64{ 2e-9, 5e-9 }) |*height, from| {
+        const time = found.data[point * columns];
+        if (time >= from and time < from + 1e-9) height.* = @max(height.*, @abs(found.data[point * columns + volts]));
+    };
+    try testing.expect(heights[0] > 1e-3);
+    try testing.expectApproxEqRel(@as(f64, 0.390), heights[1] / heights[0], 0.05);
 }
 
 test "an edge far shorter than a step starts where the deck says, whatever the length of the run" {
@@ -2157,6 +2324,36 @@ test "every kind of card behind a point that is not found says so, and none cras
         const told = try answer(arena.allocator(), text);
         try testing.expect(told.statuses.len > 0);
         for (told.statuses) |status| try testing.expect(status != .complete);
+    }
+}
+
+test "a point stands where a source's current is only the rounding of what cancels in it" {
+    // Oracle: the same circuit with an abstol above that rounding; ngspice 47 finds it too. Some 1e5 A go from `h` through a divider back to `r`,
+    // which `eref` holds with what little is left: one last digit of them is more than abstol.
+    const deck = "mine\nvi ip 0 0.458\neref r 0 z 0 1\nrz z 0 1k\ng1 r a ip in 119m\nra a r 1k\ng2 r b a r 33u\nrb b r 1000meg\ne3 h r b r 1000k\nr9 h m 1\nr10 m r 10u\ngo 0 o m r 10m\nro o 0 1k\nd1 o 0 d\nd2 b r d\nd3 in e d\nre e 0 100k\nra2 a r 1meg\n.model d d is=1e-15\nrf o in 10k\nrg in 0 10k\n";
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const loose = try answer(arena.allocator(), deck ++ ".options abstol=1e-9\n.op\n");
+    const told = try answer(arena.allocator(), deck ++ ".op\n");
+    try testing.expect(loose.statuses[0] == .complete and told.statuses[0] == .complete);
+    for (loose.results[0].varnames, loose.results[0].data, told.results[0].data) |name, want, value| {
+        if (name[0] == 'v') try testing.expectApproxEqAbs(want, value, 1e-6 + 1e-6 * @abs(want));
+    }
+}
+
+test "beside a small resistor no point is told that is none" {
+    // Oracle: by hand. A current of 1 uA atan(100 (v - 2)) is zero at 2 V alone, whatever stands in series; and 2 V behind 10 megohm meet a source that takes 200 nA above 1 V
+    // and nothing below in no point. Two volts over a micro-ohm are 2 MA, beside which neither circuit has a current worth a last digit.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    inline for (.{ "1", "1m", "100u", "10u", "1u", "1n" }) |ohms| {
+        errdefer std.debug.print("{s} ohm\n", .{ohms});
+        const one = try answer(arena.allocator(), "one\nb1 c 0 i='1u*atan(100*(v(c)-2))'\nrz b c " ++ ohms ++ "\nr1 b 0 1g\n.op\n");
+        if (one.statuses[0] == .complete) for (one.results[0].varnames, one.results[0].data) |name, value| {
+            if (name[0] == 'v') try testing.expectApproxEqAbs(2, value, 1e-3);
+        };
+        const none = try answer(arena.allocator(), "none\nv1 s 0 2\nr1 s b 10meg\nrz b c " ++ ohms ++ "\nb1 c 0 i='v(c)>1?200n:0'\n.op\n");
+        try testing.expect(none.statuses[0] != .complete);
     }
 }
 

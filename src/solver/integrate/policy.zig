@@ -32,6 +32,7 @@
 //! - `pub fn stepMax(asked: f64, print_step: f64, end: f64) f64`
 //! - `pub fn firstStep(print_step: f64, end: f64, grid: Grid, first_breakpoint: f64) f64`
 //! - `pub fn afterLanding(next: f64, saved: f64, gap: f64, grid: Grid) f64`
+//! - `pub fn isSteppable(step_max: f64, end: f64) bool`
 //! - `pub fn creeps(way: f64, grid: Grid) bool`
 //! - `pub fn floor(step: f64, last: f64, grid: Grid) ?f64`
 
@@ -79,7 +80,7 @@ pub const Grid = struct {
     step_max: f64,
     /// The shortest step a run may take (`delmin`, `1e-11 tmax`).
     step_min: f64,
-    /// Breakpoints closer than this are one (`CKTminBreak`, ten `delmin`).
+    /// The rest before a breakpoint that a step is stretched over (`CKTminBreak`, ten `delmin`).
     merge: f64,
 
     /// The grid of a run whose longest step is `step_max` (ngspice
@@ -194,12 +195,20 @@ pub fn firstStep(print_step: f64, end: f64, grid: Grid, first_breakpoint: f64) f
 /// The next step after a step that landed on a breakpoint: order 1, and at
 /// most a tenth of the smaller of `saved` (the step proposed before it was
 /// clipped onto the breakpoint) and `gap` (the time to the next one), but
-/// not under twice the shortest step (`dctran.c`). Asserts positive steps.
+/// not under twice the shortest step (`dctran.c`) unless the tenth of `gap` is: a source is a straight line up to there, and of all it
+/// brings this step alone takes the end value for the whole (DECISIONS SC23). Asserts positive steps.
 pub fn afterLanding(next: f64, saved: f64, gap: f64, grid: Grid) f64 {
     assert(next > 0);
     assert(saved > 0);
     assert(gap > 0);
-    return @max(@min(next, 0.1 * @min(saved, gap)), 2 * grid.step_min);
+    return @max(@min(next, 0.1 * @min(saved, gap)), @min(2 * grid.step_min, 0.1 * gap));
+}
+
+/// Whether a run to `end` can be stepped through at a longest step of `step_max`: such a step still moves the time at the
+/// end, and the shortest step that goes with it is a normal number. Not whether the shortest one moves it: in a run of 1 s at
+/// steps of 1 us it does not, and never needs to (DECISIONS SC21).
+pub fn isSteppable(step_max: f64, end: f64) bool {
+    return step_max > 0 and end + step_max > end and std.math.isNormal(1e-11 * step_max);
 }
 
 /// Whether a run that came `way` seconds in `look_every` accepted steps finds no answer where it is and ends as if at its shortest
@@ -346,6 +355,19 @@ fn secondOrder(comptime G: type, orders: []const u8, first: usize) G.F.Mask {
 // ---- tests ----
 
 const testing = std.testing;
+
+test "a run is refused where its longest step is no number beside its end, and no ordinary one is" {
+    // Oracle: by hand, the table of docs/DECISIONS.md SC21: numbers next to 1 lie 2.2e-16 apart, and the least normal one is 2.2e-308.
+    for ([_]struct { f64, f64, f64, bool }{
+        .{ 1e-9, 1e-300, 0, false },    .{ 1e-300, 1e-6, 0, false }, .{ 1e-9, 1e-6, 1e-300, false },   .{ 1e-9, 1, 1e-17, false },
+        .{ 1e-6, 1, 1e-6, true },       .{ 1e-9, 1e-3, 1e-9, true }, .{ 1e-9, 1.000001, 1e-9, true },
+        .{ 1e-22, 4e-18, 1e-22, true }, .{ 1e-21, 2e-17, 0, true },  .{ 5e-19, 2e-14, 5e-19, true },
+    }) |case| {
+        const print_step, const end, const asked, const expected = case;
+        errdefer std.debug.print("{e} {e} {e}\n", .{ print_step, end, asked });
+        try testing.expectEqual(expected, isSteppable(stepMax(asked, print_step, end), end));
+    }
+}
 
 test "the bound is ngspice's on a cubic charge, and its verdict accepts or rejects as dctran.c" {
     // Oracle: a spec example worked by hand from ngspice's formula (the `spice-engine`
@@ -502,6 +524,9 @@ test "dctran.c's rules: the first step, promotion, a Newton failure, a landing a
     try testing.expectApproxEqRel(@as(f64, 1e-11), firstStep(1e-9, 100e-9, grid, 5e-9), 1e-15);
     // After a landing: a tenth of min(saved 4, gap 2).
     try testing.expectEqual(@as(f64, 0.2), afterLanding(1, 4, 2, .of(10)));
+    // Twice the shortest step of 1e-10 s, but a tenth of the way to a corner nearer than twenty of those.
+    try testing.expectApproxEqRel(@as(f64, 2e-10), afterLanding(1, 1e-12, 1e-8, .of(10)), 1e-12);
+    try testing.expectApproxEqRel(@as(f64, 1e-11), afterLanding(1, 1e-12, 1e-10, .of(10)), 1e-12);
     try testing.expectEqual(@as(?f64, 1e-20), floor(1e-21, 1e-15, grid));
     try testing.expectEqual(@as(?f64, null), floor(1e-21, 1e-20, grid));
 }

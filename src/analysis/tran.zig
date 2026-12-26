@@ -257,6 +257,8 @@ pub fn run(
         outcome.steps[row.index()] = .{
             .accepted = batch.clock.column(.accepted)[lane],
             .rejected = batch.clock.column(.rejected)[lane],
+            .unresolved = batch.clock.column(.unresolved)[lane],
+            .restless = if (batch.clock.column(.status)[lane] == .failed) batch.watch.restless(lane) else null,
             .iterations = batch.iterations[lane],
             .rounds = batch.iterations[lane],
             .factors = if (context.circuit.isLinear()) batch.cache.refreshes[lane] else batch.iterations[lane],
@@ -293,14 +295,13 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
     const totals = if (ran == .ran) ran.ran else return ran.refused == .card;
     outcome.converged[id] = totals.done;
     outcome.tellSolves(lanes.rows[0], totals.iterations, .{}, totals.small_pivot);
-    outcome.steps[id] = .{ .accepted = totals.accepted, .rejected = totals.rejected, .iterations = totals.iterations, .rounds = totals.rounds, .moves = totals.moves, .events = totals.events, .factors = totals.iterations, .evaluations = assembly.evaluations(context.circuit, null, 0, totals.iterations) };
+    outcome.steps[id] = .{ .accepted = totals.accepted, .rejected = totals.rejected, .unresolved = totals.unresolved, .iterations = totals.iterations, .rounds = totals.rounds, .moves = totals.moves, .events = totals.events, .factors = totals.iterations, .evaluations = assembly.evaluations(context.circuit, null, 0, totals.iterations) };
     return true;
 }
 
 /// What the clock is asked for by `row` on `circuit`.
 fn laneOf(row: Params, circuit: *const Circuit) clock.Lane {
-    const step_max = if (row.grid == .fixed) row.print_step else @min(integrate.policy.stepMax(row.step_max, row.print_step, row.end), assembly.longestStep(circuit));
-    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(step_max), .kind = row.grid, .method = row.method, .corner = row.corner() };
+    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(assembly.longestStep(circuit, row)[0]), .kind = row.grid, .method = row.method, .corner = row.corner() };
 }
 
 /// The source row `row` holds constant, `maxInt` for none.
@@ -478,7 +479,7 @@ fn Batch(comptime T: type) type {
                 self.x[laneIndex(unknown, lane, count)] = value;
             };
             if (given) assembly.seed_inner.seed(context.circuit, context.layout, &self.stage, self.x);
-            for (0..count) |lane| self.watch.settle(lane, self.x);
+            for (0..count) |lane| _ = self.watch.settle(lane, self.x, 0, self.lanes[lane].grid.step_max);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
             // The start point is accepted: device state is committed there before its charges are read.
             @memset(self.flags[0], true);
@@ -522,10 +523,9 @@ fn Batch(comptime T: type) type {
             probe.end(stamping, site.io, site.ledger, site.worker, site.query, .stamp_linear, items);
 
             const assembled = probe.begin(site.io);
-            const read = self.onPast();
-            integrate.companion.history(context.pool, context.width, read, self.charges.reads(), self.history[0]);
+            integrate.companion.history(context.pool, context.width, self.onPast(), self.charges.reads(), self.history[0]);
             // The unknowns' rates are the dense output's alone, which is read where a crossing is watched.
-            if (self.watch.sides.len > 0) integrate.companion.history(context.pool, context.width, read, self.unknowns.reads(), self.history[1]);
+            if (self.watch.sides.len > 0) integrate.companion.history(context.pool, context.width, self.onPast(), self.unknowns.reads(), self.history[1]);
             probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, 2 * @as(u64, context.system.unknown_count) * count);
 
             try self.solve(gpa, context);
@@ -533,7 +533,7 @@ fn Batch(comptime T: type) type {
             self.locate(context);
             const settled = probe.begin(site.io);
             self.clock.settle(self.outcomes, self.results);
-            for (self.results, 0..) |result, lane| if (result == .accepted) self.watch.settle(lane, self.x);
+            for (self.results, self.clock.column(.status), 0..) |result, *status, lane| status.* = if (result == .accepted and self.watch.settle(lane, self.x, self.clock.column(.time)[lane], self.lanes[lane].grid.step_max) and status.* == .running) .failed else status.*;
             probe.end(settled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
             try self.lines.accept(self.arena.allocator(), self.x, &self.clock, self.results);
             self.commit(context);

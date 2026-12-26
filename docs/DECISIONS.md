@@ -1334,6 +1334,8 @@ point, 400 drawn linear circuits, the corpus's 241 transients without a line, an
 `C (v - v0) / h = i(v)`. For a short `h` there is one solution beside `v0`; over one longer than a cell's own time a latch has three, and which of them Newton meets is chance. ngspice's first step is a two-hundredth of
 the print step whatever the circuit. Of 1,370 beginnings of latches by an `.ic`, in both states at ten print steps (`research/stranger/transient/latches.py`), 95 ended in a wrong state without a word, all from 10 ns of print step on, and ngspice 47 ends 193 so; now none does. 397 run that stopped, and 6 stop that ran, all aloud: a bipolar trigger with its emitter given in between at 10 us, 100 us and 1 ms of print step, the same with its output alone at 10 us, and a thyristor with its anode alone at 10 and 100 us.
 They find no first step limited from zero, and the first try found one closer to the floor than the hundred.
+*And a ring that nobody had looked for:* a tank of 1 GHz let go from 1 V under `uic`, in runs of 20 to 550 s, had 0 V from its first point on and was called complete; it swings now, 0.970 V high from 5 to 55 ns for 0.969 by hand, its period 5.5%
+long as at any length of run. In 600, 700 and 900 s, silent and wrong too before, the look at how far a run has come (SC19) ends it aloud.
 *Where that fails, once more, the devices limited from zero volts* (`clock.State.anew`, `assembly.zeroLimits`). Limited from the given volts a junction they put far forward begins there, comes down by a thermal
 voltage an iteration, and is as far forward again at every shorter step: in a ring with `.ic v(a)=2.5` a pMOS sees its supply at 0 V before that steps. ngspice's devices begin at zero volts and are limited from there to
 the given ones. The iterate and the charges stay those of the given volts, and the attempt has an operating point's `itl1` iterations. It is begun where the first try has been cut to under a hundred of the grid's shortest
@@ -2154,6 +2156,15 @@ with the old in 108 and with neither in 3.
 *Defaults by polarity* (the same day, from `solver`'s comparison of both sources, `research/models/defaults.py`; each run in ngspice 47 before it was believed). Mended: a power MOS without VTO or KP is 3 V and 20 for an n, -3 and 10 for a p (it was 0 and 1); a p-type HFET has a threshold, mobility, velocity
 and ideality of its own in level 5 (they were the n's); BSIM2's PB and PBSW are 0.1 V (0.8); VBIC's HRCF is 1 (0). *Met by no card* of the corpus, of either kit or of a coverage deck. *No faults:* D2 and ETA2 of both HFETs, for their layer is read only where a card gives both; their knee M, 3 for either polarity, where the source's 1.0 is the number of devices of the same name.
 *A leak of the file's own:* BSIM1, BSIM2 and VBIC had 1e-12 S beside their junctions whatever GMIN was, as `mos6` had, and BSIM2 and HFET2 as much from drain to source, which ngspice has in neither. One test holds it for every model with a card in the fixture: its current grows with the circuit's GMIN.
+*The slope at rest* (26 December 2026; found by the noise of a passive circuit, which is 4 k T Re Z whatever the models are, and came out against another Z). With drain and source level three models handed on a slope that is none of their curve's, complete and silent, in `.ac`, `.noise`, `.tf`, `.sens` and `.pz` about a point at
+rest, a sampling switch's first of all; their currents, and all that is a hair's breadth beside rest, were right. BSIM1's and BSIM2's channels had no conductance there, 10 kohm for 2,990 and 2,671 of one circuit; BSIM3's was up to 3.5% off, with RDSW and without. Of 24 random cards a level 24 of BSIM2 had it, 4 of BSIM1
+and 4 of BSIM3.
+*Why:* a slope that is taken by a program is that of the branch taken. `max(id, 0)` of BSIM1 and BSIM2 has two equal sides at rest and took the zero's; `max(vds / vt, 0)` of BSIM1's weak inversion likewise; BSIM2's sign `vds / (|vds| + 1e-30)` was 0 there, times a slope, while its own of 1e30 met a current of 0; `abs(vds)` of BSIM1 is `vds > 0 ? vds : -vds` by the language and falls at 0, where its sign, by `vds >= 0`, was 1; BSIM3's clamp
+against rounding, `if (vdseff > vds) vdseff = vds`, gave the effective voltage the slope of `vds`. *What C has there:* `b1ld.c` and `b2ld.c:398` turn the transistor round by a sign that is 1 or -1, and every slope is written out by hand, so that a clamp of the value leaves it alone (`b3ld.c`, `Vdseff > Vds`). BSIM2 near its threshold goes by the root of `1 - exp(-vds / vt)`, which is 0 to the bit under 1e-18 V: 1e-3 off wherever rounding left the drain there, and by its series now. *So in a model here* a
+clamp against rounding goes to a formula of the same slope, as BSIM3's now does, or is an `if` that leaves the equal case to the curve, and what is turned round is multiplied by a sign that is 1 or -1. `research/models/ties.py` lists every form that can tie, some 940; BSIM2's was the only sign of its kind, and which of the others is met at rest only a run says.
+*A step has no slope:* with a weak inversion (N0 under 200) BSIM1's current rises by some microamperes within 1e-16 V, and at exactly 0 V the difference makes 1e19 S and more of it, a dead short in `.ac`, where a nanovolt on the channel has 256 ohms. `b1eval.c` writes another conductance by hand, "modified to prevent blow up at Vds=0", whatever the volts. A
+model's text here can give another slope only where it gives another current: a branch at 0 V alone would leave it to a rounding whether a circuit at rest sees the short, so it stays, and the guide says so (the lead's word, 26 December 2026). Of 80 random cards the 40 without a weak inversion have ngspice's impedance at rest, and of the 40 with one 30 have another. *Held by* twelve cards at rest and a picoampere to either side,
+six of them against ngspice 47 too, red before.
 *BSIM1's charges* (`b1eval.c`) have four regions; the file had saturation's alone, in accumulation, under the threshold and in the triode region too, the forward formula for a junction in reverse, and its leak once where ngspice has it twice: 33 of its card's 72 rows off.
 *MESA's units:* a card gives PHIB and PHIB1 in electron-volts and four temperatures in Celsius, and `mesamparam.c` converts them; the file took joules and kelvin, so any card that named its barrier had no gate current.
 *Reversed.* The random cards had a quarter of their biases reversed, and the fixture none; now every bias of a card is run with drain and source exchanged as well, and each terminal's current compared for itself. The MOS levels agree in both directions. Found so: the JFET's gate current under -3 N Vt (`jfetload.c:228`), up to 0.4% off,
@@ -5063,6 +5074,16 @@ It fails because the residual is formed at the rounded iterate: one last digit o
 *The rule.* Where a lane would fail at its last iteration, no device limiting, it has converged if every row's residual is under 1e-12 of the gross terms it was summed from (the step-size plane times the iterate, the offset, the weight times the charge, the history) plus SPICE's `abstol` on a node and `vntol` on a branch. Times the step that is a charge error a millionth of what the truncation test allows at `reltol=1e-6`.
 *Tightened after the line, before its last runs:* a node has no floor. On a node that next to nothing holds `abstol` is volts. The one row that needed a floor is a branch, whose terms lie in a device. All 88 runs keep their points with it.
 The bound is not a few last digits because a device's own charge is a small difference of large terms: 500 of them were seen on the diode.
+*At the operating point* (26 December 2026; found by `sprack` on a maker's op-amp, OP177A). An inner reference node is held by a source that carries what is left of large currents: 9.7e-12 A of 222,000 A, whose last digit is 2.9e-11 A. Newton stood on the right point and could
+not accept it: set onto ngspice's own volts it failed as well, and with `abstol=1e-11` it did not. SC18 was asked in time steps alone.
+*The rule at rest.* Where every rung of the ladder has failed, plain Newton runs once more from zero, and in its last iteration a lane has converged if no device limits, every voltage passed its own test in that iteration and in the one before, and every row's residual is under 1e-12 of its terms.
+A term is there every slope, the devices' too, times the unknown it is taken at, for one last digit of that moves the row by as much, whatever is left of it in the current; and no voltage counts as smaller than `vntol`. So nothing that has a point today gets another.
+*Why last, and why the voltages.* As first built (0de7f16a) it asked for the rounding alone, in every solve. 600 drawn circuits without a point were told none, and `rivals` found within minutes what they lacked: a small resistor. `b1 c 0 i=1u*atan(100*(v(c)-2))` behind 100 micro-ohm was told 1,571 V, complete, for 2.
+Beside it 1e-12 of v/r is more than all the current the circuit has, wherever Newton is. Of `rivals`' fifteen families, 60 draws each, that form told 81 false points where `main` was right and took 92 circuits that have none.
+*Its line, met* (add67e42 against batch-91 without it). (1) Those 900 draws, and 700 makers' circuits round a micropower op-amp: nothing false and nothing lost that `main` has, no circuit without a point told one that `main` refuses, 6 won from a stop. (2) `research/rounding/drawn.py`, 600 of each: no circuit without a point is told one; of those with one point by hand 599 are told it and one none; of the operating points 151 more are found, within 4e-11 of what Newton may leave from the same at tight tolerances, and the other 449 keep their bytes.
+(3) The corpus, the coverage decks and the unseen ones, 1,310: 1,308 end the same with the same bytes, and two were over the time of 150 s with batch-91 alone, on a full machine; of 600 drawn transients none changes a byte.
+**In time steps the rule stays as it was, and it is known to be wrong there.** It has no such condition, and from 24 December on `main` takes steps that are none, complete and without a word: that saturating current with its zero jumping from 1 to 3 V, behind 10 micro-ohm with 1 pF to ground, gives 1,294 V for 3; behind a series
+capacitor of 1 uF, an ordinary one, 1,570 V. `research/stranger/transient/falsesteps.py` holds 180 such decks, 122 of them red. The voltages' condition is no cure there: a step refused is cut, the rounding of a capacitor's current grows as the step shrinks, and drawn op-amps at rest went to 6.2 kV on an inner node (`sixkv`) where `main` is right to microvolts.
 *Not taken, tried first* (request 70 asked for it): judging the first step after an event as a run's first. It finishes 20 of 24 by itself; with this rule it is not needed, and it takes the oscillator's period from 0.02 to 0.13 ns off.
 *The line.*
 1. All 24 runs finish. So do the eight new event circuits of `research/events/decks` (`hold`, `boost`, `pump`, `ring`, `driver`, `trigger`, `chopper`, `two`; not run before this line) at `reltol` 1e-3, 1e-4, 1e-5 and 1e-6, each with the default tolerances and with `vntol=1e-9 abstol=1e-13 trtol=1`, wherever ngspice 47 finishes.
@@ -5136,6 +5157,66 @@ gives up there with 8 points. ngspice goes on in both runs, for its first step g
 1 s and the RC in 20 s with them, whose wave has the pulse's 1 V; so do the larger decks of `rivals`' that had no end, a struck tank in 20 to 70 s and 2,000 bits in 200 s. The three runs of attoseconds
 complete, 9.5e5 times the limit away; of the healthy runs `rivals` looked for near it none was broken off: a ring oscillator put to sleep after 20 us stands at 6.2 times in a run of
 12 s, 20,000 corners a picosecond apart in one of 1 s at 6.9, a struck tank in one of 70 s at 8.6. They are nearer than the ten asked of the open decks. The ring gave up on `main` from 15 s on, for want of a shorter step.
+
+**SC22. A switch that turns without rest ends the run, by its name.** (The line, written before any code, 26 December 2026.)
+A switch from a node to ground that senses that node, `vt=0.3 vh=0.2`, fed over 2 kohm: at 0.5 V it closes, closed it has 0.09 V there, under the 0.1 V at which it opens, and open 0.5 V again. No position is an answer, however
+short the step, for nothing at the node holds a charge. Each accepted point turns it (NL12), the next undoes the turn, a few steps grow until the source has moved on by the millionth of the level at which it turns early,
+and it begins again: 6e-16 s a point, 600 times the limit on creeping (SC19), some twenty million points to the end of a run of 94 ns, and the memory is gone before (espice's `new183`, 31 s and 2.5 GB). *The rule:* where one
+watched level is passed and the very next accepted point is back over it, 10,000 times in a row, and the run has come less than a tenth of its longest step meanwhile, the run ends there as one whose step is too small, and
+the warning names the switch. A turn that lasts for two points begins the count anew. *Why both:* the row alone would end a run whose control touches the level once a period for ten thousand periods; the way alone, one
+that switches fast in a long run. Kept up over a whole run such a row is over five million turns, which no memory holds. *No new way of solving such a switch:* what it asks for has no answer.
+*In only if:*
+- `new183` ends within 2 s and names `s0`; SC19's switch in a run of 1 ms, open since, ends within 2 s and names its switch;
+- the eleven decks of `research/events/decks`, `rivals`' converters, oscillators and `chatter`, the three 10 GHz clocks of SC19 and every open deck with a switch have the bytes they have without the rule, and of those that end today
+none comes nearer than a tenth: 1,000 in a row, or a whole longest step for its 10,000;
+- one worker and four give the same bytes and the same end; a deck of many switches takes at most 0.5% more instructions;
+- at most 40 lines more in `src/` without tests, nothing in a run that watches nothing.
+
+*In, 26 December 2026; every point is met.* `new183` ends in 0.7 to 1.1 s at 82.156 ns with 143,831 points and names `s0`; ngspice 47 stops at 81.901 ns, "trouble with sw-instance s0". The switch in a run of 1 ms ends in 0.1 s. Of 103 netlists
+with a switch 99 have the same bytes without the rule, with it, on four workers, and with a rule ten times as strict (1,000 turns in the same way): so none of them is nearer than a tenth. The four that move are the ones without an answer, and
+all of them name their switch. 0.31 to 0.37% more instructions on 200 switches and on two oscillators; 38 lines. No deck of the open coverage set has a switch. *Not only a switch without an answer:* one across its own capacitor of 0.17 pF
+swings some picoseconds long, and in a run of 26 s, whose shortest step is 5 ps, each of its turns is undone by the next step too (found by `sprack`; stopped before SC20, without an end behind it). It ends the same way in 0.8 s, and the
+sentence names both causes and what helps with each. *Not covered:* two switches that turn each other take the count from each other, and SC19 ends them after ten thousand steps without a name; an oscillation of a few steps a turn in a run far
+longer than itself has no end, here and before (`research/stranger/transient/pulses/6-no-end-in-a-minute.cir`).
+
+**SC23. Corners are one only where no step fits between them, and a pulse that is lost is told.** (The line, written before any change of the code, 26 December 2026; the fault found by `sprack`.)
+A packet of 1 pC on 1 pF in a run of 50 s, whose shortest step is 10 ps, measured by its width: up to 10 shortest steps it counts 0, from 25 to 100 it counts 1.03 to 1.04, from 150 on 1. No word is said, here or in ngspice. *Why:* corners within ten
+shortest steps of one another are one, and a step that ends within ten of a corner is stretched onto it (ngspice's `CKTminBreak`). Of a pulse as narrow as that only its two ends are seen, where the source stands at zero. *And between:* the step
+behind a corner is backward Euler's, which counts half an edge too much on the way up and half an edge too little on the way down. That is even where both edges are stepped alike, and they are not, for an edge under ten shortest steps has lost
+the corner at its end: 0.050 too much at the rise, 0.044 of the 0.050 back at the fall. *The rule:* corners are one within two shortest steps, which is the shortest step behind a corner; and where three corners of one source lie so near
+that a pulse may still be lost, the run says how many there are, the first one's time and the source, and that a shorter run or a smaller longest step helps.
+*In only if:*
+- the packet counts within 2% from 5 shortest steps of width on, at its four places in the run, with edges of a hundredth, a tenth and half of its width, and as a triangle; what counts worse than that is told, every time;
+- `sprack`'s forty packets, the pulse that was lost and the pulse that counted twice give 1 V within 2%, or say so;
+- of the decks judged for SC20 none comes out worse by more than a tenth of its error, and the tank in 1000 s, 0 V without a word on `main`, gives its ring or says so;
+- no byte of an open deck moves, unless it is named before with the corners that did it; the endless decks of SC19 end, its healthy ones keep their points, the clocks of 10 GHz among them;
+- the warning is not said of any of the 752 netlists whose answer is right without it.
+
+*The rule in another form,* the lead's, before anything of the first was built or measured: a corner that can be told from another as a number is stepped on, whatever the shortest step, for that bounds what the error test may ask and not what a
+source says. Two corners are one where they agree to fifteen digits; a step is still stretched over a rest of less than ten shortest, so that a deck without corners that near keeps its bytes by construction. Then no pulse is left out, and
+nothing of the kind is told. The conditions stay as they are, but that the packet is to count within 2% from any width on that fifteen digits hold to a hundredth, and that a pulse whose edges are unlike, a sawtooth, is measured and named.
+*And what that alone does not mend* (measured on a program of it, before this line and its code): no packet is lost, and with like edges it counts 1.000 down to a tenth of the shortest step, but a triangle counts 1.5 and one that falls slowly
+0.5 to 0.95. Between corners a source is a straight line, whose charge the trapezoid takes exactly; the one step of backward Euler behind a corner takes its end value, wrong by half of what the source changes meanwhile, and between near corners it
+is the whole edge. ngspice's own rule, a tenth of the way to the next corner, is cut off there by two of the shortest steps. So between corners nearer than twenty shortest steps the tenth holds, and a step is stretched over half of their distance at
+most; from twenty on both are what they were. The look at how far a run has come (SC19) ends none while it passes corners of its sources: those are finite, and it is they that make its steps short.
+*And two more, each from a measurement:* a step between near corners that Newton fails on is cut down to a thousandth of their distance, not ended because it is shorter than the shortest already (44 of `sprack`'s circuits stopped so, 22 behind it); and
+the error may split a step there as well, to a tenth of the distance: a sampler took the whole closing of its switch in one step and kept 0.47 V for 0.25.
+*In, 26 December 2026.* The packet counts within 1% at every width from one shortest step to a thousand, at all four places and in six shapes, sawteeth and triangles among them; the four decks of `sprack`'s give 0.99995, 1.000002, 0.99991 and 0.99997 V
+for 0.11, 0, 2.00 and 0.45. Of 161 open runs no byte moves. Of 805 netlists 68 that both programs end have other bytes, all with corners that near: 33 are `rivals`' decks for the floor, 33 made for this question, and two were there before, a glitch of
+5 ps in a run of 1 s, 3.0 to 1.2% at worst from the exact answer, and an edge of 1 ps, 0.46 to 0.24% rms while its circuit moves. `sprack`'s divider ends now, in the state of four finer runs.
+
+| Of circuits that remember, 336 with a fine run beside them (`sprack`) | without | with |
+|---|---|---|
+| more than 5% off, without a word | 86 | 6: one sampler, 0.234 V for 0.249, as in a run of a millisecond |
+| more than 5% off, and warned of | 1 | 19: that sampler 6 times; 13 followers that hold, 5 to 11% off, where the run had nothing or stopped |
+| more than 20% off, of both | 76 | 0 |
+| stopped | 10 | 23: 15 samplers and 2 followers with a pulse of 1 or 10 ps, 6 latches |
+
+Of 99 fresh circuits with an exact answer 15 had lost their pulse, and none has now. Against the decks judged for SC20: the crystals in 1000 and 3000 s 14.6 and 12.1% to 0.1, the RC of 50 s 5.7 to 3.2, the tank's peak in 70, 100 and 200 s 9.9, 10.6 and
+12.6% low to 2.5, 2.3 and 5.7. *Missed, three things:* the tank's peak in 500 s, 14.3% low before and 17.7 now, not tuned for. The three clocks of 10 GHz have 12 to 26% more points, for their edges are five of the shortest steps long, and two of them are
+warned of though they are right: the steps between near corners stand, and to be silent there would silence what is off behind such an edge too; 75 of the 336 are warned of and right. And three latches that were right now stop: a pulse of 1 ps that is
+too short to turn them, in a run of 100 s, was not seen before. A longest step of 1 s brings them through in the right state, 0.2 s those with 10 ps, which were wrong without a word; the message at the stop says so. The tank in 1000 s, 0 V without a
+word before, stops aloud after 4 us.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
@@ -5323,6 +5404,57 @@ within 0.17 mV. Of 144 open operating points, 89 with resistors, none takes more
 `ac_amp_100` is the one start of the set that moves: the old rule held all 100 nodes of its feedback chain at the input's 0.55 V, the new one the first 63, behind which the path of
 over 630 kohm no longer outweighs the transistors; 3 iterations either way. *What it costs:* two resistors of 20 kohm in series at the same gate take 3 iterations for 2, for the
 middle one's node is held at 0 V by the series rule where the old rule freed it; accepted.
+
+**SC20. A step at the shortest length that only the error test refuses stands, and the run says so.** (The line, the lead's, written before any code, 25 December 2026.)
+A pulse of 0.1 ns into 50 ohm and 1 pF, 1 ns after the start: in a run of 50 s the shortest step is 1e-11 s and the edge ten of them, which the run counts as one corner. Newton converges there,
+the error test refuses every step down to the shortest, and the run gives up with 8 points. ngspice ends it in 59 because its first step of 5 ms goes over the pulse, whose source stands at 0 V all
+the way; so neither its wave nor its points are a measure. *The rule:* such a step stands, with one warning a run: at which time, that the edge there is shorter than a run of this length
+resolves, that a shorter run or a slower edge helps, and the source's name if one has a corner there. *In only if:* every deck of `rivals`' that ngspice ends ends here too, and the wave has the pulse in it,
+its peak within 1e-2 of the closed form for the RC, for the others of the same circuit in a run that resolves the edge; its points are at most twice those of the same deck in a run of 10 s; no open
+deck's bytes move unless named before; and a deck shows that the limit on creeping (SC19) still ends a run that would take such steps for ever.
+*Found, 26 December 2026.* The RC in a run of 50 s has 115 points, for 118 in one of 10 s, and its peak stands at 1 V within 1e-2. 2,000 bits at 100 Mbit/s and then rest, in a run of 300 s, end with 24,394
+points where the run gave up with 9; ngspice ends them with 121, stepping over the bits. All the endless decks of SC19 still end, and its healthy ones keep their points. *Missed on one deck:* a ring oscillator put to
+sleep after 20 us, in a run of 50 s. ngspice ends it with 59 points, stepping over the ringing too. Here every step of it stands at the shortest length, 1e-11 s, two million of them until it falls asleep, and SC19 ends
+the run after ten thousand: at the shortest step nothing tells a ring that will stop from a run without an end. In runs of 15 and 20 s, where ngspice says "Timestep too small" at 0.05 ns, it goes on and had not ended after 60 s.
+*Not where it would not move the time* (the lead, by reading): of a run of 1 s at steps of 1 us the shortest step is 1e-17 s, lost beside 0.5 s, and two points would have stood at one time. Such a step fails as before.
+That a step stretched onto a corner always moves the time, on which the clock's "refused here" rests, is a test of `events.breakpoints`: a corner is ahead only past the time and the merging distance as the machine
+rounds them. *The name in the warning* is a voltage or a current source's; both stand in one table.
+*In a young run from given volts* the shortest step is that of its moment (`gridAt`, 1e-13 s until a hundred of the grid's are over): a step stands there only when it is as short as that. The two rules were written beside each other and merge
+without a conflict; together, unmended, the first steps of such a run would have stood where they are to be shortened.
+*A step that stands is followed by one of order 2* (found by judging, 26 December 2026; this line was written before the mend). 752 netlists on both programs: where main gives up and this rule ends the run, the answer was held against the
+exact one. The RC, the bits and a crystal are within 1.6 to 7%, but a tank of 1 GHz struck by 0.6 ns loses its ring: 98 and 100% of it 5 ns later in runs of 200 and 500 s, and at `reltol=1e-6` 89 to 100% in runs of 50 to 500 s, where
+the shortest step is still a twentieth of its period and a short run is right. A step that stood kept the order it had, after an edge that is 1, and a row of steps by backward Euler damps whatever rings. The trapezoid does not.
+*In only if:* the ring 5 ns after the pulse is within 10% of the exact one wherever the shortest step is a twentieth of its period or less (the runs of 50 and 70 s at 1e-6), and nothing else judged comes out worse; the endless decks of SC19
+still end and its healthy ones keep their points; no open deck's bytes move. *And where the ring is still lost,* because the pulse itself is under ten shortest steps, a run must give up as before, not answer: a warning is no excuse for that.
+*Found:* at `reltol=1e-6` the ring is within half a percent of the exact one 5 ns after the pulse in runs of 50, 70 and 100 s, 2% in 200, 9% in 500, for as long as they go: each stands at the shortest step all the way, and SC19 ends it after ten
+thousand. At the default tolerance the runs of 200 and 500 s keep the ring 12 and 14% low, where `main` itself has 9% in 70 s without a word. *Missed:* two decks come out worse, the crystal in 3000 s, 6.9 to 12.1% at worst, and the bits in
+300 s, 1.6 to 1.9; the bits in 600 s come out better, 3.0 to 1.9. *What is left is the pulse,* not the ring: a step within ten shortest ones of a corner is stretched onto it, and of a pulse whose corners are that near only the ends are seen.
+*No limit on the steps that stand in a row* (the lead's thought, tried on 99 circuits not looked at before, against their exact answers). Before this mend it told right from wrong: 12 at most where the answer was right, 47 and more where a
+ring was lost. Behind it, it does not: of the 60 that stand somewhere, those with 13 to 200 in a row are within 6%, the worst have 1 to 3, by their pulse, and what rings for ever SC19 ends. *What the run says* is its shortest step, how
+often it stood so, how many pulses of the sources are as short, and that what follows may be wrong, not only less exact; found by `sprack`, with ten packets of charge of which one was counted.
+*Every deck that `main` gives up on and that ends now, judged* (759 netlists on both, 26 December 2026; none that `main` ends has another byte, and every one of these is warned of):
+
+| Deck | From the exact answer |
+|---|---|
+| the RC of 50 s; bits in 300 and 600 s | 5.7% at worst; 1.9% each (2.0 in a short run) |
+| tank at `reltol=1e-6` in 10, 20 and 30 s | the ring within half a percent in height and 0.1% in period, after a microsecond too |
+| tank in 100, 200 and 500 s | the ring 10, 12 and 14% low, its period 5.5% long as in a short run |
+| the same by Gear | the ring 84 to 90% low, 82% in a short run |
+| crystal in 3000 s | 12.1% at worst, its ring 14% low |
+| ring oscillator put to sleep, in 15, 30 and 50 s | its period within 0.3% of that in the run of 12 s, which `main` ends; asleep where it should be. The deck missed above ends now |
+| the same in 20 s | right at 0.1 us, from 10 us on its period 10% long and its swing 8% short |
+| a sampler, one of 336 circuits that remember | 0.294 V for 0.249; the other 18 of these that `main` gives up on are right or below any tolerance |
+| spark gap | no judge: it cuts the current of its coil, 1e9 V |
+
+**SC21. A transient whose steps cannot be numbers is refused by name.** (The line, with the lead's, written before any code, 25 December 2026.)
+`.tran 1n 1e-300`, `.tran 1e-300 1u`, `.tran 1n 1u 0 1e-300` and a line's `td=1e-300` meet an assertion of the clock and nothing else, so a release does something there, whatever it is. *The rule:* a run is refused
+where its longest step, added to its end time, gives the end time again, or where its shortest step, 1e-11 of the longest, is zero or no normal number. *Not by the shortest step against the spacing of numbers at the
+end:* that refuses `.tran 1u 1 0 1u`, a million steps, for 1e-17 s are less than half the 2.2e-16 between numbers there. *In only if* these are judged so:
+
+| | |
+|---|---|
+| refused | `.tran 1n 1e-300`; `.tran 1e-300 1u`; `.tran 1n 1u 0 1e-300`; a line with `td=1e-300`, and there the sentence names the line and its delay |
+| run | `.tran 1u 1 0 1u`; `.tran 1n 1m 0 1n`; `.tran 1n 1.000001 1`, which begins late and is judged by its end; the three runs of attoseconds (SC19) |
 
 **ST10. What plan step 3 leaves open** (held by the owner's call: architecture research first).
 (1) Both sweeps miss their line, 3 times ngspice, on one worker; the model

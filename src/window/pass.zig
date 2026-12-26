@@ -174,7 +174,8 @@ fn publish(window: anytype, context: anytype, lane: anytype, turn: *Turn, outcom
     const recorded = probe.begin(site.io);
     point.time = turn.after.time;
     if (outcome.event == .cut) crossing.cut(window, context, lane, turn, outcome.event.cut);
-    window.watch.settle(0, point.updated);
+    // ponytail: a window goes on where a level turns without rest (SC22); no user's deck runs in one.
+    _ = window.watch.settle(0, point.updated, point.time, window.track.lane.grid.step_max);
     turn.heard.settled = point;
     turn.heard.last_promoted = outcome.promoted;
     window.waveform.append(window.gpa, point.time, point.updated[0..n], 0, 1) catch window.out_of_memory.store(true, .release);

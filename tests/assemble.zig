@@ -237,6 +237,27 @@ test "the Newton matrix and residual pulled at the slots devices touch are bitwi
             }
             planes.residual[at] = 0;
         }
+        // And at rest, of one lane, where the devices' slopes count and no voltage is smaller than `vntol`.
+        if (lanes > 1) continue;
+        stage.cells[stage.cells.len / 2] = 1;
+        for (0..n) |row| {
+            var terms = @abs(planes.offset[row]);
+            for (0..n) |column| for (g_pattern.column_starts[column]..g_pattern.column_starts[column + 1]) |slot| {
+                if (g_pattern.row_of[slot].index() != row) continue;
+                var slope = @abs(planes.conductance_step[slot]);
+                const k = touched_at[slot];
+                if (k != std.math.maxInt(u32)) for (segment(system.jacobian.conductance, k)) |term| {
+                    slope += @abs(stage.cells[term.cell]);
+                };
+                terms += slope * @max(@abs(x[column]), if (system.voltage[column]) accuracy.vntol else 0);
+            };
+            const allowed = 1e-12 * terms + if (system.voltage[row]) 0 else accuracy.vntol;
+            for ([_]f64{ 0.99 * allowed, -1.01 * allowed, std.math.nan(f64) }, [_]bool{ true, false, false }) |residual, rounding| {
+                planes.residual[row] = residual;
+                try testing.expectEqual(rounding, technique.restsInRounding(&system, &planes, stage.cells, x, accuracy.vntol, products[0..n]));
+            }
+            planes.residual[row] = 0;
+        }
     }
 }
 
