@@ -8,8 +8,10 @@ from the same at tight tolerances, or a run that `abstol=1e-9` finds and the sec
 - `points`: three gain stages about the reference `r`, fed back; up to some 1e6 A go from `h` through a divider back to `r`.
 - `runs`: a limiter that takes the difference of two volts that are almost one, on a node without a capacitor; a large capacitor behind it, all about `mid`.
   Nothing moves: what a run shows beside its operating point is rounding.
-- `none`: the first with an element that has no point, by hand: more current than it can carry, v = 1 + v^2, a current that is never zero, a conductance that is
-  always zero. Counted where neither `abstol=1e-9` nor ngspice finds one either.
+- `none`: an element that has no point, by hand, on the first or by itself: more current than it can carry, v = 1 + v^2, a current that is never zero, a conductance
+  that is always zero, a source that jumps past its load; mostly with a resistor of a nano-ohm to an ohm in series. Counted where neither `abstol=1e-9` nor ngspice finds one either.
+- `alone`: one point, by hand, at the zero of a current that saturates, beside such a resistor.
+The last two are `rivals`', a stranger who found 1,571 V told for 2 where the rounding alone was asked: 600 draws without that resistor had shown nothing.
 On 61622f92 and 0de7f16a, 26 December 2026: DECISIONS SC18."""
 import collections
 import concurrent.futures
@@ -84,15 +86,23 @@ r13 o mid 2k
 
 
 def pointless(draw, kind):
-    """An element on `w` that has no point, to ground or to the reference node, where the large currents are."""
+    """An element that has no point, on `w`, to ground or to the reference node; between the two a resistor of a nano-ohm to an ohm, beside which its currents are as nothing."""
     to, amperes = draw.choice(("0", "r", "r")), draw.choice((1e-9, 1e-6, 1e-3, 1))
-    return (
-        f"iw {to} w {amperes:g}\nbw w {to} i='{amperes * draw.choice((.5, .9, .999)):g}*tanh(v(w,{to}))'\n",
-        f"bw w {to} v='1+v(w,{to})*v(w,{to})'\nrw w {to} 1k\n",
-        f"bw w {to} i='{amperes:g}*(1+v(w,{to})*v(w,{to}))'\n",
-        f"iw {to} w {amperes:g}\nbw w {to} i='v(w,{to})*max(0,-1-v(a,r)*v(a,r))'\n",
-        f"bw w {to} i='{amperes:g}*(exp(v(w,{to}))+1u)'\n",
-    )[kind]
+    at, beside = ("x", f"rx x {to} {draw.choice(('1n', '1u', '10u', '100u', '1m', '1'))}\n") if draw.random() < 0.7 else (to, "")
+    return beside + (
+        f"iw {to} w {amperes:g}\nbw w {at} i='{amperes * draw.choice((.5, .9, .999)):g}*tanh(v(w,{to}))'\n",
+        f"bw w {at} v='1+v(w,{to})*v(w,{to})'\nrw w {to} 1k\n",
+        f"bw w {at} i='{amperes:g}*(1+v(w,{to})*v(w,{to}))'\n",
+        f"iw {to} w {amperes:g}\nbw w {at} i='v(w,{to})*max(0,-1-v(a,r)*v(a,r))'\n",
+        f"bw w {at} i='{amperes:g}*(exp(v(w,{to}))+1u)'\n",
+    )[kind] if kind < 5 else f"vw s {to} 2\nrw s w 10meg\nbw x {to} i='v(x,{to})>1?200n:0'\nrx w x {draw.choice(('1u', '10u', '100u', '1m', '1'))}\n"
+
+
+def alone(draw):
+    """One point, at the volts told, beside a small resistor: a current that saturates at a few volts from it."""
+    # A thousand times what the gigohm takes, and more, so that the zero is moved by under a millivolt.
+    volts, amperes = draw.uniform(-5, 5), draw.choice((1e-5, 1e-4, 1e-3))
+    return f"b1 c 0 i='{amperes:g}*atan({draw.choice((10, 100, 1000))}*(v(c)-({volts:.4f})))'\nrx b c {draw.choice(('1n', '1u', '10u', '100u', '1m', '1'))}\nr1 b 0 1g\n", volts
 
 
 def run(program, deck, card, ngspice=False):
@@ -122,10 +132,14 @@ def judge(job):
     before, after, ngspice = sys.argv[1:4]
     draw = random.Random(at)
     if kind == "none":
-        deck = loop(draw) + pointless(draw, at % 5)
+        deck = (loop(draw) if at % 2 else "rr r 0 1\nra a r 1\n") + pointless(draw, at % 6)
         if run(before, deck, LOOSE + ".op\n")[0] or run(ngspice, deck, ".op\n", True)[0]:
             return kind, "not counted: one of the two finds a point", at, 0
         return kind, "TOLD A POINT" if run(after, deck, ".op\n")[0] else "none told", at, 0
+    if kind == "alone":
+        deck, volts = alone(draw)
+        has, new = run(after, deck, ".op\n")
+        return kind, "none told" if not has else "TOLD A POINT" if abs(new["v(c)"] - volts) > 0.1 else "its own point", at, 0
     deck, card = (loop(draw), ".op\n") if kind == "points" else (limiter(draw), ".tran 5n 1u\n")
     (had, old), (has, new) = run(before, deck, card), run(after, deck, card)
     if not has:
@@ -141,7 +155,7 @@ def judge(job):
 if __name__ == "__main__":
     count = int(sys.argv[4]) if len(sys.argv) > 4 else 600
     with concurrent.futures.ThreadPoolExecutor(6) as pool:
-        told = list(pool.map(judge, [(kind, at) for kind in ("none", "points", "runs") for at in range(count)]))
+        told = list(pool.map(judge, [(kind, at) for kind in ("none", "alone", "points", "runs") for at in range(count)]))
     for (kind, what), number in sorted(collections.Counter(row[:2] for row in told).items()):
         rows = [row for row in told if row[:2] == (kind, what)]
         print(f"{kind:7} {number:5} {what}; at most {max(row[3] for row in rows):.1e} of its tolerance from a tight point; the first {[row[2] for row in rows][:5]}")
