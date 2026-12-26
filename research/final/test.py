@@ -43,11 +43,15 @@ with tempfile.TemporaryDirectory() as d:
     def line(**k): open(final.KEPT, "a").write(json.dumps(k) + "\n")
     for run, seconds, word in ((1, 9.0, "exit 0 DISTURBED on 0-15"), (2, 2.0, "exit 0 ALONE on 0-15")):
         for way, t in (("t1", seconds), ("n1", 10.0)): line(row="logic_10k", way=way, turn=0, run=run, seconds=t, own=None if way == "t1" else 9.5, cores=1)
+        line(row="logic_10k", way="n4", turn=0, run=run, seconds=8.0, own=7.5, cores=3); line(row="logic_10k", way="n4", turn=1, run=run, seconds=13.0, own=None, cores=0, over=True)
+        line(row="logic_10k", way="d4", turn=0, run=run, seconds=0.5, own=0.4, cores=4); line(row="logic_10k", way="d4", turn=1, run=run, seconds=None, failed="by hand")
         line(row="logic_10k", verdict=word)
     line(row="pll", way="t1", turn=0, run=3, seconds=1.0, own=None, cores=1); line(row="pll", verdict="exit 1 a fault")
     said = io.StringIO()
     with contextlib.redirect_stdout(said): final.table()
     assert "on one core, n1: 5.0 times" in said.getvalue() and "9.000" not in said.getvalue() and "VOID: exit 1" in said.getvalue(), said.getvalue()
+    # One stopped or failed on its second turn keeps the time of its first, and the line says what became of it.
+    assert "8.000 s (8.000 to 8.000), 1 turns, 3.0 cores at work, its own clock 7.500; then stopped at 13.0 s" in said.getvalue() and "0.500 s (0.500 to 0.500), 1 turns" in said.getvalue() and "FAILED: by hand" in said.getvalue(), said.getvalue()
 print("lengths refused, a second run counts alone, a fault is void")
 # The race. n1 takes 10 s, n1b 10.5 and stays, n4 12 (over 1.15 times n1: out after two turns), n4b 14 (stopped at 13), n8 9 but wrong, s1 fails; t4 fails on the second turn.
 with tempfile.TemporaryDirectory() as d:

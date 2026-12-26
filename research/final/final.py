@@ -427,7 +427,8 @@ def table():
         if row not in every:
             continue
         of, (middle, judges) = every[row], measured(every[row])
-        own = {w: statistics.median(r["own"] for r in of[w]) for w in middle if of[w][0]["own"] is not None}
+        ran = {w: [r for r in of[w] if r["seconds"] and not r.get("over")] for w in middle}
+        own = {w: statistics.median(r["own"] for r in ran[w]) for w in middle if ran[w][0]["own"] is not None}
         faults = [f"{w} FAILED" for w in OURS if w in of and any("failed" in r for r in of[w])] + [f"{w} GIVES OTHER BYTES" for w in of if of[w][0].get("same bytes") is False]
         faults += ["OURS IS WRONG"] if wrong(judges.get("typed"), judges.get("n1")) else [] if judges.get("typed") else ["no careful run: both sides stand beside each other alone"]
         print(f"{name}{f'  VOID: {said[row][:60]}' if row in void else '' if row in said else '  no verdict: not under timed.sh'}{'  ' + '; '.join(faults) if faults else ''}")
@@ -436,8 +437,8 @@ def table():
                 continue
             what = next((f"stopped at {r['seconds']:.1f} s, {BEHIND} times the fastest" if r.get("over") else f"FAILED: {r['failed'][:90]}" for r in of[w] if r.get("over") or "failed" in r), "")
             if w in middle:
-                t = [r["seconds"] for r in of[w] if r["seconds"] and not r.get("over")]
-                what = f"{middle[w]:9.3f} s ({min(t):.3f} to {max(t):.3f}), {len(t)} turns, {statistics.median(r['cores'] for r in of[w]):.1f} cores at work" + (f", its own clock {own[w]:.3f}" if w in own else "") + (f"; then {what}" if what else "")
+                t = [r["seconds"] for r in ran[w]]
+                what = f"{middle[w]:9.3f} s ({min(t):.3f} to {max(t):.3f}), {len(t)} turns, {statistics.median(r['cores'] for r in ran[w]):.1f} cores at work" + (f", its own clock {own[w]:.3f}" if w in own else "") + (f"; then {what}" if what else "")
             if judges.get(w) and judges[w]["error"]:
                 what += f"; {judges[w]['error'][1]:.1e} rms from the careful run, {judges[w]['error'][0]:.1e} at the most" + (", WRONG" if of[w][0].get("wrong") else "")
             elif of[w][0].get("beside ours"):
