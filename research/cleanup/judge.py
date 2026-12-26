@@ -115,6 +115,8 @@ def register(before, after, base, branch):
     was, now = (rows_of(git("show", f"{commit}:docs/OPTIMIZATIONS.md")) for commit in (base, branch))
     everywhere = "\n".join(files_at(branch, "src").values())
     for name, (places, *_) in was.items():
+        if is_out(name, was) and is_out(name, now):
+            continue
         gone = is_out(name, now)
         if name not in now:
             yield f"the row \"{name}\" is deleted: it stays, marked `taken out by <who>, <date>: <number>`"
