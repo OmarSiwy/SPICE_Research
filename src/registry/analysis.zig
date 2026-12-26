@@ -12,6 +12,7 @@
 //! - `pub const Waveform = struct`: the points a row publishes over time.
 //!     - `pub fn append(waveform: *Waveform, gpa: std.mem.Allocator, time: f64, values: []const f64, lane: usize, lane_count: usize) std.mem.Allocator.Error!void`
 //! - `pub const Steps = struct`: what a row's time loop did.
+//! - `pub const Excess = struct`: a number past what the core holds.
 //! - `pub const Outcome = struct`: the session's tables a lane batch writes its results into.
 //!     - `pub fn tellSolves(outcome: Outcome, row: core.QueryId, iterations: u64, krylov: Krylov, small_pivot: ?u32) void`
 //! - `pub const Krylov`: what N2's solves of a batch did (`solver.linear.torn_krylov.Totals`).
@@ -37,6 +38,11 @@ pub const Prerequisites = struct {
     params: [max]u32 = @splat(0),
     count: u8 = 0,
 };
+
+/// A number a caller names that is past what the core holds: the harmonics a period is solved with, the samples of a period
+/// that a small signal is about, or the sidebands wanted of it. An analysis with such a one declares
+/// `excess(context, lanes, table, outcome) ?Excess`, and the spine refuses the batch by it before it runs.
+pub const Excess = struct { what: enum { harmonics, samples, sidebands }, asked: u32, most: u32 };
 
 /// The lanes of one batch as the spine hands them to its analysis: lane `l`
 /// is the session row `rows[l]`, whose query is `queries[rows[l].index()]`.
