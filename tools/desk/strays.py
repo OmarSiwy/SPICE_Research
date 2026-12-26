@@ -6,6 +6,6 @@ for p in filter(str.isdigit, os.listdir("/proc")):
     try:
         text = open(f"/proc/{p}/stat").read(); name = text[text.index("(") + 1:text.rindex(")")]; session = text[text.rindex(")") + 2:].split()[3]
         at = os.readlink(f"/proc/{p}/cwd") + "/"
-        # And a script in the agents' own folder, for it would start the next run while the clock goes.
-        if session not in sys.argv[1:] and (name in names and any(o in at for o in ours) or name.startswith("python") and at.startswith("/tmp/claude-1000/")): print(p)
+        # And a script of ours, for it would start the next run while the clock goes; not the clock's own and not the watch.
+        if session not in sys.argv[1:] and (name in names and any(o in at for o in ours) or name.startswith("python") and any(o in at for o in ours) and not any(k in open(f"/proc/{p}/cmdline").read() for k in ("calm.py", "watch.py", "timed", "who.py"))): print(p)
     except OSError: pass
