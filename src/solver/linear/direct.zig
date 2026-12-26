@@ -223,7 +223,7 @@ pub fn step(symbolic: Symbolic, numeric: *Numeric, residual: []const f64, x: []f
             return split.giveOwn(numeric.devices, numeric.iterate, x, pool);
         }
     };
-    for (x, residual) |*entry, right| entry.* = -right;
+    if (symbolic.split) |split| split.negated(residual, x) else for (x, residual) |*entry, right| entry.* = -right;
     return solve(symbolic, numeric, x, gpa, pool, width);
 }
 

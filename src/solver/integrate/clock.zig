@@ -83,6 +83,9 @@ pub const Lane = struct {
     method: coefficients.Method,
     /// A breakpoint of the run and of no source (`events.breakpoints.Run`); past the end for none.
     corner: f64 = std.math.inf(f64),
+    /// Whether it starts from voltages no solve made: its first step is then short (`first_given`), and where that fails it begins once more (`State.anew`).
+    /// A window of steps does not say so: begun anew there, a trigger ended at false volts.
+    given: bool = false,
 };
 
 /// The companion weights of every lane's attempt (`coefficients.Weights`),
@@ -178,6 +181,8 @@ pub const State = struct {
     /// The time of an event the last verdict completed: a step cut at it,
     /// or an aimed step that landed on it; NaN otherwise.
     event_time: f64 = std.math.nan(f64),
+    /// Whether the run began once more, its first steps having failed: its first solve then forgets where the devices were given to stand.
+    anew: bool = false,
     /// The step the next attempt starts from, before any clip.
     proposed: f64,
     /// The step proposed before the attempt was clipped onto a breakpoint.
@@ -192,7 +197,7 @@ pub const State = struct {
     pub fn init(lane: Lane, first_breakpoint: f64) State {
         if (lane.kind != .fixed) assert(lane.method.order() == 2);
         const first = switch (lane.kind) {
-            .ngspice => policy.firstStep(lane.print_step, lane.end, lane.grid, first_breakpoint),
+            .ngspice => @min(policy.firstStep(lane.print_step, lane.end, lane.grid, first_breakpoint), if (lane.given) first_given else lane.end),
             .fixed => lane.print_step,
         };
         assert(first > 0);
@@ -308,6 +313,13 @@ pub const Clock = struct {
     }
 };
 
+/// The longest first step of a run from given voltages, in seconds, under any cell's own time. Over a longer one a latch has several solutions, and which
+/// of them Newton meets is chance; over a short one there is that beside the given state alone (docs/DECISIONS.md C12).
+const first_given = 1e-11;
+
+/// A first step of fewer of the grid's shortest steps leaves the next one, which the error test may want shorter, no room.
+const room = 100.0;
+
 /// The attempt `state` takes from its proposed step, and its weights. The
 /// step is at most the lane's longest, clipped onto the next of
 /// `breakpoints` (the lane's, its end last; merged within the grid's
@@ -345,7 +357,8 @@ pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { Stat
 /// of the attempt: an accepted one moves the time, counts, steps taken and
 /// order, a rejected one only the next proposal (`policy`'s rules on
 /// ngspice's grid; on a fixed grid every converged attempt stands). A state
-/// whose proposal falls under its grid's shortest step twice fails; one that
+/// whose proposal falls under its grid's shortest step twice fails; one from given
+/// voltages whose first steps failed down to `room` of them begins once more; one that
 /// reaches the end is done; one that does not run is left as it is.
 pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outcome) struct { State, Result } {
     var next = state;
@@ -389,7 +402,15 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     next.order = judged.order;
     if (!judged.accept) {
         next.rejected += 1;
-        if (policy.floor(judged.next, step, lane.grid)) |shorter| next.proposed = shorter else next.status = .failed;
+        const grid = gridAt(lane, state.time);
+        if (first and lane.given and !state.anew and judged.next < room * grid.step_min) {
+            const rejected = next.rejected;
+            next = .init(lane, breakpoints[0]);
+            next.anew = true;
+            next.rejected = rejected;
+        } else if (policy.floor(judged.next, step, grid)) |shorter| {
+            next.proposed = shorter;
+        } else next.status = .failed;
         return .{ next, .rejected };
     }
     next.time = next.target;
@@ -419,6 +440,14 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
 }
 
 // ---- private ----
+
+/// The grid of `lane` at `time`. A run from given voltages that has not come `room` of its shortest steps yet may take shorter ones, down to that part of its
+/// first: where the longest step is over 10 ms the grid's own shortest is longer than that, and a hundred of them longer than a cell's own time.
+fn gridAt(lane: Lane, time: f64) policy.Grid {
+    var grid = lane.grid;
+    if (lane.given and time < room * grid.step_min) grid.step_min = @min(grid.step_min, first_given / room);
+    return grid;
+}
 
 /// The first breakpoint past `now` by more than `merge`. Asserts there is
 /// one: a running lane's end is its last breakpoint.

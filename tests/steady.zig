@@ -313,6 +313,26 @@ test "harmonic balance on the shared circuit is the collection's, and the settle
     for (fixture.settled.vo[0..3], got[0..3]) |want, value| try testing.expectApproxEqAbs(want, value, 1e-6);
 }
 
+test "a period that harmonic balance found says whether it was compared with one in time, or that no step of that was solved" {
+    // Oracle: by hand. One Newton iteration a step never passes the test of the step before it, so the run in time ends at its first
+    // step, and the balance, which has a limit of its own, does not mind: its bytes are those beside a run that is solved.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var circuit = try bench.driven(gpa);
+    defer circuit.deinit();
+    var reports: [2]run.Report = undefined;
+    for (&reports, [_]u16{ 50, 1 }) |*report, itl4| {
+        report.* = try runSteady(gpa, arena.allocator(), &pool, &circuit, &.{.{ .period = 1.0 / fixture.driven.hertz, .harmonics = 12 }}, .harmonic_balance, .{ .itl4 = itl4 });
+        try testing.expectEqual(.complete, report.statuses[0]);
+    }
+    try testing.expect(!reports[0].strayed[0].?.unsolved);
+    try testing.expect(reports[1].strayed[0].?.unsolved);
+    try testing.expectEqualSlices(f64, reports[0].results[0].data, reports[1].results[0].data);
+}
+
 test "harmonic balance agrees with shooting on the same circuit, driven and autonomous" {
     // Oracle: the other solver. Shooting at 1,000 trapezoid steps a period carries the
     // trapezoid's error, (w h)^2 / 12 = 3.3e-6 of the fundamental's phase, a few 1e-6
