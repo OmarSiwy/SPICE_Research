@@ -7112,8 +7112,8 @@ leak is off its level by 3e-17 of the reading in the middle of 60,000 drawn and 
 failed is solved once more without `pivtol` where the graph (C18) finds no node afloat;
 it counts up to a reading of 1e15, where no node strays at it. From 1e13 on its user is
 told which node and by how many percent at most it may be off; so are they of a point
-found on the ordinary way, unless resistors and sources tie every node to ground with no
-less than 1e-9 of the strongest. Beyond 1e15 the level is rounding and there is no point.
+found on the ordinary way or by the late climb, unless resistors and sources tie every
+node to ground with no less than 1e-9 of the strongest. Beyond 1e15 the level is rounding and there is no point.
 `research/stranger/transient/leaks.py`, 3,300 wires on 1e12 to 1e17 ohm: none off by more
 than `reltol` without the word, none by more than the word says; main had 65 so, and at
 1e13 ohm no point for 104 of 300. None of 908 decks that run gets the word.
