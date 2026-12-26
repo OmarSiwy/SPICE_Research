@@ -240,6 +240,63 @@ test "a mixer's gains and its noise are those by hand at the options a deck has"
     }
 }
 
+test "a noise and a small signal take the harmonics their answers need, and are otherwise as they were" {
+    // Oracle: by hand. Nothing here has a memory, so at each moment the node is that of a divider: 1 kilohm against the
+    // switch, `r(t)` in parallel. The noise is the root of the mean of `4 k T / R r(t)^2` and the sideband the harmonic of
+    // `r(t) / R`, both over 400,001 moments. The switch at 400 turns within a thousandth of the period.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const switched = "switch\nvl lo 0 sin(0 1 1meg)\nvs s 0 0 ac 1\nrs s p 1k\nb1 p 0 i=v(p)*1m*(1+tanh({d}*v(lo)))\n";
+    for ([_]f64{ 20, 400 }, [_]?[]const u8{ null, "solved with 64 harmonics" }) |sharpness, said| {
+        errdefer std.debug.print("tanh({d} v)\n", .{sharpness});
+        var square: f64 = 0;
+        var first: f64 = 0;
+        const moments = 400_001;
+        for (0..moments) |moment| {
+            const wave = @sin(2 * std.math.pi * @as(f64, @floatFromInt(moment)) / moments);
+            const ohms = 1 / (1e-3 + 1e-3 * (1 + std.math.tanh(sharpness * wave)));
+            square += ohms * ohms / moments;
+            first += ohms / 1e3 * wave / moments;
+        }
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const deck = try arena.allocator().print(switched, .{sharpness});
+        const told = try answerWith(arena.allocator(), &notes, try arena.allocator().print("{s}.pnoise v(p) vs lin 1 1k 1k 1meg\n.pac 1meg lin 1 1k 1k\n", .{deck}));
+        for (told.statuses) |status| try testing.expectEqual(.complete, status);
+        try testing.expectApproxEqRel(@sqrt(4 * 1.380649e-23 * 300.15 / 1e3 * square), (try at(told.results[0], "onoise_spectrum", 0)).re, 1e-3);
+        try testing.expectApproxEqAbs(@abs(first), (try at(told.results[1], "v(p)_h1", 0)).magnitude(), 1e-3);
+        if (said) |words| {
+            // The sidebands move by less than a thousandth from 32 to 64, the noise by 1.1.
+            try testing.expectEqual(1, notes.rows.items.len);
+            try testing.expectEqual(6, notes.rows.items[0].line);
+            try testing.expect(std.mem.find(u8, notes.rows.items[0].text, words) != null);
+        } else {
+            // 32 are enough, and it is what it is where they are typed.
+            try testing.expectEqual(0, notes.rows.items.len);
+            const typed = try answer(arena.allocator(), try arena.allocator().print("{s}.hb 1meg 32\n.hbnoise v(p) vs lin 1 1k 1k\n", .{deck}));
+            try testing.expectEqualSlices(f64, typed.results[1].data, told.results[0].data);
+        }
+    }
+}
+
+test "a typed number of harmonics is kept, and said to be too small where more move the answer" {
+    // Oracle: the same card with as many as it asks for: the first sideband moves from one to the other by what was said.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "typed\nvl lo 0 sin(0 1 1meg)\nvs s 0 0 ac 1\nrs s p 1k\nb1 p 0 i=v(p)*1m*(1+tanh(400*v(lo)))\n.hb 1meg {d}\n.hbac lin 1 1k 1k\n";
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const few = try answerWith(arena.allocator(), &notes, try arena.allocator().print(deck, .{16}));
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "with 32 harmonics in place of 16") != null);
+    const many = try answer(arena.allocator(), try arena.allocator().print(deck, .{32}));
+    var furthest: f64 = 0;
+    for ([_][]const u8{ "v(p)_h0", "v(p)_h1", "v(p)_h2", "v(p)_h3" }) |name| {
+        furthest = @max(furthest, (try at(few.results[1], name, 0)).sub(try at(many.results[1], name, 0)).magnitude());
+    }
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, try arena.allocator().print("moves by about {e:.1} of the largest", .{furthest})) != null);
+}
+
 test "a resistor's noise through a clocked pair is what a current across it does from every sideband" {
     // Oracle: the other way round. The noise is one transposed solve; here it is summed from forward ones, 4 k T / R times
     // the squared volts at the output from an ampere across the resistor at each sideband: those above by a sweep from
@@ -377,7 +434,6 @@ test "too few harmonics for sharp edges are told, with how many to ask for, and 
         "v1 a 0 pulse(0 1.8 0 20p 20p 480p 1n) ac 1\nmn b a 0 0 n w=2u l=0.2u\nmp b a vdd vdd p w=5u l=0.2u\nc1 b 0 1f\n";
     for ([_]struct { []const u8, []const []const u8 }{
         .{ ".hb 1g 32\n.hbac lin 1 1meg 1meg\n.hbnoise v(b) v1 lin 1 1meg 1meg\n", &.{ "ask for 64", "'.hb' this stands on", "'.hb' this stands on" } },
-        .{ ".pac 1g lin 1 1meg 1meg\n", &.{"ask with '.hb'"} },
     }) |case| {
         var notes: frontend.Notes = .init(testing.allocator);
         defer notes.deinit();

@@ -35,6 +35,73 @@ const open_noise = 1e-2;
 /// The sidebands on each side that are compared: those further out are less settled at any number.
 const sidebands_compared = 3;
 
+/// What is asked about one period, at one frequency each.
+const Trial = struct {
+    gpa: Allocator,
+    /// Where its answers live.
+    arena: Allocator,
+    io: std.Io,
+    pool: *exec.Pool,
+    /// The job's queries about this period, by row.
+    asks: []const u32,
+    /// The period, and those queries alone.
+    session: run.Session,
+
+    fn about(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, job: *const Job, orbit: u32) Allocator.Error!Trial {
+        const asked = job.session;
+        var asks: std.ArrayList(u32) = .empty;
+        var queries: std.ArrayList(core.Query) = .empty;
+        var signals: std.ArrayList(Row("pac")) = .empty;
+        var noises: std.ArrayList(Row("pnoise")) = .empty;
+        for (asked.queries, 0..) |query, at| {
+            const tag = query.analysis;
+            inline for (.{ "pac", "pnoise" }, .{ &signals, &noises }) |name, table| if (tag == comptime run.tagOf(name)) {
+                var row = @field(asked.parameters, name)[query.params];
+                if (row.periodic == orbit) {
+                    const hertz = row.sweep.frequency(row.sweep.count() / 2);
+                    row.periodic = 0;
+                    row.sweep = .{ .scale = .linear, .points = 1, .start = hertz, .stop = hertz };
+                    try queries.append(arena, .{ .analysis = tag, .params = @intCast(table.items.len) });
+                    try table.append(arena, row);
+                    try asks.append(arena, @intCast(at));
+                }
+            };
+        }
+        var alone = asked;
+        alone.overrides = .{ .steady = asked.overrides.steady };
+        alone.queries = queries.items;
+        alone.parameters.pss = asked.parameters.pss[orbit..][0..1];
+        alone.parameters.pac = signals.items;
+        alone.parameters.pnoise = noises.items;
+        return .{ .gpa = gpa, .arena = arena, .io = io, .pool = pool, .asks = asks.items, .session = alone };
+    }
+
+    /// The answers with the period solved with `harmonics`; null where one did not come to its end.
+    fn with(trial: Trial, harmonics: u16) (Allocator.Error || run.Error)!?[]const core.Result {
+        var session = trial.session;
+        var orbit = session.parameters.pss[0];
+        orbit.harmonics = harmonics;
+        session.parameters.pss = &.{orbit};
+        var ledger: probe.Ledger = try .init(trial.gpa, trial.pool.workerCount(), @intCast(session.queries.len * run.rows_per_query));
+        defer ledger.deinit(trial.gpa);
+        const report = try run.run(trial.gpa, trial.arena, trial.io, trial.pool, &ledger, session);
+        for (report.statuses) |status| if (status != .complete) return null;
+        return report.results;
+    }
+
+    /// How far each answer moves from `less` to `more` harmonics: a noise, or a share of it, over the whole; the low
+    /// sidebands' volts over the largest of them. Infinite where one of the two is not there.
+    fn moves(trial: Trial, less: ?[]const core.Result, more: ?[]const core.Result) Allocator.Error![]f64 {
+        const made = try trial.arena.alloc(f64, trial.asks.len);
+        @memset(made, std.math.inf(f64));
+        const one, const two = .{ less orelse return made, more orelse return made };
+        const nodes = trial.session.circuit.nodeCount();
+        for (made, trial.session.queries, one, two) |*by, query, before, after|
+            by.* = if (query.analysis == comptime run.tagOf("pnoise")) noiseMove(before.data, after.data) else signalMove(before, after, nodes);
+        return made;
+    }
+};
+
 /// Gives each period that a `.pac` or a `.pnoise` of `job` has for itself the harmonics its answers need, and says of a
 /// typed number whether it is enough. A period that no number finds, or an analysis that is refused, is left to the run,
 /// which says why. The rows live in the job's arena.
@@ -73,70 +140,6 @@ pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, n
         if (here == null) orbit.harmonics = first else try say(deck, notes, job, trial, open, orbit.harmonics, first, is_free);
     }
 }
-
-/// What is asked about one period, at one frequency each.
-const Trial = struct {
-    gpa: Allocator,
-    /// Where its answers live.
-    arena: Allocator,
-    io: std.Io,
-    pool: *exec.Pool,
-    /// The job's queries about this period, by row.
-    asks: []const u32,
-    /// The period, and those queries alone.
-    session: run.Session,
-
-    fn about(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, job: *const Job, orbit: u32) Allocator.Error!Trial {
-        const asked = job.session;
-        var asks: std.ArrayList(u32) = .empty;
-        var queries: std.ArrayList(core.Query) = .empty;
-        var signals: std.ArrayList(Row("pac")) = .empty;
-        var noises: std.ArrayList(Row("pnoise")) = .empty;
-        for (asked.queries, 0..) |query, at| {
-            const tag = query.analysis;
-            inline for (.{ "pac", "pnoise" }, .{ &signals, &noises }) |name, table| if (tag == comptime run.tagOf(name)) {
-                var row = @field(asked.parameters, name)[query.params];
-                if (row.periodic != orbit) continue;
-                const hertz = row.sweep.frequency(row.sweep.count() / 2);
-                row.periodic = 0;
-                row.sweep = .{ .scale = .linear, .points = 1, .start = hertz, .stop = hertz };
-                try queries.append(arena, .{ .analysis = tag, .params = @intCast(table.items.len) });
-                try table.append(arena, row);
-                try asks.append(arena, @intCast(at));
-            };
-        }
-        var alone = asked;
-        alone.overrides = .{ .steady = asked.overrides.steady };
-        alone.queries = queries.items;
-        alone.parameters = .{ .pss = asked.parameters.pss[orbit..][0..1], .pac = signals.items, .pnoise = noises.items };
-        return .{ .gpa = gpa, .arena = arena, .io = io, .pool = pool, .asks = asks.items, .session = alone };
-    }
-
-    /// The answers with the period solved with `harmonics`; null where one did not come to its end.
-    fn with(trial: Trial, harmonics: u16) (Allocator.Error || run.Error)!?[]const core.Result {
-        var session = trial.session;
-        var orbit = session.parameters.pss[0];
-        orbit.harmonics = harmonics;
-        session.parameters.pss = &.{orbit};
-        var ledger: probe.Ledger = try .init(trial.gpa, trial.pool.workerCount(), @intCast(session.queries.len * run.rows_per_query));
-        defer ledger.deinit(trial.gpa);
-        const report = try run.run(trial.gpa, trial.arena, trial.io, trial.pool, &ledger, session);
-        for (report.statuses) |status| if (status != .complete) return null;
-        return report.results;
-    }
-
-    /// How far each answer moves from `less` to `more` harmonics: a noise, or a share of it, over the whole; the low
-    /// sidebands' volts over the largest of them. Infinite where one of the two is not there.
-    fn moves(trial: Trial, less: ?[]const core.Result, more: ?[]const core.Result) Allocator.Error![]f64 {
-        const made = try trial.arena.alloc(f64, trial.asks.len);
-        @memset(made, std.math.inf(f64));
-        const one, const two = .{ less orelse return made, more orelse return made };
-        const nodes = trial.session.circuit.nodeCount();
-        for (made, trial.session.queries, one, two) |*by, query, before, after|
-            by.* = if (query.analysis == comptime run.tagOf("pnoise")) noiseMove(before.data, after.data) else signalMove(before, after, nodes);
-        return made;
-    }
-};
 
 // ---- private ----
 
