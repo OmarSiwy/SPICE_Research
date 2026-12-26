@@ -3,7 +3,6 @@
 of docs/OPTIMIZATIONS.md that its run spends its instructions in.
 
     busy.sh python3 ledger.py counts <old> <new> [line]...   on a machine at work, in minutes: instructions, counts, memory, answers; exit 1 where one is red
-                                                             [line] may be the word `short`: the lines of at most `SHORT` instructions, after every step; the whole before a merge
     timed.sh python3 ledger.py clock <old> <new> [line]...   the clock, in turns with a second copy of the old; for what no instruction shows
     baseline.sh <commit> <file>                       builds a commit and records its measures; the file names the commit and may stand for <old> or <new>
     ledger.py record <build>                          the same of a build that is there, on standard output; its folder holds a file `commit`
@@ -41,7 +40,6 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 DECKS = [os.path.join(HERE, "ledger"), *os.environ.get("LEDGER_DECKS", "/home/omare/Documents/Projects/Ongoing/spice-work/coverage/decks:/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/decks").split(":")]
 KIT = os.environ.get("LEDGER_KIT", os.path.expanduser("~/.ciel/sky130A"))
 MORE, ROOM, SLOWER = 0.005, 0.05, 0.02
-SHORT = 3e9
 SMALL = 64  # MB: under it a peak hangs on which page came first
 SAMPLES = 20_000
 AT_ONCE = 6  # programs side by side
@@ -102,8 +100,8 @@ def command(line, build, folder):
 
 
 def seen(line):
-    """The surroundings of a run: a card's driver is found by its path."""
-    return os.environ | {"LD_LIBRARY_PATH": "/run/opengl-driver/lib"} if line["card"] else None
+    """The surroundings of a run, the same whoever calls: a program walks through its environment at the start, three instructions a byte, 0.4% of a small line. A card's driver is found by its path."""
+    return {"HOME": os.path.expanduser("~"), "PATH": "/usr/bin"} | ({"LD_LIBRARY_PATH": "/run/opengl-driver/lib", "CUDA_VISIBLE_DEVICES": "0"} if line["card"] else {})
 
 
 def has(build, line):
@@ -193,8 +191,6 @@ def blame(line, rows):
 
 
 def counts(old, new, asked):
-    if asked == ["short"]:
-        asked = [name for name, found in record(old).items() if (found["instructions"] or 0) <= SHORT]
     was, now, rows, red = record(old, asked), record(new, asked), carried(), 0
     both, bare = was.keys() & now.keys(), now.keys() - was.keys()
     if bare or not both:
@@ -233,7 +229,7 @@ def clock(old, new, asked):
                 for side in (("old", "new", "copy") if turn % 2 == 0 else ("copy", "new", "old")):
                     words, out = command(line, new if side == "new" else old, folder)
                     words[0] = shutil.copy(words[0], os.path.join(folder, f"program-{side}"))
-                    done = subprocess.run(["taskset", "-c", cores, "/usr/bin/env", "python3", "-c",
+                    done = subprocess.run([tool("taskset"), "-c", cores, sys.executable, "-I", "-c",
                                            "import subprocess,sys,time; t=time.perf_counter(); c=subprocess.run(sys.argv[1:],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode; print(time.perf_counter()-t)", *words],
                                           capture_output=True, text=True, cwd=folder, env=seen(line))
                     ran = re.search(r"^run_ns (.*)$", open(out).read(), re.M) if line["program"] == "driver" and os.path.exists(out) else None

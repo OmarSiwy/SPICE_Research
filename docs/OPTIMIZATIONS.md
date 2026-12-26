@@ -18,7 +18,7 @@ says so: `clock only, by trial 29`. `none needed`: it costs a running program no
 
 **`nothing` says that no check and no line of the ledger was shown to see the row, not that it is worthless, and a green ledger does not free it.** Whoever wants to take one out makes a trial of its own first: old against new in turns, on
 a circuit on which the row's own number was measured, and writes the result into the row. On the word of the ledger's counts alone go only rows that a check or a trial of the ledger holds. A whole pass takes 202 s on the machine at work
-(107 lines, 6 at once, the card's too); `ledger.py counts <baseline> <build> short` takes the 80 lines that cost at most 3 G instructions, a ninth of the work, for after every step.
+(107 lines, 6 at once, the card's too), so it can follow every step of the cleanup; a set of the cheapest 84 lines took 166 s, for the time goes into starting the programs, and is not kept.
 
 **The baseline** is `research/audit/baseline.json`, of the commit it names; `research/audit/baseline.sh <commit> <file>` records another, and the cleanup starts with one of its own. After 333f28dc two merges come before that. *Expected to move:* with the
 formulas of `.param` and `.meas` (signs and powers) the instructions of the decks that are mostly reading, `typed.kit` first, then `typed.cards`, `typed.names`, `typed.monte_carlo`, `typed.step`, `typed.measured` and `typed.found`, and no answer, for the only minus before a power
