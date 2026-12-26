@@ -93,56 +93,37 @@ GitHub holds `main` alone. Every branch it had on 25 December stands in the tag 
 
 ## 4. Where we stand in numbers
 
-**On a quiet machine, night of 24 December** (Ryzen 9 3950X, ngspice 47 with KLU, `timed.sh`'s ALONE):
+**Each speed here has its circuit, the share of its transistors that switch, both waveforms looked at, a turn that `timed.sh` called ALONE, and our engine's commit.** `docs/paper/numbers.tsv`
+lists every speed ever published with these marks, `python3 docs/paper/numbers.py marked` those that lack one: do not quote them. *Switching*: a terminal moves by half the supply in the run.
+ngspice 47 with KLU, as it comes (`bypass` off) and with `bypass=1`, the faster one counts; *open*: not raced yet, so that ratio may still fall by up to a quarter (eight circuits lost 6 to 25% on one core). On four cores its OpenMP build, both sides on the same cores of a Ryzen 9 3950X (25 December; `research/vs-ngspice/REPORT.md` section 12, `research/finfet`).
 
-| | ngspice | One core | Four cores |
-|---|---|---|---|
-| 10,000 of SkyWater's transistors as drawn (25 December, the reversed channel right) | 24.1 s, 21.7 with OpenMP | 1.15 s, **20.9 times** | 0.528 s, **41 times** |
-| 1,000 of them | 2.16 s, 1.42 with OpenMP | 0.54 s, 4.0 times | 0.25 s, 5.6 times |
-| 1,000 FinFETs of ASAP7, 7 nm, all switching (chains of 125; two pairs ALONE) | 5.2 to 5.6 s, 1.9 on four threads | 0.42 s, 13 times | 0.126 s, 15 times |
-| 4,000 of them | 28.6 to 31.9 s, 14.1 to 16.1 on four threads | 1.67 s, 18 times | 0.47 s, 30 times |
-| `layout_100k`, an extracted memory of 162,890 transistors, 0.3 ns | 1,015 s, one thread, on a busy machine | 16.0 s, 63 times | 7.9 s, **129 times**; RTX 3070 11.3 s |
-| `layout_rw`, the same writing and reading a word, 19.4 ns | about 3.6 hours, projected | | 148 s, 136 in another quiet run; RTX 3070 **56.2 s**; a rented H100 with 16 cores **20.6 s**, its host alone not timed on this deck (some 65 s on 8 cores, estimated) |
+| Circuit | Switching | ngspice, 1 core | with `bypass=1` | Ours | Times the faster | ngspice, 4 threads | with `bypass=1` | Ours, 4 cores | Times the faster | Engine |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `logic_10k`, 10,444 BSIM4 transistors of random logic, 0.36 ns | 10% | 16.2 s | open | 0.364 s | **44.6** | 14.7 s | open | 0.164 s | **89.7** | 0e6be8f4 |
+| the same with SkyWater's transistors as drawn, 0.36 ns | 21% | 31.1 s | 27.9 s | 1.60 s | **17.5** | 27.0 s | 24.7 s | 0.633 s | **39.0** | 2dcd1acd |
+| those to 2 ns | 58% | 90.9 s | open | 7.22 s | **12.6** | 85.7 s | open | 3.31 s | **25.9** | 0e6be8f4 |
+| `logic_10k_awake`, 10,000 transistors in chains of four on one clock | 75% | 4.63 s | 4.31 s | 0.614 s | **7.0** | 2.69 s | 2.65 s | 0.185 s | **14.4** | 2dcd1acd |
+| 4,000 FinFETs of ASAP7, chains of 125 | 100% | 28.6 to 31.9 s | open | 1.66 to 1.68 s | 17 to 19 | 14.1 to 16.1 s | open | 0.47 s | 30 to 34 | 13d8dee5 |
+| 1,000 of them | 100% | 5.24 to 5.6 s | open | 0.41 to 0.42 s | 12 to 14 | 1.9 s | open | 0.126 s | 15 | 13d8dee5 |
+| `digital_pll`, an extracted layout of 4,343 transistors | 19% | | open | | 12.3 | | open | | 24.2 | f94d8910 |
 
-At rest: a grid of a million nodes 19.2 to 5.6 s, IBM's `ibmpg6` 42.5 to 4.1 s, 5.4e-6 V from its published solution, on four cores before and after AS2. The 3 times on every circuit does not hold yet. The table
-of 25 December (`research/coverage/table.tsv`, engine 1acd50ab): 143 of 174 rows count, median 2.95 on one core and 2.75 on four, 23 and 15 lost, none wrong on our side alone. Over 1 s for ngspice none is lost; what
-stays under 3 there is mostly MOS2 and MOS3, which have no kernel yet, and 17 of the 23 lost rows take ngspice less than 10 ms.
+The first four stand together: no single number says what we gain at 10,000 transistors. Where all switch and the matrix is thin the kernels and the grouped assembly are left, 7.0 and 14.4 times;
+the rest is ngspice's dense factor (52% of its time on `logic_10k`) and transistors at rest that are not evaluated.
 
-**On the Ryzen 9 3950X, both on the same cores, ngspice the fastest of its builds and solvers** (23 December, `main` 183905d0, before `setup`,
-`research/vs-ngspice/logs/zen2`, medians of 3; `digital_pll_use` ran once):
+**All circuits** (`research/coverage/table.tsv`, 25 December, engine 1acd50ab): 143 of 174 rows count, median 2.95 on one core and 2.75 on four, 23 and 15 lost, none wrong on our side alone. The 3 times on every
+circuit does not hold yet. Over 1 s for ngspice none is lost; what stays under 3 there is mostly MOS2 and MOS3, whose kernels came after that table, and 17 of the 23 lost rows take ngspice less than 10 ms.
 
-| Circuit | Transient, 1 core | 4 cores | Whole run, 1 core | 4 cores |
-|---|---|---|---|---|
-| `logic_10k` | 38x | **71x** | 33x | 50x |
-| `tran_chain_10k` (mostly idle) | 43x | 42x | 57x | 51x |
-| `digital_pll_use` (a layout as the chip uses it) | 15.7x | **33x** | 15.3x | 31x |
-| `caravel_clocking` | 12.6x | 22x | 11.2x | 17x |
-| `digital_pll` | 11.7x | 20x | 10.9x | 16x |
-| `sram_10k` | 9.1x | 10.7x | 9.5x | 11.6x |
-| `logic_1k` | 6.5x | **4.3x** | 6.5x | 4.3x |
-
-Same bits at 1 and 4 workers in every case. The two weak rows say where to look: `sram_10k` keeps 41% of its transistors awake, so BSIM4's
-kernel is over half its time; `logic_1k` is a quarter exact factor and a quarter kernel, and gains less from four cores than ngspice does.
+**In no headline:** `layout_100k` (162,890 transistors, 0.3 ns) is a start from zero and then rest: all nodes come up in its first 50 ps, and 0.2% of the transistors switch after. Its 63 and 129 times ngspice, from a busy
+machine and with no volt compared, are withdrawn. **Not to be quoted yet:** `layout_rw`, the same memory writing and reading a word over 19.4 ns, is our large extracted layout at work: 95% of its transistors switch from the start, 49% after 1 ns, 12% after 5. ngspice's 3.6 hours are projected; ours 148 s on four cores, 47.5 on the RTX 3070, 20.6 on a rented H100 with 16 cores. At rest, our own before and after: a grid of a million
+nodes 19.2 to 5.6 s, IBM's `ibmpg6` 42.5 to 4.1 s, 5.4e-6 V from its published solution. They are timed once more when the open optimizations are in.
 
 **What the first machine with real cores showed.** Four cores of one L3 group are the best team for the solve, the assembly and step control: two workers in two
 groups solve slower than one alone. Evaluation gains beyond a group. Past 4 cores whole runs gain little or lose, so what is left for layouts is, in this order: the
 held solve on several cores (1.8x on four), set-up (`setup`), step control. BSIM4's kernel is bound by its own chains of dependence (1.4 to 1.8 instructions a cycle, no cache misses), not by data.
 
-**Before that machine**, on GitHub's runners:
+**Accuracy**: as ngspice to three to five digits; use decks 1.01 to 1.06 of its error over a tenth of their run; on 76 BSIM4 circuits of eight kinds against ngspice 47 (`research/kinds/README.md`) the rms error is 1.004 on the mean of 42 families, 67 within 2%. **Rings are where we are worse:** `ring_1k` 1.28 times its rms error, 0.45 mV for 0.35, from the point replay publishes (RB3).
 
-**The core against ngspice** (fastest build, transient, geometric means; before `blocks`, which takes another 5 to 12% off layout runs). Table and logs: `research/vs-ngspice/FASTEST.md`.
-
-| Circuits | Without skipping, 1 core | 2 cores | With it (the default now), 1 core | 2 cores |
-|---|---|---|---|---|
-| About 1,000 transistors (10) | 5.5x | 3.9x | 7.9x | 6.4x |
-| Layouts and their use decks (4) | 6.9x | 8.0x | 8.8x | 10.5x |
-| 10,000 transistors (4) | 7.7x | 9.4x | 12.7x | 13.7x |
-
-`logic_10k` about 30x on two cores with skipping. ngspice built with `-O3 -march=native` is 3 to 8% faster than the one in the table. Accuracy: as ngspice to three to five digits; use decks 1.01 to 1.06 of its error over a tenth of their run; on 76 BSIM4 circuits of eight kinds against ngspice 47 (`research/kinds/README.md`) the rms error is 1.004 on the mean of 42 families, 67 within 2%. **Rings are where we are worse:** `ring_1k` 1.28 times its rms error, 0.45 mV for 0.35, from the point replay publishes (RB3).
-
-**The research program (candidate A, `research/testbed/ideas/a-timed.cpp`), two cores each**: logic_10k 46 to 57x, tran_chain_10k 41 to 56x, ring_10k 13 to 17x, caravel 10 to 16x, digital_pll 10 to 15x, sram_10k 11 to 14x.
-
-**What this meant then.** On layouts the core was within about a fifth of candidate A (rough, not timed side by side), so porting more of A will not reach 50x there. That needs 8 to 16 cores or a card. On paper a card passes 50x on `digital_pll_use` (254 to 344 ms and 260 ms of start, against 25 to 37 s); nobody has run it. 16 cores are priced at 40 to 58 times ONE-thread ngspice: do not promise it.
+Older tables, on GitHub's runners and on earlier engines: `research/vs-ngspice/FASTEST.md` and `REPORT.md`. The research program that the design was taken from: `research/testbed/ideas/a-timed.cpp`.
 
 **Where the time goes** (skipping, one core, rough): logic_10k evaluate 29%, set-up 20, solve 18; digital_pll solve 31, evaluate 25, assemble 12, set-up 8.
 

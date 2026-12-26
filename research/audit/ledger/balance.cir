@@ -1,0 +1,14 @@
+The same mixer by its harmonics
+.model d1 d is=1e-14 rs=5 cjo=0.5p tt=0.1n
+v1 lo 0 dc 0.7 sin(0.7 0.3 100meg)
+vrf rf 0 dc 0.2 ac 1
+vdd vdd 0 1.8
+r1 vdd out 3k
+c1 out 0 0.5p
+d1 lo s d1
+r2 s out 200
+r3 out rf 2k
+.hb 100meg 16
+.hbac dec 5 1k 1meg
+.hbnoise v(out) vrf dec 5 1k 1meg
+.end

@@ -21,6 +21,8 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 | this build has no model 'gummel_poon' | build with `-Dmodels=all`, or name it |
 | 'x' of an R is not read; 'x' is no parameter of mos1 | a key this element does not have |
 | an .if of this file has no .endif in it | they must stand in one file |
+| an analysis or option card in an .if that a step turns | such cards are the whole deck's: outside the `.if`, or two decks |
+| the values of this .step go by what a .step behind it moves | put that `.step` first |
 | diode has no 'jtun' here, which ngspice's model has | the build's model does less than ngspice's, and its answer would be another's; a parameter ngspice does not know either is only named in a warning |
 | what stands from here on this card is not read | more words than the card takes: HSPICE's `sweep`, a time after `.op` |
 | more nodes than this element has here | a missing model name, or a blank inside an expression without braces |
@@ -37,6 +39,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | `E` or `G` with `table`, `poly`, `laplace` | `value=` ([elements](3-elements.md#b-and-values-that-follow-the-circuit)); Verilog-A models, built into the engine |
 | a value that follows a current or the time; a source's, an inductor's or a parameter's that follows a voltage | a B, an E, a G, an R or a C by voltages ([elements](3-elements.md#b-and-values-that-follow-the-circuit)) |
 | `.dc` over a switch with `vh` | a slow ramp and `.tran` |
+| a switch under `.pss`, `.hb`, what rests on them, and `.trannoise` | `.tran` until it repeats, and `.four` or `.fft` |
 | `T`, `O`, `P`, `Y`, lines with inductance | a ladder of L and C; `U` for one of R and C |
 | `sffm`, `am`, `trnoise` sources; `pwl` that repeats; `pulse` with a count | `pwl` |
 | the noise of ports (`.sp ... 1`) | `.noise` with the port as its source |
@@ -79,6 +82,7 @@ Of several values on one `.param` card, `.param b=1 a=b * 2`, the second ends at
 - An HFET, of level 5 or 6, carries the same current when its drain and source are exchanged. ngspice gives a reversed one the gate voltage of the wrong end; its own MESA, a transistor of the same kind, has it right. No message says so, for it depends on the voltages and not on the card.
 - A MESFET of level 2 whose gate stands at its flat band, some 0.87 V, has no small signal and no transient here: the run says `NOT COMPLETE`. ngspice goes on with ten million farads at the gate, for its formula divides by a depth that is 0 there. With 10 ohms at source and drain (`rs`, `rd`) or 50 at the gate (`rg`) both programs answer, and alike to four digits.
 - `.options tnom` holds for VBIC too, and `af` is 1 where a BSIM2 card leaves it out, as ngspice's manual says; the program does neither.
+- The small signal of `sqrt(x)` where `x` is exactly 0 is 0 here and 1e32 in ngspice; by hand it is infinite.
 - `.step` is ESpice's; ngspice has no such card.
 - Statistical functions give their nominal value, but under an `.mc`. Its numbers are not ngspice's, only their spread is: a run is the same on any number of threads, alone or among others.
 - A `.param` with a random function is drawn once a run, so all that use it move together. ngspice draws anew at every use: with SkyWater's process variation on, two equal transistors on one chip are uncorrelated there (-0.04 over 200 runs), and a current mirror looks far worse than it is.

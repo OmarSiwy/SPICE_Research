@@ -17,6 +17,7 @@ What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan
 | `forms.py`, `forms.md` | counts the forms of the values that follow a voltage or a current, in the decks the reader refuses and in the devices of both kits it refuses for them |
 | `missing.py` | holds the reader's list of refused parameters against ngspice's model tables and the engine's models; ends with 1 where they differ |
 | `expressions.py` | asks ngspice for every expression of the test in `src/frontend/expression.zig`; three differ, on purpose |
+| `drawn.py`, `drawn.tsv` | 200 formulas, 200 constants inside sources and 200 whole decks drawn at random, always the same ones: Python judges the formulas, ngspice the constants and the decks, these written flat for it by the script; `drawn.tsv` keeps its answers |
 | `prototype.zig` | the throwaway the plan's timings come from: the masks, the names in one table and in shards, with and without prefetch, beside a plain reader |
 | `decks/sky130_inverter.sp` | two transistors of SkyWater's 130 nm process |
 
@@ -29,6 +30,8 @@ python3 -I research/frontend/kits.py <folder>/bin/circuit-spice <ngspice 47> ~/.
 python3 -I research/frontend/kits.py <folder>/bin/circuit-spice <ngspice 47> ~/.volare/gf180mcuD kept=<folder outside the checkout>/gf180mcuD known=research/frontend/kits-gf180mcuD.tsv
 ```
 
+`drawn.py <folder>/bin/circuit-spice` wants the default models alone and asks nobody. With `ngspice=<ngspice 47> first=1000 count=500` it hunts among decks
+nobody has seen, and with `out=research/frontend/drawn.tsv` it writes the record anew, as after any change of the generator.
 `beyond.py` takes the arguments of `kits.py`, with `known=research/frontend/beyond-sky130A.tsv` and `beyond-gf180mcuD.tsv`.
 `kits.py` takes three minutes the first time, for ngspice's sake, and 16 seconds and 1 second after it: `kept` holds ngspice's answers.
 With `known=` it ends with 1 only where a verdict is worse than the recorded one: a pass that is none any more, or anything that is now wrong. What got better is printed.

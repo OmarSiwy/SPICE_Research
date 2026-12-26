@@ -76,7 +76,7 @@ q                   =   -1.65943e-14 from=  0.00000e+00 to=  1.00000e-09
 - An event is `rise=`, `fall=` or `cross=` with a count, or `last`. `td=1n` ignores everything before 1 ns.
 - A level, a time or a window may be an expression, and may name earlier measurements: `when vdb(out)='gain-3.01'`.
 - The quantity is `v(node)`, `v(a,b)` for a difference, `i(source)`, or an expression: `par('v(a)*i(vsup)')`. In `ac` also `vm vdb vp vr vi`.
-- A measurement that finds nothing says `failed` and does not stop the others.
+- A measurement that finds nothing says `failed` and does not stop the others. The program ends with 0 all the same, so a script looks for the word.
 
 ## Saving
 
@@ -126,7 +126,7 @@ m1 d g 0 0 n w=2u l=0.1u
 .step vsup 1.0 1.4 0.2
 ```
 
-Several `.step` cards give every combination; the first changes slowest.
+Several `.step` cards give every combination; the first changes slowest, and a later one may go by its value: `.step param w list {l*2} {l*4}` behind a step of `l`. Every card of the deck is worked out anew for each value, `.meas ... when v(out)={vdd/2}` too.
 
 ```spice
 A divider with a load that steps and a resistor that warms

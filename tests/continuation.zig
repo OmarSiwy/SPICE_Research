@@ -382,6 +382,39 @@ test "nodesets are held until the first solve passes, then released to the point
     for (nodesets) |nodeset| try testing.expectApproxEqAbs(nodeset.volts, batch.x[nodeset.node.index()], 1e-3 / homotopy.hold_siemens);
 }
 
+test "a point solved after a nodeset at the end of a coil has nothing of it" {
+    // Oracle: by hand. A coil at rest is a wire, 30 ohm before it and 100 behind: both its ends stand at 100 / 130 of the
+    // source. The second point's stamp moves the sources' values alone, on what the first point's stamp read of the coil.
+    const gpa = testing.allocator;
+    var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 3, .voltage_sources = 1, .resistors = 2, .batches = 1 });
+    errdefer builder.deinit();
+    const in = builder.node("a");
+    const ends = [2]core.circuit.NodeId{ builder.node("b"), builder.node("c") };
+    builder.voltageSource(in, core.circuit.ground, 1);
+    builder.resistor(in, ends[0], 30);
+    builder.resistor(ends[1], core.circuit.ground, 100);
+    const coil = try device.card(&builder, .lrs, .{}, 1);
+    coil.instance(&builder, ends, .{ .l = 1e-6 });
+    var circuit = try builder.finish();
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var topology: Topology = try .init(gpa, &circuit);
+    defer topology.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 1);
+    defer ledger.deinit(gpa);
+    const context = topology.context(&circuit, &pool, &ledger);
+    var batch: op.Batch(technique) = try .init(gpa, context, 1);
+    defer batch.deinit(gpa);
+    try batch.prepare(gpa, context, &.{.{ .nodesets = &.{.{ .node = ends[0], .volts = 0.5 }} }});
+    batch.stampStepSize(context);
+    try batch.solve(gpa, context);
+    const last = try gpa.dupe(f64, batch.x);
+    defer gpa.free(last);
+    try batch.solveNext(gpa, context, .{ .source = .from(0), .volts = 2 }, last);
+    for (ends) |end| try testing.expectApproxEqRel(@as(f64, 200.0 / 130.0), batch.x[end.index()], 1e-12);
+}
+
 test "a nodeset at a coil's end stays in no lane's answer, cold or from the waves" {
     // Oracle: by hand, 1 V over 30 and 100 ohms with a coil between them, a wire at rest: 1 / 1.3 V at both its ends, and
     // the same bits in a lane without a nodeset as in its run alone.

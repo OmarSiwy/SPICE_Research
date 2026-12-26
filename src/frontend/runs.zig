@@ -17,7 +17,9 @@ const exec = @import("exec");
 const plan = @import("plan");
 const probe = @import("probe");
 const run = @import("run");
+const measure = @import("measure.zig");
 const periodic = @import("periodic.zig");
+const spectra = @import("spectra.zig");
 const starts = @import("starts.zig");
 const Answers = @import("answers.zig").Answers;
 const Deck = @import("root.zig").Deck;
@@ -25,6 +27,7 @@ const Job = @import("root.zig").Job;
 const Notes = @import("notes.zig").Notes;
 const Pass = @import("passes.zig").Pass;
 const Template = @import("template.zig").Template;
+
 /// `arena` keeps the answers. It and the system behind `memory` are asked by several workers at once.
 pub const Setting = struct {
     memory: *run.Memory,
@@ -32,8 +35,6 @@ pub const Setting = struct {
     io: std.Io,
     pool: *exec.Pool,
     machine: *const plan.machine.Machine,
-    /// What a Monte Carlo measures of a run.
-    measured: []const core.Measure,
 };
 
 const Error = Notes.Error || run.Error;
@@ -106,7 +107,7 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
         errdefer own.deinit();
         const templates = try own.allocator().dupe(?*const Template, deck.templates);
         const pool = exec.Pool.init(system, setting.io, @min(alone, @max(1, threads / at_once))) catch return error.OutOfMemory;
-        worker.* = .{ .deck = .{ .arena = own, .outline = deck.outline, .templates = templates }, .memory = .init(system, setting.io), .pool = pool, .scratch = .init(system) };
+        worker.* = .{ .deck = .{ .arena = own, .outline = deck.outline, .templates = templates, .io = setting.io }, .memory = .init(system, setting.io), .pool = pool, .scratch = .init(system) };
         ready += 1;
     }
     var context: Side(@TypeOf(setup)) = .{ .setting = setting, .setup = setup, .answers = answers, .groups = others, .slots = slots, .workers = workers };
@@ -185,6 +186,24 @@ fn freeBytes(io: std.Io) ?u64 {
 /// Runs the passes of one step or run, one after the other.
 fn group(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!Told {
     var told: Told = .{};
+    // What is asked of the waves afterwards, by the values of this step or run: those of its first pass, for the others are
+    // the points of its sweeps.
+    var way: std.heap.ArenaAllocator = .init(setting.memory.system);
+    defer way.deinit();
+    var measured: []const core.Measure = &.{};
+    var spectrums: std.ArrayList(spectra.Card) = .empty;
+    const asks_after = for (deck.outline.controls.items) |control| switch (control.kind) {
+        .measure, .four, .fft => break true,
+        else => {},
+    } else false;
+    if (asks_after) {
+        var within = try deck.under(way.allocator(), notes, passes[0]);
+        measured = try measure.list(&within.evaluator, setting.arena);
+        try notes.settled();
+        for (within.evaluator.outline.controls.items, 0..) |control, row| if (control.kind == .four or control.kind == .fft) {
+            try spectrums.append(way.allocator(), try spectra.read(&within.evaluator, setting.arena, @intCast(row)));
+        };
+    }
     for (passes) |whole| {
         var part = whole.part;
         while (true) {
@@ -203,7 +222,9 @@ fn group(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: [
         }
         setting.memory.settle();
     }
-    if (passes[0].draw != null) try answers.gather(passes[passes.len - 1], setting.measured);
+    if (passes[0].draw != null) try answers.gather(passes[passes.len - 1], measured);
+    for (spectrums.items) |*card| try answers.addSpectra(&deck.outline.files, notes, card);
+    for (answers.rows.items) |*row| row.measures = measured;
     return told;
 }
 
@@ -228,6 +249,8 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     try sayHeld(deck, notes, job, &report);
     try answers.add(job, &report);
     try sayLoop(deck, notes, job, &report);
+    try sayRough(deck, notes, job, &report);
+    try sayRootless(deck, notes, job, &report);
     if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift);
     if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node);
     return for (report.plans) |planned| {
@@ -273,6 +296,29 @@ fn sayLoop(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run
     if (loop.source) |source| {
         try notes.warn(&deck.outline.files, .unsettled, card, "{s} lies straight across {s}: at rest a coil is a wire, and nothing limits the current. Give it its resistance in series, or start a transient with 'uic'", .{ loop.coil, source });
     } else try notes.warn(&deck.outline.files, .unsettled, card, "{s} closes a loop of coils and sources alone: at rest a coil is a wire, and nothing says how the current divides. Give it its resistance in series, or start a transient with 'uic'", .{loop.coil});
+}
+
+/// Says of a `.hb` that found no period how many harmonics to ask for: too few for sharp edges is the likely reason.
+fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
+    for (report.statuses, report.refusals, job.asks) |status, refusal, asked| {
+        if (status != .failed or refusal != null or asked.shape != .harmonics) continue;
+        const solved = periodic.solvedWith(asked.shape.harmonics);
+        try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[asked.control].card, "no period was found with the {d} harmonics it is solved with: sharp edges need more, so ask for {d}, or for a '.pss'", .{ solved, solved });
+    }
+}
+
+/// Says of a pole-zero that has none of what it was asked that this is its answer.
+fn sayRootless(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
+    for (report.statuses, report.results, job.asks) |status, result, asked| {
+        const control = deck.outline.controls.items[asked.control];
+        if (control.kind != .pz or status != .complete) continue;
+        const has_any = result.npoints > 0 and for (result.varnames) |name| {
+            if (asked.without.len == 0 or !std.mem.startsWith(u8, name, asked.without)) break true;
+        } else false;
+        if (has_any) continue;
+        const none = if (asked.without.len == 0) "no poles and no zeros" else if (std.mem.eql(u8, asked.without, "pole(")) "no zeros" else "no poles";
+        try notes.warn(&deck.outline.files, .unsettled, control.card, "there are {s}: the answer has no point", .{none});
+    }
 }
 
 /// Names the first of `nodes`, which no DC current reaches, and says what their level is worth.
