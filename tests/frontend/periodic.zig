@@ -37,6 +37,7 @@ const clipper =
 fn answer(arena: Allocator, text: []const u8) !frontend.Simulated {
     var notes: frontend.Notes = .init(testing.allocator);
     defer notes.deinit();
+    errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
     const told = try answerWith(arena, &notes, text);
     for (told.statuses, told.results) |status, result| if (status != .complete) {
         std.debug.print("{s}: {t}\n", .{ result.plotname, status });
