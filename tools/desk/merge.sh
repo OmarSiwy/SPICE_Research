@@ -56,6 +56,8 @@ netlists() {
     # Every size that two bins of the kit share, against ngspice itself: 34 s and 0.3.
     say "$d/busy.sh" python3 -I research/frontend/edges.py "$spice" "$d/../ng47/oracle/ng/bin/ngspice" "$2" || return 1
   done
+  # IHP's kit from its own files, 64 devices and sizes against ngspice with the kit's own models: a second. Nine want models that no build has.
+  [ ! -e research/frontend/ihp.py ] || say "$d/busy.sh" env IHP_SG13G2="$HOME/pdks/IHP-Open-PDK/ihp-sg13g2" python3 research/frontend/ihp.py "$spice" /nix/store/mclawsglbgvysxshnl8rx09d1k7ld8bn-ngspice-45/bin/ngspice "$d/../ng47/oracle/ng/bin/ngspice" || return 1
 }
 # The first red step ends the others: their builds run in sessions of their own, named in `busy`.
 stop() { for s in $(ls "$d/busy"); do [ "$(readlink "/proc/$s/cwd")" != "$tree" ] || pkill -TERM -s "$s" || true; done; }
