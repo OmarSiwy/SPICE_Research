@@ -18,9 +18,12 @@ Fixed before the first run as well:
 - The exception of lines 1 and 2 does not hold on the corpus' four TXL decks (`txl*`; the lead, before the first run): ngspice's error there is its
   model's and not its steps', hundreds of millivolts. On them the plain limits count.
 - A deck that holds a line only by the exception is named.
+- Changed for the load, 25 December 2026, 20:25, after one deck of 36 was through in six minutes and before any verdict was read: six decks at a time, and
+  300 s for each run of ngspice in place of 100, since that limit is a clock. All 36 are run anew. Nothing else in the kill line is a clock.
 Millivolts over all nodes that both runs name, on 20,001 instants of the run. ngspice runs with KLU; its fine run stands beside for comparison alone.
 """
 import csv,os,random,re,subprocess,sys,tempfile
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 U={'t':1e12,'g':1e9,'meg':1e6,'k':1e3,'m':1e-3,'u':1e-6,'n':1e-9,'p':1e-12,'f':1e-15}
 def num(t): q=re.match(r'^([-+]?[0-9.]+(?:e[-+]?\d+)?)(meg|[tgkmunpf])?',t.lower()); return float(q[1])*U.get(q[2],1)
@@ -34,7 +37,7 @@ def run(tool,title,cards,tran,fine,folder):
     text=[title,*cards,".options reltol=1e-5" if fine else "* as typed",card]; deck,out=folder+"/d.cir",folder+"/o"
     try:
         if "ngspice" in os.path.basename(tool):
-            open(deck,"w").write("\n".join([*text[:-1],".options klu",".control","set wr_singlescale","set wr_vecnames","set numdgt=12",card[1:],f"wrdata {out} allv","quit",".endc",".end",""])); os.path.exists(out) and os.remove(out); subprocess.run([tool,*(["-D","ngbehavior=hsa"] if any(".lib" in c for c in cards) else []),"-b",deck],capture_output=True,timeout=100)
+            open(deck,"w").write("\n".join([*text[:-1],".options klu",".control","set wr_singlescale","set wr_vecnames","set numdgt=12",card[1:],f"wrdata {out} allv","quit",".endc",".end",""])); os.path.exists(out) and os.remove(out); subprocess.run([tool,*(["-D","ngbehavior=hsa"] if any(".lib" in c for c in cards) else []),"-b",deck],capture_output=True,timeout=300)
             rows=[l.split() for l in open(out)]; head=rows[0]; data=np.array([[float(x) for x in r] for r in rows[1:]])
         else:
             open(deck,"w").write("\n".join([*text,".end",""])); os.path.exists(out) and os.remove(out); subprocess.run([tool,deck,"out="+out,"format=csv","threads=1"],capture_output=True,timeout=300); rows=list(csv.reader(open(out))); head=rows[0]; data=np.array([[float(x) for x in r] for r in rows[1:]])
@@ -88,8 +91,10 @@ def main():
     with tempfile.TemporaryDirectory(dir="/dev/shm") as f:
         decks=[f"{here}/{n}" for n in sorted(os.listdir(here))]+drivers(f,sky130)+[f"{corpus}/{n}" for n in sorted(os.listdir(corpus))]; R=[]
         print("deck\told: points, rms, worst\tnew\tngspice\tthe two truths apart\tngspice's fine run from the truth\ta ramp read blind",flush=True)
-        for path in decks:
-            r=judge(path,old,new,ng,f); R.append(r)
+        def one(path):
+            with tempfile.TemporaryDirectory(dir="/dev/shm") as own: return judge(path,old,new,ng,own)
+        for r in ThreadPoolExecutor(6).map(one,decks):
+            R.append(r)
             if "gone" in r: print(r["deck"]+"\tnot at its end: "+", ".join(r["gone"]),flush=True); continue
             pair=lambda x:"-" if x is None else f"{x[0]:.3g} / {x[1]:.3g}"; n=r.get("ng")
             print("\t".join([r["deck"],f"{r['points'][0]}; {pair(r['old'])}",f"{r['points'][1]}; {pair(r['new'])}","-" if n is None else f"{n[2]}; {pair(n)}",pair(r["apart"]),pair(r.get("ng fine")),"yes" if r["blind"] else "no"]),flush=True)
