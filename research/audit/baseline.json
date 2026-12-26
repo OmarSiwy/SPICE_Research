@@ -1525,6 +1525,36 @@
    },
    "answers": "a80787a3aee0",
    "expected": "by the cleanup's first merge (c8a36f95)"
+  },
+  "mesh_sweep_cube": {
+   "instructions": 843937590,
+   "memory": 16.57421875,
+   "counts": {
+    "unknowns": "1538,       whole                        exact      a supply mesh may be torn out of the whole matrix",
+    "status": "complete",
+    "iterations": "48",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 1024 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "fcbdb29c3e7d",
+   "expected": "sweeps of a supply on drawn meshes: new, they guard the torn solver (N2, rule 9); the flat one of 48 a side is refused by its trial today and falls to about half when that is mended"
+  },
+  "mesh_sweep_flat": {
+   "instructions": 13430799249,
+   "memory": 48.9453125,
+   "counts": {
+    "unknowns": "6914,       whole                        exact      a supply mesh may be torn out of the whole matrix",
+    "status": "complete",
+    "iterations": "49",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 4608 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "bf24a6adda2f",
+   "expected": "sweeps of a supply on drawn meshes: new, they guard the torn solver (N2, rule 9); the flat one of 48 a side is refused by its trial today and falls to about half when that is mended"
   }
  }
 }
