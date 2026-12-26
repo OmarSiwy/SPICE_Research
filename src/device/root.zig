@@ -118,7 +118,6 @@ pub const Points = batch.Points;
 pub const inside = batch.inside;
 /// The value plane a model stamps.
 pub const plane = batch.plane;
-/// The instance fields that determine an evaluation of a model.
 
 // ---- tests ----
 
