@@ -4961,7 +4961,10 @@ the turns at the shortest advance one a time; and 20 of them where a tenth of th
 and `logic_10k` at work takes 3.4e-12 s a step.
 *In only if:* the least way any completing transient covers between two looks is at least ten times the limit, over the open set and over ten of its decks drawn out to 1 s, with their pulses
 going on until 20,000 steps are taken; the burst above completes with the points it had; no byte of an open deck moves against `corner-reached`; the load, the BSIM1, the switch, the MESFET and
-the switch in a run of 1 ms end within ten seconds and say so. *Not covered:* a circuit without an answer in a run whose longest step is over some 1e-8 s, where it creeps at over 1.5 shortest
+the switch in a run of 1 ms end within ten seconds and say so. *And a fifth, the lead's, set before the count too:* 1,000 periods of a 10 GHz clock with edges of 1 ps, then held up to 1 s,
+complete with the points they have without the rule: into an inverter, with a switch that follows the clock, and with three switches of different thresholds, so that over a tenth of the
+steps end on an event (a crossing found inside a step; a source's corner is none). If one is broken off, the 20 is lowered or goes, and the switch in a run of 1 ms is recorded as open: a
+healthy run broken off is the greater harm. *Not covered:* a circuit without an answer in a run whose longest step is over some 1e-8 s, where it creeps at over 1.5 shortest
 steps without an event, as the BSIM1 would at 65.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
