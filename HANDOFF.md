@@ -80,7 +80,7 @@ write every one down in `docs/research`, better or worse, with the reason.
 
 ## 3. The work, as of the morning of 26 December
 
-`main` is green at d446a498 (06:15). Nineteen merges since the evening before, each through the whole gate. Merge one at a time with `build/merge.sh <branch> "<message>"` (a copy of `tools/desk/merge.sh`; the rules for helpers are `tools/desk/SHARED.md`, read them first): it merges, checks, runs the gate in a worktree of its own and pushes. It refuses a new
+`main` is green at 4a8c04c9 (07:18). Twenty-one merges since the evening before, each through the whole gate. Merge one at a time with `build/merge.sh <branch> "<message>"` (a copy of `tools/desk/merge.sh`; the rules for helpers are `tools/desk/SHARED.md`, read them first): it merges, checks, runs the gate in a worktree of its own and pushes. It refuses a new
 decision that no row of `docs/research` names. The gate runs every suite with every model, 1,098 netlists (`research/frontend/corpus.py`), 1,548 spellings, drawn decks and three kits (SkyWater, gf180, IHP), and stops where a verdict got worse or an answer moved. Small branches go in as one (`batch-NN`, by `take.sh`).
 
 **What this night taught.** Every mend was tried by a *stranger*, one who had not read its code, and six were stopped by one (two forms of `given-first-guess`, `settled-harmonics`, `current-rounding`, `makers-words`, `handed-positions`), though their own tests, thousands of runs, GitHub and the lead's reading had found them good. So: nothing goes to `main` before a stranger; a change that turns a loud stop into an answer needs one most, and a judge for
@@ -91,7 +91,7 @@ what must stay refused; two that judge should look at different circuits; the le
 | Theme | What | Where |
 |---|---|---|
 | Starts from given volts | A latch keeps the state its `.ic` gives: 2,761 runs, 0 wrong; before 194, ngspice 525 | C12, `latches.py` |
-| Time steps | Short events in long runs, pulses that count whole, runs that never ended, a switch that turns without rest | SC19 to SC23 |
+| Time steps | Short events in long runs, pulses that count whole, runs that never ended, a switch that turns without rest; a solve ends at rounding only where every device stands as its last slope foretold | SC18 to SC24 |
 | Noise of the models | Four faults, two of them VerA's: 18 families with a source to ground (PSP and IHP, BSIM-CMG, HICUM, MEXTRAM), conditions, MOS2 and MOS3; within 0.001% of another compiler on our own texts | NO5, VerA 80205dd3 |
 | Periodic | `.pac` and `.pnoise` choose their harmonics, every `.hb` is run once in time and compared | NL35, P15 |
 | The reader | POLY, TABLE, PSpice's words, nine makers' op-amps, IHP's kit from its own files, `.ic` in subcircuits, `N` | NL33 to NL37 |
@@ -102,15 +102,15 @@ what must stay refused; two that judge should look at different circuits; the le
 
 | Fault | Loud? | Who has it |
 |---|---|---|
-| A time step across a formula's jump, beside micro-ohms or a series capacitor, may take a point that is none (SC18, since 24 December) | silent | `foretold`: is each device's current where its last slope foretold. rivals has judged the step: 122 of 180 decks to none false |
-| A formula's exponential on a node over 26 V is taken for converged while it creeps | silent | `creep`, the same question in the plain test, behind `foretold` |
-| Op-amps at rest at print steps of a picosecond run away (`research/stranger/transient/sixkv`) | silent | mostly `foretold`; seeds 693 and 107 want the capacitor's current formed as ngspice forms it: a branch behind |
-| A repeating PULSE is read one rounding past its corner | silent | `corner-value`, ready but for its last runs |
-| OPA171 past its supply loses its point; a switch at rest inside its band | loud | `foretold`, with the question of `research/stranger/switches` |
-| Packets of picoseconds behind a transmission line | silent | a lead in the log |
-| A leaking gate of 6 nm behind its own resistance; the pnp ring from 1.7 to 2.2 V | loud | leads |
+| An operating point beside a node that only capacitors hold may be told before a slow node has moved: 4e-7 V for 4 in a linear circuit; of 628 drawn ones 64 wrong, of 258 without a point 107 told one (`research/stranger`, `islands.py`) | silent, but for the word that names the node | `solver`: the island's charge as an equation at rest, no time in it. **The cleanup waits for this one** |
+| A formula's exponential on a node over 26 V is taken for converged while it creeps | silent | `creep`, SC18's question in the plain test for devices without a limiter |
+| Op-amps at rest at print steps of a picosecond, seeds 693 and 107 (`research/stranger/transient/sixkv`) | silent | the current of a small capacitor formed as ngspice forms it: a lead |
+| Packets of picoseconds behind a transmission line | silent | a lead with half its cause: `lines.zig` keeps no second point of a line's history within ten shortest steps |
+| A resonator struck by an edge of a nanosecond in a run of 40 s rings 18 to 30% off | silent | a lead: the step of the rest before is still in the error test's reckoning |
+| An `on` typed on a switch is forgotten by what follows a `.tran ... uic` | silent | NL12 names it |
+| A leaking gate of 6 nm behind its own resistance; the pnp ring from 1.7 to 2.2 V; an `.hb` of 64 harmonics on 1 fF that takes 20 s to give up | loud | leads |
 
-**The way to the end:** these five branches; then nothing new; the cleanup when the owner has answered, guarded by the register, the ledger and the clock; the final measurement on a machine alone (`timed.sh all` halts what is ours; ten turns; ngspice at its fastest right setting; its whole run of `layout_rw`; many workers on a crowded machine; the sidebands' clock); the
+**The way to the end:** the islands; `creep` if it is ready with them; then nothing new; the cleanup when the owner has answered, guarded by the register, the ledger, the clock and `research/stranger/transient/netlists.py` (467 netlists on two programs in 40 s, byte for byte, exit 1 where one moves); the final measurement on a machine alone (`timed.sh all` halts what is ours; ten turns; ngspice at its fastest right setting; its whole run of `layout_rw`; many workers on a crowded machine; the sidebands' clock); the
 paper (`docs/paper/`); then the bench of four programs.
 
 GitHub holds `main` alone. Every branch it had on 25 December stands in the tag `archive-branches-2026-12-25`; the names and commits are in the message of its commit.
