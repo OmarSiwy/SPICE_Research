@@ -265,10 +265,11 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 
 /// The unknown whose wave a period in time from `start` does not keep, and how far it is off by its mean or its first harmonic, over its
 /// swing (DECISIONS P15), or that a step of it fails. `found[unknown * samples + sample]` is the period of `length` that was found, on the one lane of `lanes`.
-/// A step a sample serves where it keeps them all and no source has more between the samples than in them; else a run of `steps_checked` or more decides.
+/// A run of one step more than there are samples serves where it keeps them all and no source has more between the samples than in them; else a run of `steps_checked` or more decides.
 fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, start: []const f64, length: f64, found: []const f64, samples: usize) Allocator.Error!registry.analysis.Strayed {
     assert(lanes.count() == 1 and found.len == start.len * samples);
-    for ([_]usize{ samples, @max(steps_checked, 2 * samples) }, [_]bool{ false, true }) |steps, decides| {
+    // Not on the samples' own grid: what folds onto the first harmonic there would fold alike.
+    for ([_]usize{ samples + 1, @max(steps_checked, 2 * samples) }, [_]bool{ false, true }) |steps, decides| {
         var flow = try rerun(T, gpa, context, lanes, table, start, &.{length}, @intCast(steps));
         defer flow.deinit(gpa);
         if (flow.failed[0]) continue;

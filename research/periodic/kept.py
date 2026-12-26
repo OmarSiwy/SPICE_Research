@@ -49,6 +49,7 @@ DECKS = [(f"BSIM4 switch on {farads}", switch(farads), "10meg", 20, (8, 32, 64))
     ("linear, 5 ns of 1 us", "v1 a 0 pulse(0 1 100n 1n 1n 3n 1u)\nr1 a b 1k\nc1 b 0 100p\n", "1meg", 40, (8, 32, 64)),
     ("linear, half of 1 us, RC of 10 us", "v1 a 0 pulse(0 1 100n 1n 1n 500n 1u)\nr1 a b 10k\nc1 b 0 1n\n", "1meg", 200, (8, 32, 64)),
     ("linear, ringing at Q 10", "v1 a 0 pulse(0 1 0 1n 1n 49n 100n)\nr1 a b 10\nl1 b c 1u\nc1 c 0 100p\n", "10meg", 200, (8, 32, 64)),
+    ("limiter driven at twice the tone", "v1 a 0 sin(0 1 2meg)\nr1 a 0 1k\nb1 0 x i='1m*tanh(1000*v(a))'\nr2 x 0 1k\nc1 x 0 1p\n", "1meg", 40, (8, 32)),
     ("Gilbert cell", judges.cell(), "100meg", 40, (8, 32)),
     ("LC oscillator", "l1 x 0 1u\nc1 x 0 1n\nb1 x 0 i='-4m*v(x)+1m*v(x)*v(x)*v(x)'\n.ic v(x)=0.5\n", "v(x) 5meg", 200, (8, 32)),
 ]
