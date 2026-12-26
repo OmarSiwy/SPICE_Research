@@ -1,0 +1,167 @@
+t
+v1 s 0 dc 0 ac 1 pulse(0 1.2 0.1n 50p 50p 1n 3n)
+vd vdd 0 1.2
+.model nm nmos level=1 vto=0.4 kp=200u cgso=0.2n cgdo=0.2n tox=4n
+.model pm pmos level=1 vto=-0.4 kp=80u cgso=0.2n cgdo=0.2n tox=4n
+mn0 g0 s 0 0 nm w=20u l=0.2u
+mp0 g0 s vdd vdd pm w=40u l=0.2u
+t0 g0 0 o0 0 z0=50 td=35.084p rel=0.9
+r0 o0 0 5k
+mn1 g1 o0 0 0 nm w=20u l=0.2u
+mp1 g1 o0 vdd vdd pm w=40u l=0.2u
+t1 g1 0 o1 0 z0=50 td=22.925p rel=0.9
+r1 o1 0 5k
+mn2 g2 o1 0 0 nm w=20u l=0.2u
+mp2 g2 o1 vdd vdd pm w=40u l=0.2u
+t2 g2 0 o2 0 z0=50 td=30.462p rel=0.9
+r2 o2 0 5k
+mn3 g3 o2 0 0 nm w=20u l=0.2u
+mp3 g3 o2 vdd vdd pm w=40u l=0.2u
+t3 g3 0 o3 0 z0=75 td=40.609p rel=0.9
+r3 o3 0 5k
+mn4 g4 o3 0 0 nm w=20u l=0.2u
+mp4 g4 o3 vdd vdd pm w=40u l=0.2u
+t4 g4 0 o4 0 z0=50 td=24.134p rel=0.9
+r4 o4 0 5k
+mn5 g5 o4 0 0 nm w=20u l=0.2u
+mp5 g5 o4 vdd vdd pm w=40u l=0.2u
+t5 g5 0 o5 0 z0=75 td=24.007p rel=0.9
+r5 o5 0 5k
+mn6 g6 o5 0 0 nm w=20u l=0.2u
+mp6 g6 o5 vdd vdd pm w=40u l=0.2u
+t6 g6 0 o6 0 z0=50 td=24.252p rel=0.9
+r6 o6 0 5k
+mn7 g7 o6 0 0 nm w=20u l=0.2u
+mp7 g7 o6 vdd vdd pm w=40u l=0.2u
+t7 g7 0 o7 0 z0=40 td=52.845p rel=0.9
+r7 o7 0 5k
+mn8 g8 o7 0 0 nm w=20u l=0.2u
+mp8 g8 o7 vdd vdd pm w=40u l=0.2u
+t8 g8 0 o8 0 z0=75 td=29.738p rel=0.9
+r8 o8 0 5k
+mn9 g9 o8 0 0 nm w=20u l=0.2u
+mp9 g9 o8 vdd vdd pm w=40u l=0.2u
+t9 g9 0 o9 0 z0=50 td=57.608p rel=0.9
+r9 o9 0 5k
+mn10 g10 o9 0 0 nm w=20u l=0.2u
+mp10 g10 o9 vdd vdd pm w=40u l=0.2u
+t10 g10 0 o10 0 z0=75 td=12.802p rel=0.9
+r10 o10 0 5k
+mn11 g11 o10 0 0 nm w=20u l=0.2u
+mp11 g11 o10 vdd vdd pm w=40u l=0.2u
+t11 g11 0 o11 0 z0=40 td=15.926p rel=0.9
+r11 o11 0 5k
+mn12 g12 o11 0 0 nm w=20u l=0.2u
+mp12 g12 o11 vdd vdd pm w=40u l=0.2u
+t12 g12 0 o12 0 z0=50 td=56.556p rel=0.9
+r12 o12 0 5k
+mn13 g13 o12 0 0 nm w=20u l=0.2u
+mp13 g13 o12 vdd vdd pm w=40u l=0.2u
+t13 g13 0 o13 0 z0=50 td=20.557p rel=0.9
+r13 o13 0 5k
+mn14 g14 o13 0 0 nm w=20u l=0.2u
+mp14 g14 o13 vdd vdd pm w=40u l=0.2u
+t14 g14 0 o14 0 z0=40 td=44.583p rel=0.9
+r14 o14 0 5k
+mn15 g15 o14 0 0 nm w=20u l=0.2u
+mp15 g15 o14 vdd vdd pm w=40u l=0.2u
+t15 g15 0 o15 0 z0=75 td=27.915p rel=0.9
+r15 o15 0 5k
+mn16 g16 o15 0 0 nm w=20u l=0.2u
+mp16 g16 o15 vdd vdd pm w=40u l=0.2u
+t16 g16 0 o16 0 z0=75 td=47.920p rel=0.9
+r16 o16 0 5k
+mn17 g17 o16 0 0 nm w=20u l=0.2u
+mp17 g17 o16 vdd vdd pm w=40u l=0.2u
+t17 g17 0 o17 0 z0=75 td=33.405p rel=0.9
+r17 o17 0 5k
+mn18 g18 o17 0 0 nm w=20u l=0.2u
+mp18 g18 o17 vdd vdd pm w=40u l=0.2u
+t18 g18 0 o18 0 z0=50 td=21.647p rel=0.9
+r18 o18 0 5k
+mn19 g19 o18 0 0 nm w=20u l=0.2u
+mp19 g19 o18 vdd vdd pm w=40u l=0.2u
+t19 g19 0 o19 0 z0=75 td=47.609p rel=0.9
+r19 o19 0 5k
+mn20 g20 o19 0 0 nm w=20u l=0.2u
+mp20 g20 o19 vdd vdd pm w=40u l=0.2u
+t20 g20 0 o20 0 z0=75 td=19.889p rel=0.9
+r20 o20 0 5k
+mn21 g21 o20 0 0 nm w=20u l=0.2u
+mp21 g21 o20 vdd vdd pm w=40u l=0.2u
+t21 g21 0 o21 0 z0=40 td=15.758p rel=0.9
+r21 o21 0 5k
+mn22 g22 o21 0 0 nm w=20u l=0.2u
+mp22 g22 o21 vdd vdd pm w=40u l=0.2u
+t22 g22 0 o22 0 z0=75 td=29.259p rel=0.9
+r22 o22 0 5k
+mn23 g23 o22 0 0 nm w=20u l=0.2u
+mp23 g23 o22 vdd vdd pm w=40u l=0.2u
+t23 g23 0 o23 0 z0=75 td=14.941p rel=0.9
+r23 o23 0 5k
+mn24 g24 o23 0 0 nm w=20u l=0.2u
+mp24 g24 o23 vdd vdd pm w=40u l=0.2u
+t24 g24 0 o24 0 z0=75 td=14.929p rel=0.9
+r24 o24 0 5k
+mn25 g25 o24 0 0 nm w=20u l=0.2u
+mp25 g25 o24 vdd vdd pm w=40u l=0.2u
+t25 g25 0 o25 0 z0=75 td=7.302p rel=0.9
+r25 o25 0 5k
+mn26 g26 o25 0 0 nm w=20u l=0.2u
+mp26 g26 o25 vdd vdd pm w=40u l=0.2u
+t26 g26 0 o26 0 z0=50 td=58.887p rel=0.9
+r26 o26 0 5k
+mn27 g27 o26 0 0 nm w=20u l=0.2u
+mp27 g27 o26 vdd vdd pm w=40u l=0.2u
+t27 g27 0 o27 0 z0=40 td=7.978p rel=0.9
+r27 o27 0 5k
+mn28 g28 o27 0 0 nm w=20u l=0.2u
+mp28 g28 o27 vdd vdd pm w=40u l=0.2u
+t28 g28 0 o28 0 z0=40 td=11.096p rel=0.9
+r28 o28 0 5k
+mn29 g29 o28 0 0 nm w=20u l=0.2u
+mp29 g29 o28 vdd vdd pm w=40u l=0.2u
+t29 g29 0 o29 0 z0=40 td=31.546p rel=0.9
+r29 o29 0 5k
+mn30 g30 o29 0 0 nm w=20u l=0.2u
+mp30 g30 o29 vdd vdd pm w=40u l=0.2u
+t30 g30 0 o30 0 z0=75 td=6.961p rel=0.9
+r30 o30 0 5k
+mn31 g31 o30 0 0 nm w=20u l=0.2u
+mp31 g31 o30 vdd vdd pm w=40u l=0.2u
+t31 g31 0 o31 0 z0=50 td=24.310p rel=0.9
+r31 o31 0 5k
+mn32 g32 o31 0 0 nm w=20u l=0.2u
+mp32 g32 o31 vdd vdd pm w=40u l=0.2u
+t32 g32 0 o32 0 z0=75 td=38.649p rel=0.9
+r32 o32 0 5k
+mn33 g33 o32 0 0 nm w=20u l=0.2u
+mp33 g33 o32 vdd vdd pm w=40u l=0.2u
+t33 g33 0 o33 0 z0=75 td=16.240p rel=0.9
+r33 o33 0 5k
+mn34 g34 o33 0 0 nm w=20u l=0.2u
+mp34 g34 o33 vdd vdd pm w=40u l=0.2u
+t34 g34 0 o34 0 z0=75 td=54.675p rel=0.9
+r34 o34 0 5k
+mn35 g35 o34 0 0 nm w=20u l=0.2u
+mp35 g35 o34 vdd vdd pm w=40u l=0.2u
+t35 g35 0 o35 0 z0=40 td=24.279p rel=0.9
+r35 o35 0 5k
+mn36 g36 o35 0 0 nm w=20u l=0.2u
+mp36 g36 o35 vdd vdd pm w=40u l=0.2u
+t36 g36 0 o36 0 z0=50 td=52.072p rel=0.9
+r36 o36 0 5k
+mn37 g37 o36 0 0 nm w=20u l=0.2u
+mp37 g37 o36 vdd vdd pm w=40u l=0.2u
+t37 g37 0 o37 0 z0=40 td=42.887p rel=0.9
+r37 o37 0 5k
+mn38 g38 o37 0 0 nm w=20u l=0.2u
+mp38 g38 o37 vdd vdd pm w=40u l=0.2u
+t38 g38 0 o38 0 z0=75 td=25.563p rel=0.9
+r38 o38 0 5k
+mn39 g39 o38 0 0 nm w=20u l=0.2u
+mp39 g39 o38 vdd vdd pm w=40u l=0.2u
+t39 g39 0 o39 0 z0=40 td=35.246p rel=0.9
+r39 o39 0 5k
+.tran 5p 1.5n
+.end
