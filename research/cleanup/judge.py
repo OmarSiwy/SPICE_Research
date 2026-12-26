@@ -139,7 +139,10 @@ def hot_checks(build, commit):
             open(os.path.join(folder, os.path.basename(path)), "w").write(text)
         known = os.path.join(folder, "known.txt")
         open(known, "w").write(git("show", f"{commit}:tools/hotpath/known.txt"))
-        said = subprocess.run([sys.executable, "-B", os.path.join(folder, "gate.py"), os.path.join(build, "bin", "circuit-core-hotpath"), known, "report"], capture_output=True, text=True).stdout
+        done = subprocess.run([sys.executable, "-B", os.path.join(folder, "gate.py"), os.path.join(build, "bin", "circuit-core-hotpath"), known, "report"], capture_output=True, text=True)
+        said = done.stdout
+        if done.returncode not in (0, 1) or "Traceback" in done.stderr:
+            raise SystemExit(f"the hot path's gate broke off on {build}: {done.stderr[-400:]}")
     return {found[2]: (found[1] == "pass", found[3]) for found in re.finditer(r"(?m)^(pass|FAIL) (\S+) # (.*)$", said)}
 
 
@@ -149,7 +152,9 @@ def is_the_machine(before, after, name):
     def is_clean(build):
         said = subprocess.run([os.path.join(build, "bin", "circuit-core-hotpath"), *name.split("/")[1:], "repeats=6"], capture_output=True, text=True).stdout
         faults = [int(found) for found in re.findall(r"\bfaults=(\d+)", said)]
-        return len(faults) > 1 and not any(faults[1:])
+        if len(faults) < 2:
+            raise SystemExit(f"{build}: the hot path's program does not run {name}, which would excuse the other")
+        return not any(faults[1:])
     return any(is_clean(after) or not is_clean(before) for _ in range(5))
 
 
@@ -196,8 +201,8 @@ def netlists(before, after, base, branch):
     if counted:
         whole = sum(int(number) for number in re.findall(r"(\d+) ends -> ends", counted[2]))
         ANSWERS.append(f"netlists {whole} compared, {counted[3]} other, {int(counted[1]) - whole} without an answer")
-    if done.returncode:
-        yield "\n".join(done.stdout.strip().split("\n")[:12]) or done.stderr[-400:]
+    if done.returncode or not counted:
+        yield "\n".join(done.stdout.strip().split("\n")[:12]) or done.stderr[-400:] or "netlists.py says nothing"
 
 
 def words(before, after, base, branch):
@@ -209,8 +214,8 @@ def words(before, after, base, branch):
     if counted:
         taken = sum(int(number) for number in re.findall(r"(\d+) taken", counted[2]))
         ANSWERS.append(f"words {taken} compared, {counted[3]} other, {int(counted[1]) - taken} without an answer")
-    if done.returncode:
-        yield done.stdout[:1500] or done.stderr[-400:]
+    if done.returncode or not counted:
+        yield done.stdout[:1500] or done.stderr[-400:] or "said.py says nothing"
 
 
 def corpus(before, after, base, branch):
@@ -221,11 +226,16 @@ def corpus(before, after, base, branch):
         tables = []
         for at, build in enumerate((before, after)):
             table = os.path.join(folder, f"{at}.tsv")
-            subprocess.run([sys.executable, "-I", "research/frontend/corpus.py", os.path.join(build, "bin", "circuit-spice"), os.environ["NETLISTS"], f"out={table}"], cwd=OWN, capture_output=True, text=True)
+            done = subprocess.run([sys.executable, "-I", "research/frontend/corpus.py", os.path.join(build, "bin", "circuit-spice"), os.environ["NETLISTS"], f"out={table}"], cwd=OWN, capture_output=True, text=True)
             tables.append(open(table).read().split("\n") if os.path.exists(table) else [])
+            if done.returncode not in (0, 1) or "Traceback" in done.stderr:
+                yield f"corpus.py broke off on {build}: {done.stderr[-400:]}"
     if not tables[0] or not tables[1]:
         yield "corpus.py wrote no verdicts"
         return
+    names = [sorted(line.split("\t")[1] for line in table if "\t" in line) for table in tables]
+    if names[0] != names[1]:
+        yield f"corpus.py judged {len(names[0])} decks of the one and {len(names[1])} of the other"
     moved = sorted(set(tables[1]) - set(tables[0]))
     print(f"   {len(tables[0]) - 1} verdicts, {len(moved)} other")
     silent = sum(line.startswith("refused") for line in tables[0])
@@ -239,8 +249,8 @@ def coverage(before, after, base, branch):
     last = done.stdout.strip().split("\n")[-1]
     print("   " + (last or done.stderr[-400:]))
     ANSWERS.append("coverage " + last.partition(": ")[2])
-    if done.returncode:
-        yield done.stdout[:1500] or done.stderr[-400:]
+    if done.returncode or "compared whole" not in last:
+        yield done.stdout[:1500] or done.stderr[-400:] or "coverage.py says nothing"
 
 
 def ledger(before, after, base, branch):
@@ -252,9 +262,17 @@ def ledger(before, after, base, branch):
         if done.returncode:
             yield f"the ledger ran not: {done.stderr[-400:]}"
             return
-        told = subprocess.run([sys.executable, "-B", "research/audit/ledger.py", "counts", baseline, record], cwd=OWN, capture_output=True, text=True).stdout
         was, now = json.load(open(baseline)), json.load(open(record))
-    print(f"   against {was['commit'][:8]}, {len(now['lines'])} lines")
+        both = sorted(was["lines"].keys() & now["lines"].keys())
+        # Named, for with one line that the baseline has not `counts` ends with "no judgement" and judges none: three heads had a yes that way on 26 December.
+        done = subprocess.run([sys.executable, "-B", "research/audit/ledger.py", "counts", baseline, record, *both], cwd=OWN, capture_output=True, text=True)
+        told = done.stdout
+    judged = re.search(r"(?m)^(\d+) red of (\d+) lines$", told)
+    print(f"   against {was['commit'][:8]}, {len(now['lines'])} lines ran, {judged[2] if judged else 'none'} judged")
+    if not judged or int(judged[2]) != len(both):
+        yield f"`counts` did not judge {len(both)} lines: {(done.stderr or told)[-400:]}"
+    yield from (f"{name} has no baseline, nothing is said of it" for name in sorted(now["lines"].keys() - was["lines"].keys()))
+    ANSWERS.append(f"ledger {len(both)} compared, {sum('answers ' in line and ' to ' in line for line in told.split(chr(10)) if line.startswith('RED'))} other")
     yield from (line[:300] for line in told.split("\n") if line.startswith("RED") and re.search(r"answers \w+ to|memory| to ", line))
     for name in sorted(was["lines"].keys() - now["lines"].keys()):
         yield f"{name} did not run"
