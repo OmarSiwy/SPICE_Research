@@ -1330,21 +1330,19 @@ but zero, no first step was ever accepted. Every later step keeps its one solve.
 run-up of an oscillator's `.pss` is a transient from given volts, so it goes the same way. Cubes of 8, 10, 12 and 16 nodes a side with one inductor and
 one node given 0.5 V failed at their first point and run now, 121 points each. Nothing else moved a byte: the same cubes from zero and from their operating
 point, 400 drawn linear circuits, the corpus's 241 transients without a line, and the IBM grid.
-*A run whose first steps fail begins once more, its devices limited from zero volts* (`clock.State.anew`), since 26 December. Of 588 beginnings by an `.ic` under `uic`, an inverter
-and rings of three in level 1, BSIM4 and pnp from 1.0 to 3.4 V, 458 did not come through and 21 do not now, all of the pnp ring from 1.7 to 2.2 V. Of 3,000 random given volts of the
-trigger all come to its one operating point, where of the 2,000 above 474 completed. Each attempt was limited from the given volts. A
-junction they put far forward then begins there, comes down by a thermal voltage an iteration, and is as far forward again at every shorter step: in a ring with `.ic v(a)=2.5` a pMOS sees
-its supply at 0 V before that steps. ngspice's devices begin at zero volts and are limited from there to the given ones, and so do these the second time, with an operating point's `itl1`
-iterations. The iterate and the charges stay those of the given volts.
-*Not cold.* The first form began as an operating point does, at the models' own start. It took more of the beginnings, all but four of 174 where this one leaves seven, and it flipped a memory cell:
-with its supply not named, both states ended at 0.73 V from print steps of 100 ns on, where ngspice keeps them at all ten. The volts a model puts in are not those of the state. **The count
-had not asked in which state a run ends**, and a stop had become a wrong answer without a word. The judge for any change here is `research/stranger/transient/states.py` before a count.
-*Not after the first failure:* one drawn deck of 809 finds its first step by a shorter one and finds none anew. *And not after the last:* around 1.4 V a first step converges at
-last at 1e-21 s, and the next one drowns in rounding. So after eight, each an eighth of the one before. A deck that finds its first step by then is untouched.
-*At the full first length again:* begun at 8^-4 of it the latches and the 588 end the same, at 8^-8 it drowns (165 stops).
+*A run from given volts begins with a first step of at most 1e-11 s*, since 26 December, or of a hundred of its grid's shortest where that is more (`clock.first_given`). Backward Euler over a step `h` solves
+`C (v - v0) / h = i(v)`. For a short `h` there is one solution beside `v0`; over one longer than a cell's own time a latch has three, and which of them Newton meets is chance. ngspice's first step is a two-hundredth of
+the print step whatever the circuit. Of 1,370 beginnings of latches by an `.ic`, in both states at ten print steps (`research/stranger/transient/latches.py`), 95 ended in a wrong state without a word, all from 10 ns of print step on, and ngspice 47 ends 193 so; now none does. 397 run that stopped, and 6 stop that ran, bipolar ones from 10 us on.
+*Where that fails, once more, the devices limited from zero volts* (`clock.State.anew`, `assembly.zeroLimits`). Limited from the given volts a junction they put far forward begins there, comes down by a thermal
+voltage an iteration, and is as far forward again at every shorter step: in a ring with `.ic v(a)=2.5` a pMOS sees its supply at 0 V before that steps. ngspice's devices begin at zero volts and are limited from there to
+the given ones. The iterate and the charges stay those of the given volts, and the attempt has an operating point's `itl1` iterations. It is begun where the first try has been cut to under a hundred of the grid's shortest
+steps: a first step so near the floor leaves the next one, which the error test may want shorter, no room. Limited from zero from the start instead, 29 of main's right runs are lost, all bipolar.
+Of 588 beginnings of an inverter and of rings of three, 1.0 to 3.4 V, 458 did not come through and 21 do not now, all of a pnp ring from 1.7 to 2.2 V; of 3,000 random given volts of the trigger all come to its one operating point, where of the 2,000 above 474 completed.
+*Two forms went before and are out.* Begun anew cold, at the models' own start, a memory cell ended between its states: the volts a model puts in are not those of the state. Begun anew at the full first length after eight failures,
+70 runs that had stopped ended in a wrong state, and 13 right ones were lost. **Both had been passed by counts that had not asked in which state a run ends**; the second also by sixteen latches that could not tell the lengths apart, and was
+found by decks its author had not seen. The judges for any change here are `states.py` and `latches.py` before a count.
 *Not in a window of steps:* begun anew there, one start of the trigger ended at -160 V for 3.04 and was called complete. The line had been asked for there, and the suite's own test (`tests/balance.zig`) refused it.
-A window gives up on such a start as before, and is never chosen unasked; a supply's node it has at its value already. *Held by* the closed forms of two diodes, two rings, a memory cell in both states, that deck, and by 31 rings and
-inverters against ngspice 47: 3, 5 and 101 stages of level 1, level 3, BSIM3 and BSIM4.
+A window gives up on such a start as before, and is never chosen unasked.
 
 **C13. Nodes that no DC current reaches stand where their charge puts them, and are named.** (The line, written before the code.)
 The currents of an island without a DC path sum to zero whatever its level, so
