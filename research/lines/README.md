@@ -86,7 +86,7 @@ In bold where ours is further off than ngspice at the same card. With `reltol` w
 | a hundred lines, each at a gate of its own | 324 | 5.84 G | 18.1 M |
 | a hundred with half a neper | 279 | 5.31 G | 19.1 M |
 
-By the corners that rounding set the hundred took 4,853 points and 65.5 G. The answers behind the held factor lay within 8.4e-10 V of the exact one's then; that was not compared again under the new step on this circuit, but is a test on a smaller one (`tests/held.zig`). ngspice 47 with KLU takes 21 s with one line for 16 without.
+By the corners that rounding set the hundred took 4,853 points and 65.5 G. The answers behind the held factor lie within 1.1e-9 V of the exact one's in all four rows with lines, on as many points; by the corners the two took 4,853 and 5,103, for rounding set most of them. ngspice 47 with KLU takes 21 s with one line for 16 without.
 
 ## T, a line without loss: the plan of 24 December
 
