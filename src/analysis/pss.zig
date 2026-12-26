@@ -33,6 +33,7 @@
 //! - `pub fn evaluations(params: Params, circuit: *const Circuit) u64`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn excess(context: anytype, lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) ?registry.analysis.Excess`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
 const std = @import("std");
@@ -168,8 +169,8 @@ pub fn Context(comptime T: type) type {
 /// state at t = 0, whether it converged, its Newton iterations (shooting:
 /// its shooting iterations) and its steps. Allocates its working planes
 /// from `gpa` and frees them before it returns; the waveform is grown with
-/// `gpa`, as the spine expects. Errors: `OutOfMemory`. Asserts that the
-/// lanes share one step count, and valid rows.
+/// `gpa`, as the spine expects. Errors: `OutOfMemory`. Asserts
+/// valid rows.
 pub fn run(
     comptime technique: techniques.Tag,
     gpa: Allocator,
@@ -188,9 +189,36 @@ pub fn run(
         if (row.start == .initial) assert(row.start.initial.len == n);
     }
     switch (context.steady) {
-        .shooting => try shoot(T, gpa, context, lanes, table, outcome),
-        .harmonic_balance => for (0..lanes.count()) |lane| try balance(T, gpa, context, lanes, lane, table[lanes.parameterRow(lane)], outcome),
+        // Lanes that go through a period together take the same steps: those that ask for others go by themselves.
+        .shooting => {
+            var first: usize = 0;
+            while (first < lanes.count()) {
+                const row = table[lanes.parameterRow(first)];
+                var end = first + 1;
+                while (end < lanes.count()) : (end += 1) {
+                    const other = table[lanes.parameterRow(end)];
+                    if (other.steps != row.steps or other.moved != row.moved) break;
+                }
+                var together = lanes;
+                together.rows = lanes.rows[first..end];
+                try shoot(T, gpa, context, together, table, outcome);
+                first = end;
+            }
+        },
+        .harmonic_balance => for (0..lanes.count()) |lane| try balance(T, gpa, context, lanes, lane, table, outcome),
     }
+}
+
+/// More harmonics than a period's samples have room for, where harmonic balance solves it.
+pub fn excess(context: anytype, lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) ?registry.analysis.Excess {
+    _ = outcome;
+    if (context.steady != .harmonic_balance) return null;
+    const most = (solver.steady.spectral.samples_max - 1) / 2;
+    for (0..lanes.count()) |lane| {
+        const asked = table[lanes.parameterRow(lane)].harmonics;
+        if (asked > most) return .{ .what = .harmonics, .asked = asked, .most = most };
+    }
+    return null;
 }
 
 /// The result of one row: one period's points over time.
@@ -347,8 +375,9 @@ fn rerun(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
 /// Harmonic balance on one lane: its guess (the start in every sample, or
 /// for an oscillator one period of the flow from it), Newton, its samples
 /// published with the first again at the period.
-fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, lane: usize, row: Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
+fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, lane: usize, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
     const site = context.site;
+    const row = table[lanes.parameterRow(lane)];
     const n: usize = context.system.unknown_count;
     const samples: usize = 2 * @as(usize, row.harmonics) + 1;
 
@@ -369,7 +398,7 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
         // The warm-up, then one period of the flow, four steps a sample, as the guess.
         const per_sample = 4;
         const one: registry.analysis.Lanes = .{ .rows = lanes.rows[lane..][0..1], .queries = lanes.queries, .prerequisite_starts = lanes.prerequisite_starts, .prerequisites = lanes.prerequisites };
-        try warmUp(T, gpa, context, one, &.{row}, start, &.{row.period}, @intCast(per_sample * samples));
+        try warmUp(T, gpa, context, one, table, start, &.{row.period}, @intCast(per_sample * samples));
         if (row.oscillator) |phase| start[phase.entry.index()] = phase.level;
         var flow: periodic.Flow(T) = try .init(gpa, context, 1, @intCast(per_sample * samples), 0, false);
         defer flow.deinit(gpa);

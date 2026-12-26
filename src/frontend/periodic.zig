@@ -25,6 +25,7 @@
 //! - `pub fn oscillation(arena: Allocator, orbit: core.Result) Allocator.Error!core.Result`
 //! - `pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, initial: []const Nodeset) (Allocator.Error || run.Error)!?u32`
 //! - `pub fn shaped(arena: Allocator, shape: Shape, result: core.Result) Allocator.Error!core.Result`
+//! - `pub const harmonics_max: u16`: the most a period can give out.
 //! - `pub fn solvedWith(given: u16) u16`: the harmonics behind those given out.
 
 const std = @import("std");
@@ -35,6 +36,7 @@ const device = @import("device");
 const exec = @import("exec");
 const probe = @import("probe");
 const run = @import("run");
+const solver = @import("solver");
 const names = @import("names.zig");
 const session = @import("session.zig");
 const Asker = session.Asker;
@@ -47,6 +49,9 @@ const Result = core.Result;
 const Nodeset = session.Nodeset;
 const Row = session.Row;
 const Error = Notes.Error;
+
+/// The most harmonics a period can give out: the core has room for so many samples of one, and a harmonic given out takes four.
+pub const harmonics_max: u16 = (solver.steady.spectral.samples_max - 1) / 4;
 
 /// What a result of the core becomes on its way to the deck's writer, and what it is called then.
 pub const Shape = union(enum) {
@@ -79,9 +84,9 @@ const push_min = 0.1;
 /// Below this many volts from top to bottom nothing swings.
 const swing_min = 1e-3;
 
-/// The most a card may ask for.
+/// The most a card may ask for; what the core has room for it says itself.
 const steps_max = 1 << 20;
-const harmonics_max: u16 = 1 << 12;
+const asked_max: u16 = 1 << 12;
 
 /// Sidebands on each side where a `.pac` names no number.
 const sidebands_default: u16 = 3;
@@ -131,9 +136,9 @@ pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64 {
 /// Puts the rows and queries of `control`, a card `is` knows, into `asker`; `cursor` stands behind its keyword.
 pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
     const evaluator = asker.evaluator;
-    const solver: @TypeOf(asker.steady) = if (control.kind == .pss) .shooting else .harmonic_balance;
-    if (asker.steady != null and asker.steady != solver) return refuse(evaluator, .unsupported, control.card, "a '.pss' and a card solved by harmonics ('.hb', '.pac', '.pnoise') each want a deck of its own", .{});
-    asker.steady = solver;
+    const steady: @TypeOf(asker.steady) = if (control.kind == .pss) .shooting else .harmonic_balance;
+    if (asker.steady != null and asker.steady != steady) return refuse(evaluator, .unsupported, control.card, "a '.pss' and a card solved by harmonics ('.hb', '.pac', '.pnoise') each want a deck of its own", .{});
+    asker.steady = steady;
     const tone = try toneOf(evaluator, control);
     switch (control.kind) {
         .pss, .hb => {
@@ -338,7 +343,7 @@ fn card(evaluator: *Evaluator, control: Control, cursor: *Cursor, row: *Row("pss
             // Two numbers behind `tones=` are two tones.
             if (key == .tones and cursor.peek() != 0 and !std.ascii.isAlphabetic(cursor.peek())) return refuse(evaluator, .unsupported, item.place, "a circuit driven by more than one tone is not built", .{});
         } else if (key == .nharms or numbers == 1) {
-            if (control.kind == .hb) row.harmonics = try count(evaluator, cursor, "harmonics", 1, harmonics_max) else {
+            if (control.kind == .hb) row.harmonics = try count(evaluator, cursor, "harmonics", 1, asked_max) else {
                 const at = cursor.place();
                 const value = try evaluator.value(cursor);
                 if (!(value >= 8 and value <= steps_max) or value != @trunc(value)) return refuse(evaluator, .value, at, "{d} points a period: 8 to {d}", .{ value, steps_max });
@@ -360,7 +365,7 @@ fn orbitOf(asker: *Asker, control: Control, tone: ?f64, cursor: *Cursor) Error!O
     };
     var harmonics: u16 = harmonics_under;
     if (control.kind != .pac) _ = try asker.evaluator.value(cursor);
-    if ((control.kind == .hbac or control.kind == .hbnoise) and cursor.peek() != 0) harmonics = try count(asker.evaluator, cursor, "harmonics", 1, harmonics_max);
+    if ((control.kind == .hbac or control.kind == .hbnoise) and cursor.peek() != 0) harmonics = try count(asker.evaluator, cursor, "harmonics", 1, asked_max);
     try mustRepeat(asker, control, own);
     try asker.pss.append(asker.arena, .{ .period = 1 / own, .harmonics = solvedWith(harmonics) });
     return .{ .row = @intCast(asker.pss.items.len - 1), .given = harmonics };

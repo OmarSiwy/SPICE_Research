@@ -16,6 +16,7 @@ const plan = @import("plan");
 const Published = @import("solver").integrate.published.Published;
 const Fault = @import("small_signal").changed.Fault;
 const operating_point = @import("operating_point");
+const registry = @import("registry");
 
 /// What an analysis does that no transient would: `strays` from the path a charge is summed along (`.charge`),
 /// `sweeps` over points that do not know one another (`.hysteresis`), `drops_positions` between its points (`.position`),
@@ -50,6 +51,8 @@ pub const Refusal = union(enum) {
     position: device.Kind,
     /// A row's point holds this node at other volts than a source gives it, whose current would carry the difference.
     held: operating_point.held.Clash,
+    /// A row asks for more of this than the core has room for.
+    excess: registry.analysis.Excess,
     /// The circuit's matrix has no zero-free diagonal: it is singular
     /// whatever its values, and no factor exists.
     structurally_singular,

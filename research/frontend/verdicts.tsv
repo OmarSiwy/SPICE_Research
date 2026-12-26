@@ -893,7 +893,7 @@ unjudged	stress/vacask_ring.sp	oscillation
 pass	syntax/global_net.sp	
 pass	syntax/hspice_suffix.sp	
 pass	syntax/ngspice_expressions.sp	
-refused	syntax/ngspice_lines.sp	no element's name opens with '1'
+pass	syntax/ngspice_lines.sp	
 refused	syntax/ngspice_mod_idiv.sp	ngspice reads the number before this alone: put the expression in braces
 pass	syntax/ngspice_syntax.sp	
 pass	syntax/subckt_params.sp	

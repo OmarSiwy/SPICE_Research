@@ -1314,6 +1314,27 @@ test "a resistor told to be quiet makes no noise and carries the same current" {
     try testing.expectApproxEqRel(@sqrt(0.75), seen[2] / seen[0], 1e-9);
 }
 
+test "a sensitivity beside a noise says which resistors it leaves out" {
+    // Oracle: the rows of the table: `.sens` alone has R1, and beside the `.noise` it has none for the quiet one nor for
+    // the one with 1/f noise, and names the first of them by its line.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ "r1 a b 1k noisy=0", "r1 a b rp w=2u l=10u", "r1 a b 1k" }, [_]bool{ false, false, true }) |line, has_row| {
+        errdefer std.debug.print("{s}\n", .{line});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, try arena.allocator().print("both\n.model rp r rsh=300 kf=3.6e-23 af=1.684\n{s}\nv1 a 0 dc 1 ac 1\nr2 b 0 1k\n.sens v(b)\n.noise v(b) v1 lin 1 1k 1k\n", .{line}));
+        const found = for (told.results[0].varnames) |name| {
+            if (std.mem.eql(u8, name, "r1")) break true;
+        } else false;
+        try testing.expectEqual(has_row, found);
+        const said = for (notes.rows.items) |note| {
+            if (note.line == 3 and std.mem.find(u8, note.text, "'.sens' has no row") != null) break true;
+        } else false;
+        try testing.expectEqual(!has_row, said);
+    }
+}
+
 test "an output between two nodes is one, whatever is asked of it" {
     // Oracle: ngspice 47 for the bridge, whose `k` is an older one, 3e-7 smaller; about a tone that reaches nothing that bends the noise is
     // that at rest; and after ten of its time constants the variance of a run is `k T e' inverse(C) e`, by equipartition.
@@ -1395,6 +1416,42 @@ test "a resistor of its own temperature has the noise of that, and the same sens
     try testing.expectApproxEqRel(@sqrt(whole), try last(told.results[0], "onoise_spectrum"), 1e-6);
     const alone = try answer(arena.allocator(), deck ++ ".sens v(b)\n");
     for ([_][]const u8{ "r1", "r2", "r3", "x1.r4" }) |name| try testing.expectApproxEqRel(try last(alone.results[0], name), try last(told.results[1], name), 1e-9);
+}
+
+test "a resistor has the 1/f noise of its model, by its current, its size and how many of it there are" {
+    // Oracle: by hand, ngspice 47's `resnoise.c` and `ressetup.c`: m kf |I/m|^af / (L^lf W^wf f^ef), L and W without
+    // twice `short` and `narrow`, and an area of 1 where the element names no size; beside it 4 k T / R. Both go through
+    // R1 beside R2.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const card = ".model rp r rsh=300 kf=3.6e-23 af=1.684 lf=0.9 wf=1.1 ef=1.2 narrow=0.05u short=0.1u tc1=1m r=5k\n";
+    for ([_]struct { line: []const u8, length: f64, width: f64, several: f64, sized: bool, celsius: f64 }{
+        .{ .line = "r1 a b rp w=2u l=10u", .length = 9.8e-6, .width = 1.9e-6, .several = 1, .sized = true, .celsius = 27 },
+        .{ .line = "r1 a b rp w=2u l=10u m=3\n.temp 127", .length = 9.8e-6, .width = 1.9e-6, .several = 3, .sized = true, .celsius = 127 },
+        .{ .line = "r1 a b rp l=20u", .length = 19.8e-6, .width = 9.9e-6, .several = 1, .sized = true, .celsius = 27 },
+        .{ .line = "r1 a b rp", .length = 9.8e-6, .width = 9.9e-6, .several = 1, .sized = false, .celsius = 27 },
+        .{ .line = "x1 a b two m=2\n.subckt two p q\nr1 p q rp w=2u l=10u m=3\n.ends", .length = 9.8e-6, .width = 1.9e-6, .several = 6, .sized = true, .celsius = 27 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case.line});
+        const told = try answer(arena.allocator(), try arena.allocator().print("poly\n{s}v1 a 0 dc 1 ac 1\nr2 b 0 1k\n{s}\n.noise v(b) v1 dec 1 1 1meg\n", .{ card, case.line }));
+        const density = told.results[0];
+        const first = 300 * case.length / case.width * (1 + 1e-3 * (case.celsius - 27)) / case.several;
+        const beside = 1 / (1 / first + 1e-3);
+        const current = 1 / (first + 1e3);
+        const area = if (case.sized) std.math.pow(f64, case.length, 0.9) * std.math.pow(f64, case.width, 1.1) else 1;
+        const kelvin = 273.15 + case.celsius;
+        try testing.expectEqual(7, density.npoints);
+        const column = for (density.varnames, 0..) |name, at| {
+            if (std.mem.eql(u8, name, "onoise_spectrum")) break at;
+        } else return error.NoColumn;
+        for (0..density.npoints) |point| {
+            const hertz = std.math.pow(f64, 10, @floatFromInt(point));
+            const flicker = case.several * 3.6e-23 * std.math.pow(f64, current / case.several, 1.684) / (area * std.math.pow(f64, hertz, 1.2));
+            const whole = beside * @sqrt(4 * 1.380649e-23 * kelvin * (1 / first + 1e-3) + flicker);
+            const got = density.data[point * density.varnames.len + column];
+            try testing.expectApproxEqRel(whole, got, 1e-6);
+        }
+    }
 }
 
 test "noise is made at the circuit's temperature, whichever analysis asks for it" {
@@ -1841,6 +1898,42 @@ test "a nodeset picks the state a latch is swept in, as it picks its operating p
         const want = if (k == 2) -1 / (case[1] * 1e6 * 1e-12) else case[1];
         try testing.expectApproxEqRel(want, found[if (k == 1) 1 else 0], 1e-6);
     };
+}
+
+test "an edge of a tenth of a nanosecond in a run of twenty seconds is walked over, and the run ends" {
+    // Oracle: by hand, 50 ohm and 1 pF follow their source within some 0.4 ns, so at the end both stand at the pulse's low, 0 V.
+    // ngspice 47 completes the run too. Its corners lie a little further apart than what the run counts as one.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const answers = try answer(arena.allocator(), "edge\nv1 s 0 pulse(0 1 1n 0.1n 0.1n 0.4n 1e6)\nr1 s a 50\nc1 a 0 1p\n.tran 0.4 20\n");
+    try testing.expectEqual(.complete, answers.statuses[0]);
+    try testing.expectEqual(@as(f64, 20), try last(answers.results[0], "time"));
+    try testing.expectApproxEqAbs(@as(f64, 0), try last(answers.results[0], "v(a)"), 1e-3);
+}
+
+test "a transient that gives up says when, how little its last steps brought, and which node moved most" {
+    // Oracle: by hand. The switch closes at 0.5 V, which the source passes at 5 ns, and its closing pulls `b` under where it opens;
+    // `quiet` hangs on nothing that moves. The load draws the root of its own node, which has no charge left at 1 us, and there
+    // the ramp of `s` moves more than `a`, but a source gives it. ngspice 47 says "Timestep too small" and its time.
+    const Case = struct { []const u8, u32, []const []const u8 };
+    for ([_]Case{
+        .{ "switch\nv1 a 0 pwl(0 0 10n 1)\nr1 a b {rr}\ns1 b 0 b 0 sw\n.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg\nv2 quiet 0 5\nr2 quiet 0 1k\n.param rr=1\n.tran 0.1n 20n\n.step param rr list 380\n", 9, &.{ "time step too small at 5.0", "e-9 s in the run with rr=380, for the last 10,000 steps together advanced only ", "e-17 s. v(b) still moved most" } },
+        .{ "load\nv1 s 0 pwl(0 1 1u 0 3u 0)\nr1 s a 1k\nc1 a 0 1p\nb1 a 0 i=sqrt(v(a))*1m\n.tran 10n 3u\n", 6, &.{ "time step too small at 1.0", "e-6 s. v(a) still moved most" } },
+    }) |case| {
+        const deck, const line, const parts = case;
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const answers = try answerWith(arena.allocator(), &notes, deck);
+        try testing.expect(answers.statuses[0] != .complete);
+        // No state is steady past 5 ns, so the switch's run ends there and does not go on for ever (docs/DECISIONS.md SC19).
+        try testing.expect(try last(answers.results[0], "time") < 1.01e-6);
+        errdefer for (notes.rows.items) |note| std.debug.print("{d}: {s}\n", .{ note.line, note.text });
+        try testing.expectEqual(1, notes.rows.items.len);
+        try testing.expectEqual(line, notes.rows.items[0].line);
+        for (parts) |part| try testing.expect(std.mem.find(u8, notes.rows.items[0].text, part) != null);
+    }
 }
 
 test "an edge far shorter than a step starts where the deck says, whatever the length of the run" {
