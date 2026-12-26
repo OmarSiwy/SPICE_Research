@@ -319,7 +319,7 @@ fn sayLoop(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run
 /// was cancelled says what it waited for: a period, or the operating point it starts from.
 fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
     const files = &deck.outline.files;
-    for (report.statuses, report.refusals, report.waited, job.asks) |status, refusal, waited, asked| {
+    for (report.statuses, report.refusals, report.waited, report.continuation, job.asks) |status, refusal, waited, climb, asked| {
         if (refusal != null) continue;
         const control = deck.outline.controls.items[asked.control];
         if (status == .failed and asked.shape == .harmonics) {
@@ -331,14 +331,24 @@ fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
             else
                 try notes.warn(files, .unsettled, control.card, "no period was found with {d} harmonics, the most there are: ask for a '.pss'", .{given});
         }
+        if (status == .failed and (control.kind == .op or control.kind == .dc)) try notes.warn(files, .unsettled, control.card, "no operating point was found{s}", .{try missedAt(notes.arena.allocator(), job, climb.unbalanced)});
         const needed = waited orelse continue;
-        if (needed.analysis == comptime run.tagOf("op"))
-            try notes.warn(files, .unsettled, control.card, "it starts from the circuit at rest, and no operating point was found", .{})
-        else if (needed.analysis == comptime run.tagOf("pss")) switch (control.kind) {
+        if (needed.query.analysis == comptime run.tagOf("op"))
+            try notes.warn(files, .unsettled, control.card, "it starts from the circuit at rest, and no operating point was found{s}", .{try missedAt(notes.arena.allocator(), job, needed.unbalanced)})
+        else if (needed.query.analysis == comptime run.tagOf("pss")) switch (control.kind) {
             .pac, .pnoise => try notes.warn(files, .unsettled, control.card, "the period this is about was not found, with up to {d} harmonics, the most there are", .{periodic.harmonics_max}),
             else => try notes.warn(files, .unsettled, control.card, "the period of the '.hb' this stands on was not found", .{}),
         };
     }
+}
+
+/// Where a climb that found no operating point gave up, for the end of a sentence; empty where every row balances there.
+fn missedAt(arena: Allocator, job: *const Job, unbalanced: anytype) Allocator.Error![]const u8 {
+    const missing = unbalanced orelse return "";
+    if (missing.unknown >= job.built.circuit.nodeCount()) return ": the last point tried does not balance inside a device or at a source";
+    const name = job.built.circuit.nodeName(.from(missing.unknown));
+    if (!std.math.isFinite(missing.amount)) return std.fmt.allocPrint(arena, ": the last point tried has no number at {s}", .{name});
+    return std.fmt.allocPrint(arena, ": at the last point tried {e:.2} A at {s} have nowhere to go", .{ @abs(missing.amount), name });
 }
 
 /// Says of a small signal or a noise about a period at which frequency it ended before its sweep did.
