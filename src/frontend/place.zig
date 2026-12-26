@@ -109,8 +109,8 @@ pub const Placer = struct {
     /// Of the body at hand, per coupled coil what stands before it.
     wires: std.ArrayList(Wire) = .empty,
     impedances: std.ArrayList(Port) = .empty,
-    /// Of the body at hand, per row of `Variant.felt` the node whose volts are that current.
-    felt: std.ArrayList(NodeId) = .empty,
+    /// Of the body at hand, the node of each row of `Variant.inner`.
+    inner: std.ArrayList(NodeId) = .empty,
 
     /// Places variant `row`, its ports at `base` of `placer.ports`. It calls
     /// itself once a level, and the elaborator bounds the levels.
@@ -127,8 +127,12 @@ pub const Placer = struct {
         if (base == 0 and placer.path.items.len == 0) try placer.putGlobals();
         const nodes: Nodes = .{ .placer = placer, .template = template, .ranks = extent.ranks, .first = first, .base = base };
 
-        try placer.felt.resize(placer.arena, variant.felt.len);
-        for (placer.felt.items, variant.felt) |*node, one| node.* = try placer.own(template.of('v').place[one.row]);
+        try placer.inner.resize(placer.arena, variant.inner.len);
+        for (placer.inner.items, variant.inner, 0..) |*node, one, nth| node.* = try placer.marked(one.place, nth);
+        for (placer.inner.items, variant.inner) |node, one| if (one.letter == 0) {
+            try placer.putFormula(one.placed, .{ node, core.circuit.ground }, nodes, one.place);
+            try placer.hide(one.placed.card);
+        };
 
         const resistors = template.of('r');
         for (resistors.node, variant.values[0], resistors.place, 0..) |at, ohms, place, which| {
@@ -167,6 +171,7 @@ pub const Placer = struct {
                 try placer.fault(.value, place, "{e} henries: a coil has an inductance above zero, or of zero where no K names it", .{henries});
             }
             var ends = nodes.pair(at);
+            ends[1] = try placer.metered(variant, 'l', which, ends[1]);
             if (rank != outlines.none) {
                 placer.wires.items[rank] = try placer.putWire(coupled, ends, place);
                 ends[0] = placer.wires.items[rank].behind;
@@ -239,22 +244,16 @@ pub const Placer = struct {
             // Whoever follows this source's current stands in line behind it.
             for ("fhw") |letter| {
                 const followers = variant.template.of(letter);
-                for (followers.tail, followers.place, followers.node) |tail, there, first| {
+                for (followers.tail, followers.place, followers.node, 0..) |tail, there, first, own_row| {
                     const placed = variant.devices[letter - 'a'][tail];
                     if (placed.sensed != row) continue;
                     const felt = try placer.own(there);
-                    const a, const b = nodes.pair(first);
+                    const a, const b = .{ nodes.of(first), try placer.metered(variant, letter, own_row, nodes.of(first + 1)) };
                     if (letter == 'w') try placer.putSwitch(placed, .{ a, b }, .{ felt, minus }, there) else try placer.device(placed, &.{ a, b, felt, minus }, there, letter == 'h');
                     minus = felt;
                 }
             }
-            for (variant.felt, placer.felt.items) |one, volts| if (one.row == row) {
-                const felt = placer.builder.node(try placer.arena.print("{c}{c}{s}", .{ hidden, hidden, try placer.inPath(placer.elaborator.outline.files.wordAt(place)) }));
-                try placer.device(.{ .card = one.card, .parallel = 1 }, &.{ volts, ground, felt, minus }, place, true);
-                try placer.hide(one.card);
-                minus = felt;
-            };
-            try placer.putSource(source, plus, minus, place, false);
+            try placer.putSource(source, plus, try placer.metered(variant, 'v', row, minus), place, false);
         }
         const currents = variant.template.of('i');
         for (currents.node, variant.currents, variant.drivers, currents.place) |at, source, driver, place| {
@@ -329,11 +328,11 @@ pub const Placer = struct {
 
     fn putDevices(placer: *Placer, variant: *const Variant, letter: u8, nodes: Nodes) Error!void {
         const rows = variant.template.of(letter);
-        for (rows.node, rows.tail, rows.place) |at, tail, place| {
+        for (rows.node, rows.tail, rows.place, 0..) |at, tail, place, row| {
             const placed = variant.devices[letter - 'a'][tail];
             if (placed.sensed != outlines.none) continue; // placed with the source it follows
             if (placed.is_formula) {
-                try placer.putFormula(placed, nodes.pair(at), nodes, place);
+                try placer.putFormula(placed, .{ nodes.of(at), try placer.metered(variant, letter, row, nodes.of(at + 1)) }, nodes, place);
                 continue;
             }
             // A card's nodes past the terminals of its model are ground; a terminal past those of its card is a temperature,
@@ -342,6 +341,7 @@ pub const Placer = struct {
             var terminals: [5]NodeId = undefined;
             const written = @min(count, templates.references(letter));
             for (terminals[0..written], 0..) |*terminal, node| terminal.* = nodes.of(@intCast(at + node));
+            if (letter == 'e') terminals[1] = try placer.metered(variant, letter, row, terminals[1]);
             if (count > written) terminals[written] = if (placer.cards[placed.card].grounded >> @intCast(written) & 1 == 1) core.circuit.ground else try placer.own(place);
             if (letter == 's') try placer.putSwitch(placed, terminals[0..2].*, terminals[2..4].*, place) else try placer.device(placed, terminals[0..count], place, letter == 'e');
         }
@@ -382,21 +382,22 @@ pub const Placer = struct {
         terminals[0..2].* = ends;
         for (terminals[2..][0..placed.controls.len], placed.controls) |*terminal, control| terminal.* = nodes.numbered(control);
         // One that gives volts solves for its current.
-        const is_volts = layout.unknown_count > layout.terminal_count;
-        // The first piece has the element's name, and its first node where they are in series.
-        if (is_volts and placed.rest.len > 0) terminals[1] = try placer.piece(place, 0);
-        try placer.device(placed, &terminals, place, is_volts);
-        for (placed.rest, 1..) |next, nth| {
-            if (is_volts) terminals[0..2].* = .{ terminals[1], if (nth == placed.rest.len) ends[1] else try placer.piece(place, nth) };
-            @memset(terminals[2..], core.circuit.ground);
-            for (terminals[2..][0..next.controls.len], next.controls) |*terminal, control| terminal.* = nodes.numbered(control);
-            try placer.device(next, &terminals, place, is_volts);
-            if (is_volts or placer.elaborator.settings.names) try placer.hide(next.card);
-        }
+        try placer.device(placed, &terminals, place, layout.unknown_count > layout.terminal_count);
     }
 
-    /// The node behind piece `nth` of a source in series.
-    fn piece(placer: *Placer, place: Place, nth: usize) Allocator.Error!NodeId {
+    /// Where element `row` of `letter` ends that would end at `minus`: behind an ammeter, if a formula follows its current.
+    fn metered(placer: *Placer, variant: *const Variant, letter: u8, row: usize, minus: NodeId) Error!NodeId {
+        for (variant.inner, placer.inner.items, 0..) |one, volts, nth| if (one.letter == letter and one.row == row) {
+            const felt = try placer.marked(one.place, variant.inner.len + nth);
+            try placer.device(one.placed, &.{ volts, core.circuit.ground, felt, minus }, one.place, true);
+            try placer.hide(one.placed.card);
+            return felt;
+        };
+        return minus;
+    }
+
+    /// The `nth` of the nodes of the reader's own that formulas want in a body, for the element at `place`.
+    fn marked(placer: *Placer, place: Place, nth: usize) Allocator.Error!NodeId {
         return placer.builder.node(try placer.arena.print("{c}{s}#{d:0>5}", .{ hidden, try placer.inPath(placer.elaborator.outline.files.wordAt(place)), nth }));
     }
 
@@ -457,13 +458,13 @@ const Nodes = struct {
 
     /// The node that the template numbers `node`.
     inline fn numbered(nodes: Nodes, node: u32) NodeId {
-        if (node < templates.current_bit) {
+        if (node < templates.inner_bit) {
             const rank = if (nodes.ranks.len == 0) node else nodes.ranks[node];
             // A call may name a node nothing touches; nothing inside asks for it either.
             return if (rank == outlines.none) core.circuit.ground else .from(nodes.first + rank);
         }
         if (node == templates.ground) return core.circuit.ground;
-        if (node & ~(templates.current_bit - 1) == templates.current_bit) return nodes.placer.felt.items[node & ~templates.current_bit];
+        if (node & ~(templates.inner_bit - 1) == templates.inner_bit) return nodes.placer.inner.items[node & ~templates.inner_bit];
         if (node & templates.global_bit != 0) return nodes.placer.globals[node & ~templates.global_bit];
         const port = nodes.base + (node & ~templates.port_bit);
         assert(port < nodes.placer.ports.items.len);
@@ -516,10 +517,9 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
                 const placed = variant.devices[letter - 'a'][tail];
                 counts[placed.card] += times;
                 if (placed.lead != outlines.none) counts[placed.lead] += times;
-                for (placed.rest) |piece| counts[piece.card] += times;
             }
         }
-        for (variant.felt) |one| counts[one.card] += times;
+        for (variant.inner) |one| counts[one.placed.card] += times;
         if (variant.coupled.count > 0) {
             counts[variant.coupled.wire] += times * variant.coupled.count;
             counts[variant.coupled.source] += times * (variant.coupled.shares.len + if (variant.coupled.is_tight) 0 else variant.coupled.count);

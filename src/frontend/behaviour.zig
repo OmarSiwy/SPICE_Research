@@ -60,6 +60,9 @@ const Extra = enum { m, tc1, tc2, temp, dtemp, reciproctc };
 /// What a POLY follows: two nodes, or a voltage source and zero.
 const Input = [2]Key;
 
+/// The letters whose elements have a current that a formula may follow, as in ngspice.
+const measured = "vehlb";
+
 /// The most a POLY follows.
 const inputs_max = 64;
 
@@ -333,31 +336,11 @@ fn polynomialAt(elaborator: *Elaborator, template: *const Template, letter: u8, 
     const coefficients = try numbersOf(elaborator, cursor, &several);
     if (coefficients.len == 0) return elaborator.refuse(.form, place, "a poly({d}) without coefficients: fewer nodes or sources than it follows, or none behind them", .{inputs.len});
     if (coefficients.len == 1) try told(elaborator, place, "the one coefficient of this poly is a constant, as in ngspice; SPICE 2 and HSPICE take it for the slope: write a 0 before it if that is meant", .{});
-    const terms = try polynomials.termsOf(elaborator.arena, inputs.len, coefficients);
-    const made = try pieces(elaborator, template, givenBy(letter), inputs, terms, if (givenBy(letter) == .volts) 1 else several, place);
-    var first = made[0];
-    first.rest = made[1..];
-    return first;
-}
-
-/// The cards of `terms`: one where they fit in one, else those of each half.
-fn pieces(elaborator: *Elaborator, template: *const Template, gives: Quantity, inputs: []const Input, terms: []const polynomials.Term, sides: f64, place: Place) Error![]Placed {
-    const arena = elaborator.arena;
     var formula: Formula = .{};
-    const values = try arena.alloc(f64, inputs.len);
-    for (values, inputs, 0..) |*value, input, nth| {
-        const is_read = for (terms) |term| {
-            if (term.powers[nth] != 0) break true;
-        } else false;
-        value.* = if (!is_read) 0 else if (input[1] == 0) try formula.current(arena, input[0]) else try formula.voltage(arena, input[0], input[1]);
-    }
-    const value = try scaled(elaborator, &formula, try polynomials.sum(&formula, arena, values, terms), sides);
-    if (terms.len < 2 or formula.fits(arena, value) catch |err| return err) return arena.dupe(Placed, &.{try cardOf(elaborator, template, gives, &formula, value, place)});
-    const half = terms.len / 2;
-    return std.mem.concat(arena, Placed, &.{
-        try pieces(elaborator, template, gives, inputs, terms[0..half], sides, place),
-        try pieces(elaborator, template, gives, inputs, terms[half..], sides, place),
-    });
+    const values = try elaborator.arena.alloc(f64, inputs.len);
+    for (values, inputs) |*value, input| value.* = if (is_voltage) try formula.voltage(elaborator.arena, input[0], input[1]) else try formula.current(elaborator.arena, input[0]);
+    const value = try polynomials.sum(&formula, elaborator.arena, values, try polynomials.termsOf(elaborator.arena, inputs.len, coefficients));
+    return cardOf(elaborator, template, givenBy(letter), &formula, try scaled(elaborator, &formula, value, if (givenBy(letter) == .volts) 1 else several), place);
 }
 
 /// The pairs at the cursor, and the line through them at `x`, a value of `formula`.
@@ -387,8 +370,8 @@ fn scaled(elaborator: *Elaborator, formula: *Formula, value: f64, factor: f64) E
     return if (factor == 1) value else formula.record(elaborator.arena, .times, &.{ value, factor });
 }
 
-/// The card of `bsource.va` that gives `value`, and the nodes it follows.
-fn cardOf(elaborator: *Elaborator, template: *const Template, gives: Quantity, formula: *const Formula, value: f64, place: Place) Error!Placed {
+/// The card of `bsource.va` that gives `value`, and the nodes it follows. What it has no room for is worked out at nodes of its own.
+fn cardOf(elaborator: *Elaborator, template: *const Template, gives: Quantity, formula: *Formula, value: f64, place: Place) Error!Placed {
     const arena = elaborator.arena;
     const name = switch (gives) {
         .volts => "bsource",
@@ -396,28 +379,39 @@ fn cardOf(elaborator: *Elaborator, template: *const Template, gives: Quantity, f
         .coulombs => "bsource_q",
     };
     const kind = models.kindOf(name) orelse return elaborator.refuse(.unsupported, place, "this build has no model '{s}', which computes a formula (zig build -Dmodels=... names those it has)", .{name});
-    if (formula.controls.items.len > formulas.controls_max) return elaborator.refuse(.unsupported, place, "a formula of the voltages and currents of more than {d} nodes and sources is not built", .{formulas.controls_max});
-    const parameters = formula.tape(arena, value) catch |err| return switch (err) {
-        error.TooLong => elaborator.refuse(.unsupported, place, "a formula of more than 64 operations, 32 numbers or 16 brackets in each other is not built", .{}),
-        error.OutOfMemory => error.OutOfMemory,
+    // Every round leaves the formula shorter by what it takes out.
+    const tape = while (true) {
+        break formula.tape(arena, value) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.TooLong => {
+                const part = try formula.largest(arena, value) orelse return elaborator.refuse(.unsupported, place, "a table of more than 15 pairs is not built", .{});
+                const placed = try cardOf(elaborator, template, .volts, formula, part, place);
+                try elaborator.inner.append(arena, .{ .placed = placed, .place = place });
+                try formula.replace(arena, part, elaborator.inner.items.len - 1);
+                continue;
+            },
+        };
     };
-    const controls = try arena.alloc(u32, formula.controls.items.len);
-    for (controls, formula.controls.items) |*control, one| {
-        control.* = if (one.is_current) try feltAt(elaborator, template, one.name, place) else template.numberOf(elaborator.outline, one.name) orelse return elaborator.refuse(.unknown, place, "its formula follows node '{s}', which no element of this body is at", .{names.spelled(&one.name)});
-    }
-    const model = try elaborator.cards.own(kind, 'b', parameters, place);
+    const controls = try arena.alloc(u32, tape.controls.len);
+    for (controls, tape.controls) |*control, one| control.* = switch (one.what) {
+        .volts => template.numberOf(elaborator.outline, one.name) orelse return elaborator.refuse(.unknown, place, "its formula follows node '{s}', which no element of this body is at", .{names.spelled(&one.name)}),
+        .amperes => try feltAt(elaborator, template, one.name, place),
+        .part => templates.inner_bit | @as(u32, @intCast(one.name)),
+    };
+    const model = try elaborator.cards.own(kind, 'b', tape.parameters, place);
     return .{ .card = try elaborator.cards.add(model, &.{}, place), .parallel = 1, .controls = controls, .is_formula = true };
 }
 
-/// The number of the node whose volts are the amperes of source `called`.
+/// The number of the node whose volts are the amperes through the element `called`.
 fn feltAt(elaborator: *Elaborator, template: *const Template, called: Key, place: Place) Error!u32 {
-    const row = try followed(elaborator, template, called, place);
-    const at = for (elaborator.felt.items, 0..) |known, at| {
-        if (known.row == row) break at;
-    } else at: {
-        const there = template.of('v').place[row];
-        try elaborator.felt.append(elaborator.arena, .{ .row = row, .card = try elaborator.linear('h', 1, 1, there, there) });
-        break :at elaborator.felt.items.len - 1;
-    };
-    return templates.current_bit | @as(u32, @intCast(at));
+    // ponytail: one element after the other, as `followed`.
+    const letter: u8, const row: u32 = found: for (measured) |letter| {
+        for (template.of(letter).place, 0..) |there, row| {
+            if (names.of(elaborator.outline.files.wordAt(there)) == called) break :found .{ letter, @intCast(row) };
+        }
+    } else return elaborator.refuse(.unknown, place, "no V, E, H, L or B of this body is called '{s}', whose current its formula follows", .{names.spelled(&called)});
+    for (elaborator.inner.items, 0..) |known, at| if (known.letter == letter and known.row == row) return templates.inner_bit | @as(u32, @intCast(at));
+    const there = template.of(letter).place[row];
+    try elaborator.inner.append(elaborator.arena, .{ .letter = letter, .row = row, .placed = .{ .card = try elaborator.linear('h', 1, 1, there, there), .parallel = 1 }, .place = there });
+    return templates.inner_bit | @as(u32, @intCast(elaborator.inner.items.len - 1));
 }

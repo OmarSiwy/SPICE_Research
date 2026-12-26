@@ -13,7 +13,7 @@
 //! - `pub const absolute_zero`: in degrees Celsius.
 //! - `pub const Settings = struct`: what options say of values.
 //! - `pub const Placed = struct`: a card and its devices side by side.
-//! - `pub const Felt = struct`: a source's current as the volts of a node.
+//! - `pub const Inner = struct`: a node of the reader's own that formulas follow.
 //! - `pub const Start = struct`: where a capacitor or a coil starts.
 //! - `pub const Variant = struct`: a body called with one set of values.
 //! - `pub const device_letters`: the elements that are cards of the engine's models.
@@ -108,12 +108,11 @@ pub const Placed = struct {
     is_formula: bool = false,
     is_beside: bool = false,
     controls: []const u32 = &.{},
-    /// What of the formula had no room in the card: side by side with it where they are amperes, in series where they are volts.
-    rest: []const Placed = &.{},
 };
 
-/// The current of voltage source `row` as the volts of a node, for the formulas that follow it: `card` is an H of gain 1.
-pub const Felt = struct { row: u32, card: u32 };
+/// A node of the reader's own that formulas follow. Its volts are the amperes of row `row` of the elements of `letter`, `placed` an H of
+/// gain 1; or with no letter what a part of a formula comes to, for which the card of the whole had no room.
+pub const Inner = struct { letter: u8 = 0, row: u32 = 0, placed: Placed, place: Place };
 
 /// Row `row` of a body's capacitors (`c`) or coils (`l`) starts at `value`, volts or amperes: its `ic`.
 pub const Start = struct { letter: u8, row: u32, value: f64 };
@@ -151,7 +150,7 @@ pub const Variant = struct {
     /// Per rank of a call's text the variant called.
     calls: []const u32 = &.{},
     coupled: coupling.Coupled = .{},
-    felt: []const Felt = &.{},
+    inner: []const Inner = &.{},
     /// Per rank of a line's text what it is made of.
     ladders: []const ladder.Ladder = &.{},
     lines: [line.letters.len][]const line.Line = @splat(&.{}),
@@ -183,7 +182,7 @@ pub const Elaborator = struct {
     known: std.AutoHashMapUnmanaged(Call, u32) = .empty,
     depth: u32 = 0,
     /// Of the body at hand, until its own elements are read.
-    felt: std.ArrayList(Felt) = .empty,
+    inner: std.ArrayList(Inner) = .empty,
 
     /// Evaluates the deck's body and all it calls. The deck's own is the last of `order`.
     pub fn run(elaborator: *Elaborator) Error!void {
@@ -264,7 +263,7 @@ pub const Elaborator = struct {
             try behaviour.flickered(elaborator, &made, flickering.items);
         }
         for (device_letters) |letter| made.devices[letter - 'a'] = try elaborator.devicesOf(template, letter, parallel, &made.bound);
-        made.felt = try elaborator.felt.toOwnedSlice(elaborator.arena);
+        made.inner = try elaborator.inner.toOwnedSlice(elaborator.arena);
         made.calls = try calls.of(elaborator, template, parallel);
         made.coupled = coupling.of(elaborator, template, made.values[2]) catch |err| switch (err) {
             error.Refused => .{},
