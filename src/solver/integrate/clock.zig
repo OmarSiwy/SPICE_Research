@@ -144,7 +144,10 @@ pub const Unresolved = struct {
     first: f64 = 0,
     /// The run's shortest step, in seconds.
     shortest: f64 = 0,
-    /// Rows of them, each behind a longer step; 0 for none. As wide as its neighbours: reports are compared by their bytes.
+    /// The time to which the last went, in seconds.
+    last: f64 = 0,
+    /// Places where they stood, more than twenty shortest steps apart; 0 for none. As wide as its neighbours: reports are compared by
+    /// their bytes.
     places: u64 = 0,
 };
 
@@ -322,8 +325,7 @@ const room = 100.0;
 
 /// The attempt `state` takes from its proposed step, and its weights. The
 /// step is at most the lane's longest, clipped onto the next of
-/// `breakpoints` (the lane's, its end last; merged within the grid's
-/// `merge`) or onto the time it is aimed at. The weights are backward
+/// `breakpoints` (the lane's, its end last) or onto the time it is aimed at. The weights are backward
 /// Euler's at order 1, else the lane's method's, from the attempt's step and
 /// the last step taken. The first iterate's factor is the attempt's step over
 /// the last step taken, 0 before the first accepted step (ESpice `host_ops.zig`).
@@ -336,7 +338,7 @@ pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { Stat
     // A step that was refused here (its target still ahead) is not stretched onto the breakpoint: it would be the refused one again.
     // One that was stretched has its target ahead, for it always moves the time (`events.breakpoints`' test).
     if (state.target > state.time and clipped.step > state.proposed) clipped = .{ .step = @min(clipped.step / 2, state.proposed), .lands = false };
-    next.target = if (clipped.lands) breakpointAfter(breakpoints, state.time, lane.grid.merge) else state.time + clipped.step;
+    next.target = if (clipped.lands) breakpoints[events.breakpoints.ahead(breakpoints, state.time)] else state.time + clipped.step;
     if (state.aimed <= next.target) {
         clipped = .{ .step = state.aimed - state.time, .lands = true };
         next.target = state.aimed;
@@ -372,7 +374,6 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     }
     const step = state.step;
     const first = state.accepted == 0;
-    const grid = gridAt(lane, state.time);
     var judged: policy.Verdict = switch (lane.kind) {
         .ngspice => if (outcome.converged) policy.judge(state.order, step, outcome.bound, outcome.promoted, first) else policy.afterFailure(step),
         .fixed => if (outcome.converged) .{ .accept = true, .next = lane.print_step, .order = lane.method.order() } else policy.afterFailure(step),
@@ -380,10 +381,12 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     // What is there is shorter than the run resolves: Newton has its point, and only the error asks for a step that there is not. Not
     // where the shortest step is lost beside the time: two points would share one. The next is of order 2, but behind a corner: a row
     // of backward Euler's would damp away what rings.
+    const grid = if (judged.accept) lane.grid else gridAt(lane, breakpoints, state.time, !outcome.converged);
     if (!judged.accept and outcome.converged and step <= grid.step_min and state.target > state.time and !std.math.isNan(outcome.bound)) {
         judged = .{ .accept = true, .next = step, .order = 2 };
-        if (next.unresolved.places == 0) next.unresolved = .{ .first = state.time, .shortest = grid.step_min };
-        next.unresolved.places += @intFromBool(next.unresolved.places == 0 or state.taken > grid.step_min);
+        if (next.unresolved.places == 0) next.unresolved = .{ .first = state.time, .shortest = lane.grid.step_min };
+        next.unresolved.places += @intFromBool(next.unresolved.places == 0 or state.time > next.unresolved.last + 20 * lane.grid.step_min);
+        next.unresolved.last = state.target;
     }
     // An event inside a step that stands either ends it there or sends it back.
     if (judged.accept) switch (outcome.event) {
@@ -403,12 +406,14 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     next.order = judged.order;
     if (!judged.accept) {
         next.rejected += 1;
-        if (first and lane.given and !state.anew and judged.next < room * grid.step_min) {
+        // An event may have sent back a step that stood.
+        const refused = gridAt(lane, breakpoints, state.time, !outcome.converged);
+        if (first and lane.given and !state.anew and judged.next < room * refused.step_min) {
             const rejected = next.rejected;
             next = .init(lane, breakpoints[0]);
             next.anew = true;
             next.rejected = rejected;
-        } else if (policy.floor(judged.next, step, grid)) |shorter| {
+        } else if (policy.floor(judged.next, step, refused)) |shorter| {
             next.proposed = shorter;
         } else next.status = .failed;
         return .{ next, .rejected };
@@ -426,13 +431,15 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     if (next.lands) switch (lane.kind) {
         .ngspice => {
             next.order = 1;
-            const gap = if (next.time < lane.end) breakpointAfter(breakpoints, next.time, lane.grid.merge) - next.time else next.proposed;
+            const gap = if (next.time < lane.end) breakpoints[events.breakpoints.ahead(breakpoints, next.time)] - next.time else next.proposed;
             next.proposed = policy.afterLanding(next.proposed, next.saved, gap, lane.grid);
         },
         .fixed => {},
     };
     if (next.accepted % policy.look_every == 0) {
-        if (policy.creeps(next.time - state.seen_time, lane.grid)) next.status = .failed;
+        // Not while it passes corners of its sources: those end, and it is they that make its steps short.
+        const passed = events.breakpoints.ahead(breakpoints, next.time) - events.breakpoints.ahead(breakpoints, state.seen_time);
+        if (passed == 0 and policy.creeps(next.time - state.seen_time, lane.grid)) next.status = .failed;
         next.seen_time = next.time;
     }
     if (next.time >= lane.end - lane.grid.merge) next.status = .done;
@@ -441,24 +448,17 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
 
 // ---- private ----
 
-/// The grid of `lane` at `time`. A run from given voltages that has not come `room` of its shortest steps yet may take shorter ones, down to that part of its
-/// first: where the longest step is over 10 ms the grid's own shortest is longer than that, and a hundred of them longer than a cell's own time.
-fn gridAt(lane: Lane, time: f64) policy.Grid {
+/// The grid by which `lane` shortens a step it refuses at `time`. A run from given voltages that has not come `room` of its shortest steps yet may take
+/// shorter ones, down to that part of its first: where the longest step is over 10 ms the grid's own shortest is longer than that, and a hundred of them
+/// longer than a cell's own time. Between corners nearer than twenty of the shortest steps the step was no choice of the run (`policy.afterLanding`): there
+/// the error may ask for a tenth of their distance, and where Newton `failed` it comes down to a thousandth, as long as that moves the time (DECISIONS SC23).
+fn gridAt(lane: Lane, breakpoints: []const f64, time: f64, failed: bool) policy.Grid {
     var grid = lane.grid;
     if (lane.given and time < room * grid.step_min) grid.step_min = @min(grid.step_min, first_given / room);
+    const next = events.breakpoints.ahead(breakpoints, time);
+    const apart = breakpoints[next] - if (next > 0) breakpoints[next - 1] else 0;
+    if (apart < 20 * lane.grid.step_min) grid.step_min = @min(grid.step_min, @max(apart / @as(f64, if (failed) 1000 else 10), 1e-15 * breakpoints[next]));
     return grid;
-}
-
-/// The first breakpoint past `now` by more than `merge`. Asserts there is
-/// one: a running lane's end is its last breakpoint.
-fn breakpointAfter(breakpoints: []const f64, now: f64, merge: f64) f64 {
-    const next = std.sort.partitionPoint(f64, breakpoints, now + merge, struct {
-        fn reached(time: f64, breakpoint: f64) bool {
-            return breakpoint <= time;
-        }
-    }.reached);
-    assert(next < breakpoints.len);
-    return breakpoints[next];
 }
 
 // ---- tests ----
@@ -571,11 +571,11 @@ test "a step at the shortest length stands where the error alone refuses it, and
             state, _ = propose(lane, &.{50}, state);
             state, _ = verdict(lane, &.{50}, state, .{ .converged = true, .bound = 0.1 * state.step, .promoted = 0 });
         } else return error.NoEnd;
-        // All that was one place. Behind a step that was longer again it is a second.
+        // All that was one place. More than twenty of the shortest steps on it is a second.
         if (converged) {
             try testing.expectEqual(1, state.unresolved.places);
             state.status = .running;
-            for ([_]f64{ 2 * lane.grid.step_min, lane.grid.step_min }) |step| {
+            for ([_]f64{ 30 * lane.grid.step_min, lane.grid.step_min }) |step| {
                 state.proposed = step;
                 state, _ = propose(lane, &.{50}, state);
                 state, _ = verdict(lane, &.{50}, state, .{ .converged = true, .bound = if (step > lane.grid.step_min) step else 0.1 * step, .promoted = step });
@@ -604,7 +604,51 @@ test "in a young run from given volts a step the error refuses is shortened befo
             if (result == .accepted) break;
         } else return error.NoEnd;
         try testing.expectApproxEqRel(stands, state.taken, 1e-9);
-        try testing.expectApproxEqRel(stands, state.unresolved.shortest, 1e-9);
+        // What is told is the run's own shortest step, whatever holds for the moment.
+        try testing.expectEqual(lane.grid.step_min, state.unresolved.shortest);
+    }
+}
+
+test "between near corners a step is split below the shortest, by the error to a tenth of their distance and for Newton further" {
+    // Oracle: by hand. Of a run of 50 s the shortest step is 1e-11 s. Behind a corner at 25 s with the next 5e-11 s on, the step is a
+    // tenth of that, 5e-12, and Newton fails on it: an eighth each time, 6.25e-13, 7.8e-14, then a thousandth of the distance,
+    // 5e-14, and there the run ends. Where Newton succeeds and the error asks for a tenth of the next step, 1e-11, that comes to 5e-12
+    // again, and there it stands. With the next corner 3e-10 s on, thirty of the shortest, it is 3e-11 and then 1e-11, the last.
+    const lane: Lane = .{ .end = 50, .print_step = 1, .grid = .of(1), .kind = .ngspice, .method = .gear2 };
+    for ([_]struct { f64, []const f64 }{ .{ 25 + 5e-11, &.{ 5e-12, 6.25e-13, 7.8125e-14, 5e-14 } }, .{ 25 + 3e-10, &.{ 3e-11, 1e-11 } } }) |case| {
+        const second, const tries = case;
+        const corners = [_]f64{ 25, second, 50 };
+        var state: State = .init(lane, 25);
+        state.accepted = 10;
+        state.time = 24.5;
+        state.target = 24.5;
+        state.taken = 0.5;
+        state.proposed = 0.6;
+        state, _ = propose(lane, &corners, state);
+        state, _ = verdict(lane, &corners, state, .{ .converged = true, .bound = 1, .promoted = 1 });
+        try testing.expectEqual(25, state.time);
+        for (tries) |wanted| {
+            try testing.expectEqual(Status.running, state.status);
+            state, _ = propose(lane, &corners, state);
+            // The time tells 3.6e-15 s apart there, and the distance of the corners is a rounding off.
+            try testing.expectApproxEqRel(wanted, state.step, 1e-3);
+            state, _ = verdict(lane, &corners, state, .{ .converged = false, .bound = 0, .promoted = 0 });
+        }
+        try testing.expectEqual(Status.failed, state.status);
+        if (tries.len == 2) continue;
+        state = .init(lane, 25);
+        state.accepted = 10;
+        state.time = 25;
+        state.target = 25;
+        state.taken = 0.5;
+        state.proposed = 5e-12;
+        for ([_]struct { f64, f64, Result }{ .{ 5e-12, 1, .accepted }, .{ 1e-11, 1e-12, .rejected }, .{ 5e-12, 5e-13, .accepted } }) |step| {
+            state, _ = propose(lane, &corners, state);
+            try testing.expectApproxEqRel(step[0], state.step, 1e-3);
+            state, const result = verdict(lane, &corners, state, .{ .converged = true, .bound = step[1], .promoted = step[1] });
+            try testing.expectEqual(step[2], result);
+        }
+        try testing.expectEqual(1, state.unresolved.places);
     }
 }
 

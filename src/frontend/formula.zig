@@ -12,19 +12,21 @@
 //! - `pub const Code = enum(u8)`: an operation, numbered as `bsource.va` has it.
 //! - `pub const unwritten: f64`: what follows the circuit and has no row.
 //! - `pub fn isFollowing(value: f64) bool`
-//! - `pub const Control = struct`: a node, or a source whose current is followed.
+//! - `pub const Control = struct`: what a formula follows.
+//! - `pub const Tape = struct`: what one card is given.
 //! - `pub const Formula = struct`
 //!     - `pub fn record(formula: *Formula, arena: Allocator, code: Code, of: []const f64) Allocator.Error!f64`
 //!     - `pub fn voltage(formula: *Formula, arena: Allocator, plus: Key, minus: Key) Allocator.Error!f64`
-//!     - `pub fn current(formula: *Formula, arena: Allocator, source: Key) Allocator.Error!f64`
+//!     - `pub fn current(formula: *Formula, arena: Allocator, element: Key) Allocator.Error!f64`
 //!     - `pub fn table(formula: *Formula, arena: Allocator, x: f64, width: f64, pairs: []const f64) Allocator.Error!f64`
 //!     - `pub fn power(formula: *Formula, arena: Allocator, base: f64, exponent: f64) Allocator.Error!?f64`
 //!     - `pub fn call(formula: *Formula, arena: Allocator, function: Builtin, given: []const f64) Allocator.Error!?f64`
 //!     - `pub fn charge(formula: *Formula, arena: Allocator, farads: f64, plus: Key, minus: Key) Allocator.Error!?f64`
-//!     - `pub fn fits(formula: *const Formula, arena: Allocator, value: f64) Allocator.Error!bool`
-//!     - `pub fn tape(formula: *const Formula, arena: Allocator, value: f64) (Allocator.Error || error{TooLong})![]device.Parameter`
+//!     - `pub fn largest(formula: *const Formula, arena: Allocator, value: f64) Allocator.Error!?f64`
+//!     - `pub fn replace(formula: *Formula, arena: Allocator, part: f64, row: usize, more: f64) Allocator.Error!void`
+//!     - `pub fn atZero(formula: *const Formula, arena: Allocator, value: f64) Allocator.Error!f64`
+//!     - `pub fn tape(formula: *const Formula, arena: Allocator, value: f64) (Allocator.Error || error{TooLong})!Tape`
 //! - `pub const controls_max`: the nodes one card follows.
-//! - `pub const pairs_max`: the pairs of a table one card holds.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -32,13 +34,11 @@ const Allocator = std.mem.Allocator;
 const device = @import("device");
 const names = @import("names.zig");
 const Builtin = @import("builtin.zig").Builtin;
+const powerInSource = @import("builtin.zig").powerInSource;
 const Key = names.Key;
 
 /// The nodes one card of `bsource.va` follows.
 pub const controls_max = 8;
-
-/// The pairs of a table one card has numbers for, beside the width of its corners.
-pub const pairs_max = (numbers_max - 1) / 2;
 
 /// What follows the circuit with no row to give it: anything read where nothing is written down. What takes one is one.
 pub const unwritten: f64 = @bitCast(mark << 32 | std.math.maxInt(u32));
@@ -88,6 +88,36 @@ pub const Code = enum(u8) {
     /// Of the base's absolute value, to the number `of[1]`, with the base's sign.
     signed_power = 40,
 
+    /// What it makes of numbers; what it follows is zero, and a table no number.
+    fn of(code: Code, given: [3]f64) f64 {
+        const x, const y, const z = given;
+        return switch (code) {
+            .number, .across => 0,
+            .volts => y,
+            .minus => -x,
+            .not => @floatFromInt(@intFromBool(x == 0)),
+            .plus => x + y,
+            .less => x - y,
+            .times => x * y,
+            .over => x / y,
+            .whole_power, .signed_power => powerInSource(.pwr, x, y),
+            .power => powerInSource(.pwr, @abs(x), y),
+            .below => @floatFromInt(@intFromBool(x < y)),
+            .above => @floatFromInt(@intFromBool(x > y)),
+            .at_most => @floatFromInt(@intFromBool(x <= y)),
+            .at_least => @floatFromInt(@intFromBool(x >= y)),
+            .equal => @floatFromInt(@intFromBool(x == y)),
+            .unequal => @floatFromInt(@intFromBool(x != y)),
+            .both => @floatFromInt(@intFromBool(x != 0 and y != 0)),
+            .either => @floatFromInt(@intFromBool(x != 0 or y != 0)),
+            .select => if (x != 0) y else z,
+            .min => @min(x, y),
+            .max => @max(x, y),
+            inline .sqrt, .abs, .exp, .ln, .log10, .sin, .cos, .tan, .atan, .tanh, .floor, .ceil, .cosh, .sinh => |same| @field(Builtin, @tagName(same)).of(&.{x}),
+            .table => std.math.nan(f64),
+        };
+    }
+
     /// How many values it takes.
     fn arity(code: Code) u8 {
         return switch (code) {
@@ -99,8 +129,12 @@ pub const Code = enum(u8) {
     }
 };
 
-/// A node by its name, or a voltage source whose current a formula follows.
-pub const Control = struct { name: Key, is_current: bool = false };
+/// What a formula follows: the volts of a node or the amperes through an element, by its name; or what a part of the formula comes to, by
+/// its row of `Variant.inner`.
+pub const Control = struct { name: Key, what: enum { volts, amperes, part } = .volts };
+
+/// What one card is given: its parameters, and what each of its control nodes is.
+pub const Tape = struct { parameters: []device.Parameter, controls: []const Control };
 
 /// The operations of one expression, each after those it takes.
 pub const Formula = struct {
@@ -126,14 +160,14 @@ pub const Formula = struct {
     pub fn voltage(formula: *Formula, arena: Allocator, plus: Key, minus: Key) Allocator.Error!f64 {
         const a, const b = .{ named(plus), named(minus) };
         if (a == b) return 0;
-        if (b == ground) return formula.record(arena, .volts, &.{try formula.row(arena, .{ .name = a })});
+        if (b == ground) return formula.record(arena, .volts, &.{try formula.controlRow(arena, .{ .name = a })});
         if (a == ground) return formula.record(arena, .minus, &.{try formula.voltage(arena, minus, plus)});
-        return formula.record(arena, .across, &.{ try formula.row(arena, .{ .name = a }), try formula.row(arena, .{ .name = b }) });
+        return formula.record(arena, .across, &.{ try formula.controlRow(arena, .{ .name = a }), try formula.controlRow(arena, .{ .name = b }) });
     }
 
-    /// The amperes through voltage source `source`, from its first node to its second.
-    pub fn current(formula: *Formula, arena: Allocator, source: Key) Allocator.Error!f64 {
-        return formula.record(arena, .volts, &.{try formula.row(arena, .{ .name = source, .is_current = true })});
+    /// The amperes through `element`, from its first node to its second.
+    pub fn current(formula: *Formula, arena: Allocator, element: Key) Allocator.Error!f64 {
+        return formula.record(arena, .volts, &.{try formula.controlRow(arena, .{ .name = element, .what = .amperes })});
     }
 
     /// The line through `pairs`, from left to right, at `x`, as ngspice's TABLE has it: past its ends their values, and each
@@ -141,6 +175,15 @@ pub const Formula = struct {
     pub fn table(formula: *Formula, arena: Allocator, x: f64, width: f64, pairs: []const f64) Allocator.Error!f64 {
         assert(pairs.len >= 2 and pairs.len % 2 == 0);
         if (pairs.len == 2) return pairs[1];
+        if (pairs.len > 2 * pairs_max) {
+            // Two tables that meet in the middle of a line, and not at a corner, which is as round as its neighbours are far. Each
+            // stands still past that point, and there both are what is taken off again.
+            const joint = 2 * (pairs_max - 2);
+            const middle = 0.5 * (pairs[joint] + pairs[joint + 2]);
+            const left = try formula.table(arena, try formula.record(arena, .min, &.{ x, middle }), width, pairs[0 .. joint + 4]);
+            const right = try formula.table(arena, try formula.record(arena, .max, &.{ x, middle }), width, pairs[joint..]);
+            return formula.record(arena, .plus, &.{ try formula.record(arena, .plus, &.{ left, right }), -0.5 * (pairs[joint + 1] + pairs[joint + 3]) });
+        }
         try formula.tables.append(arena, try std.mem.concat(arena, f64, &.{ &.{width}, pairs }));
         return formula.record(arena, .table, &.{ x, @floatFromInt(formula.tables.items.len - 1) });
     }
@@ -189,13 +232,19 @@ pub const Formula = struct {
         switch (function) {
             .sqr => return try formula.record(arena, .times, &.{ x, x }),
             .pow => return formula.power(arena, x, given[1]),
-            .pwr => return if (isFollowing(given[1])) null else try formula.record(arena, .signed_power, &.{ x, given[1] }),
+            .stp => return try formula.record(arena, .above, &.{ x, 0 }),
+            .pwr, .pwrs => return if (isFollowing(given[1])) null else try formula.record(arena, .signed_power, &.{ x, given[1] }),
             .min, .max => {
                 var found = x;
                 for (given[1..]) |other| found = try formula.record(arena, if (function == .min) .min else .max, &.{ found, other });
                 return found;
             },
-            .ternary_fcn => return try formula.record(arena, .select, given),
+            .ternary_fcn, .@"if" => return try formula.record(arena, .select, given),
+            .limit => {
+                if (given.len == 2) return null;
+                const ends = [2]f64{ try formula.extreme(arena, .min, given[1], given[2]), try formula.extreme(arena, .max, given[1], given[2]) };
+                return try formula.record(arena, .max, &.{ try formula.record(arena, .min, &.{ x, ends[1] }), ends[0] });
+            },
             .sgn => return try formula.record(arena, .less, &.{ try formula.record(arena, .above, &.{ x, 0 }), try formula.record(arena, .below, &.{ x, 0 }) }),
             .asin, .acos => {
                 const side = try formula.record(arena, .sqrt, &.{try formula.record(arena, .less, &.{ 1, try formula.record(arena, .times, &.{ x, x }) })});
@@ -243,18 +292,60 @@ pub const Formula = struct {
         return sum;
     }
 
-    /// Whether one card has room for `value` and all that was written down with it.
-    pub fn fits(formula: *const Formula, arena: Allocator, value: f64) Allocator.Error!bool {
-        if (formula.controls.items.len > controls_max) return false;
-        _ = formula.tape(arena, value) catch |err| return switch (err) {
-            error.TooLong => false,
-            error.OutOfMemory => error.OutOfMemory,
-        };
-        return true;
+    /// The part of `value` with the most operations that one card has room for; null where every part is one alone.
+    pub fn largest(formula: *const Formula, arena: Allocator, value: f64) Allocator.Error!?f64 {
+        const top: u32 = @truncate(@as(u64, @bitCast(value)));
+        const is_read = try arena.alloc(bool, top + 1);
+        @memset(is_read, false);
+        is_read[top] = true;
+        var best: ?f64 = null;
+        var most: u32 = 1;
+        // Operands stand before what takes them.
+        var row = top + 1;
+        while (row > 0) {
+            row -= 1;
+            if (!is_read[row]) continue;
+            const step = &formula.steps.items[row];
+            // What only follows is no part: taken out it would be the same again.
+            if (step.code == .volts or step.code == .across) continue;
+            for (step.of[0..@max(1, step.code.arity())]) |operand| if (isFollowing(operand)) {
+                is_read[@as(u32, @truncate(@as(u64, @bitCast(operand))))] = true;
+            };
+            if (row == top) continue;
+            const part: f64 = @bitCast(mark << 32 | @as(u64, row));
+            var writer: Writer = .{ .formula = formula };
+            writer.put(part, 0) catch continue;
+            // It is to have room for a number less than itself; a table, which has numbers for all of a card, starts at none (`atZero`).
+            const is_full = writer.count + 2 > steps_max or writer.number_count == numbers_max;
+            if (writer.count <= most or (is_full and step.code != .table)) continue;
+            best, most = .{ part, writer.count };
+        }
+        return best;
     }
 
-    /// The card's parameters for `value`: one operation a step, its operands before it, and the numbers they name.
-    pub fn tape(formula: *const Formula, arena: Allocator, value: f64) (Allocator.Error || error{TooLong})![]device.Parameter {
+    /// Puts the volts of the node of row `row` of `Variant.inner`, and `more`, in the place of `part`, wherever it is read.
+    pub fn replace(formula: *Formula, arena: Allocator, part: f64, row: usize, more: f64) Allocator.Error!void {
+        const at = try formula.controlRow(arena, .{ .name = row, .what = .part });
+        formula.steps.items[@as(u32, @truncate(@as(u64, @bitCast(part))))] = .{ .code = .volts, .of = .{ at, more, 0 } };
+    }
+
+    /// What `value` is where all it follows is zero, as every solution starts; 0 where that is no number, or so large that
+    /// taking it off and adding it again would cost digits.
+    pub fn atZero(formula: *const Formula, arena: Allocator, value: f64) Allocator.Error!f64 {
+        const top: u32 = @truncate(@as(u64, @bitCast(value)));
+        const found = try arena.alloc(f64, top + 1);
+        for (found, formula.steps.items[0..found.len]) |*into, step| {
+            var of = step.of;
+            for (&of) |*operand| if (isFollowing(operand.*)) {
+                operand.* = found[@as(u32, @truncate(@as(u64, @bitCast(operand.*))))];
+            };
+            into.* = step.code.of(of);
+        }
+        return if (@abs(found[top]) < 1e6) found[top] else 0;
+    }
+
+    /// The card's parameters for `value`, one operation a step, its operands before it, and the numbers they name; and what it follows.
+    pub fn tape(formula: *const Formula, arena: Allocator, value: f64) (Allocator.Error || error{TooLong})!Tape {
         var writer: Writer = .{ .formula = formula };
         try writer.put(value, 0);
         assert(writer.depth == 1);
@@ -266,12 +357,19 @@ pub const Formula = struct {
         for (writer.numbers[0..writer.number_count], spelled.numbers[0..writer.number_count]) |number, name| {
             if (number != 0) try parameters.append(arena, .{ .name = name, .value = number });
         }
-        return parameters.items;
+        const controls = try arena.alloc(Control, writer.control_count);
+        for (controls, writer.controls[0..controls.len]) |*control, at| control.* = formula.controls.items[at];
+        return .{ .parameters = parameters.items, .controls = controls };
     }
 
     // ---- private ----
 
-    fn row(formula: *Formula, arena: Allocator, control: Control) Allocator.Error!f64 {
+    fn extreme(formula: *Formula, arena: Allocator, code: Code, a: f64, b: f64) Allocator.Error!f64 {
+        if (isFollowing(a) or isFollowing(b)) return formula.record(arena, code, &.{ a, b });
+        return if (code == .min) @min(a, b) else @max(a, b);
+    }
+
+    fn controlRow(formula: *Formula, arena: Allocator, control: Control) Allocator.Error!f64 {
         const at = for (formula.controls.items, 0..) |known, at| {
             if (std.meta.eql(known, control)) break at;
         } else at: {
@@ -298,7 +396,7 @@ pub const Formula = struct {
         switch (step.code) {
             .volts, .across => {
                 const first = formula.controls.items[@intFromFloat(step.of[0])];
-                if (first.is_current) return null;
+                if (first.what != .volts) return null;
                 const plus = first.name;
                 const minus = if (step.code == .volts) ground else formula.controls.items[@intFromFloat(step.of[1])].name;
                 shape.powers[1] = if (plus == own[0] and minus == own[1]) 1 else if (plus == own[1] and minus == own[0]) -1 else return null;
@@ -335,6 +433,8 @@ pub const Formula = struct {
 /// What one card of `bsource.va` holds.
 const steps_max = 64;
 const numbers_max = 32;
+/// The pairs of a table one card has numbers for, beside the width of its corners.
+const pairs_max = (numbers_max - 1) / 2;
 const stack_max = 16;
 /// The reference node, by the name every spelling of it gets here.
 const ground = names.of("0");
@@ -407,6 +507,8 @@ const Writer = struct {
     steps: [steps_max][3]u32 = undefined,
     count: u32 = 0,
     numbers: [numbers_max]f64 = undefined,
+    controls: [controls_max]u32 = undefined,
+    control_count: u32 = 0,
     number_count: u32 = 0,
     depth: u32 = 0,
 
@@ -417,7 +519,13 @@ const Writer = struct {
         const from = writer.formula.stepOf(value);
         for (from.of[0..from.code.arity()]) |operand| try writer.put(operand, nested + 1);
         switch (from.code) {
-            .volts, .across => return writer.step(from.code, @intFromFloat(from.of[0]), @intFromFloat(from.of[1])),
+            .volts => {
+                try writer.step(.volts, try writer.control(from.of[0]), 0);
+                if (from.of[1] == 0) return;
+                try writer.step(.number, try writer.number(from.of[1]), 0);
+                return writer.step(.plus, 0, 0);
+            },
+            .across => return writer.step(from.code, try writer.control(from.of[0]), try writer.control(from.of[1])),
             .whole_power => return writer.step(from.code, @intFromFloat(from.of[1]), 0),
             .power, .signed_power => return writer.step(from.code, try writer.number(from.of[1]), 0),
             .table => {
@@ -437,6 +545,16 @@ const Writer = struct {
         writer.count += 1;
         writer.depth = writer.depth + 1 - code.arity();
         if (writer.depth > stack_max) return error.TooLong;
+    }
+
+    /// The number that row `row` of the formula's controls has on the card.
+    fn control(writer: *Writer, row: f64) error{TooLong}!u32 {
+        const wanted: u32 = @intFromFloat(row);
+        if (std.mem.findScalar(u32, writer.controls[0..writer.control_count], wanted)) |known| return @intCast(known);
+        if (writer.control_count == controls_max) return error.TooLong;
+        writer.controls[writer.control_count] = wanted;
+        writer.control_count += 1;
+        return writer.control_count - 1;
     }
 
     fn number(writer: *Writer, value: f64) error{TooLong}!u32 {

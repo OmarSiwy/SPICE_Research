@@ -31,7 +31,7 @@ If the first element is missing, it stood on the first line, which is the title.
 
 `NOT COMPLETE` is not a refusal: the deck was read and the analysis gave up. Mostly no operating point was found. Look for a node that only capacitors or current sources hold, two voltage sources in parallel, a voltage source straight across a coil or two coils side by side (a warning names them; give a coil its resistance), or a feedback loop that needs a `.nodeset`.
 A transient that gave up on its way says at what time, `time step too small at 5.009531e-9 s`, as ngspice does, and names the voltage that still moved most, of those no source gives. The circuit has no answer there, or none the steps can find. Common reasons are a model whose current jumps, and a switch whose own closing opens it: `s0 turns there without rest` names one whose every turn is undone by the next step, ten thousand times over. A wider `vh` or a small capacitor at what it senses helps, or, if it is meant to swing that fast, a shorter run.
-A long run has long steps, and its shortest is 1e-11 of its longest: in 50 s that is 0.01 ns. An edge or a ringing faster than that is walked over at the shortest step, and a warning says when, how often, and which source has the edge. What comes after may be wrong, not only less exact: a pulse shorter than ten such steps may count too little, too much or not at all. What helps is a shorter run or a smaller longest step, the fourth number of `.tran`. If a ringing goes on so for ten thousand steps, the run ends.
+A long run has long steps, and its shortest is 1e-11 of its longest: in 50 s that is 0.01 ns. An edge or a ringing faster than that is walked over at the shortest step, and a warning says when, how often, and which source has the edge. A source's own corners are stepped on however near they are, so that a pulse of a picosecond counts whole in a run of a minute; but what the circuit does meanwhile may be faster than the steps, and what comes after may be wrong, not only less exact. What helps is a shorter run or a smaller longest step, the fourth number of `.tran`. If a ringing goes on so for ten thousand steps, the run ends.
 Times that are no numbers beside each other are refused: `.tran 1n 1e-300`, or a line with `td=1e-300`, whose half is the longest step a run takes.
 Where the engine would not run the analysis at all, the last line says why: `refused: its matrix is singular whatever its values` is, for one, two voltage sources across one node, whose currents nothing decides.
 
@@ -40,7 +40,8 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | Not built | Instead |
 |---|---|
 | `E` or `G` with `laplace`, `freq` or a gate (`and`, `or`) | an RC for a pole, `value=` for a gate ([elements](3-elements.md#b-and-values-that-follow-the-circuit)); Verilog-A models, built into the engine |
-| a value that follows the time, or the current of anything but a voltage source; a source's, an inductor's or a parameter's that follows a voltage | a B, an E, a G, an R or a C by voltages and `i(v1)` ([elements](3-elements.md#b-and-values-that-follow-the-circuit)) |
+| a value that follows the time, or the current of an R, C, F, G or a transistor; a source's, an inductor's or a parameter's that follows a voltage | a B, an E, a G, an R or a C by voltages and `i(v1)` ([elements](3-elements.md#b-and-values-that-follow-the-circuit)) |
+| PSpice's `iswitch`, `vswitch` with `vt` and `vh`, `laplace` and `freq` | `csw`, `sw`; an RC for a pole |
 | `.dc` over a switch with `vh` | a slow ramp and `.tran` |
 | `P`, coupled lines | one `O` or `T` a line, without what they couple |
 | a switch under `.pss`, `.hb`, what rests on them, and `.trannoise` | `.tran` until it repeats, and `.four` or `.fft` |
