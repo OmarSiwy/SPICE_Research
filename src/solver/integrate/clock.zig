@@ -141,7 +141,10 @@ pub const Unresolved = struct {
     first: f64 = 0,
     /// The run's shortest step, in seconds.
     shortest: f64 = 0,
-    /// Rows of them, each behind a longer step; 0 for none. As wide as its neighbours: reports are compared by their bytes.
+    /// The time to which the last went, in seconds.
+    last: f64 = 0,
+    /// Places where they stood, more than twenty shortest steps apart; 0 for none. As wide as its neighbours: reports are compared by
+    /// their bytes.
     places: u64 = 0,
 };
 
@@ -310,8 +313,7 @@ pub const Clock = struct {
 
 /// The attempt `state` takes from its proposed step, and its weights. The
 /// step is at most the lane's longest, clipped onto the next of
-/// `breakpoints` (the lane's, its end last; merged within the grid's
-/// `merge`) or onto the time it is aimed at. The weights are backward
+/// `breakpoints` (the lane's, its end last) or onto the time it is aimed at. The weights are backward
 /// Euler's at order 1, else the lane's method's, from the attempt's step and
 /// the last step taken. The first iterate's factor is the attempt's step over
 /// the last step taken, 0 before the first accepted step (ESpice `host_ops.zig`).
@@ -324,7 +326,7 @@ pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { Stat
     // A step that was refused here (its target still ahead) is not stretched onto the breakpoint: it would be the refused one again.
     // One that was stretched has its target ahead, for it always moves the time (`events.breakpoints`' test).
     if (state.target > state.time and clipped.step > state.proposed) clipped = .{ .step = @min(clipped.step / 2, state.proposed), .lands = false };
-    next.target = if (clipped.lands) breakpointAfter(breakpoints, state.time, lane.grid.merge) else state.time + clipped.step;
+    next.target = if (clipped.lands) breakpoints[events.breakpoints.ahead(breakpoints, state.time)] else state.time + clipped.step;
     if (state.aimed <= next.target) {
         clipped = .{ .step = state.aimed - state.time, .lands = true };
         next.target = state.aimed;
@@ -369,7 +371,8 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     if (!judged.accept and outcome.converged and step <= lane.grid.step_min and state.target > state.time and !std.math.isNan(outcome.bound)) {
         judged = .{ .accept = true, .next = step, .order = 2 };
         if (next.unresolved.places == 0) next.unresolved = .{ .first = state.time, .shortest = lane.grid.step_min };
-        next.unresolved.places += @intFromBool(next.unresolved.places == 0 or state.taken > lane.grid.step_min);
+        next.unresolved.places += @intFromBool(next.unresolved.places == 0 or state.time > next.unresolved.last + 20 * lane.grid.step_min);
+        next.unresolved.last = state.target;
     }
     // An event inside a step that stands either ends it there or sends it back.
     if (judged.accept) switch (outcome.event) {
@@ -405,31 +408,19 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     if (next.lands) switch (lane.kind) {
         .ngspice => {
             next.order = 1;
-            const gap = if (next.time < lane.end) breakpointAfter(breakpoints, next.time, lane.grid.merge) - next.time else next.proposed;
+            const gap = if (next.time < lane.end) breakpoints[events.breakpoints.ahead(breakpoints, next.time)] - next.time else next.proposed;
             next.proposed = policy.afterLanding(next.proposed, next.saved, gap, lane.grid);
         },
         .fixed => {},
     };
     if (next.accepted % policy.look_every == 0) {
-        if (policy.creeps(next.time - state.seen_time, lane.grid)) next.status = .failed;
+        // Not while it passes corners of its sources: those end, and it is they that make its steps short.
+        const passed = events.breakpoints.ahead(breakpoints, next.time) - events.breakpoints.ahead(breakpoints, state.seen_time);
+        if (passed == 0 and policy.creeps(next.time - state.seen_time, lane.grid)) next.status = .failed;
         next.seen_time = next.time;
     }
     if (next.time >= lane.end - lane.grid.merge) next.status = .done;
     return .{ next, .accepted };
-}
-
-// ---- private ----
-
-/// The first breakpoint past `now` by more than `merge`. Asserts there is
-/// one: a running lane's end is its last breakpoint.
-fn breakpointAfter(breakpoints: []const f64, now: f64, merge: f64) f64 {
-    const next = std.sort.partitionPoint(f64, breakpoints, now + merge, struct {
-        fn reached(time: f64, breakpoint: f64) bool {
-            return breakpoint <= time;
-        }
-    }.reached);
-    assert(next < breakpoints.len);
-    return breakpoints[next];
 }
 
 // ---- tests ----
@@ -542,11 +533,11 @@ test "a step at the shortest length stands where the error alone refuses it, and
             state, _ = propose(lane, &.{50}, state);
             state, _ = verdict(lane, &.{50}, state, .{ .converged = true, .bound = 0.1 * state.step, .promoted = 0 });
         } else return error.NoEnd;
-        // All that was one place. Behind a step that was longer again it is a second.
+        // All that was one place. More than twenty of the shortest steps on it is a second.
         if (converged) {
             try testing.expectEqual(1, state.unresolved.places);
             state.status = .running;
-            for ([_]f64{ 2 * lane.grid.step_min, lane.grid.step_min }) |step| {
+            for ([_]f64{ 30 * lane.grid.step_min, lane.grid.step_min }) |step| {
                 state.proposed = step;
                 state, _ = propose(lane, &.{50}, state);
                 state, _ = verdict(lane, &.{50}, state, .{ .converged = true, .bound = if (step > lane.grid.step_min) step else 0.1 * step, .promoted = step });

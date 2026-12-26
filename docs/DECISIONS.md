@@ -5123,6 +5123,10 @@ that a pulse may still be lost, the run says how many there are, the first one's
 *The rule in another form,* the lead's, before anything of the first was built or measured: a corner that can be told from another as a number is stepped on, whatever the shortest step, for that bounds what the error test may ask and not what a
 source says. Two corners are one where they agree to fifteen digits; a step is still stretched over a rest of less than ten shortest, so that a deck without corners that near keeps its bytes by construction. Then no pulse is left out, and
 nothing of the kind is told. The conditions stay as they are, but that the packet is to count within 2% from any width on that fifteen digits hold to a hundredth, and that a pulse whose edges are unlike, a sawtooth, is measured and named.
+*And what that alone does not mend* (measured on a program of it, before this line and its code): no packet is lost, and with like edges it counts 1.000 down to a tenth of the shortest step, but a triangle counts 1.5 and one that falls slowly
+0.5 to 0.95. Between corners a source is a straight line, whose charge the trapezoid takes exactly; the one step of backward Euler behind a corner takes its end value, wrong by half of what the source changes meanwhile, and between near corners it
+is the whole edge. ngspice's own rule, a tenth of the way to the next corner, is cut off there by two of the shortest steps. So between corners nearer than twenty shortest steps the tenth holds, and a step is stretched over half of their distance at
+most; from twenty on both are what they were. The look at how far a run has come (SC19) ends none while it passes corners of its sources: those are finite, and it is they that make its steps short.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 

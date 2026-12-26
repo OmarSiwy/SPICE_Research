@@ -410,42 +410,33 @@ fn sayStopped(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
     }
 }
 
-/// Says of a transient that something in it was shorter than its steps could be: when first, which source has a corner there, how often,
-/// and how many pulses of the sources are as short, for one that no step stood in may be missing altogether.
+/// Says of a transient that something in it was shorter than its steps could be: when first, which source has a corner there, and how often.
 fn sayShort(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
     for (report.steps, report.results, job.asks) |steps, result, asked| {
         const short = steps.unresolved;
         if (short.places == 0) continue;
         const arena = notes.arena.allocator();
-        const near = try cornersNear(arena, job, short.first, short.shortest, result.data[(result.npoints - 1) * result.varnames.len]);
-        const at = if (near.name) |name| try std.fmt.allocPrint(arena, ", where {s} has an edge", .{name}) else "";
+        const at = if (try cornerNear(arena, job, short.first, result.data[(result.npoints - 1) * result.varnames.len])) |name| try std.fmt.allocPrint(arena, ", where {s} has an edge", .{name}) else "";
         const often = if (short.places > 1) try std.fmt.allocPrint(arena, " So it was {d} times.", .{short.places}) else "";
-        const close = if (near.pulses > 0) try std.fmt.allocPrint(arena, " Pulses of the sources that are as short, {d} in all, may have been left out altogether.", .{near.pulses}) else "";
-        try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[asked.control].card, "at {e:.6} s{s}, something is faster than this run's shortest step, {e:.0} s, resolves: it was walked over, and what follows may be wrong.{s}{s} A shorter run, a smaller longest step typed on this card or a slower edge helps", .{ short.first, at, short.shortest, often, close });
+        try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[asked.control].card, "at {e:.6} s{s}, something is faster than this run's shortest step, {e:.0} s, resolves: it was walked over, and what follows may be wrong.{s} A shorter run, a smaller longest step typed on this card or a slower edge helps", .{ short.first, at, short.shortest, often });
     }
 }
 
-/// The source whose edge begins or ends nearest to `time`, within a billionth of the run to `end`, null for none; and how many pulses the
-/// sources have, three corners or more, whose corners are one to the run: ten `shortest` steps apart or less.
-fn cornersNear(arena: Allocator, job: *const Job, time: f64, shortest: f64, end: f64) Allocator.Error!struct { name: ?[]const u8, pulses: usize } {
+/// The source whose edge begins or ends nearest to `time`, within a billionth of the run to `end`; null for none.
+fn cornerNear(arena: Allocator, job: *const Job, time: f64, end: f64) Allocator.Error!?[]const u8 {
     const waveform = core.circuit.waveform;
     const sources = job.built.circuit.voltage_sources;
     var nearest = 1e-9 * end;
     var found: ?[]const u8 = null;
-    var pulses: usize = 0;
     for (sources.shapes, sources.parameter_starts[0..sources.shapes.len], 0..) |shape, start, row| {
         const corners = try arena.alloc(f64, waveform.breakpoints(shape, sources.parameters[start..], end, null));
         _ = waveform.breakpoints(shape, sources.parameters[start..], end, corners);
-        var joined: usize = 0;
-        for (corners, 0..) |corner, k| {
-            joined = if (k > 0 and corner - corners[k - 1] <= 10 * shortest) joined + 1 else 0;
-            pulses += @intFromBool(joined == 2);
-            if (@abs(corner - time) > nearest) continue;
+        for (corners) |corner| if (@abs(corner - time) <= nearest) {
             nearest = @abs(corner - time);
             found = job.built.names.sources[row].name;
-        }
+        };
     }
-    return .{ .name = found, .pulses = pulses };
+    return found;
 }
 
 /// Whether `voltage`, `v(name)`, is of a node that a voltage source ties to ground.
