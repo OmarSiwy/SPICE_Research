@@ -13,6 +13,8 @@ typed.cards	command	cards.cir
 typed.coils	command	coils.cir	
 typed.vias	command	vias.cir	
 typed.switches	command	switches.cir	
+typed.lines	command	lines.cir	
+typed.network	command	network.cir	
 typed.names	command	names.cir	
 typed.found	command	found.cir	
 typed.measured, raw	command	measured.cir	format=raw
@@ -26,6 +28,9 @@ digital_pll, 4 workers	driver	digital_pll.txt	workers=4
 logic_10k, 4 workers	driver	logic_10k.txt	workers=4
 logic_1k, 4 workers	driver	logic_1k.txt	workers=4
 tran_chain_10k, 4 workers	driver	tran_chain_10k.txt	workers=4
+mesh_600, 4 workers	driver	mesh_600.txt	workers=4
+dc_sweep_1024.dc, 4 workers	driver	dc_sweep_1024.dc.txt	workers=4
+logic_10k, 16 workers	driver	logic_10k.txt	workers=16
 logic_1k_flipflop.tran	driver	logic_1k_flipflop.tran.txt	
 logic_1k, window	driver	logic_1k.txt	workers=4 window=16
 ring_1k, window	driver	ring_1k.txt	workers=4 window=16
@@ -46,6 +51,7 @@ sram_10k.tran	driver	sram_10k.tran.txt
 logic_1k.tran	driver	logic_1k.tran.txt	
 logic_10k.tran	driver	logic_10k.tran.txt	
 tran_chain_10k.tran	driver	tran_chain_10k.tran.txt	
+tran_chain_10k, rail	driver	tran_chain_10k_rail.txt	
 dc_sweep_1024.dc	driver	dc_sweep_1024.dc.txt	
 schmitfast.dc	driver	schmitfast.dc.txt	
 ladder_20.tran	driver	ladder_20.tran.txt	

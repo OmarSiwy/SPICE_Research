@@ -51,4 +51,28 @@ def switches():
             + each(400, lambda k: f"rd{k} c g{k} {1 + k % 7}k\ncg{k} g{k} 0 {1 + k % 5}p\ns{k} vdd o{k} g{k} 0 sw1\nro{k} o{k} 0 10k\nco{k} o{k} 0 0.1p\n") + ".tran 1n 1u\n.print tran v(o1) v(o400)\n.end\n")
 
 
-MADE = {f"{one.__name__}.cir": one for one in (poles, measured, cards, coils, names, found, vias, switches)}
+def lines():
+    return ("A line without loss and two that lose, each at its own ends: 200 delays, so what is older than the longest is forgotten many times\nv1 s 0 pulse(0 1 1n 0.1n 0.1n 5n 13n)\n"
+            "r1 s a 50\nt1 a 0 b 0 z0=50 td=1n\nr2 b 0 75\nc2 b 0 1p\n.model trace ltra r=20 l=300n c=120p len=0.3\nr3 s c 50\no1 c 0 d 0 trace\nr4 d 0 60\n"
+            ".model cable txl r=40 l=250n c=100p length=0.5\nr5 s e 30\ny1 e 0 f 0 cable\nr6 f 0 1k\nc6 f 0 0.5p\n.tran 20p 500n\n.print tran v(b) v(d) v(f)\n.end\n")
+
+
+def network():
+    places = [(x, y, z) for x in range(8) for y in range(8) for z in range(8)]
+    node = lambda x, y, z: f"n{x}{y}{z}"
+    return ("A cube of 512 nodes and a coil that start from given volts: it fills in, so it has a held factor\nv1 s 0 pulse(1 0 1n 0.1n 0.1n 3n 8n)\nl1 s n000 2n\n"
+            + "".join(f"c{x}{y}{z} {node(x, y, z)} 0 {20 + (x * y + z) % 9}f\n"
+                      + "".join(f"r{way}{x}{y}{z} {node(x, y, z)} {node(*to)} {90 + (x + 2 * y + 3 * z) % 7}\n" for way, to in (("x", (x + 1, y, z)), ("y", (x, y + 1, z)), ("z", (x, y, z + 1))) if max(to) < 8)
+                      for x, y, z in places)
+            + "rload n777 0 1k\n.ic v(s)=1 " + " ".join(f"v({node(*at)})=0.8" for at in places[::4]) + "\n.tran 20p 20n uic\n.print tran v(n000) v(n777)\n.end\n")
+
+
+def coupled():
+    side = 60
+    mesh = "".join((f"ra{i}_{j} n{i}_{j} n{i + 1}_{j} 10\n" if i + 1 < side else "") + (f"rb{i}_{j} n{i}_{j} n{i}_{j + 1} 10\n" if j + 1 < side else "") + f"c{i}_{j} n{i}_{j} 0 1f\n"
+                   for i in range(side) for j in range(side))
+    pairs = "".join(f"rl{p} n{(7 * p + 3) % side}_{(11 * p + 5) % side} p{p} 50\nl{2 * p} p{p} 0 1n\nl{2 * p + 1} q{p} 0 2n\nrq{p} q{p} 0 50\nk{p} l{2 * p} l{2 * p + 1} 0.8\n" for p in range(15))
+    return "Thirty coils in pairs, at fifteen nodes of a mesh\nv1 s 0 pulse(0 1 0.1n 0.1n 0.1n 2n 5n)\nrs s n0_0 5\n" + mesh + pairs + ".save v(n59_59) v(q0)\n.tran 20p 1n\n.end\n"
+
+
+MADE = {f"{one.__name__}.cir": one for one in (poles, measured, cards, coils, names, found, vias, switches, lines, network, coupled)}
