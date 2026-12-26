@@ -1330,12 +1330,14 @@ but zero, no first step was ever accepted. Every later step keeps its one solve.
 run-up of an oscillator's `.pss` is a transient from given volts, so it goes the same way. Cubes of 8, 10, 12 and 16 nodes a side with one inductor and
 one node given 0.5 V failed at their first point and run now, 121 points each. Nothing else moved a byte: the same cubes from zero and from their operating
 point, 400 drawn linear circuits, the corpus's 241 transients without a line, and the IBM grid.
-*A run whose first step finds no length begins once more, cold* (`clock.State.anew`), since 25 December. Each attempt is limited from the given volts. A junction they put
+*A run whose first steps fail begins once more, cold* (`clock.State.anew`), since 25 December. Each attempt is limited from the given volts. A junction they put
 far forward then begins there, comes down by a thermal voltage an iteration, and is as far forward again at every shorter step: a ring oscillator with `.ic v(a)=2.5`, whose
 pMOS sees the supply at 0 V before its step, took no step at all, nor did a diode or a pnp so placed. ngspice's junctions begin at 0 V. The second time the devices begin as
-an operating point's do, at their models' own start, with its `itl1` iterations; the charges of the start stay those of the given volts. *Not after the first failure:* two drawn decks
-come through by a shorter step with other points then, and one that ran did not any more. So whatever finds a first step is untouched, and a run that finds none pays its attempts
-twice. A window of steps does the same; a supply's node it has at its value already. *Held by* the closed forms of two diodes, two rings, and by 31 rings and inverters against
+an operating point's do, at their models' own start, with its `itl1` iterations; the charges of the start stay those of the given volts.
+*Not after the first failure:* one drawn deck of 809 finds its first step by a shorter one and finds none cold. *And not after the last:* around 1.4 V a first step converges at
+last at 1e-21 s, and the next one drowns in rounding. So after eight, each an eighth of the one before. A deck that finds its first step by then is untouched. *Tried beside it:* limited
+from zero volts as in ngspice, which stops at seven of 174 beginnings where the cold start stops at four, all four a pnp ring at 2 V and `reltol=1e-6`.
+A window of steps does the same; a supply's node it has at its value already. *Held by* the closed forms of two diodes, two rings, that deck, and by 31 rings and inverters against
 ngspice 47: 3, 5 and 101 stages of level 1, level 3, BSIM3 and BSIM4, periods within 1.4e-4; four begun at 5 V run here and not there.
 
 **C13. Nodes that no DC current reaches stand where their charge puts them, and are named.** (The line, written before the code.)

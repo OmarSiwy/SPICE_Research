@@ -1631,12 +1631,15 @@ test "under uic a junction that the given volts put far forward does not hold th
     // as drawn, and take more than the ten iterations of a step to come down. One step at a time, and in a window of four.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
+    // From 1.45 V the diode's first step is found without a new beginning, at 2e-22 s, and the next one drowns in rounding.
+    const spent = 0.0258649 * @log(50e-15 * 0.0258649 / (1e-14 * 10e-9));
     for ([_]struct { []const u8, f64 }{
-        .{ "vdd vdd 0 2.5\nd1 a vdd dd\nr1 a 0 1meg\n", 2.5 * @exp(-0.2) },
-        .{ "d1 a 0 dd\nr1 a 0 1t\n", 0.0258649 * @log(50e-15 * 0.0258649 / (1e-14 * 10e-9)) },
+        .{ "vdd vdd 0 2.5\nd1 a vdd dd\nr1 a 0 1meg\n.ic v(a)=2.5\n", 2.5 * @exp(-0.2) },
+        .{ "d1 a 0 dd\nr1 a 0 1t\n.ic v(a)=2.5\n", spent },
+        .{ "d1 a 0 dd\nr1 a 0 1t\n.ic v(a)=1.45\n", spent },
     }) |alone| for ([_]u16{ 1, 4 }) |steps| {
         errdefer std.debug.print("window {d}\n{s}\n", .{ steps, alone[0] });
-        const told = try answerPinned(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "forward\n", alone[0], "ca a 0 50f\n.ic v(a)=2.5\n.model dd d is=1e-14\n.tran 20p 10n uic\n" }), steps);
+        const told = try answerPinned(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "forward\n", alone[0], "ca a 0 50f\n.model dd d is=1e-14\n.tran 20p 10n uic\n" }), steps);
         try testing.expectEqual(.complete, told.statuses[0]);
         try testing.expectApproxEqAbs(alone[1], try last(told.results[0], "v(a)"), 1e-3);
     };

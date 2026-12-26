@@ -82,7 +82,7 @@ pub const Lane = struct {
     method: coefficients.Method,
     /// A breakpoint of the run and of no source (`events.breakpoints.Run`); past the end for none.
     corner: f64 = std.math.inf(f64),
-    /// Whether it starts from voltages no solve made: a first step that finds no length there begins once more (`State.anew`).
+    /// Whether it starts from voltages no solve made: after `tries_max` first steps that failed there it begins once more (`State.anew`).
     given: bool = false,
 };
 
@@ -162,7 +162,7 @@ pub const State = struct {
     /// The time of an event the last verdict completed: a step cut at it,
     /// or an aimed step that landed on it; NaN otherwise.
     event_time: f64 = std.math.nan(f64),
-    /// Whether the run began once more, no first step having been found: its first solve then forgets where the devices were given to stand.
+    /// Whether the run began once more, its first steps having failed: its first solve then forgets where the devices were given to stand.
     anew: bool = false,
     /// The step the next attempt starts from, before any clip.
     proposed: f64,
@@ -294,6 +294,10 @@ pub const Clock = struct {
     }
 };
 
+/// The first steps a run from given voltages tries from there, each an eighth of the last: the shortest is 5e-7 of the first. Under it a first step
+/// may still converge, but the next one drowns in the rounding of its charges over so short a time.
+const tries_max = 8;
+
 /// The attempt `state` takes from its proposed step, and its weights. The
 /// step is at most the lane's longest, clipped onto the next of
 /// `breakpoints` (the lane's, its end last; merged within the grid's
@@ -328,8 +332,8 @@ pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { Stat
 /// of the attempt: an accepted one moves the time, counts, steps taken and
 /// order, a rejected one only the next proposal (`policy`'s rules on
 /// ngspice's grid; on a fixed grid every converged attempt stands). A state
-/// whose proposal falls under its grid's shortest step twice fails, or, from given
-/// voltages and without a first step yet, begins once more; one that
+/// whose proposal falls under its grid's shortest step twice fails; one from given
+/// voltages whose first steps failed `tries_max` times begins once more; one that
 /// reaches the end is done; one that does not run is left as it is.
 pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outcome) struct { State, Result } {
     var next = state;
@@ -359,13 +363,13 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     next.order = judged.order;
     if (!judged.accept) {
         next.rejected += 1;
-        if (policy.floor(judged.next, step, lane.grid)) |shorter| {
-            next.proposed = shorter;
-        } else if (first and lane.given and !state.anew) {
+        if (first and lane.given and !state.anew and next.rejected >= tries_max) {
             const rejected = next.rejected;
             next = .init(lane, breakpoints[0]);
             next.anew = true;
             next.rejected = rejected;
+        } else if (policy.floor(judged.next, step, lane.grid)) |shorter| {
+            next.proposed = shorter;
         } else next.status = .failed;
         return .{ next, .rejected };
     }
