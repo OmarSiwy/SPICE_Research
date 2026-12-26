@@ -140,14 +140,14 @@ def hot_checks(build, commit):
     return {found[2]: (found[1] == "pass", found[3]) for found in re.finditer(r"(?m)^(pass|FAIL) (\S+) # (.*)$", said)}
 
 
-def is_clean_once(build, name):
-    """Whether one of five more processes faults no page behind its first run. A crowded machine takes pages from the innocent: four checks of one program against itself on 26 December."""
-    for _ in range(5):
+def is_the_machine(before, after, name):
+    """Whether a page fault behind the first run is no fault of the branch: in one of five rounds its program is clean, or the base's, asked right behind it, faults as well.
+    Where no huge page is free the kernel moves pages under a program that runs: 3,700 faults at the start for 96, and some at every run, by main's own program on 26 December."""
+    def is_clean(build):
         said = subprocess.run([os.path.join(build, "bin", "circuit-core-hotpath"), *name.split("/")[1:], "repeats=6"], capture_output=True, text=True).stdout
         faults = [int(found) for found in re.findall(r"\bfaults=(\d+)", said)]
-        if len(faults) > 1 and not any(faults[1:]):
-            return True
-    return False
+        return len(faults) > 1 and not any(faults[1:])
+    return any(is_clean(after) or not is_clean(before) for _ in range(5))
 
 
 def guards(before, after, base, branch):
@@ -169,7 +169,7 @@ def guards(before, after, base, branch):
         yield "the hot path's gate says nothing"
     yield from lost("hot path", was.keys(), now.keys())
     for name in sorted(was.keys() & now.keys()):
-        if was[name][0] and not now[name][0] and not (name.startswith("faults/") and is_clean_once(after, name)):
+        if was[name][0] and not now[name][0] and not (name.startswith("faults/") and is_the_machine(before, after, name)):
             yield f"{name} passed and fails: {now[name][1]}"
     for name, (_, seen) in sorted(now.items()):
         if seen.startswith("no loop of") and not is_freed(name):
