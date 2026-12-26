@@ -2667,6 +2667,8 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tf v(b v1\n", .form, 5 },
         .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tf i(v1,b) v1\n", .form, 5 },
         .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tf v(b,nobody) v1\n", .unknown, 5 },
+        .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tf v(b,) v1\n", .form, 5 },
+        .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tran 1n 9n\n.meas tran x max v(b,)\n", .form, 6 },
         .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tf i(nobody) v1\n", .unknown, 5 },
         .{ "t\nv1 a 0 1\nn1 a a 0 0 n w=1u l=1u\n.model n pspnqs103va type=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nn1 a a 0 n w=1u l=1u\n.model n psp103va type=1\n.op\n", .unsupported, 3 },

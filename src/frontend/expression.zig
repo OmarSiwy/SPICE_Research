@@ -230,9 +230,13 @@ pub const Evaluator = struct {
     pub fn pair(evaluator: *const Evaluator, cursor: *Cursor, at: Place, letter: u8) Error![2]Called {
         const is_output = (letter == 'v' or letter == 'i') and cursor.take('(');
         const first: Called = .{ .at = cursor.nextPlace(), .word = cursor.word() };
-        const second: Called = if (cursor.take(',')) .{ .at = cursor.nextPlace(), .word = cursor.word() } else .{ .at = at, .word = "" };
-        if (!is_output or first.word.len == 0 or !cursor.take(')')) return evaluator.refuse(.form, at, "an output is 'v(node)', 'v(node,node)' or 'i(source)'", .{});
-        return .{ first, second };
+        const has_second = cursor.take(',');
+        const second: Called = if (has_second) .{ .at = cursor.nextPlace(), .word = cursor.word() } else .{ .at = at, .word = "" };
+        if (is_output and first.word.len != 0 and has_second == (second.word.len != 0) and cursor.take(')')) return .{ first, second };
+        var written = cursor.text[at.at..cursor.end];
+        written = written[0 .. std.mem.findAny(u8, written, " \t\r\n") orelse written.len];
+        if (std.mem.findScalar(u8, written, ')')) |close| written = written[0 .. close + 1];
+        return evaluator.refuse(.form, at, "'{s}' is no output: one is 'v(node)', 'v(node,node)' or 'i(source)'", .{written});
     }
 
     /// Says why the deck cannot run, of a card of its own files; always an error, for `return`.

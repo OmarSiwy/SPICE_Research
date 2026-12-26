@@ -178,15 +178,16 @@ const Reader = struct {
     /// `v(a)`, `v(a,b)`, `i(source)`, `vdb(a)` of a small signal, `@device[value]`, `par('expression')`, or a name with a `#`
     /// alone; null when none is next.
     fn quantity(reader: *Reader, cursor: *Cursor, is_ac: bool) Error!?Quantity {
+        const at = cursor.nextPlace();
         const before = cursor.*;
         if (cursor.insideName()) |name| return .{ try std.ascii.allocLowerString(reader.arena, name), &.{}, 0 };
         const word = cursor.word();
         if (word.len == 0 or cursor.peek() != '(') {
             // `v1#branch` is a source's current, `y1#branch1` a column so called, all else a voltage: `t1#i1`, a node `a_12#`.
-            if (std.mem.findScalar(u8, word, '#')) |at| {
-                const end = try std.ascii.allocLowerString(reader.arena, word[at..]);
+            if (std.mem.findScalar(u8, word, '#')) |mark| {
+                const end = try std.ascii.allocLowerString(reader.arena, word[mark..]);
                 const name = if (std.mem.eql(u8, end, "#branch"))
-                    try plots.columnOf(reader.arena, 'i', word[0..at])
+                    try plots.columnOf(reader.arena, 'i', word[0..mark])
                 else if (std.mem.startsWith(u8, end, "#branch"))
                     try std.ascii.allocLowerString(reader.arena, word)
                 else
@@ -203,15 +204,15 @@ const Reader = struct {
             return .{ "par", ops, 0 };
         }
         const part: u8 = if (is_ac and word.len >= 2 and word.len <= 3) std.ascii.toLower(word[1]) else 0;
-        if (part == 0 and word.len != 1) return reader.refuse(before.place(), "'{s}(' is no quantity: 'v(', 'i(', or of a small signal 'vm(', 'vdb(', 'vp(', 'vr(', 'vi('", .{word});
-        const ops = try reader.probe(cursor, std.ascii.toLower(word[0]));
+        if (part == 0 and word.len != 1) return reader.refuse(at, "'{s}(' is no quantity: 'v(', 'i(', or of a small signal 'vm(', 'vdb(', 'vp(', 'vr(', 'vi('", .{word});
+        const ops = try reader.probe(cursor, at, std.ascii.toLower(word[0]));
         // One vector is read as it is; a difference is computed point by point.
         return if (ops.len == 1 and ops[0] == .vector) .{ ops[0].vector, &.{}, part } else .{ "par", ops, part };
     }
 
     /// The operations that read `letter(name)` or `letter(name,name)`, the cursor at the parenthesis.
-    fn probe(reader: *Reader, cursor: *Cursor, letter: u8) Error![]const Op {
-        const one, const other = try reader.evaluator.pair(cursor, cursor.place(), letter);
+    fn probe(reader: *Reader, cursor: *Cursor, at: Place, letter: u8) Error![]const Op {
+        const one, const other = try reader.evaluator.pair(cursor, at, letter);
         const first = try reader.side(letter, one.word);
         if (other.word.len == 0 or names.isGround(names.of(other.word))) return reader.arena.dupe(Op, &.{first});
         return reader.arena.dupe(Op, &.{ first, try reader.side(letter, other.word), .sub });
@@ -294,7 +295,7 @@ const Reader = struct {
         while (std.ascii.isAlphanumeric(cursor.text[cursor.at]) or cursor.text[cursor.at] == '_' or cursor.text[cursor.at] == '.') cursor.at += 1;
         const word = cursor.text[start..cursor.at];
         if (word.len > 0 and std.ascii.isAlphabetic(word[0])) {
-            if (probes and cursor.text[cursor.at] == '(') return ops.appendSlice(reader.arena, try reader.probe(cursor, std.ascii.toLower(word[0])));
+            if (probes and cursor.text[cursor.at] == '(') return ops.appendSlice(reader.arena, try reader.probe(cursor, place, std.ascii.toLower(word[0])));
             for (reader.measures.items, 0..) |measure, row| if (std.ascii.eqlIgnoreCase(measure.name, word)) {
                 return ops.append(reader.arena, .{ .measure = @intCast(row) });
             };
