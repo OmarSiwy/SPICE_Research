@@ -1,0 +1,6 @@
+1 pC in 0.1 ns: 1 V by hand
+i1 0 b pulse(0 0.01 25.0 1e-11 1e-11 9e-11 1000)
+c1 b 0 1p
+r1 b 0 1e18
+.tran 1 50
+.end
