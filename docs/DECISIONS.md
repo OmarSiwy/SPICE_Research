@@ -4969,6 +4969,11 @@ steps without an event, as the BSIM1 would at 65.
 *The half with 20 shortest steps is out,* before the count and without a run broken off: the three clock decks take 4.4e-12 s a step without a switch, 4.0e-12 with one and 4.2e-12 with three
 (23,017, 25,082 and 23,785 points), and in a run of 1 s that limit is 4.0e-12, where a factor of ten is asked for. So the rule is one number: 1e-18 s or 1.5 shortest steps, the greater. *Open
 with it:* a switch without an answer in a run of 1 ms, which advances some 6 shortest steps a step, has no end here; in espice's run of 20 ns it ends.
+*In, 25 December 2026; the line is met but for the bytes, which stand below it.* The four end and say so in 0.1 to 1.2 s: the load at 1 us, the BSIM1 at 45.50 ps where ngspice stops at 45, the switch at
+5.0095 ns, the MESFET at 119.58 ps where ngspice stops at 119.57. The burst has its 3,083 points and the clocks their 23,017, 25,082 and 23,785. *The count:* of the open transients with a count two take
+10,000 accepted steps, and their least way is 1.2e9 (`charge_pump`) and 2.0e9 times the limit (`crystal_oscillator`); the other 134 never come to a look, nor do `sqrt`, `pchip` and `mem_plus`. Not counted: `power_grid_ibm_tran` and `layout_100k`, too long, and the held out. Ten decks drawn out to 1 s, their pulses given until 22,000
+steps of their own size were over: at least 21.6 times by 10,000 steps and 21.4 by 1,000 (`logic_1k`), where ten are asked for. *What the user reads:* the time, the way of the last 10,000 steps where that was the reason, and
+the voltage that still moved most.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 

@@ -1538,6 +1538,24 @@ test "a nodeset picks the state a latch is swept in, as it picks its operating p
     };
 }
 
+test "a transient that gives up says when, how little its last steps brought, and which node moved most" {
+    // Oracle: by hand, the switch closes at 0.5 V, which the source passes at 5 ns, and its closing pulls `b` under where it opens;
+    // `quiet` hangs on nothing that moves. ngspice 47 says "Timestep too small" and its time.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const deck = "switch\nv1 a 0 pwl(0 0 10n 1)\nr1 a b 380\ns1 b 0 b 0 sw\n.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg\nv2 quiet 0 5\nr2 quiet 0 1k\n.tran 0.1n 20n\n";
+    const answers = try answerWith(arena.allocator(), &notes, deck);
+    try testing.expect(answers.statuses[0] != .complete);
+    // No state is steady past 5 ns, so the run ends there and does not go on for ever (docs/DECISIONS.md SC19).
+    try testing.expect(try last(answers.results[0], "time") < 5.1e-9);
+    try testing.expectEqual(1, notes.rows.items.len);
+    errdefer std.debug.print("{s}\n", .{notes.rows.items[0].text});
+    try testing.expectEqual(8, notes.rows.items[0].line);
+    for ([_][]const u8{ "time step too small at 5.0", "e-9 s, for the last 10,000 steps together came ", "e-17 s. v(b) still moved most" }) |part| try testing.expect(std.mem.find(u8, notes.rows.items[0].text, part) != null);
+}
+
 test "an edge far shorter than a step starts where the deck says, whatever the length of the run" {
     // Oracle: by hand, a source that jumps through a resistor onto a capacitor, `rc` its time constant: nothing before
     // the jump, 1 - exp(-t / rc) after it. The edge is 1 ps in a run of 1 s, then one rounding of its time long.

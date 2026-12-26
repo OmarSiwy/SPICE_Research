@@ -30,6 +30,7 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 If the first element is missing, it stood on the first line, which is the title.
 
 `NOT COMPLETE` is not a refusal: the deck was read and the analysis gave up. Mostly no operating point was found. Look for a node that only capacitors or current sources hold, two voltage sources in parallel, a voltage source straight across a coil or two coils side by side (a warning names them; give a coil its resistance), or a feedback loop that needs a `.nodeset`.
+A transient that gave up on its way says at what time, `time step too small at 5.009531e-9 s`, as ngspice does, and names the voltage that still moved most. The circuit has no answer there, or none the steps can find. Common reasons are a model whose current jumps, and a switch whose own closing opens it.
 Where the engine would not run the analysis at all, the last line says why: `refused: its matrix is singular whatever its values` is, for one, two voltage sources across one node, whose currents nothing decides.
 
 ## Not built

@@ -251,6 +251,7 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     try sayLoop(deck, notes, job, &report);
     try sayRough(deck, notes, job, &report);
     try sayRootless(deck, notes, job, &report);
+    try sayStopped(deck, notes, job, &report);
     if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift);
     if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node);
     return for (report.plans) |planned| {
@@ -318,6 +319,30 @@ fn sayRootless(deck: *const Deck, notes: *Notes, job: *const Job, report: *const
         if (has_any) continue;
         const none = if (asked.without.len == 0) "no poles and no zeros" else if (std.mem.eql(u8, asked.without, "pole(")) "no zeros" else "no poles";
         try notes.warn(&deck.outline.files, .unsettled, control.card, "there are {s}: the answer has no point", .{none});
+    }
+}
+
+/// Says of a transient that gave up on its way where it stands, how little its last steps brought where that was the reason, and which
+/// voltage among the answers still moved most in them: there is where to look.
+fn sayStopped(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
+    for (report.statuses, report.results, job.asks) |status, result, asked| {
+        const control = deck.outline.controls.items[asked.control];
+        const columns = result.varnames.len;
+        if (control.kind != .tran or status != .failed or result.npoints < 2) continue;
+        const arena = notes.arena.allocator();
+        const last = result.npoints - 1;
+        const time = result.data[last * columns];
+        var most: f64 = 0;
+        var moved: ?[]const u8 = null;
+        for (result.varnames, 0..) |name, column| if (std.mem.startsWith(u8, name, "v(")) for (last - @min(last, 16)..last) |point| {
+            const step = @abs(result.data[(point + 1) * columns + column] - result.data[point * columns + column]);
+            if (step > most) most, moved = .{ step, name };
+        };
+        // What the clock looks at (docs/DECISIONS.md SC19), read off the answer's own times.
+        const way = if (last > 10_000) time - result.data[(last - 10_000) * columns] else time;
+        const crept = if (way < 1e-6 * time) try std.fmt.allocPrint(arena, ", for the last 10,000 steps together came {e:.1} s", .{way}) else "";
+        const where = if (moved) |name| try std.fmt.allocPrint(arena, ". {s} still moved most: look for what gives it no steady value there, a current or a charge that jumps, or a switch that undoes itself", .{name}) else "";
+        try notes.warn(&deck.outline.files, .unsettled, control.card, "time step too small at {e:.6} s{s}{s}", .{ time, crept, where });
     }
 }
 
