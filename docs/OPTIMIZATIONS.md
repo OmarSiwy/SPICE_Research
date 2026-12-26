@@ -31,7 +31,7 @@ always slower: without the dense rows kept out (34) three lines had other answer
 | Merge | Foretold | Came |
 |---|---|---|
 | c3acecb9, formulas in `.param` and `.meas` | no answer; the instructions of decks that are mostly reading, `typed.kit` first | no answer, 0 red of 23 typed lines; `typed.cards` first, +0.19%, `typed.kit` +0.09% |
-| 9100cc19, `T`, `O`, `Y` and the start under `uic` | nothing, for no line has either | no answer; **red** on `typed.vias` +0.78% and `typed.coils` +0.53%, 64 and 93 instructions an element, 0.1 ms; which function they go to a sampled profile did not show, and they are accepted as the price. Missed because every deck passes the places where the reader now looks for a line: what a deck does not use it still walks by |
+| 9100cc19, `T`, `O`, `Y` and the start under `uic` | nothing, for no line has either | no answer; **red** on `typed.vias` +0.78% and `typed.coils` +0.53%, 61 and 93 instructions an element, 0.1 ms; which function they go to a sampled profile did not show, and they are accepted as the price. Missed because every deck passes the places where the reader now looks for a line: what a deck does not use it still walks by |
 | bf35f004, noise at any temperature | nothing: at 27 degrees `4 k T` keeps its last bit | |
 | reader-finds, a bin's limits and nodes called ground | no answer and no red; `typed.kit` first, by less than 0.3% | |
 | coils-held, a coupled coil by an F | nothing on the lines there are: none has a `K`. Its deck `coupled` waits in `decks.py`; its line comes with it, or the baseline would hold the slow number | |
