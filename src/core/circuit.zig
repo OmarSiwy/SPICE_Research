@@ -255,6 +255,8 @@ pub const Circuit = struct {
     /// Unknowns that are a terminal or an internal unknown of an
     /// iteration-plane batch, ascending.
     device_touched: []const UnknownId,
+    /// The temperature its resistors make their thermal noise at; who builds it for another than 27 degrees sets it. A device has its own on its card.
+    kelvin: f64 = 300.15,
 
     /// Frees everything the circuit owns. Invalidates every slice and batch view.
     pub fn deinit(circuit: *Circuit) void {

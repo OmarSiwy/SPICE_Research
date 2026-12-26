@@ -1222,6 +1222,40 @@ test "a resistor of its own temperature has the noise of that, and the same sens
     for ([_][]const u8{ "r1", "r2", "r3", "x1.r4" }) |name| try testing.expectApproxEqRel(try last(alone.results[0], name), try last(told.results[1], name), 1e-9);
 }
 
+test "noise is made at the circuit's temperature, whichever analysis asks for it" {
+    // Oracle: by hand, 4 k T R with R by its coefficients, a U line's resistors in a row, k T / C; and for the transistor
+    // ngspice 47's `onoise_spectrum` of the same deck, 1/f noise at 1 kHz and white at 1 MHz.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const boltzmann = 1.380649e-23;
+    for ([_]f64{ -40, 27, 125 }, [_][2]f64{ .{ 5.8845312e-8, 1.3902407e-8 }, .{ 5.5508208e-8, 1.5846702e-8 }, .{ 5.3556336e-8, 1.8643661e-8 } }) |celsius, amplifier| {
+        errdefer std.debug.print("at {d} degrees\n", .{celsius});
+        const kelvin = celsius + 273.15;
+        const above = celsius - 27;
+        const Case = struct { []const u8, []const u8, f64, f64 };
+        for ([_]Case{
+            .{ "v1 a 0 ac 1\nr1 a b 1k tc1=1m tc2=2u\n.noise v(b) v1 lin 1 1k 1k", "onoise_spectrum", @sqrt(4 * boltzmann * kelvin * 1e3 * (1 + 1e-3 * above + 2e-6 * above * above)), 1e-9 },
+            .{ "v1 a 0 ac 1\nr1 a b 1k dtemp=20\n.noise v(b) v1 lin 1 1k 1k", "onoise_spectrum", @sqrt(4 * boltzmann * (kelvin + 20) * 1e3), 1e-9 },
+            .{ "v1 a 0 ac 1\nr1 a b 1k temp=60\n.noise v(b) v1 lin 1 1k 1k", "onoise_spectrum", @sqrt(4 * boltzmann * 333.15 * 1e3), 1e-9 },
+            .{ "v1 a 0 ac 1\nu1 a b 0 um l=1m n=3\n.model um urc rperl=1meg cperl=1p\n.noise v(b) v1 lin 1 1 1", "onoise_spectrum", @sqrt(4 * boltzmann * kelvin * 1e3), 1e-6 },
+            .{ "v1 a 0 sin(0 1 1meg) ac 1\nr1 a b 1k\n.hb 1meg 4\n.hbnoise v(b) v1 lin 1 1k 1k", "onoise_spectrum", @sqrt(4 * boltzmann * kelvin * 1e3), 1e-9 },
+            .{ "v1 a 0 pulse(0 1 0 1n 1n 1 2)\nr1 a b 1k\nc1 b 0 1p\n.tran 10p 20n\n.trannoise v(b) time=20n", "onoise", @sqrt(boltzmann * kelvin / 1e-12), 1e-3 },
+        }) |case| {
+            errdefer std.debug.print("{s}\n", .{case[0]});
+            const told = try answer(arena.allocator(), try arena.allocator().print("warm\n{s}\n.temp {d}\n", .{ case[0], celsius }));
+            const found = for (told.results) |result| {
+                if (last(result, case[1])) |value| break value else |_| {}
+            } else return error.NoNoise;
+            try testing.expectApproxEqRel(case[2], found, case[3]);
+        }
+        const deck = "warm\nvd vdd 0 1.8\nvg g 0 dc 0.8 ac 1\nm1 d g 0 0 nm w=10u l=1u\nrd vdd d 5k tc1=1m\n.model nm nmos level=1 vto=0.5 kp=200u lambda=0.05 tox=10n kf=1e-26 af=1\n.temp {d}\n.noise v(d) vg lin 1 {s} {s}\n";
+        for ([_][]const u8{ "1k", "1meg" }, amplifier) |hertz, due| {
+            const told = try answer(arena.allocator(), try arena.allocator().print(deck, .{ celsius, hertz, hertz }));
+            try testing.expectApproxEqRel(due, try last(told.results[0], "onoise_spectrum"), 2e-5);
+        }
+    }
+}
+
 test "a library gives its section, and files are found beside the one that names them" {
     // Oracle: the cards written in place.
     try expectEqualDecks("files\n.lib 'frontend/corners.lib' fast\n.include \"frontend/load.inc\"\nr1 in out {speed}\nv1 in 0 1\n.op\n", "flat\nr9 out 0 5\nr1 in out 2\nv1 in 0 1\n.op\n");
