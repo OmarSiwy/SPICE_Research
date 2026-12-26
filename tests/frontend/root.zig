@@ -1675,6 +1675,16 @@ test "under uic a junction that the given volts put far forward does not hold th
     }
 }
 
+test "under uic a run that finds its first step by a shorter one is not begun anew" {
+    // Oracle: ngspice 47's last point. The first length fails here and a shorter one stands; begun cold at that failure instead, no length does. The smallest
+    // form of a drawn deck, the one of 809 that such a rule cost.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "shorter\ns2 b a a 0 sw\nd3 a 0 dd\n.model dd d is=1e-14 cjo=1p tt=1n rs=3\n.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg\n.ic v(a)=1.348\n.tran 30p 6n uic\n");
+    try testing.expectEqual(.complete, told.statuses[0]);
+    try testing.expectApproxEqAbs(1.192799, try last(told.results[0], "v(a)"), 1e-3);
+}
+
 test "under uic nothing moves where every terminal of a device with nodes of its own is given one voltage" {
     // Oracle: no current without a voltage but a substrate's leak, a nanovolt here, and ngspice 47, which takes a device's volts from its outer nodes there
     // (`MOS1getic`). One alone keeps its nodes in the matrix, three alike are closed over them where their kernel has a block.
