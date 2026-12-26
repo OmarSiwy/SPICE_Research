@@ -5100,6 +5100,13 @@ none comes nearer than a tenth: 1,000 in a row, or a whole longest step for its 
 - one worker and four give the same bytes and the same end; a deck of many switches takes at most 0.5% more instructions;
 - at most 40 lines more in `src/` without tests, nothing in a run that watches nothing.
 
+*In, 26 December 2026; every point is met.* `new183` ends in 0.7 to 1.1 s at 82.156 ns with 143,831 points and names `s0`; ngspice 47 stops at 81.901 ns, "trouble with sw-instance s0". The switch in a run of 1 ms ends in 0.1 s. Of 103 netlists
+with a switch 99 have the same bytes without the rule, with it, on four workers, and with a rule ten times as strict (1,000 turns in the same way): so none of them is nearer than a tenth. The four that move are the ones without an answer, and
+all of them name their switch. 0.31 to 0.37% more instructions on 200 switches and on two oscillators; 38 lines. No deck of the open coverage set has a switch. *Not only a switch without an answer:* one across its own capacitor of 0.17 pF
+swings some picoseconds long, and in a run of 26 s, whose shortest step is 5 ps, each of its turns is undone by the next step too (found by `sprack`; stopped before SC20, without an end behind it). It ends the same way in 0.8 s, and the
+sentence names both causes and what helps with each. *Not covered:* two switches that turn each other take the count from each other, and SC19 ends them after ten thousand steps without a name; an oscillation of a few steps a turn in a run far
+longer than itself has no end, here and before (`research/stranger/transient/pulses/6-no-end-in-a-minute.cir`).
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
