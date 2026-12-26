@@ -1,0 +1,10 @@
+t
+v1 s 0 dc 0 ac 1 pulse(0 1 0.1n 20p 20p 1 2)
+r1 s a 30
+o1 a 0 b 0 m
+l2 b c 3n
+c2 c 0 2p
+r2 c 0 500
+.model m ltra(r=20 l=5e-08 c=2e-11 len=1)
+.tran 20p 8n
+.end

@@ -379,7 +379,7 @@ pub const Asker = struct {
     fn nodeOrGround(asker: *Asker, cursor: *Cursor) Error!core.circuit.NodeId {
         const before = cursor.*;
         const name = cursor.name();
-        for ([_][]const u8{ "0", "gnd", "ground" }) |ground| if (name == names.of(ground)) return core.circuit.ground;
+        if (names.isGround(name)) return core.circuit.ground;
         cursor.* = before;
         return asker.node(cursor);
     }
