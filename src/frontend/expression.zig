@@ -235,7 +235,11 @@ pub const Evaluator = struct {
         if (is_output and first.word.len != 0 and has_second == (second.word.len != 0) and cursor.take(')')) return .{ first, second };
         var written = cursor.text[at.at..cursor.end];
         written = written[0 .. std.mem.findAny(u8, written, " \t\r\n") orelse written.len];
-        if (std.mem.findScalar(u8, written, ')')) |close| written = written[0 .. close + 1];
+        if (written.len == 0) return evaluator.refuse(.form, at, "an output is missing here: 'v(node)', 'v(node,node)' or 'i(source)'", .{});
+        // `w(b)` whole; of a function around an output, `abs(v(b))`, its name.
+        if (std.mem.findScalar(u8, written, '(')) |open| if (std.mem.findAnyPos(u8, written, open + 1, "()")) |next| {
+            written = written[0 .. if (written[next] == ')') next + 1 else open + 1];
+        };
         return evaluator.refuse(.form, at, "'{s}' is no output: one is 'v(node)', 'v(node,node)' or 'i(source)'", .{written});
     }
 
