@@ -67,6 +67,8 @@ pub const Asker = struct {
     initial: std.ArrayList(Nodeset) = .empty,
     /// The last .ic card; asked for where there is one.
     initial_card: Place = undefined,
+    /// What the `.nodeset` cards of subcircuits say of a node, and what their `.ic` cards do.
+    inner: [2]std.AutoHashMapUnmanaged(core.circuit.NodeId, f64) = @splat(.empty),
     /// The circuit's nodes by name, filled when one is first looked up.
     nodes: std.AutoHashMapUnmanaged(names.Key, u32) = .empty,
     op: std.ArrayList(Row("op")) = .empty,
@@ -390,14 +392,17 @@ pub const Asker = struct {
 
     /// The node called next; ground is refused.
     fn node(asker: *Asker, cursor: *Cursor) Error!core.circuit.NodeId {
+        _ = cursor.peek();
+        const at = cursor.place();
+        return asker.nodeCalled(cursor.word(), at);
+    }
+
+    fn nodeCalled(asker: *Asker, word: []const u8, at: Place) Error!core.circuit.NodeId {
         const circuit = &asker.built.circuit;
         if (asker.nodes.count() == 0) {
             try asker.nodes.ensureTotalCapacity(asker.arena, circuit.nodeCount());
             for (0..circuit.nodeCount()) |row| asker.nodes.putAssumeCapacity(names.of(circuit.nodeName(.from(row))), @intCast(row));
         }
-        _ = cursor.peek();
-        const at = cursor.place();
-        const word = cursor.word();
         if (word.len != 0) if (asker.nodes.get(names.of(word))) |row| return .from(row);
         return asker.refuse(.unknown, at, "no node of the circuit is called '{s}'", .{word});
     }
@@ -405,16 +410,17 @@ pub const Asker = struct {
     /// `v(node)=value ...` of an .ic or a .nodeset into `list`. A node the circuit does not have is named and set aside.
     fn told(asker: *Asker, control: Control, list: *std.ArrayList(Nodeset)) Error!void {
         var cursor = asker.evaluator.outline.files.at(control.rest);
-        while (cursor.peek() != 0) {
-            if (cursor.take(',')) continue;
-            const at = cursor.place();
-            if (cursor.name() != (comptime names.of("v")) or !cursor.take('(')) return asker.fault(.form, at, "this card is 'v(node)=value ...'", .{});
-            const found = asker.node(&cursor);
-            if (!cursor.take(')') or !cursor.take('=')) return asker.fault(.form, at, "this card is 'v(node)=value ...'", .{});
-            const volts = asker.evaluator.value(&cursor) catch |err| return if (err == error.OutOfMemory) err else {};
-            const id = found catch |err| if (err == error.OutOfMemory) return err else continue;
-            try list.append(asker.arena, .{ .node = id, .volts = volts });
+        while (starts.next(asker.evaluator, &cursor) catch |err| if (err == error.OutOfMemory) return err else null) |pair| {
+            const id = asker.nodeCalled(pair.word, pair.at) catch |err| if (err == error.OutOfMemory) return err else continue;
+            try asker.agrees(control.kind == .initial, .{ .node = id, .volts = pair.volts }, control.card);
+            try list.append(asker.arena, .{ .node = id, .volts = pair.volts });
         }
+    }
+
+    /// Tells where `card` gives a node other volts than a card inside a subcircuit did.
+    fn agrees(asker: *Asker, is_held: bool, given: Nodeset, card: Place) Error!void {
+        const before = asker.inner[@intFromBool(is_held)].get(given.node) orelse return;
+        if (before != given.volts) try asker.evaluator.notes.once(&asker.evaluator.outline.files, .ignored, card, "a card inside a subcircuit and one of what calls it give a node two voltages: the outer one holds, in ngspice whichever comes later in the deck with its calls written out");
     }
 
     fn refuse(asker: *Asker, code: Code, at: Place, comptime format: []const u8, arguments: anytype) Error {
@@ -434,6 +440,12 @@ pub const Nodeset = starts.Nodeset;
 pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine, pass: Pass) Error!struct { run.Session, []const Ask, []const Nodeset } {
     var asker: Asker = .{ .evaluator = evaluator, .asked = asked, .built = built, .arena = evaluator.arena, .whole = pass.control == outlines.none };
     const controls = evaluator.outline.controls.items;
+    for (built.stands) |one| {
+        try (if (one.is_held) &asker.initial else &asker.nodesets).append(asker.arena, one.given);
+        if (one.is_held) asker.initial_card = one.card;
+        try asker.agrees(one.is_held, one.given, one.card);
+        try asker.inner[@intFromBool(one.is_held)].put(asker.arena, one.given.node, one.given.volts);
+    }
     for (controls) |control| {
         if (control.kind == .nodeset) try asker.told(control, &asker.nodesets);
         if (control.kind == .initial) {

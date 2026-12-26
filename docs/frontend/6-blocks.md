@@ -41,6 +41,7 @@ Operating Point: 1 point
 - `m=4` on a call makes four of it side by side; on a call inside a call the two multiply.
 - A subcircuit may call others and define its own. It may not call itself.
 - `.model` cards inside a subcircuit belong to it alone.
+- `.ic` and `.nodeset` inside a subcircuit are of each of its calls, with the values of that call: `.ic v(q)={vdd}`. A card outside for the same node, `.ic v(xb.q)=0`, goes before it; ngspice takes whichever comes later in the deck, so where the two differ the program says so. Every other card that asks for something stands outside.
 
 `.global vdd` makes one node the same everywhere, so that it need not be on every list. Use it for supplies, if at all: a list you can read is worth more than a line saved.
 
