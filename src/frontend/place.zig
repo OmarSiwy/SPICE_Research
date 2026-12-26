@@ -219,6 +219,7 @@ pub const Placer = struct {
             placer.path.shrinkRetainingCapacity(above);
             placer.ports.shrinkRetainingCapacity(held);
         }
+        try starts_module.stand(placer, variant, nodes);
     }
 
     fn putGlobals(placer: *Placer) Error!void {

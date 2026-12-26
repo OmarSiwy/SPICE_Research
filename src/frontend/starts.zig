@@ -10,6 +10,7 @@
 //! - `pub fn next(evaluator: *Evaluator, cursor: *Cursor) Error!?Pair`
 //! - `pub fn of(elaborator: *Elaborator, template: *const Template) Error![]const Told`
 //! - `pub fn put(placer: *Placer, variant: *const Variant, nodes: Nodes) Allocator.Error!void`
+//! - `pub fn stand(placer: *Placer, variant: *const Variant, nodes: Nodes) Allocator.Error!void`
 //! - `pub fn last(arena: Allocator, given: []const Nodeset) Allocator.Error![]const Nodeset`
 //! - `pub fn loopOf(arena: Allocator, built: *const Built) Allocator.Error!?Loop`
 //! - `pub const idle_note`: said of an `ic` without `uic`.
@@ -96,10 +97,6 @@ pub fn of(elaborator: *Elaborator, template: *const Template) Error![]const Told
 /// Notes where the capacitors and coils of `variant`, just placed, start, and the nodes its cards name; its coils are the last in
 /// the list of them all.
 pub fn put(placer: *Placer, variant: *const Variant, nodes: Nodes) Allocator.Error!void {
-    for (variant.told) |one| {
-        const node = nodes.numbered(one.node);
-        if (node != core.circuit.ground) try placer.stands.append(placer.elaborator.kept, .{ .given = .{ .node = node, .volts = one.volts }, .is_held = one.is_held, .card = one.card });
-    }
     if (variant.starts.items.len == 0) return;
     const capacitors = variant.template.of('c');
     const coupled = &variant.coupled;
@@ -124,6 +121,14 @@ pub fn put(placer: *Placer, variant: *const Variant, nodes: Nodes) Allocator.Err
         try placer.begun.append(placer.arena, .{ .list = coupled.wire, .instance = wire.instance, .amperes = amperes[rank] });
         try placer.flows.append(placer.elaborator.kept, .{ .unknown = Circuit.unknownOf(wire.volts), .value = amperes[rank] / coupled.scale() });
     };
+}
+
+/// Notes what the cards of `variant` say of its nodes: behind what it calls, for of two the last holds, and that is to be the outer one.
+pub fn stand(placer: *Placer, variant: *const Variant, nodes: Nodes) Allocator.Error!void {
+    for (variant.told) |one| {
+        const node = nodes.numbered(one.node);
+        if (node != core.circuit.ground) try placer.stands.append(placer.elaborator.kept, .{ .given = .{ .node = node, .volts = one.volts }, .is_held = one.is_held, .card = one.card });
+    }
 }
 
 /// `given` with the last one of a node that is named twice.

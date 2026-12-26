@@ -209,6 +209,9 @@ test "the start cards of a subcircuit are of each of its calls, with that call's
         .{ "v1 a 0 1\nx1 a t\n.subckt t p\nx2 p s\n.ends\n.subckt s in\n" ++ body ++ ".ic v(m)=0.3 v(0)=5\n.ends\n.tran 10n 20n uic\n", &.{.{ "v(x1.x2.m)", 0.3 }}, 0 },
         // One outside, later in the deck, goes before that of the call; told, for in ngspice an earlier one would not.
         .{ "v1 a 0 1\nx1 a s\nx2 a s\n.subckt s in\n" ++ body ++ ".ic v(m)=0.3\n.ends\n.ic v(x1.m)=0.7\n.tran 10n 20n uic\n", &.{ .{ "v(x1.m)", 0.7 }, .{ "v(x2.m)", 0.3 } }, 1 },
+        // The same of a body in a body: the outer one's, before its calls or behind them.
+        .{ "v1 a 0 1\nx1 a t\n.subckt t p\n.ic v(q)=0.6\nx2 p q s\n.ends\n.subckt s in m\n" ++ body ++ ".ic v(m)=0.3\n.ends\n.tran 10n 20n uic\n", &.{.{ "v(x1.q)", 0.6 }}, 1 },
+        .{ "v1 a 0 1\nx1 a t\n.subckt t p\nx2 p q s\n.ic v(q)=0.6\n.ends\n.subckt s in m\n" ++ body ++ ".ic v(m)=0.3\n.ends\n.tran 10n 20n uic\n", &.{.{ "v(x1.q)", 0.6 }}, 1 },
         .{ "v1 p 0 2\nx1 p s\n.subckt s p\nr1 p a 1k\nr2 p b 1k\ns1 a 0 b 0 m\ns2 b 0 a 0 m\n.model m sw(vt=1 ron=1)\n.nodeset v(a)=2 v(b)=0\n.ends\n.tran 10n 20n\n", &.{ .{ "v(x1.a)", 2 }, .{ "v(x1.b)", 2.0 / 1001.0 } }, 0 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});

@@ -67,6 +67,8 @@ pub const Asker = struct {
     initial: std.ArrayList(Nodeset) = .empty,
     /// The last .ic card; asked for where there is one.
     initial_card: Place = undefined,
+    /// What the `.nodeset` cards of subcircuits say of a node, and what their `.ic` cards do.
+    inner: [2]std.AutoHashMapUnmanaged(core.circuit.NodeId, f64) = @splat(.empty),
     /// The circuit's nodes by name, filled when one is first looked up.
     nodes: std.AutoHashMapUnmanaged(names.Key, u32) = .empty,
     op: std.ArrayList(Row("op")) = .empty,
@@ -410,11 +412,15 @@ pub const Asker = struct {
         var cursor = asker.evaluator.outline.files.at(control.rest);
         while (starts.next(asker.evaluator, &cursor) catch |err| if (err == error.OutOfMemory) return err else null) |pair| {
             const id = asker.nodeCalled(pair.word, pair.at) catch |err| if (err == error.OutOfMemory) return err else continue;
-            for (asker.built.stands) |one| if (one.given.node == id and one.is_held == (control.kind == .initial) and one.given.volts != pair.volts) {
-                try asker.evaluator.notes.once(&asker.evaluator.outline.files, .ignored, control.card, "a card inside a subcircuit and one outside give a node two voltages: the one outside holds, in ngspice whichever comes later in the deck with its calls written out");
-            };
+            try asker.agrees(control.kind == .initial, .{ .node = id, .volts = pair.volts }, control.card);
             try list.append(asker.arena, .{ .node = id, .volts = pair.volts });
         }
+    }
+
+    /// Tells where `card` gives a node other volts than a card inside a subcircuit did.
+    fn agrees(asker: *Asker, is_held: bool, given: Nodeset, card: Place) Error!void {
+        const before = asker.inner[@intFromBool(is_held)].get(given.node) orelse return;
+        if (before != given.volts) try asker.evaluator.notes.once(&asker.evaluator.outline.files, .ignored, card, "a card inside a subcircuit and one of what calls it give a node two voltages: the outer one holds, in ngspice whichever comes later in the deck with its calls written out");
     }
 
     fn refuse(asker: *Asker, code: Code, at: Place, comptime format: []const u8, arguments: anytype) Error {
@@ -437,6 +443,8 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
     for (built.stands) |one| {
         try (if (one.is_held) &asker.initial else &asker.nodesets).append(asker.arena, one.given);
         if (one.is_held) asker.initial_card = one.card;
+        try asker.agrees(one.is_held, one.given, one.card);
+        try asker.inner[@intFromBool(one.is_held)].put(asker.arena, one.given.node, one.given.volts);
     }
     for (controls) |control| {
         if (control.kind == .nodeset) try asker.told(control, &asker.nodesets);
