@@ -1,0 +1,271 @@
+=== coupling-capacitor-charged-to-its-bias
+* consistent as typed: 5 V across cc, the source at 5 V, b at 0. b stays at 0 until the pulse
+v1 a 0 pulse(5 6 1u 10n 10n 1u 4u)
+cc a b 1n ic=5
+cp b 0 1n
+rb b 0 100k
+.tran 10n 3u uic
+=== capacitor-from-the-supply
+* cc has 2 V, cp none: of 5 V three are left, half each: x at 1.5 V
+vdd vdd 0 5
+cc vdd x 1n ic=2
+cp x 0 1n
+r1 x 0 100k
+.tran 10n 3u uic
+=== divider-that-fits-the-supply
+* 2 V and 3 V make the supply's 5: nothing moves but by r1
+vdd vdd 0 5
+c1 vdd x 1n ic=2
+c2 x 0 1n ic=3
+r1 x 0 100k
+.tran 10n 3u uic
+=== two-floating-as-drawn
+c1 a b 1n ic=2
+c2 b 0 1n
+ra a 0 100k
+rb b 0 100k
+.tran 10n 3u uic
+=== two-floating-card-turned
+* the same circuit, the nodes and the sign of c1 turned
+c1 b a 1n ic=-2
+c2 b 0 1n
+ra a 0 100k
+rb b 0 100k
+.tran 10n 3u uic
+=== middle-held-by-nothing
+c1 a m 1n ic=1
+c2 m 0 1n
+ra a 0 100k
+.tran 10n 3u uic
+=== middle-held-by-nothing-turned
+c1 m a 1n ic=-1
+c2 m 0 1n
+ra a 0 100k
+.tran 10n 3u uic
+=== middle-held-by-nothing-both-told
+c1 a m 1n ic=1
+c2 m 0 1n ic=2
+ra a 0 100k
+.tran 10n 3u uic
+=== bootstrap
+* the half bridge's top gate is fed from cb, 5 V from the start
+vin vin 0 12
+vpwm in 0 pulse(0 5 0.2u 10n 10n 0.8u 2u)
+cb boot sw 100n ic=5
+sh vin sw boot2 sw swm
+eg boot2 sw in 0 1
+sl sw 0 inb 0 swm
+eb inb 0 vol='5-v(in)'
+rl sw 0 100
+csw sw 0 1n
+rb boot sw 1meg
+.model swm sw vt=2.5 vh=0.5 ron=0.1 roff=10meg
+.tran 10n 4u uic
+=== bootstrap-turned
+vin vin 0 12
+vpwm in 0 pulse(0 5 0.2u 10n 10n 0.8u 2u)
+cb sw boot 100n ic=-5
+sh vin sw boot2 sw swm
+eg boot2 sw in 0 1
+sl sw 0 inb 0 swm
+eb inb 0 vol='5-v(in)'
+rl sw 0 100
+csw sw 0 1n
+rb boot sw 1meg
+.model swm sw vt=2.5 vh=0.5 ron=0.1 roff=10meg
+.tran 10n 4u uic
+=== ring-one-told
+vdd vdd 0 2.5
+mp1 b a vdd vdd p1 w=4u l=0.5u
+mn1 b a 0 0 n1 w=2u l=0.5u
+mp2 c b vdd vdd p1 w=4u l=0.5u
+mn2 c b 0 0 n1 w=2u l=0.5u
+mp3 a c vdd vdd p1 w=4u l=0.5u
+mn3 a c 0 0 n1 w=2u l=0.5u
+ca a 0 50f ic=2.5
+cb b 0 50f
+cc c 0 50f
+.model n1 nmos level=1 vto=0.6 kp=100u lambda=0.02 tox=10n cgso=0.3n cgdo=0.3n
+.model p1 pmos level=1 vto=-0.6 kp=40u lambda=0.02 tox=10n cgso=0.3n cgdo=0.3n
+.tran 20p 10n uic
+=== gate-beside-a-capacitor
+* the gate's own charge is of 0 V in ngspice, of 2 V here: the guide says so
+vd d 0 3
+m1 d g 0 0 n1 w=20u l=1u
+cg g 0 100f ic=2
+rg g 0 1meg
+.model n1 nmos level=1 vto=0.6 kp=100u tox=10n cgso=0.3n cgdo=0.3n
+.tran 1n 200n uic
+=== loop-filter
+i1 0 ctl pulse(0 10u 1u 10n 10n 0.2u 2u)
+c1 ctl 0 10p
+r1 ctl z 10k
+c2 z 0 100p ic=1.2
+.tran 10n 5u uic
+=== loop-filter-resistor-below
+i1 0 ctl pulse(0 10u 1u 10n 10n 0.2u 2u)
+c1 ctl 0 10p
+c2 ctl z 100p ic=1.2
+r1 z 0 10k
+.tran 10n 5u uic
+=== boost
+vin in 0 5
+l1 in sw 10u ic=1
+s1 sw 0 g 0 swm
+vg g 0 pulse(5 0 1u 10n 10n 1u 2u)
+d1 sw out dd
+co out 0 10u ic=12
+rl out 0 12
+.model swm sw vt=2.5 vh=0.5 ron=0.05 roff=10meg
+.model dd d is=1e-12 rs=0.02 cjo=100p
+.tran 10n 20u uic
+=== coil-m
+l1 a 0 10u ic=1 m=2
+r1 a 0 10
+.tran 10n 3u uic
+=== capacitor-m
+c1 a 0 1n ic=2 m=3
+r1 a 0 1k
+.tran 10n 10u uic
+=== called-twice
+x1 a 0 tank v0=1 i0=1m
+x2 b 0 tank v0=-2 i0=0
+ra a 0 1k
+rb b 0 1k
+.subckt tank p q v0=0 i0=0
+c1 p q 1n ic={v0}
+l1 p q 100u ic={i0}
+.ends
+.tran 10n 5u uic
+=== called-with-m
+x1 a 0 tank v0=1 i0=1m m=2
+ra a 0 1k
+.subckt tank p q v0=0 i0=0
+c1 p q 1n ic={v0}
+l1 p q 100u ic={i0}
+.ends
+.tran 10n 5u uic
+=== called-with-m-coil-alone
+x1 a 0 coil m=2
+ra a 0 100
+.subckt coil p q
+l1 p q 100u ic=1m
+.ends
+.tran 10n 5u uic
+=== ic-card-says-the-same
+.ic v(a)=2
+c1 a 0 1n ic=2
+c2 a b 1n
+r1 a 0 1k
+r2 b 0 1k
+.tran 10n 5u uic
+=== ic-card-says-another
+.ic v(a)=1
+c1 a 0 1n ic=2
+r1 a 0 1k
+.tran 10n 5u uic
+=== ic-card-on-the-supply
+.ic v(vdd)=5 v(x)=3
+vdd vdd 0 5
+c1 vdd x 1n ic=2
+c2 x 0 1n
+r1 x 0 100k
+.tran 10n 3u uic
+=== without-uic
+v1 a 0 1
+r1 a b 1k
+c1 b 0 1n ic=2
+l1 b c 1u ic=1
+r2 c 0 1k
+.tran 10n 5u
+=== loop-that-does-not-close
+c1 a b 1n ic=1
+c2 b 0 1n ic=1
+c3 a 0 1n ic=3
+r1 a 0 1k
+.tran 10n 5u uic
+=== source-across
+v1 a 0 5
+c1 a 0 1n ic=2
+r1 a b 1k
+c2 b 0 1n ic=1
+.tran 10n 5u uic
+=== amplifier-output
+* the output of an E is driven: cf keeps its 1 V, cb none
+v1 in 0 0
+e1 out 0 0 fb 100
+r1 in fb 10k
+cf out fb 10p ic=1
+cb fb 0 1p
+.tran 10n 1u uic
+=== amplifier-output-turned
+v1 in 0 0
+e1 out 0 0 fb 100
+r1 in fb 10k
+cf fb out 10p ic=-1
+cb fb 0 1p
+.tran 10n 1u uic
+=== zero-told
+c1 b a 1n ic=-2
+c2 b 0 1n ic=0
+ra a 0 100k
+rb b 0 100k
+.tran 10n 3u uic
+=== capacitor-model
+c1 a 0 cm w=10u l=10u ic=1.5
+r1 a 0 1meg
+.model cm c cj=1m cjsw=0.1n
+.tran 1n 1u uic
+=== coil-across-supply
+v1 a 0 1
+l1 a 0 1m ic=5m
+r1 a 0 1k
+.tran 10n 5u uic
+=== coupled
+l1 a 0 10u ic=1
+l2 b 0 40u
+k1 l1 l2 0.8
+r1 a 0 10
+r2 b 0 40
+.tran 10n 5u uic
+=== mos-ic
+vd vd 0 3
+rd vd d 10k
+m1 d g 0 0 n1 w=20u l=1u ic=1,2,0
+rg g 0 1meg
+.model n1 nmos level=1 vto=0.6 kp=100u tox=10n cgso=0.3n cgdo=0.3n
+.tran 1n 200n uic
+=== diode-ic
+r1 a 0 1k
+d1 a 0 dd ic=0.4
+.model dd d is=1e-14 cjo=10p
+.tran 1n 200n uic
+=== bipolar-ic
+vc vc 0 3
+rc vc c 1k
+q1 c b 0 qn ic=0.6,2
+rb b 0 10k
+.model qn npn is=1e-16 bf=100 cje=1p cjc=1p
+.tran 1n 200n uic
+=== jfet-ic
+vd d 0 3
+j1 d g 0 jn ic=3,-1
+rg g 0 1meg
+.model jn njf vto=-2 beta=1m cgs=1p cgd=1p
+.tran 1n 200n uic
+=== mos-ic-without-uic
+vd vd 0 3
+rd vd d 10k
+m1 d g 0 0 n1 w=20u l=1u ic=1,2,0
+rg g 0 1meg
+.model n1 nmos level=1 vto=0.6 kp=100u tox=10n
+.tran 1n 200n
+=== junction-forward-by-the-supply-at-zero
+* main's, not the branch's: 1.5 V and more over an ideal junction before the supply's step, and no step is taken
+vdd vdd 0 2.5
+d1 a vdd dd
+ca a 0 50f
+r1 a 0 1meg
+.ic v(a)=2.5
+.model dd d is=1e-14
+.tran 20p 10n uic
