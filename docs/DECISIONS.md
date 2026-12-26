@@ -5120,6 +5120,10 @@ that a pulse may still be lost, the run says how many there are, the first one's
 - no byte of an open deck moves, unless it is named before with the corners that did it; the endless decks of SC19 end, its healthy ones keep their points, the clocks of 10 GHz among them;
 - the warning is not said of any of the 752 netlists whose answer is right without it.
 
+*The rule in another form,* the lead's, before anything of the first was built or measured: a corner that can be told from another as a number is stepped on, whatever the shortest step, for that bounds what the error test may ask and not what a
+source says. Two corners are one where they agree to fifteen digits; a step is still stretched over a rest of less than ten shortest, so that a deck without corners that near keeps its bytes by construction. Then no pulse is left out, and
+nothing of the kind is told. The conditions stay as they are, but that the packet is to count within 2% from any width on that fifteen digits hold to a hundredth, and that a pulse whose edges are unlike, a sawtooth, is measured and named.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
