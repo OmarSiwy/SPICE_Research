@@ -103,7 +103,6 @@ Gate on the exit code, never on a piped tail.
 | An iterate commits device state | a model of the protocol: the committed plane before an evaluation and an `accept`, bitwise | `tests/models.zig` | merge |
 | A rejected step leaves state behind | a model of the protocol: the committed plane before the step, bitwise; a production model's state on a rejected lane at the step's end (`assembly.acceptStep`) | `src/events/state.zig`, `tests/models.zig` | merge |
 | The shared nominal factor drifting (RM8) | each lane on the shared factor within the acceptance bound of its own Newton, a lane that leaves it bitwise the incumbent's; the shared solve bitwise each right-hand side's single-lane solve at every width and worker count, a singular factor refused | `tests/shared_factor.zig`, `src/solver/linear/sparse_lu/root.zig` | merge |
-| A registered candidate drifting: P1 and P2 | every instance evaluated (bypass off, one worker, width 1), bitwise: the staged cells and limited points of one batch of every model of the build through iterates that move every node, one node or nothing, a lane's field set and state committed between, at 1 and 3 lanes, widths 1 and 4, 1 and 2 workers; op, dc and tran through the spine on an SRAM and a BSIM4 chain, every value, iteration and step count; the evaluations counted by hand on nine instances in three states; the selection's word compare at every length through three vector widths, its first-occurrence table against a quadratic scan, the widest gaps against a sort | `tests/bypass/stage.zig`, `tests/bypass/spine.zig`, `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | merge |
 | A registered candidate drifting: P4 | the unchanged acceptance test: the collection's operating point of the shared example; Newton's point from zero on a BSIM4 chain and the square-law chain, within the acceptance bound, in fewer Newton iterations; the waves of a chain by hand; the graph's matching and levels by hand (a torn rail, a cycle, parallel components, a cut edge, no zero-free diagonal); supply meshes that drop, and rails no ideal source holds, against the ladder and the rail by hand; the memo's copies counted by hand; a sweep on an allocator that hands out NaN; each lane of a batch bitwise its own run, at every width, 1 and 3 workers (`tests/wave_lanes.zig`) | `tests/wave_order.zig`, `src/solver/nonlinear/wave_order.zig` | merge |
 | A registered item's declarations drift from the planner's | `plan.Item` and `Item.row`; every item has one file | `tests/registered.zig` | merge |
 | Wrong placement | table-driven cases; purity by types and compile-time evaluation | `tests/placement/` | merge |
@@ -209,7 +208,7 @@ test fails when it differs, and prints the block to paste.
 Before this table was committed, six checks were run against stand-in
 bodies written for the purpose and then removed: ngspice's grid policy from
 its formula, the torn-Krylov solve by dense elimination, bypass by brute
-force (its body has since landed and its tests are `tests/bypass/`), P4 as a start from zero, and A6 as a dense backward sweep each made
+force (its body landed and went again, DECISIONS RM1), P4 as a start from zero, and A6 as a dense backward sweep each made
 their check pass (A6's backward sweep equals the forward covariance
 recursion to 1e-12 with a `G` that is not symmetric; A6's body has since
 landed and its check moved beside it), and nested dissection
@@ -224,7 +223,7 @@ stub's error only, no body was run against it. B4 (item 4) is built, its
 estimator tested against plain Monte Carlo, its shared nominal factor too
 (`tests/shared_factor.zig`; docs/REQUESTS.md, request 19). P1 and P2 (item 6)
 and P4 (item 7) are built, their checks closed and turned into suites
-(`tests/bypass/`, `tests/wave_order.zig`).
+(`tests/wave_order.zig`).
 
 ## Exit criteria a script can check
 

@@ -3,7 +3,7 @@
 //! limited point (a limiting model in `linearize`) or its pending state
 //! (`accept`) out. Every run reads only the columns of the batch at the
 //! `Offsets` it is given; `linearize` runs any range of the batch's
-//! elements, which is how bit-equal bypass evaluates (`bypass.zig`).
+//! elements.
 //! Dispatch on the device kind is one switch per batch. A limiting model
 //! is evaluated at the point its `limit` hook gives from the iterate and
 //! its previous point (`Stage.limited`, which then holds the new point),

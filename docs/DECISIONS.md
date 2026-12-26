@@ -4056,6 +4056,7 @@ transistors are numbered at random.
 ## The remaining items (plan phase 7)
 
 **RM1. Bypass's key: the unknowns each element reads, a limiting model's previous point and the committed state, compared by bits; the fields through `Stage.setField`, the class for P2.**
+*Gone since 26 December 2026*, with RM2 and RM4, by the owner's yes: only a pin reached it, and it skipped 0.06 to 4.7% of BSIM4's evaluations where its line asked for 30%.
 The brief keys P1 and P2 on "the model row, the unknowns read and the
 held values". Here the model row is the batch (one card per batch). P1
 compares, per element (an instance in one lane), the plane entries it

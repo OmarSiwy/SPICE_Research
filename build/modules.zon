@@ -228,8 +228,6 @@
         .{ .path = "inner_nodes.zig" },
         // The production models through the mapping file: cards, contract claims, operating points against ngspice.
         .{ .path = "models.zig" },
-        .{ .path = "bypass/stage.zig", .probe = .in },
-        .{ .path = "bypass/spine.zig" },
         .{ .path = "static_pattern.zig" },
         .{ .path = "wave_lanes.zig" },
         .{ .path = "wave_order.zig" },
