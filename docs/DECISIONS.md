@@ -6649,6 +6649,9 @@ finding some 80 numbers of the batch, each by a pointer of its own, and moving w
 The other large circuits by instructions: `sram_10k` 0.862, `sampler_10k` 0.874, `ring_10k` 0.913, `tran_chain_10k` 0.917, `layout_100k` 0.921, `logic_10k` 0.954, `drawn_10k` 0.972, `digital_pll_use` 0.973; of 188 decks none over 1.0003.
 *Bytes.* The same on all: 376 runs of 188 decks at one worker and at three, two decks without an answer from either program in 1,500 s; 24 runs of the twelve decks that `rivals` drew; 100 drawn circuits, a tenth to all of their rows switched, by one clock or by five, in order or shuffled, of one card or eight
 (`research/replay/awake.py`), 0.814 to 0.934 of their instructions.
+*The order of a netlist* decides little. Our own circuits are written gate by gate; with their transistors shuffled `logic_10k_awake` is at 0.811, `sram_10k` at 0.854, `ring_10k` at 0.919, `logic_10k` at 0.961, `digital_pll` at 0.996, the same bytes at one, three and sixteen workers. What others have
+written: `layout_rw` 0.952, `caravel_clocking` 0.972 and `caravel_clocking_use` 0.977; ten thousand transistors with SkyWater's cards 0.969.
+*Other models* are not touched, for replay takes BSIM4 alone: PSP, MOS1, SOI and bipolar chains of a thousand and more count 1.0000. No model is compiled anew; the driver with all of them is 18 KB of code smaller.
 *Tried and left:* pauses in the learning, groups of eight, groups with sleepers among them (`docs/research`, `rb-pause`, `rb-columns`).
 
 ## A device's own nodes (branch `sky130`)
