@@ -361,11 +361,21 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 ### C13-islands Nodes without a DC path from the charge they start with: TAKEN
 
 - **What it is.** The currents of an island that only capacitors and gates touch sum to zero at any level, so its matrix is singular on every rung. Where a climb has failed and the circuit has such nodes, it settles in time from zero volts, and the first point whose resting currents balance is the answer.
-- **The other way, not built.** Put "the charges sum to zero" in place of one row of the island. It needs the charges in a matrix that has none at rest, a dense row over the island and its neighbours, and every solver member taught or refused. The settling was there and needs no member to change.
+- **The other way, not built then; C19-charge below, since 26 December 2026.** Put "the charges sum to zero" in place of one row of the island. It needs the charges in a matrix that has none at rest, a dense row over the island and its neighbours, and every solver member taught or refused. The settling was there and needs no member to change.
 - **What had to be found.** Longer steps do not help: rounding of the island's inner currents times the step soon exceeds its charge, so the run stops as soon as it balances. And what Newton leaves of each step must be carried into the next, or `digital_pll` ends 4 mV off.
 - **Judged by** ngspice's own transient, not by its operating point, which starts from what its source stepping left: 3e-9 V against 0.25 mV on an inverter; on three layouts ngspice holds our points still for 20 us and moves its own.
 - **What would improve it.** A sweep pays some 100 steps a point; settling from the last point keeps its charge and would do, but then the answer depends on the way.
 - **Evidence.** [DECISIONS C13](../../DECISIONS.md), `tests/late_rungs.zig`, `tests/frontend/root.zig`.
+
+### C19-charge An island's level as an equation of its charge: TAKEN
+
+- **What it is.** The rows of an island sum to nothing at any level, so one of them says what the others say. In its place: the island's charge is what it was with everything at 0 V. The row that gives way is the one with the largest conductance of its own, and what it had said, that nothing flows into the island, is asked at the end.
+- **What it replaces.** C13 believed the first settling step that balanced. The first steps are 10 ns, in which a slow node beside the island has not moved either, and it was told where it began.
+- **What was thought dear and is not.** The dense row lives in a system of its own (`src/operating_point/charged.zig`), so no solver member had to be taught; the charges come from the device pass that the settling has already.
+- **The long step instead: out.** One settling step of 1e6 s would show who still moves, but a picofarad is then 1e-18 S beside the 1 S rows of the island, under their last digit.
+- **What it does not replace.** Which of two states a floating gate ends in is C14's to say, by time. There the system only judges whether the end is rest.
+- **Judged by** `rivals`' 1,500 linear circuits by exact fractions; 400 latches of mine against the same circuit without the wire; 1,310 decks against main.
+- **Evidence.** [DECISIONS C19](../../DECISIONS.md), `tests/frontend/islands.zig`.
 
 ### op-metastable Tell an operating point that time would not hold: TAKEN
 

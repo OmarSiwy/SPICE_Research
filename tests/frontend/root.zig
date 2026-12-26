@@ -573,6 +573,25 @@ test "the parameters a model does not know are told in one sentence, once of all
     }
 }
 
+test "of several H each has its one current" {
+    // Oracle: by hand, volts over ohms; the names are ngspice's, one an element. Equal ones share a batch.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var deck: std.ArrayList(u8) = .empty;
+    try deck.appendSlice(arena.allocator(), "many\nv1 a 0 1\nr0 a 0 1k\n");
+    for (1..6) |k| try deck.print(arena.allocator(), "h{d} b{d} 0 {s}\nr{d} b{d} 0 1k\n", .{ k, k, ([_][]const u8{ "v1 1k", "v1 1k", "v1 3k", "poly(1) v1 0 2k", "poly(1) v1 0 2k" })[k - 1], k, k });
+    try deck.appendSlice(arena.allocator(), ".op\n");
+    const told = (try answer(arena.allocator(), deck.items)).results[0];
+    var currents: usize = 0;
+    for (told.varnames, told.data) |name, amperes| if (std.mem.startsWith(u8, name, "i(h")) {
+        const volts = ([_]f64{ -1, -1, -3, -2, -2 })[currents];
+        currents += 1;
+        try testing.expectEqualStrings(try arena.allocator().print("i(h{d})", .{currents}), name);
+        try testing.expectApproxEqRel(-volts / 1e3, amperes, 1e-9);
+    };
+    try testing.expectEqual(5, currents);
+}
+
 test "a sum without braces among the coefficients of a poly is told, and nothing else there is" {
     // Oracle: ngspice 45 on `poly(1) (a,0) 1+2 3` at 2 V: 7, of 1 and 3; worked out it is 9. A number, its sign and its unit are plain.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

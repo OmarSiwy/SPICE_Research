@@ -203,8 +203,6 @@ the reference laptop, 0.4 ns per multiply-add).
 | `src/operating_point/waves.zig` (`recall`), `wave_graph.zig` (`classify`) | round 5 `small/REPORT.md` S4, `small/op.c` | the idea (copy within `vntol`, else start from the nearest); classes by hashed wiring are new |
 | `technique.staticUnknowns` | round 5 `runtime/REPORT.md` R4 | the idea; chosen by the session's analyses, not by counts |
 | `src/device/assembly/bypass.zig`, `src/solver/nonlinear/bypass.zig` (bodies) | round 3 `prelayout/p1_dedup.py` (`hsh` at `q = 0`: a key of the voltages' bits and the class, first occurrence per key; P1 testing every iterate) | the method at exact bits only (no tolerance, no correction), rewritten over the stage's columns; no code copied (the research is Python) |
-| `src/estimate/levels.zig` (`allocate`) | round 2 `RESEARCH-challengers-v2.md`, B4 (optimal lanes per level); Giles 2008, eq. 12, from memory, unverified | the allocation `N_l` proportional to `sqrt(V_l / C_l)` |
-| `src/estimate/combine.zig` (`telescope`, `importanceWeight`) | round 2 B4 (the telescope); round 1 A5 (mean-shift importance sampling) | the formulas |
 | `src/events/locate.zig` | round 2 B5 ("Events on the dense output"); build brief decision 6.12 | the decision; the root finder (turning points, then bisection to an ulp) is new |
 | `src/events/state.zig` | VerA 0.23.0 `lib/contract.zig` (`updateState`, `stateCtl`) through build brief 4.4; docs/DEVICE_INTERFACE.md section 6 and V10 | the protocol as plain planes |
 | `tests/known_gaps.zig` | ESpice `main` 9578555, `AGENTS.md`, "Testing" (`KNOWN GAP` markers, XFAIL and XPASS, name lists) | the rule, as one table of checks |

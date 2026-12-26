@@ -898,6 +898,9 @@ formula, ready for its body.
 **R16. Point sets draw each replicate from its own stream, seeded by the seed and the replicate.**
 A replicate's points then do not depend on the replicate count. Independent
 normal sampling is the default (6.7); Sobol is not built.
+*Gone since 26 December 2026*, with the point sets, the levels and B4's driver (`src/estimate`, 222 lines that only tests
+reached): on BSIM4 it took 0.2 to 7 times plain sampling, its control variate alone 4 to 94,000. It would be wanted again for
+an analysis that draws its own samples; its first level over a shared factor stays (RM8).
 
 Zig 0.17.1 notes: `@typeInfo(T).@"struct"` has `field_types` and
 `field_names`, not `fields`; a pointer's constness is `.pointer.attrs.@"const"`;
@@ -1352,7 +1355,7 @@ found by decks its author had not seen. The judges for any change here are `stat
 *Not in a window of steps:* begun anew there, one start of the trigger ended at -160 V for 3.04 and was called complete. The line had been asked for there, and the suite's own test (`tests/balance.zig`) refused it.
 A window gives up on such a start as before, and is never chosen unasked.
 
-**C13. Nodes that no DC current reaches stand where their charge puts them, and are named.** (The line, written before the code.)
+**C13. Nodes that no DC current reaches stand where their charge puts them, and are named.** (The line, written before the code. When its settling is believed to rest is C19's since 26 December 2026.)
 The currents of an island without a DC path sum to zero whatever its level, so
 its matrix is singular (K26) and no rung can end there; C11 then let the lane
 fail, since plain Newton refuses the point the settling reached. ngspice 47
@@ -1399,7 +1402,7 @@ the capacitors left it. Their charges are equal within 1e-8 in every case.
 *Open, a choice and not a fault:* ESpice's corpus wants an `.op` of such a circuit refused and a `.tran` of it run
 (`invalid/bench_topology_floating_node`). Here both run with the warning, as in ngspice 47 and Xyce.
 
-**C14. Nodes without a DC path are held while the rest climbs, and freed with the charge they began with.** (The line, written before the code.)
+**C14. Nodes without a DC path are held while the rest climbs, and freed with the charge they began with.** (The line, written before the code. An island that nobody feels is not settled any more: C19.)
 C13 settles the whole circuit in time from zero volts for the sake of its few adrift nodes. `smult20`, 11,559 transistors, has one, a piece of wire between two
 capacitors that no transistor reads; its settling takes 400 steps and does not arrive, and ngspice 47 finds no point in 170 s. With that node on 1 Tohm
 to ground the ordinary ladder finds it in 2.05 s. No DC current reaches such a node, so any conductance holds it at 0 V and moves nothing else. From here a
@@ -1749,6 +1752,32 @@ unknowns' and charges' past (`integrate.past`); `events/state.zig`'s
 `commit` on accept and `discard` on reject, the stage's read-only view and
 the rejected-step snapshot test wait for the first stateful model (the
 `models` branch). The loop's `commit_snapshot` region is where they go.
+
+**C19. The level of an island is its charge, found without time; and what nobody feels does not move the rest.** (26 December 2026.)
+*What went wrong* (found by `rivals`). C13 took for rest the first point of its settling that balances and stands still. Its first steps are 10 ns, and in those a slow node has not moved either: 4 V through 10 megohm onto 1 uF, with 1 ohm in series, stood at 4.3e-7 V as soon as some other node of the circuit hung on capacitors alone, exit 0 and no word.
+Of 1,500 drawn linear circuits (`research/stranger/transient/islands.py`, the truth by exact fractions) 55 of 628 with an island were wrong, 36 not found, and 108 of 258 without any point were told one.
+*Why not a longer step.* Over 1e6 s a picofarad is 1e-18 S; an island with an ohm inside sums two rows of 1 S, whose last digit is 1e-16. What decides the level is then noise.
+*The rule.* The currents of an island's rows sum to nothing whatever its volts, so one of them says nothing that the others do not. In its place stands that the island's charge is what it was with everything at 0 V, over the row's largest capacitance (`src/operating_point/charged.zig`). No time is in it, and the matrix is as good as the resting circuit's.
+The row that gives way is the one with the largest conductance of its own. What it had said is asked at the end: what the sources and the rest of the circuit send into the island must be nothing within `abstol`, or there is no point.
+- *A linear circuit* is solved so from zero, and never settles: what this does not find has no point.
+- *An island that nobody feels*, a wire between two capacitors: the rest climbs with it held at 0 V, on the ordinary ladder, and stands where it would stand without the wire; then the level is found. **A node that only capacitors hold does not choose the state of the rest.** A latch is then told where plain Newton tells it without the wire, between its states if it is there; `.ic` and `.nodeset` choose as always.
+- *An island that something feels*, a gate: settled in time as before, for which of two states it ends in is C14's rule. Where that balances, the same system is solved from there, and told only if no node outside the islands leaves its place by over ten tolerances; else the steps go on, and it is asked again at eight times the step.
+- *Which nodes are an island* comes out of C18's two graphs, who gets current and who is felt, and is checked by the numbers before the matrix is made. A group whose own columns do not cancel is none; there the old way stands, and rest is believed at the last step alone.
+*The line* (9ab45f1f against main 4a8c04c9).
+| | main | here |
+|---|---|---|
+| rivals' 628 with an island | 535 right, 55 wrong, 36 without a point, 1 leaves its point, 1 gives up | 626 right, 2 leave their point |
+| 258 without a point | 108 told one | none |
+| 145 without an island | right | right |
+| 400 drawn latches beside a floating wire: as the same circuit without it | 253 | 400 |
+| OPA171, 13 inputs; `sprack`'s 1,250 switches | | the same |
+| settling steps and solves: `pc_frame`; `digital_pll`; `caravel_clocking`, with its memory in use; `dac` | 222, 1,392; 162, 913; 61, 307; 61, 304; 59, 325 | the same |
+| `smult20`, a wire that no transistor reads | 14, 108 behind a climb that fails | none |
+| `digital_pll_use` | no point after 800 steps | the same |
+| `rivals`' `latches.py`, 2,761 runs | | no fault |
+The charge's solve was asked once on each of the large circuits, at the point where the settling had stopped before, and never left its place by ten tolerances. Of 1,310 decks of the corpus 1,302 have the same bytes, one is refused as before, and seven have others: at the point no node moved by over 0.02 of a tolerance, three of the seven are dividers whose level is now the arithmetic's to the last digit.
+Of their runs six stay within microvolts. `smult20`'s, 400 ns of a multiplier, parts from main's by up to 0.92 V rms at a node, first after 219 ns; main parts from itself by 0.96 V, first after 31 ns, where `reltol` is 0.000999 or 0.001001 for 0.001. Its run is not decided by the tolerances, on main as here.
+*Open.* The two that leave their point do so in the run behind it, on main too: a resistor of milli-ohms inside an island of femto- or picofarads, whose last digit is a millivolt of the level a step (`research/rounding/island352.cir`, `island974.cir`).
 
 ## The small-signal analyses (plan phase 3)
 
@@ -4138,9 +4167,8 @@ factor, not built. The spine now gives an operating-point batch its
 population as `Features.samples`, so B4 is admitted there; it is not in
 `Contract.proven`: a DC sweep is such a batch too, and its far points leave
 the nominal factor after `itl1` chord iterations, so it runs under a pin
-(`estimator=multilevel` on the bench). The multilevel estimator's levels
-are the caller's: `tests/shared_factor.zig` drives it with a one-iteration
-chord as the cheap level and each lane's own Newton as the fine one.
+(`estimator=multilevel` on the bench). The sampling over levels that it was
+built for is gone (R16).
 Alternative: a features signal that a batch is an ensemble (its lanes'
 parameters drawn, not swept), which the session does not carry.
 

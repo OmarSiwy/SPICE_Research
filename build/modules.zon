@@ -18,7 +18,6 @@
         // Committed device state, breakpoints, located events: what the time loop does between solves.
         .{ .name = "events", .path = "src/events/root.zig", .imports = .{"core"} },
         // The estimator layer: point sets, levels, the combiner and B4's driver, as plain data.
-        .{ .name = "estimate", .path = "src/estimate/root.zig", .imports = .{"core"} },
         // The solvers by purpose. Above `kernel`, whose root exports their GPU entries.
         .{ .name = "solver", .path = "src/solver/root.zig", .imports = .{ "core", "exec", "events" } },
         // What a device is, and the hand-written models. Above `kernel`, whose root exports their GPU entries.
@@ -132,6 +131,8 @@
         .{ .path = "frontend/root.zig", .probe = .both },
         // A netlist's switches: where they stand and turn, an oscillator against its closed form, what is refused.
         .{ .path = "frontend/switches.zig" },
+        // Nodes that capacitors alone hold: their level by charge, and that they move nothing else.
+        .{ .path = "frontend/islands.zig" },
         // A netlist's cards for radio circuits: ports of any number, each against what is worked out by hand.
         .{ .path = "frontend/radio.zig" },
         // A netlist's cards for circuits that repeat, against closed forms, a long transient and a tone put in by hand.
