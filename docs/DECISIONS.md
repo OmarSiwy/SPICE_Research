@@ -1331,7 +1331,8 @@ run-up of an oscillator's `.pss` is a transient from given volts, so it goes the
 one node given 0.5 V failed at their first point and run now, 121 points each. Nothing else moved a byte: the same cubes from zero and from their operating
 point, 400 drawn linear circuits, the corpus's 241 transients without a line, and the IBM grid.
 *A run whose first steps fail begins once more, its devices limited from zero volts* (`clock.State.anew`), since 26 December. Of 588 beginnings by an `.ic` under `uic`, an inverter
-and rings of three in level 1, BSIM4 and pnp from 1.0 to 3.4 V, 458 took no step, and 21 do now, all of the pnp ring from 1.7 to 2.2 V. Each attempt was limited from the given volts. A
+and rings of three in level 1, BSIM4 and pnp from 1.0 to 3.4 V, 458 did not come through and 21 do not now, all of the pnp ring from 1.7 to 2.2 V. Of 3,000 random given volts of the
+trigger all come to its one operating point, where of the 2,000 above 474 completed. Each attempt was limited from the given volts. A
 junction they put far forward then begins there, comes down by a thermal voltage an iteration, and is as far forward again at every shorter step: in a ring with `.ic v(a)=2.5` a pMOS sees
 its supply at 0 V before that steps. ngspice's devices begin at zero volts and are limited from there to the given ones, and so do these the second time, with an operating point's `itl1`
 iterations. The iterate and the charges stay those of the given volts.
@@ -1341,8 +1342,8 @@ had not asked in which state a run ends**, and a stop had become a wrong answer 
 *Not after the first failure:* one drawn deck of 809 finds its first step by a shorter one and finds none anew. *And not after the last:* around 1.4 V a first step converges at
 last at 1e-21 s, and the next one drowns in rounding. So after eight, each an eighth of the one before. A deck that finds its first step by then is untouched.
 *At the full first length again:* begun at 8^-4 of it the latches and the 588 end the same, at 8^-8 it drowns (165 stops).
-*Not in a window of steps:* begun anew there, one start of the trigger ended at -160 V for 3.04 and was called complete (`tests/balance.zig` has it). A window gives up on such a start as before, and is
-never chosen unasked; a supply's node it has at its value already. *Held by* the closed forms of two diodes, two rings, a memory cell in both states, that deck, and by 31 rings and
+*Not in a window of steps:* begun anew there, one start of the trigger ended at -160 V for 3.04 and was called complete. The line had been asked for there, and the suite's own test (`tests/balance.zig`) refused it.
+A window gives up on such a start as before, and is never chosen unasked; a supply's node it has at its value already. *Held by* the closed forms of two diodes, two rings, a memory cell in both states, that deck, and by 31 rings and
 inverters against ngspice 47: 3, 5 and 101 stages of level 1, level 3, BSIM3 and BSIM4.
 
 **C13. Nodes that no DC current reaches stand where their charge puts them, and are named.** (The line, written before the code.)
