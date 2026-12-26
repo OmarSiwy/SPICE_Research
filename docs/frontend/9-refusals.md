@@ -45,7 +45,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | the noise of ports (`.sp ... 1`) | `.noise` with the port as its source |
 | `.meas fft` | the figures `.fft` gives by itself |
 | HSPICE's `sweep monte=200` | `.mc 200` |
-| `ic=` on an element, under `uic` | `.ic` with its nodes |
+| `ic=` on a transistor or a diode, under `uic` | `.ic` with its nodes |
 | a negative resistance | `G` with its own nodes as control |
 | a MOS of level 1, 2, 3, 6 or 9 with `tox`, a MESFET or a JFET of level 2 with `cgs` or `cgd`, or a HEMT in `.pss`, `.hb` or the `.sens` of an `.ac`: their gate charge is a sum along a transient's path | a long `.tran`; a BSIM or a JFET of level 1 |
 | more than one tone in `.hb`; `.pss` beside `.hb`; small signals and noise about an oscillator | two decks; none yet |

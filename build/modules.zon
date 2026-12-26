@@ -144,6 +144,8 @@
         .{ .path = "frontend/scatter.zig" },
         // Each run of a deck with several values against the deck of its own.
         .{ .path = "frontend/steps.zig" },
+        // Start values of elements, held against closed forms and ngspice.
+        .{ .path = "frontend/starts.zig" },
         // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
         .{ .path = "frontend/guide.zig" },
         // FinFETs: a published card in a user's deck, against ngspice with another compiler's build of the model.

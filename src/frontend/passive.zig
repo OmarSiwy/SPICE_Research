@@ -23,19 +23,19 @@ const isFollowing = @import("formula.zig").isFollowing;
 const Model = cards_module.Model;
 const Notes = @import("notes.zig").Notes;
 const Place = @import("cursor.zig").Place;
+const Settings = @import("elaborate.zig").Settings;
+const idle_note = @import("starts.zig").idle_note;
 const Error = Notes.Error;
 
-/// The circuit's temperature and the one its values are given at, in degrees
-/// Celsius, what `.option scale` makes of an element's length and width,
-/// whether a transient starts from initial conditions, and what a sweep or a step has in place of the card's value.
-pub const Surroundings = struct { temperature: f64, nominal: f64, scale: f64, starts: bool, moved_to: ?f64 = null };
+/// What the deck's options say, and what a sweep or a step has in place of the card's value.
+pub const Surroundings = struct { settings: *const Settings, moved_to: ?f64 = null };
 
 /// In ohms, farads or henries, all counted. Where `amount` follows the circuit it is a row of the formula, and `factor`
 /// what is still to be multiplied with it. `quiet`: a resistor that makes no noise, `is_noisy`:
 /// one that is said to make some; `is_charge`: coulombs, not farads; `is_elsewhere`: it asks for a temperature that is not
 /// the circuit's; `is_tempered`: its coefficients count in `factor`;
 /// `loses_model`: those of its `.model` do not. `share`: a plain resistor's ohms over those its card or model gives; `celsius`: how warm it is.
-pub const Value = struct { amount: f64, factor: f64 = 1, quiet: bool = false, is_noisy: bool = false, is_charge: bool = false, is_elsewhere: bool = false, is_tempered: bool = false, loses_model: bool = false, share: f64 = 1, celsius: f64 = 0 };
+pub const Value = struct { amount: f64, factor: f64 = 1, quiet: bool = false, is_noisy: bool = false, is_charge: bool = false, is_elsewhere: bool = false, is_tempered: bool = false, loses_model: bool = false, share: f64 = 1, start: ?f64 = null, celsius: f64 = 0 };
 
 /// What a `.model` of a letter may say: what is read here, and what ngspice
 /// reads and this does not. A resistor's `kf` counts in a noise.
@@ -63,6 +63,7 @@ const Given = struct {
     own: ?f64 = null,
     quiet: bool = false,
     is_noisy: bool = false,
+    start: ?f64 = null,
 
     /// The value `model` gives an element of this size; null where it gives none.
     fn ofModel(given: Given, letter: u8, model: ?*const Model) ?f64 {
@@ -129,21 +130,23 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
             .l => if (letter == 'l') {
                 value = worth;
             } else {
-                given.length = worth * around.scale;
+                given.length = worth * around.settings.scale;
             },
-            .w => given.width = worth * around.scale,
+            .w => given.width = worth * around.settings.scale,
             .tc => {
                 given.first = worth;
                 // `tc=1m 2u` gives both.
-                if (std.mem.findScalar(u8, "0123456789-.{'\"", cursor.peek()) != null) given.second = try evaluator.value(&cursor);
+                if (cursor.another()) given.second = try evaluator.value(&cursor);
             },
             .tc1 => given.first = worth,
             .tc2 => given.second = worth,
             .m => given.parallel = worth,
             .scale => given.scale = worth,
             .dtemp => given.warmer = given.warmer orelse worth,
-            // Without `uic` ngspice reads an `ic` and does nothing with it.
-            .ic => if (around.starts) return refuse(evaluator, .unsupported, item.place, "an element's 'ic' under 'uic' is not built: give its nodes with .ic", .{}),
+            .ic => {
+                if (letter == 'r') return refuse(evaluator, .unsupported, item.place, "a resistor has no 'ic'", .{});
+                if (around.settings.starts) given.start = worth else if (around.settings.moves) try evaluator.notes.once(&evaluator.outline.files, .ignored, item.place, idle_note);
+            },
             .noisy, .noise => {
                 given.quiet = worth == 0;
                 given.is_noisy = worth != 0;
@@ -159,24 +162,25 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
         value = around.moved_to;
     }
     const at_nominal = value orelse given.ofModel(letter, model) orelse return refuse(evaluator, .value, place, "neither this element nor a model gives it a value", .{});
-    const nominal = worthOf(model, &.{"tnom"}) orelse around.nominal;
+    const nominal = worthOf(model, &.{"tnom"}) orelse around.settings.nominal;
     // A temperature of its own leaves no room for a difference.
     const own = given.own orelse worthOf(model, &.{"temp"});
-    const celsius = own orelse around.temperature + (given.warmer orelse worthOf(model, &.{"dtemp"}) orelse 0);
+    const celsius = own orelse around.settings.temperature + (given.warmer orelse worthOf(model, &.{"dtemp"}) orelse 0);
     const above = celsius - nominal;
     const first = given.first orelse worthOf(model, &.{ "tc1", "tc1r" }) orelse 0;
     const second = given.second orelse worthOf(model, &.{ "tc2", "tc2r" }) orelse 0;
     if (is_charge or isFollowing(at_nominal)) {
+        if (given.start != null) try evaluator.notes.warn(&evaluator.outline.files, .ignored, place, "the 'ic' of an element whose value is a formula of the circuit is left out, as ngspice does: give its node with .ic", .{});
         // ngspice's B source in its place stands at the circuit's temperature, whatever the element says, and has the
         // coefficients of the element's own line (`inpcom.c`, `eval_tc`).
-        const warmth = around.temperature - around.nominal;
+        const warmth = around.settings.temperature - around.settings.nominal;
         const change = ((given.second orelse 0) * warmth + (given.first orelse 0)) * warmth;
         const factor = (change + 1) * given.scale;
         return .{ .amount = at_nominal, .factor = if (letter == 'c') factor * given.parallel else factor / given.parallel, .is_noisy = given.is_noisy, .is_charge = is_charge, .is_elsewhere = own != null or (given.warmer orelse 0) != 0, .is_tempered = change != 0, .loses_model = (second * above + first) * above != 0 and given.first == null and given.second == null };
     }
     const tempered = (second * above + first) * above + 1;
     const whole = at_nominal * tempered * given.scale;
-    return .{ .amount = if (letter == 'c') whole * given.parallel else whole / given.parallel, .quiet = given.quiet, .share = tempered * given.scale / given.parallel, .celsius = celsius };
+    return .{ .amount = if (letter == 'c') whole * given.parallel else whole / given.parallel, .quiet = given.quiet, .share = tempered * given.scale / given.parallel, .celsius = celsius, .start = given.start };
 }
 
 /// The parameters of a `.model` of `letter` this file reads, in the order

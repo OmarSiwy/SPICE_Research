@@ -13,6 +13,7 @@
 //! - `pub const absolute_zero`: in degrees Celsius.
 //! - `pub const Settings = struct`: what options say of values.
 //! - `pub const Placed = struct`: a card and its devices side by side.
+//! - `pub const Start = struct`: where a capacitor or a coil starts.
 //! - `pub const Variant = struct`: a body called with one set of values.
 //! - `pub const device_letters`: the elements that are cards of the engine's models.
 //! - `pub const Elaborator = struct`
@@ -42,6 +43,7 @@ const outlines = @import("outline.zig");
 const passes = @import("passes.zig");
 const passive = @import("passive.zig");
 const source = @import("source.zig");
+const starts_module = @import("starts.zig");
 const templates = @import("template.zig");
 const Cards = cards_module.Cards;
 const Cursor = cursors.Cursor;
@@ -104,6 +106,9 @@ pub const Placed = struct {
     controls: []const u32 = &.{},
 };
 
+/// Row `row` of a body's capacitors (`c`) or coils (`l`) starts at `value`, volts or amperes: its `ic`.
+pub const Start = struct { letter: u8, row: u32, value: f64 };
+
 /// A body called with one set of values. Rows are its template's.
 pub const Variant = struct {
     template: *const Template,
@@ -119,6 +124,8 @@ pub const Variant = struct {
     next: u32 = outlines.none,
     /// Ohms, farads and henries of R, C and L.
     values: [3][]const f64 = @splat(&.{}),
+    /// The capacitors and coils that say where they start, under `uic`.
+    starts: std.ArrayList(Start) = .empty,
     /// Per resistor its ohms over those its card says, for a sensitivity; empty where none differ or none are asked for.
     shares: []const f64 = &.{},
     /// Per resistor, capacitor and coil the card that stands for it, `none` for
@@ -231,7 +238,7 @@ pub const Elaborator = struct {
         var quiet: std.ArrayList(u32) = .empty;
         var warm: std.ArrayList(behaviour.Warm) = .empty;
         const moved: []const passes.Override = if (caller == null) elaborator.settings.overrides else &.{};
-        for ("rcl", &made.values, made.carried[0..3]) |letter, *values, *carried| values.* = try elaborator.passives(template, letter, parallel, .{ .quiet = &quiet, .warm = &warm, .carried = carried, .shares = &made.shares }, moved);
+        for ("rcl", &made.values, made.carried[0..3]) |letter, *values, *carried| values.* = try elaborator.passives(template, letter, parallel, .{ .quiet = &quiet, .warm = &warm, .carried = carried, .shares = &made.shares, .starts = &made.starts }, moved);
         made.sources = try elaborator.sourcesOf(template.of('v'));
         made.currents = try elaborator.sourcesOf(template.of('i'));
         try behaviour.portsOf(elaborator, template.of('v'), made.sources, &made.carried[3]);
@@ -308,13 +315,8 @@ pub const Elaborator = struct {
             for (moved) |override| if (override.target == .element and override.name == name) {
                 moved_to = override.value;
             };
-            if (moved_to != null or std.math.isNan(value.*)) if (passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{
-                .temperature = elaborator.settings.temperature,
-                .nominal = elaborator.settings.nominal,
-                .scale = elaborator.settings.scale,
-                .starts = elaborator.settings.starts,
-                .moved_to = moved_to,
-            }, &formula)) |read| {
+            if (moved_to != null or std.math.isNan(value.*)) if (passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{ .settings = &elaborator.settings, .moved_to = moved_to }, &formula)) |read| {
+                if (read.start) |start| try beside.starts.append(elaborator.arena, .{ .letter = letter, .row = @intCast(row), .value = start });
                 if (read.is_charge or isFollowing(read.amount)) {
                     if (beside.carried.len == 0) beside.carried.* = try behaviour.places(elaborator.arena, values.len);
                     beside.carried.*[row] = behaviour.passiveAt(elaborator, template, letter, place, read, &formula, parallel) catch |err| switch (err) {
@@ -453,7 +455,8 @@ pub const Elaborator = struct {
             const written = at.text[at.at..][0..std.mem.findAny(u8, at.text[at.at..at.end], " \t\r\n=").?];
             const key = std.meta.stringToEnum(Size, names.spelled(&item.key)) orelse .other;
             if (key == .ic) {
-                if (elaborator.settings.starts) return elaborator.refuse(.unsupported, item.place, "an element's 'ic' under 'uic' is not built: give its nodes with .ic", .{});
+                if (elaborator.settings.starts) return elaborator.refuse(.unsupported, item.place, "under 'uic' an 'ic' is a capacitor's, a coil's or a line's: give the nodes of this element with .ic", .{});
+                if (elaborator.settings.moves) try evaluator.notes.once(&elaborator.outline.files, .ignored, item.place, starts_module.idle_note);
                 cursor.skipUnbroken();
                 for (1..@as(usize, if (letter == 'm') 3 else if (letter == 'd') 1 else 2)) |_| if (cursor.another()) cursor.skipUnbroken();
                 continue;
@@ -613,8 +616,8 @@ pub const Elaborator = struct {
 };
 
 /// What resistors, capacitors and coils are more than a value: the rows of those that make no noise and of those of a
-/// temperature of their own, the cards of those that follow the circuit, and a resistor's share (`Variant.shares`).
-const Beside = struct { quiet: *std.ArrayList(u32), warm: *std.ArrayList(behaviour.Warm), carried: *[]Placed, shares: *[]const f64 };
+/// temperature of their own, the cards of those that follow the circuit, a resistor's share (`Variant.shares`), and where one starts.
+const Beside = struct { quiet: *std.ArrayList(u32), warm: *std.ArrayList(behaviour.Warm), carried: *[]Placed, shares: *[]const f64, starts: *std.ArrayList(Start) };
 
 /// Zero degrees Celsius in kelvin.
 const zero_celsius = 273.15;
