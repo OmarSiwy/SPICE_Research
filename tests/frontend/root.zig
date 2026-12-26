@@ -1414,6 +1414,50 @@ test "under uic every node starts at zero, and a source's first step goes throug
     }
 }
 
+test "under uic a junction that the supply's step finds far forward does not hold the run at its start" {
+    // Oracle: by hand, 50 fF run down through a megohm, once the supply has risen under the diode; and ngspice 47's period of the ring at the same options, 1.45022 ns.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const alone = try answer(arena.allocator(), "forward\nvdd vdd 0 2.5\nd1 a vdd dd\nca a 0 50f\nr1 a 0 1meg\n.ic v(a)=2.5\n.model dd d is=1e-14\n.tran 20p 10n uic\n");
+    try testing.expectEqual(.complete, alone.statuses[0]);
+    try testing.expectApproxEqAbs(2.5 * @exp(-0.2), try last(alone.results[0], "v(a)"), 1e-3);
+    const ring = try answer(arena.allocator(),
+        \\ring
+        \\vdd vdd 0 2.5
+        \\mp1 b a vdd vdd p1 w=4u l=0.5u
+        \\mn1 b a 0 0 n1 w=2u l=0.5u
+        \\mp2 c b vdd vdd p1 w=4u l=0.5u
+        \\mn2 c b 0 0 n1 w=2u l=0.5u
+        \\mp3 a c vdd vdd p1 w=4u l=0.5u
+        \\mn3 a c 0 0 n1 w=2u l=0.5u
+        \\ca a 0 50f
+        \\cb b 0 50f
+        \\cc c 0 50f
+        \\.ic v(a)=2.5
+        \\.model n1 nmos level=1 vto=0.6 kp=100u lambda=0.02 tox=10n cgso=0.3n cgdo=0.3n
+        \\.model p1 pmos level=1 vto=-0.6 kp=40u lambda=0.02 tox=10n cgso=0.3n cgdo=0.3n
+        \\.options reltol=1e-5
+        \\.tran 5p 10n uic
+        \\
+    );
+    try testing.expectEqual(.complete, ring.statuses[0]);
+    const wave = ring.results[0];
+    const width = wave.varnames.len;
+    const column = for (wave.varnames, 0..) |name, at| {
+        if (std.mem.eql(u8, name, "v(a)")) break at;
+    } else unreachable;
+    var rises: [8]f64 = undefined;
+    var count: usize = 0;
+    for (1..wave.npoints) |point| {
+        const before, const here = .{ wave.data[(point - 1) * width ..][0..width], wave.data[point * width ..][0..width] };
+        if (before[column] >= 1.25 or here[column] < 1.25) continue;
+        rises[count] = before[0] + (here[0] - before[0]) * (1.25 - before[column]) / (here[column] - before[column]);
+        count += 1;
+    }
+    try testing.expectEqual(7, count);
+    try testing.expectApproxEqRel(1.45022e-9, (rises[6] - rises[2]) / 4, 1e-3);
+}
+
 test "under uic nothing moves where every terminal of a device with nodes of its own is given one voltage" {
     // Oracle: no current without a voltage but a substrate's leak, a nanovolt here, and ngspice 47, which takes a device's volts from its outer nodes there
     // (`MOS1getic`). One alone keeps its nodes in the matrix, three alike are closed over them where their kernel has a block.

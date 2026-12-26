@@ -503,6 +503,9 @@ fn Batch(comptime T: type) type {
             self.clock.attempt(weights);
             const attempting: u64 = std.mem.countScalar(clock.Status, self.clock.column(.status), .running);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
+            // A lane whose first step from given voltages failed begins it cold: a junction those put far forward comes down by a thermal voltage
+            // an iteration, and a shorter step finds it there again. ngspice's begin at zero volts. What the start's charges are does not move.
+            for (self.stage.junction_lanes, self.given, self.clock.column(.accepted), self.clock.column(.rejected)) |*cold, given, accepted, rejected| cold.* = given and accepted == 0 and rejected > 0;
             for (self.flags[0], self.clock.column(.status)) |*running, status| running.* = status == .running;
             self.unknowns.predict(self.weights[4], self.flags[0], self.x, context.pool, context.width);
             probe.end(controlled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
