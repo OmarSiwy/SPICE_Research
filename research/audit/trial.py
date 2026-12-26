@@ -81,6 +81,7 @@ OUT = [
     ("A line's past forgotten by halves", True, "src/device/assembly/lines.zig", "if (half < 32 or times.items[half + 2] >= time - lines.longest) continue;", "if (times.items.len > 0) continue;"),
     ("A step as far as the wave that arrives is straight", True, "src/device/assembly/lines.zig", "            if (step == horizon) break;", "            if (step > 0) return step;"),
     ("A line's currents out of the held solve", True, "src/run/admission.zig", "    assembly.setMoving(circuit, layout, &stage);\n", ""),
+    ("A search for one byte, not for two", False, "src/frontend/files.zig", "std.mem.findScalarPos(u8, text, from, '\\\\')", 'std.mem.findPos(u8, text, from, "\\\\\\\\")'),
 ]
 
 

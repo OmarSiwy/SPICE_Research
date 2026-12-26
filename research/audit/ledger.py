@@ -18,7 +18,7 @@ is in no counter either: its lines are the clock's, and `CUDA_VISIBLE_DEVICES=0`
 solves, evaluations), what the command prints, and *memory* (the peak, over `ROOM` more) must stay, and the bytes of the answers. *Clock*: red where new over old is off by over `SLOWER` more than the old one's own copy is.
 What each red line may have lost is printed after it: its rows, the largest share first. A line of a held-out circuit has counts alone and names nothing.
 Decks: those of `ledger/`, written there or made by its decks.py, then of $LEDGER_DECKS: the folder that research/coverage writes (ngspice's `.cir` beside ours) and the testbed's circuits. `command` lines run circuit-spice with
-nothing but the deck, as a user types it: what only an option brings has not arrived. $LEDGER_KIT: SkyWater's kit. Needs `perf`; for `map` llvm-symbolizer too.
+nothing but the deck, as a user types it: what only an option brings has not arrived; `check` lines read and build a large deck and run nothing, for beside a run the reader's work hardly shows. $LEDGER_KIT: SkyWater's kit. Needs `perf`; for `map` llvm-symbolizer too.
 """
 import collections
 import concurrent.futures
@@ -40,6 +40,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 DECKS = [os.path.join(HERE, "ledger"), *os.environ.get("LEDGER_DECKS", "/home/omare/Documents/Projects/Ongoing/spice-work/coverage/decks:/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/decks").split(":")]
 KIT = os.environ.get("LEDGER_KIT", os.path.expanduser("~/.ciel/sky130A"))
 MORE, ROOM, SLOWER = 0.005, 0.05, 0.02
+READING = 0.01  # of the lines that only read a deck
 SMALL = 64  # MB: under it a peak hangs on which page came first
 SAMPLES = 20_000
 AT_ONCE = 6  # programs side by side
@@ -47,6 +48,8 @@ AT_ONCE = 6  # programs side by side
 # Without huge pages (prctl 41, which children keep): how many the kernel has to give is chance, and made 45 to 71 MB of one and the same run.
 WATCH = """import ctypes, resource, subprocess, sys
 assert ctypes.CDLL(None).prctl(41, 1, 0, 0, 0) == 0
+resource.setrlimit(resource.RLIMIT_CPU, (600, 600))  # a run that has lost its end is red, and neither holds the machine nor fills it
+resource.setrlimit(resource.RLIMIT_DATA, (8 << 30, 8 << 30))
 code = subprocess.run(sys.argv[2:]).returncode
 open(sys.argv[1], "w").write(str(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss))
 sys.exit(code)"""
@@ -96,6 +99,8 @@ def command(line, build, folder):
     out, words = os.path.join(folder, "out"), {word.split("=")[0]: word for word in ["workers=1", "repeats=1", *line["words"]]}
     if line["program"] == "driver":
         return [os.path.join(build, "bin", "vs-driver"), deck, out, *words.values()], out
+    if line["program"] == "check":
+        return [os.path.join(build, "bin", "circuit-spice"), "check", deck], out
     return [os.path.join(build, "bin", "circuit-spice"), typed(deck, folder), *line["words"], f"out={out}"], out
 
 
@@ -110,9 +115,11 @@ def has(build, line):
 
 def told(line, out, printed):
     """What must not move: the driver's counts, or what the command prints; and a short sum of the answers."""
-    text = open(out, "rb").read() if os.path.exists(out) else b""
+    # A deck of several analyses or steps writes a file a plot: `out`, `out.2`, `out.3`, ...
+    plots = sorted(glob.glob(out + ".*"), key=lambda path: int(path.rsplit(".", 1)[1]))
+    text = b"".join(open(path, "rb").read() for path in [out, *plots] if os.path.exists(path))
     if line["program"] != "driver":
-        printed = re.sub(r"(?m)^(about|between) .* (on \d+ threads?).*$", r"\2", printed)  # how long it will take, as this machine is just now
+        printed = re.sub(r"(?m)^(about|between) .* on \d+ threads?.*$", "", printed)  # how long it will take and on how many, as this machine is just now
         return {"prints": hashlib.sha1(printed.encode()).hexdigest()[:12]}, hashlib.sha1(text).hexdigest()[:12]
     head = [row for row in text.decode().split("\n") if row and not row.startswith(("row ", "columns ", "parse_ns", "build_ns", "run_ns", "workers", "plan"))]
     counts = {}
@@ -140,7 +147,7 @@ def once(line, build, more=()):
 def measure(line, build):
     """What the ledger compares of a line. Threads that wait spin, so where several run no instruction is counted; a deck as a user types it runs once more on one thread for that."""
     found = once(line, build)
-    if line["program"] == "driver":
+    if line["program"] != "command":
         return found | {"instructions": None} if line["several"] else found
     alone = once(line, build, ["threads=1"])
     same = {} if alone["answers"] == found["answers"] else {"on one thread": alone["answers"]}
@@ -205,7 +212,7 @@ def counts(old, new, asked):
         more, room = 0 if uncounted else b["instructions"] / a["instructions"] - 1, 0 if line["card"] else max(b["memory"], SMALL) / max(a["memory"], SMALL) - 1  # beside a card most of it is its driver's, and moves by a tenth
         said += [f"answers {a['answers']} to {b['answers']}"] * (a["answers"] != b["answers"])
         if not line["held"]:
-            said += [f"memory {a['memory']:.0f} to {b['memory']:.0f} MB"] * (abs(room) > ROOM) + ["ask the clock"] * (abs(more) > MORE)
+            said += [f"memory {a['memory']:.0f} to {b['memory']:.0f} MB"] * (abs(room) > ROOM) + ["ask the clock"] * (abs(more) > (READING if line["program"] == "check" else MORE))
         bad = bool(said)
         if "expected" in a:
             said.append(f"(expected, and in the baseline: {a['expected']})")

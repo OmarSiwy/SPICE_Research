@@ -252,7 +252,7 @@ pub const Cards = struct {
             models.inUnits(name, version, made.parameters);
             if (std.mem.eql(u8, name, "bsim4va")) if (made.unlikeVersion(version)) |what| try evaluator.notes.once(&outline.files, .ignored, card, what);
             if (released and std.mem.eql(u8, name, "bsim3")) made.parameters = try ofRelease(cards, evaluator, &outline.files, card, made.parameters, version);
-        } else made.parameters = try passive.heard(evaluator, kind.letter, made.parameters, card, cards.noise);
+        } else made.parameters = try passive.heard(evaluator, kind.letter, made.parameters, card);
         made.hash = hashOf(if (made.kind) |engine| @backingInt(engine) else 0, made.parameters);
         try cards.evaluated.put(cards.arena, found, made);
         return made;

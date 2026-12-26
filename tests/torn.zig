@@ -165,6 +165,40 @@ test "unpinned, N2's trial lets the planner choose it on a thick array, within N
     try testing.expectEqual(plan.Reason.features_do_not_admit, kept.plans[0].?.reasonOf(.linear));
 }
 
+test "a small signal about a point N2 finds takes the direct path, which has the codes it needs" {
+    // Oracle: the same session with every solver pinned to the direct path; the points differ by what Newton
+    // accepts, a thousandth, so the volts of the small signal are held to a hundredth of the largest.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 2);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var thick = try circuits.sram(gpa, .{ .rows = 32, .columns = 64 });
+    defer thick.deinit();
+    var reports: [2]run.Report = undefined;
+    for (&reports, [_]plan.Overrides{ .{ .linear = .sparse_lu }, .{} }) |*report, overrides| {
+        var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), 8);
+        defer ledger.deinit(gpa);
+        report.* = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &thick,
+            .queries = &.{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("ac"), .params = 0 } },
+            .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = .{ .scale = .linear, .points = 1, .start = 1e6, .stop = 1e6 } }} },
+            .machine = &machine,
+            .contract = .{},
+            .overrides = overrides,
+        });
+    }
+    const direct, const chosen = reports;
+    try testing.expectEqual(plan.Linear.torn_krylov, chosen.plans[0].?.what.linear);
+    for (direct.statuses, chosen.statuses) |one, other| try testing.expect(one == .complete and other == .complete);
+    try testing.expectEqual(plan.Linear.sparse_lu, chosen.plans[1].?.what.linear);
+    const nodes = 2 * thick.nodeCount();
+    var largest: f64 = 0;
+    for (direct.results[1].data[2..][0..nodes]) |value| largest = @max(largest, @abs(value));
+    try testing.expect(largest > 0);
+    for (direct.results[1].data[2..][0..nodes], chosen.results[1].data[2..][0..nodes]) |one, other| try testing.expect(@abs(one - other) <= 1e-2 * largest);
+}
+
 test "under N2 each lane of a sweep equals its run alone, and one worker equals several, bitwise" {
     // Oracle: each sweep point run as a batch of one lane at width 1 on one worker:
     // a batch of five at width 4 on two workers must give every lane those bytes.
