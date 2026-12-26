@@ -1,0 +1,10 @@
+slow node beside a floating one
+vs s 0 4
+rs s c 10meg
+rj c cj 1
+cc cj 0 1u
+vi i1 0 5
+ci1 i1 i2 1p
+ci2 i2 0 3p
+.op
+.end
