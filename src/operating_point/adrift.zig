@@ -36,23 +36,24 @@ const probe_count = 2;
 const nothing = 1e-13;
 
 /// Of a device with more nodes only single ones are asked.
-// ponytail: every set of 16 nodes is 65,536 sums a device; cut a larger one by its own branches if a model ever hides a gate in it.
+// ponytail: every set of 16 nodes, ground among them, is 32,768 sums a device; cut a larger one by its own branches if a model ever hides a gate in it.
 const nodes_searched = 16;
 
 /// The partials of one device by the circuit's nodes it stands on: those tied together are one.
 const Slopes = struct {
+    /// Ground first, wherever the device has it, then its nodes as they are met.
     nodes: []u32,
-    count: u32 = 0,
-    /// By row, column and probe, `size` of each of the first two; the last is ground's, wherever the device has it.
+    count: u32 = 1,
+    /// By row, column and probe, `nodes.len` of each of the first two.
     values: []f64,
-    size: usize,
 
     /// Room for a device of `unknowns`. The caller owns it.
-    fn init(gpa: Allocator, unknowns: u32) Allocator.Error!Slopes {
-        const nodes = try gpa.alloc(u32, unknowns);
+    fn init(gpa: Allocator, unknowns: u32, ground: u32) Allocator.Error!Slopes {
+        const nodes = try gpa.alloc(u32, unknowns + 1);
         errdefer gpa.free(nodes);
-        const size = unknowns + 1;
-        return .{ .nodes = nodes, .values = try gpa.alloc(f64, probe_count * size * size), .size = size };
+        nodes[0] = ground;
+        assert(nodes.len < 64); // a set is a word's bits
+        return .{ .nodes = nodes, .values = try gpa.alloc(f64, probe_count * nodes.len * nodes.len) };
     }
 
     fn deinit(slopes: *Slopes, gpa: Allocator) void {
@@ -60,9 +61,8 @@ const Slopes = struct {
         gpa.free(slopes.values);
     }
 
-    /// The place of entry `entry` among the device's nodes, a new one where it is; `ground` has the last.
-    fn nodeOf(slopes: *Slopes, entry: u32, ground: u32) usize {
-        if (entry == ground) return slopes.size - 1;
+    /// The place of entry `entry` among the device's nodes, a new one where it is new.
+    fn nodeOf(slopes: *Slopes, entry: u32) usize {
         return std.mem.findScalar(u32, slopes.nodes[0..slopes.count], entry) orelse {
             slopes.nodes[slopes.count] = entry;
             slopes.count += 1;
@@ -70,41 +70,38 @@ const Slopes = struct {
         };
     }
 
-    /// Joins in `parent` every two of its nodes, ground among them, but where one is in a set that sums to nothing on `side` and the other is not.
-    fn link(slopes: *const Slopes, side: Side, parent: []u32, ground: u32) void {
-        const count = slopes.count;
-        const last = slopes.size - 1;
-        assert(last < 64); // a set is a word's bits
+    /// Joins in `parent` every two of its nodes, but where one is in a set that sums to nothing on `side` and the other is not.
+    fn link(slopes: *const Slopes, side: Side, parent: []u32) void {
+        const nodes = slopes.nodes[0..slopes.count];
         // One number a node in place of its whole row or column: each entry over the largest beside it, by a weight of its own.
         var weights: [64]f64 = @splat(0);
-        for (0..probe_count) |probe| for (0..slopes.size) |other| {
+        for (0..probe_count) |probe| for (0..nodes.len) |other| {
             var largest: f64 = 0;
-            for (0..slopes.size) |node| largest = @max(largest, @abs(slopes.at(side, node, other, probe)));
+            for (0..nodes.len) |node| largest = @max(largest, @abs(slopes.at(side, node, other, probe)));
             if (largest == 0) continue;
             const share = (1 + fractionOf(probe_count * other + probe)) / largest;
-            for (weights[0..count], 0..) |*weight, node| weight.* += share * slopes.at(side, node, other, probe);
+            for (weights[0..nodes.len], 0..) |*weight, node| weight.* += share * slopes.at(side, node, other, probe);
         };
+        // Every set without ground: the rest of a device's nodes, ground with it, sums to nothing where it does.
         var together: [64]u64 = @splat(std.math.maxInt(u64));
-        const all = @as(u64, 1) << @intCast(count);
-        var set: u64 = 1;
-        while (set < all) : (set += if (count <= nodes_searched) 1 else set) {
+        var set: u64 = 2;
+        while (set >> @intCast(nodes.len - 1) <= 1) : (set += if (nodes.len <= nodes_searched) 2 else set) {
             var sum: f64 = 0;
             var rest = set;
             while (rest != 0) : (rest &= rest - 1) sum += weights[@ctz(rest)];
             // No number is no nothing.
-            if (@abs(sum) <= nothing) for (&together, 0..) |*mask, node| {
+            if (@abs(sum) <= nothing) for (together[0..nodes.len], 0..) |*mask, node| {
                 mask.* &= if (set >> @intCast(node) & 1 != 0) set else ~set;
             };
         }
-        for (0..count) |one| for (one + 1..slopes.size) |other| {
-            if (other >= count and other != last or together[one] >> @intCast(other) & 1 == 0) continue;
-            join(parent, slopes.nodes[one], if (other == last) ground else slopes.nodes[other]);
+        for (nodes, together[0..nodes.len], 0..) |one, mask, at_one| for (nodes[0..at_one], 0..) |other, at_other| {
+            if (mask >> @intCast(at_other) & 1 != 0) join(parent, one, other);
         };
     }
 
     fn at(slopes: *const Slopes, side: Side, node: usize, other: usize, probe: usize) f64 {
         const row, const column = if (side == .rows) .{ node, other } else .{ other, node };
-        return slopes.values[probe_count * (row * slopes.size + column) + probe];
+        return slopes.values[probe_count * (row * slopes.nodes.len + column) + probe];
     }
 };
 
@@ -139,10 +136,10 @@ pub fn of(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assem
 
     for (circuit.batches, layout.offsets, layout.staged, 0..) |batch, offsets, staged, index| {
         const record = device.layoutOf(device.kindOf(batch));
-        var slopes: Slopes = try .init(gpa, record.unknown_count);
+        var slopes: Slopes = try .init(gpa, record.unknown_count, n);
         defer slopes.deinit(gpa);
         for (0..offsets.instance_count) |instance| {
-            slopes.count = 0;
+            slopes.count = 1;
             @memset(slopes.values, 0);
             for (staged.outputs, 0..) |output, number| {
                 if (output.plane != .g) continue;
@@ -150,12 +147,12 @@ pub fn of(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assem
                 var buffer: [assembly.places_max]assembly.Place = undefined;
                 for (assembly.placesOf(record, output, &buffer)) |place| {
                     const entries = layout.entries[offsets.first_unknown + instance ..];
-                    const row = slopes.nodeOf(entries[@as(usize, place.row) * offsets.instance_count], n);
-                    const column = slopes.nodeOf(entries[@as(usize, place.column.?) * offsets.instance_count], n);
-                    for (cells, slopes.values[probe_count * (row * slopes.size + column) ..][0..probe_count]) |cell, *slope| slope.* += if (place.minus) -cell else cell;
+                    const row = slopes.nodeOf(entries[@as(usize, place.row) * offsets.instance_count]);
+                    const column = slopes.nodeOf(entries[@as(usize, place.column.?) * offsets.instance_count]);
+                    for (cells, slopes.values[probe_count * (row * slopes.nodes.len + column) ..][0..probe_count]) |cell, *slope| slope.* += if (place.minus) -cell else cell;
                 }
             }
-            for (graphs, [_]Side{ .rows, .columns }) |parent, side| slopes.link(side, parent, n);
+            for (graphs, [_]Side{ .rows, .columns }) |parent, side| slopes.link(side, parent);
         }
     }
     var nodes: std.ArrayList(core.UnknownId) = .empty;
