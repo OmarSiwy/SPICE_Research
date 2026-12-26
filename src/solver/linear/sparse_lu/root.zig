@@ -40,6 +40,7 @@
 //!     - `pub fn init(gpa: Allocator, lane_count: u32) Allocator.Error!Self`
 //!     - `pub fn deinit(numeric: *Self, gpa: Allocator) void`
 //! - `pub const Numeric`, `pub const ComplexNumeric`: the real and the complex one.
+//! - `pub const Orientation`: `A x = b` or `A^T y = b`.
 //! - `pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //! - `pub fn solve(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solveStep(numeric: *Numeric, residual: []const f64, places: []const u32, x: []f64) bool`
@@ -48,6 +49,7 @@
 //! - `pub fn solveShared(numeric: *const Numeric, rhs: []f64, work: []f64, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool`
 //! - `pub fn invert(numeric: *Numeric, structure: *const Symbolic, applied: Applied, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solveTransposed(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn solveLane(comptime orientation: Orientation, numeric: anytype, lane: u32, rhs: @TypeOf(numeric.*).Plane) void`
 //! - `pub const refactorLanes`, `pub const solveLanes`, `pub const solveTransposedLanes`: the column walks, the oracle of
 //! - `pub const refactorSupernodes`: the lane-group body the host runs, a supernode's run at a time.
 
@@ -157,13 +159,13 @@ pub const Numeric = NumericOf(.real);
 /// The factors of a lane batch of complex matrices: `G + jwC` at frequencies.
 pub const ComplexNumeric = NumericOf(.complex);
 
+/// Which system a solve solves: `A x = b` or `A^T y = b`.
+pub const Orientation = enum { direct, transposed };
+
 /// The width of a tile on this target, in doubles.
 const tile_width = front.tileWidth(f64);
 /// A structure's tiles at that width, and the workers that replay them.
 const Tiles = crew.Crew(tile_width);
-
-/// Which system a solve solves: `A x = b` or `A^T y = b`.
-const Orientation = enum { direct, transposed };
 
 /// Where a fresh factor goes when its sequence is not the planes': its
 /// structure seats them (`seat`), or it keeps a slot of `own` (`keep`).
@@ -448,12 +450,43 @@ pub fn solveTransposed(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *e
     solveWith(.transposed, numeric, .replay, rhs, pool, width);
 }
 
+/// `solve` or `solveTransposed` of lane `lane` alone, the others' entries of `rhs` untouched: for a march, whose next
+/// lane's right-hand side holds this one's answer. The lane's bytes are those of the whole batch's solve. Allocates nothing.
+/// Asserts that `rhs` holds `n` entries at the batch's lane count.
+pub fn solveLane(comptime orientation: Orientation, numeric: anytype, lane: u32, rhs: @TypeOf(numeric.*).Plane) void {
+    const F = Lanes(f64, 1);
+    const One = element.Of(F, @TypeOf(numeric.*).Plane);
+    const lanes: usize = numeric.lane_count;
+    assert(lane < lanes);
+    assert(lengthOf(rhs) % lanes == 0);
+    const n = lengthOf(rhs) / lanes;
+    const epoch = numeric.epoch_of_lane[lane];
+    if (epoch == unfactored) return;
+    if (epoch == shared) {
+        const planes = .{ .lower = numeric.lower, .upper = numeric.upper, .diagonal = numeric.diagonal, .work = numeric.work };
+        return orientedLanes(orientation, F, numeric.structure().?, planes, rhs, n, lanes, lane);
+    }
+    const own = &numeric.own.items[epoch];
+    const right_hand_side = element.range(own.work, n, 2 * n);
+    for (0..n) |row| One.store(right_hand_side, row, One.load(rhs, laneIndex(row, lane, lanes)));
+    const planes = .{ .lower = own.lower, .upper = own.upper, .diagonal = own.diagonal, .work = element.range(own.work, 0, n) };
+    orientedLanes(orientation, F, &own.symbolic, planes, right_hand_side, n, 1, 0);
+    for (0..n) |row| One.store(rhs, laneIndex(row, lane, lanes), One.load(right_hand_side, row));
+}
+
 comptime {
     assert(core.precision.allowed(.answer, .double));
     assert(shared != unfactored);
 }
 
 // ---- private ----
+
+inline fn orientedLanes(comptime orientation: Orientation, comptime F: type, structure: *const Symbolic, planes: anytype, right_hand_sides: anytype, count: usize, lane_count: usize, first: usize) void {
+    switch (orientation) {
+        .direct => @call(.always_inline, replay.solveLanes, .{ F, structure.*, planes, right_hand_sides, count, lane_count, first }),
+        .transposed => replay.solveTransposedLanes(F, structure, planes, right_hand_sides, count, lane_count, first),
+    }
+}
 
 /// The solve of `orientation` for every lane: the lanes on the planes as
 /// groups at `width`, a group with none of them skipped, then each lane on
@@ -464,14 +497,6 @@ fn solveWith(comptime orientation: Orientation, numeric: anytype, applied: Appli
     const lanes: usize = numeric.lane_count;
     assert(lengthOf(rhs) % lanes == 0);
     const n = lengthOf(rhs) / lanes;
-    const lanesOf = struct {
-        inline fn body(comptime F: type, structure: *const Symbolic, planes: anytype, right_hand_sides: anytype, count: usize, lane_count: usize, first: usize) void {
-            switch (orientation) {
-                .direct => @call(.always_inline, replay.solveLanes, .{ F, structure.*, planes, right_hand_sides, count, lane_count, first }),
-                .transposed => replay.solveTransposedLanes(F, structure, planes, right_hand_sides, count, lane_count, first),
-            }
-        }
-    }.body;
     // The planes' solve overwrites every lane, so a lane on its own factor
     // keeps its right-hand side first.
     for (numeric.epoch_of_lane, 0..) |epoch, lane| {
@@ -493,9 +518,9 @@ fn solveWith(comptime orientation: Orientation, numeric: anytype, applied: Appli
                 const planes = .{ .lower = batch.lower, .upper = batch.upper, .diagonal = batch.diagonal, .work = batch.work };
                 switch (shared_context.applied) {
                     .replay => if (F.width == 1 and count == 1)
-                        lanesOf(F, shared_context.structure, planes, shared_context.rhs, shared_context.structure.n, 1, 0)
+                        orientedLanes(orientation, F, shared_context.structure, planes, shared_context.rhs, shared_context.structure.n, 1, 0)
                     else
-                        lanesOf(F, shared_context.structure, planes, shared_context.rhs, shared_context.structure.n, count, first),
+                        orientedLanes(orientation, F, shared_context.structure, planes, shared_context.rhs, shared_context.structure.n, count, first),
                     .inverted_blocks => |inverse| if (comptime Batch == Numeric and orientation == .direct)
                         solve_forms.solveBlocks(F, .per_lane, inverse.schedule, shared_context.structure, batch, inverse, shared_context.rhs, count, first)
                     else
@@ -513,7 +538,7 @@ fn solveWith(comptime orientation: Orientation, numeric: anytype, applied: Appli
         const own = &numeric.own.items[epoch];
         const right_hand_side = element.range(own.work, n, 2 * n);
         const planes = .{ .lower = own.lower, .upper = own.upper, .diagonal = own.diagonal, .work = element.range(own.work, 0, n) };
-        lanesOf(Lanes(f64, 1), &own.symbolic, planes, right_hand_side, n, 1, 0);
+        orientedLanes(orientation, Lanes(f64, 1), &own.symbolic, planes, right_hand_side, n, 1, 0);
         for (0..n) |row| One.store(rhs, laneIndex(row, lane, lanes), One.load(right_hand_side, row));
     }
 }
@@ -1723,6 +1748,15 @@ test "each complex lane equals its own run alone at width 1, factor, solve and t
             @memcpy(x.re, rhs.re);
             @memcpy(x.im, rhs.im);
             if (orientation == 0) solve(&numeric, x, &pool, width) else solveTransposed(&numeric, x, &pool, width);
+            try expectSameBits(want[(orientation * 2) * n * lane_count ..][0 .. n * lane_count], x.re);
+            try expectSameBits(want[(orientation * 2 + 1) * n * lane_count ..][0 .. n * lane_count], x.im);
+            // One lane at a time, the last first.
+            @memcpy(x.re, rhs.re);
+            @memcpy(x.im, rhs.im);
+            for (0..lane_count) |from_last| {
+                const lane: u32 = @intCast(lane_count - 1 - from_last);
+                if (orientation == 0) solveLane(.direct, &numeric, lane, x) else solveLane(.transposed, &numeric, lane, x);
+            }
             try expectSameBits(want[(orientation * 2) * n * lane_count ..][0 .. n * lane_count], x.re);
             try expectSameBits(want[(orientation * 2 + 1) * n * lane_count ..][0 .. n * lane_count], x.im);
         }
