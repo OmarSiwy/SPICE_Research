@@ -479,21 +479,6 @@
    },
    "answers": "7464f38ba82e"
   },
-  "logic_1k, bit-equal": {
-   "instructions": 2568352093,
-   "memory": 17.5859375,
-   "counts": {
-    "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
-    "status": "complete",
-    "iterations": "1180",
-    "steps": "accepted 422 rejected 0 iterations 1180 factors 1180 rounds 1180 moves 0",
-    "krylov": "solves=1180 iterations=7429 fallbacks=0 refused=0 pairs=125859379 held_factors=13 own_factors=0 chosen_exact=0",
-    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
-    "evaluation": "bsim4va kernel 1046 bsim4va_bench",
-    "exit": 0
-   },
-   "answers": "b0524851fda4"
-  },
   "dc_sweep_1024.dc, cold": {
    "instructions": 233740482,
    "memory": 36.58984375,

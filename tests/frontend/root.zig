@@ -2693,6 +2693,16 @@ test "what cannot run is refused by name and line" {
     const Case = struct { []const u8, frontend.Code, u32 };
     for ([_]Case{
         .{ "t\nr1 a 0 1\nb1 b 0 v=i(r1)\n.op\n", .unknown, 3 },
+        .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tf v(b,b) v1\n", .value, 5 },
+        .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tf w(b) v1\n", .form, 5 },
+        .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tf v b v1\n", .form, 5 },
+        .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tf v() v1\n", .form, 5 },
+        .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tf v(b v1\n", .form, 5 },
+        .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tf i(v1,b) v1\n", .form, 5 },
+        .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tf v(b,nobody) v1\n", .unknown, 5 },
+        .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tf v(b,) v1\n", .form, 5 },
+        .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tran 1n 9n\n.meas tran x max v(b,)\n", .form, 6 },
+        .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tf i(nobody) v1\n", .unknown, 5 },
         .{ "t\nv1 a 0 1\nn1 a a 0 0 n w=1u l=1u\n.model n pspnqs103va type=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nn1 a a 0 n w=1u l=1u\n.model n psp103va type=1\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nn1 a a 0 0 none w=1u l=1u\n.op\n", .unknown, 3 },

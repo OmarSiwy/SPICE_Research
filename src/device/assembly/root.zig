@@ -13,9 +13,7 @@
 //! unknowns limited against the point it was last evaluated at, with its
 //! currents carried back to the iterate along its own Jacobian
 //! (`kernel.limit`); the limited point is kept in the stage for the next
-//! iteration. A stage that runs with bit-equal bypass (`Stage.init`'s `bypass`)
-//! evaluates only the instances whose inputs changed, each distinct state
-//! once, and stages the same bits (`bypass.zig`). One that replays
+//! iteration. A stage that replays
 //! (`Stage.replay`) evaluates only the transistors that left their budget and
 //! reads the others off their last linear models (`replay.zig`). A stateful model reads its
 //! committed state plane while it is evaluated; `accept` writes the pending
@@ -26,11 +24,11 @@
 //! Cites: build brief 4.2, 4.3 and 4.11; docs/ARCHITECTURE.md section 3
 //! (stages 7 and 8); ngspice `niiter.c` (limiting inside the load) through
 //! the `spice-engine` skill's NUMERICS.md; build brief 4.4 and 4.7 (the
-//! state protocol); build brief 2.5 item 6 (bypass); docs/DECISIONS.md D8.
+//! state protocol); docs/DECISIONS.md D8.
 //!
 //! Contents:
 //! - `pub const Site = struct`: where a region is recorded.
-//! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const Kept`, `pub const stateCount`: the layout and the planes (`stage.zig`).
+//! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Kept`, `pub const stateCount`: the layout and the planes (`stage.zig`).
 //! - `pub const Place`, `pub const places_max`, `pub const placesOf`: where a staged output enters the planes (`staged.zig`).
 //! - `pub const Foretold`: whether a lane's devices stand where their slopes foretold them (`foretold.zig`).
 //! - `pub const Lines`, `pub const Delay`, `pub const setMoving`, `pub const longestStep`, `pub const delaysOf`: what the lines without loss remember, and what of the matrix turns with the frequency (`lines.zig`).
@@ -63,7 +61,6 @@ const kernel = @import("kernel");
 const planes = @import("stage.zig");
 const staged = @import("staged.zig");
 const run = @import("run.zig");
-const bypass = @import("bypass.zig");
 const replay = @import("replay.zig");
 const step_charges = @import("step_charges.zig");
 const blocks = @import("blocks.zig");
@@ -115,10 +112,8 @@ pub const places_max = staged.places_max;
 pub const placesOf = staged.placesOf;
 /// The planes of one lane batch.
 pub const Stage = planes.Stage;
-/// Whether a lane batch's `linearize` evaluates every instance or runs bit-equal bypass.
+/// Whether a lane batch's `linearize` evaluates every instance or keeps linear models on a budget.
 pub const Bypass = planes.Bypass;
-/// What bit-equal bypass keeps for one lane batch.
-pub const Remembered = planes.Remembered;
 /// What replay on a budget keeps for one lane batch (`Stage.replay`).
 pub const Kept = replay.Kept;
 /// Whether replay on a budget takes a batch.
@@ -175,9 +170,7 @@ pub fn seedInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: 
 /// `x` and from its previous point in `stage.limited`, and its staged `f`
 /// is then carried back to `x` along its staged `g`; `stage.limited` keeps
 /// that point for the next iteration. Every other batch is evaluated
-/// at `x`. With bypass, only the instances whose inputs
-/// changed are evaluated, each distinct state once, and the staged bytes
-/// are the same. But for a cold start and with bypass, the production
+/// at `x`. But for a cold start the production
 /// batches go as one run across `pool`, cut over all of them
 /// (`kernel.library.run`). Opens one `evaluate` region for those and one for
 /// every other batch, with the instances evaluated times lanes as items; the
@@ -198,12 +191,11 @@ pub fn linearize(
     const lane_count = stage.lane_count;
     assert(x.len == @as(usize, layout.entry_count) * lane_count);
     if (std.debug.runtime_safety) for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
-    if (stage.bypass) |*remembered| bypass.observe(remembered, plane, x);
-    // Every limiting batch stamps the iteration plane and is evaluated whole below, but for a bypassed one's elements
-    // and a replaying one's: those not evaluated stand at their iterate, on their own line, and have not moved.
+    // Every limiting batch stamps the iteration plane and is evaluated whole below, but for a replaying one's elements:
+    // those not evaluated stand at their iterate, on their own line, and have not moved.
     if (plane == .iteration) {
         @memset(stage.moved_lanes, false);
-        stage.moved_known = stage.bypass == null;
+        stage.moved_known = true;
     }
     // Limiting batches stamp the iteration plane: its pass spends the start.
     const starting = plane == .iteration and std.mem.findScalar(bool, stage.junction_lanes, true) != null;
@@ -231,20 +223,15 @@ pub fn linearize(
         const cold = starting and record.limits;
         const own = layout.widthOf(index, width);
         const all: run.Range = .{ .first = 0, .end = @as(usize, batch.instance_count) * lane_count };
-        const items: u64 = if (stage.bypass != null and !cold) bypass.linearize(&stage.bypass.?, index, batch, offsets, layout.entries, stage, pool, own) else every: {
-            // Beside lanes under way, their points first: then every lane at its own.
-            if (!cold or !alone) run.linearize(batch, offsets, stage, all, if (cold) .nothing else .moved, pool, own);
-            if (cold) {
-                run.seed(batch, offsets, stage);
-                stage.unlimited = true;
-                run.linearize(batch, offsets, stage, all, .moved, pool, own);
-                stage.unlimited = false;
-            }
-            // A cold start's point is none bypass remembers.
-            if (stage.bypass) |*remembered| remembered.remembered[index] = false;
-            break :every @as(u64, all.end) * (1 + @intFromBool(cold and !alone));
-        };
-        probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
+        // Beside lanes under way, their points first: then every lane at its own.
+        if (!cold or !alone) run.linearize(batch, offsets, stage, all, if (cold) .nothing else .moved, pool, own);
+        if (cold) {
+            run.seed(batch, offsets, stage);
+            stage.unlimited = true;
+            run.linearize(batch, offsets, stage, all, .moved, pool, own);
+            stage.unlimited = false;
+        }
+        probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, all.end) * (1 + @intFromBool(cold and !alone)));
     };
     if (starting) @memset(stage.junction_lanes, false);
 }
@@ -254,54 +241,25 @@ pub fn linearize(
 /// them (limited against `stage.limited`, which keeps their new points):
 /// the sub-batch evaluation P4 solves one wave with. Every instance is
 /// computed alone, so their staged bytes are those of evaluating the whole
-/// batch at `x`. A bypassed stage forgets the batch. Opens one `evaluate`
+/// batch at `x`. Opens one `evaluate`
 /// region, with the instances times lanes as items. Allocates nothing.
 /// Asserts the size of `x` and that the instances lie in the batch.
 pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void {
-    const lanes = stage.lane_count;
-    const offsets = layout.offsets[index];
-    const batch = circuit.batches[index];
-    assert(x.len == @as(usize, layout.entry_count) * lanes);
-    assert(first < end);
-    assert(end <= offsets.instance_count);
-    const scope = probe.begin(site.io);
-    gatherInstances(circuit, layout, stage.unknowns, lanes, x, index, first, end, pool);
-    run.linearize(batch, offsets, stage, .{ .first = @as(usize, first) * lanes, .end = @as(usize, end) * lanes }, .nothing, pool, layout.widthOf(index, width));
-    stage.moved_known = false;
-    @memset(stage.block_weights, std.math.nan(f64));
-    if (stage.bypass) |*remembered| remembered.remembered[index] = false;
-    probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, end - first) * lanes);
+    linearizeSome(circuit, layout, stage, x, index, first, end, null, pool, width, site);
 }
 
-/// `linearizeInstances` of all of batch `index`, with one lane, where every
-/// device reads its own unknown `unknown`, and each that its card merges into
-/// it, `by` more than `x` holds, and the rest of its unknowns as they are: the
-/// column a derivative by a device's own unknown needs, for the whole batch.
-/// Allocates nothing. Asserts one lane and an unknown nothing merges away.
+/// `linearizeInstances` of all of batch `index`, where every device reads its own unknown `unknown`, and each that its card
+/// merges into it, `by` more than `x` holds: the column a derivative by a device's own unknown needs, for the whole batch.
+/// Asserts an unknown nothing merges away.
 pub fn linearizeMoved(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, unknown: u8, by: f64, pool: *exec.Pool, width: exec.Width, site: Site) void {
-    assert(stage.lane_count == 1);
-    assert(x.len == layout.entry_count);
-    const batch = circuit.batches[index];
-    const offsets = layout.offsets[index];
-    const count: usize = offsets.instance_count;
-    assert(batch.merges.len == 0 or batch.merges[unknown] == unknown);
-    const scope = probe.begin(site.io);
-    gatherInstances(circuit, layout, stage.unknowns, 1, x, index, 0, offsets.instance_count, pool);
-    for (0..batch.terminal_count + batch.internal_count) |own| {
-        if ((if (batch.merges.len == 0) own else batch.merges[own]) != unknown) continue;
-        for (stage.unknowns[offsets.first_unknown + own * count ..][0..count]) |*value| value.* += by;
-    }
-    run.linearize(batch, offsets, stage, .{ .first = 0, .end = count }, .nothing, pool, layout.widthOf(index, width));
-    stage.moved_known = false;
-    if (stage.bypass) |*remembered| remembered.remembered[index] = false;
-    probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, count);
+    linearizeSome(circuit, layout, stage, x, index, 0, layout.offsets[index].instance_count, .{ .unknown = unknown, .volts = by }, pool, width, site);
 }
 
 /// Writes into `limited` whether each lane had some instance's branch
 /// voltage moved by its limit hook in the last `linearize`, or has a NaN
 /// iterate or point. A Newton step on such a lane is not accepted.
 /// `linearize` has seen it as it evaluated; the walk over every instance is
-/// for a stage that bypasses or was evaluated in part. Allocates nothing.
+/// for a stage that was evaluated in part. Allocates nothing.
 /// Asserts that `limited` holds one flag per lane.
 pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, limited: []bool) void {
     assert(limited.len == stage.lane_count);
@@ -409,8 +367,30 @@ fn share(circuit: *const Circuit, layout: Layout, stage: *Stage, asked: planes.A
 fn wayOf(stage: *const Stage, asked: planes.Asked, batch: Batch, index: usize) ?enum { shared, alone } {
     if (batch.plane != asked.plane or (asked.replays and stage.kept.?.replays(index))) return null;
     const kind = device.kindOf(batch);
-    const alone = stage.bypass != null or device.handWrittenOf(kind) != null or (asked.starting and device.layoutOf(kind).limits);
+    const alone = device.handWrittenOf(kind) != null or (asked.starting and device.layoutOf(kind).limits);
     return if (alone) .alone else .shared;
+}
+
+/// `linearizeInstances`, and with one unknown `moved` `linearizeMoved`; inline, for a wave calls the first an instance at a time.
+inline fn linearizeSome(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, moved: ?struct { unknown: u8, volts: f64 }, pool: *exec.Pool, width: exec.Width, site: Site) void {
+    const lanes = stage.lane_count;
+    const offsets = layout.offsets[index];
+    const batch = circuit.batches[index];
+    assert(x.len == @as(usize, layout.entry_count) * lanes);
+    assert(first < end);
+    assert(end <= offsets.instance_count);
+    if (moved) |by| assert(batch.merges.len == 0 or batch.merges[by.unknown] == by.unknown);
+    const scope = probe.begin(site.io);
+    gatherInstances(circuit, layout, stage.unknowns, lanes, x, index, first, end, pool);
+    if (moved) |by| for (0..batch.terminal_count + batch.internal_count) |own| {
+        if ((if (batch.merges.len == 0) own else batch.merges[own]) != by.unknown) continue;
+        const column = offsets.first_unknown + own * offsets.instance_count;
+        for (stage.unknowns[(column + first) * lanes .. (column + end) * lanes]) |*value| value.* += by.volts;
+    };
+    run.linearize(batch, offsets, stage, .{ .first = @as(usize, first) * lanes, .end = @as(usize, end) * lanes }, .nothing, pool, layout.widthOf(index, width));
+    stage.moved_known = false;
+    @memset(stage.block_weights, std.math.nan(f64));
+    probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, end - first) * lanes);
 }
 
 /// Gathers the unknowns of instances `first .. end` of batch `index` from
@@ -437,7 +417,7 @@ fn walkedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, lim
             at.* = stage.unknowns[first..].ptr;
             evaluated.* = stage.limited[first..].ptr;
         }
-        kernel.moved.mark(.{ .lanes = limited, .offset = 0, .unknown_count = record.unknown_count }, &iterate, &point, 0, count);
+        kernel.moved.mark(.{ .lanes = limited, .unknown_count = record.unknown_count }, &iterate, &point, 0, count);
     }
 }
 
@@ -446,7 +426,6 @@ fn walkedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, lim
 test {
     _ = planes;
     _ = run;
-    _ = bypass;
     _ = step_charges;
     _ = moved_charges;
     _ = replay;

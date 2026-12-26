@@ -198,7 +198,7 @@ pub const Changed = struct {
 
     fn setField(changed: Changed, stage: *assembly.Stage, parameter: Parameter, value: f64) void {
         for (0..stage.lane_count) |lane| {
-            stage.setField(.from(parameter.batch), changed.layout.offsets[parameter.batch], @intCast(parameter.field), core.lanes.laneIndex(parameter.row, lane, stage.lane_count), value);
+            stage.setField(changed.layout.offsets[parameter.batch], @intCast(parameter.field), core.lanes.laneIndex(parameter.row, lane, stage.lane_count), value);
         }
     }
 };
