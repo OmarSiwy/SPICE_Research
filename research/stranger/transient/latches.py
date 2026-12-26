@@ -1,15 +1,19 @@
 """Seventy-four latches begun by `.ic` under `uic`, beside those of states.py: unequal halves, one node of two, a register whose clock rises at zero, cells behind pass
 transistors that are on, triggers inside their window, cells near their balance, two NORs, thyristors; level 1, level 3, BSIM3, BSIM4 and bipolars.
-OURS=<circuit-spice> BEFORE=<circuit-spice of main> NG=<ngspice 47> latches.py [word of a circuit's name]     some five minutes for all
+OURS=<circuit-spice> BEFORE=<circuit-spice of main> NG=<ngspice 47> latches.py [word of a circuit's name]     some four minutes for all
 The truth is not what `.ic` asked for, since a write or an edge at time zero moves a cell by right: it is a run in fine steps, ngspice's or, where that gives up, ours, read at the
 same end. Right is within a quarter of the supply of it.
 Exit 1: BEFORE ends right and ours does not, or ngspice ends right and ours wrong where BEFORE is not wrong as well, so main against itself has none.
-Exit 0 is not "nothing is wrong": what is wrong in BEFORE too is counted behind the faults, circuit by circuit, 95 of 1,422 runs on main 7b4ec915.
+Exit 0 is not "nothing is wrong": what is wrong and no fault, for BEFORE is wrong too or it gives up and ngspice is wrong, is named and counted behind the faults:
+95 of 1,422 runs on main 7b4ec915 to a print step of 1 ms. With the clocks mended and the three long steps, given-first-guess 02bb2500 against main 61622f92: none wrong for 180, 1,836 right for 1,049, 10 lost, all of them
+stops of two bipolar decks, 1,877 runs.
 On 26 December 2026 it found what 588 beginnings, 3,000 starts and the first 320 runs of states.py had not: a form that began anew at the full first length
 was right at every print step to 10 ns, and from 100 ns on 70 runs ended in a wrong state where main gives up, and 13 of main's right ones were lost."""
 import bisect, collections, os, sys
 from concurrent.futures import ThreadPoolExecutor
-from states import BJT, BSIM3, LEVEL3, NEW, OLD, STEPS, THYRISTOR, wave
+from states import BJT, BSIM3, LEVEL3, NEW, OLD, THYRISTOR, wave
+from states import STEPS as SHORT
+STEPS = SHORT + ["10m", "100m", "1000m"]  # over 10 ms the grid's own shortest step is long against a cell; no source moves again within the 50 s
 V = "vdd vdd 0 1.8\n"
 SECONDS = {"p": 1e-12, "n": 1e-9, "u": 1e-6, "m": 1e-3}
 OWN_IC = "by the capacitors' own ic"  # ngspice shares such a charge with the transistors' own, we do not: 50 ps are too short to judge it
@@ -28,7 +32,7 @@ def gate(tag, i, o, on, off):  # a pass gate, open while `on` is high
 
 
 def register(edge):  # master behind a gate open while the clock is low, slave behind one open while it is high; the slave's node is a
-    return (V + f"vck ck 0 pulse(0 1.8 0 {edge} {edge} 1 2)\nvcb cb 0 pulse(1.8 0 0 {edge} {edge} 1 2)\nvd d 0 0.9\nrd d dd 1k\n" + gate(1, "dd", "m", "cb", "ck") + inverter(1, "m", "n") + inverter(2, "n", "k") + gate(2, "k", "m", "ck", "cb")
+    return (V + f"vck ck 0 pulse(0 1.8 0 {edge} {edge} 1k 2k)\nvcb cb 0 pulse(1.8 0 0 {edge} {edge} 1k 2k)\nvd d 0 0.9\nrd d dd 1k\n" + gate(1, "dd", "m", "cb", "ck") + inverter(1, "m", "n") + inverter(2, "n", "k") + gate(2, "k", "m", "ck", "cb")
             + gate(3, "n", "a", "ck", "cb") + inverter(3, "a", "q") + inverter(4, "q", "r") + gate(4, "r", "a", "cb", "ck") + "cq q 0 5f\n")
 
 
@@ -55,7 +59,7 @@ for kind, models in (("MOS1", OLD), ("level 3", LEVEL3), ("BSIM3", BSIM3), ("BSI
     CIRCUITS[f"cell read, bit lines held, {kind}"] = (models + six("vbl bl 0 1.8\n", "vblb blb 0 1.8\n"), HIGH, 1.8, FAST)
     CIRCUITS[f"cell read, bit lines of 50 fF, {kind}"] = (models + six("cbl bl 0 50f\n", "cblb blb 0 50f\n"), tuple(s + " v(bl)=1.8 v(blb)=1.8" for s in HIGH), 1.8, FAST)
     CIRCUITS[f"cell written over, {kind}"] = (models + six("vbl bl 0 0\n", "vblb blb 0 1.8\n"), HIGH, 1.8, FAST)
-    CIRCUITS[f"cell, word line rises at zero, {kind}"] = (models + six("vbl bl 0 1.8\n", "vblb blb 0 1.8\n", "pulse(0 1.8 0 20p 20p 1 2)"), HIGH, 1.8, FAST)
+    CIRCUITS[f"cell, word line rises at zero, {kind}"] = (models + six("vbl bl 0 1.8\n", "vblb blb 0 1.8\n", "pulse(0 1.8 0 20p 20p 1k 2k)"), HIGH, 1.8, FAST)
     CIRCUITS[f"trigger of six, its input in the window, {kind}"] = (models + TRIGGER.format(0.9), ("v(a)=1.8", "v(a)=0"), 1.8, FAST)
     CIRCUITS[f"trigger of six, inner nodes given, {kind}"] = (models + TRIGGER.format(0.9), ("v(a)=1.8 v(u)=1.8 v(d)=1", "v(a)=0 v(u)=0.8 v(d)=0"), 1.8, FAST)
     CIRCUITS[f"trigger of six, a given 1.1 or 0.7, {kind}"] = (models + TRIGGER.format(0.9), ("v(a)=1.1", "v(a)=0.7"), 1.8, FAST)
@@ -112,19 +116,20 @@ def main():
         judged += 1
         table[f"main {before}, ours {ours}", step] += 1
         table[f"ngspice {ngspice}", step] += 1
-        if before == ours == "wrong":
-            shared[name, which + 1].append((step, ngspice))
-        if before == "right" != ours or ngspice == "right" and ours == "wrong" != before:
+        fault = before == "right" != ours or ngspice == "right" and ours == "wrong" != before
+        if ours == "wrong" and not fault:
+            shared[name, which + 1, "too" if before == "wrong" else "gives up"].append((step, ngspice))
+        if fault:
             faults += 1
             print(f"FAULT {name}, {which + 1}, {step}: " + ", ".join(f"{who} {'none' if v is None else f'{v:.2f}'}" for who, v in volts.items()) + f" for {right:.2f}")
     print("without a truth:", ", ".join(f"{name}, {which + 1}" for (name, which), x in truths.items() if x is None) or "none")
     print(f"{'':28}" + "".join(f"{step:>6}" for step in STEPS))
     for what in sorted({what for what, _ in table}):
         print(f"{what:28}" + "".join(f"{table[what, step]:6}" for step in STEPS))
-    for (name, which), steps in shared.items():
-        print(f"wrong on main too: {name}, {which}: " + " ".join(step + ("" if ngspice == "wrong" else f" (ngspice {ngspice})") for step, ngspice in steps))
-    everywhere = [ngspice for steps in shared.values() for _, ngspice in steps]
-    print(f"{faults} faults in {judged} runs; {len(everywhere)} more are wrong on main too, {everywhere.count('wrong')} of them in ngspice as well")
+    for (name, which, before), steps in shared.items():
+        print(f"wrong, main {before}: {name}, {which}: " + " ".join(step + ("" if ngspice == "wrong" else f" (ngspice {ngspice})") for step, ngspice in steps))
+    more = [(before, ngspice) for (_, _, before), steps in shared.items() for _, ngspice in steps]
+    print(f"{faults} faults in {judged} runs; {len(more)} more are wrong, {sum(before == 'too' for before, _ in more)} on main too and {sum(ngspice == 'wrong' for _, ngspice in more)} in ngspice as well")
     return faults > 0
 
 
