@@ -159,8 +159,8 @@ Every table is SoA, sized once from a named capacity, and asserts against it.
 | | | `params` | `u32` | row in that analysis's parameter table |
 | dependencies | `core/queries.zig` | `prerequisite`, `dependent` | `QueryId` (`u32`) each | one row per edge |
 | ledger | `probe/ledger.zig` | `calls`, `items`, `nanoseconds` at `[worker][query][region]` | `u64` each | one block per worker, cache-line aligned |
-| `Circuit` | `core/circuit.zig` | node names, `unknown_count`, linear tables (`voltage_sources`, `resistors`, `grounded_capacitors`, `coupling_capacitors`), `linear_only`, `device_touched` | `NodeId`, `UnknownId` (`u32`), `f64` | immutable after `Builder.finish`; one arena. Unknowns: nodes, then source branches, then internal unknowns batch by batch |
-| `Batch` | `core/circuit.zig` | `terminals[t * count + i]`, `values[f * count + i]`, `card`, `class_of`, `representative` | `NodeId`, `f64`, `u32` | one per card; the cold description (DECISIONS D18) |
+| `Circuit` | `core/circuit.zig` | node names, `unknown_count`, linear tables (`voltage_sources`, `resistors`, `grounded_capacitors`, `coupling_capacitors`) | `NodeId`, `UnknownId` (`u32`), `f64` | immutable after `Builder.finish`; one arena. Unknowns: nodes, then source branches, then internal unknowns batch by batch |
+| `Batch` | `core/circuit.zig` | `terminals[t * count + i]`, `values[f * count + i]`, `card`, `class_of` | `NodeId`, `f64`, `u32` | one per card; the cold description (DECISIONS D18) |
 | `Layout` | `device/assembly/stage.zig` | `offsets` per batch, `entries` (the gather tape) | `u32` | per topology; a ground terminal names the plane's last entry, kept at zero |
 | stage planes | `device/assembly/stage.zig` | `unknowns`, `fields`, `cells`, each `[entry * lane_count + lane]` | `f64` | per lane batch; what the kernels walk |
 | bypass memory | `device/assembly/stage.zig` (`Remembered`) | per value plane the unknowns last linearized at; per batch the held inputs (a limiting model's previous point, the committed state) its cells were evaluated at, each element's instance class; scratch sized for the largest batch | `f64`, `u32`, `bool` | per lane batch, only with bypass; about the stage's held planes again |
@@ -205,12 +205,8 @@ every wider one, bitwise. That the wider one is SIMD is checked in the build:
 the width-4 instantiation of the sample body must hold a packed 256-bit
 divide (`tests/codegen.zig`, `wide_body`).
 
-**Precision roles.** `core.precision.Role` is `answer`, `preconditioner` or
-`estimator_level`. An answer is always `f64`; the other two are `f32` or
-`f64`, chosen by the plan per kernel. A kernel that fixes its `Scalar`
-writes `comptime assert(core.precision.allowed(role, precision))`, so a
-narrow answer does not compile; the planner calls the same function at plan
-time.
+**Precision.** An answer is always `f64`. A preconditioner's factor is `f32`
+or `f64`, chosen by the plan (`core.precision.Precision`).
 
 ## 6. Contracts
 
@@ -230,11 +226,8 @@ pub inline fn body(comptime F: type, in: [input_count]F.V, params: Params) [outp
 - `body` is straight-line: `F.select`, `@max`, `@min` in place of branches
   on data. Transcendental functions come from `exec.math`, which gives the
   same bits at every width, on the GPU and at comptime.
-- A kernel for a card adds `name`, its exported name, and `entry`, the width-1
-  wrapper: one thread per element, guarded by
-  `exec.device.globalIndex() < count`, its parameters the declaration above
-  laid flat. A window's kernels are of another shape, phases whose threads
-  meet in groups (`exec.group`), and have the only entries there are.
+- A kernel for a card is of another shape, phases whose threads meet in
+  groups (`exec.group`): it adds `name`, its exported name, and `entry`.
 - `src/window/card/kernels.zig` exports them. That root is
   compiled once for the host and once per GPU target. In a GPU compilation
   it gets the imports of the `kernel` entry of `build/modules.zon`, and what
@@ -758,7 +751,7 @@ try placed.write(writer);   // ZON, for a test or the bench
 | `features.zig` | `Features`, the planner's whole view of a problem |
 | `registered.zig` | the registered items, their classes and the features that admit them; the accuracy contract |
 | `cost.zig` | prices: measured rows times counts, null where a row is absent |
-| `plan.zig` | the plan's types, `print` and `write` |
+| `plan.zig` | the plan's types and `print` |
 | `place.zig` | `place` and `refusal` |
 
 **Purity.** Every type `place` reaches is a number, an enum or a const

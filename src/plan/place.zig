@@ -319,7 +319,6 @@ fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Feat
             .{ .value = .double, .reason = .condition_guard })
     else
         .{ .value = .double, .reason = .features_do_not_admit };
-    assert(core.precision.allowed(.preconditioner, precision_choice.value));
     set(plan, .preconditioner, precision_choice);
 }
 

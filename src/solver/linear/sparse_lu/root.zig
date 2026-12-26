@@ -476,7 +476,6 @@ pub fn solveLane(comptime orientation: Orientation, numeric: anytype, lane: u32,
 }
 
 comptime {
-    assert(core.precision.allowed(.answer, .double));
     assert(shared != unfactored);
 }
 

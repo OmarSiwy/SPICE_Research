@@ -366,6 +366,7 @@ comparison of the suite (worker counts, widths, lanes) is fully bitwise,
 NaN bits included, because it compares one loop with itself.
 
 **D17. Instance classes are computed at `finish` and not used yet.**
+(The wave-order start reads `class_of` since ST5; `representative`, which nothing read, went on 26 December 2026.)
 `class_of` and `representative` exist for P2; nothing evaluates once per
 class until P2 is built, and its key also needs the unknowns read and the
 state (brief 2.5 item 6).

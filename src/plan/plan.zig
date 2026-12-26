@@ -26,7 +26,6 @@
 //!     - `pub fn workers(plan: Plan, available: u32) u32`
 //!     - `pub fn estimate(plan: Plan, region: probe.Region) ?f64`
 //!     - `pub fn print(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void`
-//!     - `pub fn write(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -300,14 +299,6 @@ pub const Plan = struct {
             try writer.print("estimate {s:<16} {d:.3} ms{s}\n", .{ @tagName(region), nanoseconds / 1e6, basis });
         }
     }
-
-    /// Writes the plan as plain data: ZON that `std.zon.parse.fromSlice(Plan, ...)`
-    /// reads back to an equal plan, with every float in its shortest
-    /// round-trip form, so a test can compare two plans by these bytes.
-    pub fn write(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void {
-        try std.zon.stringify.serialize(plan, .{}, writer);
-        try writer.writeByte('\n');
-    }
 };
 
 /// The column the class starts at, counted from the start of the value.
@@ -381,34 +372,6 @@ test "Plan.print writes one line per choice and one per priced region" {
     , text.written());
     try std.testing.expectEqual(Reason.pinned, plan.reasonOf(.evaluate));
     try std.testing.expectEqual(@as(?f64, null), plan.estimate(.solve));
-}
-
-test "Plan.write reads back to the same plan, and a changed field changes the bytes" {
-    // Oracle: the round trip through the standard library's ZON reader, an independent
-    // parser of the format; then the same plan with one estimate moved by one ulp.
-    const gpa = std.testing.allocator;
-    var plan = samplePlan();
-    plan.estimate_nanoseconds[@backingInt(probe.Region.transfer)] = 1.0 / 3.0;
-    var text: std.Io.Writer.Allocating = .init(gpa);
-    defer text.deinit();
-    try plan.write(&text.writer);
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
-    var diagnostics: std.zon.parse.Diagnostics = undefined;
-    const read = try std.zon.parse.fromSliceNoAlloc(Plan, .{
-        .gpa = gpa,
-        .arena = arena.allocator(),
-        .source = try arena.allocator().dupeSentinel(u8, text.written(), 0),
-        .diagnostics = &diagnostics,
-    });
-    try std.testing.expectEqualDeep(plan, read);
-
-    var moved = plan;
-    moved.estimate_nanoseconds[@backingInt(probe.Region.transfer)] = std.math.nextAfter(f64, 1.0 / 3.0, 1);
-    var moved_text: std.Io.Writer.Allocating = .init(gpa);
-    defer moved_text.deinit();
-    try moved.write(&moved_text.writer);
-    try std.testing.expect(!std.mem.eql(u8, text.written(), moved_text.written()));
 }
 
 test "a transient nobody counted for wakes at most eight workers, another analysis or a pin what there is" {

@@ -211,7 +211,7 @@ the bytes do not depend on the worker count, the width or the backend
 
 A circuit (`core.circuit`) stores one batch per card: a tag, counts, the
 card as `f64`s, one column per terminal and one per instance field, and,
-from `finish`, each instance's class and representative. It knows no device
+from `finish`, each instance's class. It knows no device
 model; `device.card` and `Card(kind).instance` are the typed doors, so a
 caller writes
 
@@ -223,15 +223,13 @@ m1.instance(&builder, .{ d, g, ground }, .{ .k = 2e-3 });
 and each of the shared example's nine elements is one or two such lines
 (`tests/shared_example.zig`).
 A batch stamps the step-size plane when the model declares both Jacobians
-constant (RT, LRS) and the iteration plane otherwise; only iteration-plane
-batches make an unknown device-touched.
+constant (RT, LRS) and the iteration plane otherwise.
 
 **Instance classes.** Instances of a batch whose `class_inputs` fields are
-bit-equal share a class, numbered in order of first appearance, and a
-representative (the lowest instance of the class). The data exists for P2:
-assembly will read a shared evaluation through the representative. Nothing
-evaluates once per class yet; the key the registered P2 needs also holds
-the unknowns read and, for a stateful device, its state (brief 2.5 item 6).
+bit-equal share a class, numbered in order of first appearance. The
+wave-order start solves each distinct stage once by it. P2 shares by a key of
+its own, which also holds the unknowns read and, for a stateful device, its
+state (brief 2.5 item 6).
 
 **Per-lane instances.** The kernel reads instance fields as columns with
 lanes, so a sweep or a Monte Carlo sample writes its own parameter values

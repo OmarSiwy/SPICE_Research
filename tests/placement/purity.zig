@@ -68,7 +68,7 @@ fn bytesOf(gpa: std.mem.Allocator, outcome: plan.Error!plan.Plan, refused: ?plan
     errdefer text.deinit();
     if (outcome) |placed| {
         try testing.expectEqual(@as(?plan.Refusal, null), refused);
-        try placed.write(&text.writer);
+        try std.zon.stringify.serialize(placed, .{}, &text.writer);
     } else |cause| {
         try testing.expectEqual(cause, refused.?.cause);
         try text.writer.print("refused {t}: {t}\n", .{ refused.?.field, cause });
