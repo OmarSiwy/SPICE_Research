@@ -49,6 +49,8 @@ pub const Record = struct {
     adrift: bool = false,
     /// The first node that nothing holds at the point the lane came to, though something would at others (DECISIONS C18).
     stray: ?u32 = null,
+    /// Whether that node's level hangs on the path that a transistor's charge took, and is another by what the charge is at the end (DECISIONS C19).
+    unchecked: bool = false,
     /// The cells of the point that stand between two states (DECISIONS C15);
     /// of a sweep its first point's.
     undecided: Undecided = .{},

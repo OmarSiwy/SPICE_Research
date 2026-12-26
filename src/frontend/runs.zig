@@ -262,6 +262,11 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     try sayStopped(deck, notes, job, &report);
     try sayShort(deck, notes, job, &report);
     if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift);
+    for (report.continuation, job.asks) |record, asked| if (record.unchecked) {
+        const node = record.stray.?;
+        const name = if (node < job.built.circuit.nodeCount()) job.built.circuit.nodeName(.from(node)) else "inside a device";
+        try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[asked.control].card, "the level of the operating point at {s} could not be checked: only capacitors hold it, and a transistor's charge there hangs on how its volts came on; give a .nodeset or .ic to choose", .{name});
+    };
     if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node);
     return for (report.plans) |planned| {
         if (planned) |known| if (known.where.evaluate != .cpu) break true;

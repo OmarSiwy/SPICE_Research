@@ -26,6 +26,12 @@ const island = "vi i1 0 5\nci1 i1 i2 1p\nci2 i2 0 3p\n";
 
 /// The volts of `nodes` at the operating point of `cards`, or null where it has none.
 fn rest(comptime nodes: []const []const u8, cards: []const u8) !?[nodes.len]f64 {
+    var noted: bool = undefined;
+    return restNoting(nodes, cards, "", &noted);
+}
+
+/// The same, and into `noted` whether a note to the user holds `words`.
+fn restNoting(comptime nodes: []const []const u8, cards: []const u8, words: []const u8, noted: *bool) !?[nodes.len]f64 {
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -39,6 +45,7 @@ fn rest(comptime nodes: []const []const u8, cards: []const u8) !?[nodes.len]f64 
     var memory: run.Memory = .init(gpa, testing.io);
     defer memory.deinit();
     const told = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Unpinned{});
+    noted.* = for (notes.rows.items) |note| (if (std.mem.find(u8, note.text, words) != null) break true) else false;
     if (told.statuses[0] != .complete) return null;
     var volts: [nodes.len]f64 = undefined;
     for (&volts, nodes) |*value, node| value.* = for (told.results[0].varnames, told.results[0].data) |name, volt| {
@@ -204,6 +211,21 @@ test "a wire that acts back on itself through what it drives comes to its level"
     }
 }
 
+test "a wire's resistors drawn together move no level" {
+    // Oracle: the same circuit with the wire as one node. A stage between two shut transistors has its gate on a wire, and a little of its output comes back by charge, as in
+    // `digital_pll`, whose net behind such a wire stood 0.11 V off without a word. Main had the output 0.25 mV off at 1 ohm, no point at a milli-ohm, and none at these tolerances.
+    const stage = "va a 0 1.2\nmt x a a a pch w=1u l=100n\nmp x g o a pch w=1u l=100n\nmn y g o 0 nch w=650n l=100n\nmb y 0 0 0 nch w=650n l=100n\n" ++
+        "c1 g 0 0.3f\nc4 o g 0.18f\nc5 o 0 3f\n.model nch nmos(level=54 toxe=1.8n vth0=0.3 k1=0.5)\n.model pch pmos(level=54 toxe=1.8n vth0=-0.35 k1=0.5)\n" ++
+        ".options reltol=1e-7 vntol=1e-9 abstol=1e-15\n";
+    const nodes: []const []const u8 = &.{ "v(g)", "v(o)", "v(x)", "v(y)" };
+    const drawn = (try rest(nodes, stage ++ "c2 g 0 0.4f\nc3 g a 0.2f\n")).?;
+    inline for (.{ "33", "1", "1m", "1u" }) |ohms| {
+        errdefer std.debug.print("{s} ohm\n", .{ohms});
+        const volts = (try rest(nodes, stage ++ "c2 w 0 0.4f\nc3 w a 0.2f\nr1 w g " ++ ohms ++ "\n")).?;
+        for (drawn, volts) |want, got| try testing.expectApproxEqAbs(want, got, 1e-6);
+    }
+}
+
 test "beside a wire that is weighed a gate whose charge is summed along its path stays where the slow rise put it" {
     // Oracle: the same circuit without the wire. The charge of a transistor of level 1 to 3 with an oxide hangs on how its volts came on (C14), and is no function of where
     // they are: weighed as one it moved a gate of `pc_frame` by 96 mV. The wire beside it has its own level, by hand the 1.8 V behind its leak.
@@ -212,4 +234,17 @@ test "beside a wire that is weighed a gate whose charge is summed along its path
     const beside = (try rest(&.{ "v(g)", "v(o)", "v(w0)" }, gate ++ "rl w0 d 1e12\nrw w0 w1 100u\ncw w1 0 1p\n")).?;
     for (alone, beside[0..2]) |want, got| try testing.expectApproxEqAbs(want, got, 1e-9);
     try testing.expectApproxEqAbs(1.8, beside[2], 1e-3);
+}
+
+test "a wire whose level hangs on the path of a gate's charge is told by its name, and no other is" {
+    // Oracle: the kind of the charge. One that a transistor sums along its path (DECISIONS M6) is no function of the volts, so no balance at the end checks the level; without an oxide the
+    // transistor has none, and the capacitors leave half of the supply.
+    inline for (.{ .{ " tox=20n", true }, .{ "", false } }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var noted: bool = undefined;
+        const cards = "vd d 0 1.8\nrd d o 10k\nm1 o h 0 0 n w=5u l=1u\n.model n nmos level=1 vto=0.5 kp=100u" ++ case[0] ++ "\nc1 d g 5f\nc2 g 0 5f\nrw g h 10m\n";
+        const volts = (try restNoting(&.{"v(g)"}, cards, "the level of the operating point at h could not be checked", &noted)).?;
+        try testing.expectEqual(case[1], noted);
+        if (!case[1]) try testing.expectApproxEqAbs(0.9, volts[0], 1e-6);
+    }
 }

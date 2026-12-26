@@ -128,7 +128,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         try takeLane(gpa, context, batch, &alone, lane);
         for (alone.x, 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, lanes)];
         const outcome = try weighed.level(gpa, context, &alone, &batch.wires.?, true);
-        if (outcome.charged) try tellAdrift(gpa, context, &alone, &batch.ladder.records[lane]);
+        if (outcome.charged) try tellAdrift(gpa, context, &alone, outcome.unchecked, &batch.ladder.records[lane]);
         if (outcome.verdict == .lost) {
             batch.state.verdicts[lane] = .failed;
             batch.ladder.refuseSettled(lane);
@@ -253,7 +253,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             const outcome = try weighed.level(gpa, context, &alone, &batch.wires.?, alone.state.verdicts[0] == .converged);
             const lost = outcome.verdict == .lost;
             unlevelled = outcome.missing;
-            if (outcome.charged) try tellAdrift(gpa, context, &alone, &alone.ladder.records[0]);
+            if (outcome.charged) try tellAdrift(gpa, context, &alone, outcome.unchecked, &alone.ladder.records[0]);
             alone.state.verdicts[0] = if (lost) .failed else .converged;
             if (lost) alone.ladder.refuseSettled(0);
         }
@@ -449,12 +449,14 @@ fn startLast(gpa: Allocator, context: anytype, alone: anytype) Allocator.Error!b
     return alone.state.verdicts[0] == .converged;
 }
 
-/// Notes in `record` that some node of the point of `alone` stands by its charge alone: whatever the volts, or else at this point, by its name.
-fn tellAdrift(gpa: Allocator, context: anytype, alone: anytype, record: anytype) Allocator.Error!void {
+/// Notes in `record` that some node of the point of `alone` stands by its charge alone: whatever the volts, or else at this point, by its name; before all the one whose level is `unchecked`.
+fn tellAdrift(gpa: Allocator, context: anytype, alone: anytype, unchecked: ?u32, record: anytype) Allocator.Error!void {
+    record.unchecked = unchecked != null;
+    record.stray = unchecked;
     const always = try adrift.of(gpa, context.circuit, context.pool, context.site, null);
     defer gpa.free(always);
     record.adrift = always.len > 0;
-    if (record.adrift) return;
+    if (record.adrift or record.unchecked) return;
     const here = try adrift.of(gpa, context.circuit, context.pool, context.site, alone.x);
     defer gpa.free(here);
     if (here.len > 0) record.stray = here[0].index();

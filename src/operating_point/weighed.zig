@@ -27,8 +27,8 @@ const Circuit = core.circuit.Circuit;
 /// What became of the point: every wire stands where it was, or some level moved and the rest with it, or no level closes the balance of one.
 pub const Verdict = enum { stands, moved, lost };
 
-/// The verdict, whether some wire is held by its charge alone, and where it is lost the wire that was off the most, if they were let go at all.
-pub const Outcome = struct { verdict: Verdict, charged: bool = false, missing: ?solver.nonlinear.balance.Missing = null };
+/// The verdict, whether some wire is held by its charge alone, one whose charge says another level than it has but hangs on the path, and where it is lost the wire that was off the most, if they were let go at all.
+pub const Outcome = struct { verdict: Verdict, charged: bool = false, unchecked: ?u32 = null, missing: ?solver.nonlinear.balance.Missing = null };
 
 /// How often the wires are weighed: Newton on their levels doubles its digits a time, a junction that must first open takes some.
 const rounds_max = 40;
@@ -53,7 +53,7 @@ const Weigher = struct {
     voltage: []const bool,
     context_pool: *@import("exec").Pool,
     site: assembly.Site,
-    abstol: f64,
+    accuracy: core.Accuracy,
     /// The devices at the point, and where no source has come on yet.
     stage: assembly.Stage,
     rest: assembly.Stage,
@@ -62,6 +62,7 @@ const Weigher = struct {
     charged: bool = false,
     /// Whether some such charge hangs on the path, so that the wire was left where it is.
     bent: bool = false,
+    unchecked: ?u32 = null,
     missing: solver.nonlinear.balance.Missing = .{ .unknown = 0, .amount = 0 },
 
     fn init(arena: Allocator, context: anytype, alone: anytype, wires: *const Wires) Allocator.Error!Weigher {
@@ -74,7 +75,7 @@ const Weigher = struct {
             .voltage = context.system.voltage,
             .context_pool = context.pool,
             .site = context.site,
-            .abstol = context.accuracy.abstol,
+            .accuracy = context.accuracy,
             .stage = try .init(arena, context.circuit, layout, 1, .none),
             .rest = try .init(arena, context.circuit, layout, 1, .none),
             .wires = wires,
@@ -200,15 +201,17 @@ const Weigher = struct {
         for (0..circuit.batches.len) |index| try weigher.devices(index, &current, &charge, by);
         weigher.charged = false;
         weigher.bent = false;
+        weigher.unchecked = null;
         var worst: f64 = -1;
         for (steps, current.total, current.own, charge.total, charge.own, wires.first.items) |*step, amperes, *siemens, coulombs, farads, node| {
             // No current holds it: its charge does, and a current that goes into it has no point.
             const held = siemens.* != 0;
             weigher.charged = weigher.charged or !held;
             const wire = wires.of[node];
-            if (!held and charge.bent[wire] and @abs(amperes) <= weigher.abstol) {
+            if (!held and charge.bent[wire] and @abs(amperes) <= weigher.accuracy.abstol) {
                 // It stays where the slow rise of the sources put it (DECISIONS C14).
                 weigher.bent = true;
+                if (!(@abs(coulombs / farads) <= weigher.accuracy.reltol * @abs(x[node]) + weigher.accuracy.vntol)) weigher.unchecked = node;
                 step.* = 0;
                 siemens.* = 1;
                 try current.slope(wire, node, 1);
@@ -218,7 +221,7 @@ const Weigher = struct {
             }
             if (!held) siemens.* = farads;
             step.* = -(if (held) amperes else coulombs) / siemens.*;
-            const lost = siemens.* == 0 or !held and !(@abs(amperes) <= weigher.abstol) or !std.math.isFinite(step.*);
+            const lost = siemens.* == 0 or !held and !(@abs(amperes) <= weigher.accuracy.abstol) or !std.math.isFinite(step.*);
             if (lost or @abs(step.*) > worst) {
                 worst = if (lost) std.math.inf(f64) else @abs(step.*);
                 weigher.missing = .{ .unknown = node, .amount = @floatCast(amperes) };
@@ -370,7 +373,7 @@ pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, fo
         try weigher.look(alone.x);
         if (try wires.find(weigher.stage.cells, 0, 1) == 0) return .{ .verdict = .stands };
         const verdict = try weigher.letGo(gpa, context, alone, true);
-        if (verdict != .lost) return .{ .verdict = verdict, .charged = weigher.charged };
+        if (verdict != .lost) return .{ .verdict = verdict, .charged = weigher.charged, .unchecked = weigher.unchecked };
     }
     // Only the slow rise puts a charge right that hangs on the path: held and let go it would be told where nobody knows it.
     if (weigher.bent) return .{ .verdict = .lost, .charged = weigher.charged };
