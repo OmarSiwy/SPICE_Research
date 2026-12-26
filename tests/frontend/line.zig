@@ -365,8 +365,9 @@ test "every analysis the guide names has the line, and the others name it" {
         errdefer std.debug.print("{s}\n", .{card});
         var others: frontend.Notes = .init(testing.allocator);
         defer others.deinit();
-        const swing = "swing\nv1 s 0 sin(0 1 1meg) ac 1\nr1 s a 50\nt1 a 0 b 0 z0=75 td=1n\nr2 b 0 100\nc2 b 0 1p\n";
-        _ = try answer(arena.allocator(), &others, try std.mem.concat(arena.allocator(), u8, &.{ swing, card }));
+        // An oscillator has no source that moves.
+        const source = if (std.mem.startsWith(u8, card, ".hb v") or std.mem.startsWith(u8, card, ".pss v")) "1" else "sin(0 1 1meg) ac 1";
+        _ = try answer(arena.allocator(), &others, try std.mem.concat(arena.allocator(), u8, &.{ "swing\nv1 s 0 ", source, "\nr1 s a 50\nt1 a 0 b 0 z0=75 td=1n\nr2 b 0 100\nc2 b 0 1p\n", card }));
         try testing.expect(others.rows.items.len > 0);
         try testing.expect(std.mem.find(u8, others.rows.items[0].text, "lines: t1") != null);
     }
