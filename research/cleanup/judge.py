@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""The mechanical half of judging a cleanup branch: does it do what its base does, at the price its base has, and has it taken away no more than was approved?
+
+Usage: judge.py <build before> <build after> <base> <branch> [part]...
+A build is a folder with bin/ of `programs` and `vs-driver` (`-Dmodels=all`) and a file `commit`. Run it in a worktree of the branch, through busy.sh.
+$NETLISTS: the conformance suite's tests/netlist. $BASELINE: what the ledger is held against, research/audit/baseline.json unless given.
+Parts, all unless named; exit 1 where one is RED:
+- `builds`: each build is of the commit it is taken for, and holds every program. Three builds were judged under a wrong name on 26 December.
+- `netlists`: netlists.py, 732 decks, no byte moved and none ends otherwise. `corpus`: no verdict of corpus.py differs, better or worse.
+- `ledger`: no line over 1.001 of its instructions, no count, answer or memory moved. A line that falls is named.
+- `register`: a row of docs/OPTIMIZATIONS.md that is gone lay whole on approved ground (approved.txt), and one that lost a place lost it there. docs/optimizations.py agrees.
+- `guards`: no guard is gone or silent: the checks of the hot path by name, also those that are known to fail, for one whose function has another name fails like before; the pairs of
+  machine code; the ledger's lines. One that is gone has to be named by an approved row.
+- `style`: tools/check_style.py; code lines before and after, as it counts them.
+Then, for the eye and never RED, what a user or a caller could reach and no longer can: texts, public names and tests that are gone.
+"""
+import collections
+import fnmatch
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+PROGRAMS = ("circuit-spice", "circuit-core", "circuit-core-bench", "circuit-core-calibrate", "circuit-core-hotpath", "vs-driver")
+OVER, UNDER = 1.001, 0.999
+PARTS = ("builds", "style", "register", "guards", "netlists", "corpus", "ledger", "reach")
+
+
+def git(*words):
+    return subprocess.run(["git", "-C", ROOT, *words], capture_output=True, text=True, check=True).stdout
+
+
+def files_at(commit, *places):
+    return {path: git("show", f"{commit}:{path}") for path in git("ls-tree", "-r", "--name-only", commit, *places).split("\n") if path.endswith((".zig", ".zon", ".md", ".tsv", ".py"))}
+
+
+def code_lines(text):
+    """As tools/check_style.py counts a file: up to its tests, without empty lines and comments."""
+    lines = text.split("\n")
+    end = next((at for at, line in enumerate(lines) if re.match(r'// ---- tests ----|test "|test \{', line)), len(lines))
+    return sum(1 for line in lines[:end] if line.strip() and not line.lstrip().startswith("//"))
+
+
+def builds(before, after, base, branch):
+    for build, wanted in ((before, base), (after, branch)):
+        has = open(os.path.join(build, "commit")).read().split()[0]
+        if not git("rev-parse", wanted).startswith(has) and not has.startswith(git("rev-parse", wanted).strip()):
+            yield f"{build} is of {has[:12]}, not of {wanted}"
+        yield from (f"{build} has no {name}" for name in PROGRAMS if not os.path.exists(os.path.join(build, "bin", name)))
+
+
+def style(before, after, base, branch):
+    done = subprocess.run([sys.executable, "tools/check_style.py", "src", "tests", "bench", "tools", "build", "build.zig"], cwd=ROOT, capture_output=True, text=True)
+    if done.returncode:
+        yield done.stdout[-600:]
+    for place in ("src", "tests"):
+        was, now = (sum(map(code_lines, (text for path, text in files_at(commit, place).items() if path.endswith(".zig")))) for commit in (base, branch))
+        print(f"   {place}: {was:,} code lines before, {now:,} after, {now - was:+,}")
+
+
+def rows_of(page):
+    """Name to the places of a row, (path, name or nothing): the third column of docs/OPTIMIZATIONS.md."""
+    found = {}
+    for line in page.split("\n"):
+        cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip())[1:-1]]
+        if len(cells) == 6 and not cells[0].startswith(("---", "Name (")):
+            places = set()
+            for part in cells[2].split(";"):
+                path = re.search(r"`([\w./*-]+\.(?:zig|py|zon|sh|c|h))`", part)
+                if path:
+                    names = [name.strip(" `") for name in part[path.end():].lstrip(": ").split(",") if name.strip(" `")]
+                    places |= {(path[1], name) for name in names} or {(path[1], "")}
+            found[cells[0]] = (places, cells[2], cells[5])
+    return found
+
+
+def approved():
+    """Whether a place lies on the ground that may go."""
+    ground, kept = [], []
+    for line in open(os.path.join(HERE, "approved.txt"), encoding="utf-8"):
+        line = line.split("#")[0].strip()
+        if line:
+            path, _, names = line.removeprefix("keep ").partition(":")
+            (kept if line.startswith("keep ") else ground).append((path.strip(), {name.strip() for name in names.split(",") if name.strip()}))
+    held = lambda sets, path, name: any(fnmatch.fnmatch(path, pattern) and (not names or name in names) for pattern, names in sets)
+    return lambda path, name: held(ground, path, name) and not held(kept, path, name)
+
+
+def register(before, after, base, branch):
+    done = subprocess.run([sys.executable, "docs/optimizations.py"], cwd=ROOT, capture_output=True, text=True)
+    if done.returncode:
+        yield done.stdout[-600:]
+    may_go = approved()
+    was, now = (rows_of(git("show", f"{commit}:docs/OPTIMIZATIONS.md")) for commit in (base, branch))
+    everywhere = "\n".join(files_at(branch, "src").values())
+    for name, (places, *_) in was.items():
+        gone = name not in now or "taken out by" in now[name][1]
+        lost = places if gone else places - now[name][0]
+        stray = sorted(f"{path}: {what}" for path, what in lost if not may_go(path, what))
+        if gone:
+            print(f"   gone: {name}")
+        if gone and stray:
+            yield f"the row \"{name}\" is gone, and these of its places are on no approved ground: {'; '.join(stray)}"
+        elif stray:
+            # A move or a new name is allowed, a loss is not: what has a new place under its old name is a move.
+            unmoved = [place for place in stray if not re.search(rf"\b(fn|const|var) {re.escape(place.split(': ')[1])}\b" if ": " in place and place.split(": ")[1] else "^$", everywhere)]
+            print(f"   changed: {name}: {'; '.join(stray)}")
+            if unmoved:
+                yield f"the row \"{name}\" lost {'; '.join(unmoved)}, which is defined nowhere in src: named anew or gone?"
+    print(f"   {len(was)} rows before, {len(now)} after")
+
+
+def hot_checks(build, commit):
+    """The hot path's checks by name: whether each passes, and what it saw."""
+    with tempfile.TemporaryDirectory() as folder:
+        for path, text in files_at(commit, "tools/hotpath").items():
+            open(os.path.join(folder, os.path.basename(path)), "w").write(text)
+        known = os.path.join(folder, "known.txt")
+        open(known, "w").write(git("show", f"{commit}:tools/hotpath/known.txt"))
+        said = subprocess.run([sys.executable, "-B", os.path.join(folder, "gate.py"), os.path.join(build, "bin", "circuit-core-hotpath"), known, "report"], capture_output=True, text=True).stdout
+    return {found[2]: (found[1] == "pass", found[3]) for found in re.finditer(r"(?m)^(pass|FAIL) (\S+) # (.*)$", said)}
+
+
+def guards(before, after, base, branch):
+    rows = rows_of(git("show", f"{base}:docs/OPTIMIZATIONS.md"))
+    now_rows = rows_of(git("show", f"{branch}:docs/OPTIMIZATIONS.md"))
+    freed = " ".join(guard for name, (_, _, guard) in rows.items() if name not in now_rows or "taken out by" in now_rows[name][1])
+
+    def lost(kind, was, now):
+        for name in sorted(was - now):
+            print(f"   gone, {kind}: {name}")
+            if name not in freed:
+                yield f"the guard {name} ({kind}) is gone, and no row that went names it"
+        for name in sorted(now - was):
+            print(f"   new, {kind}: {name}")
+    was, now = hot_checks(before, base), hot_checks(after, branch)
+    if not was or not now:
+        yield "the hot path's gate says nothing"
+    yield from lost("hot path", was.keys(), now.keys())
+    for name in sorted(was.keys() & now.keys()):
+        if was[name][0] and not now[name][0]:
+            yield f"{name} passed and fails: {now[name][1]}"
+        elif now[name][1].startswith("no loop of") and not was[name][1].startswith("no loop of"):
+            yield f"{name} is silent: {now[name][1]}; it was known to fail, so its own gate says nothing"
+    pairs = lambda commit: set(re.findall(r'"(\w+)=[A-Z]+"', re.search(r"\.codegen_pairs = \.\{(.*?)\n    \},", git("show", f"{commit}:build/modules.zon"), re.S)[1]))
+    yield from lost("machine code", pairs(base), pairs(branch))
+    ledger = lambda commit: {line.split("\t")[0] for line in git("show", f"{commit}:research/audit/ledger.tsv").split("\n") if line and not line.startswith("#")}
+    yield from lost("ledger's line", ledger(base), ledger(branch))
+    print(f"   {len(was)} checks of the hot path before, {len(now)} after")
+
+
+def netlists(before, after, base, branch):
+    named = [os.environ["NETLISTS"]] if "NETLISTS" in os.environ else []
+    if not named:
+        yield "$NETLISTS is not set: 265 of the 732 decks are the conformance suite's"
+    programs = {"BEFORE": os.path.join(before, "bin", "circuit-spice"), "OURS": os.path.join(after, "bin", "circuit-spice")}
+    done = subprocess.run([sys.executable, "-B", "research/stranger/transient/netlists.py", *named], cwd=ROOT, env=os.environ | programs, capture_output=True, text=True)
+    print("   " + "\n   ".join(done.stdout.strip().split("\n")[-2:]))
+    if done.returncode:
+        yield "\n".join(done.stdout.strip().split("\n")[:12]) or done.stderr[-400:]
+
+
+def corpus(before, after, base, branch):
+    if "NETLISTS" not in os.environ:
+        yield "$NETLISTS is not set"
+        return
+    with tempfile.TemporaryDirectory() as folder:
+        tables = []
+        for at, build in enumerate((before, after)):
+            table = os.path.join(folder, f"{at}.tsv")
+            subprocess.run([sys.executable, "-I", "research/frontend/corpus.py", os.path.join(build, "bin", "circuit-spice"), os.environ["NETLISTS"], f"out={table}"], cwd=ROOT, capture_output=True, text=True)
+            tables.append(open(table).read().split("\n") if os.path.exists(table) else [])
+    if not tables[0] or not tables[1]:
+        yield "corpus.py wrote no verdicts"
+        return
+    moved = sorted(set(tables[1]) - set(tables[0]))
+    print(f"   {len(tables[0]) - 1} verdicts, {len(moved)} other")
+    yield from (f"another verdict: {line[:200]}" for line in moved[:12])
+
+
+def ledger(before, after, base, branch):
+    baseline = os.path.abspath(os.environ.get("BASELINE", os.path.join(ROOT, "research/audit/baseline.json")))
+    with tempfile.TemporaryDirectory() as folder:
+        record = os.path.join(folder, "after.json")
+        with open(record, "w") as file:
+            done = subprocess.run([sys.executable, "-B", "research/audit/ledger.py", "record", after], cwd=ROOT, stdout=file, stderr=subprocess.PIPE, text=True)
+        if done.returncode:
+            yield f"the ledger ran not: {done.stderr[-400:]}"
+            return
+        told = subprocess.run([sys.executable, "-B", "research/audit/ledger.py", "counts", baseline, record], cwd=ROOT, capture_output=True, text=True).stdout
+        was, now = json.load(open(baseline)), json.load(open(record))
+    print(f"   against {was['commit'][:8]}, {len(now['lines'])} lines")
+    yield from (line[:300] for line in told.split("\n") if line.startswith("RED") and re.search(r"answers \w+ to|memory| to ", line))
+    for name in sorted(was["lines"].keys() - now["lines"].keys()):
+        yield f"{name} did not run"
+    for name, line in now["lines"].items():
+        old = was["lines"].get(name, {}).get("instructions")
+        share = line["instructions"] / old if old and line["instructions"] else 1
+        if share > OVER:
+            yield f"{name} takes {share:.4f} of its instructions"
+        elif share < UNDER:
+            print(f"   falls: {name} to {share:.4f}")
+
+
+def reach(before, after, base, branch):
+    """What is gone and could be reached: for the eye."""
+    was, now = files_at(base, "src", "tools"), files_at(branch, "src", "tools")
+    drop = lambda files: {path: re.split(r'(?m)^(?:// ---- tests ----|test ")', text)[0] for path, text in files.items() if path.endswith(".zig")}
+    was, now = drop(was), drop(now)
+    texts = lambda files: {text for source in files.values() for text in re.findall(r'"((?:[^"\\\n]|\\.){3,})"', re.sub(r"(?m)^\s*//.*$", "", source))}
+    names = lambda files: {f"{path}: {name}" for path, source in files.items() for name in re.findall(r"(?m)^\s*pub (?:inline )?(?:fn|const|var) (\w+)", source)}
+    everywhere = "\n".join(now.values())
+    gone = sorted(texts(was) - texts(now))
+    print(f"   texts gone: {len(gone)}")
+    print("".join(f"      \"{text[:150]}\"\n" for text in gone), end="")
+    gone = sorted(name for name in names(was) - names(now) if not re.search(rf"\bpub (?:inline )?(?:fn|const|var) {name.split(': ')[1]}\b", everywhere))
+    print(f"   public names gone, not moved: {len(gone)}")
+    print("".join(f"      {name}\n" for name in gone), end="")
+    tests = lambda commit: collections.Counter(name for source in files_at(commit, "src", "tests").values() for name in re.findall(r'(?m)^test "(.*)" \{', source))
+    gone = tests(base) - tests(branch)
+    print(f"   tests gone: {sum(gone.values())}")
+    print("".join(f"      {name[:150]}\n" for name in sorted(gone)), end="")
+    return iter(())
+
+
+def main():
+    if len(sys.argv) < 5 or set(sys.argv[5:]) - set(PARTS):
+        sys.exit(__doc__)
+    given = [os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), *sys.argv[3:5]]
+    print(f"{sys.argv[4]} ({git('rev-parse', '--short', sys.argv[4]).strip()}) against {sys.argv[3]} ({git('rev-parse', '--short', sys.argv[3]).strip()})")
+    red = []
+    for part in sys.argv[5:] or PARTS:
+        print(f"-- {part}", flush=True)
+        for fault in globals()[part](*given):
+            red.append(part)
+            print(f"   RED {fault}", flush=True)
+    counted = collections.Counter(red)
+    print("== " + ("nothing RED" if not red else ", ".join(f"{part} {number} RED" for part, number in counted.items())))
+    return bool(red)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

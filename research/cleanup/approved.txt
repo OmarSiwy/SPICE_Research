@@ -1,0 +1,24 @@
+# The ground on which rows of docs/OPTIMIZATIONS.md may go, by the owner's yes of 26 December 2026 to the tables "needs the owner's word" of the four lists. judge.py reads it:
+# a row may leave the register only if every place its *Where* names lies on this ground; any other row keeps its place and loses at most what lies here.
+# <path, * for any> [: <name in it>, ...]  # the list and its table. A path without names is the whole file. `keep` before a line takes it out of the ground again.
+src/device/assembly/bypass.zig                                   # analyses 1: bit-equal bypass, P1 and P2
+src/device/assembly/stage.zig: Remembered                        # analyses 1
+src/solver/nonlinear/bypass.zig                                  # analyses 1
+tests/bypass/*                                                   # analyses 1, its tests
+src/solver/linear/sparse_lu/nested_dissection/*                  # solver 2: nested dissection
+src/plan/ordering.zig                                            # solver 2
+src/run/admission.zig: dissection, dissected, worthOrdering, trial, tearingMayPay, Trial    # solver 2: nested dissection's and N2's admission
+src/solver/linear/torn_krylov/*                                  # solver 2: the torn solver N2
+src/run/topology.zig: extend, meshBlocks                         # solver 2
+src/plan/registered.zig: iterativePays                           # solver 2
+src/solver/linear/cache.zig: Preconditioner, admits              # solver 2
+src/solver/linear/sparse_lu/schedule.zig                         # solver 2: the inverted solve forms
+src/solver/linear/sparse_lu/solve_forms.zig                      # solver 2
+src/solver/linear/dense_lu.zig                                   # solver 2: dense LU as a member
+src/solver/linear/sparse_lu/relax.zig                            # solver 2: dead
+src/estimate/*                                                   # run 1
+src/output/*                                                     # run 2: five rows, none with a number
+src/frontend/starts.zig: rootOf                                  # frontend 2, "go"
+src/frontend/number.zig: digit                                   # frontend 2, "go"
+keep src/solver/linear/dense_lu.zig: solveDense                  # waves, undecided and shooting call it
+keep src/solver/linear/sparse_lu/solve_forms.zig: solveReplay, Applied, Inverse, Ownership, factorAt    # the chord on a nominal factor stays
