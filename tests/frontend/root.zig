@@ -208,26 +208,6 @@ fn answerWith(arena: Allocator, notes: *frontend.Notes, text: []const u8) !front
     return deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, Unpinned{});
 }
 
-/// `answer` with a window of `steps` steps pinned.
-fn answerPinned(arena: Allocator, text: []const u8, steps: u16) !frontend.Simulated {
-    const Pinned = struct {
-        steps: u16,
-        pub fn prepare(pinned: @This(), session: *run.Session) void {
-            session.overrides.window = pinned.steps;
-        }
-    };
-    const gpa = testing.allocator;
-    var notes: frontend.Notes = .init(gpa);
-    defer notes.deinit();
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text);
-    defer deck.deinit();
-    var memory: run.Memory = .init(gpa, testing.io);
-    defer memory.deinit();
-    return deck.simulate(&memory, arena, testing.io, &pool, &notes, &machine, Pinned{ .steps = steps });
-}
-
 /// Column `name` of the last point of `result`.
 fn last(result: core.Result, name: []const u8) !f64 {
     for (result.varnames, 0..) |column, at| if (std.mem.eql(u8, column, name)) return result.data[result.data.len - result.varnames.len + at];
@@ -1646,7 +1626,7 @@ test "under uic every node starts at zero, and a source's first step goes throug
 test "under uic a junction that the given volts put far forward does not hold the run at its start" {
     // Oracle: by hand, 50 fF run down through a megohm, once the supply has risen under the diode, and through the diode itself,
     // `C dv/dt = -Is exp(v / Vt)`; and ngspice 47's mean of the last four periods of two rings at the same options. The drains of the second have junctions
-    // as drawn, and take more than the ten iterations of a step to come down. One step at a time, and in a window of four.
+    // as drawn, and take more than the ten iterations of a step to come down.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     // From 1.45 V the diode's first step is found without a new beginning, at 2e-22 s, and the next one drowns in rounding.
@@ -1655,12 +1635,12 @@ test "under uic a junction that the given volts put far forward does not hold th
         .{ "vdd vdd 0 2.5\nd1 a vdd dd\nr1 a 0 1meg\n.ic v(a)=2.5\n", 2.5 * @exp(-0.2) },
         .{ "d1 a 0 dd\nr1 a 0 1t\n.ic v(a)=2.5\n", spent },
         .{ "d1 a 0 dd\nr1 a 0 1t\n.ic v(a)=1.45\n", spent },
-    }) |alone| for ([_]u16{ 1, 4 }) |steps| {
-        errdefer std.debug.print("window {d}\n{s}\n", .{ steps, alone[0] });
-        const told = try answerPinned(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "forward\n", alone[0], "ca a 0 50f\n.model dd d is=1e-14\n.tran 20p 10n uic\n" }), steps);
+    }) |alone| {
+        errdefer std.debug.print("{s}\n", .{alone[0]});
+        const told = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "forward\n", alone[0], "ca a 0 50f\n.model dd d is=1e-14\n.tran 20p 10n uic\n" }));
         try testing.expectEqual(.complete, told.statuses[0]);
         try testing.expectApproxEqAbs(alone[1], try last(told.results[0], "v(a)"), 1e-3);
-    };
+    }
     for ([_]struct { []const u8, []const u8, f64 }{
         .{
             "l=0.5u", ".model n1 nmos level=1 vto=0.6 kp=100u lambda=0.02 tox=10n cgso=0.3n cgdo=0.3n\n.model p1 pmos level=1 vto=-0.6 kp=40u lambda=0.02 tox=10n cgso=0.3n cgdo=0.3n\n",
@@ -1674,26 +1654,51 @@ test "under uic a junction that the given volts put far forward does not hold th
             try text.writer.print("mp{d} {s} {s} vdd vdd p1 w=4u {s}\nmn{d} {s} {s} 0 0 n1 w=2u {s}\nc{d} {s} 0 20f\n", .{ stage, ends[0], ends[1], ring[0], stage, ends[0], ends[1], ring[0], stage, ends[0] });
         }
         try text.writer.writeAll(ring[1]);
-        for ([_]u16{ 1, 4 }) |steps| {
-            errdefer std.debug.print("window {d}\n{s}\n", .{ steps, text.written() });
-            const told = try answerPinned(arena.allocator(), text.written(), steps);
-            try testing.expectEqual(.complete, told.statuses[0]);
-            const wave = told.results[0];
-            const width = wave.varnames.len;
-            const column = for (wave.varnames, 0..) |name, at| {
-                if (std.mem.eql(u8, name, "v(a)")) break at;
-            } else unreachable;
-            // The last five times it rose through half the supply.
-            var rises: [5]f64 = @splat(0);
-            for (1..wave.npoints) |point| {
-                const before, const here = .{ wave.data[(point - 1) * width ..][0..width], wave.data[point * width ..][0..width] };
-                if (before[column] >= 1.25 or here[column] < 1.25) continue;
-                @memmove(rises[0..4], rises[1..5]);
-                rises[4] = before[0] + (here[0] - before[0]) * (1.25 - before[column]) / (here[column] - before[column]);
-            }
-            try testing.expectApproxEqRel(ring[2], (rises[4] - rises[0]) / 4, 1e-3);
+        const told = try answer(arena.allocator(), text.written());
+        try testing.expectEqual(.complete, told.statuses[0]);
+        const wave = told.results[0];
+        const width = wave.varnames.len;
+        const column = for (wave.varnames, 0..) |name, at| {
+            if (std.mem.eql(u8, name, "v(a)")) break at;
+        } else unreachable;
+        // The last five times it rose through half the supply.
+        var rises: [5]f64 = @splat(0);
+        for (1..wave.npoints) |point| {
+            const before, const here = .{ wave.data[(point - 1) * width ..][0..width], wave.data[point * width ..][0..width] };
+            if (before[column] >= 1.25 or here[column] < 1.25) continue;
+            @memmove(rises[0..4], rises[1..5]);
+            rises[4] = before[0] + (here[0] - before[0]) * (1.25 - before[column]) / (here[column] - before[column]);
         }
+        try testing.expectApproxEqRel(ring[2], (rises[4] - rises[0]) / 4, 1e-3);
     }
+}
+
+test "under uic a memory cell keeps the state its .ic gives, however long the first step" {
+    // Oracle: ngspice 47 ends as asked at every one of these print steps, and by hand a cell at rest stands at its supplies. Its supply is not named, so its
+    // drains are far forward and its first steps fail; over one long against the cell's own time every state is a solution, and a beginning that forgets the given volts ends in another or in between.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ "10p 1n", "100n 5u", "1m 50m" }) |span| for ([_]struct { []const u8, f64 }{ .{ "v(a)=1.8 v(b)=0", 1.8 }, .{ "v(a)=0 v(b)=1.8", 0 } }) |asked| {
+        const text = try std.fmt.allocPrint(arena.allocator(),
+            \\cell
+            \\vdd vdd 0 1.8
+            \\mp1 a b vdd vdd pch w=1u l=0.18u
+            \\mn1 a b 0 0 nch w=2u l=0.18u
+            \\mp2 b a vdd vdd pch w=1u l=0.18u
+            \\mn2 b a 0 0 nch w=2u l=0.18u
+            \\ca a 0 1f
+            \\cb b 0 1f
+            \\.model nch nmos level=1 vto=0.45 kp=200u lambda=0.05 gamma=0.4 phi=0.8 tox=4n cgso=0.3n cgdo=0.3n cj=1m cjsw=0.2n
+            \\.model pch pmos level=1 vto=-0.45 kp=80u lambda=0.05 gamma=0.4 phi=0.8 tox=4n cgso=0.3n cgdo=0.3n cj=1m cjsw=0.2n
+            \\.ic {s}
+            \\.tran {s} uic
+            \\
+        , .{ asked[0], span });
+        errdefer std.debug.print("{s}\n", .{text});
+        const told = try answer(arena.allocator(), text);
+        try testing.expectEqual(.complete, told.statuses[0]);
+        try testing.expectApproxEqAbs(asked[1], try last(told.results[0], "v(a)"), 1e-3);
+    };
 }
 
 test "under uic a run that finds its first step by a shorter one is not begun anew" {

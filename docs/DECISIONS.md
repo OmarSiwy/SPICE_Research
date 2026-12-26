@@ -1330,15 +1330,20 @@ but zero, no first step was ever accepted. Every later step keeps its one solve.
 run-up of an oscillator's `.pss` is a transient from given volts, so it goes the same way. Cubes of 8, 10, 12 and 16 nodes a side with one inductor and
 one node given 0.5 V failed at their first point and run now, 121 points each. Nothing else moved a byte: the same cubes from zero and from their operating
 point, 400 drawn linear circuits, the corpus's 241 transients without a line, and the IBM grid.
-*A run whose first steps fail begins once more, cold* (`clock.State.anew`), since 25 December. Each attempt is limited from the given volts. A junction they put
-far forward then begins there, comes down by a thermal voltage an iteration, and is as far forward again at every shorter step: a ring oscillator with `.ic v(a)=2.5`, whose
-pMOS sees the supply at 0 V before its step, took no step at all, nor did a diode or a pnp so placed. ngspice's junctions begin at 0 V. The second time the devices begin as
-an operating point's do, at their models' own start, with its `itl1` iterations; the charges of the start stay those of the given volts.
-*Not after the first failure:* one drawn deck of 809 finds its first step by a shorter one and finds none cold. *And not after the last:* around 1.4 V a first step converges at
-last at 1e-21 s, and the next one drowns in rounding. So after eight, each an eighth of the one before. A deck that finds its first step by then is untouched. *Tried beside it:* limited
-from zero volts as in ngspice, which stops at seven of 174 beginnings where the cold start stops at four, all four a pnp ring at 2 V and `reltol=1e-6`.
-A window of steps does the same; a supply's node it has at its value already. *Held by* the closed forms of two diodes, two rings, that deck, and by 31 rings and inverters against
-ngspice 47: 3, 5 and 101 stages of level 1, level 3, BSIM3 and BSIM4, periods within 1.4e-4; four begun at 5 V run here and not there.
+*A run whose first steps fail begins once more, its devices limited from zero volts* (`clock.State.anew`), since 26 December. Of 588 beginnings by an `.ic` under `uic`, an inverter
+and rings of three in level 1, BSIM4 and pnp from 1.0 to 3.4 V, 458 took no step, and 21 do now, all of the pnp ring from 1.7 to 2.2 V. Each attempt was limited from the given volts. A
+junction they put far forward then begins there, comes down by a thermal voltage an iteration, and is as far forward again at every shorter step: in a ring with `.ic v(a)=2.5` a pMOS sees
+its supply at 0 V before that steps. ngspice's devices begin at zero volts and are limited from there to the given ones, and so do these the second time, with an operating point's `itl1`
+iterations. The iterate and the charges stay those of the given volts.
+*Not cold.* The first form began as an operating point does, at the models' own start. It took more of the beginnings, all but four of 174 where this one leaves seven, and it flipped a memory cell:
+with its supply not named, both states ended at 0.73 V from print steps of 100 ns on, where ngspice keeps them at all ten. The volts a model puts in are not those of the state. **The count
+had not asked in which state a run ends**, and a stop had become a wrong answer without a word. The judge for any change here is `research/stranger/transient/states.py` before a count.
+*Not after the first failure:* one drawn deck of 809 finds its first step by a shorter one and finds none anew. *And not after the last:* around 1.4 V a first step converges at
+last at 1e-21 s, and the next one drowns in rounding. So after eight, each an eighth of the one before. A deck that finds its first step by then is untouched.
+*At the full first length again:* begun at 8^-4 of it the latches and the 588 end the same, at 8^-8 it drowns (165 stops).
+*Not in a window of steps:* begun anew there, one start of the trigger ended at -160 V for 3.04 and was called complete (`tests/balance.zig` has it). A window gives up on such a start as before, and is
+never chosen unasked; a supply's node it has at its value already. *Held by* the closed forms of two diodes, two rings, a memory cell in both states, that deck, and by 31 rings and
+inverters against ngspice 47: 3, 5 and 101 stages of level 1, level 3, BSIM3 and BSIM4.
 
 **C13. Nodes that no DC current reaches stand where their charge puts them, and are named.** (The line, written before the code.)
 The currents of an island without a DC path sum to zero whatever its level, so

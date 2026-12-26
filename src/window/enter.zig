@@ -109,8 +109,6 @@ fn place(window: anytype, context: anytype, lane: anytype, round: u32, next: *Tu
             // Limited against the step before it, as a step solved alone is: a corner between
             // the last published point and here would limit every step past it.
             assembly.seedLimits(context.circuit, context.layout, &lane.stage, last, context.pool);
-            // Begun once more from given voltages, it is not limited by them (`clock.State.anew`).
-            lane.stage.junction_lanes[0] = next.attempt.anew and next.attempt.accepted == 0;
             lane.iterates = 0;
             lane.led = 0;
         },

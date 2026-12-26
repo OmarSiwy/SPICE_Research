@@ -300,7 +300,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
 /// What the clock is asked for by `row` on `circuit`.
 fn laneOf(row: Params, circuit: *const Circuit) clock.Lane {
     const step_max = if (row.grid == .fixed) row.print_step else @min(integrate.policy.stepMax(row.step_max, row.print_step, row.end), assembly.longestStep(circuit));
-    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(step_max), .kind = row.grid, .method = row.method, .corner = row.corner(), .given = row.start == .initial };
+    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(step_max), .kind = row.grid, .method = row.method, .corner = row.corner() };
 }
 
 /// The source row `row` holds constant, `maxInt` for none.
@@ -424,7 +424,7 @@ fn Batch(comptime T: type) type {
                 held_volts.* = row.volts;
                 longest = @max(longest, row.end);
                 watched.* = row.crossings;
-                self.given[index] = row.start == .initial;
+                self.given[index], lane.given = .{ row.start == .initial, row.start == .initial };
                 // The spine refused a row that asks for a point the run does not publish.
                 self.published[index] = integrate.published.publishedBy(row.published, context.window, context.bypass == .budget).?;
                 run_of.* = .{ .end = row.end, .merge = lane.grid.merge, .held = held.*, .corner = lane.corner };
@@ -503,9 +503,9 @@ fn Batch(comptime T: type) type {
             self.clock.attempt(weights);
             const attempting: u64 = std.mem.countScalar(clock.Status, self.clock.column(.status), .running);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
-            // A run from given voltages that found no first step begins cold (`State.anew`): a junction those put far forward comes down by a thermal
-            // voltage an iteration, and every shorter step finds it there again. ngspice's begin at zero volts. The charges of the start stay.
-            for (self.stage.junction_lanes, self.clock.column(.anew), self.clock.column(.accepted)) |*cold, anew, accepted| cold.* = anew and accepted == 0;
+            // A run from given voltages whose first steps failed begins anew (`State.anew`) with its devices limited from zero volts, and not from where those
+            // put them, a junction far forward. The iterate keeps the given volts, and with them the state of a latch.
+            for (self.clock.column(.anew), self.clock.column(.accepted), 0..) |anew, accepted, lane| if (anew and accepted == 0) assembly.zeroLimits(&self.stage, lane);
             for (self.flags[0], self.clock.column(.status)) |*running, status| running.* = status == .running;
             self.unknowns.predict(self.weights[4], self.flags[0], self.x, context.pool, context.width);
             probe.end(controlled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
@@ -558,7 +558,7 @@ fn Batch(comptime T: type) type {
             const site = context.site;
             for (self.state.verdicts, self.clock.column(.status), 0..) |*verdict, status, lane| {
                 verdict.* = .converged;
-                if (status == .running) self.state.restart(lane, if (self.stage.junction_lanes[lane]) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4);
+                if (status == .running) self.state.restart(lane, if (self.clock.column(.anew)[lane] and self.clock.column(.accepted)[lane] == 0) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4);
             }
             const step: T.Companion = .{ .weights = self.weights[0], .jacobian_step = self.jacobian_step, .history = self.history[0] };
             const linearised: T.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &self.stage, .planes = &self.planes };
