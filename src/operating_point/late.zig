@@ -198,6 +198,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         batch.ladder.copyLane(lane, &alone.ladder, 0);
         batch.state.verdicts[lane] = alone.state.verdicts[0];
         for (alone.x, 0..) |value, unknown| batch.x[laneIndex(unknown, lane, lanes)] = value;
+        for (alone.stage.state.committed, 0..) |value, entry| batch.stage.state.committed[laneIndex(entry, lane, lanes)] = value;
     }
 }
 

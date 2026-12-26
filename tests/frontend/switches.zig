@@ -222,6 +222,31 @@ test "a point where a closed switch stands inside its band is found" {
     try testing.expectApproxEqRel((18.0 / 300.0 + 15.0 / 50.0) / (1.0 / 300.0 + 1.0 / 50.0 + 1e-6), points.value(0, try points.column("v(a)")), 1e-8);
 }
 
+test "what starts from a point where a closed switch stands inside its band has it closed" {
+    // Oracle: by hand. The clamp of the test above stays closed as long as nothing moves, so a run stands at its point. Its small signals see 300 ohm against 50 ohm and a megohm,
+    // and the noise there is that of the three conductances, 4 k T over their sum: open it would be 0.9997 and 20 times the noise's square.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "clamp\nvp p 0 15\nvi ip 0 dc 18 ac 1\nr1 ip a 300\nr2 a 0 1meg\ns1 p a a p sm\n.model sm sw(ron=50 roff=1e9 vt=0.3 vh=0.2)\n" ++
+        ".tran 1u 10u\n.ac lin 1 1k 1k\n.tf v(a) vi\n.noise v(a) vi lin 1 1k 1k\n");
+    for (told.statuses) |status| try testing.expect(status == .complete);
+    const siemens = 1.0 / 300.0 + 1.0 / 50.0 + 1e-6;
+    const steps: Points = .{ .result = told.results[0] };
+    for (0..steps.result.npoints) |point| try testing.expectApproxEqRel((18.0 / 300.0 + 15.0 / 50.0) / siemens, steps.value(point, try steps.column("v(a)")), 1e-6);
+    const gain = 1.0 / 300.0 / siemens;
+    const swept = told.results[1];
+    const column = for (swept.varnames, 0..) |name, at| {
+        if (std.mem.eql(u8, name, "v(a)")) break at;
+    } else return error.NoColumn;
+    try testing.expectApproxEqRel(gain, swept.data[2 * column], 1e-6);
+    try testing.expectApproxEqRel(gain, told.results[2].data[0], 1e-6);
+    const density = 4 * 1.38064852e-23 * 300.15 / siemens;
+    const total = for (told.results[3].varnames, 0..) |name, at| {
+        if (std.mem.eql(u8, name, "onoise_spectrum")) break told.results[3].data[at];
+    } else return error.NoColumn;
+    try testing.expectApproxEqRel(density, total * total, 1e-4);
+}
+
 test "a switch that holds a coil's current between two levels turns at every one of them" {
     // Oracle: the levels, by hand. A W turns at 300 and 400 mA; between them 47 uH lets the current move by at most
     // 12 V / 47 uH, 13 mA in a step of 50 ns, so it never leaves 285 to 415 mA once it is there, and by the slopes of

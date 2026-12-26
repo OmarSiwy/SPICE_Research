@@ -169,7 +169,7 @@ pub fn run(
         const row = table[lanes.parameterRow(lane)];
         const point = outcome.values[lanes.prerequisite(lane, 0).index() * context.system.unknown_count ..][0..context.system.unknown_count];
         const waveform = &outcome.waveforms[session_row.index()];
-        outcome.converged[session_row.index()] = try one(T, gpa, context, row, point, &waveform.points);
+        outcome.converged[session_row.index()] = try one(T, gpa, context, row, point, outcome, lanes.prerequisite(lane, 0), &waveform.points);
         outcome.iterations[session_row.index()] = 0;
     }
 }
@@ -199,7 +199,7 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 
 /// The sensitivities of one lane at the operating point `point`, appended
 /// to `out`; whether every factor existed.
-fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point: []const f64, out: *std.ArrayList(f64)) Allocator.Error!bool {
+fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point: []const f64, outcome: registry.analysis.Outcome, rested: core.QueryId, out: *std.ArrayList(f64)) Allocator.Error!bool {
     const site = context.site;
     const circuit = context.circuit;
     const system = context.system;
@@ -215,6 +215,7 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     var linearized: small_signal.Linearized(T) = try .init(gpa, circuit, context.layout, system, 1);
     defer linearized.deinit(gpa);
     linearized.set(0, point);
+    outcome.remind(&linearized.stage, 0, rested);
     var numeric: sparse_lu.Numeric = try .init(gpa, 1);
     defer numeric.deinit(gpa);
     // Per exact parameter: df/dp, then dx/dp; and the adjoint.
@@ -249,7 +250,7 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     }
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, solves);
 
-    if (row.alternating) |alternating| return try respond(T, gpa, context, row, alternating, point, planes[0 .. 2 * @as(usize, exact) * n], &changed, at, &numeric, out);
+    if (row.alternating) |alternating| return try respond(T, gpa, context, row, alternating, point, outcome, rested, planes[0 .. 2 * @as(usize, exact) * n], &changed, at, &numeric, out);
     const published = probe.begin(site.io);
     try out.ensureUnusedCapacity(gpa, total);
     for (0..exact) |index| {
@@ -269,7 +270,7 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
 /// the response, the adjoint and each parameter's derivative, appended to
 /// `out` as rows. `slopes` holds `df/dp` and `dx/dp` of each exact
 /// parameter, whose `G` and `C` its point alone moves, a lane a side.
-fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, alternating: Alternating, point: []const f64, slopes: []const f64, changed: *small_signal.changed.Changed, at: small_signal.changed.At, static: *sparse_lu.Numeric, out: *std.ArrayList(f64)) Allocator.Error!bool {
+fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, alternating: Alternating, point: []const f64, outcome: registry.analysis.Outcome, rested: core.QueryId, slopes: []const f64, changed: *small_signal.changed.Changed, at: small_signal.changed.At, static: *sparse_lu.Numeric, out: *std.ArrayList(f64)) Allocator.Error!bool {
     const site = context.site;
     const circuit = context.circuit;
     const system = context.system;
@@ -290,6 +291,7 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, a
     const shifted = try gpa.alloc(f64, n);
     defer gpa.free(shifted);
     moved.set(0, point);
+    for (0..moved_count) |lane| outcome.remind(&moved.stage, lane, rested);
     for (0..exact) |index| {
         const size = @abs(valueOf(circuit, parameters.at(circuit, row.devices, @intCast(index))));
         steps[index] = relative_step * (if (size > 0) size else 1);

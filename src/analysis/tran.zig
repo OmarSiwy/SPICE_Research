@@ -478,6 +478,7 @@ fn Batch(comptime T: type) type {
             for (0..count) |lane| for (startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome), 0..) |value, unknown| {
                 self.x[laneIndex(unknown, lane, count)] = value;
             };
+            for (0..count) |lane| if (table[lanes.parameterRow(lane)].start != .initial) outcome.remind(&self.stage, lane, lanes.prerequisite(lane, 0));
             if (given) assembly.seed_inner.seed(context.circuit, context.layout, &self.stage, self.x);
             for (0..count) |lane| _ = self.watch.settle(lane, self.x, 0, self.lanes[lane].grid.step_max);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);

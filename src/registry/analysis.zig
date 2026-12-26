@@ -16,6 +16,8 @@
 //!     - `pub const told`: from how far on that is told.
 //! - `pub const Excess = struct`: a number past what the core holds.
 //! - `pub const Outcome = struct`: the session's tables a lane batch writes its results into.
+//!     - `pub fn remember(outcome: Outcome, stage: *const assembly.Stage, lane: usize, row: core.QueryId) void`
+//!     - `pub fn remind(outcome: Outcome, stage: *assembly.Stage, lane: usize, row: core.QueryId) void`
 //!     - `pub fn tellSolves(outcome: Outcome, row: core.QueryId, iterations: u64, krylov: Krylov, small_pivot: ?u32) void`
 //! - `pub const Krylov`: what N2's solves of a batch did (`solver.linear.torn_krylov.Totals`).
 //! - `pub fn Entry(comptime Technique: type) type`: the registry's row of one analysis.
@@ -26,6 +28,7 @@ const assert = std.debug.assert;
 const core = @import("core");
 const exec = @import("exec");
 const solver = @import("solver");
+const assembly = @import("assembly");
 const conform = @import("conform.zig");
 
 /// The queries one row of an analysis needs run first, as its `depends`
@@ -183,6 +186,23 @@ pub const Outcome = struct {
     small_pivots: []?core.UnknownId = &.{},
     /// How far a period that row `r` found is from its own transient (DECISIONS P15); null where none was run. Empty: nobody asks.
     strayed: []?Strayed = &.{},
+    /// What the devices of row `r`'s operating point remember, a stage's committed state for each row: a switch inside its band stands as the
+    /// point was found with, which its volts do not tell. Empty where no device remembers anything.
+    remembered: []f64 = &.{},
+
+    /// Keeps what the devices of `stage`'s lane `lane` remember as row `row`'s. Nothing where nobody remembers.
+    pub fn remember(outcome: Outcome, stage: *const assembly.Stage, lane: usize, row: core.QueryId) void {
+        const count = stage.state.committed.len / stage.lane_count;
+        if (outcome.remembered.len == 0) return;
+        for (outcome.remembered[row.index() * count ..][0..count], 0..) |*value, at| value.* = stage.state.committed[core.lanes.laneIndex(at, lane, stage.lane_count)];
+    }
+
+    /// Gives lane `lane` of `stage` what the devices remember at row `row`, an operating point: its accepted point is to be that one's.
+    pub fn remind(outcome: Outcome, stage: *assembly.Stage, lane: usize, row: core.QueryId) void {
+        const count = stage.state.committed.len / stage.lane_count;
+        if (outcome.remembered.len == 0) return;
+        for (outcome.remembered[row.index() * count ..][0..count], 0..) |value, at| stage.state.committed[core.lanes.laneIndex(at, lane, stage.lane_count)] = value;
+    }
 
     /// Writes what row `row`'s Newton iterations and their solver did: the
     /// iterations, saturated, N2's totals, and the number of the unknown

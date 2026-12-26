@@ -163,6 +163,7 @@ pub fn run(
     for (lanes.rows, 0..) |row, lane| {
         const values = outcome.values[row.index() * n ..][0..n];
         for (values, 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, count)];
+        outcome.remember(&batch.stage, lane, row);
         const record = batch.ladder.records[lane];
         outcome.converged[row.index()] = batch.state.verdicts[lane] == .converged;
         outcome.tellSolves(row, record.total(), batch.numeric.totals(), record.small_pivot);
