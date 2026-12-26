@@ -25,6 +25,7 @@
 //! - `pub fn oscillation(arena: Allocator, orbit: core.Result) Allocator.Error!core.Result`
 //! - `pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, initial: []const Nodeset) (Allocator.Error || run.Error)!?u32`
 //! - `pub fn shaped(arena: Allocator, shape: Shape, result: core.Result) Allocator.Error!core.Result`
+//! - `pub const harmonics_max: u16`: the most a card may ask for.
 //! - `pub fn solvedWith(given: u16) u16`: the harmonics behind those given out.
 
 const std = @import("std");
@@ -35,6 +36,7 @@ const device = @import("device");
 const exec = @import("exec");
 const probe = @import("probe");
 const run = @import("run");
+const solver = @import("solver");
 const names = @import("names.zig");
 const session = @import("session.zig");
 const Asker = session.Asker;
@@ -47,6 +49,9 @@ const Result = core.Result;
 const Nodeset = session.Nodeset;
 const Row = session.Row;
 const Error = Notes.Error;
+
+/// The core has room for so many samples of a period, and one solved with twice the harmonics has four of them for each asked.
+pub const harmonics_max: u16 = (solver.steady.spectral.samples_max - 1) / 4;
 
 /// What a result of the core becomes on its way to the deck's writer, and what it is called then.
 pub const Shape = union(enum) {
@@ -81,7 +86,6 @@ const swing_min = 1e-3;
 
 /// The most a card may ask for.
 const steps_max = 1 << 20;
-const harmonics_max: u16 = 1 << 12;
 
 /// Sidebands on each side where a `.pac` names no number.
 const sidebands_default: u16 = 3;
@@ -131,9 +135,9 @@ pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64 {
 /// Puts the rows and queries of `control`, a card `is` knows, into `asker`; `cursor` stands behind its keyword.
 pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
     const evaluator = asker.evaluator;
-    const solver: @TypeOf(asker.steady) = if (control.kind == .pss) .shooting else .harmonic_balance;
-    if (asker.steady != null and asker.steady != solver) return refuse(evaluator, .unsupported, control.card, "a '.pss' and a card solved by harmonics ('.hb', '.pac', '.pnoise') each want a deck of its own", .{});
-    asker.steady = solver;
+    const steady: @TypeOf(asker.steady) = if (control.kind == .pss) .shooting else .harmonic_balance;
+    if (asker.steady != null and asker.steady != steady) return refuse(evaluator, .unsupported, control.card, "a '.pss' and a card solved by harmonics ('.hb', '.pac', '.pnoise') each want a deck of its own", .{});
+    asker.steady = steady;
     const tone = try toneOf(evaluator, control);
     switch (control.kind) {
         .pss, .hb => {

@@ -399,6 +399,9 @@ test "what a circuit that repeats is not asked is refused by name" {
     const cases = [_][2][]const u8{
         .{ ".pss 0\n", "frequency" },
         .{ ".pss 1k 2\n", "points" },
+        // The core has room for 401 samples of a period, and a harmonic asked for takes four.
+        .{ ".hb 1k 101\n", "1 to 100" },
+        .{ ".hbac lin 1 1k 1k 1k 101\n", "1 to 100" },
         .{ ".hb tones=1k 1.3k nharms=3 3\n", "one tone" },
         .{ ".hb tones=1k nharms=3 subharms=2\n", "subharms" },
         .{ ".hbac dec 3 1 10\n", ".hb" },

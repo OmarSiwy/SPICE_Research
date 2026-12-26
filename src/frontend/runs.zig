@@ -321,10 +321,14 @@ fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
         if (status == .failed and asked.shape == .harmonics) {
             const given = asked.shape.harmonics;
             const solved = periodic.solvedWith(given);
-            try notes.warn(&deck.outline.files, .unsettled, control.card, "no period was found with {d} harmonics, for which it is solved with {d}: sharp edges need more, so ask for {d}, or for a '.pss'", .{ given, solved, solved });
+            const more = @min(solved, periodic.harmonics_max);
+            if (more > given)
+                try notes.warn(&deck.outline.files, .unsettled, control.card, "no period was found with {d} harmonics, for which it is solved with {d}: sharp edges need more, so ask for {d}, or for a '.pss'", .{ given, solved, more })
+            else
+                try notes.warn(&deck.outline.files, .unsettled, control.card, "no period was found with {d} harmonics, the most there are: ask for a '.pss'", .{given});
         } else if (status == .cancelled) switch (control.kind) {
             .hbac, .hbnoise => try notes.warn(&deck.outline.files, .unsettled, control.card, "the period of the '.hb' this stands on was not found", .{}),
-            .pac, .pnoise => try notes.warn(&deck.outline.files, .unsettled, control.card, "the period this is about was not found: sharp edges need more harmonics than it is solved with, so ask with '.hb' for 64 or 100", .{}),
+            .pac, .pnoise => try notes.warn(&deck.outline.files, .unsettled, control.card, "the period this is about was not found: sharp edges need more harmonics than it is solved with, so ask with '.hb' for 64 or {d}", .{periodic.harmonics_max}),
             else => {},
         };
     }
