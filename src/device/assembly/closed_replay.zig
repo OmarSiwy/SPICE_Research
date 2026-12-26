@@ -96,14 +96,18 @@ pub const Transistors = struct {
             sites[site_count] = .{ .charge = charge, .out = out, .first = first, .end = count };
             site_count += 1;
         }
-        for (from..end) |element| {
-            const record = own.recordOf(element);
-            var volts: [sides_max]f64 = undefined;
-            for (volts[0..sides], potentials[0..sides]) |*volt, of| volt.* = of[element] - reference[element];
+        var element = from;
+        while (element < end) : (element += 4) {
+            const four = own.fourFrom(element);
+            var records: [4][*]const f64 = undefined;
+            for (&records, four) |*record, at| record.* = own.recordOf(at).ptr;
+            const against = inner.gathered(reference, &four);
+            var volts: [sides_max]Four.V = undefined;
+            for (volts[0..sides], potentials[0..sides]) |*volt, of| volt.* = inner.gathered(of, &four) - against;
             for (sites[0..site_count]) |site| {
-                var charge = record[site.charge];
-                for (partials[site.first..site.end]) |partial| charge += record[partial.output] * volts[partial.side];
-                site.out[element] = charge;
+                var charge = placeOf(&records, site.charge);
+                for (partials[site.first..site.end]) |partial| charge += placeOf(&records, partial.output) * volts[partial.side];
+                scattered(site.out, &four, charge);
             }
         }
     }
@@ -128,6 +132,11 @@ pub const Transistors = struct {
         var four: [4]u32 = undefined;
         for (&four, element..) |*at, next| at.* = @intCast(@min(next, own.elements - 1));
         return four;
+    }
+
+    /// What four records keep at `place`.
+    inline fn placeOf(records: *const [4][*]const f64, place: u8) Four.V {
+        return .{ records[0][place], records[1][place], records[2][place], records[3][place] };
     }
 
     fn column(own: *const Transistors, of: state.Column) []f64 {
