@@ -5,7 +5,6 @@
 //!
 //! Contents:
 //! - `pub const QuerySchema = struct`
-//! - `pub const Schema = struct`
 //! - `pub const Result = struct`
 
 const std = @import("std");
@@ -23,14 +22,6 @@ pub const QuerySchema = struct {
     /// the run ends (a transient or AC sweep); empty for every other query.
     plotname: []const u8 = "",
     scale: []const u8 = "",
-};
-
-/// The column layout of a result, available before any samples exist.
-pub const Schema = struct {
-    varnames: []const []const u8,
-    is_complex: bool,
-    /// Null when the analysis is adaptive and the point count is unknown.
-    npoints: ?usize = null,
 };
 
 /// A completed analysis payload. Every slice borrows from the owning

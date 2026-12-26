@@ -61,6 +61,6 @@ test "CITIfile 2-port write" {
 test "CITIfile skips columns that are not S parameters" {
     var buf: [256]u8 = undefined;
     var w: Io.Writer = .fixed(&buf);
-    try encode(&w, .{ .title = "c", .result = .{ .plotname = "sp", .varnames = &.{ "frequency", "NFMIN", "v(S_1_1)" }, .is_complex = true, .npoints = 1, .data = &.{ 1, 0, 9, 9, 0.5, -0.5 } } });
+    try encode(&w, .{ .title = "c", .result = .{ .plotname = "sp", .varnames = &.{ "frequency", "NFMIN", "S(1,1)" }, .is_complex = true, .npoints = 1, .data = &.{ 1, 0, 9, 9, 0.5, -0.5 } } });
     try std.testing.expectEqualStrings("CITIFILE A.01.01\nNAME sp\nVAR FREQ MAG 1\nDATA S[1,1] RI\nVAR_LIST_BEGIN\n1e0\nVAR_LIST_END\nBEGIN\n5e-1,-5e-1\nEND\n", w.buffered());
 }

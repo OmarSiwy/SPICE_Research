@@ -5,8 +5,8 @@
 //! Cites: none (each writer cites its format).
 //!
 //! Contents:
-//! - `pub const Session`, `pub const Selection`, `pub const Format`, `pub const Result`, `pub const Plot`
-//! - `pub const validateQuery`, `pub const write`
+//! - `pub const Session`, `pub const Selection`, `pub const Format`, `pub const Plot`
+//! - `pub const write`
 //! - `pub const printMeasures`, `pub const measureValues`
 //! - `pub fn parseFormat(s: []const u8) ?Format`
 
@@ -19,9 +19,7 @@ const plots = @import("plot.zig");
 
 pub const Selection = plots.Selection;
 pub const Format = plots.Format;
-pub const Result = plots.Result;
 pub const Plot = plots.Plot;
-pub const validateQuery = plots.validateQuery;
 /// `.meas` results in ngspice's print format.
 pub const printMeasures = measure.print;
 /// Every `.meas` card's value over one result; see `measure.evaluateAll`.

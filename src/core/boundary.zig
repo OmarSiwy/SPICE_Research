@@ -8,7 +8,7 @@
 //!
 //! Contents:
 //! - `pub const query` (`query.zig`): the namespace of `Kind`, the analysis tag.
-//! - `pub const Result`, `Schema`, `QuerySchema` (`result.zig`).
+//! - `pub const Result`, `QuerySchema` (`result.zig`).
 //! - `pub const Measure`, `MeasureClause`, `MeasureFunc`, `MeasureOp`, `MeasureRef`,
 //!   `measure_unset`, `measure_last`, `measure_no_at` (`measure_card.zig`).
 
@@ -20,8 +20,6 @@ pub const query = @import("query.zig");
 
 /// A finished analysis table: what every writer takes.
 pub const Result = result.Result;
-/// A result's column layout, known before any sample exists.
-pub const Schema = result.Schema;
 /// What a query will publish, known before it runs.
 pub const QuerySchema = result.QuerySchema;
 
