@@ -1322,6 +1322,21 @@ test "an output between two nodes is one, whatever is asked of it" {
     try testing.expectApproxEqRel(@sqrt(variance), try last(run_to.results[run_to.results.len - 1], "onoise"), 1e-3);
 }
 
+test "an all-pass lattice has its zero in the right half, whichever node comes first" {
+    // Oracle: by hand, `v(b,c) = (1 - s) / (1 + s)` in units of 1 / RC, of which each arm alone has no such zero; and at rest each
+    // resistor's noise stands on its own node, `sqrt(8 k T R)` for the difference.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const low = "r1 a b 1k\nc1 b 0 1n\n";
+    const high = "c2 a c 1n\nr2 c 0 1k\n";
+    for ([_][]const u8{ low ++ high, high ++ low }) |arms| for ([_][]const u8{ "b,c", "c,b" }) |across| {
+        const told = try answer(arena.allocator(), try arena.allocator().print("lattice\nv1 a 0 ac 1\n{s}.pz v({s}) v1\n.noise v({s}) v1 lin 1 1 1\n", .{ arms, across, across }));
+        try testing.expectEqual(4, told.results[0].varnames.len);
+        for ([_]f64{ -1e6, -1e6, -1e6, 1e6 }, 0..) |root, at| try testing.expectApproxEqRel(root, told.results[0].data[2 * at], 1e-6);
+        try testing.expectApproxEqRel(@sqrt(8 * 1.380649e-23 * 300.15 * 1e3), try last(told.results[1], "onoise_spectrum"), 1e-6);
+    };
+}
+
 test "zeros where there are none are an answer, and written as one beside the others" {
     // Oracle: by hand: an RC has a pole at -1e6 and no zero, two resistors have neither.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -2487,4 +2502,22 @@ test "a damaged deck is read or refused, never more" {
     }
     // Most damage is a fault; some is a new name or a lost comment, and those run the whole way.
     try testing.expect(accepted > 40);
+}
+
+test "a floating gate behind its own resistance rests where one without it does, and is told" {
+    // Oracle: ngspice 47 by its transient op in steps of 1 ps, 0.557332 V without the resistance; a resistance no current flows in moves nothing.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ "0", "1", "2" }) |mode| {
+        errdefer std.debug.print("rgatemod {s}\n", .{mode});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const deck = try arena.allocator().print("float\n.option reltol=1e-6\n.model n nmos level=54 version=4.8 toxe=1.8e-9 vth0=0.3 u0=300 rshg=5 rgatemod={s}\nv1 a 0 1.2\nc1 a g 10f\nc2 g 0 10f\nrd a d 10k\nm1 d g 0 0 n w=1u l=0.1u\n.op\n", .{mode});
+        const told = try answerWith(arena.allocator(), &notes, deck);
+        try testing.expect(told.statuses[0] == .complete);
+        try testing.expectApproxEqAbs(@as(f64, 0.557332), try last(told.results[0], "v(g)"), 5e-6);
+        for (notes.rows.items) |note| {
+            if (std.mem.find(u8, note.text, "no DC current reaches g") != null) break;
+        } else return error.NotTold;
+    }
 }
