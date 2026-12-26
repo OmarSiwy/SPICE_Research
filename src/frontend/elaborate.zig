@@ -443,12 +443,12 @@ pub const Elaborator = struct {
         if (letter == 'n') {
             cursor = elaborator.outline.files.at(place);
             _ = cursor.nodeName();
-            nodes = 0;
-            while (nodes < templates.references(letter)) : (nodes += 1) {
-                var ahead = cursor;
-                if (evaluator.knowsModel(ahead.nodeName())) break;
-                _ = cursor.nodeName();
-            }
+            var ahead = cursor;
+            // Four where none of them is a model, so that the fifth is named as one that is not there.
+            nodes = for (0..templates.references(letter) + 1) |count| {
+                if (evaluator.knowsModel(ahead.nodeName())) break @intCast(count);
+            } else 4;
+            for (0..nodes) |_| _ = cursor.nodeName();
         }
         while (cursor.take(')')) {}
         _ = cursor.peek();

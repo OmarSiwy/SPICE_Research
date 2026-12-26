@@ -2,7 +2,7 @@
 """IHP's 130 nm kit, SG13G2, read as it is published: each device from its corner file, in this reader and in ngspice with the
 kit's own `psp103.osdi`: one of nixpkgs has OSDI (45 was asked), the 47 of `flake.nix` has not.
 
-    python3 -I ihp.py <circuit-spice with every model> <ngspice with OSDI> <ngspice 47> <kit: .../ihp-sg13g2> [part of a name ...]
+    IHP_SG13G2=<kit: .../ihp-sg13g2> python3 ihp.py <circuit-spice with every model> <ngspice with OSDI> <ngspice 47> [part of a name ...]
 
 The kit has no benches; these are ours. A transistor's currents over its drain at three gate voltages, a two-pole's over a
 sweep, and of each the small-signal currents at 1 MHz; sizes stand on both sides of every condition in the kit's bodies: one,
@@ -111,10 +111,14 @@ def judged(bench):
 
 
 def main():
-    if len(sys.argv) < 5:
+    if len(sys.argv) < 4:
         raise SystemExit(__doc__)
-    spice, loading, ngspice, kit = (os.path.abspath(path) for path in sys.argv[1:5])
-    wanted = [one for one in benches() if not sys.argv[5:] or any(part in one[0] for part in sys.argv[5:])]
+    spice, loading, ngspice = (os.path.abspath(path) for path in sys.argv[1:4])
+    kit = os.path.abspath(os.environ.get("IHP_SG13G2", "none"))
+    if not os.path.isdir(os.path.join(kit, "libs.tech")):
+        print("IHP's kit is passed over: IHP_SG13G2 names no folder that has it")
+        return
+    wanted = [one for one in benches() if not sys.argv[4:] or any(part in one[0] for part in sys.argv[4:])]
     bad = good = 0
     with ThreadPoolExecutor(6) as pool:
         for name, off, words in pool.map(judged, [(spice, loading if "MOS" in one[1] else ngspice, kit, one) for one in wanted]):

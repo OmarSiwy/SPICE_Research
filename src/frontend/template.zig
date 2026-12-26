@@ -177,7 +177,7 @@ const Reader = struct {
             if (letter == 'm' and first + 4 < stop and (first + 5 >= stop or assigned(text, words.ends[first + 5]) or
                 (words.ends[first + 5] - words.starts[first + 5] == 3 and names.key(text, words.starts[first + 5], words.ends[first + 5]) == off_key and
                     reader.isModel(names.key(text, words.starts[first + 4], words.ends[first + 4]))))) given = 3;
-            if (letter == 'n') given = for (first + 2..@min(stop, first + nodes + 2)) |word| {
+            if (letter == 'n') given = for (first + 2..@max(first + 2, @min(stop, first + nodes + 2))) |word| {
                 if (reader.isModel(names.key(text, words.starts[word], words.ends[word]))) break @intCast(word - first - 1);
             } else 4;
             // The word that may stand between a linear source's two pairs of nodes.
