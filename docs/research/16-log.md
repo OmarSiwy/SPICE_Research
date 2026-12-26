@@ -495,6 +495,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| done: what a model has no parameter for is told in one sentence | all names in it, up to twenty, once a deck for all models with the same: an inverter of IHP's told fourteen lines, now one | `cards.zig` |
 | done: `.ic` and `.nodeset` inside a subcircuit | of each call, with its values, through ports and calls in calls; refused before, in eleven of ngspice's examples | NL36; `tests/frontend/starts.zig` |
 | done: a call asks for the kinds of device its body has | it entered a function for each of thirteen letters: 30,000 calls 94.7 to 89.4 M instructions, one thread, `check`. The copies of the outline for a Monte Carlo's workers are 0.24 % of eight runs over ten thousand calls | `place.zig`; `runs.zig` |
 | done: IHP's kit SG13G2 from its own files | its MOS, MOS capacitors, MIM capacitors, diodes and ESD devices, 55 of 64 devices and sizes within 1e-3 of ngspice; its resistors, varactor, HBT and `rfmode=1` want models no build has. An `.if` in a subcircuit is each call's; `N` is what its model is; a diode's `ibv=0` is raised as ngspice does | NL37; `research/frontend/ihp.py` |
