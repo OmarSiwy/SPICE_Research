@@ -17,7 +17,7 @@ SECONDS = int(os.environ.get("SECONDS_MAX", 100))
 def run(program, deck):
     """The exit code and a sum of all that it wrote, or that it had no end in time."""
     def bound():
-        resource.setrlimit(resource.RLIMIT_AS, (12 << 30, 12 << 30))
+        resource.setrlimit(resource.RLIMIT_AS, (24 << 30, 24 << 30))
         # Seconds of the processor and not of the wall: a quiet window halts what is not its own, and a halted run is not late.
         resource.setrlimit(resource.RLIMIT_CPU, (SECONDS, SECONDS))
     with tempfile.TemporaryDirectory(dir="/dev/shm") as folder:
