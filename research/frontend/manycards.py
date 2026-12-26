@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Two to six analysis cards in one deck, permuted, for a build with its safety on: what one card leaves behind must not reach the next.
 
-Usage: python3 -I manycards.py <circuit-spice of `build safe`>. 1,374 decks in some ten minutes; prints those that neither ran nor were refused, by panic."""
+Usage: python3 -I manycards.py <circuit-spice of `build safe`>. 1,374 decks in some ten minutes; prints those that neither ran nor were refused, by panic.
+Each of its circuits has an operating point, so no query in it ends without an answer: a `.sens` that crashed there it could not see. Those cards
+stand in one test of tests/frontend/root.zig, every kind behind a point that is not found."""
 import tempfile,subprocess,resource,sys,os,re,random,itertools
 from concurrent.futures import ThreadPoolExecutor
 P=sys.argv[1]

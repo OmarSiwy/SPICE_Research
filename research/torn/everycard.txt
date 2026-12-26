@@ -1,0 +1,39 @@
+1,200 BSIM4 on 16 by 16  .op          before: runs                             after: runs                             the same bytes
+1,200 BSIM4 on 16 by 16  .dc          before: runs                             after: runs                             the same bytes
+1,200 BSIM4 on 16 by 16  .tran        before: runs                             after: runs                             the same bytes
+1,200 BSIM4 on 16 by 16  .ac          before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .noise       before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .tf          before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .sens        before: signal 11                        after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .pz          before: runs                             after: runs                             the same bytes
+1,200 BSIM4 on 16 by 16  .sp          before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .disto       before: refused: '.disto' is no card this reader knows after: refused: '.disto' is no card this reader knows nothing written
+1,200 BSIM4 on 16 by 16  .trannoise   before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .pss         before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .hb          before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .pac         before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .pnoise      before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .hbac        before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .hbnoise     before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  four in one  before: no body                          after: runs                             other bytes
+SRAM of 32 by 64         .op          before: runs                             after: runs                             the same bytes
+SRAM of 32 by 64         .dc          before: runs                             after: runs                             the same bytes
+SRAM of 32 by 64         .tran        before: runs                             after: runs                             the same bytes
+SRAM of 32 by 64         .ac          before: no body                          after: runs                             other bytes
+SRAM of 32 by 64         .noise       before: no body                          after: runs                             other bytes
+SRAM of 32 by 64         .tf          before: no body                          after: runs                             other bytes
+SRAM of 32 by 64         .sens        before: signal 11                        after: runs                             other bytes
+SRAM of 32 by 64         .pz          before: NOT COMPLETE (failed)            after: NOT COMPLETE (failed)            the same bytes
+SRAM of 32 by 64         .sp          before: no body                          after: runs                             other bytes
+SRAM of 32 by 64         .disto       before: refused: '.disto' is no card this reader knows after: refused: '.disto' is no card this reader knows nothing written
+SRAM of 32 by 64         .trannoise   before: no body                          after: over 120 s                       other bytes
+SRAM of 32 by 64         .pss         before: no body                          after: over 120 s                       other bytes
+SRAM of 32 by 64         .hb          before: no body                          after: runs                             other bytes
+SRAM of 32 by 64         .pac         before: no body                          after: runs                             other bytes
+SRAM of 32 by 64         .pnoise      before: no body                          after: over 120 s                       other bytes
+SRAM of 32 by 64         .hbac        before: no body                          after: runs                             other bytes
+SRAM of 32 by 64         .hbnoise     before: no body                          after: runs                             other bytes
+SRAM of 32 by 64         four in one  before: no body                          after: runs                             other bytes
+.ac at 1000 Hz against ngspice: 1782 nodes, furthest 5.3e-12 of the largest at v(b94); v(o58) 0.216138 for 0.216138
+.ac at 1e+06 Hz against ngspice: 1782 nodes, furthest 5.3e-12 of the largest at v(b94); v(o58) 0.216138 for 0.216138
+.ac at 1e+09 Hz against ngspice: 1782 nodes, furthest 4.1e-12 of the largest at v(b125); v(o58) 0.156429 for 0.156429

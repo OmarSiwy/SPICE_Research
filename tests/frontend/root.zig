@@ -466,11 +466,11 @@ test "a node called ground is node 0, and it is said once where ngspice has anot
 test "of a value named twice the last counts" {
     // Oracle: ngspice 47, `print v(b)` on each. Its `G` by a formula multiplies the two, alone of all.
     for ([_]struct { []const u8, f64 }{
-        .{ "x1 a b s m=2 m=3", 1.5 },                       .{ "x1 a b s m=3 m=2", 4.0 / 3.0 },
-        .{ "g1 0 b a 0 1m m=2 m=3", 6 },                    .{ "g1 0 b a 0 1m m=3 m=2", 4 },
-        .{ "f1 0 b v2 1 m=2 m=3", 6 },                      .{ "b1 0 b i=1m*v(a) m=3 m=2", 4 },
-        .{ "i1 0 b 1m m=2 m=3", 3 },                        .{ "g1 0 b cur='1m*v(a)' m=2 m=3", 12 },
-        .{ "r1 a b 1k m=3 m=2", 4.0 / 3.0 },                .{ "r1 a b 1k tc1=5m dtemp=50 dtemp=0", 1 },
+        .{ "x1 a b s m=2 m=3", 1.5 },                         .{ "x1 a b s m=3 m=2", 4.0 / 3.0 },
+        .{ "g1 0 b a 0 1m m=2 m=3", 6 },                      .{ "g1 0 b a 0 1m m=3 m=2", 4 },
+        .{ "f1 0 b v2 1 m=2 m=3", 6 },                        .{ "b1 0 b i=1m*v(a) m=3 m=2", 4 },
+        .{ "i1 0 b 1m m=2 m=3", 3 },                          .{ "g1 0 b cur='1m*v(a)' m=2 m=3", 12 },
+        .{ "r1 a b 1k m=3 m=2", 4.0 / 3.0 },                  .{ "r1 a b 1k tc1=5m dtemp=50 dtemp=0", 1 },
         .{ "r1 a b 1k tc1=5m dtemp=0 dtemp=50", 2.0 / 2.25 }, .{ "r1 a b r=1k r=3k", 0.5 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
@@ -1975,12 +1975,34 @@ test "a transfer function from a current source has the impedance it sees, and a
     try testing.expectApproxEqRel(@as(f64, 2.5e3), try last(felt, "output_impedance_at_i(v2)"), 1e-9);
 }
 
-test "a sensitivity about a point that is not found is no answer, and no crash" {
+test "every kind of card behind a point that is not found says so, and none crashes" {
     // Oracle: by hand. The one conductance at x is zero where the clock rests, and a nanoampere flows in: it has no point.
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    const told = try answer(arena.allocator(), "none\ni1 0 x 1n\nc1 x 0 1p\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\nvl lo 0 sin(0 1 1meg)\nr1 lo 0 1k\n.sens v(x)\n");
-    for (told.statuses, told.results) |status, result| try testing.expect(status != .complete and result.npoints == 0);
+    const deck = "none\ni1 0 x 1n\nc1 x 0 1p\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\nr1 lo 0 1k\nr2 lo y 1k\nc2 y 0 1p\nvl lo 0 ";
+    const moves = "sin(0 1 1meg) ac 1\n";
+    const port = "dc 0 ac 1 portnum 1 z0 50\n";
+    const cards = [_][]const u8{
+        moves ++ ".op\n",                                    moves ++ ".dc i1 1n 2n 1n\n",
+        moves ++ ".tran 10n 1u\n",                           moves ++ ".ac dec 1 1k 10k\n",
+        moves ++ ".noise v(x) vl dec 1 1k 10k\n",            moves ++ ".tf v(x) vl\n",
+        moves ++ ".sens v(x)\n",                             moves ++ ".sens v(x,y)\n",
+        moves ++ ".sens v(x)\n.step r1 1k 2k 1k\n",          moves ++ ".pz lo 0 x 0 vol pz\n",
+        moves ++ ".pz lo 0 x 0 vol pol\n",                   port ++ ".sp dec 1 1k 10k\n",
+        moves ++ ".tran 10n 1u\n.trannoise v(x) points=3\n", moves ++ ".tran 10n 1u\n.four 1meg v(x)\n",
+        moves ++ ".tran 10n 1u\n.fft v(x) np=64\n",          moves ++ ".tran 10n 1u\n.measure tran m max v(x)\n",
+        moves ++ ".pss 1meg\n",                              moves ++ ".hb 1meg 8\n",
+        moves ++ ".pac 1meg dec 1 1k 10k\n",                 moves ++ ".pnoise v(x) vl dec 1 1k 10k 1meg\n",
+        moves ++ ".hb 1meg 8\n.hbac dec 1 1k 10k\n",         moves ++ ".hb 1meg 8\n.hbnoise v(x) vl dec 1 1k 10k\n",
+        moves ++ ".op\n.mc 3 0.05\n",                        moves ++ ".op\n.sens v(x)\n.tf v(x) vl\n",
+    };
+    for (cards) |card| {
+        errdefer std.debug.print("{s}\n", .{card});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const text = try std.mem.concat(arena.allocator(), u8, &.{ deck, card });
+        const told = try answer(arena.allocator(), text);
+        try testing.expect(told.statuses.len > 0);
+        for (told.statuses) |status| try testing.expect(status != .complete);
+    }
 }
 
 test "a sensitivity is by what the card says, and a gain has one" {
