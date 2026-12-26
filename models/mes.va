@@ -6,7 +6,9 @@
 //   Berkeley SPICE3.
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
-// Changed here, 25 December 2026, against mesload.c:236: gmin counts once a device and does not grow with AREA.
+// Changed here, 25 December 2026, against mesload.c:236: gmin counts once a device and does not grow with AREA. And with mesload.c:350: the
+// gate's charge is C's, taken from point to point; the file had its capacitances times the voltages' rates, and a gate took 622 fC and
+// gave back 544 where both are 579.5.
 //
 // Topology as in mesload.c: D--RD--di, S--RS--si, gate junctions g--di and
 // g--si, channel current di--si with the normal/inverse swap on sign(vds).
@@ -52,8 +54,22 @@ module mes(d, g, s);
     real vtc, scale, fourkt;
     real vgs, vgd, vds, mode, vx, vdx, arg, igs, igd;
     real vgst, denom, betap, afac, knee, ids, gm;
-    real veroot, veff1, veff2, vnroot, vnew, ext, qroot, par1, cfact;
-    real cplus, cminus, capgs, capgd;
+    real here, old_vgs, old_vgd, qgs, qgd, started;
+
+    // One charge of the gate over both junctions (Statz et al.; mesload.c, qggnew): cgs under the side that is higher, cgd under the
+    // other, passing smoothly within 1/alpha; the square root goes on as a straight line above 0.5 V. No `fc`.
+    analog function real qggnew;
+        input vs, vd, cs, cd, phib, von, knee;
+        real vs, vd, cs, cd, phib, von, knee;
+        real root, high, vnew;
+        begin
+            root = sqrt((vs - vd) * (vs - vd) + 1.0 / (knee * knee));
+            high = 0.5 * (vs + vd + root);
+            vnew = 0.5 * (high + von + sqrt((high - von) * (high - von) + 0.04));
+            if (vnew < 0.5) qggnew = cs * 2.0 * phib * (1.0 - sqrt(1.0 - vnew / phib)) + cd * (high - root);
+            else qggnew = cs * (2.0 * phib * (1.0 - sqrt(1.0 - 0.5 / phib)) + (vnew - 0.5) / sqrt(1.0 - 0.5 / phib)) + cd * (high - root);
+        end
+    endfunction
 
     analog begin
         // ---- bias-independent prep -------------------------------------------
@@ -109,34 +125,25 @@ module mes(d, g, s);
             gm  = betap * vgst * (2.0 + b * vgst) * knee / (denom * denom);
         end
 
-        // ---- Statz unified gate charge (mesload.c qggnew) --------------------
-        // One charge qgg = cgs*(2*pb*(1-qroot) + ext) + cgd*veff2 with a smooth
-        // vgs/vgd partition driven by alpha and vto, and a vmax = 0.5 clamp
-        // above which the sqrt law continues linearly. capgs/capgd are
-        // dqgg/dvgs and dqgg/dvgd, so the two C*ddt(v) stamps sum to ddt(qgg)
-        // into the gate. No `fc`.
-        veroot = sqrt((vgs - vgd) * (vgs - vgd) + 1.0 / (alpha * alpha));
-        veff1  = 0.5 * (vgs + vgd + veroot);
-        veff2  = veff1 - veroot;
-        vnroot = sqrt((veff1 - vto) * (veff1 - vto) + 0.04);    // del = 0.2
-        vnew   = 0.5 * (veff1 + vto + vnroot);
-        if (vnew < 0.5) begin                                  // vmax = 0.5
-            ext = 0.0;
+        // ---- gate charge between two accepted points (mesload.c:350) ---------
+        // How far each junction's voltage moved it, the other's at its old value and at its new one, by halves: the two add up to
+        // the whole difference, so the gate gives back what it took. A capacitance times a rate did not: at the step's end, it is
+        // too large on the way up and too small on the way down. At the start both hold it all, as mesload.c has them.
+        here     = qggnew(vgs, vgd, cgs, cgd, pb, vto, alpha);
+        old_vgs  = qggnew($prev(vgs), vgd, cgs, cgd, pb, vto, alpha);
+        old_vgd  = qggnew(vgs, $prev(vgd), cgs, cgd, pb, vto, alpha);
+        if (started == 0.0) begin
+            qgs = here;
+            qgd = here;
         end else begin
-            ext  = (vnew - 0.5) / sqrt(1.0 - 0.5 / pb);
-            vnew = 0.5;
+            qgs = qgs + 0.5 * (here - old_vgs + old_vgd - $prev(here));
+            qgd = qgd + 0.5 * (here - old_vgd + old_vgs - $prev(here));
         end
-        qroot  = sqrt(1.0 - vnew / pb);
-        par1   = 0.5 * (1.0 + (veff1 - vto) / vnroot);
-        cfact  = (vgs - vgd) / veroot;
-        cplus  = 0.5 * (1.0 + cfact);
-        cminus = cplus - cfact;
-        capgs  = cgs / qroot * par1 * cplus  + cgd * cminus;
-        capgd  = cgs / qroot * par1 * cminus + cgd * cplus;
+        started = 1.0;
 
         // ---- stamps: MEStype * m * area on every branch (mesload.c) --------
-        I(g, si)  <+ ztype * scale * igs + ztype * scale * capgs * ddt(vgs);
-        I(g, di)  <+ ztype * scale * igd + ztype * scale * capgd * ddt(vgd);
+        I(g, si)  <+ ztype * scale * igs + ztype * scale * ddt(qgs);
+        I(g, di)  <+ ztype * scale * igd + ztype * scale * ddt(qgd);
         I(di, si) <+ ztype * scale * mode * ids;
 
         // ---- noise (mesnoise.c): RD/RS thermal, channel thermal 2/3|gm|,

@@ -48,6 +48,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | `ic=` on an element, under `uic` | `.ic` with its nodes |
 | noise away from 27 degrees | none yet |
 | a negative resistance | `G` with its own nodes as control |
+| a MOS of level 1, 2, 3, 6 or 9 with `tox`, a MESFET or a JFET of level 2 with `cgs` or `cgd`, or a HEMT in `.pss`, `.hb` or the `.sens` of an `.ac`: their gate charge is a sum along a transient's path | a long `.tran`; a BSIM or a JFET of level 1 |
 | more than one tone in `.hb`; `.pss` beside `.hb`; small signals and noise about an oscillator | two decks; none yet |
 | 1/f noise in `.hbnoise`, `.pnoise` and `.trannoise` | `.noise`, which has it; a warning says where it is missing |
 | `.disto`, `.dcmatch`, `.phasenoise`, `.stb` and other cards of ESpice | none yet |
@@ -82,6 +83,7 @@ Of several values on one `.param` card, `.param b=1 a=b * 2`, the second ends at
 - An HFET, of level 5 or 6, carries the same current when its drain and source are exchanged. ngspice gives a reversed one the gate voltage of the wrong end; its own MESA, a transistor of the same kind, has it right. No message says so, for it depends on the voltages and not on the card.
 - A MESFET of level 2 whose gate stands at its flat band, some 0.87 V, has no small signal and no transient here: the run says `NOT COMPLETE`. ngspice goes on with ten million farads at the gate, for its formula divides by a depth that is 0 there. With 10 ohms at source and drain (`rs`, `rd`) or 50 at the gate (`rg`) both programs answer, and alike to four digits.
 - `.options tnom` holds for VBIC too, and `af` is 1 where a BSIM2 card leaves it out, as ngspice's manual says; the program does neither.
+- The small signal of `sqrt(x)` where `x` is exactly 0 is 0 here and 1e32 in ngspice; by hand it is infinite.
 - `.step` is ESpice's; ngspice has no such card.
 - Statistical functions give their nominal value, but under an `.mc`. Its numbers are not ngspice's, only their spread is: a run is the same on any number of threads, alone or among others.
 - A `.param` with a random function is drawn once a run, so all that use it move together. ngspice draws anew at every use: with SkyWater's process variation on, two equal transistors on one chip are uncorrelated there (-0.04 over 200 runs), and a current mirror looks far worse than it is.
