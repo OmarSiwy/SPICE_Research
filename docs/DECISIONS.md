@@ -3801,7 +3801,8 @@ for these are the decks it is for. (4) All 50 tables the same bytes. (5) `.pss` 
 *Behind `.pss`: tried and not taken.* The lead's line was a quarter on the median and never over once. A look of twice the steps: 0.78 on the median. Of half the steps, which is off by three times what the period is: 0.21 at the default 256 steps, and over once on 7 of 28, 1.78 at most. It told the 5% deck (2.5% of the swing off, told 2.3%). The guide says what
 256 and 1,024 steps are worth.
 *What it does not see:* besides a slow node, whatever leaves the mean and the first harmonic alone. The filter of ten periods with its pulse high for 37% is 1.6% of its ripple off with 64 harmonics, and told by its source alone, at 0.4%. Reopen for that with the slowest decay: the difference of one period over 1 less the multiplier, which shooting has and `.hb` has not.
-*A sine above what a card is solved with* is named before the solve, with its frequency and what to ask for. `.pac` and `.pnoise` have no word for a number, so it is not said there.
+*What a card's points do not see of a source* is named before the solve, with what to ask for: a sine above what they can tell, and corners between them, where they have nine tenths of the swing or less. The run in time steps past such a pulse as the samples do: a stranger's of 0.07% of the period, 16% off at 8 to 100 harmonics, was silent. Not a hundredth, for a sawtooth's tip is always between two points and it keeps 97% on 65 of them. `.pac` and `.pnoise` have no word for a number, so it is not said there.
+*A stranger's table,* 120 cards against transients of 4,000 steps a period, on 8c519727: under 0.1% off 46, none accused; over 1% 49, 37 told; the other twelve are seven slow nodes and that one pulse at five counts.
 
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 
