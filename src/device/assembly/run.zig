@@ -76,12 +76,8 @@ const Pointers = struct {
         return .{ .pointers = pointers, .unknown_count = n, .first_output = first_output };
     }
 
+    /// The iterate, and behind it the point and the fields, which is what `limit` reads.
     fn iterate(columns: Pointers) [*]const [*]const f64 {
-        return @ptrCast(columns.pointers.ptr);
-    }
-
-    /// The iterate, the previous point and the fields.
-    fn limitInputs(columns: Pointers) [*]const [*]const f64 {
         return @ptrCast(columns.pointers.ptr);
     }
 
@@ -170,7 +166,7 @@ pub fn shareOf(scratch: [][*]f64, batch: Batch, offsets: Offsets, stage: *Stage,
     const staged = stage.staged[offsets.batch];
     const columns: Pointers = .fill(scratch, record, stage.*, offsets, range.first, stage.limited, stage.state.committed, @intCast(staged.outputs.len));
     return .{
-        .limit = if (stage.unlimited) null else .{ .call = entries.limit, .inputs = columns.limitInputs(), .outputs = columns.point() },
+        .limit = if (stage.unlimited) null else .{ .call = entries.limit, .inputs = columns.iterate(), .outputs = columns.point() },
         .evaluate = .{ .call = linearization(entries, stage.*), .inputs = columns.evaluation(), .outputs = columns.outputs() },
         .iterate = columns.iterate(),
         .moved = if (report == .moved) flagsOf(stage, range, record.unknown_count) else null,
@@ -369,9 +365,10 @@ fn evaluationShare(scratch: [][*]f64, mode: Mode, batch: Batch, offsets: Offsets
     };
 }
 
-/// Where the elements of `range` report the lanes they were moved in.
+/// Where the elements of `range`, which is the whole batch where anybody asks, report the lanes they were moved in.
 fn flagsOf(stage: *Stage, range: Range, unknown_count: u8) kernel.moved.Flags {
-    return .{ .lanes = stage.moved_lanes, .offset = range.first, .unknown_count = unknown_count };
+    assert(range.first == 0);
+    return .{ .lanes = stage.moved_lanes, .unknown_count = unknown_count };
 }
 
 /// The entry a `linearize` runs: without charges while `stage` asks for a static system.

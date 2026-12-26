@@ -212,7 +212,7 @@ pub fn start(comptime T: type, gpa: Allocator, graph: *const Graph, pass: Pass(T
         var moving: usize = 0;
         var iteration: u32 = 0;
         while (std.mem.findScalar(bool, scratch.running, true) != null and iteration < iterations_max) : (iteration += 1) {
-            for (ranges) |range| assembly.linearizeInstances(pass.circuit, pass.layout, pass.stage, pass.x, range.batch, range.first, range.end, pass.pool, pass.width, site);
+            for (ranges) |range| assembly.linearizeInstances(pass.circuit, pass.layout, pass.stage, pass.x, range.batch, range.first, range.end, null, pass.pool, pass.width, site);
             const stepped = probe.begin(site.io);
             moving = 0;
             @memset(scratch.moved, false);
