@@ -100,6 +100,7 @@ const Fixed = struct { Key, u32 };
 
 const ground_key = names.of("0");
 const off_key = names.of("off");
+const table_key = names.of("table");
 
 /// The words that open a controlled source's other forms, where a linear one names its third node.
 const forms: std.StaticStringMap(void) = .initComptime(.{
@@ -201,7 +202,13 @@ const Reader = struct {
                 next.texts |= @as(u32, @intFromBool(std.math.isNan(value))) << @intCast(letter - 'a');
             } else {
                 if (letter == 'x') rows.value[own] = @floatFromInt(nodes);
-                reader.tails[letter - 'a'][own] = if (whole) names.key(text, words.starts[first + 1 + given + said], words.ends[stop - 1]) else ground_key;
+                // Nodes count where the card's meaning hangs on them: a switch and a table may be formulas of them, and one
+                // transistor's three are another's fourth missing.
+                const behind = first + 1 + given + said;
+                const is_table = (letter == 'e' or letter == 'g') and given == 4 and whole and names.key(text, words.starts[behind], words.ends[behind]) == table_key;
+                const from = if (letter == 's' or is_table) first + 1 else behind;
+                const tail = if (whole) names.key(text, words.starts[from], words.ends[stop - 1]) else ground_key;
+                reader.tails[letter - 'a'][own] = tail ^ @as(Key, @intFromBool(letter == 'm' and given == 3)) << 127;
             }
         }
         reader.tallies[stretch].fault = next.fault;

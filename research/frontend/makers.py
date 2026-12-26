@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makers' models written for PSpice, read here without an option, against ngspice in its PSpice mode: at rest, in a small signal, in a transient.
+"""Makers' models written for PSpice, read here without an option, against ngspice in its PSpice mode: at rest, in a small signal, in a transient, and the op-amps with their input past both supplies.
 
     python3 -I makers.py <circuit-spice> <ngspice with XSPICE> <ngspice's examples> [part ...]
 
@@ -19,7 +19,7 @@ import tempfile
 import numpy as np
 
 LOOSE = ("TLV9002", "AD22057N")
-BOUNDS = {"rest": 1e-6, "small signal": 1e-4, "transient": 1e-2}
+BOUNDS = {"rest": 1e-6, "small signal": 1e-4, "transient": 1e-2, "driven too far": 1e-4}
 
 
 def follower(name, file, volts):
@@ -76,6 +76,9 @@ def compared(name, what, mine, other, deck, ngspice, folder):
     """How far apart they are, of what the bound is of, and the size of it in words."""
     if what == "rest":
         return abs(mine[0, -1] - other[0, -1]) / abs(other[0, -1]), f"{mine[0, -1]:.9g} and {other[0, -1]:.9g} V"
+    if what == "driven too far":
+        swing = np.ptp(other[:, 1])
+        return (np.max(np.abs(mine[:, 1] - other[:, 1])) / swing if len(mine) == len(other) else 1.0), f"of {swing:.4g} V, input past both supplies"
     if what == "small signal":
         a, b = mine[:, 1] + 1j * mine[:, 2], other[:, 1] + 1j * other[:, 2]
         if name == "genrelay":
@@ -99,7 +102,13 @@ def main():
         if sys.argv[4:] and name not in sys.argv[4:]:
             continue
         deck = text.replace("{}", examples + "/", 1)
-        for what, card, vectors in (("rest", "op", "v(o)"), ("small signal", "ac dec 5 10 10meg", "real(v(o)) imag(v(o))"), ("transient", "tran " + transient, "v(o)")):
+        asked = [("rest", "op", "v(o)"), ("small signal", "ac dec 5 10 10meg", "real(v(o)) imag(v(o))"), ("transient", "tran " + transient, "v(o)")]
+        # There its clamps close, which stand open in the other three.
+        supply = re.search(r"^vp p 0 (\S+)", text, re.M)
+        if supply:
+            most = 1.2 * float(supply[1])
+            asked.append(("driven too far", f"dc vi {-most:g} {most:g} {most / 12:g}", "v(o)"))
+        for what, card, vectors in asked:
             with tempfile.TemporaryDirectory() as folder:
                 mine = ours(spice, deck, "." + (card if name == "TLC555" else card.replace(" 0 2u", "")), "1e-3" if name in LOOSE and what == "transient" else "1e-5", folder)
                 other = theirs(ngspice, deck, card, vectors, folder)

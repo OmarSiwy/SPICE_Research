@@ -39,7 +39,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 |---|---|
 | `E` or `G` with `laplace`, `freq` or a gate (`and`, `or`) | an RC for a pole, `value=` for a gate ([elements](3-elements.md#b-and-values-that-follow-the-circuit)); Verilog-A models, built into the engine |
 | a value that follows the time, or the current of an R, C, F, G or a transistor; a source's, an inductor's or a parameter's that follows a voltage | a B, an E, a G, an R or a C by voltages and `i(v1)` ([elements](3-elements.md#b-and-values-that-follow-the-circuit)) |
-| PSpice's `iswitch`, `vswitch` with `vt` and `vh`, `laplace` and `freq` | `csw`, `sw`; an RC for a pole |
+| PSpice's `iswitch`, `vswitch` with `vt` and `vh`, `laplace` and `freq`, `pwrs` and `stp` | `csw`, `sw`; an RC for a pole; `sgn(x)*pwr(x,y)`, `x>0` |
 | `.dc` over a switch with `vh` | a slow ramp and `.tran` |
 | `P`, coupled lines | one `O` or `T` a line, without what they couple |
 | a switch under `.pss`, `.hb`, what rests on them, and `.trannoise` | `.tran` until it repeats, and `.four` or `.fft` |
