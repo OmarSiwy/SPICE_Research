@@ -70,6 +70,8 @@ pub const Built = struct {
     stands: []const Stand,
     /// The sources that are ports, as they were placed.
     ports: []const Port,
+    /// How many of its elements an option put at its nodes.
+    shunts: usize,
 };
 
 /// A device turns where `node` rises through `volts`, and back once it has fallen `band` below. `start`: what a
@@ -485,6 +487,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
     // How often each body is placed, and so how many elements each card and each table takes.
     const top = order[order.len - 1];
     extents[top].times = 1;
+    const settings = &elaborator.settings;
     const counts = try gpa.alloc(u64, elaborator.cards.rows.items.len);
     defer gpa.free(counts);
     @memset(counts, 0);
@@ -530,6 +533,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         name_bytes += if (is) global_bytes else 0;
     }
     if (node_count == 0) return notes.refuse(files, .form, elaborator.outline.scopes.items[0].place, "the circuit has no node but ground; an element on the first line is read as the title", .{});
+    if (elaborator.shunt != outlines.none) counts[elaborator.shunt] = node_count;
     var batches: u64 = @as(u64, @intFromBool(sizes.coils > 0)) + @intFromBool(sizes.lines > 0);
     for (counts) |count| batches += @intFromBool(count > 0);
     if (batches > std.math.maxInt(u16)) return notes.refuse(files, .card, elaborator.cards.rows.items[0].place, "{d} different device cards: the engine takes {d}", .{ batches, std.math.maxInt(u16) });
@@ -539,8 +543,8 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         .name_bytes = try fit(name_bytes),
         .voltage_sources = try fit(sizes.sources),
         .waveform_values = try fit(sizes.waveforms),
-        .resistors = try fit(sizes.resistors + if (elaborator.settings.shunt > 0) node_count else 0),
-        .capacitors = try fit(sizes.capacitors + if (elaborator.settings.shunt_farads > 0) node_count else 0),
+        .resistors = try fit(sizes.resistors + if (settings.shunt > 0) node_count else 0),
+        .capacitors = try fit(sizes.capacitors + if (settings.shunt_farads > 0) node_count else 0),
         .batches = @intCast(batches),
     });
     errdefer builder.deinit();
@@ -567,10 +571,15 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
     defer gpa.free(placer.lists);
     @memset(placer.lists, .empty);
     try placer.put(top, 0);
-    const settings = &elaborator.settings;
+    var shunts: usize = 0;
     for (0..builder.node_count) |node| {
         if (builder.name_bytes[builder.name_starts[node]] == hidden) continue;
-        if (settings.shunt > 0) builder.resistor(.from(node), core.circuit.ground, 1 / settings.shunt);
+        shunts += @as(usize, @intFromBool(settings.shunt > 0)) + @intFromBool(settings.shunt_farads > 0);
+        if (elaborator.shunt != outlines.none) {
+            const ends = [2]NodeId{ .from(node), core.circuit.ground };
+            try placer.device(.{ .card = elaborator.shunt, .parallel = 1 }, &(ends ++ ends), elaborator.outline.scopes.items[0].place, true);
+            try placer.hide(elaborator.shunt);
+        } else if (settings.shunt > 0) builder.resistor(.from(node), core.circuit.ground, 1 / settings.shunt);
         if (settings.shunt_farads > 0) builder.capacitor(.from(node), core.circuit.ground, settings.shunt_farads);
     }
     try notes.settled();
@@ -593,7 +602,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         // A coil and an ammeter have one unknown beside their nodes: the current.
         try placer.flows.append(kept, .{ .unknown = batch.unknownOf(batch.terminal_count, begun.instance), .value = begun.amperes });
     }
-    return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .turns = placer.turns.items, .charges = placer.charges.items, .flows = placer.flows.items, .stands = placer.stands.items, .ports = placer.impedances.items, .names = .{
+    return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .turns = placer.turns.items, .charges = placer.charges.items, .flows = placer.flows.items, .stands = placer.stands.items, .ports = placer.impedances.items, .shunts = shunts, .names = .{
         .sources = placer.sources.items,
         .resistors = placer.resistors.items,
         .shares = placer.shares.items,
