@@ -8,6 +8,7 @@ CUDA_VISIBLE_DEVICES=0 before busy.sh, or the ledger's three lines of the card d
 $NETLISTS: the conformance suite's tests/netlist. $BASELINE: what the ledger is held against, research/audit/baseline.json unless given.
 Parts, all unless named; exit 1 where one is RED:
 - `builds`: each build is of the commit it is taken for, or of one whose sources are the same, and holds every program. Three builds were judged under a wrong name on 26 December.
+- `words`: said.py, what a user can say about output, measures, options and analyses, 495 words in eleven formats: the same bytes, the same refusals.
 - `netlists`: netlists.py, 732 decks, no byte moved and none ends otherwise. `corpus`: no verdict of corpus.py differs, better or worse.
 - `ledger`: no line over 1.001 of its instructions, no count, answer or memory moved. A line that falls is named.
 - `register`: a row of docs/OPTIMIZATIONS.md that is gone lay whole on approved ground (approved.txt), and one that lost a place lost it there. docs/optimizations.py agrees.
@@ -31,7 +32,7 @@ ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=Tr
 PROGRAMS = ("circuit-spice", "circuit-core", "circuit-core-bench", "circuit-core-calibrate", "circuit-core-hotpath", "vs-driver")
 OVER, UNDER = 1.001, 0.999
 SOURCES = ("src", "models", "*.zig", "*.zon", ":!tests")
-PARTS = ("builds", "style", "register", "guards", "netlists", "corpus", "ledger", "reach")
+PARTS = ("builds", "style", "register", "guards", "words", "netlists", "corpus", "ledger", "reach")
 
 
 def git(*words):
@@ -189,6 +190,14 @@ def netlists(before, after, base, branch):
     print("   " + "\n   ".join(done.stdout.strip().split("\n")[-2:]))
     if done.returncode:
         yield "\n".join(done.stdout.strip().split("\n")[:12]) or done.stderr[-400:]
+
+
+def words(before, after, base, branch):
+    programs = {"BEFORE": os.path.join(before, "bin", "circuit-spice"), "OURS": os.path.join(after, "bin", "circuit-spice")}
+    done = subprocess.run([sys.executable, "-B", os.path.join(HERE, "said.py")], env=os.environ | programs, capture_output=True, text=True)
+    print("   " + (done.stdout.strip().split("\n")[-1] or done.stderr[-400:]))
+    if done.returncode:
+        yield done.stdout[:1500] or done.stderr[-400:]
 
 
 def corpus(before, after, base, branch):
