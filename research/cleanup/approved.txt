@@ -46,7 +46,10 @@ src/output/measure/Stream.zig                                    # run 2: `.meas
 src/output/measure/Scan.zig                                      # run 2
 src/output/session.zig: beginStream, endStream, beginSide, endSide, copySide, Stream, Streamed, createSideFile    # run 2: streams and side files
 src/output/measure/card.zig: sample                              # run 2: a waveform sampled by bisection, dead already
-# run 2 speaks of five rows in src/output. Three stand here for certain (the lead, 26 December); `espice` names the others, each with the deck it tried to reach it by, before it cuts.
+src/output/measure/Wave.zig: crossings, jitter                   # run 2, the fourth of its five rows: `espice` tried five decks, said.py two words in eleven formats, and the reader refuses each
+src/output/measure/passes.zig: Cross, want                       # run 2: the same row
+src/output/measure/card.zig: evaluateOutcomes                    # run 2: what a check before the run needed; its place in "No digits for unread listings" is evaluateAll now
+row Measuring passes laid out for GPU                            # run 2, the fifth: the layout alone goes, no kernel includes the file since DECISIONS G9
 # "All crossings in one scan" only if no deck can ask for JITTER. The columns of an expression, the fold, the kept text, one file replacement and the quiet digits serve cards that decks ask for.
 row Measurements taken row by row                                # run 2: its places in Wave, card and passes are shared
 src/frontend/starts.zig: rootOf                                  # frontend 2, "go"
