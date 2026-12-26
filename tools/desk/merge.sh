@@ -90,6 +90,6 @@ git push -q github "$commit:refs/heads/main" && git fetch -q origin && echo "pus
 if [ -x "$logs/programs/bin/circuit-spice" ]; then rm -rf "$d/../bin/main-all.new"; mkdir -p "$d/../bin/main-all.new"; cp "$logs/programs/bin/circuit-spice" "$d/../bin/main-all.new/"
   echo "$commit" > "$d/../bin/main-all.new/commit"; rm -rf "$d/../bin/main-all"; mv "$d/../bin/main-all.new" "$d/../bin/main-all"; fi
 # And its compiled models, for own-cache.sh: after gate 140 the copy was old, and three agents compiled every model for a quarter of an hour each.
-"$d/seed.sh"
+"$d/seed.sh" || true
 rm -rf "$logs"
 "$d/gc.sh" || true
