@@ -368,6 +368,34 @@ test "the noise of a transient at its moments, and what it leaves out is told" {
     }
 }
 
+test "a period that its own transient does not keep is told where it was asked for and where it is used, and one it keeps is not" {
+    // Oracle: by hand. 1 fF and 1 gigohm take 1 nA to 1 - exp(-1/2) = 0.393 V in the half period that a conductance is off, and 1 mS empties them within
+    // a thousandth of the other: a mean of 0.107 V, where eight harmonics have 0.49. The divider beside it is right by any number of them. A pulse of
+    // 5 ns in a microsecond stands between 65 samples, and between 130: its mean is 0.004 V and no sample has it.
+    const held = "held\ni1 0 x 1n\nr1 x 0 1g\nc1 x 0 1f\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\nvl lo 0 sin(0 1 1meg) ac 1\n";
+    const cases = [_]struct { []const u8, []const []const u8 }{
+        .{ held ++ ".hb 1meg 8\n.hbac lin 1 1k 1k\n", &.{ "v(x) is off by", "ask for 32", "this is about a period that is not kept" } },
+        .{ "short\nv1 a 0 pulse(0 1 100n 1n 1n 3n 1u)\nr1 a b 1k\nr2 b 0 1k\n.hb 1meg 8\n", &.{"is off by"} },
+        .{ "kept\nv1 a 0 sin(1 1 1meg) ac 1\nr1 a b 1k\nc1 b 0 100p\nd1 b 0 dm\n.model dm d is=1e-14\n.hb 1meg 8\n.hbac lin 1 1k 1k\n", &.{} },
+    };
+    for (cases) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, case[0]);
+        for (told.statuses) |status| try testing.expect(status == .complete);
+        var said: usize = 0;
+        for (notes.rows.items) |note| said += @intFromBool(std.mem.find(u8, note.text, "in time") != null);
+        try testing.expectEqual(case[1].len > 1, said == 2);
+        try testing.expectEqual(case[1].len == 0, said == 0);
+        for (case[1]) |due| for (notes.rows.items) |note| {
+            if (std.mem.find(u8, note.text, due) != null) break;
+        } else return error.NotTold;
+    }
+}
+
 test "too few harmonics for sharp edges are told, with how many to ask for" {
     // Oracle: the program itself, asked as it says: this inverter fails with 1 and with 32 harmonics and is solved with 64.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

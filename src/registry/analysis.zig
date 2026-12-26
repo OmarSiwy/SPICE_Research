@@ -12,6 +12,8 @@
 //! - `pub const Waveform = struct`: the points a row publishes over time.
 //!     - `pub fn append(waveform: *Waveform, gpa: std.mem.Allocator, time: f64, values: []const f64, lane: usize, lane_count: usize) std.mem.Allocator.Error!void`
 //! - `pub const Steps = struct`: what a row's time loop did.
+//! - `pub const Strayed = struct`: how far a period that was found is from its own transient.
+//!     - `pub const told`: from how far on that is told.
 //! - `pub const Outcome = struct`: the session's tables a lane batch writes its results into.
 //!     - `pub fn tellSolves(outcome: Outcome, row: core.QueryId, iterations: u64, krylov: Krylov, small_pivot: ?u32) void`
 //! - `pub const Krylov`: what N2's solves of a batch did (`solver.linear.torn_krylov.Totals`).
@@ -133,6 +135,15 @@ pub const Steps = struct {
     moved: ?solver.steady.shooting.Moved = null,
 };
 
+/// The unknown whose mean or first harmonic over a period is furthest from the one found, and how far, over its swing.
+pub const Strayed = struct {
+    unknown: core.UnknownId,
+    share: f64,
+
+    /// From here on the period does not stand: its samples are too few.
+    pub const told = 3e-3;
+};
+
 /// The session's tables a lane batch writes its results into, one entry
 /// per session row: a batch writes only the rows of its own lanes, so
 /// batches that run at once never write one entry. Owned by the spine.
@@ -159,6 +170,8 @@ pub const Outcome = struct {
     /// The last unknown whose pivot some factor of row `r` took under
     /// `pivtol`, or null (DECISIONS K26); an analysis that iterates writes it.
     small_pivots: []?core.UnknownId = &.{},
+    /// How far a period that row `r` found is from its own transient (DECISIONS P15); null where none was run. Empty: nobody asks.
+    strayed: []?Strayed = &.{},
 
     /// Writes what row `row`'s Newton iterations and their solver did: the
     /// iterations, saturated, N2's totals, and the number of the unknown

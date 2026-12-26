@@ -124,6 +124,37 @@ pub const Params = struct {
     moved: ?shooting.Moved = null,
 };
 
+/// The least steps of the period in time that decides whether a found one stands.
+const steps_checked = 1024;
+
+/// How far a coarse look may be off for the found one to stand: a third of what is told.
+const looked_max = registry.analysis.Strayed.told / 3.0;
+
+/// The mean of a wave over its period, twice its first harmonic, and between what it swings.
+const Wave = struct {
+    mean: f64 = 0,
+    first: [2]f64 = @splat(0),
+    low: f64 = std.math.inf(f64),
+    high: f64 = -std.math.inf(f64),
+
+    /// Point `at` of the period's `count`.
+    fn add(wave: *Wave, at: usize, count: usize, value: f64) void {
+        const share = value / @as(f64, @floatFromInt(count));
+        const angle = 2 * std.math.pi * @as(f64, @floatFromInt(at)) / @as(f64, @floatFromInt(count));
+        wave.mean += share;
+        wave.first[0] += 2 * share * @cos(angle);
+        wave.first[1] += 2 * share * @sin(angle);
+        wave.low = @min(wave.low, value);
+        wave.high = @max(wave.high, value);
+    }
+
+    /// How far `other`'s mean or first harmonic is from `wave`'s, over the larger swing; zero up to `floor`.
+    fn apart(wave: Wave, other: Wave, floor: f64) f64 {
+        const off = @max(@abs(wave.mean - other.mean), std.math.hypot(wave.first[0] - other.first[0], wave.first[1] - other.first[1]));
+        return if (off > floor) off / (@max(wave.high, other.high) - @min(wave.low, other.low)) else 0;
+    }
+};
+
 /// What a periodic steady state publishes on `circuit`: the time, then one column per unknown.
 pub fn schema(circuit: *const Circuit) core.QuerySchema {
     assert(circuit.unknown_count >= 1);
@@ -203,6 +234,53 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 }
 
 // ---- private ----
+
+/// The unknown whose wave a period in time from `start` does not keep, and how far it is off, by its mean or its first harmonic over
+/// its swing (DECISIONS P15). `start` is the first of the `samples` the period was found at (`found[unknown * samples + sample]`). A run of two steps a sample
+/// serves where it keeps them all, and no source has more between the samples than in them; else one of `steps_checked` decides. Null where a step of it fails.
+fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), start: []const f64, found: []const f64, samples: usize, length: f64, hold: periodic.Hold) Allocator.Error!?registry.analysis.Strayed {
+    const looked = try runAgain(T, gpa, context, start, found, samples, 2, length, hold);
+    if (looked) |strayed| if (strayed.share < looked_max and !sourcesStray(context.circuit, samples, length)) return strayed;
+    return runAgain(T, gpa, context, start, found, samples, @divCeil(steps_checked, samples), length, hold);
+}
+
+/// `strayedFrom` by one run of `per_sample` steps a sample.
+fn runAgain(comptime T: type, gpa: Allocator, context: Context(T), start: []const f64, found: []const f64, samples: usize, per_sample: usize, length: f64, hold: periodic.Hold) Allocator.Error!?registry.analysis.Strayed {
+    const steps = per_sample * samples;
+    var flow: periodic.Flow(T) = try .init(gpa, context, 1, @intCast(steps), 0, false);
+    defer flow.deinit(gpa);
+    flow.hold(0, hold.source, hold.volts);
+    try flow.period(gpa, context, start, &.{length});
+    if (flow.failed[0]) return null;
+    var furthest: registry.analysis.Strayed = .{ .unknown = .from(0), .share = 0 };
+    for (0..start.len) |unknown| {
+        var ran: Wave = .{};
+        for (0..steps) |step| ran.add(step, steps, flow.point(step)[unknown]);
+        var had: Wave = .{};
+        for (found[unknown * samples ..][0..samples], 0..) |value, sample| had.add(sample, samples, value);
+        // What Newton may leave of a level is no matter of the samples.
+        const floor = context.accuracy.reltol * @max(@abs(ran.low), @abs(ran.high)) + if (context.system.voltage[unknown]) context.accuracy.vntol else context.accuracy.abstol;
+        const share = ran.apart(had, floor);
+        if (share > furthest.share) furthest = .{ .unknown = .from(@intCast(unknown)), .share = share };
+    }
+    return furthest;
+}
+
+/// Whether a source with corners has another mean or first harmonic on a fine grid than at `samples` points of the period.
+// ponytail: a pulse shorter than a thousandth of the period is missed; take the mean between its corners if one ever is that short.
+fn sourcesStray(circuit: *const Circuit, samples: usize, length: f64) bool {
+    const waveform = core.circuit.waveform;
+    const sources = circuit.voltage_sources;
+    return for (sources.shapes, sources.parameter_starts) |shape, first| {
+        if (shape != .pulse and shape != .pwl) continue;
+        var waves: [2]Wave = @splat(.{});
+        for (&waves, [_]usize{ steps_checked, samples }) |*wave, count| for (0..count) |at| {
+            const time = length * @as(f64, @floatFromInt(at)) / @as(f64, @floatFromInt(count));
+            wave.add(at, count, waveform.steadyValue(shape, sources.parameters[first..], time));
+        };
+        if (waves[0].apart(waves[1], 0) >= looked_max) break true;
+    } else false;
+}
 
 /// Shooting on every lane at once: one period of the flow, then each
 /// active lane's Newton update, until every lane is settled or failed or
@@ -387,8 +465,9 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     const values = solve.solution();
     outcome.converged[row_index] = result.converged;
     outcome.iterations[row_index] = result.iterations;
-    outcome.steps[row_index] = .{ .iterations = result.krylov, .factors = result.iterations };
     for (0..n) |unknown| outcome.values[row_index * n + unknown] = values[unknown * samples];
+    if (result.converged and outcome.strayed.len != 0) outcome.strayed[row_index] = try strayedFrom(T, gpa, context, outcome.values[row_index * n ..][0..n], values, samples, result.period, hold);
+    outcome.steps[row_index] = .{ .iterations = result.krylov, .factors = result.iterations };
     const waveform = &outcome.waveforms[row_index];
     for (0..samples + 1) |sample| {
         const time = result.period * @as(f64, @floatFromInt(sample)) / @as(f64, @floatFromInt(samples));
