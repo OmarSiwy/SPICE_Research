@@ -178,6 +178,26 @@ comptime {
     }
 }
 
+/// What a batch leaves of each of its rows, and what it left of a row that no batch wrote.
+const Row = struct {
+    /// Whether it met its analysis's acceptance test.
+    converged: bool = false,
+    iterations: u16 = 0,
+    /// How its operating point was reached.
+    continuation: solver.nonlinear.continuation.Record = .{},
+    /// Its waveform, when its analysis publishes one; freed with the spine.
+    waveform: registry.analysis.Waveform = .{},
+    /// What its time loop did.
+    steps: registry.analysis.Steps = .{},
+    /// What N2's solves did for its batch.
+    krylov: registry.analysis.Krylov = .{},
+    small_pivot: ?core.UnknownId = null,
+    strayed: ?registry.analysis.Strayed = null,
+    published: ?publishing.Published = null,
+    plan: ?plan.Plan = null,
+    refusal: ?Refusal = null,
+};
+
 /// The state `sched.run` hands back to the spine for each batch: the
 /// session, the topology built by the symbolic step, and the per-row
 /// tables batches write. A batch writes only its own rows.
@@ -190,26 +210,10 @@ const Spine = struct {
     gpa: Allocator,
     /// Row `r`'s unknowns at `solutions[r * n ..][0..n]`; NaN until its batch writes them.
     solutions: []f64,
-    /// Whether row `r` met its analysis's acceptance test.
-    converged: []bool,
-    /// Iterations row `r` ran.
-    iterations: []u16,
-    /// How row `r`'s operating point was reached.
-    continuation: []solver.nonlinear.continuation.Record,
-    /// Row `r`'s waveform, when its analysis publishes one; freed with the spine.
-    waveforms: []registry.analysis.Waveform,
-    /// What row `r`'s time loop did.
-    steps: []registry.analysis.Steps,
-    /// What N2's solves did for row `r`'s batch.
-    krylov: []registry.analysis.Krylov,
-    small_pivots: []?core.UnknownId,
-    strayed: []?registry.analysis.Strayed,
     remembered: []f64,
+    rows: std.MultiArrayList(Row).Slice,
     /// The schedule the run follows; its prerequisite lists reach the analyses.
-    schedule: ?*const sched.Schedule = null,
-    published: []?publishing.Published,
-    plans: []?plan.Plan,
-    refusals: []?Refusal,
+    schedule: *const sched.Schedule,
     /// A pool of one worker, which serves any number of threads: what a
     /// batch that runs beside others gives its kernels.
     solo: exec.Pool,
@@ -222,7 +226,7 @@ const Spine = struct {
     fn deinit(spine: *Spine, gpa: Allocator) void {
         if (spine.topology) |*topology| topology.deinit(gpa);
         spine.solo.deinit(gpa);
-        for (spine.waveforms) |*row| {
+        for (spine.rows.items(.waveform)) |*row| {
             row.points.deinit(gpa);
             row.events.deinit(gpa);
         }
@@ -340,7 +344,7 @@ const Spine = struct {
                     const field = plan.refusal(spine.session.machine, &problem, spine.session.contract, overrides).?.field;
                     return .{ .pin = .{ .field = field, .cause = cause } };
                 };
-                for (view.lanes) |lane| spine.plans[lane.index()] = placed;
+                for (view.lanes) |lane| spine.rows.items(.plan)[lane.index()] = placed;
                 if (spine.planning) |planning| planning.record(view.lanes, spine.row_queries, placed, problem, overrides) catch return .out_of_memory;
                 const widths = spine.gpa.alloc(exec.Width, models.len) catch return .out_of_memory;
                 defer spine.gpa.free(widths);
@@ -349,7 +353,7 @@ const Spine = struct {
                 layout.widths = widths;
                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
                     const asked = rows[spine.row_queries[lane.index()].params].published;
-                    spine.published[lane.index()] = publishing.publishedBy(asked, placed.where.window, placed.what.bypass == .budget) orelse return .{ .published = asked.? };
+                    spine.rows.items(.published)[lane.index()] = publishing.publishedBy(asked, placed.where.window, placed.what.bypass == .budget) orelse return .{ .published = asked.? };
                 };
                 // A derivative by a parameter that cannot move is refused by name.
                 if (@hasField(A.Params, "devices")) for (view.lanes) |lane| {
@@ -434,7 +438,7 @@ const Spine = struct {
                     @field(context, name) = switch (@field(placed.what, name)) { inline else => |choice| @field(@FieldType(@TypeOf(context), name), @tagName(choice)) };
                 };
                 if (spine.planning != null) return null;
-                const schedule = spine.schedule.?;
+                const schedule = spine.schedule;
                 const lanes: registry.analysis.Lanes = .{
                     .rows = view.lanes,
                     .queries = spine.row_queries,
@@ -443,21 +447,22 @@ const Spine = struct {
                 };
                 const outcome: registry.analysis.Outcome = .{
                     .values = spine.solutions,
-                    .converged = spine.converged,
-                    .iterations = spine.iterations,
-                    .continuation = spine.continuation,
-                    .waveforms = spine.waveforms,
-                    .steps = spine.steps,
-                    .krylov = spine.krylov,
-                    .small_pivots = spine.small_pivots,
-                    .strayed = spine.strayed,
+                    .converged = spine.rows.items(.converged),
+                    .iterations = spine.rows.items(.iterations),
+                    .continuation = spine.rows.items(.continuation),
+                    .waveforms = spine.rows.items(.waveform),
+                    .steps = spine.rows.items(.steps),
+                    .krylov = spine.rows.items(.krylov),
+                    .small_pivots = spine.rows.items(.small_pivot),
+                    .strayed = spine.rows.items(.strayed),
                     .remembered = spine.remembered,
                 };
                 // A number a caller names may be more than the core has room for, which a release would not notice.
                 if (@hasDecl(A, "excess")) if (A.excess(context, lanes, rows, outcome)) |found| return .{ .excess = found };
                 A.run(technique, spine.gpa, context, lanes, rows, outcome) catch return .out_of_memory;
                 // Every transient publishes its start, but one that a card did not run.
-                if (@hasField(@TypeOf(context), "backend") and spine.waveforms[first.index()].points.items.len == 0) return .{ .card = spine.waveforms[first.index()].lacked };
+                const waveform = spine.rows.items(.waveform)[first.index()];
+                if (@hasField(@TypeOf(context), "backend") and waveform.points.items.len == 0) return .{ .card = waveform.lacked };
                 return null;
             },
         }
@@ -473,10 +478,10 @@ const Spine = struct {
         for (view.lanes, lane_outcomes) |lane, *status| {
             if (status.* == .cancelled) continue;
             assert(status.* == .pending);
-            spine.refusals[lane.index()] = why;
+            spine.rows.items(.refusal)[lane.index()] = why;
             // A preview takes every query it plans as solved, so those that need it are planned too.
             if (spine.planning) |planning| planning.refuse(lane, why);
-            status.* = if (why == null and (spine.converged[lane.index()] or spine.planning != null)) .complete else .failed;
+            status.* = if (why == null and (spine.rows.items(.converged)[lane.index()] or spine.planning != null)) .complete else .failed;
         }
     }
 };
@@ -568,6 +573,9 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     var planes: std.heap.ArenaAllocator = .init(gpa);
     defer planes.deinit();
     const held = planes.allocator();
+    var table: std.MultiArrayList(Row) = .empty;
+    try table.ensureTotalCapacity(held, row_count);
+    for (0..row_count) |_| table.appendAssumeCapacity(.{});
     var spine: Spine = .{
         .planning = planning,
         .session = session,
@@ -576,33 +584,15 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .ledger = ledger,
         .gpa = gpa,
         .solutions = try arena.alloc(f64, row_count * n),
-        .converged = try held.alloc(bool, row_count),
-        .iterations = try held.alloc(u16, row_count),
-        .continuation = try held.alloc(solver.nonlinear.continuation.Record, row_count),
-        .waveforms = try held.alloc(registry.analysis.Waveform, row_count),
-        .steps = try held.alloc(registry.analysis.Steps, row_count),
-        .krylov = try held.alloc(registry.analysis.Krylov, row_count),
-        .small_pivots = try held.alloc(?core.UnknownId, row_count),
-        .strayed = try held.alloc(?registry.analysis.Strayed, row_count),
         .remembered = try held.alloc(f64, row_count * remembered),
-        .published = try held.alloc(?publishing.Published, row_count),
-        .plans = try held.alloc(?plan.Plan, row_count),
-        .refusals = try held.alloc(?Refusal, row_count),
+        .rows = table.slice(),
+        .schedule = &schedule,
         .solo = exec.Pool.init(gpa, io, 1) catch return error.OutOfMemory,
     };
     defer spine.deinit(gpa);
     // A row no batch writes (a refused batch's) publishes NaN, never memory nothing wrote.
     @memset(spine.solutions, std.math.nan(f64));
-    @memset(spine.converged, false);
-    @memset(spine.iterations, 0);
-    inline for (.{ spine.continuation, spine.waveforms, spine.steps, spine.krylov }) |rows_of| @memset(rows_of, .{});
-    spine.schedule = &schedule;
-    @memset(spine.published, null);
-    @memset(spine.small_pivots, null);
-    @memset(spine.strayed, null);
     @memset(spine.remembered, std.math.nan(f64));
-    @memset(spine.plans, null);
-    @memset(spine.refusals, null);
     const outcomes = try gpa.alloc(sched.Status, row_count);
     defer gpa.free(outcomes);
     probe.end(scheduled, io, ledger, 0, .from(0), .schedule, requests.queryCount());
@@ -623,8 +613,8 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .small_pivots = try arena.alloc(?core.UnknownId, query_count),
         .strayed = try arena.alloc(?registry.analysis.Strayed, query_count),
         .held_refused = if (spine.topology) |*topology| topology.held_refused else null,
-        .adrift = try operating_point.adrift.told(arena, session.circuit, pool, .{ .io = io, .ledger = ledger, .worker = 0, .query = .from(0) }, spine.continuation, spine.structurally_singular),
-        .undecided = for (spine.continuation) |record| (if (record.undecided.cells > 0) break record.undecided) else .{},
+        .adrift = try operating_point.adrift.told(arena, session.circuit, pool, .{ .io = io, .ledger = ledger, .worker = 0, .query = .from(0) }, spine.rows.items(.continuation), spine.structurally_singular),
+        .undecided = for (spine.rows.items(.continuation)) |record| (if (record.undecided.cells > 0) break record.undecided) else .{},
         .events = try arena.alloc([]const f64, query_count),
         .published = try arena.alloc(?publishing.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
@@ -634,22 +624,23 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .evaluations = .of(session.circuit),
     };
     const failed = try held.alloc(?Unmet, row_count);
-    for (failed, spine.row_queries, 0..) |*one, query, row| one.* = if (outcomes[schedule.laneOf(.from(@intCast(row)))] == .failed) .{ .query = query, .unbalanced = spine.continuation[row].unbalanced } else null;
+    for (failed, spine.row_queries, 0..) |*one, query, row| one.* = if (outcomes[schedule.laneOf(.from(@intCast(row)))] == .failed) .{ .query = query, .unbalanced = spine.rows.items(.continuation)[row].unbalanced } else null;
     for (rows, 0..) |row, query| {
         const lane = schedule.laneOf(row);
         report.statuses[query] = outcomes[lane];
-        report.iterations[query] = spine.iterations[row.index()];
-        report.continuation[query] = spine.continuation[row.index()];
-        report.steps[query] = spine.steps[row.index()];
-        report.krylov[query] = spine.krylov[row.index()];
-        report.small_pivots[query] = schedule.inherited(spine.small_pivots, row);
-        report.strayed[query] = schedule.inherited(spine.strayed, row);
-        report.events[query] = try arena.dupe(f64, spine.waveforms[row.index()].events.items);
-        report.published[query] = spine.published[row.index()];
-        report.plans[query] = spine.plans[row.index()];
-        report.refusals[query] = schedule.inherited(spine.refusals, row);
+        const left = spine.rows.get(row.index());
+        report.iterations[query] = left.iterations;
+        report.continuation[query] = left.continuation;
+        report.steps[query] = left.steps;
+        report.krylov[query] = left.krylov;
+        report.small_pivots[query] = schedule.inherited(spine.rows.items(.small_pivot), row);
+        report.strayed[query] = schedule.inherited(spine.rows.items(.strayed), row);
+        report.events[query] = try arena.dupe(f64, left.waveform.events.items);
+        report.published[query] = left.published;
+        report.plans[query] = left.plan;
+        report.refusals[query] = schedule.inherited(spine.rows.items(.refusal), row);
         report.waited[query] = if (outcomes[lane] == .cancelled) schedule.inherited(failed, row) else null;
-        const points = spine.waveforms[row.index()].points.items;
+        const points = left.waveform.points.items;
         // An analysis that publishes its own shape (a sweep's scale, complex
         // values, a table of its own columns) names its columns; the
         // operating point publishes the unknowns. A row that
