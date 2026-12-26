@@ -82,8 +82,8 @@ pub const Lane = struct {
     method: coefficients.Method,
     /// A breakpoint of the run and of no source (`events.breakpoints.Run`); past the end for none.
     corner: f64 = std.math.inf(f64),
-    /// Whether it starts from voltages no solve made: after `tries_max` first steps that failed there it begins once more (`State.anew`). A window of steps does not
-    /// say so: begun anew there, a trigger ended at false volts.
+    /// Whether it starts from voltages no solve made: its first step is then short (`first_given`), and where that fails it begins once more (`State.anew`).
+    /// A window of steps does not say so: begun anew there, a trigger ended at false volts.
     given: bool = false,
 };
 
@@ -185,7 +185,7 @@ pub const State = struct {
     pub fn init(lane: Lane, first_breakpoint: f64) State {
         if (lane.kind != .fixed) assert(lane.method.order() == 2);
         const first = switch (lane.kind) {
-            .ngspice => policy.firstStep(lane.print_step, lane.end, lane.grid, first_breakpoint),
+            .ngspice => @min(policy.firstStep(lane.print_step, lane.end, lane.grid, first_breakpoint), if (lane.given) @max(first_given, room * lane.grid.step_min) else lane.end),
             .fixed => lane.print_step,
         };
         assert(first > 0);
@@ -301,9 +301,12 @@ pub const Clock = struct {
     }
 };
 
-/// The first steps a run from given voltages tries from there, each an eighth of the last: the shortest is 5e-7 of the first. Under it a first step
-/// may still converge, but the next one drowns in the rounding of its charges over so short a time.
-const tries_max = 8;
+/// The longest first step of a run from given voltages, in seconds, under any cell's own time. Over a longer one a latch has several solutions, and which
+/// of them Newton meets is chance; over a short one there is that beside the given state alone (docs/DECISIONS.md C12).
+const first_given = 1e-11;
+
+/// A first step of fewer of the grid's shortest steps leaves the next one, which the error test may want shorter, no room.
+const room = 100;
 
 /// The attempt `state` takes from its proposed step, and its weights. The
 /// step is at most the lane's longest, clipped onto the next of
@@ -342,7 +345,7 @@ pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { Stat
 /// order, a rejected one only the next proposal (`policy`'s rules on
 /// ngspice's grid; on a fixed grid every converged attempt stands). A state
 /// whose proposal falls under its grid's shortest step twice fails; one from given
-/// voltages whose first steps failed `tries_max` times begins once more; one that
+/// voltages whose first steps failed down to `room` of them begins once more; one that
 /// reaches the end is done; one that does not run is left as it is.
 pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outcome) struct { State, Result } {
     var next = state;
@@ -378,7 +381,7 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     next.order = judged.order;
     if (!judged.accept) {
         next.rejected += 1;
-        if (first and lane.given and !state.anew and next.rejected >= tries_max) {
+        if (first and lane.given and !state.anew and judged.next < room * lane.grid.step_min) {
             const rejected = next.rejected;
             next = .init(lane, breakpoints[0]);
             next.anew = true;
