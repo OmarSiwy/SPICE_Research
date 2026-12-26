@@ -174,8 +174,7 @@ pub fn Context(comptime T: type) type {
         pool: *exec.Pool,
         width: exec.Width,
         site: assembly.Site,
-        /// Whether the Newton iterations run bit-equal bypass (registered item 6)
-        /// or replay linear models on a budget (`ce-budget`).
+        /// Whether the Newton iterations replay linear models on a budget (`ce-budget`).
         bypass: assembly.Bypass = .none,
         /// Consecutive steps iterated together (`window`), each on a worker of its own; 1 solves one at a time.
         window: u32 = 1,

@@ -12,6 +12,7 @@
 //! - `pub const Reads = enum`: what the next assembly reads of a transistor.
 //! - `pub const Made = struct`: the columns of one pack.
 //!     - `pub fn learn(made: *Made, comptime reads: Reads, rule: budget.Rule, weights: []const f64, shown: []Shown, elements: []const u32) void`
+//! - `pub inline fn learned(rule: budget.Rule, shown: []state.Shown, elements: *const [4]u32, move: [directions]Four.V, volts: [rows]Four.V, travelled: *[directions]Four.V, now: budget.Partials(Four.V), before: budget.Partials(Four.V)) [directions]Four.V`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -132,30 +133,42 @@ pub const Made = struct {
             inline for (&made.row, blocks.along(F, line, slopes, iterate)) |*column, entry| F.store(column, first, entry);
         }
 
-        var known: budget.Known(F.V) = undefined;
-        inline for (0..directions) |k| {
-            known.travelled[k] = F.load(&made.travelled[k], first);
-            var held: [4]@Vector(2 * rows, f32) = undefined;
-            inline for (&held, elements) |*of, element| of.* = shown[element][k];
-            const lanes = turned(4, 2 * rows, held);
-            inline for (0..rows) |r| {
-                known.current[k][r] = @floatCast(lanes[r]);
-                known.charge[k][r] = @floatCast(lanes[rows + r]);
-            }
-        }
-        const weight = budget.learn(F, rule, &known, move, volts, .{ .g = now[0], .c = now[1] }, .{ .g = before[0], .c = before[1] });
+        var travelled: [directions]F.V = undefined;
+        inline for (&travelled, &made.travelled) |*of, *column| of.* = F.load(column, first);
+        const weight = learned(rule, shown, elements, move, volts, &travelled, .{ .g = now[0], .c = now[1] }, .{ .g = before[0], .c = before[1] });
         inline for (0..directions) |k| {
             F.store(&made.weight[k], first, weight[k]);
-            F.store(&made.travelled[k], first, known.travelled[k]);
-            var lanes: [2 * rows]@Vector(4, f32) = undefined;
-            inline for (0..rows) |r| {
-                lanes[r] = @floatCast(known.current[k][r]);
-                lanes[rows + r] = @floatCast(known.charge[k][r]);
-            }
-            inline for (elements, turned(2 * rows, 4, lanes)) |element, of| shown[element][k] = of;
+            F.store(&made.travelled[k], first, travelled[k]);
         }
     }
 };
 
 /// A number an element of the pack.
 const Column = [state.pack]f64;
+
+/// `budget.learn` on four `elements`, whose curvature is in `shown` of their batch, in single precision, and is kept there; updates
+/// how far they `travelled` and returns their weights.
+pub inline fn learned(rule: budget.Rule, shown: []state.Shown, elements: *const [4]u32, move: [directions]Four.V, volts: [rows]Four.V, travelled: *[directions]Four.V, now: budget.Partials(Four.V), before: budget.Partials(Four.V)) [directions]Four.V {
+    var known: budget.Known(Four.V) = undefined;
+    known.travelled = travelled.*;
+    inline for (0..directions) |k| {
+        var held: [4]@Vector(2 * rows, f32) = undefined;
+        inline for (&held, elements) |*of, element| of.* = shown[element][k];
+        const lanes = turned(4, 2 * rows, held);
+        inline for (0..rows) |r| {
+            known.current[k][r] = @floatCast(lanes[r]);
+            known.charge[k][r] = @floatCast(lanes[rows + r]);
+        }
+    }
+    const weight = budget.learn(Four, rule, &known, move, volts, now, before);
+    travelled.* = known.travelled;
+    inline for (0..directions) |k| {
+        var lanes: [2 * rows]@Vector(4, f32) = undefined;
+        inline for (0..rows) |r| {
+            lanes[r] = @floatCast(known.current[k][r]);
+            lanes[rows + r] = @floatCast(known.charge[k][r]);
+        }
+        inline for (elements, turned(2 * rows, 4, lanes)) |element, of| shown[element][k] = of;
+    }
+    return weight;
+}

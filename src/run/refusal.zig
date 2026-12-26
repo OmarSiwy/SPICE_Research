@@ -30,7 +30,7 @@ pub const Refusal = union(enum) {
     /// `place` refused a pin.
     pin: plan.Refusal,
     /// The plan chose, for this field, a body this spine does not run (the
-    /// plan holds which): the torn-Krylov solver, the wave-order start, bypass, the multilevel estimator, an integrator,
+    /// plan holds which): the torn-Krylov solver, the wave-order start, the multilevel estimator, an integrator,
     /// a card, or a solve form other than replay.
     /// A pin is never run without the body it names.
     not_built: plan.Field,
