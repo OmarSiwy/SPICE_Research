@@ -543,7 +543,8 @@ pub const Elaborator = struct {
             if (value[1] != value[2]) try geometry.append(elaborator.arena, .{ .name = value[0], .value = value[1] });
         }
         const layout = device.layoutOf(kind);
-        if (settings.moves and layout.site_count == 0 and !switched) return elaborator.refuse(.unsupported, named, "{t} has no charges here, so it runs in .op, .dc, .tf and .sens only", .{kind});
+        const is_resistor = std.mem.eql(u8, @tagName(kind), "r2_cmc"); // by its own text without a charge
+        if (settings.moves and layout.site_count == 0 and !switched and !is_resistor) return elaborator.refuse(.unsupported, named, "{t} has no charges here, so it runs in .op, .dc, .tf and .sens only", .{kind});
         const terminals = layout.terminal_count;
         if (terminals != nodes and !(letter == 'q' and terminals == 4) and !switched and !(models.isWarm(@tagName(kind)) and (nodes + 1 == terminals or letter == 'q'))) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
         for (models.idle) |row| if (std.mem.eql(u8, row[0], @tagName(kind))) {

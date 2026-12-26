@@ -104,7 +104,10 @@ const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "psp104tva", Type{ .letter = 'm', .name = "psp104t" } },           .{ "bsim4va", Type{ .letter = 'm', .name = "bsim4va" } },
     .{ "juncap200", Type{ .letter = 'd', .name = "juncap200" } },         .{ "l_utsoi", Type{ .letter = 'm', .name = "l_utsoi" } },
     .{ "diode_cmc", Type{ .letter = 'd', .name = "diode_cmc" } },         .{ "hicuml2va", Type{ .letter = 'q', .name = "hicumL2_va" } },
-    .{ "hicuml0va", Type{ .letter = 'q', .name = "hicumL0" } },           .{ "bjt505", Type{ .letter = 'q', .name = "mextram" } },
+    .{ "hicuml0va", Type{ .letter = 'q', .name = "hicumL0" } },           .{ "bsimcmg_va", Type{ .letter = 'm', .name = "bsimcmg" } },   .{ "bjt505t_va", Type{ .letter = 'n', .name = "mextram_t" } },
+    .{ "asmesd", Type{ .letter = 'n', .name = "asmesd" } },        .{ "asmesd_dio", Type{ .letter = 'n', .name = "asmesd_dio" } },
+    .{ "r2_cmc", Type{ .letter = 'n', .name = "r2_cmc" } },
+    .{ "bjt505", Type{ .letter = 'q', .name = "mextram" } },
     .{ "bjt505_va", Type{ .letter = 'q', .name = "mextram" } },
 });
 

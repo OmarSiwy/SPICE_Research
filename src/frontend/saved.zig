@@ -7,7 +7,7 @@
 //! - `pub const Saved = struct`
 //! - `pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, bool }`
 //! - `pub fn withInside(arena: Allocator, saved: []Saved, built: *const Built, solved: Result, named: Result) Allocator.Error!Result`
-//! - `pub fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Result`
+//! - `pub fn kept(arena: Allocator, result: Result, saved: []Saved, all: bool) Allocator.Error!Result`
 //! - `pub fn sayMissing(evaluator: *Evaluator, arena: Allocator, saved: []const Saved) Allocator.Error!void`
 
 const std = @import("std");
@@ -23,7 +23,7 @@ const Error = @import("notes.zig").Notes.Error;
 
 /// A name of a `.save` card as a column, where it stands, and whether a plot
 /// has it. For a value inside a device that is there, what its model names.
-pub const Saved = struct { column: []const u8, place: @import("cursor.zig").Place, found: bool = false, offers: ?[]const [*:0]const u8 = null };
+pub const Saved = struct { column: []const u8, place: @import("cursor.zig").Place, is_probe: bool = false, found: bool = false, offers: ?[]const [*:0]const u8 = null };
 
 /// What the `.save` cards name, and whether every column is kept: where they
 /// name nothing, or `all`. Of a `.print` and a `.meas` only what is inside a
@@ -35,6 +35,7 @@ pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, boo
     var names_some = false;
     for (evaluator.outline.controls.items) |control| if (control.kind == .save or control.kind == .probe or control.kind == .print or control.kind == .measure) {
         var cursor = evaluator.outline.files.at(control.rest);
+        if (control.kind == .probe and cursor.peek() == 0) try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "a .probe that names nothing is not read: a source of 0 V in series with an element gives its current", .{});
         while (cursor.peek() != 0) {
             const place = cursor.place();
             // ngspice's `@m1[id]`: a current, a slope or a voltage inside a device.
@@ -54,7 +55,7 @@ pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, boo
             if (cursor.take(',')) continue;
             const word = cursor.word();
             if (control.kind == .probe and word.len != 0 and cursor.peek() != '(') {
-                if (!isAnalysis(word)) try evaluator.notes.warn(&evaluator.outline.files, .ignored, place, "'{s}' on a .probe is not read: it names 'v(node)' or 'i(source)'", .{word});
+                if (!isAnalysis(word)) try evaluator.notes.warn(&evaluator.outline.files, .ignored, place, "'{s}' on a .probe is not read: it names 'v(node)' or 'i(source)', and a source of 0 V in series with an element gives its current", .{word});
                 continue;
             }
             if (std.ascii.eqlIgnoreCase(word, "all")) {
@@ -70,7 +71,7 @@ pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, boo
             var name = if (enclosed) cursor.word() else current orelse word;
             if (!enclosed and word[0] == '/' or word[0] == '*') continue;
             while (name.len != 0) {
-                try list.append(arena, .{ .column = try plots.columnOf(arena, letter, name), .place = place });
+                try list.append(arena, .{ .column = try plots.columnOf(arena, letter, name), .place = place, .is_probe = control.kind == .probe });
                 name = if (enclosed and cursor.take(',')) cursor.word() else "";
             }
             if (enclosed and !cursor.take(')')) return evaluator.refuse(.form, place, "a '(' without its ')'", .{});
@@ -78,9 +79,9 @@ pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, boo
     };
     all = all or !names_some;
     if (!all) try sayUnkept(evaluator, arena, list.items);
-    // Beside `all`, only what is inside a device has to be looked for.
+    // Beside `all`, only what is inside a device has to be looked for, and what a `.probe` names: it may be no column at all.
     if (all) for (list.items) |*one| {
-        one.found = one.column[0] != '@';
+        one.found = one.column[0] != '@' and !one.is_probe;
     };
     return .{ list.items, all };
 }
@@ -136,7 +137,10 @@ pub fn withInside(arena: Allocator, saved: []Saved, built: *const Built, solved:
 /// `result` with its first column, where that is a scale, and the columns
 /// `saved` names; marks those found. A result that has none of them, like
 /// a noise spectrum, stays whole.
-pub fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Result {
+pub fn kept(arena: Allocator, result: Result, saved: []Saved, all: bool) Allocator.Error!Result {
+    if (all and for (saved) |one| {
+        if (one.is_probe) break false;
+    } else true) return result;
     var asked: naming.Asked = .{};
     const firsts = try arena.alloc(u32, saved.len);
     for (saved, firsts, 0..) |one, *first, row| first.* = try asked.put(arena, one.column, @intCast(row));
@@ -169,7 +173,7 @@ pub fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Re
         try columns.append(arena, hit[1]);
     }
     for (saved, firsts) |*one, first| one.found = one.found or is_met.isSet(first);
-    if (columns.items.len == 0) return result;
+    if (all or columns.items.len == 0) return result;
     const is_scale = result.npoints != 1 or !std.mem.eql(u8, result.plotname, "Operating Point");
     if (is_scale and columns.items[0] != 0) try columns.insert(arena, 0, 0);
     return plots.picked(arena, result, columns.items);
@@ -180,7 +184,9 @@ pub fn sayMissing(evaluator: *Evaluator, arena: Allocator, saved: []const Saved)
     for (saved) |one| {
         if (one.found) continue;
         const files = &evaluator.outline.files;
-        if (one.column[0] != '@') {
+        if (one.column[0] == 'i') {
+            try evaluator.notes.warn(files, .unknown, one.place, "no current is called '{s}' here: a plot has those of sources and coils, and a source of 0 V in series with an element gives its own", .{one.column});
+        } else if (one.column[0] != '@') {
             try evaluator.notes.warn(files, .unknown, one.place, "nothing called '{s}' to save", .{one.column});
         } else if (one.offers) |offers| {
             var list: std.ArrayList(u8) = .empty;

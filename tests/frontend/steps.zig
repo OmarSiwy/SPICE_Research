@@ -248,6 +248,33 @@ test "an N is what its model is" {
     try testing.expectEqualSlices(u64, plots[0], plots[1]);
 }
 
+test "a model is known by its module's name, under which ngspice with OSDI has it" {
+    // Oracle: ngspice 45 with these files of `models/` through openvaf; of BSIM-CMG the same card as `level=72`, to the bit.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for ([_]struct { []const u8, []const u8, []const u8, f64 }{
+        .{ "mextram_t", "n1 c b 0 0 t m\nvc c 0 2\nvb b 0 0.75\n.model m bjt505t_va rth=300 cth=1e-9\n", "i(vc)", -3.1830671253e-4 },
+        .{ "asmesd", "n1 c b 0 t m\nvc c 0 1\nvb b 0 0.8\n.model m asmesd\n", "i(vb)", -1.0801821726e-7 },
+        .{ "asmesd_dio", "n1 a 0 t m\nva a 0 0.7\n.model m asmesd_dio\n", "i(va)", -2.984646974e-10 },
+        .{ "r2_cmc", "n1 a 0 m w=1u l=10u\nva a 0 2 ac 1\n.model m r2_cmc rsh=100 tc1=1e-3 p3=0.1 q3=0.2\n.ac lin 1 1k 1k\n", "i(va)", -1.9550300425e-3 },
+    }) |case| if (std.meta.stringToEnum(@import("device").Kind, case[0]) != null) {
+        errdefer std.debug.print("{s}\n", .{case[1]});
+        const told = (try answer(a, try a.print("osdi\n{s}.temp 50\n.option reltol=1e-9 abstol=1e-18 vntol=1e-12\n.op\n", .{case[1]}), 1)).plots.results;
+        const plot = told[told.len - 1];
+        const column = for (plot.varnames, 0..) |name, at| {
+            if (std.mem.eql(u8, name, case[2])) break at;
+        } else return error.NoColumn;
+        try testing.expectApproxEqRel(case[3], plot.data[column], 1e-5);
+    };
+    if (!@hasField(@import("device").Kind, "bsimcmg")) return error.SkipZigTest;
+    var plots: [2][]const u64 = undefined;
+    for ([_][]const u8{ "m1 d g 0 0 m nfin=3\n.model m nmos level=72\n", "n1 d g 0 0 m nfin=3\n.model m bsimcmg_va\n" }, &plots) |cards, *plot| {
+        plot.* = @ptrCast((try answer(a, try a.print("fins\nvd d 0 0.7 ac 1\nvg g 0 0.6\n{s}.ac lin 1 1meg 1meg\n", .{cards}), 1)).plots.results[0].data);
+    }
+    try testing.expectEqualSlices(u64, plots[0], plots[1]);
+}
+
 test "a mosvar is ngspice's, and of its own type where its card names none" {
     // Oracle: ngspice 45 with the kit's `mosvar.va`, 1.3.0, through openvaf; ours is 1.4.0. `type` is -1 by the model's own default.
     if (!@hasField(@import("device").Kind, "mosvar")) return error.SkipZigTest;
