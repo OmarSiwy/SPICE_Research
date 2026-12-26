@@ -474,7 +474,8 @@ pub const Elaborator = struct {
                 }
                 return elaborator.refuse(.form, item.place, "a value without its name; an area may go without, right behind the model", .{});
             }
-            const written = elaborator.outline.files.wordAt(item.place);
+            const at = elaborator.outline.files.at(item.place);
+            const written = at.text[at.at..][0..std.mem.findAny(u8, at.text[at.at..at.end], " \t\r\n=").?];
             const key = std.meta.stringToEnum(Size, names.spelled(&item.key)) orelse .other;
             if (key == .ic) {
                 if (elaborator.settings.starts) return elaborator.refuse(.unsupported, item.place, "under 'uic' an 'ic' is a capacitor's, a coil's or a line's: give the nodes of this element with .ic", .{});
