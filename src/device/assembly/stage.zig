@@ -92,6 +92,8 @@ pub const Layout = struct {
     blocked: []const Blocked,
     /// Per batch its place in `blocked`, or `unblocked`; in `arena`.
     blocked_of: []u32,
+    /// The committed state that is a position (`device.holdsPosition`), first entry and count of each batch that has one; in `arena`.
+    positions: []const [2]u32,
     /// Whether some batch is closed over its inner nodes.
     closed: bool = false,
     /// The entries of all blocks together.
@@ -140,6 +142,8 @@ pub const Layout = struct {
             cells += @as(u64, stages.outputs.len) * batch.instance_count;
             assert(cells <= staging.cell_max);
         }
+        var positions: std.ArrayList([2]u32) = .empty;
+        for (circuit.batches, offsets) |batch, row| if (device.holdsPosition(batch)) try positions.append(arena.allocator(), .{ row.first_state, stateCount(batch) * batch.instance_count });
         const blocked_of = try arena.allocator().alloc(u32, circuit.batches.len);
         @memset(blocked_of, unblocked);
         var blocked: std.ArrayList(Blocked) = .empty;
@@ -182,6 +186,7 @@ pub const Layout = struct {
             .staged = staged,
             .blocked = blocked.items,
             .blocked_of = blocked_of,
+            .positions = positions.items,
             .block_cell_count = @intCast(block_cells - cells - 1),
             .arena = arena,
             .field_count = @intCast(fields),
@@ -293,6 +298,8 @@ pub const Stage = struct {
     /// `linearize`: the previous point its next `limit` reads. Laid out as
     /// `unknowns`; the columns of a batch that does not limit are not read.
     limited: []f64,
+    /// The layout's `positions`, which outlives the stage.
+    positions: []const [2]u32,
     /// The committed state every evaluation of a stateful batch reads, and
     /// the pending state `accept` writes: one entry per state field and
     /// instance, laid out as `fields`. Starts at each model's defaults.
@@ -376,7 +383,7 @@ pub const Stage = struct {
             .none, .budget => null,
             .bit_equal => try .init(gpa, circuit, layout, lane_count),
         };
-        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .pulled = every_cell, .blocked = layout.blocked, .block_weights = block_weights, .expected_weights = expected_weights, .limited = limited, .state = state, .columns = columns, .shares = shares, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes, .bypass = remembered };
+        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .positions = layout.positions, .unknowns = unknowns, .fields = fields, .cells = cells, .pulled = every_cell, .blocked = layout.blocked, .block_weights = block_weights, .expected_weights = expected_weights, .limited = limited, .state = state, .columns = columns, .shares = shares, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes, .bypass = remembered };
         for (circuit.batches, layout.offsets) |batch, row| {
             const record = device.layoutOf(device.kindOf(batch));
             for (record.state_defaults[0..record.state_count], 0..) |default, index| {

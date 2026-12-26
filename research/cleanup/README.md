@@ -1,0 +1,32 @@
+# The cleanup
+
+The owner said yes on 26 December 2026. The aim: the least code that does what `main` does, and an architecture one can read from top to bottom. Not a byte of any answer moves, and no optimization goes that is not named here.
+
+## The rules
+
+1. **Only what stands in the four lists goes:** [analyses](analyses.md), [frontend](frontend.md), [run](run.md), [solver](solver.md). They are from 25 December and nothing in them was tried: look for callers again before you cut. What you find beyond them is a row in your list and a question to the lead, not a cut. Read the traps of your list first.
+2. **The chord on a nominal factor stays.** So do `r3_cmc`, `mosvar`, `psp103_nqs` and the VBICs among the models, the eight models that compile but that no deck can name, and every file on the list `unmapped` that compiles after all (`vera`, 26 December: BSIM-BULK, BSIM-IMG, BSIMSOI, HiSIM2, HiSIM_HV, HiSIM_SOI, HiSIM_SOTB; five of them have a level in the reader and run by `-Dmodels=`; 15 of the 23 do not compile): the owner's yes was to files that no build compiles.
+3. **One branch a heading, one kind of change a commit.** A move is a commit of its own and changes no line; a deletion comes before a rewrite. A branch is small enough to be read whole.
+4. **What a branch has to show**, beside its style check and `zig build test`, by exit code:
+   - `research/stranger/transient/netlists.py` against the program it started from, with the conformance suite's folder: 732 netlists, no byte moved, none ends otherwise. Also `research/frontend/corpus.py`.
+   - The ledger: no line over 1.001 of the baseline in instructions. A line that falls is named.
+   - Code lines before and after, as `tools/check_style.py` counts them.
+   - What is timed by a clock alone in `docs/OPTIMIZATIONS.md` and lies in a file you changed: a pair by `timed.sh`.
+5. **An approved optimization that goes** keeps its row in the register, marked `taken out by <who>, <date>: <number>`, for the number at which it would be wanted again has its place there. Its guard, its tests and its other words in `docs/` go; its decision gets one sentence, that it is gone and since when; its idea in `docs/research` keeps its verdict. Which rows may go stands in `approved.txt`, by the places they name.
+6. **Tests:** what a removed function was the oracle of gets another oracle, or the test goes with the function. No test is weakened for a deletion.
+7. **The device interface waits:** `src/device/contract.zig` and what every model gives in `src/vera/abi.zig` lose nothing before the owner has said so for them by name (asked on 26 December, 08:00). What needs it is a commit of its own, last in its branch.
+8. **An answer that moves is a finding.** Stop, name the deck, and do not renew a verdict.
+
+At the start `src` has 57,661 code lines without comments and tests, `tests` 23,894, `models` 123,013.
+
+## Who has what
+
+| Ground | List | Who |
+|---|---|---|
+| `src/output`, what only it reads in `src/core`, `src/estimate` | run.md 1 and 2 | `espice` |
+| `src/run`, `plan`, `sched`, `exec`, `core`, `events`, `solver/integrate`, `tools`, `build` | run.md 2 and 5 | `steps` |
+| First the seventh optimization; then `src/analysis`, `src/device`, `src/kernel`, the seam of techniques | analyses.md | `analyses` |
+| `models/`, `build/models.zig`, values without slopes in the library (V5) | analyses.md 1 | `vera` |
+| `src/solver`, `src/operating_point` | solver.md, once the islands are in | `solver` |
+| `src/frontend`, `research/frontend` | frontend.md | the reader's session |
+| The ledger's baseline, and every branch by the rules of 4 before it is merged | | `rivals` |
