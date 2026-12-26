@@ -3362,6 +3362,14 @@ the pull reads its context through a copy of its own, since a slice behind a poi
 *Its line and every number*: [step-cost](../research/step-cost/README.md) (Ryzen 9 3950X, whole runs over f6e2545e). The twelve circuits take 0.872 of the time on one core, `colpitts` 0.818, `load_switch` 0.788; larger ones 0.94 to 0.99 on one core and on four. The same bytes on 212 decks; six lines fewer in `src/`.
 *Not kept*: groups of the pull filled up by repeating a member (1.001). *On a card* nothing changes: these are frames of the host's loop.
 
+**KR11. What four workers wait for between their loops is done by all of them, or not at all.** (26 December 2026.)
+One transient step of ten thousand transistors has loops that share their work and, between them, planes that one worker walked alone. Five of these went: a plane is copied in the chunks of the loops around it (`exec.copy`), so that a worker
+writes the stretch it reads; the negated residual is written only at the unknowns that a split solve reads (`Reduction.negated`), one in ten of an extracted circuit's; the charges of closed transistors are replayed four at a time; a single lane's
+companion is cut among the workers by its slots; and the update of a single lane is taken where it lies, without a copy.
+*Its line*, set before the run: at four workers `drawn_10k` at most 0.980 of the time, one other of three at most 0.990, none over 1.005, each beside a copy of main within 0.005 of 1. *Measured* (Ryzen 9 3950X, the machine free, all other work halted):
+`drawn_10k` 0.9706 (copy 1.0048) and 0.9658 (0.9992), 21 turns each; `logic_10k` 0.9876 (1.0036); `digital_pll` 0.9993 (1.0003); `logic_1k` 1.0008 (1.0008). The same bytes over 202 runs, none without an answer. 88 lines net.
+*On a card* nothing changes: these are loops of the host.
+
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
 **K11. Every stored L and U column ascends by pivot step, so the supernodal path is the column walk, bit for bit.**
