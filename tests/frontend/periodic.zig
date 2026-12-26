@@ -368,18 +368,28 @@ test "the noise of a transient at its moments, and what it leaves out is told" {
     }
 }
 
-test "too few harmonics for sharp edges are told, with how many to ask for" {
+test "too few harmonics for sharp edges are told, with how many to ask for, and what stands on the period says so" {
     // Oracle: the program itself, asked as it says: this inverter fails with 1 and with 32 harmonics and is solved with 64.
+    // The lines are counted by hand.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    var notes: frontend.Notes = .init(testing.allocator);
-    defer notes.deinit();
-    const failed = try answerWith(arena.allocator(), &notes, "inverter\n.model n nmos level=1 vto=0.4 kp=300u\n.model p pmos level=1 vto=-0.4 kp=120u\nvdd vdd 0 1.8\n" ++
-        "v1 a 0 pulse(0 1.8 0 20p 20p 480p 1n)\nmn b a 0 0 n w=2u l=0.2u\nmp b a vdd vdd p w=5u l=0.2u\nc1 b 0 1f\n.hb 1g 32\n");
-    try testing.expect(failed.statuses[0] != .complete);
-    for (notes.rows.items) |note| {
-        if (std.mem.find(u8, note.text, "ask for 64") != null) break;
-    } else return error.NotTold;
+    const inverter = "inverter\n.model n nmos level=1 vto=0.4 kp=300u\n.model p pmos level=1 vto=-0.4 kp=120u\nvdd vdd 0 1.8\n" ++
+        "v1 a 0 pulse(0 1.8 0 20p 20p 480p 1n) ac 1\nmn b a 0 0 n w=2u l=0.2u\nmp b a vdd vdd p w=5u l=0.2u\nc1 b 0 1f\n";
+    for ([_]struct { []const u8, []const []const u8 }{
+        .{ ".hb 1g 32\n.hbac lin 1 1meg 1meg\n.hbnoise v(b) v1 lin 1 1meg 1meg\n", &.{ "ask for 64", "'.hb' this stands on", "'.hb' this stands on" } },
+        .{ ".pac 1g lin 1 1meg 1meg\n", &.{"ask with '.hb'"} },
+    }) |case| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, try arena.allocator().print("{s}{s}", .{ inverter, case[0] }));
+        for (told.statuses) |status| try testing.expect(status != .complete);
+        for (case[1], 9..) |words, line| {
+            errdefer std.debug.print("line {d}: {s}\n", .{ line, words });
+            for (notes.rows.items) |note| {
+                if (note.line == line and std.mem.find(u8, note.text, words) != null) break;
+            } else return error.NotTold;
+        }
+    }
 }
 
 test "what a circuit that repeats is not asked is refused by name" {
@@ -389,6 +399,9 @@ test "what a circuit that repeats is not asked is refused by name" {
     const cases = [_][2][]const u8{
         .{ ".pss 0\n", "frequency" },
         .{ ".pss 1k 2\n", "points" },
+        // The core has room for 401 samples of a period, and a harmonic asked for takes four.
+        .{ ".hb 1k 101\n", "1 to 100" },
+        .{ ".hbac lin 1 1k 1k 1k 101\n", "1 to 100" },
         .{ ".hb tones=1k 1.3k nharms=3 3\n", "one tone" },
         .{ ".hb tones=1k nharms=3 subharms=2\n", "subharms" },
         .{ ".hbac dec 3 1 10\n", ".hb" },
