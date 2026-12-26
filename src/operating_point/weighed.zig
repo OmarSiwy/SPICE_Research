@@ -130,7 +130,8 @@ const Weigher = struct {
                 return if (moved) .moved else .stands;
             }
             // A junction that rounding left a volt too far open comes back by some 26 mV a round: sooner by holding the wire.
-            const size = @sqrt(dot(steps, steps));
+            var size: f64 = 0;
+            for (steps) |step| size = @max(size, @abs(step));
             if (round == 0) opening = size;
             for (steps, low, high, wires.first.items) |step, *under, *over, node| {
                 const volts = alone.x[node];
@@ -145,14 +146,13 @@ const Weigher = struct {
             const between = count == 1 and std.math.isFinite(high[0] - low[0]);
             if (found and round >= creeping_max and size > 0.5 * opening and !between) break;
             moved = true;
-            // What a level does to itself through what it drives is in no wire's own slopes. Where more than all or less than none of the last step came back,
-            // that says what the next one will do (Broyden 1965; for one wire a secant). Steps that creep the same way are a junction that opens, and stay.
-            const turned = dot(last, steps) - dot(last, weighed);
-            const back = 1 + turned / dot(last, last);
-            const share = dot(last, steps) / turned;
+            // What a level does to itself through what it drives is in no wire's own slopes. Where more than all or less than none of a wire's last step
+            // came back, that says what the next one will do, by a secant. Steps that creep the same way are a junction that opens, and stay.
             for (steps, weighed, last) |*step, *before, went| {
                 const now = step.*;
-                if (back < 0 or back > 1 + back_least) step.* -= share * (now - before.* + went);
+                const turned = now - before.*;
+                const back = 1 + turned / went;
+                if (went != 0 and (back < 0 or back > 1 + back_least)) step.* = -now * went / turned;
                 before.* = now;
             }
             for (steps, low, high, wires.first.items) |*step, under, over, node| {
@@ -407,12 +407,4 @@ pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, fo
     }
     @memcpy(alone.x, before);
     return .{ .verdict = .lost, .charged = weigher.charged, .missing = missing };
-}
-
-// ---- private ----
-
-fn dot(one: []const f64, other: []const f64) f64 {
-    var sum: f64 = 0;
-    for (one, other) |a, b| sum += a * b;
-    return sum;
 }
