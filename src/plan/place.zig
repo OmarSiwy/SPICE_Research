@@ -365,10 +365,11 @@ fn unused(comptime T: type, pin: ?T) Error!Choice(T) {
 /// alternative when the planner may choose it, else the incumbent with the
 /// reason the alternative lost.
 fn registeredOr(comptime T: type, pin: ?T, incumbent: T, alternative: T, item: Item, features: *const Features) Choice(T) {
-    if (pin) |value| return .{ .value = value, .class = if (value == alternative) item.class() else .exact, .reason = .pinned };
-    if (!item.admits(features)) return .{ .value = incumbent, .reason = .features_do_not_admit };
-    if (!item.proven()) return .{ .value = incumbent, .reason = .oracle_pending };
-    return .{ .value = alternative, .class = item.class(), .reason = .registered };
+    const known = item.row(features);
+    if (pin) |value| return .{ .value = value, .class = if (value == alternative) known.class else .exact, .reason = .pinned };
+    if (!known.admitted) return .{ .value = incumbent, .reason = .features_do_not_admit };
+    if (!known.proven) return .{ .value = incumbent, .reason = .oracle_pending };
+    return .{ .value = alternative, .class = known.class, .reason = .registered };
 }
 
 /// The solve form when no pin names one. On the host, the measured row of

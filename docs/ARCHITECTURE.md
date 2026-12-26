@@ -588,7 +588,7 @@ Change drills (from the brief's own list of likely changes):
 | Add a production model | one `.va` file in `models/` (and a name in `-Dmodels`) | 0 |
 | Add a library entry | one field of `abi.Entries`; the compiler lists the library's `Model` and the core's caller | 0 outside those |
 | Add a machine-file field | one optional field in `plan/machine.zig`; older files still parse, the field absent | 0, plus the price that reads it |
-| Register an item | one tag in `plan.Item`; the compiler lists `class` and `admits`; one value in the plan field it fills and one `registeredOr` line in `combine` | the two switches and `combine` |
+| Register an item | one tag in `plan.Item`; the compiler asks for its row (class, proof, admission); one value in the plan field it fills and one `registeredOr` line in `combine` | `Item.row` and `combine` |
 | Close a known gap | the body in its file; its row deleted from `tests/known_gaps.zig` and its line from docs/TESTING.md (the suite prints the block); its check moved beside the body as a plain test | 0 |
 | Open a known gap | a stub returning its error; one row and its check in `tests/known_gaps.zig`; the block in docs/TESTING.md | 0 |
 
@@ -777,8 +777,8 @@ Every choice carries a `Class` (`exact`, `rounding`, `tolerance`, `mode`)
 and a `Reason`. What a run will take is the forecast's to say (section 20), not the plan's.
 
 **What is chosen.** The planner picks a registered item on its own when the
-features admit it (`Item.admits`) and it has met its own oracle
-(`Item.proven`). A pin of a field that does not apply is
+features admit it and it has met its own oracle, both in the item's row
+(`Item.row`). A pin of a field that does not apply is
 `error.PinNotApplicable`, a pin the machine cannot serve is
 `error.PinUnavailable`; `refusal` names the field. No pin is replaced.
 
@@ -931,7 +931,7 @@ device evaluation cuts the step there; one that fails rejects and clips
 | 10 | H1 host-ceiling gate | `src/plan/place.zig` | exact | real |
 
 Each file's header carries its contract, codes, class, admitting features
-(the planner's `Item.admits`), fallback, oracle and kill experiment;
+(the planner's `Item.row`), fallback, oracle and kill experiment;
 `tests/registered.zig` checks `item` and `class` against `plan.Item`.
 docs/RESEARCH.md holds the evidence behind each.
 

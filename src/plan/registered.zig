@@ -9,10 +9,9 @@
 //!
 //! Contents:
 //! - `pub const Class = core.LeverClass`: what kind of choice an item is.
+//! - `pub const Row = struct`: what the planner knows of one item before one problem.
 //! - `pub const Item = enum(u8)`: the registered items.
-//!     - `pub fn class(item: Item) Class`
-//!     - `pub fn admits(item: Item, features: *const Features) bool`
-//!     - `pub fn proven(item: Item) bool`
+//!     - `pub fn row(item: Item, features: *const Features) Row`
 //!     - `pub fn chosen(item: Item, features: *const Features) bool`
 //! - `pub const replay_instances_min`: the transistors from which replay on a budget is considered.
 //! - `pub const wave_order_outputs_min`: the outputs per instance that admit P4.
@@ -25,6 +24,15 @@ const holding = @import("holding.zig");
 
 /// What kind of choice a plan entry is: the lever classes, by distance from the reference path.
 pub const Class = core.LeverClass;
+
+/// What the planner knows of one item before one problem.
+pub const Row = struct {
+    class: Class,
+    /// Whether it has met its own oracle; one that has not is chosen only by a pin.
+    proven: bool = true,
+    /// Whether the problem has the features the item is registered for.
+    admitted: bool,
+};
 
 /// One registered item. The doc of each tag gives its name in the research
 /// reports, its class and the features that admit it.
@@ -55,45 +63,28 @@ pub const Item = enum(u8) {
     /// transistors that can replay and that asks for nothing replay was not judged with (`Features.replay_bar`).
     replay_budget,
 
-    /// The class this item is registered under.
-    pub fn class(item: Item) Class {
+    /// The row of `item` for the problem `features` describes. Every item but two has met the requested accuracy against its own oracle:
+    /// nested dissection in `tests/orderings.zig` and its own tests, the torn-Krylov solver in `tests/torn.zig` (the direct solve, the recomputed
+    /// residual, the fallback, the lanes; docs/DECISIONS.md TK6), the wave-order start in `tests/wave_order.zig` (the unchanged acceptance test; RM6),
+    /// the held factor in `tests/held.zig` (the exact factor's steps, answers and lanes; docs/BENCH.md section 33) and replay on a budget in
+    /// `tests/replay.zig` (the loop's steps, the added error, the lanes and workers; section 35).
+    pub fn row(item: Item, features: *const Features) Row {
+        const transient = features.family == .transient;
         return switch (item) {
-            .nested_dissection, .bit_equal_bypass => .exact,
-            .torn_krylov, .held_factor, .replay_budget => .tolerance,
-            .wave_order_start, .multilevel_monte_carlo => .mode,
-        };
-    }
-
-    /// Whether the problem has the features this item is registered for.
-    /// It says nothing of its proof; `chosen` adds that.
-    pub fn admits(item: Item, features: *const Features) bool {
-        return switch (item) {
-            .nested_dissection => features.dissected != null,
-            .multilevel_monte_carlo => features.samples > 1,
-            .torn_krylov => iterativePays(features),
-            .held_factor => features.family == .transient and holding.pays(features),
-            .bit_equal_bypass => features.duplicate_state_fraction > 0,
-            .replay_budget => features.family == .transient and features.replay_bar == .none and judgedForReplay(features),
-            .wave_order_start => features.family == .operating_point and dearEvaluation(features),
-        };
-    }
-
-    /// Whether the item has met the requested accuracy against its own oracle; any other is chosen only by a pin. Nested dissection is
-    /// (its tests in `sparse_lu/nested_dissection/root.zig` and `tests/orderings.zig`), and so are the torn-Krylov solver
-    /// (`torn_krylov/tests.zig`, `tests/torn.zig`: the direct solve, the recomputed residual, the fallback, the lanes;
-    /// docs/DECISIONS.md TK6), the wave-order start (`tests/wave_order.zig`: the unchanged acceptance test; RM6), the held
-    /// factor (`tests/held.zig`, `held/tests.zig`: the exact factor's steps, answers and lanes; docs/BENCH.md section 33) and
-    /// replay on a budget (`tests/replay.zig`: the loop's steps, the added error, the lanes and workers; docs/BENCH.md section 35).
-    pub fn proven(item: Item) bool {
-        return switch (item) {
-            .nested_dissection, .torn_krylov, .wave_order_start, .held_factor, .replay_budget => true,
-            .multilevel_monte_carlo, .bit_equal_bypass => false,
+            .nested_dissection => .{ .class = .exact, .admitted = features.dissected != null },
+            .multilevel_monte_carlo => .{ .class = .mode, .proven = false, .admitted = features.samples > 1 },
+            .torn_krylov => .{ .class = .tolerance, .admitted = iterativePays(features) },
+            .bit_equal_bypass => .{ .class = .exact, .proven = false, .admitted = features.duplicate_state_fraction > 0 },
+            .wave_order_start => .{ .class = .mode, .admitted = features.family == .operating_point and dearEvaluation(features) },
+            .held_factor => .{ .class = .tolerance, .admitted = transient and holding.pays(features) },
+            .replay_budget => .{ .class = .tolerance, .admitted = transient and features.replay_bar == .none and judgedForReplay(features) },
         };
     }
 
     /// Whether the planner picks the item on its own: the features admit it, and it is proven.
     pub fn chosen(item: Item, features: *const Features) bool {
-        return item.admits(features) and item.proven();
+        const known = item.row(features);
+        return known.admitted and known.proven;
     }
 };
 
@@ -163,7 +154,7 @@ const base_features: Features = .{
     .factor_pairs = 100_000,
 };
 
-test "Item.class is the class the brief registers each item under" {
+test "a row's class is the class the brief registers each item under" {
     // Oracle: build brief 2.5, "Register these", read item by item and typed here.
     const expected = [_]struct { Item, Class }{
         .{ .nested_dissection, .exact },
@@ -174,11 +165,11 @@ test "Item.class is the class the brief registers each item under" {
         .{ .wave_order_start, .mode },
         .{ .held_factor, .tolerance },
     };
-    for (expected) |pair| try std.testing.expectEqual(pair[1], pair[0].class());
+    for (expected) |pair| try std.testing.expectEqual(pair[1], pair[0].row(&base_features).class);
     try std.testing.expectEqual(expected.len, @typeInfo(Item).@"enum".field_names.len);
 }
 
-test "Item.admits follows the features each item is registered for" {
+test "a row admits by the features its item is registered for" {
     // Oracle: a table worked by hand from the brief's rules, one feature changed per row.
     // Nested dissection is admitted by its counts being known (the symbolic step built
     // them only where they repay it, `plan.ordering`), not by thickness.
@@ -235,7 +226,7 @@ test "Item.admits follows the features each item is registered for" {
         .{ .features = bipolar, .item = .wave_order_start, .expected = false },
         .{ .features = mixed, .item = .wave_order_start, .expected = false },
     };
-    for (cases) |case| try std.testing.expectEqual(case.expected, case.item.admits(&case.features));
+    for (cases) |case| try std.testing.expectEqual(case.expected, case.item.row(&case.features).admitted);
 }
 
 test "the torn-Krylov solver is admitted only past 2g + 4" {
@@ -245,14 +236,14 @@ test "the torn-Krylov solver is admitted only past 2g + 4" {
     features.linear_parasitic_share = 0.8;
     features.krylov_iterations = 20;
     features.factor_pairs = 440_000;
-    try std.testing.expect(!Item.torn_krylov.admits(&features));
+    try std.testing.expect(!Item.torn_krylov.row(&features).admitted);
     features.factor_pairs = 440_001;
-    try std.testing.expect(Item.torn_krylov.admits(&features));
+    try std.testing.expect(Item.torn_krylov.row(&features).admitted);
     features.krylov_iterations = null;
-    try std.testing.expect(!Item.torn_krylov.admits(&features));
+    try std.testing.expect(!Item.torn_krylov.row(&features).admitted);
     features.krylov_iterations = 20;
     features.linear_parasitic_share = 0;
-    try std.testing.expect(!Item.torn_krylov.admits(&features));
+    try std.testing.expect(!Item.torn_krylov.row(&features).admitted);
 }
 
 test "an item is chosen where the features admit it and its oracle is met" {
@@ -264,7 +255,7 @@ test "an item is chosen where the features admit it and its oracle is met" {
     pays.factor_pairs = 500_000;
     pays.duplicate_state_fraction = 0.9;
     try std.testing.expect(Item.torn_krylov.chosen(&pays));
-    try std.testing.expect(Item.bit_equal_bypass.admits(&pays) and !Item.bit_equal_bypass.chosen(&pays));
+    try std.testing.expect(Item.bit_equal_bypass.row(&pays).admitted and !Item.bit_equal_bypass.chosen(&pays));
     pays.factor_pairs = 400_000;
     try std.testing.expect(!Item.torn_krylov.chosen(&pays));
 }

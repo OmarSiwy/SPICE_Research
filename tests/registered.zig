@@ -29,14 +29,15 @@ const files = .{
 };
 
 test "each registered item's file declares the planner's tag and class, and every item but the gate has one" {
-    // Oracle: the planner's table (`plan.Item`, `Item.class`), which the planner's own
+    // Oracle: the planner's table (`plan.Item`, `Item.row`), which the planner's own
     // tests check against the brief item by item. The names of the items with a file,
     // and the gate in its place, must be the enum's names in order.
     var seen: std.ArrayList([]const u8) = .empty;
     defer seen.deinit(testing.allocator);
+    const problem: plan.Features = .{ .family = .transient, .unknowns = 1, .jacobian_nonzeros = 1, .factor_nonzeros = 1, .factor_pairs = 1 };
     inline for (files) |file| {
         const item = @field(plan.Item, @tagName(file.item));
-        try testing.expectEqual(item.class(), @field(plan.Class, @tagName(file.class)));
+        try testing.expectEqual(item.row(&problem).class, @field(plan.Class, @tagName(file.class)));
         try testing.expect(@TypeOf(file.requires) == core.requirements.Set);
         try seen.append(testing.allocator, @tagName(item));
     }

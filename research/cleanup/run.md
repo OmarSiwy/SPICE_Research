@@ -71,7 +71,7 @@ schedule a checked build makes. The machine files under `research/*/runs` keep t
 ## 5. Architecture: three proposals
 
 1. **Let the output layer thaw.** It is 4,133 lines and holds 500 more in `src/core` in its shape; 1,656 of the two serve nobody. Once that is allowed, `.meas` can give numbers first and text after, `Session` can become one function, and the measure types can move out of `core`: 140 lines more. *It moves* the comparison with ESpice's files, which ends; `tests/output_round_trip.zig` then stands alone for the formats.
-2. **One row an item in the planner.** Class, features and proof stand in an enum, two switches and a set: one table, 40 lines beyond those above. *It moves* `tests/registered.zig`.
+2. **One row an item in the planner.** Class, features and proof stand in an enum, two switches and a set: one table, 40 lines beyond those above. *It moves* `tests/registered.zig`. *Done on 26 December 2026, branch `clean-run-5`:* `Item.row`, one row an item. Little was left of the 40, for the contract and two items had gone before.
 3. **One command line.** `circuit-core` (221 lines) reads a plain dump; `circuit-spice` reads decks and already takes the other's calibration. With `estimate` and `calibrate` in `circuit-spice` some 160 lines go. `description.zig` stays: the front end's tests read circuits back with it. *Not sure:* what the owner shows of a small front end is this program (EXTENDING.md).
 
 **Files with two owners:** `run/root.zig`, at the 500 lines the style allows, holds the public types, the spine and publishing; `run/admission.zig` rules of the planner and two trial solves; `events/state.zig` is the assembly's alone; `output/measure/card.zig` computes and prints.

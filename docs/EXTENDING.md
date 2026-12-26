@@ -21,7 +21,7 @@ Where a new thing goes, what it must define, and what must not change. One page;
 | A transistor kernel for a card | `.on_card = true` on its shape in `build/shapes.zig`: a straight-line kernel without state or inner nodes | none | `tests/card_oracle.zig` |
 | A linear solver | a member of the closed union in `src/solver/linear/direct.zig` | its switches; the compiler lists them | the shared residual tests |
 | An integrator | there is one, `src/solver/integrate/coefficients.zig`; a second needs a case it wins at equal error (DECISIONS SC15) | the clock's grid | observed order on RC and RLC |
-| A method the planner may choose | a tag of `plan.Item` with its class and admission rule | `class`, `admits`, `combine` | its own oracle, and a session that reaches it **without a pin** |
+| A method the planner may choose | a tag of `plan.Item` with its row: class, proof and admission rule | `row`, `combine` | its own oracle, and a session that reaches it **without a pin** |
 | A module | one entry in `build/modules.zon` | none | the build refuses an import that points up |
 
 ## What a file must define
