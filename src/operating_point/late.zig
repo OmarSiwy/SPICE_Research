@@ -404,14 +404,14 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
 // ---- private ----
 
 /// Takes back every point of a climb in which some node is afloat: what is left of the sums in an island's rows let Newton through, and the
-/// level it told is that rounding's (DECISIONS C19). `pivtol` does not see it beside a milli-ohm, so the last factor is asked for its digits, once
-/// a batch and at one solve, and where they are gone the graph: a circuit without an island keeps its point, however strained its matrix.
+/// level it told is that rounding's (DECISIONS C19). `pivtol` does not see it beside a milli-ohm, so where resistors and sources do not hold every
+/// node the last factor is asked for its digits, once a batch and at one solve, and where they are gone the graph: a circuit without an island keeps its point, however strained its matrix.
 fn refuseAfloat(gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void {
     if (batch.anchors.items.len > 0) return;
     const asked = std.mem.findScalar(newton.Verdict, batch.state.verdicts, .converged) orelse return;
     if (batch.afloat == null) {
         batch.afloat = false;
-        if (try hasDigits(gpa, context, batch, asked)) return;
+        if (try adrift.areTied(gpa, context.circuit) or try hasDigits(gpa, context, batch, asked)) return;
         const nodes = try adrift.of(gpa, context.circuit, context.pool, context.site, null);
         defer gpa.free(nodes);
         batch.afloat = nodes.len > 0;
