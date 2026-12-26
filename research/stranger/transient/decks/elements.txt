@@ -1,0 +1,247 @@
+=== k-half
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 50
+l1 b 0 100n
+l2 c 0 100n
+k1 l1 l2 0.5
+r2 c 0 50
+.tran 0.05n 20n
+=== k-one
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 50
+l1 b 0 100n
+l2 c 0 400n
+k1 l1 l2 1
+r2 c 0 50
+.tran 0.05n 20n
+=== k-negative
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 50
+l1 b 0 100n
+l2 c 0 100n
+k1 l1 l2 -0.9
+r2 c 0 50
+.tran 0.05n 20n
+=== k-three
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 50
+l1 b 0 100n
+l2 c 0 100n
+l3 d 0 50n
+k1 l1 l2 0.5
+k2 l2 l3 0.3
+k3 l1 l3 0.2
+r2 c 0 50
+r3 d 0 50
+.tran 0.05n 20n
+=== k-ic
+r1 b 0 50
+l1 b 0 100n ic=5m
+l2 c 0 100n
+k1 l1 l2 0.8
+r2 c 0 50
+.tran 0.05n 20n uic
+=== s-hyst
+v1 c 0 sin(0 1 100meg)
+v2 a 0 1
+s1 a b c 0 sw
+r1 b 0 1k
+.model sw sw vt=0.3 vh=0.2 ron=1 roff=1meg
+.tran 0.05n 30n
+=== s-hyst-cap
+v1 c 0 sin(0 1 100meg)
+v2 a 0 1
+s1 a b c 0 sw
+r1 b 0 1k
+c1 b 0 1p
+.model sw sw vt=0.3 vh=0.2 ron=100 roff=1meg
+.tran 0.05n 30n
+=== s-negative-vh
+v1 c 0 sin(0 1 100meg)
+v2 a 0 1
+s1 a b c 0 sw
+r1 b 0 1k
+c1 b 0 1p
+.model sw sw vt=0.3 vh=-0.2 ron=100 roff=1meg
+.tran 0.05n 30n
+=== s-on
+v1 c 0 0.35
+v2 a 0 1
+s1 a b c 0 sw on
+r1 b 0 1k
+.model sw sw vt=0.3 vh=0.2 ron=1 roff=1meg
+.tran 0.05n 3n
+=== s-off
+v1 c 0 0.35
+v2 a 0 1
+s1 a b c 0 sw off
+r1 b 0 1k
+.model sw sw vt=0.3 vh=0.2 ron=1 roff=1meg
+.tran 0.05n 3n
+=== w-switch
+v1 c 0 sin(0 1 100meg)
+rc c d 1k
+vs d 0 0
+v2 a 0 1
+w1 a b vs sw
+r1 b 0 1k
+c1 b 0 1p
+.model sw csw it=0.3m ih=0.1m ron=100 roff=1meg
+.tran 0.05n 30n
+=== coil-opened
+v1 a 0 1
+r1 a b 10
+s1 b d c 0 sw
+l1 d 0 1u
+r2 d 0 10k
+c1 d 0 1p
+vc c 0 pulse(1 0 100n 1n 1n 1u 2u)
+.model sw sw vt=0.5 vh=0 ron=1 roff=100meg
+.tran 1n 200n
+=== s-relaxation
+v1 a 0 1
+r1 a b 1k
+c1 b 0 1p
+s1 b 0 b 0 sw
+.model sw sw vt=0.5 vh=0.2 ron=10 roff=1g
+.tran 0.01n 10n
+=== s-edge-at-corner
+v1 c 0 pulse(0 1 1n 1n 1n 2n 10n)
+v2 a 0 1
+s1 a b c 0 sw
+r1 b 0 1k
+c1 b 0 0.1p
+.model sw sw vt=1 vh=0 ron=1 roff=1meg
+.tran 0.05n 8n
+=== e-g-f-h
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 3n 10n)
+r1 a b 1k
+c1 b x 1p
+vx x 0 0
+e1 e 0 b 0 2
+re e 0 1k
+g1 0 g b 0 1m
+rg g 0 1k
+f1 0 f vx 3
+rf f 0 1k
+h1 h 0 vx 500
+rh h 0 1k
+.tran 0.05n 10n
+=== e-feedback
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 3n 10n)
+r1 a m 1k
+r2 m o 10k
+c2 m o 0.1p
+e1 o 0 0 m 1e5
+.tran 0.05n 10n
+=== e-poly
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+e1 e 0 poly(1) b 0 0.1 1 0.5
+re e 0 1k
+.tran 0.05n 10n
+=== b-ddt
+v1 a 0 sin(0 1 200meg)
+r0 a 0 1k
+b1 b 0 v=1n*ddt(v(a))
+r1 b 0 1k
+.tran 0.05n 10n
+=== b-idt
+v1 a 0 sin(0 1 200meg)
+r0 a 0 1k
+b1 b 0 v=1e9*idt(v(a))
+r1 b 0 1k
+.tran 0.05n 10n
+=== b-time
+v1 a 0 1
+r0 a 0 1k
+b1 b 0 v=sin(6.283185307179586*2e8*time)
+r1 b c 1k
+c1 c 0 1p
+.tran 0.05n 10n
+=== b-time-step
+r0 b 0 1k
+b1 b 0 v=time>3n?1:0
+r1 b c 1k
+c1 c 0 1p
+.tran 0.05n 10n
+=== b-table
+v1 a 0 sin(0 1 200meg)
+r0 a 0 1k
+b1 b 0 v=pwl(v(a),-1,0,-0.2,0.1,0.3,0.8,1,1)
+r1 b c 1k
+c1 c 0 1p
+.tran 0.05n 10n
+=== e-table
+v1 a 0 sin(0 1 200meg)
+r0 a 0 1k
+e1 b 0 table {v(a)} = (-1,0) (-0.2,0.1) (0.3,0.8) (1,1)
+r1 b c 1k
+c1 c 0 1p
+.tran 0.05n 10n
+=== b-current
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 3n 10n)
+r1 a b 1k
+c1 b 0 1p
+b1 b 0 i=v(b)*v(b)*1m
+.tran 0.05n 10n
+=== b-limit
+v1 a 0 sin(0 2 200meg)
+r0 a 0 1k
+b1 b 0 v=max(-1,min(1,v(a)))
+r1 b c 1k
+c1 c 0 1p
+.tran 0.05n 10n
+=== c-behav
+v1 a 0 sin(1 0.5 200meg)
+r1 a b 1k
+c1 b 0 c='1p*(1+v(b))'
+.tran 0.05n 10n
+=== c-charge
+v1 a 0 sin(1 0.5 200meg)
+r1 a b 1k
+c1 b 0 q='1p*(v(b)+0.5*v(b)*v(b))'
+.tran 0.05n 10n
+=== l-behav
+v1 a 0 sin(0 1 200meg)
+r1 a b 50
+l1 b 0 l='100n*(1+i(vx)*10)'
+vx z 0 0
+rz a z 1k
+.tran 0.05n 10n
+=== r-behav
+v1 a 0 sin(0 1 200meg)
+r1 a b r='1k*(1+v(b)*v(b))'
+c1 b 0 1p
+.tran 0.05n 10n
+=== r-tc
+.temp 80
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 3n 10n)
+r1 a b 1k tc1=5m
+c1 b 0 1p
+.tran 0.05n 10n
+=== c-m-scale
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 3n 10n)
+r1 a b 1k m=2
+c1 b 0 1p m=3
+l1 b c 100n m=2
+r2 c 0 1k
+.tran 0.05n 10n
+=== u-line
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 100
+u1 b c 0 um l=1m n=8
+c1 c 0 0.1p
+.model um urc k=2 fmax=10g rperl=1meg cperl=1n
+.tran 0.05n 10n
+=== a-gate
+v1 a 0 pulse(0 5 10n 1n 1n 20n 50n)
+abridge [a] [da] adc
+ainv da dy inv
+abr2 [dy] [y] dac
+r1 y 0 1k
+.model adc adc_bridge(in_low=1 in_high=2)
+.model inv d_inverter(rise_delay=1n fall_delay=1n)
+.model dac dac_bridge(out_low=0 out_high=5)
+.tran 0.5n 100n

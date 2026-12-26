@@ -1,0 +1,297 @@
+=== pulse-plain
+v1 a 0 pulse(0 1 1n 0.2n 0.3n 2n 5n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.1n 12n
+=== pulse-zero-edges
+v1 a 0 pulse(0 1 1n 0 0 2n 5n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.1n 12n
+=== pulse-short
+v1 a 0 pulse(0 1 1n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.1n 12n
+=== pulse-two
+v1 a 0 pulse(0 1)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.1n 12n
+=== pulse-negdelay
+v1 a 0 pulse(0 1 -1n 0.2n 0.2n 2n 5n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.1n 12n
+=== pulse-negdelay-far
+v1 a 0 pulse(0 1 -7.3n 0.2n 0.2n 2n 5n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.1n 12n
+=== pulse-zero-width
+v1 a 0 pulse(0 1 1n 0.5n 0.5n 0 5n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.1n 12n
+=== pulse-zero-period
+v1 a 0 pulse(0 1 1n 0.5n 0.5n 2n 0)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.1n 12n
+=== pulse-period-too-short
+v1 a 0 pulse(0 1 1n 1n 1n 3n 4n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.1n 14n
+=== pulse-triangle
+v1 a 0 pulse(-1 1 0 5n 5n 0 10n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.1n 33n
+=== pulse-down
+v1 a 0 pulse(1 0 1n 0.1n 0.1n 2n 5n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.1n 12n
+=== pulse-count
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 1n 3n 2)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.1n 14n
+=== pulse-at-0
+v1 a 0 pulse(0 1 0 0.1n 0.1n 1n 3n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.1n 9n
+=== pulse-dc-differs
+v1 a 0 dc 0.5 pulse(0 1 1n 0.1n 0.1n 1n 3n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.1n 9n
+=== pulse-fs-edges
+v1 a 0 pulse(0 1 1n 1f 1f 2n 5n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.1n 12n
+=== pulse-edge-over-print
+v1 a 0 pulse(0 1 1n 1p 1p 20p 50n)
+r1 a b 1k
+c1 b 0 0.05p
+.tran 0.1n 3n
+=== ipulse
+i1 0 b pulse(0 1m 1n 0.2n 0.2n 2n 5n)
+r1 b 0 1k
+c1 b 0 0.5p
+.tran 0.1n 12n
+=== sin-plain
+v1 a 0 sin(0.5 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 20n
+=== sin-delay
+v1 a 0 sin(0.5 1 200meg 3n)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 20n
+=== sin-damped
+v1 a 0 sin(0 1 200meg 1n 2e8)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 20n
+=== sin-phase
+v1 a 0 sin(0 1 200meg 0 0 90)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 20n
+=== sin-phase-delay
+v1 a 0 sin(0.2 1 200meg 2.3n 1e8 45)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 20n
+=== sin-negdelay
+v1 a 0 sin(0.2 1 200meg -2.3n 1e8 0)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 20n
+=== sin-nofreq
+v1 a 0 sin(0 1)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 20n
+=== sin-zero-freq
+v1 a 0 sin(0.3 1 0)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 20n
+=== sin-damping-negative
+v1 a 0 sin(0 0.1 200meg 0 -1e8)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 20n
+=== exp-plain
+v1 a 0 exp(0 1 1n 0.5n 5n 1n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 12n
+=== exp-short
+v1 a 0 exp(0 1)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 12n
+=== exp-zero-tau
+v1 a 0 exp(0 1 1n 0 5n 0)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 12n
+=== exp-td2-before
+v1 a 0 exp(0 1 5n 1n 2n 1n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 12n
+=== exp-delay0
+v1 a 0 exp(0.2 1 0 1n 3n 2n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 12n
+=== exp-negdelay
+v1 a 0 exp(0.2 1 -1n 1n 3n 2n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 12n
+=== pwl-plain
+v1 a 0 pwl(0 0 1n 0 1.2n 1 3n 1 3.1n 0.3 6n 0.8)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 9n
+=== pwl-late
+v1 a 0 pwl(1n 0.4 1.2n 1 3n 1)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 6n
+=== pwl-jump
+v1 a 0 pwl(0 0 1n 0 1n 1 3n 1)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 6n
+=== pwl-near-jump
+v1 a 0 pwl(0 0 1n 0 1.0000000001n 1 3n 1)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 6n
+=== pwl-rounding-apart
+v1 a 0 pwl(0 0 1e-9 0 1.0000000000000002e-9 1 3n 1)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 6n
+=== pwl-backwards
+v1 a 0 pwl(0 0 2n 1 1n 0.5 3n 0)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 6n
+=== pwl-one
+v1 a 0 pwl(0 0.7)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 6n
+=== pwl-negative-time
+v1 a 0 pwl(-1n 0 1n 1 3n 0)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 6n
+=== pwl-td
+v1 a 0 pwl(0 0 1n 1 3n 0) td=1n
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 6n
+=== pwl-r
+v1 a 0 pwl(0 0 1n 1 2n 0) r=0
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 9n
+=== pwl-r-later
+v1 a 0 pwl(0 0 1n 1 2n 0.5 4n 0.5) r=1n
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 12n
+=== pwl-r-td
+v1 a 0 pwl(0 0 1n 1 2n 0) r=0 td=0.5n
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 9n
+=== pwl-dc-differs
+v1 a 0 dc 0.9 pwl(0 0.2 1n 1 3n 0)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 6n
+=== pwl-commas
+v1 a 0 pwl(0,0,1n,1,3n,0)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 6n
+=== pwl-noparen
+v1 a 0 pwl 0 0 1n 1 3n 0
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 6n
+=== pwl-after-end
+v1 a 0 pwl(0 0 1n 1 30n 0)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 6n
+=== pwl-file
+v1 a 0 pwl(file="wave.data")
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 6n
+=== sffm
+v1 a 0 sffm(0 1 200meg 2 20meg)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 60n
+=== am
+v1 a 0 am(1 0.5 20meg 200meg 1n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 60n
+=== trrandom
+v1 a 0 trrandom(2 1n 0 0.5 0)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 20n
+=== source-ac-tran
+v1 a 0 dc 0 ac 1 pulse(0 1 1n 0.1n 0.1n 1n 3n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 9n
+=== two-sources-corner-near
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 1n 30n)
+v2 c 0 pulse(0 1 1.0000001n 0.1n 0.1n 1n 30n)
+r1 a b 1k
+r2 c b 1k
+c1 b 0 0.5p
+.tran 0.05n 5n
+=== many-periods
+v1 a 0 pulse(0 1 0 10p 10p 90p 200p)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 10p 30n
+=== stop-on-corner
+v1 a 0 pulse(0 1 1n 0.5n 0.5n 1n 30n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 1.5n
+=== stop-just-after-corner
+v1 a 0 pulse(0 1 1n 0.5n 0.5n 1n 30n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 1.0000000001n
+=== start-late
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 1n 3n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 9n 4.3n
+=== start-on-corner
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 1n 3n)
+r1 a b 1k
+c1 b 0 0.5p
+.tran 0.05n 9n 4n
