@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Does the speed ledger see an optimization go? Takes them out of the code one at a time, builds, and asks ledger.py.
+
+    trial.py <worktree> <old build, or - to build alone> <folder of builds> [number]...     in a scratch worktree of its own, whose sources it changes and puts back
+    trial.py <worktree> check [number]...                                   whether each still compiles without its optimization
+    trial.py <worktree> take <number>                                 leaves it taken out, to see a test of its own go red; `git checkout -- <file>` puts it back
+
+The seventeen were drawn, not chosen: the register shuffled with seed 47, per subsystem the first of each kind (held by a check, by none) that a small edit can
+take out; the card's is the trap that its owner named. Passed over, as no small edit removes them: replay's estimates without branches, copies in short groups,
+the DC graph from two probes, rung terms by lists, crossings on dense output, half the harmonics, sensitivity points as lanes, measuring passes for a card, one
+file replacement, the fold by leaves; the step bound on each device's charges, which is a rule of accuracy; planes sized once; and the four-byte term and the narrow
+rows of the pull's tables, whose own assertions refuse to compile any other size.
+
+A removal keeps the answers right; what it costs is the ledger's to say. `trial.tsv` holds what it said.
+"""
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+# The register's row (its beginning), whether a check held it, the file, what stands there, what stands there without it.
+OUT = [
+    ("Which batches have gates, told by name", False, "src/device/batch.zig", """    const name = std.mem.span(models.layoutOf(kindOf(batch)).name);
+    if (models.productionOf(kindOf(batch))) |index| if (vera_map.hasKernels(index) and
+        (std.mem.startsWith(u8, name, "bsim4va") or std.mem.startsWith(u8, name, "psp103") or std.mem.startsWith(u8, name, "bsimcmg"))) return true;
+""", ""),
+    ("A width for each model", True, "src/device/assembly/stage.zig", "    pub fn widthOf(layout: Layout, index: usize, call: exec.Width) exec.Width {\n", "    pub fn widthOf(layout: Layout, index: usize, call: exec.Width) exec.Width {\n        if (index < layout.offsets.len) return call;\n"),
+    ("No plane for blocks nobody reads", False, "src/run/topology.zig", "        if (system.replayed == null and !layout.closed) layout.dropBlocks();\n", ""),
+    ("Equal columns merged before cutting", False, "src/solver/linear/sparse_lu/nested_dissection/root.zig", "@as(u64, groups) * 100 < @as(u64, size) * 85", "groups > size"),
+    ("Mesh factor in single precision", True, "src/plan/place.zig", ".{ .value = .single, .class = .tolerance, .reason = .condition_guard }", ".{ .value = .double, .reason = .condition_guard }"),
+    ("Update reach read twice only", False, "src/solver/linear/held/gcr.zig", "const reach_reads = 2;", "const reach_reads = 1 << 20;"),
+    ("A wave evaluates its own instances", False, "src/operating_point/waves.zig", """        const keys = scratch.keys[0..count];
+""", """        count = 0;
+        for (0..graph.first_instance.len) |batch| {
+            const end = if (batch + 1 < graph.first_instance.len) graph.first_instance[batch + 1] else scratch.listed.len;
+            for (0..end - graph.first_instance[batch]) |instance| {
+                scratch.keys[count] = @as(u64, batch) << 32 | instance;
+                count += 1;
+            }
+        }
+        const keys = scratch.keys[0..count];
+"""),
+    ("Unknowns' rates only where watched", False, "src/analysis/tran.zig", "            if (self.watch.sides.len > 0) ", "            "),
+    ("First iterate on a line", True, "src/solver/integrate/past.zig", "    const factor = G.perLane(of.factors, lane);", "    const factor = G.perLane(of.factors, lane) * F.splat(0);"),
+    ("Sweep arithmetic in lanes", False, "src/window/sweep.zig", "inline else => |w| advanceAt(comptime w.lanes(),", "inline else => advanceAt(1,"),
+    ("Segment heads walked in order", True, "src/analysis/dc.zig", "        if (segment.first == 0) {\n            _ = memory.reset", "        if (segment.first < std.math.maxInt(u32)) {\n            _ = memory.reset"),
+    ("Huge pages under the kept memory", False, "src/run/memory.zig", "        if (builtin.os.tag == .linux) std.posix.madvise(block.ptr, block.len, std.os.linux.MADV.HUGEPAGE) catch {};\n", ""),
+    ("Replay chosen from 500 transistors", True, "src/plan/registered.zig", "pub const replay_instances_min = 500;", "pub const replay_instances_min = 1 << 30;"),
+    ("View never indexed by a number of the run", False, "src/window/card/kernels.zig", "if (args.index == 1) view.products[1] else view.products[0]", "view.products[args.index]"),
+    ("Digits gathered in an integer", False, "src/frontend/number.zig", "if (i - first <= 15) @floatFromInt(whole) else gathered(text[first..i])", "gathered(text[first..i])"),
+    ("Equal device cards share one batch", True, "src/frontend/cards.zig", "        if (!entry.found_existing) {\n            entry.value_ptr", "        {\n            entry.value_ptr"),
+    ("No digits for unread listings", True, "src/output/measure/sci.zig", "        if (w.vtable == &quiet_vtable) return;\n", ""),
+    # The second draw, seed 48, among the rows that no sample shows and that were placed on a line by reading. Passed over: a build's mode, words that would have to grow,
+    # parameters all worked out at once, a file rewritten a plot.
+    ("Room for crossings only where one is watched", False, "src/window/root.zig", ".watches = of.watch.sides.len > 0", ".watches = true"),
+    ("Sets joined by halved paths", False, "src/operating_point/supplies.zig", "            supplies.joined[at] = supplies.joined[supplies.joined[at]];\n", ""),
+    ("Plain sweep as one query", False, "src/frontend/passes.zig", "return sweep.outer == null and sweep.inner.is_source;", "return sweep.outer == null and sweep.inner.is_source and sweep.inner.spelled.len == 0;"),
+    ("Krylov steps bounded by their worth", False, "src/solver/linear/torn_krylov/root.zig", "return if (bound < 1) 1 else if (bound >= depth_max) depth_max else @intFromFloat(bound);", "return if (bound < 1e300) depth_max else 1;"),
+    ("Values looked at every 16 vectors", False, "src/solver/linear/sparse_eigen.zig", "const stride = 16;", "const stride = 1;"),
+    ("Long vector loops in eights", False, "src/solver/linear/sparse_eigen.zig", ("const whole = a.len - a.len % 8;", "const whole = x.len - x.len % 8;"), ("const whole = (a.len - a.len % 8) * 0;", "const whole = (x.len - x.len % 8) * 0;")),
+    ("Fallen lane's direct factor kept", False, "src/solver/linear/torn_krylov/root.zig", "if (numeric.fallbacks[lane].epoch != numeric.epoch) pairs", "if (numeric.fallbacks[lane].epoch <= numeric.epoch) pairs"),
+    ("Crossings only where sides changed", False, "src/solver/integrate/watch.zig", "            if (sideOf(new, level) == side) continue;\n            const cubic = dense_output.cubicOf(ends, node, lane, level);\n",
+     "            const cubic = dense_output.cubicOf(ends, node, lane, level);\n            if (sideOf(new, level) == side) continue;\n"),
+    ("Tied nodes joined before factoring", False, "src/run/topology.zig", "var tied = if (fixed == .taken_out and session.circuit.isLinear())", "var tied = if (fixed == .taken_out and session.circuit.isLinear() and session.circuit.batches.len > 1 << 30)"),
+    # The third draw, seed 49, among all rows without a check that no draw had, the card's apart, and no line of the ledger changed after it. Passed over, as no small edit removes them:
+    # the updated point, three weights a sleeper, long sums two at once, shapes by hash, the pattern dealt, the awake in packs, four closed side by side, planes from one block, narrow
+    # columns, keys at compile time.
+    ("Run values staged by chunks", False, "src/solver/linear/sparse_lu/", ("front.zig|pub const wide_supernode: u32 = chunk_steps;", "front.zig|const chunk_steps = 16;", "tile.zig|const staged_steps = 32;"),
+     ("pub const wide_supernode: u32 = 16;", "const chunk_steps = 1;", "const staged_steps = 1;")),
+    ("One element alone at width 1", False, "src/vera/kernel.zig", "switch (if (chunk.end - chunk.first == 1) 1 else chunk.width) {", "switch (chunk.width) {"),
+    ("Thin factor shared by four workers", False, "src/run/admission.zig", "const crew_max = 4;", "const crew_max = 1;"),
+    ("When tiles are worth planning", False, "src/solver/linear/sparse_lu/tile.zig", ("pub const lane_use_min = 0.5;", "const pairs_per_step_min = 16;"), ("pub const lane_use_min = 0.0;", "const pairs_per_step_min = 0;")),
+    ("16,384 unknowns before a second worker", False, "src/solver/nonlinear/newton.zig", "const alone_chunk = 4 * exec.chunk_len;", "const alone_chunk = exec.chunk_len;"),
+    ("Coupling capacitors lumped in the preconditioner", False, "src/run/topology.zig", "        defer gpa.free(lumped);\n", "        defer gpa.free(lumped);\n        @memset(lumped, false);\n"),
+    ("Tables only listed for short sessions", False, "src/run/admission.zig", "return if (expectedRefactors(queries) >= grouped_iterations_min) .grouped else .listed;", "return if (expectedRefactors(queries) >= 0) .grouped else .listed;"),
+    ("Dense rows kept out of the graph", False, "src/solver/linear/sparse_lu/minimum_degree.zig", "const dense_degree: u32 = @max(16, 10 * root);", "const dense_degree: u32 = @max(16, 10 * root) + 2 * n;"),
+    ("Rails' lists amended, not rewritten", False, "src/solver/linear/sparse_lu/independent_sets.zig", ("rail.* = if (degree >= least) count", "count += @intFromBool(degree >= least);"), ("rail.* = if (degree >= least and least > 1 << 31) count", "count += @intFromBool(degree >= least and least > 1 << 31);")),
+    ("Text on a cache line", False, "src/frontend/files.zig", '.@"64", ', '.@"1", '),
+]
+
+
+def taken(tree, at):
+    """Takes number `at` out of `tree`; says what the files were."""
+    _, _, path, before, after = OUT[at]
+    whole = {}
+    for a, b in zip((before,) if isinstance(before, str) else before, (after,) if isinstance(after, str) else after):
+        name, _, a = a.rpartition("|") if path.endswith("/") else ("", "", a)
+        full = os.path.join(tree, path + name)
+        text = open(full).read()
+        whole.setdefault(full, text)
+        if a not in text:
+            sys.exit(f"{path}{name}: {a[:60]!r} is not there")
+        open(full, "w").write(text.replace(a, b))
+    return whole
+
+
+def put_back(whole):
+    for full, text in whole.items():
+        open(full, "w").write(text)
+
+
+def zig(tree, *words):
+    return subprocess.run([sys.executable, "-m", "ziglang", "build", *words], cwd=tree, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+
+
+def main():
+    if sys.argv[2:3] == ["take"]:
+        print(*taken(sys.argv[1], int(sys.argv[3]) - 1), "without:", OUT[int(sys.argv[3]) - 1][0])
+        return
+    if sys.argv[2:3] == ["check"]:
+        for at in [int(word) - 1 for word in sys.argv[3:]] or range(len(OUT)):
+            whole = taken(sys.argv[1], at)
+            built = zig(sys.argv[1], "check")
+            put_back(whole)
+            print(at + 1, OUT[at][0], "compiles" if built.returncode == 0 else built.stderr[-1200:], flush=True)
+        return
+    if len(sys.argv) < 4:
+        sys.exit(__doc__)
+    tree, old, builds = map(os.path.abspath, sys.argv[1:4])  # <old build> may be what `ledger.py record` wrote of it
+    for at in [int(word) - 1 for word in sys.argv[4:]] or range(len(OUT)):
+        name, held, *_ = OUT[at]
+        new = os.path.join(builds, f"trial-{at + 1}")
+        print(f"\n== {at + 1} {name} ({'a check holds it' if held else 'no check'})", flush=True)
+        whole, reader = taken(tree, at), OUT[at][2].startswith(("src/frontend/", "src/output/"))  # the driver has neither
+        try:
+            for step in (["programs"],) if reader else (["vs-driver", "-Doptimize=ReleaseFast"], ["programs"]):
+                if os.path.exists(os.path.join(new, "bin", "circuit-spice" if step == ["programs"] else "vs-driver")):
+                    continue  # of an earlier turn
+                built = zig(tree, *step, *os.environ.get("LEDGER_BUILD", "").split(), "--prefix", new)
+                if built.returncode:
+                    print(f"does not build: {built.stderr[-1500:]}", flush=True)
+                    break
+            else:
+                if old == os.path.abspath("-"):  # to build them ahead
+                    continue
+                subprocess.run([sys.executable, os.path.join(HERE, "ledger.py"), "counts", old, new])
+        finally:
+            put_back(whole)
+
+
+if __name__ == "__main__":
+    main()

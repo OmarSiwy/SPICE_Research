@@ -12,6 +12,9 @@ dirt() { git status --porcelain -uno; git status --porcelain -- src tests bench 
 ! git grep -nE '^(<<<<<<<|>>>>>>>)( |$)' -- . || { echo "conflict markers"; exit 2; }
 doubled=$(for f in $(git diff --name-only origin/main -- 'docs/*.md' '*.md'); do [ ! -e "$f" ] || { grep '^## ' "$f" || true; } | sort | uniq -d | sed "s|^|$f: |"; done)
 [ -z "$doubled" ] || { echo "headings twice:"; echo "$doubled"; exit 3; }
+# What GitHub said of the last main it finished: it runs every module's tests in ReleaseFast, this gate some. Red there for an hour on
+# 25 December and nobody had looked.
+gh run list --branch main --limit 12 --json headSha,conclusion -q '[.[]|select(.conclusion=="success" or .conclusion=="failure")][0]|"GitHub on main \(.headSha[0:8]): \(.conclusion)"' 2>/dev/null || true
 python3 docs/research/check.py || { echo "the research record does not hold together"; exit 5; }
 # A decision that is new since origin/main is found from the research record: some row or verdict names its code.
 missing=$(git diff origin/main -- docs/DECISIONS.md | { grep -oP '^\+\*\*\K[A-Z]+[0-9]+(?=\.)' || true; } | sort -u | while read -r code; do
@@ -19,7 +22,7 @@ missing=$(git diff origin/main -- docs/DECISIONS.md | { grep -oP '^\+\*\*\K[A-Z]
 [ -z "$missing" ] || { echo "not in docs/research:" $missing; exit 6; }
 # The suites with every model at every merge: a change of the core (a refusal, 24 December) broke a model outside the default build unseen.
 # `together` runs side by side, for much of each is LLVM on one core; `alone` after it, for its checks read a clock and page faults.
-together=("test" "test -Dprobe" "test-suites -Dmodels=all" "test-suites test-solver test-kernel test-assembly test-device -Doptimize=ReleaseFast" "corpus and kits"); alone=("bench" "hotpath")
+together=("test" "test -Dprobe" "test-suites -Dmodels=all" "test-suites test-solver test-kernel test-assembly test-device test-run -Doptimize=ReleaseFast" "corpus and kits"); alone=("bench" "hotpath")
 # Tests, documents and research alone move no program.
 ! git diff --quiet origin/main -- src build build.zig build.zig.zon models tools bench tests || { together=("test"); alone=(); }
 # Every model, where what they are built of changed: the others build four of them.
@@ -75,7 +78,10 @@ for step in ${alone[@]+"${alone[@]}"}; do
   [ $passed = 1 ] || { tail -60 /tmp/gate.log; echo "FAILED: $step"; exit 4; }
   echo "ok $step $(($(date +%s) - s)) s"
 done
-rm -rf "$logs"
 [ "$(git rev-parse HEAD)" = "$commit" ] && [ -z "$(git status --porcelain -uno)" ] || { echo "the gate's own tree changed"; exit 7; }
 git push -q github "$commit:refs/heads/main" && git fetch -q origin && echo "pushed $(git log --oneline -1)"
+# The command with every model, as pushed, is there for everybody: four agents had each built it for half an hour on 25 December.
+if [ -x "$logs/programs/bin/circuit-spice" ]; then rm -rf "$d/../bin/main-all.new"; mkdir -p "$d/../bin/main-all.new"; cp "$logs/programs/bin/circuit-spice" "$d/../bin/main-all.new/"
+  echo "$commit" > "$d/../bin/main-all.new/commit"; rm -rf "$d/../bin/main-all"; mv "$d/../bin/main-all.new" "$d/../bin/main-all"; fi
+rm -rf "$logs"
 "$d/gc.sh" || true

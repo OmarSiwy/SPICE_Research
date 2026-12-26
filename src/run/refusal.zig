@@ -4,7 +4,8 @@
 //!
 //! Contents:
 //! - `pub const Refusal = union(enum)`: why a lane batch did not run.
-//!     - `pub fn ofPath(gpa: Allocator, circuit: *const Circuit, strays: bool, sweeps: bool) Allocator.Error!?Refusal`
+//!     - `pub fn ofPath(gpa: Allocator, circuit: *const Circuit, path: Path) Allocator.Error!?Refusal`
+//! - `pub const Path = struct`: what an analysis does not have of a transient's.
 
 const Allocator = @import("std").mem.Allocator;
 const core = @import("core");
@@ -15,6 +16,10 @@ const plan = @import("plan");
 const Published = @import("solver").integrate.published.Published;
 const Fault = @import("small_signal").changed.Fault;
 const operating_point = @import("operating_point");
+
+/// What an analysis does that no transient would: `strays` from the path a charge is summed along (`.charge`),
+/// `sweeps` over points that do not know one another (`.hysteresis`), `drops_positions` between its points (`.position`).
+pub const Path = struct { strays: bool, sweeps: bool, drops_positions: bool };
 
 /// Why a lane batch did not run. Its lanes are `failed`.
 pub const Refusal = union(enum) {
@@ -37,6 +42,9 @@ pub const Refusal = union(enum) {
     /// A sweep's points do not know one another, and this switch of the circuit has hysteresis:
     /// where it stands inside its band is what the points before left.
     hysteresis: device.Kind,
+    /// The analysis carries no device's position from one point of time to the next (a period, a
+    /// transient's noise), and this model of the circuit, a switch or a digital one, has one.
+    position: device.Kind,
     /// A row's point holds this node at other volts than a source gives it, whose current would carry the difference.
     held: operating_point.held.Clash,
     /// The circuit's matrix has no zero-free diagonal: it is singular
@@ -48,12 +56,12 @@ pub const Refusal = union(enum) {
     out_of_memory,
 
     /// The first model of `circuit` that an analysis without a path would
-    /// get wrong: `.charge` where it `strays` from one, `.hysteresis` where
-    /// it `sweeps`; null for none. `gpa` holds a card meanwhile.
-    pub fn ofPath(gpa: Allocator, circuit: *const Circuit, strays: bool, sweeps: bool) Allocator.Error!?Refusal {
+    /// get wrong; null for none. `gpa` holds a card meanwhile.
+    pub fn ofPath(gpa: Allocator, circuit: *const Circuit, path: Path) Allocator.Error!?Refusal {
         for (circuit.batches) |batch| {
-            if (sweeps and device.hasHysteresis(batch)) return .{ .hysteresis = device.kindOf(batch) };
-            if (strays and try device.chargeOfPath(gpa, batch)) return .{ .charge = device.kindOf(batch) };
+            if (path.drops_positions and device.holdsPosition(batch)) return .{ .position = device.kindOf(batch) };
+            if (path.sweeps and device.hasHysteresis(batch)) return .{ .hysteresis = device.kindOf(batch) };
+            if (path.strays and try device.chargeOfPath(gpa, batch)) return .{ .charge = device.modelOfKernel(device.kindOf(batch)) };
         }
         return null;
     }
