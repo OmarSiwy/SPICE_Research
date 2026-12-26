@@ -27,6 +27,8 @@ pub const Verdict = enum { stands, moved, lost };
 
 /// How often the wires are weighed: Newton on their levels doubles its digits a time, a junction that must first open takes some.
 const rounds_max = 40;
+/// After how many rounds a point that was found must have come half the way.
+const creeping_max = 6;
 /// How much more than all of a step must come back before the last one says anything.
 const back_least = 1e-3;
 /// Of more wires at once each is weighed by its own slope alone.
@@ -80,6 +82,57 @@ const Weigher = struct {
     fn look(weigher: *Weigher, x: []const f64) Allocator.Error!void {
         assembly.seedLimits(weigher.circuit, weigher.layout, &weigher.stage, x, weigher.context_pool);
         assembly.linearize(.iteration, weigher.circuit, weigher.layout, &weigher.stage, x, weigher.context_pool, .w1, weigher.site);
+    }
+
+    /// Weighs the wires and moves them until they stand, from `alone.x`, where the devices were last looked at: a point that was `found`, or one with
+    /// every wire held. `lost` leaves `alone.x` anywhere.
+    fn letGo(weigher: *Weigher, gpa: Allocator, context: anytype, alone: anytype, found: bool) Allocator.Error!Verdict {
+        const arena = weigher.arena;
+        const wires = weigher.wires;
+        const n: usize = context.circuit.unknown_count;
+        const count = wires.first.items.len;
+        const steps = try arena.alloc(f64, count);
+        var opening: f64 = 0;
+        var moved = !found;
+        // The step that was taken last: none yet.
+        const last = try arena.alloc(f64, count);
+        @memset(last, 0);
+        for (0..rounds_max) |round| {
+            if (!try weigher.weigh(alone.x, steps)) break;
+            const near = for (steps, wires.first.items) |step, node| {
+                const allowed = context.accuracy.reltol * @abs(alone.x[node]) + context.accuracy.vntol;
+                if (!(@abs(step) <= if (moved) closely * allowed else stands_within * allowed)) break false;
+            } else true;
+            if (near) {
+                return if (moved) .moved else .stands;
+            }
+            // A junction that rounding left a volt too far open comes back by some 26 mV a round: sooner by holding the wire.
+            const size = @sqrt(dot(steps, steps));
+            if (round == 0) opening = size;
+            if (found and round >= creeping_max and size > 0.5 * opening) break;
+            moved = true;
+            // What a level does to itself through what it drives is in no wire's own slopes. Where the steps turn back or grow, the last one says how much of it
+            // comes back (Broyden 1965; for one wire a secant). Steps that creep the same way are a junction that opens, and are left as they are.
+            const back = dot(last, steps) / dot(last, last);
+            if (back < 0 or back > 1 + back_least) for (steps) |*step| {
+                step.* /= 1 - back;
+            };
+            @memcpy(last, steps);
+            for (alone.x[0..n], wires.of[0..n], context.system.voltage) |*volts, group, is_voltage| {
+                if (group != none and is_voltage) volts.* += steps[group];
+            }
+            alone.anchors.clearRetainingCapacity();
+            for (wires.first.items) |node| try alone.anchors.append(gpa, .{ .node = .from(node), .volts = alone.x[node] });
+            alone.stands = false;
+            alone.ladder.refuseSettled(0);
+            alone.state.verdicts[0] = .failed;
+            alone.state.restart(0, alone.ladder.startSettled(0));
+            assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
+            while (alone.state.running()) try alone.iterate(gpa, context);
+            if (alone.state.verdicts[0] != .converged) break;
+            try weigher.look(alone.x);
+        }
+        return .lost;
     }
 
     /// What every wire's level is off by at `x`, where the devices were last looked at, into `steps`. False where a current goes into one that nothing holds,
@@ -195,25 +248,25 @@ const Sum = struct {
 };
 
 /// Moves every wire of the one lane of `alone` that next to nothing holds to its own level, the rest of the circuit following. `alone.x` is a point that
-/// was `found`; where none was, the climb is made once more with every such wire held at 0 V, by 1 S at one of its nodes, and they are let go from there.
-/// The wires stay the ones of the start, for one that is held at a wrong level may have its diode open. `alone.x` is as it was where the verdict is
-/// not `moved`. Errors: `OutOfMemory`. Asserts a lane that does not run.
+/// was `found`; where none was, or that one comes to no rest, the climb is made once more with every such wire held at 0 V, by 1 S at one of its nodes,
+/// and they are let go from there. `alone.x` is as it was where the verdict is not `moved`. Errors: `OutOfMemory`. Asserts a lane that does not run.
 pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, found: bool) Allocator.Error!Verdict {
     assert(alone.lane_count == 1 and !alone.state.running());
-    assert(found or alone.anchors.items.len == 0);
+    assert(alone.anchors.items.len == 0);
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const n: usize = context.circuit.unknown_count;
-    var weigher: Weigher = try .init(arena, context, alone, wires);
-    if (found) try weigher.look(alone.x);
-    const count = try wires.find(if (found) weigher.stage.cells else weigher.rest.cells, 0, 1);
-    if (count == 0) return if (found) .stands else .lost;
-
-    const before = try arena.dupe(f64, alone.x);
-    const steps = try arena.alloc(f64, count);
     defer alone.anchors.clearRetainingCapacity();
-    if (!found) {
+    const before = try arena.dupe(f64, alone.x);
+    var weigher: Weigher = try .init(arena, context, alone, wires);
+    if (found) {
+        try weigher.look(alone.x);
+        if (try wires.find(weigher.stage.cells, 0, 1) == 0) return .stands;
+        const verdict = try weigher.letGo(gpa, context, alone, true);
+        if (verdict != .lost) return verdict;
+    }
+    // The wires stay the ones of the start: one that is held at a wrong level may have its diode open.
+    if (try wires.find(weigher.rest.cells, 0, 1) != 0) {
         for (wires.first.items) |node| try alone.anchors.append(gpa, .{ .node = .from(node) });
         alone.stands = false;
         @memset(alone.x, 0);
@@ -222,46 +275,10 @@ pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, fo
         alone.state.restart(0, alone.ladder.coldStart(0));
         assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
         try alone.solve(gpa, context);
-        if (alone.state.verdicts[0] != .converged) {
-            @memcpy(alone.x, before);
-            return .lost;
+        if (alone.state.verdicts[0] == .converged) {
+            try weigher.look(alone.x);
+            if (try weigher.letGo(gpa, context, alone, false) == .moved) return .moved;
         }
-        try weigher.look(alone.x);
-    }
-    var moved = !found;
-    // The step that was taken last: none yet.
-    const last = try arena.alloc(f64, count);
-    @memset(last, 0);
-    for (0..rounds_max) |_| {
-        if (!try weigher.weigh(alone.x, steps)) break;
-        const near = for (steps, wires.first.items) |step, node| {
-            const allowed = context.accuracy.reltol * @abs(alone.x[node]) + context.accuracy.vntol;
-            if (!(@abs(step) <= if (moved) closely * allowed else stands_within * allowed)) break false;
-        } else true;
-        if (near) {
-            return if (moved) .moved else .stands;
-        }
-        moved = true;
-        // What a level does to itself through what it drives is in no wire's own slopes. Where the steps turn back or grow, the last one says how much of it
-        // comes back (Broyden 1965; for one wire a secant). Steps that creep the same way are a junction that opens, and are left as they are.
-        const back = dot(last, steps) / dot(last, last);
-        if (back < 0 or back > 1 + back_least) for (steps) |*step| {
-            step.* /= 1 - back;
-        };
-        @memcpy(last, steps);
-        for (alone.x[0..n], wires.of[0..n], context.system.voltage) |*volts, group, is_voltage| {
-            if (group != none and is_voltage) volts.* += steps[group];
-        }
-        alone.anchors.clearRetainingCapacity();
-        for (wires.first.items) |node| try alone.anchors.append(gpa, .{ .node = .from(node), .volts = alone.x[node] });
-        alone.stands = false;
-        alone.ladder.refuseSettled(0);
-        alone.state.verdicts[0] = .failed;
-        alone.state.restart(0, alone.ladder.startSettled(0));
-        assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
-        while (alone.state.running()) try alone.iterate(gpa, context);
-        if (alone.state.verdicts[0] != .converged) break;
-        try weigher.look(alone.x);
     }
     @memcpy(alone.x, before);
     return .lost;
