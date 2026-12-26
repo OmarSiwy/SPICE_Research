@@ -1,0 +1,37 @@
+divider 268
+vdd d 0 1.8
+vck ck0 0 pwl(0 0
++ 4.989e-12 0
++ 6.9089e-11 1.8
++ 6.45989e-10 1.8
++ 7.10089e-10 0)
+mp1 ckb ck0 d d pch w=8u l=0.18u
+mn1 ckb ck0 0 0 nch w=4u l=0.18u
+mp2 ck ckb d d pch w=8u l=0.18u
+mn2 ck ckb 0 0 nch w=4u l=0.18u
+mp7 f e d d pch w=4u l=0.18u
+mn7 f e 0 0 nch w=2u l=0.18u
+mtp1 f ck a d pch w=4u l=0.18u
+mtn1 f ckb a 0 nch w=2u l=0.18u
+mp3 b a d d pch w=2u l=0.18u
+mn3 b a 0 0 nch w=1u l=0.18u
+mp4 a b d d pch w=0.3u l=0.18u
+mn4 a b 0 0 nch w=0.15u l=0.18u
+mtp2 b ckb c d pch w=4u l=0.18u
+mtn2 b ck c 0 nch w=2u l=0.18u
+mp5 e c d d pch w=2u l=0.18u
+mn5 e c 0 0 nch w=1u l=0.18u
+mp6 c e d d pch w=0.3u l=0.18u
+mn6 c e 0 0 nch w=0.15u l=0.18u
+cla a 0 2f
+clb b 0 2f
+clc c 0 2f
+cle e 0 2f
+clck ck 0 2f
+clckb ckb 0 2f
+.nodeset v(c)=0 v(e)=1.8 v(a)=0 v(b)=1.8
+
+.model nch nmos level=1 vto=0.4 kp=200u lambda=0.05 tox=4n cgso=0.3n cgdo=0.3n
+.model pch pmos level=1 vto=-0.4 kp=100u lambda=0.05 tox=4n cgso=0.3n cgdo=0.3n
+.tran 4.0 200.0
+.end
