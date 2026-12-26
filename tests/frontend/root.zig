@@ -405,6 +405,38 @@ test "a minus is of the power behind it, in a source that follows the circuit as
     }
 }
 
+test "a minus in a measurement is of the power behind it, as everywhere, and told where ngspice's is not" {
+    // Oracle: ngspice 47's `.meas` on each, but for the three with a note, which are by mathematics: there it says 14, 0.5 and 0.015625.
+    const gpa = testing.allocator;
+    for ([_]struct { []const u8, f64, usize }{
+        .{ "param='-2**2'", -4, 0 },             .{ "param='-top**2'", -4, 0 },
+        .{ "param='-2**2*3'", -12, 0 },          .{ "param='1+(-2**2)'", -3, 0 },
+        .{ "param='1+(-2)**2'", 5, 0 },          .{ "param='10-2**2'", 6, 0 },
+        .{ "param='2**-2'", 0.25, 0 },           .{ "param='-top*2'", -4, 0 },
+        .{ "param='10+-2**2'", 6, 1 },           .{ "param='2*-top**2'", -8, 1 },
+        .{ "param='2**-2**3'", 0.00390625, 1 },  .{ "max par('-v(a)**2')", 0, 0 },
+        .{ "max par('10+-2**2')", 6, 0 },        .{ "find par('2*-v(a)**2') at=4n", -8, 0 },
+        .{ "find par('10--2**2') at=4n", 14, 0 }, .{ "find par('2**-2**3') at=4n", 0.00390625, 0 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(gpa);
+        defer notes.deinit();
+        const deck_text = try std.mem.concat(arena.allocator(), u8, &.{ "signs\nv1 a 0 pulse(0 2 1n 1n 1n 5n 20n)\nr1 a 0 1\n.tran 0.1n 10n\n.meas tran top max v(a)\n.meas tran y ", case[0], "\n" });
+        const told = try answerWith(arena.allocator(), &notes, deck_text);
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", deck_text);
+        defer deck.deinit();
+        const cards = try deck.measures(arena.allocator(), &notes, .{});
+        const values = try arena.allocator().alloc(f64, cards.len);
+        output.measureValues(cards, .tran, told.results[0], values);
+        try testing.expectApproxEqAbs(case[1], values[1], 1e-6);
+        try testing.expectEqual(case[2], notes.rows.items.len);
+    }
+}
+
 test "a minus between an operator and a power is told where ngspice reads it otherwise, and only there" {
     // Oracle: the value by mathematics, the minus being of the power behind it; ngspice 47 on each deck: another number on those with a
     // line here (5 for the first), the same on the others. Neither kit has such a formula.
