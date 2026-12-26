@@ -8,7 +8,9 @@ CUDA_VISIBLE_DEVICES=0 before busy.sh, or the ledger's three lines of the card d
 $NETLISTS: the conformance suite's tests/netlist. $BASELINE: what the ledger is held against, research/audit/baseline.json unless given.
 Parts, all unless named; exit 1 where one is RED:
 - `builds`: each build is of the commit it is taken for, or of one whose sources are the same, and holds every program. Three builds were judged under a wrong name on 26 December.
+- `words`: said.py, what a user can say about output, measures, options and analyses, 512 words in eleven formats: the same bytes, the same refusals.
 - `netlists`: netlists.py, 732 decks, no byte moved and none ends otherwise. `corpus`: no verdict of corpus.py differs, better or worse.
+- `coverage`: coverage.py, the 170 circuits of the coverage with their analyses as cards, the same bytes; 104 of them are in no line of the ledger.
 - `ledger`: no line over 1.001 of its instructions, no count, answer or memory moved. A line that falls is named.
 - `register`: a row of docs/OPTIMIZATIONS.md that is gone lay whole on approved ground (approved.txt), and one that lost a place lost it there. docs/optimizations.py agrees.
 - `guards`: no guard is gone or silent: the checks of the hot path by name, also those that are known to fail, for one whose function has another name fails like before; the pairs of
@@ -24,6 +26,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OWN = os.path.dirname(os.path.dirname(HERE))
@@ -31,7 +34,8 @@ ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=Tr
 PROGRAMS = ("circuit-spice", "circuit-core", "circuit-core-bench", "circuit-core-calibrate", "circuit-core-hotpath", "vs-driver")
 OVER, UNDER = 1.001, 0.999
 SOURCES = ("src", "models", "*.zig", "*.zon", ":!tests")
-PARTS = ("builds", "style", "register", "guards", "netlists", "corpus", "ledger", "reach")
+PARTS = ("builds", "style", "register", "guards", "words", "netlists", "corpus", "coverage", "ledger", "reach")
+ANSWERS = []  # a part that runs decks says of how many both programs gave an answer, for two that both refuse a deck agree as well
 
 
 def git(*words):
@@ -139,14 +143,14 @@ def hot_checks(build, commit):
     return {found[2]: (found[1] == "pass", found[3]) for found in re.finditer(r"(?m)^(pass|FAIL) (\S+) # (.*)$", said)}
 
 
-def is_clean_once(build, name):
-    """Whether one of five more processes faults no page behind its first run. A crowded machine takes pages from the innocent: four checks of one program against itself on 26 December."""
-    for _ in range(5):
+def is_the_machine(before, after, name):
+    """Whether a page fault behind the first run is no fault of the branch: in one of five rounds its program is clean, or the base's, asked right behind it, faults as well.
+    Where no huge page is free the kernel moves pages under a program that runs: 3,700 faults at the start for 96, and some at every run, by main's own program on 26 December."""
+    def is_clean(build):
         said = subprocess.run([os.path.join(build, "bin", "circuit-core-hotpath"), *name.split("/")[1:], "repeats=6"], capture_output=True, text=True).stdout
         faults = [int(found) for found in re.findall(r"\bfaults=(\d+)", said)]
-        if len(faults) > 1 and not any(faults[1:]):
-            return True
-    return False
+        return len(faults) > 1 and not any(faults[1:])
+    return any(is_clean(after) or not is_clean(before) for _ in range(5))
 
 
 def guards(before, after, base, branch):
@@ -163,12 +167,13 @@ def guards(before, after, base, branch):
                 yield f"the guard {name} ({kind}) is gone, and no row that went names it"
         for name in sorted(now - was):
             print(f"   new, {kind}: {name}")
-    was, now = hot_checks(before, base), hot_checks(after, branch)
+    with ThreadPoolExecutor(2) as pool:
+        was, now = pool.map(hot_checks, (before, after), (base, branch))
     if not was or not now:
         yield "the hot path's gate says nothing"
     yield from lost("hot path", was.keys(), now.keys())
     for name in sorted(was.keys() & now.keys()):
-        if was[name][0] and not now[name][0] and not (name.startswith("faults/") and is_clean_once(after, name)):
+        if was[name][0] and not now[name][0] and not (name.startswith("faults/") and is_the_machine(before, after, name)):
             yield f"{name} passed and fails: {now[name][1]}"
     for name, (_, seen) in sorted(now.items()):
         if seen.startswith("no loop of") and not is_freed(name):
@@ -187,8 +192,25 @@ def netlists(before, after, base, branch):
     programs = {"BEFORE": os.path.join(before, "bin", "circuit-spice"), "OURS": os.path.join(after, "bin", "circuit-spice")}
     done = subprocess.run([sys.executable, "-B", "research/stranger/transient/netlists.py", *named], cwd=OWN, env=os.environ | programs, capture_output=True, text=True)
     print("   " + "\n   ".join(done.stdout.strip().split("\n")[-2:]))
+    counted = re.search(r"(\d+) netlists; (.*)\n(\d+) faults", done.stdout)
+    if counted:
+        whole = sum(int(number) for number in re.findall(r"(\d+) ends -> ends", counted[2]))
+        ANSWERS.append(f"netlists {whole} compared, {counted[3]} other, {int(counted[1]) - whole} without an answer")
     if done.returncode:
         yield "\n".join(done.stdout.strip().split("\n")[:12]) or done.stderr[-400:]
+
+
+def words(before, after, base, branch):
+    programs = {"BEFORE": os.path.join(before, "bin", "circuit-spice"), "OURS": os.path.join(after, "bin", "circuit-spice")}
+    done = subprocess.run([sys.executable, "-B", os.path.join(HERE, "said.py")], env=os.environ | programs, capture_output=True, text=True)
+    last = done.stdout.strip().split("\n")[-1]
+    print("   " + (last or done.stderr[-400:]))
+    counted = re.search(r"^(\d+) runs.*?: (.*) by BEFORE; (\d+) words", last)
+    if counted:
+        taken = sum(int(number) for number in re.findall(r"(\d+) taken", counted[2]))
+        ANSWERS.append(f"words {taken} compared, {counted[3]} other, {int(counted[1]) - taken} without an answer")
+    if done.returncode:
+        yield done.stdout[:1500] or done.stderr[-400:]
 
 
 def corpus(before, after, base, branch):
@@ -206,7 +228,19 @@ def corpus(before, after, base, branch):
         return
     moved = sorted(set(tables[1]) - set(tables[0]))
     print(f"   {len(tables[0]) - 1} verdicts, {len(moved)} other")
+    silent = sum(line.startswith("refused") for line in tables[0])
+    ANSWERS.append(f"corpus {len(tables[0]) - 1 - silent} compared, {len(moved)} other, {silent} refused")
     yield from (f"another verdict: {line[:200]}" for line in moved[:12])
+
+
+def coverage(before, after, base, branch):
+    programs = {"BEFORE": os.path.join(before, "bin", "circuit-spice"), "OURS": os.path.join(after, "bin", "circuit-spice")}
+    done = subprocess.run([sys.executable, "-B", os.path.join(HERE, "coverage.py")], env=os.environ | programs, capture_output=True, text=True)
+    last = done.stdout.strip().split("\n")[-1]
+    print("   " + (last or done.stderr[-400:]))
+    ANSWERS.append("coverage " + last.partition(": ")[2])
+    if done.returncode:
+        yield done.stdout[:1500] or done.stderr[-400:]
 
 
 def ledger(before, after, base, branch):
@@ -271,6 +305,7 @@ def main():
             red.append(part)
             print(f"   RED {fault}", flush=True)
     counted = collections.Counter(red)
+    print("== answers on both sides: " + "; ".join(ANSWERS or ["none asked"]))
     print("== " + ("nothing RED" if not red else ", ".join(f"{part} {number} RED" for part, number in counted.items())))
     return bool(red)
 

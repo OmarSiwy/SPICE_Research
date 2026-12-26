@@ -2,31 +2,34 @@
  "commit": "3dbc33f5b0d0755edb4c8c3ff28918be17e23e52",
  "lines": {
   "typed.small": {
-   "instructions": 134842432,
-   "memory": 16.83984375,
+   "instructions": 134218722,
+   "memory": 17.91015625,
    "counts": {
     "prints": "88871d56a102",
     "exit": 0
    },
-   "answers": "f94e0db41559"
+   "answers": "f94e0db41559",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.monte_carlo": {
-   "instructions": 7784460025,
-   "memory": 17.5859375,
+   "instructions": 7762246300,
+   "memory": 17.84375,
    "counts": {
-    "prints": "a03b9322a6b2",
+    "prints": "a6f5a57884ac",
     "exit": 0
    },
-   "answers": "f8dc181d8c23"
+   "answers": "f8dc181d8c23",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.step": {
-   "instructions": 2771203531,
-   "memory": 17.57421875,
+   "instructions": 2758644241,
+   "memory": 17.59375,
    "counts": {
-    "prints": "f032805014b5",
+    "prints": "febb4cdca0e2",
     "exit": 0
    },
-   "answers": "5f2620981fb5"
+   "answers": "5f2620981fb5",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.kit": {
    "instructions": 171468946,
@@ -38,22 +41,24 @@
    "answers": "445fd602d9e3"
   },
   "typed.rare": {
-   "instructions": 4085801,
-   "memory": 17.01171875,
+   "instructions": 4036864,
+   "memory": 17.875,
    "counts": {
     "prints": "6575b68e71ef",
     "exit": 0
    },
-   "answers": "9e3e8e3462d1"
+   "answers": "9e3e8e3462d1",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.periodic": {
-   "instructions": 17034722,
-   "memory": 17.546875,
+   "instructions": 17009322,
+   "memory": 17.92578125,
    "counts": {
     "prints": "498283fde3bd",
     "exit": 0
    },
-   "answers": "e97cf44f7839"
+   "answers": "e97cf44f7839",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.balance": {
    "instructions": 796929059,
@@ -93,104 +98,114 @@
    "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output"
   },
   "typed.cards": {
-   "instructions": 614602771,
-   "memory": 17.58984375,
+   "instructions": 613887746,
+   "memory": 17.04296875,
    "counts": {
     "prints": "0860be17de15",
     "exit": 0
    },
-   "answers": "a29da1d39323"
+   "answers": "a29da1d39323",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.coils": {
-   "instructions": 70949542,
-   "memory": 17.671875,
+   "instructions": 70778796,
+   "memory": 17.875,
    "counts": {
     "prints": "7ea18c1b17c0",
     "exit": 0
    },
    "answers": "1af311bc6a53",
-   "expected": "the columns are named without a walk through all names, by names-linear (9d88913e)"
+   "expected": "the columns are named without a walk through all names, by names-linear (9d88913e); by the cleanup's first merge (c8a36f95)"
   },
   "typed.vias": {
-   "instructions": 55584496,
-   "memory": 17.57421875,
+   "instructions": 55379818,
+   "memory": 17.78125,
    "counts": {
     "prints": "3e4233ea6f6d",
     "exit": 0
    },
-   "answers": "39bf3bb398b1"
+   "answers": "39bf3bb398b1",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.switches": {
-   "instructions": 3440762348,
-   "memory": 144.734375,
+   "instructions": 3425508688,
+   "memory": 143.39453125,
    "counts": {
     "prints": "52cd62403685",
     "exit": 0
    },
-   "answers": "9507460ab0f8"
+   "answers": "9507460ab0f8",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.lines": {
-   "instructions": 1130169523,
-   "memory": 20.7734375,
+   "instructions": 1128324453,
+   "memory": 19.671875,
    "counts": {
     "prints": "321a7bce14ae",
     "exit": 0
    },
-   "answers": "e74457f0c40f"
+   "answers": "e74457f0c40f",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.network": {
-   "instructions": 1094610729,
-   "memory": 32.84765625,
+   "instructions": 1093466367,
+   "memory": 31.96875,
    "counts": {
     "prints": "c519ac31c521",
     "exit": 0
    },
-   "answers": "b4d65f061dbd"
+   "answers": "b4d65f061dbd",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.coupled": {
-   "instructions": 629472409,
-   "memory": 27.08203125,
+   "instructions": 627743251,
+   "memory": 26.13671875,
    "counts": {
     "prints": "de7ad9059bc9",
     "exit": 0
    },
-   "answers": "25e3302e1bd3"
+   "answers": "25e3302e1bd3",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "read.plain": {
-   "instructions": 913272062,
-   "memory": 143.8203125,
+   "instructions": 910486498,
+   "memory": 142.953125,
    "counts": {
     "prints": "ab88ca21d8dd",
     "exit": 0
    },
-   "answers": "da39a3ee5e6b"
+   "answers": "da39a3ee5e6b",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "read.called": {
-   "instructions": 112015611,
-   "memory": 17.11328125,
+   "instructions": 111040064,
+   "memory": 17.6484375,
    "counts": {
     "prints": "58e1cc355f90",
     "exit": 0
    },
-   "answers": "da39a3ee5e6b"
+   "answers": "da39a3ee5e6b",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.names": {
-   "instructions": 74915973,
-   "memory": 17.43359375,
+   "instructions": 74499328,
+   "memory": 17.75390625,
    "counts": {
     "prints": "b679c1f57ba8",
     "exit": 0
    },
-   "answers": "fa83b8bd6741"
+   "answers": "fa83b8bd6741",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.found": {
-   "instructions": 8423243407,
-   "memory": 68.6796875,
+   "instructions": 7876387976,
+   "memory": 67.1640625,
    "counts": {
     "prints": "3b199074e512",
     "exit": 0
    },
-   "answers": "e254e62d875a"
+   "answers": "e254e62d875a",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.measured, raw": {
    "instructions": 6548051256,
@@ -230,22 +245,24 @@
    "answers": "ce1f868db07b"
   },
   "typed.opamp_two_stage.op": {
-   "instructions": 2516651,
-   "memory": 17.4765625,
+   "instructions": 2499702,
+   "memory": 17.890625,
    "counts": {
     "prints": "55cc9dda8df9",
     "exit": 0
    },
-   "answers": "3975f6faa652"
+   "answers": "3975f6faa652",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.filter_bank_1k.noise": {
-   "instructions": 347875848,
-   "memory": 43.55078125,
+   "instructions": 347151876,
+   "memory": 42.5,
    "counts": {
     "prints": "ddc49fd74468",
     "exit": 0
    },
-   "answers": "67a974d3f05b"
+   "answers": "67a974d3f05b",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.sense_amp_column.tran": {
    "instructions": 4552111858,
@@ -489,8 +506,8 @@
    "answers": "0719d4ad5158"
   },
   "op_chain_1k.op, waves": {
-   "instructions": 12709632,
-   "memory": 17.5078125,
+   "instructions": 12662867,
+   "memory": 17.68359375,
    "counts": {
     "unknowns": "504,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -500,7 +517,8 @@
     "evaluation": "bsim4va kernel 1000 bsim4va_bench",
     "exit": 0
    },
-   "answers": "27fe0d8ff871"
+   "answers": "27fe0d8ff871",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "logic_1k, torn": {
    "instructions": 2308641728,
@@ -547,8 +565,8 @@
    "answers": "7e5ed9c52069"
   },
   "jge.tran": {
-   "instructions": 8491945171,
-   "memory": 17.66796875,
+   "instructions": 8467117272,
+   "memory": 17.875,
    "counts": {
     "unknowns": "243,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -558,7 +576,8 @@
     "evaluation": "mos3 kernel 348 mos3_bare",
     "exit": 0
    },
-   "answers": "7192048e8e8f"
+   "answers": "7192048e8e8f",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "charge_pump.tran": {
    "instructions": 1452231203,
@@ -691,8 +710,8 @@
    "answers": "1185723d2026"
   },
   "ladder_20.tran": {
-   "instructions": 2302268,
-   "memory": 17.515625,
+   "instructions": 2288523,
+   "memory": 17.8828125,
    "counts": {
     "unknowns": "22,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -701,11 +720,12 @@
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "exit": 0
    },
-   "answers": "945108c60b79"
+   "answers": "945108c60b79",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "opamp_macromodel.ac": {
-   "instructions": 1485974,
-   "memory": 17.1875,
+   "instructions": 1473333,
+   "memory": 17.78515625,
    "counts": {
     "unknowns": "14,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -715,7 +735,8 @@
     "evaluation": "vccs vera 1 vccs, vcvs vera 2 vcvs, diode kernel 2 diode_bare",
     "exit": 0
    },
-   "answers": "7e6db16f01a5"
+   "answers": "7e6db16f01a5",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "dc_sweep_64.dc": {
    "instructions": 23265756,
@@ -732,8 +753,8 @@
    "answers": "9f1ea5421192"
   },
   "rlc.tran": {
-   "instructions": 1546514,
-   "memory": 17.55078125,
+   "instructions": 1530887,
+   "memory": 17.80859375,
    "counts": {
     "unknowns": "5,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -743,7 +764,8 @@
     "evaluation": "lrs hand_written 1 lrs",
     "exit": 0
    },
-   "answers": "026daf4ddeef"
+   "answers": "026daf4ddeef",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "op_mesh_1k_shuffled.op": {
    "instructions": 142247965,
@@ -761,8 +783,8 @@
    "answers": "9caef0180c4f"
   },
   "opamp_two_stage.op": {
-   "instructions": 1547225,
-   "memory": 17.30078125,
+   "instructions": 1537277,
+   "memory": 17.59375,
    "counts": {
     "unknowns": "10,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -772,11 +794,12 @@
     "evaluation": "bsim4va kernel 8 bsim4va_bench",
     "exit": 0
    },
-   "answers": "ccc275c48024"
+   "answers": "ccc275c48024",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "ac_cs_1001.ac": {
-   "instructions": 3751119,
-   "memory": 17.46484375,
+   "instructions": 3741627,
+   "memory": 18.09765625,
    "counts": {
     "unknowns": "5,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -786,11 +809,12 @@
     "evaluation": "bsim4va kernel 1 bsim4va_bench",
     "exit": 0
    },
-   "answers": "c9196f054e75"
+   "answers": "c9196f054e75",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "op_chain_100.op": {
-   "instructions": 1913906,
-   "memory": 17.53515625,
+   "instructions": 1901605,
+   "memory": 17.95703125,
    "counts": {
     "unknowns": "54,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -800,11 +824,12 @@
     "evaluation": "bsim4va kernel 100 bsim4va_bench",
     "exit": 0
    },
-   "answers": "e7922f9109f0"
+   "answers": "e7922f9109f0",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "jfet_preamp.op": {
-   "instructions": 717711,
-   "memory": 16.78125,
+   "instructions": 709230,
+   "memory": 17.9140625,
    "counts": {
     "unknowns": "16,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -814,11 +839,12 @@
     "evaluation": "jfet vera 2 jfet",
     "exit": 0
    },
-   "answers": "eb245f9a389e"
+   "answers": "eb245f9a389e",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "ldo_load_step.op": {
-   "instructions": 1018082,
-   "memory": 17.22265625,
+   "instructions": 1006167,
+   "memory": 17.65625,
    "counts": {
     "unknowns": "13,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -828,7 +854,8 @@
     "evaluation": "vccs vera 1 vccs, mos1 kernel 7 mos1_oxide",
     "exit": 0
    },
-   "answers": "ffc6ab884440"
+   "answers": "ffc6ab884440",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "mesh_100.tran": {
    "instructions": 173688376,
@@ -860,8 +887,8 @@
    "answers": "9747b7dcda5b"
   },
   "gilbert_mixer.noise": {
-   "instructions": 1768984,
-   "memory": 17.47265625,
+   "instructions": 1754636,
+   "memory": 17.35546875,
    "counts": {
     "unknowns": "37,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -871,11 +898,12 @@
     "evaluation": "lrs hand_written 2 lrs, gummel_poon kernel 6 gummel_poon_npn_plain",
     "exit": 0
    },
-   "answers": "4c188257a868"
+   "answers": "4c188257a868",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "opamp_two_stage.noise": {
-   "instructions": 2030244,
-   "memory": 16.86328125,
+   "instructions": 2017396,
+   "memory": 17.75,
    "counts": {
     "unknowns": "10,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -885,7 +913,8 @@
     "evaluation": "bsim4va kernel 8 bsim4va_bench",
     "exit": 0
    },
-   "answers": "e15799e38824"
+   "answers": "e15799e38824",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "mesh_16.tran": {
    "instructions": 39267677,
@@ -918,8 +947,8 @@
    "answers": "b757854cdc7f"
   },
   "rc.tran": {
-   "instructions": 1345779,
-   "memory": 17.4921875,
+   "instructions": 1332162,
+   "memory": 17.95703125,
    "counts": {
     "unknowns": "3,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -928,11 +957,12 @@
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "exit": 0
    },
-   "answers": "ba7c7c2d29e4"
+   "answers": "ba7c7c2d29e4",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "lna_sige.op": {
-   "instructions": 1517755,
-   "memory": 17.078125,
+   "instructions": 1508004,
+   "memory": 17.6328125,
    "counts": {
     "unknowns": "36,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -942,11 +972,12 @@
     "evaluation": "lrs hand_written 3 lrs, vbic13_4t vera 2 vbic13_4t",
     "exit": 0
    },
-   "answers": "e39f6e583b72"
+   "answers": "e39f6e583b72",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "ldo_load_step.ac": {
-   "instructions": 2855362,
-   "memory": 17.22265625,
+   "instructions": 2837991,
+   "memory": 17.4609375,
    "counts": {
     "unknowns": "13,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -956,11 +987,12 @@
     "evaluation": "vccs vera 1 vccs, mos1 kernel 7 mos1_oxide",
     "exit": 0
    },
-   "answers": "0ad65b27c91d"
+   "answers": "0ad65b27c91d",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "mcnc_rca.tran": {
-   "instructions": 17540219,
-   "memory": 17.2265625,
+   "instructions": 17518275,
+   "memory": 17.953125,
    "counts": {
     "unknowns": "32,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -970,11 +1002,12 @@
     "evaluation": "gummel_poon kernel 11 gummel_poon_npn_base",
     "exit": 0
    },
-   "answers": "d46ebb81be99"
+   "answers": "d46ebb81be99",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "gm17.tran": {
-   "instructions": 33922139,
-   "memory": 17.53125,
+   "instructions": 33822808,
+   "memory": 17.48828125,
    "counts": {
     "unknowns": "148,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -984,7 +1017,8 @@
     "evaluation": "mos3 kernel 56 mos3_plain",
     "exit": 0
    },
-   "answers": "3326c6441d41"
+   "answers": "3326c6441d41",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "grid_ac_1k.ac": {
    "instructions": 213572806,
@@ -1015,8 +1049,8 @@
    "answers": "a3581cf43be6"
   },
   "sense_amp_column.op": {
-   "instructions": 315722269,
-   "memory": 17.60546875,
+   "instructions": 315264047,
+   "memory": 17.2421875,
    "counts": {
     "unknowns": "4782,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1026,11 +1060,12 @@
     "evaluation": "bsim4va kernel 12360 bsim4va_bench",
     "exit": 0
    },
-   "answers": "e59f063cb701"
+   "answers": "e59f063cb701",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "jfet_preamp.noise": {
-   "instructions": 1103315,
-   "memory": 17.52734375,
+   "instructions": 1093263,
+   "memory": 17.015625,
    "counts": {
     "unknowns": "16,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -1040,11 +1075,12 @@
     "evaluation": "jfet vera 2 jfet",
     "exit": 0
    },
-   "answers": "60d8410f7387"
+   "answers": "60d8410f7387",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "ldo_load_step.noise": {
-   "instructions": 1524377,
-   "memory": 17.33203125,
+   "instructions": 1507388,
+   "memory": 17.96875,
    "counts": {
     "unknowns": "13,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -1054,11 +1090,12 @@
     "evaluation": "vccs vera 1 vccs, mos1 kernel 7 mos1_oxide",
     "exit": 0
    },
-   "answers": "ca2e406013af"
+   "answers": "ca2e406013af",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "jfet_preamp.ac": {
-   "instructions": 1958840,
-   "memory": 17.51953125,
+   "instructions": 1948656,
+   "memory": 17.95703125,
    "counts": {
     "unknowns": "16,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -1068,11 +1105,12 @@
     "evaluation": "jfet vera 2 jfet",
     "exit": 0
    },
-   "answers": "9d6c9dc754c3"
+   "answers": "9d6c9dc754c3",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "one_transistor.tran": {
-   "instructions": 3372533,
-   "memory": 17.42578125,
+   "instructions": 3357713,
+   "memory": 17.83203125,
    "counts": {
     "unknowns": "6,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1082,11 +1120,12 @@
     "evaluation": "bsim4va kernel 1 bsim4va_bench",
     "exit": 0
    },
-   "answers": "1c72d389ebdd"
+   "answers": "1c72d389ebdd",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "adder_monte_carlo.op": {
-   "instructions": 4773924,
-   "memory": 17.5,
+   "instructions": 4755644,
+   "memory": 17.8515625,
    "counts": {
     "unknowns": "116,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1096,11 +1135,12 @@
     "evaluation": "bsim4va kernel 224 bsim4va_bench",
     "exit": 0
    },
-   "answers": "6aedd78867c5"
+   "answers": "6aedd78867c5",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "bandgap.dc": {
-   "instructions": 10673443,
-   "memory": 17.484375,
+   "instructions": 10661622,
+   "memory": 17.640625,
    "counts": {
     "unknowns": "13,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1110,11 +1150,12 @@
     "evaluation": "mos1 kernel 3 mos1_oxide, gummel_poon kernel 2 gummel_poon_npn_plain",
     "exit": 0
    },
-   "answers": "c8fafff32d76"
+   "answers": "c8fafff32d76",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "snap.tran": {
-   "instructions": 15090220,
-   "memory": 17.47265625,
+   "instructions": 15071669,
+   "memory": 17.5625,
    "counts": {
     "unknowns": "10,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1124,7 +1165,8 @@
     "evaluation": "bsim4va kernel 12 bsim4va_bench",
     "exit": 0
    },
-   "answers": "6ef08574c971"
+   "answers": "6ef08574c971",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "mesh_16_stiff.tran": {
    "instructions": 38977979,
@@ -1287,8 +1329,8 @@
    "answers": "d5601ccd0d37"
   },
   "active_filter.tran": {
-   "instructions": 26870060,
-   "memory": 17.20703125,
+   "instructions": 26782926,
+   "memory": 17.78125,
    "counts": {
     "unknowns": "17,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1298,11 +1340,12 @@
     "evaluation": "vccs vera 3 vccs, vcvs vera 3 vcvs",
     "exit": 0
    },
-   "answers": "9c47447dce0f"
+   "answers": "9c47447dce0f",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "active_filter.ac": {
-   "instructions": 2469976,
-   "memory": 17.47265625,
+   "instructions": 2459085,
+   "memory": 17.62109375,
    "counts": {
     "unknowns": "17,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -1312,11 +1355,12 @@
     "evaluation": "vccs vera 3 vccs, vcvs vera 3 vcvs",
     "exit": 0
    },
-   "answers": "458194acab13"
+   "answers": "458194acab13",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "mosrect.tran": {
-   "instructions": 43288704,
-   "memory": 17.55078125,
+   "instructions": 43154230,
+   "memory": 17.875,
    "counts": {
     "unknowns": "22,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1326,11 +1370,12 @@
     "evaluation": "lrs hand_written 2 lrs, cccs vera 1 cccs, vcvs vera 1 vcvs, mos2 kernel 4 mos2_ends",
     "exit": 0
    },
-   "answers": "556af5750721"
+   "answers": "556af5750721",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "pump.tran": {
-   "instructions": 18970519,
-   "memory": 17.19921875,
+   "instructions": 18900671,
+   "memory": 17.66796875,
    "counts": {
     "unknowns": "6,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1340,11 +1385,12 @@
     "evaluation": "mos2 kernel 1 mos2_ends",
     "exit": 0
    },
-   "answers": "132a971e2d23"
+   "answers": "132a971e2d23",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "ring.tran": {
-   "instructions": 332177429,
-   "memory": 17.625,
+   "instructions": 331636432,
+   "memory": 17.703125,
    "counts": {
     "unknowns": "87,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1354,11 +1400,12 @@
     "evaluation": "mos2 kernel 34 mos2_ends",
     "exit": 0
    },
-   "answers": "4b9571a68dcf"
+   "answers": "4b9571a68dcf",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "cram.tran": {
-   "instructions": 422665696,
-   "memory": 17.6171875,
+   "instructions": 421575662,
+   "memory": 17.8046875,
    "counts": {
     "unknowns": "164,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1368,11 +1415,12 @@
     "evaluation": "mos2 kernel 60 mos2_ends",
     "exit": 0
    },
-   "answers": "6bd2d9220ceb"
+   "answers": "6bd2d9220ceb",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "toronto.tran": {
-   "instructions": 231688328,
-   "memory": 17.61328125,
+   "instructions": 231111074,
+   "memory": 17.6640625,
    "counts": {
     "unknowns": "152,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1382,7 +1430,8 @@
     "evaluation": "mos3 vera 58 mos3",
     "exit": 0
    },
-   "answers": "ce035d9f4679"
+   "answers": "ce035d9f4679",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "pll_with_loop.tran": {
    "instructions": 17951896895,
@@ -1399,8 +1448,8 @@
    "answers": "21b2b40112f6"
   },
   "e1480.tran": {
-   "instructions": 98611958,
-   "memory": 17.3984375,
+   "instructions": 98450778,
+   "memory": 17.9375,
    "counts": {
     "unknowns": "204,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1410,7 +1459,8 @@
     "evaluation": "diode vera 49 diode, mos2 vera 28 mos2",
     "exit": 0
    },
-   "answers": "af784165a80f"
+   "answers": "af784165a80f",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "clock_tree.tran": {
    "instructions": 2413289686,
@@ -1477,6 +1527,16 @@
    },
    "answers": "bed0cc22d126",
    "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output"
+  },
+  "typed.saved": {
+   "instructions": 59800032,
+   "memory": 17.65625,
+   "counts": {
+    "prints": "5aa933a6a0bd",
+    "exit": 0
+   },
+   "answers": "a80787a3aee0",
+   "expected": "by the cleanup's first merge (c8a36f95)"
   }
  }
 }

@@ -81,6 +81,11 @@ def coupled():
     return "Thirty coils in pairs, at fifteen nodes of a mesh\nv1 s 0 pulse(0 1 0.1n 0.1n 0.1n 2n 5n)\nrs s n0_0 5\n" + mesh + pairs + ".save v(n59_59) v(q0)\n.tran 20p 1n\n.end\n"
 
 
+def saved():
+    return ("Three thousand nodes, each saved by a card of its own, and three hundred values inside diodes\n.model dm d is=1e-14\nv1 n0 0 1\n" + each(3000, lambda k: f"r{k} n{k - 1} n{k} 10\n.save v(n{k})\n")
+            + each(300, lambda k: f"d{k} n{10 * k} 0 dm\n.save @d{k}[vd]\n") + ".save i(v1)\n.op\n.end\n")
+
+
 def plain():
     return "Twenty megabytes of plain elements: read and built, not run\n" + each(400_000, lambda k: f"r{k} n{k} n{k + 1} {1 + k % 97}.{k % 10}k\nc{k} n{k + 1} 0 {k % 89 + 1}f\n") + "v1 n1 0 1\n.op\n.end\n"
 
@@ -91,4 +96,4 @@ def called():
             + each(10_000, lambda k: f"x{k} p{k} p{k + 1} 0 cell w={1 + k % 50} c={1 + k % 7}f\n") + "v1 p1 0 1\n.op\n.end\n")
 
 
-MADE = {f"{one.__name__}.cir": one for one in (poles, measured, columns, cards, coils, names, found, vias, switches, lines, network, coupled, plain, called)}
+MADE = {f"{one.__name__}.cir": one for one in (poles, measured, columns, cards, coils, names, found, vias, switches, lines, network, coupled, plain, called, saved)}
