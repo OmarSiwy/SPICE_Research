@@ -51,4 +51,18 @@ def switches():
             + each(400, lambda k: f"rd{k} c g{k} {1 + k % 7}k\ncg{k} g{k} 0 {1 + k % 5}p\ns{k} vdd o{k} g{k} 0 sw1\nro{k} o{k} 0 10k\nco{k} o{k} 0 0.1p\n") + ".tran 1n 1u\n.print tran v(o1) v(o400)\n.end\n")
 
 
-MADE = {f"{one.__name__}.cir": one for one in (poles, measured, cards, coils, names, found, vias, switches)}
+def lines():
+    return ("A line without loss and two that lose, each at its own ends: 200 delays, so what is older than the longest is forgotten many times\nv1 s 0 pulse(0 1 1n 0.1n 0.1n 5n 13n)\n"
+            "r1 s a 50\nt1 a 0 b 0 z0=50 td=1n\nr2 b 0 75\nc2 b 0 1p\n.model trace ltra r=20 l=300n c=120p len=0.3\nr3 s c 50\no1 c 0 d 0 trace\nr4 d 0 60\n"
+            ".model cable txl r=40 l=250n c=100p length=0.5\nr5 s e 30\ny1 e 0 f 0 cable\nr6 f 0 1k\nc6 f 0 0.5p\n.tran 20p 500n\n.print tran v(b) v(d) v(f)\n.end\n")
+
+
+def network():
+    node = lambda row, column: f"n{row}_{column}"
+    return ("A linear net of 512 nodes and a coil that starts from given volts\nv1 s 0 pulse(1 0 1n 0.1n 0.1n 3n 8n)\nl1 s n0_0 2n\n"
+            + "".join(f"c{r}_{c} {node(r, c)} 0 {20 + (r * c) % 9}f\n" + (f"rh{r}_{c} {node(r, c)} {node(r, c + 1)} {90 + (r + c) % 7}\n" if c < 31 else "") + (f"rv{r}_{c} {node(r, c)} {node(r + 1, c)} {100 + r}\n" if r < 15 else "")
+                      for r in range(16) for c in range(32))
+            + "rload n15_31 0 1k\n.ic v(s)=1 " + " ".join(f"v({node(r, c)})=0.8" for r in range(16) for c in range(0, 32, 4)) + "\n.tran 20p 20n uic\n.print tran v(n0_0) v(n15_31)\n.end\n")
+
+
+MADE = {f"{one.__name__}.cir": one for one in (poles, measured, cards, coils, names, found, vias, switches, lines, network)}

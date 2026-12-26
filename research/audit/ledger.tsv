@@ -13,6 +13,8 @@ typed.cards	command	cards.cir
 typed.coils	command	coils.cir	
 typed.vias	command	vias.cir	
 typed.switches	command	switches.cir	
+typed.lines	command	lines.cir	
+typed.network	command	network.cir	
 typed.names	command	names.cir	
 typed.found	command	found.cir	
 typed.measured, raw	command	measured.cir	format=raw
