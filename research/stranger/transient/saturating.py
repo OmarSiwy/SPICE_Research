@@ -45,8 +45,17 @@ def draw(seed):
         cards += f"cf{k} o{k} {inner} {cf!r}\nci{k} g{k} 0 {ci!r}\ncs{k} {near} {inner} {cs!r}\n"
         above = lambda g: cf * (middle + swing * curve(steep * (g - center)) - g) + cs * (volts - g) - ci * g
         ends = [(cf * (middle + sign * swing) + cs * volts) / (cf + cs + ci) + sign * 1e-9 for sign in (-1, 1)]
-        reach = 40 / abs(steep)
-        marks = sorted({*ends, *(min(ends[1], max(ends[0], center + reach * (step / 200 - 1))) for step in range(401))})
+        # Between its ends the curve less the line turns twice at most: it is convex on one side of the center and concave on the other.
+        marks = {*ends}
+        for end, sign in zip(ends, (-1, 1) if steep > 0 else (1, -1)):
+            low, high = min(end, center), max(end, center)
+            if not ends[0] < center < ends[1]:
+                low, high, sign = *ends, 1 if (center < ends[0]) == (steep > 0) else -1
+            for _ in range(300):
+                third = (high - low) / 3
+                low, high = (low + third, high) if sign * above(low + third) < sign * above(high - third) else (low, high - third)
+            marks.add(low)
+        marks = sorted(marks)
         roots = [g for g in marks if above(g) == 0]
         for low, high in zip(marks, marks[1:]):
             if above(low) * above(high) < 0:
