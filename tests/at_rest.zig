@@ -21,9 +21,9 @@ const probe = @import("probe");
 const run = @import("run");
 
 const ground = core.circuit.ground;
+const P = device.Parameter;
 
 const Complex = std.math.Complex(f64);
-const P = device.Parameter;
 
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
@@ -63,9 +63,11 @@ const shares = [_]struct { []const u8, usize, f64 }{
     .{ "vdmos", 0, 0.9940 },
 };
 
-/// The kinds whose curve is another a nanovolt from rest, by how much of the admittance: under its threshold the power MOS saturates at 3e-8 V,
-/// and BSIM3-SOI DD has a slope of its own at 0 V alone, 2.7e-3 from that of a picovolt; both are so in ngspice 47.
-const bends = [_]struct { []const u8, f64 }{ .{ "vdmos", 1e-3 }, .{ "b3soidd", 4e-3 } };
+/// The kinds and cards whose curve is another a nanovolt from rest, by how much of the admittance; all four are so in ngspice 47. Under its
+/// threshold the power MOS saturates at 3e-8 V. BSIM3-SOI DD has a slope of its own at 0 V alone, 2.7e-3 from that of a picovolt. The weak
+/// inversion of BSIM1 brings some microamperes within 1e-16 V, a jump, so its slope at 0 V is as good as none; ngspice writes another by hand.
+/// BSIM2 goes near and under its threshold by the root of the drain's volts.
+const bends = [_]struct { []const u8, usize, f64 }{ .{ "vdmos", 0, 1e-3 }, .{ "b3soidd", 0, 4e-3 }, .{ "bsim1", 2, 1 }, .{ "bsim2", 0, 3e-3 } };
 
 /// How far from 0 V a circuit at rest may be, behind all its resistors: a leak of 1e-12 S has it at 5e-8.
 const rest = 1e-6;
@@ -207,7 +209,7 @@ test "at rest a device has the admittance it has beside rest, seen from its drai
         const card = try std.mem.concat(gpa, P, &.{ given, if (polarity < 0) &.{.{ .name = "type", .value = -1 }} else &.{} });
         defer gpa.free(card);
         const near = for (bends) |known| {
-            if (std.mem.eql(u8, known[0], @tagName(kind))) break known[1];
+            if (known[1] == number and std.mem.eql(u8, known[0], @tagName(kind))) break known[2];
         } else 1e-6;
         for ([_]usize{ 0, 2 }) |port| for (gates) |gate| {
             const seen = try admittance(gpa, kind, card, port, gate, 0) orelse continue;
@@ -215,7 +217,8 @@ test "at rest a device has the admittance it has beside rest, seen from its drai
             const below = try admittance(gpa, kind, card, port, gate, -1e-9) orelse continue;
             for (seen, above, below, hertz) |one, over, under, at| {
                 const off = @min(over.sub(one).magnitude(), under.sub(one).magnitude()) / @max(one.magnitude(), over.magnitude(), 1e-12);
-                if (off <= near) continue;
+                // The slope of a charge a nanovolt from rest is a difference of near numbers in BSIM3, good to 1e-4; ngspice's own as well.
+                if (off <= if (at == hertz[0]) near else @max(near, 1e-4)) continue;
                 std.debug.print("{t}, card {d}, type {d}, terminal {d}, {d} V at the gate, {e} Hz: {e} S at rest, {e} and {e} beside it\n", .{ kind, number, polarity, port, gate, at, one.magnitude(), over.magnitude(), under.magnitude() });
                 wrong += 1;
             }
