@@ -1,4 +1,4 @@
-//! Placement: a machine file, problem features, the accuracy contract and
+//! Placement: a machine file, problem features and
 //! the caller's pins in; one plan out. A pure function: it takes no clock,
 //! no allocator and no `std.Io`, reads no global, and keeps no record of an
 //! earlier call, so the same inputs give the same plan on every run and
@@ -19,8 +19,8 @@
 //! Contents:
 //! - `pub const Error`: why a pin was refused.
 //! - `pub const Refusal = struct`: the pin that was refused.
-//! - `pub fn place(machine: *const Machine, features: *const Features, contract: Contract, overrides: Overrides) Error!Plan`
-//! - `pub fn refusal(machine: *const Machine, features: *const Features, contract: Contract, overrides: Overrides) ?Refusal`
+//! - `pub fn place(machine: *const Machine, features: *const Features, overrides: Overrides) Error!Plan`
+//! - `pub fn refusal(machine: *const Machine, features: *const Features, overrides: Overrides) ?Refusal`
 //! - `pub fn windowWidth(cores: u32) u32`: the time steps a window would iterate together.
 //! - `pub fn modelWidths(plan: *const Plan, machine: *const Machine, models: []const ModelCount, widths: []exec.Width) void`
 
@@ -42,9 +42,7 @@ const Host = machine_file.Host;
 const SolveFormRow = machine_file.SolveFormRow;
 const Features = describing.Features;
 const ModelCount = describing.ModelCount;
-const Class = registered.Class;
 const Item = registered.Item;
-const Contract = registered.Contract;
 const Plan = planning.Plan;
 const Field = planning.Field;
 const Reason = planning.Reason;
@@ -53,8 +51,6 @@ const Precision = core.precision.Precision;
 
 /// Why a pin was refused. No plan is returned; nothing is replaced silently.
 pub const Error = error{
-    /// The accuracy contract does not allow the class of the pinned value.
-    PinForbidden,
     /// The pinned field does not apply to this query (dense LU on a system
     /// past its size), or the pin contradicts another choice of the same
     /// plan.
@@ -94,18 +90,18 @@ const card_window_max = 16;
 /// Asserts that `machine_file.flaw(machine)` is null, that `features.lanes`,
 /// `time_steps`, `samples` and `unknowns` are at least 1, and that the
 /// three shares lie in 0 to 1.
-pub fn place(machine: *const Machine, features: *const Features, contract: Contract, overrides: Overrides) Error!Plan {
+pub fn place(machine: *const Machine, features: *const Features, overrides: Overrides) Error!Plan {
     var plan: Plan = undefined;
     var at: Field = .technique;
-    try build(&plan, &at, machine, features, contract, overrides);
+    try build(&plan, &at, machine, features, overrides);
     return plan;
 }
 
 /// The pin `place` would refuse for these inputs, or null when it returns a plan.
-pub fn refusal(machine: *const Machine, features: *const Features, contract: Contract, overrides: Overrides) ?Refusal {
+pub fn refusal(machine: *const Machine, features: *const Features, overrides: Overrides) ?Refusal {
     var plan: Plan = undefined;
     var at: Field = .technique;
-    build(&plan, &at, machine, features, contract, overrides) catch |cause| return .{ .field = at, .cause = cause };
+    build(&plan, &at, machine, features, overrides) catch |cause| return .{ .field = at, .cause = cause };
     return null;
 }
 
@@ -131,7 +127,7 @@ pub fn windowWidth(cores: u32) u32 {
 
 /// The spine: the combination, then the placement, then the estimate.
 /// `at` names the field being decided when an error returns.
-fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Features, contract: Contract, overrides: Overrides) Error!void {
+fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Features, overrides: Overrides) Error!void {
     assert(machine_file.flaw(machine) == null);
     assert(features.lanes >= 1);
     assert(features.time_steps >= 1);
@@ -141,8 +137,8 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
         assert(share >= 0);
         assert(share <= 1);
     }
-    try combine(plan, at, features, contract, overrides);
-    try locate(plan, at, machine, features, contract, overrides);
+    try combine(plan, at, features, overrides);
+    try locate(plan, at, machine, features, overrides);
     const priced = factoring.pricedUnder(features, plan.where.ordering);
     plan.estimate_nanoseconds = estimating.nanoseconds(plan.what.linear, plan.where, machine, &priced);
     plan.evaluate_basis = cost.evaluateBasis(&machine.host, &priced);
@@ -151,7 +147,7 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
 }
 
 /// What is computed. The machine file is not a parameter.
-fn combine(plan: *Plan, at: *Field, features: *const Features, contract: Contract, overrides: Overrides) Error!void {
+fn combine(plan: *Plan, at: *Field, features: *const Features, overrides: Overrides) Error!void {
     const family = features.family;
 
     at.* = .technique;
@@ -161,20 +157,16 @@ fn combine(plan: *Plan, at: *Field, features: *const Features, contract: Contrac
     at.* = .linear;
     // Dense LU, the stand-in for tiny systems, is chosen only by a pin and
     // reorders the elimination against replay.
-    if (overrides.linear == .dense_lu and !contract.allows(.rounding)) return error.PinForbidden;
     if (overrides.linear == .dense_lu and features.unknowns > dense_unknowns_max) return error.PinNotApplicable;
     // The held factor is a transient's, on the host, on a matrix the trial found one for.
-    const holds = overrides.linear == .held_factor or overrides.linear == null and contract.chooses(.held_factor, features);
-    if (overrides.linear == .held_factor) {
-        if (!contract.allows(Item.held_factor.class())) return error.PinForbidden;
-        if (family != .transient or features.held_entries == null) return error.PinNotApplicable;
-    }
+    const holds = overrides.linear == .held_factor or overrides.linear == null and Item.held_factor.chosen(features);
+    if (overrides.linear == .held_factor and (family != .transient or features.held_entries == null)) return error.PinNotApplicable;
     set(plan, .linear, if (overrides.linear == .dense_lu)
         Choice(planning.Linear){ .value = .dense_lu, .class = .rounding, .reason = .pinned }
     else if (holds)
-        try registeredOr(planning.Linear, overrides.linear, .sparse_lu, .held_factor, .held_factor, features, contract)
+        registeredOr(planning.Linear, overrides.linear, .sparse_lu, .held_factor, .held_factor, features)
     else
-        try registeredOr(planning.Linear, overrides.linear, .sparse_lu, .torn_krylov, .torn_krylov, features, contract));
+        registeredOr(planning.Linear, overrides.linear, .sparse_lu, .torn_krylov, .torn_krylov, features));
 
     at.* = .steady;
     const steady: Choice(planning.Steady) = if (family != .periodic)
@@ -200,10 +192,10 @@ fn combine(plan: *Plan, at: *Field, features: *const Features, contract: Contrac
     else if (overrides.initialiser == .none)
         return error.PinNotApplicable
     else
-        try registeredOr(planning.Initialiser, overrides.initialiser, .continuation, .wave_order, .wave_order_start, features, contract));
+        registeredOr(planning.Initialiser, overrides.initialiser, .continuation, .wave_order, .wave_order_start, features));
 
     at.* = .bypass;
-    set(plan, .bypass, try bypassOf(features, contract, overrides));
+    set(plan, .bypass, try bypassOf(features, overrides));
 
     at.* = .estimator;
     set(plan, .estimator, if (features.samples == 1)
@@ -211,23 +203,20 @@ fn combine(plan: *Plan, at: *Field, features: *const Features, contract: Contrac
     else if (overrides.estimator == .none)
         return error.PinNotApplicable
     else
-        try registeredOr(planning.Estimator, overrides.estimator, .independent, .multilevel, .multilevel_monte_carlo, features, contract));
+        registeredOr(planning.Estimator, overrides.estimator, .independent, .multilevel, .multilevel_monte_carlo, features));
 
-    // A sweep's points start from their neighbours wherever the contract
-    // allows a tolerance-class choice; `reference` keeps them cold.
+    // A sweep's points start from their neighbours.
     at.* = .sweep;
-    const warm: Choice(planning.Sweep) = .{ .value = .warm, .class = .tolerance, .reason = .previous_point };
+    const sweep = overrides.sweep orelse .warm;
+    if (features.sweep and sweep == .none) return error.PinNotApplicable;
     set(plan, .sweep, if (!features.sweep)
         try unused(planning.Sweep, overrides.sweep)
-    else if (overrides.sweep) |pin| switch (pin) {
-        .none => return error.PinNotApplicable,
-        .cold => Choice(planning.Sweep){ .value = .cold, .reason = .pinned },
-        .warm => if (contract.allows(.tolerance)) Choice(planning.Sweep){ .value = .warm, .class = .tolerance, .reason = .pinned } else return error.PinForbidden,
-    } else if (contract.allows(.tolerance)) warm else Choice(planning.Sweep){ .value = .cold, .reason = .contract_forbids });
+    else
+        Choice(planning.Sweep){ .value = sweep, .class = if (sweep == .warm) .tolerance else .exact, .reason = if (overrides.sweep == null) .previous_point else .pinned });
 }
 
 /// Where and how the plan's combination, which it reads and does not write, runs.
-fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Features, contract: Contract, overrides: Overrides) Error!void {
+fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Features, overrides: Overrides) Error!void {
     const host = &machine.host;
     const what = plan.what;
 
@@ -235,9 +224,9 @@ fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Feat
     at.* = .unknowns;
     set(plan, .unknowns, try factoring.unknownsOf(problem, overrides));
     at.* = .ordering;
-    const registered_ordering = try registeredOr(planning.Ordering, overrides.ordering, .minimum_degree, .nested_dissection, .nested_dissection, problem, contract);
+    const registered_ordering = registeredOr(planning.Ordering, overrides.ordering, .minimum_degree, .nested_dissection, .nested_dissection, problem);
     const filling = factoring.orderingByCounts(registered_ordering, problem);
-    set(plan, .ordering, try factoring.orderingInLanes(filling, what, problem, contract, overrides));
+    set(plan, .ordering, try factoring.orderingInLanes(filling, what, problem, overrides));
     const priced = factoring.pricedUnder(problem, plan.where.ordering);
     const features = &priced;
 
@@ -257,7 +246,6 @@ fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Feat
     at.* = .evaluate;
     const pinned_backend = overrides.evaluate orelse .cpu;
     const on_card = pinned_backend != .cpu;
-    if (on_card and !contract.allows(.tolerance)) return error.PinForbidden;
     if (on_card and (!features.on_card or what.linear != .held_factor)) return error.PinNotApplicable;
     set(plan, .evaluate, Choice(exec.Backend){ .value = pinned_backend, .class = if (on_card) .tolerance else .exact, .reason = if (overrides.evaluate != null) .pinned else if (features.on_card) .card_by_pin else .card_does_not_know });
 
@@ -266,7 +254,7 @@ fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Feat
     set(plan, .window, if (on_card and overrides.window == null)
         Choice(u32){ .value = card_window, .class = .tolerance, .reason = .pinned }
     else
-        try window(host, features, contract, overrides.window));
+        try window(host, features, overrides.window));
 
     at.* = .lane_width;
     const width_choice: Choice(exec.Width) = if (overrides.lane_width) |pin|
@@ -289,11 +277,9 @@ fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Feat
 
     at.* = .solve_form;
     const form_choice: Choice(planning.SolveForm) = if (overrides.solve_form) |pin| blk: {
-        const class: Class = if (pin == .replay) .exact else .rounding;
-        if (!contract.allows(class)) return error.PinForbidden;
         if (pin != .replay and what.linear == .held_factor) return error.PinNotApplicable;
-        break :blk .{ .value = pin, .class = class, .reason = .pinned };
-    } else solveForm(host, features, contract);
+        break :blk .{ .value = pin, .class = if (pin == .replay) .exact else .rounding, .reason = .pinned };
+    } else solveForm(host, features);
     set(plan, .solve_form, form_choice);
     // Lanes of rows replay; a form takes the order made for its fill.
     if (plan.where.ordering == .independent_sets and plan.where.solve_form != .replay) {
@@ -322,37 +308,35 @@ fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Feat
     set(plan, .preconditioner, precision_choice);
 }
 
-/// Which transistors an iteration evaluates: the pin where it applies and the
-/// contract allows its class; else replay on a budget, else bit-equal
+/// Which transistors an iteration evaluates: the pin where it applies;
+/// else replay on a budget, else bit-equal
 /// bypass, each where it is admitted and proven. A window of steps runs
 /// without replay: beside one a pin of it is
 /// refused and the planner does not choose it. Where it steps back so, and nothing takes its place, the reason says it.
-fn bypassOf(features: *const Features, contract: Contract, overrides: Overrides) Error!Choice(planning.Bypass) {
+fn bypassOf(features: *const Features, overrides: Overrides) Error!Choice(planning.Bypass) {
     const pin = overrides.bypass;
     const applies = features.family == .transient and (overrides.window orelse 1) == 1 and (overrides.evaluate orelse .cpu) == .cpu;
     if (pin == .budget and !applies) return error.PinNotApplicable;
-    const replay = try registeredOr(planning.Bypass, pin, .none, .budget, .replay_budget, features, contract);
+    const replay = registeredOr(planning.Bypass, pin, .none, .budget, .replay_budget, features);
     if (pin == .budget or (pin == null and applies and replay.value == .budget)) return replay;
-    var chosen = try registeredOr(planning.Bypass, pin, .none, .bit_equal, .bit_equal_bypass, features, contract);
+    var chosen = registeredOr(planning.Bypass, pin, .none, .bit_equal, .bit_equal_bypass, features);
     var unbarred = features.*;
     unbarred.replay_bar = .none;
-    if (pin == null and chosen.value == .none and contract.chooses(.replay_budget, &unbarred)) {
+    if (pin == null and chosen.value == .none and Item.replay_budget.chosen(&unbarred)) {
         chosen.reason = if (features.replay_bar == .ngspice_point) .ngspice_point_asked else .replay_not_judged;
     }
     return chosen;
 }
 
-/// How many time steps are iterated together: the pin where the contract
-/// allows its class, else one until the window has passed its kill line on
+/// How many time steps are iterated together: the pin, else one until the window has passed its kill line on
 /// real cores inside this core (`window_proven`), and from then on one a
 /// core for a single transient of enough transistors.
-fn window(host: *const Host, features: *const Features, contract: Contract, pin: ?u32) Error!Choice(u32) {
+fn window(host: *const Host, features: *const Features, pin: ?u32) Error!Choice(u32) {
     const applies = features.family == .transient and features.lanes == 1;
     if (pin) |lanes| {
         if (lanes == 0 or lanes > window_max) return error.PinUnavailable;
         if (lanes == 1) return .{ .value = 1, .reason = .pinned };
         if (!applies) return error.PinNotApplicable;
-        if (!contract.allows(.tolerance)) return error.PinForbidden;
         return .{ .value = lanes, .class = .tolerance, .reason = .pinned };
     }
     if (!applies) return .{ .value = 1, .reason = .not_applicable };
@@ -360,7 +344,6 @@ fn window(host: *const Host, features: *const Features, contract: Contract, pin:
     for (features.models) |model| instances += model.instances;
     const cores = if (host.cores) |known| known.value else 1;
     if (cores < window_cores_min or instances < window_instances_min) return .{ .value = 1, .reason = .features_do_not_admit };
-    if (!contract.allows(.tolerance)) return .{ .value = 1, .reason = .contract_forbids };
     if (!window_proven) return .{ .value = 1, .reason = .oracle_pending };
     return .{ .value = windowWidth(cores), .class = .tolerance, .reason = .registered };
 }
@@ -385,28 +368,20 @@ fn unused(comptime T: type, pin: ?T) Error!Choice(T) {
     return .{ .value = .none, .reason = .not_applicable };
 }
 
-/// A field with a registered alternative: the pin when the contract allows
-/// its class, else the alternative when the planner may choose it, else the
-/// incumbent with the reason the alternative lost.
-fn registeredOr(comptime T: type, pin: ?T, incumbent: T, alternative: T, item: Item, features: *const Features, contract: Contract) Error!Choice(T) {
-    const class = item.class();
-    if (pin) |value| {
-        if (value != alternative) return .{ .value = value, .reason = .pinned };
-        if (!contract.allows(class)) return error.PinForbidden;
-        return .{ .value = value, .class = class, .reason = .pinned };
-    }
+/// A field with a registered alternative: the pin, else the
+/// alternative when the planner may choose it, else the incumbent with the
+/// reason the alternative lost.
+fn registeredOr(comptime T: type, pin: ?T, incumbent: T, alternative: T, item: Item, features: *const Features) Choice(T) {
+    if (pin) |value| return .{ .value = value, .class = if (value == alternative) item.class() else .exact, .reason = .pinned };
     if (!item.admits(features)) return .{ .value = incumbent, .reason = .features_do_not_admit };
-    if (!contract.allows(class)) return .{ .value = incumbent, .reason = .contract_forbids };
-    if (!contract.proven.contains(item)) return .{ .value = incumbent, .reason = .oracle_pending };
-    assert(contract.chooses(item, features));
-    return .{ .value = alternative, .class = class, .reason = .registered };
+    if (!item.proven()) return .{ .value = incumbent, .reason = .oracle_pending };
+    return .{ .value = alternative, .class = item.class(), .reason = .registered };
 }
 
 /// The solve form when no pin names one. On the host, the measured row of
 /// the factor's thickness with the largest gain whose count the right-hand
-/// sides sharing one lane's factor reach, else replay. A rounding-class
-/// form needs the contract's leave.
-fn solveForm(host: *const Host, features: *const Features, contract: Contract) Choice(planning.SolveForm) {
+/// sides sharing one lane's factor reach, else replay.
+fn solveForm(host: *const Host, features: *const Features) Choice(planning.SolveForm) {
     const rows = host.factor.solve_forms;
     if (rows.len == 0) return .{ .value = .replay, .reason = .incumbent };
     var best: ?SolveFormRow = null;
@@ -415,7 +390,6 @@ fn solveForm(host: *const Host, features: *const Features, contract: Contract) C
         if (best == null or row.gain > best.?.gain) best = row;
     }
     const chosen = best orelse return .{ .value = .replay, .reason = .measured_row };
-    if (!contract.allows(.rounding)) return .{ .value = .replay, .reason = .contract_forbids };
     return .{ .value = chosen.form, .class = .rounding, .reason = .measured_row };
 }
 
@@ -435,7 +409,7 @@ test "place with nothing known keeps the incumbent on one host thread" {
         .factor_pairs = 2_000,
         .models = &.{.{ .kernel = "diode", .instances = 40 }},
     };
-    const plan = try place(&bare, &features, .{}, .{});
+    const plan = try place(&bare, &features, .{});
     try std.testing.expectEqual(planning.Combination{
         .technique = .charge_flux_mna,
         .nonlinear = .newton_limiting,
@@ -459,10 +433,10 @@ test "place with nothing known keeps the incumbent on one host thread" {
     }, plan.where);
     try std.testing.expectEqual(Reason.card_does_not_know, plan.reasonOf(.evaluate));
     try std.testing.expectEqual(Reason.unmeasured_default, plan.reasonOf(.threads));
-    for (plan.classes) |class| try std.testing.expectEqual(Class.exact, class);
+    for (plan.classes) |class| try std.testing.expectEqual(registered.Class.exact, class);
     // Nothing but the diodes has a price, and the plan says that it is a default.
     for (std.enums.values(probe.Region), plan.estimate_nanoseconds) |region, priced| try std.testing.expectEqual(region == .evaluate, priced != null);
     try std.testing.expectEqual(planning.Basis.class_default, plan.evaluate_basis);
     try std.testing.expectEqual(Reason.model_has_no_row, plan.reasonOf(.model_width));
-    try std.testing.expectEqual(@as(?Refusal, null), refusal(&bare, &features, .{}, .{}));
+    try std.testing.expectEqual(@as(?Refusal, null), refusal(&bare, &features, .{}));
 }

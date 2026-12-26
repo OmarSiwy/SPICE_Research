@@ -1,8 +1,7 @@
 //! The registered items: those of the build brief's section 2.5 that a planner
-//! can choose, the held factor and replay on a budget, each with its class and the features that admit it, and the accuracy
-//! contract that says which of them a plan may hold. Names only: no solver,
-//! analysis or estimator is implemented here. Features and a contract in;
-//! "may this item be chosen" out.
+//! can choose, the held factor and replay on a budget, each with its class, the features that admit it and whether it is proven.
+//! Names only: no solver, analysis or estimator is implemented here.
+//! Features in; "may this item be chosen" out.
 //! Cites: build brief 2.5 ("Register these"), 2.2 ("Lever classes"), 4.9
 //! and decisions 6.1 and 6.3; ESpice `TODO.md` Part B on `development`
 //! (the 2g + 4 rule; round-3 `sources/REPORT.md` item 24 places it there,
@@ -13,13 +12,10 @@
 //! - `pub const Item = enum(u8)`: the registered items.
 //!     - `pub fn class(item: Item) Class`
 //!     - `pub fn admits(item: Item, features: *const Features) bool`
-//! - `pub const Set = std.EnumSet(Item)`: a set of items.
-//! - `pub const Contract = struct`: which classes and items a plan may hold.
+//!     - `pub fn proven(item: Item) bool`
+//!     - `pub fn chosen(item: Item, features: *const Features) bool`
 //! - `pub const replay_instances_min`: the transistors from which replay on a budget is considered.
 //! - `pub const wave_order_outputs_min`: the outputs per instance that admit P4.
-//!     - `pub const reference: Contract`
-//!     - `pub fn allows(contract: Contract, class: Class) bool`
-//!     - `pub fn chooses(contract: Contract, item: Item, features: *const Features) bool`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -69,7 +65,7 @@ pub const Item = enum(u8) {
     }
 
     /// Whether the problem has the features this item is registered for.
-    /// It says nothing about the contract; `Contract.chooses` adds that.
+    /// It says nothing of its proof; `chosen` adds that.
     pub fn admits(item: Item, features: *const Features) bool {
         return switch (item) {
             .nested_dissection => features.dissected != null,
@@ -81,48 +77,23 @@ pub const Item = enum(u8) {
             .wave_order_start => features.family == .operating_point and dearEvaluation(features),
         };
     }
-};
 
-/// A set of registered items.
-pub const Set = std.EnumSet(Item);
-
-/// The part of the accuracy contract a planner reads: how far from the
-/// reference path a plan may go, and which registered items have earned
-/// being chosen without a pin. SPICE's own option set reaches the solvers
-/// directly; no choice here derives a number from it (decision 6.1).
-pub const Contract = struct {
-    /// The widest lever class a plan may hold. `.mode` is the default of
-    /// decision 6.3; `.exact` is its `reference` setting.
-    ceiling: Class = .mode,
-    /// The items that have met the requested accuracy against their own
-    /// oracle. Only these are chosen automatically; any other is chosen
-    /// only by a pin. Nested dissection is proven (its tests in
-    /// `sparse_lu/nested_dissection/root.zig` and `tests/orderings.zig`),
-    /// and so is the torn-Krylov solver (`torn_krylov/tests.zig`,
-    /// `tests/torn.zig`: the direct solve, the recomputed residual, the
-    /// fallback, the lanes; docs/DECISIONS.md TK6), and so is the
-    /// wave-order start (`tests/wave_order.zig`: the unchanged acceptance
-    /// test; decision RM6), and so is the held factor (`tests/held.zig`,
-    /// `held/tests.zig`: the exact factor's steps, answers and lanes; docs/BENCH.md
-    /// section 33: the testbed's counts and added error), and so is replay on
-    /// a budget (`tests/replay.zig`: the loop's steps, the added error, the
-    /// lanes and workers; docs/BENCH.md section 35 and `research/replay`:
-    /// the testbed's counts and added error); every other item is empty until its builder
-    /// proves it.
-    proven: Set = .initMany(&.{ .nested_dissection, .torn_krylov, .wave_order_start, .held_factor, .replay_budget }),
-
-    /// The `reference` setting: the incumbent with exact levers, for regression runs.
-    pub const reference: Contract = .{ .ceiling = .exact };
-
-    /// Whether a plan under this contract may hold a choice of `class` at all, pinned or not.
-    pub fn allows(contract: Contract, class: Class) bool {
-        return class.within(contract.ceiling);
+    /// Whether the item has met the requested accuracy against its own oracle; any other is chosen only by a pin. Nested dissection is
+    /// (its tests in `sparse_lu/nested_dissection/root.zig` and `tests/orderings.zig`), and so are the torn-Krylov solver
+    /// (`torn_krylov/tests.zig`, `tests/torn.zig`: the direct solve, the recomputed residual, the fallback, the lanes;
+    /// docs/DECISIONS.md TK6), the wave-order start (`tests/wave_order.zig`: the unchanged acceptance test; RM6), the held
+    /// factor (`tests/held.zig`, `held/tests.zig`: the exact factor's steps, answers and lanes; docs/BENCH.md section 33) and
+    /// replay on a budget (`tests/replay.zig`: the loop's steps, the added error, the lanes and workers; docs/BENCH.md section 35).
+    pub fn proven(item: Item) bool {
+        return switch (item) {
+            .nested_dissection, .torn_krylov, .wave_order_start, .held_factor, .replay_budget => true,
+            .multilevel_monte_carlo, .bit_equal_bypass => false,
+        };
     }
 
-    /// Whether the planner picks `item` on its own: the features admit it,
-    /// the contract allows its class, and it is proven.
-    pub fn chooses(contract: Contract, item: Item, features: *const Features) bool {
-        return item.admits(features) and contract.allows(item.class()) and contract.proven.contains(item);
+    /// Whether the planner picks the item on its own: the features admit it, and it is proven.
+    pub fn chosen(item: Item, features: *const Features) bool {
+        return item.admits(features) and item.proven();
     }
 };
 
@@ -285,62 +256,16 @@ test "the torn-Krylov solver is admitted only past 2g + 4" {
     try std.testing.expect(!Item.torn_krylov.admits(&features));
 }
 
-test "Contract: the reference setting holds exact choices only, and only proven items are chosen" {
-    // Oracle: decisions 6.1 and 6.3 of the brief, enumerated by hand.
-    const standard: Contract = .{};
-    const reference: Contract = .reference;
-    const allowed = [_]struct { Class, bool, bool }{
-        .{ .exact, true, true },
-        .{ .rounding, true, false },
-        .{ .tolerance, true, false },
-        .{ .mode, true, false },
-    };
-    for (allowed) |row| {
-        try std.testing.expectEqual(row[1], standard.allows(row[0]));
-        try std.testing.expectEqual(row[2], reference.allows(row[0]));
-    }
-
-    var counted = base_features;
-    counted.dissected = .{ .nonzeros = 12_000, .pairs = 60_000 };
-    try std.testing.expect(standard.chooses(.nested_dissection, &counted));
-    try std.testing.expect(!standard.chooses(.nested_dissection, &base_features));
-    const unproven: Contract = .{ .proven = .empty };
-    try std.testing.expect(!unproven.chooses(.nested_dissection, &counted));
-    const proven_start: Contract = .{ .ceiling = .exact, .proven = .initOne(.wave_order_start) };
-    try std.testing.expect(!proven_start.chooses(.wave_order_start, &base_features));
-}
-
-test "Contract.chooses N2 only where the contract and the 2g + 4 rule allow it, and never under reference" {
-    // Oracle: a table worked by hand from decisions 6.1, 6.3 and 6.6 and ESpice's rule.
-    // With 10,000 factor nonzeros and g = 20 the bar is 440,000 pairs; one condition
-    // changed per row from a row that chooses.
+test "an item is chosen where the features admit it and its oracle is met" {
+    // Oracle: by hand. N2 pays on 500,000 pairs with g = 20 (the bar is 440,000) and not on 400,000; bit-equal
+    // bypass is admitted by any duplicate and has not met its oracle (RM4).
     var pays = base_features;
     pays.linear_parasitic_share = 0.6;
     pays.krylov_iterations = 20;
     pays.factor_pairs = 500_000;
-    var thin = pays;
-    thin.factor_pairs = 400_000;
-    var unknown_g = pays;
-    unknown_g.krylov_iterations = null;
-    var slow = pays;
-    slow.krylov_iterations = 40;
-    var no_parasitics = pays;
-    no_parasitics.linear_parasitic_share = 0;
-    const exact_only: Contract = .reference;
-    const below_tolerance: Contract = .{ .ceiling = .rounding };
-    const unproven: Contract = .{ .proven = .initOne(.nested_dissection) };
-    const rows = [_]struct { features: Features, contract: Contract, chooses: bool }{
-        .{ .features = pays, .contract = .{}, .chooses = true },
-        .{ .features = pays, .contract = exact_only, .chooses = false },
-        .{ .features = pays, .contract = below_tolerance, .chooses = false },
-        .{ .features = pays, .contract = unproven, .chooses = false },
-        .{ .features = thin, .contract = .{}, .chooses = false },
-        .{ .features = unknown_g, .contract = .{}, .chooses = false },
-        .{ .features = slow, .contract = .{}, .chooses = false },
-        .{ .features = no_parasitics, .contract = .{}, .chooses = false },
-        .{ .features = thin, .contract = exact_only, .chooses = false },
-    };
-    for (rows) |row| try std.testing.expectEqual(row.chooses, row.contract.chooses(.torn_krylov, &row.features));
-    // Under `reference` no features make N2 a choice, and its class is not allowed even pinned.
-    try std.testing.expect(!exact_only.allows(Item.torn_krylov.class()));
+    pays.duplicate_state_fraction = 0.9;
+    try std.testing.expect(Item.torn_krylov.chosen(&pays));
+    try std.testing.expect(Item.bit_equal_bypass.admits(&pays) and !Item.bit_equal_bypass.chosen(&pays));
+    pays.factor_pairs = 400_000;
+    try std.testing.expect(!Item.torn_krylov.chosen(&pays));
 }

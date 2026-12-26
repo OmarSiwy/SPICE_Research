@@ -82,8 +82,6 @@ pub const FixedNodes = enum(u8) {
     read_whole,
     /// A supply mesh may be torn out of it.
     mesh_may_tear,
-    /// The contract allows no rounding class.
-    contract_forbids,
     /// The pinned solver takes the whole matrix.
     other_solver,
 };

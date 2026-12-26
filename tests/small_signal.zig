@@ -380,8 +380,7 @@ test "a warm DC sweep lies within the solve tolerance of the cold one, in fewer 
     // within twice its bound (reltol |x| plus vntol, the larger floor, on every unknown)
     // of the cold one. (2) The iteration counts: from the point before, a point settles in fewer
     // iterations than from zero. (3) Determinism: the segments are cut by the sweep alone,
-    // so one worker and two give the same bytes. The default contract chooses warm; the
-    // `reference` contract keeps the cold path.
+    // so one worker and two give the same bytes. The planner chooses warm.
     const gpa = testing.allocator;
     var circuit = try shared_example.build(gpa, .reference);
     defer circuit.deinit();

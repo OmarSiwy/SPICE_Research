@@ -77,7 +77,7 @@ pub const Ordering = enum(u8) { minimum_degree, nested_dissection, independent_s
 pub const SolveForm = enum(u8) { replay, inverted_blocks, inverse_products };
 
 /// What is computed: the technique and one solver per purpose. A function
-/// of the problem features and the accuracy contract alone; no machine file
+/// of the problem features alone; no machine file
 /// can change it.
 pub const Combination = struct {
     technique: Technique,
@@ -136,14 +136,12 @@ pub const Reason = enum(u8) {
     pinned,
     /// The purpose does not apply to this analysis family or this solver.
     not_applicable,
-    /// A registered item: the features admit it, the contract allows its class, and it is proven.
+    /// A registered item: the features admit it, and it is proven.
     registered,
     /// An alternative exists and the features do not admit it.
     features_do_not_admit,
     /// The alternative is admitted, and the incumbent's counts are as low on the objective that binds.
     incumbent_counts_lower,
-    /// The features admit an alternative whose class the contract does not allow.
-    contract_forbids,
     /// The features admit a registered alternative that has not met its own oracle yet.
     oracle_pending,
     /// Replay on a budget stepped back: a query asks for ngspice's own point, which it does not publish.
@@ -184,7 +182,6 @@ pub const Reason = enum(u8) {
             .registered => "registered item, admitted by the features and proven",
             .features_do_not_admit => "the features do not admit the alternative",
             .incumbent_counts_lower => "the incumbent's counts are as low on the objective that binds",
-            .contract_forbids => "the accuracy contract does not allow the alternative's class",
             .oracle_pending => "the alternative has not met its oracle",
             .ngspice_point_asked => "a query asks for ngspice's own point, which replay does not publish",
             .replay_not_judged => "replay was not judged with the method, grid, crossings or window here",
@@ -227,8 +224,7 @@ pub const Basis = enum(u8) {
 };
 
 /// The caller's pins, `null` where there is none: any choice set here is taken as given. `place`
-/// returns an error for a pin the accuracy contract forbids, one that does
-/// not apply to the query, or one the machine cannot serve; it never
+/// returns an error for a pin that does not apply to the query, or one the machine cannot serve; it never
 /// replaces a pin silently. `lane_width` pins the models' width too, unless
 /// `model_width` pins that.
 pub const Overrides = @Struct(.auto, null, choice_names, &pinTypes(), &noPins());

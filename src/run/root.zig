@@ -86,7 +86,6 @@ pub const Session = struct {
     parameters: Parameters,
     accuracy: core.Accuracy = .{},
     machine: *const plan.machine.Machine,
-    contract: plan.Contract = .{},
     overrides: plan.Overrides = .{},
     /// Where the results are written, in query order; a null path writes none.
     destination: output.Selection = .{},
@@ -338,10 +337,10 @@ const Spine = struct {
                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
                     if (rows[spine.row_queries[lane.index()].params].published == .linearised and overrides.window == null) overrides.window = 1;
                 };
-                const placing = plan.place(spine.session.machine, &problem, spine.session.contract, overrides);
+                const placing = plan.place(spine.session.machine, &problem, overrides);
                 probe.end(planned, spine.io, spine.ledger, worker, first, .plan, view.lanes.len);
                 const placed = placing catch |cause| {
-                    const field = plan.refusal(spine.session.machine, &problem, spine.session.contract, overrides).?.field;
+                    const field = plan.refusal(spine.session.machine, &problem, overrides).?.field;
                     return .{ .pin = .{ .field = field, .cause = cause } };
                 };
                 for (view.lanes) |lane| spine.rows.items(.plan)[lane.index()] = placed;
@@ -509,7 +508,7 @@ pub fn tagOf(comptime name: []const u8) u16 {
 /// Runs every query of `session` on the pool and writes its results to
 /// `session.destination`. Lanes of one analysis on the circuit form lane
 /// batches; each batch is planned on its own, from its features, the
-/// machine file, the contract and the pins. Regions are charged to
+/// machine file and the pins. Regions are charged to
 /// `ledger`, which must hold the pool's workers and the session's queries.
 /// The pool is the most a run may use: a batch wakes as many of its workers
 /// as its plan names (`plan.Plan.workers`), and a pin of `threads` overrides that.
