@@ -3,7 +3,7 @@
 //! path the core can take out, as one TSV row per path on standard output.
 //! The paths: the library's `linearize` chunk entry (what the core calls,
 //! one call per chunk), `limit` then `linearize` then the core's shift (the
-//! core's Newton path for a limiting model), `residual`, and VerA's `evalQ`
+//! core's Newton path for a limiting model), and VerA's `evalQ`
 //! called directly on AoS points and instances in the same family the
 //! entry uses (`Full`), in the values-only family, and with no lanes but
 //! `ddx`'s (`Plain`). The difference between the entry and the direct call
@@ -102,11 +102,6 @@ pub fn main(init: std.process.Init) !void {
         try time(out, init.io, count, "entry_linearize", struct {
             fn run(c: *const abi.Chunk) void {
                 E.linearize(c);
-            }
-        }.run, &chunk);
-        try time(out, init.io, count, "entry_residual", struct {
-            fn run(c: *const abi.Chunk) void {
-                E.residual(c);
             }
         }.run, &chunk);
         if (@hasDecl(V, "limit")) {

@@ -16,7 +16,7 @@
 //! - `pub const name`, `pub const Unknown`, `pub const terminal_count`
 //! - `pub const Model = extern struct`, `pub const Instance = extern struct`
 //! - `pub const jac_rows`, `pub const jac_pattern`
-//! - `pub const noise_generators`, `pub const limit_reads`, `pub const limit_writes`, `pub const seeds`
+//! - `pub const noise_generators`, `pub const limit_writes`, `pub const seeds`
 //! - `pub inline fn eval(comptime S: type, x: [3]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) contract.Rows(@This(), S)`
 //! - `pub inline fn noise(comptime S: type, x: [3]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) [2]S.V`
 //! - `pub inline fn limit(comptime F: type, x: [3]F.V, previous: [3]F.V, model: Model, instance: contract.Lanes(Instance, F.V)) Limited(F)`
@@ -64,8 +64,6 @@ pub const noise_generators = [_]contract.NoiseGenerator(Unknown){
     .{ .name = "shot_b", .row = .b, .return_row = .e },
 };
 
-/// Limiting reads both junctions, so all three terminals.
-pub const limit_reads = terminals;
 /// Limiting keeps the base and moves the collector and the emitter.
 pub const limit_writes = contract.mask(Unknown, .{ .c, .e });
 /// A cold start sets the collector and the emitter (`seed`).

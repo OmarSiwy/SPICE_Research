@@ -129,10 +129,7 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
     assert(features.lanes >= 1);
     assert(features.samples >= 1);
     assert(features.unknowns >= 1);
-    for ([_]f64{ features.linear_parasitic_share, features.duplicate_state_fraction }) |share| {
-        assert(share >= 0);
-        assert(share <= 1);
-    }
+    assert(features.linear_parasitic_share >= 0 and features.linear_parasitic_share <= 1);
     try combine(plan, at, features, overrides);
     try locate(plan, at, machine, features, overrides);
 
@@ -302,23 +299,19 @@ fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Feat
 }
 
 /// Which transistors an iteration evaluates: the pin where it applies;
-/// else replay on a budget, else bit-equal
-/// bypass, each where it is admitted and proven. A window of steps runs
+/// else replay on a budget where it is admitted. A window of steps runs
 /// without replay: beside one a pin of it is
-/// refused and the planner does not choose it. Where it steps back so, and nothing takes its place, the reason says it.
+/// refused and the planner does not choose it. Where it steps back so the reason says it.
 fn bypassOf(features: *const Features, overrides: Overrides) Error!Choice(planning.Bypass) {
     const pin = overrides.bypass;
     const applies = features.family == .transient and (overrides.window orelse 1) == 1 and (overrides.evaluate orelse .cpu) == .cpu;
     if (pin == .budget and !applies) return error.PinNotApplicable;
     const replay = registeredOr(planning.Bypass, pin, .none, .budget, .replay_budget, features);
-    if (pin == .budget or (pin == null and applies and replay.value == .budget)) return replay;
-    var chosen = registeredOr(planning.Bypass, pin, .none, .bit_equal, .bit_equal_bypass, features);
+    if (pin != null or (applies and replay.value == .budget)) return replay;
     var unbarred = features.*;
     unbarred.replay_bar = .none;
-    if (pin == null and chosen.value == .none and Item.replay_budget.chosen(&unbarred)) {
-        chosen.reason = if (features.replay_bar == .ngspice_point) .ngspice_point_asked else .replay_not_judged;
-    }
-    return chosen;
+    if (!Item.replay_budget.chosen(&unbarred)) return .{ .value = .none, .reason = .features_do_not_admit };
+    return .{ .value = .none, .reason = if (features.replay_bar == .ngspice_point) .ngspice_point_asked else .replay_not_judged };
 }
 
 /// How many time steps are iterated together: the pin, else one until the window has passed its kill line on
