@@ -4608,6 +4608,22 @@ every branch's is; ngspice 47 takes 1,245 for 1,179 on the same circuit, and 1.1
 *Not taken:* the sources out of the exact factor's matrix as in a linear circuit (AS2 without its condition). It gives what pairing gives where the planner holds the factor, and nothing where a coil or a controlled source is about.
 *To close the gap* the two nodes would have to be one from the assembly on, the current read from the residual of the one that is gone, and no longer tested. While it is tested as ngspice tests it, the iterations alone are 1.057.
 *Every other deck* keeps its bytes: 86 of the 87 decks both programs can run, the one that moves has the ammeters.
+*Is it still worth its 148 lines, now that HF17 stands?* (25 December 2026; the line, written before its run.) HF17 lets the held factor run beside a controlled source, the one
+deck of the three that pairing had helped where the planner chooses. Two programs of one tree, the second with `Pairs.init` that finds none; instructions on one worker, the second over
+the first, each program twice so that its own spread is known. Cases a deck reaches by itself, with no pin: `logic_1k` and `logic_10k` with an ammeter in the drain of every p, alone, beside a coil, beside an `E`, beside an `H`, which
+HF17 refuses; and of `logic_1k` with the ammeters the `.op`, an `.ac` of 100 points and a `.noise`, which have no held factor at all. *It stays* if any of them takes 1.10 or more without it; it goes
+if all stay under 1.03; between the two the owner's word decides.
+*Result: it stays.* Instructions without the pairing over with it, each program run twice and a millionth apart, one worker, no pin:
+
+| | alone | coil | `E` | `H` |
+|---|---|---|---|---|
+| `logic_1k` | 0.916 | 0.992 | 0.917 | 1.654 |
+| `logic_10k` | 1.258 | 1.093 | 1.258 | 4.518 |
+
+and of `logic_1k` the `.op` 1.041, the `.ac` 1.140 and the `.noise` 1.042. Without ammeters nothing moves, a byte neither. Five of the eleven are over 1.10. HF17 did what was hoped of it, a deck with an `E` counts what the one without does, but the pairing still
+saves a fifth of the run at ten thousand transistors, by the exact factors behind the held one as I read it, which is not counted apart; where the held factor is refused (`H`) or there is none (`.ac`) the pairing is all there is.
+*Against it:* at a thousand transistors the run is 8% less without it, and why is not looked into. The answers are the same to rounding where the exact factor serves, and within 1.6e-8 V where the held one does; with the coil 818 points for 815.
+These are instructions and not the clock.
 
 ## Step control on the devices' charges (plan step 0)
 
