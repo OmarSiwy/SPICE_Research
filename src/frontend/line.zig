@@ -44,6 +44,8 @@ pub fn of(elaborator: *Elaborator, template: *const Template, letter: u8, parall
         };
         const steps = if (elaborator.settings.clock) |clock| 2 * clock.end / into.seconds else 0;
         if (steps > steps_told) try evaluator.notes.warn(&elaborator.outline.files, .unsettled, place, "no step is longer than half this line's delay of {e} s, so the transient takes {e} of them or more: where so short a line does not matter, a wire is the better model", .{ into.seconds, steps });
+        if (elaborator.settings.moves and !elaborator.settings.starts and (into.volts_1 != 0 or into.volts_2 != 0 or into.amperes_1 != 0 or into.amperes_2 != 0))
+            try evaluator.notes.once(&elaborator.outline.files, .ignored, place, @import("starts.zig").idle_note);
         // Side by side they share the current, and stand at the same volts.
         into.ohms /= parallel;
         into.amperes_1 *= parallel;
@@ -144,7 +146,7 @@ fn start(evaluator: *Evaluator, cursor: *@import("cursor.zig").Cursor, key: Key,
         else => { // else: `ic`, all of them
             line.volts_1 = value;
             for ([_]*f64{ &line.amperes_1, &line.volts_2, &line.amperes_2 }) |next| {
-                if (!cursor.take(',')) break;
+                if (!cursor.another()) break;
                 next.* = try evaluator.value(cursor);
             }
         },

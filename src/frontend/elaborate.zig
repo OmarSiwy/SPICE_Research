@@ -43,6 +43,7 @@ const outlines = @import("outline.zig");
 const passes = @import("passes.zig");
 const passive = @import("passive.zig");
 const source = @import("source.zig");
+const starts_module = @import("starts.zig");
 const templates = @import("template.zig");
 const Cards = cards_module.Cards;
 const Cursor = cursors.Cursor;
@@ -314,13 +315,7 @@ pub const Elaborator = struct {
             for (moved) |override| if (override.target == .element and override.name == name) {
                 moved_to = override.value;
             };
-            if (moved_to != null or std.math.isNan(value.*)) if (passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{
-                .temperature = elaborator.settings.temperature,
-                .nominal = elaborator.settings.nominal,
-                .scale = elaborator.settings.scale,
-                .starts = elaborator.settings.starts,
-                .moved_to = moved_to,
-            }, &formula)) |read| {
+            if (moved_to != null or std.math.isNan(value.*)) if (passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{ .settings = &elaborator.settings, .moved_to = moved_to }, &formula)) |read| {
                 if (read.start) |start| try beside.starts.append(elaborator.arena, .{ .letter = letter, .row = @intCast(row), .value = start });
                 if (read.is_charge or isFollowing(read.amount)) {
                     if (beside.carried.len == 0) beside.carried.* = try behaviour.places(elaborator.arena, values.len);
@@ -438,7 +433,10 @@ pub const Elaborator = struct {
         var placed: Placed = .{ .card = 0, .parallel = 1 };
         if (letter == 'w') placed.sensed = try elaborator.followed(template, third, place);
         if (switched) placed.lead = try elaborator.linear(if (letter == 's') 'e' else 'h', 1, 1, place, place);
+        var is_first = true;
+        var unnamed: ?Place = null;
         while (cursor.item()) |item| {
+            defer is_first = false;
             if (item.key == 0) {
                 if (std.ascii.isAlphabetic(cursor.peek())) {
                     const word = cursor.word();
@@ -451,8 +449,9 @@ pub const Elaborator = struct {
                     if (std.ascii.eqlIgnoreCase(word, "off")) continue;
                     return elaborator.refuse(.form, item.place, "'{s}' after a model's name: more nodes than this element has here, or a value without its name", .{word});
                 }
-                // One value alone is the area, and stands first.
-                if (letter == 'm' or geometry.items.len != 0) return elaborator.refuse(.form, item.place, "a value without its name", .{});
+                // One value alone is the area, right behind the model's name and nowhere else (`inp2q.c`).
+                if (letter == 'm' or !is_first) return elaborator.refuse(.form, item.place, "a value without its name; an area may go without, right behind the model", .{});
+                unnamed = item.place;
                 try geometry.append(elaborator.arena, .{ .name = "area", .value = try evaluator.value(&cursor) });
                 continue;
             }
@@ -461,11 +460,9 @@ pub const Elaborator = struct {
             const key = std.meta.stringToEnum(Size, names.spelled(&item.key)) orelse .other;
             if (key == .ic) {
                 if (elaborator.settings.starts) return elaborator.refuse(.unsupported, item.place, "under 'uic' an 'ic' is a capacitor's, a coil's or a line's: give the nodes of this element with .ic", .{});
-                // Up to four, with commas between them.
-                while (cursor.peek() != 0) {
-                    cursor.skipUnbroken();
-                    if (!cursor.take(',')) break;
-                }
+                if (elaborator.settings.moves) try evaluator.notes.once(&elaborator.outline.files, .ignored, item.place, starts_module.idle_note);
+                cursor.skipUnbroken();
+                for (1..@as(usize, if (letter == 'm') 3 else if (letter == 'd') 1 else 2)) |_| if (cursor.another()) cursor.skipUnbroken();
                 continue;
             }
             const value = try evaluator.value(&cursor);
@@ -511,6 +508,7 @@ pub const Elaborator = struct {
         const model = try elaborator.cards.evaluate(evaluator, found);
         if (model.letter != letter) return elaborator.refuse(.value, named, "this model is another element's", .{});
         const kind = model.kind.?;
+        if (unnamed) |at| if (std.mem.eql(u8, @tagName(kind), "mes")) try evaluator.notes.once(&elaborator.outline.files, .ignored, at, "ngspice 47 forgets the area of a MESFET of level 1 that is written without its name: with 'area=' both have it");
         for (geometry.items) |*given| given.name = models.synonymOf(@tagName(kind), given.name) orelse given.name;
         const settings = &elaborator.settings;
         // The engine's defaults are left unsaid, so that most cards have a value less to compare.

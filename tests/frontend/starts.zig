@@ -60,8 +60,7 @@ test "a capacitor starts at its volts and a coil at its current" {
         .{ "r1 a 0 1k\nc1 0 a 1n ic=2\n", &.{ .{ "v(a)", 0, -2 }, .{ "v(a)", 5e-7, -2 * e } } },
         .{ "r1 a 0 1k\nr2 b 0 1k\nc1 a b 1n ic=2\n", &.{ .{ "v(a)", 1e-6, e }, .{ "v(b)", 1e-6, -e } } },
         .{ "r1 a 0 1k\nl1 a 0 1m ic=1m\n", &.{ .{ "i(l1)", 0, 1e-3 }, .{ "v(a)", 5e-7, -e } } },
-        // One by a formula, and one whose value is a step's.
-        .{ "r1 a 0 1k\nc1 a 0 c='1n+0*v(a)' ic=2\n", &.{ .{ "v(a)", 0, 2 }, .{ "v(a)", 5e-7, 2 * e } } },
+        // One whose value is a step's.
         .{ "r1 a 0 1k\nc1 a 0 1n ic={p}\n.param p=1\n.step param p list 2 1\n", &.{ .{ "v(a)", 0, 2 }, .{ "v(a)", 5e-7, 2 * e } } },
         .{ "r1 a 0 1k\nr2 b 0 2k\nl1 a 0 1m ic=1m\nl2 b 0 4m\nk1 l1 l2 0.5\n", &.{
             .{ "i(l1)", 0, 1e-3 },               .{ "i(l2)", 0, 0 },                  .{ "v(a)", 5e-7, -5.2948040918e-1 }, .{ "v(b)", 5e-7, -2.0499665132e-1 },
@@ -73,7 +72,7 @@ test "a capacitor starts at its volts and a coil at its current" {
         // The same, its cards the other way round: the chain is found from either end.
         .{ "r2 b 0 1k\nc2 a b 1n ic=2\nr1 a 0 1k\nc1 vdd a 1n ic=1\nv1 vdd 0 5\n", &.{ .{ "v(a)", 5e-7, 2.1924637764 }, .{ "v(b)", 2e-6, -5.5857946285e-1 } } },
         .{ ".ic v(top)=3\nx1 top out cell v0=0.5 m=2\n.subckt cell p q v0=0\nc1 p q 1n ic={v0+0.5}\nl1 q 0 1m ic={v0*1m}\nr1 q 0 1k\n.ends\nr1 top 0 1k\n", &.{
-            .{ "v(top)", 0, 3 }, .{ "v(top)", 5e-7, 5.4703855962e-1 }, .{ "v(out)", 5e-7, -3.2067622247e-1 }, .{ "v(out)", 2e-6, -3.8198714523e-2 },
+            .{ "v(top)", 5e-7, 5.4703855962e-1 }, .{ "v(out)", 5e-7, -3.2067622247e-1 }, .{ "v(out)", 2e-6, -3.8198714523e-2 },
         } },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
@@ -91,6 +90,36 @@ test "a capacitor starts at its volts and a coil at its current" {
     }
 }
 
+test "the first instant is ngspice's whatever the capacitors say: silent, against each other, or turned round" {
+    // Oracle: ngspice 47's first point of a run with steps of 1 ns. It keeps a charge a capacitor, `C ic`, 0 V for one that says
+    // nothing, or the volts an `.ic` gives its nodes, and the first step shares them out. The first six are the stranger's.
+    const loads = "ra a 0 100k\nrb b 0 100k\n";
+    for ([_]struct { []const []const u8, []const []const u8, []const f64 }{
+        .{ &.{ "v1 a 0 5\ncc a b 1n ic=5\ncp b 0 1n\n", "v1 a 0 5\ncc b a 1n ic=-5\ncp 0 b 1n\n", "cp b 0 1n\ncc a b 1n ic=5\nv1 a 0 5\n" }, &.{"v(b)"}, &.{0} },
+        .{ &.{ "vdd s 0 5\ncc s a 1n ic=2\ncp a 0 1n\n", "vdd s 0 5\ncc a s 1n ic=-2\ncp a 0 1n\n", "cp 0 a 1n ic=0\ncc a s 1n ic=-2\nvdd s 0 5\n" }, &.{"v(a)"}, &.{1.5} },
+        .{ &.{ "c1 a b 1n ic=2\nc2 b 0 1n\n", "c1 b a 1n ic=-2\nc2 b 0 1n\n", "c2 0 b 1n\nc1 b a 1n ic=-2\n" }, &.{ "v(a)", "v(b)" }, &.{ 2, 0 } },
+        .{ &.{ "c1 a m 1n ic=1\nc2 m 0 1n\n", "c1 m a 1n ic=-1\nc2 m 0 1n\n" }, &.{"v(a)"}, &.{1} },
+        .{ &.{ "cb a b 100n ic=5\ncs b 0 1n\n", "cb b a 100n ic=-5\ncs b 0 1n\n" }, &.{ "v(a)", "v(b)" }, &.{ 5, 0 } },
+        .{ &.{ "vdd s 0 5\ncf a b 10p ic=-1\nc2 a 0 30p\nc3 b s 5p\n", "c3 s b 5p\nc2 0 a 30p\ncf b a 10p ic=1\nvdd s 0 5\n" }, &.{ "v(a)", "v(b)" }, &.{ 0.4, 2.6 } },
+        // Side by side, a loop that does not close, and an `.ic` that says otherwise or speaks for the silent one.
+        .{ &.{ "c1 a 0 1n ic=2\nc2 a 0 1n\n", "c2 0 a 1n\nc1 0 a 1n ic=-2\n" }, &.{"v(a)"}, &.{1} },
+        .{ &.{ "c1 a 0 1n ic=2\nc2 a 0 3n ic=1\n", "c1 a 0 1n ic=2\nc2 0 a 1n ic=-1 m=3\n" }, &.{"v(a)"}, &.{1.25} },
+        .{ &.{ "c1 a b 1n ic=2\nc2 b 0 1n ic=1\nc3 a 0 1n ic=2.5\n", "c3 0 a 1n ic=-2.5\nc1 b a 1n ic=-2\nc2 b 0 1n ic=1\n" }, &.{ "v(a)", "v(b)" }, &.{ 2.66666667, 0.83333333 } },
+        .{ &.{".ic v(a)=1\nc1 a 0 1n ic=2\n"}, &.{"v(a)"}, &.{2} },
+        .{ &.{".ic v(a)=1\nc1 a 0 1n ic=2\nc2 a 0 1n\n"}, &.{"v(a)"}, &.{1.5} },
+        .{ &.{".ic v(a)=1 v(b)=3\nc1 a 0 1n ic=2\nc2 a b 1n\n"}, &.{ "v(a)", "v(b)" }, &.{ 2, 4 } },
+    }) |case| for (case[0]) |cards| {
+        errdefer std.debug.print("{s}\n", .{cards});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const wave = try answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "first\n", cards, loads, ".tran 1n 20n uic\n" }));
+        for (case[1], case[2]) |name, due| try testing.expectApproxEqAbs(due, try at(wave, name, 0), 2e-5);
+        try testing.expectEqual(0, notes.rows.items.len);
+    };
+}
+
 test "without uic an ic is read and does nothing" {
     // Oracle: ngspice 47: the operating point, half of 1 V, stands.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -101,23 +130,35 @@ test "without uic an ic is read and does nothing" {
     for ([_]f64{ 0, 1e-6 }) |time| try testing.expectApproxEqAbs(0.5, try at(wave, "v(b)", time), 1e-9);
 }
 
-test "a capacitor that cannot start at its volts is refused by its line" {
-    // Oracle: by hand, Kirchhoff's voltages around the loop. ngspice 47 starts the first at 1.5 V, a share of both charges.
-    for ([_]struct { []const u8, []const u8, u32 }{
-        .{ "c1 a 0 1n ic=2\nc2 a 0 1n ic=1\n", "this capacitor cannot start at 1 V", 4 },
-        .{ "c1 a b 1n ic=2\nc2 b 0 1n ic=1\nc3 a 0 1n ic=2.5\n", "this capacitor cannot start at 2 V", 3 },
-        .{ ".ic v(a)=1\nc1 a 0 1n ic=2\n", "this capacitor cannot start at 2 V", 4 },
-        .{ "d1 a 0 dd ic=0.4\n.model dd d\n", "under 'uic' an 'ic' is", 3 },
-        .{ "r2 a 0 1k ic=1\n", "a resistor has no 'ic'", 3 },
+test "an ic that counts for nothing is told, and one that cannot be is refused" {
+    // Oracle: ngspice 47: without `uic` it starts from the operating point, without a word, and a capacitor by a formula from 0 V.
+    for ([_]struct { []const u8, ?[]const u8, u32 }{
+        .{ "c1 a 0 1n ic=2\nl1 a c 1u ic=1m\nr3 c 0 1\n.tran 1n 1u\n", "an element's 'ic' counts in a .tran with 'uic' alone", 3 },
+        .{ "d1 a 0 dd ic=0.4\n.model dd d\n.tran 1n 1u\n", "an element's 'ic' counts in a .tran with 'uic' alone", 3 },
+        .{ "t1 a 0 c 0 z0=50 td=1n ic=1,0,1,0\nr3 c 0 50\n.tran 1n 20n\n", "an element's 'ic' counts in a .tran with 'uic' alone", 3 },
+        .{ "c1 a 0 1n ic=2\n.op\n", null, 0 },
+        .{ "c1 a 0 c='1n+1p*v(a)' ic=2\n.tran 1n 1u uic\n", "the 'ic' of an element whose value is a formula", 3 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var arena: std.heap.ArenaAllocator = .init(testing.allocator);
         defer arena.deinit();
         var notes: frontend.Notes = .init(testing.allocator);
         defer notes.deinit();
-        const text = try std.mem.concat(arena.allocator(), u8, &.{ "torn\nr1 a 0 1k\n", case[0], ".tran 1n 1u uic\n" });
-        try testing.expectError(error.Refused, answer(arena.allocator(), &notes, text));
+        _ = try answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "idle\nr1 a 0 1k\n", case[0] }));
+        try testing.expectEqual(@intFromBool(case[1] != null), notes.rows.items.len);
+        if (case[1]) |said| {
+            try testing.expect(std.mem.startsWith(u8, notes.rows.items[0].text, said));
+            try testing.expectEqual(case[2], notes.rows.items[0].line);
+        }
+    }
+    for ([_]struct { []const u8, []const u8 }{ .{ "d1 a 0 dd ic=0.4\n.model dd d\n", "under 'uic' an 'ic' is" }, .{ "r2 a 0 1k ic=1\n", "a resistor has no 'ic'" } }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        try testing.expectError(error.Refused, answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "torn\nr1 a 0 1k\n", case[0], ".tran 1n 1u uic\n" })));
         try testing.expect(std.mem.startsWith(u8, notes.rows.items[0].text, case[1]));
-        try testing.expectEqual(case[2], notes.rows.items[0].line);
+        try testing.expectEqual(3, notes.rows.items[0].line);
     }
 }

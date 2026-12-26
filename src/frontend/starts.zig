@@ -8,7 +8,8 @@
 //! - `pub const Loop = struct`: a coil whose current nothing decides at rest.
 //! - `pub fn last(arena: Allocator, given: []const Nodeset) Allocator.Error![]const Nodeset`
 //! - `pub fn loopOf(arena: Allocator, built: *const Built) Allocator.Error!?Loop`
-//! - `pub fn spread(arena: Allocator, notes: *Notes, files: *const Files, built: *const Built, initial: []const Nodeset, values: []f64) Notes.Error!void`: what the elements' own `ic` make of a start under `uic`.
+//! - `pub const idle_note`: said of an `ic` without `uic`.
+//! - `pub fn settle(arena: Allocator, circuit: *const Circuit, charges: []const Charge, values: []f64) Allocator.Error!bool`: what the capacitors' own `ic` make of a start under `uic`.
 //! - `pub fn others(arena: Allocator, nodesets: []const Nodeset, taken: []const Nodeset) Allocator.Error![]const Nodeset`
 
 const std = @import("std");
@@ -19,10 +20,11 @@ const run = @import("run");
 const hidden = @import("place.zig").hidden;
 const Built = @import("place.zig").Built;
 const Charge = @import("place.zig").Charge;
-const Files = @import("files.zig").Files;
-const Notes = @import("notes.zig").Notes;
 const Circuit = core.circuit.Circuit;
 const NodeId = core.circuit.NodeId;
+
+/// Said once a deck of an `ic` that counts for nothing.
+pub const idle_note = "an element's 'ic' counts in a .tran with 'uic' alone, here and in ngspice: this one starts from its operating point";
 
 /// A node and the volts a card gives it.
 pub const Nodeset = @typeInfo(@FieldType(@typeInfo(@FieldType(run.Parameters, "op")).pointer.child, "nodesets")).pointer.child;
@@ -73,65 +75,64 @@ pub fn others(arena: Allocator, nodesets: []const Nodeset, taken: []const Nodese
     return kept.items;
 }
 
-/// Puts into `values`, where every unknown stands as `uic` has it, what the capacitors and coils say of themselves. A
-/// capacitor gives one of its nodes the volts of the other: from ground, from a node of an `.ic`, else from a source's
-/// node, which stands at zero before its step, else from its second, at zero. Refuses one that cannot have its volts.
-/// ngspice keeps a charge apiece and so takes any, and shares them out in the first step.
-pub fn spread(arena: Allocator, notes: *Notes, files: *const Files, built: *const Built, initial: []const Nodeset, values: []f64) Notes.Error!void {
-    for (built.flows) |flow| values[flow.unknown.index()] = flow.amperes;
-    const charges = built.charges;
-    if (charges.len == 0) return;
-    const is_known = try arena.alloc(bool, values.len);
-    @memset(is_known, false);
-    for (initial) |told| is_known[told.node.index()] = true;
-    const is_fed = try arena.alloc(bool, values.len);
-    @memset(is_fed, false);
-    const sources = &built.circuit.voltage_sources;
-    for ([_][]const NodeId{ sources.plus, sources.minus }) |ends| for (ends) |node| if (node != core.circuit.ground) {
-        is_fed[node.index()] = true;
-    };
-    // ponytail: every group of capacitors apart from the others walks the list again; a search by node if a deck has thousands.
-    for (0..charges.len + 1) |_| {
-        while (follow(charges, is_known, values)) {}
-        var next: ?NodeId = null;
-        for (charges) |charge| {
-            if (stands(charge.ends[0], is_known, values) != null) continue;
-            next = for (charge.ends) |end| {
-                if (is_fed[end.index()]) break end;
-            } else next orelse charge.ends[1];
-            if (is_fed[next.?.index()]) break;
-        }
-        is_known[(next orelse break).index()] = true;
+/// Moves the nodes in `values`, where an `.ic` and `uic` have them, so that on every node lies the charge that ngspice puts there
+/// by the capacitors' own `ic`, and no more is needed: the first step is told the sum on a node and not each capacitor's
+/// part. One that says nothing has the volts of its nodes. So `sum C (v_a - v_b) = sum C ic` at every node, which conjugate
+/// gradients solve over the circuit's capacitors from `values` on; a group of them that hangs on nothing keeps its mean.
+/// False where that does not come to an end, as with capacitors below zero.
+pub fn settle(arena: Allocator, circuit: *const Circuit, charges: []const Charge, values: []f64) Allocator.Error!bool {
+    const grounded, const coupling = .{ &circuit.grounded_capacitors, &circuit.coupling_capacitors };
+    var columns: [4][]f64 = undefined;
+    for (&columns) |*column| {
+        column.* = try arena.alloc(f64, circuit.nodeCount());
+        @memset(column.*, 0);
     }
+    const lacks, const farads, const along, const moved = columns;
     for (charges) |charge| {
-        const a = stands(charge.ends[0], is_known, values).?;
-        const b = stands(charge.ends[1], is_known, values).?;
-        if (@abs(a - b - charge.volts) > 1e-9 + 1e-6 * @max(@abs(a), @abs(b)))
-            return notes.refuse(files, .value, charge.place, "this capacitor cannot start at {d} V: by the .ic and the other capacitors its nodes start {d} V apart", .{ charge.volts, a - b });
+        const missing = charge.farads * (charge.volts - voltsOf(values, charge.ends[0]) + voltsOf(values, charge.ends[1]));
+        if (charge.ends[0] != core.circuit.ground) lacks[charge.ends[0].index()] += missing;
+        if (charge.ends[1] != core.circuit.ground) lacks[charge.ends[1].index()] -= missing;
     }
+    for (grounded.node, grounded.farads) |node, size| farads[node.index()] += @abs(size);
+    for (coupling.a, coupling.b, coupling.farads) |a, b, size| {
+        farads[a.index()] += @abs(size);
+        farads[b.index()] += @abs(size);
+    }
+    var first: f64 = 0;
+    var before: f64 = 0;
+    for (0..20 * lacks.len + 100) |round| {
+        var worst: f64 = 0;
+        var weight: f64 = 0;
+        for (lacks, farads) |charge, size| if (size > 0) {
+            worst = @max(worst, @abs(charge / size));
+            weight += charge * charge / size;
+        };
+        if (round == 0) first = worst;
+        if (worst <= 1e-13 * first) return true;
+        for (along, lacks, farads) |*way, charge, size| way.* = (if (size > 0) charge / size else 0) + if (round == 0) 0 else weight / before * way.*;
+        before = weight;
+        @memset(moved, 0);
+        for (grounded.node, grounded.farads) |node, size| moved[node.index()] += size * along[node.index()];
+        for (coupling.a, coupling.b, coupling.farads) |a, b, size| {
+            const charge = size * (along[a.index()] - along[b.index()]);
+            moved[a.index()] += charge;
+            moved[b.index()] -= charge;
+        }
+        var bend: f64 = 0;
+        for (along, moved) |way, charge| bend += way * charge;
+        if (!(bend > 0)) return false;
+        for (values[0..lacks.len], lacks, along, moved) |*volts, *charge, way, gone| {
+            volts.* += weight / bend * way;
+            charge.* -= weight / bend * gone;
+        }
+    }
+    return false;
 }
 
 // ---- private ----
 
-/// The volts of `node` before the first step; null while nothing says them.
-fn stands(node: NodeId, is_known: []const bool, values: []const f64) ?f64 {
-    if (node == core.circuit.ground) return 0;
-    return if (is_known[node.index()]) values[node.index()] else null;
-}
-
-/// Goes once over `charges` and gives each node that has a known one across its capacitor its volts; whether there was one.
-fn follow(charges: []const Charge, is_known: []bool, values: []f64) bool {
-    var moved = false;
-    for (charges) |charge| {
-        const a = stands(charge.ends[0], is_known, values);
-        const b = stands(charge.ends[1], is_known, values);
-        if ((a == null) == (b == null)) continue;
-        const node = charge.ends[if (a == null) 0 else 1];
-        values[node.index()] = if (a) |volts| volts - charge.volts else b.? + charge.volts;
-        is_known[node.index()] = true;
-        moved = true;
-    }
-    return moved;
+fn voltsOf(values: []const f64, node: NodeId) f64 {
+    return if (node == core.circuit.ground) 0 else values[node.index()];
 }
 
 /// Every link of `circuit`, the coils last.
