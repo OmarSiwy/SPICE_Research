@@ -66,3 +66,4 @@ row Dissection put off until the held factor is known            # solver 2: nes
 row Inverted blocks and inverse products                         # solver 2: the inverted solve forms; of `exact.zig` only what chose them
 row Replay bodies in single precision                            # solver 2: the torn solver alone asked for them; the held factor has its own in `held/`
 row Mesh factor in single precision under a guard                # solver 2: the torn solver
+src/plan/factoring.zig: orderingInLanes                         # named `orderingOf` with the dissection gone, every other branch of it as it was (read by `rivals` against d0e02af7)
