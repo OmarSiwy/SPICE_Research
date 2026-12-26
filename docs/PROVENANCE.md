@@ -45,64 +45,15 @@ Run the proofs from the root of this repository.
 
 | Here | From (ESpice `main` 9578555) | How | Proof |
 |---|---|---|---|
-| `src/output/` (25 files: 13 at the top, 12 in `measure/`) | `src/output/` | ESpice's copy at 9578555, less the device passes of `.meas`, which the owner had removed on 24 December 2026 (docs/DECISIONS.md G9): `measure/device_scans.zig`; `Dev`, `Program`, `DevColumns` and `Find`'s state and `feed` in `passes.zig`; `DeviceScans`, `deviceScans`, `adoptScans` and their test in `Stream.zig` | The copy itself is `main`'s until 946c11a3, whose `git rev-parse 946c11a3:src/output` prints `93e2e5bb865ff3c5a56a069f62cd90872fb31fe1`, the id `git -C $ESPICE rev-parse 9578555:src/output` prints. What is left: `git diff --numstat 93e2e5bb865ff3c5a56a069f62cd90872fb31fe1 HEAD:src/output` names four files, and its ten added lines are all comments |
-| `src/core/result.zig` | `src/core/result.zig` | copied, byte-identical | `cmp $ESPICE/src/core/result.zig src/core/result.zig`; blob `9ec7d0ac0bdc5e5b176d9dcd1bc2444f8b29f430` in both |
-| `src/core/measure_card.zig` | `src/core/measure_card.zig` | copied, byte-identical | `cmp $ESPICE/src/core/measure_card.zig src/core/measure_card.zig`; blob `ca0895b1bb342f858631b1cc6ce1ceda05680eb7` in both |
-| `src/core/normal.zig` | `src/core/normal.zig` | copied, byte-identical | `cmp $ESPICE/src/core/normal.zig src/core/normal.zig`; blob `3f0dfbd1f6379e80815e41c8d71a80a2fe266174` in both |
-| `src/core/sss.zig` | `src/core/sss.zig` | patched, one line (patch 1) | `diff $ESPICE/src/core/sss.zig src/core/sss.zig` prints patch 1 and nothing else |
-| `src/core/query.zig` | `src/core/query.zig` | cut to `Kind` (patch 2) | `diff <(sed -n '26p;92,141p;194,198p' $ESPICE/src/core/query.zig) <(sed -n '13p;15,64p;68,72p' src/core/query.zig)` prints nothing |
-| `src/core/variants.zig` | `src/core/deck.zig` | cut to `Variants` (patch 3) | `diff <(sed -n '29,30p;92,169p;400,426p' $ESPICE/src/core/deck.zig) <(sed -n '21,22p;24,101p;105,131p' src/core/variants.zig)` prints nothing |
-| `src/core/boundary.zig` | `src/core/root.zig` | the re-export list only, cut to the sixteen names `src/output/` reads; the doc comments are new | |
+| `src/output/` | `src/output/` | ESpice's copy at 9578555, cut to what a deck can reach (docs/DECISIONS.md G9, 24 December 2026, and O10, 26 December) | The copy itself is `main`'s until 946c11a3, whose `git rev-parse 946c11a3:src/output` prints `93e2e5bb865ff3c5a56a069f62cd90872fb31fe1`, the id `git -C $ESPICE rev-parse 9578555:src/output` prints; what went since is `git diff 946c11a3 HEAD -- src/output` |
+| `src/core/result.zig` | `src/core/result.zig` | copied, byte-identical until 3dbc33f5 (blob `9ec7d0ac0bdc5e5b176d9dcd1bc2444f8b29f430`), then cut to `Result`'s five fields | `git diff 3dbc33f5 HEAD -- src/core/result.zig` |
+| `src/core/measure_card.zig` | `src/core/measure_card.zig` | copied, byte-identical until 3dbc33f5 (blob `ca0895b1bb342f858631b1cc6ce1ceda05680eb7`), then cut to what the reader fills; `MeasureAnalysis` is what is left of `query.zig`'s `Kind` | `git diff 3dbc33f5 HEAD -- src/core/measure_card.zig` |
 | `build/modules.zon`, entries `measure` and `output` | `build.zig` lines 398, 466, 472 and 566 | the same three modules with the same imports; libc for the tests | |
 | `tests/output_round_trip.zig`, `docs/OUTPUT.md` | nothing | new | |
 
-The 25 files of `src/output/`: `ascii_raw.zig`, `citifile.zig`, `csv.zig`,
-`fsdb.zig`, `plot.zig`, `psf.zig`, `rawfile.zig`, `root.zig`, `session.zig`,
-`spice_print.zig`, `sst2.zig`, `touchstone.zig`, `write.zig`, and in
-`measure/`: `Scan.zig`, `Stream.zig`, `Wave.zig`, `card.zig`, `checks.zig`,
-`column.zig`, `json.zig`, `listing.zig`, `passes.zig`,
-`root.zig`, `rule.zig`, `sci.zig`.
-
-**Patch 1, `src/core/sss.zig`.** ESpice's `numerics.zig` re-exports the
-normal distribution from `normal.zig` and also holds the vector kernels, the
-frequency grid and the solver tolerances. `sss.zig` uses only
-`normalQuantile` and, in its tests, `normalTail`, so it imports `normal.zig`
-directly and `numerics.zig` stays behind.
-
-```diff
-15c15
-< const numerics = @import("numerics.zig");
----
-> const numerics = @import("normal.zig");
-```
-
-**Patch 2, `src/core/query.zig`.** Kept verbatim: line 26 (the `std`
-import), lines 92 to 141 (`Kind` and `Kind.transient`), lines 194 to 198
-(the test of `Kind.transient`). Deleted: lines 1 to 25 (the header, which
-described the deleted parts), 27 to 33 (imports of `freq_sweep.zig` and the
-six `query/` files), 35 to 38 (`QueryId`, `invalid_query`), 40 to 90 (the
-re-exports of every per-analysis option struct), 143 to 192 (the `Query`
-union and `Query.uic`) and 200 to 210 (the test of `Query.uic`). Added:
-lines 1 to 11 here (a header that says what the file is now) and line 66
-(`// ---- tests ----`, the separator `tools/check_style.py` asks for).
-
-**Patch 3, `src/core/variants.zig`.** Kept verbatim from `deck.zig`: lines
-29 and 30 (the `std` and `assert` aliases), lines 92 to 169 (`Variants`, its
-doc comment and its methods), lines 400 to 426 (its test). Everything else
-in `deck.zig` (the parsed deck, `.ic`, `.save`, `.stim`, MOSRA, SOA, the
-query bindings) is deleted. Added: lines 1 to 19 here (the header) and line
-103 (`// ---- tests ----`).
-
-**What was left in ESpice.** The names `src/output/` reads live in
-`result.zig`, `measure_card.zig`, `query.zig`, `deck.zig` and `sss.zig`.
-Taken unchanged, those five import ten more files: `freq_sweep.zig`,
-`numerics.zig`, `normal.zig`, `ids.zig` and `query/` (`card_names.zig`,
-`dc.zig`, `periodic.zig`, `sensitivity.zig`, `small_signal.zig`,
-`transient.zig`). That unchanged closure of 15 files was built and tested
-here on Zig 0.17.1 before the cut: 110 tests pass with no source change. The
-cut drops nine of the ten imported files (all but `normal.zig`) and most of
-`query.zig` and `deck.zig`: they describe ESpice's engine and netlist
-reader, and the output layer reads no name in them.
+`query.zig`, `sss.zig`, `normal.zig` and `variants.zig` of `src/core/`, ESpice's
+as well, went on 26 December 2026 (O10); their patches and proofs are this
+section's at 3dbc33f5.
 
 **Zig 0.17.1.** ESpice targets Zig 0.18.0-dev. No file above needed a change
 for 0.17.1: `src/output/` and the six core files compile and pass their own
@@ -269,6 +220,7 @@ its argument rests on the fresh factor ported from ESpice `lu_factor.zig`
 | `src/frontend/`, PSpice's `if`, `limit`, `temp`, `vt`, `t_abs`, `ako:`, one `&` and `|` | ngspice 47 `src/frontend/inpcompat.c` (`pspice_compat`) | what each stands for, no code, 26 December 2026 |
 | `src/frontend/behaviour.zig`, `switchAt` | PSpice's Reference Guide, voltage-controlled switch | the formula, no code |
 | `src/frontend/passive.zig`, `tce` | ngspice 47 `src/spicelib/devices/res/restemp.c` | one power |
+| `models/bsource.va`, what `exp`, `cosh` and `sinh` are past the largest double | ours, 26 December 2026 | infinite without a slope; ngspice 47's `PTexp` holds 1e99 and was not taken (docs/DECISIONS.md NL39) |
 | `models/bsource.va`, operations 38 to 40 | ngspice 47 `src/spicelib/parser/ptfuncs.c` (`PTpwr`) | cosh, sinh and the signed power as one operation each, 24 December 2026; the rule, no code |
 | `models/diode.va` | ngspice 47 `src/spicelib/devices/dio/{dioload.c, diotemp.c, diosetup.c}`, its head 5314f238 for the recombination current in reverse (a69b65c), `m` at level 3 (8533ad9) and the breakdown current with an area (e828574) | `ikf` and `ikr` limit the bottom's current and `ikp` (new) the sidewall's, where one knee limited the sum; recombination in reverse; no breakdown of a sidewall without `ns`; no plate without its oxide; a resistance under a nano-ohm counts; GMIN once whatever M; the rules, no code, 24 and 25 December 2026 (docs/DECISIONS.md M13) |
 | `models/mos1.va`, `mos2.va`, `mos3.va`, `mos6.va`, `mos9.va`, `jfet2.va`, their currents and what a card leaves out | ngspice 47 `src/spicelib/devices/{mos1/mos1temp.c, mos2/mos2load.c, mos3/mos3load.c, mos6/mos6load.c, mos9/mos9load.c, mos9/mos9temp.c, jfet2/psmodel.c, jfet2/jfet2temp.c}` | level 2's saturation voltage under VMAX by its closed form, its angle by Newton on a cubic and without a body effect the quartic's own limit (25 December 2026), and what the table of DECISIONS M13 names; the rules, no code, 24 December 2026; each file says at its head what changed |

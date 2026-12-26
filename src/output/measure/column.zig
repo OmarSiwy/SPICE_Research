@@ -93,10 +93,10 @@ pub const Waveform = union(enum) {
 
     /// Returns sample `i`; a `par()` waveform that names a missing column
     /// past its cached ones reads NaN there.
-    pub fn get(w: Waveform, i: usize) f64 {
-        return switch (w) {
+    pub inline fn get(w: *const Waveform, i: usize) f64 {
+        return switch (w.*) {
             .column => |c| c.get(i),
-            .par => |p| fold(p.ops, Sample{ .par = p, .i = i }),
+            .par => |*p| fold(p.ops, Sample{ .par = p, .i = i }),
         };
     }
 };
@@ -105,7 +105,7 @@ const nan = std.math.nan(f64);
 
 /// Sample `i` of the columns a `par()` waveform reads.
 const Sample = struct {
-    par: Par,
+    par: *const Par,
     i: usize,
 
     pub fn leaf(s: Sample, op: core.MeasureOp, v: usize) f64 {
@@ -119,7 +119,7 @@ const Sample = struct {
                 c.offset = k * @as(usize, if (c.complex) 2 else 1);
                 break :blk c.get(s.i);
             },
-            .measure, .soa_count => nan,
+            .measure => nan,
             .neg, .add, .sub, .mul, .div, .pow => unreachable,
         };
     }
@@ -136,8 +136,8 @@ pub fn columnIndex(names: []const []const u8, name: []const u8) ?usize {
     return null;
 }
 
-/// Folds measure postfix; `leaves.leaf(op, v)` values each `num`, `measure`,
-/// `soa_count` and `vector` op, `v` counting the vector ops before it. Returns NaN on a
+/// Folds measure postfix; `leaves.leaf(op, v)` values each `num`, `measure`
+/// and `vector` op, `v` counting the vector ops before it. Returns NaN on a
 /// stack overflow or underflow, or a malformed tail.
 // comptime interface: the leaves vary (a PARAM card's earlier results, a
 // `par()` sample's columns); two cases, and a runtime pointer per op would
@@ -147,7 +147,7 @@ pub fn fold(ops: []const core.MeasureOp, leaves: anytype) f64 {
     var n: usize = 0;
     var vectors: usize = 0;
     for (ops) |op| switch (op) {
-        .num, .measure, .vector, .soa_count => {
+        .num, .measure, .vector => {
             if (n == stack.len) return nan;
             stack[n] = leaves.leaf(op, vectors);
             vectors += @intFromBool(op == .vector);
@@ -168,7 +168,7 @@ pub fn fold(ops: []const core.MeasureOp, leaves: anytype) f64 {
                 .mul => x.* * b,
                 .div => x.* / b,
                 .pow => std.math.pow(f64, x.*, b),
-                .num, .measure, .vector, .soa_count, .neg => unreachable,
+                .num, .measure, .vector, .neg => unreachable,
             };
         },
     };
@@ -177,7 +177,7 @@ pub fn fold(ops: []const core.MeasureOp, leaves: anytype) f64 {
     return if (n == 1) stack[0] else nan;
 }
 
-// ---- private ----
+// ---- tests ----
 
 test "a complex column reads the part its vectype names" {
     // Oracle: 3 + 4j has magnitude 5, 20·log10(5) dB, atan2(4, 3) rad.

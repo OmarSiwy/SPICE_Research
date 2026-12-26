@@ -1,0 +1,20 @@
+* The level told is the divider's. G9 gives nothing at rest but gave something while the circuit came up: `.tran 1 3000 uic` ends at i00 1.49833 i10 1.34849, exact 1.498736 1.348861
+* rest: i00=1.634861 i10=1.634861
+* By hand: the capacitors of i00 i01 i02 and i10 alone, with G9 away. No fault: the guide says it, docs/frontend/7-analyses.md
+V0 f0 0 1.8
+R1 f1 0 1000000000.0
+R2 i01 i00 0.001
+R3 i02 i00 1.0
+C4 i01 f0 1e-06
+C5 i01 0 1e-11
+C6 i02 0 1e-09
+C7 i02 f1 1e-12
+C8 i10 i01 1e-06
+G9 i10 0 f1 0 1e-09
+R10 i21 i20 50.0
+C11 i21 i10 1e-15
+C12 i20 i01 1e-07
+C13 i20 i02 1e-15
+R14 i21 f1 1000000.0
+.op
+.end

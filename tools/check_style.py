@@ -29,17 +29,10 @@ ASSERT_LOOP = re.compile(r"\bfor \(.*\) \|[^|]*\| (?:if \(.*\) (?:\|[^|]*\| )?)?
 BLOCK_LOOP = re.compile(r"\bfor \(.*\|[^|]*\| \{$")
 # Loops over a fixed few: an enum's tags, a tuple, an array literal.
 FIXED_LOOP = re.compile(r"\binline for\b|enums\.values\(|\bfor \(\[_\]")
-# Copied from ESpice main at 9578555 on the owner's instruction and kept
-# byte-identical (docs/PROVENANCE.md holds the proof commands); `models/` is
-# ESpice's Verilog-A sources, also byte-identical. Restyling them
-# would break that proof, so the gate does not read them.
+# ESpice's Verilog-A sources, copied from its main at 9578555 on the owner's
+# instruction (docs/PROVENANCE.md) and not restyled.
 COPIED = (
     "models/",
-    "src/output/",
-    "src/core/result.zig",
-    "src/core/measure_card.zig",
-    "src/core/normal.zig",
-    "src/core/sss.zig",
 )
 
 
@@ -255,9 +248,9 @@ def check_file(path):
 
 
 # Globbed registry directories (build/modules.zon): the build reads one file
-# per analysis, technique or bench case from each, so they are tool-mandated
+# per analysis or bench case from each, so they are tool-mandated
 # and may hold a single file.
-GLOBBED = ("src/analysis", "src/technique", "bench")
+GLOBBED = ("src/analysis", "bench")
 
 
 def check_folders(root):

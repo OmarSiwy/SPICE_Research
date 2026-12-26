@@ -10,6 +10,7 @@
 //! - `pub const Verdict = enum`: what became of it.
 //! - `pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), islands: []const u32, charge: []const f64, x: []f64) Allocator.Error!Verdict`
 //! - `pub fn Own(comptime T: type) type`: the system, the stage and the planes it is solved on.
+//! - `pub fn endAtRounding(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), state: *newton.State, x: []const f64, step: ?T.Companion, magnitude: []f64) Allocator.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -18,6 +19,7 @@ const core = @import("core");
 const assembly = @import("assembly");
 const newton = @import("solver").nonlinear.newton;
 const sparse_lu = @import("solver").linear.sparse_lu;
+const knownOf = @import("adrift.zig").knownOf;
 
 /// An unknown of no island.
 pub const none = std.math.maxInt(u32);
@@ -25,6 +27,9 @@ pub const none = std.math.maxInt(u32);
 /// What became of the search: a point; none here, for the matrix is singular, Newton does not end or a current goes into an island; or no answer,
 /// for the rows of what was given for an island do not sum to nothing.
 pub const Verdict = enum { rests, nowhere, unsure };
+
+/// What is known before any solve: the unknowns whose volts ideal sources give (`adrift.knownOf`), and the slopes of the linear devices.
+const Given = struct { known: []const bool, linear: []const f64 };
 
 /// The system, the stage and the planes a circuit is solved on: one lane, its sources stamped, its step-size batches evaluated.
 pub fn Own(comptime T: type) type {
@@ -58,7 +63,8 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
     assembly.linearize(.iteration, context.circuit, own.layout, own.stage, next, context.pool, context.width, context.site);
     T.assemble(system, own.stage.*, planes, next[0..n], context.pool, context.width, context.site);
     const island_of = try arena.dupe(u32, islands);
-    if (!areIslands(system.conductance.pattern, planes.jacobian, island_of, next, context.accuracy.abstol, step, scale, try arena.alloc(bool, n))) return .unsure;
+    const given: Given = .{ .known = try knownOf(arena, context.circuit), .linear = planes.conductance_step };
+    if (!areIslands(system.conductance.pattern, planes.jacobian, given, island_of, next, context.accuracy.abstol, step, scale, try arena.alloc(bool, n))) return .unsure;
 
     // Each island's row that is replaced: the one with the largest conductance to itself, for what is said of its node is said by the others,
     // and of a row beside a far larger one only a last digit is left. The rows of the whole island are summed there.
@@ -134,6 +140,7 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
         state.fail(numeric.singular);
         sparse_lu.solve(&numeric, step, context.pool, context.width);
         assembly.limitedLanes(context.circuit, own.layout, own.stage, state.limited);
+        try endAtRounding(T, gpa, context, own, &state, next, null, now);
         newton.accept(&state, next[0..n], step, system.voltage, options, context.pool, context.width);
     }
     if (state.verdicts[0] != .converged) return .nowhere;
@@ -158,19 +165,33 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
     return .rests;
 }
 
+/// Asked of the lone lane of `state` between its solve at `x` and `newton.accept`: in the last iteration but one keeps what its devices give, and in the last
+/// accepts it where they stand as foretold and it is left with rounding alone (DECISIONS SC18), which beside a micro-ohm never stands still. `step` is the
+/// step in time that is solved, null at rest; `magnitude` is scratch, one value an unknown. Errors: `OutOfMemory`.
+pub fn endAtRounding(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), state: *newton.State, x: []const f64, step: ?T.Companion, magnitude: []f64) Allocator.Error!void {
+    const left = state.limits[0] - state.iterations[0];
+    if (left == 2) try own.stage.foretold.keep(gpa, own.stage, x);
+    if (left != 1 or state.verdicts[0] != .active or state.limited[0]) return;
+    if (!own.stage.foretold.holds(context.circuit, own.layout, own.stage, x, own.system.voltage, context.accuracy, 0)) return;
+    if (!T.isRounding(own.system, own.planes, own.stage.padded(), x[0..own.system.unknown_count], step, context.accuracy.vntol, 0, magnitude)) return;
+    state.verdicts[0] = .converged;
+    state.iterations[0] += 1;
+}
+
 // ---- private ----
 
 /// Whether the rows of each island sum to nothing in every column of its own, beside their own sizes or as a current at `x`. One that something outside
 /// feeds, a branch's current or a source that reads a voltage, is an island only if nobody feels its level either: else each of its rows says something,
-/// and it is struck out of `island_of`.
-fn areIslands(g: core.pattern.Pattern, siemens: []const f64, island_of: []u32, x: []const f64, abstol: f64, sums: []f64, sizes: []f64, fed: []bool) bool {
+/// and it is struck out of `island_of`. What a linear device makes of `given` volts is a known current and says nothing of a level: `rest` asks it at the end.
+fn areIslands(g: core.pattern.Pattern, siemens: []const f64, given: Given, island_of: []u32, x: []const f64, abstol: f64, sums: []f64, sizes: []f64, fed: []bool) bool {
     @memset(sums, 0);
     @memset(sizes, 0);
     @memset(fed, false);
     for (island_of, 0..) |of_column, column| {
         const first = g.column_starts[column];
         const end = g.column_starts[column + 1];
-        for (g.row_of[first..end], siemens[first..end]) |row, value| if (island_of[row.index()] != none) {
+        for (g.row_of[first..end], siemens[first..end], given.linear[first..end]) |row, all, linear| if (island_of[row.index()] != none) {
+            const value = if (given.known[column]) all - linear else all;
             sums[island_of[row.index()]] += value;
             sizes[island_of[row.index()]] += @abs(value);
         };
