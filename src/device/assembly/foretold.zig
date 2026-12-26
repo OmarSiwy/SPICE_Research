@@ -1,8 +1,8 @@
 //! Whether the devices of a lane stand where they were foretold: what each staged an iteration ago, and where it stood, in; whether its
-//! currents at the iterate are those its slopes gave there, out. A linear solve balances every row with the foretold currents, so an
+//! currents and charges at the iterate are those its slopes gave there, out. A linear solve balances every row with the foretold currents, so an
 //! iterate where the real ones are the same is a point of the circuit, however far the rounding of large linear terms still moves it; and one
-//! where they are not is none, however well that rounding hides them. SPICE asks the same of each device in every iteration.
-//! Not asked: a device whose block an assembly reads in place of its partials (`Layout.blocked`), for its currents are not staged; and charges.
+//! where they are not is none, however well that rounding hides them. SPICE asks the same of each device's currents in every iteration.
+//! Not asked: a device whose block an assembly reads in place of its partials (`Layout.blocked`), for its currents are not staged.
 //! Cites: ngspice 47 `asrccnvt.c`, `diocnvt.c`; docs/DECISIONS.md SC18.
 //!
 //! Contents:
@@ -36,9 +36,10 @@ pub const Foretold = struct {
         @memcpy(past.kept[stage.cells.len..], x);
     }
 
-    /// Whether every device of `lane` that `stage` now holds at `x` has the currents that its slopes at the kept iterate foretold, each
-    /// within `reltol` of itself and `abstol`, or `vntol` where its row is an equation of volts (`voltage` false). False on NaN, and where nothing was kept.
-    /// Asserts the planes' sizes. Scalar: it is asked once in a solve that would else fail.
+    /// Whether every device of `lane` that `stage` now holds at `x` has the currents and charges that its slopes at the kept iterate foretold: a
+    /// current within `reltol` of itself and `abstol`, or `vntol` where its row is an equation of volts (`voltage` false), a charge within `reltol` of itself or
+    /// `chgtol`, the larger, as the truncation test has it. False on NaN, and where nothing was kept. Asserts the planes' sizes. Scalar: it is asked once in
+    /// a solve that would else fail.
     pub fn holds(past: *const Foretold, circuit: *const Circuit, layout: Layout, stage: *const Stage, x: []const f64, voltage: []const bool, accuracy: core.Accuracy, lane: usize) bool {
         if (past.kept.len == 0) return false;
         const lanes = stage.lane_count;
@@ -50,10 +51,11 @@ pub const Foretold = struct {
             if (batch.plane != .iteration or place != Layout.unblocked) continue;
             const record = device.layoutOf(device.kindOf(batch));
             for (0..offsets.instance_count) |instance| {
-                var miss: [unknowns_max]f64 = @splat(0);
-                var size: [unknowns_max]f64 = @splat(0);
+                // Of each row the current, then the charge.
+                var miss: [2][unknowns_max]f64 = @splat(@splat(0));
+                var size: [2][unknowns_max]f64 = @splat(@splat(0));
                 for (staged.outputs, 0..) |output, number| {
-                    if (output.plane != .f and output.plane != .g) continue;
+                    const kind = @intFromBool(output.plane == .q or output.plane == .c);
                     const cell = laneIndex(device.staging.cellOf(offsets.first_cell, offsets.instance_count, @intCast(number), @intCast(instance)), lane, lanes);
                     var buffer: [staged_file.places_max]staged_file.Place = undefined;
                     for (staged_file.placesOf(record, output, &buffer)) |entered| {
@@ -61,14 +63,15 @@ pub const Foretold = struct {
                             const at = laneIndex(layout.entries[offsets.first_unknown + @as(usize, column) * offsets.instance_count + instance], lane, lanes);
                             break :change -cells[cell] * (x[at] - before[at]);
                         } else stage.cells[cell] - cells[cell];
-                        miss[entered.row] += if (entered.minus) -change else change;
-                        if (entered.column == null) size[entered.row] += @abs(stage.cells[cell]);
+                        miss[kind][entered.row] += if (entered.minus) -change else change;
+                        if (entered.column == null) size[kind][entered.row] += @abs(stage.cells[cell]);
                     }
                 }
-                for (miss[0..record.unknown_count], size[0..record.unknown_count], 0..) |off, current, row| {
+                for (0..record.unknown_count) |row| {
                     const entry = layout.entries[offsets.first_unknown + row * offsets.instance_count + instance];
                     if (entry == voltage.len) continue; // ground's row is no equation
-                    if (!(@abs(off) <= accuracy.reltol * current + if (voltage[entry]) accuracy.abstol else accuracy.vntol)) return false;
+                    if (!(@abs(miss[0][row]) <= accuracy.reltol * size[0][row] + if (voltage[entry]) accuracy.abstol else accuracy.vntol)) return false;
+                    if (!(@abs(miss[1][row]) <= accuracy.reltol * @max(size[1][row], accuracy.chgtol))) return false;
                 }
             }
         }

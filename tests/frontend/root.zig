@@ -2344,6 +2344,21 @@ test "a step across a jump takes no point that is none behind a series capacitor
     for (0..result.npoints) |point| try testing.expectApproxEqAbs(2, result.data[point * width + column], 1.01);
 }
 
+test "a step across a jump of a charge takes no point that is none beside a small resistor" {
+    // Oracle: by hand. The charge starts at zero, and in 100 ns a gigohm takes 1e-16 C of its nano-coulombs: so it stays where its formula is zero, at 1 V, and
+    // then 3 V or the run stops at the jump.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "charge\nvr ra 0 pwl(0 0 100n 1)\nc1 c 0 q='1n*atan(100*(v(c)-(v(ra)>0.503?3:1)))'\nrz b c 10u\nr1 b 0 1g\n.ic v(c)=1 v(b)=1\n.tran 1n 100n uic\n");
+    const result = told.results[0];
+    const width = result.varnames.len;
+    const column = for (result.varnames, 0..) |name, at_name| {
+        if (std.mem.eql(u8, name, "v(c)")) break at_name;
+    } else return error.NoColumn;
+    try testing.expect(result.npoints > 50);
+    for (0..result.npoints) |point| try testing.expectApproxEqAbs(2, result.data[point * width + column], 1.01);
+}
+
 test "a circuit at rest runs to its end where a limiter takes the difference of two volts that are almost one" {
     // Oracle: by hand: no source moves, so every node stays at its operating point, within what the truncation test lets a step be off. The limiter's node has one
     // resistor and stands at microvolts: what is lost of `v(p)-v(q)` is a last digit of a tenth of a volt, and no share of the current it makes.
