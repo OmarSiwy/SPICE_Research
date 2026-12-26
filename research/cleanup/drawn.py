@@ -20,14 +20,14 @@ def G():
     for (e,t),(o,x),pts,n in itertools.product(ev.items(),ops.items(),(300,60000),(1,50)):
         l={"plain":"0.4","difference":"0.05","expression":"0.3","current":"-0.0001"}[o]
         yield "event",f"{e} of a {o}, {pts} points, {n} cards",wave(pts,"".join(f".meas tran m{k} "+t.format(x=x,l=l)+"\n" for k in range(n))),[]
-    for f in ("csv","raw","ascii","print","psf","citi","sst2","fsdb"):
+    for f in ("csv","raw","ascii","print","psf","sst2","fsdb"):  # the two for ports below
         for nodes,pts in ((2,20),(2,60000),(2000,5),(300,3000)):
             d="nodes\nv1 in 0 sin(0 1 100k)\nr0 in a 50\nc0 a 0 1n\n"+"".join(f"ra{k} a x{k} {1000+7*k}\nrb{k} x{k} 0 {2000+11*k}\n" for k in range(nodes))
             yield "format",f"{f}, .tran, {nodes} nodes, {pts} points",d+f".tran 10n {pts*1e-8:.6g} 0 10n\n.end\n",["format="+f,"out=o"]
             if pts<100 or nodes==2: yield "format",f"{f}, .ac, {nodes} nodes, {pts} points",d.replace("sin(0 1 100k)","dc 0 ac 1")+f".ac lin {pts} 1k 1meg\n.end\n",["format="+f,"out=o"]
         yield "format",f"{f}, .op, 2 nodes","point\nv1 a 0 1\nr1 a b 1k\nr2 b 0 1k\n.op\n.end\n",["format="+f,"out=o"]
-    for n in (1,30):
-        for pts in (3,3000): yield "format",f"touchstone, {pts} points, {n} parts","ports\n"+"p1 a 0 port=1 z0=50\np2 b 0 port=2 z0=50\n"+"".join(f"r{k} a b {100+k}\nc{k} b 0 1p\n" for k in range(n))+f".sp lin {pts} 1meg 1g\n.end\n",["format=touchstone","out=o"]
+    for f,ports,pts,big in itertools.product(("touchstone","citi","csv","raw"),(1,2,3,4),(1,3,3000),(1,60)):
+        yield "ports",f"{f}, {ports} ports, {pts} points, {big} sections","ports\n"+"".join(f"v{k} q{k} 0 portnum {k} z0 {50+25*(k%2)}\nrq{k} q{k} n{(k*big)//ports} {10*k}\n" for k in range(1,ports+1))+"".join(f"l{i} n{i} n{i+1} 1n\nc{i} n{i+1} 0 1p\n" for i in range(big))+f"rl n0 0 1k\n.sp lin {pts} 1meg 1g\n.end\n",["format="+f,"out=o"]
     for k,n in itertools.product((".ac dec 10 1 1meg",".tran 10n 2u",".dc v1 0 1 0.1",".noise v(b) v1 dec 5 1 1meg",".op",".tf v(b) v1"),(1,40)):
         for big in (3,400): yield "cards",f"{n} times {k.split()[0]}, {big} sections","many cards\nv1 n0 0 dc 0 ac 1 pulse(0 1 0 1n 1n 1u 2u)\n"+"".join(f"r{i} n{i} n{i+1} 1k\nc{i} n{i+1} 0 1p\n" for i in range(big))+"d1 n1 0 dio\n.model dio d(is=1e-14)\nrb n2 b 1k\nrc b 0 1k\n"+(k+"\n")*n+".end\n",[]
     for n,(w,c) in itertools.product((3,3000),{"all":"","one":".save v(n2)\n","half":None,"print":".print tran v(n1) v(n2)\n","probe":".probe v(n1) i(v1)\n"}.items()):
@@ -45,6 +45,7 @@ if __name__=="__main__":
     with cf.ThreadPoolExecutor(6) as e:
         for group,name,r,a,b in e.map(one,L):
             t=by.setdefault(group,[]); t.append((r,name,a[1],a[2]==b[2]))
+            if a[1]: print(f"REFUSED {group}: {name}: {a[3][-120:]!r}",flush=True)  # not drawn at all: say so
             if a[1]!=b[1] or a[2]!=b[2]: print(f"DIFFERS {group}: {name}: exit {a[1]} {b[1]}  {r:.4f}  {a[3][-90:]!r} | {b[3][-90:]!r}",flush=True)
             elif r>1.001: print(f"over    {group}: {name}: {r:.4f} ({a[0]/1e6:.1f} M), exit {a[1]}",flush=True)
     for g,t in by.items(): t.sort(); print(f"{g}: {len(t)} drawn, {sum(x[2]!=0 for x in t)} refused or failed in both, {sum(x[0]>1.001 for x in t)} over 1.001, {sum(not x[3] for x in t)} differ; least {t[0][0]:.4f} ({t[0][1]}), middle {statistics.median(x[0] for x in t):.4f}, most {t[-1][0]:.4f} ({t[-1][1]})")
