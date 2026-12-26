@@ -76,8 +76,6 @@ pub const Batch = struct {
     analysis: u16,
     /// The sparsity pattern every lane shares, or `.none`.
     pattern: PatternId,
-    /// The sum of the lanes' work estimates, saturating.
-    work: u64,
     /// Rows of this lane family in the whole session: the batch dimension a
     /// planner places on, the same for every batch the family was cut into.
     population: u32,
@@ -105,7 +103,6 @@ pub const Schedule = struct {
     lane_of: []const u32,
     batch_analysis: []const u16,
     batch_pattern: []const PatternId,
-    batch_work: []const u64,
     batch_population: []const u32,
     /// Wave `w` first uses patterns `symbolic[symbolic_starts[w] .. symbolic_starts[w + 1]]`.
     symbolic_starts: []const u32,
@@ -180,7 +177,6 @@ pub const Schedule = struct {
         const batch_starts = try kept.alloc(u32, batch_count + 1);
         const batch_analysis = try kept.alloc(u16, batch_count);
         const batch_pattern = try kept.alloc(PatternId, batch_count);
-        const batch_work = try kept.alloc(u64, batch_count);
         const batch_population = try kept.alloc(u32, batch_count);
         const lanes = try kept.alloc(QueryId, row_count);
         const lane_of = try kept.alloc(u32, row_count);
@@ -195,8 +191,6 @@ pub const Schedule = struct {
         }
         batch_starts[batch_count] = lane_total;
         assert(lane_total == row_count);
-        @memset(batch_work, 0);
-        const work = requests.rows.column(.work);
         for (wave_rows.items) |row| {
             const into = batch_of[row];
             const at = cursors[into];
@@ -205,7 +199,6 @@ pub const Schedule = struct {
             lane_of[row] = at;
             batch_analysis[into] = queries[row].analysis;
             batch_pattern[into] = patterns[row];
-            batch_work[into] +|= work[row];
             batch_population[into] = if (limits.forms_lane_batches[queries[row].analysis])
                 families.get(.{ .analysis = queries[row].analysis, .pattern = patterns[row] }).?
             else
@@ -236,7 +229,6 @@ pub const Schedule = struct {
             .lane_of = lane_of,
             .batch_analysis = batch_analysis,
             .batch_pattern = batch_pattern,
-            .batch_work = batch_work,
             .batch_population = batch_population,
             .symbolic_starts = symbolic_starts,
             .symbolic = symbolic.items,
@@ -293,7 +285,6 @@ pub const Schedule = struct {
         return .{
             .analysis = schedule.batch_analysis[index],
             .pattern = schedule.batch_pattern[index],
-            .work = schedule.batch_work[index],
             .population = schedule.batch_population[index],
             .lanes = lanes,
         };
@@ -351,7 +342,7 @@ pub const Schedule = struct {
                 assert(view.analysis < names.len);
                 try writer.print("  batch {d}: {s} x{d} of {d}", .{ batch_index, names[view.analysis], view.lanes.len, view.population });
                 if (view.pattern != .none) try writer.print(", pattern {d}", .{view.pattern.index()});
-                try writer.print(", work {d}, rows", .{view.work});
+                try writer.writeAll(", rows");
                 for (view.lanes) |lane| try writer.print(" {d}", .{lane.index()});
                 try writer.writeByte('\n');
             }

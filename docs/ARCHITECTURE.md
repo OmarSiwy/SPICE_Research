@@ -270,14 +270,12 @@ the worker count.
 |---|---|
 | `pub const name: []const u8` | the name a user asks for |
 | `pub const Params: type` | one plain struct per query row |
-| `pub fn schema(circuit: *const core.circuit.Circuit) core.QuerySchema` | what a query publishes on a circuit |
 | `pub const requires: core.requirements.Set` | the R-codes it needs |
 | `pub const default_technique` | an enum literal naming a file in `src/technique/` |
 | `pub const forms_lane_batches: bool` | whether the scheduler may gather its rows into one lane batch |
 | `pub const family` | an enum literal of `plan.Family`: how the planner prices its lane batches |
 | `pub const iterations_estimate: u32` | Newton iterations a row is expected to take, for `Features.newton_iterations` |
 | `pub fn depends(params: Params) registry.analysis.Prerequisites` | the queries a row needs first, each an analysis name and a row of its table |
-| `pub fn evaluations(params: Params, circuit: *const core.circuit.Circuit) u64` | the planner's estimate of device evaluations (`sched.Row.work`) |
 | `pub fn run(comptime technique, gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void` | the spine of one lane batch: lane `l` is session row `lanes.rows[l]` at `table[lanes.parameterRow(l)]`; it writes each lane's values, whether it converged and its iterations into that row of `outcome`, and opens its own `schedule` and `output` regions around the stages |
 
 ### 6.3 Technique (`src/technique/<name>.zig`)
@@ -710,12 +708,11 @@ as plain data (request 9).
 |---|---|---|
 | the queries a row needs first | the analysis's `depends(params)` | `Requests.request` for each, then `Requests.depend(prerequisite, row)` |
 | whether rows of the analysis may be lanes of one batch | `forms_lane_batches` of its registry entry | `Limits.forms_lane_batches[tag]` |
-| the work of one row | the analysis's `evaluations(params)` | `Row.work` |
 | which circuit the row runs on | the circuit's sparsity pattern | `Row.pattern` |
 
 | Table | Owner | Columns | Notes |
 |---|---|---|---|
-| requests | `sched/requests.zig` | `query`, `pattern` (`PatternId`), `work` (`u64`) per row; `prerequisite`, `dependent` per edge | sized once by `Capacity`; an equal (analysis, params, pattern) request returns the row it already has, so a shared operating point is one row |
+| requests | `sched/requests.zig` | `query`, `pattern` (`PatternId`) per row; `prerequisite`, `dependent` per edge | sized once by `Capacity`; an equal (analysis, params, pattern) request returns the row it already has, so a shared operating point is one row |
 | schedule | `sched/schedule.zig` | `wave_starts`, `batch_starts`, `lanes`, `lane_of`, `batch_analysis`, `batch_pattern`, `batch_work`, `batch_population`, `symbolic_starts`, `symbolic`, `prerequisite_starts`, `prerequisites` | one arena, compressed rows throughout; `BatchId` is `Handle("lane_batch")` |
 
 **Build**, O(rows + edges): the edges become adjacency lists both ways; the

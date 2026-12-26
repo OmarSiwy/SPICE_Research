@@ -19,17 +19,8 @@ pub const forms_lane_batches = true;
 pub const family = .operating_point;
 pub const iterations_estimate = 1;
 
-pub fn schema(circuit: *const core.circuit.Circuit) core.QuerySchema {
-    return .{ .kind = .dc, .columns = circuit.unknown_count, .portless = false };
-}
-
 pub fn depends() registry.analysis.Prerequisites {
     return .{};
-}
-
-pub fn evaluations(params: Params, circuit: *const core.circuit.Circuit) u64 {
-    _ = circuit;
-    return params.points;
 }
 
 /// What the spine calls once per lane batch. No body: the fixture is checked, never run.

@@ -31,9 +31,7 @@
 //! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`, `pub const static`, `pub const reduces`
 //! - `pub const SourceId`, `pub const Nodeset`, `pub const Params`: a source, a held node, one operating point (`operating_point.zig`).
 //! - `pub const iterations_estimate`: the planner's guess of Newton iterations.
-//! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn evaluations(params: Params, circuit: *const Circuit) u64`
 //! - `pub const Context`, `pub const Batch`, `pub const Census`, `pub const Estimator`: what one lane batch runs on, its working planes, what P4's pass did and how its lanes are factored (`operating_point/`).
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 
@@ -101,25 +99,10 @@ pub const Estimator = operating_point.Estimator;
 /// work, never a limit.
 pub const iterations_estimate = 11;
 
-/// What an operating point publishes on `circuit`: one column per unknown.
-pub fn schema(circuit: *const Circuit) core.QuerySchema {
-    assert(circuit.unknown_count >= 1);
-    return .{ .kind = .op, .columns = circuit.unknown_count, .portless = false };
-}
-
 /// An operating point needs nothing run before it.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
     _ = params;
     return .{};
-}
-
-/// The device evaluations one point is expected to cost: every instance,
-/// every expected iteration.
-pub fn evaluations(params: Params, circuit: *const Circuit) u64 {
-    _ = params;
-    var instances: u64 = 0;
-    for (circuit.batches) |batch| instances += batch.instance_count;
-    return instances * iterations_estimate;
 }
 
 /// Runs one lane batch of operating points on `technique`: lane `l` is the

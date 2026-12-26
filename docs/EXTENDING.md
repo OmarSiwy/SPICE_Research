@@ -31,11 +31,10 @@ Where a new thing goes, what it must define, and what must not change. One page;
 | Name | What it says |
 |---|---|
 | `name`, `Params` | what the user asks for; one plain struct a query |
-| `schema(circuit)` | the columns it publishes |
 | `requires` | the capabilities it needs from the technique, the solver and the devices (R1 to R11) |
 | `default_technique` | the technique it runs on unless the user pins another |
 | `forms_lane_batches`, `family` | whether its queries run side by side, and how the planner prices them |
-| `iterations_estimate`, `evaluations(params, circuit)` | the planner's estimates |
+| `iterations_estimate` | the planner's estimate |
 | `depends(params)` | the queries that must run first |
 | `run(technique, gpa, context, lanes, table, outcome)` | solves one batch and writes each lane's row |
 
