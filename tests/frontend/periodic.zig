@@ -280,28 +280,25 @@ test "a noise and a small signal take the harmonics their answers need, and are 
     }
 }
 
-test "the harmonics are asked at both ends of a sweep, and where no more of them find a period that is said" {
-    // Oracle: `solver`'s of the same decks, by time steps of a thousandth of an edge and by the slope of two shooting runs. The sampler's sidebands
-    // are 3.5e-4 off at 1 kHz, the middle of its sweep, and 4.7e-2 at 464 kHz, its end, with as many harmonics as there are.
-    // Those of 1 fF behind 1 mS are 2.9 times themselves off, and 64 harmonics find no period.
+test "the harmonics are asked at both ends of a sweep, and of a typed number as of the program's own" {
+    // Oracle: the program itself with typed numbers, by `.hbac` at one frequency. The hold's sidebands move by 1e-4 from 16 to 32
+    // harmonics at 9 kHz, the middle of its sweep, and at 900 kHz, its end, by 1e-2 and by 3e-3 to 64. The faster one's still
+    // move by 6e-3 there from 64 to 100. What is said where more of them find no period is in `accident.py`, for such a solve takes a minute to fail.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const sampler = "sampler\nvck ck 0 pulse(0 1 100n 1n 1n 20n 1u)\niin 0 in 0 ac 1\nr1 in 0 1k\nb1 in h i='v(in,h)*10m*v(ck)'\nc1 h 0 10p\nr2 h 0 10meg\n";
-    const hung = "hung\nvl lo 0 sin(0 1 1meg)\nvin in 0 0.4 ac 1\nr1 x in 1g\nc1 x 0 1f\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\ni1 0 x 1n\n";
+    const hold = "hold\nvl lo 0 sin(0 1 1meg)\niin 0 in 0 ac 1\nr1 in 0 1k\nb1 in h i='v(in,h)*5m*(1+tanh(60*(v(lo)-0.5)))'\nc1 h 0 20p\nr2 h 0 10meg\n";
+    const fast = "fast\nvl lo 0 sin(0 1 1meg)\niin 0 in 0 ac 1\nr1 in 0 1k\nb1 in h i='v(in,h)*5m*(1+tanh(400*(v(lo)-0.5)))'\nc1 h 0 2p\nr2 h 0 10meg\n";
     for ([_][3][]const u8{
-        .{ sampler, ".pac 1meg dec 3 1 900k 3\n", "a sideband of v(h) may still be off by about" },
-        .{ sampler, ".pac 1meg lin 2 1k 464k 3\n", "a sideband of v(h) may still be off by about" },
-        // 3.4e-2 off at 1 kHz, and 7.9e-2 where the number is the program's: it is asked in the same way where it is typed.
-        .{ sampler, ".hbnoise v(h) iin lin 1 1k 1k 1meg 100\n", "the noise may be off by about" },
-        .{ hung, ".pac 1meg lin 1 1k 1k 3\n", "with 64 no period is found" },
+        .{ hold, ".hb 1meg 32\n.hbac dec 1 9 900k\n", "with 64 harmonics in place of 32 a sideband of v(h) moves by about" },
+        .{ fast, ".hb 1meg 100\n.hbac lin 1 900k 900k\n", "the most there are, a sideband of v(h) may be off by about" },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[1]});
         var notes: frontend.Notes = .init(testing.allocator);
         defer notes.deinit();
         const told = try answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, case[0..2]));
-        try testing.expectEqual(.complete, told.statuses[0]);
+        for (told.statuses) |status| try testing.expectEqual(.complete, status);
         for (notes.rows.items) |note| {
-            if (note.line == 8 and std.mem.find(u8, note.text, case[2]) != null) break;
+            if (std.mem.find(u8, note.text, case[2]) != null) break;
         } else return error.NotTold;
     }
 }
