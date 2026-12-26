@@ -277,7 +277,7 @@ def sampled(line, build):
 
 
 def mapped(build, asked):
-    """Writes ledger-map.tsv: per line every row of the register whose code holds at least a thousandth of the line's instructions."""
+    """Writes ledger-map.tsv: per line every row of the register whose code holds at least `MORE` of the line's instructions."""
     rows, out = list(register()), []
     mine = [line for line in lines(asked) if has(build, line) and not line["held"]]
     with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
@@ -285,7 +285,7 @@ def mapped(build, asked):
     for line, stacks in zip(mine, samples):
         for name, places in rows:
             share = sum(weight for weight, frames in stacks if frames & places)
-            if share >= 0.001:
+            if share >= MORE:  # what holds less cannot turn a line red by growing to twice its size
                 out.append((line["name"], share, name))
     kept = [row for row in open(os.path.join(HERE, "ledger-map.tsv"))] if asked and os.path.exists(os.path.join(HERE, "ledger-map.tsv")) else []
     names = {line["name"] for line in mine}

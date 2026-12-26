@@ -130,38 +130,6 @@ bandgap.dc	0.0079	Pattern dealt, not sorted
 bandgap.dc	0.0079	Planes, pointers and scratch sized once a run
 bandgap.dc	0.0079	Source currents paired with a node beforehand
 bandgap.dc	0.0079	Lone column first
-bandgap.dc	0.0039	No division for a batch that is not cut
-bandgap.dc	0.0039	Evaluation as one run cut by cost
-bandgap.dc	0.0039	Moved lanes told by the chunk that limited
-bandgap.dc	0.0039	One library call a chunk
-bandgap.dc	0.0039	Operating point without charges
-bandgap.dc	0.0039	Eight slots of one shape summed side by side
-bandgap.dc	0.0039	Only the tables it pulls by
-bandgap.dc	0.0039	Assembly in one team run
-bandgap.dc	0.0039	Blocks only where cells scatter
-bandgap.dc	0.0039	Growing lists in one pool
-bandgap.dc	0.0039	Stamps in place of cleared marks
-bandgap.dc	0.0039	Lists gathered and pruned without a branch
-bandgap.dc	0.0039	Cost read off the ordering's fronts
-bandgap.dc	0.0039	Merged columns, elements and bounded degrees
-bandgap.dc	0.0039	Dense rows kept out of the graph
-bandgap.dc	0.0039	Columns sorted by two dealing passes
-bandgap.dc	0.0039	Factored slots first in the plane
-bandgap.dc	0.0039	No test of a refused lane
-bandgap.dc	0.0039	Lone lane's test in vectors
-bandgap.dc	0.0039	16,384 unknowns before a second worker
-bandgap.dc	0.0039	Tables sized once, a column a field
-bandgap.dc	0.0039	Huge pages under the kept memory
-bandgap.dc	0.0039	Library calls at whole vectors of 8,192 outputs
-bandgap.dc	0.0039	Inner nodes solved inside the device
-bandgap.dc	0.0039	Supply mesh torn from the cells
-bandgap.dc	0.0039	Lane batches in vectors
-bandgap.dc	0.0039	Transient planes made before stepping
-bandgap.dc	0.0039	Blocks of memory kept between runs
-bandgap.dc	0.0039	Symbolic work once a pattern
-bandgap.dc	0.0039	Held or exact by fixed prices
-bandgap.dc	0.0039	Wave-order start where evaluations are dear
-bandgap.dc	0.0039	Torn solver by one trial solve
 charge_pump.tran	0.2040	First iterate on a line
 charge_pump.tran	0.2003	Matrix and residual in one run, cut by work
 charge_pump.tran	0.1941	Two value planes
@@ -225,26 +193,6 @@ charge_pump.tran	0.0089	Charges as sums of whole columns
 charge_pump.tran	0.0080	Straight-line kernel per card shape
 charge_pump.tran	0.0077	Untouched entries copied in stretches
 charge_pump.tran	0.0065	Charges pulled once under replay
-charge_pump.tran	0.0047	Sources stamped over a kept base
-charge_pump.tran	0.0038	Groups without a shared lane skipped
-charge_pump.tran	0.0029	Batches cut at 64 lanes
-charge_pump.tran	0.0029	Batch lanes side by side
-charge_pump.tran	0.0029	A transient holds the unknowns it is asked for
-charge_pump.tran	0.0027	One lane compiled for itself
-charge_pump.tran	0.0027	Context read through a copy
-charge_pump.tran	0.0025	Every row's charge in one pull
-charge_pump.tran	0.0025	A step's planes change places
-charge_pump.tran	0.0024	A source's edge costs one row
-charge_pump.tran	0.0024	Step and order by error
-charge_pump.tran	0.0023	Lanes of one entry adjacent
-charge_pump.tran	0.0021	Card arithmetic once, into a table
-charge_pump.tran	0.0021	One element alone at width 1
-charge_pump.tran	0.0019	Runs only from 16 steps wide
-charge_pump.tran	0.0018	Bound over the workers
-charge_pump.tran	0.0017	Second-order bound only from order one
-charge_pump.tran	0.0017	Thin factor in row lanes
-charge_pump.tran	0.0016	Inverted blocks and inverse products
-charge_pump.tran	0.0013	Host kernel run in SIMD lanes
 dc_sweep_1024.dc	0.0922	Matrix and residual in one run, cut by work
 dc_sweep_1024.dc	0.0906	Balance by the last residual first
 dc_sweep_1024.dc	0.0741	Tables only listed for short sessions
@@ -285,34 +233,6 @@ dc_sweep_1024.dc	0.0051	Eight slots of one shape summed side by side
 dc_sweep_1024.dc	0.0051	No test of a refused lane
 dc_sweep_1024.dc	0.0051	Lone lane's test in vectors
 dc_sweep_1024.dc	0.0051	16,384 unknowns before a second worker
-dc_sweep_1024.dc	0.0049	Inverted blocks and inverse products
-dc_sweep_1024.dc	0.0043	Limiting on the device's own copy
-dc_sweep_1024.dc	0.0043	Outputs of merged unknowns added as they are staged
-dc_sweep_1024.dc	0.0043	Assembly in one team run
-dc_sweep_1024.dc	0.0040	Step solved where it lies
-dc_sweep_1024.dc	0.0040	Refused lane factored apart
-dc_sweep_1024.dc	0.0035	Blocks of memory kept between runs
-dc_sweep_1024.dc	0.0032	Memo of solved stages
-dc_sweep_1024.dc	0.0024	Card arithmetic once, into a table
-dc_sweep_1024.dc	0.0024	Factored slots first in the plane
-dc_sweep_1024.dc	0.0024	Sweep cut into worker segments
-dc_sweep_1024.dc	0.0024	A coil taken for a wire
-dc_sweep_1024.dc	0.0022	One element alone at width 1
-dc_sweep_1024.dc	0.0022	Thin factor shared by four workers
-dc_sweep_1024.dc	0.0022	Straight-line kernel per card shape
-dc_sweep_1024.dc	0.0022	Lanes of one entry adjacent
-dc_sweep_1024.dc	0.0019	Fewer workers for little work
-dc_sweep_1024.dc	0.0019	Groups start on vector boundaries
-dc_sweep_1024.dc	0.0016	Residual product over stamped slots
-dc_sweep_1024.dc	0.0016	One graph for every start
-dc_sweep_1024.dc	0.0016	Stage starts from the nearest
-dc_sweep_1024.dc	0.0016	Cold sweep points as lanes
-dc_sweep_1024.dc	0.0013	Two value planes
-dc_sweep_1024.dc	0.0013	Pieces a power of two long
-dc_sweep_1024.dc	0.0013	Constant models stamped once a step size
-dc_sweep_1024.dc	0.0011	Batches cut at 64 lanes
-dc_sweep_1024.dc	0.0011	Pattern dealt, not sorted
-dc_sweep_1024.dc	0.0011	Batch lanes side by side
 dc_sweep_1024.dc, cold	0.1171	Balance by the last residual first
 dc_sweep_1024.dc, cold	0.0542	Lanes of one sequence replayed side by side
 dc_sweep_1024.dc, cold	0.0328	Wave-order start (P4)
@@ -342,21 +262,6 @@ dc_sweep_1024.dc, cold	0.0052	Evaluation as one run cut by cost
 dc_sweep_1024.dc, cold	0.0052	Moved lanes told by the chunk that limited
 dc_sweep_1024.dc, cold	0.0052	One library call a chunk
 dc_sweep_1024.dc, cold	0.0052	Library calls at whole vectors of 8,192 outputs
-dc_sweep_1024.dc, cold	0.0043	Diagonal first, then shortest paths
-dc_sweep_1024.dc, cold	0.0035	Fixed nodes out of the matrix
-dc_sweep_1024.dc, cold	0.0032	Held columns only for moving sources
-dc_sweep_1024.dc, cold	0.0029	Rungs loaded while some lane loads
-dc_sweep_1024.dc, cold	0.0029	Cold sweep points as lanes
-dc_sweep_1024.dc, cold	0.0029	Factor kept while step holds
-dc_sweep_1024.dc, cold	0.0029	Lanes of one entry adjacent
-dc_sweep_1024.dc, cold	0.0029	Blocks of memory kept between runs
-dc_sweep_1024.dc, cold	0.0026	A coil taken for a wire
-dc_sweep_1024.dc, cold	0.0023	Card arithmetic once, into a table
-dc_sweep_1024.dc, cold	0.0020	One element alone at width 1
-dc_sweep_1024.dc, cold	0.0020	Straight-line kernel per card shape
-dc_sweep_1024.dc, cold	0.0012	Residual product over stamped slots
-dc_sweep_1024.dc, cold	0.0012	DC graph from two probes
-dc_sweep_1024.dc, cold	0.0012	Pattern dealt, not sorted
 dc_sweep_64.dc	0.0534	Matrix and residual in one run, cut by work
 dc_sweep_64.dc	0.0487	Tables only listed for short sessions
 dc_sweep_64.dc	0.0418	Long sums walked two at once
@@ -400,39 +305,6 @@ dc_sweep_64.dc	0.0070	DC graph from two probes
 dc_sweep_64.dc	0.0070	Thin factor shared by up to four workers
 dc_sweep_64.dc	0.0070	A coil taken for a wire
 dc_sweep_64.dc	0.0070	Thin factor in lanes admitted by counts
-dc_sweep_64.dc	0.0046	Only the tables it pulls by
-dc_sweep_64.dc	0.0046	One worker touches no flag
-dc_sweep_64.dc	0.0046	Flags in place of pool barriers
-dc_sweep_64.dc	0.0046	Fixed nodes out of the matrix
-dc_sweep_64.dc	0.0046	Held columns only for moving sources
-dc_sweep_64.dc	0.0046	Assertions that scan run in checked builds only
-dc_sweep_64.dc	0.0023	Merged unknowns are no unknowns
-dc_sweep_64.dc	0.0023	Carry to the iterate beside the evaluation
-dc_sweep_64.dc	0.0023	Operating point without charges
-dc_sweep_64.dc	0.0023	No plane for blocks nobody reads
-dc_sweep_64.dc	0.0023	Eight slots of one shape summed side by side
-dc_sweep_64.dc	0.0023	Sort key packed into one number
-dc_sweep_64.dc	0.0023	Steps renumbered subtree by subtree
-dc_sweep_64.dc	0.0023	Stamps in place of cleared marks
-dc_sweep_64.dc	0.0023	Scratch tables cut from one allocation
-dc_sweep_64.dc	0.0023	Pivot sequence made apart from the structure
-dc_sweep_64.dc	0.0023	Columns sorted by two dealing passes
-dc_sweep_64.dc	0.0023	Rung terms by ready lists
-dc_sweep_64.dc	0.0023	No test of a refused lane
-dc_sweep_64.dc	0.0023	One graph for every start
-dc_sweep_64.dc	0.0023	Lone lane's test in vectors
-dc_sweep_64.dc	0.0023	Small transients keep to one cache's cores
-dc_sweep_64.dc	0.0023	A held structure only where it has a chance
-dc_sweep_64.dc	0.0023	Constant models stamped once a step size
-dc_sweep_64.dc	0.0023	Planes, pointers and scratch sized once a run
-dc_sweep_64.dc	0.0023	A width for each model
-dc_sweep_64.dc	0.0023	Fill-reducing order by minimum degree
-dc_sweep_64.dc	0.0023	Reach searched on pruned columns
-dc_sweep_64.dc	0.0023	Nodesets by one search each
-dc_sweep_64.dc	0.0023	Lane batches in vectors
-dc_sweep_64.dc	0.0023	No card driver opened unasked
-dc_sweep_64.dc	0.0023	Threads by measured gains
-dc_sweep_64.dc	0.0023	Mesh factor in single precision under a guard
 digital_pll	0.2104	Solve resumed behind new factor
 digital_pll	0.2103	Values laid out once a solve
 digital_pll	0.2103	Flags in place of pool barriers
@@ -487,49 +359,6 @@ digital_pll	0.0062	Scratch tables cut from one allocation
 digital_pll	0.0059	Stamps in place of cleared marks
 digital_pll	0.0050	Passes over entries in vectors
 digital_pll	0.0050	Charges moved without an evaluation
-digital_pll	0.0049	One division for three quotients
-digital_pll	0.0049	Held solve in single precision
-digital_pll	0.0048	Fill-reducing order by minimum degree
-digital_pll	0.0046	Charges as sums of whole columns
-digital_pll	0.0046	Two value planes
-digital_pll	0.0046	Lists gathered and pruned without a branch
-digital_pll	0.0044	Cost read off the ordering's fronts
-digital_pll	0.0044	Unknowns' rates only where watched
-digital_pll	0.0044	First iterate on a line
-digital_pll	0.0043	Table lists grown where they stay
-digital_pll	0.0043	Mirrored entry found by walking along
-digital_pll	0.0043	Matrix of branches without device state
-digital_pll	0.0042	One pool run a gather
-digital_pll	0.0042	Column rows by byte flags
-digital_pll	0.0042	One lane gathered by a plain loop
-digital_pll	0.0042	Ground as one more entry held at zero
-digital_pll	0.0042	Growing lists in one pool
-digital_pll	0.0042	Merged columns, elements and bounded degrees
-digital_pll	0.0042	Dense rows kept out of the graph
-digital_pll	0.0040	Moved lanes told by the chunk that limited
-digital_pll	0.0038	Factor kept while step holds
-digital_pll	0.0038	One solve a linear step
-digital_pll	0.0038	No confirming solve behind held factor
-digital_pll	0.0036	Sort key packed into one number
-digital_pll	0.0029	Tiny inverse entries not carried
-digital_pll	0.0026	A step's past summed once
-digital_pll	0.0022	Step solved where it lies
-digital_pll	0.0022	Reach searched on pruned columns
-digital_pll	0.0019	No test of a refused lane
-digital_pll	0.0019	A set's rows turned once
-digital_pll	0.0018	Pattern dealt, not sorted
-digital_pll	0.0015	Curvature in f32, an element's own together
-digital_pll	0.0014	Tables counted first, then filled once
-digital_pll	0.0013	Lanes of one entry adjacent
-digital_pll	0.0012	Stage handed on by pointer
-digital_pll	0.0012	Terms counted, then written
-digital_pll	0.0012	Steps renumbered subtree by subtree
-digital_pll	0.0012	Columns sorted by two dealing passes
-digital_pll	0.0012	Balance by the last residual first
-digital_pll	0.0012	Assertions that scan run in checked builds only
-digital_pll	0.0011	One gather for all batches of the shared run
-digital_pll	0.0011	Calls kept between iterations
-digital_pll	0.0011	Inner nodes solved inside the device
 digital_pll, 4 workers	0.2139	Sweeps by levels in slices
 digital_pll, 4 workers	0.2130	Empty rows skipped in place
 digital_pll, 4 workers	0.2111	Indexed loads instead of gathers
@@ -585,45 +414,6 @@ digital_pll, 4 workers	0.0053	Stamps in place of cleared marks
 digital_pll, 4 workers	0.0051	One division for three quotients
 digital_pll, 4 workers	0.0051	Held solve in single precision
 digital_pll, 4 workers	0.0050	Two value planes
-digital_pll, 4 workers	0.0047	Lone lane's test in vectors
-digital_pll, 4 workers	0.0046	Charges as sums of whole columns
-digital_pll, 4 workers	0.0046	Unknowns' rates only where watched
-digital_pll, 4 workers	0.0046	Fill-reducing order by minimum degree
-digital_pll, 4 workers	0.0046	First iterate on a line
-digital_pll, 4 workers	0.0045	Lists gathered and pruned without a branch
-digital_pll, 4 workers	0.0045	16,384 unknowns before a second worker
-digital_pll, 4 workers	0.0043	Cost read off the ordering's fronts
-digital_pll, 4 workers	0.0042	Table lists grown where they stay
-digital_pll, 4 workers	0.0041	Growing lists in one pool
-digital_pll, 4 workers	0.0041	Merged columns, elements and bounded degrees
-digital_pll, 4 workers	0.0041	Dense rows kept out of the graph
-digital_pll, 4 workers	0.0040	Mirrored entry found by walking along
-digital_pll, 4 workers	0.0040	Matrix of branches without device state
-digital_pll, 4 workers	0.0040	Factor kept while step holds
-digital_pll, 4 workers	0.0040	One solve a linear step
-digital_pll, 4 workers	0.0040	No confirming solve behind held factor
-digital_pll, 4 workers	0.0037	Sort key packed into one number
-digital_pll, 4 workers	0.0037	Column rows by byte flags
-digital_pll, 4 workers	0.0033	Moved lanes told by the chunk that limited
-digital_pll, 4 workers	0.0027	Tiny inverse entries not carried
-digital_pll, 4 workers	0.0025	No test of a refused lane
-digital_pll, 4 workers	0.0024	Step solved where it lies
-digital_pll, 4 workers	0.0023	Passes over entries in vectors
-digital_pll, 4 workers	0.0021	A set's rows turned once
-digital_pll, 4 workers	0.0017	Reach searched on pruned columns
-digital_pll, 4 workers	0.0016	Pattern dealt, not sorted
-digital_pll, 4 workers	0.0015	Tables counted first, then filled once
-digital_pll, 4 workers	0.0015	A step's past summed once
-digital_pll, 4 workers	0.0013	Assertions that scan run in checked builds only
-digital_pll, 4 workers	0.0012	Stage handed on by pointer
-digital_pll, 4 workers	0.0012	One gather for all batches of the shared run
-digital_pll, 4 workers	0.0012	Calls kept between iterations
-digital_pll, 4 workers	0.0012	Balance by the last residual first
-digital_pll, 4 workers	0.0011	Pivot sequence made apart from the structure
-digital_pll, 4 workers	0.0011	Terms counted, then written
-digital_pll, 4 workers	0.0011	Columns sorted by two dealing passes
-digital_pll, 4 workers	0.0010	Steps renumbered subtree by subtree
-digital_pll, 4 workers	0.0010	Inner nodes solved inside the device
 ecl_chain_1k.tran	0.2488	Inner nodes read as one stretch
 ecl_chain_1k.tran	0.1426	Matrix and residual in one run, cut by work
 ecl_chain_1k.tran	0.1018	Eight slots of one shape summed side by side
@@ -675,15 +465,6 @@ ecl_chain_1k.tran	0.0090	Library calls at whole vectors of 8,192 outputs
 ecl_chain_1k.tran	0.0076	Bound without divisions
 ecl_chain_1k.tran	0.0059	Passes over entries in vectors
 ecl_chain_1k.tran	0.0055	Rungs loaded while some lane loads
-ecl_chain_1k.tran	0.0038	Complex planes split, no square root
-ecl_chain_1k.tran	0.0031	Lanes of one entry adjacent
-ecl_chain_1k.tran	0.0022	A step's past summed once
-ecl_chain_1k.tran	0.0017	Card arithmetic once, into a table
-ecl_chain_1k.tran	0.0017	One element alone at width 1
-ecl_chain_1k.tran	0.0017	Straight-line kernel per card shape
-ecl_chain_1k.tran	0.0012	Assembly in one team run
-ecl_chain_1k.tran	0.0011	Table lists grown where they stay
-ecl_chain_1k.tran	0.0011	Groups start on vector boundaries
 gilbert_mixer.noise	0.0602	Scratch tables cut from one allocation
 gilbert_mixer.noise	0.0542	Stamps in place of cleared marks
 gilbert_mixer.noise	0.0482	Fill-reducing order by minimum degree
@@ -790,36 +571,6 @@ gm17.tran	0.0081	One solve a linear step
 gm17.tran	0.0081	No confirming solve behind held factor
 gm17.tran	0.0061	Tables sized once, a column a field
 gm17.tran	0.0061	Ties taken along the wires
-gm17.tran	0.0041	Rest of a chunk beside copies of its last element
-gm17.tran	0.0041	Residual product over stamped slots
-gm17.tran	0.0041	Charges as sums of whole columns
-gm17.tran	0.0041	Long sums walked two at once
-gm17.tran	0.0041	Refused lane factored apart
-gm17.tran	0.0041	Block tables only where replay may run
-gm17.tran	0.0041	Devices closed over their inner nodes where nobody looks
-gm17.tran	0.0041	Orders and tables built on two workers
-gm17.tran	0.0041	System without charges
-gm17.tran	0.0041	Inverted blocks and inverse products
-gm17.tran	0.0041	Thin factor in row lanes
-gm17.tran	0.0041	A step's past summed once
-gm17.tran	0.0041	Host kernel run in SIMD lanes
-gm17.tran	0.0020	One gather for all batches of the shared run
-gm17.tran	0.0020	Stage handed on by pointer
-gm17.tran	0.0020	Calls kept between iterations
-gm17.tran	0.0020	Untouched entries copied in stretches
-gm17.tran	0.0020	Hub asked last for its source
-gm17.tran	0.0020	Rails' lists amended, not rewritten
-gm17.tran	0.0020	Alone where a crew would sleep
-gm17.tran	0.0020	Thin factor shared by four workers
-gm17.tran	0.0020	Tables counted first, then filled once
-gm17.tran	0.0020	Factored slots first in the plane
-gm17.tran	0.0020	No test of a refused lane
-gm17.tran	0.0020	Pattern dealt, not sorted
-gm17.tran	0.0020	Pieces a power of two long
-gm17.tran	0.0020	Straight-line kernel per card shape
-gm17.tran	0.0020	Diagonal first, then shortest paths
-gm17.tran	0.0020	Inner nodes solved inside the device
-gm17.tran	0.0020	Blocks of memory kept between runs
 grid_ac_1k.ac	0.5966	Lanes of one sequence replayed side by side
 grid_ac_1k.ac	0.5793	Replay bodies in single precision
 grid_ac_1k.ac	0.5090	Steps walked in order, not by level
@@ -856,23 +607,6 @@ grid_ac_1k.ac	0.0093	Tables only listed for short sessions
 grid_ac_1k.ac	0.0090	Residual product over stamped slots
 grid_ac_1k.ac	0.0070	Pattern dealt, not sorted
 grid_ac_1k.ac	0.0064	Two value planes
-grid_ac_1k.ac	0.0042	Order beside the tables
-grid_ac_1k.ac	0.0042	One pattern for rest and time
-grid_ac_1k.ac	0.0042	System without charges
-grid_ac_1k.ac	0.0038	Long sums walked two at once
-grid_ac_1k.ac	0.0032	Operating point without charges
-grid_ac_1k.ac	0.0029	Full tiles skip the mask
-grid_ac_1k.ac	0.0029	Waits by stages of a run
-grid_ac_1k.ac	0.0026	Product with the step plane inside the row sums
-grid_ac_1k.ac	0.0026	Inner nodes solved inside the device
-grid_ac_1k.ac	0.0022	Batch lanes side by side
-grid_ac_1k.ac	0.0019	Pivot sequence made apart from the structure
-grid_ac_1k.ac	0.0019	Rung terms by ready lists
-grid_ac_1k.ac	0.0016	Untouched entries copied in stretches
-grid_ac_1k.ac	0.0016	Columns sorted by two dealing passes
-grid_ac_1k.ac	0.0016	Planes re-keyed when all lanes leave
-grid_ac_1k.ac	0.0016	Supply mesh torn from the cells
-grid_ac_1k.ac	0.0013	Nodesets by one search each
 jfet_preamp.ac	0.0611	Frozen structure replayed
 jfet_preamp.ac	0.0611	Lanes of one sequence replayed side by side
 jfet_preamp.ac	0.0556	Estimates without branches
@@ -1103,23 +837,6 @@ jge.tran	0.0065	Card arithmetic once, into a table
 jge.tran	0.0065	One element alone at width 1
 jge.tran	0.0062	Host kernel run in SIMD lanes
 jge.tran	0.0053	A step's past summed once
-jge.tran	0.0046	Step solved where it lies
-jge.tran	0.0040	Factor kept while step holds
-jge.tran	0.0037	Assembly in one team run
-jge.tran	0.0037	One solve a linear step
-jge.tran	0.0037	No confirming solve behind held factor
-jge.tran	0.0021	Charges read a stretch at a time
-jge.tran	0.0020	No test of a refused lane
-jge.tran	0.0020	Thin factor in row lanes
-jge.tran	0.0015	Vectors copied in stretches
-jge.tran	0.0015	Sources stamped over a kept base
-jge.tran	0.0014	Grid run ahead on a copy
-jge.tran	0.0013	Fewer workers for little work
-jge.tran	0.0013	Inverted blocks and inverse products
-jge.tran	0.0012	Stage handed on by pointer
-jge.tran	0.0012	Refused lane factored apart
-jge.tran	0.0011	Everything of a batch in columns, lanes adjacent
-jge.tran	0.0011	Lanes of one entry adjacent
 ladder_20.tran	0.1093	Two value planes
 ladder_20.tran	0.1038	First iterate on a line
 ladder_20.tran	0.0984	Unknowns' rates only where watched
@@ -1440,45 +1157,6 @@ logic_100_t50.tran	0.0060	Fixed nodes out of the matrix
 logic_100_t50.tran	0.0056	Card arithmetic once, into a table
 logic_100_t50.tran	0.0056	One element alone at width 1
 logic_100_t50.tran	0.0052	Refused lane factored apart
-logic_100_t50.tran	0.0044	No test of a refused lane
-logic_100_t50.tran	0.0044	Pattern dealt, not sorted
-logic_100_t50.tran	0.0040	Factored slots first in the plane
-logic_100_t50.tran	0.0036	Scratch tables cut from one allocation
-logic_100_t50.tran	0.0032	Stamps in place of cleared marks
-logic_100_t50.tran	0.0032	Thin factor shared by four workers
-logic_100_t50.tran	0.0032	DC graph from two probes
-logic_100_t50.tran	0.0032	A transient holds the unknowns it is asked for
-logic_100_t50.tran	0.0032	A step's past summed once
-logic_100_t50.tran	0.0028	Fewer workers for little work
-logic_100_t50.tran	0.0028	Charges as sums of whole columns
-logic_100_t50.tran	0.0028	Order beside the tables
-logic_100_t50.tran	0.0028	One pattern for rest and time
-logic_100_t50.tran	0.0028	System without charges
-logic_100_t50.tran	0.0028	Assertions that scan run in checked builds only
-logic_100_t50.tran	0.0024	Lists gathered and pruned without a branch
-logic_100_t50.tran	0.0024	New device state evaluated once
-logic_100_t50.tran	0.0024	Grid run ahead on a copy
-logic_100_t50.tran	0.0024	Fill-reducing order by minimum degree
-logic_100_t50.tran	0.0020	Stage handed on by pointer
-logic_100_t50.tran	0.0020	Only the tables it pulls by
-logic_100_t50.tran	0.0020	Growing lists in one pool
-logic_100_t50.tran	0.0020	Alone where a crew would sleep
-logic_100_t50.tran	0.0020	Cost read off the ordering's fronts
-logic_100_t50.tran	0.0020	Merged columns, elements and bounded degrees
-logic_100_t50.tran	0.0020	Dense rows kept out of the graph
-logic_100_t50.tran	0.0020	Charges pulled once under replay
-logic_100_t50.tran	0.0020	Step and order by error
-logic_100_t50.tran	0.0016	One gather for all batches of the shared run
-logic_100_t50.tran	0.0016	Calls kept between iterations
-logic_100_t50.tran	0.0016	Supply nets torn
-logic_100_t50.tran	0.0016	Memo of solved stages
-logic_100_t50.tran	0.0012	No plane for blocks nobody reads
-logic_100_t50.tran	0.0012	Steps renumbered subtree by subtree
-logic_100_t50.tran	0.0012	Freed nodes from a work list
-logic_100_t50.tran	0.0012	Second-order bound only from order one
-logic_100_t50.tran	0.0012	Planes, pointers and scratch sized once a run
-logic_100_t50.tran	0.0012	Reach searched on pruned columns
-logic_100_t50.tran	0.0012	Host kernel run in SIMD lanes
 logic_10k, 4 workers	0.1260	Values laid out once a solve
 logic_10k, 4 workers	0.1260	Flags in place of pool barriers
 logic_10k, 4 workers	0.1260	Solve resumed behind new factor
@@ -1552,54 +1230,6 @@ logic_10k, 4 workers	0.0055	Reach searched on pruned columns
 logic_10k, 4 workers	0.0054	Lone lane's test in vectors
 logic_10k, 4 workers	0.0054	16,384 unknowns before a second worker
 logic_10k, 4 workers	0.0053	A coil taken for a wire
-logic_10k, 4 workers	0.0047	Column rows by byte flags
-logic_10k, 4 workers	0.0039	Tiny inverse entries not carried
-logic_10k, 4 workers	0.0039	Terms counted, then written
-logic_10k, 4 workers	0.0038	Fixed nodes out of the matrix
-logic_10k, 4 workers	0.0037	Pattern dealt, not sorted
-logic_10k, 4 workers	0.0035	Columns sorted by two dealing passes
-logic_10k, 4 workers	0.0032	First iterate on a line
-logic_10k, 4 workers	0.0031	Two value planes
-logic_10k, 4 workers	0.0031	Unknowns' rates only where watched
-logic_10k, 4 workers	0.0030	Held columns only for moving sources
-logic_10k, 4 workers	0.0029	No test of a refused lane
-logic_10k, 4 workers	0.0029	Inner nodes solved inside the device
-logic_10k, 4 workers	0.0026	A set's rows turned once
-logic_10k, 4 workers	0.0026	Factor kept while step holds
-logic_10k, 4 workers	0.0026	One solve a linear step
-logic_10k, 4 workers	0.0026	No confirming solve behind held factor
-logic_10k, 4 workers	0.0025	Pivot sequence made apart from the structure
-logic_10k, 4 workers	0.0025	Passes over entries in vectors
-logic_10k, 4 workers	0.0024	Each output its own cell, pulled in order
-logic_10k, 4 workers	0.0024	DC graph from two probes
-logic_10k, 4 workers	0.0023	Step solved where it lies
-logic_10k, 4 workers	0.0022	Tables counted first, then filled once
-logic_10k, 4 workers	0.0020	Tiles on up to four workers
-logic_10k, 4 workers	0.0020	Curvature in f32, an element's own together
-logic_10k, 4 workers	0.0019	One lane gathered by a plain loop
-logic_10k, 4 workers	0.0019	One pool run a gather
-logic_10k, 4 workers	0.0019	Ground as one more entry held at zero
-logic_10k, 4 workers	0.0019	Lanes of one entry adjacent
-logic_10k, 4 workers	0.0017	Steps renumbered subtree by subtree
-logic_10k, 4 workers	0.0017	A run of one step inline
-logic_10k, 4 workers	0.0017	Replay bodies in single precision
-logic_10k, 4 workers	0.0017	Supernode runs
-logic_10k, 4 workers	0.0017	Lanes of one sequence replayed side by side
-logic_10k, 4 workers	0.0017	Memo of solved stages
-logic_10k, 4 workers	0.0016	Charges as sums of whole columns
-logic_10k, 4 workers	0.0015	Unknowns cut into parts for workers
-logic_10k, 4 workers	0.0014	Only the tables it pulls by
-logic_10k, 4 workers	0.0014	Host kernel run in SIMD lanes
-logic_10k, 4 workers	0.0013	Order beside the tables
-logic_10k, 4 workers	0.0013	One pattern for rest and time
-logic_10k, 4 workers	0.0013	System without charges
-logic_10k, 4 workers	0.0013	When tiles are worth planning
-logic_10k, 4 workers	0.0013	Planes kept between factors
-logic_10k, 4 workers	0.0012	Moved lanes told by the chunk that limited
-logic_10k, 4 workers	0.0012	Balance by the last residual first
-logic_10k, 4 workers	0.0011	Terms stay where they lie
-logic_10k, 4 workers	0.0011	Only the slots a device touches
-logic_10k, 4 workers	0.0011	A step's past summed once
 logic_10k.tran	0.1348	Solve resumed behind new factor
 logic_10k.tran	0.1348	Flags in place of pool barriers
 logic_10k.tran	0.1347	Values laid out once a solve
@@ -1679,49 +1309,6 @@ logic_10k.tran	0.0057	Fixed nodes out of the matrix
 logic_10k.tran	0.0054	A coil taken for a wire
 logic_10k.tran	0.0052	Held columns only for moving sources
 logic_10k.tran	0.0051	Update reach read twice only
-logic_10k.tran	0.0046	Column rows by byte flags
-logic_10k.tran	0.0044	Two value planes
-logic_10k.tran	0.0044	Unknowns' rates only where watched
-logic_10k.tran	0.0044	First iterate on a line
-logic_10k.tran	0.0041	Terms counted, then written
-logic_10k.tran	0.0041	A step's past summed once
-logic_10k.tran	0.0039	Tiny inverse entries not carried
-logic_10k.tran	0.0038	Pattern dealt, not sorted
-logic_10k.tran	0.0037	Columns sorted by two dealing passes
-logic_10k.tran	0.0037	Factor kept while step holds
-logic_10k.tran	0.0036	One solve a linear step
-logic_10k.tran	0.0036	No confirming solve behind held factor
-logic_10k.tran	0.0032	Step solved where it lies
-logic_10k.tran	0.0030	Inner nodes solved inside the device
-logic_10k.tran	0.0027	Each output its own cell, pulled in order
-logic_10k.tran	0.0026	DC graph from two probes
-logic_10k.tran	0.0025	Pivot sequence made apart from the structure
-logic_10k.tran	0.0025	A set's rows turned once
-logic_10k.tran	0.0022	Tables counted first, then filled once
-logic_10k.tran	0.0021	No test of a refused lane
-logic_10k.tran	0.0019	Steps renumbered subtree by subtree
-logic_10k.tran	0.0017	Charges as sums of whole columns
-logic_10k.tran	0.0017	Replay bodies in single precision
-logic_10k.tran	0.0017	Lanes of one sequence replayed side by side
-logic_10k.tran	0.0017	A run of one step inline
-logic_10k.tran	0.0017	Supernode runs
-logic_10k.tran	0.0017	Host kernel run in SIMD lanes
-logic_10k.tran	0.0016	Memo of solved stages
-logic_10k.tran	0.0016	Lanes of one entry adjacent
-logic_10k.tran	0.0015	Unknowns cut into parts for workers
-logic_10k.tran	0.0014	Only the tables it pulls by
-logic_10k.tran	0.0014	Order beside the tables
-logic_10k.tran	0.0014	One pattern for rest and time
-logic_10k.tran	0.0014	System without charges
-logic_10k.tran	0.0013	When tiles are worth planning
-logic_10k.tran	0.0013	Planes kept between factors
-logic_10k.tran	0.0012	Terms stay where they lie
-logic_10k.tran	0.0012	Balance by the last residual first
-logic_10k.tran	0.0012	Only the slots a device touches
-logic_10k.tran	0.0012	Light subtrees packed as dust
-logic_10k.tran	0.0011	Assertions that scan run in checked builds only
-logic_10k.tran	0.0011	Stage handed on by pointer
-logic_10k.tran	0.0010	Carry to the iterate beside the evaluation
 logic_10k_asleep.tran	0.1431	Solve resumed behind new factor
 logic_10k_asleep.tran	0.1429	Values laid out once a solve
 logic_10k_asleep.tran	0.1429	Flags in place of pool barriers
@@ -1806,56 +1393,6 @@ logic_10k_asleep.tran	0.0055	Pattern dealt, not sorted
 logic_10k_asleep.tran	0.0051	A step's past summed once
 logic_10k_asleep.tran	0.0050	Fixed nodes out of the matrix
 logic_10k_asleep.tran	0.0050	Tiny inverse entries not carried
-logic_10k_asleep.tran	0.0046	Two value planes
-logic_10k_asleep.tran	0.0046	Inner nodes solved inside the device
-logic_10k_asleep.tran	0.0045	Unknowns' rates only where watched
-logic_10k_asleep.tran	0.0045	First iterate on a line
-logic_10k_asleep.tran	0.0039	Each output its own cell, pulled in order
-logic_10k_asleep.tran	0.0039	Held columns only for moving sources
-logic_10k_asleep.tran	0.0038	DC graph from two probes
-logic_10k_asleep.tran	0.0036	Tables counted first, then filled once
-logic_10k_asleep.tran	0.0035	A set's rows turned once
-logic_10k_asleep.tran	0.0035	Factor kept while step holds
-logic_10k_asleep.tran	0.0035	Pivot sequence made apart from the structure
-logic_10k_asleep.tran	0.0034	One solve a linear step
-logic_10k_asleep.tran	0.0034	No confirming solve behind held factor
-logic_10k_asleep.tran	0.0031	Step solved where it lies
-logic_10k_asleep.tran	0.0028	Steps renumbered subtree by subtree
-logic_10k_asleep.tran	0.0028	When tiles are worth planning
-logic_10k_asleep.tran	0.0028	Planes kept between factors
-logic_10k_asleep.tran	0.0027	No test of a refused lane
-logic_10k_asleep.tran	0.0025	Unknowns cut into parts for workers
-logic_10k_asleep.tran	0.0025	Memo of solved stages
-logic_10k_asleep.tran	0.0024	A run of one step inline
-logic_10k_asleep.tran	0.0024	Supernode runs
-logic_10k_asleep.tran	0.0022	Only the tables it pulls by
-logic_10k_asleep.tran	0.0021	Order beside the tables
-logic_10k_asleep.tran	0.0021	One pattern for rest and time
-logic_10k_asleep.tran	0.0021	System without charges
-logic_10k_asleep.tran	0.0020	Charges as sums of whole columns
-logic_10k_asleep.tran	0.0020	Light subtrees packed as dust
-logic_10k_asleep.tran	0.0019	Host kernel run in SIMD lanes
-logic_10k_asleep.tran	0.0018	Terms stay where they lie
-logic_10k_asleep.tran	0.0018	Balance by the last residual first
-logic_10k_asleep.tran	0.0018	Only the slots a device touches
-logic_10k_asleep.tran	0.0014	One order where one factor is made
-logic_10k_asleep.tran	0.0014	Leading triangular block first
-logic_10k_asleep.tran	0.0014	Trial factor serves price and cut
-logic_10k_asleep.tran	0.0014	Source currents paired with a node beforehand
-logic_10k_asleep.tran	0.0014	Lone column first
-logic_10k_asleep.tran	0.0014	Nodes begin on whole cache lines
-logic_10k_asleep.tran	0.0014	Assertions that scan run in checked builds only
-logic_10k_asleep.tran	0.0014	Symbolic work once a pattern
-logic_10k_asleep.tran	0.0014	Held or exact by fixed prices
-logic_10k_asleep.tran	0.0013	Rows of solved pieces only
-logic_10k_asleep.tran	0.0013	A wave evaluates its own instances
-logic_10k_asleep.tran	0.0013	Stalled solve gets own factor
-logic_10k_asleep.tran	0.0012	Carry to the iterate beside the evaluation
-logic_10k_asleep.tran	0.0012	Replay bodies in single precision
-logic_10k_asleep.tran	0.0012	Lanes of one sequence replayed side by side
-logic_10k_asleep.tran	0.0011	Looser stop for far updates
-logic_10k_asleep.tran	0.0011	Stage handed on by pointer
-logic_10k_asleep.tran	0.0011	Rows that others read lie together
 logic_10k_awake.tran	0.2744	The awake collected and dealt in packs
 logic_10k_awake.tran	0.2724	Replay compiled apart with and without blocks
 logic_10k_awake.tran	0.2337	Curvature table turned eight by eight
@@ -1892,43 +1429,6 @@ logic_10k_awake.tran	0.0062	Ground as one more entry held at zero
 logic_10k_awake.tran	0.0059	Lone lane's test in vectors
 logic_10k_awake.tran	0.0059	16,384 unknowns before a second worker
 logic_10k_awake.tran	0.0056	Curvature in f32, an element's own together
-logic_10k_awake.tran	0.0048	Passes over entries in vectors
-logic_10k_awake.tran	0.0039	Step solved where it lies
-logic_10k_awake.tran	0.0034	Fixed nodes out of the matrix
-logic_10k_awake.tran	0.0030	Held columns only for moving sources
-logic_10k_awake.tran	0.0027	A step's past summed once
-logic_10k_awake.tran	0.0026	A coil taken for a wire
-logic_10k_awake.tran	0.0023	Table lists grown where they stay
-logic_10k_awake.tran	0.0023	Terms counted, then written
-logic_10k_awake.tran	0.0022	Stage handed on by pointer
-logic_10k_awake.tran	0.0022	Assertions that scan run in checked builds only
-logic_10k_awake.tran	0.0021	Blocks stand while the step's weight stands
-logic_10k_awake.tran	0.0021	One gather for all batches of the shared run
-logic_10k_awake.tran	0.0021	Calls kept between iterations
-logic_10k_awake.tran	0.0021	Pattern dealt, not sorted
-logic_10k_awake.tran	0.0021	Everything of a batch in columns, lanes adjacent
-logic_10k_awake.tran	0.0020	Sort key packed into one number
-logic_10k_awake.tran	0.0016	Two value planes
-logic_10k_awake.tran	0.0016	Unknowns' rates only where watched
-logic_10k_awake.tran	0.0016	First iterate on a line
-logic_10k_awake.tran	0.0016	Scratch tables cut from one allocation
-logic_10k_awake.tran	0.0014	Fill-reducing order by minimum degree
-logic_10k_awake.tran	0.0013	Factor kept while step holds
-logic_10k_awake.tran	0.0013	Pivot sequence made apart from the structure
-logic_10k_awake.tran	0.0013	One solve a linear step
-logic_10k_awake.tran	0.0013	No confirming solve behind held factor
-logic_10k_awake.tran	0.0012	No test of a refused lane
-logic_10k_awake.tran	0.0011	Card arithmetic once, into a table
-logic_10k_awake.tran	0.0011	DC graph from two probes
-logic_10k_awake.tran	0.0011	Straight-line kernel per card shape
-logic_10k_awake.tran	0.0011	Moved lanes told by the chunk that limited
-logic_10k_awake.tran	0.0011	One element alone at width 1
-logic_10k_awake.tran	0.0011	Charges as sums of whole columns
-logic_10k_awake.tran	0.0011	Stamps in place of cleared marks
-logic_10k_awake.tran	0.0010	Host kernel run in SIMD lanes
-logic_10k_awake.tran	0.0010	Steps renumbered subtree by subtree
-logic_10k_awake.tran	0.0010	Lists gathered and pruned without a branch
-logic_10k_awake.tran	0.0010	One order where one factor is made
 logic_10k_mos1.tran	0.3846	Tiles on up to four workers
 logic_10k_mos1.tran	0.3838	Tiles alone without flags
 logic_10k_mos1.tran	0.3837	Tiles of several target columns
@@ -1985,36 +1485,6 @@ logic_10k_mos1.tran	0.0075	Stamps in place of cleared marks
 logic_10k_mos1.tran	0.0064	Passive matrix filled by the pool
 logic_10k_mos1.tran	0.0062	Bound without divisions
 logic_10k_mos1.tran	0.0061	Vectors in elimination order
-logic_10k_mos1.tran	0.0041	Update reach read twice only
-logic_10k_mos1.tran	0.0037	Four rows at a time for one lane
-logic_10k_mos1.tran	0.0033	Scratch tables cut from one allocation
-logic_10k_mos1.tran	0.0032	Columns wait at next row
-logic_10k_mos1.tran	0.0032	Thinned factor of the held matrix
-logic_10k_mos1.tran	0.0031	Columns sorted by two dealing passes
-logic_10k_mos1.tran	0.0028	Nodes above parts by thinned inverse
-logic_10k_mos1.tran	0.0027	Evaluation as one run cut by cost
-logic_10k_mos1.tran	0.0027	Lone lane's test in vectors
-logic_10k_mos1.tran	0.0026	16,384 unknowns before a second worker
-logic_10k_mos1.tran	0.0025	One division for three quotients
-logic_10k_mos1.tran	0.0025	Held solve in single precision
-logic_10k_mos1.tran	0.0025	No division for a batch that is not cut
-logic_10k_mos1.tran	0.0025	Moved lanes told by the chunk that limited
-logic_10k_mos1.tran	0.0025	One library call a chunk
-logic_10k_mos1.tran	0.0025	Library calls at whole vectors of 8,192 outputs
-logic_10k_mos1.tran	0.0021	Fixed nodes out of the matrix
-logic_10k_mos1.tran	0.0021	Held columns only for moving sources
-logic_10k_mos1.tran	0.0019	Estimates without branches
-logic_10k_mos1.tran	0.0019	Lists gathered and pruned without a branch
-logic_10k_mos1.tran	0.0019	Mirrored entry found by walking along
-logic_10k_mos1.tran	0.0019	Matrix of branches without device state
-logic_10k_mos1.tran	0.0018	Passes over entries in vectors
-logic_10k_mos1.tran	0.0015	Fill-reducing order by minimum degree
-logic_10k_mos1.tran	0.0014	Cost read off the ordering's fronts
-logic_10k_mos1.tran	0.0013	Growing lists in one pool
-logic_10k_mos1.tran	0.0013	Merged columns, elements and bounded degrees
-logic_10k_mos1.tran	0.0013	Dense rows kept out of the graph
-logic_10k_mos1.tran	0.0012	Factor kept while step holds
-logic_10k_mos1.tran	0.0010	Table lists grown where they stay
 logic_1k, bit-equal	0.1137	Stage handed on by pointer
 logic_1k, bit-equal	0.1122	Assertions that scan run in checked builds only
 logic_1k, bit-equal	0.1121	One gather for all batches of the shared run
@@ -2059,37 +1529,6 @@ logic_1k, bit-equal	0.0061	Lone lane's test in vectors
 logic_1k, bit-equal	0.0061	Passive matrix filled by the pool
 logic_1k, bit-equal	0.0059	16,384 unknowns before a second worker
 logic_1k, bit-equal	0.0052	Update reach read twice only
-logic_1k, bit-equal	0.0049	Moved lanes told by the chunk that limited
-logic_1k, bit-equal	0.0049	Passes over entries in vectors
-logic_1k, bit-equal	0.0036	One division for three quotients
-logic_1k, bit-equal	0.0036	Held solve in single precision
-logic_1k, bit-equal	0.0029	Held columns only for moving sources
-logic_1k, bit-equal	0.0029	First iterate on a line
-logic_1k, bit-equal	0.0029	Two value planes
-logic_1k, bit-equal	0.0028	Unknowns' rates only where watched
-logic_1k, bit-equal	0.0027	Nodes above parts by thinned inverse
-logic_1k, bit-equal	0.0025	Fixed nodes out of the matrix
-logic_1k, bit-equal	0.0024	A step's past summed once
-logic_1k, bit-equal	0.0023	Columns wait at next row
-logic_1k, bit-equal	0.0023	Thinned factor of the held matrix
-logic_1k, bit-equal	0.0021	Changed devices evaluated in place over few ranges
-logic_1k, bit-equal	0.0020	Straight-line kernel per card shape
-logic_1k, bit-equal	0.0020	Stalled solve gets own factor
-logic_1k, bit-equal	0.0020	Card arithmetic once, into a table
-logic_1k, bit-equal	0.0020	One element alone at width 1
-logic_1k, bit-equal	0.0020	Mirrored entry found by walking along
-logic_1k, bit-equal	0.0020	Matrix of branches without device state
-logic_1k, bit-equal	0.0020	One factor steers many solves
-logic_1k, bit-equal	0.0019	Rest of a chunk beside copies of its last element
-logic_1k, bit-equal	0.0016	No test of a refused lane
-logic_1k, bit-equal	0.0015	Looser stop for far updates
-logic_1k, bit-equal	0.0013	A batch's lanes one a worker
-logic_1k, bit-equal	0.0012	Factor kept while step holds
-logic_1k, bit-equal	0.0012	One solve a linear step
-logic_1k, bit-equal	0.0012	No confirming solve behind held factor
-logic_1k, bit-equal	0.0011	Charges as sums of whole columns
-logic_1k, bit-equal	0.0010	Limiting on the device's own copy
-logic_1k, bit-equal	0.0010	Outputs of merged unknowns added as they are staged
 logic_1k, torn	0.2969	Tiles on up to four workers
 logic_1k, torn	0.2967	Tiles alone without flags
 logic_1k, torn	0.2964	Tiles of several target columns
@@ -2137,34 +1576,6 @@ logic_1k, torn	0.0088	Charges moved without an evaluation
 logic_1k, torn	0.0059	Lone lane's test in vectors
 logic_1k, torn	0.0058	16,384 unknowns before a second worker
 logic_1k, torn	0.0050	One pool run a gather
-logic_1k, torn	0.0049	One lane gathered by a plain loop
-logic_1k, torn	0.0049	Ground as one more entry held at zero
-logic_1k, torn	0.0049	Passes over entries in vectors
-logic_1k, torn	0.0038	Two value planes
-logic_1k, torn	0.0037	Unknowns' rates only where watched
-logic_1k, torn	0.0037	First iterate on a line
-logic_1k, torn	0.0031	Complex planes split, no square root
-logic_1k, torn	0.0025	A step's past summed once
-logic_1k, torn	0.0025	Assertions that scan run in checked builds only
-logic_1k, torn	0.0024	One gather for all batches of the shared run
-logic_1k, torn	0.0024	Stage handed on by pointer
-logic_1k, torn	0.0024	Calls kept between iterations
-logic_1k, torn	0.0023	Curvature in f32, an element's own together
-logic_1k, torn	0.0022	Factor kept while step holds
-logic_1k, torn	0.0022	One solve a linear step
-logic_1k, torn	0.0022	No confirming solve behind held factor
-logic_1k, torn	0.0015	Table lists grown where they stay
-logic_1k, torn	0.0014	No test of a refused lane
-logic_1k, torn	0.0014	Scratch tables cut from one allocation
-logic_1k, torn	0.0014	Step solved where it lies
-logic_1k, torn	0.0013	Sort key packed into one number
-logic_1k, torn	0.0011	Stamps in place of cleared marks
-logic_1k, torn	0.0011	Fill-reducing order by minimum degree
-logic_1k, torn	0.0011	Charges as sums of whole columns
-logic_1k, torn	0.0011	First factor tried as a replay
-logic_1k, torn	0.0011	Frozen structure replayed
-logic_1k, torn	0.0010	Lists gathered and pruned without a branch
-logic_1k, torn	0.0010	Sums in eight interleaved parts
 logic_1k, window	0.1480	Each output its own cell, pulled in order
 logic_1k, window	0.0920	Matrix and residual in one run, cut by work
 logic_1k, window	0.0769	Sign turned by its bit
@@ -2207,40 +1618,6 @@ logic_1k, window	0.0055	Vectors in elimination order
 logic_1k, window	0.0050	Host kernel run in SIMD lanes
 logic_1k, window	0.0050	Columns wait at next row
 logic_1k, window	0.0050	Thinned factor of the held matrix
-logic_1k, window	0.0047	Mirrored entry found by walking along
-logic_1k, window	0.0047	Matrix of branches without device state
-logic_1k, window	0.0045	Assertions that scan run in checked builds only
-logic_1k, window	0.0041	Passes over entries in vectors
-logic_1k, window	0.0040	Evaluation as one run cut by cost
-logic_1k, window	0.0039	Chunks of 4,096 elements
-logic_1k, window	0.0037	Moved lanes told by the chunk that limited
-logic_1k, window	0.0036	Lone lane's test in vectors
-logic_1k, window	0.0036	16,384 unknowns before a second worker
-logic_1k, window	0.0035	No division for a batch that is not cut
-logic_1k, window	0.0034	Library calls at whole vectors of 8,192 outputs
-logic_1k, window	0.0034	One library call a chunk
-logic_1k, window	0.0031	Lanes walk past each other
-logic_1k, window	0.0031	Two value planes
-logic_1k, window	0.0031	Limited charges carried back
-logic_1k, window	0.0030	Nodes above parts by thinned inverse
-logic_1k, window	0.0029	Stalled solve gets own factor
-logic_1k, window	0.0028	One division for three quotients
-logic_1k, window	0.0028	Held solve in single precision
-logic_1k, window	0.0027	Sweep arithmetic in lanes
-logic_1k, window	0.0027	One factor steers many solves
-logic_1k, window	0.0025	Straight-line kernel per card shape
-logic_1k, window	0.0025	Card arithmetic once, into a table
-logic_1k, window	0.0025	One element alone at width 1
-logic_1k, window	0.0023	Looser stop for far updates
-logic_1k, window	0.0020	Rest of a chunk beside copies of its last element
-logic_1k, window	0.0016	A batch's lanes one a worker
-logic_1k, window	0.0015	Column rows by byte flags
-logic_1k, window	0.0014	Guesses held to the sources' range
-logic_1k, window	0.0014	Charges as sums of whole columns
-logic_1k, window	0.0012	Held columns only for moving sources
-logic_1k, window	0.0012	A step's past summed once
-logic_1k, window	0.0012	Tiny inverse entries not carried
-logic_1k, window	0.0010	Fixed nodes out of the matrix
 logic_1k.tran	0.1671	Replay compiled apart with and without blocks
 logic_1k.tran	0.1486	Curvature table turned eight by eight
 logic_1k.tran	0.1285	Solve resumed behind new factor
@@ -2294,40 +1671,6 @@ logic_1k.tran	0.0071	One lane gathered by a plain loop
 logic_1k.tran	0.0071	Ground as one more entry held at zero
 logic_1k.tran	0.0056	One division for three quotients
 logic_1k.tran	0.0056	Held solve in single precision
-logic_1k.tran	0.0044	Held columns only for moving sources
-logic_1k.tran	0.0042	Fixed nodes out of the matrix
-logic_1k.tran	0.0042	First iterate on a line
-logic_1k.tran	0.0041	A step's past summed once
-logic_1k.tran	0.0039	Nodes above parts by thinned inverse
-logic_1k.tran	0.0038	Two value planes
-logic_1k.tran	0.0037	Unknowns' rates only where watched
-logic_1k.tran	0.0035	Stage handed on by pointer
-logic_1k.tran	0.0034	Columns wait at next row
-logic_1k.tran	0.0034	Thinned factor of the held matrix
-logic_1k.tran	0.0032	Assertions that scan run in checked builds only
-logic_1k.tran	0.0032	One gather for all batches of the shared run
-logic_1k.tran	0.0032	Calls kept between iterations
-logic_1k.tran	0.0032	Curvature in f32, an element's own together
-logic_1k.tran	0.0029	Mirrored entry found by walking along
-logic_1k.tran	0.0029	Matrix of branches without device state
-logic_1k.tran	0.0026	Table lists grown where they stay
-logic_1k.tran	0.0024	Stalled solve gets own factor
-logic_1k.tran	0.0024	Sort key packed into one number
-logic_1k.tran	0.0021	No test of a refused lane
-logic_1k.tran	0.0020	Looser stop for far updates
-logic_1k.tran	0.0018	Charges as sums of whole columns
-logic_1k.tran	0.0018	Moved lanes told by the chunk that limited
-logic_1k.tran	0.0018	Factor kept while step holds
-logic_1k.tran	0.0018	One solve a linear step
-logic_1k.tran	0.0018	No confirming solve behind held factor
-logic_1k.tran	0.0017	One factor steers many solves
-logic_1k.tran	0.0016	Host kernel run in SIMD lanes
-logic_1k.tran	0.0013	Lanes of one entry adjacent
-logic_1k.tran	0.0012	A coil taken for a wire
-logic_1k.tran	0.0012	Scratch tables cut from one allocation
-logic_1k.tran	0.0011	Stamps in place of cleared marks
-logic_1k.tran	0.0011	A batch's lanes one a worker
-logic_1k.tran	0.0011	Tiles on up to four workers
 logic_1k_ammeter.tran	0.1625	Replay compiled apart with and without blocks
 logic_1k_ammeter.tran	0.1455	Curvature table turned eight by eight
 logic_1k_ammeter.tran	0.1242	Solve resumed behind new factor
@@ -2384,45 +1727,6 @@ logic_1k_ammeter.tran	0.0060	One lane gathered by a plain loop
 logic_1k_ammeter.tran	0.0060	Ground as one more entry held at zero
 logic_1k_ammeter.tran	0.0050	One division for three quotients
 logic_1k_ammeter.tran	0.0050	Held solve in single precision
-logic_1k_ammeter.tran	0.0044	Fixed nodes out of the matrix
-logic_1k_ammeter.tran	0.0043	One factor steers many solves
-logic_1k_ammeter.tran	0.0042	Nodes above parts by thinned inverse
-logic_1k_ammeter.tran	0.0038	Two value planes
-logic_1k_ammeter.tran	0.0038	First iterate on a line
-logic_1k_ammeter.tran	0.0037	A step's past summed once
-logic_1k_ammeter.tran	0.0037	Unknowns' rates only where watched
-logic_1k_ammeter.tran	0.0033	Thinned factor of the held matrix
-logic_1k_ammeter.tran	0.0032	Stage handed on by pointer
-logic_1k_ammeter.tran	0.0032	Columns wait at next row
-logic_1k_ammeter.tran	0.0029	One gather for all batches of the shared run
-logic_1k_ammeter.tran	0.0029	Calls kept between iterations
-logic_1k_ammeter.tran	0.0029	Curvature in f32, an element's own together
-logic_1k_ammeter.tran	0.0029	Assertions that scan run in checked builds only
-logic_1k_ammeter.tran	0.0027	Mirrored entry found by walking along
-logic_1k_ammeter.tran	0.0027	Matrix of branches without device state
-logic_1k_ammeter.tran	0.0024	No test of a refused lane
-logic_1k_ammeter.tran	0.0023	Stalled solve gets own factor
-logic_1k_ammeter.tran	0.0023	Table lists grown where they stay
-logic_1k_ammeter.tran	0.0022	Moved lanes told by the chunk that limited
-logic_1k_ammeter.tran	0.0021	Factor kept while step holds
-logic_1k_ammeter.tran	0.0021	One solve a linear step
-logic_1k_ammeter.tran	0.0021	No confirming solve behind held factor
-logic_1k_ammeter.tran	0.0020	Sort key packed into one number
-logic_1k_ammeter.tran	0.0018	Lanes of one entry adjacent
-logic_1k_ammeter.tran	0.0016	A batch's lanes one a worker
-logic_1k_ammeter.tran	0.0015	Looser stop for far updates
-logic_1k_ammeter.tran	0.0014	New step leans on neighbour
-logic_1k_ammeter.tran	0.0014	Step solved where it lies
-logic_1k_ammeter.tran	0.0013	Scratch tables cut from one allocation
-logic_1k_ammeter.tran	0.0013	A coil taken for a wire
-logic_1k_ammeter.tran	0.0012	Charges as sums of whole columns
-logic_1k_ammeter.tran	0.0012	Host kernel run in SIMD lanes
-logic_1k_ammeter.tran	0.0012	Column rows by byte flags
-logic_1k_ammeter.tran	0.0011	Tiles on up to four workers
-logic_1k_ammeter.tran	0.0011	Pattern dealt, not sorted
-logic_1k_ammeter.tran	0.0010	Everything of a batch in columns, lanes adjacent
-logic_1k_ammeter.tran	0.0010	Stamps in place of cleared marks
-logic_1k_ammeter.tran	0.0010	Fill-reducing order by minimum degree
 logic_1k_coil.tran	0.1709	Replay compiled apart with and without blocks
 logic_1k_coil.tran	0.1617	Indexed loads instead of gathers
 logic_1k_coil.tran	0.1617	Row indices of two bytes
@@ -2473,38 +1777,6 @@ logic_1k_coil.tran	0.0055	Update reach read twice only
 logic_1k_coil.tran	0.0054	Held columns only for moving sources
 logic_1k_coil.tran	0.0054	Lone lane's test in vectors
 logic_1k_coil.tran	0.0052	16,384 unknowns before a second worker
-logic_1k_coil.tran	0.0044	One lane gathered by a plain loop
-logic_1k_coil.tran	0.0044	One pool run a gather
-logic_1k_coil.tran	0.0044	Ground as one more entry held at zero
-logic_1k_coil.tran	0.0043	Passes over entries in vectors
-logic_1k_coil.tran	0.0034	One division for three quotients
-logic_1k_coil.tran	0.0034	Held solve in single precision
-logic_1k_coil.tran	0.0033	Two value planes
-logic_1k_coil.tran	0.0031	One factor steers many solves
-logic_1k_coil.tran	0.0030	First iterate on a line
-logic_1k_coil.tran	0.0029	Columns wait at next row
-logic_1k_coil.tran	0.0029	Unknowns' rates only where watched
-logic_1k_coil.tran	0.0029	Thinned factor of the held matrix
-logic_1k_coil.tran	0.0027	Curvature in f32, an element's own together
-logic_1k_coil.tran	0.0025	Stage handed on by pointer
-logic_1k_coil.tran	0.0025	Nodes above parts by thinned inverse
-logic_1k_coil.tran	0.0025	Assertions that scan run in checked builds only
-logic_1k_coil.tran	0.0024	One gather for all batches of the shared run
-logic_1k_coil.tran	0.0024	Calls kept between iterations
-logic_1k_coil.tran	0.0021	A step's past summed once
-logic_1k_coil.tran	0.0020	Mirrored entry found by walking along
-logic_1k_coil.tran	0.0020	Matrix of branches without device state
-logic_1k_coil.tran	0.0020	Stalled solve gets own factor
-logic_1k_coil.tran	0.0019	Moved lanes told by the chunk that limited
-logic_1k_coil.tran	0.0018	A batch's lanes one a worker
-logic_1k_coil.tran	0.0016	Looser stop for far updates
-logic_1k_coil.tran	0.0014	Table lists grown where they stay
-logic_1k_coil.tran	0.0013	Fixed nodes out of the matrix
-logic_1k_coil.tran	0.0013	Sort key packed into one number
-logic_1k_coil.tran	0.0012	No test of a refused lane
-logic_1k_coil.tran	0.0012	Column rows by byte flags
-logic_1k_coil.tran	0.0011	Assembly in one team run
-logic_1k_coil.tran	0.0010	Factor kept while step holds
 logic_1k_resistive.tran	0.2354	Four transistors closed side by side
 logic_1k_resistive.tran	0.1155	A sleeper closed once a step
 logic_1k_resistive.tran	0.0914	One lane's own way in replay and closing
@@ -2566,33 +1838,6 @@ logic_1k_resistive.tran	0.0059	No confirming solve behind held factor
 logic_1k_resistive.tran	0.0058	Update reach read twice only
 logic_1k_resistive.tran	0.0053	Long sums walked two at once
 logic_1k_resistive.tran	0.0050	Transistor's block before the slots
-logic_1k_resistive.tran	0.0049	Step solved where it lies
-logic_1k_resistive.tran	0.0043	Passive matrix filled by the pool
-logic_1k_resistive.tran	0.0035	Table lists grown where they stay
-logic_1k_resistive.tran	0.0033	One division for three quotients
-logic_1k_resistive.tran	0.0033	Held solve in single precision
-logic_1k_resistive.tran	0.0031	A step's past summed once
-logic_1k_resistive.tran	0.0030	Sort key packed into one number
-logic_1k_resistive.tran	0.0026	Nodes above parts by thinned inverse
-logic_1k_resistive.tran	0.0025	Stage handed on by pointer
-logic_1k_resistive.tran	0.0024	One gather for all batches of the shared run
-logic_1k_resistive.tran	0.0024	Calls kept between iterations
-logic_1k_resistive.tran	0.0024	Assertions that scan run in checked builds only
-logic_1k_resistive.tran	0.0021	Moved lanes told by the chunk that limited
-logic_1k_resistive.tran	0.0020	A coil taken for a wire
-logic_1k_resistive.tran	0.0019	Blocks stand while the step's weight stands
-logic_1k_resistive.tran	0.0019	Columns wait at next row
-logic_1k_resistive.tran	0.0019	Thinned factor of the held matrix
-logic_1k_resistive.tran	0.0018	Held columns only for moving sources
-logic_1k_resistive.tran	0.0018	Fixed nodes out of the matrix
-logic_1k_resistive.tran	0.0017	What every transistor reads apart from what an evaluated one reads
-logic_1k_resistive.tran	0.0016	Mirrored entry found by walking along
-logic_1k_resistive.tran	0.0016	Matrix of branches without device state
-logic_1k_resistive.tran	0.0014	Stalled solve gets own factor
-logic_1k_resistive.tran	0.0012	A batch's lanes one a worker
-logic_1k_resistive.tran	0.0011	Pattern dealt, not sorted
-logic_1k_resistive.tran	0.0011	One factor steers many solves
-logic_1k_resistive.tran	0.0010	Looser stop for far updates
 mcnc_rca.tran	0.1043	Lanes of one sequence replayed side by side
 mcnc_rca.tran	0.0828	Estimates without branches
 mcnc_rca.tran	0.0828	Steps walked in order, not by level
@@ -2661,35 +1906,9 @@ mcnc_rca.tran	0.0061	System without charges
 mcnc_rca.tran	0.0061	Only the slots a device touches
 mcnc_rca.tran	0.0061	Fixed nodes out of the matrix
 mcnc_rca.tran	0.0061	Thin factor in row lanes
-mcnc_rca.tran	0.0031	No division for a batch that is not cut
-mcnc_rca.tran	0.0031	Moved lanes told by the chunk that limited
-mcnc_rca.tran	0.0031	One library call a chunk
-mcnc_rca.tran	0.0031	Only the reference entries the model has
-mcnc_rca.tran	0.0031	Reference terminal left out of the kernel
-mcnc_rca.tran	0.0031	Fewer workers for little work
-mcnc_rca.tran	0.0031	Residual product over stamped slots
-mcnc_rca.tran	0.0031	A closed transistor's numbers in one record
-mcnc_rca.tran	0.0031	Untouched entries copied in stretches
-mcnc_rca.tran	0.0031	Every row's charge in one pull
-mcnc_rca.tran	0.0031	Steps renumbered subtree by subtree
-mcnc_rca.tran	0.0031	Columns sorted by two dealing passes
-mcnc_rca.tran	0.0031	Tables counted first, then filled once
-mcnc_rca.tran	0.0031	Factored slots first in the plane
-mcnc_rca.tran	0.0031	No test of a refused lane
-mcnc_rca.tran	0.0031	Sources stamped over a kept base
-mcnc_rca.tran	0.0031	Charges pulled once under replay
-mcnc_rca.tran	0.0031	Passes over entries in vectors
-mcnc_rca.tran	0.0031	Pattern dealt, not sorted
-mcnc_rca.tran	0.0031	Library calls at whole vectors of 8,192 outputs
-mcnc_rca.tran	0.0031	Constant models stamped once a step size
-mcnc_rca.tran	0.0031	Inverted blocks and inverse products
-mcnc_rca.tran	0.0031	A step's past summed once
-mcnc_rca.tran	0.0031	Blocks of memory kept between runs
-mcnc_rca.tran	0.0031	Rows of one analysis as lanes of one batch
 mesh_100, dense	0.9968	Batch lanes side by side
 mesh_100, dense	0.9909	Dense pivot chosen by selects
 mesh_100, dense	0.3209	Lane family with scalars at width one
-mesh_100, dense	0.0035	Lanes of one entry adjacent
 mesh_100.tran	0.2079	Sweeps by levels in slices
 mesh_100.tran	0.2059	Empty rows skipped in place
 mesh_100.tran	0.1422	Indexed loads instead of gathers
@@ -2756,42 +1975,6 @@ mesh_100.tran	0.0054	Evaluation as one run cut by cost
 mesh_100.tran	0.0054	One pool run a gather
 mesh_100.tran	0.0054	Charges as sums of whole columns
 mesh_100.tran	0.0054	Stalled solve gets own factor
-mesh_100.tran	0.0049	One lane gathered by a plain loop
-mesh_100.tran	0.0049	Ground as one more entry held at zero
-mesh_100.tran	0.0049	Replay bodies in single precision
-mesh_100.tran	0.0049	Tables sized once, a column a field
-mesh_100.tran	0.0049	Lanes of one sequence replayed side by side
-mesh_100.tran	0.0044	No division for a batch that is not cut
-mesh_100.tran	0.0044	Moved lanes told by the chunk that limited
-mesh_100.tran	0.0044	One library call a chunk
-mesh_100.tran	0.0044	Carry to the iterate beside the evaluation
-mesh_100.tran	0.0044	Steps renumbered subtree by subtree
-mesh_100.tran	0.0044	Library calls at whole vectors of 8,192 outputs
-mesh_100.tran	0.0040	Looser stop for far updates
-mesh_100.tran	0.0035	Only the tables it pulls by
-mesh_100.tran	0.0035	Run values staged by chunks
-mesh_100.tran	0.0035	A run of one step inline
-mesh_100.tran	0.0035	Tiny inverse entries not carried
-mesh_100.tran	0.0035	Supernode runs
-mesh_100.tran	0.0035	A step's past summed once
-mesh_100.tran	0.0030	A batch's lanes one a worker
-mesh_100.tran	0.0030	System without charges
-mesh_100.tran	0.0030	Factor kept while step holds
-mesh_100.tran	0.0030	One solve a linear step
-mesh_100.tran	0.0030	One factor steers many solves
-mesh_100.tran	0.0030	Held columns only for moving sources
-mesh_100.tran	0.0030	No confirming solve behind held factor
-mesh_100.tran	0.0025	Order beside the tables
-mesh_100.tran	0.0025	One pattern for rest and time
-mesh_100.tran	0.0025	Full tiles skip the mask
-mesh_100.tran	0.0025	Waits by stages of a run
-mesh_100.tran	0.0020	Assembly in one team run
-mesh_100.tran	0.0020	Step solved where it lies
-mesh_100.tran	0.0020	New device state evaluated once
-mesh_100.tran	0.0020	Factor of a solve's own matrix
-mesh_100.tran	0.0015	Fewer workers for little work
-mesh_100.tran	0.0015	Pivot sequence made apart from the structure
-mesh_100.tran	0.0015	Charges pulled once under replay
 mesh_16.tran	0.1025	Values laid out once a solve
 mesh_16.tran	0.1025	Flags in place of pool barriers
 mesh_16.tran	0.1025	Solve resumed behind new factor
@@ -2864,41 +2047,6 @@ mesh_16.tran	0.0050	A transient holds the unknowns it is asked for
 mesh_16.tran	0.0050	Matrix of branches without device state
 mesh_16.tran	0.0050	Held columns only for moving sources
 mesh_16.tran	0.0050	A step's past summed once
-mesh_16.tran	0.0034	Only the reference entries the model has
-mesh_16.tran	0.0034	Carry to the iterate beside the evaluation
-mesh_16.tran	0.0034	Reference terminal left out of the kernel
-mesh_16.tran	0.0034	Assembly in one team run
-mesh_16.tran	0.0034	One order where one factor is made
-mesh_16.tran	0.0034	Leading triangular block first
-mesh_16.tran	0.0034	New step leans on neighbour
-mesh_16.tran	0.0034	New device state evaluated once
-mesh_16.tran	0.0034	Source currents paired with a node beforehand
-mesh_16.tran	0.0034	Lone column first
-mesh_16.tran	0.0034	Assertions that scan run in checked builds only
-mesh_16.tran	0.0017	No division for a batch that is not cut
-mesh_16.tran	0.0017	Evaluation as one run cut by cost
-mesh_16.tran	0.0017	Card arithmetic once, into a table
-mesh_16.tran	0.0017	One element alone at width 1
-mesh_16.tran	0.0017	One gather for all batches of the shared run
-mesh_16.tran	0.0017	Stage handed on by pointer
-mesh_16.tran	0.0017	Calls kept between iterations
-mesh_16.tran	0.0017	Charges as sums of whole columns
-mesh_16.tran	0.0017	One lane compiled for itself
-mesh_16.tran	0.0017	Context read through a copy
-mesh_16.tran	0.0017	Factored slots first in the plane
-mesh_16.tran	0.0017	Sources stamped over a kept base
-mesh_16.tran	0.0017	Charges pulled once under replay
-mesh_16.tran	0.0017	Grid run ahead on a copy
-mesh_16.tran	0.0017	Replay on a budget
-mesh_16.tran	0.0017	Library calls at whole vectors of 8,192 outputs
-mesh_16.tran	0.0017	Straight-line kernel per card shape
-mesh_16.tran	0.0017	Diagonal first, then shortest paths
-mesh_16.tran	0.0017	Factor kept while step holds
-mesh_16.tran	0.0017	One solve a linear step
-mesh_16.tran	0.0017	Exact where directions cost more
-mesh_16.tran	0.0017	No confirming solve behind held factor
-mesh_16.tran	0.0017	Blocks of memory kept between runs
-mesh_16.tran	0.0017	Rows of one analysis as lanes of one batch
 mesh_16_stiff.tran	0.0971	Matrix and residual in one run, cut by work
 mesh_16_stiff.tran	0.0743	Solve resumed behind new factor
 mesh_16_stiff.tran	0.0724	Values laid out once a solve
@@ -2972,39 +2120,6 @@ mesh_16_stiff.tran	0.0057	No test of a refused lane
 mesh_16_stiff.tran	0.0057	Library calls at whole vectors of 8,192 outputs
 mesh_16_stiff.tran	0.0057	Source currents paired with a node beforehand
 mesh_16_stiff.tran	0.0057	Lone column first
-mesh_16_stiff.tran	0.0038	Untouched entries copied in stretches
-mesh_16_stiff.tran	0.0038	Assembly in one team run
-mesh_16_stiff.tran	0.0038	A batch's lanes one a worker
-mesh_16_stiff.tran	0.0038	Passes over entries in vectors
-mesh_16_stiff.tran	0.0038	Factor kept while step holds
-mesh_16_stiff.tran	0.0038	One solve a linear step
-mesh_16_stiff.tran	0.0038	No confirming solve behind held factor
-mesh_16_stiff.tran	0.0038	Blocks of memory kept between runs
-mesh_16_stiff.tran	0.0019	Card arithmetic once, into a table
-mesh_16_stiff.tran	0.0019	One element alone at width 1
-mesh_16_stiff.tran	0.0019	One gather for all batches of the shared run
-mesh_16_stiff.tran	0.0019	Residual product over stamped slots
-mesh_16_stiff.tran	0.0019	Terms stay where they lie
-mesh_16_stiff.tran	0.0019	Stage handed on by pointer
-mesh_16_stiff.tran	0.0019	Calls kept between iterations
-mesh_16_stiff.tran	0.0019	Only the tables it pulls by
-mesh_16_stiff.tran	0.0019	Matrix entries listed once
-mesh_16_stiff.tran	0.0019	Blocks only where cells scatter
-mesh_16_stiff.tran	0.0019	Hub asked last for its source
-mesh_16_stiff.tran	0.0019	New step leans on neighbour
-mesh_16_stiff.tran	0.0019	Factored slots first in the plane
-mesh_16_stiff.tran	0.0019	Bound over the workers
-mesh_16_stiff.tran	0.0019	A transient holds the unknowns it is asked for
-mesh_16_stiff.tran	0.0019	Block tables only where replay may run
-mesh_16_stiff.tran	0.0019	Devices closed over their inner nodes where nobody looks
-mesh_16_stiff.tran	0.0019	Orders and tables built on two workers
-mesh_16_stiff.tran	0.0019	Closing from three alike on, one where it replays
-mesh_16_stiff.tran	0.0019	Straight-line kernel per card shape
-mesh_16_stiff.tran	0.0019	Only the slots a device touches
-mesh_16_stiff.tran	0.0019	Stalled solve gets own factor
-mesh_16_stiff.tran	0.0019	Factor of a solve's own matrix
-mesh_16_stiff.tran	0.0019	A step's past summed once
-mesh_16_stiff.tran	0.0019	Assertions that scan run in checked builds only
 mesh_600, torn	0.1562	Supply mesh torn from the cells
 mesh_600, torn	0.1508	Batch lanes side by side
 mesh_600, torn	0.1374	One factor for many right-hand sides
@@ -3052,58 +2167,6 @@ mesh_600, torn	0.0062	Tiles alone without flags
 mesh_600, torn	0.0062	Tiles of several target columns
 mesh_600, torn	0.0057	Pool of one runs in place
 mesh_600, torn	0.0057	Caller takes the block of a helper that is late
-mesh_600, torn	0.0049	Reach searched on pruned columns
-mesh_600, torn	0.0044	One-sided refinement on the way up
-mesh_600, torn	0.0043	Gains kept current in heaps
-mesh_600, torn	0.0043	Run values staged by chunks
-mesh_600, torn	0.0043	Lone lane's test in vectors
-mesh_600, torn	0.0042	Full tiles skip the mask
-mesh_600, torn	0.0041	16,384 unknowns before a second worker
-mesh_600, torn	0.0041	Waits by stages of a run
-mesh_600, torn	0.0039	Points copied whole, the awake put back
-mesh_600, torn	0.0036	Charges as sums of whole columns
-mesh_600, torn	0.0034	Passes over entries in vectors
-mesh_600, torn	0.0034	Best of several cuts kept
-mesh_600, torn	0.0032	Pivot sequence made apart from the structure
-mesh_600, torn	0.0031	Table lists grown where they stay
-mesh_600, torn	0.0030	Columns sorted by two dealing passes
-mesh_600, torn	0.0030	Absent outputs read a column of zeros
-mesh_600, torn	0.0030	Visiting order only partly shuffled
-mesh_600, torn	0.0029	Long sums walked two at once
-mesh_600, torn	0.0029	Steps renumbered subtree by subtree
-mesh_600, torn	0.0028	Two value planes
-mesh_600, torn	0.0026	Inner nodes read as one stretch
-mesh_600, torn	0.0026	Sort key packed into one number
-mesh_600, torn	0.0022	Unknowns' rates only where watched
-mesh_600, torn	0.0022	First iterate on a line
-mesh_600, torn	0.0021	A coil taken for a wire
-mesh_600, torn	0.0020	Counts of an order without its factor
-mesh_600, torn	0.0020	Pattern dealt, not sorted
-mesh_600, torn	0.0020	Nested dissection for thick matrices
-mesh_600, torn	0.0018	Groups without a shared lane skipped
-mesh_600, torn	0.0018	One circuit's slices by value
-mesh_600, torn	0.0017	Charges moved without an evaluation
-mesh_600, torn	0.0016	A step's past summed once
-mesh_600, torn	0.0013	One order where one factor is made
-mesh_600, torn	0.0013	Leading triangular block first
-mesh_600, torn	0.0013	Source currents paired with a node beforehand
-mesh_600, torn	0.0013	Lone column first
-mesh_600, torn	0.0013	One lane gathered by a plain loop
-mesh_600, torn	0.0013	One pool run a gather
-mesh_600, torn	0.0013	Ground as one more entry held at zero
-mesh_600, torn	0.0013	DC graph from two probes
-mesh_600, torn	0.0012	When tiles are worth planning
-mesh_600, torn	0.0012	Masked product, plain store
-mesh_600, torn	0.0012	Planes kept between factors
-mesh_600, torn	0.0011	No test of a refused lane
-mesh_600, torn	0.0011	Factor kept while step holds
-mesh_600, torn	0.0011	One solve a linear step
-mesh_600, torn	0.0011	No confirming solve behind held factor
-mesh_600, torn	0.0011	Torn solver by one trial solve
-mesh_600, torn	0.0011	A run of one step inline
-mesh_600, torn	0.0011	Dissection put off until the held factor is known
-mesh_600, torn	0.0011	Supernode runs
-mesh_600, torn	0.0011	Symbolic work once a pattern
 mesh_600.tran	0.2435	Sweeps by levels in slices
 mesh_600.tran	0.2433	Empty rows skipped in place
 mesh_600.tran	0.2082	Indexed loads instead of gathers
@@ -3179,51 +2242,6 @@ mesh_600.tran	0.0052	Inner nodes read as one stretch
 mesh_600.tran	0.0050	Long sums walked two at once
 mesh_600.tran	0.0050	Unknowns' rates only where watched
 mesh_600.tran	0.0050	First iterate on a line
-mesh_600.tran	0.0049	Table lists grown where they stay
-mesh_600.tran	0.0049	Masked product, plain store
-mesh_600.tran	0.0049	A set's rows turned once
-mesh_600.tran	0.0049	A step's past summed once
-mesh_600.tran	0.0047	Pivot sequence made apart from the structure
-mesh_600.tran	0.0045	A coil taken for a wire
-mesh_600.tran	0.0045	Charges moved without an evaluation
-mesh_600.tran	0.0044	DC graph from two probes
-mesh_600.tran	0.0036	Sort key packed into one number
-mesh_600.tran	0.0030	Steps renumbered subtree by subtree
-mesh_600.tran	0.0030	Tables counted first, then filled once
-mesh_600.tran	0.0025	No test of a refused lane
-mesh_600.tran	0.0025	Factor kept while step holds
-mesh_600.tran	0.0024	When tiles are worth planning
-mesh_600.tran	0.0024	Planes kept between factors
-mesh_600.tran	0.0024	One solve a linear step
-mesh_600.tran	0.0024	No confirming solve behind held factor
-mesh_600.tran	0.0021	One lane gathered by a plain loop
-mesh_600.tran	0.0021	One pool run a gather
-mesh_600.tran	0.0021	Ground as one more entry held at zero
-mesh_600.tran	0.0021	A run of one step inline
-mesh_600.tran	0.0021	Supernode runs
-mesh_600.tran	0.0019	Only the tables it pulls by
-mesh_600.tran	0.0019	Step solved where it lies
-mesh_600.tran	0.0018	Freed nodes from a work list
-mesh_600.tran	0.0018	Supply nets torn
-mesh_600.tran	0.0017	Rows with zero multiplier skipped
-mesh_600.tran	0.0016	Moved lanes told by the chunk that limited
-mesh_600.tran	0.0016	Terms counted, then written
-mesh_600.tran	0.0015	Stalled solve gets own factor
-mesh_600.tran	0.0013	One factor steers many solves
-mesh_600.tran	0.0011	One gather for all batches of the shared run
-mesh_600.tran	0.0011	Stage handed on by pointer
-mesh_600.tran	0.0011	Calls kept between iterations
-mesh_600.tran	0.0011	Each output its own cell, pulled in order
-mesh_600.tran	0.0011	Second numbering only on thick factors
-mesh_600.tran	0.0011	One order where one factor is made
-mesh_600.tran	0.0011	Leading triangular block first
-mesh_600.tran	0.0011	Looser stop for far updates
-mesh_600.tran	0.0011	Balance by the last residual first
-mesh_600.tran	0.0011	Tables sized once, a column a field
-mesh_600.tran	0.0011	Two numberings tried, the cheaper kept
-mesh_600.tran	0.0011	Source currents paired with a node beforehand
-mesh_600.tran	0.0011	Lone column first
-mesh_600.tran	0.0011	Assertions that scan run in checked builds only
 one_transistor.tran	0.0588	Two value planes
 one_transistor.tran	0.0588	Unknowns' rates only where watched
 one_transistor.tran	0.0588	First iterate on a line
@@ -3356,8 +2374,6 @@ op_chain_1k.op, waves	0.0320	Caller takes the block of a helper that is late
 op_chain_1k.op, waves	0.0160	A coil taken for a wire
 op_chain_1k.op, waves	0.0120	DC graph from two probes
 op_chain_1k.op, waves	0.0080	Carry to the iterate beside the evaluation
-op_chain_1k.op, waves	0.0040	Equal instances grouped once
-op_chain_1k.op, waves	0.0040	Assertions that scan run in checked builds only
 op_mesh_1k.op	0.1618	Stamps in place of cleared marks
 op_mesh_1k.op	0.1509	Scratch tables cut from one allocation
 op_mesh_1k.op	0.1248	Lists gathered and pruned without a branch
@@ -3396,25 +2412,6 @@ op_mesh_1k.op	0.0097	Memo of solved stages
 op_mesh_1k.op	0.0079	Stage starts from the nearest
 op_mesh_1k.op	0.0055	Tables only listed for short sessions
 op_mesh_1k.op	0.0055	Long sums walked two at once
-op_mesh_1k.op	0.0042	Untouched entries copied in stretches
-op_mesh_1k.op	0.0042	Pivot sequence made apart from the structure
-op_mesh_1k.op	0.0036	Carry to the iterate beside the evaluation
-op_mesh_1k.op	0.0030	One lane gathered by a plain loop
-op_mesh_1k.op	0.0030	Stage handed on by pointer
-op_mesh_1k.op	0.0030	One pool run a gather
-op_mesh_1k.op	0.0030	Ground as one more entry held at zero
-op_mesh_1k.op	0.0030	A wave evaluates its own instances
-op_mesh_1k.op	0.0030	Pool of one runs in place
-op_mesh_1k.op	0.0030	Caller takes the block of a helper that is late
-op_mesh_1k.op	0.0024	Assertions that scan run in checked builds only
-op_mesh_1k.op	0.0018	Limiting on the device's own copy
-op_mesh_1k.op	0.0018	Outputs of merged unknowns added as they are staged
-op_mesh_1k.op	0.0018	Complex planes split, no square root
-op_mesh_1k.op	0.0018	Rows of solved pieces only
-op_mesh_1k.op	0.0012	Sign turned by its bit
-op_mesh_1k.op	0.0012	One gather for all batches of the shared run
-op_mesh_1k.op	0.0012	Calls kept between iterations
-op_mesh_1k.op	0.0012	Marks that carry the wave's number
 op_mesh_1k_shuffled.op	0.1776	Stamps in place of cleared marks
 op_mesh_1k_shuffled.op	0.1624	Scratch tables cut from one allocation
 op_mesh_1k_shuffled.op	0.1412	Fill-reducing order by minimum degree
@@ -3469,22 +2466,6 @@ op_mesh_1k_shuffled.op	0.0086	Outputs of merged unknowns added as they are stage
 op_mesh_1k_shuffled.op	0.0082	Coupling capacitors lumped in the preconditioner
 op_mesh_1k_shuffled.op	0.0053	Sign turned by its bit
 op_mesh_1k_shuffled.op	0.0053	A range of a batch evaluated alone
-op_mesh_1k_shuffled.op	0.0049	Mesh factor kept over steps
-op_mesh_1k_shuffled.op	0.0049	Product with the step plane inside the row sums
-op_mesh_1k_shuffled.op	0.0041	Untouched entries copied in stretches
-op_mesh_1k_shuffled.op	0.0037	DC graph from two probes
-op_mesh_1k_shuffled.op	0.0033	Supply nets torn
-op_mesh_1k_shuffled.op	0.0029	Evaluation as one run cut by cost
-op_mesh_1k_shuffled.op	0.0029	Hub asked last for its source
-op_mesh_1k_shuffled.op	0.0029	Blocks of memory kept between runs
-op_mesh_1k_shuffled.op	0.0024	No division for a batch that is not cut
-op_mesh_1k_shuffled.op	0.0024	Library calls at whole vectors of 8,192 outputs
-op_mesh_1k_shuffled.op	0.0016	Lanes of one entry adjacent
-op_mesh_1k_shuffled.op	0.0012	Moved lanes told by the chunk that limited
-op_mesh_1k_shuffled.op	0.0012	One library call a chunk
-op_mesh_1k_shuffled.op	0.0012	Eight slots of one shape summed side by side
-op_mesh_1k_shuffled.op	0.0012	Complex planes split, no square root
-op_mesh_1k_shuffled.op	0.0012	One factor for many right-hand sides
 opamp_macromodel.ac	0.1269	Lanes of one sequence replayed side by side
 opamp_macromodel.ac	0.0970	Frozen structure replayed
 opamp_macromodel.ac	0.0746	Estimates without branches
@@ -3722,27 +2703,6 @@ ring_1k, window	0.0051	No division for a batch that is not cut
 ring_1k, window	0.0051	Moved lanes told by the chunk that limited
 ring_1k, window	0.0050	One library call a chunk
 ring_1k, window	0.0050	Library calls at whole vectors of 8,192 outputs
-ring_1k, window	0.0039	Chunks of 4,096 elements
-ring_1k, window	0.0033	Card arithmetic once, into a table
-ring_1k, window	0.0033	One element alone at width 1
-ring_1k, window	0.0033	Straight-line kernel per card shape
-ring_1k, window	0.0031	Step solved where it lies
-ring_1k, window	0.0026	Rows with zero multiplier skipped
-ring_1k, window	0.0024	Charges as sums of whole columns
-ring_1k, window	0.0024	Held columns only for moving sources
-ring_1k, window	0.0022	Fixed nodes out of the matrix
-ring_1k, window	0.0021	A step's past summed once
-ring_1k, window	0.0018	Two value planes
-ring_1k, window	0.0018	Limited charges carried back
-ring_1k, window	0.0015	Thin factor in row lanes
-ring_1k, window	0.0012	Rest of a chunk beside copies of its last element
-ring_1k, window	0.0012	Awake team with patience
-ring_1k, window	0.0011	Table lists grown where they stay
-ring_1k, window	0.0011	Scratch tables cut from one allocation
-ring_1k, window	0.0011	Refused lane factored apart
-ring_1k, window	0.0010	Sort key packed into one number
-ring_1k, window	0.0010	Pattern dealt, not sorted
-ring_1k, window	0.0010	A coil taken for a wire
 rlc.tran	0.1519	Two value planes
 rlc.tran	0.1519	First iterate on a line
 rlc.tran	0.1456	Unknowns' rates only where watched
@@ -3856,43 +2816,6 @@ sampler_100_t50.tran	0.0056	Index tapes in reading order
 sampler_100_t50.tran	0.0056	Flags in place of pool barriers
 sampler_100_t50.tran	0.0056	Bound without divisions
 sampler_100_t50.tran	0.0056	Straight-line kernel per card shape
-sampler_100_t50.tran	0.0047	Moved lanes told by the chunk that limited
-sampler_100_t50.tran	0.0047	Stage handed on by pointer
-sampler_100_t50.tran	0.0047	Assembly in one team run
-sampler_100_t50.tran	0.0047	Short groups filled with copies
-sampler_100_t50.tran	0.0047	Estimates without branches
-sampler_100_t50.tran	0.0047	Steps walked in order, not by level
-sampler_100_t50.tran	0.0047	One worker touches no flag
-sampler_100_t50.tran	0.0047	Refused lane factored apart
-sampler_100_t50.tran	0.0047	Block tables only where replay may run
-sampler_100_t50.tran	0.0047	Thin factor shared by up to four workers
-sampler_100_t50.tran	0.0047	Devices closed over their inner nodes where nobody looks
-sampler_100_t50.tran	0.0047	Orders and tables built on two workers
-sampler_100_t50.tran	0.0047	Library calls at whole vectors of 8,192 outputs
-sampler_100_t50.tran	0.0047	Frozen structure replayed
-sampler_100_t50.tran	0.0047	Inverted blocks and inverse products
-sampler_100_t50.tran	0.0047	Thin factor in row lanes
-sampler_100_t50.tran	0.0047	Thin factor in lanes admitted by counts
-sampler_100_t50.tran	0.0038	One library call a chunk
-sampler_100_t50.tran	0.0038	One gather for all batches of the shared run
-sampler_100_t50.tran	0.0038	Calls kept between iterations
-sampler_100_t50.tran	0.0038	Tables counted first, then filled once
-sampler_100_t50.tran	0.0038	Step solved where it lies
-sampler_100_t50.tran	0.0038	Replay on a budget
-sampler_100_t50.tran	0.0038	Inner nodes solved inside the device
-sampler_100_t50.tran	0.0028	Only the reference entries the model has
-sampler_100_t50.tran	0.0028	Reference terminal left out of the kernel
-sampler_100_t50.tran	0.0028	Charges as sums of whole columns
-sampler_100_t50.tran	0.0028	Columns sorted by two dealing passes
-sampler_100_t50.tran	0.0028	Passes over entries in vectors
-sampler_100_t50.tran	0.0028	Reach searched on pruned columns
-sampler_100_t50.tran	0.0019	Operating point without charges
-sampler_100_t50.tran	0.0019	Fewer workers for little work
-sampler_100_t50.tran	0.0019	Cost read off the ordering's fronts
-sampler_100_t50.tran	0.0019	Merged columns, elements and bounded degrees
-sampler_100_t50.tran	0.0019	Dense rows kept out of the graph
-sampler_100_t50.tran	0.0019	Factored slots first in the plane
-sampler_100_t50.tran	0.0019	Rung terms by ready lists
 schmitfast.dc	0.3826	Outputs of merged unknowns added as they are staged
 schmitfast.dc	0.3624	Outputs written sixteen elements at a time
 schmitfast.dc	0.3624	Currents and charges from one pass
@@ -3943,24 +2866,6 @@ schmitfast.dc	0.0056	Batches cut at 64 lanes
 schmitfast.dc	0.0056	Batch lanes side by side
 schmitfast.dc	0.0052	Fewer workers for little work
 schmitfast.dc	0.0052	Sweep cut into worker segments
-schmitfast.dc	0.0047	Groups without a shared lane skipped
-schmitfast.dc	0.0042	Residual product over stamped slots
-schmitfast.dc	0.0042	One circuit's slices by value
-schmitfast.dc	0.0042	Constant models stamped once a step size
-schmitfast.dc	0.0042	Near start bounded by itl4
-schmitfast.dc	0.0038	Eight slots of one shape summed side by side
-schmitfast.dc	0.0038	Two value planes
-schmitfast.dc	0.0028	Blocks of memory kept between runs
-schmitfast.dc	0.0023	Vectors copied in stretches
-schmitfast.dc	0.0019	Planes, pointers and scratch sized once a run
-schmitfast.dc	0.0019	Supernode runs
-schmitfast.dc	0.0019	Planes kept between factors
-schmitfast.dc	0.0014	Operating point without charges
-schmitfast.dc	0.0014	No plane for blocks nobody reads
-schmitfast.dc	0.0014	Order beside the tables
-schmitfast.dc	0.0014	One pattern for rest and time
-schmitfast.dc	0.0014	Lists gathered and pruned without a branch
-schmitfast.dc	0.0014	System without charges
 sense_amp_column.op	0.1241	Matrix and residual in one run, cut by work
 sense_amp_column.op	0.0921	Tables only listed for short sessions
 sense_amp_column.op	0.0851	Long sums walked two at once
@@ -4010,25 +2915,6 @@ sense_amp_column.op	0.0056	Evaluation as one run cut by cost
 sense_amp_column.op	0.0056	Moved lanes told by the chunk that limited
 sense_amp_column.op	0.0056	One library call a chunk
 sense_amp_column.op	0.0056	Library calls at whole vectors of 8,192 outputs
-sense_amp_column.op	0.0048	Operating point without charges
-sense_amp_column.op	0.0048	Lane family with scalars at width one
-sense_amp_column.op	0.0046	Stamps in place of cleared marks
-sense_amp_column.op	0.0046	Columns sorted by two dealing passes
-sense_amp_column.op	0.0046	Supply mesh torn from the cells
-sense_amp_column.op	0.0046	Torn solver by one trial solve
-sense_amp_column.op	0.0040	Eight slots of one shape summed side by side
-sense_amp_column.op	0.0040	Hub asked last for its source
-sense_amp_column.op	0.0038	Fewer workers for little work
-sense_amp_column.op	0.0027	Equal instances grouped once
-sense_amp_column.op	0.0021	Assembly in one team run
-sense_amp_column.op	0.0021	Held columns only for moving sources
-sense_amp_column.op	0.0019	Untouched entries copied in stretches
-sense_amp_column.op	0.0019	Rows with zero multiplier skipped
-sense_amp_column.op	0.0016	Growing lists in one pool
-sense_amp_column.op	0.0016	Lists gathered and pruned without a branch
-sense_amp_column.op	0.0016	Cost read off the ordering's fronts
-sense_amp_column.op	0.0016	Merged columns, elements and bounded degrees
-sense_amp_column.op	0.0016	Dense rows kept out of the graph
 snap.tran	0.0328	Carry to the iterate beside the evaluation
 snap.tran	0.0278	Card arithmetic once, into a table
 snap.tran	0.0278	Straight-line kernel per card shape
@@ -4086,40 +2972,6 @@ snap.tran	0.0051	Bound over the workers
 snap.tran	0.0051	A transient holds the unknowns it is asked for
 snap.tran	0.0051	A coil taken for a wire
 snap.tran	0.0051	A step's past summed once
-snap.tran	0.0025	Merged unknowns are no unknowns
-snap.tran	0.0025	Limiting on the device's own copy
-snap.tran	0.0025	Residual product over stamped slots
-snap.tran	0.0025	Terms stay where they lie
-snap.tran	0.0025	Outputs of merged unknowns added as they are staged
-snap.tran	0.0025	Sort key packed into one number
-snap.tran	0.0025	Replay bodies in single precision
-snap.tran	0.0025	First factor tried as a replay
-snap.tran	0.0025	One order where one factor is made
-snap.tran	0.0025	Factored slots first in the plane
-snap.tran	0.0025	Freed nodes from a work list
-snap.tran	0.0025	DC graph from two probes
-snap.tran	0.0025	New device state evaluated once
-snap.tran	0.0025	Next corner by a binary search
-snap.tran	0.0025	Grid run ahead on a copy
-snap.tran	0.0025	A step's planes change places
-snap.tran	0.0025	Pattern dealt, not sorted
-snap.tran	0.0025	Block tables only where replay may run
-snap.tran	0.0025	Devices closed over their inner nodes where nobody looks
-snap.tran	0.0025	Orders and tables built on two workers
-snap.tran	0.0025	Constant models stamped once a step size
-snap.tran	0.0025	A width for each model
-snap.tran	0.0025	System without charges
-snap.tran	0.0025	Only the slots a device touches
-snap.tran	0.0025	Planes re-keyed when all lanes leave
-snap.tran	0.0025	Other lanes tried on the new pivots
-snap.tran	0.0025	Inner nodes solved inside the device
-snap.tran	0.0025	Fixed nodes out of the matrix
-snap.tran	0.0025	Supply nets torn
-snap.tran	0.0025	Two equal steps before a corner
-snap.tran	0.0025	No sliver beside a corner
-snap.tran	0.0025	Blocks of memory kept between runs
-snap.tran	0.0025	Rows of one analysis as lanes of one batch
-snap.tran	0.0025	Mesh factor in single precision under a guard
 sram_10k.tran	0.1887	The awake collected and dealt in packs
 sram_10k.tran	0.1869	Replay compiled apart with and without blocks
 sram_10k.tran	0.1604	Curvature table turned eight by eight
@@ -4177,49 +3029,6 @@ sram_10k.tran	0.0053	Growing lists in one pool
 sram_10k.tran	0.0053	Cost read off the ordering's fronts
 sram_10k.tran	0.0053	Merged columns, elements and bounded degrees
 sram_10k.tran	0.0053	Dense rows kept out of the graph
-sram_10k.tran	0.0046	Earlier products two at a time
-sram_10k.tran	0.0045	Tiles on up to four workers
-sram_10k.tran	0.0042	Tiles alone without flags
-sram_10k.tran	0.0042	Tiles of several target columns
-sram_10k.tran	0.0036	Column rows by byte flags
-sram_10k.tran	0.0035	A step's past summed once
-sram_10k.tran	0.0035	One division for three quotients
-sram_10k.tran	0.0035	Held solve in single precision
-sram_10k.tran	0.0033	Table lists grown where they stay
-sram_10k.tran	0.0031	Curvature in f32, an element's own together
-sram_10k.tran	0.0031	One pass of sums a direction
-sram_10k.tran	0.0029	Sort key packed into one number
-sram_10k.tran	0.0026	Fixed nodes out of the matrix
-sram_10k.tran	0.0024	Terms counted, then written
-sram_10k.tran	0.0024	Assertions that scan run in checked builds only
-sram_10k.tran	0.0023	Held columns only for moving sources
-sram_10k.tran	0.0022	Two value planes
-sram_10k.tran	0.0022	Unknowns' rates only where watched
-sram_10k.tran	0.0022	Pattern dealt, not sorted
-sram_10k.tran	0.0022	First iterate on a line
-sram_10k.tran	0.0021	Run values staged by chunks
-sram_10k.tran	0.0021	Full tiles skip the mask
-sram_10k.tran	0.0021	Waits by stages of a run
-sram_10k.tran	0.0021	Stage handed on by pointer
-sram_10k.tran	0.0020	One gather for all batches of the shared run
-sram_10k.tran	0.0020	Calls kept between iterations
-sram_10k.tran	0.0020	Update reach read twice only
-sram_10k.tran	0.0020	A coil taken for a wire
-sram_10k.tran	0.0019	Blocks stand while the step's weight stands
-sram_10k.tran	0.0019	Nodes above parts by thinned inverse
-sram_10k.tran	0.0018	Charges as sums of whole columns
-sram_10k.tran	0.0017	A run of one step inline
-sram_10k.tran	0.0017	Tables counted first, then filled once
-sram_10k.tran	0.0017	Supernode runs
-sram_10k.tran	0.0017	Tiny inverse entries not carried
-sram_10k.tran	0.0016	Moved lanes told by the chunk that limited
-sram_10k.tran	0.0016	Factor kept while step holds
-sram_10k.tran	0.0015	One solve a linear step
-sram_10k.tran	0.0015	No confirming solve behind held factor
-sram_10k.tran	0.0014	DC graph from two probes
-sram_10k.tran	0.0014	Host kernel run in SIMD lanes
-sram_10k.tran	0.0014	Each output its own cell, pulled in order
-sram_10k.tran	0.0012	Step solved where it lies
 tran_chain_10k.tran	0.2797	Matrix and residual in one run, cut by work
 tran_chain_10k.tran	0.1647	Eight slots of one shape summed side by side
 tran_chain_10k.tran	0.1603	Running sums held in a local
@@ -4268,45 +3077,6 @@ tran_chain_10k.tran	0.0069	No confirming solve behind held factor
 tran_chain_10k.tran	0.0060	No test of a refused lane
 tran_chain_10k.tran	0.0058	A coil taken for a wire
 tran_chain_10k.tran	0.0055	Curvature table turned eight by eight
-tran_chain_10k.tran	0.0047	Terms counted, then written
-tran_chain_10k.tran	0.0046	Table lists grown where they stay
-tran_chain_10k.tran	0.0045	Scratch tables cut from one allocation
-tran_chain_10k.tran	0.0043	Pattern dealt, not sorted
-tran_chain_10k.tran	0.0040	Host kernel run in SIMD lanes
-tran_chain_10k.tran	0.0039	Charges as sums of whole columns
-tran_chain_10k.tran	0.0039	Fill-reducing order by minimum degree
-tran_chain_10k.tran	0.0038	Sort key packed into one number
-tran_chain_10k.tran	0.0037	Stamps in place of cleared marks
-tran_chain_10k.tran	0.0029	Lists gathered and pruned without a branch
-tran_chain_10k.tran	0.0029	One order where one factor is made
-tran_chain_10k.tran	0.0028	Steps renumbered subtree by subtree
-tran_chain_10k.tran	0.0028	Pivot sequence made apart from the structure
-tran_chain_10k.tran	0.0026	DC graph from two probes
-tran_chain_10k.tran	0.0024	Leading triangular block first
-tran_chain_10k.tran	0.0024	Source currents paired with a node beforehand
-tran_chain_10k.tran	0.0024	Lone column first
-tran_chain_10k.tran	0.0024	Growing lists in one pool
-tran_chain_10k.tran	0.0021	Memo of solved stages
-tran_chain_10k.tran	0.0019	Assertions that scan run in checked builds only
-tran_chain_10k.tran	0.0018	Groups start on vector boundaries
-tran_chain_10k.tran	0.0017	System without charges
-tran_chain_10k.tran	0.0016	Each output its own cell, pulled in order
-tran_chain_10k.tran	0.0016	Stage handed on by pointer
-tran_chain_10k.tran	0.0015	One gather for all batches of the shared run
-tran_chain_10k.tran	0.0015	Calls kept between iterations
-tran_chain_10k.tran	0.0015	Only the tables it pulls by
-tran_chain_10k.tran	0.0014	Rounds of independent sets
-tran_chain_10k.tran	0.0014	Thin factor shared by four workers
-tran_chain_10k.tran	0.0013	Cost read off the ordering's fronts
-tran_chain_10k.tran	0.0013	Merged columns, elements and bounded degrees
-tran_chain_10k.tran	0.0013	Dense rows kept out of the graph
-tran_chain_10k.tran	0.0012	Blocks stand while the step's weight stands
-tran_chain_10k.tran	0.0012	Order beside the tables
-tran_chain_10k.tran	0.0012	One pattern for rest and time
-tran_chain_10k.tran	0.0012	Rows that read neighbours side by side
-tran_chain_10k.tran	0.0012	Balance by the last residual first
-tran_chain_10k.tran	0.0011	Everything of a batch in columns, lanes adjacent
-tran_chain_10k.tran	0.0010	Reach searched on pruned columns
 tran_post_200.tran	0.2281	One circuit's slices by value
 tran_post_200.tran	0.2136	Alike rows eliminated side by side
 tran_post_200.tran	0.1810	Pivot's inverse stored
@@ -4357,40 +3127,6 @@ tran_post_200.tran	0.0071	Carry to the iterate beside the evaluation
 tran_post_200.tran	0.0068	Index tapes in reading order
 tran_post_200.tran	0.0053	No test of a refused lane
 tran_post_200.tran	0.0050	Each output its own cell, pulled in order
-tran_post_200.tran	0.0044	Evaluation as one run cut by cost
-tran_post_200.tran	0.0041	Held columns only for moving sources
-tran_post_200.tran	0.0039	No division for a batch that is not cut
-tran_post_200.tran	0.0039	A coil taken for a wire
-tran_post_200.tran	0.0039	Memo of solved stages
-tran_post_200.tran	0.0036	Moved lanes told by the chunk that limited
-tran_post_200.tran	0.0036	Library calls at whole vectors of 8,192 outputs
-tran_post_200.tran	0.0036	Fixed nodes out of the matrix
-tran_post_200.tran	0.0033	One library call a chunk
-tran_post_200.tran	0.0030	Groups start on vector boundaries
-tran_post_200.tran	0.0027	Operating point without charges
-tran_post_200.tran	0.0027	New device state evaluated once
-tran_post_200.tran	0.0024	Stage handed on by pointer
-tran_post_200.tran	0.0024	Factored slots first in the plane
-tran_post_200.tran	0.0024	System without charges
-tran_post_200.tran	0.0021	Assertions that scan run in checked builds only
-tran_post_200.tran	0.0018	One gather for all batches of the shared run
-tran_post_200.tran	0.0018	Calls kept between iterations
-tran_post_200.tran	0.0018	Estimates without branches
-tran_post_200.tran	0.0018	Steps walked in order, not by level
-tran_post_200.tran	0.0018	One order where one factor is made
-tran_post_200.tran	0.0018	Frozen structure replayed
-tran_post_200.tran	0.0018	Lanes of one sequence replayed side by side
-tran_post_200.tran	0.0018	Thin factor in row lanes
-tran_post_200.tran	0.0015	Rung terms by ready lists
-tran_post_200.tran	0.0015	Residual product over stamped slots
-tran_post_200.tran	0.0015	Order beside the tables
-tran_post_200.tran	0.0015	One pattern for rest and time
-tran_post_200.tran	0.0015	Charges pulled once under replay
-tran_post_200.tran	0.0015	Inverted blocks and inverse products
-tran_post_200.tran	0.0012	Fewer workers for little work
-tran_post_200.tran	0.0012	Assembly in one team run
-tran_post_200.tran	0.0012	Refused lane factored apart
-tran_post_200.tran	0.0012	A transient holds the unknowns it is asked for
 tran_post_200_shuffled.tran	0.2071	One circuit's slices by value
 tran_post_200_shuffled.tran	0.1856	Alike rows eliminated side by side
 tran_post_200_shuffled.tran	0.1666	Pivot's inverse stored
@@ -4451,44 +3187,6 @@ tran_post_200_shuffled.tran	0.0055	Devices closed over their inner nodes where n
 tran_post_200_shuffled.tran	0.0055	Orders and tables built on two workers
 tran_post_200_shuffled.tran	0.0055	System without charges
 tran_post_200_shuffled.tran	0.0055	Thin factor in lanes admitted by counts
-tran_post_200_shuffled.tran	0.0048	Fixed nodes out of the matrix
-tran_post_200_shuffled.tran	0.0048	Evaluation as one run cut by cost
-tran_post_200_shuffled.tran	0.0045	No division for a batch that is not cut
-tran_post_200_shuffled.tran	0.0045	Balance by the last residual first
-tran_post_200_shuffled.tran	0.0045	Thin factor in row lanes
-tran_post_200_shuffled.tran	0.0042	Moved lanes told by the chunk that limited
-tran_post_200_shuffled.tran	0.0042	One library call a chunk
-tran_post_200_shuffled.tran	0.0042	Library calls at whole vectors of 8,192 outputs
-tran_post_200_shuffled.tran	0.0038	DC graph from two probes
-tran_post_200_shuffled.tran	0.0038	Held columns only for moving sources
-tran_post_200_shuffled.tran	0.0038	A coil taken for a wire
-tran_post_200_shuffled.tran	0.0035	Rows that read neighbours side by side
-tran_post_200_shuffled.tran	0.0035	Refused lane factored apart
-tran_post_200_shuffled.tran	0.0035	No test of a refused lane
-tran_post_200_shuffled.tran	0.0031	Operating point without charges
-tran_post_200_shuffled.tran	0.0031	Groups start on vector boundaries
-tran_post_200_shuffled.tran	0.0031	Inverted blocks and inverse products
-tran_post_200_shuffled.tran	0.0028	A range of a batch evaluated alone
-tran_post_200_shuffled.tran	0.0028	Index tapes in reading order
-tran_post_200_shuffled.tran	0.0028	Pivot sequence made apart from the structure
-tran_post_200_shuffled.tran	0.0024	Steps renumbered subtree by subtree
-tran_post_200_shuffled.tran	0.0021	Stage handed on by pointer
-tran_post_200_shuffled.tran	0.0021	Replay bodies in single precision
-tran_post_200_shuffled.tran	0.0021	Rung terms by ready lists
-tran_post_200_shuffled.tran	0.0021	New device state evaluated once
-tran_post_200_shuffled.tran	0.0021	Reach searched on pruned columns
-tran_post_200_shuffled.tran	0.0017	Short groups filled with copies
-tran_post_200_shuffled.tran	0.0014	Limiting on the device's own copy
-tran_post_200_shuffled.tran	0.0014	Residual product over stamped slots
-tran_post_200_shuffled.tran	0.0014	Outputs of merged unknowns added as they are staged
-tran_post_200_shuffled.tran	0.0014	Only the tables it pulls by
-tran_post_200_shuffled.tran	0.0014	Factored slots first in the plane
-tran_post_200_shuffled.tran	0.0014	Grid run ahead on a copy
-tran_post_200_shuffled.tran	0.0010	Card arithmetic once, into a table
-tran_post_200_shuffled.tran	0.0010	Rungs loaded while some lane loads
-tran_post_200_shuffled.tran	0.0010	Charges pulled once under replay
-tran_post_200_shuffled.tran	0.0010	Supply nets torn
-tran_post_200_shuffled.tran	0.0010	Nodesets by one search each
 typed.balance	0.7129	Harmonic balance without its matrix
 typed.balance	0.6148	One transposed solve for all sources
 typed.balance	0.5710	Unit roots kept as a table
@@ -4501,14 +3199,6 @@ typed.balance	0.0081	Estimates without branches
 typed.balance	0.0081	Steps walked in order, not by level
 typed.balance	0.0081	Frozen structure replayed
 typed.balance	0.0050	Batch lanes side by side
-typed.balance	0.0031	Transposed solve on the same factors
-typed.balance	0.0019	Complex planes split, no square root
-typed.balance	0.0019	Frequencies as lanes
-typed.balance	0.0019	Threads by measured gains
-typed.balance	0.0013	Lanes past their steps masked
-typed.balance	0.0013	Small transients keep to one cache's cores
-typed.balance	0.0013	Everything counted before it is built
-typed.balance	0.0013	No card driver opened unasked
 typed.filter_bank_1k.noise	0.0874	One transposed solve for all sources
 typed.filter_bank_1k.noise	0.0402	Lane family with scalars at width one
 typed.filter_bank_1k.noise	0.0396	Lanes of one sequence replayed side by side
@@ -4522,35 +3212,6 @@ typed.filter_bank_1k.noise	0.0159	Terms counted, then written
 typed.filter_bank_1k.noise	0.0063	Pattern dealt, not sorted
 typed.filter_bank_1k.noise	0.0061	Matrix and residual in one run, cut by work
 typed.filter_bank_1k.noise	0.0055	Tables only listed for short sessions
-typed.filter_bank_1k.noise	0.0049	Long sums walked two at once
-typed.filter_bank_1k.noise	0.0033	Memo of solved stages
-typed.filter_bank_1k.noise	0.0033	Equal card endings ranked
-typed.filter_bank_1k.noise	0.0031	Cards counted, then filled in parallel
-typed.filter_bank_1k.noise	0.0031	A coil taken for a wire
-typed.filter_bank_1k.noise	0.0029	Reach searched on pruned columns
-typed.filter_bank_1k.noise	0.0027	Complex planes split, no square root
-typed.filter_bank_1k.noise	0.0022	Sign turned by its bit
-typed.filter_bank_1k.noise	0.0022	New name as a select
-typed.filter_bank_1k.noise	0.0022	Name table grows with the names
-typed.filter_bank_1k.noise	0.0022	Lanes of one entry adjacent
-typed.filter_bank_1k.noise	0.0020	Terms stay where they lie
-typed.filter_bank_1k.noise	0.0020	Three arenas by lifetime
-typed.filter_bank_1k.noise	0.0020	Only the slots a device touches
-typed.filter_bank_1k.noise	0.0018	Stamps in place of cleared marks
-typed.filter_bank_1k.noise	0.0018	Everything counted before it is built
-typed.filter_bank_1k.noise	0.0018	Words of text by bit masks
-typed.filter_bank_1k.noise	0.0018	Equal device cards share one batch
-typed.filter_bank_1k.noise	0.0016	Columns sorted by two dealing passes
-typed.filter_bank_1k.noise	0.0016	Flat deck skips untouched-node search
-typed.filter_bank_1k.noise	0.0016	Short names as their own keys
-typed.filter_bank_1k.noise	0.0014	Text places of eight bytes
-typed.filter_bank_1k.noise	0.0014	Powers of ten from a table
-typed.filter_bank_1k.noise	0.0014	Digits gathered in an integer
-typed.filter_bank_1k.noise	0.0014	Expressions computed while they are read
-typed.filter_bank_1k.noise	0.0012	Order beside the tables
-typed.filter_bank_1k.noise	0.0012	Offsets written eight at a time
-typed.filter_bank_1k.noise	0.0010	Lists gathered and pruned without a branch
-typed.filter_bank_1k.noise	0.0010	Body evaluated once per value set
 typed.grid_1m.op	0.3524	Tiles of several target columns
 typed.grid_1m.op	0.3339	Full tiles skip the mask
 typed.grid_1m.op	0.3339	Run values staged by chunks
@@ -4604,35 +3265,6 @@ typed.grid_1m.op	0.0051	One order where one factor is made
 typed.grid_1m.op	0.0051	Leading triangular block first
 typed.grid_1m.op	0.0051	Source currents paired with a node beforehand
 typed.grid_1m.op	0.0051	Lone column first
-typed.grid_1m.op	0.0047	Flat deck skips untouched-node search
-typed.grid_1m.op	0.0046	Keys made at compile time
-typed.grid_1m.op	0.0046	New name as a select
-typed.grid_1m.op	0.0046	Name table grows with the names
-typed.grid_1m.op	0.0046	Equal card endings ranked
-typed.grid_1m.op	0.0045	Terms stay where they lie
-typed.grid_1m.op	0.0045	All coil couplings one batch
-typed.grid_1m.op	0.0045	Only the slots a device touches
-typed.grid_1m.op	0.0044	Two value planes
-typed.grid_1m.op	0.0040	Plain numbers read with the nodes
-typed.grid_1m.op	0.0039	Balance by the last residual first
-typed.grid_1m.op	0.0033	Terms counted, then written
-typed.grid_1m.op	0.0032	Cold paths marked
-typed.grid_1m.op	0.0027	Operating point without charges
-typed.grid_1m.op	0.0026	Only the tables it pulls by
-typed.grid_1m.op	0.0026	Blocks only where cells scatter
-typed.grid_1m.op	0.0025	Untouched entries copied in stretches
-typed.grid_1m.op	0.0021	Held columns only for moving sources
-typed.grid_1m.op	0.0021	Rung terms by ready lists
-typed.grid_1m.op	0.0019	Offsets written eight at a time
-typed.grid_1m.op	0.0018	Fewer workers for little work
-typed.grid_1m.op	0.0017	Eight slots of one shape summed side by side
-typed.grid_1m.op	0.0015	Estimates without branches
-typed.grid_1m.op	0.0015	Nodesets by one search each
-typed.grid_1m.op	0.0013	Body evaluated once per value set
-typed.grid_1m.op	0.0013	Assertions that scan run in checked builds only
-typed.grid_1m.op	0.0012	Element names only where asked
-typed.grid_1m.op	0.0011	Diagonal first, then shortest paths
-typed.grid_1m.op	0.0010	Four rows at a time for one lane
 typed.kit	0.2063	Words of text by bit masks
 typed.kit	0.0900	Offsets written eight at a time
 typed.kit	0.0464	Outputs of merged unknowns added as they are staged
@@ -4679,43 +3311,6 @@ typed.kit	0.0059	Ground as one more entry held at zero
 typed.kit	0.0056	Library calls at whole vectors of 8,192 outputs
 typed.kit	0.0056	Lane family with scalars at width one
 typed.kit	0.0053	Expressions computed while they are read
-typed.kit	0.0049	Neighbouring cells named by one word
-typed.kit	0.0049	Lone lane's test in vectors
-typed.kit	0.0046	16,384 unknowns before a second worker
-typed.kit	0.0046	No acceptance pass without a state
-typed.kit	0.0043	Held columns only for moving sources
-typed.kit	0.0040	Moved lanes told by the chunk that limited
-typed.kit	0.0040	One library call a chunk
-typed.kit	0.0040	Passes over entries in vectors
-typed.kit	0.0040	Barrier in two levels of eight
-typed.kit	0.0040	Powers of ten from a table
-typed.kit	0.0040	Digits gathered in an integer
-typed.kit	0.0031	Stage handed on by pointer
-typed.kit	0.0031	Assembly in one team run
-typed.kit	0.0031	Grid run ahead on a copy
-typed.kit	0.0031	Bin limits kept
-typed.kit	0.0031	Probe compiled out
-typed.kit	0.0028	No test of a refused lane
-typed.kit	0.0025	One gather for all batches of the shared run
-typed.kit	0.0025	Calls kept between iterations
-typed.kit	0.0025	A step's past summed once
-typed.kit	0.0022	Fixed nodes out of the matrix
-typed.kit	0.0022	Charges as sums of whole columns
-typed.kit	0.0019	Fewer workers for little work
-typed.kit	0.0019	First factor tried as a replay
-typed.kit	0.0019	Factored slots first in the plane
-typed.kit	0.0019	Next corner by a binary search
-typed.kit	0.0019	Charges pulled once under replay
-typed.kit	0.0019	Awake team with patience
-typed.kit	0.0019	Two equal steps before a corner
-typed.kit	0.0019	No sliver beside a corner
-typed.kit	0.0019	Only helpers with a chunk are woken
-typed.kit	0.0015	Table lists grown where they stay
-typed.kit	0.0015	Rows with zero multiplier skipped
-typed.kit	0.0015	Host kernel run in SIMD lanes
-typed.kit	0.0012	Sort key packed into one number
-typed.kit	0.0012	Groups without a shared lane skipped
-typed.kit	0.0012	A coil taken for a wire
 typed.logic_10k_awake.tran	0.2579	The awake collected and dealt in packs
 typed.logic_10k_awake.tran	0.2564	Replay compiled apart with and without blocks
 typed.logic_10k_awake.tran	0.2242	Curvature table turned eight by eight
@@ -4745,52 +3340,6 @@ typed.logic_10k_awake.tran	0.0093	Flags in place of pool barriers
 typed.logic_10k_awake.tran	0.0087	One worker touches no flag
 typed.logic_10k_awake.tran	0.0058	Charges moved without an evaluation
 typed.logic_10k_awake.tran	0.0056	Step solved where it lies
-typed.logic_10k_awake.tran	0.0045	Caller takes the block of a helper that is late
-typed.logic_10k_awake.tran	0.0044	Pool of one runs in place
-typed.logic_10k_awake.tran	0.0042	Curvature in f32, an element's own together
-typed.logic_10k_awake.tran	0.0041	Two value planes
-typed.logic_10k_awake.tran	0.0041	Unknowns' rates only where watched
-typed.logic_10k_awake.tran	0.0041	First iterate on a line
-typed.logic_10k_awake.tran	0.0040	Table lists grown where they stay
-typed.logic_10k_awake.tran	0.0039	Terms counted, then written
-typed.logic_10k_awake.tran	0.0038	Fixed nodes out of the matrix
-typed.logic_10k_awake.tran	0.0035	Pattern dealt, not sorted
-typed.logic_10k_awake.tran	0.0035	Sort key packed into one number
-typed.logic_10k_awake.tran	0.0035	Held columns only for moving sources
-typed.logic_10k_awake.tran	0.0034	Factor kept while step holds
-typed.logic_10k_awake.tran	0.0034	One solve a linear step
-typed.logic_10k_awake.tran	0.0034	No confirming solve behind held factor
-typed.logic_10k_awake.tran	0.0027	Scratch tables cut from one allocation
-typed.logic_10k_awake.tran	0.0025	A coil taken for a wire
-typed.logic_10k_awake.tran	0.0024	Assertions that scan run in checked builds only
-typed.logic_10k_awake.tran	0.0024	Fill-reducing order by minimum degree
-typed.logic_10k_awake.tran	0.0023	Stamps in place of cleared marks
-typed.logic_10k_awake.tran	0.0023	Lone lane's test in vectors
-typed.logic_10k_awake.tran	0.0023	16,384 unknowns before a second worker
-typed.logic_10k_awake.tran	0.0021	Blocks stand while the step's weight stands
-typed.logic_10k_awake.tran	0.0021	One gather for all batches of the shared run
-typed.logic_10k_awake.tran	0.0021	Stage handed on by pointer
-typed.logic_10k_awake.tran	0.0021	Calls kept between iterations
-typed.logic_10k_awake.tran	0.0019	Lists gathered and pruned without a branch
-typed.logic_10k_awake.tran	0.0017	Pivot sequence made apart from the structure
-typed.logic_10k_awake.tran	0.0017	Moved lanes told by the chunk that limited
-typed.logic_10k_awake.tran	0.0017	Steps renumbered subtree by subtree
-typed.logic_10k_awake.tran	0.0015	Everything of a batch in columns, lanes adjacent
-typed.logic_10k_awake.tran	0.0014	Passes over entries in vectors
-typed.logic_10k_awake.tran	0.0014	One lane gathered by a plain loop
-typed.logic_10k_awake.tran	0.0014	One pool run a gather
-typed.logic_10k_awake.tran	0.0014	Ground as one more entry held at zero
-typed.logic_10k_awake.tran	0.0013	Awake team with patience
-typed.logic_10k_awake.tran	0.0013	Growing lists in one pool
-typed.logic_10k_awake.tran	0.0013	One order where one factor is made
-typed.logic_10k_awake.tran	0.0013	Leading triangular block first
-typed.logic_10k_awake.tran	0.0013	Source currents paired with a node beforehand
-typed.logic_10k_awake.tran	0.0013	Lone column first
-typed.logic_10k_awake.tran	0.0011	DC graph from two probes
-typed.logic_10k_awake.tran	0.0010	Card arithmetic once, into a table
-typed.logic_10k_awake.tran	0.0010	One element alone at width 1
-typed.logic_10k_awake.tran	0.0010	Charges as sums of whole columns
-typed.logic_10k_awake.tran	0.0010	Straight-line kernel per card shape
 typed.logic_1k.tran	0.1588	Replay compiled apart with and without blocks
 typed.logic_1k.tran	0.1419	Curvature table turned eight by eight
 typed.logic_1k.tran	0.1167	Sweeps by levels in slices
@@ -4841,53 +3390,6 @@ typed.logic_1k.tran	0.0063	16,384 unknowns before a second worker
 typed.logic_1k.tran	0.0056	One lane gathered by a plain loop
 typed.logic_1k.tran	0.0056	One pool run a gather
 typed.logic_1k.tran	0.0056	Ground as one more entry held at zero
-typed.logic_1k.tran	0.0048	Passes over entries in vectors
-typed.logic_1k.tran	0.0044	Table lists grown where they stay
-typed.logic_1k.tran	0.0043	One division for three quotients
-typed.logic_1k.tran	0.0043	Held solve in single precision
-typed.logic_1k.tran	0.0039	Sort key packed into one number
-typed.logic_1k.tran	0.0035	Columns wait at next row
-typed.logic_1k.tran	0.0035	Thinned factor of the held matrix
-typed.logic_1k.tran	0.0034	Held columns only for moving sources
-typed.logic_1k.tran	0.0033	Mirrored entry found by walking along
-typed.logic_1k.tran	0.0033	Matrix of branches without device state
-typed.logic_1k.tran	0.0032	Curvature in f32, an element's own together
-typed.logic_1k.tran	0.0032	Fixed nodes out of the matrix
-typed.logic_1k.tran	0.0031	Two value planes
-typed.logic_1k.tran	0.0030	Unknowns' rates only where watched
-typed.logic_1k.tran	0.0030	First iterate on a line
-typed.logic_1k.tran	0.0027	Stage handed on by pointer
-typed.logic_1k.tran	0.0027	Assertions that scan run in checked builds only
-typed.logic_1k.tran	0.0026	One gather for all batches of the shared run
-typed.logic_1k.tran	0.0026	Calls kept between iterations
-typed.logic_1k.tran	0.0024	Nodes above parts by thinned inverse
-typed.logic_1k.tran	0.0020	A step's past summed once
-typed.logic_1k.tran	0.0019	Charges as sums of whole columns
-typed.logic_1k.tran	0.0019	Scratch tables cut from one allocation
-typed.logic_1k.tran	0.0019	No test of a refused lane
-typed.logic_1k.tran	0.0018	Lanes of one entry adjacent
-typed.logic_1k.tran	0.0017	Host kernel run in SIMD lanes
-typed.logic_1k.tran	0.0016	Stamps in place of cleared marks
-typed.logic_1k.tran	0.0016	Stalled solve gets own factor
-typed.logic_1k.tran	0.0015	One factor steers many solves
-typed.logic_1k.tran	0.0015	Pattern dealt, not sorted
-typed.logic_1k.tran	0.0015	Barrier in two levels of eight
-typed.logic_1k.tran	0.0015	Fill-reducing order by minimum degree
-typed.logic_1k.tran	0.0013	Moved lanes told by the chunk that limited
-typed.logic_1k.tran	0.0013	Lists gathered and pruned without a branch
-typed.logic_1k.tran	0.0013	Looser stop for far updates
-typed.logic_1k.tran	0.0013	Factor kept while step holds
-typed.logic_1k.tran	0.0013	One solve a linear step
-typed.logic_1k.tran	0.0013	Inner nodes solved inside the device
-typed.logic_1k.tran	0.0013	No confirming solve behind held factor
-typed.logic_1k.tran	0.0012	Growing lists in one pool
-typed.logic_1k.tran	0.0012	Cost read off the ordering's fronts
-typed.logic_1k.tran	0.0012	Merged columns, elements and bounded degrees
-typed.logic_1k.tran	0.0012	Dense rows kept out of the graph
-typed.logic_1k.tran	0.0012	Terms counted, then written
-typed.logic_1k.tran	0.0012	Column rows by byte flags
-typed.logic_1k.tran	0.0012	A coil taken for a wire
-typed.logic_1k.tran	0.0011	Tables counted first, then filled once
 typed.monte_carlo	0.4841	Outputs of merged unknowns added as they are staged
 typed.monte_carlo	0.4823	Outputs written sixteen elements at a time
 typed.monte_carlo	0.4823	Currents and charges from one pass
@@ -4933,35 +3435,6 @@ typed.monte_carlo	0.0073	Tables only listed for short sessions
 typed.monte_carlo	0.0069	Host kernel run in SIMD lanes
 typed.monte_carlo	0.0058	Long sums walked two at once
 typed.monte_carlo	0.0050	Lone lane's test in vectors
-typed.monte_carlo	0.0044	16,384 unknowns before a second worker
-typed.monte_carlo	0.0041	Passes over entries in vectors
-typed.monte_carlo	0.0040	Held columns only for moving sources
-typed.monte_carlo	0.0036	Assembly in one team run
-typed.monte_carlo	0.0028	Stage handed on by pointer
-typed.monte_carlo	0.0028	Everything of a batch in columns, lanes adjacent
-typed.monte_carlo	0.0027	First factor tried as a replay
-typed.monte_carlo	0.0024	One gather for all batches of the shared run
-typed.monte_carlo	0.0024	Calls kept between iterations
-typed.monte_carlo	0.0020	Charges pulled once under replay
-typed.monte_carlo	0.0019	A step's past summed once
-typed.monte_carlo	0.0018	No plane for blocks nobody reads
-typed.monte_carlo	0.0018	Planes, pointers and scratch sized once a run
-typed.monte_carlo	0.0017	Planes re-keyed when all lanes leave
-typed.monte_carlo	0.0017	Other lanes tried on the new pivots
-typed.monte_carlo	0.0016	No test of a refused lane
-typed.monte_carlo	0.0016	System without charges
-typed.monte_carlo	0.0016	Complex planes split, no square root
-typed.monte_carlo	0.0015	Only the reference entries the model has
-typed.monte_carlo	0.0015	Reference terminal left out of the kernel
-typed.monte_carlo	0.0015	Order beside the tables
-typed.monte_carlo	0.0015	One pattern for rest and time
-typed.monte_carlo	0.0014	Fixed nodes out of the matrix
-typed.monte_carlo	0.0013	Fewer workers for little work
-typed.monte_carlo	0.0012	Grid run ahead on a copy
-typed.monte_carlo	0.0012	Factored slots first in the plane
-typed.monte_carlo	0.0012	A transient holds the unknowns it is asked for
-typed.monte_carlo	0.0011	Groups without a shared lane skipped
-typed.monte_carlo	0.0010	Runs only from 16 steps wide
 typed.opamp_two_stage.op	0.0128	Expressions computed while they are read
 typed.opamp_two_stage.op	0.0128	A width for each model
 typed.opamp_two_stage.op	0.0128	Mesh factor in single precision under a guard
@@ -4975,16 +3448,6 @@ typed.opamp_two_stage.op	0.0085	Noise-only parameters off the card
 typed.opamp_two_stage.op	0.0085	Threads by measured gains
 typed.opamp_two_stage.op	0.0085	Equal device cards share one batch
 typed.opamp_two_stage.op	0.0085	Equal card endings ranked
-typed.opamp_two_stage.op	0.0043	Table lists grown where they stay
-typed.opamp_two_stage.op	0.0043	Tables only listed for short sessions
-typed.opamp_two_stage.op	0.0043	Long sums walked two at once
-typed.opamp_two_stage.op	0.0043	Small transients keep to one cache's cores
-typed.opamp_two_stage.op	0.0043	Keys made at compile time
-typed.opamp_two_stage.op	0.0043	Warm sweep point
-typed.opamp_two_stage.op	0.0043	No card driver opened unasked
-typed.opamp_two_stage.op	0.0043	Threads picked by the forecast
-typed.opamp_two_stage.op	0.0043	Wave-order start where evaluations are dear
-typed.opamp_two_stage.op	0.0043	Short names as their own keys
 typed.periodic	0.1432	Opening step of one weight
 typed.periodic	0.0938	Shooting on the steps' own factors
 typed.periodic	0.0833	Lanes of one sequence replayed side by side
@@ -5027,39 +3490,6 @@ typed.periodic	0.0052	Every row's charge in one pull
 typed.periodic	0.0052	Complex planes split, no square root
 typed.periodic	0.0052	Held columns only for moving sources
 typed.periodic	0.0052	Assertions that scan run in checked builds only
-typed.periodic	0.0026	Charges moved without an evaluation
-typed.periodic	0.0026	One lane gathered by a plain loop
-typed.periodic	0.0026	Table lists grown where they stay
-typed.periodic	0.0026	One pool run a gather
-typed.periodic	0.0026	Ground as one more entry held at zero
-typed.periodic	0.0026	Untouched entries copied in stretches
-typed.periodic	0.0026	Eight slots of one shape summed side by side
-typed.periodic	0.0026	Sort key packed into one number
-typed.periodic	0.0026	The updated point without another evaluation
-typed.periodic	0.0026	A source's edge costs one row
-typed.periodic	0.0026	Growing lists in one pool
-typed.periodic	0.0026	Stamps in place of cleared marks
-typed.periodic	0.0026	Scratch tables cut from one allocation
-typed.periodic	0.0026	Lists gathered and pruned without a branch
-typed.periodic	0.0026	Cost read off the ordering's fronts
-typed.periodic	0.0026	Merged columns, elements and bounded degrees
-typed.periodic	0.0026	Dense rows kept out of the graph
-typed.periodic	0.0026	Sources stamped over a kept base
-typed.periodic	0.0026	Passes over entries in vectors
-typed.periodic	0.0026	Pattern dealt, not sorted
-typed.periodic	0.0026	Chunks of 4,096 elements
-typed.periodic	0.0026	Options priced from one preview
-typed.periodic	0.0026	A width for each model
-typed.periodic	0.0026	Supernode runs
-typed.periodic	0.0026	Planes kept between factors
-typed.periodic	0.0026	Fill-reducing order by minimum degree
-typed.periodic	0.0026	Inverted blocks and inverse products
-typed.periodic	0.0026	Orbit moved along kept sensitivities
-typed.periodic	0.0026	Host kernel run in SIMD lanes
-typed.periodic	0.0026	Probe compiled out
-typed.periodic	0.0026	Symbolic work once a pattern
-typed.periodic	0.0026	Mesh factor in single precision under a guard
-typed.periodic	0.0026	Thin factor in lanes admitted by counts
 typed.rare	0.0183	Small transients keep to one cache's cores
 typed.rare	0.0183	No card driver opened unasked
 typed.rare	0.0183	Threads by measured gains
@@ -5076,60 +3506,6 @@ typed.rare	0.0091	Matrix and residual in one run, cut by work
 typed.rare	0.0091	Frozen structure replayed
 typed.rare	0.0091	Lanes of one sequence replayed side by side
 typed.rare	0.0091	Blocks of memory kept between runs
-typed.rare	0.0046	Operating point without charges
-typed.rare	0.0046	No plane for blocks nobody reads
-typed.rare	0.0046	Residual product over stamped slots
-typed.rare	0.0046	Terms stay where they lie
-typed.rare	0.0046	Outputs of merged unknowns added as they are staged
-typed.rare	0.0046	Tables only listed for short sessions
-typed.rare	0.0046	Product with the step plane inside the row sums
-typed.rare	0.0046	Eight slots of one shape summed side by side
-typed.rare	0.0046	Long sums walked two at once
-typed.rare	0.0046	Only the tables it pulls by
-typed.rare	0.0046	Terms counted, then written
-typed.rare	0.0046	Blocks only where cells scatter
-typed.rare	0.0046	Steps renumbered subtree by subtree
-typed.rare	0.0046	Estimates without branches
-typed.rare	0.0046	Steps walked in order, not by level
-typed.rare	0.0046	First factor tried as a replay
-typed.rare	0.0046	Groups without a shared lane skipped
-typed.rare	0.0046	One circuit's slices by value
-typed.rare	0.0046	Pivot sequence made apart from the structure
-typed.rare	0.0046	One order where one factor is made
-typed.rare	0.0046	Columns sorted by two dealing passes
-typed.rare	0.0046	Transposed solve on the same factors
-typed.rare	0.0046	No test of a refused lane
-typed.rare	0.0046	Balance by the last residual first
-typed.rare	0.0046	Lone lane's test in vectors
-typed.rare	0.0046	16,384 unknowns before a second worker
-typed.rare	0.0046	Pool of one runs in place
-typed.rare	0.0046	Batches cut at 64 lanes
-typed.rare	0.0046	Pattern dealt, not sorted
-typed.rare	0.0046	Pieces a power of two long
-typed.rare	0.0046	Block tables only where replay may run
-typed.rare	0.0046	Devices closed over their inner nodes where nobody looks
-typed.rare	0.0046	Orders and tables built on two workers
-typed.rare	0.0046	Three arenas by lifetime
-typed.rare	0.0046	Cards counted, then filled in parallel
-typed.rare	0.0046	Run's waves let go early
-typed.rare	0.0046	Expressions computed while they are read
-typed.rare	0.0046	Planes, pointers and scratch sized once a run
-typed.rare	0.0046	A width for each model
-typed.rare	0.0046	Only the slots a device touches
-typed.rare	0.0046	Fill-reducing order by minimum degree
-typed.rare	0.0046	Planes re-keyed when all lanes leave
-typed.rare	0.0046	Other lanes tried on the new pivots
-typed.rare	0.0046	Inner nodes solved inside the device
-typed.rare	0.0046	Fixed nodes out of the matrix
-typed.rare	0.0046	Warm sweep point
-typed.rare	0.0046	Lane batches in vectors
-typed.rare	0.0046	Only a parameter's own devices evaluated
-typed.rare	0.0046	Caller takes the block of a helper that is late
-typed.rare	0.0046	Probe compiled out
-typed.rare	0.0046	Rows of one analysis as lanes of one batch
-typed.rare	0.0046	Batch lanes side by side
-typed.rare	0.0046	Mesh factor in single precision under a guard
-typed.rare	0.0046	Wave-order start where evaluations are dear
 typed.sense_amp_column.tran	0.1962	Matrix and residual in one run, cut by work
 typed.sense_amp_column.tran	0.1463	Eight slots of one shape summed side by side
 typed.sense_amp_column.tran	0.1392	Product with the step plane inside the row sums
@@ -5176,57 +3552,6 @@ typed.sense_amp_column.tran	0.0050	One lane gathered by a plain loop
 typed.sense_amp_column.tran	0.0050	One pool run a gather
 typed.sense_amp_column.tran	0.0050	Ground as one more entry held at zero
 typed.sense_amp_column.tran	0.0050	Lists gathered and pruned without a branch
-typed.sense_amp_column.tran	0.0046	First iterate on a line
-typed.sense_amp_column.tran	0.0046	Two value planes
-typed.sense_amp_column.tran	0.0045	Unknowns' rates only where watched
-typed.sense_amp_column.tran	0.0041	Growing lists in one pool
-typed.sense_amp_column.tran	0.0037	Passes over entries in vectors
-typed.sense_amp_column.tran	0.0036	Factor kept while step holds
-typed.sense_amp_column.tran	0.0035	Lanes of one sequence replayed side by side
-typed.sense_amp_column.tran	0.0034	One solve a linear step
-typed.sense_amp_column.tran	0.0034	No confirming solve behind held factor
-typed.sense_amp_column.tran	0.0032	Pivot sequence made apart from the structure
-typed.sense_amp_column.tran	0.0031	Steps renumbered subtree by subtree
-typed.sense_amp_column.tran	0.0028	A coil taken for a wire
-typed.sense_amp_column.tran	0.0027	Charges as sums of whole columns
-typed.sense_amp_column.tran	0.0027	Cost read off the ordering's fronts
-typed.sense_amp_column.tran	0.0027	Merged columns, elements and bounded degrees
-typed.sense_amp_column.tran	0.0027	Dense rows kept out of the graph
-typed.sense_amp_column.tran	0.0027	One order where one factor is made
-typed.sense_amp_column.tran	0.0027	Leading triangular block first
-typed.sense_amp_column.tran	0.0027	Source currents paired with a node beforehand
-typed.sense_amp_column.tran	0.0027	Lone column first
-typed.sense_amp_column.tran	0.0026	Estimates without branches
-typed.sense_amp_column.tran	0.0026	Steps walked in order, not by level
-typed.sense_amp_column.tran	0.0026	Frozen structure replayed
-typed.sense_amp_column.tran	0.0025	Host kernel run in SIMD lanes
-typed.sense_amp_column.tran	0.0023	Thin factor shared by four workers
-typed.sense_amp_column.tran	0.0021	Rows that read neighbours side by side
-typed.sense_amp_column.tran	0.0020	Rounds of independent sets
-typed.sense_amp_column.tran	0.0020	DC graph from two probes
-typed.sense_amp_column.tran	0.0019	No test of a refused lane
-typed.sense_amp_column.tran	0.0018	Assertions that scan run in checked builds only
-typed.sense_amp_column.tran	0.0017	Moved lanes told by the chunk that limited
-typed.sense_amp_column.tran	0.0017	A step's past summed once
-typed.sense_amp_column.tran	0.0016	Order beside the tables
-typed.sense_amp_column.tran	0.0016	One pattern for rest and time
-typed.sense_amp_column.tran	0.0016	System without charges
-typed.sense_amp_column.tran	0.0016	Stage handed on by pointer
-typed.sense_amp_column.tran	0.0015	One gather for all batches of the shared run
-typed.sense_amp_column.tran	0.0015	Calls kept between iterations
-typed.sense_amp_column.tran	0.0014	Each output its own cell, pulled in order
-typed.sense_amp_column.tran	0.0014	Curvature in f32, an element's own together
-typed.sense_amp_column.tran	0.0014	Reach searched on pruned columns
-typed.sense_amp_column.tran	0.0014	Words of text by bit masks
-typed.sense_amp_column.tran	0.0012	Blocks stand while the step's weight stands
-typed.sense_amp_column.tran	0.0012	Index tapes in reading order
-typed.sense_amp_column.tran	0.0011	Only the tables it pulls by
-typed.sense_amp_column.tran	0.0011	Short groups filled with copies
-typed.sense_amp_column.tran	0.0011	Cards counted, then filled in parallel
-typed.sense_amp_column.tran	0.0011	Inner nodes solved inside the device
-typed.sense_amp_column.tran	0.0010	Tables counted first, then filled once
-typed.sense_amp_column.tran	0.0010	Balance by the last residual first
-typed.sense_amp_column.tran	0.0010	All coil couplings one batch
 typed.small	0.0855	Frozen structure replayed
 typed.small	0.0802	First iterate on a line
 typed.small	0.0797	Lanes of one sequence replayed side by side
@@ -5287,45 +3612,6 @@ typed.small	0.0058	Groups without a shared lane skipped
 typed.small	0.0053	Sign turned by its bit
 typed.small	0.0053	One circuit's slices by value
 typed.small	0.0053	Step and order by error
-typed.small	0.0047	Every row's charge in one pull
-typed.small	0.0047	A transient holds the unknowns it is asked for
-typed.small	0.0042	Second-order bound only from order one
-typed.small	0.0032	Runs only from 16 steps wide
-typed.small	0.0032	Thin factor in row lanes
-typed.small	0.0032	Threads by measured gains
-typed.small	0.0026	One lane compiled for itself
-typed.small	0.0026	Context read through a copy
-typed.small	0.0026	Complex planes split, no square root
-typed.small	0.0026	Bound over the workers
-typed.small	0.0026	AC segments that fit cache
-typed.small	0.0026	Supernode runs
-typed.small	0.0026	Planes kept between factors
-typed.small	0.0021	Batches cut at 64 lanes
-typed.small	0.0021	Inverted blocks and inverse products
-typed.small	0.0021	Host kernel run in SIMD lanes
-typed.small	0.0021	Batch lanes side by side
-typed.small	0.0016	Charges read a stretch at a time
-typed.small	0.0016	Next corner by a binary search
-typed.small	0.0016	Sources stamped over a kept base
-typed.small	0.0016	A step's planes change places
-typed.small	0.0016	Frequencies as lanes
-typed.small	0.0016	Small transients keep to one cache's cores
-typed.small	0.0016	Two equal steps before a corner
-typed.small	0.0016	No sliver beside a corner
-typed.small	0.0016	Blocks of memory kept between runs
-typed.small	0.0016	No card driver opened unasked
-typed.small	0.0011	Card arithmetic once, into a table
-typed.small	0.0011	One element alone at width 1
-typed.small	0.0011	Residual product over stamped slots
-typed.small	0.0011	Neighbouring cells named by one word
-typed.small	0.0011	Step solved where it lies
-typed.small	0.0011	Frequencies on one pivot order
-typed.small	0.0011	Straight-line kernel per card shape
-typed.small	0.0011	A width for each model
-typed.small	0.0011	Warm sweep point
-typed.small	0.0011	Threads picked by the forecast
-typed.small	0.0011	Mesh factor in single precision under a guard
-typed.small	0.0011	Wave-order start where evaluations are dear
 typed.step	0.3064	Outputs of merged unknowns added as they are staged
 typed.step	0.3061	Outputs written sixteen elements at a time
 typed.step	0.3061	Currents and charges from one pass
@@ -5384,26 +3670,3 @@ typed.step	0.0073	No test of a refused lane
 typed.step	0.0062	A step's past summed once
 typed.step	0.0057	Fewer workers for little work
 typed.step	0.0056	Charges as sums of whole columns
-typed.step	0.0044	Charges pulled once under replay
-typed.step	0.0041	Fixed nodes out of the matrix
-typed.step	0.0038	Grid run ahead on a copy
-typed.step	0.0029	Groups without a shared lane skipped
-typed.step	0.0025	Complex planes split, no square root
-typed.step	0.0025	Host kernel run in SIMD lanes
-typed.step	0.0024	Runs only from 16 steps wide
-typed.step	0.0022	Sources stamped over a kept base
-typed.step	0.0022	One lane compiled for itself
-typed.step	0.0022	Context read through a copy
-typed.step	0.0019	Next corner by a binary search
-typed.step	0.0019	Two equal steps before a corner
-typed.step	0.0019	No sliver beside a corner
-typed.step	0.0017	A step's planes change places
-typed.step	0.0016	Everything of a batch in columns, lanes adjacent
-typed.step	0.0013	A transient holds the unknowns it is asked for
-typed.step	0.0012	Every row's charge in one pull
-typed.step	0.0011	Second-order bound only from order one
-typed.step	0.0011	Inverted blocks and inverse products
-typed.step	0.0011	Thin factor in row lanes
-typed.step	0.0011	Step and order by error
-typed.step	0.0011	Batches cut at 64 lanes
-typed.step	0.0011	Batch lanes side by side
