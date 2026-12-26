@@ -48,6 +48,8 @@ pub const Wires = struct {
     /// How many sets `sourced` has, and the strongest resistor.
     sets: u32,
     strongest_resistor: f64,
+    /// More siemens than a device passes: at first a junction's at a hundred amperes.
+    device_most: f64 = 1e4,
 
     /// Makes the tables; `voltage` says which unknowns are no currents. Everything lives in an arena on `gpa` until `deinit`. `layout`, open, and
     /// `circuit` outlive it.
@@ -70,8 +72,8 @@ pub const Wires = struct {
         var terms: std.ArrayList(Term) = .empty;
         const pairs = try arena.alloc([]Pair, circuit.batches.len);
         var ranks: usize = 0;
-        for (pairs, circuit.batches, 0..) |*of_batch, batch, index| {
-            of_batch.* = if (never) &.{} else try pairsOf(arena, device.layoutOf(device.kindOf(batch)), layout.staged[index].outputs, &terms);
+        for (pairs, 0..) |*of_batch, index| {
+            of_batch.* = if (never) &.{} else try pairsOf(arena, circuit, layout, index, &terms);
             ranks = @max(ranks, of_batch.len);
         }
         const strongest = try arena.alloc(f64, n + 1);
@@ -98,15 +100,14 @@ pub const Wires = struct {
         @memcpy(wires.parent, wires.sourced);
         @memset(wires.strongest, 0);
         wires.links.clearRetainingCapacity();
-        var most: f64 = 0;
+        var strongest_device: f64 = 0;
         const resistors = wires.circuit.resistors;
         for (resistors.a, resistors.b, resistors.siemens) |a, b, siemens| {
             try wires.links.append(arena, .{ .a = unknownOf(a, n), .b = unknownOf(b, n), .siemens = @abs(siemens) });
-            most = @max(most, @abs(siemens));
         }
         for (wires.pairs, 0..) |pairs, index| for (0..wires.layout.offsets[index].instance_count) |instance| for (pairs) |pair| {
             const element = instance * lanes + lane;
-            const siemens = @min(@abs(wires.slope(index, pair.first, pair.second, cells, element, lanes)), @abs(wires.slope(index, pair.second, pair.end, cells, element, lanes)));
+            const siemens = wires.strength(pair, cells, element, lanes);
             const a = wires.entry(index, pair.a, instance);
             const b = wires.entry(index, pair.b, instance);
             if (!(siemens > 0) or a == b) continue;
@@ -116,12 +117,13 @@ pub const Wires = struct {
                 continue;
             }
             try wires.links.append(arena, .{ .a = a, .b = b, .siemens = siemens });
-            most = @max(most, siemens);
+            strongest_device = @max(strongest_device, siemens);
         };
+        wires.device_most = device_growth * strongest_device;
         // What passes beside the strongest of all passes in any order.
         var weak: usize = 0;
         for (wires.links.items) |link| {
-            if (link.siemens >= share * most) {
+            if (link.siemens >= share * @max(strongest_device, wires.strongest_resistor)) {
                 wires.join(link);
             } else {
                 wires.links.items[weak] = link;
@@ -147,7 +149,7 @@ pub const Wires = struct {
         const parent = wires.parent;
         @memcpy(parent, wires.sourced);
         var left = wires.sets;
-        const least = share * @max(device_most, wires.strongest_resistor);
+        const least = share * @max(wires.device_most, wires.strongest_resistor);
         const resistors = wires.circuit.resistors;
         for (resistors.a, resistors.b, resistors.siemens) |a, b, siemens| {
             if (@abs(siemens) >= least) left -= @intFromBool(joined(parent, unknownOf(a, n), unknownOf(b, n)));
@@ -161,10 +163,10 @@ pub const Wires = struct {
                 const b = rootOf(parent, wires.entry(index, pair.b, instance));
                 if (a == b) continue;
                 const element = instance * lanes + lane;
-                const siemens = @min(@abs(wires.slope(index, pair.first, pair.second, cells, element, lanes)), @abs(wires.slope(index, pair.second, pair.end, cells, element, lanes)));
+                const siemens = wires.strength(pair.*, cells, element, lanes);
                 if (!(siemens >= least)) continue;
                 // Stronger than was thought: this look says nothing.
-                if (siemens > device_most) return false;
+                if (siemens > wires.device_most) return false;
                 parent[a] = b;
                 left -= 1;
                 if (!wires.ranked) pair.joins += 1;
@@ -202,14 +204,17 @@ pub const Wires = struct {
         return wires.first.items.len;
     }
 
-    /// The sum of terms `from .. to` for element `element` of batch `index`.
-    fn slope(wires: *const Wires, index: usize, from: u32, to: u32, cells: []const f64, element: usize, lanes: usize) f64 {
-        var sum: f64 = 0;
-        for (wires.terms[from..to]) |term| {
-            const cell = cells[@as(usize, wires.layout.cell(.from(index), term.output, 0)) * lanes + element];
-            sum += if (term.minus) -cell else cell;
+    /// How strongly `pair` links its two unknowns in element `element` of its batch: what passes both ways.
+    fn strength(wires: *const Wires, pair: Pair, cells: []const f64, element: usize, lanes: usize) f64 {
+        var sums: [2]f64 = undefined;
+        for (&sums, [_]u32{ pair.first, pair.second }, [_]u32{ pair.second, pair.end }) |*sum, from, to| {
+            sum.* = 0;
+            for (wires.terms[from..to]) |term| {
+                const cell = cells[@as(usize, term.cell) * lanes + element];
+                sum.* += if (term.minus) -cell else cell;
+            }
         }
-        return sum;
+        return @min(@abs(sums[0]), @abs(sums[1]));
     }
 
     /// Joins the two ends of `link` unless it is lost beside the strongest link of either; what ends with ground has no strength of its own.
@@ -231,14 +236,14 @@ pub const Wires = struct {
 
 /// A link of less than this share of the strongest on either side says nothing in a matrix that has both: seven digits are left of it.
 const share = 1e-9;
-/// More siemens than a device passes: a junction at a hundred amperes. One that passes more is met by the full look.
-const device_most = 1e4;
+/// How much stronger than at the last full look the devices of a circuit are thought to become: one that is stronger still is met by the next.
+const device_growth = 100;
 
 /// A pair of unknowns that pass current to each other, and how strongly.
 const Link = struct { a: u32, b: u32, siemens: f64 };
 
-/// One staged slope that enters an entry of a device's own matrix.
-const Term = struct { output: u16, minus: bool };
+/// One staged slope that enters an entry of a device's own matrix: its cell for the batch's first instance.
+const Term = struct { cell: u32, minus: bool };
 
 /// Two unknowns of a device with a slope either way: the terms of the one entry, then those of the other, up to where the next pair's begin.
 /// `joins`: how many nodes it held on the first look.
@@ -265,8 +270,10 @@ fn areTied(circuit: *const Circuit, sourced: []const u32, parent: []u32, least: 
     } else true;
 }
 
-/// The pairs of `record`'s unknowns whose slopes may link them, each entry of its matrix by the staged `outputs` that enter it, appended to `terms`.
-fn pairsOf(arena: Allocator, record: anytype, outputs: anytype, terms: *std.ArrayList(Term)) Allocator.Error![]Pair {
+/// The pairs of a device's unknowns, of batch `index`, whose slopes may link them, each entry of its matrix by the staged slopes that enter it, appended to `terms`.
+fn pairsOf(arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, index: usize, terms: *std.ArrayList(Term)) Allocator.Error![]Pair {
+    const record = device.layoutOf(device.kindOf(circuit.batches[index]));
+    const outputs = layout.staged[index].outputs;
     const width: usize = record.unknown_count;
     // Counted, then filled: the terms of entry `k` lie at `ends[k - 1] .. ends[k]`.
     const ends = try arena.alloc(u32, width * width + 1);
@@ -279,7 +286,7 @@ fn pairsOf(arena: Allocator, record: anytype, outputs: anytype, terms: *std.Arra
     const by_entry = try arena.alloc(Term, ends[ends.len - 1]);
     for (outputs, 0..) |output, number| if (output.plane == .g) for (assembly.placesOf(record, output, &buffer)) |place| {
         const entry = @as(usize, place.row) * width + place.column.?;
-        by_entry[ends[entry]] = .{ .output = @intCast(number), .minus = place.minus };
+        by_entry[ends[entry]] = .{ .cell = layout.cell(.from(index), @intCast(number), 0), .minus = place.minus };
         ends[entry] += 1;
     };
     const termsOf = struct {

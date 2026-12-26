@@ -106,10 +106,15 @@ const Weigher = struct {
         var opening: f64 = 0;
         var moved = !found;
         // What was weighed last and the step that was taken for it, none yet; where it started. None is longer than a few times what the sources span.
-        const planes = try arena.alloc(f64, 2 * count);
+        const planes = try arena.alloc(f64, 4 * count);
         @memset(planes, 0);
         const weighed = planes[0..count];
-        const last = planes[count..];
+        const last = planes[count..][0..count];
+        // Per wire the last level that was too low and the last that was too high: its own lies between.
+        const low = planes[2 * count ..][0..count];
+        const high = planes[3 * count ..];
+        @memset(low, -std.math.inf(f64));
+        @memset(high, std.math.inf(f64));
         const good = try arena.alloc(f64, n + 1);
         var span: f64 = 1;
         for (alone.volts) |volts| span = @max(span, @abs(volts));
@@ -125,7 +130,18 @@ const Weigher = struct {
             // A junction that rounding left a volt too far open comes back by some 26 mV a round: sooner by holding the wire.
             const size = @sqrt(dot(steps, steps));
             if (round == 0) opening = size;
-            if (found and round >= creeping_max and size > 0.5 * opening) break;
+            for (steps, low, high, wires.first.items) |step, *under, *over, node| {
+                const volts = alone.x[node];
+                if (step > 0) under.* = volts else over.* = volts;
+                // The others have moved since: what the older of the two said holds no more.
+                if (under.* >= over.*) if (step > 0) {
+                    over.* = std.math.inf(f64);
+                } else {
+                    under.* = -std.math.inf(f64);
+                };
+            }
+            const between = count == 1 and std.math.isFinite(high[0] - low[0]);
+            if (found and round >= creeping_max and size > 0.5 * opening and !between) break;
             moved = true;
             // What a level does to itself through what it drives is in no wire's own slopes. Where more than all or less than none of the last step came back,
             // that says what the next one will do (Broyden 1965; for one wire a secant). Steps that creep the same way are a junction that opens, and stay.
@@ -136,6 +152,10 @@ const Weigher = struct {
                 const now = step.*;
                 if (back < 0 or back > 1 + back_least) step.* -= share * (now - before.* + went);
                 before.* = now;
+            }
+            for (steps, low, high, wires.first.items) |*step, under, over, node| {
+                const volts = alone.x[node] + step.*;
+                if (std.math.isFinite(over - under) and !(volts > under and volts < over)) step.* = 0.5 * (under + over) - alone.x[node];
             }
             @memcpy(good, alone.x);
             var largest: f64 = 0;
