@@ -208,6 +208,26 @@ fn answerWith(arena: Allocator, notes: *frontend.Notes, text: []const u8) !front
     return deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, Unpinned{});
 }
 
+/// `answer` with a window of `steps` steps pinned.
+fn answerPinned(arena: Allocator, text: []const u8, steps: u16) !frontend.Simulated {
+    const Pinned = struct {
+        steps: u16,
+        pub fn prepare(pinned: @This(), session: *run.Session) void {
+            session.overrides.window = pinned.steps;
+        }
+    };
+    const gpa = testing.allocator;
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text);
+    defer deck.deinit();
+    var memory: run.Memory = .init(gpa, testing.io);
+    defer memory.deinit();
+    return deck.simulate(&memory, arena, testing.io, &pool, &notes, &machine, Pinned{ .steps = steps });
+}
+
 /// Column `name` of the last point of `result`.
 fn last(result: core.Result, name: []const u8) !f64 {
     for (result.varnames, 0..) |column, at| if (std.mem.eql(u8, column, name)) return result.data[result.data.len - result.varnames.len + at];
@@ -1414,14 +1434,21 @@ test "under uic every node starts at zero, and a source's first step goes throug
     }
 }
 
-test "under uic a junction that the supply's step finds far forward does not hold the run at its start" {
-    // Oracle: by hand, 50 fF run down through a megohm, once the supply has risen under the diode; and ngspice 47's mean of the last four periods of two rings
-    // at the same options. The drains of the second have junctions as drawn, and take more than the ten iterations of a step to come down.
+test "under uic a junction that the given volts put far forward does not hold the run at its start" {
+    // Oracle: by hand, 50 fF run down through a megohm, once the supply has risen under the diode, and through the diode itself,
+    // `C dv/dt = -Is exp(v / Vt)`; and ngspice 47's mean of the last four periods of two rings at the same options. The drains of the second have junctions
+    // as drawn, and take more than the ten iterations of a step to come down. One step at a time, and in a window of four.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const alone = try answer(arena.allocator(), "forward\nvdd vdd 0 2.5\nd1 a vdd dd\nca a 0 50f\nr1 a 0 1meg\n.ic v(a)=2.5\n.model dd d is=1e-14\n.tran 20p 10n uic\n");
-    try testing.expectEqual(.complete, alone.statuses[0]);
-    try testing.expectApproxEqAbs(2.5 * @exp(-0.2), try last(alone.results[0], "v(a)"), 1e-3);
+    for ([_]struct { []const u8, f64 }{
+        .{ "vdd vdd 0 2.5\nd1 a vdd dd\nr1 a 0 1meg\n", 2.5 * @exp(-0.2) },
+        .{ "d1 a 0 dd\nr1 a 0 1t\n", 0.0258649 * @log(50e-15 * 0.0258649 / (1e-14 * 10e-9)) },
+    }) |alone| for ([_]u16{ 1, 4 }) |steps| {
+        errdefer std.debug.print("window {d}\n{s}\n", .{ steps, alone[0] });
+        const told = try answerPinned(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "forward\n", alone[0], "ca a 0 50f\n.ic v(a)=2.5\n.model dd d is=1e-14\n.tran 20p 10n uic\n" }), steps);
+        try testing.expectEqual(.complete, told.statuses[0]);
+        try testing.expectApproxEqAbs(alone[1], try last(told.results[0], "v(a)"), 1e-3);
+    };
     for ([_]struct { []const u8, []const u8, f64 }{
         .{
             "l=0.5u", ".model n1 nmos level=1 vto=0.6 kp=100u lambda=0.02 tox=10n cgso=0.3n cgdo=0.3n\n.model p1 pmos level=1 vto=-0.6 kp=40u lambda=0.02 tox=10n cgso=0.3n cgdo=0.3n\n",
@@ -1435,22 +1462,25 @@ test "under uic a junction that the supply's step finds far forward does not hol
             try text.writer.print("mp{d} {s} {s} vdd vdd p1 w=4u {s}\nmn{d} {s} {s} 0 0 n1 w=2u {s}\nc{d} {s} 0 20f\n", .{ stage, ends[0], ends[1], ring[0], stage, ends[0], ends[1], ring[0], stage, ends[0] });
         }
         try text.writer.writeAll(ring[1]);
-        const told = try answer(arena.allocator(), text.written());
-        try testing.expectEqual(.complete, told.statuses[0]);
-        const wave = told.results[0];
-        const width = wave.varnames.len;
-        const column = for (wave.varnames, 0..) |name, at| {
-            if (std.mem.eql(u8, name, "v(a)")) break at;
-        } else unreachable;
-        // The last five times it rose through half the supply.
-        var rises: [5]f64 = @splat(0);
-        for (1..wave.npoints) |point| {
-            const before, const here = .{ wave.data[(point - 1) * width ..][0..width], wave.data[point * width ..][0..width] };
-            if (before[column] >= 1.25 or here[column] < 1.25) continue;
-            @memmove(rises[0..4], rises[1..5]);
-            rises[4] = before[0] + (here[0] - before[0]) * (1.25 - before[column]) / (here[column] - before[column]);
+        for ([_]u16{ 1, 4 }) |steps| {
+            errdefer std.debug.print("window {d}\n{s}\n", .{ steps, text.written() });
+            const told = try answerPinned(arena.allocator(), text.written(), steps);
+            try testing.expectEqual(.complete, told.statuses[0]);
+            const wave = told.results[0];
+            const width = wave.varnames.len;
+            const column = for (wave.varnames, 0..) |name, at| {
+                if (std.mem.eql(u8, name, "v(a)")) break at;
+            } else unreachable;
+            // The last five times it rose through half the supply.
+            var rises: [5]f64 = @splat(0);
+            for (1..wave.npoints) |point| {
+                const before, const here = .{ wave.data[(point - 1) * width ..][0..width], wave.data[point * width ..][0..width] };
+                if (before[column] >= 1.25 or here[column] < 1.25) continue;
+                @memmove(rises[0..4], rises[1..5]);
+                rises[4] = before[0] + (here[0] - before[0]) * (1.25 - before[column]) / (here[column] - before[column]);
+            }
+            try testing.expectApproxEqRel(ring[2], (rises[4] - rises[0]) / 4, 1e-3);
         }
-        try testing.expectApproxEqRel(ring[2], (rises[4] - rises[0]) / 4, 1e-3);
     }
 }
 

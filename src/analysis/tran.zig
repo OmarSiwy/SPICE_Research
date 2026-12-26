@@ -300,7 +300,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
 /// What the clock is asked for by `row` on `circuit`.
 fn laneOf(row: Params, circuit: *const Circuit) clock.Lane {
     const step_max = if (row.grid == .fixed) row.print_step else @min(integrate.policy.stepMax(row.step_max, row.print_step, row.end), assembly.longestStep(circuit));
-    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(step_max), .kind = row.grid, .method = row.method, .corner = row.corner() };
+    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(step_max), .kind = row.grid, .method = row.method, .corner = row.corner(), .given = row.start == .initial };
 }
 
 /// The source row `row` holds constant, `maxInt` for none.
@@ -503,9 +503,9 @@ fn Batch(comptime T: type) type {
             self.clock.attempt(weights);
             const attempting: u64 = std.mem.countScalar(clock.Status, self.clock.column(.status), .running);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
-            // A lane whose first step from given voltages failed begins it cold: a junction those put far forward comes down by a thermal voltage
-            // an iteration, and a shorter step finds it there again. ngspice's begin at zero volts. What the start's charges are does not move.
-            for (self.stage.junction_lanes, self.given, self.clock.column(.accepted), self.clock.column(.rejected)) |*cold, given, accepted, rejected| cold.* = given and accepted == 0 and rejected > 0;
+            // A run from given voltages that found no first step begins cold (`State.anew`): a junction those put far forward comes down by a thermal
+            // voltage an iteration, and every shorter step finds it there again. ngspice's begin at zero volts. The charges of the start stay.
+            for (self.stage.junction_lanes, self.clock.column(.anew), self.clock.column(.accepted)) |*cold, anew, accepted| cold.* = anew and accepted == 0;
             for (self.flags[0], self.clock.column(.status)) |*running, status| running.* = status == .running;
             self.unknowns.predict(self.weights[4], self.flags[0], self.x, context.pool, context.width);
             probe.end(controlled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);

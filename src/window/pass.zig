@@ -116,8 +116,8 @@ fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: s
     const site = context.site;
     const passed = moved.within and !lane.limited[0] and lane.iterates >= 2;
     const converged = passed and (window.room.len == 0 or turn.attempt.accepted > 0 or balanced(window, context, lane, turn));
-    // One that passed and does not balance goes on: a shorter step would start from the same voltages.
-    const limit = if (passed) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4;
+    // One that passed and does not balance goes on, and one that began cold: a shorter step would start from the same voltages.
+    const limit = if (passed or turn.attempt.anew and turn.attempt.accepted == 0) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4;
     if (!converged and !lane.singular and lane.led < limit) return false;
     const measured = probe.begin(site.io);
     var outcome: clock.Outcome = .{ .converged = converged, .bound = 0, .promoted = 0 };

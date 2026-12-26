@@ -82,6 +82,8 @@ pub const Lane = struct {
     method: coefficients.Method,
     /// A breakpoint of the run and of no source (`events.breakpoints.Run`); past the end for none.
     corner: f64 = std.math.inf(f64),
+    /// Whether it starts from voltages no solve made: a first step that finds no length there begins once more (`State.anew`).
+    given: bool = false,
 };
 
 /// The companion weights of every lane's attempt (`coefficients.Weights`),
@@ -160,6 +162,8 @@ pub const State = struct {
     /// The time of an event the last verdict completed: a step cut at it,
     /// or an aimed step that landed on it; NaN otherwise.
     event_time: f64 = std.math.nan(f64),
+    /// Whether the run began once more, no first step having been found: its first solve then forgets where the devices were given to stand.
+    anew: bool = false,
     /// The step the next attempt starts from, before any clip.
     proposed: f64,
     /// The step proposed before the attempt was clipped onto a breakpoint.
@@ -324,7 +328,8 @@ pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { Stat
 /// of the attempt: an accepted one moves the time, counts, steps taken and
 /// order, a rejected one only the next proposal (`policy`'s rules on
 /// ngspice's grid; on a fixed grid every converged attempt stands). A state
-/// whose proposal falls under its grid's shortest step twice fails; one that
+/// whose proposal falls under its grid's shortest step twice fails, or, from given
+/// voltages and without a first step yet, begins once more; one that
 /// reaches the end is done; one that does not run is left as it is.
 pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outcome) struct { State, Result } {
     var next = state;
@@ -354,7 +359,14 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     next.order = judged.order;
     if (!judged.accept) {
         next.rejected += 1;
-        if (policy.floor(judged.next, step, lane.grid)) |shorter| next.proposed = shorter else next.status = .failed;
+        if (policy.floor(judged.next, step, lane.grid)) |shorter| {
+            next.proposed = shorter;
+        } else if (first and lane.given and !state.anew) {
+            const rejected = next.rejected;
+            next = .init(lane, breakpoints[0]);
+            next.anew = true;
+            next.rejected = rejected;
+        } else next.status = .failed;
         return .{ next, .rejected };
     }
     next.time = next.target;
