@@ -279,6 +279,36 @@ test "a linear circuit behind a held factor is solved once a step, to the exact 
     }
 }
 
+test "a linear circuit with a coil leaves given volts behind a held factor as behind the exact one" {
+    // Oracle: the same run with sparse LU pinned: its steps, and answers within 1e-5 of each column's greatest. The first step from given volts has to
+    // balance as well (DECISIONS C12), which the shortcut of one solve a step judged by the volts it left: from any but zero no step was ever accepted.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var circuit = try tangle(testing.allocator, 300, 4, .linear);
+    defer circuit.deinit();
+    const start = try arena.allocator().alloc(f64, circuit.unknown_count);
+    @memset(start, 0);
+    start[150] = 0.5;
+    const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 0.4e-9, .print_step = 4e-12, .start = .{ .initial = start } }} };
+    const want = try solve(arena.allocator(), &circuit, &one_tran, parameters, .{ .linear = .sparse_lu }, .{}, 1);
+    try testing.expectEqual(.complete, want.statuses[0]);
+    const stride = want.results[0].varnames.len;
+    // Pinned, and as the planner chooses for a deck that asks for nothing.
+    for ([_]plan.Overrides{ .{ .linear = .held_factor }, .{} }) |pins| {
+        const got = try solve(arena.allocator(), &circuit, &one_tran, parameters, pins, .{}, 1);
+        try testing.expectEqual(plan.Linear.held_factor, got.plans[0].?.what.linear);
+        try testing.expectEqual(.complete, got.statuses[0]);
+        // One solve more than steps, in the first; every later step is solved once.
+        try testing.expectEqual(got.steps[0].accepted + got.steps[0].rejected + 1, got.steps[0].iterations);
+        try testing.expectEqual(want.steps[0].accepted, got.steps[0].accepted);
+        for (0..stride) |column| {
+            var greatest: f64 = 0;
+            for (0..want.results[0].npoints) |point| greatest = @max(greatest, @abs(want.results[0].data[point * stride + column]));
+            for (0..want.results[0].npoints) |point| try testing.expectApproxEqAbs(want.results[0].data[point * stride + column], got.results[0].data[point * stride + column], 1e-5 * greatest + 1e-9);
+        }
+    }
+}
+
 test "the planner holds a thick matrix's factor unasked, a pin undoes it, and a report replays" {
     // Oracle: `plan.holding`'s prices: 400 nodes with 3 random couplings each fill in to a
     // factor of over a million pairs, 250 us and more an iteration against some 70 for the held one;
