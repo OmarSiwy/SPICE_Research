@@ -25,6 +25,7 @@ const outlines = @import("outline.zig");
 const passes = @import("passes.zig");
 const Dice = @import("dice.zig").Dice;
 const Notes = @import("notes.zig").Notes;
+const Control = outlines.Control;
 const Cursor = cursors.Cursor;
 const Place = cursors.Place;
 const Key = names.Key;
@@ -183,8 +184,10 @@ const Walker = struct {
         switch (meaning) {
             .ask => |kind| {
                 if (!reading.* or !walker.isReading()) return;
-                if (walker.scope != 0) return walker.refuse(.unsupported, card, "'{s}' inside a subcircuit", .{word});
-                return walker.outline.controls.append(walker.arena, .{ .kind = kind, .card = card, .rest = cursor.place() });
+                const control: Control = .{ .kind = kind, .card = card, .rest = cursor.place() };
+                if (walker.scope == 0) return walker.outline.controls.append(walker.arena, control);
+                if (kind == .initial or kind == .nodeset) return walker.outline.scopes.items[walker.scope].starts.append(walker.arena, control);
+                return walker.refuse(.unsupported, card, "'{s}' inside a subcircuit", .{word});
             },
             .structure => |what| switch (what) {
                 .library => return walker.library(card, &cursor, section, reading, found),

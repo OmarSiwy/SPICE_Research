@@ -54,6 +54,8 @@ pub const Scope = struct {
     functions: std.AutoHashMapUnmanaged(Key, Function) = .empty,
     models: std.AutoHashMapUnmanaged(Key, Bins) = .empty,
     subcircuits: std.AutoHashMapUnmanaged(Key, u32) = .empty,
+    /// The `.ic` and `.nodeset` cards of a subcircuit; the deck's own are among `Outline.controls`.
+    starts: std.ArrayList(Control) = .empty,
     /// Whether an `.if` stands in it: which of its cards are read hangs on the values of a call, and it is read again for each
     /// set of answers (`walk.answered`), a body of its own.
     has_choices: bool = false,

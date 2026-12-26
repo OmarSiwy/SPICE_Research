@@ -1,0 +1,15 @@
+a latch of two switches: q and p stand at 5 and 0.24, or the other way
+v1 s 0 dc 5 ac 1
+r1 s q 2k
+r2 s p 2k
+s1 q 0 p 0 sm
+s2 p 0 q 0 sm
+c1 q 0 1n
+c2 p 0 1n
+.model sm sw(vt=2.5 vh=1 ron=100 roff=1e9)
+.op
+.tran 1u 50u
+.meas tran q find v(q) at=50u
+.meas tran p find v(p) at=50u
+.ac lin 1 1k 1k
+.end
