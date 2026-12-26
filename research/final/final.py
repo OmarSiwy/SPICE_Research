@@ -17,8 +17,8 @@ ngspice 47: the same deck but for its `.options`, `ngspice -b -r n.raw deck.cir`
 The first turn runs every setting; the others the fastest of each number of cores, and what came within 15% of it. A setting whose waveform is not the default's is out.
 Times are of the whole process, reading and writing in it, on both sides; ngspice's own "Total analysis time" is kept beside. Decks and answers lie in /dev/shm.
 No run counts by its clock alone: its exit code is 0, it says what it should, and its answer has the length its card asks for (`whole`).
-$FINAL: the program (work/bin/final: bin/circuit-spice, bin/vs-driver, commit), built with the default models as a user builds it; $FINAL-finfet the same with
-`-Dmodels=default,bsimcmg`, for the FinFETs are in no default build. $FINAL_OUT: the numbers and the decks nobody keeps (work/final).
+$FINAL: the program (work/bin/final: bin/circuit-spice, bin/vs-driver, commit), built with
+`-Dmodels=all`: the default build has no bipolar, no MOS2 or MOS3, no JFET and no FinFET, which a third of the table and two headlines want; `read` and `read all` say whether it does. $FINAL_OUT: the numbers and the decks nobody keeps (work/final).
 """
 import glob
 import hashlib
@@ -51,7 +51,6 @@ ROWS = {
     "drawn_10k": ("SkyWater as drawn, 0.36 ns", A + "drawn_10k.cir", A + "drawn_10k.txt", 5, (31.1, 27.9, 27.0, 24.7), (1.60, 0.633), ""),
     "drawn_10k_2ns": ("SkyWater as drawn, to 2 ns", A + "drawn_10k_2ns.cir", A + "drawn_10k_2ns.txt", 3, (90.9, None, 85.7, None), (7.22, 3.31), "bypass=1 never raced"),
     "logic_10k_awake": ("logic_10k_awake", A + "logic_10k_awake.cir", A + "logic_10k_awake.txt", 9, (4.63, 4.31, 2.69, 2.65), (0.614, 0.185), ""),
-    # Not in a build with the default models: $FINAL wants -Dmodels=all, or bsimcmg named.
     "asap7_4000": ("4,000 FinFETs", F + "asap7_2000.cir", F + "asap7_2000.txt", 5, (30.0, None, 15.0, None), (1.67, 0.47), "bypass=1 never raced"),
     "asap7_1000": ("1,000 FinFETs", F + "asap7_500.cir", F + "asap7_500.txt", 9, (5.4, None, 1.9, None), (0.42, 0.126), "bypass=1 never raced"),
     "pll_settled": ("digital_pll from a settled state", F + "digital_pll.cir", F + "digital_pll.txt", 9, (6.0, None, 5.0, None), (0.49, 0.21), "bypass=1 never raced; ngspice's seconds are of release 45.2, on 4 threads a guess"),
@@ -94,11 +93,6 @@ def circuits():
         turn = sum(t for t, _ in best) + ours["1"] + 2 * ours["4"]
         found[name] = (C + name + ".cir", 1 if turn > 30 else 3, [w for _, w in best], turn)
     return found
-
-
-def program_of(row, name):
-    """Where the program for a row lies."""
-    return FINAL + ("-finfet" if row.startswith("asap7") else "") + "/bin/" + name
 
 
 def deck_of(path, options=""):
@@ -207,7 +201,7 @@ def once(row, way, folder, deck=None):
         open(here + "/deck.cir", "w").write(deck_of(deck or (ROWS[row][1] if way in SETTINGS else ours_of(row)), SETTINGS[way][1] if way in SETTINGS else ""))
     if start:
         open(here + "/.spiceinit", "w").write(start)
-    program = {"circuit-spice": program_of(row, "circuit-spice"), "vs-driver": program_of(row, "vs-driver"), "ngspice": NG_OMP if SETTINGS.get(way, (0,))[0] else NG}[words[0]]
+    program = {"circuit-spice": FINAL + "/bin/circuit-spice", "vs-driver": FINAL + "/bin/vs-driver", "ngspice": NG_OMP if SETTINGS.get(way, (0,))[0] else NG}[words[0]]
     os.makedirs(here + "/bin", exist_ok=True)
     copy = shutil.copy(program, os.path.join(here, "bin", words[0]))  # a new file each turn: one keeps its pages, and unlucky ones cost time
     for old in glob.glob(here + "/[on].*"):
@@ -301,7 +295,7 @@ def read(rows):
     for row in rows:
         with tempfile.TemporaryDirectory(dir="/dev/shm", prefix="final.") as folder:
             open(folder + "/deck.cir", "w").write(deck_of(ours_of(row)))
-            done = subprocess.run([program_of(row, "circuit-spice"), "check", "deck.cir"], cwd=folder, capture_output=True, text=True, errors="replace", env={"HOME": folder, "XDG_DATA_HOME": folder, "PATH": "/usr/bin"})
+            done = subprocess.run([FINAL + "/bin/circuit-spice", "check", "deck.cir"], cwd=folder, capture_output=True, text=True, errors="replace", env={"HOME": folder, "XDG_DATA_HOME": folder, "PATH": "/usr/bin"})
             said = re.search(r"\d+ nodes?, \d+ elements?.*", done.stdout)
             print(f"{row:18} exit {done.returncode}  {said[0] if said else 'NOT READ'}  {(done.stderr or '').strip()[:300]}", flush=True)
 
@@ -408,7 +402,7 @@ def main():
     elif what == "read":
         read(asked)
     elif what == "files":
-        wanted = [FINAL + tail + part for tail in ("", "-finfet") for part in ("/bin/circuit-spice", "/bin/vs-driver", "/commit")] + [NG, NG_OMP] + [p for r in ROWS.values() for p in r[1:3]]
+        wanted = [FINAL + "/bin/circuit-spice", FINAL + "/bin/vs-driver", FINAL + "/commit", NG, NG_OMP] + [p for r in ROWS.values() for p in r[1:3]]
         missing = [p for p in wanted if not os.path.exists(p)]
         print("\n".join("MISSING " + p for p in missing) or "all there")
         sys.exit(bool(missing))
