@@ -38,6 +38,7 @@
 //!     - `pub fn batch(schedule: Schedule, id: BatchId) Batch`
 //!     - `pub fn symbolicOf(schedule: Schedule, wave_index: u32) []const PatternId`
 //!     - `pub fn prerequisitesOf(schedule: Schedule, query: QueryId) []const QueryId`
+//!     - `pub fn inherited(schedule: *const Schedule, values: anytype, row: QueryId) @TypeOf(values[0])`: a row's, or what it needed's.
 //!     - `pub fn laneOf(schedule: Schedule, query: QueryId) u32`
 //!     - `pub fn print(schedule: Schedule, writer: *std.Io.Writer, names: []const []const u8) std.Io.Writer.Error!void`
 
@@ -313,6 +314,14 @@ pub const Schedule = struct {
         const row = query.index();
         assert(row < schedule.queryCount());
         return schedule.prerequisites[schedule.prerequisite_starts[row]..schedule.prerequisite_starts[row + 1]];
+    }
+
+    /// What `values`, one a row and each null or not, has of `row`, or of the first row it needed that has something.
+    pub fn inherited(schedule: *const Schedule, values: anytype, row: QueryId) @TypeOf(values[0]) {
+        if (values[row.index()]) |own| return own;
+        if (schedule.prerequisite_starts.len == 0) return null;
+        for (schedule.prerequisitesOf(row)) |needed| if (schedule.inherited(values, needed)) |value| return value;
+        return null;
     }
 
     /// The position of `query` in execution order: the index of its lane in

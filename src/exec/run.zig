@@ -16,6 +16,7 @@
 //! - `pub fn HostArgs(comptime K: type) type`: the columns and parameters of one run.
 //! - `pub inline fn mapRange(comptime K: type, comptime W: usize, inputs, outputs, params: K.Params, first: usize, end: usize) void`: one chunk of `map`.
 //! - `pub fn map(comptime K: type, pool: *Pool, width: Width, args: HostArgs(K)) void`
+//! - `pub fn copy(pool: *Pool, from: []const f64, into: []f64) void`: a plane copied in `map`'s chunks.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -119,6 +120,20 @@ comptime {
     assert(@typeInfo(Width).@"enum".field_names.len == 4);
 }
 
+/// Copies `from` into `into` in the chunks of `map`, so that a worker writes the stretch it reads in the runs around this
+/// one: a serial copy of a plane of half a megabyte costs four workers what it costs one. Allocates nothing. Asserts one length.
+pub fn copy(pool: *Pool, from: []const f64, into: []f64) void {
+    assert(from.len == into.len);
+    const Context = struct { from: []const f64, into: []f64 };
+    pool.run(@intCast(@divCeil(from.len, chunk_len)), &Context{ .from = from, .into = into }, struct {
+        fn chunk(shared: *const Context, index: u32, _: u32) void {
+            const first = @as(usize, index) * chunk_len;
+            const count = @min(shared.from.len - first, chunk_len);
+            @memcpy(shared.into[first..][0..count], shared.from[first..][0..count]);
+        }
+    }.chunk);
+}
+
 // ---- private ----
 
 /// The common length of every column of `args`.
@@ -151,3 +166,25 @@ fn mapAt(comptime K: type, comptime W: usize, pool: *Pool, args: HostArgs(K), co
     }.chunk);
 }
 
+// ---- tests ----
+
+test "copy writes every entry once, whatever the length and the workers" {
+    // Oracle: the source; a guard behind it stays as it was.
+    const testing = std.testing;
+    const gpa = testing.allocator;
+    for ([_]u32{ 1, 3 }) |workers| {
+        var pool: Pool = try .init(gpa, testing.io, workers);
+        defer pool.deinit(gpa);
+        for ([_]usize{ 0, 1, chunk_len - 1, chunk_len, chunk_len + 1, 3 * chunk_len + 5 }) |count| {
+            const from = try gpa.alloc(f64, count);
+            defer gpa.free(from);
+            const into = try gpa.alloc(f64, count + 1);
+            defer gpa.free(into);
+            for (from, 0..) |*value, k| value.* = @floatFromInt(k + 1);
+            @memset(into, -7);
+            copy(&pool, from, into[0..count]);
+            try testing.expectEqualSlices(f64, from, into[0..count]);
+            try testing.expectEqual(@as(f64, -7), into[count]);
+        }
+    }
+}

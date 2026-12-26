@@ -229,7 +229,16 @@ A spectrum is as clean as the transient is fine. Between two points the curve is
 A slow filter or a rectifier takes a transient hundreds of periods to settle. These two go straight to where it ends up. Every source that moves must go through a whole number of its own periods in one of the card's, undamped, or be a `pwl` or a lone pulse that ends within it; one that does not is refused by name. A delay moves the wave and is otherwise forgotten: what is given is the state long after every start.
 
 - `.pss 1k 256` gives one period as a wave, in 256 steps. It is off by about `(2π/256)²/12` of itself.
-- `.hb 1k 16` gives the mean and 16 harmonics, complex, each the cosine that makes it: `v(out)` at 1 kHz is `-1j` for `sin(0 1 1k)`. It is exact for smooth waves; for square ones ask for many, 100 at most. It is solved with 32 or more however few you ask for. Where they do not settle, a note says how many to ask for.
+- `.hb 1k 16` gives the mean and 16 harmonics, complex, each the cosine that makes it: `v(out)` at 1 kHz is `-1j` for `sin(0 1 1k)`. It is exact for smooth waves. It is solved with 32 or more however few you ask for, and 100 at most. Where they do not settle, a note says how many to ask for.
+
+**A square wave wants steps, not harmonics.** Both see a source at the points they solve at and nowhere between: `.pss` at its steps, `.hb` at two for each harmonic it is solved with, and one. A sine loses nothing by that. The edge of a pulse falls between two points, so its time is off by up to one of them, and a slow filter carries the whole of that. A pulse from 0 to 1 V at 1 MHz with edges of 1 ns, behind 10 kohm and 1 nF, leaves a mean equal to its duty cycle and 23 to 25 mV of ripple; the mean that comes out is off by
+
+| high for | `.hb` 8 or 16 | `.hb` 32 | `.hb` 64 | `.pss` 256 | `.pss` 1024 |
+|---|---|---|---|---|---|
+| half the period | 7.7 mV | 2.1 mV | 1.9 mV | 0 | 0 |
+| 37% of it | 0.8 mV | 0.4 mV | 0.4 mV | 1.1 mV | 0.003 mV |
+
+So take `.pss 1meg 1024` there, or slower edges. A period that `.hb` finds is run once more in time from its own start, and a warning says where it is not kept and how far it is off; `.hbac` and `.hbnoise` repeat it. Ask for `.pss` with 1024 steps then, and not for more harmonics: the error does not fall evenly with them, and a filter told as 3.9% off at 32 was 6.7% off at 64, in silence. That run is one period long: what is slower than many periods keeps its wrong start, and its mean may be off by a part of its ripple that the warning does not know: in both rows of the table it names the source, 0.3 to 1.3% off, and not the filter. Silence means that it was compared and is kept, or that the circuit is linear with every sine among the harmonics, where `.hb` is exact. Where it could not be compared, because a step of the run in time was not solved, a warning says so. It costs a few hundredths of the `.hb`, and there is no word to leave it out. Behind a linear circuit under a pulse it costs more than the `.hb` itself, up to thirteen times as many instructions, for the `.hb` is a small matter there. Behind a `.pss` nothing is run again: ask once more with four times the steps where an edge matters. A sine above what a card is solved with, and a pulse that falls between its points, are named before the solve.
 
 An oscillator has no source that sets its period. Name a node that swings, and guess the frequency:
 
