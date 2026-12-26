@@ -264,7 +264,7 @@ Operating Point: 1 point
   i(b1)                    -4.000000e-3
 ```
 
-A `B` gives volts (`v=`) or amperes (`i=`, from its first node through itself to its second) by a formula of the circuit's voltages, `v(a)` or `v(a,b)`, and of the currents of voltage sources in the same body, `i(v1)`. `E` with `value={...}` or `vol='...'` and `G` with `value={...}` or `cur='...'` do the same. After the formula may stand `m`, `tc1`, `tc2`, `temp`, `dtemp` and `reciproctc`. All of ngspice's functions but `pwl`, `table` and the ones that round (`nint`, `int`) are known. A formula holds 8 nodes and currents, 64 operations and 32 numbers. It may not follow the time. The current of a coil or an `E` is asked for with an ammeter, a `V` of 0 volts in series.
+A `B` gives volts (`v=`) or amperes (`i=`, from its first node through itself to its second) by a formula of the circuit's voltages, `v(a)` or `v(a,b)`, and of the currents of voltage sources in the same body, `i(v1)`. `E` with `value={...}` or `vol='...'` and `G` with `value={...}` or `cur='...'` do the same. After the formula may stand `m`, `tc1`, `tc2`, `temp`, `dtemp` and `reciproctc`. All of ngspice's functions but `pwl`, `table` and the ones that round (`nint`, `int`) are known. A formula holds 8 nodes and currents, 64 operations and 32 numbers. It may not follow the time. The current of a coil or an `E` is asked for with an ammeter, a `V` of 0 volts in series. Each source whose current a formula or a `poly` follows costs the solver four unknowns, however many follow it; a voltage costs none.
 
 A build that names its models itself needs `bsource`, `bsource_i` and `bsource_q` among them; a plain one has all three.
 
