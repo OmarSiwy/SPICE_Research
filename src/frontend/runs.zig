@@ -356,7 +356,14 @@ fn sayUnsolved(deck: *const Deck, notes: *Notes, job: *const Job, report: *const
 fn sayStrayed(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
     for (report.strayed, report.statuses, job.asks) |found, status, asked| {
         const strayed = found orelse continue;
-        if (status != .complete or strayed.share < @TypeOf(strayed).told) continue;
+        const control = deck.outline.controls.items[asked.control];
+        if (status != .complete) continue;
+        switch (strayed.by) {
+            .compared => {},
+            .unsolved => try notes.once(&deck.outline.files, .unchecked, control.card, "this period could not be compared with one run in time from its own start: a step of that run is not solved"),
+            .exact => try notes.once(&deck.outline.files, .unchecked, control.card, "this period is not compared with one run in time: the circuit is linear and its sources are among the harmonics, so it is exact"),
+        }
+        if (strayed.share < @TypeOf(strayed).told) continue;
         const arena = notes.arena.allocator();
         const at = strayed.unknown.index();
         const nodes = job.built.circuit.nodeCount();
@@ -364,7 +371,6 @@ fn sayStrayed(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
         const place = if (at < nodes and job.built.circuit.nodeName(.from(at))[0] != hidden)
             try arena.print("v({s})", .{job.built.circuit.nodeName(.from(at))})
         else if (at >= nodes and at - nodes < sources.len) try arena.print("i({s})", .{sources[at - nodes].name}) else "a node inside a device";
-        const control = deck.outline.controls.items[asked.control];
         const percent = 100 * strayed.share;
         const text = if (asked.shape == .harmonics) harmonics: {
             const given = asked.shape.harmonics;

@@ -236,7 +236,7 @@ A slow filter or a rectifier takes a transient hundreds of periods to settle. Th
 | half the period | 7.7 mV | 2.1 mV | 1.9 mV | 0 | 0 |
 | 37% of it | 0.8 mV | 0.4 mV | 0.4 mV | 1.1 mV | 0.003 mV |
 
-So take `.pss 1meg 1024` there, or slower edges. A period that `.hb` finds is run once more in time from its own start, and a warning says where it is not kept, how far it is off and how many to ask for; `.hbac` and `.hbnoise` repeat it. That run is one period long: what is slower than many periods keeps its wrong start, and may be off by more than the warning says: in both rows of the table it names the source, 0.3 to 1.3% off, and not the filter. Behind a `.pss` nothing is run again: ask once more with four times the steps where an edge matters. A sine above what a card is solved with is named before the solve.
+So take `.pss 1meg 1024` there, or slower edges. A period that `.hb` finds is run once more in time from its own start, and a warning says where it is not kept, how far it is off and how many to ask for; `.hbac` and `.hbnoise` repeat it. That run is one period long: what is slower than many periods keeps its wrong start, and may be off by more than the warning says: in both rows of the table it names the source, 0.3 to 1.3% off, and not the filter. Where nothing is said it was compared and is kept. A note says where it could not be compared, because a step of the run in time was not solved, and where it need not be: a linear circuit whose sines are all among the harmonics. Behind a `.pss` nothing is run again: ask once more with four times the steps where an edge matters. A sine above what a card is solved with is named before the solve.
 
 An oscillator has no source that sets its period. Name a node that swings, and guess the frequency:
 
