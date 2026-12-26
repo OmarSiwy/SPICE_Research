@@ -3,56 +3,34 @@ refuses a step has it cut, and the rounding of a capacitor's current grows as th
 OURS=<circuit-spice> BEFORE=<circuit-spice of main> [NG=<ngspice 47>] atrest.py [how many draws, 150]     some two minutes
 An amplifier here has its stages about a reference node that a source holds; a limiter into a slow node; a stage behind 1 fF to 1 pF; one of high gain with a microfarad across its divider;
 and an output through a resistor. The slow node is sized so that all others are ten times faster and more at unity gain, so the loop is stable and what grows is rounding. It is a follower,
-an inverter, or stands behind a diode as a reference. Two decks more are solver's (research/rounding/drawn.py, seeds 693 and 107), after which a strict form was withdrawn on 26 December 2026.
+an inverter, or stands behind a diode as a reference. Beside most stands what differentiates: femtofarads in series behind a gain, and
+a gain behind them. Five runs more are solver's, of three op-amps: on `limiter 118` main 61622f92 says 382,561 V for 0.039, and on `693` the strict form of 26 December 2026
+(strict-steps 62e66cbe) -6,245 V for next to nothing, both with nothing moving and both complete; on `107, 1p` both say 3,042 V.
 The truth: the operating points at tight tolerances of the first input and of the last. A node is off by what it goes beyond the two, anywhere in the run, in units of what Newton may leave
 of it, 1e-3 of its volts and 1 uV; a circuit counts by its furthest node. A slow input goes over in half of the run and then holds;
 the stages inside rightly leave the two points then, and only the output is judged.
-On that day the strict form, strict-steps 62e66cbe, had no fault here against main 61622f92 and ended 22 of 602 that main gives up on; main against it has 25.
-Exit 1: OURS is over twice as far off as BEFORE and by more than ten units, or gives up where BEFORE ends."""
+Exit 1: OURS is over twice as far off as BEFORE and by more than ten units, gives up where BEFORE ends, or runs away: with nothing moving it is off by over a thousand units and 0.1 V, whatever
+BEFORE does. 26 December 2026, 605 circuits, against main 61622f92: main itself 5, of which 3 are solver's and 2 followers of these draws; strict-steps 62e66cbe 5, of which 4 are
+solver's, and it ends 32 that main gives up on. ngspice runs away on two of solver's five too."""
 import collections, os, random, re, sys, tempfile, resource, subprocess
 from concurrent.futures import ThreadPoolExecutor
 TIGHT = ".options reltol=1e-9 vntol=1e-12 abstol=1e-9\n"
-RUNS = ((5e-9, 1e-6), (5e-11, 1e-8), (1e-6, 1e-3))  # rounding speaks in short steps
-SOLVERS = {-693: """vs s mid 0.219
+RUNS = ((5e-9, 1e-6), (1e-12, 1e-9), (5e-11, 1e-8), (1e-6, 1e-3))  # rounding speaks in short steps
+LIMITER, OPAMP_693, OPAMP_107 = """vs s mid 0.299
 e1 mid 0 z 0 1
 rz z 0 1k
 r14 mid 0 1t
 r1 s p 10
 r3 o q 10k
 r4 q mid 10k
-b1 mid x i='min(max(100u*(v(p)-v(q)),-1m),1m)'
+b1 mid x i='min(max(1u*(v(p)-v(q)),-1m),1m)'
 r5 x mid 1meg
 g0 mid c x mid 10m
 r15 c mid 1meg
 c3 c mid 1n
-g1 mid u c mid 10
+g1 mid u c mid 87
 r6 u mid 1
-c1 u w 1u
-r7 w u 1k
-r8 w mid 10k
-g3 mid y w mid 1
-r9 y mid 1
-c2 v mid 1f
-r10 y v 10k
-g4 mid t v mid 100
-r11 t mid 1
-r12 t o 10k
-r13 o mid 2k
-""", -107: """vs s mid 0.136
-e1 mid 0 z 0 1
-rz z 0 1k
-r14 mid 0 1t
-r1 s p 10
-r3 o q 10k
-r4 q mid 10k
-b1 mid x i='min(max(100u*(v(p)-v(q)),-1m),1m)'
-r5 x mid 1meg
-g0 mid c x mid 10m
-r15 c mid 1meg
-c3 c mid 10n
-g1 mid u c mid 10
-r6 u mid 1
-c1 u w 1u
+c1 u w 16u
 r7 w u 10k
 r8 w mid 10k
 g3 mid y w mid 3.8
@@ -61,9 +39,68 @@ c2 v mid 20f
 r10 y v 1k
 g4 mid t v mid 100
 r11 t mid 1
-r12 t o 400k
+r12 t o 10k
 r13 o mid 2k
-"""}
+""", """vi ip 0 0.267
+eref r 0 z 0 1
+rz z 0 1k
+g1 r a ip in 119m
+ra a r 100k
+g2 r b a r 33u
+rb b r 10meg
+e3 h r b r 100k
+r9 h m 1
+r10 m r 1u
+go 0 o m r 1m
+ro o 0 1k
+d1 o 0 d
+d2 b r d
+q1 a2 in e 0 n
+re e 0 100k
+ra2 a2 r 1meg
+.model d d is=1e-15
+.model n npn level=1 bf=1e6
+rf o in 10k
+rg in 0 10k
+ca a a3 1u
+rc a3 r 1k
+g4 r y a3 r 100
+ry y r 1
+cy y y2 10f
+r2 y2 r 100
+g5 r w y2 r 10
+rw w r 1
+""", """vi ip 0 0.161
+eref r 0 z 0 1
+rz z 0 1k
+g1 r a ip in 119m
+ra a r 100k
+g2 r b a r 100u
+rb b r 100meg
+e3 h r b r 100k
+r9 h m 10
+r10 m r 1u
+go 0 o m r 2.5m
+ro o 0 1k
+d1 o 0 d
+d2 b r d
+q1 a2 in e 0 n
+re e 0 100k
+ra2 a2 r 1meg
+.model d d is=1e-15
+.model n npn level=1 bf=1e6
+rf o in 10k
+rg in 0 10k
+ca a a3 100u
+rc a3 r 1k
+g4 r y a3 r 10
+ry y r 1
+cy y y2 10f
+r2 y2 r 100
+g5 r w y2 r 10
+rw w r 1
+"""
+SOLVERS = {"limiter 118": (LIMITER, 1), "693": (OPAMP_693, 0), "693, 1p": (OPAMP_693, 1), "107": (OPAMP_107, 0), "107, 1p": (OPAMP_107, 1)}  # the cards and the run of RUNS
 
 
 def amplifier(draw, home):
@@ -74,7 +111,8 @@ def amplifier(draw, home):
     first = any_of(f"i='min(max({slope:g}*(v(p)-v(n)),-1m),1m)'", f"i='1m*tanh({slope / 1e-3:g}*(v(p)-v(n)))'")
     # The limiter's node with no capacitor at all, as most makers leave it, and the slow one behind it; or the two in one.
     bare = f"rl1 l mid 1meg\ngl mid x l mid 1u\n" if draw.random() < 0.7 else ""
-    return (f"emid mid 0 zz 0 1\nrzz zz 0 1k\nb1 mid {'l' if bare else 'x'} {first}\n{bare}rx x mid {any_of('1meg', '100meg', '1g')}\ncx x mid {slow:.4g}\n"
+    beside = f"cd y d1 {any_of('1f', '10f', '100f')}\nrd d1 mid 100\ngd mid d2 d1 mid {any_of(1, 10, 100)}\nre d2 mid 1\n" if draw.random() < 0.7 else ""
+    return beside + (f"emid mid 0 zz 0 1\nrzz zz 0 1k\nb1 mid {'l' if bare else 'x'} {first}\n{bare}rx x mid {any_of('1meg', '100meg', '1g')}\ncx x mid {slow:.4g}\n"
             f"g2 mid y x mid {1 / ohms:g}\nry y mid {ohms:g}\ncy y mid {farads:g}\ng3 mid u y mid {gain}\nru u mid 1\ncu u w {any_of('1u', '16u', '100u')}\nrwu w u 10k\nrw w mid 10k\n"
             f"g4 mid t w mid {any_of(1, 10, 100)}\nrt t mid 1\nrto t o {out:g}\nco o {home} {slow / (slope * gain * 100 * 20 * out):.4g}\nrl o {home} {any_of('2k', '100k')}\n")
 
@@ -88,7 +126,7 @@ def circuit(seed):
     home = draw.choice(("mid", "mid", "0"))
     around = {"follower": "vi p {home} {0}\nrf o n 1k\ncn n {home} 1f\n", "inverter": "vi s {home} {0}\nrs s n 10k\nrf o n 22k\nrp p {home} 1k\n",
               "reference": "vi s {home} {0}\nrs s q 1k\nib {home} q 100u\nd1 q {home} d\nrq q p 1k\n.model d d is=1e-14\nrf o n 10k\nrg n {home} 10k\n"}[kind].replace("{home}", home) + "rh mid 0 1t\n"
-    return kind, around + amplifier(draw, home), first, last, RUNS[seed // 2 % 3]
+    return kind, around + amplifier(draw, home), first, last, RUNS[seed // 2 % 4]
 
 
 def run(program, cards, is_ngspice=False):
@@ -129,7 +167,7 @@ def main():
 
     def ask(seed):
         if seed in SOLVERS:
-            kind, cards, first, last, (step, end) = "solver's", SOLVERS[seed], 0, 0, RUNS[0]
+            kind, cards, first, last, (step, end) = "solver's", SOLVERS[seed][0], 0, 0, RUNS[SOLVERS[seed][1]]
         else:
             kind, cards, first, last, (step, end) = circuit(seed)
         given = lambda volts: cards.replace("{0}", str(volts))
@@ -149,8 +187,10 @@ def main():
         ours, before = said["OURS"], said["BEFORE"]
         what = ("both give up" if before is None else "LOST") if ours is None else "gained" if before is None else \
             "FARTHER THAN MAIN" if ours[0] > max(10, 2 * before[0]) else "nearer than main" if before[0] > max(10, 2 * ours[0]) else "as main, near" if ours[0] <= 10 else "as main, far"
+        if ours and ours[0] > 1000 and ours[2] > 0.1 and "nothing" in kind:
+            what = "RUNS AWAY"
         table[kind][what] += 1
-        if what in ("LOST", "FARTHER THAN MAIN"):
+        if what.isupper():
             faults += 1
             print(f"FAULT {kind}, draw {seed}: " + "; ".join(f"{who} " + ("gives up" if off is None else f"off by {off[2]:.3g} V at {off[1]}, {off[0]:.3g} units") for who, off in said.items()))
     for kind, counts in sorted(table.items()):
