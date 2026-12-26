@@ -735,6 +735,19 @@ test "every production model's layout passes the start check, and a record that 
     }
 }
 
+test "a model that carries nothing from step to step has no state, whatever VerA keeps for its host" {
+    // Oracle: the generated files, read model by model on 26 December 2026: these three keep `bound_step` and
+    // `discontinuity_order` alone, which are the host's, for their text has a `$error`; the other two carry variables of their own.
+    var found: u32 = 0;
+    for ([_][]const u8{ "bsimcmg", "mosvar", "r3_cmc", "bsim4va", "mos1" }, [_]bool{ false, false, false, true, true }) |name, carries| {
+        const kind = std.meta.stringToEnum(device.Kind, name) orelse continue;
+        found += 1;
+        errdefer std.debug.print("{s}: {d} values\n", .{ name, device.layoutOf(kind).state_count });
+        try testing.expectEqual(carries, device.layoutOf(kind).state_count > 0);
+    }
+    if (found == 0) return error.SkipZigTest;
+}
+
 test "committed state: accept writes pending only, an accepted end moves it, and the state put back gives the evaluation bit for bit" {
     // Oracle: a model of the state protocol (build brief 4.4). Evaluation
     // reads the committed plane alone, so the plane put back restores

@@ -234,15 +234,20 @@ fn remembered(comptime V: type) []const []const u8 {
     @setEvalBranchQuota(1_000_000);
     var list: []const []const u8 = &.{};
     if (!@hasDecl(V, "updateState")) return list;
-    for (@typeInfo(V.Instance).@"struct".field_names) |field| {
-        for (host_fields) |host| {
-            if (std.mem.eql(u8, host, field)) break;
-        } else if (!ofTimer(field)) list = list ++ .{field};
-    }
-    for (@typeInfo(V.State).@"struct".field_names) |field| {
-        if (!ofTimer(field)) list = list ++ .{"staged__" ++ field};
-    }
+    // VerA gives a model with a `$error` an accept pass that keeps nothing but the host's own fields.
+    for (@typeInfo(V.Instance).@"struct".field_names) |field| if (ofModel(field)) {
+        list = list ++ .{field};
+    };
+    for (@typeInfo(V.State).@"struct".field_names) |field| if (ofModel(field)) {
+        list = list ++ .{"staged__" ++ field};
+    };
     return list;
+}
+
+/// Whether `field` of VerA's `Instance` or `State` is a value the model carries: none of the host's, none of a timer's.
+fn ofModel(comptime field: []const u8) bool {
+    for (host_fields) |host| if (std.mem.eql(u8, host, field)) return false;
+    return !ofTimer(field);
 }
 
 /// VerA's `constant`, over the Jacobians `V` has: a device without a charge
