@@ -4,7 +4,8 @@ of docs/OPTIMIZATIONS.md that its run spends its instructions in.
 
     busy.sh python3 ledger.py counts <old> <new> [line]...   on a machine at work, in minutes: instructions, counts, memory, answers; exit 1 where one is red
     timed.sh python3 ledger.py clock <old> <new> [line]...   the clock, in turns with a second copy of the old; for what no instruction shows
-    ledger.py record <build>                          the measures of one build on standard output; a file of them may stand for <old> or <new>
+    baseline.sh <commit> <file>                       builds a commit and records its measures; the file names the commit and may stand for <old> or <new>
+    ledger.py record <build>                          the same of a build that is there, on standard output; its folder holds a file `commit`
     ledger.py expect <file> <new> "<what>, by <merge>" <line>...   a change that is meant: these lines of the file become the new build's, with the reason beside
     ledger.py map <build> [line]...                   which rows each line carries, with the share of its instructions, into ledger-map.tsv
 
@@ -149,7 +150,7 @@ def measure(line, build):
 def record(build, asked=()):
     """Every line's measures, those on the card one at a time."""
     if os.path.isfile(build):
-        kept = json.load(open(build))
+        kept = json.load(open(build))["lines"]
         return {name: kept[name] for name in kept if not asked or name in asked}
     mine = [line for line in lines(asked) if has(build, line)]
     with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
@@ -159,11 +160,19 @@ def record(build, asked=()):
 
 def expect(path, new, why, asked):
     """Takes `asked` lines of `new` into the recorded baseline, so that the next red is a new one."""
-    kept = json.load(open(path))
+    baseline = json.load(open(path))
     for name, found in record(new, asked).items():
-        kept[name] = found | {"expected": "; ".join(filter(None, (kept.get(name, {}).get("expected"), why)))}
+        baseline["lines"][name] = found | {"expected": "; ".join(filter(None, (baseline["lines"].get(name, {}).get("expected"), why)))}
     with open(path, "w") as file:
-        json.dump(kept, file, indent=1)
+        json.dump(baseline, file, indent=1)
+
+
+def commit_of(build):
+    """What a build was made from: a baseline's own word, else the file `commit` that its folder holds."""
+    if os.path.isfile(build):
+        return json.load(open(build))["commit"]
+    path = os.path.join(build, "commit")
+    return open(path).read().split()[0] if os.path.exists(path) else "a build that does not say its commit"
 
 
 def carried():
@@ -183,9 +192,10 @@ def blame(line, rows):
 
 def counts(old, new, asked):
     was, now, rows, red = record(old, asked), record(new, asked), carried(), 0
-    both = was.keys() & now.keys()
-    if not both:
-        sys.exit("no line has run on both sides")
+    both, bare = was.keys() & now.keys(), now.keys() - was.keys()
+    if bare or not both:
+        sys.exit(f"no judgement: {commit_of(old)} has no baseline for {', '.join(sorted(bare)) or 'any line that ran'}. Record one (baseline.sh), or name the lines to be judged.")
+    print(f"{commit_of(new)} against {commit_of(old)}")
     for line in lines(asked):
         a, b = was.get(line["name"]), now.get(line["name"])
         if not a or not b:
@@ -304,7 +314,7 @@ def main():
     if words[0] == "clock" and "CPUS" not in os.environ or words[0] != "clock" and "BUSY_SLOT" not in os.environ:
         sys.exit("a clock goes through timed.sh, everything else through busy.sh: outside them it runs on the cores that others' clocks hold")
     if words[0] == "record":
-        json.dump(record(words[1], words[2:]), sys.stdout, indent=1)
+        json.dump({"commit": commit_of(words[1]), "lines": record(words[1], words[2:])}, sys.stdout, indent=1)
         return 0
     if words[0] == "expect":
         return expect(words[1], words[2], words[3], words[4:]) if len(words) > 4 else sys.exit("which lines, and why?")
