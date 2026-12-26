@@ -416,7 +416,7 @@ the cost (ESpice's own bar: reducing over 15% of the phase).
 
 **S1. The scheduler takes plain data, not the analysis registry.**
 Chosen: `sched` imports `core` and `exec` only. The spine asks each
-analysis its contract (`depends`, `forms_lane_batches`, `evaluations`) and
+analysis its contract (`depends`; until 26 December also whether its rows form batches, which all do) and
 appends the answers to `Requests` and `Limits` (ARCHITECTURE.md section 13,
 request 9). Alternative: `sched` imports the generated `analyses` module and
 calls the contract itself, which would rebuild the scheduler whenever an
@@ -1071,6 +1071,7 @@ Alternative: a region for set-up, which the brief's closed list does not
 have.
 
 **V5. The analysis contract fixes `run`'s signature.**
+*Since 26 December 2026 without its first parameter:* the registry of techniques held one file, and the spine named it by a constant. The formulation is the module `technique` now, and a second one would be a change of code.
 `run(comptime technique: <the technique registry's Tag>, gpa: Allocator,
 context: Context(technique), lanes: registry.analysis.Lanes, table: []const
 Params, outcome: registry.analysis.Outcome) Allocator.Error!void`, checked
