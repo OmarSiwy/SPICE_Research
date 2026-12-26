@@ -131,7 +131,8 @@ pub fn leastSteps(span: Span) u64 {
     for (span.corners, 0..) |corner, index| {
         var gap = corner - now;
         assert(gap > 0);
-        while (true) {
+        // A corner within `merge` counts as reached, as for the clock (`events.breakpoints.clip`).
+        while (gap > grid.merge) {
             // At the longest step the rest of the gap is a division.
             if (proposed >= grid.step_max and gap > 2 * grid.step_max) {
                 const whole = @floor(gap / grid.step_max) - 1;
@@ -151,7 +152,7 @@ pub fn leastSteps(span: Span) u64 {
         }
         now = corner;
     }
-    assert(steps >= span.corners.len);
+    assert(steps >= 1);
     return steps;
 }
 
@@ -201,6 +202,14 @@ test "leastSteps walks ngspice's rule by hand" {
     // doubled: times 0.001 0.002 0.004 and so on to 2.048 are 12 steps, then 4.048 and the corner,
     // 14. It restarts at a tenth of min(2, 4) = 0.2: 6.2 6.6 7.4 9.0 and the end, 5 more.
     try testing.expectEqual(@as(u64, 19), leastSteps(.{ .end = 10, .print_step = 1, .step_max = 2, .corners = &.{ 6, 10 } }));
+}
+
+test "leastSteps passes a corner nearer than the grid tells apart, as the clock does" {
+    // Oracle: by hand, to 10 s at a longest step of 2 s, so that corners within 2e-10 s are one and no step is under
+    // 2e-11. The corner at 1e-10, what a delay written as 1e-18 s is to a run of 10 us, is reached at the start. The
+    // first step is twice the shortest, 4e-11, repeated once, then doubled: the 37th ends at 2.75 s. Two steps of 2 s and
+    // the two halves of the rest make 41. Asked for as no corner, or walked to, the loop would not end.
+    try testing.expectEqual(@as(u64, 41), leastSteps(.{ .end = 10, .print_step = 1, .step_max = 2, .corners = &.{ 1e-10, 10 } }));
 }
 
 test "leastSteps is the count ngspice itself takes where nothing cuts a step" {

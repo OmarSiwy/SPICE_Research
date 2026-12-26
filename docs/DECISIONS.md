@@ -1492,9 +1492,20 @@ source at t = 0, so a transient from it starts at rest. A step with no
 rise jumps just after its delay (its value at the delay is `from`), so the
 delay is a breakpoint the loop lands on before the jump. Each lane's
 breakpoints are its sources' corners up to its end, without the source it
-holds, merged within ngspice's `10 delmin` keeping the later, its end last
+holds, of those within ngspice's `10 delmin` the first, its end last
 (`events.breakpoints.gather`). The source table is the foundation's
 (`src/core/circuit.zig`); the shapes live in `core/waveform.zig`.
+*Of corners too close to tell apart the first stays* (25 December 2026; the last stayed until then, for no reason on record). ngspice does so (`cktsetbk.c`,
+"very close together - take earlier point"). Such corners are an edge far shorter than a step, 1 ps in a run of 1 s: landed on where it ends, the step before it,
+17 ms long, saw its source ramp all the way, and an RC of 20 ms stood at 0.301 V where it is 0, with nothing said. Landed on where it begins, the edge is over
+in the next step, which is short and of first order. The mark is the corner that stayed and not the last one read, so a row of corners 1 ps apart leaves one in
+three and not its last alone. Time 0 is a corner reached, and the end of the run stays whatever stands before it.
+*What it moves.* A run sees it through its list of corners alone. Of 108 open transients 85 keep theirs; 23 have a corner of two sources that was computed twice, 5e-11 and
+4.9999999999999995e-11 s, no pair further apart than 2.6e-16 of itself, and as many corners as before; of 14 held out 13 keep theirs. *The lead's condition:* the same steps and
+iterations on every deck that moves. *Missed on one, and taken by the lead all the same,* because the silent edge was wrong by 0.30 V. 20 of the 21 decks compared
+(`vs-driver`, every model, four workers) keep both, with no value further off than 2.7e-8 V (`logic_10k_mos1`) and 2.9e-10 V (`sky_1k`). `logic_1k_psp` keeps its 3,872 accepted
+and 1,258 rejected steps and takes 25,702 iterations for 25,706, no value further off than 8.8e-11 V. *The control:* the program before, with every pulse's delay moved by one rounding, takes 25,711 up
+and 25,713 down, 8.8e-11 and 4.1e-11 V off; the deck scatters by itself. The counts of `caravel_clocking` and `power_grid_ibm_tran` were not compared, for their runs are too long.
 
 **T2. One pattern for the operating point and the transient.**
 `G`'s pattern in `charge_flux_mna` is the union of `G`'s and `C`'s

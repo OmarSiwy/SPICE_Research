@@ -1,4 +1,5 @@
 The first 16 digits of the sha256 of every row a run prints, by deck and window, on the desk's RTX 3070, by the ordinary build of 1e18e211.
+A record of that build. Since 25 December 2026 two sources' common corner is the first of the two and not the last (docs/DECISIONS.md T1), so logic_10k and sram_10k end in other last digits today.
 caravel_clocking_use@12 17748412de74ba7e
 digital_pll_use@12 2d15c782c6a02c92
 layout_100k@12 870af84e0fdd34f0
