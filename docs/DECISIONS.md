@@ -6610,6 +6610,12 @@ A sleeper's state must not change while it sleeps. That is a condition on the ba
 *Gives:* `logic_1k_flipflop` 0.636 of its time at one worker, 0.373 at four. Circuits without such a model keep their bytes.
 *For later models:* a switch, a line or a transistor that keeps something from step to step needs nothing here; its own batch does not replay until its state is part of the rule.
 
+**RB10. What an evaluation teaches is worked out in columns at fixed places, and neighbours that are all awake are carried whole.** (26 December 2026; the owner's seventh optimization.)
+Where nearly all transistors are awake, replay cost more than it saved: `logic_10k_awake`, three in four switching, 5.09 G instructions at one worker with it and 3.95 with `bypass=none`.
+*The lines, committed before the runs they judge.* The lead's: `logic_10k_awake` at most 0.82 of its instructions and under 0.85 of its time, at one core and at four, in pairs with a copy within 0.005 of 1 (`timed.sh`); no other of the large
+circuits over 1.003 in instructions. Added here: no byte of any answer moves, at any number of workers and of lanes, on any deck that has one; drawn circuits, half awake and with the awake scattered, not over 1.003 either.
+Known when this was written: the instructions of a prototype on seven circuits at one worker (0.812 on this one, 0.861 to 0.993 on the others, the same bytes). Not known: any time of it, four cores, other decks, drawn circuits.
+
 ## A device's own nodes (branch `sky130`)
 
 **DN1. The cards of a real process as fast as our own: what it takes, and the lines.**
