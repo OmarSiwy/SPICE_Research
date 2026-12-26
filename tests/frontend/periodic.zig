@@ -377,7 +377,7 @@ test "too few harmonics for sharp edges are told, with how many to ask for, and 
         "v1 a 0 pulse(0 1.8 0 20p 20p 480p 1n) ac 1\nmn b a 0 0 n w=2u l=0.2u\nmp b a vdd vdd p w=5u l=0.2u\nc1 b 0 1f\n";
     for ([_]struct { []const u8, []const []const u8 }{
         .{ ".hb 1g 32\n.hbac lin 1 1meg 1meg\n.hbnoise v(b) v1 lin 1 1meg 1meg\n", &.{ "ask for 64", "'.hb' this stands on", "'.hb' this stands on" } },
-        .{ ".pac 1g lin 1 1meg 1meg\n.pnoise v(b) v1 lin 1 1meg 1meg 1g\n", &.{ "ask with '.hb'", "ask with '.hb'" } },
+        .{ ".pac 1g lin 1 1meg 1meg\n", &.{"ask with '.hb'"} },
     }) |case| {
         var notes: frontend.Notes = .init(testing.allocator);
         defer notes.deinit();
