@@ -184,6 +184,27 @@ test "a breakpoint within the resolution counts as reached, and none is left a s
     try testing.expectEqual(@as(f64, 0.5), stretched.step);
 }
 
+test "a step stretched onto a breakpoint always moves the time, however near the two are" {
+    // Oracle: rounding, by hand. A breakpoint is ahead only past `now + resolution` as the machine rounds it, so the gap is over the
+    // resolution by more than half a spacing of numbers, and so is a step stretched for lying within the resolution of it. The
+    // clock rests on it: it knows a refused step by a target ahead of the time (`integrate.clock.propose`).
+    var random = std.Random.DefaultPrng.init(1);
+    const draw = random.random();
+    var stretched: u32 = 0;
+    for (0..200_000) |_| {
+        const now = std.math.ldexp(0.5 + 0.5 * draw.float(f64), draw.intRangeAtMost(i32, -40, 3));
+        const spacing = std.math.nextAfter(f64, now, std.math.inf(f64)) - now;
+        var corner = now;
+        for (0..draw.intRangeAtMost(u32, 1, 12)) |_| corner = std.math.nextAfter(f64, corner, std.math.inf(f64));
+        const proposed = spacing * 14 * draw.float(f64) + 1e-3 * spacing;
+        const taken = clip(now, proposed, 1, &.{ corner, 100 }, spacing * 14 * draw.float(f64), .equal);
+        if (!taken.lands or taken.step <= proposed) continue;
+        stretched += 1;
+        try testing.expect(now + proposed > now);
+    }
+    try testing.expect(stretched > 1000);
+}
+
 test "each lane gathers its sources' edges inside its run, merged, its end last, without the source it holds" {
     // Oracle: the edges listed by hand. Source 0 ramps over [1, 3] s, source 1 is a
     // pulse with corners at 2, 2.5, 4.5 and 5 s; lane 1 holds source 1 constant, lane 2
