@@ -408,4 +408,5 @@ models ESpice builds, all generate on Zig 0.17.1 and 50 map; 17 declare
 `setupInstance` (BSIM-CMG, BSIM-SOI, HiSIM, the lossy lines), 18 remember
 an array or a 64-bit integer (the delays, Laplace and pole sources,
 switches, S-parameter and W-element lines) and `asmhemt` has more than 64
-charge sites: docs/BENCH.md section 11.
+charge sites: docs/BENCH.md section 11. What of them no build compiles is
+gone since 26 December 2026 (docs/DECISIONS.md M2).

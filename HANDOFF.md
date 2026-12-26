@@ -74,15 +74,17 @@ write every one down in `docs/research`, better or worse, with the reason.
 - Model files that no build compiles go, all but `r3_cmc`, `mosvar`, `psp103_nqs` and the VBICs, which IHP's kit wants. The first two are being tried by the reader's session, the others after the cleanup.
 - A seventh optimization, and no eighth: skipping that switches itself off where nearly all are awake. After the cleanup: vector transforms between samples and harmonics.
 - SPRack: two optional slots (`oscnode`, `harms`), the branch into the fork's `main`, four fixes offered upstream.
-- One night alone on the machine for the final measurement: which one is still to be said.
+- The final measurement: the machine is ours alone, no night has to be waited for (the owner, 26 December). It comes right behind the cleanup, with all work of our own halted. Look first whether the owner's MVM project simulates: at 07:51 that day, just as they said so, 25 of its ngspice runs were going. They are not ours to halt; ask.
 
-**Still open with the owner**, for a yes does not answer them: which night; the paper's authors and venue; commercial use, ever (`bsim4va.va` is CC-BY-NC 4.0; Berkeley's own BSIM4 would replace it).
+**And, on 26 December, 07:52:** the paper's author is Omar El-Sawy. The program will be used commercially one day; the BSIM4 whose licence forbids it (`bsim4va.va`, CC-BY-NC 4.0) is "a problem for later": the owner wants to make a model of their own. Nobody replaces it or begins one; until then no commercial use of a build that has it.
+
+**Still open with the owner:** where the paper goes (IEEE, which journal or conference).
 
 Defaults that stand until they say otherwise: match ngspice's accuracy rather than spend speed on being better; CPU and card may differ in the last digits; early Newton stop off; one factor for a whole time step off.
 
 ## 3. The work, as of the morning of 26 December
 
-`main` is green at 4a8c04c9 (07:18). Twenty-one merges since the evening before, each through the whole gate. Merge one at a time with `build/merge.sh <branch> "<message>"` (a copy of `tools/desk/merge.sh`; the rules for helpers are `tools/desk/SHARED.md`, read them first): it merges, checks, runs the gate in a worktree of its own and pushes. It refuses a new
+`main` is green at 9d88913e (09:08). Twenty-two merges since the evening of 25 December, each through the whole gate. Merge one at a time with `build/merge.sh <branch> "<message>"` (a copy of `tools/desk/merge.sh`; the rules for helpers are `tools/desk/SHARED.md`, read them first): it merges, checks, runs the gate in a worktree of its own and pushes. It refuses a new
 decision that no row of `docs/research` names. The gate runs every suite with every model, 1,098 netlists (`research/frontend/corpus.py`), 1,548 spellings, drawn decks and three kits (SkyWater, gf180, IHP), and stops where a verdict got worse or an answer moved. Small branches go in as one (`batch-NN`, by `take.sh`).
 
 **What this night taught.** Every mend was tried by a *stranger*, one who had not read its code, and six were stopped by one (two forms of `given-first-guess`, `settled-harmonics`, `current-rounding`, `makers-words`, `handed-positions`), though their own tests, thousands of runs, GitHub and the lead's reading had found them good. So: nothing goes to `main` before a stranger; a change that turns a loud stop into an answer needs one most, and a judge for
@@ -104,15 +106,16 @@ what must stay refused; two that judge should look at different circuits; the le
 
 | Fault | Loud? | Who has it |
 |---|---|---|
-| An operating point beside a node that only capacitors hold may be told before a slow node has moved: 4e-7 V for 4 in a linear circuit; of 628 drawn ones 64 wrong, of 258 without a point 107 told one (`research/stranger`, `islands.py`) | silent, but for the word that names the node | `solver`: the island's charge as an equation at rest, no time in it. **The cleanup waits for this one** |
-| A formula's exponential on a node over 26 V is taken for converged while it creeps | silent | `creep`, SC18's question in the plain test for devices without a limiter |
+| A run from the right point walks away from it where a milli-ohm stands inside a net that only capacitors hold: 5 of 4,500 drawn linear circuits, one from 3.18 to 4.09 V (`research/rounding/island352.cir`, `island974.cir`) | silent | a lead: one last digit of the resistor's row moves the net's level at every step |
+| A formula's exponential on a node over 26 V is taken for converged while it creeps: 87 of 600 drawn ones, in part in ngspice too | silent | a lead, two forms tried: none wrong with either, but 5.5% more instructions on decks with a formula where the line was 2%. The owner has been asked on 26 December whether they want it at that price |
+| Beside a node that only capacitors hold: no operating point where rounding through a tiny resistor is over abstol and a diode stands in the circuit (11 of 1,500 that were found before), and none where a current source of 0 A feeds a floating gate, as in a charge amplifier (`research/stranger/transient/floating.py`) | loud | `solver`, a branch behind 9d88913e |
 | Op-amps at rest at print steps of a picosecond, seeds 693 and 107 (`research/stranger/transient/sixkv`) | silent | the current of a small capacitor formed as ngspice forms it: a lead |
 | Packets of picoseconds behind a transmission line | silent | a lead with half its cause: `lines.zig` keeps no second point of a line's history within ten shortest steps |
 | A resonator struck by an edge of a nanosecond in a run of 40 s rings 18 to 30% off | silent | a lead: the step of the rest before is still in the error test's reckoning |
 | An `on` typed on a switch is forgotten by what follows a `.tran ... uic` | silent | NL12 names it |
 | A leaking gate of 6 nm behind its own resistance; the pnp ring from 1.7 to 2.2 V; an `.hb` of 64 harmonics on 1 fF that takes 20 s to give up | loud | leads |
 
-**The way to the end:** the islands; `creep` if it is ready with them; then nothing new; the cleanup when the owner has answered, guarded by the register, the ledger, the clock and `research/stranger/transient/netlists.py` (467 netlists on two programs in 40 s, byte for byte, exit 1 where one moves); the final measurement on a machine alone (`timed.sh all` halts what is ours; ten turns; ngspice at its fastest right setting; its whole run of `layout_rw`; many workers on a crowded machine; the sidebands' clock); the
+**The way to the end:** the cleanup, begun on 26 December by the owner's yes, branch by branch behind `rivals`' word (`research/cleanup/README.md`); `creep`'s one more form and the seventh optimization if they make their lines; then nothing new; the cleanup when the owner has answered, guarded by the register, the ledger, the clock and `research/stranger/transient/netlists.py` (467 netlists on two programs in 40 s, byte for byte, exit 1 where one moves); the final measurement on a machine alone (`timed.sh all` halts what is ours; ten turns; ngspice at its fastest right setting; its whole run of `layout_rw`; many workers on a crowded machine; the sidebands' clock); the
 paper (`docs/paper/`); then the bench of four programs.
 
 GitHub holds `main` alone. Every branch it had on 25 December stands in the tag `archive-branches-2026-12-25`; the names and commits are in the message of its commit.

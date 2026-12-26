@@ -1,0 +1,9 @@
+* A diode written as a formula, its current stepped from 10 mA to 1 uA at half a second: v(c) is 30.419 V before and 30.180 V behind, by hand.
+* Newton comes down 26 mV an iteration, which reltol allows at 30 V: 43 of 110 points are told on the way, up to 35.66 V, complete (docs/DECISIONS.md SC25).
+vr ra 0 pwl(0 0 1 1)
+b2 0 c i='v(ra)>0.503?1u:10m'
+b1 c 0 i='1n*exp((v(c)-30)/0.026)'
+r1 c 0 1g
+.nodeset v(c)=30.42
+.tran 10m 1
+.end

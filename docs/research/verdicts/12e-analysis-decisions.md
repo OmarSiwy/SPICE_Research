@@ -6,7 +6,7 @@
 - **Reasoning.** Independent samples are the default because their error bar is standard. Scrambled Sobol cut the variance of B4's cheap level 15 to 53x on six parameters and 24.8x inside 96 dimensions, both on toys; published gains (1.9 to 51x at 31 to 403 variables) ordered the dimensions by sensitivity and did not scramble.
 - **What it assumed.** That an error estimate is needed; scrambling with 8 to 16 replicates provides one.
 - **What would improve or reopen it.** PLAN step 5, B4. Kill as an option if it gives under 3x on 100 mismatch parameters of a real amplifier.
-- **Evidence.** Independent normal sampling is the only built choice. Best number: no number here. [DECISIONS R16](../../DECISIONS.md#the-registered-items-and-the-time-loop), [DECISIONS Brief 6.1](../../DECISIONS.md#the-registered-items-and-the-time-loop). Code: `src/estimate/points.zig`.
+- **Evidence.** Independent normal sampling is the only built choice. Best number: no number here. [DECISIONS R16](../../DECISIONS.md#the-registered-items-and-the-time-loop), [DECISIONS Brief 6.1](../../DECISIONS.md#the-registered-items-and-the-time-loop).
 
 **2026-12-22, campaign.** Its line was 3x on 100 mismatch parameters of a real amplifier: passed for the mean by far, failed for sigma. Take it with replicates where a mean is asked, and expect little for a sigma in many dimensions. See r3-X4. [report](../../../research/campaign/evaluations/REPORT.md).
 

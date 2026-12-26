@@ -1,0 +1,88 @@
+//! Suite: operating points of circuits in which some nodes are held by capacitors alone, from the deck to the answer: the level such an island has,
+//! and that it moves nothing it does not touch.
+//! Cites: docs/DECISIONS.md C13, C18, C19; `research/stranger/transient/islands.py`, which draws 1,500 of them.
+//!
+//! Contents:
+//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const exec = @import("exec");
+const frontend = @import("frontend");
+const plan = @import("plan");
+const run = @import("run");
+
+const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
+
+const Unpinned = struct {
+    pub fn prepare(_: Unpinned, _: *run.Session) void {}
+};
+
+/// An island of two capacitors between 5 V and ground: 5 V by 1p / (1p + 3p).
+const island = "vi i1 0 5\nci1 i1 i2 1p\nci2 i2 0 3p\n";
+
+// ---- private ----
+
+/// The volts of `nodes` at the operating point of `cards`, or null where it has none.
+fn rest(comptime nodes: []const []const u8, cards: []const u8) !?[nodes.len]f64 {
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    const text = try std.mem.concat(arena.allocator(), u8, &.{ "islands\n", cards, ".op\n" });
+    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text);
+    defer deck.deinit();
+    var memory: run.Memory = .init(gpa, testing.io);
+    defer memory.deinit();
+    const told = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Unpinned{});
+    if (told.statuses[0] != .complete) return null;
+    var volts: [nodes.len]f64 = undefined;
+    for (&volts, nodes) |*value, node| value.* = for (told.results[0].varnames, told.results[0].data) |name, volt| {
+        if (std.mem.eql(u8, name, node)) break volt;
+    } else return error.NoColumn;
+    return volts;
+}
+
+// ---- tests ----
+
+test "beside an island a slow node is told where it ends and not where it began" {
+    // Oracle: by hand. At rest no current flows in 10 megohm, so v(c) is the source's 4 V, however long it takes: 10 s here, where the settling's first steps are 10 ns.
+    // The island shares nothing with it. `rivals`' deck: 4.3e-7 V were told, complete. 1 milli-ohm beside 10 megohm leaves a microvolt to rounding, island or not.
+    inline for (.{ "1", "1m" }) |ohms| {
+        errdefer std.debug.print("{s} ohm\n", .{ohms});
+        const volts = (try rest(&.{ "v(c)", "v(i2)" }, "vs s 0 4\nrs s c 10meg\nrj c cj " ++ ohms ++ "\ncc cj 0 1u\n" ++ island)).?;
+        try testing.expectApproxEqAbs(4, volts[0], 1e-5);
+        try testing.expectApproxEqAbs(1.25, volts[1], 1e-9);
+    }
+}
+
+test "beside an island no point is told that is none" {
+    // Oracle: by hand. Over 2 V a source takes 200 nA through 20 megohm, which leaves none of the 4 V; under 2 V it takes nothing, which leaves all of them: no point.
+    const gap = "vs s 0 4\nrs s c 20meg\nb1 cj 0 i='v(c)>2?200n:0'\nrj c cj 1\ncc c 0 1p\n";
+    try testing.expectEqual(null, try rest(&.{"v(c)"}, gap));
+    try testing.expectEqual(null, try rest(&.{"v(c)"}, gap ++ island));
+}
+
+test "a wire that only capacitors hold does not choose the state of a latch" {
+    // Oracle: the same circuit without the wire. Seed 49 of 400 drawn latches: with the wire, which touches the supply and ground alone, v(a) was told 0.688 V for 1.8.
+    const latch = "vdd d 0 1.8\n.model n nmos level=1 vto=0.4 kp=200u lambda=0.05\n.model q pmos level=1 vto=-0.4 kp=80u lambda=0.05\n" ++
+        "mna b a 0 0 n w=1.73u l=0.18u\nmpa b a d d q w=0.70u l=0.18u\nmnb a b 0 0 n w=4.76u l=0.18u\nmpb a b d d q w=2.32u l=0.18u\nca a 0 1f\ncb b 0 100f\nri b 0 1meg\n";
+    const bare = (try rest(&.{ "v(a)", "v(b)" }, latch)).?;
+    try testing.expectApproxEqAbs(1.8, bare[0], 1e-3);
+    const beside = (try rest(&.{ "v(a)", "v(b)" }, latch ++ "c1 d f1 0.1f\nc2 f2 0 10f\nrf f1 f2 1\n")).?;
+    for (bare, beside) |want, volts| try testing.expectApproxEqAbs(want, volts, 1e-6);
+}
+
+test "a current into an island has no point, and two that cancel have one" {
+    // Oracle: by hand. What goes into a node that a capacitor alone holds charges it for ever; where as much is taken from it, it keeps the charge it began with.
+    try testing.expectEqual(null, try rest(&.{"v(a)"}, "i1 0 a 1m\nc1 a 0 1u\n"));
+    try testing.expectEqual(null, try rest(&.{"v(a)"}, "i1 0 a 1m\ni2 a b 2m\nr1 b 0 1k\nc1 a 0 1p\n"));
+    try testing.expectEqual(null, try rest(&.{"v(i2)"}, island ++ "ii 0 i2 1n\n"));
+    const volts = (try rest(&.{ "v(a)", "v(b)" }, "i1 0 a 1m\ni2 a b 1m\nr1 b 0 1k\nc1 a 0 1p\n")).?;
+    try testing.expectApproxEqAbs(0, volts[0], 1e-9);
+    try testing.expectApproxEqAbs(1, volts[1], 1e-9);
+}
