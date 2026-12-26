@@ -1,8 +1,9 @@
-"""The node of a transistor's own temperature on an `N` card: named, left out, at ground, with a resistor, a capacitor or a source on it, shared by two, handed out of a subcircuit, and three of one card at different powers.
+"""The node of a transistor's own temperature on an `N` card: named, left out, at ground, with a resistor, a capacitor or a source on it, shared by two, by a hot and a cold one, handed out of a subcircuit, and three of one card at different powers.
 OURS=<circuit-spice> NG=<ngspice with OSDI> OSDI=<folder of our own .va files compiled by openvaf> [BEFORE=<circuit-spice>] heat.py [draws, 3] [a word of the model]     a minute or two, through busy.sh
-Asked by .op, .dc, .tran, .ac and .noise, at 27 and 85 degrees, with cards that heat themselves and cards that do not. Three oracles:
+Asked by .op, .dc, .tran, .ac and .noise, at 27 and 85 degrees, with cards that heat themselves and cards that do not. Four oracles:
 - ngspice with our own Verilog-A through another compiler: a thousandth of the largest, of each value for noise.
 - the card on its own letter, Q or M, which has no word for that node and heats itself: the same bits as the N that leaves it out.
+- of a cold card, the same deck with the word taken out: it feels nothing of that node, wherever it leads.
 - BEFORE, where the node was named or grounded and it had an answer: the same bytes, for only the left-out node was wrong.
 What a program refuses is counted by its words, and is a fault only where ngspice answers and the letter's form does too. Exit 1: a fault."""
 import bisect, collections, math, os, random, re, subprocess, sys, tempfile
@@ -21,7 +22,7 @@ MODELS = {
     "r3_cmc": ("r3_cmc", "r3_cmc", "", "rsh=200 gth0=1e6", "rsh=200 gth0={gth:.4g} cth0={cth:.4g}", (1e4, 2e5)),
 }
 SIZE = {"psp103tva": " w=10u l=0.1u", "psp104tva": " w=10u l=0.1u", "l_utsoi": " w=1u l=0.05u", "r3_cmc": " w=1u l=5u"}
-WAYS = ("left out", "named", "grounded", "resistor", "capacitor", "warmer", "shared", "inside, left out", "inside, named", "handed out", "handed out, resistor", "three, left out", "three, named", "three, mixed", "from inside, three")
+WAYS = ("left out", "named", "grounded", "resistor", "capacitor", "warmer", "shared", "shared with the other kind", "inside, left out", "inside, named", "handed out", "handed out, resistor", "three, left out", "three, named", "three, mixed", "from inside, three")
 
 
 def draw(model, hot, way, seed):
@@ -36,7 +37,7 @@ def draw(model, hot, way, seed):
     load, below = (r.uniform(20, 100), r.uniform(20, 60)) if bipolar else (r.uniform(50, 500), 0)
     cards, read = [f"vb b 0 dc {0.85 if bipolar else 0 if resistor else 0.8 * high:.4g} ac 1 pulse({0.7 if bipolar else 0} {0.9 if bipolar else high:.4g} 1n 1n 1n 3n 10n)"], []
 
-    def device(k, node, form="n", at=""):
+    def device(k, node, at="", model="x"):
         """One transistor with its own supply and load, its base or gate behind a divider so that each has another power; `node` is the temperature's word on the card."""
         drive = f"b{k}"
         cards.extend([f"vc{k} h{k} 0 {high:.4g}", f"rc{k} h{k} c{k} {load:.4g}", f"e{k} {drive} 0 b 0 {1 - 0.06 * (k - 1):.4g}"] + ([f"re{k} e{k}x 0 {below:.4g}"] if below else []))
@@ -46,7 +47,7 @@ def draw(model, hot, way, seed):
         if at:
             cards.append(f"x{k} {' '.join(nodes)} {node} {at}".replace("  ", " "))
         else:
-            cards.append(f"{form}{k} {' '.join(nodes)} {node} x{size}".replace("  ", " "))
+            cards.append(f"n{k} {' '.join(nodes)} {node} {model}{size}".replace("  ", " "))
 
     inner = "a g z" if resistor else "a g y z"
     whole = lambda name, ports, node, more="": cards.append(f".subckt {name} {inner} {ports}\nn1 {inner} {node} x{size}\n{more}.ends")
@@ -67,14 +68,16 @@ def draw(model, hot, way, seed):
         device(1, "t"), cards.append("vt t 0 15")
     elif way == "shared":
         device(1, "t"), device(2, "t")
+    elif way == "shared with the other kind":  # a hot one beside a cold one
+        device(1, "t"), device(2, "t", model="y"), cards.insert(0, f".model y TYPE {cold if hot else warm.format(flag=1, rth=rth, cth=1e-9 / rth, gth=1 / rth, small=0.05, cth0=1e-5)}")
     elif way == "inside, left out":
-        whole("s", "", ""), device(1, "", at="s")
+        whole("s", "", ""), device(1, "", "s")
     elif way == "inside, named":
-        whole("s", "", "t"), device(1, "", at="s")
+        whole("s", "", "t"), device(1, "", "s")
     elif way == "handed out":
-        whole("s", "t", "t"), device(1, "t", at="s")
+        whole("s", "t", "t"), device(1, "t", "s")
     elif way == "handed out, resistor":
-        whole("s", "k", "k"), device(1, "t", at="s"), cards.append(f"rt t 0 {ohms}")
+        whole("s", "k", "k"), device(1, "t", "s"), cards.append(f"rt t 0 {ohms}")
     elif way == "three, left out":
         for k in (1, 2, 3):
             device(k, "")
@@ -87,7 +90,7 @@ def draw(model, hot, way, seed):
     elif way == "from inside, three":
         whole("s", "", "")
         for k in (1, 2, 3):
-            device(k, "", at="s")
+            device(k, "", "s")
     read += [f"v({node})" for node in ("t", "t1", "t2", "t3") if way != "inside, named" and re.search(rf"(?m)^[nx]\d .*\b{node}\b", "\n".join(cards))]
     text = f".model x TYPE {card}\n" + "\n".join(cards) + "\n"
     form = re.sub(r"(?m)^n(\d)", rf"{letter}\1", text) if own and letter else None
@@ -127,6 +130,8 @@ def theirs(text, read, analysis, celsius, model):
             done = subprocess.run([NG, "-b", "n.sp"], cwd=folder, capture_output=True, text=True, timeout=60, errors="replace")
         except subprocess.TimeoutExpired:
             return "no end in 60 s"
+        if "singular matrix" in done.stdout + done.stderr:  # a cold card leaves its named node to nobody there, and what follows is luck
+            return "singular"
         if not os.path.exists(folder + "/n.txt"):
             return " / ".join(re.findall(r".*(?:rror|failed|nknown).*", done.stdout + done.stderr)[:2])[:150] or "nothing"
         return [[float(value) for value in line.split()] for line in open(folder + "/n.txt") if line.strip()]
@@ -173,11 +178,14 @@ def main():
             read = ["onoise_spectrum"]
         found, due = ours(OURS, text, analysis, celsius, kinds[model]), theirs(text, read, analysis, celsius, model)
         letter = ours(OURS, form, analysis, celsius, {"bsimcmg_va": "nmos level=72"}.get(model, model)) if form else None
-        return job, text, read, found, due, letter, ours(BEFORE, text, analysis, celsius, kinds[model]) if BEFORE else None
+        # A cold transistor feels nothing of that node: the same deck with the word taken out of its cards has the same currents.
+        without = re.sub(rf"(?m)^(n\d(?: \S+){{{3 if model == 'r3_cmc' else 4}}}) \S+ x\b", r"\1 x", text)
+        bare = None if hot or way == "shared with the other kind" or without == text else ours(OURS, without, analysis, celsius, kinds[model])
+        return job, text, read, found, due, letter, bare, ours(BEFORE, text, analysis, celsius, kinds[model]) if BEFORE else None
 
     tally, faults, shown, worst, rises = collections.defaultdict(collections.Counter), 0, collections.Counter(), 0.0, collections.defaultdict(list)
     with ThreadPoolExecutor(8) as pool:
-        for (model, hot, way, seed, analysis, celsius), text, read, found, due, letter, before in pool.map(ask, jobs):
+        for (model, hot, way, seed, analysis, celsius), text, read, found, due, letter, bare, before in pool.map(ask, jobs):
             kind = analysis.split()[0]
             bad = []
             if isinstance(due, str):
@@ -199,6 +207,12 @@ def main():
                 tally[model, hot, way]["letter: same" if same else "letter: OTHER"] += 1
                 if not same:
                     bad.append("not the bits of the letter's own form")
+            if isinstance(bare, dict) and isinstance(found, dict):
+                told = [name for name in found if name in bare and re.match(r"[iv]\(v?c\d|onoise_spectrum", name)]
+                same = told and all(abs(float(x) - float(y)) <= 1e-6 * abs(float(y)) + 1e-15 for name in told for x, y in zip(found[name], bare[name]))
+                tally[model, hot, way]["without the word: same" if same else "without the word: OTHER"] += 1
+                if not same:
+                    bad.append("not as with the word taken out")
             if isinstance(before, dict) and way not in ("left out", "inside, left out", "three, left out", "three, mixed", "from inside, three"):
                 tally[model, hot, way]["before: same" if before == found else "before: OTHER"] += 1
                 if before != found:
