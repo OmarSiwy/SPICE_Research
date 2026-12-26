@@ -20,6 +20,7 @@ read.plain	check	plain.cir
 read.called	check	called.cir	
 typed.names	command	names.cir	
 typed.found	command	found.cir	
+typed.saved	command	saved.cir	
 typed.measured, raw	command	measured.cir	format=raw
 typed.logic_10k_awake.tran	command	logic_10k_awake.tran.cir	
 typed.logic_1k.tran	command	logic_1k.tran.cir	
