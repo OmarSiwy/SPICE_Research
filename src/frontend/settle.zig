@@ -9,7 +9,7 @@
 //! at every frequency. What a period's own spectrum foretells was tried and
 //! is not good enough (`research/periodic/rough.py`). Who types a number
 //! gets it, and a warning by the same comparison.
-//! Cites: docs/DECISIONS.md NL33.
+//! Cites: docs/DECISIONS.md NL35.
 //!
 //! Contents:
 //! - `pub const Asked = struct`: what is known of a noise before its sweep.

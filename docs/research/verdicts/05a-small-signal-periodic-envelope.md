@@ -196,7 +196,7 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Reasoning.** 32 was nobody's measure: the noise of two inverters in level 1 was 48% off with it. The half first, for it costs a quarter of a period and settles 14 of 21 circuits for the noise and 17 for the sidebands. In the reader, ahead of the session, so the core has no line of it.
 - **Assumed; does it still hold?** That an answer which no longer moves is right. No case of 42 spoke against it; an edge that all of the numbers miss alike would.
 - **Improve or reopen.** The period is solved again by the run itself: its samples could be handed on. More than 100 want cheaper transforms.
-- **Evidence.** measured; built, 26 December 2026, against 256 harmonics by a line set before the code. `research/periodic/settled.py`, `settled-1.txt`; [DECISIONS NL33](../../DECISIONS.md). Code: `src/frontend/settle.zig`; `tests/frontend/periodic.zig`.
+- **Evidence.** measured; built, 26 December 2026, against 256 harmonics by a line set before the code. `research/periodic/settled.py`, `settled-1.txt`; [DECISIONS NL35](../../DECISIONS.md). Code: `src/frontend/settle.zig`; `tests/frontend/periodic.zig`.
 
 ### hb-spectrum Harmonics foretold by a spectrum: DISCARDED
 
