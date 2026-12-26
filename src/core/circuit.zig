@@ -5,11 +5,10 @@
 //! with the step size. A batch may merge some of its device's unknowns
 //! into others (a series resistance of zero, VerA's collapse): a merged
 //! unknown shares its root's unknown, and only the unmerged internal
-//! unknowns are unknowns of the circuit. Classes are index sets, not an ordering: every
-//! unknown is linear-only or device-touched, a capacitor between two nodes
+//! unknowns are unknowns of the circuit. A capacitor between two nodes
 //! is a coupling capacitor and sits apart from the ones to ground, and each
 //! batch says which of the two value planes it stamps. Instances of a batch
-//! with bit-equal declared inputs share a class and a representative. A
+//! with bit-equal declared inputs share a class. A
 //! voltage source has a shape over time (`waveform.zig`); its value at
 //! t = 0 is the one an operating point solves at.
 //! This file knows no device model: a batch is a tag, counts and columns.
@@ -144,9 +143,6 @@ pub const Batch = struct {
     values: []const f64,
     /// The class of each instance, dense from zero in order of first appearance.
     class_of: []const u32,
-    /// The lowest instance of each instance's class: where a shared
-    /// evaluation is read from.
-    representative: []const u32,
 
     /// The node of terminal `index` of every instance.
     /// Asserts that `index < terminal_count`.
@@ -249,18 +245,11 @@ pub const Circuit = struct {
     resistors: Resistors,
     grounded_capacitors: GroundedCapacitors,
     coupling_capacitors: CouplingCapacitors,
-    /// Unknowns no iteration-plane batch touches, ascending: the part of
-    /// the system that is linear and can be torn, reduced or factored once.
-    linear_only: []const UnknownId,
-    /// Unknowns that are a terminal or an internal unknown of an
-    /// iteration-plane batch, ascending.
-    device_touched: []const UnknownId,
     /// The temperature its resistors make their thermal noise at; who builds it for another than 27 degrees sets it. A device has its own on its card.
     kelvin: f64 = 300.15,
 
     /// Frees everything the circuit owns. Invalidates every slice and batch view.
     pub fn deinit(circuit: *Circuit) void {
-        assert(circuit.linear_only.len + circuit.device_touched.len == circuit.unknown_count);
         circuit.arena.deinit();
         circuit.* = undefined;
     }
@@ -439,7 +428,6 @@ pub const Builder = struct {
             .terminals = terminals,
             .values = values,
             .class_of = &.{},
-            .representative = &.{},
         };
         builder.filling[id.index()] = .{
             .terminals = terminals,
@@ -489,38 +477,6 @@ pub const Builder = struct {
         }
         assert(unknown_count <= handles.index_max);
 
-        const touched = try scratch.alloc(bool, @intCast(unknown_count));
-        defer scratch.free(touched);
-        @memset(touched, false);
-        var touched_count: u32 = 0;
-        for (batches, first_internal) |shape, first| {
-            if (shape.plane != .iteration) continue;
-            for (shape.terminals) |terminal| {
-                if (terminal == ground or touched[terminal.index()]) continue;
-                touched[terminal.index()] = true;
-                touched_count += 1;
-            }
-            const internals = shape.ownedCount() * shape.instance_count;
-            @memset(touched[first..][0..internals], true);
-            touched_count += internals;
-        }
-
-        const device_touched = try memory.alloc(UnknownId, touched_count);
-        const linear_only = try memory.alloc(UnknownId, @as(usize, @intCast(unknown_count)) - touched_count);
-        var next_touched: u32 = 0;
-        var next_linear: u32 = 0;
-        for (touched, 0..) |flag, unknown| {
-            if (flag) {
-                device_touched[next_touched] = .from(unknown);
-                next_touched += 1;
-            } else {
-                linear_only[next_linear] = .from(unknown);
-                next_linear += 1;
-            }
-        }
-        assert(next_touched == device_touched.len);
-        assert(next_linear == linear_only.len);
-
         // Fallible work is done before the first batch row changes.
         const classes = try memory.alloc(Classes, batches.len);
         for (batches, builder.filling[0..batches.len], classes) |shape, columns, *result| {
@@ -528,7 +484,6 @@ pub const Builder = struct {
         }
         for (batches, classes, first_internal) |*shape, result, first| {
             shape.class_of = result.class_of;
-            shape.representative = result.representative;
             shape.class_count = result.count;
             shape.first_internal = if (shape.ownedCount() == 0) .none else .from(first);
         }
@@ -559,8 +514,6 @@ pub const Builder = struct {
                 .b = builder.coupling.column(.b),
                 .farads = builder.coupling.column(.farads),
             },
-            .linear_only = linear_only,
-            .device_touched = device_touched,
         };
         builder.* = undefined;
         return circuit;
@@ -586,7 +539,7 @@ const RowId = handles.Handle("linear_row");
 const Filling = struct { terminals: []NodeId, values: []f64, filled: u32, class_fields: u64 };
 
 /// The classes of one batch.
-const Classes = struct { class_of: []const u32, representative: []const u32, count: u32 };
+const Classes = struct { class_of: []const u32, count: u32 };
 
 comptime {
     assert(@sizeOf(NodeId) == 4);
@@ -598,11 +551,12 @@ comptime {
 /// Groups the instances of `shape` by the bits of the fields in
 /// `class_fields`. Classes are numbered in order of first appearance, so
 /// instance 0 is always class 0. O(n log n) in the instance count; the
-/// result lives in `memory`, the sort's index array in `scratch`.
+/// result lives in `memory`, the sort's arrays in `scratch`.
 fn classify(memory: Allocator, scratch: Allocator, shape: Batch, class_fields: u64) Allocator.Error!Classes {
     const count = shape.instance_count;
     const class_of = try memory.alloc(u32, count);
-    const representative = try memory.alloc(u32, count);
+    const leaders = try scratch.alloc(u32, count);
+    defer scratch.free(leaders);
     const order = try scratch.alloc(u32, count);
     defer scratch.free(order);
     for (order, 0..) |*slot, index| slot.* = @intCast(index);
@@ -637,13 +591,13 @@ fn classify(memory: Allocator, scratch: Allocator, shape: Batch, class_fields: u
 
     // Each run of equal keys is one class, led by its lowest instance.
     for (order, 0..) |member, position| {
-        representative[member] = if (position > 0 and key.compare(order[position - 1], member) == .eq)
-            representative[order[position - 1]]
+        leaders[member] = if (position > 0 and key.compare(order[position - 1], member) == .eq)
+            leaders[order[position - 1]]
         else
             member;
     }
     var class_count: u32 = 0;
-    for (representative, 0..) |leader, member| {
+    for (leaders, 0..) |leader, member| {
         assert(leader <= member);
         if (leader == member) {
             class_of[member] = class_count;
@@ -654,7 +608,7 @@ fn classify(memory: Allocator, scratch: Allocator, shape: Batch, class_fields: u
     }
     assert(class_count <= count);
     assert(count == 0 or class_count >= 1);
-    return .{ .class_of = class_of, .representative = representative, .count = class_count };
+    return .{ .class_of = class_of, .count = class_count };
 }
 
 // ---- tests ----
@@ -747,15 +701,6 @@ test "a built circuit holds its nodes, tables, batches and unknowns as they were
     try testing.expectEqual(UnknownId.from(6), nonlinear.internal(0, 2));
 }
 
-test "unknowns split into linear-only and device-touched by the iteration-plane batches" {
-    // Oracle: by hand. Only the nonlinear batch touches: node `out` (2) and its internal
-    // unknowns 4 to 6. The linear batch on `in` and `mid` touches nothing.
-    var circuit = try buildSample(testing.allocator);
-    defer circuit.deinit();
-    try testing.expectEqualSlices(UnknownId, &.{ .from(2), .from(4), .from(5), .from(6) }, circuit.device_touched);
-    try testing.expectEqualSlices(UnknownId, &.{ .from(0), .from(1), .from(3) }, circuit.linear_only);
-}
-
 test "instances share a class exactly when their class fields agree bit for bit" {
     // Oracle: every pair compared field by field, which uses no sort and no class id.
     const gpa = testing.allocator;
@@ -784,22 +729,22 @@ test "instances share a class exactly when their class fields agree bit for bit"
         defer circuit.deinit();
         const shape = circuit.batches[0];
 
-        var leaders: u32 = 0;
+        var classes: u32 = 0;
         for (0..count) |a| {
-            try testing.expect(shape.representative[a] <= a);
-            try testing.expectEqual(shape.class_of[a], shape.class_of[shape.representative[a]]);
-            leaders += @intFromBool(shape.representative[a] == a);
+            var seen = false;
             for (0..a) |b| {
                 var agree = true;
                 for ([_]u8{ 0, 2 }) |index| {
                     agree = agree and @as(u64, @bitCast(shape.field(index)[a])) == @as(u64, @bitCast(shape.field(index)[b]));
                 }
                 try testing.expectEqual(agree, shape.class_of[a] == shape.class_of[b]);
-                try testing.expectEqual(agree, shape.representative[a] == shape.representative[b]);
+                seen = seen or agree;
             }
+            // Classes are numbered as they appear.
+            if (!seen) try testing.expectEqual(classes, shape.class_of[a]);
+            classes += @intFromBool(!seen);
         }
-        try testing.expectEqual(shape.class_count, leaders);
-        if (count > 0) try testing.expectEqual(@as(u32, 0), shape.class_of[0]);
+        try testing.expectEqual(shape.class_count, classes);
     }
 }
 

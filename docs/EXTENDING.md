@@ -21,7 +21,7 @@ Where a new thing goes, what it must define, and what must not change. One page;
 | A transistor kernel for a card | `.on_card = true` on its shape in `build/shapes.zig`: a straight-line kernel without state or inner nodes | none | `tests/card_oracle.zig` |
 | A linear solver | a member of the closed union in `src/solver/linear/direct.zig` | its switches; the compiler lists them | the shared residual tests |
 | An integrator | there is one, `src/solver/integrate/coefficients.zig`; a second needs a case it wins at equal error (DECISIONS SC15) | the clock's grid | observed order on RC and RLC |
-| A method the planner may choose | a tag of `plan.Item` with its class and admission rule | `class`, `admits`, `combine` | its own oracle, and a session that reaches it **without a pin** |
+| A method the planner may choose | a tag of `plan.Item` with its row: class, proof and admission rule | `row`, `combine` | its own oracle, and a session that reaches it **without a pin** |
 | A module | one entry in `build/modules.zon` | none | the build refuses an import that points up |
 
 ## What a file must define
@@ -31,11 +31,10 @@ Where a new thing goes, what it must define, and what must not change. One page;
 | Name | What it says |
 |---|---|
 | `name`, `Params` | what the user asks for; one plain struct a query |
-| `schema(circuit)` | the columns it publishes |
 | `requires` | the capabilities it needs from the technique, the solver and the devices (R1 to R11) |
 | `default_technique` | the technique it runs on unless the user pins another |
 | `forms_lane_batches`, `family` | whether its queries run side by side, and how the planner prices them |
-| `iterations_estimate`, `evaluations(params, circuit)` | the planner's estimates |
+| `iterations_estimate` | the planner's estimate |
 | `depends(params)` | the queries that must run first |
 | `run(technique, gpa, context, lanes, table, outcome)` | solves one batch and writes each lane's row |
 

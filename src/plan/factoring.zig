@@ -1,5 +1,5 @@
 //! The choices that shape the factor's matrix: which unknowns are in it and
-//! in what order they are eliminated. The features' counts, the contract
+//! in what order they are eliminated. The features' counts
 //! and the pins in; one choice each out, with its class and its reason.
 //! What the symbolic step already did for the whole session (`run`'s
 //! admission) is a feature here: the plan says it and refuses a pin it
@@ -10,7 +10,7 @@
 //! - `pub fn Choice(comptime T: type) type`: one choice as it is decided.
 //! - `pub fn unknownsOf(features: *const Features, overrides: Overrides) Error!Choice(planning.Unknowns)`
 //! - `pub fn orderingByCounts(choice: Choice(planning.Ordering), features: *const Features) Choice(planning.Ordering)`
-//! - `pub fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combination, features: *const Features, contract: Contract, overrides: Overrides) Error!Choice(planning.Ordering)`
+//! - `pub fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combination, features: *const Features, overrides: Overrides) Error!Choice(planning.Ordering)`
 //! - `pub fn pricedUnder(features: *const Features, ordering: planning.Ordering) Features`
 
 const std = @import("std");
@@ -21,7 +21,6 @@ const registered = @import("registered.zig");
 const Features = @import("features.zig").Features;
 const Error = @import("place.zig").Error;
 const Class = registered.Class;
-const Contract = registered.Contract;
 const Reason = planning.Reason;
 const Overrides = planning.Overrides;
 
@@ -36,14 +35,13 @@ pub fn Choice(comptime T: type) type {
 /// eliminates in another order. A pin the step could not meet is refused.
 pub fn unknownsOf(features: *const Features, overrides: Overrides) Error!Choice(planning.Unknowns) {
     if (features.fixed_nodes == .taken_out) return .{ .value = .reduced, .class = .rounding, .reason = if (overrides.unknowns == null) .sources_fix_nodes else .pinned };
-    if (overrides.unknowns == .reduced) return if (features.fixed_nodes == .contract_forbids) error.PinForbidden else error.PinNotApplicable;
+    if (overrides.unknowns == .reduced) return error.PinNotApplicable;
     if (overrides.unknowns == .whole) return .{ .value = .whole, .reason = .pinned };
     return .{ .value = .whole, .reason = switch (features.fixed_nodes) {
         .taken_out => unreachable,
         .none => .no_source_fixes_a_node,
         .read_whole => .matrix_read_whole,
         .mesh_may_tear => .mesh_may_tear,
-        .contract_forbids => .contract_forbids,
         .other_solver => .not_applicable,
     } };
 }
@@ -66,7 +64,7 @@ pub fn orderingByCounts(choice: Choice(planning.Ordering), features: *const Feat
 /// transient or a warm sweep, on the host, replayed. It never reads the
 /// lane count: a lane of a batch has the order, and so the bits, of its run
 /// alone (DECISIONS SO7). A pin takes any Newton analysis.
-pub fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combination, features: *const Features, contract: Contract, overrides: Overrides) Error!Choice(planning.Ordering) {
+pub fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combination, features: *const Features, overrides: Overrides) Error!Choice(planning.Ordering) {
     const pinned = overrides.ordering == .independent_sets;
     if (!pinned and filling.value != .minimum_degree) return filling;
     if (overrides.ordering != null and !pinned) return filling;
@@ -78,7 +76,6 @@ pub fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combin
     if (pinned and !steps) return .{ .value = .minimum_degree, .reason = .not_applicable };
     if (pinned and !admitted) return error.PinNotApplicable;
     if (!admitted) return filling;
-    if (!contract.allows(.rounding)) return if (pinned) error.PinForbidden else .{ .value = filling.value, .class = filling.class, .reason = .contract_forbids };
     return .{ .value = .independent_sets, .class = .rounding, .reason = if (pinned) .pinned else .rows_alike };
 }
 

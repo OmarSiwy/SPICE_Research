@@ -370,7 +370,6 @@ pub fn solveDense(order: usize, matrix: []f64, rhs: []f64) error{Singular}!f64 {
 
 
 comptime {
-    assert(core.precision.allowed(.answer, .double));
     assert(@as(u64, unknowns_max) * unknowns_max <= std.math.maxInt(u32));
 }
 

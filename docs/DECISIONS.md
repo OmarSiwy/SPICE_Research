@@ -366,6 +366,7 @@ comparison of the suite (worker counts, widths, lanes) is fully bitwise,
 NaN bits included, because it compares one loop with itself.
 
 **D17. Instance classes are computed at `finish` and not used yet.**
+(The wave-order start reads `class_of` since ST5; `representative`, which nothing read, went on 26 December 2026.)
 `class_of` and `representative` exist for P2; nothing evaluates once per
 class until P2 is built, and its key also needs the unknowns read and the
 state (brief 2.5 item 6).
@@ -424,6 +425,7 @@ order, never by completion order, is the upgrade once the bench shows idle
 workers in `schedule`.
 
 **S3. A lane family is (analysis, sparsity pattern); its population is the whole session's.**
+(Since 26 December 2026 the analysis alone: a session has one circuit, and so one pattern.)
 Rows of one analysis on one pattern in one wave form one batch, cut at
 `lanes_max` (default 16,384, the brief's largest lane count) in row order.
 Every batch reports the family's size over the session, which is the
@@ -499,9 +501,10 @@ pin (`PinForbidden`); the planner never chooses such a card on its own.
 The bound is the float format's (about 8.4e6), not an accuracy number of
 this core (brief 6.1 and 6.12). Unknown condition: double.
 
-**P9. Periodic steady state: shooting by default, harmonic balance on a linear hint or a pin.**
+**P9. Periodic steady state: shooting by default, harmonic balance on a pin.**
 Brief 6.4. Shooting brings the time integrator with it; harmonic balance
-does not.
+does not. (The hint "linear" that chose it too went on 26 December 2026: nothing
+ever gave one. `Circuit.isLinear` would, if a linear circuit's steady state is asked for often.)
 
 **P10. No consumer for "price an f64 divide or square root as 8 multiplies on H1".**
 Every price here is a measured row times a count; nothing prices a kernel
@@ -528,6 +531,8 @@ other half's field does not compile. Alternative: both write one `*Plan`,
 where only review keeps `locate` off the combination.
 
 **S6. The run executes each pattern's symbolic work itself, once, before the pattern's first batch.**
+(Since 26 December 2026 the spine takes that step once, before the run of the schedule: `Spine.symbolic`, for a session has one
+pattern. The list the schedule kept, `symbolicOf`, never held more than one entry. It is wanted again with a second circuit in a session.)
 The schedule lists it per wave (`symbolicOf`), and `run` calls the caller's
 `runSymbolic` for each, with the rule of S4: fewer steps than workers run
 one after another, each with the whole pool. The spine then has no wave
@@ -808,6 +813,7 @@ an open gap. Alternative: Zig's skip error, which the method forbids; or
 one marker per test file, which spreads the list.
 
 **R2. A6 and S4 are contracts in `src/solver/integrate/`, not files of `src/analysis/`.**
+(A6 is `src/analysis/tnoise.zig` since TN1; S4's empty contract went on 26 December 2026, see P13.)
 The task brief allows registered-item files in both. An analysis file joins
 a registry the spine instantiates for every query (`run.Parameters`,
 `Spine.batch`), and its requirement codes must be met by the combination at
@@ -820,8 +826,9 @@ Alternative: analysis files with stub `run`s, which needs spine changes and
 a requirement set that lies.
 
 **R3. `events` is a module of its own, below `solver`, importing `core` only.**
-It owns the committed state planes, breakpoints, located events and their
-scope (brief 4.1). The integrators read its `View` and its cubic, so
+It owns the committed state planes, breakpoints and located events (brief
+4.1; the read-only `View`, the partitions and the event records nobody read
+went on 26 December 2026). The integrators read its cubic, so
 `solver` imports it; nothing in `events` needs a solver. Its crossing input
 is a plain cubic, not the dense-output type, so the two stay apart.
 
@@ -1939,7 +1946,10 @@ recorded; where an earlier entry holds it, this names it.
 - **6.3** (which classes the planner picks alone): any registered item that
   meets its own oracle (`Contract.proven`) and whose class is within the
   contract's ceiling, and rounding-class solve forms on a card; `.reference`
-  restricts to exact (ARCHITECTURE section 14, `plan.Contract`).
+  restricts to exact (ARCHITECTURE section 14, `plan.Contract`). The contract
+  went on 26 December 2026, for only tests set it: `Item.row` says of
+  each item what its list said. It is wanted again when somebody asks for a run on exact levers
+  alone and pins (`linear=sparse_lu`, `sweep=cold`, `unknowns=whole`) are too many to write.
 - **6.4** (analysis or solver): P9; periodic steady state is the analysis,
   shooting and harmonic balance its solvers.
 - **6.5** (ngspice parity as an oracle): no. The oracles are the
@@ -3841,6 +3851,8 @@ sensitivity column per unknown; affordable at a few stages, left for the
 next phase.
 
 **P13. S4 stays a known gap.**
+(Gone from the source on 26 December 2026, for it had no body and stood where none can be written. It is wanted again,
+as an analysis over `periodic.Balance`, when a loop with an oscillator is asked for: 127 Newton iterations against 6,281 on round 3's toy.)
 What remains: the warped envelope is harmonic balance with the slow axis's
 BDF2 companion (`w1 q_n + history_n` added to every sample's residual and
 `w1 C_n` to its diagonal blocks) and `w` an unknown per slow step with the

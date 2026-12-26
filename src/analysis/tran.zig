@@ -39,9 +39,7 @@
 //! - `pub const Crossing = struct`: a level a node's crossing of is an event.
 //! - `pub const Params = struct`: one transient.
 //!     - `pub fn corner(params: Params) f64`
-//! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn evaluations(params: Params, circuit: *const Circuit) u64`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
@@ -152,26 +150,12 @@ pub const Params = struct {
 /// The most attempts one lane batch may take before a bug is assumed.
 const attempts_max = 1 << 32;
 
-/// What a transient publishes on `circuit`: the time, then one column per unknown, but where its row names those it keeps.
-pub fn schema(circuit: *const Circuit) core.QuerySchema {
-    assert(circuit.unknown_count >= 1);
-    return .{ .kind = .tran, .columns = circuit.unknown_count + 1, .portless = false, .plotname = "Transient Analysis", .scale = "time" };
-}
-
 /// A transient from an operating point needs that point first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
     return switch (params.start) {
         .operating_point => |row| .{ .analyses = .{ "op", "", "", "" }, .params = .{ row, 0, 0, 0 }, .count = 1 },
         .initial => .{},
     };
-}
-
-/// The device evaluations one row is expected to cost.
-pub fn evaluations(params: Params, circuit: *const Circuit) u64 {
-    _ = params;
-    var instances: u64 = 0;
-    for (circuit.batches) |batch| instances += batch.instance_count;
-    return instances * iterations_estimate;
 }
 
 /// The waveform of one row: the time and every unknown, or those the row
