@@ -5083,7 +5083,8 @@ of 0.1 ns in a run of 20 s, which had no end on `main` either and has 59 points 
 gives up there with 8 points. ngspice goes on in both runs, for its first step goes over the pulse and its source stands at 0 V all the way (SC20).
 *At the end, on 83910162:* the bytes of 137 open runs and 5 long ones against `main` 318dc55f, on one thread, are the same, and of 21 held out. The endless decks end in 0.01 to 0.3 s, the load in a run of
 1 s and the RC in 20 s with them, whose wave has the pulse's 1 V; so do the larger decks of `rivals`' that had no end, a struck tank in 20 to 70 s and 2,000 bits in 200 s. The three runs of attoseconds
-complete, 9.5e5 times the limit away; the nearest healthy run `rivals` found stands at 8.6 times (a ring oscillator put to sleep), and none was broken off.
+complete, 9.5e5 times the limit away; of the healthy runs `rivals` looked for near it none was broken off: a ring oscillator put to sleep after 20 us stands at 6.2 times in a run of
+12 s, 20,000 corners a picosecond apart in one of 1 s at 6.9, a struck tank in one of 70 s at 8.6. They are nearer than the ten asked of the open decks. The ring gave up on `main` from 15 s on, for want of a shorter step.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
