@@ -17,6 +17,7 @@
 //!     - `pub fn string(cursor: *Cursor) []const u8`
 //!     - `pub fn item(cursor: *Cursor) ?Item`
 //!     - `pub fn skipValue(cursor: *Cursor) void`
+//!     - `pub fn another(cursor: *Cursor) bool`
 //!     - `pub fn skipUnbroken(cursor: *Cursor) void`
 //!     - `pub fn insideName(cursor: *Cursor) ?[]const u8`
 //!     - `pub fn skipEnclosed(cursor: *Cursor, open: u8, close: u8) void`
@@ -153,6 +154,13 @@ pub const Cursor = struct {
                 }
             },
         };
+    }
+
+    /// Whether a list goes on, the cursor then at its next value: behind a comma, or behind a blank where a number or an
+    /// expression begins, as ngspice reads `ic=1 0 2`.
+    pub fn another(cursor: *Cursor) bool {
+        const is_told = cursor.take(',');
+        return std.mem.findScalar(u8, "0123456789.+-{'\"", cursor.peek()) != null or is_told;
     }
 
     /// Moves past one value where ngspice ends it on a card of several and on a call: at the first blank or comma that
