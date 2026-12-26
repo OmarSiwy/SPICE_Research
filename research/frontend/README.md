@@ -27,7 +27,6 @@ What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan
 | `ihp.py` | IHP's 130 nm kit, each device from its corner file against ngspice with the kit's own PSP |
 | `makers.py` | ten parts of five makers, written for PSpice, from ngspice's own examples: at rest, small signal and transient against ngspice in its PSpice mode |
 | `refusals.py` | why other people's netlists are not read: `circuit-spice check` over a folder of them, the reasons counted |
-| `prototype.zig` | the throwaway the plan's timings come from: the masks, the names in one table and in shards, with and without prefetch, beside a plain reader |
 | `decks/sky130_inverter.sp` | two transistors of SkyWater's 130 nm process |
 
 ```sh

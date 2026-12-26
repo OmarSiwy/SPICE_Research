@@ -2,7 +2,7 @@
 
 How a netlist's text becomes a circuit (`src/frontend/`). Plan and sizes: [FRONTEND](../../FRONTEND.md). Ledger: [ideas.tsv](../ideas.tsv).
 
-Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig`, which reads text into tables and builds no circuit.
+Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig` of 3dbc33f5, which read text into tables and built no circuit; it is gone since 26 December 2026.
 
 ### nl-masks Words of a netlist by bit masks: TAKEN
 
@@ -25,7 +25,7 @@ Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig`,
 - **What it is.** Hash twelve names ahead and prefetch their slots.
 - **Reasoning.** 7% faster to 10% slower on three decks: the table of a small deck is in the cache, and a large one is better cut into shards that are.
 - **What would improve or reopen it.** A table that cannot be cut and does not fit the last cache.
-- **Best number.** 0.93 to 1.10 of the time (measured, prototype). **Where:** `research/frontend/prototype.zig`.
+- **Best number.** 0.93 to 1.10 of the time (measured, prototype). **Where:** `research/frontend/prototype.zig` of 3dbc33f5.
 - **On a card.** Closed, argued: a card has no such table.
 
 ### nl-shards Names in shards, one worker a shard: OPEN
@@ -33,7 +33,7 @@ Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig`,
 - **What it is.** References are dealt by hash into shards that fit the second cache; each shard numbers its own names by first appearance and a prefix sum makes them ranks of the whole.
 - **Reasoning.** Same numbers as one table, checked in every run of the prototype; pays from about 10 MB of text.
 - **What would improve or reopen it.** Build it when a user's deck passes 10 MB; kill if reading is under a tenth of that deck's run anyway.
-- **Best number.** `ibmpg6`: 302 to 107 ms on four cores, 264 on one; no gain at 2 MB (measured, prototype). **Where:** `research/frontend/prototype.zig`.
+- **Best number.** `ibmpg6`: 302 to 107 ms on four cores, 264 on one; no gain at 2 MB (measured, prototype). **Where:** `research/frontend/prototype.zig` of 3dbc33f5.
 - **On a card.** Closed, argued: as nl-keys.
 
 ### nl-handover The first circuit handed to the first run: OPEN
