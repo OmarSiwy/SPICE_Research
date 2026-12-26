@@ -73,6 +73,8 @@ python3 tools/check_style.py src tests bench tools build build.zig
 for step in "${together[@]}"; do if [ "$step" = "corpus and kits" ]; then one "$step" netlists & else one "$step" build "$step" & fi; done
 for _ in "${together[@]}"; do wait -n || { stop; wait || true; exit 4; }; done
 for step in ${alone[@]+"${alone[@]}"}; do
+  # The last step counts page faults, and on a full machine it repeated itself for half an hour (gates 149 to 151): new long jobs wait while it runs.
+  if [ "$step" = hotpath ]; then for slot in 5 6 7 8 9 10 11; do ( exec 9> "$d/slots/$slot"; flock 9; while kill -0 $$ 2>/dev/null; do sleep 2; done ) & done; fi
   s=$(date +%s); passed=1; build "$step" > /tmp/gate.log 2>&1 || passed=0
   # Page faults alone: void while some process waited for memory (the kernel's own count, over 10 ms of it), for then pages are
   # taken from everybody; run again when it is quiet, ten times at most. In a quiet run they are a fault of ours, and it takes two.

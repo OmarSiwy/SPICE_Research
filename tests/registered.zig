@@ -22,7 +22,6 @@ const plan = @import("plan");
 const files = .{
     solver.linear.nested_dissection,
     solver.linear.torn_krylov,
-    solver.nonlinear.bypass,
     solver.nonlinear.wave_order,
     solver.linear.held,
     solver.nonlinear.budget,

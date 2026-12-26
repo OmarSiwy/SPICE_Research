@@ -32,7 +32,7 @@ const Shape = @import("kept_shape.zig").Shape;
 const nodes_max = @import("kept_shape.zig").nodes_max;
 const sides_max = @import("kept_shape.zig").sides_max;
 const Stage = @import("stage.zig").Stage;
-const turned = @import("turned.zig").turned;
+const learned = @import("made.zig").learned;
 const budget = solver.nonlinear.budget;
 const directions = budget.directions;
 const rows = budget.rows;
@@ -276,31 +276,17 @@ pub const Transistors = struct {
 
     /// What four elements evaluated with their terminals at `stood`, whose potentials are `volts`, show of their curvature, into the kept planes.
     inline fn learn(own: *const Transistors, comptime nodes: usize, elements: *const [4]u32, stood: [directions]Four.V, volts: [rows]Four.V, now: *const inner.Device(nodes), before: *const inner.Device(nodes)) void {
-        const shown = own.kept.shown[own.first..][0..own.elements];
-        var known: budget.Known(Four.V) = undefined;
         var move: [directions]Four.V = undefined;
+        var travelled: [directions]Four.V = undefined;
         inline for (0..directions) |k| {
             move[k] = stood[k] - inner.gathered(own.column(.of("at", k)), elements);
             scattered(own.column(.of("at", k)), elements, stood[k]);
-            known.travelled[k] = inner.gathered(own.column(.of("travelled", k)), elements);
-            var held: [4]@Vector(2 * rows, f32) = undefined;
-            inline for (&held, elements) |*of, element| of.* = shown[element][k];
-            const lanes = turned(4, 2 * rows, held);
-            inline for (0..rows) |r| {
-                known.current[k][r] = @floatCast(lanes[r]);
-                known.charge[k][r] = @floatCast(lanes[rows + r]);
-            }
+            travelled[k] = inner.gathered(own.column(.of("travelled", k)), elements);
         }
-        const weight = budget.learn(Four, own.kept.rule.?, &known, move, volts, shows(nodes, now), shows(nodes, before));
+        const weight = learned(own.kept.rule.?, own.kept.shown[own.first..][0..own.elements], elements, move, volts, &travelled, shows(nodes, now), shows(nodes, before));
         inline for (0..directions) |k| {
             scattered(own.column(.of("weight", k)), elements, weight[k]);
-            scattered(own.column(.of("travelled", k)), elements, known.travelled[k]);
-            var lanes: [2 * rows]@Vector(4, f32) = undefined;
-            inline for (0..rows) |r| {
-                lanes[r] = @floatCast(known.current[k][r]);
-                lanes[rows + r] = @floatCast(known.charge[k][r]);
-            }
-            inline for (elements, turned(2 * rows, 4, lanes)) |element, of| shown[element][k] = of;
+            scattered(own.column(.of("travelled", k)), elements, travelled[k]);
         }
     }
 

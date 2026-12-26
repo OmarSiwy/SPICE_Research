@@ -66,7 +66,7 @@
         // What a front end calls: how long its session will take here, the ways to run it, the calibration, the log's records.
         .{ .name = "advise", .path = "src/advise/root.zig", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "assembly", "registry", "circuits", "bench_cards", "plan", "forecast", "calibrate", "run" } },
         // The netlist reader: a front end like any other, which nothing above it is. It asks the modules it imports for what any front end may.
-        .{ .name = "frontend", .path = "src/frontend/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "plan", "run", "output" }, .link_libc = true },
+        .{ .name = "frontend", .path = "src/frontend/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "small_signal", "plan", "run", "output" }, .link_libc = true },
         // The documents a suite checks, embedded so that an edit to one reruns it.
         .{ .name = "documents", .path = "docs/documents.zig", .tested = false },
         // The bench beside the spine: runs a case of bench/, records its regions and names the weakest.
@@ -228,8 +228,6 @@
         .{ .path = "inner_nodes.zig" },
         // The production models through the mapping file: cards, contract claims, operating points against ngspice.
         .{ .path = "models.zig" },
-        .{ .path = "bypass/stage.zig", .probe = .in },
-        .{ .path = "bypass/spine.zig" },
         .{ .path = "static_pattern.zig" },
         .{ .path = "wave_lanes.zig" },
         .{ .path = "wave_order.zig" },
@@ -251,7 +249,7 @@
     // pinned because a side with more instructions but some packed ones is called NEGATIVE, and a real residue can be such a side.
     .codegen_pairs = .{
         "handle_index=IDENTICAL",       "lanes_select=FOLDED",       "lane_index=IDENTICAL",
-        "probe_off=FOLDED",             "rt_residual=EQUIVALENT",    "rt_residual_w4=IDENTICAL",
+        "probe_off=FOLDED",             "rt_linearize=EQUIVALENT",   "rt_linearize_w4=IDENTICAL",
         "exponential_w4=IDENTICAL",     "sum3_w4=IDENTICAL",         "multiply_w4=IDENTICAL",
         "dense_solve_w4=NEGATIVE",      "replay_solve_w4=NEGATIVE",
     },

@@ -145,6 +145,12 @@ fn storeOf(init: std.process.Init) !?[]const u8 {
     return try std.fs.path.join(arena, &.{ home, ".local", "share", "circuit-core" });
 }
 
+/// Says what is wrong with the dump at `path`, and ends with 2: the text is at fault, and not this program.
+fn refuse(path: []const u8, fault: description.Fault) noreturn {
+    if (fault.line == 0) std.debug.print("{s}: {s}\n", .{ path, fault.why }) else std.debug.print("{s}:{d}: {s}\n", .{ path, fault.line, fault.why });
+    std.process.exit(2);
+}
+
 /// Measures this machine and saves what it measured.
 fn calibrate(init: std.process.Init, arguments: Arguments, store: []const u8, writer: *std.Io.Writer) !void {
     const io = init.io;
@@ -175,7 +181,11 @@ fn simulate(init: std.process.Init, arguments: Arguments, store: []const u8, wri
         std.debug.print("name a circuit's dump; see circuit-core help\n", .{});
         return error.InvalidArgument;
     };
-    const parsed = try description.parse(arena, try std.Io.Dir.cwd().readFileAlloc(io, path, arena, .limited(file_max)));
+    var fault: description.Fault = .{};
+    const parsed = description.read(arena, try std.Io.Dir.cwd().readFileAlloc(io, path, arena, .limited(file_max)), &fault) catch |failure| {
+        if (failure == error.OutOfMemory) return failure;
+        refuse(path, fault);
+    };
     var circuit = try description.build(gpa, parsed);
     defer circuit.deinit();
 
@@ -183,7 +193,10 @@ fn simulate(init: std.process.Init, arguments: Arguments, store: []const u8, wri
     const log = try forecast.history.parse(gpa, arena, try readStored(init, store, log_name) orelse "");
     const known: advise.Known = .{ .calibration = &calibration, .hardware = try advise.hardwareNow(gpa, arena, io), .log = log.records };
 
-    var session = try description.sessionOf(arena, &circuit, parsed, &calibration.machine);
+    var session = description.sessionOf(arena, &circuit, parsed, &calibration.machine) catch |failure| switch (failure) {
+        error.OutOfMemory => return failure,
+        error.NoSource => refuse(path, .{ .line = parsed.analysis_line, .why = try arena.print("it sweeps a source that is not there: this dump has {d}, and the first is 0", .{circuit.voltage_sources.volts.len}) }),
+    };
     for (arguments.rest) |argument| if (!description.pin(&session.overrides, argument) and !try description.option(&session.accuracy, argument) and !try description.setting(arena, &session, argument)) {
         std.debug.print("'{s}' names no pin, option or setting\n", .{argument});
         return error.InvalidArgument;
