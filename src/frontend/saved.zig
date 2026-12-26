@@ -14,6 +14,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const device = @import("device");
 const Result = @import("core").Result;
+const names = @import("names.zig");
 const naming = @import("naming.zig");
 const plots = @import("plots.zig");
 const Evaluator = @import("expression.zig").Evaluator;
@@ -32,7 +33,7 @@ pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, boo
     var inside: std.StringHashMapUnmanaged(void) = .empty;
     var all = false;
     var names_some = false;
-    for (evaluator.outline.controls.items) |control| if (control.kind == .save or control.kind == .print or control.kind == .measure) {
+    for (evaluator.outline.controls.items) |control| if (control.kind == .save or control.kind == .probe or control.kind == .print or control.kind == .measure) {
         var cursor = evaluator.outline.files.at(control.rest);
         while (cursor.peek() != 0) {
             const place = cursor.place();
@@ -44,13 +45,18 @@ pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, boo
                 if (!(try inside.getOrPut(arena, column)).found_existing) try list.append(arena, .{ .column = column, .place = place });
                 continue;
             }
-            if (control.kind != .save) {
+            if (control.kind != .save and control.kind != .probe) {
                 cursor.at += 1;
                 continue;
             }
-            names_some = true;
+            // A `.probe` alone restricts nothing; beside a `.save` its names are kept too, as in ngspice.
+            names_some = names_some or control.kind == .save;
             if (cursor.take(',')) continue;
             const word = cursor.word();
+            if (control.kind == .probe and word.len != 0 and cursor.peek() != '(') {
+                if (!isAnalysis(word)) try evaluator.notes.warn(&evaluator.outline.files, .ignored, place, "'{s}' on a .probe is not read: it names 'v(node)' or 'i(source)'", .{word});
+                continue;
+            }
             if (std.ascii.eqlIgnoreCase(word, "all")) {
                 all = true;
                 continue;
@@ -71,6 +77,7 @@ pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, boo
         }
     };
     all = all or !names_some;
+    if (!all) try sayUnkept(evaluator, arena, list.items);
     // Beside `all`, only what is inside a device has to be looked for.
     if (all) for (list.items) |*one| {
         one.found = one.column[0] != '@';
@@ -189,4 +196,34 @@ pub fn sayMissing(evaluator: *Evaluator, arena: Allocator, saved: []const Saved)
 /// Whether hit `a`, the row that asks and the column, stands before `b`.
 fn isEarlier(_: void, a: [2]u32, b: [2]u32) bool {
     return if (a[0] != b[0]) a[0] < b[0] else a[1] < b[1];
+}
+
+/// Warns of each `.print` and `.plot` that names an output no `.save` keeps: a run without one has every output in its file.
+fn sayUnkept(evaluator: *Evaluator, arena: Allocator, saved: []const Saved) Allocator.Error!void {
+    var asked: naming.Asked = .{};
+    for (saved, 0..) |one, row| _ = try asked.put(arena, one.column, @intCast(row));
+    const files = &evaluator.outline.files;
+    for (evaluator.outline.controls.items) |control| if (control.kind == .print) {
+        var cursor = files.at(control.rest);
+        while (cursor.peek() != 0) {
+            const word = cursor.word();
+            // What stands between is a sign, a quote or an analysis; `par(` opens a formula with outputs in it, `2*v(a)`.
+            if (word.len == 0) cursor.at += 1;
+            var from = word.len;
+            while (from > 0 and std.ascii.isAlphabetic(word[from - 1])) from -= 1;
+            const letter = if (from == word.len) 0 else std.ascii.toLower(word[from]);
+            // `i(`, `v(`, and of a small signal `vm(` to `vdb(`; `int(` is a function.
+            if (!cursor.take('(') or !(letter == 'v' and word.len - from <= 3 or letter == 'i' and word.len - from == 1)) continue;
+            const one = cursor.called();
+            const column = try plots.columnOf(arena, letter, one.word);
+            if (one.word.len == 0 or names.isGround(names.of(one.word)) or asked.get(column) != null) continue;
+            try evaluator.notes.warn(files, .ignored, one.at, "'{s}' of this card is not in the file: beside a .save only what that names is kept", .{column});
+            break;
+        }
+    };
+}
+
+fn isAnalysis(word: []const u8) bool {
+    for ([_][]const u8{ "tran", "ac", "dc", "op", "noise" }) |known| if (std.ascii.eqlIgnoreCase(known, word)) return true;
+    return false;
 }

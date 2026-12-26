@@ -615,6 +615,35 @@ test "what is saved stands in the order it is asked for, each once" {
     }
 }
 
+test "beside a .save a .probe keeps its names too, and a .print whose outputs are not kept is told" {
+    // Oracle: the variables of ngspice 47's raw file on these decks; what is said, by hand.
+    const deck = "kept\nv1 a 0 sin(0 1 1meg)\nr1 a b 1k\nr3 b 0 1k\nh1 c 0 v1 10\nr2 c 0 1k\n{s}.tran 10n 100n\n";
+    for ([_]struct { []const u8, []const []const u8, ?[]const u8 }{
+        .{ ".save v(b)\n.probe v(c)\n", &.{ "time", "v(b)", "v(c)" }, null },
+        .{ ".probe v(c) i(v1)\n.save v(b)\n", &.{ "time", "v(c)", "i(v1)", "v(b)" }, null },
+        .{ ".save v(b)\n.probe tran v(c,b)\n", &.{ "time", "v(b)", "v(c)" }, null },
+        .{ ".probe v(c)\n", &.{ "time", "v(a)", "v(b)", "v(c)", "i(v1)", "i(h1)" }, null },
+        .{ ".save v(b)\n.probe v(nobody)\n", &.{ "time", "v(b)" }, "nothing called 'v(nobody)' to save" },
+        .{ ".save v(b)\n.probe alli\n", &.{ "time", "v(b)" }, "'alli' on a .probe is not read" },
+        .{ ".save v(b)\n.print tran v(b) v(c) v(a)\n", &.{ "time", "v(b)" }, "'v(c)' of this card is not in the file" },
+        .{ ".save v(b)\n.plot tran par('2*V(b)+i(v1)')\n", &.{ "time", "v(b)" }, "'i(v1)' of this card is not in the file" },
+        .{ ".save v(b)\n.print tran v(b) v(0)\n", &.{ "time", "v(b)" }, null },
+        .{ ".save all\n.print tran v(c)\n", &.{ "time", "v(a)", "v(b)", "v(c)", "i(v1)", "i(h1)" }, null },
+        .{ ".print tran v(c)\n", &.{ "time", "v(a)", "v(b)", "v(c)", "i(v1)", "i(h1)" }, null },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = (try answerWith(arena.allocator(), &notes, try std.mem.replaceOwned(u8, arena.allocator(), deck, "{s}", case[0]))).results[0];
+        try testing.expectEqual(case[1].len, told.varnames.len);
+        for (case[1], told.varnames) |due, name| try testing.expectEqualStrings(due, name);
+        try testing.expectEqual(@intFromBool(case[2] != null), notes.rows.items.len);
+        if (case[2]) |due| try testing.expect(std.mem.startsWith(u8, notes.rows.items[0].text, due));
+    }
+}
+
 test "a sum without braces among the coefficients of a poly is told, and nothing else there is" {
     // Oracle: ngspice 45 on `poly(1) (a,0) 1+2 3` at 2 V: 7, of 1 and 3; worked out it is 9. A number, its sign and its unit are plain.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

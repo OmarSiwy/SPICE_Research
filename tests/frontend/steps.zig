@@ -45,6 +45,7 @@ fn deckOf(kind: Kind) []const u8 {
         .initial => filter ++ ".ic v(b)={p/4}\n.tran 10n 0.5u uic\n",
         .nodeset => filter ++ ".nodeset v(b)={p/4}\n.op\n",
         .save => filter ++ "r2 b 0 {p*1k}\n.save v(b)\n.op\n",
+        .probe => filter ++ "r2 b 0 {p*1k}\n.save v(b)\n.probe i(v1)\n.op\n",
         .print => filter ++ "r2 b 0 {p*1k}\n.print op v(b)\n.op\n",
         .measure => filter ++ ".tran 10n 2u\n.meas tran level when v(b)={p/8} rise=1\n.meas tran share find v(b) at={p*0.3u}\n" ++
             ".meas tran most max v(b) from={p*0.2u} to={p*0.9u}\n.meas tran wait trig v(a) val={p/4} rise=1 targ v(b) val={p/8} rise=1\n.meas tran twice param='most*p'\n",
