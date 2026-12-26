@@ -186,10 +186,8 @@ pub const State = struct {
     event_time: f64 = std.math.nan(f64),
     /// Whether the run began once more, its first steps having failed: its first solve then forgets where the devices were given to stand.
     anew: bool = false,
-    /// The step the next attempt starts from, before any clip.
+    /// The step the next attempt starts from, before any clip; the attempt keeps it until its verdict.
     proposed: f64,
-    /// The step proposed before the attempt was clipped onto a breakpoint.
-    saved: f64,
     /// The last accepted step, and the one before it (ngspice's `CKTdeltaOld`).
     taken: f64,
     taken_before: f64,
@@ -207,7 +205,6 @@ pub const State = struct {
         return .{
             .order = if (lane.kind == .fixed and lane.method != .gear2) lane.method.order() else 1,
             .proposed = first,
-            .saved = first,
             // ngspice starts the history of steps at the longest step.
             .taken = lane.grid.step_max,
             .taken_before = lane.grid.step_max,
@@ -345,7 +342,6 @@ pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { Stat
     }
     next.step = clipped.step;
     next.lands = clipped.lands;
-    next.saved = state.proposed;
     assert(next.target <= lane.end + lane.grid.merge);
     assert(next.step > 0);
     const method: coefficients.Method = if (state.order == 1) .backward_euler else lane.method;
@@ -388,6 +384,8 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
         next.unresolved.places += @intFromBool(next.unresolved.places == 0 or state.time > next.unresolved.last + 20 * lane.grid.step_min);
         next.unresolved.last = state.target;
     }
+    // The step as it was proposed, before it was clipped onto what it lands on.
+    var unclipped = state.proposed;
     // An event inside a step that stands either ends it there or sends it back.
     if (judged.accept) switch (outcome.event) {
         .none => {},
@@ -395,7 +393,7 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
             next.target = state.time + theta * step;
             next.step = next.target - state.time;
             next.lands = true;
-            next.saved = step;
+            unclipped = step;
             next.event_time = next.target;
         },
         .reject_and_clip => |theta| {
@@ -432,7 +430,7 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
         .ngspice => {
             next.order = 1;
             const gap = if (next.time < lane.end) breakpoints[events.breakpoints.ahead(breakpoints, next.time)] - next.time else next.proposed;
-            next.proposed = policy.afterLanding(next.proposed, next.saved, gap, lane.grid);
+            next.proposed = policy.afterLanding(next.proposed, unclipped, gap, lane.grid);
         },
         .fixed => {},
     };

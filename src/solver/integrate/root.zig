@@ -15,12 +15,12 @@
 //! Contents:
 //! - `pub const published`: which point of a converged step a run publishes.
 //! - `pub const Stage = struct`: what one stage point reads.
-//! - `pub const coefficients`: `Method`, `Weights`, `weights`, `rate`.
+//! - `pub const coefficients`: `Method`, `Weights`, `weights`.
 //! - `pub const companion`: the per-lane companion system of a transient step.
 //! - `pub const past`: `Past`, the history of charges or unknowns on a lane batch's grids.
 //! - `pub const clock`: `Clock`, each lane's grid and the incumbent's step control.
 //! - `pub const watch`: `Watch`, the crossings each lane watches and the check of one.
-//! - `pub const dense_output`: `DenseOutput`, `hermite`.
+//! - `pub const dense_output`: `Ends`, `interpolate`, `cubicOf`.
 //! - `pub const elements`: a step's passes over every entry, in vectors at any lane count.
 //! - `pub const policy`: ngspice's time-grid policy.
 //! - `pub const published`: which point of a converged step a run publishes.

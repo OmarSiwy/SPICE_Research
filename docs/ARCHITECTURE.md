@@ -922,13 +922,13 @@ located on each accepted step's dense output (DECISIONS T1 to T16).
 | Scope | `src/events/scope.zig` | `Partition` with a step bound per row; `Event` records the time, the step it ends, the instance, the crossing's unknown and threshold, the partition | real (types) |
 | The integrator | `src/solver/integrate/coefficients.zig` | `Method` (backward Euler, trapezoid, Gear-2), `weights(method, step, step_before)`, `rate` (the companion body, generic over the lane family), `order`, `errorConstant` | real |
 | A stage | `src/solver/integrate/root.zig` | `Stage { theta, weights, state: View }` | real (type) |
-| The companion | `src/solver/integrate/companion.zig` | `history(weights, planes)`, `residual` (currents plus `w` times charges plus history), `rate`; per lane | real |
+| The companion | `src/solver/integrate/companion.zig` | `history(weights, planes)`, `rate` (`w` times charges plus history), `scatterScaled`; per lane | real |
 | The past | `src/solver/integrate/past.zig` | `Past`: the new point, the accepted one and two before, their rates; `accept`, `discard`, `replace` (a cut), `predict` (the first iterate) | real |
 | The time-grid policy | `src/solver/integrate/policy.zig` | `bounds` (`cktterr.c` per charge row), `judge`, `afterFailure`, `firstStep`, `afterLanding`, `floor`: ngspice's rules, reading only the integrator's order and error constant | real (DECISIONS T3) |
 | The lane clock | `src/solver/integrate/clock.zig` | `State`, one lane's clock as a value, with the pure `propose` (clip, weights, the first iterate's factor) and `verdict` (accept, reject, landing, events); `Clock`, a column of them for a lane batch | real |
 | A window of steps | `src/window/root.zig` | `run(technique, gpa, context, problem, waveform, last)`: appends the accepted points and says what it did, or refuses a device that reads its committed state, having written nothing; bitwise in workers, tolerance-class in lanes | real (DECISIONS TW1 to TW10) |
 | Watched crossings | `src/solver/integrate/watch.zig` | `Watch`: each lane's crossings and sides; `earliest` on a step's dense output; `passes` (the one device evaluation's test) | real (DECISIONS T8) |
-| Dense output | `src/solver/integrate/dense_output.zig` | `DenseOutput.fill` from each step's end values and slopes; `value`, `rate`, `crossing` (a cubic for `events.locate`) | real |
+| Dense output | `src/solver/integrate/dense_output.zig` | `Ends`, each step's end values and slopes; `interpolate` (values and rates), `cubicOf` (a cubic for `events.locate`) | real |
 | Estimator layer | `src/estimate/` | `PointSet` with replicates, `Level` rows, `Moments`, `allocate`, `telescope`, `importanceWeight`, `Surrogate`, B4's `Estimator` (requests in, telescope out) | real |
 
 A step as the transient runs it: the attempt and its first iterate, the
