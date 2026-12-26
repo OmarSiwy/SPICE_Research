@@ -8,6 +8,8 @@ export PATH=/home/omare/Documents/Projects/Ongoing/spice-work/venv/bin:$PATH ZIG
 # Another session's new notes in this folder stop nothing; a changed file, or a new one where the gate builds, does.
 dirt() { git status --porcelain -uno; git status --porcelain -- src tests bench tools build build.zig build.zig.zon models research; }
 [ "$(git branch --show-current)" = main ] && [ -z "$(dirt)" ] || { echo "main is not clean:"; dirt | sort -u | head; exit 1; }
+# A merge whose gate failed stands in the local main: it went along unseen with the next batch, which did not have it, on 26 December.
+[ "$1" = gate ] || [ -z "$(git log --no-merges --format=%h origin/main..main --not "$1")" ] || { echo "main holds what is neither published nor in $1: git reset --keep github/main"; exit 1; }
 [ "$1" = gate ] || { git log --no-merges --format='  %h %s' main.."$1" | cut -c1-140; git merge -q --no-ff "$1" -m "$2"; git diff --shortstat HEAD~1 -- src | sed 's/^/src:/'; }
 ! git grep -nE '^(<<<<<<<|>>>>>>>)( |$)' -- . || { echo "conflict markers"; exit 2; }
 doubled=$(for f in $(git diff --name-only origin/main -- 'docs/*.md' '*.md'); do [ ! -e "$f" ] || { grep '^## ' "$f" || true; } | sort | uniq -d | sed "s|^|$f: |"; done)
