@@ -5071,7 +5071,10 @@ run of 10 s. So the limit is 10,000 times the greater of 1.1 shortest steps and 
 ended: it would take some 1e12 of them. *In only if* the load ends in a run of 1 s too, where this half is what ends it.
 *(1) was first mended too narrowly,* in `clip`, by stretching to twice the length at most: enough for the eighth and not for the seven tenths. `rivals` found it as a stranger, with 50 ohm, 1 pF and one edge
 of 0.1 ns in a run of 20 s, which had no end on `main` either and has 59 points in ngspice. *Open beside it:* in a run of 50 s that edge is no longer than the run's ten shortest steps, and the run
-gives up there with 8 points, where ngspice goes on; it can hardly have seen the pulse.
+gives up there with 8 points. ngspice goes on in both runs, for its first step goes over the pulse and its source stands at 0 V all the way (SC20).
+*At the end, on 83910162:* the bytes of 137 open runs and 5 long ones against `main` 318dc55f, on one thread, are the same, and of 21 held out. The endless decks end in 0.01 to 0.3 s, the load in a run of
+1 s and the RC in 20 s with them, whose wave has the pulse's 1 V; so do the larger decks of `rivals`' that had no end, a struck tank in 20 to 70 s and 2,000 bits in 200 s. The three runs of attoseconds
+complete, 9.5e5 times the limit away; the nearest healthy run `rivals` found stands at 8.6 times (a ring oscillator put to sleep), and none was broken off.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
