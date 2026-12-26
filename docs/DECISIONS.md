@@ -5292,6 +5292,12 @@ exact one. The RC, the bits and a crystal are within 1.6 to 7%, but a tank of 1 
 the shortest step is still a twentieth of its period and a short run is right. A step that stood kept the order it had, after an edge that is 1, and a row of steps by backward Euler damps whatever rings. The trapezoid does not.
 *In only if:* the ring 5 ns after the pulse is within 10% of the exact one wherever the shortest step is a twentieth of its period or less (the runs of 50 and 70 s at 1e-6), and nothing else judged comes out worse; the endless decks of SC19
 still end and its healthy ones keep their points; no open deck's bytes move. *And where the ring is still lost,* because the pulse itself is under ten shortest steps, a run must give up as before, not answer: a warning is no excuse for that.
+*Found:* at `reltol=1e-6` the ring is within 0.4% of the exact one 5 ns after the pulse in runs of 50, 70 and 100 s, 2% in 200, 9% in 500, for as long as they go: each stands at the shortest step all the way, and SC19 ends it after ten
+thousand. At the default tolerance the runs of 200 and 500 s keep the ring 12 and 14% low, where `main` itself has 9% in 70 s without a word. *Missed:* two decks come out worse, the crystal in 3000 s, 6.9 to 12.1% at worst, and the bits in
+300 s, 1.6 to 1.9; the bits in 600 s come out better, 3.0 to 1.9. *What is left is the pulse,* not the ring: a step within ten shortest ones of a corner is stretched onto it, and of a pulse whose corners are that near only the ends are seen.
+*No limit on the steps that stand in a row* (the lead's thought, tried on 99 circuits not looked at before, against their exact answers). Before this mend it told right from wrong: 12 at most where the answer was right, 47 and more where a
+ring was lost. Behind it, it does not: of the 60 that stand somewhere, those with 13 to 200 in a row are within 6%, the worst have 1 to 3, by their pulse, and what rings for ever SC19 ends. *What the run says* is its shortest step, how
+often it stood so, how many pulses of the sources are as short, and that what follows may be wrong, not only less exact; found by `sprack`, with ten packets of charge of which one was counted.
 
 **SC21. A transient whose steps cannot be numbers is refused by name.** (The line, with the lead's, written before any code, 25 December 2026.)
 `.tran 1n 1e-300`, `.tran 1e-300 1u`, `.tran 1n 1u 0 1e-300` and a line's `td=1e-300` meet an assertion of the clock and nothing else, so a release does something there, whatever it is. *The rule:* a run is refused
