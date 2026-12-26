@@ -16,7 +16,6 @@ const probe = @import("probe");
 const device = @import("device");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
 const operating_point = @import("operating_point");
 const sched = @import("sched");
 const plan = @import("plan");
@@ -24,7 +23,7 @@ const run = @import("run");
 const Circuit = core.circuit.Circuit;
 const ground = core.circuit.ground;
 const fixture: Fixture = @import("fixtures/soi_body.zon");
-const technique = techniques.Module(.charge_flux_mna);
+const technique = @import("technique");
 
 /// ngspice's answers.
 const Fixture = struct {

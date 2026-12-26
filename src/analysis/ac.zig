@@ -23,13 +23,13 @@
 //! 4.5 and 4.6; docs/DECISIONS.md SS1 to SS4.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Context`: what one lane batch runs on (`small_signal`).
 //! - `pub const Params = struct`: one AC sweep.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
 const std = @import("std");
@@ -40,7 +40,7 @@ const probe = @import("probe");
 const exec = @import("exec");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const registry = @import("registry");
 const small_signal = @import("small_signal");
 const laneIndex = core.lanes.laneIndex;
@@ -53,12 +53,6 @@ pub const name = "ac";
 /// R1 and R2 (`G` and `C` as the devices' own Jacobians) and R6 (complex
 /// solves), as A04's requirement box states them.
 pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_jacobians, .complex_solves });
-
-/// The formulation an AC sweep is written in unless the plan says otherwise.
-pub const default_technique = .charge_flux_mna;
-
-/// Sweeps of one circuit are independent; their frequencies are lanes.
-pub const forms_lane_batches = true;
 
 /// The lane family the planner prices a batch of AC sweeps as.
 pub const family = .frequency;
@@ -103,14 +97,13 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
 /// Errors: `OutOfMemory`. Asserts a sparse factor (the spine refuses
 /// another), valid sweeps and sources of the circuit.
 pub fn run(
-    comptime technique: techniques.Tag,
     gpa: Allocator,
-    context: Context(techniques.Module(technique)),
+    context: Context(technique),
     lanes: registry.analysis.Lanes,
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = techniques.Module(technique);
+    const T = technique;
     assert(outcome.waveforms.len == outcome.converged.len);
 
     var linearized: small_signal.Linearized(T) = try .at(gpa, context, lanes, outcome);

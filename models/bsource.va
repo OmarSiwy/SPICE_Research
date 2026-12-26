@@ -31,12 +31,21 @@
 //   signed integer power uses it directly.
 // - sqrt/log of a negative argument and exp overflow follow IEEE (NaN/inf,
 //   caught by the solver's finiteness check) instead of ptfuncs.c's HUGE
-//   substitute. log(0) is PTlog's -1e99, finite, so Newton recovers from a
+//   substitute. What overflows is infinite and has the slope 0, not an
+//   infinite one (changed in circuit-core on 26 December 2026, DECISIONS
+//   NL39): Newton starts at 0 V, where 1/(1+exp(1000*(2-v))) is one over
+//   exp(2000), and a quotient of two infinite numbers was its slope. ngspice
+//   holds exp at 1e99 instead, and has ln(1+exp(x)) at 227.96 for every
+//   larger x. log(0) is PTlog's -1e99, finite, so Newton recovers from a
 //   0 V start. Division follows ngspice (PTdivide's 1e-32).
 // - min, max and abs keep ngspice's tie rules: a tie goes to a, abs keeps -0.
 //
 // Temperature (asrcload.c): the value is scaled by 1 + tc1*dT + tc2*dT^2,
 // dT = (T + dtemp) - 300.15 K, inverted when reciproctc != 0.
+// The largest arguments whose exp and cosh are numbers, and what is past them.
+`define EXP_MOST 709.782712893384
+`define COSH_MOST 710.4758600739439
+`define ENDLESS (1e308 * 1e10)
 `include "disciplines.vams"
 `include "constants.vams"
 
@@ -128,7 +137,7 @@ module bsource(p, n, c0, c1, c2, c3, c4, c5, c6, c7);
                         10: r = pow((a < 0.0) ? -a : a, consts[op_a[k]]);
                         21: r = sqrt(a);
                         22: if (a < 0.0) r = -a; else r = a;
-                        25: r = exp(a);
+                        25: r = (a > `EXP_MOST) ? `ENDLESS : exp(a);
                         // ln(0) is ptfuncs.c PTlog's -1e99, so a Newton
                         // start at 0 V recovers (#77).
                         26: r = (a == 0.0) ? -1e99 : ln(a);
@@ -140,8 +149,8 @@ module bsource(p, n, c0, c1, c2, c3, c4, c5, c6, c7);
                         32: r = tanh(a);
                         33: r = floor(a);
                         34: r = ceil(a);
-                        38: r = cosh(a);
-                        39: r = sinh(a);
+                        38: r = (abs(a) > `COSH_MOST) ? `ENDLESS : cosh(a);
+                        39: r = (a > `COSH_MOST) ? `ENDLESS : ((a < -`COSH_MOST) ? -`ENDLESS : sinh(a));
                         // ptfuncs.c PTpwr.
                         40: if (a < 0.0) r = -pow(-a, consts[op_a[k]]); else r = pow(a, consts[op_a[k]]);
                         // A smoothed piecewise-linear transfer through the

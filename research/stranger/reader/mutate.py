@@ -1,5 +1,5 @@
 """The conformance suite's netlists and my own of edges.py, each broken in small ways drawn at random: a word gone, doubled, swapped with its neighbour, in capitals, run into the next, a line cut, joined, split by a `+`, doubled, moved, a comment put in, quotes, brackets, commas, blanks and
-signs put in or taken out, a digit or a unit changed. Some stay right, most become wrong; on both the two programs must say the same: exit code, stdout, stderr, files. OURS=<circuit-spice> BEFORE=<circuit-spice> NETLISTS=<the conformance suite's tests/netlist> [KEEP=<folder for the decks that differ>] mutate.py <how many of each> [run]         `check` reads and builds alone; with `run` every deck that BEFORE takes is run too, 4 s of the processor each."""
+signs put in or taken out, a digit or a unit changed. Some stay right, most become wrong; on both the two programs must say the same: exit code, stdout, stderr, files. OURS=<circuit-spice> BEFORE=<circuit-spice> NETLISTS=<the conformance suite's tests/netlist> [KEEP=<folder for the decks that differ>] mutate.py <how many of each> [run]         `check` reads and builds alone; with `run` every deck that BEFORE takes is run too, 4 s of the processor each; where one alone is late on a full machine both run again with 60."""
 import collections, os, random, re, resource, subprocess, sys, tempfile, glob
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import edges
@@ -38,8 +38,8 @@ def mutate(text, r):
         elif kind == 24: w[i] = w[i][::-1]; L[k] = "".join(w)
         else: L[k] = "".join(w[::-1])
     return "\n".join(L), " ".join(said)
-def run(p, text, name, mode):
-    def bound(): resource.setrlimit(resource.RLIMIT_CPU, (4, 4)); resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))
+def run(p, text, name, mode, seconds=4):
+    def bound(): resource.setrlimit(resource.RLIMIT_CPU, (seconds, seconds)); resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))
     place = os.path.dirname(name) if name.startswith("/") else None
     with tempfile.TemporaryDirectory(dir="/dev/shm") as f:
         if place:
@@ -55,7 +55,7 @@ def main():
     c = collections.Counter(); kinds = collections.Counter(); different = 0
     def one(j):
         f, s = j; r = random.Random(f"{os.path.relpath(f, S) if f.startswith('/') else f} {s}"); text, said = mutate(base[f], r); out = [run(p, text, f, "check") for p in P]
-        if also and out[0] == out[1] and out[1][0] == 0: ran = [run(p, text, f, "run") for p in P]; return j, text, said, out if ran[0] == ran[1] else ran, ran[1][0]
+        if also and out[0] == out[1] and out[1][0] == 0: ran = [run(p, text, f, "run") for p in P]; ran = [run(p, text, f, "run", 60) for p in P] if (ran[0][0] == "late") != (ran[1][0] == "late") else ran; return j, text, said, out if ran[0] == ran[1] else ran, ran[1][0]
         return j, text, said, out, None
     with ThreadPoolExecutor(10) as pool:
         for (f, s), text, said, (a, b), ran in pool.map(one, jobs):

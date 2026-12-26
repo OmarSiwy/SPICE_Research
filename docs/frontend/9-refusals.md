@@ -74,6 +74,7 @@ Of several values on one `.param` card, `.param b=1 a=b * 2`, the second ends at
 
 ## Where this differs from ngspice
 
+- In a formula `exp` of more than 709 is infinite here. `1/(1+exp(1000*(2-v(g))))` is right at every voltage, but `ln(1+exp(x))` and `(exp(x)-exp(-x))/(exp(x)+exp(-x))` have no answer past that, and the run says that it found none: write `max(x,0)+ln(1+exp(-abs(x)))` and `tanh(x)`. ngspice holds `exp` at 1e99, so its `ln(1+exp(x))` is 227.96 for every `x` above that, without a word.
 - A resistor whose value names a voltage, only to multiply it with zero, has its thermal noise here. ngspice gives such a one none unless it says `noisy=1`. `noisy=0` takes it away in both.
 - `m=` on a call multiplies the `m=` of the elements inside. ngspice replaces it.
 - `m=2` on a call with coupled coils inside is two transformers side by side. ngspice halves the coils and keeps their mutual inductance, which gives twice the voltage.
