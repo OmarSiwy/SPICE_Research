@@ -15,10 +15,13 @@
 //! - `pub fn places(arena: Allocator, count: usize) Allocator.Error![]Placed`
 //! - `pub const Warm = struct`: a resistor of its own temperature.
 //! - `pub fn warmed(elaborator: *Elaborator, made: *Variant, warm: []const Warm) Error!void`
+//! - `pub const Flickering = struct`: a resistor with 1/f noise.
+//! - `pub fn flickered(elaborator: *Elaborator, made: *Variant, flickering: []const Flickering) Error!void`
 //! - `pub fn portsOf(elaborator: *Elaborator, rows: *const templates.Rows, sources: []const Source, carried: *[]Placed) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const device = @import("device");
 const cursors = @import("cursor.zig");
 const elaborate = @import("elaborate.zig");
 const formulas = @import("formula.zig");
@@ -41,6 +44,9 @@ const Error = Notes.Error;
 
 /// A resistor by its row and how warm it is, over the circuit's kelvin.
 pub const Warm = struct { row: u32, heat: f64 };
+
+/// A resistor by its row, its temperature, how many of it there are, and its 1/f noise.
+pub const Flickering = struct { row: u32, celsius: f64, parallel: f64, of: passive.Flicker };
 
 /// What a card's formula gives, and by it the variant of `bsource.va`.
 const Quantity = enum { volts, amperes, coulombs };
@@ -148,6 +154,26 @@ pub fn warmed(elaborator: *Elaborator, made: *Variant, warm: []const Warm) Error
     }
     made.values[0] = ohms;
     made.shares = shares;
+}
+
+/// Puts `resistor.va` in the place of each resistor of `flickering`: the engine's own has its thermal noise alone. The
+/// ohms are those at its temperature already.
+pub fn flickered(elaborator: *Elaborator, made: *Variant, flickering: []const Flickering) Error!void {
+    for (flickering) |one| {
+        const ohms = made.values[0][one.row];
+        // Placing a resistor of another value says what is wrong with it.
+        if (!(ohms > 0) or !std.math.isFinite(ohms)) continue;
+        const place = made.template.of('r').place[one.row];
+        if (!(one.of.coefficient > 0) or !(one.of.area > 0)) return elaborator.refuse(.value, place, "the model of this resistor gives its 1/f noise kf={e} over an area of {e}", .{ one.of.coefficient, one.of.area });
+        const kind = models.kindOf("resistor") orelse return elaborator.refuse(.unsupported, place, "this build has no model 'resistor', which has a resistor's 1/f noise (zig build -Dmodels=... names those it has)", .{});
+        if (made.carried[0].len == 0) made.carried[0] = try places(elaborator.arena, made.values[0].len);
+        const parameters = try elaborator.arena.dupe(device.Parameter, &.{
+            .{ .name = "r", .value = ohms * one.parallel }, .{ .name = "temp", .value = one.celsius },
+            .{ .name = "kf", .value = one.of.coefficient }, .{ .name = "af", .value = one.of.current },
+            .{ .name = "ef", .value = one.of.frequency },   .{ .name = "area", .value = one.of.area },
+        });
+        made.carried[0][one.row] = .{ .card = try elaborator.cards.add(try elaborator.cards.own(kind, 'r', parameters, place), &.{}, place), .parallel = one.parallel };
+    }
 }
 
 /// A place each for the cards that may stand for `count` elements, none of them yet.

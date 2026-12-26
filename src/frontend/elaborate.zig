@@ -238,8 +238,9 @@ pub const Elaborator = struct {
         const drawn = if (evaluator.dice) |dice| dice.count else 0;
         var quiet: std.ArrayList(u32) = .empty;
         var warm: std.ArrayList(behaviour.Warm) = .empty;
+        var flickering: std.ArrayList(behaviour.Flickering) = .empty;
         const moved: []const passes.Override = if (caller == null) elaborator.settings.overrides else &.{};
-        for ("rcl", &made.values, made.carried[0..3]) |letter, *values, *carried| values.* = try elaborator.passives(template, letter, parallel, .{ .quiet = &quiet, .warm = &warm, .carried = carried, .shares = &made.shares, .starts = &made.starts }, moved);
+        for ("rcl", &made.values, made.carried[0..3]) |letter, *values, *carried| values.* = try elaborator.passives(template, letter, parallel, .{ .quiet = &quiet, .warm = &warm, .flickering = &flickering, .carried = carried, .shares = &made.shares, .starts = &made.starts }, moved);
         made.sources = try elaborator.sourcesOf(template.of('v'));
         made.currents = try elaborator.sourcesOf(template.of('i'));
         try behaviour.portsOf(elaborator, template.of('v'), made.sources, &made.carried[3]);
@@ -249,6 +250,7 @@ pub const Elaborator = struct {
         if (elaborator.settings.noise) {
             try behaviour.quieted(elaborator, template.of('r'), made.values[0], quiet.items, &made.carried[0]);
             try behaviour.warmed(elaborator, &made, warm.items);
+            try behaviour.flickered(elaborator, &made, flickering.items);
         }
         for (device_letters) |letter| made.devices[letter - 'a'] = try elaborator.devicesOf(template, letter, parallel, &made.bound);
         made.calls = try calls.of(elaborator, template, parallel);
@@ -330,7 +332,9 @@ pub const Elaborator = struct {
                 value.* = read.amount;
                 if (of_cards.len > 0) of_cards[row] = read.share;
                 const heat = (read.celsius + zero_celsius) / (elaborator.settings.temperature + zero_celsius);
-                if (read.quiet or heat <= 0) try beside.quiet.append(elaborator.arena, @intCast(row)) else if (letter == 'r' and heat != 1) try beside.warm.append(elaborator.arena, .{ .row = @intCast(row), .heat = heat });
+                if (read.quiet or heat <= 0) try beside.quiet.append(elaborator.arena, @intCast(row)) else if (read.flicker) |flicker|
+                    try beside.flickering.append(elaborator.arena, .{ .row = @intCast(row), .celsius = read.celsius, .parallel = flicker.parallel * parallel, .of = flicker })
+                else if (letter == 'r' and heat != 1) try beside.warm.append(elaborator.arena, .{ .row = @intCast(row), .heat = heat });
             } else |err| switch (err) {
                 error.Refused => value.* = 1, // it is in the notes, and the next card may have more to say
                 error.OutOfMemory => return err,
@@ -584,8 +588,8 @@ pub const Elaborator = struct {
 };
 
 /// What resistors, capacitors and coils are more than a value: the rows of those that make no noise and of those of a
-/// temperature of their own, the cards of those that follow the circuit, a resistor's share (`Variant.shares`), and where one starts.
-const Beside = struct { quiet: *std.ArrayList(u32), warm: *std.ArrayList(behaviour.Warm), carried: *[]Placed, shares: *[]const f64, starts: *std.ArrayList(Start) };
+/// temperature of their own or of 1/f noise, the cards of those that follow the circuit, a resistor's share (`Variant.shares`), and where one starts.
+const Beside = struct { quiet: *std.ArrayList(u32), warm: *std.ArrayList(behaviour.Warm), flickering: *std.ArrayList(behaviour.Flickering), carried: *[]Placed, shares: *[]const f64, starts: *std.ArrayList(Start) };
 
 /// Zero degrees Celsius in kelvin.
 const zero_celsius = 273.15;

@@ -1379,6 +1379,42 @@ test "a resistor of its own temperature has the noise of that, and the same sens
     for ([_][]const u8{ "r1", "r2", "r3", "x1.r4" }) |name| try testing.expectApproxEqRel(try last(alone.results[0], name), try last(told.results[1], name), 1e-9);
 }
 
+test "a resistor has the 1/f noise of its model, by its current, its size and how many of it there are" {
+    // Oracle: by hand, ngspice 47's `resnoise.c` and `ressetup.c`: m kf |I/m|^af / (L^lf W^wf f^ef), L and W without
+    // twice `short` and `narrow`, and an area of 1 where the element names no size; beside it 4 k T / R. Both go through
+    // R1 beside R2.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const card = ".model rp r rsh=300 kf=3.6e-23 af=1.684 lf=0.9 wf=1.1 ef=1.2 narrow=0.05u short=0.1u tc1=1m r=5k\n";
+    for ([_]struct { line: []const u8, length: f64, width: f64, several: f64, sized: bool, celsius: f64 }{
+        .{ .line = "r1 a b rp w=2u l=10u", .length = 9.8e-6, .width = 1.9e-6, .several = 1, .sized = true, .celsius = 27 },
+        .{ .line = "r1 a b rp w=2u l=10u m=3\n.temp 127", .length = 9.8e-6, .width = 1.9e-6, .several = 3, .sized = true, .celsius = 127 },
+        .{ .line = "r1 a b rp l=20u", .length = 19.8e-6, .width = 9.9e-6, .several = 1, .sized = true, .celsius = 27 },
+        .{ .line = "r1 a b rp", .length = 9.8e-6, .width = 9.9e-6, .several = 1, .sized = false, .celsius = 27 },
+        .{ .line = "x1 a b two m=2\n.subckt two p q\nr1 p q rp w=2u l=10u m=3\n.ends", .length = 9.8e-6, .width = 1.9e-6, .several = 6, .sized = true, .celsius = 27 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case.line});
+        const told = try answer(arena.allocator(), try arena.allocator().print("poly\n{s}v1 a 0 dc 1 ac 1\nr2 b 0 1k\n{s}\n.noise v(b) v1 dec 1 1 1meg\n", .{ card, case.line }));
+        const density = told.results[0];
+        const first = 300 * case.length / case.width * (1 + 1e-3 * (case.celsius - 27)) / case.several;
+        const beside = 1 / (1 / first + 1e-3);
+        const current = 1 / (first + 1e3);
+        const area = if (case.sized) std.math.pow(f64, case.length, 0.9) * std.math.pow(f64, case.width, 1.1) else 1;
+        const kelvin = 273.15 + case.celsius;
+        try testing.expectEqual(7, density.npoints);
+        const column = for (density.varnames, 0..) |name, at| {
+            if (std.mem.eql(u8, name, "onoise_spectrum")) break at;
+        } else return error.NoColumn;
+        for (0..density.npoints) |point| {
+            const hertz = std.math.pow(f64, 10, @floatFromInt(point));
+            const flicker = case.several * 3.6e-23 * std.math.pow(f64, current / case.several, 1.684) / (area * std.math.pow(f64, hertz, 1.2));
+            const whole = beside * @sqrt(4 * 1.380649e-23 * kelvin * (1 / first + 1e-3) + flicker);
+            const got = density.data[point * density.varnames.len + column];
+            try testing.expectApproxEqRel(whole, got, 1e-6);
+        }
+    }
+}
+
 test "noise is made at the circuit's temperature, whichever analysis asks for it" {
     // Oracle: by hand, 4 k T R with R by its coefficients, a U line's resistors in a row, k T / C; and for the transistor
     // ngspice 47's `onoise_spectrum` of the same deck, 1/f noise at 1 kHz and white at 1 MHz.
