@@ -2037,6 +2037,21 @@ test "a point stands where a source's current is only the rounding of what cance
     }
 }
 
+test "a circuit at rest runs to its end where a limiter takes the difference of two volts that are almost one" {
+    // Oracle: by hand: no source moves, so every node stays at its operating point, within what the truncation test lets a step be off. The limiter's node has one
+    // resistor and stands at microvolts: what is lost of `v(p)-v(q)` is a last digit of a tenth of a volt, and no share of the current it makes.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "limiter\nvs s mid 0.087\ne1 mid 0 z 0 1\nrz z 0 1k\nr14 mid 0 1t\nr1 s p 10\nr3 o q 10k\nr4 q mid 10k\nb1 mid x i='min(max(100u*(v(p)-v(q)),-1m),1m)'\nr5 x mid 1meg\ng0 mid c x mid 1m\nr15 c mid 1meg\nc3 c mid 10n\ng1 mid u c mid 87\nr6 u mid 1\nc1 u w 16u\nr7 w u 10k\nr8 w mid 10k\ng3 mid y w mid 10\nr9 y mid 1\nc2 v mid 20f\nr10 y v 10k\ng4 mid t v mid 10\nr11 t mid 1\nr12 t o 400k\nr13 o mid 2k\n.tran 5n 1u\n");
+    try testing.expect(told.statuses[0] == .complete);
+    const result = told.results[0];
+    const width = result.varnames.len;
+    for (result.varnames, 0..) |name, column| if (std.mem.startsWith(u8, name, "v(")) for (0..result.npoints) |point| {
+        const first = result.data[column];
+        try testing.expectApproxEqAbs(first, result.data[point * width + column], 1e-3 * @abs(first) + 1e-6);
+    };
+}
+
 test "a sensitivity is by what the card says, and a gain has one" {
     // Oracle: ngspice 47's operating points of this deck with one number moved to either side by a thousandth, over the
     // move, which leaves a millionth. Its own
