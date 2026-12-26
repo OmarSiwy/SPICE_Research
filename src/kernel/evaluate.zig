@@ -31,12 +31,8 @@ const branch_quota = 200_000;
 /// of the execution layer. Inputs: the unknowns in `D.Unknown` order, the
 /// fields of `D.Instance` in declaration order, then, when `D` declares
 /// `State`, its committed state fields in declaration order. Outputs:
-/// `contract.outputs(D)`, in that order. Fails to compile for a
-/// device that declares `batch_lead`.
+/// `contract.outputs(D)`, in that order.
 pub fn Evaluate(comptime D: type) type {
-    if (contract.declares(D, .batch_lead) and D.batch_lead) @compileError("device '" ++ D.name ++
-        "' declares batch_lead: its body decides per point, and the lead protocol is not built. " ++
-        "Make the body straight-line, or sort its batch by `region` (docs/DEVICE_INTERFACE.md)");
     const unknown_count = contract.unknownCount(D);
     const field_names = @typeInfo(D.Instance).@"struct".field_names;
     const state_names = stateNames(D);

@@ -21,7 +21,7 @@
 //!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
 //! - batches (`batch.zig`): `Card`, `card`, `prepare`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `setGmin`, `sameCard`, `ProductionCard`,
 //!   `productionCard`, `kindOf`, `sumsCharge`, `chargeOfPath`, `hasHysteresis`, `holdsPosition`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`,
-//!   `insideOf`, `Points`, `inside`, `plane`, `classFields`
+//!   `insideOf`, `Points`, `inside`, `plane`
 //! - what noise leaves out (`omitted_noise.zig`): `Carried`, `Omission`, `omittedNoise`
 
 const models = @import("models.zig");
@@ -119,7 +119,6 @@ pub const inside = batch.inside;
 /// The value plane a model stamps.
 pub const plane = batch.plane;
 /// The instance fields that determine an evaluation of a model.
-pub const classFields = batch.classFields;
 
 // ---- tests ----
 

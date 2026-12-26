@@ -301,11 +301,17 @@ DEVICE_INTERFACE.md section 2, a mock in `src/device/validate.zig` declares
 each in that shape, and the first caller (`src/events/`, the Newton
 builder, P2) checks the signature it calls. Alternative: check full
 signatures now, for functions nothing calls.
+*Gone since 26 December 2026,* for no caller came: `breakpoint`, `crossing`,
+`min_response_delay`, `region`, `q_unlatched` and `batch_lead`, which no device
+declared either; `class_inputs`, so every field of an instance is a class
+field; and `limit_reads`, which two models declared and nobody read. An event of
+a device's own is wanted again with a digital block that has a delay
+(requests 40 and 41); then with its caller, in one commit.
 
-**D8. A `batch_lead` device is refused by the kernel, at compile time; a stateful device is evaluated on its committed state (updated by M5).**
+**D8. A stateful device is evaluated on its committed state (updated by M5).**
 Without the lead protocol a body that decides per point is wrong at width
-above 1, and `Evaluate` names the reason. The refusal of `State` is lifted
-(request 22a): `Evaluate(D, mode)` reads one input column per `State`
+above 1; `Evaluate` refused a device that said so until that declaration went (D7). The refusal of `State` is lifted
+(request 22a): `Evaluate(D)` reads one input column per `State`
 field from the committed plane of `events.state.Planes`, `kernel.accept`
 runs a device's `accept` into the pending plane, and the assembly stage
 owns the planes (`Stage.state`, `assembly.accept`). The compile-fail case
@@ -3821,13 +3827,13 @@ card's pin capacitance (`models/bridge.zig`): the edge's shape is that RC
 (drive strength and edge shape out, as stamps). A chain of toggles is a
 ripple counter and a divider. Three parts of the brief are left out, each a
 request: `accept` gets no time, so a block cannot schedule a delayed edge,
-a clock primitive cannot exist and no `breakpoint` can come from the digital
+a clock primitive cannot exist and no corner of the time can come from the digital
 side (request 40); the transient watches node crossings named in its
-parameters, not a device's `crossing` functions, so the counter's clock pins
+parameters, and a device names none, so the counter's clock pins
 are watched through `Params.crossings` (the existing locate path) at the
 threshold plus a microvolt (and minus, for a gate's falling input), so the
 point a crossing cuts the step at already reads the new side (request 41);
-`min_response_delay` has no caller. A periodic analysis holds device state
+A periodic analysis holds device state
 at its committed value, so `pss` refuses a circuit holding a digital
 primitive (known gap `periodic_digital_state`, its check a toggle dividing
 its clock; ESpice's failure at the period boundary, `TODO.md` Part B 5.2,
