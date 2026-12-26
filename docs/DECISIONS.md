@@ -5162,7 +5162,7 @@ the corner at its end: 0.050 too much at the rise, 0.044 of the 0.050 back at th
 that a pulse may still be lost, the run says how many there are, the first one's time and the source, and that a shorter run or a smaller longest step helps.
 *In only if:*
 - the packet counts within 2% from 5 shortest steps of width on, at its four places in the run, with edges of a hundredth, a tenth and half of its width, and as a triangle; what counts worse than that is told, every time;
-- `sprack`'s forty packets, his pulse that was lost and his pulse that counted twice give 1 V within 2%, or say so;
+- `sprack`'s forty packets, the pulse that was lost and the pulse that counted twice give 1 V within 2%, or say so;
 - of the decks judged for SC20 none comes out worse by more than a tenth of its error, and the tank in 1000 s, 0 V without a word on `main`, gives its ring or says so;
 - no byte of an open deck moves, unless it is named before with the corners that did it; the endless decks of SC19 end, its healthy ones keep their points, the clocks of 10 GHz among them;
 - the warning is not said of any of the 752 netlists whose answer is right without it.
@@ -5174,6 +5174,24 @@ nothing of the kind is told. The conditions stay as they are, but that the packe
 0.5 to 0.95. Between corners a source is a straight line, whose charge the trapezoid takes exactly; the one step of backward Euler behind a corner takes its end value, wrong by half of what the source changes meanwhile, and between near corners it
 is the whole edge. ngspice's own rule, a tenth of the way to the next corner, is cut off there by two of the shortest steps. So between corners nearer than twenty shortest steps the tenth holds, and a step is stretched over half of their distance at
 most; from twenty on both are what they were. The look at how far a run has come (SC19) ends none while it passes corners of its sources: those are finite, and it is they that make its steps short.
+*And two more, each from a measurement:* a step between near corners that Newton fails on is cut down to a thousandth of their distance, not ended because it is shorter than the shortest already (44 of `sprack`'s circuits stopped so, 22 behind it); and
+the error may split a step there as well, to a tenth of the distance: a sampler took the whole closing of its switch in one step and kept 0.47 V for 0.25.
+*In, 26 December 2026.* The packet counts within 1% at every width from one shortest step to a thousand, at all four places and in six shapes, sawteeth and triangles among them; the four decks of `sprack`'s give 0.99995, 1.000002, 0.99991 and 0.99997 V
+for 0.11, 0, 2.00 and 0.45. Of 161 open runs no byte moves. Of 805 netlists 68 that both programs end have other bytes, all with corners that near: 33 are `rivals`' decks for the floor, 33 made for this question, and two were there before, a glitch of
+5 ps in a run of 1 s, 3.0 to 1.2% at worst from the exact answer, and an edge of 1 ps, 0.46 to 0.24% rms while its circuit moves. `sprack`'s divider ends now, in the state of four finer runs.
+
+| Of circuits that remember, 336 with a fine run beside them (`sprack`) | without | with |
+|---|---|---|
+| more than 5% off, without a word | 86 | 6: one sampler, 0.234 V for 0.249, as in a run of a millisecond |
+| more than 5% off, and warned of | 1 | 19: that sampler 6 times; 13 followers that hold, 5 to 11% off, where the run had nothing or stopped |
+| more than 20% off, of both | 76 | 0 |
+| stopped | 10 | 23: 15 samplers and 2 followers with a pulse of 1 or 10 ps, 6 latches |
+
+Of 99 fresh circuits with an exact answer 15 had lost their pulse, and none has now. Against the decks judged for SC20: the crystals in 1000 and 3000 s 14.6 and 12.1% to 0.1, the RC of 50 s 5.7 to 3.2, the tank's peak in 70, 100 and 200 s 9.9, 10.6 and
+12.6% low to 2.5, 2.3 and 5.7. *Missed, three things:* the tank's peak in 500 s, 14.3% low before and 17.7 now, not tuned for. The three clocks of 10 GHz have 12 to 26% more points, for their edges are five of the shortest steps long, and two of them are
+warned of though they are right: the steps between near corners stand, and to be silent there would silence what is off behind such an edge too; 75 of the 336 are warned of and right. And three latches that were right now stop: a pulse of 1 ps that is
+too short to turn them, in a run of 100 s, was not seen before. A longest step of 1 s brings them through in the right state, 0.2 s those with 10 ps, which were wrong without a word; the message at the stop says so. The tank in 1000 s, 0 V without a
+word before, stops aloud after 4 us.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
