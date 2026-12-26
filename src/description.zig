@@ -111,7 +111,7 @@ const Fields = std.mem.TokenIterator(u8, .scalar);
 /// The node index that stands for ground.
 const ground_index = std.math.maxInt(u32);
 
-/// The steps of a sweep stay below it: both sweeps count their points as a `u32`.
+/// The steps of a sweep stay below it, for both sweeps count their points as a `u32`; and a transient's, whose points the forecast counts one by one.
 const points_max = std.math.maxInt(u32) - 1;
 
 /// A production card as parsed: its name and line, its model, its instance count and how many followed, its geometry and its parameters.
@@ -341,7 +341,9 @@ fn linesOf(arena: Allocator, text: []const u8, fault: *Fault) !Description {
             cards.items[owner].made += 1;
             var terminals: [4]u32 = undefined;
             for (&terminals) |*terminal| terminal.* = try node(indices, fields.next());
-            try elements.append(arena, .{ .transistor = .{ .card = owner, .terminals = terminals, .parallel = if (fields.next()) |field| try number(field) else 1 } });
+            const parallel = if (fields.next()) |field| try number(field) else 1;
+            if (parallel <= 0) return error.NotAboveZero;
+            try elements.append(arena, .{ .transistor = .{ .card = owner, .terminals = terminals, .parallel = parallel } });
         } else if (eql(head, "nodeset")) {
             try nodesets.append(arena, .{ .node = try started(indices, fields.next()), .volts = try number(fields.next()) });
         } else if (eql(head, "start")) {
@@ -414,10 +416,15 @@ fn cardLine(arena: Allocator, name: []const u8, line: u32, fields: *Fields) !Car
     return .{ .name = name, .line = line, .kind = kind, .instances = instances, .geometry = geometry.items, .parameters = parameters.items };
 }
 
-/// The analysis that the line beginning with `head` asks for. A sweep must lead from its start to its stop, in fewer points than its 32 bits count.
+/// The analysis that the line beginning with `head` asks for. A sweep must lead from its start to its stop, in fewer points than 32 bits count; a transient must have an end.
 fn analysisOf(head: []const u8, fields: *Fields) !Analysis {
     if (eql(head, "op")) return .op;
-    if (eql(head, "tran")) return .{ .tran = .{ .print_step = try number(fields.next()), .end = try number(fields.next()), .step_max = if (fields.next()) |field| try number(field) else 0 } };
+    if (eql(head, "tran")) {
+        const print_step, const end = .{ try number(fields.next()), try number(fields.next()) };
+        if (print_step <= 0 or end <= 0) return error.NotAboveZero;
+        if (end / print_step >= points_max) return error.TooManyPoints;
+        return .{ .tran = .{ .print_step = print_step, .end = end, .step_max = if (fields.next()) |field| try number(field) else 0 } };
+    }
     const source = try std.fmt.parseInt(u32, fields.next() orelse return error.BadLine, 10);
     if (eql(head, "dc")) {
         const start, const stop, const step = .{ try number(fields.next()), try number(fields.next()), try number(fields.next()) };
@@ -443,10 +450,10 @@ fn whyOf(failure: anyerror) []const u8 {
         error.NoNodes => "it has no node",
         error.OneNode => "both ends are one node",
         error.GroundStarts => "ground is at 0 V and starts nowhere else",
-        error.NotAboveZero => "a resistor's ohms are above 0",
+        error.NotAboveZero => "a resistor's ohms, a number of devices, a print step and a transient's end are above 0",
         error.BadPulse => "a pulse takes time to rise and to fall, and both and its width fit in its period",
         error.BadSweep => "this sweep does not lead from its start to its stop",
-        error.TooManyPoints => "this sweep has more points than 32 bits count",
+        error.TooManyPoints => "it asks for more points than 32 bits count",
         error.UnknownCard => "it names a card that no line before it has",
         error.UnknownModel => "this build has no such model",
         error.TooManyCards => "it has more than 65,535 cards",
@@ -571,6 +578,12 @@ test "what a dump gets wrong is said with its line, before anything is built of 
         .{ nodes ++ "vdc a 0 1\ndc 0 0 1 1e-12\n", 5, "points" },
         .{ nodes ++ "vdc a 0 1\nac 0 4000000000 1e3 1e9\n", 5, "points" },
         .{ nodes ++ "watch a zz\n", 4, "node" },
+        // 1.5 s at 10 ps are 1.5e11 points, which the forecast counted one by one; and no transistor stands a negative number of times.
+        .{ nodes ++ "tran 1e-11 1.5\n", 4, "points" },
+        .{ nodes ++ "tran 0 1e-9\n", 4, "above 0" },
+        .{ nodes ++ "tran 1e-11 -1\n", 4, "above 0" },
+        .{ nodes ++ card ++ "m nch b a 0 0 -1\nm nch b a 0 0\n", 5, "above 0" },
+        .{ nodes ++ card ++ "m nch b a 0 0\nm nch b a 0 0 0\n", 6, "above 0" },
     };
     for (cases) |case| {
         const text, const line, const words = case;

@@ -2044,7 +2044,7 @@ for VerA generates them all: the lines, delays, Laplace sources, S and W element
 `vcvs_delay`, `vcvs_laplace`, `wline_1`), others an integer wider than 53 bits (`coupled_ltra`, `cswitch`, `txl`, `vswitch`), `ltra` has a `setupInstance`, and
 `asmhemt` and `mvsg` are past 64 charge sites. The core has a line, a switch and delayed sources of its own.
 *Nine compile and are in no `all`* (`unjudged` in `build/models.zig`, until then a list that said naming one stops the build): BSIM-BULK, BSIM-IMG, BSIMSOI, the four HiSIMs and the two NQS PSPs;
-`mosvar` and `r3_cmc` are judged and in it since that evening (NL38). Naming one builds it; nobody has judged what it answers, and `hisim2_va` is in dispute (docs/research/16-log.md). They are off `all` for the time they take to compile and for that. The suites name
+`mosvar` and `r3_cmc` are judged and in it since that evening (NL38). Naming one builds it; nobody has judged what it answers, but for the currents of `hisim2_va`, which are ngspice's (docs/research/16-log.md). They are off `all` for the time they take to compile and for that. The suites name
 `bsim4va` and `psp103` (and the device suite `diode` and `mos1` through
 its default cards), so `zig build test` needs them in the choice.
 Alternative: always build every model, about 90 libraries.
@@ -6100,6 +6100,31 @@ The short way accepts where |r| <= 0.999 w (reltol M' + f0), f0 the floor withou
 points walked between a sweep's pieces kept its volts, the check of their seams found it and had the pieces solved again, so it cost work and no answer. `stampStepSize` linearises at zero now whatever the start
 is, and `tests/continuation.zig` holds the point after (1.423 V for 1.538 without).
 
+**SI2. A run is timed for a caller who hands in a ledger, and for nobody else.** (The owner's yes, 26 December 2026; found by `rivals`.)
+`circuit-spice` is one compilation with the bench and the calibration, so the probe is in it, and it read the clock twice for every region of every step into a ledger that the reader made, handed in and threw away. Nobody in the command reads it: the time it foretells comes from the
+prices and a clock of its own, and the log of runs is `circuit-core run`'s. *The rule:* `run.run` takes `?*probe.Ledger`. With `null` neither `probe.begin` nor `probe.end` does more than look at the pointer; the reader hands in `null`, and so does `run.preview`.
+*Lines, set before any code:* `typed.small` at most 0.90 and `typed.found` at most 0.88 of the instructions or cycles, no line up by over 1.001, no byte.
+*Measured* (2350ff2b over 2d149d05, one worker, Ryzen 9 3950X; cycles: 41 turns, the mean of the 8 least, the old one's copy within 0.005 of 1 but for the kit's 1.013):
+
+| line | instructions | user cycles |
+|---|---|---|
+| `typed.small` | 0.884 | 0.786 |
+| `typed.found` | 0.879 | 0.746 |
+| `typed.columns` | 0.850 | 0.677 |
+| `typed.measured, raw` | 0.855 | 0.733 |
+| `typed.measured` | 0.883 | 0.763 |
+| `typed.lines` | 0.927 | 0.874 |
+| `typed.periodic` | 0.916 | 0.890 |
+| `typed.monte_carlo` | 0.973 | 0.892 |
+| `typed.step` | 0.939 | 0.895 |
+| `typed.kit` | 0.975 | 0.930 |
+| `typed.opamp_two_stage.op` | 0.992 | not told apart: a run of 1 ms, 0.987 in the middle of ten fresh copies, the old one against itself 0.87 to 1.08 |
+
+Every line is met. Of the ledger's 112 lines 91 are counted and the largest is `read.plain` with 1.0001; the other 21, of several workers or held out, have the same counts and answers. A large circuit gains nothing.
+*Without a branch* there were two ways, and neither is one. A ledger type known when compiled makes the core generic, so it is compiled twice. A clock that stands still, handed in with `io`, is one line; but the workers who wait read the same clock to know when to stop polling (`src/exec/flag.zig`),
+and would poll for ever. *Its test* (`tests/probe_counts.zig`) counts who asks the clock: a transient with one diode asked 7,346 times, now never, with the bytes of a timed run. Two mutants are red: a reader that hands in a ledger again (7,346, and 1.13 times the instructions of `typed.small`), and a `begin` that does not look at the pointer (3,673).
+*On a card* the regions around a launch are the host's, and few.
+
 ## The assembly (round 5, plan step 2)
 
 **AS1. The nodes ideal sources tie to ground leave the matrix that is factored; nothing else moves.**
@@ -7444,7 +7469,7 @@ The two currents are `v(t1#i1)` and `v(t1#i2)`, an `O`'s alike, as in ngspice's 
 *Price:* in a build with every model alone; `mosvar` 19 s of one processor to compile and 3.7 MB of the library, `r3_cmc` 7 s and 2.4 MB; `circuit-spice` with all of them is 3.9 MB larger, of 341. A default build has neither.
 *mosvar* is release 1.4.0 here and 1.3.0 in the kit: at most 1.2e-11 apart in ngspice, over the kit's five corners, three sizes and three temperatures.
 *Where ngspice differs:* the well of the kit's varactor is a resistor by a formula, which has no noise there (NL15). With `noisy=1` on that line its noise is ours to 2e-7.
-*HiSIM2*, `level=68`, is refused by a sentence of its own while two compilers of its file disagree.
+*HiSIM2*, `level=68`, is refused by a sentence of its own, for two compilers of its file disagreed. The other one was wrong (docs/research/16-log.md, request 83).
 
 **NL39. What overflows in a formula is infinite and has the slope 0.** Newton begins with every volt at zero, and a steep argument is then in the thousands: `1/(1+exp(1000*(2-v(g))))`, a comparator as many write it, begins as one over e^2000. Its value is right, 0, and its slope was one infinite number over another, so the deck had no operating point whatever the volts were in the end. In `models/bsource.va` `exp`, `cosh` and `sinh` past the largest double are infinite by a constant, which has no slope, and the quotient's is 0.
 *Price:* 0.05% of the instructions of 2,000 formulas and nothing else, none on the ledger's `cards`. *Bytes:* the same on 599 decks of the corpus, 1,400 answers of the drawn formulas, tables and polynomials, and what 1,548 spellings print, the refused ones among them; in a build with the default models.

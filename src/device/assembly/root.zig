@@ -98,7 +98,7 @@ pub const Source = kept_shape.Source;
 /// Where a region is recorded: the clock, the ledger, and the worker and
 /// query it is charged to. The thread that calls `evaluate` or `assemble`
 /// must be `worker`.
-pub const Site = struct { io: std.Io, ledger: *probe.Ledger, worker: u32, query: core.QueryId };
+pub const Site = struct { io: std.Io, ledger: ?*probe.Ledger, worker: u32, query: core.QueryId };
 
 /// Where one batch sits in the layout.
 pub const Offsets = planes.Offsets;
@@ -203,21 +203,21 @@ pub fn linearize(
     // Batches that replay go together, as one region.
     if (stage.kept != null and plane == .iteration) {
         assert(!starting);
-        const scope = probe.begin(site.io);
+        const scope = probe.begin(site.io, site.ledger);
         probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, replay.linearize(circuit, layout, stage, x, pool, width));
     }
     const asked: planes.Asked = .{ .circuit = circuit, .plane = plane, .starting = starting, .static = stage.static, .replays = stage.kept != null, .width = width };
     if (!std.meta.eql(stage.shared.asked, asked)) share(circuit, layout, stage, asked);
     const shared = &stage.shared;
     if (shared.count > 0) {
-        const scope = probe.begin(site.io);
+        const scope = probe.begin(site.io, site.ledger);
         kernel.gather.run(pool, x, lane_count, layout.entries[shared.first..shared.end], stage.unknowns[shared.first * lane_count .. shared.end * lane_count]);
         kernel.library.run(pool, stage.shares[0..shared.count]);
         probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, shared.elements);
     }
     if (shared.others) for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
         if (wayOf(stage, asked, batch, index) != .alone) continue;
-        const scope = probe.begin(site.io);
+        const scope = probe.begin(site.io, site.ledger);
         const record = device.layoutOf(device.kindOf(batch));
         run.gather(record.unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
         const cold = starting and record.limits;
@@ -305,7 +305,7 @@ pub fn accept(
     for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
         const kind = device.kindOf(batch);
         if (device.layoutOf(kind).state_count == 0) continue;
-        const scope = probe.begin(site.io);
+        const scope = probe.begin(site.io, site.ledger);
         run.gather(device.layoutOf(kind).unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
         run.accept(batch, offsets, stage, pool, layout.widthOf(index, width));
         const items = @as(u64, batch.instance_count) * lane_count;
@@ -380,7 +380,7 @@ inline fn linearizeSome(circuit: *const Circuit, layout: Layout, stage: *Stage, 
     assert(first < end);
     assert(end <= offsets.instance_count);
     if (moved) |by| assert(batch.merges.len == 0 or batch.merges[by.unknown] == by.unknown);
-    const scope = probe.begin(site.io);
+    const scope = probe.begin(site.io, site.ledger);
     gatherInstances(circuit, layout, stage.unknowns, lanes, x, index, first, end, pool);
     if (moved) |by| for (0..batch.terminal_count + batch.internal_count) |own| {
         if ((if (batch.merges.len == 0) own else batch.merges[own]) != by.unknown) continue;

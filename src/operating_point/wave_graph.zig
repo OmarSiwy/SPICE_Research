@@ -109,7 +109,7 @@ pub const Graph = struct {
         try probed(T, gpa, pass, &supplies, dc, live);
 
         const site = pass.site;
-        const built = probe.begin(site.io);
+        const built = probe.begin(site.io, site.ledger);
         defer probe.end(built, site.io, site.ledger, site.worker, site.query, .symbolic, pattern.slotCount());
         // A severed node's row reads nothing but the node.
         for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
@@ -364,7 +364,7 @@ fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies, 
         assembly.seedLimits(pass.circuit, pass.layout, pass.stage, point, pass.pool);
         assembly.linearize(.iteration, pass.circuit, pass.layout, pass.stage, point, pass.pool, pass.width, pass.site);
         // Read whole, the held nodes' rows and columns too.
-        const pulled = probe.begin(pass.site.io);
+        const pulled = probe.begin(pass.site.io, pass.site.ledger);
         T.restingJacobian(pass.system, pass.stage.*, pass.planes);
         probe.end(pulled, pass.site.io, pass.site.ledger, pass.site.worker, pass.site.query, .assemble, pass.planes.jacobian.len);
         for (dc, pass.planes.jacobian) |*flag, value| flag.* = flag.* or value != 0;
