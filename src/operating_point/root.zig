@@ -602,7 +602,7 @@ pub fn Batch(comptime T: type) type {
             if (!batch.stood or !stood or batch.state.verdicts[0] != .active or batch.state.iterations[0] + 1 != batch.state.limits[0]) return;
             const room = try gpa.alloc(f64, unknowns.len);
             defer gpa.free(room);
-            if (!T.restsInRounding(context.system, &batch.planes, batch.stage.padded(), unknowns, context.accuracy.vntol, room)) return;
+            if (!T.isRounding(context.system, &batch.planes, batch.stage.padded(), unknowns, null, context.accuracy.vntol, 0, room)) return;
             batch.state.verdicts[0] = .converged;
             batch.state.iterations[0] += 1;
         }

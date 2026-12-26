@@ -211,6 +211,20 @@ test "a converter runs on at tight tolerances, through steps where one last digi
     try testing.expectApproxEqRel(2.3274, points.value(last, try points.column("i(l1)")), 1e-3);
 }
 
+test "a converter that switches itself runs on where rounding moves its capacitor by more than the tolerances asked for" {
+    // Oracle: ngspice 47 finishes this run; the values are its own with a longest step of 1 ns. The rounding of 22 uF at steps of 1e-16 s meets 50 milliohm and
+    // moves v(e), some 20 mV, by 12 uV, which is 580 times what these tolerances allow that node.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const answers = try answer(arena.allocator(), "ripple\nvin in 0 12\nvr ref 0 5\ns1 in sw ref out sm\nd1 0 sw df\nl1 sw out 10u\nc1 out e 22u\nr1 e 0 50m\nrl out 0 5\n" ++
+        ".model sm sw(vt=0 vh=20m ron=50m roff=1e8)\n.model df d(is=1e-7 n=1.05 rs=30m cjo=200p tt=0)\n.options reltol=1e-6 vntol=1e-9 abstol=1e-13 trtol=1\n.tran 20n 20u uic\n");
+    const points: Points = .{ .result = answers.results[0] };
+    const last = points.result.npoints - 1;
+    try testing.expectApproxEqRel(20e-6, points.value(last, 0), 1e-9);
+    try testing.expectApproxEqRel(7.5935, points.value(last, try points.column("v(out)")), 1e-3);
+    try testing.expectApproxEqRel(8.9334, points.value(last, try points.column("i(l1)")), 1e-3);
+}
+
 test "a switch that holds a coil's current between two levels turns at every one of them" {
     // Oracle: the levels, by hand. A W turns at 300 and 400 mA; between them 47 uH lets the current move by at most
     // 12 V / 47 uH, 13 mA in a step of 50 ns, so it never leaves 285 to 415 mA once it is there, and by the slopes of

@@ -47,6 +47,7 @@ const device = @import("device");
 const solver = @import("solver");
 const exec = @import("exec");
 const kernel = @import("kernel");
+const Foretold = @import("foretold.zig").Foretold;
 const staged_file = @import("staged.zig");
 const Staged = staged_file.Staged;
 const Kept = @import("replay.zig").Kept;
@@ -324,6 +325,8 @@ pub const Stage = struct {
     /// then stages no charge and no capacitance (`linearize_static`), and
     /// those cells hold nothing until the next evaluation with it false.
     static: bool = false,
+    /// What it staged an iteration ago, where a solve near its last one asked for that.
+    foretold: Foretold = .{},
 
     /// Allocates the planes for `lane_count` lanes and copies every
     /// instance field of `circuit` to every lane. With `.bit_equal` it also
@@ -396,6 +399,7 @@ pub const Stage = struct {
         gpa.free(stage.shares);
         gpa.free(stage.junction_lanes);
         gpa.free(stage.moved_lanes);
+        gpa.free(stage.foretold.kept);
         stage.state.deinit(gpa);
         if (stage.bypass) |*remembered| remembered.deinit(gpa);
         if (stage.kept) |*kept| kept.deinit(gpa);
