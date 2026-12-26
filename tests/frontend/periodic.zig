@@ -637,7 +637,11 @@ test "what waits for an operating point that is not found says so, whatever it i
         try testing.expectEqual(@as(@TypeOf(told.statuses[0]), if (std.mem.eql(u8, card, ".op")) .failed else .cancelled), told.statuses[0]);
         for (notes.rows.items) |note| {
             // The nanoampere has nowhere to go while the node hangs on nothing.
-            if (note.line == 6 and std.mem.find(u8, note.text, "no operating point was found") != null and std.mem.find(u8, note.text, "1.00e-9 A at x") != null) break;
+            if (note.line == 6 and std.mem.find(u8, note.text, "no operating point was found") != null and std.mem.find(u8, note.text, "1.00e-9 A at x") != null) {
+                // Only a transient can begin without one.
+                try testing.expectEqual(std.mem.startsWith(u8, card, ".tran"), std.mem.find(u8, note.text, "uic") != null);
+                break;
+            }
         } else return error.NotTold;
         _ = try answer(arena.allocator(), try arena.allocator().print(deck, .{ "sin(0 1 1meg 0 0 90)", card }));
     }
