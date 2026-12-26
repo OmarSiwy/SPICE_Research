@@ -279,7 +279,7 @@ test "a line's current is measured by each name ngspice has for it" {
     defer pool.deinit(gpa);
     var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", deck_text);
     defer deck.deinit();
-    const cards = try deck.measures(arena.allocator(), &notes);
+    const cards = try deck.measures(arena.allocator(), &notes, .{});
     const values = try arena.allocator().alloc(f64, cards.len);
     output.measureValues(cards, .tran, told.results[0], values);
     for ([_]f64{ 1.0e-2, -6.66667e-3, -3.0e-2, -3.0e-2, 2.0e-2, 1.0, 1.0 }, values, cards) |wanted, value, card| {

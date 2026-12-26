@@ -120,7 +120,7 @@ second              =  5.555556e-01
 - `v(t1#i1)` and `v(t1#i2)` are the currents into either end, in ampere: ngspice's names, for a `.save` and a `.meas` too.
 - `ic=v1,i1,v2,i2` is what the ends stand at when a `.tran` starts with `uic`.
 - `rel=` and `abs=`, by which ngspice decides which edges it follows, are read and steer nothing, and the program says so once. A step here goes as far as the wave stays straight, which a line knows a delay ahead; `reltol` steers how straight.
-- Behind a fast driver give `.tran` a longest step well under the edge: a SkyWater inverter on an open 0.7 ns line is up to 100 mV off with steps of 20 ps and 18 mV with 5 ps, of 1.8 V, and ngspice as much.
+- Behind a fast driver give `.tran` a longest step well under the edge: a SkyWater inverter on an open 0.7 ns line is up to 84 mV off with steps of 20 ps, 18 mV with 5 ps and 4 mV with 2 ps, of 1.8 V; ngspice 102, 22 and 4 mV, with four to five times the points.
 - No step is longer than half the shortest delay, so a very short line in a long run costs many points: 1 ps of line over 5 ns are 10,000. Where so short a line does not matter, a plain wire is the better model; over ten million steps the program says so before it starts.
 - It works in `.op`, `.dc`, `.ac`, `.noise`, `.sp`, `.tf`, `.sens` at rest and `.tran`, not in `.pz`, `.trannoise`, `.pss`, `.hb` and what rests on those two.
 
@@ -149,6 +149,7 @@ late                =  4.716991e-01
 - Without `r` it is a `T`, to the last bit, and all that is said of a `T` holds: a reference at each end, half a delay a step, the analyses. The currents into the ends are `v(o1#i1)` and `v(o1#i2)`, and for a `Y` `y1#branch1` and `y1#branch2`. An `O` starts from `ic=v1,i1,v2,i2` under `uic`, a `Y` from rest. Give a state the line can rest in: `i2=-i1`, and `r len` times `i1` between `v1` and `v2`; else a warning says that its first steps are nobody's to tell.
 - `g`, a leak along the line, is refused, as in ngspice. A line of `r` and `c` alone has no delay: that is a [`U`](#u-a-wire-of-resistance-and-capacitance).
 - The words by which ngspice's `ltra` steps and forgets (`rel`, `abs`, `compactrel`, `truncnr`, `quadinterp`, ...) steer nothing here.
+- Against ngspice: its `ltra` comes to these numbers as its steps go to nothing. Its `txl` does not: on a line whose `r len` is 1.4 times `sqrt(l/c)` the far end settles 4% above the source, and here where Ohm's law has it.
 - Its loss makes no noise, as in ngspice: in a `.noise` that asks for it, put part of `r` outside as resistors.
 - Not built: `P`, several lines coupled.
 
