@@ -1762,7 +1762,7 @@ test "under uic a memory cell ends in the state its .ic gives, however long the 
         .{ old, equal, "v(a)=1.8 v(b)=0", "v(a)=0 v(b)=1.8" },
         .{ new, unequal, "v(a)=1.8 v(b)=0", "v(a)=0 v(b)=1.8" },
         .{ old, equal, "v(a)=0.95 v(b)=0.85", "v(a)=0.85 v(b)=0.95" },
-    }) |cell| for ([_][]const u8{ "100p 5n", "100n 5u", "1u 50u", "100u 5m" }) |span| for (cell[2..4], [_]f64{ 1.8, 0 }) |given, asked| {
+    }) |cell| for ([_][]const u8{ "100p 5n", "100n 5u", "1u 50u", "100u 5m", "1 50" }) |span| for (cell[2..4], [_]f64{ 1.8, 0 }) |given, asked| {
         const text = try std.mem.concat(arena.allocator(), u8, &.{ "cell\nvdd vdd 0 1.8\n", cell[0], cell[1], ".ic ", given, "\n.tran ", span, " uic\n" });
         errdefer std.debug.print("{s}\n", .{text});
         const told = try answer(arena.allocator(), text);

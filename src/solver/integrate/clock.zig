@@ -185,7 +185,7 @@ pub const State = struct {
     pub fn init(lane: Lane, first_breakpoint: f64) State {
         if (lane.kind != .fixed) assert(lane.method.order() == 2);
         const first = switch (lane.kind) {
-            .ngspice => @min(policy.firstStep(lane.print_step, lane.end, lane.grid, first_breakpoint), if (lane.given) @max(first_given, room * lane.grid.step_min) else lane.end),
+            .ngspice => @min(policy.firstStep(lane.print_step, lane.end, lane.grid, first_breakpoint), if (lane.given) first_given else lane.end),
             .fixed => lane.print_step,
         };
         assert(first > 0);
@@ -306,7 +306,7 @@ pub const Clock = struct {
 const first_given = 1e-11;
 
 /// A first step of fewer of the grid's shortest steps leaves the next one, which the error test may want shorter, no room.
-const room = 100;
+const room = 100.0;
 
 /// The attempt `state` takes from its proposed step, and its weights. The
 /// step is at most the lane's longest, clipped onto the next of
@@ -381,12 +381,13 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     next.order = judged.order;
     if (!judged.accept) {
         next.rejected += 1;
-        if (first and lane.given and !state.anew and judged.next < room * lane.grid.step_min) {
+        const grid = gridAt(lane, state.time);
+        if (first and lane.given and !state.anew and judged.next < room * grid.step_min) {
             const rejected = next.rejected;
             next = .init(lane, breakpoints[0]);
             next.anew = true;
             next.rejected = rejected;
-        } else if (policy.floor(judged.next, step, lane.grid)) |shorter| {
+        } else if (policy.floor(judged.next, step, grid)) |shorter| {
             next.proposed = shorter;
         } else next.status = .failed;
         return .{ next, .rejected };
@@ -418,6 +419,14 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
 }
 
 // ---- private ----
+
+/// The grid of `lane` at `time`. A run from given voltages that has not come `room` of its shortest steps yet may take shorter ones, down to that part of its
+/// first: where the longest step is over 10 ms the grid's own shortest is longer than that, and a hundred of them longer than a cell's own time.
+fn gridAt(lane: Lane, time: f64) policy.Grid {
+    var grid = lane.grid;
+    if (lane.given and time < room * grid.step_min) grid.step_min = @min(grid.step_min, first_given / room);
+    return grid;
+}
 
 /// The first breakpoint past `now` by more than `merge`. Asserts there is
 /// one: a running lane's end is its last breakpoint.
