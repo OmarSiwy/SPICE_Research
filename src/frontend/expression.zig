@@ -144,12 +144,11 @@ pub const Evaluator = struct {
             return evaluator.read(cursor, null, false);
         }
         // What follows the circuit is no finite number either, and has its own word below.
-        if (!isFollowing(result) and !formulas.isUnwritten(result) and !std.math.isFinite(result)) {
+        if (!isFollowing(result) and !std.math.isFinite(result)) {
             return evaluator.notes.refuse(files, .value, start.place(), "this comes to {d}, and nothing can be worked out with that: a division by zero, a root or a logarithm that has no value, or a number past 1e308", .{result});
         }
         const probe = evaluator.probe orelse return result;
         if (isFollowing(result) and into == null) return evaluator.notes.refuse(files, .unsupported, probe, "a value that follows a voltage or a current of the circuit is not built here", .{});
-        if (formulas.isUnwritten(result)) return evaluator.notes.refuse(files, .unsupported, probe, "a value that follows a current is not built", .{});
         return result;
     }
 
@@ -356,13 +355,14 @@ pub const Evaluator = struct {
         const probes = [_]Key{ comptime names.of("v"), comptime names.of("i") };
         if (std.mem.findScalar(Key, &probes, name) != null and evaluator.function(name) == null) {
             evaluator.probe = place;
-            if (evaluator.writes) |written| if (name == probes[0]) {
-                const plus = cursor.name();
-                const minus = if (cursor.take(',')) cursor.name() else comptime names.of("0");
-                if (plus == 0 or minus == 0 or !cursor.take(')')) return evaluator.refuse(place, "'v' takes a node or two", .{});
-                return written.voltage(evaluator.arena, plus, minus);
-            };
-            // Nodes and sources, no expression. A current has no row: it is refused where the value ends, unless a zero took it away.
+            if (evaluator.writes) |written| {
+                const first = cursor.name();
+                const is_voltage = name == probes[0];
+                const minus = if (is_voltage and cursor.take(',')) cursor.name() else comptime names.of("0");
+                if (first == 0 or minus == 0 or !cursor.take(')')) return evaluator.refuse(place, "'v' takes a node or two, 'i' a voltage source", .{});
+                return if (is_voltage) written.voltage(evaluator.arena, first, minus) else written.current(evaluator.arena, first);
+            }
+            // Nodes and sources, no expression.
             cursor.at -= 1;
             cursor.skipEnclosed('(', ')');
             if (cursor.text[cursor.at - 1] != ')') return evaluator.refuse(place, "a call without its ')'", .{});

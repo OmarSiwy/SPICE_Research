@@ -10,7 +10,7 @@
 //! `frontend/subckt.c` (`.global` nodes and ground are no subcircuit's own).
 //!
 //! Contents:
-//! - `pub const ground: u32`, `pub const global_bit: u32`, `pub const port_bit: u32`: nodes that are no body's own.
+//! - `pub const ground: u32`, `pub const global_bit: u32`, `pub const port_bit: u32`, `pub const current_bit: u32`: nodes that are no body's own.
 //! - `pub const Rows = struct`: the cards of one letter.
 //! - `pub const Template = struct`
 //!     - `pub fn of(template: *const Template, letter: u8) *const Rows`
@@ -44,6 +44,9 @@ pub const global_bit: u32 = 1 << 31;
 
 /// Set in the number of a node the body's own card lists, whose rank there the rest is.
 pub const port_bit: u32 = 1 << 30;
+
+/// Set in the number of a node of the reader's own whose volts are the amperes of a source: the rest is its row of `Variant.felt`.
+pub const current_bit: u32 = 1 << 29;
 
 /// The cards of one letter, in the deck's order.
 pub const Rows = struct {
@@ -299,7 +302,7 @@ pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool:
         for (&total.cards, own.cards) |*sum, cards| sum.* += cards;
         total.nodes += own.nodes;
     }
-    assert(total.nodes < port_bit);
+    assert(total.nodes < current_bit);
     var tail_count: usize = 0;
     for (total.cards[0..26], 'a'..) |cards, letter| tail_count += if (hasValue(@intCast(letter))) 0 else cards;
     reader.references = try scratch.alloc(Key, total.nodes);
