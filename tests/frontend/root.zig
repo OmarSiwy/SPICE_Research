@@ -466,11 +466,11 @@ test "a node called ground is node 0, and it is said once where ngspice has anot
 test "of a value named twice the last counts" {
     // Oracle: ngspice 47, `print v(b)` on each. Its `G` by a formula multiplies the two, alone of all.
     for ([_]struct { []const u8, f64 }{
-        .{ "x1 a b s m=2 m=3", 1.5 },                       .{ "x1 a b s m=3 m=2", 4.0 / 3.0 },
-        .{ "g1 0 b a 0 1m m=2 m=3", 6 },                    .{ "g1 0 b a 0 1m m=3 m=2", 4 },
-        .{ "f1 0 b v2 1 m=2 m=3", 6 },                      .{ "b1 0 b i=1m*v(a) m=3 m=2", 4 },
-        .{ "i1 0 b 1m m=2 m=3", 3 },                        .{ "g1 0 b cur='1m*v(a)' m=2 m=3", 12 },
-        .{ "r1 a b 1k m=3 m=2", 4.0 / 3.0 },                .{ "r1 a b 1k tc1=5m dtemp=50 dtemp=0", 1 },
+        .{ "x1 a b s m=2 m=3", 1.5 },                         .{ "x1 a b s m=3 m=2", 4.0 / 3.0 },
+        .{ "g1 0 b a 0 1m m=2 m=3", 6 },                      .{ "g1 0 b a 0 1m m=3 m=2", 4 },
+        .{ "f1 0 b v2 1 m=2 m=3", 6 },                        .{ "b1 0 b i=1m*v(a) m=3 m=2", 4 },
+        .{ "i1 0 b 1m m=2 m=3", 3 },                          .{ "g1 0 b cur='1m*v(a)' m=2 m=3", 12 },
+        .{ "r1 a b 1k m=3 m=2", 4.0 / 3.0 },                  .{ "r1 a b 1k tc1=5m dtemp=50 dtemp=0", 1 },
         .{ "r1 a b 1k tc1=5m dtemp=0 dtemp=50", 2.0 / 2.25 }, .{ "r1 a b r=1k r=3k", 0.5 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
@@ -574,6 +574,24 @@ test "powers inside each other in a measurement are refused before they fill the
     defer deck.deinit();
     try testing.expectError(error.Refused, deck.measures(arena.allocator(), &notes, .{}));
     try testing.expectEqual(6, notes.rows.items[0].line);
+}
+
+test "a sum without braces among the coefficients of a poly is told, and nothing else there is" {
+    // Oracle: ngspice 45 on `poly(1) (a,0) 1+2 3` at 2 V: 7, of 1 and 3; worked out it is 9. A number, its sign and its unit are plain.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, u32, f64 }{
+        .{ "1+2 3", 1, 9 },         .{ "{1+2} 3", 0, 9 },   .{ "1 +3", 0, 7 },
+        .{ "-1 -3", 0, -7 },        .{ "1e+0, 3e-0", 0, 7 }, .{ "1V 3Volt", 0, 7 },
+        .{ "'1+2' 3*1 4/2", 1, 17 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, try arena.allocator().print("sum\nva a 0 2\nrl y 0 1k\ne1 y 0 poly(1) (a,0) {s}\n.op\n", .{case[0]}));
+        try testing.expectApproxEqRel(case[2], try last(told.results[0], "v(y)"), 1e-9);
+        try testing.expectEqual(case[1], notes.warnings);
+    }
 }
 
 test "a minus between an operator and a power is told where ngspice reads it otherwise, and only there" {
@@ -2071,12 +2089,34 @@ test "a transfer function from a current source has the impedance it sees, and a
     try testing.expectApproxEqRel(@as(f64, 2.5e3), try last(felt, "output_impedance_at_i(v2)"), 1e-9);
 }
 
-test "a sensitivity about a point that is not found is no answer, and no crash" {
+test "every kind of card behind a point that is not found says so, and none crashes" {
     // Oracle: by hand. The one conductance at x is zero where the clock rests, and a nanoampere flows in: it has no point.
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    const told = try answer(arena.allocator(), "none\ni1 0 x 1n\nc1 x 0 1p\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\nvl lo 0 sin(0 1 1meg)\nr1 lo 0 1k\n.sens v(x)\n");
-    for (told.statuses, told.results) |status, result| try testing.expect(status != .complete and result.npoints == 0);
+    const deck = "none\ni1 0 x 1n\nc1 x 0 1p\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\nr1 lo 0 1k\nr2 lo y 1k\nc2 y 0 1p\nvl lo 0 ";
+    const moves = "sin(0 1 1meg) ac 1\n";
+    const port = "dc 0 ac 1 portnum 1 z0 50\n";
+    const cards = [_][]const u8{
+        moves ++ ".op\n",                                    moves ++ ".dc i1 1n 2n 1n\n",
+        moves ++ ".tran 10n 1u\n",                           moves ++ ".ac dec 1 1k 10k\n",
+        moves ++ ".noise v(x) vl dec 1 1k 10k\n",            moves ++ ".tf v(x) vl\n",
+        moves ++ ".sens v(x)\n",                             moves ++ ".sens v(x,y)\n",
+        moves ++ ".sens v(x)\n.step r1 1k 2k 1k\n",          moves ++ ".pz lo 0 x 0 vol pz\n",
+        moves ++ ".pz lo 0 x 0 vol pol\n",                   port ++ ".sp dec 1 1k 10k\n",
+        moves ++ ".tran 10n 1u\n.trannoise v(x) points=3\n", moves ++ ".tran 10n 1u\n.four 1meg v(x)\n",
+        moves ++ ".tran 10n 1u\n.fft v(x) np=64\n",          moves ++ ".tran 10n 1u\n.measure tran m max v(x)\n",
+        moves ++ ".pss 1meg\n",                              moves ++ ".hb 1meg 8\n",
+        moves ++ ".pac 1meg dec 1 1k 10k\n",                 moves ++ ".pnoise v(x) vl dec 1 1k 10k 1meg\n",
+        moves ++ ".hb 1meg 8\n.hbac dec 1 1k 10k\n",         moves ++ ".hb 1meg 8\n.hbnoise v(x) vl dec 1 1k 10k\n",
+        moves ++ ".op\n.mc 3 0.05\n",                        moves ++ ".op\n.sens v(x)\n.tf v(x) vl\n",
+    };
+    for (cards) |card| {
+        errdefer std.debug.print("{s}\n", .{card});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const text = try std.mem.concat(arena.allocator(), u8, &.{ deck, card });
+        const told = try answer(arena.allocator(), text);
+        try testing.expect(told.statuses.len > 0);
+        for (told.statuses) |status| try testing.expect(status != .complete);
+    }
 }
 
 test "a sensitivity is by what the card says, and a gain has one" {
@@ -2222,7 +2262,8 @@ test "what cannot run is refused by name and line" {
     defer tells = true;
     const Case = struct { []const u8, frontend.Code, u32 };
     for ([_]Case{
-        .{ "t\nv1 a 0 1\nb1 a 0 v=i(v1)\n.op\n", .unsupported, 3 },
+        .{ "t\nl1 a 0 1\nb1 b 0 v=i(l1)\n.op\n", .unknown, 3 },
+        .{ "t\nv1 a 0 1\nv2 b 0 {1+i(v1)}\n.op\n", .unsupported, 3 },
         .{ "t\n.tran 1p 5n\n.end\n", .form, 1 },
         .{ "v1 a 0 1\n.op\n", .form, 1 },
         .{ "t\nr1 0 0 1k\nx1 a s\n.subckt s p\n.ends\n.dc temp 0 10 10\n", .form, 1 },
@@ -2250,11 +2291,7 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nd1 a 0 d\n.model d d rsw=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 ketac=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 mult_i=1.2\n.op\n", .unsupported, 4 },
-        .{ "t\nv1 a 0 1\nr1 a 0 r='1+i(v1)'\n.op\n", .unsupported, 3 },
-        .{ "t\nv1 a 0 1\nr1 a 0 r='1+1e-30*i(v1)'\n.op\n", .unsupported, 3 },
-        .{ "t\nv1 a 0 1\nr1 a 0 r='1+i(v1)-i(v1)'\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 r='1+0**v(a)'\n.op\n", .unsupported, 3 },
-        .{ "t\nv1 a 0 1\nr1 a 0 r='-min(0,i(v1))'\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\n.param x='v(a)'\nr1 a 0 {x}\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 {1+0*v(a}\n.op\n", .expression, 3 },
         .{ "t\nv1 a 0 1\nc1 a 0 mc l=1u w=1u\n.model mc c thick=1n\n.op\n", .unsupported, 4 },

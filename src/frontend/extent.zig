@@ -50,6 +50,8 @@ const Marks = struct {
             const port = node & ~templates.port_bit;
             assert(port < marks.ports.len);
             marks.ports[port] = true;
+        } else if (node >= templates.current_bit) {
+            return; // no node of the body's
         } else if (marks.own.len != 0) marks.own[node] = 1;
     }
 };
@@ -76,7 +78,10 @@ pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const 
     }
     // A formula follows nodes that its element is not at.
     if (!is_plain) {
-        for ("beg") |letter| for (variant.devices[letter - 'a']) |placed| for (placed.controls) |node| marks.touch(node);
+        for ("befgh") |letter| for (variant.devices[letter - 'a']) |placed| {
+            for (placed.controls) |node| marks.touch(node);
+            for (placed.rest) |piece| for (piece.controls) |node| marks.touch(node);
+        };
         for (variant.carried) |list| for (list) |placed| for (placed.controls) |node| marks.touch(node);
     }
     var extent: Extent = .{};
@@ -119,6 +124,16 @@ pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const 
         inner += nodes;
         extent.bytes += nodes * (files.wordAt(place).len + ladder_mark);
     }
+    // Two for each current that a formula follows, and one between the pieces of a source in series.
+    for (variant.felt) |one| {
+        inner += 2;
+        extent.bytes += 2 * files.wordAt(template.of('v').place[one.row]).len + 3;
+    }
+    for ("eh") |letter| for (template.of(letter).tail, template.of(letter).place) |tail, place| {
+        const count = variant.devices[letter - 'a'][tail].rest.len;
+        inner += count;
+        extent.bytes += count * (files.wordAt(place).len + ladder_mark);
+    };
     // And one between a port's source and its impedance.
     for (variant.sources, template.of('v').place) |source, place| if (source.port != 0) {
         inner += 1;
