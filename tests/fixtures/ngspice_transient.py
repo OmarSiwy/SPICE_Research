@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generates tests/fixtures/ngspice_transient.zon: ngspice 47's transients
-of nine decks, each a fixture with its own tolerance (brief decision 6.12).
+of ten decks, each a fixture with its own tolerance (brief decision 6.12).
 
 Usage:
     python3 -I tests/fixtures/ngspice_transient.py <ngspice> > tests/fixtures/ngspice_transient.zon
@@ -43,6 +43,9 @@ The decks, written below and typed once more in tests/ngspice_transient.zig:
 
 9. `sky130_cells`: two memory cells of deck 7's inverters, a pass transistor of 1 um from the 1.8 V supply, its gate at
    0 V, at each of their nodes, 1 fF there; one is held at 1.2 and 0.6 V and the other the other way round, and let go, to 1 ns.
+
+10. `mesfet_gate`: a MESFET of level 1 whose gate hangs behind 1 pF on a 3 V pulse train and is held at -1 V by 10 kohm, its drain
+   at 2 V behind 200 ohm with 50 fF, to 6 ns: what the gate gives back of what it took moves its bias from period to period.
 
 Each deck runs twice. With the step capped at 2 ps (the round-4 decks'
 cap) the script keeps every accepted point at least `SPACING` after the
@@ -205,6 +208,17 @@ for stage in range(5):
         f"c{stage} o{stage} 0 2f",
     ]
     previous = f"o{stage}"
+MESFET_GATE = {
+    "lines": ["vg a 0 pulse(-3 0 0.5n 50p 50p 1n 3n)", "cc a g 1p", "rg g b 10k", "vb b 0 -1", "vdd vdd 0 2", "rd vdd d 200", "cd d 0 50f", "z1 d g 0 zn",
+              ".model zn nmf vto=-1.5 beta=1e-2 alpha=2 lambda=0.05 cgs=3e-13 cgd=5e-14"],
+    "tran": (10e-12, 6e-9),
+    "nodes": ["g", "d"],
+    "capped": 1e-3,
+    "default": 2e-2,
+    "reason": "Capped at 2 ps under 1 mV on a swing of 2 V. At the default control 648 points for ngspice's 637, for a node's whole charge bounds the step here "
+              "and each junction's there: 11.7 mV apart, where ngspice is 17 mV (gate) and 56 mV (drain) from its own run at 0.1 ps. With the capacitances times "
+              "their rates in place of the charge it was 54 mV capped and 256 mV.",
+}
 SKY130_CELLS = dict(SKY130_DRAWN, lines=SKY130_CHAIN["lines"][:1] + SKY130_CHAIN["lines"][2:4], tran=(10e-12, 1e-9), nodes=["q0", "b0", "q1", "b1"],
                     held={"q0": 1.2, "b0": 0.6, "q1": 0.6, "b1": 1.2}, capped=1e-10, default=1e-10,
                     reason="The same 108 points, 0 rejections and as many iterations as ngspice's own BSIM4; the values within 5.9e-12 V.")
@@ -420,7 +434,7 @@ def main():
     held = lambda deck: [".held = .{ " + ", ".join(f'.{{ "v({name})", {value!r} }}' for name, value in deck["held"].items()) + " },"]  # noqa: E731
     write_deck(out, "rc_held", RC_HELD, measure(ngspice, RC_HELD), held(RC_HELD))
     write_deck(out, "sky130_cells", SKY130_CELLS, measure(ngspice, SKY130_CELLS), held(SKY130_CELLS))
-    for name, deck in (("rectifier", RECTIFIER), ("inverter_chain", INVERTER_CHAIN), ("bsim4_chain", BSIM4_CHAIN), ("sky130_chain", SKY130_CHAIN), ("sky130_drawn", SKY130_DRAWN)):
+    for name, deck in (("rectifier", RECTIFIER), ("inverter_chain", INVERTER_CHAIN), ("bsim4_chain", BSIM4_CHAIN), ("sky130_chain", SKY130_CHAIN), ("sky130_drawn", SKY130_DRAWN), ("mesfet_gate", MESFET_GATE)):
         measured = measure(ngspice, deck)
         if "updated" in deck:
             measured["updated"] = measure_updated(ngspice, deck, measured)

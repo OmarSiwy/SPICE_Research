@@ -2317,6 +2317,22 @@ At half the print step the marks had no advantage left, and in one run each thei
 *Not taken:* a bound on the step for these devices alone. The print step bounds the steps here, and `trtol` from 7 to 1 has little to act on.
 `tests/models.zig` has no list of known gaps any more: every model's partials are the slopes of its values.
 
+**M20. A MESFET's gate gives back the charge it took, and a periodic analysis refuses it by name.** (The lead, 25 December 2026, on two faults a stranger's transients met.)
+*The charge.* `mes.va` had `capgs * ddt(vgs) + capgd * ddt(vgd)`, right in calculus and not over a step: VerA adds up the capacitance at the step's end times the step. A gate went from -3 to 0 V and back at 10 ps and took 622 fC and gave back 544, where Statz' formula has 579.5 both ways; behind 1 pF its bias settled at -1.46 V for -1.
+It takes `mesload.c`'s way now (350 to 362): of the one charge `qgg(vgs, vgd)`, the difference that each junction's step makes, with the other at its old volts and at its new, by halves. The two add up to the whole difference, whatever the step.
+*Not taken:* two functions of the volts whose sum is `qgg`, which would need no memory. No such pair has C's capacitances. The natural one (`cgs` and `cgd` shared by the smooth sign of `vds`) put 138 of 551 fC at the wrong end of a pass transistor, 268 of 555 at a drain that ran into its linear region; C's sum is 3.5 and 8.6 off a fine run, on ngspice's own points.
+*Periodic analyses.* The model remembered its last point before too. Harmonic balance and the periodic steady state hold what a device remembers and saw `C(v) (v - v0)`, complete and silent, where MOS1's Meyer charge was refused by name since M6. That list held names, and two things were not on it.
+Other models with such a sum: `mes`, `mesa`, `hfet1`, `hfet2` (VerA makes one of every `C(v) * ddt(v)`), `jfet2`, `asmesd`, `asmesd_dio`, `mextram_t`. And the kernels: a level 1 card with a body effect, overlaps and junctions runs as `mos1_oxide`, a level 2 with squares of diffusion as `mos2_ends`.
+| first tone at the gate, 1 GHz | harmonic balance | settled transient |
+|---|---|---|
+| MESFET, HEMT of level 5, JFET of level 2 | 0.1279, 0.0698, 0.0534 | 0.1127, 0.0943, 0.1010 |
+| the second tone of a level 1 and a level 2 MOS on their kernels | 0.0018, 0.0010 | 0.0105, 0.0076 |
+| HICUM, VBIC, Gummel-Poon, BSIM3, BSIM4, the power MOS, the JFET of level 1 | the same | to five digits |
+The rule is turned round (`device.sumsCharge`): what VerA gives a state is refused, by its model and by its kernels, and the ten that remember something else are named, each with its reason. A new model is refused until somebody has looked; a test holds the list against every kind of a build.
+*The other places that know a model by its name* let no kernel through, read and held: `gated` and the replay's `Shape.judged` compare by the beginning of a name, and every kernel's begins with its model's; `ruleOf` asks for the model; a switch and the linear models of `starts.zig` have no kernel. Two tests of `tests/model_kernels.zig` hold the gate and the steps of every kernel against its model.
+A MESFET or a JFET of level 2 without CGS and CGD has no such charge and runs, as MOS1 without TOX does. *Left open:* these transistors in harmonic balance, which wants `C(v) dv/dt` as a product in time.
+*VBIC's AJE and AJS over 0.* Release 1.3, our file, lets a junction's capacitance grow with the voltage above `fc p` where it passes smoothly; `vbicload.c` has release 1.2's constant, and so has our file for AJC. 2.43 pF for 1.56 at 0.6 V, `cje=1p aje=0.5`. It is C's now (M13); at 0 and under, where cards have them, no byte moves.
+
 **ML1. Two link paths, one core: a development build links the model library, a release build compiles the models inline.**
 `build/models.zig` compiles each chosen model as one object, rooted at a
 generated file whose only line calls `exportModel` of the library's

@@ -413,7 +413,9 @@ test "what walks no path is refused Meyer's gate charge with its model's name, a
     defer arena.deinit();
     const size = [_]device.Parameter{ .{ .name = "w", .value = 1e-5 }, .{ .name = "l", .value = 1e-6 } };
     const thick = [_]device.Parameter{.{ .name = "tox", .value = 1e-7 }};
-    for ([_][]const device.Parameter{ &thick, &.{} }) |oxide| {
+    // With a body effect, overlaps and junctions its kernel `mos1_oxide` takes it, whose name is not the model's.
+    const whole = thick ++ [_]device.Parameter{ .{ .name = "nsub", .value = 1e16 }, .{ .name = "cgso", .value = 2e-10 }, .{ .name = "cgdo", .value = 2e-10 }, .{ .name = "cj", .value = 3e-4 }, .{ .name = "cjsw", .value = 2e-10 } };
+    for ([_][]const device.Parameter{ &thick, &whole, &.{} }) |oxide| {
         const card = try device.prepare(gpa, .mos1, oxide, &size);
         defer gpa.free(card);
         var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 8, .voltage_sources = 2, .batches = 1 });
@@ -527,4 +529,36 @@ test "an AC sensitivity evaluates the circuit at two moved points per exact para
     var instances: u64 = 0;
     for (circuit.batches) |batch| instances += batch.instance_count;
     try testing.expectEqual(5 * instances + 4 * (3 + 3 + 2), evaluated[1] - evaluated[0]);
+}
+
+test "every model that sums a charge along the path is known, by itself and by its kernels, and a card without the charge is not refused" {
+    // Oracle: the state VerA generates (`Layout.state_count`), model by model, and for each kind of it ngspice 47's settled transient at 1 GHz against
+    // harmonic balance, which holds what a device remembers: 0.1127 V at a MESFET's gate for 0.1279, 0.0943 at a HEMT's for 0.0698, 0.1010 at a level 2
+    // JFET's for 0.0534; HICUM, VBIC, BSIM4, BSIM3 and the JFET of level 1 the same in both to five digits (docs/DECISIONS.md M20).
+    const summing = [_][]const u8{ "asmesd", "asmesd_dio", "hfet1", "hfet2", "jfet2", "mes", "mesa", "mextram_t", "mos1", "mos2", "mos3", "mos6", "mos9" };
+    for (std.enums.values(device.Kind)) |kind| {
+        const model = @tagName(device.modelOfKernel(kind));
+        errdefer std.debug.print("{t}, a kernel or the model {s}\n", .{ kind, model });
+        const known = for (summing) |name| {
+            if (std.mem.eql(u8, name, model)) break true;
+        } else false;
+        try testing.expectEqual(known, device.sumsCharge(kind));
+    }
+    const gpa = testing.allocator;
+    for ([_][]const u8{ "mes", "mes", "jfet2", "jfet2", "mesa", "hfet1", "hfet2", "jfet" }, [_]f64{ 1e-12, 0, 1e-12, 0, 0, 0, 0, 1e-12 }, [_]bool{ true, false, true, false, true, true, true, false }) |name, farads, of_path| {
+        const kind = std.meta.stringToEnum(device.Kind, name) orelse continue;
+        const card = try device.prepare(gpa, kind, if (farads == 0) &.{} else &.{.{ .name = "cgs", .value = farads }}, &.{});
+        defer gpa.free(card);
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 8, .voltage_sources = 2, .batches = 1 });
+        const drain = b.node("d");
+        const gate = b.node("g");
+        b.voltageSource(drain, core.circuit.ground, 1);
+        b.voltageSource(gate, core.circuit.ground, -1);
+        const transistor = try device.productionCard(&b, kind, card, 1);
+        try transistor.instance(&b, &.{ drain, gate, core.circuit.ground }, &.{});
+        var circuit = try b.finish();
+        defer circuit.deinit();
+        errdefer std.debug.print("{s} with {e} F\n", .{ name, farads });
+        try testing.expectEqual(of_path, try device.chargeOfPath(gpa, circuit.batches[0]));
+    }
 }

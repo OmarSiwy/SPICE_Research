@@ -20,7 +20,7 @@
 //!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `entriesOf`; from the VerA mapping
 //!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
 //! - batches (`batch.zig`): `Card`, `card`, `prepare`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `setGmin`, `sameCard`, `ProductionCard`,
-//!   `productionCard`, `kindOf`, `chargeOfPath`, `hasHysteresis`, `holdsPosition`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`,
+//!   `productionCard`, `kindOf`, `sumsCharge`, `chargeOfPath`, `hasHysteresis`, `holdsPosition`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`,
 //!   `insideOf`, `Points`, `inside`, `plane`, `classFields`
 //! - what noise leaves out (`omitted_noise.zig`): `Carried`, `Omission`, `omittedNoise`
 
@@ -96,6 +96,7 @@ pub const productionCard = batch.productionCard;
 /// The model of a circuit batch.
 pub const kindOf = batch.kindOf;
 /// Whether a batch's gate charge is a sum along a path.
+pub const sumsCharge = batch.sumsCharge;
 pub const chargeOfPath = batch.chargeOfPath;
 /// Whether a batch is of switches that remember.
 pub const hasHysteresis = batch.hasHysteresis;

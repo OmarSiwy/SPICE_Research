@@ -115,6 +115,8 @@ CARDS = {
     "mes_reversed": ("mes", "z", ("nmf", "pmf"), "level=1 is=1e-11 vto=-1.8 beta=2e-3 b=0.4 alpha=2.5 lambda=0.02 cgs=1e-12 cgd=5e-13", "area=2", EXCHANGED, ""),
     "mesa_reversed": ("mesa", "z", ("nmf",), "level=3", "l=1e-6 w=2e-5", EXCHANGED, "head"),
     "vbic": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 cje=3e-14 cjc=8e-15 cjcp=1.5e-14 isp=1e-19 tf=1.2e-12 rcx=8 rbx=12 re=2 rs=20", "", BIPOLAR, ""),
+    # Junctions that pass smoothly into their straight part, each by a width of its own; the reach-through of the collector's beside it.
+    "vbic_smooth": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 cje=3e-14 cjc=8e-15 cjep=5e-15 cjcp=1.5e-14 isp=1e-19 rcx=8 rbx=12 re=2 rs=20 aje=0.5 ajc=0.3 ajs=0.4 vrt=2 art=0.1", "", BIPOLAR, ""),
     # Without its outer resistances, whose nodes are then the terminals; and its leakage by GMIN, which is the device's and not its area's or its copies'.
     # Not at 0.3 V, where the head's four currents miss each other by 6e-12 A, and only when it solves to under 1e-6.
     "vbic_bare": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=1e-15 ibei=1e-17 ibci=1e-17 rci=20 rbi=20 rbp=20", "area=8", [bias for bias in BIPOLAR if bias[1] > 0.5], "head"),
