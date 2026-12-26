@@ -27,7 +27,7 @@ def deck(s):
 def run(p, text, form):
     def bound(): resource.setrlimit(resource.RLIMIT_CPU, (20, 20))
     with tempfile.TemporaryDirectory(dir="/dev/shm") as f:
-        open(f + "/d.sp", "w").write(text); q = subprocess.run([p, "d.sp", "out=o.data", "format=" + form, "threads=1"], cwd=f, capture_output=True, preexec_fn=bound)
+        open(f + "/d.sp", "w").write(text); q = subprocess.run([p, "d.sp", "out=o.data", "format=" + form, "threads=" + os.environ.get("THREADS", "1")], cwd=f, capture_output=True, preexec_fn=bound)
         return ("late",) if q.returncode in (-9, -24) else (q.returncode, re.sub(rb"(?m)^(about|between|up to) .*$", b"", q.stdout), q.stderr, {n: open(f"{f}/{n}", "rb").read() for n in sorted(os.listdir(f)) if n != "d.sp"})
 if __name__ == "__main__":
     c = collections.Counter(); per = collections.Counter(); bad = 0

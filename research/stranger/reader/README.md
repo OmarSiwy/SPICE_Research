@@ -1,12 +1,13 @@
 # A stranger's round over the reader
 
-Six judges, by one who had not read the reader. Each holds two programs against each other byte by byte, exit code, words and files; a refusal's words and the line it names are the answer. The oracle is the older program.
+Seven judges, by one who had not read the reader. Each holds two programs against each other byte by byte, exit code, words and files; a refusal's words and the line it names are the answer. The oracle is the older program.
 
 ```sh
 export OURS=<circuit-spice> BEFORE=<circuit-spice> NETLISTS=<conformance suite>/tests/netlist
 busy.sh python3 edges.py          # 1,058 netlists by hand at a reader's edges, half of them wrong on purpose: 10 s
 busy.sh python3 digits.py         # 187 kinds of number in 28 places: 10 s
 busy.sh python3 loops.py 3000     # loops of coils and sources, up to 100,000 of them: a minute
+busy.sh python3 alone.py          # every element alone, two of it, and beside one source, under every card: no signal, no silence, no endless run
 busy.sh python3 mutate.py 12      # 25,848 broken netlists: 10 minutes; `mutate.py 3 run` runs what is taken, too
 busy.sh python3 cross.py          # 24 analyses with 45 settings and 10 cards beside them: a minute
 busy.sh python3 analyses.py 3000  # drawn circuits under every analysis: a minute
