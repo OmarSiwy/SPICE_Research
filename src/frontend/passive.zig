@@ -8,8 +8,9 @@
 //! Contents:
 //! - `pub const Surroundings = struct`: what a value rests on beside its card.
 //! - `pub const Value = struct`
+//! - `pub const Flicker = struct`: the 1/f noise of a resistor's model.
 //! - `pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, around: Surroundings) Error!Value`
-//! - `pub fn heard(evaluator: *Evaluator, letter: u8, parameters: []Parameter, place: Place, noise: bool) Error![]Parameter`: what of a `.model` is read.
+//! - `pub fn heard(evaluator: *Evaluator, letter: u8, parameters: []Parameter, place: Place) Error![]Parameter`: what of a `.model` is read.
 
 const std = @import("std");
 const Parameter = @import("device").Parameter;
@@ -35,12 +36,16 @@ pub const Surroundings = struct { settings: *const Settings, moved_to: ?f64 = nu
 /// one that is said to make some; `is_charge`: coulombs, not farads; `is_elsewhere`: it asks for a temperature that is not
 /// the circuit's; `is_tempered`: its coefficients count in `factor`;
 /// `loses_model`: those of its `.model` do not. `share`: a plain resistor's ohms over those its card or model gives; `celsius`: how warm it is.
-pub const Value = struct { amount: f64, factor: f64 = 1, quiet: bool = false, is_noisy: bool = false, is_charge: bool = false, is_elsewhere: bool = false, is_tempered: bool = false, loses_model: bool = false, share: f64 = 1, start: ?f64 = null, celsius: f64 = 0 };
+pub const Value = struct { amount: f64, factor: f64 = 1, quiet: bool = false, is_noisy: bool = false, is_charge: bool = false, is_elsewhere: bool = false, is_tempered: bool = false, loses_model: bool = false, share: f64 = 1, start: ?f64 = null, celsius: f64 = 0, flicker: ?Flicker = null };
+
+/// What a resistor's model says of its 1/f noise, for `resistor.va`: `coefficient |I|^current / (area f^frequency)` for each of
+/// `parallel` side by side (`resnoise.c`).
+pub const Flicker = struct { coefficient: f64, current: f64, frequency: f64, area: f64, parallel: f64 };
 
 /// What a `.model` of a letter may say: what is read here, and what ngspice
-/// reads and this does not. A resistor's `kf` counts in a noise.
+/// reads and this does not.
 const models = [_]struct { u8, []const []const u8, []const []const u8 }{
-    .{ 'r', &.{ "type", "level", "r", "res", "rsh", "narrow", "dw", "short", "dlr", "tc1", "tc1r", "tc2", "tc2r", "tnom", "defw", "w", "l", "bv_max", "af", "lf", "wf", "ef", "temp", "dtemp" }, &.{ "tce", "kf" } },
+    .{ 'r', &.{ "type", "level", "r", "res", "rsh", "narrow", "dw", "short", "dlr", "tc1", "tc1r", "tc2", "tc2r", "tnom", "defw", "w", "l", "bv_max", "kf", "af", "lf", "wf", "ef", "temp", "dtemp" }, &.{"tce"} },
     .{ 'c', &.{ "type", "level", "cap", "cj", "cox", "cjsw", "capsw", "defw", "w", "defl", "l", "narrow", "short", "tc1", "tc2", "tnom", "bv_max", "temp", "dtemp" }, &.{ "del", "di", "thick" } },
     .{ 'l', &.{ "type", "level", "ind", "inductance", "tc1", "tc2", "tnom", "temp", "dtemp" }, &.{ "csect", "dia", "length", "nt", "mu" } },
     .{ 'u', &.{ "type", "level", "k", "fmax", "rperl", "cperl", "isperl", "rsperl" }, &.{} },
@@ -82,6 +87,24 @@ const Given = struct {
         const by_area = worthOf(model, &.{ "cj", "cox" }) orelse return null;
         const by_edge = worthOf(model, &.{ "cjsw", "capsw" }) orelse 0;
         return by_area * (width - narrowed) * length + by_edge * 2 * (length + width - narrowed);
+    }
+
+    /// The 1/f noise `model` gives a resistor, null for none. Its area is that of the size on the element's own line, and one
+    /// where that names neither (`ressetup.c`).
+    fn flickerOf(given: Given, model: ?*const Model) ?Flicker {
+        const coefficient = worthOf(model, &.{"kf"}) orelse 0;
+        if (coefficient == 0) return null;
+        const length = given.length orelse worthOf(model, &.{"l"}) orelse 10e-6;
+        const width = given.width orelse worthOf(model, &.{ "defw", "w" }) orelse 10e-6;
+        const by_length = std.math.pow(f64, length - 2 * (worthOf(model, &.{ "short", "dlr" }) orelse 0), worthOf(model, &.{"lf"}) orelse 1);
+        const by_width = std.math.pow(f64, width - 2 * (worthOf(model, &.{ "narrow", "dw" }) orelse 0), worthOf(model, &.{"wf"}) orelse 1);
+        return .{
+            .coefficient = coefficient,
+            .current = worthOf(model, &.{"af"}) orelse 1,
+            .frequency = worthOf(model, &.{"ef"}) orelse 1,
+            .area = if (given.length == null and given.width == null) 1 else by_length * by_width,
+            .parallel = given.parallel,
+        };
     }
 };
 
@@ -180,14 +203,13 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
     }
     const tempered = (second * above + first) * above + 1;
     const whole = at_nominal * tempered * given.scale;
-    return .{ .amount = if (letter == 'c') whole * given.parallel else whole / given.parallel, .quiet = given.quiet, .share = tempered * given.scale / given.parallel, .celsius = celsius, .start = given.start };
+    return .{ .amount = if (letter == 'c') whole * given.parallel else whole / given.parallel, .quiet = given.quiet, .share = tempered * given.scale / given.parallel, .celsius = celsius, .start = given.start, .flicker = if (letter == 'r') given.flickerOf(model) else null };
 }
 
 /// The parameters of a `.model` of `letter` this file reads, in the order
 /// given; one ngspice reads and this does not is refused where it is not
-/// zero, and one neither knows is left out with a word. `noise`: whether the
-/// deck asks for one.
-pub fn heard(evaluator: *Evaluator, letter: u8, parameters: []Parameter, place: Place, noise: bool) Error![]Parameter {
+/// zero, and one neither knows is left out with a word.
+pub fn heard(evaluator: *Evaluator, letter: u8, parameters: []Parameter, place: Place) Error![]Parameter {
     const row = for (models) |row| {
         if (row[0] == letter) break row;
     } else unreachable;
@@ -198,7 +220,7 @@ pub fn heard(evaluator: *Evaluator, letter: u8, parameters: []Parameter, place: 
             kept += 1;
         } else if (!isIn(row[2], parameter.name)) {
             try evaluator.notes.warn(&evaluator.outline.files, .ignored, place, "a model of type {c} has no parameter '{s}': left out", .{ letter, parameter.name });
-        } else if (parameter.value != 0 and (noise or !std.ascii.eqlIgnoreCase(parameter.name, "kf"))) {
+        } else if (parameter.value != 0) {
             return refuse(evaluator, .unsupported, place, "'{s}' of a model of type {c} is not built", .{ parameter.name, letter });
         }
     }
