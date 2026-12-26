@@ -303,6 +303,25 @@ test "the harmonics are asked at both ends of a sweep, and of a typed number as 
     }
 }
 
+test "a band of noise between the tried frequencies is told by the source that fills it" {
+    // Oracle: the program itself with 100 harmonics: at 31.6 kHz, where a tank passes what the hold folds down, the noise with 32 is 3.3e-2
+    // off, and at 1 Hz, 1 kHz and 316 kHz, which are tried, under 1e-3: there a slow noise and a quiet resistor are nearly all of it.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "band\nvl lo 0 sin(0 1 1meg)\niin 0 in 0 ac 1\nr1 in 0 1k\nb1 in h i='v(in,h)*5m*(1+tanh(400*(v(lo)-0.5)))'\nc1 h 0 2p\nr2 h 0 10meg\n" ++
+        "g1 0 y h 0 1m\nr3 y 0 1k\nl1 y 0 530.5u\nc3 y 0 53.05n\nr4 s 0 1meg\nc4 s 0 1n\nr5 w 0 1k\ng2 0 o s 0 1\ng3 0 o y 0 1\ng4 0 o w 0 0.25\nr6 o 0 1\n.hb 1meg 32\n";
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try answerWith(arena.allocator(), &notes, deck ++ ".hbnoise v(o) iin dec 2 1 900k\n");
+    for (told.statuses) |status| try testing.expectEqual(.complete, status);
+    try testing.expectEqual(1, notes.rows.items.len);
+    const text = notes.rows.items[0].text;
+    try testing.expect(std.mem.startsWith(u8, text, "at 3.162e4 Hz the noise may be off by about "));
+    const number = text["at 3.162e4 Hz the noise may be off by about ".len..];
+    const by = try std.fmt.parseFloat(f64, number[0..std.mem.findScalar(u8, number, ' ').?]);
+    try testing.expect(by > 3.3e-2 / 2.0 and by < 3.3e-2 * 2.0);
+}
+
 test "a typed number of harmonics is kept, and said to be too small where more move the answer" {
     // Oracle: the same card with as many as it asks for: the furthest sideband moves from one to the other by what was said of the largest.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
