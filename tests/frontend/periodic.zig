@@ -429,11 +429,10 @@ test "a period that its own transient does not keep is told where it was asked f
     // A deck, how many cards say that the period is not kept, and what is said.
     const cases = [_]struct { []const u8, usize, []const []const u8 }{
         .{ held ++ ".hb 1meg 8\n.hbac lin 1 1k 1k\n", 2, &.{ "v(x) is off by", "ask for 32", "this is about a period that is not kept" } },
-        .{ held ++ ".pss 1meg 16\n", 1, &.{"16 steps are too few: ask for 64"} },
-        .{ held ++ ".pss 1meg 1024\n", 0, &.{} },
         .{ "short\nv1 a 0 pulse(0 1 100n 1n 1n 3n 1u)\nr1 a b 1k\nr2 b 0 1k\n.hb 1meg 8\n", 1, &.{"is off by"} },
         .{ "filter\nv1 a 0 pulse(0 1 100n 1n 1n 499n 1u)\nr1 a b 10k\nc1 b 0 1n\n.hb 1meg 8\n", 1, &.{"v(a) is off by"} },
         .{ "aliased\nv1 a 0 sin(0 1 65meg 0 0 90)\nr1 a 0 1k\n.hb 1meg 8\n", 1, &.{ "is off by 50.0%", "'v1' has 65000000 Hz, 65 times the card's" } },
+        .{ "above all\nv1 a 0 sin(0 1 256meg 0 0 90)\nr1 a 0 1k\n.hb 1meg 100\n", 0, &.{"Ask for 4096 steps of a '.pss' or more"} },
         .{ "slow\nv1 a 0 sin(0 1 32meg 0 0 90)\nr1 a 0 1k\n.hb 1meg 8\n", 0, &.{} },
         .{ "linear\nv1 a 0 sin(0 1 1meg)\nr1 a b 10\nl1 b c 1u\nc1 c 0 25.33n\n.hb 1meg 8\n", 0, &.{} },
         .{ "kept\nv1 a 0 sin(1 1 1meg) ac 1\nr1 a b 1k\nc1 b 0 100p\nd1 b 0 dm\n.model dm d is=1e-14\n.hb 1meg 8\n.hbac lin 1 1k 1k\n", 0, &.{} },

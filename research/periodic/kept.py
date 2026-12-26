@@ -7,7 +7,8 @@ analysis itself (without the deck's reading), and whether the numbers are the sa
 with the number of answers that break this or have other bytes. The cost needs `perf` and the second program.
 
 Truth: `.pss` of 4,096 steps, which a `.tran` of many periods must agree with to a thousandth, or the deck is an error. An oscillator is kicked by a current
-there and is compared by the size of its first harmonic. What the check does not see is a node slower than many periods: it keeps the start it was given."""
+there and is compared by the size of its first harmonic. What the check does not see is a node slower than many periods: it keeps the start it was given.
+On b5ca3af2, 26 December 2026: 50 answers, none broken, 0.034 on the median. Behind `.pss` it was tried and is not there."""
 import concurrent.futures
 import glob
 import os
@@ -91,27 +92,24 @@ def judge(case):
         raise Nothing(f"{name}: .tran and .pss 4096 are {off:.1e} apart at {where}")
     lines, broken, costs = [], 0, []
     empty = counted(sys.argv[2], deck, ".op")[0] if sys.argv[2] != "-" else 0
-    for card, label in [(f".hb {hertz} {count}", f".hb {count}") for count in harmonics] + [(f".pss {hertz} {count}", f".pss {count}") for count in (64, 256)]:
+    for card, label in [(f".hb {hertz} {count}", f".hb {count}") for count in harmonics]:
         plots, text = run(deck, card)
-        found = [plot for plot in plots if "Harmonic" in plot[0] or "Steady" in plot[0]]
+        found = [plot for plot in plots if "Harmonic" in plot[0]]
         if "NOT COMPLETE" in text or not found:
             lines.append(f"{name:36} {label:9} not complete, and says so")
             broken += "NOT COMPLETE" not in text
             continue
         _, columns, rows = found[0]
-        if ".hb" in card:
-            shapes = {column: (rows[0, index].real, rows[1, index], 0, 0) for index, column in enumerate(columns) if index}
-        else:
-            shapes = shape(found[0], rows[-1, 0].real)
+        shapes = {column: (rows[0, index].real, rows[1, index], 0, 0) for index, column in enumerate(columns) if index}
         off, where, _ = compare(turned(shapes), truth)
         told = re.findall(r"not kept: (.*?) is off by ([0-9.]+)%", text)
         wrong = off > 1e-2 and not told or off < 1e-3 and bool(told)
         line = f"{name:36} {label:9} {'BROKEN' if wrong else 'ok    '} off {off:.1e} {where:14} {'told ' + ' '.join(told[0]) + '%' if told else 'silent':22}"
         if empty:
             (with_check, bytes_with), (without, bytes_without) = (counted(program, deck, card) for program in sys.argv[1:3])
-            costs.append((card.split()[0], (with_check - without) / max(without - empty, 1), f"{name}, {label}"))
+            costs.append(((with_check - without) / max(without - empty, 1), f"{name}, {label}"))
             same = bytes_with == bytes_without and len(bytes_with) > 300
-            line += f" costs {costs[-1][1]:.2f}{'' if same else ' OTHER BYTES'}"
+            line += f" costs {costs[-1][0]:.2f}{'' if same else ' OTHER BYTES'}"
             wrong = wrong or not same
         broken += wrong
         lines.append(line)
@@ -123,8 +121,7 @@ if __name__ == "__main__":
     with concurrent.futures.ThreadPoolExecutor(5) as pool:
         told = list(pool.map(judge, chosen))
     print("\n".join(text for text, _, _ in told))
-    for kind in (".hb", ".pss"):
-        costs = sorted((cost, where) for _, _, all_costs in told for card, cost, where in all_costs if card == kind)
-        if costs:
-            print(f"the check over the {kind} itself: {costs[len(costs) // 2][0]:.3f} on the median of {len(costs)}, {costs[-1][0]:.2f} at most ({costs[-1][1]})")
+    costs = sorted(cost for _, _, some in told for cost in some)
+    if costs:
+        print(f"the check over the .hb itself: {costs[len(costs) // 2][0]:.3f} on the median of {len(costs)}, {costs[-1][0]:.2f} at most ({costs[-1][1]})")
     sys.exit(int(sum(broken for _, broken, _ in told)) if told else "no deck has that in its name")

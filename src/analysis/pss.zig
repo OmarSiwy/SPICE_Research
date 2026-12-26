@@ -263,33 +263,29 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 
 // ---- private ----
 
-/// Writes for each lane that converged the unknown whose wave a period in time from its start does not keep, and how far it is off by its mean or its
-/// first harmonic, over its swing (DECISIONS P15); null where a step of it fails. `had[unknown, lane]` is the wave found at `samples` points. A run of `look`
-/// steps serves a lane where it keeps them all and no source has more between the samples than in them; else one of `steps_checked` or more decides.
-fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, starts: []const f64, periods: []const f64, had: []const Wave, samples: usize, look: usize, outcome: registry.analysis.Outcome) Allocator.Error!void {
-    const count = lanes.count();
-    assert(had.len == starts.len and periods.len == count);
-    const stands = try gpa.alloc(bool, count);
-    defer gpa.free(stands);
-    for (stands, lanes.rows) |*stood, row| stood.* = !outcome.converged[row.index()];
-    for ([_]usize{ look, @max(steps_checked, 2 * samples) }) |steps| {
-        if (std.mem.findScalar(bool, stands, false) == null) return;
-        var flow = try rerun(T, gpa, context, lanes, table, starts, periods, @intCast(steps));
+/// The unknown whose wave a period in time from `start` does not keep, and how far it is off by its mean or its first harmonic, over its
+/// swing (DECISIONS P15); null where a step of it fails. `found[unknown * samples + sample]` is the period of `length` that was found, on the one lane of `lanes`.
+/// A step a sample serves where it keeps them all and no source has more between the samples than in them; else a run of `steps_checked` or more decides.
+fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, start: []const f64, length: f64, found: []const f64, samples: usize) Allocator.Error!?registry.analysis.Strayed {
+    assert(lanes.count() == 1 and found.len == start.len * samples);
+    for ([_]usize{ samples, @max(steps_checked, 2 * samples) }, [_]bool{ false, true }) |steps, decides| {
+        var flow = try rerun(T, gpa, context, lanes, table, start, &.{length}, @intCast(steps));
         defer flow.deinit(gpa);
-        for (lanes.rows, stands, periods, flow.failed, 0..) |row, *stood, length, failed, lane| if (!stood.*) {
-            var furthest: registry.analysis.Strayed = .{ .unknown = .from(0), .share = 0 };
-            for (0..context.system.unknown_count) |unknown| {
-                var ran: Wave = .{};
-                for (0..steps) |step| ran.add(step, steps, flow.point(step)[laneIndex(unknown, lane, count)]);
-                // What Newton may leave of a level is no matter of the samples.
-                const floor = context.accuracy.reltol * @max(@abs(ran.low), @abs(ran.high)) + if (context.system.voltage[unknown]) context.accuracy.vntol else context.accuracy.abstol;
-                const share = ran.apart(had[laneIndex(unknown, lane, count)], floor);
-                if (share > furthest.share) furthest = .{ .unknown = .from(@intCast(unknown)), .share = share };
-            }
-            outcome.strayed[row.index()] = if (failed) null else furthest;
-            stood.* = !failed and furthest.share < looked_max and !sourcesStray(context.circuit, samples, length, looked_max);
-        };
+        if (flow.failed[0]) continue;
+        var furthest: registry.analysis.Strayed = .{ .unknown = .from(0), .share = 0 };
+        for (0..start.len) |unknown| {
+            var ran: Wave = .{};
+            for (0..steps) |step| ran.add(step, steps, flow.point(step)[unknown]);
+            var had: Wave = .{};
+            for (found[unknown * samples ..][0..samples], 0..) |value, sample| had.add(sample, samples, value);
+            // What Newton may leave of a level is no matter of the samples.
+            const floor = context.accuracy.reltol * @max(@abs(ran.low), @abs(ran.high)) + if (context.system.voltage[unknown]) context.accuracy.vntol else context.accuracy.abstol;
+            const share = ran.apart(had, floor);
+            if (share > furthest.share) furthest = .{ .unknown = .from(@intCast(unknown)), .share = share };
+        }
+        if (decides or furthest.share < looked_max and !sourcesStray(context.circuit, samples, length, looked_max)) return furthest;
     }
+    return null;
 }
 
 /// Whether `samples` points of the period miss a source: a sine above the harmonics they hold, or corners whose mean or first harmonic
@@ -440,14 +436,6 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
         }
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * (steps + 1) * (n + 1) * @sizeOf(f64));
-
-    if (outcome.strayed.len == 0) return;
-    const had = try gpa.alloc(Wave, n * count);
-    defer gpa.free(had);
-    @memset(had, .{});
-    for (0..steps) |step| for (had, orbit.point(step)[0..had.len]) |*wave, value| wave.add(step, steps, value);
-    // On its own grid the period is what it was; with half the steps it is off by three times what it is itself, the rule being of second order.
-    try strayedFrom(T, gpa, context, lanes, table, starts[0 .. n * count], periods, had, steps, @max(1, steps / 2), outcome);
 }
 
 /// One period of the flow from `starts` over `periods`, without
@@ -468,8 +456,8 @@ fn rerun(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
 /// published with the first again at the period.
 fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, lane: usize, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
     const site = context.site;
-    const n: usize = context.system.unknown_count;
     const row = table[lanes.parameterRow(lane)];
+    const n: usize = context.system.unknown_count;
     const one: registry.analysis.Lanes = .{ .rows = lanes.rows[lane..][0..1], .queries = lanes.queries, .prerequisite_starts = lanes.prerequisite_starts, .prerequisites = lanes.prerequisites };
     const samples: usize = 2 * @as(usize, row.harmonics) + 1;
 
@@ -508,13 +496,7 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     for (0..n) |unknown| outcome.values[row_index * n + unknown] = values[unknown * samples];
     // A linear circuit has no harmonic but its sources': where the samples hold those, the balance is the answer.
     const exact = context.circuit.isLinear() and !sourcesStray(context.circuit, samples, result.period, 0);
-    if (result.converged and outcome.strayed.len != 0 and !exact) {
-        const had = try gpa.alloc(Wave, n);
-        defer gpa.free(had);
-        @memset(had, .{});
-        for (had, 0..) |*wave, unknown| for (values[unknown * samples ..][0..samples], 0..) |value, sample| wave.add(sample, samples, value);
-        try strayedFrom(T, gpa, context, one, table, outcome.values[row_index * n ..][0..n], &.{result.period}, had, samples, samples, outcome);
-    }
+    if (result.converged and outcome.strayed.len != 0 and !exact) outcome.strayed[row_index] = try strayedFrom(T, gpa, context, one, table, outcome.values[row_index * n ..][0..n], result.period, values, samples);
     outcome.steps[row_index] = .{ .iterations = result.krylov, .factors = result.iterations };
     const waveform = &outcome.waveforms[row_index];
     for (0..samples + 1) |sample| {

@@ -390,7 +390,7 @@ fn mustRepeat(asker: *Asker, control: Control, tone: ?f64, held: ?u32) Error!voi
             const turns = @round(parameters[2] / own);
             if (turns <= @as(f64, @floatFromInt(most))) continue;
             const evaluator = asker.evaluator;
-            const wanted, const of = if (control.kind == .pss) .{ 16 * turns, "steps" } else .{ turns, "harmonics" };
+            const wanted, const of = if (control.kind == .pss) .{ 16 * turns, "steps" } else if (turns <= harmonics_max) .{ turns, "harmonics" } else .{ 16 * turns, "steps of a '.pss'" };
             try evaluator.notes.warn(&evaluator.outline.files, .unsettled, control.card, "'{s}' has {d} Hz, {d} times the card's, and is taken for a slower sine: this is solved with too few points to hold more than {d} times. Ask for {d} {s} or more", .{ named.name, parameters[2], turns, most, wanted, of });
             continue;
         }
