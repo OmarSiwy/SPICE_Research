@@ -251,8 +251,8 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     try sayHeld(deck, notes, job, &report);
     try sayDelay(deck, notes, job, &report);
     try answers.add(job, &report);
-    try sayLoop(deck, notes, job, &report);
-    try sayRough(deck, notes, job, &report);
+    const looped = try sayLoop(deck, notes, job, &report);
+    try sayRough(deck, notes, job, &report, looped);
     try sayUnsolved(deck, notes, job, &report);
     try sayRootless(deck, notes, job, &report);
     try sayStopped(deck, notes, job, &report);
@@ -304,20 +304,22 @@ fn sayDelay(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
 
 /// Names a coil that has no current of its own at rest, where an analysis of `job` failed: the likely reason, and one a
 /// user can mend.
-fn sayLoop(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
+fn sayLoop(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!bool {
     for (report.statuses) |status| {
         if (status != .complete) break;
-    } else return;
-    const loop = try starts.loopOf(notes.arena.allocator(), job.built) orelse return;
+    } else return false;
+    const loop = try starts.loopOf(notes.arena.allocator(), job.built) orelse return false;
     const card = deck.outline.controls.items[job.asks[0].control].card;
     if (loop.source) |source| {
         try notes.warn(&deck.outline.files, .unsettled, card, "{s} lies straight across {s}: at rest a coil is a wire, and nothing limits the current. Give it its resistance in series, or start a transient with 'uic'", .{ loop.coil, source });
     } else try notes.warn(&deck.outline.files, .unsettled, card, "{s} closes a loop of coils and sources alone: at rest a coil is a wire, and nothing says how the current divides. Give it its resistance in series, or start a transient with 'uic'", .{loop.coil});
+    return true;
 }
 
 /// Says of a `.hb` that found no period how many harmonics to ask for: too few for sharp edges is the likely reason. What
-/// was cancelled says what it waited for: a period, or the operating point it starts from.
-fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
+/// was cancelled says what it waited for: a period, or the operating point it starts from. An operating point that is not found
+/// says where its climb gave up, unless a loop has been told, which is why (`looped`).
+fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report, looped: bool) Allocator.Error!void {
     const files = &deck.outline.files;
     for (report.statuses, report.refusals, report.waited, report.continuation, job.asks) |status, refusal, waited, climb, asked| {
         if (refusal != null) continue;
@@ -331,7 +333,7 @@ fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
             else
                 try notes.warn(files, .unsettled, control.card, "no period was found with {d} harmonics, the most there are: ask for a '.pss'", .{given});
         }
-        if (status == .failed and (control.kind == .op or control.kind == .dc)) try notes.warn(files, .unsettled, control.card, "no operating point was found{s}", .{try missedAt(notes.arena.allocator(), job, climb.unbalanced)});
+        if (status == .failed and !looped and (control.kind == .op or control.kind == .dc)) try notes.warn(files, .unsettled, control.card, "no operating point was found{s}", .{try missedAt(notes.arena.allocator(), job, climb.unbalanced)});
         const needed = waited orelse continue;
         if (needed.query.analysis == comptime run.tagOf("op"))
             try notes.warn(files, .unsettled, control.card, "it starts from the circuit at rest, and no operating point was found{s}", .{try missedAt(notes.arena.allocator(), job, needed.unbalanced)})
