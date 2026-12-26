@@ -1315,6 +1315,50 @@ test "a voltage in products with a zero is no voltage" {
     }
 }
 
+test "a transistor at rest has the slopes it has a picoampere away" {
+    // Oracle: a curve has no corner at zero drain volts, so the impedance there is that beside it, on either side; for BSIM1
+    // to 3 also ngspice 47's of these decks. At rest the drain stands at zero but for rounding, where a tie or a clamp
+    // in a model may hand on another branch's slope. BSIM2 near its threshold goes by the root of the drain's volts, so it is
+    // 1.4e-5 off a picoampere on, in ngspice too.
+    var wrong: u32 = 0;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, []const u8, ?f64 }{
+        .{ "mos1", "nmos level=1 vto=-1 kp=100u", null },
+        .{ "mos2", "nmos level=2 vto=-1 kp=100u tox=20n", null },
+        .{ "mos3", "nmos level=3 vto=-1 kp=100u tox=20n", null },
+        .{ "bsim1", "nmos level=4 vfb=-1.5 phi=0.7 k1=0.5 muz=600 mus=650 tox=0.02 vdd=5 n0=200", 2989.654 },
+        .{ "bsim1", "pmos level=4 vfb=-1.527 phi=0.622 k1=0.344 k2=0.0037 muz=567.8 mus=692 tox=0.0459 vdd=5 u0=0.0154 u1=0.0716 n0=200", 3269.855 },
+        // With a weak inversion ngspice's written-out conductance is not its current's slope there, "to prevent blow up at Vds=0" (`b1eval.c`).
+        .{ "bsim1", "nmos level=4 vfb=-1.5 phi=0.7 k1=0.5 muz=600 mus=650 tox=0.02 vdd=5 n0=1.4", null },
+        .{ "bsim2", "nmos level=5 vfb=-2 phi=0.7 k1=0.5 mu0=600 tox=0.02 vdd=5 vgg=5 vbb=-5", 2670.76 },
+        .{ "bsim2", "nmos level=5 vfb=-1.094 phi=0.849 k1=0.513 k2=0.0205 mu0=679.2 tox=0.0184 vdd=5 vgg=5 vbb=-5 n0=1.621 u10=0.0365", 9168.0864 },
+        .{ "bsim3", "nmos level=8 version=3.3 vth0=-1 tox=10n rdsw=500", 2441.188 },
+        .{ "bsim3", "nmos level=8 version=3.3 vth0=-1 tox=10n rdsw=2000", null },
+        .{ "bsim3", "nmos level=8 version=3.3.0 vth0=-0.173 tox=4.906n u0=235 k1=0.455 a0=0.72 pclm=1.4", 3592.963 },
+        .{ "bsim4va", "nmos level=54 version=4.8 vth0=-1 toxe=5n u0=0.04 rdsw=300", null },
+    }) |model| {
+        const is_built = inline for (@typeInfo(device.Kind).@"enum".field_names) |name| {
+            if (std.mem.eql(u8, name, model[0])) break true;
+        } else false;
+        if (!is_built) continue;
+        var ohms: [3]f64 = undefined;
+        for (&ohms, [_][]const u8{ "0", "1p", "-1p" }) |*one, current| {
+            const deck = "rest\ni1 0 d dc {s} ac 1\nrd d 0 10k\nrg g 0 2k\nrs s 0 3k\nrb b 0 4k\nm1 d g s b n w=20u l=1u\n.model n {s}\n.ac lin 1 1 1\n";
+            const table = (try answer(arena.allocator(), try arena.allocator().print(deck, .{ current, model[1] }))).results[0];
+            const column = for (table.varnames, 0..) |name, at| {
+                if (std.mem.eql(u8, name, "v(d)")) break at;
+            } else return error.NoColumn;
+            one.* = table.data[2 * column];
+        }
+        const beside = (ohms[1] + ohms[2]) / 2;
+        if (std.math.approxEqRel(f64, beside, ohms[0], 2e-5) and std.math.approxEqRel(f64, model[2] orelse ohms[0], ohms[0], 3e-6)) continue;
+        std.debug.print("{s}: {d} ohms at rest, {d} beside it, ngspice {?d}\n", .{ model[1], ohms[0], beside, model[2] });
+        wrong += 1;
+    }
+    try testing.expectEqual(0, wrong);
+}
+
 test "a resistor told to be quiet makes no noise and carries the same current" {
     // Oracle: by hand. 1 k above and two of 2 k below: at the output half the power is the first's and a quarter each
     // of the others', so the density without both of them is sqrt(1/2) of the whole and without one sqrt(3/4).
