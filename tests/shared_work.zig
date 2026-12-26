@@ -3,7 +3,9 @@
 //! rounds the pool gave out; no clock, so a busy machine says the same.
 //! Cites: docs/OPTIMIZATIONS.md, the five rows that only a clock had guarded.
 //!
-//! Contents: tests only.
+//! Contents: tests, and
+//! - `const Alone = struct`: a run on one worker.
+//!     - `pub fn prepare(_: Alone, _: *run.Session) void`
 
 const std = @import("std");
 const testing = std.testing;
