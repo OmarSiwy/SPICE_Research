@@ -37,10 +37,6 @@ pub const Row = struct {
 /// One registered item. The doc of each tag gives its name in the research
 /// reports, its class and the features that admit it.
 pub const Item = enum(u8) {
-    /// Nested-dissection ordering. Exact. Admitted when the symbolic step
-    /// counted it (`Features.dissected`): it builds the ordering's factor
-    /// structure only where its counts repay it (`plan.ordering.pays`).
-    nested_dissection,
     /// B4, multilevel Monte Carlo on a shared factor. Mode: another estimator, equal in expectation and not run by run.
     /// Admitted by more than one sample.
     multilevel_monte_carlo,
@@ -64,14 +60,13 @@ pub const Item = enum(u8) {
     replay_budget,
 
     /// The row of `item` for the problem `features` describes. Every item but two has met the requested accuracy against its own oracle:
-    /// nested dissection in `tests/orderings.zig` and its own tests, the torn-Krylov solver in `tests/torn.zig` (the direct solve, the recomputed
+    /// the torn-Krylov solver in `tests/torn.zig` (the direct solve, the recomputed
     /// residual, the fallback, the lanes; docs/DECISIONS.md TK6), the wave-order start in `tests/wave_order.zig` (the unchanged acceptance test; RM6),
     /// the held factor in `tests/held.zig` (the exact factor's steps, answers and lanes; docs/BENCH.md section 33) and replay on a budget in
     /// `tests/replay.zig` (the loop's steps, the added error, the lanes and workers; section 35).
     pub fn row(item: Item, features: *const Features) Row {
         const transient = features.family == .transient;
         return switch (item) {
-            .nested_dissection => .{ .class = .exact, .admitted = features.dissected != null },
             .multilevel_monte_carlo => .{ .class = .mode, .proven = false, .admitted = features.samples > 1 },
             .torn_krylov => .{ .class = .tolerance, .admitted = iterativePays(features) },
             .bit_equal_bypass => .{ .class = .exact, .proven = false, .admitted = features.duplicate_state_fraction > 0 },
@@ -157,7 +152,6 @@ const base_features: Features = .{
 test "a row's class is the class the brief registers each item under" {
     // Oracle: build brief 2.5, "Register these", read item by item and typed here.
     const expected = [_]struct { Item, Class }{
-        .{ .nested_dissection, .exact },
         .{ .multilevel_monte_carlo, .mode },
         .{ .torn_krylov, .tolerance },
         .{ .bit_equal_bypass, .exact },
@@ -171,10 +165,6 @@ test "a row's class is the class the brief registers each item under" {
 
 test "a row admits by the features its item is registered for" {
     // Oracle: a table worked by hand from the brief's rules, one feature changed per row.
-    // Nested dissection is admitted by its counts being known (the symbolic step built
-    // them only where they repay it, `plan.ordering`), not by thickness.
-    var counted = base_features;
-    counted.dissected = .{ .nonzeros = 12_000, .pairs = 60_000 };
     var thick = base_features;
     thick.factor_pairs = 500_000;
     var mixed = base_features;
@@ -209,9 +199,6 @@ test "a row admits by the features its item is registered for" {
         .{ .features = held, .item = .held_factor, .expected = true },
         .{ .features = held_point, .item = .held_factor, .expected = false },
         .{ .features = thick, .item = .held_factor, .expected = false },
-        .{ .features = base_features, .item = .nested_dissection, .expected = false },
-        .{ .features = thick, .item = .nested_dissection, .expected = false },
-        .{ .features = counted, .item = .nested_dissection, .expected = true },
         .{ .features = base_features, .item = .multilevel_monte_carlo, .expected = false },
         .{ .features = ensemble, .item = .multilevel_monte_carlo, .expected = true },
         .{ .features = base_features, .item = .bit_equal_bypass, .expected = false },

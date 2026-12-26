@@ -65,10 +65,10 @@ pub const Sweep = enum(u8) { none, cold, warm };
 /// those left when each node an ideal source ties to ground, and the
 /// source's current, are read off their own rows (`linear.reduction`).
 pub const Unknowns = enum(u8) { whole, reduced };
-/// The ordering of the factor. The first two reduce its fill; independent
+/// The ordering of the factor. Minimum degree reduces its fill; independent
 /// sets make a thin one shallow, so that its alike rows run in lanes
 /// (`sparse_lu.row_lanes`): another elimination order, rounding class.
-pub const Ordering = enum(u8) { minimum_degree, nested_dissection, independent_sets };
+pub const Ordering = enum(u8) { minimum_degree, independent_sets };
 /// How a factor is applied to right-hand sides. Replay is the reference;
 /// the other two reorder sums and are rounding class.
 pub const SolveForm = enum(u8) { replay, inverted_blocks, inverse_products };
@@ -137,8 +137,6 @@ pub const Reason = enum(u8) {
     registered,
     /// An alternative exists and the features do not admit it.
     features_do_not_admit,
-    /// The alternative is admitted, and the incumbent's counts are as low on the objective that binds.
-    incumbent_counts_lower,
     /// The features admit a registered alternative that has not met its own oracle yet.
     oracle_pending,
     /// Replay on a budget stepped back: a query asks for ngspice's own point, which it does not publish.
@@ -178,7 +176,6 @@ pub const Reason = enum(u8) {
             .not_applicable => "does not apply here",
             .registered => "registered item, admitted by the features and proven",
             .features_do_not_admit => "the features do not admit the alternative",
-            .incumbent_counts_lower => "the incumbent's counts are as low on the objective that binds",
             .oracle_pending => "the alternative has not met its oracle",
             .ngspice_point_asked => "a query asks for ngspice's own point, which replay does not publish",
             .replay_not_judged => "replay was not judged with the method, grid, crossings or window here",

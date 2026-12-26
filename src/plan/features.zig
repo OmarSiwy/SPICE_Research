@@ -10,11 +10,9 @@
 //! Contents:
 //! - `pub const Family = enum(u8)`: the lane family of a query.
 //! - `pub const ModelCount = struct`: one device batch.
-//! - `pub const Factor = struct`: what one ordering gives the factor.
 //! - `pub const FixedNodes = enum`: what became of the nodes that ideal sources fix.
 //! - `pub const ReplayBar = enum`: what replay on a budget was not judged with.
 //! - `pub const Features = struct`: the planner's whole view of a problem.
-//!     - `pub fn withFactor(features: Features, factor: Factor) Features
 //!     - `pub fn sharedRightHandSides(features: Features) u64`
 //!     - `pub fn pairsPerUnknown(features: Features) f64`
 //!     - `pub fn thick(features: Features) bool`
@@ -61,14 +59,6 @@ pub const ModelCount = struct {
     in_lanes: bool = true,
     /// Whether replay on a budget takes the batch (`assembly.canReplay`).
     replays: bool = false,
-};
-
-/// What one ordering gives a block's factor. The symbolic step counts it (`sparse_lu.Counts`).
-pub const Factor = struct {
-    /// nnz(L+U).
-    nonzeros: u64,
-    /// F: multiply-add pairs of one refactor.
-    pairs: u64,
 };
 
 /// What the symbolic step did with the nodes that ideal sources fix.
@@ -134,10 +124,6 @@ pub const Features = struct {
 
     /// F: multiply-add pairs of one numeric refactor.
     factor_pairs: u64,
-    /// The factor under nested dissection, when the symbolic step built it
-    /// (a pin, or counts that repay it, `plan.ordering.pays`); the counts
-    /// above are minimum degree's.
-    dissected: ?Factor = null,
     /// Whether the symbolic step laid the thin factor's rows out in lanes
     /// (a pin, or counts that repay it, `run.admission.lanesPay`).
     rows_in_lanes: bool = false,
@@ -181,17 +167,6 @@ pub const Features = struct {
     pub fn thick(features: Features) bool {
         return features.pairsPerUnknown() >= thick_pairs_per_unknown;
     }
-
-    /// The same problem with the factor `factor` describes in place of the
-    /// incumbent's: what the prices of a plan under another ordering read.
-    /// Asserts that the factor holds at least the matrix's own entries.
-    pub fn withFactor(features: Features, factor: Factor) Features {
-        assert(factor.nonzeros >= features.jacobian_nonzeros);
-        var priced = features;
-        priced.factor_nonzeros = factor.nonzeros;
-        priced.factor_pairs = factor.pairs;
-        return priced;
-    }
 };
 
 /// The fewest unknowns a supply mesh holds to be torn into a block of its
@@ -220,6 +195,4 @@ test "a factor is thick from 500 pairs an unknown" {
     var thin = features;
     thin.factor_pairs = 499_999;
     try std.testing.expect(!thin.thick());
-    const dissected = features.withFactor(.{ .nonzeros = 30_000, .pairs = 300_000 });
-    try std.testing.expectEqual(@as(f64, 300), dissected.pairsPerUnknown());
 }

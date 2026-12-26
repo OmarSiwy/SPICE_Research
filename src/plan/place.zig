@@ -217,9 +217,7 @@ fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Feat
     at.* = .unknowns;
     set(plan, .unknowns, try factoring.unknownsOf(problem, overrides));
     at.* = .ordering;
-    const registered_ordering = registeredOr(planning.Ordering, overrides.ordering, .minimum_degree, .nested_dissection, .nested_dissection, problem);
-    const filling = factoring.orderingByCounts(registered_ordering, problem);
-    set(plan, .ordering, try factoring.orderingInLanes(filling, what, problem, overrides));
+    set(plan, .ordering, try factoring.orderingOf(what, problem, overrides));
     const priced = factoring.pricedUnder(problem, plan.where.ordering);
     const features = &priced;
 
@@ -278,7 +276,7 @@ fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Feat
     if (plan.where.ordering == .independent_sets and plan.where.solve_form != .replay) {
         at.* = .ordering;
         if (overrides.ordering != null) return error.PinNotApplicable;
-        set(plan, .ordering, filling);
+        set(plan, .ordering, Choice(planning.Ordering){ .value = .minimum_degree, .reason = .features_do_not_admit });
     }
 
     // A single-precision factor used only as a preconditioner errs by about

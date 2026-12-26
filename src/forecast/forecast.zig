@@ -244,8 +244,7 @@ fn priceOf(asked: Asked, region: Region) ?Price {
 /// to nothing, the 2g + 4 passes over the factor's entries that its g Krylov
 /// steps cost each solve (the planner's own rule for it).
 fn stageOf(asked: Asked, region: Region) ?Price {
-    const ordered = underOrdering(asked);
-    const features = &ordered;
+    const features = asked.features;
     const host = &asked.machine.host;
     const wires = stages_file.wiresOf(region, features);
     const each_wire = asked.stages.wire(asked.extent, region, asked.threads);
@@ -279,13 +278,6 @@ fn stageOf(asked: Asked, region: Region) ?Price {
     if (beyond > found.nanoseconds) found.basis = .measured;
     found.nanoseconds += beyond;
     return found;
-}
-
-/// The features with the factor the plan's ordering gives: the counts beside
-/// them are minimum degree's.
-fn underOrdering(asked: Asked) Features {
-    if (asked.plan.where.ordering == .nested_dissection) if (asked.features.dissected) |factor| return asked.features.withFactor(factor);
-    return asked.features.*;
 }
 
 /// The device evaluation: on the host the bare pass of the machine file
@@ -384,20 +376,16 @@ test "a forecast is rounds times prices, and names what it could not price" {
     try testing.expectApproxEqRel(@as(f64, 8_120e-6), told.pricedAt(110, 230, 1), 1e-9);
 }
 
-test "the factor priced is the one the plan's ordering and solver make" {
-    // Oracle: hand arithmetic. The fixture's factor is 3 us of entries and 1,000 pairs, 4 us; under
-    // nested dissection it has 300 entries and 400 pairs, 3.4 us. The torn solver factors no pairs, 3 us, and its
+test "the factor priced is the one the plan's solver makes" {
+    // Oracle: hand arithmetic. The fixture's factor is 3 us of entries and 1,000 pairs, 4 us.
+    // The torn solver factors no pairs, 3 us, and its
     // solve of 2 us makes 2 x 5 + 4 = 14 passes over 300 entries at 1 ns more, 6.2 us.
     var features = features_fixture;
-    features.dissected = .{ .nonzeros = 300, .pairs = 400 };
     features.krylov_iterations = 5;
     var placed = try plan.place(&machine_fixture, &features_fixture, .{});
     var asked = askedOf(&placed);
     asked.features = &features;
     try testing.expectApproxEqRel(@as(f64, 4_000), priceOf(asked, .factor).?.nanoseconds, 1e-12);
-    placed.where.ordering = .nested_dissection;
-    try testing.expectApproxEqRel(@as(f64, 3_400), priceOf(asked, .factor).?.nanoseconds, 1e-12);
-    placed.where.ordering = .minimum_degree;
     placed.what.linear = .torn_krylov;
     try testing.expectApproxEqRel(@as(f64, 3_000), priceOf(asked, .factor).?.nanoseconds, 1e-12);
     try testing.expectApproxEqRel(@as(f64, 6_200), priceOf(asked, .solve).?.nanoseconds, 1e-12);

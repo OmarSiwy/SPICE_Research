@@ -40,14 +40,6 @@ const thick: Features = .{
     .krylov_iterations = 30,
 };
 
-/// The same deck with its factor counted under nested dissection too: half
-/// minimum degree's pairs (the brief's 0.38 to 0.55 on real designs).
-const thick_dissected: Features = blk: {
-    var dissected = thick;
-    dissected.dissected = .{ .nonzeros = 1_300_000, .pairs = 73_000_000 };
-    break :blk dissected;
-};
-
 // ---- private ----
 
 fn lanesOf(family: plan.Family, lanes: u32) Features {
@@ -62,29 +54,23 @@ fn expectRefused(field: plan.Field, cause: plan.Error, machine: *const Machine, 
     try testing.expectEqual(@as(?plan.Refusal, .{ .field = field, .cause = cause }), plan.refusal(machine, features, overrides));
 }
 
-test "a thick post-layout deck: nested dissection and the torn solver are chosen by their counts" {
+test "a thick post-layout deck: the torn solver is chosen by its counts" {
     // Oracle: the brief's rules by hand. 146M pairs over 73,000 unknowns is 2,000 per
     // unknown, a thick block. With g = 30 the iterative bar is 2g + 4 = 64 pairs per
     // factor nonzero and the deck has 100; with g = 60 the bar is 124 and it does not pay.
-    // Nested dissection is admitted by its counts: a block whose symbolic step did not
-    // count it (`dissected` null) keeps minimum degree.
-    const proven = try plan.place(&machines.laptop, &thick_dissected, .{});
-    try testing.expectEqual(plan.Ordering.nested_dissection, proven.where.ordering);
-    try testing.expectEqual(plan.Class.exact, proven.classOf(.ordering));
-    try testing.expectEqual(plan.Reason.registered, proven.reasonOf(.ordering));
+    const proven = try plan.place(&machines.laptop, &thick, .{});
     try testing.expectEqual(plan.Linear.torn_krylov, proven.what.linear);
     try testing.expectEqual(plan.Class.tolerance, proven.classOf(.linear));
 
-    var slow_krylov = thick_dissected;
+    var slow_krylov = thick;
     slow_krylov.krylov_iterations = 60;
     const direct = try plan.place(&machines.laptop, &slow_krylov, .{});
     try testing.expectEqual(plan.Linear.sparse_lu, direct.what.linear);
     try testing.expectEqual(plan.Reason.features_do_not_admit, direct.reasonOf(.linear));
 
-    var thin = thick_dissected;
+    var thin = thick;
     thin.factor_pairs = 73_000 * 499;
     thin.krylov_iterations = null;
-    thin.dissected = null;
     const kept = try plan.place(&machines.laptop, &thin, .{});
     try testing.expectEqual(plan.Ordering.minimum_degree, kept.where.ordering);
     try testing.expectEqual(plan.Reason.features_do_not_admit, kept.reasonOf(.ordering));
@@ -143,26 +129,6 @@ test "the unknowns of the factor are what the symbolic step built, and a pin it 
     const kept = try plan.place(&machines.laptop, &small, .{ .unknowns = .whole });
     try testing.expectEqual(plan.Unknowns.whole, kept.where.unknowns);
     try testing.expectEqual(plan.Reason.pinned, kept.reasonOf(.unknowns));
-}
-
-test "the ordering follows its counts" {
-    // Oracle: the rule of `orderingByCounts` by hand. Without its counts it is not taken; with half
-    // the pairs it is. With as many pairs as minimum degree it is not.
-    const laptop = &machines.laptop;
-    const unknown = try plan.place(laptop, &thick, .{});
-    try testing.expectEqual(plan.Ordering.minimum_degree, unknown.where.ordering);
-    try testing.expectEqual(plan.Reason.features_do_not_admit, unknown.reasonOf(.ordering));
-
-    const halved = try plan.place(laptop, &thick_dissected, .{});
-    try testing.expectEqual(plan.Ordering.nested_dissection, halved.where.ordering);
-    try testing.expectEqual(plan.Reason.registered, halved.reasonOf(.ordering));
-    try testing.expectEqual(plan.Class.exact, halved.classOf(.ordering));
-
-    var level = thick_dissected;
-    level.dissected.?.pairs = thick.factor_pairs;
-    const kept = try plan.place(laptop, &level, .{});
-    try testing.expectEqual(plan.Ordering.minimum_degree, kept.where.ordering);
-    try testing.expectEqual(plan.Reason.incumbent_counts_lower, kept.reasonOf(.ordering));
 }
 
 test "rows laid out in lanes order a thin circuit's factor by its analysis, never by the lane count" {
@@ -281,7 +247,7 @@ test "only a pin leaves the host, a card takes a window of steps behind a held f
 test "every proven item is taken where the features admit it, and the two unproven ones say so" {
     // Oracle: decision 6.1 of the brief, enumerated by hand for a deck whose
     // features admit every registered item the planner chooses among.
-    var features = thick_dissected;
+    var features = thick;
     features.duplicate_state_fraction = 0.5;
     features.samples = 64;
 
@@ -326,12 +292,12 @@ test "a pin the plan cannot honour is an error that names its field, never a fal
     try expectRefused(.threads, error.PinUnavailable, laptop, &small, .{ .threads = 0 });
     try expectRefused(.threads, error.PinUnavailable, laptop, &small, .{ .threads = 9 });
 
-    const pinned = try plan.place(laptop, &thick, .{ .linear = .torn_krylov, .threads = 4, .lane_width = .w2, .ordering = .nested_dissection, .solve_form = .inverse_products });
+    const pinned = try plan.place(laptop, &thick, .{ .linear = .torn_krylov, .threads = 4, .lane_width = .w2, .ordering = .minimum_degree, .solve_form = .inverse_products });
     try testing.expectEqual(plan.Linear.torn_krylov, pinned.what.linear);
     try testing.expectEqual(plan.Class.tolerance, pinned.classOf(.linear));
     try testing.expectEqual(@as(u32, 4), pinned.where.threads);
     try testing.expectEqual(exec.Width.w2, pinned.where.lane_width);
-    try testing.expectEqual(plan.Ordering.nested_dissection, pinned.where.ordering);
+    try testing.expectEqual(plan.Ordering.minimum_degree, pinned.where.ordering);
     try testing.expectEqual(plan.SolveForm.inverse_products, pinned.where.solve_form);
     try testing.expectEqual(plan.Class.rounding, pinned.classOf(.solve_form));
     for ([_]plan.Field{ .linear, .threads, .lane_width, .ordering, .solve_form }) |field| try testing.expectEqual(plan.Reason.pinned, pinned.reasonOf(field));
