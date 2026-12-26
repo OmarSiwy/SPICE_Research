@@ -117,9 +117,17 @@ def judge(cards, node="n", extra="", analyses=ANALYSES):
     status, said, plots = run(deck(cards, extra + ".op"))
     if status != 0 or not plots: return "none", f"by hand {[q for q, _ in points]}", None, False
     here = plots[0][1]
-    closed = next((q for q, p in points if not apart(here, p, 1e-5, 1e-9)), None)
-    if closed is None: return "false", f"by hand {[q for q, _ in points]}, here " + " ".join(f"{k}={v[0]:.4g}" for k, v in here.items() if k.startswith("v(")) + ("" if "warning" in said else ", no word"), None, False
-    inside, wrong = any(on and abs(control(here, s) - s[5]) <= s[6] for s, on in zip(S, closed)), []
+    ways = [q for q, p in points if not apart(here, p, 1e-5, 1e-9)]
+    if not ways: return "false", f"by hand {[q for q, _ in points]}, here " + " ".join(f"{k}={v[0]:.4g}" for k, v in here.items() if k.startswith("v(")) + ("" if "warning" in said else ", no word"), None, False
+    # A switch between two nodes of one voltage rests there open and closed; the analyses tell which it is.
+    tried = [(differs(cards, S, closed, node, extra, analyses), closed) for closed in ways]
+    wrong, closed = min(tried, key=lambda t: len(t[0]))
+    return "analysis" if wrong else "right", "; ".join(wrong), closed, any(on and abs(control(here, s) - s[5]) <= s[6] for s, on in zip(S, closed))
+
+
+def differs(cards, S, closed, node, extra, analyses):
+    """The analyses that are not those of the resistors, in words."""
+    wrong = []
     for name in analyses:
         card = ANALYSES[name].format(o=node)
         ours, truth = run(deck(cards, extra + card)), run(deck(fixed(cards, closed), card))
@@ -132,7 +140,7 @@ def judge(cards, node="n", extra="", analyses=ANALYSES):
             T = truth[2][0][1]  # a run in which a switch would turn has no resistor to be held against
             if all(holds(s, on, control(T, s, i), 1e-6) for s, on in zip(S, closed) for i in range(len(T["#"]))) and (w := along(ours[2][0][1], T)): wrong.append(f"tran {w}")
         elif w := apart(ours[2][0][1], truth[2][0][1]): wrong.append(f"{name} {w}")
-    return "analysis" if wrong else "right", "; ".join(wrong), closed, inside
+    return wrong
 
 
 def draw(seed):
