@@ -154,8 +154,7 @@ pub const Sweep = enum { none, cold, warm };
 
 /// What one lane batch runs on: the topology's circuit, device layout,
 /// technique system, the direct solver the plan named with its symbolic
-/// part, the accuracy options, where its kernels and regions go, and the
-/// bypass the plan named.
+/// part, the accuracy options, and where its kernels and regions go.
 pub fn Context(comptime T: type) type {
     return struct {
         circuit: *const Circuit,
@@ -166,9 +165,6 @@ pub fn Context(comptime T: type) type {
         pool: *exec.Pool,
         width: exec.Width,
         site: assembly.Site,
-        /// Whether the batch's Newton iterations evaluate every instance or
-        /// run bit-equal bypass (registered item 6): the same bits either way.
-        bypass: assembly.Bypass = .none,
         /// Where Newton starts: zero, or P4's wave-order pass (registered item 7).
         initialiser: Initialiser = .continuation,
         /// P4's graph of the circuit when the caller built one to share
@@ -228,7 +224,7 @@ pub fn Batch(comptime T: type) type {
             errdefer gpa.free(step);
             const volts = try gpa.alloc(f64, context.circuit.voltage_sources.volts.len * lane_count);
             errdefer gpa.free(volts);
-            var stage: assembly.Stage = try .init(gpa, context.circuit, context.layout, lane_count, context.bypass);
+            var stage: assembly.Stage = try .init(gpa, context.circuit, context.layout, lane_count, .none);
             errdefer stage.deinit(gpa);
             stage.static = true; // an operating point reads no charge
             var planes: T.Planes = try .init(gpa, context.system, lane_count);
@@ -308,7 +304,7 @@ pub fn Batch(comptime T: type) type {
                     batch.own_fields[lane] = true;
                     const offsets = context.layout.offsets[field.batch.index()];
                     assert(field.instance < offsets.instance_count);
-                    batch.stage.setField(field.batch, offsets, field.field, laneIndex(field.instance, lane, count), field.value);
+                    batch.stage.setField(offsets, field.field, laneIndex(field.instance, lane, count), field.value);
                 }
                 for (sources, 0..) |volts, source| {
                     const set = row.source != .none and row.source.index() == source;
@@ -450,7 +446,7 @@ pub fn Batch(comptime T: type) type {
             const ladder = &batch.ladder;
             if (next.field) |field| {
                 batch.own_fields[0] = true;
-                batch.stage.setField(field.batch, context.layout.offsets[field.batch.index()], field.field, field.instance, field.value);
+                batch.stage.setField(context.layout.offsets[field.batch.index()], field.field, field.instance, field.value);
             }
             for (batch.volts, context.circuit.voltage_sources.volts, 0..) |*set, volts, source| {
                 set.* = if (next.source != .none and next.source.index() == source) next.volts else volts;

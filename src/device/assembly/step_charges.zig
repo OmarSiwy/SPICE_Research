@@ -547,7 +547,8 @@ test "a kernel gives the step bound its model's charges, tied terminals and para
         defer charges.deinit(gpa);
         const x = [_]f64{ 0.9, 0.7, 0.2, 0 };
         for (layout.entries, stage.unknowns) |entry, *value| value.* = x[entry];
-        @import("run.zig").evaluate(.linearize, circuit.batches[0], layout.offsets[0], &stage, &pool, .w4);
+        @memcpy(stage.limited, stage.unknowns);
+        @import("run.zig").linearize(circuit.batches[0], layout.offsets[0], &stage, .{ .first = 0, .end = layout.offsets[0].instance_count }, .nothing, &pool, .w4);
         charges.start(&circuit, &stage, &x, &pool, .w4);
         @memcpy(values, charges.past.at[1]);
     }

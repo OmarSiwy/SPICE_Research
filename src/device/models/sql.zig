@@ -20,7 +20,7 @@
 //! - `pub const name`, `pub const Unknown`, `pub const terminal_count`
 //! - `pub const Model = extern struct`, `pub const Instance = extern struct`
 //! - `pub const jac_rows`, `pub const jac_pattern`
-//! - `pub const noise_generators`, `pub const ddx_reads`, `pub const limit_reads`, `pub const limit_writes`
+//! - `pub const noise_generators`, `pub const ddx_reads`, `pub const limit_writes`
 //! - `pub inline fn eval(comptime S: type, x: [3]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) contract.Rows(@This(), S)`
 //! - `pub inline fn noise(comptime S: type, x: [3]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) [1]S.V`
 //! - `pub inline fn limit(comptime F: type, x: [3]F.V, previous: [3]F.V, model: Model, instance: contract.Lanes(Instance, F.V)) Limited(F)`
@@ -69,8 +69,6 @@ pub const noise_generators = [_]contract.NoiseGenerator(Unknown){
 /// `noise` reads the transconductance, the derivative by the gate.
 pub const ddx_reads = contract.mask(Unknown, .{.g});
 
-/// Limiting reads the gate-source and drain-source voltages, so all three terminals.
-pub const limit_reads = terminals;
 /// Limiting keeps the source and moves the gate and the drain.
 pub const limit_writes = contract.mask(Unknown, .{ .d, .g });
 /// A cold start sets the gate and the drain (`seed`).

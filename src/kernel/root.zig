@@ -3,7 +3,7 @@
 //! Cites: build brief 4.1 and 4.3; docs/ARCHITECTURE.md section 6.1.
 //!
 //! Contents:
-//! - `pub const evaluate`: the batched evaluation kernel of a device, `Evaluate(D, mode)`.
+//! - `pub const evaluate`: the batched evaluation kernel of a device, `Evaluate(D)`.
 //! - `pub const gather`: an unknown plane to one column per device unknown.
 //! - `pub const reduce`: the pull-style, fixed-order slot reduce.
 //! - `pub const grouping`: pull maps as tables of equal shapes, eight side by side: what `pull` walks.

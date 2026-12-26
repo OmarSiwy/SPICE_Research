@@ -31,8 +31,6 @@ pub const Staged = struct {
     /// Per output of the model's `linearize`, the staged one it is added
     /// into (`abi.Chunk.places`); empty when each is its own.
     places: []const u16,
-    /// The same for `residual`, whose staged outputs are the `f` and `q` ones.
-    residual_places: []const u16,
     /// Per staged output how many places it enters (`placesOf`).
     place_counts: []const u16,
 };
@@ -52,14 +50,12 @@ pub fn of(arena: Allocator, batch: Batch) Allocator.Error!Staged {
     const merges_none = for (batch.merges, 0..) |root, unknown| {
         if (root != unknown) break false;
     } else true;
-    if (merges_none) return .{ .outputs = all, .places = &.{}, .residual_places = &.{}, .place_counts = try countsOf(arena, record, all) };
+    if (merges_none) return .{ .outputs = all, .places = &.{}, .place_counts = try countsOf(arena, record, all) };
     assert(batch.merges.len == record.unknown_count);
     assert(record.reference == abi.no_row); // a kernel's unknowns are merged already, and `Coupling` names them
     const outputs = try arena.alloc(abi.Output, all.len);
     const places = try arena.alloc(u16, all.len);
-    const residual_places = try arena.alloc(u16, record.residual_count);
     var staged: u16 = 0;
-    var residuals: u16 = 0;
     for (all, places) |given, *place| {
         const output = merged(batch.merges, given);
         place.* = for (outputs[0..staged], 0..) |known, at| {
@@ -69,15 +65,8 @@ pub fn of(arena: Allocator, batch: Batch) Allocator.Error!Staged {
             outputs[staged] = output;
             staged += 1;
         }
-        if (output.plane != .f and output.plane != .q) continue;
-        // The `f` and `q` outputs alone, numbered in the same order.
-        var position: u16 = 0;
-        for (outputs[0..place.*]) |known| position += @intFromBool(known.plane == .f or known.plane == .q);
-        residual_places[residuals] = position;
-        residuals += 1;
     }
-    assert(residuals == record.residual_count);
-    return .{ .outputs = outputs[0..staged], .places = places, .residual_places = residual_places, .place_counts = try countsOf(arena, record, outputs[0..staged]) };
+    return .{ .outputs = outputs[0..staged], .places = places, .place_counts = try countsOf(arena, record, outputs[0..staged]) };
 }
 
 /// Every place `output` of `record` enters: a current its own row, a charge

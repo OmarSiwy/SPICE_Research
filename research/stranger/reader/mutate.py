@@ -52,7 +52,7 @@ def run(p, text, name, mode, seconds=4):
         return q.returncode, re.sub(rb"(?m)^(about|between|up to) .*$", b"", q.stdout), q.stderr, {n: open(f"{f}/{n}", "rb").read() for n in sorted(os.listdir(f)) if n not in had and n != "d.sp"}
 def main():
     n = int(sys.argv[1]); also = "run" in sys.argv; base = {f: open(f, errors="surrogateescape").read() for f in sorted(glob.glob(S + "/**/*.sp", recursive=True))} | {k: t for k, (t, _) in edges.D.items() if len(t) < 2000}; jobs = [(f, s) for f in base for s in range(n)]
-    c = collections.Counter(); kinds = collections.Counter(); different = 0
+    c = collections.Counter(); kinds = collections.Counter(); moved = collections.Counter(); different = 0
     def one(j):
         f, s = j; r = random.Random(f"{os.path.relpath(f, S) if f.startswith('/') else f} {s}"); text, said = mutate(base[f], r); out = [run(p, text, f, "check") for p in P]
         if also and out[0] == out[1] and out[1][0] == 0: ran = [run(p, text, f, "run") for p in P]; ran = [run(p, text, f, "run", 60) for p in P] if (ran[0][0] == "late") != (ran[1][0] == "late") else ran; return j, text, said, out if ran[0] == ran[1] else ran, ran[1][0]
@@ -64,9 +64,10 @@ def main():
             m = re.search(rb"refused: (.{0,24})", b[2] + b[1]); 
             if m: kinds[m[1]] += 1
             if a != b and "late" not in (a[0], b[0]) or (a[0] == "late") != (b[0] == "late"):
-                different += 1
-                if different <= 40:
+                different += 1; says = [re.sub(r"'.*'", "'..'", re.sub(r"^\S+ ", "", next((l for l in (z[2] + z[1]).decode(errors="replace").split("\n") if l not in (o[2] + o[1]).decode(errors="replace").split("\n")), "nothing"))) for z, o in ((b, a), (a, b))]; moved[f"exit {b[0]} to {a[0]}: {says[0][:70]} -> {says[1][:70]}"] += 1
+                if different <= 40 or a[0] != b[0]:
                     x, y = [(z[1] + z[2]).decode(errors="replace").split("\n") for z in (b, a)]; print(f"OTHER {os.path.relpath(f, S) if f.startswith('/') else f} seed {s} ({said}): BEFORE {b[0]}, OURS {a[0]}\n   was {[l for l in x if l not in y][:3]}\n   is  {[l for l in y if l not in x][:3]}" + ("" if a[3] == b[3] else "\n   files differ")); open(f"{KEEP}/broken-{different}.sp", "w", errors="surrogateescape").write(text)
     print(f"{len(jobs)} broken netlists: {different} different; BEFORE:", dict(sorted(c.items(), key=str)), f"; {len(kinds)} beginnings of a refusal")
+    for k, n in moved.most_common(): print(f"   {n} {k}")
     sys.exit(different > 0)
 if __name__ == "__main__": main()

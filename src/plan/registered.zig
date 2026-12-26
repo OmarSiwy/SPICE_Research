@@ -48,8 +48,6 @@ pub const Item = enum(u8) {
     /// parasitics exist, the iteration count g is known and refactor pairs
     /// over nnz(L+U) exceed 2g + 4.
     torn_krylov,
-    /// P1 and P2, bypass at bit-equal keys. Exact. Admitted by any duplicate device state.
-    bit_equal_bypass,
     /// P4, the wave-order operating-point initialiser. Mode. Admitted by an
     /// operating point whose devices are dear to evaluate (`dearEvaluation`).
     wave_order_start,
@@ -63,7 +61,7 @@ pub const Item = enum(u8) {
     /// transistors that can replay and that asks for nothing replay was not judged with (`Features.replay_bar`).
     replay_budget,
 
-    /// The row of `item` for the problem `features` describes. Every item but two has met the requested accuracy against its own oracle:
+    /// The row of `item` for the problem `features` describes. Every item but one has met the requested accuracy against its own oracle:
     /// nested dissection in `tests/orderings.zig` and its own tests, the torn-Krylov solver in `tests/torn.zig` (the direct solve, the recomputed
     /// residual, the fallback, the lanes; docs/DECISIONS.md TK6), the wave-order start in `tests/wave_order.zig` (the unchanged acceptance test; RM6),
     /// the held factor in `tests/held.zig` (the exact factor's steps, answers and lanes; docs/BENCH.md section 33) and replay on a budget in
@@ -74,7 +72,6 @@ pub const Item = enum(u8) {
             .nested_dissection => .{ .class = .exact, .admitted = features.dissected != null },
             .multilevel_monte_carlo => .{ .class = .mode, .proven = false, .admitted = features.samples > 1 },
             .torn_krylov => .{ .class = .tolerance, .admitted = iterativePays(features) },
-            .bit_equal_bypass => .{ .class = .exact, .proven = false, .admitted = features.duplicate_state_fraction > 0 },
             .wave_order_start => .{ .class = .mode, .admitted = features.family == .operating_point and dearEvaluation(features) },
             .held_factor => .{ .class = .tolerance, .admitted = transient and holding.pays(features) },
             .replay_budget => .{ .class = .tolerance, .admitted = transient and features.replay_bar == .none and judgedForReplay(features) },
@@ -160,7 +157,6 @@ test "a row's class is the class the brief registers each item under" {
         .{ .nested_dissection, .exact },
         .{ .multilevel_monte_carlo, .mode },
         .{ .torn_krylov, .tolerance },
-        .{ .bit_equal_bypass, .exact },
         .{ .replay_budget, .tolerance },
         .{ .wave_order_start, .mode },
         .{ .held_factor, .tolerance },
@@ -181,8 +177,6 @@ test "a row admits by the features its item is registered for" {
     mixed.family = .transient;
     var ensemble = base_features;
     ensemble.samples = 64;
-    var duplicates = base_features;
-    duplicates.duplicate_state_fraction = 0.9;
     // P4's admission weighs the instances' outputs: 100 at 142 (BSIM4's) and 300 at 8 (the
     // square law's) average 41.5, under the floor of 64; 300 at 142 average 75, over it.
     // Bipolars stage 96 to 140, and a base draws current: at least half must be gated devices'.
@@ -214,8 +208,6 @@ test "a row admits by the features its item is registered for" {
         .{ .features = counted, .item = .nested_dissection, .expected = true },
         .{ .features = base_features, .item = .multilevel_monte_carlo, .expected = false },
         .{ .features = ensemble, .item = .multilevel_monte_carlo, .expected = true },
-        .{ .features = base_features, .item = .bit_equal_bypass, .expected = false },
-        .{ .features = duplicates, .item = .bit_equal_bypass, .expected = true },
         .{ .features = mixed, .item = .replay_budget, .expected = false },
         .{ .features = dear, .item = .replay_budget, .expected = false },
         .{ .features = stepped, .item = .replay_budget, .expected = false },
@@ -247,15 +239,15 @@ test "the torn-Krylov solver is admitted only past 2g + 4" {
 }
 
 test "an item is chosen where the features admit it and its oracle is met" {
-    // Oracle: by hand. N2 pays on 500,000 pairs with g = 20 (the bar is 440,000) and not on 400,000; bit-equal
-    // bypass is admitted by any duplicate and has not met its oracle (RM4).
+    // Oracle: by hand. N2 pays on 500,000 pairs with g = 20 (the bar is 440,000) and not on 400,000; the
+    // shared factor is admitted by any second sample and has not met its oracle.
     var pays = base_features;
     pays.linear_parasitic_share = 0.6;
     pays.krylov_iterations = 20;
     pays.factor_pairs = 500_000;
-    pays.duplicate_state_fraction = 0.9;
+    pays.samples = 64;
     try std.testing.expect(Item.torn_krylov.chosen(&pays));
-    try std.testing.expect(Item.bit_equal_bypass.row(&pays).admitted and !Item.bit_equal_bypass.chosen(&pays));
+    try std.testing.expect(Item.multilevel_monte_carlo.row(&pays).admitted and !Item.multilevel_monte_carlo.chosen(&pays));
     pays.factor_pairs = 400_000;
     try std.testing.expect(!Item.torn_krylov.chosen(&pays));
 }

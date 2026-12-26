@@ -427,8 +427,8 @@ const Spine = struct {
                     .none => unreachable, // a periodic plan always names one
                     inline else => |steady| @field(@FieldType(@TypeOf(context), "steady"), @tagName(steady)),
                 };
-                // Bypass (op, dc, tran) and B4's shared factor (op, dc) run where a context carries them.
-                if (placed.what.bypass != .none and !@hasField(@TypeOf(context), "bypass")) return .{ .not_built = .bypass };
+                // Replay is a transient's (`features.pinsFor`); B4's shared factor (op, dc) runs where a context carries it.
+                assert(placed.what.bypass == .none or @hasField(@TypeOf(context), "bypass"));
                 if (placed.what.estimator == .multilevel and !@hasField(@TypeOf(context), "estimator")) return .{ .not_built = .estimator };
                 inline for (.{ "bypass", "initialiser", "estimator", "sweep" }) |name| if (@hasField(@TypeOf(context), name)) {
                     @field(context, name) = switch (@field(placed.what, name)) { inline else => |choice| @field(@FieldType(@TypeOf(context), name), @tagName(choice)) };

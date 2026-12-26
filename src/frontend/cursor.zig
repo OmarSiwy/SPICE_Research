@@ -7,6 +7,7 @@
 //!
 //! Contents:
 //! - `pub const Place = packed struct(u64)`: a byte of a file.
+//! - `pub const Called = struct`: a word and its place.
 //! - `pub const Item = struct`: one `key=value` or one value alone.
 //! - `pub const Cursor = struct`
 //!     - `pub fn peek(cursor: *Cursor) u8`
@@ -24,6 +25,7 @@
 //!     - `pub fn plainNumber(cursor: Cursor) ?f64`
 //!     - `pub fn place(cursor: Cursor) Place`
 //!     - `pub fn nextPlace(cursor: *Cursor) Place`
+//!     - `pub fn called(cursor: *Cursor) Called`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -33,6 +35,9 @@ const Key = names.Key;
 
 /// Byte `at` of the text of file `file`.
 pub const Place = packed struct(u64) { at: u32, file: u32 };
+
+/// A word and where it stands.
+pub const Called = struct { at: Place, word: []const u8 };
 
 /// What `item` found: a value named `key`, or alone (zero). The cursor
 /// stands before the value.
@@ -214,6 +219,11 @@ pub const Cursor = struct {
     pub fn nextPlace(cursor: *Cursor) Place {
         _ = cursor.peek();
         return cursor.place();
+    }
+
+    /// The next word and its place.
+    pub fn called(cursor: *Cursor) Called {
+        return .{ .at = cursor.nextPlace(), .word = cursor.word() };
     }
 
     // ---- private ----

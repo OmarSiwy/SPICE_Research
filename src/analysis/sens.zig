@@ -141,7 +141,8 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     const varnames = try arena.alloc([]const u8, scale + total);
     if (scale == 1) varnames[0] = "frequency";
     for (varnames[scale..], 0..) |*varname, index| varname.* = try parameters.name(arena, circuit, params.devices, parameters.at(circuit, params.devices, @intCast(index)));
-    const stride = if (params.alternating == null) varnames.len else 2 * varnames.len;
+    // Nothing to vary is no column, and then no point.
+    const stride = @max(1, if (params.alternating == null) varnames.len else 2 * varnames.len);
     assert(points.len % stride == 0);
     return .{
         .plotname = "Sensitivity Analysis",
