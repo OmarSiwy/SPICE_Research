@@ -182,7 +182,7 @@ def judged(bench):
             wide = 2 if analysis.startswith("ac") else 1
             asked = " ".join(f"real({one}) imag({one})" if wide == 2 else one for one in vectors)
             plot = "setplot noise1\n" if analysis.startswith("noise") else ""
-            # Else it opens a thread a processor, and eight of it at a time wait for each other: minutes for a bench of half a second.
+            # Else it opens eight threads, and eight of it at a time wait for each other: minutes for a bench of half a second.
             open(folder + "/.spiceinit", "w").write("set num_threads=1\n")
             open(folder + "/n.sp", "w").write(f"ihp\n{library}\n{cards}\n.control\n{loads}set wr_singlescale\nset numdgt=12\noption {tight}\n{analysis}\n{plot}wrdata n.txt {asked}\n.endc\n.end\n")
             try:
