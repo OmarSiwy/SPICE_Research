@@ -131,7 +131,7 @@ pub fn run(
         outcome.converged[session_row.index()] = for (row.instants) |instant| {
             if (recorded.len < 2 * (n + 1) or !(instant > recorded[0] and instant <= recorded[recorded.len - n - 1])) break false;
             const total = try small_signal.sampled_noise.variance(T, gpa, context, .{ .rows = recorded, .unknowns = n }, .{ .output = row.output, .against = row.against, .instant = instant, .tolerance = row.tolerance }, shares) orelse break false;
-            const published = probe.begin(site.io);
+            const published = probe.begin(site.io, site.ledger);
             try points.ensureUnusedCapacity(gpa, 2 + shares.len);
             points.appendSliceAssumeCapacity(&.{ instant, @sqrt(total) });
             points.appendSliceAssumeCapacity(shares);

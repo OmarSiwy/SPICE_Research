@@ -126,7 +126,7 @@ pub fn run(
     const n: usize = system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
 
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     var linearized: small_signal.Linearized(T) = try .init(gpa, context.circuit, context.layout, system, count);
     defer linearized.deinit(gpa);
     var numeric: sparse_lu.Numeric = try .init(gpa, count);
@@ -150,16 +150,16 @@ pub fn run(
 
     linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, site);
 
-    const factored = probe.begin(site.io);
+    const factored = probe.begin(site.io, site.ledger);
     const pairs = try sparse_lu.factor(context.linear.member.sparse_lu.symbolic, &numeric, linearized.conductance(), .of(context.accuracy), gpa, context.pool, context.width);
     probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
-    const solved = probe.begin(site.io);
+    const solved = probe.begin(site.io, site.ledger);
     sparse_lu.solveTransposed(&numeric, adjoint[0 .. n * count], context.pool, context.width);
     sparse_lu.solve(&numeric, response, context.pool, context.width);
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 2 * @as(u64, count));
 
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     for (lanes.rows, 0..) |session_row, lane| {
         const row = table[lanes.parameterRow(lane)];
         const branch = system.source_rows[row.source.index()];

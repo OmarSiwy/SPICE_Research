@@ -315,7 +315,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     }
 
     const moved = shooting.movedBy(table[lanes.parameterRow(0)].moved, n, steps);
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     const starts = try gpa.alloc(f64, n * count + (n + 1) * count + 2 * @as(usize, count) + n * n + 3 * (n + 1) + (n + 1) * (n + 1));
     defer gpa.free(starts);
     var rest = starts[n * count ..];
@@ -356,7 +356,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     for (0..context.accuracy.itl1) |iteration| {
         if (active == 0) break;
         try flow.period(gpa, context, starts[0 .. n * count], periods);
-        const converging = probe.begin(site.io);
+        const converging = probe.begin(site.io, site.ledger);
         for (0..count) |lane| {
             if (settled[lane] != 0) continue;
             totals[lane] += @floatFromInt(flow.iterations[lane]);
@@ -396,7 +396,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     }
 
     // The orbit after the last step of its start and period (DECISIONS SC10).
-    const moving = probe.begin(site.io);
+    const moving = probe.begin(site.io, site.ledger);
     for (starts[0 .. n * count], last[0 .. n * count]) |*value, change| value.* += change;
     for (periods, last[n * count ..]) |*length, change| length.* += change;
     if (moved == .by_sensitivities) flow.moveBy(last[0 .. @as(usize, flow.columns) * count]);
@@ -408,7 +408,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
         total.* += @floatFromInt(iterations);
     };
     const orbit = if (again) |*period| period else &flow;
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     for (lanes.rows, 0..) |session_row, lane| {
         const row_index = session_row.index();
         const runs: u32 = if (settled[lane] == 0 or settled[lane] == std.math.maxInt(u16)) context.accuracy.itl1 else settled[lane];
@@ -451,7 +451,7 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     // The stage's step-size planes open their own regions.
     var solve: periodic.Balance(T) = try .init(gpa, context, row.harmonics, row.oscillator != null);
     defer solve.deinit(gpa);
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     const guess = try gpa.alloc(f64, n * samples + n);
     defer gpa.free(guess);
     const start = guess[n * samples ..];
@@ -475,7 +475,7 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     const pinned: ?shooting.Phase = if (row.oscillator) |phase| .{ .entry = @intCast(phase.entry.index()), .level = phase.level } else null;
     const result = try solve.solve(gpa, context, guess[0 .. n * samples], row.period, pinned, hold);
 
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     const row_index = lanes.rows[lane].index();
     const values = solve.solution();
     outcome.converged[row_index] = result.converged;

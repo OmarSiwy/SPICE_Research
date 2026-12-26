@@ -93,7 +93,7 @@ export fn hand_lane_index(plane: [*]const f64, entry_count: usize, lane: usize, 
 export fn gen_probe_off(io: *const anyopaque, ledger: *anyopaque, values: [*]f64, len: usize, worker: u32, query: u32) void {
     const typed_io: *const std.Io = @ptrCast(@alignCast(io));
     const typed_ledger: *probe.Ledger = @ptrCast(@alignCast(ledger));
-    const scope = probe.begin(typed_io.*);
+    const scope = probe.begin(typed_io.*, typed_ledger);
     for (values[0..len]) |*value| value.* = value.* * 0.5 + 1;
     probe.end(scope, typed_io.*, typed_ledger, worker, @fromBackingInt(query), .evaluate, len);
 }

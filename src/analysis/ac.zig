@@ -129,7 +129,7 @@ pub fn run(
     const n: usize = system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
 
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     var linearized: small_signal.Linearized(T) = try .init(gpa, context.circuit, context.layout, system, count);
     defer linearized.deinit(gpa);
     for (0..count) |lane| {
@@ -177,7 +177,7 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     const n: usize = context.system.unknown_count;
     const frequencies = row.sweep.count();
 
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     const omega = try gpa.alloc(f64, 2 * @as(usize, frequencies));
     defer gpa.free(omega);
     const hertz = omega[frequencies..];
@@ -195,7 +195,7 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     @memset(flags, false);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, frequencies);
 
-    const ordered = probe.begin(site.io);
+    const ordered = probe.begin(site.io, site.ledger);
     var order: small_signal.Order = try .init(gpa, context.linear.member.sparse_lu.symbolic, linearized.conductance(), lane, linearized.lane_count, context.accuracy, context.pool);
     defer order.deinit(gpa);
     probe.end(ordered, site.io, site.ledger, site.worker, site.query, .factor, context.system.conductance.pattern.slotCount());
@@ -223,7 +223,7 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     }.segment);
     if (std.mem.findScalar(bool, job.failed, true) != null) return error.OutOfMemory;
 
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     try waveform.points.ensureUnusedCapacity(gpa, 2 * (n + 1) * frequencies);
     for (0..frequencies) |frequency| {
         waveform.points.appendSliceAssumeCapacity(&.{ hertz[frequency], 0 });
@@ -271,7 +271,7 @@ fn solveSegment(comptime T: type, shared: *const Segments(T), index: u32, worker
     var site = shared.context.site;
     site.worker = worker;
 
-    const assembled = probe.begin(site.io);
+    const assembled = probe.begin(site.io, site.ledger);
     const values = try sparse_lu.allocatePlane(gpa, .complex, slots * lanes);
     defer sparse_lu.freePlane(gpa, values);
     const phasors = try sparse_lu.allocatePlane(gpa, .complex, n * lanes);
@@ -292,11 +292,11 @@ fn solveSegment(comptime T: type, shared: *const Segments(T), index: u32, worker
     @memset(phasors.re[@as(usize, shared.source_row) * lanes ..][0..lanes], shared.magnitude);
     probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots + n) * lanes);
 
-    const factored = probe.begin(site.io);
+    const factored = probe.begin(site.io, site.ledger);
     const pairs = try sparse_lu.factor(shared.order.symbolic(), &numeric, .{ .re = values.re, .im = values.im }, .of(shared.context.accuracy), gpa, &solo, shared.context.width);
     probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
-    const solved = probe.begin(site.io);
+    const solved = probe.begin(site.io, site.ledger);
     sparse_lu.solve(&numeric, phasors, &solo, shared.context.width);
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
 

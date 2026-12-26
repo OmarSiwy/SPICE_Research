@@ -128,7 +128,7 @@ pub fn run(
     const n: usize = context.system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
 
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     var linearized: small_signal.Linearized(T) = try .init(gpa, context.circuit, context.layout, context.system, count);
     defer linearized.deinit(gpa);
     var sources: noise_sources.Sources = try .init(gpa, context.circuit, context.layout, count, carried_noise);
@@ -140,7 +140,7 @@ pub fn run(
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
     linearized.evaluate(context.circuit, context.layout, context.system, context.pool, context.width, site);
-    const densities = probe.begin(site.io);
+    const densities = probe.begin(site.io, site.ledger);
     sources.evaluate(context.circuit, context.layout, linearized.x, linearized.stage.state.committed, context.pool);
     for (0..count) |lane| sources.silence(context.circuit, lane, table[lanes.parameterRow(lane)].silent);
     probe.end(densities, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, sources.count) * count);
@@ -178,7 +178,7 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     defer factors.deinit(gpa);
 
     // A port's adjoint, with a zero row past the last unknown for ground, then the next port's.
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     const stride = (n + 1) * frequencies;
     const adjoint = try sparse_lu.allocatePlane(gpa, .complex, stride * ports);
     defer sparse_lu.freePlane(gpa, adjoint);
@@ -194,7 +194,7 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     };
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, frequencies);
 
-    const solved = probe.begin(site.io);
+    const solved = probe.begin(site.io, site.ledger);
     for (0..ports) |index| {
         const from = index * stride;
         sparse_lu.solveTransposed(&factors.numeric, .{ .re = @alignCast(adjoint.re[from..][0 .. n * frequencies]), .im = @alignCast(adjoint.im[from..][0 .. n * frequencies]) }, context.pool, context.width);
@@ -202,7 +202,7 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, @as(u64, frequencies) * ports);
 
     // Scalar: a few products a source, frequency and pair of ports, beside the factor of that frequency.
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     const reached = try gpa.alloc([2]f64, ports);
     defer gpa.free(reached);
     for (sources.follows, 0..) |follows, source| {

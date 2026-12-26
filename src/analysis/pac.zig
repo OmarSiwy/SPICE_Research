@@ -128,7 +128,7 @@ pub fn run(
         assert(2 * @as(u32, row.sidebands) + 1 <= samples);
         const plane = n * samples;
 
-        const gathered = probe.begin(site.io);
+        const gathered = probe.begin(site.io, site.ledger);
         const rhs = try gpa.alloc(f64, 4 * plane);
         defer gpa.free(rhs);
         const harmonics: solver.linear.sparse_lu.Split([]f64) = .{ .re = rhs[2 * plane ..][0..plane], .im = rhs[3 * plane ..] };
@@ -143,7 +143,7 @@ pub fn run(
             converged = try conversion.solve(gpa, context, 2 * std.math.pi * hertz, .forward, rhs[0 .. 2 * plane]);
             if (!converged) break;
 
-            const published = probe.begin(site.io);
+            const published = probe.begin(site.io, site.ledger);
             spectral.forward(conversion.roots, conversion.solution(), harmonics);
             const sidebands: i32 = row.sidebands;
             try waveform.points.ensureUnusedCapacity(gpa, 2 * (n + 1) * (2 * @as(usize, row.sidebands) + 1));

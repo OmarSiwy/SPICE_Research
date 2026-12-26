@@ -22,7 +22,7 @@ test "with the probe off a spine allocates nothing and records nothing" {
     // totals of a ledger that holds no bytes.
     var ledger: probe.Ledger = try .init(testing.failing_allocator, 4, 9);
     defer ledger.deinit(testing.failing_allocator);
-    const scope = probe.begin(testing.io);
+    const scope = probe.begin(testing.io, &ledger);
     probe.end(scope, testing.io, &ledger, 3, .from(8), .evaluate, 1000);
     try testing.expectEqual(probe.Totals{}, ledger.totals(.from(8), .evaluate));
 }

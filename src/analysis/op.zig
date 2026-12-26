@@ -130,7 +130,7 @@ pub fn run(
     assert(outcome.iterations.len == outcome.converged.len);
     assert(outcome.continuation.len == outcome.converged.len);
 
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     var batch: Batch(T) = try .init(gpa, context, count);
     errdefer batch.deinit(gpa);
     const points = try gpa.alloc(Params, count);
@@ -142,7 +142,7 @@ pub fn run(
     batch.stampStepSize(context);
     try batch.solve(gpa, context);
 
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     for (lanes.rows, 0..) |row, lane| {
         const values = outcome.values[row.index() * n ..][0..n];
         for (values, 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, count)];

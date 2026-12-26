@@ -21,7 +21,6 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
-const probe = @import("probe");
 const run = @import("run");
 const periodic = @import("periodic.zig");
 const root = @import("root.zig");
@@ -112,9 +111,7 @@ const Trial = struct {
         orbit.harmonics = harmonics;
         orbit.checked = kept;
         session.parameters.pss = &.{orbit};
-        var ledger: probe.Ledger = try .init(trial.gpa, trial.pool.workerCount(), @intCast(session.queries.len * run.rows_per_query));
-        defer ledger.deinit(trial.gpa);
-        const report = try run.run(trial.gpa, trial.arena, trial.io, trial.pool, &ledger, session);
+        const report = try run.run(trial.gpa, trial.arena, trial.io, trial.pool, null, session);
         for (report.statuses, report.strayed) |status, found| {
             if (status != .complete) return null;
             if (found) |strayed| if (strayed.share >= @TypeOf(strayed).told) return null;

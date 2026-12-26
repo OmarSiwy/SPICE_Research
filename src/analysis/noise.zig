@@ -142,7 +142,7 @@ pub fn run(
     const n: usize = system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
 
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     var linearized: small_signal.Linearized(T) = try .init(gpa, context.circuit, context.layout, system, count);
     defer linearized.deinit(gpa);
     var sources: noise_sources.Sources = try .init(gpa, context.circuit, context.layout, count, carried_noise);
@@ -158,7 +158,7 @@ pub fn run(
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
     linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, site);
-    const densities = probe.begin(site.io);
+    const densities = probe.begin(site.io, site.ledger);
     sources.evaluate(context.circuit, context.layout, linearized.x, linearized.stage.state.committed, context.pool);
     for (0..count) |lane| sources.silence(context.circuit, lane, table[lanes.parameterRow(lane)].silent);
     probe.end(densities, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, sources.count) * count);
@@ -208,7 +208,7 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     defer factors.deinit(gpa);
     const hertz = factors.hertz;
 
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     // The adjoint, with a zero row past the last unknown for ground.
     const adjoint = try sparse_lu.allocatePlane(gpa, .complex, (n + 1) * frequencies);
     defer sparse_lu.freePlane(gpa, adjoint);
@@ -220,12 +220,12 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     };
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, frequencies);
 
-    const solved = probe.begin(site.io);
+    const solved = probe.begin(site.io, site.ledger);
     const unknowns = n * frequencies;
     sparse_lu.solveTransposed(&factors.numeric, .{ .re = adjoint.re[0..unknowns], .im = adjoint.im[0..unknowns] }, context.pool, context.width);
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, frequencies);
 
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     try waveform.points.ensureUnusedCapacity(gpa, (leading_columns + sources.count) * frequencies);
     // Per flicker source: its share of the output at the frequency before, had it the density of 1 Hz there.
     const shares = try gpa.alloc(f64, sources.count);

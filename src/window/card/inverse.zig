@@ -130,7 +130,7 @@ pub fn Shelf(comptime Queue: type) type {
             symbolic.options.cut = cut;
             symbolic.price = null;
             const site = context.site;
-            const making = probe.begin(site.io);
+            const making = probe.begin(site.io, site.ledger);
             defer probe.end(making, site.io, site.ledger, site.worker, site.query, .factor, symbolic.structure.n);
             var numeric: held.Numeric = try .init(shelf.gpa, symbolic, 1);
             defer numeric.deinit(shelf.gpa);

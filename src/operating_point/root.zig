@@ -370,13 +370,13 @@ pub fn Batch(comptime T: type) type {
                 batch.planes.residual[row] += anchor.siemens * (unknowns[row] - batch.ladder.scale[anchor.lane] * anchor.volts);
             };
             if (batch.ladder.loading()) {
-                const loaded = probe.begin(site.io);
+                const loaded = probe.begin(site.io, site.ledger);
                 const planes: homotopy.Planes = .{ .lane_count = lanes, .jacobian = batch.planes.jacobian, .residual = batch.planes.residual, .x = unknowns, .volts = batch.volts };
                 const entries = homotopy.load(batch.targets, batch.holds, &batch.ladder, planes, context.pool, context.width);
                 probe.end(loaded, site.io, site.ledger, site.worker, site.query, .assemble, entries);
             }
 
-            const factored = probe.begin(site.io);
+            const factored = probe.begin(site.io, site.ledger);
             const values: direct.Values = .{ .jacobian = batch.planes.jacobian, .jacobian_step = batch.planes.conductance_step, .iterate = unknowns, .devices = batch.stage.padded() };
             const constant = context.circuit.isLinear() and !batch.ladder.loading();
             const pairs = if (constant and batch.stands) 0 else try direct.factor(context.linear, &batch.numeric, values, context.accuracy, gpa, context.pool, context.width);
@@ -390,12 +390,12 @@ pub fn Batch(comptime T: type) type {
             };
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
-            const solved = probe.begin(site.io);
+            const solved = probe.begin(site.io, site.ledger);
             for (batch.step, batch.planes.residual) |*entry, residual| entry.* = -residual;
             try direct.solve(context.linear, &batch.numeric, batch.step, gpa, context.pool, context.width);
             probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
 
-            const converged = probe.begin(site.io);
+            const converged = probe.begin(site.io, site.ledger);
             const iterating: u64 = std.mem.countScalar(newton.Verdict, batch.state.verdicts, .active);
             assembly.limitedLanes(context.circuit, context.layout, &batch.stage, batch.state.limited);
             if (batch.ladder.isLast(0)) try batch.acceptRounding(gpa, context);
@@ -533,12 +533,12 @@ pub fn Batch(comptime T: type) type {
                 assert(iteration <= std.math.maxInt(u16));
                 assembly.linearize(.iteration, context.circuit, context.layout, &batch.stage, batch.x, context.pool, context.width, site);
                 T.assemble(context.system, batch.stage, &batch.planes, unknowns, context.pool, context.width, site);
-                const solved = probe.begin(site.io);
+                const solved = probe.begin(site.io, site.ledger);
                 for (batch.step, batch.planes.residual) |*entry, residual| entry.* = -residual;
                 const shared = solver.linear.sparse_lu.solveShared(factor, batch.step, work, lanes, context.pool, context.width);
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
                 if (!shared) return false;
-                const converged = probe.begin(site.io);
+                const converged = probe.begin(site.io, site.ledger);
                 assembly.limitedLanes(context.circuit, context.layout, &batch.stage, chords.limited);
                 newton.accept(chords, unknowns, batch.step, context.system.voltage, optionsOf(context), context.pool, context.width);
                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, lanes);

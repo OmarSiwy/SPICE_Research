@@ -132,7 +132,7 @@ pub fn run(
     const n: usize = system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
 
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     var linearized: small_signal.Linearized(T) = try .init(gpa, context.circuit, context.layout, system, count);
     defer linearized.deinit(gpa);
     for (0..count) |lane| {
@@ -184,7 +184,7 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     const frequencies = row.sweep.count();
     const slots: usize = system.conductance.pattern.slotCount();
 
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     const point_of_lane = try gpa.alloc(u32, frequencies);
     defer gpa.free(point_of_lane);
     const omega = try gpa.alloc(f64, 2 * @as(usize, frequencies));
@@ -204,12 +204,12 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     for (omega[0..frequencies], hertz) |*w, f| w.* = 2 * std.math.pi * f;
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, frequencies);
 
-    const ordered = probe.begin(site.io);
+    const ordered = probe.begin(site.io, site.ledger);
     var order: small_signal.Order = try .init(gpa, context.linear.member.sparse_lu.symbolic, linearized.conductance(), lane, count, context.accuracy, context.pool);
     defer order.deinit(gpa);
     probe.end(ordered, site.io, site.ledger, site.worker, site.query, .factor, slots);
 
-    const assembled = probe.begin(site.io);
+    const assembled = probe.begin(site.io, site.ledger);
     small_signal.admittance.fill(.{
         .point_count = count,
         .conductance_slots = @intCast(slots),
@@ -225,15 +225,15 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     }
     probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots + 2 * n) * frequencies);
 
-    const factored = probe.begin(site.io);
+    const factored = probe.begin(site.io, site.ledger);
     const pairs = try sparse_lu.factor(order.symbolic(), &numeric, .{ .re = values.re, .im = values.im }, .of(context.accuracy), gpa, context.pool, context.width);
     probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
-    const solved = probe.begin(site.io);
+    const solved = probe.begin(site.io, site.ledger);
     for (drives) |drive| sparse_lu.solve(&numeric, drive, context.pool, context.width);
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 2 * @as(u64, frequencies));
 
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     try waveform.points.ensureUnusedCapacity(gpa, 2 * (1 + column_names.len) * frequencies);
     var factored_all = true;
     for (0..frequencies) |frequency| {

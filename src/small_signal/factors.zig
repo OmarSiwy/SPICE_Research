@@ -37,7 +37,7 @@ pub const Factors = struct {
         const frequencies = sweep.count();
         const slots: usize = system.conductance.pattern.slotCount();
 
-        const gathered = probe.begin(site.io);
+        const gathered = probe.begin(site.io, site.ledger);
         const point_of_lane = try gpa.alloc(u32, frequencies);
         defer gpa.free(point_of_lane);
         const omega = try gpa.alloc(f64, frequencies);
@@ -55,12 +55,12 @@ pub const Factors = struct {
         }
         probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, frequencies);
 
-        const ordered = probe.begin(site.io);
+        const ordered = probe.begin(site.io, site.ledger);
         factors.order = try .init(gpa, context.linear.member.sparse_lu.symbolic, linearized.conductance(), lane, count, context.accuracy, context.pool);
         errdefer factors.order.deinit(gpa);
         probe.end(ordered, site.io, site.ledger, site.worker, site.query, .factor, slots);
 
-        const assembled = probe.begin(site.io);
+        const assembled = probe.begin(site.io, site.ledger);
         admittance.fill(.{
             .point_count = count,
             .conductance_slots = @intCast(slots),
@@ -71,7 +71,7 @@ pub const Factors = struct {
         }, point_of_lane, omega, values);
         probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots) * frequencies);
 
-        const factored = probe.begin(site.io);
+        const factored = probe.begin(site.io, site.ledger);
         const pairs = try sparse_lu.factor(factors.order.symbolic(), &factors.numeric, .{ .re = values.re, .im = values.im }, .of(context.accuracy), gpa, context.pool, context.width);
         probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
     }

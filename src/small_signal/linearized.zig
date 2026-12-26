@@ -116,7 +116,7 @@ pub fn Linearized(comptime T: type) type {
             }
             assembly.linearize(.iteration, circuit, layout, &linearized.stage, points, pool, width, site);
             T.assemble(system, linearized.stage, &linearized.planes, points[0 .. n * lanes], pool, width, site);
-            const reduced = probe.begin(site.io);
+            const reduced = probe.begin(site.io, site.ledger);
             T.capacitance(system, &linearized.stage, &linearized.planes, pool, width);
             probe.end(reduced, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, system.capacitance.pattern.slotCount()) * lanes);
         }
