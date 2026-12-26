@@ -97,8 +97,9 @@ const steps_max = 400;
 
 /// Climbs on with every lane of `batch` (`operating_point.Batch`) that its
 /// climb left waiting or failed, each as a batch of one: the devices' own
-/// `gmin` where it waits, source stepping if that fails, and Newton from
-/// where the circuit comes to rest in time if every rung before did. Its
+/// `gmin` where it waits, source stepping if that fails, Newton from
+/// where the circuit comes to rest in time if every rung before did, and
+/// plain Newton once more that may stop at rounding. Its
 /// verdict, iterate and record are then the batch's. A batch without such a
 /// lane is untouched, and nothing is allocated for it.
 /// Errors: `OutOfMemory`. Asserts that no lane runs.
@@ -186,6 +187,17 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             if (rests and !climbed) alone.ladder.acceptSettled(0);
             if (!rests) alone.ladder.records[0].converged_on = null;
             alone.anchors.clearRetainingCapacity();
+        }
+        if (alone.state.verdicts[0] == .failed and !holds and islands.len == 0) {
+            // Nothing found it. Plain Newton once more, which may now stop where rounding alone is left (DECISIONS SC18): last, so that no lane that has a point gets another. What is told of a
+            // failure is told of the climb's end.
+            const ended = try gpa.dupe(f64, alone.x);
+            defer gpa.free(ended);
+            @memset(alone.x, 0);
+            alone.state.restart(0, alone.ladder.lastStart(0));
+            assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
+            while (alone.state.running()) try alone.iterate(gpa, context);
+            if (alone.state.verdicts[0] == .failed) @memcpy(alone.x, ended);
         }
         // No Newton step ended at a settled point, nor where a climb gave up: its matrix is assembled there.
         assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);

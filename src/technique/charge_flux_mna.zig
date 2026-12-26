@@ -65,6 +65,7 @@
 //! - `pub fn restingJacobian(system: *const System, stage: assembly.Stage, planes: *Planes) void`
 //! - `pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.Layout, stage: *assembly.Stage, planes: *Planes, step: []const f64, x: []f64, charge: []f64, moved: []f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn isRounding(system: *const System, planes: *const Planes, x: []const f64, step: Companion, vntol: f64, lane: usize, magnitude: []f64) bool`
+//! - `pub fn restsInRounding(system: *const System, planes: *const Planes, cells: []const f64, x: []const f64, vntol: f64, magnitude: []f64) bool`
 //! - `pub fn assembleAhead(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64, weights: []const f64, jacobian_step: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn stampSources(system: *const System, planes: *Planes, base: []const f64, volts: []const f64) void`
 //! - `pub fn charges(system: *const System, stage: *const assembly.Stage, planes: *const Planes, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void`
@@ -570,9 +571,32 @@ pub fn isRounding(system: *const System, planes: *const Planes, x: []const f64, 
             magnitude[pattern.row_of[slot].index()] += @abs(step.jacobian_step[laneIndex(slot, lane, lanes)] * value);
         }
     }
-    return for (magnitude, system.voltage, 0..) |sum, node, row| {
-        if (!(@abs(planes.residual[laneIndex(row, lane, lanes)]) <= 1e-12 * sum + if (node) 0 else vntol)) break false;
-    } else true;
+    return withinRounding(system, planes, vntol, lane, magnitude);
+}
+
+/// As `isRounding`, of the one lane that `assemble` left at rest, every slope counted: a term is a slope, a device's in `cells` too, times the
+/// unknown it is taken at, for one last digit of that moves the row by as much, whatever little current the device makes of
+/// the difference of two. No voltage counts as smaller than `vntol`, so a node at zero volts has terms as well. It says nothing of
+/// where Newton is: beside a micro-ohm the rounding hides all the current a circuit has. Allocates nothing. Asserts the sizes and one lane.
+pub fn restsInRounding(system: *const System, planes: *const Planes, cells: []const f64, x: []const f64, vntol: f64, magnitude: []f64) bool {
+    assert(planes.lane_count == 1);
+    assert(x.len == system.unknown_count and magnitude.len == system.unknown_count);
+    for (magnitude, planes.offset) |*sum, offset| sum.* = @abs(offset);
+    const pattern = system.conductance.pattern;
+    const slopes = system.closed orelse system.jacobian;
+    var next: usize = 0;
+    for (0..system.unknown_count) |column| {
+        const size = @max(@abs(x[column]), if (system.voltage[column]) vntol else 0);
+        for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+            const sum = &magnitude[pattern.row_of[slot].index()];
+            sum.* += @abs(planes.conductance_step[slot]) * size;
+            if (next == slopes.slots.len or slopes.slots[next] != slot) continue;
+            for (pulled.segmentOf(slopes.conductance, next)) |term| sum.* += @abs(cells[term.cell]) * size;
+            next += 1;
+        }
+    }
+    assert(next == slopes.slots.len);
+    return withinRounding(system, planes, vntol, 0, magnitude);
 }
 
 /// The parts of `assembleTransient` that a step's past does not enter, for
@@ -625,6 +649,13 @@ comptime {
 }
 
 // ---- private ----
+
+/// Whether no row of `lane` is left with more than the rounding of its terms' `magnitude`; a branch may also be left with `vntol`.
+fn withinRounding(system: *const System, planes: *const Planes, vntol: f64, lane: usize, magnitude: []const f64) bool {
+    return for (magnitude, system.voltage, 0..) |sum, node, row| {
+        if (!(@abs(planes.residual[laneIndex(row, lane, planes.lane_count)]) <= 1e-12 * sum + if (node) 0 else vntol)) break false;
+    } else true;
+}
 
 /// The body of `Begun.finish`.
 fn finished(begun: *Begun, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System {

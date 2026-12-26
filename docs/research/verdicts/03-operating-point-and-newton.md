@@ -411,7 +411,9 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **What it assumed wrongly at first.** Eight roundings of a row's terms: a diode's own charge is a small difference of large ones, 500 last digits were seen.
 - **What would improve or reopen it.** The window's Newton (`src/window`) has no such rule; no circuit that stops there is known.
 - **On a card.** The test is a row sum asked once in a failing solve: it goes with the host's Newton control.
-- **Evidence.** DECISIONS SC18, [stops.txt](../../../research/events/logs/stops.txt), [against.txt](../../../research/events/logs/against.txt).
+- **Why ngspice does not meet it.** Its test is ours to the letter (`niconv.c`), its solve is not. It solves for the new point itself (`niiter.c`): the linear conductances stand in the matrix alone, and what a source carries comes out of the elimination, where the large terms cancel as coefficients. Ours sums the currents that flow, all of them, into a residual and solves for the step; so a source's leftover is formed anew from large numbers in every iteration. That is another solver and not a mend of this one: the residual is what the balance test, the bypass and the held factor read.
+- **At the operating point** (26 December 2026). Asked last, behind every rung, of a lane whose voltages all stood still twice; every slope counts there, the devices' as well, times the unknown it is taken at. By the rounding alone, as first built, it told 81 false points of 900 draws: beside a micro-ohm the rounding of v/r hides all the current a circuit has.
+- **Evidence.** DECISIONS SC18, [stops.txt](../../../research/events/logs/stops.txt), [against.txt](../../../research/events/logs/against.txt), [drawn.py](../../../research/rounding/drawn.py).
 
 ### given-cold A run from given volts begun anew as an operating point begins, cold: DISCARDED
 
