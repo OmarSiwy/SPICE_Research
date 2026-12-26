@@ -1,7 +1,7 @@
 """Held-out circuits that nobody who tunes has seen: do not read this file while you do, and run them for the final table only.
 
-They were picked on 24 December 2026 in place of `vreg` and `gilbert_mixer`, which had been used, by a helper who writes no
-kernels, from outside this collection, and were judged by ngspice 47 alone: the engine has not run them."""
+They are picked by a helper who writes no kernels, from outside this collection, each in place of one that had been used, and are judged by ngspice
+47 and its head alone before the engine sees them: `timer_555` on 24 December 2026, `comparator_111` on the 25th for `opamp_741`, which is open since and stands in user.py."""
 from deck import Deck
 
 
@@ -33,28 +33,39 @@ def timer_555():
     return d
 
 
-def opamp_741():
-    """The 741 at transistor level, 23 transistors, with a gain of 100: its input swept until the output is held at both rails.
-    The circuit is figure 3 of M. Brinson's Qucs tutorial on operational amplifiers (qucs.sourceforge.net, docs/tutorial/opamp.pdf;
-    GNU Free Documentation License 1.1 or later), its names T2 to T27 and R1 to R11 kept; the tutorial does not print its cards.
-    The cards are of the kind textbooks give for a junction-isolated 40 V process (a vertical npn, a lateral and a substrate pnp),
-    written down here from memory of such tables and held against none: only the circuit has a source."""
-    d = Deck("a 741 of transistors with a gain of 100")
-    d.model("npn", "gummel_poon", type=1.0, **{"is": 5e-15, "bf": 200.0, "br": 2.0, "vaf": 130.0, "rb": 200.0, "rc": 200.0, "re": 2.0, "tf": 0.35e-9, "tr": 400e-9, "cje": 1e-12, "vje": 0.7, "mje": 0.33, "cjc": 0.3e-12, "vjc": 0.55, "mjc": 0.5, "cjs": 3e-12, "vjs": 0.52, "mjs": 0.5})
-    d.model("lateral", "gummel_poon", type=-1.0, **{"is": 2e-15, "bf": 50.0, "br": 4.0, "vaf": 50.0, "ikf": 1e-4, "rb": 300.0, "rc": 100.0, "re": 10.0, "tf": 30e-9, "tr": 3e-6, "cje": 0.3e-12, "vje": 0.55, "mje": 0.5, "cjc": 1e-12, "vjc": 0.55, "mjc": 0.5, "cjs": 3e-12, "vjs": 0.52, "mjs": 0.5})
-    d.model("substrate", "gummel_poon", type=-1.0, **{"is": 1e-14, "bf": 50.0, "br": 4.0, "vaf": 50.0, "ikf": 1e-3, "rb": 150.0, "rc": 50.0, "re": 2.0, "tf": 20e-9, "tr": 2e-6, "cje": 0.5e-12, "vje": 0.55, "mje": 0.5, "cjc": 2e-12, "vjc": 0.52, "mjc": 0.5})
-    # T2 to T27: collector, base, emitter; the substrate of all is the negative rail.
-    for line in ("c2 foot e3 lateral 1|in6 plus e3 npn 1|in6 minus e4 npn 1|second foot e4 lateral 1|in6 in6 vcc lateral 1|foot in6 vcc lateral 1|foot bias e8 npn 1|bias bias vee npn 1|c2 pair e11 npn 1|second pair e12 npn 1|"
-                 "vcc c2 pair npn 1|b14 b14 vcc lateral 1|drive b14 vcc lateral 3|second guard vee npn 1|vcc second e17 npn 1|drive drive e18 npn 1|low e17 e19 npn 2|guard guard vee npn 1|drive e18 low npn 1|"
-                 "vee low e23 substrate 3|vcc drive e24 npn 3|guard e23 out lateral 1|drive e24 out npn 1").split("|"):
+def comparator_111():
+    """The LM111 as its maker draws it, 23 bipolars, a junction FET that starts the bias and two zeners between the inputs: a fast comparator with
+    an open collector, its input stepped from 100 mV on one side to 5 mV on the other and back. The circuit is the schematic diagram of Texas Instruments'
+    data sheet SNOSBJ1E (LM111-N, May 1999, revised March 2013, page 19), read off the drawing, its names Q1 to Q23 and R1 to R19 kept; Q5 is one
+    transistor with two halves there and two here. The sheet prints no cards: these are of the kind textbooks give for a junction-isolated 40 V process,
+    from memory and held against no table, so only the circuit has a source."""
+    d = Deck("an LM111 comparator of transistors, driven 5 mV over its threshold")
+    d.model("npn", "gummel_poon", type=1.0, **{"is": 4e-15, "bf": 180.0, "br": 1.5, "vaf": 120.0, "ikf": 8e-3, "ise": 2e-14, "ne": 1.8, "rb": 180.0, "rc": 120.0, "re": 2.0, "tf": 0.4e-9, "tr": 300e-9, "cje": 0.9e-12, "vje": 0.7, "mje": 0.33,
+                                               "cjc": 0.35e-12, "vjc": 0.55, "mjc": 0.45, "cjs": 2.5e-12, "vjs": 0.52, "mjs": 0.5})
+    d.model("lateral", "gummel_poon", type=-1.0, **{"is": 2.5e-15, "bf": 45.0, "br": 5.0, "vaf": 45.0, "ikf": 1.5e-4, "ise": 5e-15, "ne": 1.7, "rb": 250.0, "rc": 100.0, "re": 10.0, "tf": 25e-9, "tr": 2e-6, "cje": 0.25e-12, "vje": 0.55, "mje": 0.5,
+                                                   "cjc": 0.8e-12, "vjc": 0.55, "mjc": 0.5, "cjs": 2.5e-12, "vjs": 0.52, "mjs": 0.5})
+    d.model("substrate", "gummel_poon", type=-1.0, **{"is": 1e-14, "bf": 60.0, "br": 3.0, "vaf": 50.0, "ikf": 1e-3, "rb": 150.0, "rc": 50.0, "re": 2.0, "tf": 15e-9, "tr": 1.5e-6, "cje": 0.5e-12, "vje": 0.55, "mje": 0.5, "cjc": 1.5e-12, "vjc": 0.52, "mjc": 0.5})
+    d.model("channel", "jfet", type=1.0, vto=-4.0, beta=5e-5, rd=100.0, rs=100.0, cgs=1e-12, cgd=1e-12, pb=0.6, **{"lambda": 1e-2, "is": 1e-15})
+    d.model("zener", "diode", bv=5.0, ibv=1e-4, rs=30.0, cjo=1e-12, tt=5e-9, **{"is": 1e-15})
+    # Q1 to Q19 and Q21 to Q23: collector, base, emitter, as the drawing has them; the substrate of all is the negative rail.
+    for line in ("vee plus a substrate 1|vee minus b substrate 1|d3 a tail npn 1|d4 b tail npn 1|a share r1 lateral 1|b share r2 lateral 1|vcc vcc e6 npn 1|sum share strobe npn 1|c8 d3 e8 npn 1|sum d4 e8 npn 1|vcc c8 b11 npn 1|"
+                 "drive b11 sum lateral 2|vcc drive e12 npn 2|drive drive e13 npn 1|vee out e13 substrate 1|out b15 e15 npn 12|drive e15 0 npn 1|vee vee e17 substrate 1|start e19 e17 npn 1|b11 start e19 npn 1|"
+                 "e8 mirror e21 npn 1|mirror b22 vee npn 1|tail mirror e23 npn 1").split("|"):
         c, b, e, model, area = line.split()
         d.x(model, c, b, e, "vee", area=float(area))
-    for a, b, ohms in (("e8", "vee", 3e3), ("e12", "vee", 1e3), ("pair", "vee", 50e3), ("e11", "vee", 1e3), ("b14", "bias", 39e3), ("e17", "vee", 50e3), ("e19", "vee", 50.0), ("guard", "vee", 50e3), ("e18", "low", 40e3),
-                       ("e24", "out", 50.0), ("out", "e23", 25.0), ("out", "minus", 100e3), ("minus", "0", 1e3), ("out", "0", 2e3)):
+    d.x("channel", "vcc", "vee", "start", area=1.0)
+    d.x("zener", "clamp", "a", area=1.0)
+    d.x("zener", "clamp", "b", area=1.0)
+    for a, b, ohms in (("vcc", "r1", 1.3e3), ("vcc", "r2", 1.3e3), ("strobe", "r2", 300.0), ("balance", "r1", 300.0), ("e6", "share", 70.0), ("share", "d3", 1.2e3), ("share", "d4", 1.2e3), ("vcc", "c8", 750.0), ("vcc", "sum", 600.0),
+                       ("drive", "e12", 4e3), ("e12", "b15", 130.0), ("b15", "e15", 600.0), ("e15", "0", 4.0), ("b22", "vee", 2e3), ("foot", "b22", 450.0), ("e19", "foot", 400.0), ("foot", "mirror", 60.0), ("e21", "vee", 200.0), ("e23", "vee", 250.0),
+                       ("pull", "out", 500.0)):
         d.r(a, b, ohms)
-    d.c("drive", "second", 30e-12)
+    d.c("balance", "0", 1e-12)
+    d.c("out", "0", 5e-12)
     d.v("vcc", "vcc", "0", ("dc", 15.0))
     d.v("vee", "vee", "0", ("dc", -15.0))
-    d.v("vin", "plus", "0", ("dc", 0.0), 1.0)
-    d.analysis, d.watch = ("dc", "vin", -0.2, 0.2, 0.002), ["out", "drive", "second"]
+    d.v("vpull", "pull", "0", ("dc", 5.0))
+    d.v("vminus", "minus", "0", ("dc", 0.0))
+    d.v("vin", "plus", "0", ("pulse", -0.1, 0.005, 0.5e-6, 5e-9, 5e-9, 2e-6, 4e-6))
+    d.analysis, d.watch = ("tran", 5e-9, 5e-6), ["out", "drive", "c8", "sum"]
     return d
