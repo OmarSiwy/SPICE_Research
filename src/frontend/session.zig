@@ -349,34 +349,30 @@ pub const Asker = struct {
 
     /// The row of the source called next: a current source's is the voltage that drives it.
     pub fn source(asker: *Asker, cursor: *Cursor) Error!@FieldType(Row("ac"), "source") {
-        const at = cursor.nextPlace();
-        const word = cursor.word();
-        for (asker.built.names.sources, 0..) |named, row| if (std.ascii.eqlIgnoreCase(named.name, word)) return .from(row);
-        return asker.refuse(.unknown, at, "no source is called '{s}'", .{word});
+        return asker.sourceCalled(.{ .at = cursor.nextPlace(), .word = cursor.word() });
+    }
+
+    fn sourceCalled(asker: *Asker, called: expression.Called) Error!@FieldType(Row("ac"), "source") {
+        for (asker.built.names.sources, 0..) |named, row| if (std.ascii.eqlIgnoreCase(named.name, called.word)) return .from(row);
+        return asker.refuse(.unknown, called.at, "no source is called '{s}'", .{called.word});
     }
 
     /// `v(node)`, `v(node,node)` or `i(source)`: the unknown it is, and the one it is measured against, `.none` for ground.
     pub fn quantity(asker: *Asker, cursor: *Cursor) Error![2]core.UnknownId {
         const at = cursor.nextPlace();
-        const what = cursor.name();
-        if (!cursor.take('(')) return asker.refuse(.form, at, "an output is 'v(node)' or 'i(source)'", .{});
+        const word = cursor.word();
+        const letter = if (word.len == 1) std.ascii.toLower(word[0]) else 0;
+        const one, const other = try asker.evaluator.pair(cursor, at, letter);
+        if (letter == 'i') {
+            if (other.word.len != 0) return asker.refuse(.form, at, "an output 'i(source)' names one source", .{});
+            const row = (try asker.sourceCalled(one)).index();
+            if (asker.built.names.sources[row].drives) return asker.refuse(.unsupported, at, "the current of a current source is no unknown", .{});
+            return .{ .from(asker.built.circuit.voltage_sources.first_branch.index() + row), .none };
+        }
         const unknownOf = core.circuit.Circuit.unknownOf;
-        var against: core.UnknownId = .none;
-        const found: core.UnknownId = switch (what) {
-            names.of("v") => volts: {
-                const node_of = unknownOf(try asker.node(cursor));
-                if (cursor.take(',')) against = unknownOf(try asker.nodeOrGround(cursor));
-                if (against == node_of) return asker.refuse(.value, at, "both nodes of this output are one", .{});
-                break :volts node_of;
-            },
-            names.of("i") => current: {
-                const row = (try asker.source(cursor)).index();
-                if (asker.built.names.sources[row].drives) return asker.refuse(.unsupported, at, "the current of a current source is no unknown", .{});
-                break :current .from(asker.built.circuit.voltage_sources.first_branch.index() + row);
-            },
-            else => return asker.refuse(.form, at, "an output is 'v(node)' or 'i(source)'", .{}),
-        };
-        if (!cursor.take(')')) return asker.refuse(.form, cursor.place(), "a '(' without its ')'", .{});
+        const found = unknownOf(try asker.nodeCalled(one.word, one.at));
+        const against: core.UnknownId = if (other.word.len == 0 or names.isGround(names.of(other.word))) .none else unknownOf(try asker.nodeCalled(other.word, other.at));
+        if (against == found) return asker.refuse(.value, at, "both nodes of this output are one", .{});
         return .{ found, against };
     }
 

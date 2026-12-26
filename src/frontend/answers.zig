@@ -535,8 +535,7 @@ fn savedNames(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, b
             var name = if (enclosed) cursor.word() else current orelse word;
             if (!enclosed and word[0] == '/' or word[0] == '*') continue;
             while (name.len != 0) {
-                const column = try arena.print("{c}({s})", .{ letter, name });
-                try list.append(arena, .{ .column = std.ascii.lowerString(column, column), .place = place });
+                try list.append(arena, .{ .column = try naming.columnOf(arena, letter, name), .place = place });
                 name = if (enclosed and cursor.take(',')) cursor.word() else "";
             }
             if (enclosed and !cursor.take(')')) return evaluator.refuse(.form, place, "a '(' without its ')'", .{});

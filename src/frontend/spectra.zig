@@ -22,6 +22,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const naming = @import("naming.zig");
 const names = @import("names.zig");
 const Code = @import("notes.zig").Code;
 const Cursor = @import("cursor.zig").Cursor;
@@ -187,15 +188,11 @@ fn outputAt(evaluator: *Evaluator, arena: Allocator, cursor: *Cursor) Error!Outp
     const at = cursor.place();
     const word = cursor.word();
     const letter = if (word.len == 1) std.ascii.toLower(word[0]) else 0;
-    if ((letter != 'v' and letter != 'i') or !cursor.take('(')) return evaluator.refuse(.form, at, "an output is 'v(node)', 'v(node,node)' or 'i(source)'", .{});
-    var parts: [2][]const u8 = .{ cursor.word(), "" };
-    if (cursor.take(',')) parts[1] = cursor.word();
-    if (parts[0].len == 0 or !cursor.take(')')) return evaluator.refuse(.form, at, "an output is 'v(node)', 'v(node,node)' or 'i(source)'", .{});
-    const name = try if (parts[1].len == 0) arena.print("{c}({s})", .{ letter, parts[0] }) else arena.print("{c}({s},{s})", .{ letter, parts[0], parts[1] });
-    var output: Output = .{ .name = std.ascii.lowerString(name, name), .columns = .{ "", "" } };
-    for (&output.columns, parts) |*column, part| if (part.len > 0 and !names.isGround(names.of(part))) {
-        const made = try arena.print("{c}({s})", .{ letter, part });
-        column.* = std.ascii.lowerString(made, made);
+    const called = try evaluator.pair(cursor, at, letter);
+    const both = if (called[1].word.len == 0) called[0].word else try arena.print("{s},{s}", .{ called[0].word, called[1].word });
+    var output: Output = .{ .name = try naming.columnOf(arena, letter, both), .columns = .{ "", "" } };
+    for (&output.columns, called) |*column, one| if (one.word.len > 0 and !names.isGround(names.of(one.word))) {
+        column.* = try naming.columnOf(arena, letter, one.word);
     };
     return output;
 }

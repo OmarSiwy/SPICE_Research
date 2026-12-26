@@ -13,6 +13,7 @@
 //! - `pub fn width(result: Result) usize`
 //! - `pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []const u8) Allocator.Error!Result`
 //! - `pub fn picked(arena: Allocator, result: Result, columns: []const usize) Allocator.Error!Result`
+//! - `pub fn columnOf(arena: Allocator, letter: u8, name: []const u8) Allocator.Error![]const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -190,6 +191,12 @@ pub fn picked(arena: Allocator, result: Result, columns: []const usize) Allocato
     copy.varnames = names;
     copy.data = data;
     return copy;
+}
+
+/// The column of node or source `name`: `v(out)`, `i(vdd)`, in small letters.
+pub fn columnOf(arena: Allocator, letter: u8, name: []const u8) Allocator.Error![]const u8 {
+    const made = try arena.print("{c}({s})", .{ letter, name });
+    return std.ascii.lowerString(made, made);
 }
 
 // ---- private ----

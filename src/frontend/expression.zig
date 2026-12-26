@@ -18,6 +18,7 @@
 //! - `pub const Frame = struct`: the parameters of one body, called once.
 //!     - `pub fn init(arena: Allocator, outline: *const Outline, scope: u32, up: ?*Frame, state: State) Allocator.Error!Frame`
 //! - `pub const Caller = struct`: where an evaluator stood.
+//! - `pub const Called = struct`: a word and its place.
 //! - `pub const Evaluator = struct`
 //!     - `pub fn value(evaluator: *Evaluator, cursor: *Cursor) Error!f64`
 //!     - `pub fn formulaOf(evaluator: *Evaluator, cursor: *Cursor, into: *Formula, closed: bool) Error!f64`
@@ -26,6 +27,7 @@
 //!     - `pub fn knowsModel(evaluator: *const Evaluator, name: Key) bool`
 //!     - `pub fn enter(evaluator: *Evaluator, frame: *Frame) Caller`
 //!     - `pub fn leave(evaluator: *Evaluator, caller: Caller) void`
+//!     - `pub fn pair(evaluator: *const Evaluator, cursor: *Cursor, at: Place, letter: u8) Error![2]Called`
 //!     - `pub fn refuse(evaluator: *const Evaluator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error`
 //!     - `pub fn drawFor(evaluator: *Evaluator, what: What, name: Key) ?Owner`: what is drawn next is for `name`.
 //!     - `pub fn giveBack(evaluator: *Evaluator, before: ?Owner) void`
@@ -90,6 +92,9 @@ pub const Frame = struct {
 
 /// The frames an evaluator stood in before it entered another.
 pub const Caller = struct { frame: *Frame, watched: ?*Frame };
+
+/// A word of the deck and where it stands: what an output names.
+pub const Called = struct { at: Place, word: []const u8 };
 
 /// Reads expressions in the names of a frame.
 pub const Evaluator = struct {
@@ -218,6 +223,16 @@ pub const Evaluator = struct {
     pub fn leave(evaluator: *Evaluator, caller: Caller) void {
         evaluator.frame = caller.frame;
         evaluator.watched = caller.watched;
+    }
+
+    /// The nodes of the output at `at`, or its source: `(a)` or `(a,b)` behind `letter`, as they are written; an empty word for no
+    /// second. Refused for a letter that is neither `v` nor `i`.
+    pub fn pair(evaluator: *const Evaluator, cursor: *Cursor, at: Place, letter: u8) Error![2]Called {
+        const is_output = (letter == 'v' or letter == 'i') and cursor.take('(');
+        const first: Called = .{ .at = cursor.nextPlace(), .word = cursor.word() };
+        const second: Called = if (cursor.take(',')) .{ .at = cursor.nextPlace(), .word = cursor.word() } else .{ .at = at, .word = "" };
+        if (!is_output or first.word.len == 0 or !cursor.take(')')) return evaluator.refuse(.form, at, "an output is 'v(node)', 'v(node,node)' or 'i(source)'", .{});
+        return .{ first, second };
     }
 
     /// Says why the deck cannot run, of a card of its own files; always an error, for `return`.

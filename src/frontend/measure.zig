@@ -13,6 +13,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const naming = @import("naming.zig");
 const names = @import("names.zig");
 const Control = @import("outline.zig").Control;
 const Cursor = @import("cursor.zig").Cursor;
@@ -185,11 +186,11 @@ const Reader = struct {
             if (std.mem.findScalar(u8, word, '#')) |at| {
                 const end = try std.ascii.allocLowerString(reader.arena, word[at..]);
                 const name = if (std.mem.eql(u8, end, "#branch"))
-                    try reader.column('i', word[0..at])
+                    try naming.columnOf(reader.arena, 'i', word[0..at])
                 else if (std.mem.startsWith(u8, end, "#branch"))
                     try std.ascii.allocLowerString(reader.arena, word)
                 else
-                    try reader.column('v', word);
+                    try naming.columnOf(reader.arena, 'v', word);
                 return .{ name, &.{}, 0 };
             }
             cursor.* = before;
@@ -210,25 +211,15 @@ const Reader = struct {
 
     /// The operations that read `letter(name)` or `letter(name,name)`, the cursor at the parenthesis.
     fn probe(reader: *Reader, cursor: *Cursor, letter: u8) Error![]const Op {
-        const place = cursor.place();
-        if (letter != 'v' and letter != 'i') return reader.refuse(place, "a quantity is a voltage 'v(' or a current 'i('", .{});
-        _ = cursor.take('(');
-        const one = cursor.word();
-        const other = if (cursor.take(',')) cursor.word() else "";
-        if (one.len == 0 or !cursor.take(')')) return reader.refuse(place, "a quantity is 'v(node)', 'v(node,node)' or 'i(source)'", .{});
-        const first = try reader.side(letter, one);
-        if (other.len == 0 or names.isGround(names.of(other))) return reader.arena.dupe(Op, &.{first});
-        return reader.arena.dupe(Op, &.{ first, try reader.side(letter, other), .sub });
+        const one, const other = try reader.evaluator.pair(cursor, cursor.place(), letter);
+        const first = try reader.side(letter, one.word);
+        if (other.word.len == 0 or names.isGround(names.of(other.word))) return reader.arena.dupe(Op, &.{first});
+        return reader.arena.dupe(Op, &.{ first, try reader.side(letter, other.word), .sub });
     }
 
     /// One side of a pair: the column of a node or a source, and for ground zero.
     fn side(reader: *Reader, letter: u8, name: []const u8) Allocator.Error!Op {
-        return if (letter == 'v' and names.isGround(names.of(name))) .{ .num = 0 } else .{ .vector = try reader.column(letter, name) };
-    }
-
-    fn column(reader: *Reader, letter: u8, name: []const u8) Allocator.Error![]const u8 {
-        const made = try reader.arena.print("{c}({s})", .{ letter, name });
-        return std.ascii.lowerString(made, made);
+        return if (letter == 'v' and names.isGround(names.of(name))) .{ .num = 0 } else .{ .vector = try naming.columnOf(reader.arena, letter, name) };
     }
 
     /// An expression as operations in postfix order, in quotes, braces or bare.
