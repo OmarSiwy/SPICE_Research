@@ -83,6 +83,8 @@ pub const Params = struct {
     periodic: u32 = 0,
     /// The unknown whose noise is measured.
     output: core.UnknownId,
+    /// The node its volts are measured against; `.none` for ground.
+    against: core.UnknownId = .none,
     sweep: small_signal.Sweep,
 };
 
@@ -159,6 +161,7 @@ pub fn run(
         const shares = rhs[2 * plane ..];
         @memset(rhs[0 .. 2 * plane], 0);
         @memset(rhs[row.output.index() * samples ..][0..samples], 1 / @as(f64, @floatFromInt(samples)));
+        if (row.against != .none) @memset(rhs[row.against.index() * samples ..][0..samples], -1 / @as(f64, @floatFromInt(samples)));
 
         var converged = true;
         const waveform = &outcome.waveforms[session_row.index()];

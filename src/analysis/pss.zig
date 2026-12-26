@@ -21,7 +21,7 @@
 //! 6.4; docs/DECISIONS.md P1 to P6.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const drops_positions`, `pub const family`
 //! - `pub const iterations_estimate`: the planner's guess of a row's Newton iterations.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Steady = enum(u8)`: the plan's solver.
@@ -68,6 +68,11 @@ pub const default_technique = .charge_flux_mna;
 
 /// Periodic steady states of one circuit are independent: a sweep's points are lanes.
 pub const forms_lane_batches = true;
+
+/// Device state is held at its committed value through the period: a
+/// digital primitive or a switch, which moves along it, is refused, never run on
+/// a stale position (known gap `periodic_digital_state`, DECISIONS P9).
+pub const drops_positions = true;
 
 /// The lane family the planner prices a batch of periodic steady states as.
 pub const family = .periodic;
@@ -181,13 +186,6 @@ pub fn run(
         assert(row.period > 0);
         if (row.oscillator) |phase| assert(phase.entry.index() < n);
         if (row.start == .initial) assert(row.start.initial.len == n);
-    }
-    // Device state is held at its committed value through the period: a
-    // digital primitive, whose bits move along it, is refused, never run on
-    // stale bits (known gap `periodic_digital_state`, DECISIONS P9).
-    if (device.holdsDigitalState(context.circuit)) {
-        for (lanes.rows) |row| outcome.converged[row.index()] = false;
-        return;
     }
     switch (context.steady) {
         .shooting => try shoot(T, gpa, context, lanes, table, outcome),
@@ -453,4 +451,3 @@ fn within(context: anytype, starts: []const f64, delta: []const f64, lane: usize
     }
     return true;
 }
-

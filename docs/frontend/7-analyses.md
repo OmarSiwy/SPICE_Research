@@ -137,7 +137,7 @@ Pole-Zero Analysis: 1 point
   pole(2)                  -1.005000e7 3.001662e7j
 ```
 
-A sensitivity is in volts per unit: `r1` says how many volts the output moves for one ohm. Poles are in radians a second. `.pz` alone gives the circuit's poles, `.pz v(out) vin` poles and zeros from a source to an output. ngspice's own form names the two nodes of the input, where a voltage source must stand, the two of the output, `vol`, and `pol`, `zer` or `pz`.
+A sensitivity is in volts per unit of what the card says: `r1` is how many volts the output moves for one ohm more on its card, whatever its `m=` or its temperature make of it, `v1` for one volt, `e1_gain` for a gain of one more, of a linear `E`, `F`, `G` or `H`. Poles are in radians a second. `.pz` alone gives the circuit's poles, `.pz v(out) vin` poles and zeros from a source to an output. ngspice's own form names the two nodes of the input, where a voltage source must stand, the two of the output, `vol`, and `pol`, `zer` or `pz`. Roots from millihertz to terahertz are all given. Where rounding may have made one, which takes a circuit that all but loses a pole, the plot's name says `in doubt` and which.
 
 ## .sp
 
@@ -222,10 +222,10 @@ A spectrum is as clean as the transient is fine. Between two points the curve is
 
 ## .pss, .hb
 
-A slow filter or a rectifier takes a transient hundreds of periods to settle. These two go straight to where it ends up. All sources that move must fit into one period of the frequency on the card.
+A slow filter or a rectifier takes a transient hundreds of periods to settle. These two go straight to where it ends up. Every source that moves must go through a whole number of its own periods in one of the card's, undamped, or be a `pwl` or a lone pulse that ends within it; one that does not is refused by name. A delay moves the wave and is otherwise forgotten: what is given is the state long after every start.
 
 - `.pss 1k 256` gives one period as a wave, in 256 steps. It is off by about `(2π/256)²/12` of itself.
-- `.hb 1k 16` gives the mean and 16 harmonics, complex, each the cosine that makes it: `v(out)` at 1 kHz is `-1j` for `sin(0 1 1k)`. It is exact for smooth waves; for square ones ask for many. It is solved with 32 or more however few you ask for.
+- `.hb 1k 16` gives the mean and 16 harmonics, complex, each the cosine that makes it: `v(out)` at 1 kHz is `-1j` for `sin(0 1 1k)`. It is exact for smooth waves; for square ones ask for many. It is solved with 32 or more however few you ask for. Where they do not settle, a note says how many to ask for.
 
 An oscillator has no source that sets its period. Name a node that swings, and guess the frequency:
 

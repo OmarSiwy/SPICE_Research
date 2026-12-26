@@ -1756,7 +1756,7 @@ function's bordered pencil) rounds to about 1.5e-8, and a finite pole more
 than about 1e6 shifts away is dropped with them. Zeros are the bordered
 pencil `[G + sC, -e_b; e_out^T, 0]`. Past 200 unknowns (`unknowns_max`)
 the lane fails and nothing runs in its place (tested); a sparse
-shift-and-invert Arnoldi is what larger circuits need. The port's dense
+shift-and-invert Arnoldi is what larger circuits need. (SS15 took the cut at 1e-6 away.) The port's dense
 factor first swapped whole rows while its solve applied swaps one column at
 a time, and a test with eigenvalues hidden by a similarity caught it.
 
@@ -6538,8 +6538,8 @@ vector has none of its own the next of the chain is locked, `(H - mu) y =` the l
 `tests/pole_zero.zig` holds all three on a loop of 150 stages with known poles.
 Now 20 of 20 outputs of five decks are answered, 366 to 2,200 unknowns, 0.01 to 1.6 s; the
 long inner products run in vectors of eight (1.17 to 1.60 times the speed).
-*Not covered:* after a root the next is told from infinity for six decades only, so one zero
-at 300 rad/s beside others at 1e10 comes alone; the result's name says how many it gives.
+*Not covered then:* after a root the next is told from infinity for six decades only, so one zero
+at 300 rad/s beside others at 1e10 came alone. SS15 mended it.
 *Held* (`tests/pole_zero.zig`), and two pairs of the hot-path gate that failed on
 size now run.
 
@@ -6558,6 +6558,20 @@ core or four; (3) at most 10 lines in `src/`.
 record.
 *Result: held.* On one core `ac_amp_100` 0.735, `lna_sige` 0.860, `grid_ac_1k` 0.466, `filter_bank_1k` 0.654; on four 0.753, 0.904, 0.345 and
 0.318; the five others 0.985 to 1.022. The same bytes on 1, 4 and 16 workers, 10 lines in `src/`.
+
+**SS15. Infinity is taken out of a pole-zero's pencil by elimination, never by a size.** (25 December 2026.)
+*The fault.* SS8 took every root a million times beyond the shift for infinity's and said nothing: of an RC of 1 ms beside one of 1 ns
+the fast pole was lost, and an amplifier gave three of its seven poles. A circuit's poles span fifteen decades, so no size tells them from infinity.
+*What does* is the pencil: a row of `B` that is nothing is an equation of `A` alone, which gives one unknown by the others. It is
+taken out, and again until `B` is regular (`linear/deflation.zig`); what is left has finite roots only, as many as its order. Whether an entry
+is nothing is asked of a bound on the rounding of its own computation, kept beside each. Then the roots come in windows of 1e5
+about shifts that go outwards, for one QR gives only the near ones their digits. Where a pivot was mostly its own rounding the farthest
+root may be rounding's: it is given, and the plot's name calls it in doubt.
+*Past 100 unknowns in one block* (`sparse_eigen.zig`) no elimination is made. Where a shift finds fewer than were asked for, the next stands off by a
+tenth of what has been seen, and sees five decades farther; four shifts at most.
+*Judged* by random circuits: 25,787 roots of ordinary parts against 80 digits, none lost and none invented, the worst off by 2e-9, where the old cut lost
+494; 25,787 over sixteen decades, one lost (its digits are not in the matrix) where 5,233 were. Beside ngspice 47, 3,000 circuits, 6,780 roots of its own: 35 that it alone gives, 25 of them of 1e19 to 1e22 on circuits of kilohms and nanofarads, the other ten in two
+circuits, and five that we alone give; both circuits and our fifth root settled by determinants in 120 digits, which have ours and not its. Our roots rebuild the circuit's own `.ac` in all 3,000.
 
 **TN1. The noise of a transient at an instant: `tnoise`, a sweep back over the published run.** (In; the line was written before its first run.)
 A6's sweep (SS11) reads a store the transient never filled, under backward
@@ -6862,6 +6876,13 @@ all three circuits below by more than the disturbed window they were timed in ca
 *And two of a value:* a minus is of the power behind it wherever it stands, `2*-3^2` is -18, where only a minus that opened an expression was so, ngspice's rule for its sources and mathematics' (in braces ngspice 47 gives 12.5 for `{2*-q**2}` at 0.4, and is no judge). A value that comes to no finite number is refused where it is read, `{ln(-1)}` and `{1/0}`, as ngspice refuses them; a branch of a `?:` that is not taken may be one.
 *And a size on the edge of two bins* is of the one that begins there, `min <= size < max`, whatever the order of the cards: HSPICE's rule, and ngspice's for the bins inside a subcircuit in the mode SkyWater's start-up file sets (`subckt.c`); without that mode it takes the card that stands later (`inpgmod.c`), 18.3 uA for 23.7 in SkyWater's `pfet_01v8_hvt` at W 1 and L 0.18 um. We took the first card, which was right on SkyWater by the order of its files. `research/frontend/edges.py` asks every edge two bins of a kit share.
 *And ngspice has two worlds for a power,* its parameters and its sources, and so has the reader: `pwr(-2,3)`, `(-2)**3` and `(-2)^3` are 8 in a `.param` or a plain value and -8 in the formula of a B, an E or a G, braces and a `.func` in it included; `(-2)**2.5` is 5.66 and 0. An R or a C is of the second where its formula asks for a voltage, if only times zero. A constant in a source's formula was folded by the parameter's rule before (`pwr`), or refused (`**`).
+
+**NL31. What an analysis is asked of a card it does by the card, or says that it does not.** One who had not written the analyses typed 283 decks (`research/stranger/analyses`) and found seven that answered wrong without a word. *A period* has each source as it is once every delay is over (`waveform.steadyValue`): a pulse and a sine moved by their delay, a `pwl` or a lone pulse run once. One that cannot repeat with the card's tone is refused by name: no whole number of periods (to 1e-6), a damped sine, a step, an `exp`.
+*A sensitivity is by the number the card says,* so the reader multiplies the core's, which is by the ohms the resistor has, by their share (`Variant.shares`: `m=`, the call's `m=`, `scale=`, the temperature). The gains of the linear `E`, `F`, `G`, `H` are asked for by name, `m=` a parameter of its own beside them. *Not by ngspice:* its own `.sens` differs from its own operating points for a resistor away from its nominal temperature and for a `G`.
+*A current source* is a voltage that drives a device here (`nl-compose`), so its input impedance is the volts between the two nodes of that device an ampere (`tf.Drive`), whatever its `m=`.
+*A resistor of its own temperature* makes `4 k T / R` of that one. The engine's resistors are all at the circuit's: so it is `T / T0` of the siemens as one of them and a source without noise for the rest, which is negative where it is warm. Every noise analysis has it with no line of its own, and `.sens` beside it too. *Not taken:* the library's `resistor.va`, one more model in every build and a device where a table row does; a temperature a row in the circuit's table, which only a noise would read.
+*An output between two nodes* is a second entry of the right side, `against`, in the seven analyses that take one.
+*Held by* a test each, red before, in `tests/frontend/`, against ngspice 47 or by hand.
 
 **NL30. Every card is worked out with the values of its pass, in one place.** `Deck.under` gives a pass its branch of the `.if` cards, its options and an evaluator that knows its values; the building, the sweeps, the steps behind a step, `.mc`, `.meas`, `.four` and `.fft` all go through it. Before, only the building did: `.meas ... when v(b)={vdd/2}` under `.step param vdd` had the first step's threshold in every step (2.24, 1.80 and 1.54 ns where each deck of its own gives 2.24), `.four {f}` the first one's frequency, and every step the first one's branch of an `.if`, all without a word.
 *An `.if`* is decided anew for each pass whose parameters differ or are drawn: the dot cards are walked again, and where a condition turns out otherwise the deck has another outline, kept for the next pass that takes it. A deck without an `.if`, or a pass without a value of its own, pays nothing. The plots and options go by the number of their card, so an analysis or option card in a branch that turns is refused by name. `temper` in a condition is refused, as ngspice 47 stops there.

@@ -91,6 +91,8 @@ pub const Params = struct {
     operating_point: u32 = 0,
     /// The output: a node voltage or a branch current.
     output: core.UnknownId,
+    /// The node its volts are measured against; `.none` for ground.
+    against: core.UnknownId = .none,
     /// The AC response's sensitivities instead of the DC output's; null for DC.
     alternating: ?Alternating = null,
     /// The production models' parameters asked for, by name, after the linear
@@ -232,6 +234,7 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     const solved = probe.begin(site.io);
     @memset(adjoint, 0);
     adjoint[row.output.index()] = 1;
+    if (row.against != .none) adjoint[row.against.index()] = -1;
     sparse_lu.solveTransposed(&numeric, adjoint, context.pool, context.width);
     var solves: u64 = 1;
     for (0..exact) |index| {
@@ -328,6 +331,7 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, a
     for (0..frequencies) |lane| {
         forward.re[laneIndex(system.source_rows[alternating.source.index()], lane, frequencies)] = 1;
         adjoint.re[laneIndex(row.output.index(), lane, frequencies)] = 1;
+        if (row.against != .none) adjoint.re[laneIndex(row.against.index(), lane, frequencies)] = -1;
     }
     probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots + n) * frequencies);
 

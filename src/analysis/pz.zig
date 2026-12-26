@@ -11,7 +11,7 @@
 //! are too many to want: it, and a row that asks, is given the
 //! `Params.nearest` poles and zeros nearest `Params.around`, and its result's
 //! name says so. The infinite eigenvalues a singular `C` leaves (the algebraic
-//! rows) are dropped. The batch's spine: its lanes gathered (`schedule`); `G` and `C`
+//! rows) are eliminated, and a root that may be rounding's is named (docs/DECISIONS.md SS15). The batch's spine: its lanes gathered (`schedule`); `G` and `C`
 //! at the operating points (`evaluate`, `stamp_linear`, `assemble`); both
 //! pencils solved (`factor`); the rows (`output`).
 //! Cites: circuit-sim-by-hand `analyses/04-ac-polezero-sparameters.md`
@@ -79,10 +79,11 @@ pub const Params = struct {
     source: SourceId,
     /// Its output: a node voltage or a branch current.
     output: core.UnknownId,
+    /// The node its volts are measured against; `.none` for ground.
+    against: core.UnknownId = .none,
     /// How many poles and how many zeros are given, a conjugate pair never
     /// cut; null for all of them or, past `dense_eigen.unknowns_max`
-    /// unknowns, `nearest_default`. Fewer are given where the next stands a
-    /// million times farther from the point than the nearest: it is not told from infinity.
+    /// unknowns, `nearest_default`. Fewer are given where there are no more.
     nearest: ?u16 = null,
     /// The real point they are the nearest to, in radians a second.
     around: f64 = 0,
@@ -174,7 +175,7 @@ pub fn run(
 /// The result of one pole-zero analysis: one complex point holding
 /// `pole(1)`, `pole(2)`, ... then `zero(1)`, ..., as ngspice names them;
 /// no point when it found neither, under one column named `pole(1)`, since
-/// a table without a column is none. Copies the roots into `arena`.
+/// a table without a column is none. The plot's name tells the ones that rounding may have made. Copies the roots into `arena`.
 /// Asserts the counts `run` wrote.
 pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
     _ = names;
@@ -182,13 +183,21 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     const zeros: usize = if (points.len == 0) 0 else @intFromFloat(points[1]);
     if (poles + zeros == 0) return .{ .plotname = "Pole-Zero Analysis", .varnames = &.{"pole(1)"}, .is_complex = true, .npoints = 0, .data = &.{} };
     assert(poles <= circuit.unknown_count);
-    assert(points.len == 2 + 2 * (poles + zeros));
+    assert(points.len == 2 + 3 * (poles + zeros));
     const varnames = try arena.alloc([]const u8, poles + zeros);
     for (varnames[0..poles], 1..) |*varname, k| varname.* = try std.fmt.allocPrint(arena, "pole({d})", .{k});
     for (varnames[poles..], 1..) |*varname, k| varname.* = try std.fmt.allocPrint(arena, "zero({d})", .{k});
+    const data = try arena.alloc(f64, 2 * (poles + zeros));
+    var doubts: std.ArrayList(u8) = .empty;
+    for (varnames, 0..) |varname, k| {
+        const root = points[2 + 3 * k ..][0..3];
+        data[2 * k ..][0..2].* = root[0..2].*;
+        if (root[2] != 0) try doubts.print(arena, "{s}{s}", .{ if (doubts.items.len == 0) " (in doubt, for rounding may have made them: " else ", ", varname });
+    }
+    if (doubts.items.len > 0) try doubts.append(arena, ')');
     const whole = params.nearest == null and wantsAll(circuit.unknown_count);
-    const plotname = if (whole) "Pole-Zero Analysis" else try std.fmt.allocPrint(arena, "Pole-Zero Analysis (the {d} poles and {d} zeros nearest {d} rad/s)", .{ poles, zeros, params.around });
-    return .{ .plotname = plotname, .varnames = varnames, .is_complex = true, .npoints = 1, .data = try arena.dupe(f64, points[2..]) };
+    const plotname = if (whole) try std.fmt.allocPrint(arena, "Pole-Zero Analysis{s}", .{doubts.items}) else try std.fmt.allocPrint(arena, "Pole-Zero Analysis (the {d} poles and {d} zeros nearest {d} rad/s){s}", .{ poles, zeros, params.around, doubts.items });
+    return .{ .plotname = plotname, .varnames = varnames, .is_complex = true, .npoints = 1, .data = data };
 }
 
 // ---- private ----
@@ -208,17 +217,17 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
     // The pencil bordered by the free input and the output held at zero; the poles' is what stands before the border.
     const starts = try gpa.alloc(u32, n + 2);
     defer gpa.free(starts);
-    const rows = try gpa.alloc(u32, slots + 2);
+    const rows = try gpa.alloc(u32, slots + 3);
     defer gpa.free(rows);
-    const values = try gpa.alloc(f64, 2 * (@as(usize, slots) + 2));
+    const values = try gpa.alloc(f64, 2 * (@as(usize, slots) + 3));
     defer gpa.free(values);
     const all: u16 = if (wantsAll(n)) std.math.maxInt(u16) else nearest_default;
     const wanted = @max(row.nearest orelse all, 1);
     const first = points.items.len;
     try points.appendSlice(gpa, &.{ 0, 0 });
     for ([_]bool{ false, true }) |bordered| {
-        const a = values[0 .. slots + 2];
-        const b = values[slots + 2 ..];
+        const a = values[0 .. slots + 3];
+        const b = values[slots + 3 ..];
         @memset(b, 0);
         var entry: u32 = 0;
         for (0..n) |column| {
@@ -228,15 +237,20 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
                 a[entry] = linearized.conductance()[laneIndex(slot, lane, count)];
                 entry += 1;
             }
-            if (bordered and column == row.output.index()) {
+            if (bordered) for ([_]core.UnknownId{ row.output, row.against }, [_]f64{ 1, -1 }) |end, sign| {
+                if (end == .none or end.index() != column) continue;
                 rows[entry] = n;
-                a[entry] = 1;
+                a[entry] = sign;
                 entry += 1;
-            }
+            };
         }
         starts[n] = entry;
         for (system.capacitance_slots, 0..) |slot, own| {
-            const shift = @intFromBool(bordered and slot >= conductance.column_starts[row.output.index() + 1]);
+            // The border's entries stand at the ends of the output's columns.
+            var shift: u32 = 0;
+            if (bordered) for ([_]core.UnknownId{ row.output, row.against }) |end| {
+                if (end != .none) shift += @intFromBool(slot >= conductance.column_starts[end.index() + 1]);
+            };
             b[slot + shift] = linearized.capacitance()[laneIndex(own, lane, count)];
         }
         if (bordered) {
@@ -256,14 +270,8 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
         };
         defer gpa.free(roots);
         points.items[first + @intFromBool(bordered)] = @floatFromInt(roots.len);
-        std.mem.sort(Complex, roots, {}, ascending);
-        for (roots) |root| try points.appendSlice(gpa, &.{ root.re, root.im });
+        std.mem.sort(dense_eigen.Root, roots, {}, dense_eigen.ascending);
+        for (roots) |root| try points.appendSlice(gpa, &.{ root.s.re, root.s.im, @floatFromInt(@intFromBool(root.doubtful)) });
     }
     return true;
-}
-
-/// By real part, then imaginary part.
-fn ascending(_: void, x: Complex, y: Complex) bool {
-    if (x.re != y.re) return x.re < y.re;
-    return x.im < y.im;
 }
