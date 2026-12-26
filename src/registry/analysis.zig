@@ -186,8 +186,8 @@ pub const Outcome = struct {
     small_pivots: []?core.UnknownId = &.{},
     /// How far a period that row `r` found is from its own transient (DECISIONS P15); null where none was run. Empty: nobody asks.
     strayed: []?Strayed = &.{},
-    /// What the devices of row `r`'s operating point remember, a stage's committed state for each row: a switch inside its band stands as the
-    /// point was found with, which its volts do not tell. Empty where no device remembers anything.
+    /// What the devices of row `r`'s operating point remember, a stage's committed state for each row, their defaults but for the positions the
+    /// point was found with: a switch inside its band stands so, and its volts do not tell. Empty where no device remembers anything.
     remembered: []f64 = &.{},
 
     /// Keeps what the devices of `stage`'s lane `lane` remember as row `row`'s. Nothing where nobody remembers.

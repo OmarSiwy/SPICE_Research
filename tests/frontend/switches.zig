@@ -224,11 +224,12 @@ test "a point where a closed switch stands inside its band is found" {
 
 test "what starts from a point where a closed switch stands inside its band has it closed" {
     // Oracle: by hand. The clamp of the test above stays closed as long as nothing moves, so a run stands at its point. Its small signals see 300 ohm against 50 ohm and a megohm,
-    // and the noise there is that of the three conductances, 4 k T over their sum: open it would be 0.9997 and 20 times the noise's square.
+    // and the noise there is that of the three conductances, 4 k T over their sum. ngspice 47 has 0.9997 for the .ac, the switch open: in MODEINITSMSIG its `swload.c`
+    // takes the state from before the operating point, so that every closed switch is open there, one far above its band as well.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const told = try answer(arena.allocator(), "clamp\nvp p 0 15\nvi ip 0 dc 18 ac 1\nr1 ip a 300\nr2 a 0 1meg\ns1 p a a p sm\n.model sm sw(ron=50 roff=1e9 vt=0.3 vh=0.2)\n" ++
-        ".tran 1u 10u\n.ac lin 1 1k 1k\n.tf v(a) vi\n.noise v(a) vi lin 1 1k 1k\n");
+        ".tran 1u 10u\n.ac lin 1 1k 1k\n.tf v(a) vi\n.noise v(a) vi lin 1 1k 1k\n.sens v(a)\n");
     for (told.statuses) |status| try testing.expect(status == .complete);
     const siemens = 1.0 / 300.0 + 1.0 / 50.0 + 1e-6;
     const steps: Points = .{ .result = told.results[0] };
@@ -245,6 +246,10 @@ test "what starts from a point where a closed switch stands inside its band has 
         if (std.mem.eql(u8, name, "onoise_spectrum")) break told.results[3].data[at];
     } else return error.NoColumn;
     try testing.expectApproxEqRel(density, total * total, 1e-4);
+    const slope = for (told.results[4].varnames, 0..) |name, at| {
+        if (std.mem.eql(u8, name, "vi")) break told.results[4].data[at];
+    } else return error.NoColumn;
+    try testing.expectApproxEqRel(gain, slope, 1e-6);
 }
 
 test "a switch that holds a coil's current between two levels turns at every one of them" {

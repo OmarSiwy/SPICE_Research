@@ -205,7 +205,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
 /// Lets the one lane at `x` (its unknowns, then ground) settle in time with
 /// its sources at `volts` and the instance fields of `own`, every one from
 /// now on as it is: `x` then holds the last point reached. Returns whether
-/// it came to rest, and then what every device remembers there is `own`'s: a switch inside its band stands where it came from, which
+/// it came to rest, and then the positions that devices hold there are `own`'s: a switch inside its band stands where it came from, which
 /// no solve of the resting circuit can tell. False leaves `x` where the steps gave up and `own` as it was. With the nodes
 /// of `islands` (`adrift.zig`), whose charge every step keeps, rest is the
 /// first point that balances its resting currents by SPICE's own tolerances
@@ -314,12 +314,12 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
             const scratch = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(context));
             defer gpa.free(scratch);
             const resting = .{ .circuit = circuit, .layout = layout, .system = &system, .accuracy = context.accuracy };
-            if (solver.nonlinear.balance.missing(scratch, resting, .{ .lanes = 1, .x = x, .planes = &planes, .cells = stage.cells, .residual = step, .strict = true }, 0) == null) return remembered(own, stage);
+            if (solver.nonlinear.balance.missing(scratch, resting, .{ .lanes = 1, .x = x, .planes = &planes, .cells = stage.cells, .residual = step, .strict = true }, 0) == null) return remembered(circuit, layout, own, stage);
         }
         // What Newton left of the step is made up by the next one, or an island would lose it for good.
         for (islands) |node| charge[node.index()] -= h * planes.residual[node.index()];
         assembly.acceptStep(circuit, layout, &stage, x, &.{true}, pool, width, site);
-        if (h >= step_last) return islands.len == 0 and remembered(own, stage);
+        if (h >= step_last) return islands.len == 0 and remembered(circuit, layout, own, stage);
         h *= 2;
     }
     return false;
@@ -327,9 +327,12 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
 
 // ---- private ----
 
-/// Gives `own` what the devices of `stage` remember; its pending plane keeps what it had. Returns true.
-fn remembered(own: *assembly.Stage, stage: assembly.Stage) bool {
-    @memcpy(own.state.committed, stage.state.committed);
+/// Gives `own` the positions that the devices of `stage` hold; its pending plane keeps what it had. What another device sums along
+/// its path, a charge, is of the path here and not of the point. Returns true.
+fn remembered(circuit: *const Circuit, layout: assembly.Layout, own: *assembly.Stage, stage: assembly.Stage) bool {
+    for (circuit.batches, layout.offsets) |batch, offsets| if (device.holdsPosition(batch)) for (0..assembly.stateCount(batch)) |index| {
+        @memcpy(own.stateColumn(own.state.committed, offsets, @intCast(index)), stage.stateColumn(stage.state.committed, offsets, @intCast(index)));
+    };
     return true;
 }
 
