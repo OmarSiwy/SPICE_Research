@@ -11,7 +11,7 @@ Parts, all unless named; exit 1 where one is RED:
 - `register`: a row of docs/OPTIMIZATIONS.md that is gone lay whole on approved ground (approved.txt), and one that lost a place lost it there. docs/optimizations.py agrees.
 - `guards`: no guard is gone or silent: the checks of the hot path by name, also those that are known to fail, for one whose function has another name fails like before; the pairs of
   machine code; the ledger's lines. One that is gone has to be named by an approved row.
-- `style`: tools/check_style.py; code lines before and after, as it counts them.
+- `style`: tools/check_style.py; code lines before and after, as README.md counts them.
 Then, for the eye and never RED, what a user or a caller could reach and no longer can: texts, public names and tests that are gone.
 """
 import collections
@@ -38,10 +38,10 @@ def files_at(commit, *places):
     return {path: git("show", f"{commit}:{path}") for path in git("ls-tree", "-r", "--name-only", commit, *places).split("\n") if path.endswith((".zig", ".zon", ".md", ".tsv", ".py"))}
 
 
-def code_lines(text):
-    """As tools/check_style.py counts a file: up to its tests, without empty lines and comments."""
+def code_lines(text, is_suite):
+    """As README.md counts: a file of `src` up to its first test, one of `tests` whole, without empty lines and comments."""
     lines = text.split("\n")
-    end = next((at for at, line in enumerate(lines) if re.match(r'// ---- tests ----|test "|test \{', line)), len(lines))
+    end = len(lines) if is_suite else next((at for at, line in enumerate(lines) if re.match(r'test[ "{]', line)), len(lines))
     return sum(1 for line in lines[:end] if line.strip() and not line.lstrip().startswith("//"))
 
 
@@ -58,7 +58,7 @@ def style(before, after, base, branch):
     if done.returncode:
         yield done.stdout[-600:]
     for place in ("src", "tests"):
-        was, now = (sum(map(code_lines, (text for path, text in files_at(commit, place).items() if path.endswith(".zig")))) for commit in (base, branch))
+        was, now = (sum(code_lines(text, place == "tests") for path, text in files_at(commit, place).items() if path.endswith(".zig")) for commit in (base, branch))
         print(f"   {place}: {was:,} code lines before, {now:,} after, {now - was:+,}")
 
 
