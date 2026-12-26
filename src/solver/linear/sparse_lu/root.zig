@@ -452,6 +452,7 @@ pub fn solveTransposed(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *e
 
 /// `solve` or `solveTransposed` of lane `lane` alone, the others' entries of `rhs` untouched: for a march, whose next
 /// lane's right-hand side holds this one's answer. The lane's bytes are those of the whole batch's solve. Allocates nothing.
+/// A lane without a factor (`numeric.singular`) keeps its right-hand side: a preconditioner may live with that, nobody else.
 /// Asserts that `rhs` holds `n` entries at the batch's lane count.
 pub fn solveLane(comptime orientation: Orientation, numeric: anytype, lane: u32, rhs: @TypeOf(numeric.*).Plane) void {
     const F = Lanes(f64, 1);

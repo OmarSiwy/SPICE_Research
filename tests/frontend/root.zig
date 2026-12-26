@@ -2251,6 +2251,7 @@ test "a number without a name is an area right behind the model alone, and else 
         .{ q ++ "q1 a b 0 qm 2 ic=0.7 0", -1.13407e-4, false },              .{ q ++ "q1 a b 0 qm ic=0.7 2 3", null, false },
         .{ q ++ "q1 a b 0 qm off 2", null, false },                          .{ q ++ "q1 a b 0 qm temp=50 2", null, false },
         .{ q ++ "q1 a b 0 qm m=2 3", null, false },                          .{ q ++ "q1 a b 0 qm 2 3", null, false },
+        .{ q ++ "q1 a b 0 qm (2)", null, false },                            .{ q ++ "q1 a b 0 qm, 2", null, false },
         .{ j ++ "j1 a g 0 jm 2 off", -8e-4, false },                         .{ j ++ "j1 a g 0 jm ic=1 2", -4e-4, false },
         .{ j ++ "j1 a g 0 jm ic=1 0", -4e-4, false },                        .{ j ++ "j1 a g 0 jm off 2", null, false },
         .{ j ++ "j1 a g 0 jm ic=1 2 3", null, false },                       .{ z ++ "z1 a g 0 zm ic=1 2", -2.5e-3, false },

@@ -431,10 +431,10 @@ pub const Elaborator = struct {
         var placed: Placed = .{ .card = 0, .parallel = 1 };
         if (letter == 'w') placed.sensed = try elaborator.followed(template, third, place);
         if (switched) placed.lead = try elaborator.linear(if (letter == 's') 'e' else 'h', 1, 1, place, place);
-        var is_first = true;
-        var unnamed: ?Place = null;
+        // One value alone is the area, right behind the model's name and nowhere else (`inp2q.c`).
+        const unnamed: ?Place = if (letter != 'm' and std.mem.findScalar(u8, "0123456789.+-{'\"", cursor.peek()) != null) cursor.place() else null;
+        if (unnamed != null) try geometry.append(elaborator.arena, .{ .name = "area", .value = try evaluator.value(&cursor) });
         while (cursor.item()) |item| {
-            defer is_first = false;
             if (item.key == 0) {
                 if (std.ascii.isAlphabetic(cursor.peek())) {
                     const word = cursor.word();
@@ -447,11 +447,7 @@ pub const Elaborator = struct {
                     if (std.ascii.eqlIgnoreCase(word, "off")) continue;
                     return elaborator.refuse(.form, item.place, "'{s}' after a model's name: more nodes than this element has here, or a value without its name", .{word});
                 }
-                // One value alone is the area, right behind the model's name and nowhere else (`inp2q.c`).
-                if (letter == 'm' or !is_first) return elaborator.refuse(.form, item.place, "a value without its name; an area may go without, right behind the model", .{});
-                unnamed = item.place;
-                try geometry.append(elaborator.arena, .{ .name = "area", .value = try evaluator.value(&cursor) });
-                continue;
+                return elaborator.refuse(.form, item.place, "a value without its name; an area may go without, right behind the model", .{});
             }
             const at = elaborator.outline.files.at(item.place);
             const written = at.text[at.at..][0..std.mem.findAny(u8, at.text[at.at..at.end], " \t\r\n=").?];
