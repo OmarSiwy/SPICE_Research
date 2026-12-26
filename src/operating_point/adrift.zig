@@ -17,6 +17,7 @@
 //! - `pub fn of(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]core.UnknownId`
 //! - `pub const no_island`: an unknown that belongs to none.
 //! - `pub fn islandsOf(gpa: Allocator, circuit: *const Circuit, voltage: []const bool, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]u32`
+//! - `pub fn areFelt(gpa: Allocator, circuit: *const Circuit, islands: []const u32, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error!bool`
 //! - `pub fn told(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, records: []const Record, asked: bool) Allocator.Error![]const core.UnknownId`
 //! - `pub fn bendsPath(circuit: *const Circuit, layout: assembly.Layout, nodes: []const core.UnknownId) bool`
 
@@ -213,6 +214,18 @@ pub fn islandsOf(gpa: Allocator, circuit: *const Circuit, voltage: []const bool,
         };
     }
     return islands;
+}
+
+/// Whether something outside of `islands` (`islandsOf` at the same point) feels the level of one of them, as a transistor does its gate's: else the rest of the
+/// circuit stands where it would stand without them. Errors: `OutOfMemory`.
+pub fn areFelt(gpa: Allocator, circuit: *const Circuit, islands: []const u32, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error!bool {
+    const n = circuit.unknown_count;
+    const parents = try graphsOf(gpa, circuit, pool, site, at);
+    defer gpa.free(parents);
+    const parent = parents[n + 1 ..];
+    return for (islands, 0..) |island, unknown| {
+        if (island != no_island and rootOf(parent, @intCast(unknown)) == rootOf(parent, n)) break true;
+    } else false;
 }
 
 /// The nodes the user of `records` is told of: those `of` finds whatever the

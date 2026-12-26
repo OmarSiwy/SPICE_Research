@@ -58,7 +58,7 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
     assembly.linearize(.iteration, context.circuit, own.layout, own.stage, next, context.pool, context.width, context.site);
     T.assemble(system, own.stage.*, planes, next[0..n], context.pool, context.width, context.site);
     const island_of = try arena.dupe(u32, islands);
-    if (!areIslands(system.conductance.pattern, planes.jacobian, island_of, system.voltage, next, context.accuracy.abstol, step, scale, try arena.alloc(bool, n))) return .unsure;
+    if (!areIslands(system.conductance.pattern, planes.jacobian, island_of, next, context.accuracy.abstol, step, scale, try arena.alloc(bool, n))) return .unsure;
 
     // Each island's row that is replaced: the one with the largest conductance to itself, for what is said of its node is said by the others,
     // and of a row beside a far larger one only a last digit is left. The rows of the whole island are summed there.
@@ -138,14 +138,13 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
     }
     if (state.verdicts[0] != .converged) return .nowhere;
 
-    // What the replaced rows had said: the sources and the devices send nothing into an island. What volts drive is left out, for inside an island it
-    // cancels to the last digit only, and none of it leaves.
+    // What the replaced rows had said: nothing goes into an island. What its own volts drive is left out, for that cancels to the last digit only.
     @memset(scale, 0);
     @memset(step, 0);
-    for (0..n) |column| if (!system.voltage[column]) for (g.column_starts[column]..g.column_starts[column + 1]) |slot| {
+    for (0..n) |column| for (g.column_starts[column]..g.column_starts[column + 1]) |slot| {
         const island = island_of[g.row_of[slot].index()];
-        if (island == none) continue;
-        const amperes = planes.jacobian[slot] * next[column];
+        if (island == none or island == island_of[column]) continue;
+        const amperes = planes.conductance_step[slot] * next[column];
         step[row_of_island[island]] += amperes;
         scale[row_of_island[island]] += @abs(amperes);
     };
@@ -161,13 +160,14 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
 
 // ---- private ----
 
-/// Whether the rows of each island sum to nothing in every column of `G` that is a voltage's, beside their own sizes or as a current at `x`. An island
-/// into which a branch's current goes is one only if nobody feels its level either: else each of its rows says something, and it is struck out of `island_of`.
-fn areIslands(g: core.pattern.Pattern, siemens: []const f64, island_of: []u32, voltage: []const bool, x: []const f64, abstol: f64, sums: []f64, sizes: []f64, fed: []bool) bool {
+/// Whether the rows of each island sum to nothing in every column of its own, beside their own sizes or as a current at `x`. One that something outside
+/// feeds, a branch's current or a source that reads a voltage, is an island only if nobody feels its level either: else each of its rows says something,
+/// and it is struck out of `island_of`.
+fn areIslands(g: core.pattern.Pattern, siemens: []const f64, island_of: []u32, x: []const f64, abstol: f64, sums: []f64, sizes: []f64, fed: []bool) bool {
     @memset(sums, 0);
     @memset(sizes, 0);
     @memset(fed, false);
-    for (voltage, 0..) |is_voltage, column| {
+    for (island_of, 0..) |of_column, column| {
         const first = g.column_starts[column];
         const end = g.column_starts[column + 1];
         for (g.row_of[first..end], siemens[first..end]) |row, value| if (island_of[row.index()] != none) {
@@ -177,9 +177,10 @@ fn areIslands(g: core.pattern.Pattern, siemens: []const f64, island_of: []u32, v
         for (g.row_of[first..end]) |row| if (island_of[row.index()] != none) {
             const island = island_of[row.index()];
             const left = @abs(sums[island]);
-            const cancels = left <= 1e-9 * sizes[island];
-            if (is_voltage and !cancels and !(left * @max(1, @abs(x[column])) <= abstol)) return false;
-            if (!is_voltage and !cancels) fed[island] = true;
+            if (!(left <= 1e-9 * sizes[island] or left * @max(1, @abs(x[column])) <= abstol)) {
+                if (of_column == island) return false;
+                fed[island] = true;
+            }
             sums[island] = 0;
             sizes[island] = 0;
         };
