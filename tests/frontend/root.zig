@@ -1931,6 +1931,38 @@ test "an edge of a tenth of a nanosecond is walked over in runs of twenty and of
     }
 }
 
+test "what a long run walked over is told with how often, what else is as short, and that the rest may be wrong" {
+    // Oracle: by hand. Ten packets of charge, each a hundred ps wide with edges of ten, 0.1 s apart, in a run whose shortest step is
+    // 10 ps: ten pulses whose corners are ten such steps apart or less. The run stands at that step in the first alone. The
+    // load draws the root of its own node and stops the run at 1.9 ns, when the edge at 1 ns has been walked over: no switch is there.
+    var packets: std.ArrayList(u8) = .empty;
+    defer packets.deinit(testing.allocator);
+    try packets.appendSlice(testing.allocator, "packets\ni1 0 b pwl(0 0");
+    for (0..10) |k| {
+        const at = 0.1 * @as(f64, @floatFromInt(k)) + 1e-9;
+        try packets.print(testing.allocator, " {e} 0 {e} 1m {e} 1m {e} 0", .{ at, at + 1e-11, at + 1e-10, at + 1.1e-10 });
+    }
+    try packets.appendSlice(testing.allocator, ")\nc1 b 0 1p\nr1 b 0 1e18\n.tran 1 50\n");
+    const load = "load\nv1 s 0 pulse(0 1 1n 0.1n 0.1n 0.4n 1e6)\nr1 s a 50\nc1 a 0 1p\nb1 a 0 i=sqrt(v(a))*1m\n.tran 1 50\n";
+    const all = [_][]const u8{ "at 1.0", "shortest step, 1e-11 s", "may be wrong", "a smaller longest step" };
+    for ([_]struct { []const u8, []const []const u8, ?[]const u8 }{
+        .{ packets.items, &.{ "where i1 has an edge", "10 in all" }, null },
+        .{ load, &.{"where v1 has an edge"}, "v(a) still moved most. A shorter run or a smaller longest step" },
+    }) |case| {
+        const deck, const words, const stopped = case;
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const answers = try answerWith(arena.allocator(), &notes, deck);
+        errdefer for (notes.rows.items) |note| std.debug.print("{d}: {s}\n", .{ note.line, note.text });
+        try testing.expectEqual(stopped == null, answers.statuses[0] == .complete);
+        try testing.expectEqual(@as(usize, if (stopped == null) 1 else 2), notes.rows.items.len);
+        if (stopped) |part| try testing.expect(std.mem.find(u8, notes.rows.items[0].text, part) != null);
+        for ([_][]const []const u8{ &all, words }) |parts| for (parts) |part| try testing.expect(std.mem.find(u8, notes.rows.items[notes.rows.items.len - 1].text, part) != null);
+    }
+}
+
 test "times that are no numbers beside each other are refused by the card, or by the line that asks for them" {
     // Oracle: by hand, the table of docs/DECISIONS.md SC21; the test of `policy.isSteppable` holds the runs that would take too long here.
     for ([_]struct { []const u8, []const u8 }{

@@ -30,6 +30,7 @@
 //!     - `pub fn planesMoved(result: Result) u64`
 //! - `pub const State = struct`: one place on a grid.
 //!     - `pub fn init(lane: Lane, first_breakpoint: f64) State`
+//! - `pub const Unresolved = struct`: where steps stood that were too long for their error.
 //! - `pub const Clock = struct`: the grids of a lane batch.
 //!     - `pub fn init(gpa: Allocator, lanes: []const Lane, breakpoints: []const f64, starts: []const u32) Allocator.Error!Clock`
 //!     - `pub fn deinit(clock: *Clock, gpa: Allocator) void`
@@ -134,6 +135,16 @@ pub const Result = enum(u8) {
     }
 };
 
+/// Where steps stood that were too long for their error and could be no shorter (DECISIONS SC20).
+pub const Unresolved = struct {
+    /// When the first began, in seconds.
+    first: f64 = 0,
+    /// The run's shortest step, in seconds.
+    shortest: f64 = 0,
+    /// Rows of them, each behind a longer step; 0 for none. As wide as its neighbours: reports are compared by their bytes.
+    places: u64 = 0,
+};
+
 /// One place on a grid: a plain value, so a lane's next steps can be
 /// proposed and judged ahead on a copy.
 /// Invariant: while it runs, `time + step` lies at or before the lane's end.
@@ -145,8 +156,7 @@ pub const State = struct {
     lands: bool = false,
     /// Whether the attempt starts from the accepted point itself, for one that was carried on from it was lost.
     unguessed: bool = false,
-    /// Where the first step stood that was too long for its error and could be no shorter; null for none (DECISIONS SC20).
-    unresolved: ?f64 = null,
+    unresolved: Unresolved = .{},
     /// The time at the last look at how far the run has come (`policy.creeps`).
     seen_time: f64 = 0,
     /// Accepted steps; 0 before the first.
@@ -358,7 +368,8 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     // of backward Euler's would damp away what rings.
     if (!judged.accept and outcome.converged and step <= lane.grid.step_min and state.target > state.time and !std.math.isNan(outcome.bound)) {
         judged = .{ .accept = true, .next = step, .order = 2 };
-        if (next.unresolved == null) next.unresolved = state.time;
+        if (next.unresolved.places == 0) next.unresolved = .{ .first = state.time, .shortest = lane.grid.step_min };
+        next.unresolved.places += @intFromBool(next.unresolved.places == 0 or state.taken > lane.grid.step_min);
     }
     // An event inside a step that stands either ends it there or sends it back.
     if (judged.accept) switch (outcome.event) {
@@ -524,13 +535,24 @@ test "a step at the shortest length stands where the error alone refuses it, and
         if (converged) try testing.expectEqual(lane.grid.step_min, state.taken);
         // It began at order 1, and what follows it is of order 2: a row of backward Euler's damps away what rings.
         if (converged) try testing.expectEqual(2, state.order);
-        try testing.expectEqual(converged, state.unresolved != null);
+        try testing.expectEqual(@intFromBool(converged), state.unresolved.places);
         // Where every step is refused so, the run stands a shortest step further each time, and the look at its way ends it (SC19).
         if (converged) for (0..3 * policy.look_every) |_| {
             if (state.status == .failed) break;
             state, _ = propose(lane, &.{50}, state);
             state, _ = verdict(lane, &.{50}, state, .{ .converged = true, .bound = 0.1 * state.step, .promoted = 0 });
         } else return error.NoEnd;
+        // All that was one place. Behind a step that was longer again it is a second.
+        if (converged) {
+            try testing.expectEqual(1, state.unresolved.places);
+            state.status = .running;
+            for ([_]f64{ 2 * lane.grid.step_min, lane.grid.step_min }) |step| {
+                state.proposed = step;
+                state, _ = propose(lane, &.{50}, state);
+                state, _ = verdict(lane, &.{50}, state, .{ .converged = true, .bound = if (step > lane.grid.step_min) step else 0.1 * step, .promoted = step });
+            }
+            try testing.expectEqual(2, state.unresolved.places);
+        }
     }
 }
 
@@ -548,7 +570,7 @@ test "a step at the shortest length that does not move the time stands nowhere" 
         if (state.status == .failed) break;
     } else return error.NoEnd;
     try testing.expectEqual(@as(f64, 0.5), state.time);
-    try testing.expectEqual(null, state.unresolved);
+    try testing.expectEqual(0, state.unresolved.places);
 }
 
 test "a step refused before a breakpoint is never tried as long again" {
