@@ -198,6 +198,8 @@ pub fn Batch(comptime T: type) type {
         ladder: continuation.Ladder,
         /// Whether `numeric` holds the one matrix a linear circuit has while no rung loads it.
         stands: bool = false,
+        /// Whether every voltage stood still in the iteration before (`acceptRounding`).
+        stood: bool = false,
         /// Where a rung's terms land on the pattern.
         targets: homotopy.Targets,
         /// Every lane's held nodesets.
@@ -395,7 +397,7 @@ pub fn Batch(comptime T: type) type {
             const converged = probe.begin(site.io);
             const iterating: u64 = std.mem.countScalar(newton.Verdict, batch.state.verdicts, .active);
             assembly.limitedLanes(context.circuit, context.layout, &batch.stage, batch.state.limited);
-            try batch.acceptRounding(gpa, context);
+            if (batch.ladder.isLast(0)) try batch.acceptRounding(gpa, context);
             newton.accept(&batch.state, unknowns, batch.step, context.system.voltage, optionsOf(context), context.pool, context.width);
             try batch.refuseUnbalanced(gpa, context);
             if (batch.ladder.advance(&batch.state, unknowns)) batch.reseed(context);
@@ -578,21 +580,21 @@ pub fn Batch(comptime T: type) type {
             }
         }
 
-        /// Accepts where it was linearised each lane in the last iteration its solve may take that no device limits, whose voltages all stand
-        /// still and that is left with rounding alone (DECISIONS SC18): a source's current that is what remains of far larger ones never stands
-        /// still to `abstol`. Not by the rounding alone: beside a micro-ohm that hides all the current a circuit has, wherever Newton is.
+        /// On the last solve of a lane that failed on every rung, which a batch of one climbs alone: accepts it where it was linearised, in the last
+        /// iteration allowed, where no device limits it, every voltage stood still in that iteration and in the one before, and it is left with rounding
+        /// alone (DECISIONS SC18). What refuses is then a source's current that is what remains of far larger ones, and never stands still to `abstol`.
+        /// Not by the rounding alone: beside a micro-ohm that hides all the current a circuit has, wherever Newton is.
         fn acceptRounding(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
-            const n = context.system.unknown_count;
-            for (batch.state.verdicts, batch.state.limited, batch.state.iterations, batch.state.limits, 0..) |*verdict, limited, *taken, limit, lane| {
-                if (verdict.* != .active or limited or taken.* + 1 != limit) continue;
-                const unknowns = batch.x[0 .. @as(usize, n) * batch.lane_count];
-                if (!newton.voltsStand(unknowns, batch.step, context.system.voltage, optionsOf(context), lane, batch.lane_count)) continue;
-                const room = try gpa.alloc(f64, n);
-                defer gpa.free(room);
-                if (!T.isRounding(context.system, &batch.planes, batch.stage.padded(), unknowns, null, context.accuracy.vntol, lane, room)) continue;
-                verdict.* = .converged;
-                taken.* += 1;
-            }
+            assert(batch.lane_count == 1);
+            const unknowns = batch.x[0..context.system.unknown_count];
+            const stood = batch.stood;
+            batch.stood = !batch.state.limited[0] and newton.voltsStand(unknowns, batch.step, context.system.voltage, optionsOf(context), 0, 1);
+            if (!batch.stood or !stood or batch.state.verdicts[0] != .active or batch.state.iterations[0] + 1 != batch.state.limits[0]) return;
+            const room = try gpa.alloc(f64, unknowns.len);
+            defer gpa.free(room);
+            if (!T.isRounding(context.system, &batch.planes, batch.stage.padded(), unknowns, null, context.accuracy.vntol, 0, room)) return;
+            batch.state.verdicts[0] = .converged;
+            batch.state.iterations[0] += 1;
         }
 
         /// Notes in `lane`'s record the cells of its point that stand between two

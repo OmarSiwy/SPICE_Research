@@ -46,11 +46,13 @@
 //!     - `pub fn settle(ladder: *Ladder, lane: usize, iterations: u32) void`
 //!     - `pub fn warmStart(ladder: *Ladder, lane: usize) u16`
 //!     - `pub fn coldStart(ladder: *Ladder, lane: usize) u16`
+//!     - `pub fn lastStart(ladder: *Ladder, lane: usize) u16`
 //!     - `pub fn copyLane(ladder: *Ladder, lane: usize, other: *const Ladder, other_lane: usize) void`
 //!     - `pub fn waits(ladder: Ladder, lane: usize) bool`
 //!     - `pub fn startDeviceGmin(ladder: *Ladder, lane: usize) u16`
 //!     - `pub fn startSettled(ladder: *Ladder, lane: usize) u16`
 //!     - `pub fn acceptSettled(ladder: *Ladder, lane: usize) void`
+//!     - `pub fn isLast(ladder: Ladder, lane: usize) bool`
 //!     - `pub fn startsCold(ladder: Ladder, lane: usize) bool`
 //!     - `pub fn ends(ladder: Ladder, lane: usize) bool`
 //!     - `pub fn loading(ladder: Ladder) bool`
@@ -231,6 +233,15 @@ pub const Ladder = struct {
         return ladder.options.itl1;
     }
 
+    /// Puts `lane`, whose every rung failed, on plain Newton from zero once more and returns that solve's iteration limit. Its record goes on.
+    /// Asserts a lane that failed.
+    pub fn lastStart(ladder: *Ladder, lane: usize) u16 {
+        assert(ladder.phases[lane] == .failed);
+        assert(!ladder.loads(lane));
+        ladder.phases[lane] = .last;
+        return ladder.options.itl1;
+    }
+
     /// Makes `lane` stand where `other`'s lane `other_lane`, whose climb left
     /// it or ended, does: its record and its last converged rung with it.
     /// Asserts ladders of one circuit and a lane that loads nothing.
@@ -279,6 +290,11 @@ pub const Ladder = struct {
     pub fn acceptSettled(ladder: *Ladder, lane: usize) void {
         _ = ladder.startSettled(lane);
         _ = ladder.finish(lane, .transient);
+    }
+
+    /// Whether `lane` is on the solve of `lastStart`.
+    pub fn isLast(ladder: Ladder, lane: usize) bool {
+        return ladder.phases[lane] == .last;
     }
 
     /// Whether `lane` has just been moved to a plain Newton from zero, which
@@ -355,7 +371,7 @@ pub const Ladder = struct {
             .plain => ladder.options.itl1 - state.iterations[lane],
             .gmin_final, .device_gmin_final, .cold => ladder.options.itl1,
             .warm, .gmin_dynamic, .gmin_fixed, .device_gmin, .source_zero, .source_zero_gmin, .source_dynamic, .source_fixed => ladder.options.itl2,
-            .held, .settled, .waiting, .converged, .failed => unreachable,
+            .held, .settled, .last, .waiting, .converged, .failed => unreachable,
         };
         assert(limit >= 1);
         return limit;
@@ -388,6 +404,7 @@ pub const Ladder = struct {
             .device_gmin => return ladder.dynamicGmin(lane, &ladder.device_gmin[lane], rungs.device_factor_min, converged, iterations, x),
             .device_gmin_final => return if (converged) ladder.finish(lane, .device_gmin) else ladder.startSource(lane),
             .settled => return ladder.finish(lane, if (converged) .transient else null),
+            .last => return ladder.finish(lane, if (converged) .plain else null),
             .gmin_fixed => {
                 ladder.rungs[lane] += 1;
                 if (converged and ladder.rungs[lane] <= options.gminsteps) {
@@ -633,6 +650,8 @@ const Phase = enum(u8) {
     source_fixed,
     /// Plain Newton from where the circuit settled in time.
     settled,
+    /// Plain Newton from zero once more, behind every rung: what it may stop at besides is the caller's (DECISIONS SC18).
+    last,
     converged,
     failed,
 };
@@ -663,7 +682,7 @@ comptime {
 /// The rung a phase's iterations count to.
 fn rungOf(phase: Phase) Rung {
     return switch (phase) {
-        .held, .plain, .warm, .cold => .plain,
+        .held, .plain, .warm, .cold, .last => .plain,
         .gmin_dynamic, .gmin_fixed, .gmin_final => .gmin,
         .device_gmin, .device_gmin_final => .device_gmin,
         .source_zero, .source_zero_gmin, .source_dynamic, .source_fixed => .source,
