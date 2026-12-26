@@ -17,10 +17,9 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
 const circuits = @import("circuits");
 const sparse_lu = solver.linear.sparse_lu;
-const technique = techniques.Module(.charge_flux_mna);
+const technique = @import("technique");
 
 /// What the dense elimination counts.
 const Counted = struct { nonzeros: u64, pairs: u64, depth: u32, widest_front: u32, widest_supernode: u32 };

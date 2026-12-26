@@ -1,8 +1,8 @@
 //! Fixture: an analysis file for the registry tests. No body does anything.
 //! Cites: docs/ARCHITECTURE.md section 6.2.
 //!
-//! Contents: `name`, `Params`, `requires`, `default_technique`,
-//! `forms_lane_batches`, `family`, `iterations_estimate`, `depends`, `run`.
+//! Contents: `name`, `Params`, `requires`,
+//! `family`, `iterations_estimate`, `depends`, `run`.
 
 const std = @import("std");
 const core = @import("core");
@@ -11,8 +11,6 @@ const registry = @import("registry");
 pub const name = "fixture op";
 pub const Params = struct { points: u32 = 1 };
 pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .complex_solves });
-pub const default_technique = .mna;
-pub const forms_lane_batches = false;
 pub const family = .operating_point;
 pub const iterations_estimate = 1;
 
@@ -23,12 +21,11 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
 
 /// What the spine calls once per lane batch. No body: the fixture is checked, never run.
 pub fn run(
-    comptime technique: @import("fixture_techniques").Tag,
     gpa: std.mem.Allocator,
     context: anytype,
     lanes: registry.analysis.Lanes,
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) std.mem.Allocator.Error!void {
-    _ = .{ technique, gpa, context, lanes, table, outcome };
+    _ = .{ gpa, context, lanes, table, outcome };
 }

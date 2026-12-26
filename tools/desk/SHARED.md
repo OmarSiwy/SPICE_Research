@@ -135,3 +135,4 @@ anything that builds in the background, never under a 10-minute limit; do not st
 - One alarm, one background command that does nothing else. An alarm at the end of a longer chain comes when the chain ends, or not at all.
 - Whoever ends a turn with work of theirs still waiting says in the message what it waits for and since when.
 - A new test runs under `timeout 300` until it has been seen to end. One that looped held a slot and a core for 50 minutes, and was right to: it had found an endless loop in the reader.
+- **When a gate stands at its last step on a full machine,** the lead takes the long slots until it has pushed (26 December, load 91: four repeats for page faults). What runs goes on; what is new and long waits, and says nothing of it. A wait of up to half an hour there is no fault.

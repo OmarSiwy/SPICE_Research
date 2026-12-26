@@ -615,6 +615,37 @@ test "what is saved stands in the order it is asked for, each once" {
     }
 }
 
+test "a formula that is infinite at 0 V, where Newton begins, has its answer; one that is infinite where it ends has none" {
+    // Oracle: the closed form, by hand: 1/(1 + e^u) is 0.5 at u = 0, 0 and 1 far from it, with a slope of -k/4 at u = 0; 1/cosh is even.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for ([_]struct { []const u8, f64, f64, f64 }{
+        .{ "v=1/(1+exp(1000*(2-v(g))))", 2, 0.5, 250 },
+        .{ "v=1/(1+exp(1000*(2-v(g))))", 3, 1, 0 },
+        .{ "v=1/(1+exp(1e6*(2-v(g))))", 1, 0, 0 },
+        .{ "v=1/(1+10**(1000*(2-v(g))))", 2, 0.5, 575.6462732485114 },
+        .{ "v=1/cosh(1000*(v(g)-2))", 2, 1, 0 },
+        .{ "v=1/sinh(1000*(2-v(g))+1)", 2, 0.8509181282393216, 1117.2855274492742 },
+        .{ "i=-1e-3/(1+exp(1000*(2-v(g))))", 2, 0.5, 250 },
+    }) |case| for ([_][]const u8{ ".op", ".ac lin 1 1 1" }, [_]f64{ case[2], case[3] }) |card, due| {
+        errdefer std.debug.print("{s} at {d}, {s}\n", .{ case[0], case[1], card });
+        const told = (try answer(a, try a.print("steep\nvg g 0 {d} ac 1\nb1 o 0 {s}\nr1 o 0 1k\n{s}\n", .{ case[1], case[0], card }))).results[0];
+        const column = for (told.varnames, 0..) |name, at| {
+            if (std.mem.eql(u8, name, "v(o)")) break at;
+        } else return error.NoColumn;
+        try testing.expectApproxEqAbs(due, told.data[if (told.is_complex) 2 * column else column], 1e-6 + 1e-6 * @abs(due));
+    };
+    // e^1000 is no double, and ln of it here none: said, and not held at a number as ngspice's 227.96.
+    for ([_][]const u8{ "exp(1000*(v(g)-1))", "ln(1+exp(1000*(v(g)-1)))" }) |formula| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        errdefer std.debug.print("{s}\n", .{formula});
+        const told = answerWith(a, &notes, try a.print("endless\nvg g 0 2\nb1 o 0 v={s}\nr1 o 0 1k\n.op\n", .{formula}));
+        if (told) |plots| try testing.expect(plots.statuses[0] != .complete) else |_| {}
+    }
+}
+
 test "a sum without braces among the coefficients of a poly is told, and nothing else there is" {
     // Oracle: ngspice 45 on `poly(1) (a,0) 1+2 3` at 2 V: 7, of 1 and 3; worked out it is 9. A number, its sign and its unit are plain.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

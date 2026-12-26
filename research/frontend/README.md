@@ -21,6 +21,7 @@ What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan
 | `poly_noise.py` | gf180mcuD's resistors with their 1/f noise, six of them in four sizes and temperatures, against ngspice 47 |
 | `spellings.py`, `spellings.tsv` | 41 cards in 1,548 spellings, their words swapped, left out, doubled, in braces, with commas for blanks: ngspice's answers are kept, and where both answer otherwise and nobody is told it ends with 1, but for the eight that have their reason beside them. Three seconds |
 | `polynomials.py` | E, F, G and H by POLY and TABLE and formulas with currents, drawn at random, against an ngspice that has XSPICE |
+| `steep.py` | steep functions written with exponentials, logistic, softplus, softmax, tanh, sech, against their closed forms in sixty digits: value and slope, from 0 V and through the step |
 | `drawn_formulas.py`, `drawn_polys.py` | `espice`'s, written without knowing the reader: formulas in PSpice's words over a sweep and at a temperature, judged by Python's own arithmetic, and POLYs, tables of up to 60 pairs, `ako:` and `tce=` by ngspice in its PSpice mode and by hand |
 | `drawn_starts.py` | `.ic` inside subcircuits, in bodies in bodies, by parameters and through ports, against ngspice 47: the first instant and five moments after it, so it also guards the first step from given volts |
 | `rows.py` | writes a deck that is one kind of card over and over, coils, H, `.save`: what grows with the square of its count shows between two |
