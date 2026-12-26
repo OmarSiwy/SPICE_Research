@@ -9,7 +9,6 @@
 //! Contents:
 //! - `pub const Verdict = enum`: what became of the point.
 //! - `pub fn isTied(gpa: Allocator, circuit: *const Circuit) Allocator.Error!bool`: whether there can be no such wire.
-//! - `pub fn hold(gpa: Allocator, context: anytype, alone: anytype) Allocator.Error!bool`
 //! - `pub fn level(gpa: Allocator, context: anytype, alone: anytype, found: bool) Allocator.Error!Verdict`
 
 const std = @import("std");
@@ -30,7 +29,8 @@ const share = 1e-9;
 const rounds_max = 40;
 /// Of more wires at once each is weighed by its own slope alone.
 const dense_max = 200;
-/// How closely a level is found once it moves, of what lets one stand.
+/// How far off a level may be of a point that is left as it is, and how closely one is found once it moves: of what Newton allows a step.
+const stands_within = 0.1;
 const closely = 1e-3;
 
 /// A pair of unknowns that pass current to each other, and how strongly.
@@ -56,56 +56,51 @@ pub fn isTied(gpa: Allocator, circuit: *const Circuit) Allocator.Error!bool {
     } else true;
 }
 
-/// Climbs once more from zero with every wire that next to nothing holds at 0 V, by 1 S at one of its nodes. Returns whether that found a point, which
-/// `level` then lets go of; `alone` is as it was where there is no such wire. Errors: `OutOfMemory`. Asserts a lane that failed.
-pub fn hold(gpa: Allocator, context: anytype, alone: anytype) Allocator.Error!bool {
-    assert(alone.lane_count == 1 and alone.state.verdicts[0] == .failed and alone.anchors.items.len == 0);
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
-    defer arena_state.deinit();
-    var weigher: Weigher = try .init(arena_state.allocator(), context, alone);
-    try weigher.look(alone.x);
-    if (try weigher.group() == 0) return false;
-    const before = try arena_state.allocator().dupe(f64, alone.x);
-    for (weigher.first) |node| try alone.anchors.append(gpa, .{ .node = .from(node) });
-    defer alone.anchors.clearRetainingCapacity();
-    alone.stands = false;
-    @memset(alone.x, 0);
-    alone.ladder.refuseSettled(0);
-    alone.state.restart(0, alone.ladder.coldStart(0));
-    assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
-    try alone.solve(gpa, context);
-    if (alone.state.verdicts[0] == .converged) return true;
-    @memcpy(alone.x, before);
-    return false;
-}
-
 /// Moves every wire of the one lane of `alone` that next to nothing holds to its own level, the rest of the circuit following. `alone.x` is a point that
-/// was `found`, or one with every wire held somewhere; it is as it was where the verdict is not `moved`. Errors: `OutOfMemory`.
-/// Asserts a lane that does not run.
+/// was `found`; where none was, the climb is made once more with every such wire held at 0 V, by 1 S at one of its nodes, and they are let go from there.
+/// The wires stay the ones of the start, for one that is held at a wrong level may have its diode open. `alone.x` is as it was where the verdict is
+/// not `moved`. Errors: `OutOfMemory`. Asserts a lane that does not run.
 pub fn level(gpa: Allocator, context: anytype, alone: anytype, found: bool) Allocator.Error!Verdict {
     assert(alone.lane_count == 1 and !alone.state.running());
+    assert(found or alone.anchors.items.len == 0);
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const n: usize = context.circuit.unknown_count;
     var weigher: Weigher = try .init(arena, context, alone);
-    try weigher.look(alone.x);
+    const zero = try arena.alloc(f64, n + 1);
+    @memset(zero, 0);
+    try weigher.look(if (found) alone.x else zero);
     const count = try weigher.group();
-    if (count == 0) return .stands;
+    if (count == 0) return if (found) .stands else .lost;
 
     const before = try arena.dupe(f64, alone.x);
     const steps = try arena.alloc(f64, count);
-    var moved = false;
+    defer alone.anchors.clearRetainingCapacity();
+    if (!found) {
+        for (weigher.first) |node| try alone.anchors.append(gpa, .{ .node = .from(node) });
+        alone.stands = false;
+        @memset(alone.x, 0);
+        alone.ladder.refuseSettled(0);
+        alone.state.verdicts[0] = .failed;
+        alone.state.restart(0, alone.ladder.coldStart(0));
+        assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
+        try alone.solve(gpa, context);
+        if (alone.state.verdicts[0] != .converged) {
+            @memcpy(alone.x, before);
+            return .lost;
+        }
+        try weigher.look(alone.x);
+    }
+    var moved = !found;
     for (0..rounds_max) |_| {
         if (!try weigher.weigh(alone.x, steps)) break;
         const near = for (steps, weigher.first) |step, node| {
             const allowed = context.accuracy.reltol * @abs(alone.x[node]) + context.accuracy.vntol;
-            if (!(@abs(step) <= if (found and !moved) allowed else closely * allowed)) break false;
+            if (!(@abs(step) <= if (moved) closely * allowed else stands_within * allowed)) break false;
         } else true;
         if (near) {
-            if (!moved and found) return .stands;
-            alone.anchors.clearRetainingCapacity();
-            return .moved;
+            return if (moved) .moved else .stands;
         }
         moved = true;
         for (alone.x[0..n], weigher.of[0..n], context.system.voltage) |*volts, group, is_voltage| {
@@ -122,7 +117,6 @@ pub fn level(gpa: Allocator, context: anytype, alone: anytype, found: bool) Allo
         if (alone.state.verdicts[0] != .converged) break;
         try weigher.look(alone.x);
     }
-    alone.anchors.clearRetainingCapacity();
     @memcpy(alone.x, before);
     return .lost;
 }
@@ -230,10 +224,14 @@ const Weigher = struct {
         const named = try weigher.arena.alloc(u32, n + 1);
         @memset(named, none);
         var first: std.ArrayList(u32) = .empty;
+        // A node alone has no row that hides what holds it: where there is nothing else no level is hidden. Beside a wire it may hang on that.
+        const hidden = for (0..n) |unknown| {
+            const root = rootOf(parent, @intCast(unknown));
+            if (root != ground and strongest[root] != 0) break true;
+        } else false;
         for (0..n) |unknown| {
             const root = rootOf(parent, @intCast(unknown));
-            // A node alone has no row that hides what holds it.
-            if (root == ground or strongest[root] == 0 or named[root] != none or !weigher.voltage[unknown]) continue;
+            if (!hidden or root == ground or named[root] != none or !weigher.voltage[unknown]) continue;
             named[root] = @intCast(first.items.len);
             try first.append(weigher.arena, @intCast(unknown));
         }

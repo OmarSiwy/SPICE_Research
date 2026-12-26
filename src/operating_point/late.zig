@@ -242,11 +242,9 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         }
         if (!holds and !try weighed.isTied(gpa, context.circuit)) {
             // A wire that next to nothing holds has its level from what is outside of it, and where that hid all else in the matrix the circuit is found around it.
-            const found = alone.state.verdicts[0] == .converged;
-            if (found or try weighed.hold(gpa, context, &alone)) {
-                alone.state.verdicts[0] = if (try weighed.level(gpa, context, &alone, found) == .lost) .failed else .converged;
-                if (alone.state.verdicts[0] == .failed) alone.ladder.refuseSettled(0);
-            }
+            const lost = try weighed.level(gpa, context, &alone, alone.state.verdicts[0] == .converged) == .lost;
+            alone.state.verdicts[0] = if (lost) .failed else .converged;
+            if (lost) alone.ladder.refuseSettled(0);
         }
         // No Newton step ended at a settled point, nor where a climb gave up: its matrix is assembled there.
         assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
