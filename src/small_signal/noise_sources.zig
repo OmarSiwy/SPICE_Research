@@ -10,7 +10,7 @@
 //! through the library's `noise` entry. A flicker source's density is the one
 //! at 1 Hz, with its exponent beside it; the caller says whether it carries
 //! them (`device.Carried`). Linear resistors add
-//! their thermal noise, `4 k T G`, at `temperature_kelvin`. A density is in
+//! their thermal noise, `4 k T G`, at `Circuit.kelvin`. A density is in
 //! the square of its row's unit per hertz: A^2/Hz on a node row, V^2/Hz on a
 //! branch row (LRS's series voltage).
 //! Cites: circuit-sim-by-hand `00-shared-example.md` section 2 (the noise
@@ -19,7 +19,6 @@
 //! docs/DEVICE_INTERFACE.md section 2 (`noise_generators`, `noise`).
 //!
 //! Contents:
-//! - `pub const temperature_kelvin`: the temperature of the linear resistors' noise.
 //! - `pub const Sources = struct`: every source of a circuit.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, point_count: u32, carried: device.Carried) Allocator.Error!Sources`
 //!     - `pub fn deinit(sources: *Sources, gpa: Allocator) void`
@@ -39,10 +38,6 @@ const laneIndex = core.lanes.laneIndex;
 const contract = device.contract;
 const Circuit = core.circuit.Circuit;
 const Lanes = core.lanes.Lanes;
-
-/// The temperature of a linear resistor's thermal noise, 27 degrees, which is
-/// SPICE's and every production model's; the circuit carries none of its own.
-pub const temperature_kelvin = 300.15;
 
 /// Every noise source of a circuit at a lane batch of operating points.
 /// One row per source, device generators batch by batch, generator by
@@ -146,7 +141,7 @@ pub const Sources = struct {
         }
         const boltzmann = device.physics.boltzmann;
         for (circuit.resistors.siemens) |siemens| {
-            for (0..points) |point| sources.density[laneIndex(next, point, points)] = 4 * boltzmann * temperature_kelvin * siemens;
+            for (0..points) |point| sources.density[laneIndex(next, point, points)] = 4 * boltzmann * circuit.kelvin * siemens;
             next += 1;
         }
         assert(next == sources.count);

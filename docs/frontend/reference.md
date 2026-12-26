@@ -31,7 +31,7 @@ elements and cards, in any order
 | `Hname + - Vname ohms` | |
 | `Sname a b c+ c- model [on]` | `.model name sw(vt= vh= ron= roff=)` |
 | `Wname a b Vname model [on]` | `.model name csw(it= ih= ron= roff=)` |
-| `Dname anode cathode model [area] [m=]` | |
+| `Dname anode cathode model [area] [m=]` | an area without its name stands right behind the model, here and below; elsewhere `area=` |
 | `Qname c b e [s] model [area] [m=]` | |
 | `Mname d g s b model [w= l= m= nf= ad= as= pd= ps= nrd= nrs= sa= sb= sd= ...]` | `vdmos`: no `b` |
 | `Jname d g s model [area] [m=]`, `Zname d g s model [area] [m=]` | |

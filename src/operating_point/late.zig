@@ -108,7 +108,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
     if (std.mem.allEqual(newton.Verdict, batch.state.verdicts, .converged)) return;
     const nodes = for (batch.anchors.items) |anchor| {
         if (!anchor.isHeld()) break &.{};
-    } else try adrift.of(gpa, context.circuit);
+    } else try adrift.of(gpa, context.circuit, context.pool, context.site);
     defer gpa.free(nodes);
     for (0..lanes) |lane| {
         if (batch.state.verdicts[lane] == .converged) continue;

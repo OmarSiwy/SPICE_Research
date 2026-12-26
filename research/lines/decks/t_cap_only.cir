@@ -1,0 +1,8 @@
+t
+v1 s 0 dc 0 ac 1 pulse(0 1 0.1n 20p 20p 1 2)
+r1 s a 30
+t1 a 0 b 0 z0=50 td=1n
+c2 b 0 1p
+r2 b 0 1e9
+.tran 20p 8n
+.end
