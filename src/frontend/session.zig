@@ -21,6 +21,7 @@ const core = @import("core");
 const device = @import("device");
 const plan = @import("plan");
 const run = @import("run");
+const small_signal = @import("small_signal");
 const expression = @import("expression.zig");
 const names = @import("names.zig");
 const number = @import("number.zig");
@@ -138,9 +139,11 @@ pub const Asker = struct {
             .sens => {
                 const output, const against = try asker.quantity(cursor);
                 if (cursor.peek() != 0) return asker.refuse(.unsupported, cursor.place(), "the sensitivity of a small signal is not built", .{});
+                const gains = try gainsOf(arena, asker.built);
+                if (small_signal.parameters.count(&asker.built.circuit, gains) == 0) return asker.refuse(.form, control.card, "nothing in this circuit can be varied: a sensitivity is by the value of an R, C, L, V, I, E, F, G or H", .{});
                 // What has charges is a transistor or a diode; the linear sources and the coils have none.
                 for (asker.built.circuit.batches) |batch| if (device.productionOf(device.kindOf(batch)) != null and device.layoutOf(device.kindOf(batch)).site_count > 0) break try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "the sensitivity to what a transistor's or a diode's card says is not given", .{});
-                try asker.sens.append(arena, .{ .output = output, .against = against, .devices = try gainsOf(arena, asker.built) });
+                try asker.sens.append(arena, .{ .output = output, .against = against, .devices = gains });
                 try asker.query("sens", asker.sens.items.len - 1);
             },
             .pz => {

@@ -2716,6 +2716,10 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n\n.model n nmos level=14 version=4.5 zz9 vth0=0.4\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n ic=0.1, 2 zz9 l=1u\n.model n nmos level=1\n.op\n", .form, 3 },
         .{ "t\nv1 a 0 1\nx1 a s foo=1 zz9\n.subckt s p\nr1 p 0 1\n.ends\n.op\n", .ignored, 3 },
+        // Nothing whose value a sensitivity is by: before any point is solved, and beside another card too.
+        .{ "t\nd1 a 0 d\n.model d d\n.sens v(a)\n", .form, 4 },
+        .{ "t\nb1 a 0 v=1\n.op\n.sens v(a)\n", .form, 4 },
+        .{ "t\ns1 a 0 a 0 s\n.model s sw vt=1\n.sens v(a)\n.step temp 0 50 50\n", .form, 4 },
         // One name twice in a body, which ngspice 47 stops at too.
         .{ "t\nv1 a 0 1\nr1 a b 1k\nR1 b 0 1k\n.op\n", .structure, 4 },
         .{ "t\nv1 a 0 1\nx1 a s\n.subckt s p\nc_a_name_of_some_length p 0 1p\nr1 p 0 1\nC_a_name_of_some_Length p 0 1p\n.ends\n.op\n", .structure, 7 },
