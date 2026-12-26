@@ -96,8 +96,7 @@ pub const Waveform = union(enum) {
     pub inline fn get(w: *const Waveform, i: usize) f64 {
         return switch (w.*) {
             .column => |c| c.get(i),
-            // Never inlined: a plain column would save the registers of an expression at every sample.
-            .par => |*p| @call(.never_inline, fold, .{ p.ops, Sample{ .par = p, .i = i } }),
+            .par => |*p| fold(p.ops, Sample{ .par = p, .i = i }),
         };
     }
 };

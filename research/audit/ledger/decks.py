@@ -18,6 +18,12 @@ def measured():
                                  f".meas tran m{k} max v(d) from={k * 0.1}u to={k * 0.3}u\n") + ".end\n")
 
 
+def columns():
+    forms = ("when v(b)=0.4 cross=last", "when v(a)=v(b) fall=last", "trig v(a) val=0.5 rise=3 targ v(b) val=0.5 rise=last", "find v(a) when v(b)=0.3 rise=last", "avg v(b)", "max v(a)", "min_at v(b)", "rms v(b)", "integ v(a)", "deriv v(b) at=0.7m")
+    return ("Fifty measurements of plain columns on one long wave\nv1 in 0 pulse(0 1 1u 0.3u 0.3u 4u 10u)\nr1 in a 1k\nc1 a 0 1n\nr2 a b 2k\nc2 b 0 0.5n\n.tran 10n 1m 0 10n\n"
+            + each(50, lambda k: f".meas tran m{k} {forms[k % 10]}\n") + ".end\n")
+
+
 def cards():
     return ("Four hundred transistors of as many sizes, by formulas, in calls of calls\n.param base=1u step=1n lmin=0.18u wide='base*(1+0.1*sin(3))' slow='1/(1+exp(-2))'\n"
             ".model nch nmos level=1 vto='0.45*slow/0.880797' kp=200u lambda=0.1 gamma=0.4 phi=0.8 tox=4n cgso=0.3n cgdo=0.3n\n.subckt unit d g s w=1u m=1\n"
@@ -85,4 +91,4 @@ def called():
             + each(10_000, lambda k: f"x{k} p{k} p{k + 1} 0 cell w={1 + k % 50} c={1 + k % 7}f\n") + "v1 p1 0 1\n.op\n.end\n")
 
 
-MADE = {f"{one.__name__}.cir": one for one in (poles, measured, cards, coils, names, found, vias, switches, lines, network, coupled, plain, called)}
+MADE = {f"{one.__name__}.cir": one for one in (poles, measured, columns, cards, coils, names, found, vias, switches, lines, network, coupled, plain, called)}
