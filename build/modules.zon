@@ -172,7 +172,11 @@
         .{ .path = "device_noise.zig" },
         // The noise at several ports: Nyquist's theorem on a passive network, ngspice's `.sp` on an amplifier.
         .{ .path = "port_noise.zig" },
+        // One noise source in several rows of a model: by hand, and PSP103 through the four analyses that sum noise.
+        .{ .path = "shared_noise.zig" },
         // What a card leaves out is filled in as ngspice does: single devices of the older models; `-Dmodels=all` has every card.
+        // Every model at rest: its noise against its impedance, and its slopes beside a hair's breadth.
+        .{ .path = "at_rest.zig" },
         .{ .path = "model_defaults.zig" },
         // A pivot under pivtol: what is singular stays so, and a row of tiny conductances is solved, by every member.
         .{ .path = "small_pivots.zig" },

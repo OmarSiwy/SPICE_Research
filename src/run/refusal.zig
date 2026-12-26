@@ -6,6 +6,7 @@
 //! - `pub const Refusal = union(enum)`: why a lane batch did not run.
 //!     - `pub fn ofPath(gpa: Allocator, circuit: *const Circuit, path: Path) Allocator.Error!?Refusal`
 //! - `pub const Path = struct`: what an analysis does not have of a transient's.
+//! - `pub const Unmet = struct`: what a cancelled query waited for.
 
 const Allocator = @import("std").mem.Allocator;
 const core = @import("core");
@@ -13,7 +14,8 @@ const Circuit = core.circuit.Circuit;
 const device = @import("device");
 const exec = @import("exec");
 const plan = @import("plan");
-const Published = @import("solver").integrate.published.Published;
+const solver = @import("solver");
+const Published = solver.integrate.published.Published;
 const Fault = @import("small_signal").changed.Fault;
 const operating_point = @import("operating_point");
 const registry = @import("registry");
@@ -76,3 +78,7 @@ pub const Refusal = union(enum) {
         return null;
     }
 };
+
+/// What a cancelled query waited for: the one that failed, which may be none
+/// of the session's, and of an operating point the row that misses most where its climb gave up.
+pub const Unmet = struct { query: core.Query, unbalanced: ?solver.nonlinear.balance.Missing };

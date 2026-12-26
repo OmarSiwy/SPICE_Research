@@ -1315,6 +1315,50 @@ test "a voltage in products with a zero is no voltage" {
     }
 }
 
+test "a transistor at rest has the slopes it has a picoampere away" {
+    // Oracle: a curve has no corner at zero drain volts, so the impedance there is that beside it, on either side; for BSIM1
+    // to 3 also ngspice 47's of these decks. At rest the drain stands at zero but for rounding, where a tie or a clamp
+    // in a model may hand on another branch's slope. BSIM2 near its threshold goes by the root of the drain's volts, so it is
+    // 1.4e-5 off a picoampere on, in ngspice too.
+    var wrong: u32 = 0;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, []const u8, ?f64 }{
+        .{ "mos1", "nmos level=1 vto=-1 kp=100u", null },
+        .{ "mos2", "nmos level=2 vto=-1 kp=100u tox=20n", null },
+        .{ "mos3", "nmos level=3 vto=-1 kp=100u tox=20n", null },
+        .{ "bsim1", "nmos level=4 vfb=-1.5 phi=0.7 k1=0.5 muz=600 mus=650 tox=0.02 vdd=5 n0=200", 2989.654 },
+        .{ "bsim1", "pmos level=4 vfb=-1.527 phi=0.622 k1=0.344 k2=0.0037 muz=567.8 mus=692 tox=0.0459 vdd=5 u0=0.0154 u1=0.0716 n0=200", 3269.855 },
+        // With a weak inversion ngspice's written-out conductance is not its current's slope there, "to prevent blow up at Vds=0" (`b1eval.c`).
+        .{ "bsim1", "nmos level=4 vfb=-1.5 phi=0.7 k1=0.5 muz=600 mus=650 tox=0.02 vdd=5 n0=1.4", null },
+        .{ "bsim2", "nmos level=5 vfb=-2 phi=0.7 k1=0.5 mu0=600 tox=0.02 vdd=5 vgg=5 vbb=-5", 2670.76 },
+        .{ "bsim2", "nmos level=5 vfb=-1.094 phi=0.849 k1=0.513 k2=0.0205 mu0=679.2 tox=0.0184 vdd=5 vgg=5 vbb=-5 n0=1.621 u10=0.0365", 9168.0864 },
+        .{ "bsim3", "nmos level=8 version=3.3 vth0=-1 tox=10n rdsw=500", 2441.188 },
+        .{ "bsim3", "nmos level=8 version=3.3 vth0=-1 tox=10n rdsw=2000", null },
+        .{ "bsim3", "nmos level=8 version=3.3.0 vth0=-0.173 tox=4.906n u0=235 k1=0.455 a0=0.72 pclm=1.4", 3592.963 },
+        .{ "bsim4va", "nmos level=54 version=4.8 vth0=-1 toxe=5n u0=0.04 rdsw=300", null },
+    }) |model| {
+        const is_built = inline for (@typeInfo(device.Kind).@"enum".field_names) |name| {
+            if (std.mem.eql(u8, name, model[0])) break true;
+        } else false;
+        if (!is_built) continue;
+        var ohms: [3]f64 = undefined;
+        for (&ohms, [_][]const u8{ "0", "1p", "-1p" }) |*one, current| {
+            const deck = "rest\ni1 0 d dc {s} ac 1\nrd d 0 10k\nrg g 0 2k\nrs s 0 3k\nrb b 0 4k\nm1 d g s b n w=20u l=1u\n.model n {s}\n.ac lin 1 1 1\n";
+            const table = (try answer(arena.allocator(), try arena.allocator().print(deck, .{ current, model[1] }))).results[0];
+            const column = for (table.varnames, 0..) |name, at| {
+                if (std.mem.eql(u8, name, "v(d)")) break at;
+            } else return error.NoColumn;
+            one.* = table.data[2 * column];
+        }
+        const beside = (ohms[1] + ohms[2]) / 2;
+        if (std.math.approxEqRel(f64, beside, ohms[0], 2e-5) and std.math.approxEqRel(f64, model[2] orelse ohms[0], ohms[0], 3e-6)) continue;
+        std.debug.print("{s}: {d} ohms at rest, {d} beside it, ngspice {?d}\n", .{ model[1], ohms[0], beside, model[2] });
+        wrong += 1;
+    }
+    try testing.expectEqual(0, wrong);
+}
+
 test "a resistor told to be quiet makes no noise and carries the same current" {
     // Oracle: by hand. 1 k above and two of 2 k below: at the output half the power is the first's and a quarter each
     // of the others', so the density without both of them is sqrt(1/2) of the whole and without one sqrt(3/4).
@@ -1392,6 +1436,39 @@ test "an all-pass lattice has its zero in the right half, whichever node comes f
         for ([_]f64{ -1e6, -1e6, -1e6, 1e6 }, 0..) |root, at| try testing.expectApproxEqRel(root, told.results[0].data[2 * at], 1e-6);
         try testing.expectApproxEqRel(@sqrt(8 * 1.380649e-23 * 300.15 * 1e3), try last(told.results[1], "onoise_spectrum"), 1e-6);
     };
+}
+
+test "a five-transistor amplifier and one of two ports are ngspice's at the options a deck has" {
+    // Oracle: ngspice 47 on these decks at reltol=1e-9, abstol=1e-17 and vntol=1e-12; its `.sens` takes a difference, which
+    // leaves 1e-6. Ours run at the options a user gets, which no other test of these four on a circuit that bends does.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const models = ".model n nmos level=54 version=4.8 vth0=0.35 toxe=2.5n u0=0.03\n.model p pmos level=54 version=4.8 vth0=-0.35 toxe=2.5n u0=0.01\n";
+    const amplifier = "amplifier\n" ++ models ++ "vdd vdd 0 1.2\nvcm cm 0 0.7\nvin ip cm dc 1m ac 1\nvim im cm 0\nvb nb 0 0.5\nm1 x ip t 0 n w=10u l=0.2u\n" ++
+        "m2 o im t 0 n w=10u l=0.2u\nm3 x x vdd vdd p w=20u l=0.2u\nm4 o x vdd vdd p w=20u l=0.2u\nm5 t nb 0 0 n w=10u l=0.4u\nr1 o f 10k\nr2 f 0 90k\n" ++
+        ".tf v(o,x) vin\n.sens v(o,x)\n.noise v(o,x) vin dec 1 1k 1g\n";
+    const told = try answer(arena.allocator(), amplifier);
+    try testing.expectApproxEqRel(13.56631713, try last(told.results[0], "transfer_function"), 1e-6);
+    try testing.expectApproxEqRel(77643.44425, try last(told.results[0], "output_impedance_at_v(o,x)"), 1e-6);
+    for ([_][]const u8{ "vdd", "vin", "vb", "r1", "r2" }, [_]f64{ 0.4721084644, 13.56631713, 2.950431923, 1.6077408e-6, 1.6077408e-6 }) |name, size| {
+        errdefer std.debug.print("{s}\n", .{name});
+        try testing.expectApproxEqRel(size, @abs(try last(told.results[1], name)), 2e-6);
+    }
+    const noise = told.results[2];
+    const densities = [_]f64{ 2.7575967645e-6, 8.8273995168e-7, 3.1099577664e-7, 1.6868185243e-7, 1.4357816017e-7, 5.8998832513e-8, 5.9377411447e-9 };
+    try testing.expectEqual(densities.len, noise.npoints);
+    for (densities, 0..) |density, point| {
+        try testing.expectEqualStrings("onoise_spectrum", noise.varnames[1]);
+        try testing.expectApproxEqRel(density, noise.data[point * noise.varnames.len + 1], 1e-6);
+    }
+    const ports = try answer(arena.allocator(), "ports\n" ++ models ++ "v1 a 0 dc 0.8 ac 1 portnum 1 z0 50\nv2 b 0 dc 1 portnum 2 z0 50\nm1 b a 0 0 n w=20u l=0.2u\nc1 a b 20f\n.sp lin 1 1g 1g\n");
+    const table = ports.results[0];
+    for ([_][]const u8{ "s_1_1", "s_1_2", "s_2_1", "s_2_2" }, [_][2]f64{ .{ 0.996015976, -0.0804557029 }, .{ 0.0017351186, 0.0289793425 }, .{ -0.679198522, 0.0774777384 }, .{ 0.963480155, -0.048197842 } }) |name, parts| {
+        const column = for (table.varnames, 0..) |varname, at| {
+            if (std.mem.eql(u8, varname, name)) break at;
+        } else return error.NoColumn;
+        for (parts, 0..) |part, which| try testing.expectApproxEqAbs(part, table.data[2 * column + which], 1e-6);
+    }
 }
 
 test "zeros where there are none are an answer, and written as one beside the others" {
@@ -2281,6 +2358,35 @@ test "a sensitivity is by what the card says, and a gain has one" {
     try testing.expectEqual(@as(usize, 12), result.varnames.len);
 }
 
+test "a node whose conductance is nothing at rest keeps its charge, and the deck's user is told its name" {
+    // Oracle: by hand. The clock is at 0 V at rest, so the source is no conductance at any volts of `x`: two capacitors divide
+    // 1 V there, 1 pF and 3 pF, or nothing charges the one. The clock then empties `x` into ground, or fills it from 1 V.
+    // ngspice 47 has the same volts by its transient op, 1.9e-6 V off where it divides. A quarter of a turn on, the conductance is there.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, f64, []const u8, bool }{
+        .{ "c2 vdd x 3p\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\n", 0.75, "sin(0 1 1meg)", true },
+        .{ "b1 x 0 i='v(x)*1m*max(0,v(lo))'\n", 0, "sin(0 1 1meg)", true },
+        .{ "b1 vdd x i='v(vdd,x)*1m*max(0,v(lo))'\n", 0, "sin(0 1 1meg)", true },
+        .{ "g1 0 y x 0 1\nr2 y 0 1k\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\n", 0, "sin(0 1 1meg)", true },
+        // A source of gain one: from held nodes it holds `y`, which is not named; from `x` it has `y` stray with it.
+        .{ "e1 y vdd lo 0 1\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\n", 0, "sin(0 1 1meg)", true },
+        .{ "e1 y vdd x 0 1\nr2 y 0 1k\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\n", 0, "sin(0 1 1meg)", true },
+        .{ "b1 vdd x i='v(vdd,x)*1m*max(0,v(lo))'\n", 1, "sin(0 1 1meg 0 0 90)", false },
+    }) |case| for ([_][]const u8{ ".op", ".dc vdd 1 1 1", ".tran 1n 2u" }) |card| {
+        errdefer std.debug.print("{s}{s} {s}\n", .{ case[0], case[2], card });
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const answers = try answerWith(arena.allocator(), &notes, try std.fmt.allocPrint(arena.allocator(), "hangs\nvdd vdd 0 1\nvl lo 0 {s}\n{s}c1 x 0 1p\n{s}\n", .{ case[2], case[0], card }));
+        try testing.expectEqual(.complete, answers.statuses[0]);
+        const result = answers.results[0];
+        const column = for (result.varnames, 0..) |name, at| (if (std.mem.eql(u8, name, "v(x)")) break at) else unreachable;
+        try testing.expectApproxEqAbs(case[1], result.data[column], 1e-6);
+        const said = for (notes.rows.items) |note| (if (std.mem.find(u8, note.text, "no DC current reaches x:") != null) break true) else false;
+        try testing.expectEqual(case[3], said);
+    };
+}
+
 test "beside a node that strays none is named that a source of gain one sets from held ones" {
     // Oracle: by hand. `e` from `x` to `a` by `b` says v(x) = v(a) + v(b) where its gain is one: x and a may move together, and so may x and b, and with
     // a and b on resistors neither can. Where the other end of it strays, or what it reads does and nothing loads x, x strays with that one.
@@ -2421,7 +2527,7 @@ test "what cannot run is refused by name and line" {
     defer tells = true;
     const Case = struct { []const u8, frontend.Code, u32 };
     for ([_]Case{
-        .{ "t\nl1 a 0 1\nb1 b 0 v=i(l1)\n.op\n", .unknown, 3 },
+        .{ "t\nr1 a 0 1\nb1 b 0 v=i(r1)\n.op\n", .unknown, 3 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\nm2 a a 0 n l=1u w=1u\n.model n nmos level=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nv2 b 0 {1+i(v1)}\n.op\n", .unsupported, 3 },
         .{ "t\n.tran 1p 5n\n.end\n", .form, 1 },

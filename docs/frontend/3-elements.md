@@ -40,7 +40,7 @@ l1 a b 1n
 
 The value at temperature T is `value * (1 + tc1 (T - 27) + tc2 (T - 27)^2)`. `m=2` is two of them side by side. With a `.model` of type `r`, a resistance comes from a sheet resistance and a size: `rsh * l / w`. A capacitor does the same with `cj` and `cjsw`. A resistor's model may give it 1/f noise too, `kf`, `af`, `ef`, `lf` and `wf`; its area is that of the `l=` and `w=` on the element, less `short` and `narrow` on both sides.
 
-`noisy=0` gives a resistor that makes no thermal noise: a load you want left out of a `.noise`.
+`tce=9` is `1.01^(9 (T - 27))` in the place of `tc1` and `tc2`. `noisy=0`, or `t_abs=-273.15` in its `.model`, gives a resistor that makes no thermal noise: a load you want left out of a `.noise`.
 
 The value of an R or a C may follow voltages: `r='100+20*abs(v(a,b))'`, more on that [below](#b-and-values-that-follow-the-circuit). Where the voltage stands only in products with a zero it is gone and the value is a number, as in the resistors of GlobalFoundries' 180 nm kit, `r='r0*(1+k1*v(a,b))'` with `k1=0`. A `.step` that gives `k1` another value is refused.
 
@@ -236,9 +236,11 @@ Operating Point: 1 point
   i(b1)                    -1.000000e-3
 ```
 
-`poly(2)` says that two voltages follow, then come the coefficients: of 1, of `a`, of `b`, of `a^2`, `ab`, `b^2`, then of the cubes. So `e1` is `1 + 2a + 3b + ab/2`. An `F` or an `H` names voltage sources instead of nodes, up to 64 controls either way. **One coefficient alone is a constant here and in ngspice, and the slope in SPICE 2 and HSPICE**; a warning says so.
+`poly(2)` says that two voltages follow, then come the coefficients: of 1, of `a`, of `b`, of `a^2`, `ab`, `b^2`, then of the cubes. So `e1` is `1 + 2a + 3b + ab/2`. An `F` or an `H` names voltage sources instead of nodes, up to 64 controls either way. **One coefficient alone is a constant here, as in ngspice up to 44, and the slope in SPICE 2 and HSPICE**; later ngspices refuse it, and a warning says so.
 
-A `table` goes from left to right through its pairs, up to 15 of them, in straight lines, and stays level past the ends. As in ngspice each corner is rounded, over a tenth of the shorter line beside it. `e2 z 0 a b table=(-5,-1, 0,0, 5,1)` is another way to write `e2`; there a corner takes a thousandth.
+A `table` goes from left to right through its pairs, in straight lines, and stays level past the ends. As in ngspice each corner is rounded, over a tenth of the shorter line beside it, so at the corner itself it misses the pair by a quarter of that width times the change of the slope. `e2 z 0 a b table=(-5,-1, 0,0, 5,1)` is another way to write `e2`; there a corner takes a thousandth.
+
+An op-amp that rings needs finer steps than the default gives. ngspice sets `trtol=1` by itself for a deck with `poly`, `table` or PSpice's switch and is nearer the truth there: an OPA1611 with little damping was 0.24 V off here and 0.02 V there. Say `.option trtol=1`, or `reltol=1e-6`, at which both were within a millivolt.
 
 An ideal amplifier is an E with a large gain. Give it a real one, 1e5 and not 1e12, and the solver will thank you.
 
@@ -264,7 +266,7 @@ Operating Point: 1 point
   i(b1)                    -4.000000e-3
 ```
 
-A `B` gives volts (`v=`) or amperes (`i=`, from its first node through itself to its second) by a formula of the circuit's voltages, `v(a)` or `v(a,b)`, and of the currents of voltage sources in the same body, `i(v1)`. `E` with `value={...}` or `vol='...'` and `G` with `value={...}` or `cur='...'` do the same. After the formula may stand `m`, `tc1`, `tc2`, `temp`, `dtemp` and `reciproctc`. All of ngspice's functions but `pwl`, `table` and the ones that round (`nint`, `int`) are known. A formula holds 8 nodes and currents, 64 operations and 32 numbers. It may not follow the time. The current of a coil or an `E` is asked for with an ammeter, a `V` of 0 volts in series. Each source whose current a formula or a `poly` follows costs the solver four unknowns, however many follow it; a voltage costs none.
+A `B` gives volts (`v=`) or amperes (`i=`, from its first node through itself to its second) by a formula of the circuit's voltages, `v(a)` or `v(a,b)`, and of currents, `i(v1)`. `E` with `value={...}` or `vol='...'` and `G` with `value={...}` or `cur='...'` do the same. After the formula may stand `m`, `tc1`, `tc2`, `temp`, `dtemp` and `reciproctc`. All of ngspice's functions but `pwl`, `table` and the ones that round (`nint`, `int`) are known. A formula may be of any length. It may not follow the time. `i(x)` is the current through a `V`, `E`, `H`, `L` or `B` of the same body, from its first node to its second; for any other element put a `V` of 0 volts in series. Each element whose current a formula or a `poly` follows costs the solver four unknowns, however many follow it; a voltage costs none. So does each part of a formula that is too long for one source, 64 operations, 32 numbers or 8 nodes: two unknowns.
 
 A build that names its models itself needs `bsource`, `bsource_i` and `bsource_q` among them; a plain one has all three.
 
@@ -304,6 +306,8 @@ period              =  8.558716e-07 targ=  2.404898e-06 trig=  1.549026e-06
 By hand the period is 855.878 ns. A time step ends where a control passes its level, so the turn is not late by a step.
 
 A `W` follows the current of a voltage source as `F` does, and its `.model name csw(it= ih= ron= roff=)` takes amperes. `ron` is 1 ohm unless given, `roff` 1e12. An operating point that finds the control between the two levels has the switch open; `on` closes an `S` there, and does nothing for a `W`, as in ngspice 47. With `vh` negative a switch turns when its control enters the band, from either side, as ngspice's does.
+
+**PSpice's switch is another one.** With `.model name vswitch(ron= roff= von= voff=)` the resistance goes smoothly from `roff` to `ron` while the control goes from `voff` to `von`, by the cubic of PSpice's manual, and it remembers nothing. Without them it is 1 ohm, 1 megohm, 1 V and 0 V. The kind with `vt` and `vh` is refused: write an `sw`. ngspice in its PSpice mode has the same resistance, but between the two voltages a small signal that is not the slope of it: 245 for -17 at the middle of a relay.
 
 Give a switch that moves its own control some `vh`: without it there is no answer to find. `.dc` over a switch with `vh` is refused, for the points of a sweep do not know where the one before left it.
 

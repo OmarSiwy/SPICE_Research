@@ -45,12 +45,13 @@ pub const Flicker = struct { coefficient: f64, current: f64, frequency: f64, are
 /// What a `.model` of a letter may say: what is read here, and what ngspice
 /// reads and this does not.
 const models = [_]struct { u8, []const []const u8, []const []const u8 }{
-    .{ 'r', &.{ "type", "level", "r", "res", "rsh", "narrow", "dw", "short", "dlr", "tc1", "tc1r", "tc2", "tc2r", "tnom", "defw", "w", "l", "bv_max", "kf", "af", "lf", "wf", "ef", "temp", "dtemp" }, &.{"tce"} },
+    .{ 'r', &.{ "type", "level", "r", "res", "rsh", "narrow", "dw", "short", "dlr", "tc1", "tc1r", "tc2", "tc2r", "tnom", "defw", "w", "l", "bv_max", "kf", "af", "lf", "wf", "ef", "temp", "t_abs", "dtemp", "tce" }, &.{} },
     .{ 'c', &.{ "type", "level", "cap", "cj", "cox", "cjsw", "capsw", "defw", "w", "defl", "l", "narrow", "short", "tc1", "tc2", "tnom", "bv_max", "temp", "dtemp" }, &.{ "del", "di", "thick" } },
     .{ 'l', &.{ "type", "level", "ind", "inductance", "tc1", "tc2", "tnom", "temp", "dtemp" }, &.{ "csect", "dia", "length", "nt", "mu" } },
     .{ 'u', &.{ "type", "level", "k", "fmax", "rperl", "cperl", "isperl", "rsperl" }, &.{} },
     .{ 'o', &.{ "type", "level", "r", "l", "g", "c", "len", "rel", "abs", "compactrel", "compactabs" }, &.{} },
     .{ 'y', &.{ "type", "level", "r", "l", "g", "c", "length" }, &.{} },
+    .{ 's', &.{ "type", "ron", "roff", "von", "voff" }, &.{ "vt", "vh", "td" } },
 };
 
 const Key = enum { r, resistance, q, c, cap, capacitance, inductance, l, w, tc, tc1, tc2, tce, m, scale, temp, dtemp, ic, noisy, noise, bv_max, nt, ac };
@@ -61,6 +62,8 @@ const Given = struct {
     width: ?f64 = null,
     first: ?f64 = null,
     second: ?f64 = null,
+    /// Percent a degree, in the place of the two.
+    exponential: ?f64 = null,
     parallel: f64 = 1,
     scale: f64 = 1,
     /// How much warmer than the circuit it is, or, before that, its own temperature.
@@ -177,7 +180,10 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
             .bv_max, .nt => {},
             .temp => given.own = worth,
             .ac => return refuse(evaluator, .unsupported, item.place, "a value of its own for small signals is not built", .{}),
-            .tce => return refuse(evaluator, .unsupported, item.place, "an exponential temperature coefficient is not built", .{}),
+            .tce => {
+                if (letter != 'r') return refuse(evaluator, .unsupported, item.place, "an exponential temperature coefficient is a resistor's", .{});
+                given.exponential = worth;
+            },
         }
     }
     if (around.moved_to != null) {
@@ -187,12 +193,14 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
     const at_nominal = value orelse given.ofModel(letter, model) orelse return refuse(evaluator, .value, place, "neither this element nor a model gives it a value", .{});
     const nominal = worthOf(model, &.{"tnom"}) orelse around.settings.nominal;
     // A temperature of its own leaves no room for a difference.
-    const own = given.own orelse worthOf(model, &.{"temp"});
+    const own = given.own orelse worthOf(model, &.{ "temp", "t_abs" });
     const celsius = own orelse around.settings.temperature + (given.warmer orelse worthOf(model, &.{"dtemp"}) orelse 0);
     const above = celsius - nominal;
     const first = given.first orelse worthOf(model, &.{ "tc1", "tc1r" }) orelse 0;
     const second = given.second orelse worthOf(model, &.{ "tc2", "tc2r" }) orelse 0;
+    const exponential = given.exponential orelse if (letter == 'r') worthOf(model, &.{"tce"}) else null;
     if (is_charge or isFollowing(at_nominal)) {
+        if (given.exponential != null) return refuse(evaluator, .unsupported, place, "an exponential temperature coefficient beside a formula of the circuit is not built", .{});
         if (given.start != null) try evaluator.notes.warn(&evaluator.outline.files, .ignored, place, "the 'ic' of an element whose value is a formula of the circuit is left out, as ngspice does: give its node with .ic", .{});
         // ngspice's B source in its place stands at the circuit's temperature, whatever the element says, and has the
         // coefficients of the element's own line (`inpcom.c`, `eval_tc`).
@@ -201,7 +209,7 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
         const factor = (change + 1) * given.scale;
         return .{ .amount = at_nominal, .factor = if (letter == 'c') factor * given.parallel else factor / given.parallel, .is_noisy = given.is_noisy, .is_charge = is_charge, .is_elsewhere = own != null or (given.warmer orelse 0) != 0, .is_tempered = change != 0, .loses_model = (second * above + first) * above != 0 and given.first == null and given.second == null };
     }
-    const tempered = (second * above + first) * above + 1;
+    const tempered = if (exponential) |percent| std.math.pow(f64, 1.01, percent * above) else (second * above + first) * above + 1;
     const whole = at_nominal * tempered * given.scale;
     return .{ .amount = if (letter == 'c') whole * given.parallel else whole / given.parallel, .quiet = given.quiet, .share = tempered * given.scale / given.parallel, .celsius = celsius, .start = given.start, .flicker = if (letter == 'r') given.flickerOf(model) else null };
 }

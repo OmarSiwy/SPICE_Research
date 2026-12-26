@@ -1,0 +1,32 @@
+t
+vi ip 0 0.267
+eref r 0 z 0 1
+rz z 0 1k
+g1 r a ip in 119m
+ra a r 100k
+g2 r b a r 33u
+rb b r 10meg
+e3 h r b r 100k
+r9 h m 1
+r10 m r 1u
+go 0 o m r 1m
+ro o 0 1k
+d1 o 0 d
+d2 b r d
+q1 a2 in e 0 n
+re e 0 100k
+ra2 a2 r 1meg
+.model d d is=1e-15
+.model n npn level=1 bf=1e6
+rf o in 10k
+rg in 0 10k
+ca a a3 1u
+rc a3 r 1k
+g4 r y a3 r 100
+ry y r 1
+cy y y2 10f
+r2 y2 r 100
+g5 r w y2 r 10
+rw w r 1
+.tran 5n 1u
+.end

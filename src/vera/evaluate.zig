@@ -23,7 +23,7 @@
 //!     - `pub fn inside(model: *const V.Model, chunk: *const abi.Chunk) void`
 //! - `pub fn instanceOf(comptime V: type, values: *const [Tables(V).value_count]f64) V.Instance`: VerA's instance at the core's values.
 //! - `pub fn multiplier(comptime V: type, instance: V.Instance) f64`: the instance's `$mfactor`.
-//! - `pub fn density(comptime V: type, instance: V.Instance, is_flicker: bool, term: vera.PsdTerm) struct { density: f64, exponent: f64 }`: one noise generator's.
+//! - `pub fn densities(comptime V: type, x: [Tables(V).unknown_count]f64, model: *const V.Model, instance: V.Instance, outputs: [*]const [*]f64, element: usize) void`: every noise generator's density and exponent.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -49,15 +49,12 @@ pub fn Evaluation(comptime V: type) type {
     const n = T.unknown_count;
     const deriv_reads: u64 = if (@hasDecl(V, "deriv_reads")) V.deriv_reads else T.all;
     const ddx_reads: u64 = if (@hasDecl(V, "ddx_reads")) V.ddx_reads else T.all;
-    const noise_reads: u64 = if (@hasDecl(V, "noise_ddx_reads")) V.noise_ddx_reads else ddx_reads;
     return struct {
         /// VerA's reference family with a lane per unknown the body
         /// differentiates by, the card's collapse applied by the circuit.
         const Full = vera.RefFamily(f64, &laneTable(n, deriv_reads), .{ .collapse_applied = true });
         /// The same with only the lanes `ddx` reads: values bit-equal to `Full`'s.
         const Plain = vera.RefFamily(f64, &laneTable(n, ddx_reads), .{ .collapse_applied = true });
-        /// Those a density's `ddx` reads.
-        const Slopes = vera.RefFamily(f64, &laneTable(n, noise_reads), .{ .collapse_applied = true });
         /// No lane: the hooks that read values only. A `ddx` is 0 here without a word.
         const Bare = vera.RefFamily(f64, &laneTable(n, 0), .{ .collapse_applied = true });
 
@@ -140,13 +137,7 @@ pub fn Evaluation(comptime V: type) type {
             assert(chunk.first <= chunk.end);
             for (chunk.first..chunk.end) |element| {
                 const values = valuesAt(chunk.inputs + n, element);
-                const instance = instanceOf(V, &values);
-                const terms = V.noisePsd(Slopes, pointAt(chunk.inputs, element), model, &instance, noise_sim);
-                inline for (T.generator_list, 0..) |index, k| {
-                    const given = density(V, instance, V.noise_gens[index].kind == .flicker, terms[index]);
-                    chunk.outputs[k][element] = given.density;
-                    chunk.outputs[T.generator_list.len + k][element] = given.exponent;
-                }
+                densities(V, pointAt(chunk.inputs, element), model, instanceOf(V, &values), chunk.outputs, element);
             }
         }
 
@@ -297,18 +288,36 @@ pub fn multiplier(comptime V: type, instance: V.Instance) f64 {
     return if (@hasField(V.Instance, "mfactor")) instance.mfactor else 1;
 }
 
+/// Writes the density and the exponent of every generator of one device at
+/// `x` into its columns, for the device's entry and its kernels' alike. A
+/// density that reads a slope has its lane: without one a `ddx` is 0, and
+/// nothing says so.
+pub fn densities(comptime V: type, x: [Tables(V).unknown_count]f64, model: *const V.Model, instance: V.Instance, outputs: [*]const [*]f64, element: usize) void {
+    const T = Tables(V);
+    const reads: u64 = if (@hasDecl(V, "noise_ddx_reads")) V.noise_ddx_reads else if (@hasDecl(V, "ddx_reads")) V.ddx_reads else T.all;
+    const Slopes = vera.RefFamily(f64, &laneTable(T.unknown_count, reads), .{ .collapse_applied = true });
+    const terms = V.noisePsd(Slopes, x, model, &instance, noise_sim);
+    inline for (T.generator_list, 0..) |index, k| {
+        const given = density(V, instance, V.noise_gens[index].kind == .flicker, terms[index]);
+        // Rows of one source add as amplitudes, and a root of the density has no sign but this.
+        outputs[k][element] = if (comptime T.shared(index)) std.math.copysign(given.density, terms[index].coeff) else given.density;
+        outputs[T.generator_list.len + k][element] = given.exponent;
+    }
+}
+
+// ---- private ----
+
 /// One generator's density, `coeff^2` times its power times the multiplier,
 /// at 1 Hz for a flicker one, and its exponent. A flicker power may be
 /// negative, which is the sign of its contribution (LRM 4.6.4.2) and not of a
 /// density. NaN for a correlated term, or one of both shapes (M10, NO2).
-pub fn density(comptime V: type, instance: V.Instance, is_flicker: bool, term: vera.PsdTerm) struct { density: f64, exponent: f64 } {
+fn density(comptime V: type, instance: V.Instance, is_flicker: bool, term: vera.PsdTerm) struct { density: f64, exponent: f64 } {
     const scale = multiplier(V, instance) * term.coeff * term.coeff;
     const held = term.corr_with == null and (if (is_flicker) term.white else term.flicker) == 0;
     const power = if (!held) std.math.nan(f64) else if (is_flicker) @abs(term.flicker) else term.white;
-    return .{ .density = scale * power, .exponent = if (is_flicker) term.ef else 0 };
+    // A source whose statement did not run is silent, whatever its power is without what the statement asks for.
+    return .{ .density = if (term.coeff == 0) 0 else scale * power, .exponent = if (is_flicker) term.ef else 0 };
 }
-
-// ---- private ----
 
 /// A `RefFamily` lane table over `n` unknowns: unknown `u` carried as lane
 /// `u` when `carried` holds it.
