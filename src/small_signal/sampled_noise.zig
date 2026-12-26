@@ -65,7 +65,9 @@ pub const Run = struct {
 
 /// The variance asked for.
 pub const Question = struct {
-    output: u32,
+    output: core.UnknownId,
+    /// The node its volts are measured against; `.none` for ground.
+    against: core.UnknownId = .none,
     /// Seconds, after the run's first point and not after its last.
     instant: f64,
     /// The error each interval may leave, over what it adds.
@@ -118,7 +120,8 @@ pub fn variance(comptime T: type, gpa: Allocator, context: anytype, run: Run, qu
     @memset(shares, 0);
     const n = run.unknowns;
     @memset(sweep.carried, 0);
-    sweep.carried[question.output] = 1;
+    sweep.carried[question.output.index()] = 1;
+    if (question.against != .none) sweep.carried[question.against.index()] = -1;
     var largest: f64 = 1;
     var total: f64 = 0;
     var now = question.instant;

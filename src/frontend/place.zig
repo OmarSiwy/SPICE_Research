@@ -52,6 +52,8 @@ pub const hidden = 1;
 pub const Names = struct {
     sources: []const Named,
     resistors: []const []const u8 = &.{},
+    /// Per resistor its ohms over those its card says.
+    shares: []const f64 = &.{},
     grounded: []const []const u8 = &.{},
     coupling: []const []const u8 = &.{},
     /// Per batch of the circuit its instances; empty for a batch nobody asks of.
@@ -140,6 +142,7 @@ const Placer = struct {
     signals: std.ArrayList(Source) = .empty,
     /// The names of the passive elements, where the settings ask for them.
     resistors: std.ArrayList([]const u8) = .empty,
+    shares: std.ArrayList(f64) = .empty,
     grounded: std.ArrayList([]const u8) = .empty,
     coupling: std.ArrayList([]const u8) = .empty,
     /// Per card the names of its elements, and last the coils'.
@@ -176,7 +179,9 @@ const Placer = struct {
                 try placer.fault(.unsupported, place, "{e} ohms: the engine takes a positive resistance", .{ohms});
             } else {
                 placer.builder.resistor(a, b, least);
-                if (placer.elaborator.settings.names) try placer.resistors.append(placer.elaborator.kept, try placer.nameAt(place));
+                if (!placer.elaborator.settings.names) continue;
+                try placer.resistors.append(placer.elaborator.kept, try placer.nameAt(place));
+                try placer.shares.append(placer.elaborator.kept, if (variant.shares.len > 0) variant.shares[which] else 1);
             }
         }
         const capacitors = template.of('c');
@@ -385,13 +390,13 @@ const Placer = struct {
         if (half < 0) try placer.turns.append(placer.elaborator.kept, .{ .node = control, .volts = middle + half, .start = start });
     }
 
-    /// Puts the card that stands for a resistor or a capacitor where `carried` has one; whether it has.
+    /// Puts the card that stands for a resistor or a capacitor, or beside it, where `carried` has one; whether it stands for it.
     fn carries(placer: *Placer, carried: []const elaborate.Placed, row: usize, ends: [2]NodeId, nodes: Nodes, place: Place) Error!bool {
         if (carried.len == 0 or carried[row].card == outlines.none) return false;
         // No current ever flows between a node and itself.
         const placed = carried[row];
         if (placed.is_formula) try placer.putFormula(placed, ends, nodes, place) else try placer.device(placed, &.{ ends[0], ends[1], ends[0], ends[1] }, place, false);
-        return true;
+        return !placed.is_beside;
     }
 
     /// A source that computes a formula: its two ends, the nodes it follows, and ground for the rest.
@@ -592,6 +597,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
     return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .turns = placer.turns.items, .ports = placer.impedances.items, .names = .{
         .sources = placer.sources.items,
         .resistors = placer.resistors.items,
+        .shares = placer.shares.items,
         .grounded = placer.grounded.items,
         .coupling = placer.coupling.items,
         .devices = devices,

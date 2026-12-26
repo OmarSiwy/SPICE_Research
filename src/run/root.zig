@@ -357,7 +357,7 @@ const Spine = struct {
                 const strays = if (@hasField(A.Params, "alternating")) for (view.lanes) |lane| {
                     if (rows[spine.row_queries[lane.index()].params].alternating != null) break true;
                 } else false else A.family == .periodic;
-                if (Refusal.ofPath(spine.gpa, spine.session.circuit, strays, @hasDecl(A, "sweeps")) catch return .out_of_memory) |why| return why;
+                if (Refusal.ofPath(spine.gpa, spine.session.circuit, .{ .strays = strays, .sweeps = @hasDecl(A, "sweeps"), .drops_positions = @hasDecl(A, "drops_positions") }) catch return .out_of_memory) |why| return why;
                 // Ifs up: a card where none opens, or a linear solver without the codes the
                 // analysis needs, is refused; then the plan picks the linear solver.
                 if (placed.where.evaluate != .cpu and !exec.capability(placed.where.evaluate).available()) return .{ .pin = .{ .field = .evaluate, .cause = error.PinUnavailable } };

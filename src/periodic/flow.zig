@@ -349,7 +349,7 @@ pub fn Flow(comptime T: type) type {
         fn stampSources(flow: *Self, context: anytype, site: assembly.Site) void {
             const scope = probe.begin(site.io);
             const sources = context.circuit.voltage_sources;
-            waveform.valuesAt(sources.shapes, sources.parameter_starts, sources.parameters, flow.times, flow.held, flow.held_volts, flow.volts);
+            waveform.steadyValuesAt(sources.shapes, sources.parameter_starts, sources.parameters, flow.times, flow.held, flow.held_volts, flow.volts);
             T.stampSources(context.system, &flow.planes, flow.base, flow.volts);
             probe.end(scope, site.io, site.ledger, site.worker, site.query, .stamp_linear, flow.volts.len);
         }

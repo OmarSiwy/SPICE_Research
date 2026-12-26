@@ -27,7 +27,7 @@
 //! - `pub fn kindOf(batch: Batch) Kind`: the model of a circuit batch.
 //! - `pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool`: whether its gate charge is a sum along a path.
 //! - `pub fn hasHysteresis(batch: Batch) bool`: whether it is of switches that remember.
-//! - `pub fn holdsDigitalState(whole: *const circuit.Circuit) bool`: whether it has digital primitives or switches.
+//! - `pub fn holdsPosition(batch: Batch) bool`: whether it is of digital primitives or switches.
 //! - `pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model`: its card, typed.
 //! - `pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) Merges`: the unknowns a card merges or grounds.
 //! - `pub fn dcPatternOf(batch: Batch, rows: []u64) void`: its card's DC pattern, per row.
@@ -280,14 +280,11 @@ pub fn hasHysteresis(batch: Batch) bool {
     return isSwitch(batch) and (parameterOf(batch, "vh") catch return true) != 0;
 }
 
-/// Whether `whole` holds a model whose position moves along a run: the
+/// Whether `batch` is of a model whose position moves along a run: the
 /// digital primitives, hand-written with a `State`, and switches.
-pub fn holdsDigitalState(whole: *const circuit.Circuit) bool {
-    for (whole.batches) |batch| {
-        const kind = kindOf(batch);
-        if (isSwitch(batch) or models.handWrittenOf(kind) != null and models.layoutOf(kind).state_count > 0) return true;
-    }
-    return false;
+pub fn holdsPosition(batch: Batch) bool {
+    const kind = kindOf(batch);
+    return isSwitch(batch) or models.handWrittenOf(kind) != null and models.layoutOf(kind).state_count > 0;
 }
 
 /// The card of `batch` as the hand-written model's own struct.

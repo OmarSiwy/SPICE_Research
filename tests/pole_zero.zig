@@ -25,7 +25,8 @@ const pz = analyses.Module(.pz);
 const Complex = std.math.Complex(f64);
 
 /// A ladder's section: a series branch of `ohms` and `henries`, `farads` to ground.
-const Section = struct { ohms: f64, henries: f64 = 0, farads: f64 };
+/// `slow` farads stand behind 1 kohm at the middle node.
+const Section = struct { ohms: f64, henries: f64 = 0, farads: f64, slow: f64 = 0 };
 
 /// What one pole-zero analysis gave.
 const Roots = struct { plotname: []const u8, poles: []const Complex, zeros: []const Complex };
@@ -38,7 +39,7 @@ const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 /// `sections` equal sections from a source to an open end; node `k` ends section `k`.
 fn ladder(gpa: Allocator, sections: u32, section: Section) !Circuit {
     const coils = section.henries != 0;
-    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = sections + 1, .name_bytes = 8 * (sections + 1), .voltage_sources = 1, .resistors = if (coils) 0 else sections, .capacitors = sections, .batches = @intFromBool(coils) });
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = sections + 2, .name_bytes = 8 * (sections + 2), .voltage_sources = 1, .resistors = if (coils) 1 else sections + 1, .capacitors = sections + 1, .batches = @intFromBool(coils) });
     errdefer b.deinit();
     var label: [8]u8 = undefined;
     var from = b.node("in");
@@ -48,6 +49,11 @@ fn ladder(gpa: Allocator, sections: u32, section: Section) !Circuit {
         const to = b.node(try std.fmt.bufPrint(&label, "n{d}", .{k}));
         if (coil) |card| card.instance(&b, .{ from, to }, .{ .l = section.henries, .rs = section.ohms }) else b.resistor(from, to, section.ohms);
         b.capacitor(to, ground, section.farads);
+        if (section.slow != 0 and k == sections / 2) {
+            const behind = b.node("slow");
+            b.resistor(to, behind, 1e3);
+            b.capacitor(behind, ground, section.slow);
+        }
         from = to;
     }
     return b.finish();
@@ -174,6 +180,9 @@ test "the nearest are the nearest of every root" {
     defer arena.deinit();
     var line = try ladder(gpa, 60, .{ .ohms = 0.5, .henries = 1e-9, .farads = 1e-12 });
     defer line.deinit();
+    // The same with a farad to ground behind 1 kohm at its middle: one root at a thousandth of a radian a second, the others from 1e7 on.
+    var slowed = try ladder(gpa, 150, .{ .ohms = 1e3, .farads = 1e-15, .slow = 1 });
+    defer slowed.deinit();
     var amplifier = built: {
         const stages = 5;
         var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2 + stages, .name_bytes = 32, .voltage_sources = 2, .resistors = stages + 1, .capacitors = 2 * stages, .batches = 1 });
@@ -202,6 +211,7 @@ test "the nearest are the nearest of every root" {
     for ([_]Case{
         .{ .circuit = &line, .source = 0, .output = 40, .nearest = 14, .around = 0 },
         .{ .circuit = &line, .source = 0, .output = 40, .nearest = 9, .around = 3e10 },
+        .{ .circuit = &slowed, .source = 0, .output = 40, .nearest = 12, .around = 0 },
         .{ .circuit = &amplifier, .source = 1, .output = 6, .nearest = 3, .around = 0 },
         .{ .circuit = &amplifier, .source = 1, .output = 6, .nearest = 2, .around = -4e9 },
     }) |case| {
