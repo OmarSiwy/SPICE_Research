@@ -5,7 +5,7 @@
 //! Contents: `name`, `Params`, `requires`, `default_technique`, `forms_lane_batches`, `family`,
 //! `iterations_estimate`, `depends`, `run`.
 
-const good = @import("op.zig");
+const good = @import("fixture_analyses").Module(.op);
 
 pub const name = "fixture tran";
 pub const Params = good.Params;

@@ -8,8 +8,7 @@
 //! Cites: docs/FRONTEND.md section 7. The larger checks, whole corpora and
 //! ngspice's own answers, are `research/frontend/`.
 //!
-//! Contents:
-//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+//! Contents: tests only.
 
 const std = @import("std");
 const testing = std.testing;
@@ -21,11 +20,13 @@ const device = @import("device");
 const frontend = @import("frontend");
 const output = @import("output");
 const model_cards = @import("model_cards");
-const plan = @import("plan");
 const run = @import("run");
+const asks = @import("asked.zig");
+const machine = asks.machine;
+const Unpinned = asks.Unpinned;
+const answer = asks.answer;
+const answerWith = asks.answerWith;
 const Circuit = core.circuit.Circuit;
-
-const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
 
 /// A deck read and built on `workers` workers; what was said is printed when the test fails.
 const Read = struct {
@@ -53,11 +54,6 @@ const Read = struct {
 
 /// Whether a deck that is refused says why: off in the tests that refuse many.
 var tells = true;
-
-/// Pins nothing.
-const Unpinned = struct {
-    pub fn prepare(_: Unpinned, _: *run.Session) void {}
-};
 
 /// A deck of one of everything this build runs, for the tests that damage it.
 const everything =
@@ -186,26 +182,6 @@ fn writeBoth(arena: Allocator, source: std.Random, deck: *std.ArrayList(u8), dum
         card, used[card], widths[card % widths.len], @as([]const u8, if (card < widths.len) "type=1 vto=0.5 kp=2 lambda=0.5" else "type=-1 vto=-0.5 kp=1"),
     });
     try dump.appendSlice(arena, elements.items);
-}
-
-/// Everything the deck `text` asks for, run on one worker; in `arena`.
-fn answer(arena: Allocator, text: []const u8) !frontend.Simulated {
-    var notes: frontend.Notes = .init(testing.allocator);
-    defer notes.deinit();
-    return answerWith(arena, &notes, text);
-}
-
-/// `answer`, and into `notes` what was said on the way.
-fn answerWith(arena: Allocator, notes: *frontend.Notes, text: []const u8) !frontend.Simulated {
-    const gpa = testing.allocator;
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
-    var deck = try frontend.readText(gpa, testing.io, &pool, notes, "deck", text);
-    defer deck.deinit();
-    var memory: run.Memory = .init(gpa, testing.io);
-    defer memory.deinit();
-    return deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, Unpinned{});
 }
 
 /// Column `name` of the last point of `result`.

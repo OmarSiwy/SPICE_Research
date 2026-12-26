@@ -4,7 +4,7 @@
 //!
 //! Contents: `name`, `System`, `Planes`, `unknowns`, `stampLinear`, `assemble`.
 
-const good = @import("mna.zig");
+const good = @import("fixture_techniques").Module(.mna);
 
 pub const name = "fixture loop";
 pub const System = good.System;

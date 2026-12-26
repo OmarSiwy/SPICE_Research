@@ -7,7 +7,7 @@
 //! `iterations_estimate`, `depends`, `run`.
 
 const registry = @import("registry");
-const good = @import("op.zig");
+const good = @import("fixture_analyses").Module(.op);
 
 pub const name = "fixture dc";
 pub const Params = good.Params;
