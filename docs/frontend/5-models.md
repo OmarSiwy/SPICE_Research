@@ -38,7 +38,7 @@ vf                  =  6.887978e-01
 | `nmf`, `pmf`, `nhfet`, `phfet` | Z | 1: MESFET; 2 to 4: MESA; 5, 6: HFET |
 | `r`, `c`, `l` | R, C, L | none |
 
-`level` is 1 where you leave it out. `psp103va`, `bsimcmg_va` and the other names under which a deck written for OSDI has its models are types too. A level this list does not have, or a model your build was made without, is refused by name.
+`level` is 1 where you leave it out. `psp103va`, `bsimcmg_va` and the other names under which a deck written for OSDI has its models are types too. `psp103tva`, `psp104tva`, `l_utsoi`, `hicuml0va`, `hicuml2va` and `bsimcmg_va` have their temperature as the last node, and an element need not name it. A level this list does not have, or a model your build was made without, is refused by name.
 
 A parameter that neither ngspice's model nor this one has is left out, with a warning that names it; one that only ngspice's has is refused. Read those warnings: they are often a typing mistake. The second spellings of ngspice are understood (`vt0` for `vto`, `va` for `vaf`, `cj0` for `cjo`). What a BSIM4 card says for noise alone (`tnoimod`, `lintnoi`, `idovvds`) is read only in a deck with a `.noise`.
 

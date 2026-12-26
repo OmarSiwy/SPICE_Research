@@ -299,6 +299,33 @@ test "an N that leaves its temperature alone heats itself, and one that names it
     }
 }
 
+test "a transistor whose last terminal is its temperature heats itself there, named or left alone" {
+    // Oracle: ngspice 45 with these files of `models/` through openvaf.
+    const psp = "swigate=1 iginvlw=1e6 rtho=2e4 ctho=1e-13";
+    const outputs = [_][]const u8{ "i(vd)", "i(vg)", "v(t)" };
+    for ([_]struct { []const u8, []const u8, []const u8, []const u8, [2]f64, [3]f64 }{
+        .{ "psp103t", "1", "psp103tva " ++ psp, "w=2u l=0.1u", .{ -1.3377693982e-3, -6.57996316e-10 }, .{ -1.3969302926e-3, -7.3710411929e-10, 4.37300011782 } },
+        .{ "psp104t", "1", "psp104tva " ++ psp, "w=2u l=0.1u", .{ -7.0941609548e-4, -7.8605292667e-10 }, .{ -7.1987870787e-4, -8.3936543013e-10, 2.25353447132 } },
+        .{ "l_utsoi", "1", "l_utsoi swscale=1 swshe=1 " ++ psp, "w=1u l=0.1u", .{ -6.6408944948e-4, -1.5966873073e-11 }, .{ -6.6760941268e-4, -1.6085472021e-11, 1.42211040243 } },
+        .{ "hicumL0", "0.85", "hicumL0va is=1e-17 rbi0=70 rbx=9 re=12 rcx=9 rci0=128 ibes=1e-19 flsh=1 rth=1500 cth=1e-12", "", .{ -1.1799623062e-3, -1.1761146085e-5 }, .{ -1.1494002931e-3, -1.1474597557e-5, 1.35137854275 } },
+    }) |case| if (std.meta.stringToEnum(@import("device").Kind, case[0]) != null) {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const a = arena.allocator();
+        const letter: u8 = if (std.mem.eql(u8, case[0], "hicumL0")) 'q' else 'm';
+        for ([_]struct { u8, []const u8, []const u8 }{ .{ letter, "", "" }, .{ 'n', "", "" }, .{ 'n', "t", "rt t 0 3k\n" } }, [_][]const f64{ &case[4], &case[4], &case[5] }) |node, due| {
+            const told = (try answer(a, try a.print("heat\nvd d 0 1.2\nvg g 0 {s}\n.model m {s}\n{c}1 d g 0 0 {s} m {s}\n{s}.option reltol=1e-9 abstol=1e-18 vntol=1e-12\n.op\n", .{ case[1], case[2], node[0], node[1], case[3], node[2] }), 1)).plots.results;
+            for (due, outputs[0..due.len]) |value, output| {
+                const column = for (told[0].varnames, 0..) |name, at| {
+                    if (std.mem.eql(u8, name, output)) break at;
+                } else return error.NoColumn;
+                try testing.expectApproxEqRel(value, told[0].data[column], 1e-5);
+            }
+        }
+    };
+}
+
 test "a mosvar is ngspice's, and of its own type where its card names none" {
     // Oracle: ngspice 45 with the kit's `mosvar.va`, 1.3.0, through openvaf; ours is 1.4.0. `type` is -1 by the model's own default.
     if (!@hasField(@import("device").Kind, "mosvar")) return error.SkipZigTest;
