@@ -328,8 +328,8 @@ test "a period that harmonic balance found says whether it was compared with one
         report.* = try runSteady(gpa, arena.allocator(), &pool, &circuit, &.{.{ .period = 1.0 / fixture.driven.hertz, .harmonics = 12 }}, .harmonic_balance, .{ .itl4 = itl4 });
         try testing.expectEqual(.complete, report.statuses[0]);
     }
-    try testing.expectEqual(.compared, reports[0].strayed[0].?.by);
-    try testing.expectEqual(.unsolved, reports[1].strayed[0].?.by);
+    try testing.expect(!reports[0].strayed[0].?.unsolved);
+    try testing.expect(reports[1].strayed[0].?.unsolved);
     try testing.expectEqualSlices(f64, reports[0].results[0].data, reports[1].results[0].data);
 }
 

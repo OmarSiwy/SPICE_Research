@@ -45,8 +45,6 @@ pub const Code = enum {
     ignored,
     /// Something the circuit leaves open, and how it was closed.
     unsettled,
-    /// An answer that was not checked, and why: written as a note, for nothing is wrong with it.
-    unchecked,
 };
 
 /// One thing said.
@@ -121,7 +119,7 @@ pub const Notes = struct {
 
     /// Writes every note as `path:line: refused: sentence`, a line each.
     pub fn write(notes: *const Notes, writer: *std.Io.Writer) std.Io.Writer.Error!void {
-        for (notes.rows.items) |note| try writer.print("{s}:{d}: {s}: {s}\n", .{ note.path, note.line, if (note.refused) "refused" else if (note.code == .unchecked) "note" else "warning", note.text });
+        for (notes.rows.items) |note| try writer.print("{s}:{d}: {s}: {s}\n", .{ note.path, note.line, if (note.refused) "refused" else "warning", note.text });
         for ([_]struct { u32, []const u8 }{ .{ notes.refusals, "refused" }, .{ notes.warnings, "warnings" } }) |total| {
             if (total[0] > kept_max) try writer.print("{d} more {s}\n", .{ total[0] - kept_max, total[1] });
         }

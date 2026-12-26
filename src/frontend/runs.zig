@@ -358,11 +358,7 @@ fn sayStrayed(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
         const strayed = found orelse continue;
         const control = deck.outline.controls.items[asked.control];
         if (status != .complete) continue;
-        switch (strayed.by) {
-            .compared => {},
-            .unsolved => try notes.once(&deck.outline.files, .unchecked, control.card, "this period could not be compared with one run in time from its own start: a step of that run is not solved"),
-            .exact => try notes.once(&deck.outline.files, .unchecked, control.card, "this period is not compared with one run in time: the circuit is linear and its sources are among the harmonics, so it is exact"),
-        }
+        if (strayed.unsolved) try notes.once(&deck.outline.files, .unsettled, control.card, "this period could not be compared with one run in time from its own start: a step of that run is not solved");
         if (strayed.share < @TypeOf(strayed).told) continue;
         const arena = notes.arena.allocator();
         const at = strayed.unknown.index();

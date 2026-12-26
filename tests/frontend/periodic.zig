@@ -273,11 +273,9 @@ test "a small signal about a period that is not solved ends there, and the reade
     const told = try answerWith(arena.allocator(), &notes, deck);
     try testing.expectEqualSlices(@TypeOf(told.statuses[0]), &.{ .complete, .failed, .complete }, told.statuses);
     try testing.expectEqual(0, told.results[1].npoints);
-    // The first is the note that a linear circuit's period is exact.
-    try testing.expectEqual(2, notes.rows.items.len);
-    try testing.expectEqual(.unchecked, notes.rows.items[0].code);
-    try testing.expectEqual(6, notes.rows.items[1].line);
-    try testing.expect(std.mem.find(u8, notes.rows.items[1].text, "at 2.5e2 Hz") != null);
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expectEqual(6, notes.rows.items[0].line);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "at 2.5e2 Hz") != null);
 }
 
 test "a ring finds its own period, in time and by harmonics" {
@@ -449,13 +447,8 @@ test "a period that its own transient does not keep is told where it was asked f
         const told = try answerWith(arena.allocator(), &notes, case[0]);
         for (told.statuses) |status| try testing.expect(status == .complete);
         var said: usize = 0;
-        for (notes.rows.items) |note| said += @intFromBool(note.code == .unsettled and std.mem.find(u8, note.text, "in time") != null);
+        for (notes.rows.items) |note| said += @intFromBool(std.mem.find(u8, note.text, "in time") != null);
         try testing.expectEqual(case[1], said);
-        // Linear, with its sine among the harmonics: exact, and that it was not run again is a note.
-        const exact = std.mem.startsWith(u8, case[0], "linear") or std.mem.startsWith(u8, case[0], "slow");
-        try testing.expectEqual(exact, for (notes.rows.items) |note| {
-            if (note.code == .unchecked) break true;
-        } else false);
         for (case[2]) |due| for (notes.rows.items) |note| {
             if (std.mem.find(u8, note.text, due) != null) break;
         } else return error.NotTold;

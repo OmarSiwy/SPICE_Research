@@ -13,7 +13,6 @@
 //!     - `pub fn append(waveform: *Waveform, gpa: std.mem.Allocator, time: f64, values: []const f64, lane: usize, lane_count: usize) std.mem.Allocator.Error!void`
 //! - `pub const Steps = struct`: what a row's time loop did.
 //! - `pub const Strayed = struct`: how far a period that was found is from its own transient.
-//!     - `pub const By = enum(u8)`: whether it was compared, or why not.
 //!     - `pub const told`: from how far on that is told.
 //! - `pub const Excess = struct`: a number past what the core holds.
 //! - `pub const Outcome = struct`: the session's tables a lane batch writes its results into.
@@ -146,10 +145,8 @@ pub const Steps = struct {
 pub const Strayed = struct {
     unknown: core.UnknownId = .from(0),
     share: f64 = 0,
-    by: By = .compared,
-
-    /// `unsolved`: a step of the run in time did not converge. `exact`: nothing was run, a linear circuit whose sources the samples hold.
-    pub const By = enum(u8) { compared, unsolved, exact };
+    /// A step of its own transient did not converge: nothing was compared.
+    unsolved: bool = false,
 
     /// From here on the period does not stand: its samples are too few.
     pub const told = 3e-3;

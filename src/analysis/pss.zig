@@ -285,7 +285,7 @@ fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: reg
         }
         if (decides or furthest.share < looked_max and !sourcesStray(context.circuit, samples, length, looked_max)) return furthest;
     }
-    return .{ .by = .unsolved };
+    return .{ .unsolved = true };
 }
 
 /// Whether `samples` points of the period miss a source: a sine above the harmonics they hold, or corners whose mean or first harmonic
@@ -496,7 +496,7 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     for (0..n) |unknown| outcome.values[row_index * n + unknown] = values[unknown * samples];
     // A linear circuit has no harmonic but its sources': where the samples hold those, the balance is the answer.
     const exact = context.circuit.isLinear() and !sourcesStray(context.circuit, samples, result.period, 0);
-    if (result.converged and outcome.strayed.len != 0) outcome.strayed[row_index] = if (exact) .{ .by = .exact } else try strayedFrom(T, gpa, context, one, table, outcome.values[row_index * n ..][0..n], result.period, values, samples);
+    if (result.converged and outcome.strayed.len != 0 and !exact) outcome.strayed[row_index] = try strayedFrom(T, gpa, context, one, table, outcome.values[row_index * n ..][0..n], result.period, values, samples);
     outcome.steps[row_index] = .{ .iterations = result.krylov, .factors = result.iterations };
     const waveform = &outcome.waveforms[row_index];
     for (0..samples + 1) |sample| {
