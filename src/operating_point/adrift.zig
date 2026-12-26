@@ -72,8 +72,9 @@ const Slopes = struct {
         };
     }
 
-    /// Joins in `parent` every two of its nodes, but where one is in a set that sums to nothing on `side` and the other is not.
-    fn link(slopes: *const Slopes, side: Side, parent: []u32) void {
+    /// Joins in `parent` every two of its nodes, but where one is in a set that sums to nothing on `side` and the other is not. Where the smallest
+    /// of such sets share a node, which of them moves with it hangs on the rest of the circuit: `choices` then keeps them.
+    fn link(slopes: *const Slopes, gpa: Allocator, side: Side, parent: []u32, choices: *Choices) Allocator.Error!void {
         const nodes = slopes.nodes[0..slopes.count];
         // One number a node in place of its whole row or column: each entry over the largest beside it, by a weight of its own.
         var weights: [64]f64 = @splat(0);
@@ -86,24 +87,83 @@ const Slopes = struct {
         };
         // Every set without ground: the rest of a device's nodes, ground with it, sums to nothing where it does.
         var together: [64]u64 = @splat(std.math.maxInt(u64));
+        const first_set = choices.sets.items.len;
+        var shared: u64 = 0;
+        var seen: u64 = 0;
         var set: u64 = 2;
         while (set >> @intCast(nodes.len - 1) <= 1) : (set += if (nodes.len <= nodes_searched) 2 else set) {
             var sum: f64 = 0;
             var rest = set;
             while (rest != 0) : (rest &= rest - 1) sum += weights[@ctz(rest)];
             // No number is no nothing.
-            if (@abs(sum) <= nothing) for (together[0..nodes.len], 0..) |*mask, node| {
-                mask.* &= if (set >> @intCast(node) & 1 != 0) set else ~set;
-            };
+            if (!(@abs(sum) <= nothing)) continue;
+            for (together[0..nodes.len], 0..) |*mask, node| mask.* &= if (set >> @intCast(node) & 1 != 0) set else ~set;
+            // The rest of a set without a smaller one sums to nothing as well, and the smaller come first.
+            for (choices.sets.items[first_set..]) |smaller| {
+                if (smaller & ~set == 0) break;
+            } else {
+                shared |= seen & set;
+                seen |= set;
+                try choices.sets.append(gpa, set);
+            }
         }
         for (nodes, together[0..nodes.len], 0..) |one, mask, at_one| for (nodes[0..at_one], 0..) |other, at_other| {
             if (mask >> @intCast(at_other) & 1 != 0) join(parent, one, other);
         };
+        if (shared == 0) return choices.sets.shrinkRetainingCapacity(first_set);
+        try choices.rows.append(gpa, .{ .side = side, .first_node = @intCast(choices.nodes.items.len), .first_set = @intCast(first_set) });
+        try choices.nodes.appendSlice(gpa, nodes);
     }
 
     fn at(slopes: *const Slopes, side: Side, node: usize, other: usize, probe: usize) f64 {
         const row, const column = if (side == .rows) .{ node, other } else .{ other, node };
         return slopes.values[probe_count * (row * slopes.nodes.len + column) + probe];
+    }
+};
+
+/// The devices whose smallest sets share a node, as a source of gain one has them: v(x) = v(a) + v(b) lets x move with a and with b.
+const Choices = struct {
+    /// `first_node` and `first_set` say where in the two lists its own begin; they end where the next one's do.
+    const Row = struct { side: Side, first_node: u32, first_set: u32 };
+
+    rows: std.ArrayList(Row) = .empty,
+    nodes: std.ArrayList(u32) = .empty,
+    /// Bit `k` is node `k` of the row.
+    sets: std.ArrayList(u64) = .empty,
+
+    fn deinit(choices: *Choices, gpa: Allocator) void {
+        choices.rows.deinit(gpa);
+        choices.nodes.deinit(gpa);
+        choices.sets.deinit(gpa);
+    }
+
+    /// Joins to ground, from what is held outwards until nothing changes, each node of a row all of whose sets have a held one in them.
+    fn settle(choices: *const Choices, graphs: *const [2][]u32, ground: u32) void {
+        const rows = choices.rows.items;
+        var changed = true;
+        // Each turn holds one more node. Forwards and backwards by turns: a chain is then done in two, whichever way it is written.
+        var backwards = false;
+        while (changed) : (backwards = !backwards) {
+            changed = false;
+            for (0..rows.len) |turn| {
+                const at = if (backwards) rows.len - 1 - turn else turn;
+                const row = rows[at];
+                const parent = graphs[@backingInt(row.side)];
+                const last = at + 1 == rows.len;
+                const nodes = choices.nodes.items[row.first_node..if (last) choices.nodes.items.len else rows[at + 1].first_node];
+                var free: u64 = 0;
+                for (nodes, 0..) |node, bit| free |= @as(u64, @intFromBool(rootOf(parent, node) != rootOf(parent, ground))) << @intCast(bit);
+                var may_move: u64 = 0;
+                for (choices.sets.items[row.first_set..if (last) choices.sets.items.len else rows[at + 1].first_set]) |set| {
+                    if (set & ~free == 0) may_move |= set;
+                }
+                var held = free & ~may_move;
+                while (held != 0) : (held &= held - 1) {
+                    join(parent, nodes[@ctz(held)], ground);
+                    changed = true;
+                }
+            }
+        }
     }
 };
 
@@ -137,6 +197,8 @@ pub fn of(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assem
     assembly.seedLimits(circuit, layout, &stage, points, pool);
     for ([_]core.circuit.ValuePlane{ .step_size, .iteration }) |plane| assembly.linearize(plane, circuit, layout, &stage, points, pool, .w1, site);
 
+    var choices: Choices = .{};
+    defer choices.deinit(gpa);
     for (circuit.batches, layout.offsets, layout.staged, 0..) |batch, offsets, staged, index| {
         const record = device.layoutOf(device.kindOf(batch));
         var slopes: Slopes = try .init(gpa, record.unknown_count, n);
@@ -155,9 +217,10 @@ pub fn of(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assem
                     for (cells, slopes.values[probe_count * (row * slopes.nodes.len + column) ..][0..probe_count]) |cell, *slope| slope.* += if (place.minus) -cell else cell;
                 }
             }
-            for (graphs, [_]Side{ .rows, .columns }) |parent, side| slopes.link(side, parent);
+            for (graphs, [_]Side{ .rows, .columns }) |parent, side| try slopes.link(gpa, side, parent, &choices);
         }
     }
+    choices.settle(&graphs, n);
     var nodes: std.ArrayList(core.UnknownId) = .empty;
     errdefer nodes.deinit(gpa);
     for (0..circuit.nodeCount()) |node| for (graphs) |parent| if (rootOf(parent, @intCast(node)) != rootOf(parent, n)) {

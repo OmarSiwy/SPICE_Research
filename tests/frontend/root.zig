@@ -2064,12 +2064,15 @@ test "a node whose conductance is nothing at rest keeps its charge, and the deck
         .{ "b1 x 0 i='v(x)*1m*max(0,v(lo))'\n", 0, "sin(0 1 1meg)", true },
         .{ "b1 vdd x i='v(vdd,x)*1m*max(0,v(lo))'\n", 0, "sin(0 1 1meg)", true },
         .{ "g1 0 y x 0 1\nr2 y 0 1k\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\n", 0, "sin(0 1 1meg)", true },
+        // A source of gain one: from held nodes it holds `y`, which is not named; from `x` it has `y` stray with it.
+        .{ "e1 y vdd lo 0 1\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\n", 0, "sin(0 1 1meg)", true },
+        .{ "e1 y vdd x 0 1\nr2 y 0 1k\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\n", 0, "sin(0 1 1meg)", true },
         .{ "b1 vdd x i='v(vdd,x)*1m*max(0,v(lo))'\n", 1, "sin(0 1 1meg 0 0 90)", false },
     }) |case| for ([_][]const u8{ ".op", ".dc vdd 1 1 1", ".tran 1n 2u" }) |card| {
         errdefer std.debug.print("{s}{s} {s}\n", .{ case[0], case[2], card });
         var notes: frontend.Notes = .init(testing.allocator);
         defer notes.deinit();
-        const answers = try answerWith(arena.allocator(), &notes, try std.fmt.allocPrint(arena.allocator(), "hangs\nvdd vdd 0 1\nvl lo 0 {s}\nc1 x 0 1p\n{s}{s}\n", .{ case[2], case[0], card }));
+        const answers = try answerWith(arena.allocator(), &notes, try std.fmt.allocPrint(arena.allocator(), "hangs\nvdd vdd 0 1\nvl lo 0 {s}\n{s}c1 x 0 1p\n{s}\n", .{ case[2], case[0], card }));
         try testing.expectEqual(.complete, answers.statuses[0]);
         const result = answers.results[0];
         const column = for (result.varnames, 0..) |name, at| (if (std.mem.eql(u8, name, "v(x)")) break at) else unreachable;
@@ -2077,6 +2080,40 @@ test "a node whose conductance is nothing at rest keeps its charge, and the deck
         const said = for (notes.rows.items) |note| (if (std.mem.find(u8, note.text, "no DC current reaches x:") != null) break true) else false;
         try testing.expectEqual(case[3], said);
     };
+}
+
+test "beside a node that strays none is named that a source of gain one sets from held ones" {
+    // Oracle: by hand. `e` from `x` to `a` by `b` says v(x) = v(a) + v(b) where its gain is one: x and a may move together, and so may x and b, and with
+    // a and b on resistors neither can. Where the other end of it strays, or what it reads does and nothing loads x, x strays with that one.
+    const deck = "strays\nv1 a 0 0.1\nr1 a 0 1k\nr2 b 0 1k\ni2 0 b 1u\nc9 q a 1p\nc8 q 0 3p\n";
+    comptime var chain: []const u8 = "e0 n0 a b 0 1\n";
+    comptime {
+        for (1..40) |k| chain = std.fmt.comptimePrint("e{d} n{d} n{d} b 0 1\n", .{ k, k, k - 1 }) ++ chain;
+    }
+    for ([_][2][]const u8{
+        .{ "", " q" },
+        .{ "e1 x a b 0 1\n", " q" },
+        .{ "e1 x a b 0 1.000001\n", " q" },
+        .{ "e1 x a b 0 1\nv2 y x 10u\ne2 z y b 0 1\n", " q" },
+        .{ chain, " q" },
+        .{ "e1 x a b q 1\n", " q" },
+        .{ "e1 x a q 0 1\nr3 x 0 1k\n", " q" },
+        .{ "e1 x a q 0 1\n", " q x" },
+        .{ "e1 x y b 0 1\nc1 y 0 1p\n", " q x y" },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const text = try std.mem.concat(arena.allocator(), u8, &.{ deck, case[0], ".op\n" });
+        const told = try answerWith(arena.allocator(), &notes, text);
+        try testing.expect(told.statuses[0] == .complete);
+        const due = try std.fmt.allocPrint(arena.allocator(), "no DC current reaches{s}:", .{case[1]});
+        try testing.expect(for (notes.rows.items) |note| {
+            if (std.mem.startsWith(u8, note.text, due)) break true;
+        } else false);
+    }
 }
 
 test "a node no DC current reaches is held while the rest climbs, where everything from zero does not settle" {
