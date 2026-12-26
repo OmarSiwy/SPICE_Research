@@ -1,5 +1,5 @@
-"""What of final.py needs no simulator: every deck rewritten, a raw file read, two waveforms laid over each other. Oracle: by hand."""
-import math, os, struct, sys, tempfile
+"""What of final.py needs no simulator: every deck rewritten, a raw file read, an answer held against a careful run, the race of the settings by a stand-in for the programs, and the table. Oracle: by hand."""
+import contextlib, io, json, os, struct, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import final
 bad = 0
 for row, r in final.ROWS.items():
@@ -17,14 +17,19 @@ def write(path, names, rows, flags="real"):
 with tempfile.TemporaryDirectory() as d:
     write(d + "/a", ["time", "v(x)"], [(0, 0), (1, 1), (2, 0)]); write(d + "/b", ["time", "V(X)", "v(y)"], [(0, 0, 9), (0.5, 0.4, 9), (2, 0, 9)])
     a, b = final.raw(d + "/a"), final.raw(d + "/b"); assert a["v(x)"] == (0, 1, 0)
-    # b is 0.4 at 0.5 and falls straight to 0 at 2: at 1 it has 0.8/3, and a 1. The swing is 1. At the four times they are 0, 0.1, 2.2/3 and 0 apart.
-    square, worst = final.apart(a, b); assert abs(worst - 2.2 / 3) < 1e-12 and abs(square - math.sqrt((0.1 ** 2 + (2.2 / 3) ** 2) / 4)) < 1e-12; assert final.apart(a, a) == (0, 0)
-    write(d + "/c", ["frequency", "v(x)"], [(1, 0, 3, 4), (2, 0, 0, 1)], "complex"); c = final.raw(d + "/c"); assert c["v(x)"] == (3 + 4j, 1j) and final.apart(c, c) == (0, 0)
-    write(d + "/o", ["v(x)"], [(2.0,)]); write(d + "/p", ["v(x)"], [(2.002,)]); assert abs(final.apart(final.raw(d + "/o"), final.raw(d + "/p"))[0] - 0.002) < 1e-9  # volts
-    assert final.apart(a, {"time": (0,), "onoise": (1,)}) is None
-    # A sweep: 0, 1, 2 against 0, 1.1, 2 over a swing of 2: once 0.05 in three rows. Complex: the imaginary part alone is off, by 0.3 of its swing of 3 in one row of two.
-    square, worst = final.apart({"sweep": (0, 1, 2), "v(x)": (0, 1, 2)}, {"sweep": (0, 1, 2), "v(x)": (0, 1.1, 2)}); assert abs(worst - 0.05) < 1e-12 and abs(square - 0.05 / math.sqrt(3)) < 1e-12
-    square, worst = final.apart(c, c | {"v(x)": (3 + 4.9j, 1j)}); assert abs(worst - 0.3) < 1e-12 and abs(square - 0.3 / math.sqrt(2)) < 1e-12
+    write(d + "/c", ["frequency", "v(x)"], [(1, 0, 3, 4), (2, 0, 0, 1)], "complex"); c = final.raw(d + "/c"); assert c["v(x)"] == (3 + 4j, 1j)
+    def deck(name, analysis, words): open(d + "/" + name, "w").write(f"t\n.control\n{analysis}\nwrdata x.data {words}\n.endc\n.end\n"); return d + "/" + name
+    # An answer's rows are the careful runs': the scale, then the deck's words in its order, a complex node by its parts; an operating point has no scale.
+    ac, tran, op = deck("ac", "ac dec 1 1 2", "vi(x) vr(x)"), deck("tr", "tran 0.1 2", "v(x)"), deck("op", "op", "v(y) v(x)")
+    assert final.rows_of(ac, c) == [[1, 4, 3], [2, 1, 0]] and final.rows_of(op, {"v(x)": (1,), "v(y)": (2,)}) == [[0, 2, 1]] and final.rows_of(tran, a) == [[0, 0], [1, 1], [2, 0]]
+    # The careful run falls from 1 to 0 in 2 s. An answer 0.02 lower throughout is 0.02 off in both measures; points crowded where it is right do not make it better; one that stops half way has no error and is wrong.
+    final.OUT = d; os.makedirs(d + "/careful"); json.dump({"rows": [[0, 1], [1, 0.5], [2, 0]]}, open(d + "/careful/logic_10k.json", "w"))
+    low = final.judged("logic_10k", tran, {"time": (0, 1, 2), "v(x)": (0.98, 0.48, -0.02)}); assert all(abs(e - 0.02) < 1e-9 for e in low["error"]) and abs(low["swing"]) < 1e-9
+    bent = lambda more: final.judged("logic_10k", tran, {"time": (0, *more, 1, 1.5, 2), "v(x)": (1, *(1 - t / 2 for t in more), 0.5, 0.45, 0)})["error"][1]
+    assert abs(bent(()) - bent([k / 1e3 for k in range(1, 999)])) < 1e-9 and bent(()) > 0.05
+    half = final.judged("logic_10k", tran, {"time": (0, 1), "v(x)": (1, 0.5)}); fine = final.judged("logic_10k", tran, {"time": (0, 1, 2), "v(x)": (1, 0.5, 0)})
+    assert half["error"] is None and final.wrong(half, None) and final.wrong(low, fine) and not final.wrong(fine, low) and not final.wrong(low, {"error": [0.011, 0.011], "swing": 0})
+    assert not final.wrong(None, fine) and final.judged("drawn_10k", tran, a) is None and final.wrong({"error": [0, 0], "swing": 0.2}, fine) and not final.wrong({"error": [0, 0], "swing": 0.2}, {"error": [0, 0], "swing": 0.3})
 print("raw files and distances as worked by hand")
 def refused(deck, answer):
     try: final.whole("t", deck, answer)
@@ -34,7 +39,7 @@ assert final.whole("t", D, long) == 21 and refused(D, long | {"time": long["time
 assert final.whole("t", ".op\n.save v(x)\n", {"v(x)": (1,)}) == 1 and refused(".op\n.save v(x)\n", {"v(x)": ()})
 # The table: a row that ran twice counts by its second run, and one whose last word is not ALONE is void.
 with tempfile.TemporaryDirectory() as d:
-    final.KEPT = d + "/k"; import io, contextlib, json
+    final.KEPT, final.OUT = d + "/k", d
     def line(**k): open(final.KEPT, "a").write(json.dumps(k) + "\n")
     for run, seconds, word in ((1, 9.0, "exit 0 DISTURBED on 0-15"), (2, 2.0, "exit 0 ALONE on 0-15")):
         for way, t in (("t1", seconds), ("n1", 10.0)): line(row="logic_10k", way=way, turn=0, run=run, seconds=t, own=None if way == "t1" else 9.5, cores=1)
@@ -42,5 +47,31 @@ with tempfile.TemporaryDirectory() as d:
     line(row="pll", way="t1", turn=0, run=3, seconds=1.0, own=None, cores=1); line(row="pll", verdict="exit 1 a fault")
     said = io.StringIO()
     with contextlib.redirect_stdout(said): final.table()
-    assert "on 1: 5.0 times" in said.getvalue() and "9.000" not in said.getvalue() and "VOID: exit 1" in said.getvalue(), said.getvalue()
+    assert "on one core, n1: 5.0 times" in said.getvalue() and "9.000" not in said.getvalue() and "VOID: exit 1" in said.getvalue(), said.getvalue()
 print("lengths refused, a second run counts alone, a fault is void")
+# The race. n1 takes 10 s, n1b 10.5 and stays, n4 12 (over 1.15 times n1: out after two turns), n4b 14 (stopped at 13), n8 9 but wrong, s1 fails; t4 fails on the second turn.
+with tempfile.TemporaryDirectory() as d:
+    final.OUT, final.KEPT = d, d + "/k"; open(d + "/x.cir", "w").write("t\n.control\nop\nwrdata x.data v(x)\n.endc\n.end\n"); calls = []
+    takes = {"typed": 1.0, "t1": 3.0, "t4": 1.5, "n1": 10.0, "n1b": 10.5, "n4": 12.0, "n4b": 14.0, "n8": 9.0}
+    def once(row, way, folder, deck=None, limit=None):
+        calls.append(way)
+        if way == "s1" or way == "t4" and calls.count("t4") == 2: sys.exit("stopped by hand")
+        if limit and takes[way] > limit: return {"seconds": limit, "own": None, "cores": 0, "over": True}, None
+        answer = folder + "/" + way; write(answer, ["v(x)"], [(1.1 if way == "n8" else 1.0,)]); return {"seconds": takes[way], "own": None, "cores": 1, "points": 1}, answer
+    final.once, final.coverage.truth_of = once, lambda name, word, rows=(): [[0, 1.0]]
+    final.keep = lambda row, way, turn, found: open(final.KEPT, "a").write(json.dumps({"row": row, "way": way, "turn": turn, "run": 1} | found) + "\n")
+    final.race("some.op", ("typed", "t1", "t4"), ["n1", "n1b", "n4", "n4b", "n8", "s1"], 4, d + "/x.cir")
+    assert {w: calls.count(w) for w in dict.fromkeys(calls)} == {"typed": 4, "t1": 4, "t4": 2, "n1": 4, "n1b": 4, "n4": 2, "n4b": 1, "n8": 1, "s1": 1}, calls
+    # Four circuits more: one we did not end, one ngspice did not, one neither; and one where our answer is wrong, which counts as lost though it is ten times as fast.
+    json.dump({"a.op": {"t1": "no", "n1": 1.0, "s1": "no"}, "b.op": {"t1": 1.0, "n1": "no", "s1": "no"}, "c.op": {"t1": "no", "n1": "no", "s1": "no"}}, open(d + "/asked.json", "w"))
+    good, off = {"error": [0, 0], "swing": None}, {"error": [0.1, 0.1], "swing": None}
+    for way, seconds, judge in (("typed", 1.0, off), ("t1", 1.0, off), ("n1", 10.0, good)): final.keep("all wrong.op", way, 0, {"seconds": seconds, "judged": judge})
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said): final.table()
+    said = said.getvalue(); line = {w: next(l for l in said.split("\n") if f", {w} against" in l) for w in ("t1", "t4", "typed")}
+    assert "1 not ended by ours: a.op; 1 not ended by ngspice: b.op; 1 not ended by both: c.op" in said, said
+    # One core: 10/3 and a wrong one, so 0 and 3.33, median 1.67; with a.op lost 0; with b.op won too, 0, 0, 3.33 and no end: 1.67. n8's 9 s are wrong and no rival, so any count is held against n1.
+    assert "median 1.67" in line["t1"] and "lost 1 of 2" in line["t1"] and "as lost 0.00" in line["t1"] and "won too 1.67" in line["t1"] and "ours wrong 1: wrong.op" in line["t1"] and "ngspice wrong 1: some.op" in line["t1"], line["t1"]
+    assert "median 5.00" in line["typed"] and "ours failed 1: wrong.op" in line["t4"], line
+    assert "median 3.33" in line["t4"] and "lost 1 of 2" in line["t4"], line["t4"]  # 10/1.5, and one of ours that never ran
+print("the race drops what is behind, wrong or stopped, and nobody leaves the table without a word")
