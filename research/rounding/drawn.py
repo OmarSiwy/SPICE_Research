@@ -3,11 +3,14 @@
 
 Usage: python3 -I drawn.py <circuit-spice before> <circuit-spice after> <ngspice> [<how many of each, 600>]
 Ends with the number of answers that break a line: a circuit without a point that is told one, an operating point farther than a thousandth of its tolerance
-from the same at tight tolerances, or a run that `abstol=1e-9` finds and the second program does not.
+from the same at tight tolerances, a run that `abstol=1e-9` finds and the second program does not, or one that is at some point farther from rest than the first
+program's by over a tenth of the tolerance.
 
 - `points`: three gain stages about the reference `r`, fed back; up to some 1e6 A go from `h` through a divider back to `r`.
 - `runs`: a limiter that takes the difference of two volts that are almost one, on a node without a capacitor; a large capacitor behind it, all about `mid`.
   Nothing moves: what a run shows beside its operating point is rounding.
+- `slewing`: `points` with a slow stage and a differentiator behind it, 1 to 100 fF into 100 ohm and a gain of 10. In steps cut short the last digit of the
+  stage before is volts there: asked that every voltage stand still, 62e66cbe answers seeds 693 and 107 with 6.2 and 1.3 kV at rest, complete.
 - `none`: an element that has no point, by hand, on the first or by itself: more current than it can carry, v = 1 + v^2, a current that is never zero, a conductance
   that is always zero, a source that jumps past its load; mostly with a resistor of a nano-ohm to an ohm in series. Counted where neither `abstol=1e-9` nor ngspice finds one either.
 - `alone`: one point, by hand, at the zero of a current that saturates, beside such a resistor.
@@ -85,6 +88,19 @@ r13 o mid 2k
 """
 
 
+def slewing(draw):
+    pick = lambda *values: draw.choice(values)
+    return loop(draw) + f"""ca a a3 {pick(1, 10, 100)}u
+rc a3 r {pick(1, 10)}k
+g4 r y a3 r {pick(1, 10, 100)}
+ry y r 1
+cy y y2 {pick(1, 10, 100)}f
+r2 y2 r 100
+g5 r w y2 r 10
+rw w r 1
+"""
+
+
 def pointless(draw, kind):
     """An element that has no point, on `w`, to ground or to the reference node; between the two a resistor of a nano-ohm to an ohm, beside which its currents are as nothing."""
     to, amperes = draw.choice(("0", "r", "r")), draw.choice((1e-9, 1e-6, 1e-3, 1))
@@ -106,7 +122,7 @@ def alone(draw):
 
 
 def run(program, deck, card, ngspice=False):
-    """Whether a deck is answered, and the volts of its last point by node."""
+    """Whether a deck is answered, and the volts of each node at every point."""
     with tempfile.TemporaryDirectory(dir="/dev/shm") as folder:
         with open(f"{folder}/d.cir", "w") as file:
             file.write(f"drawn\n{deck}{card}.end\n")
@@ -119,12 +135,12 @@ def run(program, deck, card, ngspice=False):
     if told.returncode or not wrote or re.search("NOT COMPLETE|refused|abort|singular|too small", said):
         return False, {}
     _, columns, rows = plots_of(wrote)[-1]
-    return True, {column.lower(): rows.at(len(rows) - 1, at).real for at, column in enumerate(columns) if column.lower().startswith("v(")}
+    return True, {column.lower(): [rows.at(point, at).real for point in range(len(rows))] for at, column in enumerate(columns) if column.lower().startswith("v(")}
 
 
 def far(volts, truth):
-    """The furthest node, in units of what Newton may leave of it."""
-    return max(abs(volts[node] - truth[node]) / (1e-3 * max(abs(volts[node]), abs(truth[node])) + 1e-6) for node in truth if node in volts)
+    """The furthest any node is at any point from where it rests, in units of what Newton may leave of it there."""
+    return max(max(abs(value - truth[node][0]) for value in volts[node]) / (1e-3 * abs(truth[node][0]) + 1e-6) for node in truth if node in volts)
 
 
 def judge(job):
@@ -139,23 +155,26 @@ def judge(job):
     if kind == "alone":
         deck, volts = alone(draw)
         has, new = run(after, deck, ".op\n")
-        return kind, "none told" if not has else "TOLD A POINT" if abs(new["v(c)"] - volts) > 0.1 else "its own point", at, 0
-    deck, card = (loop(draw), ".op\n") if kind == "points" else (limiter(draw), ".tran 5n 1u\n")
+        return kind, "none told" if not has else "TOLD A POINT" if abs(new["v(c)"][0] - volts) > 0.1 else "its own point", at, 0
+    deck, card = {"points": loop, "runs": limiter, "slewing": slewing}[kind](draw), ".op\n" if kind == "points" else ".tran 5n 1u\n"
     (had, old), (has, new) = run(before, deck, card), run(after, deck, card)
-    if not has:
-        return kind, "NOT FOUND" if run(before, deck, LOOSE + card)[0] else "found by neither", at, 0
     if had and old == new:
         return kind, "as before", at, 0
+    if not had:
+        ends, old = run(before, deck, LOOSE + card)
+    if not has:
+        return kind, "NOT FOUND" if had or ends else "found by neither", at, 0
     # What stands still is judged by its tight operating point.
     found, truth = run(after, deck, TIGHT + ".op\n")
     off = far(new, truth) if found else 0
-    return kind, ("other digits" if had else "found now") + (" but FAR OFF" if kind == "points" and off > 1e-3 else ""), at, off
+    worse = off > 1e-3 if kind == "points" else found and old and off > far(old, truth) + 0.1
+    return kind, ("other digits" if had else "found now") + (" but FAR OFF" if worse else ""), at, off
 
 
 if __name__ == "__main__":
     count = int(sys.argv[4]) if len(sys.argv) > 4 else 600
     with concurrent.futures.ThreadPoolExecutor(6) as pool:
-        told = list(pool.map(judge, [(kind, at) for kind in ("none", "alone", "points", "runs") for at in range(count)]))
+        told = list(pool.map(judge, [(kind, at) for kind in ("none", "alone", "points", "runs", "slewing") for at in range(count)]))
     for (kind, what), number in sorted(collections.Counter(row[:2] for row in told).items()):
         rows = [row for row in told if row[:2] == (kind, what)]
         print(f"{kind:7} {number:5} {what}; at most {max(row[3] for row in rows):.1e} of its tolerance from a tight point; the first {[row[2] for row in rows][:5]}")

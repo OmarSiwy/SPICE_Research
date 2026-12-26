@@ -1,0 +1,146 @@
+=== root-load
+* gives up: the load draws the root of its own node, which is empty at 1 us (DECISIONS SC19)
+v1 s 0 pwl(0 1 1u 0 3u 0)
+r1 s a 1k
+c1 a 0 1p
+b1 a 0 i=sqrt(v(a))*1m
+.tran 10n 3u
+=== root-load-in-a-long-run
+* gives up: the same at 0.5 s
+v1 s 0 pwl(0 1 0.5 0 1 0)
+r1 s a 1k
+c1 a 0 1u
+b1 a 0 i=sqrt(v(a))*1m
+.tran 20m 1
+=== bsim1-jumps
+* gives up: the model's current jumps at vds = 0; ngspice stops at 45 ps too
+vg g 0 2.5
+rd d 0 1k
+cd d 0 10f
+m1 d g 0 0 x w=5u l=1u
+.model x nmos level=4 vfb=-.8 phi=.7 k1=.6 muz=500 mus=500 tox=.02 vdd=5
+.ic v(d)=1
+.tran 10p 1n
+=== mesfet-thin-channel
+* gives up: ngspice stops at 119.57 ps too
+vd dd 0 3
+vg gg 0 pulse(-0.5 1 100p 20p 20p 200p 1n)
+rd dd d 500
+rg gg g 200
+z1 d g 0 x l=1u w=20u
+.model x nmf level=2 nd=2e23 d=0.1u
+.options reltol=1e-6 vntol=1e-9 abstol=1e-14
+.tran 0.5p 400p 0 0.5p
+=== root-source
+* ends
+v1 a 0 pwl(0 1 1u 0 2u 0 3u 1)
+r1 a 0 1k
+b1 b 0 v=sqrt(v(a))
+r2 b 0 1k
+.tran 10n 3u
+=== switch-undoes-itself
+* gives up, names s1: closed it stands below where it opens, open above where it closes (SC22)
+v1 a 0 pwl(0 0 10n 1)
+r1 a b 380
+s1 b 0 b 0 sw
+.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg
+.tran 0.1n 20n
+=== switch-undoes-itself-slower
+* gives up, names s1: the same in a run of 1 ms
+v1 a 0 pwl(0 0 0.5m 1)
+r1 a b 380
+s1 b 0 b 0 sw
+.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg
+.tran 5u 1m
+=== switch-undoes-itself-for-a-while
+* gives up, names s1: the same for 15 us of a run of 1 s
+v1 a 0 pwl(0 0 10u 1 20u 0 1 0)
+r1 a b 380
+s1 b 0 b 0 sw
+.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg
+.tran 1m 1
+=== switch-senses-its-own-node
+* gives up, names s0: took memory without an end before SC22
+v1 s1 0 pwl(0 -2.022 4.346e-09 0.74 4.952e-08 -2.64 6.217e-08 -2.666 7.342e-08 -1.01 8.806e-08 2.052)
+rs1 s1 n1 380.1
+rg0 n1 0 2575
+rg1 n2 0 2038
+rn1 n1 n2 120.1
+cg1 n2 0 1.733e-13
+rg2 n3 0 1062
+rn2 n2 n3 625.6
+cg2 n3 0 4.109e-14
+s0 n1 0 n1 0 sw
+.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg
+.tran 9.384e-10 9.384e-08 3.529e-08 uic
+=== two-switches-turn-each-other
+* gives up: SC19 ends it, without a name
+v1 a 0 pwl(0 0 10n 1)
+r1 a b 380
+r2 a c 380
+s1 b 0 c 0 sw
+s2 c 0 d 0 inv
+e1 d 0 b 0 -1
+.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg
+.model inv sw vt=-0.3 vh=0.2 ron=20 roff=10meg
+.tran 0.1n 20n
+=== switch-with-a-wider-band
+* ends: what the message advises
+v1 a 0 pwl(0 0 10n 1)
+r1 a b 380
+s1 b 0 b 0 sw
+.model sw sw vt=0.3 vh=0.29 ron=20 roff=10meg
+.tran 0.1n 20n
+=== switch-with-a-capacitor
+* ends: what the message advises: it swings
+v1 a 0 pwl(0 0 10n 1)
+r1 a b 380
+c1 b 0 1p
+s1 b 0 b 0 sw
+.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg
+.tran 0.1n 20n
+=== switch-at-its-level
+* ends
+v1 a 0 5
+r1 a b 1k
+c1 b 0 1n
+s1 b 0 b 0 sw
+.model sw sw vt=2.5 vh=0 ron=10
+.tran 10n 5u uic
+=== switch-touched-once-a-period
+* ends: twenty thousand turns, each soon undone, and healthy
+v1 a 0 sin(0 1.0001 1g)
+r1 c b 1k
+vc c 0 1
+s1 b 0 a 0 sw
+.model sw sw vt=1 vh=0 ron=20 roff=10meg
+.tran 0.1n 20u
+=== switch-touched-by-a-clock
+* ends
+v1 a 0 pulse(0 1.0001 0 10p 10p 0 100p)
+r1 c b 1k
+vc c 0 1
+s1 b 0 a 0 sw
+.model sw sw vt=1 vh=0 ron=20 roff=10meg
+.tran 1u 2u
+=== ring-put-to-sleep
+* ends: the ring's 176 ps in a run of 50 s, whose shortest step is 10 ps (SC20)
+.model nch nmos level=1 vto=0.4 kp=200u lambda=0.05 tox=4n cgso=0.3n cgdo=0.3n
+.model pch pmos level=1 vto=-0.4 kp=100u lambda=0.05 tox=4n cgso=0.3n cgdo=0.3n
+vb bat 0 1.8
+rb bat vdd 1
+cb vdd 0 1n
+ven en 0 pulse(1.8 0 20u 1n 1n 1e6 2e6)
+mp1 x a vdd vdd pch w=4u l=0.18u
+mn1 x a s 0 nch w=2u l=0.18u
+c1 x 0 20f
+mp2 y x vdd vdd pch w=4u l=0.18u
+mn2 y x 0 0 nch w=2u l=0.18u
+c2 y 0 20f
+mp3 a y vdd vdd pch w=4u l=0.18u
+mn3 a y 0 0 nch w=2u l=0.18u
+c3 a 0 20f
+ms s en 0 0 nch w=8u l=0.18u
+mk x en vdd vdd pch w=2u l=0.18u
+.ic v(a)=0
+.tran 1 50

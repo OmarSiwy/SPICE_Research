@@ -445,6 +445,8 @@ pub fn Batch(comptime T: type) type {
             assert(batch.lane_count == 1);
             assert(next.nodesets.len == 0);
             assert(last.len == batch.x.len);
+            // What a climb behind the point before remembers of its own time is that point's (`late.climb`).
+            @memcpy(batch.stage.state.committed, batch.stage.state.pending);
             const ladder = &batch.ladder;
             if (next.field) |field| {
                 batch.own_fields[0] = true;
@@ -602,7 +604,7 @@ pub fn Batch(comptime T: type) type {
             if (!batch.stood or !stood or batch.state.verdicts[0] != .active or batch.state.iterations[0] + 1 != batch.state.limits[0]) return;
             const room = try gpa.alloc(f64, unknowns.len);
             defer gpa.free(room);
-            if (!T.restsInRounding(context.system, &batch.planes, batch.stage.padded(), unknowns, context.accuracy.vntol, room)) return;
+            if (!T.isRounding(context.system, &batch.planes, batch.stage.padded(), unknowns, null, context.accuracy.vntol, 0, room)) return;
             batch.state.verdicts[0] = .converged;
             batch.state.iterations[0] += 1;
         }

@@ -311,8 +311,7 @@ fn heldRow(row: Params) u32 {
 
 /// Lane `lane`'s `n` start values: its operating point's row, or its own.
 fn startOf(n: usize, lanes: registry.analysis.Lanes, lane: usize, row: Params, outcome: registry.analysis.Outcome) []const f64 {
-    if (row.start == .initial) return row.start.initial[0..n];
-    return outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n];
+    return if (row.start == .initial) row.start.initial[0..n] else outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n];
 }
 
 /// The working planes of one lane batch on technique `T`.
@@ -478,6 +477,7 @@ fn Batch(comptime T: type) type {
             for (0..count) |lane| for (startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome), 0..) |value, unknown| {
                 self.x[laneIndex(unknown, lane, count)] = value;
             };
+            for (0..count) |lane| if (table[lanes.parameterRow(lane)].start != .initial) outcome.remind(&self.stage, lane, lanes.prerequisite(lane, 0));
             if (given) assembly.seed_inner.seed(context.circuit, context.layout, &self.stage, self.x);
             for (0..count) |lane| _ = self.watch.settle(lane, self.x, 0, self.lanes[lane].grid.step_max);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
@@ -586,9 +586,11 @@ fn Batch(comptime T: type) type {
                 const converged = probe.begin(site.io);
                 const iterating: u64 = std.mem.countScalar(newton.Verdict, self.state.verdicts, .active);
                 assembly.limitedLanes(context.circuit, context.layout, &self.stage, self.state.limited);
-                // The last iteration allowed: a lane that is left with rounding alone stands where it was linearised.
+                if (iteration + 2 == context.accuracy.itl4) try self.stage.foretold.keep(self.arena.allocator(), &self.stage, self.x);
+                // The last iteration allowed: a lane whose devices stand where they were foretold and that is left with rounding alone stands where it was
+                // linearised. Not by the rounding alone, which beside a micro-ohm hides all the current of a circuit whose Newton swings by kilovolts.
                 if (iteration + 1 == context.accuracy.itl4) for (self.state.verdicts, self.state.limited, 0..) |*verdict, limited, lane| {
-                    if (verdict.* != .active or limited or !T.isRounding(context.system, &self.planes, unknowns, step, context.accuracy.vntol, lane, self.interpolated[0..context.system.unknown_count])) continue;
+                    if (verdict.* != .active or limited or !self.stage.foretold.holds(context.circuit, context.layout, &self.stage, self.x, context.system.voltage, context.accuracy, lane) or !T.isRounding(context.system, &self.planes, self.stage.padded(), unknowns, step, context.accuracy.vntol, lane, self.interpolated[0..context.system.unknown_count])) continue;
                     verdict.* = .converged;
                     self.state.iterations[lane] += 1;
                 };

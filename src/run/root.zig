@@ -204,6 +204,7 @@ const Spine = struct {
     krylov: []registry.analysis.Krylov,
     small_pivots: []?core.UnknownId,
     strayed: []?registry.analysis.Strayed,
+    remembered: []f64,
     /// The schedule the run follows; its prerequisite lists reach the analyses.
     schedule: ?*const sched.Schedule = null,
     published: []?publishing.Published,
@@ -452,6 +453,7 @@ const Spine = struct {
                     .krylov = spine.krylov,
                     .small_pivots = spine.small_pivots,
                     .strayed = spine.strayed,
+                    .remembered = spine.remembered,
                 };
                 // A number a caller names may be more than the core has room for, which a release would not notice.
                 if (@hasDecl(A, "excess")) if (A.excess(context, lanes, rows, outcome)) |found| return .{ .excess = found };
@@ -562,6 +564,8 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     defer schedule.deinit();
 
     const row_count = schedule.queryCount();
+    var remembered: usize = 0;
+    for (session.circuit.batches) |batch| remembered += @as(usize, assembly.stateCount(batch)) * batch.instance_count;
     // The rows' planes live and die together, also when one of them is refused.
     var planes: std.heap.ArenaAllocator = .init(gpa);
     defer planes.deinit();
@@ -583,6 +587,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .krylov = try held.alloc(registry.analysis.Krylov, row_count),
         .small_pivots = try held.alloc(?core.UnknownId, row_count),
         .strayed = try held.alloc(?registry.analysis.Strayed, row_count),
+        .remembered = try held.alloc(f64, row_count * remembered),
         .published = try held.alloc(?publishing.Published, row_count),
         .plans = try held.alloc(?plan.Plan, row_count),
         .refusals = try held.alloc(?Refusal, row_count),
@@ -598,6 +603,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     @memset(spine.published, null);
     @memset(spine.small_pivots, null);
     @memset(spine.strayed, null);
+    @memset(spine.remembered, std.math.nan(f64));
     @memset(spine.plans, null);
     @memset(spine.refusals, null);
     for (solo, 1..) |*one, built| {

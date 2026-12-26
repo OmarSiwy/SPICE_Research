@@ -145,12 +145,15 @@ pub fn value(kind: Kind, parameters: []const f64, time: f64) f64 {
         .pulse => pulse: {
             const low, const high, const delay, const rise, const fall, const width, const period = parameters[0..7].*;
             if (time <= delay) break :pulse low;
-            var phase = time - delay;
-            if (period > 0) phase -= period * @floor(phase / period);
-            if (phase < rise) break :pulse low + (high - low) * phase / rise;
-            if (phase <= rise + width) break :pulse high;
-            if (phase < rise + width + fall) break :pulse high + (low - high) * (phase - rise - width) / fall;
-            break :pulse low;
+            // Which piece it is on it knows from its corners, by the sums that `breakpoints` tells them by: a run that lands on one stands
+            // at it, and not a rounding up the edge, which the whole step before it would have (docs/DECISIONS.md SC24). The level pieces
+            // are asked first: they are nearly all of it.
+            const periods = if (period > 0) @floor((time - delay) / period) else 0;
+            const start = delay + periods * period;
+            if (time <= start or time >= start + (rise + width + fall)) break :pulse low;
+            if (time <= start + (rise + width) and time >= start + rise) break :pulse high;
+            const phase = time - delay - period * periods;
+            break :pulse if (time < start + rise) low + (high - low) * phase / rise else high + (low - high) * (phase - rise - width) / fall;
         },
         .sine => sine: {
             const offset, const amplitude, const frequency, const delay, const damping, const phase = parameters[0..6].*;
@@ -417,6 +420,19 @@ test "a shape's span is the range of the values it takes" {
             try testing.expect(volts >= within[0] and volts <= within[1]);
         }
     }
+}
+
+test "a repeating pulse has at each of its corners the corner's level, however late and steep" {
+    // Oracle: by definition: low where it begins to rise, high from the top to where it begins to fall, low where it is down again, in
+    // every period. The times are those a run lands on (`breakpoints`), and a rounding of them is up to a thousandth of these edges.
+    const pulse = [_]f64{ -1, 2, 0.0030000000000000001, 3.20009e-12, 5e-12, 7.46687656e-9, 0.01 };
+    var corners: [512]f64 = undefined;
+    const count = breakpoints(.pulse, &pulse, 1, &corners);
+    try testing.expect(count >= 4 * 99);
+    for (corners[0..count], 0..) |time, index| try testing.expectEqual(([4]f64{ -1, 2, 2, -1 })[index % 4], value(.pulse, &pulse, time));
+    // Between its corners it is what it was: half way up and half way down, to what the numbers of the time tell.
+    try testing.expectApproxEqAbs(@as(f64, 0.5), value(.pulse, &pulse, 0.003 + 1.600045e-12), 1e-6);
+    try testing.expectApproxEqAbs(@as(f64, 0.5), value(.pulse, &pulse, 0.003 + 3.20009e-12 + 7.46687656e-9 + 2.5e-12), 1e-6);
 }
 
 test "the breakpoints are each shape's corners inside the run, once each and ascending" {

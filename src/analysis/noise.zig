@@ -168,12 +168,13 @@ pub fn run(
         assert(row.against != row.output);
         if (row.source != .none) assert(row.source.index() < system.source_rows.len);
         linearized.set(lane, outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n]);
+        outcome.remind(&linearized.stage, lane, lanes.prerequisite(lane, 0));
     }
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
     linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, site);
     const densities = probe.begin(site.io);
-    sources.evaluate(context.circuit, context.layout, linearized.x, context.pool);
+    sources.evaluate(context.circuit, context.layout, linearized.x, linearized.stage.state.committed, context.pool);
     for (0..count) |lane| sources.silence(context.circuit, lane, table[lanes.parameterRow(lane)].silent);
     probe.end(densities, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, sources.count) * count);
 

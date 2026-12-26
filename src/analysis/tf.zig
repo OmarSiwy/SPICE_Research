@@ -157,6 +157,7 @@ pub fn run(
         assert(row.against != row.output);
         assert(row.source.index() < system.source_rows.len);
         linearized.set(lane, outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n]);
+        outcome.remind(&linearized.stage, lane, lanes.prerequisite(lane, 0));
         adjoint[laneIndex(row.output.index(), lane, count)] = 1;
         if (row.against != .none) adjoint[laneIndex(row.against.index(), lane, count)] = -1;
         response[laneIndex(system.source_rows[row.source.index()], lane, count)] = 1;
