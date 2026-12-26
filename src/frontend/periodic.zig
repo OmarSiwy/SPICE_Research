@@ -142,17 +142,13 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
     switch (control.kind) {
         .pss, .hb => {
             var row: Row("pss") = .{ .period = 1 / tone.?, .steps = steps_default, .harmonics = harmonics_default };
-            {
-                const before = cursor.*;
-                _ = cursor.word();
-                const names_node = cursor.peek() == '(';
-                cursor.* = before;
-                if (names_node) {
-                    const place = cursor.place();
-                    const entry, const against = try asker.quantity(cursor);
-                    if (against != .none) return evaluator.refuse(.form, place, "an oscillator is named by one node", .{});
-                    row.oscillator = .{ .entry = entry, .level = 0 };
-                }
+            var ahead = cursor.*;
+            _ = ahead.word();
+            if (ahead.peek() == '(') {
+                const place = cursor.place();
+                const entry, const against = try asker.quantity(cursor);
+                if (against != .none) return evaluator.refuse(.form, place, "an oscillator is named by one node", .{});
+                row.oscillator = .{ .entry = entry, .level = 0 };
             }
             try card(evaluator, control, cursor, &row);
             const given = row.harmonics;
@@ -169,7 +165,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             const sweep = try asker.sweepOf(control, cursor);
             const orbit = try orbitOf(asker, control, tone, cursor);
             var sidebands = if (control.kind == .pac) @min(orbit.given, sidebands_default) else orbit.given;
-            if (cursor.peek() != 0) sidebands = try count(evaluator, cursor, "sidebands", 0, orbit.given);
+            if (cursor.peek() != 0) sidebands = try count(u16, evaluator, cursor, "sidebands", 0, orbit.given);
             const before = asker.pac.items.len;
             // As in `.ac`, each source is asked alone, and `Answers` turns and sums them.
             for (asker.built.signals, 0..) |signal, source| if (signal.magnitude != 0) {
@@ -316,7 +312,7 @@ pub fn solvedWith(given: u16) u16 {
 // ---- private ----
 
 /// A whole number of `what` from `least` to `most`.
-fn count(evaluator: *Evaluator, cursor: *Cursor, comptime what: []const u8, least: u32, most: u32) Error!u16 {
+fn count(comptime Int: type, evaluator: *Evaluator, cursor: *Cursor, comptime what: []const u8, least: u32, most: u32) Error!Int {
     const at = cursor.place();
     const value = try evaluator.value(cursor);
     if (!(value >= @as(f64, @floatFromInt(least)) and value <= @as(f64, @floatFromInt(most))) or value != @trunc(value))
@@ -338,12 +334,7 @@ fn card(evaluator: *Evaluator, control: Control, cursor: *Cursor, row: *Row("pss
             // Two numbers behind `tones=` are two tones.
             if (key == .tones and cursor.peek() != 0 and !std.ascii.isAlphabetic(cursor.peek())) return evaluator.refuse(.unsupported, item.place, "a circuit driven by more than one tone is not built", .{});
         } else if (key == .nharms or numbers == 1) {
-            if (control.kind == .hb) row.harmonics = try count(evaluator, cursor, "harmonics", 1, harmonics_max) else {
-                const at = cursor.place();
-                const value = try evaluator.value(cursor);
-                if (!(value >= 8 and value <= steps_max) or value != @trunc(value)) return evaluator.refuse(.value, at, "{d} points a period: 8 to {d}", .{ value, steps_max });
-                row.steps = @intFromFloat(value);
-            }
+            if (control.kind == .hb) row.harmonics = try count(u16, evaluator, cursor, "harmonics", 1, harmonics_max) else row.steps = try count(@TypeOf(row.steps), evaluator, cursor, "points a period", 8, steps_max);
             numbers += 1;
         } else return evaluator.refuse(.unsupported, item.place, "what stands from here on this card is not read", .{});
     }
@@ -360,7 +351,7 @@ fn orbitOf(asker: *Asker, control: Control, tone: ?f64, cursor: *Cursor) Error!O
     };
     var harmonics: u16 = harmonics_under;
     if (control.kind != .pac) _ = try asker.evaluator.value(cursor);
-    if ((control.kind == .hbac or control.kind == .hbnoise) and cursor.peek() != 0) harmonics = try count(asker.evaluator, cursor, "harmonics", 1, harmonics_max);
+    if ((control.kind == .hbac or control.kind == .hbnoise) and cursor.peek() != 0) harmonics = try count(u16, asker.evaluator, cursor, "harmonics", 1, harmonics_max);
     // A `.pac` and a `.pnoise` have no word for a number of their own.
     try mustRepeat(asker, control, own, if (control.kind == .hbac or control.kind == .hbnoise) 2 * @as(u32, solvedWith(harmonics)) + 1 else null);
     try asker.pss.append(asker.arena, .{ .period = 1 / own, .harmonics = solvedWith(harmonics) });
