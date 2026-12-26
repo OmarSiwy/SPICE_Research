@@ -58,10 +58,9 @@ const Error = Notes.Error;
 pub const sign_note = "a minus between an operator and a power is the power's here, 1+-2**2 is -3, and in ngspice outside of a source's formula it is not: 5 there. " ++
     "Both read 1+(-2**2) as -3 and 1+(-2)**2 as 5";
 
-/// How far a parameter of a frame is. `withheld` ones differ from call to
-/// call, and whoever asks for one asks too early. An `absent` one is not
+/// How far a parameter of a frame is. An `absent` one is not
 /// there yet for the values its body is called with: they mean the caller's.
-pub const State = enum(u8) { unread, reading, known, withheld, absent };
+pub const State = enum(u8) { unread, reading, known, absent };
 
 /// A name and what it is worth.
 pub const Argument = struct { name: Key, value: f64 };
@@ -226,7 +225,6 @@ pub const Evaluator = struct {
     fn settle(evaluator: *Evaluator, frame: *Frame, row: usize, place: Place) Error!f64 {
         switch (frame.states[row]) {
             .known => return frame.values[row],
-            .withheld => return evaluator.refuse(place, "'{s}' differs from call to call of its subcircuit, and is asked for before any", .{evaluator.spelled(place)}),
             .reading => return evaluator.refuse(place, "'{s}' is defined by itself", .{evaluator.spelled(place)}),
             .unread => {},
             .absent => unreachable, // `parameter` passed it by

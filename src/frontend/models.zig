@@ -97,6 +97,9 @@ const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "vswitch", Type{ .letter = 's', .name = smooth_switch } },
     // The names a deck written for OSDI loads its models under.
     .{ "psp103va", Type{ .letter = 'm', .name = "psp103" } },      .{ "psp103tva", Type{ .letter = 'm', .name = "psp103t" } },
+    // Known by name, and in no build: a card of one says so.
+    .{ "pspnqs103va", Type{ .letter = 'n', .name = "psp103_nqs" } }, .{ "r3_cmc", Type{ .letter = 'n', .name = "r3_cmc" } },
+    .{ "mosvar", Type{ .letter = 'n', .name = "mosvar" } },
     .{ "psp104va", Type{ .letter = 'm', .name = "psp104" } },      .{ "psp104tva", Type{ .letter = 'm', .name = "psp104t" } },
     .{ "bsim4va", Type{ .letter = 'm', .name = "bsim4va" } },      .{ "juncap200", Type{ .letter = 'd', .name = "juncap200" } },
     .{ "l_utsoi", Type{ .letter = 'm', .name = "l_utsoi" } },      .{ "diode_cmc", Type{ .letter = 'd', .name = "diode_cmc" } },
@@ -220,6 +223,8 @@ pub fn inUnits(name: []const u8, version: f64, parameters: []device.Parameter) v
     if (std.mem.eql(u8, name, "diode")) for (parameters) |*parameter| {
         if (std.ascii.eqlIgnoreCase(parameter.name, "xom") or std.ascii.eqlIgnoreCase(parameter.name, "xoi")) parameter.value *= 1e-10;
         if (std.ascii.eqlIgnoreCase(parameter.name, "is")) parameter.value = @max(parameter.value, saturation_least);
+        // ngspice raises a current that breaks down too low to what flows there anyway, zero too; the engine's takes none that is zero.
+        if (std.ascii.eqlIgnoreCase(parameter.name, "ibv")) parameter.value = if (parameter.value == 0) saturation_least else parameter.value;
     };
     if (!std.mem.eql(u8, name, "bsim4va")) return;
     const early: f64 = if (version < 4.75) 1.000001e24 else 1e23;
