@@ -30,9 +30,9 @@ const Row = @import("session.zig").Row;
 const Deck = root.Deck;
 const Job = root.Job;
 
-/// What the three frequencies told of the noise of query `query`: how far each source's share moved, of itself, at most, and how far off the
-/// whole was said to be; zero where nothing was.
-pub const Asked = struct { query: u32, sources: []f64, told: f64 };
+/// What the three frequencies told of the noise of query `query`. `points` are theirs in its sweep, ascending and without a double, and
+/// `sources` holds how far each source's share moved there, of itself, point by point; `told` is how far off the whole was said to be.
+pub const Asked = struct { query: u32, points: []const u32, sources: []const f64, told: f64 };
 
 /// A move by less than this share is none: of a noise, or of the largest sideband.
 const settled = 1e-3;
@@ -63,14 +63,16 @@ const Trial = struct {
     arena: Allocator,
     io: std.Io,
     pool: *exec.Pool,
-    /// The job's query, by row, that each query of `session` asks for.
+    /// The job's query, by row, that each query of `session` asks for, and how many points its sweep has.
     asks: []const u32,
+    counts: []const u32,
     /// The period, and those queries alone.
     session: run.Session,
 
     fn about(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, job: *const Job, orbit: u32) Allocator.Error!Trial {
         const asked = job.session;
         var asks: std.ArrayList(u32) = .empty;
+        var counts: std.ArrayList(u32) = .empty;
         var queries: std.ArrayList(core.Query) = .empty;
         var signals: std.ArrayList(Row("pac")) = .empty;
         var noises: std.ArrayList(Row("pnoise")) = .empty;
@@ -79,9 +81,8 @@ const Trial = struct {
             inline for (.{ "pac", "pnoise" }, .{ &signals, &noises }) |name, table| if (tag == comptime run.tagOf(name)) {
                 const row = @field(asked.parameters, name)[query.params];
                 const sweep = row.sweep;
-                const last = sweep.count() - 1;
-                const three = [_]u32{ 0, (last + 1) / 2, last };
-                for (three, 0..) |point, number| if (row.periodic == orbit and std.mem.findScalar(u32, three[0..number], point) == null) {
+                const count = sweep.count();
+                for (triedOf(count), 0..) |point, number| if (row.periodic == orbit and std.mem.findScalar(u32, triedOf(count)[0..number], point) == null) {
                     const hertz = sweep.frequency(point);
                     var one = row;
                     one.periodic = 0;
@@ -89,6 +90,7 @@ const Trial = struct {
                     try queries.append(arena, .{ .analysis = tag, .params = @intCast(table.items.len) });
                     try table.append(arena, one);
                     try asks.append(arena, @intCast(at));
+                    try counts.append(arena, count);
                 };
             };
         }
@@ -98,7 +100,7 @@ const Trial = struct {
         alone.parameters.pss = asked.parameters.pss[orbit..][0..1];
         alone.parameters.pac = signals.items;
         alone.parameters.pnoise = noises.items;
-        return .{ .gpa = gpa, .arena = arena, .io = io, .pool = pool, .asks = asks.items, .session = alone };
+        return .{ .gpa = gpa, .arena = arena, .io = io, .pool = pool, .asks = asks.items, .counts = counts.items, .session = alone };
     }
 
     /// The answers with the period solved with `harmonics`; null where one did not come to its end.
@@ -129,21 +131,40 @@ const Trial = struct {
     }
 
     /// Adds to `known`, in `arena`, what the two answers of `pair` say of each noise's sources, times `share`. A source that is under the
-    /// rounding of the whole at a frequency says nothing there.
+    /// rounding of the whole at a frequency is taken for what it was at the others.
     fn sourcesOf(trial: Trial, arena: Allocator, known: *std.ArrayList(Asked), pair: [2]?[]const core.Result, share: f64, open: []const Move) Allocator.Error!void {
         const one, const two = .{ pair[0] orelse return, pair[1] orelse return };
-        for (trial.asks, trial.session.queries, one, two, open) |query, asked, before, after, move| if (asked.analysis == comptime run.tagOf("pnoise")) {
-            if (known.items.len == 0 or known.getLast().query != query) {
-                const sources = try arena.alloc(f64, after.data.len - 2);
-                @memset(sources, 0);
-                try known.append(arena, .{ .query = query, .sources = sources, .told = 0 });
+        var first: usize = 0;
+        while (first < trial.asks.len) {
+            const query = trial.asks[first];
+            const tried = std.mem.findNonePos(u32, trial.asks, first, &.{query}) orelse trial.asks.len;
+            defer first = tried;
+            if (trial.session.queries[first].analysis != comptime run.tagOf("pnoise")) continue;
+            const count = two[first].data.len - 2;
+            const sources = try arena.alloc(f64, count * (tried - first));
+            var told: f64 = 0;
+            for (0..count) |source| {
+                var largest: f64 = 0;
+                for (one[first..tried], two[first..tried], open[first..tried], 0..) |before, after, move, at| {
+                    told = @max(told, move.by);
+                    const was, const is = .{ before.data[2 + source], after.data[2 + source] };
+                    const by = &sources[at * count + source];
+                    by.* = if (is > rounding * after.data[1] * after.data[1]) share * @abs(was - is) / (2 * is) else std.math.nan(f64);
+                    largest = @max(largest, by.*); // of a number and a NaN it is the number
+                }
+                for (0..tried - first) |at| if (std.math.isNan(sources[at * count + source])) {
+                    sources[at * count + source] = largest;
+                };
             }
-            const of = &known.items[known.items.len - 1];
-            of.told = @max(of.told, move.by);
-            for (of.sources, before.data[2..], after.data[2..]) |*by, was, is| {
-                if (is > rounding * after.data[1] * after.data[1]) by.* = @max(by.*, share * @abs(was - is) / (2 * is));
-            }
-        };
+            const points = try arena.alloc(u32, tried - first);
+            var kept: usize = 0;
+            for (triedOf(trial.counts[first])) |point| if (std.mem.findScalar(u32, points[0..kept], point) == null) {
+                points[kept] = point;
+                kept += 1;
+            };
+            assert(kept == points.len);
+            try known.append(arena, .{ .query = query, .points = points, .sources = sources, .told = told });
+        }
     }
 };
 
@@ -200,7 +221,7 @@ pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, n
 }
 
 /// Says where a noise that has been swept may be off between the frequencies that were asked: there a source may be most of it that was
-/// little of it at all three. How far that source moves, of itself, is known, and so is its share at every frequency.
+/// little of it at all three. How far that source moves, of itself, is known on either side, and its share at every frequency.
 pub fn between(deck: *const Deck, notes: *Notes, job: *const Job, known: []const Asked, results: []const core.Result) Allocator.Error!void {
     for (known) |asked| {
         const swept = results[asked.query];
@@ -209,8 +230,14 @@ pub fn between(deck: *const Deck, notes: *Notes, job: *const Job, known: []const
         var where: ?f64 = null;
         for (0..swept.npoints) |point| {
             const row = swept.data[point * columns ..][0..columns];
+            var side: usize = 0;
+            while (side + 2 < asked.points.len and point > asked.points[side + 1]) side += 1;
+            const other = @min(side + 1, asked.points.len - 1);
+            const span = @max(1, asked.points[other] - asked.points[side]);
+            const way = @as(f64, @floatFromInt(point - asked.points[side])) / @as(f64, @floatFromInt(span));
             var off: f64 = 0;
-            for (asked.sources, row[2..]) |by, share| off += by * share / (row[1] * row[1]);
+            for (asked.sources[side * (columns - 2) ..][0 .. columns - 2], asked.sources[other * (columns - 2) ..][0 .. columns - 2], row[2..]) |near, far, share|
+                off += (near + way * (far - near)) * share / (row[1] * row[1]);
             if (off > most) most, where = .{ off, row[0] };
         }
         const control = deck.outline.controls.items[job.asks[asked.query].control];
@@ -219,6 +246,11 @@ pub fn between(deck: *const Deck, notes: *Notes, job: *const Job, known: []const
 }
 
 // ---- private ----
+
+/// The points of a sweep of `count` that are tried.
+fn triedOf(count: u32) [3]u32 {
+    return .{ 0, count / 2, count - 1 };
+}
 
 /// What falls as one over the harmonics is still off by its last move where they were doubled, and by more where they were not.
 fn shareLeft(less: u16, more: u16) f64 {
