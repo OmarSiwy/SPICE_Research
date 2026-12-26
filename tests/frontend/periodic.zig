@@ -375,6 +375,8 @@ test "a period that its own transient does not keep is told where it was asked f
     const held = "held\ni1 0 x 1n\nr1 x 0 1g\nc1 x 0 1f\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\nvl lo 0 sin(0 1 1meg) ac 1\n";
     const cases = [_]struct { []const u8, []const []const u8 }{
         .{ held ++ ".hb 1meg 8\n.hbac lin 1 1k 1k\n", &.{ "v(x) is off by", "ask for 32", "this is about a period that is not kept" } },
+        .{ held ++ ".pss 1meg 16\n", &.{"16 steps are too few: ask for 64"} },
+        .{ held ++ ".pss 1meg 1024\n", &.{} },
         .{ "short\nv1 a 0 pulse(0 1 100n 1n 1n 3n 1u)\nr1 a b 1k\nr2 b 0 1k\n.hb 1meg 8\n", &.{"is off by"} },
         .{ "kept\nv1 a 0 sin(1 1 1meg) ac 1\nr1 a b 1k\nc1 b 0 100p\nd1 b 0 dm\n.model dm d is=1e-14\n.hb 1meg 8\n.hbac lin 1 1k 1k\n", &.{} },
     };
@@ -394,6 +396,28 @@ test "a period that its own transient does not keep is told where it was asked f
             if (std.mem.find(u8, note.text, due) != null) break;
         } else return error.NotTold;
     }
+}
+
+test "each of four oscillator cards of one deck is the one it is alone" {
+    // Oracle: the same card in a deck of its own, bit for bit.
+    const tank = "tank\nl1 x 0 1u\nc1 x 0 1n\nb1 x 0 i='-4m*v(x)+1m*v(x)*v(x)*v(x)'\n.ic v(x)=0.5\n";
+    const cards = [_][]const u8{ ".hb v(x) 5meg 8\n", ".hb v(x) 5meg 16\n", ".hb v(x) 5meg 24\n", ".hb v(x) 5meg 40\n" };
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const together = try answerWith(arena.allocator(), &notes, tank ++ cards[0] ++ cards[1] ++ cards[2] ++ cards[3]);
+    var seen: usize = 0;
+    for (together.results, together.statuses) |result, status| if (std.mem.eql(u8, result.plotname, "Harmonic Balance")) {
+        const alone = try answerWith(arena.allocator(), &notes, switch (seen) {
+            inline 0...cards.len - 1 => |card| tank ++ cards[card],
+            else => return error.TooMany,
+        });
+        try testing.expect(status == .complete);
+        try testing.expectEqualSlices(f64, alone.results[alone.results.len - 1].data, result.data);
+        seen += 1;
+    };
+    try testing.expectEqual(cards.len, seen);
 }
 
 test "too few harmonics for sharp edges are told, with how many to ask for" {

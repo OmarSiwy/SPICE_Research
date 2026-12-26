@@ -220,7 +220,7 @@ pub fn run(
     }
     switch (context.steady) {
         .shooting => try shoot(T, gpa, context, lanes, table, outcome),
-        .harmonic_balance => for (0..lanes.count()) |lane| try balance(T, gpa, context, lanes, lane, table[lanes.parameterRow(lane)], outcome),
+        .harmonic_balance => for (0..lanes.count()) |lane| try balance(T, gpa, context, lanes, lane, table, outcome),
     }
 }
 
@@ -235,35 +235,34 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 
 // ---- private ----
 
-/// The unknown whose wave a period in time from `start` does not keep, and how far it is off, by its mean or its first harmonic over
-/// its swing (DECISIONS P15). `start` is the first of the `samples` the period was found at (`found[unknown * samples + sample]`). A run of two steps a sample
-/// serves where it keeps them all, and no source has more between the samples than in them; else one of `steps_checked` decides. Null where a step of it fails.
-fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), start: []const f64, found: []const f64, samples: usize, length: f64, hold: periodic.Hold) Allocator.Error!?registry.analysis.Strayed {
-    const looked = try runAgain(T, gpa, context, start, found, samples, 2, length, hold);
-    if (looked) |strayed| if (strayed.share < looked_max and !sourcesStray(context.circuit, samples, length)) return strayed;
-    return runAgain(T, gpa, context, start, found, samples, @divCeil(steps_checked, samples), length, hold);
-}
-
-/// `strayedFrom` by one run of `per_sample` steps a sample.
-fn runAgain(comptime T: type, gpa: Allocator, context: Context(T), start: []const f64, found: []const f64, samples: usize, per_sample: usize, length: f64, hold: periodic.Hold) Allocator.Error!?registry.analysis.Strayed {
-    const steps = per_sample * samples;
-    var flow: periodic.Flow(T) = try .init(gpa, context, 1, @intCast(steps), 0, false);
-    defer flow.deinit(gpa);
-    flow.hold(0, hold.source, hold.volts);
-    try flow.period(gpa, context, start, &.{length});
-    if (flow.failed[0]) return null;
-    var furthest: registry.analysis.Strayed = .{ .unknown = .from(0), .share = 0 };
-    for (0..start.len) |unknown| {
-        var ran: Wave = .{};
-        for (0..steps) |step| ran.add(step, steps, flow.point(step)[unknown]);
-        var had: Wave = .{};
-        for (found[unknown * samples ..][0..samples], 0..) |value, sample| had.add(sample, samples, value);
-        // What Newton may leave of a level is no matter of the samples.
-        const floor = context.accuracy.reltol * @max(@abs(ran.low), @abs(ran.high)) + if (context.system.voltage[unknown]) context.accuracy.vntol else context.accuracy.abstol;
-        const share = ran.apart(had, floor);
-        if (share > furthest.share) furthest = .{ .unknown = .from(@intCast(unknown)), .share = share };
+/// Writes for each lane that converged the unknown whose wave a period in time from its start does not keep, and how far it is off by its mean or its
+/// first harmonic, over its swing (DECISIONS P15); null where a step of it fails. `had[unknown, lane]` is the wave found at `samples` points. A run of `look`
+/// steps a sample serves a lane where it keeps them all and no source has more between the samples than in them; else one of `steps_checked` decides.
+fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, starts: []const f64, periods: []const f64, had: []const Wave, samples: usize, look: u32, outcome: registry.analysis.Outcome) Allocator.Error!void {
+    const count = lanes.count();
+    assert(had.len == starts.len and periods.len == count);
+    const stands = try gpa.alloc(bool, count);
+    defer gpa.free(stands);
+    for (stands, lanes.rows) |*stood, row| stood.* = !outcome.converged[row.index()];
+    for ([_]usize{ look, @max(2, @divCeil(steps_checked, samples)) }) |per_sample| {
+        if (std.mem.findScalar(bool, stands, false) == null) return;
+        const steps = per_sample * samples;
+        var flow = try rerun(T, gpa, context, lanes, table, starts, periods, @intCast(steps));
+        defer flow.deinit(gpa);
+        for (lanes.rows, stands, periods, flow.failed, 0..) |row, *stood, length, failed, lane| if (!stood.*) {
+            var furthest: registry.analysis.Strayed = .{ .unknown = .from(0), .share = 0 };
+            for (0..context.system.unknown_count) |unknown| {
+                var ran: Wave = .{};
+                for (0..steps) |step| ran.add(step, steps, flow.point(step)[laneIndex(unknown, lane, count)]);
+                // What Newton may leave of a level is no matter of the samples.
+                const floor = context.accuracy.reltol * @max(@abs(ran.low), @abs(ran.high)) + if (context.system.voltage[unknown]) context.accuracy.vntol else context.accuracy.abstol;
+                const share = ran.apart(had[laneIndex(unknown, lane, count)], floor);
+                if (share > furthest.share) furthest = .{ .unknown = .from(@intCast(unknown)), .share = share };
+            }
+            outcome.strayed[row.index()] = if (failed) null else furthest;
+            stood.* = !failed and furthest.share < looked_max and !sourcesStray(context.circuit, samples, length);
+        };
     }
-    return furthest;
 }
 
 /// Whether a source with corners has another mean or first harmonic on a fine grid than at `samples` points of the period.
@@ -407,6 +406,14 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
         }
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * (steps + 1) * (n + 1) * @sizeOf(f64));
+
+    if (outcome.strayed.len == 0) return;
+    const had = try gpa.alloc(Wave, n * count);
+    defer gpa.free(had);
+    @memset(had, .{});
+    for (0..steps) |step| for (had, orbit.point(step)[0..had.len]) |*wave, value| wave.add(step, steps, value);
+    // Two steps for one of the period's own: on its own grid it is what it was.
+    try strayedFrom(T, gpa, context, lanes, table, starts[0 .. n * count], periods, had, steps, 2, outcome);
 }
 
 /// One period of the flow from `starts` over `periods`, without
@@ -425,9 +432,11 @@ fn rerun(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
 /// Harmonic balance on one lane: its guess (the start in every sample, or
 /// for an oscillator one period of the flow from it), Newton, its samples
 /// published with the first again at the period.
-fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, lane: usize, row: Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
+fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, lane: usize, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
     const site = context.site;
     const n: usize = context.system.unknown_count;
+    const row = table[lanes.parameterRow(lane)];
+    const one: registry.analysis.Lanes = .{ .rows = lanes.rows[lane..][0..1], .queries = lanes.queries, .prerequisite_starts = lanes.prerequisite_starts, .prerequisites = lanes.prerequisites };
     const samples: usize = 2 * @as(usize, row.harmonics) + 1;
 
     // The stage's step-size planes open their own regions.
@@ -446,13 +455,10 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     } else {
         // The warm-up, then one period of the flow, four steps a sample, as the guess.
         const per_sample = 4;
-        const one: registry.analysis.Lanes = .{ .rows = lanes.rows[lane..][0..1], .queries = lanes.queries, .prerequisite_starts = lanes.prerequisite_starts, .prerequisites = lanes.prerequisites };
-        try warmUp(T, gpa, context, one, &.{row}, start, &.{row.period}, @intCast(per_sample * samples));
+        try warmUp(T, gpa, context, one, table, start, &.{row.period}, @intCast(per_sample * samples));
         if (row.oscillator) |phase| start[phase.entry.index()] = phase.level;
-        var flow: periodic.Flow(T) = try .init(gpa, context, 1, @intCast(per_sample * samples), 0, false);
+        var flow = try rerun(T, gpa, context, one, table, start, &.{row.period}, @intCast(per_sample * samples));
         defer flow.deinit(gpa);
-        if (row.source != .none) flow.hold(0, hold.source, hold.volts);
-        try flow.period(gpa, context, start, &.{row.period});
         for (0..samples) |sample| for (0..n) |unknown| {
             guess[unknown * samples + sample] = flow.point(per_sample * sample)[unknown];
         };
@@ -466,7 +472,13 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     outcome.converged[row_index] = result.converged;
     outcome.iterations[row_index] = result.iterations;
     for (0..n) |unknown| outcome.values[row_index * n + unknown] = values[unknown * samples];
-    if (result.converged and outcome.strayed.len != 0) outcome.strayed[row_index] = try strayedFrom(T, gpa, context, outcome.values[row_index * n ..][0..n], values, samples, result.period, hold);
+    if (result.converged and outcome.strayed.len != 0) {
+        const had = try gpa.alloc(Wave, n);
+        defer gpa.free(had);
+        @memset(had, .{});
+        for (had, 0..) |*wave, unknown| for (values[unknown * samples ..][0..samples], 0..) |value, sample| wave.add(sample, samples, value);
+        try strayedFrom(T, gpa, context, one, table, outcome.values[row_index * n ..][0..n], &.{result.period}, had, samples, 1, outcome);
+    }
     outcome.steps[row_index] = .{ .iterations = result.krylov, .factors = result.iterations };
     const waveform = &outcome.waveforms[row_index];
     for (0..samples + 1) |sample| {
