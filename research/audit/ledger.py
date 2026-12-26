@@ -48,6 +48,8 @@ AT_ONCE = 6  # programs side by side
 # Without huge pages (prctl 41, which children keep): how many the kernel has to give is chance, and made 45 to 71 MB of one and the same run.
 WATCH = """import ctypes, resource, subprocess, sys
 assert ctypes.CDLL(None).prctl(41, 1, 0, 0, 0) == 0
+resource.setrlimit(resource.RLIMIT_CPU, (600, 600))  # a run that has lost its end is red, and neither holds the machine nor fills it
+resource.setrlimit(resource.RLIMIT_DATA, (8 << 30, 8 << 30))
 code = subprocess.run(sys.argv[2:]).returncode
 open(sys.argv[1], "w").write(str(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss))
 sys.exit(code)"""

@@ -3,7 +3,7 @@ OURS=<circuit-spice> NG=<ngspice 47> [BEFORE=<circuit-spice of main>] states.py 
 A first step that is long against the cell's own time has several solutions, and the charges no longer choose; so what is tried there may flip the cell and say nothing.
 Exit 1: ngspice ends as asked and ours in the other state or between the two, or BEFORE completes and ours gives up. KNOWN is what main has too.
 States: as asked, other, between (within the supplies and near neither), none (gives up, or volts outside of the supplies: ngspice ends at 1e14 V now and then)."""
-import collections, os, subprocess, sys, tempfile
+import collections, os, resource, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 STEPS = "1p 10p 100p 1n 10n 100n 1u 10u 100u 1m".split()
 KNOWN = {("latch of diodes and transistors", 2, "1n")}
@@ -49,7 +49,8 @@ def last(program, cards, is_ngspice, step):
         with open(os.path.join(folder, "deck.cir"), "w") as file:
             file.write(cards)
         try:
-            done = subprocess.run([program, *(["-b", "deck.cir"] if is_ngspice else ["deck.cir", "out=out.data", "threads=1"])], cwd=folder, capture_output=True, timeout=20)
+            done = subprocess.run([program, *(["-b", "deck.cir"] if is_ngspice else ["deck.cir", "out=out.data", "threads=1"])], cwd=folder, capture_output=True, timeout=20,
+                                  preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_DATA, (2 << 30, 2 << 30)))  # a run without an end holds what it is given
         except subprocess.TimeoutExpired:
             return None
         out = os.path.join(folder, "out.data")
