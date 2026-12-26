@@ -1323,6 +1323,13 @@ points and one with nothing else. ngspice takes given voltages the same way.
 completed runs held false points. Within `itl4` only 4 of 25 runs came to balance, so a solve that passes ngspice's test goes
 on up to `itl1`: a shorter step would start from the same voltages. Nine open decks start so. Five of them move their
 bytes, four by one iteration more in the first step; the steps taken and rejected are the same on all nine.
+*Behind a held factor it has its second iteration too* since 25 December. The balance is read from the residual at an iteration's start, which in
+the first iteration is that of the given volts, and a linear circuit there is otherwise solved once a step (SC16): with an inductor in it, from any volts
+but zero, no first step was ever accepted. Every later step keeps its one solve. No other analysis takes one solve for an answer: `tran.zig` alone hands
+`Newton.Options.linear` on. Each row of a `.step` or `.mc` starts from its own operating point or from given volts, never from the row before, and the
+run-up of an oscillator's `.pss` is a transient from given volts, so it goes the same way. Cubes of 8, 10, 12 and 16 nodes a side with one inductor and
+one node given 0.5 V failed at their first point and run now, 121 points each. Nothing else moved a byte: the same cubes from zero and from their operating
+point, 400 drawn linear circuits, and the corpus's 241 transients without a line. The IBM grid was not compared: the machine was too full for it.
 
 **C13. Nodes that no DC current reaches stand where their charge puts them, and are named.** (The line, written before the code.)
 The currents of an island without a DC path sum to zero whatever its level, so
