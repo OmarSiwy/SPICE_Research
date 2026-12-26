@@ -1,5 +1,5 @@
 //! What one session builds once for its circuit's sparsity pattern: the
-//! circuit, the queries, the pins and the contract in; the device layout,
+//! circuit, the queries and the pins in; the device layout,
 //! the technique's system and the linear solvers' symbolic parts out. The
 //! spine (`root.zig`) times it as `symbolic` and shares it, read only, with
 //! every lane batch.
@@ -95,11 +95,11 @@ pub const Topology = struct {
         return if (topology.system.reduced) |*reduced| reduced.split.pattern else topology.system.conductance.pattern;
     }
 
-    /// The held factor's structure where the session pins it, or its
-    /// contract may choose it and the matrix's counts leave it a chance.
+    /// The held factor's structure where the session pins it, or the
+    /// planner may choose it and the matrix's counts leave it a chance.
     /// Call it before `extend`, and count its entries between the two.
     pub fn hold(topology: *Topology, gpa: Allocator, session: Session) Allocator.Error!void {
-        if (!admission.mayHold(session.circuit, session.overrides, session.contract, session.queries)) return;
+        if (!admission.mayHold(session.circuit, session.overrides, session.queries)) return;
         const pattern = topology.factored();
         const order = topology.sparse.column_of_step;
         if (session.overrides.linear == null and !admission.holdingMayPay(session.circuit.isLinear(), pattern, topology.sparse.counts, topology.laneCounts())) return;
@@ -132,7 +132,7 @@ pub const Topology = struct {
     /// The parts of the topology that borrow its own fields, built once it
     /// has its place and `held` is settled: nested dissection's symbolic step, where a
     /// held factor put it off and does not make it idle (DECISIONS HF11); the schedules of a pinned rounding-class solve form,
-    /// and, where the session pins N2 or its contract allows N2's class and a supply
+    /// and, where the session pins N2 or a supply
     /// mesh could make it pay (`admission.tearingMayPay`), its tearing (the
     /// supply meshes of at least `plan.mesh_block_unknowns_min` unknowns,
     /// the coupling capacitors nothing else joins) with the incumbent's
@@ -142,7 +142,7 @@ pub const Topology = struct {
         if (topology.put_off) {
             const entries = if (topology.held) |held| held.entries else null;
             const idle = if (entries) |count| admission.holdsWhateverOrder(session.circuit.isLinear(), topology.factored(), topology.sparse.counts, topology.laneCounts(), count, session.overrides, session.queries) else false;
-            if (!idle) topology.dissected = try admission.dissectedOf(gpa, session.circuit.isLinear(), topology.factored(), &topology.sparse, session.overrides, session.contract, session.queries);
+            if (!idle) topology.dissected = try admission.dissectedOf(gpa, session.circuit.isLinear(), topology.factored(), &topology.sparse, session.overrides, session.queries);
             topology.put_off = false;
         }
         if (session.overrides.solve_form) |form| if (form != .replay) {
@@ -150,7 +150,6 @@ pub const Topology = struct {
             if (topology.dissected) |*dissected| topology.schedules[1] = try .init(gpa, dissected);
         };
         const pinned = session.overrides.linear == .torn_krylov;
-        if (!pinned and !session.contract.allows(plan.Item.torn_krylov.class())) return;
         // N2 splits the whole matrix: without the fixed nodes it cannot run, so nothing is built for it.
         if (topology.fixed_nodes == .taken_out) return;
         const circuit = session.circuit;
@@ -223,9 +222,9 @@ pub const Topology = struct {
         errdefer layout.deinit(gpa);
         const technique = techniques.Module(.charge_flux_mna);
         // The factor's matrix: without the nodes that ideal sources fix, where the whole session allows it (AS1).
-        var fixed = try admission.fixedNodes(gpa, session.circuit, session.overrides, session.contract, session.queries);
-        const wanted: technique.Wanted = .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session), .blocks = admission.blocksOf(session.overrides, session.contract, session.queries) };
-        if (fixed == .taken_out and admission.mayClose(session.overrides, session.queries, session.parameters)) try layout.closeInner(session.circuit, admission.mayReplay(session.circuit, session.overrides, session.contract, session.parameters));
+        var fixed = try admission.fixedNodes(gpa, session.circuit, session.overrides, session.queries);
+        const wanted: technique.Wanted = .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session), .blocks = admission.blocksOf(session.overrides, session.queries) };
+        if (fixed == .taken_out and admission.mayClose(session.overrides, session.queries, session.parameters)) try layout.closeInner(session.circuit, admission.mayReplay(session.circuit, session.overrides, session.parameters));
         var begun = try technique.begin(gpa, session.circuit, layout, wanted);
         if (begun.split == null and layout.closed) {
             // No source's node leaves, so the matrix stays whole, and the devices open.
@@ -255,10 +254,10 @@ pub const Topology = struct {
         if (system.reduced == null and fixed == .taken_out) fixed = .none;
         const pattern = halves.pattern;
         // Nested dissection's symbolic step where a pin asks for it or its counts repay it (DECISIONS OR3), at once where no held factor may come first.
-        const put_off = session.overrides.ordering == null and admission.mayHold(session.circuit, session.overrides, session.contract, session.queries);
-        var dissected = if (put_off) null else try admission.dissectedOf(gpa, session.circuit.isLinear(), pattern, &sparse, session.overrides, session.contract, session.queries);
+        const put_off = session.overrides.ordering == null and admission.mayHold(session.circuit, session.overrides, session.queries);
+        var dissected = if (put_off) null else try admission.dissectedOf(gpa, session.circuit.isLinear(), pattern, &sparse, session.overrides, session.queries);
         errdefer if (dissected) |*made| made.deinit(gpa);
-        var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.contract, session.queries, pool.workerCount());
+        var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.queries, pool.workerCount());
         errdefer if (lanes) |*made| made.deinit();
         const dense: ?dense_lu.Symbolic = if (session.overrides.linear == .dense_lu and pattern.unknownCount() <= dense_lu.unknowns_max) try .init(gpa, pattern) else null;
         return .{ .layout = layout, .system = system, .tied = tied, .sparse = sparse, .dissected = dissected, .put_off = put_off, .dense = dense, .lanes = lanes, .fixed_nodes = fixed };

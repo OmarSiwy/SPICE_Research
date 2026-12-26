@@ -20,7 +20,6 @@
 //! - `pub fn State(comptime D: type, comptime F: type) type`: `D`'s state lanes, or `void`.
 
 const std = @import("std");
-const core = @import("core");
 const exec = @import("exec");
 const device = @import("device");
 const contract = device.contract;
@@ -92,10 +91,6 @@ pub fn Evaluate(comptime D: type, comptime mode: Mode) type {
         }
 
     };
-}
-
-comptime {
-    std.debug.assert(core.precision.allowed(.answer, .double));
 }
 
 /// The names of `D`'s committed state fields: none for a stateless device.

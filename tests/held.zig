@@ -31,7 +31,7 @@ const one_tran = [_]core.Query{.{ .analysis = run.tagOf("tran"), .params = 0 }};
 
 // ---- private ----
 
-fn solve(arena: Allocator, circuit: *const Circuit, queries: []const core.Query, parameters: run.Parameters, pins: plan.Overrides, contract: plan.Contract, workers: u32) !run.Report {
+fn solve(arena: Allocator, circuit: *const Circuit, queries: []const core.Query, parameters: run.Parameters, pins: plan.Overrides, workers: u32) !run.Report {
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, workers);
     defer pool.deinit(gpa);
@@ -42,7 +42,6 @@ fn solve(arena: Allocator, circuit: *const Circuit, queries: []const core.Query,
         .queries = queries,
         .parameters = parameters,
         .machine = &machine,
-        .contract = contract,
         .overrides = pins,
     });
 }
@@ -57,8 +56,8 @@ fn expectSame(arena: Allocator, circuit: *const Circuit, params: tran.Params, pi
     var exact = pins;
     exact.linear = .sparse_lu;
     const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{params} };
-    const got = try solve(arena, circuit, &one_tran, parameters, held, .{}, 1);
-    const want = try solve(arena, circuit, &one_tran, parameters, exact, .{}, 1);
+    const got = try solve(arena, circuit, &one_tran, parameters, held, 1);
+    const want = try solve(arena, circuit, &one_tran, parameters, exact, 1);
     try testing.expectEqual(null, got.refusals[0]);
     try testing.expectEqual(plan.Linear.held_factor, got.plans[0].?.what.linear);
     try testing.expectEqual(plan.Linear.sparse_lu, want.plans[0].?.what.linear);
@@ -179,8 +178,8 @@ test "a window of steps behind held factors publishes the same on one worker and
     _ = try expectSame(arena.allocator(), &chain, params, .{ .window = 4 }, 1e-5, 0);
     const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{params} };
     const pins: plan.Overrides = .{ .window = 4, .linear = .held_factor };
-    const one = try solve(arena.allocator(), &chain, &one_tran, parameters, pins, .{}, 1);
-    const three = try solve(arena.allocator(), &chain, &one_tran, parameters, pins, .{}, 3);
+    const one = try solve(arena.allocator(), &chain, &one_tran, parameters, pins, 1);
+    const three = try solve(arena.allocator(), &chain, &one_tran, parameters, pins, 3);
     try testing.expectEqual(@as(u32, 4), one.plans[0].?.where.window);
     try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(one.results[0].data), std.mem.sliceAsBytes(three.results[0].data));
 }
@@ -202,11 +201,11 @@ test "each lane of a supply sweep behind held factors has the bytes of its run a
         query.* = .{ .analysis = run.tagOf("tran"), .params = @intCast(row) };
         point.* = .{ .source = .from(0), .volts = volts };
         transient.* = .{ .end = 0.6e-9, .print_step = 10e-12, .source = .from(0), .volts = volts };
-        report.* = try solve(arena.allocator(), &chain, &one_tran, .{ .op = &.{point.*}, .tran = &.{transient.*} }, .{ .linear = .held_factor, .lane_width = .w1 }, .{}, 1);
+        report.* = try solve(arena.allocator(), &chain, &one_tran, .{ .op = &.{point.*}, .tran = &.{transient.*} }, .{ .linear = .held_factor, .lane_width = .w1 }, 1);
         transient.start = .{ .operating_point = @intCast(row) };
     }
     for ([_]u32{ 1, 3 }) |workers| for ([_]exec.Width{ .w2, .w8 }) |width| {
-        const batch = try solve(arena.allocator(), &chain, &queries, .{ .op = &points, .tran = &transients }, .{ .linear = .held_factor, .lane_width = width }, .{}, workers);
+        const batch = try solve(arena.allocator(), &chain, &queries, .{ .op = &points, .tran = &transients }, .{ .linear = .held_factor, .lane_width = width }, workers);
         for (alone, batch.results, batch.steps, batch.statuses, batch.plans) |one, result, steps, status, placed| {
             try testing.expectEqual(.complete, status);
             try testing.expectEqual(plan.Linear.held_factor, placed.?.what.linear);
@@ -230,12 +229,12 @@ test "a coil and two ammeters leave a circuit its held factor, and two sources a
     const did = try expectSame(arena.allocator(), &circuit, params, .{}, 1e-5, 4);
     try testing.expectEqual(@as(u64, 0), did.fallbacks + did.chosen_exact);
     const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{params} };
-    const chosen = try solve(arena.allocator(), &circuit, &one_tran, parameters, .{}, .{}, 1);
+    const chosen = try solve(arena.allocator(), &circuit, &one_tran, parameters, .{}, 1);
     try testing.expectEqual(plan.Linear.held_factor, chosen.plans[0].?.what.linear);
     try testing.expectEqual(null, chosen.held_refused);
     var looped = try tangle(testing.allocator, 400, 3, .looped);
     defer looped.deinit();
-    const refused = try solve(arena.allocator(), &looped, &one_tran, parameters, .{}, .{}, 1);
+    const refused = try solve(arena.allocator(), &looped, &one_tran, parameters, .{}, 1);
     try testing.expect(refused.statuses[0] != .complete);
     const first = looped.voltage_sources.first_branch.index();
     try testing.expect(refused.held_refused.?.index() == first + 1 or refused.held_refused.?.index() == first + 2);
@@ -268,7 +267,7 @@ test "a voltage and a current that others control leave a circuit its held facto
     const params: tran.Params = .{ .end = 40e-12, .print_step = 2e-12 };
     const did = try expectSame(arena.allocator(), &circuit, params, .{}, 1e-5, 4);
     try testing.expectEqual(@as(u64, 0), did.fallbacks + did.chosen_exact);
-    const chosen = try solve(arena.allocator(), &circuit, &one_tran, .{ .op = &.{.{}}, .tran = &.{params} }, .{}, .{}, 1);
+    const chosen = try solve(arena.allocator(), &circuit, &one_tran, .{ .op = &.{.{}}, .tran = &.{params} }, .{}, 1);
     try testing.expectEqual(plan.Linear.held_factor, chosen.plans[0].?.what.linear);
     try testing.expectEqual(null, chosen.held_refused);
 }
@@ -281,8 +280,8 @@ test "a linear circuit behind a held factor is solved once a step, to the exact 
     var circuit = try tangle(testing.allocator, 300, 4, .linear);
     defer circuit.deinit();
     const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 0.4e-9, .print_step = 4e-12 }} };
-    const got = try solve(arena.allocator(), &circuit, &one_tran, parameters, .{ .linear = .held_factor }, .{}, 1);
-    const want = try solve(arena.allocator(), &circuit, &one_tran, parameters, .{ .linear = .sparse_lu }, .{}, 1);
+    const got = try solve(arena.allocator(), &circuit, &one_tran, parameters, .{ .linear = .held_factor }, 1);
+    const want = try solve(arena.allocator(), &circuit, &one_tran, parameters, .{ .linear = .sparse_lu }, 1);
     const steps = got.steps[0];
     try testing.expect(steps.accepted > 50 and steps.restamps > 5);
     try testing.expectEqual(steps.accepted + steps.rejected, steps.iterations);
@@ -307,12 +306,12 @@ test "a linear circuit with a coil leaves given volts behind a held factor as be
     @memset(start, 0);
     start[150] = 0.5;
     const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 0.4e-9, .print_step = 4e-12, .start = .{ .initial = start } }} };
-    const want = try solve(arena.allocator(), &circuit, &one_tran, parameters, .{ .linear = .sparse_lu }, .{}, 1);
+    const want = try solve(arena.allocator(), &circuit, &one_tran, parameters, .{ .linear = .sparse_lu }, 1);
     try testing.expectEqual(.complete, want.statuses[0]);
     const stride = want.results[0].varnames.len;
     // Pinned, and as the planner chooses for a deck that asks for nothing.
     for ([_]plan.Overrides{ .{ .linear = .held_factor }, .{} }) |pins| {
-        const got = try solve(arena.allocator(), &circuit, &one_tran, parameters, pins, .{}, 1);
+        const got = try solve(arena.allocator(), &circuit, &one_tran, parameters, pins, 1);
         try testing.expectEqual(plan.Linear.held_factor, got.plans[0].?.what.linear);
         try testing.expectEqual(.complete, got.statuses[0]);
         // One solve more than steps, in the first; every later step is solved once.
@@ -336,26 +335,25 @@ test "the planner holds a thick matrix's factor unasked, a pin undoes it, and a 
     var thick = try tangle(testing.allocator, 400, 3, .none);
     defer thick.deinit();
     const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 40e-12, .print_step = 2e-12 }} };
-    const chosen = try solve(arena.allocator(), &thick, &one_tran, parameters, .{}, .{}, 1);
+    const chosen = try solve(arena.allocator(), &thick, &one_tran, parameters, .{}, 1);
     try testing.expectEqual(.complete, chosen.statuses[0]);
     try testing.expectEqual(plan.Linear.held_factor, chosen.plans[0].?.what.linear);
     try testing.expectEqual(plan.Reason.registered, chosen.plans[0].?.reasonOf(.linear));
     try testing.expect(chosen.krylov[0].held_factors >= 1);
     for ([_]plan.Overrides{ .{}, .{ .linear = .held_factor } }) |pins| {
-        const again = try solve(arena.allocator(), &thick, &one_tran, parameters, pins, .{}, 3);
+        const again = try solve(arena.allocator(), &thick, &one_tran, parameters, pins, 3);
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(chosen.results[0].data), std.mem.sliceAsBytes(again.results[0].data));
     }
-    const undone = try solve(arena.allocator(), &thick, &one_tran, parameters, .{ .linear = .sparse_lu }, .{}, 1);
+    const undone = try solve(arena.allocator(), &thick, &one_tran, parameters, .{ .linear = .sparse_lu }, 1);
     try testing.expectEqual(plan.Linear.sparse_lu, undone.plans[0].?.what.linear);
     var chain = try circuits.cmosChain(testing.allocator, .bsim4va, .{ .stages = 12, .segments = 2, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
     defer chain.deinit();
-    const thin = try solve(arena.allocator(), &chain, &one_tran, parameters, .{}, .{}, 1);
+    const thin = try solve(arena.allocator(), &chain, &one_tran, parameters, .{}, 1);
     try testing.expectEqual(plan.Linear.sparse_lu, thin.plans[0].?.what.linear);
 }
 
-test "a held factor pinned where there is none is refused by name, and reaches a transient alone" {
-    // Oracle: the rules by hand. The reference contract holds exact choices only, so nothing
-    // is built for the pin; a session that reads the whole matrix has every source's branch
+test "a pinned held factor reaches a transient alone, beside an analysis that reads the whole matrix too" {
+    // Oracle: the rules by hand. A session that reads the whole matrix has every source's branch
     // in it, and those are taken out before a held solve as an ammeter's is. The operating point of
     // the same session keeps the exact factor, whatever the pin.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -365,13 +363,11 @@ test "a held factor pinned where there is none is refused by name, and reaches a
     const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 0.3e-9, .print_step = 10e-12 }}, .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e6, .stop = 1e8 } }} };
     const both = [_]core.Query{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 0 } };
     const pins: plan.Overrides = .{ .linear = .held_factor };
-    const taken = try solve(arena.allocator(), &chain, &both, parameters, pins, .{}, 1);
+    const taken = try solve(arena.allocator(), &chain, &both, parameters, pins, 1);
     try testing.expectEqual(plan.Linear.sparse_lu, taken.plans[0].?.what.linear);
     try testing.expectEqual(plan.Linear.held_factor, taken.plans[1].?.what.linear);
-    const forbidden = try solve(arena.allocator(), &chain, &both, parameters, pins, .reference, 1);
-    try testing.expectEqual(run.Refusal{ .pin = .{ .field = .linear, .cause = error.PinForbidden } }, forbidden.refusals[1].?);
     const beside_ac = [_]core.Query{ .{ .analysis = run.tagOf("ac"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 0 } };
-    const whole = try solve(arena.allocator(), &chain, &beside_ac, parameters, pins, .{}, 1);
+    const whole = try solve(arena.allocator(), &chain, &beside_ac, parameters, pins, 1);
     try testing.expectEqual(null, whole.refusals[0]);
     try testing.expectEqual(plan.Linear.held_factor, whole.plans[1].?.what.linear);
     const alone = taken.results[1].data;
