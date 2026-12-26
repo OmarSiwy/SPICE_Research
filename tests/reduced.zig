@@ -139,21 +139,29 @@ fn expectSame(arena: Allocator, circuit: *const Circuit, asked: Asked) !run.Repo
         try testing.expectEqual(.complete, reduced.statuses[query]);
         try testing.expectEqual(whole.iterations[query], reduced.iterations[query]);
         try testing.expectEqual(whole.continuation[query], reduced.continuation[query]);
-        try expectSteps(whole.steps[query], reduced.steps[query]);
+        try expectSteps(whole.steps[query], reduced.steps[query], sameTimes(whole.results[query], reduced.results[query]));
         try expectNear(whole.results[query], reduced.results[query]);
     }
     return reduced;
 }
 
-/// Fails unless two step records count the same. An event is a root of what
-/// was solved and moves by a rounding with it, and so do the steps after it:
-/// how many of them are the same number as the one before (`restamps`) is not
-/// compared then. What still holds the two runs together is every other count,
+/// Whether both runs have their points at the same numbers. A step the error bounds is worked out from what was solved and moves by a
+/// rounding with it, and so does an event, which is a root of it, and every point after either.
+fn sameTimes(want: core.Result, got: core.Result) bool {
+    const stride = want.varnames.len;
+    if (want.data.len != got.data.len or stride == 0) return false;
+    var row: usize = 0;
+    while (row < want.data.len) : (row += stride) if (want.data[row] != got.data[row]) return false;
+    return true;
+}
+
+/// Fails unless two step records count the same. How many steps are the same number as the one before (`restamps`) is
+/// compared only where the points are at the `same_times`. What still holds the two runs together is every other count,
 /// steps taken and sent back, iterations, factors and events among them, and
 /// `expectNear`: the same number of points, and every value at each of them.
-fn expectSteps(want: registry.analysis.Steps, got: registry.analysis.Steps) !void {
+fn expectSteps(want: registry.analysis.Steps, got: registry.analysis.Steps, same_times: bool) !void {
     var counted = got;
-    if (want.events > 0) counted.restamps = want.restamps;
+    if (!same_times) counted.restamps = want.restamps;
     try testing.expectEqualSlices(u8, std.mem.asBytes(&want), std.mem.asBytes(&counted));
 }
 

@@ -181,7 +181,8 @@ pub fn stepMax(asked: f64, print_step: f64, end: f64) f64 {
 /// ngspice's first step of a run to `end` printed every `print_step`:
 /// `min(print_step, end / 100) / 10`, at most the grid's longest step and
 /// a tenth of the way to the first breakpoint, then a tenth of that
-/// (`dctran.c`, the first time through its breakpoint branch). Asserts
+/// (`dctran.c`, the first time through its breakpoint branch); but not under twice
+/// the shortest step, unless a tenth of the way is, as behind any breakpoint (`afterLanding`). Asserts
 /// positive times.
 pub fn firstStep(print_step: f64, end: f64, grid: Grid, first_breakpoint: f64) f64 {
     assert(print_step > 0);
@@ -189,7 +190,7 @@ pub fn firstStep(print_step: f64, end: f64, grid: Grid, first_breakpoint: f64) f
     assert(first_breakpoint > 0);
     const step = @min(@min(print_step, end / 100) / 10, grid.step_max, 0.1 * first_breakpoint) / 10;
     assert(step > 0);
-    return @max(step, 2 * grid.step_min);
+    return @max(step, @min(2 * grid.step_min, 0.1 * first_breakpoint));
 }
 
 /// The next step after a step that landed on a breakpoint: order 1, and at

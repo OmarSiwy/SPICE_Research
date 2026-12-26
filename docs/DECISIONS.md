@@ -5239,6 +5239,33 @@ warned of though they are right: the steps between near corners stand, and to be
 too short to turn them, in a run of 100 s, was not seen before. A longest step of 1 s brings them through in the right state, 0.2 s those with 10 ps, which were wrong without a word; the message at the stop says so. The tank in 1000 s, 0 V without a
 word before, stops aloud after 4 us.
 
+**SC24. At its corner a pulse has the corner's value, and the start of a run is a corner.** (The line, written before any code, 26 December 2026; both faults found by `rivals` as the stranger of SC23.)
+A step lands on the corner of a repeating pulse, and the pulse is read there. It works out its place in the period by subtraction, which leaves up to some three spacings of numbers of the time: at 13 ms 1.7e-18 s, over an edge of 3.2 ps 5e-7 V. That hair
+stands for the whole step that ends there, and after a long rest that step is long: 2.4 ms and then 3.1 ms into 1.07 nH make 3.17 A of 1, without a word, on `main` too. ngspice computes it the same way. A `pwl` and a single step compare the time itself and
+are exact. *The rule* (the lead's form; a first one, within 1e-15 of the time, was built and not measured): a pulse finds its period, works out that period's four corners by the very sums by which it tells them to the clock (`breakpoints`), and compares
+the time itself with them, so that a landing is equal as a number and no tolerance is needed. At a corner it has the value of the piece before. *And the first step:* a pulse that begins at time 0 in a run from its operating point counts its first edge whole, 1.148 for 1 with edges
+of three tenths, for the first step has a floor of two shortest steps where the one behind any other corner has a tenth of the way as well (SC23). It gets the same.
+*In only if:*
+- the coil has 1 A within 1%; of `rivals`' 400 sources with a truth by hand (`counted.py`, `more.py`) those wrong by either cause are right, and none that is right becomes wrong;
+- of the open decks each whose bytes move keeps its count of points, its rejected steps and its iterations, and no value in it moves by more than 1e-6 of its own tolerance (`reltol` of it and `vntol`); one that does more is named with
+both answers and a fine run, and the lead decides;
+- a deck of many clocks takes at most 0.5% more instructions, for every source is asked at every attempt;
+- the fixtures of ngspice and every test stay as they are;
+- at most 12 lines more in `src/` without tests.
+
+*In, 26 December 2026. From this merge on the bytes of the coverage are new:* a repeating pulse stands in most of its decks, and that they move is the mend itself. The coil has 1 A and the packet from time 0 has 1 V. Of `rivals`' 400 sources with a truth
+by hand (`research/stranger/transient/corners_near.py`) 384 are right for 364; the 16 left all wait at the far end of a line (below). Of its 364 circuits that remember (`remembered.py`) 355 for 353.
+- *The open decks:* of 98 transients 57 move and of five long ones two, all with the same points, steps and iterations but three: `charge_pump` takes one step fewer of 30,818 and is as near to its fine run as before, 1.86906 mV rms for 1.86928;
+`logic_1k_psp`, which completes nowhere, 12 iterations more of 25,702; `mcnc_latch` one more. Forty-two move by less than 1e-6 of a value's tolerance. Over it are, with the largest shift in tolerances: `mesh_100` 5.3e-2, `mesh_16` 5.8e-3,
+`mesh_16_stiff` 4.0e-3, `logic_10k_mos1` 3.5e-3, `logic_1k_psp` 8.5e-5, `caravel_clocking_use` 5.0e-5, `mesh_600` 4.5e-5, `load_switch` 3.3e-5, `layout_100k` 2.6e-5, `logic_1k_coil` 6.9e-6, `digital_pll` 5.5e-6, `caravel_clocking` 2.8e-6,
+`logic_1k_t50` 1.9e-6, `sky_10k` 1.6e-6 and `logic_1k_rc` 1.3e-6. The largest four solve with a held factor and stop at the solver's own bound; none of them is over 0.11 microvolt. Of the held out 4 of 21 differ.
+- *Missed: the instructions.* A deck of a thousand clocks, their resistors and nothing else takes 1.07% more where 0.5 were allowed, four instructions a clock and attempt; a thousand gates 0.003%.
+- *One of `remembered.py` is wrong without a word that was wrong with one:* a sampler whose third pulse, at 79 s, has edges of 13 fs, 0.134 V for 0.044. Fifteen digits do not tell the ends of that edge apart, so it is one corner, and the switch sees its
+control fall over the whole next step. Not told: a jump is written the same way, as two times a rounding apart, and is right.
+- *Open, silent, a lead:* what arrives through a transmission line. Its far end has corners of its own, the source's and the delay, on which no step lands, and its history is read by interpolation. Of 40 packets behind a line 16 are wrong without a word. The
+eight that are lost whole are all narrower than ten shortest steps, 0.4 to 8.2, and no two points of a line's history lie nearer than that (`device/assembly/lines.zig`, `accept`); of the eight others, 16 to 152 wide, the amount is wrong, up to 688 V and
+16,590 V for 1 at delays of 0.1 and 0.03 s. By reading, not tried.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
