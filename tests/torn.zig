@@ -4,7 +4,7 @@
 //! count, a pinned N2 against the direct path within Newton's own test, N2
 //! chosen unpinned once its trial measured g, against the same,
 //! each lane of a sweep under N2 against its run alone and one worker
-//! against several, the contract's refusals, and a pinned rounding-class
+//! against several, and a pinned rounding-class
 //! solve form against replay.
 //! Cites: build brief 2.5 item 5, 4.2, 4.6 and decisions 6.1, 6.3 and
 //! 6.12; docs/REQUESTS.md request 36.
@@ -31,7 +31,7 @@ const array: circuits.Array = .{ .rows = 8, .columns = 12 };
 
 // ---- tests ----
 
-fn session(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const Circuit, points: []const op.Params, overrides: plan.Overrides, contract: plan.Contract) !run.Report {
+fn session(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const Circuit, points: []const op.Params, overrides: plan.Overrides) !run.Report {
     const queries = try arena.alloc(core.Query, points.len);
     for (queries, 0..) |*query, index| query.* = .{ .analysis = run.tagOf("op"), .params = @intCast(index) };
     var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), @intCast(queries.len));
@@ -41,7 +41,6 @@ fn session(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const C
         .queries = queries,
         .parameters = .{ .op = points },
         .machine = &machine,
-        .contract = contract,
         .overrides = overrides,
     });
 }
@@ -97,7 +96,7 @@ test "a supply grid that is the whole circuit has an operating point, with nothi
     defer arena.deinit();
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
-    const report = try session(gpa, arena.allocator(), &pool, &circuit, &.{.{}}, .{}, .{});
+    const report = try session(gpa, arena.allocator(), &pool, &circuit, &.{.{}}, .{});
     try testing.expectEqual(.complete, report.statuses[0]);
     const volts = report.results[0].data;
     for (0..nodes.len / 2) |k| try testing.expectApproxEqAbs(1, volts[k] + volts[nodes.len - 1 - k], 1e-6);
@@ -116,19 +115,16 @@ test "a pinned N2 runs in the spine and lands within Newton's test of the direct
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const points = [_]op.Params{.{}};
-    const direct = try session(gpa, arena.allocator(), &pool, &circuit, &points, .{ .linear = .sparse_lu }, .{});
+    const direct = try session(gpa, arena.allocator(), &pool, &circuit, &points, .{ .linear = .sparse_lu });
     try testing.expect(direct.refusals[0] == null);
     for ([_]core.precision.Precision{ .single, .double }) |precision| {
-        const torn = try session(gpa, arena.allocator(), &pool, &circuit, &points, .{ .linear = .torn_krylov, .preconditioner = precision }, .{});
+        const torn = try session(gpa, arena.allocator(), &pool, &circuit, &points, .{ .linear = .torn_krylov, .preconditioner = precision });
         try testing.expect(torn.refusals[0] == null);
         try testing.expectEqual(plan.Linear.torn_krylov, torn.plans[0].?.what.linear);
         try testing.expectEqual(plan.Class.tolerance, torn.plans[0].?.classOf(.linear));
         try testing.expectEqual(precision, torn.plans[0].?.where.preconditioner);
         try expectWithinNewton(&circuit, direct.results[0].data, torn.results[0].data);
     }
-    // Under the reference contract the pin is refused before anything runs.
-    const reference = try session(gpa, arena.allocator(), &pool, &circuit, &points, .{ .linear = .torn_krylov }, .reference);
-    try testing.expectEqual(run.Refusal{ .pin = .{ .field = .linear, .cause = error.PinForbidden } }, reference.refusals[0].?);
 }
 
 test "unpinned, N2's trial lets the planner choose it on a thick array, within Newton's test of the direct path" {
@@ -137,8 +133,7 @@ test "unpinned, N2's trial lets the planner choose it on a thick array, within N
     // Newton accepts by, which N2's stop test is built to stay within (DECISIONS TK4).
     // The 32 by 64 array's factor is thick enough for the 2g + 4 rule with the g its trial
     // measures at the symbolic step (DECISIONS OR4), and its mesh factor's estimate admits
-    // single precision; the 8 by 12 array's is not, and keeps the direct path; under the
-    // reference contract nothing tolerance-class is chosen.
+    // single precision; the 8 by 12 array's is not, and keeps the direct path.
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 2);
     defer pool.deinit(gpa);
@@ -147,20 +142,18 @@ test "unpinned, N2's trial lets the planner choose it on a thick array, within N
     const points = [_]op.Params{.{}};
     var thick = try circuits.sram(gpa, .{ .rows = 32, .columns = 64 });
     defer thick.deinit();
-    const direct = try session(gpa, arena.allocator(), &pool, &thick, &points, .{ .linear = .sparse_lu }, .{});
-    const chosen = try session(gpa, arena.allocator(), &pool, &thick, &points, .{}, .{});
+    const direct = try session(gpa, arena.allocator(), &pool, &thick, &points, .{ .linear = .sparse_lu });
+    const chosen = try session(gpa, arena.allocator(), &pool, &thick, &points, .{});
     try testing.expect(chosen.refusals[0] == null);
     try testing.expectEqual(plan.Linear.torn_krylov, chosen.plans[0].?.what.linear);
     try testing.expectEqual(plan.Reason.registered, chosen.plans[0].?.reasonOf(.linear));
     try testing.expectEqual(core.precision.Precision.single, chosen.plans[0].?.where.preconditioner);
     try testing.expectEqual(plan.Reason.condition_guard, chosen.plans[0].?.reasonOf(.preconditioner));
     try expectWithinNewton(&thick, direct.results[0].data, chosen.results[0].data);
-    const reference = try session(gpa, arena.allocator(), &pool, &thick, &points, .{}, .reference);
-    try testing.expectEqual(plan.Linear.sparse_lu, reference.plans[0].?.what.linear);
 
     var thin = try circuits.sram(gpa, array);
     defer thin.deinit();
-    const kept = try session(gpa, arena.allocator(), &pool, &thin, &points, .{}, .{});
+    const kept = try session(gpa, arena.allocator(), &pool, &thin, &points, .{});
     try testing.expectEqual(plan.Linear.sparse_lu, kept.plans[0].?.what.linear);
     try testing.expectEqual(plan.Reason.features_do_not_admit, kept.plans[0].?.reasonOf(.linear));
 }
@@ -184,7 +177,6 @@ test "a small signal about a point N2 finds takes the direct path, which has the
             .queries = &.{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("ac"), .params = 0 } },
             .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = .{ .scale = .linear, .points = 1, .start = 1e6, .stop = 1e6 } }} },
             .machine = &machine,
-            .contract = .{},
             .overrides = overrides,
         });
     }
@@ -218,11 +210,11 @@ test "under N2 each lane of a sweep equals its run alone, and one worker equals 
     const pin: plan.Overrides = .{ .linear = .torn_krylov, .preconditioner = .single };
     var wide = pin;
     wide.lane_width = .w4;
-    const batch = try session(gpa, arena.allocator(), &two, &circuit, &points, wide, .{});
+    const batch = try session(gpa, arena.allocator(), &two, &circuit, &points, wide);
     var narrow = pin;
     narrow.lane_width = .w1;
     for (points, 0..) |point, lane| {
-        const alone = try session(gpa, arena.allocator(), &one, &circuit, &.{point}, narrow, .{});
+        const alone = try session(gpa, arena.allocator(), &one, &circuit, &.{point}, narrow);
         try testing.expect(alone.refusals[0] == null);
         try testing.expectEqual(alone.iterations[0], batch.iterations[lane]);
         for (alone.results[0].data, batch.results[lane].data) |e, a| try testing.expectEqual(@as(u64, @bitCast(e)), @as(u64, @bitCast(a)));
@@ -241,9 +233,9 @@ test "a pinned rounding-class solve form runs in the spine within Newton's test 
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const points = [_]op.Params{.{}};
-    const replay = try session(gpa, arena.allocator(), &pool, &circuit, &points, .{ .linear = .sparse_lu }, .{});
+    const replay = try session(gpa, arena.allocator(), &pool, &circuit, &points, .{ .linear = .sparse_lu });
     for ([_]plan.SolveForm{ .inverted_blocks, .inverse_products }) |form| {
-        const formed = try session(gpa, arena.allocator(), &pool, &circuit, &points, .{ .linear = .sparse_lu, .solve_form = form }, .{});
+        const formed = try session(gpa, arena.allocator(), &pool, &circuit, &points, .{ .linear = .sparse_lu, .solve_form = form });
         try testing.expect(formed.refusals[0] == null);
         try testing.expectEqual(form, formed.plans[0].?.where.solve_form);
         try testing.expectEqual(plan.Class.rounding, formed.plans[0].?.classOf(.solve_form));

@@ -277,13 +277,10 @@ test "the shared example has the unknowns, devices and classes the collection co
     }
     try testing.expectEqual(@as(usize, 9), instances + circuit.voltage_sources.volts.len);
     try testing.expectEqual(@as(u32, 3), nonlinear);
-    // M1, Q1 and C1 touch every node; the three branch currents are linear-only.
-    try testing.expectEqualSlices(UnknownId, &.{ .from(0), .from(1), .from(2), .from(3), .from(4) }, circuit.device_touched);
-    try testing.expectEqualSlices(UnknownId, &.{ .from(5), .from(6), .from(7) }, circuit.linear_only);
     try testing.expectEqualStrings("out", circuit.nodeName(Nodes.out));
-    // RE and RL share a card and a resistance: one class, led by RE.
+    // RE and RL share a card and a resistance: one class.
     for (circuit.batches) |batch| if (batch.instance_count == 2) {
-        try testing.expectEqualSlices(u32, &.{ 0, 0 }, batch.representative);
+        try testing.expectEqualSlices(u32, &.{ 0, 0 }, batch.class_of);
         try testing.expectEqual(@as(u32, 1), batch.class_count);
     };
 }

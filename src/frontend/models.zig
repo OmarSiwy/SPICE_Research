@@ -33,8 +33,9 @@ const device = @import("device");
 pub const saturation_least = 1e-28;
 
 /// What a `.model`'s type says: the letter its elements open with, the sign
-/// of its carriers, and the model itself where the type names one.
-pub const Type = struct { letter: u8, polarity: f64 = 1, name: ?[]const u8 = null };
+/// of its carriers where the type says it, else the model's own default
+/// holds, -1 in `r3_cmc`, and the model itself where the type names one.
+pub const Type = struct { letter: u8, polarity: ?f64 = null, name: ?[]const u8 = null };
 
 /// PSpice's switch, which is no model of the engine: `behaviour.zig` writes its formula.
 pub const smooth_switch = "vswitch";
@@ -81,30 +82,30 @@ pub const manners: std.StaticStringMap(void) = .initComptime(.{
 });
 
 const types: std.StaticStringMap(Type) = .initComptime(.{
-    .{ "nmos", Type{ .letter = 'm' } },                            .{ "pmos", Type{ .letter = 'm', .polarity = -1 } },
-    .{ "vdmosn", Type{ .letter = 'm', .name = "vdmos" } },         .{ "vdmosp", Type{ .letter = 'm', .polarity = -1, .name = "vdmos" } },
-    .{ "vdmos", Type{ .letter = 'm', .name = "vdmos" } },          .{ "npn", Type{ .letter = 'q' } },
-    .{ "pnp", Type{ .letter = 'q', .polarity = -1 } },             .{ "d", Type{ .letter = 'd' } },
-    .{ "njf", Type{ .letter = 'j' } },                             .{ "pjf", Type{ .letter = 'j', .polarity = -1 } },
-    .{ "nmf", Type{ .letter = 'z' } },                             .{ "pmf", Type{ .letter = 'z', .polarity = -1 } },
-    .{ "nhfet", Type{ .letter = 'z' } },                           .{ "phfet", Type{ .letter = 'z', .polarity = -1 } },
-    .{ "r", Type{ .letter = 'r' } },                               .{ "res", Type{ .letter = 'r' } },
-    .{ "c", Type{ .letter = 'c' } },                               .{ "cap", Type{ .letter = 'c' } },
-    .{ "l", Type{ .letter = 'l' } },                               .{ "ind", Type{ .letter = 'l' } },
-    .{ "ltra", Type{ .letter = 'o' } },                            .{ "txl", Type{ .letter = 'y' } },
-    .{ "urc", Type{ .letter = 'u' } },
-    .{ "sw", Type{ .letter = 's', .name = "ideal_switch" } },  .{ "csw", Type{ .letter = 'w', .name = "ideal_switch" } },
-    .{ "vswitch", Type{ .letter = 's', .name = smooth_switch } },
+    .{ "nmos", Type{ .letter = 'm', .polarity = 1 } },                    .{ "pmos", Type{ .letter = 'm', .polarity = -1 } },
+    .{ "vdmosn", Type{ .letter = 'm', .polarity = 1, .name = "vdmos" } }, .{ "vdmosp", Type{ .letter = 'm', .polarity = -1, .name = "vdmos" } },
+    .{ "vdmos", Type{ .letter = 'm', .name = "vdmos" } },                 .{ "npn", Type{ .letter = 'q', .polarity = 1 } },
+    .{ "pnp", Type{ .letter = 'q', .polarity = -1 } },                    .{ "d", Type{ .letter = 'd' } },
+    .{ "njf", Type{ .letter = 'j', .polarity = 1 } },                     .{ "pjf", Type{ .letter = 'j', .polarity = -1 } },
+    .{ "nmf", Type{ .letter = 'z', .polarity = 1 } },                     .{ "pmf", Type{ .letter = 'z', .polarity = -1 } },
+    .{ "nhfet", Type{ .letter = 'z', .polarity = 1 } },                   .{ "phfet", Type{ .letter = 'z', .polarity = -1 } },
+    .{ "r", Type{ .letter = 'r' } },                                      .{ "res", Type{ .letter = 'r' } },
+    .{ "c", Type{ .letter = 'c' } },                                      .{ "cap", Type{ .letter = 'c' } },
+    .{ "l", Type{ .letter = 'l' } },                                      .{ "ind", Type{ .letter = 'l' } },
+    .{ "ltra", Type{ .letter = 'o' } },                                   .{ "txl", Type{ .letter = 'y' } },
+    .{ "urc", Type{ .letter = 'u' } },                                    .{ "sw", Type{ .letter = 's', .name = "ideal_switch" } },
+    .{ "csw", Type{ .letter = 'w', .name = "ideal_switch" } },            .{ "vswitch", Type{ .letter = 's', .name = smooth_switch } },
     // The names a deck written for OSDI loads its models under.
-    .{ "psp103va", Type{ .letter = 'm', .name = "psp103" } },      .{ "psp103tva", Type{ .letter = 'm', .name = "psp103t" } },
-    // Known by name, and in no build: a card of one says so.
-    .{ "pspnqs103va", Type{ .letter = 'n', .name = "psp103_nqs" } }, .{ "r3_cmc", Type{ .letter = 'n', .name = "r3_cmc" } },
+    .{ "psp103va", Type{ .letter = 'm', .name = "psp103" } },             .{ "psp103tva", Type{ .letter = 'm', .name = "psp103t" } },
     .{ "mosvar", Type{ .letter = 'n', .name = "mosvar" } },
-    .{ "psp104va", Type{ .letter = 'm', .name = "psp104" } },      .{ "psp104tva", Type{ .letter = 'm', .name = "psp104t" } },
-    .{ "bsim4va", Type{ .letter = 'm', .name = "bsim4va" } },      .{ "juncap200", Type{ .letter = 'd', .name = "juncap200" } },
-    .{ "l_utsoi", Type{ .letter = 'm', .name = "l_utsoi" } },      .{ "diode_cmc", Type{ .letter = 'd', .name = "diode_cmc" } },
-    .{ "hicuml2va", Type{ .letter = 'q', .name = "hicumL2_va" } }, .{ "hicuml0va", Type{ .letter = 'q', .name = "hicumL0" } },
-    .{ "bjt505", Type{ .letter = 'q', .name = "mextram" } },       .{ "bjt505_va", Type{ .letter = 'q', .name = "mextram" } },
+    // Known by name, and in no build: a card of one says so.
+                  .{ "pspnqs103va", Type{ .letter = 'n', .name = "psp103_nqs" } },
+    .{ "r3_cmc", Type{ .letter = 'n', .name = "r3_cmc" } },               .{ "psp104va", Type{ .letter = 'm', .name = "psp104" } },
+    .{ "psp104tva", Type{ .letter = 'm', .name = "psp104t" } },           .{ "bsim4va", Type{ .letter = 'm', .name = "bsim4va" } },
+    .{ "juncap200", Type{ .letter = 'd', .name = "juncap200" } },         .{ "l_utsoi", Type{ .letter = 'm', .name = "l_utsoi" } },
+    .{ "diode_cmc", Type{ .letter = 'd', .name = "diode_cmc" } },         .{ "hicuml2va", Type{ .letter = 'q', .name = "hicumL2_va" } },
+    .{ "hicuml0va", Type{ .letter = 'q', .name = "hicumL0" } },           .{ "bjt505", Type{ .letter = 'q', .name = "mextram" } },
+    .{ "bjt505_va", Type{ .letter = 'q', .name = "mextram" } },
 });
 
 const levels = [_]struct { u8, f64, []const u8 }{

@@ -6,13 +6,6 @@
 .{ .host = .{
     .name = "Intel(R) Xeon(R) Processor @ 2.30GHz",
     .cores = .{ .value = 2, .evidence = .measured },
-    .sockets = .{ .value = 1, .evidence = .measured },
-    .numa_nodes = .{ .value = 1, .evidence = .measured },
-    .stream_gigabytes_per_second = .{
-        .value = 25.15457047403418,
-        .evidence = .measured,
-        .sample = .{ .repeats = 7, .spread = 0.05224943740793962 },
-    },
     .factor = .{
         .nanoseconds_per_pair = .{
             .value = 0.5217761190017692,

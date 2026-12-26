@@ -217,12 +217,6 @@ pub inline fn subtractMasked(comptime T: type, comptime width: comptime_int, com
     return row - if (masked) @select(T, @as(@Vector(width, bool), @bitCast(mask)), product, @as(@Vector(width, T), @splat(0))) else product;
 }
 
-comptime {
-    assert(core.precision.allowed(.answer, Kernel.native.precision().?));
-    assert(!core.precision.allowed(.answer, Kernel.single.precision().?));
-    assert(core.precision.allowed(.preconditioner, Kernel.single.precision().?));
-}
-
 // ---- private ----
 
 /// The rectangle of one real lane, `R.width` rows at a time as one vector

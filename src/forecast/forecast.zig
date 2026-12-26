@@ -331,12 +331,9 @@ const machine_fixture: plan.machine.Machine = .{ .host = .{
 const features_fixture: Features = .{
     .family = .transient,
     .unknowns = 50,
-    .devices = 100,
     .jacobian_nonzeros = 200,
     .factor_nonzeros = 300,
-    .newton_iterations = 300,
     .factor_pairs = 1_000,
-    .widest_front = 4,
     .models = &.{.{ .kernel = "device", .instances = 100, .outputs = 8 }},
 };
 
@@ -375,7 +372,7 @@ test "a forecast is rounds times prices, and names what it could not price" {
     // Oracle: hand arithmetic. 100 steps of 2 iterations are 200 evaluations of 20 us, 300 passes
     // of 5 us, 200 iterations of 3 + 1 us (1,000 pairs at 1 ns) and 2 us, and 100 steps of 4 us:
     // 4,000 + 1,500 + 800 + 400 + 400 = 7,100 us, within 1.3 either way for measured rows.
-    const placed = try plan.place(&machine_fixture, &features_fixture, .{}, .{});
+    const placed = try plan.place(&machine_fixture, &features_fixture, .{});
     const told = of(askedOf(&placed));
     try testing.expectApproxEqRel(@as(f64, 7_100e-6), told.seconds.middle, 1e-9);
     try testing.expectApproxEqRel(@as(f64, 7_100e-6 / 1.3), told.seconds.low, 1e-9);
@@ -392,9 +389,9 @@ test "the factor priced is the one the plan's ordering and solver make" {
     // nested dissection it has 300 entries and 400 pairs, 3.4 us. The torn solver factors no pairs, 3 us, and its
     // solve of 2 us makes 2 x 5 + 4 = 14 passes over 300 entries at 1 ns more, 6.2 us.
     var features = features_fixture;
-    features.dissected = .{ .nonzeros = 300, .pairs = 400, .widest_front = 4, .wide_front_share = 0 };
+    features.dissected = .{ .nonzeros = 300, .pairs = 400 };
     features.krylov_iterations = 5;
-    var placed = try plan.place(&machine_fixture, &features_fixture, .{}, .{});
+    var placed = try plan.place(&machine_fixture, &features_fixture, .{});
     var asked = askedOf(&placed);
     asked.features = &features;
     try testing.expectApproxEqRel(@as(f64, 4_000), priceOf(asked, .factor).?.nanoseconds, 1e-12);
@@ -414,7 +411,7 @@ test "a wire's node costs what one was timed at, not what a device's node does" 
     var stages = stages_fixture;
     const step_row = [_]stages_file.Row{.{ .kind = .tran, .region = .step_control, .threads = 1, .rows = &.{timeRow(100, 4)} }};
     stages.rows = &step_row;
-    const placed = try plan.place(&machine_fixture, &features_fixture, .{}, .{});
+    const placed = try plan.place(&machine_fixture, &features_fixture, .{});
     var asked = askedOf(&placed);
     asked.features = &features;
     asked.stages = &stages;
@@ -439,7 +436,7 @@ test "a replayed run is priced by the share of its transistors that is awake" {
         .{ .kind = .tran, .region = .evaluate, .threads = 1, .awake = .none, .rows = &.{timeRow(80, 1)} },
         .{ .kind = .tran, .region = .evaluate, .threads = 1, .awake = .all, .rows = &.{timeRow(10_000, 30)} },
     };
-    var placed = try plan.place(&machine, &features_fixture, .{}, .{});
+    var placed = try plan.place(&machine, &features_fixture, .{});
     placed.what.bypass = .budget;
     var asked = askedOf(&placed);
     asked.features = &features;
@@ -457,7 +454,7 @@ test "a replayed run is priced by the share of its transistors that is awake" {
 test "borrowed rows say so and widen the range; a pace replaces the band" {
     // Oracle: by hand on the 7,100 us above: 3 times either way for another machine's rows;
     // with a pace of 1 to 2 around 1.5, 7,100 to 14,200 around 10,650.
-    const placed = try plan.place(&machine_fixture, &features_fixture, .{}, .{});
+    const placed = try plan.place(&machine_fixture, &features_fixture, .{});
     var asked = askedOf(&placed);
     asked.rows_here = false;
     const borrowed = of(asked);
@@ -475,7 +472,7 @@ test "a kernel nobody measured is priced, and its price is called assumed" {
     // which the forecast must not show as measured.
     var features = features_fixture;
     features.models = &.{.{ .kernel = "unmeasured", .instances = 100, .outputs = 8 }};
-    const placed = try plan.place(&machine_fixture, &features, .{}, .{});
+    const placed = try plan.place(&machine_fixture, &features, .{});
     var asked = askedOf(&placed);
     asked.features = &features;
     const told = of(asked);
@@ -485,7 +482,7 @@ test "a kernel nobody measured is priced, and its price is called assumed" {
 
 test "without rows of this machine or any other nothing is priced, and the forecast says so" {
     // Oracle: the rule that a price nobody measured is absent.
-    const placed = try plan.place(&machine_fixture, &features_fixture, .{}, .{});
+    const placed = try plan.place(&machine_fixture, &features_fixture, .{});
     var asked = askedOf(&placed);
     asked.stages = &.{};
     const told = of(asked);
@@ -497,7 +494,7 @@ test "a window's time is a model of its rounds on the workers that own its steps
     // Oracle: hand arithmetic on the 9,100 us loop above. 200 iterations in a window of 4 are
     // 200 / 3.44 = 58.14 rounds of 20 + 5 + 4 + 2 = 31 us, 1,802.3 us, and 100 steps of 4 us:
     // 2,202.3 us with a worker a step; with two workers each owns two, 4,004.7 us.
-    const placed = try plan.place(&machine_fixture, &features_fixture, .{}, .{});
+    const placed = try plan.place(&machine_fixture, &features_fixture, .{});
     var asked = askedOf(&placed);
     asked.window = 4;
     asked.threads = 4;

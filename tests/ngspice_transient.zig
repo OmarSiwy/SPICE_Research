@@ -28,6 +28,7 @@ const run = @import("run");
 const analyses = @import("analyses");
 const registry = @import("registry");
 const sky130 = @import("fixtures/sky130.zig");
+const stages_of = @import("stages.zig");
 const Circuit = core.circuit.Circuit;
 const ground = core.circuit.ground;
 const fixture: Fixture = @import("fixtures/ngspice_transient.zon");
@@ -238,35 +239,6 @@ fn inverterChain(gpa: Allocator) !Circuit {
         b.resistor(vdd, out, 20e3);
         mos.instance(&b, .{ out, previous, ground }, .{ .k = 1e-3 });
         b.capacitor(out, ground, 10e-15);
-        previous = out;
-    }
-    return b.finish();
-}
-
-/// Five CMOS inverters of the production BSIM4 on the round-4 cards, as
-/// the generator's `bsim4_chain` deck: each transistor its own geometry,
-/// so one card (and one batch) per polarity.
-fn bsim4Chain(gpa: Allocator) !Circuit {
-    const geometry_n: []const device.Parameter = &.{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 }, .{ .name = "ad", .value = 0.1e-12 }, .{ .name = "as", .value = 0.1e-12 }, .{ .name = "pd", .value = 1.3e-6 }, .{ .name = "ps", .value = 1.3e-6 } };
-    const geometry_p: []const device.Parameter = &.{ .{ .name = "w", .value = 0.8e-6 }, .{ .name = "l", .value = 0.1e-6 }, .{ .name = "ad", .value = 0.2e-12 }, .{ .name = "as", .value = 0.2e-12 }, .{ .name = "pd", .value = 2.1e-6 }, .{ .name = "ps", .value = 2.1e-6 } };
-    const n_card = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, geometry_n);
-    defer gpa.free(n_card);
-    const p_card = try device.prepare(gpa, .bsim4va, cards.bsim4_pch.parameters, geometry_p);
-    defer gpa.free(p_card);
-    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2 + stages, .name_bytes = 32, .voltage_sources = 2, .waveform_values = 8, .batches = 2 });
-    errdefer b.deinit();
-    const vdd = b.node("vdd");
-    const in = b.node("in");
-    b.voltageSource(vdd, ground, 1.2);
-    b.voltageWaveform(in, ground, .{ .pulse = .{ .low = 0, .high = 1.2, .delay = 0.1e-9, .rise = 50e-12, .fall = 50e-12, .width = 0.45e-9, .period = 1e-9 } });
-    const downs = try device.productionCard(&b, .bsim4va, n_card, stages);
-    const ups = try device.productionCard(&b, .bsim4va, p_card, stages);
-    var previous = in;
-    for (0..stages) |stage| {
-        var name: [2]u8 = .{ 's', '1' + @as(u8, @intCast(stage)) };
-        const out = b.node(&name);
-        try downs.instance(&b, &.{ out, previous, ground, ground }, &.{});
-        try ups.instance(&b, &.{ out, previous, vdd, vdd }, &.{});
         previous = out;
     }
     return b.finish();
@@ -523,7 +495,7 @@ test "a BSIM4 CMOS chain: capped and at the default control, ngspice's own BSIM4
     // Oracle: ngspice 47's own C BSIM4 on the round-4 deck's cards; the
     // core runs the Verilog-A port of the same model through its library.
     const gpa = testing.allocator;
-    var circuit = try bsim4Chain(gpa);
+    var circuit = try stages_of.bsim4Chain(gpa, .{ .pulse = .{ .low = 0, .high = 1.2, .delay = 0.1e-9, .rise = 50e-12, .fall = 50e-12, .width = 0.45e-9, .period = 1e-9 } });
     defer circuit.deinit();
     try checkDeck(gpa, &circuit, fixture.bsim4_chain, bsim4_nodes, .same);
 }
@@ -553,7 +525,7 @@ test "a BSIM4 CMOS chain that publishes the updated point has ngspice's steps so
     // Oracle: as the rectifier's, with ngspice's own C BSIM4, whose published points are
     // 6.7e-4 V from its solved steps.
     const gpa = testing.allocator;
-    var circuit = try bsim4Chain(gpa);
+    var circuit = try stages_of.bsim4Chain(gpa, .{ .pulse = .{ .low = 0, .high = 1.2, .delay = 0.1e-9, .rise = 50e-12, .fall = 50e-12, .width = 0.45e-9, .period = 1e-9 } });
     defer circuit.deinit();
     try checkUpdated(gpa, &circuit, fixture.bsim4_chain, bsim4_nodes);
 }

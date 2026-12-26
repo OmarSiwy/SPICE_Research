@@ -2,8 +2,7 @@
 //! closed forms, side by side, from given values, and the analyses that cannot have one.
 //! Cites: docs/DECISIONS.md T17, NL28; research/lines/README.md.
 //!
-//! Contents:
-//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+//! Contents: tests only.
 
 const std = @import("std");
 const testing = std.testing;
@@ -12,34 +11,9 @@ const core = @import("core");
 const exec = @import("exec");
 const frontend = @import("frontend");
 const output = @import("output");
-const plan = @import("plan");
-const run = @import("run");
-
-const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
-
-const Unpinned = struct {
-    pub fn prepare(_: Unpinned, _: *run.Session) void {}
-};
-
-// ---- private ----
-
-/// Everything the deck `text` asks for, run on one worker; in `arena`. What was said goes into `notes`.
-fn answer(arena: Allocator, notes: *frontend.Notes, text: []const u8) !frontend.Simulated {
-    const gpa = testing.allocator;
-    errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var deck = try frontend.readText(gpa, testing.io, &pool, notes, "deck", text);
-    defer deck.deinit();
-    var memory: run.Memory = .init(gpa, testing.io);
-    defer memory.deinit();
-    return deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, Unpinned{});
-}
-
-fn columnOf(result: core.Result, name: []const u8) !usize {
-    for (result.varnames, 0..) |column, at| if (std.mem.eql(u8, column, name)) return at;
-    return error.NoColumn;
-}
+const asks = @import("asked.zig");
+const answer = asks.answerWith;
+const columnOf = asks.columnOf;
 
 // ---- tests ----
 
@@ -299,7 +273,7 @@ test "a line so short that a run would take ten million steps over it is named b
         defer testing.allocator.free(text);
         var deck = try frontend.readText(testing.allocator, testing.io, &pool, &notes, "deck", text);
         defer deck.deinit();
-        var job = try deck.build(testing.allocator, &pool, &notes, &machine, .{});
+        var job = try deck.build(testing.allocator, &pool, &notes, &asks.machine, .{});
         defer job.deinit();
         try testing.expectEqual(case[1], notes.rows.items.len);
         if (case[1] > 0) try testing.expectEqual(3, notes.rows.items[0].line);

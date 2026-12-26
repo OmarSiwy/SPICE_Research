@@ -18,6 +18,7 @@ const sched = @import("sched");
 const plan = @import("plan");
 const run = @import("run");
 const analyses = @import("analyses");
+const stages_of = @import("stages.zig");
 const Circuit = core.circuit.Circuit;
 const NodeId = core.circuit.NodeId;
 const ground = core.circuit.ground;
@@ -203,29 +204,7 @@ test "the nearest are the nearest of every root" {
     // The same with a farad to ground behind 1 kohm at its middle: one root at a thousandth of a radian a second, the others from 1e7 on.
     var slowed = try ladder(gpa, 150, .{ .ohms = 1e3, .farads = 1e-15, .slow = 1 });
     defer slowed.deinit();
-    var amplifier = built: {
-        const stages = 5;
-        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2 + stages, .name_bytes = 32, .voltage_sources = 2, .resistors = stages + 1, .capacitors = 2 * stages, .batches = 1 });
-        errdefer b.deinit();
-        const vdd = b.node("vdd");
-        var nodes: [stages + 1]NodeId = undefined;
-        for (&nodes, 0..) |*node, k| {
-            var label: [4]u8 = undefined;
-            node.* = b.node(try std.fmt.bufPrint(&label, "s{d}", .{k}));
-        }
-        b.voltageSource(vdd, ground, 5);
-        b.voltageSource(nodes[0], ground, 1);
-        const card = try device.card(&b, .sql, .{ .vth = 0.5 }, stages);
-        for (nodes[0..stages], nodes[1..], 1..) |gate, drain, k| {
-            const step: f64 = @floatFromInt(k);
-            card.instance(&b, .{ drain, gate, ground }, .{ .k = 2e-3 });
-            b.resistor(vdd, drain, 16e3);
-            b.capacitor(drain, ground, 1e-14 * step);
-            b.capacitor(gate, drain, 1e-15 / step);
-        }
-        b.resistor(nodes[2], nodes[4], 20e3);
-        break :built try b.finish();
-    };
+    var amplifier = try stages_of.amplifier(gpa, true);
     defer amplifier.deinit();
     const Case = struct { circuit: *const Circuit, source: u32, output: u32, nearest: u16, around: f64 };
     for ([_]Case{
