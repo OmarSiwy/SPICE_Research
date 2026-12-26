@@ -452,7 +452,9 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
         }
     }
     try asker.op.append(asker.arena, .{ .nodesets = asker.nodesets.items });
+    var is_asked = false;
     for (controls, 0..) |control, row| {
+        is_asked = is_asked or asks(control.kind);
         asker.control = @intCast(row);
         if (pass.control != outlines.none and pass.control != row) continue;
         if (pass.point) {
@@ -465,7 +467,7 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
         try unlessRefused(asker.ask(control, &cursor), {});
     }
     // A Monte Carlo of a deck that asks nothing is of its operating point.
-    if (asker.queries.items.len == 0 and pass.scatter != outlines.none and pass.part != .moving and pass.control == outlines.none and !asksMore(controls)) {
+    if (asker.queries.items.len == 0 and pass.scatter != outlines.none and pass.part != .moving and pass.control == outlines.none and !is_asked) {
         asker.control = pass.scatter;
         try asker.query("op", 0);
     }
@@ -479,10 +481,7 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
 
 /// Whether any card asks for an analysis; refused where none does.
 pub fn asksAny(evaluator: *Evaluator) Error!void {
-    for (evaluator.outline.controls.items) |control| switch (control.kind) {
-        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise, .scatter => return,
-        .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .four, .fft => {},
-    };
+    for (evaluator.outline.controls.items) |control| if (control.kind == .scatter or asks(control.kind)) return;
     return evaluator.refuse(.form, .{ .at = 0, .file = evaluator.outline.scopes.items[0].place.file }, "the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)", .{});
 }
 
@@ -529,11 +528,10 @@ fn gainsOf(arena: Allocator, built: *const Built) Allocator.Error!@FieldType(Row
     return gains.items;
 }
 
-/// Whether a card of `controls` asks for an analysis; an `.mc` alone does not.
-fn asksMore(controls: []const Control) bool {
-    for (controls) |control| switch (control.kind) {
-        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise => return true,
-        .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .four, .fft, .scatter => {},
+/// Whether a card of this kind asks for an analysis; one of a Monte Carlo's scatter asks of its runs alone.
+fn asks(kind: Control.Kind) bool {
+    return switch (kind) {
+        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise => true,
+        .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .four, .fft, .scatter => false,
     };
-    return false;
 }

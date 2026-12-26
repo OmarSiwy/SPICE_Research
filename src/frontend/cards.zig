@@ -231,9 +231,7 @@ pub const Cards = struct {
             }
             const value = try evaluator.value(&cursor);
             if (item.key == comptime names.of("level")) level = value;
-            const spelled = outline.files.at(item.place);
-            const end = std.mem.findAnyPos(u8, spelled.text[0..spelled.end], spelled.at, " \t\r\n=").?;
-            try list.append(cards.arena, .{ .name = spelled.text[spelled.at..end], .value = value });
+            try list.append(cards.arena, .{ .name = outline.files.wordAt(item.place), .value = value });
         }
         const made = try cards.arena.create(Model);
         made.* = .{ .letter = kind.letter, .kind = null, .parameters = list.items, .place = card, .hash = 0 };
@@ -250,7 +248,8 @@ pub const Cards = struct {
                 try evaluator.notes.once(&outline.files, .ignored, card, "a HICUM card that names no release, or one before 2.3, runs in ngspice by the equations of before 2.3, which the engine has not: write 'flcomp=2.4', and both run the same");
             }
             if (models.polarityOf(name)) |sign| list.items[0].name = sign else if (list.items[0].value > 0) made.parameters = list.items[1..] else return evaluator.refuse(.unsupported, card, "'{s}' has no {s}", .{ name, word });
-            made.parameters = without(made.parameters, name);
+            // Its LEVEL chose the model; these two read it themselves.
+            if (!passive.isIn(&.{ "diode", "mesa" }, name)) made.parameters = dropped(made.parameters, "level");
             if (!models.isShaped(name) and made.worth("m") != null) {
                 try evaluator.notes.warn(&outline.files, .ignored, card, "'m' on a .model is left out, as ngspice does: devices side by side are an element's to count", .{});
                 made.parameters = dropped(made.parameters, "m");
@@ -381,10 +380,7 @@ pub const Cards = struct {
         if (form == 2) {
             made.parameters = dropped(made.parameters, "ud");
         } else if (made.worth("ud") == null) {
-            const whole = try cards.arena.alloc(device.Parameter, made.parameters.len + 1);
-            @memcpy(whole[0..made.parameters.len], made.parameters);
-            whole[made.parameters.len] = .{ .name = "ud", .value = 1e14 };
-            made.parameters = whole;
+            made.parameters = try std.mem.concat(cards.arena, device.Parameter, &.{ made.parameters, &.{.{ .name = "ud", .value = 1e14 }} });
         }
     }
 
@@ -419,7 +415,7 @@ pub const Cards = struct {
                 try kept.append(cards.arena, parameter);
             } else if (parameter.value != 0 and (models.isMissing(@tagName(model.kind.?), parameter.name) or try cards.isBinning(gpa, model.kind.?, parameter.name))) {
                 return evaluator.refuse(.unsupported, model.place, "{t} has no '{s}' here, which ngspice's model has: its answer would be another's", .{ model.kind.?, parameter.name });
-            } else if (!isLimit(parameter.name)) {
+            } else if (!passive.isIn(&.{ "lmin", "lmax", "wmin", "wmax" }, parameter.name)) {
                 count += 1;
                 if (count <= named_max) try unknown.print(cards.arena, "{s}'{s}'", .{ if (count == 1) "" else ", ", parameter.name });
             }
@@ -487,18 +483,6 @@ fn within(value: f64, limits: [2]f64) bool {
 fn beginsLater(one: Limits, other: Limits) bool {
     const longer = one.length[0] - other.length[0];
     return if (@abs(longer) < 1e-9) one.width[0] >= other.width[0] - 1e-9 else longer > 0;
-}
-
-/// The names that only choose a bin.
-fn isLimit(name: []const u8) bool {
-    for ([_][]const u8{ "lmin", "lmax", "wmin", "wmax" }) |limit| if (std.ascii.eqlIgnoreCase(limit, name)) return true;
-    return false;
-}
-
-/// `parameters` without its LEVEL, which chose model `name`; two models read it themselves.
-fn without(parameters: []device.Parameter, name: []const u8) []device.Parameter {
-    if (std.mem.eql(u8, name, "diode") or std.mem.eql(u8, name, "mesa")) return parameters;
-    return dropped(parameters, "level");
 }
 
 /// `parameters`, in place, without those called `name`.

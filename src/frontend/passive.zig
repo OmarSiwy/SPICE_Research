@@ -11,6 +11,7 @@
 //! - `pub const Flicker = struct`: the 1/f noise of a resistor's model.
 //! - `pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, around: Surroundings) Error!Value`
 //! - `pub fn heard(evaluator: *Evaluator, letter: u8, parameters: []Parameter, place: Place) Error![]Parameter`: what of a `.model` is read.
+//! - `pub fn isIn(list: []const []const u8, name: []const u8) bool`
 
 const std = @import("std");
 const Parameter = @import("device").Parameter;
@@ -235,12 +236,13 @@ pub fn heard(evaluator: *Evaluator, letter: u8, parameters: []Parameter, place: 
     return parameters[0..kept];
 }
 
-// ---- private ----
-
-fn isIn(list: []const []const u8, name: []const u8) bool {
+/// Whether `name`, in letters of any size, is one of `list`.
+pub fn isIn(list: []const []const u8, name: []const u8) bool {
     for (list) |one| if (std.ascii.eqlIgnoreCase(one, name)) return true;
     return false;
 }
+
+// ---- private ----
 
 /// What `model` gives the parameter of any of these names; null for none, or no model.
 fn worthOf(model: ?*const Model, spellings: []const []const u8) ?f64 {
