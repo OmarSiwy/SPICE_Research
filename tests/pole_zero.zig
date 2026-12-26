@@ -171,6 +171,26 @@ test "a pole that 250 equal cells share is found as often as it is asked for, af
     try expectSame(&want, got.poles, 1e-9);
 }
 
+test "poles or zeros that are not found are named in the plot" {
+    // Oracle: by hand, from what `run` writes in the place of a count, -1 for a search that does not converge. One
+    // that fails takes two minutes in this build: the SRAM of 16 by 32 cells started cold is such a one, seen by hand.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var circuit = try ladder(testing.allocator, 3, .{ .ohms = 1e3, .farads = 1e-12 });
+    defer circuit.deinit();
+    for ([_]struct { []const f64, []const u8, u32 }{
+        .{ &.{ -1, 0 }, "Pole-Zero Analysis (the poles are not found: their search does not converge)", 0 },
+        .{ &.{ 1, -1, -5, 0, 0 }, "Pole-Zero Analysis (the zeros are not found: their search does not converge)", 1 },
+        .{ &.{ 0, 0 }, "Pole-Zero Analysis", 0 },
+        .{ &.{}, "Pole-Zero Analysis", 0 },
+    }) |case| {
+        const result = try pz.publish(arena.allocator(), &circuit, .{ .source = .from(0), .output = .from(1) }, case[0], &.{});
+        try testing.expectEqualStrings(case[1], result.plotname);
+        try testing.expectEqual(case[2], result.npoints);
+        try testing.expectEqual(1, result.varnames.len);
+    }
+}
+
 test "the nearest are the nearest of every root" {
     // Oracle: every root, which the dense QR gives of each block (`dense_eigen`), an algorithm
     // of its own, sorted by distance: an LC line of 60 sections, and five inverting stages with two of them
