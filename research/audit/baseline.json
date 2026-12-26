@@ -41,14 +41,14 @@
    "answers": "445fd602d9e3"
   },
   "typed.rare": {
-   "instructions": 4036864,
-   "memory": 17.875,
+   "instructions": 4065594,
+   "memory": 17.2890625,
    "counts": {
     "prints": "6575b68e71ef",
     "exit": 0
    },
    "answers": "9e3e8e3462d1",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); ten analyses take their settings from one place, 199 lines less for 0.7% on the shortest line; the clock could not tell it on a full machine (0.999, its copy 0.957), by cleanup package 3a"
   },
   "typed.periodic": {
    "instructions": 17009322,

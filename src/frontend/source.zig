@@ -59,9 +59,9 @@ pub fn read(evaluator: *Evaluator, cursor: *Cursor, clock: ?Clock) Error!Source 
             if (known == null) cursor.at = start;
             break :word if (known) |keyword| @tagName(keyword) else "dc";
         };
-        switch (std.meta.stringToEnum(Keyword, word) orelse return refuse(evaluator, .unsupported, item.place, "a source has no '{s}'", .{word})) {
+        switch (std.meta.stringToEnum(Keyword, word) orelse return evaluator.refuse(.unsupported, item.place, "a source has no '{s}'", .{word})) {
             .dc => {
-                if (source.constant != null) return refuse(evaluator, .form, item.place, "a second value at rest", .{});
+                if (source.constant != null) return evaluator.refuse(.form, item.place, "a second value at rest", .{});
                 source.constant = try evaluator.value(cursor);
             },
             .ac => {
@@ -74,24 +74,24 @@ pub fn read(evaluator: *Evaluator, cursor: *Cursor, clock: ?Clock) Error!Source 
             .pwl => source.shape = try corners(evaluator, item.place, try numbers(evaluator, cursor, 2, std.math.maxInt(u32))),
             .td => {
                 const delay = try evaluator.value(cursor);
-                const shape = source.shape orelse return refuse(evaluator, .form, item.place, "'td' without a pwl before it", .{});
-                if (shape != .pwl) return refuse(evaluator, .form, item.place, "'td' belongs to a pwl", .{});
+                const shape = source.shape orelse return evaluator.refuse(.form, item.place, "'td' without a pwl before it", .{});
+                if (shape != .pwl) return evaluator.refuse(.form, item.place, "'td' belongs to a pwl", .{});
                 const moved = try evaluator.arena.dupe(waveform.Point, shape.pwl);
                 for (moved) |*corner| corner.time += delay;
                 source.shape = .{ .pwl = moved };
             },
             .m => source.parallel = try evaluator.value(cursor),
-            .r => if (try evaluator.value(cursor) >= -0.5) return refuse(evaluator, .unsupported, item.place, "a pwl that repeats is not built", .{}),
+            .r => if (try evaluator.value(cursor) >= -0.5) return evaluator.refuse(.unsupported, item.place, "a pwl that repeats is not built", .{}),
             .exp => source.shape = try exponential(evaluator, item.place, try numbers(evaluator, cursor, 2, 6), clock),
-            .sffm, .am, .trnoise, .trrandom, .external, .pat => return refuse(evaluator, .unsupported, item.place, "the engine has no '{s}' source", .{word}),
+            .sffm, .am, .trnoise, .trrandom, .external, .pat => return evaluator.refuse(.unsupported, item.place, "the engine has no '{s}' source", .{word}),
             .portnum => {
                 const number = try evaluator.value(cursor);
-                if (!(number >= 0 and number <= ports_max) or number != @trunc(number)) return refuse(evaluator, .value, item.place, "'portnum' counts the ports from 1, not {d}", .{number});
+                if (!(number >= 0 and number <= ports_max) or number != @trunc(number)) return evaluator.refuse(.value, item.place, "'portnum' counts the ports from 1, not {d}", .{number});
                 source.port = @intFromFloat(number);
             },
             .z0 => {
                 source.ohms = try evaluator.value(cursor);
-                if (!(source.ohms > 0) or !std.math.isFinite(source.ohms)) return refuse(evaluator, .value, item.place, "'z0' is a resistance above zero, not {d}", .{source.ohms});
+                if (!(source.ohms > 0) or !std.math.isFinite(source.ohms)) return evaluator.refuse(.value, item.place, "'z0' is a resistance above zero, not {d}", .{source.ohms});
             },
             .distof1, .distof2 => {
                 try evaluator.notes.warn(&evaluator.outline.files, .ignored, item.place, "'{s}' of a source is not read: no analysis here asks for it", .{word});
@@ -103,10 +103,6 @@ pub fn read(evaluator: *Evaluator, cursor: *Cursor, clock: ?Clock) Error!Source 
 }
 
 // ---- private ----
-
-fn refuse(evaluator: *Evaluator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error {
-    return evaluator.notes.refuse(&evaluator.outline.files, code, place, format, arguments);
-}
 
 /// Whether `byte` opens a value that is no name.
 fn opensValue(byte: u8) bool {
@@ -132,9 +128,9 @@ fn numbers(evaluator: *Evaluator, cursor: *Cursor, least: u32, most: u32) Error!
         if (!enclosed and !opensValue(byte)) break;
         try list.append(evaluator.arena, try evaluator.value(cursor));
     }
-    if (enclosed and !cursor.take(')')) return refuse(evaluator, .form, place, "a '(' without its ')'", .{});
-    if (list.items.len < least or list.items.len > most) return refuse(evaluator, .form, place, "this source takes {d} numbers or more, up to {d}, not {d}", .{ least, most, list.items.len });
-    for (list.items) |value| if (!std.math.isFinite(value)) return refuse(evaluator, .value, place, "a source's numbers are finite", .{});
+    if (enclosed and !cursor.take(')')) return evaluator.refuse(.form, place, "a '(' without its ')'", .{});
+    if (list.items.len < least or list.items.len > most) return evaluator.refuse(.form, place, "this source takes {d} numbers or more, up to {d}, not {d}", .{ least, most, list.items.len });
+    for (list.items) |value| if (!std.math.isFinite(value)) return evaluator.refuse(.value, place, "a source's numbers are finite", .{});
     return list.items;
 }
 
@@ -160,7 +156,7 @@ fn pulse(evaluator: *Evaluator, place: Place, given: []const f64, clock: ?Clock)
         .width = if (given.len == 5) 0 else if (given.len > 5 and given[5] >= 0) given[5] else told.end,
         .period = aboveZero(given, 6, told.end),
     };
-    if (orElse(given, 7, 0) > 0) return refuse(evaluator, .unsupported, place, "a pulse of a number of periods is not built", .{});
+    if (orElse(given, 7, 0) > 0) return evaluator.refuse(.unsupported, place, "a pulse of a number of periods is not built", .{});
     const whole = shape.rise + shape.width + shape.fall;
     if (whole <= shape.period) return .{ .pulse = shape };
     // Times that add up to the period but for a rounding do, as 1n, 8n and 1n to 10n.
@@ -179,7 +175,7 @@ fn pulse(evaluator: *Evaluator, place: Place, given: []const f64, clock: ?Clock)
 /// had come to. ngspice falls there within the step it happens to take; this one falls in a thousandth of the deck's.
 fn cutOff(evaluator: *Evaluator, place: Place, once: waveform.Pulse, period: f64, told: Clock) Error!waveform.Shape {
     const periods = @ceil((told.end - once.delay) / period);
-    if (periods > 1 << 20) return refuse(evaluator, .value, place, "a pulse longer than its period, {d} times in the run", .{periods});
+    if (periods > 1 << 20) return evaluator.refuse(.value, place, "a pulse longer than its period, {d} times in the run", .{periods});
     const last = period - @min(period, told.step) / 1000;
     var parameters: [7]f64 = undefined;
     var alone = once;
@@ -222,16 +218,16 @@ fn exponential(evaluator: *Evaluator, place: Place, given: []const f64, clock: ?
         .fall_delay = orElse(given, 4, rise_delay + told.step),
         .fall = orElse(given, 5, told.step),
     };
-    if (shape.rise < 0 or shape.fall < 0) return refuse(evaluator, .value, place, "a time constant below zero", .{});
+    if (shape.rise < 0 or shape.fall < 0) return evaluator.refuse(.value, place, "a time constant below zero", .{});
     return .{ .exponential = shape };
 }
 
 fn corners(evaluator: *Evaluator, place: Place, given: []const f64) Error!waveform.Shape {
-    if (given.len % 2 != 0) return refuse(evaluator, .form, place, "a pwl is pairs of a time and a value", .{});
+    if (given.len % 2 != 0) return evaluator.refuse(.form, place, "a pwl is pairs of a time and a value", .{});
     const list = try evaluator.arena.alloc(waveform.Point, given.len / 2);
     for (list, 0..) |*corner, index| {
         corner.* = .{ .time = given[2 * index], .volts = given[2 * index + 1] };
-        if (index > 0 and corner.time <= list[index - 1].time) return refuse(evaluator, .value, place, "a pwl's times ascend: {e} follows {e}", .{ corner.time, list[index - 1].time });
+        if (index > 0 and corner.time <= list[index - 1].time) return evaluator.refuse(.value, place, "a pwl's times ascend: {e} follows {e}", .{ corner.time, list[index - 1].time });
     }
     return .{ .pwl = list };
 }

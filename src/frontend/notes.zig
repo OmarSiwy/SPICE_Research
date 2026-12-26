@@ -17,6 +17,7 @@
 //!     - `pub fn take(notes: *Notes, others: *const Notes) Allocator.Error!void`
 //!     - `pub fn settled(notes: *const Notes) error{Refused}!void`
 //!     - `pub fn write(notes: *const Notes, writer: *std.Io.Writer) std.Io.Writer.Error!void`
+//! - `pub inline fn unlessRefused(made: anytype, instead: @typeInfo(@TypeOf(made)).error_union.payload) Allocator.Error!@TypeOf(instead)`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -143,3 +144,11 @@ pub const Notes = struct {
 
 /// The most notes of a kind kept: a deck of a million wrong cards says it twenty times.
 const kept_max = 20;
+
+/// `made`, or `instead` where it was refused: that is in the notes, and the next card may have more to say.
+pub inline fn unlessRefused(made: anytype, instead: @typeInfo(@TypeOf(made)).error_union.payload) Allocator.Error!@TypeOf(instead) {
+    return made catch |err| switch (err) {
+        error.Refused => instead,
+        error.OutOfMemory => |out| out,
+    };
+}
