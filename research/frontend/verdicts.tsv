@@ -58,7 +58,7 @@ pass	ac/lin_zero_hz.sp
 refused	ac/ltra_ac_lossless_limit.sp	the engine has no 'O' element
 refused	ac/ltra_ac_lossy_telegrapher.sp	the engine has no 'O' element
 pass	ac/mos2_mos3_meyer_weak_inversion.sp	
-refused	ac/no_ac_drive.sp	no source has a small signal ('ac 1')
+pass	ac/no_ac_drive.sp	
 pass	ac/notch_tank.sp	
 pass	ac/passive_model_temp.sp	
 pass	ac/passive_tempco_t27.sp	
@@ -303,7 +303,7 @@ refused	hbac/multitone_rc.sp	a circuit driven by more than one tone is not built
 pass	hbac/rc.sp	
 refused	hbac/ss_tone_multiplier.sp	a circuit driven by more than one tone is not built
 pass	hbac/two_poles_hspice.sp	
-refused	hbnoise/differential_rc.sp	an output between two nodes is not built
+pass	hbnoise/differential_rc.sp	
 pass	hbnoise/lti_rc.sp	
 pass	hbnoise/lti_rc_hspice.sp	
 pass	hbnoise/multiplier_1.sp	
@@ -492,7 +492,7 @@ other	invalid/probe_current_refused.sp	accepted, and it must be refused; ngspice
 pass	invalid/source_lfsr_refused_ngspice.sp	a call without its ')'
 pass	invalid/source_pwl_file_refused.sp	this source takes 2 numbers or more, up to 4294967295, not 0
 pass	invalid/source_pwl_repeat_unmatched.sp	a pwl that repeats is not built
-pass	invalid/temp_below_absolute_zero.sp	a temperature of -300 degrees Celsius
+pass	invalid/temp_below_absolute_zero.sp	a temperature of -300 degrees
 pass	invalid/temp_zero_step.sp	a sweep of 0e0 to 1e2 by 0e0
 pass	invalid/tf_missing_source.sp	no source is called 'Missing'
 pass	invalid/topology_parallel_voltage_sources.sp	
@@ -536,7 +536,7 @@ refused	multi_analysis/bench_ngspice_res_array.sp	a value of its own for small s
 refused	multi_analysis/bench_ngspice_res_partition.sp	a value of its own for small signals is not built
 pass	multi_analysis/bench_ngspice_rtlinv.sp	
 pass	multi_analysis/bench_pz_filt_bridge_t.sp	
-refused	multi_analysis/bench_sens_diffpair.sp	an output between two nodes is not built
+wrong	multi_analysis/bench_sens_diffpair.sp	Sensitivity Analysis: no column v(q1:ise)
 refused	multi_analysis/bsource_power_ngspice.sp	a power to what follows the circuit, of a base that may be negative, is not built
 pass	multi_analysis/device_jfet_vds_vgs.sp	
 refused	multi_analysis/device_vbic_ce_amp.sp	the input is a voltage: '.pz in 0 out 0 vol pz'
@@ -570,17 +570,17 @@ wrong	noise/device_bsim4_noise_rsh_nrd.sp	Noise Spectral Density Curves: onoise_
 wrong	noise/device_bsim4_noise_tnoimod1.sp	Integrated Noise: v(onoise_total)[0] = 0.000169482565, not 0.0001689558344698984, 31.1757 tolerances off; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
 wrong	noise/device_bsim4_noise_triode.sp	Integrated Noise: v(onoise_total)[0] = 0.00012640469, not 0.00012623758615883267, 13.2373 tolerances off; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
 wrong	noise/device_vbic_noise_scale.sp	Integrated Noise: v(inoise_total)[0] = 0.000125236788, not 0.00012926517230443, 31.1637 tolerances off; kept: ngspice's total at 25 points a decade; at 1,000 it is ours
-refused	noise/differential_balanced.sp	an output between two nodes is not built
-refused	noise/differential_unbalanced.sp	an output between two nodes is not built
+pass	noise/differential_balanced.sp	
+pass	noise/differential_unbalanced.sp	
 refused	noise/diode_self_heating_noise.sp	'dmod' after a model's name: more nodes than this element has here, or a value without its name
 pass	noise/isrc_input_total.sp	
 pass	noise/jfet_channel.sp	
-refused	noise/ngspice_mos1_cs.sp	an output between two nodes is not built
+wrong	noise/ngspice_mos1_cs.sp	Integrated Noise: v(inoise_total)[0] = 6.98142987e-05, not 6.978966895515435e-05, 3.52914 tolerances off; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
 pass	noise/ngspice_mos2_cs.sp	
-refused	noise/ngspice_mos3_cs.sp	an output between two nodes is not built
+wrong	noise/ngspice_mos3_cs.sp	Integrated Noise: v(inoise_total)[0] = 6.98142987e-05, not 6.978966895515504e-05, 3.52914 tolerances off; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
 pass	noise/ngspice_mos3_mos9_channel.sp	
-refused	noise/ngspice_vdmos_cs.sp	an output between two nodes is not built
-refused	noise/ngspice_vdmos_theta.sp	an output between two nodes is not built
+wrong	noise/ngspice_vdmos_cs.sp	Integrated Noise: v(onoise_total)[0] = 7.57293399e-06, not 7.161593949439569e-06, 574.369 tolerances off; kept: 3 points a decade: at 2,000 both programs have one total; at 3 the output's is 4.5% off here and 1.2% there, the input's 0.4% and 29%
+wrong	noise/ngspice_vdmos_theta.sp	Integrated Noise: v(onoise_total)[0] = 7.30071568e-06, not 6.904661395811812e-06, 573.604 tolerances off; kept: 3 points a decade: at 2,000 both programs have one total; at 3 the output's is 4.5% off here and 1.2% there, the input's 0.4% and 29%
 refused	noise/noise_table_card_knots.sp	'.hdl' is no card this reader knows
 refused	noise/noise_table_lin_clamp.sp	'.hdl' is no card this reader knows
 refused	noise/noise_table_lin_interior.sp	'.hdl' is no card this reader knows
@@ -717,7 +717,7 @@ refused	phasenoise/lc_oscillator.sp	'.phasenoise' is no card this reader knows
 refused	phasenoise/meas_phasenoise.sp	'.phasenoise' is no card this reader knows
 refused	phasenoise/varactor_flicker.sp	'.phasenoise' is no card this reader knows
 pass	pnoise/clamped_output.sp	
-refused	pnoise/differential_rc.sp	an output between two nodes is not built
+pass	pnoise/differential_rc.sp	
 pass	pnoise/lti_rc_sidebands_0.sp	
 pass	pnoise/lti_rc_sidebands_1.sp	
 pass	pnoise/lti_rc_sidebands_3.sp	
@@ -914,7 +914,7 @@ pass	tf/balanced.sp
 pass	tf/bench_tf_r_ladder.sp	
 pass	tf/current_input.sp	
 pass	tf/current_output.sp	
-refused	tf/differential_output.sp	an output between two nodes is not built
+pass	tf/differential_output.sp	
 pass	tf/diode_bias_0p4.sp	
 pass	tf/diode_bias_0p7.sp	
 pass	tf/diode_bias_5.sp	

@@ -100,6 +100,7 @@ const Placer = struct {
     signals: std.ArrayList(Source) = .empty,
     /// The names of the passive elements, where the settings ask for them.
     resistors: std.ArrayList([]const u8) = .empty,
+    shares: std.ArrayList(f64) = .empty,
     grounded: std.ArrayList([]const u8) = .empty,
     coupling: std.ArrayList([]const u8) = .empty,
     /// Per card the names of its elements, and last the coils' and the lines'.
@@ -138,7 +139,9 @@ const Placer = struct {
                 try placer.fault(.unsupported, place, "{e} ohms: the engine takes a positive resistance", .{ohms});
             } else {
                 placer.builder.resistor(a, b, least);
-                if (placer.elaborator.settings.names) try placer.resistors.append(placer.elaborator.kept, try placer.nameAt(place));
+                if (!placer.elaborator.settings.names) continue;
+                try placer.resistors.append(placer.elaborator.kept, try placer.nameAt(place));
+                try placer.shares.append(placer.elaborator.kept, if (variant.shares.len > 0) variant.shares[which] else 1);
             }
         }
         const capacitors = template.of('c');
@@ -154,7 +157,6 @@ const Placer = struct {
         }
         const coils = template.of('l');
         const coupled = &variant.coupled;
-        const coils_before = placer.lists[placer.cards.len].items.len;
         try placer.wires.resize(placer.arena, coupled.count);
         for (coils.node, variant.values[2], coils.place, 0..) |at, henries, place, which| {
             const rank = if (coupled.count > 0) coupled.ranks[which] else outlines.none;
@@ -177,7 +179,7 @@ const Placer = struct {
             const ends: [2]NodeId = if (share.amount > 0) .{ wire.minus, wire.behind } else .{ wire.behind, wire.minus };
             try placer.device(.{ .card = coupled.source, .parallel = @abs(share.amount) * coupling_module.sensed }, &.{ ends[0], ends[1], volts, core.circuit.ground }, wire.place, false);
         }
-        if (variant.starts.items.len > 0) try placer.begin(variant, nodes, coils_before);
+        if (variant.starts.items.len > 0) try placer.begin(variant, nodes);
         const ladders = template.of('u');
         for (ladders.node, ladders.tail, ladders.place) |at, tail, place| try placer.putLadder(variant.ladders[tail], .{ nodes.of(at), nodes.of(at + 1) }, nodes.of(at + 2), place);
         for (line_module.letters, variant.lines) |letter, made| {
@@ -279,23 +281,22 @@ const Placer = struct {
     fn putWire(placer: *Placer, coupled: *const coupling_module.Coupled, ends: [2]NodeId, place: Place) Error!Wire {
         const behind = try placer.own(place);
         const volts = placer.builder.node(try placer.arena.print("{c}{c}{s}", .{ hidden, hidden, try placer.inPath(placer.elaborator.outline.files.wordAt(place)) }));
-        const instance = try fit(placer.lists[coupled.wire].items.len);
         try placer.device(.{ .card = coupled.wire, .parallel = 1 }, &.{ core.circuit.ground, volts, ends[0], behind }, place, true);
         try placer.device(.{ .card = coupled.source, .parallel = coupling_module.sensed }, &.{ volts, core.circuit.ground, volts, core.circuit.ground }, place, false);
-        return .{ .behind = behind, .volts = volts, .minus = ends[1], .place = place, .instance = instance };
+        return .{ .behind = behind, .volts = volts, .minus = ends[1], .place = place, .instance = @intCast(placer.lists[coupled.wire].items.len - 1) };
     }
 
-    /// Notes where the capacitors and coils of `variant` start; its coils stand from `first` on in the list of them all.
-    fn begin(placer: *Placer, variant: *const Variant, nodes: Nodes, first: usize) Allocator.Error!void {
+    /// Notes where the capacitors and coils of `variant` start; its coils are the last in the list of them all.
+    fn begin(placer: *Placer, variant: *const Variant, nodes: Nodes) Allocator.Error!void {
         const capacitors = variant.template.of('c');
         const coupled = &variant.coupled;
-        const kept = placer.elaborator.kept;
         const coils: u32 = @intCast(placer.cards.len);
+        const first = placer.lists[coils].items.len - variant.template.of('l').place.len;
         const amperes = try placer.arena.alloc(f64, coupled.count);
         @memset(amperes, 0);
         for (variant.starts.items) |start| if (start.letter == 'c') {
             const ends = nodes.pair(capacitors.node[start.row]);
-            if (ends[0] != ends[1]) try placer.charges.append(kept, .{ .ends = ends, .volts = start.value, .place = capacitors.place[start.row] });
+            if (ends[0] != ends[1]) try placer.charges.append(placer.elaborator.kept, .{ .ends = ends, .volts = start.value, .place = capacitors.place[start.row] });
         } else if (coupled.count > 0 and coupled.ranks[start.row] != outlines.none) {
             amperes[coupled.ranks[start.row]] = start.value;
         } else {
@@ -306,12 +307,10 @@ const Placer = struct {
         for (coupled.ranks, 0..) |rank, row| if (rank != outlines.none) {
             const wire = placer.wires.items[rank];
             var whole = amperes[rank];
-            for (coupled.shares) |share| {
-                if (share.coil == rank) whole += share.amount * amperes[share.other];
-            }
+            for (coupled.shares) |share| whole += if (share.coil == rank) share.amount * amperes[share.other] else 0;
             try placer.begun.append(placer.arena, .{ .list = coils, .instance = @intCast(first + row), .amperes = whole });
             try placer.begun.append(placer.arena, .{ .list = coupled.wire, .instance = wire.instance, .amperes = amperes[rank] });
-            try placer.charges.append(kept, .{ .ends = .{ wire.volts, core.circuit.ground }, .volts = amperes[rank] / coupling_module.sensed, .place = wire.place });
+            try placer.charges.append(placer.elaborator.kept, .{ .ends = .{ wire.volts, core.circuit.ground }, .volts = amperes[rank] / coupling_module.sensed, .place = wire.place });
         };
     }
 
@@ -388,13 +387,13 @@ const Placer = struct {
         if (half < 0) try placer.turns.append(placer.elaborator.kept, .{ .node = control, .volts = middle + half, .start = start });
     }
 
-    /// Puts the card that stands for a resistor or a capacitor where `carried` has one; whether it has.
+    /// Puts the card that stands for a resistor or a capacitor, or beside it, where `carried` has one; whether it stands for it.
     fn carries(placer: *Placer, carried: []const elaborate.Placed, row: usize, ends: [2]NodeId, nodes: Nodes, place: Place) Error!bool {
         if (carried.len == 0 or carried[row].card == outlines.none) return false;
         // No current ever flows between a node and itself.
         const placed = carried[row];
         if (placed.is_formula) try placer.putFormula(placed, ends, nodes, place) else try placer.device(placed, &.{ ends[0], ends[1], ends[0], ends[1] }, place, false);
-        return true;
+        return !placed.is_beside;
     }
 
     /// A source that computes a formula: its two ends, the nodes it follows, and ground for the rest.
@@ -605,6 +604,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
     return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .turns = placer.turns.items, .charges = placer.charges.items, .flows = flows, .ports = placer.impedances.items, .names = .{
         .sources = placer.sources.items,
         .resistors = placer.resistors.items,
+        .shares = placer.shares.items,
         .grounded = placer.grounded.items,
         .coupling = placer.coupling.items,
         .devices = devices,

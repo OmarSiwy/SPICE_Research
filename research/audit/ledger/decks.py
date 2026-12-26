@@ -1,0 +1,54 @@
+"""The ledger's decks that are one thought repeated: `made(name)` gives the text. What stands in `ledger/` was written by hand."""
+
+
+def each(count, line, first=1):
+    return "".join(line(k) for k in range(first, count + 1))
+
+
+def poles():
+    return ("Two resonators at the end of a line of 300 sections: its poles, from the sparse factor\nv1 in 0 dc 0 ac 1\nr0 in 1 50\n"
+            + each(300, lambda k: f"r{k} {k} {k + 1} {10 + k % 7}\nc{k} {k + 1} 0 {1 + k % 5}p\n")
+            + "l1 301 302 1n\nc901 302 0 2p\nr901 302 0 1k\nl2 150 303 3n\nc902 303 0 1p\nr902 303 0 2k\n.op\n.pz in 0 302 0 vol pz\n.end\n")
+
+
+def measured():
+    return ("Many measurements, expressions and a spectrum on one long wave\nv1 a 0 sin(0 1 10meg)\nv2 b 0 sin(0 0.3 37meg)\nr1 a c 1k\nr2 b c 2k\nc1 c 0 1p\nr3 c d 1k\nc2 d 0 2p\n.tran 0.05n 20u\n"
+            ".print tran v(c) v(d) par('v(c)*v(d)+0.5*v(a)') par('abs(v(c))-v(d)^2')\n.fft v(c) np=65536 window=hann\n.four 1meg v(c)\n"
+            + each(40, lambda k: f".meas tran c{k} when v(c)={0.01 * k:.2f} cross={3 * k}\n.meas tran a{k} avg par('v(c)*{k}+v(d)') from={k * 0.2}u to={k * 0.4}u\n"
+                                 f".meas tran m{k} max v(d) from={k * 0.1}u to={k * 0.3}u\n") + ".end\n")
+
+
+def cards():
+    return ("Four hundred transistors of as many sizes, by formulas, in calls of calls\n.param base=1u step=1n lmin=0.18u wide='base*(1+0.1*sin(3))' slow='1/(1+exp(-2))'\n"
+            ".model nch nmos level=1 vto='0.45*slow/0.880797' kp=200u lambda=0.1 gamma=0.4 phi=0.8 tox=4n cgso=0.3n cgdo=0.3n\n.subckt unit d g s w=1u m=1\n"
+            ".param half='w/2+step*sqrt(4)' area='half*0.25u'\nmn d g s 0 nch w='half*2' l='lmin*(1+0.01*m)' ad='area' as='area'\nb1 d 0 i='1n*v(d)*v(g)*{slow}+1p*tanh(v(d)/{wide*1meg})'\n.ends\nvdd vdd 0 1.8\nvg g 0 0.8\n"
+            + each(400, lambda k: f"x{k} d{k} g 0 unit w='wide+{k}*step' m={k % 9 + 1}\nr{k} vdd d{k} '10k/(1+{k}/400)'\n") + ".dc vg 0 1.8 0.02\n.print dc v(d1) v(d400) i(vdd)\n.end\n")
+
+
+def coils():
+    return ("Three thousand coils in a row, behind sources in a row\nv0 a0 0 dc 1 ac 1\n" + each(1000, lambda k: f"v{k} a{k} a{k - 1} dc 0\n")
+            + each(3000, lambda k: f"l{k} {'a1000' if k == 1 else f'b{k - 1}'} b{k} 1n\n") + "r1 b3000 0 50\nc1 b1500 0 1p\n.op\n.print op v(b3000)\n.end\n")
+
+
+def names():
+    return ("Three hundred cards whose model names what no engine has\n.model nch nmos level=1 vto=0.45 kp=200u lambda=0.1 tox=4n nosuch=1 noreither=2\nvdd vdd 0 1.8\nvg g 0 0.9\n"
+            + each(300, lambda k: f"m{k} d{k} g 0 0 nch w={1 + k / 300:.4f}u l=0.18u\nr{k} vdd d{k} 10k\n") + ".op\n.end\n")
+
+
+def found():
+    return ("A long wave read at given times\nv1 a 0 sin(0 1 10meg)\nr1 a c 1k\nc1 c 0 1p\n.tran 0.05n 20u\n"
+            + each(100, lambda k: f".meas tran f{k} find v(c) at={0.19 * k:.2f}u\n.meas tran g{k} find par('v(c)*{k}') when v(a)={0.01 * k % 1:.2f} rise={k}\n") + ".end\n")
+
+
+def vias():
+    return ("Two rails of two thousand pieces, joined at every piece by a source of 0 V, as a power grid's vias are\nvdd a0 0 dc 1.8\n"
+            + each(2000, lambda k: f"ra{k} a{k - 1} a{k} 0.1\nrb{k} b{k - 1} b{k} 0.2\nv{k} a{k} b{k} dc 0\n") + "rb0 b0 0 1meg\n"
+            + "".join(f"i{k} b{k} 0 dc 1u\n" for k in range(1, 2001, 2)) + ".op\n.print op v(b2000) i(vdd)\n.end\n")
+
+
+def switches():
+    return ("Four hundred switches that turn at their own moments: every level is watched at every step\n.model sw1 sw vt=0.5 vh=0.05 ron=1k roff=1meg\nv1 c 0 sin(0.5 0.6 5meg)\nvdd vdd 0 1\n"
+            + each(400, lambda k: f"rd{k} c g{k} {1 + k % 7}k\ncg{k} g{k} 0 {1 + k % 5}p\ns{k} vdd o{k} g{k} 0 sw1\nro{k} o{k} 0 10k\nco{k} o{k} 0 0.1p\n") + ".tran 1n 1u\n.print tran v(o1) v(o400)\n.end\n")
+
+
+MADE = {f"{one.__name__}.cir": one for one in (poles, measured, cards, coils, names, found, vias, switches)}

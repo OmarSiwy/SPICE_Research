@@ -16,9 +16,10 @@
 //!     - `pub fn parameterCount(shape: Shape) u32`
 //!     - `pub fn store(shape: Shape, out: []f64) void`
 //! - `pub fn value(kind: Kind, parameters: []const f64, time: f64) f64`
+//! - `pub fn steadyValue(kind: Kind, parameters: []const f64, time: f64) f64`, `pub fn repeats(kind: Kind, parameters: []const f64, period: f64) bool`
 //! - `pub fn breakpoints(kind: Kind, parameters: []const f64, end: f64, out: ?[]f64) u32`
 //! - `pub fn span(kind: Kind, parameters: []const f64) [2]f64`
-//! - `pub fn valuesAt(kinds: []const Kind, starts: []const u32, parameters: []const f64, times: []const f64, held: []const u32, held_volts: []const f64, out: []f64) void`
+//! - `pub fn valuesAt(kinds: []const Kind, starts: []const u32, parameters: []const f64, times: []const f64, held: []const u32, held_volts: []const f64, out: []f64) void`, `pub fn steadyValuesAt`, alike
 
 const std = @import("std");
 const laneIndex = @import("lanes.zig").laneIndex;
@@ -180,6 +181,47 @@ pub fn value(kind: Kind, parameters: []const f64, time: f64) f64 {
     };
 }
 
+/// The value at `time` in one period of a circuit that repeats, `value`'s once every delay is long over. A wave by
+/// corners and a pulse without a period of its own are run once in each. Asserts nothing: ask `repeats` first.
+pub fn steadyValue(kind: Kind, parameters: []const f64, time: f64) f64 {
+    switch (kind) {
+        .sine => {
+            const offset, const amplitude, const frequency, const delay, _, const phase = parameters[0..6].*;
+            return offset + amplitude * @sin(2 * std.math.pi * frequency * (time - delay) + phase * std.math.pi / 180);
+        },
+        .pulse => {
+            var moved = parameters[0..7].*;
+            // From the last of its beginnings at or before zero.
+            if (moved[6] > 0) return value(.pulse, &.{ moved[0], moved[1], 0, moved[3], moved[4], moved[5], moved[6] }, time + moved[6] * @ceil(moved[2] / moved[6]) - moved[2]);
+            return value(.pulse, &moved, time);
+        },
+        .constant, .step, .pwl, .exponential => return value(kind, parameters, time),
+    }
+}
+
+/// Whether a source of `kind` can have the period `period`: it stands, or goes through a whole number of periods
+/// of its own and does not fade, or is one wave that ends within it.
+pub fn repeats(kind: Kind, parameters: []const f64, period: f64) bool {
+    const close = 1e-6; // a frequency and a period are both typed, one of them rounded
+    const turns = switch (kind) {
+        .constant => return true,
+        .step, .exponential => return parameters[0] == parameters[1],
+        .pwl => return parameters[2 * @as(usize, @intFromFloat(parameters[0])) - 1] <= period * (1 + close),
+        .sine => sine: {
+            if (parameters[1] == 0 or parameters[2] == 0) return true;
+            if (parameters[4] != 0) return false;
+            break :sine parameters[2] * period;
+        },
+        .pulse => pulse: {
+            const low, const high, const delay, const rise, const fall, const width, const own = parameters[0..7].*;
+            if (low == high) return true;
+            if (own == 0) return delay + rise + width + fall <= period * (1 + close);
+            break :pulse period / own;
+        },
+    };
+    return @round(turns) >= 1 and @abs(turns - @round(turns)) <= close * turns;
+}
+
 /// Two values between which a source of `kind` stays over all time: its least and
 /// its greatest, but for a damped sine and an exponential, which may stay further inside.
 pub fn span(kind: Kind, parameters: []const f64) [2]f64 {
@@ -210,14 +252,12 @@ pub fn span(kind: Kind, parameters: []const f64) [2]f64 {
 /// `held[lane]` (`maxInt` for none) at `held_volts[lane]` instead. Asserts
 /// one time per lane and an output of every source's lanes.
 pub fn valuesAt(kinds: []const Kind, starts: []const u32, parameters: []const f64, times: []const f64, held: []const u32, held_volts: []const f64, out: []f64) void {
-    const lanes = times.len;
-    assert(held.len == lanes);
-    assert(out.len == kinds.len * lanes);
-    for (kinds, starts, 0..) |kind, first, source| {
-        for (times, held, held_volts, 0..) |time, holds, volts, lane| {
-            out[laneIndex(source, lane, lanes)] = if (holds == source) volts else value(kind, parameters[first..], time);
-        }
-    }
+    fill(value, kinds, starts, parameters, times, held, held_volts, out);
+}
+
+/// `valuesAt` in one period of a circuit that repeats: each source's `steadyValue`.
+pub fn steadyValuesAt(kinds: []const Kind, starts: []const u32, parameters: []const f64, times: []const f64, held: []const u32, held_volts: []const f64, out: []f64) void {
+    fill(steadyValue, kinds, starts, parameters, times, held, held_volts, out);
 }
 
 /// The times in (0, `end`] a step must land on for a source of `kind`: the
@@ -256,6 +296,20 @@ pub fn breakpoints(kind: Kind, parameters: []const f64, end: f64, out: ?[]f64) u
     }
     if (std.debug.runtime_safety) if (out) |list| if (count > 1) for (list[1..count], list[0 .. count - 1]) |later, earlier| assert(later > earlier);
     return count;
+}
+
+// ---- private ----
+
+/// `valuesAt` by `valueOf`.
+fn fill(comptime valueOf: fn (kind: Kind, parameters: []const f64, time: f64) f64, kinds: []const Kind, starts: []const u32, parameters: []const f64, times: []const f64, held: []const u32, held_volts: []const f64, out: []f64) void {
+    const lanes = times.len;
+    assert(held.len == lanes);
+    assert(out.len == kinds.len * lanes);
+    for (kinds, starts, 0..) |kind, first, source| {
+        for (times, held, held_volts, 0..) |time, holds, volts, lane| {
+            out[laneIndex(source, lane, lanes)] = if (holds == source) volts else valueOf(kind, parameters[first..], time);
+        }
+    }
 }
 
 // ---- tests ----
@@ -304,6 +358,33 @@ test "each shape takes ngspice's values at its corners and between them" {
     const pwl = stored(.{ .pwl = &.{ .{ .time = 1, .volts = 2 }, .{ .time = 3, .volts = 6 }, .{ .time = 4, .volts = 6 } } }, &buffer);
     for ([_][2]f64{ .{ 0, 2 }, .{ 1, 2 }, .{ 2, 4 }, .{ 3.5, 6 }, .{ 8, 6 } }) |case| {
         try testing.expectEqual(case[1], value(.pwl, pwl, case[0]));
+    }
+}
+
+test "a shape repeats with a period it divides, and is then what a run has long after its start" {
+    // Oracle: `value` a thousand periods on, and by hand for which periods a shape fits.
+    var buffer: [16]f64 = undefined;
+    const Case = struct { shape: Shape, fits: f64, not: f64 };
+    for ([_]Case{
+        .{ .shape = .{ .pulse = .{ .low = 0, .high = 2, .delay = 7, .rise = 1, .fall = 2, .width = 3, .period = 8 } }, .fits = 16, .not = 12 },
+        .{ .shape = .{ .sine = .{ .offset = 1, .amplitude = 2, .frequency = 0.25, .delay = 3, .phase = 30 } }, .fits = 8, .not = 6 },
+        .{ .shape = .{ .constant = 5 }, .fits = 3, .not = -1 },
+    }) |case| {
+        const parameters = stored(case.shape, &buffer);
+        try testing.expect(repeats(case.shape, parameters, case.fits));
+        if (case.not > 0) try testing.expect(!repeats(case.shape, parameters, case.not));
+        for (0..65) |sample| {
+            const time = case.fits * @as(f64, @floatFromInt(sample)) / 64;
+            try testing.expectApproxEqAbs(value(case.shape, parameters, time + 1000 * case.fits), steadyValue(case.shape, parameters, time), 1e-9);
+        }
+    }
+    // One wave alone is run once a period, where it ends inside.
+    const triangle = stored(.{ .pwl = &.{ .{ .time = 0, .volts = 0 }, .{ .time = 1, .volts = 6 }, .{ .time = 4, .volts = 0 } } }, &buffer);
+    try testing.expect(repeats(.pwl, triangle, 4) and !repeats(.pwl, triangle, 3));
+    try testing.expectEqual(@as(f64, 3), steadyValue(.pwl, triangle, 0.5));
+    // What fades or moves for good never does.
+    for ([_]Shape{ .{ .sine = .{ .offset = 0, .amplitude = 1, .frequency = 1, .damping = 1 } }, .{ .step = .{ .from = 0, .to = 1 } }, .{ .exponential = .{ .from = 0, .to = 1, .rise_delay = 0, .rise = 1, .fall_delay = 2, .fall = 1 } } }) |shape| {
+        try testing.expect(!repeats(shape, stored(shape, &buffer), 10));
     }
 }
 

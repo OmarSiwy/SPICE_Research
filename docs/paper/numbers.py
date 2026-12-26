@@ -5,10 +5,10 @@
     python3 docs/paper/numbers.py marked     the rows that lack something
     python3 docs/paper/numbers.py <words>    the rows that hold every word
 
-A number may be quoted when it has all four: its circuit, both waveforms looked at by a named script, a machine that `timed.sh` called ALONE, and
-the commit of our engine. `numbers.tsv` has one row a circuit, number of cores, rival and engine; a number that several pages repeat stands
-once, at the page or log it comes from. `lacks` names what is missing; such a row is marked and stays. `switching` is the share of the circuit's
-transistors with a terminal that moves by half of the largest swing, counted on ngspice's own run; it is empty where nobody counted. The coverage
+A number may be quoted when it has all of these: its circuit, both waveforms looked at by a named script, a machine that `timed.sh` called ALONE, the
+commit of our engine, and of a transient the share of its transistors that switch, which stands in the same line wherever the number is quoted. `numbers.tsv` has one row a circuit, number of cores, rival and engine; a number that several pages repeat stands
+once, at the page or log it comes from. `lacks` names what is missing; such a row is marked and stays. `switching` is that share: the
+transistors with a terminal that moves by half the supply (research/vs-ngspice/switching.py and its logs/switching.tsv); `none` where there is no transistor. The coverage
 table's numbers are read from it and not copied: it has them, its judge looks at both waveforms, and `pieces.py` keeps no disturbed run.
 Speeds only: errors, counts, estimates and means over rows of the table are not in it.
 """
@@ -26,20 +26,24 @@ def table(path):
 
 
 def lacks(row):
-    return ", ".join(name for name, missing in (("waveforms", row["waveforms"] != "yes" or not row["looked at by"]), ("ALONE", row["alone"] != "ALONE"),
-                                                ("engine", not re.match(r"[0-9a-f]{7,40}\b", row["engine"]))) if missing)
+    return ", ".join(name for name, missing in (("the rival's faster solver", "not the faster solver" in row["remark"]), ("waveforms", row["waveforms"] != "yes" or not row["looked at by"]), ("ALONE", row["alone"] != "ALONE"),
+                                                ("engine", not re.match(r"[0-9a-f]{7,40}\b", row["engine"])),
+                                                ("the share that switches", (row["what"].startswith("tran") or row["circuit"].endswith(".tran")) and not row["switching"])) if missing)
 
 
 def coverage():
     head, lines = table("../../research/coverage/table.tsv")
+    share = {deck[0]: "none" if deck[2] == "no transistor" else deck[1] for deck in table("../../research/vs-ngspice/logs/switching.tsv")[1]}
     at = {name: k for k, name in enumerate(head)}  # `by` stands three times: of the gains and the judge none does
     for line in lines:
         seen = all(line[at[f"{side} error"]] for side in ("ngspice", "core")) or all(line[at[f"{side} {what}"]] for side in ("ngspice", "core") for what in ("swing",))
         wrong = line[at["verdict"]] if "wrong" in line[at["verdict"]] else ""
+        switching = share.get(f"{line[0]}.tran", "-").replace("-", "") if line[1] == "tran" else "at rest" if line[1] == "op" else line[1]
         for cores in "124":
             if line[at[f"gain {cores}"]]:
-                missing = [name for name, bad in (("waveforms", not seen), ("a right answer: " + wrong, wrong), ("engine", not line[at["core at"]])) if bad]
-                yield {"circuit": f"{line[0]}.{line[1]}", "rival": "ngspice 47", "cores, ours": cores, "gain": line[at[f"gain {cores}"]], "engine": line[at["core at"]],
+                missing = [name for name, bad in (("waveforms", not seen), ("a right answer: " + wrong, wrong), ("engine", not line[at["core at"]]),
+                                               ("the share that switches", not switching)) if bad]
+                yield {"circuit": f"{line[0]}.{line[1]}", "rival": "ngspice 47", "cores, ours": cores, "gain": line[at[f"gain {cores}"]], "engine": line[at["core at"]], "switching": switching,
                        "page": "research/coverage/table.tsv", "lacks": ", ".join(missing)}
 
 
@@ -56,7 +60,7 @@ def main():
                 print(" | ".join(r.get(k, "") for k in ("circuit", "what", "rival", "cores, ours", "gain", "engine", "alone", "switching", "page", "lacks", "remark")))
         return bool(wrong)
     marked = [r for r in rows if r["lacks"]]
-    print(f"{len(rows)} numbers, {len(rows) - len(marked)} with all four, {len(marked)} marked")
+    print(f"{len(rows)} numbers, {len(rows) - len(marked)} that may be quoted, {len(marked)} marked")
     for name, count in collections.Counter(r["lacks"] for r in marked).most_common():
         print(f"  {count:5} lack {name}")
     print("by page: numbers, marked")

@@ -186,6 +186,17 @@ test "a sweep over a switch that remembers is refused by its name, and one over 
     for (0..11) |point| try testing.expectEqual(point >= 5, points.value(point, try points.column("v(a)")) < 0.5);
 }
 
+test "a switch in a period, or in a transient's noise, is refused by its name" {
+    // Oracle: DECISIONS P9: neither carries a position along; both ended as not complete and gave no reason.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const text = "period\nv1 lo 0 sin(0 1 1meg)\nv2 a 0 1\ns1 a out lo 0 sm\nr1 out 0 1k\nc1 out 0 1p\n.model sm sw(vt=0.1 ron=100 roff=100k)\n";
+    for ([_][]const u8{ ".pss 1meg 256\n", ".hb 1meg 32\n", ".tran 10n 1u\n.trannoise v(out) points=2\n" }) |cards| {
+        const refused = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ text, cards }));
+        try testing.expectEqualStrings("ideal_switch", @tagName(refused.refusal.?.position));
+    }
+}
+
 test "a converter runs on at tight tolerances, through steps where one last digit on its capacitor is a current" {
     // Oracle: ngspice 47 finishes this run, and comes to 8.3738 V and 2.3274 A with a longest step of 1 ns (8.3724 V with
     // its own; its switch turns at the end of a step). Before SC18 the run stopped at 36 of its 45 us.

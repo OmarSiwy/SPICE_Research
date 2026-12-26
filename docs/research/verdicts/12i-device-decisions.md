@@ -122,3 +122,12 @@
 - **Reasoning.** Gompute's f64 `log1p` runs one lane after another, which made width 8 slower than 4 on a body that uses it.
 - **What would improve or reopen it.** Search the straight-line kernels for `log1p`. If none calls it, close this.
 - **Evidence.** Width 8 falls to 0.81x on a body that calls it. Best number: 0.81 to 0.91x at width 8 (measured). [build brief, 3. Decisions taken](../sources/lead/circuit-core-build-prompt.md#3-decisions-taken). Code: missing.
+
+### mesfet-charge-of-state A MESFET's gate charge as two functions of the volts: DISCARDED
+
+**2026-12-25.** Closed, measured.
+
+- **What it is.** Statz' one gate charge split between drain and source by a function of state, so that the model remembers nothing.
+- **Reasoning.** C's two capacitances are no slopes of any pair of charges. The natural split, by the smooth sign of vds, moves charge between the ends whenever vds passes its knee.
+- **What would improve or reopen it.** A split whose slopes are C's within 1%; or harmonic balance that takes `C(v) dv/dt` in time itself, which would serve the HEMTs and the old MOS levels too.
+- **Evidence.** 138 of 551 fC at the wrong end of a pass transistor, 268 of 555 at a drain that runs into its linear region, against 3.5 and 8.6 of C's sum (measured on ngspice's own points). [DECISIONS M20](../../DECISIONS.md), `research/models/mesfet_charge.py`.

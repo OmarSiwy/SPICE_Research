@@ -28,6 +28,8 @@ pub const Named = struct { name: []const u8, place: Place, drives: bool };
 pub const Names = struct {
     sources: []const Named,
     resistors: []const []const u8 = &.{},
+    /// Per resistor its ohms over those its card says.
+    shares: []const f64 = &.{},
     grounded: []const []const u8 = &.{},
     coupling: []const []const u8 = &.{},
     /// Per batch of the circuit its instances; empty for a batch nobody asks of.
@@ -90,8 +92,22 @@ pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []c
         const inside = std.mem.cutSuffix(u8, std.mem.cutPrefix(u8, column, "i(") orelse "", ")") orelse "";
         if (inside.len == 0 or isCurrent(names.of(inside))) try columns.append(arena, at);
     }
+    // A pole-zero asked for one kind of roots that has the other alone.
+    if (columns.items.len == 0 and without.len > 0) {
+        const first = if (std.mem.eql(u8, without, "pole(")) "zero(1)" else "pole(1)";
+        return .{ .plotname = try arena.dupe(u8, result.plotname), .varnames = try arena.dupe([]const u8, &.{first}), .is_complex = true, .npoints = 0, .data = &.{} };
+    }
     var copy = try picked(arena, result, columns.items);
     if (std.mem.find(u8, result.plotname, "oise") != null or std.mem.find(u8, result.plotname, "NOISE") != null) copy = try parted(arena, names, copy);
+    if (std.mem.startsWith(u8, result.plotname, "Sensitivity")) {
+        // By the ohms a card says, where the core has it by those the resistor has.
+        const data = try arena.dupe(f64, copy.data);
+        for (copy.varnames, data) |column, *value| {
+            const row = std.fmt.parseInt(u32, std.mem.cutPrefix(u8, column, "r") orelse continue, 10) catch continue;
+            if (row < names.shares.len) value.* *= names.shares[row];
+        }
+        copy.data = data;
+    }
     copy.varnames = try rename(arena, names, copy.varnames);
     copy.plotname = try arena.dupe(u8, result.plotname);
     return copy;
@@ -175,7 +191,9 @@ fn leafOf(name: []const u8) u8 {
 fn rename(arena: Allocator, names: *const Names, columns: []const []const u8) Allocator.Error![]const []const u8 {
     const renamed = try arena.alloc([]const u8, columns.len);
     for (renamed, columns) |*into, column| {
-        into.* = if (std.mem.cutPrefix(u8, column, "i(")) |rest|
+        into.* = if (std.mem.cutPrefix(u8, column, "output_impedance_at_")) |output|
+            try arena.print("output_impedance_at_{s}", .{(try rename(arena, names, &.{output}))[0]})
+        else if (std.mem.cutPrefix(u8, column, "i(")) |rest|
             if (names.of(std.mem.cutSuffix(u8, rest, ")") orelse rest)) |found|
                 // A line has a current at either end: ngspice's names for them, whose files say `v(t1#i1)`.
                 if (std.mem.findScalar(u8, lines.letters, leafOf(found.name)) == null)
@@ -190,7 +208,7 @@ fn rename(arena: Allocator, names: *const Names, columns: []const []const u8) Al
             try arena.print("{s}#input_impedance", .{if (names.of(source)) |found| found.name else source})
         else if (names.of(column)) |found|
             // A sensitivity: the element, or one of its values.
-            if (found.part.len == 0 or std.mem.startsWith(u8, column, "lrs.")) try arena.dupe(u8, found.name) else try arena.print("{s}:{s}", .{ found.name, found.part })
+            if (found.part.len == 0 or std.mem.startsWith(u8, column, "lrs.")) try arena.dupe(u8, found.name) else try arena.print("{s}_{s}", .{ found.name, found.part })
         else
             try arena.dupe(u8, column);
     }

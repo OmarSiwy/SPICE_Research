@@ -96,7 +96,7 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 
 **2026-12-22, campaign.** **Order: 5 of 6.** 1.65x to 2.9x from 65 unknowns up, for harmonic balance, shooting and dense pole-zero only. [report](../../../research/campaign/matrix/REPORT.md).
 
-### sv-qz QZ for pole-zero: TAKEN
+### sv-qz QZ for pole-zero: DISCARDED
 
 **Idea.** The generalised eigenproblem by QZ, with no shift and no magnitude cut-off; sparse shift-invert Arnoldi above 200 unknowns.
 
@@ -105,6 +105,8 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 **Why.** Our route needs a shift and a cut-off for infinite poles; both are choices a user can lose a pole to.
 
 **Kill or reopen.** Kill if a pole of the shared circuit moves past its tolerance.
+
+**2026-12-25: closed.** The user did lose poles to the cut-off. [DECISIONS SS15](../../DECISIONS.md) takes infinity out by elimination, with no cut by size, and shifts outwards in windows: 2e-9 at worst over 25,787 random roots. QZ is left with the last digits, which nobody has asked for.
 
 **2026-12-22, campaign (machine).** Take. For accuracy: 7.5e-13 against 3.8e-11 at equal time, and no cut-off that can lose a pole. [report](../../../research/campaign/machine/REPORT.md)
 
