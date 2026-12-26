@@ -15,6 +15,7 @@ typed.vias	command	vias.cir
 typed.switches	command	switches.cir	
 typed.lines	command	lines.cir	
 typed.network	command	network.cir	
+typed.coupled	command	coupled.cir	
 read.plain	check	plain.cir	
 read.called	check	called.cir	
 typed.names	command	names.cir	
