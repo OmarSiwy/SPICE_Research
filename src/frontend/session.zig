@@ -263,7 +263,7 @@ pub const Asker = struct {
             for (asker.initial.items) |told_node| values[told_node.node.index()] = told_node.volts;
             for (asker.built.flows) |flow| values[flow.unknown.index()] = flow.value;
             const charges = asker.built.charges;
-            if (charges.len > 0 and !try starts.settle(asker.arena, &asker.built.circuit, charges, values)) return asker.refuse(.unsettled, control.card, "no volts were found that give the nodes the charge of the capacitors' 'ic'", .{});
+            if (charges.len > 0 and !try starts.settle(asker.arena, &asker.built.circuit, charges, values)) return asker.refuse(.unsettled, control.card, "no volts were found that give the nodes the charge of the capacitors' 'ic', as with hundreds in series of very unlike sizes: give the nodes with .ic", .{});
             row.start = .{ .initial = values };
         } else if (asker.initial.items.len != 0) {
             const held = try starts.last(asker.arena, asker.initial.items);

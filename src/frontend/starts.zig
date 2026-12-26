@@ -79,7 +79,8 @@ pub fn others(arena: Allocator, nodesets: []const Nodeset, taken: []const Nodese
 /// by the capacitors' own `ic`, and no more is needed: the first step is told the sum on a node and not each capacitor's
 /// part. One that says nothing has the volts of its nodes. So `sum C (v_a - v_b) = sum C ic` at every node, which conjugate
 /// gradients solve over the circuit's capacitors from `values` on; a group of them that hangs on nothing keeps its mean.
-/// False where that does not come to an end, as with capacitors below zero.
+/// False where that does not come to an end, as with capacitors below zero, or hundreds in series whose sizes lie decades
+/// apart and next to none to ground. A step a node for a chain of equal ones, some hundred for an extracted net of any size.
 pub fn settle(arena: Allocator, circuit: *const Circuit, charges: []const Charge, values: []f64) Allocator.Error!bool {
     const grounded, const coupling = .{ &circuit.grounded_capacitors, &circuit.coupling_capacitors };
     var columns: [4][]f64 = undefined;

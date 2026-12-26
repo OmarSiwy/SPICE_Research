@@ -130,6 +130,34 @@ test "without uic an ic is read and does nothing" {
     for ([_]f64{ 0, 1e-6 }) |time| try testing.expectApproxEqAbs(0.5, try at(wave, "v(b)", time), 1e-9);
 }
 
+test "the balance of charge holds from an attofarad to a farad and along a thousand capacitors, or is refused" {
+    // Oracle: by hand. Beside 1 F at 1 V two of 1 aF, the first told 2 V, share its strain: -0.5 V between them. In a ring of equal
+    // capacitors with one told 2 V each takes an equal part of them. A chain of sizes at random over nine decades does not converge.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    const far = try answer(arena.allocator(), &notes, "far\nc1 a 0 1 ic=1\nc2 a b 1e-18 ic=2\nc3 b 0 1e-18\nr1 a 0 1g\n.tran 1n 20n uic\n");
+    try testing.expectApproxEqAbs(1, try at(far, "v(a)", 0), 1e-6);
+    try testing.expectApproxEqAbs(-0.5, try at(far, "v(b)", 0), 1e-3);
+    const count = 1000;
+    var ring: std.ArrayList(u8) = .empty;
+    var wild: std.ArrayList(u8) = .empty;
+    try ring.print(arena.allocator(), "ring\nc0 n1 0 1n\nr1 n1 0 1g\nc{d} n{d} 0 1n ic=2\n", .{ count, count });
+    try wild.print(arena.allocator(), "wild\nc0 n1 0 1f\nr1 n1 0 1g\n", .{});
+    var numbers: std.Random.DefaultPrng = .init(1);
+    for (1..count) |k| {
+        try ring.print(arena.allocator(), "c{d} n{d} n{d} 1n\n", .{ k, k + 1, k });
+        try wild.print(arena.allocator(), "c{d} n{d} n{d} {e} ic={d}\n", .{ k, k + 1, k, std.math.pow(f64, 10, -9 - 9 * numbers.random().float(f64)), @intFromBool(k % 7 == 1) });
+    }
+    const wave = try answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ ring.items, ".save v(n1) v(n500) v(n1000)\n.tran 1n 20n uic\n" }));
+    for ([_][]const u8{ "v(n1)", "v(n500)", "v(n1000)" }, [_]f64{ 1, 500, 1000 }) |name, k| try testing.expectApproxEqAbs(k * 2 / (count + 1), try at(wave, name, 0), 1e-5);
+    try testing.expectEqual(0, notes.rows.items.len);
+    try testing.expectError(error.Refused, answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ wild.items, ".tran 1n 20n uic\n" })));
+    try testing.expect(std.mem.startsWith(u8, notes.rows.items[0].text, "no volts were found that give the nodes the charge"));
+}
+
 test "an ic that counts for nothing is told, and one that cannot be is refused" {
     // Oracle: ngspice 47: without `uic` it starts from the operating point, without a word, and a capacitor by a formula from 0 V.
     for ([_]struct { []const u8, ?[]const u8, u32 }{
