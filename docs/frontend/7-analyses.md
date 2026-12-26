@@ -25,7 +25,7 @@ A deck may ask for as many as it likes. They run in the order of the cards, each
 
 The circuit at rest: capacitors open, coils wires. It is also where `.ac`, `.noise`, `.tf`, `.sens` and `.pz` start, and where a transient does, without your asking.
 
-A node that only capacitors and gates touch has no level of its own at rest. It is given the one it would have if everything had started without charge, as in ngspice, and a warning names it: often it is a wire you forgot.
+A node that only capacitors and gates touch has no level of its own at rest. It is given the one it would have if everything had started without charge, as in ngspice, and a warning names it: often it is a wire you forgot. What a controlled source would bring it while the rest of the circuit settles is not counted: a `.tran` with `uic` that runs until all is at rest has that too, and may end at another level.
 
 Such a node moves nothing else, unless a gate hangs on it: the rest of the circuit stands where it would stand without it. That is so since 26 December 2026. Before, a forgotten wire between two capacitors could choose the state of a latch elsewhere, or have a slow node told where it began and not where it ends.
 
