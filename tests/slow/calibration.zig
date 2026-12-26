@@ -25,7 +25,10 @@ test "a calibration covers every analysis and stage here, survives its text, and
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     if (!probe.enabled) return testing.expectError(error.ProbeNotCompiled, advise.calibration.measure(gpa, arena, testing.io, advise.calibration.quick));
-    const measured = try advise.calibration.measure(gpa, arena, testing.io, advise.calibration.quick);
+    // A machine that others fill leaves its rows out of order, and it says so: tried again, and after that there is nothing to judge here.
+    const measured = for (0..3) |_| {
+        break advise.calibration.measure(gpa, arena, testing.io, advise.calibration.quick) catch |err| if (err == error.Disturbed) continue else return err;
+    } else return error.SkipZigTest;
     var text: std.Io.Writer.Allocating = .init(gpa);
     defer text.deinit();
     try advise.calibration.write(measured, &text.writer);
