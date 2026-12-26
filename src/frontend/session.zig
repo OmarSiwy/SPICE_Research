@@ -362,7 +362,7 @@ pub const Asker = struct {
         const at = cursor.nextPlace();
         const word = cursor.word();
         const letter = if (word.len == 1) std.ascii.toLower(word[0]) else 0;
-        const one, const other = try @import("plots.zig").pair(asker.evaluator, cursor, at, letter);
+        const one, const other = try @import("plots.zig").outputNames(asker.evaluator, cursor, at, letter);
         if (letter == 'i') {
             if (other.word.len != 0) return asker.refuse(.form, at, "an output 'i(source)' names one source", .{});
             const row = (try asker.sourceCalled(one)).index();

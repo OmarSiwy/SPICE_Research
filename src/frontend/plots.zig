@@ -5,7 +5,7 @@
 //! Contents:
 //! - `pub fn width(result: Result) usize`
 //! - `pub fn columnOf(arena: Allocator, letter: u8, name: []const u8) Allocator.Error![]const u8`
-//! - `pub fn pair(evaluator: *const Evaluator, cursor: *Cursor, at: Place, letter: u8) Error![2]Called`
+//! - `pub fn outputNames(evaluator: *const Evaluator, cursor: *Cursor, at: Place, letter: u8) Error![2]Called`
 //! - `pub fn picked(arena: Allocator, result: Result, columns: []const usize) Allocator.Error!Result`
 //! - `pub fn turn(result: Result, degrees: f64) void`
 //! - `pub fn begun(arena: Allocator, result: Result, held: []const session.Nodeset) Allocator.Error!Result`
@@ -36,7 +36,7 @@ pub fn columnOf(arena: Allocator, letter: u8, name: []const u8) Allocator.Error!
 
 /// The nodes of the output at `at`, or its source: `(a)` or `(a,b)` behind `letter`, as they are written; an empty word for no
 /// second. Refused for a letter that is neither `v` nor `i`.
-pub fn pair(evaluator: *const Evaluator, cursor: *Cursor, at: Place, letter: u8) Error![2]Called {
+pub fn outputNames(evaluator: *const Evaluator, cursor: *Cursor, at: Place, letter: u8) Error![2]Called {
     const is_output = (letter == 'v' or letter == 'i') and cursor.take('(');
     const first = cursor.called();
     const has_second = cursor.take(',');
