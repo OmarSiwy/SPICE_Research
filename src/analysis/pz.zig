@@ -92,6 +92,10 @@ pub const Params = struct {
 /// The poles, and the zeros, a circuit too large for all of them is given.
 pub const nearest_default = 40;
 
+/// In the place of a count of poles or zeros: why there is none.
+const unsettled = -1;
+const singular = -2;
+
 /// A complex number.
 const Complex = std.math.Complex(f64);
 
@@ -134,7 +138,7 @@ pub fn Context(comptime T: type) type {
 /// the zeros do: a zeros' pencil that is singular is a transfer function
 /// that vanishes for every `s`, which has no zeros, and one whose iteration
 /// does not converge fails the lane with its poles written. A lane whose poles'
-/// pencil is singular or does not converge writes nothing and does not converge. Allocates its
+/// pencil is singular or does not converge does not converge either. Where one of the two is not found, why stands in the place of its count. Allocates its
 /// planes from `gpa` and frees them before it returns. Errors:
 /// `OutOfMemory`. Asserts sources and outputs of the circuit.
 pub fn run(
@@ -175,13 +179,17 @@ pub fn run(
 /// The result of one pole-zero analysis: one complex point holding
 /// `pole(1)`, `pole(2)`, ... then `zero(1)`, ..., as ngspice names them;
 /// no point when it found neither, under one column named `pole(1)`, since
-/// a table without a column is none. The plot's name tells the ones that rounding may have made. Copies the roots into `arena`.
+/// a table without a column is none. The plot's name tells the ones that rounding may have made, and why poles or zeros were not found. Copies the roots into `arena`.
 /// Asserts the counts `run` wrote.
 pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
     _ = names;
-    const poles: usize = if (points.len == 0) 0 else @intFromFloat(points[0]);
-    const zeros: usize = if (points.len == 0) 0 else @intFromFloat(points[1]);
-    if (poles + zeros == 0) return .{ .plotname = "Pole-Zero Analysis", .varnames = &.{"pole(1)"}, .is_complex = true, .npoints = 0, .data = &.{} };
+    const counts: [2]f64 = if (points.len == 0) .{ 0, 0 } else points[0..2].*;
+    const poles: usize = @intFromFloat(@max(0, counts[0]));
+    const zeros: usize = @intFromFloat(@max(0, counts[1]));
+    const missed = for (counts, [_][]const u8{ "poles", "zeros" }) |count, what| {
+        if (count < 0) break try std.fmt.allocPrint(arena, " (the {s} are not found: {s})", .{ what, if (count == singular) "the circuit's equations are singular at every frequency" else "their search does not converge" });
+    } else "";
+    if (poles + zeros == 0) return .{ .plotname = try std.mem.concat(arena, u8, &.{ "Pole-Zero Analysis", missed }), .varnames = &.{"pole(1)"}, .is_complex = true, .npoints = 0, .data = &.{} };
     assert(poles <= circuit.unknown_count);
     assert(points.len == 2 + 3 * (poles + zeros));
     const varnames = try arena.alloc([]const u8, poles + zeros);
@@ -195,6 +203,7 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
         if (root[2] != 0) try doubts.print(arena, "{s}{s}", .{ if (doubts.items.len == 0) " (in doubt, for rounding may have made them: " else ", ", varname });
     }
     if (doubts.items.len > 0) try doubts.append(arena, ')');
+    try doubts.appendSlice(arena, missed);
     const whole = params.nearest == null and wantsAll(circuit.unknown_count);
     const plotname = if (whole) try std.fmt.allocPrint(arena, "Pole-Zero Analysis{s}", .{doubts.items}) else try std.fmt.allocPrint(arena, "Pole-Zero Analysis (the {d} poles and {d} zeros nearest {d} rad/s){s}", .{ poles, zeros, params.around, doubts.items });
     return .{ .plotname = plotname, .varnames = varnames, .is_complex = true, .npoints = 1, .data = data };
@@ -264,9 +273,10 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
         const roots = pencil.nearest(gpa, .{ .column_starts = starts[0 .. size + 1], .rows = rows[0..entry], .a = a[0..entry], .b = b[0..entry] }, .{ .wanted = wanted, .around = row.around, .pivoting = .of(context.accuracy) }, context.pool, context.width) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             error.SingularPencil, error.NoConvergence => {
-                if (!bordered) points.shrinkRetainingCapacity(first);
                 // A transfer function that vanishes for every `s` has no zeros.
-                return bordered and err == error.SingularPencil;
+                if (bordered and err == error.SingularPencil) return true;
+                points.items[first + @intFromBool(bordered)] = if (err == error.SingularPencil) singular else unsettled;
+                return false;
             },
         };
         defer gpa.free(roots);
