@@ -12,8 +12,10 @@
 //! for `G` and `C`; the step-size devices linearised at zero).
 //!
 //! Contents:
+//! - `pub fn Context(comptime T: type) type`: what a lane batch of small-signal rows runs on.
 //! - `pub fn Linearized(comptime T: type) type`: `G` and `C` of a lane batch of operating points.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const T.System, lane_count: u32) Allocator.Error!Self`
+//!     - `pub fn at(gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, outcome: registry.analysis.Outcome) Allocator.Error!Self`
 //!     - `pub fn deinit(linearized: *Self, gpa: Allocator) void`
 //!     - `pub fn set(linearized: *Self, lane: usize, unknowns: []const f64) void`
 //!     - `pub fn evaluate(linearized: *Self, circuit: *const Circuit, layout: assembly.Layout, system: *const T.System, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
@@ -25,9 +27,25 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
+const solver = @import("solver");
 const assembly = @import("assembly");
+const registry = @import("registry");
 const laneIndex = core.lanes.laneIndex;
 const Circuit = core.circuit.Circuit;
+
+/// What a lane batch of small-signal rows runs on, as an operating point's.
+pub fn Context(comptime T: type) type {
+    return struct {
+        circuit: *const Circuit,
+        layout: assembly.Layout,
+        system: *const T.System,
+        linear: solver.linear.direct.Symbolic,
+        accuracy: core.Accuracy,
+        pool: *exec.Pool,
+        width: exec.Width,
+        site: assembly.Site,
+    };
+}
 
 /// `G` and `C` at the operating point of each of `lane_count` lanes, on
 /// technique `T` (its `System`, `Planes`, `stampLinear`, `assemble` and
@@ -60,6 +78,23 @@ pub fn Linearized(comptime T: type) type {
             @memset(x, 0);
             @memset(volts, 0);
             return .{ .lane_count = lane_count, .x = x, .volts = volts, .stage = stage, .planes = planes };
+        }
+
+        /// `G` and `C` at the operating points of `lanes`, whose rows need theirs first: read from `outcome`, with the positions
+        /// their devices hold there. Caller owns the result and must `deinit` it with `gpa`.
+        pub fn at(gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, outcome: registry.analysis.Outcome) Allocator.Error!Self {
+            const site = context.site;
+            const n: usize = context.system.unknown_count;
+            const gathered = probe.begin(site.io);
+            var linearized = try init(gpa, context.circuit, context.layout, context.system, lanes.count());
+            for (0..lanes.count()) |lane| {
+                const rested = lanes.prerequisite(lane, 0);
+                linearized.set(lane, outcome.values[rested.index() * n ..][0..n]);
+                outcome.remind(&linearized.stage, lane, rested);
+            }
+            probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, lanes.count());
+            linearized.evaluate(context.circuit, context.layout, context.system, context.pool, context.width, site);
+            return linearized;
         }
 
         /// Frees the planes with the `gpa` they were allocated from.

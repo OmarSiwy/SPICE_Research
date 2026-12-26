@@ -340,12 +340,8 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     @memset(last, 0);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
     // The flow's step-size planes open their own regions.
-    var flow: periodic.Flow(T) = try .init(gpa, context, count, steps, @intCast(n + @intFromBool(autonomous)), moved == .by_sensitivities);
+    var flow = try flowOf(T, gpa, context, lanes, table, steps, @intCast(n + @intFromBool(autonomous)), moved == .by_sensitivities);
     defer flow.deinit(gpa);
-    for (0..count) |lane| {
-        const row = table[lanes.parameterRow(lane)];
-        if (row.source != .none) flow.hold(lane, @intCast(row.source.index()), row.volts);
-    }
     try warmUp(T, gpa, context, lanes, table, starts[0 .. n * count], periods, steps);
     for (0..count) |lane| {
         const row = table[lanes.parameterRow(lane)];
@@ -425,15 +421,22 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * (steps + 1) * (n + 1) * @sizeOf(f64));
 }
 
-/// One period of the flow from `starts` over `periods`, without
-/// sensitivities: the orbit of a start that has moved. Caller owns the flow.
-fn rerun(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, starts: []const f64, periods: []const f64, steps: u32) Allocator.Error!periodic.Flow(T) {
-    var flow: periodic.Flow(T) = try .init(gpa, context, lanes.count(), steps, 0, false);
-    errdefer flow.deinit(gpa);
+/// The flow of `lanes`, `steps` a period, each row's source held at its volts; with `columns` of sensitivities, `kept` at every
+/// step. Caller owns it.
+fn flowOf(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, steps: u32, columns: u32, kept: bool) Allocator.Error!periodic.Flow(T) {
+    var flow: periodic.Flow(T) = try .init(gpa, context, lanes.count(), steps, columns, kept);
     for (0..lanes.count()) |lane| {
         const row = table[lanes.parameterRow(lane)];
         if (row.source != .none) flow.hold(lane, @intCast(row.source.index()), row.volts);
     }
+    return flow;
+}
+
+/// One period of the flow from `starts` over `periods`, without
+/// sensitivities: the orbit of a start that has moved. Caller owns the flow.
+fn rerun(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, starts: []const f64, periods: []const f64, steps: u32) Allocator.Error!periodic.Flow(T) {
+    var flow = try flowOf(T, gpa, context, lanes, table, steps, 0, false);
+    errdefer flow.deinit(gpa);
     try flow.period(gpa, context, starts, periods);
     return flow;
 }
@@ -504,12 +507,8 @@ fn warmUp(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry
     var most: u16 = 0;
     for (0..count) |lane| most = @max(most, table[lanes.parameterRow(lane)].settle);
     if (most == 0) return;
-    var flow: periodic.Flow(T) = try .init(gpa, context, count, steps, 0, false);
+    var flow = try flowOf(T, gpa, context, lanes, table, steps, 0, false);
     defer flow.deinit(gpa);
-    for (0..count) |lane| {
-        const row = table[lanes.parameterRow(lane)];
-        if (row.source != .none) flow.hold(lane, @intCast(row.source.index()), row.volts);
-    }
     for (0..most) |period| {
         try flow.period(gpa, context, starts, periods);
         for (0..count) |lane| {

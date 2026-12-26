@@ -17,6 +17,7 @@ const names = @import("names.zig");
 const outlines = @import("outline.zig");
 const Elaborator = @import("elaborate.zig").Elaborator;
 const Notes = @import("notes.zig").Notes;
+const unlessRefused = @import("notes.zig").unlessRefused;
 const Place = @import("cursor.zig").Place;
 const Template = @import("template.zig").Template;
 const Error = Notes.Error;
@@ -110,8 +111,7 @@ const Reader = struct {
 
     /// How many coils side by side the one at `place` stands for: `K` is about one of them.
     fn several(reader: *Reader, place: Place) Error!f64 {
-        var cursor = reader.elaborator.outline.files.at(place);
-        for (0..3) |_| _ = cursor.nodeName();
+        var cursor = reader.elaborator.outline.files.behind(place, 3);
         while (cursor.item()) |item| {
             if (item.key == comptime names.of("m")) return reader.elaborator.evaluator.value(&cursor);
             cursor.skipValue();
@@ -130,10 +130,7 @@ pub fn of(elaborator: *Elaborator, template: *const Template, henries: []const f
     var reader: Reader = .{ .elaborator = elaborator, .ranks = try arena.alloc(u32, coils.len) };
     @memset(reader.ranks, outlines.none);
     for (coils, 0..) |place, row| try reader.rows.put(arena, names.of(elaborator.outline.files.wordAt(place)), @intCast(row));
-    for (cards) |place| reader.card(place) catch |err| switch (err) {
-        error.Refused => {},
-        error.OutOfMemory => return err,
-    };
+    for (cards) |place| try unlessRefused(reader.card(place), {});
 
     const members = reader.members.items;
     const roots = try arena.alloc(f64, members.len);

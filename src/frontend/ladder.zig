@@ -17,6 +17,7 @@ const names = @import("names.zig");
 const placing = @import("place.zig");
 const Elaborator = @import("elaborate.zig").Elaborator;
 const Notes = @import("notes.zig").Notes;
+const unlessRefused = @import("notes.zig").unlessRefused;
 const Place = @import("cursor.zig").Place;
 const Placer = placing.Placer;
 const Template = @import("template.zig").Template;
@@ -48,10 +49,7 @@ pub fn of(elaborator: *Elaborator, template: *const Template, parallel: f64) Err
     const rows = template.of('u');
     const made = try elaborator.arena.alloc(Ladder, rows.first.len);
     for (made, rows.first) |*into, row| {
-        into.* = at(elaborator, rows.place[row], parallel) catch |err| switch (err) {
-            error.Refused => .{ .steps = 0 },
-            error.OutOfMemory => return err,
-        };
+        into.* = try unlessRefused(at(elaborator, rows.place[row], parallel), .{ .steps = 0 });
     }
     return made;
 }
@@ -87,10 +85,8 @@ pub fn put(placer: *Placer, ladder: Ladder, ends: [2]NodeId, ground: NodeId, pla
 /// `name a b ref model l=length [n=steps]`.
 fn at(elaborator: *Elaborator, place: Place, parallel: f64) Error!Ladder {
     const evaluator = &elaborator.evaluator;
-    var cursor = elaborator.outline.files.at(place);
-    for (0..4) |_| _ = cursor.nodeName();
-    _ = cursor.peek();
-    const named = cursor.place();
+    var cursor = elaborator.outline.files.behind(place, 4);
+    const named = cursor.nextPlace();
     const model = try elaborator.cards.evaluate(evaluator, try elaborator.cards.find(evaluator, cursor.name(), named, null));
     if (model.letter != 'u') return elaborator.refuse(.value, named, "this model is another element's", .{});
     var length: f64 = 0;

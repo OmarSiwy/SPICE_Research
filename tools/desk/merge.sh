@@ -8,6 +8,8 @@ export PATH=/home/omare/Documents/Projects/Ongoing/spice-work/venv/bin:$PATH ZIG
 # Another session's new notes in this folder stop nothing; a changed file, or a new one where the gate builds, does.
 dirt() { git status --porcelain -uno; git status --porcelain -- src tests bench tools build build.zig build.zig.zon models research; }
 [ "$(git branch --show-current)" = main ] && [ -z "$(dirt)" ] || { echo "main is not clean:"; dirt | sort -u | head; exit 1; }
+# A merge whose gate failed stands in the local main: it went along unseen with the next batch, which did not have it, on 26 December.
+[ "$1" = gate ] || [ -z "$(git log --no-merges --format=%h origin/main..main --not "$1")" ] || { echo "main holds what is neither published nor in $1: git reset --keep github/main"; exit 1; }
 [ "$1" = gate ] || { git log --no-merges --format='  %h %s' main.."$1" | cut -c1-140; git merge -q --no-ff "$1" -m "$2"; git diff --shortstat HEAD~1 -- src | sed 's/^/src:/'; }
 ! git grep -nE '^(<<<<<<<|>>>>>>>)( |$)' -- . || { echo "conflict markers"; exit 2; }
 doubled=$(for f in $(git diff --name-only origin/main -- 'docs/*.md' '*.md'); do [ ! -e "$f" ] || { grep '^## ' "$f" || true; } | sort | uniq -d | sed "s|^|$f: |"; done)
@@ -91,8 +93,9 @@ done
 [ ! -e "$d/hold" ] || { echo "held, not pushed: $(cat "$d/hold")"; exit 8; }
 git push -q github "$commit:refs/heads/main" && git fetch -q origin && echo "pushed $(git log --oneline -1)"
 # The command with every model, as pushed, is there for everybody: four agents had each built it for half an hour on 25 December.
-if [ -x "$logs/programs/bin/circuit-spice" ]; then rm -rf "$d/../bin/main-all.new"; mkdir -p "$d/../bin/main-all.new"; cp "$logs/programs/bin/circuit-spice" "$d/../bin/main-all.new/"
-  echo "$commit" > "$d/../bin/main-all.new/commit"; rm -rf "$d/../bin/main-all"; mv "$d/../bin/main-all.new" "$d/../bin/main-all"; fi
+# Under its commit it never changes, so a comparison that runs for an hour keeps its old side; main-all points at the newest. The last four stay.
+if [ -x "$logs/programs/bin/circuit-spice" ]; then own="main-${commit:0:8}"; mkdir -p "$d/../bin/$own"; cp "$logs/programs/bin/circuit-spice" "$d/../bin/$own/"; echo "$commit" > "$d/../bin/$own/commit"
+  ln -sfn "$own" "$d/../bin/main-all"; ls -dt "$d"/../bin/main-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f] | tail -n +5 | xargs -r rm -rf; fi
 # And its compiled models, for own-cache.sh: after gate 140 the copy was old, and three agents compiled every model for a quarter of an hour each.
 "$d/seed.sh" || true
 rm -rf "$logs"

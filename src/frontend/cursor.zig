@@ -23,6 +23,7 @@
 //!     - `pub fn skipEnclosed(cursor: *Cursor, open: u8, close: u8) void`
 //!     - `pub fn plainNumber(cursor: Cursor) ?f64`
 //!     - `pub fn place(cursor: Cursor) Place`
+//!     - `pub fn nextPlace(cursor: *Cursor) Place`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -207,6 +208,12 @@ pub const Cursor = struct {
     /// Where the cursor stands.
     pub fn place(cursor: Cursor) Place {
         return .{ .at = cursor.at, .file = cursor.file };
+    }
+
+    /// Where the next word stands, the cursor moved to it.
+    pub fn nextPlace(cursor: *Cursor) Place {
+        _ = cursor.peek();
+        return cursor.place();
     }
 
     // ---- private ----
