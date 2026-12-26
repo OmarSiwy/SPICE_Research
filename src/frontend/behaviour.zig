@@ -28,6 +28,7 @@ const elaborate = @import("elaborate.zig");
 const formulas = @import("formula.zig");
 const models = @import("models.zig");
 const names = @import("names.zig");
+const number = @import("number.zig");
 const outlines = @import("outline.zig");
 const passive = @import("passive.zig");
 const polynomials = @import("polynomial.zig");
@@ -282,6 +283,8 @@ fn formed(elaborator: *Elaborator, template: *const Template, letter: u8, form: 
 fn numbersOf(elaborator: *Elaborator, cursor: *Cursor, several: *f64) Error![]const f64 {
     var list: std.ArrayList(f64) = .empty;
     while (cursor.item()) |item| {
+        var end = cursor.at;
+        if (item.key == 0 and number.read(cursor.text, &end) != null and std.mem.findScalar(u8, "+-*/^%", cursor.text[end]) != null) try told(elaborator, item.place, "a sum without braces is worked out here, and ngspice takes its first number alone: write it in braces, and both work it out", .{});
         const worth = try elaborator.evaluator.value(cursor);
         if (item.key == 0) try list.append(elaborator.arena, worth) else if (item.key == comptime names.of("m")) several.* *= worth else return elaborator.refuse(.unsupported, item.place, "a source by poly or table takes its numbers and 'm'", .{});
     }
@@ -336,6 +339,7 @@ fn tabled(elaborator: *Elaborator, template: *const Template, letter: u8, formul
     var several = parallel;
     const pairs = try numbersOf(elaborator, cursor, &several);
     if (pairs.len == 0 or pairs.len % 2 != 0) return elaborator.refuse(.form, place, "a table is pairs of numbers, (x, y); this one has {d} numbers", .{pairs.len});
+    if (pairs.len > 2 * formulas.pairs_max) return elaborator.refuse(.unsupported, place, "a table of {d} pairs: up to {d} are built", .{ pairs.len / 2, formulas.pairs_max });
     var at: usize = 2;
     while (at < pairs.len) : (at += 2) if (!(pairs[at] > pairs[at - 2])) return elaborator.refuse(.value, place, "a table goes from left to right; {e} comes after {e}", .{ pairs[at], pairs[at - 2] });
     const value = try formula.table(elaborator.arena, x, corner, pairs);

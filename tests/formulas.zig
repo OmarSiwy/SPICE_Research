@@ -236,6 +236,13 @@ test "a formula follows the current of a voltage source" {
     try testing.expectApproxEqRel(-4, try at(result, 0, "v(c)"), 1e-9);
     try testing.expectApproxEqRel(-4, try at(result, 0, "v(d)"), 1e-9);
     try testing.expectApproxEqRel(-2, try at(result, 0, "i(v1)"), 1e-9);
+    // Each has the current of its own load and no other: 4 V over 1 kohm, out of its first node; an F has none to name.
+    for ([_][]const u8{ "h1 y 0 v1 -2", "h1 y 0 poly(1) v1 0 -2", "e1 y 0 poly(1) a 0 0 2", "e1 y 0 a 0 2" }) |card| {
+        const loaded = try only(arena.allocator(), try std.fmt.allocPrint(arena.allocator(), "own\nv1 a 0 2\nr1 a 0 1\n{s}\nr2 y 0 1k\n.op\n", .{card}));
+        const own = if (card[0] == 'h') "i(h1)" else "i(e1)";
+        try testing.expectApproxEqRel(-4e-3, try at(loaded, 0, own), 1e-6);
+        try testing.expectEqual(4, loaded.varnames.len);
+    }
     // Ohms of 3 less the amperes they draw at 1 V: `i (3 + i) = -1`.
     const ohms = try only(arena.allocator(), "ohms\nv1 a 0 1\nr1 a 0 r='3+i(v1)'\n.op\n" ++ rest);
     try testing.expectApproxEqRel((@sqrt(5.0) - 3) / 2.0, try at(ohms, 0, "i(v1)"), 1e-9);
@@ -317,6 +324,7 @@ test "a TABLE goes through its pairs, turns each corner on a parabola as ngspice
     try refused(a, "e1 c 0 table {v(a)} (0,0) (1,1) (1,2)\nr1 c 0 1", "from left to right");
     try refused(a, "e1 c 0 table {v(a)} (0,0) (1)\nr1 c 0 1", "pairs of numbers");
     try refused(a, "e1 c 0 table {v(a)}\nr1 c 0 1", "pairs of numbers");
+    try refused(a, "e1 c 0 table {v(a)} (0,0) (1,1) (2,1) (3,1) (4,1) (5,1) (6,1) (7,1) (8,1) (9,1) (10,1) (11,1) (12,1) (13,1) (14,1) (15,1)\nr1 c 0 1", "a table of 16 pairs: up to 15");
 }
 
 test "a current followed is that of its own call, and no result names what the reader put there" {

@@ -24,6 +24,7 @@
 //!     - `pub fn fits(formula: *const Formula, arena: Allocator, value: f64) Allocator.Error!bool`
 //!     - `pub fn tape(formula: *const Formula, arena: Allocator, value: f64) (Allocator.Error || error{TooLong})![]device.Parameter`
 //! - `pub const controls_max`: the nodes one card follows.
+//! - `pub const pairs_max`: the pairs of a table one card holds.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -35,6 +36,9 @@ const Key = names.Key;
 
 /// The nodes one card of `bsource.va` follows.
 pub const controls_max = 8;
+
+/// The pairs of a table one card has numbers for, beside the width of its corners.
+pub const pairs_max = (numbers_max - 1) / 2;
 
 /// What follows the circuit with no row to give it: anything read where nothing is written down. What takes one is one.
 pub const unwritten: f64 = @bitCast(mark << 32 | std.math.maxInt(u32));
