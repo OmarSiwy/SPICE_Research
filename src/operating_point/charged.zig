@@ -60,17 +60,22 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
     const island_of = try arena.dupe(u32, islands);
     if (!areIslands(system.conductance.pattern, planes.jacobian, island_of, system.voltage, next, context.accuracy.abstol, step, scale, try arena.alloc(bool, n))) return .unsure;
 
-    // Each island's row that is replaced: its first. The rows of an island that has one are summed there.
-    const first_of = try arena.alloc(u32, n);
-    @memset(first_of, none);
-    for (island_of, 0..) |island, row| if (island != none and first_of[island] == none) {
-        first_of[island] = @intCast(row);
+    // Each island's row that is replaced: the one with the largest conductance to itself, for what is said of its node is said by the others,
+    // and of a row beside a far larger one only a last digit is left. The rows of the whole island are summed there.
+    const g = system.conductance.pattern;
+    const row_of_island = try arena.alloc(u32, n);
+    @memset(row_of_island, none);
+    @memset(scale, -1);
+    for (island_of, 0..) |island, row| if (island != none) {
+        const diagonal = for (g.column_starts[row]..g.column_starts[row + 1]) |slot| {
+            if (g.row_of[slot].index() == row) break @abs(planes.jacobian[slot]);
+        } else 0;
+        if (diagonal > scale[island]) scale[island], row_of_island[island] = .{ diagonal, @intCast(row) };
     };
     const replaced = try arena.alloc(bool, n);
-    for (replaced, island_of, 0..) |*is, island, row| is.* = island != none and first_of[island] == row;
+    for (replaced, island_of, 0..) |*is, island, row| is.* = island != none and row_of_island[island] == row;
 
     // The matrix: `G` but for the replaced rows, and there `C` of all rows of the island.
-    const g = system.conductance.pattern;
     const c = system.capacitance.pattern;
     const rows = [2][]core.UnknownId{ try arena.alloc(core.UnknownId, g.slotCount()), try arena.alloc(core.UnknownId, c.slotCount()) };
     const columns = [2][]core.UnknownId{ try arena.alloc(core.UnknownId, g.slotCount()), try arena.alloc(core.UnknownId, c.slotCount()) };
@@ -79,7 +84,7 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
             const row = pattern.row_of[slot].index();
             const island = island_of[row];
             const stays = if (which == 0) !replaced[row] else island != none;
-            row_of[slot] = if (!stays) .none else if (which == 0) .from(row) else .from(first_of[island]);
+            row_of[slot] = if (!stays) .none else if (which == 0) .from(row) else .from(row_of_island[island]);
             column_of[slot] = .from(@intCast(column));
         }
     };
@@ -96,7 +101,7 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
     defer state.deinit(gpa);
 
     for (island_of, charge) |island, q| if (island != none) {
-        wanted[first_of[island]] += q;
+        wanted[row_of_island[island]] += q;
     };
     // One step ends a linear circuit; a source's current that is the rounding of far larger ones would never stand still.
     var options: newton.Options = if (context.circuit.isLinear()) .linear else .of(context.accuracy);
@@ -120,7 +125,7 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
         };
         for (step, planes.residual, replaced, wanted) |*right, residual, is, q| right.* = if (is) q else -residual;
         for (island_of, now) |island, q| if (island != none) {
-            step[first_of[island]] -= q;
+            step[row_of_island[island]] -= q;
         };
         for (step, replaced, scale) |*right, is, farads| if (is) {
             right.* /= farads;
@@ -141,13 +146,13 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
         const island = island_of[g.row_of[slot].index()];
         if (island == none) continue;
         const amperes = planes.jacobian[slot] * next[column];
-        step[first_of[island]] += amperes;
-        scale[first_of[island]] += @abs(amperes);
+        step[row_of_island[island]] += amperes;
+        scale[row_of_island[island]] += @abs(amperes);
     };
     T.assemble(system, own.stage.*, planes, zero, context.pool, context.width, context.site);
     for (island_of, planes.residual) |island, amperes| if (island != none) {
-        step[first_of[island]] += amperes;
-        scale[first_of[island]] += @abs(amperes);
+        step[row_of_island[island]] += amperes;
+        scale[row_of_island[island]] += @abs(amperes);
     };
     for (step, scale, replaced) |net, sizes, is| if (is and !(@abs(net) <= context.accuracy.abstol + 1e-12 * sizes)) return .nowhere;
     @memcpy(x, next);

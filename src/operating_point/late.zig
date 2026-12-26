@@ -272,14 +272,15 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
     defer planes.deinit(gpa);
     var state: newton.State = try .init(gpa, 1, context.accuracy.itl4);
     defer state.deinit(gpa);
-    const room = try gpa.alloc(f64, 5 * n + 1 + pattern.slotCount());
+    const room = try gpa.alloc(f64, 6 * n + 2 + pattern.slotCount());
     defer gpa.free(room);
     const charge = room[0..n];
     const history = room[n..][0..n];
     const step = room[2 * n ..][0..n];
     const next = room[3 * n ..][0 .. n + 1];
     const jacobian_step = room[4 * n + 1 ..][0..pattern.slotCount()];
-    const magnitude = room[4 * n + 1 + pattern.slotCount() ..];
+    const magnitude = room[4 * n + 1 + pattern.slotCount() ..][0..n];
+    const stood = room[5 * n + 1 + pattern.slotCount() ..];
 
     // The step-size planes at zero; then the charges at the start.
     @memset(next, 0);
@@ -372,11 +373,17 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
         // What Newton left of the step is made up by the next one, or an island would lose it for good.
         for (islands) |node| charge[node.index()] -= h * planes.residual[node.index()];
         // In so short a time a slow node has not moved either: what rests is found without time from here, or the steps go on.
+        if (balances) @memcpy(stood, x);
         if (balances) switch (try charged.rest(T, gpa, context, resting, island_of, charge, x)) {
             .unsure => return remembered(circuit, layout, own, stage),
+            // Only where the settling stands: farther off, a slow node was still on its way, or this is another state than time leads to.
             .rests => {
-                if (!turns(circuit, layout, &stage, x, pool, width, site)) return remembered(circuit, layout, own, stage);
-                T.charges(&system, &stage, &planes, x[0..n], charge, pool, width);
+                const stays = for (stood[0..n], x[0..n], system.voltage, island_of) |old, new, is_voltage, island| {
+                    if (is_voltage and island == adrift.no_island and !newton.rowWithin(core.lanes.Lanes(f64, 1), old, new, 10 * context.accuracy.vntol, 10 * context.accuracy.reltol)) break false;
+                } else true;
+                if ((stays or h >= step_last) and !turns(circuit, layout, &stage, x, pool, width, site)) return remembered(circuit, layout, own, stage);
+                @memcpy(x, stood);
+                asked_from = 8 * h;
             },
             .nowhere => asked_from = 8 * h,
         };
