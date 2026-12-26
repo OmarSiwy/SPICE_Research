@@ -278,7 +278,7 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 
 ### core-K26 A pivot under `pivtol` that carries digits is taken: TAKEN
 
-- **What it is.** Where no candidate of a column passes `pivtol`, the lane is factored again with no floor, and the factor stands only if the matrix keeps digits: `A x = w`, with `w` a positive share of each row's sum of magnitudes, stays under 1e12 in every unknown. Until 26 December 2026 the shares had drawn signs, which cancelled on one wire in 7,000 and let a floating node through at 0 V. The result names the unknown.
+- **What it is.** Where no candidate of a column passes `pivtol`, the lane is factored again with no floor, and the factor stands only if the matrix keeps digits: `A x = w`, with `w` a positive share of each row's sum of magnitudes, stays under 1e13 in every unknown. Until 26 December 2026 the shares had drawn signs, which cancelled on one wire in 7,000 and let a floating node through at 0 V. The result names the unknown.
 - **Reasoning.** Size cannot tell a floating SOI body (1e-16 S, a sound row) from a floating node (a row of rounding). ngspice takes the largest entry left and warns, so it answers for both. Digits tell them apart whatever the scale: a floating island gives 1e13 and more at every conductance from 1e-15 to 1e6 S.
 - **What it assumed.** That such lanes are rare: each iteration of one costs two solves more. Every other lane runs the code it ran before.
 - **What was tried first and failed.** A row judged by its own size: 1e-2 S and 1e-10 S in one island leave 1e-8 of the small one's row, which looks sound.

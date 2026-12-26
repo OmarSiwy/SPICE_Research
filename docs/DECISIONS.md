@@ -7085,7 +7085,7 @@ A floating-body SOI transistor's body conducts some 1e-16 S and `pivtol` is
 *The rule.* Where no candidate of a column passes `pivtol`, the lane's factor is
 made again with no absolute floor, and stands only if the matrix still has
 digits: with `w` the sum of magnitudes of each row, times a share of 1/2 to 1 of
-the row's own, the solution of `A x = w` is at most 1e12 in every unknown. That
+the row's own, the solution of `A x = w` is at most 1e13 in every unknown. That
 is Skeel's condition number, blind to a row's scale: the body's row is as good as
 any. A floating island gives one over what rounding leaves, 1e13 and more,
 whatever its conductances, since `w` holds the whole island's, and a loop of
@@ -7102,10 +7102,21 @@ signs passed 18, positive shares none, the least reading 4.3e14; 87,575 loops of
 sources: neither passed one. *Left:* a slope added to a slot and taken off again,
 a transistor with its drain on its source, leaves 1e-10 of a small row; of
 54,591 such islands 43 still pass, 80 fewer than with signs.
-*What moved:* of 1,310 decks and the 170 of the coverage set one, `toronto`. A matrix
-of its climb read 8.3e11 with signs and reads 3.9e12 now, on either side of the
-bound: it climbs by `gmin`, 17 M instructions for 9, and ends 2.4e-7 V from where
-it did, on the point of `reltol` 1e-8.
+*The bound is 1e13* (since the same day; it was 1e12). Positive shares read a few times
+more, and at 1e12 they refused a real leak of 1e-13 S that holds a wire, which the
+signs had let pass by luck: 149 of 200 at 1.01e13 ohm, then 90 (`sprack`). A wire on a
+leak is off its level by 3e-17 of the reading in the middle of 60,000 drawn and by
+3e-16 at worst, so up to 1e13 it is within `reltol`; the least reading of an island is
+4.3e14 with up to 7 nodes and 7.5e14 with 10 to 300.
+*A leak that reads more* holds its node all the same. An operating point that every rung
+failed is solved once more without `pivtol` where the graph (C18) finds no node afloat;
+it counts up to a reading of 1e15, where no node strays at it. From 1e13 on its user is
+told which node and by how many percent at most it may be off; so are they of a point
+found on the ordinary way, unless resistors and sources tie every node to ground with no
+less than 1e-9 of the strongest. Beyond 1e15 the level is rounding and there is no point.
+`research/stranger/transient/leaks.py`, 3,300 wires on 1e12 to 1e17 ohm: none off by more
+than `reltol` without the word, none by more than the word says; main had 65 so, and at
+1e13 ohm no point for 104 of 300. None of 908 decks that run gets the word.
 *The line.* (1) Every matrix that factors today keeps its pivots and its bits, and a
 reused factor's code is the same, instruction for instruction. (2) Singular as
 before: a floating node; islands of 1,000 resistors, a chain, a mesh and a tree;
