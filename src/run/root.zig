@@ -210,9 +210,9 @@ const Spine = struct {
     published: []?publishing.Published,
     plans: []?plan.Plan,
     refusals: []?Refusal,
-    /// One pool of one worker per worker of the run's pool: what a batch
-    /// that runs beside others gives its kernels.
-    solo: []exec.Pool,
+    /// A pool of one worker, which serves any number of threads: what a
+    /// batch that runs beside others gives its kernels.
+    solo: exec.Pool,
     /// Set in a preview, which records each row's plan in place of running it.
     planning: ?Planning = null,
     topology: ?Topology = null,
@@ -221,7 +221,7 @@ const Spine = struct {
 
     fn deinit(spine: *Spine, gpa: Allocator) void {
         if (spine.topology) |*topology| topology.deinit(gpa);
-        for (spine.solo) |*solo| solo.deinit(gpa);
+        spine.solo.deinit(gpa);
         for (spine.waveforms) |*row| {
             row.points.deinit(gpa);
             row.events.deinit(gpa);
@@ -403,7 +403,7 @@ const Spine = struct {
                 };
                 assert(placed.what.technique == .charge_flux_mna);
                 // The caller's pool is the most a run may use; the plan says how much of it this batch wakes.
-                var team = if (whole_pool) |whole| whole.first(placed.workers(whole.workerCount())) else spine.solo[worker];
+                var team = if (whole_pool) |whole| whole.first(placed.workers(whole.workerCount())) else spine.solo;
                 // A transient of up to 8,000 transistors meets too often to leave one last-level cache, where the pool's
                 // helpers then follow the caller (DECISIONS KR8).
                 if (A.family == .transient and placed.reasonOf(.threads) == .unmeasured_default and placed.where.window == 1) if (team.near()) |cores| {
@@ -568,7 +568,6 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     var planes: std.heap.ArenaAllocator = .init(gpa);
     defer planes.deinit();
     const held = planes.allocator();
-    const solo = try held.alloc(exec.Pool, pool.workerCount());
     var spine: Spine = .{
         .planning = planning,
         .session = session,
@@ -589,7 +588,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .published = try held.alloc(?publishing.Published, row_count),
         .plans = try held.alloc(?plan.Plan, row_count),
         .refusals = try held.alloc(?Refusal, row_count),
-        .solo = solo[0..0],
+        .solo = exec.Pool.init(gpa, io, 1) catch return error.OutOfMemory,
     };
     defer spine.deinit(gpa);
     // A row no batch writes (a refused batch's) publishes NaN, never memory nothing wrote.
@@ -604,10 +603,6 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     @memset(spine.remembered, std.math.nan(f64));
     @memset(spine.plans, null);
     @memset(spine.refusals, null);
-    for (solo, 1..) |*one, built| {
-        one.* = exec.Pool.init(gpa, io, 1) catch return error.OutOfMemory;
-        spine.solo = solo[0..built];
-    }
     const outcomes = try gpa.alloc(sched.Status, row_count);
     defer gpa.free(outcomes);
     probe.end(scheduled, io, ledger, 0, .from(0), .schedule, requests.queryCount());
