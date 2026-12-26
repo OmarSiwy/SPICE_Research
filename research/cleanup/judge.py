@@ -59,7 +59,8 @@ def builds(before, after, base, branch):
         moved = git("diff", "--name-only", has, wanted, "--", *SOURCES).split()
         if moved:
             yield f"{build} is of {has[:12]}, and {len(moved)} files that a program is made of are others in {wanted}: {' '.join(moved[:4])}"
-        yield from (f"{build} has no {name}" for name in PROGRAMS if not os.path.exists(os.path.join(build, "bin", name)))
+        # The ledger holds the new one against a file, so the old one's driver is not asked.
+        yield from (f"{build} has no {name}" for name in PROGRAMS if not (build == before and name == "vs-driver") and not os.path.exists(os.path.join(build, "bin", name)))
 
 
 def style(before, after, base, branch):
