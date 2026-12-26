@@ -9,6 +9,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| missed: a line's wave read by a straight line where the bends on its two sides are opposite | three of four lines on 36 decks: rms 1.09 and 1.21 on two, worst point 1.21 and 1.22, points 1.07 to 1.35 on six; the lattice from 83.6 to 0.2 mV; not built | research/lines/README.md |
 | open: 74 mV for a moment at the near end of a line with 1 pF alone at its far end | 470 points at `.tran 20p`, rms 1.99 mV, ngspice as typed 3.03 and 80.3; no ramp there is read without a known point in its middle, so it is not the lattice's eighth; not looked into | `research/lines/decks/t_cap_only.cir`; found by `analyses`' second look |
 | decided by the table: a step goes as far as the wave that arrives is straight, for `T` and `O` | a tenth of `reltol` times the wave plus `vntol`, in place of corners; accuracy at the same card held but behind two drivers of SkyWater's (1.34 to 1.59 of ngspice's rms at a fifth to an eighteenth of its points), points held in sum and missed on eight of twelve `O` and `Y` decks, lines of code 336 for 339; taken with its misses by the lead | T17, `research/lines/README.md` |
 | fault: `.ic` at a line's end was refused as if a source held it | the ends are one node at rest where they share their reference, with loss two behind a resistance, as ngspice 47 starts them; at others volts than what holds them, refused with both; found by `analyses` | `operating_point/held.zig`, C16 |
