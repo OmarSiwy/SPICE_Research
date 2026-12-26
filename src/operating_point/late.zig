@@ -240,7 +240,8 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             defer gpa.free(ended);
             if (!try startLast(gpa, context, &alone)) @memcpy(alone.x, ended);
         }
-        if (!holds and !try weighed.isTied(gpa, context.circuit)) {
+        // Not of a climb around wires that are held for it, which would begin itself again.
+        if (batch.anchors.items.len == 0 and !try weighed.isTied(gpa, context.circuit)) {
             // A wire that next to nothing holds has its level from what is outside of it, and where that hid all else in the matrix the circuit is found around it.
             const lost = try weighed.level(gpa, context, &alone, alone.state.verdicts[0] == .converged) == .lost;
             alone.state.verdicts[0] = if (lost) .failed else .converged;
