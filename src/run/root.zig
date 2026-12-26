@@ -134,6 +134,8 @@ pub const Report = struct {
     plans: []?plan.Plan,
     /// Why each query's batch did not run, or that of what it waited for and was cancelled with; or null.
     refusals: []?Refusal,
+    /// Per query that was cancelled the one it waited for that failed, which may be none of the session's; null for every other.
+    waited: []?core.Query,
     /// The noise sources of the devices that each noise query leaves out:
     /// not empty, its densities are too small wherever those matter (NO1).
     omitted_noise: []const []const device.Omission,
@@ -619,9 +621,12 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .published = try arena.alloc(?publishing.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
         .refusals = try arena.alloc(?Refusal, query_count),
+        .waited = try arena.alloc(?core.Query, query_count),
         .omitted_noise = try omittedNoise(arena, session),
         .evaluations = .of(session.circuit),
     };
+    const failed = try held.alloc(?core.Query, row_count);
+    for (failed, spine.row_queries, 0..) |*one, query, row| one.* = if (outcomes[schedule.laneOf(.from(@intCast(row)))] == .failed) query else null;
     for (rows, 0..) |row, query| {
         const lane = schedule.laneOf(row);
         report.statuses[query] = outcomes[lane];
@@ -635,6 +640,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.published[query] = spine.published[row.index()];
         report.plans[query] = spine.plans[row.index()];
         report.refusals[query] = schedule.inherited(spine.refusals, row);
+        report.waited[query] = if (outcomes[lane] == .cancelled) schedule.inherited(failed, row) else null;
         const points = spine.waveforms[row.index()].points.items;
         // An analysis that publishes its own shape (a sweep's scale, complex
         // values, a table of its own columns) names its columns; the
