@@ -4,7 +4,7 @@
 Usage: judge.py <build before> <build after> <base> <branch> [part]...
 A build is a folder with bin/ of `programs` and `vs-driver` (`-Dmodels=all`) and a file `commit`. Start it in a clean worktree of the branch, through busy.sh; the judge
 itself, what is approved, the netlists, the corpus and the ledger are those of the tree that this file lies in, so that a branch without them can be judged. It wants
-CUDA_VISIBLE_DEVICES=0 before that or the ledger's three lines of the card do not run, and with a Python that has numpy (netlists.py) and `perf` in PATH.
+CUDA_VISIBLE_DEVICES=0 before busy.sh, or the ledger's three lines of the card do not run, a Python that has numpy (netlists.py) and `perf` in PATH.
 $NETLISTS: the conformance suite's tests/netlist. $BASELINE: what the ledger is held against, research/audit/baseline.json unless given.
 Parts, all unless named; exit 1 where one is RED:
 - `builds`: each build is of the commit it is taken for, or of one whose sources are the same, and holds every program. Three builds were judged under a wrong name on 26 December.

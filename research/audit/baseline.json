@@ -101,13 +101,14 @@
    "answers": "a29da1d39323"
   },
   "typed.coils": {
-   "instructions": 436755726,
-   "memory": 17.3828125,
+   "instructions": 70949542,
+   "memory": 17.671875,
    "counts": {
     "prints": "7ea18c1b17c0",
     "exit": 0
    },
-   "answers": "1af311bc6a53"
+   "answers": "1af311bc6a53",
+   "expected": "the columns are named without a walk through all names, by names-linear (9d88913e)"
   },
   "typed.vias": {
    "instructions": 55584496,
