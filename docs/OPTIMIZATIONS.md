@@ -781,6 +781,7 @@ No optimization, or one that nobody can reach. The cleanup starts best here. Eac
 - `es12-hoist`: in VerA's kernel generator: what hangs on the card alone is done at set-up.
 - `es12-M1`: in VerA's kernel generator, a dependency pinned in build.zig.zon; no line of it in this repository, and the .va sites are unchanged.
 - `fid-W11`: A method, how the model compiler is changed: the pin in build.zig.zon.
+- `hb-twice`: no optimization: it solves a period again and again for the answer's sake, 2.30 times the instructions on the median.
 - `mem-lines`: A count made in a study, no code.
 - `NG-FirstPrint`: there for a right answer: a corner where ngspice has one (`corner` of the clock's lane). It lies in src/analysis/tran.zig and src/solver/integrate; the window only passes it on.
 - `NG-Kernel`: A yardstick for the evaluation, research/vs-ngspice/. No code of the core.

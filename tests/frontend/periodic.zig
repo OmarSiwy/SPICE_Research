@@ -499,18 +499,19 @@ test "too few harmonics for sharp edges are told, with how many to ask for, and 
     }
 }
 
-test "a hundred harmonics are solved for and one more is refused by the core" {
+test "a hundred harmonics are solved for, and one more is refused in the card's own number" {
     // Oracle: by hand, 401 samples of a period and four for each harmonic asked for.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const deck = "room\nv1 a 0 sin(0 1 1k) ac 1\nr1 a b 1k\nc1 b 0 100n\n.hb 1k {d}\n";
-    const most = try answer(arena.allocator(), try arena.allocator().print(deck, .{100}));
+    const room = "room\nv1 a 0 sin(0 1 1k) ac 1\nr1 a b 1k\nc1 b 0 100n\n";
+    const most = try answer(arena.allocator(), room ++ ".hb 1k 100\n");
     try testing.expectEqual(101, most.results[0].npoints);
-    var notes: frontend.Notes = .init(testing.allocator);
-    defer notes.deinit();
-    const past = try answerWith(arena.allocator(), &notes, try arena.allocator().print(deck, .{101}));
-    try testing.expectEqual(.failed, past.statuses[0]);
-    try testing.expectEqualDeep(run.Refusal{ .excess = .{ .what = .harmonics, .asked = 202, .most = 200 } }, past.refusal.?);
+    for ([_][]const u8{ ".hb 1k 101\n", ".hbac lin 1 1k 1k 1k 101\n" }) |card| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, try arena.allocator().print("{s}{s}", .{ room, card })));
+        try testing.expectEqualStrings("101 harmonics: 1 to 100", notes.rows.items[0].text);
+    }
 }
 
 test "two shooting cards of one deck take each its own steps" {

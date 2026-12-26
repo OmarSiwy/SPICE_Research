@@ -1,0 +1,60 @@
+Gilbert cell, level 1            noise      32 harmonics: off by 1.7e-06, told 0.0e+00; before 1.7e-06; cost 1.40
+Gilbert cell, level 3            noise     no period with 256 harmonics
+Gilbert cell, BSIM4              noise      32 harmonics: off by 1.8e-14, told 0.0e+00; before 1.8e-14; cost 1.38
+inverters, level 1               noise     100 harmonics: off by 6.5e-02, told 4.0e-02; before 4.8e-01; cost 20.37, other bytes
+inverters, BSIM4                 noise     100 harmonics: off by 1.7e-03, told 2.0e-02; before 1.6e-02; cost 14.81, other bytes
+hold, BSIM4, edges of 1 ns       noise      32 harmonics: off by 1.1e-04, told 0.0e+00; before 1.1e-04; cost 3.76
+hold, BSIM4, edges of 50 ps      noise     100 harmonics: off by 3.1e-04, told 1.0e-02; before 3.4e-03; cost 15.07, other bytes
+hold, level 3, edges of 1 ns     noise     no period with 256 harmonics
+bipolar mixer                    noise      32 harmonics: off by 6.2e-15, told 0.0e+00; before 6.2e-15; cost 1.44
+bipolar switched hard            noise     no period with 256 harmonics
+bridge rectifier                 noise     no period with 256 harmonics
+clipper                          noise      32 harmonics: off by 1.5e-05, told 0.0e+00; before 1.5e-05; cost 1.57
+pumped varactor                  noise      32 harmonics: off by 9.3e-13, told 0.0e+00; before 9.3e-13; cost 1.33
+junction transistor mixer        noise      32 harmonics: off by 1.0e-04, told 0.0e+00; before 1.0e-04; cost 2.90
+a soft switch                    noise      32 harmonics: off by 5.6e-15, told 0.0e+00; before 5.6e-15; cost 1.29
+a hard switch                    noise      32 harmonics: off by 9.7e-04, told 0.0e+00; before 9.7e-04; cost 1.28
+a corner in a conductance        noise      32 harmonics: off by 1.3e-04, told 0.0e+00; before 1.3e-04; cost 1.29
+barely pumped                    noise      32 harmonics: off by 2.3e-14, told 0.0e+00; before 2.3e-14; cost 1.39
+a NAND, BSIM4, pulse             noise      64 harmonics: off by 1.2e-03, told 0.0e+00; before 1.7e-04; cost 10.06, other bytes
+a NAND, BSIM4, sine              noise      64 harmonics: off by 8.0e-05, told 0.0e+00; before 3.3e-03; cost 8.71, other bytes
+a NAND, level 1, pulse           noise     100 harmonics: off by 1.7e-03, told 0.0e+00; before 3.8e-02; cost 14.32, other bytes
+a NAND, level 1, much load       noise     no period with 256 harmonics
+a switched current               noise      32 harmonics: off by 2.2e-04, told 0.0e+00; before 2.2e-04; cost 1.43
+a bipolar pair, driven over      noise      32 harmonics: off by 8.4e-13, told 0.0e+00; before 8.4e-13; cost 1.54
+a diode sampler                  noise     no period with 256 harmonics
+a push-pull stage, level 1       noise      64 harmonics: off by 3.0e-03, told 0.0e+00; before 1.2e-02; cost 14.16, other bytes
+a follower that turns off        noise      32 harmonics: off by 1.0e-10, told 0.0e+00; before 1.0e-10; cost 1.55
+a pump of two diodes             noise     no period with 256 harmonics
+Gilbert cell, level 1            sidebands  32 harmonics: off by 2.2e-04, told 0.0e+00; before 2.2e-04; cost 6.38
+Gilbert cell, level 3            sidebands no period with 256 harmonics
+Gilbert cell, BSIM4              sidebands  32 harmonics: off by 4.7e-12, told 0.0e+00; before 4.7e-12; cost 2.28
+inverters, level 1               sidebands 100 harmonics: off by 2.8e-03, told 2.9e-03; before 3.5e-02; cost 25.44, other bytes
+inverters, BSIM4                 sidebands  64 harmonics: off by 5.8e-04, told 0.0e+00; before 2.5e-03; cost 17.82, other bytes
+hold, BSIM4, edges of 1 ns       sidebands  32 harmonics: off by 3.2e-05, told 0.0e+00; before 3.2e-05; cost 2.33
+hold, BSIM4, edges of 50 ps      sidebands  32 harmonics: off by 1.8e-03, told 0.0e+00; before 1.8e-03; cost 2.25
+hold, level 3, edges of 1 ns     sidebands no period with 256 harmonics
+bipolar mixer                    sidebands  32 harmonics: off by 3.1e-14, told 0.0e+00; before 3.1e-14; cost 2.25
+bipolar switched hard            sidebands no period with 256 harmonics
+bridge rectifier                 sidebands no period with 256 harmonics
+clipper                          sidebands  32 harmonics: off by 8.5e-05, told 0.0e+00; before 8.5e-05; cost 6.85
+pumped varactor                  sidebands  32 harmonics: off by 1.1e-10, told 0.0e+00; before 1.1e-10; cost 2.26
+junction transistor mixer        sidebands  32 harmonics: off by 5.6e-04, told 0.0e+00; before 5.6e-04; cost 5.98
+a soft switch                    sidebands  32 harmonics: off by 7.9e-15, told 0.0e+00; before 7.9e-15; cost 2.33
+a hard switch                    sidebands  64 harmonics: off by 2.9e-04, told 0.0e+00; before 1.7e-03; cost 13.33, other bytes
+a corner in a conductance        sidebands  32 harmonics: off by 3.0e-04, told 0.0e+00; before 3.0e-04; cost 2.31
+barely pumped                    sidebands  32 harmonics: off by 5.6e-15, told 0.0e+00; before 5.6e-15; cost 2.28
+a NAND, BSIM4, pulse             sidebands  32 harmonics: off by 8.1e-05, told 0.0e+00; before 8.1e-05; cost 6.10
+a NAND, BSIM4, sine              sidebands  32 harmonics: off by 6.1e-05, told 0.0e+00; before 6.1e-05; cost 2.28
+a NAND, level 1, pulse           sidebands  32 harmonics: off by 3.1e-04, told 0.0e+00; before 3.1e-04; cost 2.26
+a NAND, level 1, much load       sidebands no period with 256 harmonics
+a switched current               sidebands  32 harmonics: off by 9.9e-04, told 0.0e+00; before 9.9e-04; cost 6.13
+a bipolar pair, driven over      sidebands  32 harmonics: off by 1.5e-10, told 0.0e+00; before 1.5e-10; cost 2.26
+a diode sampler                  sidebands no period with 256 harmonics
+a push-pull stage, level 1       sidebands  64 harmonics: off by 9.0e-04, told 0.0e+00; before 4.5e-03; cost 24.38, other bytes
+a follower that turns off        sidebands  32 harmonics: off by 6.0e-11, told 0.0e+00; before 6.0e-11; cost 2.30
+a pump of two diodes             sidebands no period with 256 harmonics
+noise: 21 of 21 within 0.01 or told; 4 were not before.
+sidebands: 21 of 21 within 0.002 or told; 3 were not before.
+cost: median 2.30, most 25.44 of 42; other bytes at 32 harmonics: 0
+the line is held

@@ -17,7 +17,8 @@ The line, set on 25 December 2026 before it was built, on the 18 circuits of `ro
 4. `.pac`, a line of the author's: the sidebands from -3 to 3 of every node within 2e-3 of the largest of them, or a number
    within four times.
 The first run was stopped after nine rows: the script took the last letter of `100meg` for giga and swept to a thousand times
-the clock. The line is as it was.
+the clock. A clock is read by `hertz_of` now, `meg` as 1e6 and `g` as 1e9, which are the two the circuits have. The line is as
+it was. The second run, `settled-1.txt`: held, 21 circuits of 28 with a truth, cost 2.30 on the median.
 Missed is recorded as missed. A circuit whose period 256 harmonics do not find is named and counts for nothing.
 """
 import concurrent.futures

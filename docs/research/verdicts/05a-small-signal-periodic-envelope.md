@@ -190,6 +190,21 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Improve or reopen.** A user's circuit that asks for it. The corpus has one deck, `multi_analysis/bench_hb_tline_guard.sp`: a matched line, 0.5 V at both ends.
 - **Evidence.** argued.
 
+### hb-twice Harmonics under a small signal by asking twice: TAKEN
+
+- **What it is.** `.pac` and `.pnoise` have no word for their harmonics. The middle frequency of the sweep is solved with 16 and with 32, and with 64 and 100 while the noise, a source's share of it or a sideband up to the third moves by a thousandth.
+- **Reasoning.** 32 was nobody's measure: the noise of two inverters in level 1 was 48% off with it. The half first, for it costs a quarter of a period and settles 14 of 21 circuits for the noise and 17 for the sidebands. In the reader, ahead of the session, so the core has no line of it.
+- **Assumed; does it still hold?** That an answer which no longer moves is right. No case of 42 spoke against it; an edge that all of the numbers miss alike would.
+- **Improve or reopen.** The period is solved again by the run itself: its samples could be handed on. More than 100 want cheaper transforms.
+- **Evidence.** measured; built, 26 December 2026, against 256 harmonics by a line set before the code. `research/periodic/settled.py`, `settled-1.txt`; [DECISIONS NL33](../../DECISIONS.md). Code: `src/frontend/settle.zig`; `tests/frontend/periodic.zig`.
+
+### hb-spectrum Harmonics foretold by a spectrum: DISCARDED
+
+- **What it is.** The part of `G(t)` and `C(t)`, and for a noise of the terms of its own sum, that sampling folds onto the low harmonics, continued from the last quarter of the spectrum by the power it fell with. One transform.
+- **Reasoning.** On the six circuits it was made on it told the three that were off from the three that were not. On others it was silent for a push-pull stage 1.2% off, and for a noise nine of fifteen numbers were more than ten times too large. The error of a period itself does not show in it.
+- **Improve or reopen.** None while the answer itself can be asked twice.
+- **Evidence.** measured; its line missed twice. `research/periodic/rough.py`, `rough-1.txt`, `rough-2.txt`.
+
 ### r3-P2pc Time-domain sweep alone as the preconditioner: DISCARDED
 
 **2026-12-22, campaign, both paths.** On a card: closed, counted: 48 to 65 iterations, and each is a sweep through the period's steps in a row, the worst shape for a card; the mean's block solves are independent.
