@@ -11,6 +11,7 @@
 //! - `pub fn sourceAt(elaborator: *Elaborator, template: *const Template, place: Place, parallel: f64) Error!Placed`: a B.
 //! - `pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, together: f64) Error!Placed`: an E, F, G or H.
 //! - `pub fn followed(elaborator: *Elaborator, template: *const Template, called: Key, place: Place) Error!u32`
+//! - `pub fn switchAt(elaborator: *Elaborator, template: *const Template, model: *const Model, cursor: *Cursor, place: Place, parallel: f64) Error!Placed`: an S of PSpice's kind.
 //! - `pub fn passiveAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, read: passive.Value, formula: *Formula, parallel: f64) Error!Placed`: an R or a C.
 //! - `pub fn quieted(elaborator: *Elaborator, rows: *const templates.Rows, ohms: []const f64, quiet: []const u32, carried: *[]Placed) Error!void`
 //! - `pub fn places(arena: Allocator, count: usize) Allocator.Error![]Placed`
@@ -37,6 +38,7 @@ const Cursor = cursors.Cursor;
 const Elaborator = elaborate.Elaborator;
 const Formula = formulas.Formula;
 const Key = names.Key;
+const Model = @import("cards.zig").Model;
 const Placed = elaborate.Placed;
 const Place = cursors.Place;
 const Source = @import("source.zig").Source;
@@ -119,6 +121,33 @@ pub fn followed(elaborator: *Elaborator, template: *const Template, called: Key,
         if (names.of(elaborator.outline.files.wordAt(source_place)) == called) return @intCast(row);
     }
     return elaborator.refuse(.unknown, place, "no voltage source of this body is called '{s}'", .{names.spelled(&called)});
+}
+
+/// PSpice's switch, whose `model` stands behind the four nodes of the S at `place`: ohms that go smoothly from `roff` to
+/// `ron` while its control goes from `voff` to `von`, by a cubic in the logarithm that is level at both (PSpice's
+/// Reference Guide, "Voltage-controlled switch"). It has no memory, unlike the switch of ngspice's `sw`.
+pub fn switchAt(elaborator: *Elaborator, template: *const Template, model: *const Model, cursor: *Cursor, place: Place, parallel: f64) Error!Placed {
+    const arena = elaborator.arena;
+    var several = parallel;
+    if ((try numbersOf(elaborator, cursor, &several)).len != 0) return elaborator.refuse(.form, place, "a number behind the model of a switch", .{});
+    const on, const off = .{ model.worth("ron") orelse 1, model.worth("roff") orelse 1e6 };
+    const opens, const closes = .{ model.worth("voff") orelse 0, model.worth("von") orelse 1 };
+    if (!(on > 0 and off > 0 and opens != closes)) return elaborator.refuse(.value, model.place, "a switch goes from roff to ron, both over zero, between two different volts, voff and von", .{});
+    if (elaborator.settings.noise) try told(elaborator, place, "a switch of the kind of 'vswitch' makes no noise", .{});
+    var nodes = elaborator.outline.files.at(place);
+    _ = nodes.nodeName();
+    const ends, const control = .{ [2]Key{ nodes.nodeName(), nodes.nodeName() }, [2]Key{ nodes.nodeName(), nodes.nodeName() } };
+    var formula: Formula = .{};
+    const span = closes - opens;
+    // From -1/2, open, to 1/2, closed.
+    const line = try formula.record(arena, .plus, &.{ try formula.record(arena, .times, &.{ try formula.voltage(arena, control[0], control[1]), 1 / span }), -0.5 * (opens + closes) / span });
+    const way = try formula.record(arena, .max, &.{ try formula.record(arena, .min, &.{ line, 0.5 }), -0.5 });
+    const swing = @log(on / off);
+    const bend = try formula.record(arena, .times, &.{ 2 * swing, try formula.record(arena, .whole_power, &.{ way, 3 }) });
+    const slope = try formula.record(arena, .times, &.{ -1.5 * swing, way });
+    const siemens = try formula.record(arena, .exp, &.{try formula.record(arena, .plus, &.{ try formula.record(arena, .plus, &.{ slope, bend }), -0.5 * @log(on) - 0.5 * @log(off) })});
+    const current = try formula.record(arena, .times, &.{ siemens, try formula.voltage(arena, ends[0], ends[1]) });
+    return cardOf(elaborator, template, .amperes, &formula, try scaled(elaborator, &formula, current, several), place);
 }
 
 /// The source that stands for a resistor (`letter` r) of ohms, or a capacitor (c) of farads or of coulombs, that follow
@@ -283,7 +312,7 @@ fn numbersOf(elaborator: *Elaborator, cursor: *Cursor, several: *f64) Error![]co
     var list: std.ArrayList(f64) = .empty;
     while (cursor.item()) |item| {
         const worth = try elaborator.evaluator.value(cursor);
-        if (item.key == 0) try list.append(elaborator.arena, worth) else if (item.key == comptime names.of("m")) several.* *= worth else return elaborator.refuse(.unsupported, item.place, "a source by poly or table takes its numbers and 'm'", .{});
+        if (item.key == 0) try list.append(elaborator.arena, worth) else if (item.key == comptime names.of("m")) several.* *= worth else return elaborator.refuse(.unsupported, item.place, "behind a poly, a table or the model of a switch stand its numbers and 'm'", .{});
     }
     return list.items;
 }

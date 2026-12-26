@@ -78,7 +78,7 @@ pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const 
     }
     // A formula follows nodes that its element is not at.
     if (!is_plain) {
-        for ("befgh") |letter| for (variant.devices[letter - 'a']) |placed| {
+        for ("befghs") |letter| for (variant.devices[letter - 'a']) |placed| {
             for (placed.controls) |node| marks.touch(node);
             for (placed.rest) |piece| for (piece.controls) |node| marks.touch(node);
         };

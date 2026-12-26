@@ -187,6 +187,11 @@ pub const Evaluator = struct {
             if (!std.math.isNan(evaluator.temperature)) return evaluator.temperature;
             return evaluator.notes.refuse(&evaluator.outline.files, .unknown, place, "no temperature stands yet where an .if is decided, as in ngspice: ask a parameter, and set the temperature by it", .{});
         }
+        // PSpice's, where no parameter has the name: the circuit's temperature and kT/q at it, as ngspice defines the two for such a deck.
+        if (!std.math.isNan(evaluator.temperature)) {
+            if (name == comptime names.of("temp")) return evaluator.temperature;
+            if (name == comptime names.of("vt")) return (evaluator.temperature + 273.15) * 8.6173303e-5;
+        }
         return evaluator.notes.refuse(&evaluator.outline.files, .unknown, place, "no parameter is called '{s}'", .{evaluator.spelled(place)});
     }
 
@@ -273,6 +278,7 @@ pub const Evaluator = struct {
                 return evaluator.refuse(cursor.place(), "ngspice reads the number before this alone: put the expression in braces", .{});
             }
             cursor.at += operator.bytes();
+            if ((operator == .both or operator == .either) and cursor.text[cursor.at] == cursor.text[cursor.at - 1]) cursor.at += 1;
             // What a zero multiplies is drawn, for a parameter keeps it, but it moves nothing.
             const is_moot = operator == .times and left == 0;
             if (evaluator.dice) |dice| dice.zeros += @intFromBool(is_moot);
@@ -438,7 +444,7 @@ pub const Evaluator = struct {
             .gauss => if (given[1] > 0 and given[2] > 0) nominal + nominal * given[1] / given[2] * dice.normal() else nominal,
             .aunif => nominal + given[1] * dice.even(),
             .unif => nominal + nominal * given[1] * dice.even(),
-            .limit => if (dice.even() > 0) nominal + given[1] else nominal - given[1],
+            .limit => if (given.len == 3) null else if (dice.even() > 0) nominal + given[1] else nominal - given[1],
             else => null,
         };
     }
@@ -549,10 +555,10 @@ const Operator = enum {
         };
     }
 
-    /// The bytes of its spelling; `^` is the one of two.
+    /// The bytes of its spelling; `^` is the one of two, and so is the `&` or `|` that PSpice writes once.
     fn bytes(operator: Operator) u32 {
         return switch (operator) {
-            .equal, .unequal, .at_most, .at_least, .both, .either => 2,
+            .equal, .unequal, .at_most, .at_least => 2,
             else => 1,
         };
     }
@@ -582,8 +588,8 @@ fn operatorAt(from: *Cursor, closed: bool) Operator {
         '!' => if (next == '=') .unequal else .none,
         '<' => if (next == '=') .at_most else if (next == '>') .unequal else .less,
         '>' => if (next == '=') .at_least else .greater,
-        '&' => if (next == '&') .both else .none,
-        '|' => if (next == '|') .either else .none,
+        '&' => .both,
+        '|' => .either,
         '?' => .question,
         else => .none,
     };

@@ -185,7 +185,16 @@ pub const Cards = struct {
         var cursor = outline.files.at(outline.models.items[found.row].place);
         _ = cursor.peek();
         const card = cursor.place();
-        const word = cursor.word();
+        var word = cursor.word();
+        // PSpice's `ako:other type (...)`, a kind of: all that the other card says, and then this one.
+        var kinds: std.ArrayList(cursors.Cursor) = .empty;
+        while (std.ascii.startsWithIgnoreCase(word, "ako:") and word.len > "ako:".len) {
+            const other = try cards.choose(evaluator, names.of(word["ako:".len..]), null) orelse return refuse(evaluator, .unknown, card, "no .model is called '{s}'", .{word["ako:".len..]});
+            if (kinds.items.len == kinds_max) return refuse(evaluator, .structure, card, "models that are a kind of each other, more than {d} deep", .{kinds_max});
+            try kinds.append(cards.arena, cursor);
+            cursor = outline.files.at(outline.models.items[other.row].place);
+            word = cursor.word();
+        }
         const kind = models.typeOf(word) orelse return refuse(evaluator, .unsupported, card, "'{s}' is no type of a model this reader knows", .{word});
 
         var list: std.ArrayList(device.Parameter) = .empty;
@@ -194,7 +203,13 @@ pub const Cards = struct {
         // ngspice's own where a card names none.
         var version: f64 = 4.8;
         var released = false;
-        while (cursor.item()) |item| {
+        while (true) {
+            const item = cursor.item() orelse {
+                cursor = kinds.pop() orelse break;
+                var behind = cursor;
+                if (models.typeOf(behind.word()) != null) cursor = behind;
+                continue;
+            };
             if (item.key == 0) {
                 const flag = cursor.word();
                 // ngspice's word for the sign of a power transistor's carriers.
@@ -223,7 +238,8 @@ pub const Cards = struct {
         }
         const made = try cards.arena.create(Model);
         made.* = .{ .letter = kind.letter, .kind = null, .parameters = list.items, .place = card, .hash = 0 };
-        if (std.mem.findScalar(u8, "rcluoy", kind.letter) == null) {
+        const is_ours = std.mem.findScalar(u8, "rcluoy", kind.letter) != null or std.mem.eql(u8, kind.name orelse "", models.smooth_switch);
+        if (!is_ours) {
             const name = kind.name orelse models.nameOf(kind.letter, level) orelse return refuse(evaluator, .unsupported, card, "no model of type {s} has level {d}", .{ word, level });
             made.kind = models.kindOf(name) orelse return refuse(evaluator, .unsupported, card, "this build has no model '{s}' (zig build -Dmodels=... names those it has)", .{name});
             // ngspice's HICUM is 2.4: a card of a release under 2.3, or that names none, has its delay whatever its FLNQS says (hicum2setup.c:477).
@@ -431,6 +447,9 @@ pub const Cards = struct {
 
 /// The lengths and widths of one bin, least and most, in metres.
 const Limits = struct { length: [2]f64, width: [2]f64 };
+
+/// The most models one is a kind of, one after the other.
+const kinds_max = 16;
 
 const Task = struct {
     rows: []Card,

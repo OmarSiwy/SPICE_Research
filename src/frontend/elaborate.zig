@@ -440,6 +440,10 @@ pub const Elaborator = struct {
         _ = cursor.peek();
         const named = cursor.place();
         const name = cursor.name();
+        if (letter == 's') if (try elaborator.cards.choose(evaluator, name, null)) |found| {
+            const model = try elaborator.cards.evaluate(evaluator, found);
+            if (model.kind == null) return behaviour.switchAt(elaborator, template, model, &cursor, place, parallel);
+        };
         var geometry: std.ArrayList(device.Parameter) = .empty;
         var size: [2]?f64 = @splat(null);
         var fingers: f64 = 1;
