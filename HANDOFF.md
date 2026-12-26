@@ -1,6 +1,6 @@
 # Handoff: where the SPICE engine stands and how to go on
 
-Written 23 December 2026, brought up to date in the night to 25 December on the owner's own machine (Ryzen 9 3950X, 16 cores, RTX 3070, NixOS). It is for whoever leads next, a new Claude session included, and assumes that nothing else is remembered. Everything named here is on GitHub.
+Written 23 December 2026, brought up to date in the morning of 26 December on the owner's own machine (Ryzen 9 3950X, 16 cores, RTX 3070, NixOS). It is for whoever leads next, a new Claude session included, and assumes that nothing else is remembered. Everything named here is on GitHub.
 
 **Start here, in this order**
 
@@ -16,7 +16,7 @@ The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants 
 - **Goal: 50 times ngspice, mostly on larger circuits** (10,000 transistors up, extracted layouts). 3 times is the floor on every case. **It does not hold yet.** Over every category of circuit
   (`research/coverage/table.tsv`, 24 December, one core, ngspice 47): with BSIM4 5.1 times in the median and never slower (78 rows); with any other model 0.94, slower on 31 of 56.
 - **The core stands by itself**; a netlist reader is on top of it, in `src/frontend/` (`circuit-spice <deck>`; guide `docs/frontend/README.md`, for who changes it `docs/FRONTEND.md`).
-  It uses the core as a library, nothing below imports it, and others can put their own in its place. A session of its own ("c6") builds it. 636 of 1,097 netlists with known answers are right; SkyWater's kit 158 of 179
+  It uses the core as a library, nothing below imports it, and others can put their own in its place. A session of its own ("c6") builds it. 687 of 1,098 netlists with known answers are right; SkyWater's kit 158 of 179
   devices as ngspice 47, GlobalFoundries' 49 of 58 (50 with `mesa-nodes`; for the other 8 ngspice gives no answer).
 - It chooses CPU or GPU, every method and the worker count by itself, forecasts the run time, and every choice can be pinned.
 - Last: a comprehensive yet brief IEEE paper on all ideas tested and why this design is an optimum.
@@ -60,34 +60,58 @@ write every one down in `docs/research`, better or worse, with the reason.
 - The H100 is to be tried "on a much larger circuit, a heavy post-layout circuit" (`layout_100k`, `layout_rw`): done on 25 December with their yes, 20.6 s. A further paid run needs their word again.
 - Branches on GitHub that are in `main` are deleted; of the 465 test branches deleted that evening a copy is `spice-work/github-branches-2026-12-24.bundle`. Some 52 work branches still hold commits of their own: ask before deleting.
 
-**Open with the owner**
+**Decided on 25 December, the order to the end (the owner)**
 
+1. "Finish the 6 optimizations, not just the 3." Done: the last, five cuts for four workers (KR11), went in on 26 December. No seventh is begun without their yes.
+2. "Make sure we document ALL the optimizations we did so we dont remove ones by accident when cleaning up the code": `docs/OPTIMIZATIONS.md`, `docs/optimizations.py` and the ledger (`research/audit/ledger.py`); `check.py` and with it the gate fails on a row whose code is gone.
+3. At the very end, before the paper, a cleanup run: the least code in the core, a clear architecture. What can go is read and priced in `research/cleanup/{analyses,run,solver,frontend}.md`. It begins with a ledger baseline of its own from `main`.
+4. SPRack has ESpice as a grammar: OmarSiwy/SPRack, branch `espice-dialect`, 19af886. After the paper: the conformance suite's netlists as SPRack Python and a bench against ngspice, Xyce and VACASK (`research/four/README.md`).
+
+**Open with the owner** (put to them in the night to 26 December; "yes to all" is enough)
+
+- The cleanup: some 4,600 lines that no netlist reaches or that are slower (the chord stays); 1,656 unreachable lines of the frozen output layer; the seam for a second technique (a sentence of `AGENTS.md`); a sentence in `AGENTS.md` that a new optimization brings its row and its guard; the four optimizations with next to no gain.
+- Model files that no build compiles: **not all 26 may go.** IHP's kit wants `r3_cmc`, `mosvar`, `psp103_nqs` and a VBIC with a node for its temperature: are they to be built? Recommended.
+- A seventh optimization, skipping that switches itself off where nearly all are awake (some 22% less work there); vector transforms between samples and harmonics after the cleanup.
+- May `circuit-spice` read a simple `.control` block? 94 of 118 suitable blocks in ngspice's examples hold one analysis.
+- SPRack: two optional slots (`oscnode`, `harms`), the branch into the fork's `main`, four fixes offered upstream.
+- One night alone on the machine for the final measurement; the paper's authors and venue.
 - Commercial use, ever? `bsim4va.va` is CC-BY-NC 4.0; Berkeley's own BSIM4 would replace it.
-- Author names and venue for the paper.
 - Defaults that stand until they say otherwise: match ngspice's accuracy rather than spend speed on being better; CPU and card may differ in the last digits; early Newton stop off; one factor for a whole time step off.
 
-## 3. The work, as of 24 December
+## 3. The work, as of the morning of 26 December
 
-`main` is green at 4b5ce207 (25 December, 07:52). Merge one at a time with `build/merge.sh <branch> "<message>"` (a copy of `tools/desk/merge.sh`): it merges, checks, runs the gate in a worktree of its own and pushes. It refuses a new
-decision that no row of `docs/research` names. The gate runs every suite with every model, 1,097 netlists (`research/frontend/corpus.py`) and both kits (`kits.py`), and stops where a verdict got worse.
-Several small branches go in as one (`batch-NN`), tried with `test-suites -Dmodels=all` before their turn: two branches that are green alone can break each other.
+`main` is green at d446a498 (06:15). Nineteen merges since the evening before, each through the whole gate. Merge one at a time with `build/merge.sh <branch> "<message>"` (a copy of `tools/desk/merge.sh`; the rules for helpers are `tools/desk/SHARED.md`, read them first): it merges, checks, runs the gate in a worktree of its own and pushes. It refuses a new
+decision that no row of `docs/research` names. The gate runs every suite with every model, 1,098 netlists (`research/frontend/corpus.py`), 1,548 spellings, drawn decks and three kits (SkyWater, gf180, IHP), and stops where a verdict got worse or an answer moved. Small branches go in as one (`batch-NN`, by `take.sh`).
 
-**What 24 December taught: compare values, not consistency.** BSIM4 sent the ionised current out of the wrong end with the drain below the source, on nearly every card of both kits, for the makers' benches drive one way only. The old MOS levels were wrong for a quarter and more of random cards, a sweep ignored `.nodeset`, `.tran uic` began with charged capacitors, thirteen
-defaults of BSIM4 were not ngspice's, and every one of these runs said complete. Each was found by holding results against ngspice over many random cards or decks, none by our own tests. So this goes before speed.
+**What this night taught.** Every mend was tried by a *stranger*, one who had not read its code, and six were stopped by one (two forms of `given-first-guess`, `settled-harmonics`, `current-rounding`, `makers-words`, `handed-positions`), though their own tests, thousands of runs, GitHub and the lead's reading had found them good. So: nothing goes to `main` before a stranger; a change that turns a loud stop into an answer needs one most, and a judge for
+what must stay refused; two that judge should look at different circuits; the lead runs the deciding deck by hand. And: "the same bytes" counts only runs that gave an answer.
 
-**In progress** (one helper each)
+**What went in, by theme** (each with its row in `docs/research/16-log.md`)
 
-| Helper | What | State and next step |
+| Theme | What | Where |
 |---|---|---|
-| `analyses` | Models by their values: `defaults` (vdmos, HFETs, bsim2, VBIC), the diode's last 5 cards of 4,000, `mem_plus` and `voter` against ngspice's careful run | Then `kernels-old-levels`: fast kernels for MOS 1 to 3, by ngspice's own three gate charges |
-| `steps` | Random cards of the bipolars (by ngspice's head where it mended 47), then **bsim4va**, vbic, bsim3, SOI | `forecast-replay` is in `main` with its line missed (29 of 60 on unseen decks; large circuits on one thread 10 of 11 for 4, on four 7 for 10). Then `forecast-progress`: the time told again after the first second of a run |
-| `espice` | Operating points: `island-hold` (C14), nodes without a DC path held first and let go. `smult20` and `pc_frame` start, `digital_pll` 122 s to 4 (busy machine) | ngspice holds each point for 1 us to judge it. Then a floating gate of the old levels, whose charge depends on the path (`settle-commit` was withdrawn: a wrong oracle) |
-| `solver` | `paired`: 0 V sources beside transistors make the pivots leave their order, up to 2.8 times the run | Line 1.05 on three decks. Then the transient's kept factors on `giants` |
-| `rivals` | `zero-branches` (0 V branches of a card cost no unknown: 1,000 FinFETs 18.7 to 4.8 s, ngspice 5.5), `mesa-nodes`, HICUM's fifth node | Then a kernel for BSIM-CMG, line 1.7 s |
-| `card` | The records of the H100's run; `card-in` is in `main` | The lead reads the levers first (`research/campaign/card/core/README.md`, section 11): long rows of the inverse, then transistors asleep. Then the price of a card in the planner |
-| c6 | `uic-start`, then `periodic` (`.pss`, `.hb`, `.pac`, `.pnoise`: 630 decks right) | Then Monte Carlo from the kits' own statistics |
+| Starts from given volts | A latch keeps the state its `.ic` gives: 2,761 runs, 0 wrong; before 194, ngspice 525 | C12, `latches.py` |
+| Time steps | Short events in long runs, pulses that count whole, runs that never ended, a switch that turns without rest | SC19 to SC23 |
+| Noise of the models | Four faults, two of them VerA's: 18 families with a source to ground (PSP and IHP, BSIM-CMG, HICUM, MEXTRAM), conditions, MOS2 and MOS3; within 0.001% of another compiler on our own texts | NO5, VerA 80205dd3 |
+| Periodic | `.pac` and `.pnoise` choose their harmonics, every `.hb` is run once in time and compared | NL35, P15 |
+| The reader | POLY, TABLE, PSpice's words, nine makers' op-amps, IHP's kit from its own files, `.ic` in subcircuits, `N` | NL33 to NL37 |
+| At rest | BSIM1 to 3 by the slope of their current; every kind held to 4 k T Re Z; op-amps whose inner currents cannot stand still for rounding | `tests/at_rest.zig`, SC18 |
+| Speed | Five cuts for four workers: `drawn_10k` 0.966 to 0.971, `logic_10k` 0.988 | KR11 |
 
-**Later:** the full table against ngspice 47 again, first runs counted on both sides (`research/coverage/run.py`), when the models are mended; `pairs` 86a9001d (old verdicts from single runs); the HEMTs, which lose to ngspice by 2.5 to 3.
+**Known faults of `main`**, each with its deck
+
+| Fault | Loud? | Who has it |
+|---|---|---|
+| A time step across a formula's jump, beside micro-ohms or a series capacitor, may take a point that is none (SC18, since 24 December) | silent | `foretold`: is each device's current where its last slope foretold. rivals has judged the step: 122 of 180 decks to none false |
+| A formula's exponential on a node over 26 V is taken for converged while it creeps | silent | `creep`, the same question in the plain test, behind `foretold` |
+| Op-amps at rest at print steps of a picosecond run away (`research/stranger/transient/sixkv`) | silent | mostly `foretold`; seeds 693 and 107 want the capacitor's current formed as ngspice forms it: a branch behind |
+| A repeating PULSE is read one rounding past its corner | silent | `corner-value`, ready but for its last runs |
+| OPA171 past its supply loses its point; a switch at rest inside its band | loud | `foretold`, with the question of `research/stranger/switches` |
+| Packets of picoseconds behind a transmission line | silent | a lead in the log |
+| A leaking gate of 6 nm behind its own resistance; the pnp ring from 1.7 to 2.2 V | loud | leads |
+
+**The way to the end:** these five branches; then nothing new; the cleanup when the owner has answered, guarded by the register, the ledger and the clock; the final measurement on a machine alone (`timed.sh all` halts what is ours; ten turns; ngspice at its fastest right setting; its whole run of `layout_rw`; many workers on a crowded machine; the sidebands' clock); the
+paper (`docs/paper/`); then the bench of four programs.
 
 GitHub holds `main` alone. Every branch it had on 25 December stands in the tag `archive-branches-2026-12-25`; the names and commits are in the message of its commit.
 
