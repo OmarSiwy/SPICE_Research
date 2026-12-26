@@ -93,7 +93,8 @@ pub const Files = struct {
     // ---- private ----
 
     /// Appends the row of a text and finds its words, a piece a chunk.
-    fn append(files: *Files, arena: Allocator, pool: *exec.Pool, path: []const u8, text: [*]const u8, bytes: u32) Allocator.Error!u32 {
+    fn append(files: *Files, arena: Allocator, pool: *exec.Pool, path: []const u8, text: [*]u8, bytes: u32) Allocator.Error!u32 {
+        joinLines(text[0..bytes]);
         const row: u32 = @intCast(files.rows.items.len);
         const first: u32 = @intCast(files.pieces.items.len);
         var from: u32 = 0;
@@ -127,6 +128,24 @@ const Task = struct {
 };
 
 // ---- private ----
+
+/// Writes `\\` at a line's end, which has the next line go on (`inpcom.c`, `chk_for_line_continuation`), as the `+` that
+/// says so there. No byte more or less and no line: every place stays what it was. A comment's own is none.
+fn joinLines(text: []u8) void {
+    var from: usize = 0;
+    while (std.mem.findPos(u8, text, from, "\\\\")) |at| {
+        from = at + 1;
+        var stop = at + 2;
+        while (stop < text.len and text[stop] != '\n' and text[stop] <= ' ') stop += 1;
+        if (stop == text.len or text[stop] != '\n') continue;
+        const opened = if (std.mem.findScalarLast(u8, text[0..at], '\n')) |before| before + 1 else 0;
+        const first = std.mem.trimStart(u8, text[opened..at], " \t");
+        if (first.len > 0 and std.mem.findScalar(u8, "*#$", first[0]) != null) continue;
+        @memset(text[at..stop], ' ');
+        text[stop - 1 ..][0..2].* = "\n+".*;
+        from = stop;
+    }
+}
 
 /// Where the piece from `from` ends: the first line past its size that opens a card.
 fn cut(text: [*]const u8, from: u32, bytes: u32) u32 {
