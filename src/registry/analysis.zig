@@ -186,22 +186,28 @@ pub const Outcome = struct {
     small_pivots: []?core.UnknownId = &.{},
     /// How far a period that row `r` found is from its own transient (DECISIONS P15); null where none was run. Empty: nobody asks.
     strayed: []?Strayed = &.{},
-    /// What the devices of row `r`'s operating point remember, a stage's committed state for each row, their defaults but for the positions the
-    /// point was found with: a switch inside its band stands so, and its volts do not tell. Empty where no device remembers anything.
+    /// The positions that the devices of row `r`'s operating point hold, a stage's (`Layout.positions`) for each row: a switch inside its band
+    /// stands as the point was found with, and its volts do not tell. Empty where no device holds one.
     remembered: []f64 = &.{},
 
-    /// Keeps what the devices of `stage`'s lane `lane` remember as row `row`'s. Nothing where nobody remembers.
+    /// Keeps the positions of `stage`'s lane `lane` as row `row`'s.
     pub fn remember(outcome: Outcome, stage: *const assembly.Stage, lane: usize, row: core.QueryId) void {
-        const count = stage.state.committed.len / stage.lane_count;
         if (outcome.remembered.len == 0) return;
-        for (outcome.remembered[row.index() * count ..][0..count], 0..) |*value, at| value.* = stage.state.committed[core.lanes.laneIndex(at, lane, stage.lane_count)];
+        var next = row.index() * (outcome.remembered.len / outcome.converged.len);
+        for (stage.positions) |own| for (own[0]..own[0] + own[1]) |at| {
+            outcome.remembered[next] = stage.state.committed[core.lanes.laneIndex(at, lane, stage.lane_count)];
+            next += 1;
+        };
     }
 
-    /// Gives lane `lane` of `stage` what the devices remember at row `row`, an operating point: its accepted point is to be that one's.
+    /// Gives lane `lane` of `stage` the positions of row `row`, an operating point: its accepted point is to be that one's.
     pub fn remind(outcome: Outcome, stage: *assembly.Stage, lane: usize, row: core.QueryId) void {
-        const count = stage.state.committed.len / stage.lane_count;
         if (outcome.remembered.len == 0) return;
-        for (outcome.remembered[row.index() * count ..][0..count], 0..) |value, at| stage.state.committed[core.lanes.laneIndex(at, lane, stage.lane_count)] = value;
+        var next = row.index() * (outcome.remembered.len / outcome.converged.len);
+        for (stage.positions) |own| for (own[0]..own[0] + own[1]) |at| {
+            stage.state.committed[core.lanes.laneIndex(at, lane, stage.lane_count)] = outcome.remembered[next];
+            next += 1;
+        };
     }
 
     /// Writes what row `row`'s Newton iterations and their solver did: the
