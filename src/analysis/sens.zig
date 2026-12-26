@@ -269,7 +269,7 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, a
     try factors.init(gpa, context, moved, 0, alternating.sweep);
     defer factors.deinit(gpa);
 
-    const assembled = probe.begin(site.io);
+    const assembled = probe.begin(site.io, site.ledger);
     @memset(response.re, 0);
     @memset(response.im, 0);
     const forward: sparse_lu.Split([]f64) = .{ .re = response.re[0 .. n * frequencies], .im = response.im[0 .. n * frequencies] };
@@ -281,7 +281,7 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, a
     }
     probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, n) * frequencies);
 
-    const solved = probe.begin(site.io);
+    const solved = probe.begin(site.io, site.ledger);
     sparse_lu.solve(&factors.numeric, forward, context.pool, context.width);
     sparse_lu.solveTransposed(&factors.numeric, adjoint, context.pool, context.width);
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 2 * @as(u64, frequencies));

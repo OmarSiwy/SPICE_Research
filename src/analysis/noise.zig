@@ -123,7 +123,7 @@ pub fn run(
 
     var linearized: small_signal.Linearized(T) = try .at(gpa, context, lanes, outcome);
     defer linearized.deinit(gpa);
-    const densities = probe.begin(site.io);
+    const densities = probe.begin(site.io, site.ledger);
     var sources: noise_sources.Sources = try .init(gpa, context.circuit, context.layout, count, carried_noise);
     defer sources.deinit(gpa);
     sources.evaluate(context.circuit, context.layout, linearized.x, linearized.stage.state.committed, context.pool);

@@ -110,7 +110,7 @@ pub fn run(
     var linearized: small_signal.Linearized(T) = try .at(gpa, context, lanes, outcome);
     defer linearized.deinit(gpa);
 
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     var numeric: sparse_lu.Numeric = try .init(gpa, count);
     defer numeric.deinit(gpa);
     const adjoint = try gpa.alloc(f64, 2 * n * count);
@@ -128,7 +128,7 @@ pub fn run(
     }
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
-    const factored = probe.begin(site.io);
+    const factored = probe.begin(site.io, site.ledger);
     const pairs = try sparse_lu.factor(context.linear.member.sparse_lu.symbolic, &numeric, linearized.conductance(), .of(context.accuracy), gpa, context.pool, context.width);
     probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
