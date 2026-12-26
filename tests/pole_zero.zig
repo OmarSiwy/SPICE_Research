@@ -172,8 +172,8 @@ test "a pole that 250 equal cells share is found as often as it is asked for, af
 }
 
 test "poles or zeros that are not found are named in the plot, with the reason" {
-    // Oracle: by hand, from what `run` writes in the place of a count: -1 for a search that does not converge, -2 for a singular pencil. The search
-    // gives up after 600 vectors, a minute and more in this build: the SRAM of 16 by 32 cells started cold is such a one, seen by hand.
+    // Oracle: by hand, from what `run` writes in the place of a count: -1 for a search that does not converge, -2 for a singular pencil. A search
+    // that fails takes two minutes in this build: the SRAM of 16 by 32 cells started cold is such a one, seen by hand.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var circuit = try ladder(testing.allocator, 3, .{ .ohms = 1e3, .farads = 1e-12 });
