@@ -2010,7 +2010,7 @@ for VerA generates them all: the lines, delays, Laplace sources, S and W element
 `vcvs_delay`, `vcvs_laplace`, `wline_1`), others an integer wider than 53 bits (`coupled_ltra`, `cswitch`, `txl`, `vswitch`), `ltra` has a `setupInstance`, and
 `asmhemt` and `mvsg` are past 64 charge sites. The core has a line, a switch and delayed sources of its own.
 *Eleven compile and are in no `all`* (`unjudged` in `build/models.zig`, until then a list that said naming one stops the build): BSIM-BULK, BSIM-IMG, BSIMSOI, the four HiSIMs, the two NQS PSPs,
-`mosvar` and `r3_cmc`. Naming one builds it; nobody has judged what it answers. They are off `all` for the time they take to compile and for that. The suites name
+`mosvar` and `r3_cmc`. Naming one builds it; nobody has judged what it answers, and `hisim2_va` is in dispute (docs/research/16-log.md). They are off `all` for the time they take to compile and for that. The suites name
 `bsim4va` and `psp103` (and the device suite `diode` and `mos1` through
 its default cards), so `zig build test` needs them in the choice.
 Alternative: always build every model, about 90 libraries.
