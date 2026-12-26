@@ -5353,6 +5353,8 @@ the run after ten thousand: at the shortest step nothing tells a ring that will 
 *Not where it would not move the time* (the lead, by reading): of a run of 1 s at steps of 1 us the shortest step is 1e-17 s, lost beside 0.5 s, and two points would have stood at one time. Such a step fails as before.
 That a step stretched onto a corner always moves the time, on which the clock's "refused here" rests, is a test of `events.breakpoints`: a corner is ahead only past the time and the merging distance as the machine
 rounds them. *The name in the warning* is a voltage or a current source's; both stand in one table.
+*In a young run from given volts* the shortest step is that of its moment (`gridAt`, 1e-13 s until a hundred of the grid's are over): a step stands there only when it is as short as that. The two rules were written beside each other and merge
+without a conflict; together, unmended, the first steps of such a run would have stood where they are to be shortened.
 *A step that stands is followed by one of order 2* (found by judging, 26 December 2026; this line was written before the mend). 752 netlists on both programs: where main gives up and this rule ends the run, the answer was held against the
 exact one. The RC, the bits and a crystal are within 1.6 to 7%, but a tank of 1 GHz struck by 0.6 ns loses its ring: 98 and 100% of it 5 ns later in runs of 200 and 500 s, and at `reltol=1e-6` 89 to 100% in runs of 50 to 500 s, where
 the shortest step is still a twentieth of its period and a short run is right. A step that stood kept the order it had, after an edge that is 1, and a row of steps by backward Euler damps whatever rings. The trapezoid does not.
