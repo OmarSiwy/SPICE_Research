@@ -1,9 +1,10 @@
 //! Suite: one noise source in several rows of a model, each with its own
 //! factor (LRM 4.6.4.6): its rows add as amplitudes, in each of the four
 //! analyses that sum noise. Two rows by hand, white and flicker, which add
-//! and cancel; and PSP103, whose gate's noise the channel's partly follows,
-//! against a compiler that is not ours, and one analysis against another.
-//! Cites: `fixtures/psp_noise.py`; docs/DECISIONS.md NO5.
+//! and cancel; and PSP103, PSP104 and L-UTSOI, whose gate's noise the
+//! channel's partly follows, against a compiler that is not ours, and one
+//! analysis against another.
+//! Cites: `fixtures/shared_noise.py`; docs/DECISIONS.md NO5.
 //!
 //! Contents: tests only.
 
@@ -21,7 +22,7 @@ const small_signal = @import("small_signal");
 const Circuit = core.circuit.Circuit;
 const ground = core.circuit.ground;
 const Sources = small_signal.noise_sources.Sources;
-const fixture: []const struct { hertz: f64, total: f64, igig: f64 } = @import("fixtures/psp_noise.zon");
+const fixture: []const struct { kind: []const u8, hertz: f64, total: f64, shared: f64 } = @import("fixtures/shared_noise.zon");
 
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
@@ -42,11 +43,13 @@ const ByRow = struct {
 // ---- private ----
 
 /// The fixture's deck: its supply, its input, its drain, its gate; the resistors are the load and the gate's.
-/// `load` ohms with `farads` at the drain; the pump is a sine of a nanovolt on the input. Null where the build has no PSP103.
-fn transistor(gpa: Allocator, load: f64, farads: f64, flicker: bool, pump: ?f64) !?Circuit {
-    const kind = std.meta.stringToEnum(device.Kind, "psp103") orelse return null;
+/// `load` ohms with `farads` at the drain; the pump is a sine of a nanovolt on the input. Null where the build has no such model.
+fn transistor(gpa: Allocator, name: []const u8, load: f64, farads: f64, flicker: bool, pump: ?f64) !?Circuit {
+    const kind = std.meta.stringToEnum(device.Kind, name) orelse return null;
     const quiet = [_]device.Parameter{ .{ .name = "nfalw", .value = 0 }, .{ .name = "nfblw", .value = 0 }, .{ .name = "nfclw", .value = 0 } };
-    const card = try device.prepare(gpa, kind, &.{ .{ .name = "type", .value = 1 }, .{ .name = "w", .value = 1e-6 }, .{ .name = "l", .value = 0.1e-6 }, .{ .name = "lov", .value = 1e-8 } }, if (flicker) &.{} else &quiet);
+    const soi = std.mem.eql(u8, name, "l_utsoi"); // no `lov`, and a fifth terminal, its temperature
+    const given = [_]device.Parameter{ .{ .name = "w", .value = 1e-6 }, .{ .name = "l", .value = 0.1e-6 }, .{ .name = "type", .value = 1 }, .{ .name = "lov", .value = 1e-8 } };
+    const card = try device.prepare(gpa, kind, given[0..if (soi) 2 else 4], if (flicker) &.{} else &quiet);
     defer gpa.free(card);
     var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 4, .name_bytes = 8, .voltage_sources = 2, .resistors = 2, .capacitors = 1, .batches = 1, .waveform_values = 8 });
     errdefer b.deinit();
@@ -57,7 +60,7 @@ fn transistor(gpa: Allocator, load: f64, farads: f64, flicker: bool, pump: ?f64)
     b.resistor(input, g, 10e3);
     if (farads > 0) b.capacitor(d, ground, farads);
     const m1 = try device.productionCard(&b, kind, card, 1);
-    try m1.instance(&b, &.{ d, g, ground, ground }, &.{});
+    try m1.instance(&b, (&[_]core.circuit.NodeId{ d, g, ground, ground, ground })[0..if (soi) 5 else 4], &.{});
     return try b.finish();
 }
 
@@ -120,31 +123,34 @@ test "two rows of one flicker source add as amplitudes and fall as one over the 
     try testing.expectApproxEqRel(0.04, fall * sources.power(0, 0, ByRow{ .gains = &.{ .{ 1, 0 }, .{ 1, 0 }, .{ 0, 0 } } }), 1e-15);
 }
 
-test "PSP103's noise is another compiler's within 0.1% up to its ft, whole and the gate's part of it" {
-    // Oracle: the fixture. Its `igig` stands on a node of its own and in the channel, by a current that is read back.
+test "a noise that gate and channel share is another compiler's within 0.1% up to the transistor's ft, whole and by itself" {
+    // Oracle: the fixture. The shared source stands on a node of its own and in the channel, by a current that is read back.
     const gpa = testing.allocator;
-    var circuit = try transistor(gpa, 100, 0, true, null) orelse return error.SkipZigTest;
-    defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
+    var held: u32 = 0;
     for (fixture) |row| {
+        var circuit = try transistor(gpa, row.kind, 100, 0, true, null) orelse continue;
+        defer circuit.deinit();
         const report = try session(gpa, arena.allocator(), &circuit, &.{.{ .analysis = run.tagOf("noise"), .params = 0 }}, .{ .op = &.{.{}}, .noise = &.{.{ .output = drain, .silent = &.{ 0, 1 }, .sweep = .{ .scale = .linear, .points = 1, .start = row.hertz, .stop = row.hertz } }} });
         const result = report.results[0];
-        var igig: f64 = 0;
+        var shared: f64 = 0;
         for (result.varnames, result.data) |varname, value| {
-            if (std.mem.endsWith(u8, varname, ".igig")) igig += value;
+            if (std.mem.endsWith(u8, varname, ".igig") or std.mem.endsWith(u8, varname, ".ign_g")) shared += value;
         }
-        errdefer std.debug.print("{e} Hz: {e} of which igig {e}; the other {e}, {e}\n", .{ row.hertz, result.data[1], @sqrt(igig), row.total, row.igig });
+        errdefer std.debug.print("{s} at {e} Hz: {e} of which shared {e}; the other {e}, {e}\n", .{ row.kind, row.hertz, result.data[1], @sqrt(shared), row.total, row.shared });
         try testing.expectApproxEqRel(row.total, result.data[1], 1e-3);
-        try testing.expectApproxEqRel(row.igig, @sqrt(igig), 1e-3);
+        try testing.expectApproxEqRel(row.shared, @sqrt(shared), 1e-3);
+        held += 1;
     }
+    if (held == 0) return error.SkipZigTest;
 }
 
 test "a port's noise is `noise`'s there, and the noise between two ports what their correlation says" {
     // Oracle: `noise`, a sum of its own over one adjoint, at the drain, at the gate and between them:
     // |v_d - v_g|^2 = C_dd + C_gg - 2 Re C_dg. The gate's part of PSP103's noise is what correlates them.
     const gpa = testing.allocator;
-    var circuit = try transistor(gpa, 100, 0, true, null) orelse return error.SkipZigTest;
+    var circuit = try transistor(gpa, "psp103", 100, 0, true, null) orelse return error.SkipZigTest;
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -167,7 +173,7 @@ test "the noise of a period in which nothing moves is `noise`'s without its flic
     // Oracle: `noise` at the same frequency; a pump of a nanovolt leaves every sample of the orbit the operating point.
     const gpa = testing.allocator;
     const pump: f64 = 1e11;
-    var circuit = try transistor(gpa, 100, 0, true, pump) orelse return error.SkipZigTest;
+    var circuit = try transistor(gpa, "psp103", 100, 0, true, pump) orelse return error.SkipZigTest;
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -180,7 +186,7 @@ test "a PSP103 stage at rest has the variance its noise spectrum integrates to" 
     // Oracle: `noise`, a sweep of its own without time, integrated from 1 Hz to 1e16; the load of 1 kohm and
     // 1 fF passes what the gate's noise and the channel's have in common. No flicker.
     const gpa = testing.allocator;
-    var circuit = try transistor(gpa, 1e3, 1e-15, false, null) orelse return error.SkipZigTest;
+    var circuit = try transistor(gpa, "psp103", 1e3, 1e-15, false, null) orelse return error.SkipZigTest;
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();

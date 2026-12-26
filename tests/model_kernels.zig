@@ -275,6 +275,8 @@ test "every kernel agrees with VerA's evaluation of the same card, sums over mer
     // against 60 digits (r5 evaluation, section 1). A kernel with a memory (the old MOS levels'
     // Meyer charges) first accepts other points, as its model does, and each goes on from its own.
     // The noise densities are the model's bits: MOS2, MOS3 and BSIM3SOI read a slope for theirs.
+    // ngspice 47 judges MOS2 up to a gate of 2 V (within 0.2%), not at 4 V: its small signal has 231 ohm at the drain
+    // where its own DC curve has 332, so ours, which has the curve's slope (M13), is 2.5 to 44% louder there.
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0xe9a1);
     var buffer: [64]device.Kind = undefined;
