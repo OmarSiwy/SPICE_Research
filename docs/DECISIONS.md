@@ -5086,6 +5086,20 @@ gives up there with 8 points. ngspice goes on in both runs, for its first step g
 complete, 9.5e5 times the limit away; of the healthy runs `rivals` looked for near it none was broken off: a ring oscillator put to sleep after 20 us stands at 6.2 times in a run of
 12 s, 20,000 corners a picosecond apart in one of 1 s at 6.9, a struck tank in one of 70 s at 8.6. They are nearer than the ten asked of the open decks. The ring gave up on `main` from 15 s on, for want of a shorter step.
 
+**SC22. A switch that turns without rest ends the run, by its name.** (The line, written before any code, 26 December 2026.)
+A switch from a node to ground that senses that node, `vt=0.3 vh=0.2`, fed over 2 kohm: at 0.5 V it closes, closed it has 0.09 V there, under the 0.1 V at which it opens, and open 0.5 V again. No position is an answer, however
+short the step, for nothing at the node holds a charge. Each accepted point turns it (NL12), the next undoes the turn, a few steps grow until the source has moved on by the millionth of the level at which it turns early,
+and it begins again: 6e-16 s a point, 600 times the limit on creeping (SC19), some twenty million points to the end of a run of 94 ns, and the memory is gone before (espice's `new183`, 31 s and 2.5 GB). *The rule:* where one
+watched level is passed and the very next accepted point is back over it, 10,000 times in a row, and the run has come less than a tenth of its longest step meanwhile, the run ends there as one whose step is too small, and
+the warning names the switch. A turn that lasts for two points begins the count anew. *Why both:* the row alone would end a run whose control touches the level once a period for ten thousand periods; the way alone, one
+that switches fast in a long run. Kept up over a whole run such a row is over five million turns, which no memory holds. *No new way of solving such a switch:* what it asks for has no answer.
+*In only if:*
+- `new183` ends within 2 s and names `s0`; SC19's switch in a run of 1 ms, open since, ends within 2 s and names its switch;
+- the eleven decks of `research/events/decks`, `rivals`' converters, oscillators and `chatter`, the three 10 GHz clocks of SC19 and every open deck with a switch have the bytes they have without the rule, and of those that end today
+none comes nearer than a tenth: 1,000 in a row, or a whole longest step for its 10,000;
+- one worker and four give the same bytes and the same end; a deck of many switches takes at most 0.5% more instructions;
+- at most 40 lines more in `src/` without tests, nothing in a run that watches nothing.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
