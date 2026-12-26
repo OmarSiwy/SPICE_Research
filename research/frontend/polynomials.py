@@ -35,9 +35,9 @@ def deck(number):
         lines.append(f"b1 out 0 {draw.choice('vi')}={size()}*i(v{a})*v(n{b}) + {size()}*i(v{b})**2 + {size()}*tanh(i(v{a}))")
     elif kind == "table":
         x, pairs = draw.uniform(-3, -2), []
-        for _ in range(draw.randint(1, 8)):
+        for _ in range(draw.choice([draw.randint(1, 8), draw.randint(9, 40)])):
             pairs.append(f"({x:.4g},{size()})")
-            x += draw.uniform(0.3, 1.5)
+            x += draw.uniform(0.1, 1.0)
         a, b = draw.sample(range(1, count + 1), 2)
         head = draw.choice([f"table {{v(n{a},n{b})}} = {' '.join(pairs)}", f"table {{v(n{a})*v(n{b})}} {' '.join(pairs)}"])
         lines.append(f"{letter}1 out 0 {head}")

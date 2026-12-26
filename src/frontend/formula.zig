@@ -143,6 +143,15 @@ pub const Formula = struct {
     pub fn table(formula: *Formula, arena: Allocator, x: f64, width: f64, pairs: []const f64) Allocator.Error!f64 {
         assert(pairs.len >= 2 and pairs.len % 2 == 0);
         if (pairs.len == 2) return pairs[1];
+        if (pairs.len > 2 * pairs_max) {
+            // Two tables that meet in the middle of a line, and not at a corner, which is as round as its neighbours are far. Each
+            // stands still past that point, and there both are what is taken off again.
+            const joint = 2 * (pairs_max - 2);
+            const middle = 0.5 * (pairs[joint] + pairs[joint + 2]);
+            const left = try formula.table(arena, try formula.record(arena, .min, &.{ x, middle }), width, pairs[0 .. joint + 4]);
+            const right = try formula.table(arena, try formula.record(arena, .max, &.{ x, middle }), width, pairs[joint..]);
+            return formula.record(arena, .plus, &.{ try formula.record(arena, .plus, &.{ left, right }), -0.5 * (pairs[joint + 1] + pairs[joint + 3]) });
+        }
         try formula.tables.append(arena, try std.mem.concat(arena, f64, &.{ &.{width}, pairs }));
         return formula.record(arena, .table, &.{ x, @floatFromInt(formula.tables.items.len - 1) });
     }
@@ -372,6 +381,8 @@ pub const Formula = struct {
 /// What one card of `bsource.va` holds.
 const steps_max = 64;
 const numbers_max = 32;
+/// The pairs of a table one card has numbers for, beside the width of its corners.
+const pairs_max = (numbers_max - 1) / 2;
 const stack_max = 16;
 /// The reference node, by the name every spelling of it gets here.
 const ground = names.of("0");

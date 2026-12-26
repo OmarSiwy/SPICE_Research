@@ -576,6 +576,24 @@ test "powers inside each other in a measurement are refused before they fill the
     try testing.expectEqual(6, notes.rows.items[0].line);
 }
 
+test "a sum without braces among the coefficients of a poly is told, and nothing else there is" {
+    // Oracle: ngspice 45 on `poly(1) (a,0) 1+2 3` at 2 V: 7, of 1 and 3; worked out it is 9. A number, its sign and its unit are plain.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, u32, f64 }{
+        .{ "1+2 3", 1, 9 },         .{ "{1+2} 3", 0, 9 },   .{ "1 +3", 0, 7 },
+        .{ "-1 -3", 0, -7 },        .{ "1e+0, 3e-0", 0, 7 }, .{ "1V 3Volt", 0, 7 },
+        .{ "'1+2' 3*1 4/2", 1, 17 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, try arena.allocator().print("sum\nva a 0 2\nrl y 0 1k\ne1 y 0 poly(1) (a,0) {s}\n.op\n", .{case[0]}));
+        try testing.expectApproxEqRel(case[2], try last(told.results[0], "v(y)"), 1e-9);
+        try testing.expectEqual(case[1], notes.warnings);
+    }
+}
+
 test "a minus between an operator and a power is told where ngspice reads it otherwise, and only there" {
     // Oracle: the value by mathematics, the minus being of the power behind it; ngspice 47 on each deck: another number on those with a
     // line here (5 for the first), the same on the others. Neither kit has such a formula.

@@ -246,6 +246,13 @@ test "a formula follows the current of a voltage source" {
     try testing.expectApproxEqRel(-4, try at(result, 0, "v(c)"), 1e-9);
     try testing.expectApproxEqRel(-4, try at(result, 0, "v(d)"), 1e-9);
     try testing.expectApproxEqRel(-2, try at(result, 0, "i(v1)"), 1e-9);
+    // Each has the current of its own load and no other: 4 V over 1 kohm, out of its first node; an F has none to name.
+    for ([_][]const u8{ "h1 y 0 v1 -2", "h1 y 0 poly(1) v1 0 -2", "e1 y 0 poly(1) a 0 0 2", "e1 y 0 a 0 2" }) |card| {
+        const loaded = try only(arena.allocator(), try std.fmt.allocPrint(arena.allocator(), "own\nv1 a 0 2\nr1 a 0 1\n{s}\nr2 y 0 1k\n.op\n", .{card}));
+        const own = if (card[0] == 'h') "i(h1)" else "i(e1)";
+        try testing.expectApproxEqRel(-4e-3, try at(loaded, 0, own), 1e-6);
+        try testing.expectEqual(4, loaded.varnames.len);
+    }
     // Ohms of 3 less the amperes they draw at 1 V: `i (3 + i) = -1`.
     const ohms = try only(arena.allocator(), "ohms\nv1 a 0 1\nr1 a 0 r='3+i(v1)'\n.op\n" ++ rest);
     try testing.expectApproxEqRel((@sqrt(5.0) - 3) / 2.0, try at(ohms, 0, "i(v1)"), 1e-9);
@@ -327,6 +334,41 @@ test "a TABLE goes through its pairs, turns each corner on a parabola as ngspice
     try refused(a, "e1 c 0 table {v(a)} (0,0) (1,1) (1,2)\nr1 c 0 1", "from left to right");
     try refused(a, "e1 c 0 table {v(a)} (0,0) (1)\nr1 c 0 1", "pairs of numbers");
     try refused(a, "e1 c 0 table {v(a)}\nr1 c 0 1", "pairs of numbers");
+}
+
+test "a TABLE of any length has the corners of one" {
+    // Oracle: by hand, as for a short one: 40 pairs of `x^2` with lines of 1, 2 and 3 V in turn. In the middle of a line the mean of
+    // its ends, at a corner a quarter of its width times the change of the slope over the pair, a tenth of the shorter line wide.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var xs: [40]f64 = undefined;
+    var x: f64 = -40;
+    for (&xs, 0..) |*into, k| {
+        into.* = x;
+        x += @floatFromInt(k % 3 + 1);
+    }
+    var pairs: std.ArrayList(u8) = .empty;
+    for (xs) |at_x| try pairs.print(a, " ({d},{d})", .{ at_x, at_x * at_x });
+    var deck: std.ArrayList(u8) = .empty;
+    try deck.appendSlice(a, "long table\n");
+    for (0..79) |k| {
+        const at_x = if (k % 2 == 0) xs[k / 2] else 0.5 * (xs[k / 2] + xs[k / 2 + 1]);
+        try deck.print(a, "v{d} i{d} 0 {d}\ne{d} o{d} 0 table {{v(i{d})}} ={s}\nr{d} o{d} 0 1k\n", .{ k, k, at_x, k, k, k, pairs.items, k, k });
+    }
+    const result = try only(a, try std.mem.concat(a, u8, &.{ deck.items, ".op\n", rest }));
+    for (0..79) |k| {
+        errdefer std.debug.print("point {d}\n", .{k});
+        const n = k / 2;
+        const want = if (k % 2 == 1) 0.5 * (xs[n] * xs[n] + xs[n + 1] * xs[n + 1]) else corner: {
+            const before = if (n > 0) xs[n] - xs[n - 1] else xs[n + 1] - xs[n];
+            const behind = if (n < 39) xs[n + 1] - xs[n] else before;
+            const lower = if (n > 0) xs[n] + xs[n - 1] else 0;
+            const upper = if (n < 39) xs[n] + xs[n + 1] else 0;
+            break :corner xs[n] * xs[n] + 0.1 * @min(before, behind) / 4 * (upper - lower);
+        };
+        try testing.expectApproxEqAbs(want, try at(result, 0, try std.fmt.allocPrint(a, "v(o{d})", .{k})), 1e-8);
+    }
 }
 
 test "a current followed is that of its own call, and no result names what the reader put there" {
@@ -517,6 +559,29 @@ test "a formula follows the current of an E, H, L or B, and of the source it dri
     }
 }
 
+test "a formula cut at a node has the slopes of the whole one" {
+    // Oracle: the same formula where it just fits one card: rest, small signal, noise and sensitivity, column by column. The long one has
+    // terms beside it that the circuit does move and that come to under 1e-200.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const formula = "tanh(v(a)*v(b))+exp(-v(a)/3)*sqrt(v(b))+v(a)**3/(1+v(b)**2)+i(v2)*v(a)";
+    var long: std.ArrayList(u8) = .empty;
+    try long.appendSlice(a, formula);
+    for (0..40) |k| try long.print(a, "+1e-2{d}*v(a)*v(b)", .{k + 10});
+    for ([_][]const u8{ "v", "i" }) |gives| for ([_][]const u8{ ".op", ".ac dec 1 1k 1meg", ".noise v(o) v1 dec 1 1k 10k", ".sens v(o)" }) |analysis| {
+        const deck = "slopes\nv1 s 0 1.3 ac 1\nr1 s a 1k\nc1 a 0 1n\nv2 t 0 0.7\nr2 t b 2k\nr3 b a 5k\nb1 o 0 {s}={s}\nr4 o 0 1k\nr5 o b 3k\n{s}\n" ++ rest;
+        const whole = (try answerOf(a, try std.fmt.allocPrint(a, deck, .{ gives, formula, analysis })))[0];
+        const cut = (try answerOf(a, try std.fmt.allocPrint(a, deck, .{ gives, long.items, analysis })))[0];
+        try testing.expectEqual(whole.varnames.len, cut.varnames.len);
+        for (whole.varnames, cut.varnames) |one, other| try testing.expectEqualStrings(one, other);
+        for (whole.data, cut.data) |one, other| {
+            errdefer std.debug.print("{s} {s}\n", .{ gives, analysis });
+            try testing.expectApproxEqAbs(one, other, 1e-9 * @abs(one) + 1e-15);
+        }
+    };
+}
+
 test "a formula of any length: what one card has no room for has nodes of its own" {
     // Oracle: by hand: sums of products of 2 and 3 V; forty nodes of a chain of forty equal resistors under 41 V; a bound that is
     // itself long, read twice. Small signal: the slope, 60 v(b) = 180 for each of the 60 products.
@@ -543,17 +608,13 @@ test "a formula of any length: what one card has no room for has nodes of its ow
 }
 
 test "what no card of a formula holds is refused by name" {
-    // Oracle: `models/bsource.va`, by hand: 15 pairs of a table; no time.
+    // Oracle: `models/bsource.va`, by hand: no time, no whole powers of another voltage.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
     try refused(a, "b1 c 0 v=i(r9)\nr1 c 0 1", "L or B of this body is called 'r9'");
     try refused(a, "b1 c 0 v=v(nowhere)\nr1 c 0 1", "'nowhere'");
     try refused(a, "b1 c 0 v=v(a)^v(b)\nr1 c 0 1", "a power to what follows");
-    var long: std.ArrayList(u8) = .empty;
-    try long.appendSlice(a, "r1 c 0 1\ne1 c 0 table {v(a)+v(b)}");
-    for (0..16) |pair| try long.print(a, " ({d},{d})", .{ pair, pair });
-    try refused(a, long.items, "more than 15 pairs");
     try refused(a, "c1 a 0 c='1p*exp(v(a))'", "write the charge itself");
     try refused(a, "c1 a 0 c='1p*v(b)'", "write the charge itself");
     try refused(a, "l1 a c '1m*v(b)'\nr1 c 0 1", "inductance");

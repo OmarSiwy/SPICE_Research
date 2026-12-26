@@ -29,6 +29,7 @@ const elaborate = @import("elaborate.zig");
 const formulas = @import("formula.zig");
 const models = @import("models.zig");
 const names = @import("names.zig");
+const number = @import("number.zig");
 const outlines = @import("outline.zig");
 const passive = @import("passive.zig");
 const polynomials = @import("polynomial.zig");
@@ -314,6 +315,8 @@ fn formed(elaborator: *Elaborator, template: *const Template, letter: u8, form: 
 fn numbersOf(elaborator: *Elaborator, cursor: *Cursor, several: *f64) Error![]const f64 {
     var list: std.ArrayList(f64) = .empty;
     while (cursor.item()) |item| {
+        var end = cursor.at;
+        if (item.key == 0 and number.read(cursor.text, &end) != null and std.mem.findScalar(u8, "+-*/^%", cursor.text[end]) != null) try told(elaborator, item.place, "a sum without braces is worked out here, and ngspice takes its first number alone: write it in braces, and both work it out", .{});
         const worth = try elaborator.evaluator.value(cursor);
         if (item.key == 0) try list.append(elaborator.arena, worth) else if (item.key == comptime names.of("m")) several.* *= worth else return elaborator.refuse(.unsupported, item.place, "behind a poly, a table or the model of a switch stand its numbers and 'm'", .{});
     }
@@ -335,7 +338,7 @@ fn polynomialAt(elaborator: *Elaborator, template: *const Template, letter: u8, 
     var several = parallel;
     const coefficients = try numbersOf(elaborator, cursor, &several);
     if (coefficients.len == 0) return elaborator.refuse(.form, place, "a poly({d}) without coefficients: fewer nodes or sources than it follows, or none behind them", .{inputs.len});
-    if (coefficients.len == 1) try told(elaborator, place, "the one coefficient of this poly is a constant, as in ngspice; SPICE 2 and HSPICE take it for the slope: write a 0 before it if that is meant", .{});
+    if (coefficients.len == 1) try told(elaborator, place, "the one coefficient of this poly is a constant here, as in ngspice up to 44; later ones refuse it, and SPICE 2 and HSPICE take it for the slope: write a 0 before it if that is meant", .{});
     var formula: Formula = .{};
     const values = try elaborator.arena.alloc(f64, inputs.len);
     for (values, inputs) |*value, input| value.* = if (is_voltage) try formula.voltage(elaborator.arena, input[0], input[1]) else try formula.current(elaborator.arena, input[0]);
@@ -384,7 +387,8 @@ fn cardOf(elaborator: *Elaborator, template: *const Template, gives: Quantity, f
         break formula.tape(arena, value) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             error.TooLong => {
-                const part = try formula.largest(arena, value) orelse return elaborator.refuse(.unsupported, place, "a table of more than 15 pairs is not built", .{});
+                // There is one: a step and what it takes, one step each, fit.
+                const part = (try formula.largest(arena, value)).?;
                 const placed = try cardOf(elaborator, template, .volts, formula, part, place);
                 try elaborator.inner.append(arena, .{ .placed = placed, .place = place });
                 try formula.replace(arena, part, elaborator.inner.items.len - 1);

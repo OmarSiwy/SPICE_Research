@@ -236,9 +236,11 @@ Operating Point: 1 point
   i(b1)                    -1.000000e-3
 ```
 
-`poly(2)` says that two voltages follow, then come the coefficients: of 1, of `a`, of `b`, of `a^2`, `ab`, `b^2`, then of the cubes. So `e1` is `1 + 2a + 3b + ab/2`. An `F` or an `H` names voltage sources instead of nodes, up to 64 controls either way. **One coefficient alone is a constant here and in ngspice, and the slope in SPICE 2 and HSPICE**; a warning says so.
+`poly(2)` says that two voltages follow, then come the coefficients: of 1, of `a`, of `b`, of `a^2`, `ab`, `b^2`, then of the cubes. So `e1` is `1 + 2a + 3b + ab/2`. An `F` or an `H` names voltage sources instead of nodes, up to 64 controls either way. **One coefficient alone is a constant here, as in ngspice up to 44, and the slope in SPICE 2 and HSPICE**; later ngspices refuse it, and a warning says so.
 
 A `table` goes from left to right through its pairs, in straight lines, and stays level past the ends. As in ngspice each corner is rounded, over a tenth of the shorter line beside it, so at the corner itself it misses the pair by a quarter of that width times the change of the slope. `e2 z 0 a b table=(-5,-1, 0,0, 5,1)` is another way to write `e2`; there a corner takes a thousandth.
+
+An op-amp that rings needs finer steps than the default gives. ngspice sets `trtol=1` by itself for a deck with `poly`, `table` or PSpice's switch and is nearer the truth there: an OPA1611 with little damping was 0.24 V off here and 0.02 V there. Say `.option trtol=1`, or `reltol=1e-6`, at which both were within a millivolt.
 
 An ideal amplifier is an E with a large gain. Give it a real one, 1e5 and not 1e12, and the solver will thank you.
 
