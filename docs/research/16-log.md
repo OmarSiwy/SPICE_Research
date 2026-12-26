@@ -560,6 +560,11 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| done: IHP's resistors and its varactor | `r3_cmc` and `mosvar` are in `-Dmodels=all`: 135 and 240 benches of the kit's own cards within 1e-3 of ngspice 45 with the kit's Verilog-A, over three temperatures, `.dc`, `.ac` to 100 GHz, noise and a step | NL38; `research/frontend/ihp.py` |
+| fault of ours, never on main: `type=1` written on a card whose type says no sign | the depletion of an `r3_cmc` had the wrong sign, up to 15% of its current; the kit's cards all but hide it, 6e-6. Found on a card of our own. The twelve other models reached so have 1 as their own default: the same | `cards.zig`; NL38 |
+| fault in VerA, mended: `$simparam("shrink")` was 1 | every length of an `r3_cmc` 1% short | pin 54b611d9 |
+| found on the way: nixpkgs' ngspice 45 opens eight threads on a deck with OSDI, where nothing says how many | eight of it at a time took 135 s for what takes 6, and gave up on a transistor; `set num_threads=1` in a `.spiceinit` beside the deck, for it does not read `OMP_NUM_THREADS` | `ihp.py` |
+| ngspice's, seen beside ours: `r3_cmc` past pinch-off | with contact resistances it stops beside the operating point and goes on; with the control forward openvaf's slope is -140 mS where the currents rise by 6.8 mA a volt | `ihp.py` |
 | done: what a deck saves is met in one walk over the names | it grew with the square: 10,000 `.save` cards 10,355 to 116 M instructions, 30,000 81,013 to 355; 10,000 values inside diodes 19,637 to 211. The same bytes; one `.save` costs what it did | `naming.Asked`; `research/frontend/rows.py` |
 | fault of ours, since d3dbc519 for five hours: naming a current grew with the square of the coils and H | 30,000 coils 3.07 s to 0.08. An H's second unknown is not its neighbour: the core writes the first unknowns of a whole batch, then the second ones | `naming.isAlone`; found by `rivals`' baseline |
 | open, the solver's: a row of H by POLY grows with the square | `sparse_lu.transversal.match` has 86% of 1,690 M instructions at 10,000, and 14,072 M in all at 30,000 | `python3 research/frontend/rows.py poly 10000` |
