@@ -625,7 +625,11 @@ test "of a wrong output the refusal says what is wrong with it, as it is written
         .{ ".tf v(b,) v1", "'v(b,)' is no output: one is" },
         .{ ".tf v() v1", "'v()' is no output: one is" },
         .{ ".tf", "an output is missing here: 'v(node)'" },
-        .{ ".tran 1n 9n\n.meas tran x max par('abs(v(b)-v(a))')", "'abs(' is no output: one is" },
+        .{ ".tran 1n 9n\n.meas tran x max par('abs(v(b)-v(a))')", "'abs(v(b)-v(a))' is no output: one is" },
+        .{ ".tf {v(b)} v1", "'{v(b)}' is no output: one is" },
+        .{ ".tf v((b)) v1", "'v((b))' is no output: one is" },
+        .{ ".tf v(b a) v1", "'v(b a)' is no output: one is" },
+        .{ ".op\n.save v()", "a name to save is missing" },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var arena: std.heap.ArenaAllocator = .init(testing.allocator);

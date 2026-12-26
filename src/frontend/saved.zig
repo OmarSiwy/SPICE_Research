@@ -69,6 +69,7 @@ pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, boo
             const enclosed = cursor.take('(');
             const letter: u8 = if (enclosed) std.ascii.toLower(word[0]) else if (current != null) 'i' else 'v';
             var name = if (enclosed) cursor.word() else current orelse word;
+            if (name.len == 0) return evaluator.refuse(.form, place, "a name to save is missing", .{});
             if (!enclosed and word[0] == '/' or word[0] == '*') continue;
             while (name.len != 0) {
                 try list.append(arena, .{ .column = try plots.columnOf(arena, letter, name), .place = place, .is_probe = control.kind == .probe });

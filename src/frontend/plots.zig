@@ -43,15 +43,25 @@ pub fn outputNames(evaluator: *const Evaluator, cursor: *Cursor, at: Place, lett
     const second = if (has_second) cursor.called() else @TypeOf(first){ .at = at, .word = "" };
     const is_named = is_output and first.word.len != 0 and has_second == (second.word.len != 0);
     if (is_named and cursor.take(')')) return .{ first, second };
-    var words = std.mem.splitAny(u8, cursor.text[at.at..cursor.end], " \t\r\n");
-    var written = words.first();
-    if (written.len == 0) return evaluator.refuse(.form, at, "an output is missing here: 'v(node)', 'v(node,node)' or 'i(source)'", .{});
-    // `w(b)` whole; of a function around an output, `abs(v(b))`, its name.
-    if (std.mem.findScalar(u8, written, '(')) |open| if (std.mem.findAnyPos(u8, written, open + 1, "()")) |next| {
-        written = written[0 .. if (written[next] == ')') next + 1 else open + 1];
-    };
-    if (is_named) return evaluator.refuse(.form, at, "'{s}' lacks its ')'", .{written});
-    return evaluator.refuse(.form, at, "'{s}' is no output: one is 'v(node)', 'v(node,node)' or 'i(source)'", .{written});
+    // The word as it is written, to where its brackets close; to its first blank where they do not.
+    const rest = cursor.text[at.at..cursor.end];
+    var depth: u32 = 0;
+    var blank: ?usize = null;
+    const end = for (rest, 0..) |byte, nth| switch (byte) {
+        '(', '{' => depth += 1,
+        ')', '}' => {
+            if (depth == 0 and nth != 0) break nth;
+            depth -|= 1;
+        },
+        ' ', '\t', '\r', '\n', '\'', '"' => {
+            if (depth == 0) break nth;
+            blank = blank orelse nth;
+        },
+        else => {},
+    } else if (depth == 0) rest.len else blank orelse rest.len;
+    if (end == 0) return evaluator.refuse(.form, at, "an output is missing here: 'v(node)', 'v(node,node)' or 'i(source)'", .{});
+    if (is_named and depth != 0) return evaluator.refuse(.form, at, "'{s}' lacks its ')'", .{rest[0..end]});
+    return evaluator.refuse(.form, at, "'{s}' is no output: one is 'v(node)', 'v(node,node)' or 'i(source)'", .{rest[0..end]});
 }
 
 /// A copy of `result` that holds its columns `columns`, in that order.

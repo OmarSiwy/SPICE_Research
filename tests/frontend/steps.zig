@@ -269,10 +269,34 @@ test "a model is known by its module's name, under which ngspice with OSDI has i
     };
     if (!@hasField(@import("device").Kind, "bsimcmg")) return error.SkipZigTest;
     var plots: [2][]const u64 = undefined;
-    for ([_][]const u8{ "m1 d g 0 0 m nfin=3\n.model m nmos level=72\n", "n1 d g 0 0 m nfin=3\n.model m bsimcmg_va\n" }, &plots) |cards, *plot| {
+    // Heated: its fifth node, left alone, is a node of its own whatever its letter.
+    const heated = " shmod=1 rth0=0.05 cth0=1e-7\n";
+    for ([_][]const u8{ "m1 d g 0 0 m nfin=3\n.model m nmos level=72" ++ heated, "n1 d g 0 0 m nfin=3\n.model m bsimcmg_va" ++ heated }, &plots) |cards, *plot| {
         plot.* = @ptrCast((try answer(a, try a.print("fins\nvd d 0 0.7 ac 1\nvg g 0 0.6\n{s}.ac lin 1 1meg 1meg\n", .{cards}), 1)).plots.results[0].data);
     }
     try testing.expectEqualSlices(u64, plots[0], plots[1]);
+}
+
+test "an N that leaves its temperature alone heats itself, and one that names it on a cold card holds it at 0" {
+    // Oracle: ngspice 45 with `hicumL2_v320.va` through openvaf. Two transistors at the cold node: it is one node with ground.
+    if (!@hasField(@import("device").Kind, "hicumL2_va")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for ([_]struct { []const u8, []const u8, f64, ?f64 }{
+        .{ "", "n1 d g 0 0 m\n", -1.7910012128e-4, null },
+        .{ "", "n1 d g 0 0 t m\nrt t 0 3k\n", -1.7910012128e-4, 0 },
+        .{ "", "n1 d g 0 0 t m\nn2 d g 0 0 t m\n", -2 * 1.7910012128e-4, 0 },
+        .{ "flsh=2 rth=3000 cth=1e-12", "n1 d g 0 0 m\n", -1.8541652656e-4, null },
+        .{ "flsh=2 rth=3000 cth=1e-12", "n1 d g 0 0 t m\nrt t 0 3k\n", -1.8218000378e-4, 0.352259218074 },
+    }) |case| {
+        errdefer std.debug.print("{s} {s}\n", .{ case[0], case[1] });
+        const plot = (try answer(a, try a.print("heat\nvd d 0 1.2\nvg g 0 0.85\n.model m hicumL2va c10=2e-32 qp0=2e-14 t0=5e-12 ibeis=1e-19 {s}\n{s}.option reltol=1e-9 abstol=1e-18 vntol=1e-12\n.op\n", .{ case[0], case[1] }), 1)).plots.results[0];
+        for (plot.varnames, plot.data) |name, value| {
+            if (std.mem.eql(u8, name, "i(vd)")) try testing.expectApproxEqRel(case[2], value, 1e-6);
+            if (std.mem.eql(u8, name, "v(t)")) try testing.expectApproxEqAbs(case[3].?, value, 1e-6);
+        }
+    }
 }
 
 test "a mosvar is ngspice's, and of its own type where its card names none" {

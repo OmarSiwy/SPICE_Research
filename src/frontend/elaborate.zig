@@ -106,6 +106,8 @@ pub const Placed = struct {
     parallel: f64,
     sensed: u32 = outlines.none,
     lead: u32 = outlines.none,
+    /// Of an N the nodes its card names; its letter does not say.
+    nodes: u8 = 0,
     is_formula: bool = false,
     is_beside: bool = false,
     controls: []const u32 = &.{},
@@ -558,6 +560,7 @@ pub const Elaborator = struct {
         const counts = together != 1 and try elaborator.cards.countsItself(elaborator.gpa, model);
         if (counts) try geometry.append(elaborator.arena, .{ .name = "m", .value = together });
         placed.parallel = if (counts) 1 else together;
+        if (letter == 'n') placed.nodes = @intCast(nodes);
         placed.card = try elaborator.cards.add(model, geometry.items, place);
         return placed;
     }
