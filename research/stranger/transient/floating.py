@@ -9,7 +9,7 @@ A flip-flop has two states and a third between them: any that its own run keeps 
 `asked`: what a deck may ask of such a node, .nodeset, .ic, .step over a capacitor inside, .dc, .temp, a pulse there and back, ic= under uic; by a divider of capacitors by hand, and with a gate
 by the program's own single `.op`.
 
-26 December 2026, 850 draws. Main 4a8c04c9: 44 wrong, diodes between capacitors 19 and transistors that are off 20 of them; 662 right. The islands' program 9ab45f1f: 706 right, 3 wrong. Both refuse the 53 without a point; of 55 the
+26 December 2026, 850 draws. Main 4a8c04c9: 44 wrong, diodes between capacitors 19 and transistors that are off 20 of them; 665 right. The islands' program 9ab45f1f: 706 right, 3 wrong. Both refuse the 53 without a point; of 55 the
 two rises do not agree, and these are not judged. What is left on both: 33 not found, loud, where two currents into a gate's island cancel, or one is nothing at all, `dc 0 ac 1` at a charge amplifier's input too; and 3 a few percent off on
 Meyer's levels, for the run that settles takes long steps: a slow driver's gate stands at 0.952 V, and at 1.040 in fine steps as in ngspice. `asked`: 1,500 draws, all right on both.
 Exit 1: a wrong point, a run that leaves it, a point where there is none, or none where BEFORE has the right one."""
