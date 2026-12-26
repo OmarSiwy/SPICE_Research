@@ -478,7 +478,7 @@ other	invalid/hspice_exponent_scale.sp	accepted, and it must be refused; ngspice
 other	invalid/hspice_percent_operator.sp	accepted, and it must be refused; ngspice 47 answers this deck as we do
 pass	invalid/hspice_unary_not.sp	
 wrong	invalid/hspice_unquoted_expression.sp	accepted, and it must be refused
-pass	invalid/limit_three_args.sp	'limit' takes 2 arguments, not 3
+wrong	invalid/limit_three_args.sp	accepted, and it must be refused; kept: PSpice's by its count of values, for makers' models, and told; plain ngspice 47 says 1.25 for the 0.25 between 0 and 1
 pass	invalid/ltra_card_len.sp	the length of an O stands in its .model, 'len='
 pass	invalid/model_kind_mismatch_refused.sp	this model is another element's
 wrong	invalid/netlist_swept_param_on_analysis.sp	accepted, and it must be refused

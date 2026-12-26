@@ -395,6 +395,7 @@ pub const Evaluator = struct {
             const known = builtin(name) orelse return evaluator.notes.refuse(&evaluator.outline.files, .unknown, place, "no function is called '{s}'", .{written});
             const least, const most = known.takes();
             if (arguments.len < least or arguments.len > most) return evaluator.refuse(place, "'{s}' takes {d} arguments, not {d}", .{ written, least, arguments.len });
+            if (known == .limit and arguments.len == 3) try evaluator.notes.once(&evaluator.outline.files, .expression, place, "limit of three values is PSpice's, the first kept between the other two; ngspice has that in its PSpice mode alone, and otherwise another number without a word");
             for (arguments) |argument| if (isFollowing(argument)) {
                 const into = evaluator.writes orelse return unwritten;
                 return try into.call(evaluator.arena, known, arguments) orelse evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "'{s}' of what follows the circuit is not built", .{written});

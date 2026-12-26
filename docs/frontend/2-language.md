@@ -93,7 +93,7 @@ A value that comes to no number, `{1/0}` or `{sqrt(-4)}`, is refused where it st
 
 `temper` is the circuit's temperature in degrees Celsius.
 
-Makers write their models for PSpice, and its words are read where they mean nothing else: `if(condition, a, b)`, `limit(x, a, b)` with three values, which keeps `x` between the other two, one `&` or `|` for two, and `temp` and `vt` (`kT/q` in volts) where no parameter of yours has the name. No option is needed.
+Makers write their models for PSpice, and its words are read where they mean nothing else: `if(condition, a, b)`, `limit(x, a, b)` with three values, which keeps `x` between the other two (plain ngspice makes another number of it without a word, so it is said), one `&` or `|` for two, and `temp` and `vt` (`kT/q` in volts) where no parameter of yours has the name. No option is needed.
 
 ## Functions of your own
 
