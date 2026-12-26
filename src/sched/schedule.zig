@@ -15,9 +15,8 @@
 //!    its own prerequisites only);
 //! 4. outcomes are per lane (`run`, which asserts none is left pending);
 //! 5. a batch is the unit of placement and every batch of a family reports
-//!    the family's whole `population`, so all of it goes to one side
-//!    (asserted in `build` against the lanes its batches sum to);
-//! 6. lanes are in row order, whatever order rows became ready (asserted).
+//!    the family's whole `population`, so all of it goes to one side;
+//! 6. lanes are in row order, whatever order rows became ready.
 //! Cites: build brief 4.8; ESpice `src/analysis/session_sched.zig` (`gather`,
 //! `peerOf`, `nextReady`) and `docs/perf_research/15-design-sweeps.md`
 //! section 7 (docs/PROVENANCE.md).
@@ -186,7 +185,7 @@ pub const Schedule = struct {
             batch_population[into] = if (limits.forms_lane_batches[queries[row].analysis]) population[queries[row].analysis] else 1;
         }
 
-        const schedule: Schedule = .{
+        return .{
             .arena = arena,
             .wave_starts = wave_starts,
             .batch_starts = batch_starts,
@@ -197,12 +196,6 @@ pub const Schedule = struct {
             .prerequisite_starts = needs.starts,
             .prerequisites = needs.items,
         };
-        if (std.debug.runtime_safety) {
-            const lanes_seen = try scratch.alloc(u32, limits.forms_lane_batches.len);
-            @memset(lanes_seen, 0);
-            schedule.assertLanesIndependent(queries, waves.of_row, limits.forms_lane_batches, lanes_seen);
-        }
-        return schedule;
     }
 
     /// Frees every slice of the schedule. Invalidates every `Batch` it returned.
@@ -275,50 +268,6 @@ pub const Schedule = struct {
         const lane = schedule.lane_of[query.index()];
         assert(schedule.lanes[lane] == query);
         return lane;
-    }
-
-    // ---- private ----
-
-    /// The rules of the file header that a finished schedule can be checked
-    /// for: every row once, a wave after all its prerequisites, one analysis
-    /// per batch, lanes ascending, and every batch of an analysis reporting
-    /// the rows its batches sum to. `lanes_seen` is scratch, a zero an analysis.
-    fn assertLanesIndependent(
-        schedule: Schedule,
-        queries: []const core.Query,
-        wave_of_row: []const u32,
-        forms_lane_batches: []const bool,
-        lanes_seen: []u32,
-    ) void {
-        assert(schedule.lanes.len == queries.len);
-        for (0..schedule.waveCount()) |wave_index| {
-            const block = schedule.wave(@intCast(wave_index));
-            for (block.first..block.end) |batch_index| {
-                const view = schedule.batch(.from(batch_index));
-                for (view.lanes, 0..) |lane, position| {
-                    const row = lane.index();
-                    assert(wave_of_row[row] == wave_index);
-                    assert(queries[row].analysis == view.analysis);
-                    if (position > 0) assert(view.lanes[position - 1].index() < row);
-                    for (schedule.prerequisitesOf(lane)) |needed| assert(wave_of_row[needed.index()] < wave_index);
-                }
-            }
-        }
-
-        // Rule 5: the population is counted from the rows; the lanes are summed here from the batches.
-        for (0..schedule.batchCount()) |batch_index| {
-            const view = schedule.batch(.from(batch_index));
-            lanes_seen[view.analysis] += @intCast(view.lanes.len);
-        }
-        for (0..schedule.batchCount()) |batch_index| {
-            const view = schedule.batch(.from(batch_index));
-            if (forms_lane_batches[view.analysis]) {
-                assert(view.population == lanes_seen[view.analysis]);
-            } else {
-                assert(view.population == 1);
-                assert(view.lanes.len == 1);
-            }
-        }
     }
 };
 

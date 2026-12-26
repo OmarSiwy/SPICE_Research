@@ -231,7 +231,9 @@ fn buildAndFree(gpa: Allocator) !void {
 }
 
 /// The wave and the family population of every planned row when the session
-/// is requested in `order`.
+/// is requested in `order`. Fails on a schedule that breaks a rule of its file's header: every row once,
+/// a wave after all its prerequisites, one analysis a batch, lanes ascending, and every
+/// batch of a family reporting the lanes that its batches sum to.
 fn shapeOf(gpa: Allocator, planned: []const Planned, order: []const u32) ![]Shape {
     const count: u32 = @intCast(planned.len);
     var requests: sched.Requests = try .init(gpa, .{ .queries_max = count, .edges_max = 2 * count });
@@ -244,13 +246,24 @@ fn shapeOf(gpa: Allocator, planned: []const Planned, order: []const u32) ![]Shap
 
     const by_id = try gpa.alloc(Shape, count);
     defer gpa.free(by_id);
+    @memset(by_id, .{ .wave = std.math.maxInt(u32), .population = 0 });
+    var lanes_seen: [forms_lane_batches.len]u32 = @splat(0);
     for (0..schedule.waveCount()) |wave_index| {
         const block = schedule.wave(@intCast(wave_index));
         for (block.first..block.end) |batch_index| {
             const batch = schedule.batch(.from(batch_index));
-            for (batch.lanes) |lane| by_id[lane.index()] = .{ .wave = @intCast(wave_index), .population = batch.population };
+            lanes_seen[batch.analysis] += @intCast(batch.lanes.len);
+            try testing.expect(forms_lane_batches[batch.analysis] or batch.lanes.len == 1);
+            for (batch.lanes, 0..) |lane, position| {
+                try testing.expectEqual(batch.analysis, requests.rows.items[lane.index()].analysis);
+                try testing.expect(position == 0 or batch.lanes[position - 1].index() < lane.index());
+                try testing.expectEqual(0, by_id[lane.index()].population);
+                for (schedule.prerequisitesOf(lane)) |needed| try testing.expect(by_id[needed.index()].wave < wave_index);
+                by_id[lane.index()] = .{ .wave = @intCast(wave_index), .population = batch.population };
+            }
         }
     }
+    for (requests.rows.items, by_id) |row, seen| try testing.expectEqual(if (forms_lane_batches[row.analysis]) lanes_seen[row.analysis] else 1, seen.population);
     const shape = try gpa.alloc(Shape, count);
     for (ids, shape) |id, *slot| slot.* = by_id[id.index()];
     return shape;
