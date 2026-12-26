@@ -25,6 +25,10 @@ truth. Of the noise one of eight is silent, one note is needless, and a chain of
 
 So a noise has a measure of its own since, by the spectrum of that sum's terms (`pnoise.zig`). `rough.py PROGRAM second`
 judges it on ten circuits that were not run before it stood, by the same three lines, for the noise alone.
+
+Both missed, and a fault of this script came out after them: it took the last letter of `100meg` for giga, so that the signal
+stood at 13 times the clock and not at 0.013 of it, wherever the clock is one of megahertz. What the two runs say holds for
+such a signal. The measures were not built, so they were not run again; what took their place is judged by `settled.py`.
 """
 import math
 import os
@@ -76,6 +80,13 @@ SECOND = {
     "a follower that turns off": (B4 + "vdd vdd 0 1.8\nvg g 0 dc 0.9 sin(0.9 0.8 100meg) ac 1\nm1 vdd g o 0 n w=10u l=0.2u\nr1 o 0 5k\nc1 o 0 0.2p\n", "100meg", "o", "vg"),
     "a pump of two diodes": (DI + "v1 a 0 sin(0 2 10meg)\nvd in 0 1 ac 1\nri in i 100\nd1 i x d\nc1 a x 10p\nd2 x o d\nc2 o 0 20p\nr1 o 0 10k\n", "10meg", "o", "vd"),
 }
+
+
+def hertz_of(tone):
+    """`100meg` or `1g` in hertz."""
+    return float(re.match("[0-9]+", tone)[0]) * (1e6 if tone.endswith("meg") else 1e9)
+
+
 TOLD = re.compile(r"about ([0-9.e+-]+) of")
 
 
@@ -97,7 +108,7 @@ def tables(path):
 
 def run(program, body, tone, output, source, harmonics):
     """The sidebands, the noise and what each card was told, or why there are none."""
-    hertz = f"{0.013 * {'g': 1e9, 'e': 1e6}[tone[-1]] * float(re.match('[0-9]+', tone)[0]):g}"
+    hertz = f"{0.013 * hertz_of(tone):g}"
     text = f"rough\n{body}.hb {tone} {harmonics}\n.hbac lin 1 {hertz} {hertz}\n.hbnoise v({output}) {source} lin 1 {hertz} {hertz}\n.end\n"
     with tempfile.TemporaryDirectory(dir="/dev/shm") as folder:
         deck, raw = f"{folder}/d.cir", f"{folder}/o.raw"
