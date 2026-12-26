@@ -3,7 +3,7 @@
 OURS=<circuit-spice> BEFORE=<circuit-spice of main> [SECONDS_MAX=100] coverage.py [part of a name]...     some minutes at six at once; a deck that BEFORE does not end in time is not compared, and is named
 The ledger's lines hold 66 of them by the driver. The oracle is BEFORE. The last line says how many were compared, how many are other, and how many gave no answer.
 Exit 1: other bytes, another exit code, or nothing compared."""
-import collections, hashlib, importlib.util, os, resource, signal, subprocess, sys, tempfile
+import collections, hashlib, importlib.util, os, re, resource, signal, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 OWN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -24,7 +24,8 @@ def run(program, deck):
         done = subprocess.run([program, deck, "out=out.data", "threads=1"], cwd=folder, capture_output=True, preexec_fn=bound)
         if done.returncode in (-signal.SIGKILL, -signal.SIGXCPU):
             return "late", ""
-        text = hashlib.sha1(done.stdout + done.stderr)
+        # Not how long it will take and on how many at a time: that is the machine's, as it is just now.
+        text = hashlib.sha1(re.sub(rb"(?m)^(about|between|up to) .*$", b"", done.stdout + done.stderr))
         for name in sorted(os.listdir(folder)):
             text.update(open(os.path.join(folder, name), "rb").read())
         return done.returncode, text.hexdigest()[:10], (done.stdout + done.stderr)[-120:]
