@@ -202,7 +202,7 @@ def counts(old, new, asked):
             continue
         said = [f"{key} {a['counts'].get(key)} to {b['counts'].get(key)}" for key in sorted({*a["counts"], *b["counts"]}) if a["counts"].get(key) != b["counts"].get(key)]
         uncounted = line["held"] or a["instructions"] is None
-        more, room = 0 if uncounted else b["instructions"] / a["instructions"] - 1, max(b["memory"], SMALL) / max(a["memory"], SMALL) - 1
+        more, room = 0 if uncounted else b["instructions"] / a["instructions"] - 1, 0 if line["card"] else max(b["memory"], SMALL) / max(a["memory"], SMALL) - 1  # beside a card most of it is its driver's, and moves by a tenth
         said += [f"answers {a['answers']} to {b['answers']}"] * (a["answers"] != b["answers"])
         if not line["held"]:
             said += [f"memory {a['memory']:.0f} to {b['memory']:.0f} MB"] * (abs(room) > ROOM) + ["ask the clock"] * (abs(more) > MORE)

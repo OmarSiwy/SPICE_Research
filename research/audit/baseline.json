@@ -1,9 +1,9 @@
 {
- "commit": "333f28dc2d316923f4fcc1f1b78e3637058aeaf3",
+ "commit": "5e077ba483a97c79af7d95af632dfef1ab52f1a3",
  "lines": {
   "typed.small": {
-   "instructions": 132661689,
-   "memory": 17.17578125,
+   "instructions": 132647903,
+   "memory": 17.28125,
    "counts": {
     "prints": "88871d56a102",
     "exit": 0
@@ -11,26 +11,26 @@
    "answers": "dfbfa96616d7"
   },
   "typed.monte_carlo": {
-   "instructions": 7772309452,
-   "memory": 17.203125,
+   "instructions": 7773169225,
+   "memory": 17.0234375,
    "counts": {
-    "prints": "a03b9322a6b2",
+    "prints": "a6f5a57884ac",
     "exit": 0
    },
    "answers": "5f7d33002064"
   },
   "typed.step": {
-   "instructions": 2744104299,
-   "memory": 16.81640625,
+   "instructions": 2745477140,
+   "memory": 17.43359375,
    "counts": {
-    "prints": "f032805014b5",
+    "prints": "febb4cdca0e2",
     "exit": 0
    },
    "answers": "e6bccaa72aad"
   },
   "typed.kit": {
-   "instructions": 168882199,
-   "memory": 24.32421875,
+   "instructions": 169482415,
+   "memory": 26.1484375,
    "counts": {
     "prints": "27035d22f21e",
     "exit": 0
@@ -38,8 +38,8 @@
    "answers": "e5da5d80cb06"
   },
   "typed.rare": {
-   "instructions": 4124428,
-   "memory": 17.23828125,
+   "instructions": 3972281,
+   "memory": 17.53125,
    "counts": {
     "prints": "6575b68e71ef",
     "exit": 0
@@ -47,8 +47,8 @@
    "answers": "4131f70e7cae"
   },
   "typed.periodic": {
-   "instructions": 17111205,
-   "memory": 16.9375,
+   "instructions": 16958075,
+   "memory": 17.35546875,
    "counts": {
     "prints": "498283fde3bd",
     "exit": 0
@@ -56,8 +56,8 @@
    "answers": "e97cf44f7839"
   },
   "typed.balance": {
-   "instructions": 111283073,
-   "memory": 17.1171875,
+   "instructions": 111243556,
+   "memory": 17.58984375,
    "counts": {
     "prints": "8295be029fa1",
     "exit": 0
@@ -65,8 +65,8 @@
    "answers": "d5a2cb833f32"
   },
   "typed.poles": {
-   "instructions": 76105611,
-   "memory": 17.1953125,
+   "instructions": 75955070,
+   "memory": 17.23046875,
    "counts": {
     "prints": "1554472b6f4b",
     "exit": 0
@@ -74,8 +74,8 @@
    "answers": "81395a20d084"
   },
   "typed.instants": {
-   "instructions": 3380908016,
-   "memory": 17.33203125,
+   "instructions": 3380753021,
+   "memory": 17.4453125,
    "counts": {
     "prints": "92bf88a28fd8",
     "exit": 0
@@ -83,8 +83,8 @@
    "answers": "5a2776eea235"
   },
   "typed.measured": {
-   "instructions": 8066494459,
-   "memory": 98.609375,
+   "instructions": 8079356541,
+   "memory": 99.19921875,
    "counts": {
     "prints": "07a9f6144dd7",
     "exit": 0
@@ -92,8 +92,8 @@
    "answers": "853643529150"
   },
   "typed.cards": {
-   "instructions": 611796767,
-   "memory": 17.18359375,
+   "instructions": 613115377,
+   "memory": 16.94140625,
    "counts": {
     "prints": "0860be17de15",
     "exit": 0
@@ -101,8 +101,8 @@
    "answers": "a29da1d39323"
   },
   "typed.coils": {
-   "instructions": 69858236,
-   "memory": 17.12109375,
+   "instructions": 70115546,
+   "memory": 17.1484375,
    "counts": {
     "prints": "7ea18c1b17c0",
     "exit": 0
@@ -110,8 +110,8 @@
    "answers": "1af311bc6a53"
   },
   "typed.vias": {
-   "instructions": 54591488,
-   "memory": 17.1875,
+   "instructions": 54891955,
+   "memory": 17.4453125,
    "counts": {
     "prints": "3e4233ea6f6d",
     "exit": 0
@@ -119,17 +119,35 @@
    "answers": "39bf3bb398b1"
   },
   "typed.switches": {
-   "instructions": 3390375071,
-   "memory": 143.1875,
+   "instructions": 3390354743,
+   "memory": 143.41015625,
    "counts": {
     "prints": "52cd62403685",
     "exit": 0
    },
    "answers": "9507460ab0f8"
   },
+  "typed.lines": {
+   "instructions": 1100680634,
+   "memory": 20.19140625,
+   "counts": {
+    "prints": "8719eb6d2c66",
+    "exit": 0
+   },
+   "answers": "331ec127eb69"
+  },
+  "typed.network": {
+   "instructions": 1085634795,
+   "memory": 32.58203125,
+   "counts": {
+    "prints": "c519ac31c521",
+    "exit": 0
+   },
+   "answers": "0bd062fdbde9"
+  },
   "typed.names": {
-   "instructions": 74840532,
-   "memory": 17.34375,
+   "instructions": 74743209,
+   "memory": 17.3125,
    "counts": {
     "prints": "b679c1f57ba8",
     "exit": 0
@@ -137,8 +155,8 @@
    "answers": "fa83b8bd6741"
   },
   "typed.found": {
-   "instructions": 8197432148,
-   "memory": 67.109375,
+   "instructions": 8209884642,
+   "memory": 68.19140625,
    "counts": {
     "prints": "3b199074e512",
     "exit": 0
@@ -146,8 +164,8 @@
    "answers": "e254e62d875a"
   },
   "typed.measured, raw": {
-   "instructions": 6547172702,
-   "memory": 97.51171875,
+   "instructions": 6560047458,
+   "memory": 98.90625,
    "counts": {
     "prints": "07a9f6144dd7",
     "exit": 0
@@ -155,8 +173,8 @@
    "answers": "8c811a0e16fa"
   },
   "typed.logic_10k_awake.tran": {
-   "instructions": 5357289711,
-   "memory": 41.46484375,
+   "instructions": 5357158830,
+   "memory": 42.69921875,
    "counts": {
     "prints": "33300b66dc69",
     "exit": 0
@@ -164,8 +182,8 @@
    "answers": "4a3c8fbc1eb8"
   },
   "typed.logic_1k.tran": {
-   "instructions": 1688162955,
-   "memory": 18.78125,
+   "instructions": 1688043515,
+   "memory": 19.76953125,
    "counts": {
     "prints": "73b638b68949",
     "exit": 0
@@ -173,8 +191,8 @@
    "answers": "6cfb6e484024"
   },
   "typed.grid_1m.op": {
-   "instructions": 66597923528,
-   "memory": 3942.79296875,
+   "instructions": 66642696339,
+   "memory": 3944.90234375,
    "counts": {
     "prints": "72f3c8896fb8",
     "exit": 0
@@ -182,8 +200,8 @@
    "answers": "ce1f868db07b"
   },
   "typed.opamp_two_stage.op": {
-   "instructions": 2658298,
-   "memory": 17.07421875,
+   "instructions": 2509678,
+   "memory": 17.21484375,
    "counts": {
     "prints": "55cc9dda8df9",
     "exit": 0
@@ -191,8 +209,8 @@
    "answers": "3975f6faa652"
   },
   "typed.filter_bank_1k.noise": {
-   "instructions": 360131385,
-   "memory": 42.01171875,
+   "instructions": 360024182,
+   "memory": 42.82421875,
    "counts": {
     "prints": "ddc49fd74468",
     "exit": 0
@@ -200,8 +218,8 @@
    "answers": "1c4adebd7619"
   },
   "typed.sense_amp_column.tran": {
-   "instructions": 4535098652,
-   "memory": 66.19921875,
+   "instructions": 4535297271,
+   "memory": 67.234375,
    "counts": {
     "prints": "11eef720422b",
     "exit": 0
@@ -210,7 +228,7 @@
   },
   "digital_pll, 4 workers": {
    "instructions": null,
-   "memory": 35.63671875,
+   "memory": 34.9453125,
    "counts": {
     "unknowns": "4163,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -225,7 +243,7 @@
   },
   "logic_10k, 4 workers": {
    "instructions": null,
-   "memory": 44.484375,
+   "memory": 44.75,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -240,7 +258,7 @@
   },
   "logic_1k, 4 workers": {
    "instructions": null,
-   "memory": 17.47265625,
+   "memory": 17.28125,
    "counts": {
     "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -255,7 +273,7 @@
   },
   "tran_chain_10k, 4 workers": {
    "instructions": null,
-   "memory": 24.19921875,
+   "memory": 23.953125,
    "counts": {
     "unknowns": "5004,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -269,7 +287,7 @@
   },
   "mesh_600, 4 workers": {
    "instructions": null,
-   "memory": 18.53125,
+   "memory": 17.66796875,
    "counts": {
     "unknowns": "2200,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -284,7 +302,7 @@
   },
   "dc_sweep_1024.dc, 4 workers": {
    "instructions": null,
-   "memory": 17.0546875,
+   "memory": 17.515625,
    "counts": {
     "unknowns": "54,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -298,7 +316,7 @@
   },
   "logic_10k, 16 workers": {
    "instructions": null,
-   "memory": 48.24609375,
+   "memory": 48.4375,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -312,8 +330,8 @@
    "answers": "3b9015b74006"
   },
   "logic_1k_flipflop.tran": {
-   "instructions": 1573457149,
-   "memory": 16.8828125,
+   "instructions": 1573301825,
+   "memory": 17.1015625,
    "counts": {
     "unknowns": "542,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -328,7 +346,7 @@
   },
   "logic_1k, window": {
    "instructions": null,
-   "memory": 27.984375,
+   "memory": 28.53125,
    "counts": {
     "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -342,7 +360,7 @@
   },
   "ring_1k, window": {
    "instructions": null,
-   "memory": 19.0703125,
+   "memory": 18.17578125,
    "counts": {
     "unknowns": "490,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -355,8 +373,8 @@
    "answers": "cd698f6ae38e"
   },
   "logic_1k, window on one": {
-   "instructions": 5092948373,
-   "memory": 28.0234375,
+   "instructions": 5092790557,
+   "memory": 28.44921875,
    "counts": {
     "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -369,8 +387,8 @@
    "answers": "eda2b2f89866"
   },
   "ring_1k, window on one": {
-   "instructions": 1267488886,
-   "memory": 18.2109375,
+   "instructions": 1267316980,
+   "memory": 18.19921875,
    "counts": {
     "unknowns": "490,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -383,8 +401,8 @@
    "answers": "cd698f6ae38e"
   },
   "mesh_600, torn": {
-   "instructions": 1737349197,
-   "memory": 17.07421875,
+   "instructions": 1737179182,
+   "memory": 17.52734375,
    "counts": {
     "unknowns": "2200,       whole                        exact      does not apply here",
     "status": "complete",
@@ -398,8 +416,8 @@
    "answers": "a6ef2f7d5067"
   },
   "mesh_100, dense": {
-   "instructions": 45931614816,
-   "memory": 17.16015625,
+   "instructions": 45931439379,
+   "memory": 17.37109375,
    "counts": {
     "unknowns": "420,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -412,8 +430,8 @@
    "answers": "c46b66846f84"
   },
   "logic_1k, bit-equal": {
-   "instructions": 2562960034,
-   "memory": 17.17578125,
+   "instructions": 2569888930,
+   "memory": 17.5078125,
    "counts": {
     "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -427,8 +445,8 @@
    "answers": "96ec1658e230"
   },
   "dc_sweep_1024.dc, cold": {
-   "instructions": 233926997,
-   "memory": 35.53515625,
+   "instructions": 233744830,
+   "memory": 35.1640625,
    "counts": {
     "unknowns": "54,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -441,8 +459,8 @@
    "answers": "0719d4ad5158"
   },
   "op_chain_1k.op, waves": {
-   "instructions": 12894988,
-   "memory": 16.80859375,
+   "instructions": 12709734,
+   "memory": 17.36328125,
    "counts": {
     "unknowns": "504,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -455,8 +473,8 @@
    "answers": "27fe0d8ff871"
   },
   "logic_1k, torn": {
-   "instructions": 2310872826,
-   "memory": 17.2421875,
+   "instructions": 2310732059,
+   "memory": 16.93359375,
    "counts": {
     "unknowns": "541,       whole                        exact      does not apply here",
     "status": "complete",
@@ -470,8 +488,8 @@
    "answers": "c06a1525dbb9"
   },
   "ecl_chain_1k.tran": {
-   "instructions": 6092677644,
-   "memory": 17.203125,
+   "instructions": 6113404246,
+   "memory": 17.125,
    "counts": {
     "unknowns": "4348,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -484,8 +502,8 @@
    "answers": "10e77efd0e47"
   },
   "logic_10k_mos1.tran": {
-   "instructions": 17300278947,
-   "memory": 66.59765625,
+   "instructions": 17376152833,
+   "memory": 66.60546875,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -499,8 +517,8 @@
    "answers": "cb4ca773b59b"
   },
   "jge.tran": {
-   "instructions": 8489129215,
-   "memory": 16.9921875,
+   "instructions": 8482858428,
+   "memory": 17.29296875,
    "counts": {
     "unknowns": "243,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -513,8 +531,8 @@
    "answers": "7192048e8e8f"
   },
   "charge_pump.tran": {
-   "instructions": 1437964622,
-   "memory": 17.0390625,
+   "instructions": 1440089545,
+   "memory": 17.328125,
    "counts": {
     "unknowns": "28,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -527,8 +545,8 @@
    "answers": "98333d13173c"
   },
   "digital_pll": {
-   "instructions": 5162773305,
-   "memory": 33.4609375,
+   "instructions": 5162622330,
+   "memory": 33.70703125,
    "counts": {
     "unknowns": "4163,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -542,8 +560,8 @@
    "answers": "8c1771959f91"
   },
   "sram_10k.tran": {
-   "instructions": 5068164535,
-   "memory": 30.78515625,
+   "instructions": 5067997134,
+   "memory": 31.0,
    "counts": {
     "unknowns": "3454,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -557,8 +575,8 @@
    "answers": "b120682e09ad"
   },
   "logic_1k.tran": {
-   "instructions": 1574574300,
-   "memory": 17.2890625,
+   "instructions": 1574417010,
+   "memory": 17.3125,
    "counts": {
     "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -572,8 +590,8 @@
    "answers": "fd43b2c69d32"
   },
   "logic_10k.tran": {
-   "instructions": 3109089466,
-   "memory": 42.73046875,
+   "instructions": 3108925169,
+   "memory": 42.578125,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -587,8 +605,8 @@
    "answers": "894b1a79127b"
   },
   "tran_chain_10k.tran": {
-   "instructions": 2395497063,
-   "memory": 23.48046875,
+   "instructions": 2395328431,
+   "memory": 23.515625,
    "counts": {
     "unknowns": "5004,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -600,9 +618,23 @@
    },
    "answers": "40fa2542f23b"
   },
+  "tran_chain_10k, rail": {
+   "instructions": 4206379277,
+   "memory": 25.58203125,
+   "counts": {
+    "unknowns": "5005,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "595",
+    "steps": "accepted 231 rejected 0 iterations 595 factors 595 rounds 595 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 10000 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "e54e8f942b14"
+  },
   "dc_sweep_1024.dc": {
-   "instructions": 242711125,
-   "memory": 17.18359375,
+   "instructions": 242523554,
+   "memory": 17.28125,
    "counts": {
     "unknowns": "54,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -615,8 +647,8 @@
    "answers": "36abf47ab4fb"
   },
   "schmitfast.dc": {
-   "instructions": 101391301,
-   "memory": 17.14453125,
+   "instructions": 101192381,
+   "memory": 17.58984375,
    "counts": {
     "unknowns": "19,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -629,8 +661,8 @@
    "answers": "1185723d2026"
   },
   "ladder_20.tran": {
-   "instructions": 2435162,
-   "memory": 17.12890625,
+   "instructions": 2253467,
+   "memory": 17.28125,
    "counts": {
     "unknowns": "22,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -642,8 +674,8 @@
    "answers": "b6e92f97ba9f"
   },
   "opamp_macromodel.ac": {
-   "instructions": 1671757,
-   "memory": 16.90234375,
+   "instructions": 1485840,
+   "memory": 17.26171875,
    "counts": {
     "unknowns": "14,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -656,8 +688,8 @@
    "answers": "7e6db16f01a5"
   },
   "dc_sweep_64.dc": {
-   "instructions": 23447418,
-   "memory": 17.1796875,
+   "instructions": 23260976,
+   "memory": 16.67578125,
    "counts": {
     "unknowns": "54,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -670,8 +702,8 @@
    "answers": "9f1ea5421192"
   },
   "rlc.tran": {
-   "instructions": 1677008,
-   "memory": 17.40234375,
+   "instructions": 1492933,
+   "memory": 17.5078125,
    "counts": {
     "unknowns": "5,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -684,8 +716,8 @@
    "answers": "3fbbdfcd0ab2"
   },
   "op_mesh_1k_shuffled.op": {
-   "instructions": 142423982,
-   "memory": 17.2578125,
+   "instructions": 142249341,
+   "memory": 17.14453125,
    "counts": {
     "unknowns": "3940,       whole                        exact      a supply mesh may be torn out of the whole matrix",
     "status": "complete",
@@ -699,8 +731,8 @@
    "answers": "9caef0180c4f"
   },
   "opamp_two_stage.op": {
-   "instructions": 1731778,
-   "memory": 17.1328125,
+   "instructions": 1545358,
+   "memory": 17.53125,
    "counts": {
     "unknowns": "10,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -713,8 +745,8 @@
    "answers": "ccc275c48024"
   },
   "ac_cs_1001.ac": {
-   "instructions": 3941046,
-   "memory": 17.26171875,
+   "instructions": 3754942,
+   "memory": 17.26953125,
    "counts": {
     "unknowns": "5,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -727,8 +759,8 @@
    "answers": "c9196f054e75"
   },
   "op_chain_100.op": {
-   "instructions": 2099384,
-   "memory": 16.80078125,
+   "instructions": 1913159,
+   "memory": 17.5234375,
    "counts": {
     "unknowns": "54,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -741,8 +773,8 @@
    "answers": "e7922f9109f0"
   },
   "jfet_preamp.op": {
-   "instructions": 903033,
-   "memory": 17.15234375,
+   "instructions": 716923,
+   "memory": 17.34375,
    "counts": {
     "unknowns": "16,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -755,8 +787,8 @@
    "answers": "eb245f9a389e"
   },
   "ldo_load_step.op": {
-   "instructions": 1203194,
-   "memory": 17.125,
+   "instructions": 1016968,
+   "memory": 17.4296875,
    "counts": {
     "unknowns": "13,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -769,8 +801,8 @@
    "answers": "ffc6ab884440"
   },
   "mesh_100.tran": {
-   "instructions": 173825434,
-   "memory": 16.87109375,
+   "instructions": 173647832,
+   "memory": 17.40625,
    "counts": {
     "unknowns": "420,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -784,8 +816,8 @@
    "answers": "7b7d844af057"
   },
   "sampler_100_t50.tran": {
-   "instructions": 74748916,
-   "memory": 17.3125,
+   "instructions": 74575594,
+   "memory": 17.44140625,
    "counts": {
     "unknowns": "66,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -798,8 +830,8 @@
    "answers": "23a5d14a0f7a"
   },
   "gilbert_mixer.noise": {
-   "instructions": 1953548,
-   "memory": 17.27734375,
+   "instructions": 1767332,
+   "memory": 17.296875,
    "counts": {
     "unknowns": "37,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -812,8 +844,8 @@
    "answers": "4c188257a868"
   },
   "opamp_two_stage.noise": {
-   "instructions": 2214899,
-   "memory": 17.21484375,
+   "instructions": 2028632,
+   "memory": 17.4609375,
    "counts": {
     "unknowns": "10,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -826,8 +858,8 @@
    "answers": "e15799e38824"
   },
   "mesh_16.tran": {
-   "instructions": 39400040,
-   "memory": 17.265625,
+   "instructions": 39221382,
+   "memory": 17.49609375,
    "counts": {
     "unknowns": "76,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -841,8 +873,8 @@
    "answers": "62c198234b72"
   },
   "op_mesh_1k.op": {
-   "instructions": 121530571,
-   "memory": 17.28515625,
+   "instructions": 121352022,
+   "memory": 17.2265625,
    "counts": {
     "unknowns": "3940,       whole                        exact      a supply mesh may be torn out of the whole matrix",
     "status": "complete",
@@ -856,8 +888,8 @@
    "answers": "b757854cdc7f"
   },
   "rc.tran": {
-   "instructions": 1477724,
-   "memory": 17.1796875,
+   "instructions": 1293302,
+   "memory": 17.28125,
    "counts": {
     "unknowns": "3,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -869,8 +901,8 @@
    "answers": "ba7c7c2d29e4"
   },
   "lna_sige.op": {
-   "instructions": 1702938,
-   "memory": 17.1640625,
+   "instructions": 1516612,
+   "memory": 17.05859375,
    "counts": {
     "unknowns": "36,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -883,8 +915,8 @@
    "answers": "e39f6e583b72"
   },
   "ldo_load_step.ac": {
-   "instructions": 3040887,
-   "memory": 17.2578125,
+   "instructions": 2854519,
+   "memory": 17.22265625,
    "counts": {
     "unknowns": "13,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -897,8 +929,8 @@
    "answers": "0ad65b27c91d"
   },
   "mcnc_rca.tran": {
-   "instructions": 17594639,
-   "memory": 17.15234375,
+   "instructions": 17420428,
+   "memory": 17.23828125,
    "counts": {
     "unknowns": "32,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -911,8 +943,8 @@
    "answers": "d46ebb81be99"
   },
   "gm17.tran": {
-   "instructions": 34085247,
-   "memory": 16.9296875,
+   "instructions": 33897623,
+   "memory": 17.22265625,
    "counts": {
     "unknowns": "148,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -925,8 +957,8 @@
    "answers": "b4cfd2749588"
   },
   "grid_ac_1k.ac": {
-   "instructions": 213758020,
-   "memory": 17.26953125,
+   "instructions": 213574652,
+   "memory": 17.12109375,
    "counts": {
     "unknowns": "1060,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -939,8 +971,8 @@
    "answers": "0b3b40797abf"
   },
   "tran_post_200_shuffled.tran": {
-   "instructions": 280456025,
-   "memory": 17.0234375,
+   "instructions": 280279462,
+   "memory": 17.3125,
    "counts": {
     "unknowns": "1094,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -953,8 +985,8 @@
    "answers": "28133e12957f"
   },
   "sense_amp_column.op": {
-   "instructions": 315908874,
-   "memory": 17.2890625,
+   "instructions": 315732689,
+   "memory": 17.3359375,
    "counts": {
     "unknowns": "4782,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -967,8 +999,8 @@
    "answers": "e59f063cb701"
   },
   "jfet_preamp.noise": {
-   "instructions": 1288650,
-   "memory": 17.29296875,
+   "instructions": 1102401,
+   "memory": 17.45703125,
    "counts": {
     "unknowns": "16,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -981,8 +1013,8 @@
    "answers": "60d8410f7387"
   },
   "ldo_load_step.noise": {
-   "instructions": 1709428,
-   "memory": 17.2421875,
+   "instructions": 1523259,
+   "memory": 17.39453125,
    "counts": {
     "unknowns": "13,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -995,8 +1027,8 @@
    "answers": "ca2e406013af"
   },
   "jfet_preamp.ac": {
-   "instructions": 2144711,
-   "memory": 16.953125,
+   "instructions": 1958494,
+   "memory": 17.25,
    "counts": {
     "unknowns": "16,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -1009,8 +1041,8 @@
    "answers": "9d6c9dc754c3"
   },
   "one_transistor.tran": {
-   "instructions": 3503138,
-   "memory": 16.96875,
+   "instructions": 3320278,
+   "memory": 17.49609375,
    "counts": {
     "unknowns": "6,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1023,8 +1055,8 @@
    "answers": "1c72d389ebdd"
   },
   "adder_monte_carlo.op": {
-   "instructions": 4958421,
-   "memory": 16.72265625,
+   "instructions": 4772467,
+   "memory": 17.28125,
    "counts": {
     "unknowns": "116,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1037,8 +1069,8 @@
    "answers": "6aedd78867c5"
   },
   "bandgap.dc": {
-   "instructions": 10833640,
-   "memory": 17.09765625,
+   "instructions": 10645616,
+   "memory": 17.42578125,
    "counts": {
     "unknowns": "13,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1051,8 +1083,8 @@
    "answers": "c8fafff32d76"
   },
   "snap.tran": {
-   "instructions": 15205020,
-   "memory": 17.015625,
+   "instructions": 15026107,
+   "memory": 17.1875,
    "counts": {
     "unknowns": "10,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1065,8 +1097,8 @@
    "answers": "7fef58a62444"
   },
   "mesh_16_stiff.tran": {
-   "instructions": 39100273,
-   "memory": 17.19921875,
+   "instructions": 38921583,
+   "memory": 17.25390625,
    "counts": {
     "unknowns": "76,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1080,8 +1112,8 @@
    "answers": "2d3e19e73c55"
   },
   "logic_100_t50.tran": {
-   "instructions": 173097461,
-   "memory": 17.1640625,
+   "instructions": 172945089,
+   "memory": 17.15625,
    "counts": {
     "unknowns": "67,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1094,8 +1126,8 @@
    "answers": "2f6acda762f2"
   },
   "tran_post_200.tran": {
-   "instructions": 272890503,
-   "memory": 16.76953125,
+   "instructions": 272713352,
+   "memory": 17.46875,
    "counts": {
     "unknowns": "1094,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1108,8 +1140,8 @@
    "answers": "e196ef556746"
   },
   "logic_1k_ammeter.tran": {
-   "instructions": 1600632616,
-   "memory": 16.94140625,
+   "instructions": 1600531073,
+   "memory": 16.93359375,
    "counts": {
     "unknowns": "543,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1123,8 +1155,8 @@
    "answers": "7faf139bdc2e"
   },
   "logic_1k_resistive.tran": {
-   "instructions": 2917399761,
-   "memory": 16.4765625,
+   "instructions": 2917259625,
+   "memory": 17.4921875,
    "counts": {
     "unknowns": "2633,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1138,8 +1170,8 @@
    "answers": "b4fdb042e4ac"
   },
   "mesh_600.tran": {
-   "instructions": 924904400,
-   "memory": 17.11328125,
+   "instructions": 924731381,
+   "memory": 17.2109375,
    "counts": {
     "unknowns": "2200,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1153,8 +1185,8 @@
    "answers": "0228454efa97"
   },
   "logic_1k_coil.tran": {
-   "instructions": 2377006405,
-   "memory": 17.36328125,
+   "instructions": 2376918738,
+   "memory": 17.37109375,
    "counts": {
     "unknowns": "544,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1168,8 +1200,8 @@
    "answers": "5dac0af3c995"
   },
   "logic_10k_asleep.tran": {
-   "instructions": 2066058704,
-   "memory": 41.98828125,
+   "instructions": 2065892578,
+   "memory": 41.71875,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1183,8 +1215,8 @@
    "answers": "4bfb157f4ab7"
   },
   "logic_10k_awake.tran": {
-   "instructions": 5092735149,
-   "memory": 23.73828125,
+   "instructions": 5092565305,
+   "memory": 23.51953125,
    "counts": {
     "unknowns": "5004,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1197,8 +1229,8 @@
    "answers": "d83f75ed577a"
   },
   "power_grid_ibm.op": {
-   "instructions": 38742919000,
-   "memory": 2801.3515625,
+   "instructions": 38853245771,
+   "memory": 2801.87890625,
    "counts": {
     "unknowns": "2506730,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1211,8 +1243,8 @@
    "answers": "05338c951595"
   },
   "buck_converter.tran": {
-   "instructions": 759658886,
-   "memory": 17.15625,
+   "instructions": 760366362,
+   "memory": 17.234375,
    "counts": {
     "unknowns": "15,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1225,8 +1257,8 @@
    "answers": "5c409e46fc2d"
   },
   "active_filter.tran": {
-   "instructions": 26077236,
-   "memory": 17.04296875,
+   "instructions": 25909052,
+   "memory": 17.52734375,
    "counts": {
     "unknowns": "17,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1239,8 +1271,8 @@
    "answers": "9c47447dce0f"
   },
   "active_filter.ac": {
-   "instructions": 2657015,
-   "memory": 17.3671875,
+   "instructions": 2471059,
+   "memory": 17.44140625,
    "counts": {
     "unknowns": "17,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -1253,8 +1285,8 @@
    "answers": "458194acab13"
   },
   "mosrect.tran": {
-   "instructions": 42971652,
-   "memory": 17.13671875,
+   "instructions": 42806449,
+   "memory": 17.2109375,
    "counts": {
     "unknowns": "22,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1267,8 +1299,8 @@
    "answers": "556af5750721"
   },
   "pump.tran": {
-   "instructions": 18829349,
-   "memory": 16.88671875,
+   "instructions": 18651735,
+   "memory": 17.21875,
    "counts": {
     "unknowns": "6,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1281,8 +1313,8 @@
    "answers": "132a971e2d23"
   },
   "ring.tran": {
-   "instructions": 330576723,
-   "memory": 17.22265625,
+   "instructions": 330394607,
+   "memory": 17.08203125,
    "counts": {
     "unknowns": "87,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1295,8 +1327,8 @@
    "answers": "4b9571a68dcf"
   },
   "cram.tran": {
-   "instructions": 421962882,
-   "memory": 17.01171875,
+   "instructions": 421787682,
+   "memory": 17.4765625,
    "counts": {
     "unknowns": "164,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1309,8 +1341,8 @@
    "answers": "6bd2d9220ceb"
   },
   "toronto.tran": {
-   "instructions": 231825132,
-   "memory": 17.07421875,
+   "instructions": 231611273,
+   "memory": 17.37109375,
    "counts": {
     "unknowns": "152,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1323,8 +1355,8 @@
    "answers": "9de5b7043885"
   },
   "pll_with_loop.tran": {
-   "instructions": 17934201668,
-   "memory": 17.1796875,
+   "instructions": 17935274555,
+   "memory": 17.38671875,
    "counts": {
     "unknowns": "76,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1337,8 +1369,8 @@
    "answers": "df77f9efdc9b"
   },
   "e1480.tran": {
-   "instructions": 98759133,
-   "memory": 17.34765625,
+   "instructions": 98566590,
+   "memory": 17.1875,
    "counts": {
     "unknowns": "204,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1351,8 +1383,8 @@
    "answers": "af784165a80f"
   },
   "clock_tree.tran": {
-   "instructions": 2415537948,
-   "memory": 16.9296875,
+   "instructions": 2415379417,
+   "memory": 17.4453125,
    "counts": {
     "unknowns": "2554,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1366,7 +1398,7 @@
   },
   "digital_pll_use, card": {
    "instructions": null,
-   "memory": 223.24609375,
+   "memory": 225.07421875,
    "counts": {
     "unknowns": "4163,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1380,7 +1412,7 @@
   },
   "logic_10k, card": {
    "instructions": null,
-   "memory": 228.05078125,
+   "memory": 229.02734375,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1394,7 +1426,7 @@
   },
   "layout_rw_start, card": {
    "instructions": null,
-   "memory": 1630.78515625,
+   "memory": 1628.97265625,
    "counts": {
     "unknowns": "153066,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",

@@ -20,12 +20,14 @@ says so: `clock only, by trial 29`. `none needed`: it costs a running program no
 a circuit on which the row's own number was measured, and writes the result into the row. On the word of the ledger's counts alone go only rows that a check or a trial of the ledger holds. A whole pass takes 202 s on the machine at work
 (107 lines, 6 at once, the card's too), so it can follow every step of the cleanup; a set of the cheapest 84 lines took 166 s, for the time goes into starting the programs, and is not kept.
 
-**The baseline** is `research/audit/baseline.json`, of the commit it names; `research/audit/baseline.sh <commit> <file>` records another, and the cleanup starts with one of its own. 
+**The baseline** is `research/audit/baseline.json`, of the commit it names, 5e077ba4 now, 110 lines, counts alone: no clock has been recorded beside it; `research/audit/baseline.sh <commit> <file>` records another, and the cleanup starts with one of its own. 
 
 **How much of `nothing` the ledger would see.** Ten rows were drawn by seed from the 338 that no check held, the card's apart, and taken out one at a time (`trial.py`, 27 to 36), after its lines were fixed: it went red on six. So of such rows it sees some 60%, and with
 ten drawn that may be anything from 31 to 83% (Wilson, 95%). Two of the four missed save waiting between threads and one a line of the cache, which no count can show. The fourth, the rails' lists (35), had no line with a rail: an ideal supply leaves the matrix before
 the ordering. With the supply behind 0.1 ohm its loss costs `tran_chain_10k` 3.75%, and that line is in the ledger now. Eleven rows were passed over because no small edit removes them; for those the share is not known. Red is not
 always slower: without the dense rows kept out (34) three lines had other answers or counts and none cost more.
+
+From 333f28dc to 5e077ba4 no answer moved on any line that both could run, and none grew by half a hundredth but the two named below; `logic_10k_mos1` by 0.44% and `ecl_chain_1k` by 0.34% are the next.
 
 *What the ledger was foretold to say, each written before the merge or the run:*
 
@@ -33,10 +35,10 @@ always slower: without the dense rows kept out (34) three lines had other answer
 |---|---|---|
 | c3acecb9, formulas in `.param` and `.meas` | no answer; the instructions of decks that are mostly reading, `typed.kit` first | no answer, 0 red of 23 typed lines; `typed.cards` first, +0.19%, `typed.kit` +0.09% |
 | 9100cc19, `T`, `O`, `Y` and the start under `uic` | nothing, for no line has either | no answer; **red** on `typed.vias` +0.78% and `typed.coils` +0.53%, 61 and 93 instructions an element, 0.1 ms; which function they go to a sampled profile did not show, and they are accepted as the price. Missed because every deck passes the places where the reader now looks for a line: what a deck does not use it still walks by |
-| bf35f004, noise at any temperature | nothing: at 27 degrees `4 k T` keeps its last bit | |
-| reader-finds, a bin's limits and nodes called ground | no answer and no red; `typed.kit` first, by less than 0.3% | |
+| bf35f004, noise at any temperature | nothing: at 27 degrees `4 k T` keeps its last bit | no answer moved, 0 red |
+| reader-finds, a bin's limits and nodes called ground | no answer and no red; `typed.kit` first, by less than 0.3% | no answer, 0 red of 25 typed lines against 9100cc19; `typed.kit` first, by 0.32% |
 | coils-held, a coupled coil by an F | nothing on the lines there are: none has a `K`. Its deck `coupled` waits in `decks.py`; its line comes with it, or the baseline would hold the slow number | |
-| gate-stray, C18 | no answer and no red: the rule is asked once a climb has failed, and no line of `vs-driver` climbs a rung | |
+| gate-stray, C18 | no answer and no red: the rule is asked once a climb has failed, and no line of `vs-driver` climbs a rung | no answer, 0 red |
 
 **What comes in after the baseline has no guard until it has a line:** whoever adds an optimization adds the line of the
 ledger that goes red without it, sees it red, and records that line into the baseline.

@@ -11,7 +11,8 @@ the DC graph from two probes, rung terms by lists, crossings on dense output, ha
 file replacement, the fold by leaves; the step bound on each device's charges, which is a rule of accuracy; planes sized once; and the four-byte term and the narrow
 rows of the pull's tables, whose own assertions refuse to compile any other size.
 
-A removal keeps the answers right; what it costs is the ledger's to say. `trial.tsv` holds what it said.
+A removal keeps the answers right; what it costs is the ledger's to say. What it said stands in the last column of docs/OPTIMIZATIONS.md: `ledger, by trial <n>`, or `clock only, by trial <n>` where the counts stayed green.
+The others it did not see: 3, 4 and 12 have tests; 15, 18, 19 and 25 bring next to nothing any more (docs/research/16-log.md).
 """
 import os
 import subprocess
@@ -76,7 +77,7 @@ OUT = [
     ("Dense rows kept out of the graph", False, "src/solver/linear/sparse_lu/minimum_degree.zig", "const dense_degree: u32 = @max(16, 10 * root);", "const dense_degree: u32 = @max(16, 10 * root) + 2 * n;"),
     ("Rails' lists amended, not rewritten", False, "src/solver/linear/sparse_lu/independent_sets.zig", ("rail.* = if (degree >= least) count", "count += @intFromBool(degree >= least);"), ("rail.* = if (degree >= least and least > 1 << 31) count", "count += @intFromBool(degree >= least and least > 1 << 31);")),
     ("Text on a cache line", False, "src/frontend/files.zig", '.@"64", ', '.@"1", '),
-    # Of what came in with the lines `T`, `O` and `Y` (9100cc19): each held by a test already, taken out to see the deck `lines` go red.
+    # Of what came in with the lines `T`, `O` and `Y` (9100cc19), each held by a test already. The deck `lines`: +4.69% without 37, no end without 38; 39 it does not see, for it has no held factor.
     ("A line's past forgotten by halves", True, "src/device/assembly/lines.zig", "if (half < 32 or times.items[half + 2] >= time - lines.longest) continue;", "if (times.items.len > 0) continue;"),
     ("A step as far as the wave that arrives is straight", True, "src/device/assembly/lines.zig", "            if (step == horizon) break;", "            if (step > 0) return step;"),
     ("A line's currents out of the held solve", True, "src/run/admission.zig", "    assembly.setMoving(circuit, layout, &stage);\n", ""),
