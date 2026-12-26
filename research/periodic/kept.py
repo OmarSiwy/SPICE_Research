@@ -8,7 +8,7 @@ with the number of answers that break this or have other bytes. The cost needs `
 
 Truth: `.pss` of 4,096 steps, which a `.tran` of many periods must agree with to a thousandth, or the deck is an error. An oscillator is kicked by a current
 there and is compared by the size of its first harmonic. What the check does not see is a node slower than many periods: it keeps the start it was given.
-On b5ca3af2, 26 December 2026: 50 answers, none broken, 0.034 on the median. Behind `.pss` it was tried and is not there."""
+On 8c519727, 26 December 2026: 50 answers, none broken, 0.047 on the median, 12.8 at most. Behind `.pss` it was tried and is not there."""
 import concurrent.futures
 import glob
 import os

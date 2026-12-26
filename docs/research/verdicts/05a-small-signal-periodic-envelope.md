@@ -189,7 +189,7 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Reasoning.** The size of the last harmonic does not part right from wrong, and neither does the largest difference at one instant, a tenth of the swing at a right answer with sharp edges. A look of one step a sample stands for most circuits; 1,024 steps decide where it is not kept, or where a source has more between the samples than in them. A linear circuit whose sources the samples hold needs none.
 - **Assumed; does it still hold?** That what is wrong shows within a period. A node slower than many periods keeps its wrong start: a filter behind a pulse is told by its source at 1.1%, and is itself 27% off.
 - **Improve or reopen.** The slowest decay of the period map would give a slow node its true error.
-- **Evidence.** measured, 26 December 2026: 50 answers, none missed and none told wrongly; 0.034 of the `.hb` on the median of 66, over once on six linear circuits under a pulse, 12.7 at most. [DECISIONS P15](../../DECISIONS.md). Code: `src/analysis/pss.zig`; `research/periodic/kept.py`.
+- **Evidence.** measured, 26 December 2026: 50 answers, none missed and none told wrongly; 0.047 of the `.hb` on the median, over once on five of linear circuits under a pulse, 12.8 at most. [DECISIONS P15](../../DECISIONS.md). Code: `src/analysis/pss.zig`; `research/periodic/kept.py`.
 
 ### period-again-pss The same behind shooting: DISCARDED
 
