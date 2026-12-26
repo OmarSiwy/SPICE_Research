@@ -43,6 +43,8 @@ fn writeString(w: *Io.Writer, s: []const u8) Io.Writer.Error!void {
     try w.writeAll(s);
 }
 
+// ---- tests ----
+
 test "FSDB header, strings and samples" {
     var buf: [256]u8 = undefined;
     var w: Io.Writer = .fixed(&buf);

@@ -72,8 +72,8 @@ cases.
 | `circuit_core` | `src/root.zig` | all of the above except `circuits`, `cases` | re-exports | real |
 | `circuits` | `src/bench/circuits/root.zig` | `core`, `device` | the bench's circuit generators: chain, ring (bare, RC-wired, slow supply), SRAM-like array, toggling flip-flops, RC ladder and mesh, a ripple counter of toggle flip-flops (`digital`), a driven diode ladder (`driven`), a production model's CMOS chain and its inverter chains on two RC supply meshes (`cmos`, `grid`) | real |
 | `bench_cards` | `bench/cards/root.zig` | `circuits` | the `.model` cards of the round-4 BSIM4 deck, one constant per card, for every case and test that names one | real |
-| `measure` | `src/output/measure/root.zig` | `core` | `.meas` evaluation over a result | real, ESpice's, without its device passes (DECISIONS G9) |
-| `output` | `src/output/root.zig` | `core`, `measure` | the writers (raw, CSV, PSF, Touchstone, CITI, SST2, FSDB, print), plots and the session | real, ESpice's, unchanged; no importer yet |
+| `measure` | `src/output/measure/root.zig` | `core` | `.meas` evaluation over a result | real, ESpice's, cut to what the reader has words for (DECISIONS O10) |
+| `output` | `src/output/root.zig` | `core`, `measure` | the writers (raw, CSV, PSF, Touchstone, CITI, SST2, FSDB, print), plots and the session | real, ESpice's, cut to what a deck can reach (DECISIONS O10) |
 | `sched` | `src/sched/root.zig` | `core`, `exec` | the request tables (queries, edges), the schedule (waves, lane batches, symbolic steps), the run; section 13 | real |
 | `plan` | `src/plan/root.zig` | `core`, `exec` | the machine file, problem features, the registered items, the cost model, `place` and the plan; section 14 | real |
 | `forecast` | `src/forecast/root.zig` | `probe`, `plan`, `events`, `solver` | how long a query will take, as a pure function: its rounds from the step rule, the machine's stage rows, the log's records; section 20 | real |
@@ -439,24 +439,16 @@ a plan says the class of each of its choices.
 
 ## 7. The result boundary
 
-`src/output/` is ESpice's output layer, copied less the device passes of `.meas`,
-which the owner had removed on 24 December 2026 (DECISIONS G9). It reads a result
-only through plain data in `core`: `core.Result`, the two schemas, the
-analysis tag `core.query.Kind` and the measure types. An analysis fills
-those and the layer writes them. docs/OUTPUT.md is the note for analysis
-authors: the rules of the table, the writers, the usage.
+`src/output/` began as ESpice's output layer and holds what a deck can reach of
+it (DECISIONS O10). It reads a result only through plain data in `core`:
+`core.Result` and the measure types. An analysis fills the first, the netlist
+reader the others, and the layer writes them. docs/OUTPUT.md is the note for
+analysis authors: the rules of the table, the writers, the usage.
 
-`src/core/root.zig` aliases the sixteen names the layer reads (`Result`,
-`Measured`, `Schema`, `QuerySchema`, `Measure`, `MeasureClause`,
-`MeasureFunc`, `MeasureOp`, `MeasureRef`, `Check`, `Variants`,
-`measure_unset`, `measure_last`, `measure_no_at`, `query`, `sss`) into
-`src/core/boundary.zig`, which re-exports them from six files that came
-from ESpice `src/core/`: `result.zig`, `measure_card.zig`, `query.zig` (cut
-to `Kind`), `variants.zig` (cut out of `deck.zig`), `sss.zig` and
-`normal.zig`. docs/PROVENANCE.md says which are byte-identical and lists
-every changed line. `boundary.zig` and those six files are the `output`
-builder's. The root's test block names `boundary`, so their tests run in
-the `core` test root.
+`src/core/root.zig` aliases the ten names the layer reads (`Result`, `Measure`,
+`MeasureAnalysis`, `MeasureClause`, `MeasureFunc`, `MeasureOp`, `MeasureRef`,
+`measure_unset`, `measure_last`, `measure_no_at`) from `result.zig` and
+`measure_card.zig`.
 
 ### 7.1 Which Newton point each analysis publishes
 

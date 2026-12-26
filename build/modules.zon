@@ -36,7 +36,7 @@
         .{ .name = "periodic", .path = "src/periodic/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "small_signal" } },
         // Many consecutive time steps of one transient iterated together, one a worker.
         .{ .name = "window", .path = "src/window/root.zig", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "assembly", "registry", "vera_abi", "production" } },
-        // ESpice's output layer, copied unchanged (docs/OUTPUT.md). One `measure`
+        // The output layer, once ESpice's (docs/OUTPUT.md). One `measure`
         // test checks its digits against C's snprintf, so `measure` links libc.
         .{ .name = "measure", .path = "src/output/measure/root.zig", .imports = .{"core"}, .link_libc = true },
         .{ .name = "output", .path = "src/output/root.zig", .imports = .{ "core", "measure" } },
