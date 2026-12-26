@@ -156,8 +156,9 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
                 assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
                 while (alone.state.running()) try alone.iterate(gpa, context);
             }
-            // What holds a node elsewhere may be nothing here, and then its charge says where it stands (DECISIONS C18).
-            if (alone.state.verdicts[0] != .converged) strays = try adrift.of(gpa, context.circuit, context.pool, context.site, alone.x);
+            // What holds a node elsewhere may be nothing here, and then its charge says where it stands (DECISIONS C18). Not of a
+            // climb around islands that are held for it: that is one step of finding them, and it would begin itself again.
+            if (alone.state.verdicts[0] != .converged and batch.anchors.items.len == 0) strays = try adrift.of(gpa, context.circuit, context.pool, context.site, alone.x);
         }
         const islands = if (nodes.len > 0) nodes else strays;
         if (alone.state.verdicts[0] != .converged and !holds and islands.len > 0) {
