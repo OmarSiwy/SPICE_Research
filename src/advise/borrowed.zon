@@ -7,13 +7,6 @@
         .host = .{
             .name = "AMD Ryzen 9 3950X 16-Core Processor",
             .cores = .{ .value = 4, .evidence = .measured },
-            .sockets = .{ .value = 1, .evidence = .measured },
-            .numa_nodes = .{ .value = 1, .evidence = .measured },
-            .stream_gigabytes_per_second = .{
-                .value = 23.120397145163135,
-                .evidence = .measured,
-                .sample = .{ .repeats = 5, .spread = 0.025303672086054857 },
-            },
             .factor = .{
                 .nanoseconds_per_pair = .{
                     .value = 0.11334521207284211,
@@ -60,36 +53,6 @@
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.27074235807860264 },
                     },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 2.29,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.27074235807860264 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 2.29,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 1.8995633187772927 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 2.29,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.009170305676855894 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 2.87,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.20209059233449478 },
-                        },
-                    },
                     .evaluate = .{
                         .{
                             .size = 1,
@@ -129,36 +92,6 @@
                         .value = .w1,
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.029411764705882353 },
-                    },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 2.04,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.029411764705882353 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 2.04,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.020098039215686276 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 2.39,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.36401673640167365 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 2.4,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 4.254166666666666 },
-                        },
                     },
                     .evaluate = .{
                         .{
@@ -200,36 +133,6 @@
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 1.4186046511627908 },
                     },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 4.3,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 1.4186046511627908 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 4.3100000000000005,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.21577726218097448 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 4.3,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 1.6767441860465115 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 4.34,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.2073732718894009 },
-                        },
-                    },
                     .evaluate = .{
                         .{
                             .size = 1,
@@ -269,36 +172,6 @@
                         .value = .w8,
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 1.1959096423825755 },
-                    },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 8.73,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.7033218785796106 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 10.22,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.46868884540117417 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 8.73,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.6792668957617412 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 8.6545,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 1.1959096423825755 },
-                        },
                     },
                     .evaluate = .{
                         .{
@@ -340,36 +213,6 @@
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.24241476384110103 },
                     },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 37.289,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.8429027327093781 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 32,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.2203125 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 31.970000000000002,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.24241476384110103 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 33.5145,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.5961897089319548 },
-                        },
-                    },
                     .evaluate = .{
                         .{
                             .size = 1,
@@ -409,36 +252,6 @@
                         .value = .w2,
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.036101083032490974 },
-                    },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 2.7800000000000002,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.03237410071942446 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 2.77,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.036101083032490974 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 2.77,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 1.855595667870036 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 2.77,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.025631768953068592 },
-                        },
                     },
                     .evaluate = .{
                         .{
@@ -480,36 +293,6 @@
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 2.2142857142857144 },
                     },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 1.96,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 2.2142857142857144 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 1.96,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.030612244897959183 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 1.96,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.03571428571428571 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 1.97,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.40609137055837563 },
-                        },
-                    },
                     .evaluate = .{
                         .{
                             .size = 1,
@@ -549,36 +332,6 @@
                         .value = .w1,
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 3.4276923076923076 },
-                    },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 3.25,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 3.4276923076923076 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 3.25,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.20923076923076922 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 3.25,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 2.1843076923076925 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 3.25,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.012307692307692308 },
-                        },
                     },
                     .evaluate = .{
                         .{
@@ -935,36 +688,6 @@
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.05857859933142477 },
                     },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 543.51,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.1023164247207963 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 282.90250000000003,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.05757814087892472 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 157.5285,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.35224737111062443 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 143.73850000000002,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.05857859933142477 },
-                        },
-                    },
                     .evaluate = .{
                         .{
                             .size = 1,
@@ -1004,36 +727,6 @@
                         .value = .w8,
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.23580355287278953 },
-                    },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 554.365,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.3366879222173117 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 269.9175,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.38663295266146136 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 164.018,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.22265239181065494 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 161.1935,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.23580355287278953 },
-                        },
                     },
                     .evaluate = .{
                         .{
@@ -1075,36 +768,6 @@
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.2693573202126525 },
                     },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 943.5260000000001,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.05907415375940885 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 495.1455,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.03942073592509676 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 281.1025,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.08075346181552992 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 262.588,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.2693573202126525 },
-                        },
-                    },
                     .evaluate = .{
                         .{
                             .size = 1,
@@ -1144,36 +807,6 @@
                         .value = .w8,
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.06921097516489368 },
-                    },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 705.3085,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.1378956867810327 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 396.241,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.11566193301551328 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 218.18800000000002,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.04615285900232827 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 202.858,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.06921097516489368 },
-                        },
                     },
                     .evaluate = .{
                         .{
@@ -1215,36 +848,6 @@
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.05879676463182447 },
                     },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 791.4375,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.245752823185659 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 418.856,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.21319737570907424 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 236.317,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.04557860839465633 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 226.37300000000002,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.05879676463182447 },
-                        },
-                    },
                     .evaluate = .{
                         .{
                             .size = 1,
@@ -1284,36 +887,6 @@
                         .value = .w8,
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.05148510713875278 },
-                    },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 747.558,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.24977192405137796 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 423.5265,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.349512958457145 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 241.81300000000002,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.1014833776513256 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 239.29250000000002,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.05148510713875278 },
-                        },
                     },
                     .evaluate = .{
                         .{
@@ -1355,36 +928,6 @@
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.20206963509065506 },
                     },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 812.057,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.09082983091088434 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 454.156,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.07259399853794732 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 265.407,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.054825230683440904 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 253.37800000000001,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.20206963509065506 },
-                        },
-                    },
                     .evaluate = .{
                         .{
                             .size = 1,
@@ -1424,36 +967,6 @@
                         .value = .w4,
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.050653136738240734 },
-                    },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 812.0475,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.15223124263051116 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 448.386,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.2783516880544888 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 249.71800000000002,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.050653136738240734 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 250.50300000000001,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.04251446090465982 },
-                        },
                     },
                     .evaluate = .{
                         .{
@@ -1495,36 +1008,6 @@
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.26513560363566324 },
                     },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 903.1765,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.14168659171269404 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 477.3055,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.14148171349376867 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 272.5775,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.26513560363566324 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 275.307,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.04475004267962674 },
-                        },
-                    },
                     .evaluate = .{
                         .{
                             .size = 1,
@@ -1564,36 +1047,6 @@
                         .value = .w8,
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.2272359092439728 },
-                    },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 938.016,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.09901643468768123 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 493.69,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.07225181794243352 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 285.077,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.03528520364673404 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 274.6925,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.2272359092439728 },
-                        },
                     },
                     .evaluate = .{
                         .{
@@ -1635,36 +1088,6 @@
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.5983001662518699 },
                     },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 955.246,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.017880210961364926 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 515.0605,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.04747015156471909 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 300.147,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.5983001662518699 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 301.83750000000003,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.037636145276845986 },
-                        },
-                    },
                     .evaluate = .{
                         .{
                             .size = 1,
@@ -1704,36 +1127,6 @@
                         .value = .w8,
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.1192767975866791 },
-                    },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 1001.751,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.19368885082221032 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 537.765,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.950331464487276 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 320.562,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.04083453434904948 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 302.322,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.1192767975866791 },
-                        },
                     },
                     .evaluate = .{
                         .{
@@ -1775,36 +1168,6 @@
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.38538838545890486 },
                     },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 802.6080000000001,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.2933399617247772 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 421.331,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.0758785847706435 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 236.37800000000001,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.04534685969083417 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 226.888,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.38538838545890486 },
-                        },
-                    },
                     .evaluate = .{
                         .{
                             .size = 1,
@@ -1844,36 +1207,6 @@
                         .value = .w8,
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.28632457131357114 },
-                    },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 762.773,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.16590650167218818 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 396.892,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.02942866069358919 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 222.798,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.05758579520462482 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 218.633,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.28632457131357114 },
-                        },
                     },
                     .evaluate = .{
                         .{
@@ -1915,36 +1248,6 @@
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.22692242097777435 },
                     },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 1098.5395,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.12874275344673541 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 566.7895,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.025951433468686346 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 351.1415,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.050435508192566245 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 310.767,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.22692242097777435 },
-                        },
-                    },
                     .evaluate = .{
                         .{
                             .size = 1,
@@ -1984,36 +1287,6 @@
                         .value = .w8,
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.4688258357436771 },
-                    },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 1248.923,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.20501504095929052 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 631.569,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.2734111395587814 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 374.3165,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.04261099898080902 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 360.7715,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.4688258357436771 },
-                        },
                     },
                     .evaluate = .{
                         .{
@@ -2055,36 +1328,6 @@
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.06201980107384018 },
                     },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 1398.417,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.25635128863565015 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 814.0120000000001,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.21526463983331942 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 409.396,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.3011460786133719 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 393.2615,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.06201980107384018 },
-                        },
-                    },
                     .evaluate = .{
                         .{
                             .size = 1,
@@ -2124,36 +1367,6 @@
                         .value = .w8,
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.33755760368663595 },
-                    },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 55.980000000000004,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.104162200785995 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 33.19,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.8116902681530581 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 19.52,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.3099385245901639 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 17.36,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.33755760368663595 },
-                        },
                     },
                     .evaluate = .{
                         .{
@@ -2195,36 +1408,6 @@
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.4705208929593589 },
                     },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 56.95,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.37452151009657597 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 33.594500000000004,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.21583890220125318 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 19.979,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.3152810450973522 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 17.47,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.4705208929593589 },
-                        },
-                    },
                     .evaluate = .{
                         .{
                             .size = 1,
@@ -2264,36 +1447,6 @@
                         .value = .w8,
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.8537878787878788 },
-                    },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 28.4445,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.2766791471110408 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 16.63,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.47077570655441975 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 10.17,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.5535889872173058 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 9.24,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.8537878787878788 },
-                        },
                     },
                     .evaluate = .{
                         .{
@@ -2335,36 +1488,6 @@
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.3135757179828639 },
                     },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 67.84,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.21991450471698112 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 40.459,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.5795991003237846 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 23.56,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.39978777589134123 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 19.8995,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.3135757179828639 },
-                        },
-                    },
                     .evaluate = .{
                         .{
                             .size = 1,
@@ -2404,36 +1527,6 @@
                         .value = .w8,
                         .evidence = .measured,
                         .sample = .{ .repeats = 100, .spread = 0.376704588261885 },
-                    },
-                    .widths = .{
-                        .{
-                            .width = .w1,
-                            .size = 1000,
-                            .microseconds = 68.429,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.13475280948136023 },
-                        },
-                        .{
-                            .width = .w2,
-                            .size = 1000,
-                            .microseconds = 40.78,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.17408043158410985 },
-                        },
-                        .{
-                            .width = .w4,
-                            .size = 1000,
-                            .microseconds = 23.57,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.38650827322868053 },
-                        },
-                        .{
-                            .width = .w8,
-                            .size = 1000,
-                            .microseconds = 19.9095,
-                            .evidence = .measured,
-                            .sample = .{ .repeats = 100, .spread = 0.376704588261885 },
-                        },
                     },
                     .evaluate = .{
                         .{

@@ -16,13 +16,10 @@
 //! round 1 `RESEARCH-challengers.md`, A6; docs/DECISIONS.md SS11, TN1.
 //!
 //! Contents:
-//! - `pub const item`, `pub const class`: registered item 3 (A6).
 //! - `pub const name`, `pub const requires`, `pub const carried_noise`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const drops_positions`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const Params = struct`: the noise of one transient.
-//! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn evaluations(params: Params, circuit: *const Circuit) u64`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
@@ -42,11 +39,6 @@ const small_signal = @import("small_signal");
 const noise_sources = small_signal.noise_sources;
 const direct = solver.linear.direct;
 const Circuit = core.circuit.Circuit;
-
-/// The planner's tag for this item (`plan.Item`), A6: it needs no choice, a user asks for it by name.
-pub const item = .adjoint_sampled_noise;
-/// Its class (`plan.Class`).
-pub const class = .analysis;
 
 /// The name a user asks for.
 pub const name = "tnoise";
@@ -87,21 +79,9 @@ pub const Params = struct {
     tolerance: f64 = 1e-4,
 };
 
-/// What it publishes: the instant, the output's standard deviation, one share per source.
-pub fn schema(circuit: *const Circuit) core.QuerySchema {
-    return .{ .kind = .tran_noise, .columns = 2 + noise_sources.count(circuit, carried_noise), .portless = false, .plotname = "Transient Noise Analysis", .scale = "time" };
-}
-
 /// It needs its transient first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
     return .{ .analyses = .{ "tran", "", "", "" }, .params = .{ params.transient, 0, 0, 0 }, .count = 1 };
-}
-
-/// Six evaluations of every instance an interval, a hundred intervals an instant (an estimate).
-pub fn evaluations(params: Params, circuit: *const Circuit) u64 {
-    var instances: u64 = 0;
-    for (circuit.batches) |batch| instances += batch.instance_count;
-    return 600 * instances * params.instants.len;
 }
 
 /// What one lane batch runs on, as an operating point's.

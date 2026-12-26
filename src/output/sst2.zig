@@ -60,6 +60,8 @@ fn writeRecord(w: *Io.Writer, data: []const u8) Io.Writer.Error!void {
     try w.writeInt(i32, @intCast(data.len), .little);
 }
 
+// ---- tests ----
+
 test "SST2 record framing" {
     var buf: [512]u8 = undefined;
     var w: Io.Writer = .fixed(&buf);

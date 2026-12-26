@@ -5,21 +5,18 @@
 //! by name.
 //! Cites: docs/DECISIONS.md P1 to P8 (the solvers, held by `tests/steady.zig`).
 //!
-//! Contents:
-//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+//! Contents: tests only.
 
 const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const device = @import("device");
-const exec = @import("exec");
 const frontend = @import("frontend");
-const plan = @import("plan");
-const run = @import("run");
+const asks = @import("asked.zig");
+const answerWith = asks.answerWith;
+const at = asks.at;
 const Complex = std.math.Complex(f64);
-
-const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
 
 /// The sidebands on each side that `mixerVolts` works out.
 const mixer_reach = 60;
@@ -34,10 +31,6 @@ const clipper =
     \\
 ;
 
-const Unpinned = struct {
-    pub fn prepare(_: Unpinned, _: *run.Session) void {}
-};
-
 // ---- private ----
 
 /// Everything the deck `text` asks for, run on one worker; in `arena`.
@@ -51,30 +44,6 @@ fn answer(arena: Allocator, text: []const u8) !frontend.Simulated {
         return error.NotComplete;
     };
     return told;
-}
-
-/// `answer`, and into `notes` what was said on the way.
-fn answerWith(arena: Allocator, notes: *frontend.Notes, text: []const u8) !frontend.Simulated {
-    const gpa = testing.allocator;
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var deck = try frontend.readText(gpa, testing.io, &pool, notes, "deck", text);
-    defer deck.deinit();
-    var memory: run.Memory = .init(gpa, testing.io);
-    defer memory.deinit();
-    return deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, Unpinned{});
-}
-
-/// Column `name` of `result` at `point`; a real result has no second part.
-fn at(result: core.Result, name: []const u8, point: usize) !Complex {
-    for (result.varnames, 0..) |column, row| if (std.mem.eql(u8, column, name)) {
-        const value = point * result.varnames.len + row;
-        return if (result.is_complex) .init(result.data[2 * value], result.data[2 * value + 1]) else .init(result.data[value], 0);
-    };
-    std.debug.print("no column '{s}' among", .{name});
-    for (result.varnames) |column| std.debug.print(" {s}", .{column});
-    std.debug.print("\n", .{});
-    return error.NoColumn;
 }
 
 fn expectNear(want: Complex, got: Complex, tolerance: f64) !void {
@@ -668,7 +637,11 @@ test "what waits for an operating point that is not found says so, whatever it i
         try testing.expectEqual(@as(@TypeOf(told.statuses[0]), if (std.mem.eql(u8, card, ".op")) .failed else .cancelled), told.statuses[0]);
         for (notes.rows.items) |note| {
             // The nanoampere has nowhere to go while the node hangs on nothing.
-            if (note.line == 6 and std.mem.find(u8, note.text, "no operating point was found") != null and std.mem.find(u8, note.text, "1.00e-9 A at x") != null) break;
+            if (note.line == 6 and std.mem.find(u8, note.text, "no operating point was found") != null and std.mem.find(u8, note.text, "1.00e-9 A at x") != null) {
+                // Only a transient can begin without one.
+                try testing.expectEqual(std.mem.startsWith(u8, card, ".tran"), std.mem.find(u8, note.text, "uic") != null);
+                break;
+            }
         } else return error.NotTold;
         _ = try answer(arena.allocator(), try arena.allocator().print(deck, .{ "sin(0 1 1meg 0 0 90)", card }));
     }

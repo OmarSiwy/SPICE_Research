@@ -27,6 +27,8 @@ The circuit at rest: capacitors open, coils wires. It is also where `.ac`, `.noi
 
 A node that only capacitors and gates touch has no level of its own at rest. It is given the one it would have if everything had started without charge, as in ngspice, and a warning names it: often it is a wire you forgot.
 
+Such a node moves nothing else, unless a gate hangs on it: the rest of the circuit stands where it would stand without it. That is so since 26 December 2026. Before, a forgotten wire between two capacitors could choose the state of a latch elsewhere, or have a slow node told where it began and not where it ends.
+
 If no operating point is found, tell the solver where you expect one:
 
 ```text

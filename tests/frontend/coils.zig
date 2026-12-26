@@ -3,42 +3,18 @@
 //! R and C, against ngspice's ladder.
 //! Cites: ngspice 47 `inp2k.c`, `muttemp.c`, `indtrunc.c`, `urcsetup.c`; docs/DECISIONS.md NL24, NL26.
 //!
-//! Contents:
-//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+//! Contents: tests only.
 
 const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const exec = @import("exec");
 const frontend = @import("frontend");
-const plan = @import("plan");
-const run = @import("run");
-
-const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
-
-const Unpinned = struct {
-    pub fn prepare(_: Unpinned, _: *run.Session) void {}
-};
+const asks = @import("asked.zig");
+const answer = asks.answerWith;
+const columnOf = asks.columnOf;
 
 // ---- private ----
-
-/// Everything the deck `text` asks for, run on one worker; in `arena`. What was said goes into `notes`.
-fn answer(arena: Allocator, notes: *frontend.Notes, text: []const u8) !frontend.Simulated {
-    const gpa = testing.allocator;
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var deck = try frontend.readText(gpa, testing.io, &pool, notes, "deck", text);
-    defer deck.deinit();
-    var memory: run.Memory = .init(gpa, testing.io);
-    defer memory.deinit();
-    return deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, Unpinned{});
-}
-
-fn columnOf(result: core.Result, name: []const u8) !usize {
-    for (result.varnames, 0..) |column, at| if (std.mem.eql(u8, column, name)) return at;
-    return error.NoColumn;
-}
 
 /// The size of `name` at the last frequency of a small signal, turned by a quarter: what `j w M` times an ampere is.
 fn volts(arena: Allocator, cards: []const u8, name: []const u8) !f64 {

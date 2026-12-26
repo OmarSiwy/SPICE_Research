@@ -8,8 +8,7 @@
 //! Cites: docs/FRONTEND.md section 7. The larger checks, whole corpora and
 //! ngspice's own answers, are `research/frontend/`.
 //!
-//! Contents:
-//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+//! Contents: tests only.
 
 const std = @import("std");
 const testing = std.testing;
@@ -21,11 +20,13 @@ const device = @import("device");
 const frontend = @import("frontend");
 const output = @import("output");
 const model_cards = @import("model_cards");
-const plan = @import("plan");
 const run = @import("run");
+const asks = @import("asked.zig");
+const machine = asks.machine;
+const Unpinned = asks.Unpinned;
+const answer = asks.answer;
+const answerWith = asks.answerWith;
 const Circuit = core.circuit.Circuit;
-
-const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
 
 /// A deck read and built on `workers` workers; what was said is printed when the test fails.
 const Read = struct {
@@ -53,11 +54,6 @@ const Read = struct {
 
 /// Whether a deck that is refused says why: off in the tests that refuse many.
 var tells = true;
-
-/// Pins nothing.
-const Unpinned = struct {
-    pub fn prepare(_: Unpinned, _: *run.Session) void {}
-};
 
 /// A deck of one of everything this build runs, for the tests that damage it.
 const everything =
@@ -186,26 +182,6 @@ fn writeBoth(arena: Allocator, source: std.Random, deck: *std.ArrayList(u8), dum
         card, used[card], widths[card % widths.len], @as([]const u8, if (card < widths.len) "type=1 vto=0.5 kp=2 lambda=0.5" else "type=-1 vto=-0.5 kp=1"),
     });
     try dump.appendSlice(arena, elements.items);
-}
-
-/// Everything the deck `text` asks for, run on one worker; in `arena`.
-fn answer(arena: Allocator, text: []const u8) !frontend.Simulated {
-    var notes: frontend.Notes = .init(testing.allocator);
-    defer notes.deinit();
-    return answerWith(arena, &notes, text);
-}
-
-/// `answer`, and into `notes` what was said on the way.
-fn answerWith(arena: Allocator, notes: *frontend.Notes, text: []const u8) !frontend.Simulated {
-    const gpa = testing.allocator;
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
-    var deck = try frontend.readText(gpa, testing.io, &pool, notes, "deck", text);
-    defer deck.deinit();
-    var memory: run.Memory = .init(gpa, testing.io);
-    defer memory.deinit();
-    return deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, Unpinned{});
 }
 
 /// Column `name` of the last point of `result`.
@@ -594,6 +570,48 @@ test "the parameters a model does not know are told in one sentence, once of all
         _ = try answerWith(a, &notes, try a.print("unknown\nv1 a 0 1\nm1 a a 0 0 n\nm2 0 0 a a p\n{s}.op\n", .{case[0]}));
         try testing.expectEqual(case[1].len, notes.rows.items.len);
         for (case[1], notes.rows.items) |due, note| try testing.expect(std.mem.endsWith(u8, note.text, due));
+    }
+}
+
+test "of several H each has its one current" {
+    // Oracle: by hand, volts over ohms; the names are ngspice's, one an element. Equal ones share a batch.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var deck: std.ArrayList(u8) = .empty;
+    try deck.appendSlice(arena.allocator(), "many\nv1 a 0 1\nr0 a 0 1k\n");
+    for (1..6) |k| try deck.print(arena.allocator(), "h{d} b{d} 0 {s}\nr{d} b{d} 0 1k\n", .{ k, k, ([_][]const u8{ "v1 1k", "v1 1k", "v1 3k", "poly(1) v1 0 2k", "poly(1) v1 0 2k" })[k - 1], k, k });
+    try deck.appendSlice(arena.allocator(), ".op\n");
+    const told = (try answer(arena.allocator(), deck.items)).results[0];
+    var currents: usize = 0;
+    for (told.varnames, told.data) |name, amperes| if (std.mem.startsWith(u8, name, "i(h")) {
+        const volts = ([_]f64{ -1, -1, -3, -2, -2 })[currents];
+        currents += 1;
+        try testing.expectEqualStrings(try arena.allocator().print("i(h{d})", .{currents}), name);
+        try testing.expectApproxEqRel(-volts / 1e3, amperes, 1e-9);
+    };
+    try testing.expectEqual(5, currents);
+}
+
+test "what is saved stands in the order it is asked for, each once" {
+    // Oracle: by hand, the order of the cards; the values are those of the whole table. h1 and h2 share a batch.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const deck = "saved\nv1 a 0 1\nr0 a 0 1k\nh1 b1 0 v1 1k\nr1 b1 0 1k\nh2 b2 0 v1 1k\nr2 b2 0 3k\nh3 b3 0 v1 3k\nr3 b3 0 1k\nd1 a c1 d\nr4 c1 0 1k\nx1 a s\n" ++
+        ".subckt s p\nd1 p q d\nr5 q 0 2k\n.ends\n.model d d\n.op\n";
+    const whole = (try answer(a, deck)).results[0];
+    const told = (try answer(a, deck ++ ".save i(h2) @d.x1.d1[vd] v(b3)\n.save v(a) i(h2) @d1[vd]\n.save v(b3,b1) i(h1) @x1.d1[vd] @d1[vd] v(nobody)\n")).results[0];
+    const due = [_][]const u8{ "i(h2)", "@d.x1.d1[vd]", "v(b3)", "v(a)", "@d1[vd]", "v(b1)", "i(h1)", "@x1.d1[vd]" };
+    try testing.expectEqual(due.len, told.varnames.len);
+    for (due, told.varnames) |name, column| try testing.expectEqualStrings(name, column);
+    for (told.varnames, told.data) |name, value| {
+        // A diode's volts are what its anode, at 1 V, has over its cathode.
+        const is_inside = name[0] == '@';
+        const node = if (!is_inside) name else if (std.mem.eql(u8, name, "@d1[vd]")) "v(c1)" else "v(x1.q)";
+        const at = for (whole.varnames, 0..) |other, at| {
+            if (std.mem.eql(u8, other, node)) break at;
+        } else return error.NoColumn;
+        try testing.expectApproxEqAbs(if (is_inside) 1 - whole.data[at] else whole.data[at], value, 1e-12);
     }
 }
 
@@ -2231,13 +2249,15 @@ test "times that are no numbers beside each other are refused by the card, or by
 test "a transient that gives up says when, how little its last steps brought, and which node moved most" {
     // Oracle: by hand. The switch closes at 0.5 V, which the source passes at 5 ns, and its closing pulls `b` under where it opens;
     // `quiet` hangs on nothing that moves. The load draws the root of its own node, which has no charge left at 1 us, and there
-    // the ramp of `s` moves more than `a`, but a source gives it. ngspice 47 says "Timestep too small" and its time.
+    // the ramp of `s` moves more than `a`, but a source gives it. ngspice 47 says "Timestep too small" and its time. No switch is
+    // spoken of where the deck has none; beside one that rests, `s1`, it may be the cause.
     const Case = struct { []const u8, u32, []const []const u8 };
     for ([_]Case{
         .{ "switch\nv1 a 0 pwl(0 0 10n 1)\nr1 a b {rr}\ns1 b 0 b 0 sw\n.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg\nv2 quiet 0 5\nr2 quiet 0 1k\n.param rr=1\n.tran 0.1n 20n\n.step param rr list 380\n", 9, &.{ "time step too small at 5.0", "e-9 s in the run with rr=380, for the last 10,000 steps together advanced only ", "e-17 s. s1 turns there without rest" } },
         // A run of 1 ms goes some six shortest steps a point there, over the limit on creeping: the switch's own row ends it (SC22).
         .{ "slower\nv1 a 0 pwl(0 0 0.5m 1)\nr1 a b 380\n.subckt gate n\nsx n 0 n 0 sw\n.ends\nx1 b gate\n.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg\n.tran 5u 1m\n", 9, &.{ "time step too small at 2.5", "e-4 s", "sx", " turns there without rest" } },
-        .{ "load\nv1 s 0 pwl(0 1 1u 0 3u 0)\nr1 s a 1k\nc1 a 0 1p\nb1 a 0 i=sqrt(v(a))*1m\n.tran 10n 3u\n", 6, &.{ "time step too small at 1.0", "e-6 s. v(a) still moved most" } },
+        .{ "load\nv1 s 0 pwl(0 1 1u 0 3u 0)\nr1 s a 1k\nc1 a 0 1p\nb1 a 0 i=sqrt(v(a))*1m\n.tran 10n 3u\n", 6, &.{ "time step too small at 1.0", "e-6 s. v(a) still moved most: a current or a charge may jump there", "cshunt" } },
+        .{ "beside\nv1 s 0 pwl(0 1 1u 0 3u 0)\nr1 s a 1k\nc1 a 0 1p\nb1 a 0 i=sqrt(v(a))*1m\ns1 s 0 far 0 sw\nv2 far 0 0\n.model sw sw vt=0.3 vh=0.2 ron=1k roff=10meg\n.tran 10n 3u\n", 9, &.{"v(a) still moved most: there may be a switch that undoes itself"} },
     }) |case| {
         const deck, const line, const parts = case;
         var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -2645,6 +2665,7 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nn1 a a 0 0 n w=1u l=1u\n.model n pspnqs103va type=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nn1 a a 0 n w=1u l=1u\n.model n psp103va type=1\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nn1 a a 0 0 none w=1u l=1u\n.op\n", .unknown, 3 },
+        .{ "t\nv1 a 0 1\nm1 a a 0 0 h w=1u l=1u\n.model h nmos level=68\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\nm2 a a 0 n l=1u w=1u\n.model n nmos level=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nv2 b 0 {1+i(v1)}\n.op\n", .unsupported, 3 },
         .{ "t\n.tran 1p 5n\n.end\n", .form, 1 },

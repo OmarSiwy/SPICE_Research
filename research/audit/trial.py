@@ -82,6 +82,7 @@ OUT = [
     ("A step as far as the wave that arrives is straight", True, "src/device/assembly/lines.zig", "            if (step == horizon) break;", "            if (step > 0) return step;"),
     ("A line's currents out of the held solve", True, "src/run/admission.zig", "    assembly.setMoving(circuit, layout, &stage);\n", ""),
     ("A search for one byte, not for two", False, "src/frontend/files.zig", "std.mem.findScalarPos(u8, text, from, '\\\\')", 'std.mem.findPos(u8, text, from, "\\\\\\\\")'),
+    ("A plain column is read in the pass's own loop", False, "src/output/measure/column.zig", "    pub inline fn get(", "    pub fn get("),
 ]
 
 

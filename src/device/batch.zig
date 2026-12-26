@@ -95,7 +95,8 @@ pub const ProductionCard = struct {
 
 /// Production models that remember, from accepted point to accepted point, something else than a charge of theirs: a number of the
 /// card, a value for the noise, a switch's position; HICUM and MEXTRAM a charge at nodes that noise alone moves, or one whose factor is the card's.
-const remember_no_charge = [_][]const u8{ "bsim4va", "bsimcmg", "hicumL2_va", "ideal_switch", "isource", "mextram", "psp104", "psp104t", "vbic13_4t", "vsource" };
+/// `mosvar` and `r3_cmc` remember nothing: what counts as their state are two constants of VerA's own, kept for the `$error` in their texts.
+const remember_no_charge = [_][]const u8{ "bsim4va", "bsimcmg", "hicumL2_va", "ideal_switch", "isource", "mextram", "mosvar", "psp104", "psp104t", "r3_cmc", "vbic13_4t", "vsource" };
 
 /// A batch of hand-written model `kind` in a builder: the handle instances are added through.
 pub fn Card(comptime kind: HandWritten) type {

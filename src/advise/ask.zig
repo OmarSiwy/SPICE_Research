@@ -181,7 +181,7 @@ const Situation = struct {
             var own = row.pins;
             own.threads = pins.threads;
             if (row.features.family == .transient) own.window = pins.window;
-            const placed = plan.place(machine, &row.features, situation.session.contract, own) catch return null;
+            const placed = plan.place(machine, &row.features, own) catch return null;
             told.* = .{ .planned = row, .plan = placed, .extent = extent, .forecast = null };
             const where = &told.plan.where;
             if (row.query.analysis == run.tagOf("tran")) {

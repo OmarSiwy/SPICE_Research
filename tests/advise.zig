@@ -98,7 +98,7 @@ test "a preview holds the plan a run then follows, of the query and of what it n
     defer ledger.deinit(gpa);
     const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, session);
     try testing.expectEqualDeep(report.plans[0].?, preview.rows[0].plan);
-    for (preview.rows) |*row| try testing.expectEqualDeep(row.plan, try plan.place(&calibration.machine, &row.features, session.contract, row.pins));
+    for (preview.rows) |*row| try testing.expectEqualDeep(row.plan, try plan.place(&calibration.machine, &row.features, row.pins));
 }
 
 test "the pick is the quicker thread count, a pin is kept, and the rounds bound the run" {

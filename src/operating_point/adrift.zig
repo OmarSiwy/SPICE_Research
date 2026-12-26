@@ -15,6 +15,10 @@
 //!
 //! Contents:
 //! - `pub fn of(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]core.UnknownId`
+//! - `pub const no_island`: an unknown that belongs to none.
+//! - `pub fn islandsOf(gpa: Allocator, circuit: *const Circuit, voltage: []const bool, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]u32`
+//! - `pub fn areFelt(gpa: Allocator, circuit: *const Circuit, islands: []const u32, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error!bool`
+//! - `pub fn knownOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]bool`: the nodes that ideal sources alone hold.
 //! - `pub fn told(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, records: []const Record, asked: bool) Allocator.Error![]const core.UnknownId`
 //! - `pub fn bendsPath(circuit: *const Circuit, layout: assembly.Layout, nodes: []const core.UnknownId) bool`
 
@@ -27,6 +31,9 @@ const exec = @import("exec");
 const assembly = @import("assembly");
 const Circuit = core.circuit.Circuit;
 const Record = @import("solver").nonlinear.continuation.Record;
+
+/// An unknown that belongs to no island.
+pub const no_island = std.math.maxInt(u32);
 
 /// Which way a device's partials are summed: its currents, or the volts they feel.
 const Side = enum { rows, columns };
@@ -171,63 +178,69 @@ const Choices = struct {
 /// volts, or with a point `at` (its unknowns, then ground) there, where a
 /// conductance may be nothing that is some elsewhere. The caller owns them. Errors: `OutOfMemory`.
 pub fn of(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]core.UnknownId {
-    var layout: assembly.Layout = try .init(gpa, circuit);
-    defer layout.deinit(gpa);
     const n = circuit.unknown_count;
-    // Who passes current to whom, then who is felt against whom: per unknown, and ground last, another of its set, or itself at the set's root.
-    const parents = try gpa.alloc(u32, 2 * (n + 1));
+    const parents = try graphsOf(gpa, circuit, pool, site, at);
     defer gpa.free(parents);
-    const graphs = [2][]u32{ parents[0 .. n + 1], parents[n + 1 ..] };
-    for (graphs) |parent| {
-        for (parent, 0..) |*of_one, index| of_one.* = @intCast(index);
-        for ([_][2][]const core.circuit.NodeId{ .{ circuit.resistors.a, circuit.resistors.b }, .{ circuit.voltage_sources.plus, circuit.voltage_sources.minus } }) |ends| {
-            for (ends[0], ends[1]) |a, b| join(parent, if (a == .none) n else a.index(), if (b == .none) n else b.index());
-        }
-    }
-    var stage: assembly.Stage = try .init(gpa, circuit, layout, probe_count, .none);
-    defer stage.deinit(gpa);
-    const points = try gpa.alloc(f64, probe_count * @as(usize, layout.entry_count));
-    defer gpa.free(points);
-    var span: f64 = 1;
-    for (circuit.voltage_sources.volts) |volts| span = @max(span, @abs(volts));
-    for (points, 0..) |*volts, place| {
-        const spread = fractionOf(place / probe_count);
-        volts.* = if (at) |point| point[place / probe_count] else if (place / probe_count == n) 0 else span * if (place % probe_count == 0) spread else 1 - spread;
-    }
-    assembly.seedLimits(circuit, layout, &stage, points, pool);
-    for ([_]core.circuit.ValuePlane{ .step_size, .iteration }) |plane| assembly.linearize(plane, circuit, layout, &stage, points, pool, .w1, site);
-
-    var choices: Choices = .{};
-    defer choices.deinit(gpa);
-    for (circuit.batches, layout.offsets, layout.staged, 0..) |batch, offsets, staged, index| {
-        const record = device.layoutOf(device.kindOf(batch));
-        var slopes: Slopes = try .init(gpa, record.unknown_count, n);
-        defer slopes.deinit(gpa);
-        for (0..offsets.instance_count) |instance| {
-            slopes.count = 1;
-            @memset(slopes.values, 0);
-            for (staged.outputs, 0..) |output, number| {
-                if (output.plane != .g) continue;
-                const cells = stage.cells[probe_count * @as(usize, layout.cell(.from(index), @intCast(number), @intCast(instance))) ..][0..probe_count];
-                var buffer: [assembly.places_max]assembly.Place = undefined;
-                for (assembly.placesOf(record, output, &buffer)) |place| {
-                    const entries = layout.entries[offsets.first_unknown + instance ..];
-                    const row = slopes.nodeOf(entries[@as(usize, place.row) * offsets.instance_count]);
-                    const column = slopes.nodeOf(entries[@as(usize, place.column.?) * offsets.instance_count]);
-                    for (cells, slopes.values[probe_count * (row * slopes.nodes.len + column) ..][0..probe_count]) |cell, *slope| slope.* += if (place.minus) -cell else cell;
-                }
-            }
-            for (graphs, [_]Side{ .rows, .columns }) |parent, side| try slopes.link(gpa, side, parent, &choices);
-        }
-    }
-    choices.settle(&graphs, n);
     var nodes: std.ArrayList(core.UnknownId) = .empty;
     errdefer nodes.deinit(gpa);
-    for (0..circuit.nodeCount()) |node| for (graphs) |parent| if (rootOf(parent, @intCast(node)) != rootOf(parent, n)) {
+    for (0..circuit.nodeCount()) |node| for ([_][]u32{ parents[0 .. n + 1], parents[n + 1 ..] }) |parent| if (rootOf(parent, @intCast(node)) != rootOf(parent, n)) {
         try nodes.append(gpa, .from(@intCast(node)));
         break;
     };
     return nodes.toOwnedSlice(gpa);
+}
+
+/// Per unknown of `circuit` the island it belongs to, named by its first unknown, or `no_island`: the nodes no current reaches from ground, together where
+/// one passes between them, and of the others those that nobody feels, together where they are felt against each other. A current (`voltage` false) belongs
+/// to none. With a point `at` as `of` reads it. The caller owns it. Errors: `OutOfMemory`.
+pub fn islandsOf(gpa: Allocator, circuit: *const Circuit, voltage: []const bool, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]u32 {
+    const n = circuit.unknown_count;
+    const parents = try graphsOf(gpa, circuit, pool, site, at);
+    defer gpa.free(parents);
+    const islands = try gpa.alloc(u32, n);
+    errdefer gpa.free(islands);
+    // Per graph and root the first unknown that was met there.
+    const first = try gpa.alloc(u32, 2 * (n + 1));
+    defer gpa.free(first);
+    @memset(first, no_island);
+    for (islands, voltage, 0..) |*island, is_voltage, unknown| {
+        island.* = no_island;
+        if (is_voltage) for ([_]usize{ 0, n + 1 }) |graph| {
+            const parent = parents[graph..][0 .. n + 1];
+            const own = rootOf(parent, @intCast(unknown));
+            if (own == rootOf(parent, n)) continue;
+            if (first[graph + own] == no_island) first[graph + own] = @intCast(unknown);
+            island.* = first[graph + own];
+            break;
+        };
+    }
+    return islands;
+}
+
+/// Whether something outside of `islands` (`islandsOf` at the same point) feels the level of one of them, as a transistor does its gate's: else the rest of the
+/// circuit stands where it would stand without them. Errors: `OutOfMemory`.
+pub fn areFelt(gpa: Allocator, circuit: *const Circuit, islands: []const u32, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error!bool {
+    const n = circuit.unknown_count;
+    const parents = try graphsOf(gpa, circuit, pool, site, at);
+    defer gpa.free(parents);
+    const parent = parents[n + 1 ..];
+    return for (islands, 0..) |island, unknown| {
+        if (island != no_island and rootOf(parent, @intCast(unknown)) == rootOf(parent, n)) break true;
+    } else false;
+}
+
+/// Per unknown of `circuit`, then ground, whether ideal sources alone hold it against ground: its volts are known whatever the rest does. What a linear device makes of
+/// them is then a known current and no path: a current source is such a pair. The caller owns it. Errors: `OutOfMemory`.
+pub fn knownOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]bool {
+    const n = circuit.unknown_count;
+    const parent = try gpa.alloc(u32, n + 1);
+    defer gpa.free(parent);
+    for (parent, 0..) |*of_one, index| of_one.* = @intCast(index);
+    const sources = circuit.voltage_sources;
+    for (sources.plus, sources.minus) |a, b| join(parent, if (a == .none) n else a.index(), if (b == .none) n else b.index());
+    const known = try gpa.alloc(bool, n + 1);
+    for (known, 0..) |*is, unknown| is.* = rootOf(parent, @intCast(unknown)) == rootOf(parent, n);
+    return known;
 }
 
 /// The nodes the user of `records` is told of: those `of` finds whatever the
@@ -256,6 +269,65 @@ pub fn bendsPath(circuit: *const Circuit, layout: assembly.Layout, nodes: []cons
 }
 
 // ---- private ----
+
+/// The two graphs of `circuit`, one behind the other, over its unknowns and then ground: who passes current to whom, then who is felt against whom.
+/// An entry names another of its set, or itself at the set's root. The caller owns them.
+fn graphsOf(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]u32 {
+    var layout: assembly.Layout = try .init(gpa, circuit);
+    defer layout.deinit(gpa);
+    const n = circuit.unknown_count;
+    const parents = try gpa.alloc(u32, 2 * (n + 1));
+    errdefer gpa.free(parents);
+    const graphs = [2][]u32{ parents[0 .. n + 1], parents[n + 1 ..] };
+    for (graphs) |parent| {
+        for (parent, 0..) |*of_one, index| of_one.* = @intCast(index);
+        for ([_][2][]const core.circuit.NodeId{ .{ circuit.resistors.a, circuit.resistors.b }, .{ circuit.voltage_sources.plus, circuit.voltage_sources.minus } }) |ends| {
+            for (ends[0], ends[1]) |a, b| join(parent, if (a == .none) n else a.index(), if (b == .none) n else b.index());
+        }
+    }
+    var stage: assembly.Stage = try .init(gpa, circuit, layout, probe_count, .none);
+    defer stage.deinit(gpa);
+    const points = try gpa.alloc(f64, probe_count * @as(usize, layout.entry_count));
+    defer gpa.free(points);
+    var span: f64 = 1;
+    for (circuit.voltage_sources.volts) |volts| span = @max(span, @abs(volts));
+    for (points, 0..) |*volts, place| {
+        const spread = fractionOf(place / probe_count);
+        volts.* = if (at) |point| point[place / probe_count] else if (place / probe_count == n) 0 else span * if (place % probe_count == 0) spread else 1 - spread;
+    }
+    assembly.seedLimits(circuit, layout, &stage, points, pool);
+    for ([_]core.circuit.ValuePlane{ .step_size, .iteration }) |plane| assembly.linearize(plane, circuit, layout, &stage, points, pool, .w1, site);
+
+    const known = try knownOf(gpa, circuit);
+    defer gpa.free(known);
+    var choices: Choices = .{};
+    defer choices.deinit(gpa);
+    for (circuit.batches, layout.offsets, layout.staged, 0..) |batch, offsets, staged, index| {
+        const record = device.layoutOf(device.kindOf(batch));
+        var slopes: Slopes = try .init(gpa, record.unknown_count, n);
+        defer slopes.deinit(gpa);
+        for (0..offsets.instance_count) |instance| {
+            slopes.count = 1;
+            @memset(slopes.values, 0);
+            for (staged.outputs, 0..) |output, number| {
+                if (output.plane != .g) continue;
+                const cells = stage.cells[probe_count * @as(usize, layout.cell(.from(index), @intCast(number), @intCast(instance))) ..][0..probe_count];
+                var buffer: [assembly.places_max]assembly.Place = undefined;
+                for (assembly.placesOf(record, output, &buffer)) |place| {
+                    const entries = layout.entries[offsets.first_unknown + instance ..];
+                    const by = entries[@as(usize, place.column.?) * offsets.instance_count];
+                    if (batch.plane == .step_size and known[by]) continue;
+                    const row = slopes.nodeOf(entries[@as(usize, place.row) * offsets.instance_count]);
+                    const column = slopes.nodeOf(by);
+                    for (cells, slopes.values[probe_count * (row * slopes.nodes.len + column) ..][0..probe_count]) |cell, *slope| slope.* += if (place.minus) -cell else cell;
+                }
+            }
+            for (graphs, [_]Side{ .rows, .columns }) |parent, side| try slopes.link(gpa, side, parent, &choices);
+        }
+    }
+    choices.settle(&graphs, n);
+    return parents;
+}
 
 /// A fraction in [0, 1) that spreads the unknowns of a probe point: splitmix64's finaliser of `index`.
 fn fractionOf(index: usize) f64 {
