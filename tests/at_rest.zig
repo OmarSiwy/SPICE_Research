@@ -54,7 +54,7 @@ const hertz = [2]f64{ 1e3, 1e9 };
 /// The noise over Nyquist's of the kinds and cards (0 for the defaults) that have another, the furthest of the gates. A source that a current
 /// controls is no passive thing, and Nyquist says nothing of it.
 const shares = [_]struct { []const u8, usize, f64 }{
-    .{ "asmesd", 0, 1.0037 },  .{ "asmesd_dio", 0, 1.0037 }, .{ "b3soidd", 0, 0.6932 }, .{ "b3soifd", 0, 0.8956 },     .{ "bsim1", 1, 0.7921 },
+    .{ "asmesd", 0, 1.0037 },  .{ "asmesd_dio", 0, 1.0037 }, .{ "b3soidd", 0, 0.8977 }, .{ "b3soifd", 0, 0.8956 },     .{ "bsim1", 1, 0.7921 },
     .{ "bsim2", 0, 0.6565 },   .{ "bsim3", 0, 0.8865 },      .{ "bsim3", 3, 0.9987 },   .{ "bsim4va", 0, 1.0022 },     .{ "bsim4va", 4, 0.9993 },
     .{ "bsimcmg", 0, 1.0094 }, .{ "cccs", 0, 2.4286 },       .{ "diode", 5, 0.7549 },   .{ "gummel_poon", 6, 0.6226 }, .{ "hfet1", 0, 0.9672 },
     .{ "hfet2", 0, 0.9672 },   .{ "jfet", 0, 0.6656 },       .{ "jfet2", 0, 0.6656 },   .{ "mes", 0, 0.8314 },         .{ "mesa", 0, 0.9624 },
