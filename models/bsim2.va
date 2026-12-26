@@ -8,6 +8,8 @@
 // Changed here, 24 December 2026: PB and PBSW are 0.1 V where not given, not 0.8: b2set.c:415 has 0 and b2temp.c:37
 // raises it. AF stays 1, which b2set.c forgets and b1set.c and the manual have. The junctions' leak
 // is the circuit's GMIN (b2ld.c:382), not 1e-12, and none goes from drain to source.
+// 26 December 2026: at rest the channel has its conductance, which a sign that was 0 there and a max() with 0 had taken,
+// and its weak inversion a root that is not lost in rounding.
 //
 // Laid out like models/mos1.va (same sections, same local names); the channel
 // core is b2eval.c's:
@@ -433,9 +435,9 @@ module bsim2(d, g, s, b);
         // are computed in b2ld.c, outside B2evaluate, and never see the clamp.
         vbx  = max(vbs - vdsneg, vbb2);
         vgsx = min(vgs - vdsneg, vgg2);
-        vdsx = min(abs(vds), vdd2);
-        // Smooth mode sign: +1 forward, -1 reverse.
-        mode = vds / (abs(vds) + 1.0e-30);
+        // +1 forward, -1 reverse, and never between: a sign that is 0 at rest takes the channel's conductance with it there.
+        mode = vds >= 0.0 ? 1.0 : -1.0;
+        vdsx = min(mode * vds, vdd2);
 
         // ============ drain current (b2eval.c) ============================
         // Threshold voltage and the bulk-charge factor Aa (b2eval.c).
@@ -466,7 +468,8 @@ module bsim2(d, g, s, b);
         nsub = max(n0e + nbe / t1s + nde * vdsx, 0.5);
         vof  = vof0e + vofbe * vbx + vofde * vdsx;
 
-        wds  = 1.0 - exp(-min(max(vdsx / vt, 0.0), 80.0));
+        // By its series where the volts are few: 1 - exp() is 0 to the bit under 1e-18 V, and the slope of a root of 0 is none.
+        wds  = vdsx / vt < 1.0e-5 ? vdsx / vt * (1.0 - 0.5 * vdsx / vt) : 1.0 - exp(-min(vdsx / vt, 80.0));
         wpre = sqrt(2.0 * aa * max(wds, 0.0)) * vt;
         vgwk = wpre * exp(min(0.5 * vof + vgst / (2.0 * nsub * vt), 40.0));
         vglo = wpre * exp(min(0.5 * vof + vgle / (2.0 * nsub * vt), 40.0));
@@ -547,7 +550,9 @@ module bsim2(d, g, s, b);
         fclm = (ai0e != 0.0 && vdsx > vdsat)
                ? 1.0 + ai * exp(-min(bi / dvds, 30.0)) : 1.0;
 
-        id  = max(idscore * fclm, 0.0);
+        // Not by max(): at rest its two sides are level, and the slope there is the current's.
+        id  = idscore * fclm;
+        if (id < 0.0) id = 0.0;
         idst = id * m * type * mode;
 
         // gm for the noise PSD only. ponytail: d(idscore)/d(vgeff) is vdsch in
