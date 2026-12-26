@@ -1,6 +1,6 @@
 //! The device models this core ships: a tag in, what the core knows of the
-//! model out. The eight hand-written models (the shared example's five,
-//! the cubic conductance and the two digital primitives) are
+//! model out. The nine hand-written models (the shared example's five,
+//! the cubic conductance, the two digital primitives and the line without loss) are
 //! namespaces under the contract (`Device`), compiled into every kernel
 //! that runs them; each production model of the build (`build/models.zig`,
 //! named by `production`) is a layout record and the entries of the model
@@ -14,7 +14,7 @@
 //!
 //! Contents:
 //! - `pub const Kind = enum(u16)`: one tag per device model.
-//! - `pub const HandWritten = enum(u16)`: the eight hand-written models, with `Kind`'s values.
+//! - `pub const HandWritten = enum(u16)`: the nine hand-written models, with `Kind`'s values.
 //! - `pub fn Device(comptime kind: HandWritten) type`: the namespace of a hand-written model.
 //! - `pub fn handWrittenOf(kind: Kind) ?HandWritten`: the hand-written model `kind` names, or null.
 //! - `pub fn productionOf(kind: Kind) ?u16`: the production model `kind` names, or null.
@@ -52,7 +52,7 @@ pub const Kind = kinds: {
     break :kinds @Enum(u16, .exhaustive, &tags, &std.simd.iota(u16, tags.len));
 };
 
-/// The eight hand-written models, with the values of their `Kind` tags:
+/// The nine hand-written models, with the values of their `Kind` tags:
 /// what a kernel instantiates per model.
 pub const HandWritten = kinds: {
     var tags: [hand_written.len][]const u8 = undefined;
@@ -62,7 +62,7 @@ pub const HandWritten = kinds: {
 
 /// The hand-written models, in tag order: the five of the shared example,
 /// the cubic conductance of the collection's oscillator, then the digital
-/// primitives (a toggle flip-flop and a NAND gate, each with its bridge).
+/// primitives (a toggle flip-flop and a NAND gate, each with its bridge) and the line without loss.
 const hand_written = [_]type{ rt, cnl, lrs, sql, em1, cubic, toggle, nand, line };
 
 /// Every hand-written model's layout record, in tag order.
