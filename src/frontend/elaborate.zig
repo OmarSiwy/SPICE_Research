@@ -344,7 +344,7 @@ pub const Elaborator = struct {
                 }
                 value.* = read.amount;
                 if (of_cards.len > 0) of_cards[row] = read.share;
-                const heat = (read.celsius + zero_celsius) / (elaborator.settings.temperature + zero_celsius);
+                const heat = (read.celsius - absolute_zero) / (elaborator.settings.temperature - absolute_zero);
                 if (read.quiet or heat <= 0) try beside.quiet.append(elaborator.arena, @intCast(row)) else if (read.flicker) |flicker|
                     try beside.flickering.append(elaborator.arena, .{ .row = @intCast(row), .celsius = read.celsius, .parallel = flicker.parallel * parallel, .of = flicker })
                 else if (letter == 'r' and heat != 1) try beside.warm.append(elaborator.arena, .{ .row = @intCast(row), .heat = heat });
@@ -596,7 +596,6 @@ pub const Elaborator = struct {
 const Beside = struct { quiet: *std.ArrayList(u32), warm: *std.ArrayList(behaviour.Warm), flickering: *std.ArrayList(behaviour.Flickering), carried: *[]Placed, shares: *[]const f64, starts: *std.ArrayList(Start) };
 
 /// Zero degrees Celsius in kelvin.
-const zero_celsius = 273.15;
 
 /// The most calls inside each other.
 const depth_max = 64;
