@@ -4,11 +4,10 @@
 //! earlier call, so the same inputs give the same plan on every run and
 //! every thread, and it can be evaluated at compile time.
 //!
-//! Two decisions, kept apart by their signatures. `combine` chooses what is
-//! computed and is not given the machine file; `locate` chooses where and
-//! how it runs, is given the combination by value and returns only the
-//! placement. A wrong price therefore costs time and never changes which
-//! combination runs.
+//! Two decisions, one after the other. `combine` chooses what is computed and
+//! is not given the machine file; `locate` then chooses where and how it
+//! runs, and writes no choice of the first. A wrong price therefore costs
+//! time and never changes which combination runs (`tests/placement/purity.zig`).
 //!
 //! Nothing prices work on a card: only a pin places it there.
 //! Cites: build brief 4.9 and decisions 6.1, 6.3 and 6.12; ESpice
