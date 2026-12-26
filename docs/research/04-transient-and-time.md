@@ -123,7 +123,7 @@ The last row is the warning: real grids take the largest step that accuracy allo
 | Events, state | `src/events/` | built |
 | Replay | `src/solver/nonlinear/bypass.zig` holds the bit-equal form | PLAN 1C |
 | No evaluation at acceptance, rotated planes | `assembly.acceptStep`, `past.zig` | PLAN step 2, planes landed |
-| Windows, relaxation, multirate | none (`events/scope.zig` is a hook) | window building (branch `window`); others hooks |
+| Windows, relaxation, multirate | none | window building (branch `window`); others hooks |
 
 ## References
 

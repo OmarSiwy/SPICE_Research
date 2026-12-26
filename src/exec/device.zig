@@ -11,7 +11,6 @@
 //! - `pub const entry_callconv`: the calling convention of a GPU entry.
 //! - `pub const block_size: u32`: threads per block of every launch.
 //! - `pub fn Global(comptime T: type) type`: a column pointer as an entry receives it.
-//! - `pub inline fn globalIndex() usize`: the element this GPU thread works on.
 //! - `pub fn exportKernel(comptime K: type) void`: exports `K.entry` as `K.name`.
 
 const std = @import("std");
@@ -31,13 +30,6 @@ pub const block_size: u32 = 256;
 /// A pointer to a column of `T` in device memory, as a GPU entry receives it.
 pub fn Global(comptime T: type) type {
     return g.GlobalPtr(T);
-}
-
-/// The element this GPU thread works on. An entry compares it with its
-/// `count` parameter, because the last block may run past the range.
-/// A compile error in a host compilation.
-pub inline fn globalIndex() usize {
-    return g.globalIdX(block_size);
 }
 
 /// Exports `K.entry` under `K.name` in a GPU compilation. Does nothing on
