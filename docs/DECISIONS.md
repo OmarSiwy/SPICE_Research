@@ -4631,7 +4631,9 @@ if all stay under 1.03; between the two the owner's word decides.
 
 and of `logic_1k` the `.op` 1.041, the `.ac` 1.140 and the `.noise` 1.042. Without ammeters nothing moves, a byte neither. Five of the eleven are over 1.10. HF17 did what was hoped of it, a deck with an `E` counts what the one without does, but the pairing still
 saves a fifth of the run at ten thousand transistors, by the exact factors behind the held one as I read it, which is not counted apart; where the held factor is refused (`H`) or there is none (`.ac`) the pairing is all there is.
-*Against it:* at a thousand transistors the run is 8% less without it, and why is not looked into. The answers are the same to rounding where the exact factor serves, and within 1.6e-8 V where the held one does; with the coil 818 points for 815.
+*Against it:* at a thousand transistors the run is 8% less without it. That is the plan's choice and not the pairs: they make the exact factor so cheap that the plan of a netlist's run takes it (38% of the instructions are its elimination and sweeps, none the held factor's),
+where it holds the same deck without ammeters. In a driver whose plan holds both, the pairing costs 0.3% there (2.021 G for 2.015) and saves 16% at ten thousand; and with it the held factor takes 2.02 G to the exact one's 2.25. *A lead, no condition:* the plan has one already, its price in
+nanoseconds, and here it may be some 10% off: SO13's clock of 25 December had 194 ms held and 215 exact on this deck, before the exact one went four workers wide. One clock on a quiet machine, both pinned, decides whether the price is to be mended. The answers are the same to rounding where the exact factor serves, and within 1.6e-8 V where the held one does; with the coil 818 points for 815.
 These are instructions and not the clock.
 
 ## Step control on the devices' charges (plan step 0)
