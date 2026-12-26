@@ -114,7 +114,7 @@ const Variation = struct {
 /// Runs one operating point of `circuit` through the spine on `pool`,
 /// under the planner's default linear solver or `linear` pinned, and
 /// returns its result, which lives in `arena`.
-fn operatingPoint(gpa: Allocator, arena: Allocator, circuit: *const Circuit, accuracy: core.Accuracy, pool: *exec.Pool, linear: ?plan.Linear) !core.Result {
+fn operatingPoint(gpa: Allocator, arena: Allocator, circuit: *const Circuit, accuracy: core.Accuracy, pool: *exec.Pool, ordering: ?plan.Ordering) !core.Result {
     var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), 1);
     defer ledger.deinit(gpa);
     const report = try run.run(gpa, arena, testing.io, pool, &ledger, .{
@@ -123,10 +123,11 @@ fn operatingPoint(gpa: Allocator, arena: Allocator, circuit: *const Circuit, acc
         .parameters = .{ .op = &.{.{}} },
         .accuracy = accuracy,
         .machine = &machine,
-        .overrides = .{ .linear = linear },
+        .overrides = .{ .ordering = ordering },
     });
     try testing.expectEqual(@as(?run.Refusal, null), report.refusals[0]);
-    try testing.expectEqual(linear orelse .sparse_lu, report.plans[0].?.what.linear);
+    try testing.expectEqual(.sparse_lu, report.plans[0].?.what.linear);
+    if (ordering) |pin| try testing.expectEqual(pin, report.plans[0].?.where.ordering);
     try testing.expectEqual(.complete, report.statuses[0]);
     return report.results[0];
 }
@@ -361,8 +362,8 @@ test "the scaled residual of every linear solve, recomputed from J, is within th
     try testing.expect(Check.solves >= 3);
 }
 
-test "the planner's default, sparse LU with replay, gives dense LU's operating point within the solve tolerance" {
-    // Oracle: the same operating points under dense LU, pinned. Each run is accepted
+test "the planner's default, sparse LU with replay, gives the thin factor's operating point within the solve tolerance" {
+    // Oracle: the same operating points by the lane plan, pinned, another order in another body. Each run is accepted
     // within reltol |x| + vntol of the true point (abstol on a current), so the two agree
     // within twice that, for the shared example and each variant, at the defaults and at
     // `tight`.
@@ -375,8 +376,8 @@ test "the planner's default, sparse LU with replay, gives dense LU's operating p
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
         const sparse = try operatingPoint(gpa, arena.allocator(), &circuit, accuracy, &pool, null);
-        const dense = try operatingPoint(gpa, arena.allocator(), &circuit, accuracy, &pool, .dense_lu);
-        for (dense.varnames, dense.data, sparse.data) |name, want, got| {
+        const thin = try operatingPoint(gpa, arena.allocator(), &circuit, accuracy, &pool, .independent_sets);
+        for (thin.varnames, thin.data, sparse.data) |name, want, got| {
             const floor = if (name[0] == 'v') accuracy.vntol else accuracy.abstol;
             try testing.expectApproxEqAbs(want, got, 2 * (accuracy.reltol * @abs(want) + floor));
         }

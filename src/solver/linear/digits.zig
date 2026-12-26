@@ -5,8 +5,8 @@
 //! factor is, and a singular matrix gives one over what rounding leaves. The
 //! signs keep a null vector of rows, two equal sources in parallel, from
 //! cancelling in `w`; they are a function of the row alone, so a matrix has
-//! one verdict. Every member that takes such a pivot asks this one question
-//! (`sparse_lu`, `dense_lu`), and the others hand such a matrix to `sparse_lu`.
+//! one verdict. `sparse_lu` asks this one question, and the other members hand
+//! such a matrix to it.
 //! Cites: Skeel 1979; Higham, Accuracy and Stability of Numerical
 //! Algorithms, 2nd ed., 7.2 and 15.1; docs/DECISIONS.md K26.
 //!

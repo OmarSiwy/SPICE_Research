@@ -30,7 +30,6 @@ const root = @import("root.zig");
 const Session = root.Session;
 const Pattern = core.pattern.Pattern;
 const sparse_lu = solver.linear.sparse_lu;
-const dense_lu = solver.linear.dense_lu;
 const torn_krylov = solver.linear.torn_krylov;
 const Taken = solver.linear.held.taken.Taken;
 
@@ -49,14 +48,12 @@ pub const Held = struct {
 
 /// What the symbolic step builds once for the circuit's one pattern:
 /// the device layout, the technique's system, the sparse LU's symbolic
-/// step (whose counts the planner prices), the dense LU's shape when
-/// the session pins it on a system small enough for it, and N2's tearing
+/// step (whose counts the planner prices), and N2's tearing
 /// when the session pins it.
 pub const Topology = struct {
     layout: assembly.Layout,
     system: techniques.Module(.charge_flux_mna).System,
     sparse: sparse_lu.Symbolic,
-    dense: ?dense_lu.Symbolic,
     /// The thin factor's rows laid out in lanes, where that repays it.
     lanes: ?admission.LanePlan = null,
     /// N2's symbolic part, borrowing `sparse` for its fallback.
@@ -159,7 +156,7 @@ pub const Topology = struct {
     pub fn deinit(topology: *Topology, gpa: Allocator) void {
         if (topology.held) |*held| held.deinit();
         if (topology.lanes) |*laid| laid.deinit();
-        inline for (.{ &topology.torn, &topology.dense }) |part| if (part.*) |*built| built.deinit(gpa);
+        if (topology.torn) |*built| built.deinit(gpa);
         topology.sparse.deinit(gpa);
         if (topology.tied) |*tied| tied.deinit();
         topology.system.deinit();
@@ -234,8 +231,7 @@ pub const Topology = struct {
         const pattern = halves.pattern;
         var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.contract, session.queries, pool.workerCount());
         errdefer if (lanes) |*made| made.deinit();
-        const dense: ?dense_lu.Symbolic = if (session.overrides.linear == .dense_lu and pattern.unknownCount() <= dense_lu.unknowns_max) try .init(gpa, pattern) else null;
-        return .{ .layout = layout, .system = system, .tied = tied, .sparse = sparse, .dense = dense, .lanes = lanes, .fixed_nodes = fixed };
+        return .{ .layout = layout, .system = system, .tied = tied, .sparse = sparse, .lanes = lanes, .fixed_nodes = fixed };
     }
 };
 

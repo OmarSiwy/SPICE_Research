@@ -478,26 +478,6 @@ fn dense(gpa: Allocator, bench: Bench) !void {
             }
         }.body);
     }
-    inline for (.{ .{ 12, 1, 1 }, .{ 12, 8, 8 }, .{ 100, 1, 1 }, .{ 100, 8, 8 } }) |shape| {
-        const n = shape[0];
-        const lanes = shape[1];
-        const values = try gpa.alloc(f64, n * n * lanes);
-        defer gpa.free(values);
-        const factors = try gpa.alloc(f64, n * n * lanes);
-        defer gpa.free(factors);
-        const entries = try gpa.alloc(u32, n * n);
-        defer gpa.free(entries);
-        for (entries, 0..) |*entry, at| entry.* = @intCast(at);
-        for (values) |*value| value.* = random.float(f64) - 0.5;
-        var pivots: [n * lanes]u32 = undefined;
-        var estimates: [2 * lanes]f64 = undefined;
-        const Context = struct { values: []f64, factors: []f64, entries: []u32, pivots: *[n * lanes]u32, estimates: *[2 * lanes]f64 };
-        bench.time(std.fmt.comptimePrint("dense/factorLanes/n{d}/L{d}", .{ n, lanes }), 2.0 / 3.0 * @as(f64, n) * n * n * lanes, &Context{ .values = values, .factors = factors, .entries = entries, .pivots = &pivots, .estimates = &estimates }, struct {
-            fn body(c: *const Context) void {
-                std.mem.doNotOptimizeAway(linear.dense_lu.factorLanes(Lanes(f64, shape[2]), c.values.ptr, c.entries, c.factors.ptr, c.pivots, c.estimates[0..lanes].ptr, c.estimates[lanes..].ptr, n, lanes, 0, 0));
-            }
-        }.body);
-    }
 }
 
 fn spectra(gpa: Allocator, bench: Bench) !void {

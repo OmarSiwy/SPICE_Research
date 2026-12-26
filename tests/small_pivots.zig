@@ -18,7 +18,6 @@ const probe = @import("probe");
 const solver = @import("solver");
 const run = @import("run");
 const sparse_lu = solver.linear.sparse_lu;
-const dense_lu = solver.linear.dense_lu;
 const direct = solver.linear.direct;
 const laneIndex = core.lanes.laneIndex;
 const ground = core.circuit.ground;
@@ -215,8 +214,6 @@ test "rows of tiny conductances are solved as if they were not tiny, by both fac
     const slots = pattern.slotCount();
     var symbolic: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
     defer symbolic.deinit(gpa);
-    var dense: dense_lu.Symbolic = try .init(gpa, pattern);
-    defer dense.deinit(gpa);
     const memory = try gpa.alloc(f64, 2 * (slots + n) * lanes);
     defer gpa.free(memory);
     var rest = memory;
@@ -224,40 +221,39 @@ test "rows of tiny conductances are solved as if they were not tiny, by both fac
     const scaled = core.take(&rest, slots * lanes);
     const want = core.take(&rest, n * lanes);
     const got = core.take(&rest, n * lanes);
-    for ([_]direct.Symbolic{ .{ .member = .{ .sparse_lu = .{ .symbolic = &symbolic } } }, .{ .member = .{ .dense_lu = &dense } } }) |member| {
-        var reference: direct.Numeric = try .init(gpa, member, lanes);
-        defer reference.deinit(gpa);
-        var numeric: direct.Numeric = try .init(gpa, member, lanes);
-        defer numeric.deinit(gpa);
-        // Newton's iterations: the values move, the pivots stay; in round 3 the rows are large again.
-        for (0..5) |round| {
-            const small: []const usize = if (round == 3) &.{} else &.{ 1, 2, 5 };
-            for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-                const row = pattern.row_of[slot].index();
-                for (0..lanes) |lane| {
-                    const value = matrix.values[slot] * (1 + 0.01 * @as(f64, @floatFromInt(round + lane)) * random.float(f64));
-                    plain[laneIndex(slot, lane, lanes)] = value;
-                    scaled[laneIndex(slot, lane, lanes)] = value * scaleOf(small, lane, row);
-                }
-            };
-            for (0..n) |row| for (0..lanes) |lane| {
-                const current = 1e-3 * random.float(f64);
-                want[laneIndex(row, lane, lanes)] = current;
-                got[laneIndex(row, lane, lanes)] = current * scaleOf(small, lane, row);
-            };
-            _ = try direct.factor(member, &reference, .{ .jacobian = plain, .jacobian_step = plain }, .{}, gpa, &pool, .w4);
-            _ = try direct.factor(member, &numeric, .{ .jacobian = scaled, .jacobian_step = scaled }, .{}, gpa, &pool, .w4);
-            try direct.solve(member, &reference, want, gpa, &pool, .w4);
-            try direct.solve(member, &numeric, got, gpa, &pool, .w4);
+    const member: direct.Symbolic = .{ .member = .{ .sparse_lu = .{ .symbolic = &symbolic } } };
+    var reference: direct.Numeric = try .init(gpa, member, lanes);
+    defer reference.deinit(gpa);
+    var numeric: direct.Numeric = try .init(gpa, member, lanes);
+    defer numeric.deinit(gpa);
+    // Newton's iterations: the values move, the pivots stay; in round 3 the rows are large again.
+    for (0..5) |round| {
+        const small: []const usize = if (round == 3) &.{} else &.{ 1, 2, 5 };
+        for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+            const row = pattern.row_of[slot].index();
             for (0..lanes) |lane| {
-                errdefer std.debug.print("{t}, round {d}, lane {d}\n", .{ member.member, round, lane });
-                try testing.expect(!numeric.singular()[lane]);
-                const has = std.mem.findScalar(usize, &.{ 1, 2, 5 }, lane) != null;
-                if (has) try testing.expect(numeric.smallPivot(member, lane) != null) else try testing.expectEqual(null, numeric.smallPivot(member, lane));
-                for (0..n) |row| {
-                    const at = laneIndex(row, lane, lanes);
-                    if (has) try testing.expectApproxEqRel(want[at], got[at], 1e-9) else try testing.expectEqual(@as(u64, @bitCast(want[at])), @as(u64, @bitCast(got[at])));
-                }
+                const value = matrix.values[slot] * (1 + 0.01 * @as(f64, @floatFromInt(round + lane)) * random.float(f64));
+                plain[laneIndex(slot, lane, lanes)] = value;
+                scaled[laneIndex(slot, lane, lanes)] = value * scaleOf(small, lane, row);
+            }
+        };
+        for (0..n) |row| for (0..lanes) |lane| {
+            const current = 1e-3 * random.float(f64);
+            want[laneIndex(row, lane, lanes)] = current;
+            got[laneIndex(row, lane, lanes)] = current * scaleOf(small, lane, row);
+        };
+        _ = try direct.factor(member, &reference, .{ .jacobian = plain, .jacobian_step = plain }, .{}, gpa, &pool, .w4);
+        _ = try direct.factor(member, &numeric, .{ .jacobian = scaled, .jacobian_step = scaled }, .{}, gpa, &pool, .w4);
+        try direct.solve(member, &reference, want, gpa, &pool, .w4);
+        try direct.solve(member, &numeric, got, gpa, &pool, .w4);
+        for (0..lanes) |lane| {
+            errdefer std.debug.print("{t}, round {d}, lane {d}\n", .{ member.member, round, lane });
+            try testing.expect(!numeric.singular()[lane]);
+            const has = std.mem.findScalar(usize, &.{ 1, 2, 5 }, lane) != null;
+            if (has) try testing.expect(numeric.smallPivot(member, lane) != null) else try testing.expectEqual(null, numeric.smallPivot(member, lane));
+            for (0..n) |row| {
+                const at = laneIndex(row, lane, lanes);
+                if (has) try testing.expectApproxEqRel(want[at], got[at], 1e-9) else try testing.expectEqual(@as(u64, @bitCast(want[at])), @as(u64, @bitCast(got[at])));
             }
         }
     }

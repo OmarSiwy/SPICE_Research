@@ -29,7 +29,7 @@ const help =
     \\  measures this machine once; estimates rest on it
     \\
     \\Pins choose for the planner: threads=1,
-    \\  evaluate=cpu, linear=dense_lu, lane_width=w4,
+    \\  evaluate=cpu, linear=held_factor, lane_width=w4,
     \\  options as accuracy.reltol=1e-4, and
     \\  published=updated|linearised, which point of
     \\  each time step the result holds.

@@ -317,10 +317,9 @@ test "a frequency's bytes equal its run as a one-point sweep, at every lane widt
     for ([_]bool{ false, true }) |ladder| try expectEachAlone(ladder);
 }
 
-test "a dense LU pin under AC is refused, not run without the complex factor" {
-    // Oracle: the rule that nothing is a silent fallback. Dense LU solves no complex
-    // system, so the AC batch is refused as a body the spine does not run, its row
-    // failed, while the operating point it needs runs on dense LU.
+test "a pin to a solver that is not built is refused, not run without it" {
+    // Oracle: the rule that nothing is a silent fallback. Dense LU is no member since 26 December
+    // 2026, so what is pinned to it is refused as a body the spine does not run, and what waits for its point is cancelled for that reason.
     const gpa = testing.allocator;
     var circuit = try shared_example.build(gpa, .reference);
     defer circuit.deinit();
@@ -332,9 +331,8 @@ test "a dense LU pin under AC is refused, not run without the complex factor" {
     const sweeps = [_]ac.Params{at(1e3)};
     const queries = [_]core.Query{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("ac"), .params = 0 } };
     const report = try session(gpa, arena, &pool, &circuit, &queries, .{ .op = &.{.{}}, .ac = &sweeps }, .{ .linear = .dense_lu });
-    try testing.expectEqual(sched.Status.complete, report.statuses[0]);
-    try testing.expectEqual(sched.Status.failed, report.statuses[1]);
-    try testing.expectEqual(run.Refusal{ .not_built = .linear }, report.refusals[1].?);
+    try testing.expectEqualSlices(sched.Status, &.{ .failed, .cancelled }, report.statuses);
+    for (report.refusals) |refusal| try testing.expectEqual(run.Refusal{ .not_built = .linear }, refusal.?);
 }
 
 test "a cold DC sweep of the input gives the collection's sweep table, each point its operating point alone" {

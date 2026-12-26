@@ -267,20 +267,6 @@ test "a linear circuit's sources between nodes are taken out too: on fixed nodes
     try testing.expect(report.steps[0].accepted > 50);
 }
 
-test "the dense member solves the same system without the fixed nodes" {
-    // Oracle: the same run with the whole matrix pinned. The split is `direct`'s and not
-    // the sparse member's, so dense LU sees the remaining matrix alone.
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    var circuit = try everySource(testing.allocator);
-    defer circuit.deinit();
-    const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 4e-9, .print_step = 1e-10 }} };
-    for ([_][]const core.Query{ &one_op, &one_tran }) |queries| {
-        const report = try expectSame(arena.allocator(), &circuit, .{ .queries = queries, .parameters = parameters, .pins = .{ .linear = .dense_lu } });
-        try testing.expectEqual(plan.Linear.dense_lu, report.plans[0].?.what.linear);
-    }
-}
-
 test "every kind of source through a transient: a pulse on a fixed node, breakpoints, each method and grid, a supply held elsewhere" {
     // Oracle: the same run with the whole matrix pinned: the same steps, iterations and
     // factors, and the currents of the sources whose rows are read and not factored.

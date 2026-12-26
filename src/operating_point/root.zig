@@ -524,7 +524,7 @@ pub fn Batch(comptime T: type) type {
             const factor = switch (nominal.numeric.member) {
                 // On the lane plan (a pinned order) there is no sparse factor to share.
                 .sparse_lu => |*member| if (member.lanes == null and context.linear.split == null) &member.factor else return false,
-                .dense_lu, .torn_krylov, .held_factor => return false,
+                .torn_krylov, .held_factor => return false,
             };
             const work = try gpa.alloc(f64, n * lanes);
             defer gpa.free(work);

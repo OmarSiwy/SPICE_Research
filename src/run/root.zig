@@ -58,7 +58,6 @@ const names = @import("names.zig").names;
 const Planning = @import("planning.zig").Planning;
 const request = @import("request.zig").request;
 const sparse_lu = solver.linear.sparse_lu;
-const dense_lu = solver.linear.dense_lu;
 const direct = solver.linear.direct;
 const publishing = solver.integrate.published;
 const torn_krylov = solver.linear.torn_krylov;
@@ -228,7 +227,7 @@ const Spine = struct {
     }
 
     /// The symbolic step of the pattern: the device layout, the technique's
-    /// system, the sparse LU's symbolic step under minimum degree, and, when pinned, the dense factor's shape, as one `symbolic`
+    /// system and the sparse LU's symbolic step under minimum degree, as one `symbolic`
     /// region with the Jacobian's slots as items; the entries of a held factor, and in a second
     /// region what they leave to build (`Topology.extend`); then, where N2 is torn
     /// but not pinned, its trial solve (DECISIONS OR4). The evaluations and
@@ -375,7 +374,7 @@ const Spine = struct {
                 // Ifs up: a card where none opens, or a linear solver without the codes the
                 // analysis needs, is refused; then the plan picks the linear solver.
                 if (placed.where.evaluate != .cpu and !exec.capability(placed.where.evaluate).available()) return .{ .pin = .{ .field = .evaluate, .cause = error.PinUnavailable } };
-                if (placed.what.linear == .dense_lu and unmet(A, dense_lu.provides)) return .{ .not_built = .linear };
+                if (placed.what.linear == .dense_lu) return .{ .not_built = .linear };
                 if (placed.what.linear == .torn_krylov and unmet(A, torn_krylov.provides)) return .{ .not_built = .linear };
                 if (placed.what.linear == .held_factor and unmet(A, solver.linear.held.provides)) return .{ .not_built = .linear };
                 // N2 is torn where the session pins it or its trial ran; a plan that chose it otherwise is refused.
@@ -388,7 +387,7 @@ const Spine = struct {
                 };
                 const member: direct.Member = switch (placed.what.linear) {
                     .sparse_lu => .{ .sparse_lu = exact },
-                    .dense_lu => .{ .dense_lu = &topology.dense.? },
+                    .dense_lu => unreachable,
                     .torn_krylov => .{ .torn_krylov = .{ .symbolic = &topology.torn.?, .precision = placed.where.preconditioner } },
                     // A pinned one holds whatever it costs; a chosen one leaves a length of step that comes out dearer.
                     .held_factor => .{ .held_factor = .{ .structure = &topology.held.?.structure, .taken = if (topology.held.?.currents) |*taken| taken else null, .exact = exact, .price = if (placed.reasonOf(.linear) == .pinned) null else admission.heldPrice(&problem) } },

@@ -254,7 +254,7 @@
         "handle_index=IDENTICAL",       "lanes_select=FOLDED",       "lane_index=IDENTICAL",
         "probe_off=FOLDED",             "rt_residual=EQUIVALENT",    "rt_residual_w4=IDENTICAL",
         "exponential_w4=IDENTICAL",     "sum3_w4=IDENTICAL",         "multiply_w4=IDENTICAL",
-        "dense_solve_w4=NEGATIVE",      "replay_solve_w4=NEGATIVE",
+        "replay_solve_w4=NEGATIVE",
     },
 
     // What the PTX of a window's kernels must hold: every entry, and a 64-bit divide.

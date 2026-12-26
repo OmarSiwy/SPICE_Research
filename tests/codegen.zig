@@ -17,8 +17,7 @@
 //!   same arithmetic written by hand: `gen_rt_residual` at width 1 (the scalar family's
 //!   width-1 oracle, request 12), and at width 4, where the hand side is explicit
 //!   `@Vector(4, f64)` code, `gen_rt_residual_w4`, `gen_exponential_w4`, `gen_sum3_w4`.
-//! - Lane-group bodies at width 4 against explicit `@Vector(4, f64)` code: the dense
-//!   LU's solve (`gen_dense_solve_w4`), the sparse replay's solve
+//! - Lane-group bodies at width 4 against explicit `@Vector(4, f64)` code: the sparse replay's solve
 //!   (`gen_replay_solve_w4`) and the product `y = A x` (`gen_multiply_w4`).
 //! Each hand side keeps the gen side's order of loads, stores and asserted ranges, so
 //! the verdict compares the abstraction and not a reordering. The slot reduce's chunk
@@ -200,33 +199,6 @@ export fn hand_multiply_w4(column_starts: [*]const u32, row_of: [*]const u32, va
             const at = @as(usize, row_of[slot]) * lane_count + first;
             y[at..][0..4].* = @as(V4, y[at..][0..4].*) + @as(V4, values[slot * lane_count + first ..][0..4].*) * xj;
         }
-    }
-}
-
-export fn gen_dense_solve_w4(factors: [*]const f64, pivots: [*]const u32, rhs: [*]f64, n: usize, lane_count: usize, first: usize) void {
-    solver.linear.dense_lu.solveLanes(core.lanes.Lanes(f64, 4), factors, pivots, rhs, n, lane_count, first);
-}
-
-export fn hand_dense_solve_w4(factors: [*]const f64, pivots: [*]const u32, rhs: [*]f64, n: usize, lane_count: usize, first: usize) void {
-    for (0..n) |k| for (0..4) |lane| {
-        const pivot: usize = pivots[k * lane_count + first + lane];
-        const here = k * lane_count + first + lane;
-        const there = pivot * lane_count + first + lane;
-        const kept = rhs[here];
-        rhs[here] = rhs[there];
-        rhs[there] = kept;
-    };
-    for (0..n) |row| {
-        var sum: V4 = rhs[row * lane_count + first ..][0..4].*;
-        for (0..row) |column| sum -= @as(V4, factors[(row * n + column) * lane_count + first ..][0..4].*) * @as(V4, rhs[column * lane_count + first ..][0..4].*);
-        rhs[row * lane_count + first ..][0..4].* = sum;
-    }
-    var row = n;
-    while (row > 0) {
-        row -= 1;
-        var sum: V4 = rhs[row * lane_count + first ..][0..4].*;
-        for (row + 1..n) |column| sum -= @as(V4, factors[(row * n + column) * lane_count + first ..][0..4].*) * @as(V4, rhs[column * lane_count + first ..][0..4].*);
-        rhs[row * lane_count + first ..][0..4].* = sum / @as(V4, factors[(row * n + row) * lane_count + first ..][0..4].*);
     }
 }
 

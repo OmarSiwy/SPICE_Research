@@ -83,7 +83,7 @@ test "each lane of a sweep equals its own run alone, and one worker equals sever
     // Oracle: each sweep point run as a batch of one lane at width 1 on one worker; the
     // sweep as one lane batch at width 4 on one worker and on three, and at width 2,
     // must reproduce every lane's unknowns and iteration count bit for bit, under the
-    // planner's default (sparse LU, each lane on its own pivots) and under dense LU.
+    // planner's default (each lane on its own pivots) and on the lane plan of a thin matrix.
     const gpa = testing.allocator;
     var circuit = try shared_example.build(gpa, .reference);
     defer circuit.deinit();
@@ -92,12 +92,12 @@ test "each lane of a sweep equals its own run alone, and one worker equals sever
     defer single.deinit(gpa);
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    for ([_]?plan.Linear{ null, .dense_lu }) |linear| {
+    for ([_]?plan.Ordering{ null, .independent_sets }) |ordering| {
         var alone: [7]core.Result = undefined;
         var alone_iterations: [7]u16 = undefined;
         for (&alone, &alone_iterations, 0..) |*result, *iterations, index| {
             const one = [_]core.Query{.{ .analysis = run.tagOf("op"), .params = @intCast(index) }};
-            const report = try runQueries(gpa, arena.allocator(), &single, &circuit, &one, &points.points, .{ .linear = linear, .lane_width = .w1 }, .{});
+            const report = try runQueries(gpa, arena.allocator(), &single, &circuit, &one, &points.points, .{ .ordering = ordering, .lane_width = .w1 }, .{});
             try testing.expectEqual(sched.Status.complete, report.statuses[0]);
             result.* = report.results[0];
             iterations.* = report.iterations[0];
@@ -107,7 +107,7 @@ test "each lane of a sweep equals its own run alone, and one worker equals sever
         for ([_]u32{ 1, 3 }) |workers| for ([_]exec.Width{ .w4, .w2 }) |width| {
             var pool: exec.Pool = try .init(gpa, testing.io, workers);
             defer pool.deinit(gpa);
-            const report = try runQueries(gpa, arena.allocator(), &pool, &circuit, &points.queries, &points.points, .{ .linear = linear, .lane_width = width }, .{});
+            const report = try runQueries(gpa, arena.allocator(), &pool, &circuit, &points.queries, &points.points, .{ .ordering = ordering, .lane_width = width }, .{});
             for (report.results, report.statuses, report.iterations, alone, alone_iterations) |result, status, iterations, want, want_iterations| {
                 try testing.expectEqual(sched.Status.complete, status);
                 try testing.expectEqual(want_iterations, iterations);

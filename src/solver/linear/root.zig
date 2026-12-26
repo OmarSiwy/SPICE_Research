@@ -15,7 +15,7 @@
 //! - `pub const reduction`: the unknowns ideal sources fix, taken out of the matrix.
 //! - `pub const apply`: `y = A x` per lane; `pub const multiply`: its lane-group body.
 //! - `pub const sparse_lu`: Gilbert-Peierls sparse LU with frozen-pattern replay, the reference.
-//! - `pub const dense_lu`: dense LU with partial pivoting, the pinned stand-in for tiny systems.
+//! - `pub const dense_lu`: one small dense system solved once.
 //! - `pub const direct`: the two behind one closed enum, as a lane batch calls them.
 //! - `pub const cache`: the factor cache of a block whose values depend on its key alone.
 //! - `pub const digits`: whether a matrix with a pivot under `pivtol` still has digits.

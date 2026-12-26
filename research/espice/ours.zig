@@ -63,7 +63,7 @@ pub fn main(init: std.process.Init) !void {
     const gpa = std.heap.c_allocator;
     const arena = init.arena.allocator();
     const arguments = try init.minimal.args.toSlice(arena);
-    if (std.mem.eql(u8, arguments[1], "dense")) return dense(gpa, arena, init.io);
+    if (std.mem.eql(u8, arguments[1], "dense")) return dense(arena, init.io);
     var pool: exec.Pool = try .init(gpa, init.io, try std.fmt.parseInt(u32, arguments[1], 10));
     defer pool.deinit(gpa);
     for (arguments[2..]) |path| {
@@ -131,37 +131,15 @@ fn batch(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, name: [
     std.debug.print("{s} batch8 1 refactor {d} solve {d}\n", .{ name, median(factors[0..done]), median(solves[0..done]) });
 }
 
-/// The dense LU on the matrices `theirs.zig` draws, a factor and a solve of one lane.
-fn dense(gpa: Allocator, arena: Allocator, io: std.Io) !void {
-    var pool: exec.Pool = try .init(gpa, io, 1);
-    defer pool.deinit(gpa);
+/// The dense solve on the matrices `theirs.zig` draws, as shooting calls it: one system, its factor and its solve in one.
+fn dense(arena: Allocator, io: std.Io) !void {
     var prng: std.Random.DefaultPrng = .init(7);
     for ([_]u32{ 8, 16, 32, 64, 128, 256, 512 }) |n| {
         const values = try arena.alloc(f64, @as(usize, n) * n);
         for (values) |*value| value.* = prng.random().float(f64) - 0.5;
-        const starts = try arena.alloc(u32, n + 1);
-        const rows = try arena.alloc(core.UnknownId, values.len);
-        for (starts, 0..) |*start, column| start.* = @intCast(column * n);
-        for (rows, 0..) |*row, slot| row.* = .from(slot % n);
-        var symbolic: linear.dense_lu.Symbolic = try .init(gpa, .{ .column_starts = starts, .row_of = rows });
-        defer symbolic.deinit(gpa);
-        var numeric: linear.dense_lu.Numeric = try .init(gpa, symbolic, 1);
-        defer numeric.deinit(gpa);
         const x = try arena.alloc(f64, n);
         const rounds: usize = std.math.clamp(200_000_000 / values.len / n, 5, rounds_max);
         const factors = try arena.alloc(u64, rounds);
-        const solves = try arena.alloc(u64, rounds);
-        for (factors, solves) |*factoring, *solving| {
-            @memset(x, 1);
-            const t0 = now(io);
-            linear.dense_lu.factor(symbolic, &numeric, values, 1e-13, &pool, .w4);
-            const t1 = now(io);
-            linear.dense_lu.solve(&numeric, x, &pool, .w4);
-            solving.* = @intCast(now(io) - t1);
-            factoring.* = @intCast(t1 - t0);
-        }
-        std.debug.print("dense{d} dense 1 refactor {d} solve {d}\n", .{ n, median(factors), median(solves) });
-        // What shooting calls: one system, a factor and its solve in one.
         const matrix = try arena.alloc(f64, values.len);
         for (factors) |*time| {
             @memcpy(matrix, values);

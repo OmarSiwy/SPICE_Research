@@ -878,18 +878,9 @@ test "factor and solve agree with dense LU on random systems, and the residual r
         @memcpy(x, b[0 .. n * lanes]);
         solve(&numeric, x, &pool, .w4);
 
-        var dense_symbolic: dense_lu.Symbolic = try .init(gpa, pattern);
-        defer dense_symbolic.deinit(gpa);
-        var dense: dense_lu.Numeric = try .init(gpa, dense_symbolic, lanes);
-        defer dense.deinit(gpa);
-        dense_lu.factor(dense_symbolic, &dense, values, 0, &pool, .w4);
         const reference = b[2 * n * lanes ..][0 .. n * lanes];
-        @memcpy(reference, b[0 .. n * lanes]);
-        dense_lu.solve(&dense, reference, &pool, .w4);
-
         for (0..lanes) |lane| {
             try testing.expect(!numeric.singular[lane]);
-            try testing.expect(!dense.singular[lane]);
             const size: f64 = @floatFromInt(n);
             const eps = std.math.floatEps(f64);
             const sparse_error = backwardError(pattern, values, lane, lanes, x, b);
@@ -899,20 +890,25 @@ test "factor and solve agree with dense LU on random systems, and the residual r
             const bound = 3 * size * eps * (1 + (size - 1) / pivoting.relative) * size * growth * largest / sparse_error.matrix_norm;
             try testing.expect(sparse_error.error_ratio <= bound);
 
-            // ||A^-1|| from the dense factor's unit solves, one lane at a time.
-            var dense_one: dense_lu.Numeric = try .init(gpa, dense_symbolic, 1);
-            defer dense_one.deinit(gpa);
-            const lane_values = try gpa.alloc(f64, pattern.slotCount());
-            defer gpa.free(lane_values);
-            for (lane_values, 0..) |*value, slot| value.* = values[laneIndex(slot, lane, lanes)];
-            dense_lu.factor(dense_symbolic, &dense_one, lane_values, 0, &pool, .w1);
+            // The reference, and ||A^-1|| from the unit solves, each on a fresh copy of the lane's matrix.
+            const matrix = try gpa.alloc(f64, 2 * @as(usize, n) * n);
+            defer gpa.free(matrix);
+            const whole = matrix[0 .. @as(usize, n) * n];
+            @memset(whole, 0);
+            for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+                whole[pattern.row_of[slot].index() * n + column] = values[laneIndex(slot, lane, lanes)];
+            };
             var row_sums: [64]f64 = @splat(0);
             var unit: [64]f64 = undefined;
-            for (0..n) |column| {
-                @memset(unit[0..n], 0);
-                unit[column] = 1;
-                dense_lu.solve(&dense_one, unit[0..n], &pool, .w1);
-                for (0..n) |row| row_sums[row] += @abs(unit[row]);
+            for (0..n + 1) |column| {
+                for (unit[0..n], 0..) |*value, row| value.* = if (column == n) b[laneIndex(row, lane, lanes)] else @floatFromInt(@intFromBool(row == column));
+                @memcpy(matrix[whole.len..], whole);
+                _ = try dense_lu.solveDense(n, matrix[whole.len..], unit[0..n]);
+                for (unit[0..n], 0..) |value, row| if (column == n) {
+                    reference[laneIndex(row, lane, lanes)] = value;
+                } else {
+                    row_sums[row] += @abs(value);
+                };
             }
             var inverse_norm: f64 = 0;
             for (row_sums[0..n]) |sum| inverse_norm = @max(inverse_norm, sum);

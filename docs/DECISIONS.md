@@ -537,6 +537,7 @@ repeat the wave loop and could run a pattern's symbolic work twice.
 ## The slice
 
 **L1. Dense LU is the slice's linear solver, chosen only by a pin, rounding class.**
+*Gone as a member since 26 December 2026 (the owner's yes): a pin alone reached it. `solveDense`, one small system solved once (W2), stays.*
 The task brief asks for a minimal dense LU behind the linear contract and
 leaves the sparse LU as a known gap. The planner still names the
 reference path (`sparse_lu`) by default, and the spine refuses a batch whose
@@ -626,7 +627,7 @@ The kernel root exports every GPU entry, the solvers' lane kernels
 (`lu_factor`, `lu_solve`, `apply_matrix`, `newton_update`) included, so it
 imports `solver`, which imports only `core` and `exec`.
 
-**L11. The dense LU's pivot rule and estimates.**
+**L11. The dense LU's pivot rule and estimates.** (Gone with L1's member.)
 Largest magnitude in the column, the lowest row on a tie; a pivot at or
 below `pivtol`, or NaN, marks the lane singular (`pivrel` is a threshold
 rule's, which partial pivoting has no use for). The condition estimate is

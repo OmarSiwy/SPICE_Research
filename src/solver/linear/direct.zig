@@ -3,8 +3,7 @@
 //! per-lane failures and estimates, and solves out. Sparse LU with replay
 //! is the reference, or, for
 //! thin circuits under the plan's independent-set order, the lane plan
-//! (`thin.zig`) with the sparse factor behind it; dense LU is
-//! the pinned rounding-class stand-in for tiny systems; the torn-Krylov
+//! (`thin.zig`) with the sparse factor behind it; the torn-Krylov
 //! solver (N2) is the registered tolerance-class member, which falls back
 //! to the sparse factor lane by lane; the held factor is one kept for many
 //! matrices, with an iteration on the assembled one. A caller switches nothing: the one
@@ -35,7 +34,6 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
-const dense_lu = @import("dense_lu.zig");
 const digits = @import("digits.zig");
 const sparse_lu = @import("sparse_lu/root.zig");
 const exact = @import("exact.zig");
@@ -47,7 +45,7 @@ const Reduction = @import("reduction.zig").Reduction;
 const taken = @import("held/taken.zig");
 
 /// The members, named as `plan.Linear` names them.
-pub const Kind = enum(u8) { sparse_lu, dense_lu, torn_krylov, held_factor };
+pub const Kind = enum(u8) { sparse_lu, torn_krylov, held_factor };
 
 /// N2's symbolic part and the float of its mesh factor (the plan's
 /// `preconditioner`).
@@ -59,7 +57,6 @@ pub const Torn = struct {
 /// A member's symbolic part.
 pub const Member = union(Kind) {
     sparse_lu: Exact,
-    dense_lu: *const dense_lu.Symbolic,
     torn_krylov: Torn,
     held_factor: held.Symbolic,
 };
@@ -108,7 +105,6 @@ pub const Numeric = struct {
         errdefer if (tied) |*space| space.deinit(gpa);
         const member: Factors = switch (symbolic.member) {
             .sparse_lu => |part| .{ .sparse_lu = try .init(gpa, part, lane_count) },
-            .dense_lu => |part| .{ .dense_lu = try .init(gpa, part.*, lane_count) },
             .torn_krylov => |part| .{ .torn_krylov = try .init(gpa, part.symbolic, part.precision, lane_count) },
             .held_factor => |part| .{ .held_factor = try .init(gpa, part, lane_count) },
         };
@@ -129,7 +125,6 @@ pub const Numeric = struct {
     pub fn singular(numeric: *const Numeric) []const bool {
         return switch (numeric.member) {
             .sparse_lu => |member| member.factor.singular,
-            .dense_lu => |member| member.singular,
             .torn_krylov => |member| member.singular,
             .held_factor => |member| member.singular,
         };
@@ -140,7 +135,6 @@ pub const Numeric = struct {
     pub fn growth(numeric: *const Numeric) []const f64 {
         return switch (numeric.member) {
             .sparse_lu => |member| member.factor.growth,
-            .dense_lu => |member| member.growth,
             .torn_krylov => |member| member.cell.growth,
             .held_factor => |member| member.growth,
         };
@@ -151,7 +145,6 @@ pub const Numeric = struct {
     pub fn smallPivot(numeric: *const Numeric, symbolic: Symbolic, lane: usize) ?u32 {
         const unknown = switch (numeric.member) {
             .sparse_lu => |*member| member.smallEver(lane),
-            .dense_lu => |*member| member.small_ever[lane],
             .torn_krylov => |*member| member.smallEver(lane),
             .held_factor => |*member| member.smallEver(lane),
         };
@@ -162,7 +155,7 @@ pub const Numeric = struct {
     /// What the solves of a member that iterates did; zero for the others.
     pub fn totals(numeric: *const Numeric) system.Totals {
         return switch (numeric.member) {
-            .sparse_lu, .dense_lu => .{},
+            .sparse_lu => .{},
             .torn_krylov => |*member| member.totals,
             .held_factor => |*member| member.totals(),
         };
@@ -172,7 +165,6 @@ pub const Numeric = struct {
 /// A member's factors.
 const Factors = union(Kind) {
     sparse_lu: exact.Numeric,
-    dense_lu: dense_lu.Numeric,
     torn_krylov: torn_krylov.Numeric,
     held_factor: held.Numeric,
 };
@@ -200,11 +192,6 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
     }
     switch (numeric.member) {
         .sparse_lu => |*member| return member.refactor(symbolic.member.sparse_lu, read.jacobian, accuracy, gpa, pool, width),
-        .dense_lu => |*member| {
-            const part = symbolic.member.dense_lu;
-            dense_lu.factor(part.*, member, read.jacobian, accuracy.pivtol, pool, width);
-            return part.factorPairs() * member.lane_count;
-        },
         .torn_krylov => |*member| return torn_krylov.factor(symbolic.member.torn_krylov.symbolic, member, read, accuracy, gpa, pool, width),
         .held_factor => |*member| return held.factor(symbolic.member.held_factor, member, read, accuracy, gpa, pool, width),
     }
@@ -237,7 +224,6 @@ pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, 
     const side = if (numeric.tied) |*space| space.enterSide(numeric.entries, right) else right;
     switch (numeric.member) {
         .sparse_lu => |*member| member.solve(symbolic.member.sparse_lu, side, pool, width),
-        .dense_lu => |*member| dense_lu.solve(member, side, pool, width),
         .torn_krylov => |*member| try torn_krylov.solve(symbolic.member.torn_krylov.symbolic, member, side, gpa, pool, width),
         .held_factor => |*member| try held.solve(symbolic.member.held_factor, member, side, gpa, pool, width),
     }
