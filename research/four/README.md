@@ -25,7 +25,7 @@ any dialect, and circuit-spice runs against ngspice, Xyce and VACASK. This page 
 
 - 663 decks are read whole by their own dialect, 773 by that, `espice` or `hspice`, whichever knows the lines: the suite's ngspice decks with `.hb` or `.mc` are ESpice's language. Read so, 627
   reach ESpice, 488 Xyce and 456 VACASK, but all four take 381, for the analyses gained are those that ngspice has not.
-- 99 decks no dialect reads whole: 41 for `.hdl`, the others for `.envelope`, `.hbosc`, `.stb`, `.qpss`, `.matex` and the like, which none of the four programs has as a card.
+- 99 decks no dialect reads whole: 41 for `.hdl`, the others for `.envelope`, `.hbosc`, `.stb`, `.qpss`, `.matex` and the like, for which SPRack has no rule in these three.
 - Answers of ESpice against ngspice: 528 decks run in both, 508 the same to 0.1%, each of the other 20 with its reason.
 - The programs, in this machine's nix store: Xyce 7.10.0 `ycm9h9v6gwsd5idc9nc8ywxl6kpxalr7-xyce-7.10.0`, with the tool for Verilog-A plugins; VACASK b2c1551
   `zms9qy7gjnvlnwbbmhfq4x70v09pv3nz-vacask-b2c1551` (the other path of that name dies of an illegal instruction here). Nine decks have run in each.
