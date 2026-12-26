@@ -176,7 +176,6 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             if (asker.pac.items.len == before) return refuse(evaluator, .form, control.card, "no source has a small signal ('ac 1')", .{});
         },
         .pnoise, .hbnoise => {
-            try asker.noiseBuilt(control);
             const output, const against = try asker.quantity(cursor);
             _ = try asker.source(cursor);
             const sweep = try asker.sweepOf(control, cursor);
