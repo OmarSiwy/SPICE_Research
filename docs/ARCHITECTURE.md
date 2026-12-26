@@ -367,10 +367,8 @@ thick, SO2); the structure of L and U under that
 sequence by the Gilbert-Peierls reach, the level sets, and the counts the
 planner prices (`Counts`: nnz(L+U), F, depth, widest front, the pairs in
 fronts of 256 and more, the fundamental supernodes and the widest).
-`Ordering` is registered item 1's choice: `nested_dissection`
-(`nested_dissection/`: multilevel bisection by heavy-edge matching, greedy
-growing and Fiduccia-Mattheyses refinement into vertex separators, leaves of
-at most 128 by minimum degree, DECISIONS K14) or `minimum_degree`. Every
+Nested dissection, registered item 1, was a second order until 26 December
+2026 (DECISIONS K14). Every
 stored L and U column ascends by pivot step, so a fundamental supernode's
 columns are a dense triangle over shared rows and the supernodal path
 (`refactorSupernodes`, the dense-front kernel
@@ -944,7 +942,7 @@ the same `commit_snapshot` stage when a model declares it (T16).
 
 | # | Registered item | File | Class | Body |
 |---|---|---|---|---|
-| 1 | Nested dissection | `src/solver/linear/sparse_lu/nested_dissection/` | exact | real; proven by default; the spine builds it for thick blocks of sessions that refactor many times, or when pinned (DECISIONS K14) |
+| 1 | Nested dissection | none | exact | taken out on 26 December 2026: no deck got it (DECISIONS K14) |
 | 3 | A6 adjoint sampled noise | `src/analysis/tnoise.zig`, `src/small_signal/sampled_noise.zig` | analysis | real, on the published run, without events (DECISIONS TN1) |
 | 4 | B4 multilevel Monte Carlo | `src/estimate/multilevel.zig`; the shared factor `src/operating_point/root.zig` (`chord`), `sparse_lu.solveShared` | estimator | real; the shared factor under a pin (DECISIONS RM8) |
 | 5 | N2 torn Krylov | `src/solver/linear/torn_krylov/` (and `gmres.zig`) | tolerance | real; proven by default; runs where the session pins it, since g is not measured per circuit (DECISIONS TK1 to TK9, BENCH section 16) |

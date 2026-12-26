@@ -25,7 +25,6 @@
 //! - `pub const provides`, `pub const lever`: the operator's declarations.
 //! - `pub const Symbolic`, `Pivots`, `Ordering`, `Counts`, `wide_front`, `Error`: the symbolic step (`symbolic.zig`).
 //! - `pub const Pivoting`: the pivot thresholds (`pivot.zig`).
-//! - `pub const nested_dissection`: registered item 1, one of the symbolic step's orderings.
 //! - `pub const transversal`: the zero-free diagonal, which P4's waves match equations by (`transversal.zig`).
 //! - `pub const front`: the dense-front kernel, its implementations named by `front.Kernel` (`front.zig`).
 //! - `pub const tile`: the supernode-panel update, a structure's tiles and the replay by them (`tile.zig`).
@@ -73,8 +72,6 @@ const trial = epoch_states.trial;
 const no_slot = epoch_states.no_slot;
 const isOwn = epoch_states.isOwn;
 const holdsPlaneLane = epoch_states.holdsPlaneLane;
-/// Nested dissection, registered item 1: an ordering of the symbolic step for thick blocks.
-pub const nested_dissection = @import("nested_dissection/root.zig");
 /// The zero-free diagonal: the symbolic step's, and P4's matching of equations to unknowns.
 pub const transversal = @import("transversal.zig");
 /// Replay's solve with a factor a lane, or one that all lanes share.
@@ -711,7 +708,6 @@ test {
     _ = @import("resume.zig");
     _ = @import("transversal.zig");
     _ = @import("pairs.zig");
-    _ = nested_dissection;
     _ = solve_forms;
     _ = tile;
     _ = @import("etree.zig");
@@ -1731,7 +1727,7 @@ test "the supernodal replay is bitwise the column walk's, real and complex, on r
     // Oracle: the column walk, `replay.refactorLanes` and `replay.solveLanes` (the GPU
     // entries' bodies), each lane at width 1. The supernodal body and the solve at widths 1,
     // 2, 4 and 8 must give every L, U and pivot entry, both estimates, the failure mask and
-    // the solution bit for bit. The grids under nested dissection and minimum degree have
+    // the solution bit for bit. The grids under minimum degree have
     // supernodes as wide as their separators; the random modified nodal systems have
     // few, and voltage-source branches.
     const gpa = testing.allocator;
@@ -1768,7 +1764,7 @@ test "the supernodal replay is bitwise the column walk's, real and complex, on r
                 .real => @as([]const f64, values),
                 .complex => Split([]const f64){ .re = values.re, .im = values.im },
             };
-            const ordering: Ordering = if (draw % 4 < 2) .nested_dissection else .minimum_degree;
+            const ordering: Ordering = if (draw % 4 < 2) .natural else .minimum_degree;
             var symbolic: Symbolic = try .init(gpa, assembly.pattern, ordering);
             defer symbolic.deinit(gpa);
             widest = @max(widest, symbolic.counts.widest_supernode);

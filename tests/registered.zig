@@ -20,7 +20,6 @@ const analyses = @import("analyses");
 /// The file of each registered item, in the brief's order. The host-ceiling
 /// gate has none: it is a rule of `plan.place`.
 const files = .{
-    solver.linear.nested_dissection,
     analyses.Module(.tnoise),
     estimate.multilevel,
     solver.linear.torn_krylov,
@@ -43,9 +42,11 @@ test "each registered item's file declares the planner's tag and class, and ever
         try testing.expect(@TypeOf(file.requires) == core.requirements.Set);
         try seen.append(testing.allocator, @tagName(item));
     }
+    // Nested dissection's file went on 26 December 2026; the planner's name goes behind it.
     const names = std.meta.fieldNames(plan.Item);
-    try testing.expectEqual(names.len, seen.items.len);
-    for (names, seen.items) |expected, actual| try testing.expectEqualStrings(expected, actual);
+    try testing.expectEqualStrings("nested_dissection", names[0]);
+    try testing.expectEqual(names.len - 1, seen.items.len);
+    for (names[1..], seen.items) |expected, actual| try testing.expectEqualStrings(expected, actual);
 }
 
 test "the codes a registered item needs from the formulation are ones charge/flux MNA or a device answers for" {

@@ -880,7 +880,7 @@ them against `plan.Item`, with every item but the host-ceiling gate having
 one file. The features that admit an item stay in `plan.Item.admits`, one
 owner.
 
-**R14. Nested dissection's check compares its fill with the natural order, not minimum degree.**
+**R14. Nested dissection's check compares its fill with the natural order, not minimum degree.** (Gone with K14's order.)
 Minimum degree arrives with the sparse LU's port. On a 32 by 32 grid a
 geometric dissection takes 0.35 of the natural order's pairs; the check asks
 for at most 0.5. The comparison with minimum degree (ESpice's N4) comes with
@@ -3469,6 +3469,7 @@ first factor's pivoting; on the DC sweeps whose Newton iterates later fail
 every lane's replay (64 fallbacks, as on `main`) it changes nothing.
 
 **K14. Nested dissection: multilevel bisection, proven by default, built where a thick block refactors many times, chosen by its counts.**
+*Gone since 26 December 2026 (the owner's yes): none of 89 decks got it, and where it was forced on operating points minimum degree was as fast or faster. A thick transient that the held factor refuses has no second order now; that case was never timed.*
 ESpice's `nd.zig` bisects by level structures; ported as is it gave the
 thick array (SRAM 64 by 192) 5.7x minimum degree's pairs, its top
 separator 829 against an ideal near 128. The body now coarsens by
@@ -6379,7 +6380,7 @@ in two bytes (`slices.Places`), four taken in one load, leave 22, and a quarter 
 and 0.96; circuits with an exact factor unmoved. The EPYCs of the earlier tables are AMD's too, so those tables stand too low for the core.
 *On a card* neither says anything about loads, but two-byte indices are two thirds of a kernel's bytes an entry in `f32`, where bandwidth binds.
 
-**HF11. No dissection is made for an exact factor that the held one leaves idle.**
+**HF11. No dissection is made for an exact factor that the held one leaves idle.** (Gone with K14's order.)
 Nested dissection was over 40% of the symbolic step of `logic_10k`, `digital_pll` and `caravel_clocking`, for an exact factor that no
 transient there ever ran. The held factor is settled first now (`Topology.hold`, its entries counted), and the dissection is left
 out where every query is a transient that would be held at any share of minimum degree's pairs a dissection has given: 0.38, and 0.6

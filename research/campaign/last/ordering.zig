@@ -39,7 +39,7 @@ pub fn main(init: std.process.Init) !void {
         const sr = try gpa.alloc(u32, n);
         defer gpa.free(sr);
         std.debug.print("{d} stages: pattern {d:.2} ms", .{ stages, ms(t0, t1) });
-        for ([_]symbolic.Ordering{ .minimum_degree, .independent_sets, .nested_dissection }) |ordering| {
+        for ([_]symbolic.Ordering{ .minimum_degree, .independent_sets }) |ordering| {
             const from: std.Io.Timestamp = .now(io, .awake);
             try symbolic.sequence(gpa, a.pattern, ordering, cs, sr);
             const to: std.Io.Timestamp = .now(io, .awake);

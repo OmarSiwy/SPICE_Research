@@ -433,7 +433,7 @@ test "the tile replay is bitwise the column walk at every width, f64 and f32, fa
     for (0..40) |draw| {
         var assembly = try drawPattern(gpa, random, draw);
         defer assembly.deinit(gpa);
-        const ordering: Ordering = if (draw % 4 < 2) .nested_dissection else .minimum_degree;
+        const ordering: Ordering = if (draw % 4 < 2) .natural else .minimum_degree;
         var symbolic: Symbolic = try .init(gpa, assembly.pattern, ordering);
         defer symbolic.deinit(gpa);
         inline for (.{ f64, f32 }) |T| {

@@ -168,7 +168,7 @@ pub fn main(init: std.process.Init) !void {
             }
         }.body);
         if (lanes == 1) {
-            inline for (.{ sparse_lu.Ordering.minimum_degree, sparse_lu.Ordering.nested_dissection }) |ordering| {
+            inline for (.{sparse_lu.Ordering.minimum_degree}) |ordering| {
                 bench.time("symbolic/" ++ @tagName(ordering), 0, &context, struct {
                     fn body(c: *const Context) void {
                         var made = Symbolic.init(c.gpa, c.pattern, ordering) catch unreachable;

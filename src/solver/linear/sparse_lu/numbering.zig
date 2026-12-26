@@ -114,12 +114,13 @@ fn breadthFirst(column_starts: []const u32, rows: []const u32, vertex_of: []u32,
 
 // ---- tests ----
 
-const countsOf = @import("nested_dissection/count.zig").countsOf;
+const core = @import("core");
+const Symbolic = @import("symbolic.zig").Symbolic;
 
 test "the order is a permutation, no dearer than minimum degree's alone, and its dearest numbering is cheaper" {
     // Oracle: a metamorphic relation. A 64 by 64 grid under 12 random numberings: the
-    // structure is one, so its cost should be. `countsOf` counts each order (checked
-    // against the elimination game in its own file); every order must cost no more than
+    // structure is one, so its cost should be. The symbolic step counts each order (checked
+    // against a dense elimination in its own file); every order must cost no more than
     // plain minimum degree's on the same numbering, and the dearest must be cheaper.
     const gpa = std.testing.allocator;
     const side = 64;
@@ -154,7 +155,12 @@ test "the order is a permutation, no dearer than minimum degree's alone, and its
         }
         var pairs: [2]u64 = undefined;
         for (&pairs, &orders, &most) |*count, *one, *high| {
-            count.* = (try countsOf(gpa, &starts, rows[0..filled], one)).pairs;
+            const column_of_step = try gpa.dupe(u32, one);
+            const step_of_row = try gpa.alloc(u32, n);
+            for (one, 0..) |column, step| step_of_row[column] = @intCast(step);
+            var counted: Symbolic = try .initOn(gpa, .{ .column_starts = &starts, .row_of = @ptrCast(rows[0..filled]) }, .{ .column_of_step = column_of_step, .step_of_row = step_of_row });
+            defer counted.deinit(gpa);
+            count.* = counted.counts.pairs;
             high.* = @max(high.*, count.*);
         }
         try std.testing.expectEqual(pairs[1], plain_pairs);

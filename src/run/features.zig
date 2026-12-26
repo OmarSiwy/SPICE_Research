@@ -11,7 +11,7 @@
 //!
 //! Contents:
 //! - `pub const Analysis = struct`: what an analysis says of one batch.
-//! - `pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount) plan.Features`
+//! - `pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount) plan.Features`
 //! - `pub fn replayBarOf(row: anytype) plan.ReplayBar`: what a transient's row asks that replay was not judged with.
 //! - `pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bool) plan.Overrides`: the pins that reach a family's batches.
 
@@ -55,8 +55,7 @@ pub const Analysis = struct {
 
 /// The features of one lane batch. `factored` is the pattern the factor
 /// takes, the whole matrix or the one without the fixed nodes; `counts` are the symbolic step's under
-/// minimum degree and `dissected` its counts under nested dissection, when
-/// it built them, each under the sequence a pivot keeps while it passes
+/// minimum degree, under the sequence a pivot keeps while it passes
 /// its test; a lane whose first factor pivots elsewhere stores and costs
 /// somewhat more. `trial` is N2's trial solve at the symbolic step, when it
 /// ran and solved: g and the scaled condition (DECISIONS OR4).
@@ -64,7 +63,7 @@ pub const Analysis = struct {
 /// order, and is what `models` points at.
 /// Asserts that `kernels` holds one entry per device batch and that the
 /// circuit has an unknown.
-pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount) plan.Features {
+pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount) plan.Features {
     assert(kernels.len == circuit.batches.len);
     assert(circuit.unknown_count >= 1);
     var instances: u32 = 0;
@@ -99,12 +98,6 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
         .factor_pairs = counts.pairs,
         .widest_front = counts.widest_front,
         .wide_front_share = wideShare(counts),
-        .dissected = if (dissected) |other| .{
-            .nonzeros = other.nonzeros,
-            .pairs = other.pairs,
-            .widest_front = other.widest_front,
-            .wide_front_share = wideShare(other),
-        } else null,
         .rows_in_lanes = analysis.rows_in_lanes,
         .lane_operations = analysis.lane_operations,
         .held_entries = analysis.held_entries,

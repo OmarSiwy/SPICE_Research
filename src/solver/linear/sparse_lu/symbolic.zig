@@ -54,7 +54,6 @@ const transversal = @import("transversal.zig");
 const Pairs = @import("pairs.zig").Pairs;
 const numbering = @import("numbering.zig");
 const minimum_degree = @import("minimum_degree.zig");
-const nested_dissection = @import("nested_dissection/root.zig");
 const independent_sets = @import("independent_sets.zig");
 const etree = @import("etree.zig");
 const Pattern = core.pattern.Pattern;
@@ -69,8 +68,6 @@ pub const Ordering = enum(u8) {
     minimum_degree,
     /// The same on the pattern's own numbering alone, for a matrix factored once: the second numbering (`numbering.zig`) repays itself in 15 factors.
     minimum_degree_once,
-    /// Nested dissection on the matched pattern's A + A^T, minimum degree on its leaves (registered item 1).
-    nested_dissection,
     /// Rounds of independent sets on the matched pattern's A + A^T: the lane factor's shallow order (`lanes.zig`).
     independent_sets,
 };
@@ -518,7 +515,7 @@ pub fn sequence(gpa: Allocator, pattern: Pattern, ordering: Ordering, column_of_
         .natural => for (column_of_step, 0..) |*column, step| {
             column.* = @intCast(step);
         },
-        .minimum_degree, .minimum_degree_once, .nested_dissection, .independent_sets => try orderLeadingThenRest(gpa, ordering, column_starts, rows, row_of_column, column_of_step),
+        .minimum_degree, .minimum_degree_once, .independent_sets => try orderLeadingThenRest(gpa, ordering, column_starts, rows, row_of_column, column_of_step),
     }
     for (column_of_step, 0..) |column, step| step_of_row[row_of_column[column]] = @intCast(step);
     // The same fill, with each subtree's steps contiguous (K25).
@@ -654,7 +651,6 @@ fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []con
         .natural => unreachable,
         .minimum_degree => try numbering.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
         .minimum_degree_once => _ = try minimum_degree.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
-        .nested_dissection => try nested_dissection.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
         .independent_sets => try independent_sets.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
     }
     // Back to the pattern's columns: the k-th remaining column in column order.
@@ -883,7 +879,7 @@ test "nonzeros, F, depth, the widest front and the supernodes equal a dense bool
         const drawn: Drawn = .{ .present = &present, .n = n };
         var assembled = try assembledOf(gpa, n, drawn, Drawn.has);
         defer assembled.deinit(gpa);
-        for ([_]Ordering{ .natural, .minimum_degree, .nested_dissection }) |ordering| {
+        for ([_]Ordering{ .natural, .minimum_degree }) |ordering| {
             var symbolic: Symbolic = try .init(gpa, assembled.pattern, ordering);
             defer symbolic.deinit(gpa);
             var filled: [40 * 40]bool = undefined;

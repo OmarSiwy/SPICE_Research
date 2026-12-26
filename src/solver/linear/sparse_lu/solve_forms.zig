@@ -200,7 +200,7 @@ test "a single-precision factor, the front kernel's preconditioner implementatio
         const n: u32 = @intCast(40 + 30 * trial);
         var assembly = try patternOf(gpa, random, n, null);
         defer assembly.deinit(gpa);
-        var symbolic: Symbolic = try .init(gpa, assembly.pattern, if (trial % 2 == 0) .nested_dissection else .minimum_degree);
+        var symbolic: Symbolic = try .init(gpa, assembly.pattern, if (trial % 2 == 0) .natural else .minimum_degree);
         defer symbolic.deinit(gpa);
         const values = try valuesOf(.real, gpa, random, assembly.pattern, lanes);
         defer gpa.free(values);

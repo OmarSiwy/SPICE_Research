@@ -228,9 +228,7 @@ const Spine = struct {
     }
 
     /// The symbolic step of the pattern: the device layout, the technique's
-    /// system, the sparse LU's symbolic step under minimum degree, under
-    /// nested dissection too where its counts repay it or the ordering is
-    /// pinned, and, when pinned, the dense factor's shape, as one `symbolic`
+    /// system, the sparse LU's symbolic step under minimum degree, and, when pinned, the dense factor's shape, as one `symbolic`
     /// region with the Jacobian's slots as items; the entries of a held factor, and in a second
     /// region what they leave to build (`Topology.extend`); then, where N2 is torn
     /// but not pinned, its trial solve (DECISIONS OR4). The evaluations and
@@ -316,7 +314,7 @@ const Spine = struct {
                 } else .none else .none;
                 // What N2 measured is told only where it has the codes the analysis needs: the planner then takes the direct path.
                 const trial = if (comptime unmet(A, torn_krylov.provides)) null else topology.trial;
-                const problem = features.of(spine.session.circuit, topology.factored(), topology.sparse.counts, if (topology.dissected) |*dissected| dissected.counts else null, trial, .{
+                const problem = features.of(spine.session.circuit, topology.factored(), topology.sparse.counts, trial, .{
                     .family = @field(plan.Family, @tagName(A.family)),
                     .newton_iterations = A.iterations_estimate,
                     .lanes = view.population,
@@ -383,11 +381,9 @@ const Spine = struct {
                 // N2 is torn where the session pins it or its trial ran; a plan that chose it otherwise is refused.
                 if (placed.what.linear == .torn_krylov and topology.torn == null) return .{ .not_built = .linear };
                 if (placed.where.solve_form != .replay) return .{ .not_built = .solve_form };
+                if (placed.where.ordering == .nested_dissection) return .{ .not_built = .ordering };
                 const exact: solver.linear.exact.Exact = .{
-                    .symbolic = switch (placed.where.ordering) {
-                        .minimum_degree, .independent_sets => &topology.sparse,
-                        .nested_dissection => &topology.dissected.?,
-                    },
+                    .symbolic = &topology.sparse,
                     .lanes = if (placed.where.ordering == .independent_sets) &topology.lanes.? else null,
                 };
                 const member: direct.Member = switch (placed.what.linear) {

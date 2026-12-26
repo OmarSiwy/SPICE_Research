@@ -3,7 +3,8 @@
 //!
 //! `exact_new(n, starts, columns, kind, counts)`: kind 0 lanes, 1 columns and tiles on the order with fewer products (minimum
 //! degree or nested dissection). Null when the pattern has no such plan. counts: products (0) or vector operations (kind
-//! 0), entries of L + U, levels, share of the products in tiles, 1 for nested dissection.
+//! 0), entries of L + U, levels, share of the products in tiles, 1 for nested dissection. It wants the core of 4a8c04c9 or
+//! before, which had one (DECISIONS OR3).
 const std = @import("std");
 const core = @import("core");
 const solver = @import("solver");

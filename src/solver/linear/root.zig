@@ -22,7 +22,6 @@
 //! - `pub const dense_eigen`: the finite eigenvalues of a small dense pencil, for pole-zero.
 //! - `pub const pencil`: those of a sparse one nearest a point, block by block.
 //! - `pub const sparse_eigen`: those of one large block.
-//! - `pub const nested_dissection`: registered item 1, the symbolic step's ordering for thick blocks.
 //! - `pub const torn_krylov`: registered item 5, the torn-Krylov solver.
 //! - `pub const exact`: the sparse factor of the matrix itself, in the way the plan has it.
 //! - `pub const held`: one factor for many matrices, and GCR on the exact one.
@@ -61,8 +60,6 @@ pub const held = @import("held/root.zig");
 pub const system = @import("system.zig");
 /// Flexible GMRES on a lane batch: N2's Krylov space.
 pub const gmres = @import("gmres.zig");
-/// Nested-dissection ordering, registered item 1: one of the symbolic step's orderings.
-pub const nested_dissection = @import("sparse_lu/nested_dissection/root.zig");
 
 // ---- tests ----
 

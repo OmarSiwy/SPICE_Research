@@ -209,7 +209,6 @@ the reference laptop, 0.4 ns per multiply-add).
 | `src/events/locate.zig` | round 2 B5 ("Events on the dense output"); build brief decision 6.12 | the decision; the root finder (turning points, then bisection to an ulp) is new |
 | `src/events/state.zig` | VerA 0.23.0 `lib/contract.zig` (`updateState`, `stateCtl`) through build brief 4.4; docs/DEVICE_INTERFACE.md section 6 and V10 | the protocol as plain planes |
 | `tests/known_gaps.zig` | ESpice `main` 9578555, `AGENTS.md`, "Testing" (`KNOWN GAP` markers, XFAIL and XPASS, name lists) | the rule, as one table of checks |
-| `tests/fixtures/fill_pairs.py` (was `tests/known_gaps/fill_pairs.py`) | written here | the elimination-game oracle of the fill counter |
 
 Nothing was copied byte for byte in this part.
 
@@ -319,7 +318,6 @@ The depth builder (plan phase 4a): ordering, supernodes, solve forms and the fac
 
 | Here | From | How |
 |---|---|---|
-| `src/solver/linear/sparse_lu/nested_dissection/root.zig`, `bisect.zig` | ESpice `development` a5364cd, `src/solver/nd.zig` (the recursion over components, the dense rows last, leaves by minimum degree, the separator ordered last); Karypis and Kumar, SIAM J. Sci. Comput. 20(1), 1998 (multilevel bisection: heavy-edge matching, greedy graph growing, Fiduccia-Mattheyses refinement); Pothen and Fan 1990 (a vertex separator from the lighter side of an edge cut) | ported: `nd.zig`'s level-structure bisection was replaced by the multilevel scheme after it measured 5.7x minimum degree's pairs on the thick array (DECISIONS K14) |
 | `src/solver/linear/sparse_lu/crew.zig` | ESpice `main` 9578555, `src/solver/kernels/lu_host.zig` (`HostRefactor`: columns by ticket, a done stamp a column) and `src/solver/subtree.zig` (an accumulator a lane, the pipelined tail) | the idea; written here on tiles, in chunks of a microsecond, which stand for subtrees and tail alike |
 | `src/solver/linear/sparse_lu/root.zig` (`solveWith`, the copied slices) | ESpice `main` 9578555, `src/solver/lu_replay.zig` (`Replay`: a factor's slices by value, so that a store cannot force their reload) | the lesson, on our bodies |
 | `src/solver/linear/sparse_lu/front.zig`, `replay.zig` (`refactorSupernodes`) | ESpice `main` 9578555, `src/solver/lu_panel.zig` (`panelRun`, `panelRows`: a run subtracts per row in step order, bitwise the column loop) | ported: the run and its row order; the chunks of 16 steps and the four-row vector of one lane are new |
