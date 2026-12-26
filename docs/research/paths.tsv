@@ -365,7 +365,7 @@ cA08-mf	bound 0% of a transient: it serves another analysis, and is not judged t
 D-P3s	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
 lin-shooting-lanes	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
 lin-hb-tables	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
-r3-S7	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
+r3-S7	built: `.pac`, `.hbac`, `.pnoise`, `.hbnoise`	closed, argued: a chain through the samples; the mean stays there
 hb-line	open: an analysis the core refuses for such circuits, no saving of time	open: as on a processor
 lin-dense8	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
 lin-noise-output	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor

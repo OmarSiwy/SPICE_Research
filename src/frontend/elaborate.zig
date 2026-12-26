@@ -405,7 +405,7 @@ pub const Elaborator = struct {
             'q' => evaluator.knowsModel(fourth),
             'm' => short: {
                 const next = cursor.item();
-                break :short next == null or next.?.key != 0;
+                break :short next == null or next.?.key != 0 or (std.ascii.eqlIgnoreCase(cursor.word(), "off") and evaluator.knowsModel(fourth));
             },
             else => nodes < 4,
         };
@@ -546,7 +546,8 @@ pub const Elaborator = struct {
         var cursor = elaborator.outline.files.at(place);
         for (0..3) |_| _ = cursor.nodeName();
         while (cursor.take(')')) {}
-        const third = cursor.nodeName();
+        var third = cursor.nodeName();
+        if (templates.isLinear(letter, third)) third = cursor.nodeName();
         var placed: Placed = .{ .card = 0, .parallel = 1 };
         if (templates.isForm(third)) return behaviour.controlledAt(elaborator, template, letter, third, &cursor, place, together);
         if (letter == 'e' or letter == 'g') {
@@ -557,6 +558,8 @@ pub const Elaborator = struct {
         }
         _ = cursor.peek();
         const at = cursor.place();
+        var ahead = cursor;
+        if (ahead.item()) |item| cursor = if (item.key == comptime names.of("gain")) ahead else cursor;
         const gain = try evaluator.value(&cursor);
         var parallel = together;
         while (cursor.item()) |item| {

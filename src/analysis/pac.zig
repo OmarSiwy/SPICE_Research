@@ -115,7 +115,8 @@ pub fn Context(comptime T: type) type {
 /// row `lanes.rows[l]` at its row of `table`. Writes into that row of
 /// `outcome` its waveform (per frequency and sideband `k = -K .. K`: the
 /// frequency `f + k f0`, zero, then each unknown's real and imaginary
-/// parts) and whether every solve met its tolerance. Allocates its planes
+/// parts), up to the first frequency whose solve did not end, and whether
+/// there was none. Allocates its planes
 /// from `gpa` and frees them before it returns; the waveform is grown with
 /// `gpa`. Errors: `OutOfMemory`. Asserts valid sources and sidebands the
 /// orbit's samples resolve.
@@ -154,7 +155,8 @@ pub fn run(
         const waveform = &outcome.waveforms[session_row.index()];
         for (0..row.sweep.count()) |index| {
             const hertz = row.sweep.frequency(@intCast(index));
-            converged = try conversion.solve(gpa, context, 2 * std.math.pi * hertz, .forward, rhs[0 .. 2 * plane]) and converged;
+            converged = try conversion.solve(gpa, context, 2 * std.math.pi * hertz, .forward, rhs[0 .. 2 * plane]);
+            if (!converged) break;
 
             const published = probe.begin(site.io);
             spectral.forward(conversion.roots, conversion.solution(), harmonics);

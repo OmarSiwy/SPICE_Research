@@ -940,6 +940,50 @@ test "a parameter's value is all that stands behind it, and on a card of several
     }
 }
 
+test "a controlled source that names its gain or itself, and two backslashes at a line's end" {
+    // Oracle: the plain writing of the same cards; ngspice 47 reads each of these as that.
+    try expectEqualDecks(
+        \\forms \\
+        \\ of cards
+        \\v1 a 0 1.5
+        \\e1 b 0 a 0 gain=2
+        \\e2 c 0 VCVS a b {1+1}
+        \\e3 (d 0) vcvs (a b) gain = 2
+        \\g1 b 0 a 0 gain=2m m=3
+        \\g2 b 0 vccs a 0 2m
+        \\f1 c 0 v1 gain=2
+        \\f2 c 0 cccs v1 2
+        \\h1 e 0 v1 gain=2k
+        \\h2 f 0 ccvs v1 2k
+        \\* a comment's own goes nowhere \\
+        \\vk k 0 dc \\  
+        \\3 \\
+        \\ac 1
+        \\r1 k 0 {1k + \\
+        \\1k}
+        \\.param x = 1k + \\
+        \\2k
+        \\r2 k 0 {x}
+        \\.op
+    ,
+        \\plain
+        \\v1 a 0 1.5
+        \\e1 b 0 a 0 2
+        \\e2 c 0 a b 2
+        \\e3 d 0 a b 2
+        \\g1 b 0 a 0 2m m=3
+        \\g2 b 0 a 0 2m
+        \\f1 c 0 v1 2
+        \\f2 c 0 v1 2
+        \\h1 e 0 v1 2k
+        \\h2 f 0 v1 2k
+        \\vk k 0 dc 3 ac 1
+        \\r1 k 0 2k
+        \\r2 k 0 3k
+        \\.op
+    );
+}
+
 test "an element takes ngspice's second names, as its model's card does" {
     // Oracle: ngspice 47 on these decks. `min` puts the odd end of four fingers at the source, and the drain leaks more;
     // the reader knew neither name on an element.

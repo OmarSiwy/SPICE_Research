@@ -3679,7 +3679,16 @@ from a shooting grid uses the cotangent `D`). Complex systems are solved by
 the same real GMRES on the real equivalent `[Re J, -Im J; Im J, Re J]`;
 alternative: complex GMRES, fewer iterations at most twice, a second body.
 The preconditioner is the mean `G + j(w + k w0) C` for every harmonic index
-as the lanes of one factor per frequency.
+as the lanes of one factor per frequency, and behind it, on what it leaves, one
+march of backward Euler through the period from rest (r3-S7): the mean says
+nothing of a circuit that switches, where it alone does not arrive.
+*The solve does not end by `reltol`.* It ends at 1e-12 of the answer, read
+through the preconditioners and so in each unknown's own unit. Until 25
+December it ended at `reltol` of the right side's norm, volts and amperes in
+one sum: a mixer's gain 9 to 52% off, silent, and a sideband of 3 mV read as
+nothing after one step. `.ac` has no tolerance either, and a sideband 80 dB
+down is as much an answer as the carrier. A solve that does not come to it in
+128 steps is told as not complete.
 
 **P7. PAC publishes one row per frequency and sideband.**
 Each row is the sideband's frequency `f + k f0` and every unknown, complex,
