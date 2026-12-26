@@ -22,7 +22,6 @@
 //! - `pub const Params = struct`: the noise of one transient.
 //! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn evaluations(params: Params, circuit: *const Circuit) u64`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
@@ -95,13 +94,6 @@ pub fn schema(circuit: *const Circuit) core.QuerySchema {
 /// It needs its transient first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
     return .{ .analyses = .{ "tran", "", "", "" }, .params = .{ params.transient, 0, 0, 0 }, .count = 1 };
-}
-
-/// Six evaluations of every instance an interval, a hundred intervals an instant (an estimate).
-pub fn evaluations(params: Params, circuit: *const Circuit) u64 {
-    var instances: u64 = 0;
-    for (circuit.batches) |batch| instances += batch.instance_count;
-    return 600 * instances * params.instants.len;
 }
 
 /// What one lane batch runs on, as an operating point's.

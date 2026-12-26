@@ -27,11 +27,6 @@ pub fn depends() registry.analysis.Prerequisites {
     return .{};
 }
 
-pub fn evaluations(params: Params, circuit: *const core.circuit.Circuit) u64 {
-    _ = circuit;
-    return params.points;
-}
-
 /// What the spine calls once per lane batch. No body: the fixture is checked, never run.
 pub fn run(
     comptime technique: @import("fixture_techniques").Tag,

@@ -40,7 +40,6 @@
 //!     - `pub fn count(params: Params) u32`, `pub fn value(params: Params, index: u32) f64`
 //! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn evaluations(params: Params, circuit: *const Circuit) u64`
 //! - `pub const Context`: what one lane batch runs on (`operating_point.zig`).
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
@@ -162,14 +161,6 @@ pub fn schema(circuit: *const Circuit) core.QuerySchema {
 pub fn depends(params: Params) registry.analysis.Prerequisites {
     _ = params;
     return .{};
-}
-
-/// The device evaluations one sweep is expected to cost: every instance,
-/// every expected iteration, every point.
-pub fn evaluations(params: Params, circuit: *const Circuit) u64 {
-    var instances: u64 = 0;
-    for (circuit.batches) |batch| instances += batch.instance_count;
-    return instances * iterations_estimate * params.count();
 }
 
 /// Runs one lane batch of sweeps on `technique`: lane `l` is session row

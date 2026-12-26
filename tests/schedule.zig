@@ -142,7 +142,6 @@ fn generate(gpa: Allocator, count: u32) ![]Planned {
         slot.* = .{ .row = .{
             .query = .{ .analysis = @intCast(draw % names.len), .params = @intCast(index) },
             .pattern = if (draw % 7 == 0) .none else .from((draw >> 4) % pattern_count),
-            .work = 1 + draw % 100,
         } };
         if (index == 0) continue;
         if (draw % 5 < 3) slot.needs[0] = (draw >> 9) % @as(u32, @intCast(index));
@@ -242,17 +241,17 @@ fn handSession(gpa: Allocator) !sched.Requests {
     var requests: sched.Requests = try .init(gpa, .{ .queries_max = 8, .edges_max = 8 });
     const first: sched.PatternId = .from(0);
     const second: sched.PatternId = .from(1);
-    const op_first = requests.request(.{ .query = .{ .analysis = op, .params = 0 }, .pattern = first, .work = 30 });
-    const ac_a = requests.request(.{ .query = .{ .analysis = ac, .params = 0 }, .pattern = first, .work = 10 });
-    const ac_b = requests.request(.{ .query = .{ .analysis = ac, .params = 1 }, .pattern = first, .work = 10 });
-    _ = requests.request(.{ .query = .{ .analysis = tran, .params = 0 }, .pattern = first, .work = 400 });
-    _ = requests.request(.{ .query = .{ .analysis = tran, .params = 1 }, .pattern = first, .work = 400 });
-    const op_second = requests.request(.{ .query = .{ .analysis = op, .params = 0 }, .pattern = second, .work = 30 });
-    const ac_c = requests.request(.{ .query = .{ .analysis = ac, .params = 0 }, .pattern = second, .work = 10 });
-    const tran_c = requests.request(.{ .query = .{ .analysis = tran, .params = 2 }, .pattern = second, .work = 500 });
+    const op_first = requests.request(.{ .query = .{ .analysis = op, .params = 0 }, .pattern = first });
+    const ac_a = requests.request(.{ .query = .{ .analysis = ac, .params = 0 }, .pattern = first });
+    const ac_b = requests.request(.{ .query = .{ .analysis = ac, .params = 1 }, .pattern = first });
+    _ = requests.request(.{ .query = .{ .analysis = tran, .params = 0 }, .pattern = first });
+    _ = requests.request(.{ .query = .{ .analysis = tran, .params = 1 }, .pattern = first });
+    const op_second = requests.request(.{ .query = .{ .analysis = op, .params = 0 }, .pattern = second });
+    const ac_c = requests.request(.{ .query = .{ .analysis = ac, .params = 0 }, .pattern = second });
+    const tran_c = requests.request(.{ .query = .{ .analysis = tran, .params = 2 }, .pattern = second });
     requests.depend(op_first, ac_a);
     // The second sweep asks for the operating point again and gets the same row.
-    requests.depend(requests.request(.{ .query = .{ .analysis = op, .params = 0 }, .pattern = first, .work = 30 }), ac_b);
+    requests.depend(requests.request(.{ .query = .{ .analysis = op, .params = 0 }, .pattern = first }), ac_b);
     requests.depend(op_second, ac_c);
     requests.depend(op_second, tran_c);
     return requests;
@@ -326,19 +325,18 @@ test "ready rows of one lane family on one pattern become one lane batch" {
     var schedule: sched.Schedule = try .build(gpa, &requests, .{ .forms_lane_batches = &forms_lane_batches });
     defer schedule.deinit();
 
-    const expected = [_]struct { analysis: u16, pattern: u32, work: u64, population: u32, lanes: []const u32 }{
-        .{ .analysis = op, .pattern = 0, .work = 30, .population = 1, .lanes = &.{0} },
-        .{ .analysis = tran, .pattern = 0, .work = 800, .population = 2, .lanes = &.{ 3, 4 } },
-        .{ .analysis = op, .pattern = 1, .work = 30, .population = 1, .lanes = &.{5} },
-        .{ .analysis = ac, .pattern = 0, .work = 20, .population = 2, .lanes = &.{ 1, 2 } },
-        .{ .analysis = ac, .pattern = 1, .work = 10, .population = 1, .lanes = &.{6} },
-        .{ .analysis = tran, .pattern = 1, .work = 500, .population = 1, .lanes = &.{7} },
+    const expected = [_]struct { analysis: u16, pattern: u32, population: u32, lanes: []const u32 }{
+        .{ .analysis = op, .pattern = 0, .population = 1, .lanes = &.{0} },
+        .{ .analysis = tran, .pattern = 0, .population = 2, .lanes = &.{ 3, 4 } },
+        .{ .analysis = op, .pattern = 1, .population = 1, .lanes = &.{5} },
+        .{ .analysis = ac, .pattern = 0, .population = 2, .lanes = &.{ 1, 2 } },
+        .{ .analysis = ac, .pattern = 1, .population = 1, .lanes = &.{6} },
+        .{ .analysis = tran, .pattern = 1, .population = 1, .lanes = &.{7} },
     };
     for (expected, 0..) |want, index| {
         const batch = schedule.batch(.from(index));
         try testing.expectEqual(want.analysis, batch.analysis);
         try testing.expectEqual(want.pattern, batch.pattern.index());
-        try testing.expectEqual(want.work, batch.work);
         try testing.expectEqual(want.population, batch.population);
         try expectLanes(want.lanes, batch);
     }
@@ -376,7 +374,7 @@ test "rules 5 and 6: a family past the lane limit is cut in row order and every 
     const gpa = testing.allocator;
     var requests: sched.Requests = try .init(gpa, .{ .queries_max = 10, .edges_max = 0 });
     defer requests.deinit(gpa);
-    for (0..10) |point| _ = requests.request(.{ .query = .{ .analysis = tran, .params = @intCast(point) }, .pattern = .from(0), .work = 7 });
+    for (0..10) |point| _ = requests.request(.{ .query = .{ .analysis = tran, .params = @intCast(point) }, .pattern = .from(0) });
     var schedule: sched.Schedule = try .build(gpa, &requests, .{ .forms_lane_batches = &forms_lane_batches, .lanes_max = 4 });
     defer schedule.deinit();
 
@@ -385,7 +383,6 @@ test "rules 5 and 6: a family past the lane limit is cut in row order and every 
     try expectLanes(&.{ 4, 5, 6, 7 }, schedule.batch(.from(1)));
     try expectLanes(&.{ 8, 9 }, schedule.batch(.from(2)));
     for (0..3) |index| try testing.expectEqual(@as(u32, 10), schedule.batch(.from(index)).population);
-    try testing.expectEqual(@as(u64, 14), schedule.batch(.from(2)).work);
 }
 
 test "the schedule prints without running" {
@@ -402,13 +399,13 @@ test "the schedule prints without running" {
         \\wave 0: 3 batches
         \\  symbolic: pattern 0
         \\  symbolic: pattern 1
-        \\  batch 0: op x1 of 1, pattern 0, work 30, rows 0
-        \\  batch 1: tran x2 of 2, pattern 0, work 800, rows 3 4
-        \\  batch 2: op x1 of 1, pattern 1, work 30, rows 5
+        \\  batch 0: op x1 of 1, pattern 0, rows 0
+        \\  batch 1: tran x2 of 2, pattern 0, rows 3 4
+        \\  batch 2: op x1 of 1, pattern 1, rows 5
         \\wave 1: 3 batches
-        \\  batch 3: ac x2 of 2, pattern 0, work 20, rows 1 2
-        \\  batch 4: ac x1 of 1, pattern 1, work 10, rows 6
-        \\  batch 5: tran x1 of 1, pattern 1, work 500, rows 7
+        \\  batch 3: ac x2 of 2, pattern 0, rows 1 2
+        \\  batch 4: ac x1 of 1, pattern 1, rows 6
+        \\  batch 5: tran x1 of 1, pattern 1, rows 7
         \\
     , text.written());
 }

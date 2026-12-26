@@ -47,9 +47,6 @@ pub const Row = struct {
     query: core.Query,
     /// The sparsity pattern the row runs on, or `.none`.
     pattern: PatternId = .none,
-    /// The analysis's own estimate of the row's device evaluations
-    /// (`evaluations(params)` of its contract).
-    work: u64 = 0,
 };
 
 /// The query table and the edge table of one session. Rows and edges are
@@ -87,14 +84,10 @@ pub const Requests = struct {
     /// Returns the row of `row.query` on `row.pattern`, appending it when no
     /// equal request came before. Two callers that need the same operating
     /// point get the same id, so it is scheduled once. Never allocates.
-    /// Asserts that a new row fits `queries_max`, and that a repeated
-    /// request states the same `work` as the first.
+    /// Asserts that a new row fits `queries_max`.
     pub fn request(requests: *Requests, row: Row) QueryId {
         const key: Key = .{ .analysis = row.query.analysis, .params = row.query.params, .pattern = row.pattern };
-        if (requests.interned.get(key)) |seen| {
-            assert(requests.rows.column(.work)[seen.index()] == row.work);
-            return seen;
-        }
+        if (requests.interned.get(key)) |seen| return seen;
         const id = requests.rows.append(row);
         requests.interned.putAssumeCapacityNoClobber(key, id);
         assert(requests.interned.count() == requests.rows.len());
@@ -136,11 +129,11 @@ test "Requests.request interns equal requests and keeps distinct ones apart" {
     defer requests.deinit(gpa);
     const pattern: PatternId = .from(0);
 
-    const op = requests.request(.{ .query = .{ .analysis = 1, .params = 0 }, .pattern = pattern, .work = 30 });
+    const op = requests.request(.{ .query = .{ .analysis = 1, .params = 0 }, .pattern = pattern });
     const ac = requests.request(.{ .query = .{ .analysis = 0, .params = 0 }, .pattern = pattern });
-    const op_again = requests.request(.{ .query = .{ .analysis = 1, .params = 0 }, .pattern = pattern, .work = 30 });
+    const op_again = requests.request(.{ .query = .{ .analysis = 1, .params = 0 }, .pattern = pattern });
     const op_other_params = requests.request(.{ .query = .{ .analysis = 1, .params = 1 }, .pattern = pattern });
-    const op_other_pattern = requests.request(.{ .query = .{ .analysis = 1, .params = 0 }, .pattern = .from(1), .work = 30 });
+    const op_other_pattern = requests.request(.{ .query = .{ .analysis = 1, .params = 0 }, .pattern = .from(1) });
     requests.depend(op, ac);
     requests.depend(op_again, ac);
 

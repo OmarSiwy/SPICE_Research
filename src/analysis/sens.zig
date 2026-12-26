@@ -32,7 +32,6 @@
 //! - `pub const Params = struct`: one sensitivity analysis.
 //! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn evaluations(params: Params, circuit: *const Circuit) u64`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
@@ -114,23 +113,6 @@ pub fn schema(circuit: *const Circuit) core.QuerySchema {
 /// A sensitivity needs its operating point first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
     return .{ .analyses = .{ "op", "", "", "" }, .params = .{ params.operating_point, 0, 0, 0 }, .count = 1 };
-}
-
-/// One evaluation of every instance, and four per device parameter of its own
-/// devices, here counted as one; for AC one more and two per exact parameter,
-/// of every instance, and four per unknown of every device for its admittance's gradient.
-pub fn evaluations(params: Params, circuit: *const Circuit) u64 {
-    var instances: u64 = 0;
-    for (circuit.batches) |batch| instances += batch.instance_count;
-    const exact: u64 = parameters.exactCount(circuit);
-    const devices = parameters.count(circuit, params.devices) - exact;
-    const direct_part = instances + small_signal.changed.offsets.len * devices;
-    if (params.alternating == null) return direct_part;
-    var unknowns: u64 = 0;
-    if (devices > 0) for (circuit.batches) |batch| {
-        if (batch.plane == .iteration) unknowns += @as(u64, batch.terminal_count + batch.internal_count) * batch.instance_count;
-    };
-    return direct_part + instances * (1 + 2 * exact) + small_signal.changed.offsets.len * unknowns;
 }
 
 /// What one lane batch runs on, as an operating point's.

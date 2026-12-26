@@ -30,7 +30,6 @@
 //! - `pub const Params = struct`: one periodic steady state.
 //! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn evaluations(params: Params, circuit: *const Circuit) u64`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn excess(context: anytype, lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) ?registry.analysis.Excess`
@@ -170,14 +169,6 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
         .operating_point => |row| .{ .analyses = .{ "op", "", "", "" }, .params = .{ row, 0, 0, 0 }, .count = 1 },
         .initial => .{},
     };
-}
-
-/// The device evaluations one row is expected to cost.
-pub fn evaluations(params: Params, circuit: *const Circuit) u64 {
-    _ = params;
-    var instances: u64 = 0;
-    for (circuit.batches) |batch| instances += batch.instance_count;
-    return instances * iterations_estimate;
 }
 
 /// What one lane batch runs on, as a transient's, and the plan's solver.

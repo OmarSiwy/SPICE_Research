@@ -237,7 +237,6 @@ pub const required = [_]conform.Required{
     .{ .name = "family", .signature = "pub const family = .<tag of plan.Family>", .shape = .literal },
     .{ .name = "iterations_estimate", .signature = "pub const iterations_estimate: u32", .shape = .count },
     .{ .name = "depends", .signature = "pub fn depends(params: Params) registry.analysis.Prerequisites", .shape = .{ .signature = Depends } },
-    .{ .name = "evaluations", .signature = "pub fn evaluations(params: Params, circuit: *const core.circuit.Circuit) u64", .shape = .{ .signature = Evaluations } },
     .{ .name = "run", .signature = "pub fn run(comptime technique: <tag of the technique registry>, gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void", .shape = .{ .generic = Run } },
 };
 
@@ -276,11 +275,6 @@ fn Schema(comptime M: type) type {
 /// The type of `depends`: the queries one parameter row needs run first.
 fn Depends(comptime M: type) type {
     return fn (params: M.Params) Prerequisites;
-}
-
-/// The type of `evaluations`: the planner's estimate of one row's device evaluations on a circuit.
-fn Evaluations(comptime M: type) type {
-    return fn (params: M.Params, circuit: *const core.circuit.Circuit) u64;
 }
 
 /// The types of `run`, as the spine calls it once per lane batch: the
