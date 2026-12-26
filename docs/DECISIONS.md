@@ -1497,6 +1497,8 @@ and `adrift.of` put every unknown of a device that carries a current and moves o
 *The rule* has two graphs, for a level hangs on two things. In the first two nodes are together where a device can pass a current from one to the other, in the second where some current feels the one against the other; a node
 that is off ground in either is adrift. Within a device two nodes are together unless a set of its nodes with one of them alone sums to nothing, by rows in the first graph and by columns in the second, in
 the partials at two probe points and to 1e-13 of the largest beside them. Of up to 16 nodes, ground among them, every set is asked.
+*From what is held outwards* (26 December 2026; found by `sprack` on a maker's op-amp). Two sets may share a node: a source of gain one says v(x) = v(a) + v(b), so x moves with a and moves with b, and what all its sets share is x alone.
+x was then tied to nobody and named as adrift, with a and b both held; with a gain of 1.000001 it was not. Where the smallest sets of a device share a node, the rule goes on: a node none of whose sets is free of a held one is held, until nothing changes. The seven decks keep their bytes and words, at 1.0002 of the instructions at most.
 *Not by columns alone:* a gate and its inner node moved together do change a current, the drain's; what is nothing is the sum of their rows. For the output of a current source it is the other way round.
 *Not by the pattern:* with `rgatemod=2` the resistance follows the channel's current, so that the gate's rows read the drain too, and only their sum is nothing.
 *Not in one graph,* as it was: a source that takes current out of `x` by `v(x, z)` with `z` held sets `x` to `z`, and stood as adrift.
