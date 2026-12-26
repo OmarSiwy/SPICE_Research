@@ -1797,6 +1797,9 @@ device makes of volts that ideal sources give is a known current and no path (`a
 the flat ends of the curve throw Newton from one to the other. Where the settling has failed and the rest did climb with the islands held at 0 V, they are let go by shares: of each island's own row a share, of 0 V what is left of one, the first share a sixteenth, doubled where it
 is solved and cut to an eighth where it is not. Nothing that had a point goes there. The charge's solve now asks for the balance (C12) before it ends, at every share: on a curve of 1e5 a volt a step of 0.1 mV left 70 uA, one false point of 6,000 before that.
 `research/stranger/transient/saturating.py`, 6,000 stages, gains to 1e6, one or two in a row, falling and rising: 4,800 of 4,800 right for 4,379, all 1,200 with a current into the input refused.
+- *A wire told at 0 V, silently, in a linear circuit* (found by `sprack`, eight of 10,000 with transistors). An island's last pivot is what rounding left of its sums. Two doors let it pass for a conductance: the signs of K26's question, which could cancel, and `pivtol` itself, for beside
+a milli-ohm the last digit of a row is 1.1e-13 and nobody asked. So a climb that found a point is asked once a batch, at one solve, whether its last factor has digits, whatever its pivots are; where they are gone, the graph (C18) says whether a node is afloat, and only then is the point taken back and the
+island solved by its charge. A circuit whose resistors and sources tie every node to ground is known to have none after one walk over them, and is not asked. `islands.py 20000 wires` draws them.
 
 *Open.* The two that leave their point do so in the run behind it, on main too: a resistor of milli-ohms inside an island of femto- or picofarads, whose last digit is a millivolt of the level a step (`research/rounding/island352.cir`, `island974.cir`).
 

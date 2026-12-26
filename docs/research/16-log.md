@@ -7,7 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| fault: a wire that one capacitor holds was told at 0 V for 5, without a word | the test of digits under `pivtol` drew signs that cancelled in the wire's rows; one wire of 7,000. Positive shares: 0 of 184,962 drawn islands pass, 18 before; loops of sources 0 of 87,575 as before | K26 |
+| fault: a wire that capacitors hold was told at 0 V for 5, without a word | two doors: the test of digits under `pivtol` drew signs that cancelled in the wire's rows (one wire of 7,000; positive shares: 0 of 184,962 drawn islands pass, 18 before; loops of sources 0 of 87,575 as before), and beside a milli-ohm what is left of a row is over `pivtol`, so it was never asked. A point that was found is now asked once | K26, C19 |
 | open: an island with a transistor whose drain is on its source may pass for sound | its slope, added to a slot and taken off again, leaves 1e-10 of a small row: 43 of 54,591 drawn matrices in doubles, 123 before; no deck of it yet | K26 |
 | in: a stage that saturates finds its point behind a capacitor back to its own input | an op-amp model with limits as a charge amplifier had none from a gain of 3 up, and said so; its island is let go from 0 V by shares. 6,000 drawn stages: 4,800 of 4,800 right for 4,379, 1,200 without a point refused | C19 |
 | open: a formula whose exponential overflows has a slope that is no number | `1/(1+exp(-1000*v(g)+2000))` beside two resistors has no operating point here; ngspice 47 holds the exponential at 1e99 and solves it. Loud; 89 of 1,500 drawn stages with a logistic curve | `src/frontend/formula.zig` |
