@@ -70,9 +70,8 @@ write every one down in `docs/research`, better or worse, with the reason.
 **Open with the owner** (put to them in the night to 26 December; "yes to all" is enough)
 
 - The cleanup: some 4,600 lines that no netlist reaches or that are slower (the chord stays); 1,656 unreachable lines of the frozen output layer; the seam for a second technique (a sentence of `AGENTS.md`); a sentence in `AGENTS.md` that a new optimization brings its row and its guard; the four optimizations with next to no gain.
-- Model files that no build compiles: **not all 26 may go.** IHP's kit wants `r3_cmc`, `mosvar`, `psp103_nqs` and a VBIC with a node for its temperature: are they to be built? Recommended.
+- Model files that no build compiles: **not all 26 may go.** IHP's kit wants `r3_cmc`, `mosvar`, `psp103_nqs` and a VBIC with a node for its temperature. The first two are being tried by the reader's session, which passes on that the owner leaves it to it; the other two after the cleanup. May the rest go?
 - A seventh optimization, skipping that switches itself off where nearly all are awake (some 22% less work there); vector transforms between samples and harmonics after the cleanup.
-- May `circuit-spice` read a simple `.control` block? 94 of 118 suitable blocks in ngspice's examples hold one analysis.
 - SPRack: two optional slots (`oscnode`, `harms`), the branch into the fork's `main`, four fixes offered upstream.
 - One night alone on the machine for the final measurement; the paper's authors and venue.
 - Commercial use, ever? `bsim4va.va` is CC-BY-NC 4.0; Berkeley's own BSIM4 would replace it.
