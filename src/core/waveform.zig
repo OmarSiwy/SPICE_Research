@@ -145,15 +145,15 @@ pub fn value(kind: Kind, parameters: []const f64, time: f64) f64 {
         .pulse => pulse: {
             const low, const high, const delay, const rise, const fall, const width, const period = parameters[0..7].*;
             if (time <= delay) break :pulse low;
-            var phase = time - delay;
-            if (period > 0) phase -= period * @floor(phase / period);
-            // What the subtraction leaves of a rounding at a corner is none of the edge: a run lands there with a step that may be a
-            // billion edges long, and all of it would have that hair (docs/DECISIONS.md SC24).
-            const hair = 1e-15 * time;
-            if (phase <= hair) break :pulse low;
-            if (phase < rise - hair) break :pulse low + (high - low) * phase / rise;
-            if (phase <= rise + width + hair) break :pulse high;
-            if (phase < rise + width + fall - hair) break :pulse high + (low - high) * (phase - rise - width) / fall;
+            const periods = if (period > 0) @floor((time - delay) / period) else 0;
+            const phase = time - delay - period * periods;
+            // Which piece it is on it knows from its corners, by the sums that `breakpoints` tells them by: a run that lands on one stands
+            // at it, and not a rounding of `phase` up the edge, which the whole step before it would have (docs/DECISIONS.md SC24).
+            const start = delay + periods * period;
+            if (time <= start) break :pulse low;
+            if (time < start + rise) break :pulse low + (high - low) * phase / rise;
+            if (time <= start + (rise + width)) break :pulse high;
+            if (time < start + (rise + width + fall)) break :pulse high + (low - high) * (phase - rise - width) / fall;
             break :pulse low;
         },
         .sine => sine: {
