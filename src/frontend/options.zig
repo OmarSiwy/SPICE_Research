@@ -77,6 +77,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
         .op, .dc, .ac, .noise, .tf, .sens, .pz, .sp => {
             rests.* = true;
             asked.settings.noise = asked.settings.noise or control.kind == .noise;
+            asked.settings.sensitivity = asked.settings.sensitivity or control.kind == .sens;
             asked.settings.names = asked.settings.names or control.kind == .noise or control.kind == .sens;
             asked.settings.moves = asked.settings.moves or control.kind == .ac or control.kind == .noise or control.kind == .pz or control.kind == .sp;
         },
