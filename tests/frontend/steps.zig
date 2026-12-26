@@ -354,6 +354,48 @@ test "the shunts of an option load every node, make no noise and are no element 
     for ([_]f64{ 1.42857142845e-1, -8.1632571433e-11, -4.0816285716e-11 }, change.data[0..3]) |due, value| try testing.expectApproxEqRel(due, value, 2e-6);
 }
 
+test "a silent HiSIM2 card of level 68 is worth what ngspice's release makes of it" {
+    // Oracle: ngspice 47's own HiSIM2, 2.8.0, in C. The gate's capacitance is the newer release's, up to 0.7% from it.
+    if (!@hasField(@import("device").Kind, "hisim2_va")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for ([_]struct { []const u8, f64, [4]f64 }{
+        .{ "nmos level=68", 1, .{ -4.0184899638e-4, 1.39815103411e-9, -2.6294180023e-5, 4.10940715695e-9 } },
+        .{ "pmos level=68", -1, .{ 1.6670722336e-4, -1.6332928071e-9, -2.248095021e-5, 4.17627417546e-9 } },
+        .{ "nmos level=68 codep=1", 1, .{ -1.0114751003e-3, 7.88524930162e-10, -2.6503529971e-5, 1.17775057107e-9 } },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const told = (try answer(a, try a.print("hisim\nvd s 0 {d}\nrl s d 1k\nvg g 0 dc {d} ac 1\nvb b 0 {d}\n.model m {s}\nm1 d g 0 b m w=2u l=0.1u ad=1p as=1p pd=4u ps=4u\n.temp 50\n" ++
+            ".option gmin=1e-9 tnom=40 reltol=1e-9 abstol=1e-18 vntol=1e-12\n.op\n.ac lin 1 1g 1g\n.noise v(d) vg lin 1 1k 1k\n", .{ 1.2 * case[1], 0.8 * case[1], -0.3 * case[1], case[0] }), 1)).plots.results;
+        for ([_]usize{ 0, 0, 1, 2 }, [_][]const u8{ "i(vd)", "i(vb)", "i(vg)", "onoise_spectrum" }, case[2], [_]f64{ 1e-6, 1e-6, 1e-2, 1e-5 }) |plot, output, due, within| {
+            const column = for (told[plot].varnames, 0..) |name, at| {
+                if (std.mem.eql(u8, name, output)) break at;
+            } else return error.NoColumn;
+            try testing.expectApproxEqRel(due, told[plot].data[if (plot == 1) 2 * column + 1 else column], within);
+        }
+    }
+}
+
+test "the module bsimcmg is BSIM-CMG 107: its own default, its word for a p-channel, and a sentence of the release" {
+    // Oracle: the same card in the words of 112.1, to the bit.
+    if (!@hasField(@import("device").Kind, "bsimcmg")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for ([_][2][]const u8{ .{ "bsimcmg devtype=1.0", "bsimcmg_va type=1 geomod=1" }, .{ "bsimcmg devtype=0.0", "bsimcmg_va type=-1 geomod=1" }, .{ "bsimcmg", "bsimcmg_va geomod=1" } }, 0..) |cards, nth| {
+        var bits: [2][]const u64 = undefined;
+        for (cards, &bits, 0..) |card, *plot, which| {
+            const volts: f64 = if (nth == 1) -0.7 else 0.7;
+            const told = try answer(a, try a.print("fins\nvd d 0 {d}\nvg g 0 {d}\n.model m {s}\nn1 d g 0 0 m l=3e-8 nfin=2\n.op\n", .{ volts, volts, card }), 1);
+            plot.* = @ptrCast(told.plots.results[0].data);
+            try testing.expectEqual(1 - which, told.notes.len);
+        }
+        try testing.expectEqualSlices(u64, bits[1], bits[0]);
+        try testing.expect(@abs(@as(f64, @bitCast(bits[0][2]))) > 1e-5);
+    }
+}
+
 test "a mosvar is ngspice's, and of its own type where its card names none" {
     // Oracle: ngspice 45 with the kit's `mosvar.va`, 1.3.0, through openvaf; ours is 1.4.0. `type` is -1 by the model's own default.
     if (!@hasField(@import("device").Kind, "mosvar")) return error.SkipZigTest;

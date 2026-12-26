@@ -131,6 +131,8 @@ pub const Cards = struct {
     arena: Allocator,
     /// Whether the deck asks for a noise: `models.noisy` is read only then.
     noise: bool = false,
+    /// The option's, for a model that asks its card for it.
+    gmin: f64 = 1e-12,
     rows: std.ArrayList(Card) = .empty,
     ranked: std.AutoHashMapUnmanaged(u128, u32) = .empty,
     evaluated: std.AutoHashMapUnmanaged(Found, *const Model) = .empty,
@@ -241,7 +243,6 @@ pub const Cards = struct {
         const is_ours = std.mem.findScalar(u8, "rcluoy", kind.letter) != null or std.mem.eql(u8, kind.name orelse "", models.smooth_switch);
         if (!is_ours) {
             const name = kind.name orelse models.nameOf(kind.letter, level) orelse return evaluator.refuse(.unsupported, card, "no model of type {s} has level {d}", .{ word, level });
-            if (std.mem.eql(u8, name, "hisim2_va")) return evaluator.refuse(.unsupported, card, "HiSIM2 is not to be trusted here: two compilers of its file are up to 15 times apart", .{});
             made.kind = models.kindOf(name) orelse return evaluator.refuse(.unsupported, card, "this build has no model '{s}' (zig build -Dmodels=... names those it has)", .{name});
             // ngspice's HICUM is 2.4: a card of a release under 2.3, or that names none, has its delay whatever its FLNQS says (hicum2setup.c:477).
             if (kind.name == null and std.mem.eql(u8, name, "hicumL2_va") and (made.worth("flcomp") orelse 0) < 2.3) {
@@ -250,6 +251,27 @@ pub const Cards = struct {
                 if (made.worth("flcomp") == null) try list.append(cards.arena, .{ .name = "flcomp", .value = 0 });
                 made.parameters = list.items;
                 try evaluator.notes.once(&outline.files, .ignored, card, "a HICUM card that names no release, or one before 2.3, runs in ngspice by the equations of before 2.3, which the engine has not: write 'flcomp=2.4', and both run the same");
+            }
+            // BSIM-CMG 107's word for the type has 0 for a p-channel.
+            if (std.mem.eql(u8, name, "bsimcmg")) for (list.items) |*item| if (std.ascii.eqlIgnoreCase(item.name, "devtype")) {
+                item.* = .{ .name = "type", .value = if (item.value == 0) -1 else 1 };
+            };
+            if (std.ascii.eqlIgnoreCase(word, "bsimcmg")) try evaluator.notes.once(&outline.files, .ignored, card, "'bsimcmg' is the module of BSIM-CMG 107, and the engine has 112.1: with one card the two are within some 5% where a transistor conducts, and below its threshold the newer carries down to a third of the older");
+            for (models.of_release) |row| {
+                const is_meant = switch (row.of) {
+                    .every => true,
+                    .enhancement => (made.worth("codep") orelse 0) == 0,
+                    .holes => list.items[0].value < 0,
+                };
+                const is_by = std.ascii.eqlIgnoreCase(row.by, if (kind.name == null) "level" else word);
+                if (!is_by or !is_meant or !std.mem.eql(u8, name, row.model) or made.worth(row.name) != null) continue;
+                try list.append(cards.arena, .{ .name = row.name, .value = row.value });
+                made.parameters = list.items;
+            }
+            // ngspice's own HiSIM2 has the option's `gmin` across its junctions; the engine's asks its card for it.
+            if (kind.name == null and std.mem.eql(u8, name, "hisim2_va") and made.worth("gmin") == null) {
+                try list.append(cards.arena, .{ .name = "gmin", .value = cards.gmin });
+                made.parameters = list.items;
             }
             // A type that says no sign leaves it to the model.
             const sign = if (kind.polarity != null or list.items[0].value < 0) models.polarityOf(name) else null;
@@ -421,6 +443,8 @@ pub const Cards = struct {
                 try kept.append(cards.arena, parameter);
             } else if (parameter.value != 0 and (models.isMissing(@tagName(model.kind.?), parameter.name) or try cards.isBinning(gpa, model.kind.?, parameter.name))) {
                 return evaluator.refuse(.unsupported, model.place, "{t} has no '{s}' here, which ngspice's model has: its answer would be another's", .{ model.kind.?, parameter.name });
+            } else if (passive.isIn(&models.carriers, parameter.name)) {
+                return evaluator.refuse(.unsupported, model.place, "'{s}' says which carriers {t} has, and left out it would be the other transistor: say it by the type, nmos or pmos, npn or pnp", .{ parameter.name, model.kind.? });
             } else if (!passive.isIn(&.{ "lmin", "lmax", "wmin", "wmax" }, parameter.name)) {
                 count += 1;
                 if (count <= named_max) try unknown.print(cards.arena, "{s}'{s}'", .{ if (count == 1) "" else ", ", parameter.name });

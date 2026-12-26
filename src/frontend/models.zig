@@ -10,6 +10,8 @@
 //! - `pub const Type = struct`: what a `.model`'s type says.
 //! - `pub const saturation_least`: the least saturation current of a diode.
 //! - `pub const smooth_switch`: PSpice's.
+//! - `pub const of_release`: what a silent card is worth in ngspice's release of a model, by model.
+//! - `pub const carriers`: the words that say an n-channel from a p-channel.
 //! - `pub const unread`: what ngspice's models do not read of a card, by model.
 //! - `pub const idle`: what the engine's models take and do nothing with, by model.
 //! - `pub const since_3_2`: what ngspice's BSIM3 of 3.1 leaves out of a card.
@@ -39,6 +41,25 @@ pub const Type = struct { letter: u8, polarity: ?f64 = null, name: ?[]const u8 =
 
 /// PSpice's switch, which is no model of the engine: `behaviour.zig` writes its formula.
 pub const smooth_switch = "vswitch";
+
+/// What a silent card is worth in the release of a model it is written for, where the engine's release takes another value: of
+/// every card, of one that is no depletion transistor (`codep`), or of a p-channel. `by`: the type that means that release, or
+/// a level. HiSIM2 is 2.8.0 in ngspice (`hsm2set.c`), 3.2.0 here; the module `bsimcmg` is BSIM-CMG 107, 112.1 here.
+pub const of_release = [_]struct { model: []const u8, by: []const u8 = "level", name: []const u8, value: f64, of: enum { every, enhancement, holes } = .every }{
+    .{ .model = "hisim2_va", .name = "muecb0", .value = 1e3 },
+    .{ .model = "hisim2_va", .name = "muecb1", .value = 100 },
+    .{ .model = "hisim2_va", .name = "muesr1", .value = 1e15, .of = .enhancement },
+    .{ .model = "hisim2_va", .name = "mueph1", .value = 9e3, .of = .holes },
+    .{ .model = "hisim2_va", .name = "depleak", .value = 0.5 },
+    .{ .model = "hisim2_va", .name = "cvbk", .value = 0 },
+    // Whatever `.option tnom` says.
+    .{ .model = "hisim2_va", .name = "tnom", .value = 27 },
+    .{ .model = "bsimcmg", .by = "bsimcmg", .name = "geomod", .value = 1 },
+};
+
+/// The words by which a card, not its type, may say an n-channel from a p-channel: ngspice's flags, which turn a transistor
+/// whatever their value, and those of modules.
+pub const carriers = [_][]const u8{ "type", "devtype", "nmos", "pmos", "npn", "pnp", "njf", "pjf", "nmf", "pmf", "nhfet", "phfet", "nchan", "pchan" };
 
 /// A model and a parameter the engine's has and ngspice's does not read on a `.model`.
 pub const unread = [_][3][]const u8{
@@ -103,8 +124,9 @@ const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "r3_cmc", Type{ .letter = 'n', .name = "r3_cmc" } },               .{ "psp104va", Type{ .letter = 'm', .name = "psp104" } },
     .{ "psp104tva", Type{ .letter = 'm', .name = "psp104t" } },           .{ "bsim4va", Type{ .letter = 'm', .name = "bsim4va" } },
     .{ "juncap200", Type{ .letter = 'd', .name = "juncap200" } },         .{ "l_utsoi", Type{ .letter = 'm', .name = "l_utsoi" } },
+    .{ "hisim2_va", Type{ .letter = 'm', .name = "hisim2_va" } },
     .{ "diode_cmc", Type{ .letter = 'd', .name = "diode_cmc" } },         .{ "hicuml2va", Type{ .letter = 'q', .name = "hicumL2_va" } },
-    .{ "hicuml0va", Type{ .letter = 'q', .name = "hicumL0" } },           .{ "bsimcmg_va", Type{ .letter = 'm', .name = "bsimcmg" } },   .{ "bjt505t_va", Type{ .letter = 'n', .name = "mextram_t" } },
+    .{ "hicuml0va", Type{ .letter = 'q', .name = "hicumL0" } },           .{ "bsimcmg_va", Type{ .letter = 'm', .name = "bsimcmg" } },   .{ "bsimcmg", Type{ .letter = 'm', .name = "bsimcmg" } },   .{ "bjt505t_va", Type{ .letter = 'n', .name = "mextram_t" } },
     .{ "asmesd", Type{ .letter = 'n', .name = "asmesd" } },        .{ "asmesd_dio", Type{ .letter = 'n', .name = "asmesd_dio" } },
     .{ "r2_cmc", Type{ .letter = 'n', .name = "r2_cmc" } },
     .{ "bjt505", Type{ .letter = 'q', .name = "mextram" } },
