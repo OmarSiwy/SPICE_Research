@@ -48,7 +48,6 @@ Run the proofs from the root of this repository.
 | `src/output/` | `src/output/` | ESpice's copy at 9578555, cut to what a deck can reach (docs/DECISIONS.md G9, 24 December 2026, and O10, 26 December) | The copy itself is `main`'s until 946c11a3, whose `git rev-parse 946c11a3:src/output` prints `93e2e5bb865ff3c5a56a069f62cd90872fb31fe1`, the id `git -C $ESPICE rev-parse 9578555:src/output` prints; what went since is `git diff 946c11a3 HEAD -- src/output` |
 | `src/core/result.zig` | `src/core/result.zig` | copied, byte-identical until 3dbc33f5 (blob `9ec7d0ac0bdc5e5b176d9dcd1bc2444f8b29f430`), then cut to `Result`'s five fields | `git diff 3dbc33f5 HEAD -- src/core/result.zig` |
 | `src/core/measure_card.zig` | `src/core/measure_card.zig` | copied, byte-identical until 3dbc33f5 (blob `ca0895b1bb342f858631b1cc6ce1ceda05680eb7`), then cut to what the reader fills; `MeasureAnalysis` is what is left of `query.zig`'s `Kind` | `git diff 3dbc33f5 HEAD -- src/core/measure_card.zig` |
-| `src/core/boundary.zig` | `src/core/root.zig` | the re-export list only, cut to the ten names `src/output/` reads; the doc comments are new | |
 | `build/modules.zon`, entries `measure` and `output` | `build.zig` lines 398, 466, 472 and 566 | the same three modules with the same imports; libc for the tests | |
 | `tests/output_round_trip.zig`, `docs/OUTPUT.md` | nothing | new | |
 

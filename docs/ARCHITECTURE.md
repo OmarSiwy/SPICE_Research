@@ -455,9 +455,8 @@ analysis authors: the rules of the table, the writers, the usage.
 
 `src/core/root.zig` aliases the ten names the layer reads (`Result`, `Measure`,
 `MeasureAnalysis`, `MeasureClause`, `MeasureFunc`, `MeasureOp`, `MeasureRef`,
-`measure_unset`, `measure_last`, `measure_no_at`) into `src/core/boundary.zig`,
-which re-exports them from `result.zig` and `measure_card.zig`. The root's test
-block names `boundary`, so their tests run in the `core` test root.
+`measure_unset`, `measure_last`, `measure_no_at`) from `result.zig` and
+`measure_card.zig`.
 
 ### 7.1 Which Newton point each analysis publishes
 

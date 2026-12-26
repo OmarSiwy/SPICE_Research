@@ -57,8 +57,6 @@ try session.finish(io);
 
 Three modules, each an entry of `build/modules.zon`: `core`, `measure` (root `src/output/measure/root.zig`, imports `core`) and `output` (root `src/output/root.zig`, imports `core` and `measure`). `run` and `frontend` import `output`.
 
-`src/core/boundary.zig` re-exports the ten names the layer reads, and `src/core/root.zig` aliases them.
-
 `measure` links libc because one of its tests checks number formatting against C's `snprintf`. The library code calls no libc function.
 
 `zig build test-output test-measure` runs the layer's own tests; the round trip in `tests/output_round_trip.zig` writes a real and a complex table as CSV and as a binary raw file, and reads both back by independent readers.

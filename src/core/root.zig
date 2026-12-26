@@ -12,9 +12,8 @@
 //! - options (`accuracy.zig`): `Accuracy`
 //! - classes (`levers.zig`): `LeverClass`
 //! - queries (`queries.zig`): `Query`, `Dependency`
-//! - the result boundary (`boundary.zig`, filled by the output builder): `Result`,
-//!   `Measure`, `MeasureAnalysis`, `MeasureClause`, `MeasureFunc`,
-//!   `MeasureOp`, `MeasureRef`, `measure_unset`, `measure_last`,
+//! - the result boundary (`result.zig`, `measure_card.zig`): `Result`, `Measure`, `MeasureAnalysis`,
+//!   `MeasureClause`, `MeasureFunc`, `MeasureOp`, `MeasureRef`, `measure_unset`, `measure_last`,
 //!   `measure_no_at`
 
 const std = @import("std");
@@ -22,7 +21,8 @@ const handles = @import("handles.zig");
 const tables = @import("tables.zig");
 const levers = @import("levers.zig");
 const queries = @import("queries.zig");
-const boundary = @import("boundary.zig");
+const result = @import("result.zig");
+const measure_card = @import("measure_card.zig");
 
 /// The lane family kernel bodies are generic over, and the batched layout rule.
 pub const lanes = @import("lanes.zig");
@@ -53,16 +53,16 @@ pub const LeverClass = levers.LeverClass;
 pub const Query = queries.Query;
 pub const Dependency = queries.Dependency;
 
-pub const Result = boundary.Result;
-pub const Measure = boundary.Measure;
-pub const MeasureAnalysis = boundary.MeasureAnalysis;
-pub const MeasureClause = boundary.MeasureClause;
-pub const MeasureFunc = boundary.MeasureFunc;
-pub const MeasureOp = boundary.MeasureOp;
-pub const MeasureRef = boundary.MeasureRef;
-pub const measure_unset = boundary.measure_unset;
-pub const measure_last = boundary.measure_last;
-pub const measure_no_at = boundary.measure_no_at;
+pub const Result = result.Result;
+pub const Measure = measure_card.Measure;
+pub const MeasureAnalysis = measure_card.MeasureAnalysis;
+pub const MeasureClause = measure_card.MeasureClause;
+pub const MeasureFunc = measure_card.MeasureFunc;
+pub const MeasureOp = measure_card.MeasureOp;
+pub const MeasureRef = measure_card.MeasureRef;
+pub const measure_unset = measure_card.measure_unset;
+pub const measure_last = measure_card.measure_last;
+pub const measure_no_at = measure_card.measure_no_at;
 
 // ---- tests ----
 
@@ -78,5 +78,6 @@ test {
     _ = queries;
     _ = circuit;
     _ = classes;
-    _ = boundary;
+    _ = result;
+    _ = measure_card;
 }
