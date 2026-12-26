@@ -208,7 +208,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
                 @memset(alone.x, 0);
                 rests = try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, islands, island_of, if (raised) .raised else .as_it_is);
             }
-            if (!rests) {
+            if (!rests and !context.circuit.isLinear()) {
                 // The rest of the circuit climbs with them held at 0 V, and they are let go from there.
                 climbed = try climbHolding(gpa, context, &alone, islands);
                 rests = climbed and try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, islands, island_of, .as_it_is);
@@ -306,11 +306,9 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
 
     // Without time where it can be: a linear circuit has one point with these charges, or none.
     const resting: charged.Own(T) = .{ .layout = layout, .system = &system, .stage = &stage, .planes = &planes };
-    if (islands.len > 0 and (circuit.isLinear() or begins == .at_rest)) switch (try charged.rest(T, gpa, context, resting, island_of, charge, x)) {
-        .rests => return !turns(circuit, layout, &stage, x, pool, width, site) and remembered(circuit, layout, own, stage),
-        .nowhere => return false,
-        .unsure => if (begins == .at_rest) return false,
-    };
+    if (islands.len > 0 and (circuit.isLinear() or begins == .at_rest)) {
+        return try charged.rest(T, gpa, context, resting, island_of, charge, x) == .rests and !turns(circuit, layout, &stage, x, pool, width, site) and remembered(circuit, layout, own, stage);
+    }
 
     var options: newton.Options = .of(context.accuracy);
     options.keeps_last_step = false;
