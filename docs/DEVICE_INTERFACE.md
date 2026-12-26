@@ -4,8 +4,8 @@ What a device is to this core, written from the solver's side, and every
 place it differs from VerA 0.23.0's contract (`lib/contract.zig`,
 `docs/host/`), each written as a request to VerA with its reason. The code
 is `src/device/contract.zig` (the contract), `family.zig` (the scalar
-family), `validate.zig` (the compile-time check), `models/` (the five
-hand-written devices) and `src/kernel/evaluate/` (the batched kernel). When
+family), `validate.zig` (the compile-time check), `models/` (the nine
+hand-written devices) and `src/kernel/evaluate.zig` (the batched kernel). When
 this file and the code disagree, the code is right and this file is the bug.
 
 Status words: **built** (in the code, with a test that was seen red),
@@ -34,8 +34,8 @@ Four properties the solver relies on, each enforced in the code:
    the card, the instance's fields and (for a stateful device) its
    committed state. No time, no step size, no iteration index, no hidden
    cache. This is what lets a stage point evaluate without committing
-   anything (brief 4.7) and lets two instances with equal inputs share one
-   evaluation (P2).
+   anything (brief 4.7) and lets the wave-order start solve a stage once for
+   all that are equal to it.
 3. **Straight-line.** A body is `@select`, `@max`, `@min` and arithmetic,
    with no branch on a value of the solution. One element of the kernel is
    one instance at one lane, so the same body runs one point, a SIMD vector
@@ -52,7 +52,7 @@ Four properties the solver relies on, each enforced in the code:
 
 | Declaration | Type | Meaning |
 |---|---|---|
-| `name` | `[]const u8` | The device's name; the GPU entries are `<name>_linearize` and `<name>_residual` |
+| `name` | `[]const u8` | The device's name, and its tag in `device.Kind` |
 | `Unknown` | `enum(u8)`, exhaustive, tags `0, 1, 2, ...` | The unknowns: terminals in terminal order, then internal unknowns. At most 64 (`contract.unknowns_max`) |
 | `terminal_count` | `comptime_int` | How many leading tags are terminals |
 | `Model` | `extern struct`, every field `f64` with a default | The card: one row per batch, passed to the kernel by value |
@@ -126,7 +126,7 @@ pattern is checked by the compiler, not trusted.
 
 Every operation is exact per point lane and reads no neighbouring lane.
 `exp` is `exec.math.exp`, which gives the same bits at every width, on the
-GPU and at comptime. The family holds what the five models use and nothing
+GPU and at comptime. The family holds what the hand-written models use and nothing
 more; `div`, `log`, `sqrt`, `pow` and the rest of VerA's
 `family_primitives` are added when a model needs them, each with the
 finite-difference and width tests below.
@@ -162,13 +162,13 @@ Newton iteration.
 declaration order, by value. Outputs (`contract.outputs(D)`):
 
 1. `f` for each row of `jac_rows`, ascending;
-2. in `linearize`, `g` for each row, ascending, and within a row each column
+2. `g` for each row, ascending, and within a row each column
    of `jac_pattern[row]`, ascending;
 3. `q` for each site;
-4. in `linearize`, `c` for each site and each column of `q_pattern[site]`,
+4. `c` for each site and each column of `q_pattern[site]`,
    ascending.
 
-So SQL in `linearize` writes `f_d, f_s, g_dd, g_dg, g_ds, g_sd, g_sg, g_ss`
+So SQL writes `f_d, f_s, g_dd, g_dg, g_ds, g_sd, g_sg, g_ss`
 and LRS writes `f_p, f_n, f_i, g_pi, g_ni, g_ip, g_in, g_ii, q_0, c_0i`.
 Each output is one staging column of the batch (`device.staging.column`),
 the lanes of one instance adjacent.
@@ -177,14 +177,15 @@ the lanes of one instance adjacent.
 and free of allocation, so an entry can be written over any of them.
 
 **Around the kernel** (`src/device/assembly/root.zig`, the `assembly` module):
-`evaluate` gathers each unknown column from the unknown plane through the
+`linearize` gathers each unknown column from the unknown plane through the
 layout's entry tape (a ground terminal reads a zero entry, so no element
-tests for ground), runs the kernel through `exec.map` at the chosen width
-across the pool, and opens one `evaluate` region per batch (items:
-instances times lanes). `assemble` pulls one destination plane out of the
-staging cells through a `staging.PullMap`: each slot sums its own terms in
-a fixed order, a charge site's minus stamp entering as a negated term, and
-opens one `assemble` region (items: slots times lanes). No scatter and no atomics, so
+tests for ground), limits where the model asks for it, runs the kernels
+across the pool and opens one `evaluate` region for the production batches
+together and one for every other batch (items: instances times lanes). The
+technique's `assemble` pulls the destination planes out of the staging cells
+through a `staging.PullMap`: each slot sums its own terms in
+a fixed order, a charge site's minus stamp entering as a negated term, in
+one `assemble` region (items: slots times lanes). No scatter and no atomics, so
 the bytes do not depend on the worker count, the width or the backend
 (`tests/assembly.zig`).
 
@@ -208,9 +209,7 @@ constant (RT, LRS) and the iteration plane otherwise.
 
 **Instance classes.** Instances of a batch whose fields are
 bit-equal share a class, numbered in order of first appearance. The
-wave-order start solves each distinct stage once by it. P2 shares by a key of
-its own, which also holds the unknowns read and, for a stateful device, its
-state (brief 2.5 item 6).
+wave-order start solves each distinct stage once by it.
 
 **Per-lane instances.** The kernel reads instance fields as columns with
 lanes, so a sweep or a Monte Carlo sample writes its own parameter values
@@ -329,8 +328,7 @@ reshaping the contract (brief 4.4):
 - a load-line `limit` hook for junctions;
 - `dq_since_commit` in `f64` (B8);
 - `eval_delta` against an `f64` anchor (A3, H1 only);
-- the output-waveform descriptor of a digital block (V13);
-
+- the output-waveform descriptor of a digital block (V13).
 
 ## 9. VerA-generated devices: the temporary mapping
 
@@ -343,13 +341,13 @@ fields with their defaults) and runs VerA's entry points per element over
 one chunk of a batch, writing the outputs of `linearize` in
 the staging order of section 4, `accept` as section 6 defines it and
 `limit` as section 2 does; it is compiled once per model, ReleaseFast, into
-the model library, or inline in a release build. The core's half,
+the model library, which every build links (ML11). The core's half,
 `src/device/vera_map.zig`, is the one file of the core that touches the
 mapping and holds no VerA type: it declares the library's entries from the
 ABI's one description (`src/vera/abi.zig`), checks the layout record at
 start, and prepares cards; the device stage reads the record and calls the
 entries once per chunk. So a production model meets this contract's
-meanings (the two modes and their bits, the staging order, the state
+meanings (the staging order, the state
 protocol, limiting, noise) without being a comptime namespace in the
 core. The mapping exists until VerA's devices conform to this interface;
 each part names the request of section 7 that removes it:
