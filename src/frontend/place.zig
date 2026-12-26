@@ -117,6 +117,8 @@ pub const Placer = struct {
     /// Of the body at hand, per coupled coil what stands before it.
     wires: std.ArrayList(Wire) = .empty,
     impedances: std.ArrayList(Port) = .empty,
+    /// The temperatures that an N names and its cold card holds at 0: one node with ground in ngspice, `held_ohms` from it here.
+    held: std.ArrayList(NodeId) = .empty,
     /// Of the body at hand, the node of each row of `Variant.inner`.
     inner: std.ArrayList(NodeId) = .empty,
 
@@ -321,10 +323,15 @@ pub const Placer = struct {
             // ground too where the card does not heat itself.
             const count = extents_of.terminalsOf(placer.elaborator, placed);
             var terminals: [5]NodeId = undefined;
-            const written = @min(count, templates.references(letter));
+            const written = @min(count, extents_of.writtenOf(letter, placed));
             for (terminals[0..written], 0..) |*terminal, node| terminal.* = nodes.of(@intCast(at + node));
             if (letter == 'e') terminals[1] = try placer.metered(variant, letter, row, terminals[1]);
-            if (count > written) terminals[written] = if (placer.cards[placed.card].grounded >> @intCast(written) & 1 == 1) core.circuit.ground else try placer.own(place);
+            if (count > written or letter == 'n') {
+                const last = &terminals[count - 1];
+                const is_cold = placer.cards[placed.card].grounded >> @intCast(count - 1) & 1 == 1;
+                if (is_cold and count <= written and last.* != core.circuit.ground) try placer.held.append(placer.arena, last.*);
+                if (is_cold) last.* = core.circuit.ground else if (count > written) last.* = try placer.own(place);
+            }
             if (letter == 's') try placer.putSwitch(placed, terminals[0..2].*, terminals[2..4].*, place) else try placer.device(placed, terminals[0..count], place, letter == 'e');
         }
     }
@@ -464,6 +471,9 @@ const global_bytes = 16;
 /// The least resistance, as ngspice reads one.
 const ohms_min = 1e-12;
 
+/// Between ground and a temperature that a cold card holds there. Another transistor heats it by a nanokelvin.
+const held_ohms = 1e-6;
+
 /// Builds the circuit of an elaborator that has run. The caller owns the
 /// circuit and must `deinit` it. Errors: `Refused` where a value or a node is
 /// none the engine takes, `OutOfMemory`.
@@ -498,6 +508,8 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
             for (variant.template.of(letter).tail) |tail| {
                 const placed = variant.devices[letter - 'a'][tail];
                 counts[placed.card] += times;
+                // At most one that holds a cold one's temperature.
+                if (letter == 'n') sizes.resistors += times;
                 if (placed.lead != outlines.none) counts[placed.lead] += times;
             }
         }
@@ -567,6 +579,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
     defer gpa.free(placer.lists);
     @memset(placer.lists, .empty);
     try placer.put(top, 0);
+    for (placer.held.items) |node| builder.resistor(node, core.circuit.ground, held_ohms);
     const settings = &elaborator.settings;
     for (0..builder.node_count) |node| {
         if (builder.name_bytes[builder.name_starts[node]] == hidden) continue;
