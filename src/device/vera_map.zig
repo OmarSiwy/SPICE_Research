@@ -285,18 +285,8 @@ pub fn same(index: u16, a: []const f64, b: []const f64) bool {
 /// merges or another kernel's; `Overridden`.
 /// Asserts that the card is one of that model's or kernel's.
 pub fn change(index: u16, card: []f64, name: []const u8, to: f64) CardError!void {
-    const model = baseOf(index);
-    assert(card.len == cardWords(model));
-    assert(served(model, card) == index);
-    var before: [64]u8 = undefined;
-    var after: [64]u8 = undefined;
-    const unknowns = layout(model).unknown_count;
-    const was = merges(model, card, before[0..unknowns]);
-    try refused(cards[model].set(card.ptr, name.ptr, name.len, to));
-    try refused(cards[model].finish(card.ptr));
-    if (try value(index, card, name) != to) return error.Overridden;
-    if (!was.eql(merges(model, card, after[0..unknowns]))) return error.ShapeParameter;
-    if (index != model and !try admits(index, card)) return error.ShapeParameter;
+    assert(served(baseOf(index), card) == index);
+    return move(index, card, name, to);
 }
 
 /// Has the prepared `card` of model or kernel `index` read `siemens` as the
@@ -305,16 +295,7 @@ pub fn change(index: u16, card: []f64, name: []const u8, to: f64) CardError!void
 /// which the card is not to be used: `change`'s of its shape.
 /// Asserts that the card is one of that model's or kernel's.
 pub fn setGmin(index: u16, card: []f64, siemens: f64) CardError!void {
-    const model = baseOf(index);
-    assert(card.len == cardWords(model));
-    var before: [64]u8 = undefined;
-    var after: [64]u8 = undefined;
-    const unknowns = layout(model).unknown_count;
-    const was = merges(model, card, before[0..unknowns]);
-    cards[model].set_gmin(card.ptr, siemens);
-    try refused(cards[model].finish(card.ptr));
-    if (!was.eql(merges(model, card, after[0..unknowns]))) return error.ShapeParameter;
-    if (index != model and !try admits(index, card)) return error.ShapeParameter;
+    return move(index, card, null, siemens);
 }
 
 /// Makes the model itself evaluate the prepared `card`, whatever kernel
@@ -382,6 +363,21 @@ pub fn inside(index: u16, card: []const f64, inputs: []const [*]const f64, outpu
 fn kernelAt(index: u16) *const Kernel {
     if (kernels.len == 0) unreachable;
     return &kernels[index - model_count];
+}
+
+/// Sets parameter `name` of the prepared `card` to `to`, or without a name the simulator's `gmin`: `change` and `setGmin`.
+fn move(index: u16, card: []f64, name: ?[]const u8, to: f64) CardError!void {
+    const model = baseOf(index);
+    assert(card.len == cardWords(model));
+    var before: [64]u8 = undefined;
+    var after: [64]u8 = undefined;
+    const unknowns = layout(model).unknown_count;
+    const was = merges(model, card, before[0..unknowns]);
+    if (name) |of| try refused(cards[model].set(card.ptr, of.ptr, of.len, to)) else cards[model].set_gmin(card.ptr, to);
+    try refused(cards[model].finish(card.ptr));
+    if (name) |of| if (try value(index, card, of) != to) return error.Overridden;
+    if (!was.eql(merges(model, card, after[0..unknowns]))) return error.ShapeParameter;
+    if (index != model and !try admits(index, card)) return error.ShapeParameter;
 }
 
 /// Whether kernel `index` serves the prepared `card`, which then says so

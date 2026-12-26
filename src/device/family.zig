@@ -15,7 +15,7 @@
 //! - `pub const Mask = u64`: one bit per unknown of a device.
 //! - `pub const unknowns_max`: the most unknowns a device may declare.
 //! - `pub fn Family(comptime F: type, comptime carried: Mask) type`
-//!     - `pub const Lane = F`, `pub const V = F.V`, `pub const Flags = F.Mask`, `pub const derivatives`
+//!     - `pub const Lane = F`, `pub const V = F.V`, `pub const Flags = F.Mask`
 //!     - `pub inline fn con(c: F.Scalar) Of(0)`, `pub inline fn lift(v: V) Of(0)`
 //!     - `pub inline fn probe(comptime unknown: comptime_int, v: V) Of(1 << unknown)`
 //!     - `pub inline fn sel(flags: Flags, a: anytype, b: anytype) Of(a.mask | b.mask)`
@@ -45,8 +45,6 @@ pub fn Family(comptime F: type, comptime carried: Mask) type {
         pub const V = F.V;
         /// The result of a comparison: one flag per point.
         pub const Flags = F.Mask;
-        /// The unknowns this family differentiates by.
-        pub const derivatives: Mask = carried;
 
         /// The constant `c` at every point.
         pub inline fn con(c: F.Scalar) Of(0) {
