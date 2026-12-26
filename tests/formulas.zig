@@ -415,6 +415,43 @@ test "an op-amp in Boyle's form has the gain and the offset that its coefficient
     try testing.expectApproxEqRel(-184929, (volts[2][1] - volts[0][1]) / (volts[2][0] - volts[0][0]), 1e-4);
 }
 
+test "two cards that end alike are two where their nodes differ" {
+    // Oracle: the same deck with the second's end spelt otherwise, by which nothing joins the two; with the order turned round the first
+    // is the other.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const models = ".model s{s} sw(vt=0.5 vh=0 ron=1 roff=1meg)\n.model c{s} csw(it=-1m ron=1 roff=1meg)\n.model d{s} d(is=1e-14)\n";
+    const deck = "alike\nva a 0 1\nvb b 0 2\nvc c 0 -1\nvs s 0 0.3 ac 1\nr0 s 0 1k\nr1 a x 1k\nr2 b y 1k\nr3 x y 9k\nr4 u 0 1k\nr5 w 0 2k\nr6 u w 7k\n.model mm nmos(level=1 vto=0.1)\n" ++
+        models ++ models ++ "{s}{s}\n{s}{s}\n{s}\n" ++ rest;
+    for ([_][4][]const u8{
+        .{ "s1 x 0 c 0", "s2 y 0 a 0", " sm", " sn" },
+        .{ "s1 x 0 0 c", "s2 0 y c 0", " sm", " sn" },
+        .{ "e1 u 0 a 0", "e2 w 0 b x", " table=(0,0, 5,5)", " table=(0,0,  5,5)" },
+        .{ "g1 u 0 a 0", "g2 w 0 0 b", " table=(0,0, 5,5)", " table=(0,0,  5,5)" },
+        .{ "e1 u 0 a 0", "e2 w 0 b x", " 2", " 2.0" },
+        .{ "g1 u 0 a 0", "g2 w 0 0 b", " 1m m=2", " 1m  m=2" },
+        .{ "e1 u 0", "e2 w 0", " table {v(a,x)} = (0,0) (5,5)", " table {v(a,x)} =  (0,0) (5,5)" },
+        .{ "e1 u 0", "e2 w x", " poly(2) a 0 b x 0 1 2", " poly(2) a 0 b x 0  1 2" },
+        .{ "g1 u 0", "g2 0 w", " value={1m*v(a)*v(x)}", " value={1m*v(a)* v(x)}" },
+        .{ "f1 u 0", "f2 0 w", " vs 2", " vs 2.0" },
+        .{ "h1 u 0", "h2 w x", " poly(1) va 0 2", " poly(1) va 0  2" },
+        .{ "h1 u 0", "h2 w x", " va 2", " va 2.0" },
+        .{ "b1 u 0", "b2 w x", " v=v(a)+i(vb)", " v=v(a)+ i(vb)" },
+        .{ "w1 x 0", "w2 0 y", " vs cm", " vs cn" },
+        .{ "d1 x 0", "d2 0 y", " dm", " dn" },
+        .{ "m1 x a 0 0", "m2 y b 0 c", " mm w=1u l=1u", " mm w=1u  l=1u" },
+        .{ "t1 x 0 u 0", "t2 y 0 w 0", " z0=50 td=1n", " z0=50  td=1n" },
+    }) |pair| for ([_][]const u8{ ".op", ".ac lin 1 1k 1k" }) |analysis| for (0..2) |turn| {
+        const one, const other = .{ pair[turn], pair[1 - turn] };
+        errdefer std.debug.print("{s} and {s}{s}, {s}\n", .{ one, other, pair[2], analysis });
+        const joined = try only(a, try std.fmt.allocPrint(a, deck, .{ "m", "m", "m", "n", "n", "n", one, pair[2], other, pair[2], analysis }));
+        const apart = try only(a, try std.fmt.allocPrint(a, deck, .{ "m", "m", "m", "n", "n", "n", one, pair[2], other, pair[3], analysis }));
+        for (apart.varnames, joined.varnames) |due, name| try testing.expectEqualStrings(due, name);
+        for (apart.data, joined.data) |due, found| try testing.expectApproxEqAbs(due, found, 1e-9 * @abs(due) + 1e-12);
+    };
+}
+
 test "what no card of a formula holds is refused by name" {
     // Oracle: `models/bsource.va`, by hand: 8 nodes and currents, 64 operations, 32 numbers; no time.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
