@@ -263,6 +263,28 @@ test "an N is what its model is" {
     try testing.expectEqualSlices(u64, plots[0], plots[1]);
 }
 
+test "a mosvar is ngspice's, and of its own type where its card names none" {
+    // Oracle: ngspice 45 with the kit's `mosvar.va`, 1.3.0, through openvaf; ours is 1.4.0. `type` is -1 by the model's own default.
+    if (!@hasField(@import("device").Kind, "mosvar")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const card = "n1 g bi 0 c w=5u l=0.5u m=2\n.temp 85\n.model c mosvar level=1000 lmin=0.1u lmax=10u wmin=0.1u wmax=100u vfbo=-0.04 nsubo=3.8e23 rshs=700 rend=4e-4\n" ++
+        "+uac=0.06 cfrl=1e-9 toxo=2.2n rshg=5 rpv=1e-11 swigate=1 lov=2e-8 iginvlw=1e6 igovw=1e6\n";
+    for ([_][4]f64{ .{ -1, 1.846136854e-10, -1.77725794e-7, -7.47268044e-5 }, .{ 1, -1.47040892e-9, -5.59226442e-6, -4.17374611e-4 } }) |due| {
+        const told = (try answer(a, try a.print("varactor\nvb g 0 {d} ac 1\n" ++ card ++ ".option reltol=1e-6 abstol=1e-14 vntol=1e-9\n.op\n.ac lin 1 1g 1g\n", .{due[0]}), 1)).plots.results;
+        for ([_]core.Result{ told[0], told[1], told[1] }, due[1..], 0..) |plot, amperes, which| {
+            const column = for (plot.varnames, 0..) |name, at| {
+                if (std.mem.eql(u8, name, "i(vb)")) break at;
+            } else return error.NoColumn;
+            const value = if (which == 0) plot.data[column] else plot.data[2 * column + which - 1];
+            try testing.expectApproxEqRel(amperes, value, 1e-5);
+        }
+    }
+    const noise = (try answer(a, "varactor\nvb b 0 1 ac 1\nr1 b g 1k\n" ++ card ++ ".noise v(g) vb lin 1 10g 10g\n", 1)).plots.results[0];
+    try testing.expectApproxEqRel(1.581925541e-9, noise.data[1], 1e-6);
+}
+
 test "what an .if cannot decide is refused by name, and nothing is said of its .else and .endif" {
     // Oracle: by hand; ngspice 47 stops at the first, "Undefined parameter [temper]".
     for ([_]struct { []const u8, []const u8, u32 }{

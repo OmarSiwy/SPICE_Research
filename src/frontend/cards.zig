@@ -198,7 +198,7 @@ pub const Cards = struct {
         const kind = models.typeOf(word) orelse return refuse(evaluator, .unsupported, card, "'{s}' is no type of a model this reader knows", .{word});
 
         var list: std.ArrayList(device.Parameter) = .empty;
-        try list.append(cards.arena, .{ .name = "type", .value = kind.polarity });
+        try list.append(cards.arena, .{ .name = "type", .value = kind.polarity orelse 1 });
         var level: f64 = 1;
         // ngspice's own where a card names none.
         var version: f64 = 4.8;
@@ -250,7 +250,9 @@ pub const Cards = struct {
                 made.parameters = list.items;
                 try evaluator.notes.once(&outline.files, .ignored, card, "a HICUM card that names no release, or one before 2.3, runs in ngspice by the equations of before 2.3, which the engine has not: write 'flcomp=2.4', and both run the same");
             }
-            if (models.polarityOf(name)) |sign| list.items[0].name = sign else if (list.items[0].value > 0) made.parameters = list.items[1..] else return refuse(evaluator, .unsupported, card, "'{s}' has no {s}", .{ name, word });
+            // A type that says no sign leaves it to the model.
+            const sign = if (kind.polarity != null or list.items[0].value < 0) models.polarityOf(name) else null;
+            if (sign) |parameter| list.items[0].name = parameter else if (list.items[0].value > 0) made.parameters = list.items[1..] else return refuse(evaluator, .unsupported, card, "'{s}' has no {s}", .{ name, word });
             made.parameters = without(made.parameters, name);
             if (!models.isShaped(name) and made.worth("m") != null) {
                 try evaluator.notes.warn(&outline.files, .ignored, card, "'m' on a .model is left out, as ngspice does: devices side by side are an element's to count", .{});
