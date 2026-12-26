@@ -10,7 +10,7 @@ Parts, all unless named; exit 1 where one is RED:
 - `ledger`: no line over 1.001 of its instructions, no count, answer or memory moved. A line that falls is named.
 - `register`: a row of docs/OPTIMIZATIONS.md that is gone lay whole on approved ground (approved.txt), and one that lost a place lost it there. docs/optimizations.py agrees.
 - `guards`: no guard is gone or silent: the checks of the hot path by name, also those that are known to fail, for one whose function has another name fails like before; the pairs of
-  machine code; the ledger's lines. One that is gone has to be named by an approved row.
+  machine code; the ledger's lines. One that is gone is a fault unless a row that names it is marked as taken out in the same branch, and `no loop of` always is.
 - `style`: tools/check_style.py; code lines before and after, as README.md counts them.
 Then, for the eye and never RED, what a user or a caller could reach and no longer can: texts, public names and tests that are gone.
 """
@@ -79,28 +79,37 @@ def rows_of(page):
 
 
 def approved():
-    """Whether a place lies on the ground that may go."""
-    ground, kept = [], []
+    """Two questions: may a place go, and may a row go whatever its places are."""
+    ground, kept, named = [], [], []
     for line in open(os.path.join(HERE, "approved.txt"), encoding="utf-8"):
         line = line.split("#")[0].strip()
-        if line:
+        if line.startswith("row "):
+            named.append(line.removeprefix("row "))
+        elif line:
             path, _, names = line.removeprefix("keep ").partition(":")
             (kept if line.startswith("keep ") else ground).append((path.strip(), {name.strip() for name in names.split(",") if name.strip()}))
     held = lambda sets, path, name: any(fnmatch.fnmatch(path, pattern) and (not names or name in names) for pattern, names in sets)
-    return lambda path, name: held(ground, path, name) and not held(kept, path, name)
+    return lambda path, name: held(ground, path, name) and not held(kept, path, name), lambda row: any(row.startswith(name) for name in named)
+
+
+def is_out(name, now):
+    """Whether a row was taken out: marked so, or gone."""
+    return name not in now or "taken out by" in now[name][1]
 
 
 def register(before, after, base, branch):
     done = subprocess.run([sys.executable, "docs/optimizations.py"], cwd=ROOT, capture_output=True, text=True)
     if done.returncode:
         yield done.stdout[-600:]
-    may_go = approved()
+    may_go, row_may_go = approved()
     was, now = (rows_of(git("show", f"{commit}:docs/OPTIMIZATIONS.md")) for commit in (base, branch))
     everywhere = "\n".join(files_at(branch, "src").values())
     for name, (places, *_) in was.items():
-        gone = name not in now or "taken out by" in now[name][1]
+        gone = is_out(name, now)
+        if name not in now:
+            yield f"the row \"{name}\" is deleted: it stays, marked `taken out by <who>, <date>: <number>`"
         lost = places if gone else places - now[name][0]
-        stray = sorted(f"{path}: {what}" for path, what in lost if not may_go(path, what))
+        stray = [] if gone and row_may_go(name) else sorted(f"{path}: {what}" for path, what in lost if not may_go(path, what))
         if gone:
             print(f"   gone: {name}")
         if gone and stray:
@@ -128,12 +137,14 @@ def hot_checks(build, commit):
 def guards(before, after, base, branch):
     rows = rows_of(git("show", f"{base}:docs/OPTIMIZATIONS.md"))
     now_rows = rows_of(git("show", f"{branch}:docs/OPTIMIZATIONS.md"))
-    freed = " ".join(guard for name, (_, _, guard) in rows.items() if name not in now_rows or "taken out by" in now_rows[name][1])
+    freed = " ".join(guard for name, (_, _, guard) in rows.items() if is_out(name, now_rows))
+    # A width is named in the register without its kind, `matrix_apply`; all else by its whole name.
+    is_freed = lambda name: re.search(rf"(?<![\w/]){re.escape(name.removeprefix('width/'))}(?![\w/])", freed)
 
     def lost(kind, was, now):
         for name in sorted(was - now):
             print(f"   gone, {kind}: {name}")
-            if name not in freed:
+            if not is_freed(name):
                 yield f"the guard {name} ({kind}) is gone, and no row that went names it"
         for name in sorted(now - was):
             print(f"   new, {kind}: {name}")
@@ -144,8 +155,9 @@ def guards(before, after, base, branch):
     for name in sorted(was.keys() & now.keys()):
         if was[name][0] and not now[name][0]:
             yield f"{name} passed and fails: {now[name][1]}"
-        elif now[name][1].startswith("no loop of") and not was[name][1].startswith("no loop of"):
-            yield f"{name} is silent: {now[name][1]}; it was known to fail, so its own gate says nothing"
+    for name, (_, seen) in sorted(now.items()):
+        if seen.startswith("no loop of") and not is_freed(name):
+            yield f"{name} is silent, known to fail or not: {seen}"
     pairs = lambda commit: set(re.findall(r'"(\w+)=[A-Z]+"', re.search(r"\.codegen_pairs = \.\{(.*?)\n    \},", git("show", f"{commit}:build/modules.zon"), re.S)[1]))
     yield from lost("machine code", pairs(base), pairs(branch))
     ledger = lambda commit: {line.split("\t")[0] for line in git("show", f"{commit}:research/audit/ledger.tsv").split("\n") if line and not line.startswith("#")}
